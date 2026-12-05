@@ -1,0 +1,142 @@
+package com.oneuibook.siren.next.lyrics
+
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * A source that fills in after the synced providers (§3.3): Korean lines for lyrics that have none, or the lyrics
+ * themselves when no provider had any.
+ */
+interface FillSource {
+    val id: String
+    /** [base]: the lyrics so far (null: none). The lyrics with this source's lines, or null when it had nothing usable. */
+    fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics?
+}
+
+/**
+ * The fill order (user 12-02, "나무위키보다 웹 검색 결과(순위순 우선으로)"): web search → Namuwiki → Bugs → YouTube →
+ * Genius. A source is asked only while the lyrics still want it: none yet, or a foreign song without its Korean lines.
+ * A source that found nothing for a song is not asked again for three days ([misses]).
+ */
+class Fill(private val sources: List<FillSource>, private val misses: Misses? = null) {
+    fun run(q: LyricsQuery, start: Lyrics?, wantKo: Boolean, key: String): Lyrics? {
+        var r = start
+        for (s in sources) {
+            if (r != null && (!wantKo || r.hasTrans || !LyricsText.needsKorean(r))) break
+            val what = s.id + if (r == null) ":plain" else ":ko"
+            if (misses?.isMiss(key, what) == true) continue
+            val got = runCatching { s.fill(q, r, wantKo) }.getOrNull()
+            if (got == null) { misses?.miss(key, what); continue }
+            r = got
+        }
+        return r
+    }
+
+    companion object {
+        /** The user's order (12-02): web search → Namuwiki → Bugs → YouTube → Genius. */
+        fun default(http: LyricsHttp, missFile: File): Fill {
+            val web = WebSearch(http, GoogleSearch::search)
+            return Fill(listOf(WebFill(http, web), NamuFill(Namuwiki(http, web)), BugsFill(Bugs(http)), YouTubeFill(YouTube(http)), GeniusFill(Genius(http))), Misses(missFile))
+        }
+    }
+}
+
+/** "Nothing there" per song and source, kept [ttlMs] on disk (old app: 3 days for the web, 14 for Genius / YouTube). */
+class Misses(private val file: File?, private val ttlMs: Long = 3L * 24 * 3600 * 1000, private val now: () -> Long = System::currentTimeMillis) {
+    private var map: HashMap<String, Long>? = null
+
+    private fun loaded(): HashMap<String, Long> = map ?: HashMap<String, Long>().also { m ->
+        runCatching { if (file != null && file.isFile) JSONObject(file.readText()).let { o -> o.keys().forEach { m[it] = o.optLong(it) } } }
+        map = m
+    }
+
+    @Synchronized fun isMiss(key: String, what: String): Boolean = loaded()["$key\u0001$what"]?.let { now() - it < ttlMs } == true
+
+    @Synchronized fun miss(key: String, what: String) {
+        val m = loaded()
+        m["$key\u0001$what"] = now()
+        m.entries.removeAll { now() - it.value > ttlMs }
+        runCatching { file?.parentFile?.mkdirs(); file?.writeText(JSONObject(m as Map<*, *>).toString()) }
+    }
+
+    /** Forgets a song's misses (the user asks for its lyrics again). */
+    @Synchronized fun forget(key: String) {
+        if (loaded().keys.removeAll { it.startsWith("$key\u0001") }) runCatching { file?.writeText(JSONObject(loaded() as Map<*, *>).toString()) }
+    }
+}
+
+/** A page's lines on lyrics: retimed onto synced ones (the page's other text left out), else matched line by line. */
+internal fun onLyrics(base: Lyrics, pairs: List<PageLine>, source: String, keepMissing: Boolean): Lyrics? {
+    if (base.synced) Pairs.retime(base, pairs, wantKo = true, keepMissing = keepMissing)?.let { r ->
+        if (r.lines.any { !it.trans.isNullOrEmpty() }) return r.copy(source = join(source, base.source))
+    }
+    return enough(base, pairs)?.copy(source = join(source, base.source))
+}
+
+/**
+ * The pairs' Korean lines on [base] by their text, when a quarter of the lines (at least 2) match; null otherwise
+ * (another song or version; old LyricsGenius.apply).
+ */
+internal fun enough(base: Lyrics, pairs: List<PageLine>): Lyrics? {
+    if (base.lines.isEmpty() || pairs.isEmpty()) return null
+    val (r, n) = Pairs.apply(base, pairs)
+    return if (n >= maxOf(2, minOf(base.lines.size, pairs.size) / 4)) r else null
+}
+
+internal fun join(a: String, b: String) = if (b.isEmpty()) a else "$a · $b"
+
+/** Blogs and lyric pages a web search finds, in the search's own rank order (user 12-02). */
+class WebFill(private val http: LyricsHttp, private val web: WebSearch) : FillSource {
+    override val id = "web"
+    private val pages = 5
+
+    override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
+        val names = Namuwiki.artistAliases(q.primary).map { LyricsText.norm(it) }.filter { it.length >= 2 }
+        for (url in urls(q)) {
+            val html = runCatching { http.get(url, emptyMap(), 7000) }.getOrNull() ?: continue
+            val pairs = WebPage.pagePairs(html)
+            if (base != null) {
+                if (pairs.size < 3) continue
+                onLyrics(base, pairs, "Web", keepMissing = false)?.let { return it }
+            } else {
+                val page = LyricsText.norm(html)
+                val titled = LyricsText.norm(q.clean).let { it.length >= 2 && page.contains(it) }
+                if (!titled || names.none { page.contains(it) } || pairs.size < 6) continue
+                return Pairs.plain(if (wantKo) pairs else pairs.map { it.copy(ko = null) }, "Web")
+            }
+        }
+        return null
+    }
+
+    /** The first search's pages, then (a romaji artist) those found with the name in Hangul (user 12-02, 星街すいせい). */
+    private fun urls(q: LyricsQuery): Sequence<String> = sequence {
+        val seen = HashSet<String>()
+        for (artist in listOfNotNull(q.primary, Namuwiki.artistReading(q.primary))) {
+            val links = web.blogSearch("$artist ${q.clean} 가사 번역", null) ?: continue
+            for (u in links.mapNotNull { WebPage.pageUrl(it.url) }.distinct().take(pages)) if (seen.add(u)) yield(u)
+        }
+    }
+}
+
+/** Namuwiki's article (old resolveWithNamuPriority, as a fill source). */
+class NamuFill(private val namu: Namuwiki) : FillSource {
+    override val id = "namu"
+
+    override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
+        val m = namu.find(q) ?: return null
+        if (m.pairs.size >= 3) {
+            if (base != null && base.synced && base.lines.isNotEmpty()) {
+                Pairs.retime(base, m.pairs, wantKo)?.let { return it.copy(source = join("Namuwiki", base.source)) }
+                val need = maxOf(2, minOf(base.lines.size, m.pairs.size) / 4)
+                val (r, n) = Pairs.apply(base, m.pairs)
+                if (n >= need) return r.copy(source = join("Namuwiki", base.source))
+                return null   // another song's or version's article
+            }
+            if (base != null) return null
+            return Pairs.plain(if (wantKo) m.pairs else m.pairs.map { it.copy(ko = null) }, "Namuwiki")
+        }
+        // plain lines (a Korean song): lyrics only when nobody had any
+        if (base == null && m.plain.size >= 4) return Lyrics(m.plain.map { Line(-1, 0, it) }, synced = false, source = "Namuwiki")
+        return null
+    }
+}

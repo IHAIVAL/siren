@@ -1,0 +1,302 @@
+package com.oneuibook.siren.next.lyrics
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+
+/**
+ * The official video's own captions on YouTube (ported from the old app, user 12-01 "유튜브에 공식이 있고 거기에 자막이
+ * 있잖아"): its uploader's Korean captions as the translation, or its original-language captions as timed lyrics when
+ * nobody had any. Only the artist's channel or a verified one, this title, about this length. The app's UA without
+ * "(Android)" (0.9.53: YouTube sends a phone page to it).
+ */
+class YouTube(private val http: LyricsHttp) {
+    data class Video(val id: String, val title: String, val channel: String, val lengthMs: Long, val verified: Boolean)
+    data class CaptionTrack(val lang: String, val auto: Boolean, val url: String)
+    data class Cue(val startMs: Long, val durMs: Long, val text: String)
+
+    private fun get(url: String): String? =
+        runCatching { http.get(url, mapOf("Accept-Language" to "ko-KR,ko;q=0.9", "User-Agent" to "SirenNext"), 7000) }.getOrNull()
+
+    fun videos(q: LyricsQuery): List<Video> {
+        val body = get("$BASE/results?search_query=" + URLEncoder.encode("${q.primary} ${q.clean}", "UTF-8") + "&hl=ko") ?: return emptyList()
+        return pick(parseSearch(body), q.primary, q.clean, null, q.durationMs)
+    }
+
+    fun tracks(v: Video): Pair<String, List<CaptionTrack>>? = get("$BASE/watch?v=${v.id}&hl=ko")?.let { it to parseTracks(it) }
+
+    fun cues(url: String): List<Cue> {
+        val u = if ("fmt=" in url) url else "$url&fmt=json3"
+        parseJson3(get(u)).takeIf { it.isNotEmpty() }?.let { return it }
+        return parseXml(get(url))
+    }
+
+    /** The uploader's own track in the lyrics' language (never Korean); null when there is none. */
+    fun originalTrack(tracks: List<CaptionTrack>, r: Lyrics?): CaptionTrack? {
+        val own = tracks.filter { !it.auto && !it.lang.startsWith("ko") }
+        if (own.isEmpty()) return null
+        val text = r?.lines?.joinToString("") { it.text } ?: ""
+        val want = when {
+            text.any { it in 'ぁ'..'ヺ' } -> "ja"
+            text.any { it in '一'..'鿿' } -> "zh"
+            text.isNotEmpty() -> "en"
+            else -> null
+        }
+        return own.firstOrNull { want != null && it.lang.startsWith(want) } ?: own.firstOrNull { it.lang.startsWith("ja") } ?: own.first()
+    }
+
+    companion object {
+        private const val BASE = "https://www.youtube.com"
+
+        fun lengthOf(page: String): Long =
+            (jsonAfter(page, "ytInitialPlayerResponse")?.optJSONObject("videoDetails")?.optString("lengthSeconds")?.toLongOrNull() ?: 0L) * 1000
+
+        private val NOT_OFFICIAL = Regex("(?i)cover|歌ってみた|弾いてみた|reaction|リアクション|karaoke|カラオケ|piano|instrumental|off vocal|커버|반응")
+
+        fun pick(all: List<Video>, artist: String, clean: String, alt: String?, durMs: Long): List<Video> {
+            val out = ArrayList<Pair<Int, Video>>()
+            for (v in all) {
+                if (NOT_OFFICIAL.containsMatchIn(v.title) && !NOT_OFFICIAL.containsMatchIn(clean)) continue
+                val nt = LyricsText.norm(v.title)
+                val titled = listOfNotNull(clean, alt).any { val n = LyricsText.norm(it); n.isNotEmpty() && nt.contains(n) }
+                if (!titled) continue
+                val ownChannel = LyricsText.sameArtist(artist, v.channel.removeSuffix(" - Topic")) && !v.channel.endsWith(" - Topic")
+                if (!ownChannel && !v.verified) continue
+                // a music video may run longer than the recording (an intro, a scene after the song), not much shorter
+                if (durMs > 0 && v.lengthMs > 0 && (v.lengthMs < durMs - 15_000 || v.lengthMs > durMs + 150_000)) continue
+                var score = (if (ownChannel) 4 else 0) + (if (v.verified) 2 else 0)
+                if (durMs > 0 && v.lengthMs > 0 && Math.abs(v.lengthMs - durMs) <= 5000) score += 1
+                out.add(score to v)
+            }
+            return out.sortedByDescending { it.first }.map { it.second }
+        }
+
+        // ---- parsing --------------------------------------------------------------------------------------------------
+
+        /** The JSON object assigned after [name] in a page's scripts ("var ytInitialData = {...};"). */
+        fun jsonAfter(html: String?, name: String): JSONObject? {
+            if (html == null) return null
+            quoted(html, name)?.let { return it }
+            var i = html.indexOf(name)
+            while (i >= 0) {
+                val eq = html.indexOf('=', i + name.length)
+                val open = if (eq >= 0) html.indexOf('{', eq) else -1
+                if (open >= 0 && html.substring(i + name.length, open).trim().let { it == "=" || it.isEmpty() || it.endsWith("=") }) {
+                    val end = matchingBrace(html, open)
+                    if (end > open) try { return JSONObject(html.substring(open, end + 1)) } catch (_: Exception) {}
+                }
+                i = html.indexOf(name, i + name.length)
+            }
+            return null
+        }
+
+        /** The phone page's form, `var ytInitialData = '\x7b\x22…'`: a string of the JSON with `\xHH` escapes. */
+        private fun quoted(html: String, name: String): JSONObject? {
+            var i = html.indexOf(name)
+            while (i >= 0) {
+                var k = i + name.length
+                while (k < html.length && html[k] == ' ') k++
+                if (k < html.length && html[k] == '=') {
+                    k++
+                    while (k < html.length && html[k] == ' ') k++
+                    if (k < html.length && html[k] == '\'') return try { unquote(html, k + 1) } catch (_: Exception) { null }
+                }
+                i = html.indexOf(name, i + name.length)
+            }
+            return null
+        }
+
+        private fun unquote(html: String, from: Int): JSONObject? {
+            val sb = StringBuilder()
+            var k = from
+            while (k < html.length) {
+                val c = html[k]
+                if (c == '\'') return JSONObject(sb.toString())
+                if (c == '\\' && k + 1 < html.length) {
+                    val n = html[k + 1]
+                    when {
+                        n == 'x' && k + 3 < html.length -> { sb.append(html.substring(k + 2, k + 4).toInt(16).toChar()); k += 4 }
+                        n == 'u' && k + 5 < html.length -> { sb.append(html.substring(k + 2, k + 6).toInt(16).toChar()); k += 6 }
+                        else -> { sb.append(n); k += 2 }
+                    }
+                    continue
+                }
+                sb.append(c)
+                k++
+            }
+            return null
+        }
+
+        private fun matchingBrace(s: String, open: Int): Int {
+            var depth = 0
+            var inStr = false
+            var esc = false
+            var i = open
+            while (i < s.length) {
+                val c = s[i]
+                if (inStr) {
+                    if (esc) esc = false else if (c == '\\') esc = true else if (c == '"') inStr = false
+                } else when (c) {
+                    '"' -> inStr = true
+                    '{' -> depth++
+                    '}' -> { depth--; if (depth == 0) return i }
+                }
+                i++
+            }
+            return -1
+        }
+
+        /** The videos on a search page, in its order. */
+        fun parseSearch(html: String?): List<Video> {
+            val root = jsonAfter(html, "ytInitialData") ?: return emptyList()
+            val out = ArrayList<Video>()
+            walk(root) { k, o ->
+                if (k != "videoRenderer") return@walk
+                val id = o.optString("videoId", "")
+                if (id.isEmpty()) return@walk
+                val title = runsText(o.optJSONObject("title"))
+                val channel = runsText(o.optJSONObject("ownerText")).ifEmpty { runsText(o.optJSONObject("longBylineText")) }
+                val len = clockMs(o.optJSONObject("lengthText")?.optString("simpleText") ?: "")
+                var verified = false
+                val badges = o.optJSONArray("ownerBadges")
+                if (badges != null) for (i in 0 until badges.length()) {
+                    val st = badges.optJSONObject(i)?.optJSONObject("metadataBadgeRenderer")?.optString("style") ?: ""
+                    if (st.contains("VERIFIED")) verified = true
+                }
+                out.add(Video(id, title, channel, len, verified))
+            }
+            return out.distinctBy { it.id }
+        }
+
+        /** The caption tracks a watch page lists. */
+        fun parseTracks(html: String?): List<CaptionTrack> {
+            val root = jsonAfter(html, "ytInitialPlayerResponse") ?: return emptyList()
+            val arr = root.optJSONObject("captions")?.optJSONObject("playerCaptionsTracklistRenderer")?.optJSONArray("captionTracks")
+                ?: return emptyList()
+            val out = ArrayList<CaptionTrack>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val url = o.optString("baseUrl", "")
+                if (!url.startsWith("https://www.youtube.com/") && !url.startsWith("/api/timedtext")) continue
+                val full = if (url.startsWith("/")) BASE + url else url
+                val vss = o.optString("vssId", "")
+                out.add(CaptionTrack(o.optString("languageCode", ""), o.optString("kind", "") == "asr" || vss.startsWith("a."), full))
+            }
+            return out
+        }
+
+        private val NOT_LYRICS = Regex("^[\\s♪♫♬～~\\-–—\\[\\]()（）【】『』「」]*$|^[\\[(（【](音楽|music|음악|拍手|applause|박수|歓声)[\\])）】]$", RegexOption.IGNORE_CASE)
+
+        private fun cueText(s: String): String = s.replace("\n", " ").replace(Regex("\\s+"), " ")
+            .replace(Regex("^[♪♫♬\\s]+|[♪♫♬\\s]+$"), "").trim()
+
+        /** "json3" captions: events with tStartMs, dDurationMs and segs[].utf8. */
+        fun parseJson3(body: String?): List<Cue> {
+            if (body.isNullOrBlank() || !body.trimStart().startsWith("{")) return emptyList()
+            val ev = try { JSONObject(body).optJSONArray("events") } catch (e: Exception) { null } ?: return emptyList()
+            val out = ArrayList<Cue>()
+            for (i in 0 until ev.length()) {
+                val e = ev.optJSONObject(i) ?: continue
+                val segs = e.optJSONArray("segs") ?: continue
+                val sb = StringBuilder()
+                for (j in 0 until segs.length()) sb.append(segs.optJSONObject(j)?.optString("utf8", "") ?: "")
+                val text = cueText(sb.toString())
+                if (text.isEmpty() || NOT_LYRICS.matches(text)) continue
+                out.add(Cue(e.optLong("tStartMs", 0), e.optLong("dDurationMs", 0), text))
+            }
+            return out
+        }
+
+        private val XML_TEXT = Regex("<text[^>]*\\bstart=\"([0-9.]+)\"[^>]*?(?:\\bdur=\"([0-9.]+)\")?[^>]*>(.*?)</text>", RegexOption.DOT_MATCHES_ALL)
+
+        /** The older XML captions: <text start="1.2" dur="3.4">…</text>. */
+        fun parseXml(body: String?): List<Cue> {
+            if (body.isNullOrBlank()) return emptyList()
+            val out = ArrayList<Cue>()
+            for (m in XML_TEXT.findAll(body)) {
+                val text = cueText(Html.decode(Html.decode(m.groupValues[3].replace(Regex("<[^>]+>"), ""))))
+                if (text.isEmpty() || NOT_LYRICS.matches(text)) continue
+                val st = (m.groupValues[1].toDoubleOrNull() ?: continue) * 1000
+                val du = (m.groupValues[2].toDoubleOrNull() ?: 0.0) * 1000
+                out.add(Cue(st.toLong(), du.toLong(), text))
+            }
+            return out
+        }
+
+        /** (original, Korean) by time: each original cue with the Korean cue that overlaps it most (at least half). */
+        fun pairCues(orig: List<Cue>, ko: List<Cue>): List<PageLine> {
+            val out = ArrayList<PageLine>()
+            for (o in orig) {
+                if (LyricsText.hasHangul(o.text)) continue
+                val oe = o.startMs + Math.max(1L, o.durMs)
+                var best: Cue? = null
+                var bestOv = 0L
+                for (k in ko) {
+                    val ke = k.startMs + Math.max(1L, k.durMs)
+                    val ov = Math.min(oe, ke) - Math.max(o.startMs, k.startMs)
+                    if (ov > bestOv) { bestOv = ov; best = k }
+                }
+                val b = best ?: continue
+                val shorter = Math.min(Math.max(1L, o.durMs), Math.max(1L, b.durMs))
+                if (bestOv * 2 >= shorter && LyricsText.hasHangul(b.text)) out.add(PageLine(o.text, b.text))
+            }
+            return out
+        }
+
+        private fun runsText(o: JSONObject?): String {
+            if (o == null) return ""
+            o.optString("simpleText", "").takeIf { it.isNotEmpty() }?.let { return it }
+            val runs = o.optJSONArray("runs") ?: return ""
+            val sb = StringBuilder()
+            for (i in 0 until runs.length()) sb.append(runs.optJSONObject(i)?.optString("text", "") ?: "")
+            return sb.toString()
+        }
+
+        private fun clockMs(s: String): Long {
+            val p = s.trim().split(":").mapNotNull { it.toLongOrNull() }
+            if (p.isEmpty()) return 0L
+            var sec = 0L
+            for (x in p) sec = sec * 60 + x
+            return sec * 1000
+        }
+
+        private fun walk(v: Any?, f: (String, JSONObject) -> Unit) {
+            when (v) {
+                is JSONObject -> for (k in v.keys()) {
+                    val c = v.opt(k)
+                    if (c is JSONObject) f(k, c)
+                    walk(c, f)
+                }
+                is JSONArray -> for (i in 0 until v.length()) walk(v.opt(i), f)
+            }
+        }
+
+
+    }
+}
+
+/** YouTube as a fill source (after Bugs, before Genius). */
+class YouTubeFill(private val yt: YouTube) : FillSource {
+    override val id = "youtube"
+
+    override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
+        for (v in yt.videos(q).take(2)) {
+            val (page, tracks) = yt.tracks(v) ?: continue
+            val ko = if (wantKo) tracks.firstOrNull { !it.auto && it.lang.startsWith("ko") } else null
+            val orig = yt.originalTrack(tracks, base) ?: continue
+            val oc = yt.cues(orig.url)
+            if (base != null) {
+                if (ko == null) continue
+                val pairs = YouTube.pairCues(oc, yt.cues(ko.url))
+                if (pairs.size < 3) continue
+                enough(base, pairs)?.let { return it.copy(source = join("YouTube", base.source)) }
+                continue
+            }
+            if (oc.size < 4) continue
+            val pairs = if (ko != null) YouTube.pairCues(oc, yt.cues(ko.url)) else emptyList()
+            val len = if (v.lengthMs > 0) v.lengthMs else YouTube.lengthOf(page)
+            return Lyrics(oc.map { c -> Line(c.startMs, c.startMs + c.durMs, c.text, null, pairs.firstOrNull { it.orig == c.text }?.ko) }, true, "YouTube", len)
+        }
+        return null
+    }
+}

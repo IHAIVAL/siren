@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // the lyrics' Google search needs a window for its hidden page
+        com.oneuibook.siren.next.lyrics.GoogleSearch.host(this)
         if (loggedIn) started()
     }
 
@@ -63,6 +65,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         SpotifyWebDevice.detach(this)
+        com.oneuibook.siren.next.lyrics.GoogleSearch.host(null)
         super.onDestroy()
     }
 
