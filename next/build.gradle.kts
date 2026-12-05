@@ -80,6 +80,9 @@ dependencies {
     implementation("androidx.compose.animation:animation")
     // ComponentActivity.setContent: latest stable on Google Maven (checked 2026-12-05)
     implementation("androidx.activity:activity-compose:1.13.0")
+    // media session, notification, lock screen and Bluetooth buttons (AndroidX, allowed 12-05); latest stable on Google
+    // Maven (checked 2026-12-05)
+    implementation("androidx.media3:media3-session:1.11.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
