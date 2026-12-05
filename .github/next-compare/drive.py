@@ -484,7 +484,11 @@ def scenario(r, folded):
                 nap(2)
                 r.shot("h3_full_lyrics_queue", "전체 화면 가사에서 대기열")
                 r.back()
-            r.back()
+            # (the queue took the lyrics' place on two columns: its Back leaves no lyrics, and one Back more would take the
+            # full window back to the split before h4, which then swiped up in the split; Ally QA 12-06)
+            _, kv = r.where()
+            if r.lyrics_open(kv):
+                r.back()
             nap(1.5)
         rects, kv = r.where()
         s = r.find(rects, "strip")
