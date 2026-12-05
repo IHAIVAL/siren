@@ -74,6 +74,24 @@ class PlateauRowsTest {
         assertEquals(48f, r[Part.PLAY].sp, 0f); assertEquals(36f, r[Part.PREV].sp, 0f); assertEquals(23f, r[Part.SHUFFLE].sp, 0f); assertEquals(24f, r[Part.ACTIONS].sp, 0f)
     }
 
+    /**
+     * Beside the pages (old measureBleed / layoutBleed, the same clamps as the phone): on a wide pane ⏮ ⏭ keep 72dp, on
+     * 폴드 울트라's unfolded upright pane (351.6dp) they come in to 48dp; ⏯'s box clears the times row (72dp), its glyph
+     * keeps 48dp (Ally QA 12-06: Next had 72dp ⏮ ⏭ there, the old app 48).
+     */
+    @Test fun besideThePagesTheTransportComesIn() {
+        val side = PlateauRows.Form(Classic.Form.BLEED_SIDE)
+        val wide = PlateauRows.of(409.5f - 16f, 0f, 0f, side)
+        assertEquals(72f, wide[Part.PREV].box.w, 0.01f); assertEquals(72f, wide[Part.PLAY].box.w, 0.01f)
+        val narrow = PlateauRows.of(351.6f - 16f, 0f, 0f, side)
+        assertEquals(48f, narrow[Part.PREV].box.w, 0.01f); assertEquals(48f, narrow[Part.NEXT].box.w, 0.01f)
+        assertEquals(72f, narrow[Part.PLAY].box.w, 0.01f)
+        assertEquals(48f, narrow[Part.PLAY].sp, 0f); assertEquals(36f, narrow[Part.PREV].sp, 0f)
+        // (8dp at least beside ⏯ and beside shuffle / repeat)
+        assertTrue(narrow[Part.PREV].box.r <= narrow[Part.PLAY].box.l - 8f)
+        assertTrue(narrow[Part.PREV].box.l >= narrow[Part.SHUFFLE].box.r + 8f - 0.01f)
+    }
+
     /** The raised block = the old phone's (user 12-05 screenshot) on the plateau's background. */
     @Test fun raisedBlock() {
         val r = PlateauRows.of(395f, 0f, 1f)

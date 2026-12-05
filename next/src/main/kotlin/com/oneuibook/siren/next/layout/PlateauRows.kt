@@ -183,16 +183,26 @@ object PlateauRows {
      *    stepped about the middle.
      */
     /**
-     * ⏯ and ⏮ ⏭ on a phone-shaped card [w] wide (old layoutBleed: play 88 (cover screen 80), prev / next 72 (64); a narrow
-     * pane takes them in so they keep 8dp beside shuffle / repeat and beside play: play down to 78 (72), prev / next down
-     * to 48; diff item 11). Beside the pages both are 72.
+     * ⏯ and ⏮ ⏭ on a phone-shaped card [w] wide (old measureBleed / layoutBleed: play 88 (cover screen 80), prev / next
+     * 72 (64); a narrow pane takes them in so they keep 8dp beside shuffle / repeat and beside play: play down to 78 (72),
+     * prev / next down to 48; diff item 11). Beside the pages the same sizes, and play's box comes in to clear the times
+     * row above it (old `clear`: twice the way from the times' foot less 4dp to the row's middle, 72dp there; the glyph
+     * keeps its size). Ally QA 12-06, 폴드 울트라 unfolded: prev / next were 72dp where the old pane has 48.
      */
     private fun bleedSizes(w: Float, f: Form): Pair<Float, Float> {
-        if (f.kind == Classic.Form.BLEED_SIDE) return 72f to 72f
         val W = w + 2f * Layout.FLOAT
-        val play = maxOf(if (f.cover) 72f else 78f, minOf(if (f.cover) 80f else 88f, 2f * (W / 2f - 24f - 112f)))
-        return play to maxOf(48f, minOf(if (f.cover) 64f else 72f, W / 2f - 24f - 64f - play / 2f))
+        var play = maxOf(if (f.cover) 72f else 78f, minOf(if (f.cover) 80f else 88f, 2f * (W / 2f - 24f - 112f)))
+        val skip = maxOf(48f, minOf(if (f.cover) 64f else 72f, W / 2f - 24f - 64f - play / 2f))
+        val clear = 2f * (bleedCtrl(f) - (BLEED_TIMES + 8f - 4f))
+        if (play > clear && clear >= PLAY_DP + 12f) play = clear
+        return play to skip
     }
+
+    /** The transport's middle under the bar's top on a phone-shaped card (old ctrlY − seekY). */
+    private fun bleedCtrl(f: Form) = if (f.kind == Classic.Form.BLEED_SIDE) 75f else if (f.cover) 90f else 94f
+
+    /** The times' middle under the bar's top there (16dp high). */
+    private const val BLEED_TIMES = 35f
 
     private fun classic(w: Float, f: Form): Rows = Builder(w).run {
         val k = f.kind
@@ -209,9 +219,9 @@ object PlateauRows {
             // (the old bar's line runs near its view's foot, h − 7dp, the view starting 12dp above seekY: seekY + 14.1;
             // b30 compare: Next's line was 14dp too high)
             bar(seek + BLEED_LINE, l = 16f)
-            times(seek + 35f, 16f, 1f, 1f)
+            times(seek + BLEED_TIMES, 16f, 1f, 1f)
             hidden(Part.DEVICE, Box(w / 2, seek + 25f, w - 16f, seek + 45f))
-            val ctrl = seek + (if (side) 75f else if (f.cover) 90f else 94f)
+            val ctrl = seek + bleedCtrl(f)
             val W = w + 2f * Layout.FLOAT
             val (play, p) = bleedSizes(w, f)
             val sideB = 44.2f
