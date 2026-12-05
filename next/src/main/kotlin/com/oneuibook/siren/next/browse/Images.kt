@@ -1,0 +1,119 @@
+package com.oneuibook.siren.next.browse
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
+import android.util.LruCache
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.Executors
+
+/**
+ * Pictures of the browse pages (covers, artist photos, avatars): https only, kept on disk and in memory, decoded no
+ * bigger than asked. The player's own covers stay with its art store.
+ */
+object Images {
+    private val mem = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+    }
+    private val io = Executors.newFixedThreadPool(4)
+    private val main = Handler(Looper.getMainLooper())
+    private val waiting = HashMap<String, MutableList<(ImageBitmap?) -> Unit>>()
+    @Volatile var dir: File? = null
+    /** Tests answer from here instead of the network. */
+    @Volatile var fetch: (String) -> ByteArray? = ::download
+
+    fun cached(url: String, px: Int): ImageBitmap? = mem.get(key(url, px))
+
+    private fun key(url: String, px: Int) = url + "#" + bucket(px)
+    private fun bucket(px: Int) = when { px <= 160 -> 160; px <= 320 -> 320; px <= 640 -> 640; else -> 1280 }
+
+    /** [done] runs on the main thread (null: no picture). */
+    fun load(url: String, px: Int, done: (ImageBitmap?) -> Unit) {
+        val k = key(url, px)
+        mem.get(k)?.let { done(it); return }
+        synchronized(waiting) {
+            val l = waiting[k]
+            if (l != null) { l += done; return }
+            waiting[k] = mutableListOf(done)
+        }
+        io.execute {
+            val b = runCatching { decode(bytes(url) ?: return@runCatching null, bucket(px)) }.getOrNull()
+            if (b != null) mem.put(k, b)
+            main.post { synchronized(waiting) { waiting.remove(k) }?.forEach { it(b) } }
+        }
+    }
+
+    private fun bytes(url: String): ByteArray? {
+        if (!url.startsWith("https://")) return null
+        val d = dir
+        val f = d?.let { File(it, sha1(url)) }
+        if (f != null && f.isFile && f.length() > 0) return f.readBytes()
+        val b = fetch(url) ?: return null
+        if (f != null) runCatching { d.mkdirs(); val t = File(d, f.name + ".tmp"); t.writeBytes(b); t.renameTo(f) }
+        return b
+    }
+
+    private fun decode(b: ByteArray, px: Int): ImageBitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(b, 0, b.size, o)
+        var s = 1
+        while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= px) s *= 2
+        val bm: Bitmap = BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = s }) ?: return null
+        return bm.asImageBitmap()
+    }
+
+    private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private fun download(url: String): ByteArray? = runCatching {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.instanceFollowRedirects = false
+        c.connectTimeout = 8000
+        c.readTimeout = 15000
+        try { if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null } finally { c.disconnect() }
+    }.getOrNull()
+}
+
+/**
+ * A cover or photo filling [modifier]'s box, clipped to [shape]; until it comes (or without one) the placeholder tint
+ * with the icon [glyph] in the middle (old Img.ArtView).
+ */
+@Composable
+fun Art(url: String?, modifier: Modifier, shape: Shape, px: Int = 320, glyph: BIcon? = BIcon.NOTE, rim: Boolean = false) {
+    val look = LocalLook.current
+    var img by remember(url, px) { mutableStateOf(url?.let { Images.cached(it, px) }) }
+    if (url != null && img == null) DisposableEffect(url, px) {
+        var live = true
+        Images.load(url, px) { if (live) img = it }
+        onDispose { live = false }
+    }
+    var m = modifier.clip(shape).background(look.placeholder)
+    if (rim) m = m.border(0.7.dp, look.coverRim, shape)
+    Box(m, contentAlignment = Alignment.Center) {
+        val i = img
+        if (i != null) Image(i, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        else if (glyph != null) Icon(glyph, look.text3, Modifier.fillMaxSize(0.4f))
+    }
+}

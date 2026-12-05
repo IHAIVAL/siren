@@ -1,0 +1,101 @@
+package com.oneuibook.siren.next.browse
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.CubicBezierEasing
+import kotlin.math.abs
+import kotlin.math.min
+
+/**
+ * The browse pages' look, the old app's values (Ui.java, Widgets.java): One UI grouped background, white/near-black cards,
+ * three text greys, the accent (Prism red by default; Settings > Display picks another in N10).
+ */
+@Immutable
+data class Look(
+    val dark: Boolean,
+    val accent: Color = Color(0xFFE92D44),
+) {
+    val bg = if (dark) Color(0xFF010102) else Color(0xFFF2F2F5)
+    val card = if (dark) Color(0xFF17171A) else Color.White
+    val text = if (dark) Color(0xFFFCFCFF) else Color(0xFF010102)
+    val text2 = if (dark) Color(0xFF99999E) else Color(0xFF77777A)
+    val text3 = if (dark) Color(0x66EBEBF5) else Color(0x4D3C3C43)
+    val chip = if (dark) Color(0xFF252528) else Color(0xFFE8E8ED)
+    val separator = if (dark) Color(0x1EFFFFFF) else Color(0x10000000)
+    val placeholder = if (dark) Color(0xFF2C2C2E) else Color(0xFFE9E9EE)
+    val pressed = if (dark) Color(0x33FFFFFF) else Color(0x1A000000)
+    /** Thin frame around covers (Widgets.coverCard). */
+    val coverRim = if (dark) Color(0x1EFFFFFF) else Color(0x12000000)
+    val cardRim = if (dark) Color(0x1AFFFFFF) else Color(0x10000000)
+}
+
+val LocalLook = staticCompositionLocalOf { Look(dark = false) }
+
+/** Old Ui text styles: sans-serif at 400/500/600/700, letter spacing as each element had it. */
+object Type {
+    val bigTitle = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em)
+    val section = TextStyle(fontSize = 20.5.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.022).em)
+    val barTitle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    val rowTitle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.01).em)
+    val rowSub = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Normal)
+    val caption = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal)
+    val cardTitle = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.012).em)
+    val cardSub = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal)
+}
+
+/** Page side margin of lists and grids (Widgets.PAGE_MARGIN_DP). */
+const val PAGE_MARGIN = 20
+
+/**
+ * The squircle rule (user 12-01 "모든 디자인요소 스퀘어클로 통일"): a near-square element is round; any other gets corners of
+ * about a third of its short side, at most 20dp (old Ui.shapeR).
+ */
+object SquircleShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val m = min(size.width, size.height)
+        val r = when {
+            m <= 0f -> 0f
+            abs(size.width - size.height) < m * 0.2f -> m / 2f
+            else -> min(with(density) { 20.dp.toPx() }, m * 0.34f)
+        }
+        return RoundedCornerShape(r).createOutline(size, layoutDirection, density)
+    }
+}
+
+/** One UI recoil press (100ms linear in, 350ms 0.22,0.25,0,1 out). Scales: icons .90, buttons/tiles .96, rows .98. */
+object Press {
+    const val ICON = 0.90f
+    const val BUTTON = 0.96f
+    const val ROW = 0.98f
+    private val release = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
+
+    fun Modifier.pressable(scale: Float, onClick: (() -> Unit)?, label: String? = null): Modifier = if (onClick == null) this else composed {
+        val src = remember { MutableInteractionSource() }
+        val down by src.collectIsPressedAsState()
+        val s by animateFloatAsState(if (down) scale else 1f, if (down) tween(100) else tween(350, easing = release), label = "press")
+        graphicsLayer { scaleX = s; scaleY = s }.clickable(src, indication = null, onClickLabel = label, onClick = onClick)
+    }
+}

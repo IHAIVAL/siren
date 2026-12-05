@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Browse side (home, explore, search, library, pages, account, settings): carried over from the old app's strings. -->
+<resources>
+    <string name="tab_home">홈</string>
+    <string name="tab_explore">탐색</string>
+    <string name="tab_library">보관함</string>
+    <string name="home_recent">최근 재생</string>
+    <string name="home_today">오늘의 추천</string>
+    <string name="home_new_for_you">회원님을 위한 최신 음악</string>
+    <string name="home_playlists">내 플레이리스트</string>
+    <string name="home_heard">최근·많이 들은 곡</string>
+    <string name="lib_liked">좋아요 표시한 곡</string>
+    <string name="exp_saved_albums">저장한 앨범</string>
+    <string name="home_artists">자주 듣는 아티스트</string>
+    <string name="home_artist_records">%1$s의 음반</string>
+    <string name="exp_new_albums">새로 나온 앨범</string>
+    <string name="home_charts">나의 차트</string>
+    <string name="chart_short">최근 4주</string>
+    <string name="chart_medium">최근 6개월</string>
+    <string name="chart_long">전체 기간</string>
+    <string name="exp_recent_tracks">최근 들은 곡</string>
+    <string name="exp_recent_albums">최근 들은 앨범</string>
+    <string name="exp_top_4w">많이 들은 곡 · 4주</string>
+    <string name="exp_top_6m">많이 들은 곡 · 6개월</string>
+    <string name="exp_top_all">많이 들은 곡 · 전체</string>
+    <string name="exp_top_artists">많이 들은 아티스트</string>
+    <string name="exp_because">%1$s 기반 추천</string>
+    <string name="exp_your_genre">%1$s 더 듣기</string>
+    <string name="exp_followed_new">팔로우한 아티스트의 최근 음반</string>
+    <string name="exp_followed">팔로우한 아티스트</string>
+    <string name="exp_this_year">%1$d년의 곡</string>
+    <string name="exp_era">%1$d년대</string>
+    <string-array name="genres">
+        <item>전체</item>
+        <item>K-POP</item>
+        <item>팝</item>
+        <item>힙합</item>
+        <item>R&amp;B</item>
+        <item>J-POP</item>
+        <item>록</item>
+        <item>인디</item>
+        <item>재즈</item>
+        <item>클래식</item>
+        <item>발라드</item>
+        <item>일렉트로닉</item>
+    </string-array>
+    <string name="n_tracks">%d곡</string>
+    <string name="connect_message">Spotify 계정을 연결하면 내 음악이 여기에 표시돼요.</string>
+    <string name="connect_spotify">Spotify 연결</string>
+    <string name="exp_refresh">새로 추천</string>
+    <string name="lib_playlists">플레이리스트</string>
+    <string name="lib_albums">앨범</string>
+    <string name="lib_artists">아티스트</string>
+    <string name="lib_recent">최근 재생</string>
+    <string name="lib_shows">팟캐스트</string>
+    <string name="lib_episodes">저장한 에피소드</string>
+    <string name="lib_audiobooks">오디오북</string>
+    <string name="lib_signin">로그인하여 음악 보관함을 동기화하세요</string>
+    <string name="lib_recently_saved">최근 저장한 곡</string>
+    <string name="empty">아직 아무것도 없어요</string>
+    <string name="load_failed">불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="play">재생</string>
+    <string name="shuffle">셔플</string>
+    <string name="n_minutes">%d분</string>
+    <string name="n_episodes">에피소드 %d개</string>
+    <string name="popular_songs">인기 곡</string>
+    <string name="show_all">모두 보기</string>
+    <string name="discography">디스코그래피</string>
+    <string name="discog_all">전체</string>
+    <string name="albums">앨범</string>
+    <string name="singles_eps">싱글 및 EP</string>
+    <string name="compilations">컴필레이션</string>
+    <string name="artist">아티스트</string>
+    <string name="follow">팔로우</string>
+    <string name="following">팔로잉</string>
+    <string name="lib_episodes_scope">저장한 에피소드를 보려면 설정 › 계정에서 Spotify를 다시 연결하세요.</string>
+    <string name="search">검색</string>
+    <string name="search_hint">노래, 아티스트, 앨범</string>
+    <string name="search_recent">최근 검색어</string>
+    <string name="search_clear">지우기</string>
+    <string name="search_suggestions">추천 검색어</string>
+    <string name="search_rate_limited">Spotify가 잠시 기다려 달라고 했어요. %1$d초 뒤에 다시 검색해요.</string>
+    <string name="browse_genres">장르 둘러보기</string>
+    <string name="no_results">검색 결과가 없어요</string>
+    <string name="songs">노래</string>
+    <string name="artists">아티스트</string>
+    <string name="playlists">플레이리스트</string>
+    <string name="search_episodes">에피소드</string>
+    <string name="login_needed">먼저 Spotify를 연결해 주세요</string>
+</resources>
