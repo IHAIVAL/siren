@@ -110,11 +110,12 @@ fun PlayerScreen(
             // mirror reaches (와이드 폴드 바깥 가로 4:6; §3.2 "바깥쪽 절반은 가사 배경 같은 그라데이션")
             Box(Modifier.fillMaxSize().background(backdrop(s.palette.corners, s.palette.base)))
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = lay.coverAlpha }) {
-                CoverSheet(shown.art, lay.cover.offset(-o.l, -o.t), lay.sheet.offset(-o.l, -o.t), mirror = 1f - lay.lyricsAlpha)
+                CoverStage(shown.art, lay.cover.offset(-o.l, -o.t), if (o.t <= 0.5f) win.insets.top else 0f,
+                    phone = kind == WindowKind.PHONE, mirror = 1f - lay.lyricsAlpha)
             }
             for (g in lay.ghosts) when (g.part) {
                 Ghost.Part.COVER -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = g.alpha }) {
-                    CoverSheet(shown.art, g.box.offset(-o.l, -o.t), Layout.sheetOf(g.box).offset(-o.l, -o.t), coverOnly = true)
+                    CoverStage(shown.art, g.box.offset(-o.l, -o.t), 0f, phone = false, coverOnly = true)
                 }
                 Ghost.Part.CHIPS -> Chips(Modifier.at(g.box).graphicsLayer { alpha = g.alpha }, words?.hasPron == true, s.singOn, false, {}, motion, app) {}
             }

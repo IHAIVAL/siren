@@ -1,0 +1,44 @@
+package com.oneuibook.siren.next.ui
+
+import android.graphics.RectF
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import com.oneuibook.siren.next.art.Art
+import com.oneuibook.siren.next.layout.Box
+import com.oneuibook.siren.next.look.Stage
+
+/**
+ * The old player's stage (look/Stage: album background, cover, mirrors above, below and beside it) in the pane the
+ * canvas fills, the cover at [cover] (dp, in the pane's coordinates). [statusInset] (dp): the status bar over the pane's
+ * top. [phone]: the phone's one-column player. [mirror] fades the mirrors (the lyrics page keeps the cover alone).
+ */
+@Composable
+fun CoverStage(
+    art: Art?, cover: Box, statusInset: Float, phone: Boolean,
+    modifier: Modifier = Modifier.fillMaxSize(), coverOnly: Boolean = false, mirror: Float = 1f,
+) {
+    var tick by remember { mutableIntStateOf(0) }
+    val stage = remember { Stage { tick++ } }
+    val pane = remember { RectF() }
+    val box = remember { RectF() }
+    Canvas(modifier) {
+        tick
+        val a = art ?: return@Canvas
+        val d = density
+        box.set(cover.l * d, cover.t * d, cover.r * d, cover.b * d)
+        drawIntoCanvas { cv ->
+            val c = cv.nativeCanvas
+            if (coverOnly) { stage.drawCover(c, a.cover, box, 1f); return@drawIntoCanvas }
+            pane.set(0f, 0f, size.width, size.height)
+            stage.draw(c, a.cover, pane, box, d, statusInset * d, phone, mirrorK = mirror)
+        }
+    }
+}
