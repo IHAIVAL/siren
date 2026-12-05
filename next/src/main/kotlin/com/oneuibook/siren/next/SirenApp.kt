@@ -32,6 +32,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
+import com.oneuibook.siren.next.lyrics.Fill
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsHttp
 import com.oneuibook.siren.next.lyrics.LyricsStore
@@ -98,7 +99,10 @@ class SirenApp : Application() {
         // the source's own Korean lines are looked for in a Korean app only (old rule)
         val korean = java.util.Locale.getDefault().language == "ko"
         val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4))
-        lyrics = LyricsStore(java.io.File(cacheDir, "lyrics"), Executors.newSingleThreadExecutor(), { q -> pick.find(q, korean) })
+        val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"))
+        lyrics = LyricsStore(java.io.File(cacheDir, "lyrics"), Executors.newSingleThreadExecutor(), { q, key ->
+            fill.run(q, pick.find(q, korean), korean, key)?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
+        })
         scope.launch {
             var was: PlayerState? = null
             store.state.collect { s ->

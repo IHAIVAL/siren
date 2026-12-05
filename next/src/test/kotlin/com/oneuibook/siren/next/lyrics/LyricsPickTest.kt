@@ -153,7 +153,7 @@ class LyricsPickTest {
         var asks = 0
         var clock = 0L
         val found = lyr("x", 180_000)
-        val find = { q: LyricsQuery -> asks++; if (q.title == "none") null else found.copy(lines = found.lines.map { it.copy(trans = "번역", pron = "발음") }) }
+        val find = { q: LyricsQuery, _: String -> asks++; if (q.title == "none") null else found.copy(lines = found.lines.map { it.copy(trans = "번역", pron = "발음") }) }
         val t1 = Track(TrackId.of(Source.SPOTIFY, "1"), "Song", "A", durationMs = 180_000)
         val t2 = Track(TrackId.of(Source.SPOTIFY, "2"), "none", "A", durationMs = 180_000)
         val s = PlayerState().withTrack(t1, PlayerState().palette, upNext = listOf(t2))
