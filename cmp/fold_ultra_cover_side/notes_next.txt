@@ -1,0 +1,8 @@
+seed: kind=PHONE_SIDE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=905.1429x368.7619dp density=2.625 playing=true pos=1614 track=Song_01 queue=5 out=THIS_PHONE dock=26,671,1156,857 mini=1220,671,2350,857
+seed: kind=PHONE_SIDE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=905.1429x368.7619dp density=2.625 playing=true pos=1612 track=Song_01 queue=5 out=THIS_PHONE dock=26,671,1156,857 mini=1220,671,2350,857
+C play: false -> false -> false
+TAP like: not on screen
+TAP chip_Sing: not on screen
+G drag down: open=False
+H: no handle (not a split window)
+took 347 s

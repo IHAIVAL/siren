@@ -1,10 +1,10 @@
-seed: kind=FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=707.0476x822.8571dp density=2.625 playing=true pos=2966 track=Song_01 queue=5 out=THIS_PHONE artist=996,1485,1677,1553 cover=933,133,1856,1056 dock=26,1863,896,2049 handle=897,0,960,2160 more=1698,126,1824,252 next=1510,1687,1699,1866 pane=933,0,1856,2160 plateau=954,1367,1835,1866 play=1300,1687,1489,1866 plus=1688,1377,1814,1503 prev=1090,1687,1279,1866 preview=996,1094,1793,1347 quality=1148,1648,1640,1706 repeat=1698,1724,1814,1840 seek=996,1543,1793,1627 shuffle=975,1724,1091,1840 strip=954,1897,1835,2086 strip_out=1698,1934,1814,2050 title=996,1396,1677,1485
-seed: kind=FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=707.0476x822.8571dp density=2.625 playing=true pos=1297 track=Song_01 queue=5 out=THIS_PHONE artist=996,1485,1677,1553 cover=933,133,1856,1056 dock=26,1863,896,2049 handle=897,0,960,2160 more=1698,126,1824,252 next=1510,1687,1699,1866 pane=933,0,1856,2160 plateau=954,1367,1835,1866 play=1300,1687,1489,1866 plus=1688,1377,1814,1503 prev=1090,1687,1279,1866 preview=996,1094,1793,1347 quality=1148,1648,1640,1706 repeat=1698,1724,1814,1840 seek=996,1543,1793,1627 shuffle=975,1724,1091,1840 strip=954,1897,1835,2086 strip_out=1698,1934,1814,2050 title=996,1396,1677,1485
+seed: kind=FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=707.0476x822.8571dp density=2.625 playing=true pos=1420 track=Song_01 queue=5 out=THIS_PHONE artist=996,1485,1677,1553 cover=933,133,1856,1056 dock=26,1863,896,2049 handle=897,0,960,2160 more=1698,126,1824,252 next=1510,1687,1699,1866 pane=933,0,1856,2160 plateau=954,1367,1835,1866 play=1300,1687,1489,1866 plus=1688,1377,1814,1503 prev=1090,1687,1279,1866 preview=996,1094,1793,1347 quality=1148,1648,1640,1706 repeat=1698,1724,1814,1840 seek=996,1543,1793,1627 shuffle=975,1724,1091,1840 strip=954,1897,1835,2086 strip_out=1698,1934,1814,2050 title=996,1396,1677,1485
+seed: kind=FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=707.0476x822.8571dp density=2.625 playing=true pos=1600 track=Song_01 queue=5 out=THIS_PHONE artist=996,1485,1677,1553 cover=933,133,1856,1056 dock=26,1863,896,2049 handle=897,0,960,2160 more=1698,126,1824,252 next=1510,1687,1699,1866 pane=933,0,1856,2160 plateau=954,1367,1835,1866 play=1300,1687,1489,1866 plus=1688,1377,1814,1503 prev=1090,1687,1279,1866 preview=996,1094,1793,1347 quality=1148,1648,1640,1706 repeat=1698,1724,1814,1840 seek=996,1543,1793,1627 shuffle=975,1724,1091,1840 strip=954,1897,1835,2086 strip_out=1698,1934,1814,2050 title=996,1396,1677,1485
+B: sliding the bar up did not open the player
 C play: false -> false -> false
-C: device is not on the player
 TAP like: not on screen
-G drag down: open=False
-H full: handle=(897, 0, 960, 2160)
+G drag down: open=True
+H full: handle=(5, 817, 68, 1342)
 H unfolded: handle=(897, 0, 960, 2160) open=True
 H handle right: open=True
-took 450 s
+took 518 s

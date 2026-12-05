@@ -1,14 +1,8 @@
-seed: kind=PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=411.42856x891.4286dp density=2.625 playing=true pos=490 track=Song_01 queue=5 out=THIS_PHONE dock=26,2043,1054,2229 mini=26,1836,1054,2022
-A: no music bar on the pages
-TAP play: not on screen
-C: quality is not on the player
-C: device is not on the player
-C: plus is not on the player
+seed: kind=PHONE_SIDE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=891.4286x411.42856dp density=2.625 playing=true pos=2158 track=Song_01 queue=5 out=THIS_PHONE dock=26,783,1138,969 mini=1202,783,2314,969
+seed: kind=PHONE_SIDE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=891.4286x411.42856dp density=2.625 playing=true pos=1731 track=Song_01 queue=5 out=THIS_PHONE dock=26,783,1138,969 mini=1202,783,2314,969
+C play: false -> false -> false
 TAP like: not on screen
-TAP shuffle: not on screen
-D: no lyrics preview on the player
-E: no now-playing strip
-TAP artist: not on screen
-G drag down: open=False
+TAP chip_Sing: not on screen
+G drag down: open=True
 H: no handle (not a split window)
-took 115 s
+took 395 s

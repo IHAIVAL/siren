@@ -1,0 +1,3 @@
+--------- beginning of crash
+12-05 12:36:28.327  7131  7134 F libc    : FORTIFY: pthread_mutex_lock called on a destroyed mutex (0x7cfbb3ae4a10)
+12-05 12:36:28.327  7131  7134 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 7134 (binder:7131_2), pid 7131 (screenrecord)

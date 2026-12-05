@@ -1,0 +1,8 @@
+seed: kind=FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=932.5714x704.0dp density=2.625 playing=true pos=1325 track=Song_01 queue=5 out=THIS_PHONE artist=1292,1152,2269,1220 cover=1369,74,2308,1013 dock=186,1544,1037,1717 handle=1193,0,1256,1848 more=2290,95,2416,221 next=2027,1354,2216,1533 pane=1229,0,2448,1848 plateau=1250,1034,2427,1533 play=1744,1354,1933,1533 plus=2280,1044,2406,1170 prev=1460,1354,1649,1533 preview=1292,761,2385,1014 quality=1444,1315,2232,1373 repeat=2290,1391,2406,1507 seek=1292,1210,2385,1294 shuffle=1271,1391,1387,1507 strip=1250,1565,2427,1754 strip_out=2290,1602,2406,1718 title=1292,1063,2269,1152
+seed: kind=FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=932.5714x704.0dp density=2.625 playing=true pos=1303 track=Song_01 queue=5 out=THIS_PHONE artist=1292,1152,2269,1220 cover=1369,74,2308,1013 dock=186,1544,1037,1717 handle=1193,0,1256,1848 more=2290,95,2416,221 next=2027,1354,2216,1533 pane=1229,0,2448,1848 plateau=1250,1034,2427,1533 play=1744,1354,1933,1533 plus=2280,1044,2406,1170 prev=1460,1354,1649,1533 preview=1292,761,2385,1014 quality=1444,1315,2232,1373 repeat=2290,1391,2406,1507 seek=1292,1210,2385,1294 shuffle=1271,1391,1387,1507 strip=1250,1565,2427,1754 strip_out=2290,1602,2406,1718 title=1292,1063,2269,1152
+C play: false -> false -> false
+TAP like: not on screen
+G drag down: open=True
+H full: handle=(1193, 0, 1256, 1848)
+H handle right: open=True
+took 502 s

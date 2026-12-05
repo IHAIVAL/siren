@@ -1,9 +1,8 @@
-seed: kind=FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=822.8571x707.0476dp density=2.625 playing=true pos=2461 track=Song_01 queue=5 out=THIS_PHONE artist=1148,1160,1981,1228 cover=1149,74,2096,1021 dock=26,1538,1048,1724 handle=1049,0,1112,1856 more=2002,95,2128,221 next=1771,1362,1960,1541 pane=1085,0,2160,1856 plateau=1106,1042,2139,1541 play=1528,1362,1717,1541 plus=1992,1052,2118,1178 prev=1285,1362,1474,1541 preview=1148,769,2097,1022 quality=1300,1323,1944,1381 repeat=2002,1399,2118,1515 seek=1148,1218,2097,1302 shuffle=1127,1399,1243,1515 strip=1106,1573,2139,1762 strip_out=2002,1610,2118,1726 title=1148,1071,1981,1160
-B: sliding the bar up did not open the player
+seed: kind=FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=822.8571x707.0476dp density=2.625 playing=true pos=1513 track=Song_01 queue=5 out=THIS_PHONE artist=1148,1160,1981,1228 cover=1149,74,2096,1021 dock=26,1538,1048,1724 handle=1049,0,1112,1856 more=2002,95,2128,221 next=1771,1362,1960,1541 pane=1085,0,2160,1856 plateau=1106,1042,2139,1541 play=1528,1362,1717,1541 plus=1992,1052,2118,1178 prev=1285,1362,1474,1541 preview=1148,769,2097,1022 quality=1300,1323,1944,1381 repeat=2002,1399,2118,1515 seek=1148,1218,2097,1302 shuffle=1127,1399,1243,1515 strip=1106,1573,2139,1762 strip_out=2002,1610,2118,1726 title=1148,1071,1981,1160
+seed: kind=FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=822.8571x707.0476dp density=2.625 playing=true pos=2353 track=Song_01 queue=5 out=THIS_PHONE artist=1148,1160,1981,1228 cover=1149,74,2096,1021 dock=26,1538,1048,1724 handle=1049,0,1112,1856 more=2002,95,2128,221 next=1771,1362,1960,1541 pane=1085,0,2160,1856 plateau=1106,1042,2139,1541 play=1528,1362,1717,1541 plus=1992,1052,2118,1178 prev=1285,1362,1474,1541 preview=1148,769,2097,1022 quality=1300,1323,1944,1381 repeat=2002,1399,2118,1515 seek=1148,1218,2097,1302 shuffle=1127,1399,1243,1515 strip=1106,1573,2139,1762 strip_out=2002,1610,2118,1726 title=1148,1071,1981,1160
 C play: false -> false -> false
-C: device is not on the player
 TAP like: not on screen
-G drag down: open=False
-H full: handle=(5, 666, 68, 1191)
+G drag down: open=True
+H full: handle=(1049, 0, 1112, 1856)
 H handle right: open=True
-took 381 s
+took 505 s

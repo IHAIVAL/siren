@@ -1,26 +1,90 @@
-kind=PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=411.42856x891.4286dp density=2.625 playing=false pos=7671 track=Song_01 queue=5 out=THIS_PHONE dock=26,2043,1054,2229 mini=26,1836,1054,2022
-t+1s playing=false pos=7671
-t+2s playing=false pos=7671
-t+3s playing=false pos=7671
-t+4s playing=false pos=7671
-t+5s playing=false pos=7671
-t+6s playing=false pos=7671
-t+7s playing=false pos=7671
-t+8s playing=false pos=7671
-after pause tap: playing=false pos=9268
-resume t+1s playing=false pos=10117
-resume t+2s playing=false pos=10117
-resume t+3s playing=false pos=10117
-resume t+4s playing=false pos=10117
-resume t+5s playing=false pos=10117
-resume t+6s playing=false pos=10117
-resume t+7s playing=false pos=10117
-resume t+8s playing=false pos=10117
+kind=UPRIGHT_SINGLE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=704.0x932.5714dp density=2.625 playing=false pos=13969 track=Song_01 queue=5 out=THIS_PHONE dock=26,2130,892,2316 mini=956,2130,1822,2316
+t+1s playing=false pos=13969
+   sound held by: (nobody)
+t+2s playing=false pos=13969
+t+3s playing=false pos=13969
+t+4s playing=false pos=13969
+   sound held by: (nobody)
+t+5s playing=false pos=13969
+t+6s playing=false pos=13969
+t+7s playing=false pos=13969
+t+8s playing=false pos=13969
+after pause tap: playing=false pos=15742
+resume t+1s playing=false pos=17579
+   sound held by: (nobody)
+resume t+2s playing=false pos=17579
+resume t+3s playing=false pos=17579
+resume t+4s playing=false pos=17579
+   sound held by: (nobody)
+resume t+5s playing=false pos=17579
+resume t+6s playing=false pos=17579
+resume t+7s playing=false pos=17579
+resume t+8s playing=false pos=17579
 
---- focus stack
-Audio Focus stack entries (last is top of stack):
-
-
---- notes (logcat SirenCI, whole run)
---------- beginning of main
-12-05 11:46:43.100  8279  8279 I SirenCI : done rects kind=PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=411.42856x891.4286dp density=2.625 playing=false pos=10117 track=Song_01 queue=5 out=THIS_PHONE artist=63,1573,901,1641 cover=0,79,1080,1159 more=922,100,1048,226 next=691,1826,880,2015 pane=0,0,1080,2340 plateau=21,1432,1059,2025 play=424,1805,655,2025 plus=912,1465,1038,1591 prev=200,1826,389,2015 preview=63,1158,1017,1411 quality=215,1737,864,1795 repeat=922,1862,1038,1978 seek=63,1632,1017,1716 shuffle=42,1862,158,1978 strip=21,2078,1059,2267 strip_out=922,2115,1038,2231 title=63,1485,901,1574
+--- notes (logcat, whole run)
+12-05 12:39:07.871 I/MediaFocusControl(  575): requestAudioFocus() from uid/pid 10209/4712 AA=USAGE_MEDIA/CONTENT_TYPE_MUSIC clientId=android.media.AudioManager@7a19d13com.oneuibook.prism.PlaybackGuard$$ExternalSyntheticLambda1@d5ddb50 callingPack=io.github.ihaival.siren req=1 flags=0x0 sdk=35
+12-05 12:48:22.940 I/MediaFocusControl(  575): AudioFocus  removeFocusStackEntryOnDeath(): removing entry for android.os.BinderProxy@83b17d
+12-05 12:48:30.745 I/SirenCI (12250): note t=1131386 api answer playing=null device=null
+12-05 12:48:40.439 I/SirenCI (12250): note t=1141080 sdk paused=true pos=147000
+12-05 12:48:55.792 I/MediaFocusControl(  575): requestAudioFocus() from uid/pid 10210/12250 AA=USAGE_MEDIA/CONTENT_TYPE_MUSIC clientId=android.media.AudioManager@3c191ffcom.oneuibook.siren.next.playback.AudioFocus$$ExternalSyntheticLambda0@e210bcc callingPack=io.github.ihaival.siren.next req=1 flags=0x0 sdk=37
+12-05 12:48:55.792 I/SirenCI (12250): note t=1156433 focus asked, granted=true
+12-05 12:48:57.368 I/SirenCI (12250): note t=1158009 sdk paused=false pos=7
+12-05 12:48:57.760 I/SirenCI (12250): note t=1158401 sdk paused=false pos=903
+12-05 12:48:58.709 I/SirenCI (12250): note t=1159350 sdk paused=false pos=1898
+12-05 12:48:59.695 I/SirenCI (12250): note t=1160336 sdk paused=false pos=2895
+12-05 12:49:00.700 I/SirenCI (12250): note t=1161341 sdk paused=false pos=3896
+12-05 12:49:01.694 I/SirenCI (12250): note t=1162335 sdk paused=false pos=4895
+12-05 12:49:02.696 I/SirenCI (12250): note t=1163337 sdk paused=false pos=5895
+12-05 12:49:03.799 I/SirenCI (12250): note t=1164440 sdk paused=false pos=6900
+12-05 12:49:04.702 I/SirenCI (12250): note t=1165343 sdk paused=false pos=7898
+12-05 12:49:05.799 I/SirenCI (12250): note t=1166440 sdk paused=false pos=8895
+12-05 12:49:06.694 I/SirenCI (12250): note t=1167335 sdk paused=false pos=9895
+12-05 12:49:07.698 I/SirenCI (12250): note t=1168339 sdk paused=false pos=10896
+12-05 12:49:08.739 I/SirenCI (12250): note t=1169380 sdk paused=false pos=11940
+12-05 12:49:09.618 I/MediaFocusControl(  575): requestAudioFocus() from uid/pid 10210/12250 AA=USAGE_MEDIA/CONTENT_TYPE_UNKNOWN clientId=android.media.AudioManager@3c191fforg.chromium.content.browser.AudioFocusDelegate@eb9d97f callingPack=io.github.ihaival.siren.next req=1 flags=0x0 sdk=37
+12-05 12:49:09.735 I/SirenCI (12250): note t=1170376 sdk paused=false pos=12936
+12-05 12:49:10.720 I/SirenCI (12250): note t=1171360 sdk paused=false pos=13904
+12-05 12:49:10.753 D/AudioManager(12250): dispatching onAudioFocusChange(-1) to android.media.AudioManager@3c191ffcom.oneuibook.siren.next.playback.AudioFocus$$ExternalSyntheticLambda0@e210bcc
+12-05 12:49:10.757 I/SirenCI (12250): note t=1171398 focus change=-1 held=true
+12-05 12:49:10.757 I/SirenCI (12250): note t=1171398 toggle wasPlaying=true inApp=true
+12-05 12:49:10.792 I/MediaFocusControl(  575): requestAudioFocus() from uid/pid 10210/12250 AA=USAGE_MEDIA/CONTENT_TYPE_MUSIC clientId=android.media.AudioManager@3c191ffcom.oneuibook.siren.next.playback.AudioFocus$$ExternalSyntheticLambda0@e210bcc callingPack=io.github.ihaival.siren.next req=1 flags=0x0 sdk=37
+12-05 12:49:10.792 I/SirenCI (12250): note t=1171433 focus asked, granted=true
+12-05 12:49:10.835 I/SirenCI (12250): note t=1171476 sdk paused=true pos=13969
+12-05 12:49:12.890 D/AudioManager(12250): dispatching onAudioFocusChange(-1) to android.media.AudioManager@3c191fforg.chromium.content.browser.AudioFocusDelegate@eb9d97f
+12-05 12:49:12.891 I/MediaFocusControl(  575): abandonAudioFocus() from uid/pid 10210/12250 clientId=android.media.AudioManager@3c191fforg.chromium.content.browser.AudioFocusDelegate@eb9d97f
+12-05 12:49:12.897 I/MediaFocusControl(  575): abandonAudioFocus() from uid/pid 10210/12250 clientId=android.media.AudioManager@3c191ffcom.oneuibook.siren.next.playback.AudioFocus$$ExternalSyntheticLambda0@e210bcc
+12-05 12:49:12.897 I/SirenCI (12250): note t=1173538 focus let go
+12-05 12:49:33.410 I/SirenCI (12250): note t=1194051 toggle wasPlaying=false inApp=true
+12-05 12:49:33.413 I/MediaFocusControl(  575): requestAudioFocus() from uid/pid 10210/12250 AA=USAGE_MEDIA/CONTENT_TYPE_MUSIC clientId=android.media.AudioManager@3c191ffcom.oneuibook.siren.next.playback.AudioFocus$$ExternalSyntheticLambda0@e210bcc callingPack=io.github.ihaival.siren.next req=1 flags=0x0 sdk=37
+12-05 12:49:33.413 I/SirenCI (12250): note t=1194054 focus asked, granted=true
+12-05 12:49:33.416 I/SirenCI (12250): note t=1194057 sdk paused=false pos=13971
+12-05 12:49:33.694 I/SirenCI (12250): note t=1194335 sdk paused=false pos=14249
+12-05 12:49:34.288 I/MediaFocusControl(  575): requestAudioFocus() from uid/pid 10210/12250 AA=USAGE_MEDIA/CONTENT_TYPE_UNKNOWN clientId=android.media.AudioManager@3c191fforg.chromium.content.browser.AudioFocusDelegate@eb9d97f callingPack=io.github.ihaival.siren.next req=1 flags=0x0 sdk=37
+12-05 12:49:34.704 I/SirenCI (12250): note t=1195345 sdk paused=false pos=15254
+12-05 12:49:35.160 D/AudioManager(12250): dispatching onAudioFocusChange(-1) to android.media.AudioManager@3c191ffcom.oneuibook.siren.next.playback.AudioFocus$$ExternalSyntheticLambda0@e210bcc
+12-05 12:49:35.160 I/SirenCI (12250): note t=1195801 focus change=-1 held=true
+12-05 12:49:35.160 I/SirenCI (12250): note t=1195801 toggle wasPlaying=true inApp=true
+12-05 12:49:35.194 I/SirenCI (12250): note t=1195835 sdk paused=true pos=15742
+12-05 12:49:36.063 I/MediaFocusControl(  575): requestAudioFocus() from uid/pid 10210/12250 AA=USAGE_MEDIA/CONTENT_TYPE_MUSIC clientId=android.media.AudioManager@3c191ffcom.oneuibook.siren.next.playback.AudioFocus$$ExternalSyntheticLambda0@e210bcc callingPack=io.github.ihaival.siren.next req=1 flags=0x0 sdk=37
+12-05 12:49:36.066 I/SirenCI (12250): note t=1196707 focus asked, granted=true
+12-05 12:49:37.125 I/MediaFocusControl(  575): abandonAudioFocus() from uid/pid 10210/12250 clientId=android.media.AudioManager@3c191ffcom.oneuibook.siren.next.playback.AudioFocus$$ExternalSyntheticLambda0@e210bcc
+12-05 12:49:37.130 I/SirenCI (12250): note t=1197771 focus let go
+12-05 12:49:37.131 D/AudioManager(12250): dispatching onAudioFocusChange(-1) to android.media.AudioManager@3c191fforg.chromium.content.browser.AudioFocusDelegate@eb9d97f
+12-05 12:49:37.132 I/MediaFocusControl(  575): abandonAudioFocus() from uid/pid 10210/12250 clientId=android.media.AudioManager@3c191fforg.chromium.content.browser.AudioFocusDelegate@eb9d97f
+12-05 12:49:39.004 I/SirenCI (12250): note t=1199645 toggle wasPlaying=false inApp=true
+12-05 12:49:39.008 I/MediaFocusControl(  575): requestAudioFocus() from uid/pid 10210/12250 AA=USAGE_MEDIA/CONTENT_TYPE_MUSIC clientId=android.media.AudioManager@3c191ffcom.oneuibook.siren.next.playback.AudioFocus$$ExternalSyntheticLambda0@e210bcc callingPack=io.github.ihaival.siren.next req=1 flags=0x0 sdk=37
+12-05 12:49:39.009 I/SirenCI (12250): note t=1199650 focus asked, granted=true
+12-05 12:49:39.036 I/SirenCI (12250): note t=1199677 sdk paused=false pos=15743
+12-05 12:49:39.700 I/SirenCI (12250): note t=1200341 sdk paused=false pos=16411
+12-05 12:49:39.886 I/MediaFocusControl(  575): requestAudioFocus() from uid/pid 10210/12250 AA=USAGE_MEDIA/CONTENT_TYPE_UNKNOWN clientId=android.media.AudioManager@3c191fforg.chromium.content.browser.AudioFocusDelegate@eb9d97f callingPack=io.github.ihaival.siren.next req=1 flags=0x0 sdk=37
+12-05 12:49:40.697 I/SirenCI (12250): note t=1201338 sdk paused=false pos=17409
+12-05 12:49:40.857 D/AudioManager(12250): dispatching onAudioFocusChange(-1) to android.media.AudioManager@3c191ffcom.oneuibook.siren.next.playback.AudioFocus$$ExternalSyntheticLambda0@e210bcc
+12-05 12:49:40.857 I/SirenCI (12250): note t=1201498 focus change=-1 held=true
+12-05 12:49:40.857 I/SirenCI (12250): note t=1201498 toggle wasPlaying=true inApp=true
+12-05 12:49:40.876 I/SirenCI (12250): note t=1201517 sdk paused=true pos=17579
+12-05 12:49:41.528 I/MediaFocusControl(  575): requestAudioFocus() from uid/pid 10210/12250 AA=USAGE_MEDIA/CONTENT_TYPE_MUSIC clientId=android.media.AudioManager@3c191ffcom.oneuibook.siren.next.playback.AudioFocus$$ExternalSyntheticLambda0@e210bcc callingPack=io.github.ihaival.siren.next req=1 flags=0x0 sdk=37
+12-05 12:49:41.531 I/SirenCI (12250): note t=1202172 focus asked, granted=true
+12-05 12:49:41.553 I/MediaFocusControl(  575): abandonAudioFocus() from uid/pid 10210/12250 clientId=android.media.AudioManager@3c191ffcom.oneuibook.siren.next.playback.AudioFocus$$ExternalSyntheticLambda0@e210bcc
+12-05 12:49:41.555 I/SirenCI (12250): note t=1202196 focus let go
+12-05 12:49:42.305 D/AudioManager(12250): dispatching onAudioFocusChange(-1) to android.media.AudioManager@3c191fforg.chromium.content.browser.AudioFocusDelegate@eb9d97f
+12-05 12:49:42.306 I/MediaFocusControl(  575): abandonAudioFocus() from uid/pid 10210/12250 clientId=android.media.AudioManager@3c191fforg.chromium.content.browser.AudioFocusDelegate@eb9d97f

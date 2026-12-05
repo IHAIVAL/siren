@@ -1,14 +1,6 @@
-seed: songs=6 window=411x891dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song_01 playing=true
-A: no music bar on the pages
-TAP play: not on screen
-C: quality is not on the player
-C: device is not on the player
-C: plus is not on the player
+seed: songs=6 window=891x411dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song_01 playing=true
+C play: true -> false -> true
 TAP like: not on screen
-TAP shuffle: not on screen
-D: no lyrics preview on the player
-E: no now-playing strip
-TAP artist: not on screen
 G drag down: open=True
 H: no handle (not a split window)
-took 274 s
+took 655 s
