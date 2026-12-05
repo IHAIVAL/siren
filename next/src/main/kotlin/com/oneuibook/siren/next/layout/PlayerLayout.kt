@@ -41,6 +41,12 @@ data class PlayerLayout(
     /** The phone's lyrics background (old pourCover): the cover page at [pourAt] blurred over the pane, by this much. */
     val pour: Float = 0f,
     val pourAt: Box = Box(0f, 0f, 0f, 0f),
+    /** How far the plateau turns into the raised block (the phone's sheet); 0 where the queue opens in a column. */
+    val raise: Float = 1f,
+    /** The queue / info list's opacity in [sheetPanel] (the right column on two columns). */
+    val queueAlpha: Float = 0f,
+    /** The phone's queue / info sheet up: the stage washed with the blurred cover (old drawSheetWash), by this much. */
+    val wash: Float = 0f,
     /** The old card the full plateau is ([PlateauRows.Form]), moving to [formTo] by [formK] while a split expands. */
     val form: PlateauRows.Form = PlateauRows.Form(),
     val formTo: PlateauRows.Form = form,
@@ -90,9 +96,9 @@ object Layout {
     const val SPLIT_TOP_MIN = 24f
     /** Phone ratios at least this tall are a foldable's cover screen: free height shared 1:1 above and below. */
     const val COVER_SCREEN_RATIO = 2.3f
-    /** The lyrics page's header thumbnail and its inset (old THUMB_DP). */
-    const val THUMB = 48f
-    const val THUMB_IN = 16f
+    /** The lyrics page's header cover (old artSmall): 64dp, 28dp in, 12dp under the status bar. */
+    const val THUMB = 64f
+    const val THUMB_IN = 28f
     /** queue · Aa · Sing row above the compact plateau (old SING_ROW_DP). */
     const val CHIPS_H = 40f
     /** Lyrics preview: at most this tall (three lines all visible, pending bug 1). */
@@ -148,7 +154,8 @@ object Layout {
             plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e),
             plateauFold = lerp(a.plateauFold, b.plateauFold, e),
             mirror = lerp(a.mirror, b.mirror, e),
-            pour = lerp(a.pour, b.pour, e), pourAt = lerp(a.pourAt, b.pourAt, e),
+            pour = lerp(a.pour, b.pour, e), pourAt = lerp(a.pourAt, b.pourAt, e), wash = lerp(a.wash, b.wash, e),
+            raise = lerp(a.raise, b.raise, e), queueAlpha = lerp(a.queueAlpha, b.queueAlpha, e),
             form = if (e >= 1f) b.form else a.form, formTo = b.form, formK = if (e >= 1f) 0f else e,
             strip = lerp(a.strip, b.strip, e),
             stripAlpha = lerp(a.stripAlpha, b.stripAlpha, e),
@@ -211,7 +218,7 @@ object Layout {
         if (!inSplit && kind == WindowKind.TABLET_SPLIT && panels.isNotEmpty()) return withPanels(kind, pane, win, p, m, panels)
         val r = rest(kind, pane, win, inSplit)
         return when (r.form) {
-            Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE -> twoColumn(kind, pane, win, p, m, r)
+            Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE, Classic.Form.V4 -> twoColumn(kind, pane, win, p, m, r)
             else -> oneColumn(kind, pane, win, p, m, r)
         }
     }
@@ -246,7 +253,7 @@ object Layout {
         val cover = lerp(coverBig, thumb, l)
         val plateau = lerp(plateauFull, plateauCompact, l)
         val chips = Box(pane.l + FLOAT, plateau.t - CHIPS_H, pane.r - FLOAT, plateau.t)
-        val lyricsBox = Box(pane.l + PANEL_IN, thumb.b + 12f, pane.r - PANEL_IN, plateauCompact.t - CHIPS_H)
+        val lyricsBox = Box(pane.l + PANEL_IN, thumb.b + 14f, pane.r - PANEL_IN, plateauCompact.t - CHIPS_H)
         val preview = r.preview
         // the queue / info sheet: the player's block goes up to the top on the plateau's background, the strip at the
         // sheet's head under it (old phone sheet), the list under that
@@ -262,9 +269,9 @@ object Layout {
             preview = lerp(preview, preview.offset(0f, mini.b - preview.b), s),
             lyrics = lyricsBox, lyricsAlpha = l,
             chips = chips, mini = mini, sheetPanel = sheetPanel,
-            header = Box(thumb.r + 12f, thumb.t, pane.r - PANEL_IN, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
+            header = Box(thumb.r + 14f, thumb.t, pane.r - PANEL_IN, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
             strip = strip, stripAlpha = 1f - l, stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
-            pour = l, pourAt = coverBig,
+            pour = l, pourAt = coverBig, wash = s, queueAlpha = s,
             more = r.more, moreAlpha = (1f - l) * (1f - s),
         )
     }
@@ -278,12 +285,25 @@ object Layout {
      */
     private fun twoColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest): PlayerLayout {
         val top = pane.t + win.insets.top
-        val l = p.lyrics
+        // (the queue / info open in the right column as the lyrics do: old panelRect, no sheet on two columns)
+        val l = maxOf(p.lyrics, p.sheet)
         val cover: Box
         val card: Box
         val strip: Box
         val lyricsBox: Box
-        if (r.form == Classic.Form.TWO_COL) {
+        var formTo = PlateauRows.Form.of(r)
+        if (r.form == Classic.Form.V4) {
+            // (old layoutWide stage 3 on the upright unfolded screen: the cover at the top of the left half, the card and
+            // the strip under it in that half, lyrics or the queue on the right)
+            val half = pane.w / 2f
+            val bottomY = pane.b - win.insets.bottom - 20f
+            val cw = minOf(half - 2f * Classic.STAGE_SIDE, Classic.STAGE_CARD_MAX)
+            strip = Box(pane.l + Classic.STAGE_SIDE, bottomY - r.strip.h, pane.l + Classic.STAGE_SIDE + cw, bottomY)
+            card = Box(strip.l, strip.t - Classic.STRIP_DOCK_GAP - Classic.STAGE_CARD_H, strip.r, strip.t - Classic.STRIP_DOCK_GAP)
+            cover = Box.square(pane.l, top, half)
+            lyricsBox = Box(pane.l + half + 8f + PANEL_IN, top + 4f + CHIPS_H, pane.r - 8f - PANEL_IN, bottomY)
+            formTo = PlateauRows.Form(Classic.Form.STAGE, Classic.STAGE_CARD_H)
+        } else if (r.form == Classic.Form.TWO_COL) {
             val half = pane.w / 2f
             val stripB = pane.b - win.insets.bottom - 20f
             // (under the status bar, never onto the card)
@@ -300,15 +320,16 @@ object Layout {
         }
         val chipsTop = Box(lyricsBox.l, top + 4f, lyricsBox.r, top + 4f + CHIPS_H)
         val fold = if (r.form == Classic.Form.PHONE_SIDE) l else 0f
+        val form = PlateauRows.Form.of(r)
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             cover = lerp(r.cover, cover, l), sheet = sheetOf(lerp(r.cover, cover, l)),
-            plateau = lerp(r.card, card, l), plateauCompact = 0f, plateauFold = fold, form = PlateauRows.Form.of(r),
-            preview = r.preview, lyrics = lyricsBox, lyricsAlpha = l,
-            chips = chipsTop, chipsAlpha = fadeIn(l),
-            // (no sheet on two columns: the queue / info open in the right column)
+            plateau = lerp(r.card, card, l), plateauCompact = 0f, plateauFold = fold,
+            form = if (l >= 1f) formTo else form, formTo = formTo, formK = if (l >= 1f) 0f else l,
+            preview = r.preview, lyrics = lyricsBox, lyricsAlpha = p.lyrics,
+            chips = chipsTop, chipsAlpha = fadeIn(p.lyrics),
             mini = Box(lyricsBox.l, top + FLOAT, lyricsBox.r, top + FLOAT + m.mini),
-            sheetPanel = Box(lyricsBox.l, pane.b, lyricsBox.r, pane.b),
+            sheetPanel = Box(lyricsBox.l - PANEL_IN, top + 4f, lyricsBox.r + PANEL_IN, lyricsBox.b), queueAlpha = p.sheet, raise = 0f,
             strip = lerp(r.strip, strip, l), stripAlpha = 1f, stripWide = 1f,
             more = r.more, moreAlpha = 1f,
         )

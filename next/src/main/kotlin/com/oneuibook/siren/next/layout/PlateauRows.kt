@@ -197,6 +197,32 @@ object PlateauRows {
             hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
             return@run rows(f.h, 1f)
         }
+        if (k == Classic.Form.STAGE) {
+            // (old layoutWide stage 3: title 14 down at 16sp, artist 24 under it at 14sp, ＋ 38 at 8 from the right, the
+            // bar at 90 (12 in), times 22 under it, the transport at 166, steps as the old card: (seek width − prev) / 4,
+            // never under (prev + play) / 2 + 4 nor over 84)
+            val ci = 12f
+            actions(6.8f + 19f, 38f, right = 8f)
+            val tr = w - 8f - 38f - 12.6f
+            put(Part.TITLE, Box(ci, 14f, tr, 38f), sp = 16f)
+            put(Part.ARTIST, Box(ci, 38f, tr, 58f), sp = 14f)
+            val seek = 90f
+            bar(seek, l = ci)
+            times(seek + 22f, ci, 1f, 1f)
+            hidden(Part.DEVICE, Box(w / 2, seek + 12f, w - ci, seek + 32f))
+            val ctrl = 166f
+            val sideB = 40f; val prevB = 54.1f; val playB = 65.9f
+            val minStep = (prevB + playB) / 2f + 4f
+            val step = minOf(maxOf(84f, minStep), maxOf(minStep, (w - 2f * ci - prevB) / 4f))
+            val cx = w / 2f
+            put(Part.SHUFFLE, Box.square(cx - 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
+            put(Part.PREV, Box.square(cx - step - prevB / 2, ctrl - prevB / 2, prevB))
+            put(Part.PLAY, Box.square(cx - playB / 2, ctrl - playB / 2, playB))
+            put(Part.NEXT, Box.square(cx + step - prevB / 2, ctrl - prevB / 2, prevB))
+            put(Part.REPEAT, Box.square(cx + 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
+            hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
+            return@run rows(f.h, 1f)
+        }
         val v4 = k == Classic.Form.V4
         val sc = if (v4) Classic.V4_SCALE else 1f
         val title = if (v4) 13.4f else 18f

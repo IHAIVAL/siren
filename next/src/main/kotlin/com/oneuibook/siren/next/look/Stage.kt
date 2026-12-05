@@ -73,7 +73,7 @@ class Stage(private val changed: () -> Unit) {
      * one-column player (the mirror melts over its whole length). [k]: the whole stage's strength; [mirrorK]: the mirrors'.
      */
     fun draw(c: Canvas, cover: Bitmap, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
-             k: Float = 1f, mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null) {
+             k: Float = 1f, mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null, wash: Float = 0f) {
         rect.set(pane); art.set(coverRect)
         this.pour = pour; pourArt.set(pourAt ?: coverRect)
         this.density = density; this.statusInset = statusInset; this.phone = phone
@@ -85,7 +85,41 @@ class Stage(private val changed: () -> Unit) {
             if (a > 0.004f) top(c, cover, a)
             drawCover(c, cover, art, 1f)
             if (a > 0.004f) { refl(c, cover, a); sides(c, cover, a) }
+            sheetWash(c, cover, k * wash)
         } finally { c.restoreToCount(clip) }
+    }
+
+    // ---- the phone's queue / info sheet up: the stage washed over (old drawSheetWash) ----
+    private var softBmp: Bitmap? = null
+    private var softFor: Bitmap? = null
+    private val washPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val washM = Matrix()
+    private val veil = Paint()
+
+    /** The cover 96px wide, box-blurred (radius 8), over the whole pane at 0.85 × [k], then black at 0.28 × [k]. */
+    private fun sheetWash(c: Canvas, src: Bitmap, k: Float) {
+        if (k <= 0.001f || src.isRecycled) return
+        if (softFor !== src || softBmp == null) {
+            val small = Blur.downscale(src, Rect(0, 0, src.width, src.height), SOFT_W)
+            val w = small.width; val h = small.height
+            val px = IntArray(w * h)
+            small.getPixels(px, 0, w, 0, 0, w, h)
+            Blur.box3(px, w, h, SOFT_R)
+            Blur.dither(px, w)
+            softBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { setPixels(px, 0, w, 0, 0, w, h) }
+            softFor = src
+        }
+        val b = softBmp!!
+        val w = rect.width(); val h = rect.height()
+        if (w > 0f && h > 0f) {
+            val sc = max(w / b.width, h / b.height)
+            washM.setScale(sc, sc)
+            washM.postTranslate(rect.centerX() - b.width * sc / 2f, rect.centerY() - b.height * sc / 2f)
+            washPaint.alpha = (255f * 0.85f * k).roundToInt().coerceIn(0, 255)
+            c.drawBitmap(b, washM, washPaint)
+        }
+        veil.color = ((0.28f * k * 255f).roundToInt().coerceIn(0, 255) shl 24)
+        c.drawRect(rect, veil)
     }
 
     /** The background only (old drawImmersiveBack), for the page behind a pane that has no cover of its own. */
@@ -480,6 +514,9 @@ class Stage(private val changed: () -> Unit) {
         private const val POURED_W = 96
         private const val POURED_BLUR_DIV = 22f
         private const val POURED_A = 0.9f
+        /** Old soft(): the sheet's wash is the cover this wide, blurred by this radius. */
+        private const val SOFT_W = 96
+        private const val SOFT_R = 8
         /** The mirrors above / below fade out over this share of their room (old MIRROR_FADE_K). */
         const val MIRROR_FADE_K = 0.7f
         /** Build at once on the drawing thread (the unit tests look at a frame right after asking). */

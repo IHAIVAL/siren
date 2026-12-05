@@ -24,7 +24,18 @@ object Classic {
         TWO_COL,
         /** A phone-sized window on its side (old landStage + phoneSide): cover at full height, the block at the foot. */
         PHONE_SIDE,
+        /**
+         * The card under the cover at the left half while lyrics or the queue fill the right (old layoutWide stage 3 on a
+         * v4 window): 16sp title, rows 12dp in, [STAGE_CARD_H] tall.
+         */
+        STAGE,
     }
+
+    /** Old stage-3 card: 62 + 18 + 10 + 10 + CARD_TRANSPORT 66 + foot 40 + 6 (no volume). */
+    const val STAGE_CARD_H = 212f
+    /** Old stage-3 card: at most this wide, [STAGE_SIDE] from the half's edges. */
+    const val STAGE_CARD_MAX = 420f
+    const val STAGE_SIDE = 8f
 
     data class Rest(
         val form: Form,

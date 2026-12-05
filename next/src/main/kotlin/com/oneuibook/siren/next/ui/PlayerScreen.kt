@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -112,7 +114,7 @@ fun PlayerScreen(
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = lay.coverAlpha }) {
                 CoverStage(shown.art, lay.cover.offset(-o.l, -o.t), if (o.t <= 0.5f) win.insets.top else 0f,
                     phone = kind == WindowKind.PHONE, mirror = lay.mirror,
-                    pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t))
+                    pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash)
             }
             for (g in lay.ghosts) when (g.part) {
                 Ghost.Part.COVER -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = g.alpha }) {
@@ -176,7 +178,15 @@ fun PlayerScreen(
             }
             if (menu && lay.chipsAlpha > 0.5f) LyricsMenu(Modifier.at(lay.chips.offset(0f, -LyricsMenuH)).padding(bottom = 6.dp), app, words?.synced == true, off != 0L,
                 onStartHere = { startHere(); menu = false }, onReset = { s.track?.let { app.lyricOffsets.remove(it.id) }; menu = false })
-            if (motion.progress.sheet > 0f) Queue(Modifier.at(lay.sheetPanel), s.upNext.map { it.title to it.artist })
+            if (lay.queueAlpha > 0f) {
+                // the phone: the strip grown into the sheet, one dark surface from the strip's top down, the list under it;
+                // two columns: the list in the right column, as the lyrics (old panelRect)
+                if (lay.wash > 0f) Box(Modifier.at(LBox(lay.pane.l, lay.strip.t, lay.pane.r, lay.pane.b)).graphicsLayer { alpha = lay.wash.coerceIn(0f, 1f) }
+                    .background(Color(SHEET_FACE), RoundedCornerShape(topStart = SHEET_R.dp, topEnd = SHEET_R.dp)))
+                Queue(Modifier.at(lay.sheetPanel).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }, s.upNext,
+                    s.context.name.ifEmpty { s.track?.album.orEmpty() }, s.shuffle, s.repeat, actions,
+                    toLyrics = if (lay.wash > 0f) null else ({ motion.toggleLyrics() }))
+            }
             val line = words?.let { w -> w.lines.getOrNull(w.lineAt(lpos()))?.text }
             val dark = androidx.compose.foundation.isSystemInDarkTheme()
             // the strip under the plateau (old actionPill / wideStrip): where it plays from, and the output
@@ -184,11 +194,11 @@ fun PlayerScreen(
             val auto = s.context.kind == com.oneuibook.siren.next.state.ContextKind.AUTOPLAY
             val from = stringResource(if (auto) R.string.strip_next_autoplay else R.string.strip_playing_from)
             val outName = label.name.ifEmpty { stringResource(R.string.this_phone) }
-            NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, motion.progress.sheet, shown.art?.cover,
+            NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, motion.progress.sheet * lay.raise, shown.art?.cover,
                 if (lay.stripWide >= 0.5f) from else "$from · $outName",
                 if (auto) s.upNext.firstOrNull()?.let { "${it.title} · ${it.artist}" }.orEmpty() else s.context.name.ifEmpty { shownTrack?.album.orEmpty() },
                 if (lay.stripWide >= 0.5f) label.copy(name = outName) else label, dark, { motion.toggleSheet() }, actions::output)
-            Plateau(s.copy(track = shownTrack), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet, lay.form, label, actions, line,
+            Plateau(s.copy(track = shownTrack), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, actions, line,
                 dark, lay.formTo, lay.formK, lay.plateauFold)
             // ⋮ at the player's top right (old placeMoreTop)
             if (lay.moreAlpha > 0.01f) Box(Modifier.at(lay.more).graphicsLayer { alpha = lay.moreAlpha }.clickable { actions.more() }, contentAlignment = Alignment.Center) {
@@ -218,8 +228,9 @@ private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * 
 private fun Header(m: Modifier, title: String, artist: String, actions: PlateauActions, onTap: () -> Unit) {
     Row(m.clickable(onClick = onTap), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            BasicText(title, style = TextStyle(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(artist, style = TextStyle(color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // (old: the cover page's title and artist at 0.75: 24 → 18sp, 16.5 → 12.4sp)
+            BasicText(title, style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(artist, style = TextStyle(color = Color.White.copy(alpha = 0.7f), fontSize = 12.4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(40.dp).clickable { actions.add() }.padding(10.dp))
         GlyphIcon(Glyph.MORE_V, Color.White, Modifier.size(40.dp).clickable { actions.more() }.padding(10.dp))
@@ -229,13 +240,22 @@ private fun Header(m: Modifier, title: String, artist: String, actions: PlateauA
 /** queue · (지금 시작) · Aa · Sing above the compact plateau (Sing only on a song with a pronunciation line). */
 @Composable
 private fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, startNow: Boolean, onStartNow: () -> Unit, motion: PlayerMotion, app: SirenApp, onAa: () -> Unit) {
-    Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Chip(stringResource(R.string.lyrics_queue), false) { motion.toggleSheet() }
-        if (startNow) Chip(stringResource(R.string.lyrics_start_now), false, onStartNow)
-        Chip("Aa", false, onAa)
-        if (hasPron) Chip("Sing", singOn) { app.toggleSing() }
+    // the old lyrics page's buttons (drawSing0): 30dp squircles on the lines' right margin, white 20%, from the right
+    // Sing | Aa | 지금 시작 | ☰ (the queue), 8dp apart, just above the small plateau
+    Box(m, contentAlignment = Alignment.BottomEnd) {
+        Row(Modifier.padding(end = CHIP_END.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconChip(Glyph.LIST) { motion.toggleSheet() }
+            if (startNow) Chip(stringResource(R.string.lyrics_start_now), false, onClick = onStartNow)
+            Chip("Aa", false, square = true, onClick = onAa)
+            if (hasPron) Chip("Sing", singOn) { app.toggleSing() }
+        }
     }
 }
+
+/** Old LYRICS_CHIP_H_DP and its corner (h × 0.32); the row ends 12dp from the pane's edge (old r = w − 12). */
+private const val CHIP_H = 30f
+private const val CHIP_R = CHIP_H * 0.32f
+private const val CHIP_END = 4f
 
 private const val START_NOW_MS = 4500L
 private const val LyricsMenuH = 112f
@@ -254,30 +274,73 @@ private fun LyricsMenu(m: Modifier, app: SirenApp, synced: Boolean, shifted: Boo
             Chip("A+", false) { lp.setScale(scale + 0.05f) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (synced) Chip(stringResource(R.string.lyrics_start_here), false, onStartHere)
-            if (shifted) Chip(stringResource(R.string.lyrics_offset_reset), false, onReset)
+            if (synced) Chip(stringResource(R.string.lyrics_start_here), false, onClick = onStartHere)
+            if (shifted) Chip(stringResource(R.string.lyrics_offset_reset), false, onClick = onReset)
         }
     }
 }
 
 @Composable
-private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
+private fun Chip(label: String, on: Boolean, square: Boolean = false, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(CHIP_R.dp)
     Box(
-        Modifier.background(if (on) Color.White else Color(0x33FFFFFF), RoundedCornerShape(12.dp)).clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    ) { BasicText(label, style = TextStyle(color = if (on) Color.Black else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)) }
+        Modifier.height(CHIP_H.dp).then(if (square) Modifier.width(CHIP_H.dp) else Modifier)
+            .background(if (on) Color(0xEBFFFFFF) else Color(0x33FFFFFF), shape).clickable(onClick = onClick)
+            .then(if (square) Modifier else Modifier.padding(horizontal = 14.dp)),
+        contentAlignment = Alignment.Center,
+    ) { BasicText(label, style = TextStyle(color = if (on) Color(0xFF1C1C1E) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) }
 }
 
-/** The queue under the raised block (N9 fills it with the source's queue and the now-playing strip, N8). */
 @Composable
-private fun Queue(m: Modifier, rows: List<Pair<String, String>>) {
-    Column(m.background(Color(0xF0121214), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).padding(16.dp).verticalScroll(rememberScrollState())) {
-        BasicText(stringResource(R.string.lyrics_queue), style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold))
-        for ((t, a) in rows) Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            BasicText(t, style = TextStyle(color = Color.White, fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(a, style = TextStyle(color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun IconChip(g: Glyph, onClick: () -> Unit) {
+    Box(Modifier.size(CHIP_H.dp).background(Color(0x33FFFFFF), RoundedCornerShape(CHIP_R.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        GlyphIcon(g, Color.White, Modifier.size(18.dp))
+    }
+}
+
+/** The old phone sheet's surface (the strip's dark face, grown) and its top corners. */
+private const val SHEET_FACE = 0x6B101014
+private const val SHEET_R = 24f
+
+/**
+ * The queue under the strip, as the old queueList: "계속 재생" with where it plays from (24dp in), then the songs, each
+ * 44dp art (radius 7), title 15sp medium, artist 13sp at 60%, rows 14dp in and 16dp from the sheet's sides.
+ */
+@Composable
+private fun Queue(
+    m: Modifier, rows: List<com.oneuibook.siren.next.state.Track>, from: String, shuffle: Boolean,
+    repeat: com.oneuibook.siren.next.state.RepeatMode, actions: PlateauActions, toLyrics: (() -> Unit)?,
+) {
+    Column(m.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 16.dp)) {
+        // (old loadQueue: a row of wide capsules, shuffle and repeat, and beside the cover the way over to the lyrics)
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val one = repeat == com.oneuibook.siren.next.state.RepeatMode.ONE
+            Toggle(Glyph.SHUFFLE, shuffle, Modifier.weight(1f)) { actions.shuffle() }
+            Toggle(if (one) Glyph.REPEAT_ONE else Glyph.REPEAT, repeat != com.oneuibook.siren.next.state.RepeatMode.OFF, Modifier.weight(1f)) { actions.repeat() }
+            if (toLyrics != null) Toggle(Glyph.LYRICS, false, Modifier.weight(1f), onClick = toLyrics)
+        }
+        Column(Modifier.fillMaxWidth().padding(start = 24.dp, top = 2.dp, end = 20.dp, bottom = 10.dp)) {
+            BasicText(stringResource(R.string.continue_playing), style = TextStyle(color = Color.White, fontSize = 16.5.sp, fontWeight = FontWeight.Bold))
+            if (from.isNotEmpty()) BasicText(from, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (rows.isEmpty()) BasicText(stringResource(R.string.queue_empty), Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+            style = TextStyle(color = Color(0x99FFFFFF), fontSize = 14.sp))
+        for (t in rows) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            com.oneuibook.siren.next.browse.Art(t.artUrl, Modifier.size(44.dp), RoundedCornerShape(7.dp), px = 132)
+            Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
+                BasicText(t.title, style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(t.artist, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
+}
+
+/** Old queue toggle: a 36dp capsule, white 16 % (on: white 90 % with dark ink), a 20dp glyph. */
+@Composable
+private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
+    Box(m.height(36.dp).background(if (on) Color(0xE6FFFFFF) else Color(0x29FFFFFF), RoundedCornerShape(50)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center) { GlyphIcon(g, if (on) Color(0xFF1C1C1E) else Color.White, Modifier.size(20.dp)) }
 }
 
 /**

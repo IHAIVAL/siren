@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.toArgb
  */
 enum class Glyph {
     PLAY, PAUSE, NEXT, PREV, SHUFFLE, REPEAT, REPEAT_ONE, PLUS, HEART, HEART_FILL, MORE_V, CHECK,
-    HEADPHONES, EARBUDS, DAC, SPEAKER, DEVICE_PHONE, DEVICE_FOLDABLE, DEVICE_TABLET, DEVICE_PC, BLUETOOTH,
+    HEADPHONES, EARBUDS, DAC, SPEAKER, DEVICE_PHONE, DEVICE_FOLDABLE, DEVICE_TABLET, DEVICE_PC, BLUETOOTH, LIST, LYRICS,
 }
 
 @Composable
@@ -122,6 +122,24 @@ internal object Glyphs {
             Glyph.MORE_V -> {
                 fill()
                 c.drawCircle(12f, 4.6f, 1.9f, p); c.drawCircle(12f, 12f, 1.9f, p); c.drawCircle(12f, 19.4f, 1.9f, p)
+            }
+            Glyph.LYRICS -> {
+                stroke(1.7f)
+                r.set(3f, 3.6f, 21f, 17f); t.addRoundRect(r, 4.5f, 4.5f, Path.Direction.CW)
+                c.drawPath(t, p)
+                fill()
+                t.reset()
+                t.moveTo(7.6f, 16.2f); t.lineTo(7.2f, 21f); t.lineTo(12.4f, 16.2f); t.close()
+                c.drawPath(t, p)
+                c.drawCircle(9.2f, 10.1f, 1.6f, p); c.drawCircle(14.8f, 10.1f, 1.6f, p)
+                stroke(1.3f)
+                c.drawLine(10.6f, 10.1f, 9.6f, 13f, p); c.drawLine(16.2f, 10.1f, 15.2f, 13f, p)
+            }
+            Glyph.LIST -> {
+                fill()
+                c.drawCircle(4.4f, 6f, 1.4f, p); c.drawCircle(4.4f, 12f, 1.4f, p); c.drawCircle(4.4f, 18f, 1.4f, p)
+                stroke(1.8f)
+                c.drawLine(8.6f, 6f, 20.6f, 6f, p); c.drawLine(8.6f, 12f, 20.6f, 12f, p); c.drawLine(8.6f, 18f, 20.6f, 18f, p)
             }
             Glyph.CHECK -> {
                 stroke(2.2f)

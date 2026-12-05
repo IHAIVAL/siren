@@ -22,9 +22,9 @@ class PlateauRowsTest {
     @Test fun rowsFillThePlateauBoxEverywhere() {
         for (win in devices) for (l in steps) for (s in steps) {
             val lay = Layout.compute(win, Progress(open = 1f, lyrics = l, sheet = s))
-            val rows = PlateauRows.of(lay.plateau.w, lay.plateauCompact, s, lay.form, fold = lay.plateauFold)
-            val sheetUsed = lay.form.kind != Classic.Form.PHONE_SIDE && lay.form.kind != Classic.Form.TWO_COL
-            if (!sheetUsed && s > 0f) continue
+            // (the plateau turns into the raised block only where the queue is a sheet: lay.raise; on two columns the
+            // queue opens in the right column and the card moves as for the lyrics)
+            val rows = PlateauRows.of(lay.plateau.w, lay.plateauCompact, s * lay.raise, lay.form, lay.formTo, lay.formK, fold = lay.plateauFold)
             assertEquals("$win l=$l s=$s", lay.plateau.h, rows.height, 0.05f)
         }
     }
