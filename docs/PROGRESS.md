@@ -3983,3 +3983,12 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 고침: 하단바는 자기 띠에서만 터치, 스플릿 = 옛 ScreenClass.splitPlayer, 하단바 줄/접힘은 창 너비로(옛 Dock), 재생 실패 이유 토스트(기기 없음/코드/재생기 오류), 재생할 때마다 앱 안 재생기 깨움(옛 Player.play), streaming 권한 없으면 한 번 알림, 핸들 = 옛 SplitHandle(24dp, 전체화면 14dp에 대기, 제스처 제외 200dp, 누르면 커짐), 플레이어·핸들 휙 밀기 속도를 손가락 이동으로 계산(전에는 0이라 휙 내려도 안 닫힘).
 - 검사: ui/BehaviourTest (태스크 behaviourDebugUnitTest, testDebugUnitTest 뒤 자기 JVM에서) — 폰·폴드 울트라·와이드 폴드·탭 S10+ 창마다 실제 터치로 217개 동작, 접기/펴기·회전 포함. 결과 docs/NEXT_BEHAVIOUR.md, 화면 build/outputs/behaviour/*_frames.png.
 - Robolectric 메모: Compose는 JVM에서 처음 연 액티비티의 프레임 시계만 돌림 → 동작 검사는 한 테스트에서 모든 기기를 돌리고 별도 JVM 태스크로. 창 크기 바꾼 뒤에는 measureAndLayoutForTest로 레이아웃을 돌려야 효과(LaunchedEffect)가 실행됨. 텍스트 찾기는 RootForTest.semanticsOwner(updateSemanticsForTest 후).
+
+### N8 b27 피드백 → 0.0.4 (b30)
+
+- 분할 플레이어: 하단 음악 바에서 둥근 모서리로 올라오며 손가락을 따라 열림(옛 SPLIT_RISE, 400dp/s·0.35 규칙). 검사 S9.
+- 재생: 곡 재생은 옛 Player.play처럼 항상 이 폰의 앱 안 재생기로, 6초 안에 소리가 없으면 이유 토스트(play_no_sound). 실기기 확인 필요.
+- 미러: look/MirrorCanvas = 커버 + 네 면 + 네 모서리 3×3 한 장(곡마다 한 번), 거리만큼 블러·어둡게 한 번에. 화면마다 창만 잘라 씀.
+- 곡 정보: ui/SongInfo = 옛 SongInfoPanel 카드 순서. 위로 밀면 곡 정보, 재생 중 줄 누르면 대기열(곡 정보가 떠 있으면 대기열로 전환). 검사 P8·I2.
+- 가사 전환: layout/LyricsIn = 옛 lyricsFade(미리보기 0.3까지 14dp 올라가며 사라짐, 가사는 0.5부터 36dp 아래에서 올라옴, 520/380ms EMPHASIZED). 검사 L2(프레임마다 커버 이동량, 미리보기 잔상, 가사 겹침).
+- 나우바 작은 아이콘 = Siren 로고(ic_stat_siren). ⋮ 하나가 가사·확장 내내 그대로(검사 L1).
