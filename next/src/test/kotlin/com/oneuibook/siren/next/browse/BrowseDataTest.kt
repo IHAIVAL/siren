@@ -91,6 +91,15 @@ class BrowseDataTest {
         assertTrue(f.spotify.saved("/me/playlists?limit=50") != null)
     }
 
+    @Test fun queueStandInIsTheRestOfTheAlbumOrPlaylist() {
+        val f = Fixtures("ctxq")
+        f.library()
+        assertEquals(listOf("t3", "t4"), ContextQueue.after(f.spotify, "spotify:album:al_t1", "t2")!!.map { it.id })
+        assertEquals("by title when the id differs (relinked song)", listOf("t4"), ContextQueue.after(f.spotify, "spotify:album:al_t1", "x", "アイドル")!!.map { it.id })
+        assertEquals(null, ContextQueue.after(f.spotify, "spotify:album:al_t1", "t4"))
+        assertEquals(null, ContextQueue.after(f.spotify, "spotify:user:me:collection", "t1"))
+    }
+
     @Test fun aLikeDropsTheKeptLikedSongs() {
         val f = Fixtures("cache4")
         f.ok("/me/tracks?limit=50", Fixtures.saved(Fixtures.track("t1", "A", "B")))
