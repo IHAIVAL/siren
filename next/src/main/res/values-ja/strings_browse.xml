@@ -257,4 +257,14 @@
     <string name="scrobble_failed">接続できませんでした: %1$s</string>
     <string name="connect">接続</string>
     <string name="eq_state_off">オフ</string>
+    <string name="backup_group">バックアップ</string>
+    <string name="backup_export">設定をファイルに保存</string>
+    <string name="backup_import">ファイルから設定を復元</string>
+    <string name="backup_note">サインインと API キー(Spotify、Last.fm、ListenBrainz、歌詞・翻訳キー)はファイルに保存されません。復元後にもう一度接続してください。</string>
+    <string name="backup_saved">設定を保存しました</string>
+    <string name="backup_restored">%d 件の設定を復元しました</string>
+    <string name="backup_with_lyrics">歌詞も一緒に保存</string>
+    <string name="backup_saved_lyrics">設定と%d曲の歌詞を保存しました</string>
+    <string name="backup_restored_lyrics">設定%1$d件と%2$d曲の歌詞を読み込みました</string>
+    <string name="backup_bad_file">Siren の設定ファイルではありません</string>
 </resources>

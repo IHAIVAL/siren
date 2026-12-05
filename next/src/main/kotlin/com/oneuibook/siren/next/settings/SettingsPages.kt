@@ -95,7 +95,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "navbar" -> NavBar(m)
                     "content" -> Content(m)
                     "playback" -> Playback(m)
-                    "storage" -> Storage()
+                    "storage" -> Storage(m, a)
                     "lyrics" -> LyricsSettings(m, a)
                     "scrobble" -> ScrobbleSettings(m)
                     "about" -> About(m)
@@ -384,7 +384,7 @@ private fun Playback(m: BrowseModel) {
 }
 
 @Composable
-private fun Storage() {
+private fun Storage(m: BrowseModel, a: BrowseActions) {
     val ctx = LocalContext.current
     val dir = Images.dir ?: File(ctx.cacheDir, "browse_img")
     var size by remember { mutableStateOf(sizeOf(dir)) }
@@ -398,6 +398,7 @@ private fun Storage() {
             Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
         })
     }
+    BackupGroup(m, a)
 }
 
 private fun sizeOf(d: File): String {

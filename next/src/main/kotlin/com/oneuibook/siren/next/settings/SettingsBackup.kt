@@ -1,0 +1,185 @@
+package com.oneuibook.siren.next.settings
+
+import android.content.SharedPreferences
+import android.util.JsonReader
+import android.util.JsonToken
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+
+/**
+ * Settings backup (old SettingsBackup, F1 #29 user 12-01): the app's settings to a JSON file the user picks, and back.
+ *
+ * Never in the file and never taken from one: sign-ins and keys (Spotify tokens and app id, Last.fm / ListenBrainz,
+ * anything [com.oneuibook.siren.next.SecureVault] encrypted, any name that looks like a secret), the accounts' names,
+ * and what belongs to this phone (scrobbles not yet sent, rate limits). After an import the user signs in again. An
+ * import only sets the keys it has (a merge), so nothing is lost when the file is older.
+ *
+ * With "가사도 함께 저장" on (user 12-02) the file also holds the lyrics found (the player's lyrics folder, one file per
+ * song named by its id's SHA-1) under "lyrics", file name → text. On the way back only that folder and such names are
+ * written, each only when it is JSON. The file is read as a stream, capped at [MAX_BYTES].
+ */
+class SettingsBackup(private val prefs: SharedPreferences, private val lyricsDir: File?) {
+    companion object {
+        const val FORMAT = "siren-settings"
+        const val PREF_WITH_LYRICS = "backup_lyrics"
+        const val LYRICS = "cache/lyrics/"
+        private const val MAX_BYTES = 512L * 1024 * 1024
+        private const val MAX_FILE_CHARS = 4 * 1024 * 1024
+        private val SONG_FILE = Regex("[0-9a-f]{40}\\.json")
+
+        private val EXCLUDED = setOf(
+            "access_token", "refresh_token", "expires_at", "granted_scope", "pkce_state", "pkce_verifier", "client_id",
+            "rate_cooldown_until",
+            "lastfm_api_key", "lastfm_secret", "lastfm_session", "lastfm_user", "listenbrainz_token", "listenbrainz_user", "scrobble_pending",
+        )
+        private val SECRET_NAME = Regex("token|secret|session|password|passwd|api_?key|_key$|pkce|cookie|credential")
+
+        /** Whether [key] (with [value]) may go in a backup or come out of one. */
+        fun allowed(key: String, value: Any?): Boolean {
+            if (key.isEmpty() || key in EXCLUDED) return false
+            if (SECRET_NAME.containsMatchIn(key.lowercase())) return false
+            if (value is String && value.startsWith("enc:")) return false
+            return true
+        }
+    }
+
+    class Restored(val settings: Int, val songs: Int)
+
+    fun withLyrics() = prefs.getBoolean(PREF_WITH_LYRICS, true)
+    fun setWithLyrics(on: Boolean) = prefs.edit().putBoolean(PREF_WITH_LYRICS, on).apply()
+
+    /** The settings as the backup's JSON. */
+    fun export(now: Long = System.currentTimeMillis()): JSONObject {
+        val out = JSONObject()
+        for ((k, v) in prefs.all.toSortedMap()) {
+            if (!allowed(k, v)) continue
+            val e = JSONObject()
+            when (v) {
+                is Boolean -> e.put("t", "b").put("v", v)
+                is Int -> e.put("t", "i").put("v", v)
+                is Long -> e.put("t", "l").put("v", v)
+                is Float -> e.put("t", "f").put("v", v.toDouble())
+                is String -> e.put("t", "s").put("v", v)
+                is Set<*> -> e.put("t", "set").put("v", JSONArray(v.filterIsInstance<String>().sorted()))
+                else -> continue
+            }
+            out.put(k, e)
+        }
+        return JSONObject().put("format", FORMAT).put("version", 1).put("exported", now).put("prefs", out)
+    }
+
+    private fun lyricsFiles(): List<File> = lyricsDir?.listFiles()?.filter { it.isFile && SONG_FILE.matches(it.name) }?.sortedBy { it.name }.orEmpty()
+
+    /** Writes the backup to [out]: the settings and, with [withLyrics], the lyrics. Songs with lyrics in it. */
+    fun writeTo(out: OutputStream, withLyrics: Boolean = withLyrics()): Int {
+        val w = out.bufferedWriter(Charsets.UTF_8)
+        val head = export().toString()
+        if (!withLyrics) { w.write(head); w.flush(); return 0 }
+        w.write(head, 0, head.length - 1)   // (without its closing brace)
+        w.write(",\"lyrics\":{")
+        var n = 0
+        for (f in lyricsFiles()) {
+            val text = runCatching { if (f.length() > MAX_FILE_CHARS) null else f.readText() }.getOrNull() ?: continue
+            if (n > 0) w.write(",")
+            w.write(JSONObject.quote(LYRICS + f.name)); w.write(":"); w.write(JSONObject.quote(text))
+            n++
+        }
+        w.write("}}")
+        w.flush()
+        return n
+    }
+
+    /** Reads a backup from [input]; null when it isn't a Siren backup. Off the main thread. */
+    fun readFrom(input: InputStream): Restored? {
+        val r = JsonReader(Capped(input).reader(Charsets.UTF_8))
+        return runCatching {
+            r.beginObject()
+            if (!r.hasNext() || r.nextName() != "format" || r.peek() != JsonToken.STRING || r.nextString() != FORMAT) return null
+            var p: JSONObject? = null
+            var songs = 0
+            while (r.hasNext()) when (r.nextName()) {
+                "prefs" -> p = readValue(r) as? JSONObject
+                "lyrics" -> if (r.peek() == JsonToken.BEGIN_OBJECT) songs = readLyrics(r) else r.skipValue()
+                else -> r.skipValue()
+            }
+            if (p == null && songs == 0) return null
+            Restored(if (p != null) maxOf(0, import(JSONObject().put("format", FORMAT).put("prefs", p))) else 0, songs)
+        }.getOrNull()
+    }
+
+    private fun readLyrics(r: JsonReader): Int {
+        var n = 0
+        r.beginObject()
+        while (r.hasNext()) {
+            val name = r.nextName()
+            if (r.peek() != JsonToken.STRING) { r.skipValue(); continue }
+            val text = r.nextString()
+            val dir = lyricsDir ?: continue
+            if (!name.startsWith(LYRICS) || !SONG_FILE.matches(name.removePrefix(LYRICS)) || text.length > MAX_FILE_CHARS) continue
+            if (runCatching { JSONObject(text) }.isFailure) continue
+            val target = File(dir, name.removePrefix(LYRICS))
+            runCatching {
+                dir.mkdirs()
+                val tmp = File(dir, target.name + ".part")
+                tmp.writeText(text)
+                if (tmp.renameTo(target)) n++ else tmp.delete()
+            }
+        }
+        r.endObject()
+        return n
+    }
+
+    private fun readValue(r: JsonReader): Any? = when (r.peek()) {
+        JsonToken.BEGIN_OBJECT -> JSONObject().also { o -> r.beginObject(); while (r.hasNext()) { val k = r.nextName(); o.put(k, readValue(r) ?: JSONObject.NULL) }; r.endObject() }
+        JsonToken.BEGIN_ARRAY -> JSONArray().also { a -> r.beginArray(); while (r.hasNext()) a.put(readValue(r) ?: JSONObject.NULL); r.endArray() }
+        JsonToken.STRING -> r.nextString()
+        JsonToken.NUMBER -> r.nextString().let { s -> s.toLongOrNull() ?: s.toDouble() }
+        JsonToken.BOOLEAN -> r.nextBoolean()
+        JsonToken.NULL -> { r.nextNull(); null }
+        else -> { r.skipValue(); null }
+    }
+
+    private class Capped(s: InputStream) : FilterInputStream(s) {
+        private var n = 0L
+        private fun count(k: Int): Int { if (k > 0) { n += k; if (n > MAX_BYTES) throw IOException("too big") }; return k }
+        override fun read(): Int = super.read().also { if (it >= 0) count(1) }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = count(super.read(b, off, len))
+    }
+
+    /** Puts the settings of a backup [json] in; how many were set, or -1 when it isn't a Siren backup. */
+    fun import(json: JSONObject): Int {
+        if (json.optString("format") != FORMAT) return -1
+        val src = json.optJSONObject("prefs") ?: return -1
+        val ed = prefs.edit()
+        var n = 0
+        for (k in src.keys()) {
+            val e = src.optJSONObject(k) ?: continue
+            if (!e.has("v")) continue
+            val v = e.get("v")
+            val ok = runCatching {
+                when (e.optString("t")) {
+                    "b" -> (v is Boolean && allowed(k, v)).also { if (it) ed.putBoolean(k, v as Boolean) }
+                    "i" -> (v is Number && allowed(k, v)).also { if (it) ed.putInt(k, (v as Number).toInt()) }
+                    "l" -> (v is Number && allowed(k, v)).also { if (it) ed.putLong(k, (v as Number).toLong()) }
+                    "f" -> (v is Number && allowed(k, v)).also { if (it) ed.putFloat(k, (v as Number).toFloat()) }
+                    "s" -> (v is String && allowed(k, v)).also { if (it) ed.putString(k, v as String) }
+                    "set" -> {
+                        val a = v as? JSONArray
+                        val s = HashSet<String>()
+                        if (a != null) for (i in 0 until a.length()) a.opt(i).let { if (it is String) s.add(it) }
+                        (a != null && allowed(k, s)).also { if (it) ed.putStringSet(k, s) }
+                    }
+                    else -> false
+                }
+            }.getOrDefault(false)
+            if (ok) n++
+        }
+        ed.commit()
+        return n
+    }
+}

@@ -257,4 +257,14 @@
     <string name="scrobble_failed">Couldn\'t connect: %1$s</string>
     <string name="connect">Connect</string>
     <string name="eq_state_off">Off</string>
+    <string name="backup_group">Backup</string>
+    <string name="backup_export">Save settings to a file</string>
+    <string name="backup_import">Restore settings from a file</string>
+    <string name="backup_note">Sign-ins and API keys (Spotify, Last.fm, ListenBrainz, lyrics and translation keys) are never saved in the file. Connect them again after restoring.</string>
+    <string name="backup_saved">Settings saved</string>
+    <string name="backup_restored">Restored %d settings</string>
+    <string name="backup_with_lyrics">Include lyrics</string>
+    <string name="backup_saved_lyrics">Saved the settings and lyrics for %d songs</string>
+    <string name="backup_restored_lyrics">Restored %1$d settings and lyrics for %2$d songs</string>
+    <string name="backup_bad_file">This isn’t a Siren settings file</string>
 </resources>

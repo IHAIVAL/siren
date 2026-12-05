@@ -40,6 +40,8 @@ interface BrowseActions {
     fun loggedOut() {}
     /** Settings > Lyrics changed ([com.oneuibook.siren.next.settings.LyricsPrefs]); [clearCache]: drop the kept lyrics too. */
     fun lyricsChanged(clearCache: Boolean) {}
+    /** A settings backup was read in: the shell reads its settings again (the page recreates the activity after this). */
+    fun settingsRestored() {}
 }
 
 /** The signed-in user's profile (avatar, name), per source. */
