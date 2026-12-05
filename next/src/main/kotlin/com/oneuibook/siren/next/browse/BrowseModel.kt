@@ -36,6 +36,8 @@ interface BrowseActions {
     fun updateKnown(): Boolean = false
     /** Sign-in for a source other than Spotify (N11, N12). */
     fun signIn(source: Source) {}
+    /** Spotify was signed out in Settings: the shell lets go of what was playing. */
+    fun loggedOut() {}
 }
 
 /** The signed-in user's profile (avatar, name), per source. */
@@ -52,7 +54,8 @@ sealed interface Route {
     data class Releases(val all: List<BrowseItem>, val filter: Int) : Route
 }
 
-enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH }
+/** A page tab: the fixed ones and the places the bottom bar can hold ([NavTabs]). */
+enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH, SONGS, PLAYLISTS, ALBUMS, ARTISTS, SETTINGS }
 
 /**
  * The browse side's state (one per app): its Spotify reads, the liked songs, the profile, the chosen source, and each
@@ -63,7 +66,24 @@ class BrowseModel(
     val prefs: SharedPreferences,
     val loggedIn: () -> Boolean,
     private val io: Executor,
+    /** Spotify's sign-in, for Settings > Spotify account (null: that page shows only the sign-in button). */
+    val auth: com.oneuibook.siren.next.spotify.SpotifyAuth? = null,
 ) {
+    /** Theme and accent (Settings > Appearance); the shell reads them too. */
+    val app = com.oneuibook.siren.next.settings.AppPrefs(prefs)
+    /** The playing cover's colour for the "album" accent (0: none yet); the shell sets it. */
+    var coverAccent by mutableStateOf(0)
+
+    /** Settings > Spotify account > sign out: the sign-in, the kept answers and the profile go. */
+    fun logout(a: BrowseActions) {
+        auth?.logout()
+        io.execute { spotify.forget("/") }
+        _profile.value = null
+        liked.forget()
+        a.loggedOut()
+        refresh++
+    }
+
     val liked = LikedSongs(spotify, io)
     val homePrefs = HomePrefs(prefs)
     val search = SearchState(prefs)
@@ -83,6 +103,15 @@ class BrowseModel(
         if (s == source) return
         source = s
         prefs.edit().putString("source", s.prefix).apply()
+        if (s != Source.LOCAL) prefs.edit().putString(NavTabs.PREF_LAST_STREAM, s.prefix).apply()
+    }
+
+    val nav = NavTabs(prefs)
+
+    /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
+    fun go(kind: String) {
+        if (kind == NavTabs.SOURCE) { pickSource(nav.nextSource(source)); return }
+        NavTabs.tabOf(kind)?.let { select(it) }
     }
 
     /** The profile the account card and the home avatar show for [s] (only Spotify's until the other sources arrive). */

@@ -1,0 +1,98 @@
+package com.oneuibook.siren.next.browse
+
+import com.oneuibook.siren.next.settings.AppPrefs
+import com.oneuibook.siren.next.settings.Updater
+import com.oneuibook.siren.next.state.Source
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** N10: bottom-bar places, theme and accent, the updater's choice of release and its trust rules. */
+@RunWith(RobolectricTestRunner::class)
+class SettingsTest {
+    @Test fun barPlacesAreAtMostFourKnownOnceAndNeverNone() {
+        assertEquals(NavTabs.DEFAULT, NavTabs.parse(null))
+        assertEquals(listOf("songs", "home", "source", "settings"), NavTabs.parse("songs,home,home,bogus,source,settings,library"))
+        assertEquals(NavTabs.DEFAULT, NavTabs.parse(",bogus"))
+    }
+
+    @Test fun barEditsAreKeptAndResetGoesBack() {
+        val f = Fixtures("nav")
+        val n = f.model.nav
+        n.add("songs")
+        n.move(3, -1)
+        assertEquals(listOf("home", "explore", "songs", "library"), n.places.value)
+        n.add("settings")
+        assertEquals("at most four", 4, n.places.value.size)
+        n.setSearchLeft(true); n.setCollapses(false)
+        val again = NavTabs(f.prefs)
+        assertEquals(listOf("home", "explore", "songs", "library"), again.places.value)
+        assertTrue(again.searchLeft.value); assertFalse(again.collapses.value)
+        repeat(4) { again.remove(0) }
+        assertEquals("the last place stays", 1, again.places.value.size)
+        again.reset()
+        assertEquals(NavTabs.DEFAULT, again.places.value)
+        assertFalse("not there yet", "shared" in again.addable() || "recap" in again.addable())
+    }
+
+    @Test fun sourceSwitchGoesToTheDeviceAndBackToTheLastStream() {
+        val f = Fixtures("nav2")
+        val m = f.model
+        m.pickSource(Source.APPLE)
+        m.go(NavTabs.SOURCE)
+        assertEquals(Source.LOCAL, m.source)
+        m.go(NavTabs.SOURCE)
+        assertEquals(Source.APPLE, m.source)
+        m.go(NavTabs.SONGS)
+        assertEquals(Tab.SONGS, m.tab)
+    }
+
+    @Test fun themeAndAccentAreKept() {
+        val f = Fixtures("look")
+        val a = AppPrefs(f.prefs)
+        assertTrue(a.dark(true)); assertFalse(a.dark(false))
+        a.setTheme("dark"); a.setAccent("teal"); a.setRgb(0x123456)
+        val b = AppPrefs(f.prefs)
+        assertTrue(b.dark(false))
+        assertEquals(0xFF0FB59D.toInt(), argb(b.accent(f.ctx, true)))
+        assertEquals(0xFF123456.toInt(), argb(b.accent(f.ctx, true, "custom")))
+        assertEquals("the cover's colour", 0xFF112233.toInt(), argb(b.accent(f.ctx, true, "album", 0xFF112233.toInt())))
+        assertEquals("no cover yet", AppPrefs.ACCENT_DEFAULT, argb(b.accent(f.ctx, true, "album")))
+        b.setAccent("nope"); assertEquals("teal", b.accentKey.value)
+    }
+
+    private fun argb(c: androidx.compose.ui.graphics.Color) = android.graphics.Color.argb(c.alpha, c.red, c.green, c.blue)
+
+    @Test fun versionsCompareAsSemver() {
+        assertTrue(Updater.newer("0.1.0", "0.0.9"))
+        assertTrue(Updater.newer("0.1.0", "0.1.0-alpha.2"))
+        assertTrue(Updater.newer("0.1.0-alpha.10", "0.1.0-alpha.9"))
+        assertTrue(Updater.newer("0.1.0-beta", "0.1.0-alpha.9"))
+        assertFalse(Updater.newer("0.1.0", "0.1.0"))
+        assertFalse(Updater.newer("junk", "0.1.0"))
+    }
+
+    @Test fun onlySirenNextReleasesWithAnApkAreOffered() {
+        fun rel(tag: String, apk: Boolean = true, draft: Boolean = false) = JSONObject().put("tag_name", tag).put("draft", draft).put("body", "notes $tag")
+            .put("html_url", "https://github.com/IHAIVAL/siren/releases/tag/$tag")
+            .put("assets", JSONArray().apply { if (apk) put(JSONObject().put("name", "siren-next.apk").put("browser_download_url", "https://github.com/IHAIVAL/siren/releases/download/$tag/siren-next.apk")) })
+        val list = JSONArray().put(rel("v0.21.0")).put(rel("next-v0.2.0", draft = true)).put(rel("next-v0.1.1")).put(rel("next-v0.1.0"))
+        val r = Updater.pick(list, "0.0.1")!!
+        assertEquals("the old app's v0.21.0 and drafts are not for Siren Next", "0.1.1", r.version)
+        assertTrue(Updater.trusted(r.apkUrl))
+        assertNull(Updater.pick(list, "0.1.1"))
+    }
+
+    @Test fun downloadsOnlyFromThisProjectsReleases() {
+        assertTrue(Updater.trusted("https://objects.githubusercontent.com/x"))
+        assertFalse(Updater.trusted("http://github.com/IHAIVAL/siren/releases/download/a.apk"))
+        assertFalse(Updater.trusted("https://github.com/someone/siren/releases/download/a.apk"))
+        assertFalse(Updater.trusted("https://evil.example/IHAIVAL/siren/a.apk"))
+    }
+}

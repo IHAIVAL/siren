@@ -105,7 +105,7 @@ object Listings {
 
 /** A library list or chart: play / shuffle for songs, rows of songs or entities, the next page when near the end. */
 @Composable
-fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues) {
+fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues, root: Boolean = false) {
     val ctx = LocalContext.current
     val liked by m.liked.ids.collectAsState()
     val title = r.title.ifEmpty { if (r.kind == "liked") ctx.getString(R.string.lib_liked) else "" }
@@ -132,7 +132,8 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
     LaunchedEffect(r) { more() }
     val nearEnd by remember { derivedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 8 } }
     LaunchedEffect(nearEnd, all.size) { if (nearEnd && all.isNotEmpty()) more() }
-    PageFrame(title, padding, onBack = { m.back() }, state = state) {
+    // (a bottom-bar place: the tab's first page, big title and the account button, no back)
+    PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null, state = state) {
         if (tracks) item(key = "buttons") {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)) {
                 PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) { if (all.isNotEmpty()) m.playList(a, r.kind, all, 0) }

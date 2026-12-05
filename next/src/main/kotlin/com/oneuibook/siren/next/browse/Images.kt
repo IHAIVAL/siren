@@ -47,6 +47,9 @@ object Images {
 
     fun cached(url: String, px: Int): ImageBitmap? = mem.get(key(url, px))
 
+    /** Settings > Storage > clear: the pictures in memory go too. */
+    fun clearMemory() = mem.evictAll()
+
     private fun key(url: String, px: Int) = url + "#" + bucket(px)
     private fun bucket(px: Int) = when { px <= 160 -> 160; px <= 320 -> 320; px <= 640 -> 640; else -> 1280 }
 

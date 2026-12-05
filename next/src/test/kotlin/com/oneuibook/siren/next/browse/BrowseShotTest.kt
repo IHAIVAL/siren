@@ -67,6 +67,9 @@ class BrowseShotTest {
             Triple("artist", 0.2f) { back(); open(Route.Artist(ar)) },
             Triple("menu", 0.2f) { menu.open(Items.item(Fixtures.track("t1", "Supernova Love", "IVE"))!!) },
             Triple("account", 0.1f) { menu.close(); back(); accountOpen = true },
+            Triple("settings", 0.1f) { accountOpen = false; open(Route.Settings("main")) },
+            Triple("appearance", 0.1f) { open(Route.Settings("appearance")) },
+            Triple("navbar", 0.1f) { back(); open(Route.Settings("navbar")) },
         )
         val missing = ArrayList<String>()
         for ((name, least, go) in pages) {

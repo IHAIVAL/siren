@@ -18,6 +18,9 @@ class LikedSongs(private val spotify: SpotifyBrowse, private val io: Executor) {
 
     fun isLiked(id: String) = id in _ids.value
 
+    /** Signed out: nothing is known any more. */
+    fun forget() { _ids.value = emptySet(); asked.clear() }
+
     /** Songs read from the liked list are liked. */
     fun learn(likedIds: Collection<String>) { if (likedIds.isNotEmpty()) _ids.value = _ids.value + likedIds }
 
