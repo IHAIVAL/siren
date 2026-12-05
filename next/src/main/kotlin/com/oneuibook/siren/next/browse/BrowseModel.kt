@@ -72,7 +72,11 @@ class BrowseModel(
     private val io: Executor,
     /** Spotify's sign-in, for Settings > Spotify account (null: that page shows only the sign-in button). */
     val auth: com.oneuibook.siren.next.spotify.SpotifyAuth? = null,
+    /** The network the scrobbler uses (tests answer from fixtures). */
+    scrobbleHttp: com.oneuibook.siren.next.spotify.Http = com.oneuibook.siren.next.spotify.UrlHttp,
 ) {
+    /** Last.fm / ListenBrainz (Settings > Playback > Scrobble); the player calls [com.oneuibook.siren.next.scrobble.Scrobbler.onState]. */
+    val scrobbler = com.oneuibook.siren.next.scrobble.Scrobbler(prefs, scrobbleHttp, io)
     /** Theme and accent (Settings > Appearance); the shell reads them too. */
     val app = com.oneuibook.siren.next.settings.AppPrefs(prefs)
     /** Settings > Lyrics, read by the player's lyrics code too. */

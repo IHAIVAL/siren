@@ -82,6 +82,7 @@ class BrowseShotTest {
             Triple("appearance", 0.1f) { open(Route.Settings("appearance")) },
             Triple("navbar", 0.1f) { back(); open(Route.Settings("navbar")) },
             Triple("lyrics_settings", 0.1f) { back(); open(Route.Settings("lyrics")) },
+            Triple("scrobble", 0.1f) { back(); open(Route.Settings("scrobble")) },
             Triple("recap_local", 0.12f) { back(); back(); open(Route.Recap(true)) },
         )
         val missing = ArrayList<String>()

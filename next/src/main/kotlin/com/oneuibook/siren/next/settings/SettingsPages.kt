@@ -83,7 +83,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val title = stringResource(when (page) {
         "account" -> R.string.set_spotify_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "about" -> R.string.set_about; else -> R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -94,9 +94,10 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "appearance" -> Appearance(m)
                     "navbar" -> NavBar(m)
                     "content" -> Content(m)
-                    "playback" -> Playback()
+                    "playback" -> Playback(m)
                     "storage" -> Storage()
                     "lyrics" -> LyricsSettings(m, a)
+                    "scrobble" -> ScrobbleSettings(m)
                     "about" -> About(m)
                     else -> Main(m)
                 }
@@ -363,9 +364,13 @@ private fun Content(m: BrowseModel) {
 
 /** Playback: the phone's own equalizer (hidden when there is none), and the Spotify app. */
 @Composable
-private fun Playback() {
+private fun Playback(m: BrowseModel) {
     val ctx = LocalContext.current
     val act = ctx as? Activity
+    Group(null) {
+        GroupRow(stringResource(R.string.scrobble), BIcon.RECAP, m.scrobbler.connectedNames() ?: stringResource(R.string.eq_state_off),
+            { m.open(Route.Settings("scrobble")) })
+    }
     if (act != null && SystemEq.available(ctx)) {
         Group(stringResource(R.string.set_player_screen)) {
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })

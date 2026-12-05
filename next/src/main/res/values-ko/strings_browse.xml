@@ -239,4 +239,22 @@
     <string name="lyr_src_web">웹 검색</string>
     <string name="lyr_src_namu">나무위키</string>
     <string name="lyr_src_bugs">벅스</string>
+    <string name="scrobble">스크로블</string>
+    <string name="lastfm_connect">Last.fm 연결</string>
+    <string name="lastfm_help">last.fm/api/account/create에서 API 계정을 만든 뒤(앱 이름은 아무거나), API key와 Shared secret, Last.fm 사용자 이름과 비밀번호를 입력하세요. 비밀번호는 로그인에 한 번만 쓰고 저장하지 않습니다.</string>
+    <string name="api_key">API key</string>
+    <string name="api_secret">Shared secret</string>
+    <string name="username">사용자 이름</string>
+    <string name="password">비밀번호</string>
+    <string name="lb_connect">ListenBrainz 연결</string>
+    <string name="lb_help">listenbrainz.org/settings에서 사용자 토큰을 복사해 붙여 넣으세요.</string>
+    <string name="lb_token">사용자 토큰</string>
+    <string name="scrobble_connected">%1$s 계정으로 연결됨</string>
+    <string name="scrobble_disconnect">연결 해제</string>
+    <string name="scrobble_spotify">Spotify 곡도 기록</string>
+    <string name="scrobble_note">곡의 절반 또는 4분을 들으면 기록됩니다. Spotify는 Last.fm에 직접 기록할 수 있습니다(Spotify 설정 &gt; 앱). 그 기능을 쓰지 않을 때만 \'Spotify 곡도 기록\'을 켜세요. 둘 다 켜면 두 번 기록됩니다.</string>
+    <string name="scrobble_pending">보내지 못한 기록 %1$d개</string>
+    <string name="scrobble_failed">연결하지 못했습니다: %1$s</string>
+    <string name="connect">연결</string>
+    <string name="eq_state_off">꺼짐</string>
 </resources>
