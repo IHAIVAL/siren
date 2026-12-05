@@ -327,7 +327,10 @@ fun PlayerScreen(
                 }
             }
             // the album side (old AlbumBack), turning in from edge-on for the second half
-            if (fk >= 0.5f) AlbumBack(app, s.track, if (o.t <= 0.5f) win.insets.top + 12f else 12f,
+            // (old setTopInset: 24dp under the status bar, 52 in the pane beside the pages. Ally QA 12-06: Next's back
+            // began 12dp higher, so the same tap fell on another row)
+            val backTop = if (kind.split && motion.expand.value < 0.5f) 52f else 24f
+            if (fk >= 0.5f) AlbumBack(app, s.track, if (o.t <= 0.5f) win.insets.top + backTop else backTop,
                 Modifier.at(flipBox).graphicsLayer {
                     rotationY = (fk - 1f) * 180f
                     cameraDistance = 12f * size.width / (density * 160f)

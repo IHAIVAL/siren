@@ -853,6 +853,15 @@ abstract class BehaviourRig {
             settle(1500)
             val head = textIn(name, LBox(l.pane.l, l.pane.t, l.pane.r, maxOf(c.b, l.preview.b)))
             check("G2", "커버 길게 누르면 앨범으로 뒤집힘", head != null, "cover=$c preview=${l.preview} ly=${motion.lyrics.value} " + allTexts())
+            // (old setTopInset: the album side starts 24dp under the status bar, 52 in the pane beside the pages; Ally QA
+            // 12-06: Next's began 12dp higher and the same tap fell one row up)
+            nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_BACK_THUMB }?.let { th ->
+                val want = l.pane.t + spec().insets.top + if (kind().split && motion.expand.value < 0.5f) 52f else 24f
+                // (the row's top: the picture's, or the album's name's where two lines of it make the row taller)
+                val nameTop = nodes().filter { n -> texts(n).any { it == name } }.minOfOrNull { it.boundsInRoot.top } ?: Float.MAX_VALUE
+                val rowTop = minOf(th.boundsInRoot.top, nameTop) / d
+                check("G2", "뒤집힌 앨범 면이 상태바 아래 24dp(분할 칸 52dp)에서 시작", kotlin.math.abs(rowTop - want) < 1.5f, "row top=$rowTop thumb top=${th.boundsInRoot.top / d} want=$want")
+            } ?: check("G2", "뒤집힌 앨범 면의 그림", false, "not found")
             if (head != null) {
                 // the album's picture sits left of its name (64dp, 16dp in)
                 tap(l.pane.l + 16f + 32f, head.second + 8f)

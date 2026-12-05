@@ -37,6 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
@@ -237,7 +238,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
     Column(modifier.verticalScroll(rememberScrollState()).tap(back).padding(top = top.dp, bottom = 24.dp)) {
         val a = album
         Row(Modifier.fillMaxWidth().tap(back).padding(start = 24.dp, end = 14.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            com.oneuibook.siren.next.browse.Art(a?.image ?: track?.artUrl, Modifier.size(64.dp).ciMark("back_thumb").tap(back), RoundedCornerShape(8.dp), px = 192)
+            com.oneuibook.siren.next.browse.Art(a?.image ?: track?.artUrl, Modifier.size(64.dp).ciMark("back_thumb").testTag(TAG_BACK_THUMB).tap(back), RoundedCornerShape(8.dp), px = 192)
             Column(Modifier.weight(1f).padding(start = 14.dp, end = 6.dp)) {
                 BasicText(a?.name ?: track?.album.orEmpty(), style = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 BasicText(a?.artist ?: track?.artist.orEmpty(), style = TextStyle(color = Color(0xB3FFFFFF), fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -321,3 +322,6 @@ private fun time(ms: Long): String { val s = ms / 1000; return "%d:%02d".format(
 
 /** The app's accent (old Ui.ACCENT). */
 private const val ACCENT = 0xFFE92D44
+
+/** The album side's small picture (tests find it). */
+const val TAG_BACK_THUMB = "back_thumb"
