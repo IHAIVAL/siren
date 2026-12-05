@@ -22,7 +22,8 @@
 - 0.20.0 comparison: old test `ScreenChangeTest.nextReferenceShots` (in `app/`, uncommitted rig) → `app/build/outputs/ui-screens/ref_*`;
   Next test `ui/NextRefShotTest` → `next/build/outputs/ui-screens/next_*` (needs `/tmp/refcover.png`, a crop of the
   user's screenshot, never committed); sheets by `/tmp/rig/cmp.py`. Last sheets: `/mnt/project-files/next/compare/b28/`,
-  behaviour frames `/mnt/project-files/next/behaviour/b30/`. The rig compares rest states only (it has never compared taps,
+  behaviour frames `/mnt/project-files/next/behaviour/b30/`. Copies of the /tmp helpers (`cmp.py`, `doc.py`,
+  `refcover.png`) are in `/mnt/project-files/next/rig/`. The rig compares rest states only (it has never compared taps,
   sheets, menus or transitions — that is why b30 regressions slipped through).
 
 ## In this commit (b30 fixes, untested)
