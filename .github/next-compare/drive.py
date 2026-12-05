@@ -15,11 +15,15 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import sys
 import time
 
 OLD_APK, NEXT_APK, OUT = sys.argv[1:4]
 WANTED = sys.argv[4:]
+
+TMP = tempfile.gettempdir().replace("\\", "/")  # the workflow runs on Linux, a local run may be on Windows
+MUSIC = TMP + "/siren_music"
 
 PROFILES = {  # portrait px, density, the folded size of the same device
     "phone": ("1080x2340", 420, None),
@@ -564,30 +568,30 @@ def main():
         for p in ("READ_MEDIA_AUDIO", "POST_NOTIFICATIONS", "BLUETOOTH_CONNECT"):
             shell("pm grant %s android.permission.%s" % (pkg, p))
         shell("cmd locale set-app-locales %s --locales ko-KR" % pkg)
-        with open(os.path.join(OUT, "version_%s.txt" % app), "w") as f:
+        with open(os.path.join(OUT, "version_%s.txt" % app), "w", encoding="utf-8") as f:
             f.write(shell("dumpsys package %s | grep -m1 -o 'versionName=[^ ]*'" % pkg))
 
     # the six songs (0.20.0 plays them from the device) and their cover (Siren Next's made-up Spotify serves the same one)
-    os.makedirs("/tmp/music", exist_ok=True)
-    sh("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x640:duration=1:rate=1", "-frames:v", "1", "/tmp/music/cover.png")
+    os.makedirs(MUSIC, exist_ok=True)
+    sh("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x640:duration=1:rate=1", "-frames:v", "1", MUSIC + "/cover.png")
     for i in range(1, 7):
-        sh("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=%d:duration=200" % (220 * i), "-i", "/tmp/music/cover.png",
+        sh("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=%d:duration=200" % (220 * i), "-i", MUSIC + "/cover.png",
            "-map", "0", "-map", "1", "-c:a", "libmp3lame", "-b:a", "128k", "-c:v", "mjpeg", "-id3v2_version", "3", "-disposition:v", "attached_pic",
            "-metadata", "title=Song 0%d" % i, "-metadata", "artist=Prism Band", "-metadata", "album=Glass Rain Over The Quiet City",
-           "-metadata", "track=%d" % i, "/tmp/music/song%d.mp3" % i, timeout=120)
+           "-metadata", "track=%d" % i, MUSIC + "/song%d.mp3" % i, timeout=120)
     shell("mkdir -p /sdcard/Music/Siren")
     for i in range(1, 7):
-        adb("push", "/tmp/music/song%d.mp3" % i, "/sdcard/Music/Siren/")
+        adb("push", MUSIC + "/song%d.mp3" % i, "/sdcard/Music/Siren/")
         shell("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/Siren/song%d.mp3" % i)
     shell("content call --uri content://media/external/file --method scan_volume --arg external_primary")
     time.sleep(8)
     old = APPS["old"]["pkg"]
     shell("am force-stop " + old)
-    with open("/tmp/prism.xml", "w") as f:
+    with open(TMP + "/prism.xml", "w", encoding="utf-8") as f:
         f.write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<string name=\"source\">local</string>\n<boolean name=\"tour_seen_v1\" value=\"true\" />\n</map>\n")
-    adb("push", "/tmp/prism.xml", "/data/local/tmp/prism.xml")
+    adb("push", TMP + "/prism.xml", "/data/local/tmp/prism.xml")
     shell("run-as %s sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/prism.xml shared_prefs/prism.xml'" % old)
-    adb("push", "/tmp/music/cover.png", "/data/local/tmp/ci_cover.png")
+    adb("push", MUSIC + "/cover.png", "/data/local/tmp/ci_cover.png")
     shell("run-as %s sh -c 'mkdir -p files && cp /data/local/tmp/ci_cover.png files/ci_cover.png'" % APPS["next"]["pkg"])
     adb("logcat", "-b", "crash", "-c")
 
@@ -622,7 +626,7 @@ def main():
                 r.note("took %d s" % (time.time() - t0))
                 shell("am force-stop " + APPS[app]["pkg"])
             first = False
-    with open(os.path.join(OUT, "crash_%s.txt" % "_".join(WANTED).replace(":", "_")), "w") as f:
+    with open(os.path.join(OUT, "crash_%s.txt" % "_".join(WANTED).replace(":", "_")), "w", encoding="utf-8") as f:
         f.write(sh("adb", "logcat", "-b", "crash", "-d"))
 
 
