@@ -47,6 +47,7 @@ fun LibraryPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
     PageFrame(stringResource(R.string.tab_library), padding, avatar = { AccountButton(m) }) {
         item(key = "rows") {
             Group(null) {
+                GroupRow(stringResource(R.string.recap_spotify), BIcon.RECAP, onClick = { m.open(Route.Recap(false)) })
                 GroupRow(stringResource(R.string.lib_liked), BIcon.HEART, onClick = { open(R.string.lib_liked, "liked") })
                 GroupRow(stringResource(R.string.lib_playlists), BIcon.QUEUE, onClick = { open(R.string.lib_playlists, "playlists") })
                 GroupRow(stringResource(R.string.lib_albums), BIcon.ALBUM, onClick = { open(R.string.lib_albums, "albums") })

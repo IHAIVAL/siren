@@ -50,12 +50,14 @@ sealed interface Route {
     /** A list of songs or entities: liked, top:short_term, saved albums… */
     data class Listing(val title: String, val kind: String) : Route
     data class Settings(val page: String) : Route
+    /** The recap; [local]: on its local side (the plays not from Spotify). */
+    data class Recap(val local: Boolean) : Route
     /** An artist's releases in full, with the discography chip picked ([filter]). */
     data class Releases(val all: List<BrowseItem>, val filter: Int) : Route
 }
 
 /** A page tab: the fixed ones and the places the bottom bar can hold ([NavTabs]). */
-enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH, SONGS, PLAYLISTS, ALBUMS, ARTISTS, SETTINGS }
+enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH, SONGS, PLAYLISTS, ALBUMS, ARTISTS, RECAP, SETTINGS }
 
 /**
  * The browse side's state (one per app): its Spotify reads, the liked songs, the profile, the chosen source, and each

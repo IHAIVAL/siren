@@ -173,7 +173,7 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
     val liked by m.liked.ids.collectAsState()
     LaunchedEffect(Unit) { m.loadProfile() }
     PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = m::pullRefresh,
-        titleExtra = if (m.source == com.oneuibook.siren.next.state.Source.SPOTIFY) ({ WrappedPill() }) else null) {
+        titleExtra = { HomeTitlePill(m) }) {
         if (!m.loggedIn()) {
             item { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login) }
             return@PageFrame

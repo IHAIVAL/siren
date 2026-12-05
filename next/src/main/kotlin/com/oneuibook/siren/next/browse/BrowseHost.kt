@@ -87,6 +87,7 @@ fun BrowseHost(
                         Tab.PLAYLISTS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_playlists), "playlists"), padding, root = true)
                         Tab.ALBUMS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_albums), "albums"), padding, root = true)
                         Tab.ARTISTS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_artists), "artists"), padding, root = true)
+                        Tab.RECAP -> RecapPage(m, a, Route.Recap(m.source != com.oneuibook.siren.next.state.Source.SPOTIFY), padding, root = true)
                         Tab.SETTINGS -> com.oneuibook.siren.next.settings.SettingsPage(m, a, "main", padding, root = true)
                     } else Page(m, a, route, padding)
                 } }
@@ -104,6 +105,7 @@ private fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingVal
         is Route.Artist -> ArtistPage(m, a, r.item, padding)
         is Route.Listing -> ListingPage(m, a, r, padding)
         is Route.Releases -> ReleasesPage(m, a, r, padding)
+        is Route.Recap -> RecapPage(m, a, r, padding)
         is Route.Settings -> com.oneuibook.siren.next.settings.SettingsPage(m, a, r.page, padding)
     }
 }

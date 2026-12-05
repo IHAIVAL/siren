@@ -38,7 +38,9 @@ class SettingsTest {
         assertEquals("the last place stays", 1, again.places.value.size)
         again.reset()
         assertEquals(NavTabs.DEFAULT, again.places.value)
-        assertFalse("not there yet", "shared" in again.addable() || "recap" in again.addable())
+        assertFalse("not there yet", "shared" in again.addable())
+        assertTrue("the recap page is there now", "recap" in again.addable())
+        again.add("recap"); assertEquals(Tab.RECAP, NavTabs.tabOf("recap"))
     }
 
     @Test fun sourceSwitchGoesToTheDeviceAndBackToTheLastStream() {

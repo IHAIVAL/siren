@@ -211,4 +211,18 @@
     <string name="cleared">削除しました</string>
     <string name="save">保存</string>
     <string name="upd_bad_signature">アップデートの署名がこのアプリと一致しないため、インストールしませんでした。</string>
+    <string name="recap_spotify">Spotify リキャップ</string>
+    <string name="recap_local">ローカル リキャップ</string>
+    <string name="recap_plays">%1$d回再生</string>
+    <string name="recap_hours">合計 %1$.1f時間再生</string>
+    <string name="recap_mins">合計 %1$d分再生</string>
+    <string name="recap_top_tracks">よく聴いた曲</string>
+    <string name="recap_top_artists">よく聴いたアーティスト</string>
+    <string name="recap_official_playlists">Spotifyのまとめプレイリスト</string>
+    <string name="recap_top_albums">よく聴いたアルバム</string>
+    <string name="recap_month">今月</string>
+    <string name="recap_year">今年</string>
+    <string name="recap_all">全期間</string>
+    <string name="recap_empty">もう少し音楽を聴くとリキャップが作成されます。</string>
+    <string name="recap_card_sub">よく聴いた曲やアーティスト、再生統計を見る</string>
 </resources>

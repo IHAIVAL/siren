@@ -211,4 +211,18 @@
     <string name="cleared">Cleared</string>
     <string name="save">Save</string>
     <string name="upd_bad_signature">The update\'s signature did not match this app, so it was not installed.</string>
+    <string name="recap_spotify">Spotify Recap</string>
+    <string name="recap_local">Local Recap</string>
+    <string name="recap_plays">%1$d plays</string>
+    <string name="recap_hours">%1$.1f hrs listened</string>
+    <string name="recap_mins">%1$d min listened</string>
+    <string name="recap_top_tracks">Top tracks</string>
+    <string name="recap_top_artists">Top artists</string>
+    <string name="recap_official_playlists">Spotify\'s recap playlists</string>
+    <string name="recap_top_albums">Top albums</string>
+    <string name="recap_month">This month</string>
+    <string name="recap_year">This year</string>
+    <string name="recap_all">All time</string>
+    <string name="recap_empty">Listen to more songs to build your Recap.</string>
+    <string name="recap_card_sub">See your top tracks, artists and listening stats</string>
 </resources>

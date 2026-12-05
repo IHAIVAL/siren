@@ -338,9 +338,9 @@ private fun Content(m: BrowseModel) {
         "recap" -> BIcon.RECAP; "artists", "artistrecords" -> BIcon.ARTIST; "playlists" -> BIcon.LIST; "liked" -> BIcon.HEART
         "savedalbums", "newalbums", "today", "newforyou" -> BIcon.ALBUM; "charts" -> BIcon.WAVE; else -> BIcon.CLOCK
     }
-    // (user 12-01: every row the home shows; the recap row comes with the recap page)
+    // (user 12-01: every row the home shows)
     Group(stringResource(R.string.set_home_sections)) {
-        HomePrefs.ROWS.filter { it != "recap" }.forEach { id ->
+        HomePrefs.ROWS.forEach { id ->
             var on by remember(version) { mutableStateOf(hp.on(id)) }
             Toggle(icon(id), stringResource(titles.getValue(id)), on) { on = it; hp.set(id, it); m.refresh++ }
         }

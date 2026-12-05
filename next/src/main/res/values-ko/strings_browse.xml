@@ -211,4 +211,18 @@
     <string name="cleared">지웠어요</string>
     <string name="save">저장</string>
     <string name="upd_bad_signature">업데이트 APK의 서명이 이 앱과 달라서 설치하지 않았어요.</string>
+    <string name="recap_spotify">Spotify 리캡</string>
+    <string name="recap_local">로컬 리캡</string>
+    <string name="recap_plays">%1$d회 재생</string>
+    <string name="recap_hours">총 %1$.1f시간 감상</string>
+    <string name="recap_mins">총 %1$d분 감상</string>
+    <string name="recap_top_tracks">가장 많이 들은 곡</string>
+    <string name="recap_top_artists">가장 많이 들은 아티스트</string>
+    <string name="recap_official_playlists">Spotify 결산 재생목록</string>
+    <string name="recap_top_albums">자주 들은 앨범</string>
+    <string name="recap_month">이번 달</string>
+    <string name="recap_year">올해</string>
+    <string name="recap_all">전체 기간</string>
+    <string name="recap_empty">음악을 조금 더 감상하면 나만의 리캡이 만들어져요.</string>
+    <string name="recap_card_sub">자주 들은 곡, 아티스트, 누적 감상 기록 보기</string>
 </resources>
