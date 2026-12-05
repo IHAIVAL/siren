@@ -3856,3 +3856,13 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 
 - 지시서 "PixelPlayer 스타일 Jetpack Compose 플레이어 마이그레이션"(사용자 12-03 18:31 KST). Phase 0 분석과 Phase별 범위·위험은 `docs/PLAYER_COMPOSE.md`. 기준: de3eb33, 478개 중 기존 실패 2개(`infoStage*`).
 - Phase 1 완료(12-03, 0.18.0 b731): 코덱 배지·진행바·볼륨을 Compose로 그림. View와 픽셀 비교 테스트 통과, 483개 중 기존 실패 2개뿐. 보고는 `docs/PLAYER_COMPOSE.md` Phase 1.
+
+## Siren Next 재제작 (2026-12-05 시작, 계획 `docs/APP_REWRITE.md`, 브랜치 `claude/project-thread-l26hjx`)
+
+### N0 새 모듈 뼈대
+- 모듈 `next/`: 앱 이름 Siren Next, 패키지 `io.github.ihaival.siren.next`(지금 Siren과 나란히 설치), 소스 패키지 `com.oneuibook.siren.next`. Kotlin + Compose(ui·foundation·animation, BOM 2026.11.01), `androidx.activity:activity-compose` 1.13.0(Google Maven 최신 안정판, 12-05 확인). Material 없음. 버전은 `next/VERSION`(0.0.1), CI 실행 번호가 versionCode.
+- 보안: `allowBackup=false` + 백업·기기 이전 제외 규칙, `usesCleartextTraffic=false` + `network_security_config`(옛 앱과 같은 파일). 테스트 `AppShellTest`가 확인.
+- `SecureVault`(Kotlin `object`): 옛 앱과 같은 AES-256-GCM·Keystore 방식, 별도 키 별칭. 옛 앱과 다른 점 두 가지: 암호화가 안 되면 평문으로 저장하지 않고 저장 자체를 하지 않음(false 반환), 평문 값 이전 없음(새 패키지는 빈 상태에서 시작). 테스트 `SecureVaultTest` 5개.
+- CI: `.github/workflows/next.yml`, 이 브랜치에 `next/` 관련 변경을 올리면 단위 테스트 + 디버그 APK, APK는 `u1-shots` 브랜치 `next/`(목록 `next/index.tsv`). 서명은 기존 CI 디버그 키 캐시와 같은 키.
+- 로컬(클라우드) 확인: `:next:testDebugUnitTest` 9개 통과, `:next:assembleDebug` 성공(패키지·이름 aapt2로 확인).
+- 메모: Spotify 로그인 리디렉트(`sirenmusic://callback`)는 옛 앱과 겹치면 선택 창이 뜨므로 N2에서 새 앱 전용 스킴을 정한다.
