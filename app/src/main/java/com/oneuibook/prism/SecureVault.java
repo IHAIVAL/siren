@@ -57,9 +57,22 @@ final class SecureVault {
     }
 
     static boolean has(SharedPreferences prefs, String key) {
+        if (prefs == null || key == null) return false;
+        String raw = prefs.getString(key, null);
+        if (raw == null || raw.isEmpty()) return false;
+        // (jank thread 2026-12-01, frame report: Spotify.loggedIn() is asked on every header draw, and each answer
+        // decrypted the token through the Android Keystore, 9-36 ms a frame. The stored value already found to decrypt
+        // is remembered, as its encrypted form only: no plaintext is kept, and a changed or removed value is checked again.)
+        String slot = System.identityHashCode(prefs) + ":" + key;
+        synchronized (HAS_OK) { if (raw.equals(HAS_OK.get(slot))) return true; }
         String v = get(prefs, key);
-        return v != null && !v.isEmpty();
+        boolean ok = v != null && !v.isEmpty();
+        if (ok && raw.startsWith(PREFIX)) synchronized (HAS_OK) { HAS_OK.put(slot, raw); }
+        return ok;
     }
+
+    /** Per prefs file and key: the encrypted value last seen to decrypt to something ({@link #has}). */
+    private static final java.util.Map<String, String> HAS_OK = new java.util.HashMap<>();
 
     static void remove(SharedPreferences prefs, String key) {
         if (prefs != null && key != null) prefs.edit().remove(key).apply();

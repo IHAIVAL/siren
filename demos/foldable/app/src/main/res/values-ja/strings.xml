@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">フォールドデモ</string>
+    <string name="tab_library">ライブラリ</string>
+    <string name="cd_play">再生</string>
+    <string name="cd_pause">一時停止</string>
+    <string name="cd_next">次の曲</string>
+    <string name="cd_previous">前の曲</string>
+    <string name="cd_shuffle">シャッフル</string>
+    <string name="cd_repeat">リピート</string>
+    <string name="tab_home">ホーム</string>
+    <string name="tab_search">検索</string>
+    <string name="menu_playlists">プレイリスト</string>
+    <string name="setting_entry">開き方</string>
+    <string name="setting_home">ホーム画面</string>
+    <string name="setting_speed">速度</string>
+    <string name="entry_morph_fade">変形＋フェード</string>
+    <string name="entry_morph">バーから変形</string>
+    <string name="entry_rise">せり上がり</string>
+    <string name="entry_fade">フェード</string>
+    <string name="entry_slide">横から</string>
+    <string name="home_hold">そのまま後で調整</string>
+    <string name="home_squeeze">一緒に縮める</string>
+    <string name="speed_normal">標準</string>
+    <string name="speed_slow">スロー ×5</string>
+    <string name="cd_close">閉じる</string>
+    <string name="cd_expand">全画面</string>
+    <string name="cd_restore">分割に戻る</string>
+</resources>

@@ -17,9 +17,44 @@ final class Icons {
             SHUFFLE = 16, LIST = 17, CHEVRON = 18, BACK = 19, CHECK = 20, REPEAT = 21, DEVICE = 22, NOTE = 23,
             CLOCK = 24, HEART = 25, HEART_FILL = 26, GLOBE = 27, APPEARANCE = 28, CONTENT = 29, WAVE = 30,
             DOWNLOAD = 31, STORAGE = 32, INFO = 33, LOGOUT = 34, ALBUM = 35, ARTIST = 36, CLOSE = 37,
-            REPEAT_ONE = 38, PLAY_SMALL = 39, HEADPHONES = 40, KEY = 41, LINK = 42, CHEVRON_UP = 43, INFINITY = 44, DRAG = 45, SIDEBAR = 46, VOLUME = 47, VOLUME_LOW = 48, OUTPUT = 49, AOD = 50,
+            REPEAT_ONE = 38, PLAY_SMALL = 39, HEADPHONES = 40, KEY = 41, LINK = 42, CHEVRON_UP = 43, INFINITY = 44, DRAG = 45, SIDEBAR = 46, VOLUME = 47, VOLUME_LOW = 48, OUTPUT = 49,
             BUDS = 51, EARBUDS = 52, DAC = 53, BUDS4 = 54, BUDS_ON = 55, BUDS2 = 56, BUDS_LIVE = 57,
-            VIDEO = 58, RECAP = 59, SLIDERS = 61, PLAYLIST_GO = 62, SPOTIFY = 63, PRISM = 64;
+            VIDEO = 58, RECAP = 59, SLIDERS = 61, PLAYLIST_GO = 62, SPOTIFY = 63, PRISM = 64, EXPAND = 65, COLLAPSE = 66,
+            PLUS = 70,
+            /** More, three dots stacked (user 2026-12-02: the card's top-right more button, as little room as can be). */
+            MORE_V = 72,
+            /** The Apple Music source in the source menu and header (a plain note: no Apple artwork). */
+            SOURCE_APPLE = 71,
+            /** Overlays (user 2026-12-02, shuffle / repeat look): a slash across an icon that is off, and repeat-one's "1". */
+            SLASH_MARK = 90, ONE_MARK = 91,
+            /** Connect devices by kind (from Prism 9.5 A1A6): phone, book-style foldable, tablet, computer. */
+            DEVICE_PHONE = 124, DEVICE_FOLDABLE = 125, DEVICE_TABLET = 126, DEVICE_PC = 127;
+
+    /**
+     * The colour of a settings row's icon circle, One UI style (user 2026-12-01 picked "항목별 색 원 + 흰 아이콘"): each
+     * kind of item keeps its own colour, like One UI's settings (sound violet, display green, notifications orange…).
+     */
+    static int settingsColor(int icon) {
+        switch (icon) {
+            case PROFILE: case SPOTIFY: return 0xFF3E82F7;                        // account: blue
+            case SETTINGS: case CHEVRON_UP: return 0xFF6B7A90;                    // general: slate
+            case APPEARANCE: return 0xFF7CB342;                                   // display: green
+            case EXPLORE: return 0xFFE5508A;                                      // album colours: pink
+            case CONTENT: case LIST: case QUEUE: return 0xFF1FAF9F;               // content: teal
+            case WAVE: case PLAY: case REPEAT: case INFINITY: return 0xFF8B5CF6;  // playback: purple
+            case HEADPHONES: case VOLUME: case VOLUME_LOW: return 0xFF6E5CF2;     // sound: violet
+            case SLIDERS: return 0xFF4F6BED;                                      // tuning: indigo
+            case LYRICS: case NOTE: return 0xFFF48A1F;                            // lyrics: orange
+            case GLOBE: case LINK: return 0xFF2E9BEF;                             // web: sky blue
+            case KEY: return 0xFFE0A100;                                          // keys: amber
+            case STORAGE: case DOWNLOAD: case CHECK: return 0xFF34B565;           // storage: green
+            case CLOCK: case RECAP: return 0xFFF4671F;                            // history: orange red
+            case ALBUM: case ARTIST: case HEART: return 0xFFEF4F6B;               // library: rose
+            case CLOSE: case LOGOUT: return 0xFFE5484D;                           // clear, sign out: red
+            case INFO: return 0xFF8E8E93;                                         // about: grey
+            default: return Ui.ACCENT;
+        }
+    }
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final CornerPathEffect ROUND2 = new CornerPathEffect(2.2f);
@@ -67,29 +102,6 @@ final class Icons {
                 fill();
                 p.moveTo(10f, 8.2f); p.lineTo(16f, 12f); p.lineTo(10f, 15.8f); p.close();
                 c.drawPath(p, P);
-                break;
-            }
-            case AOD: {
-                // crescent moon + small sparkle (Always-On Display mode)
-                stroke(1.8f);
-                p.moveTo(18.6f, 14.8f);
-                p.cubicTo(16.9f, 18.2f, 12.8f, 20.1f, 8.8f, 18.8f);
-                p.cubicTo(4.7f, 17.5f, 2.7f, 13.0f, 4.1f, 8.8f);
-                p.cubicTo(5.1f, 5.7f, 7.8f, 3.8f, 10.9f, 3.6f);
-                p.cubicTo(9.2f, 6.2f, 9.3f, 9.8f, 11.5f, 12.2f);
-                p.cubicTo(13.5f, 14.3f, 16.3f, 15.1f, 18.6f, 14.8f);
-                p.close();
-                c.drawPath(p, P);
-                fill();
-                c.drawCircle(18.2f, 6.4f, 1.3f, P);
-                break;
-            }
-            case SIDEBAR: {
-                // window with a left pane (sidebar toggle)
-                stroke(1.9f);
-                R.set(2.8f, 4.6f, 21.2f, 19.4f);
-                c.drawRoundRect(R, 3.6f, 3.6f, P);
-                c.drawLine(9.2f, 5f, 9.2f, 19f, P);
                 break;
             }
             case HOME: {
@@ -220,6 +232,13 @@ final class Icons {
                 c.drawCircle(19.4f, 12, 1.9f, P);
                 break;
             }
+            case MORE_V: {
+                fill();
+                c.drawCircle(12, 4.6f, 1.9f, P);
+                c.drawCircle(12, 12, 1.9f, P);
+                c.drawCircle(12, 19.4f, 1.9f, P);
+                break;
+            }
             case LYRICS: {
                 stroke(1.7f);
                 R.set(3f, 3.6f, 21f, 17f);
@@ -298,6 +317,50 @@ final class Icons {
                 c.drawCircle(12f, 6.8f, 1.3f, P);
                 break;
             }
+            case DEVICE_PHONE: {
+                stroke(1.75f);
+                R.set(6.8f, 2.6f, 17.2f, 21.4f);
+                c.drawRoundRect(R, 2.5f, 2.5f, P);
+                fill();
+                R.set(10.3f, 4.4f, 13.7f, 5.4f);
+                c.drawRoundRect(R, 0.5f, 0.5f, P);
+                stroke(1.4f);
+                c.drawLine(9.8f, 19.2f, 14.2f, 19.2f, P);
+                break;
+            }
+            case DEVICE_FOLDABLE: {
+                stroke(1.75f);
+                R.set(3.2f, 4.2f, 20.8f, 19.8f);
+                c.drawRoundRect(R, 2.3f, 2.3f, P);
+                stroke(1.25f);
+                c.drawLine(12.0f, 4.4f, 12.0f, 19.6f, P);
+                fill();
+                R.set(11.1f, 3.3f, 12.9f, 5.0f);
+                c.drawRoundRect(R, 0.6f, 0.6f, P);
+                R.set(11.1f, 19.0f, 12.9f, 20.7f);
+                c.drawRoundRect(R, 0.6f, 0.6f, P);
+                c.drawCircle(17.8f, 6.2f, 0.7f, P);
+                break;
+            }
+            case DEVICE_TABLET: {
+                stroke(1.75f);
+                R.set(2.8f, 4.8f, 21.2f, 19.2f);
+                c.drawRoundRect(R, 2.2f, 2.2f, P);
+                fill();
+                c.drawCircle(12.0f, 6.5f, 0.65f, P);
+                stroke(1.3f);
+                c.drawLine(9.5f, 17.3f, 14.5f, 17.3f, P);
+                break;
+            }
+            case DEVICE_PC: {
+                stroke(1.75f);
+                R.set(2.8f, 3.6f, 21.2f, 16.0f);
+                c.drawRoundRect(R, 2.1f, 2.1f, P);
+                c.drawLine(12.0f, 16.0f, 12.0f, 19.6f, P);
+                c.drawLine(7.6f, 20.0f, 16.4f, 20.0f, P);
+                break;
+            }
+            case SOURCE_APPLE:
             case NOTE: {
                 stroke(2.6f);
                 c.drawLine(14.6f, 3.6f, 14.6f, 16.4f, P);
@@ -415,6 +478,13 @@ final class Icons {
                 c.drawLine(18f, 6f, 6f, 18f, P);
                 break;
             }
+            case PLUS: {
+                // two round-capped strokes, like CLOSE without the turn
+                stroke(2.2f);
+                c.drawLine(12f, 4.5f, 12f, 19.5f, P);
+                c.drawLine(4.5f, 12f, 19.5f, 12f, P);
+                break;
+            }
             case HEADPHONES: {
                 stroke(1.8f);
                 p.moveTo(4f, 15f); p.lineTo(4f, 12f); p.cubicTo(4f, 7.4f, 7.6f, 3.8f, 12f, 3.8f);
@@ -440,6 +510,26 @@ final class Icons {
                 p.cubicTo(20f, 9f, 20f, 6.8f, 18.6f, 5.4f); p.cubicTo(17.2f, 4f, 15f, 4f, 13.6f, 5.4f); p.lineTo(12.4f, 6.6f);
                 p.moveTo(13.6f, 10.4f); p.cubicTo(12.4f, 9f, 10.2f, 8.8f, 8.8f, 10.2f); p.lineTo(5.4f, 13.6f);
                 p.cubicTo(4f, 15f, 4f, 17.2f, 5.4f, 18.6f); p.cubicTo(6.8f, 20f, 9f, 20f, 10.4f, 18.6f); p.lineTo(11.6f, 17.4f);
+                c.drawPath(p, P);
+                break;
+            }
+            case EXPAND: {
+                // two corner arrows pointing out: make the player fill the window
+                stroke(2f);
+                c.drawLine(13.6f, 10.4f, 19.4f, 4.6f, P);
+                c.drawLine(10.4f, 13.6f, 4.6f, 19.4f, P);
+                p.moveTo(13.4f, 4.6f); p.lineTo(19.4f, 4.6f); p.lineTo(19.4f, 10.6f);
+                p.moveTo(4.6f, 13.4f); p.lineTo(4.6f, 19.4f); p.lineTo(10.6f, 19.4f);
+                c.drawPath(p, P);
+                break;
+            }
+            case COLLAPSE: {
+                // two corner arrows pointing in: back to the side panel
+                stroke(2f);
+                c.drawLine(19.6f, 4.4f, 14f, 10f, P);
+                c.drawLine(4.4f, 19.6f, 10f, 14f, P);
+                p.moveTo(14f, 4.8f); p.lineTo(14f, 10f); p.lineTo(19.2f, 10f);
+                p.moveTo(4.8f, 14f); p.lineTo(10f, 14f); p.lineTo(10f, 19.2f);
                 c.drawPath(p, P);
                 break;
             }
@@ -717,29 +807,50 @@ final class Icons {
                 break;
             }
             case PRISM: {
-                // Monochrome Prism logo (exact silhouette from ic_launcher_fg: rounded prism + inner facet + 3 light rays)
-                int baseAlpha = P.getAlpha();
-                stroke(1.75f);
-                P.setAlpha(Math.round(baseAlpha * 0.95f));
-                c.drawLine(14.0f, 10.2f, 21.0f, 7.8f, P);
-                P.setAlpha(Math.round(baseAlpha * 0.68f));
-                c.drawLine(14.5f, 12.1f, 21.6f, 11.8f, P);
-                P.setAlpha(Math.round(baseAlpha * 0.44f));
-                c.drawLine(14.6f, 14.1f, 21.1f, 16.2f, P);
-                P.setAlpha(baseAlpha);
+                // The local-files source: the Siren mark (same silhouette as the launcher's and the notification's
+                // ic_stat_siren), not Prism's (user 2026-12-01 "로컬 파일 재생 아이콘 아직 프리즘이더라")
                 fill();
-                P.setPathEffect(ROUND2);
-                p.setFillType(Path.FillType.EVEN_ODD);
-                p.moveTo(9.0f, 4.6f);
-                p.lineTo(15.6f, 17.4f);
-                p.lineTo(2.4f, 17.4f);
-                p.close();
-                p.moveTo(9.0f, 8.8f);
-                p.lineTo(12.5f, 15.5f);
-                p.lineTo(8.9f, 15.5f);
+                p.moveTo(9.12f, 20.40f);
+                p.cubicTo(9.60f, 17.16f, 10.20f, 14.76f, 10.56f, 12.60f);
+                p.cubicTo(7.20f, 11.64f, 3.84f, 8.28f, 3.12f, 2.52f);
+                p.cubicTo(7.20f, 3.00f, 10.56f, 5.88f, 12.00f, 9.00f);
+                p.cubicTo(13.44f, 5.88f, 16.80f, 3.00f, 20.88f, 2.52f);
+                p.cubicTo(20.16f, 8.28f, 16.80f, 11.64f, 13.44f, 12.60f);
+                p.cubicTo(13.80f, 15.00f, 14.28f, 17.64f, 14.83f, 20.52f);
+                p.cubicTo(12.96f, 19.68f, 11.04f, 19.68f, 9.12f, 20.40f);
                 p.close();
                 c.drawPath(p, P);
-                p.setFillType(Path.FillType.WINDING);
+                p.reset();
+                stroke(1.68f);
+                P.setStrokeCap(Paint.Cap.ROUND);
+                p.moveTo(2.88f, 21.72f);
+                p.cubicTo(5.28f, 20.52f, 6.24f, 22.44f, 9.12f, 21.24f);
+                p.cubicTo(12.00f, 20.04f, 12.48f, 20.04f, 15.36f, 21.24f);
+                p.cubicTo(18.24f, 22.44f, 19.20f, 22.44f, 21.12f, 21.48f);
+                c.drawPath(p, P);
+                break;
+            }
+            case SLASH_MARK: {
+                stroke(1.8f);
+                c.drawLine(4.5f, 4.5f, 19.5f, 19.5f, P);
+                break;
+            }
+            case ONE_MARK: {
+                fill();
+                P.setTextSize(7.5f);
+                P.setTextAlign(Paint.Align.CENTER);
+                P.setFakeBoldText(true);
+                c.drawText("1", 12f, 14.6f, P);
+                break;
+            }
+            case SIDEBAR: {
+                // (the bottom bar: a screen with its bar along the bottom; it had no drawing and showed as an empty dot)
+                stroke(1.8f);
+                R.set(4.5f, 3.5f, 19.5f, 20.5f);
+                c.drawRoundRect(R, 3f, 3f, P);
+                fill();
+                R.set(7f, 15.2f, 17f, 18f);
+                c.drawRoundRect(R, 1.4f, 1.4f, P);
                 break;
             }
             default:
@@ -775,9 +886,27 @@ final class Icons {
 
         void setColor(int c) { color = c; invalidate(); }
 
+        /** Drawn over the icon in its own colour (-1: nothing): see {@link #SLASH_MARK}, {@link #ONE_MARK}. */
+        int overlay = -1, overlayColor;
+        /** The icon's size over sizeDp (an "on" toggle grows a little). */
+        float grow = 1f;
+        private android.animation.ValueAnimator growAnim;
+
+        void setOverlay(int ic, int col) {
+            if (ic == overlay && col == overlayColor) return;
+            overlay = ic; overlayColor = col; invalidate();
+        }
+
+        void setGrow(float g, boolean animate) {
+            if (growAnim != null) growAnim.cancel();
+            if (!animate || !isAttachedToWindow()) { grow = g; invalidate(); return; }
+            growAnim = Ui.animate(grow, g, 220, Ui.STANDARD, a -> { grow = (float) a.getAnimatedValue(); invalidate(); });
+        }
+
         @Override protected void onDraw(Canvas c) {
-            float s = Ui.dpf(sizeDp) * swap;
+            float s = Ui.dpf(sizeDp) * swap * grow;
             Icons.draw(c, icon, getWidth() / 2f, getHeight() / 2f, s, color);
+            if (overlay >= 0) Icons.draw(c, overlay, getWidth() / 2f, getHeight() / 2f, s, overlayColor);
         }
     }
 }

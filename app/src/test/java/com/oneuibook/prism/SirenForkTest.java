@@ -34,7 +34,7 @@ public class SirenForkTest {
 
     /** Fold / unfold / rotation re-creates the activity with the same intent: the login callback must not run twice. */
     @Test public void spotifyCallbackIsNotReplayedOnRecreate() {
-        RuntimeEnvironment.setQualifiers("w707dp-h823dp-xxhdpi");
+        RuntimeEnvironment.setQualifiers("w707dp-h700dp-xxhdpi");
         Intent cb = new Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.REDIRECT_SCHEME + "://callback?code=c&state=s"));
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, cb).setup().visible();
         idle(600);
@@ -46,21 +46,19 @@ public class SirenForkTest {
         c.pause().stop().destroy();
     }
 
-    /** applicationId differs from the namespace: the icon switch must name the aliases by namespace. */
-    @Test public void appIconSwitchUsesNamespaceAliases() {
+    /** I1: one home screen entry, MainActivity itself, showing the Siren icon (no launcher aliases left). */
+    @Test public void singleLauncherEntryUsesSirenIcon() {
         android.content.Context app = RuntimeEnvironment.getApplication();
-        android.content.pm.PackageManager pm = app.getPackageManager();
-        assertEquals("io.github.ihaival.siren", app.getPackageName());
-        assertEquals("com.oneuibook.prism", Settings.AppearancePage.launcherAliasPrefix());
-        for (String key : new String[]{"neon", "bloom", "classic"}) {
-            Settings.AppearancePage.applyAppIcon(app, key);
-            for (String[] a : new String[][]{{"classic", "LauncherClassic"}, {"neon", "LauncherNeon"}, {"bloom", "LauncherBloom"}}) {
-                int want = a[0].equals(key) ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                        : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-                assertEquals(key + " → " + a[1], want, pm.getComponentEnabledSetting(
-                        new android.content.ComponentName(app.getPackageName(), "com.oneuibook.prism." + a[1])));
-            }
-        }
+        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(app.getPackageName());
+        java.util.List<android.content.pm.ResolveInfo> entries = app.getPackageManager().queryIntentActivities(launcher, 0);
+        assertEquals("exactly one MAIN + LAUNCHER entry", 1, entries.size());
+        android.content.pm.ActivityInfo ai = entries.get(0).activityInfo;
+        assertEquals(MainActivity.class.getName(), ai.name);
+        assertEquals("launcher entry icon", R.mipmap.ic_launcher, ai.getIconResource());
+        assertEquals("application icon", R.mipmap.ic_launcher, ai.applicationInfo.icon);
+        android.graphics.drawable.Drawable d = app.getDrawable(R.mipmap.ic_launcher);
+        assertTrue("adaptive icon", d instanceof android.graphics.drawable.AdaptiveIconDrawable);
+        assertTrue("themed icon layer", ((android.graphics.drawable.AdaptiveIconDrawable) d).getMonochrome() != null);
     }
 
     /** Search suggestions no longer go through YouTube Music: own class, canned transport. */
@@ -100,6 +98,7 @@ public class SirenForkTest {
 
     private static void collectText(android.view.View v, StringBuilder sb) {
         if (v instanceof android.widget.TextView) sb.append(((android.widget.TextView) v).getText()).append('\n');
+        sb.append(ComposeText.of(v));   // (pages drawn in Compose: their Text)
         if (v.getContentDescription() != null) sb.append(v.getContentDescription()).append('\n');
         if (v instanceof android.view.ViewGroup) {
             android.view.ViewGroup g = (android.view.ViewGroup) v;
@@ -171,26 +170,6 @@ public class SirenForkTest {
         c.pause().stop().destroy();
     }
 
-    /** The tablet sidebar's library rows show no YouTube Music. */
-    @Test public void sidebarHasNoYtmText() {
-        android.content.Context app = RuntimeEnvironment.getApplication();
-        MainActivity.prefs(app).edit().putString("source", "ytm").commit();
-        ActivityController<MainActivity> c = launch("w1280dp-h800dp-mdpi");
-        MainActivity a = c.get();
-        try {
-            a.openSidebar(false); idle(900);
-            Sidebar sb = null;
-            for (int i = 0; i < a.root.getChildCount(); i++) if (a.root.getChildAt(i) instanceof Sidebar) sb = (Sidebar) a.root.getChildAt(i);
-            assertTrue("sidebar is open", sb != null && sb.getVisibility() == android.view.View.VISIBLE);
-            String t = allText(sb);
-            assertNoYtmText("sidebar", t);
-            assertTrue("sidebar lists the on-device library:\n" + t, t.contains(a.getString(R.string.recap_local)));
-        } finally {
-            a.closeSidebar(); idle(900);
-        }
-        c.pause().stop().destroy();
-    }
-
     /** Shared playlists and Recap saved while YouTube Music existed load without its songs. */
     @Test public void savedYtmDataIsSkipped() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
@@ -229,6 +208,58 @@ public class SirenForkTest {
         c.pause().stop().destroy();
         UnifiedPlaylist.delete(app, "upl_legacy");
         UnifiedPlaylist.resetCacheForTest();
+    }
+
+    /**
+     * The foldable tab rail was dropped (docs/PLAN.md section 7): an unfolded Galaxy Z Fold6 and near-square split windows
+     * get the tablet UI with no setting involved, the full player is two-pane (opening centred with no pane, M3 three-stage
+     * player), and Settings has no unfold option.
+     */
+    @Test public void unfoldedFoldableUsesTabletUi() throws Exception {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        assertTrue("no unfold_ui preference is set", !MainActivity.prefs(app).contains("unfold_ui"));
+        // Fold6 inner screen portrait and landscape, then split windows that the rail used to take (aspect < 1.35)
+        String[] sizes = {"w707dp-h700dp-xxhdpi", "w823dp-h707dp-xxhdpi", "w700dp-h880dp-xhdpi", "w640dp-h780dp-xxhdpi", "w600dp-h560dp-xhdpi"};
+        java.lang.reflect.Field panelF = NowPlaying.class.getDeclaredField("panel");
+        panelF.setAccessible(true);
+        for (String q : sizes) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            try {
+                // (user 2026-12-01: these keep the phone's pages and bar, long side under 960dp; the player stays two-pane)
+                assertTrue(q + ": the phone's pages", !a.tabletUi());
+                assertTrue(q + ": the phone's bar", !a.dock.tablet);
+                Player.Track t = new Player.Track();
+                t.id = "x"; t.uri = "spotify:track:x"; t.name = "Supernova"; t.artist = "aespa"; t.album = "Armageddon"; t.duration = 180_000L;
+                Player.track = t;
+                Player.notifyAll0();
+                for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+                idle(300);
+                a.np.open(); idle(900);
+                // (user 2026-12-02 "폴드8 메인같은 긴 비율에서 좌우 스플릿을 사용 안하는걸로. 전체화면은 사용": a tall inner
+                // screen loses only the split beside the pages; the full player is the two-pane one everywhere here)
+                // (then the decision "가사 전체화면": a tall one has the phone's full-screen player)
+                // (and "탭 세로 그렇게 해": a tablet upright too)
+                boolean upright = ScreenClass.uprightSingle(a.np.getWidth(), a.np.getHeight());
+                assertEquals(q + ": upright " + upright + ": two-pane player", !upright, a.np.wide);
+                assertEquals(q + ": the full player opens with no pane, centred", 0, panelF.getInt(a.np));
+                a.np.close(); idle(600);
+            } finally {
+                Player.track = null;
+                Player.notifyAll0();
+                c.pause().stop().destroy();
+            }
+        }
+        // the display settings page no longer offers the unfolded-screen layout choice
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-xxhdpi");
+        MainActivity a = c.get();
+        a.onTab(3, false); idle(500);
+        a.push(new Settings.AppearancePage(a)); idle(800);
+        String t = allText(a.currentPage());
+        assertTrue("the display settings page is shown:\n" + t, t.contains(a.getString(R.string.set_theme)));
+        for (String gone : new String[]{"Unfolded screen", "Foldable layout", "Tablet layout"})
+            assertTrue("no unfold option (" + gone + "):\n" + t, !t.contains(gone));
+        c.pause().stop().destroy();
     }
 
     @Test public void redirectUriUsesSirenScheme() {

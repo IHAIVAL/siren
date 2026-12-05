@@ -1,0 +1,31 @@
+name: fill-compare
+# cover extension models side by side (user 2026-12-02, "모델도 좀 여러가지 골라봐"): one run on CI, where Hugging Face,
+# GitHub releases and Wikimedia can be reached; grids and timings go to u1-shots fill/<sha>/
+on:
+  push:
+    branches: [claude/project-thread-nxjbhz]
+    paths: ['.github/fill/**', '.github/workflows/fill-compare.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install -q onnxruntime==1.32.0 onnx numpy pillow
+          SHA=$(git rev-parse --short HEAD)
+          python3 .github/fill/compare.py "/tmp/fill-out/$SHA" || true
+      - if: always()
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth=1 origin u1-shots
+          git checkout -q -B u1-shots FETCH_HEAD
+          mkdir -p fill
+          cp -r "/tmp/fill-out/$SHA" "fill/$SHA" 2>/dev/null || { mkdir -p "fill/$SHA"; echo "no output" > "fill/$SHA/log.txt"; }
+          git add -f fill
+          git commit -q -m "fill compare $SHA" || exit 0
+          for i in 1 2 3 4 5; do git push -q origin HEAD:u1-shots && break; git fetch -q origin u1-shots && git rebase -q FETCH_HEAD; done

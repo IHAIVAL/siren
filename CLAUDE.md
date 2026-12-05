@@ -1,7 +1,7 @@
 # Siren — Claude Code 작업 규칙
 
 Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-base`)을 포크한 폴드·태블릿용 음악 클라이언트입니다.
-전체 지시서는 `docs/PLAN.md`, 진행 상황과 결정은 `docs/PROGRESS.md`에 있습니다. 작업 전에 둘 다 읽습니다.
+전체 지시서는 `docs/PLAN.md`, UI 개선 지시서는 `docs/UI_DIRECTIVE_U1.md`(PLAN과 다르면 이쪽이 우선), 진행 상황과 결정은 `docs/PROGRESS.md`에 있습니다. 작업 전에 셋 다 읽습니다.
 
 ## 진행
 
@@ -14,7 +14,7 @@ Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-bas
 
 ## 하지 않는 것
 
-- 1차에서 화면 디자인, 레이아웃, 애니메이션 변경. 기능에 필요한 설정 항목만 기존 스타일로 추가합니다.
+- 1차에서 화면 디자인, 레이아웃, 애니메이션 변경. 기능에 필요한 설정 항목만 기존 스타일로 추가합니다. 예외: `docs/UI_DIRECTIVE_U1.md`에 적힌 항목.
 - Cider의 코드·아이콘·이미지·오디오 프리셋 사용, Cider APK 디컴파일 참고.
 - DRM 우회, 스트리밍 음원 추출·저장, 프록시·VPN 지역 제한 우회.
 - 남의 토큰 사용(Apple Music 웹 플레이어, Cider 서버 등).

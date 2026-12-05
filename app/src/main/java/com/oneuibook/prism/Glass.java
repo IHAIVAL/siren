@@ -2,13 +2,14 @@ package com.oneuibook.prism;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RecordingCanvas;
 import android.graphics.RectF;
 import android.graphics.RenderEffect;
+import android.graphics.RadialGradient;
 import android.graphics.RenderNode;
-import android.graphics.RuntimeShader;
 import android.graphics.Shader;
 import android.os.Build;
 import android.view.View;
@@ -16,138 +17,102 @@ import android.view.ViewParent;
 import android.widget.FrameLayout;
 
 /**
- * glass rendering.
+ * Frosted glass (user 2026-12-01: "glass" means a frosted blur, not a refracting liquid glass).
  * <p>
  * {@link Backdrop} records everything behind the floating chrome into a {@link RenderNode}. Each glass
- * element re-draws that node (blurred) through an AGSL signed-distance-field shader that produces the
- * rounded silhouette, smooth "metaball" unions between shapes, edge refraction, chromatic fringe, a
- * magnifying lens and a specular rim. Falls back to blur-only (API 31/32) or a flat frosted fill.
+ * element re-draws that node blurred ({@link RenderEffect}, API 31+) and clipped to its rounded shape, under a frosted
+ * tint and a One UI hairline: no refraction, lens, rim light or specular highlight. The blur runs on a copy
+ * {@link Design#BLUR_DOWNSAMPLE} times smaller per side to keep GPU fill low. It is always on (no setting); software
+ * canvases and battery saver get a flat, nearly opaque fill instead.
+ * <p>
+ * User 2026-12-02 ("아래 패널들 테두리 유광이 애플느낌을 계속 줌 / 내부 입자를 굵게하고 앨범 강조색 그라데이션 블러를 넣기"):
+ * no light rim in the dark theme (only the light theme's dark hairline stays), and a soft gradient of the playing
+ * cover's colours ({@link #setWash}) washed through every surface. (The grain asked for then was taken out again the
+ * same day: "플래토 그레인 효과 뺘 그냥 이상해".)
  */
 final class Glass {
     private Glass() {}
 
+    /** Hardware glass paths that sample other content through a node (API 33+, false in tests that check the fallback). */
     static boolean shadersOk = Build.VERSION.SDK_INT >= 33;
 
-    static final String SHADER =
-            "uniform shader content;\n" +
-            "uniform float4 s0; uniform float s0r;\n" +
-            "uniform float4 s1; uniform float s1r;\n" +
-            "uniform float4 s2; uniform float s2r;\n" +
-            "uniform float smoothK;\n" +
-            "uniform float edgeW;\n" +
-            "uniform float refr;\n" +
-            "uniform float chroma;\n" +
-            "uniform float4 tint;\n" +
-            "uniform float rim;\n" +
-            "uniform float alphaMul;\n" +
-            "uniform float2 magC;\n" +
-            "uniform float mag;\n" +
-            "uniform float outerW;\n" +       // width of the thin, stronger rim band
-            "uniform float outerRefr;\n" +
-            "uniform float edgeDark;\n" +     // faint dark line just inside the rim
-            "uniform float2 lightDir;\n" +    // direction the specular highlight comes from
-            "uniform float vibrance;\n" +     // saturation of what's seen through the glass
-            "uniform float4 press;\n" +       // x, y, radius, strength of the touch glow
-            "float sdRR(float2 p, float4 r, float rad) {\n" +
-            "  float2 hs = r.zw * 0.5;\n" +
-            "  float rr = min(rad, min(hs.x, hs.y));\n" +
-            "  float2 q = abs(p - (r.xy + hs)) - hs + float2(rr, rr);\n" +
-            "  return length(max(q, float2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - rr;\n" +
-            "}\n" +
-            "float smin(float a, float b, float k) {\n" +
-            "  if (k <= 0.0) { return min(a, b); }\n" +
-            "  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);\n" +
-            "  return mix(b, a, h) - k * h * (1.0 - h);\n" +
-            "}\n" +
-            "float scene(float2 p) {\n" +
-            "  float d = sdRR(p, s0, s0r);\n" +
-            "  if (s1.z > 0.5) { d = smin(d, sdRR(p, s1, s1r), smoothK); }\n" +
-            "  if (s2.z > 0.5) { d = smin(d, sdRR(p, s2, s2r), smoothK); }\n" +
-            "  return d;\n" +
-            "}\n" +
-            // height of a quarter-circle bevel: 1 at the rim, 0 once 'depth' reaches 'width'
-            "float bevel(float depth, float width) {\n" +
-            "  float t = clamp(depth / max(width, 0.001), 0.0, 1.0);\n" +
-            "  return 1.0 - sqrt(1.0 - (1.0 - t) * (1.0 - t));\n" +
-            "}\n" +
-            "float4 look(float2 at) { return float4(content.eval(at)); }\n" +
-            "half4 main(float2 p) {\n" +
-            "  float d = scene(p);\n" +
-            "  if (d > 1.5) { return half4(0.0, 0.0, 0.0, 0.0); }\n" +
-            "  float2 g = float2(scene(p + float2(1.0, 0.0)) - scene(p - float2(1.0, 0.0)),\n" +
-            "                    scene(p + float2(0.0, 1.0)) - scene(p - float2(0.0, 1.0)));\n" +
-            "  float gl = length(g);\n" +
-            "  float2 n = float2(0.0, 0.0);\n" +
-            "  if (gl > 0.0001) { n = g / gl; }\n" +
-            "  float depth = max(-d, 0.0);\n" +
-            // body bevel + a thinner, steeper lip right at the rim
-            "  float lip = 1.0 - smoothstep(0.0, max(outerW, 0.001), depth);\n" +
-            "  float bend = refr * bevel(depth, edgeW) + outerRefr * bevel(depth, outerW) * lip;\n" +
-            "  float2 q = magC + (p - magC) / mag;\n" +
-            "  float2 off = n * bend;\n" +
-            "  float4 c = look(q + off);\n" +
-            "  if (chroma > 0.0 && bend > 0.05) {\n" +
-            // dispersion peaks where the normal runs diagonally (rounded corners) and fades on flat sides
-            "    float diag = clamp(abs(n.x * n.y) * 2.0, 0.0, 1.0);\n" +
-            "    float spread = chroma * (0.3 + 0.7 * diag);\n" +
-            "    float4 r1 = look(q + off * (1.0 - spread));\n" +
-            "    float4 r2 = look(q + off * (1.0 - 0.5 * spread));\n" +
-            "    float4 b1 = look(q + off * (1.0 + 0.5 * spread));\n" +
-            "    float4 b2 = look(q + off * (1.0 + spread));\n" +
-            "    c = float4((r1.r + r2.r) * 0.5, (r2.g + c.g * 2.0 + b1.g) * 0.25, (b1.b + b2.b) * 0.5, c.a);\n" +
-            "  }\n" +
-            // vibrancy: what shows through the glass is a little richer than the page itself
-            "  float lum = dot(c.rgb, float3(0.2126, 0.7152, 0.0722));\n" +
-            "  c.rgb = clamp(mix(float3(lum), c.rgb, vibrance), 0.0, 1.0);\n" +
-            "  c = float4(mix(c.rgb, tint.rgb, tint.a), mix(c.a, 1.0, tint.a));\n" +
-            // touch glow: soft gaussian bloom around the finger plus a faint lift of the whole surface
-            "  if (press.w > 0.001) {\n" +
-            "    float2 k = (p - press.xy) / max(press.z, 1.0);\n" +
-            "    float bloom = exp(-0.5 * dot(k, k)) * press.w;\n" +
-            "    float3 lifted = c.rgb * 1.08 + float3(0.07);\n" +
-            "    c.rgb = mix(c.rgb, lifted, clamp(bloom + press.w * 0.25, 0.0, 1.0));\n" +
-            "  }\n" +
-            // rim: thin dark inner line, then a highlight strongest facing the light and weaker opposite it
-            "  float line = smoothstep(-3.0, -1.2, d) * (1.0 - smoothstep(-1.2, 0.2, d));\n" +
-            "  float facing = max(dot(n, -lightDir), 0.0);\n" +
-            "  float back = max(dot(n, lightDir), 0.0);\n" +
-            "  float shine = facing * facing + 0.45 * back * back;\n" +
-            "  c.rgb = c.rgb * (1.0 - edgeDark * line * (1.0 - shine));\n" +
-            "  float rimMask = smoothstep(-3.5, 0.0, d) * (1.0 - smoothstep(0.0, 1.0, d));\n" +
-            "  c.rgb = c.rgb + float3(rim * rimMask * (0.25 + 0.75 * shine));\n" +
-            "  float a = clamp(0.5 - d, 0.0, 1.0) * alphaMul;\n" +
-            "  return half4(c * a);\n" +
-            "}\n";
-    static RuntimeShader newShader() {
-        if (!shadersOk) return null;
+    /** Battery saver is on: glass is drawn as the flat fill (no backdrop re-render, no blur). */
+    static volatile boolean powerSave;
+    private static boolean watching;
+
+    /** Follows battery saver for {@link #powerSave} (once per process). */
+    static void watchPowerSave(Context c) {
+        if (watching) return;
+        watching = true;
+        Context app = c.getApplicationContext() != null ? c.getApplicationContext() : c;
+        android.os.PowerManager pm = (android.os.PowerManager) app.getSystemService(Context.POWER_SERVICE);
+        powerSave = pm != null && pm.isPowerSaveMode();
         try {
-            return new RuntimeShader(SHADER);
-        } catch (Throwable t) {
-            // older Skia builds only know the legacy sample(shader, coord) spelling
-            try {
-                return new RuntimeShader(SHADER.replace("content.eval(at)", "sample(content, at)"));
-            } catch (Throwable t2) {
-                shadersOk = false;
-                return null;
-            }
+            app.registerReceiver(new android.content.BroadcastReceiver() {
+                @Override public void onReceive(Context ctx, android.content.Intent i) {
+                    powerSave = pm != null && pm.isPowerSaveMode();
+                }
+            }, new android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED));
+        } catch (RuntimeException ignored) {
+            // (no receiver: the state read at start stays)
         }
     }
 
+    /** Colours of the playing cover's wash ({@link AlbumTint#pick}: point, sub); null without a song. */
+    static volatile int[] wash;
+
+    /** The playing cover's colours changed (null: no cover). */
+    static void setWash(int[] pal) {
+        if (pal == null) { wash = null; return; }
+        int[] w = AlbumTint.pick(pal);
+        for (int i = 0; i < w.length; i++) w[i] = washColour(w[i]);
+        wash = w;
+    }
+
+    /**
+     * A cover colour made to show in the wash (user 2026-12-02, approved: the approach read from Morphe's glass, values
+     * only): saturation held to 0.48-0.88 and brightness to 0.58-0.88, so a dark or muddy cover still tints the glass; a
+     * grey stays grey.
+     */
+    static int washColour(int c) {
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(c, hsv);
+        if (hsv[1] >= 0.12f) hsv[1] = Ui.clamp(hsv[1], 0.48f, 0.88f);
+        hsv[2] = Ui.clamp(hsv[2], 0.58f, 0.88f);
+        return android.graphics.Color.HSVToColor(hsv);
+    }
+
+    /**
+     * Saturation and brightness lift (added to each of R, G, B, out of 255) of what shows through the blur: a blur alone
+     * greys colours out. (User 2026-12-02, approved: Morphe's glass values, 1.5x and +15; was 1.25x.)
+     */
+    static final float BLUR_SATURATION = 1.5f, BLUR_LIFT = 15f;
+
+    /**
+     * Android 12 and 13 can crash re-rendering a blur RenderEffect on a surface that moves (the reason Morphe keeps its
+     * in-app blur to Android 14+): there, a {@link Surface#moving} surface gets the flat fill instead.
+     */
+    static boolean movingBlurOk = Build.VERSION.SDK_INT >= 34;
+
+    /** Wash strength (alpha of the cover's colour at its brightest corner). */
+    static final float WASH_DARK = 0.30f, WASH_LIGHT = 0.20f;
     /** Container whose drawing is mirrored into a RenderNode so glass can sample it. */
     static final class Backdrop extends FrameLayout {
         final RenderNode node = new RenderNode("backdrop");
         boolean recorded;
 
-        Backdrop(Context c) { super(c); }
+        Backdrop(Context c) { super(c); watchPowerSave(c); }
 
         @Override public void draw(Canvas canvas) {
             if (!canvas.isHardwareAccelerated()) { super.draw(canvas); recorded = false; return; }
             node.setPosition(0, 0, getWidth(), getHeight());
+            long t0 = FrameStats.begin("page");
             RecordingCanvas rc = node.beginRecording(getWidth(), getHeight());
             try {
                 super.draw(rc);
             } finally {
                 node.endRecording();
+                FrameStats.end("page", t0);
             }
             recorded = true;
             canvas.drawRenderNode(node);
@@ -158,25 +123,29 @@ final class Glass {
     static final class Surface {
         final RectF a = new RectF(), b = new RectF(), c = new RectF();
         float ra, rb, rc;
-        float smoothK;
         float blurDp = 14f;
-        float refractDp = 9f, edgeDp = 16f, chroma = 0.0f, rim = 0.18f;
-        float mag = 1f, magX, magY;
-        // edgeDark / shadow keep glass visible even over a pure-white page
-        float outerDp = 5f, outerRefractDp = 5f, edgeDark = 0.32f, vibrance = 1.25f;
-        float lightX = -0.45f, lightY = -0.89f;
-        /** Touch glow in host-local px; strength 0 = off. */
-        float pressX, pressY, pressR, pressAmt;
+        /** Extra room around the shapes sampled from the backdrop, so the blur has real content at the edges. */
+        float padDp = 9f;
         int tint = Ui.glassTint();
+        /** Use {@link #tint} as given (a dark card over a light backdrop), not the theme's frosted glass colour. */
+        boolean rawTint;
         float alpha = 1f;
-        boolean blur = true;
-        /** Optional node (in host-local coordinates) composited over the backdrop before refraction. */
+        /** Optional node (in host-local coordinates) composited over the backdrop before the blur. */
         RenderNode extra;
 
         private final RenderNode node = new RenderNode("glass");
-        private final RuntimeShader shader = Glass.newShader();
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint texture = new Paint();
+        private final Matrix texM = new Matrix();
+        private RadialGradient washA, washB;
+        private int washAC, washBC;
+        /** It moves or morphs (bars, menus, the player's panels): no blur on Android 12 and 13 ({@link #movingBlurOk}). */
+        boolean moving;
+        /** How strong the cover's wash is here, times {@link #WASH_DARK} / {@link #WASH_LIGHT} (the plateau: stronger). */
+        float washScale = 1f;
+        /** The cover's wash inside (false: a plain frost). */
+        boolean textured = true;
         private final Path path = new Path();
         private final RectF tmp = new RectF();
         private float lastBlur = -1;
@@ -214,47 +183,43 @@ final class Glass {
                 canvas.drawPath(path, fill);
                 fill.clearShadowLayer();
             }
-            // a surface may refract the page (backdrop) and/or its own host content (extra), e.g. a slider thumb over its track
-            boolean hw = canvas.isHardwareAccelerated() && Ui.glass && ((backdrop != null && backdrop.recorded) || extra != null);
+            // a surface frosts the page (backdrop) and/or its own host content (extra), e.g. a slider thumb over its track
+            boolean hw = canvas.isHardwareAccelerated() && Ui.glass && !powerSave && (!moving || movingBlurOk)
+                    && ((backdrop != null && backdrop.recorded) || extra != null);
             if (hw) {
-                float pad = Ui.dpf(blurDp) * 2f + Ui.dpf(refractDp);
+                float pad = Ui.dpf(blurDp) * 2f + Ui.dpf(padDp);
                 tmp.set(a);
                 if (!b.isEmpty()) tmp.union(b);
                 if (!c.isEmpty()) tmp.union(c);
                 float[] off = backdrop != null ? offsetIn(host, backdrop) : new float[]{0f, 0f};
-                int w = (int) Math.ceil(tmp.width() + pad * 2), h = (int) Math.ceil(tmp.height() + pad * 2);
+                float ds = 1f / Design.BLUR_DOWNSAMPLE;
                 float ox = tmp.left - pad, oy = tmp.top - pad;
-                node.setPosition(0, 0, w, h);
+                // the node (and the layer the blur renders into) is a quarter of the size on each side
+                int w = (int) Math.ceil((tmp.width() + pad * 2) * ds), h = (int) Math.ceil((tmp.height() + pad * 2) * ds);
+                node.setPosition(0, 0, Math.max(1, w), Math.max(1, h));
                 RenderEffect fx = null;
-                // G style: no refraction, rim or lens — One UI 9.5 frosted translucent pill (smooth blur + clean tint)
-                boolean g = Ui.gStyle;
-                boolean useShader = shader != null && Glass.shadersOk && !g;
-                float br = g ? Ui.dpf(Math.max(blurDp, 22f)) : (blur ? Ui.dpf(blurDp) : 0f);
+                // frosted: a wide smooth blur under a clean tint (One UI's blur surfaces), nothing optical on top
+                float br = Ui.dpf(Math.max(blurDp, 22f)) * ds;
                 if (br > 0.5f) {
                     if (br != lastBlur || blurEffect == null) {
-                        blurEffect = RenderEffect.createBlurEffect(br, br, Shader.TileMode.CLAMP);
+                        android.graphics.ColorMatrix sat = new android.graphics.ColorMatrix();
+                        sat.setSaturation(BLUR_SATURATION);
+                        sat.postConcat(new android.graphics.ColorMatrix(new float[]{
+                                1, 0, 0, 0, BLUR_LIFT,
+                                0, 1, 0, 0, BLUR_LIFT,
+                                0, 0, 1, 0, BLUR_LIFT,
+                                0, 0, 0, 1, 0}));
+                        blurEffect = RenderEffect.createChainEffect(
+                                RenderEffect.createColorFilterEffect(new android.graphics.ColorMatrixColorFilter(sat)),
+                                RenderEffect.createBlurEffect(br, br, Shader.TileMode.CLAMP));
                         lastBlur = br;
                     }
                     fx = blurEffect;
                 }
-                if (useShader) {
-                    // rebuild the effect only when something that feeds the shader actually changed:
-                    // avoids allocating effects every frame while the page scrolls underneath
-                    int sig = signature(-ox, -oy, br);
-                    if (sig != lastSig || cachedFx == null) {
-                        setUniforms(-ox, -oy);
-                        RenderEffect sh = RenderEffect.createRuntimeShaderEffect(shader, "content");
-                        cachedFx = fx == null ? sh : RenderEffect.createChainEffect(sh, fx);
-                        lastSig = sig;
-                        node.setRenderEffect(cachedFx);
-                    }
-                } else {
-                    node.setRenderEffect(fx);
-                    lastSig = 0;
-                    cachedFx = null;
-                }
-                RecordingCanvas rc = node.beginRecording(w, h);
+                node.setRenderEffect(fx);
+                RecordingCanvas rc = node.beginRecording(Math.max(1, w), Math.max(1, h));
                 try {
+                    rc.scale(ds, ds);
                     rc.translate(-ox, -oy);
                     if (backdrop != null && backdrop.recorded) {
                         rc.save();
@@ -267,90 +232,71 @@ final class Glass {
                     node.endRecording();
                 }
                 canvas.save();
-                if (!useShader) {
-                    canvas.clipPath(path);
-                }
+                canvas.clipPath(path);
                 canvas.translate(ox, oy);
-                if (!useShader) {
-                    node.setAlpha(alpha);
-                    canvas.drawRenderNode(node);
-                    canvas.restore();
-                    fill.setColor(Ui.alpha(g ? Ui.gTint(tint) : tint, alpha));
-                    canvas.drawPath(path, fill);
-                } else {
-                    node.setAlpha(1f);
-                    canvas.drawRenderNode(node);
-                    canvas.restore();
-                }
+                canvas.scale(Design.BLUR_DOWNSAMPLE, Design.BLUR_DOWNSAMPLE);
+                node.setAlpha(alpha);
+                canvas.drawRenderNode(node);
+                canvas.restore();
+                fill.setColor(Ui.alpha(rawTint ? tint : Ui.gTint(tint), alpha));
+                canvas.drawPath(path, fill);
             } else {
-                int base = Ui.mix(Ui.bg(), tint | 0xFF000000, 0.55f);
-                fill.setColor(Ui.alpha(base, 0.96f * alpha));
+                // (One UI's non-blur surfaces: the frost colour, nearly opaque)
+                int base = rawTint ? (tint | 0xFF000000) : Ui.mix(Ui.bg(), tint | 0xFF000000, 0.55f);
+                fill.setColor(Ui.alpha(base, Design.NON_BLUR_LG * alpha));
                 canvas.drawPath(path, fill);
             }
-            if (strokeColor != 0) {
-                if (Ui.gStyle) {
-                    // One UI 9.x blur component outline: subtle neutral border + top-to-bottom specular gradient highlight
-                    stroke.setShader(null);
-                    stroke.setStrokeWidth(Math.max(1f, Ui.dpf(0.75f)));
-                    stroke.setColor(Ui.alpha(Ui.gStroke(), alpha));
-                    canvas.drawPath(path, stroke);
-                    tmp.set(a);
-                    if (!b.isEmpty()) tmp.union(b);
-                    if (!c.isEmpty()) tmp.union(c);
-                    stroke.setStrokeWidth(Math.max(1.2f, Ui.dpf(1.1f)));
-                    stroke.setShader(new android.graphics.LinearGradient(0, tmp.top, 0, tmp.bottom,
-                            Ui.alpha(Ui.gOutlineTop(), alpha), 0x00FFFFFF, Shader.TileMode.CLAMP));
-                    canvas.drawPath(path, stroke);
-                    stroke.setShader(null);
-                    stroke.setStrokeWidth(Math.max(1f, Ui.dpf(0.6f)));
-                } else {
-                    stroke.setColor(Ui.alpha(strokeColor, alpha));
-                    canvas.drawPath(path, stroke);
-                }
+            if (textured) drawTexture(canvas);
+            // (user 2026-12-02: a light rim reads as Apple's glass: the dark theme has none, the light theme keeps One
+            // UI's faint dark hairline)
+            if (strokeColor != 0 && !Ui.dark) {
+                // One UI hairline around a floating surface; no top highlight (that read as liquid glass)
+                stroke.setShader(null);
+                stroke.setStrokeWidth(Math.max(1f, Ui.dpf(Design.HAIRLINE_DP)));
+                stroke.setColor(Ui.alpha(Ui.gStroke(), alpha));
+                canvas.drawPath(path, stroke);
             }
         }
 
-        private RenderEffect cachedFx;
-        private int lastSig;
-
-        private int signature(float dx, float dy, float br) {
-            float[] v = {a.left + dx, a.top + dy, a.right + dx, a.bottom + dy, ra, b.left + dx, b.top + dy, b.right + dx, b.bottom + dy, rb,
-                    c.left + dx, c.top + dy, c.right + dx, c.bottom + dy, rc, smoothK, refractDp, edgeDp, chroma, rim, alpha, mag, magX + dx, magY + dy,
-                    outerDp, outerRefractDp, edgeDark, vibrance, pressX + dx, pressY + dy, pressR, pressAmt, br, tint, Ui.dark ? 1 : 0};
-            int h = 17;
-            // quantise positions to 1/4 px so sub-pixel jitter doesn't force a rebuild
-            for (float f : v) h = h * 31 + Math.round(f * 4f);
-            return h;
-        }
-
-        private void setUniforms(float dx, float dy) {
-            RuntimeShader s = shader;
-            s.setFloatUniform("s0", a.left + dx, a.top + dy, a.width(), a.height());
-            s.setFloatUniform("s0r", Math.min(ra, a.height() / 2f));
-            if (!b.isEmpty()) {
-                s.setFloatUniform("s1", b.left + dx, b.top + dy, b.width(), b.height());
-                s.setFloatUniform("s1r", Math.min(rb, b.height() / 2f));
-            } else { s.setFloatUniform("s1", 0f, 0f, 0f, 0f); s.setFloatUniform("s1r", 0f); }
-            if (!c.isEmpty()) {
-                s.setFloatUniform("s2", c.left + dx, c.top + dy, c.width(), c.height());
-                s.setFloatUniform("s2r", Math.min(rc, c.height() / 2f));
-            } else { s.setFloatUniform("s2", 0f, 0f, 0f, 0f); s.setFloatUniform("s2r", 0f); }
-            s.setFloatUniform("smoothK", smoothK);
-            s.setFloatUniform("edgeW", Ui.dpf(edgeDp));
-            s.setFloatUniform("refr", Ui.dpf(refractDp));
-            s.setFloatUniform("chroma", chroma);
-            float ta = ((tint >>> 24) / 255f);
-            s.setFloatUniform("tint", ((tint >> 16) & 255) / 255f, ((tint >> 8) & 255) / 255f, (tint & 255) / 255f, ta);
-            s.setFloatUniform("rim", rim);
-            s.setFloatUniform("alphaMul", alpha);
-            s.setFloatUniform("magC", magX + dx, magY + dy);
-            s.setFloatUniform("mag", Math.max(0.2f, mag));
-            s.setFloatUniform("outerW", Ui.dpf(outerDp));
-            s.setFloatUniform("outerRefr", Ui.dpf(outerRefractDp));
-            s.setFloatUniform("edgeDark", Ui.dark ? edgeDark * 0.4f : edgeDark);
-            s.setFloatUniform("lightDir", lightX, lightY);
-            s.setFloatUniform("vibrance", vibrance);
-            s.setFloatUniform("press", pressX + dx, pressY + dy, Math.max(1f, pressR), pressAmt);
+        /**
+         * The cover's colours washed from two corners, inside the outline. (User 2026-12-02, "플래토 그레인 효과 뺘 그냥
+         * 이상해": no grain on any glass; the frost is blur, tint and this wash only.)
+         */
+        private void drawTexture(Canvas canvas) {
+            tmp.set(a);
+            if (!b.isEmpty()) tmp.union(b);
+            if (!c.isEmpty()) tmp.union(c);
+            if (tmp.width() < 2f || tmp.height() < 2f) return;
+            int sv = canvas.save();
+            canvas.clipPath(path);
+            int[] wc = wash;
+            if (wc != null && wc.length >= 2) {
+                float wa = Math.min(0.85f, (Ui.dark ? WASH_DARK : WASH_LIGHT) * washScale) * alpha;
+                float rad = Math.max(tmp.width(), tmp.height());
+                if (washA == null || washAC != wc[0]) {
+                    washA = new RadialGradient(0, 0, 1f, new int[]{wc[0] | 0xFF000000, wc[0] & 0xFFFFFF}, null, Shader.TileMode.CLAMP);
+                    washAC = wc[0];
+                }
+                if (washB == null || washBC != wc[1]) {
+                    washB = new RadialGradient(0, 0, 1f, new int[]{wc[1] | 0xFF000000, wc[1] & 0xFFFFFF}, null, Shader.TileMode.CLAMP);
+                    washBC = wc[1];
+                }
+                // point colour from the bottom left, the second colour from the top right
+                texM.setScale(rad * 0.95f, rad * 0.95f);
+                texM.postTranslate(tmp.left + tmp.width() * 0.12f, tmp.bottom);
+                washA.setLocalMatrix(texM);
+                texture.setShader(washA);
+                texture.setAlpha(Math.round(255 * wa));
+                canvas.drawRect(tmp, texture);
+                texM.setScale(rad * 0.8f, rad * 0.8f);
+                texM.postTranslate(tmp.right - tmp.width() * 0.1f, tmp.top);
+                washB.setLocalMatrix(texM);
+                texture.setShader(washB);
+                texture.setAlpha(Math.round(255 * wa * 0.75f));
+                canvas.drawRect(tmp, texture);
+            }
+            texture.setShader(null);
+            canvas.restoreToCount(sv);
         }
     }
 
