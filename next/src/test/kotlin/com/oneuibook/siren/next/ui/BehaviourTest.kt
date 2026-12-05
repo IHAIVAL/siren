@@ -232,6 +232,18 @@ abstract class BehaviourRig {
 
     protected fun back() { act.onBackPressedDispatcher.onBackPressed(); settle(700) }
 
+    /** A finger held still on ([x], [y]) for [ms], then lifted (a long press). */
+    protected fun hold(x: Float, y: Float, ms: Long = 800) {
+        val t = SystemClock.uptimeMillis()
+        act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t, x, y))
+        var left = ms
+        // (the long press's timeout runs on the wall clock under Robolectric: hold for real too)
+        while (left > 0) { Frames.run(16); Thread.sleep(16); left -= 16 }
+        act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, x, y))
+        settle(900)
+    }
+
+
     protected fun settle(ms: Long = 700) {
         // the app's own threads (pictures, lyrics) a moment, then the frames; each step also measures and lays out
         // (as the device's next frame would) so a new window size is composed at once
@@ -722,6 +734,7 @@ abstract class BehaviourRig {
             pageChecks()
             playFromList()
             if (kind().split) splitChecks() else playerChecks()
+            gestureChecks()
             menuChecks()
         }
     }
@@ -735,6 +748,73 @@ abstract class BehaviourRig {
      * that song and the rows up to it go; the ∞ capsule and the way to the playlist it plays from are there; the way
      * leaves the player for that playlist's page.
      */
+    /**
+     * The cover's gestures (diff items 35-39, 43; old U1 4.4/4.5, pager, toggleFlip, goArtist): one column, a swipe left on
+     * the cover asks for the next song, a long press turns it over to its album and a tap on the album's picture turns it
+     * back, the artist's name opens the artist's page and shuts the player; two columns, a tap on the cover opens the lyrics
+     * beside it and a second tap shuts them; a drag down on the player (the split's pane too) shuts it to the music bar.
+     */
+    protected fun gestureChecks() {
+        at(1f)
+        val l = lay()
+        val c = l.cover
+        if (kind() != WindowKind.PHONE_SIDE && kind() != WindowKind.SHORT_SIDE) {
+            app.store.update { it.copy(upNext = listOf(Track(TrackId("spotify:t2"), "밤양갱", "비비"))) }
+            settle(200)
+            f.sent.clear()
+            val y = c.t + c.h * 0.4f
+            drag(c.cx + c.w * 0.3f, y, c.cx - c.w * 0.3f, y, steps = 8, settleMs = 400)
+            check("G1", "커버 왼쪽으로 밀면 다음 곡", f.sent.any { it.startsWith("POST /me/player/next") }, "cover=$c pane=${l.pane} preview=${l.preview} " + f.sent.joinToString().take(120))
+            settle(3600)
+            val name = "Album Supernova Love"
+            hold(c.cx, c.t + c.h * 0.4f)
+            settle(1500)
+            val head = textIn(name, LBox(l.pane.l, l.pane.t, l.pane.r, maxOf(c.b, l.preview.b)))
+            check("G2", "커버 길게 누르면 앨범으로 뒤집힘", head != null, "cover=$c preview=${l.preview} ly=${motion.lyrics.value} " + allTexts())
+            if (head != null) {
+                // the album's picture sits left of its name (64dp, 16dp in)
+                tap(l.pane.l + 16f + 32f, head.second + 8f)
+                settle(600)
+                check("G2", "앨범 그림 누르면 다시 커버", textIn(name, LBox(l.pane.l, l.pane.t, l.pane.r, maxOf(c.b, l.preview.b))) == null, allTexts())
+            }
+            at(1f)
+            val pl = lay().plateau
+            val who = textIn("IVE", pl)
+            if (who == null) check("G3", "플래토 아티스트 이름 보임", false, allTexts())
+            else {
+                tap(who.first, who.second)
+                settle(900)
+                val top = app.browse.stack().lastOrNull()
+                check("G3", "아티스트 이름 누르면 아티스트 페이지로, 플레이어 내려감",
+                    top is com.oneuibook.siren.next.browse.Route.Artist && (if (kind().split) motion.expand.value <= 0.01f else motion.open.value <= 0.01f),
+                    "top=$top open=${motion.open.value} expand=${motion.expand.value}")
+                if (top != null) app.browse.back()
+            }
+            if (kind().split) {
+                at(1f, 0f)
+                val c2 = lay().cover
+                drag(c2.cx, c2.t + 30f, c2.cx, c2.t + 30f + h * 0.45f)
+                check("G5", "스플릿 창 아래로 끌면 닫혀 음악 바로", motion.open.value <= 0.01f, "open=${motion.open.value}")
+            }
+        }
+        run {
+            at(1f, if (kind().split) 1f else 0f)
+            val l2 = lay()
+            // (two columns: the plateau beside the cover)
+            if (l2.cover.r <= l2.plateau.l + 1f) {
+                val c2 = l2.cover
+                tap(c2.cx, c2.cy)
+                settle(900)
+                val opened = motion.lyrics.value >= 0.99f
+                tap(lay().cover.cx, lay().cover.cy)
+                settle(900)
+                check("G4", "두 칸: 커버 누르면 옆에 가사, 다시 누르면 닫힘", opened && motion.lyrics.value <= 0.01f,
+                    "opened=$opened now=${motion.lyrics.value}")
+            }
+        }
+        at(1f, if (kind().split) 1f else 0f)
+    }
+
     protected fun queueChecks() {
         val R = com.oneuibook.siren.next.R.string::class.java
         fun str(name: String) = app.getString(R.getField(name).getInt(null))
@@ -846,6 +926,7 @@ class BehaviourTest : BehaviourRig() {
         boot(411f, 891f)
         device("phone", 891f, 411f)
         windows(411f to 891f, 891f to 411f)
+        if (System.getenv("BEH_QUICK") != null) { done(); return }
         device("fold_ultra", 823f, 707f)
         windows(369f to 905f, 707f to 823f, 823f to 707f)
         foldChecks(707f to 823f, 369f to 905f)

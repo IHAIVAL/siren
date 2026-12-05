@@ -1,0 +1,325 @@
+package com.oneuibook.siren.next.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.ci.ciMark
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.browse.DetailLoad
+import com.oneuibook.siren.next.browse.ItemMenu
+import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.roundToLong
+import kotlin.math.sign
+
+/**
+ * The cover's own gestures on the one-column player (old NowPlaying U1 4.4 / 4.5; diff items 35-36):
+ *  - a sideways swipe takes the cover and its mirror, the next / previous cover coming in beside it; let go past 35 % of
+ *    the width or faster than 800dp/s that way the song changes (the cover goes out in at most 200 ms and the incoming
+ *    one holds the place until the new song's own is drawn, 3 s at most), else it springs back (420 ms). Toward no song
+ *    it gives at most an eighth of the width (old rubber);
+ *  - a long press lifts it a little (3.5 %) and turns it over to the album's songs ([AlbumBack]), 400 ms; a tap on the
+ *    back's thumbnail or an empty part turns it back.
+ */
+class CoverMoves(private val scope: CoroutineScope) {
+    /** The cover's pull sideways (dp, + = right) and the song coming in (+1 the next, −1 the previous). */
+    val swipe = Animatable(0f)
+    var dir by mutableIntStateOf(0)
+    /** Let go past the threshold: the song was asked for and the incoming cover holds until [holdFor] is no longer shown. */
+    var holdFor by mutableStateOf<TrackId?>(null)
+    private var from = 0f
+    private var job: Job? = null
+    private var holdJob: Job? = null
+
+    /** 0 the cover, 1 the album side (the back shows from half way). */
+    val flip = Animatable(0f)
+    var flipTo by mutableStateOf(0f)
+    /** The held cover's rise (0..1). */
+    val lift = Animatable(0f)
+
+    val busy get() = swipe.value != 0f || holdFor != null || dir != 0
+
+    fun grab() { job?.cancel(); from = swipe.value }
+
+    /** The finger is [travel] dp from where it went down; [has] whether a song is that way. */
+    fun drag(travel: Float, width: Float, has: (Int) -> Boolean) {
+        val raw = from + travel
+        val d = if (raw < 0f) 1 else -1
+        dir = d
+        val x = if (has(d)) raw else rubber(raw, width)
+        job = scope.launch { swipe.snapTo(x) }
+    }
+
+    fun release(vxDp: Float, width: Float, has: (Int) -> Boolean, go: (Int) -> Unit, showing: TrackId?) {
+        val x = swipe.value
+        val d = if (x < 0f) 1 else -1
+        val fast = abs(vxDp) >= FLING_DP && sign(vxDp) == sign(x)
+        val ok = x != 0f && has(d) && (abs(x) >= width * COMMIT || fast)
+        job?.cancel()
+        job = scope.launch {
+            if (!ok) {
+                swipe.animateTo(0f, tween(BACK_MS, easing = POPUP_ENTER))
+                dir = 0
+                return@launch
+            }
+            val ms = max(100L, (200 * (1f - abs(x) / width)).roundToLong()).toInt()
+            swipe.animateTo(if (d > 0) -width else width, tween(ms, easing = EMPHASIZED))
+            holdFor = showing
+            go(d)
+            holdJob?.cancel()
+            holdJob = scope.launch { delay(HOLD_MS); endHold() }
+        }
+    }
+
+    /** The new song's cover is drawn (or it took too long): the cover is back in its place. */
+    fun shown(id: TrackId?) { if (holdFor != null && id != holdFor) endHold() }
+
+    private fun endHold() {
+        holdJob?.cancel()
+        holdFor = null
+        dir = 0
+        job?.cancel()
+        job = scope.launch { swipe.snapTo(0f) }
+    }
+
+    /** Puts a swipe away at once (another layout, the lyrics, the player closing). */
+    fun reset() { if (busy) endHold() }
+
+    fun toggleFlip() {
+        val to = if (flipTo > 0.5f) 0f else 1f
+        flipTo = to
+        scope.launch {
+            lift.animateTo(0f, tween(320))
+        }
+        scope.launch {
+            val ms = max(120L, (FLIP_MS * abs(to - flip.value)).roundToLong()).toInt()
+            flip.animateTo(to, tween(ms, easing = SINE_80))
+        }
+    }
+
+    /** Back to the cover at once (another song, the player leaving). */
+    fun flipBackNow() { if (flipTo > 0f || flip.value > 0f) { flipTo = 0f; scope.launch { flip.snapTo(0f) } } }
+
+    fun press(on: Boolean) {
+        scope.launch {
+            if (on) { delay(LIFT_DELAY_MS); lift.animateTo(1f, tween(LIFT_MS, easing = STANDARD)) }
+            else lift.animateTo(0f, tween(180, easing = EMPHASIZED))
+        }
+    }
+
+    companion object {
+        const val COMMIT = 0.35f
+        const val FLING_DP = 800f
+        const val BACK_MS = 420
+        const val HOLD_MS = 3000L
+        const val FLIP_MS = 400f
+        const val LIFT_GROW = 0.035f
+        const val LIFT_DELAY_MS = 110L
+        /** The long press (ViewConfiguration's 400 ms) less the delay before the rise. */
+        const val LIFT_MS = 290
+        /** Old BED_DARK: the darkening over the blurred cover the album side lies on. */
+        const val BED_DARK = 0xB8141416
+        val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+        val STANDARD = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+        val POPUP_ENTER = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
+        val SINE_80 = CubicBezierEasing(0.33f, 0f, 0.2f, 1f)
+
+        /** Toward no song: at most an eighth of the width, less and less the further the finger goes. */
+        fun rubber(raw: Float, width: Float): Float {
+            val lim = max(1f, width) * 0.125f
+            return sign(raw) * lim * (1f - exp(-abs(raw) / lim))
+        }
+    }
+}
+
+/** One album as the back shows it (old AlbumBack.Album). */
+private class BackAlbum(
+    val uri: String, val name: String, val artist: String, val artistUri: String?, val meta: String, val image: String?,
+    val songs: List<BrowseItem>,
+)
+
+/**
+ * The back of the cover (old AlbumBack): a header (thumbnail, album, artist, "year · type · genre", save and ⋯) over the
+ * album's songs with the playing one marked; a tap on a song plays the album from it; a tap on the thumbnail or an
+ * empty part turns the cover back. White on the dark, deeply blurred ground the player draws behind it.
+ */
+@Composable
+fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back: () -> Unit, leave: () -> Unit) {
+    val ctx = LocalContext.current
+    var album by remember(track?.id) { mutableStateOf<BackAlbum?>(null) }
+    var failed by remember(track?.id) { mutableStateOf<Int?>(null) }
+    var saved by remember(track?.id) { mutableStateOf(false) }
+    LaunchedEffect(track?.id) {
+        val t = track ?: return@LaunchedEffect
+        if (t.id.source != Source.SPOTIFY) { failed = R.string.np_album_none; return@LaunchedEffect }
+        val s = app.browse.spotify
+        val got = withContext(Dispatchers.IO) {
+            runCatching {
+                val tr = s.get("/tracks/${t.id.local}")
+                val al = tr.optJSONObject("album") ?: return@runCatching null
+                val id = al.optString("id").ifEmpty { return@runCatching null }
+                val o = s.get("/albums/$id")
+                val item = BrowseItem("album", id, "spotify:album:$id", o.optString("name", t.album))
+                val songs = DetailLoad.album(s, item)
+                val who = artists(o).ifEmpty { t.artist }
+                val ar = o.optJSONArray("artists")?.optJSONObject(0)?.optString("uri")?.ifEmpty { null }
+                val date = o.optString("release_date")
+                val type = when (o.optString("album_type").lowercase()) {
+                    "single" -> ctx.getString(R.string.np_type_single)
+                    "compilation" -> ctx.getString(R.string.np_type_compilation)
+                    "album" -> ctx.getString(R.string.np_type_album)
+                    else -> null
+                }
+                val genre = o.optJSONArray("genres")?.optString(0)?.ifEmpty { null }
+                val meta = listOfNotNull(date.takeIf { it.length >= 4 }?.substring(0, 4), type, genre).joinToString(" · ")
+                val img = o.optJSONArray("images")?.optJSONObject(0)?.optString("url")?.ifEmpty { null } ?: t.artUrl
+                val isSaved = runCatching {
+                    s.get("/me/library/contains?uris=" + SpotifyBrowse.enc(item.uri)).optJSONArray("items")?.optBoolean(0) == true
+                }.getOrDefault(false)
+                BackAlbum(item.uri, item.title, who, ar, meta, img, songs) to isSaved
+            }
+        }
+        val a = got.getOrNull()
+        if (a == null) failed = if (got.isFailure) R.string.load_failed else R.string.np_album_none
+        else { album = a.first; saved = a.second }
+    }
+    val menus = LocalMenus.current
+    Column(modifier.verticalScroll(rememberScrollState()).tap(back).padding(top = top.dp, bottom = 24.dp)) {
+        val a = album
+        Row(Modifier.fillMaxWidth().tap(back).padding(start = 24.dp, end = 14.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.oneuibook.siren.next.browse.Art(a?.image ?: track?.artUrl, Modifier.size(64.dp).ciMark("back_thumb").tap(back), RoundedCornerShape(8.dp), px = 192)
+            Column(Modifier.weight(1f).padding(start = 14.dp, end = 6.dp)) {
+                BasicText(a?.name ?: track?.album.orEmpty(), style = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                BasicText(a?.artist ?: track?.artist.orEmpty(), style = TextStyle(color = Color(0xB3FFFFFF), fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!a?.meta.isNullOrEmpty()) BasicText(a!!.meta, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (a != null) {
+                Box(Modifier.size(40.dp).tap {
+                    val to = !saved
+                    saved = to
+                    app.io.execute {
+                        val ok = runCatching { app.browse.spotify.change(if (to) "PUT" else "DELETE", "/me/library?uris=" + SpotifyBrowse.enc(a.uri)) }.isSuccess
+                        if (!ok) app.main.post { saved = !to; app.browse.menu.say(R.string.action_failed) }
+                    }
+                }, contentAlignment = Alignment.Center) {
+                    com.oneuibook.siren.next.browse.Icon(if (saved) BIcon.HEART_FILL else BIcon.HEART, if (saved) Color(ACCENT) else Color.White, Modifier.size(23.dp))
+                }
+                Box(Modifier.size(40.dp).tap {
+                    val e = ArrayList<MenuEntry>()
+                    e += MenuEntry(ctx.getString(R.string.go_album), BIcon.ALBUM) { leave(); app.browse.open(Route.Detail(BrowseItem("album", a.uri.substringAfterLast(':'), a.uri, a.name))) }
+                    a.artistUri?.let { u -> e += MenuEntry(ctx.getString(R.string.go_artist), BIcon.ARTIST) { leave(); app.browse.open(Route.Artist(BrowseItem("artist", u.substringAfterLast(':'), u, a.artist))) } }
+                    e += MenuEntry(ctx.getString(R.string.open_in_spotify), BIcon.LINK) { ItemMenu.openInSpotify(ctx, a.uri) }
+                    if (ItemMenu.webUrl(a.uri) != null) e += MenuEntry(ctx.getString(R.string.share), BIcon.LINK) {
+                        if (!ItemMenu.share(ctx, BrowseItem("album", a.uri.substringAfterLast(':'), a.uri, a.name, a.artist))) app.browse.menu.say(R.string.action_failed)
+                    }
+                    menus?.sheet(a.name, a.artist, a.image, e)
+                }, contentAlignment = Alignment.Center) {
+                    com.oneuibook.siren.next.browse.Icon(BIcon.MORE, Color.White, Modifier.size(23.dp))
+                }
+            }
+        }
+        val f = failed
+        if (a == null) {
+            if (f != null) BasicText(stringResource(f), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = TextStyle(color = Color(0x99FFFFFF), fontSize = 15.sp))
+            return@Column
+        }
+        if (a.songs.isEmpty()) BasicText(stringResource(R.string.np_album_none), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = TextStyle(color = Color(0x99FFFFFF), fontSize = 15.sp))
+        a.songs.forEachIndexed { i, it ->
+            val cur = track != null && it.id == track.id.local
+            val no = it.trackNumber.takeIf { n -> n > 0 } ?: (i + 1)
+            val who = it.subtitle
+            val ms = it.durationMs
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 1.dp).clip(RoundedCornerShape(14.dp))
+                .then(if (cur) Modifier.background(Color(0x1FFFFFFF), RoundedCornerShape(14.dp)).border(1.5.dp, Color(ACCENT).copy(alpha = 0.8f), RoundedCornerShape(14.dp)) else Modifier)
+                .ciMark("back_row_$i").tap { playAlbum(app, a, i); back() }.padding(start = 12.dp, top = 10.dp, end = 14.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                    if (cur) GlyphIcon(Glyph.PLAY, Color(ACCENT), Modifier.size(16.dp))
+                    else BasicText(no.toString(), style = TextStyle(color = Color(0x80FFFFFF), fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center))
+                }
+                Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
+                    BasicText(it.title, style = TextStyle(color = if (cur) Color(ACCENT) else Color.White, fontSize = 15.sp,
+                        fontWeight = if (cur) FontWeight.Bold else FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (who.isNotEmpty() && who != a.artist) BasicText(who, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (ms > 0) BasicText(time(ms), style = TextStyle(color = Color(0x80FFFFFF), fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"))
+            }
+        }
+        Spacer(Modifier.height(8.dp).width(1.dp))
+    }
+}
+
+/** The album as the context from that song, with a window of its songs if Spotify refuses the context (old playSpotify). */
+private fun playAlbum(app: SirenApp, a: BackAlbum, idx: Int) {
+    val uris = ArrayList<String>()
+    var pos = 0
+    for (i in max(0, idx - 15) until minOf(a.songs.size, idx + 50)) {
+        val u = a.songs[i].uri
+        if (!u.startsWith("spotify:track:")) continue
+        if (i == idx) pos = uris.size
+        uris += u
+    }
+    app.spotify.playContext(a.uri, a.songs[idx].uri, uris, pos)
+}
+
+private fun artists(o: JSONObject): String {
+    val a = o.optJSONArray("artists") ?: return ""
+    return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("name")?.ifEmpty { null } }.joinToString(", ")
+}
+
+private fun time(ms: Long): String { val s = ms / 1000; return "%d:%02d".format(s / 60, s % 60) }
+
+/** The app's accent (old Ui.ACCENT). */
+private const val ACCENT = 0xFFE92D44

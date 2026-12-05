@@ -83,6 +83,8 @@ interface PlateauActions {
     fun output()
     /** The quality line was tapped: the sound popover (old audioInfoSheet). */
     fun quality() {}
+    /** The artist line was tapped: the artist's page (old goArtist; diff item 37). */
+    fun artist() {}
 }
 
 /** The output's label on the compact plateau (§4: name and icon of where the sound is now). */
@@ -156,7 +158,7 @@ fun Plateau(
         }
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
         Label(s.track?.title.orEmpty(), rows[Part.TITLE], fg, shadow, bold = true, mark = "title")
-        Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], fg.copy(alpha = 0.7f), shadow, mark = "artist")
+        Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], fg.copy(alpha = 0.7f), shadow, mark = "artist", onTap = actions::artist)
         LyricPill(lyricLine.orEmpty(), rows[Part.LYRIC], fg.copy(alpha = 0.9f), dark)
         val small = fg.copy(alpha = 0.6f)
         Label(time(pos), rows[Part.ELAPSED], small, shadow)
@@ -319,10 +321,12 @@ private fun density(): Float = androidx.compose.ui.platform.LocalDensity.current
 
 
 @Composable
-private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Shadow, bold: Boolean = false, align: TextAlign = TextAlign.Start, mark: String = "") {
+private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Shadow, bold: Boolean = false, align: TextAlign = TextAlign.Start, mark: String = "",
+                  onTap: (() -> Unit)? = null) {
     if (item.alpha <= 0.01f || text.isEmpty()) return
     BasicText(
-        text, Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).graphicsLayer { alpha = item.alpha },
+        text, Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).graphicsLayer { alpha = item.alpha }
+            .then(if (onTap != null && item.alpha > 0.5f) Modifier.tap(onTap) else Modifier),
         style = TextStyle(color = color, fontSize = item.sp.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             shadow = shadow, textAlign = align, lineHeight = item.box.h.sp),
         maxLines = 1, overflow = TextOverflow.Ellipsis,

@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -160,10 +161,82 @@ fun PlayerScreen(
                 motion.drag(t, sign * dy / size.height)
             }
         }
+        // the cover's own gestures (old U1 4.4 / 4.5; diff items 35-38): a sideways swipe changes the song, a long press
+        // turns it over to the album, a tap beside the lyrics (two columns) opens or closes them
+        val gScope = androidx.compose.runtime.rememberCoroutineScope()
+        val moves = remember { CoverMoves(gScope) }
+        val layNow by androidx.compose.runtime.rememberUpdatedState(lay)
+        val sNow by androidx.compose.runtime.rememberUpdatedState(s)
+        val shownId = shown.track?.id
+        val shownNow by androidx.compose.runtime.rememberUpdatedState(shownId)
+        // (the window's width now: a turn keeps the kind on the unfolded 폴드 울트라, so the gesture's own copy would be stale)
+        val winW by androidx.compose.runtime.rememberUpdatedState(win.w)
+        androidx.compose.runtime.LaunchedEffect(shownId) { moves.shown(shownId); moves.flipBackNow() }
+        val pageable = { motion.open.value >= 0.95f && motion.progress.lyrics <= 0.001f && motion.progress.sheet <= 0.001f && swipeUp() &&
+            moves.flip.value <= 0.001f && moves.flipTo <= 0f }
+        val has = { d: Int -> !app.upNext.noNeighbor(d, sNow) }
+        // the cover's region: from the top down to the live lyric line (old pager / flipRect)
+        fun region(l: PlayerLayout) = maxOf(if (l.preview.h > 1f) l.preview.b else 0f, l.cover.b)
+        val coverMoves = Modifier.pointerInput(kind) {
+            val vt = VelocityTracker()
+            var on = false
+            var travel = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { o ->
+                    val l = layNow
+                    val wx = o.x / density + l.pane.l
+                    // (not from the system back-gesture zones at the window's edges, 24dp; old inBackZone)
+                    on = pageable() && o.y / density + l.pane.t < region(l) && wx > BACK_ZONE && wx < winW - BACK_ZONE
+                    if (on) { moves.grab(); travel = 0f; vt.resetTracking(); moves.press(false) }
+                },
+                onDragEnd = {
+                    if (on) moves.release(vt.calculateVelocity().x / density, layNow.pane.w, has,
+                        { d -> if (d > 0) actions.next() else actions.previous() }, shownNow)
+                    on = false
+                },
+            ) { ch, dx ->
+                if (!on) return@detectHorizontalDragGestures
+                travel += dx / density
+                vt.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(travel, 0f))
+                moves.drag(travel, layNow.pane.w, has)
+                ch.consume()
+            }
+        }.pointerInput(kind) {
+            fun inRegion(o: androidx.compose.ui.geometry.Offset): Boolean {
+                val l = layNow
+                val y = o.y / density + l.pane.t
+                return y < region(l) && y < l.plateau.t
+            }
+            fun onCover(o: androidx.compose.ui.geometry.Offset): Boolean {
+                val l = layNow
+                val x = o.x / density + l.pane.l; val y = o.y / density + l.pane.t
+                return x >= l.cover.l && x <= l.cover.r && y >= l.cover.t && y <= l.cover.b
+            }
+            detectTapGestures(
+                onPress = { o ->
+                    // (held, the cover rises a little as the long press counts; a quick tap does not lift it)
+                    if (pageable() && inRegion(o)) { moves.press(true); tryAwaitRelease(); moves.press(false) }
+                },
+                onLongPress = { o ->
+                    if (pageable() && inRegion(o)) moves.toggleFlip()
+                },
+                onTap = { o ->
+                    val p = motion.progress
+                    when {
+                        // (turned over: a tap on what is left of the front turns it back; the back's own rows take theirs)
+                        moves.flipTo > 0f && inRegion(o) -> moves.toggleFlip()
+                        // (two columns: a tap on the cover opens the lyrics beside it, and closes what is open there; old
+                        // wide setPanel(panel == 0 ? lyricsOrQueue() : 0))
+                        !swipeUp() && motion.open.value >= 0.95f && onCover(o) ->
+                            if (p.sheet > 0.5f) motion.run(motion.sheet, 0f) else motion.toggleLyrics()
+                    }
+                },
+            )
+        }
         // (the emulator script's reset between its sections: everything shut, the player shut or open)
         Ci.reset = { o -> motion.info = false; motion.run(motion.sheet, 0f); motion.runLyrics(0f); motion.run(motion.expand, 0f); motion.run(motion.open, if (o) 1f else 0f) }
         Ci.state = { "kind=${kind.name} open=${motion.open.value} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} win=${win.w}x${win.h}dp density=${win.density}" }
-        Box(Modifier.place(lay.pane).ciMark("pane").let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black).then(playerDrag)) {
+        Box(Modifier.place(lay.pane).ciMark("pane").let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black).then(playerDrag).then(coverMoves)) {
             val o = lay.pane
             fun Modifier.at(b: LBox) = this.place(b.offset(-o.l, -o.t))
             // the album background under everything, the whole pane: the two-column player's right half (lyrics, queue)
@@ -171,13 +244,42 @@ fun PlayerScreen(
             StageBack(shown.art)
             // (the cover and its mirror inside the stage: the left half on two columns, b30 "5대5")
             val st = lay.stage?.offset(-o.l, -o.t)
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = lay.coverAlpha }.drawWithContent {
-                if (st == null) drawContent() else clipRect(st.l.dp.toPx(), st.t.dp.toPx(), st.r.dp.toPx(), st.b.dp.toPx()) { this@drawWithContent.drawContent() }
+            val fk = moves.flip.value
+            val flipBox = LBox(o.l, o.t, o.r, region(lay))
+            // (what the cover turns over on: the cover's deep blur, darkened; old BED_DARK)
+            if (fk > 0.001f) Box(Modifier.at(flipBox).graphicsLayer { alpha = (fk * 2f).coerceAtMost(1f) }.background(Color(CoverMoves.BED_DARK)))
+            val sw = moves.swipe.value
+            val cv = lay.cover.offset(-o.l, -o.t)
+            if (fk < 0.5f) Box(Modifier.fillMaxSize().graphicsLayer {
+                alpha = lay.coverAlpha
+                translationX = sw.dp.toPx()
+                val lk = 1f + CoverMoves.LIFT_GROW * moves.lift.value
+                scaleX = lk; scaleY = lk
+                rotationY = fk * 180f
+                cameraDistance = 12f * size.width / (density * 160f)
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin((cv.cx / o.w).coerceIn(0f, 1f), (cv.cy / o.h).coerceIn(0f, 1f))
+            }.drawWithContent {
+                if (st == null) drawContent() else clipRect(st.l.dp.toPx() - sw.dp.toPx(), st.t.dp.toPx(), st.r.dp.toPx() - sw.dp.toPx(), st.b.dp.toPx()) { this@drawWithContent.drawContent() }
             }) {
-                CoverStage(shown.art, lay.cover.offset(-o.l, -o.t), if (o.t <= 0.5f) win.insets.top else 0f,
+                CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                     phone = kind == WindowKind.PHONE, mirror = lay.mirror,
                     pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash)
             }
+            // the song coming in beside it (old incoming: its prebuilt cover and mirror, or a dim square)
+            if (moves.dir != 0 && (sw != 0f || moves.holdFor != null)) {
+                val inArt = if (moves.dir > 0) s.upNext.firstOrNull()?.let { ready[it.id] } else null
+                val dx = sw + if (moves.dir > 0) o.w else -o.w
+                Box(Modifier.fillMaxSize().graphicsLayer { translationX = dx.dp.toPx() }) {
+                    if (inArt != null) CoverStage(inArt, cv, if (o.t <= 0.5f) win.insets.top else 0f, phone = kind == WindowKind.PHONE, mirror = lay.mirror)
+                    else Box(Modifier.at(lay.cover).background(Color(0xFF26262A)))
+                }
+            }
+            // the album side (old AlbumBack), turning in from edge-on for the second half
+            if (fk >= 0.5f) AlbumBack(app, s.track, if (o.t <= 0.5f) win.insets.top + 12f else 12f,
+                Modifier.at(flipBox).graphicsLayer {
+                    rotationY = (fk - 1f) * 180f
+                    cameraDistance = 12f * size.width / (density * 160f)
+                }, back = { moves.toggleFlip() }, leave = { moves.flipBackNow(); leave(motion, kind) })
             Box(Modifier.at(lay.cover).ciMark("cover"))
             for (g in lay.ghosts) when (g.part) {
                 Ghost.Part.COVER -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = g.alpha }) {
@@ -203,7 +305,7 @@ fun PlayerScreen(
                 val out = LyricsIn.previewOut(maxOf(lay.lyricsAlpha, motion.progress.lyrics))
                 if (lay.preview.h > 1f && out < 1f)
                     LyricsPreview(pre, lpos, Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
-                        alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
+                        alpha = (1f - out) * (1f - motion.progress.sheet) * (1f - moves.flip.value); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
                     }.tap { motion.toggleLyrics() }, previewStyle)
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
@@ -442,6 +544,9 @@ private fun Queue(
         }
     }
 }
+
+/** Old inBackZone: a swipe from this close to the window's left or right edge is the system's back. */
+private const val BACK_ZONE = 24f
 
 /** Old pref "autoplay" (the queue's ∞ capsule). */
 private const val AUTOPLAY = "autoplay"

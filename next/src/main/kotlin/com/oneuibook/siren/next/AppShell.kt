@@ -113,6 +113,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         // dragged away by its handle it stays away until the music bar or a song brings it back (b19 item 6)
         val hasTrack = s.track != null
         LaunchedEffect(kind.split, hasTrack) { if (kind.split && hasTrack && motion.open.targetValue < 1f) motion.run(motion.open, 1f) }
+        val kindNow = androidx.compose.runtime.rememberUpdatedState(kind)
         val plateau = remember {
             object : PlateauActions {
                 override fun toggle() = app.spotify.toggle()
@@ -131,6 +132,19 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                 override fun more() = pm.more(itemOf(app.store.value))
                 override fun output() = pm.output()
                 override fun quality() = pm.sound()
+                override fun artist() {
+                    // (old goArtist + leaveForPage: the artist's page; the player makes room for it)
+                    val t = app.store.value.track?.takeIf { it.id.source == Source.SPOTIFY } ?: return
+                    app.io.execute {
+                        val a = runCatching { m.spotify.get("/tracks/${t.id.local}").optJSONArray("artists")?.optJSONObject(0) }.getOrNull() ?: return@execute
+                        val id = a.optString("id").ifEmpty { return@execute }
+                        app.main.post {
+                            motion.run(motion.sheet, 0f)
+                            if (kindNow.value.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
+                            m.open(com.oneuibook.siren.next.browse.Route.Artist(com.oneuibook.siren.next.browse.BrowseItem("artist", id, "spotify:artist:$id", a.optString("name", t.artist))))
+                        }
+                    }
+                }
             }
         }
         val host = remember { object : PlayerHost { override fun output() = pm.output() } }

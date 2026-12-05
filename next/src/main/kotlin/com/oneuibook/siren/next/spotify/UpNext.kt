@@ -40,6 +40,17 @@ class UpNext(
     private var loadedAt = Long.MIN_VALUE / 2
     /** The song the shown list follows (its songs come after it), so a later song can keep it. Main thread. */
     @Volatile private var listFor: com.oneuibook.siren.next.state.TrackId? = null
+    /** The song Spotify last answered an empty queue for (old fetchedQueue). */
+    @Volatile private var emptyFor: com.oneuibook.siren.next.state.TrackId? = null
+
+    /**
+     * No song that way (old Player.noNeighbor): only forward, with repeat off, once Spotify answered an empty queue for
+     * the song playing now and nothing is listed; a cover pulled that way only gives a little.
+     */
+    fun noNeighbor(dir: Int, s: PlayerState): Boolean {
+        val t = s.track ?: return true
+        return dir > 0 && s.repeat == com.oneuibook.siren.next.state.RepeatMode.OFF && emptyFor == t.id && s.upNext.isEmpty()
+    }
 
     /** Every state: a new song or order asks again, once it has settled. Main thread. */
     fun follow(s: PlayerState) {
@@ -80,6 +91,7 @@ class UpNext(
             // (old loadQueue: Spotify's queue, at most 35, until it repeats; empty or failed, the list shown for this
             // song stays; with none, the songs after this one in its playlist / album)
             val asked = runCatching { parse(ask()) }.getOrNull()?.let { trim(it, t) }
+            if (asked != null) emptyFor = if (asked.isEmpty()) t.id else null
             val keep = if (listFor == t.id) store.value.upNext.takeIf { it.isNotEmpty() } else null
             val list = asked?.takeIf { it.isNotEmpty() } ?: keep
                 ?: ctx?.let { runCatching { fallback(it, t.id.local, t.title) }.getOrNull() } ?: emptyList()
