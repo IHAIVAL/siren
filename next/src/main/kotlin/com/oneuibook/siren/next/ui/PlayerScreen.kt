@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
@@ -302,7 +303,9 @@ fun PlayerScreen(
                 }.drawWithContent {
                     val top = if (turning) regB.dp.toPx() else 0f
                     if (st == null) clipRect(top = top) { this@drawWithContent.drawContent() }
-                    else clipRect(st.l.dp.toPx() - sw.dp.toPx(), maxOf(st.t.dp.toPx(), top), st.r.dp.toPx() - sw.dp.toPx(), st.b.dp.toPx()) { this@drawWithContent.drawContent() }
+                    else clipRect(st.l.dp.toPx() - sw.dp.toPx(), maxOf(st.t.dp.toPx(), top), st.r.dp.toPx() - sw.dp.toPx(), st.b.dp.toPx()) {
+                        meltRight(st.r.dp.toPx() - sw.dp.toPx(), lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
+                    }
                 }) {
                     CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror,
@@ -317,7 +320,9 @@ fun PlayerScreen(
                         // (old flipMatrix: about the region's middle)
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, (regB / 2f / o.h).coerceIn(0f, 1f))
                     }.drawWithContent {
-                        clipRect(st?.l?.dp?.toPx() ?: 0f, 0f, st?.r?.dp?.toPx() ?: size.width, regB.dp.toPx()) { this@drawWithContent.drawContent() }
+                        clipRect(st?.l?.dp?.toPx() ?: 0f, 0f, st?.r?.dp?.toPx() ?: size.width, regB.dp.toPx()) {
+                            meltRight(st?.r?.dp?.toPx() ?: size.width, lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
+                        }
                     }) {
                         CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                             phone = lay.sheetTravel > 1f, mirror = lay.mirror,
@@ -486,6 +491,26 @@ fun PlayerScreen(
 }
 
 /** A box in dp from the layout as a modifier: offset and size, in the parent's coordinates. */
+/**
+ * [block] with its last [w] px before [right] melting out (old edgeFade over the stage's layer: 1 − smoothstep in 9
+ * stops, nothing left one pixel before the edge).
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.meltRight(right: Float, w: Float, block: () -> Unit) {
+    if (w < 1f) { block(); return }
+    val end = right - 1f
+    clipRect(right = end - w) { block() }
+    drawIntoCanvas { c ->
+        c.saveLayer(androidx.compose.ui.geometry.Rect(end - w, 0f, right + 1f, size.height), androidx.compose.ui.graphics.Paint())
+        block()
+        drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*MELT_STOPS, startX = end - w, endX = end),
+            topLeft = androidx.compose.ui.geometry.Offset(end - w, 0f), size = androidx.compose.ui.geometry.Size(w + 2f, size.height),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+        c.restore()
+    }
+}
+
+private val MELT_STOPS = Array(9) { i -> val t = i / 8f; t to Color.Black.copy(alpha = 1f - t * t * (3f - 2f * t)) }
+
 fun Modifier.place(b: LBox): Modifier = this.offset(b.l.dp, b.t.dp).requiredSize(b.w.coerceAtLeast(0f).dp, b.h.coerceAtLeast(0f).dp)
 
 /** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ (⋮ is the player's own); a tap closes the lyrics. */

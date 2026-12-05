@@ -205,6 +205,12 @@ class LayoutTest {
         assertTrue("cover 4: ${one.cover}", near(one.cover.l, 0f) && near(one.cover.t, 26f) && near(one.cover.r, 560f) && near(one.cover.b, 586f))
         assertTrue("the card under the cover and its melt, clear of the parked handle: ${one.plateau}",
             near(one.plateau.l, 26f) && near(one.plateau.r, 580f) && near(one.plateau.b, 856f) && near(one.plateau.h, 230f, 1.2f))
+        // (old drawLandBleed + edgeFade: the mirror runs on a twentieth of the cover's width past its right edge and melts
+        // out there; Ally QA 12-06: Next cut it off at the edge, and on a phone's side ran it over the whole right column)
+        assertTrue("the cover's melt ${one.stage} ${one.stageMelt}", near(one.stage!!.r, 588f) && near(one.stageMelt, 28f))
+        assertTrue("the cover's melt at rest ${none.stage} ${none.stageMelt}", near(none.stage!!.r, 735f) && near(none.stageMelt, 35f))
+        val side = Layout.compute(WindowSpec(891f, 411f), Progress(open = 1f, lyrics = 1f))
+        assertTrue("a phone on its side ${side.stage} ${side.stageMelt}", near(side.stage!!.r, 411f * 1.05f) && near(side.stageMelt, 411f * 0.05f))
         assertTrue("the strip keeps the preview's place: ${one.strip} vs ${none.strip}", near(one.strip.l, none.strip.l) && near(one.strip.r, 1384f) && near(one.strip.t, 800f) && near(one.strip.b, 856f))
         // (old panelRect 596 … 1384, down to 8dp above the strip; the lines 26dp inside it)
         assertTrue("pane 6: ${one.lyrics}", near(one.lyrics.l, 596f + 26f) && near(one.lyrics.r, 1384f - 26f) && near(one.lyrics.b, 792f))

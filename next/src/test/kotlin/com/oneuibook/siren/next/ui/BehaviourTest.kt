@@ -605,7 +605,28 @@ abstract class BehaviourRig {
                 check("L6", "폰 가로 가사: 접힌 플래토가 어두운 재생바 모양 (0.20.0과 같음)", face < 150 && title != null && kotlin.math.abs(title.second - (c.cy - 7.3f)) <= 3f,
                     "face=$face title=$title card=$c")
             }
-            // L4 (diff item 25): beside the player (two columns), the buttons sit on ⋮'s row, end before its dots, and the
+            // L7 (Ally QA 12-06, a phone on its side, a cover of plain blocks): right of the cover its mirror runs on for a
+            // twentieth of its width and melts out there, the right column the background alone (old drawLandBleed +
+            // edgeFade). Next had the side mirror over the whole right column: darker than old, the cover's shapes behind
+            // the lyrics. Just past the melt the picture is no longer the cover's edge turned over.
+            val s7 = lay()
+            if (s7.plateauFold >= 0.99f) {
+                val b = shot()
+                val cv = s7.cover
+                val out = cv.w * 0.05f + 3f
+                var sum = 0L; var n = 0
+                var y = cv.t + 8f
+                while (y < s7.plateau.t - 8f) {
+                    val p = b.getPixel(((cv.r + out) * d).toInt(), (y * d).toInt()); val q = b.getPixel(((cv.r - out) * d).toInt(), (y * d).toInt())
+                    sum += kotlin.math.abs((p shr 16 and 255) - (q shr 16 and 255)) + kotlin.math.abs((p shr 8 and 255) - (q shr 8 and 255)) + kotlin.math.abs((p and 255) - (q and 255))
+                    n++
+                    y += 2f
+                }
+                val apart = if (n == 0) 0f else sum / (3f * n)
+                check("L7", "폰 가로: 커버 반사가 커버 끝에서 녹아 사라지고 오른쪽 칸은 배경만 (0.20.0과 같음)",
+                    kotlin.math.abs(s7.stageMelt - cv.w * 0.05f) < 0.5f && kotlin.math.abs((s7.stage?.r ?: 0f) - cv.r - s7.stageMelt) < 0.5f && apart > 25f,
+                    "melt=${s7.stageMelt} stage=${s7.stage} cover=$cv apart=$apart")
+            }
             // lines start under them
             val ly = lay()
             if (ly.lyrics.l >= ly.cover.r - 1f && ly.more.w > 1f) {

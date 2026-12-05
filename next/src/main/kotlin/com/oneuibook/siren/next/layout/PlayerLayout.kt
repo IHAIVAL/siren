@@ -91,6 +91,12 @@ data class PlayerLayout(
      * the left half is the cover screen's player and its mirror stays in that half (b30, user "걍 커버랑 같은 화면을 렌더").
      */
     val stage: Box? = null,
+    /**
+     * The stage's last stretch (dp) before its right edge, where it melts into the background: on two columns the cover
+     * is whole up to its edge and its mirror runs on past it for [Classic.LAND_BLEED_SHARE] of its width, melting out over
+     * the other column (old drawLandBleed + edgeFade; user 12-01 "앨범쪽은 가려지는거 없이 5를 모두 사용").
+     */
+    val stageMelt: Float = 0f,
     val ghosts: List<Ghost> = emptyList(),
 )
 
@@ -241,6 +247,7 @@ object Layout {
             sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
             pane2 = b.pane2, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f,
             stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
+            stageMelt = lerp(a.stageMelt, b.stageMelt, e),
         )
         // with the lyrics open the header cover and title fade where they are and the big cover fades in at its place;
         // queue · Aa · Sing fade out at the bottom and in at the top of the lyrics column (§3.5, old rule 12-03)
@@ -398,6 +405,7 @@ object Layout {
         val lyricsBox: Box
         var formTo = PlateauRows.Form.of(r)
         var stage: Box? = null
+        var melt = 0f
         var pane2 = Box(0f, 0f, 0f, 0f)
         val tablet = kind == WindowKind.TABLET_SPLIT && r.form == Classic.Form.TWO_COL
         if (r.form == Classic.Form.V4) {
@@ -410,7 +418,8 @@ object Layout {
             cover = h.cover
             card = h.card
             strip = h.strip
-            stage = Box(pane.l, pane.t, lerp(pane.r, left.r, l), pane.b)
+            melt = h.cover.w * Classic.LAND_BLEED_SHARE * l
+            stage = Box(pane.l, pane.t, lerp(pane.r, left.r + h.cover.w * Classic.LAND_BLEED_SHARE, l), pane.b)
             lyricsBox = Box(left.r, lyricsTop, pane.r, pane.b - win.insets.bottom - 20f)
             formTo = PlateauRows.Form.of(h)
         } else if (r.form == Classic.Form.TWO_COL) {
@@ -484,9 +493,18 @@ object Layout {
             else panelTop + (panel.b - panelTop) * LyricsLook.BIG_ANCHOR
         val fold = if (r.form == Classic.Form.PHONE_SIDE) l else 0f
         val form = PlateauRows.Form.of(r)
+        val coverNow = lerp(r.cover, cover, l)
+        // (old landStage, outBleed: the whole cover up to its right edge; past it its mirror for a twentieth of its width,
+        // melting out over the right column, which is the background alone from there. Ally QA 12-06, a phone on its side
+        // with a cover of plain blocks: Next ran the side mirror over the whole right column, darker than old and the
+        // cover's shapes behind the lyrics; on the wider two columns it cut the mirror off hard at the cover's edge)
+        if (stage == null) {
+            melt = coverNow.w * Classic.LAND_BLEED_SHARE
+            stage = Box(pane.l, pane.t, coverNow.r + melt, pane.b)
+        }
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
-            cover = lerp(r.cover, cover, l), sheet = sheetOf(lerp(r.cover, cover, l)),
+            cover = coverNow, sheet = sheetOf(coverNow),
             plateau = lerp(r.card, card, l), plateauCompact = 0f, plateauFold = fold,
             form = if (l >= 1f) formTo else form, formTo = formTo, formK = if (l >= 1f) 0f else l,
             // (b30, user "가사창 계속 재생창 위 버튼 전부 겹쳐짐": the queue opened from the lyrics takes their place in the right
@@ -501,8 +519,7 @@ object Layout {
             sheetPanel = Box(panel.l, top + if (r.form == Classic.Form.V4) 4f else LIST_TOP, panel.r, panel.b), queueAlpha = p.sheet, raise = 0f,
             strip = lerp(r.strip, strip, l), stripAlpha = 1f, stripWide = 1f,
             more = r.more, moreAlpha = 1f,
-            // (b30 "5대5": on two columns the cover's half keeps its mirror; the right half is the block's)
-            stage = stage ?: if (r.form == Classic.Form.TWO_COL) Box(pane.l, pane.t, lerp(pane.l + pane.w / 2f, cover.r, l), pane.b) else null,
+            stage = stage, stageMelt = melt,
             // (old pane2Alpha: the second pane fades in over the last 70 % of its way in)
             pane2 = pane2, pane2Alpha = ((p.pane2 - 0.3f) / 0.7f).coerceIn(0f, 1f),
         )
