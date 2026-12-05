@@ -1,0 +1,107 @@
+package com.oneuibook.siren.next.layout
+
+import com.oneuibook.siren.next.layout.PlateauRows.Part
+import com.oneuibook.siren.next.state.Progress
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+/** N4 (§3.1): the plateau's rows in its three forms and every frame between them. */
+class PlateauRowsTest {
+    private val bars = Insets(top = 24f, bottom = 24f)
+    private val devices = listOf(
+        WindowSpec(411f, 891f, bars), WindowSpec(891f, 411f, bars), WindowSpec(369f, 905f, bars), WindowSpec(905f, 369f, bars),
+        WindowSpec(707f, 823f, bars), WindowSpec(823f, 707f, bars), WindowSpec(475f, 751f, bars), WindowSpec(751f, 475f, bars),
+        WindowSpec(704f, 933f, bars), WindowSpec(933f, 704f, bars), WindowSpec(876f, 1400f, bars), WindowSpec(1400f, 876f, bars),
+    )
+    private val steps = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+    private val transport = listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT)
+
+    /** The rows' height is the plateau box's height the layout gives, at every frame of lyrics and sheet, on every device. */
+    @Test fun rowsFillThePlateauBoxEverywhere() {
+        for (win in devices) for (l in steps) for (s in steps) {
+            val lay = Layout.compute(win, Progress(open = 1f, lyrics = l, sheet = s))
+            val rows = PlateauRows.of(lay.plateau.w, lay.plateauCompact, s, lay.plateauShort)
+            val sheetUsed = lay.kind != WindowKind.PHONE_SIDE && lay.kind != WindowKind.SHORT_SIDE
+            if (!sheetUsed && s > 0f) continue
+            assertEquals("$win l=$l s=$s", lay.plateau.h, rows.height, 0.05f)
+        }
+    }
+
+    /** Whatever shows (alpha over a half) lies inside the plateau, and the five buttons never overlap, on every width. */
+    @Test fun shownPartsStayInsideAndButtonsApart() {
+        for (w in floatArrayOf(300f, 344f, 395f, 460f, 560f, 700f)) for (c in steps) for (s in steps) {
+            val r = PlateauRows.of(w, c, s)
+            val inside = Box(0f, 0f, w, r.height)
+            for ((p, it) in r.items) if (it.alpha > 0.5f && p != Part.BAR) assertTrue("$p w=$w c=$c s=$s ${it.box}", inside.contains(it.box))
+            val boxes = transport.map { r[it].box }
+            for (i in 1 until boxes.size) assertTrue("w=$w c=$c s=$s", boxes[i - 1].r <= boxes[i].l + 0.01f)
+        }
+    }
+
+    /** Pending fix (user 12-05): the compact plateau's rows evenly spaced, the same room above and below. */
+    @Test fun compactRowsEvenAndSymmetric() {
+        val r = PlateauRows.of(395f, 1f, 0f)
+        val line = r[Part.BAR].box.cy
+        val play = r[Part.PLAY].box
+        val glyph = play.h * PlateauRows.PLAY_GLYPH
+        val glyphTop = play.cy - glyph / 2
+        val glyphFoot = play.cy + glyph / 2
+        assertEquals("room above = room below", line, r.height - glyphFoot, 0.01f)
+        val label = r[Part.QUALITY].box.cy
+        assertEquals("label halfway", label - line, glyphTop - label, 0.01f)
+        assertEquals(label, r[Part.DEVICE].box.cy, 0.01f)
+        // no title, no times, no wave
+        for (p in listOf(Part.TITLE, Part.ARTIST, Part.ELAPSED, Part.REMAIN, Part.LYRIC)) assertEquals(p.name, 0f, r[p].alpha, 0f)
+        assertEquals(0f, r.wave, 0f)
+        assertEquals(1f, r[Part.DEVICE].alpha, 0f)
+    }
+
+    /** The full plateau: title rows with ＋ ♡ ⋮ beside them, wave on, times row, device hidden; the same on both sides. */
+    @Test fun fullPlateau() {
+        val r = PlateauRows.of(395f, 0f, 0f)
+        assertEquals(PlateauRows.FULL_H, r.height, 0f)
+        assertEquals(1f, r.wave, 0f)
+        assertTrue(r[Part.TITLE].box.r <= r[Part.ACTIONS].box.l)
+        assertEquals(r[Part.TITLE].box.cy + 0f, r[Part.ACTIONS].box.cy, 0.01f)
+        assertEquals(0f, r[Part.DEVICE].alpha, 0f)
+        // shuffle and repeat the same distance from the edges, play in the middle
+        assertEquals(r[Part.SHUFFLE].box.l, 395f - r[Part.REPEAT].box.r, 0.01f)
+        assertEquals(395f / 2, r[Part.PLAY].box.cx, 0.01f)
+    }
+
+    /** The raised block shows the lyric line and the title, a flat bar and the buttons, and no times or labels. */
+    @Test fun raisedBlock() {
+        val r = PlateauRows.of(395f, 0f, 1f)
+        assertEquals(PlateauRows.MINI_H, r.height, 0f)
+        for (p in listOf(Part.LYRIC, Part.TITLE, Part.ARTIST, Part.ACTIONS, Part.BAR, Part.PLAY)) assertEquals(p.name, 1f, r[p].alpha, 0f)
+        for (p in listOf(Part.ELAPSED, Part.REMAIN, Part.QUALITY, Part.DEVICE)) assertEquals(p.name, 0f, r[p].alpha, 0f)
+        assertTrue(r[Part.LYRIC].box.b <= r[Part.TITLE].box.t)
+        assertTrue(r[Part.ARTIST].box.b <= r[Part.BAR].box.cy)
+    }
+
+    /** Frame by frame: every part moves the same way all through (no back-and-forth), and alpha only rises or falls. */
+    @Test fun movementHasNoJumps() {
+        for (which in listOf("compact", "sheet")) {
+            val frames = (0..20).map { i -> val k = i / 20f; if (which == "compact") PlateauRows.of(395f, k, 0f) else PlateauRows.of(395f, 0f, k) }
+            for (p in Part.entries) {
+                val ys = frames.map { it[p].box.cy }
+                val as_ = frames.map { it[p].alpha }
+                assertTrue("$which $p y", monotonic(ys))
+                assertTrue("$which $p alpha", monotonic(as_))
+            }
+        }
+    }
+
+    @Test fun shortWindowClosesUp() {
+        val r = PlateauRows.of(395f, 0f, 0f, short = 1f)
+        assertEquals(PlateauRows.FULL_H - PlateauRows.SHORT_CUT, r.height, 0f)
+        assertTrue(r[Part.PLAY].box.b <= r.height)
+    }
+
+    private fun monotonic(v: List<Float>): Boolean {
+        val d = v.zipWithNext { a, b -> b - a }.filter { abs(it) > 1e-4f }
+        return d.all { it > 0 } || d.all { it < 0 }
+    }
+}

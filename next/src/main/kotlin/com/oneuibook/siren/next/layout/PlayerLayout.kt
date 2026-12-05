@@ -30,6 +30,8 @@ data class PlayerLayout(
     val sheet: Box,
     val plateau: Box,
     val plateauCompact: Float,
+    /** 1 where the plateau's rows close up for a short window on its side ([PlateauRows.of]). */
+    val plateauShort: Float = 0f,
     val preview: Box,
     val lyrics: Box,
     val lyricsAlpha: Float,
@@ -39,13 +41,13 @@ data class PlayerLayout(
     val panels: List<Pair<Panel, Box>> = emptyList(),
 )
 
-/** Sizes the plateau's content decides (measured in N4); defaults until then. */
+/** The plateau's heights, from its rows ([PlateauRows], measured on the old plateau in N4). */
 data class PlateauMetrics(
-    val full: Float = 248f,
-    val compact: Float = 150f,
-    val mini: Float = 152f,
-    /** On a short window on its side the plateau's rows close up by this much (old SHORT_CARD_CUT 30 + PHONE_SIDE_CARD_CUT 16). */
-    val shortCut: Float = 46f,
+    val full: Float = PlateauRows.FULL_H,
+    val compact: Float = PlateauRows.COMPACT_H,
+    val mini: Float = PlateauRows.MINI_H,
+    /** On a short window on its side the plateau's rows close up by this much (old SHORT_CARD_CUT 30 + 16). */
+    val shortCut: Float = PlateauRows.SHORT_CUT,
 )
 
 object Layout {
@@ -113,6 +115,7 @@ object Layout {
             sheet = lerp(a.sheet, b.sheet, e),
             plateau = lerp(a.plateau, b.plateau, e),
             plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e),
+            plateauShort = lerp(a.plateauShort, b.plateauShort, e),
             preview = lerp(a.preview, b.preview, e),
             lyrics = lerp(a.lyrics, b.lyrics, e),
             lyricsAlpha = lerp(a.lyricsAlpha, b.lyricsAlpha, e),
@@ -225,7 +228,8 @@ object Layout {
         }
         val inner = Box(colR.l + COL_MARGIN, top + FLOAT, colR.r - COL_MARGIN, bottom - FLOAT)
         val lyricsBox = Box(colR.l + PANEL_IN, top + FLOAT, colR.r - PANEL_IN, bottom - FLOAT)
-        val plateauH = if (win.h < WindowKind.WIDE_MIN_H) m.full - m.shortCut else m.full
+        val short = if (win.h < WindowKind.WIDE_MIN_H) 1f else 0f
+        val plateauH = m.full - m.shortCut * short
         val previewH = minOf(PREVIEW_MAX, (inner.h - plateauH).coerceAtLeast(0f))
         val blockH = previewH + plateauH
         val blockT = inner.cy - blockH / 2f
@@ -237,7 +241,7 @@ object Layout {
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             cover = coverBox, sheet = sheetOf(coverBox),
-            plateau = plateau, plateauCompact = l,
+            plateau = plateau, plateauCompact = l, plateauShort = short,
             preview = preview, lyrics = lyricsBox, lyricsAlpha = l,
             chips = Box(plateau.l, plateau.t - CHIPS_H, plateau.r, plateau.t),
             // (no sheet on two columns: the queue / info open in the right column)
