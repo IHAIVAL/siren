@@ -250,6 +250,19 @@ class LayoutTest {
         }
     }
 
+    /** User 12-05: on two columns the lyrics preview stays inside the plateau's column, off the middle line. */
+    @Test fun previewStaysInThePlateauColumn() {
+        for ((name, win) in devices) for (e in listOf(0f, 1f)) {
+            if (e > 0f && !WindowKind.of(win).split) continue
+            val o = Layout.compute(win, Progress(open = 1f, expand = e))
+            // two columns only: the plateau beside the cover
+            if (o.preview.h <= 0f || o.plateau.l < o.cover.r - 0.5f) continue
+            val pl = o.plateau
+            assertTrue("$name expand=$e preview ${o.preview} plateau $pl", o.preview.l >= pl.l - 0.5f && o.preview.r <= pl.r + 0.5f)
+            assertTrue("$name expand=$e preview over the cover", o.preview.l >= o.cover.r - 0.5f || o.preview.r <= o.cover.l + 0.5f)
+        }
+    }
+
     /** §3.5 tablet: the handle moves the split first, covers the pages past the largest share, and undoes in reverse. */
     @Test fun tabletHandleMovesTheSplitThenExpands() {
         val w = 1400f

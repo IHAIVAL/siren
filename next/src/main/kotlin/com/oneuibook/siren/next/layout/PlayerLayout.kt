@@ -271,8 +271,12 @@ object Layout {
         }
         val inner = Box(colR.l + COL_MARGIN, top + FLOAT, colR.r - COL_MARGIN, bottom - FLOAT)
         // queue · Aa · Sing at the top of the lyrics column, the lines under them
-        val chipsTop = Box(colR.l + PANEL_IN, top + FLOAT, colR.r - PANEL_IN, top + FLOAT + CHIPS_H)
-        val lyricsBox = Box(colR.l + PANEL_IN, chipsTop.b, colR.r - PANEL_IN, bottom - FLOAT)
+        // the lyrics' text edge is the plateau's text edge, clear of the middle (user 12-05: the preview ran into the
+        // cover's side); the preview shares it (pending bug 1)
+        val textL = inner.l + PlateauRows.PAD
+        val textR = inner.r - PlateauRows.PAD
+        val chipsTop = Box(textL, top + FLOAT, textR, top + FLOAT + CHIPS_H)
+        val lyricsBox = Box(textL, chipsTop.b, textR, bottom - FLOAT)
         val short = if (win.h < WindowKind.WIDE_MIN_H) 1f else 0f
         val plateauH = m.full - m.shortCut * short
         val previewH = minOf(PREVIEW_MAX, (inner.h - plateauH).coerceAtLeast(0f))
