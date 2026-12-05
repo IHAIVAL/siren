@@ -35,11 +35,12 @@
     audio.addEventListener('pause', function () { if (!paused) { pos = now(); paused = true; emit(); } });
     audio.addEventListener('play', function () { if (paused && tracks[idx]) { t0 = performance.now(); paused = false; emit(); } });
     function go(d) {
-      if (!tracks.length) return;
+      if (!tracks.length) return false;
       var n = idx + d;
-      if (n >= tracks.length) { if (repeat === 1) n = 0; else { run(false); pos = 0; emit(); return; } }
+      if (n >= tracks.length) { if (repeat === 1) n = 0; else { run(false); pos = 0; emit(); return false; } }
       if (n < 0) n = 0;
       idx = n; pos = 0; t0 = performance.now(); emit();
+      return true;
     }
     timer = setInterval(function () {
       if (paused || !tracks[idx]) return;
@@ -56,8 +57,10 @@
     this.resume = function () { if (tracks[idx]) { run(true); emit(); } return Promise.resolve(); };
     this.togglePlay = function () { if (tracks[idx]) { run(paused); emit(); } return Promise.resolve(); };
     this.seek = function (ms) { pos = Math.max(0, ms); t0 = performance.now(); emit(); return Promise.resolve(); };
-    this.nextTrack = function () { go(1); return Promise.resolve(); };
-    this.previousTrack = function () { go(-1); return Promise.resolve(); };
+    // (a skip starts the song it lands on, as Spotify's own player does, also from pause)
+    function skip(d) { if (go(d) && paused) { run(true); emit(); } }
+    this.nextTrack = function () { skip(1); return Promise.resolve(); };
+    this.previousTrack = function () { skip(-1); return Promise.resolve(); };
     window.ciLoad = function (o) {
       tracks = o.tracks || []; idx = o.index || 0; ctx = o.context || ''; shuffle = !!o.shuffle; repeat = o.repeat || 0;
       pos = o.position || 0; t0 = performance.now(); paused = true; audio.pause();
