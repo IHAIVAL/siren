@@ -2,7 +2,7 @@ name: next-compare
 # 0.20.0 and Siren Next on an emulator, side by side, driven by real touches (user 12-05, ".20이랑 비교리뷰 한번 더 해봐";
 # project rule after b25/b30: the real APK is checked on an emulator before any test build goes out).
 # .github/next-compare/drive.py presses the same things in the same order in both apps at each of the user's screen sizes
-# (one emulator job per size, in parallel); compose.py puts the pictures side by side; the sheets go to branch u1-shots
+# (one emulator job per size and rotation, in parallel); compose.py puts the pictures side by side; the sheets go to branch u1-shots
 # under cmp/ (replacing the last run's), the full pictures and recordings are the run's artifacts.
 # Which sizes run is the first line of .github/next-compare/RUN (a push that changes it starts a run).
 on:
@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: plan
-        run: echo "profiles=$(head -1 .github/next-compare/RUN | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')" >> "$GITHUB_OUTPUT"
+        run: echo "profiles=$(head -1 .github/next-compare/RUN | python3 -c 'import json,sys; print(json.dumps([p + ":" + r for p in sys.stdin.read().split() for r in ("up", "side")]))')" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -80,7 +80,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shots-${{ matrix.profile }}
+          name: shots-${{ strategy.job-index }}
           path: /tmp/cmp
           retention-days: 5
   publish:

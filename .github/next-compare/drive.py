@@ -59,6 +59,13 @@ def shell(cmd, timeout=60):
     return adb("shell", cmd, timeout=timeout)
 
 
+SLOW = 1.0
+
+
+def nap(t):
+    time.sleep(t * SLOW)
+
+
 class Run:
     """One app at one screen."""
 
@@ -141,7 +148,7 @@ class Run:
 
     def back(self):
         shell("input keyevent 4")
-        time.sleep(0.9)
+        nap(0.9)
 
     # ---- pictures ----
     def shot(self, name, what=""):
@@ -171,19 +178,19 @@ class Run:
             p.wait(timeout=secs + lead + 8)
         except subprocess.TimeoutExpired:
             p.kill()
-        time.sleep(0.8)
+        nap(0.8)
         adb("pull", "/sdcard/rec.mp4", os.path.join(self.dir, name + ".mp4"))
 
     # ---- the app ----
     def launch(self):
         for other in APPS.values():
             shell("am force-stop " + other["pkg"])
-        time.sleep(1)
+        nap(1)
         adb("shell", "am", "start", "-W", "-n", self.a["act"])
-        time.sleep(9)
+        nap(9)
         shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
         self.note("seed: " + self.ci("seed", wait=20))
-        time.sleep(4)
+        nap(4)
         _, kv = self.where()
         m = re.match(r"([\d.]+)x([\d.]+)dp", kv.get("window", kv.get("win", "")))
         if m and (float(m.group(1)) > float(m.group(2))) != (self.w > self.h):
@@ -198,7 +205,7 @@ class Run:
             self.launch()
         shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
         self.ci("open" if open_ else "close")
-        time.sleep(2.2)
+        nap(2.2)
 
     def ensure_open(self):
         rects, kv = self.where()
@@ -208,7 +215,7 @@ class Run:
             rects, kv = self.where()
         if not self.is_open(kv):
             self.ci("open")
-            time.sleep(2.2)
+            nap(2.2)
             rects, kv = self.where()
         return rects, kv
 
@@ -234,21 +241,21 @@ def scenario(r, folded):
     r.reset(False)
     rects, kv = r.shot("a1_pages", "페이지 + 하단바")
     r.swipe(W * 0.25, H * 0.70, W * 0.25, H * 0.30, 300)
-    time.sleep(1.4)
+    nap(1.4)
     r.shot("a2_scrolled", "페이지를 위로 스크롤 (하단바 접힘)")
     r.swipe(W * 0.25, H * 0.35, W * 0.25, H * 0.80, 300)
-    time.sleep(1.4)
+    nap(1.4)
     rects, kv = r.shot("a3_scrolled_back", "다시 아래로 스크롤 (하단바 펴짐)")
     m = r.find(rects, "mini")
     if m:
         r.swipe(m[0] + (m[2] - m[0]) * 0.75, (m[1] + m[3]) / 2, m[0] + (m[2] - m[0]) * 0.2, (m[1] + m[3]) / 2, 250)
-        time.sleep(2)
+        nap(2)
         r.shot("a4_bar_swipe_next", "재생바를 왼쪽으로 밀기 (다음 곡)")
         r.tap_xy(m[2] - (m[3] - m[1]) / 2, (m[1] + m[3]) / 2)
-        time.sleep(1.5)
+        nap(1.5)
         r.shot("a5_bar_play_tap", "재생바의 재생 버튼 탭")
         r.tap_xy(m[2] - (m[3] - m[1]) / 2, (m[1] + m[3]) / 2)
-        time.sleep(1)
+        nap(1)
     else:
         r.note("A: no music bar on the pages")
 
@@ -263,17 +270,17 @@ def scenario(r, folded):
         if not r.is_open(kv):
             r.note("B: sliding the bar up did not open the player")
             r.tap_xy(cx, cy)
-            time.sleep(2.2)
+            nap(2.2)
             r.shot("b2_after_bar_tap", "재생바 탭")
 
     # ---- C: the plateau's controls
     r.reset(True)
     rects, kv = r.shot("c1_player", "플레이어")
     if r.tap("play", rects):
-        time.sleep(1.6)
+        nap(1.6)
         _, kv2 = r.shot("c2_play_tap", "⏯ 탭 (일시정지)")
         r.tap("play")
-        time.sleep(2.5)
+        nap(2.5)
         _, kv3 = r.shot("c2b_play_tap_again", "⏯ 다시 탭 (재생)")
         r.note("C play: %s -> %s -> %s" % (kv.get("playing"), kv2.get("playing"), kv3.get("playing")))
     for name, step, what, rec in (("quality", "c3_quality_tap", "음질 표기 탭", "c_quality"), ("device", "c4_device_tap", "출력 기기 탭", "c_device"),
@@ -286,26 +293,26 @@ def scenario(r, folded):
             r.rec(rec, lambda n=name, rr=rects: r.tap(n, rr), secs=2.5)
         else:
             r.tap(name, rects)
-            time.sleep(1.6)
+            nap(1.6)
         r.shot(step, what)
         r.dismiss()
     rects, kv = r.ensure_open()
     if r.tap("like", rects):
-        time.sleep(1.2)
+        nap(1.2)
         r.shot("c7_like_tap", "♡ 탭")
         r.tap("like")
-        time.sleep(0.8)
+        nap(0.8)
     rects, kv = r.ensure_open()
     if r.tap("shuffle", rects):
-        time.sleep(0.8)
+        nap(0.8)
         r.tap("repeat", rects)
-        time.sleep(1.2)
+        nap(1.2)
         r.shot("c8_shuffle_repeat", "셔플 · 반복 탭")
         r.tap("shuffle", rects)
         r.tap("repeat", rects)
-        time.sleep(0.5)
+        nap(0.5)
         r.tap("repeat", rects)
-        time.sleep(0.8)
+        nap(0.8)
     rects, kv = r.ensure_open()
     if r.find(rects, "next"):
         r.rec("c_next", lambda rr=rects: r.tap("next", rr), secs=2.5)
@@ -315,7 +322,7 @@ def scenario(r, folded):
     r.reset(True)
     rects, kv = r.where()
     if r.tap("seek", rects, at=(0.33, 0.5)):
-        time.sleep(1.5)
+        nap(1.5)
         r.shot("d0_seek_tap", "진행 막대의 1/3 지점 탭 (그 위치로 이동)")
     rects, kv = r.where()
     p = r.find(rects, "preview")
@@ -330,17 +337,17 @@ def scenario(r, folded):
         p = r.find(rects, "preview")
         if p:   # the finger held on the preview: what the press itself draws
             px, py = (p[0] + p[2]) / 2, (p[1] + p[3]) / 2
-            hold = subprocess.Popen(["adb", "shell", "input", "swipe", str(int(px)), str(int(py)), str(int(px)), str(int(py)), "900"])
-            time.sleep(0.45)
+            hold = subprocess.Popen(["adb", "shell", "input", "swipe", str(int(px)), str(int(py)), str(int(px)), str(int(py)), "1500"])
+            time.sleep(0.8)
             with open(os.path.join(r.dir, "d3_preview_pressed.png"), "wb") as f:
                 f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30).stdout)
             hold.wait(timeout=10)
             r.steps.append(dict(step="d3_preview_pressed", what="가사 미리보기를 누르고 있는 순간", state={}, rects={}))
-            time.sleep(1.5)
+            nap(1.5)
         rects, kv = r.where()
         if not r.lyrics_open(kv):
             r.tap("preview", rects)
-            time.sleep(2.2)
+            nap(2.2)
         rects, kv = r.shot("d4_lyrics", "가사 화면")
         if r.lyrics_open(kv):
             for name, step, what in (("chip_Aa", "d5_aa_tap", "Aa 탭"), ("lyr_queue", "d7_lyrics_queue", "가사에서 대기열 버튼 탭"), ("lyr_more", "d8_lyrics_more", "가사에서 ⋮ 탭")):
@@ -349,27 +356,27 @@ def scenario(r, folded):
                     r.note("D: %s is not on the lyrics page" % name)
                     continue
                 r.tap(name, rects)
-                time.sleep(1.8)
+                nap(1.8)
                 r.shot(step, what)
                 r.back()
                 rects, kv = r.ensure_open()
                 if not r.lyrics_open(kv):
                     r.tap("preview", rects)
-                    time.sleep(2.2)
+                    nap(2.2)
             rects, kv = r.where()
             if r.tap("chip_Sing", rects):
-                time.sleep(1.8)
+                nap(1.8)
                 r.shot("d6_sing", "Sing 켬")
                 r.tap("chip_Sing")
-                time.sleep(1)
+                nap(1)
             rects, kv = r.where()
             ly = r.find(rects, "lyrics")
             if ly:
                 r.tap_xy((ly[0] + ly[2]) / 2, ly[1] + (ly[3] - ly[1]) * 0.72)
-                time.sleep(1.5)
+                nap(1.5)
                 r.shot("d9_line_tap", "가사 줄 탭 (그 줄로 이동)")
             r.back()
-            time.sleep(1.5)
+            nap(1.5)
             r.shot("d10_lyrics_closed", "가사 닫음")
     else:
         r.note("D: no lyrics preview on the player")
@@ -380,7 +387,7 @@ def scenario(r, folded):
     s = r.find(rects, "strip")
     if s:
         r.tap_xy((s[0] + s[2]) / 2, (s[1] + s[3]) / 2)
-        time.sleep(2)
+        nap(2)
         r.shot("e1_strip_tap", "재생 중 띠 탭")
         rects, kv = r.dismiss()
         r.reset(True)
@@ -392,17 +399,17 @@ def scenario(r, folded):
         s2 = r.find(rects, "strip")
         if s2:
             r.tap_xy((s2[0] + s2[2]) / 2, (s2[1] + s2[3]) / 2)
-            time.sleep(2)
+            nap(2)
             r.shot("e3_strip_tap_sheet_up", "올라온 상태에서 띠 탭")
         r.back()
-        time.sleep(1.2)
+        nap(1.2)
         r.shot("e4_after_back", "뒤로")
     else:
         r.note("E: no now-playing strip")
     rects, kv = r.ensure_open()
     if r.find(rects, "info_handle"):
         r.tap("info_handle", rects)
-        time.sleep(2)
+        nap(2)
         r.shot("e5_info_handle", "곡 정보 손잡이 탭")
         r.dismiss()
     pl = r.find(rects, "plateau")
@@ -410,7 +417,7 @@ def scenario(r, folded):
         r.reset(True)
         x, y = pl[0] + (pl[2] - pl[0]) * 0.3, pl[1] + (pl[3] - pl[1]) * 0.25
         r.swipe(x, y, x, max(40, y - H * 0.45), 300)
-        time.sleep(2.2)
+        nap(2.2)
         r.shot("e6_plateau_swipe_up", "플래토에서 위로 밀기")
         r.dismiss()
 
@@ -424,15 +431,15 @@ def scenario(r, folded):
         r.rec("f_cover_swipe", lambda: r.swipe(cx + cw * 0.3, cy, cx - cw * 0.35, cy, 1000), secs=3.5)
         r.shot("f1_cover_swipe_left", "커버를 왼쪽으로 밀기 (다음 곡)")
         shell("input swipe %d %d %d %d 900" % (cx, cy, cx, cy))
-        time.sleep(1.8)
+        nap(1.8)
         r.shot("f2_cover_longpress", "커버 길게 누르기")
         r.tap_xy(cx, cy)
-        time.sleep(1.5)
+        nap(1.5)
         r.shot("f3_cover_tap", "커버 탭")
         r.reset(True)
         rects, kv = r.where()
         if r.tap("artist", rects):
-            time.sleep(2.5)
+            nap(2.5)
             r.shot("f4_artist_tap", "가수 이름 탭")
             r.back()
     else:
@@ -457,30 +464,30 @@ def scenario(r, folded):
         rects, kv = r.shot("h1_full", "손잡이를 왼쪽 끝까지 끌기 (전체 화면)")
         r.note("H full: handle=%s" % (r.find(rects, "handle"),))
         if r.tap("preview", rects):
-            time.sleep(2.5)
+            nap(2.5)
             rects, kv = r.shot("h2_full_lyrics", "전체 화면에서 가사")
             if r.tap("lyr_queue", rects):
-                time.sleep(2)
+                nap(2)
                 r.shot("h3_full_lyrics_queue", "전체 화면 가사에서 대기열")
                 r.back()
             r.back()
-            time.sleep(1.5)
+            nap(1.5)
         rects, kv = r.where()
         s = r.find(rects, "strip")
         if s:
             sx, sy = (s[0] + s[2]) / 2, (s[1] + s[3]) / 2
             r.swipe(sx, sy, sx, max(40, sy - H * 0.45), 300)
-            time.sleep(2.2)
+            nap(2.2)
             r.shot("h4_full_swipe_up", "전체 화면에서 위로 밀기")
             r.back()
-            time.sleep(1.2)
+            nap(1.2)
         rects, kv = r.where()
         if folded:   # folded and opened again in full screen: the handle must still be there and work
             shell("wm size " + folded)
-            time.sleep(6)
+            nap(6)
             r.shot("h5_folded", "전체 화면에서 접음 (커버 화면)")
             shell("wm size %dx%d" % (min(W, H), max(W, H)))
-            time.sleep(6)
+            nap(6)
             rects, kv = r.shot("h6_unfolded", "다시 폄")
             r.note("H unfolded: handle=%s open=%s" % (r.find(rects, "handle"), r.is_open(kv)))
         p = r.find(rects, "handle")
@@ -499,12 +506,12 @@ def scenario(r, folded):
     # ---- J: the notification
     r.reset(False)
     shell("cmd statusbar expand-notifications")
-    time.sleep(2.5)
+    nap(2.5)
     with open(os.path.join(r.dir, "j1_shade.png"), "wb") as f:
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=30).stdout)
     r.steps.append(dict(step="j1_shade", what="알림 창", state={}, rects={}))
     shell("cmd statusbar collapse")
-    time.sleep(1)
+    nap(1)
 
     json.dump(r.steps, open(os.path.join(r.dir, "steps.json"), "w", encoding="utf-8"), ensure_ascii=False)
 
@@ -585,13 +592,16 @@ def main():
     adb("logcat", "-b", "crash", "-c")
 
     first = True
-    for name in WANTED:
+    for want in WANTED:   # "phone" (upright, then on its side) or "phone:up" / "phone:side"
+        name, _, only = want.partition(":")
         size, dpi, folded = PROFILES[name]
         pw, ph = (int(x) for x in size.split("x"))
-        for rot in (0, 1):
+        for rot in ((0, 1) if not only else ((0,) if only == "up" else (1,))):
             conf = name + ("_up" if rot == 0 else "_side")
             w, h = (pw, ph) if rot == 0 else (ph, pw)
             print("=== %s (%s @ %d, rotation %d)" % (conf, size, dpi, rot), flush=True)
+            global SLOW
+            SLOW = 2.0 if pw * ph > 3_000_000 else 1.5
             shell("wm size " + size)
             shell("wm density %d" % dpi)
             shell("settings put system accelerometer_rotation 0")
@@ -612,7 +622,7 @@ def main():
                 r.note("took %d s" % (time.time() - t0))
                 shell("am force-stop " + APPS[app]["pkg"])
             first = False
-    with open(os.path.join(OUT, "crash_%s.txt" % "_".join(WANTED)), "w") as f:
+    with open(os.path.join(OUT, "crash_%s.txt" % "_".join(WANTED).replace(":", "_")), "w") as f:
         f.write(sh("adb", "logcat", "-b", "crash", "-d"))
 
 
