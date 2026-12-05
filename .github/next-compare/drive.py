@@ -440,7 +440,9 @@ def scenario(r, folded):
     rects, kv = r.where()
     c = r.find(rects, "cover")
     if c:
-        cx, cy = (c[0] + c[2]) / 2, c[1] + (c[3] - c[1]) * 0.4
+        # (one point of the window for both apps: a share of the cover's own height lands on another row of the album
+        # side where Siren Next's cover is the smaller one, 와이드 폴드's cover screen)
+        cx, cy = (c[0] + c[2]) / 2, c[1] + min(W, H) * 0.25
         cw = c[2] - c[0]
         r.rec("f_cover_swipe", lambda: r.swipe(cx + cw * 0.3, cy, cx - cw * 0.35, cy, 1000), secs=3.5)
         r.shot("f1_cover_swipe_left", "커버를 왼쪽으로 밀기 (다음 곡)")
