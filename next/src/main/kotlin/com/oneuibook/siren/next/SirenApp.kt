@@ -12,7 +12,6 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.output.LocalRoutes
-import com.oneuibook.siren.next.playback.AudioFocus
 import com.oneuibook.siren.next.playback.PlaybackService
 import com.oneuibook.siren.next.playback.PlayerControls
 import com.oneuibook.siren.next.playback.StorePlayer
@@ -67,7 +66,6 @@ class SirenApp : Application() {
     val main = Handler(Looper.getMainLooper())
     val io = Executors.newFixedThreadPool(4)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private lateinit var focus: AudioFocus
     private var controller: ListenableFuture<MediaController>? = null
 
     /** A short note on screen, from any thread. */
@@ -117,9 +115,6 @@ class SirenApp : Application() {
             override fun cycleRepeat() = spotify.cycleRepeat()
         }
         sessionPlayer = StorePlayer({ store.value }, controls)
-        // (old PlaybackGuard.ownsSound: only the in-app device's sound is paused for another app; a session elsewhere is not ours)
-        focus = AudioFocus(this, pause = { if (store.value.playback.playing && spotify.inAppActive) spotify.toggle() },
-            resume = { if (!store.value.playback.playing) spotify.toggle() }, level = SpotifyWebDevice::setLevel)
         art = if (ci) TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), com.oneuibook.siren.next.ci.CiSpotify::image)
             else TrackArtStore(cacheDir, Executors.newSingleThreadExecutor())
         routes = LocalRoutes(this)
@@ -156,17 +151,15 @@ class SirenApp : Application() {
             },
             io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
         scope.launch {
-            var was: PlayerState? = null
             store.state.collect { s ->
                 sessionPlayer.changed()
-                gate(was, s)
+                gate(s)
                 art.follow(s)
                 lyrics.follow(s)
                 upNext.follow(s)
                 // listening recap and scrobbling count a song once per start (browse thread, N10)
                 com.oneuibook.siren.next.browse.RecapStore.onState(this@SirenApp, s.track, s.playback.playing)
                 browse.scrobbler.onState(s.track, s.playback.playing)
-                was = s
             }
         }
         // Settings > Lyrics changed: look the lyrics up again
@@ -183,10 +176,10 @@ class SirenApp : Application() {
     }
 
     /**
-     * Sound on this phone: a session (notification, lock screen) and audio focus. A remote Connect device: neither
+     * Sound on this phone: a session (notification, lock screen). A remote Connect device: none
      * (old rule: no session then, so the volume keys stay the phone's).
      */
-    private fun gate(was: PlayerState?, s: PlayerState) {
+    private fun gate(s: PlayerState) {
         val here = s.output.kind != OutputDevice.Kind.CONNECT && s.track != null
         if (here && controller == null) {
             controller = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
@@ -195,12 +188,11 @@ class SirenApp : Application() {
             controller = null
             stopService(Intent(this, PlaybackService::class.java))
         }
-        val playing = here && s.playback.playing
-        when {
-            playing && was?.playback?.playing != true -> focus.gain()
-            !here -> focus.abandon()
-            !playing && was?.playback?.playing == true -> focus.pausedHere()
-        }
+        // No audio focus of the app's own (b30 "재생 안되고", proven on the emulator 12-05: the app took focus as the
+        // state turned playing, the WebView's Chromium then asked for it for the SDK's sound, the app heard "lost" and
+        // paused, every time). The in-app device's sound is the WebView's, and Chromium holds focus for it: another
+        // player or a call pauses it, a prompt ducks it, and the SDK reports the pause. Old 0.20.0 asked for none on a
+        // play either (SpotifyWeb.Bridge.onState only when the state was not already playing).
     }
 
     /** Sing (§3.3): on for this song only, and only when its lyrics have a pronunciation line. */

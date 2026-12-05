@@ -168,7 +168,7 @@ object SpotifyWebDevice : InAppDevice {
     override fun next() = js("window.sirenPlayer && window.sirenPlayer.nextTrack()")
     override fun previous() = js("window.sirenPlayer && window.sirenPlayer.previousTrack()")
     override fun seek(ms: Long) = js("window.sirenPlayer && window.sirenPlayer.seek(${ms.coerceAtLeast(0)})")
-    /** The app's own level over the fades (0..1): audio-focus ducking, the sleep timer's fade-out. */
+    /** The app's own level over the fades (0..1): the sleep timer's fade-out. */
     fun setLevel(k: Float) = js("window.sirenSetMul && window.sirenSetMul(${k.coerceIn(0f, 1f)})")
 
     /** Browsers allow sound only after a gesture: once per page (every time made a tick at each new song). */
