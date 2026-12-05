@@ -617,7 +617,11 @@ def main():
     # where 0.20.0 was green: Ally QA 12-06. Siren Next gets the cover through the same kind of JPEG.)
     sh("ffmpeg", "-loglevel", "error", "-y", "-i", MUSIC + "/cover.png", "-pix_fmt", "yuvj420p", "-q:v", "3", MUSIC + "/cover_next.jpg")
     adb("push", MUSIC + "/cover_next.jpg", "/data/local/tmp/ci_cover.png")
+    shell("am force-stop " + APPS["next"]["pkg"])
     shell("run-as %s sh -c 'mkdir -p files && cp /data/local/tmp/ci_cover.png files/ci_cover.png'" % APPS["next"]["pkg"])
+    # (the cover's address stays the same, so a cover fetched before this copy, e.g. by a first start that only looked
+    # at the window's rotation, would be served from the app's cache for the whole run: Ally QA 12-06)
+    shell("run-as %s sh -c 'rm -rf cache/covers cache/browse_img cache/browse'" % APPS["next"]["pkg"])
     adb("logcat", "-b", "crash", "-c")
 
     first = True
