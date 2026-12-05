@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Browse side (home, explore, search, library, pages, account, settings): carried over from the old app's strings. -->
+<resources>
+    <string name="tab_home">Home</string>
+    <string name="tab_explore">Explore</string>
+    <string name="tab_library">Library</string>
+    <string name="home_recent">Recently played</string>
+    <string name="home_today">Today\'s picks</string>
+    <string name="home_new_for_you">New music for you</string>
+    <string name="home_playlists">Your playlists</string>
+    <string name="home_heard">Recently and most played</string>
+    <string name="lib_liked">Liked Songs</string>
+    <string name="exp_saved_albums">Your saved albums</string>
+    <string name="home_artists">Your top artists</string>
+    <string name="home_artist_records">Records by %1$s</string>
+    <string name="exp_new_albums">New albums</string>
+    <string name="home_charts">Your charts</string>
+    <string name="chart_short">Last 4 weeks</string>
+    <string name="chart_medium">Last 6 months</string>
+    <string name="chart_long">All time</string>
+    <string name="exp_recent_tracks">Recently played</string>
+    <string name="exp_recent_albums">Albums you played lately</string>
+    <string name="exp_top_4w">Your top songs · 4 weeks</string>
+    <string name="exp_top_6m">Your top songs · 6 months</string>
+    <string name="exp_top_all">Your top songs · all time</string>
+    <string name="exp_top_artists">Your top artists</string>
+    <string name="exp_because">Because you listen to %1$s</string>
+    <string name="exp_your_genre">More %1$s</string>
+    <string name="exp_followed_new">New from artists you follow</string>
+    <string name="exp_followed">Artists you follow</string>
+    <string name="exp_this_year">Songs of %1$d</string>
+    <string name="exp_era">%1$ds</string>
+    <string-array name="genres">
+        <item>All</item>
+        <item>K-Pop</item>
+        <item>Pop</item>
+        <item>Hip-Hop</item>
+        <item>R&amp;B</item>
+        <item>J-Pop</item>
+        <item>Rock</item>
+        <item>Indie</item>
+        <item>Jazz</item>
+        <item>Classical</item>
+        <item>Ballad</item>
+        <item>Electronic</item>
+    </string-array>
+    <string name="n_tracks">%d songs</string>
+    <string name="connect_message">Connect your Spotify account to see your music here.</string>
+    <string name="connect_spotify">Connect Spotify</string>
+    <string name="exp_refresh">Refresh</string>
+    <string name="lib_playlists">Playlists</string>
+    <string name="lib_albums">Albums</string>
+    <string name="lib_artists">Artists</string>
+    <string name="lib_recent">Recently played</string>
+    <string name="lib_shows">Podcasts</string>
+    <string name="lib_episodes">Saved episodes</string>
+    <string name="lib_audiobooks">Audiobooks</string>
+    <string name="lib_signin">Sign in to sync your music library</string>
+    <string name="lib_recently_saved">Recently saved</string>
+    <string name="empty">Nothing here yet</string>
+    <string name="load_failed">Couldn\'t load. Check your connection and try again.</string>
+    <string name="play">Play</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="n_minutes">%d min</string>
+    <string name="n_episodes">%d episodes</string>
+    <string name="popular_songs">Popular</string>
+    <string name="show_all">Show all</string>
+    <string name="discography">Discography</string>
+    <string name="discog_all">All</string>
+    <string name="albums">Albums</string>
+    <string name="singles_eps">Singles &amp; EPs</string>
+    <string name="compilations">Compilations</string>
+    <string name="artist">Artist</string>
+    <string name="follow">Follow</string>
+    <string name="following">Following</string>
+    <string name="lib_episodes_scope">Reconnect Spotify in Settings › Account to see your saved episodes.</string>
+    <string name="search">Search</string>
+    <string name="search_hint">Songs, artists, albums</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_suggestions">Suggested searches</string>
+    <string name="search_rate_limited">Spotify asked the app to wait. Searching again in %1$d s.</string>
+    <string name="browse_genres">Browse genres</string>
+    <string name="no_results">No results</string>
+    <string name="songs">Songs</string>
+    <string name="artists">Artists</string>
+    <string name="playlists">Playlists</string>
+    <string name="search_episodes">Episodes</string>
+    <string name="login_needed">Connect Spotify first</string>
+    <string name="add_to_queue">Add to queue</string>
+    <string name="added_to_queue">Added to queue</string>
+    <string name="action_failed">Something went wrong</string>
+    <string name="pl_add_track">Add to playlist</string>
+    <string name="pl_added">Added to playlist</string>
+    <string name="pl_relogin_scope">Playlist edit permission is needed. Please sign in to Spotify again in Settings.</string>
+    <string name="go_album">Go to album</string>
+    <string name="go_artist">Go to artist</string>
+    <string name="radio_song">Go to song radio</string>
+    <string name="radio_making">Making the radio…</string>
+    <string name="radio_failed">Couldn\'t make a radio for this</string>
+    <string name="radio_title">%1$s Radio</string>
+    <string name="open_in_spotify">Open in Spotify</string>
+    <string name="share">Share</string>
+    <string name="pl_create">New playlist</string>
+    <string name="pl_name_hint">Playlist name</string>
+    <string name="create">Create</string>
+    <string name="cancel">Cancel</string>
+    <string name="pl_created">Playlist created</string>
+    <string name="ptr_pull">Pull to refresh</string>
+    <string name="ptr_release">Release to refresh</string>
+    <string name="ptr_refreshing">Refreshing…</string>
+</resources>

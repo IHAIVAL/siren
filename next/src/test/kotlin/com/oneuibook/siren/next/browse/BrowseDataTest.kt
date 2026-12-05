@@ -1,0 +1,159 @@
+package com.oneuibook.siren.next.browse
+
+import com.oneuibook.siren.next.spotify.HttpResponse
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** N9: reading Spotify's lists, the browse cache, the recent places, the liked ✓. */
+@RunWith(RobolectricTestRunner::class)
+class BrowseDataTest {
+    @Test fun playlistEntriesAreReadUnderItemAndTrack() {
+        val t = Fixtures.track("t1", "A", "B")
+        val l = Items.of(JSONArray().put(JSONObject().put("item", t)).put(JSONObject().put("track", Fixtures.track("t2", "C", "D"))))
+        assertEquals(listOf("t1", "t2"), l.map { it.id })
+        assertEquals("B", l[0].subtitle)
+        assertEquals("spotify:album:al_t1", l[0].albumUri)
+    }
+
+    @Test fun savedAlbumsUnwrapAndPlaylistTotalsReadItems() {
+        val l = Items.of(JSONArray().put(JSONObject().put("album", Fixtures.album("b1", "X", "Y"))))
+        assertEquals("album", l[0].type)
+        assertEquals(12, l[0].count)
+        assertEquals(24, Items.item(Fixtures.playlist("p1", "P"))!!.count)
+    }
+
+    @Test fun distinctByNameDropsTheSameRecordReleasedTwice() {
+        val a = Items.item(Fixtures.album("a", "Love", "IVE"))!!
+        val b = Items.item(Fixtures.album("b", "LOVE", "IVE"))!!
+        assertEquals(listOf("a"), Items.distinctByName(listOf(a, b, a)).map { it.id })
+    }
+
+    @Test fun keptAnswerIsUsedWhileFreshAndWhenSpotifyFails() {
+        val f = Fixtures("cache1")
+        var n = 0
+        f.answers["/me/playlists?limit=50"] = { n++; if (n == 1) HttpResponse(200, Fixtures.page(Fixtures.playlist("p1", "A"))) else HttpResponse(429, "{}", mapOf("Retry-After" to "30")) }
+        assertEquals(1, f.spotify.page("/me/playlists?limit=50").length())
+        f.spotify.page("/me/playlists?limit=50")
+        assertEquals("fresh answer: not asked again", 1, n)
+        f.clock += 31 * 60_000L
+        assertEquals("rate limited: the kept answer", 1, f.spotify.page("/me/playlists?limit=50").length())
+        assertEquals(2, n)
+    }
+
+    @Test fun savedOnlyNeverTouchesTheNetwork() {
+        val f = Fixtures("cache2")
+        f.ok("/me/albums?limit=50", Fixtures.saved(Fixtures.album("b1", "X", "Y"), key = "album"))
+        assertTrue(runCatching { f.spotify.fromSaved { f.spotify.get("/me/albums?limit=50") } }.isFailure)
+        assertTrue(f.sent.isEmpty())
+        f.spotify.get("/me/albums?limit=50")
+        assertEquals(1, f.spotify.fromSaved { f.spotify.page("/me/albums?limit=50") }.length())
+        assertEquals(1, f.sent.size)
+    }
+
+    @Test fun keptAnswersSurviveARestart() {
+        val f = Fixtures("cache3")
+        f.ok("/albums/x", Fixtures.album("x", "X", "Y").toString())
+        f.spotify.get("/albums/x")
+        val again = com.oneuibook.siren.next.spotify.SpotifyBrowse(f.api, f.dir) { f.clock + 3 * 24 * 3600_000L }
+        again.get("/albums/x")
+        assertEquals("an album is kept a week", 1, f.sent.size)
+    }
+
+    @Test fun aDropOutlivesARestart() {
+        val f = Fixtures("cache5")
+        f.ok("/albums/x", Fixtures.album("x", "X", "Y").toString())
+        f.spotify.get("/albums/x")
+        f.clock += 1000
+        // a fresh process that never read /albums/x still must not draw it from disk after a pull to refresh
+        com.oneuibook.siren.next.spotify.SpotifyBrowse(f.api, f.dir) { f.clock }.forget("/")
+        val again = com.oneuibook.siren.next.spotify.SpotifyBrowse(f.api, f.dir) { f.clock + 1000 }
+        assertEquals(null, again.saved("/albums/x"))
+        again.get("/albums/x")
+        assertEquals(2, f.sent.size)
+    }
+
+    @Test fun pullToRefreshKeepsWhatWasKeptWhileSpotifyAsksToWait() {
+        val f = Fixtures("cache6")
+        f.ok("/me/playlists?limit=50", Fixtures.page(Fixtures.playlist("p1", "A")))
+        f.spotify.get("/me/playlists?limit=50")
+        f.answers["/me/playlists?limit=50"] = { HttpResponse(429, "{}", mapOf("Retry-After" to "60")) }
+        f.clock += 31 * 60_000L
+        f.spotify.get("/me/playlists?limit=50")
+        val r = f.model.refresh
+        f.model.pullRefresh()
+        assertEquals(r + 1, f.model.refresh)
+        assertTrue(f.spotify.saved("/me/playlists?limit=50") != null)
+    }
+
+    @Test fun queueStandInIsTheRestOfTheAlbumOrPlaylist() {
+        val f = Fixtures("ctxq")
+        f.library()
+        assertEquals(listOf("t3", "t4"), ContextQueue.after(f.spotify, "spotify:album:al_t1", "t2")!!.map { it.id })
+        assertEquals("by title when the id differs (relinked song)", listOf("t4"), ContextQueue.after(f.spotify, "spotify:album:al_t1", "x", "アイドル")!!.map { it.id })
+        assertEquals(null, ContextQueue.after(f.spotify, "spotify:album:al_t1", "t4"))
+        assertEquals(null, ContextQueue.after(f.spotify, "spotify:user:me:collection", "t1"))
+    }
+
+    @Test fun aLikeDropsTheKeptLikedSongs() {
+        val f = Fixtures("cache4")
+        f.ok("/me/tracks?limit=50", Fixtures.saved(Fixtures.track("t1", "A", "B")))
+        f.ok("PUT /me/library?uris=spotify%3Atrack%3At9", "{}")
+        f.spotify.get("/me/tracks?limit=50")
+        f.model.liked.set("t9", true)
+        assertTrue(f.model.liked.isLiked("t9"))
+        f.spotify.get("/me/tracks?limit=50")
+        assertEquals(2, f.sent.count { it == "GET /me/tracks?limit=50" })
+    }
+
+    @Test fun refusedLikeIsPutBack() {
+        val f = Fixtures("like2")
+        f.model.liked.set("t9", true)
+        assertFalse(f.model.liked.isLiked("t9"))
+    }
+
+    @Test fun likedTicksAreAskedOncePerSong() {
+        val f = Fixtures("like3")
+        f.library()
+        val ids = listOf("t1", "t2", "t3", "t4", "t5", "t6")
+        f.model.liked.check(ids)
+        f.model.liked.check(ids)
+        assertEquals(setOf("t1", "t3", "t6"), f.model.liked.ids.value)
+        assertEquals(1, f.sent.count { it.contains("/contains") })
+    }
+
+    @Test fun recentPlacesLeadWithSeenThenHistoryEachOnce() {
+        val f = Fixtures("recent1")
+        f.library()
+        f.model.notePlaying("spotify:album:zz", "Seen Album", "https://i.scdn.co/image/zz")
+        f.model.notePlaying("spotify:playlist:p1", "드라이브", null)
+        val l = HomeRows.recentPlaces(f.spotify, f.spotify.page(HomeRows.RECENT), f.model.seen(), 8, "Liked")
+        assertEquals(listOf("p1", "zz", "liked", "al_t3", "al_t4", "al_t5", "al_t6"), l.map { it.id })
+        assertEquals("the playlist's name from Spotify", "드라이브", l[0].title)
+        assertEquals("a place Spotify won't read: what was seen", "Seen Album", l[1].title)
+    }
+
+    @Test fun homeOrderKeepsOnlyAWholeValidOrder() {
+        val f = Fixtures("prefs1")
+        val p = HomePrefs(f.prefs)
+        p.setOrder(listOf("charts", "recent"))
+        assertEquals(HomePrefs.USER_ROWS, p.order())
+        p.setOrder(listOf("charts", "recent", "foryou", "artists", "playlists"))
+        assertEquals("charts", p.order()[0])
+    }
+
+    @Test fun searchHistoryKeepsTenNewestFirst() {
+        val f = Fixtures("search1")
+        val s = SearchState(f.prefs)
+        for (i in 1..12) s.submit("q$i")
+        s.submit("q5")
+        assertEquals(10, s.history().size)
+        assertEquals("q5", s.history()[0])
+        assertEquals(listOf("a", "b"), SearchState.suggest("x") { """["x",["a","b","a"," "]]""" })
+    }
+}

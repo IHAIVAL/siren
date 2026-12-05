@@ -1,0 +1,346 @@
+package com.oneuibook.siren.next.browse
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.util.concurrent.Executor
+
+/** Opens a song's menu (provided by [BrowseHost]; song rows show ⋯ and cards open it on a long press). */
+val LocalItemMenu = staticCompositionLocalOf<((BrowseItem) -> Unit)?> { null }
+
+/**
+ * A song's menu (old MainActivity.trackMenu in GlassMenu.bottomSheet): play, add to queue, add to playlist, go to album,
+ * go to artist, song radio, open in Spotify, share. The cross-source playlist entry comes with the other sources (N11).
+ * Holds what is open; [ItemSheet] draws it.
+ */
+class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, private val me: () -> String?) {
+    /** The song whose menu is open. */
+    var item by mutableStateOf<BrowseItem?>(null)
+    /** The song being added to a playlist (the playlist picker is open). */
+    var picking by mutableStateOf<BrowseItem?>(null)
+    /** A short message at the bottom (old Player.toast); [noticeKey] changes for the same text twice. */
+    var notice by mutableStateOf<Int?>(null)
+        private set
+    var noticeArg by mutableStateOf("")
+        private set
+    var noticeKey by mutableStateOf(0)
+        private set
+
+    fun say(@StringRes text: Int, arg: String = "") { notice = text; noticeArg = arg; noticeKey++ }
+
+    fun open(it: BrowseItem) { item = it }
+    fun close() { item = null }
+
+    fun addToQueue(it: BrowseItem) = io.execute {
+        runCatching { spotify.change("POST", "/me/player/queue?uri=" + SpotifyBrowse.enc(it.uri)) }
+            .fold({ say(R.string.added_to_queue) }, { say(R.string.action_failed) })
+    }
+
+    /** The playlists a song can go in: the user's own and the collaborative ones (old addToPlaylistDialog). */
+    fun ownPlaylists(): List<BrowseItem> {
+        val all = Items.of(spotify.page("/me/playlists?limit=50"))
+        val raw = spotify.page("/me/playlists?limit=50")
+        val mine = me().orEmpty()
+        return all.filterIndexed { i, p ->
+            val collab = raw.optJSONObject(i)?.optBoolean("collaborative") == true
+            mine.isEmpty() || p.ownerId.isEmpty() || p.ownerId == mine || collab
+        }
+    }
+
+    fun addTo(playlist: BrowseItem, song: BrowseItem) = io.execute {
+        runCatching { spotify.change("POST", "/playlists/${playlist.id}/items", JSONObject().put("uris", org.json.JSONArray().put(song.uri)).toString()) }
+            .fold({ say(R.string.pl_added) }, { e -> say(if ((e as? ApiError)?.code in setOf(401, 403)) R.string.pl_relogin_scope else R.string.action_failed) })
+    }
+
+    fun create(name: String, song: BrowseItem) = io.execute {
+        val id = me()
+        if (id.isNullOrEmpty()) { say(R.string.action_failed); return@execute }
+        runCatching {
+            val p = spotify.change("POST", "/me/playlists", JSONObject().put("name", name).put("public", false).toString())
+            spotify.change("POST", "/playlists/${p.optString("id")}/items", JSONObject().put("uris", org.json.JSONArray().put(song.uri)).toString())
+        }.fold({ say(R.string.pl_created) }, { e -> say(if ((e as? ApiError)?.code in setOf(401, 403)) R.string.pl_relogin_scope else R.string.action_failed) })
+    }
+
+    /**
+     * Song radio (old SpotifyRadio): the artist's own "<artist> Radio" playlist by Spotify, found by a playlist search.
+     * Spotify's per-song radio comes from the web player page, which arrives with the web fallback. [done] gets the
+     * playlist (on the IO thread), or null.
+     */
+    fun radio(song: BrowseItem, done: (BrowseItem?) -> Unit) = io.execute {
+        say(R.string.radio_making)
+        val a = song.artistName.ifEmpty { song.subtitle.substringBefore(",") }.trim()
+        val id = if (a.isEmpty()) null else runCatching { pickArtistRadio(spotify.get("/search?type=playlist&limit=10&q=" + SpotifyBrowse.enc("$a radio")), a) }.getOrNull()
+        if (id == null) say(R.string.radio_failed)
+        done(id?.let { BrowseItem("playlist", it, "spotify:playlist:$it", a) })
+    }
+
+    companion object {
+        private val ID = Regex("^[A-Za-z0-9]{10,40}$")
+
+        /** Spotify's own "<artist> Radio" playlist among search results (exact name first, then a loose one). */
+        fun pickArtistRadio(search: JSONObject?, artist: String): String? {
+            val want = artist.trim().lowercase()
+            if (want.isEmpty()) return null
+            val items = search?.optJSONObject("playlists")?.optJSONArray("items") ?: return null
+            var loose: String? = null
+            for (i in 0 until items.length()) {
+                val p = items.optJSONObject(i) ?: continue
+                val id = p.optString("id").ifEmpty { p.optString("uri").substringAfterLast(':') }
+                if (!ID.matches(id)) continue
+                val owner = p.optJSONObject("owner")
+                if (!(owner?.optString("id").equals("spotify", true) || owner?.optString("display_name").equals("Spotify", true))) continue
+                val name = p.optString("name").trim().lowercase()
+                if (name == "$want radio" || name == "$want 라디오" || name == "$want ラジオ") return id
+                if (loose == null && name.contains(want) && (name.contains("radio") || name.contains("라디오") || name.contains("ラジオ"))) loose = id
+            }
+            return loose
+        }
+
+        /** "spotify:track:ID" → its open.spotify.com page; null for anything else. */
+        fun webUrl(uri: String?): String? {
+            val parts = uri?.takeIf { it.startsWith("spotify:") }?.split(":") ?: return null
+            if (parts.size < 3) return null
+            val type = parts[parts.size - 2]; val id = parts.last()
+            if (type !in setOf("track", "album", "playlist", "artist", "show", "episode", "audiobook") || !ID.matches(id)) return null
+            return "https://open.spotify.com/$type/$id"
+        }
+
+        fun openInSpotify(c: Context, uri: String) {
+            try {
+                c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage("com.spotify.music")
+                    .putExtra(Intent.EXTRA_REFERRER, Uri.parse("android-app://" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: ActivityNotFoundException) {
+                webUrl(uri)?.let { runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            }
+        }
+
+        fun share(c: Context, it: BrowseItem): Boolean {
+            val url = webUrl(it.uri) ?: return false
+            val text = listOf(it.title, it.subtitle).filter { s -> s.isNotBlank() }.joinToString(" · ")
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, if (text.isEmpty()) url else "$text\n$url")
+            return runCatching { c.startActivity(Intent.createChooser(send, c.getString(R.string.share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        }
+    }
+}
+
+private class Entry(val title: String, val icon: BIcon, val run: () -> Unit)
+
+/** The song menu and the playlist picker over the browse pages, and the notice line (old GlassMenu sheet look). */
+@Composable
+fun ItemSheets(m: BrowseModel, a: BrowseActions) {
+    val menu = m.menu
+    val ctx = LocalContext.current
+    menu.item?.let { it ->
+        val play = stringResource(R.string.play); val queue = stringResource(R.string.add_to_queue)
+        val addPl = stringResource(R.string.pl_add_track); val goAl = stringResource(R.string.go_album)
+        val goAr = stringResource(R.string.go_artist); val radio = stringResource(R.string.radio_song)
+        val open = stringResource(R.string.open_in_spotify); val share = stringResource(R.string.share)
+        val radioTitle = stringResource(R.string.radio_title, it.artistName.ifEmpty { it.title })
+        val e = buildList {
+            add(Entry(play, BIcon.PLAY_SMALL) { a.playUris(listOf(it.uri), 0) })
+            add(Entry(queue, BIcon.LIST) { menu.addToQueue(it) })
+            if (it.isTrack) add(Entry(addPl, BIcon.QUEUE) { menu.picking = it })
+            if (it.albumUri.isNotEmpty()) add(Entry(goAl, BIcon.ALBUM) {
+                m.open(Route.Detail(BrowseItem("album", it.albumUri.substringAfterLast(':'), it.albumUri, it.albumName)))
+            })
+            if (it.artistUri.isNotEmpty()) add(Entry(goAr, BIcon.ARTIST) {
+                m.open(Route.Artist(BrowseItem("artist", it.artistUri.substringAfterLast(':'), it.artistUri, it.artistName)))
+            })
+            if (it.isTrack) add(Entry(radio, BIcon.INFINITY) {
+                menu.radio(it) { p ->
+                    if (p != null) {
+                        val named = p.copy(title = radioTitle)
+                        a.playContext(named.uri, null, emptyList(), 0)
+                        m.open(Route.Detail(named))
+                    }
+                }
+            })
+            add(Entry(open, BIcon.LINK) { ItemMenu.openInSpotify(ctx, it.uri) })
+            if (ItemMenu.webUrl(it.uri) != null) add(Entry(share, BIcon.LINK) { if (!ItemMenu.share(ctx, it)) menu.say(R.string.action_failed) })
+        }
+        Sheet(key = it.uri, title = it.title, subtitle = it.subtitle, art = it.image, onClose = { menu.close() }) { dismiss ->
+            e.forEach { x -> SheetRow(x.title, x.icon) { dismiss(); x.run() } }
+        }
+    }
+    menu.picking?.let { song -> PlaylistPicker(m, song) }
+    Notice(menu)
+}
+
+@Composable
+private fun PlaylistPicker(m: BrowseModel, song: BrowseItem) {
+    val menu = m.menu
+    val got = rememberLoaded(m.spotify, "pick" to song.uri) { menu.ownPlaylists() }
+    var naming by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    Sheet(key = "pick:" + song.uri, title = stringResource(R.string.pl_add_track), subtitle = song.title, art = song.image, onClose = { menu.picking = null }) { dismiss ->
+        if (!naming) SheetRow("+ " + stringResource(R.string.pl_create), BIcon.PLUS) { naming = true }
+        else NameRow(name, { name = it }) { if (name.isNotBlank()) { dismiss(); menu.create(name.trim(), song) } }
+        when (got) {
+            is Loaded.Ok -> got.value.forEach { p -> SheetRow(p.title, BIcon.PLAYLIST_GO, art = p.image) { dismiss(); menu.addTo(p, song) } }
+            is Loaded.Failed -> SheetRow(stringResource(R.string.load_failed), BIcon.INFO) {}
+            Loaded.Loading -> Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) { Spinner() }
+        }
+    }
+}
+
+@Composable
+private fun NameRow(value: String, onChange: (String) -> Unit, done: () -> Unit) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+            if (value.isEmpty()) BasicText(stringResource(R.string.pl_name_hint), style = TextStyle(fontSize = 16.sp, color = look.text3))
+            BasicTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(fontSize = 16.sp, color = look.text),
+                cursorBrush = SolidColor(look.accent))
+        }
+        BasicText(stringResource(R.string.create), Modifier.padding(start = 8.dp).pressable(Press.BUTTON, done).padding(10.dp),
+            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (value.isBlank()) look.text3 else look.accent))
+    }
+}
+
+private const val SCRIM = 0.32f
+private const val ROW_DP = 56
+private const val RADIUS_DP = 28
+private const val MAX_W_DP = 640
+private const val TOP_GAP_DP = 72
+
+/**
+ * A sheet from the bottom of the browse pane: scrim, rounded top, handle, the item's art / title / subtitle, a divider,
+ * then the rows; dragging the header down or tapping the scrim closes it (old GlassMenu.bottomSheet).
+ */
+@Composable
+private fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
+    val look = LocalLook.current
+    val k = remember(key) { Animatable(0f) }
+    val drag = remember(key) { Animatable(0f) }
+    var h by remember { mutableStateOf(0) }
+    var closing by remember(key) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    LaunchedEffect(key) { k.animateTo(1f, tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))) }
+    val dismiss: () -> Unit = {
+        if (!closing) {
+            closing = true
+            scope.launch { k.animateTo(0f, tween(220)); onClose() }
+        }
+    }
+    // old glass sheet was F5/F8 over a blur; without the blur it is drawn solid so the page does not show through
+    val panel = if (look.dark) Color(0xFF161618) else Color(0xFFFAFAFC)
+    val text = if (look.dark) Color.White else Color(0xFF0A0A0C)
+    val text2 = if (look.dark) Color(0x99FFFFFF) else Color(0x99000000)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val fade = (k.value - drag.value / maxOf(1f, h.toFloat())).coerceIn(0f, 1f)
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade }.background(Color.Black.copy(alpha = SCRIM))
+            .clickable(remember { MutableInteractionSource() }, null, onClick = dismiss))
+        Column(Modifier.align(Alignment.BottomCenter).widthIn(max = MAX_W_DP.dp).fillMaxWidth()
+            .heightIn(max = maxHeight - TOP_GAP_DP.dp)
+            .onSizeChanged { h = it.height }
+            .graphicsLayer { translationY = (1f - k.value) * h + drag.value }
+            .background(panel, RoundedCornerShape(topStart = RADIUS_DP.dp, topEnd = RADIUS_DP.dp))
+            .windowInsetsPadding(WindowInsets.navigationBars)) {
+            Column(Modifier.fillMaxWidth().pointerInput(key) {
+                detectVerticalDragGestures(onDragEnd = {
+                    if (drag.value > minOf(with(density) { 96.dp.toPx() }, h / 3f)) dismiss() else scope.launch { drag.animateTo(0f, tween(220)) }
+                }) { _, dy -> scope.launch { drag.snapTo(maxOf(0f, drag.value + dy)) } }
+            }) {
+                Box(Modifier.padding(top = 16.dp, bottom = 12.dp).size(32.dp, 4.dp).align(Alignment.CenterHorizontally).background(text2, RoundedCornerShape(2.dp)))
+                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (art != null) Art(art, Modifier.padding(end = 16.dp).size(52.dp), RoundedCornerShape(6.dp), px = 160)
+                    Column(Modifier.weight(1f)) {
+                        BasicText(title, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (subtitle.isNotEmpty()) BasicText(subtitle, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 14.sp, color = text2),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(if (look.dark) Color(0x26FFFFFF) else Color(0x1F000000)))
+            }
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { rows(dismiss) }
+        }
+    }
+}
+
+/** A sheet row: icon (or a small picture) in front of a large label. */
+@Composable
+private fun SheetRow(title: String, icon: BIcon, art: String? = null, onClick: () -> Unit) {
+    val look = LocalLook.current
+    val fg = if (look.dark) Color.White else Color(0xFF0A0A0C)
+    Row(Modifier.fillMaxWidth().heightIn(min = ROW_DP.dp).pressable(Press.ROW, onClick).padding(start = 16.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (art != null) Art(art, Modifier.padding(end = 20.dp).size(24.dp), RoundedCornerShape(5.dp), px = 160, glyph = BIcon.LIST)
+        else Icon(icon, fg, Modifier.padding(end = 20.dp).size(24.dp), size = 22f)
+        BasicText(title, Modifier.weight(1f), style = TextStyle(fontSize = 17.sp, color = fg), maxLines = 3, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The notice line at the bottom of the pane, for two seconds. */
+@Composable
+private fun Notice(menu: ItemMenu) {
+    val look = LocalLook.current
+    val id = menu.notice ?: return
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(menu.noticeKey) {
+        a.animateTo(1f, tween(180)); delay(2000); a.animateTo(0f, tween(220))
+    }
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 96.dp), contentAlignment = Alignment.BottomCenter) {
+        BasicText(if (menu.noticeArg.isEmpty()) stringResource(id) else stringResource(id, menu.noticeArg),
+            Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f }.widthIn(max = 360.dp)
+                .background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 11.dp),
+            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text))
+    }
+}

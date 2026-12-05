@@ -1,0 +1,194 @@
+package com.oneuibook.siren.next.browse
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.state.Source
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.Executor
+
+/** What the browse side asks of the rest of the app (the shell owns playback and the player). */
+interface BrowseActions {
+    /** An album, playlist or artist from [offsetUri] (old m.openItem / playAt). */
+    fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int)
+    /** A bare list of songs (liked songs, search results, home rows). */
+    fun playUris(uris: List<String>, index: Int)
+    fun openPlayer()
+    /** Spotify sign-in (the shell opens the browser). */
+    fun login()
+    /** The account popup's tiles. */
+    fun sleepTimer() {}
+    fun checkUpdate() {}
+}
+
+/** The signed-in user's profile (avatar, name), per source. */
+data class Profile(val name: String, val image: String?, val product: String = "", val id: String = "")
+
+/** Where a tab's pages stand: the tab's root page, then what was opened from it. */
+sealed interface Route {
+    data class Detail(val item: BrowseItem) : Route
+    data class Artist(val item: BrowseItem) : Route
+    /** A list of songs or entities: liked, top:short_term, saved albums… */
+    data class Listing(val title: String, val kind: String) : Route
+    data class Settings(val page: String) : Route
+    /** An artist's releases in full, with the discography chip picked ([filter]). */
+    data class Releases(val all: List<BrowseItem>, val filter: Int) : Route
+}
+
+enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH }
+
+/**
+ * The browse side's state (one per app): its Spotify reads, the liked songs, the profile, the chosen source, and each
+ * tab's page stack. Composables read it; nothing here draws.
+ */
+class BrowseModel(
+    val spotify: SpotifyBrowse,
+    val prefs: SharedPreferences,
+    val loggedIn: () -> Boolean,
+    private val io: Executor,
+) {
+    val liked = LikedSongs(spotify, io)
+    val homePrefs = HomePrefs(prefs)
+    val search = SearchState(prefs)
+    val menu = ItemMenu(spotify, io) { profile.value?.id }
+
+    /** The account popup (N10) is open. */
+    var accountOpen by mutableStateOf(false)
+
+    private val _profile = MutableStateFlow<Profile?>(null)
+    val profile: StateFlow<Profile?> = _profile
+
+    /** The source chosen in the account popup's toggle (Spotify until the others arrive in N11). */
+    var source by mutableStateOf(Source.SPOTIFY)
+
+    var tab by mutableStateOf(Tab.HOME)
+    /** Bumped by pull to refresh: the pages load again from Spotify. */
+    var refresh by mutableStateOf(0)
+
+    /**
+     * Pull to refresh: what was kept is dropped and the pages load again; while Spotify asks the app to wait the kept
+     * answers stay (a reload would only fail, old HomePage.onPullRefresh).
+     */
+    fun pullRefresh() = io.execute {
+        if (spotify.browseWaitMs() <= 0L) spotify.forget("/")
+        refresh++
+    }
+    private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
+    fun stack(t: Tab = tab): List<Route> = stacks.getValue(t)
+    fun open(r: Route) { stacks.getValue(tab) += r }
+    fun back(): Boolean {
+        val s = stacks.getValue(tab)
+        if (s.isEmpty()) return false
+        s.removeAt(s.lastIndex)
+        return true
+    }
+    /** A tab tapped again: back to its root page. */
+    fun select(t: Tab) { if (t == tab) stacks.getValue(t).clear() else tab = t }
+
+    /** A song, an album, playlist or artist from a list: a song plays, the others open their page (old openItem). */
+    fun openItem(it: BrowseItem, a: BrowseActions?) {
+        when {
+            it.type == "liked" -> open(Route.Listing(LIKED_TITLE, "liked"))
+            it.isTrack || it.type == "episode" || it.type == "chapter" -> a?.playUris(listOf(it.uri), 0)
+            it.isArtist -> open(Route.Artist(it))
+            else -> open(Route.Detail(it))
+        }
+    }
+
+    /**
+     * Plays [list] from [i]: the liked songs as Spotify's own liked-songs place (so the recent grid and the player name
+     * it), anything else as a plain list.
+     */
+    fun playList(a: BrowseActions, kind: String, list: List<BrowseItem>, i: Int) {
+        val uris = list.map { it.uri }
+        val me = profile.value?.id
+        if (kind == "liked" && !me.isNullOrEmpty()) a.playContext("spotify:user:$me:collection", uris.getOrNull(i), uris, i)
+        else a.playUris(uris, i)
+    }
+
+    fun playLiked(a: BrowseActions, list: List<BrowseItem>, i: Int) = playList(a, "liked", list, i)
+
+    // ---- places seen playing (the recent grid's first tiles, before Spotify's history has them)
+    var seenVersion by mutableStateOf(0)
+        private set
+
+    fun seen(): List<SeenPlace> = runCatching {
+        val a = JSONArray(prefs.getString("home_seen", "[]"))
+        (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.takeIf { it.length() == 3 }?.let { SeenPlace(it.optString(0), it.optString(1), it.optString(2).ifEmpty { null }) } }
+    }.getOrDefault(emptyList())
+
+    /**
+     * The shell calls this when a song starts from a place (album, playlist, artist, the liked songs): it goes to the front
+     * of home's recent grid at once (user 12-01 "최근 재생에 추가 안됨"; Spotify lists a play only after a while).
+     */
+    fun notePlaying(contextUri: String, title: String, image: String?) {
+        val ok = contextUri == "liked" || contextUri.endsWith(":collection") || contextUri.startsWith("spotify:playlist:") ||
+            contextUri.startsWith("spotify:album:") || contextUri.startsWith("spotify:artist:")
+        if (!ok) return
+        val l = seen()
+        if (l.firstOrNull()?.uri == contextUri) return
+        val next = (listOf(SeenPlace(contextUri, title, image)) + l.filter { it.uri != contextUri }).take(8)
+        val a = JSONArray()
+        next.forEach { a.put(JSONArray().put(it.uri).put(it.title).put(it.image ?: "")) }
+        prefs.edit().putString("home_seen", a.toString()).apply()
+        seenVersion++
+    }
+
+    /** Shown pages ask this when they appear; once per process, then from the cache. */
+    fun loadProfile() = io.execute {
+        val o = runCatching { spotify.fromSaved { spotify.get("/me") } }.getOrNull()
+        if (o != null) _profile.value = profileOf(o)
+        runCatching { spotify.get("/me") }.getOrNull()?.let { _profile.value = profileOf(it) }
+    }
+
+    companion object {
+        /** Title of the liked-songs page when opened from a tile (the page reads its own string). */
+        const val LIKED_TITLE = ""
+        fun profileOf(o: JSONObject) = Profile(o.optString("display_name").ifEmpty { o.optString("id") }, Items.image(o, 160),
+            o.optString("product"), o.optString("id"))
+    }
+}
+
+/** A list that loads off the main thread: what was kept first (drawn at once), then fresh. */
+sealed interface Loaded<out T> {
+    data object Loading : Loaded<Nothing>
+    data class Ok<T>(val value: T, val fresh: Boolean) : Loaded<T>
+    data class Failed(val code: Int, val message: String) : Loaded<Nothing>
+}
+
+/** A kept answer with nothing in it is not drawn (the row would hide, then come back when the fresh one arrives). */
+private fun nothing(v: Any?): Boolean = when (v) {
+    is Collection<*> -> v.isEmpty()
+    is Pair<*, *> -> nothing(v.second)
+    else -> false
+}
+
+/**
+ * [load] run twice: once from the kept answers only (instant, no network), then for real. [key] changes start over
+ * (pull to refresh passes a new one).
+ */
+@Composable
+fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<T> {
+    var v by remember(key) {
+        mutableStateOf<Loaded<T>>(runCatching { spotify.fromSaved(load) }.getOrNull()?.takeUnless(::nothing)?.let { Loaded.Ok(it, false) } ?: Loaded.Loading)
+    }
+    LaunchedEffect(key) {
+        val r = withContext(Dispatchers.IO) { runCatching { load() } }
+        v = r.fold({ Loaded.Ok(it, true) }, { e ->
+            val code = (e as? com.oneuibook.siren.next.spotify.ApiError)?.code ?: 0
+            if (v is Loaded.Ok) v else Loaded.Failed(code, e.message ?: "")
+        })
+    }
+    return v
+}

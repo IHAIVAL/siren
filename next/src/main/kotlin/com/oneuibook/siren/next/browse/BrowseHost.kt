@@ -1,0 +1,96 @@
+package com.oneuibook.siren.next.browse
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
+
+/**
+ * The browse side as one composable for the shell's pages pane: the current tab's page stack (each tab keeps its own,
+ * its root kept alive while hidden), back to close a page, the account popup over it. [padding]: room the shell's bars
+ * take at the bottom. [accent]: Settings' accent colour.
+ */
+@Composable
+fun BrowseHost(
+    m: BrowseModel,
+    a: BrowseActions,
+    modifier: Modifier = Modifier,
+    padding: PaddingValues = PaddingValues(),
+    accent: Color? = null,
+    /** The playing cover's colours (main, second, vivid) for the page wash; empty: none. */
+    cover: List<Int> = emptyList(),
+) {
+    val ctx = LocalContext.current
+    LaunchedEffect(Unit) { if (Images.dir == null) Images.dir = File(ctx.cacheDir, "browse_img") }
+    val dark = isSystemInDarkTheme()
+    val look = if (accent != null) Look(dark, accent) else Look(dark)
+    val holder = rememberSaveableStateHolder()
+    val wash = rememberWash(if (m.prefs.getBoolean(AlbumWash.PREF, true)) cover else emptyList(), dark)
+    val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
+    CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu) {
+        val stack = m.stack()
+        BackHandler(enabled = stack.isNotEmpty() || m.accountOpen || m.menu.item != null || m.menu.picking != null) {
+            when {
+                m.menu.picking != null -> m.menu.picking = null
+                m.menu.item != null -> m.menu.close()
+                m.accountOpen -> m.accountOpen = false
+                else -> m.back()
+            }
+        }
+        Box(modifier) {
+            val key = m.tab to stack.size
+            val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+            AnimatedContent(key, Modifier.fillMaxSize(), transitionSpec = {
+                val forward = targetState.first == initialState.first && targetState.second > initialState.second
+                val back = targetState.first == initialState.first && targetState.second < initialState.second
+                when {
+                    forward -> (slideInHorizontally(tween(350, easing = ease)) { it / 4 } + fadeIn(tween(250))) togetherWith fadeOut(tween(200))
+                    back -> fadeIn(tween(250)) togetherWith (slideOutHorizontally(tween(300, easing = ease)) { it / 4 } + fadeOut(tween(200)))
+                    else -> fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                }
+            }, label = "pages") { (tab, depth) ->
+                val route = m.stack(tab).getOrNull(depth - 1)
+                // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
+                val washed = tab == Tab.EXPLORE || (tab == Tab.HOME && route == null)
+                holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) wash else null) {
+                    if (route == null) when (tab) {
+                        Tab.HOME -> HomePage(m, a, padding, m.refresh)
+                        Tab.EXPLORE -> ExplorePage(m, a, padding, m.refresh)
+                        Tab.LIBRARY -> LibraryPage(m, a, padding, m.refresh)
+                        Tab.SEARCH -> SearchPage(m, a, padding)
+                    } else Page(m, a, route, padding)
+                } }
+            }
+            ItemSheets(m, a)
+        }
+    }
+}
+
+@Composable
+private fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingValues) {
+    when (r) {
+        is Route.Detail -> DetailPage(m, a, r.item, padding)
+        is Route.Artist -> ArtistPage(m, a, r.item, padding)
+        is Route.Listing -> ListingPage(m, a, r, padding)
+        is Route.Releases -> ReleasesPage(m, a, r, padding)
+        is Route.Settings -> {}
+    }
+}

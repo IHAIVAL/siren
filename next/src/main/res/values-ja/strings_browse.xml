@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Browse side (home, explore, search, library, pages, account, settings): carried over from the old app's strings. -->
+<resources>
+    <string name="tab_home">ホーム</string>
+    <string name="tab_explore">見つける</string>
+    <string name="tab_library">ライブラリ</string>
+    <string name="home_recent">最近再生した項目</string>
+    <string name="home_today">今日のおすすめ</string>
+    <string name="home_new_for_you">あなたへの最新音楽</string>
+    <string name="home_playlists">マイプレイリスト</string>
+    <string name="home_heard">最近・よく聴いた曲</string>
+    <string name="lib_liked">お気に入りの曲</string>
+    <string name="exp_saved_albums">保存したアルバム</string>
+    <string name="home_artists">よく聴くアーティスト</string>
+    <string name="home_artist_records">%1$sの作品</string>
+    <string name="exp_new_albums">新着アルバム</string>
+    <string name="home_charts">マイチャート</string>
+    <string name="chart_short">過去4週間</string>
+    <string name="chart_medium">過去6か月</string>
+    <string name="chart_long">全期間</string>
+    <string name="exp_recent_tracks">最近再生した曲</string>
+    <string name="exp_recent_albums">最近聴いたアルバム</string>
+    <string name="exp_top_4w">よく聴く曲・4週間</string>
+    <string name="exp_top_6m">よく聴く曲・6か月</string>
+    <string name="exp_top_all">よく聴く曲・全期間</string>
+    <string name="exp_top_artists">よく聴くアーティスト</string>
+    <string name="exp_because">%1$s をよく聴くあなたへ</string>
+    <string name="exp_your_genre">%1$sをもっと</string>
+    <string name="exp_followed_new">フォロー中のアーティストの新作</string>
+    <string name="exp_followed">フォロー中のアーティスト</string>
+    <string name="exp_this_year">%1$d年の曲</string>
+    <string name="exp_era">%1$d年代</string>
+    <string-array name="genres">
+        <item>すべて</item>
+        <item>K-POP</item>
+        <item>ポップ</item>
+        <item>ヒップホップ</item>
+        <item>R&amp;B</item>
+        <item>J-POP</item>
+        <item>ロック</item>
+        <item>インディー</item>
+        <item>ジャズ</item>
+        <item>クラシック</item>
+        <item>バラード</item>
+        <item>エレクトロニック</item>
+    </string-array>
+    <string name="n_tracks">%d曲</string>
+    <string name="connect_message">Spotifyアカウントを連携すると、ここにあなたの音楽が表示されます。</string>
+    <string name="connect_spotify">Spotifyと連携</string>
+    <string name="exp_refresh">更新</string>
+    <string name="lib_playlists">プレイリスト</string>
+    <string name="lib_albums">アルバム</string>
+    <string name="lib_artists">アーティスト</string>
+    <string name="lib_recent">最近再生した項目</string>
+    <string name="lib_shows">ポッドキャスト</string>
+    <string name="lib_episodes">保存したエピソード</string>
+    <string name="lib_audiobooks">オーディオブック</string>
+    <string name="lib_signin">ログインしてライブラリを同期しましょう</string>
+    <string name="lib_recently_saved">最近保存した曲</string>
+    <string name="empty">まだ何もありません</string>
+    <string name="load_failed">読み込めませんでした。接続を確認して、もう一度お試しください。</string>
+    <string name="play">再生</string>
+    <string name="shuffle">シャッフル</string>
+    <string name="n_minutes">%d分</string>
+    <string name="n_episodes">%d エピソード</string>
+    <string name="popular_songs">人気曲</string>
+    <string name="show_all">すべて表示</string>
+    <string name="discography">ディスコグラフィ</string>
+    <string name="discog_all">すべて</string>
+    <string name="albums">アルバム</string>
+    <string name="singles_eps">シングル・EP</string>
+    <string name="compilations">コンピレーション</string>
+    <string name="artist">アーティスト</string>
+    <string name="follow">フォロー</string>
+    <string name="following">フォロー中</string>
+    <string name="lib_episodes_scope">保存したエピソードを見るには、設定 › アカウントで Spotify に再接続してください。</string>
+    <string name="search">検索</string>
+    <string name="search_hint">曲、アーティスト、アルバム</string>
+    <string name="search_recent">最近の検索</string>
+    <string name="search_clear">消去</string>
+    <string name="search_suggestions">検索候補</string>
+    <string name="search_rate_limited">Spotifyから少し待つよう求められました。%1$d秒後にもう一度検索します。</string>
+    <string name="browse_genres">ジャンルを見る</string>
+    <string name="no_results">検索結果はありません</string>
+    <string name="songs">曲</string>
+    <string name="artists">アーティスト</string>
+    <string name="playlists">プレイリスト</string>
+    <string name="search_episodes">エピソード</string>
+    <string name="login_needed">先にSpotifyと連携してください</string>
+    <string name="add_to_queue">キューに追加</string>
+    <string name="added_to_queue">キューに追加しました</string>
+    <string name="action_failed">問題が発生しました</string>
+    <string name="pl_add_track">プレイリストに追加</string>
+    <string name="pl_added">プレイリストに追加しました</string>
+    <string name="pl_relogin_scope">プレイリスト編集権限が必要です。設定から Spotify に再ログインしてください。</string>
+    <string name="go_album">アルバムへ移動</string>
+    <string name="go_artist">アーティストへ移動</string>
+    <string name="radio_song">曲のラジオへ移動</string>
+    <string name="radio_making">ラジオを作成中…</string>
+    <string name="radio_failed">ラジオを作成できませんでした</string>
+    <string name="radio_title">%1$s ラジオ</string>
+    <string name="open_in_spotify">Spotifyで開く</string>
+    <string name="share">共有</string>
+    <string name="pl_create">新しいプレイリスト</string>
+    <string name="pl_name_hint">プレイリスト名</string>
+    <string name="create">作成</string>
+    <string name="cancel">キャンセル</string>
+    <string name="pl_created">プレイリストを作成しました</string>
+    <string name="ptr_pull">引っ張って更新</string>
+    <string name="ptr_release">離して更新</string>
+    <string name="ptr_refreshing">更新中…</string>
+</resources>
