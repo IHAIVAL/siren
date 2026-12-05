@@ -96,9 +96,9 @@ class ScrobblerTest {
 
     @Test fun lastfmConnectsWithItsSessionAndForgetsThePassword() {
         var err: String? = "x"
-        s.connectLastfm("KEY", "SECRET", "user", "pw") { err = it }
+        s.connectLastfm("KEY", "SECRET", "user", "pw!secret#") { err = it }
         assertNull(err); assertTrue(s.lastfmOn()); assertEquals("fm", s.lastfmUser())
-        assertFalse("the password isn't kept", prefs.all.values.any { it.toString().contains("pw") })
+        assertFalse("the password isn't kept", prefs.all.values.any { it.toString().contains("pw!secret#") })
         assertEquals("Last.fm", s.connectedNames())
         sent.clear()
         val a = t(Source.LOCAL, "a")
