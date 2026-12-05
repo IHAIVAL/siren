@@ -194,8 +194,10 @@ object PlateauRows {
             hidden(Part.DEVICE, Box(w / 2, seek + 25f, w - 16f, seek + 45f))
             val ctrl = seek + (if (side) 75f else if (f.cover) 90f else 94f)
             val W = w + 2f * Layout.FLOAT
-            val play = if (side) 72f else if (f.cover) 80f else 88f
-            val p = if (side) 72f else if (f.cover) 64f else minOf(72f, W / 2f - 131.8f)
+            // (old layoutBleed: play 88 (cover 80), prev / next 72 (64); a narrow side panel takes them in so they keep 8dp
+            // beside shuffle / repeat and beside play: play down to 78 (72), prev / next down to 48; diff item 11)
+            val play = if (side) 72f else maxOf(if (f.cover) 72f else 78f, minOf(if (f.cover) 80f else 88f, 2f * (W / 2f - 24f - 112f)))
+            val p = if (side) 72f else maxOf(48f, minOf(if (f.cover) 64f else 72f, W / 2f - 24f - 64f - play / 2f))
             val sideB = 44.2f
             val maxGap = W / 2f - p / 2f - 24f - sideB - 8f
             val minGap = (p + play) / 2f + 8f
