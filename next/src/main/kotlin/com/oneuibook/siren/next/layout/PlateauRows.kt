@@ -21,7 +21,9 @@ object PlateauRows {
      * Which old card the full plateau is ([Classic.Rest]): its layout, its height, the rows cut on a short window on its
      * side, and the short cover screen's smaller buttons.
      */
-    data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false) {
+    data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false,
+        /** The wide card under its cover (lyrics or a list beside it): 12dp inside, ＋ 8 from the right; 24 and 20 at rest. */
+        val under: Boolean = false) {
         companion object {
             fun of(r: Classic.Rest) = Form(r.form, r.card.h, r.cardCut, r.shortCover)
         }
@@ -267,20 +269,24 @@ object PlateauRows {
         val sc = if (v4) Classic.V4_SCALE else 1f
         val title = if (v4) 13.4f else 18f
         val plus = 38f * sc
-        actions(title + (if (v4) 12.9f else 15f), plus, right = 20f + 38f * (1f - sc))
-        val tr = w - 20f - 38f - 11.8f
-        put(Part.TITLE, Box(24f, title, tr, title + 30.1f), sp = 22f * sc)
-        put(Part.ARTIST, Box(24f, title + 32f, tr, title + 56f), sp = 16.5f * sc)
+        // (old card under the cover on two columns, ref_layout *_lyrics: title 12 in, ＋ 8 from the right)
+        val under = f.under && k == Classic.Form.TWO_COL
+        val ci = if (under) 12f else 24f
+        val pr = if (under) 8f else 20f
+        actions(title + (if (v4) 12.9f else 15f), plus, right = pr + 38f * (1f - sc))
+        val tr = w - pr - 38f - 11.8f
+        put(Part.TITLE, Box(ci, title, tr, title + 30.1f), sp = 22f * sc)
+        put(Part.ARTIST, Box(ci, title + 32f, tr, title + 56f), sp = 16.5f * sc)
         val seek = title + (if (v4) 72f else if (k == Classic.Form.PHONE_SIDE) 76f else 86f)
-        bar(seek + WIDE_LINE, l = 24f)
-        times(seek + 22f, 24f, 1f, 1f)
-        hidden(Part.DEVICE, Box(w / 2, seek + 12f, w - 24f, seek + 32f))
+        bar(seek + WIDE_LINE, l = ci)
+        times(seek + 22f, ci, 1f, 1f)
+        hidden(Part.DEVICE, Box(w / 2, seek + 12f, w - ci, seek + 32f))
         val ctrl = seek + (if (v4) 68f else 82f - f.cut - (if (k == Classic.Form.PHONE_SIDE) 6f else 0f))
         val sideB = 40f * sc
         val prevB = 54.1f * sc
         val playB = 65.9f * sc
         val minStep = maxOf(36f, (prevB + playB) / 2f + 2f)
-        val step = minOf(maxOf(84f, minStep), maxOf(minStep, (w - 48f - prevB) / 4f))
+        val step = minOf(maxOf(84f, minStep), maxOf(minStep, (w - 2f * ci - prevB) / 4f))
         val cx = w / 2f
         put(Part.SHUFFLE, Box.square(cx - 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
         put(Part.PREV, Box.square(cx - step - prevB / 2, ctrl - prevB / 2, prevB))

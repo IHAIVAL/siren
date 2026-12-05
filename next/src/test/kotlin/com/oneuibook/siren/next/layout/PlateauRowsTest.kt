@@ -155,4 +155,24 @@ class PlateauRowsTest {
         val d = v.zipWithNext { a, b -> b - a }.filter { abs(it) > 1e-4f }
         return d.all { it > 0 } || d.all { it < 0 }
     }
+    /**
+     * 0.20.0's card under the cover on two columns (ref_layout.tsv fold_ultra_inner_side_lyrics, card 28.6 … 403.4): the
+     * title and the times 11.8dp in, ＋ ending 8dp from the right, the transport's steps from that inset; in the right
+     * column (fold_ultra_inner_side_player, card 432 … 806.9) 24dp and 20.
+     */
+    @Test fun theCardUnderItsCoverIsTwelveInside() {
+        val w = 374.8f
+        val rest = PlateauRows.of(w, 0f, 0f, PlateauRows.Form(Classic.Form.TWO_COL, 229.7f))
+        val under = PlateauRows.of(w, 0f, 0f, PlateauRows.Form(Classic.Form.TWO_COL, 229.7f, under = true))
+        fun near(a: Float, b: Float) = abs(a - b) <= 0.5f
+        assertTrue("rest ${rest[Part.TITLE].box} ${rest[Part.ELAPSED].box}", near(rest[Part.TITLE].box.l, 24f) && near(rest[Part.ELAPSED].box.l, 24f))
+        assertTrue("rest prev ${rest[Part.PREV].box}", near(rest[Part.PREV].box.cx, 551.25f - 432f))
+        assertTrue("under ${under[Part.TITLE].box} ${under[Part.ELAPSED].box} ${under[Part.REMAIN].box}",
+            near(under[Part.TITLE].box.l, 11.8f) && near(under[Part.ELAPSED].box.l, 11.8f) && near(under[Part.REMAIN].box.r, 390.9f - 28.6f))
+        assertTrue("under prev ${under[Part.PREV].box} shuffle ${under[Part.SHUFFLE].box}",
+            near(under[Part.PREV].box.cx, 141.75f - 28.6f) && near(under[Part.SHUFFLE].box.cx, 68f - 28.6f))
+        // (the same rows top to bottom)
+        assertEquals(rest[Part.TITLE].box.t, under[Part.TITLE].box.t, 0.01f)
+        assertEquals(rest[Part.PLAY].box.cy, under[Part.PLAY].box.cy, 0.01f)
+    }
 }
