@@ -617,7 +617,18 @@ def main():
             shell("settings put system accelerometer_rotation 0")
             shell("settings put system user_rotation %d" % rot)
             shell("wm user-rotation lock %d" % rot)
-            time.sleep(6)
+            # (the lock is not always taken, seen on the Ally emulator: the window manager keeps the turn before. Locked the
+            # other way once and then as asked, it takes)
+            for _ in range(3):
+                time.sleep(2)
+                m = re.search(r"mUserRotation=(?:ROTATION_)?(\d+)", shell("dumpsys window | grep -m1 mUserRotation"))
+                got = int(m.group(1)) if m else rot
+                if got in (rot, rot * 90):
+                    break
+                shell("wm user-rotation lock %d" % (1 - rot if rot in (0, 1) else 0))
+                time.sleep(1)
+                shell("wm user-rotation lock %d" % rot)
+            time.sleep(4)
             print("    display:", " ".join(shell("dumpsys window displays | grep -m2 -E 'mCurrentRotation|cur='").split())[:200], flush=True)
             for app in ("old", "next"):
                 r = Run(app, conf, w, h)
