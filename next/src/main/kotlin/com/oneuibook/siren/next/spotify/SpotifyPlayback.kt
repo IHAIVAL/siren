@@ -146,6 +146,7 @@ class SpotifyPlayback(
     fun applyApi(o: JSONObject, requestedAt: Long) {
         if (requestedAt < lastCommand) return
         val snap = SpotifyMapping.fromPlayer(o)
+        com.oneuibook.siren.next.ci.Ci.note("api answer playing=${snap?.playing} device=${snap?.device?.id}")
         if (snap == null) {
             reportedDevice = null
             store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
@@ -247,6 +248,7 @@ class SpotifyPlayback(
     }
 
     private fun command(method: String, path: String, body: String? = null) = io {
+        com.oneuibook.siren.next.ci.Ci.note("command $method $path")
         try {
             api.call(method, path, body)
         } catch (e: ApiError) {
