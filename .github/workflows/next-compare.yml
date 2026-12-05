@@ -1,0 +1,115 @@
+name: next-compare
+# 0.20.0 and Siren Next on an emulator, side by side, driven by real touches (user 12-05, ".20이랑 비교리뷰 한번 더 해봐";
+# project rule after b25/b30: the real APK is checked on an emulator before any test build goes out).
+# .github/next-compare/drive.py presses the same things in the same order in both apps at each of the user's screen sizes
+# (one emulator job per size, in parallel); compose.py puts the pictures side by side; the sheets go to branch u1-shots
+# under cmp/ (replacing the last run's), the full pictures and recordings are the run's artifacts.
+# Which sizes run is the first line of .github/next-compare/RUN (a push that changes it starts a run).
+on:
+  push:
+    branches: [claude/project-thread-7zg12p]
+    paths: ['.github/next-compare/RUN']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: next-compare-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      profiles: ${{ steps.plan.outputs.profiles }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: echo "profiles=$(head -1 .github/next-compare/RUN | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-cmp-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" > /dev/null
+      - run: chmod +x gradlew && ./gradlew --no-daemon :app:assembleDebug :next:assembleDebug -PsirenCiHooks=true -PsirenVersionName="ci-$(git rev-parse --short HEAD)"
+      - run: mkdir -p /tmp/apks && cp app/build/outputs/apk/debug/app-debug.apk /tmp/apks/old.apk && cp next/build/outputs/apk/debug/next-debug.apk /tmp/apks/next.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: /tmp/apks
+          retention-days: 3
+  drive:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJson(needs.build.outputs.profiles) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: /tmp/apks
+      - run: command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg > /dev/null; }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # (as device-shots.yml: one panel big enough for every size; swangle, not swiftshader)
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 70
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          disk-size: 6G
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -skin 1856x2800
+          disable-animations: false
+          script: python3 -B .github/next-compare/drive.py /tmp/apks/old.apk /tmp/apks/next.apk /tmp/cmp ${{ matrix.profile }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.profile }}
+          path: /tmp/cmp
+          retention-days: 5
+  publish:
+    needs: drive
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shots-*
+          path: /tmp/cmp
+          merge-multiple: true
+      - run: command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg > /dev/null; }
+      - run: python3 -m pip install -q pillow && python3 -B .github/next-compare/compose.py /tmp/cmp /tmp/pub
+      - run: |
+          SHA=$(git rev-parse --short=8 HEAD)
+          echo "$SHA run ${{ github.run_number }} $(date -u +%Y-%m-%dT%H:%M:%SZ)" > /tmp/pub/RUN.txt
+          (cd /tmp/pub && find . -type f | sort > FILES.txt)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout set --no-cone /cmp/RUN.txt
+          for i in 1 2 3 4 5 6; do
+            git fetch -q --depth=1 --filter=blob:none origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD
+            git rm -r -q --cached --sparse --ignore-unmatch cmp > /dev/null
+            rm -rf cmp && mkdir -p cmp && cp -r /tmp/pub/* cmp/
+            git add -f --sparse cmp && git commit -q -m "0.20.0 vs Siren Next comparison for $SHA" && git push -q origin u1-shots && { echo "published to u1-shots cmp/ ($SHA)"; break; }
+            sleep $((i * 5))
+          done
