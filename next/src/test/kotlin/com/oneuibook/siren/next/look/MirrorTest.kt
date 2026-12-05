@@ -89,4 +89,30 @@ class MirrorTest {
         assertEquals("three quarters down too, nearly", lum(back, W / 2, W + (H - W) * 3 / 4), lum(with, W / 2, W + (H - W) * 3 / 4), 30f)
         assertEquals("whole under the cover's edge", 128f, lum(with, W / 2, W + 3), 14f)
     }
+
+    /**
+     * Old drawPlateauLyricsBg (Ally QA 12-06, 와이드 폴드 unfolded: the cover's columns showed down Next's whole card): the
+     * card's ground is the background and, on one column, the mirror, never the cover; where the card lies over the cover
+     * there is the background alone.
+     */
+    @Test fun plateauGroundIsBackgroundAndMirrorWithoutTheCover() {
+        Stage.inline = true; MusicBackgroundEffect.inline = true
+        val cov = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 64) for (x in 0 until 64) cov.setPixel(x, y, if ((x / 8) % 2 == 0) Color.rgb(250, 20, 20) else Color.rgb(20, 20, 250))
+        val sheet = MirrorCanvas.build(cov)
+        val W = 240; val H = 400
+        val pane = android.graphics.RectF(0f, 0f, W.toFloat(), H.toFloat())
+        val art = android.graphics.RectF(0f, 0f, W.toFloat(), W.toFloat())
+        fun shot(draw: (Stage, android.graphics.Canvas) -> Unit) = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).also { draw(Stage {}, android.graphics.Canvas(it)) }
+        val back = shot { st, c -> st.drawBack(c, cov, pane, 1f, dark = false) }
+        val ground = shot { st, c -> st.drawGround(c, cov, sheet, pane, art, 1f, phone = true, dark = false) }
+        val wide = shot { st, c -> st.drawGround(c, cov, sheet, pane, art, 1f, phone = false, dark = false) }
+        // over the cover: the background, not the cover's stripes
+        for (x in listOf(20, 100, 180)) assertEquals("over the cover at $x", back.getPixel(x, W - 30), ground.getPixel(x, W - 30))
+        // under it on one column the mirror is there (it differs from the background alone), on two columns it is not
+        var differs = 0
+        for (x in 4 until W step 8) if (kotlin.math.abs(Color.red(back.getPixel(x, W + 6)) - Color.red(ground.getPixel(x, W + 6))) > 12) differs++
+        assertTrue("mirror under the cover on one column", differs > 4)
+        for (x in listOf(20, 100, 180)) assertEquals("two columns: background alone at $x", back.getPixel(x, W + 6), wide.getPixel(x, W + 6))
+    }
 }

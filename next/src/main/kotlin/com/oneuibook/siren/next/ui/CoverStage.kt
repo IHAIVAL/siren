@@ -66,6 +66,29 @@ fun FlipBed(art: Art?, region: com.oneuibook.siren.next.layout.Box, flip: Float,
 }
 
 /**
+ * The plateau's ground inside the card (look/Stage.drawGround): the player's background and, on one column, the mirror,
+ * as they lie at the card's place; [pane] and [cover] in dp from this canvas' corner.
+ */
+@Composable
+fun StageGround(art: Art?, pane: Box, cover: Box, phone: Boolean, mirror: Float, dark: Boolean, pour: Float = 0f, pourAt: Box? = null,
+                modifier: Modifier = Modifier.fillMaxSize()) {
+    var tick by remember { mutableIntStateOf(0) }
+    val stage = remember { Stage { tick++ } }
+    val paneR = remember { RectF() }
+    val box = remember { RectF() }
+    val pourBox = remember { RectF() }
+    Canvas(modifier) {
+        tick
+        val a = art ?: return@Canvas
+        val d = density
+        paneR.set(pane.l * d, pane.t * d, pane.r * d, pane.b * d)
+        box.set(cover.l * d, cover.t * d, cover.r * d, cover.b * d)
+        val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
+        drawIntoCanvas { stage.drawGround(it.nativeCanvas, a.cover, a.sheet, paneR, box, d, phone, mirror, dark, pour, at) }
+    }
+}
+
+/**
  * The album background alone (look/Stage.drawBack, old drawImmersiveBack) over the whole of [modifier]'s box: the page
  * under a two-column player, so the right half (lyrics, queue) sits on the same background as the left (old: the immersive
  * background spans the whole player, b30 "5대5").

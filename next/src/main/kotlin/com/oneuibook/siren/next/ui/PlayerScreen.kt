@@ -415,8 +415,14 @@ fun PlayerScreen(
                 from,
                 if (auto) s.upNext.firstOrNull()?.let { "${it.title} · ${it.artist}" }.orEmpty() else s.context.name.ifEmpty { shownTrack?.album.orEmpty() },
                 label.copy(name = outName), dark, back = stageBackdrop, backAt = androidx.compose.ui.geometry.Offset(-(lay.strip.l - o.l), -(lay.strip.t - o.t)), wash = s.palette.glow.take(2), count = s.context.count, onTap = { motion.toggleSheet() }, onOutput = actions::output, onPill = { if (swipeUp()) motion.sheetUpOrDown() else motion.toggleSheet() })
-            Plateau(s.copy(track = shownTrack), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, actions, line,
-                dark, lay.formTo, lay.formK, lay.plateauFold)
+            // (old drawPlateauLyricsBg: the card's ground is the player's background and, on one column, the mirror, at the
+            // card's place, never the cover: where the card reaches over the cover it does not show through)
+            val pl = lay.plateau
+            Plateau(s.copy(track = shownTrack), pl.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, actions, line,
+                dark, lay.formTo, lay.formK, lay.plateauFold) {
+                StageGround(shown.art, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
+                    phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t))
+            }
             // ⋮ at the player's top right (old placeMoreTop)
             if (lay.moreAlpha > 0.01f) Box(Modifier.at(lay.more).ciMark("more").menuAnchor("more").graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
                 // (old applyInk: in the light theme ⋮ takes the plateau's dark ink with the card, white on the lyrics;

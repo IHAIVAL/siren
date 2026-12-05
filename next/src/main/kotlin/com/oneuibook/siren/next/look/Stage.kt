@@ -171,6 +171,29 @@ class Stage(private val changed: () -> Unit) {
         c.drawRect(rect, veil)
     }
 
+    /**
+     * The plateau's own ground (old drawPlateauLyricsBg): the album background as the player has it at the card's place
+     * and, on one column ([phone], old fullBleed), the cover's mirror over it; never the cover itself. The card's glow
+     * goes over this, so where the card reaches over the cover (와이드 폴드 unfolded upright, a tablet upright) the cover
+     * does not show through it. Ally QA 12-06: Next's card showed the cover's columns down its whole face.
+     */
+    fun drawGround(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, phone: Boolean,
+                   mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null) {
+        rect.set(pane); art.set(coverRect)
+        this.pour = pour; pourArt.set(pourAt ?: coverRect)
+        this.density = density; this.phone = phone
+        val clip = c.save()
+        c.clipRect(rect)
+        try {
+            back(c, cover, 1f, dark)
+            if (phone && sheet != null && mirrorK > 0.004f) {
+                c.clipOutRect(art)
+                if (mirrorK < 0.999f) { val fl = c.saveLayerAlpha(rect, (255f * mirrorK).roundToInt()); mirrors(c, cover, sheet); c.restoreToCount(fl) }
+                else mirrors(c, cover, sheet)
+            }
+        } finally { c.restoreToCount(clip) }
+    }
+
     /** The background only (old drawImmersiveBack), for the page behind a pane that has no cover of its own. */
     fun drawBack(c: Canvas, cover: Bitmap, pane: RectF, density: Float, k: Float = 1f, dark: Boolean = true) {
         rect.set(pane); this.density = density; this.pour = 0f

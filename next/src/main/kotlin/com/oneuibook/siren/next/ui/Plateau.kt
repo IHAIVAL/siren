@@ -110,6 +110,8 @@ fun Plateau(
     formTo: PlateauRows.Form = form,
     formK: Float = 0f,
     fold: Float = 0f,
+    /** Drawn inside the card under its glow (old drawPlateauLyricsBg: the player's background and mirror at its place). */
+    ground: @Composable () -> Unit = {},
 ) {
     if (box.w <= 1f || box.h <= 1f) return
     // the light theme: the old ink colour for text and buttons, a light face (old Ui.INK, plateauSolid)
@@ -134,6 +136,7 @@ fun Plateau(
         Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("plateau").clip(shape)
             .pointerInput(Unit) { detectTapGestures { } },   // the plateau takes its touches (none reach the cover)
     ) {
+        ground()
         Canvas(Modifier.fillMaxSize()) {
             val t = glowClock.at(now, playing)
             glowFace(corners, t, dark)
