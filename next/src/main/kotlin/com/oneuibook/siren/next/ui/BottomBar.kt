@@ -84,6 +84,8 @@ object Dock {
     const val FOLD_GAP = 6f
     const val ROW_H = 66f
     const val ROW_M = 16f
+    /** The tablet row's music bar: at most this wide (old MINI_MAX). */
+    const val MINI_MAX = 560f
     const val CARD_R = 20f
     const val COLLAPSE_MS = 340
 
@@ -101,9 +103,16 @@ object Dock {
             val tw0 = ((winW - 2f * ROW_M) * 0.09f).coerceIn(76f, 112f)
             val tw = minOf(tw0, maxOf(52f, (w - 2f * ROW_M) / slots))
             val group = slots * tw
-            val lc = if (winW > w + 1f) winW / 4f else w / 2f
+            // (old: the row split as the window is: tabs centred in the left half, the music bar (with a song, not while
+            // the player is beside the pages) centred in the right half, at most 560dp)
+            val half = winW / 2f
+            val beside = winW > w + 1f
+            val lc = if (beside) winW / 4f else lerp(w / 2f, half / 2f, mini)
             val left = maxOf(ROW_M, minOf(lc - group / 2f, w - ROW_M - group))
-            return Geo(LBox(left, bottom - ROW_H, left + group, bottom), null, null, true)
+            val mw = maxOf(0f, minOf(half - 2f * ROW_M, MINI_MAX)) * mini
+            val mc = half + half / 2f
+            val m = if (!beside && mw > 0.5f) LBox(mc - mw / 2f, bottom - ROW_H, mc + mw / 2f, bottom) else null
+            return Geo(LBox(left, bottom - ROW_H, left + group, bottom), null, m, true)
         }
         val top = bottom - TABS_H
         if (w >= ROW_MIN_W) {
