@@ -7,3 +7,4 @@
 7	0.0.1	8e1e6ee	2026-12-05T01:48:03Z	siren-next-0.0.1-b7-8e1e6ee.apk	N3: draw the sheet as one unit with the layout's boxes; record N3
 8	0.0.1	d6ba6f7	2026-12-05T02:07:42Z	siren-next-0.0.1-b8-d6ba6f7.apk	N4: record N4
 9	0.0.1	f57bf2b	2026-12-05T02:12:47Z	siren-next-0.0.1-b9-f57bf2b.apk	N4: the raised block as the old phone's (lyric pill, title with a small transport, bar, times with the quality) on the plateau background
+10	0.0.1	bc177f4	2026-12-05T02:18:18Z	siren-next-0.0.1-b10-bc177f4.apk	N5: synced lyrics from LRCLIB, NetEase, QQ Music and Kugou at once, picked by length, word sync, first-line start, source order; kept on disk
