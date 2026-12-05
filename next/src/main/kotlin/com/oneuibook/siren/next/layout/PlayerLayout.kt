@@ -38,6 +38,9 @@ data class PlayerLayout(
     val plateauFold: Float = 0f,
     /** How much the mirror shows (old: off on the lyrics page; kept beside the lyrics on two columns). */
     val mirror: Float = 1f,
+    /** The phone's lyrics background (old pourCover): the cover page at [pourAt] blurred over the pane, by this much. */
+    val pour: Float = 0f,
+    val pourAt: Box = Box(0f, 0f, 0f, 0f),
     /** The old card the full plateau is ([PlateauRows.Form]), moving to [formTo] by [formK] while a split expands. */
     val form: PlateauRows.Form = PlateauRows.Form(),
     val formTo: PlateauRows.Form = form,
@@ -145,6 +148,7 @@ object Layout {
             plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e),
             plateauFold = lerp(a.plateauFold, b.plateauFold, e),
             mirror = lerp(a.mirror, b.mirror, e),
+            pour = lerp(a.pour, b.pour, e), pourAt = lerp(a.pourAt, b.pourAt, e),
             form = if (e >= 1f) b.form else a.form, formTo = b.form, formK = if (e >= 1f) 0f else e,
             strip = lerp(a.strip, b.strip, e),
             stripAlpha = lerp(a.stripAlpha, b.stripAlpha, e),
@@ -260,6 +264,7 @@ object Layout {
             chips = chips, mini = mini, sheetPanel = sheetPanel,
             header = Box(thumb.r + 12f, thumb.t, pane.r - PANEL_IN, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
             strip = strip, stripAlpha = 1f - l, stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
+            pour = l, pourAt = coverBig,
             more = r.more, moreAlpha = (1f - l) * (1f - s),
         )
     }

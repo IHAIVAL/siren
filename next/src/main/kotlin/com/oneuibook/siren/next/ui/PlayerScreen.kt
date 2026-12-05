@@ -111,7 +111,8 @@ fun PlayerScreen(
             Box(Modifier.fillMaxSize().background(backdrop(s.palette.corners, s.palette.base)))
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = lay.coverAlpha }) {
                 CoverStage(shown.art, lay.cover.offset(-o.l, -o.t), if (o.t <= 0.5f) win.insets.top else 0f,
-                    phone = kind == WindowKind.PHONE, mirror = lay.mirror)
+                    phone = kind == WindowKind.PHONE, mirror = lay.mirror,
+                    pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t))
             }
             for (g in lay.ghosts) when (g.part) {
                 Ghost.Part.COVER -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = g.alpha }) {

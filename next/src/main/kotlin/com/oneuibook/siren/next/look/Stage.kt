@@ -73,8 +73,9 @@ class Stage(private val changed: () -> Unit) {
      * one-column player (the mirror melts over its whole length). [k]: the whole stage's strength; [mirrorK]: the mirrors'.
      */
     fun draw(c: Canvas, cover: Bitmap, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
-             k: Float = 1f, mirrorK: Float = 1f, dark: Boolean = true) {
+             k: Float = 1f, mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null) {
         rect.set(pane); art.set(coverRect)
+        this.pour = pour; pourArt.set(pourAt ?: coverRect)
         this.density = density; this.statusInset = statusInset; this.phone = phone
         val clip = c.save()
         c.clipRect(rect)
@@ -89,7 +90,7 @@ class Stage(private val changed: () -> Unit) {
 
     /** The background only (old drawImmersiveBack), for the page behind a pane that has no cover of its own. */
     fun drawBack(c: Canvas, cover: Bitmap, pane: RectF, density: Float, k: Float = 1f, dark: Boolean = true) {
-        rect.set(pane); this.density = density
+        rect.set(pane); this.density = density; this.pour = 0f
         val clip = c.save()
         c.clipRect(rect)
         try { back(c, cover, k, dark) } finally { c.restoreToCount(clip) }
@@ -104,11 +105,54 @@ class Stage(private val changed: () -> Unit) {
         val s = fxState(cover, dark)
         if (s == null) {
             immBg(c, cover, k)
+            poured(c, cover, k * pour)
             immDark(c, k)
         } else {
             bgFx.drawLayers(c, rect, s, k)
+            poured(c, cover, k * pour)
             bgFx.drawTint(c, rect, null, s, 1f, k)
         }
+    }
+
+    // ---- the poured cover page (old pourCover / drawPouredCover): the phone's lyrics and queue background ----
+    private var pour = 0f
+    private val pourArt = RectF()
+    private var pouredBmp: Bitmap? = null
+    private var pouredFor: Bitmap? = null
+    private var pouredKey = 0
+    private val pouredPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+
+    /**
+     * The phone's cover page (the cover at its resting place [pourArt] and its mirror under it) as a small blurred copy
+     * (96px across, blur width / 22) over the whole pane at [k] × 0.9, under the darkening: the lyrics keep the cover
+     * seen behind them (old drawPouredCover, user 12-02).
+     */
+    private fun poured(c: Canvas, src: Bitmap, k: Float) {
+        if (k <= 0.01f || src.isRecycled || pourArt.width() < 2f || rect.width() < 2f || rect.height() < 2f) return
+        val key = intArrayOf(System.identityHashCode(src), pourArt.left.roundToInt(), pourArt.top.roundToInt(), pourArt.width().roundToInt(),
+            pourArt.height().roundToInt(), rect.width().roundToInt(), rect.height().roundToInt()).contentHashCode()
+        if (pouredBmp == null || pouredFor !== src || pouredKey != key) {
+            val sc = POURED_W / rect.width()
+            val pw = POURED_W
+            val ph = max(2, (rect.height() * sc).roundToInt())
+            val b = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
+            val bc = Canvas(b)
+            val p = Paint(Paint.FILTER_BITMAP_FLAG)
+            val d = RectF((pourArt.left - rect.left) * sc, (pourArt.top - rect.top) * sc, (pourArt.right - rect.left) * sc, (pourArt.bottom - rect.top) * sc)
+            bc.drawBitmap(src, null, d, p)
+            bc.save(); bc.scale(1f, -1f, 0f, d.bottom); bc.drawBitmap(src, null, d, p); bc.restore()
+            val fade = Paint()
+            fade.shader = android.graphics.LinearGradient(0f, d.bottom, 0f, d.bottom + d.height(), 0x00000000, 0xFF000000.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            fade.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT)
+            bc.drawRect(0f, d.bottom, pw.toFloat(), ph.toFloat(), fade)
+            val px = IntArray(pw * ph)
+            b.getPixels(px, 0, pw, 0, 0, pw, ph)
+            Blur.box3(px, pw, ph, max(1, (pw / POURED_BLUR_DIV).roundToInt()))
+            b.setPixels(px, 0, pw, 0, 0, pw, ph)
+            pouredBmp = b; pouredFor = src; pouredKey = key
+        }
+        pouredPaint.alpha = (255f * (k * POURED_A).coerceIn(0f, 1f)).roundToInt()
+        c.drawBitmap(pouredBmp!!, null, rect, pouredPaint)
     }
 
     private fun fxState(cover: Bitmap, dark: Boolean): BackgroundState? {
@@ -432,6 +476,10 @@ class Stage(private val changed: () -> Unit) {
 
     companion object {
         private const val BLACK = 0xFF000000.toInt()
+        /** Old pourCover: the cover is shrunk to this width, blurred by width / div, laid at this alpha. */
+        private const val POURED_W = 96
+        private const val POURED_BLUR_DIV = 22f
+        private const val POURED_A = 0.9f
         /** The mirrors above / below fade out over this share of their room (old MIRROR_FADE_K). */
         const val MIRROR_FADE_K = 0.7f
         /** Build at once on the drawing thread (the unit tests look at a frame right after asking). */
