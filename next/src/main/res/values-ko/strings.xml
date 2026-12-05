@@ -3,16 +3,6 @@
     <!-- side-by-side name until the swap (N14), then "Siren" again -->
     <string name="app_name" translatable="false">Siren Next</string>
     <!-- N2 test screen (DevShell.kt), removed with N8 -->
-    <string name="dev_client_id">Spotify Client ID</string>
-    <string name="dev_save">저장</string>
-    <string name="dev_login">Spotify 로그인</string>
-    <string name="dev_play_liked">좋아요 곡 재생</string>
-    <string name="dev_devices">기기</string>
-    <string name="dev_this_phone">이 휴대폰</string>
-    <string name="dev_nothing">재생 중인 곡 없음</string>
-    <string name="dev_login_failed">로그인 실패: %1$s</string>
-    <string name="dev_session_access">알림 접근 허용 (Spotify 앱 따라가기)</string>
-    <string name="dev_shell_note">확인용 화면 (N2). 플레이어 화면이 생기면 없어집니다.</string>
     <!-- player (N4) -->
     <string name="this_phone">이 휴대폰</string>
     <string name="a11y_play">재생</string>
@@ -34,5 +24,7 @@
     <string name="output_no_devices">다른 기기가 없어요. 먼저 기기에서 Spotify를 열어 주세요.</string>
     <string name="output_limit">Spotify 요청 한도에 걸려 지금은 기기 목록을 못 불러와요.</string>
     <string name="lyrics_queue">이어서 재생</string>
-    <string name="dev_open_player">플레이어 열기</string>
+    <string name="lyrics_start_now">지금 시작</string>
+    <string name="lyrics_start_here">가사 여기서 시작</string>
+    <string name="lyrics_offset_reset">싱크 되돌리기</string>
 </resources>

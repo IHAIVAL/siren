@@ -3,16 +3,6 @@
     <!-- side-by-side name until the swap (N14), then "Siren" again -->
     <string name="app_name" translatable="false">Siren Next</string>
     <!-- N2 test screen (DevShell.kt), removed with N8 -->
-    <string name="dev_client_id">Spotify Client ID</string>
-    <string name="dev_save">保存</string>
-    <string name="dev_login">Spotifyにログイン</string>
-    <string name="dev_play_liked">お気に入りを再生</string>
-    <string name="dev_devices">デバイス</string>
-    <string name="dev_this_phone">このスマートフォン</string>
-    <string name="dev_nothing">再生中の曲はありません</string>
-    <string name="dev_login_failed">ログイン失敗: %1$s</string>
-    <string name="dev_session_access">通知へのアクセスを許可（Spotify アプリに追従）</string>
-    <string name="dev_shell_note">確認用の画面 (N2)。プレーヤー画面ができると消えます。</string>
     <!-- player (N4) -->
     <string name="this_phone">このスマートフォン</string>
     <string name="a11y_play">再生</string>
@@ -34,5 +24,7 @@
     <string name="output_no_devices">ほかのデバイスがありません。先にデバイスで Spotify を開いてください。</string>
     <string name="output_limit">Spotify のリクエスト上限のため、今はデバイス一覧を読み込めません。</string>
     <string name="lyrics_queue">次に再生</string>
-    <string name="dev_open_player">プレーヤーを開く</string>
+    <string name="lyrics_start_now">今すぐ開始</string>
+    <string name="lyrics_start_here">ここから歌詞を開始</string>
+    <string name="lyrics_offset_reset">タイミングを戻す</string>
 </resources>

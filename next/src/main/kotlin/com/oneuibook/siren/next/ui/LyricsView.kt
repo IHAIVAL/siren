@@ -68,6 +68,9 @@ import kotlin.math.sin
  * on springs at a damping ratio of 0.9 (the old page's 18 at stiffness 100), a little behind one another.
  */
 data class LyricsStyle(val lineSp: Float = 26f, val captionSp: Float = 17f, val gapDp: Float = 22f, val captionGapDp: Float = 4f) {
+    /** The same look [k] times larger (Settings > Lyrics > size, Aa). */
+    fun scaled(k: Float) = LyricsStyle(lineSp * k, captionSp * k, gapDp * k, captionGapDp * k)
+
     companion object {
         val DEFAULT = LyricsStyle()
         const val DIM = 0.32f

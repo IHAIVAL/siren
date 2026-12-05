@@ -116,7 +116,7 @@ fun PlayerScreen(
                 Ghost.Part.COVER -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = g.alpha }) {
                     CoverSheet(shown.art, g.box.offset(-o.l, -o.t), Layout.sheetOf(g.box).offset(-o.l, -o.t), coverOnly = true)
                 }
-                Ghost.Part.CHIPS -> Chips(Modifier.at(g.box).graphicsLayer { alpha = g.alpha }, words?.hasPron == true, s.singOn, motion, app, host)
+                Ghost.Part.CHIPS -> Chips(Modifier.at(g.box).graphicsLayer { alpha = g.alpha }, words?.hasPron == true, s.singOn, false, {}, motion, app) {}
             }
             // a vertical drag on the player: down closes it (phone), up raises the queue; with the queue up, down lowers it
             Box(
@@ -147,18 +147,35 @@ fun PlayerScreen(
                     }
                 },
             )
+            // the lyrics' own clock: the song's position less the user's shift (Aa > 가사 여기서 시작, 지금 시작)
+            val off = s.track?.id?.let { app.lyricOffsets[it] } ?: 0L
+            val lpos = { pos() - off }
+            val version by app.browse.lyrics.version.collectAsState()
+            val style = remember(version) { LyricsStyle.DEFAULT.scaled(app.browse.lyrics.scale()) }
             if (words != null) {
                 val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
                 val page = remember(words, s.singOn) { LyricsTimeline.shown(words, s.singOn, preview = false) }
                 if (lay.preview.h > 1f && lay.lyricsAlpha < 1f)
-                    LyricsPreview(pre, pos, Modifier.at(lay.preview).graphicsLayer { alpha = (1f - lay.lyricsAlpha) * (1f - motion.progress.sheet) }.clickable { motion.toggleLyrics() })
+                    LyricsPreview(pre, lpos, Modifier.at(lay.preview).graphicsLayer { alpha = (1f - lay.lyricsAlpha) * (1f - motion.progress.sheet) }.clickable { motion.toggleLyrics() }, style)
                 if (lay.lyricsAlpha > 0f && lay.lyrics.h > 1f)
-                    LyricsPage(page, pos, { app.spotify.seek(it) }, Modifier.at(lay.lyrics).graphicsLayer { alpha = lay.lyricsAlpha }, anchor = (lay.lyrics.h * 0.3f).dp)
+                    LyricsPage(page, lpos, { app.spotify.seek(it + off) }, Modifier.at(lay.lyrics).graphicsLayer { alpha = lay.lyricsAlpha }, anchor = (lay.lyrics.h * 0.3f).dp, style = style)
+            }
+            var menu by remember { mutableStateOf(false) }
+            val startHere = {
+                val t = s.track; val w = words
+                if (t != null && w != null) w.lines.firstOrNull { !it.credit && it.startMs > 0 }?.let { app.lyricOffsets[t.id] = pos() - it.startMs }
             }
             if (lay.headerAlpha > 0f) Header(Modifier.at(lay.header).graphicsLayer { alpha = lay.headerAlpha }, s.track?.title.orEmpty(), s.track?.artist.orEmpty(), actions) { motion.toggleLyrics() }
-            if (lay.chipsAlpha > 0f) Chips(Modifier.at(lay.chips).graphicsLayer { alpha = lay.chipsAlpha }, words?.hasPron == true, s.singOn, motion, app, host)
+            if (lay.chipsAlpha > 0f) {
+                // "지금 시작" only when the lyrics' recording and the song differ by more than 4.5 s (old rule)
+                val dur = s.track?.durationMs ?: 0L
+                val nowChip = words != null && words.synced && words.srcDurationMs > 0 && dur > 0 && kotlin.math.abs(words.srcDurationMs - dur) > START_NOW_MS && off == 0L
+                Chips(Modifier.at(lay.chips).graphicsLayer { alpha = lay.chipsAlpha }, words?.hasPron == true, s.singOn, nowChip, startHere, motion, app) { menu = !menu }
+            }
+            if (menu && lay.chipsAlpha > 0.5f) LyricsMenu(Modifier.at(lay.chips.offset(0f, -LyricsMenuH)).padding(bottom = 6.dp), app, words?.synced == true, off != 0L,
+                onStartHere = { startHere(); menu = false }, onReset = { s.track?.let { app.lyricOffsets.remove(it.id) }; menu = false })
             if (motion.progress.sheet > 0f) Queue(Modifier.at(lay.sheetPanel), s.upNext.map { it.title to it.artist })
-            val line = words?.let { w -> w.lines.getOrNull(w.lineAt(pos()))?.text }
+            val line = words?.let { w -> w.lines.getOrNull(w.lineAt(lpos()))?.text }
             Plateau(s.copy(track = shown.track ?: s.track), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet, lay.plateauShort, label, actions, line)
         }
         lay.handle?.let { h ->
@@ -192,13 +209,37 @@ private fun Header(m: Modifier, title: String, artist: String, actions: PlateauA
     }
 }
 
-/** queue · Aa · Sing above the compact plateau (Sing only on a song with a pronunciation line). */
+/** queue · (지금 시작) · Aa · Sing above the compact plateau (Sing only on a song with a pronunciation line). */
 @Composable
-private fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, motion: PlayerMotion, app: SirenApp, host: PlayerHost) {
+private fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, startNow: Boolean, onStartNow: () -> Unit, motion: PlayerMotion, app: SirenApp, onAa: () -> Unit) {
     Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Chip(stringResource(R.string.lyrics_queue), false) { motion.toggleSheet() }
-        Chip("Aa", false) { host.lyricsMenu() }
+        if (startNow) Chip(stringResource(R.string.lyrics_start_now), false, onStartNow)
+        Chip("Aa", false, onAa)
         if (hasPron) Chip("Sing", singOn) { app.toggleSing() }
+    }
+}
+
+private const val START_NOW_MS = 4500L
+private const val LyricsMenuH = 112f
+
+/** Aa: the lyrics' size (Settings > Lyrics, the same value), "가사 여기서 시작" for synced lyrics, and undoing a shift. */
+@Composable
+private fun LyricsMenu(m: Modifier, app: SirenApp, synced: Boolean, shifted: Boolean, onStartHere: () -> Unit, onReset: () -> Unit) {
+    val lp = app.browse.lyrics
+    val version by lp.version.collectAsState()
+    val scale = remember(version) { lp.scale() }
+    Column(m.background(Color(0xF0202024), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BasicText(stringResource(R.string.lyrics_size), style = TextStyle(color = Color.White, fontSize = 14.sp))
+            Chip("A−", false) { lp.setScale(scale - 0.05f) }
+            BasicText("${(scale * 100).toInt()}%", style = TextStyle(color = Color.White, fontSize = 14.sp))
+            Chip("A+", false) { lp.setScale(scale + 0.05f) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (synced) Chip(stringResource(R.string.lyrics_start_here), false, onStartHere)
+            if (shifted) Chip(stringResource(R.string.lyrics_offset_reset), false, onReset)
+        }
     }
 }
 
