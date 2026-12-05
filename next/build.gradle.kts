@@ -26,7 +26,7 @@ android {
         // own package so it installs next to Siren (user 12-05 "Siren Next"); N14 moves it to io.github.ihaival.siren
         applicationId = "io.github.ihaival.siren.next"
         minSdk = 31
-        targetSdk = 35
+        targetSdk = 37
         versionCode = (findProperty("sirenVersionCode") as String?)?.toInt() ?: 1
         // next/VERSION (CI passes it with the run number as versionCode)
         versionName = (findProperty("sirenVersionName") as String?) ?: rootProject.file("next/VERSION").readText().trim()
@@ -73,7 +73,7 @@ android {
 
 dependencies {
     // Compose: the BOM app/ and demos/foldable build with (Google Maven, 2026-12-01). No Material.
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")

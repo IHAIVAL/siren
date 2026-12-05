@@ -1192,7 +1192,7 @@ object LyricsVideoOcr {
         f.isFile && System.currentTimeMillis() - f.lastModified() < MISS_TTL_MS
     }
 
-    private fun miss(c: Context, id: String) = synchronized(missLock) {
+    private fun miss(c: Context, id: String): Unit = synchronized(missLock) {
         val d = cacheDir(c) ?: return
         d.mkdirs()
         try { File(d, safe(id) + ".miss").writeText("") } catch (_: Exception) {}
