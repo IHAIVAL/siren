@@ -20,3 +20,4 @@
 23	0.0.1	be08601	2026-12-05T06:21:58Z	siren-next-0.0.1-b23-be08601.apk	N8: ask /me/player just after the shown song's end, at most every 90 s (none while in-app plays)
 25	0.0.2	23823bb	2026-12-05T06:24:36Z	siren-next-0.0.2-b25-23823bb.apk	N8: tablet row shows the music bar in the right half (old Dock tablet row)
 26	0.0.3	3683e53	2026-12-05T07:18:21Z	siren-next-0.0.3-b26-3683e53.apk	N8: bottom bar takes touches only on its own band at the foot (b25: all page taps and scrolls were dead)
+27	0.0.3	127a53e	2026-12-05T07:56:56Z	siren-next-0.0.3-b27-127a53e.apk	N8: behaviour checklist (217 checks, 4 devices) and progress notes for b25 → 0.0.3
