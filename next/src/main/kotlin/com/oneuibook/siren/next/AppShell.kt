@@ -157,7 +157,12 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
         app.spotify.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
     override fun playUris(uris: List<String>, index: Int) = app.spotify.playUris(uris, index)
     override fun openPlayer() = open()
-    override fun login() { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.auth.authorizeUrl()))) }
+    // (user b19 item 1: "Spotify 연결" on Home closed the app: with no Client ID yet authorizeUrl threw. As the old
+    // Pages.connect: without one, the account page where it is entered; and a browser that is missing never crashes it)
+    override fun login() {
+        if (!app.auth.configured) { app.browse.open(com.oneuibook.siren.next.browse.Route.Settings("account")); return }
+        runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.auth.authorizeUrl()))) }
+    }
     override fun checkUpdate() = Updater.check { r, _ -> Updater.known = r; r?.let { activity.runOnUiThread { com.oneuibook.siren.next.settings.offer(activity, it) } } }
     override fun updateKnown(): Boolean = Updater.known != null
     override fun loggedOut() { app.store.update { PlayerState() } }
