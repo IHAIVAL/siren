@@ -30,6 +30,18 @@ interface BrowseActions {
     /** The account popup's tiles. */
     fun sleepTimer() {}
     fun checkUpdate() {}
+    /** The sleep timer's time left while it runs ("12:30"), shown on its tile in the accent; null when off. */
+    fun sleepStatus(): String? = null
+    /** A newer version is known: a dot on the update tile. */
+    fun updateKnown(): Boolean = false
+    /** Sign-in for a source other than Spotify (N11, N12). */
+    fun signIn(source: Source) {}
+    /** Spotify was signed out in Settings: the shell lets go of what was playing. */
+    fun loggedOut() {}
+    /** Settings > Lyrics changed ([com.oneuibook.siren.next.settings.LyricsPrefs]); [clearCache]: drop the kept lyrics too. */
+    fun lyricsChanged(clearCache: Boolean) {}
+    /** A settings backup was read in: the shell reads its settings again (the page recreates the activity after this). */
+    fun settingsRestored() {}
 }
 
 /** The signed-in user's profile (avatar, name), per source. */
@@ -42,11 +54,14 @@ sealed interface Route {
     /** A list of songs or entities: liked, top:short_term, saved albums… */
     data class Listing(val title: String, val kind: String) : Route
     data class Settings(val page: String) : Route
+    /** The recap; [local]: on its local side (the plays not from Spotify). */
+    data class Recap(val local: Boolean) : Route
     /** An artist's releases in full, with the discography chip picked ([filter]). */
     data class Releases(val all: List<BrowseItem>, val filter: Int) : Route
 }
 
-enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH }
+/** A page tab: the fixed ones and the places the bottom bar can hold ([NavTabs]). */
+enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH, SONGS, PLAYLISTS, ALBUMS, ARTISTS, RECAP, SETTINGS }
 
 /**
  * The browse side's state (one per app): its Spotify reads, the liked songs, the profile, the chosen source, and each
@@ -57,7 +72,30 @@ class BrowseModel(
     val prefs: SharedPreferences,
     val loggedIn: () -> Boolean,
     private val io: Executor,
+    /** Spotify's sign-in, for Settings > Spotify account (null: that page shows only the sign-in button). */
+    val auth: com.oneuibook.siren.next.spotify.SpotifyAuth? = null,
+    /** The network the scrobbler uses (tests answer from fixtures). */
+    scrobbleHttp: com.oneuibook.siren.next.spotify.Http = com.oneuibook.siren.next.spotify.UrlHttp,
 ) {
+    /** Last.fm / ListenBrainz (Settings > Playback > Scrobble); the player calls [com.oneuibook.siren.next.scrobble.Scrobbler.onState]. */
+    val scrobbler = com.oneuibook.siren.next.scrobble.Scrobbler(prefs, scrobbleHttp, io)
+    /** Theme and accent (Settings > Appearance); the shell reads them too. */
+    val app = com.oneuibook.siren.next.settings.AppPrefs(prefs)
+    /** Settings > Lyrics, read by the player's lyrics code too. */
+    val lyrics = com.oneuibook.siren.next.settings.LyricsPrefs(prefs) { java.util.Locale.getDefault().language == "ko" }
+    /** The playing cover's colour for the "album" accent (0: none yet); the shell sets it. */
+    var coverAccent by mutableStateOf(0)
+
+    /** Settings > Spotify account > sign out: the sign-in, the kept answers and the profile go. */
+    fun logout(a: BrowseActions) {
+        auth?.logout()
+        io.execute { spotify.forget("/") }
+        _profile.value = null
+        liked.forget()
+        a.loggedOut()
+        refresh++
+    }
+
     val liked = LikedSongs(spotify, io)
     val homePrefs = HomePrefs(prefs)
     val search = SearchState(prefs)
@@ -69,8 +107,30 @@ class BrowseModel(
     private val _profile = MutableStateFlow<Profile?>(null)
     val profile: StateFlow<Profile?> = _profile
 
-    /** The source chosen in the account popup's toggle (Spotify until the others arrive in N11). */
-    var source by mutableStateOf(Source.SPOTIFY)
+    /** The source chosen in the account popup's toggle; kept across starts. */
+    var source by mutableStateOf(Source.ofPrefix(prefs.getString("source", "") ?: "") ?: Source.SPOTIFY)
+        private set
+
+    fun pickSource(s: Source) {
+        if (s == source) return
+        source = s
+        prefs.edit().putString("source", s.prefix).apply()
+        if (s != Source.LOCAL) prefs.edit().putString(NavTabs.PREF_LAST_STREAM, s.prefix).apply()
+    }
+
+    val nav = NavTabs(prefs)
+
+    /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
+    fun go(kind: String) {
+        if (kind == NavTabs.SOURCE) { pickSource(nav.nextSource(source)); return }
+        NavTabs.tabOf(kind)?.let { select(it) }
+    }
+
+    /** The profile the account card and the home avatar show for [s] (only Spotify's until the other sources arrive). */
+    fun profileFor(s: Source): Profile? = if (s == Source.SPOTIFY) profile.value else null
+
+    /** The account popup's sources, in the toggle's order (user 12-05: 내 기기 음악 / Spotify / Apple Music / YouTube Music). */
+    val sources = listOf(Source.LOCAL, Source.SPOTIFY, Source.APPLE, Source.YTM)
 
     var tab by mutableStateOf(Tab.HOME)
     /** Bumped by pull to refresh: the pages load again from Spotify. */

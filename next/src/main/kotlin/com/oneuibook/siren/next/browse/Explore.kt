@@ -122,7 +122,7 @@ fun ExplorePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
     val profile by m.profile.collectAsState()
     val liked by m.liked.ids.collectAsState()
     var salt by rememberSaveable { mutableIntStateOf(0) }
-    PageFrame(stringResource(R.string.tab_explore), padding, avatar = { Avatar(profile, m.source) { m.accountOpen = true } }) {
+    PageFrame(stringResource(R.string.tab_explore), padding, avatar = { AccountButton(m) }) {
         if (!m.loggedIn()) {
             item { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login) }
             return@PageFrame

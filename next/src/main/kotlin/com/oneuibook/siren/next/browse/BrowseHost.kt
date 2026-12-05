@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.res.stringResource
+import com.oneuibook.siren.next.R
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -40,8 +44,11 @@ fun BrowseHost(
 ) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { if (Images.dir == null) Images.dir = File(ctx.cacheDir, "browse_img") }
-    val dark = isSystemInDarkTheme()
-    val look = if (accent != null) Look(dark, accent) else Look(dark)
+    val theme by m.app.theme.collectAsState()
+    val accentKey by m.app.accentKey.collectAsState()
+    val rgb by m.app.rgb.collectAsState()
+    val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
+    val look = Look(dark, accent ?: m.app.accent(ctx, dark, accentKey, m.coverAccent).also { rgb.hashCode() })
     val holder = rememberSaveableStateHolder()
     val wash = rememberWash(if (m.prefs.getBoolean(AlbumWash.PREF, true)) cover else emptyList(), dark)
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
@@ -76,9 +83,16 @@ fun BrowseHost(
                         Tab.EXPLORE -> ExplorePage(m, a, padding, m.refresh)
                         Tab.LIBRARY -> LibraryPage(m, a, padding, m.refresh)
                         Tab.SEARCH -> SearchPage(m, a, padding)
+                        Tab.SONGS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_liked), "liked"), padding, root = true)
+                        Tab.PLAYLISTS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_playlists), "playlists"), padding, root = true)
+                        Tab.ALBUMS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_albums), "albums"), padding, root = true)
+                        Tab.ARTISTS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_artists), "artists"), padding, root = true)
+                        Tab.RECAP -> RecapPage(m, a, Route.Recap(m.source != com.oneuibook.siren.next.state.Source.SPOTIFY), padding, root = true)
+                        Tab.SETTINGS -> com.oneuibook.siren.next.settings.SettingsPage(m, a, "main", padding, root = true)
                     } else Page(m, a, route, padding)
                 } }
             }
+            AccountPopup(m, a)
             ItemSheets(m, a)
         }
     }
@@ -91,6 +105,7 @@ private fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingVal
         is Route.Artist -> ArtistPage(m, a, r.item, padding)
         is Route.Listing -> ListingPage(m, a, r, padding)
         is Route.Releases -> ReleasesPage(m, a, r, padding)
-        is Route.Settings -> {}
+        is Route.Recap -> RecapPage(m, a, r, padding)
+        is Route.Settings -> com.oneuibook.siren.next.settings.SettingsPage(m, a, r.page, padding)
     }
 }

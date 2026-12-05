@@ -3922,3 +3922,20 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 큐 대체(`ContextQueue.after`): Spotify 큐를 못 물을 때 재생 중인 앨범·재생목록에서 지금 곡 다음 곡들(최대 35).
 - 테스트 22개(데이터 15, 곡 메뉴 6, 페이지 그림 1 — 그림 `next/build/outputs/ui-screens/n9_*.png`). Robolectric에서 Compose 효과는 첫 액티비티에서만 돌아서 페이지 그림은 한 테스트에서 차례로 찍음.
 - 아직: 헤더의 진짜 블러(지금은 옛 비블러 대체 그라데이션), 넓은 창 아티스트 두 칸 배치, 웹 플레이어 대체 경로(SpotifyOpen), 보관함의 Recap·공유 재생목록 행, 여러 출처 재생목록(N11).
+
+### N10 계정·설정·하단 탭 (병렬 스레드, 브랜치 `claude/project-thread-1izdvq`)
+- 계정 팝업(`browse/Account.kt`): 계정 버튼에서 커지며 열림(옛 GlassMenu 팝오버 자리·크기 296dp). 맨 위 버즈식 소스 토글(내 기기 음악 / Spotify / Apple Music / YouTube Music, 네 개라 이름은 두 줄까지), 그 아래 **프로필 카드 한 장 = 고른 소스**(토글을 바꾸면 바뀌고, 좌우로 밀어도 소스가 바뀜, 펼쳐지지 않음), 맨 아래 슬립 타이머 | 업데이트 확인(새 버전이면 점) | 설정 타일. 로그아웃·기기 전환 없음. 분할 화면에서도 둘러보기 칸 안. 고른 소스는 저장(`source`), 홈 아바타는 고른 소스의 사진 + 배지.
+- Wrapped: 12월~1월 7일에 홈 제목 줄(홈과 계정 버튼 사이)에 알약, 누르면 Spotify 앱의 Wrapped(옛 Wrapped.pill 그대로).
+- 하단 탭 모델(`browse/NavTabs.kt`): 최대 4개, 순서 바꾸기, 빼기(마지막 하나는 남김), 초기화, 소스 전환 버튼(내 기기 음악 ↔ 마지막 스트리밍 소스), 스크롤 때 접기, 검색 왼쪽/오른쪽. 곡·플레이리스트·앨범·아티스트·설정도 탭이 됨. 바는 셸이 `model.nav.places`로 그리고 탭은 `model.go(kind)`. 공유 재생목록(N11)과 Recap 탭은 아직 목록에 안 보임.
+- 설정(`settings/`): 옛 One UI 모양 그대로. Spotify 계정(이름·요금제, 다시 연결, 로그아웃, Client ID 바꾸기, Redirect URI 복사, 대시보드), 일반(언어: 안드로이드 13+ 앱별 언어), 화면(테마, 강조색 10가지 — 맞춤 RGB·앨범 색 포함, 앨범 색 배경 켜고 끄기), 하단바, 콘텐츠(홈 줄 켜고 끄기·순서), 재생(폰 이퀄라이저 — 없으면 숨김, Spotify 앱 열기), 저장공간(그림 캐시), 정보(버전, 업데이트 확인, 자동 확인). 테마·강조색은 `model.app`(셸도 같이 읽음).
+- 업데이트(`settings/Updater.kt`): GitHub 릴리스 중 `next-v<버전>` 태그만(옛 앱 릴리스는 제외), 이 저장소 릴리스 HTTPS 주소만, 받은 APK의 패키지명·서명 인증서가 이 앱과 같아야 설치 화면으로 넘김(보안 규칙 그대로). 매니페스트에 `REQUEST_INSTALL_PACKAGES`와 이퀄라이저 `<queries>`가 필요(셸 쪽 파일이라 플레이어 스레드에 요청).
+- 테스트 31개(설정 7 추가: 하단 탭 규칙·저장, 소스 전환, 테마·강조색, 버전 비교, 릴리스 고르기, 신뢰 주소). 그림 `n9_account/settings/appearance/navbar.png`.
+- 아직: Recap 페이지, 하단바 "컨트롤 올리기" 슬라이더(바가 셸 쪽), 가사 설정 페이지(가사 기능 쪽과 함께), Last.fm 등 스크로블, 설정 백업, 피드백·자가 점검 페이지.
+
+### N10 남은 것 (리캡, 가사 설정, 스크로블, 백업) — 병렬 스레드
+- 리캡(`browse/RecapStore.kt`, `browse/Recap.kt`): 앱이 직접 세는 재생 기록(곡×월, 곡이 재생을 시작할 때 한 번, 모든 소스; `filesDir/recap_v1.json`, 600칸 넘으면 최근 500). 페이지 = 옛 RecapPage: Spotify / 로컬 리캡 전환, 기간 칩(4주·6개월·전체 / 이번 달·올해·전체), 요약 카드, 순위 아티스트, 많이 들은 곡, (로컬) 앨범 레일, (Spotify) Spotify 결산 재생목록. 홈 제목 줄 = Wrapped 시즌엔 Wrapped 알약, 아니면 리캡 알약(설정 > 콘텐츠의 "홈 화면에 리캡 표시"). 보관함 맨 위 줄, 하단 탭에도 넣을 수 있음. 곡 정보 패널용 `RecapStore.statsFor`(옛 SongStats) 포함. **플레이어가 할 일**: 재생 상태마다 `RecapStore.onState(ctx, track, playing)`.
+- 가사 설정(`settings/LyricsPrefs.kt`, `settings/LyricsSettings.kt`): 온라인 가사, 한국어 번역 줄, 가사 크기(80–150%, 5%), 싱크 묶음(NetEase·LRCLIB·QQ·Kugou)과 채우기 묶음(웹 검색·나무위키·벅스·YouTube·Genius)을 각각 손잡이로 끌어 순서 + 스위치(한국어 웹 소스는 한국어 앱에서만 기본 켬), 가사 캐시 비우기. **플레이어가 할 일**: `model.lyrics.asked(sync)` 순서대로 묻기, `version`이 바뀌면 다시 찾기, `BrowseActions.lyricsChanged(clearCache)` 구현, 가사 크기 `scale()` 반영. 빠진 것: 옛 "발음 표시"(Sing이 대신, 12-05 결정), 기계 번역 엔진·키(새 앱에 번역기가 아직 없음), 동영상 OCR 스위치(N13).
+- 스크로블(`scrobble/Scrobbler.kt`, `settings/ScrobbleSettings.kt`): Last.fm·ListenBrainz, 사용자 본인 키를 SecureVault에(비밀번호는 한 번만 쓰고 저장 안 함), 절반 또는 4분 규칙, 지금 재생 중 알림, Spotify 곡은 설정을 켰을 때만, 못 보낸 기록은 쌓았다가 다시 보냄, 두 HTTPS 호스트만. 설정 > 재생 > 스크로블(연결 양식은 그 자리에서 펼침). **플레이어가 할 일**: 재생 상태마다 `model.scrobbler.onState(track, playing)`.
+- 백업(`settings/SettingsBackup.kt`, `settings/BackupSettings.kt`): 설정을 파일로 저장/불러오기(로그인·키·암호화 값·비밀 같은 이름은 안 넣고 안 받음, 합치기), "가사도 함께 저장"이면 `cacheDir/lyrics`의 SHA-1 이름 JSON만. 설정 > 저장공간 > 백업. 불러온 뒤 `BrowseActions.settingsRestored()` 후 액티비티 재생성. **플레이어가 할 일**: `settingsRestored`에서 설정을 다시 읽기(모델 다시 만들기), 가사 폴더 이름이 바뀌면 `LYRICS_DIR`도.
+- 테스트: 브라우즈 39 + 스크로블 5 + 백업 4 = 48개 통과. 그림 `n9_recap`, `n9_recap_local`, `n9_lyrics_settings`, `n9_scrobble`, `n9_storage`. (Robolectric에서 비동기 로딩은 첫 페이지만 제때 끝나서 리캡을 맨 먼저 찍음.)
+- 아직: 하단바 "컨트롤 올리기" 슬라이더(셸 쪽), 피드백·자가 점검 페이지.

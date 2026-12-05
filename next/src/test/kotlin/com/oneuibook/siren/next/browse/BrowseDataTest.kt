@@ -100,6 +100,25 @@ class BrowseDataTest {
         assertEquals(null, ContextQueue.after(f.spotify, "spotify:user:me:collection", "t1"))
     }
 
+    @Test fun chosenSourceIsKeptAndOnlySpotifyHasAProfileYet() {
+        val f = Fixtures("src")
+        assertEquals(com.oneuibook.siren.next.state.Source.SPOTIFY, f.model.source)
+        f.model.pickSource(com.oneuibook.siren.next.state.Source.APPLE)
+        val again = BrowseModel(f.spotify, f.prefs, { true }, f.now)
+        assertEquals(com.oneuibook.siren.next.state.Source.APPLE, again.source)
+        assertEquals(null, again.profileFor(com.oneuibook.siren.next.state.Source.APPLE))
+        assertEquals(listOf("local", "spotify", "apple", "ytm"), again.sources.map { it.prefix })
+    }
+
+    @Test fun wrappedSeasonIsDecemberAndTheFirstWeekOfJanuary() {
+        fun day(y: Int, m: Int, d: Int) = java.util.Calendar.getInstance().apply { set(y, m, d) }
+        assertTrue(Wrapped.inSeason(day(2026, java.util.Calendar.DECEMBER, 1)))
+        assertTrue(Wrapped.inSeason(day(2027, java.util.Calendar.JANUARY, 7)))
+        assertFalse(Wrapped.inSeason(day(2027, java.util.Calendar.JANUARY, 8)))
+        assertFalse(Wrapped.inSeason(day(2026, java.util.Calendar.NOVEMBER, 30)))
+        assertEquals(2026, Wrapped.year(day(2027, java.util.Calendar.JANUARY, 3)))
+    }
+
     @Test fun aLikeDropsTheKeptLikedSongs() {
         val f = Fixtures("cache4")
         f.ok("/me/tracks?limit=50", Fixtures.saved(Fixtures.track("t1", "A", "B")))

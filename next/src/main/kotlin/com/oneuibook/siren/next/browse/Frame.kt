@@ -72,6 +72,8 @@ fun PageFrame(
     fullBleed: Boolean = false,
     /** Pull down at the top to load again (old Page.onPullRefresh: home). */
     onRefresh: (() -> Unit)? = null,
+    /** In the big title's row, 12dp after the title (home's Wrapped pill); fades with the title. */
+    titleExtra: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val look = LocalLook.current
@@ -96,8 +98,10 @@ fun PageFrame(
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
             contentPadding = PaddingValues(top = if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp, bottom = padding.calculateBottomPadding() + 24.dp)) {
             if (root) item(key = "bigTitle") {
-                Box(Modifier.fillMaxWidth().height(46.dp).padding(start = 24.dp, end = 84.dp), contentAlignment = Alignment.CenterStart) {
-                    BasicText(title, style = Type.bigTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth().height(46.dp).padding(start = 24.dp, end = 84.dp).graphicsLayer { alpha = 1f - titleA },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(title, Modifier.weight(1f, fill = false), style = Type.bigTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (titleExtra != null) Box(Modifier.padding(start = 12.dp)) { titleExtra() }
                 }
                 Spacer(Modifier.height(10.dp))
             }

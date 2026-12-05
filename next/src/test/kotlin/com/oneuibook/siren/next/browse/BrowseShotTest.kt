@@ -43,8 +43,18 @@ class BrowseShotTest {
     @Before fun setUp() {
         f = Fixtures("browse_shot")
         f.library()
+        Wrapped.today = { java.util.Calendar.getInstance().apply { set(2026, java.util.Calendar.DECEMBER, 5) } }
         Images.fetch = Fixtures::fakeImage
         Images.dir = null
+        // the recap: all-time artists, Spotify's own recap playlist, and plays this app counted
+        f.answers["/me/top/artists?limit=15&time_range=long_term"] = f.answers.getValue("/me/top/artists?limit=15&time_range=medium_term")
+        val pls = org.json.JSONObject(f.answers.getValue("/me/playlists?limit=50")().body)
+        pls.getJSONArray("items").put(Fixtures.playlist("rp", "Your Top Songs 2025").put("owner", JSONObject().put("id", "spotify").put("display_name", "Spotify")))
+        f.ok("/me/playlists?limit=50", pls.toString())
+        File(f.ctx.filesDir, RecapStore.FILE).delete(); RecapStore.reset()
+        val songs = listOf("밤의 끝" to "검정치마", "Lemon" to "米津玄師", "Hype Boy" to "NewJeans", "春泥棒" to "ヨルシカ")
+        songs.forEachIndexed { i, (t, ar) -> repeat(8 - i * 2) { RecapStore.record(f.ctx, com.oneuibook.siren.next.state.Track(
+            com.oneuibook.siren.next.state.TrackId.of(com.oneuibook.siren.next.state.Source.LOCAL, "l$i"), t, ar, "Album $ar", 230_000, "https://i.scdn.co/image/al_t${i + 1}")) } }
     }
 
     /**
@@ -58,13 +68,23 @@ class BrowseShotTest {
         val al = Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/al_t1")().body))).first()
         val ar = Items.of(JSONArray().put(JSONObject(f.answers.getValue("/artists/a1")().body))).first()
         val pages = listOf<Triple<String, Float, BrowseModel.() -> Unit>>(
-            Triple("library", 0.08f) { select(Tab.LIBRARY) },
+            // (first: under Robolectric only the first page's own loading finishes in time)
+            Triple("recap", 0.12f) { select(Tab.LIBRARY); open(Route.Recap(false)) },
+            Triple("library", 0.08f) { back() },
             Triple("home", 0.12f) { select(Tab.HOME) },
             Triple("explore", 0.12f) { select(Tab.EXPLORE) },
             Triple("search", 0.12f) { select(Tab.SEARCH) },
             Triple("album", 0.08f) { select(Tab.HOME); open(Route.Detail(al)) },
             Triple("artist", 0.2f) { back(); open(Route.Artist(ar)) },
             Triple("menu", 0.2f) { menu.open(Items.item(Fixtures.track("t1", "Supernova Love", "IVE"))!!) },
+            Triple("account", 0.1f) { menu.close(); back(); accountOpen = true },
+            Triple("settings", 0.1f) { accountOpen = false; open(Route.Settings("main")) },
+            Triple("appearance", 0.1f) { open(Route.Settings("appearance")) },
+            Triple("navbar", 0.1f) { back(); open(Route.Settings("navbar")) },
+            Triple("lyrics_settings", 0.1f) { back(); open(Route.Settings("lyrics")) },
+            Triple("scrobble", 0.1f) { back(); open(Route.Settings("scrobble")) },
+            Triple("storage", 0.1f) { back(); open(Route.Settings("storage")) },
+            Triple("recap_local", 0.12f) { back(); back(); open(Route.Recap(true)) },
         )
         val missing = ArrayList<String>()
         for ((name, least, go) in pages) {
