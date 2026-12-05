@@ -16,6 +16,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -119,11 +121,29 @@ private fun PlayerPreview(app: SirenApp, onOutput: () -> Unit) {
     }
     Box(Modifier.size(w.dp, h.dp).clipToBounds()) {
         com.oneuibook.siren.next.ui.CoverSheet(shown.art, lay.cover, lay.sheet)
+        val found by app.lyrics.lyrics.collectAsState()
+        val words = (s.track?.let { found[it.id] } as? com.oneuibook.siren.next.lyrics.LyricsFor.Found)?.lyrics
+        val pos = { s.playback.positionAt(android.os.SystemClock.elapsedRealtime()) }
+        if (words != null && shown.track?.id == s.track?.id) {
+            val lt = com.oneuibook.siren.next.lyrics.LyricsTimeline
+            val page = remember(words, s.singOn) { lt.shown(words, s.singOn, preview = false) }
+            val pre = remember(words) { lt.shown(words, sing = false, preview = true) }
+            val pv = lay.preview
+            if (pv.h > 1f && lay.lyricsAlpha < 1f) com.oneuibook.siren.next.ui.LyricsPreview(pre, pos,
+                Modifier.offset(pv.l.dp, pv.t.dp).size(pv.w.dp, pv.h.dp).graphicsLayer { alpha = 1f - lay.lyricsAlpha })
+            val lp = lay.lyrics
+            if (lay.lyricsAlpha > 0f && lp.h > 1f) com.oneuibook.siren.next.ui.LyricsPage(page, pos, { app.spotify.seek(it) },
+                Modifier.offset(lp.l.dp, lp.t.dp).size(lp.w.dp, lp.h.dp).graphicsLayer { alpha = lay.lyricsAlpha }, anchor = (lp.h * 0.3f).dp)
+        }
         com.oneuibook.siren.next.ui.Plateau(s.copy(track = shown.track ?: s.track), lay.plateau, lay.plateauCompact, sh, lay.plateauShort, label, actions)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Chip(if (lyrics) "−lyrics" else "+lyrics") { lyrics = !lyrics }
         Chip(if (sheet) "−sheet" else "+sheet") { sheet = !sheet }
         Chip(stringResource(R.string.output_title), onOutput)
+        // Sing only on a song whose lyrics have a pronunciation line
+        val found by app.lyrics.lyrics.collectAsState()
+        val hasPron = (s.track?.let { found[it.id] } as? com.oneuibook.siren.next.lyrics.LyricsFor.Found)?.lyrics?.hasPron == true
+        if (hasPron) Chip(if (s.singOn) "Sing ✓" else "Sing") { app.toggleSing() }
     }
 }

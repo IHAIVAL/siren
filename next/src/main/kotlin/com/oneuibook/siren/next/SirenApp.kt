@@ -32,6 +32,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.lyrics.LyricsHttp
+import com.oneuibook.siren.next.lyrics.LyricsStore
+import com.oneuibook.siren.next.lyrics.SyncPick
 
 /** The app's single objects (one store, one Spotify client, one session), wired once. */
 class SirenApp : Application() {
@@ -48,6 +52,8 @@ class SirenApp : Application() {
     lateinit var art: TrackArtStore
         private set
     lateinit var routes: LocalRoutes
+        private set
+    lateinit var lyrics: LyricsStore
         private set
 
     val main = Handler(Looper.getMainLooper())
@@ -89,12 +95,17 @@ class SirenApp : Application() {
             resume = { if (!store.value.playback.playing) spotify.toggle() }, level = SpotifyWebDevice::setLevel)
         art = TrackArtStore(cacheDir, Executors.newSingleThreadExecutor())
         routes = LocalRoutes(this)
+        // the source's own Korean lines are looked for in a Korean app only (old rule)
+        val korean = java.util.Locale.getDefault().language == "ko"
+        val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4))
+        lyrics = LyricsStore(java.io.File(cacheDir, "lyrics"), Executors.newSingleThreadExecutor(), { q -> pick.find(q, korean) })
         scope.launch {
             var was: PlayerState? = null
             store.state.collect { s ->
                 sessionPlayer.changed()
                 gate(was, s)
                 art.follow(s)
+                lyrics.follow(s)
                 was = s
             }
         }
@@ -125,6 +136,13 @@ class SirenApp : Application() {
             !here -> focus.abandon()
             !playing && was?.playback?.playing == true -> focus.pausedHere()
         }
+    }
+
+    /** Sing (§3.3): on for this song only, and only when its lyrics have a pronunciation line. */
+    fun toggleSing() {
+        val s = store.value
+        val l = (s.track?.let { lyrics.lyrics.value[it.id] } as? LyricsFor.Found)?.lyrics
+        store.update { it.withSing(!it.singOn, l?.hasPron == true) }
     }
 
     fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
