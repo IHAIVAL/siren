@@ -162,10 +162,19 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             val k = motion.open.value
             motion.run(motion.open, if (vy < -OPEN_FLING_DP || (vy <= OPEN_FLING_DP && k > 0.35f)) 1f else 0f); Unit
         } }
-        PlayerScreen(app, win, motion, host, plateau) { mod -> Pages(app, mod, win, kind, actions, motion.open.targetValue >= 1f, lift, letGo) { motion.run(motion.open, 1f) } }
+        // (the app under the menus is recorded: their glass blurs it, old GlassMenu over Glass.Backdrop. Ally QA 12-06: the
+        // old sheets were frosted with the cover's colours in them, Next's plain white)
+        val appBack = remember { com.oneuibook.siren.next.look.Backdrop() }
+        appBack.layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+        Box(Modifier.fillMaxSize().backdropOf(appBack)) {
+            PlayerScreen(app, win, motion, host, plateau) { mod -> Pages(app, mod, win, kind, actions, motion.open.targetValue >= 1f, lift, letGo) { motion.run(motion.open, 1f) } }
+        }
         // the song sheets over everything, the player included, and the menu over them
-        ItemSheets(m, actions)
-        MenuLayer(menus, dark)
+        val glassBack = remember(appBack, s.palette) { com.oneuibook.siren.next.look.GlassBack(appBack, s.palette.glow.take(2).takeIf { s.track != null && it.size >= 2 }) }
+        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.look.LocalGlassBack provides glassBack) {
+            ItemSheets(m, actions)
+            MenuLayer(menus, dark)
+        }
     }
     }
 }

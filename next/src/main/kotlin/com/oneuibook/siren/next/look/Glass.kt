@@ -43,6 +43,12 @@ class Backdrop {
     var recorded = false
 }
 
+/** What the menus and sheets over the whole app are glass over: the app under them, and the cover's wash colours. */
+class GlassBack(val back: Backdrop, val wash: List<Int>?)
+
+/** Set over the layers that float above the recorded app (menus, sheets); null inside it, where glass would draw itself. */
+val LocalGlassBack = androidx.compose.runtime.staticCompositionLocalOf<GlassBack?> { null }
+
 /** Draws the content as before and records it into [b] for the glass above it (old Glass.Backdrop). */
 fun Modifier.backdropOf(b: Backdrop): Modifier = drawWithContent {
     val l = b.layer

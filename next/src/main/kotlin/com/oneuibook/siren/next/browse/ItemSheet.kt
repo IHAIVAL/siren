@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -310,8 +311,11 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
     }
     // (closed from outside: Back through the app's menu host)
     LaunchedEffect(closeNow) { if (closeNow) dismiss() }
-    // old glass sheet was F5/F8 over a blur; without the blur it is drawn solid so the page does not show through
+    // (old GlassMenu bottom sheet: the pop tint as given over the app blurred 6dp, the cover's wash, 17dp sampled around
+    // it; where nothing is recorded under it (a sheet inside the pages) it is drawn solid so the page does not show through)
     val panel = if (look.dark) Color(0xFF161618) else Color(0xFFFAFAFC)
+    val glass = com.oneuibook.siren.next.look.LocalGlassBack.current
+    val blur = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val text = if (look.dark) Color.White else Color(0xFF0A0A0C)
     val text2 = if (look.dark) Color(0x99FFFFFF) else Color(0x99000000)
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -322,7 +326,22 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
             .heightIn(max = maxHeight - TOP_GAP_DP.dp)
             .onSizeChanged { h = it.height }
             .graphicsLayer { translationY = (1f - k.value) * h + drag.value }
-            .background(panel, RoundedCornerShape(topStart = RADIUS_DP.dp, topEnd = RADIUS_DP.dp))
+            .then(if (glass == null) Modifier.background(panel, RoundedCornerShape(topStart = RADIUS_DP.dp, topEnd = RADIUS_DP.dp))
+            else Modifier.drawBehind {
+                val r = RADIUS_DP.dp.toPx()
+                val shape = androidx.compose.ui.graphics.Path().apply {
+                    addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height,
+                        topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(r), topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(r)))
+                }
+                // (where the app's origin is from the sheet: it stands at the window's foot, centred, and slides)
+                val rootW = this@BoxWithConstraints.maxWidth.toPx(); val rootH = this@BoxWithConstraints.maxHeight.toPx()
+                val at = androidx.compose.ui.geometry.Offset(-(rootW - size.width) / 2f, -(rootH - size.height + (1f - k.value) * h + drag.value))
+                with(com.oneuibook.siren.next.look.Glass) {
+                    frost(glass.back, blur, shape, androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height),
+                        if (look.dark) Color(0xE6161618) else Color(0xEBFAFAFC), look.dark, blurDp = 6f, padDp = 17f,
+                        wash = glass.wash, shadow = 0.22f, rawTint = true, backAt = at)
+                }
+            })
             .windowInsetsPadding(WindowInsets.navigationBars)) {
             Column(Modifier.fillMaxWidth().pointerInput(key) {
                 detectVerticalDragGestures(onDragEnd = {

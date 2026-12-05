@@ -34,6 +34,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
@@ -214,6 +215,8 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
     val fg = popText(dark)
     var target by remember(key) { mutableStateOf(Rect.Zero) }
     var down by remember(key) { mutableStateOf(true) }
+    val glass = com.oneuibook.siren.next.look.LocalGlassBack.current
+    val blur = androidx.compose.ui.graphics.rememberGraphicsLayer()
     // a tap outside the card closes it (and goes no further)
     Box(Modifier.fillMaxSize().pointerInput(key) {
         awaitEachGesture {
@@ -232,8 +235,19 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
                 if (target.width > 0f) ((px - target.left) / target.width).coerceIn(0f, 1f) else 0f,
                 if (down) 0f else 1f)
             alpha = if (host.closing) ((k - 0.1f) / 0.6f).coerceIn(0f, 1f) else (k * 1.4f).coerceIn(0f, 1f)
-        }.shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.22f), spotColor = Color.Black.copy(alpha = 0.22f))
-            .background(popTint(dark), shape).border(androidx.compose.ui.unit.Dp.Hairline, popStroke(dark), shape)) {
+        }.then(if (glass == null) Modifier.shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.22f), spotColor = Color.Black.copy(alpha = 0.22f))
+                .background(popTint(dark), shape)
+            // (old GlassMenu: the pop tint as given over the app blurred 6dp, the cover's wash, 17dp sampled around it)
+            else Modifier.drawBehind {
+                val r = RADIUS_DP.dp.toPx()
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, androidx.compose.ui.geometry.CornerRadius(r)))
+                }
+                with(com.oneuibook.siren.next.look.Glass) {
+                    frost(glass.back, blur, path, Rect(0f, 0f, size.width, size.height), popTint(dark), dark, blurDp = 6f, padDp = 17f,
+                        wash = glass.wash, shadow = 0.22f, rawTint = true, backAt = androidx.compose.ui.geometry.Offset(-target.left, -target.top))
+                }
+            }).border(androidx.compose.ui.unit.Dp.Hairline, popStroke(dark), shape)) {
             Column(Modifier.graphicsLayer {
                 val k = v.value.coerceIn(0f, 1f)
                 alpha = if (host.closing) ((k - 0.4f) / 0.6f).coerceIn(0f, 1f) else ((k - 0.15f) / 0.65f).coerceIn(0f, 1f)
