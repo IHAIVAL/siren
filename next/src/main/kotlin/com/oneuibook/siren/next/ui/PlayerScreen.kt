@@ -122,6 +122,9 @@ fun PlayerScreen(
         // fullBleed side, b30 "곡 정보 안나온다고", diff item 34); elsewhere the strip brings it
         val oneCol = !kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE
         val swipeUp = { oneCol || (kind.split && motion.expand.value <= 0.001f) }
+        // (the app's theme, Settings > theme over the system's: old Ui.dark. The stage's background is made for it; Ally QA
+        // 12-06, light theme: Next drew the dark one, browner and darker under the strip than old)
+        val themeDark = com.oneuibook.siren.next.browse.LocalLook.current.dark
         val drag = remember { VelocityTracker() }
         val layNow by androidx.compose.runtime.rememberUpdatedState(lay)
         // a vertical drag anywhere on the player, the plateau and the strip included (old NowPlaying.onInterceptTouchEvent:
@@ -275,7 +278,7 @@ fun PlayerScreen(
             val cv = lay.cover.offset(-o.l, -o.t)
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
             Box(Modifier.fillMaxSize().backdropOf(stageBackdrop)) {
-                StageBack(shown.art)
+                StageBack(shown.art, dark = themeDark)
                 // (old draw: under the region the front stays as it is; in it the front turns away over the bed for the
                 // first half of the turn, and the album side turns in for the second)
                 val turning = fk > 0.001f
@@ -293,7 +296,7 @@ fun PlayerScreen(
                 }) {
                     CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                         phone = kind == WindowKind.PHONE, mirror = lay.mirror,
-                        pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash)
+                        pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark)
                 }
                 if (turning) {
                     FlipBed(shown.art, LBox(0f, 0f, o.w, regB), fk)
@@ -308,7 +311,7 @@ fun PlayerScreen(
                     }) {
                         CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                             phone = kind == WindowKind.PHONE, mirror = lay.mirror,
-                            pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash)
+                            pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark)
                     }
                 }
             }
@@ -317,7 +320,7 @@ fun PlayerScreen(
                 val inArt = if (moves.dir > 0) s.upNext.firstOrNull()?.let { ready[it.id] } else null
                 val dx = sw + if (moves.dir > 0) o.w else -o.w
                 Box(Modifier.fillMaxSize().graphicsLayer { translationX = dx.dp.toPx() }) {
-                    if (inArt != null) CoverStage(inArt, cv, if (o.t <= 0.5f) win.insets.top else 0f, phone = kind == WindowKind.PHONE, mirror = lay.mirror)
+                    if (inArt != null) CoverStage(inArt, cv, if (o.t <= 0.5f) win.insets.top else 0f, phone = kind == WindowKind.PHONE, mirror = lay.mirror, dark = themeDark)
                     else Box(Modifier.at(lay.cover).background(Color(0xFF26262A)))
                 }
             }
@@ -397,7 +400,7 @@ fun PlayerScreen(
                 }
             }
             val line = words?.let { w -> w.lines.getOrNull(w.lineAt(lpos()))?.text }
-            val dark = androidx.compose.foundation.isSystemInDarkTheme()
+            val dark = themeDark
             // the strip under the plateau (old actionPill / wideStrip): where it plays from, and the output
             val shownTrack = shown.track ?: s.track
             val auto = s.context.kind == com.oneuibook.siren.next.state.ContextKind.AUTOPLAY

@@ -27,6 +27,8 @@ fun CoverStage(
     art: Art?, cover: Box, statusInset: Float, phone: Boolean,
     modifier: Modifier = Modifier.fillMaxSize(), coverOnly: Boolean = false, mirror: Float = 1f,
     pour: Float = 0f, pourAt: Box? = null, wash: Float = 0f,
+    /** The app's theme: the background is made for it (old fxState: Ui.dark). */
+    dark: Boolean = true,
 ) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
@@ -43,7 +45,7 @@ fun CoverStage(
             if (coverOnly) { stage.drawCover(c, a.cover, box, 1f); return@drawIntoCanvas }
             pane.set(0f, 0f, size.width, size.height)
             val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
-            stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, wash = wash)
+            stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, wash = wash, dark = dark)
         }
     }
 }
@@ -69,7 +71,7 @@ fun FlipBed(art: Art?, region: com.oneuibook.siren.next.layout.Box, flip: Float,
  * background spans the whole player, b30 "5대5").
  */
 @Composable
-fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize()) {
+fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize(), dark: Boolean = true) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
     val pane = remember { RectF() }
@@ -77,6 +79,6 @@ fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize()) {
         tick
         val a = art ?: return@Canvas
         pane.set(0f, 0f, size.width, size.height)
-        drawIntoCanvas { stage.drawBack(it.nativeCanvas, a.cover, pane, density) }
+        drawIntoCanvas { stage.drawBack(it.nativeCanvas, a.cover, pane, density, dark = dark) }
     }
 }
