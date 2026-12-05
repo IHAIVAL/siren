@@ -47,12 +47,68 @@ data class Track(
 )
 
 /**
- * Colours taken from the current cover (§3.1 plateau glow, backgrounds). ARGB ints. [glow] are the plateau's glow
- * colours, brightest first; [base] the darkest wash under everything.
+ * Colours taken from the current cover (§3.1 plateau glow, backgrounds). ARGB ints. [glow] are the accent colours,
+ * brightest first; [base] the darkest wash under everything; [corners] the cover's four corner colours (top-left,
+ * top-right, bottom-left, bottom-right), the plateau's four lights (old plateau glow).
  */
-data class Palette(val base: Int, val glow: List<Int>, val onSurface: Int = 0xFFFFFFFF.toInt()) {
+data class Palette(
+    val base: Int,
+    val glow: List<Int>,
+    val onSurface: Int = 0xFFFFFFFF.toInt(),
+    val corners: List<Int> = List(4) { glow[it % glow.size] },
+) {
     companion object {
         val DEFAULT = Palette(base = 0xFF101010.toInt(), glow = listOf(0xFF3A3A3A.toInt(), 0xFF262626.toInt()))
+    }
+}
+
+/**
+ * What is played, as far as it can be known (old SourceQuality, user 12-02 "파일 음질 보여줘. 코덱이랑"): a file's own
+ * codec and figures; the in-app web players what their services document (Spotify's web player AAC 256 kbps, 44.1 kHz:
+ * the Web Playback SDK needs Premium). A song on another Connect device: unknown (that device's own setting).
+ */
+data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val khz: Float = 0f) {
+    val lossless: Boolean get() = codec in setOf("FLAC", "ALAC", "PCM", "APE")
+
+    /** The line's texts, longest first: codec and both figures, codec and one, codec alone. */
+    fun steps(): List<String> {
+        val rate = when {
+            bits > 0 && khz > 0f -> "${bits}bit/${khzText(khz)}"
+            khz > 0f -> khzText(khz)
+            else -> ""
+        }
+        val kb = if (kbps > 0) "${kbps}kbps" else ""
+        val first = if (lossless) rate.ifEmpty { kb } else kb.ifEmpty { rate }
+        val second = if (lossless) kb else rate
+        return listOf(listOf(codec, first, second), listOf(codec, first), listOf(codec))
+            .map { l -> l.filter { it.isNotEmpty() }.joinToString(" ") }.distinct()
+    }
+
+    companion object {
+        val SPOTIFY_WEB = Quality("AAC", 256, 0, 44.1f)
+
+        fun khzText(khz: Float): String = if (khz == kotlin.math.floor(khz)) "${khz.toInt()}kHz" else "${khz}kHz"
+
+        /** The quality of what [s] plays, or null when it cannot be known. */
+        fun of(s: PlayerState): Quality? {
+            val t = s.track ?: return null
+            if (s.output.remote) return null
+            return when (t.id.source) {
+                Source.SPOTIFY -> SPOTIFY_WEB
+                else -> null   // (files and Apple Music come with their sources, N11)
+            }
+        }
+
+        /** The quality line (§3.1: codec + BPM), each step with the tempo after it when known. */
+        fun line(s: PlayerState): List<String> {
+            val q = of(s)?.steps() ?: emptyList()
+            val bpm = s.bpm?.let { "${kotlin.math.round(it).toInt()} BPM" }
+            return when {
+                bpm == null -> q
+                q.isEmpty() -> listOf(bpm)
+                else -> q.map { "$it · $bpm" } + q.last()
+            }
+        }
     }
 }
 
@@ -119,6 +175,8 @@ data class PlayerState(
     val singFor: TrackId? = null,
     /** Side panels open on a full-width tablet player, left to right (§3.5; at most two). */
     val panels: List<Panel> = emptyList(),
+    /** The current track's tempo, when a source for it knows (the quality line, lyrics spacing); null until then. */
+    val bpm: Float? = null,
 ) {
     val singOn: Boolean get() = track != null && singFor == track.id
 
@@ -127,7 +185,7 @@ data class PlayerState(
 
     /** Moves to [next]: palette, cover, mirror and title change together (one value), Sing switches off. */
     fun withTrack(next: Track, palette: Palette, upNext: List<Track> = this.upNext): PlayerState =
-        copy(track = next, palette = palette, upNext = upNext, singFor = if (singFor == next.id) singFor else null,
+        copy(track = next, palette = palette, upNext = upNext, singFor = if (singFor == next.id) singFor else null, bpm = null,
             playback = playback.copy(positionMs = 0, durationMs = next.durationMs))
 
     fun withSing(on: Boolean, hasPronunciation: Boolean): PlayerState =

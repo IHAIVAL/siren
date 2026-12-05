@@ -58,6 +58,6 @@ object CoverPalette {
         val point = soften(hs[pi])
         val sub = if (si < 0 || best < 12f) soften(floatArrayOf(hs[pi][0], hs[pi][1], hs[pi][2] * 0.7f)) else soften(hs[si])
         val base = Pixels.scale(Pixels.mix(point, sub, 0.5f), 0.25f)
-        return Palette(base = base, glow = listOf(point, sub, Pixels.mix(point, sub, 0.5f)))
+        return Palette(base = base, glow = listOf(point, sub, Pixels.mix(point, sub, 0.5f)), corners = pal.toList())
     }
 }
