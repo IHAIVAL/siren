@@ -850,6 +850,13 @@ abstract class BehaviourRig {
                 settle(900)
                 check("G4", "두 칸: 커버 누르면 옆에 가사, 다시 누르면 닫힘", opened && motion.lyrics.value <= 0.01f,
                     "opened=$opened now=${motion.lyrics.value}")
+                // G6 (Ally QA 12-06): the old two-column cover has no long press, so a finger held on it and let go opens
+                // the lyrics all the same (Next did nothing).
+                hold(lay().cover.cx, lay().cover.cy, 700)
+                val held = motion.lyrics.value >= 0.99f
+                tap(lay().cover.cx, lay().cover.cy)
+                settle(900)
+                check("G6", "두 칸: 커버를 길게 눌렀다 떼도 가사가 열림", held && motion.lyrics.value <= 0.01f, "held=$held now=${motion.lyrics.value}")
             }
         }
         at(1f, if (kind().split) 1f else 0f)

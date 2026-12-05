@@ -215,23 +215,28 @@ fun PlayerScreen(
                 val x = o.x / density + l.pane.l; val y = o.y / density + l.pane.t
                 return x >= l.cover.l && x <= l.cover.r && y >= l.cover.t && y <= l.cover.b
             }
+            // (two columns: a tap on the cover opens the lyrics beside it, and closes what is open there; old wide
+            // setPanel(panel == 0 ? lyricsOrQueue() : 0))
+            fun sideCoverTap(o: androidx.compose.ui.geometry.Offset): Boolean {
+                if (swipeUp() || motion.open.value < 0.95f || !onCover(o)) return false
+                if (motion.progress.sheet > 0.5f) motion.run(motion.sheet, 0f) else motion.toggleLyrics()
+                return true
+            }
             detectTapGestures(
                 onPress = { o ->
                     // (held, the cover rises a little as the long press counts; a quick tap does not lift it)
                     if (pageable() && inRegion(o)) { moves.press(true); tryAwaitRelease(); moves.press(false) }
                 },
                 onLongPress = { o ->
-                    if (pageable() && inRegion(o)) moves.toggleFlip()
+                    // (two columns have no long press: the old cover there only knows taps, so a finger held on it and
+                    // let go still opens the lyrics. Ally QA 12-06: the long hold did nothing in Next)
+                    if (pageable() && inRegion(o)) moves.toggleFlip() else if (!pageable()) sideCoverTap(o)
                 },
                 onTap = { o ->
-                    val p = motion.progress
                     when {
                         // (turned over: a tap on what is left of the front turns it back; the back's own rows take theirs)
                         moves.flipTo > 0f && inRegion(o) -> moves.toggleFlip()
-                        // (two columns: a tap on the cover opens the lyrics beside it, and closes what is open there; old
-                        // wide setPanel(panel == 0 ? lyricsOrQueue() : 0))
-                        !swipeUp() && motion.open.value >= 0.95f && onCover(o) ->
-                            if (p.sheet > 0.5f) motion.run(motion.sheet, 0f) else motion.toggleLyrics()
+                        else -> sideCoverTap(o)
                     }
                 },
             )
