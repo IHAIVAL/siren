@@ -443,6 +443,22 @@ final class Dock extends FrameLayout {
         return o;
     }
 
+    /** CI (12-05, the 0.20.0 ↔ Siren Next comparison): the tab pill, the search circle and the music bar, in screen pixels. */
+    String ciRects() {
+        if (!isShown() || getAlpha() < 0.05f) return "";
+        int[] l = new int[2];
+        getLocationOnScreen(l);
+        StringBuilder sb = new StringBuilder();
+        String[] names = {"dock", "dock_search", "mini"};
+        RectF[] rs = {pill, circle, mini};
+        for (int i = 0; i < rs.length; i++) {
+            if (rs[i].isEmpty() || rs[i].width() <= 1f) continue;
+            sb.append(names[i]).append('=').append(Math.round(rs[i].left + l[0])).append(',').append(Math.round(rs[i].top + l[1])).append(',')
+                .append(Math.round(rs[i].right + l[0])).append(',').append(Math.round(rs[i].bottom + l[1])).append(' ');
+        }
+        return sb.toString() + "dock_collapsed=" + isCollapsed() + " ";
+    }
+
     private static org.json.JSONArray box(RectF r, int[] l) {
         org.json.JSONArray a = new org.json.JSONArray();
         if (r.isEmpty()) return a;

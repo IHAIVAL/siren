@@ -52,6 +52,7 @@ object CiHooks {
                     return
                 }
                 "trace" -> { trace(m, if (p > 0) p.toLong() else 4000L); return }
+                "rects" -> { Log.i(TAG, "done rects " + rects(m)); return }
             }
         } catch (e: Throwable) {
             Log.w(TAG, "step $step failed: $e")
@@ -74,6 +75,22 @@ object CiHooks {
         ch.postFrameCallback(cb)
     }
 
+    /**
+     * Where the things a finger presses are now, in screen pixels (12-05, the 0.20.0 ↔ Siren Next comparison: both apps
+     * are driven by real touches at the places their own hooks report): name=l,t,r,b for every one that is shown.
+     */
+    private fun rects(m: MainActivity): String {
+        val sb = StringBuilder(m.np?.ciRects() ?: "")
+        fun put(name: String, v: android.view.View?) {
+            if (v == null || !v.isShown || v.width <= 0 || v.alpha < 0.05f) return
+            val o = IntArray(2)
+            v.getLocationOnScreen(o)
+            sb.append(name).append('=').append(o[0]).append(',').append(o[1]).append(',').append(o[0] + v.width).append(',').append(o[1] + v.height).append(' ')
+        }
+        put("handle", m.splitter); sb.append(m.dock?.ciRects() ?: "")
+        return sb.toString().trim() + " " + state(m)
+    }
+
     private fun state(m: MainActivity): String {
         val np = m.np
         val b = m.windowManager.currentWindowMetrics.bounds
@@ -81,7 +98,7 @@ object CiHooks {
         return "window=" + Math.round(b.width() / d) + "x" + Math.round(b.height() / d) + "dp" +
             " open=" + (np?.isOpen() == true) + " side=" + (np?.isSide() == true) + " wide=" + (np?.wide == true) +
             " panel=" + (np?.ciPanes() ?: "-1") + " tabletFull=" + (np?.tabletFullWindow() == true) + " " +
-            (np?.ciArtAndCard() ?: "") + " track=" + (Player.track?.name ?: "-")
+            (np?.ciArtAndCard() ?: "") + " track=" + (Player.track?.name ?: "-").replace(' ', '_') + " playing=" + Player.playing
     }
 
     /** Sample lyrics (written for this, kana with a Korean translation and pronunciation) for each song, then plays them. */

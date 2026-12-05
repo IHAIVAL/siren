@@ -9644,6 +9644,45 @@ final class NowPlaying extends FrameLayout {
         return r;
     }
 
+    /**
+     * CI (12-05, the 0.20.0 ↔ Siren Next comparison): where the things a finger presses are now, in screen pixels,
+     * name=l,t,r,b for every one that is shown, so both apps are driven by real touches at the places they report.
+     */
+    String ciRects() {
+        StringBuilder sb = new StringBuilder();
+        ciRect(sb, "plateau", infoCard); ciRect(sb, "title", title); ciRect(sb, "artist", artist); ciRect(sb, "plus", plus);
+        ciRect(sb, "like", star); ciRect(sb, "more", more); ciRect(sb, "seek", seek); ciRect(sb, "quality", audioBadge);
+        ciRect(sb, "device", chip); ciRect(sb, "prev", prev); ciRect(sb, "play", play); ciRect(sb, "next", next);
+        ciRect(sb, "shuffle", shuffleBtn); ciRect(sb, "repeat", repeatBtn); ciRect(sb, "preview", nowLine);
+        ciRect(sb, "strip", actionPill); ciRect(sb, "wstrip", wideStrip); ciRect(sb, "strip_out", outBtn);
+        ciRect(sb, "strip_art", fromArt); ciRect(sb, "strip_name", fromName); ciRect(sb, "queue_btn", queueBtn);
+        ciRect(sb, "lyrics_btn", lyricsBtn); ciRect(sb, "lyrics", lyrics); ciRect(sb, "raised", miniPlate);
+        ciRect(sb, "collapse_btn", modeSide); ciRect(sb, "info_handle", wideHandle);
+        int[] o = new int[2];
+        content.getLocationOnScreen(o);
+        sb.append("cover=").append(Math.round(artBig.left + o[0])).append(',').append(Math.round(artBig.top + o[1])).append(',')
+            .append(Math.round(artBig.right + o[0])).append(',').append(Math.round(artBig.bottom + o[1])).append(' ');
+        if (lyrics != null && lyrics.isShown()) {
+            lyrics.getLocationOnScreen(o);
+            String[] names = {"chip_Sing", "chip_Aa", "chip_start", "chip_queue"};
+            RectF[] rs = {lyrics.singRect, lyrics.setRect, lyrics.startRect, lyrics.queueRect};
+            for (int i = 0; i < rs.length; i++) {
+                if (rs[i].isEmpty()) continue;
+                sb.append(names[i]).append('=').append(Math.round(rs[i].left + o[0])).append(',').append(Math.round(rs[i].top + o[1])).append(',')
+                    .append(Math.round(rs[i].right + o[0])).append(',').append(Math.round(rs[i].bottom + o[1])).append(' ');
+            }
+        }
+        return sb.toString();
+    }
+
+    private static void ciRect(StringBuilder sb, String name, View v) {
+        if (v == null || !v.isShown() || v.getWidth() <= 0 || v.getAlpha() < 0.05f) return;
+        int[] o = new int[2];
+        v.getLocationOnScreen(o);
+        sb.append(name).append('=').append(o[0]).append(',').append(o[1]).append(',')
+            .append(o[0] + Math.round(v.getWidth() * v.getScaleX())).append(',').append(o[1] + Math.round(v.getHeight() * v.getScaleY())).append(' ');
+    }
+
     /** CI: the pane shown (3: the song info, as the sheet too), and the tablet's second one. */
     String ciPanes() { return (fullBleed && panel == 2 && sheetInfo ? PANEL_INFO : panel) + (panel2 != 0 ? "+" + panel2 : ""); }
 
