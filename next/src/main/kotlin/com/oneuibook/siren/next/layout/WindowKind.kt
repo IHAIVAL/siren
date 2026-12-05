@@ -80,6 +80,13 @@ object SplitShare {
         return clamp(picked, w)
     }
 
+    /** The player's share is at its smallest (a drag on to the right closes it): always on the 폴드 울트라's fixed 5:5. */
+    fun atMin(kind: WindowKind, w: Float, share: Float): Boolean =
+        kind != WindowKind.TABLET_SPLIT || share <= clamp(0f, w) + 1e-4f
+
+    /** The share of the window a drag crosses to close the player from [share] (the pane's width). */
+    fun closeSpan(share: Float): Float = share.coerceAtLeast(0.2f)
+
     /** The largest player share in a window [w] wide (pages keep [SIDE_MIN]). */
     fun max(w: Float): Float = clamp(1f, w)
 

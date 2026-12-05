@@ -290,16 +290,26 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
         m.pointerInput(win) {
             detectHorizontalDragGestures(
                 onDragEnd = {
-                    if (motion.expand.value > 0f) motion.release(motion.expand, -v.calculateVelocity().x / (win.w * density))
+                    val vx = v.calculateVelocity().x / density
+                    if (motion.expand.value > 0f) motion.release(motion.expand, -vx / win.w)
+                    // (b19 item 6, old app: dragged to the right end the player leaves; the pages take the whole window and
+                    // the music bar comes back)
+                    else if (motion.open.value < 1f) motion.release(motion.open, -vx / (win.w * SplitShare.closeSpan(share())))
                     v.resetTracking()
                 },
             ) { ch, dx ->
                 v.addPosition(ch.uptimeMillis, ch.position)
                 val kind = WindowKind.of(win)
+                val d = dx / density
+                // past the smallest share (the 폴드 울트라: at once, it keeps 5:5) a drag to the right closes the player
+                if (motion.expand.value <= 0f && (motion.open.value < 1f || (d > 0f && SplitShare.atMin(kind, win.w, share())))) {
+                    motion.drag(motion.open, -d / (win.w * SplitShare.closeSpan(share())))
+                    return@detectHorizontalDragGestures
+                }
                 // the band travels from its place to the window's left edge over the whole expand
                 val lay = Layout.compute(win, motion.progress.copy(expand = 0f), share())
                 val span = lay.band?.l ?: (win.w / 2f)
-                val (next, de) = SplitShare.drag(kind, win.w, share(), motion.expand.value, dx / density, span)
+                val (next, de) = SplitShare.drag(kind, win.w, share(), motion.expand.value, d, span)
                 if (next != share()) onShare(next)
                 if (de != 0f) motion.drag(motion.expand, de)
             }

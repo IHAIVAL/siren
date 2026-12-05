@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.layout
 import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Progress
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -58,6 +59,15 @@ class LayoutTest {
         val tiny = SplitShare.resolve(WindowKind.TABLET_SPLIT, 1400f, 0.05f)
         assertTrue("both sides stay a phone's width", (1400f - SplitShare.BAND) * tiny >= SplitShare.SIDE_MIN - 0.01f)
         assertEquals("a narrow tablet split: pages 4 : player 6", 0.6f, SplitShare.resolve(WindowKind.TABLET_SPLIT, 933f, null), 1e-4f)
+    }
+
+    /** b19 item 6: dragging the handle on past the smallest player closes it (pages full width, the music bar back). */
+    @Test fun handleDragPastMinimumCloses() {
+        assertTrue("폴드 울트라 5:5 is its minimum", SplitShare.atMin(WindowKind.FOLD_SPLIT, 823f, 0.5f))
+        val min = SplitShare.resolve(WindowKind.TABLET_SPLIT, 1400f, 0f)
+        assertTrue("tablet at its smallest share", SplitShare.atMin(WindowKind.TABLET_SPLIT, 1400f, min))
+        assertFalse("tablet at 1/3 still shrinks first", SplitShare.atMin(WindowKind.TABLET_SPLIT, 1400f, 1f / 3f))
+        assertTrue("the close drag spans at least a fifth of the window", SplitShare.closeSpan(0.05f) >= 0.2f)
     }
 
     /** Every layout at every step: cover whole and square, mirror one unit with it, plateau clear of the top bar. */
