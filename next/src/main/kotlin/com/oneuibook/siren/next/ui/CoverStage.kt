@@ -18,7 +18,7 @@ import com.oneuibook.siren.next.look.Stage
 /**
  * The player's stage (look/Stage: album background, the track's mirror sheet, the cover) in the pane the
  * canvas fills, the cover at [cover] (dp, in the pane's coordinates). [statusInset] (dp): the status bar over the pane's
- * top. [phone]: the phone's one-column player. [mirror] fades the mirrors (the lyrics page keeps the cover alone).
+ * top. [phone]: a one-column player (old fullBleed). [mirror] fades the mirrors (the lyrics page keeps the cover alone).
  * [wash]: the queue / info sheet up on the phone, the stage washed with the blurred cover (old drawSheetWash).
  * [pour]: the phone's lyrics background, the cover page at [pourAt] blurred over the pane (old pourCover).
  */

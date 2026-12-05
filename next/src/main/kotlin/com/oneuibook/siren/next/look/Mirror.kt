@@ -25,6 +25,14 @@ object Mirror {
     const val IMM_DARK_MID = 0.25f
     const val IMM_DARK_BOTTOM = 0.85f
 
+    /**
+     * A mirror is gone (melted into the album background) at this share of its length to the pane's edge: under the
+     * cover on two columns, over it, and under it on one column (old MIRROR_MELT / _TOP / _PHONE).
+     */
+    const val MELT = 0.7f
+    const val MELT_TOP = 1f
+    const val MELT_PHONE = 1f
+
     const val BLUR_HOLD = 0f
     const val BLUR_FULL_AT = 0.9f
     const val BLUR_EVEN = 0.1f

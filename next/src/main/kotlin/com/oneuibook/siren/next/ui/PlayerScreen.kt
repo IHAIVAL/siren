@@ -297,7 +297,7 @@ fun PlayerScreen(
                     else clipRect(st.l.dp.toPx() - sw.dp.toPx(), maxOf(st.t.dp.toPx(), top), st.r.dp.toPx() - sw.dp.toPx(), st.b.dp.toPx()) { this@drawWithContent.drawContent() }
                 }) {
                     CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
-                        phone = kind == WindowKind.PHONE, mirror = lay.mirror,
+                        phone = lay.sheetTravel > 1f, mirror = lay.mirror,
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark)
                 }
                 if (turning) {
@@ -312,7 +312,7 @@ fun PlayerScreen(
                         clipRect(st?.l?.dp?.toPx() ?: 0f, 0f, st?.r?.dp?.toPx() ?: size.width, regB.dp.toPx()) { this@drawWithContent.drawContent() }
                     }) {
                         CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
-                            phone = kind == WindowKind.PHONE, mirror = lay.mirror,
+                            phone = lay.sheetTravel > 1f, mirror = lay.mirror,
                             pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark)
                     }
                 }
@@ -322,7 +322,7 @@ fun PlayerScreen(
                 val inArt = if (moves.dir > 0) s.upNext.firstOrNull()?.let { ready[it.id] } else null
                 val dx = sw + if (moves.dir > 0) o.w else -o.w
                 Box(Modifier.fillMaxSize().graphicsLayer { translationX = dx.dp.toPx() }) {
-                    if (inArt != null) CoverStage(inArt, cv, if (o.t <= 0.5f) win.insets.top else 0f, phone = kind == WindowKind.PHONE, mirror = lay.mirror, dark = themeDark)
+                    if (inArt != null) CoverStage(inArt, cv, if (o.t <= 0.5f) win.insets.top else 0f, phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = themeDark)
                     else Box(Modifier.at(lay.cover).background(Color(0xFF26262A)))
                 }
             }

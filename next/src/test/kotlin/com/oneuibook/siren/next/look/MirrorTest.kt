@@ -63,4 +63,30 @@ class MirrorTest {
         assertEquals(MirrorCanvas.DARK_END, MirrorCanvas.at(0.5f, -MirrorCanvas.LENGTH).dark, 1e-4f)
         assertEquals(0f, MirrorCanvas.at(0.5f, 1f).dark, 1e-4f)
     }
+
+    /**
+     * Old mirrorEnd (Ally QA 12-06, light theme: under the strip Next was far darker than 0.20.0): on a one-column
+     * window the mirror under the cover melts into the album background over its whole length, so at the window's foot
+     * there is the background alone, not the mirror at its darkest; right under the cover the mirror is whole.
+     */
+    @Test fun mirrorUnderTheCoverMeltsIntoTheBackgroundByTheWindowsFoot() {
+        Stage.inline = true; MusicBackgroundEffect.inline = true
+        val cov = flat(128)
+        val sheet = MirrorCanvas.build(cov)
+        val W = 240; val H = 400
+        val pane = android.graphics.RectF(0f, 0f, W.toFloat(), H.toFloat())
+        val art = android.graphics.RectF(0f, 0f, W.toFloat(), W.toFloat())
+        fun shot(mirror: Boolean): Bitmap {
+            val b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(b)
+            val st = Stage {}
+            if (mirror) st.draw(c, cov, sheet, pane, art, 1f, 0f, phone = true, dark = false) else st.drawBack(c, cov, pane, 1f, dark = false)
+            return b
+        }
+        val with = shot(true); val back = shot(false)
+        fun lum(b: Bitmap, x: Int, y: Int) = Color.red(b.getPixel(x, y)) * 0.3f + Color.green(b.getPixel(x, y)) * 0.59f + Color.blue(b.getPixel(x, y)) * 0.11f
+        assertEquals("the foot is the background", lum(back, W / 2, H - 2), lum(with, W / 2, H - 2), 6f)
+        assertEquals("three quarters down too, nearly", lum(back, W / 2, W + (H - W) * 3 / 4), lum(with, W / 2, W + (H - W) * 3 / 4), 30f)
+        assertEquals("whole under the cover's edge", 128f, lum(with, W / 2, W + 3), 14f)
+    }
 }

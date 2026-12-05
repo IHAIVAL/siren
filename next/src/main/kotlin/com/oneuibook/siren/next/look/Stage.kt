@@ -58,8 +58,8 @@ class Stage(private val changed: () -> Unit) {
     private var phone = false
 
     /**
-     * Draws the stage for [cover] in [pane] (px, the player's rect) with the cover at [cover]Rect. [phone]: the phone's
-     * one-column player (the mirror melts over its whole length). [k]: the whole stage's strength; [mirrorK]: the mirrors'.
+     * Draws the stage for [cover] in [pane] (px, the player's rect) with the cover at [cover]Rect. [phone]: a
+     * one-column player, old fullBleed (the mirror under the cover melts over its whole length, [alongMelt]). [k]: the whole stage's strength; [mirrorK]: the mirrors'.
      */
     fun draw(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
              k: Float = 1f, mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null, wash: Float = 0f) {
@@ -316,7 +316,34 @@ class Stage(private val changed: () -> Unit) {
         val gl = art.left - rect.left; val gr = rect.right - art.right
         if (gl >= minGap) sideMelt(c, rect.left, art.left)
         if (gr >= minGap) sideMelt(c, rect.right, art.right)
+        alongMelt(c, art.bottom, rect.bottom, if (phone) Mirror.MELT_PHONE else Mirror.MELT)
+        alongMelt(c, art.top, rect.top, Mirror.MELT_TOP)
         c.restoreToCount(ly)
+    }
+
+    /**
+     * Old mirrorEnd: the mirror under (over) the cover melts into the album background along its own length, whole at
+     * the cover's [edge], gone by [melt] of the way to the pane's [far] edge (a short one, under three quarters of the
+     * cover's width, over its whole length), a smooth ease. The sheet's own melt is by the distance in covers alone, so
+     * on a window that ends sooner the mirror stood whole and at its darkest down to the foot: Ally QA 12-06, light theme,
+     * the strip and the room under it far darker than old (와이드 폴드 cover screen: V .28 against .72).
+     */
+    private fun alongMelt(c: Canvas, edge: Float, far: Float, melt: Float) {
+        val len = far - edge
+        val al = kotlin.math.abs(len)
+        if (al < 2f || melt <= 0f) return
+        val meltLen = max(al * melt, min(al, art.width() * 0.75f))
+        val end = edge + kotlin.math.sign(len) * meltLen
+        val n = 32
+        val cols = IntArray(n + 1); val at = FloatArray(n + 1)
+        for (i in 0..n) {
+            val u = i / n.toFloat()
+            at[i] = u
+            cols[i] = Ui.alpha(BLACK, 1f - u * u * (3f - 2f * u))
+        }
+        maskP.shader = LinearGradient(0f, edge, 0f, end, cols, at, Shader.TileMode.CLAMP)
+        c.drawRect(rect.left, min(edge, far), rect.right, max(edge, far), maskP)
+        maskP.shader = null
     }
 
     /** The room between the pane's edge [outer] and the cover's [inner]: whole up to its middle, then melting out. */
