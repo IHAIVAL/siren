@@ -127,8 +127,11 @@ fun PlayerScreen(
                 Modifier.fillMaxSize().pointerInput(kind) {
                     var target: androidx.compose.animation.core.Animatable<Float, *>? = null
                     var sign = 1f
+                    // (the finger's own travel: this box moves with the player under it, so its local positions hardly
+                    // change and gave no speed; a flick down did not close the player, b25 behaviour check P2)
+                    var travel = 0f
                     detectVerticalDragGestures(
-                        onDragStart = { target = null },
+                        onDragStart = { target = null; travel = 0f; drag.resetTracking() },
                         onDragEnd = {
                             val t = target ?: return@detectVerticalDragGestures
                             val v = drag.calculateVelocity().y / size.height * sign
@@ -136,7 +139,8 @@ fun PlayerScreen(
                             motion.release(t, v)
                         },
                     ) { ch, dy ->
-                        drag.addPosition(ch.uptimeMillis, ch.position)
+                        travel += dy
+                        drag.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(0f, travel))
                         if (target == null) {
                             val p = motion.progress
                             target = when {
