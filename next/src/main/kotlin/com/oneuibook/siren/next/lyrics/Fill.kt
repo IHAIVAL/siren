@@ -19,8 +19,10 @@ interface FillSource {
  * A source that found nothing for a song is not asked again for three days ([misses]).
  */
 class Fill(private val sources: List<FillSource>, private val misses: Misses? = null) {
-    fun run(q: LyricsQuery, start: Lyrics?, wantKo: Boolean, key: String): Lyrics? {
+    /** [ids]: Settings > Lyrics' switched-on fill sources in the user's order (null: all, the built-in order). */
+    fun run(q: LyricsQuery, start: Lyrics?, wantKo: Boolean, key: String, ids: List<String>? = null): Lyrics? {
         var r = start
+        val sources = if (ids == null) sources else ids.mapNotNull { id -> sources.firstOrNull { it.id == id } }
         for (s in sources) {
             if (r != null && (!wantKo || r.hasTrans || !LyricsText.needsKorean(r))) break
             val what = s.id + if (r == null) ":plain" else ":ko"

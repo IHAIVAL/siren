@@ -41,6 +41,21 @@ class LyricsStore(
         want.forEach { ask(it) }
     }
 
+    /**
+     * Settings > Lyrics changed: everything is looked up again ([clearDisk]: the kept lyrics go too; otherwise only the
+     * kept "none" answers, which other providers may now fill).
+     */
+    fun reset(s: PlayerState, clearDisk: Boolean) {
+        synchronized(asked) { asked.clear() }
+        known.value = emptyMap()
+        io.execute {
+            dir.listFiles()?.forEach { f ->
+                if (clearDisk || runCatching { JSONObject(f.readText()).optJSONObject("lyrics") == null }.getOrDefault(true)) f.delete()
+            }
+        }
+        follow(s)
+    }
+
     private fun ask(t: Track) {
         synchronized(asked) { if (!asked.add(t.id)) return }
         if (known.value[t.id] == null) put(t.id, LyricsFor.Looking)

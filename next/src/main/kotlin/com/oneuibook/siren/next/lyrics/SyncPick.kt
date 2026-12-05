@@ -54,7 +54,10 @@ object SyncOrder {
 /** Asks every provider at once and keeps the best answer by [SyncOrder]. */
 class SyncPick(private val providers: List<SyncProvider>, private val io: ExecutorService, private val waitMs: Long = 9000) {
 
-    fun find(q: LyricsQuery, wantKorean: Boolean): Lyrics? {
+    /** [ids]: Settings > Lyrics' switched-on providers in the user's order (null: all, the built-in order). */
+    fun find(q: LyricsQuery, wantKorean: Boolean, ids: List<String>? = null): Lyrics? {
+        val providers = if (ids == null) providers else ids.mapNotNull { id -> providers.firstOrNull { it.id == id } }
+        if (providers.isEmpty()) return null
         val tasks = providers.map { p -> Callable { runCatching { p.lookup(q, wantKorean) }.getOrNull() } }
         val futures = runCatching { io.invokeAll(tasks, waitMs, TimeUnit.MILLISECONDS) }.getOrNull() ?: return null
         val cands = futures.mapIndexedNotNull { i, f ->
