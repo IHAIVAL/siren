@@ -10,3 +10,4 @@
 10	0.0.1	bc177f4	2026-12-05T02:18:18Z	siren-next-0.0.1-b10-bc177f4.apk	N5: synced lyrics from LRCLIB, NetEase, QQ Music and Kugou at once, picked by length, word sync, first-line start, source order; kept on disk
 11	0.0.1	7b58b1c	2026-12-05T02:43:16Z	siren-next-0.0.1-b11-7b58b1c.apk	N5: one lyrics renderer for the page and the preview (sung line fills, others dimmed, spring chain at 0.9, break dots, preview never cut)
 12	0.0.1	6112f4b	2026-12-05T02:54:13Z	siren-next-0.0.1-b12-6112f4b.apk	N5: lyrics looked up for the current and next song, Sing toggle on the shown song only; dev player shows the preview and the page
+13	0.0.1	a044b74	2026-12-05T03:04:50Z	siren-next-0.0.1-b13-a044b74.apk	N5: Korean lines (and lyrics when none) from web search incl. Google's hidden page, Namuwiki, Bugs, YouTube captions and Genius, in the user's order
