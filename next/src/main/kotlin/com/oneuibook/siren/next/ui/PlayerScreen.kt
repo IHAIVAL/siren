@@ -106,7 +106,9 @@ fun PlayerScreen(
     val label = com.oneuibook.siren.next.outputLabel(app)
     val d = LocalDensity.current
 
-    BackHandler(enabled = motion.open.targetValue > 0f) { motion.back(kind.split) }
+    // (a menu or sheet open over the player closes first: diff item 21, old GlassMenu.dismissAny before the panels)
+    val menus = LocalMenus.current
+    BackHandler(enabled = motion.open.targetValue > 0f && menus?.open != true) { motion.back(kind.split) }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         lay.pages?.let { pages(Modifier.place(it)) }
@@ -202,7 +204,6 @@ fun PlayerScreen(
                         alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
                     }, anchor = (lay.lyrics.h * 0.3f).dp, style = style)
             }
-            var menu by remember { mutableStateOf(false) }
             val startHere = {
                 val t = s.track; val w = words
                 if (t != null && w != null) w.lines.firstOrNull { !it.credit && it.startMs > 0 }?.let { app.lyricOffsets[t.id] = pos() - it.startMs }
@@ -212,10 +213,12 @@ fun PlayerScreen(
                 // "지금 시작" only when the lyrics' recording and the song differ by more than 4.5 s (old rule)
                 val dur = s.track?.durationMs ?: 0L
                 val nowChip = words != null && words.synced && words.srcDurationMs > 0 && dur > 0 && kotlin.math.abs(words.srcDurationMs - dur) > START_NOW_MS && off == 0L
-                Chips(Modifier.at(lay.chips).graphicsLayer { alpha = lay.chipsAlpha }, words?.hasPron == true, s.singOn, nowChip, startHere, motion, app) { menu = !menu }
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Chips(Modifier.at(lay.chips).graphicsLayer { alpha = lay.chipsAlpha }, words?.hasPron == true, s.singOn, nowChip, startHere, motion, app) {
+                    menus?.pop(aaEntries(ctx, app, s.track?.id, words, startHere) { leave(motion, kind) },
+                        heading = ctx.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa"))
+                }
             }
-            if (menu && lay.chipsAlpha > 0.5f) LyricsMenu(Modifier.at(lay.chips.offset(0f, -LyricsMenuH)).padding(bottom = 6.dp), app, words?.synced == true, off != 0L,
-                onStartHere = { startHere(); menu = false }, onReset = { s.track?.let { app.lyricOffsets.remove(it.id) }; menu = false })
             if (lay.queueAlpha > 0f) {
                 // the phone: the strip grown into the sheet, one dark surface from the strip's top down, the list under it;
                 // two columns: the list in the right column, as the lyrics (old panelRect)
@@ -244,10 +247,10 @@ fun PlayerScreen(
             Plateau(s.copy(track = shownTrack), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, actions, line,
                 dark, lay.formTo, lay.formK, lay.plateauFold)
             // ⋮ at the player's top right (old placeMoreTop)
-            if (lay.moreAlpha > 0.01f) Box(Modifier.at(lay.more).ciMark("more").graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
-                // (old applyInk: in the light theme ⋮ takes the plateau's dark ink with the card, white again as the
-                // card goes for the lyrics; diff item 7)
-                val k = if (dark) 0f else (1f - lay.lyricsAlpha).coerceIn(0f, 1f)
+            if (lay.moreAlpha > 0.01f) Box(Modifier.at(lay.more).ciMark("more").menuAnchor("more").graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
+                // (old applyInk: in the light theme ⋮ takes the plateau's dark ink with the card, white on the lyrics;
+                // diff item 7. It turns at once half way, never a grey ⋮ that reads as fading out: b27 L1)
+                val k = if (dark || lay.lyricsAlpha >= 0.5f) 0f else 1f
                 GlyphIcon(Glyph.MORE_V, androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF1C1C1E), k), Modifier.size((lay.more.w * 0.5f).dp))
             }
         }
@@ -270,7 +273,7 @@ private fun Header(m: Modifier, title: String, artist: String, actions: PlateauA
             BasicText(artist, style = TextStyle(color = Color.White.copy(alpha = 0.7f), fontSize = 12.4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // (＋ only: the player's one ⋮ has come down beside it, see PlayerLayout.oneColumn)
-        GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(40.dp).tap { actions.add() }.padding(10.dp))
+        GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(40.dp).menuAnchor("plus_h").tap { actions.add() }.padding(10.dp))
     }
 }
 
@@ -295,33 +298,60 @@ private const val CHIP_R = CHIP_H * 0.32f
 private const val CHIP_END = 4f
 
 private const val START_NOW_MS = 4500L
-private const val LyricsMenuH = 112f
+/** The player out of the way of a page that opens (old leaveForPage / close()). */
+private fun leave(motion: PlayerMotion, kind: WindowKind) {
+    motion.run(motion.sheet, 0f)
+    if (kind.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
+}
 
-/** Aa: the lyrics' size (Settings > Lyrics, the same value), "가사 여기서 시작" for synced lyrics, and undoing a shift. */
-@Composable
-private fun LyricsMenu(m: Modifier, app: SirenApp, synced: Boolean, shifted: Boolean, onStartHere: () -> Unit, onReset: () -> Unit) {
+/**
+ * Aa (old lyricsQuickMenu): the lyrics' size −/+ and the sync ±0.25 s (both stay open, their value in the title), the
+ * Korean translation, "가사 여기서 시작" for synced lyrics, back to the guessed start once moved, and the lyrics settings.
+ * (Share, link by hand, edit and source info come with those features: docs/NEXT_FIX_PLAN.md 22.)
+ */
+private fun aaEntries(c: android.content.Context, app: SirenApp, id: TrackId?, words: com.oneuibook.siren.next.lyrics.Lyrics?,
+                      startHere: () -> Unit, leave: () -> Unit): List<MenuEntry> {
     val lp = app.browse.lyrics
-    val version by lp.version.collectAsState()
-    val scale = remember(version) { lp.scale() }
-    Column(m.background(Color(0xF0202024), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BasicText(stringResource(R.string.lyrics_size), style = TextStyle(color = Color.White, fontSize = 14.sp))
-            Chip("A−", false) { lp.setScale(scale - 0.05f) }
-            BasicText("${(scale * 100).toInt()}%", style = TextStyle(color = Color.White, fontSize = 14.sp))
-            Chip("A+", false) { lp.setScale(scale + 0.05f) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (synced) Chip(stringResource(R.string.lyrics_start_here), false, onClick = onStartHere)
-            if (shifted) Chip(stringResource(R.string.lyrics_offset_reset), false, onClick = onReset)
+    val e = ArrayList<MenuEntry>()
+    val size = { " (" + Math.round(lp.scale() * 100) + "%)" }
+    for (d in intArrayOf(-1, 1)) {
+        val name = c.getString(R.string.lyrics_size) + if (d < 0) " −" else " +"
+        e += MenuEntry(name + size(), com.oneuibook.siren.next.browse.BIcon.LYRICS, stays = true, retitle = { name + size() }) {
+            lp.setScale(Math.round((lp.scale() + d * 0.05f) * 20f) / 20f)
         }
     }
+    if (java.util.Locale.getDefault().language == "ko") {
+        val on = lp.koTrans()
+        e += MenuEntry(c.getString(R.string.lyrics_ko_trans), com.oneuibook.siren.next.browse.BIcon.GLOBE, checked = on, checkable = true) {
+            lp.setKoTrans(!on); app.lyrics.reset(app.store.value, true)
+        }
+    }
+    if (id != null) {
+        // (old offset: + = the lyrics earlier; here the lyrics' clock is the song's less the shift, so it goes the other way)
+        val cur = { " (" + String.format(java.util.Locale.US, "%+.2fs", -(app.lyricOffsets[id] ?: 0L) / 1000f) + ")" }
+        for (d in intArrayOf(-1, 1)) {
+            val name = c.getString(R.string.lyrics_sync_offset) + if (d < 0) " -0.25s" else " +0.25s"
+            e += MenuEntry(name + cur(), com.oneuibook.siren.next.browse.BIcon.CLOCK, stays = true, retitle = { name + cur() }) {
+                val v = (app.lyricOffsets[id] ?: 0L) - d * 250L
+                if (v == 0L) app.lyricOffsets.remove(id) else app.lyricOffsets[id] = v
+            }
+        }
+        if (words != null && words.synced && words.lines.any { !it.credit && it.startMs > 0 })
+            e += MenuEntry(c.getString(R.string.lyrics_start_here), com.oneuibook.siren.next.browse.BIcon.CLOCK) { startHere() }
+        if (app.lyricOffsets[id] != null)
+            e += MenuEntry(c.getString(R.string.lyrics_offset_reset), com.oneuibook.siren.next.browse.BIcon.CLOCK) { app.lyricOffsets.remove(id) }
+    }
+    e += MenuEntry(c.getString(R.string.set_lyrics), com.oneuibook.siren.next.browse.BIcon.LYRICS) {
+        leave(); app.browse.open(com.oneuibook.siren.next.browse.Route.Settings("lyrics"))
+    }
+    return e
 }
 
 @Composable
 private fun Chip(label: String, on: Boolean, square: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(CHIP_R.dp)
     Box(
-        Modifier.height(CHIP_H.dp).then(if (square) Modifier.width(CHIP_H.dp) else Modifier).ciMark("chip_" + label)
+        Modifier.height(CHIP_H.dp).then(if (square) Modifier.width(CHIP_H.dp) else Modifier).ciMark("chip_" + label).menuAnchor("chip_" + label)
             .background(if (on) Color(0xEBFFFFFF) else Color(0x33FFFFFF), shape).tap(onClick)
             .then(if (square) Modifier else Modifier.padding(horizontal = 14.dp)),
         contentAlignment = Alignment.Center,

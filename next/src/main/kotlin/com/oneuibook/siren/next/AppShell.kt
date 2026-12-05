@@ -42,6 +42,10 @@ import com.oneuibook.siren.next.ui.PlateauActions
 import com.oneuibook.siren.next.ui.PlayerHost
 import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.PlayerScreen
+import com.oneuibook.siren.next.ui.LocalMenus
+import com.oneuibook.siren.next.ui.MenuHost
+import com.oneuibook.siren.next.ui.MenuLayer
+import com.oneuibook.siren.next.ui.menuTouches
 
 /**
  * The display's long and short sides (dp) when a test stands in for a device (null: the real display). The display's
@@ -58,13 +62,28 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val scope = rememberCoroutineScope()
     // (a test hands its own, already in the state it pictures)
     val motion = given ?: remember { PlayerMotion(scope) }
-    var picker by remember { mutableStateOf(false) }
     val activity = LocalContext.current as Activity
     val d = LocalDensity.current
     val m = app.browse
     val s by app.store.state.collectAsState()
     val liked by m.liked.ids.collectAsState()
-    val actions = remember { ShellActions(app, activity) { motion.run(motion.open, 1f) } }
+    // the one menu host (old GlassMenu): popovers and sheets over everything, closed first by Back
+    val menus = remember { MenuHost() }
+    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.savingQueue != null }
+    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.unlike = null; m.menu.savingQueue = null }
+    var split by remember { mutableStateOf(false) }
+    val pm = remember {
+        PlayerMenus(app, activity, menus, openQueue = { motion.openQueue() }, leave = {
+            motion.run(motion.sheet, 0f)
+            if (split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
+        })
+    }
+    val actions = remember { ShellActions(app, activity, { pm.sleepMenu() }) { motion.run(motion.open, 1f) } }
+    // the song sheets and menus over the player follow the app's theme as the pages do (old popTint; b30 white sheet)
+    val theme by m.app.theme.collectAsState()
+    val accentKey by m.app.accentKey.collectAsState()
+    val dark = m.app.dark(androidx.compose.foundation.isSystemInDarkTheme()).also { theme.length }
+    val look = com.oneuibook.siren.next.browse.Look(dark, m.app.accent(activity, dark, accentKey, m.coverAccent))
 
     // the plateau's heart follows the liked songs the pages know; the playing cover's colour is the "album" accent
     val tid = s.track?.id
@@ -76,7 +95,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
     LaunchedEffect(Unit) { Updater.autoCheck(activity, m.prefs) { com.oneuibook.siren.next.settings.offer(activity, it) } }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalMenus provides menus, com.oneuibook.siren.next.browse.LocalLook provides look) {
+    BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus)) {
         val bars = WindowInsets.systemBars
         val display = activity.windowManager.maximumWindowMetrics.bounds
         val given = LocalDisplayDp.current
@@ -88,6 +108,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             d.density,
         )
         val kind = WindowKind.of(win)
+        split = kind.split
         // a split window shows the player beside the pages once something plays (again when the window becomes a split);
         // dragged away by its handle it stays away until the music bar or a song brings it back (b19 item 6)
         val hasTrack = s.track != null
@@ -106,12 +127,13 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                     m.liked.set(t.id.local, !t.liked)
                     app.store.update { it.copy(track = it.track?.copy(liked = !t.liked)) }
                 }
-                override fun add() { itemOf(app.store.value)?.let { m.menu.picking = it } }
-                override fun more() { itemOf(app.store.value)?.let { m.menu.open(it) } }
-                override fun output() { picker = true }
+                override fun add() = pm.plus({ like() }, itemOf(app.store.value))
+                override fun more() = pm.more(itemOf(app.store.value))
+                override fun output() = pm.output()
+                override fun quality() = pm.sound()
             }
         }
-        val host = remember { object : PlayerHost { override fun output() { picker = true } } }
+        val host = remember { object : PlayerHost { override fun output() = pm.output() } }
         // the music bar's drag up moves the player with the finger over the rise's whole travel (the split pane rises from
         // 8dp under the window, the phone's player from its foot)
         val span = if (kind.split) win.h + com.oneuibook.siren.next.layout.Layout.RISE_GAP else win.h
@@ -122,10 +144,11 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             motion.run(motion.open, if (vy < -OPEN_FLING_DP || (vy <= OPEN_FLING_DP && k > 0.35f)) 1f else 0f); Unit
         } }
         PlayerScreen(app, win, motion, host, plateau) { mod -> Pages(app, mod, win, kind, actions, motion.open.targetValue >= 1f, lift, letGo) { motion.run(motion.open, 1f) } }
-        // the song sheets over everything, the player included
+        // the song sheets over everything, the player included, and the menu over them
         ItemSheets(m, actions)
+        MenuLayer(menus, dark)
     }
-    if (picker) OutputPickerHost(app, activity) { picker = false }
+    }
 }
 
 /** The browse pages with the bottom bar over their foot; scrolling down folds the bar (Settings > bottom bar). */
@@ -173,7 +196,9 @@ private fun itemOf(s: PlayerState): BrowseItem? {
 }
 
 /** What the pages ask of the shell. */
-private class ShellActions(private val app: SirenApp, private val activity: Activity, private val open: () -> Unit) : BrowseActions {
+private class ShellActions(private val app: SirenApp, private val activity: Activity, private val sleep: () -> Unit, private val open: () -> Unit) : BrowseActions {
+    override fun sleepTimer() = sleep()
+    override fun sleepStatus(): String? = app.sleep.status(activity)
     override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) =
         app.spotify.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
     override fun playUris(uris: List<String>, index: Int) = app.spotify.playUris(uris, index)

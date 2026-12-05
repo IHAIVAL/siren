@@ -75,6 +75,10 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     var item by mutableStateOf<BrowseItem?>(null)
     /** The song being added to a playlist (the playlist picker is open). */
     var picking by mutableStateOf<BrowseItem?>(null)
+    /** The player's ＋ opened the picker on a song it just liked: the picker's first row takes the like back (old addEntries). */
+    var unlike by mutableStateOf<(() -> Unit)?>(null)
+    /** The queue being saved as a playlist (old saveQueueDialog): the name it is offered under, and the songs. */
+    var savingQueue by mutableStateOf<Pair<String, List<String>>?>(null)
     /** A short message at the bottom (old Player.toast); [noticeKey] changes for the same text twice. */
     var notice by mutableStateOf<Int?>(null)
         private set
@@ -107,6 +111,17 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     fun addTo(playlist: BrowseItem, song: BrowseItem) = io.execute {
         runCatching { spotify.change("POST", "/playlists/${playlist.id}/items", JSONObject().put("uris", org.json.JSONArray().put(song.uri)).toString()) }
             .fold({ say(R.string.pl_added) }, { e -> say(if ((e as? ApiError)?.code in setOf(401, 403)) R.string.pl_relogin_scope else R.string.action_failed) })
+    }
+
+    /** A new private playlist [name] with [uris] in order (old saveQueueToSpotify; Spotify takes 100 a call). */
+    fun saveQueue(name: String, uris: List<String>) = io.execute {
+        val id = me()
+        if (id.isNullOrEmpty() || uris.isEmpty()) { say(R.string.action_failed); return@execute }
+        runCatching {
+            val p = spotify.change("POST", "/me/playlists", JSONObject().put("name", name).put("public", false).toString())
+            for (part in uris.chunked(100))
+                spotify.change("POST", "/playlists/${p.optString("id")}/items", JSONObject().put("uris", org.json.JSONArray(part)).toString())
+        }.fold({ say(R.string.pl_created) }, { e -> say(if ((e as? ApiError)?.code in setOf(401, 403)) R.string.pl_relogin_scope else R.string.action_failed) })
     }
 
     fun create(name: String, song: BrowseItem) = io.execute {
@@ -220,6 +235,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
         }
     }
     menu.picking?.let { song -> PlaylistPicker(m, song) }
+    menu.savingQueue?.let { (name0, uris) -> QueueSaver(menu, name0, uris) }
     Notice(menu)
 }
 
@@ -229,7 +245,8 @@ private fun PlaylistPicker(m: BrowseModel, song: BrowseItem) {
     val got = rememberLoaded(m.spotify, "pick" to song.uri) { menu.ownPlaylists() }
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
-    Sheet(key = "pick:" + song.uri, title = stringResource(R.string.pl_add_track), subtitle = song.title, art = song.image, onClose = { menu.picking = null }) { dismiss ->
+    Sheet(key = "pick:" + song.uri, title = stringResource(R.string.pl_add_track), subtitle = song.title, art = song.image, onClose = { menu.picking = null; menu.unlike = null }) { dismiss ->
+        menu.unlike?.let { un -> SheetRow(stringResource(R.string.unlike), BIcon.HEART) { dismiss(); un() } }
         if (!naming) SheetRow("+ " + stringResource(R.string.pl_create), BIcon.PLUS) { naming = true }
         else NameRow(name, { name = it }) { if (name.isNotBlank()) { dismiss(); menu.create(name.trim(), song) } }
         when (got) {
@@ -237,6 +254,16 @@ private fun PlaylistPicker(m: BrowseModel, song: BrowseItem) {
             is Loaded.Failed -> SheetRow(stringResource(R.string.load_failed), BIcon.INFO) {}
             Loaded.Loading -> Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) { Spinner() }
         }
+    }
+}
+
+/** "대기열을 재생목록으로 저장" (old saveQueueDialog): the name, offered as what plays (or "Queue <date>"), then save. */
+@Composable
+private fun QueueSaver(menu: ItemMenu, name0: String, uris: List<String>) {
+    var name by remember(name0) { mutableStateOf(name0) }
+    Sheet(key = "queue:" + uris.hashCode(), title = stringResource(R.string.queue_save), subtitle = uris.size.toString(), art = null,
+        onClose = { menu.savingQueue = null }) { dismiss ->
+        NameRow(name, { name = it }) { if (name.isNotBlank()) { dismiss(); menu.saveQueue(name.trim(), uris) } }
     }
 }
 
@@ -265,7 +292,8 @@ private const val TOP_GAP_DP = 72
  * then the rows; dragging the header down or tapping the scrim closes it (old GlassMenu.bottomSheet).
  */
 @Composable
-private fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
+internal fun Sheet(key: String, title: String, subtitle: String, art: String?, onClose: () -> Unit, closeNow: Boolean = false,
+                   rows: @Composable ((dismiss: () -> Unit) -> Unit)) {
     val look = LocalLook.current
     val k = remember(key) { Animatable(0f) }
     val drag = remember(key) { Animatable(0f) }
@@ -280,6 +308,8 @@ private fun Sheet(key: String, title: String, subtitle: String, art: String?, on
             scope.launch { k.animateTo(0f, tween(220)); onClose() }
         }
     }
+    // (closed from outside: Back through the app's menu host)
+    LaunchedEffect(closeNow) { if (closeNow) dismiss() }
     // old glass sheet was F5/F8 over a blur; without the blur it is drawn solid so the page does not show through
     val panel = if (look.dark) Color(0xFF161618) else Color(0xFFFAFAFC)
     val text = if (look.dark) Color.White else Color(0xFF0A0A0C)
@@ -317,9 +347,9 @@ private fun Sheet(key: String, title: String, subtitle: String, art: String?, on
 
 /** A sheet row: icon (or a small picture) in front of a large label. */
 @Composable
-private fun SheetRow(title: String, icon: BIcon, art: String? = null, onClick: () -> Unit) {
+internal fun SheetRow(title: String, icon: BIcon, art: String? = null, color: Color? = null, onClick: () -> Unit) {
     val look = LocalLook.current
-    val fg = if (look.dark) Color.White else Color(0xFF0A0A0C)
+    val fg = color ?: if (look.dark) Color.White else Color(0xFF0A0A0C)
     Row(Modifier.fillMaxWidth().heightIn(min = ROW_DP.dp).pressable(Press.ROW, onClick).padding(start = 16.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (art != null) Art(art, Modifier.padding(end = 20.dp).size(24.dp), RoundedCornerShape(5.dp), px = 160, glyph = BIcon.LIST)

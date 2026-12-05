@@ -89,7 +89,7 @@ fun NowStrip(
         val textL = 12f + 40f + 12f
         val iconR = if (one) 2f else 8f
         val iconL = box.w - iconR - 44f
-        Box(Modifier.offset(iconL.dp, ((box.h - 44f) / 2f).dp).size(44.dp).ciMark("strip_out").clickable(remember { MutableInteractionSource() }, null, onClick = onOutput),
+        Box(Modifier.offset(iconL.dp, ((box.h - 44f) / 2f).dp).size(44.dp).ciMark("strip_out").menuAnchor("strip_out").clickable(remember { MutableInteractionSource() }, null, onClick = onOutput),
             contentAlignment = Alignment.Center) { GlyphIcon(output.glyph, ink.copy(alpha = 0.9f), Modifier.size(24.dp)) }
         val textW = (iconL - textL - 4f).coerceAtLeast(10f)
         if (!one) {

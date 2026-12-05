@@ -64,6 +64,8 @@ class SirenApp : Application() {
         internal set // tests put in a store with made-up lyrics
 
     val main = Handler(Looper.getMainLooper())
+    /** The sleep timer (⋮ > 슬립 타이머, the account popup's tile): pauses, fading the in-app player out first. */
+    val sleep by lazy { com.oneuibook.siren.next.playback.SleepTimer(store, { spotify.toggle() }, { SpotifyWebDevice.setLevel(it) }, main) }
     val io = Executors.newFixedThreadPool(4)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: ListenableFuture<MediaController>? = null

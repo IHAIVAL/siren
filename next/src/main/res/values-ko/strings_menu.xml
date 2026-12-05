@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The player's menus (ported from 0.20.0: GlassMenu sound / ⋮ / Aa / sleep timer) -->
+<resources>
+    <string name="snd_song_fmt">곡: %1$s</string>
+    <string name="snd_song_web">웹 플레이어 기준</string>
+    <string name="snd_song_unknown">곡: 재생 중인 기기의 Spotify 음질 설정을 따름</string>
+    <string name="snd_output_fmt">출력: %1$s</string>
+    <string name="snd_kind_bt">블루투스</string>
+    <string name="snd_kind_usb">USB</string>
+    <string name="snd_kind_wired">유선</string>
+    <string name="snd_kind_speaker">이 기기 스피커</string>
+    <string name="snd_mixer_fmt">휴대전화 출력: %1$s · 버퍼 %2$d프레임</string>
+    <string name="snd_volume_fmt">미디어 볼륨 %1$d%%</string>
+    <string name="snd_switch_output">출력 기기 바꾸기</string>
+    <string name="snd_system">휴대전화 소리 설정</string>
+    <string name="hires_none">표준 오디오</string>
+    <string name="sound_more">소리 설정 더 보기</string>
+    <string name="queue_save">대기열을 재생목록으로 저장</string>
+    <string name="queue_save_name">대기열 %1$s</string>
+    <string name="unlike">좋아요 취소</string>
+    <string name="sleep_off">끄기</string>
+    <string name="sleep_min">%1$d분</string>
+    <string name="sleep_end_track">이 곡이 끝나면</string>
+    <string name="sleep_left">%1$d분 남음</string>
+    <string name="sleep_set">%1$d분 뒤 음악이 멈춥니다</string>
+    <string name="sleep_set_end">이 곡이 끝나면 음악이 멈춥니다</string>
+    <string name="sleep_cancelled">슬립 타이머를 껐습니다</string>
+    <string name="lyrics_sync_offset">싱크 미세 조정</string>
+    <string name="this_device">이 기기</string>
+</resources>

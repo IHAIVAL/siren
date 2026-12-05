@@ -1,0 +1,163 @@
+package com.oneuibook.siren.next
+
+import android.app.Activity
+import android.content.Intent
+import android.media.AudioManager
+import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.browse.ItemMenu
+import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.output.LocalRoutes
+import com.oneuibook.siren.next.output.Outputs
+import com.oneuibook.siren.next.settings.SystemEq
+import com.oneuibook.siren.next.spotify.SpotifyWebDevice
+import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.Quality
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.Glyph
+import com.oneuibook.siren.next.ui.MenuEntry
+import com.oneuibook.siren.next.ui.MenuHost
+
+/**
+ * The player's menus, each the 0.20.0 one (docs/NEXT_FIX_PLAN.md 17–20), shown through the one [MenuHost]:
+ * the quality line's sound popover, the output popover, ＋, ⋮ and the sleep timer's choices.
+ * [leave] gets the player out of the way of a page that opens (old close()).
+ */
+class PlayerMenus(
+    private val app: SirenApp,
+    private val activity: Activity,
+    private val host: MenuHost,
+    private val openQueue: () -> Unit,
+    private val leave: () -> Unit,
+) {
+    private fun str(id: Int, vararg a: Any) = activity.getString(id, *a)
+
+    /** Tap on the quality line (old audioInfoSheet): the song's quality, the output, mixer and volume, then the switches. */
+    fun sound() {
+        val s = app.store.value
+        val now = app.routes.now.value.current
+        val e = ArrayList<MenuEntry>()
+        val q = Quality.of(s)
+        e += MenuEntry(if (q != null) str(R.string.snd_song_fmt, q.steps().first() + " · " + str(R.string.snd_song_web)) else str(R.string.snd_song_unknown), BIcon.WAVE)
+        val kind = when (now?.kind) {
+            OutputDevice.Kind.BLUETOOTH -> str(R.string.snd_kind_bt)
+            OutputDevice.Kind.USB -> str(R.string.snd_kind_usb)
+            OutputDevice.Kind.WIRED -> str(R.string.snd_kind_wired)
+            else -> str(R.string.snd_kind_speaker)
+        }
+        e += MenuEntry(str(R.string.snd_output_fmt, kind), glyph = now?.let { Outputs.routeGlyph(it) } ?: Glyph.DEVICE_PHONE)
+        val am = activity.getSystemService(AudioManager::class.java)
+        if (am != null) {
+            runCatching {
+                val sr = am.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toInt()
+                val fb = am.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)?.toInt()
+                if (sr != null && fb != null) e += MenuEntry(str(R.string.snd_mixer_fmt, Quality.khzText(sr / 1000f), fb), BIcon.SLIDERS)
+            }
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            if (max > 0) e += MenuEntry(str(R.string.snd_volume_fmt, Math.round(100f * am.getStreamVolume(AudioManager.STREAM_MUSIC) / max)), BIcon.WAVE)
+        }
+        // (Spotify's web player is never hi-res: old tier "none")
+        e += MenuEntry(str(R.string.hires_none), BIcon.WAVE)
+        if (SystemEq.available(activity)) e += MenuEntry(str(R.string.eq_title), BIcon.SLIDERS) { SystemEq.open(activity) }
+        e += MenuEntry(str(R.string.snd_switch_output), glyph = now?.let { Outputs.routeGlyph(it) } ?: Glyph.DEVICE_PHONE) { LocalRoutes.showSystemSwitcher(activity) }
+        e += MenuEntry(str(R.string.snd_system), BIcon.SETTINGS) {
+            runCatching { activity.startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)) }
+        }
+        e += MenuEntry(str(R.string.sound_more), BIcon.SETTINGS) { leave(); app.browse.open(Route.Settings("playback")) }
+        host.pop(e, heading = now?.name?.takeIf { it.isNotEmpty() } ?: str(R.string.this_device), anchor = host.anchor("quality"))
+    }
+
+    /**
+     * The output label (old deviceMenuAt, with the unified list of §4): the phone's outputs and the Spotify Connect
+     * devices asked once, the one playing checked, "Spotify 앱 열기" last; it grows from the label that was tapped.
+     */
+    fun output() {
+        val a = host.anchor("device")
+        app.routes.read()
+        val spotify = app.store.value.track?.id?.source != Source.LOCAL
+        val show = { connect: List<com.oneuibook.siren.next.spotify.Device>?, limited: Boolean ->
+            val s = app.store.value
+            val local = app.routes.now.value
+            val rows = Outputs.rows(s.output, local.routes, local.current, connect, SpotifyWebDevice.deviceId, limited, spotify)
+            val e = ArrayList<MenuEntry>()
+            for (r in rows) when (r) {
+                is Outputs.Row.Local -> {
+                    val route = r.route
+                    val name = when {
+                        route == null -> str(R.string.this_phone)
+                        route.name.isNotEmpty() -> route.name
+                        route.kind == OutputDevice.Kind.USB -> str(R.string.output_usb)
+                        else -> str(R.string.output_wired)
+                    }
+                    e += MenuEntry(name, glyph = if (route == null) Glyph.DEVICE_PHONE else Outputs.routeGlyph(route), checked = r.current, checkable = true) { pick(r) }
+                }
+                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type), checked = r.current, checkable = true) { pick(r) }
+                is Outputs.Row.ConnectNote -> e += MenuEntry(str(if (r.limited) R.string.output_limit else R.string.output_no_devices))
+                Outputs.Row.FindBluetooth -> e += MenuEntry(str(R.string.output_find_bt), glyph = Glyph.BLUETOOTH) { pick(r) }
+                Outputs.Row.ConnectHeader -> {}
+            }
+            if (spotify) e += MenuEntry(str(R.string.open_spotify_app), BIcon.LINK) { ItemMenu.openInSpotify(activity, "spotify:") }
+            host.pop(e, anchor = a)
+        }
+        if (spotify) app.spotify.devices({ l -> app.main.post { show(l, false) } }, { err -> app.main.post { show(emptyList(), err.code == 429) } })
+        else show(null, false)
+    }
+
+    private fun pick(row: Outputs.Row) {
+        val s = app.store.value
+        for (step in Outputs.pick(row, s.output, app.routes.now.value.current)) when (step) {
+            Outputs.Step.TakeHere -> app.spotify.takeHere()
+            is Outputs.Step.Transfer -> app.spotify.transfer(step.device)
+            Outputs.Step.SystemSwitcher -> LocalRoutes.showSystemSwitcher(activity)
+            Outputs.Step.BluetoothSettings -> LocalRoutes.bluetoothSettings(activity)
+        }
+    }
+
+    /** ＋ (old plusTap): the song is liked at once (＋ turns into the accent ✓), then the playlists rise as a sheet. */
+    fun plus(like: () -> Unit, item: BrowseItem?) {
+        val t = app.store.value.track ?: return
+        if (!t.liked) like()
+        val menu = app.browse.menu
+        menu.unlike = { if (app.store.value.track?.liked == true) like() }
+        item?.let { menu.picking = it }
+    }
+
+    /** ⋮ (old moreMenu): the song's actions as a sheet with the song on top. */
+    fun more(item: BrowseItem?) {
+        val t = app.store.value.track ?: return
+        val menu = app.browse.menu
+        val e = ArrayList<MenuEntry>()
+        val uri = item?.uri
+        if (uri != null) e += MenuEntry(str(R.string.open_in_spotify), BIcon.LINK) { ItemMenu.openInSpotify(activity, uri) }
+        if (item != null && uri.orEmpty().startsWith("spotify:track:")) e += MenuEntry(str(R.string.radio_song), BIcon.INFINITY) {
+            leave()
+            menu.radio(item) { p -> if (p != null) app.main.post { app.spotify.playContext(p.uri, null, emptyList(), 0) } }
+        }
+        if (item != null && ItemMenu.webUrl(uri) != null) e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(activity, item)) menu.say(R.string.action_failed) }
+        e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
+        e += MenuEntry(str(R.string.queue_save), BIcon.PLAYLIST_GO) {
+            val s = app.store.value
+            val uris = (listOfNotNull(s.track?.takeIf { it.id.source == Source.SPOTIFY }?.let { "spotify:track:" + it.id.local }) +
+                s.upNext.filter { it.id.source == Source.SPOTIFY }.map { "spotify:track:" + it.id.local }).distinct()
+            val name = s.context.name.ifEmpty {
+                str(R.string.queue_save_name, java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date()))
+            }
+            menu.savingQueue = name to uris
+        }
+        val st = app.sleep.status(activity)
+        e += MenuEntry(if (st == null) str(R.string.sleep_timer) else str(R.string.sleep_timer) + " · " + st, BIcon.CLOCK, checked = app.sleep.active()) {
+            sleepMenu(host.anchor("more"))
+        }
+        if (SystemEq.available(activity)) e += MenuEntry(str(R.string.eq_title), BIcon.WAVE) { leave(); SystemEq.open(activity) }
+        host.sheet(t.title, t.artist, t.artUrl, e)
+    }
+
+    /** The sleep timer's choices (old GlassMenu.sleepEntries): off while it runs, the minutes, the end of this song. */
+    fun sleepMenu(anchor: androidx.compose.ui.geometry.Rect = host.anchor()) {
+        val e = ArrayList<MenuEntry>()
+        if (app.sleep.active()) e += MenuEntry(str(R.string.sleep_off), BIcon.CLOSE) { app.sleep.cancel(activity) }
+        for (m in com.oneuibook.siren.next.playback.SleepTimer.MINUTES) e += MenuEntry(str(R.string.sleep_min, m), BIcon.CLOCK) { app.sleep.start(activity, m) }
+        e += MenuEntry(str(R.string.sleep_end_track), BIcon.NOTE, checked = app.sleep.endOfSong) { app.sleep.stopAtEndOfSong(activity) }
+        host.pop(e, heading = str(R.string.sleep_timer), anchor = anchor)
+    }
+}

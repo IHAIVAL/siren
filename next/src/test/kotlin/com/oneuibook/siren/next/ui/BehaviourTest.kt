@@ -273,6 +273,12 @@ abstract class BehaviourRig {
         texts(n).any { it == s || (s.length > 8 && it.endsWith(s)) } && b.width > 0f && b.center.x in 0f..(w * d) && b.center.y in 0f..(h * d)
     }?.let { n -> (n.boundsInRoot.center.x / d) to (n.boundsInRoot.center.y / d) }
 
+    /** Where exactly text [s] is drawn inside [box] (dp), or null. */
+    protected fun textIn(s: String, box: LBox): Pair<Float, Float>? = nodes().lastOrNull { n ->
+        val c = n.boundsInRoot.center
+        texts(n).any { it == s } && n.boundsInRoot.width > 0f && c.x / d in box.l..box.r && c.y / d in box.t..box.b
+    }?.let { n -> (n.boundsInRoot.center.x / d) to (n.boundsInRoot.center.y / d) }
+
     protected fun allTexts(): String = nodes().flatMap { texts(it) }.distinct().joinToString(",").take(300)
 
     protected fun shot(): Bitmap {
@@ -297,6 +303,23 @@ abstract class BehaviourRig {
             yy += 1f
         }
         return best
+    }
+
+    /** Brightest less darkest pixel (0..255) in a square around ([x], [y]) dp: a mark there stands out by this much. */
+    protected fun contrast(b: Bitmap, x: Float, y: Float, r: Float): Int {
+        var hi = 0; var lo = 255
+        var yy = y - r
+        while (yy <= y + r) {
+            var xx = x - r
+            while (xx <= x + r) {
+                val c = b.getPixel((xx * d).toInt().coerceIn(0, b.width - 1), (yy * d).toInt().coerceIn(0, b.height - 1))
+                val v = ((c shr 16 and 255) + (c shr 8 and 255) + (c and 255)) / 3
+                hi = maxOf(hi, v); lo = minOf(lo, v)
+                xx += 1f
+            }
+            yy += 1f
+        }
+        return hi - lo
     }
 
     /** Mean colour difference (0..255) between two shots over [box] dp. */
@@ -508,9 +531,11 @@ abstract class BehaviourRig {
             val seen = steps.map { (l, e) ->
                 at(1f, e, l)
                 val m = lay().more
-                Triple("l$l/e$e", lay().moreAlpha, bright(shot(), m.cx, m.cy, 4f))
+                // (seen = the dots stand out from what is around them: white, or the plateau's dark ink in the light
+                // theme, old applyInk, diff item 7)
+                Triple("l$l/e$e", lay().moreAlpha, contrast(shot(), m.cx, m.cy, 6f))
             }
-            check("L1", "가사 열 때·전체화면으로 넓힐 때 ⋮ 계속 보임", seen.all { it.second >= 0.99f && it.third > 170 },
+            check("L1", "가사 열 때·전체화면으로 넓힐 때 ⋮ 계속 보임", seen.all { it.second >= 0.99f && it.third > 70 },
                 seen.joinToString(" ") { "${it.first}:${"%.2f".format(it.second)}/${it.third}" })
             at(1f, if (kind().split) 1f else 0f)
         }
@@ -648,6 +673,68 @@ abstract class BehaviourRig {
             pageChecks()
             playFromList()
             if (kind().split) splitChecks() else playerChecks()
+            menuChecks()
+        }
+    }
+
+    /**
+     * The player's menus (diff 17–23, b30): ⋮ raises the song's sheet, the output label its popover, Aa the lyrics'
+     * popover (size steps keep it open), ＋ likes at once and raises the playlists; Back closes the menu and nothing else.
+     */
+    protected fun menuChecks() {
+        val R = com.oneuibook.siren.next.R.string::class.java
+        fun str(name: String) = app.getString(R.getField(name).getInt(null))
+        at(1f)
+        val more = lay().more
+        if (more.w > 1f) {
+            tap(more.cx, more.cy)
+            check("M1", "⋮ 누르면 곡 시트 (Spotify에서 열기…)", textAt(str("open_in_spotify")) != null, allTexts())
+            back()
+            check("M1", "뒤로가기: 시트만 닫히고 플레이어는 그대로", textAt(str("open_in_spotify")) == null && motion.open.targetValue >= 1f,
+                "open=${motion.open.targetValue} ${allTexts()}")
+        }
+        // the output's icon at the strip's right end (old actionPill device button; the full plateau shows no device)
+        val st = lay().strip
+        val dev = if (lay().stripAlpha > 0.5f && st.h > 1f) (st.r - 28f) to st.cy else null
+        if (dev == null) check("M2", "재생 중 줄의 기기 아이콘 보임", false, "strip=$st a=${lay().stripAlpha}")
+        else {
+            tap(dev.first, dev.second)
+            val row = textAt(str("open_spotify_app"))
+            check("M2", "기기 아이콘 누르면 그 자리에서 기기 팝업", row != null && kotlin.math.abs(row.second - dev.second) < h * 0.6f, "label=$dev row=$row")
+            back()
+            check("M2", "뒤로가기: 기기 팝업만 닫힘", textAt(str("open_spotify_app")) == null && motion.open.targetValue >= 1f, "open=${motion.open.targetValue}")
+        }
+        at(1f, lyrics = 1f)
+        val aa = textAt("Aa")
+        if (aa == null) check("M3", "가사 화면 Aa 보임", false, allTexts())
+        else {
+            val lp = app.browse.lyrics
+            lp.setScale(1f)
+            tap(aa.first, aa.second)
+            val minus = str("lyrics_size") + " − (100%)"
+            val at0 = textAt(minus)
+            check("M3", "Aa 누르면 가사 팝업 (글자 크기…)", at0 != null, allTexts())
+            if (at0 != null) {
+                tap(at0.first, at0.second)
+                check("M3", "글자 크기 −는 팝업을 닫지 않고 값이 바뀜", textAt(str("lyrics_size") + " − (95%)") != null && lp.scale() < 0.99f, "scale=${lp.scale()}")
+            }
+            back()
+            check("M3", "뒤로가기: 팝업만 닫히고 가사는 그대로", textAt(str("lyrics_size") + " − (95%)") == null && motion.lyrics.targetValue >= 1f,
+                "lyrics=${motion.lyrics.targetValue}")
+            lp.setScale(1f)
+        }
+        at(1f)
+        app.store.update { it.copy(track = it.track?.copy(liked = false)) }
+        settle(300)
+        val plus = textAt(str("a11y_add"))
+        if (plus == null) check("M4", "플래토 ＋ 보임", false, allTexts())
+        else {
+            tap(plus.first, plus.second)
+            val pick = textAt("+ " + str("pl_create"))
+            check("M4", "＋ 누르면 바로 좋아요, 이어서 플레이리스트 시트", app.store.value.track?.liked == true && pick != null,
+                "liked=${app.store.value.track?.liked} pick=$pick")
+            back()
+            check("M4", "뒤로가기: 시트만 닫힘", textAt("+ " + str("pl_create")) == null && motion.open.targetValue >= 1f, "open=${motion.open.targetValue}")
         }
     }
 }

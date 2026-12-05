@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The player's menus (ported from 0.20.0: GlassMenu sound / ⋮ / Aa / sleep timer) -->
+<resources>
+    <string name="snd_song_fmt">Song: %1$s</string>
+    <string name="snd_song_web">web player quality</string>
+    <string name="snd_song_unknown">Song: as set in Spotify on the playing device</string>
+    <string name="snd_output_fmt">Output: %1$s</string>
+    <string name="snd_kind_bt">Bluetooth</string>
+    <string name="snd_kind_usb">USB</string>
+    <string name="snd_kind_wired">Wired</string>
+    <string name="snd_kind_speaker">This device\'s speaker</string>
+    <string name="snd_mixer_fmt">Phone output: %1$s · buffer %2$d frames</string>
+    <string name="snd_volume_fmt">Media volume %1$d%%</string>
+    <string name="snd_switch_output">Change output device</string>
+    <string name="snd_system">Phone sound settings</string>
+    <string name="hires_none">Standard audio</string>
+    <string name="sound_more">More sound settings</string>
+    <string name="queue_save">Save queue as playlist</string>
+    <string name="queue_save_name">Queue %1$s</string>
+    <string name="unlike">Remove from Liked Songs</string>
+    <string name="sleep_off">Turn off</string>
+    <string name="sleep_min">%1$d min</string>
+    <string name="sleep_end_track">End of this song</string>
+    <string name="sleep_left">%1$d min left</string>
+    <string name="sleep_set">Music will stop in %1$d min</string>
+    <string name="sleep_set_end">Music will stop after this song</string>
+    <string name="sleep_cancelled">Sleep timer off</string>
+    <string name="lyrics_sync_offset">Sync offset</string>
+    <string name="this_device">This device</string>
+</resources>

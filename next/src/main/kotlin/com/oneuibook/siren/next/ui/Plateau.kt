@@ -81,6 +81,8 @@ interface PlateauActions {
     fun add()
     fun more()
     fun output()
+    /** The quality line was tapped: the sound popover (old audioInfoSheet). */
+    fun quality() {}
 }
 
 /** The output's label on the compact plateau (§4: name and icon of where the sound is now). */
@@ -159,7 +161,7 @@ fun Plateau(
         val small = fg.copy(alpha = 0.6f)
         Label(time(pos), rows[Part.ELAPSED], small, shadow)
         Label("-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], small, shadow, align = TextAlign.End)
-        FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f - compact)
+        FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f - compact, onClick = actions::quality)
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.liked == true, fg, actions)
         val on = fg
@@ -342,11 +344,13 @@ private fun LyricPill(text: String, item: PlateauRows.Item, color: Color, dark: 
 
 /** The quality line: the longest of its texts that fits; centred on the full plateau, left on the compact one. */
 @Composable
-private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, shadow: Shadow, center: Float) {
+private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, shadow: Shadow, center: Float, onClick: () -> Unit) {
     if (item.alpha <= 0.01f || steps.isEmpty()) return
     val measurer = rememberTextMeasurer()
     val style = TextStyle(color = color, fontSize = item.sp.sp, shadow = shadow)
-    Canvas(Modifier.place(item.box).ciMark("quality").graphicsLayer { alpha = item.alpha }) {
+    // (old audioBadge: a tap opens the sound popover from it, diff item 17)
+    Canvas(Modifier.place(item.box).ciMark("quality").menuAnchor("quality").graphicsLayer { alpha = item.alpha }
+        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)) {
         val fit = steps.firstOrNull { measurer.measure(it, style).size.width <= size.width } ?: steps.last()
         val m = measurer.measure(fit, style, maxLines = 1)
         val x = (size.width - m.size.width).coerceAtLeast(0f) / 2 * center
@@ -359,7 +363,7 @@ private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, sha
     if (item.alpha <= 0.01f) return
     val name = o.name.ifEmpty { stringResource(R.string.this_phone) }
     val b = item.box
-    Box(Modifier.place(LBox(b.l, b.t - 10f, b.r, b.b + 10f)).ciMark("device").graphicsLayer { alpha = item.alpha }
+    Box(Modifier.place(LBox(b.l, b.t - 10f, b.r, b.b + 10f)).ciMark("device").menuAnchor("device").graphicsLayer { alpha = item.alpha }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
         .semantics { contentDescription = name }, contentAlignment = Alignment.CenterEnd) {
         val icon = (b.h * 0.8f).dp
@@ -377,13 +381,14 @@ private fun Actions(item: PlateauRows.Item, liked: Boolean, fg: Color, a: Platea
     val z = b.h
     // (old plateau: ＋ alone; the box holds as many buttons as fit, ＋ first)
     val list = listOf(
-        Triple(Glyph.PLUS, R.string.a11y_add, a::add),
+        // (old plusTap / likeChanged: ＋ likes at once and turns into the accent ✓)
+        Triple(if (liked) Glyph.CHECK else Glyph.PLUS, R.string.a11y_add, a::add),
         Triple(if (liked) Glyph.HEART_FILL else Glyph.HEART, R.string.a11y_like, a::like),
         Triple(Glyph.MORE_V, R.string.a11y_more, a::more),
     ).take(kotlin.math.round(b.w / z).toInt().coerceIn(1, 3))
     list.forEachIndexed { i, (g, label, f) ->
         Button(PlateauRows.Item(LBox(b.l + i * z, b.t, b.l + (i + 1) * z, b.b), item.alpha), g,
-            if (g == Glyph.HEART_FILL) ACCENT else fg, PlateauRows.ACTION_GLYPH, label, f)
+            if (g == Glyph.HEART_FILL || g == Glyph.CHECK) ACCENT else fg, PlateauRows.ACTION_GLYPH, label, f)
     }
 }
 
@@ -392,8 +397,8 @@ private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float,
     if (item.alpha <= 0.01f) return
     val desc = stringResource(label)
     val mark = when (g) { Glyph.PLAY, Glyph.PAUSE -> "play"; Glyph.NEXT -> "next"; Glyph.PREV -> "prev"; Glyph.SHUFFLE -> "shuffle"
-        Glyph.REPEAT, Glyph.REPEAT_ONE -> "repeat"; Glyph.PLUS -> "plus"; Glyph.HEART, Glyph.HEART_FILL -> "like"; Glyph.MORE_V -> "more_p"; else -> "" }
-    Box(Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).graphicsLayer { alpha = item.alpha }
+        Glyph.REPEAT, Glyph.REPEAT_ONE -> "repeat"; Glyph.PLUS, Glyph.CHECK -> "plus"; Glyph.HEART, Glyph.HEART_FILL -> "like"; Glyph.MORE_V -> "more_p"; else -> "" }
+    Box(Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark).menuAnchor(mark)).graphicsLayer { alpha = item.alpha }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
         .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
         GlyphIcon(g, color, Modifier.requiredSize((item.box.w * glyph).dp))
