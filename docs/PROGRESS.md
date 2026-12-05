@@ -3913,6 +3913,15 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 테스트 106개 통과(새로: 싱크 선택 11, 타임라인 5, 가사 그림 2, 채우기 8). 그림 `next/build/outputs/ui-screens/n5_*.png`.
 - 아직: 가사 페이지 둘레(위 헤더 커버·제목·＋ ⋮, 아래 큐·Aa·Sing 줄, Aa 메뉴의 "가사 여기서 시작", "지금 시작" 버튼, 수동 연결)와 가로·분할 배치는 N6~N7 전환·배치와 함께. 로마자 제목 곡의 원래 글자 제목 찾기(옛 LyricsTitle, Ado "Ibara")와 가사 출처 진단은 N8 전에. BPM 출처는 N10.
 
+### N6 전환 + 플레이어 화면
+- 도구 최신 안정판 (사용자 12-05 "최신 앱 환경이랑 언어로"): Kotlin 2.5.0, AGP 9.5.3, Gradle 9.9.3, Compose BOM 2026.12.00, Media3 1.11.1, next targetSdk 37 (dba8e424). Kotlin 2.5가 막는 한 줄 (old app LyricsVideoOcr.miss에 `: Unit`, 동작 같음).
+- ui/PlayerMotion: 진행값 4개(open/expand/lyrics/sheet) Animatable, 손가락 drag + 놓으면 Settle(가까운 끝, 1.2/s 넘는 fling은 그쪽 끝, 420ms 비례, 최소 140ms, 넘침 없음). Back: 시트 → 가사 → 펼침 → 플레이어.
+- ui/PlayerScreen: Layout.compute 하나로 전부 배치 (페이지, 띠, 커버 시트, 가사 배경·페이지·미리보기, 헤더, 칩 줄 queue·Aa·Sing, 큐 패널, 플래토, 핸들). AppShell: WindowSpec(인셋 + maximumWindowMetrics), 분할 창은 플레이어 열린 채 시작, 출력 선택기.
+- 가사 연 채 펼치기 (§3.5): 헤더 커버·제목은 제자리에서 사라지고(처음 40%) 큰 커버는 제자리에서 나타남(마지막 40%), 칩은 아래에서 사라지고 위에서 나타남. 끝(e=1)에서는 진짜 헤더·칩으로 넘김.
+- 테스트 160 (N9/N10 포함): SettleTest, LayoutTest.expandWithLyricsFadesInPlace / expandWithoutLyricsHasNoGhosts, PlayerShotTest(폰, 폰 가사, 폴드 울트라 분할, 가사 연 채 반쯤 펼침). 캡처 테스트는 Frames.pace(테스트 시계가 움직일 때만 프레임)로 — 매 프레임 시간을 읽는 가사가 Robolectric 즉시 vsync에서 끝나지 않던 문제.
+- 둘러보기 스레드 N9·N10 병합 (3ed13503, de8570b5). N8에서 연결: BrowseHost, auth, 테마/accent/nav, RecapStore·Scrobbler onState, 가사 설정(LyricsPrefs 순서·크기), settingsRestored, 매니페스트 REQUEST_INSTALL_PACKAGES + EQ queries.
+- 남음: Aa 메뉴(가사 여기서 시작, 지금 시작, 직접 연결), 큐 패널은 아직 upNext 목록만.
+
 ### N9 둘러보기 (병렬 스레드, 브랜치 `claude/project-thread-1izdvq`, 사용자 12-05 승인)
 - 패키지 `browse/` + `spotify/SpotifyBrowse.kt`. 셸은 `BrowseHost(model, actions, modifier, padding, accent, cover)` 하나만 넣으면 됨: 탭(홈·탐색·보관함·검색)마다 페이지 쌓기, 뒤로, 곡 메뉴·알림 줄까지 그 안에서(분할 화면에서도 왼쪽 칸 안). 재생은 `BrowseActions`(→ `SpotifyPlayback.playContext/playUris`), 플레이어 쪽은 `BrowseModel.notePlaying(contextUri, title, image)`로 홈 최근 칸을 바로 채움.
 - `SpotifyBrowse`: 옛 캐시 규칙 그대로(신선 기간·보관 기간, 429·오류 땐 보관본), 메모리 + 디스크, 같은 요청은 한 번만 보냄, 처음엔 보관본으로 즉시 그리고(`fromSaved`) 새 답으로 바꿈. 당겨서 새로고침·변경(좋아요 등)이 버린 답은 재시작 뒤에도 디스크에서 돌아오지 않음. 2026 API 모양(`item`/`items`, 재생목록 50개, `/me/library`) 둘 다 읽음.
