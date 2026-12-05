@@ -18,10 +18,12 @@ import kotlin.math.sqrt
  * melts to nothing at its rim, where the album background under it takes over. Made once per track (with the cover,
  * two songs ahead); every layout shows a window of it, and a transition only moves that window.
  *
- * Same on every side (b30, user "블러가 아래만 더 큰것도 문제야", "미러 꼬라지": the flipped copies looked sharp, an ink
- * blot): the blur and the darkening start at the cover's edge and rise at once ([rise], steep at 0), growing with the
- * distance from the cover the same way above, below, left, right and at the corners, to [BLUR_MAX] and 0.7 dark by
- * [LENGTH]. Only the cover itself is sharp.
+ * Same on every side, and the old bottom mirror's look (user 12-05: the blur and the darkening start at the cover's edge
+ * and are the same above, below, beside and at the corners; next-compare run 3: b30's steep rise made a dark, foggy
+ * band right under the cover where 0.20.0 runs the cover's colours on and lets them melt): the distance from the cover
+ * goes along the old curve ([Mirror.blurCurve], gentle at the edge, whole near the end) over [LENGTH], the old mirror's
+ * length (the window's foot under the cover: about 1.1 covers on a phone, 1.2 on the unfolded split); the blur reaches
+ * the old bottom mirror's 2.6 × 40 dp ([BLUR_MAX] covers) and the darkening its 70 %. Only the cover itself is sharp.
  */
 object MirrorCanvas {
     /** The cover's cell in the sheet (px) and how far the mirrors reach beyond it, in covers. */
@@ -29,7 +31,9 @@ object MirrorCanvas {
     const val REACH = 1.25f
     /** The full blur, in covers (old bottom 2.6 × 40dp over a ~400dp cover), and how far from the edge it is reached. */
     const val BLUR_MAX = 0.26f
-    const val LENGTH = 0.45f
+    const val LENGTH = 1.15f
+    /** Where the sheet starts to melt into the album background under it, in covers from the cover's edge (to [REACH]). */
+    const val MELT_FROM = 0.85f
     /** The darkening at [LENGTH] (old bottom mirror's 70 %), on every side. */
     const val DARK_END = Mirror.IMM_DARK_END
     /** Blurred copies the sheet mixes between: enough that a point mixes two close blurs, never sharp with blurred. */
@@ -48,16 +52,13 @@ object MirrorCanvas {
     /** How far the blur, the darkening and the melt have come at a sheet point [u], [v] (in covers, the cover at 0..1). */
     data class At(val blur: Float, val dark: Float, val alpha: Float)
 
-    /** Rises at once from the edge (no flat start that left a sharp copy there): 1 − (1 − t)³. */
-    fun rise(t: Float): Float { val q = 1f - t.coerceIn(0f, 1f); return 1f - q * q * q }
-
     fun at(u: Float, v: Float): At {
         val dx = max(0f, max(-u, u - 1f))
         val dy = max(0f, max(-v, v - 1f))
         // (the distance from the cover, the same rule on every side and round the corners)
         val d = sqrt(dx * dx + dy * dy)
-        val k = rise(d / LENGTH)
-        fun melt(e: Float): Float { val t = min(1f, e / REACH); return 1f - t * t * (3f - 2f * t) }
+        val k = Mirror.blurCurve(d / LENGTH)
+        fun melt(e: Float): Float { val t = ((e - MELT_FROM) / (REACH - MELT_FROM)).coerceIn(0f, 1f); return 1f - t * t * (3f - 2f * t) }
         return At(k, DARK_END * k, melt(dx) * melt(dy))
     }
 
@@ -82,10 +83,13 @@ object MirrorCanvas {
             for (x in 0 until s) base[row + x] = cp[ry + reflect(x - m, c)] or (0xFF shl 24)
         }
         // 4) blur and darkening by the distance from the cover's edge, over the whole sheet at once: a few blurred copies,
-        // each point taking the two whose blur brackets its own
+        // each point taking the two whose blur brackets its own. The copies are spaced by the square of their place, so
+        // near the cover, where the blur is small, two neighbours differ by a pixel or two (a sharp copy mixed with a
+        // much blurred one read as a ghost)
         val rMax = BLUR_MAX * c
         val levels = Array(LEVELS) { k ->
-            if (k == 0) base else blurredCopy(base, s, rMax * k / (LEVELS - 1))
+            val q = k / (LEVELS - 1f)
+            if (k == 0) base else blurredCopy(base, s, rMax * q * q)
         }
         val out = IntArray(s * s)
         for (y in 0 until s) {
@@ -94,7 +98,7 @@ object MirrorCanvas {
             for (x in 0 until s) {
                 val u = (x - m + 0.5f) / c
                 val a = at(u, v)
-                val f = a.blur * (LEVELS - 1)
+                val f = sqrt(a.blur) * (LEVELS - 1)
                 val k = min(LEVELS - 2, f.toInt())
                 val p = Blur.mix(levels[k][row + x], levels[k + 1][row + x], f - k)
                 val d = 1f - a.dark

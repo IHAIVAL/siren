@@ -53,8 +53,12 @@ class MirrorTest {
         val below = MirrorCanvas.at(0.5f, 1.2f); val above = MirrorCanvas.at(0.5f, -0.2f)
         val left = MirrorCanvas.at(-0.2f, 0.5f); val right = MirrorCanvas.at(1.2f, 0.5f)
         for (a in listOf(above, left, right)) { assertEquals(below.blur, a.blur, 1e-5f); assertEquals(below.dark, a.dark, 1e-5f) }
-        // (b30 "미러 꼬라지": no sharp copy beside the cover; a few % of a cover out the blur is already well on its way)
-        assertTrue("blurred right at the edge", MirrorCanvas.at(0.5f, 1.03f).blur > 0.18f)
+        // (next-compare run 3: the old bottom mirror's curve over its length, on every side: the cover's colours run on at
+        // the edge and the blur grows steadily; b30's steep start made the dark foggy band. No long sharp copy either:
+        // a fifth of a cover out it is well blurred, more than a tenth of the full blur)
+        for (t in listOf(0.1f, 0.25f, 0.5f, 0.75f)) assertEquals(Mirror.blurCurve(t), MirrorCanvas.at(0.5f, 1f + t * MirrorCanvas.LENGTH).blur, 1e-5f)
+        assertTrue("blur under way a fifth of a cover out", MirrorCanvas.at(0.5f, 1.2f).blur > 0.1f)
+        assertTrue("the mirror is still there where it starts to melt", MirrorCanvas.at(0.5f, 1f + MirrorCanvas.MELT_FROM).alpha > 0.99f)
         assertEquals(MirrorCanvas.DARK_END, MirrorCanvas.at(0.5f, 1f + MirrorCanvas.LENGTH).dark, 1e-4f)
         assertEquals(MirrorCanvas.DARK_END, MirrorCanvas.at(0.5f, -MirrorCanvas.LENGTH).dark, 1e-4f)
         assertEquals(0f, MirrorCanvas.at(0.5f, 1f).dark, 1e-4f)
