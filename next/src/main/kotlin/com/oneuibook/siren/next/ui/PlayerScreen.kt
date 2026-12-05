@@ -1,0 +1,235 @@
+package com.oneuibook.siren.next.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.art.ShownTrack
+import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.Ghost
+import com.oneuibook.siren.next.layout.Layout
+import com.oneuibook.siren.next.layout.PlayerLayout
+import com.oneuibook.siren.next.layout.SplitShare
+import com.oneuibook.siren.next.layout.WindowKind
+import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.lyrics.LyricsTimeline
+import com.oneuibook.siren.next.state.TrackId
+
+/** What the player needs from around it: the pages beside it, the output picker, Aa. */
+interface PlayerHost {
+    fun output()
+    fun lyricsMenu() {}
+}
+
+/**
+ * The player (N6): every element placed by [Layout.compute] from the window and [motion]'s progress values, the pages
+ * ([pages]) under it. Moving any value moves everything with it; nothing here animates a position by itself.
+ */
+@Composable
+fun PlayerScreen(
+    app: SirenApp,
+    win: WindowSpec,
+    motion: PlayerMotion,
+    host: PlayerHost,
+    actions: PlateauActions,
+    pages: @Composable (Modifier) -> Unit,
+) {
+    val s by app.store.state.collectAsState()
+    val ready by app.art.ready.collectAsState()
+    val found by app.lyrics.lyrics.collectAsState()
+    var shown by remember { mutableStateOf(ShownTrack.Shown(null, null)) }
+    var since by remember { mutableLongStateOf(0L) }
+    var lastId by remember { mutableStateOf<TrackId?>(null) }
+    val now = android.os.SystemClock.elapsedRealtime()
+    if (s.track?.id != lastId) { lastId = s.track?.id; since = now }
+    shown = ShownTrack.pick(s.track, shown, ready, since, now)
+    val kind = WindowKind.of(win)
+    val lay = Layout.compute(win, motion.progress, SplitShare.resolve(kind, win.w, null), s.panels)
+    val words = (s.track?.let { found[it.id] } as? LyricsFor.Found)?.lyrics?.takeIf { shown.track?.id == s.track?.id }
+    val pos = { s.playback.positionAt(android.os.SystemClock.elapsedRealtime()) }
+    val label = com.oneuibook.siren.next.outputLabel(app)
+    val d = LocalDensity.current
+
+    BackHandler(enabled = motion.open.targetValue > 0f) { motion.back(kind.split) }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        lay.pages?.let { pages(Modifier.place(it)) }
+        lay.band?.let { Box(Modifier.place(it).background(Color.Black)) }
+
+        // the player's pane: everything in it is clipped to it, the mirror included
+        Box(Modifier.place(lay.pane).clipToBounds().background(Color.Black)) {
+            val o = lay.pane
+            fun Modifier.at(b: LBox) = this.place(b.offset(-o.l, -o.t))
+            val drag = remember { VelocityTracker() }
+            // the lyrics' background: the cover's colours, under the lines
+            if (lay.lyricsAlpha > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = lay.lyricsAlpha }.background(backdrop(s.palette.corners, s.palette.base)))
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = lay.coverAlpha }) {
+                CoverSheet(shown.art, lay.cover.offset(-o.l, -o.t), lay.sheet.offset(-o.l, -o.t))
+            }
+            for (g in lay.ghosts) when (g.part) {
+                Ghost.Part.COVER -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = g.alpha }) {
+                    CoverSheet(shown.art, g.box.offset(-o.l, -o.t), Layout.sheetOf(g.box).offset(-o.l, -o.t), coverOnly = true)
+                }
+                Ghost.Part.CHIPS -> Chips(Modifier.at(g.box).graphicsLayer { alpha = g.alpha }, words?.hasPron == true, s.singOn, motion, app, host)
+            }
+            // a vertical drag on the player: down closes it (phone), up raises the queue; with the queue up, down lowers it
+            Box(
+                Modifier.fillMaxSize().pointerInput(kind) {
+                    var target: androidx.compose.animation.core.Animatable<Float, *>? = null
+                    var sign = 1f
+                    detectVerticalDragGestures(
+                        onDragStart = { target = null },
+                        onDragEnd = {
+                            val t = target ?: return@detectVerticalDragGestures
+                            val v = drag.calculateVelocity().y / size.height * sign
+                            drag.resetTracking()
+                            motion.release(t, v)
+                        },
+                    ) { ch, dy ->
+                        drag.addPosition(ch.uptimeMillis, ch.position)
+                        if (target == null) {
+                            val p = motion.progress
+                            target = when {
+                                p.sheet > 0f -> motion.sheet.also { sign = -1f }
+                                dy < 0 && p.lyrics == 0f && !kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE -> motion.sheet.also { sign = -1f }
+                                dy > 0 && p.lyrics == 0f && !kind.split -> motion.open.also { sign = -1f }
+                                else -> null
+                            }
+                        }
+                        val t = target ?: return@detectVerticalDragGestures
+                        motion.drag(t, sign * dy / size.height)
+                    }
+                },
+            )
+            if (words != null) {
+                val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
+                val page = remember(words, s.singOn) { LyricsTimeline.shown(words, s.singOn, preview = false) }
+                if (lay.preview.h > 1f && lay.lyricsAlpha < 1f)
+                    LyricsPreview(pre, pos, Modifier.at(lay.preview).graphicsLayer { alpha = 1f - lay.lyricsAlpha }.clickable { motion.toggleLyrics() })
+                if (lay.lyricsAlpha > 0f && lay.lyrics.h > 1f)
+                    LyricsPage(page, pos, { app.spotify.seek(it) }, Modifier.at(lay.lyrics).graphicsLayer { alpha = lay.lyricsAlpha }, anchor = (lay.lyrics.h * 0.3f).dp)
+            }
+            if (lay.headerAlpha > 0f) Header(Modifier.at(lay.header).graphicsLayer { alpha = lay.headerAlpha }, s.track?.title.orEmpty(), s.track?.artist.orEmpty(), actions) { motion.toggleLyrics() }
+            if (lay.chipsAlpha > 0f) Chips(Modifier.at(lay.chips).graphicsLayer { alpha = lay.chipsAlpha }, words?.hasPron == true, s.singOn, motion, app, host)
+            if (motion.progress.sheet > 0f) Queue(Modifier.at(lay.sheetPanel), s.upNext.map { it.title to it.artist })
+            val line = words?.let { w -> w.lines.getOrNull(w.lineAt(pos()))?.text }
+            Plateau(s.copy(track = shown.track ?: s.track), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet, lay.plateauShort, label, actions, line)
+        }
+        lay.handle?.let { h -> Handle(Modifier.place(h), win, motion) }
+    }
+}
+
+/** A box in dp from the layout as a modifier: offset and size, in the parent's coordinates. */
+fun Modifier.place(b: LBox): Modifier = this.offset(b.l.dp, b.t.dp).requiredSize(b.w.coerceAtLeast(0f).dp, b.h.coerceAtLeast(0f).dp)
+
+/** The lyrics' background: the cover's corner colours over its darkest wash (old lyrics gradient). */
+private fun backdrop(corners: List<Int>, base: Int): Brush {
+    val c = corners.ifEmpty { listOf(base) }.map { Color(it).copy(alpha = 1f) }
+    val dark = Color(base).copy(alpha = 1f)
+    return Brush.verticalGradient(listOf(mix(c.first(), dark, 0.45f), mix(c.getOrElse(2) { c.first() }, dark, 0.6f), dark))
+}
+
+private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
+
+/** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ ⋮; a tap closes the lyrics. */
+@Composable
+private fun Header(m: Modifier, title: String, artist: String, actions: PlateauActions, onTap: () -> Unit) {
+    Row(m.clickable(onClick = onTap), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            BasicText(title, style = TextStyle(color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(artist, style = TextStyle(color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(40.dp).clickable { actions.add() }.padding(10.dp))
+        GlyphIcon(Glyph.MORE_V, Color.White, Modifier.size(40.dp).clickable { actions.more() }.padding(10.dp))
+    }
+}
+
+/** queue · Aa · Sing above the compact plateau (Sing only on a song with a pronunciation line). */
+@Composable
+private fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, motion: PlayerMotion, app: SirenApp, host: PlayerHost) {
+    Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Chip(stringResource(R.string.lyrics_queue), false) { motion.toggleSheet() }
+        Chip("Aa", false) { host.lyricsMenu() }
+        if (hasPron) Chip("Sing", singOn) { app.toggleSing() }
+    }
+}
+
+@Composable
+private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.background(if (on) Color.White else Color(0x33FFFFFF), RoundedCornerShape(12.dp)).clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    ) { BasicText(label, style = TextStyle(color = if (on) Color.Black else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)) }
+}
+
+/** The queue under the raised block (N9 fills it with the source's queue and the now-playing strip, N8). */
+@Composable
+private fun Queue(m: Modifier, rows: List<Pair<String, String>>) {
+    Column(m.background(Color(0xF0121214), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).padding(16.dp).verticalScroll(rememberScrollState())) {
+        BasicText(stringResource(R.string.lyrics_queue), style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold))
+        for ((t, a) in rows) Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            BasicText(t, style = TextStyle(color = Color.White, fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(a, style = TextStyle(color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** The grip on the split's band: dragged left the player covers the pages (Progress.expand), let go it settles. */
+@Composable
+private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion) {
+    val v = remember { VelocityTracker() }
+    Box(
+        m.pointerInput(win) {
+            detectHorizontalDragGestures(
+                onDragEnd = { motion.release(motion.expand, -v.calculateVelocity().x / (win.w * density)); v.resetTracking() },
+            ) { ch, dx ->
+                v.addPosition(ch.uptimeMillis, ch.position)
+                // the band travels from its place to the window's left edge over the whole expand
+                val lay = Layout.compute(win, motion.progress.copy(expand = 0f), SplitShare.resolve(WindowKind.of(win), win.w, null))
+                val span = (lay.band?.l ?: win.w / 2f).coerceAtLeast(1f)
+                motion.drag(motion.expand, -dx / density / span)
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) { Box(Modifier.size(4.dp, 40.dp).background(Color(0x99FFFFFF), RoundedCornerShape(2.dp))) }
+}

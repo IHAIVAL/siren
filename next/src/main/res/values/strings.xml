@@ -33,4 +33,6 @@
     <string name="output_switch">Switch output</string>
     <string name="output_no_devices">No other devices. Open Spotify on a device first.</string>
     <string name="output_limit">Spotify\'s request limit is reached; the device list can\'t load right now.</string>
+    <string name="lyrics_queue">Up next</string>
+    <string name="dev_open_player">Open the player</string>
 </resources>

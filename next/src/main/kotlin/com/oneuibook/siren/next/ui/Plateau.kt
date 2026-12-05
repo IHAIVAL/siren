@@ -305,7 +305,6 @@ private fun time(ms: Long): String {
 @Composable
 private fun density(): Float = androidx.compose.ui.platform.LocalDensity.current.density
 
-private fun Modifier.place(b: LBox): Modifier = offset(b.l.dp, b.t.dp).requiredSize(max(0f, b.w).dp, max(0f, b.h).dp)
 
 @Composable
 private fun Label(text: String, item: PlateauRows.Item, spPerDp: Float, color: Color, shadow: Shadow, bold: Boolean = false, align: TextAlign = TextAlign.Start) {

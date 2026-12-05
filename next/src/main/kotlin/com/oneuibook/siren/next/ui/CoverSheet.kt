@@ -30,11 +30,12 @@ import com.oneuibook.siren.next.layout.Box
  * the mirror starts as sharp as the cover. Nothing here is rebuilt when the boxes move or resize.
  */
 @Composable
-fun CoverSheet(art: Art?, cover: Box, sheet: Box, modifier: Modifier = Modifier.fillMaxSize()) {
+fun CoverSheet(art: Art?, cover: Box, sheet: Box, modifier: Modifier = Modifier.fillMaxSize(), coverOnly: Boolean = false) {
     val images = remember(art) { art?.let { it.cover.asImageBitmap() to it.sheet.asImageBitmap() } }
     Canvas(modifier) {
         val (c, s) = images ?: return@Canvas
         val cr = px(cover)
+        if (coverOnly) { drawImageInto(c, cr); return@Canvas }
         drawImageInto(s, px(sheet))
         val e = MirrorSheet.EDGE_DP * density
         edge(c, cr, e, Side.BOTTOM); edge(c, cr, e, Side.TOP); edge(c, cr, e, Side.LEFT); edge(c, cr, e, Side.RIGHT)

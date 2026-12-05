@@ -30,10 +30,12 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         handle(intent)
         setContent {
-            DevShell(app, loggedIn, error,
-                onLogin = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.auth.authorizeUrl()))) },
-                onSaveClient = { app.auth.switchClient(it); loggedIn = app.auth.loggedIn; error = null },
-                onPlayLiked = ::playLiked)
+            val login = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.auth.authorizeUrl()))) }
+            val save = { id: String -> app.auth.switchClient(id); loggedIn = app.auth.loggedIn; error = null }
+            if (!loggedIn) DevShell(app, false, error, onLogin = login, onSaveClient = save, onPlayLiked = ::playLiked)
+            else AppShell(app) { m, openPlayer ->
+                DevShell(app, true, error, onLogin = login, onSaveClient = save, onPlayLiked = ::playLiked, modifier = m, onOpenPlayer = openPlayer)
+            }
         }
     }
 
