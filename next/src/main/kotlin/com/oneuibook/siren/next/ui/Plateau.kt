@@ -1,0 +1,374 @@
+package com.oneuibook.siren.next.ui
+
+import android.os.SystemClock
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.PlateauRows
+import com.oneuibook.siren.next.layout.PlateauRows.Part
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Quality
+import com.oneuibook.siren.next.state.RepeatMode
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/** What the plateau's buttons do. */
+interface PlateauActions {
+    fun toggle()
+    fun next()
+    fun previous()
+    fun seek(ms: Long)
+    fun shuffle()
+    fun repeat()
+    fun like()
+    fun add()
+    fun more()
+    fun output()
+}
+
+/** The output's label on the compact plateau (§4: name and icon of where the sound is now). */
+data class OutputLabel(val name: String, val glyph: Glyph)
+
+/**
+ * The plateau (§3.1): one composable for the full, compact and raised forms. [box] is its place from the layout (dp,
+ * the parent's coordinates); [compact] and [sheet] its form (Layout.plateauCompact, Progress.sheet); the rows inside
+ * come from [PlateauRows], so every frame of a movement is drawn from the same function.
+ */
+@Composable
+fun Plateau(
+    s: PlayerState,
+    box: LBox,
+    compact: Float,
+    sheet: Float,
+    short: Float,
+    output: OutputLabel,
+    actions: PlateauActions,
+    lyricLine: String? = null,
+    dark: Boolean = isSystemInDarkTheme(),
+) {
+    if (box.w <= 1f || box.h <= 1f) return
+    // the light theme: the old ink colour for text and buttons, a light face (old Ui.INK, plateauSolid)
+    val fg = if (dark) Color.White else Color(INK)
+    val rows = PlateauRows.of(box.w, compact, sheet, short)
+    val playing = s.playback.playing
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(playing) {
+        now = SystemClock.elapsedRealtime()
+        while (playing) withFrameMillis { now = SystemClock.elapsedRealtime() }
+    }
+    val waveK by animateFloatAsState(if (playing) 1f else 0f, tween(260), label = "wave")
+    val corners = s.palette.corners.map { animateColorAsState(Color(it), tween(PAL_BLEND_MS), label = "glow").value }
+    val shape = RoundedCornerShape(squircleRadius(box.w, box.h).dp)
+    val dur = s.track?.durationMs ?: 0L
+    var scrub by remember { mutableStateOf<Float?>(null) }
+    val pos by remember(s.playback) { derivedStateOf { s.playback.positionAt(now) } }
+    val frac = scrub ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    val glowClock = remember { GlowClock() }
+
+    Box(
+        Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).clip(shape)
+            .pointerInput(Unit) { detectTapGestures { } },   // the plateau takes its touches (none reach the cover)
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val t = glowClock.at(now, playing)
+            glowFace(corners, t, dark)
+            val r = squircleRadius(box.w, box.h).dp.toPx()
+            drawRoundRect(Color(RIM), cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx()),
+                topLeft = Offset(0.5f.dp.toPx(), 0.5f.dp.toPx()), size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()))
+        }
+        val bar = rows[Part.BAR]
+        Canvas(Modifier.place(bar.box).graphicsLayer { alpha = bar.alpha }
+            .pointerInput(dur) {
+                if (dur <= 0) return@pointerInput
+                detectTapGestures { o -> actions.seek((o.x / size.width * dur).toLong()) }
+            }
+            .pointerInput(dur) {
+                if (dur <= 0) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragStart = { o -> scrub = (o.x / size.width).coerceIn(0f, 1f) },
+                    onDragEnd = { scrub?.let { actions.seek((it * dur).toLong()) }; scrub = null },
+                    onDragCancel = { scrub = null },
+                ) { ch, _ -> scrub = (ch.position.x / size.width).coerceIn(0f, 1f) }
+            }) {
+            seekBar(frac, rows.wave * waveK * (if (scrub != null) 0f else 1f), now, scrub != null)
+        }
+        val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
+        Label(s.track?.title.orEmpty(), rows[Part.TITLE], PlateauRows.TITLE_SP, fg, shadow, bold = true)
+        Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], PlateauRows.ARTIST_SP, fg.copy(alpha = 0.7f), shadow)
+        Label(lyricLine.orEmpty(), rows[Part.LYRIC], PlateauRows.LYRIC_SP, fg.copy(alpha = 0.9f), shadow)
+        val small = fg.copy(alpha = 0.6f)
+        Label(time(pos), rows[Part.ELAPSED], PlateauRows.LABEL_SP, small, shadow)
+        Label("-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], PlateauRows.LABEL_SP, small, shadow, align = TextAlign.End)
+        FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f - compact)
+        OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
+        Actions(rows[Part.ACTIONS], s.track?.liked == true, fg, actions)
+        val on = fg
+        val off = fg.copy(alpha = 0.38f)
+        Button(rows[Part.SHUFFLE], Glyph.SHUFFLE, if (s.shuffle) on else off, PlateauRows.SIDE_GLYPH * (if (s.shuffle) PlateauRows.ON_SCALE else 1f), R.string.a11y_shuffle, actions::shuffle)
+        Button(rows[Part.PREV], Glyph.PREV, on, PlateauRows.SKIP_GLYPH, R.string.a11y_previous, actions::previous)
+        Button(rows[Part.PLAY], if (playing) Glyph.PAUSE else Glyph.PLAY, on, PlateauRows.PLAY_GLYPH, if (playing) R.string.a11y_pause else R.string.a11y_play, actions::toggle)
+        Button(rows[Part.NEXT], Glyph.NEXT, on, PlateauRows.SKIP_GLYPH, R.string.a11y_next, actions::next)
+        val rep = s.repeat != RepeatMode.OFF
+        Button(rows[Part.REPEAT], if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, if (rep) on else off,
+            PlateauRows.SIDE_GLYPH * (if (rep) PlateauRows.ON_SCALE else 1f), R.string.a11y_repeat, actions::repeat)
+    }
+}
+
+/** Corner radius of a w×h element under the squircle rule of the collapsed bottom bar (old Ui.shapeR, dp). */
+fun squircleRadius(w: Float, h: Float): Float {
+    val m = min(w, h)
+    if (m <= 0f) return 0f
+    if (kotlin.math.abs(w - h) < m * 0.2f) return m / 2f
+    return min(20f, m * 0.34f)
+}
+
+const val PAL_BLEND_MS = 600
+private const val RIM = 0x5CFFFFFF
+private const val INK = 0xFF1C1C1E
+private const val GLOW_ALPHA = 0.8f
+private const val SOLID_TINT = 0.12f
+private const val GLOW_DRIFT = 0.22f
+private val GLOW_SPEED = doubleArrayOf(0.31, 0.23, 0.27, 0.19)
+private val GLOW_AT = arrayOf(floatArrayOf(0.05f, 0.1f), floatArrayOf(0.95f, 0f), floatArrayOf(0.1f, 1f), floatArrayOf(0.9f, 0.95f))
+
+/** The glow's lights drift while a song plays and rest where they were when it paused (old glowPausedAt). */
+private class GlowClock {
+    private var shown = 0.0
+    private var last = -1L
+    fun at(now: Long, playing: Boolean): Double {
+        if (playing && last >= 0) shown += (now - last) / 1000.0
+        last = now
+        return shown
+    }
+}
+
+/**
+ * The plateau's face (user 12-03, approved v2): One UI's dark card with a little of the cover's colour, then the four
+ * corner colours as soft lights drifting slowly (Samsung Music's player background), the whole [GLOW_ALPHA] opaque over
+ * the mirror; no blur over the mirror.
+ */
+private fun DrawScope.glowFace(corners: List<Color>, t: Double, dark: Boolean) {
+    val mean = Color(corners.sumOf { it.red.toDouble() }.toFloat() / 4, corners.sumOf { it.green.toDouble() }.toFloat() / 4,
+        corners.sumOf { it.blue.toDouble() }.toFloat() / 4)
+    drawRect(mix(Color(if (dark) 0xFF1C1C1E else 0xFFF4F2F6), mean, SOLID_TINT), alpha = GLOW_ALPHA)
+    val w = size.width
+    val h = size.height
+    val rad = max(w, h) * 0.62f
+    for (i in 0 until 4) {
+        val col = glowColor(corners[i], dark)
+        val ph = i * 1.7
+        val sp = GLOW_SPEED[i]
+        val fx = GLOW_AT[i][0] + GLOW_DRIFT * sin(t * sp + ph).toFloat() * (if (GLOW_AT[i][0] < 0.5f) 1f else -1f)
+        val fy = GLOW_AT[i][1] + GLOW_DRIFT * 1.4f * cos(t * sp * 0.8 + ph * 1.3).toFloat() * (if (GLOW_AT[i][1] < 0.5f) 1f else -1f)
+        val rr = rad * (1f + 0.12f * sin(t * sp * 0.6 + ph * 0.7).toFloat())
+        drawRect(Brush.radialGradient(0f to col, 0.45f to col.copy(alpha = 0.55f), 1f to col.copy(alpha = 0f),
+            center = Offset(w * fx, h * fy), radius = rr), alpha = GLOW_ALPHA)
+    }
+}
+
+/** A corner colour as a light: more saturated; brightness 0.35–0.6 (dark theme) or at least 0.85, a little paler (light). */
+private fun glowColor(c: Color, dark: Boolean): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.RGBToHSV((c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt(), hsv)
+    hsv[1] = min(1f, hsv[1] * 1.5f + 0.1f)
+    hsv[2] = if (dark) hsv[2].coerceIn(0.35f, 0.6f) else max(hsv[2], 0.85f)
+    val col = Color(android.graphics.Color.HSVToColor(hsv))
+    return if (dark) col else mix(col, Color(0xFFF8F6FA), 0.2f)
+}
+
+private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
+
+private val ACCENT = Color(0xFFE92D44)
+
+/**
+ * The progress bar (old G-style seek bar): a thin track, the played part in the accent with three wave layers over it
+ * while playing ([wave] 0 = flat: compact plateau, raised block, scrubbing), the thumb a white disc with an accent core
+ * and soft rings. The line runs through the middle of this canvas; the waves rise above it.
+ */
+private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolean) {
+    val y = size.height / 2
+    val span = size.width
+    val len = span * frac.coerceIn(0f, 1f)
+    val track = 1.6f.dp.toPx()
+    drawRoundRect(Color(0x608E9695), Offset(0f, y - track), Size(span, track * 2), CornerRadius(track))
+    if (wave > 0.001f && len > 0f) {
+        val phase = (now % 3_600_000L) / 1000.0 * 2.7
+        val light = mix(ACCENT, Color.White, 0.5f)
+        val cols = listOf(light.copy(alpha = 112 / 255f), Color.White.copy(alpha = 144 / 255f), ACCENT.copy(alpha = 144 / 255f))
+        for (layer in 0 until 3) {
+            val amp = min(23f.dp.toPx() * (1 - layer * .14f) * wave, len * 0.5f)
+            drawPath(wavePath(len, y, amp, phase, layer), cols[layer])
+        }
+    }
+    if (len > 0f) {
+        val played = 1.8f.dp.toPx()
+        drawRoundRect(ACCENT, Offset(0f, y - played), Size(len, played * 2), CornerRadius(played))
+    }
+    val grow = if (thick) 1.25f else 1f
+    for (i in 0 until 3) drawCircle(ACCENT.copy(alpha = (if (i == 0) 15 else if (i == 1) 36 else 64) / 255f), (10 - i * 2).dp.toPx() * grow, Offset(len, y))
+    drawCircle(Color.White, 6.dp.toPx() * grow, Offset(len, y))
+    drawCircle(ACCENT, 4.4f.dp.toPx() * grow, Offset(len, y))
+}
+
+/** One wave layer over the played part (old MediaWave height, eased at both ends). */
+internal fun waveHeight(t: Double, phase: Double, layer: Int): Pair<Float, Float> {
+    val angle = PI * t
+    val frequency = PI * (4.2 + layer * .6)
+    val osc = frequency * t - phase * (1 + layer * .12) + layer * 1.8
+    val env = sin(angle)
+    val level = .71 + .29 * sin(osc)
+    val slope = PI * sin(2 * angle) * level + env * env * .29 * frequency * cos(osc)
+    return (env * env * level).toFloat() to slope.toFloat()
+}
+
+private fun wavePath(length: Float, base: Float, amp: Float, phase: Double, layer: Int): Path {
+    val out = Path()
+    val samples = max(16, min(64, (length / 40f).toInt() + 1))
+    val step = 1f / samples
+    var prevSlope = waveHeight(0.0, phase, layer).second
+    var px = 0f
+    var py = base
+    out.moveTo(px, py)
+    for (i in 1..samples) {
+        val t = i * step
+        val (lv, slope) = waveHeight(t.toDouble(), phase, layer)
+        val nx = length * t
+        val ny = base - amp * lv
+        out.cubicTo(px + length * step / 3f, (py - amp * prevSlope * step / 3f).coerceIn(base - amp, base),
+            nx - length * step / 3f, (ny + amp * slope * step / 3f).coerceIn(base - amp, base), nx, ny)
+        px = nx; py = ny; prevSlope = slope
+    }
+    out.close()
+    return out
+}
+
+private fun time(ms: Long): String {
+    val s = ms / 1000
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}
+
+@Composable
+private fun density(): Float = androidx.compose.ui.platform.LocalDensity.current.density
+
+private fun Modifier.place(b: LBox): Modifier = offset(b.l.dp, b.t.dp).requiredSize(max(0f, b.w).dp, max(0f, b.h).dp)
+
+@Composable
+private fun Label(text: String, item: PlateauRows.Item, spPerDp: Float, color: Color, shadow: Shadow, bold: Boolean = false, align: TextAlign = TextAlign.Start) {
+    if (item.alpha <= 0.01f || text.isEmpty()) return
+    BasicText(
+        text, Modifier.place(item.box).graphicsLayer { alpha = item.alpha },
+        style = TextStyle(color = color, fontSize = (item.box.h * spPerDp).sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            shadow = shadow, textAlign = align, lineHeight = item.box.h.sp),
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** The quality line: the longest of its texts that fits; centred on the full plateau, left on the compact one. */
+@Composable
+private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, shadow: Shadow, center: Float) {
+    if (item.alpha <= 0.01f || steps.isEmpty()) return
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(color = color, fontSize = (item.box.h * PlateauRows.LABEL_SP).sp, shadow = shadow)
+    Canvas(Modifier.place(item.box).graphicsLayer { alpha = item.alpha }) {
+        val fit = steps.firstOrNull { measurer.measure(it, style).size.width <= size.width } ?: steps.last()
+        val m = measurer.measure(fit, style, maxLines = 1)
+        val x = (size.width - m.size.width).coerceAtLeast(0f) / 2 * center
+        drawText(m, topLeft = Offset(x, (size.height - m.size.height) / 2))
+    }
+}
+
+@Composable
+private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, shadow: Shadow, onClick: () -> Unit) {
+    if (item.alpha <= 0.01f) return
+    val name = o.name.ifEmpty { stringResource(R.string.this_phone) }
+    val b = item.box
+    Box(Modifier.place(LBox(b.l, b.t - 10f, b.r, b.b + 10f)).graphicsLayer { alpha = item.alpha }
+        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
+        .semantics { contentDescription = name }, contentAlignment = Alignment.CenterEnd) {
+        val icon = (b.h * 0.8f).dp
+        BasicText(name, Modifier.padding(end = icon + 4.dp),
+            style = TextStyle(color = color, fontSize = (b.h * PlateauRows.LABEL_SP).sp, shadow = shadow, textAlign = TextAlign.End),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        GlyphIcon(o.glyph, color, Modifier.requiredSize(icon))
+    }
+}
+
+@Composable
+private fun Actions(item: PlateauRows.Item, liked: Boolean, fg: Color, a: PlateauActions) {
+    if (item.alpha <= 0.01f) return
+    val b = item.box
+    val z = b.h
+    val list = listOf(
+        Triple(Glyph.PLUS, R.string.a11y_add, a::add),
+        Triple(if (liked) Glyph.HEART_FILL else Glyph.HEART, R.string.a11y_like, a::like),
+        Triple(Glyph.MORE_V, R.string.a11y_more, a::more),
+    )
+    list.forEachIndexed { i, (g, label, f) ->
+        Button(PlateauRows.Item(LBox(b.l + i * z, b.t, b.l + (i + 1) * z, b.b), item.alpha), g,
+            if (g == Glyph.HEART_FILL) ACCENT else fg, PlateauRows.ACTION_GLYPH, label, f)
+    }
+}
+
+@Composable
+private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float, label: Int, onClick: () -> Unit) {
+    if (item.alpha <= 0.01f) return
+    val desc = stringResource(label)
+    Box(Modifier.place(item.box).graphicsLayer { alpha = item.alpha }
+        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
+        .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
+        GlyphIcon(g, color, Modifier.requiredSize((item.box.w * glyph).dp))
+    }
+}

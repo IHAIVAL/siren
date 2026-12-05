@@ -12,4 +12,24 @@
     <string name="dev_nothing">Nothing playing</string>
     <string name="dev_login_failed">Sign-in failed: %1$s</string>
     <string name="dev_shell_note">Test screen (N2). The player screen replaces it.</string>
+    <!-- player (N4) -->
+    <string name="this_phone">This phone</string>
+    <string name="a11y_play">Play</string>
+    <string name="a11y_pause">Pause</string>
+    <string name="a11y_next">Next</string>
+    <string name="a11y_previous">Previous</string>
+    <string name="a11y_shuffle">Shuffle</string>
+    <string name="a11y_repeat">Repeat</string>
+    <string name="a11y_like">Like</string>
+    <string name="a11y_add">Add to playlist</string>
+    <string name="a11y_more">More</string>
+    <string name="output_title">Play on</string>
+    <string name="output_here">On this phone</string>
+    <string name="output_connect">Spotify Connect devices</string>
+    <string name="output_find_bt">Find Bluetooth devices</string>
+    <string name="output_wired">Wired headphones</string>
+    <string name="output_usb">USB audio</string>
+    <string name="output_switch">Switch output</string>
+    <string name="output_no_devices">No other devices. Open Spotify on a device first.</string>
+    <string name="output_limit">Spotify\'s request limit is reached; the device list can\'t load right now.</string>
 </resources>

@@ -1,0 +1,201 @@
+package com.oneuibook.siren.next.ui
+
+import android.graphics.Canvas
+import android.graphics.CornerPathEffect
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+
+/**
+ * The player's icons, hand-drawn on a 24×24 grid (the old app's own glyphs, same shapes; no icon library, no Material).
+ * Drawn straight into the canvas so a glyph can be any size and colour on any frame of a movement.
+ */
+enum class Glyph {
+    PLAY, PAUSE, NEXT, PREV, SHUFFLE, REPEAT, REPEAT_ONE, PLUS, HEART, HEART_FILL, MORE_V, CHECK,
+    HEADPHONES, EARBUDS, DAC, SPEAKER, DEVICE_PHONE, DEVICE_FOLDABLE, DEVICE_TABLET, DEVICE_PC, BLUETOOTH,
+}
+
+@Composable
+fun GlyphIcon(g: Glyph, color: Color, modifier: Modifier) {
+    Canvas(modifier) { drawGlyph(g, size.width / 2, size.height / 2, minOf(size.width, size.height), color) }
+}
+
+/** Draws [g] centred at ([cx], [cy]) [size] px wide. */
+fun DrawScope.drawGlyph(g: Glyph, cx: Float, cy: Float, size: Float, color: Color) {
+    if (size <= 0f || color.alpha <= 0f) return
+    drawIntoCanvas { Glyphs.draw(it.nativeCanvas, g, cx, cy, size, color.toArgb()) }
+}
+
+internal object Glyphs {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+    private val r = RectF()
+    private val round2 = CornerPathEffect(2.2f)
+    private val round1 = CornerPathEffect(1.2f)
+
+    fun draw(c: Canvas, g: Glyph, cx: Float, cy: Float, size: Float, color: Int) {
+        c.save()
+        c.translate(cx - size / 2f, cy - size / 2f)
+        c.scale(size / 24f, size / 24f)
+        p.reset()
+        p.isAntiAlias = true
+        p.color = color
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeJoin = Paint.Join.ROUND
+        path.reset()
+        render(c, g)
+        c.restore()
+    }
+
+    private fun stroke(w: Float) { p.style = Paint.Style.STROKE; p.strokeWidth = w; p.pathEffect = null }
+    private fun fill() { p.style = Paint.Style.FILL; p.pathEffect = null }
+
+    private fun render(c: Canvas, g: Glyph) {
+        val t = path
+        when (g) {
+            Glyph.PLAY -> {
+                fill(); p.pathEffect = round2
+                t.moveTo(6.5f, 3.8f); t.lineTo(20.4f, 12f); t.lineTo(6.5f, 20.2f); t.close()
+                c.drawPath(t, p)
+            }
+            Glyph.PAUSE -> {
+                fill()
+                r.set(5.6f, 4f, 9.9f, 20f); c.drawRoundRect(r, 1.3f, 1.3f, p)
+                r.set(14.1f, 4f, 18.4f, 20f); c.drawRoundRect(r, 1.3f, 1.3f, p)
+            }
+            Glyph.NEXT, Glyph.PREV -> {
+                fill()
+                if (g == Glyph.PREV) c.scale(-1f, 1f, 12f, 12f)
+                p.pathEffect = round1
+                t.moveTo(2.2f, 5.6f); t.lineTo(12f, 12f); t.lineTo(2.2f, 18.4f); t.close()
+                t.moveTo(11.8f, 5.6f); t.lineTo(21.6f, 12f); t.lineTo(11.8f, 18.4f); t.close()
+                c.drawPath(t, p)
+            }
+            Glyph.SHUFFLE -> {
+                stroke(1.8f)
+                t.moveTo(3f, 17f); t.lineTo(6.5f, 17f); t.cubicTo(11f, 17f, 12.5f, 7f, 17f, 7f); t.lineTo(20.5f, 7f)
+                t.moveTo(3f, 7f); t.lineTo(6.5f, 7f); t.cubicTo(8.6f, 7f, 9.9f, 9.2f, 10.9f, 11.2f)
+                t.moveTo(13.1f, 12.8f); t.cubicTo(14.1f, 14.8f, 15.4f, 17f, 17f, 17f); t.lineTo(20.5f, 17f)
+                c.drawPath(t, p)
+                t.reset()
+                t.moveTo(18f, 4.4f); t.lineTo(20.8f, 7f); t.lineTo(18f, 9.6f)
+                t.moveTo(18f, 14.4f); t.lineTo(20.8f, 17f); t.lineTo(18f, 19.6f)
+                c.drawPath(t, p)
+            }
+            Glyph.REPEAT, Glyph.REPEAT_ONE -> {
+                stroke(1.8f)
+                t.moveTo(4f, 12.5f); t.lineTo(4f, 10f); t.cubicTo(4f, 8.3f, 5.3f, 7f, 7f, 7f); t.lineTo(19.5f, 7f)
+                t.moveTo(17f, 4.5f); t.lineTo(19.5f, 7f); t.lineTo(17f, 9.5f)
+                t.moveTo(20f, 11.5f); t.lineTo(20f, 14f); t.cubicTo(20f, 15.7f, 18.7f, 17f, 17f, 17f); t.lineTo(4.5f, 17f)
+                t.moveTo(7f, 14.5f); t.lineTo(4.5f, 17f); t.lineTo(7f, 19.5f)
+                c.drawPath(t, p)
+                if (g == Glyph.REPEAT_ONE) {
+                    fill()
+                    p.textSize = 7.5f; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true
+                    c.drawText("1", 12f, 14.6f, p)
+                }
+            }
+            Glyph.PLUS -> {
+                stroke(2.2f)
+                c.drawLine(12f, 4.5f, 12f, 19.5f, p); c.drawLine(4.5f, 12f, 19.5f, 12f, p)
+            }
+            Glyph.HEART, Glyph.HEART_FILL -> {
+                if (g == Glyph.HEART) stroke(1.8f) else fill()
+                t.moveTo(12f, 20.4f)
+                t.cubicTo(5f, 15.6f, 2.4f, 12.2f, 2.4f, 8.6f)
+                t.cubicTo(2.4f, 5.6f, 4.8f, 3.6f, 7.4f, 3.6f)
+                t.cubicTo(9.4f, 3.6f, 11f, 4.8f, 12f, 6.6f)
+                t.cubicTo(13f, 4.8f, 14.6f, 3.6f, 16.6f, 3.6f)
+                t.cubicTo(19.2f, 3.6f, 21.6f, 5.6f, 21.6f, 8.6f)
+                t.cubicTo(21.6f, 12.2f, 19f, 15.6f, 12f, 20.4f)
+                t.close()
+                c.drawPath(t, p)
+            }
+            Glyph.MORE_V -> {
+                fill()
+                c.drawCircle(12f, 4.6f, 1.9f, p); c.drawCircle(12f, 12f, 1.9f, p); c.drawCircle(12f, 19.4f, 1.9f, p)
+            }
+            Glyph.CHECK -> {
+                stroke(2.2f)
+                t.moveTo(4.4f, 12.6f); t.lineTo(9.4f, 17.6f); t.lineTo(19.6f, 6.6f)
+                c.drawPath(t, p)
+            }
+            Glyph.HEADPHONES -> {
+                stroke(1.8f)
+                t.moveTo(4f, 15f); t.lineTo(4f, 12f); t.cubicTo(4f, 7.4f, 7.6f, 3.8f, 12f, 3.8f)
+                t.cubicTo(16.4f, 3.8f, 20f, 7.4f, 20f, 12f); t.lineTo(20f, 15f)
+                c.drawPath(t, p)
+                fill()
+                r.set(3f, 13f, 8f, 20.6f); c.drawRoundRect(r, 2f, 2f, p)
+                r.set(16f, 13f, 21f, 20.6f); c.drawRoundRect(r, 2f, 2f, p)
+            }
+            Glyph.EARBUDS -> {
+                stroke(1.75f)
+                c.drawCircle(7.2f, 8f, 3.4f, p); c.drawLine(8.6f, 11.2f, 8.6f, 19.2f, p)
+                c.drawCircle(16.8f, 8f, 3.4f, p); c.drawLine(15.4f, 11.2f, 15.4f, 19.2f, p)
+            }
+            Glyph.DAC -> {
+                stroke(1.7f)
+                r.set(5.5f, 7.2f, 18.5f, 17.8f); c.drawRoundRect(r, 2.8f, 2.8f, p)
+                r.set(9.4f, 3.2f, 14.6f, 7.2f); c.drawRoundRect(r, 1.1f, 1.1f, p)
+                c.drawLine(12f, 17.8f, 12f, 21f, p)
+                p.style = Paint.Style.FILL
+                c.drawCircle(12f, 12.5f, 1.5f, p)
+            }
+            Glyph.SPEAKER -> {
+                stroke(1.8f)
+                r.set(5.5f, 2.5f, 18.5f, 21.5f); c.drawRoundRect(r, 2.8f, 2.8f, p)
+                c.drawCircle(12f, 14.6f, 3.4f, p)
+                fill()
+                c.drawCircle(12f, 6.8f, 1.3f, p)
+            }
+            Glyph.DEVICE_PHONE -> {
+                stroke(1.75f)
+                r.set(6.8f, 2.6f, 17.2f, 21.4f); c.drawRoundRect(r, 2.5f, 2.5f, p)
+                fill()
+                r.set(10.3f, 4.4f, 13.7f, 5.4f); c.drawRoundRect(r, 0.5f, 0.5f, p)
+                stroke(1.4f)
+                c.drawLine(9.8f, 19.2f, 14.2f, 19.2f, p)
+            }
+            Glyph.DEVICE_FOLDABLE -> {
+                stroke(1.75f)
+                r.set(3.2f, 4.2f, 20.8f, 19.8f); c.drawRoundRect(r, 2.3f, 2.3f, p)
+                stroke(1.25f)
+                c.drawLine(12f, 4.4f, 12f, 19.6f, p)
+                fill()
+                r.set(11.1f, 3.3f, 12.9f, 5f); c.drawRoundRect(r, 0.6f, 0.6f, p)
+                r.set(11.1f, 19f, 12.9f, 20.7f); c.drawRoundRect(r, 0.6f, 0.6f, p)
+                c.drawCircle(17.8f, 6.2f, 0.7f, p)
+            }
+            Glyph.DEVICE_TABLET -> {
+                stroke(1.75f)
+                r.set(2.8f, 4.8f, 21.2f, 19.2f); c.drawRoundRect(r, 2.2f, 2.2f, p)
+                fill()
+                c.drawCircle(12f, 6.5f, 0.65f, p)
+                stroke(1.3f)
+                c.drawLine(9.5f, 17.3f, 14.5f, 17.3f, p)
+            }
+            Glyph.DEVICE_PC -> {
+                stroke(1.75f)
+                r.set(2.8f, 3.6f, 21.2f, 16f); c.drawRoundRect(r, 2.1f, 2.1f, p)
+                c.drawLine(12f, 16f, 12f, 19.6f, p)
+                c.drawLine(7.6f, 20f, 16.4f, 20f, p)
+            }
+            Glyph.BLUETOOTH -> {
+                // the rune: a vertical stroke with two closed loops to the right, crossed to the left
+                stroke(1.8f)
+                t.moveTo(6.6f, 7.6f); t.lineTo(16.6f, 16.2f); t.lineTo(12f, 20.2f); t.lineTo(12f, 3.8f)
+                t.lineTo(16.6f, 7.8f); t.lineTo(6.6f, 16.4f)
+                c.drawPath(t, p)
+            }
+        }
+    }
+}

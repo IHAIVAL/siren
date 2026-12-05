@@ -12,4 +12,24 @@
     <string name="dev_nothing">再生中の曲はありません</string>
     <string name="dev_login_failed">ログイン失敗: %1$s</string>
     <string name="dev_shell_note">確認用の画面 (N2)。プレーヤー画面ができると消えます。</string>
+    <!-- player (N4) -->
+    <string name="this_phone">このスマートフォン</string>
+    <string name="a11y_play">再生</string>
+    <string name="a11y_pause">一時停止</string>
+    <string name="a11y_next">次の曲</string>
+    <string name="a11y_previous">前の曲</string>
+    <string name="a11y_shuffle">シャッフル</string>
+    <string name="a11y_repeat">リピート</string>
+    <string name="a11y_like">いいね</string>
+    <string name="a11y_add">プレイリストに追加</string>
+    <string name="a11y_more">その他</string>
+    <string name="output_title">再生デバイス</string>
+    <string name="output_here">このスマートフォンで</string>
+    <string name="output_connect">Spotify Connect デバイス</string>
+    <string name="output_find_bt">Bluetooth デバイスを探す</string>
+    <string name="output_wired">有線イヤホン</string>
+    <string name="output_usb">USB オーディオ</string>
+    <string name="output_switch">出力を切り替え</string>
+    <string name="output_no_devices">ほかのデバイスがありません。先にデバイスで Spotify を開いてください。</string>
+    <string name="output_limit">Spotify のリクエスト上限のため、今はデバイス一覧を読み込めません。</string>
 </resources>

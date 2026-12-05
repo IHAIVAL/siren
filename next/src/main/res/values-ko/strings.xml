@@ -12,4 +12,24 @@
     <string name="dev_nothing">재생 중인 곡 없음</string>
     <string name="dev_login_failed">로그인 실패: %1$s</string>
     <string name="dev_shell_note">확인용 화면 (N2). 플레이어 화면이 생기면 없어집니다.</string>
+    <!-- player (N4) -->
+    <string name="this_phone">이 휴대폰</string>
+    <string name="a11y_play">재생</string>
+    <string name="a11y_pause">일시정지</string>
+    <string name="a11y_next">다음 곡</string>
+    <string name="a11y_previous">이전 곡</string>
+    <string name="a11y_shuffle">셔플</string>
+    <string name="a11y_repeat">반복</string>
+    <string name="a11y_like">좋아요</string>
+    <string name="a11y_add">플레이리스트에 추가</string>
+    <string name="a11y_more">더보기</string>
+    <string name="output_title">재생 기기 선택</string>
+    <string name="output_here">이 휴대폰에서</string>
+    <string name="output_connect">Spotify Connect 기기</string>
+    <string name="output_find_bt">Bluetooth 기기 찾기</string>
+    <string name="output_wired">유선 이어폰</string>
+    <string name="output_usb">USB 오디오</string>
+    <string name="output_switch">출력 바꾸기</string>
+    <string name="output_no_devices">다른 기기가 없어요. 먼저 기기에서 Spotify를 열어 주세요.</string>
+    <string name="output_limit">Spotify 요청 한도에 걸려 지금은 기기 목록을 못 불러와요.</string>
 </resources>
