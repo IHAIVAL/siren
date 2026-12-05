@@ -74,7 +74,7 @@ class AppShellShotTest {
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
             Box(Modifier.fillMaxSize().background(Color(0xFF303040))) {
-                BottomBar(app, app.browse, 411f, folded = true, bottomInset = 24f, onOpenPlayer = {}, modifier = Modifier.align(Alignment.BottomCenter))
+                BottomBar(app, app.browse, 411f, 300f, folded = true, bottomInset = 24f, tablet = false, onOpenPlayer = {}, modifier = Modifier.fillMaxSize())
             }
         }
         Frames.run(800)

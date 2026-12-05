@@ -1,205 +1,328 @@
 package com.oneuibook.siren.next.ui
 
+import android.graphics.Bitmap
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.BIcons
 import com.oneuibook.siren.next.browse.BrowseModel
-import com.oneuibook.siren.next.browse.Icon
 import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.lerp
 import kotlin.math.abs
 
 /**
- * The bottom chrome (§3.4, old Dock): the tab pill with the places and search, and the music bar.
- *  - Phone-wide pages: the music bar above the tab pill; scrolled down it folds to one row — the first place's button,
- *    the music bar as a thin pill, search — all [BarSize.FOLD_H] tall (pending bug 8: pill height = button height).
- *  - Wide pages ([BarSize.ROW_MIN_W] dp and up): one row, the tab pill then the music bar.
- *  - Nothing playing: the tabs alone, never folded.
- * The music bar: art, title (never cut for the time: the time goes to the second line, on the artist's baseline),
- * play/pause only; a tap or a drag up opens the player, a swipe left / right is next / previous.
+ * The bottom chrome, the old Dock (app/…/Dock.java) ported: its geometry ([Dock.geometry], layoutGeometry0) and its
+ * drawing (drawBar, drawTabs, drawMini, ProgressLine) value for value (user 12-05: "옛 앱 그대로"):
+ *  - phone: the tab pill (71dp, 10dp from the sides, ≤ 460dp) with the music bar (71dp) 8dp above it; scrolled down it
+ *    folds over 340 ms (emphasized): the pill parts into the first tab's button at the left and search at the right
+ *    (48dp each), the music bar comes down between them (48dp tall, as the buttons: pending fix 12-04);
+ *  - a phone-bar window at least 700dp wide: one row, the tabs centred in the left half, the music bar in the right;
+ *  - a tablet-sized window (wide, ≥ 840dp): the tablet row (66dp) of tabs with search at its end, in the pages' area.
+ * The pill: the bar's frost (barTint), a 1dp rim, the chosen tab under a soft accent capsule with its glyph and label in
+ * the accent. The music bar: the frost with the cover's middle band blurred over it (0.62) under a dark film, the
+ * plateau's light rim, the played part filling the bar in a light accent wash, the cover, title 14sp, artist 12sp, the
+ * time left on the artist's line, ⏯; a tap or a drag up opens the player, a swipe sideways skips.
  */
-object BarSize {
+object Dock {
     const val ROW_MIN_W = 700f
     const val SIDE = 10f
     const val MAX_W = 460f
     const val TABS_H = 71f
     const val MINI_H = 71f
-    const val GAP = 7f
-    const val BOTTOM = 12f
-    const val FOLD_H = 48f
+    const val GAP = 8f
+    /** Old "raise bottom floating controls" default: the bar's foot over the navigation area. */
+    const val RAISE = 18f
+    const val FOLD_BTN = 48f
+    /** The folded music bar: as tall as the buttons beside it (pending fix 12-04 "pill height = button height"). */
+    const val FOLD_MINI_H = 48f
+    const val FOLD_GAP = 6f
     const val ROW_H = 66f
     const val ROW_M = 16f
-    const val MINI_MAX = 560f
+    const val CARD_R = 20f
+    const val COLLAPSE_MS = 340
 
-    /** The height the bar takes above the bottom inset (the pages pad by this). */
-    fun height(wide: Boolean, playing: Boolean, folded: Boolean): Float = when {
-        wide -> ROW_H + ROW_M
-        !playing -> TABS_H + BOTTOM
-        folded -> FOLD_H + BOTTOM
-        else -> MINI_H + GAP + TABS_H + BOTTOM
+    data class Geo(val pill: LBox, val foldTab: LBox?, val mini: LBox?, val tablet: Boolean)
+
+    /**
+     * Where the bar's parts are in a [w] × [h] area (dp) over a [nav] navigation inset: [tablet] for a tablet-sized
+     * window; [slots] the pill's slots (tabs + search); [mini] 0..1 the music bar shown; [collapse] 0..1 folded.
+     */
+    fun geometry(w: Float, h: Float, nav: Float, tablet: Boolean, slots: Int, mini: Float, collapse: Float, winW: Float = w): Geo {
+        val bottom = h - maxOf(nav + RAISE, 10f)
+        if (tablet) {
+            // (old keptTabW: the tabs as wide as in the whole window, narrower only where the pages' area is too small;
+            // centred in the window's left half beside the player, as the old row split 5:5)
+            val tw0 = ((winW - 2f * ROW_M) * 0.09f).coerceIn(76f, 112f)
+            val tw = minOf(tw0, maxOf(52f, (w - 2f * ROW_M) / slots))
+            val group = slots * tw
+            val lc = if (winW > w + 1f) winW / 4f else w / 2f
+            val left = maxOf(ROW_M, minOf(lc - group / 2f, w - ROW_M - group))
+            return Geo(LBox(left, bottom - ROW_H, left + group, bottom), null, null, true)
+        }
+        val top = bottom - TABS_H
+        if (w >= ROW_MIN_W) {
+            val half = (w - 4f) / 2f
+            val bw = minOf(half - 2f * SIDE, MAX_W)
+            val lc = lerp(w / 2f, half / 2f, mini)
+            val mc = w - half / 2f
+            return Geo(LBox(lc - bw / 2f, top, lc + bw / 2f, bottom), null,
+                if (mini > 0f) LBox(mc - bw / 2f, top, mc + bw / 2f, bottom) else null, false)
+        }
+        val barW = minOf(w - 2f * SIDE, MAX_W)
+        val left = (w - barW) / 2f
+        val right = left + barW
+        val expBottom = top - GAP
+        if (collapse <= 0f) return Geo(LBox(left, top, right, bottom), null, if (mini > 0f) LBox(left, expBottom - MINI_H, right, expBottom) else null, false)
+        val k = collapse
+        val fmh = lerp(MINI_H, FOLD_MINI_H, k)
+        val sq = FOLD_BTN
+        val sb = bottom - (fmh - sq) / 2f
+        val st = lerp(top, sb - sq, k)
+        val sbk = lerp(bottom, sb, k)
+        val pill = LBox(lerp(left, right - sq, k), st, right, sbk)
+        val foldTab = LBox(left, st, lerp(right, left + sq, k), sbk)
+        val mb = lerp(expBottom, bottom, k)
+        val m = LBox(lerp(left, left + sq + FOLD_GAP, k), mb - fmh, lerp(right, right - sq - FOLD_GAP, k), mb)
+        return Geo(pill, foldTab, m, false)
     }
+
+    /** The height the bar covers above the area's foot (the pages pad by this). */
+    fun chrome(g: Geo, h: Float): Float = h - minOf(g.pill.t, g.mini?.t ?: g.pill.t)
 }
 
-private val RIM = Color(0x5CFFFFFF)
-private val GLASS = Color(0xE61C1C20)
+private val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+private const val MINI_WASH_A = 0.62f
+private const val MINI_RIM = 0x5CFFFFFF
+
+/** The old Ui.barTint at the default glass level, a little denser here as nothing is blurred behind it. */
+private fun barTint(dark: Boolean) = Color(if (dark) 0xCC1C1C1E else 0xCCFAFAFC)
+private fun glassStroke(dark: Boolean) = Color(if (dark) 0x33FFFFFF else 0x24000000)
+private fun ink(dark: Boolean) = Color(if (dark) 0xFFFCFCFF else 0xFF010102)
+private fun ink2(dark: Boolean) = Color(if (dark) 0xFF99999E else 0xFF77777A)
 
 @Composable
-fun BottomBar(app: SirenApp, m: BrowseModel, widthDp: Float, folded: Boolean, bottomInset: Float, onOpenPlayer: () -> Unit, modifier: Modifier = Modifier, showMusic: Boolean = true) {
+fun BottomBar(
+    app: SirenApp, m: BrowseModel, widthDp: Float, heightDp: Float, folded: Boolean, bottomInset: Float, tablet: Boolean,
+    onOpenPlayer: () -> Unit, modifier: Modifier = Modifier, showMusic: Boolean = true, windowW: Float = widthDp,
+) {
     val s by app.store.state.collectAsState()
+    val ready by app.art.ready.collectAsState()
     val places by m.nav.places.collectAsState()
-    val wide = widthDp >= BarSize.ROW_MIN_W
+    val searchLeft by m.nav.searchLeft.collectAsState()
+    val theme by m.app.theme.collectAsState()
+    val accentKey by m.app.accentKey.collectAsState()
+    val ctx = LocalContext.current
+    val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
+    val accent = m.app.accent(ctx, dark, accentKey, m.coverAccent)
     val playing = s.track != null && showMusic
-    val fold by animateFloatAsState(if (folded && playing && !wide) 1f else 0f, tween(280), label = "fold")
-    Box(modifier.fillMaxWidth().padding(bottom = bottomInset.dp)) {
-        if (wide) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = BarSize.ROW_M.dp).padding(bottom = BarSize.ROW_M.dp).height(BarSize.ROW_H.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Tabs(m, places, Modifier.width((72f * (places.size + 1)).dp).fillMaxHeight())
-                if (playing) MusicBar(app, BarSize.ROW_H, onOpenPlayer, Modifier.weight(1f, fill = false).width(BarSize.MINI_MAX.dp).fillMaxHeight())
-            }
-        } else {
-            val w = minOf(widthDp - 2 * BarSize.SIDE, BarSize.MAX_W)
-            Column(Modifier.align(Alignment.BottomCenter).width(w.dp).padding(bottom = BarSize.BOTTOM.dp)) {
-                if (fold < 1f) {
-                    if (playing) {
-                        MusicBar(app, BarSize.MINI_H, onOpenPlayer, Modifier.fillMaxWidth().height((BarSize.MINI_H * (1f - fold)).dp).alphaOf(1f - fold))
-                        Spacer(Modifier.height((BarSize.GAP * (1f - fold)).dp))
+    val collapse by animateFloatAsState(if (folded && playing && !tablet && widthDp < Dock.ROW_MIN_W) 1f else 0f,
+        tween(Dock.COLLAPSE_MS, easing = EMPHASIZED), label = "fold")
+    val miniShow by animateFloatAsState(if (playing) 1f else 0f, tween(280), label = "mini")
+    val slots = if (searchLeft) listOf("search") + places else places + "search"
+    val g = Dock.geometry(widthDp, heightDp, bottomInset, tablet, slots.size, miniShow, collapse, windowW)
+    val selected = slots.indexOfFirst { k -> (if (k == "search") Tab.SEARCH else NavTabs.tabOf(k)) == m.tab }
+    val first = places.firstOrNull() ?: NavTabs.HOME
+    val labels = slots.map { k -> if (k == "search") ctx.getString(R.string.search) else ctx.getString(NavTabs.label(k, m.source)) }
+    val icons = slots.map { k -> if (k == "search") BIcon.SEARCH else NavTabs.icon(k, m.source) }
+    val t = s.track
+    val art = t?.let { ready[it.id]?.cover }
+    val wash = remember(art) { art?.let { washOf(it) } }
+    val artImg = remember(art) { art?.asImageBitmap() }
+    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(s.playback.playing) { while (s.playback.playing) { withFrameMillis { }; now = android.os.SystemClock.elapsedRealtime(); kotlinx.coroutines.delay(250) } }
+    val pos = s.playback.positionAt(now)
+    val dur = s.playback.durationMs
+    val measurer = rememberTextMeasurer()
+
+    Box(modifier.fillMaxSize()
+        .pointerInput(g, slots, playing) {
+            detectTapGestures { o ->
+                val x = o.x / density; val y = o.y / density
+                val mini = g.mini
+                val ft = g.foldTab
+                when {
+                    mini != null && miniShow > 0.5f && x in mini.l..mini.r && y in mini.t..mini.b ->
+                        if (x >= mini.r - 14f - 40f) app.spotify.toggle() else onOpenPlayer()
+                    ft != null && collapse > 0.5f && x in ft.l..ft.r && y in ft.t..ft.b -> m.go(first)
+                    x in g.pill.l..g.pill.r && y in g.pill.t..g.pill.b -> {
+                        if (collapse > 0.5f) m.select(Tab.SEARCH)
+                        else {
+                            val i = ((x - g.pill.l - 5f) / ((g.pill.w - 10f) / slots.size)).toInt().coerceIn(0, slots.size - 1)
+                            if (slots[i] == "search") m.select(Tab.SEARCH) else m.go(slots[i])
+                        }
                     }
-                    Tabs(m, places, Modifier.fillMaxWidth().height((BarSize.TABS_H - (BarSize.TABS_H - BarSize.FOLD_H) * fold).dp).alphaOf(1f - fold))
-                } else Row(Modifier.fillMaxWidth().height(BarSize.FOLD_H.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val first = places.firstOrNull() ?: NavTabs.HOME
-                    RoundButton(NavTabs.icon(first, m.source)) { m.go(first) }
-                    MusicBar(app, BarSize.FOLD_H, onOpenPlayer, Modifier.weight(1f).fillMaxHeight())
-                    RoundButton(BIcon.SEARCH) { m.select(Tab.SEARCH) }
                 }
             }
         }
-    }
-}
-
-private fun Modifier.alphaOf(a: Float) = this.graphicsLayer { alpha = a }
-
-@Composable
-private fun RoundButton(icon: BIcon, onClick: () -> Unit) {
-    Box(Modifier.size(BarSize.FOLD_H.dp).clip(RoundedCornerShape(50)).background(GLASS).border(0.8.dp, RIM, RoundedCornerShape(50)).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center) { Icon(icon, Color.White, Modifier.size(22.dp)) }
-}
-
-/** The places and search in one glass pill; the chosen one sits in a lighter capsule. */
-@Composable
-private fun Tabs(m: BrowseModel, places: List<String>, modifier: Modifier) {
-    val h = 71f
-    val shape = RoundedCornerShape(squircleRadius(400f, h).dp)
-    Row(modifier.clip(shape).background(GLASS).border(0.8.dp, RIM, shape).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        val searchLeft by m.nav.searchLeft.collectAsState()
-        val slots = if (searchLeft) listOf("search") + places else places + "search"
-        for (k in slots) {
-            val tab = if (k == "search") Tab.SEARCH else NavTabs.tabOf(k)
-            val on = tab != null && tab == m.tab
-            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(if (on) Color(0x33FFFFFF) else Color.Transparent)
-                .clickable { if (k == "search") m.select(Tab.SEARCH) else m.go(k) },
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(if (k == "search") BIcon.SEARCH else NavTabs.icon(k, m.source), if (on) Color.White else Color(0xB3FFFFFF), Modifier.size(22.dp))
-                BasicText(if (k == "search") stringResource(com.oneuibook.siren.next.R.string.search) else stringResource(NavTabs.label(k, m.source)),
-                    style = TextStyle(color = if (on) Color.White else Color(0xB3FFFFFF), fontSize = 10.5.sp), maxLines = 1)
-            }
-        }
-    }
-}
-
-/** The music bar (collapsed playback bar). */
-@Composable
-fun MusicBar(app: SirenApp, hDp: Float, onOpen: () -> Unit, modifier: Modifier) {
-    val s by app.store.state.collectAsState()
-    val ready by app.art.ready.collectAsState()
-    val t = s.track ?: return
-    val shape = RoundedCornerShape(squircleRadius(300f, hDp).dp)
-    val now = remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
-    LaunchedEffect(s.playback.playing) { while (s.playback.playing) { withFrameMillis { }; now.longValue = android.os.SystemClock.elapsedRealtime(); kotlinx.coroutines.delay(500) } }
-    val pos = s.playback.positionAt(now.longValue)
-    val dur = s.playback.durationMs.coerceAtLeast(1)
-    val thin = hDp < 60f
-    Box(modifier.clip(shape).background(GLASS).border(0.8.dp, RIM, shape)
-        .pointerInput(Unit) {
+        .pointerInput(g, playing) {
+            var start = Offset.Zero
             var total = Offset.Zero
-            detectDragGestures(onDragStart = { total = Offset.Zero }, onDragEnd = {
+            detectDragGestures(onDragStart = { start = it; total = Offset.Zero }, onDragEnd = {
+                val mini = g.mini ?: return@detectDragGestures
+                val sx = start.x / density; val sy = start.y / density
+                if (sx !in mini.l..mini.r || sy !in mini.t..mini.b) return@detectDragGestures
                 val dx = total.x / density; val dy = total.y / density
                 when {
                     abs(dx) > 60f && abs(dx) > abs(dy) -> if (dx < 0) app.spotify.next() else app.spotify.previous()
-                    dy < -30f -> onOpen()
+                    dy < -24f -> onOpenPlayer()
                 }
-            }) { ch, d -> ch.consume(); total += d }
-        }
-        .clickable(onClick = onOpen)) {
-        Row(Modifier.fillMaxSize().padding(horizontal = if (thin) 6.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val art = ready[t.id]?.cover
-            val a = (hDp - if (thin) 12f else 16f)
-            Box(Modifier.size(a.dp).clip(RoundedCornerShape(squircleRadius(a, a).coerceAtMost(a * 0.22f).dp)).background(Color(0x22FFFFFF))) {
-                if (art != null) Image(remember(art) { art.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }) { _, d -> total += d }
+        }) {
+        Canvas(Modifier.fillMaxSize()) {
+            val dp = density
+            fun cardR(b: LBox) = minOf(b.h / 2f, Dock.CARD_R) * dp
+            // the music bar (drawn under the pill, as the old drawDock)
+            val mini = g.mini
+            if (mini != null && miniShow > 0.01f && t != null) {
+                val o = Offset(mini.l * dp, mini.t * dp)
+                val sz = Size(mini.w * dp, mini.h * dp)
+                val mr = cardR(mini)
+                clipPath(Path().apply { addRoundRect(RoundRect(o.x, o.y, o.x + sz.width, o.y + sz.height, CornerRadius(mr))) }) {
+                    drawRect(barTint(dark), o, sz, alpha = miniShow)
+                    val onArt = wash != null
+                    if (wash != null) {
+                        val ww = wash.width
+                        val wh = wash.height
+                        val bandH = maxOf(1, Math.round(ww * mini.h / maxOf(1f, mini.w)))
+                        val y0 = maxOf(0, (wh - bandH) / 2)
+                        drawImage(wash, IntOffset(0, y0), IntSize(ww, minOf(bandH, wh - y0)), IntOffset(o.x.toInt(), o.y.toInt()),
+                            IntSize(sz.width.toInt(), sz.height.toInt()), alpha = miniShow * MINI_WASH_A)
+                        drawRect(Color(0xFF101012), o, sz, alpha = 0.3f * miniShow)
+                    }
+                    // the played part fills the bar from its left end (old ProgressLine)
+                    if (dur > 0) {
+                        val frac = (pos.toFloat() / dur).coerceIn(0f, 1f)
+                        drawRect(accent.copy(alpha = miniShow * (if (dark) 0.22f else 0.18f)), o, Size(sz.width * frac, sz.height))
+                    }
+                    val fg = if (onArt) Color.White else ink(dark)
+                    val fg2 = if (onArt) Color(0xB3FFFFFF) else ink2(dark)
+                    val tab = g.tablet
+                    val artS = mini.h - (if (tab) 16f else 20f)
+                    val ax = mini.l + (if (tab) 8f else 15f)
+                    val ay = mini.cy - artS / 2f
+                    val artR = maxOf(6f, minOf(mini.h / 2f, Dock.CARD_R) - (mini.h - artS) / 2f)
+                    if (artImg != null) clipPath(Path().apply { addRoundRect(RoundRect(ax * dp, ay * dp, (ax + artS) * dp, (ay + artS) * dp, CornerRadius(artR * dp))) }) {
+                        drawImage(artImg, IntOffset.Zero, IntSize(artImg.width, artImg.height), IntOffset((ax * dp).toInt(), (ay * dp).toInt()),
+                            IntSize((artS * dp).toInt(), (artS * dp).toInt()), alpha = miniShow)
+                    } else drawRoundRect(Color(0x33FFFFFF), Offset(ax * dp, ay * dp), Size(artS * dp, artS * dp), CornerRadius(artR * dp), alpha = miniShow)
+                    val playCx = mini.r - 14f - 20f
+                    drawGlyph(if (s.playback.playing) Glyph.PAUSE else Glyph.PLAY, playCx * dp, mini.cy * dp, (if (s.playback.playing) 22f else 21f) * dp, fg.copy(alpha = miniShow))
+                    val tx = ax + artS + 10f
+                    val avail = playCx - 20f - tx - 4f
+                    val timed = dur > 0 && avail > 120f
+                    val timeW = if (timed) 58f else 0f
+                    if (avail > 20f) {
+                        text(measurer, t.title, tx, mini.cy - (if (tab) 3f else 2.5f), avail, (if (tab) 14.5f else 14f), fg.copy(alpha = miniShow), FontWeight.SemiBold)
+                        text(measurer, t.artist, tx, mini.cy + 13.5f, avail - timeW, (if (tab) 12.5f else 12f), fg2.copy(alpha = miniShow))
+                        if (timed) text(measurer, "-" + clock(dur - pos), playCx - 20f - 6f, mini.cy + 13.5f, timeW, if (tab) 13f else 12.5f, fg2.copy(alpha = miniShow), end = true)
+                    }
+                }
+                drawRoundRect(Color(MINI_RIM), Offset(o.x + 0.5f * dp, o.y + 0.5f * dp), Size(sz.width - dp, sz.height - dp), CornerRadius(mr), style = Stroke(dp), alpha = miniShow)
             }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                BasicText(t.title, style = TextStyle(color = Color.White, fontSize = if (thin) 13.sp else 15.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                // the artist and the time left share one baseline (pending bug 8)
-                Row(Modifier.fillMaxWidth()) {
-                    BasicText(t.artist, Modifier.weight(1f).alignByBaseline(), style = TextStyle(color = Color(0xB3FFFFFF), fontSize = if (thin) 11.sp else 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText("-" + clock(dur - pos), Modifier.alignByBaseline().padding(start = 8.dp), style = TextStyle(color = Color(0x99FFFFFF), fontSize = if (thin) 11.sp else 12.sp))
+            // the tab pill (and, folded, the first tab's button)
+            for (b in listOfNotNull(g.pill, g.foldTab)) {
+                val o = Offset(b.l * dp, b.t * dp)
+                val sz = Size(b.w * dp, b.h * dp)
+                drawRoundRect(barTint(dark), o, sz, CornerRadius(cardR(b)))
+                drawRoundRect(glassStroke(dark), o, sz, CornerRadius(cardR(b)), style = Stroke(dp))
+            }
+            val pill = g.pill
+            val tabsA = (1f - collapse * 2.2f).coerceIn(0f, 1f)
+            val slotW = (pill.w - 10f) / slots.size
+            if (selected >= 0 && tabsA > 0.01f) {
+                val cx = pill.l + 5f + slotW * (selected + 0.5f)
+                val th = pill.h - 10f
+                val lr = minOf(th / 2f, Dock.CARD_R - 6f)
+                drawRoundRect(accent.copy(alpha = (if (dark) 0.24f else 0.14f) * tabsA), Offset((cx - slotW / 2f) * dp, (pill.cy - th / 2f) * dp),
+                    Size(slotW * dp, th * dp), CornerRadius(lr * dp))
+            }
+            if (tabsA > 0.01f) for (i in slots.indices) {
+                val cx = pill.l + 5f + slotW * (i + 0.5f)
+                val col = (if (i == selected) accent else ink(dark)).copy(alpha = tabsA)
+                drawIntoCanvas { BIcons.draw(it.nativeCanvas, icons[i], cx * dp, (pill.cy - 7.5f) * dp, 23f * dp, col.toArgb()) }
+                text(measurer, labels[i], cx, pill.cy + (if (g.tablet) 17f else 18.5f), slotW - 4f, 12f, col,
+                    if (i == selected) FontWeight.Bold else FontWeight.Medium, center = true)
+            }
+            val fa = ((collapse - 0.35f) / 0.65f).coerceIn(0f, 1f)
+            if (fa > 0.01f) {
+                drawIntoCanvas { BIcons.draw(it.nativeCanvas, BIcon.SEARCH, pill.cx * dp, pill.cy * dp, 24f * dp, ink(dark).copy(alpha = fa).toArgb()) }
+                g.foldTab?.let { ft ->
+                    val on = NavTabs.tabOf(first) == m.tab
+                    drawIntoCanvas { BIcons.draw(it.nativeCanvas, NavTabs.icon(first, m.source), ft.cx * dp, ft.cy * dp, 24f * dp, (if (on) accent else ink(dark)).copy(alpha = fa).toArgb()) }
                 }
             }
-            Box(Modifier.size((if (thin) 40 else 48).dp).clickable { app.spotify.toggle() }, contentAlignment = Alignment.Center) {
-                GlyphIcon(if (s.playback.playing) Glyph.PAUSE else Glyph.PLAY, Color.White, Modifier.size((if (thin) 22 else 26).dp))
-            }
-        }
-        // the thin progress line along the bottom
-        Canvas(Modifier.fillMaxWidth().height(2.dp).align(Alignment.BottomCenter).padding(horizontal = 14.dp)) {
-            drawRect(Color(0x33FFFFFF))
-            drawRect(Color(0xCCFFFFFF), size = size.copy(width = size.width * (pos.toFloat() / dur).coerceIn(0f, 1f)))
         }
     }
 }
+
+/** One line of text, [x] its start (or end / middle), [baseline] its baseline, cut with an ellipsis at [maxW] (dp). */
+private fun DrawScope.text(
+    measurer: TextMeasurer, s: String, x: Float, baseline: Float, maxW: Float, sp: Float, color: Color,
+    weight: FontWeight = FontWeight.Normal, end: Boolean = false, center: Boolean = false,
+) {
+    if (maxW <= 1f || s.isEmpty()) return
+    val l = measurer.measure(s, TextStyle(color = color, fontSize = sp.sp, fontWeight = weight), overflow = TextOverflow.Ellipsis, maxLines = 1,
+        constraints = Constraints(maxWidth = (maxW * density).toInt()))
+    val left = when { end -> x * density - l.size.width; center -> x * density - l.size.width / 2f; else -> x * density }
+    drawText(l, topLeft = Offset(left, baseline * density - l.firstBaseline))
+}
+
+/** The song's cover, tiny and blurred: the music bar's background (old Dock.washOf: 32px, box blur w/6). */
+private fun washOf(b: Bitmap): ImageBitmap? = try {
+    val small = Bitmap.createScaledBitmap(b, 32, maxOf(1, 32 * b.height / maxOf(1, b.width)), true)
+    val w = small.width
+    val h = small.height
+    val px = IntArray(w * h)
+    small.getPixels(px, 0, w, 0, 0, w, h)
+    com.oneuibook.siren.next.look.Blur.box3(px, w, h, maxOf(2, w / 6))
+    Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
+} catch (_: Throwable) { null }
 
 private fun clock(ms: Long): String {
     val s = (ms.coerceAtLeast(0) / 1000).toInt()

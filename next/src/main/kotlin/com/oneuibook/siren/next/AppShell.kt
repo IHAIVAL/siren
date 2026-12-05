@@ -36,7 +36,7 @@ import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.Updater
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
-import com.oneuibook.siren.next.ui.BarSize
+import com.oneuibook.siren.next.ui.Dock
 import com.oneuibook.siren.next.ui.BottomBar
 import com.oneuibook.siren.next.ui.PlateauActions
 import com.oneuibook.siren.next.ui.PlayerHost
@@ -80,8 +80,10 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             d.density,
         )
         val kind = WindowKind.of(win)
-        // a split window shows the player beside the pages once something plays
-        if (kind.split && s.track != null && motion.open.targetValue < 1f) motion.run(motion.open, 1f)
+        // a split window shows the player beside the pages once something plays (again when the window becomes a split);
+        // dragged away by its handle it stays away until the music bar or a song brings it back (b19 item 6)
+        val hasTrack = s.track != null
+        LaunchedEffect(kind.split, hasTrack) { if (kind.split && hasTrack && motion.open.targetValue < 1f) motion.run(motion.open, 1f) }
         val plateau = remember {
             object : PlateauActions {
                 override fun toggle() = app.spotify.toggle()
@@ -102,7 +104,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             }
         }
         val host = remember { object : PlayerHost { override fun output() { picker = true } } }
-        PlayerScreen(app, win, motion, host, plateau) { mod -> Pages(app, mod, win, kind, actions) { motion.run(motion.open, 1f) } }
+        PlayerScreen(app, win, motion, host, plateau) { mod -> Pages(app, mod, win, kind, actions, motion.open.targetValue >= 1f) { motion.run(motion.open, 1f) } }
         // the song sheets over everything, the player included
         ItemSheets(m, actions)
     }
@@ -111,7 +113,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
 
 /** The browse pages with the bottom bar over their foot; scrolling down folds the bar (Settings > bottom bar). */
 @Composable
-private fun Pages(app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKind, actions: BrowseActions, openPlayer: () -> Unit) {
+private fun Pages(app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKind, actions: BrowseActions, playerOpen: Boolean, openPlayer: () -> Unit) {
     val m = app.browse
     val s by app.store.state.collectAsState()
     val collapses by m.nav.collapses.collectAsState()
@@ -127,13 +129,17 @@ private fun Pages(app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKin
     }
     BoxWithConstraints(mod) {
         val w = maxWidth.value
+        val h = maxHeight.value
         // on a split the player is beside the pages: no music bar there
-        val music = s.track != null && !kind.split
-        val barH = BarSize.height(w >= BarSize.ROW_MIN_W, music, folded && collapses)
+        val music = s.track != null && (!kind.split || !playerOpen)
+        // the old Dock: the tablet row in a tablet-sized window (wide, ≥ 840dp: Classic.tabletDock)
+        val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
+        val places by m.nav.places.collectAsState()
+        val barH = Dock.chrome(Dock.geometry(w, h, win.insets.bottom, tablet, places.size + 1, if (music) 1f else 0f, if (folded && collapses && music) 1f else 0f), h)
         val cover = s.palette.corners.take(3)
         BrowseHost(m, actions, Modifier.fillMaxSize().nestedScroll(fold),
-            padding = PaddingValues(bottom = (barH + win.insets.bottom).dp), cover = cover, sheets = false)
-        BottomBar(app, m, w, folded && collapses, win.insets.bottom, openPlayer, Modifier.align(Alignment.BottomCenter), showMusic = music)
+            padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false)
+        BottomBar(app, m, w, h, folded && collapses, win.insets.bottom, tablet, openPlayer, Modifier.fillMaxSize(), showMusic = music, windowW = win.w)
     }
 }
 
