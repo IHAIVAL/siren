@@ -23,13 +23,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 
 /**
- * The old player's stage, drawn as NowPlaying drew it (IMMERSIVE, V4_UNIFIED): the album background (blur, glows, tint)
- * over the player, the cover turned over above it up to the top (sharp, a soft copy under the status bar), the cover,
- * its mirror below (two strips, melting into the background) and, where the cover has room beside it, the side mirrors.
- * Ported from drawImmersiveBack0, drawImmTop, drawImmRefl, mirrorEnd, featherEnd, drawV4Sides and drawV4Side.
+ * The player's stage: the album background (blur, glows, tint; old drawImmersiveBack0) over the pane, the cover's
+ * mirrors as one 3×3 sheet per track ([MirrorCanvas], built with the cover) shown through the pane as a window, the
+ * cover itself on top, crisp. b27 (user "전체화면 위아래 블러", "가로미러"): the old per-size strips left hard edges at
+ * the top of the full window and at the cover's right and foot on its side; the sheet has none and only moves.
  *
- * Everything heavy (mirrors, background) is made off the UI thread, once per cover and size; until then the last one of
- * the same cover is drawn stretched, or the old stand-ins. [changed] runs (main thread) when something new is ready.
+ * The background is made off the UI thread once per cover and size; [changed] runs (main thread) when it is ready.
  */
 class Stage(private val changed: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
@@ -37,18 +36,8 @@ class Stage(private val changed: () -> Unit) {
 
     /** What is kept for one cover. */
     private class Kept {
-        val strips = HashMap<String, Array<Bitmap>>()
-        var lastDown: Array<Bitmap>? = null
-        var quick: Bitmap? = null
-        var quickKey = ""
-        var quickShown = false
-        var realAt = 0L
         var bg: Bitmap? = null
         var bgKey = ""
-        var soft: Bitmap? = null
-        var sideSoft: Bitmap? = null
-        var sides: Pair<Array<Bitmap>, Array<Bitmap>>? = null
-        var sidesKey = ""
         var fx: BackgroundState? = null
         var fxKey = ""
         var fxAsk = ""
@@ -72,7 +61,7 @@ class Stage(private val changed: () -> Unit) {
      * Draws the stage for [cover] in [pane] (px, the player's rect) with the cover at [cover]Rect. [phone]: the phone's
      * one-column player (the mirror melts over its whole length). [k]: the whole stage's strength; [mirrorK]: the mirrors'.
      */
-    fun draw(c: Canvas, cover: Bitmap, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
+    fun draw(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
              k: Float = 1f, mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null, wash: Float = 0f) {
         rect.set(pane); art.set(coverRect)
         this.pour = pour; pourArt.set(pourAt ?: coverRect)
@@ -82,9 +71,11 @@ class Stage(private val changed: () -> Unit) {
         try {
             back(c, cover, k, dark)
             val a = k * mirrorK
-            if (a > 0.004f) top(c, cover, a)
+            if (a > 0.004f && sheet != null) {
+                if (a < 0.999f) { val fl = c.saveLayerAlpha(rect, (255f * a).roundToInt()); mirrors(c, cover, sheet); c.restoreToCount(fl) }
+                else mirrors(c, cover, sheet)
+            }
             drawCover(c, cover, art, 1f)
-            if (a > 0.004f) { refl(c, cover, a); sides(c, cover, a) }
             sheetWash(c, cover, k * wash)
         } finally { c.restoreToCount(clip) }
     }
@@ -248,264 +239,79 @@ class Stage(private val changed: () -> Unit) {
         c.restoreToCount(sv)
     }
 
-    // ---- above the cover (drawImmTop) ----
-    private val topFlipM = Matrix()
-    private val softM = Matrix()
-    private val topFlipP = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-    private val softMask = Paint().apply { blendMode = BlendMode.DST_IN }
+    // ---- the mirrors: one 3×3 sheet per track (look/MirrorCanvas), the window this layout shows ----
+    private val bandP = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val bandM = Matrix()
+    private val maskP = Paint().apply { blendMode = BlendMode.DST_IN }
 
-    private fun top(c: Canvas, cover: Bitmap, a: Float) {
-        val h = art.top - rect.top
-        if (h < 0.5f) return
-        val b = art.top
+    /**
+     * The sheet laid so its cover cell is the cover, clipped to the pane; just outside each edge a thin band of the
+     * full-size cover turned over, fading into the sheet, so the mirror starts as crisp as the cover ends. Where the pane
+     * has room beside the cover (24dp or more), the inner half of that room is mirror and the outer half melts into the
+     * album background (user 12-03 20:31).
+     */
+    private fun mirrors(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet) {
+        val ly = c.saveLayer(rect, null)
+        MirrorCanvas.draw(c, sheet, art, 1f)
+        val band = BAND * min(art.width(), art.height())
+        if (band >= 1f) {
+            edgeBand(c, cover, band, 0); edgeBand(c, cover, band, 1); edgeBand(c, cover, band, 2); edgeBand(c, cover, band, 3)
+        }
+        val minGap = Mirror.SIDE_MIN_GAP_DP * density
+        val gl = art.left - rect.left; val gr = rect.right - art.right
+        if (gl >= minGap) sideMelt(c, rect.left, art.left)
+        if (gr >= minGap) sideMelt(c, rect.right, art.right)
+        c.restoreToCount(ly)
+    }
+
+    /** Edge [e] (0 top, 1 bottom, 2 left, 3 right): the cover turned over toward it, [w] px deep, fading out. */
+    private fun edgeBand(c: Canvas, cover: Bitmap, w: Float, e: Int) {
+        val l: Float; val t: Float; val r: Float; val b: Float
+        when (e) {
+            0 -> { l = art.left; r = art.right; b = art.top; t = b - w }
+            1 -> { l = art.left; r = art.right; t = art.bottom; b = t + w }
+            2 -> { t = art.top; b = art.bottom; r = art.left; l = r - w }
+            else -> { t = art.top; b = art.bottom; l = art.right; r = l + w }
+        }
+        if (!RectF.intersects(rect, RectF(l, t, r, b))) return
+        val ly = c.saveLayer(l, t, r, b, null)
         val sc = max(art.width() / cover.width, art.height() / cover.height)
-        topFlipM.setScale(sc, sc)
-        topFlipM.postTranslate(art.left + (art.width() - cover.width * sc) / 2f, art.top + (art.height() - cover.height * sc) / 2f)
-        val fl = if (featherMirrors()) layer(c, art.left, b - h, art.right, b) else -1
+        bandM.setScale(sc, sc)
+        bandM.postTranslate(art.left + (art.width() - cover.width * sc) / 2f, art.top + (art.height() - cover.height * sc) / 2f)
         val sv = c.save()
-        c.clipRect(art.left, b - h, art.right, b + 0.5f)
-        c.scale(1f, -1f, 0f, b)
-        topFlipP.alpha = (255 * min(1f, a)).roundToInt()
-        c.drawBitmap(cover, topFlipM, topFlipP)
+        c.clipRect(l, t, r, b)
+        when (e) {
+            0 -> c.scale(1f, -1f, 0f, art.top)
+            1 -> c.scale(1f, -1f, 0f, art.bottom)
+            2 -> c.scale(-1f, 1f, art.left, 0f)
+            else -> c.scale(-1f, 1f, art.right, 0f)
+        }
+        c.drawBitmap(cover, bandM, bandP)
         c.restoreToCount(sv)
-        val bt = b - h
-        val be = min(b, bt + statusInset + 16f * density)
-        // (not beside the side mirrors: a soft band over the cover's column only read as a box at the top)
-        val soft = if (sideW() >= 1f) null else of(cover).let { m -> m.soft ?: Mirror.softCover(cover).also { m.soft = it } }
-        if (soft != null && be > bt + 1f) {
-            val ly = c.saveLayer(art.left, bt, art.right, be, null)
-            val sv2 = c.save()
-            c.clipRect(art.left, bt, art.right, be)
-            c.scale(1f, -1f, 0f, b)
-            softM.set(topFlipM)
-            softM.preScale(cover.width / soft.width.toFloat(), cover.height / soft.height.toFloat())
-            c.drawBitmap(soft, softM, topFlipP)
-            c.restoreToCount(sv2)
-            softMask.shader = LinearGradient(0f, bt, 0f, be, intArrayOf(BLACK, BLACK, 0),
-                floatArrayOf(0f, min(0.99f, statusInset / max(1f, be - bt)), 1f), Shader.TileMode.CLAMP)
-            c.drawRect(art.left, bt, art.right, be, softMask)
-            softMask.shader = null
-            c.restoreToCount(ly)
+        maskP.shader = when (e) {
+            0 -> LinearGradient(0f, b, 0f, t, BLACK, 0, Shader.TileMode.CLAMP)
+            1 -> LinearGradient(0f, t, 0f, b, BLACK, 0, Shader.TileMode.CLAMP)
+            2 -> LinearGradient(r, 0f, l, 0f, BLACK, 0, Shader.TileMode.CLAMP)
+            else -> LinearGradient(l, 0f, r, 0f, BLACK, 0, Shader.TileMode.CLAMP)
         }
-        if (fl >= 0) mirrorEnd(c, fl, art.left, b - h, art.right, b, b, b - h, 0f)
+        c.drawRect(l, t, r, b, maskP)
+        maskP.shader = null
+        c.restoreToCount(ly)
     }
 
-    // ---- below the cover (drawImmRefl) ----
-    private val reflP = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-    private val reflSrc = Rect()
-    private val stretchDst = RectF()
-
-    private fun refl(c: Canvas, cover: Bitmap, a: Float) {
-        val aw = art.width(); val ah = art.height()
-        val mh = max(0f, rect.bottom - art.bottom)
-        if (mh < 2f || aw < 2f || ah < 2f) return
-        val st = strips(cover, aw, ah, mh)
-        val im = of(cover)
-        var quickA = 0f
-        var realK = 1f
-        if (st == null) { im.quickShown = true; im.realAt = 0; quickA = 1f; realK = 0f }
-        else if (im.quickShown) {
-            val now = SystemClock.uptimeMillis()
-            if (im.realAt == 0L) im.realAt = now
-            realK = Ui.clamp((now - im.realAt) / Mirror.QUICK_FADE_MS.toFloat(), 0f, 1f)
-            if (realK >= 1f) im.quickShown = false else { quickA = 1f - realK; main.post(changed) }
+    /** The room between the pane's edge [outer] and the cover's [inner]: whole up to its middle, then melting out. */
+    private fun sideMelt(c: Canvas, outer: Float, inner: Float) {
+        val n = 9
+        val cols = IntArray(n + 1); val at = FloatArray(n + 1)
+        cols[0] = BLACK; at[0] = 0f
+        for (i in 1..n) {
+            val t = i / n.toFloat()
+            at[i] = 0.5f + 0.5f * t
+            cols[i] = Ui.alpha(BLACK, 1f - t * t * (3f - 2f * t))
         }
-        val t = floor(art.bottom)
-        val h = mh
-        val fl = layer(c, art.left, t, art.right, t + h)
-        if (quickA > 0f) {
-            val qk = "${(aw / max(1f, ah) * 100).roundToInt()}/${(mh / ah * 100).roundToInt()}"
-            if (im.quick == null || im.quickKey != qk) { im.quick = Mirror.quick(cover, aw, ah, mh); im.quickKey = qk }
-            stretched(c, im.quick, art.left, t, art.right, t + h, a * quickA)
-        }
-        if (st != null) {
-            stretched(c, st[0], art.left, t, art.right, t + h, a * realK)
-            stretched(c, st[1], art.left, t, art.right, t + h * Mirror.SHARP_SHARE, a * realK)
-        }
-        mirrorEnd(c, fl, art.left, t, art.right, t + h, t, t + h, if (phone) Mirror.MIRROR_MELT_PHONE else Mirror.MIRROR_MELT)
-    }
-
-    private fun stretched(c: Canvas, b: Bitmap?, l: Float, t: Float, r: Float, bt: Float, alpha: Float) {
-        if (b == null || alpha <= 0.004f || r - l < 0.5f || bt - t < 0.5f) return
-        reflSrc.set(0, 0, b.width, b.height)
-        stretchDst.set(l, t, r, bt)
-        reflP.alpha = (255 * Ui.clamp(alpha, 0f, 1f)).toInt()
-        c.drawBitmap(b, reflSrc, stretchDst, reflP)
-    }
-
-    /** The bottom mirror's strips for this size, or the last ones of this cover (stretched) until they are built. */
-    private fun strips(cover: Bitmap, aw: Float, ah: Float, mh: Float): Array<Bitmap>? {
-        val m = of(cover)
-        val key = "${aw.roundToInt()}x${ah.roundToInt()}/${mh.roundToInt()}"
-        m.strips[key]?.let { return it }
-        val d = density
-        if (inline) {
-            val s = Mirror.strips(cover, aw, ah, mh, false, Mirror.IMM_BOTTOM_BLUR_SHARE, Mirror.IMM_DARK_END, Mirror.IMM_BG_BLUR, d)
-            m.strips[key] = s; m.lastDown = s
-            return s
-        }
-        val pk = "${System.identityHashCode(cover)}/$key"
-        if (pending.add(pk)) WORK.execute {
-            val s = runCatching {
-                Mirror.strips(cover, aw, ah, mh, false, Mirror.IMM_BOTTOM_BLUR_SHARE, Mirror.IMM_DARK_END, Mirror.IMM_BG_BLUR, d)
-            }.getOrNull()
-            main.post {
-                pending.remove(pk)
-                val mm = kept[cover] ?: return@post
-                if (s != null) {
-                    mm.strips[key] = s; mm.lastDown = s
-                    // (only a few sizes kept per cover)
-                    while (mm.strips.size > 3) mm.strips.remove(mm.strips.keys.first { it != key })
-                    changed()
-                }
-            }
-        }
-        return m.lastDown
-    }
-
-    // ---- melt and feather (mirrorEnd, featherEnd) ----
-    private val featherP = Paint()
-
-    /** A mirror narrower than the player melts out at its sides (old featherMirrors). */
-    private fun featherMirrors() = art.width() < rect.width() - 8f * density
-
-    private fun layer(c: Canvas, l: Float, t: Float, r: Float, b: Float): Int =
-        if (r - l < 2f || b - t < 2f) -1 else c.saveLayer(l, t, r, b, null)
-
-    private fun mirrorEnd(c: Canvas, layer: Int, l: Float, t: Float, r: Float, b: Float, edgeY: Float, farY: Float, melt: Float) {
-        if (layer < 0) return
-        if (melt <= 0f) {
-            if (featherMirrors()) featherEnd(c, l, t, r, b)
-            c.restoreToCount(layer)
-            return
-        }
-        val len = farY - edgeY
-        val al = abs(len)
-        val meltLen = max(al * melt, min(al, (r - l) * 0.75f))
-        val endY = edgeY + sign(len) * meltLen
-        val n = 32
-        val cols = IntArray(n + 1)
-        val at = FloatArray(n + 1)
-        for (i in 0..n) {
-            val u = i / n.toFloat()
-            at[i] = u
-            cols[i] = Ui.alpha(BLACK, 1f - u * u * (3f - 2f * u))
-        }
-        featherP.blendMode = BlendMode.DST_IN
-        featherP.shader = LinearGradient(0f, edgeY, 0f, endY, cols, at, Shader.TileMode.CLAMP)
-        c.drawRect(l, t, r, b, featherP)
-        featherP.shader = null
-        if (featherMirrors()) featherEnd(c, l, t, r, b)
-        c.restoreToCount(layer)
-    }
-
-    private fun featherEnd(c: Canvas, l: Float, t: Float, r: Float, b: Float) {
-        val g = 24f * density
-        val kl = Ui.clamp((art.left - rect.left - 8f * density) / g, 0f, 1f)
-        val kr = Ui.clamp((rect.right - art.right - 8f * density) / g, 0f, 1f)
-        if (kl <= 0f && kr <= 0f) return
-        val fl = 0.22f * kl
-        val fr = 0.22f * kr
-        featherP.blendMode = BlendMode.DST_IN
-        featherP.shader = LinearGradient(l, 0f, r, 0f,
-            intArrayOf(Ui.alpha(BLACK, 1f - kl), BLACK, BLACK, Ui.alpha(BLACK, 1f - kr)),
-            floatArrayOf(0f, max(fl, 0.0001f), min(1f - fr, 0.9999f), 1f), Shader.TileMode.CLAMP)
-        c.drawRect(l, t, r, b, featherP)
-        featherP.shader = null
-    }
-
-    // ---- beside the cover (drawV4Sides / drawV4Side) ----
-    private val v4Mask = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
-    private val v4Dark = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP) }
-    private val v4Paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-    private val v4Src = Rect()
-    private val v4Dst = RectF()
-
-    /** The side mirror's length: [Mirror.SIDE_REACH] of the empty strip beside the cover, none under 24dp. */
-    private fun sideW(): Float {
-        val gap = min(art.left - rect.left, rect.right - art.right)
-        return if (gap < Mirror.SIDE_MIN_GAP_DP * density) 0f else gap * Mirror.SIDE_REACH
-    }
-
-    private fun sides(c: Canvas, cover: Bitmap, a: Float) {
-        val sw = sideW()
-        if (sw < 1f || art.width() < 2f || art.height() < 2f) return
-        val al = (255 * Ui.clamp(a, 0f, 1f)).roundToInt()
-        val T = art.top + 0.5f
-        val B = art.bottom - 0.5f
-        val th = T - rect.top
-        val bh2 = min(rect.bottom - B, art.height())
-        val top = T - max(0f, th)
-        val bot = B + max(0f, bh2)
-        val m = of(cover)
-        val soft = m.sideSoft ?: Mirror.sideSoft(cover).also { m.sideSoft = it }
-        val ss = sideStrips(cover, art.width(), art.height(), sw)
-        side(c, soft, ss?.first, true, sw, top, bot, th, bh2, al)
-        side(c, soft, ss?.second, false, sw, top, bot, th, bh2, al)
-    }
-
-    private fun sideStrips(cover: Bitmap, w: Float, h: Float, sw: Float): Pair<Array<Bitmap>, Array<Bitmap>>? {
-        val m = of(cover)
-        val key = "${w.roundToInt()}x${h.roundToInt()}/${sw.roundToInt()}"
-        if (m.sidesKey == key) return m.sides
-        val d = density
-        if (inline) { m.sides = Mirror.sideStrips(cover, w, h, sw, d); m.sidesKey = key; return m.sides }
-        val pk = "${System.identityHashCode(cover)}/side/$key"
-        if (pending.add(pk)) WORK.execute {
-            val s = runCatching { Mirror.sideStrips(cover, w, h, sw, d) }.getOrNull()
-            main.post {
-                pending.remove(pk)
-                val mm = kept[cover] ?: return@post
-                if (s != null) { mm.sides = s; mm.sidesKey = key; changed() }
-            }
-        }
-        return m.sides
-    }
-
-    private fun side(c: Canvas, soft: Bitmap, ss: Array<Bitmap>?, left: Boolean, sw: Float, top: Float, bot: Float, th: Float, bh2: Float, al: Int) {
-        val L = art.left + 0.5f; val R = art.right - 0.5f; val T = art.top + 0.5f; val B = art.bottom - 0.5f
-        val w = art.width()
-        val bw = soft.width; val bh = soft.height
-        val sws = max(1, (bw * min(sw, w * 0.12f) / w).roundToInt())
-        val x0 = if (left) L - sw else R
-        val x1 = if (left) L else R + sw
-        val edge = if (left) L else R
-        val sc = c.saveLayerAlpha(x0, top, x1, bot, al)
-        if (left) v4Src.set(0, 0, sws, bh) else v4Src.set(bw - sws, 0, bw, bh)
-        v4Dst.set(if (left) L else R - sw, T, if (left) L + sw else R, B)
-        if (ss != null) {
-            for (f in 0 until 3) {
-                if ((f == 1 && th < 1f) || (f == 2 && bh2 < 1f)) continue
-                val s1 = c.save()
-                if (f == 1) c.scale(1f, -1f, 0f, T) else if (f == 2) c.scale(1f, -1f, 0f, B)
-                if (left) { c.translate(L, T); c.rotate(90f) } else { c.translate(R, B); c.rotate(-90f) }
-                stretched(c, ss[0], -1f, 0f, B - T + 1f, sw, 1f)
-                stretched(c, ss[1], -1f, 0f, B - T + 1f, sw * Mirror.SHARP_SHARE, 1f)
-                c.restoreToCount(s1)
-            }
-        } else {
-            val sv = c.save()
-            c.scale(-1f, 1f, edge, 0f)
-            c.drawBitmap(soft, v4Src, v4Dst, v4Paint)
-            if (th >= 1f) { val s2 = c.save(); c.scale(1f, -1f, 0f, T); c.drawBitmap(soft, v4Src, v4Dst, v4Paint); c.restoreToCount(s2) }
-            if (bh2 >= 1f) { val s2 = c.save(); c.scale(1f, -1f, 0f, B); c.drawBitmap(soft, v4Src, v4Dst, v4Paint); c.restoreToCount(s2) }
-            c.restoreToCount(sv)
-        }
-        // melting outward, and down along the mirror below as it does
-        v4Mask.shader = if (left) LinearGradient(art.left, 0f, art.left - sw, 0f, Mirror.SIDE_FADE_COLS, Mirror.SIDE_FADE_POS, Shader.TileMode.CLAMP)
-        else LinearGradient(art.right, 0f, art.right + sw, 0f, Mirror.SIDE_FADE_COLS, Mirror.SIDE_FADE_POS, Shader.TileMode.CLAMP)
-        c.drawRect(x0, top, x1, bot, v4Mask)
-        if (bh2 >= 1f) {
-            val ab = art.bottom
-            v4Mask.shader = LinearGradient(0f, ab, 0f, max(ab + 1f, ab + (rect.bottom - ab) * MIRROR_FADE_K),
-                Mirror.SMOOTH_FADE_COLS, Mirror.SMOOTH_FADE_POS, Shader.TileMode.CLAMP)
-            c.drawRect(x0, B, x1, bot, v4Mask)
-            v4Dark.shader = LinearGradient(0f, B, 0f, B + bh2, 0, Ui.alpha(BLACK, Mirror.IMM_DARK_END), Shader.TileMode.CLAMP)
-            c.drawRect(x0, B, x1, bot, v4Dark)
-            v4Dark.shader = null
-        }
-        v4Mask.shader = null
-        c.restoreToCount(sc)
+        maskP.shader = LinearGradient(inner, 0f, outer, 0f, cols, at, Shader.TileMode.CLAMP)
+        c.drawRect(min(outer, inner), rect.top, max(outer, inner), rect.bottom, maskP)
+        maskP.shader = null
     }
 
     companion object {
@@ -517,8 +323,8 @@ class Stage(private val changed: () -> Unit) {
         /** Old soft(): the sheet's wash is the cover this wide, blurred by this radius. */
         private const val SOFT_W = 96
         private const val SOFT_R = 8
-        /** The mirrors above / below fade out over this share of their room (old MIRROR_FADE_K). */
-        const val MIRROR_FADE_K = 0.7f
+        /** The crisp band of the full-size cover turned over at each edge, in covers. */
+        const val BAND = 0.06f
         /** Build at once on the drawing thread (the unit tests look at a frame right after asking). */
         @JvmField var inline = false
         private val WORK = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-mirror").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }

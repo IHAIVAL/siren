@@ -16,8 +16,11 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ExecutorService
 
-/** Everything a track shows besides its words: the cover and its colours, made together (mirrors: look/Stage). */
-class Art(val cover: Bitmap, val palette: Palette)
+/**
+ * Everything a track shows besides its words, made together: the cover, its colours and its mirror sheet (look/
+ * MirrorCanvas: the cover with its four sides and corners, one per track). [sheet] is null only where it could not be made.
+ */
+class Art(val cover: Bitmap, val palette: Palette, val sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet? = null)
 
 /**
  * Makes [Art] for the playing track and the next two ahead (§3.2), so a song change swaps cover, mirror, background and
@@ -60,7 +63,8 @@ class TrackArtStore(private val cacheDir: File, private val io: ExecutorService,
         while (maxOf(opts.outWidth, opts.outHeight) / (sample * 2) >= MAX_COVER_PX) sample *= 2
         val cover = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         val palette = CoverPalette.pick(CoverPalette.corners(cover))
-        return Art(cover, palette)
+        val sheet = runCatching { com.oneuibook.siren.next.look.MirrorCanvas.build(cover) }.getOrNull()
+        return Art(cover, palette, sheet)
     }
 
     private fun cached(url: String): ByteArray? {

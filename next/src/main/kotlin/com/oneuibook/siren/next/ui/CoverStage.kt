@@ -16,7 +16,7 @@ import com.oneuibook.siren.next.layout.Box
 import com.oneuibook.siren.next.look.Stage
 
 /**
- * The old player's stage (look/Stage: album background, cover, mirrors above, below and beside it) in the pane the
+ * The player's stage (look/Stage: album background, the track's mirror sheet, the cover) in the pane the
  * canvas fills, the cover at [cover] (dp, in the pane's coordinates). [statusInset] (dp): the status bar over the pane's
  * top. [phone]: the phone's one-column player. [mirror] fades the mirrors (the lyrics page keeps the cover alone).
  * [wash]: the queue / info sheet up on the phone, the stage washed with the blurred cover (old drawSheetWash).
@@ -43,7 +43,7 @@ fun CoverStage(
             if (coverOnly) { stage.drawCover(c, a.cover, box, 1f); return@drawIntoCanvas }
             pane.set(0f, 0f, size.width, size.height)
             val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
-            stage.draw(c, a.cover, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, wash = wash)
+            stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, wash = wash)
         }
     }
 }

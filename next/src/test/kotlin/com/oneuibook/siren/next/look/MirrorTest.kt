@@ -26,18 +26,34 @@ class MirrorTest {
         assertEquals(0.9f * u * u * (3f - 2f * u) + 0.1f * (1f - q * q), Mirror.blurCurve(0.5f), 1e-5f)
     }
 
-    @Test fun bottomMirrorDarkensToItsEndAndStartsAsTheCover() {
-        val st = Mirror.strips(flat(200), 400f, 400f, 600f, false, Mirror.IMM_BOTTOM_BLUR_SHARE, Mirror.IMM_DARK_END, Mirror.IMM_BG_BLUR, 2.625f)
-        val small = st[0]
-        assertEquals(160, small.width)
-        assertEquals(Math.round(160 * 600f / 400f), small.height)
-        val first = Color.red(small.getPixel(80, 0)); val last = Color.red(small.getPixel(80, small.height - 1))
-        assertEquals("as the cover at its edge", 200f, first.toFloat(), 3f)
-        assertEquals("darkened by IMM_DARK_END at its end", 200f * (1f - Mirror.IMM_DARK_END), last.toFloat(), 3f)
-        val sharp = st[1]
-        assertEquals(400, sharp.width)
-        assertEquals("the sharp start covers SHARP_SHARE of the length", Math.round(400 * 600f * Mirror.SHARP_SHARE / 400f), sharp.height)
-        assertEquals("whole at its start", 255, Color.alpha(sharp.getPixel(200, 0)))
-        assertTrue("gone at its end", Color.alpha(sharp.getPixel(200, sharp.height - 1)) < 8)
+    // (replaces the old per-size strips' test: b27 the mirrors are one 3×3 sheet per track, user 12-05)
+    @Test fun sheetIsTheCoverWithAllFourSidesAndCornersTurnedOver() {
+        // a cover with a different colour in each quarter: each mirror must meet the cover edge it hangs off
+        val cov = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 64) for (x in 0 until 64) cov.setPixel(x, y, Color.rgb(if (x < 32) 200 else 40, if (y < 32) 200 else 40, 120))
+        val sh = MirrorCanvas.build(cov)
+        val c = sh.cell; val m = sh.margin; val b = sh.bitmap
+        assertEquals(c + 2 * m, b.width)
+        fun px(x: Int, y: Int) = b.getPixel(x, y)
+        // the cover cell is the cover, whole
+        assertEquals(200f, Color.red(px(m + 4, m + 4)).toFloat(), 4f)
+        assertEquals(255, Color.alpha(px(m + c / 2, m + c / 2)))
+        // just past each edge the mirror is the cover's own edge colour (turned over toward that side), not a jump
+        assertEquals("below, left half stays red", 200f, Color.red(px(m + 8, m + c + 2)).toFloat(), 8f)
+        assertEquals("below, the bottom half's green", 40f, Color.green(px(m + 8, m + c + 2)).toFloat(), 8f)
+        assertEquals("right of the right half", 40f, Color.red(px(m + c + 2, m + 8)).toFloat(), 8f)
+        assertEquals("above the top half", 200f, Color.green(px(m + 8, m - 2)).toFloat(), 8f)
+        // corner: both ways (the bottom-right corner touches the cover's bottom-right quarter)
+        assertEquals(40f, Color.red(px(m + c + 2, m + c + 2)).toFloat(), 8f)
+        assertEquals(40f, Color.green(px(m + c + 2, m + c + 2)).toFloat(), 8f)
+        // melting to nothing at the rim; the bottom darker than the top at the same distance (old 0.7 vs 0.35)
+        assertTrue(Color.alpha(px(m + c / 2, b.height - 1)) < 8)
+        assertTrue(Color.alpha(px(0, 0)) < 8)
+        val below = MirrorCanvas.at(0.5f, 1.8f); val above = MirrorCanvas.at(0.5f, -0.8f)
+        assertTrue("bottom darker", below.dark > above.dark)
+        assertTrue("bottom blurrier", below.blur > above.blur)
+        assertEquals(Mirror.IMM_DARK_END, MirrorCanvas.at(0.5f, 1f + MirrorCanvas.LENGTH).dark, 1e-4f)
+        assertEquals(Mirror.IMM_TOP_DARK_END, MirrorCanvas.at(0.5f, -MirrorCanvas.LENGTH).dark, 1e-4f)
+        assertEquals(0f, MirrorCanvas.at(0.5f, 1f).dark, 1e-4f)
     }
 }
