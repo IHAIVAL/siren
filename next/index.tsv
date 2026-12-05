@@ -22,3 +22,4 @@
 26	0.0.3	3683e53	2026-12-05T07:18:21Z	siren-next-0.0.3-b26-3683e53.apk	N8: bottom bar takes touches only on its own band at the foot (b25: all page taps and scrolls were dead)
 27	0.0.3	127a53e	2026-12-05T07:56:56Z	siren-next-0.0.3-b27-127a53e.apk	N8: behaviour checklist (217 checks, 4 devices) and progress notes for b25 → 0.0.3
 28	0.0.3	5a79bbb	2026-12-05T10:12:30Z	siren-next-0.0.3-b28-5a79bbb.apk	N8: behaviour checks L1 (⋮ stays through lyrics and widening) and S9 (split rises with the finger from the music bar)
+29	0.0.3	d60ff04	2026-12-05T10:29:56Z	siren-next-0.0.3-b29-d60ff04.apk	N8: song info panel (old SongInfoPanel cards): swipe up / strip tap opens it, strip tap again switches to the queue
