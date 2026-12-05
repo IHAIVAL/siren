@@ -70,7 +70,7 @@ class SyncPick(private val providers: List<SyncProvider>, private val io: Execut
     }
 
     companion object {
-        /** The source order (the old app's): LRCLIB, NetEase, QQ Music, Kugou. */
-        fun default(http: LyricsHttp, io: ExecutorService) = SyncPick(listOf(Lrclib(http), NetEase(http), QqMusic(http), Kugou(http)), io)
+        /** The source order (user 12-02, "NetEase 먼저"): NetEase, LRCLIB, QQ Music, Kugou. */
+        fun default(http: LyricsHttp, io: ExecutorService) = SyncPick(listOf(NetEase(http), Lrclib(http), QqMusic(http), Kugou(http)), io)
     }
 }
