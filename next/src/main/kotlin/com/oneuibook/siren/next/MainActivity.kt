@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.spotify.ApiError
-import com.oneuibook.siren.next.spotify.SpotifyAppSession
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 
@@ -67,7 +66,6 @@ class MainActivity : ComponentActivity() {
     private fun started() {
         if (app.auth.hasScope("streaming")) SpotifyWebDevice.start(this)
         app.spotify.refresh(force = true)
-        SpotifyAppSession.attach(this)
         app.main.removeCallbacks(poll)
         app.main.postDelayed(poll, SpotifyPlayback.POLL_MS)
     }

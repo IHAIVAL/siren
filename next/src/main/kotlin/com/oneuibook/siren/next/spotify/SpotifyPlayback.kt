@@ -41,7 +41,7 @@ class SpotifyPlayback(
     private val later: (Long, () -> Unit) -> Unit,
     private val clock: () -> Long,
     private val inAppName: String = SpotifyWebDevice.NAME_PREFIX,
-    /** The Spotify app's media session ([SpotifyAppSession]): state and remote for a song on another device. */
+    /** The Spotify app's media session (none in the app since 12-05, see AppSession.kt): state and remote for a song on another device. */
     private val session: AppSession = AppSession.NONE,
 ) {
     companion object {
