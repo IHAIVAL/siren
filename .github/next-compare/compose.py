@@ -8,6 +8,7 @@ out:   <out>/<conf>/<section>.jpg, <conf>/rec_<name>.jpg, <conf>/steps.tsv, <con
 import glob
 import json
 import os
+import tempfile
 import subprocess
 import sys
 
@@ -138,8 +139,8 @@ for conf_dir in sorted(glob.glob(os.path.join(SRC, "*_up")) + glob.glob(os.path.
     open(os.path.join(dst, "steps.tsv"), "w", encoding="utf-8").write("\n".join(rows) + "\n")
     names = sorted({os.path.basename(p)[:-4] for p in glob.glob(os.path.join(conf_dir, "*", "*.mp4"))})
     for name in names:
-        a = strip(os.path.join(conf_dir, "old", name + ".mp4"), "/tmp/strip_a.png", land)
-        b = strip(os.path.join(conf_dir, "next", name + ".mp4"), "/tmp/strip_b.png", land)
+        a = strip(os.path.join(conf_dir, "old", name + ".mp4"), os.path.join(tempfile.gettempdir(), "strip_a.png"), land)
+        b = strip(os.path.join(conf_dir, "next", name + ".mp4"), os.path.join(tempfile.gettempdir(), "strip_b.png"), land)
         if a is None and b is None:
             continue
         a = a or blank(b, "0.20.0: (no recording)")
