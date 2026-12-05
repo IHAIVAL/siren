@@ -35,10 +35,16 @@ class ClassicTest {
             assertEquals("$shot $what: Next $b vs old $r (pane at ${pane.l},${pane.t})", true, ok)
         }
         near("cover", rest.cover, d["rect:art"])
-        near("plateau", rest.card, d["view:infoCard"])
-        near("strip", rest.strip, d["view:wideStrip"] ?: d["view:actionPill"]?.let { R(pane.l + Classic.PLATEAU_FLOAT, it.t, pane.r - Classic.PLATEAU_FLOAT, it.t + rest.strip.h) })
+        // (two columns on its side: the card fills the window's right half exactly, not what is right of the cover's melt;
+        // the user's 5:5 rule, b30 "가로에서도 5대5 안지켜짐", replaces the old left edge there)
+        val oldCard = d["view:infoCard"]
+        near("plateau", rest.card, if (form == Classic.Form.TWO_COL && oldCard != null)
+            oldCard.copy(l = pane.l + (pane.r - pane.l) / 2f) else oldCard)
+        val oldStrip = d["view:wideStrip"] ?: d["view:actionPill"]?.let { R(pane.l + Classic.PLATEAU_FLOAT, it.t, pane.r - Classic.PLATEAU_FLOAT, it.t + rest.strip.h) }
+        near("strip", rest.strip, if (form == Classic.Form.TWO_COL && oldStrip != null) oldStrip.copy(l = pane.l + (pane.r - pane.l) / 2f) else oldStrip)
         near("more", rest.more.let { Box(it.l + pane.l, it.t, it.r + pane.l, it.b).offset(-pane.l, 0f) }, d["view:more"]?.let { R(it.l, it.t, it.r, it.b) })
-        if (preview) near("preview", rest.preview, d["rect:nowLineRect"])
+        if (preview) near("preview", rest.preview, d["rect:nowLineRect"]?.let { r ->
+            if (form == Classic.Form.TWO_COL) r.copy(l = pane.l + (pane.r - pane.l) / 2f + 24f) else r })
         // the card's rows (PlateauRows.classic), in the old card's coordinates
         val card = d.getValue("view:infoCard")
         val rows = PlateauRows.of(card.r - card.l, 0f, 0f, PlateauRows.Form.of(rest))

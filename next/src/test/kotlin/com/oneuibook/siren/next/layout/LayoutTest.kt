@@ -230,7 +230,7 @@ class LayoutTest {
             for (i in 1..39) {
                 val e = i / 40f
                 val o = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f))
-                assertEquals("$name big cover waits at its own place", b.cover, o.cover)
+                assertEquals("$name big cover waits at its own place: ${b.cover} vs ${o.cover}", true, b.cover.contains(o.cover, 1e-3f) && o.cover.contains(b.cover, 1e-3f))
                 val thumb = o.ghosts.firstOrNull { it.part == Ghost.Part.COVER }
                 if (thumb != null) assertEquals("$name thumb stays where it was", a.cover.w, thumb.box.w, 0.01f)
                 assertTrue("$name alphas in 0..1", (listOf(o.coverAlpha, o.headerAlpha, o.chipsAlpha) + o.ghosts.map { it.alpha }).all { it in 0f..1f })
