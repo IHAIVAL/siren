@@ -119,11 +119,15 @@ object Dock {
             return Geo(LBox(left, bottom - ROW_H, left + group, bottom), null, m, true)
         }
         val top = bottom - TABS_H
-        if (w >= ROW_MIN_W) {
-            val half = (w - 4f) / 2f
+        if (winW >= ROW_MIN_W) {
+            // (old phoneRow: laid out as the 50:50 split already, the halves the whole window's, so the player opening
+            // beside the pages moves nothing: the tabs centred in the left half, the music bar in the right half, where
+            // the player opens; without a song the tabs stay in the middle)
+            val half = (winW - 4f) / 2f
             val bw = minOf(half - 2f * SIDE, MAX_W)
-            val lc = lerp(w / 2f, half / 2f, mini)
-            val mc = w - half / 2f
+            val beside = winW > w + 1f
+            val lc = if (beside) half / 2f else lerp(winW / 2f, half / 2f, mini)
+            val mc = winW - half / 2f
             return Geo(LBox(lc - bw / 2f, top, lc + bw / 2f, bottom), null,
                 if (mini > 0f) LBox(mc - bw / 2f, top, mc + bw / 2f, bottom) else null, false)
         }
@@ -174,7 +178,7 @@ fun BottomBar(
     val dark = m.app.dark(isSystemInDarkTheme()).also { theme.length }
     val accent = m.app.accent(ctx, dark, accentKey, m.coverAccent)
     val playing = s.track != null && showMusic
-    val collapse by animateFloatAsState(if (folded && playing && !tablet && widthDp < Dock.ROW_MIN_W) 1f else 0f,
+    val collapse by animateFloatAsState(if (folded && playing && !tablet && windowW < Dock.ROW_MIN_W) 1f else 0f,
         tween(Dock.COLLAPSE_MS, easing = EMPHASIZED), label = "fold")
     val miniShow by animateFloatAsState(if (playing) 1f else 0f, tween(280), label = "mini")
     val slots = if (searchLeft) listOf("search") + places else places + "search"

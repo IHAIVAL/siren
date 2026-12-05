@@ -135,7 +135,7 @@ private fun Pages(app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKin
         // the old Dock: the tablet row in a tablet-sized window (wide, ≥ 840dp: Classic.tabletDock)
         val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
         val places by m.nav.places.collectAsState()
-        val barH = Dock.chrome(Dock.geometry(w, h, win.insets.bottom, tablet, places.size + 1, if (music) 1f else 0f, if (folded && collapses && music) 1f else 0f), h)
+        val barH = Dock.chrome(Dock.geometry(w, h, win.insets.bottom, tablet, places.size + 1, if (music) 1f else 0f, if (folded && collapses && music && win.w < Dock.ROW_MIN_W) 1f else 0f, win.w), h)
         val cover = s.palette.corners.take(3)
         BrowseHost(m, actions, Modifier.fillMaxSize().nestedScroll(fold),
             padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false)
