@@ -49,6 +49,21 @@ fun CoverStage(
 }
 
 /**
+ * What the cover turns over on (look/Stage.drawBed, old drawFlipBed): the cover's deep blur, darkened, over [region]
+ * (dp, in [modifier]'s box) and fading out under it as the turn [flip] comes in.
+ */
+@Composable
+fun FlipBed(art: Art?, region: com.oneuibook.siren.next.layout.Box, flip: Float, modifier: Modifier = Modifier.fillMaxSize()) {
+    val stage = remember { Stage { } }
+    val r = remember { RectF() }
+    Canvas(modifier) {
+        val a = art ?: return@Canvas
+        r.set(region.l * density, region.t * density, region.r * density, region.b * density)
+        drawIntoCanvas { stage.drawBed(it.nativeCanvas, a.cover, r, density, flip) }
+    }
+}
+
+/**
  * The album background alone (look/Stage.drawBack, old drawImmersiveBack) over the whole of [modifier]'s box: the page
  * under a two-column player, so the right half (lyrics, queue) sits on the same background as the left (old: the immersive
  * background spans the whole player, b30 "5대5").

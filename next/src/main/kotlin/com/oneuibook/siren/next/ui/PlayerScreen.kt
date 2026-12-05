@@ -194,7 +194,10 @@ fun PlayerScreen(
             moves.flip.value <= 0.001f && moves.flipTo <= 0f }
         val has = { d: Int -> !app.upNext.noNeighbor(d, sNow) }
         // the cover's region: from the top down to the live lyric line (old pager / flipRect)
-        fun region(l: PlayerLayout) = maxOf(if (l.preview.h > 1f) l.preview.b else 0f, l.cover.b)
+        // (what turns over to the album: the whole top down to just above the live lyric line, and all of the cover; old
+        // flipRect = max(nowLineTapTop − 4dp, cover's foot), nowLineTapTop 48dp over the line's foot. Under it everything
+        // stays: the line itself and the mirror. Ally QA 12-06: Next turned the whole stage and hid the line)
+        fun region(l: PlayerLayout) = maxOf(if (l.preview.h > 1f) l.preview.b - 52f else 0f, l.cover.b)
         val coverMoves = Modifier.pointerInput(kind) {
             val vt = VelocityTracker()
             var on = false
@@ -273,22 +276,40 @@ fun PlayerScreen(
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
             Box(Modifier.fillMaxSize().backdropOf(stageBackdrop)) {
                 StageBack(shown.art)
-                // (what the cover turns over on: the cover's deep blur, darkened; old BED_DARK)
-                if (fk > 0.001f) Box(Modifier.at(flipBox).graphicsLayer { alpha = (fk * 2f).coerceAtMost(1f) }.background(Color(CoverMoves.BED_DARK)))
-                if (fk < 0.5f) Box(Modifier.fillMaxSize().graphicsLayer {
+                // (old draw: under the region the front stays as it is; in it the front turns away over the bed for the
+                // first half of the turn, and the album side turns in for the second)
+                val turning = fk > 0.001f
+                val regB = flipBox.b - o.t
+                Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = lay.coverAlpha
                     translationX = sw.dp.toPx()
                     val lk = 1f + CoverMoves.LIFT_GROW * moves.lift.value
                     scaleX = lk; scaleY = lk
-                    rotationY = fk * 180f
-                    cameraDistance = 12f * size.width / (density * 160f)
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin((cv.cx / o.w).coerceIn(0f, 1f), (cv.cy / o.h).coerceIn(0f, 1f))
                 }.drawWithContent {
-                    if (st == null) drawContent() else clipRect(st.l.dp.toPx() - sw.dp.toPx(), st.t.dp.toPx(), st.r.dp.toPx() - sw.dp.toPx(), st.b.dp.toPx()) { this@drawWithContent.drawContent() }
+                    val top = if (turning) regB.dp.toPx() else 0f
+                    if (st == null) clipRect(top = top) { this@drawWithContent.drawContent() }
+                    else clipRect(st.l.dp.toPx() - sw.dp.toPx(), maxOf(st.t.dp.toPx(), top), st.r.dp.toPx() - sw.dp.toPx(), st.b.dp.toPx()) { this@drawWithContent.drawContent() }
                 }) {
                     CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                         phone = kind == WindowKind.PHONE, mirror = lay.mirror,
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash)
+                }
+                if (turning) {
+                    FlipBed(shown.art, LBox(0f, 0f, o.w, regB), fk)
+                    if (fk < 0.5f) Box(Modifier.fillMaxSize().graphicsLayer {
+                        alpha = lay.coverAlpha
+                        rotationY = fk * 180f
+                        cameraDistance = 12f * size.width / (density * 160f)
+                        // (old flipMatrix: about the region's middle)
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, (regB / 2f / o.h).coerceIn(0f, 1f))
+                    }.drawWithContent {
+                        clipRect(st?.l?.dp?.toPx() ?: 0f, 0f, st?.r?.dp?.toPx() ?: size.width, regB.dp.toPx()) { this@drawWithContent.drawContent() }
+                    }) {
+                        CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
+                            phone = kind == WindowKind.PHONE, mirror = lay.mirror,
+                            pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash)
+                    }
                 }
             }
             // the song coming in beside it (old incoming: its prebuilt cover and mirror, or a dim square)
@@ -331,7 +352,7 @@ fun PlayerScreen(
                 val out = LyricsIn.previewOut(maxOf(lay.lyricsAlpha, motion.progress.lyrics))
                 if (lay.preview.h > 1f && out < 1f)
                     LyricsPreview(pre, lpos, Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
-                        alpha = (1f - out) * (1f - motion.progress.sheet) * (1f - moves.flip.value); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
+                        alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
                     }.tap { motion.toggleLyrics() }, previewStyle)
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)

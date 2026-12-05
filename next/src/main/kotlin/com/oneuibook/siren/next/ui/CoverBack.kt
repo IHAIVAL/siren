@@ -169,8 +169,6 @@ class CoverMoves(private val scope: CoroutineScope) {
         const val LIFT_DELAY_MS = 110L
         /** The long press (ViewConfiguration's 400 ms) less the delay before the rise. */
         const val LIFT_MS = 290
-        /** Old BED_DARK: the darkening over the blurred cover the album side lies on. */
-        const val BED_DARK = 0xB8141416
         val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         val STANDARD = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         val POPUP_ENTER = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)

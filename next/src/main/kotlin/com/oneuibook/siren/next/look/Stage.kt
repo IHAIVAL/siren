@@ -87,9 +87,8 @@ class Stage(private val changed: () -> Unit) {
     private val washM = Matrix()
     private val veil = Paint()
 
-    /** The cover 96px wide, box-blurred (radius 8), over the whole pane at 0.85 × [k], then black at 0.28 × [k]. */
-    private fun sheetWash(c: Canvas, src: Bitmap, k: Float) {
-        if (k <= 0.001f || src.isRecycled) return
+    /** Old soft(): the cover 96px wide, box-blurred (radius 8). */
+    private fun soft(src: Bitmap): Bitmap {
         if (softFor !== src || softBmp == null) {
             val small = Blur.downscale(src, Rect(0, 0, src.width, src.height), SOFT_W)
             val w = small.width; val h = small.height
@@ -100,7 +99,66 @@ class Stage(private val changed: () -> Unit) {
             softBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { setPixels(px, 0, w, 0, 0, w, h) }
             softFor = src
         }
-        val b = softBmp!!
+        return softBmp!!
+    }
+
+    // ---- what the cover turns over on (old drawFlipBed / drawBedImage) ----
+    private val bedPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply {
+        // (old soft()'s artBgPaint filter: saturation 1.45, contrast 1.12, 6 % darker)
+        val cm = android.graphics.ColorMatrix().apply { setSaturation(1.45f) }
+        val k = 1.12f; val b = -0.06f * 255f
+        cm.postConcat(android.graphics.ColorMatrix(floatArrayOf(k, 0f, 0f, 0f, b, 0f, k, 0f, 0f, b, 0f, 0f, k, 0f, b, 0f, 0f, 0f, 1f, 0f)))
+        colorFilter = android.graphics.ColorMatrixColorFilter(cm)
+    }
+    private val bedM = Matrix()
+    private val bedFadePaint = Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+    private var bedFade: android.graphics.LinearGradient? = null
+    private var bedFadeB = -1f
+    private var bedFadeH = -1f
+
+    /**
+     * The bed under the turning cover: the cover's deep blur, darkened ([BED_DARK]), over [region] (px), and going on
+     * [BED_TAIL_DP] under it, fading out over what is there as the turn comes in ([flip] 0..1), so the region's end shows
+     * no hard line.
+     */
+    fun drawBed(c: Canvas, cover: Bitmap, region: RectF, density: Float, flip: Float) {
+        if (cover.isRecycled || region.width() <= 0f || region.height() <= 0f) return
+        val b = soft(cover)
+        val th = (BED_TAIL_DP * density).roundToInt().toFloat()
+        val bottom = region.bottom.roundToInt().toFloat()
+        fun image() {
+            val w = region.width(); val h = region.height() + th
+            val k = max(w / b.width, h / b.height)
+            bedM.setScale(k, k)
+            bedM.postTranslate(region.centerX() - b.width * k / 2f, region.top + h / 2f - b.height * k / 2f)
+            c.drawBitmap(b, bedM, bedPaint)
+            c.drawColor(BED_DARK)
+        }
+        val sc = c.save()
+        c.clipRect(region.left, region.top, region.right, bottom)
+        image()
+        c.restoreToCount(sc)
+        val t = (flip * 2f).coerceIn(0f, 1f)
+        if (t <= 0.004f) return
+        val layer = c.saveLayerAlpha(region.left, bottom, region.right, bottom + th, (255f * t).roundToInt())
+        c.clipRect(region.left, bottom, region.right, bottom + th)
+        image()
+        if (bedFade == null || bedFadeB != bottom || bedFadeH != th) {
+            bedFadeB = bottom; bedFadeH = th
+            // (old SMOOTH_FADE: 9 stops of 1 − smoothstep)
+            val pos = FloatArray(9) { it / 8f }
+            val cols = IntArray(9) { val x = it / 8f; ((255f * (1f - x * x * (3f - 2f * x))).roundToInt() shl 24) }
+            bedFade = android.graphics.LinearGradient(0f, bottom, 0f, bottom + th - 1f, cols, pos, android.graphics.Shader.TileMode.CLAMP)
+        }
+        bedFadePaint.shader = bedFade
+        c.drawRect(region.left - 1f, bottom - 1f, region.right + 1f, bottom + th + 2f, bedFadePaint)
+        c.restoreToCount(layer)
+    }
+
+    /** The cover 96px wide, box-blurred (radius 8), over the whole pane at 0.85 × [k], then black at 0.28 × [k]. */
+    private fun sheetWash(c: Canvas, src: Bitmap, k: Float) {
+        if (k <= 0.001f || src.isRecycled) return
+        val b = soft(src)
         val w = rect.width(); val h = rect.height()
         if (w > 0f && h > 0f) {
             val sc = max(w / b.width, h / b.height)
@@ -278,6 +336,9 @@ class Stage(private val changed: () -> Unit) {
 
     companion object {
         private const val BLACK = 0xFF000000.toInt()
+        /** Old BED_DARK: the darkening over the blurred cover the album side lies on; the bed's fade under the region. */
+        private const val BED_DARK = 0xB8141416.toInt()
+        private const val BED_TAIL_DP = 120f
         /** Old pourCover: the cover is shrunk to this width, blurred by width / div, laid at this alpha. */
         private const val POURED_W = 96
         private const val POURED_BLUR_DIV = 22f
