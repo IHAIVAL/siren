@@ -18,6 +18,7 @@ import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -25,7 +26,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowLooper
 import java.io.File
 
 /**
@@ -35,6 +35,8 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PlayerShotTest {
+    @Before fun pace() = Frames.pace()
+
     private val host = object : PlayerHost { override fun output() {} }
     private val none = object : PlateauActions {
         override fun toggle() {}; override fun next() {}; override fun previous() {}; override fun seek(ms: Long) {}
@@ -59,9 +61,9 @@ class PlayerShotTest {
                 Box(mod.background(Color(0xFF181818)))
             }
         }
-        ShadowLooper.idleMainLooper()
+        Frames.run()
         runBlocking { motion!!.lyrics.snapTo(lyrics); motion!!.expand.snapTo(expand) }
-        ShadowLooper.idleMainLooper()
+        Frames.run()
         val d = act.resources.displayMetrics.density
         val bmp = Bitmap.createBitmap((wDp * d).toInt(), (hDp * d).toInt(), Bitmap.Config.ARGB_8888)
         act.window.decorView.draw(Canvas(bmp))

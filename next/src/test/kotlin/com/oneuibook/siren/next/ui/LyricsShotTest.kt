@@ -17,13 +17,13 @@ import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowLooper
 import java.io.File
 
 /** N5: the lyrics page and the preview drawn by the one renderer (pictures in build/outputs/ui-screens). */
@@ -31,6 +31,8 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class LyricsShotTest {
+    @Before fun pace() = Frames.pace()
+
     private val song = Lyrics(listOf(
         Line(0, 0, "作词 : Someone"),
         Line(8000, 11000, "夜に駆ける 君の声が", trans = "밤을 달리는 너의 목소리가", pron = "요루니 카케루"),
@@ -43,8 +45,7 @@ class LyricsShotTest {
     private fun shot(name: String, w: Int, h: Int, content: @androidx.compose.runtime.Composable () -> Unit): Pair<Bitmap, Float> {
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent { Box(Modifier.fillMaxSize().background(Color(0xFF26303F))) { content() } }
-        ShadowLooper.idleMainLooper()
-        ShadowLooper.idleMainLooper()
+        Frames.run()
         val d = act.resources.displayMetrics.density
         val bmp = Bitmap.createBitmap((w * d).toInt(), (h * d).toInt(), Bitmap.Config.ARGB_8888)
         act.window.decorView.draw(Canvas(bmp))
