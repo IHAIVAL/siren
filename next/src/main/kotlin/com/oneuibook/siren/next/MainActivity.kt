@@ -12,6 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.spotify.SpotifyAppSession
+import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 
 /** The one activity. N2: the test screen ([DevShell]); the player arrives in N3–N8 (docs/APP_REWRITE.md §7). */
@@ -45,6 +47,20 @@ class MainActivity : ComponentActivity() {
         if (loggedIn) started()
     }
 
+    override fun onStop() {
+        app.main.removeCallbacks(poll)
+        super.onStop()
+    }
+
+    /** While the app is on screen and a song plays elsewhere, `/me/player` now and then ([SpotifyPlayback.pollMs]). */
+    private val poll: Runnable = object : Runnable {
+        override fun run() {
+            val ms = app.spotify.pollMs()
+            if (ms > 0) app.spotify.refresh()
+            app.main.postDelayed(this, if (ms > 0) ms else SpotifyPlayback.POLL_MS)
+        }
+    }
+
     override fun onDestroy() {
         SpotifyWebDevice.detach(this)
         super.onDestroy()
@@ -53,6 +69,9 @@ class MainActivity : ComponentActivity() {
     private fun started() {
         if (app.auth.hasScope("streaming")) SpotifyWebDevice.start(this)
         app.spotify.refresh(force = true)
+        SpotifyAppSession.attach(this)
+        app.main.removeCallbacks(poll)
+        app.main.postDelayed(poll, SpotifyPlayback.POLL_MS)
     }
 
     private fun handle(i: Intent?) {

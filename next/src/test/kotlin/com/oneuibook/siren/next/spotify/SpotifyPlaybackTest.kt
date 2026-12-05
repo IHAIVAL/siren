@@ -40,7 +40,22 @@ class SpotifyPlaybackTest {
         override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) { calls += "switch"; send() }
     }
 
+    private class FakeSession : AppSession {
+        override var live = false
+        override var title: String? = null
+        override var playing = false
+        var pos = -1L
+        val calls = mutableListOf<String>()
+        override fun position() = pos
+        override fun play() = live.also { calls += "play" }
+        override fun pause() = live.also { calls += "pause" }
+        override fun next() = live.also { calls += "next" }
+        override fun previous() = live.also { calls += "previous" }
+        override fun seek(ms: Long) = live.also { calls += "seek $ms" }
+    }
+
     private val dev = FakeDevice()
+    private val session = FakeSession()
     private val store = PlayerStore()
     private lateinit var pb: SpotifyPlayback
 
@@ -50,7 +65,7 @@ class SpotifyPlaybackTest {
         prefs.edit().putString("client_id", "c").apply()
         com.oneuibook.siren.next.SecureVault.put(prefs, "refresh_token", "RT")
         val api = SpotifyApi(auth, prefs, http, { System.currentTimeMillis() }, {})
-        pb = SpotifyPlayback(store, api, prefs, dev, io = { it() }, later = { ms, f -> timers += (clock + ms) to f }, clock = { clock })
+        pb = SpotifyPlayback(store, api, prefs, dev, io = { it() }, later = { ms, f -> timers += (clock + ms) to f }, clock = { clock }, session = session)
     }
 
     private fun runTimers(untilMs: Long) {
@@ -164,5 +179,52 @@ class SpotifyPlaybackTest {
         assertEquals(1, sent.count { it.startsWith("GET /me/player") })
         clock += 4000; pb.refresh()
         assertEquals(2, sent.count { it.startsWith("GET /me/player") })
+    }
+
+    /** N4 (old SpotifySession, user 12-02): a song on another device is driven through the Spotify app's session, no requests. */
+    @Test fun appSessionTakesCommandsForASongElsewhere() {
+        pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab")), clock)
+        session.live = true; session.title = "Song T1"; session.playing = true
+        sent.clear()
+        pb.toggle()
+        assertEquals(listOf("pause"), session.calls)
+        assertTrue(sent.toString(), sent.none { it.startsWith("PUT /me/player/pause") })
+        pb.seek(30_000)
+        assertEquals("seek 30000", session.calls.last())
+        pb.next()
+        assertEquals("next", session.calls.last())
+        assertTrue(sent.toString(), sent.none { it.startsWith("POST") })
+        // 2.5 s on, the session names another song than the one shown (its change was missed): asked once
+        session.title = "Song T2"
+        runTimers(clock + SpotifyPlayback.SESSION_SKIP_CHECK_MS)
+        assertTrue(sent.toString(), sent.any { it.startsWith("GET /me/player") })
+    }
+
+    @Test fun appSessionStateNeedsNoRequestUntilTheSongChanges() {
+        pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab", playing = false)), clock)
+        session.live = true; session.title = "Song T1"; session.playing = true; session.pos = 42_000
+        sent.clear()
+        pb.onAppSession(false)
+        assertTrue(store.value.playback.playing)
+        assertEquals(42_000L, store.value.playback.positionAt(clock))
+        assertTrue(sent.isEmpty())
+        session.title = "Song T2"
+        pb.onAppSession(true)
+        assertEquals(1, sent.count { it.startsWith("GET /me/player") })
+    }
+
+    @Test fun pollOnlyWhenNeeded() {
+        pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab")), clock)
+        assertEquals(SpotifyPlayback.POLL_MS, pb.pollMs())
+        session.live = true; session.title = "Song T1"
+        assertEquals(SpotifyPlayback.POLL_SESSION_MS, pb.pollMs())
+        // our own device plays: it reports by itself, and the session is not used for it
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.applyApi(org.json.JSONObject(player("T1", "PHONE", "Siren Next")), clock + 10_000)
+        assertEquals(0L, pb.pollMs())
+        session.calls.clear()
+        pb.toggle()
+        assertTrue(session.calls.isEmpty())
+        assertEquals("toggle", dev.calls.last())
     }
 }

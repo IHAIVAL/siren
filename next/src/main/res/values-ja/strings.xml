@@ -11,6 +11,7 @@
     <string name="dev_this_phone">このスマートフォン</string>
     <string name="dev_nothing">再生中の曲はありません</string>
     <string name="dev_login_failed">ログイン失敗: %1$s</string>
+    <string name="dev_session_access">通知へのアクセスを許可（Spotify アプリに追従）</string>
     <string name="dev_shell_note">確認用の画面 (N2)。プレーヤー画面ができると消えます。</string>
     <!-- player (N4) -->
     <string name="this_phone">このスマートフォン</string>

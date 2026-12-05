@@ -41,11 +41,18 @@ class SpotifyPlayback(
     private val later: (Long, () -> Unit) -> Unit,
     private val clock: () -> Long,
     private val inAppName: String = SpotifyWebDevice.NAME_PREFIX,
+    /** The Spotify app's media session ([SpotifyAppSession]): state and remote for a song on another device. */
+    private val session: AppSession = AppSession.NONE,
 ) {
     companion object {
         const val REFRESH_MIN_MS = 4000L
         const val SKIP_GUARD_MS = 4000L
         const val READY_WAIT_MS = 8000L
+        /** `/me/player` while a song plays elsewhere: every 20 s (old 15–22 s), every 3 min while the app session follows it. */
+        const val POLL_MS = 20_000L
+        const val POLL_SESSION_MS = 180_000L
+        /** After ⏭/⏮ through the session: if by then it names another song than the one shown, ask once (old rule). */
+        const val SESSION_SKIP_CHECK_MS = 2500L
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     }
 
@@ -65,6 +72,29 @@ class SpotifyPlayback(
 
     /** The in-app device is the one playing. */
     val inAppActive: Boolean get() = device.ready && reportedDevice?.id == device.deviceId
+
+    /** The Spotify app's session names the song shown and the sound is not ours: it takes ⏯ ⏭ ⏮ and seeking. */
+    private fun sessionCtl(): Boolean = !inAppActive && session.names(store.value.track?.title)
+
+    /** How long until the next `/me/player` while the player is on screen (0: none needed, the in-app device reports). */
+    fun pollMs(): Long = when {
+        inAppActive -> 0L
+        sessionCtl() -> POLL_SESSION_MS
+        else -> POLL_MS
+    }
+
+    /**
+     * The Spotify app's session changed: a new song is asked for once (its id, device and context); otherwise its play
+     * state and position are taken as the shown song's, with no request.
+     */
+    fun onAppSession(songChanged: Boolean) {
+        if (inAppActive) return
+        if (songChanged) { if (session.live) refresh(force = true); return }
+        if (!session.names(store.value.track?.title)) return
+        val pos = session.position()
+        val now = clock()
+        store.update { it.copy(playback = it.playback.copy(playing = session.playing, positionMs = if (pos >= 0) pos else it.playback.positionAt(now), reportedAtMs = now)) }
+    }
 
     /** Where a command goes: the device Spotify reports; the in-app one only when none is known. */
     fun targetDeviceId(): String? = reportedDevice?.id ?: device.deviceId?.takeIf { device.ready }
@@ -171,6 +201,7 @@ class SpotifyPlayback(
         val was = st.playback.playing
         optimistic { it.copy(playback = it.playback.copy(playing = !was, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
         if (inAppActive) { device.togglePlay(was, pauseFadeMs); return }
+        if (sessionCtl() && (if (was) session.pause() else session.play())) return
         command("PUT", if (was) "/me/player/pause" else "/me/player/play")
         later(1200) { refresh(force = true) }
     }
@@ -186,6 +217,10 @@ class SpotifyPlayback(
             device.switchTrack(st.playback.playing, st.track?.id?.local.orEmpty()) { if (dir > 0) device.next() else device.previous() }
             return
         }
+        if (sessionCtl() && (if (dir > 0) session.next() else session.previous())) {
+            later(SESSION_SKIP_CHECK_MS) { if (!session.names(store.value.track?.title)) refresh(force = true) }
+            return
+        }
         skipFrom = st.track?.id?.local
         skipUntil = clock() + SKIP_GUARD_MS
         command("POST", if (dir > 0) "/me/player/next" else "/me/player/previous")
@@ -196,6 +231,7 @@ class SpotifyPlayback(
     fun seek(ms: Long) {
         optimistic { it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = clock())) }
         if (inAppActive) { device.seek(ms); return }
+        if (sessionCtl() && session.seek(ms)) return
         command("PUT", "/me/player/seek?position_ms=$ms")
     }
 

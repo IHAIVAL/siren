@@ -64,6 +64,9 @@ fun DevShell(app: SirenApp, loggedIn: Boolean, error: String?, onLogin: () -> Un
         PlayerPreview(app) { picker = true }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Chip(stringResource(R.string.dev_play_liked), onPlayLiked)
+            val ctx = LocalContext.current
+            if (!com.oneuibook.siren.next.spotify.SpotifyAppSession.allowed(ctx))
+                Chip(stringResource(R.string.dev_session_access)) { ctx.startActivity(com.oneuibook.siren.next.spotify.SpotifyAppSession.settingsIntent(ctx)) }
         }
     }
     if (picker) OutputPickerHost(app, LocalContext.current as android.app.Activity) { picker = false }

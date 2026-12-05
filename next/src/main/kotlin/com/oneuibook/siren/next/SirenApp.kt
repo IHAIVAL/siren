@@ -18,6 +18,7 @@ import com.oneuibook.siren.next.playback.PlayerControls
 import com.oneuibook.siren.next.playback.StorePlayer
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.spotify.SpotifyApi
+import com.oneuibook.siren.next.spotify.SpotifyAppSession
 import com.oneuibook.siren.next.spotify.SpotifyAuth
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.SpotifyWebDevice
@@ -66,7 +67,10 @@ class SirenApp : Application() {
             io = { io.execute(it) },
             later = { ms, f -> main.postDelayed(f, ms) },
             clock = SystemClock::elapsedRealtime,
+            session = SpotifyAppSession,
         )
+        SpotifyAppSession.onChange = { changed -> spotify.onAppSession(changed) }
+        SpotifyAppSession.attach(this)
         SpotifyWebDevice.tokenSource = { auth.token() }
         SpotifyWebDevice.listener = object : SpotifyWebDevice.Listener {
             override fun onReady(deviceId: String) = spotify.onDeviceReady(deviceId)

@@ -11,6 +11,7 @@
     <string name="dev_this_phone">This phone</string>
     <string name="dev_nothing">Nothing playing</string>
     <string name="dev_login_failed">Sign-in failed: %1$s</string>
+    <string name="dev_session_access">Allow notification access (follow the Spotify app)</string>
     <string name="dev_shell_note">Test screen (N2). The player screen replaces it.</string>
     <!-- player (N4) -->
     <string name="this_phone">This phone</string>
