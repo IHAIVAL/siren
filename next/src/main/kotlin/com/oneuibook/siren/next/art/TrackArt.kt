@@ -16,8 +16,8 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ExecutorService
 
-/** Everything a track shows besides its words: the cover, the mirror sheet and the colours, made together. */
-class Art(val cover: Bitmap, val sheet: Bitmap, val palette: Palette)
+/** Everything a track shows besides its words: the cover and its colours, made together (mirrors: look/Stage). */
+class Art(val cover: Bitmap, val palette: Palette)
 
 /**
  * Makes [Art] for the playing track and the next two ahead (§3.2), so a song change swaps cover, mirror, background and
@@ -59,13 +59,8 @@ class TrackArtStore(private val cacheDir: File, private val io: ExecutorService,
         var sample = 1
         while (maxOf(opts.outWidth, opts.outHeight) / (sample * 2) >= MAX_COVER_PX) sample *= 2
         val cover = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-        val small = Bitmap.createScaledBitmap(cover, MirrorSheet.COVER, MirrorSheet.COVER, true)
-        val px = IntArray(MirrorSheet.COVER * MirrorSheet.COVER)
-        small.getPixels(px, 0, MirrorSheet.COVER, 0, 0, MirrorSheet.COVER, MirrorSheet.COVER)
-        val sheetPx = MirrorSheet.build(px)
-        val sheet = Bitmap.createBitmap(sheetPx, MirrorSheet.SIZE, MirrorSheet.SIZE, Bitmap.Config.ARGB_8888)
-        val palette = CoverPalette.pick(CoverPalette.corners(px, MirrorSheet.COVER, MirrorSheet.COVER))
-        return Art(cover, sheet, palette)
+        val palette = CoverPalette.pick(CoverPalette.corners(cover))
+        return Art(cover, palette)
     }
 
     private fun cached(url: String): ByteArray? {

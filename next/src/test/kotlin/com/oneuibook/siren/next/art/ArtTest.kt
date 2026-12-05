@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.art
 
 import android.graphics.Bitmap
-import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.state.Palette
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Track
@@ -19,51 +18,6 @@ import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
 class ArtTest {
-    private val n = MirrorSheet.COVER
-
-    /** A busy test cover: stripes (lots of detail) with a red top half and a blue bottom half. */
-    private fun cover() = IntArray(n * n) { i ->
-        val x = i % n; val y = i / n
-        val v = if ((x / 4 + y / 4) % 2 == 0) 230 else 40
-        if (y < n / 2) Pixels.argb(v, v / 4, v / 4) else Pixels.argb(v / 4, v / 4, v)
-    }
-
-    @Test fun sheetIsOneFixedSizeWithTheCoverInTheMiddle() {
-        val c = cover()
-        val s = MirrorSheet.build(c)
-        assertEquals(MirrorSheet.SIZE * MirrorSheet.SIZE, s.size)
-        assertEquals(n + 2 * Math.round(n * Layout.SHEET_EXTENT), MirrorSheet.SIZE)
-        val e = MirrorSheet.EXTENT
-        for (y in listOf(0, 7, n / 2, n - 1)) for (x in listOf(0, 13, n - 1))
-            assertEquals("cover untouched at $x,$y", c[y * n + x], s[(y + e) * MirrorSheet.SIZE + x + e])
-    }
-
-    @Test fun mirrorsContinueTheEdgeAndSoftenAway() {
-        val s = MirrorSheet.build(cover())
-        val e = MirrorSheet.EXTENT; val w = MirrorSheet.SIZE
-        // just below the cover: about the cover's last row (mirror), still blue
-        val below = s[(e + n) * w + e + n / 2]
-        assertTrue("bottom mirror is the bottom's colour", Pixels.b(below) > Pixels.r(below))
-        val above = s[(e - 1) * w + e + n / 2]
-        assertTrue("top mirror is the top's colour", Pixels.r(above) > Pixels.b(above))
-        // detail falls away from the cover's edge
-        val near = MirrorSheet.detail(s, e + n, e + n + 8)
-        val far = MirrorSheet.detail(s, w - 12, w - 4)
-        assertTrue("sharp near ($near), soft far ($far)", near > far * 3)
-    }
-
-    @Test fun bottomDarkensMostTowardsItsEnd() {
-        val s = MirrorSheet.build(IntArray(n * n) { Pixels.argb(200, 200, 200) })
-        val w = MirrorSheet.SIZE; val e = MirrorSheet.EXTENT; val mid = e + n / 2
-        val bottomEnd = Pixels.g(s[(w - 1) * w + mid]); val topEnd = Pixels.g(s[0 * w + mid]); val sideEnd = Pixels.g(s[(e + n / 2) * w + 0])
-        assertTrue("$bottomEnd < $topEnd", bottomEnd < topEnd)
-        assertEquals(200 * (1 - MirrorSheet.DARK_BOTTOM), bottomEnd.toFloat(), 3f)
-        assertEquals(200 * (1 - MirrorSheet.DARK_TOP), topEnd.toFloat(), 3f)
-        assertEquals(200 * (1 - MirrorSheet.DARK_SIDE), sideEnd.toFloat(), 3f)
-        var prev = 255
-        for (y in e + n until w step 8) { val v = Pixels.g(s[y * w + mid]); assertTrue("darkens one way", v <= prev + 1); prev = v }
-    }
-
     @Test fun paletteFromCorners() {
         val red = Pixels.argb(200, 30, 30); val blue = Pixels.argb(30, 40, 200)
         val p = CoverPalette.pick(intArrayOf(red, red, blue, blue))
@@ -75,7 +29,7 @@ class ArtTest {
     }
 
     private fun t(id: String, art: String? = "https://i.scdn.co/image/$id") = Track(TrackId("spotify:$id"), "T$id", "A", artUrl = art)
-    private fun art() = Art(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), Palette.DEFAULT)
+    private fun art() = Art(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), Palette.DEFAULT)
 
     @Test fun aNewSongAppearsOnlyWithItsArt() {
         val a = t("a"); val b = t("b"); val artA = art(); val artB = art()

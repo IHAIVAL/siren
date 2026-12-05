@@ -30,15 +30,18 @@ object CoverPalette {
         return Pixels.argb(((r + m) * 255 + 0.5f).toInt(), ((g + m) * 255 + 0.5f).toInt(), ((b + m) * 255 + 0.5f).toInt())
     }
 
-    /** The four corners' average colours of a [w]×[h] cover (old Img.palette: a 2×2 scale, a little more colour). */
-    fun corners(px: IntArray, w: Int, h: Int): IntArray = IntArray(4) { i ->
-        val x0 = (i % 2) * w / 2; val y0 = (i / 2) * h / 2
-        var r = 0L; var g = 0L; var b = 0L; var n = 0
-        for (y in y0 until y0 + h / 2) for (x in x0 until x0 + w / 2) { val c = px[y * w + x]; r += Pixels.r(c); g += Pixels.g(c); b += Pixels.b(c); n++ }
-        val hsv = hsv(Pixels.argb((r / n).toInt(), (g / n).toInt(), (b / n).toInt()))
-        hsv[1] = minOf(1f, hsv[1] * 1.15f + 0.05f)
-        hsv[2] = hsv[2].coerceIn(0.28f, 0.72f)
-        color(hsv)
+    /**
+     * The cover's four colours as the old player took them (Img.palette): the cover scaled to 2×2 with filtering (a few
+     * pixels around each quarter's centre, not the quarter's average), a little more colour, brightness 0.28–0.72.
+     */
+    fun corners(cover: android.graphics.Bitmap): IntArray {
+        val s = android.graphics.Bitmap.createScaledBitmap(cover, 2, 2, true)
+        return IntArray(4) { i ->
+            val hsv = hsv(s.getPixel(i % 2, i / 2))
+            hsv[1] = minOf(1f, hsv[1] * 1.15f + 0.05f)
+            hsv[2] = hsv[2].coerceIn(0.28f, 0.72f)
+            color(hsv)
+        }
     }
 
     private fun soften(h: FloatArray) = color(floatArrayOf(h[0], minOf(0.75f, h[1]), h[2].coerceIn(0.35f, 0.85f)))
