@@ -3922,6 +3922,13 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 둘러보기 스레드 N9·N10 병합 (3ed13503, de8570b5). N8에서 연결: BrowseHost, auth, 테마/accent/nav, RecapStore·Scrobbler onState, 가사 설정(LyricsPrefs 순서·크기), settingsRestored, 매니페스트 REQUEST_INSTALL_PACKAGES + EQ queries.
 - 남음: Aa 메뉴(가사 여기서 시작, 지금 시작, 직접 연결), 큐 패널은 아직 upNext 목록만.
 
+### N7 기기별 배치
+- ui/DeviceShotTest: 폰·폴드 울트라(바깥·안)·와이드 폴드(바깥·안)·탭 S10+ 세로/가로 12개 창 × 상태(플레이어, 가사, 큐 시트 / 분할은 전체·전체+가사), 만든 커버·미러·가사로 그림. build/outputs/ui-screens/n7_*.png (모음 /mnt/project-files/next/n7/).
+- 고친 것: 두 열(가로·4:6·펼친 전체) 가사 열면 커버가 축소 플래토 위 공간에 맞게 줄어듦(가리지 않음, LayoutTest.plateauNeverCoversTheCover). 가사 썸네일은 미러 없이 커버만(CoverSheet mirror 알파). 미러 시트 바깥 10%는 커버 색 배경으로 녹아듦 — 와이드 폴드 바깥 가로에서 오른쪽 검은 띠 없어짐. 큐 시트 올리면 미리보기 사라짐.
+- 탭 S10+ 핸들: 끌면 먼저 분할 비율이 바뀌고(창 폭별로 기억), 최대 비율을 넘어 끌면 전체화면. 반대로 끌면 전체화면이 먼저 풀림. 폴드 울트라는 5:5 고정이라 핸들은 전체화면만(SplitShare.drag, 테스트).
+- 예외(기존 규칙대로 둠): 와이드 폴드 안 화면 세로 = "앨범 최대로"(12-02) 커버 가장자리까지, 플래토가 아래를 덮음. 와이드 폴드 안 화면 가로 분할 = "넓은 분할에서는 커버를 줄이지 않음"(12-01) — 플래토가 커버 아래 약 1/4을 덮음. 사용자에게 물음(12-05).
+- 테스트 174.
+
 ### N9 둘러보기 (병렬 스레드, 브랜치 `claude/project-thread-1izdvq`, 사용자 12-05 승인)
 - 패키지 `browse/` + `spotify/SpotifyBrowse.kt`. 셸은 `BrowseHost(model, actions, modifier, padding, accent, cover)` 하나만 넣으면 됨: 탭(홈·탐색·보관함·검색)마다 페이지 쌓기, 뒤로, 곡 메뉴·알림 줄까지 그 안에서(분할 화면에서도 왼쪽 칸 안). 재생은 `BrowseActions`(→ `SpotifyPlayback.playContext/playUris`), 플레이어 쪽은 `BrowseModel.notePlaying(contextUri, title, image)`로 홈 최근 칸을 바로 채움.
 - `SpotifyBrowse`: 옛 캐시 규칙 그대로(신선 기간·보관 기간, 429·오류 땐 보관본), 메모리 + 디스크, 같은 요청은 한 번만 보냄, 처음엔 보관본으로 즉시 그리고(`fromSaved`) 새 답으로 바꿈. 당겨서 새로고침·변경(좋아요 등)이 버린 답은 재시작 뒤에도 디스크에서 돌아오지 않음. 2026 API 모양(`item`/`items`, 재생목록 50개, `/me/library`) 둘 다 읽음.
