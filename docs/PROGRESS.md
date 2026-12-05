@@ -3975,3 +3975,11 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 상태 확인: 다른 기기 재생 중 `/me/player`는 지금 곡이 끝난 직후(+1.5초)에만, 최대 90초 간격, 앱 안 재생 중엔 0(`SpotifyPlayback.pollMs`).
 - 옛 앱과 아직 다른 것: 대기열의 ∞(자동 재생, Next에 설정 없음)와 "현재 앨범으로 이동" 알약, 가사 줄 바꿈 폭이 조금 넓음, 옛 비교 그림의 시트는 Robolectric 비블러 대체라 실기기보다 어두움.
 - 테스트 변경: 스펙 기준 LayoutTest/PlateauRowsTest 단언을 옛 앱 값으로 바꿈(옛 앱은 v4·두 칸 가사에서 카드가 커버에 겹침, 폰 가로 커버 왼쪽 끝, 미리보기 간격은 카드 위), MirrorSheet 테스트 → MirrorTest, rowsFillThePlateauBoxEverywhere는 대기열이 시트일 때만(lay.raise) 플래토가 작아지는 것 반영. 전체 204개 통과.
+
+
+### N8 b25 → 동작 재검토 (0.0.3)
+
+- b25 실기기 실패: 하단바가 화면 전체 터치를 가로챔, 폴드 울트라 스플릿 안 열림(840dp 규칙 잘못 옮김), 재생 실패가 조용히 묻힘, 핸들(4dp 폭, 전체화면에서 x=0이라 뒤로가기 제스처 아래).
+- 고침: 하단바는 자기 띠에서만 터치, 스플릿 = 옛 ScreenClass.splitPlayer, 하단바 줄/접힘은 창 너비로(옛 Dock), 재생 실패 이유 토스트(기기 없음/코드/재생기 오류), 재생할 때마다 앱 안 재생기 깨움(옛 Player.play), streaming 권한 없으면 한 번 알림, 핸들 = 옛 SplitHandle(24dp, 전체화면 14dp에 대기, 제스처 제외 200dp, 누르면 커짐), 플레이어·핸들 휙 밀기 속도를 손가락 이동으로 계산(전에는 0이라 휙 내려도 안 닫힘).
+- 검사: ui/BehaviourTest (태스크 behaviourDebugUnitTest, testDebugUnitTest 뒤 자기 JVM에서) — 폰·폴드 울트라·와이드 폴드·탭 S10+ 창마다 실제 터치로 217개 동작, 접기/펴기·회전 포함. 결과 docs/NEXT_BEHAVIOUR.md, 화면 build/outputs/behaviour/*_frames.png.
+- Robolectric 메모: Compose는 JVM에서 처음 연 액티비티의 프레임 시계만 돌림 → 동작 검사는 한 테스트에서 모든 기기를 돌리고 별도 JVM 태스크로. 창 크기 바꾼 뒤에는 measureAndLayoutForTest로 레이아웃을 돌려야 효과(LaunchedEffect)가 실행됨. 텍스트 찾기는 RootForTest.semanticsOwner(updateSemanticsForTest 후).
