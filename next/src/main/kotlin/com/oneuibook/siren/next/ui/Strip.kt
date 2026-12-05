@@ -60,6 +60,7 @@ fun NowStrip(
     name: String,
     output: OutputLabel,
     dark: Boolean,
+    /** A tap on the strip's text (old queueText) and on the output's icon. */
     onTap: () -> Unit,
     onOutput: () -> Unit,
     /** What is behind the strip (the player's background, cover and mirror) and where its origin is from the strip (dp). */
@@ -69,6 +70,8 @@ fun NowStrip(
     wash: List<Int>? = null,
     /** How many songs the playlist / album has (shown after its name on the phone's strip), or 0. */
     count: Int = 0,
+    /** A tap on the strip beside its text (old toggleSheet: the sheet's handle). */
+    onPill: () -> Unit = onTap,
 ) {
     val blur = androidx.compose.ui.graphics.rememberGraphicsLayer()
     if (alpha <= 0.01f || box.w <= 1f || box.h <= 1f) return
@@ -80,7 +83,7 @@ fun NowStrip(
     val one = wide >= 0.5f
     Box(
         Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("strip").graphicsLayer { this.alpha = alpha }
-            .clickable(remember { MutableInteractionSource() }, null, onClick = onTap),
+            .clickable(remember { MutableInteractionSource() }, null, onClick = onPill),
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val rp = r.dp.toPx()
@@ -137,10 +140,10 @@ fun NowStrip(
                 // (old fromLabel: brighter when it names the output too, and a tap on it then opens the outputs)
                 val names = !oneLine && output.name.isNotEmpty()
                 BasicText(if (names) "$from · ${output.name}" else from,
-                    if (names) Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onOutput) else Modifier,
+                    Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = if (names) onOutput else onTap),
                     style = if (names) labelStyle.copy(color = ink.copy(alpha = 0.8f)) else labelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // (old fromCount: the number of songs after the name, on its baseline, 8dp on)
-                androidx.compose.foundation.layout.Row {
+                androidx.compose.foundation.layout.Row(Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onTap)) {
                     BasicText(name, Modifier.weight(1f, fill = false).alignByBaseline(), style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (countText.isNotEmpty()) BasicText(countText, Modifier.padding(start = 8.dp).alignByBaseline(), style = countStyle, maxLines = 1)
                 }
@@ -148,7 +151,7 @@ fun NowStrip(
         } else {
             // one row: the playlist first; the output's name takes what is left at the right, or folds away (old measureWide)
             Box(Modifier.offset(textL.dp, 0.dp).requiredSize((textW + WIDE_INTO_ICON).dp, box.h.dp), contentAlignment = Alignment.CenterStart) {
-                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Row(Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onTap), verticalAlignment = Alignment.CenterVertically) {
                     BasicText(name, Modifier.weight(1f, fill = false), style = TextStyle(color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (output.name.isNotEmpty()) BasicText(output.name, Modifier.offset(12.dp, 0.dp).weight(1f, fill = false),

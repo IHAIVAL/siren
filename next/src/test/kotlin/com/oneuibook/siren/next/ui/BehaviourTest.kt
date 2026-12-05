@@ -609,6 +609,21 @@ abstract class BehaviourRig {
         // (the split's pane beside the pages is one column too: b30 "곡 정보 안나온다고", diff item 34)
         if (k != WindowKind.PHONE_SIDE && k != WindowKind.SHORT_SIDE) {
             at(1f)
+            // I3 (Ally QA 12-06: on the real app a slow swipe up of 45 % of the screen left the song info down, the old app
+            // raised it): the sheet follows the finger by its own travel (old sheetK = dy / travel), so that far up is past
+            // half way and it stays up when let go, with no fling.
+            run {
+                val pl = lay().plateau
+                drag(pl.cx, pl.t + pl.h * 0.25f, pl.cx, pl.t + pl.h * 0.25f - h * 0.45f, steps = 60, settleMs = 1200)
+                check("I3", "천천히 화면 45% 위로 끌어도 곡 정보가 올라옴", motion.sheet.value >= 0.99f && motion.info,
+                    "sheet=${motion.sheet.value} info=${motion.info} travel=${lay().sheetTravel}")
+                // (old strip: its picture and bare face are the sheet's handle, down from either list; its text is the queue's)
+                val st0 = lay().strip
+                tap(st0.l + 30f, st0.cy)
+                settle(900)
+                check("I4", "곡 정보에서 재생 중 줄의 그림을 누르면 내려감", motion.sheet.value <= 0.01f, "sheet=${motion.sheet.value} info=${motion.info}")
+                at(1f)
+            }
             val c = lay().cover
             drag(c.cx, c.cy + 60f, c.cx, c.cy + 60f - h * 0.4f)
             // I1 (b27, user "곡 정보 패널은 통으로 없어지는거 어디감"): a swipe up brings the song info (old U1 4.6), its cards
@@ -620,9 +635,28 @@ abstract class BehaviourRig {
             check("P8", "플레이어 위로 끌면 곡 정보", motion.sheet.value >= 0.99f && motion.info && cards.isNotEmpty(),
                 "sheet=${motion.sheet.value} info=${motion.info} cards=$cards")
             val st = lay().strip
-            tap(st.l + 40f, st.cy)
-            check("I2", "곡 정보에서 재생 중 줄 누르면 대기열로", motion.sheet.value >= 0.99f && !motion.info, "sheet=${motion.sheet.value} info=${motion.info}")
+            // (the strip's text: old queueText; the name starts 64dp in)
+            tap(st.l + 70f, st.cy + 8f)
+            settle(600)
+            check("I2", "곡 정보에서 재생 중 줄 글자를 누르면 대기열로", motion.sheet.value >= 0.99f && !motion.info, "sheet=${motion.sheet.value} info=${motion.info}")
             back()
+        } else {
+            // I5 / I6 (Ally QA 12-06, phone on its side): the strip opens the queue beside the cover (old toggleSheet:
+            // pickPane(2)), and a swipe up of 72dp on the player opens the song info there (old showWideInfo); Next had
+            // the strip open the song info and the swipe do nothing.
+            at(1f)
+            val st = lay().strip
+            tap(st.l + 70f, st.cy)
+            settle(900)
+            check("I5", "두 칸: 재생 중 줄 누르면 옆에 대기열", motion.sheet.value >= 0.99f && !motion.info, "sheet=${motion.sheet.value} info=${motion.info}")
+            tap(lay().strip.l + 70f, lay().strip.cy)
+            settle(900)
+            val shut = motion.sheet.value <= 0.01f
+            val pl = lay().plateau
+            drag(pl.cx, pl.t + 20f, pl.cx, pl.t + 20f - 100f, steps = 30, settleMs = 1200)
+            check("I6", "두 칸: 위로 쓸면 옆에 곡 정보", shut && motion.sheet.value >= 0.99f && motion.info, "shut=$shut sheet=${motion.sheet.value} info=${motion.info}")
+            back()
+            motion.info = false
         }
     }
 

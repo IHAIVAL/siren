@@ -123,6 +123,7 @@ fun PlayerScreen(
         val oneCol = !kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE
         val swipeUp = { oneCol || (kind.split && motion.expand.value <= 0.001f) }
         val drag = remember { VelocityTracker() }
+        val layNow by androidx.compose.runtime.rememberUpdatedState(lay)
         // a vertical drag anywhere on the player, the plateau and the strip included (old NowPlaying.onInterceptTouchEvent:
         // the player sees every drag its buttons leave; b30, user "곡 정보 안나온다고" swiped up from the plateau): down
         // closes it, the split's pane too (old closeDragAllowed, b30 "축소 안되고"; not the full window of a split);
@@ -133,8 +134,14 @@ fun PlayerScreen(
             // (the finger's own travel: this box moves with the player under it, so its local positions hardly
             // change and gave no speed; a flick down did not close the player, b25 behaviour check P2)
             var travel = 0f
+            // (what a whole way of the dragged value is, px: the sheet's own travel, old sheetK = dy / travel, so the
+            // finger keeps the sheet's head under it and half of that way up is enough to let go; the pane for the rest.
+            // Ally QA 12-06: a swipe up of 45 % of the screen left the song info down)
+            var span = 1f
+            // (two columns: a swipe up of 72dp opens the song info beside the cover, old INFO_SWIPE_DP / showWideInfo)
+            var infoDone = false
             detectVerticalDragGestures(
-                onDragStart = { target = null; travel = 0f; drag.resetTracking() },
+                onDragStart = { target = null; travel = 0f; infoDone = false; span = size.height.toFloat(); drag.resetTracking() },
                 onDragEnd = {
                     val t = target ?: return@detectVerticalDragGestures
                     val vPx = drag.calculateVelocity().y
@@ -143,30 +150,38 @@ fun PlayerScreen(
                         // (old: let go past 16 % of the way, or flung down faster than 1400 px/s on a ~2.6 density screen)
                         val close = 1f - motion.open.value > CLOSE_SHARE || vPx > CLOSE_FLING_DP * density
                         motion.run(motion.open, if (close) 0f else 1f)
-                    } else motion.release(t, vPx / size.height * sign)
+                    } else motion.release(t, vPx / span * sign)
                 },
             ) { ch, dy ->
                 travel += dy
                 drag.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(0f, travel))
                 if (target == null) {
                     val p = motion.progress
+                    val sheetSpan = layNow.sheetTravel.takeIf { it > 1f }?.let { it * density } ?: size.height.toFloat()
                     target = when {
-                        p.sheet > 0f -> motion.sheet.also { sign = -1f }
+                        // (two columns: the queue beside the cover is no sheet to pull up further; a swipe up there is the song info's)
+                        p.sheet > 0f && (swipeUp() || dy > 0) -> motion.sheet.also { sign = -1f; span = sheetSpan }
                         // (swiped up out of the plateau or the strip: the song info under it, old U1 4.6 / user 12-03 21:38)
-                        dy < 0 && p.lyrics == 0f && swipeUp() -> motion.sheet.also { sign = -1f; motion.info = true }
+                        dy < 0 && p.lyrics == 0f && swipeUp() -> motion.sheet.also { sign = -1f; span = sheetSpan; motion.info = true }
                         dy > 0 && p.lyrics == 0f && (!kind.split || p.expand <= 0.001f) -> motion.open.also { sign = -1f }
                         else -> null
                     }
                 }
-                val t = target ?: return@detectVerticalDragGestures
-                motion.drag(t, sign * dy / size.height)
+                val t = target
+                if (t == null) {
+                    if (!infoDone && !swipeUp() && motion.open.value >= 0.95f && travel < -INFO_SWIPE_DP * density) {
+                        infoDone = true
+                        motion.openInfo()
+                    }
+                    return@detectVerticalDragGestures
+                }
+                motion.drag(t, sign * dy / span)
             }
         }
         // the cover's own gestures (old U1 4.4 / 4.5; diff items 35-38): a sideways swipe changes the song, a long press
         // turns it over to the album, a tap beside the lyrics (two columns) opens or closes them
         val gScope = androidx.compose.runtime.rememberCoroutineScope()
         val moves = remember { CoverMoves(gScope) }
-        val layNow by androidx.compose.runtime.rememberUpdatedState(lay)
         val sNow by androidx.compose.runtime.rememberUpdatedState(s)
         val shownId = shown.track?.id
         val shownNow by androidx.compose.runtime.rememberUpdatedState(shownId)
@@ -370,7 +385,7 @@ fun PlayerScreen(
             NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, motion.progress.sheet * lay.raise, shown.art?.cover,
                 from,
                 if (auto) s.upNext.firstOrNull()?.let { "${it.title} · ${it.artist}" }.orEmpty() else s.context.name.ifEmpty { shownTrack?.album.orEmpty() },
-                label.copy(name = outName), dark, back = stageBackdrop, backAt = androidx.compose.ui.geometry.Offset(-(lay.strip.l - o.l), -(lay.strip.t - o.t)), wash = s.palette.glow.take(2), count = s.context.count, onTap = { motion.toggleSheet(infoFirst = !swipeUp()) }, onOutput = actions::output)
+                label.copy(name = outName), dark, back = stageBackdrop, backAt = androidx.compose.ui.geometry.Offset(-(lay.strip.l - o.l), -(lay.strip.t - o.t)), wash = s.palette.glow.take(2), count = s.context.count, onTap = { motion.toggleSheet() }, onOutput = actions::output, onPill = { if (swipeUp()) motion.sheetUpOrDown() else motion.toggleSheet() })
             Plateau(s.copy(track = shownTrack), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, actions, line,
                 dark, lay.formTo, lay.formK, lay.plateauFold)
             // ⋮ at the player's top right (old placeMoreTop)
@@ -642,4 +657,6 @@ internal const val TAG_PAGE = "lyrics_page"
 
 /** Old close by dragging down: past this share of the way, or flung down faster than this (dp/s; old 1400 px/s at ~2.6). */
 private const val CLOSE_SHARE = 0.16f
+/** How far up a swipe goes before it opens the song info beside the cover (old INFO_SWIPE_DP). */
+private const val INFO_SWIPE_DP = 72f
 private const val CLOSE_FLING_DP = 540f

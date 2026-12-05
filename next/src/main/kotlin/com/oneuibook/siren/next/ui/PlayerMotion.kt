@@ -46,15 +46,25 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     var info by mutableStateOf(false)
 
     /**
-     * The strip (old toggleSheet / queueText): up with the queue (a tap raises what plays now, user 12-01 "곡정보 터치로
-     * 올라와지는거 하지 말랬는데"), or with the song info where no swipe can raise it ([infoFirst]: old wide strip); with the
-     * song info up, over to the queue; with the queue up, down.
+     * The strip's text (old queueText): up with the queue (a tap raises what plays now, user 12-01 "곡정보 터치로
+     * 올라와지는거 하지 말랬는데"; on two columns the queue beside the cover too, old pickPane(2)); with the song info up,
+     * over to the queue; with the queue up, down.
      */
-    fun toggleSheet(infoFirst: Boolean = false) {
+    fun toggleSheet() {
         if (sheet.targetValue > 0.5f) { if (info) info = false else run(sheet, 0f); return }
-        info = infoFirst
+        info = false
         run(sheet, 1f)
     }
+
+    /** The strip beside its text (old toggleSheet): up with the queue; up already, with either, down. */
+    fun sheetUpOrDown() {
+        if (sheet.targetValue > 0.5f) { run(sheet, 0f); return }
+        info = false
+        run(sheet, 1f)
+    }
+
+    /** The song info, up (two columns: a swipe up, old showWideInfo). */
+    fun openInfo() { info = true; run(sheet, 1f) }
 
     /** The queue, up (the lyrics' ☰). */
     fun openQueue() { info = false; run(sheet, 1f) }
