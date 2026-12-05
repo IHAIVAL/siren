@@ -215,7 +215,11 @@ class SpotifyPlaybackTest {
 
     @Test fun pollOnlyWhenNeeded() {
         pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab")), clock)
-        assertEquals(SpotifyPlayback.POLL_MS, pb.pollMs())
+        assertEquals("195 s left: at most 90 s apart", SpotifyPlayback.POLL_MAX_MS, pb.pollMs())
+        clock += 180_000
+        assertEquals("15 s left: asked just after the song's end", 15_000L + SpotifyPlayback.POLL_END_MARGIN_MS, pb.pollMs())
+        pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab", playing = false)), clock)
+        assertEquals("paused: 90 s", SpotifyPlayback.POLL_MAX_MS, pb.pollMs())
         session.live = true; session.title = "Song T1"
         assertEquals(SpotifyPlayback.POLL_SESSION_MS, pb.pollMs())
         // our own device plays: it reports by itself, and the session is not used for it

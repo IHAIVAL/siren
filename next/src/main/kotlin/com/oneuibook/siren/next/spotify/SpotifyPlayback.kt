@@ -48,8 +48,14 @@ class SpotifyPlayback(
         const val REFRESH_MIN_MS = 4000L
         const val SKIP_GUARD_MS = 4000L
         const val READY_WAIT_MS = 8000L
-        /** `/me/player` while a song plays elsewhere: every 20 s (old 15–22 s), every 3 min while the app session follows it. */
-        const val POLL_MS = 20_000L
+        /**
+         * `/me/player` while a song plays elsewhere and the app is on screen: just after the shown song should end (the
+         * next one is known at once), never more than 90 s apart (b19 review, user "API로 재생 확인이면 소모량"); every
+         * 3 min while the app session follows it; none while the in-app device plays.
+         */
+        const val POLL_MAX_MS = 90_000L
+        /** How long after the song's expected end the player is asked. */
+        const val POLL_END_MARGIN_MS = 1_500L
         const val POLL_SESSION_MS = 180_000L
         /** After ⏭/⏮ through the session: if by then it names another song than the one shown, ask once (old rule). */
         const val SESSION_SKIP_CHECK_MS = 2500L
@@ -80,7 +86,12 @@ class SpotifyPlayback(
     fun pollMs(): Long = when {
         inAppActive -> 0L
         sessionCtl() -> POLL_SESSION_MS
-        else -> POLL_MS
+        else -> {
+            val p = store.value.playback
+            if (!p.playing || p.durationMs <= 0) POLL_MAX_MS
+            else ((p.durationMs - p.positionAt(clock())) / p.speed.coerceAtLeast(0.1f) + POLL_END_MARGIN_MS).toLong()
+                .coerceIn(REFRESH_MIN_MS, POLL_MAX_MS)
+        }
     }
 
     /**

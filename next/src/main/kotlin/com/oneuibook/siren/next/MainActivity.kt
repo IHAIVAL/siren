@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
         override fun run() {
             val ms = app.spotify.pollMs()
             if (ms > 0) app.spotify.refresh()
-            app.main.postDelayed(this, if (ms > 0) ms else SpotifyPlayback.POLL_MS)
+            app.main.postDelayed(this, if (ms > 0) ms else SpotifyPlayback.POLL_MAX_MS)
         }
     }
 
@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
         if (app.auth.hasScope("streaming")) SpotifyWebDevice.start(this)
         app.spotify.refresh(force = true)
         app.main.removeCallbacks(poll)
-        app.main.postDelayed(poll, SpotifyPlayback.POLL_MS)
+        app.main.postDelayed(poll, SpotifyPlayback.POLL_MAX_MS)
     }
 
     private fun handle(i: Intent?) {
