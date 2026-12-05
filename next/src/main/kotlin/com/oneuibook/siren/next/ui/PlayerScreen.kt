@@ -465,8 +465,9 @@ fun PlayerScreen(
             // (old drawPlateauLyricsBg: the card's ground is the player's background and, on one column, the mirror, at the
             // card's place, never the cover: where the card reaches over the cover it does not show through)
             val pl = lay.plateau
+            val foldWash = remember(shown.art) { shown.art?.cover?.let { washOf(it) } }
             Plateau(s.copy(track = shownTrack), pl.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, actions, line,
-                dark, lay.formTo, lay.formK, lay.plateauFold) {
+                dark, lay.formTo, lay.formK, lay.plateauFold, foldWash = if (lay.plateauFold > 0f) foldWash else null) {
                 StageGround(shown.art, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
                     phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t))
             }

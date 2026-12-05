@@ -11410,7 +11410,7 @@ public class ScreenChangeTest {
             StringBuilder sb = new StringBuilder();
             String[] views = {"title", "artist", "elapsed", "remain", "audioBadge", "infoCard", "infoTitle", "infoArtist", "chip",
                     "actionPill", "wideStrip", "plus", "more", "star", "shuffleBtn", "prev", "play", "next", "repeatBtn", "lyricsBtn",
-                    "queueBtn", "outBtn", "outName", "expandBtn", "chipText", "chipIcon"};
+                    "queueBtn", "outBtn", "outName", "expandBtn", "chipText", "chipIcon", "lyrics", "panelHost"};
             int[] loc = new int[2];
             for (String n : views) {
                 java.lang.reflect.Field f;
@@ -11423,6 +11423,13 @@ public class ScreenChangeTest {
                 String extra = v instanceof android.widget.TextView
                         ? String.format(java.util.Locale.ROOT, "\t%.1fsp\t%s", ((android.widget.TextView) v).getTextSize() / a.getResources().getDisplayMetrics().scaledDensity,
                         ((android.widget.TextView) v).getText()) : "";
+                // (the lyrics' own look: side inset, size, the sung line's share of the height, the big look)
+                if (n.equals("lyrics")) {
+                    try {
+                        extra = String.format(java.util.Locale.ROOT, "\tpad=%.1f\tsp=%.1f\tanchor=%.2f\tbig=%s\ttx=%.1f", ((int) own(o, "pad")) / d, (float) own(o, "baseSp"),
+                                (float) own(o, "anchor"), own(o, "big"), v.getTranslationX() / d);
+                    } catch (Throwable e) { extra = "\t" + e; }
+                }
                 sb.append(String.format(java.util.Locale.ROOT, "%s\tview:%s\t%.1f\t%.1f\t%.1f\t%.1f\tshown=%b\ta=%.2f%s%n", shot, n,
                         loc[0] / d, loc[1] / d, (loc[0] + v.getWidth()) / d, (loc[1] + v.getHeight()) / d, v.isShown(), v.getAlpha(), extra));
             }

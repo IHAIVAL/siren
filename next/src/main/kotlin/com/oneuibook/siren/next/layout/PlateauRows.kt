@@ -77,30 +77,42 @@ object PlateauRows {
     }
 
     /**
-     * The card folded to one row (old two-column lyrics on a phone on its side, ref_phone_side_lyrics): title 16sp and
-     * artist 14sp at the left, the remaining time at the right of the artist's line, ⏯ at the right end; 53.7dp tall.
+     * The card folded to one row, old FoldBar (the music bar over the folded card on a phone on its side, two-column
+     * lyrics): title 14sp from 20dp in, its baseline 2.5dp over the middle; artist 12sp, baseline 13.5 under the middle; the
+     * remaining time 12.5sp on that line, ending 26dp before ⏯'s middle; ⏯ 21dp, its middle 34dp from the right; the text
+     * ends 4dp before ⏯'s 40dp box. No bar: the time played tints the face from the left. 53.7dp tall (the folded card).
      */
     private fun folded(w: Float): Rows = Builder(w).run {
         val h = FOLD_H
-        val right = w - 12f - 38f - 8f
-        put(Part.TITLE, Box(11.8f, 4.9f, right - 48f, 28.9f), sp = 16f)
-        put(Part.ARTIST, Box(11.8f, 28.9f, right - 48f, 49.1f), sp = 14f)
-        put(Part.REMAIN, Box(right - 46f, 29.9f, right, 47.9f), sp = 12f)
-        hidden(Part.ELAPSED, Box(11.8f, 29.9f, 64f, 47.9f))
-        hidden(Part.QUALITY, Box(64f, 29.9f, right - 46f, 47.9f))
-        hidden(Part.DEVICE, Box(w / 2, 29.9f, right, 47.9f))
+        val cy = h / 2f
+        val playCx = w - 14f - 20f
+        val textR = playCx - 20f - 4f
+        val timeR = playCx - 20f - 6f
+        // (a line's middle from its baseline: Roboto's ascent 0.928 and descent 0.244 of the size)
+        fun mid(baseline: Float, sp: Float) = baseline - 0.928f * sp + 1.172f * sp / 2f
+        val titleCy = mid(cy - 2.5f, 14f); val subCy = mid(cy + 13.5f, 12f); val timeCy = mid(cy + 13.5f, 12.5f)
+        put(Part.TITLE, Box(20f, titleCy - 10f, textR, titleCy + 10f), sp = 14f)
+        put(Part.ARTIST, Box(20f, subCy - 9f, textR - FOLD_TIME_W, subCy + 9f), sp = 12f)
+        put(Part.REMAIN, Box(timeR - FOLD_TIME_W, timeCy - 9f, timeR, timeCy + 9f), sp = 12.5f)
+        val right = timeR
+        hidden(Part.ELAPSED, Box(20f, timeCy - 9f, 64f, timeCy + 9f))
+        hidden(Part.QUALITY, Box(64f, timeCy - 9f, right - 46f, timeCy + 9f))
+        hidden(Part.DEVICE, Box(w / 2, timeCy - 9f, right, timeCy + 9f))
         hidden(Part.ACTIONS, Box.square(right - 38f, h / 2 - 19f, 38f))
         bar(h - 2f, 0f)
-        put(Part.PLAY, Box.square(w - 12f - 38f, h / 2 - 19f, 38f), sp = PLAY_WIDE_DP)
-        hidden(Part.PREV, Box.square(w - 12f - 38f, h / 2 - 19f, 38f))
-        hidden(Part.NEXT, Box.square(w - 12f - 38f, h / 2 - 19f, 38f))
-        hidden(Part.SHUFFLE, Box.square(11.8f, h / 2 - 19f, 38f))
-        hidden(Part.REPEAT, Box.square(w - 12f - 38f, h / 2 - 19f, 38f))
+        put(Part.PLAY, Box.square(playCx - 20f, cy - 20f, 40f), sp = FOLD_PLAY_DP)
+        hidden(Part.PREV, Box.square(playCx - 20f, cy - 20f, 40f))
+        hidden(Part.NEXT, Box.square(playCx - 20f, cy - 20f, 40f))
+        hidden(Part.SHUFFLE, Box.square(20f, h / 2 - 19f, 38f))
+        hidden(Part.REPEAT, Box.square(playCx - 20f, cy - 20f, 40f))
         hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
         rows(h, 0f)
     }
 
     const val FOLD_H = 53.7f
+    /** Old FoldBar: the remaining time's room on the artist's line, and ⏯'s glyph (21dp paused, 22 playing). */
+    const val FOLD_TIME_W = 58f
+    const val FOLD_PLAY_DP = 21.5f
 
     fun height(compact: Float, sheet: Float, form: Form = Form()): Float =
         lerp(lerp(form.h, compactH(form), compact), MINI_H, sheet)

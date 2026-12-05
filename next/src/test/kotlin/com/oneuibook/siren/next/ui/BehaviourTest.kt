@@ -595,6 +595,16 @@ abstract class BehaviourRig {
             else check("L3", "뒤로가기로 대기열 닫히고 가사 다시 보임", motion.sheet.value <= 0.01f && motion.lyrics.value >= 0.99f &&
                 TAG_PAGE in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }, "sheet=${motion.sheet.value} lyrics=${motion.lyrics.value}")
             if (beside) at(1f, if (kind().split) 1f else 0f, 1f)
+            // L6 (Ally QA 12-06, a phone on its side with the lyrics open): the folded card is the old music bar (FoldBar): a
+            // dark face from the cover in either theme and white writing; Next had the plateau's light face and dark ink.
+            if (lay().plateauFold >= 0.99f) {
+                val c = lay().plateau
+                val b = shot()
+                val face = bright(b, c.l + c.w * 0.62f, c.t + 7f)
+                val title = textAt(app.store.value.track?.title.orEmpty())
+                check("L6", "폰 가로 가사: 접힌 플래토가 어두운 재생바 모양 (0.20.0과 같음)", face < 150 && title != null && kotlin.math.abs(title.second - (c.cy - 7.3f)) <= 3f,
+                    "face=$face title=$title card=$c")
+            }
             // L4 (diff item 25): beside the player (two columns), the buttons sit on ⋮'s row, end before its dots, and the
             // lines start under them
             val ly = lay()

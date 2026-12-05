@@ -175,4 +175,23 @@ class PlateauRowsTest {
         assertEquals(rest[Part.TITLE].box.t, under[Part.TITLE].box.t, 0.01f)
         assertEquals(rest[Part.PLAY].box.cy, under[Part.PLAY].box.cy, 0.01f)
     }
+    /**
+     * The folded card on a phone on its side is the old music bar (FoldBar.onDraw): title 14sp from 20dp in, ⏯ 21dp with
+     * its middle 34dp from the right, the remaining time ending 26dp before that, the artist's line stopping for it.
+     */
+    @Test fun theFoldedCardIsTheOldMusicBar() {
+        val w = 308.2f
+        val r = PlateauRows.of(w, 0f, 0f, PlateauRows.Form(Classic.Form.PHONE_SIDE, 200f), fold = 1f)
+        assertEquals(PlateauRows.FOLD_H, r.height, 0.01f)
+        assertEquals(20f, r[Part.TITLE].box.l, 0.01f)
+        assertEquals(14f, r[Part.TITLE].sp, 0.01f)
+        assertEquals(w - 58f, r[Part.TITLE].box.r, 0.01f)
+        assertEquals(12f, r[Part.ARTIST].sp, 0.01f)
+        assertEquals(w - 58f - 58f, r[Part.ARTIST].box.r, 0.01f)
+        assertEquals(w - 60f, r[Part.REMAIN].box.r, 0.01f)
+        assertEquals(w - 34f, r[Part.PLAY].box.cx, 0.01f)
+        assertEquals(PlateauRows.FOLD_H / 2f, r[Part.PLAY].box.cy, 0.01f)
+        assertEquals(21.5f, r[Part.PLAY].sp, 0.01f)
+        assertEquals("no bar's line", 0f, r[Part.BAR].alpha, 0f)
+    }
 }

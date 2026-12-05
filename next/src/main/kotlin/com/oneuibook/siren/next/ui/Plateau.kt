@@ -110,12 +110,16 @@ fun Plateau(
     formTo: PlateauRows.Form = form,
     formK: Float = 0f,
     fold: Float = 0f,
+    /** The cover, tiny and blurred ([washOf]): the folded card's face, old FoldBar. */
+    foldWash: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** Drawn inside the card under its glow (old drawPlateauLyricsBg: the player's background and mirror at its place). */
     ground: @Composable () -> Unit = {},
 ) {
     if (box.w <= 1f || box.h <= 1f) return
-    // the light theme: the old ink colour for text and buttons, a light face (old Ui.INK, plateauSolid)
-    val fg = if (dark) Color.White else Color(INK)
+    // the light theme: the old ink colour for text and buttons, a light face (old Ui.INK, plateauSolid); folded to the
+    // music bar on a phone on its side, white on its dark face in either theme (old FoldBar)
+    val fk = fold.coerceIn(0f, 1f)
+    val fg = androidx.compose.ui.graphics.lerp(if (dark) Color.White else Color(INK), Color.White, fk)
     val rows = PlateauRows.of(box.w, compact, sheet, form, formTo, formK, fold)
     val playing = s.playback.playing
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
@@ -141,8 +145,21 @@ fun Plateau(
             val t = glowClock.at(now, playing)
             glowFace(corners, t, dark)
             val r = PLATEAU_R.dp.toPx()
-            drawRoundRect(Color(RIM), cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx()),
+            drawRoundRect(Color(RIM).let { it.copy(alpha = it.alpha * (1f - fk)) }, cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx()),
                 topLeft = Offset(0.5f.dp.toPx(), 0.5f.dp.toPx()), size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()))
+            // (old FoldBar.onDraw: the cover's wash, the middle band of it at the bar's shape, under 42 % of near black; no
+            // cover: 1C1C1F; the time played tinted in the accent from the left, 18 % (22 in the dark theme))
+            if (fk > 0.004f) {
+                if (foldWash != null) {
+                    val bandH = maxOf(1, (foldWash.width * size.height / maxOf(1f, size.width)).toInt())
+                    val y0 = maxOf(0, (foldWash.height - bandH) / 2)
+                    drawImage(foldWash, androidx.compose.ui.unit.IntOffset(0, y0),
+                        androidx.compose.ui.unit.IntSize(foldWash.width, minOf(foldWash.height - y0, bandH)),
+                        dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()), alpha = fk)
+                    drawRect(Color(0xFF101012).copy(alpha = 0.42f * fk))
+                } else drawRect(Color(0xFF1C1C1F).copy(alpha = fk))
+                if (frac > 0.002f) drawRect(ACCENT.copy(alpha = (if (dark) 0.22f else 0.18f) * fk), size = Size(size.width * frac, size.height))
+            }
         }
         val bar = rows[Part.BAR]
         Canvas(Modifier.place(bar.box).ciMark("seek").graphicsLayer { alpha = bar.alpha }
@@ -164,10 +181,12 @@ fun Plateau(
         Label(s.track?.title.orEmpty(), rows[Part.TITLE], fg, shadow, bold = true, mark = "title")
         Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], fg.copy(alpha = 0.7f), shadow, mark = "artist", onTap = actions::artist)
         LyricPill(lyricLine.orEmpty(), rows[Part.LYRIC], fg.copy(alpha = 0.9f), dark)
-        val small = fg.copy(alpha = 0.6f)
+        // (old FoldBar: its second line, the time too, at 70 %)
+        val small = fg.copy(alpha = 0.6f + 0.1f * fk)
         // (old elapsed / remain: Ui.medium)
         Label(time(pos), rows[Part.ELAPSED], small, shadow, weight = FontWeight.Medium)
-        Label("-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = FontWeight.Medium)
+        // (old FoldBar's time: Ui.regular)
+        Label("-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
         FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f - compact, onClick = actions::quality)
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.liked == true, fg, actions)

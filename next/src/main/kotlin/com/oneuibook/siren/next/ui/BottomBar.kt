@@ -401,7 +401,7 @@ private fun DrawScope.text(
 }
 
 /** The song's cover, tiny and blurred: the music bar's background (old Dock.washOf: 32px, box blur w/6). */
-private fun washOf(b: Bitmap): ImageBitmap? = try {
+internal fun washOf(b: Bitmap): ImageBitmap? = try {
     val small = Bitmap.createScaledBitmap(b, 32, maxOf(1, 32 * b.height / maxOf(1, b.width)), true)
     val w = small.width
     val h = small.height
