@@ -1,0 +1,39 @@
+package com.oneuibook.siren.next.layout
+
+/** A rectangle in dp, window coordinates. Pure Kotlin so layouts are tested without a device. */
+data class Box(val l: Float, val t: Float, val r: Float, val b: Float) {
+    val w: Float get() = r - l
+    val h: Float get() = b - t
+    val cx: Float get() = (l + r) / 2f
+    val cy: Float get() = (t + b) / 2f
+
+    fun inset(dx: Float, dy: Float = dx) = Box(l + dx, t + dy, r - dx, b - dy)
+    fun offset(dx: Float, dy: Float) = Box(l + dx, t + dy, r + dx, b + dy)
+    fun contains(o: Box, eps: Float = 0.01f) = o.l >= l - eps && o.t >= t - eps && o.r <= r + eps && o.b <= b + eps
+
+    companion object {
+        fun ltwh(l: Float, t: Float, w: Float, h: Float) = Box(l, t, l + w, t + h)
+        fun square(l: Float, t: Float, s: Float) = Box(l, t, l + s, t + s)
+    }
+}
+
+fun lerp(a: Float, b: Float, k: Float) = a + (b - a) * k
+fun lerp(a: Box, b: Box, k: Float) = Box(lerp(a.l, b.l, k), lerp(a.t, b.t, k), lerp(a.r, b.r, k), lerp(a.b, b.b, k))
+
+/** System bars and cutouts the content keeps clear of (dp). Landscape ignores the punch hole (user 12-03): no left/right. */
+data class Insets(val top: Float = 0f, val bottom: Float = 0f)
+
+/**
+ * The window the app gets (dp) and, for telling a nearly square foldable apart from a tablet, the whole display's long
+ * and short sides (dp).
+ */
+data class WindowSpec(
+    val w: Float,
+    val h: Float,
+    val insets: Insets = Insets(),
+    val displayLong: Float = maxOf(w, h),
+    val displayShort: Float = minOf(w, h),
+) {
+    val box: Box get() = Box(0f, 0f, w, h)
+    val landscape: Boolean get() = w > h
+}

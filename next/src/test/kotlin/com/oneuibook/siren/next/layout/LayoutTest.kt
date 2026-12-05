@@ -1,0 +1,199 @@
+package com.oneuibook.siren.next.layout
+
+import com.oneuibook.siren.next.state.Panel
+import com.oneuibook.siren.next.state.Progress
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+/**
+ * N1 (docs/APP_REWRITE.md §2.2, §3, §6): the layout function on every device the user tests on, upright and on its
+ * side, at progress 0 / 0.25 / 0.5 / 0.75 / 1.
+ */
+class LayoutTest {
+    private val bars = Insets(top = 24f, bottom = 24f)
+
+    /** The user's devices at their display size (dp). */
+    private val devices = linkedMapOf(
+        "phone" to WindowSpec(411f, 891f, bars),
+        "phone side" to WindowSpec(891f, 411f, bars),
+        "폴드 울트라 cover" to WindowSpec(369f, 905f, bars),
+        "폴드 울트라 cover side" to WindowSpec(905f, 369f, bars),
+        "폴드 울트라 inner" to WindowSpec(707f, 823f, bars),
+        "폴드 울트라 inner side" to WindowSpec(823f, 707f, bars),
+        "와이드 폴드 cover" to WindowSpec(475f, 751f, bars),
+        "와이드 폴드 cover side" to WindowSpec(751f, 475f, bars),
+        "와이드 폴드 inner" to WindowSpec(704f, 933f, bars),
+        "와이드 폴드 inner side" to WindowSpec(933f, 704f, bars),
+        "Tab S10+" to WindowSpec(876f, 1400f, bars),
+        "Tab S10+ side" to WindowSpec(1400f, 876f, bars),
+    )
+
+    private val steps = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+    private fun near(a: Float, b: Float, eps: Float = 0.05f) = abs(a - b) <= eps
+
+    @Test fun eachDeviceGetsItsKind() {
+        val want = mapOf(
+            "phone" to WindowKind.PHONE, "phone side" to WindowKind.PHONE_SIDE,
+            "폴드 울트라 cover" to WindowKind.PHONE, "폴드 울트라 cover side" to WindowKind.PHONE_SIDE,
+            "폴드 울트라 inner" to WindowKind.FOLD_SPLIT, "폴드 울트라 inner side" to WindowKind.FOLD_SPLIT,
+            "와이드 폴드 cover" to WindowKind.SHORT_COVER, "와이드 폴드 cover side" to WindowKind.SHORT_SIDE,
+            "와이드 폴드 inner" to WindowKind.UPRIGHT_SINGLE, "와이드 폴드 inner side" to WindowKind.TABLET_SPLIT,
+            "Tab S10+" to WindowKind.UPRIGHT_SINGLE, "Tab S10+ side" to WindowKind.TABLET_SPLIT,
+        )
+        for ((name, win) in devices) assertEquals(name, want[name], WindowKind.of(win))
+    }
+
+    @Test fun splitShares() {
+        val fold = WindowKind.FOLD_SPLIT
+        assertEquals("폴드 울트라 5:5, fixed", 0.5f, SplitShare.resolve(fold, 823f, 0.4f))
+        assertEquals("tablet: pages 2/3 : player 1/3 by default (user 12-05)", 1f / 3f, SplitShare.resolve(WindowKind.TABLET_SPLIT, 1400f, null), 1e-4f)
+        assertEquals("tablet: the dragged ratio is kept", 0.55f, SplitShare.resolve(WindowKind.TABLET_SPLIT, 1400f, 0.55f), 1e-4f)
+        val tiny = SplitShare.resolve(WindowKind.TABLET_SPLIT, 1400f, 0.05f)
+        assertTrue("both sides stay a phone's width", (1400f - SplitShare.BAND) * tiny >= SplitShare.SIDE_MIN - 0.01f)
+        assertEquals("와이드 폴드 on its side: pages 4 : player 6", 0.6f, SplitShare.resolve(WindowKind.TABLET_SPLIT, 933f, null), 1e-4f)
+    }
+
+    /** Every layout at every step: cover whole and square, mirror one unit with it, plateau clear of the top bar. */
+    @Test fun invariantsEverywhere() {
+        for ((name, win) in devices) for (l in steps) for (e in steps) {
+            val p = Progress(open = 1f, expand = e, lyrics = l)
+            val o = Layout.compute(win, p)
+            val at = "$name lyrics=$l expand=$e"
+            assertTrue("$at cover square ${o.cover}", near(o.cover.w, o.cover.h))
+            assertTrue("$at cover inside the window ${o.cover}", win.box.contains(o.cover))
+            val sh = Layout.sheetOf(o.cover)
+            assertTrue("$at mirror sheet moves with the cover", near(sh.l, o.sheet.l) && near(sh.t, o.sheet.t) && near(sh.r, o.sheet.r) && near(sh.b, o.sheet.b))
+            assertTrue("$at plateau inside the window ${o.plateau}", win.box.contains(o.plateau))
+            assertTrue("$at plateau clear of the top bar ${o.plateau} (bug 3)", o.plateau.t >= win.insets.top)
+            assertTrue("$at plateau above the gesture bar", o.plateau.b <= win.h - win.insets.bottom + 0.01f)
+        }
+    }
+
+    /** Pending bugs 1 and 3: the preview is shown in every layout, three lines tall where there is room, its edge the lyrics'. */
+    @Test fun previewEverywhere() {
+        for ((name, win) in devices) for (e in floatArrayOf(0f, 1f)) {
+            val o = Layout.compute(win, Progress(open = 1f, expand = e))
+            val at = "$name expand=$e"
+            assertTrue("$at preview at least two lines: ${o.preview}", o.preview.h >= Layout.PREVIEW_MIN - 0.01f)
+            assertTrue("$at preview sits on the plateau", near(o.preview.b, o.plateau.t))
+            assertTrue("$at preview's edge = lyrics page's edge (bug 1)", near(o.preview.l, o.lyrics.l) && near(o.preview.r, o.lyrics.r))
+            assertTrue("$at preview inside the window", win.box.contains(o.preview))
+        }
+    }
+
+    @Test fun plateauMarginsAreSymmetric() {
+        for ((name, win) in devices) {
+            val o = Layout.compute(win, Progress(open = 1f))
+            val kind = o.kind
+            val col = when (kind) {
+                WindowKind.PHONE_SIDE, WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT ->
+                    if (kind.split) o.pane else Box(win.w / 2f, 0f, win.w, win.h)
+                WindowKind.SHORT_SIDE -> Box(win.w * 0.4f, 0f, win.w, win.h)
+                else -> o.pane
+            }
+            assertTrue("$name ${o.plateau} in $col", near(o.plateau.l - col.l, col.r - o.plateau.r))
+            if (!kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE)
+                assertTrue("$name plateau floats ${Layout.FLOAT}dp in", near(o.plateau.l - col.l, Layout.FLOAT))
+        }
+    }
+
+    @Test fun wideFoldCoverShrinksClearOfThePlateau() {
+        val win = devices.getValue("와이드 폴드 cover")
+        val o = Layout.compute(win, Progress(open = 1f))
+        assertTrue("plateau does not cover the cover ${o.cover} ${o.plateau}", o.cover.b <= o.plateau.t + 0.01f)
+        assertTrue("shrunk, not full width", o.cover.w < win.w)
+        assertTrue("centred", near(o.cover.cx, win.w / 2f))
+        assertTrue("the side mirrors fill the gaps", o.sheet.l <= 0f && o.sheet.r >= win.w)
+    }
+
+    @Test fun phoneOnItsSideCoverIsFullHeightAtTheMiddle() {
+        for (name in listOf("phone side", "폴드 울트라 cover side")) {
+            val win = devices.getValue(name)
+            val o = Layout.compute(win, Progress(open = 1f))
+            assertTrue("$name full height ${o.cover}", near(o.cover.h, win.h))
+            assertTrue("$name flush with the middle", near(o.cover.r, win.w / 2f))
+        }
+        val side = devices.getValue("와이드 폴드 cover side")
+        val o = Layout.compute(side, Progress(open = 1f))
+        assertTrue("와이드 폴드 side 4:6: cover fits the 40% column ${o.cover}", o.cover.r <= side.w * 0.4f + 0.01f && near(o.cover.cx, side.w * 0.2f))
+        assertTrue("plateau in the 60% column", o.plateau.l >= side.w * 0.4f)
+    }
+
+    /** Pending bug 10 and §2.2: every edge moves one way only while one progress value goes from 0 to 1. */
+    @Test fun movementIsMonotonic() {
+        for ((name, win) in devices) {
+            for (which in listOf("lyrics", "expand", "sheet", "open")) {
+                if (which == "expand" && !WindowKind.of(win).split) continue
+                val frames = (0..40).map { i ->
+                    val k = i / 40f
+                    val p = when (which) {
+                        "lyrics" -> Progress(open = 1f, lyrics = k)
+                        "expand" -> Progress(open = 1f, expand = k, lyrics = 1f)
+                        "sheet" -> Progress(open = 1f, sheet = k)
+                        else -> Progress(open = k)
+                    }
+                    Layout.compute(win, p)
+                }
+                for (part in listOf<(PlayerLayout) -> Box>({ it.cover }, { it.plateau }, { it.lyrics }, { it.pane })) {
+                    for (edge in listOf<(Box) -> Float>({ it.l }, { it.t }, { it.r }, { it.b })) {
+                        val v = frames.map { edge(part(it)) }
+                        val d = v.zipWithNext { a, b -> b - a }.filter { abs(it) > 1e-3f }
+                        assertTrue("$name $which: an edge turns back $v", d.all { it > 0 } || d.all { it < 0 })
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun pagesStayStillWhileThePlayerExpands() {
+        for ((name, win) in devices) {
+            if (!WindowKind.of(win).split) continue
+            val pages = steps.map { Layout.compute(win, Progress(open = 1f, expand = it)).pages }
+            assertTrue("$name $pages", pages.all { it == pages[0] })
+            val full = Layout.compute(win, Progress(open = 1f, expand = 1f))
+            assertEquals("$name player covers the window", win.box, full.pane)
+            assertTrue("$name handle parked at the edge", near(full.handle!!.l, 0f))
+            val split = Layout.compute(win, Progress(open = 1f))
+            assertTrue("$name handle on the band", near(split.handle!!.l, split.band!!.l))
+        }
+    }
+
+    /** Pending bug 9 (back from recents) and 5 (rotation): the layout depends on the window and progress only. */
+    @Test fun sameWindowSameLayout() {
+        val win = devices.getValue("폴드 울트라 inner side")
+        val p = Progress(open = 1f, expand = 1f)
+        val before = Layout.compute(win, p)
+        Layout.compute(WindowSpec(300f, 500f, Insets()), p) // the recents thumbnail
+        assertEquals(before, Layout.compute(win, p))
+        // lyrics open on its side, turned upright and the lyrics closed: the preview is there
+        val upright = Layout.compute(devices.getValue("phone"), Progress(open = 1f, lyrics = 0f))
+        assertTrue(upright.preview.h >= Layout.PREVIEW_MIN)
+    }
+
+    @Test fun tabletSidePanels() {
+        val win = devices.getValue("Tab S10+ side")
+        val one = Layout.compute(win, Progress(open = 1f, expand = 1f), panels = listOf(Panel.LYRICS))
+        assertTrue("player 4 : panel 6 ${one.panels}", near(one.panels[0].second.l, win.w * 0.4f + Layout.PANEL_IN))
+        assertTrue("cover in the 40% column", one.cover.r <= win.w * 0.4f + 0.01f)
+        val two = Layout.compute(win, Progress(open = 1f, expand = 1f), panels = listOf(Panel.LYRICS, Panel.QUEUE))
+        assertTrue("1:1:1", near(two.panels[0].second.l, win.w / 3f + Layout.PANEL_IN, 0.1f) && near(two.panels[1].second.l, win.w * 2f / 3f + Layout.PANEL_IN, 0.1f))
+    }
+
+    @Test fun lyricsPagePutsTheCoverInTheHeaderAndCompactsThePlateau() {
+        val win = devices.getValue("phone")
+        val o = Layout.compute(win, Progress(open = 1f, lyrics = 1f))
+        assertEquals(Layout.THUMB, o.cover.w, 0.01f)
+        assertEquals(1f, o.plateauCompact)
+        assertTrue("chips right above the compact plateau", near(o.chips.b, o.plateau.t))
+        assertTrue("lyrics end above the chips", o.lyrics.b <= o.chips.t + 0.01f)
+    }
+
+    @Test fun sheetRaisesTheBlockToTheTop() {
+        val win = devices.getValue("phone")
+        val o = Layout.compute(win, Progress(open = 1f, sheet = 1f))
+        assertEquals("plateau background on the raised block (user 12-05)", o.mini, o.plateau)
+        assertTrue("sheet under it", near(o.sheetPanel.t, o.mini.b + Layout.FLOAT))
+    }
+}
