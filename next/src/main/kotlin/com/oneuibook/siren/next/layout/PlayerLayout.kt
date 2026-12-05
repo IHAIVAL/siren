@@ -19,6 +19,10 @@ import com.oneuibook.siren.next.state.Progress
  *    12-05), shown by Progress.sheet.
  *  Every element always has a box, so moving between any two states never jumps.
  *  - [panels]: the full-width tablet's side panels.
+ *  - [header]: the lyrics page's title row beside the cover's thumbnail (title, artist, ＋ ⋮), shown by [headerAlpha];
+ *    [chipsAlpha] shows [chips]; [coverAlpha] the cover.
+ *  - [ghosts]: copies that fade in place while the player expands with the lyrics open (§3.5: the header cover and
+ *    title fade where they are, queue · Aa · Sing fade out at the bottom and in at the top), never flying across.
  */
 data class PlayerLayout(
     val kind: WindowKind,
@@ -39,7 +43,21 @@ data class PlayerLayout(
     val mini: Box,
     val sheetPanel: Box,
     val panels: List<Pair<Panel, Box>> = emptyList(),
+    val header: Box = Box(0f, 0f, 0f, 0f),
+    val headerAlpha: Float = 0f,
+    val chipsAlpha: Float = 0f,
+    val coverAlpha: Float = 1f,
+    val ghosts: List<Ghost> = emptyList(),
 )
+
+/** An element drawn a second time, in place, fading ([PlayerLayout.ghosts]). */
+data class Ghost(val part: Part, val box: Box, val alpha: Float) {
+    enum class Part { COVER, CHIPS }
+}
+
+/** Parts that leave fade out in the first 40 % of a movement, parts that come fade in over the last 40 % (as the plateau rows). */
+internal fun fadeOut(t: Float) = (1f - t / 0.4f).coerceIn(0f, 1f)
+internal fun fadeIn(t: Float) = ((t - 0.6f) / 0.4f).coerceIn(0f, 1f)
 
 /** The plateau's heights, from its rows ([PlateauRows], measured on the old plateau in N4). */
 data class PlateauMetrics(
@@ -124,6 +142,25 @@ object Layout {
             sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
             panels = if (e >= 1f) b.panels else emptyList(),
         )
+        // with the lyrics open the header cover and title fade where they are and the big cover fades in at its place;
+        // queue · Aa · Sing fade out at the bottom and in at the top of the lyrics column (§3.5, old rule 12-03)
+        // (the hand-over happens as the movement starts: the drawn picture does not move, only which copy draws it)
+        val wl = a.lyricsAlpha
+        val leaving = if (e > 0f) wl else 0f
+        val coverBox = lerp(lerp(a.cover, b.cover, e), b.cover, leaving)
+        out = out.copy(
+            cover = coverBox,
+            sheet = sheetOf(coverBox),
+            coverAlpha = 1f - leaving + leaving * fadeIn(e),
+            header = a.header,
+            headerAlpha = a.headerAlpha * fadeOut(e),
+            chips = a.chips,
+            chipsAlpha = a.chipsAlpha * fadeOut(e),
+            ghosts = listOfNotNull(
+                Ghost(Ghost.Part.COVER, a.cover, leaving * fadeOut(e)).takeIf { it.alpha > 0f },
+                Ghost(Ghost.Part.CHIPS, b.chips, b.chipsAlpha * fadeIn(e)).takeIf { it.alpha > 0f },
+            ),
+        )
         // the handle stays on the band, and parked at the window's edge once expanded (§3.5)
         val band = out.band!!
         out = out.copy(handle = Box(band.l, win.h / 2f - HANDLE_H / 2f, band.l + SplitShare.BAND, win.h / 2f + HANDLE_H / 2f))
@@ -141,6 +178,7 @@ object Layout {
         preview = preview.offset(dx, dy), lyrics = lyrics.offset(dx, dy), chips = chips.offset(dx, dy),
         mini = mini.offset(dx, dy), sheetPanel = sheetPanel.offset(dx, dy),
         panels = panels.map { it.first to it.second.offset(dx, dy) },
+        header = header.offset(dx, dy), ghosts = ghosts.map { it.copy(box = it.box.offset(dx, dy)) },
     )
 
     /** The player's content in [pane] for the window's arrangement (split pane, full window). */
@@ -202,6 +240,7 @@ object Layout {
             preview = lerp(preview, preview.offset(0f, mini.b - preview.b), s),
             lyrics = lyricsBox, lyricsAlpha = l,
             chips = chips, mini = mini, sheetPanel = sheetPanel,
+            header = Box(thumb.r + 12f, thumb.t, pane.r - PANEL_IN, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
         )
     }
 
@@ -227,7 +266,9 @@ object Layout {
             Box.square(colL.cx - s / 2f, (top + bottom) / 2f - s / 2f, s)
         }
         val inner = Box(colR.l + COL_MARGIN, top + FLOAT, colR.r - COL_MARGIN, bottom - FLOAT)
-        val lyricsBox = Box(colR.l + PANEL_IN, top + FLOAT, colR.r - PANEL_IN, bottom - FLOAT)
+        // queue · Aa · Sing at the top of the lyrics column, the lines under them
+        val chipsTop = Box(colR.l + PANEL_IN, top + FLOAT, colR.r - PANEL_IN, top + FLOAT + CHIPS_H)
+        val lyricsBox = Box(colR.l + PANEL_IN, chipsTop.b, colR.r - PANEL_IN, bottom - FLOAT)
         val short = if (win.h < WindowKind.WIDE_MIN_H) 1f else 0f
         val plateauH = m.full - m.shortCut * short
         val previewH = minOf(PREVIEW_MAX, (inner.h - plateauH).coerceAtLeast(0f))
@@ -243,7 +284,7 @@ object Layout {
             cover = coverBox, sheet = sheetOf(coverBox),
             plateau = plateau, plateauCompact = l, plateauShort = short,
             preview = preview, lyrics = lyricsBox, lyricsAlpha = l,
-            chips = Box(plateau.l, plateau.t - CHIPS_H, plateau.r, plateau.t),
+            chips = chipsTop, chipsAlpha = fadeIn(l),
             // (no sheet on two columns: the queue / info open in the right column)
             mini = Box(colR.l + FLOAT, top + FLOAT, colR.r - FLOAT, top + FLOAT + m.mini),
             sheetPanel = Box(colR.l, pane.b, colR.r, pane.b),

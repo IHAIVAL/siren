@@ -33,4 +33,6 @@
     <string name="output_switch">출력 바꾸기</string>
     <string name="output_no_devices">다른 기기가 없어요. 먼저 기기에서 Spotify를 열어 주세요.</string>
     <string name="output_limit">Spotify 요청 한도에 걸려 지금은 기기 목록을 못 불러와요.</string>
+    <string name="lyrics_queue">이어서 재생</string>
+    <string name="dev_open_player">플레이어 열기</string>
 </resources>
