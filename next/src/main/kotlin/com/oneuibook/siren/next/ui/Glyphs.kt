@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.toArgb
 enum class Glyph {
     PLAY, PAUSE, NEXT, PREV, SHUFFLE, REPEAT, REPEAT_ONE, PLUS, HEART, HEART_FILL, MORE_V, CHECK,
     HEADPHONES, EARBUDS, DAC, SPEAKER, DEVICE_PHONE, DEVICE_FOLDABLE, DEVICE_TABLET, DEVICE_PC, BLUETOOTH, LIST, LYRICS,
+    /** Old Icons INFINITY (autoplay), DRAG (a queue row's grip), PLAYLIST_GO (go to the place it plays from). */
+    INFINITY, DRAG, PLAYLIST_GO,
 }
 
 @Composable
@@ -134,6 +136,24 @@ internal object Glyphs {
                 c.drawCircle(9.2f, 10.1f, 1.6f, p); c.drawCircle(14.8f, 10.1f, 1.6f, p)
                 stroke(1.3f)
                 c.drawLine(10.6f, 10.1f, 9.6f, 13f, p); c.drawLine(16.2f, 10.1f, 15.2f, 13f, p)
+            }
+            Glyph.INFINITY -> {
+                stroke(2f)
+                t.moveTo(12f, 12f)
+                t.cubicTo(9.5f, 8.5f, 4f, 8.2f, 4f, 12f); t.cubicTo(4f, 15.8f, 9.5f, 15.5f, 12f, 12f)
+                t.cubicTo(14.5f, 8.5f, 20f, 8.2f, 20f, 12f); t.cubicTo(20f, 15.8f, 14.5f, 15.5f, 12f, 12f)
+                c.drawPath(t, p)
+            }
+            Glyph.DRAG -> {
+                stroke(1.8f)
+                c.drawLine(5f, 8.5f, 19f, 8.5f, p); c.drawLine(5f, 12f, 19f, 12f, p); c.drawLine(5f, 15.5f, 19f, 15.5f, p)
+            }
+            Glyph.PLAYLIST_GO -> {
+                stroke(1.85f)
+                c.drawLine(3.5f, 6.5f, 14.5f, 6.5f, p); c.drawLine(3.5f, 11.5f, 12f, 11.5f, p); c.drawLine(3.5f, 16.5f, 10.5f, 16.5f, p)
+                c.drawLine(14f, 14.5f, 20.4f, 14.5f, p)
+                t.moveTo(17.4f, 11.4f); t.lineTo(20.6f, 14.5f); t.lineTo(17.4f, 17.6f)
+                c.drawPath(t, p)
             }
             Glyph.LIST -> {
                 fill()

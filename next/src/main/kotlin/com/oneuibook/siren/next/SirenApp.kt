@@ -197,6 +197,22 @@ class SirenApp : Application() {
         // play either (SpotifyWeb.Bridge.onState only when the state was not already playing).
     }
 
+    /**
+     * A row of 이어서 재생 tapped (old Player.playFromActiveQueue, diff item 29): that song plays, with the list after it
+     * as the fallback, from the playlist / album it plays from when there is one, else as a plain list.
+     */
+    fun playFromQueue(i: Int) {
+        val s = store.value
+        val spot = s.upNext.filter { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }
+        val t = s.upNext.getOrNull(i)?.takeIf { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY } ?: return
+        val uris = spot.map { "spotify:track:" + it.id.local }
+        val at = spot.indexOfFirst { it.id == t.id }.coerceAtLeast(0)
+        upNext.playedFrom(i)
+        val ctx = s.context.uri
+        if (ctx != null && (ctx.contains(":playlist:") || ctx.contains(":album:"))) spotify.playContext(ctx, uris[at], uris, at)
+        else spotify.playUris(uris, at)
+    }
+
     /** Sing (§3.3): on for this song only, and only when its lyrics have a pronunciation line. */
     fun toggleSing() {
         val s = store.value

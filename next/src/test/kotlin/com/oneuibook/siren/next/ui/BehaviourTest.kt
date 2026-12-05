@@ -523,6 +523,7 @@ abstract class BehaviourRig {
             back()
             check("P7", "뒤로가기로 대기열 닫힘", motion.sheet.value <= 0.01f, "sheet=${motion.sheet.value}")
         }
+        queueChecks()
         // L1 (b27, user "삼점메뉴도 사라졌다 나타나게"): one ⋮, seen at every step of the lyrics opening and of the
         // split's widening with the lyrics open; it never fades out and back
         run {
@@ -587,7 +588,8 @@ abstract class BehaviourRig {
             at(1f, if (kind().split) 1f else 0f)
         }
         val k = kind()
-        if (!k.split && k != WindowKind.PHONE_SIDE && k != WindowKind.SHORT_SIDE) {
+        // (the split's pane beside the pages is one column too: b30 "곡 정보 안나온다고", diff item 34)
+        if (k != WindowKind.PHONE_SIDE && k != WindowKind.SHORT_SIDE) {
             at(1f)
             val c = lay().cover
             drag(c.cx, c.cy + 60f, c.cx, c.cy + 60f - h * 0.4f)
@@ -728,6 +730,50 @@ abstract class BehaviourRig {
      * The player's menus (diff 17–23, b30): ⋮ raises the song's sheet, the output label its popover, Aa the lyrics'
      * popover (size steps keep it open), ＋ likes at once and raises the playlists; Back closes the menu and nothing else.
      */
+    /**
+     * 이어서 재생 (b30, user "플레이리스트에서 틀었는데 대기 하나도 안나옴"; diff items 29-32, old loadQueue): a row plays from
+     * that song and the rows up to it go; the ∞ capsule and the way to the playlist it plays from are there; the way
+     * leaves the player for that playlist's page.
+     */
+    protected fun queueChecks() {
+        val R = com.oneuibook.siren.next.R.string::class.java
+        fun str(name: String) = app.getString(R.getField(name).getInt(null))
+        val keep = app.store.value
+        app.store.update {
+            it.copy(upNext = listOf(Track(TrackId("spotify:t2"), "밤양갱", "비비"), Track(TrackId("spotify:t3"), "Hype Boy", "NewJeans")),
+                context = com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.PLAYLIST, "Night Drive", null, "spotify:playlist:pl9"))
+        }
+        at(1f, if (kind().split) 1f else 0f)
+        motion.openQueue()
+        settle(900)
+        val row = textAt("Hype Boy")
+        val go = textAt(str("go_current_playlist"))
+        check("Q2", "대기열에 '현재 재생목록으로 이동'", go != null, "go=$go ${allTexts()}")
+        if (row == null) check("Q1", "대기열 곡 보임", false, allTexts())
+        else {
+            f.sent.clear()
+            tap(row.first, row.second)
+            val sent = f.sent.filter { it.startsWith("PUT /me/player/play") }
+            check("Q1", "대기열 곡 누르면 그 곡부터 재생 요청, 그 위 곡들은 빠짐", sent.isNotEmpty() && app.store.value.upNext.none { it.title == "Hype Boy" || it.title == "밤양갱" },
+                "sent=$sent upNext=${app.store.value.upNext.map { it.title }}")
+        }
+        app.store.update { it.copy(upNext = listOf(Track(TrackId("spotify:t9"), "Next One", "Someone"))) }
+        settle(300)
+        val go2 = textAt(str("go_current_playlist"))
+        if (go2 != null) {
+            tap(go2.first, go2.second)
+            settle(900)
+            val top = app.browse.stack().lastOrNull()
+            check("Q3", "'현재 재생목록으로 이동' 누르면 그 재생목록 페이지로", (top as? com.oneuibook.siren.next.browse.Route.Detail)?.item?.uri == "spotify:playlist:pl9" &&
+                motion.sheet.value <= 0.01f, "top=$top sheet=${motion.sheet.value}")
+            if (top != null) app.browse.back()
+        }
+        app.store.update { it.copy(upNext = keep.upNext, context = keep.context, track = keep.track) }
+        motion.info = false
+        at(1f, if (kind().split) 1f else 0f)
+        settle(300)
+    }
+
     protected fun menuChecks() {
         val R = com.oneuibook.siren.next.R.string::class.java
         fun str(name: String) = app.getString(R.getField(name).getInt(null))

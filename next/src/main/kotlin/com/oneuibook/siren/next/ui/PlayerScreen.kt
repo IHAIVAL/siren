@@ -116,8 +116,10 @@ fun PlayerScreen(
         lay.band?.takeIf { motion.expand.value < 0.999f }?.let { Box(Modifier.place(it).background(Color.Black)) }
 
         // the player's pane: everything in it is clipped to it, the mirror included
-        // the song info comes up by a swipe where the player is one column; elsewhere the strip brings it
-        val swipeUp = !kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE
+        // the song info comes up by a swipe where the player is one column (the split's pane beside the pages too: old
+        // fullBleed side, b30 "곡 정보 안나온다고", diff item 34); elsewhere the strip brings it
+        val oneCol = !kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE
+        val swipeUp = { oneCol || (kind.split && motion.expand.value <= 0.001f) }
         val drag = remember { VelocityTracker() }
         // a vertical drag anywhere on the player, the plateau and the strip included (old NowPlaying.onInterceptTouchEvent:
         // the player sees every drag its buttons leave; b30, user "곡 정보 안나온다고" swiped up from the plateau): down
@@ -149,7 +151,7 @@ fun PlayerScreen(
                     target = when {
                         p.sheet > 0f -> motion.sheet.also { sign = -1f }
                         // (swiped up out of the plateau or the strip: the song info under it, old U1 4.6 / user 12-03 21:38)
-                        dy < 0 && p.lyrics == 0f && swipeUp -> motion.sheet.also { sign = -1f; motion.info = true }
+                        dy < 0 && p.lyrics == 0f && swipeUp() -> motion.sheet.also { sign = -1f; motion.info = true }
                         dy > 0 && p.lyrics == 0f && (!kind.split || p.expand <= 0.001f) -> motion.open.also { sign = -1f }
                         else -> null
                     }
@@ -237,9 +239,13 @@ fun PlayerScreen(
                     motion.run(motion.sheet, 0f)
                     if (kind.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
                 }
-                else Queue(Modifier.at(lay.sheetPanel).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }, s.upNext,
-                    s.context.name.ifEmpty { s.track?.album.orEmpty() }, s.shuffle, s.repeat, actions,
-                    toLyrics = if (lay.wash > 0f) null else ({ motion.toggleLyrics() }))
+                else Queue(Modifier.at(lay.sheetPanel).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }, app, s.upNext,
+                    s.context.name.ifEmpty { s.track?.album.orEmpty() }, s.context.uri, s.shuffle, s.repeat, actions,
+                    toLyrics = if (lay.wash > 0f) null else ({ motion.toggleLyrics() })) {
+                    // (old leaveForPage, as the song info's)
+                    motion.run(motion.sheet, 0f)
+                    if (kind.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
+                }
             }
             val line = words?.let { w -> w.lines.getOrNull(w.lineAt(lpos()))?.text }
             val dark = androidx.compose.foundation.isSystemInDarkTheme()
@@ -251,7 +257,7 @@ fun PlayerScreen(
             NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, motion.progress.sheet * lay.raise, shown.art?.cover,
                 if (lay.stripWide >= 0.5f) from else "$from · $outName",
                 if (auto) s.upNext.firstOrNull()?.let { "${it.title} · ${it.artist}" }.orEmpty() else s.context.name.ifEmpty { shownTrack?.album.orEmpty() },
-                if (lay.stripWide >= 0.5f) label.copy(name = outName) else label, dark, { motion.toggleSheet(infoFirst = !swipeUp) }, actions::output)
+                if (lay.stripWide >= 0.5f) label.copy(name = outName) else label, dark, { motion.toggleSheet(infoFirst = !swipeUp()) }, actions::output)
             Plateau(s.copy(track = shownTrack), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, actions, line,
                 dark, lay.formTo, lay.formK, lay.plateauFold)
             // ⋮ at the player's top right (old placeMoreTop)
@@ -382,33 +388,63 @@ private const val SHEET_R = 24f
  */
 @Composable
 private fun Queue(
-    m: Modifier, rows: List<com.oneuibook.siren.next.state.Track>, from: String, shuffle: Boolean,
-    repeat: com.oneuibook.siren.next.state.RepeatMode, actions: PlateauActions, toLyrics: (() -> Unit)?,
+    m: Modifier, app: SirenApp, rows: List<com.oneuibook.siren.next.state.Track>, from: String, fromUri: String?, shuffle: Boolean,
+    repeat: com.oneuibook.siren.next.state.RepeatMode, actions: PlateauActions, toLyrics: (() -> Unit)?, leave: () -> Unit,
 ) {
     Column(m.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 16.dp)) {
-        // (old loadQueue: a row of wide capsules, shuffle and repeat, and beside the cover the way over to the lyrics)
+        // (old loadQueue: a row of wide capsules, shuffle, repeat and autoplay ∞, and beside the cover the way over to the
+        // lyrics; diff item 30)
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val one = repeat == com.oneuibook.siren.next.state.RepeatMode.ONE
+            var auto by remember { mutableStateOf(app.browse.prefs.getBoolean(AUTOPLAY, true)) }
             Toggle(Glyph.SHUFFLE, shuffle, Modifier.weight(1f)) { actions.shuffle() }
             Toggle(if (one) Glyph.REPEAT_ONE else Glyph.REPEAT, repeat != com.oneuibook.siren.next.state.RepeatMode.OFF, Modifier.weight(1f)) { actions.repeat() }
+            Toggle(Glyph.INFINITY, auto, Modifier.weight(1f).ciMark("queue_autoplay")) {
+                auto = !auto
+                app.browse.prefs.edit().putBoolean(AUTOPLAY, auto).apply()
+            }
             if (toLyrics != null) Toggle(Glyph.LYRICS, false, Modifier.weight(1f), onClick = toLyrics)
         }
-        Column(Modifier.fillMaxWidth().padding(start = 24.dp, top = 2.dp, end = 20.dp, bottom = 10.dp)) {
-            BasicText(stringResource(R.string.continue_playing), style = TextStyle(color = Color.White, fontSize = 16.5.sp, fontWeight = FontWeight.Bold))
-            if (from.isNotEmpty()) BasicText(from, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // "계속 재생" with where it plays from, and at its right the way to that playlist / album (old goBtn; diff item 31)
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, top = 2.dp, end = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                BasicText(stringResource(R.string.continue_playing), style = TextStyle(color = Color.White, fontSize = 16.5.sp, fontWeight = FontWeight.Bold))
+                if (from.isNotEmpty()) BasicText(from, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            val p = fromUri?.split(":")
+            val type = p?.getOrNull(1)?.takeIf { p.size == 3 && (it == "playlist" || it == "album") }
+            if (type != null) Row(
+                Modifier.background(Color(0x2EFFFFFF), RoundedCornerShape(50)).ciMark("queue_go").tap {
+                    leave()
+                    app.browse.open(com.oneuibook.siren.next.browse.Route.Detail(com.oneuibook.siren.next.browse.BrowseItem(type, p[2], fromUri, from)))
+                }.padding(start = 11.dp, top = 6.dp, end = 12.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlyphIcon(Glyph.PLAYLIST_GO, Color.White, Modifier.size(16.dp))
+                BasicText(stringResource(if (type == "playlist") R.string.go_current_playlist else R.string.go_current_album), Modifier.padding(start = 5.dp),
+                    style = TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold))
+            }
         }
         if (rows.isEmpty()) BasicText(stringResource(R.string.queue_empty), Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
             style = TextStyle(color = Color(0x99FFFFFF), fontSize = 14.sp))
-        for (t in rows) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            com.oneuibook.siren.next.browse.Art(t.artUrl, Modifier.size(44.dp), RoundedCornerShape(7.dp), px = 132)
-            Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
-                BasicText(t.title, style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText(t.artist, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // (old queueRow + tapToPlay: a tap plays from that song; the grip at the right; diff item 29)
+        rows.forEachIndexed { i, t ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
+                .ciMark("queue_row_$i").tap { app.playFromQueue(i) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                com.oneuibook.siren.next.browse.Art(t.artUrl, Modifier.size(44.dp), RoundedCornerShape(7.dp), px = 132)
+                Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
+                    BasicText(t.title, style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(t.artist, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DRAG, Color(0x66FFFFFF), Modifier.size(20.dp)) }
             }
         }
     }
 }
+
+/** Old pref "autoplay" (the queue's ∞ capsule). */
+private const val AUTOPLAY = "autoplay"
 
 /** Old queue toggle: a 36dp capsule, white 16 % (on: white 90 % with dark ink), a 20dp glyph. */
 @Composable

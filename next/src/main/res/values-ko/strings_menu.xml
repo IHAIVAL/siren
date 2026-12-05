@@ -27,4 +27,7 @@
     <string name="sleep_cancelled">슬립 타이머를 껐습니다</string>
     <string name="lyrics_sync_offset">싱크 미세 조정</string>
     <string name="this_device">이 기기</string>
+    <string name="go_current_playlist">현재 재생목록으로 이동</string>
+    <string name="go_current_album">현재 앨범으로 이동</string>
+    <string name="queue_autoplay">자동 재생</string>
 </resources>

@@ -26,6 +26,7 @@ class UpNext(
     companion object {
         const val SETTLE_MS = 700L
         const val KEEP_MS = 12_000L
+        const val MAX = 35
         fun key(s: PlayerState) = s.track?.let { "${it.id}|${s.shuffle}|${s.repeat}|${s.context.uri}" }
         /** A /me/player/queue answer's "queue". */
         fun parse(o: JSONObject): List<Track> {
@@ -37,14 +38,33 @@ class UpNext(
     private var lastKey: String? = null
     private var seq = 0
     private var loadedAt = Long.MIN_VALUE / 2
+    /** The song the shown list follows (its songs come after it), so a later song can keep it. Main thread. */
+    @Volatile private var listFor: com.oneuibook.siren.next.state.TrackId? = null
 
     /** Every state: a new song or order asks again, once it has settled. Main thread. */
     fun follow(s: PlayerState) {
         val k = key(s) ?: return
         if (k == lastKey) return
         lastKey = k
+        // (old activeQueue: the list never empties when the song moves on; the songs up to the new one go at once,
+        // b30 "대기 하나도 안나옴", diff item 32)
+        val t = s.track
+        if (t != null && listFor != t.id) {
+            val at = s.upNext.indexOfFirst { it.id == t.id }
+            if (at >= 0) {
+                listFor = t.id
+                store.update { st -> if (st.track?.id == t.id) st.copy(upNext = st.upNext.drop(st.upNext.indexOfFirst { it.id == t.id } + 1)) else st }
+            }
+        }
         val my = ++seq
         later(SETTLE_MS) { if (my == seq) load() }
+    }
+
+    /** A row was played from (old playFromActiveQueue): the rows before it and itself go, the rest stays for it. */
+    fun playedFrom(i: Int) {
+        val t = store.value.upNext.getOrNull(i) ?: return
+        listFor = t.id
+        store.update { st -> st.copy(upNext = st.upNext.drop(i + 1)) }
     }
 
     /** The queue is shown: ask again if the last answer is old (old: 12 s). */
@@ -57,14 +77,28 @@ class UpNext(
         loadedAt = clock()
         val ctx = s.context.uri
         io {
-            val asked = runCatching { parse(ask()) }.getOrNull()
-            val list = asked?.takeIf { it.isNotEmpty() }
-                ?: ctx?.let { runCatching { fallback(it, t.id.local, t.title) }.getOrNull() } ?: asked ?: emptyList()
+            // (old loadQueue: Spotify's queue, at most 35, until it repeats; empty or failed, the list shown for this
+            // song stays; with none, the songs after this one in its playlist / album)
+            val asked = runCatching { parse(ask()) }.getOrNull()?.let { trim(it, t) }
+            val keep = if (listFor == t.id) store.value.upNext.takeIf { it.isNotEmpty() } else null
+            val list = asked?.takeIf { it.isNotEmpty() } ?: keep
+                ?: ctx?.let { runCatching { fallback(it, t.id.local, t.title) }.getOrNull() } ?: emptyList()
             val name = if (s.context.name.isEmpty() && ctx != null) runCatching { nameOf(ctx) }.getOrNull() else null
             store.update { st ->
                 if (st.track?.id != t.id || my != seq) st
-                else st.copy(upNext = list, context = if (name != null && st.context.uri == ctx) st.context.copy(name = name) else st.context)
+                else {
+                    listFor = t.id
+                    st.copy(upNext = list, context = if (name != null && st.context.uri == ctx) st.context.copy(name = name) else st.context)
+                }
             }
         }
+    }
+
+    /** At most 35 songs, up to where Spotify's list starts over (old: it stops at the first song seen again). */
+    private fun trim(q: List<Track>, now: Track): List<Track> {
+        val seen = hashSetOf(now.id)
+        val out = ArrayList<Track>()
+        for (x in q.take(MAX)) { if (!seen.add(x.id)) break; out += x }
+        return out
     }
 }

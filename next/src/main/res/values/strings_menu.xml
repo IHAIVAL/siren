@@ -27,4 +27,7 @@
     <string name="sleep_cancelled">Sleep timer off</string>
     <string name="lyrics_sync_offset">Sync offset</string>
     <string name="this_device">This device</string>
+    <string name="go_current_playlist">Go to current playlist</string>
+    <string name="go_current_album">Go to current album</string>
+    <string name="queue_autoplay">Autoplay</string>
 </resources>
