@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -205,7 +206,9 @@ private class GlowClock {
 private fun DrawScope.glowFace(corners: List<Color>, t: Double, dark: Boolean) {
     val mean = Color(corners.sumOf { it.red.toDouble() }.toFloat() / 4, corners.sumOf { it.green.toDouble() }.toFloat() / 4,
         corners.sumOf { it.blue.toDouble() }.toFloat() / 4)
-    drawRect(mix(Color(if (dark) 0xFF1C1C1E else 0xFFF4F2F6), mean, SOLID_TINT), alpha = GLOW_ALPHA)
+    // (old drawPlateauLyricsBg: the face drawn whole in a layer that is GLOW_ALPHA opaque over the mirror)
+    drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint().apply { alpha = GLOW_ALPHA }) }
+    drawRect(mix(Color(if (dark) 0xFF1C1C1E else 0xFFF4F2F6), mean, SOLID_TINT))
     val w = size.width
     val h = size.height
     val rad = max(w, h) * 0.62f
@@ -217,8 +220,9 @@ private fun DrawScope.glowFace(corners: List<Color>, t: Double, dark: Boolean) {
         val fy = GLOW_AT[i][1] + GLOW_DRIFT * 1.4f * cos(t * sp * 0.8 + ph * 1.3).toFloat() * (if (GLOW_AT[i][1] < 0.5f) 1f else -1f)
         val rr = rad * (1f + 0.12f * sin(t * sp * 0.6 + ph * 0.7).toFloat())
         drawRect(Brush.radialGradient(0f to col, 0.45f to col.copy(alpha = 0.55f), 1f to col.copy(alpha = 0f),
-            center = Offset(w * fx, h * fy), radius = rr), alpha = GLOW_ALPHA)
+            center = Offset(w * fx, h * fy), radius = rr))
     }
+    drawIntoCanvas { it.restore() }
 }
 
 /** A corner colour as a light: more saturated; brightness 0.35–0.6 (dark theme) or at least 0.85, a little paler (light). */
