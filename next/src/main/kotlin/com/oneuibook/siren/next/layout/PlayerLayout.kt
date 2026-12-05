@@ -69,6 +69,8 @@ data class PlayerLayout(
     val headerAlpha: Float = 0f,
     val chipsAlpha: Float = 0f,
     val coverAlpha: Float = 1f,
+    /** The pane's corner radius (dp): round while a split's pane rises out of the bottom, square at rest. */
+    val paneR: Float = 0f,
     val ghosts: List<Ghost> = emptyList(),
 )
 
@@ -117,6 +119,9 @@ object Layout {
      */
     const val PARKED_X = 14f
     const val HANDLE_PARKED_H = 200f
+    /** The split pane's rise: from this far under the window's bottom, with corners this round (old riseSpan, 28dp). */
+    const val RISE_GAP = 8f
+    const val RISE_R = 28f
     /** The mirror canvas: the cover plus this many cover sizes on every side (§3.2, one sheet per track). */
     const val SHEET_EXTENT = 1.25f
 
@@ -203,10 +208,12 @@ object Layout {
         val hx = maxOf(band.l + SplitShare.BAND / 2f, PARKED_X)
         val hh = if (band.l + SplitShare.BAND / 2f < PARKED_X) minOf(HANDLE_PARKED_H, win.h) else win.h
         out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f))
-        // opening: the pane comes in from the right edge while the pages make room
+        // opening: the pane rises whole out of the bottom, laid out as it will be, while the pages make room; its corners
+        // round off on the way (old NowPlaying SPLIT_RISE: dy = (1 − p) × (window + 8dp), radius 28dp → 0 by p²;
+        // b27 user "위로 올라오면서 열려야지", it slid in from the right)
         if (p.open < 1f) {
-            val dx = (1f - p.open) * (win.w - band.l)
-            out = out.moved(dx, 0f).copy(pages = Box(0f, 0f, lerp(win.w, pagesSplit.r, p.open), win.h))
+            val dy = (1f - p.open) * (win.h + RISE_GAP)
+            out = out.moved(0f, dy).copy(pages = Box(0f, 0f, lerp(win.w, pagesSplit.r, p.open), win.h), paneR = lerp(RISE_R, 0f, p.open * p.open))
         }
         return out
     }

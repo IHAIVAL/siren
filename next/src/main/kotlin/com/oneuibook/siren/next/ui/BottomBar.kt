@@ -5,6 +5,8 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -20,6 +22,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -167,6 +170,8 @@ private fun ink2(dark: Boolean) = Color(if (dark) 0xFF99999E else 0xFF77777A)
 fun BottomBar(
     app: SirenApp, m: BrowseModel, widthDp: Float, heightDp: Float, folded: Boolean, bottomInset: Float, tablet: Boolean,
     onOpenPlayer: () -> Unit, modifier: Modifier = Modifier, showMusic: Boolean = true, windowW: Float = widthDp,
+    /** A drag up from the music bar moves the player with the finger (dp, up negative), then lets go (dp a second). */
+    onOpenDrag: ((Float) -> Unit)? = null, onOpenRelease: ((Float) -> Unit)? = null,
 ) {
     val s by app.store.state.collectAsState()
     val ready by app.art.ready.collectAsState()
@@ -199,6 +204,11 @@ fun BottomBar(
 
     // (b25, user "홈 스크롤이 안됨": the touches are taken only on the bar's band at the foot, never over the pages above it)
     val band = minOf(g.pill.t, g.mini?.t ?: g.pill.t, g.foldTab?.t ?: g.pill.t)
+    val downAt = remember { arrayOf(Offset.Zero) }
+    val geoNow = rememberUpdatedState(g)
+    val bandNow = rememberUpdatedState(band)
+    val dragNow = rememberUpdatedState(onOpenDrag)
+    val releaseNow = rememberUpdatedState(onOpenRelease)
     val touch = Modifier.offset(0.dp, band.dp).fillMaxWidth().height((heightDp - band).coerceAtLeast(0f).dp)
     val touchIn = touch
         .pointerInput(g, slots, playing, band) {
@@ -220,19 +230,48 @@ fun BottomBar(
                 }
             }
         }
-        .pointerInput(g, playing, band) {
+        // where the finger went down (the drag below learns of it only once it has moved past the touch slop, by which
+        // time a quick flick up from the bar has left the bar's band)
+        .pointerInput(Unit) {
+            awaitEachGesture { downAt[0] = awaitFirstDown(requireUnconsumed = false).position }
+        }
+        .pointerInput(Unit) {
+            // (keyed on nothing: while the player rises the pages under it shrink and the bar's geometry changes; a new
+            // key would restart this and cancel the finger's drag halfway, so the current values are read instead)
             var start = Offset.Zero
             var total = Offset.Zero
-            detectDragGestures(onDragStart = { start = it; total = Offset.Zero }, onDragEnd = {
-                val mini = g.mini ?: return@detectDragGestures
-                val sx = start.x / density; val sy = start.y / density + band
-                if (sx !in mini.l..mini.r || sy !in mini.t..mini.b) return@detectDragGestures
+            // (b27, user "위로 올라오면서 열려야지": a drag up carries the player with the finger, as the old music bar's
+            // onMiniDrag / endOpenDrag; sideways still skips)
+            var lifting = false
+            val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+            fun onMini(): Boolean {
+                val mini = geoNow.value.mini ?: return false
+                val sx = start.x / density; val sy = start.y / density + bandNow.value
+                return sx in mini.l..mini.r && sy in mini.t..mini.b
+            }
+            detectDragGestures(onDragStart = { start = downAt[0]; total = it - downAt[0]; lifting = false; vt.resetTracking() }, onDragCancel = {
+                if (lifting) releaseNow.value?.invoke(0f)
+                lifting = false
+            }, onDragEnd = {
+                if (lifting) {
+                    lifting = false
+                    releaseNow.value?.invoke(vt.calculateVelocity().y / density)
+                    return@detectDragGestures
+                }
+                if (!onMini()) return@detectDragGestures
                 val dx = total.x / density; val dy = total.y / density
                 when {
                     abs(dx) > 60f && abs(dx) > abs(dy) -> if (dx < 0) app.spotify.next() else app.spotify.previous()
                     dy < -24f -> onOpenPlayer()
                 }
-            }) { _, d -> total += d }
+            }) { ch, d ->
+                total += d
+                vt.addPosition(ch.uptimeMillis, total)
+                if (!lifting && dragNow.value != null && onMini() && total.y < -8f * density && abs(total.y) > abs(total.x)) {
+                    lifting = true
+                    dragNow.value?.invoke(total.y / density)
+                } else if (lifting) dragNow.value?.invoke(d.y / density)
+            }
         }
     Box(modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {

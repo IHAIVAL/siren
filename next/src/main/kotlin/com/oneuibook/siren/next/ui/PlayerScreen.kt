@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -108,7 +109,7 @@ fun PlayerScreen(
         lay.band?.takeIf { motion.expand.value < 0.999f }?.let { Box(Modifier.place(it).background(Color.Black)) }
 
         // the player's pane: everything in it is clipped to it, the mirror included
-        Box(Modifier.place(lay.pane).clipToBounds().background(Color.Black)) {
+        Box(Modifier.place(lay.pane).let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black)) {
             val o = lay.pane
             fun Modifier.at(b: LBox) = this.place(b.offset(-o.l, -o.t))
             val drag = remember { VelocityTracker() }

@@ -112,7 +112,16 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             }
         }
         val host = remember { object : PlayerHost { override fun output() { picker = true } } }
-        PlayerScreen(app, win, motion, host, plateau) { mod -> Pages(app, mod, win, kind, actions, motion.open.targetValue >= 1f) { motion.run(motion.open, 1f) } }
+        // the music bar's drag up moves the player with the finger over the rise's whole travel (the split pane rises from
+        // 8dp under the window, the phone's player from its foot)
+        val span = if (kind.split) win.h + com.oneuibook.siren.next.layout.Layout.RISE_GAP else win.h
+        val lift = remember(span) { { dy: Float -> motion.drag(motion.open, -dy / span); Unit } }
+        // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or past 35% when not flung down)
+        val letGo = remember(span) { { vy: Float ->
+            val k = motion.open.value
+            motion.run(motion.open, if (vy < -OPEN_FLING_DP || (vy <= OPEN_FLING_DP && k > 0.35f)) 1f else 0f); Unit
+        } }
+        PlayerScreen(app, win, motion, host, plateau) { mod -> Pages(app, mod, win, kind, actions, motion.open.targetValue >= 1f, lift, letGo) { motion.run(motion.open, 1f) } }
         // the song sheets over everything, the player included
         ItemSheets(m, actions)
     }
@@ -121,7 +130,10 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
 
 /** The browse pages with the bottom bar over their foot; scrolling down folds the bar (Settings > bottom bar). */
 @Composable
-private fun Pages(app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKind, actions: BrowseActions, playerOpen: Boolean, openPlayer: () -> Unit) {
+private fun Pages(
+    app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKind, actions: BrowseActions, playerOpen: Boolean,
+    lift: (Float) -> Unit, letGo: (Float) -> Unit, openPlayer: () -> Unit,
+) {
     val m = app.browse
     val s by app.store.state.collectAsState()
     val collapses by m.nav.collapses.collectAsState()
@@ -147,7 +159,8 @@ private fun Pages(app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKin
         val cover = s.palette.corners.take(3)
         BrowseHost(m, actions, Modifier.fillMaxSize().nestedScroll(fold),
             padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false)
-        BottomBar(app, m, w, h, folded && collapses, win.insets.bottom, tablet, openPlayer, Modifier.fillMaxSize(), showMusic = music, windowW = win.w)
+        BottomBar(app, m, w, h, folded && collapses, win.insets.bottom, tablet, openPlayer, Modifier.fillMaxSize(), showMusic = music, windowW = win.w,
+            onOpenDrag = lift, onOpenRelease = letGo)
     }
 }
 
@@ -176,3 +189,6 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
     override fun loggedOut() { app.store.update { PlayerState() } }
     override fun lyricsChanged(clearCache: Boolean) = app.lyrics.reset(app.store.value, clearCache)
 }
+
+/** The music bar's drag up opens the player when let go faster than this (dp a second, old Ui.dpf(400)). */
+private const val OPEN_FLING_DP = 400f
