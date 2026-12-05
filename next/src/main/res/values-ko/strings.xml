@@ -2,4 +2,14 @@
 <resources>
     <!-- side-by-side name until the swap (N14), then "Siren" again -->
     <string name="app_name" translatable="false">Siren Next</string>
+    <!-- N2 test screen (DevShell.kt), removed with N8 -->
+    <string name="dev_client_id">Spotify Client ID</string>
+    <string name="dev_save">저장</string>
+    <string name="dev_login">Spotify 로그인</string>
+    <string name="dev_play_liked">좋아요 곡 재생</string>
+    <string name="dev_devices">기기</string>
+    <string name="dev_this_phone">이 휴대폰</string>
+    <string name="dev_nothing">재생 중인 곡 없음</string>
+    <string name="dev_login_failed">로그인 실패: %1$s</string>
+    <string name="dev_shell_note">확인용 화면 (N2). 플레이어 화면이 생기면 없어집니다.</string>
 </resources>

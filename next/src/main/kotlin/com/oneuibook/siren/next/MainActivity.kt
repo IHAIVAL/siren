@@ -1,37 +1,78 @@
 package com.oneuibook.siren.next
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 
-/** The one activity. N0: only the app shell; the player arrives in N1–N8 (docs/APP_REWRITE.md §7). */
+/** The one activity. N2: the test screen ([DevShell]); the player arrives in N3–N8 (docs/APP_REWRITE.md §7). */
 class MainActivity : ComponentActivity() {
+    private val app get() = application as SirenApp
+    private var loggedIn by mutableStateOf(false)
+    private var error by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { Shell() }
+        loggedIn = app.auth.loggedIn
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        handle(intent)
+        setContent {
+            DevShell(app, loggedIn, error,
+                onLogin = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.auth.authorizeUrl()))) },
+                onSaveClient = { app.auth.switchClient(it); loggedIn = app.auth.loggedIn; error = null },
+                onPlayLiked = ::playLiked)
+        }
     }
-}
 
-@androidx.compose.runtime.Composable
-private fun Shell() {
-    val dark = isSystemInDarkTheme()
-    Box(Modifier.fillMaxSize().background(if (dark) Color.Black else Color.White), contentAlignment = Alignment.Center) {
-        BasicText(
-            "${stringResource(R.string.app_name)} ${BuildConfig.VERSION_NAME}",
-            style = TextStyle(color = if (dark) Color.White else Color.Black, fontSize = 18.sp),
-        )
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (loggedIn) started()
+    }
+
+    override fun onDestroy() {
+        SpotifyWebDevice.detach(this)
+        super.onDestroy()
+    }
+
+    private fun started() {
+        if (app.auth.hasScope("streaming")) SpotifyWebDevice.start(this)
+        app.spotify.refresh(force = true)
+    }
+
+    private fun handle(i: Intent?) {
+        val uri = i?.data ?: return
+        if (!app.auth.isRedirect(uri)) return
+        setIntent(Intent(this, MainActivity::class.java))
+        app.io.execute {
+            val err = try { app.auth.handleRedirect(uri); null } catch (e: ApiError) { e.message ?: "?" }
+            runOnUiThread {
+                error = err
+                loggedIn = app.auth.loggedIn
+                if (loggedIn) started()
+            }
+        }
+    }
+
+    /** N2 check: the first 50 liked songs, from the first. */
+    private fun playLiked() = app.io.execute {
+        val items = runCatching { app.api.call("GET", "/me/tracks?limit=50").optJSONArray("items") }.getOrNull() ?: return@execute
+        val uris = (0 until items.length()).mapNotNull { items.optJSONObject(it)?.optJSONObject("track")?.optString("uri")?.ifEmpty { null } }
+        if (uris.isNotEmpty()) runOnUiThread { app.spotify.playUris(uris, 0) }
     }
 }

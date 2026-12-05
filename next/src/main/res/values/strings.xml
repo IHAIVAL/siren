@@ -2,4 +2,14 @@
 <resources>
     <!-- side-by-side name until the swap (N14), then "Siren" again -->
     <string name="app_name" translatable="false">Siren Next</string>
+    <!-- N2 test screen (DevShell.kt), removed with N8 -->
+    <string name="dev_client_id">Spotify Client ID</string>
+    <string name="dev_save">Save</string>
+    <string name="dev_login">Sign in to Spotify</string>
+    <string name="dev_play_liked">Play liked songs</string>
+    <string name="dev_devices">Devices</string>
+    <string name="dev_this_phone">This phone</string>
+    <string name="dev_nothing">Nothing playing</string>
+    <string name="dev_login_failed">Sign-in failed: %1$s</string>
+    <string name="dev_shell_note">Test screen (N2). The player screen replaces it.</string>
 </resources>

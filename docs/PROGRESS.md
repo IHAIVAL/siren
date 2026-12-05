@@ -3873,3 +3873,13 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 옮긴 규칙: 플래토 8dp 떠 있음·좌우 대칭, 위 여백 몫 1/3(커버 화면 1/2)·분할 최소 24dp·48dp 미만이면 위 없음, 폰 가로 커버 화면 높이 꽉·가운데 선에 붙임, 와이드 폴드 바깥 세로 커버 축소(플래토에 안 가림), 바깥 가로 4:6, 큰 창 가로 5:5 오른쪽 열 세로 가운데, 가사 열면 커버는 머리 줄 48dp 썸네일·플래토 축소, 시트를 올리면 플래토가 위로 올라간 묶음이 됨(배경 유지), 태블릿 패널 4:6·1:1:1, 확장 중 탐색 판 고정·핸들은 가장자리에 남음.
 - 테스트 20개(LayoutTest 13, PlayerStateTest 7): 사용자 기기 12개 창(폰, 폴드 울트라·와이드 폴드 안·바깥, 탭 S10+, 각 세로·가로) × 진행값 0/0.25/0.5/0.75/1. 보류 버그 연결: 1(미리보기 왼쪽 가장자리 = 가사 페이지), 3(모든 배치에 미리보기, 플래토가 상단바와 떨어짐), 5·9(같은 창이면 같은 배치), 10(진행값마다 모든 가장자리가 한 방향으로만 움직임).
 - 아직 추정값: 플래토 높이 248dp·축소 150dp·짧은 가로 창에서 46dp 줄임(옛 값 기준)은 N4에서 실제 내용으로 잰다. 와이드 폴드 안쪽 세로는 지금 규칙대로 커버가 폭 전체이고 플래토가 커버 아래쪽을 덮으며(미러가 비쳐 보임) 미리보기도 커버 아래쪽 위에 놓인다. 분할 ↔ 전체는 지금 요소별 직선 보간이고, 플래토를 비율 그대로 한 덩어리로 옮기는 것과 가사 오른쪽 고정은 N6에서 다듬는다.
+
+### N2 Spotify 로그인 + 재생
+- `spotify/SpotifyAuth`: PKCE(S256), 상태값 상수 시간 비교·한 번만 사용, 토큰·verifier는 SecureVault. 리디렉트는 옛 앱과 같은 `sirenmusic://callback`(사용자 개발자 앱에 이미 등록된 값). 두 앱이 같이 깔린 동안 로그인 끝에 어느 앱으로 열지 묻는 창이 뜨면 Siren Next를 고른다. Client ID를 바꾸면 로그인이 지워짐(옛 규칙).
+- `spotify/SpotifyApi`: `https://api.spotify.com/`만 토큰을 받음(`isAllowedApiUrl`), 401이면 한 번 갱신 후 재시도, 429는 Retry-After 전부 대기·재시작해도 유지, QUOTA_EXCEEDED는 최대 하루, 재생 명령과 기기 목록은 따로 짧게 대기(탐색 한도가 ⏯⏭·Connect를 막지 않음). 아직 옮기지 않은 것: 탐색 캐시·하루 탐색 예산·웹 플레이어 대체 경로(N9 탐색에서).
+- `spotify/SpotifyWebDevice`: Web Playback SDK 숨은 WebView(Connect 이름 "Siren Next (기기명)"; 교체 때 "Siren"). 오리진 허용 목록(메인 프레임은 `siren.local`만, 프레임은 Spotify https 호스트만), 페이지마다 새 브리지 nonce, 권한은 Spotify 호스트의 Widevine만, 파일 접근·혼합 콘텐츠 끔, 브라우저 미디어 세션 끔, SDK 스크립트 디스크 캐시, 곡 바꿀 때 110ms 페이드. 옛 앱의 크로스페이드·NPU 음향 효과는 설정과 함께 N10에서.
+- `spotify/SpotifyPlayback`: 앱 안 기기가 재생 중이면 SDK로 직접, 아니면 Web API. Connect 규칙을 테스트로 고정: 명령은 Spotify가 알려준 재생 기기로(세션이 다른 기기에 있으면 내 기기 이름을 절대 넣지 않음, 12-03 폰↔탭 버그), 앱 안 기기는 아무 세션도 없을 때만 세션을 가져옴, 사용자가 고를 때만 옮김(고르면 기기 이름 즉시 바뀜), 공식 Spotify 앱 폰·태블릿은 목록에서 숨김, `/me/player`는 4초에 한 번, 명령보다 먼저 물은 답은 버림, ⏭/⏮ 직후 떠난 곡을 말하는 답은 4초 무시, 반복 설정은 곡마다 최대 2번 되돌림, 컨텍스트 재생 거절 시 곡 목록으로 다시, 기기가 없으면 앱 안 기기를 최대 8초 기다림.
+- `playback/`: Media3 `MediaSessionService` + `StorePlayer`(SimpleBasePlayer, 상태 저장소를 그대로 보여주고 버튼은 소스로). 알림·잠금화면·블루투스 버튼. 원격 Connect 기기가 재생할 때는 세션 없음(옛 규칙, 볼륨 키). 오디오 포커스: 통화·다른 앱이면 멈춤, 짧은 알림은 20%로 줄임, 짧은 중단 뒤 다시 재생. 의존성 추가 `androidx.media3:media3-session:1.11.1`(AndroidX 허용 범위, Google Maven 최신 안정판 12-05 확인). 코루틴(`kotlinx-coroutines`)은 Compose가 이미 가져오는 것을 상태 흐름에 씀(새 라이브러리 아님).
+- 아직 옮기지 않은 것: Spotify 앱 미디어 세션 읽기(알림 접근, 옛 `SpotifySession`; 다른 기기 재생 상태를 요청 없이 받기)는 N4 출력 기기 선택기와 함께. 반복 한 곡 안전망(SDK가 반복을 놓칠 때 같은 곡 다시)은 N5 전에.
+- 확인용 화면 `DevShell.kt`(Client ID·로그인·재생 중·⏮⏯⏭·기기 목록·좋아요 곡 재생): 디자인 아님, N8에서 지움.
+- 테스트 55개 모두 통과(새로: SpotifyAuthApiTest 9, WebPlaybackTest 5, SpotifyPlaybackTest 10, StorePlayerTest 2).
