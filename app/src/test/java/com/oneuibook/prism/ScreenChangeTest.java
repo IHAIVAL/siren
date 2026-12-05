@@ -11403,6 +11403,59 @@ public class ScreenChangeTest {
      * (browse with the music bar, player, lyrics, queue, and on splits the full window with and without lyrics), with
      * one real cover from -Dref.cover. Pictures only: ref_<device>_<state>.png. Skipped without the cover.
      */
+    /** Where the old player's parts are (dp, window), per shot: Siren Next's layout is checked against these. */
+    private static void dumpLayout(MainActivity a, String shot) {
+        try {
+            float d = a.getResources().getDisplayMetrics().density;
+            StringBuilder sb = new StringBuilder();
+            String[] views = {"title", "artist", "elapsed", "remain", "audioBadge", "infoCard", "infoTitle", "infoArtist", "chip",
+                    "actionPill", "wideStrip", "plus", "more", "star", "shuffleBtn", "prev", "play", "next", "repeatBtn", "lyricsBtn",
+                    "queueBtn", "outBtn", "outName", "expandBtn", "chipText", "chipIcon"};
+            int[] loc = new int[2];
+            for (String n : views) {
+                java.lang.reflect.Field f;
+                try { f = NowPlaying.class.getDeclaredField(n); } catch (NoSuchFieldException e) { continue; }
+                f.setAccessible(true);
+                Object o = f.get(a.np);
+                if (!(o instanceof android.view.View)) continue;
+                android.view.View v = (android.view.View) o;
+                v.getLocationInWindow(loc);
+                String extra = v instanceof android.widget.TextView
+                        ? String.format(java.util.Locale.ROOT, "\t%.1fsp\t%s", ((android.widget.TextView) v).getTextSize() / a.getResources().getDisplayMetrics().scaledDensity,
+                        ((android.widget.TextView) v).getText()) : "";
+                sb.append(String.format(java.util.Locale.ROOT, "%s\tview:%s\t%.1f\t%.1f\t%.1f\t%.1f\tshown=%b\ta=%.2f%s%n", shot, n,
+                        loc[0] / d, loc[1] / d, (loc[0] + v.getWidth()) / d, (loc[1] + v.getHeight()) / d, v.isShown(), v.getAlpha(), extra));
+            }
+            int[] npl = new int[2];
+            a.np.getLocationInWindow(npl);
+            for (String n : new String[]{"art", "artBig", "rect", "nowLineRect", "wideStripRect", "artSmall", "panelRect"}) {
+                java.lang.reflect.Field f;
+                try { f = NowPlaying.class.getDeclaredField(n); } catch (NoSuchFieldException e) { continue; }
+                f.setAccessible(true);
+                android.graphics.RectF r = (android.graphics.RectF) f.get(a.np);
+                sb.append(String.format(java.util.Locale.ROOT, "%s\trect:%s\t%.1f\t%.1f\t%.1f\t%.1f%n", shot, n,
+                        (npl[0] + r.left) / d, (npl[1] + r.top) / d, (npl[0] + r.right) / d, (npl[1] + r.bottom) / d));
+            }
+            for (String n : new String[]{"titleBigY", "seekY", "timesY", "ctrlY", "stripTop", "bottomY", "sheetTop"}) {
+                java.lang.reflect.Field f;
+                try { f = NowPlaying.class.getDeclaredField(n); } catch (NoSuchFieldException e) { continue; }
+                f.setAccessible(true);
+                sb.append(String.format(java.util.Locale.ROOT, "%s\ty:%s\t%.1f%n", shot, n, (npl[1] + f.getFloat(a.np)) / d));
+            }
+            if (a.dock != null) {
+                a.dock.getLocationInWindow(loc);
+                sb.append(String.format(java.util.Locale.ROOT, "%s\tview:dock\t%.1f\t%.1f\t%.1f\t%.1f\tshown=%b%n", shot,
+                        loc[0] / d, loc[1] / d, (loc[0] + a.dock.getWidth()) / d, (loc[1] + a.dock.getHeight()) / d, a.dock.isShown()));
+            }
+            java.io.File out = new java.io.File("build/outputs/ui-screens/ref_layout.tsv");
+            out.getParentFile().mkdirs();
+            java.nio.file.Files.write(out.toPath(), sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable t) {
+            System.out.println("REF layout " + shot + " " + t);
+        }
+    }
+
     @Test public void nextReferenceShots() throws Exception {
         String cover = System.getProperty("ref.cover", "/tmp/refcover.png");
         org.junit.Assume.assumeTrue(new java.io.File(cover).exists());
@@ -11433,21 +11486,21 @@ public class ScreenChangeTest {
                         "Third line", "Fourth line", "Fifth line", "Sixth line"));
                 playTrack(t, 6000);
                 idle(1200);
-                shot(a, n + "home");
+                shot(a, n + "home"); dumpLayout(a, n + "home");
                 try {
                     if (a.tabletUi()) a.np.openSide(); else a.np.open();
                     idle(1500);
-                    shot(a, n + "player");
-                    showPane(a); shot(a, n + "lyrics");
+                    shot(a, n + "player"); dumpLayout(a, n + "player");
+                    showPane(a); shot(a, n + "lyrics"); dumpLayout(a, n + "lyrics");
                     centred(a); idle(600);
                     java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
                     sp.setAccessible(true);
-                    sp.invoke(a.np, 2); idle(1200); shot(a, n + "queue");
+                    sp.invoke(a.np, 2); idle(1200); shot(a, n + "queue"); dumpLayout(a, n + "queue");
                     sp.invoke(a.np, 0); idle(1200);
                     if (a.np.isSide()) {
                         a.np.expand(); idle(1500);
-                        shot(a, n + "full");
-                        showPane(a); shot(a, n + "full_lyrics");
+                        shot(a, n + "full"); dumpLayout(a, n + "full");
+                        showPane(a); shot(a, n + "full_lyrics"); dumpLayout(a, n + "full_lyrics");
                     }
                 } catch (Throwable e) {
                     System.out.println("REF " + d[0] + " stopped: " + e);
