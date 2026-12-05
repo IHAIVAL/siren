@@ -148,6 +148,12 @@ object Layout {
     const val PANEL_IN = 16f
     /** The lyrics buttons' row ends this far inside its box (PlayerScreen's Chips padding). */
     const val CHIP_END = 4f
+    /** The lyrics buttons (old LYRICS_CHIP_H_DP), this far over their row's foot; on ⋮'s row their top is 8dp under the panel's (old LYRICS_CHIP_TOP_DP). */
+    const val CHIP_H = 30f
+    const val CHIP_FOOT = 2f
+    const val CHIP_ROW_UP = 8f + CHIP_H / 2f
+    /** A window under this height on its side is a short one (old LAND_FOLD_MAX_H_DP: a phone on its side). */
+    const val SHORT_WINDOW = 480f
     /** The handle's touch strip, centred on the band (old SplitHandle: 24dp wide to touch, the whole height). */
     const val HANDLE_W = 24f
     /**
@@ -365,8 +371,12 @@ object Layout {
      */
     private fun twoColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest): PlayerLayout {
         val top = pane.t + win.insets.top
-        // the lines start under the buttons' row, which stands on ⋮'s middle (below)
-        val lyricsTop = maxOf(top + 4f + CHIPS_H, r.more.cy + CHIPS_H / 2f + 4f)
+        // (old panelRect.top with the buttons on ⋮'s row: 23dp over ⋮'s middle (the buttons' 8dp + half their 30), at most
+        // 30dp under the status bar; the lines show from 40dp under it (old chipBand: 8 + 30 + 2), just under the buttons;
+        // on a short window (old shortWindow, under 480dp: a phone on its side) from the panel's own top, the lines
+        // reaching up beside the buttons. Ally QA 12-06: Next's lines started 7dp lower, 47 on a phone on its side)
+        val panelTop = minOf(top + 30f, r.more.cy - CHIP_ROW_UP)
+        val lyricsTop = panelTop + if (pane.h < SHORT_WINDOW) 0f else CHIP_ROW_UP + CHIP_H / 2f + CHIP_FOOT
         // (the queue / info open in the right column as the lyrics do: old panelRect, no sheet on two columns)
         val l = maxOf(p.lyrics, p.sheet)
         val cover: Box
@@ -406,7 +416,10 @@ object Layout {
             val col = pane.w * PHONE_SIDE_COL
             val lw = minOf(r.strip.w, col - 48f)
             card = Box(pane.l + col / 2f - lw / 2f, r.strip.t, pane.l + col / 2f + lw / 2f, r.strip.t + PlateauRows.FOLD_H)
-            lyricsBox = Box(r.cover.r + 36.6f, lyricsTop, pane.r - 16f, strip.t - 8f)
+            // (old paneInset on a phone's side: the panel 16dp outside the strip's edges, which stand in the right column
+            // (at most PHONE_STRIP_MAX wide); tied to the window's right edge it came 14dp further right than old on
+            // 폴드 울트라's cover screen, and Aa / Sing with it: Ally QA 12-06)
+            lyricsBox = Box(strip.l - PANEL_IN, lyricsTop, strip.r + PANEL_IN, strip.t - 8f)
         }
         // (old wide lyrics: ≡ Aa Sing in one row with the player's ⋮, ending just left of its dots, on its middle;
         // diff item 25: Sing ran under ⋮)
@@ -418,9 +431,13 @@ object Layout {
         val textR = if (unfolded) win.w - LyricsLook.FULL_IN else panel.r - LyricsLook.BIG_PAD
         val text = Box(textL, panel.t, textR, panel.b)
         val chipsR = minOf(textR - 1f, r.more.l + 4f) + CHIP_END
-        val chipsTop = Box(text.l, r.more.cy - CHIPS_H / 2f, chipsR, r.more.cy + CHIPS_H / 2f)
+        // (the buttons themselves on ⋮'s middle: they stand CHIP_FOOT over their row's foot. Ally QA 12-06: the row was
+        // centred there, the buttons 3dp under it)
+        val chipsB = r.more.cy + CHIP_H / 2f + CHIP_FOOT
+        val chipsTop = Box(text.l, chipsB - CHIPS_H, chipsR, chipsB)
+        // (old anchorY: 0.30 of the panel from its own top, the buttons' band included)
         val anchorY = if (unfolded) win.insets.top + LyricsLook.BIG_ANCHOR * (win.h - win.insets.top - win.insets.bottom)
-            else text.t + text.h * LyricsLook.BIG_ANCHOR
+            else panelTop + (panel.b - panelTop) * LyricsLook.BIG_ANCHOR
         val fold = if (r.form == Classic.Form.PHONE_SIDE) l else 0f
         val form = PlateauRows.Form.of(r)
         return PlayerLayout(

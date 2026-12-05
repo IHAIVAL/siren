@@ -449,7 +449,7 @@ private fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, startNow: Bool
     // the old lyrics page's buttons (drawSing0): 30dp squircles on the lines' right margin, white 20%, from the right
     // Sing | Aa | 지금 시작 | ☰ (the queue), 8dp apart, just above the small plateau
     Box(m, contentAlignment = Alignment.BottomEnd) {
-        Row(Modifier.padding(end = Layout.CHIP_END.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(end = Layout.CHIP_END.dp, bottom = Layout.CHIP_FOOT.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconChip(Glyph.LIST, "queue_btn") { motion.openQueue() }
             if (startNow) Chip(stringResource(R.string.lyrics_start_now), false, onClick = onStartNow)
             Chip("Aa", false, square = true, onClick = onAa)
@@ -459,7 +459,7 @@ private fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, startNow: Bool
 }
 
 /** Old LYRICS_CHIP_H_DP and its corner (h × 0.32); the row ends 12dp from the pane's edge (old r = w − 12). */
-private const val CHIP_H = 30f
+private const val CHIP_H = Layout.CHIP_H
 private const val CHIP_R = CHIP_H * 0.32f
 
 private const val START_NOW_MS = 4500L

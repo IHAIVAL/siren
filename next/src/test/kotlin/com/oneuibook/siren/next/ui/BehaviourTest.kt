@@ -577,8 +577,14 @@ abstract class BehaviourRig {
             val ly = lay()
             if (ly.lyrics.l >= ly.cover.r - 1f && ly.more.w > 1f) {
                 val c = ly.chips; val m = ly.more
-                check("L4", "가로 가사: Aa·Sing이 ⋮ 줄에, ⋮ 앞에서 끝나고 가사는 그 아래부터",
-                    c.r <= m.l + m.w * 0.25f && kotlin.math.abs(c.cy - m.cy) < 2f && ly.lyrics.t >= c.b - 1f, "chips=$c more=$m lyrics=${ly.lyrics}")
+                // (Ally QA 12-06: the drawn buttons, not their row's box, on ⋮'s middle (they were 3dp under it); the lines
+                // from just under them, on a short window (a phone on its side) from 23dp over ⋮'s middle beside them)
+                val aaNow = textAt("Aa")
+                val short = ly.pane.h < Layout.SHORT_WINDOW
+                val from = if (short) minOf(m.cy - 23f, ly.pane.t + spec().insets.top + 30f) else m.cy + 17f
+                check("L4", "가로 가사: Aa·Sing이 ⋮ 줄 가운데에, ⋮ 앞에서 끝나고 가사는 그 아래부터 (폰 가로는 버튼 옆까지)",
+                    c.r <= m.l + m.w * 0.25f && aaNow != null && kotlin.math.abs(aaNow.second - m.cy) < 1f && kotlin.math.abs(ly.lyrics.t - from) < 1f,
+                    "chips=$c Aa=$aaNow more=$m lyrics=${ly.lyrics} short=$short")
             }
             at(1f, if (kind().split) 1f else 0f)
         }
