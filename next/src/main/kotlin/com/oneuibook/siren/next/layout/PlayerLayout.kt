@@ -148,7 +148,9 @@ object Layout {
         val wl = a.lyricsAlpha
         val leaving = if (e > 0f) wl else 0f
         val coverBox = lerp(lerp(a.cover, b.cover, e), b.cover, leaving)
-        out = out.copy(
+        // at the end the real header/chips of the full layout take over (ghosts are drawn, never touched)
+        if (e >= 1f) out = out.copy(header = b.header, headerAlpha = b.headerAlpha, chipsAlpha = b.chipsAlpha)
+        else out = out.copy(
             cover = coverBox,
             sheet = sheetOf(coverBox),
             coverAlpha = 1f - leaving + leaving * fadeIn(e),

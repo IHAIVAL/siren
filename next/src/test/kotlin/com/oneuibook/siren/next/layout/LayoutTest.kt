@@ -196,4 +196,44 @@ class LayoutTest {
         assertEquals("plateau background on the raised block (user 12-05)", o.mini, o.plateau)
         assertTrue("sheet under it", near(o.sheetPanel.t, o.mini.b + Layout.FLOAT))
     }
+
+    /**
+     * §3.5 (user 20:50–21:24 KST 12-03): expanding the split with the lyrics open. The header cover and title fade
+     * in place, the chips fade out at the bottom and in at the top, and the visible cover copy never jumps.
+     */
+    @Test fun expandWithLyricsFadesInPlace() {
+        for ((name, win) in devices) {
+            if (!WindowKind.of(win).split) continue
+            val a = Layout.compute(win, Progress(open = 1f, lyrics = 1f))
+            val b = Layout.compute(win, Progress(open = 1f, expand = 1f, lyrics = 1f))
+            for (i in 1..39) {
+                val e = i / 40f
+                val o = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f))
+                assertEquals("$name big cover waits at its own place", b.cover, o.cover)
+                val thumb = o.ghosts.firstOrNull { it.part == Ghost.Part.COVER }
+                if (thumb != null) assertEquals("$name thumb stays where it was", a.cover.w, thumb.box.w, 0.01f)
+                assertTrue("$name alphas in 0..1", (listOf(o.coverAlpha, o.headerAlpha, o.chipsAlpha) + o.ghosts.map { it.alpha }).all { it in 0f..1f })
+            }
+            val early = Layout.compute(win, Progress(open = 1f, expand = 0.2f, lyrics = 1f))
+            val late = Layout.compute(win, Progress(open = 1f, expand = 0.8f, lyrics = 1f))
+            assertEquals("$name header gone after 40%", 0f, Layout.compute(win, Progress(open = 1f, expand = 0.4f, lyrics = 1f)).headerAlpha, 0.01f)
+            assertTrue("$name header fading out early", early.headerAlpha in 0.01f..0.99f)
+            assertTrue("$name big cover fading in late", late.coverAlpha in 0.01f..0.99f)
+            assertEquals("$name big cover hidden early", 0f, early.coverAlpha, 0.01f)
+            assertEquals("$name ends whole", 1f, b.coverAlpha, 0.01f)
+            assertTrue("$name ends with no ghosts", b.ghosts.isEmpty())
+        }
+    }
+
+    /** With the lyrics closed nothing is drawn twice and nothing fades. */
+    @Test fun expandWithoutLyricsHasNoGhosts() {
+        for ((name, win) in devices) {
+            if (!WindowKind.of(win).split) continue
+            for (i in 0..10) {
+                val o = Layout.compute(win, Progress(open = 1f, expand = i / 10f))
+                assertTrue("$name ${o.ghosts}", o.ghosts.isEmpty())
+                assertEquals(name, 1f, o.coverAlpha, 0.001f)
+            }
+        }
+    }
 }
