@@ -58,6 +58,7 @@ import com.oneuibook.siren.next.browse.BrowseModel
 import com.oneuibook.siren.next.browse.Caption
 import com.oneuibook.siren.next.browse.Group
 import com.oneuibook.siren.next.browse.GroupRow
+import com.oneuibook.siren.next.spotify.SpotifyAppSession
 import com.oneuibook.siren.next.browse.GroupSeparator
 import com.oneuibook.siren.next.browse.HomePrefs
 import com.oneuibook.siren.next.browse.Icon
@@ -150,6 +151,15 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
         }
     }
     if (signed && profile?.product?.let { it != "premium" && it.isNotEmpty() } == true) Caption(stringResource(R.string.free_note))
+    // the Spotify app's own playback, followed through notification access (was on the N0–N7 test screen)
+    val follow = tick >= 0 && SpotifyAppSession.allowed(ctx)
+    Group(stringResource(R.string.spotify_app_follow)) {
+        GroupRow(stringResource(R.string.spotify_app_follow), BIcon.LINK, stringResource(if (follow) R.string.state_on else R.string.state_off), {
+            runCatching { ctx.startActivity(SpotifyAppSession.settingsIntent(ctx).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            tick++
+        })
+    }
+    Caption(stringResource(R.string.spotify_app_follow_note))
     if (auth != null) {
         var editing by remember { mutableStateOf(false) }
         var id by remember { mutableStateOf(auth.clientId) }

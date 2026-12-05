@@ -27,4 +27,8 @@
     <string name="lyrics_start_now">지금 시작</string>
     <string name="lyrics_start_here">가사 여기서 시작</string>
     <string name="lyrics_offset_reset">싱크 되돌리기</string>
+    <string name="spotify_app_follow">Spotify 앱 따라가기</string>
+    <string name="spotify_app_follow_note">알림 접근을 켜면 Spotify 앱에서 재생 중인 곡을 Siren에서 보고 조작할 수 있어요.</string>
+    <string name="state_on">켜짐</string>
+    <string name="state_off">꺼짐</string>
 </resources>

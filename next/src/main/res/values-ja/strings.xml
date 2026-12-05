@@ -27,4 +27,8 @@
     <string name="lyrics_start_now">今すぐ開始</string>
     <string name="lyrics_start_here">ここから歌詞を開始</string>
     <string name="lyrics_offset_reset">タイミングを戻す</string>
+    <string name="spotify_app_follow">Spotifyアプリと連動</string>
+    <string name="spotify_app_follow_note">通知へのアクセスを許可すると、Spotifyアプリで再生中の曲をSirenで表示・操作できます。</string>
+    <string name="state_on">オン</string>
+    <string name="state_off">オフ</string>
 </resources>

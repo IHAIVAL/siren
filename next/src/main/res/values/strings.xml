@@ -27,4 +27,8 @@
     <string name="lyrics_start_now">Start now</string>
     <string name="lyrics_start_here">Start lyrics here</string>
     <string name="lyrics_offset_reset">Reset timing</string>
+    <string name="spotify_app_follow">Follow the Spotify app</string>
+    <string name="spotify_app_follow_note">Notification access lets Siren show and control what the Spotify app is playing.</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
 </resources>
