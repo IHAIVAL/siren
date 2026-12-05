@@ -16,3 +16,4 @@
 18	0.0.1	07984ca	2026-12-05T04:29:36Z	siren-next-0.0.1-b18-07984ca.apk	N8: lyrics Aa menu (text size, start here, reset timing) and the start-now chip
 19	0.0.1	3a90293	2026-12-05T04:32:44Z	siren-next-0.0.1-b19-3a90293.apk	N8: settings row for following the Spotify app (notification access), replaces the test screen's prompt
 21	0.0.1	c4ca5e2	2026-12-05T05:42:06Z	siren-next-0.0.1-b21-c4ca5e2.apk	N8: Classic = old computeSlots rest positions, checked against 14 old windows
+22	0.0.1	658245d	2026-12-05T05:55:19Z	siren-next-0.0.1-b22-658245d.apk	N8: player placed by the old layout (Classic): window kinds, card rows, strip, more, two-column lyrics
