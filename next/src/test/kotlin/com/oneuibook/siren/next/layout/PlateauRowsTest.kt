@@ -35,7 +35,7 @@ class PlateauRowsTest {
             val r = PlateauRows.of(w, c, s)
             val inside = Box(0f, 0f, w, r.height)
             for ((p, it) in r.items) if (it.alpha > 0.5f && p != Part.BAR) assertTrue("$p w=$w c=$c s=$s ${it.box}", inside.contains(it.box))
-            val boxes = transport.map { r[it].box }
+            val boxes = transport.filter { r[it].alpha > 0.5f }.map { r[it].box }
             for (i in 1 until boxes.size) assertTrue("w=$w c=$c s=$s", boxes[i - 1].r <= boxes[i].l + 0.01f)
         }
     }
@@ -71,14 +71,22 @@ class PlateauRowsTest {
         assertEquals(395f / 2, r[Part.PLAY].box.cx, 0.01f)
     }
 
-    /** The raised block shows the lyric line and the title, a flat bar and the buttons, and no times or labels. */
+    /** The raised block = the old phone's (user 12-05 screenshot) on the plateau's background. */
     @Test fun raisedBlock() {
         val r = PlateauRows.of(395f, 0f, 1f)
         assertEquals(PlateauRows.MINI_H, r.height, 0f)
-        for (p in listOf(Part.LYRIC, Part.TITLE, Part.ARTIST, Part.ACTIONS, Part.BAR, Part.PLAY)) assertEquals(p.name, 1f, r[p].alpha, 0f)
-        for (p in listOf(Part.ELAPSED, Part.REMAIN, Part.QUALITY, Part.DEVICE)) assertEquals(p.name, 0f, r[p].alpha, 0f)
+        for (p in listOf(Part.LYRIC, Part.TITLE, Part.ARTIST, Part.BAR, Part.ELAPSED, Part.QUALITY, Part.REMAIN, Part.PREV, Part.PLAY, Part.NEXT))
+            assertEquals(p.name, 1f, r[p].alpha, 0f)
+        for (p in listOf(Part.SHUFFLE, Part.REPEAT, Part.ACTIONS, Part.DEVICE)) assertEquals(p.name, 0f, r[p].alpha, 0f)
+        // top to bottom: lyric pill, title row with the small transport at its right, bar, times
         assertTrue(r[Part.LYRIC].box.b <= r[Part.TITLE].box.t)
+        assertEquals(r[Part.TITLE].box.t, r[Part.PLAY].box.cy - (34f + 26f) * PlateauRows.MINI_TITLE_SCALE / 2, 0.01f)
+        assertTrue(r[Part.TITLE].box.r <= r[Part.PREV].box.l)
         assertTrue(r[Part.ARTIST].box.b <= r[Part.BAR].box.cy)
+        assertTrue(r[Part.BAR].box.cy < r[Part.ELAPSED].box.t)
+        assertEquals(r[Part.ELAPSED].box.cy, r[Part.QUALITY].box.cy, 0.01f)
+        assertEquals(395f - 38f, r[Part.NEXT].box.cx, 0.01f)
+        assertTrue(r[Part.PREV].box.r <= r[Part.PLAY].box.l && r[Part.PLAY].box.r <= r[Part.NEXT].box.l)
     }
 
     /** Frame by frame: every part moves the same way all through (no back-and-forth), and alpha only rises or falls. */

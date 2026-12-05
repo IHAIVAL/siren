@@ -11,6 +11,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -148,7 +150,7 @@ fun Plateau(
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
         Label(s.track?.title.orEmpty(), rows[Part.TITLE], PlateauRows.TITLE_SP, fg, shadow, bold = true)
         Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], PlateauRows.ARTIST_SP, fg.copy(alpha = 0.7f), shadow)
-        Label(lyricLine.orEmpty(), rows[Part.LYRIC], PlateauRows.LYRIC_SP, fg.copy(alpha = 0.9f), shadow)
+        LyricPill(lyricLine.orEmpty(), rows[Part.LYRIC], fg.copy(alpha = 0.9f), dark)
         val small = fg.copy(alpha = 0.6f)
         Label(time(pos), rows[Part.ELAPSED], PlateauRows.LABEL_SP, small, shadow)
         Label("-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], PlateauRows.LABEL_SP, small, shadow, align = TextAlign.End)
@@ -314,6 +316,19 @@ private fun Label(text: String, item: PlateauRows.Item, spPerDp: Float, color: C
             shadow = shadow, textAlign = align, lineHeight = item.box.h.sp),
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** The raised block's live lyric line: a pill as wide as its text, centred (old compact block's line). */
+@Composable
+private fun LyricPill(text: String, item: PlateauRows.Item, color: Color, dark: Boolean) {
+    if (item.alpha <= 0.01f || text.isEmpty()) return
+    val b = item.box
+    Box(Modifier.place(b).graphicsLayer { alpha = item.alpha }, contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxHeight().background(Color(if (dark) 0x40000000 else 0x30FFFFFF), RoundedCornerShape(squircleRadius(b.w, b.h).dp))
+            .padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+            BasicText(text, style = TextStyle(color = color, fontSize = (b.h * PlateauRows.LYRIC_SP).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 /** The quality line: the longest of its texts that fits; centred on the full plateau, left on the compact one. */

@@ -5,8 +5,8 @@ package com.oneuibook.siren.next.layout
  * and the two progress values that change its form, so every frame of a movement has an answer and nothing jumps:
  *  - [compact] 0 → 1: full plateau → the lyrics page's compact plateau (no title; flat bar; quality left, output right;
  *    the five buttons), rows evenly spaced with the same room above and below (user 12-05);
- *  - [sheet] 0 → 1: → the block raised to the top while the queue / song info sheet is up (lyric line, title, bar,
- *    buttons), on the plateau's background (user 12-05).
+ *  - [sheet] 0 → 1: → the block raised to the top while the queue / song info sheet is up (lyric pill; title with a
+ *    small ⏮ ⏯ ⏭ beside it; bar; times), the old phone's block on the plateau's background (user 12-05).
  * An element a form does not show stays in a sensible place there with alpha 0, so it fades where it is.
  *
  * Sizes come from the old plateau (phone portrait, u1 shots 7da2c71): title 22sp in a 34dp row, artist 16.5sp in 26dp,
@@ -24,7 +24,7 @@ object PlateauRows {
 
     const val FULL_H = 236f
     const val COMPACT_H = 150f
-    const val MINI_H = 152f
+    const val MINI_H = 156f
     /** Short window on its side (two columns, [short] 1): title → bar closes up by 30, bar → buttons by 16 (old values). */
     const val SHORT_CUT_TITLE = 30f
     const val SHORT_CUT_BUTTONS = 16f
@@ -45,11 +45,11 @@ object PlateauRows {
     const val ACTION_GLYPH = 0.55f
     /** Shuffle / repeat when on: white and slightly larger (§3.1). */
     const val ON_SCALE = 1.12f
-    /** Text size over its row's height: title 22sp / 34dp, artist 16.5 / 26, the small labels 12.5 / 20, lyric 15 / 26. */
+    /** Text size over its row's height: title 22sp / 34dp, artist 16.5 / 26, the small labels 12.5 / 20, the lyric pill 15.3 / 37 (old 17sp line at 0.9). */
     const val TITLE_SP = 22f / 34f
     const val ARTIST_SP = 16.5f / 26f
     const val LABEL_SP = 12.5f / 20f
-    const val LYRIC_SP = 15f / 26f
+    const val LYRIC_SP = 15.3f / 37f
 
     fun of(w: Float, compact: Float, sheet: Float, short: Float = 0f): Rows {
         val c = compact.coerceIn(0f, 1f)
@@ -123,7 +123,7 @@ object PlateauRows {
         // the output's name comes in where the remaining time was (old mini plate), so it fades in place
         hidden(Part.DEVICE, Box(w / 2, line + 12f, w - PAD, line + 32f))
         transport(194f - cutT - cutB, 68f, 60f, 48f)
-        hidden(Part.LYRIC, Box(PAD, -26f, w - PAD, 0f))
+        hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
         rows(FULL_H - cutT - cutB, 1f)
     }
 
@@ -146,22 +146,42 @@ object PlateauRows {
         times(labelCy, 0f, 1f, quality = Box(PAD, labelCy - 10f, w / 2, labelCy + 10f))
         put(Part.DEVICE, Box(w / 2, labelCy - 10f, w - PAD, labelCy + 10f))
         transport(buttonsCy, 56f, 52f, 44f)
-        hidden(Part.LYRIC, Box(PAD, -26f - lift, w - PAD, -lift))
+        hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H - lift, w - PAD, -lift))
         rows(COMPACT_H, 0f)
     }
 
-    /** The raised block (sheet up): lyric line, title row with ＋ ♡ ⋮, flat bar, buttons. 12dp room top and bottom. */
+    /**
+     * The raised block (sheet up), as the old phone's (user 12-05 screenshot, "이거에 배경만 넣어"), now on the plateau's
+     * background: the live lyric line as a pill centred on top; title / artist at 0.8 of their size on the left of one
+     * row, a small ⏮ ⏯ ⏭ (0.62 of their size) at its right; the flat progress bar; the times under it with the quality
+     * between them (user 12-05). Shuffle, repeat, ＋ ♡ ⋮ and the output fade where they go.
+     */
     private fun mini(w: Float): Rows = Builder(w).run {
-        put(Part.LYRIC, Box(PAD, 12f, w - PAD, 38f))
-        val right = titleRight(36f)
-        put(Part.TITLE, Box(PAD, 40f, right, 62f))
-        put(Part.ARTIST, Box(PAD, 62f, right, 82f))
-        actions(61f, 36f)
-        val line = 94f
+        put(Part.LYRIC, Box(PAD, MINI_PILL_TOP, w - PAD, MINI_PILL_TOP + MINI_PILL_H))
+        val pill = MINI_PILL_TOP + MINI_PILL_H / 2
+        val row = pill + 54f
+        val half = (34f + 26f) * MINI_TITLE_SCALE / 2
+        val right = w - PAD - 3 * 44f - 8f
+        put(Part.TITLE, Box(PAD, row - half, right, row - half + 34f * MINI_TITLE_SCALE))
+        put(Part.ARTIST, Box(PAD, row - half + 34f * MINI_TITLE_SCALE, right, row + half))
+        actions(row, 40f, 0f)
+        val line = row + 39f
         bar(line)
-        times(line, 0f, 0f)
-        hidden(Part.DEVICE, Box(w / 2, line - 10f, w - PAD, line + 10f))
-        transport(124f, 48f, 44f, 40f)
+        times(line + 15f, 1f, 1f)   // the quality between the times too (user 12-05)
+        hidden(Part.DEVICE, Box(w / 2, line + 5f, w - PAD, line + 25f))
+        fun at(p: Part, cx: Float, size: Float) = put(p, Box.square(cx - size / 2, row - size / 2, size))
+        val skip = 60f * MINI_TRANSPORT_SCALE
+        at(Part.NEXT, w - 38f, skip)
+        at(Part.PLAY, w - 82f, 68f * MINI_TRANSPORT_SCALE)
+        at(Part.PREV, w - 126f, skip)
+        hidden(Part.SHUFFLE, Box.square(PAD + 4f, row - 24f, 48f))
+        hidden(Part.REPEAT, Box.square(w - PAD - 52f, row - 24f, 48f))
         rows(MINI_H, 0f)
     }
+
+    /** The raised block's lyric pill, title scale and transport scale (old compact block: SHEET_TITLE_SCALE, SHEET_TRANSPORT_SCALE). */
+    const val MINI_PILL_TOP = 10f
+    const val MINI_PILL_H = 37f
+    const val MINI_TITLE_SCALE = 0.8f
+    const val MINI_TRANSPORT_SCALE = 0.62f
 }
