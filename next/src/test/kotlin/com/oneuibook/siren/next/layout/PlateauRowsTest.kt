@@ -22,8 +22,8 @@ class PlateauRowsTest {
     @Test fun rowsFillThePlateauBoxEverywhere() {
         for (win in devices) for (l in steps) for (s in steps) {
             val lay = Layout.compute(win, Progress(open = 1f, lyrics = l, sheet = s))
-            val rows = PlateauRows.of(lay.plateau.w, lay.plateauCompact, s, lay.plateauShort)
-            val sheetUsed = lay.kind != WindowKind.PHONE_SIDE && lay.kind != WindowKind.SHORT_SIDE
+            val rows = PlateauRows.of(lay.plateau.w, lay.plateauCompact, s, lay.form, fold = lay.plateauFold)
+            val sheetUsed = lay.form.kind != Classic.Form.PHONE_SIDE && lay.form.kind != Classic.Form.TWO_COL
             if (!sheetUsed && s > 0f) continue
             assertEquals("$win l=$l s=$s", lay.plateau.h, rows.height, 0.05f)
         }
@@ -58,13 +58,14 @@ class PlateauRowsTest {
         assertEquals(1f, r[Part.DEVICE].alpha, 0f)
     }
 
-    /** The full plateau: title rows with ＋ ♡ ⋮ beside them, wave on, times row, device hidden; the same on both sides. */
+    /** The full plateau (old card, ClassicTest checks its values): title rows with ＋ beside them, wave on, times row, device hidden. */
     @Test fun fullPlateau() {
         val r = PlateauRows.of(395f, 0f, 0f)
         assertEquals(PlateauRows.FULL_H, r.height, 0f)
         assertEquals(1f, r.wave, 0f)
         assertTrue(r[Part.TITLE].box.r <= r[Part.ACTIONS].box.l)
-        assertEquals(r[Part.TITLE].box.cy + 0f, r[Part.ACTIONS].box.cy, 0.01f)
+        assertEquals(r[Part.ACTIONS].box.w, r[Part.ACTIONS].box.h, 0.01f)   // ＋ alone
+        assertEquals(r[Part.TITLE].box.cy + 0f, r[Part.ACTIONS].box.cy, 0.5f)
         assertEquals(0f, r[Part.DEVICE].alpha, 0f)
         // shuffle and repeat the same distance from the edges, play in the middle
         assertEquals(r[Part.SHUFFLE].box.l, 395f - r[Part.REPEAT].box.r, 0.01f)
@@ -102,10 +103,13 @@ class PlateauRowsTest {
         }
     }
 
+    /** A short window on its side: the old card loses 30dp between the bar and the buttons, which still fit. */
     @Test fun shortWindowClosesUp() {
-        val r = PlateauRows.of(395f, 0f, 0f, short = 1f)
-        assertEquals(PlateauRows.FULL_H - PlateauRows.SHORT_CUT, r.height, 0f)
+        val f = PlateauRows.Form(Classic.Form.PHONE_SIDE, 184f, 30f)
+        val r = PlateauRows.of(395f, 0f, 0f, f)
+        assertEquals(184f, r.height, 0f)
         assertTrue(r[Part.PLAY].box.b <= r.height)
+        assertEquals(46f, r[Part.PLAY].box.cy - r[Part.BAR].box.cy, 0.01f)
     }
 
     private fun monotonic(v: List<Float>): Boolean {

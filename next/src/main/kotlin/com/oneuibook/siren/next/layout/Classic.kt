@@ -97,11 +97,11 @@ object Classic {
      * lengths to whole pixels).
      */
     fun rest(w: Float, h: Float, top: Float, nav: Float, gesture: Float, side: Boolean, density: Float, fontScale: Float = 1f,
-             screenW: Float = w, screenH: Float = h, translation: Boolean = false): Rest {
+             screenW: Float = w, screenH: Float = h, translation: Boolean = false, coverShare: Float = 0f): Rest {
         val isWide = !side && splitPlayerWindow(w, h) && !uprightSingle(w, h)
         // (old Ui.cover(): the short cover screen is a property of the whole screen, not of the pane)
         if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH))
-        return if (twoColumnPlayer(w, h) && w > h) twoCol(w, h, top, nav, fontScale) else v4(w, h, top, nav, fontScale, translation)
+        return if (twoColumnPlayer(w, h) && w > h) twoCol(w, h, top, nav, fontScale, coverShare) else v4(w, h, top, nav, fontScale, translation)
     }
 
     private fun floorPx(v: Float, d: Float) = floor(v * d) / d
@@ -182,7 +182,7 @@ object Classic {
     const val V4_SCALE = 0.92f
 
     /** wideSlots, two columns on its side (landStage): landB, or phoneSide for a phone-sized window. */
-    private fun twoCol(W: Float, H: Float, s: Float, nav: Float, fs: Float): Rest {
+    private fun twoCol(W: Float, H: Float, s: Float, nav: Float, fs: Float, coverShare: Float): Rest {
         val phoneSide = H < LAND_FOLD_MAX_H
         var stripH = if (tabletDock(W, H)) WIDE_STRIP_H_TABLET else WIDE_STRIP_H_TALL
         val bottomY = H - nav - 20f
@@ -202,11 +202,13 @@ object Classic {
         val coverH: Float
         val coverW: Float
         if (phoneSide) {
-            coverH = min(H, W * 0.5f); coverW = coverH
+            coverH = min(H, W * (if (coverShare > 0f) coverShare else 0.5f)); coverW = coverH
         } else {
             coverW = half; coverH = half
         }
-        val seam = coverW + coverW * LAND_BLEED_SHARE
+        // (the 와이드 폴드 cover screen on its side, user 12-05: a 40 % cover column, the cover centred in it; the block in the
+        // other 60 %)
+        val seam = if (coverShare > 0f) W * coverShare else coverW + coverW * LAND_BLEED_SHARE
         val room = lineRoom(fs)
         val more = Box(W - 12f - MORE_WIDE, s + 8f, W - 12f, s + 8f + MORE_WIDE)
         if (phoneSide) {
@@ -217,7 +219,8 @@ object Classic {
             val card = Box(l, strip.t - STRIP_DOCK_GAP - cardH, r, strip.t - STRIP_DOCK_GAP)
             val pb = card.t - 4f
             val preview = Box(l + 24f, max(pb - room, min(pb - 24f, s + 4f)), r - 24f, pb)
-            val cover = Box(0f, (H - coverH) / 2f, coverW, (H + coverH) / 2f)
+            val cx = if (coverShare > 0f) seam / 2f else coverW / 2f
+            val cover = Box(cx - coverW / 2f, (H - coverH) / 2f, cx + coverW / 2f, (H + coverH) / 2f)
             return Rest(Form.PHONE_SIDE, cover, card, strip, preview, more, cut, false)
         }
         // landB: the card as wide as the room right of the cover's melt, at the right; preview above, strip under; the

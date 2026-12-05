@@ -29,4 +29,6 @@
     <string name="lyrics_offset_reset">Reset timing</string>
     <string name="state_on">On</string>
     <string name="state_off">Off</string>
+    <string name="strip_playing_from">Playing from</string>
+    <string name="strip_next_autoplay">Next from Autoplay</string>
 </resources>

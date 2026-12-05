@@ -29,4 +29,6 @@
     <string name="lyrics_offset_reset">タイミングを戻す</string>
     <string name="state_on">オン</string>
     <string name="state_off">オフ</string>
+    <string name="strip_playing_from">再生元</string>
+    <string name="strip_next_autoplay">次の自動再生</string>
 </resources>

@@ -1,25 +1,27 @@
 package com.oneuibook.siren.next.layout
 
 /**
- * Which layout a window gets (docs/APP_REWRITE.md §3.2, §3.5). Thresholds are the old app's ScreenClass / SplitRatio
- * values (dp). Reference windows at the user's display size (420 dpi; Tab S10+ 320 dpi):
- * phone 411×891, 폴드 울트라 cover 369×905 / inner 707×823, 와이드 폴드 cover 475×751 / inner 704×933, Tab S10+ 876×1400.
+ * Which layout a window gets: the old app's rules (ScreenClass, NowPlaying.computeSlots: [Classic]), user 12-05 "옛 앱
+ *그대로". Reference windows at 420 dpi (Tab S10+ 320 dpi): phone 411×891, 폴드 울트라 cover 369×905 / inner 707×823,
+ * 와이드 폴드 cover 475×751 / inner 704×933, Tab S10+ 876×1400. The same screens at another display size land elsewhere
+ * (the 폴드 울트라 inner at 843×982 is a split), as in the old app.
  */
 enum class WindowKind {
-    /** Phone upright (and the 폴드 울트라 cover screen): one column, cover edge to edge. */
+    /** Phone upright (and the 폴드 울트라 cover screen): one column, cover edge to edge (old fullBleed). */
     PHONE,
-    /** Short upright phone window (와이드 폴드 cover, 16:10): one column, cover shrunk until the plateau does not cover it. */
+    /** Short upright phone window (와이드 폴드 cover, 16:10, old Ui.cover()): the same with the cover screen's sizes. */
     SHORT_COVER,
-    /** Phone / cover screen on its side: two columns 5:5, cover at full height flush with the middle. */
+    /** Phone / cover screen on its side: cover at full height on the left, the block at the foot on the right (old phoneSide). */
     PHONE_SIDE,
-    /** 와이드 폴드 cover screen on its side: two columns 4:6, cover fits the left column, centred. */
+    /** 와이드 폴드 cover screen on its side: as [PHONE_SIDE] with the cover column at 40 % (user 12-05, 4:6). */
     SHORT_SIDE,
-    /** Tall unfolded inner screen upright (와이드 폴드 inner) and a tablet upright: full window, one column, no split. */
+    /** Tall unfolded inner screen upright (와이드 폴드 inner) and a tablet upright: full window, one column (old fullBleed). */
     UPRIGHT_SINGLE,
-    /**
-     * A foldable's inner screen on its side (폴드 울트라 either way up, 와이드 폴드 on its side — user 12-05 "울트라 가로처럼"):
-     * pages | player 5:5 fixed, handle to the full window.
-     */
+    /** Wide, not split, not two columns (폴드 울트라 inner at 420 dpi): cover ≤ 560dp centred, card under it (old v4). */
+    WIDE_SINGLE,
+    /** Wide on its side, not split (폴드 울트라 inner on its side at 420 dpi): two columns (old landStage, landB). */
+    WIDE_SIDE,
+    /** A foldable's inner screen as a split (pages | player 5:5, user 12-03 / 12-05), handle to the full window. */
     FOLD_SPLIT,
     /** Wide window (Tab S10+ on its side): pages | player, ratio by the handle, remembered. */
     TABLET_SPLIT;
@@ -29,7 +31,6 @@ enum class WindowKind {
     companion object {
         const val WIDE_MIN_W = 600f
         const val WIDE_MIN_H = 480f
-        const val UPRIGHT_MIN_RATIO = 1.25f
         const val SHORT_COVER_MAX_RATIO = 1.75f
         /**
          * A display whose long side is under this many times its short side is a foldable's inner screen, not a tablet
@@ -41,13 +42,14 @@ enum class WindowKind {
             val w = win.w
             val h = win.h
             val wide = w >= WIDE_MIN_W && h >= WIDE_MIN_H
+            if (Classic.splitWindow(w, h))
+                return if (win.displayLong / win.displayShort < NEAR_SQUARE_MAX) FOLD_SPLIT else TABLET_SPLIT
             if (!wide) {
                 if (w > h) return if (w / h < SHORT_COVER_MAX_RATIO) SHORT_SIDE else PHONE_SIDE
-                return if (h / w <= SHORT_COVER_MAX_RATIO) SHORT_COVER else PHONE
+                return if (Classic.shortCover(w, h)) SHORT_COVER else PHONE
             }
-            if (h >= UPRIGHT_MIN_RATIO * w) return UPRIGHT_SINGLE
-            if (win.displayLong / win.displayShort < NEAR_SQUARE_MAX) return FOLD_SPLIT
-            return TABLET_SPLIT
+            if (Classic.uprightSingle(w, h)) return UPRIGHT_SINGLE
+            return if (Classic.twoColumnPlayer(w, h) && w > h) WIDE_SIDE else WIDE_SINGLE
         }
     }
 }

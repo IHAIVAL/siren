@@ -28,6 +28,9 @@ class LayoutTest {
         "와이드 폴드 inner side" to WindowSpec(933f, 704f, bars),
         "Tab S10+" to WindowSpec(876f, 1400f, bars),
         "Tab S10+ side" to WindowSpec(1400f, 876f, bars),
+        // the 폴드 울트라 inner at a smaller display size (the user's screenshot 12-05: about 2.2 px/dp): a split
+        "폴드 울트라 inner 2.2" to WindowSpec(843f, 982f, bars, density = 2.2f),
+        "폴드 울트라 inner 2.2 side" to WindowSpec(982f, 843f, bars, density = 2.2f),
     )
 
     private val steps = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
@@ -37,7 +40,9 @@ class LayoutTest {
         val want = mapOf(
             "phone" to WindowKind.PHONE, "phone side" to WindowKind.PHONE_SIDE,
             "폴드 울트라 cover" to WindowKind.PHONE, "폴드 울트라 cover side" to WindowKind.PHONE_SIDE,
-            "폴드 울트라 inner" to WindowKind.FOLD_SPLIT, "폴드 울트라 inner side" to WindowKind.FOLD_SPLIT,
+            // (old rules, user 12-05 "옛 앱 그대로": at 420 dpi the 폴드 울트라 inner is no split; one column, or two on its side)
+            "폴드 울트라 inner" to WindowKind.WIDE_SINGLE, "폴드 울트라 inner side" to WindowKind.WIDE_SIDE,
+            "폴드 울트라 inner 2.2" to WindowKind.FOLD_SPLIT, "폴드 울트라 inner 2.2 side" to WindowKind.FOLD_SPLIT,
             "와이드 폴드 cover" to WindowKind.SHORT_COVER, "와이드 폴드 cover side" to WindowKind.SHORT_SIDE,
             "와이드 폴드 inner" to WindowKind.UPRIGHT_SINGLE, "와이드 폴드 inner side" to WindowKind.FOLD_SPLIT,
             "Tab S10+" to WindowKind.UPRIGHT_SINGLE, "Tab S10+ side" to WindowKind.TABLET_SPLIT,
@@ -71,31 +76,33 @@ class LayoutTest {
         }
     }
 
-    /** Pending bugs 1 and 3: the preview is shown in every layout, three lines tall where there is room, its edge the lyrics'. */
+    /**
+     * Pending bugs 1 and 3: the preview is shown in every layout, at least two lines, just above the plateau (old
+     * nowLineRect: 8–23dp above the card), its text edge the plateau's text edge.
+     */
     @Test fun previewEverywhere() {
         for ((name, win) in devices) for (e in floatArrayOf(0f, 1f)) {
             val o = Layout.compute(win, Progress(open = 1f, expand = e))
             val at = "$name expand=$e"
-            assertTrue("$at preview at least two lines: ${o.preview}", o.preview.h >= Layout.PREVIEW_MIN - 0.01f)
-            assertTrue("$at preview sits on the plateau", near(o.preview.b, o.plateau.t))
-            assertTrue("$at preview's edge = lyrics page's edge (bug 1)", near(o.preview.l, o.lyrics.l) && near(o.preview.r, o.lyrics.r))
+            // (old phoneSide: under the status bar on a short window it keeps at least 24dp)
+            val least = if (o.form.kind == Classic.Form.PHONE_SIDE) 24f else 22f * 1.3f * 2f
+            assertTrue("$at preview at least two lines: ${o.preview}", o.preview.h >= least - 0.01f)
+            val gap = o.plateau.t - o.preview.b
+            assertTrue("$at preview just above the plateau ($gap)", gap in 3.9f..23.1f)
+            val text = PlateauRows.of(o.plateau.w, 0f, 0f, o.form)[PlateauRows.Part.TITLE].box.l + o.plateau.l
+            assertTrue("$at preview's edge = the plateau's text edge (bug 1) ${o.preview} $text", near(o.preview.l, text, 0.5f))
             assertTrue("$at preview inside the window", win.box.contains(o.preview))
         }
     }
 
+    /** One column (old fullBleed / v4): the plateau centred under the cover's column, 8dp in on a phone-wide pane. */
     @Test fun plateauMarginsAreSymmetric() {
-        for ((name, win) in devices) {
-            val o = Layout.compute(win, Progress(open = 1f))
-            val kind = o.kind
-            val col = when (kind) {
-                WindowKind.PHONE_SIDE, WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT ->
-                    if (kind.split) o.pane else Box(win.w / 2f, 0f, win.w, win.h)
-                WindowKind.SHORT_SIDE -> Box(win.w * 0.4f, 0f, win.w, win.h)
-                else -> o.pane
-            }
-            assertTrue("$name ${o.plateau} in $col", near(o.plateau.l - col.l, col.r - o.plateau.r))
-            if (!kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE)
-                assertTrue("$name plateau floats ${Layout.FLOAT}dp in", near(o.plateau.l - col.l, Layout.FLOAT))
+        for ((name, win) in devices) for (e in floatArrayOf(0f, 1f)) {
+            if (e > 0f && !WindowKind.of(win).split) continue
+            val o = Layout.compute(win, Progress(open = 1f, expand = e))
+            if (o.form.kind == Classic.Form.TWO_COL || o.form.kind == Classic.Form.PHONE_SIDE) continue
+            assertTrue("$name ${o.plateau} in ${o.pane}", near(o.plateau.l - o.pane.l, o.pane.r - o.plateau.r, 0.5f))
+            if (o.pane.w < 560f) assertTrue("$name plateau floats ${Layout.FLOAT}dp in", near(o.plateau.l - o.pane.l, Layout.FLOAT))
         }
     }
 
@@ -112,8 +119,9 @@ class LayoutTest {
         for (name in listOf("phone side", "폴드 울트라 cover side")) {
             val win = devices.getValue(name)
             val o = Layout.compute(win, Progress(open = 1f))
+            // (old phoneSide: as tall as the window, at its left edge)
             assertTrue("$name full height ${o.cover}", near(o.cover.h, win.h))
-            assertTrue("$name flush with the middle", near(o.cover.r, win.w / 2f))
+            assertTrue("$name at the left edge", near(o.cover.l, 0f))
         }
         val side = devices.getValue("와이드 폴드 cover side")
         val o = Layout.compute(side, Progress(open = 1f))
@@ -194,7 +202,8 @@ class LayoutTest {
         val win = devices.getValue("phone")
         val o = Layout.compute(win, Progress(open = 1f, sheet = 1f))
         assertEquals("plateau background on the raised block (user 12-05)", o.mini, o.plateau)
-        assertTrue("sheet under it", near(o.sheetPanel.t, o.mini.b + Layout.FLOAT))
+        assertTrue("the strip heads the sheet, under the block (old phone sheet)", near(o.strip.t, o.mini.b + Layout.FLOAT))
+        assertTrue("the list under the strip", near(o.sheetPanel.t, o.strip.b))
     }
 
     /**
@@ -242,8 +251,14 @@ class LayoutTest {
         for ((name, win) in devices) for (l in listOf(0f, 1f)) for (e in listOf(0f, 1f)) {
             if (e > 0f && !WindowKind.of(win).split) continue
             val o = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = l))
-            // 와이드 폴드 inner upright: "앨범 최대로 보여줘" (user 12-02 11:07) keeps the cover edge to edge under the plateau
+            // 와이드 폴드 inner upright: "앨범 최대로 보여줘" (user 12-02 11:07) keeps the cover edge to edge under the plateau;
+            // the old one-column wide layout (v4, user's screenshot 12-05 "이 모양 유지") lays the card over the cover's foot
             if (name == "와이드 폴드 inner" && l == 0f) continue
+            if (o.form.kind == Classic.Form.V4 && l == 0f) continue
+            // (old two-column lyrics: on a phone on its side the card folds to one row over the cover's foot; wide, the card
+            // under the cover runs over its foot when the window is short, ref_wide_fold_inner_side_full_lyrics)
+            val f = if (e >= 1f) o.formTo else o.form
+            if ((f.kind == Classic.Form.PHONE_SIDE || f.kind == Classic.Form.TWO_COL) && l > 0f) continue
             val c = o.cover; val pl = o.plateau
             val overlap = minOf(c.r, pl.r) - maxOf(c.l, pl.l) > 0.5f && minOf(c.b, pl.b) - maxOf(c.t, pl.t) > 0.5f
             assertTrue("$name lyrics=$l expand=$e cover $c plateau $pl", !overlap)

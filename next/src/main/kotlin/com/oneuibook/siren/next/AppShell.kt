@@ -77,6 +77,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             maxWidth.value, maxHeight.value,
             Insets(bars.getTop(d) / d.density, bars.getBottom(d) / d.density),
             maxOf(display.width(), display.height()) / d.density, minOf(display.width(), display.height()) / d.density,
+            d.density,
         )
         val kind = WindowKind.of(win)
         // a split window shows the player beside the pages once something plays

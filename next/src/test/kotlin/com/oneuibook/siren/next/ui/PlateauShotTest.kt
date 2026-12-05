@@ -57,7 +57,7 @@ class PlateauShotTest {
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
             Box(Modifier.fillMaxSize().background(Color(0xFF202838))) {
-                Plateau(state, LBox(8f, 8f, 8f + w, 8f + h), compact, sheet, 0f, OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none, "Lyric line here", dark)
+                Plateau(state, LBox(8f, 8f, 8f + w, 8f + h), compact, sheet, PlateauRows.Form(), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none, "Lyric line here", dark)
             }
         }
         ShadowLooper.idleMainLooper()

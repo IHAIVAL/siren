@@ -34,8 +34,21 @@ data class PlayerLayout(
     val sheet: Box,
     val plateau: Box,
     val plateauCompact: Float,
-    /** 1 where the plateau's rows close up for a short window on its side ([PlateauRows.of]). */
-    val plateauShort: Float = 0f,
+    /** 1: the card folded to one row beside the strip (old two-column lyrics on a phone on its side: title, artist, time, ⏯). */
+    val plateauFold: Float = 0f,
+    /** How much the mirror shows (old: off on the lyrics page; kept beside the lyrics on two columns). */
+    val mirror: Float = 1f,
+    /** The old card the full plateau is ([PlateauRows.Form]), moving to [formTo] by [formK] while a split expands. */
+    val form: PlateauRows.Form = PlateauRows.Form(),
+    val formTo: PlateauRows.Form = form,
+    val formK: Float = 0f,
+    /** The now-playing strip under the plateau (old actionPill / wideStrip) and ⋮ at the player's top right (old more). */
+    val strip: Box = Box(0f, 0f, 0f, 0f),
+    val stripAlpha: Float = 0f,
+    /** The strip's look: the phone's sheet head (grabber, two lines) or the wide capsule (one line). */
+    val stripWide: Float = 0f,
+    val more: Box = Box(0f, 0f, 0f, 0f),
+    val moreAlpha: Float = 0f,
     val preview: Box,
     val lyrics: Box,
     val lyricsAlpha: Float,
@@ -59,13 +72,10 @@ data class Ghost(val part: Part, val box: Box, val alpha: Float) {
 internal fun fadeOut(t: Float) = (1f - t / 0.4f).coerceIn(0f, 1f)
 internal fun fadeIn(t: Float) = ((t - 0.6f) / 0.4f).coerceIn(0f, 1f)
 
-/** The plateau's heights, from its rows ([PlateauRows], measured on the old plateau in N4). */
+/** The plateau's heights in its compact and raised forms ([PlateauRows]); the full card's comes from [Classic]. */
 data class PlateauMetrics(
-    val full: Float = PlateauRows.FULL_H,
     val compact: Float = PlateauRows.COMPACT_H,
     val mini: Float = PlateauRows.MINI_H,
-    /** On a short window on its side the plateau's rows close up by this much (old SHORT_CARD_CUT 30 + 16). */
-    val shortCut: Float = PlateauRows.SHORT_CUT,
 )
 
 object Layout {
@@ -133,7 +143,14 @@ object Layout {
             sheet = lerp(a.sheet, b.sheet, e),
             plateau = lerp(a.plateau, b.plateau, e),
             plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e),
-            plateauShort = lerp(a.plateauShort, b.plateauShort, e),
+            plateauFold = lerp(a.plateauFold, b.plateauFold, e),
+            mirror = lerp(a.mirror, b.mirror, e),
+            form = if (e >= 1f) b.form else a.form, formTo = b.form, formK = if (e >= 1f) 0f else e,
+            strip = lerp(a.strip, b.strip, e),
+            stripAlpha = lerp(a.stripAlpha, b.stripAlpha, e),
+            stripWide = lerp(a.stripWide, b.stripWide, e),
+            more = lerp(a.more, b.more, e),
+            moreAlpha = lerp(a.moreAlpha, b.moreAlpha, e),
             preview = lerp(a.preview, b.preview, e),
             lyrics = lerp(a.lyrics, b.lyrics, e),
             lyricsAlpha = lerp(a.lyricsAlpha, b.lyricsAlpha, e),
@@ -178,129 +195,117 @@ object Layout {
         pane = pane.offset(dx, dy), band = band?.offset(dx, dy), handle = handle?.offset(dx, dy),
         cover = cover.offset(dx, dy), sheet = sheet.offset(dx, dy), plateau = plateau.offset(dx, dy),
         preview = preview.offset(dx, dy), lyrics = lyrics.offset(dx, dy), chips = chips.offset(dx, dy),
-        mini = mini.offset(dx, dy), sheetPanel = sheetPanel.offset(dx, dy),
+        mini = mini.offset(dx, dy), sheetPanel = sheetPanel.offset(dx, dy), strip = strip.offset(dx, dy), more = more.offset(dx, dy),
         panels = panels.map { it.first to it.second.offset(dx, dy) },
         header = header.offset(dx, dy), ghosts = ghosts.map { it.copy(box = it.box.offset(dx, dy)) },
     )
 
-    /** The player's content in [pane] for the window's arrangement (split pane, full window). */
+    /** The player's content in [pane] for the window's arrangement (split pane, full window): the old app's resting layout. */
     private fun content(
         kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, panels: List<Panel>, inSplit: Boolean,
     ): PlayerLayout {
-        // a split pane too short for the cover above the plateau shrinks it, the side mirrors filling the gaps (와이드 폴드
-        // on its side, user 12-05 "울트라 가로처럼"; replaces 12-01 "wide splits never shrink")
-        if (inSplit) return oneColumn(kind, pane, win, p, m, shrinkToFit = true, inSplit = true)
-        return when (kind) {
-            WindowKind.PHONE, WindowKind.UPRIGHT_SINGLE -> oneColumn(kind, pane, win, p, m, shrinkToFit = false, inSplit = false)
-            WindowKind.SHORT_COVER -> oneColumn(kind, pane, win, p, m, shrinkToFit = true, inSplit = false)
-            WindowKind.PHONE_SIDE -> twoColumn(kind, pane, win, p, m, coverShare = 0.5f, fullHeight = true)
-            WindowKind.SHORT_SIDE -> twoColumn(kind, pane, win, p, m, coverShare = 0.4f, fullHeight = false)
-            // the full window of a split screen: 5:5 columns (the 폴드 울트라 either way up, user 12-02/12-03), side panels
-            // on the tablet
-            WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT ->
-                if (kind == WindowKind.TABLET_SPLIT && panels.isNotEmpty()) withPanels(kind, pane, win, p, m, panels)
-                else twoColumn(kind, pane, win, p, m, coverShare = 0.5f, fullHeight = false)
+        if (!inSplit && kind == WindowKind.TABLET_SPLIT && panels.isNotEmpty()) return withPanels(kind, pane, win, p, m, panels)
+        val r = rest(kind, pane, win, inSplit)
+        return when (r.form) {
+            Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE -> twoColumn(kind, pane, win, p, m, r)
+            else -> oneColumn(kind, pane, win, p, m, r)
         }
     }
 
-    /** The share of the free height above the cover (old rule, user 12-01): 1/3, or 1/2 on a cover screen. */
-    private fun topShare(win: WindowSpec) = if (win.h / win.w >= COVER_SCREEN_RATIO) 0.5f else 1f / 3f
+    /** [Classic.rest] for [pane], in window coordinates, with the user's two changes to the 와이드 폴드 cover screen. */
+    fun rest(kind: WindowKind, pane: Box, win: WindowSpec, inSplit: Boolean): Classic.Rest {
+        val top = if (pane.t <= 0.5f) win.insets.top else 0f
+        val r0 = Classic.rest(pane.w, pane.h, top, win.insets.bottom, win.insets.bottom, inSplit, win.density,
+            screenW = win.w, screenH = win.h, coverShare = if (kind == WindowKind.SHORT_SIDE && !inSplit) SHORT_SIDE_COVER else 0f)
+        var r = r0.copy(cover = r0.cover.offset(pane.l, pane.t), card = r0.card.offset(pane.l, pane.t), strip = r0.strip.offset(pane.l, pane.t),
+            preview = r0.preview.offset(pane.l, pane.t), more = r0.more.offset(pane.l, pane.t))
+        // the 와이드 폴드 cover screen upright (user 12-05): the cover shrinks just enough that the plateau no longer covers
+        // it, the side mirrors filling the gaps
+        if (kind == WindowKind.SHORT_COVER && !inSplit && r.cover.b > r.card.t) {
+            val s = (r.card.t - r.cover.t).coerceAtLeast(r.cover.w * 0.5f)
+            r = r.copy(cover = Box.square(r.cover.cx - s / 2f, r.cover.t, s))
+        }
+        return r
+    }
 
-    private fun oneColumn(
-        kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, shrinkToFit: Boolean, inSplit: Boolean,
-    ): PlayerLayout {
+    /** The 와이드 폴드 cover screen on its side: the cover's column (user 12-05, 4:6). */
+    const val SHORT_SIDE_COVER = 0.4f
+
+    private fun oneColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest): PlayerLayout {
         val top = pane.t + win.insets.top
         val bottom = pane.b - win.insets.bottom - FLOAT
-        val plateauFull = Box(pane.l + FLOAT, bottom - m.full, pane.r - FLOAT, bottom)
+        val plateauFull = r.card
         val plateauCompact = Box(pane.l + FLOAT, bottom - m.compact, pane.r - FLOAT, bottom)
-        // cover: edge to edge across the pane; a short window shrinks it until the plateau no longer covers it (와이드 폴드
-        // cover, user 12-05), the side gaps filled by the side mirrors
-        val avail = plateauFull.t - top
-        val size = if (shrinkToFit) minOf(pane.w, avail).coerceAtLeast(pane.w * 0.5f) else pane.w
-        val free = avail - size
-        val band = if (free < TOP_MIN_FREE) 0f
-        else minOf(free, maxOf(if (inSplit) SPLIT_TOP_MIN else 0f, free * topShare(win)))
-        val coverBig = Box.square(pane.cx - size / 2f, top + band, size)
+        val coverBig = r.cover
         val thumb = Box.square(pane.l + THUMB_IN, top + 12f, THUMB)
         val l = p.lyrics
         val cover = lerp(coverBig, thumb, l)
         val plateau = lerp(plateauFull, plateauCompact, l)
         val chips = Box(pane.l + FLOAT, plateau.t - CHIPS_H, pane.r - FLOAT, plateau.t)
         val lyricsBox = Box(pane.l + PANEL_IN, thumb.b + 12f, pane.r - PANEL_IN, plateauCompact.t - CHIPS_H)
-        // the preview sits on the mirror under the cover; where the cover runs under the plateau (edge-to-edge cover on a
-        // short window, the old rule "the mirror shows through under the plateau") it lies over the cover's foot
-        val underCover = plateauFull.t - coverBig.b
-        val previewTop = if (underCover >= PREVIEW_MIN) maxOf(coverBig.b, plateauFull.t - PREVIEW_MAX) else plateauFull.t - PREVIEW_MAX
-        // its text edge is the lyrics page's (pending bug 1)
-        val preview = Box(lyricsBox.l, previewTop, lyricsBox.r, plateauFull.t)
-        // the queue / info sheet: the player's block goes up to the top on the plateau's background, the sheet under it
+        val preview = r.preview
+        // the queue / info sheet: the player's block goes up to the top on the plateau's background, the strip at the
+        // sheet's head under it (old phone sheet), the list under that
         val s = p.sheet
         val mini = Box(pane.l + FLOAT, top + FLOAT, pane.r - FLOAT, top + FLOAT + m.mini)
-        val sheetPanel = Box(pane.l, lerp(pane.b, mini.b + FLOAT, s), pane.r, pane.b)
+        val stripUp = r.strip.offset(0f, mini.b + FLOAT - r.strip.t)
+        val strip = lerp(r.strip, stripUp, s)
+        val sheetPanel = Box(pane.l, lerp(pane.b, stripUp.b, s), pane.r, pane.b)
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             cover = cover, sheet = sheetOf(cover),
-            plateau = lerp(plateau, mini, s), plateauCompact = l,
+            plateau = lerp(plateau, mini, s), plateauCompact = l, form = PlateauRows.Form.of(r),
             preview = lerp(preview, preview.offset(0f, mini.b - preview.b), s),
             lyrics = lyricsBox, lyricsAlpha = l,
             chips = chips, mini = mini, sheetPanel = sheetPanel,
             header = Box(thumb.r + 12f, thumb.t, pane.r - PANEL_IN, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
+            strip = strip, stripAlpha = 1f - l, stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
+            more = r.more, moreAlpha = (1f - l) * (1f - s),
         )
     }
 
     /**
-     * Cover column | plateau column. Lyrics closed: the plateau and the preview above it centred in the right column
-     * (layout B, user 12-03). Lyrics open: the lyrics fill the right column, the compact plateau goes under the cover.
+     * Cover column | plateau column: the old landStage. Lyrics open (old values, ref_layout.tsv *_lyrics):
+     *  - wide ([Classic.Form.TWO_COL]): the cover at the top left at half the window, the whole card under it (user
+     *    item 8: the plateau stays whole and the mirror on), the lyrics on the right above the strip at the right's foot;
+     *  - phone on its side ([Classic.Form.PHONE_SIDE]): the cover stays, the card folds to one row at the cover's foot
+     *    beside the strip, which stays; the lyrics fill the right above them.
      */
-    private fun twoColumn(
-        kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, coverShare: Float, fullHeight: Boolean,
-    ): PlayerLayout {
-        val mid = pane.l + pane.w * coverShare
-        val colL = Box(pane.l, pane.t, mid, pane.b)
-        val colR = Box(mid, pane.t, pane.r, pane.b)
+    private fun twoColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest): PlayerLayout {
         val top = pane.t + win.insets.top
-        val bottom = pane.b - win.insets.bottom
-        val coverBox = if (fullHeight) {
-            // phone on its side: the cover at the full screen height, flush with the middle; the leftover strip at the far
-            // left (user 12-03; the punch hole ignored)
-            val s = minOf(pane.h, colL.w)
-            Box(mid - s, pane.cy - s / 2f, mid, pane.cy + s / 2f)
-        } else {
-            val s = minOf(colL.w, bottom - top)
-            Box.square(colL.cx - s / 2f, (top + bottom) / 2f - s / 2f, s)
-        }
-        val inner = Box(colR.l + COL_MARGIN, top + FLOAT, colR.r - COL_MARGIN, bottom - FLOAT)
-        // queue · Aa · Sing at the top of the lyrics column, the lines under them
-        // the lyrics' text edge is the plateau's text edge, clear of the middle (user 12-05: the preview ran into the
-        // cover's side); the preview shares it (pending bug 1)
-        val textL = inner.l + PlateauRows.PAD
-        val textR = inner.r - PlateauRows.PAD
-        val chipsTop = Box(textL, top + FLOAT, textR, top + FLOAT + CHIPS_H)
-        val lyricsBox = Box(textL, chipsTop.b, textR, bottom - FLOAT)
-        val short = if (win.h < WindowKind.WIDE_MIN_H) 1f else 0f
-        val plateauH = m.full - m.shortCut * short
-        val previewH = minOf(PREVIEW_MAX, (inner.h - plateauH).coerceAtLeast(0f))
-        val blockH = previewH + plateauH
-        val blockT = inner.cy - blockH / 2f
-        val preview = Box(lyricsBox.l, blockT, lyricsBox.r, blockT + previewH)
-        val plateauRight = Box(inner.l, blockT + previewH, inner.r, blockT + blockH)
-        val compactLeft = Box(colL.l + FLOAT, bottom - FLOAT - m.compact, colL.r - FLOAT, bottom - FLOAT)
         val l = p.lyrics
-        val plateau = lerp(plateauRight, compactLeft, l)
-        // lyrics open: the cover shrinks into the room above the compact plateau, so it stays whole (§3.2)
-        val roomB = compactLeft.t - FLOAT
-        val fitS = minOf(colL.w - 2 * FLOAT, roomB - top).coerceAtLeast(0f)
-        val coverLyrics = Box.square(colL.cx - fitS / 2f, (top + roomB) / 2f - fitS / 2f, fitS)
-        val cover = lerp(coverBox, coverLyrics, l)
+        val cover: Box
+        val card: Box
+        val strip: Box
+        val lyricsBox: Box
+        if (r.form == Classic.Form.TWO_COL) {
+            val half = pane.w / 2f
+            val stripB = pane.b - win.insets.bottom - 20f
+            // (under the status bar, never onto the card)
+            val c = Box.square(pane.l, maxOf(pane.t, minOf(top, stripB - r.card.h - half)), half)
+            strip = Box(pane.l + pane.w * 0.5246f, stripB - r.strip.h, pane.r - 16.4f, stripB)
+            card = Box(c.l + 31.2f, stripB - r.card.h, c.r - 8f, stripB)
+            cover = c
+            lyricsBox = Box(pane.l + pane.w * 0.542f + PANEL_IN, top + 4f + CHIPS_H, pane.r - 8f - PANEL_IN, strip.t - 8f)
+        } else {
+            cover = r.cover
+            strip = r.strip
+            card = Box(r.cover.l + 24f, r.strip.t, r.cover.r - 78.5f, r.strip.t + PlateauRows.FOLD_H)
+            lyricsBox = Box(r.cover.r + 36.6f + PANEL_IN, top + 4f + CHIPS_H, pane.r - 16f - PANEL_IN, strip.t - 8f)
+        }
+        val chipsTop = Box(lyricsBox.l, top + 4f, lyricsBox.r, top + 4f + CHIPS_H)
+        val fold = if (r.form == Classic.Form.PHONE_SIDE) l else 0f
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
-            cover = cover, sheet = sheetOf(cover),
-            plateau = plateau, plateauCompact = l, plateauShort = short,
-            preview = preview, lyrics = lyricsBox, lyricsAlpha = l,
+            cover = lerp(r.cover, cover, l), sheet = sheetOf(lerp(r.cover, cover, l)),
+            plateau = lerp(r.card, card, l), plateauCompact = 0f, plateauFold = fold, form = PlateauRows.Form.of(r),
+            preview = r.preview, lyrics = lyricsBox, lyricsAlpha = l,
             chips = chipsTop, chipsAlpha = fadeIn(l),
             // (no sheet on two columns: the queue / info open in the right column)
-            mini = Box(colR.l + FLOAT, top + FLOAT, colR.r - FLOAT, top + FLOAT + m.mini),
-            sheetPanel = Box(colR.l, pane.b, colR.r, pane.b),
+            mini = Box(lyricsBox.l, top + FLOAT, lyricsBox.r, top + FLOAT + m.mini),
+            sheetPanel = Box(lyricsBox.l, pane.b, lyricsBox.r, pane.b),
+            strip = lerp(r.strip, strip, l), stripAlpha = 1f, stripWide = 1f,
+            more = r.more, moreAlpha = 1f,
         )
     }
 
@@ -311,7 +316,7 @@ object Layout {
         val shares = if (panels.size == 1) listOf(0.4f) else listOf(1f / 3f, 2f / 3f)
         val cuts = listOf(pane.l) + shares.map { pane.l + pane.w * it } + pane.r
         val player = Box(cuts[0], pane.t, cuts[1], pane.b)
-        val base = oneColumn(kind, player, win, p.copy(lyrics = 0f), m, shrinkToFit = true, inSplit = false)
+        val base = oneColumn(kind, player, win, p.copy(lyrics = 0f), m, rest(kind, player, win, inSplit = true))
         val boxes = panels.mapIndexed { i, kindOf ->
             kindOf to Box(cuts[i + 1] + PANEL_IN, pane.t + win.insets.top + FLOAT, cuts[i + 2] - PANEL_IN, pane.b - win.insets.bottom - FLOAT)
         }

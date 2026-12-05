@@ -39,6 +39,30 @@ class ClassicTest {
         near("strip", rest.strip, d["view:wideStrip"] ?: d["view:actionPill"]?.let { R(pane.l + Classic.PLATEAU_FLOAT, it.t, pane.r - Classic.PLATEAU_FLOAT, it.t + rest.strip.h) })
         near("more", rest.more.let { Box(it.l + pane.l, it.t, it.r + pane.l, it.b).offset(-pane.l, 0f) }, d["view:more"]?.let { R(it.l, it.t, it.r, it.b) })
         if (preview) near("preview", rest.preview, d["rect:nowLineRect"])
+        // the card's rows (PlateauRows.classic), in the old card's coordinates
+        val card = d.getValue("view:infoCard")
+        val rows = PlateauRows.of(card.r - card.l, 0f, 0f, PlateauRows.Form.of(rest))
+        assertEquals("$shot card height", card.b - card.t, rows.height, 1.2f)
+        fun row(part: PlateauRows.Part, view: String, tol: Float = 1.5f, height: Boolean = true) {
+            val r = d[view] ?: return
+            val b = rows[part].box.offset(card.l, card.t)
+            val ok = abs(b.cx - (r.l + r.r) / 2) <= tol && abs(b.cy - (r.t + r.b) / 2) <= tol && (!height || abs(b.h - (r.b - r.t)) <= tol)
+            assertEquals("$shot $part: Next $b vs old $r", true, ok)
+        }
+        row(PlateauRows.Part.ACTIONS, "view:plus")
+        for ((part, view) in listOf(PlateauRows.Part.SHUFFLE to "view:shuffleBtn", PlateauRows.Part.PREV to "view:prev", PlateauRows.Part.PLAY to "view:play",
+            PlateauRows.Part.NEXT to "view:next", PlateauRows.Part.REPEAT to "view:repeatBtn")) row(part, view)
+        // the times: their left / right edges and middles (their text width differs)
+        for ((part, view) in listOf(PlateauRows.Part.ELAPSED to "view:elapsed", PlateauRows.Part.REMAIN to "view:remain")) {
+            val r = d.getValue(view)
+            val b = rows[part].box.offset(card.l, card.t)
+            val edge = if (part == PlateauRows.Part.ELAPSED) abs(b.l - r.l) else abs(b.r - r.r)
+            assertEquals("$shot $part: Next $b vs old $r", true, edge <= 1.5f && abs(b.cy - (r.t + r.b) / 2) <= 1.5f)
+        }
+        val t = d.getValue("view:title")
+        val tb = rows[PlateauRows.Part.TITLE].box.offset(card.l, card.t)
+        assertEquals("$shot title: Next $tb vs old $t", true, abs(tb.l - t.l) <= 1.5f && abs(tb.t - t.t) <= 1.5f && abs(tb.b - t.b) <= 1.5f)
+        row(PlateauRows.Part.QUALITY, "view:audioBadge", height = false)
         assertEquals(w, pane.r - pane.l + (if (side) w - (pane.r - pane.l) else 0f), 1f)
         assertEquals(h, pane.b - pane.t, 1f)
     }

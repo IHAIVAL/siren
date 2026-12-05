@@ -111,7 +111,7 @@ fun PlayerScreen(
             Box(Modifier.fillMaxSize().background(backdrop(s.palette.corners, s.palette.base)))
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = lay.coverAlpha }) {
                 CoverStage(shown.art, lay.cover.offset(-o.l, -o.t), if (o.t <= 0.5f) win.insets.top else 0f,
-                    phone = kind == WindowKind.PHONE, mirror = 1f - lay.lyricsAlpha)
+                    phone = kind == WindowKind.PHONE, mirror = lay.mirror)
             }
             for (g in lay.ghosts) when (g.part) {
                 Ghost.Part.COVER -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = g.alpha }) {
@@ -177,7 +177,22 @@ fun PlayerScreen(
                 onStartHere = { startHere(); menu = false }, onReset = { s.track?.let { app.lyricOffsets.remove(it.id) }; menu = false })
             if (motion.progress.sheet > 0f) Queue(Modifier.at(lay.sheetPanel), s.upNext.map { it.title to it.artist })
             val line = words?.let { w -> w.lines.getOrNull(w.lineAt(lpos()))?.text }
-            Plateau(s.copy(track = shown.track ?: s.track), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet, lay.plateauShort, label, actions, line)
+            val dark = androidx.compose.foundation.isSystemInDarkTheme()
+            // the strip under the plateau (old actionPill / wideStrip): where it plays from, and the output
+            val shownTrack = shown.track ?: s.track
+            val auto = s.context.kind == com.oneuibook.siren.next.state.ContextKind.AUTOPLAY
+            val from = stringResource(if (auto) R.string.strip_next_autoplay else R.string.strip_playing_from)
+            val outName = label.name.ifEmpty { stringResource(R.string.this_phone) }
+            NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, motion.progress.sheet, shown.art?.cover,
+                if (lay.stripWide >= 0.5f) from else "$from · $outName",
+                if (auto) s.upNext.firstOrNull()?.let { "${it.title} · ${it.artist}" }.orEmpty() else s.context.name.ifEmpty { shownTrack?.album.orEmpty() },
+                if (lay.stripWide >= 0.5f) label.copy(name = outName) else label, dark, { motion.toggleSheet() }, actions::output)
+            Plateau(s.copy(track = shownTrack), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet, lay.form, label, actions, line,
+                dark, lay.formTo, lay.formK, lay.plateauFold)
+            // ⋮ at the player's top right (old placeMoreTop)
+            if (lay.moreAlpha > 0.01f) Box(Modifier.at(lay.more).graphicsLayer { alpha = lay.moreAlpha }.clickable { actions.more() }, contentAlignment = Alignment.Center) {
+                GlyphIcon(Glyph.MORE_V, Color.White, Modifier.size((lay.more.w * 0.5f).dp))
+            }
         }
         lay.handle?.let { h ->
             Handle(Modifier.place(h), win, motion, { SplitShare.resolve(kind, win.w, picked) }) { v -> picked = v; prefs.edit().putFloat(shareKey, v).apply() }

@@ -29,4 +29,6 @@
     <string name="lyrics_offset_reset">싱크 되돌리기</string>
     <string name="state_on">켜짐</string>
     <string name="state_off">꺼짐</string>
+    <string name="strip_playing_from">재생 중</string>
+    <string name="strip_next_autoplay">다음 자동 재생</string>
 </resources>

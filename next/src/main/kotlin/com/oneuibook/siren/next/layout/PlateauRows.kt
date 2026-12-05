@@ -9,13 +9,23 @@ package com.oneuibook.siren.next.layout
  *    small ⏮ ⏯ ⏭ beside it; bar; times), the old phone's block on the plateau's background (user 12-05).
  * An element a form does not show stays in a sensible place there with alpha 0, so it fades where it is.
  *
- * Sizes come from the old plateau (phone portrait, u1 shots 7da2c71): title 22sp in a 34dp row, artist 16.5sp in 26dp,
- * ＋ ♡ ⋮ 40dp at the top right, bar line 108dp down, times 12.5sp at 130dp, buttons 60dp (play 68dp) centred at 194dp.
+ * The full card is the old app's, per layout ([classic]); the compact and raised forms are the rewrite plan's (§3.1).
  */
 object PlateauRows {
     enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, LYRIC }
 
-    data class Item(val box: Box, val alpha: Float)
+    /** [sp]: the text size of a text part (0: none). */
+    data class Item(val box: Box, val alpha: Float, val sp: Float = 0f)
+
+    /**
+     * Which old card the full plateau is ([Classic.Rest]): its layout, its height, the rows cut on a short window on its
+     * side, and the short cover screen's smaller buttons.
+     */
+    data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false) {
+        companion object {
+            fun of(r: Classic.Rest) = Form(r.form, r.card.h, r.cardCut, r.shortCover)
+        }
+    }
 
     /** The rows of one frame, plus how strongly the bar's wave shows (full plateau only, §3.1 "물결 없는 진행바"). */
     data class Rows(val items: Map<Part, Item>, val height: Float, val wave: Float) {
@@ -25,10 +35,6 @@ object PlateauRows {
     const val FULL_H = 236f
     const val COMPACT_H = 150f
     const val MINI_H = 156f
-    /** Short window on its side (two columns, [short] 1): title → bar closes up by 30, bar → buttons by 16 (old values). */
-    const val SHORT_CUT_TITLE = 30f
-    const val SHORT_CUT_BUTTONS = 16f
-    const val SHORT_CUT = SHORT_CUT_TITLE + SHORT_CUT_BUTTONS
 
     /** The compact plateau's visible room above its bar line and under its play glyph (the same, user 12-05). */
     const val COMPACT_PAD = 22f
@@ -51,21 +57,52 @@ object PlateauRows {
     const val LABEL_SP = 12.5f / 20f
     const val LYRIC_SP = 15.3f / 37f
 
-    fun of(w: Float, compact: Float, sheet: Float, short: Float = 0f): Rows {
+    /**
+     * The rows of a plateau [w] wide: the full card [form] (moving to [to] by [k] while the player expands from a split),
+     * then [compact] and [sheet] as above.
+     */
+    fun of(w: Float, compact: Float, sheet: Float, form: Form = Form(), to: Form = form, k: Float = 0f, fold: Float = 0f): Rows {
         val c = compact.coerceIn(0f, 1f)
         val s = sheet.coerceIn(0f, 1f)
-        val a = mix(full(w, short), compactForm(w), c)
+        val f = if (to == form || k <= 0f) classic(w, form) else if (k >= 1f) classic(w, to) else mix(classic(w, form), classic(w, to), k)
+        val a = mix(mix(f, compactForm(w), c), folded(w), fold.coerceIn(0f, 1f))
         return mix(a, mini(w), s)
     }
 
-    fun height(compact: Float, sheet: Float, short: Float = 0f): Float =
-        lerp(lerp(FULL_H - SHORT_CUT * short, COMPACT_H, compact), MINI_H, sheet)
+    /**
+     * The card folded to one row (old two-column lyrics on a phone on its side, ref_phone_side_lyrics): title 16sp and
+     * artist 14sp at the left, the remaining time at the right of the artist's line, ⏯ at the right end; 53.7dp tall.
+     */
+    private fun folded(w: Float): Rows = Builder(w).run {
+        val h = FOLD_H
+        val right = w - 12f - 38f - 8f
+        put(Part.TITLE, Box(11.8f, 4.9f, right - 48f, 28.9f), sp = 16f)
+        put(Part.ARTIST, Box(11.8f, 28.9f, right - 48f, 49.1f), sp = 14f)
+        put(Part.REMAIN, Box(right - 46f, 29.9f, right, 47.9f), sp = 12f)
+        hidden(Part.ELAPSED, Box(11.8f, 29.9f, 64f, 47.9f))
+        hidden(Part.QUALITY, Box(64f, 29.9f, right - 46f, 47.9f))
+        hidden(Part.DEVICE, Box(w / 2, 29.9f, right, 47.9f))
+        hidden(Part.ACTIONS, Box.square(right - 38f, h / 2 - 19f, 38f))
+        bar(h - 2f, 0f)
+        put(Part.PLAY, Box.square(w - 12f - 38f, h / 2 - 19f, 38f))
+        hidden(Part.PREV, Box.square(w - 12f - 38f, h / 2 - 19f, 38f))
+        hidden(Part.NEXT, Box.square(w - 12f - 38f, h / 2 - 19f, 38f))
+        hidden(Part.SHUFFLE, Box.square(11.8f, h / 2 - 19f, 38f))
+        hidden(Part.REPEAT, Box.square(w - 12f - 38f, h / 2 - 19f, 38f))
+        hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
+        rows(h, 0f)
+    }
+
+    const val FOLD_H = 53.7f
+
+    fun height(compact: Float, sheet: Float, form: Form = Form()): Float =
+        lerp(lerp(form.h, COMPACT_H, compact), MINI_H, sheet)
 
     /** A part going away is gone in the first [FADE] of the movement, one coming in shows in the last [FADE]. */
     const val FADE = 0.4f
 
     private fun mix(a: Rows, b: Rows, k: Float): Rows = if (k <= 0f) a else if (k >= 1f) b else Rows(
-        a.items.mapValues { (p, x) -> val y = b[p]; Item(lerp(x.box, y.box, k), fade(x.alpha, y.alpha, k)) },
+        a.items.mapValues { (p, x) -> val y = b[p]; Item(lerp(x.box, y.box, k), fade(x.alpha, y.alpha, k), lerp(x.sp, y.sp, k)) },
         lerp(a.height, b.height, k), lerp(a.wave, b.wave, k),
     )
 
@@ -77,7 +114,7 @@ object PlateauRows {
 
     private class Builder(val w: Float) {
         val m = LinkedHashMap<Part, Item>()
-        fun put(p: Part, b: Box, alpha: Float = 1f) { m[p] = Item(b, alpha) }
+        fun put(p: Part, b: Box, alpha: Float = 1f, sp: Float = defaultSp(p, b)) { m[p] = Item(b, alpha, sp) }
         fun hidden(p: Part, b: Box) = put(p, b, 0f)
 
         /**
@@ -91,13 +128,13 @@ object PlateauRows {
             at(Part.SHUFFLE, 0, side); at(Part.PREV, 1, skip); at(Part.PLAY, 2, play); at(Part.NEXT, 3, skip); at(Part.REPEAT, 4, side)
         }
 
-        fun bar(y: Float, alpha: Float = 1f) = put(Part.BAR, Box(PAD, y - BAR_TOUCH, w - PAD, y + BAR_TOUCH), alpha)
+        fun bar(y: Float, alpha: Float = 1f, l: Float = PAD) = put(Part.BAR, Box(l, y - BAR_TOUCH, w - l, y + BAR_TOUCH), alpha)
 
-        /** ＋ ♡ ⋮ boxes of [size] at the top right, centred at [cy]. */
-        fun actions(cy: Float, size: Float, alpha: Float = 1f) =
-            put(Part.ACTIONS, Box(w - ACTIONS_IN - 3 * size, cy - size / 2, w - ACTIONS_IN, cy + size / 2), alpha)
+        /** ＋ alone (old plateau: ♡ and ⋮ are elsewhere, user 12-02), a [size] box at the top right, centred at [cy]. */
+        fun actions(cy: Float, size: Float, alpha: Float = 1f, right: Float = ACTIONS_IN) =
+            put(Part.ACTIONS, Box(w - right - size, cy - size / 2, w - right, cy + size / 2), alpha)
 
-        fun titleRight(size: Float) = w - ACTIONS_IN - 3 * size - 4f
+        fun titleRight(size: Float) = w - ACTIONS_IN - size - 4f
 
         fun times(cy: Float, alpha: Float, qualityAlpha: Float, quality: Box? = null) {
             val h = 20f
@@ -107,24 +144,94 @@ object PlateauRows {
             put(Part.QUALITY, quality ?: Box(PAD + 64f, t, w - PAD - 64f, t + h), qualityAlpha)
         }
 
+        /** The old card's times: 12sp in 16dp rows [inset] from the sides, the quality badge (22dp) between them (U1 3.3). */
+        fun times(cy: Float, inset: Float, alpha: Float, qualityAlpha: Float) {
+            put(Part.ELAPSED, Box(inset, cy - 8f, inset + 52.2f, cy + 8f), alpha, sp = 12f)
+            put(Part.REMAIN, Box(w - inset - 52.2f, cy - 8f, w - inset, cy + 8f), alpha, sp = 12f)
+            put(Part.QUALITY, Box(inset + 58f, cy - 11f, w - inset - 58f, cy + 11f), qualityAlpha, sp = 12f)
+        }
+
         fun rows(h: Float, wave: Float) = Rows(m, h, wave)
     }
 
-    private fun full(w: Float, short: Float): Rows = Builder(w).run {
-        val cutT = SHORT_CUT_TITLE * short
-        val cutB = SHORT_CUT_BUTTONS * short
-        val right = titleRight(40f)
-        put(Part.TITLE, Box(PAD, 18f, right, 52f))
-        put(Part.ARTIST, Box(PAD, 52f, right, 78f))
-        actions(35f, 40f)
-        val line = 108f - cutT
-        bar(line)
-        times(line + 22f, 1f, 1f)
-        // the output's name comes in where the remaining time was (old mini plate), so it fades in place
-        hidden(Part.DEVICE, Box(w / 2, line + 12f, w - PAD, line + 32f))
-        transport(194f - cutT - cutB, 68f, 60f, 48f)
+    /**
+     * The full card as the old app laid it out (layoutBleed / layoutWide, values from its own layout dump, test resources
+     * ref_layout.tsv; PlateauRowsTest checks them):
+     *  - phone-shaped panes ([Classic.Form.BLEED], [Classic.Form.BLEED_SIDE]): title 24sp 20dp down (11 beside the
+     *    pages), artist 16.5sp, ＋ 48dp at the right; the bar 72dp under the title's top; the times 12sp under it with the
+     *    quality between them; shuffle · ⏮ · ⏯ · ⏭ · repeat (44 · 72 · 88 · 72 · 44, the cover screen 64 / 80, beside the
+     *    pages 72 / 72), ⏮ ⏭ spaced from ⏯ by min(108, a quarter of the pane), never into shuffle / repeat;
+     *  - wide panes ([Classic.Form.TWO_COL], [Classic.Form.PHONE_SIDE], [Classic.Form.V4] at 0.92): title 22sp 18dp down
+     *    (13 on v4), ＋ 38dp, the bar 86dp under the title (76 phone on its side, 72 v4), the buttons 40 · 54 · 66 evenly
+     *    stepped about the middle.
+     */
+    private fun classic(w: Float, f: Form): Rows = Builder(w).run {
+        val k = f.kind
+        if (k == Classic.Form.BLEED || k == Classic.Form.BLEED_SIDE) {
+            val side = k == Classic.Form.BLEED_SIDE
+            val title = if (side) 11f else 20f
+            val plus = 48f
+            val plusCy = title + 16.7f
+            actions(plusCy, plus, right = 8f)
+            val tr = w - 8f - plus - 4.2f
+            put(Part.TITLE, Box(16f, title, tr, title + 33.9f), sp = 24f)
+            put(Part.ARTIST, Box(16f, title + 33.9f, tr, title + 59.8f), sp = 16.5f)
+            val seek = title + 72f
+            bar(seek, l = 16f)
+            times(seek + 35f, 16f, 1f, 1f)
+            hidden(Part.DEVICE, Box(w / 2, seek + 25f, w - 16f, seek + 45f))
+            val ctrl = seek + (if (side) 75f else if (f.cover) 90f else 94f)
+            val W = w + 2f * Layout.FLOAT
+            val play = if (side) 72f else if (f.cover) 80f else 88f
+            val p = if (side) 72f else if (f.cover) 64f else minOf(72f, W / 2f - 131.8f)
+            val sideB = 44.2f
+            val maxGap = W / 2f - p / 2f - 24f - sideB - 8f
+            val minGap = (p + play) / 2f + 8f
+            val gap = maxOf(minGap, minOf(minOf(108f, W / 4f), maxGap))
+            val cx = w / 2f
+            put(Part.SHUFFLE, Box.square(8f, ctrl - sideB / 2, sideB))
+            put(Part.PREV, Box.square(cx - gap - p / 2, ctrl - p / 2, p))
+            put(Part.PLAY, Box.square(cx - play / 2, ctrl - play / 2, play))
+            put(Part.NEXT, Box.square(cx + gap - p / 2, ctrl - p / 2, p))
+            put(Part.REPEAT, Box.square(w - 8f - sideB, ctrl - sideB / 2, sideB))
+            hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
+            return@run rows(f.h, 1f)
+        }
+        val v4 = k == Classic.Form.V4
+        val sc = if (v4) Classic.V4_SCALE else 1f
+        val title = if (v4) 13.4f else 18f
+        val plus = 38f * sc
+        actions(title + (if (v4) 12.9f else 15f), plus, right = 20f + 38f * (1f - sc))
+        val tr = w - 20f - 38f - 11.8f
+        put(Part.TITLE, Box(24f, title, tr, title + 30.1f), sp = 22f * sc)
+        put(Part.ARTIST, Box(24f, title + 32f, tr, title + 56f), sp = 16.5f * sc)
+        val seek = title + (if (v4) 72f else if (k == Classic.Form.PHONE_SIDE) 76f else 86f)
+        bar(seek, l = 24f)
+        times(seek + 22f, 24f, 1f, 1f)
+        hidden(Part.DEVICE, Box(w / 2, seek + 12f, w - 24f, seek + 32f))
+        val ctrl = seek + (if (v4) 68f else 82f - f.cut - (if (k == Classic.Form.PHONE_SIDE) 6f else 0f))
+        val sideB = 40f * sc
+        val prevB = 54.1f * sc
+        val playB = 65.9f * sc
+        val minStep = maxOf(36f, (prevB + playB) / 2f + 2f)
+        val step = minOf(maxOf(84f, minStep), maxOf(minStep, (w - 48f - prevB) / 4f))
+        val cx = w / 2f
+        put(Part.SHUFFLE, Box.square(cx - 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
+        put(Part.PREV, Box.square(cx - step - prevB / 2, ctrl - prevB / 2, prevB))
+        put(Part.PLAY, Box.square(cx - playB / 2, ctrl - playB / 2, playB))
+        put(Part.NEXT, Box.square(cx + step - prevB / 2, ctrl - prevB / 2, prevB))
+        put(Part.REPEAT, Box.square(cx + 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
         hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
-        rows(FULL_H - cutT - cutB, 1f)
+        rows(f.h, 1f)
+    }
+
+    /** A text part's size from its row's height (the compact and raised forms; the full card names its sizes). */
+    private fun defaultSp(p: Part, b: Box): Float = when (p) {
+        Part.TITLE -> b.h * TITLE_SP
+        Part.ARTIST -> b.h * ARTIST_SP
+        Part.ELAPSED, Part.REMAIN, Part.QUALITY, Part.DEVICE -> b.h * LABEL_SP
+        Part.LYRIC -> b.h * LYRIC_SP
+        else -> 0f
     }
 
     /**

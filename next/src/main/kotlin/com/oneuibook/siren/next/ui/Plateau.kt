@@ -96,16 +96,19 @@ fun Plateau(
     box: LBox,
     compact: Float,
     sheet: Float,
-    short: Float,
+    form: PlateauRows.Form,
     output: OutputLabel,
     actions: PlateauActions,
     lyricLine: String? = null,
     dark: Boolean = isSystemInDarkTheme(),
+    formTo: PlateauRows.Form = form,
+    formK: Float = 0f,
+    fold: Float = 0f,
 ) {
     if (box.w <= 1f || box.h <= 1f) return
     // the light theme: the old ink colour for text and buttons, a light face (old Ui.INK, plateauSolid)
     val fg = if (dark) Color.White else Color(INK)
-    val rows = PlateauRows.of(box.w, compact, sheet, short)
+    val rows = PlateauRows.of(box.w, compact, sheet, form, formTo, formK, fold)
     val playing = s.playback.playing
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(playing) {
@@ -114,7 +117,7 @@ fun Plateau(
     }
     val waveK by animateFloatAsState(if (playing) 1f else 0f, tween(260), label = "wave")
     val corners = s.palette.corners.map { animateColorAsState(Color(it), tween(PAL_BLEND_MS), label = "glow").value }
-    val shape = RoundedCornerShape(squircleRadius(box.w, box.h).dp)
+    val shape = RoundedCornerShape(PLATEAU_R.dp)
     val dur = s.track?.durationMs ?: 0L
     var scrub by remember { mutableStateOf<Float?>(null) }
     val pos by remember(s.playback) { derivedStateOf { s.playback.positionAt(now) } }
@@ -128,7 +131,7 @@ fun Plateau(
         Canvas(Modifier.fillMaxSize()) {
             val t = glowClock.at(now, playing)
             glowFace(corners, t, dark)
-            val r = squircleRadius(box.w, box.h).dp.toPx()
+            val r = PLATEAU_R.dp.toPx()
             drawRoundRect(Color(RIM), cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx()),
                 topLeft = Offset(0.5f.dp.toPx(), 0.5f.dp.toPx()), size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()))
         }
@@ -149,12 +152,12 @@ fun Plateau(
             seekBar(frac, rows.wave * waveK * (if (scrub != null) 0f else 1f), now, scrub != null)
         }
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
-        Label(s.track?.title.orEmpty(), rows[Part.TITLE], PlateauRows.TITLE_SP, fg, shadow, bold = true)
-        Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], PlateauRows.ARTIST_SP, fg.copy(alpha = 0.7f), shadow)
+        Label(s.track?.title.orEmpty(), rows[Part.TITLE], fg, shadow, bold = true)
+        Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], fg.copy(alpha = 0.7f), shadow)
         LyricPill(lyricLine.orEmpty(), rows[Part.LYRIC], fg.copy(alpha = 0.9f), dark)
         val small = fg.copy(alpha = 0.6f)
-        Label(time(pos), rows[Part.ELAPSED], PlateauRows.LABEL_SP, small, shadow)
-        Label("-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], PlateauRows.LABEL_SP, small, shadow, align = TextAlign.End)
+        Label(time(pos), rows[Part.ELAPSED], small, shadow)
+        Label("-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], small, shadow, align = TextAlign.End)
         FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f - compact)
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.liked == true, fg, actions)
@@ -180,6 +183,8 @@ fun squircleRadius(w: Float, h: Float): Float {
 
 const val PAL_BLEND_MS = 600
 private const val RIM = 0x5CFFFFFF
+/** The old info card's corner (GlassChip card: 22dp). */
+private const val PLATEAU_R = 22f
 private const val INK = 0xFF1C1C1E
 private const val GLOW_ALPHA = 0.8f
 private const val SOLID_TINT = 0.12f
@@ -311,11 +316,11 @@ private fun density(): Float = androidx.compose.ui.platform.LocalDensity.current
 
 
 @Composable
-private fun Label(text: String, item: PlateauRows.Item, spPerDp: Float, color: Color, shadow: Shadow, bold: Boolean = false, align: TextAlign = TextAlign.Start) {
+private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Shadow, bold: Boolean = false, align: TextAlign = TextAlign.Start) {
     if (item.alpha <= 0.01f || text.isEmpty()) return
     BasicText(
         text, Modifier.place(item.box).graphicsLayer { alpha = item.alpha },
-        style = TextStyle(color = color, fontSize = (item.box.h * spPerDp).sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        style = TextStyle(color = color, fontSize = item.sp.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             shadow = shadow, textAlign = align, lineHeight = item.box.h.sp),
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
@@ -329,7 +334,7 @@ private fun LyricPill(text: String, item: PlateauRows.Item, color: Color, dark: 
     Box(Modifier.place(b).graphicsLayer { alpha = item.alpha }, contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxHeight().background(Color(if (dark) 0x40000000 else 0x30FFFFFF), RoundedCornerShape(squircleRadius(b.w, b.h).dp))
             .padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-            BasicText(text, style = TextStyle(color = color, fontSize = (b.h * PlateauRows.LYRIC_SP).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(text, style = TextStyle(color = color, fontSize = item.sp.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -339,7 +344,7 @@ private fun LyricPill(text: String, item: PlateauRows.Item, color: Color, dark: 
 private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, shadow: Shadow, center: Float) {
     if (item.alpha <= 0.01f || steps.isEmpty()) return
     val measurer = rememberTextMeasurer()
-    val style = TextStyle(color = color, fontSize = (item.box.h * PlateauRows.LABEL_SP).sp, shadow = shadow)
+    val style = TextStyle(color = color, fontSize = item.sp.sp, shadow = shadow)
     Canvas(Modifier.place(item.box).graphicsLayer { alpha = item.alpha }) {
         val fit = steps.firstOrNull { measurer.measure(it, style).size.width <= size.width } ?: steps.last()
         val m = measurer.measure(fit, style, maxLines = 1)
@@ -358,7 +363,7 @@ private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, sha
         .semantics { contentDescription = name }, contentAlignment = Alignment.CenterEnd) {
         val icon = (b.h * 0.8f).dp
         BasicText(name, Modifier.padding(end = icon + 4.dp),
-            style = TextStyle(color = color, fontSize = (b.h * PlateauRows.LABEL_SP).sp, shadow = shadow, textAlign = TextAlign.End),
+            style = TextStyle(color = color, fontSize = item.sp.sp, shadow = shadow, textAlign = TextAlign.End),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         GlyphIcon(o.glyph, color, Modifier.requiredSize(icon))
     }
@@ -369,11 +374,12 @@ private fun Actions(item: PlateauRows.Item, liked: Boolean, fg: Color, a: Platea
     if (item.alpha <= 0.01f) return
     val b = item.box
     val z = b.h
+    // (old plateau: ＋ alone; the box holds as many buttons as fit, ＋ first)
     val list = listOf(
         Triple(Glyph.PLUS, R.string.a11y_add, a::add),
         Triple(if (liked) Glyph.HEART_FILL else Glyph.HEART, R.string.a11y_like, a::like),
         Triple(Glyph.MORE_V, R.string.a11y_more, a::more),
-    )
+    ).take(kotlin.math.round(b.w / z).toInt().coerceIn(1, 3))
     list.forEachIndexed { i, (g, label, f) ->
         Button(PlateauRows.Item(LBox(b.l + i * z, b.t, b.l + (i + 1) * z, b.b), item.alpha), g,
             if (g == Glyph.HEART_FILL) ACCENT else fg, PlateauRows.ACTION_GLYPH, label, f)
