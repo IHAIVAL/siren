@@ -9,3 +9,4 @@
 9	0.0.1	f57bf2b	2026-12-05T02:12:47Z	siren-next-0.0.1-b9-f57bf2b.apk	N4: the raised block as the old phone's (lyric pill, title with a small transport, bar, times with the quality) on the plateau background
 10	0.0.1	bc177f4	2026-12-05T02:18:18Z	siren-next-0.0.1-b10-bc177f4.apk	N5: synced lyrics from LRCLIB, NetEase, QQ Music and Kugou at once, picked by length, word sync, first-line start, source order; kept on disk
 11	0.0.1	7b58b1c	2026-12-05T02:43:16Z	siren-next-0.0.1-b11-7b58b1c.apk	N5: one lyrics renderer for the page and the preview (sung line fills, others dimmed, spring chain at 0.9, break dots, preview never cut)
+12	0.0.1	6112f4b	2026-12-05T02:54:13Z	siren-next-0.0.1-b12-6112f4b.apk	N5: lyrics looked up for the current and next song, Sing toggle on the shown song only; dev player shows the preview and the page
