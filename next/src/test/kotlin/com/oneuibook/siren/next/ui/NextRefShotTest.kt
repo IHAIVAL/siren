@@ -73,19 +73,37 @@ class NextRefShotTest {
         return app
     }
 
-    private data class State(val name: String, val open: Float, val lyrics: Float = 0f, val sheet: Float = 0f, val expand: Float = 0f)
+    private data class State(val name: String, val open: Float, val lyrics: Float = 0f, val sheet: Float = 0f, val expand: Float = 0f,
+        val then: (PlayerMotion) -> Unit = {})
 
-    private fun device(name: String, split: Boolean) {
+    private fun device(name: String, split: Boolean, panes: Boolean = false) {
         assumeTrue(coverFile.exists())
         val app = prepare()
         val states = listOf(State("home", 0f), State("player", 1f), State("lyrics", 1f, lyrics = 1f), State("queue", 1f, sheet = 1f)) +
-            (if (split) listOf(State("full", 1f, expand = 1f), State("full_lyrics", 1f, lyrics = 1f, expand = 1f)) else emptyList())
+            (if (split) listOf(State("full", 1f, expand = 1f), State("full_lyrics", 1f, lyrics = 1f, expand = 1f)) else emptyList()) +
+            // (the tablet's full window: a second pane beside the first, as the old test asks for them)
+            (if (panes) listOf(
+                State("panes_lyrics_queue", 1f, lyrics = 1f, expand = 1f) { it.toggleSheet() },
+                State("panes_lyrics_info", 1f, lyrics = 1f, expand = 1f) { it.openInfo() },
+                State("panes_queue", 1f, sheet = 1f, expand = 1f),
+                State("panes_queue_info", 1f, sheet = 1f, expand = 1f) { it.openInfo() },
+            ) else emptyList())
         for (st in states) {
             val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-            val m = PlayerMotion(CoroutineScope(Dispatchers.Unconfined), open = st.open > 0f)
-            runBlocking { m.open.snapTo(st.open); m.lyrics.snapTo(st.lyrics); m.sheet.snapTo(st.sheet); m.expand.snapTo(st.expand) }
-            act.setContent { AppShell(app, m) }
+            var motion: PlayerMotion? = null
+            act.setContent {
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                val m = androidx.compose.runtime.remember {
+                    PlayerMotion(scope, open = st.open > 0f).also { m ->
+                        runBlocking { m.open.snapTo(st.open); m.lyrics.snapTo(st.lyrics); m.sheet.snapTo(st.sheet); m.expand.snapTo(st.expand) }
+                        motion = m
+                    }
+                }
+                AppShell(app, m)
+            }
             Frames.run(800)
+            st.then(motion!!)
+            Frames.run(1200)
             val dm = act.resources.displayMetrics
             val bmp = Bitmap.createBitmap(dm.widthPixels, dm.heightPixels, Bitmap.Config.ARGB_8888)
             act.window.decorView.draw(Canvas(bmp))
@@ -105,5 +123,5 @@ class NextRefShotTest {
     @Config(sdk = [35], qualifiers = "w704dp-h933dp-420dpi") @Test fun wideFoldInner() = device("wide_fold_inner", false)
     @Config(sdk = [35], qualifiers = "w933dp-h704dp-420dpi") @Test fun wideFoldInnerSide() = device("wide_fold_inner_side", true)
     @Config(sdk = [35], qualifiers = "w876dp-h1400dp-xhdpi") @Test fun tablet() = device("tablet", false)
-    @Config(sdk = [35], qualifiers = "w1400dp-h876dp-xhdpi") @Test fun tabletSide() = device("tablet_side", true)
+    @Config(sdk = [35], qualifiers = "w1400dp-h876dp-xhdpi") @Test fun tabletSide() = device("tablet_side", true, panes = true)
 }

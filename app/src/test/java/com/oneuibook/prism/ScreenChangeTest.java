@@ -11501,6 +11501,18 @@ public class ScreenChangeTest {
                         a.np.expand(); idle(1500);
                         shot(a, n + "full"); dumpLayout(a, n + "full");
                         showPane(a); shot(a, n + "full_lyrics"); dumpLayout(a, n + "full_lyrics");
+                        if (a.np.tabletFullWindow()) {
+                            // (the tablet's full window: a second pane beside the first, then the second alone)
+                            ((View) field(a.np, "queueBtn")).performClick(); idle(1500);
+                            shot(a, n + "panes_lyrics_queue"); dumpLayout(a, n + "panes_lyrics_queue");
+                            a.np.showWideInfo(true); idle(1500);
+                            shot(a, n + "panes_lyrics_info"); dumpLayout(a, n + "panes_lyrics_info");
+                            ((View) field(a.np, "queueBtn")).performClick(); idle(1500);
+                            ((View) field(a.np, "lyricsBtn")).performClick(); idle(1500);
+                            shot(a, n + "panes_queue"); dumpLayout(a, n + "panes_queue");
+                            a.np.showWideInfo(true); idle(1500);
+                            shot(a, n + "panes_queue_info"); dumpLayout(a, n + "panes_queue_info");
+                        }
                     }
                 } catch (Throwable e) {
                     System.out.println("REF " + d[0] + " stopped: " + e);
