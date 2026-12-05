@@ -19,3 +19,4 @@
 22	0.0.1	658245d	2026-12-05T05:55:19Z	siren-next-0.0.1-b22-658245d.apk	N8: player placed by the old layout (Classic): window kinds, card rows, strip, more, two-column lyrics
 23	0.0.1	be08601	2026-12-05T06:21:58Z	siren-next-0.0.1-b23-be08601.apk	N8: ask /me/player just after the shown song's end, at most every 90 s (none while in-app plays)
 25	0.0.2	23823bb	2026-12-05T06:24:36Z	siren-next-0.0.2-b25-23823bb.apk	N8: tablet row shows the music bar in the right half (old Dock tablet row)
+26	0.0.3	3683e53	2026-12-05T07:18:21Z	siren-next-0.0.3-b26-3683e53.apk	N8: bottom bar takes touches only on its own band at the foot (b25: all page taps and scrolls were dead)
