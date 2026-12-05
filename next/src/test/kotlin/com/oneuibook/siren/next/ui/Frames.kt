@@ -15,5 +15,11 @@ object Frames {
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
     }
 
-    fun run(ms: Long = 400) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    fun run(ms: Long = 400) {
+        // state written outside a composition (a test's snapTo) reaches the recomposer only once applied
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        val looper = shadowOf(Looper.getMainLooper())
+        looper.idle()
+        repeat((ms / 16).toInt()) { looper.idleFor(Duration.ofMillis(16)) }
+    }
 }

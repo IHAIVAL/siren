@@ -6,7 +6,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.oneuibook.siren.next.SirenApp
@@ -16,6 +15,8 @@ import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.Playback
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -53,16 +54,14 @@ class PlayerShotTest {
                 output = OutputDevice("tv", "Living room TV", OutputDevice.Kind.CONNECT))
         }
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        var motion: PlayerMotion? = null
+        // the progress is set before the first composition (a write from the test thread later is not seen)
+        val m = PlayerMotion(CoroutineScope(Dispatchers.Unconfined), open = true)
+        runBlocking { m.lyrics.snapTo(lyrics); m.expand.snapTo(expand) }
         act.setContent {
-            val scope = rememberCoroutineScope()
-            val m = motion ?: PlayerMotion(scope, open = true).also { motion = it }
             PlayerScreen(app, WindowSpec(wDp, hDp, Insets(top = 24f, bottom = 24f)), m, host, none) { mod ->
                 Box(mod.background(Color(0xFF181818)))
             }
         }
-        Frames.run()
-        runBlocking { motion!!.lyrics.snapTo(lyrics); motion!!.expand.snapTo(expand) }
         Frames.run()
         val d = act.resources.displayMetrics.density
         val bmp = Bitmap.createBitmap((wDp * d).toInt(), (hDp * d).toInt(), Bitmap.Config.ARGB_8888)
