@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -58,6 +60,7 @@ fun DevShell(app: SirenApp, loggedIn: Boolean, error: String?, onLogin: () -> Un
             error?.let { BasicText(stringResource(R.string.dev_login_failed, it), style = text.copy(color = Color(0xFFFF8080))) }
             return@Column
         }
+        CoverPreview(app)
         val t = s.track
         BasicText(t?.title ?: stringResource(R.string.dev_nothing), style = text.copy(fontSize = 22.sp))
         if (t != null) {
@@ -85,5 +88,24 @@ fun DevShell(app: SirenApp, loggedIn: Boolean, error: String?, onLogin: () -> Un
 private fun Chip(label: String, onClick: () -> Unit) {
     Box(Modifier.background(Color(0xFF2A2A2A), RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp)) {
         BasicText(label, style = TextStyle(color = Color.White, fontSize = 15.sp))
+    }
+}
+
+/** N3 check: the shown song's cover and four-side mirror, laid out by the layout function for a phone-wide box. */
+@Composable
+private fun CoverPreview(app: SirenApp) {
+    val s by app.store.state.collectAsState()
+    val ready by app.art.ready.collectAsState()
+    var shown by remember { mutableStateOf(com.oneuibook.siren.next.art.ShownTrack.Shown(null, null)) }
+    var since by remember { mutableLongStateOf(0L) }
+    var lastId by remember { mutableStateOf<com.oneuibook.siren.next.state.TrackId?>(null) }
+    val now = android.os.SystemClock.elapsedRealtime()
+    if (s.track?.id != lastId) { lastId = s.track?.id; since = now }
+    shown = com.oneuibook.siren.next.art.ShownTrack.pick(s.track, shown, ready, since, now)
+    val w = 300f
+    val win = com.oneuibook.siren.next.layout.WindowSpec(w, w * 1.3f)
+    val lay = com.oneuibook.siren.next.layout.Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f))
+    Box(Modifier.size(w.dp, (w * 1.3f).dp).clipToBounds()) {
+        com.oneuibook.siren.next.ui.CoverSheet(shown.art, lay.cover, lay.sheet)
     }
 }

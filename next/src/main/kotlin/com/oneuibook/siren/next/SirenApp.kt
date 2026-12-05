@@ -10,6 +10,7 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.playback.AudioFocus
 import com.oneuibook.siren.next.playback.PlaybackService
 import com.oneuibook.siren.next.playback.PlayerControls
@@ -26,6 +27,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 
@@ -40,6 +42,8 @@ class SirenApp : Application() {
     lateinit var spotify: SpotifyPlayback
         private set
     lateinit var sessionPlayer: StorePlayer
+        private set
+    lateinit var art: TrackArtStore
         private set
 
     val main = Handler(Looper.getMainLooper())
@@ -76,12 +80,20 @@ class SirenApp : Application() {
         sessionPlayer = StorePlayer({ store.value }, controls)
         focus = AudioFocus(this, pause = { if (store.value.playback.playing) spotify.toggle() },
             resume = { if (!store.value.playback.playing) spotify.toggle() }, level = SpotifyWebDevice::setLevel)
+        art = TrackArtStore(cacheDir, Executors.newSingleThreadExecutor())
         scope.launch {
             var was: PlayerState? = null
             store.state.collect { s ->
                 sessionPlayer.changed()
                 gate(was, s)
+                art.follow(s)
                 was = s
+            }
+        }
+        // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
+        scope.launch {
+            combine(store.state, art.ready) { s, ready -> s.track?.let { t -> ready[t.id]?.palette } }.collect { p ->
+                if (p != null && p != store.value.palette) store.update { it.copy(palette = p) }
             }
         }
     }
