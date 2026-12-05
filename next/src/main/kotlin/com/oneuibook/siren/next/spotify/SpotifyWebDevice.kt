@@ -1,0 +1,307 @@
+package com.oneuibook.siren.next.spotify
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Context
+import android.content.MutableContextWrapper
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import java.io.File
+import java.io.FileInputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+
+/**
+ * Siren Next as a Spotify Connect device: Spotify's official Web Playback SDK in a hidden WebView (Premium, scope
+ * "streaming"). The sound is played by this app, so the Spotify app need not be installed or open. Same design as the old
+ * SpotifyWeb: the page outlives activities (closing from Recents does not stop the song), the browser's own media session
+ * is switched off (the app's Media3 session is the only one), the SDK script is kept on disk for a quick cold start, and
+ * song changes fade over ~110 ms so they do not click.
+ *
+ * It only reports ([Listener]) and obeys; what the player shows is decided by the playback controller.
+ */
+object SpotifyWebDevice {
+    interface Listener {
+        fun onReady(deviceId: String) {}
+        fun onNotReady(deviceId: String) {}
+        fun onState(state: SdkState) {}
+        fun onError(kind: String, message: String) {}
+    }
+
+    /** The Connect name's prefix while Siren Next sits beside Siren (N14 makes it "Siren" again). */
+    const val NAME_PREFIX = "Siren Next"
+    private const val SDK_URL = "https://sdk.scdn.co/spotify-player.js"
+    private const val SDK_TTL_MS = 24L * 60 * 60 * 1000
+    private const val SWITCH_FADE_MS = 110
+    private const val SWITCH_FADE_IN_MS = 180
+
+    private val main = Handler(Looper.getMainLooper())
+    private val io = Executors.newSingleThreadExecutor()
+    private var web: WebView? = null
+    private var ctx: MutableContextWrapper? = null
+    @Volatile private var nonce: String = WebPlaybackGuard.newNonce()
+    private var activated = false
+    private var fadeInPending = false
+    private var fadeSeq = 0
+    private var fadeFromId = ""
+
+    var deviceId: String? = null
+        private set
+    var failed = false
+        private set
+    var lastError: String? = null
+        private set
+    var listener: Listener? = null
+    /** Gives the page a valid access token (called on a WebView thread). */
+    var tokenSource: () -> String = { "" }
+
+    val running: Boolean get() = web != null
+    val ready: Boolean get() = deviceId != null
+
+    /** Starts the device inside [activity] (or moves the running one there). Main thread. */
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    fun start(activity: Activity) {
+        if (web != null && failed) stop()
+        web?.let { attach(activity, it); return }
+        failed = false
+        lastError = null
+        val sdk = File(activity.cacheDir, "spotify_sdk.js")
+        if (!sdk.isFile || System.currentTimeMillis() - sdk.lastModified() > SDK_TTL_MS) refreshSdk(sdk)
+        nonce = WebPlaybackGuard.newNonce()
+        val c = MutableContextWrapper(activity).also { ctx = it }
+        val w = WebView(c)
+        w.settings.apply {
+            allowFileAccess = false
+            allowContentAccess = false
+            @Suppress("DEPRECATION") allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION") allowUniversalAccessFromFileURLs = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+        }
+        w.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean =
+                !WebPlaybackGuard.allowNavigation(req.isForMainFrame, req.url)
+
+            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
+                if (req.url?.toString() == SDK_URL && sdk.isFile && sdk.length() > 1024) {
+                    return runCatching { WebResourceResponse("application/javascript", "utf-8", FileInputStream(sdk)) }.getOrNull()
+                }
+                return super.shouldInterceptRequest(view, req)
+            }
+        }
+        w.webChromeClient = object : WebChromeClient() {
+            // the SDK plays through Widevine (EME) in its sdk.scdn.co frame: that and nothing else, from Spotify's hosts only
+            override fun onPermissionRequest(r: PermissionRequest) {
+                val ok = r.resources.filter { it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID }
+                if (!WebPlaybackGuard.trustedOrigin(r.origin) || ok.isEmpty()) r.deny() else r.grant(ok.toTypedArray())
+            }
+        }
+        w.addJavascriptInterface(Bridge(), "Siren")
+        w.alpha = 0f
+        web = w
+        attach(activity, w)
+        w.loadDataWithBaseURL(WebPlaybackGuard.BASE_URL, html(deviceName(activity)), "text/html", "utf-8", null)
+    }
+
+    /** The activity goes away: the page keeps playing on the application context. */
+    fun detach(activity: Activity) {
+        val w = web ?: return
+        if (ctx?.baseContext === activity) ctx?.baseContext = activity.applicationContext
+        (w.parent as? ViewGroup)?.takeIf { it.context === activity }?.removeView(w)
+    }
+
+    fun stop() {
+        val w = web ?: return
+        w.evaluateJavascript("window.sirenPlayer && window.sirenPlayer.disconnect()", null)
+        (w.parent as? ViewGroup)?.removeView(w)
+        w.destroy()
+        web = null
+        ctx = null
+        deviceId = null
+        activated = false
+    }
+
+    private fun attach(activity: Activity, w: WebView) {
+        ctx?.baseContext = activity
+        (w.parent as? ViewGroup)?.removeView(w)
+        // 1 px and invisible, but in a window so the page keeps running
+        activity.findViewById<ViewGroup>(android.R.id.content).addView(w, 0, FrameLayout.LayoutParams(1, 1))
+    }
+
+    private fun js(s: String) { web?.evaluateJavascript(s, null) }
+
+    fun togglePlay() = js("window.sirenPlayer && window.sirenPlayer.togglePlay()")
+    /** Play / pause with a fade of [fadeMs] (0: the SDK's own toggle). */
+    fun togglePlay(wasPlaying: Boolean, fadeMs: Int) {
+        if (fadeMs <= 0) { togglePlay(); return }
+        fadeInPending = false
+        js("window.sirenSoft && window.sirenSoft($wasPlaying, $fadeMs)")
+    }
+    fun next() = js("window.sirenPlayer && window.sirenPlayer.nextTrack()")
+    fun previous() = js("window.sirenPlayer && window.sirenPlayer.previousTrack()")
+    fun seek(ms: Long) = js("window.sirenPlayer && window.sirenPlayer.seek(${ms.coerceAtLeast(0)})")
+    /** The app's own level over the fades (0..1): audio-focus ducking, the sleep timer's fade-out. */
+    fun setLevel(k: Float) = js("window.sirenSetMul && window.sirenSetMul(${k.coerceIn(0f, 1f)})")
+
+    /** Browsers allow sound only after a gesture: once per page (every time made a tick at each new song). */
+    fun activate() {
+        if (activated || web == null) return
+        activated = true
+        js("window.sirenPlayer && window.sirenPlayer.activateElement()")
+    }
+
+    /**
+     * Starts another song without a click: when this device is playing, fade out over [SWITCH_FADE_MS], [send] the
+     * request, and fade in once the new song's state arrives (or after 900 ms).
+     */
+    fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) {
+        if (web == null || !ready || !playingHere) {
+            if (ready) js("window.sirenRestoreVol && window.sirenRestoreVol()")
+            fadeInPending = false
+            send()
+            return
+        }
+        val seq = ++fadeSeq
+        fadeFromId = currentId
+        fadeInPending = true
+        js("window.sirenFade && window.sirenFade(0, $SWITCH_FADE_MS, 'out')")
+        send()
+        main.postDelayed({ if (seq == fadeSeq) fadeIn() }, 900)
+    }
+
+    private fun fadeIn() {
+        if (!fadeInPending) return
+        fadeInPending = false
+        js("window.sirenFade && window.sirenFade(1, $SWITCH_FADE_IN_MS, 'in')")
+    }
+
+    private fun refreshSdk(f: File) = io.execute {
+        runCatching {
+            val c = URL(SDK_URL).openConnection() as HttpURLConnection
+            c.connectTimeout = 10000
+            c.readTimeout = 15000
+            if (c.responseCode == 200) {
+                val tmp = File(f.parentFile, "spotify_sdk.js.tmp")
+                c.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }
+                if (tmp.length() > 1024) tmp.renameTo(f) else tmp.delete()
+            }
+        }
+    }
+
+    private fun deviceName(c: Context): String {
+        val label = runCatching { Settings.Global.getString(c.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
+            ?: android.os.Build.MODEL
+        return WebPlaybackGuard.deviceName(label, NAME_PREFIX)
+    }
+
+    private fun html(name: String) = PAGE.replace("__NAME__", WebPlaybackGuard.jsSafe(name)).replace("__NONCE__", nonce)
+
+    private class Bridge {
+        private fun ok(n: String?) = WebPlaybackGuard.nonceMatches(nonce, n)
+
+        @JavascriptInterface fun token(n: String?): String = if (!ok(n)) "" else runCatching { tokenSource() }.getOrDefault("")
+
+        @JavascriptInterface fun onReady(n: String?, id: String) {
+            if (!ok(n)) return
+            main.post { deviceId = id; activate(); listener?.onReady(id) }
+        }
+
+        @JavascriptInterface fun onNotReady(n: String?, id: String) {
+            if (!ok(n)) return
+            main.post { if (id == deviceId) deviceId = null; listener?.onNotReady(id) }
+        }
+
+        @JavascriptInterface fun onError(n: String?, kind: String, message: String) {
+            if (!ok(n)) return
+            main.post {
+                lastError = "$kind: $message"
+                if (kind == "initialization_error" || kind == "account_error" || kind == "authentication_error") failed = true
+                listener?.onError(kind, message)
+            }
+        }
+
+        @JavascriptInterface fun onState(n: String?, json: String) {
+            if (!ok(n)) return
+            val s = SdkState.parse(json) ?: return
+            main.post {
+                // the new song runs (another id, or the same one from the top): the level back up
+                if (fadeInPending && !s.paused && (s.trackId != fadeFromId || s.positionMs < 2000)) main.postDelayed({ fadeIn() }, 40)
+                listener?.onState(s)
+            }
+        }
+
+        @JavascriptInterface fun faded(n: String?, tag: String?) { ok(n) }
+    }
+
+    private val PAGE = """<!DOCTYPE html><html><head><meta charset='utf-8'>
+<script>try{Object.defineProperty(navigator,'mediaSession',{configurable:true,get:function(){return {metadata:null,playbackState:'none',setActionHandler:function(){},setPositionState:function(){}};}});}catch(e){}</script>
+<link rel='preconnect' href='https://apresolve.spotify.com' crossorigin>
+<link rel='preconnect' href='https://api.spotify.com' crossorigin>
+<link rel='preconnect' href='https://dealer.spotify.com' crossorigin>
+<link rel='preconnect' href='https://spclient.wg.spotify.com' crossorigin>
+<script>
+(function(){ var __N = '__NONCE__';
+window.onSpotifyWebPlaybackSDKReady = function() {
+  var player = new Spotify.Player({ name: '__NAME__', volume: 1.0, enableMediaSession: false,
+    getOAuthToken: function(cb) { cb(Siren.token(__N)); } });
+  window.sirenPlayer = player;
+  player.addListener('ready', function(e) { Siren.onReady(__N, e.device_id); });
+  player.addListener('not_ready', function(e) { Siren.onNotReady(__N, e.device_id); });
+  ['initialization_error','authentication_error','account_error','playback_error'].forEach(function(n) {
+    player.addListener(n, function(e) { Siren.onError(__N, n, '' + e.message); });
+  });
+  player.addListener('player_state_changed', function(s) {
+    if (!s) return;
+    var t = s.track_window && s.track_window.current_track, al = t && t.album;
+    Siren.onState(__N, JSON.stringify({
+      paused: !!s.paused, position: s.position || 0, duration: s.duration || (t && t.duration_ms) || 0,
+      shuffle: !!s.shuffle, repeat_mode: s.repeat_mode || 0, context_uri: (s.context && s.context.uri) || '',
+      id: (t && t.id) || '', uri: (t && t.uri) || '', name: (t && t.name) || '',
+      album_name: (al && al.name) || '', album_uri: (al && al.uri) || '',
+      images: (al && al.images) ? al.images.map(function(im){ return {url: im.url || '', width: im.width || 0}; }) : [],
+      artists: (t && t.artists) ? t.artists.map(function(a){ return {name: a.name || '', uri: a.uri || ''}; }) : []
+    }));
+  });
+  player.connect();
+};
+window.sirenVol = 1; window.sirenMul = 1;
+window.sirenApply = function() { var p = window.sirenPlayer; if (!p) return; try { p.setVolume(Math.max(0.0001, window.sirenVol * window.sirenMul)); } catch (e) {} };
+window.sirenSetMul = function(m) { window.sirenMul = m; window.sirenApply(); };
+window.sirenRestoreVol = function() { window.sirenFadeId = (window.sirenFadeId || 0) + 1; if (window.sirenVol < 0.99) { window.sirenVol = 1; window.sirenApply(); } };
+window.sirenFade = function(to, ms, tag) {
+  var p = window.sirenPlayer; if (!p) { Siren.faded(__N, tag); return; }
+  var from = window.sirenVol, t0 = performance.now(); window.sirenFadeId = (window.sirenFadeId || 0) + 1; var id = window.sirenFadeId;
+  (function step() {
+    if (id !== window.sirenFadeId) return;
+    var k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k);
+    window.sirenVol = from + (to - from) * e;
+    try { p.setVolume(Math.max(0.0001, window.sirenVol * window.sirenMul)); } catch (e2) {}
+    if (k < 1) { setTimeout(step, 16); return; }
+    if (tag === 'pause') { Promise.resolve(p.pause()).then(function() { if (id === window.sirenFadeId) { window.sirenVol = 1; window.sirenApply(); } }); }
+    Siren.faded(__N, tag);
+  })();
+};
+window.sirenSoft = function(wasPlaying, ms) {
+  var p = window.sirenPlayer; if (!p) return;
+  if (wasPlaying) { window.sirenFade(0, ms, 'pause'); return; }
+  window.sirenFadeId = (window.sirenFadeId || 0) + 1; window.sirenVol = 0; window.sirenApply();
+  Promise.resolve(p.resume()).then(function() { window.sirenFade(1, ms, 'in'); });
+};
+})();
+</script><script src='$SDK_URL'></script></head><body></body></html>"""
+}
