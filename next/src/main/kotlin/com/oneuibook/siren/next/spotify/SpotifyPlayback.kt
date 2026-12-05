@@ -309,12 +309,14 @@ class SpotifyPlayback(
         command("PUT", withDevice("/me/player/shuffle?state=$on"))
     }
 
-    fun cycleRepeat() {
+    /** Off → all → one → off; the mode it went to. */
+    fun cycleRepeat(): RepeatMode {
         val next = when (wantedRepeat) { RepeatMode.OFF -> RepeatMode.ALL; RepeatMode.ALL -> RepeatMode.ONE; RepeatMode.ONE -> RepeatMode.OFF }
         prefs.edit().putString("repeat", SpotifyMapping.repeatName(next)).apply()
         repeatFixes = 0
         optimistic { it.copy(repeat = next) }
         sendRepeat(next)
+        return next
     }
 
     private fun sendRepeat(r: RepeatMode) = command("PUT", withDevice("/me/player/repeat?state=${SpotifyMapping.repeatName(r)}"))

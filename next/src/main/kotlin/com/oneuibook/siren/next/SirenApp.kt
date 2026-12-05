@@ -114,7 +114,7 @@ class SirenApp : Application() {
             override fun previous() = spotify.previous()
             override fun seek(ms: Long) = spotify.seek(ms)
             override fun toggleShuffle() = spotify.toggleShuffle()
-            override fun cycleRepeat() = spotify.cycleRepeat()
+            override fun cycleRepeat() { spotify.cycleRepeat() }
         }
         sessionPlayer = StorePlayer({ store.value }, controls)
         art = if (ci) TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), com.oneuibook.siren.next.ci.CiSpotify::image)

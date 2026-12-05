@@ -11,6 +11,9 @@
     <string name="a11y_previous">이전 곡</string>
     <string name="a11y_shuffle">셔플</string>
     <string name="a11y_repeat">반복</string>
+    <string name="repeat_off">반복 안 함</string>
+    <string name="repeat_all">전체 반복</string>
+    <string name="repeat_one">한 곡 반복</string>
     <string name="a11y_like">좋아요</string>
     <string name="a11y_add">플레이리스트에 추가</string>
     <string name="a11y_more">더보기</string>

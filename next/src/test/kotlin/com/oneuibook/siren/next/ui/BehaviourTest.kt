@@ -503,6 +503,20 @@ abstract class BehaviourRig {
         val play = textAt(app.getString(if (was) com.oneuibook.siren.next.R.string.a11y_pause else com.oneuibook.siren.next.R.string.a11y_play))
         if (play == null) check("P5", "⏯ 버튼", false, "button not found")
         else { f.sent.clear(); tap(play.first, play.second); check("P5", "⏯ 누르면 일시정지/재생", app.store.value.playback.playing != was, f.sent.joinToString().take(100)) }
+        // P9 (Ally QA 12-06): repeat names the mode it went to in a short toast, as old repeatBtn did (Next showed none)
+        textAt(app.getString(com.oneuibook.siren.next.R.string.a11y_repeat))?.let { rp ->
+            val before = app.store.value.repeat
+            org.robolectric.shadows.ShadowToast.reset()
+            tap(rp.first, rp.second)
+            val to = app.store.value.repeat
+            val want = app.getString(when (to) {
+                com.oneuibook.siren.next.state.RepeatMode.ONE -> com.oneuibook.siren.next.R.string.repeat_one
+                com.oneuibook.siren.next.state.RepeatMode.ALL -> com.oneuibook.siren.next.R.string.repeat_all
+                else -> com.oneuibook.siren.next.R.string.repeat_off
+            })
+            check("P9", "반복 버튼을 누르면 바뀐 모드를 토스트로 알림", to != before && org.robolectric.shadows.ShadowToast.getTextOfLatestToast() == want,
+                "before=$before to=$to toast=${org.robolectric.shadows.ShadowToast.getTextOfLatestToast()}")
+        } ?: check("P9", "반복 버튼", false, "button not found")
         val pv = lay().preview
         if (pv.h > 1f) {
             // L2 (b27, user "가사 누를때 뒤에 이상한거 뭔데": the cover jumped and the preview stayed behind the lyrics):

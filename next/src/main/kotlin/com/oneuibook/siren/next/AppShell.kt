@@ -126,7 +126,15 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                 override fun previous() = app.spotify.previous()
                 override fun seek(ms: Long) = app.spotify.seek(ms)
                 override fun shuffle() = app.spotify.toggleShuffle()
-                override fun repeat() = app.spotify.cycleRepeat()
+                // (old repeatBtn: a short toast names the mode it went to. Ally QA 12-06: Next showed none)
+                override fun repeat() {
+                    val to = app.spotify.cycleRepeat()
+                    android.widget.Toast.makeText(activity, when (to) {
+                        com.oneuibook.siren.next.state.RepeatMode.ONE -> R.string.repeat_one
+                        com.oneuibook.siren.next.state.RepeatMode.ALL -> R.string.repeat_all
+                        else -> R.string.repeat_off
+                    }, android.widget.Toast.LENGTH_SHORT).show()
+                }
                 override fun like() {
                     val t = app.store.value.track ?: return
                     if (t.id.source != Source.SPOTIFY) return
