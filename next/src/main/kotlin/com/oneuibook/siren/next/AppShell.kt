@@ -48,9 +48,10 @@ import com.oneuibook.siren.next.ui.PlayerScreen
  * song sheets (＋ ⋮) over both.
  */
 @Composable
-fun AppShell(app: SirenApp) {
+fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val scope = rememberCoroutineScope()
-    val motion = remember { PlayerMotion(scope) }
+    // (a test hands its own, already in the state it pictures)
+    val motion = given ?: remember { PlayerMotion(scope) }
     var picker by remember { mutableStateOf(false) }
     val activity = LocalContext.current as Activity
     val d = LocalDensity.current

@@ -11397,4 +11397,65 @@ public class ScreenChangeTest {
             } finally { c.pause().stop().destroy(); }
         }
     }
+
+    /**
+     * Siren Next reference (12-05): the old app on every device window the new app is checked on, in the same states
+     * (browse with the music bar, player, lyrics, queue, and on splits the full window with and without lyrics), with
+     * one real cover from -Dref.cover. Pictures only: ref_<device>_<state>.png. Skipped without the cover.
+     */
+    @Test public void nextReferenceShots() throws Exception {
+        String cover = System.getProperty("ref.cover", "/tmp/refcover.png");
+        org.junit.Assume.assumeTrue(new java.io.File(cover).exists());
+        // (Compose parts that read the time every frame never idle with instant vsyncs: frames only as the clock moves)
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+        android.graphics.Bitmap art = android.graphics.BitmapFactory.decodeFile(cover);
+        String[][] devices = {
+                {"phone", "w411dp-h891dp-420dpi"}, {"phone_side", "w891dp-h411dp-420dpi"},
+                {"fold_ultra_cover", "w369dp-h905dp-420dpi"}, {"fold_ultra_cover_side", "w905dp-h369dp-420dpi"},
+                {"fold_ultra_inner", "w707dp-h823dp-420dpi"}, {"fold_ultra_inner_side", "w823dp-h707dp-420dpi"},
+                {"wide_fold_cover", "w475dp-h751dp-420dpi"}, {"wide_fold_cover_side", "w751dp-h475dp-420dpi"},
+                {"wide_fold_inner", "w704dp-h933dp-420dpi"}, {"wide_fold_inner_side", "w933dp-h704dp-420dpi"},
+                {"tablet", "w876dp-h1400dp-xhdpi"}, {"tablet_side", "w1400dp-h876dp-xhdpi"},
+        };
+        String only = System.getProperty("ref.only", "");
+        for (String[] d : devices) {
+            if (!only.isEmpty() && !only.contains(d[0])) continue;
+            ActivityController<MainActivity> c = launch(d[1]);
+            MainActivity a = c.get();
+            String n = "ref_" + d[0] + "_";
+            try {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                Player.Track t = LocalMusic.songs.get(0);
+                t.name = "HEAVENLY JUMPSTYLE"; t.artist = "TWXNY, Sxilwix, INNXCENCE";
+                seedBitmap(t, art);
+                cacheLyrics(t.id, lyricsOf(true, "Don't let go", "Second line of the song that is long enough to wrap onto two lines",
+                        "Third line", "Fourth line", "Fifth line", "Sixth line"));
+                playTrack(t, 6000);
+                idle(1200);
+                shot(a, n + "home");
+                try {
+                    if (a.tabletUi()) a.np.openSide(); else a.np.open();
+                    idle(1500);
+                    shot(a, n + "player");
+                    showPane(a); shot(a, n + "lyrics");
+                    centred(a); idle(600);
+                    java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                    sp.setAccessible(true);
+                    sp.invoke(a.np, 2); idle(1200); shot(a, n + "queue");
+                    sp.invoke(a.np, 0); idle(1200);
+                    if (a.np.isSide()) {
+                        a.np.expand(); idle(1500);
+                        shot(a, n + "full");
+                        showPane(a); shot(a, n + "full_lyrics");
+                    }
+                } catch (Throwable e) {
+                    System.out.println("REF " + d[0] + " stopped: " + e);
+                }
+            } finally {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+                c.pause().stop().destroy();
+            }
+        }
+    }
 }
