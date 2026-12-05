@@ -32,6 +32,8 @@ class SpotifyPlaybackTest {
         override var ready = false
         override var deviceId: String? = null
         override var failed = false
+        override var running = true
+        override var lastError: String? = null
         val calls = mutableListOf<String>()
         override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) { calls += "toggle" }
         override fun next() { calls += "next" }
@@ -147,6 +149,42 @@ class SpotifyPlaybackTest {
         dev.ready = true; dev.deviceId = "PHONE"
         runTimers(clock + 500)
         assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player/play?device_id=PHONE") && it.contains("\"position\":1") })
+    }
+
+    @Test fun aPickedSongPlaysOnThisPhoneNotTheLastReportedDevice() {
+        // b27 (user "재생은 시바 아직도 안되네"): Spotify still named the Spotify app (closed) as its device; the play went
+        // there, was taken, and nothing sounded. The old Player.play always named the in-app device.
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.applyApi(org.json.JSONObject(player("T1", "SPAPP", "Galaxy", playing = false)), clock)
+        sent.clear()
+        pb.playUris(listOf("spotify:track:A"), 0)
+        val play = sent.first { it.startsWith("PUT /me/player/play") }
+        assertTrue(play, play.startsWith("PUT /me/player/play?device_id=PHONE"))
+        assertTrue("then ⏯ drives the in-app device", pb.inAppActive)
+    }
+
+    @Test fun aPlayThatNeverSoundsSaysWhy() {
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        dev.ready = true; dev.deviceId = "PHONE"; dev.lastError = "playback_error: no EME"
+        pb.playUris(listOf("spotify:track:A"), 0)
+        runTimers(clock + SpotifyPlayback.SOUND_WAIT_MS + 10)
+        assertEquals(listOf(SpotifyPlayback.NO_SOUND), problems.map { it.code })
+        assertTrue(problems[0].detail.contains("EME"))
+        // when it does sound, nothing is said
+        problems.clear()
+        pb.playUris(listOf("spotify:track:B"), 0)
+        clock += 300
+        pb.onSdkState(SdkState(false, 300, 200000, false, 0, "", "B", "spotify:track:B", "S", "Al", "", listOf("A"), emptyList(), emptyList()))
+        runTimers(clock + SpotifyPlayback.SOUND_WAIT_MS + 10)
+        assertTrue(problems.toString(), problems.isEmpty())
+    }
+
+    @Test fun noPageNoWait() {
+        // the in-app device could not start (no "streaming" sign-in): the play goes out at once, to Spotify's active device
+        dev.running = false
+        pb.playUris(listOf("spotify:track:A"), 0)
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player/play {") })
     }
 
     @Test fun refusedContextFallsBackToTheTrackList() {

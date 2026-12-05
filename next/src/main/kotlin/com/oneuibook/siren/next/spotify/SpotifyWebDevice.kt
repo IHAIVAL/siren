@@ -62,20 +62,22 @@ object SpotifyWebDevice : InAppDevice {
         private set
     override var failed = false
         private set
-    var lastError: String? = null
+    override var lastError: String? = null
         private set
     var listener: Listener? = null
     /** Starts the device in the current window (the activity sets it; it may refuse, e.g. without scope "streaming"). */
     var starter: (() -> Unit)? = null
 
     override fun wake() {
-        main.post { if (web == null || failed) starter?.invoke() }
+        // at once on the main thread, so the play that follows knows whether a page is coming (old Player.play)
+        val r = Runnable { if (web == null || failed) starter?.invoke() }
+        if (Looper.myLooper() == Looper.getMainLooper()) r.run() else main.post(r)
     }
 
     /** Gives the page a valid access token (called on a WebView thread). */
     var tokenSource: () -> String = { "" }
 
-    val running: Boolean get() = web != null
+    override val running: Boolean get() = web != null
     override val ready: Boolean get() = deviceId != null
 
     /** Starts the device inside [activity] (or moves the running one there). Main thread. */
@@ -269,8 +271,8 @@ window.onSpotifyWebPlaybackSDKReady = function() {
   window.sirenPlayer = player;
   player.addListener('ready', function(e) { Siren.onReady(__N, e.device_id); });
   player.addListener('not_ready', function(e) { Siren.onNotReady(__N, e.device_id); });
-  ['initialization_error','authentication_error','account_error','playback_error'].forEach(function(n) {
-    player.addListener(n, function(e) { Siren.onError(__N, n, '' + e.message); });
+  ['initialization_error','authentication_error','account_error','playback_error','autoplay_failed'].forEach(function(n) {
+    player.addListener(n, function(e) { Siren.onError(__N, n, '' + ((e && e.message) || '')); });
   });
   player.addListener('player_state_changed', function(s) {
     if (!s) return;

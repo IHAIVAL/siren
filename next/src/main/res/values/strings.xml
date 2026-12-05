@@ -36,5 +36,7 @@
     <string name="play_failed_device">Couldn\'t find a device to play on</string>
     <string name="play_failed_code">Play request failed (%1$s)</string>
     <string name="play_device_error">Player on this phone: %1$s</string>
+    <string name="play_no_sound">Spotify took the song but this phone\'s player didn\'t start (%1$s)</string>
+    <string name="play_no_sound_unknown">no reason given</string>
     <string name="relogin_streaming">To play inside the app, tap Reconnect in Settings › Account.</string>
 </resources>

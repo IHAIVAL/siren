@@ -36,5 +36,7 @@
     <string name="play_failed_device">재생할 기기를 찾지 못했어요</string>
     <string name="play_failed_code">재생 요청 실패 (%1$s)</string>
     <string name="play_device_error">이 휴대폰 재생기 오류: %1$s</string>
+    <string name="play_no_sound">Spotify는 곡을 받았는데 이 휴대폰 재생기가 시작하지 않았어요 (%1$s)</string>
+    <string name="play_no_sound_unknown">이유 없음</string>
     <string name="relogin_streaming">앱 안에서 바로 재생하려면 설정 › 계정에서 \'다시 연결\'을 눌러 주세요.</string>
 </resources>

@@ -93,6 +93,7 @@ class SirenApp : Application() {
         spotify.onProblem = { p ->
             say(when (p.code) {
                 0 -> getString(R.string.play_failed_device)
+                SpotifyPlayback.NO_SOUND -> getString(R.string.play_no_sound, p.detail.ifBlank { getString(R.string.play_no_sound_unknown) })
                 else -> getString(R.string.play_failed_code, listOf(p.code.toString(), p.detail).filter { it.isNotBlank() }.joinToString(" "))
             })
         }
@@ -105,7 +106,8 @@ class SirenApp : Application() {
             override fun cycleRepeat() = spotify.cycleRepeat()
         }
         sessionPlayer = StorePlayer({ store.value }, controls)
-        focus = AudioFocus(this, pause = { if (store.value.playback.playing) spotify.toggle() },
+        // (old PlaybackGuard.ownsSound: only the in-app device's sound is paused for another app; a session elsewhere is not ours)
+        focus = AudioFocus(this, pause = { if (store.value.playback.playing && spotify.inAppActive) spotify.toggle() },
             resume = { if (!store.value.playback.playing) spotify.toggle() }, level = SpotifyWebDevice::setLevel)
         art = TrackArtStore(cacheDir, Executors.newSingleThreadExecutor())
         routes = LocalRoutes(this)

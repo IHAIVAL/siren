@@ -20,6 +20,10 @@ interface InAppDevice {
     fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit)
     /** The user wants sound: start the device if it is not running or has failed (old Player.play did this). */
     fun wake() {}
+    /** The device's page exists (it may not be ready yet); false when it could not be started at all. */
+    val running: Boolean get() = true
+    /** The device's last error, for the note when a play made no sound. */
+    val lastError: String? get() = null
 }
 
 /**
@@ -50,6 +54,10 @@ class SpotifyPlayback(
         const val REFRESH_MIN_MS = 4000L
         const val SKIP_GUARD_MS = 4000L
         const val READY_WAIT_MS = 8000L
+        /** A play sent to the in-app device that has not started sounding by then is reported. */
+        const val SOUND_WAIT_MS = 6000L
+        /** [Problem.code]: Spotify took the play, the in-app device never started. */
+        const val NO_SOUND = -2
         /**
          * `/me/player` while a song plays elsewhere and the app is on screen: just after the shown song should end (the
          * next one is known at once), never more than 90 s apart (b19 review, user "API로 재생 확인이면 소모량"); every
@@ -80,6 +88,9 @@ class SpotifyPlayback(
     private var skipUntil = 0L
     private var repeatFixTrack: String? = null
     private var repeatFixes = 0
+    /** When the in-app device last said it plays; and which play the "no sound" check belongs to. */
+    @Volatile private var soundAt = Long.MIN_VALUE / 2
+    @Volatile private var playSeq = 0
     /** Fade on play / pause (ms; the setting comes with N10). */
     var pauseFadeMs = 0
 
@@ -151,6 +162,7 @@ class SpotifyPlayback(
     /** A state from the in-app device. */
     fun onSdkState(s: SdkState) {
         val mine = device.deviceId ?: return
+        if (!s.paused) soundAt = clock()
         if (reportedDevice != null && reportedDevice!!.id != mine) return
         if (repeatOneNet(s)) return
         merge(SpotifyMapping.fromSdk(s, mine, inAppName))
@@ -317,36 +329,56 @@ class SpotifyPlayback(
     private fun uriBody(uris: List<String>, index: Int) = JSONObject().put("uris", JSONArray(uris))
         .put("offset", JSONObject().put("position", index.coerceIn(0, (uris.size - 1).coerceAtLeast(0)))).toString()
 
+    /**
+     * A song the user picked plays on this phone, as the old Player.play: the in-app device is woken, waited for (up to
+     * 8 s) and named; only when it cannot come up does the request go out with no device (Spotify's active one). b27
+     * (user "재생은 시바 아직도 안되네"): the play went to the device Spotify last reported (often the Spotify app, no longer
+     * running), Spotify said yes, nothing sounded, and the next answer put the play button back with no word why.
+     */
     private fun startPlay(body: String, fallback: String?) {
         lastUserSkip = clock()
+        val seq = ++playSeq
         device.wake()
         val st = store.value
+        val wasHere = inAppActive && st.playback.playing
         optimistic { it.copy(playback = it.playback.copy(playing = true, positionMs = 0, reportedAtMs = clock())) }
-        val send = {
+        val send = { id: String? ->
             io {
-                val path = withDevice("/me/player/play")
-                try {
-                    api.call("PUT", path, body)
+                val path = if (id == null) "/me/player/play" else withDevice("/me/player/play", id)
+                val ok = try {
+                    api.call("PUT", path, body); true
                 } catch (e: ApiError) {
                     when {
-                        e.code == 404 -> recoverNoDevice("PUT", "/me/player/play", body)?.let(::failedPlay)
+                        e.code == 404 -> recoverNoDevice("PUT", "/me/player/play", body)?.let(::failedPlay) == null
                         fallback != null && e.code != 401 && e.code != 429 -> runCatching { api.call("PUT", path, fallback) }
-                            .onFailure { f -> failedPlay(Problem((f as? ApiError)?.code ?: e.code, (f as? ApiError)?.reason ?: e.reason)) }
-                        else -> failedPlay(Problem(e.code, e.reason))
+                            .onFailure { f -> failedPlay(Problem((f as? ApiError)?.code ?: e.code, (f as? ApiError)?.reason ?: e.reason)) }.isSuccess
+                        else -> { failedPlay(Problem(e.code, e.reason)); false }
                     }
                 }
-                catch (e: Exception) { failedPlay(Problem(-1, e.javaClass.simpleName)) }
+                catch (e: Exception) { failedPlay(Problem(-1, e.javaClass.simpleName)); false }
+                if (ok && id != null && id == device.deviceId) checkSound(seq, clock())
             }
         }
-        if (targetDeviceId() == null) { whenReady(send); return }
-        if (inAppActive) device.switchTrack(st.playback.playing, st.track?.id?.local.orEmpty()) { send() } else send()
+        whenReady {
+            if (seq != playSeq) return@whenReady
+            val here = device.deviceId?.takeIf { device.ready }
+            if (here == null) { send(null); return@whenReady }
+            reportedDevice = Device(here, inAppName, "Smartphone", active = true)
+            device.switchTrack(wasHere, st.track?.id?.local.orEmpty()) { send(here) }
+        }
+    }
+
+    /** Spotify took a play for the in-app device: it must say it plays within [SOUND_WAIT_MS], else the user is told. */
+    private fun checkSound(seq: Int, sentAt: Long) = later(SOUND_WAIT_MS) {
+        if (seq != playSeq || soundAt >= sentAt || !store.value.playback.playing) return@later
+        failedPlay(Problem(NO_SOUND, device.lastError.orEmpty()))
     }
 
     /** Runs [r] once the in-app device is there (up to 8 s). */
     private fun whenReady(r: () -> Unit) {
-        if (device.ready || device.failed) { r(); return }
+        if (device.ready || device.failed || !device.running) { r(); return }
         val until = clock() + READY_WAIT_MS
-        fun check() { if (device.ready || clock() >= until) r() else later(250) { check() } }
+        fun check() { if (device.ready || device.failed || !device.running || clock() >= until) r() else later(250) { check() } }
         later(250) { check() }
     }
 
