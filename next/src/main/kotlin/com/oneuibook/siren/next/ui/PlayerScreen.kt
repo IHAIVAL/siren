@@ -245,7 +245,10 @@ fun PlayerScreen(
                 dark, lay.formTo, lay.formK, lay.plateauFold)
             // ⋮ at the player's top right (old placeMoreTop)
             if (lay.moreAlpha > 0.01f) Box(Modifier.at(lay.more).ciMark("more").graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
-                GlyphIcon(Glyph.MORE_V, Color.White, Modifier.size((lay.more.w * 0.5f).dp))
+                // (old applyInk: in the light theme ⋮ takes the plateau's dark ink with the card, white again as the
+                // card goes for the lyrics; diff item 7)
+                val k = if (dark) 0f else (1f - lay.lyricsAlpha).coerceIn(0f, 1f)
+                GlyphIcon(Glyph.MORE_V, androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF1C1C1E), k), Modifier.size((lay.more.w * 0.5f).dp))
             }
         }
         lay.handle?.let { h ->
