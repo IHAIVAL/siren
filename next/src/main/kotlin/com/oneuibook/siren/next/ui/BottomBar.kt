@@ -10,6 +10,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -189,10 +193,13 @@ fun BottomBar(
     val dur = s.playback.durationMs
     val measurer = rememberTextMeasurer()
 
-    Box(modifier.fillMaxSize()
-        .pointerInput(g, slots, playing) {
+    // (b25, user "홈 스크롤이 안됨": the touches are taken only on the bar's band at the foot, never over the pages above it)
+    val band = minOf(g.pill.t, g.mini?.t ?: g.pill.t, g.foldTab?.t ?: g.pill.t)
+    val touch = Modifier.offset(0.dp, band.dp).fillMaxWidth().height((heightDp - band).coerceAtLeast(0f).dp)
+    val touchIn = touch
+        .pointerInput(g, slots, playing, band) {
             detectTapGestures { o ->
-                val x = o.x / density; val y = o.y / density
+                val x = o.x / density; val y = o.y / density + band
                 val mini = g.mini
                 val ft = g.foldTab
                 when {
@@ -209,12 +216,12 @@ fun BottomBar(
                 }
             }
         }
-        .pointerInput(g, playing) {
+        .pointerInput(g, playing, band) {
             var start = Offset.Zero
             var total = Offset.Zero
             detectDragGestures(onDragStart = { start = it; total = Offset.Zero }, onDragEnd = {
                 val mini = g.mini ?: return@detectDragGestures
-                val sx = start.x / density; val sy = start.y / density
+                val sx = start.x / density; val sy = start.y / density + band
                 if (sx !in mini.l..mini.r || sy !in mini.t..mini.b) return@detectDragGestures
                 val dx = total.x / density; val dy = total.y / density
                 when {
@@ -222,7 +229,8 @@ fun BottomBar(
                     dy < -24f -> onOpenPlayer()
                 }
             }) { _, d -> total += d }
-        }) {
+        }
+    Box(modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             val dp = density
             fun cardR(b: LBox) = minOf(b.h / 2f, Dock.CARD_R) * dp
@@ -307,6 +315,7 @@ fun BottomBar(
                 }
             }
         }
+        Box(touchIn)
     }
 }
 
