@@ -29,12 +29,21 @@ import java.io.File
  * take at the bottom. [accent]: Settings' accent colour.
  */
 @Composable
-fun BrowseHost(m: BrowseModel, a: BrowseActions, modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(), accent: Color? = null) {
+fun BrowseHost(
+    m: BrowseModel,
+    a: BrowseActions,
+    modifier: Modifier = Modifier,
+    padding: PaddingValues = PaddingValues(),
+    accent: Color? = null,
+    /** The playing cover's colours (main, second, vivid) for the page wash; empty: none. */
+    cover: List<Int> = emptyList(),
+) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { if (Images.dir == null) Images.dir = File(ctx.cacheDir, "browse_img") }
     val dark = isSystemInDarkTheme()
     val look = if (accent != null) Look(dark, accent) else Look(dark)
     val holder = rememberSaveableStateHolder()
+    val wash = rememberWash(if (m.prefs.getBoolean(AlbumWash.PREF, true)) cover else emptyList(), dark)
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
     CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu) {
         val stack = m.stack()
@@ -59,14 +68,16 @@ fun BrowseHost(m: BrowseModel, a: BrowseActions, modifier: Modifier = Modifier, 
                 }
             }, label = "pages") { (tab, depth) ->
                 val route = m.stack(tab).getOrNull(depth - 1)
-                holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") {
+                // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
+                val washed = tab == Tab.EXPLORE || (tab == Tab.HOME && route == null)
+                holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) wash else null) {
                     if (route == null) when (tab) {
                         Tab.HOME -> HomePage(m, a, padding, m.refresh)
                         Tab.EXPLORE -> ExplorePage(m, a, padding, m.refresh)
                         Tab.LIBRARY -> LibraryPage(m, a, padding, m.refresh)
                         Tab.SEARCH -> SearchPage(m, a, padding)
                     } else Page(m, a, route, padding)
-                }
+                } }
             }
             ItemSheets(m, a)
         }

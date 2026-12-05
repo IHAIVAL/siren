@@ -106,4 +106,7 @@
     <string name="create">Create</string>
     <string name="cancel">Cancel</string>
     <string name="pl_created">Playlist created</string>
+    <string name="ptr_pull">Pull to refresh</string>
+    <string name="ptr_release">Release to refresh</string>
+    <string name="ptr_refreshing">Refreshing…</string>
 </resources>

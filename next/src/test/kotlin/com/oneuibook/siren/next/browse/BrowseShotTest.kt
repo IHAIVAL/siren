@@ -54,13 +54,13 @@ class BrowseShotTest {
     @Test fun pages() {
         val m = f.model
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        act.setContent { BrowseHost(m, actions, Modifier.fillMaxSize(), PaddingValues(top = 32.dp, bottom = 80.dp)) }
+        act.setContent { BrowseHost(m, actions, Modifier.fillMaxSize(), PaddingValues(top = 32.dp, bottom = 80.dp), cover = listOf(0xFFD03A4A.toInt(), 0xFF3050C0.toInt())) }
         val al = Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/al_t1")().body))).first()
         val ar = Items.of(JSONArray().put(JSONObject(f.answers.getValue("/artists/a1")().body))).first()
         val pages = listOf<Triple<String, Float, BrowseModel.() -> Unit>>(
-            Triple("home", 0.12f) {},
-            Triple("explore", 0.12f) { select(Tab.EXPLORE) },
             Triple("library", 0.08f) { select(Tab.LIBRARY) },
+            Triple("home", 0.12f) { select(Tab.HOME) },
+            Triple("explore", 0.12f) { select(Tab.EXPLORE) },
             Triple("search", 0.12f) { select(Tab.SEARCH) },
             Triple("album", 0.08f) { select(Tab.HOME); open(Route.Detail(al)) },
             Triple("artist", 0.2f) { back(); open(Route.Artist(ar)) },
@@ -76,7 +76,7 @@ class BrowseShotTest {
         assertTrue("pages with too little drawn: $missing", missing.isEmpty())
     }
 
-    private fun settle() = repeat(40) { Thread.sleep(15); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS) }
+    private fun settle() = repeat(80) { Thread.sleep(15); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS) }
 
     private fun capture(v: View, name: String): Bitmap {
         val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)

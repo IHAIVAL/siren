@@ -1,6 +1,23 @@
 package com.oneuibook.siren.next.browse
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Velocity
+import com.oneuibook.siren.next.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,6 +70,8 @@ fun PageFrame(
     state: LazyListState = rememberLazyListState(),
     /** The list starts at the very top, behind the bar (the artist page's photo). */
     fullBleed: Boolean = false,
+    /** Pull down at the top to load again (old Page.onPullRefresh: home). */
+    onRefresh: (() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val look = LocalLook.current
@@ -69,8 +88,12 @@ fun PageFrame(
         if (state.firstVisibleItemIndex > 0) 1f
         else ((state.firstVisibleItemScrollOffset - if (fullBleed) with(dens) { 280.dp.toPx() } else 0f) / with(dens) { 20.dp.toPx() }).coerceIn(0f, 1f)
     } }
-    Box(Modifier.fillMaxSize().background(look.bg)) {
-        LazyColumn(Modifier.fillMaxSize(), state = state,
+    val pull = remember { Pull() }
+    val scope = rememberCoroutineScope()
+    val pullConn = remember(onRefresh) { onRefresh?.let { pull.connection(dens.density, scope, it) } }
+    Box(Modifier.fillMaxSize().background(look.bg).albumWash(LocalWash.current, look.dark)) {
+        LazyColumn(Modifier.fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
+            .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
             contentPadding = PaddingValues(top = if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp, bottom = padding.calculateBottomPadding() + 24.dp)) {
             if (root) item(key = "bigTitle") {
                 Box(Modifier.fillMaxWidth().height(46.dp).padding(start = 24.dp, end = 84.dp), contentAlignment = Alignment.CenterStart) {
@@ -91,6 +114,62 @@ fun PageFrame(
             }
             if (avatar != null) Box(Modifier.padding(end = 16.dp)) { avatar() }
         }
+        if (onRefresh != null) PullBadge(pull, top)
+    }
+}
+
+/**
+ * Pull to refresh (old Page.Scroll): past 14dp of pull at the top the list follows at 0.55 of the finger (at most 104dp)
+ * and a badge comes down; let go past 56dp and the page loads again while the list rests 36dp down for a moment.
+ */
+private class Pull {
+    var raw = 0f
+    val shown = Animatable(0f)
+    var refreshing by mutableStateOf(false)
+
+    fun connection(density: Float, scope: CoroutineScope, onRefresh: () -> Unit) = object : NestedScrollConnection {
+        fun dist() = minOf(104f * density, maxOf(0f, (raw - 14f * density) * 0.55f))
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (raw <= 0f || available.y >= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+            val used = maxOf(available.y, -raw)
+            raw += used
+            scope.launch { shown.snapTo(dist()) }
+            return Offset(0f, used)
+        }
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (available.y <= 0f || source != NestedScrollSource.UserInput || refreshing) return Offset.Zero
+            raw += available.y
+            scope.launch { shown.snapTo(dist()) }
+            return Offset(0f, available.y)
+        }
+        override suspend fun onPreFling(available: Velocity): Velocity {
+            if (raw <= 0f) return Velocity.Zero
+            val go = dist() >= 56f * density
+            raw = 0f
+            if (go) {
+                refreshing = true
+                onRefresh()
+                shown.animateTo(36f * density, tween(180))
+                kotlinx.coroutines.delay(550)
+                refreshing = false
+            }
+            shown.animateTo(0f, tween(240))
+            return available
+        }
+    }
+}
+
+@Composable
+private fun PullBadge(p: Pull, top: Dp) {
+    val look = LocalLook.current
+    val dens = LocalDensity.current.density
+    val frac = (p.shown.value / (56f * dens)).coerceIn(0f, 1f)
+    if (frac <= 0.05f && !p.refreshing) return
+    val text = stringResource(when { p.refreshing -> R.string.ptr_refreshing; frac >= 1f -> R.string.ptr_release; else -> R.string.ptr_pull })
+    Box(Modifier.fillMaxWidth().padding(top = top + 56.dp), contentAlignment = Alignment.TopCenter) {
+        BasicText(text, Modifier.graphicsLayer { alpha = if (p.refreshing) 1f else frac; translationY = p.shown.value * 0.45f - 12f * dens * (1f - frac) }
+            .background(look.card, CircleShape).border(0.8.dp, look.accent.copy(alpha = 0.35f), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp),
+            style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
     }
 }
 

@@ -106,4 +106,7 @@
     <string name="create">作成</string>
     <string name="cancel">キャンセル</string>
     <string name="pl_created">プレイリストを作成しました</string>
+    <string name="ptr_pull">引っ張って更新</string>
+    <string name="ptr_release">離して更新</string>
+    <string name="ptr_refreshing">更新中…</string>
 </resources>

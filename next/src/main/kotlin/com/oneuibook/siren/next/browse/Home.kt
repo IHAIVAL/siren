@@ -172,7 +172,7 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
     val profile by m.profile.collectAsState()
     val liked by m.liked.ids.collectAsState()
     LaunchedEffect(Unit) { m.loadProfile() }
-    PageFrame(stringResource(R.string.tab_home), padding, avatar = { Avatar(profile, m.source) { m.accountOpen = true } }) {
+    PageFrame(stringResource(R.string.tab_home), padding, avatar = { Avatar(profile, m.source) { m.accountOpen = true } }, onRefresh = m::pullRefresh) {
         if (!m.loggedIn()) {
             item { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login) }
             return@PageFrame

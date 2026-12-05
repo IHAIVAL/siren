@@ -75,6 +75,15 @@ class BrowseModel(
     var tab by mutableStateOf(Tab.HOME)
     /** Bumped by pull to refresh: the pages load again from Spotify. */
     var refresh by mutableStateOf(0)
+
+    /**
+     * Pull to refresh: what was kept is dropped and the pages load again; while Spotify asks the app to wait the kept
+     * answers stay (a reload would only fail, old HomePage.onPullRefresh).
+     */
+    fun pullRefresh() = io.execute {
+        if (spotify.browseWaitMs() <= 0L) spotify.forget("/")
+        refresh++
+    }
     private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
     fun stack(t: Tab = tab): List<Route> = stacks.getValue(t)
     fun open(r: Route) { stacks.getValue(tab) += r }

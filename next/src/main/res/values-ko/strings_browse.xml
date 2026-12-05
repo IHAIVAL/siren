@@ -106,4 +106,7 @@
     <string name="create">만들기</string>
     <string name="cancel">취소</string>
     <string name="pl_created">플레이리스트를 만들었어요</string>
+    <string name="ptr_pull">당겨서 새로고침</string>
+    <string name="ptr_release">놓으면 새로고침</string>
+    <string name="ptr_refreshing">새로고침 중…</string>
 </resources>

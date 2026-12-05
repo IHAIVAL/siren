@@ -1,0 +1,102 @@
+package com.oneuibook.siren.next.browse
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import kotlin.math.hypot
+import kotlin.math.pow
+
+/**
+ * The page wash in the playing cover's colours behind Home and Explore and the pages opened from Explore (old AlbumTint;
+ * user 12-01/12-02: "그라데이션 전체 화면으로 적용", "삼성뮤직 원본만큼 과감하게"). Fixed to the screen, not scrolled: the main
+ * colour cast over all of it, then three wide glows (main from the top left, second from the bottom right, the most vivid
+ * from the right side), each gone exactly at its radius. Light theme lifts them to pastels, dark theme deepens them, so the
+ * page's text reads. Settings > Appearance can switch it off ([PREF]).
+ */
+object AlbumWash {
+    const val PREF = "explore_album_wash"
+    const val ALPHA_DARK = 0.85f
+    const val ALPHA_LIGHT = 0.90f
+    const val BASE_DARK = 0.55f
+    const val BASE_LIGHT = 0.50f
+    const val FADE_MS = 1200
+    const val MIN_LUM_LIGHT = 0.55
+    const val MAX_LUM_DARK = 0.08
+    private const val STOPS = 8
+
+    /** A cover colour as the page wash: its hue, clear but not loud; a grey stays grey. */
+    fun page(col: Int, dark: Boolean): Int {
+        val h = FloatArray(3)
+        android.graphics.Color.colorToHSV(col, h)
+        val grey = h[1] < 0.12f
+        if (!dark) {
+            if (!grey) h[1] = (h[1] * 1.1f).coerceIn(0.38f, 0.62f)
+            h[2] = 0.97f
+            var v = android.graphics.Color.HSVToColor(h)
+            while (lum(v) < MIN_LUM_LIGHT && h[1] > 0.05f) { h[1] -= 0.03f; v = android.graphics.Color.HSVToColor(h) }
+            return v
+        }
+        if (!grey) h[1] = h[1].coerceIn(0.55f, 0.85f)
+        h[2] = 0.60f
+        var v = android.graphics.Color.HSVToColor(h)
+        while (lum(v) > MAX_LUM_DARK && h[2] > 0.05f) { h[2] -= 0.02f; v = android.graphics.Color.HSVToColor(h) }
+        return v
+    }
+
+    fun lum(c: Int): Double {
+        fun ch(v: Int): Double { val x = v / 255.0; return if (x <= 0.03928) x / 12.92 else ((x + 0.055) / 1.055).pow(2.4) }
+        return 0.2126 * ch(c shr 16 and 255) + 0.7152 * ch(c shr 8 and 255) + 0.0722 * ch(c and 255)
+    }
+
+    /** Three wash colours from the cover's (main, second, vivid); two given: the third is their blend; none: no wash. */
+    fun three(cols: List<Int>, dark: Boolean): List<Color> {
+        if (cols.isEmpty()) return List(3) { Color.Transparent }
+        val a = cols[0]; val b = cols.getOrElse(1) { a }
+        val c = cols.getOrElse(2) { mix(a, b) }
+        return listOf(a, b, c).map { Color(page(it, dark)) }
+    }
+
+    private fun mix(a: Int, b: Int): Int {
+        fun ch(s: Int) = (((a shr s) and 255) + ((b shr s) and 255)) / 2 shl s
+        return ch(24) or ch(16) or ch(8) or ch(0)
+    }
+
+    /** (1 − t²)² from the middle to nothing at the radius: no slope at the edge, no ring. */
+    internal fun glow(color: Color, a: Float, center: Offset, r: Float): Brush {
+        val stops = Array(STOPS + 1) { i ->
+            val u = i / STOPS.toFloat(); val q = 1f - u * u
+            u to color.copy(alpha = color.alpha * a * q * q)
+        }
+        return Brush.radialGradient(*stops, center = center, radius = maxOf(1f, r))
+    }
+}
+
+/** The wash colours for the pages under it (null: no wash on these pages). */
+val LocalWash = staticCompositionLocalOf<List<Color>?> { null }
+
+/** [cols] crossfaded over [AlbumWash.FADE_MS] when the song changes. */
+@Composable
+fun rememberWash(cols: List<Int>, dark: Boolean): List<Color> {
+    val target = AlbumWash.three(cols, dark)
+    val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    return target.mapIndexed { i, c -> animateColorAsState(c, tween(AlbumWash.FADE_MS, easing = ease), label = "wash$i").value }
+}
+
+fun Modifier.albumWash(cols: List<Color>?, dark: Boolean): Modifier = if (cols == null || cols.all { it.alpha == 0f }) this else drawBehind {
+    val w = size.width; val h = size.height
+    val first = cols.firstOrNull { it.alpha > 0f } ?: return@drawBehind
+    drawRect(first.copy(alpha = (if (dark) AlbumWash.BASE_DARK else AlbumWash.BASE_LIGHT) * first.alpha))
+    val diag = hypot(w, h)
+    val a = if (dark) AlbumWash.ALPHA_DARK else AlbumWash.ALPHA_LIGHT
+    drawRect(AlbumWash.glow(cols[0], a, Offset(w * 0.10f, 0f), diag * 0.95f))
+    drawRect(AlbumWash.glow(cols[1], a, Offset(w * 0.95f, h), diag * 0.90f))
+    drawRect(AlbumWash.glow(cols[2], a * 0.75f, Offset(w, h * 0.42f), diag * 0.55f))
+}
