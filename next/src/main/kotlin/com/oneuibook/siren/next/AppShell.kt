@@ -1,38 +1,74 @@
 package com.oneuibook.siren.next
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.browse.BrowseActions
+import com.oneuibook.siren.next.browse.BrowseHost
+import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.browse.ItemSheets
 import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.settings.Updater
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ui.BarSize
+import com.oneuibook.siren.next.ui.BottomBar
 import com.oneuibook.siren.next.ui.PlateauActions
 import com.oneuibook.siren.next.ui.PlayerHost
 import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.PlayerScreen
 
 /**
- * The signed-in app (N6): the pages with the player over them. Until N8 the pages are the test screen; then the browse
- * pages (the browse thread's BrowseHost) and the bottom bar take its place.
+ * The app (N8): the browse pages (the browse thread's [BrowseHost]) with the bottom bar, the player over them, and the
+ * song sheets (＋ ⋮) over both.
  */
 @Composable
-fun AppShell(app: SirenApp, pages: @Composable (Modifier, () -> Unit) -> Unit) {
+fun AppShell(app: SirenApp) {
     val scope = rememberCoroutineScope()
     val motion = remember { PlayerMotion(scope) }
     var picker by remember { mutableStateOf(false) }
     val activity = LocalContext.current as Activity
     val d = LocalDensity.current
+    val m = app.browse
+    val s by app.store.state.collectAsState()
+    val liked by m.liked.ids.collectAsState()
+    val actions = remember { ShellActions(app, activity) { motion.run(motion.open, 1f) } }
+
+    // the plateau's heart follows the liked songs the pages know; the playing cover's colour is the "album" accent
+    val tid = s.track?.id
+    LaunchedEffect(tid) { tid?.takeIf { it.source == Source.SPOTIFY }?.let { m.liked.check(listOf(it.local)) } }
+    LaunchedEffect(tid, liked) {
+        val t = app.store.value.track ?: return@LaunchedEffect
+        if (t.id.source == Source.SPOTIFY) { val on = t.id.local in liked; if (on != t.liked) app.store.update { it.copy(track = it.track?.copy(liked = on)) } }
+    }
+    LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
+    LaunchedEffect(Unit) { Updater.autoCheck(activity, m.prefs) { com.oneuibook.siren.next.settings.offer(activity, it) } }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val bars = WindowInsets.systemBars
         val display = activity.windowManager.maximumWindowMetrics.bounds
@@ -41,9 +77,10 @@ fun AppShell(app: SirenApp, pages: @Composable (Modifier, () -> Unit) -> Unit) {
             Insets(bars.getTop(d) / d.density, bars.getBottom(d) / d.density),
             maxOf(display.width(), display.height()) / d.density, minOf(display.width(), display.height()) / d.density,
         )
-        // a split window shows the player beside the pages from the start
-        if (WindowKind.of(win).split && motion.open.targetValue < 1f) motion.run(motion.open, 1f)
-        val actions = remember {
+        val kind = WindowKind.of(win)
+        // a split window shows the player beside the pages once something plays
+        if (kind.split && s.track != null && motion.open.targetValue < 1f) motion.run(motion.open, 1f)
+        val plateau = remember {
             object : PlateauActions {
                 override fun toggle() = app.spotify.toggle()
                 override fun next() = app.spotify.next()
@@ -51,14 +88,70 @@ fun AppShell(app: SirenApp, pages: @Composable (Modifier, () -> Unit) -> Unit) {
                 override fun seek(ms: Long) = app.spotify.seek(ms)
                 override fun shuffle() = app.spotify.toggleShuffle()
                 override fun repeat() = app.spotify.cycleRepeat()
-                override fun like() {}
-                override fun add() {}
-                override fun more() {}
+                override fun like() {
+                    val t = app.store.value.track ?: return
+                    if (t.id.source != Source.SPOTIFY) return
+                    m.liked.set(t.id.local, !t.liked)
+                    app.store.update { it.copy(track = it.track?.copy(liked = !t.liked)) }
+                }
+                override fun add() { itemOf(app.store.value)?.let { m.menu.picking = it } }
+                override fun more() { itemOf(app.store.value)?.let { m.menu.open(it) } }
                 override fun output() { picker = true }
             }
         }
         val host = remember { object : PlayerHost { override fun output() { picker = true } } }
-        PlayerScreen(app, win, motion, host, actions) { m -> pages(m) { motion.run(motion.open, 1f) } }
+        PlayerScreen(app, win, motion, host, plateau) { mod -> Pages(app, mod, win, kind, actions) { motion.run(motion.open, 1f) } }
+        // the song sheets over everything, the player included
+        ItemSheets(m, actions)
     }
     if (picker) OutputPickerHost(app, activity) { picker = false }
+}
+
+/** The browse pages with the bottom bar over their foot; scrolling down folds the bar (Settings > bottom bar). */
+@Composable
+private fun Pages(app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKind, actions: BrowseActions, openPlayer: () -> Unit) {
+    val m = app.browse
+    val s by app.store.state.collectAsState()
+    val collapses by m.nav.collapses.collectAsState()
+    var folded by remember { mutableStateOf(false) }
+    val fold = remember(collapses) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (collapses && available.y < -6f) folded = true
+                else if (available.y > 6f) folded = false
+                return Offset.Zero
+            }
+        }
+    }
+    BoxWithConstraints(mod) {
+        val w = maxWidth.value
+        // on a split the player is beside the pages: no music bar there
+        val music = s.track != null && !kind.split
+        val barH = BarSize.height(w >= BarSize.ROW_MIN_W, music, folded && collapses)
+        val cover = s.palette.corners.take(3)
+        BrowseHost(m, actions, Modifier.fillMaxSize().nestedScroll(fold),
+            padding = PaddingValues(bottom = (barH + win.insets.bottom).dp), cover = cover, sheets = false)
+        BottomBar(app, m, w, folded && collapses, win.insets.bottom, openPlayer, Modifier.align(Alignment.BottomCenter), showMusic = music)
+    }
+}
+
+/** The playing song as a browse item, for the song sheets. */
+private fun itemOf(s: PlayerState): BrowseItem? {
+    val t = s.track ?: return null
+    if (t.id.source != Source.SPOTIFY) return null
+    return BrowseItem("track", t.id.local, "spotify:track:" + t.id.local, t.title, t.artist, t.artUrl, t.artUrl, durationMs = t.durationMs,
+        albumName = t.album, artistName = t.artist)
+}
+
+/** What the pages ask of the shell. */
+private class ShellActions(private val app: SirenApp, private val activity: Activity, private val open: () -> Unit) : BrowseActions {
+    override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) =
+        app.spotify.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
+    override fun playUris(uris: List<String>, index: Int) = app.spotify.playUris(uris, index)
+    override fun openPlayer() = open()
+    override fun login() { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.auth.authorizeUrl()))) }
+    override fun checkUpdate() = Updater.check { r, _ -> Updater.known = r; r?.let { activity.runOnUiThread { com.oneuibook.siren.next.settings.offer(activity, it) } } }
+    override fun updateKnown(): Boolean = Updater.known != null
+    override fun loggedOut() { app.store.update { PlayerState() } }
+    override fun lyricsChanged(clearCache: Boolean) = app.lyrics.reset(app.store.value, clearCache)
 }

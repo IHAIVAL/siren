@@ -54,6 +54,12 @@ class SirenApp : Application() {
         internal set // tests put in a store with a made-up cover
     lateinit var routes: LocalRoutes
         private set
+    /**
+     * "가사 여기서 시작" / "지금 시작": how far each song's lyrics are moved (ms, later = positive), until the app closes.
+     */
+    val lyricOffsets = androidx.compose.runtime.mutableStateMapOf<com.oneuibook.siren.next.state.TrackId, Long>()
+    lateinit var browse: com.oneuibook.siren.next.browse.BrowseModel
+        private set
     lateinit var lyrics: LyricsStore
         internal set // tests put in a store with made-up lyrics
 
@@ -96,12 +102,20 @@ class SirenApp : Application() {
             resume = { if (!store.value.playback.playing) spotify.toggle() }, level = SpotifyWebDevice::setLevel)
         art = TrackArtStore(cacheDir, Executors.newSingleThreadExecutor())
         routes = LocalRoutes(this)
-        // the source's own Korean lines are looked for in a Korean app only (old rule)
+        // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
+        browse = com.oneuibook.siren.next.browse.BrowseModel(
+            com.oneuibook.siren.next.spotify.SpotifyBrowse(api, java.io.File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
+        )
+        // the source's own Korean lines are looked for in a Korean app only (old rule), and only when Settings > Lyrics
+        // wants them; providers in the user's order, switched-off ones skipped
         val korean = java.util.Locale.getDefault().language == "ko"
         val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4))
         val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"))
-        lyrics = LyricsStore(java.io.File(cacheDir, "lyrics"), Executors.newSingleThreadExecutor(), { q, key ->
-            fill.run(q, pick.find(q, korean), korean, key)?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
+        lyrics = LyricsStore(java.io.File(cacheDir, com.oneuibook.siren.next.settings.LYRICS_DIR), Executors.newSingleThreadExecutor(), { q, key ->
+            val lp = browse.lyrics
+            val wantKo = korean && lp.koTrans()
+            fill.run(q, pick.find(q, wantKo, lp.asked(sync = true)), wantKo, key, lp.asked(sync = false))
+                ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
         })
         scope.launch {
             var was: PlayerState? = null
@@ -110,8 +124,16 @@ class SirenApp : Application() {
                 gate(was, s)
                 art.follow(s)
                 lyrics.follow(s)
+                // listening recap and scrobbling count a song once per start (browse thread, N10)
+                com.oneuibook.siren.next.browse.RecapStore.onState(this@SirenApp, s.track, s.playback.playing)
+                browse.scrobbler.onState(s.track, s.playback.playing)
                 was = s
             }
+        }
+        // Settings > Lyrics changed: look the lyrics up again
+        scope.launch {
+            var first = true
+            browse.lyrics.version.collect { if (!first) lyrics.reset(store.value, clearDisk = false); first = false }
         }
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
         scope.launch {

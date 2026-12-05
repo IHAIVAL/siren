@@ -41,6 +41,8 @@ fun BrowseHost(
     accent: Color? = null,
     /** The playing cover's colours (main, second, vivid) for the page wash; empty: none. */
     cover: List<Int> = emptyList(),
+    /** false: the shell draws [ItemSheets] itself, over the player too (the plateau's ＋ and ⋮). */
+    sheets: Boolean = true,
 ) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { if (Images.dir == null) Images.dir = File(ctx.cacheDir, "browse_img") }
@@ -93,7 +95,7 @@ fun BrowseHost(
                 } }
             }
             AccountPopup(m, a)
-            ItemSheets(m, a)
+            if (sheets) ItemSheets(m, a)
         }
     }
 }

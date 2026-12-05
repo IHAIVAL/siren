@@ -16,7 +16,7 @@ import com.oneuibook.siren.next.spotify.SpotifyAppSession
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 
-/** The one activity. N2: the test screen ([DevShell]); the player arrives in N3–N8 (docs/APP_REWRITE.md §7). */
+/** The one activity: [AppShell] (pages, bottom bar, player), the Spotify sign-in answer, polling while on screen. */
 class MainActivity : ComponentActivity() {
     private val app get() = application as SirenApp
     private var loggedIn by mutableStateOf(false)
@@ -29,14 +29,7 @@ class MainActivity : ComponentActivity() {
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         handle(intent)
-        setContent {
-            val login = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.auth.authorizeUrl()))) }
-            val save = { id: String -> app.auth.switchClient(id); loggedIn = app.auth.loggedIn; error = null }
-            if (!loggedIn) DevShell(app, false, error, onLogin = login, onSaveClient = save, onPlayLiked = ::playLiked)
-            else AppShell(app) { m, openPlayer ->
-                DevShell(app, true, error, onLogin = login, onSaveClient = save, onPlayLiked = ::playLiked, modifier = m, onOpenPlayer = openPlayer)
-            }
-        }
+        setContent { AppShell(app) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -88,15 +81,8 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 error = err
                 loggedIn = app.auth.loggedIn
-                if (loggedIn) started()
+                if (loggedIn) { started(); app.browse.refresh++ }
             }
         }
-    }
-
-    /** N2 check: the first 50 liked songs, from the first. */
-    private fun playLiked() = app.io.execute {
-        val items = runCatching { app.api.call("GET", "/me/tracks?limit=50").optJSONArray("items") }.getOrNull() ?: return@execute
-        val uris = (0 until items.length()).mapNotNull { items.optJSONObject(it)?.optJSONObject("track")?.optString("uri")?.ifEmpty { null } }
-        if (uris.isNotEmpty()) runOnUiThread { app.spotify.playUris(uris, 0) }
     }
 }
