@@ -144,10 +144,15 @@ class SirenApp : Application() {
                 }
             },
             nameOf = { uri ->
+                // (the playlist is asked the way its page asks it, so a list played from its page costs no request)
                 val p = uri.split(":")
                 when {
-                    p.size == 3 && p[1] == "playlist" -> browse.spotify.get("/playlists/${p[2]}?fields=name").optString("name").ifEmpty { null }
-                    p.size == 3 && p[1] == "album" -> browse.spotify.get("/albums/${p[2]}").optString("name").ifEmpty { null }
+                    p.size == 3 && p[1] == "playlist" -> browse.spotify.get("/playlists/${p[2]}").let { o ->
+                        o.optString("name").ifEmpty { null }?.let { it to maxOf(0, com.oneuibook.siren.next.browse.Items.total(o)) }
+                    }
+                    p.size == 3 && p[1] == "album" -> browse.spotify.get("/albums/${p[2]}").let { o ->
+                        o.optString("name").ifEmpty { null }?.let { it to maxOf(0, o.optInt("total_tracks", 0)) }
+                    }
                     else -> null
                 }
             },

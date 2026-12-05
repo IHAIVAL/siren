@@ -107,6 +107,10 @@ object Glass {
         back: Backdrop?, blurLayer: GraphicsLayer?, shape: Path, bounds: Rect, tint: Color, dark: Boolean,
         blurDp: Float, padDp: Float, alpha: Float = 1f, moving: Boolean = true, wash: List<Int>? = null,
         washScale: Float = 1f, shadow: Float = 0.16f,
+        /** [tint] as given over the blur (a dark card over a light backdrop), not the theme's frost (old rawTint). */
+        rawTint: Boolean = false,
+        /** Where the backdrop's origin is in this scope (px). */
+        backAt: Offset = Offset.Zero,
     ) {
         if (alpha <= 0.001f || bounds.width < 1f || bounds.height < 1f) return
         val dp = density
@@ -128,14 +132,14 @@ object Glass {
             blurLayer!!.renderEffect = effect(max(blurDp, 22f) * dp * ds)
             blurLayer.alpha = alpha
             blurLayer.record(IntSize(w, h)) {
-                scale(ds, ds, Offset.Zero) { translate(-ox, -oy) { drawLayer(src!!) } }
+                scale(ds, ds, Offset.Zero) { translate(-ox + backAt.x, -oy + backAt.y) { drawLayer(src!!) } }
             }
             clipPath(shape) {
                 translate(ox, oy) { scale(DOWNSAMPLE, DOWNSAMPLE, Offset.Zero) { drawLayer(blurLayer) } }
             }
-            drawPath(shape, overBlur(tint, dark), alpha = alpha)
+            drawPath(shape, if (rawTint) tint else overBlur(tint, dark), alpha = alpha)
         } else {
-            val base = lerpColor(Color(if (dark) 0xFF010102 else 0xFFF2F2F5), tint.copy(alpha = 1f), 0.55f)
+            val base = if (rawTint) tint.copy(alpha = 1f) else lerpColor(Color(if (dark) 0xFF010102 else 0xFFF2F2F5), tint.copy(alpha = 1f), 0.55f)
             drawPath(shape, base, alpha = FLAT_A * alpha)
         }
         // the cover's colours from two corners: the point colour from the bottom left, the second from the top right

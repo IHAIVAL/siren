@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.ci.ciMark
+import com.oneuibook.siren.next.look.backdropOf
 import com.oneuibook.siren.next.ci.Ci
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.art.ShownTrack
@@ -169,6 +170,8 @@ fun PlayerScreen(
         val sNow by androidx.compose.runtime.rememberUpdatedState(s)
         val shownId = shown.track?.id
         val shownNow by androidx.compose.runtime.rememberUpdatedState(shownId)
+        val stageBackdrop = remember { com.oneuibook.siren.next.look.Backdrop() }
+        stageBackdrop.layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
         // (the window's width now: a turn keeps the kind on the unfolded 폴드 울트라, so the gesture's own copy would be stale)
         val winW by androidx.compose.runtime.rememberUpdatedState(win.w)
         androidx.compose.runtime.LaunchedEffect(shownId) { moves.shown(shownId); moves.flipBackNow() }
@@ -241,29 +244,32 @@ fun PlayerScreen(
             fun Modifier.at(b: LBox) = this.place(b.offset(-o.l, -o.t))
             // the album background under everything, the whole pane: the two-column player's right half (lyrics, queue)
             // and the outer part of a pane wider than the mirror reaches (old drawImmersiveBack over the whole player)
-            StageBack(shown.art)
             // (the cover and its mirror inside the stage: the left half on two columns, b30 "5대5")
             val st = lay.stage?.offset(-o.l, -o.t)
             val fk = moves.flip.value
             val flipBox = LBox(o.l, o.t, o.r, region(lay))
-            // (what the cover turns over on: the cover's deep blur, darkened; old BED_DARK)
-            if (fk > 0.001f) Box(Modifier.at(flipBox).graphicsLayer { alpha = (fk * 2f).coerceAtMost(1f) }.background(Color(CoverMoves.BED_DARK)))
             val sw = moves.swipe.value
             val cv = lay.cover.offset(-o.l, -o.t)
-            if (fk < 0.5f) Box(Modifier.fillMaxSize().graphicsLayer {
-                alpha = lay.coverAlpha
-                translationX = sw.dp.toPx()
-                val lk = 1f + CoverMoves.LIFT_GROW * moves.lift.value
-                scaleX = lk; scaleY = lk
-                rotationY = fk * 180f
-                cameraDistance = 12f * size.width / (density * 160f)
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin((cv.cx / o.w).coerceIn(0f, 1f), (cv.cy / o.h).coerceIn(0f, 1f))
-            }.drawWithContent {
-                if (st == null) drawContent() else clipRect(st.l.dp.toPx() - sw.dp.toPx(), st.t.dp.toPx(), st.r.dp.toPx() - sw.dp.toPx(), st.b.dp.toPx()) { this@drawWithContent.drawContent() }
-            }) {
-                CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
-                    phone = kind == WindowKind.PHONE, mirror = lay.mirror,
-                    pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash)
+            // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
+            Box(Modifier.fillMaxSize().backdropOf(stageBackdrop)) {
+                StageBack(shown.art)
+                // (what the cover turns over on: the cover's deep blur, darkened; old BED_DARK)
+                if (fk > 0.001f) Box(Modifier.at(flipBox).graphicsLayer { alpha = (fk * 2f).coerceAtMost(1f) }.background(Color(CoverMoves.BED_DARK)))
+                if (fk < 0.5f) Box(Modifier.fillMaxSize().graphicsLayer {
+                    alpha = lay.coverAlpha
+                    translationX = sw.dp.toPx()
+                    val lk = 1f + CoverMoves.LIFT_GROW * moves.lift.value
+                    scaleX = lk; scaleY = lk
+                    rotationY = fk * 180f
+                    cameraDistance = 12f * size.width / (density * 160f)
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin((cv.cx / o.w).coerceIn(0f, 1f), (cv.cy / o.h).coerceIn(0f, 1f))
+                }.drawWithContent {
+                    if (st == null) drawContent() else clipRect(st.l.dp.toPx() - sw.dp.toPx(), st.t.dp.toPx(), st.r.dp.toPx() - sw.dp.toPx(), st.b.dp.toPx()) { this@drawWithContent.drawContent() }
+                }) {
+                    CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
+                        phone = kind == WindowKind.PHONE, mirror = lay.mirror,
+                        pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash)
+                }
             }
             // the song coming in beside it (old incoming: its prebuilt cover and mirror, or a dim square)
             if (moves.dir != 0 && (sw != 0f || moves.holdFor != null)) {
@@ -359,7 +365,7 @@ fun PlayerScreen(
             NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, motion.progress.sheet * lay.raise, shown.art?.cover,
                 from,
                 if (auto) s.upNext.firstOrNull()?.let { "${it.title} · ${it.artist}" }.orEmpty() else s.context.name.ifEmpty { shownTrack?.album.orEmpty() },
-                label.copy(name = outName), dark, { motion.toggleSheet(infoFirst = !swipeUp()) }, actions::output)
+                label.copy(name = outName), dark, back = stageBackdrop, backAt = androidx.compose.ui.geometry.Offset(-(lay.strip.l - o.l), -(lay.strip.t - o.t)), wash = s.palette.glow.take(2), count = s.context.count, onTap = { motion.toggleSheet(infoFirst = !swipeUp()) }, onOutput = actions::output)
             Plateau(s.copy(track = shownTrack), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, actions, line,
                 dark, lay.formTo, lay.formK, lay.plateauFold)
             // ⋮ at the player's top right (old placeMoreTop)

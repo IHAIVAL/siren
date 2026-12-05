@@ -35,7 +35,9 @@ value class TrackId(val value: String) {
 enum class ContextKind { ALBUM, PLAYLIST, ARTIST, AUTOPLAY, QUEUE, NONE }
 
 /** Where the song plays from: its kind, name, picture and Spotify uri (the queue's fallback reads the playlist / album). */
-data class PlayContext(val kind: ContextKind, val name: String = "", val artUrl: String? = null, val uri: String? = null)
+data class PlayContext(val kind: ContextKind, val name: String = "", val artUrl: String? = null, val uri: String? = null,
+                       /** How many songs it has, when known (old Player.contextCount), else 0. */
+                       val count: Int = 0)
 
 data class Track(
     val id: TrackId,

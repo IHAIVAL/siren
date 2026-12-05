@@ -819,6 +819,10 @@ abstract class BehaviourRig {
             settle(300)
             val two = textIn("$from · $tv", st) != null && textIn(tv, st) == null
             check("T1", "재생 중 줄: 짧으면 기기 이름이 아이콘 옆 한 줄, 길면 '재생 중 · 기기'", one && two, "one=$one two=$two ${allTexts()}")
+            // T2 (Ally QA 12-06, old fromCount): the number of songs follows the playlist's name on the phone's strip.
+            app.store.update { it.copy(context = ctx("Mix").copy(count = 6)) }
+            settle(300)
+            check("T2", "재생 중 줄: 플레이리스트 이름 뒤에 곡 수", textIn("Mix", st) != null && textIn("6", st) != null, allTexts())
             // T3 (Ally QA 12-06: the times sat above the quality between them, the title higher than old): each line of the
             // plateau is laid at its own height and centred in its row (old Ui.text), not stretched to the row and left
             // at its top: the title 24sp is about 28dp tall, the times 12sp about 14dp, and both sit mid-row.

@@ -17,8 +17,8 @@ class UpNext(
     private val ask: () -> JSONObject,
     /** The songs after the track in the place (uri, track id, title), or null. */
     private val fallback: (String, String, String) -> List<Track>?,
-    /** The place's name (playlist / album uri), or null. */
-    private val nameOf: (String) -> String?,
+    /** The place's name and how many songs it has, 0 unknown (playlist / album uri), or null. */
+    private val nameOf: (String) -> Pair<String, Int>?,
     private val io: (() -> Unit) -> Unit,
     private val later: (Long, () -> Unit) -> Unit,
     private val clock: () -> Long,
@@ -100,7 +100,7 @@ class UpNext(
                 if (st.track?.id != t.id || my != seq) st
                 else {
                     listFor = t.id
-                    st.copy(upNext = list, context = if (name != null && st.context.uri == ctx) st.context.copy(name = name) else st.context)
+                    st.copy(upNext = list, context = if (name != null && st.context.uri == ctx) st.context.copy(name = name.first, count = name.second) else st.context)
                 }
             }
         }
