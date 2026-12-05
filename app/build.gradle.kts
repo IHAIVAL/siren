@@ -42,6 +42,9 @@ android {
         // (ONNX Runtime brings native code for four CPU kinds, 150MB in a debug APK: only the 64-bit ARM one, which the
         // Fold6 and the Tab S10+ use, so the APK stays under GitHub's 100MB file limit for the download link)
         ndk { abiFilters += listOf("arm64-v8a") }
+        // (the side-by-side emulator rig only, -PsirenCiHooks=true: the x86_64 code too, so the app runs on an x86_64
+        // emulator without the ARM translator, which crashed it at start on the Windows emulator, 12-05)
+        if ((findProperty("sirenCiHooks") as String?) == "true") ndk { abiFilters += listOf("x86_64") }
 
         // In-app updates come from this repository's GitHub Releases
         buildConfigField("String", "UPDATE_REPO", "\"IHAIVAL/siren\"")
