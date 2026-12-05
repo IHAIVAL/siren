@@ -357,8 +357,10 @@ object PlateauRows {
         put(Part.LYRIC, Box(PAD, MINI_PILL_TOP, w - PAD, MINI_PILL_TOP + MINI_PILL_H))
         val row = MINI_ROW
         val half = (34f + 26f) * MINI_TITLE_SCALE / 2
-        // (old: the title's room ends 24 + 3 × 44dp from the window's right edge; Ally QA 12-06: Next's ended 8dp sooner)
-        val right = w - PAD - 3 * 44f
+        // (old: the title's room ends 24 + 3 × 44dp from the window's right edge, and the title is never wider than its
+        // own row (the window less 92dp) at this scale; Ally QA 12-06: Next's ended 8dp sooner on a phone, 27dp later on
+        // 와이드 폴드 unfolded)
+        val right = minOf(w - PAD - 3 * 44f, PAD + (w - 76f) * MINI_TITLE_SCALE)
         put(Part.TITLE, Box(PAD, row - half, right, row - half + 34f * MINI_TITLE_SCALE))
         put(Part.ARTIST, Box(PAD, row - half + 34f * MINI_TITLE_SCALE, right, row + half))
         actions(row, 40f, 0f)

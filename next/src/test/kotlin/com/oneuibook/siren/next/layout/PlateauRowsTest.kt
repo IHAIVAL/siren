@@ -106,6 +106,8 @@ class PlateauRowsTest {
         assertTrue(top + r.height <= PlateauRows.SHEET_TOP)
         // (the title's room: from 24dp to 24 + 3 × 44dp short of the window's right edge, old availVisW)
         assertEquals(395f + 16f - 156f, 8f + r[Part.TITLE].box.r, 0.01f)
+        // (a wide window: no wider than the title's own row at 0.8; 와이드 폴드 unfolded, 704dp: old 513.6dp)
+        assertEquals(24f + (704f - 92f) * 0.8f, 8f + PlateauRows.of(704f - 16f, 0f, 1f)[Part.TITLE].box.r, 0.01f)
         // (⏯ comes to 68dp × 0.62, ⏮ ⏭ shrink by the same share of their own 72dp: old transportScale)
         assertEquals(68f * 0.62f, r[Part.PLAY].box.w, 0.01f)
         assertEquals(72f * 68f * 0.62f / 88f, r[Part.PREV].box.w, 0.01f)
