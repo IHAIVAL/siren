@@ -185,6 +185,8 @@ fun LyricsPage(
             .drawWithContent {
                 drawContent()
                 drawRect(Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - fade, endY = size.height), blendMode = BlendMode.DstIn)
+                // (and in at the top: a line scrolled up under the buttons melts away instead of being cut; diff item 25)
+                drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = fade / 2f), blendMode = BlendMode.DstIn)
             },
     ) {
         val wPx = constraints.maxWidth

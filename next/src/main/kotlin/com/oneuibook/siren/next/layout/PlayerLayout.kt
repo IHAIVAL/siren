@@ -311,6 +311,8 @@ object Layout {
      */
     private fun twoColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest): PlayerLayout {
         val top = pane.t + win.insets.top
+        // the lines start under the buttons' row, which stands on ⋮'s middle (below)
+        val lyricsTop = maxOf(top + 4f + CHIPS_H, r.more.cy + CHIPS_H / 2f + 4f)
         // (the queue / info open in the right column as the lyrics do: old panelRect, no sheet on two columns)
         val l = maxOf(p.lyrics, p.sheet)
         val cover: Box
@@ -330,7 +332,7 @@ object Layout {
             card = h.card
             strip = h.strip
             stage = Box(pane.l, pane.t, lerp(pane.r, left.r, l), pane.b)
-            lyricsBox = Box(left.r + PANEL_IN, top + 4f + CHIPS_H, pane.r - PANEL_IN, pane.b - win.insets.bottom - 20f)
+            lyricsBox = Box(left.r + PANEL_IN, lyricsTop, pane.r - PANEL_IN, pane.b - win.insets.bottom - 20f)
             formTo = PlateauRows.Form.of(h)
         } else if (r.form == Classic.Form.TWO_COL) {
             val half = pane.w / 2f
@@ -340,14 +342,17 @@ object Layout {
             strip = Box(pane.l + half + 16f, stripB - r.strip.h, pane.r - 16f, stripB)
             card = Box(c.l + 31.2f, stripB - r.card.h, c.r - 8f, stripB)
             cover = c
-            lyricsBox = Box(pane.l + half + PANEL_IN, top + 4f + CHIPS_H, pane.r - PANEL_IN, strip.t - 8f)
+            lyricsBox = Box(pane.l + half + PANEL_IN, lyricsTop, pane.r - PANEL_IN, strip.t - 8f)
         } else {
             cover = r.cover
             strip = r.strip
             card = Box(r.cover.l + 24f, r.strip.t, r.cover.r - 78.5f, r.strip.t + PlateauRows.FOLD_H)
-            lyricsBox = Box(r.cover.r + 36.6f + PANEL_IN, top + 4f + CHIPS_H, pane.r - 16f - PANEL_IN, strip.t - 8f)
+            lyricsBox = Box(r.cover.r + 36.6f + PANEL_IN, lyricsTop, pane.r - 16f - PANEL_IN, strip.t - 8f)
         }
-        val chipsTop = Box(lyricsBox.l, top + 4f, lyricsBox.r, top + 4f + CHIPS_H)
+        // (old wide lyrics: ≡ Aa Sing in one row with the player's ⋮, ending just left of its dots, on its middle;
+        // diff item 25: Sing ran under ⋮)
+        val chipsR = minOf(lyricsBox.r, r.more.l + r.more.w * 0.25f - 6f)
+        val chipsTop = Box(lyricsBox.l, r.more.cy - CHIPS_H / 2f, chipsR, r.more.cy + CHIPS_H / 2f)
         val fold = if (r.form == Classic.Form.PHONE_SIDE) l else 0f
         val form = PlateauRows.Form.of(r)
         return PlayerLayout(

@@ -198,8 +198,10 @@ fun PlayerScreen(
                     LyricsPreview(pre, lpos, Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
                         alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
                     }.tap { motion.toggleLyrics() }, style)
-                val inK = LyricsIn.page(lay.lyricsAlpha)
-                if (inK > 0f && lay.lyrics.h > 1f)
+                // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
+                // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
+                val inK = LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)
+                if (inK > 0.004f && lay.lyrics.h > 1f)
                     LyricsPage(page, lpos, { app.spotify.seek(it + off) }, Modifier.at(lay.lyrics).ciMark("lyrics").testTag(TAG_PAGE).graphicsLayer {
                         alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
                     }, anchor = (lay.lyrics.h * 0.3f).dp, style = style)
@@ -209,12 +211,13 @@ fun PlayerScreen(
                 if (t != null && w != null) w.lines.firstOrNull { !it.credit && it.startMs > 0 }?.let { app.lyricOffsets[t.id] = pos() - it.startMs }
             }
             if (lay.headerAlpha > 0f) Header(Modifier.at(lay.header).ciMark("header").graphicsLayer { alpha = lay.headerAlpha }, s.track?.title.orEmpty(), s.track?.artist.orEmpty(), actions) { motion.toggleLyrics() }
-            if (lay.chipsAlpha > 0f) {
+            val chipsA = lay.chipsAlpha * (1f - motion.progress.sheet).coerceIn(0f, 1f)
+            if (chipsA > 0.004f) {
                 // "지금 시작" only when the lyrics' recording and the song differ by more than 4.5 s (old rule)
                 val dur = s.track?.durationMs ?: 0L
                 val nowChip = words != null && words.synced && words.srcDurationMs > 0 && dur > 0 && kotlin.math.abs(words.srcDurationMs - dur) > START_NOW_MS && off == 0L
                 val ctx = androidx.compose.ui.platform.LocalContext.current
-                Chips(Modifier.at(lay.chips).graphicsLayer { alpha = lay.chipsAlpha }, words?.hasPron == true, s.singOn, nowChip, startHere, motion, app) {
+                Chips(Modifier.at(lay.chips).graphicsLayer { alpha = chipsA }, words?.hasPron == true, s.singOn, nowChip, startHere, motion, app) {
                     menus?.pop(aaEntries(ctx, app, s.track?.id, words, startHere) { leave(motion, kind) },
                         heading = ctx.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa"))
                 }

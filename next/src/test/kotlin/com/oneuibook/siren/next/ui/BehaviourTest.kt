@@ -539,6 +539,30 @@ abstract class BehaviourRig {
                 seen.joinToString(" ") { "${it.first}:${"%.2f".format(it.second)}/${it.third}" })
             at(1f, if (kind().split) 1f else 0f)
         }
+        // L3 (b30, user "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24): the queue opened from the lyrics' ☰ takes the
+        // lyrics' place (old setPanel(2)); no lyrics line and no lyrics button stays under it; back brings the lyrics again
+        run {
+            at(1f, if (kind().split) 1f else 0f, 1f)
+            val aa = textAt("Aa")
+            if (aa == null) { check("L3", "가사 화면 ☰ 보임", false, allTexts()); return@run }
+            tap(aa.first - 38f, aa.second)
+            settle(600)
+            val tags = nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+            check("L3", "가사에서 ☰ 누르면 대기열이 가사 자리를 대신함 (가사·버튼 안 겹침)",
+                motion.sheet.value >= 0.99f && TAG_PAGE !in tags && textAt("Aa") == null, "sheet=${motion.sheet.value} tags=$tags")
+            back()
+            check("L3", "뒤로가기로 대기열 닫히고 가사 다시 보임", motion.sheet.value <= 0.01f && motion.lyrics.value >= 0.99f &&
+                TAG_PAGE in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }, "sheet=${motion.sheet.value} lyrics=${motion.lyrics.value}")
+            // L4 (diff item 25): beside the player (two columns), the buttons sit on ⋮'s row, end before its dots, and the
+            // lines start under them
+            val ly = lay()
+            if (ly.lyrics.l >= ly.cover.r - 1f && ly.more.w > 1f) {
+                val c = ly.chips; val m = ly.more
+                check("L4", "가로 가사: Aa·Sing이 ⋮ 줄에, ⋮ 앞에서 끝나고 가사는 그 아래부터",
+                    c.r <= m.l + m.w * 0.25f && kotlin.math.abs(c.cy - m.cy) < 2f && ly.lyrics.t >= c.b - 1f, "chips=$c more=$m lyrics=${ly.lyrics}")
+            }
+            at(1f, if (kind().split) 1f else 0f)
+        }
         val k = kind()
         if (!k.split && k != WindowKind.PHONE_SIDE && k != WindowKind.SHORT_SIDE) {
             at(1f)
