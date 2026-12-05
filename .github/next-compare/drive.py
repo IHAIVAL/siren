@@ -408,9 +408,13 @@ def scenario(r, folded):
         rects, kv = r.shot("e2_swipe_up", "띠에서 위로 밀기")
         s2 = r.find(rects, "strip")
         if s2:
-            r.tap_xy(*strip_mid(rects, s2))
+            # (the strip's picture: the sheet's handle in both apps. Its text is the queue's, and how far the text reaches
+            # depends on the playlist's name, which the two apps' made-up music does not share)
+            o2 = r.find(rects, "strip_out")
+            dp = (o2[2] - o2[0]) / 44.0 if o2 else 2.625
+            r.tap_xy(max(0, s2[0]) + 32 * dp, strip_mid(rects, s2)[1])
             nap(2)
-            r.shot("e3_strip_tap_sheet_up", "올라온 상태에서 띠 탭")
+            r.shot("e3_strip_tap_sheet_up", "올라온 상태에서 띠 그림 탭")
         r.back()
         nap(1.2)
         r.shot("e4_after_back", "뒤로")
