@@ -620,27 +620,32 @@ def main():
             print("=== %s (%s @ %d, rotation %d)" % (conf, size, dpi, rot), flush=True)
             global SLOW
             SLOW = 2.0 if pw * ph > 3_000_000 else 1.5
-            shell("wm size " + size)
-            shell("wm density %d" % dpi)
-            shell("settings put system accelerometer_rotation 0")
-            shell("settings put system user_rotation %d" % rot)
-            # (the lock is not always taken on the Ally emulator, and set while the launcher is on top (it asks for no
-            # sensor turn) the next app can still open the other way though the lock reads right. With an ordinary app on
-            # top, locked the other way once and then as asked, it holds: the Settings app stands in for that)
-            shell("am start -W com.android.settings/.Settings")
-            time.sleep(2)
-            for _ in range(3):
-                shell("wm user-rotation lock %d" % (0 if rot else 1))
-                time.sleep(1.5)
-                shell("wm user-rotation lock %d" % rot)
-                time.sleep(2.5)
-                m = re.search(r"mUserRotation=(?:ROTATION_)?(\d+)", shell("dumpsys window | grep -m1 mUserRotation"))
-                if not m or int(m.group(1)) in (rot, rot * 90):
-                    break
-            shell("am force-stop com.android.settings")
-            time.sleep(3)
-            print("    display:", " ".join(shell("dumpsys window displays | grep -m2 -E 'mCurrentRotation|cur='").split())[:200], flush=True)
+            def stage():
+                shell("wm size " + size)
+                shell("wm density %d" % dpi)
+                shell("settings put system accelerometer_rotation 0")
+                shell("settings put system user_rotation %d" % rot)
+                # (the lock is not always taken on the Ally emulator, and set while the launcher is on top (it asks for no
+                # sensor turn) the next app can still open the other way though the lock reads right. With an ordinary app
+                # on top, locked the other way once and then as asked, it holds: the Settings app stands in for that)
+                shell("am start -W com.android.settings/.Settings")
+                time.sleep(2)
+                for _ in range(3):
+                    shell("wm user-rotation lock %d" % (0 if rot else 1))
+                    time.sleep(1.5)
+                    shell("wm user-rotation lock %d" % rot)
+                    time.sleep(2.5)
+                    m = re.search(r"mUserRotation=(?:ROTATION_)?(\d+)", shell("dumpsys window | grep -m1 mUserRotation"))
+                    if not m or int(m.group(1)) in (rot, rot * 90):
+                        break
+                shell("am force-stop com.android.settings")
+                time.sleep(3)
+                print("    display:", " ".join(shell("dumpsys window displays | grep -m2 -E 'mCurrentRotation|cur='").split())[:200], flush=True)
             for app in ("old", "next"):
+                # (before each app, not once a size: the first app's fold and unfold (h5 / h6) leaves the emulator's
+                # navigation inset at 24dp instead of 32 until the display is turned again, and the second app then
+                # stood 8dp lower; Ally QA 12-06, 폴드 울트라 unfolded)
+                stage()
                 r = Run(app, conf, w, h)
                 t0 = time.time()
                 try:
