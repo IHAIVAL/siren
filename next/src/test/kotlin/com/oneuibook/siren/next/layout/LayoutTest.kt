@@ -41,8 +41,8 @@ class LayoutTest {
         val want = mapOf(
             "phone" to WindowKind.PHONE, "phone side" to WindowKind.PHONE_SIDE,
             "폴드 울트라 cover" to WindowKind.PHONE, "폴드 울트라 cover side" to WindowKind.PHONE_SIDE,
-            // (old rules, user 12-05 "옛 앱 그대로": at 420 dpi the 폴드 울트라 inner is no split; one column, or two on its side)
-            "폴드 울트라 inner" to WindowKind.WIDE_SINGLE, "폴드 울트라 inner side" to WindowKind.WIDE_SIDE,
+            // (old ScreenClass.splitPlayer, b25 user "폴드 울트라 스플릿뷰로 열리지도 않고": the 폴드 울트라 inner splits both ways)
+            "폴드 울트라 inner" to WindowKind.FOLD_SPLIT, "폴드 울트라 inner side" to WindowKind.FOLD_SPLIT,
             "폴드 울트라 inner 2.2" to WindowKind.FOLD_SPLIT, "폴드 울트라 inner 2.2 side" to WindowKind.FOLD_SPLIT,
             "와이드 폴드 cover" to WindowKind.SHORT_COVER, "와이드 폴드 cover side" to WindowKind.SHORT_SIDE,
             "와이드 폴드 inner" to WindowKind.UPRIGHT_SINGLE, "와이드 폴드 inner side" to WindowKind.FOLD_SPLIT,

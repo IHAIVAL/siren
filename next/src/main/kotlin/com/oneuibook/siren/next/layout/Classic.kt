@@ -93,8 +93,12 @@ object Classic {
     fun phoneOnItsSide(w: Float, h: Float) = landscapePlayer(w, h) && w >= SIDE_SPLIT_MIN_W && h <= SIDE_SPLIT_MAX_H && w >= 1.5f * h
     fun twoColumnPlayer(w: Float, h: Float) = (wide(w, h) && w >= TWO_COLUMN_MIN_W && w >= 1.1f * h) || phoneOnItsSide(w, h)
     fun splitPlayerWindow(w: Float, h: Float) = wide(w, h) || phoneOnItsSide(w, h)
-    /** The pages beside the player (old browseTablet + splitPlayer): an Expanded window not held upright. */
-    fun splitWindow(w: Float, h: Float) = wide(w, h) && w >= EXPANDED_MIN_W && h < 1.3f * w && !foldUpright(w, h)
+    /**
+     * The player beside the pages (old ScreenClass.splitPlayer): any wide window (600 × 480dp) under 1.3 times as tall as
+     * wide and not a tall unfolded inner screen held upright. The 폴드 울트라 inner (707 × 823dp, 1.16) splits (b25, user
+     * "폴드 울트라 스플릿뷰로 열리지도 않고": the 840dp Expanded rule is only the pages' tablet look, old browseTablet).
+     */
+    fun splitWindow(w: Float, h: Float) = wide(w, h) && h < 1.3f * w && !foldUpright(w, h)
     /** The old Dock.tabletFor: the wide strip's height. */
     fun tabletDock(w: Float, h: Float) = wide(w, h) && w >= EXPANDED_MIN_W
 
