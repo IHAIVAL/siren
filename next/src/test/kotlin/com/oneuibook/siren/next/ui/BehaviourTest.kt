@@ -44,6 +44,7 @@ import com.oneuibook.siren.next.layout.Layout
 import com.oneuibook.siren.next.layout.PlayerLayout
 import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowKind
+import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.lyrics.Line
 import com.oneuibook.siren.next.lyrics.Lyrics
@@ -192,7 +193,7 @@ abstract class BehaviourRig {
         return SplitShare.resolve(kind(), w, p.takeIf { it > 0f })
     }
 
-    protected fun lay(): PlayerLayout = Layout.compute(spec(), motion.progress, share(), app.store.value.panels)
+    protected fun lay(): PlayerLayout = Layout.compute(spec(), motion.progress, share())
 
     /** The bottom bar over the pages ([pagesW] wide). */
     protected fun bar(pagesW: Float = lay().pages?.w ?: w, music: Boolean = true): Dock.Geo {
@@ -677,12 +678,28 @@ abstract class BehaviourRig {
             tap(st.l + 70f, st.cy)
             settle(900)
             check("I5", "두 칸: 재생 중 줄 누르면 옆에 대기열", motion.sheet.value >= 0.99f && !motion.info, "sheet=${motion.sheet.value} info=${motion.info}")
+            // Q4 (cloud compare 12-06, old panelRect: top + 30): the queue beside the cover starts 30dp under the status
+            // bar, its "계속 재생" line 91dp under it; Next had it 22dp higher, its buttons on ⋮'s row.
+            val side = lay().form.kind != com.oneuibook.siren.next.layout.Classic.Form.V4
+            if (side) {
+                val cp = textAt(act.getString(com.oneuibook.siren.next.R.string.continue_playing))
+                check("Q4", "두 칸: 대기열이 상태 표시줄 30dp 아래에서 시작 (0.20.0과 같음)", cp != null && kotlin.math.abs(cp.second - (insetTop + 91f)) <= 4f,
+                    "continue=$cp top=$insetTop panel=${lay().sheetPanel}")
+            }
             tap(lay().strip.l + 70f, lay().strip.cy)
             settle(900)
             val shut = motion.sheet.value <= 0.01f
             val pl = lay().plateau
             drag(pl.cx, pl.t + 20f, pl.cx, pl.t + 20f - 100f, steps = 30, settleMs = 1200)
             check("I6", "두 칸: 위로 쓸면 옆에 곡 정보", shut && motion.sheet.value >= 0.99f && motion.info, "shut=$shut sheet=${motion.sheet.value} info=${motion.info}")
+            // I8 (old infoPaneTop, user 12-02 "곡정보랑 삼점 겹침"): the song info's first card starts under ⋮, its heading
+            // 27dp under ⋮'s foot; Next had the card under ⋮.
+            if (side) {
+                settle(1500)
+                val head = textAt(app.getString(com.oneuibook.siren.next.R.string.np_info_artist))
+                val more = lay().more
+                check("I8", "두 칸: 곡 정보 첫 카드가 ⋮ 아래에서 시작 (⋮와 안 겹침)", head != null && kotlin.math.abs(head.second - (more.b + 27f)) <= 4f, "artist=$head more=$more")
+            }
             back()
             settle(900)
             // I7 (old showWideInfo(false)): the song info swiped up over the queue goes back to the queue, then Back closes it
@@ -700,6 +717,85 @@ abstract class BehaviourRig {
                 "over=$over toQueue=$toQueue sheet=${motion.sheet.value} info=${motion.info}")
             motion.info = false
         }
+    }
+
+    /**
+     * T1–T7 (Ally QA 12-06, tab_s10p h2–h4; old tabletFullWindowOpensTwoPanesSideBySide, user 12-03 16:35 KST "10 전부
+     * 플레이어일때 옆에 띄우는거 / 세가지 / 가사 곡정보 다음재생", "두개만 띄울땐 4:6", "앨범 커버가 4", "두개 띄워서 1:1:1"):
+     * on the tablet's full window the lyrics, the queue and the song info open as panes beside the cover, cover 4 : pane 6
+     * with one, a third each with two. Another pane's way in opens it as the second; the same again closes its own pane
+     * (the second moving into the first's place); a third kind replaces the second; Back closes the second first; the
+     * split keeps the first only. Next had them half and half, one at a time.
+     */
+    private fun tabletPanes() {
+        // (pictures for the side-by-side look check against 0.20.0's u1_tablet_panes_* shots)
+        fun keep(name: String) = File(File("build/outputs/ui-screens").apply { mkdirs() }, "panes_$name.png").outputStream().use { shot().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        fun tags() = nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+        fun pane2At(): LBox? = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_PANE2 }?.boundsInRoot
+            ?.let { LBox(it.left / d, it.top / d, it.right / d, it.bottom / d) }
+        val cont = act.getString(com.oneuibook.siren.next.R.string.continue_playing)
+        at(1f, expand = 1f)
+        settle(900)
+        val pv = lay().preview
+        tap(pv.cx, pv.cy)
+        settle(1200)
+        var l = lay()
+        keep("1_lyrics")
+        check("T1", "태블릿 전체 화면: 가사는 옆 패널 (커버 4 : 패널 6)",
+            motion.lyrics.value >= 0.99f && motion.second == null && kotlin.math.abs(l.cover.r - w * 0.4f) < 1f && l.lyrics.l >= w * 0.4f + 16f + 26f - 0.5f
+                && kotlin.math.abs(l.lyrics.r - (w - 16f - 26f)) < 1f && TAG_PAGE in tags(),
+            "lyrics=${motion.lyrics.value} second=${motion.second} cover=${l.cover} lines=${l.lyrics}")
+        tap(l.strip.l + 70f, l.strip.cy)
+        settle(1400)
+        l = lay()
+        var p2 = pane2At()
+        keep("2_lyrics_queue")
+        check("T2", "가사 옆에서 재생 중 줄을 누르면 대기열이 둘째 패널 (1:1:1), 가사는 그대로",
+            motion.second == Panel.QUEUE && motion.lyrics.value >= 0.99f && motion.sheet.value <= 0.01f && kotlin.math.abs(l.cover.r - w / 3f) < 1f
+                && kotlin.math.abs(l.lyrics.r - (w * 2f / 3f - 16f - 26f)) < 1f && kotlin.math.abs(l.pane2.l - (w * 2f / 3f + 16f)) < 1f && kotlin.math.abs(l.pane2.r - (w - 16f)) < 1f
+                && p2 != null && kotlin.math.abs(p2.l - l.pane2.l) < 1f && kotlin.math.abs(p2.r - l.pane2.r) < 1f && TAG_PAGE in tags() && textIn(cont, l.pane2) != null,
+            "second=${motion.second} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} cover=${l.cover} lines=${l.lyrics} pane2=${l.pane2} drawn=$p2 ${allTexts()}")
+        val pl = l.plateau
+        drag(pl.cx, pl.t + 20f, pl.cx, pl.t + 20f - 100f, steps = 30, settleMs = 1400)
+        l = lay()
+        keep("2_lyrics_info")
+        check("T3", "패널 둘일 때 위로 쓸면 곡 정보가 둘째 패널을 대신함",
+            motion.second == Panel.INFO && motion.lyrics.value >= 0.99f && kotlin.math.abs(l.cover.r - w / 3f) < 1f && pane2At() != null && textIn(cont, l.pane2) == null,
+            "second=${motion.second} lyrics=${motion.lyrics.value} cover=${l.cover} ${allTexts()}")
+        tap(l.strip.l + 70f, l.strip.cy)
+        settle(1400)
+        l = lay()
+        check("T4", "곡 정보 패널 옆에서 재생 중 줄을 누르면 대기열이 그 자리를 대신함", motion.second == Panel.QUEUE && motion.lyrics.value >= 0.99f && textIn(cont, l.pane2) != null,
+            "second=${motion.second} ${allTexts()}")
+        // the queue's own way to the lyrics (its fourth capsule): the lyrics, the first pane, close; the queue moves over
+        val tw = (l.pane2.w - 48f - 30f) / 4f
+        tap(l.pane2.l + 24f + 3f * (tw + 10f) + tw / 2f, l.pane2.t + 4f + 18f)
+        settle(1400)
+        l = lay()
+        keep("1_queue")
+        check("T5", "첫 패널(가사)을 닫으면 둘째(대기열)가 그 자리로, 다시 4 : 6",
+            motion.second == null && motion.lyrics.value <= 0.01f && motion.sheet.value >= 0.99f && !motion.info && kotlin.math.abs(l.cover.r - w * 0.4f) < 1f
+                && TAG_PAGE !in tags() && pane2At() == null && textIn(cont, l.sheetPanel) != null,
+            "second=${motion.second} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} cover=${l.cover} ${allTexts()}")
+        val pq = l.plateau
+        drag(pq.cx, pq.t + 20f, pq.cx, pq.t + 20f - 100f, steps = 30, settleMs = 1400)
+        val two = motion.second == Panel.INFO && motion.sheet.value >= 0.99f && !motion.info
+        keep("2_queue_info")
+        back()
+        settle(1200)
+        l = lay()
+        check("T6", "뒤로가기는 둘째 패널부터 닫고 첫 패널은 남음", two && motion.second == null && motion.sheet.value >= 0.99f && !motion.info && kotlin.math.abs(l.cover.r - w * 0.4f) < 1f,
+            "two=$two second=${motion.second} sheet=${motion.sheet.value} info=${motion.info} cover=${l.cover}")
+        drag(pq.cx, pq.t + 20f, pq.cx, pq.t + 20f - 100f, steps = 30, settleMs = 1400)
+        val again = motion.second == Panel.INFO
+        val hd = lay().handle!!
+        drag(hd.cx, hd.cy, hd.cx + w * 0.45f, hd.cy)
+        settle(900)
+        check("T7", "스플릿으로 돌아가면 첫 패널만 남음", again && motion.expand.value <= 0.01f && motion.second == null && motion.pane2.value <= 0.001f && motion.sheet.value >= 0.99f,
+            "again=$again expand=${motion.expand.value} second=${motion.second} pane2=${motion.pane2.value} sheet=${motion.sheet.value}")
+        back()
+        settle(900)
+        motion.info = false
     }
 
     /** A split window: the player beside the pages, the handle to the full window and back, past the end it closes. */
@@ -725,6 +821,8 @@ abstract class BehaviourRig {
         commonPlayerChecks()
         at(1f)
         if (kind() == WindowKind.TABLET_SPLIT) {
+            tabletPanes()
+            at(1f)
             val s0 = share()
             val h0 = lay().handle!!
             drag(h0.cx, h0.cy, h0.cx + 160f, h0.cy)
@@ -744,7 +842,7 @@ abstract class BehaviourRig {
             // S9 (b27, user "위로 올라오면서 열려야지"): from the music bar the pane rises out of the bottom with the finger,
             // in its own place (not in from the side), corners round on the way; let go past half, it opens
             at(0f)
-            val rest = Layout.compute(spec(), com.oneuibook.siren.next.state.Progress(open = 1f), share(), app.store.value.panels).pane
+            val rest = Layout.compute(spec(), com.oneuibook.siren.next.state.Progress(open = 1f), share()).pane
             val g2 = bar(w); val m2 = g2.mini
             if (m2 == null) check("S9", "음악 바 위로 끌면 아래에서 올라옴", false, "no music bar")
             else {

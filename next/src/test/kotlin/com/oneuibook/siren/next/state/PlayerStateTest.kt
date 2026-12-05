@@ -41,14 +41,6 @@ class PlayerStateTest {
         assertEquals(1000L, pb.copy(playing = false).positionAt(20_000))
     }
 
-    @Test fun panelsOpenBesideEachOther() {
-        var s = PlayerState()
-        s = s.togglePanel(Panel.LYRICS).togglePanel(Panel.QUEUE)
-        assertEquals(listOf(Panel.LYRICS, Panel.QUEUE), s.panels)
-        assertEquals("a third kind replaces the second", listOf(Panel.LYRICS, Panel.INFO), s.togglePanel(Panel.INFO).panels)
-        assertEquals("the same one again closes it", listOf(Panel.QUEUE), s.togglePanel(Panel.LYRICS).panels)
-    }
-
     @Test fun progressValuesStayInRange() {
         assertTrue(runCatching { Progress(open = 1.2f) }.isFailure)
         assertTrue(runCatching { Progress(lyrics = -0.1f) }.isFailure)

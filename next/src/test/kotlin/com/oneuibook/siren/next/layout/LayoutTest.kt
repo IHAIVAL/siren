@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.layout
 
-import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Progress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -191,13 +190,43 @@ class LayoutTest {
         assertTrue(upright.preview.h >= Layout.PREVIEW_MIN)
     }
 
+    /**
+     * The tablet's full window on its side (old tabletFull, user 12-03 16:35): one pane open, cover 4 : pane 6; two, a
+     * third each. The numbers are 0.20.0's own for 1400 × 876 (ref_tablet_side_full_lyrics; tabletPanes for the thirds).
+     */
     @Test fun tabletSidePanels() {
-        val win = devices.getValue("Tab S10+ side")
-        val one = Layout.compute(win, Progress(open = 1f, expand = 1f), panels = listOf(Panel.LYRICS))
-        assertTrue("player 4 : panel 6 ${one.panels}", near(one.panels[0].second.l, win.w * 0.4f + Layout.PANEL_IN))
-        assertTrue("cover in the 40% column", one.cover.r <= win.w * 0.4f + 0.01f)
-        val two = Layout.compute(win, Progress(open = 1f, expand = 1f), panels = listOf(Panel.LYRICS, Panel.QUEUE))
-        assertTrue("1:1:1", near(two.panels[0].second.l, win.w / 3f + Layout.PANEL_IN, 0.1f) && near(two.panels[1].second.l, win.w * 2f / 3f + Layout.PANEL_IN, 0.1f))
+        // (0.20.0's own numbers on this window, no status bar inset, 2 px a dp: ref_layout.tsv tablet_side_full_lyrics / panes_*)
+        val win = WindowSpec(1400f, 876f, density = 2f)
+        fun at(lyrics: Float, sheet: Float = 0f, pane2: Float = 0f) = Layout.compute(win, Progress(open = 1f, expand = 1f, lyrics = lyrics, sheet = sheet, pane2 = pane2))
+        val none = at(0f)
+        assertTrue("no pane: half and half ${none.cover}", near(none.cover.w, 700f) && near(none.plateau.l, 700f))
+        val one = at(1f)
+        // (half the height to spare over the card above the cover: old landStage band, (626 − 14 − 560) / 2)
+        assertTrue("cover 4: ${one.cover}", near(one.cover.l, 0f) && near(one.cover.t, 26f) && near(one.cover.r, 560f) && near(one.cover.b, 586f))
+        assertTrue("the card under the cover and its melt, clear of the parked handle: ${one.plateau}",
+            near(one.plateau.l, 26f) && near(one.plateau.r, 580f) && near(one.plateau.b, 856f) && near(one.plateau.h, 230f, 1.2f))
+        assertTrue("the strip keeps the preview's place: ${one.strip} vs ${none.strip}", near(one.strip.l, none.strip.l) && near(one.strip.r, 1384f) && near(one.strip.t, 800f) && near(one.strip.b, 856f))
+        // (old panelRect 596 … 1384, down to 8dp above the strip; the lines 26dp inside it)
+        assertTrue("pane 6: ${one.lyrics}", near(one.lyrics.l, 596f + 26f) && near(one.lyrics.r, 1384f - 26f) && near(one.lyrics.b, 792f))
+        assertEquals("no second pane", 0f, one.pane2Alpha, 0f)
+        val queue = at(0f, sheet = 1f)
+        assertTrue("the queue in the same pane, 30dp down: ${queue.sheetPanel}", near(queue.sheetPanel.l, 596f) && near(queue.sheetPanel.t, 30f)
+            && near(queue.sheetPanel.r, 1384f) && near(queue.sheetPanel.b, 792f) && near(queue.cover.r, 560f))
+        // (old infoPaneTop: ⋮ 1350,8 – 1388,46 over the pane, the song info from 4dp under it)
+        assertEquals("the song info under ⋮", 50f, Layout.infoTop(0f, queue.sheetPanel, queue.more), 0.1f)
+        assertEquals("⋮ further down: 8dp under the status bar", 8f, Layout.infoTop(0f, queue.sheetPanel, queue.more.offset(0f, 100f)), 0.1f)
+        val two = at(1f, pane2 = 1f)
+        assertTrue("1:1:1 cover ${two.cover}", near(two.cover.r, 1400f / 3f, 0.1f) && near(two.cover.t, 72.5f, 0.1f) && near(two.plateau.r, 482f) && near(two.plateau.t, 626f, 1.2f))
+        assertTrue("1:1:1 first ${two.lyrics}", near(two.lyrics.r, 1400f * 2f / 3f - 16f - 26f, 0.1f) && two.lyrics.l >= 1400f / 3f + 16f + 26f)
+        assertTrue("1:1:1 second, from the lyrics' top ${two.pane2}", near(two.pane2.l, 1400f * 2f / 3f + 16f, 0.1f) && near(two.pane2.t, 4f) && near(two.pane2.r, 1384f, 0.1f) && near(two.pane2.b, 792f))
+        assertTrue("beside the queue the second starts where it does", near(at(0f, sheet = 1f, pane2 = 1f).pane2.t, 30f))
+        assertEquals("the second shown", 1f, two.pane2Alpha, 0f)
+        // half way in: the cover's column between 4 : 6 and a third, the first pane ending 32dp before the second begins
+        val mid = at(1f, pane2 = 0.5f)
+        assertTrue("half way ${mid.cover} ${mid.pane2}", mid.cover.r < 560f - 5f && mid.cover.r > 1400f / 3f + 5f && mid.pane2.l > 1400f * 2f / 3f && mid.pane2.l < 1400f
+            && near(mid.pane2.l - (mid.lyrics.r + 26f), 32f, 0.1f))
+        // beside the pages there is no second pane
+        assertEquals(0f, Layout.compute(win, Progress(open = 1f, expand = 0.5f, lyrics = 1f, pane2 = 1f)).pane2Alpha, 0f)
     }
 
     @Test fun lyricsPagePutsTheCoverInTheHeaderAndCompactsThePlateau() {

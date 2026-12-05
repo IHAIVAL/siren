@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.layout
 
-import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Progress
 
 /**
@@ -18,7 +17,7 @@ import com.oneuibook.siren.next.state.Progress
  *  - [mini]: the block raised to the top while the queue / info [sheetPanel] is up (with the plateau background, user
  *    12-05), shown by Progress.sheet.
  *  Every element always has a box, so moving between any two states never jumps.
- *  - [panels]: the full-width tablet's side panels.
+ *  - [pane2]: the tablet's full window on its side: the second pane beside the first (lyrics, queue, song info).
  *  - [header]: the lyrics page's title row beside the cover's thumbnail (title, artist, ＋; the one ⋮ comes down beside it), shown by [headerAlpha];
  *    [chipsAlpha] shows [chips]; [coverAlpha] the cover.
  *  - [ghosts]: copies that fade in place while the player expands with the lyrics open (§3.5: the header cover and
@@ -75,7 +74,12 @@ data class PlayerLayout(
     val sheetPanel: Box,
     /** How far the sheet's head rises (old travel = stripTop − sheetTop), dp; 0 where the queue opens in a column. */
     val sheetTravel: Float = 0f,
-    val panels: List<Pair<Panel, Box>> = emptyList(),
+    /**
+     * The tablet's full window on its side (old tabletFull, user 12-03 16:35): a second pane right of the first, a third
+     * of the window (old pane2Rect), shown by [pane2Alpha]. The first is [lyrics] or [sheetPanel].
+     */
+    val pane2: Box = Box(0f, 0f, 0f, 0f),
+    val pane2Alpha: Float = 0f,
     val header: Box = Box(0f, 0f, 0f, 0f),
     val headerAlpha: Float = 0f,
     val chipsAlpha: Float = 0f,
@@ -165,24 +169,34 @@ object Layout {
     /** The split pane's rise: from this far under the window's bottom, with corners this round (old riseSpan, 28dp). */
     const val RISE_GAP = 8f
     const val RISE_R = 28f
+    /** The tablet's full window with one pane open: the cover's column (old TABLET_ONE_PANE_STAGE), and the panes' margins. */
+    const val TABLET_ONE_PANE = 0.4f
+    const val TABLET_PANE_IN = 16f
+    /** The queue beside the cover starts this far under the status bar (old panelRect.top). */
+    const val LIST_TOP = 30f
+
+    /**
+     * Old infoPaneTop: the song info beside the cover starts 8dp under the status bar, and under ⋮ where ⋮ sits over its
+     * pane, so the first card never runs under it (user 12-02 "곡정보랑 삼점 겹침").
+     */
+    fun infoTop(top: Float, pane: Box, more: Box): Float {
+        val t = top + 8f
+        return if (more.r > pane.l && more.b > t && more.t < t + 64f) more.b + 4f else t
+    }
     /** The mirror canvas: the cover plus this many cover sizes on every side (§3.2, one sheet per track). */
     const val SHEET_EXTENT = 1.25f
 
-    /**
-     * [share]: the player's share on split windows (SplitShare.resolve); [panels]: side panels open on the full-width
-     * tablet player.
-     */
+    /** [share]: the player's share on split windows (SplitShare.resolve). */
     fun compute(
         win: WindowSpec,
         p: Progress,
         share: Float = SplitShare.default(WindowKind.of(win), win.w),
-        panels: List<Panel> = emptyList(),
         m: PlateauMetrics = PlateauMetrics(),
     ): PlayerLayout {
         val kind = WindowKind.of(win)
         val full = win.box
         if (!kind.split) {
-            val content = content(kind, full, win, p, m, panels, inSplit = false)
+            val content = content(kind, full, win, p, m, inSplit = false)
             // opening: the player rises from the bottom (the bottom bar's morph is drawn by the bar, N8)
             return content.moved(0f, (1f - p.open) * win.h).copy(pages = if (p.open < 1f) full else null)
         }
@@ -193,8 +207,8 @@ object Layout {
         val pagesSplit = Box(0f, 0f, bandBox.l, win.h)
         // beside the pages ↔ the whole window: both ends laid out, everything moves between them (§3.5: nothing teleports,
         // the plateau moves as one block, the pages stay still under the player)
-        val a = content(kind, split, win, p, m, emptyList(), inSplit = true)
-        val b = content(kind, full, win, p, m, panels, inSplit = false)
+        val a = content(kind, split, win, p, m, inSplit = true)
+        val b = content(kind, full, win, p, m, inSplit = false)
         val e = p.expand
         var out = PlayerLayout(
             kind = kind,
@@ -225,7 +239,7 @@ object Layout {
             chips = lerp(a.chips, b.chips, e),
             mini = lerp(a.mini, b.mini, e), sheetTravel = lerp(a.sheetTravel, b.sheetTravel, e),
             sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
-            panels = if (e >= 1f) b.panels else emptyList(),
+            pane2 = b.pane2, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f,
             stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
         )
         // with the lyrics open the header cover and title fade where they are and the big cover fades in at its place;
@@ -270,16 +284,15 @@ object Layout {
         cover = cover.offset(dx, dy), sheet = sheet.offset(dx, dy), plateau = plateau.offset(dx, dy),
         preview = preview.offset(dx, dy), lyrics = lyrics.offset(dx, dy), chips = chips.offset(dx, dy),
         mini = mini.offset(dx, dy), sheetPanel = sheetPanel.offset(dx, dy), strip = strip.offset(dx, dy), more = more.offset(dx, dy),
-        panels = panels.map { it.first to it.second.offset(dx, dy) },
+        pane2 = pane2.offset(dx, dy),
         header = header.offset(dx, dy), ghosts = ghosts.map { it.copy(box = it.box.offset(dx, dy)) },
         stage = stage?.offset(dx, dy),
     )
 
     /** The player's content in [pane] for the window's arrangement (split pane, full window): the old app's resting layout. */
     private fun content(
-        kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, panels: List<Panel>, inSplit: Boolean,
+        kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, inSplit: Boolean,
     ): PlayerLayout {
-        if (!inSplit && kind == WindowKind.TABLET_SPLIT && panels.isNotEmpty()) return withPanels(kind, pane, win, p, m, panels)
         val r = rest(kind, pane, win, inSplit)
         return when (r.form) {
             Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE, Classic.Form.V4 -> twoColumn(kind, pane, win, p, m, r)
@@ -385,6 +398,8 @@ object Layout {
         val lyricsBox: Box
         var formTo = PlateauRows.Form.of(r)
         var stage: Box? = null
+        var pane2 = Box(0f, 0f, 0f, 0f)
+        val tablet = kind == WindowKind.TABLET_SPLIT && r.form == Classic.Form.TWO_COL
         if (r.form == Classic.Form.V4) {
             // (b30, user "5:5도 안맞잖아" / "이 상황에서는 걍 커버랑 같은 화면을 렌더하면 되는건데": the left half is the cover
             // screen's player, the same one-column composition the split's pane shows, laid out for that half; the lyrics
@@ -399,14 +414,43 @@ object Layout {
             lyricsBox = Box(left.r, lyricsTop, pane.r, pane.b - win.insets.bottom - 20f)
             formTo = PlateauRows.Form.of(h)
         } else if (r.form == Classic.Form.TWO_COL) {
-            val half = pane.w / 2f
+            // (old stageShare: half and half; on the tablet's full window, old tabletFull, user 12-03 16:35 "앨범 커버가 4"
+            // / "두개 띄워서 1:1:1": cover 4 : pane 6 with one pane open, a third each with two. Ally QA 12-06: Next had the
+            // tablet half and half and one pane at a time)
+            val half = pane.w * if (tablet) lerp(TABLET_ONE_PANE, 1f / 3f, p.pane2) else 0.5f
             val stripB = pane.b - win.insets.bottom - 20f
-            // (under the status bar, never onto the card)
-            val c = Box.square(pane.l, maxOf(pane.t, minOf(top, stripB - r.card.h - half)), half)
-            strip = Box(pane.l + half + 16f, stripB - r.strip.h, pane.r - 16f, stripB)
-            card = Box(c.l + 31.2f, stripB - r.card.h, c.r - 8f, stripB)
+            // (under the status bar, never onto the card; where the column has height to spare over the card, half of it
+            // above the cover: old landStage band, topShare 1:1. The tablet's cover at 4 : 6 stands 26dp down, at a third
+            // 72.5)
+            val band = Classic.floorPx(Classic.autoTopBand(maxOf(0f, stripB - r.card.h - Classic.STAGE_CARD_GAP - top - half), 0.5f, 0f,
+                Classic.TOP_SHARE_MIN_FREE), win.density)
+            val c = Box.square(pane.l, if (band > 0f) top + band else maxOf(pane.t, minOf(top, stripB - r.card.h - half)), half)
+            // (old card under the cover: 12dp inside, not the right column's 24)
+            formTo = formTo.copy(under = true)
+            // (old tabletFull: the strip keeps the preview's place and width while the cover's column narrows)
+            strip = if (tablet) Box(r.strip.l, stripB - r.strip.h, r.strip.r, stripB)
+                else Box(pane.l + half + 16f, stripB - r.strip.h, pane.r - 16f, stripB)
+            // (old landB card under the cover: one width in both columns, the right one's past the cover's melt, 8dp from
+            // its ends; centred under the cover and its melt, clear of the handle parked at the left edge (14 + 12dp).
+            // 31.2 … cover − 8 on the 와이드 폴드, 28.6 on the 폴드 울트라, 26 … cover + 20 on the tablet's 4 : 6)
+            val vis = c.w * Classic.LAND_BLEED_SHARE
+            val lim = half + vis
+            val lL = if (kind.split) PARKED_X + 12f else FLOAT
+            val cw = minOf(maxOf(Classic.STAGE_CARD_MIN_W, c.w + vis - 2f * FLOAT), lim - 2f * FLOAT)
+            val cardW = minOf(maxOf(Classic.STAGE_CARD_MIN_W, minOf(cw, pane.w - lim - 2f * FLOAT)), lim - FLOAT - lL)
+            val cardX = pane.l + (c.w / 2f + vis / 2f - cardW / 2f).coerceIn(lL, maxOf(lL, lim - cardW - FLOAT))
+            card = Box(cardX, stripB - r.card.h, cardX + cardW, stripB)
             cover = c
-            lyricsBox = Box(pane.l + half, lyricsTop, pane.r, strip.t - 8f)
+            if (tablet) {
+                // (old tabletPanes: the first pane from past the cover's melt (at least 16dp in) to the second's edge, 16dp
+                // short of it; the second a third of the window, 16dp in on both sides, coming in from the right edge;
+                // both end 8dp above the strip)
+                val inset = maxOf(TABLET_PANE_IN, vis + 8f)
+                val edge = lerp(pane.r, pane.l + half + (pane.w - half) / 2f, p.pane2)
+                lyricsBox = Box(pane.l + half + inset, lyricsTop, edge - TABLET_PANE_IN, strip.t - 8f)
+                // (old pane2Rect: from the first's top, the lyrics' or the list's)
+                pane2 = Box(edge + TABLET_PANE_IN, lerp(top + LIST_TOP, panelTop, p.lyrics), edge + pane.w / 3f - TABLET_PANE_IN, strip.t - 8f)
+            } else lyricsBox = Box(pane.l + half, lyricsTop, pane.r, strip.t - 8f)
         } else {
             cover = r.cover
             strip = r.strip
@@ -448,30 +492,20 @@ object Layout {
             // (b30, user "가사창 계속 재생창 위 버튼 전부 겹쳐짐": the queue opened from the lyrics takes their place in the right
             // column, as old setPanel(2) did; the lyrics and their buttons go while it comes, and come back as it goes)
             preview = r.preview, lyrics = text, lyricsAlpha = p.lyrics * (1f - p.sheet),
-            lyricsSp = LyricsLook.bigSp(if (unfolded) win.w / 2f - 16f else panel.w + 2f * PANEL_IN), lyricsGap = LyricsLook.BIG_GAP,
+            // (old setBig: the pane's own width on the tablet)
+            lyricsSp = LyricsLook.bigSp(if (unfolded) win.w / 2f - 16f else if (tablet) panel.w else panel.w + 2f * PANEL_IN), lyricsGap = LyricsLook.BIG_GAP,
             lyricsAnchor = (anchorY - text.t).coerceIn(0f, text.h),
             chips = chipsTop, chipsAlpha = fadeIn(p.lyrics) * (1f - p.sheet),
             mini = Box(panel.l + PANEL_IN, top + FLOAT, panel.r - PANEL_IN, top + FLOAT + m.mini),
-            sheetPanel = Box(panel.l, top + 4f, panel.r, panel.b), queueAlpha = p.sheet, raise = 0f,
+            // (old panelRect for the queue beside the cover: 30dp under the status bar, its buttons under ⋮'s row)
+            sheetPanel = Box(panel.l, top + if (r.form == Classic.Form.V4) 4f else LIST_TOP, panel.r, panel.b), queueAlpha = p.sheet, raise = 0f,
             strip = lerp(r.strip, strip, l), stripAlpha = 1f, stripWide = 1f,
             more = r.more, moreAlpha = 1f,
             // (b30 "5대5": on two columns the cover's half keeps its mirror; the right half is the block's)
-            stage = stage ?: if (r.form == Classic.Form.TWO_COL) Box(pane.l, pane.t, pane.l + pane.w / 2f, pane.b) else null,
+            stage = stage ?: if (r.form == Classic.Form.TWO_COL) Box(pane.l, pane.t, lerp(pane.l + pane.w / 2f, cover.r, l), pane.b) else null,
+            // (old pane2Alpha: the second pane fades in over the last 70 % of its way in)
+            pane2 = pane2, pane2Alpha = ((p.pane2 - 0.3f) / 0.7f).coerceIn(0f, 1f),
         )
-    }
-
-    /** Full-width tablet with side panels (§3.5): one panel = player 4 : panel 6, two = 1:1:1. */
-    private fun withPanels(
-        kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, panels: List<Panel>,
-    ): PlayerLayout {
-        val shares = if (panels.size == 1) listOf(0.4f) else listOf(1f / 3f, 2f / 3f)
-        val cuts = listOf(pane.l) + shares.map { pane.l + pane.w * it } + pane.r
-        val player = Box(cuts[0], pane.t, cuts[1], pane.b)
-        val base = oneColumn(kind, player, win, p.copy(lyrics = 0f), m, rest(kind, player, win, inSplit = true))
-        val boxes = panels.mapIndexed { i, kindOf ->
-            kindOf to Box(cuts[i + 1] + PANEL_IN, pane.t + win.insets.top + FLOAT, cuts[i + 2] - PANEL_IN, pane.b - win.insets.bottom - FLOAT)
-        }
-        return base.copy(pane = pane, panels = boxes, preview = if (Panel.LYRICS in panels) base.preview.copy(t = base.preview.b) else base.preview)
     }
 
     /** The mirror canvas around a cover: the same factor everywhere, so it is never rebuilt for a new size. */

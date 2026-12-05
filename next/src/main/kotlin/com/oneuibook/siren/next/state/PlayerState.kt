@@ -150,7 +150,7 @@ data class OutputDevice(val id: String, val name: String, val kind: Kind, val ty
     }
 }
 
-/** What a side panel / sheet holds. */
+/** What a pane beside the cover / the sheet holds. */
 enum class Panel { LYRICS, QUEUE, INFO }
 
 /**
@@ -160,9 +160,13 @@ enum class Panel { LYRICS, QUEUE, INFO }
  *  - [lyrics]: cover page → lyrics page.
  *  - [sheet]: the queue / song info sheet down → up (one-column players).
  */
-data class Progress(val open: Float = 0f, val expand: Float = 0f, val lyrics: Float = 0f, val sheet: Float = 0f) {
+data class Progress(
+    val open: Float = 0f, val expand: Float = 0f, val lyrics: Float = 0f, val sheet: Float = 0f,
+    /** The tablet's full window on its side: the second pane out past the right edge → a third of the window (old pane2K). */
+    val pane2: Float = 0f,
+) {
     init {
-        for (v in floatArrayOf(open, expand, lyrics, sheet)) require(v in 0f..1f) { "progress values are 0..1: $this" }
+        for (v in floatArrayOf(open, expand, lyrics, sheet, pane2)) require(v in 0f..1f) { "progress values are 0..1: $this" }
     }
 }
 
@@ -179,8 +183,6 @@ data class PlayerState(
     val progress: Progress = Progress(),
     /** Sing is on for this track only (§3.3): a new track turns it off by itself. */
     val singFor: TrackId? = null,
-    /** Side panels open on a full-width tablet player, left to right (§3.5; at most two). */
-    val panels: List<Panel> = emptyList(),
     /** The current track's tempo, when a source for it knows (the quality line, lyrics spacing); null until then. */
     val bpm: Float? = null,
 ) {
@@ -196,13 +198,4 @@ data class PlayerState(
 
     fun withSing(on: Boolean, hasPronunciation: Boolean): PlayerState =
         copy(singFor = if (on && hasPronunciation && track != null) track.id else null)
-
-    /** Opens [panel] beside the others (at most two: a third kind replaces the second); the same one again closes it. */
-    fun togglePanel(panel: Panel): PlayerState = copy(
-        panels = when {
-            panel in panels -> panels - panel
-            panels.size < 2 -> panels + panel
-            else -> listOf(panels[0], panel)
-        }
-    )
 }

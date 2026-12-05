@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.layout.LyricsIn
+import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.Progress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -22,7 +23,11 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     val lyrics = Animatable(0f)
     val sheet = Animatable(0f)
 
-    val progress: Progress get() = Progress(open.value.coerceIn(0f, 1f), expand.value.coerceIn(0f, 1f), lyrics.value.coerceIn(0f, 1f), sheet.value.coerceIn(0f, 1f))
+    /** The tablet's second pane: out past the right edge → a third of the window (old pane2K). */
+    val pane2 = Animatable(0f)
+
+    val progress: Progress get() = Progress(open.value.coerceIn(0f, 1f), expand.value.coerceIn(0f, 1f), lyrics.value.coerceIn(0f, 1f),
+        sheet.value.coerceIn(0f, 1f), pane2.value.coerceIn(0f, 1f))
 
     /** Runs [a] to [to] at the motion's pace (a full run [FULL_MS], a shorter one in proportion). */
     fun run(a: Animatable<Float, *>, to: Float) = scope.launch { a.animateTo(to, tween(Settle.durationMs(a.value, to), easing = EASE)) }
@@ -33,7 +38,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** The finger let go at [velocity] (progress units a second): to the end it was flung to, else the nearer one. */
     fun release(a: Animatable<Float, *>, velocity: Float) = run(a, Settle.target(a.value, velocity))
 
-    fun toggleLyrics() = runLyrics(if (lyrics.targetValue > 0.5f) 0f else 1f)
+    fun toggleLyrics() { if (!pick(Panel.LYRICS)) runLyrics(if (lyrics.targetValue > 0.5f) 0f else 1f) }
 
     /** The lyrics' run time for a whole way (old: 520 ms on the wide full window, 380 elsewhere); the screen sets it. */
     var lyricsMs = LyricsIn.MS
@@ -54,8 +59,77 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     var onePane = false
     private var infoOverQueue = false
 
+    // ---- the tablet's full window on its side: a second pane beside the first (old TABLET_PANES, user 12-03 16:35 KST:
+    // "10 전부 플레이어일때 옆에 띄우는거 / 세가지 / 가사 곡정보 다음재생", "두개 띄워서 1:1:1도 되고", "두개만 띄울땐 4:6").
+    // Another pane's way in opens it on the right (cover, first and second a third each); the same one again closes its
+    // pane (the second moves over into the first's place); with two open a third kind replaces the second; Back closes
+    // the second first; leaving the full window keeps the first only.
+
+    /** The window is the tablet's full one on its side (old tabletFull); the screen sets it. */
+    var panes = false
+    /** What the second pane holds (old panel2); null: none. */
+    var second by mutableStateOf<Panel?>(null)
+        private set
+    /** The second pane's content coming in over another kind's (old: a 260 ms fade, nothing moves). */
+    val swap = Animatable(1f)
+
+    /** The first pane (old panel): the lyrics, or the queue / song info where the sheet is a pane. */
+    private fun first(): Panel? = when {
+        sheet.targetValue > 0.5f -> if (info) Panel.INFO else Panel.QUEUE
+        lyrics.targetValue > 0.5f -> Panel.LYRICS
+        else -> null
+    }
+
+    private fun runPane2(to: Float, end: () -> Unit = {}) = scope.launch {
+        pane2.animateTo(to, tween(maxOf(Settle.MIN_MS, (PANE2_MS * abs(to - pane2.value)).toInt()), easing = EMPHASIZED))
+        end()
+    }
+
+    /**
+     * A pane asked for on the tablet's full window with a pane open (old pickPane): true when it was taken here, false
+     * when the caller does what it always did (one pane: it closes, or none: it opens).
+     */
+    private fun pick(p: Panel): Boolean {
+        val f = first()
+        if (!panes || f == null) return false
+        // (the song info has no button: a swipe up asks for it again while it is up, and nothing changes)
+        if (p == Panel.INFO && (f == p || second == p)) return true
+        if (p == f) {
+            // the first closes: the second moves over into its place, the cover's column back to 4 : 6
+            val q = second ?: return false
+            second = null
+            scope.launch {
+                if (q == Panel.LYRICS) { lyrics.snapTo(1f); sheet.snapTo(0f) }
+                else { info = q == Panel.INFO; infoOverQueue = false; sheet.snapTo(1f); lyrics.snapTo(0f) }
+            }
+            runPane2(0f)
+            return true
+        }
+        if (p == second) { closeSecond(); return true }
+        val replace = second != null && pane2.value >= 0.999f
+        second = p
+        if (replace) scope.launch { swap.snapTo(0f); swap.animateTo(1f, tween(260)) }
+        else runPane2(1f)
+        return true
+    }
+
+    /** The second pane goes out to the right edge, the first and the cover widening back to 4 : 6 (old closePane2). */
+    private fun closeSecond() {
+        val was = second ?: return
+        runPane2(0f) { if (second == was && pane2.value <= 0.001f) second = null }
+    }
+
+    /** No second pane, at once: the window is no longer the tablet's full one (old dropPane2Now). */
+    fun dropSecond() {
+        if (second == null && pane2.value == 0f) return
+        second = null
+        scope.launch { pane2.snapTo(0f) }
+    }
+
     /** The queue, up; once it is, on two columns the lyrics under it are closed (nothing of them shows by then). */
     private fun queueUp() {
+        // (old setPanel(2): the queue asked for as the first while it is the second moves over)
+        if (second == Panel.QUEUE) dropSecond()
         info = false
         val up = run(sheet, 1f)
         if (onePane && lyrics.targetValue > 0f) scope.launch { up.join(); if (sheet.value > 0.99f && !info) lyrics.snapTo(0f) }
@@ -67,28 +141,32 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      * over to the queue; with the queue up, down.
      */
     fun toggleSheet() {
+        if (pick(Panel.QUEUE)) return
         if (sheet.targetValue > 0.5f) { if (info) info = false else run(sheet, 0f); return }
         queueUp()
     }
 
     /** The strip beside its text (old toggleSheet): up with the queue; up already, with either, down. */
     fun sheetUpOrDown() {
+        if (pick(Panel.QUEUE)) return
         if (sheet.targetValue > 0.5f) { run(sheet, 0f); return }
         queueUp()
     }
 
     /** The song info, up (two columns: a swipe up, old showWideInfo). */
     fun openInfo() {
+        if (pick(Panel.INFO)) return
         if (!info) infoOverQueue = sheet.targetValue > 0.5f
         info = true
         run(sheet, 1f)
     }
 
-    /** The queue, up (the lyrics' ☰). */
-    fun openQueue() = queueUp()
+    /** The queue, up (the lyrics' ☰: old `if (panel == 1) setPanel(2)`, nothing while the lyrics are the second pane). */
+    fun openQueue() { if (second != Panel.LYRICS) queueUp() }
 
     /** Back: the sheet, then the lyrics, then the full window, then the player. False when nothing was open. */
     fun back(split: Boolean): Boolean = when {
+        second != null -> { closeSecond(); true }
         sheet.targetValue > 0f -> { if (onePane && info && infoOverQueue) info = false else run(sheet, 0f); true }
         lyrics.targetValue > 0f -> { runLyrics(0f); true }
         split && expand.targetValue > 0f -> { run(expand, 0f); true }
@@ -99,6 +177,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     companion object {
         /** One Ui-like ease: quick start, long soft end. */
         val EASE = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
+        /** The second pane's way in or out (old PANE2_MS). */
+        const val PANE2_MS = 420
         /** Old Ui.EMPHASIZED (0.2, 0, 0, 1). */
         val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     }

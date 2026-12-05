@@ -78,6 +78,10 @@ object Classic {
     const val LAND_COL_MARGIN = 32f
     const val LAND_BLEED_SHARE = 0.05f
     const val LAND_FOLD_MAX_H = 480f
+    /** The card under the cover is never narrower than this (old STAGE_CARD_MIN_W). */
+    const val STAGE_CARD_MIN_W = 280f
+    /** The least room between a cover and the card under it in its column (old STAGE_CARD_GAP_DP). */
+    const val STAGE_CARD_GAP = 14f
     const val PHONE_STRIP_MAX = 420f
     /** Three 22sp lines at 1.3, or two and a two-line 15sp translation (old NOW_LINE_ROOM_SP). */
     fun lineRoom(fontScale: Float = 1f) = max(22f * 1.3f * 3f, 22f * 1.3f * 2f + 15f * 1.3f * 2f) * fontScale
@@ -119,7 +123,7 @@ object Classic {
         return if (twoColumnPlayer(w, h) && w > h) twoCol(w, h, top, nav, fontScale, coverShare) else v4(w, h, top, nav, fontScale, translation)
     }
 
-    private fun floorPx(v: Float, d: Float) = floor(v * d) / d
+    internal fun floorPx(v: Float, d: Float) = floor(v * d) / d
 
     /** bleedSlots + coverFit + layoutBleed's card. */
     private fun bleed(W: Float, H: Float, s: Float, nav: Float, gesture: Float, side: Boolean, d: Float, fs: Float, c: Boolean): Rest {
