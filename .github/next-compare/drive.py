@@ -388,21 +388,27 @@ def scenario(r, folded):
     # ---- E: the queue and the song info
     r.reset(True)
     rects, kv = r.where()
+    def strip_mid(rects, s):
+        # (the old app's strip view is the whole sheet, most of it below the screen: its middle is off the screen;
+        # the output icon's row is the strip's own row in both apps)
+        o = r.find(rects, "strip_out")
+        y = (o[1] + o[3]) / 2 if o else min((s[1] + s[3]) / 2, s[1] + (H - s[1]) / 2)
+        return (max(0, s[0]) + min(W, s[2])) / 2, y
     s = r.find(rects, "strip")
     if s:
-        r.tap_xy((s[0] + s[2]) / 2, (s[1] + s[3]) / 2)
+        r.tap_xy(*strip_mid(rects, s))
         nap(2)
         r.shot("e1_strip_tap", "재생 중 띠 탭")
         rects, kv = r.dismiss()
         r.reset(True)
         rects, kv = r.where()
         s = r.find(rects, "strip") or s
-        sx, sy = (s[0] + s[2]) / 2, (s[1] + s[3]) / 2
+        sx, sy = strip_mid(rects, s)
         r.rec("e_swipe_up", lambda: r.swipe(sx, sy, sx, max(40, sy - H * 0.45), 1000), secs=3.5)
         rects, kv = r.shot("e2_swipe_up", "띠에서 위로 밀기")
         s2 = r.find(rects, "strip")
         if s2:
-            r.tap_xy((s2[0] + s2[2]) / 2, (s2[1] + s2[3]) / 2)
+            r.tap_xy(*strip_mid(rects, s2))
             nap(2)
             r.shot("e3_strip_tap_sheet_up", "올라온 상태에서 띠 탭")
         r.back()
