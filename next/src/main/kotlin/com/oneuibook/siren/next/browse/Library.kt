@@ -44,7 +44,7 @@ fun LibraryPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
     val profile by m.profile.collectAsState()
     val liked by m.liked.ids.collectAsState()
     fun open(res: Int, kind: String) = m.open(Route.Listing(ctx.getString(res), kind))
-    PageFrame(stringResource(R.string.tab_library), padding, avatar = { Avatar(profile, m.source) { m.accountOpen = true } }) {
+    PageFrame(stringResource(R.string.tab_library), padding, avatar = { AccountButton(m) }) {
         item(key = "rows") {
             Group(null) {
                 GroupRow(stringResource(R.string.lib_liked), BIcon.HEART, onClick = { open(R.string.lib_liked, "liked") })

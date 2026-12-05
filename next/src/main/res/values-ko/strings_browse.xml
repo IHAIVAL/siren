@@ -109,4 +109,17 @@
     <string name="ptr_pull">당겨서 새로고침</string>
     <string name="ptr_release">놓으면 새로고침</string>
     <string name="ptr_refreshing">새로고침 중…</string>
+    <string name="source_local">내 기기 음악</string>
+    <string name="apple_signin">Apple Music 로그인</string>
+    <string name="connected">연결됨</string>
+    <string name="sleep_timer">슬립 타이머</string>
+    <string name="upd_check">업데이트 확인</string>
+    <string name="tab_settings">설정</string>
+    <string name="wrapped_label">Spotify Wrapped</string>
+    <string name="wrapped_sub">%1$d년 내 음악 돌아보기</string>
+    <string name="wrapped_open_app">Spotify 앱에서 열기</string>
+    <string name="upd_latest">최신 버전이에요</string>
+    <string name="upd_failed">업데이트를 확인하지 못했어요</string>
+    <string name="ytm_signin">YouTube Music 로그인</string>
+    <string name="coming_soon">곧 추가돼요</string>
 </resources>

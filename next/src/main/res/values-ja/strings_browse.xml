@@ -109,4 +109,17 @@
     <string name="ptr_pull">引っ張って更新</string>
     <string name="ptr_release">離して更新</string>
     <string name="ptr_refreshing">更新中…</string>
+    <string name="source_local">このデバイスの音楽</string>
+    <string name="apple_signin">Apple Musicにサインイン</string>
+    <string name="connected">連携済み</string>
+    <string name="sleep_timer">スリープタイマー</string>
+    <string name="upd_check">アップデートを確認</string>
+    <string name="tab_settings">設定</string>
+    <string name="wrapped_label">Spotify Wrapped</string>
+    <string name="wrapped_sub">%1$d年のあなたの音楽</string>
+    <string name="wrapped_open_app">Spotifyアプリで開く</string>
+    <string name="upd_latest">最新バージョンです</string>
+    <string name="upd_failed">アップデートを確認できませんでした</string>
+    <string name="ytm_signin">YouTube Music にログイン</string>
+    <string name="coming_soon">近日追加</string>
 </resources>

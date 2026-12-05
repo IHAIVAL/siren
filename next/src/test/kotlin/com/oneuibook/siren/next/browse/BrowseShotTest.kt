@@ -43,6 +43,7 @@ class BrowseShotTest {
     @Before fun setUp() {
         f = Fixtures("browse_shot")
         f.library()
+        Wrapped.today = { java.util.Calendar.getInstance().apply { set(2026, java.util.Calendar.DECEMBER, 5) } }
         Images.fetch = Fixtures::fakeImage
         Images.dir = null
     }
@@ -65,6 +66,7 @@ class BrowseShotTest {
             Triple("album", 0.08f) { select(Tab.HOME); open(Route.Detail(al)) },
             Triple("artist", 0.2f) { back(); open(Route.Artist(ar)) },
             Triple("menu", 0.2f) { menu.open(Items.item(Fixtures.track("t1", "Supernova Love", "IVE"))!!) },
+            Triple("account", 0.1f) { menu.close(); back(); accountOpen = true },
         )
         val missing = ArrayList<String>()
         for ((name, least, go) in pages) {

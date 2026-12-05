@@ -30,6 +30,12 @@ interface BrowseActions {
     /** The account popup's tiles. */
     fun sleepTimer() {}
     fun checkUpdate() {}
+    /** The sleep timer's time left while it runs ("12:30"), shown on its tile in the accent; null when off. */
+    fun sleepStatus(): String? = null
+    /** A newer version is known: a dot on the update tile. */
+    fun updateKnown(): Boolean = false
+    /** Sign-in for a source other than Spotify (N11, N12). */
+    fun signIn(source: Source) {}
 }
 
 /** The signed-in user's profile (avatar, name), per source. */
@@ -69,8 +75,21 @@ class BrowseModel(
     private val _profile = MutableStateFlow<Profile?>(null)
     val profile: StateFlow<Profile?> = _profile
 
-    /** The source chosen in the account popup's toggle (Spotify until the others arrive in N11). */
-    var source by mutableStateOf(Source.SPOTIFY)
+    /** The source chosen in the account popup's toggle; kept across starts. */
+    var source by mutableStateOf(Source.ofPrefix(prefs.getString("source", "") ?: "") ?: Source.SPOTIFY)
+        private set
+
+    fun pickSource(s: Source) {
+        if (s == source) return
+        source = s
+        prefs.edit().putString("source", s.prefix).apply()
+    }
+
+    /** The profile the account card and the home avatar show for [s] (only Spotify's until the other sources arrive). */
+    fun profileFor(s: Source): Profile? = if (s == Source.SPOTIFY) profile.value else null
+
+    /** The account popup's sources, in the toggle's order (user 12-05: 내 기기 음악 / Spotify / Apple Music / YouTube Music). */
+    val sources = listOf(Source.LOCAL, Source.SPOTIFY, Source.APPLE, Source.YTM)
 
     var tab by mutableStateOf(Tab.HOME)
     /** Bumped by pull to refresh: the pages load again from Spotify. */

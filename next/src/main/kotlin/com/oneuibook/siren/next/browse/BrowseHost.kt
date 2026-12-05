@@ -79,6 +79,7 @@ fun BrowseHost(
                     } else Page(m, a, route, padding)
                 } }
             }
+            AccountPopup(m, a)
             ItemSheets(m, a)
         }
     }
