@@ -225,4 +225,18 @@
     <string name="recap_all">All time</string>
     <string name="recap_empty">Listen to more songs to build your Recap.</string>
     <string name="recap_card_sub">See your top tracks, artists and listening stats</string>
+    <string name="set_lyrics">Lyrics</string>
+    <string name="lyrics_online">Online synced lyrics</string>
+    <string name="lyrics_note">Spotify\'s Web API has no lyrics. When on, the song title, artist, album and length are sent to LRCLIB (lrclib.net) to find lyrics.</string>
+    <string name="lyrics_ko_trans">Show Korean subtitle track</string>
+    <string name="lyrics_ko_trans_note">Displays native Korean subtitle tracks embedded in lyric sources under non-Korean lyrics (no machine translation).</string>
+    <string name="lyrics_clear_cache">Clear lyrics cache</string>
+    <string name="lyrics_order_drag">Drag to move %1$s</string>
+    <string name="lyrics_priority_note">Drag a source by its handle to change the order within its group.</string>
+    <string name="lyrics_size">Lyrics size</string>
+    <string name="lyrics_group_sync">Synced lyrics</string>
+    <string name="lyrics_group_fill">Translations and pronunciation</string>
+    <string name="lyr_src_web">Web search</string>
+    <string name="lyr_src_namu">Namuwiki</string>
+    <string name="lyr_src_bugs">Bugs</string>
 </resources>

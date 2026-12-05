@@ -225,4 +225,18 @@
     <string name="recap_all">전체 기간</string>
     <string name="recap_empty">음악을 조금 더 감상하면 나만의 리캡이 만들어져요.</string>
     <string name="recap_card_sub">자주 들은 곡, 아티스트, 누적 감상 기록 보기</string>
+    <string name="set_lyrics">가사</string>
+    <string name="lyrics_online">온라인 싱크 가사</string>
+    <string name="lyrics_note">켜면 가사를 찾기 위해 곡 제목·아티스트·앨범·길이가 선택한 온라인 가사 소스(LRCLIB 등)로 전송돼요.</string>
+    <string name="lyrics_ko_trans">한국어 번역 자막 표시</string>
+    <string name="lyrics_ko_trans_note">기계 번역 대신, 자막 소스에 한국어 번역 자막이 함께 포함된 경우에만 원문 아래에 작게 표시해요.</string>
+    <string name="lyrics_clear_cache">가사 캐시 비우기</string>
+    <string name="lyrics_order_drag">%1$s 끌어서 옮기기</string>
+    <string name="lyrics_priority_note">손잡이를 끌어 묶음 안에서 순서를 바꿔요.</string>
+    <string name="lyrics_size">가사 글자 크기</string>
+    <string name="lyrics_group_sync">싱크 가사</string>
+    <string name="lyrics_group_fill">번역·발음 채우기</string>
+    <string name="lyr_src_web">웹 검색</string>
+    <string name="lyr_src_namu">나무위키</string>
+    <string name="lyr_src_bugs">벅스</string>
 </resources>

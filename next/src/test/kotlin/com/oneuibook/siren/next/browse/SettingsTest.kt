@@ -97,4 +97,30 @@ class SettingsTest {
         assertFalse(Updater.trusted("https://github.com/someone/siren/releases/download/a.apk"))
         assertFalse(Updater.trusted("https://evil.example/IHAIVAL/siren/a.apk"))
     }
+
+    @Test fun lyricsProvidersKeepEachGroupsOrderAndSwitches() {
+        val f = Fixtures("lyr")
+        var ko = true
+        val l = com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { ko }
+        assertEquals(listOf("netease", "lrclib", "qq", "kugou"), l.order(true))
+        assertEquals(listOf("web", "namu", "bugs", "youtube", "genius"), l.order(false))
+        l.setOrder(false, listOf("bugs", "web", "netease", "bogus"))
+        assertEquals("the group's own ids, the rest after", listOf("bugs", "web", "namu", "youtube", "genius"), l.order(false))
+        assertEquals("the other group untouched", listOf("netease", "lrclib", "qq", "kugou"), l.order(true))
+        assertTrue(l.on("namu"))
+        ko = false
+        assertFalse("Korean web sources: on by default only in a Korean app", l.on("namu"))
+        assertTrue(l.on("bugs"))
+        l.set("bugs", false)
+        assertEquals(listOf("lrclib", "qq", "kugou", "netease").sorted(), l.asked(true).sorted())
+        assertEquals(emptyList<String>(), l.asked(false))
+        ko = true
+        assertEquals(listOf("web", "namu", "youtube", "genius"), l.asked(false))
+        val v = l.version.value
+        l.setOnline(false)
+        assertTrue(l.version.value > v)
+        assertEquals("online off: nothing asked", emptyList<String>(), l.asked(true))
+        l.setScale(1.23f); assertEquals(1.25f, l.scale(), 0.001f)
+        l.setScale(3f); assertEquals(1.5f, l.scale(), 0.001f)
+    }
 }

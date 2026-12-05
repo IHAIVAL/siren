@@ -1,0 +1,153 @@
+package com.oneuibook.siren.next.settings
+
+import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.offset
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.BrowseActions
+import com.oneuibook.siren.next.browse.BrowseModel
+import com.oneuibook.siren.next.browse.Caption
+import com.oneuibook.siren.next.browse.Group
+import com.oneuibook.siren.next.browse.GroupRow
+import com.oneuibook.siren.next.browse.Icon
+import com.oneuibook.siren.next.browse.LocalLook
+import kotlin.math.roundToInt
+
+/** A provider's name in the lists (old LyricsProviders names; the Korean ones from the strings). */
+@Composable
+fun providerName(id: String): String = when (id) {
+    "netease" -> "NetEase Cloud Music"; "lrclib" -> "LRCLIB"; "qq" -> "QQ Music"; "kugou" -> "Kugou Lyrics"
+    "web" -> stringResource(R.string.lyr_src_web); "namu" -> stringResource(R.string.lyr_src_namu); "bugs" -> stringResource(R.string.lyr_src_bugs)
+    "youtube" -> "YouTube"; "genius" -> "Genius"; else -> id
+}
+
+/**
+ * Settings > Lyrics (old LyricsPage): online lyrics, translations, the lines' size; the synced-lyrics sources and the
+ * sources that fill in, each group in the order it is asked, dragged by the handle, each with its switch; clear the kept
+ * lyrics. The player is told of every change ([BrowseActions.lyricsChanged]).
+ */
+@Composable
+internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
+    val ctx = LocalContext.current
+    val lp = m.lyrics
+    var online by remember { mutableStateOf(lp.online()) }
+    var ko by remember { mutableStateOf(lp.koTrans()) }
+    var scale by remember { mutableFloatStateOf(lp.scale()) }
+    Group(null) {
+        Toggle(BIcon.LYRICS, stringResource(R.string.lyrics_online), online) { online = it; lp.setOnline(it); a.lyricsChanged(false) }
+        Toggle(BIcon.GLOBE, stringResource(R.string.lyrics_ko_trans), ko) { ko = it; lp.setKoTrans(it); a.lyricsChanged(true) }
+        // (F1, user 12-01: the lyric lines' size, 80–150% in 5% steps)
+        GroupRow(stringResource(R.string.lyrics_size), BIcon.LYRICS, "${(scale * 100).roundToInt()}%")
+        val span = LyricsPrefs.SCALE_MAX - LyricsPrefs.SCALE_MIN
+        OneUiSlider((scale - LyricsPrefs.SCALE_MIN) / span, (span / 0.05f).roundToInt(), Modifier.padding(horizontal = 4.dp)) { t ->
+            scale = Math.round((LyricsPrefs.SCALE_MIN + t * span) * 20f) / 20f
+            lp.setScale(scale); a.lyricsChanged(false)
+        }
+    }
+    Caption(stringResource(R.string.lyrics_ko_trans_note))
+    // (user 12-01 "끌어서 재배치", 12-02 "두 묶음으로": two groups, synced lyrics first, then the sources that fill in)
+    Group(stringResource(R.string.lyrics_group_sync)) { ProviderOrder(lp, true) { a.lyricsChanged(true) } }
+    Group(stringResource(R.string.lyrics_group_fill)) { ProviderOrder(lp, false) { a.lyricsChanged(true) } }
+    Caption(stringResource(R.string.lyrics_priority_note))
+    val cleared = stringResource(R.string.cleared)
+    Group(null) {
+        GroupRow(stringResource(R.string.lyrics_clear_cache), BIcon.CLOSE, onClick = {
+            a.lyricsChanged(true)
+            Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
+        })
+    }
+    Caption(stringResource(R.string.lyrics_note))
+}
+
+/**
+ * One group of providers (old ProviderOrder): rows 58dp high; a row is dragged by its handle (it lifts, 1.02×), the rows
+ * it passes slide out of the way in 160ms, and the order is kept when it is let go.
+ */
+@Composable
+private fun ProviderOrder(lp: LyricsPrefs, sync: Boolean, changed: () -> Unit) {
+    val look = LocalLook.current
+    val rowH = 58.dp
+    val rowPx = with(LocalDensity.current) { rowH.toPx() }
+    val ids = remember { mutableStateListOf<String>().apply { addAll(lp.order(sync)) } }
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var from by remember { mutableIntStateOf(0) }
+    var dy by remember { mutableFloatStateOf(0f) }
+    Box(Modifier.fillMaxWidth().height(rowH * ids.size)) {
+        ids.forEachIndexed { i, id ->
+            key(id) {
+                val held = dragging == id
+                // (held: under the finger; let go or passed: slides to its place)
+                val target = if (held) (from * rowPx + dy).coerceIn(0f, (ids.size - 1) * rowPx) else i * rowPx
+                val top by animateFloatAsState(target, tween(if (held) 0 else 160), label = "row")
+                val lift by animateFloatAsState(if (held) 1f else 0f, tween(180), label = "lift")
+                var on by remember { mutableStateOf(lp.on(id)) }
+                val name = providerName(id)
+                val drag = stringResource(R.string.lyrics_order_drag, name)
+                Box(Modifier.fillMaxWidth().height(rowH).offset { IntOffset(0, top.roundToInt()) }
+                    .graphicsLayer { scaleX = 1f + .02f * lift; scaleY = scaleX; shadowElevation = 6.dp.toPx() * lift }
+                    .then(if (lift > 0f) Modifier.background(look.card) else Modifier)) {
+                    if (i > 0 && !held) Box(Modifier.padding(start = 56.dp, end = 22.dp).fillMaxWidth().height(0.5.dp).background(look.separator))
+                    Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(48.dp, rowH).semantics { contentDescription = drag }.pointerInput(id) {
+                            detectDragGestures(
+                                onDragStart = { from = ids.indexOf(id); dy = 0f; dragging = id },
+                                onDrag = { c, d ->
+                                    c.consume()
+                                    dy += d.y
+                                    val to = ((from * rowPx + dy) / rowPx).roundToInt().coerceIn(0, ids.size - 1)
+                                    val at = ids.indexOf(id)
+                                    if (to != at) { ids.removeAt(at); ids.add(to, id) }
+                                },
+                                onDragEnd = {
+                                    val moved = ids.indexOf(id) != from
+                                    dragging = null
+                                    if (moved) { lp.setOrder(sync, ids.toList()); changed() }
+                                },
+                                onDragCancel = { dragging = null },
+                            )
+                        }, contentAlignment = Alignment.Center) { Icon(BIcon.DRAG, look.text3, Modifier.size(22.dp), size = 20f) }
+                        BasicText(name, Modifier.weight(1f), style = TextStyle(fontSize = 16.5.sp, fontWeight = FontWeight.Medium, color = look.text),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        OneUiSwitch(on) { on = it; lp.set(id, it); changed() }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -38,6 +38,8 @@ interface BrowseActions {
     fun signIn(source: Source) {}
     /** Spotify was signed out in Settings: the shell lets go of what was playing. */
     fun loggedOut() {}
+    /** Settings > Lyrics changed ([com.oneuibook.siren.next.settings.LyricsPrefs]); [clearCache]: drop the kept lyrics too. */
+    fun lyricsChanged(clearCache: Boolean) {}
 }
 
 /** The signed-in user's profile (avatar, name), per source. */
@@ -73,6 +75,8 @@ class BrowseModel(
 ) {
     /** Theme and accent (Settings > Appearance); the shell reads them too. */
     val app = com.oneuibook.siren.next.settings.AppPrefs(prefs)
+    /** Settings > Lyrics, read by the player's lyrics code too. */
+    val lyrics = com.oneuibook.siren.next.settings.LyricsPrefs(prefs) { java.util.Locale.getDefault().language == "ko" }
     /** The playing cover's colour for the "album" accent (0: none yet); the shell sets it. */
     var coverAccent by mutableStateOf(0)
 

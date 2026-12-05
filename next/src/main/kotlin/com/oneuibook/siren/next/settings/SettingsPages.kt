@@ -83,7 +83,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val title = stringResource(when (page) {
         "account" -> R.string.set_spotify_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
-        "storage" -> R.string.set_storage; "about" -> R.string.set_about; else -> R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "about" -> R.string.set_about; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -96,6 +96,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "content" -> Content(m)
                     "playback" -> Playback()
                     "storage" -> Storage()
+                    "lyrics" -> LyricsSettings(m, a)
                     "about" -> About(m)
                     else -> Main(m)
                 }
@@ -120,6 +121,7 @@ private fun Main(m: BrowseModel) {
         GroupRow(stringResource(R.string.nav_bar), BIcon.SIDEBAR, onClick = { go("navbar") })
         GroupRow(stringResource(R.string.set_content), BIcon.CONTENT, onClick = { go("content") })
         GroupRow(stringResource(R.string.set_playback), BIcon.WAVE, onClick = { go("playback") })
+        GroupRow(stringResource(R.string.set_lyrics), BIcon.LYRICS, onClick = { go("lyrics") })
         GroupRow(stringResource(R.string.set_storage), BIcon.STORAGE, onClick = { go("storage") })
     }
     Group(null) {
