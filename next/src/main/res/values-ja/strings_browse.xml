@@ -267,4 +267,7 @@
     <string name="backup_saved_lyrics">設定と%d曲の歌詞を保存しました</string>
     <string name="backup_restored_lyrics">設定%1$d件と%2$d曲の歌詞を読み込みました</string>
     <string name="backup_bad_file">Siren の設定ファイルではありません</string>
+    <string name="set_unfold_player">開いたときのプレーヤー</string>
+    <string name="unfold_split">スプリットビュー</string>
+    <string name="unfold_full">全画面</string>
 </resources>

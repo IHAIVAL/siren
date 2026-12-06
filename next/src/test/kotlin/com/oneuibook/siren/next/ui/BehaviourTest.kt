@@ -1010,6 +1010,32 @@ abstract class BehaviourRig {
         at(0f)
         fold(inner)
         check("F4", "바깥에서 플레이어 닫고 펴면 옆에 열림", motion.open.value >= 0.99f && motion.expand.value <= 0.01f, "open=${motion.open.value}")
+        // F6 (b32, user "여기서 열면 스플릿뷰일지 전체화면일지 옵션 토글로 주자"): a player opened on the cover screen and
+        // then unfolded takes the whole window when Settings > 화면 says so, and stands beside the pages by default
+        run {
+            val prefs = app.browse.prefs
+            fold(cover)
+            at(0f)
+            bar(w).mini?.let { tap(it.l + 60f, it.cy) }
+            val opened = motion.open.value >= 0.99f
+            prefs.edit().putString(com.oneuibook.siren.next.UNFOLD_PLAYER, com.oneuibook.siren.next.UNFOLD_FULL).apply()
+            fold(inner)
+            check("F6", "접은 화면에서 연 플레이어: 설정이 전체화면이면 펴도 전체화면", opened && kind().split && motion.open.value >= 0.99f && motion.expand.value >= 0.99f,
+                "opened=$opened open=${motion.open.value} expand=${motion.expand.value}")
+            // (and from then on it is the full window through a fold and back, as any full window: F5)
+            fold(cover)
+            fold(inner)
+            check("F6", "그 뒤로 접었다 펴도 전체화면 그대로", motion.open.value >= 0.99f && motion.expand.value >= 0.99f,
+                "open=${motion.open.value} expand=${motion.expand.value}")
+            fold(cover)
+            at(0f)
+            bar(w).mini?.let { tap(it.l + 60f, it.cy) }
+            prefs.edit().putString(com.oneuibook.siren.next.UNFOLD_PLAYER, com.oneuibook.siren.next.UNFOLD_SPLIT).apply()
+            fold(inner)
+            check("F6", "설정이 스플릿뷰(기본)이면 펴면 스플릿", motion.open.value >= 0.99f && motion.expand.value <= 0.01f,
+                "open=${motion.open.value} expand=${motion.expand.value}")
+            prefs.edit().remove(com.oneuibook.siren.next.UNFOLD_PLAYER).apply()
+        }
         display = keep
     }
 

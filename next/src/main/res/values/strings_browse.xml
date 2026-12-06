@@ -267,4 +267,7 @@
     <string name="backup_saved_lyrics">Saved the settings and lyrics for %d songs</string>
     <string name="backup_restored_lyrics">Restored %1$d settings and lyrics for %2$d songs</string>
     <string name="backup_bad_file">This isn’t a Siren settings file</string>
+    <string name="set_unfold_player">When unfolded, the player opens</string>
+    <string name="unfold_split">Beside the pages (split view)</string>
+    <string name="unfold_full">Full screen</string>
 </resources>

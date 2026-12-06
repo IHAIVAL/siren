@@ -125,11 +125,24 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         // (the display and the window's size can arrive a frame apart, either first: the two are compared once they have
         // stood still for a moment, against how they stood before)
         val displayNow = win.displayLong to win.displayShort
-        val last = remember { object { var display = displayNow; var split = kind.split } }
+        val last = remember { object { var display = displayNow; var split = kind.split; var openedOn: Pair<Float, Float>? = null } }
+        val displayState = androidx.compose.runtime.rememberUpdatedState(displayNow)
+        // (the display the player was opened on: the cover screen's or the inner one's)
+        LaunchedEffect(Unit) {
+            androidx.compose.runtime.snapshotFlow { motion.open.targetValue > 0f }.collect { on -> if (on) last.openedOn = displayState.value }
+        }
         LaunchedEffect(displayNow, kind.split) {
             repeat(FOLD_SETTLE_FRAMES) { androidx.compose.runtime.withFrameNanos { } }
             if (last.display != displayNow && last.split && !kind.split && motion.expand.targetValue < 0.5f && motion.open.targetValue > 0f)
                 motion.open.snapTo(0f)
+            // (b32, user "여기서 열면 스플릿뷰일지 전체화면일지 옵션 토글로 주자": a player opened on the cover screen and then
+            // unfolded comes as Settings > 화면 says, beside the pages (the default) or over the whole window. Once: from
+            // then on it has been open on this display, and a fold and unfold bring it back as it was, the rule above)
+            val on = last.openedOn
+            if (kind.split && motion.open.targetValue > 0f && on != null && on != displayNow) {
+                motion.expand.snapTo(if (m.prefs.getString(UNFOLD_PLAYER, UNFOLD_SPLIT) == UNFOLD_FULL) 1f else 0f)
+                last.openedOn = displayNow
+            }
             last.display = displayNow
             last.split = kind.split
         }
@@ -271,6 +284,11 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
 
 /** The music bar's drag up opens the player when let go faster than this (dp a second, old Ui.dpf(400)). */
 private const val OPEN_FLING_DP = 400f
+
+/** Settings > 화면 > 펼쳤을 때 플레이어: how a player opened on the cover screen shows once the phone is unfolded. */
+const val UNFOLD_PLAYER = "unfold_player"
+const val UNFOLD_SPLIT = "split"
+const val UNFOLD_FULL = "full"
 
 /** How many frames the display and the window stand still before a fold is read from them. */
 private const val FOLD_SETTLE_FRAMES = 8

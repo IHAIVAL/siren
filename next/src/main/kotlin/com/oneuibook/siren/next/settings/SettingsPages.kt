@@ -231,6 +231,14 @@ private fun Appearance(m: BrowseModel) {
     Group(stringResource(R.string.set_theme)) {
         AppPrefs.THEMES.forEachIndexed { i, t -> if (i > 0) GroupSeparator(); Option(names[i], t == theme) { m.app.setTheme(t) } }
     }
+    // (b32, user "여기서 열면 스플릿뷰일지 전체화면일지 옵션 토글로 주자": a player opened on the cover screen, unfolded)
+    var unfold by remember { mutableStateOf(m.prefs.getString(com.oneuibook.siren.next.UNFOLD_PLAYER, com.oneuibook.siren.next.UNFOLD_SPLIT)) }
+    Group(stringResource(R.string.set_unfold_player)) {
+        listOf(com.oneuibook.siren.next.UNFOLD_SPLIT to R.string.unfold_split, com.oneuibook.siren.next.UNFOLD_FULL to R.string.unfold_full).forEachIndexed { i, (k, name) ->
+            if (i > 0) GroupSeparator()
+            Option(stringResource(name), unfold == k) { unfold = k; m.prefs.edit().putString(com.oneuibook.siren.next.UNFOLD_PLAYER, k).apply() }
+        }
+    }
     // accent: seven colours, the phone's, a custom one, the playing cover's (5 to a row)
     Group(stringResource(R.string.set_accent)) {
         Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

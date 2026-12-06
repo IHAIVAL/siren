@@ -267,4 +267,7 @@
     <string name="backup_saved_lyrics">설정과 가사 %d곡을 저장했습니다</string>
     <string name="backup_restored_lyrics">설정 %1$d개와 가사 %2$d곡을 불러왔습니다</string>
     <string name="backup_bad_file">Siren 설정 파일이 아닙니다</string>
+    <string name="set_unfold_player">펼쳤을 때 플레이어</string>
+    <string name="unfold_split">스플릿뷰</string>
+    <string name="unfold_full">전체화면</string>
 </resources>
