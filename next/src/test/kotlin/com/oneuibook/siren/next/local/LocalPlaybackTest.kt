@@ -268,6 +268,20 @@ class LocalPlaybackTest {
         assertTrue(store.value.playback.playing)
     }
 
+    /** The watch and gapless (P2): the song prepared to follow is handed over and started, not opened again. */
+    @Test fun aStuckSongHandsTheGaplessNextOneOverAndStartsIt() {
+        p.play(songs(), 0, "lalbum:7", "Album")
+        assertEquals("gapless: the next song is opened ahead", 2, voices.size)
+        val next = voices[1]
+        assertFalse(next.on)
+        now.at = 179_500L
+        tick(4)
+        assertEquals("Song 2", store.value.track?.title)
+        assertTrue("the handed-over song sounds", next.on)
+        assertTrue(voices[0].gone)
+        assertTrue(store.value.playback.playing)
+    }
+
     @Test fun aSongThatStoppedAtItsEndWithoutACompletionGoesOn() {
         p.play(songs(), 0, "lalbum:7", "Album")
         now.at = 180_000L; now.on = false
