@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -359,7 +361,8 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
             if (glass != null) Box(Modifier.matchParentSize().offset { k.value; drag.value; androidx.compose.ui.unit.IntOffset.Zero }
                 .glass(glass.back, shape, if (look.dark) Color(0xE6161618) else Color(0xEBFAFAFC), look.dark, blurDp = 6f,
                     wash = glass.wash, shadow = 0.22f, rawTint = true))
-          Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
+          // (b56 QA: the keyboard covered the new playlist's name and Create; the sheet stands on the keyboard while it is up)
+          Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))) {
             Column(Modifier.fillMaxWidth().pointerInput(key) {
                 detectVerticalDragGestures(onDragEnd = {
                     if (drag.value > minOf(with(density) { 96.dp.toPx() }, h / 3f)) dismiss() else scope.launch { drag.animateTo(0f, tween(220)) }
