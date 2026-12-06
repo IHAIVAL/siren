@@ -25,7 +25,7 @@
 | 2 | "제목을 아트 아래" (플레이어 설정으로 분류됨) | 플레이어가 아니라 둘러보기 선반 설정 `shelf_titles_below`(`O/ShelfMotion.kt:86`, 설정 > 화면). 기본 켬 = 지금 Next 모양. 끄면 제목이 커버 위에 얹힌 선반 | P1에서 스위치와 "끔" 모양을 옮김 |
 | 3 | 여러 디스크 앨범 하나로 | 로직은 Next에 이미 있음(`N/local/LocalLibrary.kt:70`, 키 `merge_discs`, 기본 켬). 설정 스위치만 없음 | P1에서 스위치만 |
 | 4 | 개발자 설정(디버그, 프레임 기록, 가사 애니메이션 비교) | 디버그 묶음 = 자가 진단(이미 옮김) + 가사 애니메이션 비교. 프레임 기록은 설정 > 정보, 디버그 빌드에서만. 가사 비교는 옛 자체 렌더러와 Accompanist를 나란히 보는 화면인데, Next 가사 화면은 이미 Accompanist | 프레임 기록만 옮김. 가사 비교는 결정 필요(Q4), 기본안: 옮기지 않음 |
-| 5 | 좋아요를 Spotify로 보내기 | 옛 앱의 ♡는 앱 목록(`upl_liked`, 모든 소스)에 먼저 적고 20개가 쌓이거나 1시간이 지나면 묶어 보냄. Next의 ♡는 Spotify 곡이면 Spotify에 바로 보냄(`N/browse/LikedSongs.kt`) | 결정 필요(Q3). 기본안: Spotify 곡은 지금처럼 바로, 거절된 것만 대기열로 |
+| 5 | 좋아요를 Spotify로 보내기 | 옛 앱에는 길이 둘: 플래토 ♡(`O/Player.java:1194` `toggleLike`)는 Spotify에 바로 보내고 한도에 걸리면 대기(`queueLike`), ＋(`O/NowPlaying.java:9245` `plusTap`)는 앱 좋아요 목록(`upl_liked`, 모든 소스)에 적고 20개·1시간마다 묶어 보냄. Next는 ♡도 ＋도 Spotify에 바로 보내고 거절되면 되돌림 | Q3 답대로 옛 두 길을 그대로(3.1, 3.3) |
 | 6 | Spotify 알림으로 상태 읽기 | Next에서 e3cbbe0d로 뺌(Play Protect가 알림 리스너가 있는 사이드로드 설치를 막음). 이음매 `N/spotify/AppSession.kt`는 남아 있고 앱은 `AppSession.NONE`을 넘김 | 결정 필요(Q1) |
 | 7 | 이어폰 빼면 일시정지 / 통화 뒤 다시 재생 | Next `LocalPlayback`이 키(`pause_on_unplug`, `resume_after_focus`)를 읽지만 설정 줄이 없음 | P1에서 스위치 두 개. Spotify 쪽(`playback/AudioFocus`)이 같은 키를 읽는지 확인하고 맞춤 |
 | 8 | 일시정지 페이드 | Next 웹 기기에 부드러운 ⏯(`SpotifyWebDevice.togglePlay(wasPlaying, fadeMs)`)와 `setLevel`이 이미 있음. 설정과 호출만 없음 | P2 |
@@ -38,7 +38,7 @@
 - **Q3 좋아요 보내는 방식**: Spotify 곡 ♡는 지금처럼 바로 보내고, 한도에 걸려 거절된 것만 대기열에 두었다가 나중에(추천) / 옛 앱처럼 전부 모았다가 20개·1시간마다.
 - **Q4 가사 애니메이션 비교 화면**: 옮기지 않음(추천, 비교할 상대가 없음) / 그래도 옮김.
 - 답이 없으면 추천안으로 진행합니다.
-- **답**: Q1 = 넣지 않음(사용자 카드 12-06 22:29 KST). 6.2는 하지 않고, `AppSession.NONE` 그대로 둡니다. Q2 = 0.20.0처럼 꺼둠(사용자 카드 12-06 22:39 KST). `BitPerfect`의 출력 전환 코드는 옮기지 않고, 신호 경로의 엔진 단계는 항상 "기본", 무손실 빛의 조건은 파일의 비트·kHz만 봅니다.
+- **답**: Q1 = 넣지 않음(사용자 카드 12-06 22:29 KST). 6.2는 하지 않고, `AppSession.NONE` 그대로 둡니다. Q2 = 0.20.0처럼 꺼둠(사용자 카드 12-06 22:39 KST). `BitPerfect`의 출력 전환 코드는 옮기지 않고, 신호 경로의 엔진 단계는 항상 "기본", 무손실 빛의 조건은 파일의 비트·kHz만 봅니다. Q3 = 0.20.0처럼(사용자 카드 12-06 22:40 KST). 0.20.0의 실제 동작은 길이 둘임(아래 3.1): 플래토 ♡는 Spotify에 바로(한도면 대기), ＋의 앱 좋아요와 플레이리스트 추가는 모아서. 그대로 옮깁니다.
 
 ## 4. 묶음과 순서
 
@@ -153,7 +153,8 @@ Spotify에 적용되는 범위(사용자 질문에 대한 답):
 
 **3.1 앱 좋아요와 로컬 곡 메뉴**
 - 옛 위치: `O/UnifiedPlaylist.java:267–313`(`upl_liked`, `toggleLiked`, `isLiked`), 로컬 곡 메뉴 `O/MainActivity.java:2303–2315`(재생, 플레이리스트에 추가, 앨범으로, 아티스트로).
-- Next: 로컬 곡의 ♡와 목록의 ✓는 앱 좋아요 목록에서 읽음. Spotify 곡의 ♡는 Q3에 따름. 로컬 곡 ⋯ 메뉴를 `N/browse/ItemSheet.kt`에 추가. 보관함에 "좋아요한 곡(내 기기)" 줄은 통합 플레이리스트 목록 안의 `upl_liked`로 들어감(옛 배치).
+- 옛 동작(Q3 답: 그대로): **＋** = 앱 좋아요(`UnifiedPlaylist.toggleLiked`, Spotify 요청 없음, 모든 소스) 뒤 추가 시트(좋아요 취소, 앱 플레이리스트에 추가). ＋는 앱 좋아요가 있으면 강조색 ✓. **♡** = Spotify 곡만(`Player.toggleLike`, 로컬 곡에서는 동작 없음): 화면에 바로 반영하고 `PUT/DELETE /me/library`, 한도 중이거나 429면 되돌리지 않고 대기했다가 한도가 풀리면 보냄(`queueLike`, `pendingLike`). 목록의 ✓ = 앱 좋아요(`Widgets.likedItem`).
+- Next: `N/PlayerMenus.kt:116`의 ＋가 지금 Spotify 좋아요(`like()`)를 부르는 것을 앱 좋아요로 바꿈. ♡는 `LikedSongs.set` 그대로 두되 거절(429·한도) 때 되돌리지 않고 대기열에 넣어 다시 보냄(옛 `queueLike`, 저장해서 재시작 뒤에도). 목록의 ✓는 Next가 이미 보여 주는 Spotify 좋아요에 앱 좋아요를 더한 것(0.20.0은 앱 좋아요만: 다른 점으로 보고). 로컬 곡 ⋯ 메뉴를 `N/browse/ItemSheet.kt`에 추가. 앱 좋아요 목록은 통합 플레이리스트 목록 안의 `upl_liked`(옛 배치).
 
 **3.2 통합 플레이리스트**
 - 옛 위치: `O/UnifiedPlaylist.java`(692줄), 화면 `O/Pages.java:1949–2140`(`UnifiedPlaylistsPage`, `UnifiedPlaylistDetailPage`), 대화 상자 `O/MainActivity.java:2660–2800`, 테스트 `UnifiedMatchTest`.
@@ -170,7 +171,7 @@ Spotify에 적용되는 범위(사용자 질문에 대한 답):
 - 값: 20개가 쌓이면(`THRESHOLD`) 또는 가장 오래된 것이 1시간 지났으면(앱을 열고 닫을 때 확인) 보냄. 좋아요 40개씩 `PUT/DELETE /me/library`, 플레이리스트 곡 100개씩 `POST /playlists/{id}/items`. 앱 플레이리스트는 처음 보낼 때 같은 이름의 Spotify 플레이리스트를 만들고(그 안의 Spotify 곡 전부) 그 뒤로는 추가분만. "sp:<id>"로 고른 Spotify 플레이리스트에는 곡만. 로컬 파일 곡은 보내지 않음. 429·한도면 멈추고 다음에. 저장 `files/spotify_sync_v1.json`. 스위치를 처음 켜면(또는 다시 켜면) 이미 있는 것들을 한 번 채워 넣음(`backfill`).
 - 설정 > Spotify 계정: 스위치 `sync_toggle`(기본 켬), "지금 보내기" 줄(대기 n개 / 보낼 것 없음, 결과 토스트: 보냄 n·남음 n, 한도면 남은 시간), 설명 `sync_note`.
 - Next: `N/spotify/SpotifySync.kt`, API는 `SpotifyBrowse.change`. 플레이리스트 수정 권한(scope)이 Next 로그인에 들어 있는지 `SpotifyAuth`에서 확인(옛 `pl_relogin_scope` 안내 포함).
-- Q3 기본안일 때 좋아요: `LikedSongs.set`이 거절되면(429·한도·오프라인) 화면을 되돌리지 않고 대기열에 넣음. 옛 방식이면 `LikedSongs.set`이 보내지 않고 대기열에만.
+- 좋아요: 앱 좋아요(＋)의 추가·취소가 `SpotifySync.liked`로 대기열에 들어감(Spotify 곡만). ♡의 대기는 3.1의 것으로 따로(옛 앱도 따로였음). 같은 곡이 두 길에 다 걸려도 `PUT /me/library`는 여러 번 보내도 결과가 같음.
 
 ### P4 가사 1
 
