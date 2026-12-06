@@ -569,4 +569,47 @@ class SpotifyPlaybackTest {
         runTimers(clock + 10_000)
         assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player") })
     }
+
+    /**
+     * N3: Spotify took longer than 1.5 s to move playback to the PC; its answer named the tablet still, and the name
+     * flipped back. Now answers naming another device are ignored until the PC is named (asked at 1.5, 4, 8 s); after 8 s
+     * the real state is shown and said; a refused transfer is said and recovers nothing.
+     */
+    @Test fun connectN3TransferIsConfirmed() {
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        var where = "TAB"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", where, if (where == "PC") "Desk PC" else "Tab")) }
+        pb.refresh(force = true)
+        assertEquals("Tab", store.value.output.name)
+        pb.transfer(Device("PC", "Desk PC", "Computer"))
+        assertEquals("Desk PC", store.value.output.name)
+        runTimers(clock + 1500)
+        assertEquals("not flipped back", "Desk PC", store.value.output.name)
+        where = "PC"
+        runTimers(clock + 2500)
+        assertEquals("Desk PC", store.value.output.name)
+        sent.clear()
+        runTimers(clock + 5000)
+        assertTrue("confirmed: no 8 s check: $sent", sent.none { it.startsWith("GET /me/player") })
+        assertTrue(problems.isEmpty())
+
+        // never moves: after 8 s the real device is shown and the user told
+        where = "PC"
+        pb.transfer(Device("TV", "Living room TV", "TV"))
+        runTimers(clock + 4000)
+        assertEquals("Living room TV", store.value.output.name)
+        runTimers(clock + 4000)
+        assertEquals("Desk PC", store.value.output.name)
+        assertEquals(listOf(SpotifyPlayback.TRANSFER_FAILED), problems.map { it.code })
+        assertEquals("Living room TV", problems[0].detail)
+
+        // refused at once: said, no recovery (no device list, no play)
+        problems.clear(); sent.clear()
+        routes["PUT /me/player"] = { HttpResponse(404, notFound) }
+        pb.transfer(Device("TV", "Living room TV", "TV"))
+        assertEquals(listOf(SpotifyPlayback.TRANSFER_FAILED), problems.map { it.code })
+        assertEquals("Desk PC", store.value.output.name)
+        assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player/devices") || it.startsWith("PUT /me/player/play") })
+    }
 }

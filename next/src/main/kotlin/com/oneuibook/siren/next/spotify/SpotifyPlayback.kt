@@ -75,6 +75,10 @@ class SpotifyPlayback(
         const val RETRY_AFTER_TRANSFER_MS = 350L
         /** N1: a command to the in-app device with no state back by then asks `/me/player`. */
         const val STATE_WAIT_MS = 1500L
+        /** [Problem.code]: playback could not be moved to the device picked ([Problem.detail] its name; N3). */
+        const val TRANSFER_FAILED = -4
+        /** N3: answers naming another device than the one picked are ignored this long; then the real state is shown. */
+        const val TRANSFER_CONFIRM_MS = 8000L
         /**
          * `/me/player` while a song plays elsewhere and the app is on screen: just after the shown song should end (the
          * next one is known at once), never more than 90 s apart (b19 review, user "API로 재생 확인이면 소모량"); every
@@ -202,6 +206,15 @@ class SpotifyPlayback(
     fun applyApi(o: JSONObject, requestedAt: Long) {
         if (yielded || requestedAt < lastCommand) return
         val snap = SpotifyMapping.fromPlayer(o)
+        val moving = transferTo
+        if (moving != null) {
+            when {
+                snap?.device?.id == moving.id -> transferTo = null
+                // (Spotify still names the device left: not moved yet)
+                requestedAt < transferUntil -> return
+                else -> { transferTo = null; onProblem(Problem(TRANSFER_FAILED, moving.name)) }
+            }
+        }
         com.oneuibook.siren.next.ci.Ci.note("api answer playing=${snap?.playing} device=${snap?.device?.id}")
         if (snap == null) {
             reportedDevice = null
@@ -246,10 +259,11 @@ class SpotifyPlayback(
         endFadeIn(s)
         if (!s.paused) soundAt = clock()
         if (yielded) return
+        if (transferTo?.id == mine) transferTo = null
         if (reportedDevice != null && reportedDevice!!.id != mine) {
             // N2: another device was playing and this one now plays (the PC's Spotify picked "Siren Next"): Next ignored
             // these states and showed the old device for up to 90 s. `/me/player` once (the 4 s limit kept)
-            if (!s.paused) refreshSoon()
+            if (!s.paused && transferTo == null) refreshSoon()
             return
         }
         if (repeatOneNet(s)) return
@@ -643,13 +657,33 @@ class SpotifyPlayback(
         transfer(Device(id, inAppName, "Smartphone"))
     }
 
-    /** The user picked [d]: playback moves there, and the player names it at once (12-03). */
+    /** N3: the device the user just picked, until Spotify names it (or [TRANSFER_CONFIRM_MS] passed). */
+    @Volatile private var transferTo: Device? = null
+    @Volatile private var transferUntil = 0L
+
+    /**
+     * The user picked [d]: playback moves there, and the player names it at once (12-03). N3: Spotify often needs more
+     * than the one check at 1.5 s; its answer then named the device left and the name flipped back. Now it is asked at
+     * 1.5, 4 and 8 s, answers naming another device are ignored until it names [d], and after 8 s the real state is shown
+     * with "〈이름〉(으)로 옮기지 못했어요". A refused transfer says the same and runs no recovery (Next's 404 recovery could
+     * start the song elsewhere).
+     */
     fun transfer(d: Device) {
         yielded = false
         val playing = store.value.playback.playing
         reportedDevice = d
+        transferTo = d
+        transferUntil = clock() + TRANSFER_CONFIRM_MS
         optimistic { it.copy(output = SpotifyMapping.output(d, device.deviceId)) }
-        command("PUT", "/me/player", JSONObject().put("device_ids", JSONArray().put(d.id)).put("play", playing).toString())
-        later(1500) { refresh(force = true) }
+        io {
+            val p = send("PUT", "/me/player", JSONObject().put("device_ids", JSONArray().put(d.id)).put("play", playing).toString())
+            if (p != null && transferTo === d) {
+                transferTo = null
+                failedPlay(Problem(TRANSFER_FAILED, d.name))
+            }
+        }
+        later(1500) { if (transferTo === d) refresh(force = true) }
+        later(4000) { if (transferTo === d) refresh(force = true) }
+        later(TRANSFER_CONFIRM_MS) { if (transferTo === d) refresh(force = true) }
     }
 }
