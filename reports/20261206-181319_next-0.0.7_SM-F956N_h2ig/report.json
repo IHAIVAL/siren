@@ -1,0 +1,89 @@
+{
+ "app": "next-0.0.7",
+ "device": "samsung SM-F956N",
+ "android": "17",
+ "started": "2026-12-06T18:13:09+09:00",
+ "seconds": 7,
+ "items": [
+  {
+   "section": "device",
+   "name": "phone and app",
+   "status": "INFO",
+   "summary": "0.0.7 · SM-F956N · Android 17",
+   "ms": 0,
+   "detail": "app: Siren Next 0.0.7 (code 44, debug)\ndevice: samsung SM-F956N (q6q), Android 17 \/ API 37, One UI 9.0\nWebView: com.google.android.webview 158.0.8127.92\nlanguage: ko_KR\nwindow: 391x960dp, density 2.4750001, refresh 120 Hz\nbattery saver: false\nnetwork: Wi-Fi\nplaying: Vaundy - Gift (SPOTIFY, 242 s, playing)"
+  },
+  {
+   "section": "player",
+   "name": "layout now",
+   "status": "INFO",
+   "summary": "window 391x960 kind PHONE open=0.0 expand=1.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=0.0 expand=1.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,391.1,960.0\npane: 0.0,968.0,391.1,1928.0\ncover: 28.0,1018.4,92.0,1082.4\nplateau: 8.0,1790.1,383.1,1920.0 compact=1.0\nsheet: -52.0,938.4,172.0,1162.4\npicture: shots\/window.jpg"
+  },
+  {
+   "section": "player",
+   "name": "cover and mirror",
+   "status": "PASS",
+   "summary": "cover and mirror ready, 15 mirrors kept",
+   "ms": 0,
+   "detail": "cover address: yes\ncover: 640x640\nmirror: built\nnext two songs' mirrors built: 2\nmirrors kept on the phone: 15"
+  },
+  {
+   "section": "playback",
+   "name": "state and output",
+   "status": "INFO",
+   "summary": "this phone, up next 20",
+   "ms": 0,
+   "detail": "playing: true, position 64 s of 242 s\nshuffle false, repeat ALL\noutput: this phone\nfrom: NONE, up next 20 songs\nin-app player (streaming scope): true"
+  },
+  {
+   "section": "spotify",
+   "name": "sign-in and request limit",
+   "status": "PASS",
+   "summary": "signed in, no wait",
+   "ms": 0,
+   "detail": "client ID: 5999…2e55\nsigned in: true, streaming scope: true\nwaiting: no"
+  },
+  {
+   "section": "spotify",
+   "name": "Web API answer (\/me)",
+   "status": "PASS",
+   "summary": "answered",
+   "ms": 201,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "player state (\/me\/player)",
+   "status": "PASS",
+   "summary": "answered",
+   "ms": 138,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "queue (\/me\/player\/queue)",
+   "status": "PASS",
+   "summary": "20 songs",
+   "ms": 275,
+   "detail": ""
+  },
+  {
+   "section": "lyrics",
+   "name": "now playing: what was found",
+   "status": "PASS",
+   "summary": "Web · NetEase: 48 lines synced, 44 translated",
+   "ms": 0,
+   "detail": "Vaundy - Gift\nsource: Web · NetEase, 48 lines, synced true, word timing false, translated lines 44, pronunciation true\ncredit lines: 2, first sung line at 1132 ms, made for a 243 s recording (song 242 s)\nlinked by hand: no"
+  },
+  {
+   "section": "lyrics",
+   "name": "providers: the playing song",
+   "status": "PASS",
+   "summary": "4 providers, 32 candidates",
+   "ms": 7057,
+   "detail": "Vaundy - Gift\nNetEase: 10\nLRCLIB: 6\nKugou: 7\nGenius: 9\nbest: NetEase · Vaundy - Gift (243 s, synced null)"
+  }
+ ]
+}
