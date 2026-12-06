@@ -227,8 +227,21 @@ class SirenApp : Application() {
             },
             io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
         browse.spotify.onQueueAdd = { main.post { upNext.changed() } }
+        // the quality line's tempo (old TrackBpm): asked when the song changes, written to the store when found
+        val offline = ci || android.os.Build.FINGERPRINT == "robolectric"
+        val tempo = com.oneuibook.siren.next.playback.TrackBpm(
+            if (offline) LyricsHttp { _, _, _ -> null } else LyricsHttp.URL, io, java.io.File(cacheDir, com.oneuibook.siren.next.playback.TrackBpm.FILE),
+            uriOf = { t -> library.songs.firstOrNull { it.id.toString() == t.id.local }?.uri },
+            readHead = { u -> com.oneuibook.siren.next.playback.TrackBpm.head { contentResolver.openInputStream(android.net.Uri.parse(u)) } },
+            isrcOf = { id -> runCatching { browse.spotify.saved("/tracks/$id")?.optJSONObject("external_ids")?.optString("isrc") }.getOrNull()?.trim()?.ifEmpty { null } })
+        var tempoFor: com.oneuibook.siren.next.state.TrackId? = null
         scope.launch {
             store.state.collect { s ->
+                val t = s.track
+                if (t != null && t.id != tempoFor) {
+                    tempoFor = t.id
+                    tempo.request(t) { bpm -> main.post { store.update { st -> if (st.track?.id == t.id && st.bpm != bpm) st.copy(bpm = bpm) else st } } }
+                }
                 sessionPlayer.changed()
                 gate(s)
                 art.follow(s)
