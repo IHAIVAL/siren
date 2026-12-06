@@ -38,8 +38,9 @@ class LocalPlaybackTest {
         var gone = false
         var vol = 1f
         var completed: () -> Unit = {}
+        var failed: () -> Unit = {}
         override fun prepare(seekTo: Long, play: Boolean, prepared: () -> Unit, completed: () -> Unit, failed: () -> Unit) {
-            at = seekTo; this.completed = completed; prepared()
+            at = seekTo; this.completed = completed; this.failed = failed; prepared()
         }
         override fun start() { on = true }
         override fun pause() { on = false }
@@ -69,12 +70,16 @@ class LocalPlaybackTest {
     }
 
     private fun player() = LocalPlayback(store, library, prefs, open = { if (broken) null else FakeVoice(it).also(voices::add) }, focus = focus,
-        clock = { clock }, random = { Random(7) }).also {
+        clock = { clock }, random = { Random(7) }, later = { _, f -> ticks.add(f) }).also {
         it.onTakeOver = { tookOver++ }
         it.onFailed = { failed++ }
     }
 
     private val now get() = voices.last()
+
+    /** The end-of-song watch's pending steps; [tick] runs those due now (each schedules its next). */
+    private val ticks = ArrayList<() -> Unit>()
+    private fun tick(n: Int = 1) = repeat(n) { clock += 1000; val due = ArrayList(ticks); ticks.clear(); due.forEach { it() } }
 
     @Test fun aSongStartsAndTheStoreNamesIt() {
         p.play(songs(), 1, "lalbum:7", "Album")
@@ -240,5 +245,44 @@ class LocalPlaybackTest {
         val l = songs()
         assertEquals("2,3,4", LocalPlayback.idList(l, 1))
         assertEquals(listOf("Song 2", "Song 4"), LocalPlayback.fromIds("2,99,4", l.associateBy { it.id }).map { it.title })
+    }
+
+    /** 0.0.9 emulator QA: Song 03 reached its end and stayed "playing" there; no completion came. */
+    @Test fun aSongStuckAtItsEndGoesOn() {
+        p.play(songs(), 0, "lalbum:7", "Album")
+        now.at = 179_500L            // at the end, the file still says playing, the place stands still
+        tick(2)
+        assertEquals("Song 1", store.value.track?.title)
+        tick(2)
+        assertEquals("next song after three still looks", "Song 2", store.value.track?.title)
+        assertTrue(store.value.playback.playing)
+    }
+
+    @Test fun aSongThatStoppedAtItsEndWithoutACompletionGoesOn() {
+        p.play(songs(), 0, "lalbum:7", "Album")
+        now.at = 180_000L; now.on = false
+        tick()
+        assertEquals("Song 2", store.value.track?.title)
+    }
+
+    @Test fun theWatchLeavesAPausedSongAndOneStillPlayingAlone() {
+        p.play(songs(), 0, "lalbum:7", "Album")
+        now.at = 60_000L
+        tick(5)
+        assertEquals("plays on mid-song", "Song 1", store.value.track?.title)
+        now.at = 179_500L
+        p.toggle()
+        tick(5)
+        assertEquals("paused at the end stays", "Song 1", store.value.track?.title)
+    }
+
+    @Test fun aFileBreakingWhileItPlaysGoesOnAndStopsWhenAllBreak() {
+        p.play(songs(), 0, "lalbum:7", "Album")
+        now.failed()
+        assertEquals(1, failed)
+        assertEquals("Song 2", store.value.track?.title)
+        now.failed(); now.failed()
+        assertEquals(3, failed)
+        assertFalse("three in a row: stops", store.value.playback.playing)
     }
 }

@@ -51,6 +51,8 @@ class LocalPlayback(
     /** A song's own codec and figures, read off the main thread and handed back on it. */
     private val quality: (LocalSong, (Quality?) -> Unit) -> Unit = { _, _ -> },
     private val random: () -> Random = { Random() },
+    /** Runs a step [ms] later on the main thread (the end-of-song watch). */
+    private val later: (Long, () -> Unit) -> Unit = { _, _ -> },
 ) {
     /** The on-device player is about to sound: the other source lets go (old: Spotify paused, Apple Music yields). */
     var onTakeOver: () -> Unit = {}
@@ -138,15 +140,57 @@ class LocalPlayback(
         voice = v
         // (named first: what the file answers, at once or later, is then the last word on whether it plays)
         announce(t, seekTo, playing = play)
+        val gen = ++generation
+        var ready = false
         v.prepare(seekTo, play,
             prepared = {
                 if (voice === v) {
+                    ready = true
                     if (play && focus.request()) v.start()
                     sync()
+                    watch(gen, v, -1L, 0)
                 }
             },
             completed = { if (voice === v) onComplete() },
-            failed = { if (voice === v) { onFailed(); sync() } })
+            failed = {
+                if (voice === v) {
+                    onFailed()
+                    // (0.0.9 QA: a file that breaks while it plays left the player "playing" at its end; MediaPlayer
+                    // sends no completion after an error. It goes on to the next song, unless songs keep failing.)
+                    val wasPlaying = store.value.playback.playing
+                    release()
+                    if (ready && wasPlaying && ++failedInRow < FAIL_MAX) onComplete() else stopHere()
+                }
+            })
+    }
+
+    private var generation = 0
+    private var failedInRow = 0
+
+    /**
+     * Watches the playing song once a second (0.0.9 emulator QA: Song 03 reached its end and stayed "playing" at it for
+     * over a minute, no completion came). At the end of the song with the file no longer playing, or standing still there
+     * for [STUCK_TICKS] looks, it is over and the next one comes as at a completion. Also keeps the store's position true.
+     */
+    private fun watch(gen: Int, v: Voice, lastPos: Long, still: Int) {
+        later(WATCH_MS) {
+            if (gen != generation || voice !== v || !owns) return@later
+            val dur = store.value.track?.durationMs ?: 0L
+            val pos = runCatching { v.position }.getOrDefault(0L)
+            val sounding = runCatching { v.playing }.getOrDefault(false)
+            val wanted = store.value.playback.playing
+            val atEnd = dur > 0 && pos >= dur - END_SLACK_MS
+            val stillNow = if (sounding && pos == lastPos) still + 1 else 0
+            // (a song that plays on for a while ends a run of broken ones)
+            if (sounding && pos > lastPos && lastPos >= 0) failedInRow = 0
+            when {
+                wanted && atEnd && (!sounding || stillNow >= STUCK_TICKS) -> onComplete()
+                else -> {
+                    if (wanted) sync()
+                    watch(gen, v, pos, stillNow)
+                }
+            }
+        }
     }
 
     /** [t] is the playing song now: the store, with the songs after it. */
@@ -186,6 +230,7 @@ class LocalPlayback(
     }
 
     private fun stopHere() {
+        generation++
         val now = clock()
         store.update { if (owns) it.copy(playback = it.playback.copy(playing = false, positionMs = 0, reportedAtMs = now)) else it }
         saveState(false)
@@ -359,6 +404,13 @@ class LocalPlayback(
 
     companion object {
         const val UP_NEXT_MAX = 50
+        const val WATCH_MS = 1000L
+        /** Within this of the song's length counts as its end. */
+        const val END_SLACK_MS = 1500L
+        /** Looks at one place, still "playing", before the song counts as over. */
+        const val STUCK_TICKS = 3
+        /** Songs failing one after another: stop after this many. */
+        const val FAIL_MAX = 3
         const val PREF_UNPLUG = "pause_on_unplug"
         const val PREF_RESUME = "resume_after_focus"
         const val LQ_IDS = "lq_ids"; const val LQ_ORIG = "lq_orig"; const val LQ_INDEX = "lq_index"; const val LQ_POS = "lq_pos"

@@ -131,7 +131,8 @@ class SirenApp : Application() {
         val focus = com.oneuibook.siren.next.local.LocalFocus(this, { local.onFocusChange(it) }, { local.onNoisy() })
         local = com.oneuibook.siren.next.local.LocalPlayback(store, library, prefs,
             open = { com.oneuibook.siren.next.local.LocalVoice.open(this, it) }, focus = focus, clock = SystemClock::elapsedRealtime,
-            quality = { t, done -> io.execute { val q = com.oneuibook.siren.next.local.LocalQuality.read(this, t.uri); main.post { done(q) } } })
+            quality = { t, done -> io.execute { val q = com.oneuibook.siren.next.local.LocalQuality.read(this, t.uri); main.post { done(q) } } },
+            later = { ms, f -> main.postDelayed(f, ms) })
         local.onTakeOver = { spotify.yieldToOther() }
         local.onFailed = { say(getString(R.string.playback_failed)) }
         local.endOfSong = { sleep.consumeEndOfSong() }
