@@ -19,4 +19,10 @@
     <string name="lyrics_trail_word">単語同期</string>
     <string name="lyrics_trail_line">行同期</string>
     <string name="lyrics_trail_plain">同期なし</string>
+    <string name="selftest_step_land">横向きにしてください（自動回転をオンに）</string>
+    <string name="selftest_step_port">縦向きにしてください</string>
+    <string name="selftest_step_unfold">開いてください</string>
+    <string name="selftest_step_fold">閉じてください（カバー画面で「上にスワイプして続ける」が出たらスワイプ）</string>
+    <string name="selftest_skip_step">スキップ</string>
+    <string name="selftest_sec_transitions">回転・折りたたみ</string>
 </resources>

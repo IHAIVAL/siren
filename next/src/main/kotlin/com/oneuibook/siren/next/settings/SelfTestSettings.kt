@@ -143,6 +143,7 @@ private fun sectionName(s: String): String = when (s) {
     "spotify" -> "Spotify"
     "lyrics" -> stringResource(R.string.set_lyrics)
     "playback" -> stringResource(R.string.set_playback)
+    "transitions" -> stringResource(R.string.selftest_sec_transitions)
     else -> s
 }
 

@@ -19,4 +19,10 @@
     <string name="lyrics_trail_word">word sync</string>
     <string name="lyrics_trail_line">line sync</string>
     <string name="lyrics_trail_plain">not synced</string>
+    <string name="selftest_step_land">Turn the phone sideways (auto-rotate must be on)</string>
+    <string name="selftest_step_port">Turn the phone upright</string>
+    <string name="selftest_step_unfold">Unfold the phone</string>
+    <string name="selftest_step_fold">Fold the phone (on the cover screen, swipe up to keep using the app if asked)</string>
+    <string name="selftest_skip_step">Skip</string>
+    <string name="selftest_sec_transitions">Rotation and fold</string>
 </resources>
