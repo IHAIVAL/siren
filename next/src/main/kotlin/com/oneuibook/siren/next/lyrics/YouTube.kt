@@ -315,7 +315,8 @@ class YouTubeFill(private val yt: YouTube) : FillSource {
     override val id = "youtube"
 
     override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
-        for (v in yt.videos(q).take(2)) yt.fromVideo(v, base, wantKo)?.let { return it }
+        // (old LyricsYouTube: a video of another length gives its timing loosely, LyricsBorrow)
+        for (v in yt.videos(q).take(2)) yt.fromVideo(v, base, wantKo)?.let { return if (base == null) it.copy(loose = LyricsBorrow.otherLength(q.durationMs, it.srcDurationMs)) else it }
         return null
     }
 }

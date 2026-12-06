@@ -54,7 +54,7 @@ import kotlin.math.roundToInt
 fun providerName(id: String): String = when (id) {
     "netease" -> "NetEase Cloud Music"; "lrclib" -> "LRCLIB"; "qq" -> "QQ Music"; "kugou" -> "Kugou Lyrics"
     "tistory" -> stringResource(R.string.lyr_src_tistory); "web" -> stringResource(R.string.lyr_src_web); "namu" -> stringResource(R.string.lyr_src_namu); "bugs" -> stringResource(R.string.lyr_src_bugs)
-    "youtube" -> "YouTube"; "genius" -> "Genius"; else -> id
+    "youtube" -> "YouTube"; "genius" -> "Genius"; com.oneuibook.siren.next.lyrics.Fill.LOOSE -> stringResource(R.string.lyr_src_loose); else -> id
 }
 
 /**

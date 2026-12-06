@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P4 lyrics 1 (old strings where 0.20.0 had them) -->
+<resources>
+    <string name="lyr_other_version_timed">（別バージョンの歌詞・タイミングは目安）</string>
+    <string name="lyrics_start_guess">歌詞の開始を推定に戻す</string>
+    <string name="lyr_src_loose">別バージョンの歌詞</string>
+</resources>

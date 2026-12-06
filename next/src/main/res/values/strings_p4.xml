@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P4 lyrics 1 (old strings where 0.20.0 had them) -->
+<resources>
+    <string name="lyr_other_version_timed">(Lyrics from another version · timing approximate)</string>
+    <string name="lyrics_start_guess">Lyrics start: back to the guess</string>
+    <string name="lyr_src_loose">Another version\'s lyrics</string>
+</resources>

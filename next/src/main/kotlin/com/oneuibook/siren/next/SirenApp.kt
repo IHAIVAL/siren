@@ -55,9 +55,11 @@ class SirenApp : Application() {
     lateinit var routes: LocalRoutes
         private set
     /**
-     * "가사 여기서 시작" / "지금 시작": how far each song's lyrics are moved (ms, later = positive), until the app closes.
+     * "가사 여기서 시작" / "지금 시작" / Aa's ±0.25 s: how far each song's lyrics are moved (ms, later = positive), and
+     * where another version's lyrics start (old lyr_off_ / lyr_borrow_, kept per song).
      */
-    val lyricOffsets = androidx.compose.runtime.mutableStateMapOf<com.oneuibook.siren.next.state.TrackId, Long>()
+    lateinit var lyricOffsets: com.oneuibook.siren.next.lyrics.LyricOffsets
+        internal set
     lateinit var browse: com.oneuibook.siren.next.browse.BrowseModel
         internal set // the behaviour tests put in a signed-in fixture library
     lateinit var lyrics: LyricsStore
@@ -110,6 +112,7 @@ class SirenApp : Application() {
         super.onCreate()
         val prefs = getSharedPreferences("siren", Context.MODE_PRIVATE)
         store = PlayerStore()
+        lyricOffsets = com.oneuibook.siren.next.lyrics.LyricOffsets(prefs)
         // (the emulator checks' build talks to a made-up Spotify, see ci/Ci.kt)
         val ci = com.oneuibook.siren.next.ci.Ci.on
         val http = if (ci) com.oneuibook.siren.next.ci.CiSpotify.http else com.oneuibook.siren.next.spotify.UrlHttp
@@ -205,6 +208,9 @@ class SirenApp : Application() {
         val korean = java.util.Locale.getDefault().language == "ko"
         val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4))
         val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"))
+        // (old L1-B4: another version's lyrics when nothing had any; `lyr_loose`, on by default, no settings row in 0.20.0)
+        val loose = com.oneuibook.siren.next.lyrics.Loose(pick.providers, Executors.newFixedThreadPool(4),
+            enabled = { prefs.getBoolean(com.oneuibook.siren.next.lyrics.Loose.PREF, true) })
         // (lyrics linked by hand are kept in files/, not the cache: clearing the lyrics cache keeps them, old LyricsPin)
         val pins = com.oneuibook.siren.next.lyrics.LyricsPins(java.io.File(filesDir, "lyrics_pin"))
         // (a Latin title's own-script one, for Namuwiki and the searches: old LyricsTitle, files/lyrics_titles.json)
@@ -217,7 +223,8 @@ class SirenApp : Application() {
             val lp = browse.lyrics
             val wantKo = korean && lp.koTrans()
             com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key)
-            fill.run(q, pick.find(q, wantKo, lp.asked(sync = true), key), wantKo, key, lp.asked(sync = false))
+            val sync = lp.asked(sync = true)
+            fill.run(q, pick.find(q, wantKo, sync, key), wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) })
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
         }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it) })
         // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan
@@ -284,6 +291,7 @@ class SirenApp : Application() {
                 gate(s)
                 art.follow(s)
                 lyrics.follow(s)
+                lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })
                 // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
                 val src = s.track?.id?.source
                 if (mixed.isActive) mixed.overlay(s).let { o -> if (o !== s) store.update { mixed.overlay(it) } }

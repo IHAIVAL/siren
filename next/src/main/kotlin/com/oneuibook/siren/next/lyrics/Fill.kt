@@ -20,26 +20,50 @@ interface FillSource {
  * A source that found nothing for a song is not asked again for three days ([misses]).
  */
 class Fill(private val sources: List<FillSource>, private val misses: Misses? = null) {
-    /** [ids]: Settings > Lyrics' switched-on fill sources in the user's order (null: all, the built-in order). */
-    fun run(q: LyricsQuery, start: Lyrics?, wantKo: Boolean, key: String, ids: List<String>? = null): Lyrics? {
+    /**
+     * [ids]: Settings > Lyrics' switched-on fill sources in the user's order (null: all, the built-in order). [loose]: the
+     * lyrics of another version of the song ([Loose]), asked when nothing had lyrics, right after Namuwiki (old order:
+     * "if (r == null) r = LyricsSearch.loose(…)" in Namuwiki's turn), or after the last source when Namuwiki is off.
+     */
+    fun run(q: LyricsQuery, start: Lyrics?, wantKo: Boolean, key: String, ids: List<String>? = null, loose: ((LyricsQuery) -> Lyrics?)? = null): Lyrics? {
         var r = start
-        val sources = if (ids == null) sources else ids.mapNotNull { id -> sources.firstOrNull { it.id == id } }
-        for (s in sources) {
-            if (r != null && (!wantKo || r.hasTrans || !LyricsText.needsKorean(r))) break
-            val what = s.id + if (r == null) ":plain" else ":ko"
-            if (misses?.isMiss(key, what) == true) { LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.SKIPPED)); continue }
-            val got = runCatching { s.fill(q, r, wantKo) }.getOrNull()
-            if (got == null) { misses?.miss(key, what); LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.NONE)); continue }
-            LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.USED, LyricsTrail.site(got.page.takeIf { it != r?.page })))
+        var looseDone = loose == null
+        fun tryLoose() {
+            if (looseDone) return
+            looseDone = true
+            if (r != null) return
+            val got = runCatching { loose!!(q) }.getOrNull()
+            LyricsTrail.add(key, LyricsTrail.Step(LOOSE, if (got == null) LyricsTrail.What.NONE else LyricsTrail.What.USED, got?.let { LyricsTrail.syncKind(it) }))
             r = got
         }
+        val sources = if (ids == null) sources else ids.mapNotNull { id -> sources.firstOrNull { it.id == id } }
+        for (s in sources) {
+            val cur = r
+            if (cur != null && (!wantKo || cur.hasTrans || !LyricsText.needsKorean(cur))) break
+            ask(s, q, cur, wantKo, key)?.let { r = it }
+            if (s.id == "namu") tryLoose()
+        }
+        tryLoose()
         return r
+    }
+
+    /** One source's turn: its lyrics, or null (remembered as a miss, or skipped as one). */
+    private fun ask(s: FillSource, q: LyricsQuery, r: Lyrics?, wantKo: Boolean, key: String): Lyrics? {
+        val what = s.id + if (r == null) ":plain" else ":ko"
+        if (misses?.isMiss(key, what) == true) { LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.SKIPPED)); return null }
+        val got = runCatching { s.fill(q, r, wantKo) }.getOrNull()
+        if (got == null) { misses?.miss(key, what); LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.NONE)); return null }
+        LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.USED, LyricsTrail.site(got.page.takeIf { it != r?.page })))
+        return got
     }
 
     /** A song's misses are forgotten: the next [run] asks every source again. */
     fun forget(key: String) { misses?.forget(key) }
 
     companion object {
+        /** The loose lookup's id in the trail (the source sheet's "다른 버전 가사"). */
+        const val LOOSE = "loose"
+
         /** The user's order (0.0.7 feedback 18): Tistory → Namuwiki → other blogs → Bugs → YouTube → Genius. */
         fun default(http: LyricsHttp, missFile: File): Fill {
             val web = WebSearch(http, GoogleSearch::search)

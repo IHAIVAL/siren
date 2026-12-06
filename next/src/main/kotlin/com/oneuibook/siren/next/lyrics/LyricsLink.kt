@@ -164,7 +164,8 @@ class LyricsLink(
         val want = wantKo()
         var r = runCatching { p.load(c, want) }.getOrNull()?.takeIf { it.lines.isNotEmpty() } ?: return Outcome.NOTHING
         if (want && p.id == "lrclib") r = LyricsText.mergeDualKorean(r)
-        r = LyricsText.fitEnds(r.copy(srcDurationMs = maxOf(0L, c.durationMs)), c.durationMs)
+        // (old LyricsPick: another recording's synced lyrics are shown with borrowed timing, LyricsBorrow)
+        r = LyricsText.fitEnds(r.copy(srcDurationMs = maxOf(0L, c.durationMs), loose = LyricsBorrow.otherLength(t.durationMs, c.durationMs)), c.durationMs)
         return if (saveSync(t, c, r)) Outcome.OK else Outcome.NOTHING
     }
 
@@ -201,7 +202,7 @@ class LyricsLink(
                 return Outcome.READING
             }
             val c = LyricsCand(YOUTUBE, video, t.title, t.artist, r.srcDurationMs, true)
-            return if (saveSync(t, c, r)) Outcome.OK else Outcome.NOTHING
+            return if (saveSync(t, c, r.copy(loose = LyricsBorrow.otherLength(t.durationMs, r.srcDurationMs)))) Outcome.OK else Outcome.NOTHING
         }
         if (isGenius(url)) {
             val clean = url.trim().substringBefore('#')
