@@ -120,6 +120,30 @@ abstract class BehaviourRig {
         override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) = send()
     }
 
+    protected var localAllowed = false
+
+    // id, title, artist, album, album id, duration, added, track, album artist (LocalLibrary.COLUMNS)
+    private fun localRows() = android.database.MatrixCursor(com.oneuibook.siren.next.local.LocalLibrary.COLUMNS).apply {
+        addRow(arrayOf<Any?>(1L, "Zulu Dawn", "Device Band", "Garage Tapes", 10L, 200_000L, 500L, 2, null))
+        addRow(arrayOf<Any?>(2L, "Amber Road", "Device Band", "Garage Tapes", 10L, 180_000L, 500L, 1, null))
+        addRow(arrayOf<Any?>(3L, "Mellow Tide", "Device Band", "Garage Tapes", 10L, 150_000L, 500L, 3, null))
+        addRow(arrayOf<Any?>(4L, "Quiet Hours", "Night Owl", "Lamp Light", 11L, 240_000L, 400L, 1, null))
+        addRow(arrayOf<Any?>(5L, "Paper Moon", "Night Owl", "Lamp Light", 11L, 210_000L, 400L, 2, null))
+    }
+
+    private class LocalVoiceFake : com.oneuibook.siren.next.local.Voice {
+        private var on = false
+        private var at = 0L
+        override fun prepare(seekTo: Long, play: Boolean, prepared: () -> Unit, completed: () -> Unit, failed: () -> Unit) { at = seekTo; prepared() }
+        override fun start() { on = true }
+        override fun pause() { on = false }
+        override fun seekTo(ms: Long) { at = ms }
+        override fun setLevel(k: Float) {}
+        override val position get() = at
+        override val playing get() = on
+        override fun release() { on = false }
+    }
+
     /** The one provider of the link sheet's candidates in these checks. */
     protected object LinkedProvider : com.oneuibook.siren.next.lyrics.SyncProvider {
         override val id = "linked"
@@ -162,6 +186,16 @@ abstract class BehaviourRig {
             auto = { song }, wantKo = { true }, changed = { app.lyrics.again(it) })
         app.spotify = SpotifyPlayback(app.store, f.api, f.prefs, NoDevice, io = { it() }, later = { ms, r -> app.main.postDelayed(r, ms) },
             clock = SystemClock::elapsedRealtime)
+        // (내 기기 음악: a made-up library of five songs on two albums and a voice that plays nothing; the one way to the
+        // player's commands is made again for this Spotify side)
+        app.library = com.oneuibook.siren.next.local.LocalLibrary(app, { it.run() }, f.prefs, rows = { localRows() }, permitted = { localAllowed })
+        app.local = com.oneuibook.siren.next.local.LocalPlayback(app.store, app.library, f.prefs, open = { LocalVoiceFake() },
+            focus = object : com.oneuibook.siren.next.local.Focus { override fun request() = true; override fun abandon() {} },
+            clock = SystemClock::elapsedRealtime)
+        app.local.onTakeOver = { app.spotify.yieldToOther() }
+        app.play = com.oneuibook.siren.next.playback.PlayRouter(app.local, app.spotify)
+        f.model.local = app.library
+        app.noSession = true
         app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         app.store.update {
             it.copy(track = track, playback = Playback(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime(), durationMs = 201_000),
@@ -427,11 +461,51 @@ abstract class BehaviourRig {
         val g = bar()
         val search = if (m.nav.searchLeft.value) 0 else slots - 1
         val (sx, sy) = tabAt(g, search, slots)
-        tap(sx, sy)
-        check("B1", "탭 누르면 페이지 바뀜 (검색)", m.tab == Tab.SEARCH, "tab=${m.tab}")
+        // (0.0.7 feedback 11: the search tab turns the pill into the search field, so B1 goes to the second tab and back;
+        // search is B8)
+        val second = com.oneuibook.siren.next.browse.NavTabs.tabOf(m.nav.places.value[1])
+        val (ex, ey) = tabAt(g, if (search == 0) 2 else 1, slots)
+        tap(ex, ey)
+        check("B1", "탭 누르면 페이지 바뀜 (두번째 탭)", m.tab == second, "tab=${m.tab} want=$second")
         val (hx, hy) = tabAt(g, if (search == 0) 1 else 0, slots)
         tap(hx, hy)
         check("B1", "탭 누르면 페이지 바뀜 (홈)", m.tab == Tab.HOME, "tab=${m.tab}")
+        // B7 (0.0.7 feedback 10, "하단바 터치시 강조 이동하는 애니메이션"): the chosen tab's capsule slides from Home to
+        // the second tab over several frames (it was drawn on the new tab at once)
+        run {
+            settle(300); shot().recycle()
+            val from = Dock.drawnLens
+            val t = SystemClock.uptimeMillis()
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t, ex, ey))
+            Frames.run(48)
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, ex, ey))
+            val seen = ArrayList<Float>()
+            repeat(30) { Frames.run(16); root(act.window.decorView)?.measureAndLayoutForTest(); shot().recycle(); seen += Dock.drawnLens }
+            settle(600); shot().recycle()
+            val to = Dock.drawnLens
+            val between = seen.count { !it.isNaN() && kotlin.math.abs(it - from) > 2f && kotlin.math.abs(it - to) > 2f }
+            check("B7", "탭을 누르면 강조 캡슐이 새 탭으로 미끄러져 감", m.tab == second && kotlin.math.abs(to - ex) <= 2f && between >= 3,
+                "from=$from to=$to tab x=$ex between=$between tab=${m.tab} seen=${seen.take(8).map { it.toInt() }}")
+            tap(hx, hy)
+        }
+        // B8 (0.0.7 feedback 11, "검색탭에 검색창이 없음"): the search tab turns the tab pill into the search field (old
+        // Dock search mode), focused; what is typed is the search page's query; ✕ at the pill's end empties it and goes
+        // back to the tab search was opened from
+        run {
+            tap(sx, sy); settle(600)
+            fun field() = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == Dock.TAG_SEARCH_FIELD }
+            val f0 = field()
+            val focused = f0?.config?.getOrNull(SemanticsProperties.Focused) == true
+            val inPill = f0 != null && bar().pill.let { p -> f0.boundsInRoot.center.y / d in p.t..p.b && f0.boundsInRoot.left / d >= p.l }
+            f0?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsActions.SetText)?.action?.invoke(androidx.compose.ui.text.AnnotatedString("blue"))
+            settle(300)
+            val typed = m.search.text
+            val p = bar().pill
+            tap(p.r - 20f, p.cy); settle(600)
+            check("B8", "검색 탭: 하단바가 검색창으로 바뀌고 입력이 검색어가 됨, ✕로 비우고 원래 탭으로",
+                f0 != null && focused && inPill && typed == "blue" && m.tab == Tab.HOME && m.search.text.isEmpty() && field() == null,
+                "field=${f0?.boundsInRoot} focused=$focused inPill=$inPill typed=$typed tab=${m.tab} after=${m.search.text}")
+        }
         m.go("home"); settle(1500)
         val av = textAt("account")
         if (av == null) check("A1", "홈 프로필 사진 보임", false, allTexts())
@@ -529,6 +603,19 @@ abstract class BehaviourRig {
         drag(mini.cx, mini.cy, mini.cx, mini.cy - 120f, steps = 8)
         check("P4", "음악 바 위로 밀면 플레이어 열림", motion.open.value >= 0.99f, "open=${motion.open.value}")
         commonPlayerChecks()
+        // P11 (0.0.7 feedback 16, "커버 가로에서 하단바 눌렀는데 가사 전체 종료가 아니라 탐색으로 가짐"): a phone-sized
+        // window on its side with the lyrics open: a tap on the card folded under the cover closes the lyrics, back to the
+        // player; the pages' tabs under the player get nothing
+        if (kind() == WindowKind.PHONE_SIDE) {
+            at(1f, lyrics = 1f)
+            val tab0 = app.browse.tab
+            val card = lay().plateau
+            tap(card.l + minOf(40f, card.w * 0.2f), card.cy)
+            settle(900)
+            check("P11", "가로 폰: 가사 열린 채 접힌 카드 누르면 가사 닫히고 플레이어로 (탭 이동 없음)",
+                motion.lyrics.value <= 0.01f && motion.open.value >= 0.99f && app.browse.tab == tab0,
+                "lyrics=${motion.lyrics.value} open=${motion.open.value} tab $tab0 → ${app.browse.tab} card=$card fold=${lay().plateauFold}")
+        }
         at(1f)
         back()
         check("P9", "뒤로가기로 플레이어 닫힘", motion.open.value <= 0.01f, "open=${motion.open.value}")
@@ -689,7 +776,11 @@ abstract class BehaviourRig {
                 if (lo.plateauCompact >= 0.99f) {
                     val aa2 = textAt("Aa")
                     val want = com.oneuibook.siren.next.layout.PlateauRows.compactH(lo.form)
-                    val inset = maxOf(12f, lo.lyrics.l - lo.pane.l + 1f)
+                    // (0.0.7 feedback 14: the lines start 24dp in now; the buttons keep ending where the old lines' inset was)
+                    val LL = com.oneuibook.siren.next.layout.LyricsLook
+                    // (in the 폴드 울트라's split the lines sit as in the full screen, from the window's middle)
+                    val oldL = if (kind() == WindowKind.FOLD_SPLIT && lo.pane.l > 1f) w / 2f + LL.FULL_CHIP_IN else lo.pane.l + LL.CHIP_PAD
+                    val inset = maxOf(12f, oldL - lo.pane.l + 1f)
                     val sing = textAt("Sing")
                     val right = if (sing != null) null else aa2?.let { it.first + 15f }
                     check("L5", "가사 화면: 작은 플래토 높이·버튼 자리 0.20.0과 같음",
@@ -933,6 +1024,8 @@ abstract class BehaviourRig {
         fun pane2At(): LBox? = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_PANE2 }?.boundsInRoot
             ?.let { LBox(it.left / d, it.top / d, it.right / d, it.bottom / d) }
         val cont = act.getString(com.oneuibook.siren.next.R.string.continue_playing)
+        // (0.0.7 feedback 14: the lines LyricsLook.BIG_PAD in from the panel, their text 24dp; were 26, 0.20.0's)
+        val BIG = com.oneuibook.siren.next.layout.LyricsLook.BIG_PAD
         at(1f, expand = 1f)
         settle(900)
         val pv = lay().preview
@@ -941,8 +1034,8 @@ abstract class BehaviourRig {
         var l = lay()
         keep("1_lyrics")
         check("T1", "태블릿 전체 화면: 가사는 옆 패널 (커버 4 : 패널 6)",
-            motion.lyrics.value >= 0.99f && motion.second == null && kotlin.math.abs(l.cover.r - w * 0.4f) < 1f && l.lyrics.l >= w * 0.4f + 16f + 26f - 0.5f
-                && kotlin.math.abs(l.lyrics.r - (w - 16f - 26f)) < 1f && TAG_PAGE in tags(),
+            motion.lyrics.value >= 0.99f && motion.second == null && kotlin.math.abs(l.cover.r - w * 0.4f) < 1f && l.lyrics.l >= w * 0.4f + 16f + BIG - 0.5f
+                && kotlin.math.abs(l.lyrics.r - (w - 16f - BIG)) < 1f && TAG_PAGE in tags(),
             "lyrics=${motion.lyrics.value} second=${motion.second} cover=${l.cover} lines=${l.lyrics}")
         tap(l.strip.l + 70f, l.strip.cy)
         settle(1400)
@@ -951,7 +1044,7 @@ abstract class BehaviourRig {
         keep("2_lyrics_queue")
         check("T2", "가사 옆에서 재생 중 줄을 누르면 대기열이 둘째 패널 (1:1:1), 가사는 그대로",
             motion.second == Panel.QUEUE && motion.lyrics.value >= 0.99f && motion.sheet.value <= 0.01f && kotlin.math.abs(l.cover.r - w / 3f) < 1f
-                && kotlin.math.abs(l.lyrics.r - (w * 2f / 3f - 16f - 26f)) < 1f && kotlin.math.abs(l.pane2.l - (w * 2f / 3f + 16f)) < 1f && kotlin.math.abs(l.pane2.r - (w - 16f)) < 1f
+                && kotlin.math.abs(l.lyrics.r - (w * 2f / 3f - 16f - BIG)) < 1f && kotlin.math.abs(l.pane2.l - (w * 2f / 3f + 16f)) < 1f && kotlin.math.abs(l.pane2.r - (w - 16f)) < 1f
                 && p2 != null && kotlin.math.abs(p2.l - l.pane2.l) < 1f && kotlin.math.abs(p2.r - l.pane2.r) < 1f && TAG_PAGE in tags() && textIn(cont, l.pane2) != null,
             "second=${motion.second} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} cover=${l.cover} lines=${l.lyrics} pane2=${l.pane2} drawn=$p2 ${allTexts()}")
         val pl = l.plateau
@@ -1004,6 +1097,50 @@ abstract class BehaviourRig {
         app.store.update { it.copy(track = track) }; settle(1000)
         check("S1", "스플릿: 곡이 있으면 플레이어가 옆에 열림", kind().split && motion.open.value >= 0.99f && motion.expand.value <= 0.01f,
             "kind=${kind()} open=${motion.open.value} expand=${motion.expand.value}")
+        // S13 (0.0.7 feedback 5, "플레이어에서 하단바로 축소할때 메뉴 위치 튐"): the player beside the pages folds away to
+        // the music bar; the tabs stay where they stood beside it, frame by frame (they jumped to the middle as the music
+        // bar began to fade in, and slid back)
+        run {
+            settle(300); shot().recycle()
+            val x0 = Dock.drawn?.pill?.cx ?: -1f
+            motion.run(motion.open, 0f)
+            var worst = 0f; var last = x0; var n = 0
+            repeat(40) { Frames.run(16); root(act.window.decorView)?.measureAndLayoutForTest(); shot().recycle(); Dock.drawn?.pill?.cx?.let { worst = maxOf(worst, kotlin.math.abs(it - last)); last = it; n++ } }
+            settle(800); shot().recycle()
+            val x1 = Dock.drawn?.pill?.cx ?: -1f
+            check("S13", "스플릿: 플레이어를 하단바로 접을 때 탭 묶음이 제자리 (튀지 않음)", n > 10 && worst <= 4f && kotlin.math.abs(x1 - x0) <= 4f && motion.open.value <= 0.01f,
+                "from=$x0 to=$x1 worst step=$worst frames=$n open=${motion.open.value}")
+            at(1f)
+        }
+        // S14 + W1 (0.0.7 feedback 9, "자연스러운 에셋 이동 애니메이션, 앨범커버 글로우 실종"): an album's page opened from
+        // the library: its head (cover, title, buttons) goes to the half page's place with the player on the split's way
+        // (it stayed on the whole window's place and jumped when the player was there), and the page is washed in the
+        // album cover's colours (only home and explore were washed)
+        run {
+            val m = app.browse
+            val al = Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/al_t1")().body))).first()
+            at(0f)
+            m.select(Tab.LIBRARY); settle(1500)
+            val sx = (lay().pages?.w ?: w) - 6f; val sy = h * 0.45f
+            val plain = shot().getPixel((sx * d).toInt(), (sy * d).toInt())
+            m.open(Route.Detail(al)); settle(2000)
+            val washed = shot().getPixel((sx * d).toInt(), (sy * d).toInt())
+            val dw = listOf(16, 8, 0).sumOf { k -> kotlin.math.abs((plain shr k and 255) - (washed shr k and 255)) } / 3f
+            check("W1", "서재에서 연 앨범 페이지에 그 앨범 커버 색 배경 글로우", dw > 6f, "plain=${Integer.toHexString(plain)} page=${Integer.toHexString(washed)} diff=$dw")
+            // (the album's artist line under its title: across the head, its text in the middle)
+            fun headX() = nodes().filter { n -> texts(n).any { it == al.subtitle } && n.boundsInRoot.width > 0f }
+                .map { it.boundsInRoot }.filter { it.left / d < 30f && it.width / d > 150f }.minByOrNull { it.top }?.let { it.center.x / d } ?: -1f
+            val x0 = headX()
+            at(0.5f); root(act.window.decorView)?.measureAndLayoutForTest()
+            val xm = headX()
+            at(1f); settle(500)
+            val x1 = headX()
+            val mid = (x0 + x1) / 2f
+            check("S14", "스플릿: 플레이어가 열리는 동안 앨범 페이지 머리(커버·제목·버튼)가 같이 반쪽 자리로 감 (다 열린 뒤 튐 없음)",
+                x0 > 0f && x1 > 0f && x0 - x1 > 40f && kotlin.math.abs(xm - mid) <= (x0 - x1) * 0.2f,
+                "title x full=$x0 half way=$xm open=$x1")
+            m.back(); m.select(Tab.HOME); settle(800)
+        }
         handleToFull("S2")
         val hd = lay().handle
         val b = shot()
@@ -1195,6 +1332,103 @@ abstract class BehaviourRig {
             gestureChecks()
             menuChecks()
         }
+    }
+
+    /**
+     * 내 기기 음악 (0.0.8, user 12-06 "로컬 파일을 0.0.8에": the old app's local source): without the permission its home
+     * asks for it; with it the home lists the device's albums and songs, a song plays through the on-device player and
+     * Spotify's side lets go, an album's page plays in track order with its numbers, the sort chips sort, ⏭ goes on in
+     * the album, the library lists its rows, and Spotify's play takes the player back.
+     */
+    protected fun localChecks() {
+        val R = com.oneuibook.siren.next.R.string::class.java
+        fun str(name: String) = app.getString(R.getField(name).getInt(null))
+        val m = app.browse
+        val keep = app.store.value
+        at(0f)
+        m.pickSource(com.oneuibook.siren.next.state.Source.LOCAL)
+        m.select(Tab.HOME); m.select(Tab.HOME); settle(1200)
+        check("LM1", "내 기기 음악, 권한 없음: 홈에 권한 안내와 버튼", textAt(str("local_permission")) != null && textAt(str("allow")) != null, allTexts())
+        localAllowed = true
+        app.library.reload(); settle(1200)
+        val album = textAt("Garage Tapes")
+        check("LM2", "권한 있음: 홈에 인사말, 최근 추가 앨범, 모든 노래", textAt(str("recently_added")) != null && album != null &&
+            textAt(str("all_songs")) != null && listOf("greet_morning", "greet_afternoon", "greet_evening").any { textAt(str(it)) != null }, allTexts())
+        // a song of "모든 노래" plays on the device's own player
+        f.sent.clear()
+        var song = textAt("Amber Road")?.takeIf { it.second < h - 150f }
+        var tries = 0
+        while (song == null && tries++ < 4) { drag(w / 2f, h * 0.7f, w / 2f, h * 0.4f); song = textAt("Amber Road")?.takeIf { it.second < h - 150f } }
+        if (song == null) check("LM3", "홈의 노래 누르면 기기에서 재생", false, "row not on screen: ${allTexts()}")
+        else {
+            tap(song.first, song.second)
+            val st = app.store.value
+            check("LM3", "홈의 노래 누르면 기기에서 재생 (Spotify 요청 없음)", st.track?.id?.value == "local:2" && st.playback.playing && app.play.localOwns &&
+                f.sent.none { it.startsWith("PUT /me/player/play") }, "track=${st.track?.id?.value} playing=${st.playback.playing} sent=${f.sent.joinToString().take(80)}")
+        }
+        unfoldBar()
+        // the album's page: track order with numbers, play, the sort chips, ⏭
+        val al = com.oneuibook.siren.next.browse.LocalPages.groups(app.library.songs, true).first { it.title == "Garage Tapes" }
+        m.openItem(al, null); settle(1200)
+        val rows = listOf("Amber Road", "Zulu Dawn", "Mellow Tide").map { textAt(it)?.second ?: -1f }
+        check("LM4", "앨범 페이지: 트랙 번호 순서 (1 Amber Road, 2 Zulu Dawn, 3 Mellow Tide)", rows.all { it > 0f } && rows[0] < rows[1] && rows[1] < rows[2] &&
+            textAt(str("sort_track")) != null, "y=$rows ${allTexts()}")
+        val playBtn = textAt(str("play"))
+        if (playBtn == null) check("LM5", "앨범 페이지 재생 버튼", false, allTexts())
+        else {
+            tap(playBtn.first, playBtn.second)
+            val st = app.store.value
+            check("LM5", "재생 버튼: 첫 트랙부터, 이어질 곡은 앨범 순서, 출처는 앨범", st.track?.title == "Amber Road" &&
+                st.upNext.map { it.title } == listOf("Zulu Dawn", "Mellow Tide") && st.context.name == "Garage Tapes",
+                "track=${st.track?.title} next=${st.upNext.map { it.title }} ctx=${st.context.name}")
+            app.play.next(); settle(300)
+            check("LM6", "다음 곡: 앨범의 다음 트랙", app.store.value.track?.title == "Zulu Dawn", "track=${app.store.value.track?.title}")
+        }
+        val byTitle = textAt(str("sort_title"))
+        if (byTitle == null) check("LM7", "정렬 칩 보임", false, allTexts())
+        else {
+            tap(byTitle.first, byTitle.second); settle(600)
+            val ys = listOf("Amber Road", "Mellow Tide", "Zulu Dawn").map { textAt(it)?.second ?: -1f }
+            check("LM7", "정렬 칩 '제목': 제목 순서로 바뀜", ys.all { it > 0f } && ys[0] < ys[1] && ys[1] < ys[2], "y=$ys")
+            f.prefs.edit().remove("lsort_album").commit()
+        }
+        m.back(); settle(400)
+        // the library's rows, and a search on the device
+        m.select(Tab.LIBRARY); settle(900)
+        check("LM8", "보관함: 모든 노래, 앨범, 아티스트 줄과 곡 수", textAt(str("all_songs")) != null && textAt(str("lib_albums")) != null &&
+            textAt(str("lib_artists")) != null && textAt(app.getString(com.oneuibook.siren.next.R.string.n_tracks, 5)) != null, allTexts())
+        m.select(Tab.SEARCH); m.search.submit("night"); settle(1500)
+        check("LM9", "검색: 기기의 노래에서 찾음 (아티스트 Night Owl의 두 곡)", textAt("Quiet Hours") != null && textAt("Paper Moon") != null &&
+            textAt("Amber Road") == null, allTexts())
+        m.search.submit(""); m.closeSearch(); settle(300)
+        // LM11 (내 기기 음악, cover back: it said "앨범 정보 없음" for a song on the device): the playing song's album from
+        // the library, in track order; a tap plays it from there
+        run {
+            val al2 = com.oneuibook.siren.next.browse.LocalPages.groups(app.library.songs, true).first { it.title == "Garage Tapes" }
+            m.openItem(al2, null); settle(1000)
+            textAt(str("play"))?.let { tap(it.first, it.second) }
+            m.back(); settle(400)
+            at(1f)
+            val c = lay().cover
+            hold(c.cx, c.t + c.h * 0.4f)
+            settle(1500)
+            val pane = lay().pane.let { p -> LBox(p.l, p.t, p.r, lay().plateau.t) }
+            val rows = listOf("Amber Road", "Zulu Dawn", "Mellow Tide").map { textIn(it, pane)?.second ?: -1f }
+            val mellow = textIn("Mellow Tide", pane)
+            if (mellow != null) { tap(mellow.first, mellow.second); settle(600) }
+            check("LM11", "기기 곡의 커버 뒷면: 앨범 곡이 트랙 순서로, 누르면 그 곡부터 재생",
+                rows.all { it > 0f } && rows[0] < rows[1] && rows[1] < rows[2] && app.store.value.track?.title == "Mellow Tide" && app.play.localOwns,
+                "y=$rows track=${app.store.value.track?.title} " + allTexts())
+            at(0f)
+        }
+        // Spotify's play takes the player back: the on-device player lets go
+        app.play.playUris(listOf("spotify:track:t1"), 0); settle(300)
+        check("LM10", "Spotify 재생을 시작하면 기기 재생은 놓음", !app.local.active && !app.play.localOwns, "active=${app.local.active}")
+        // back as it was for the checks after this
+        m.pickSource(com.oneuibook.siren.next.state.Source.SPOTIFY)
+        m.select(Tab.HOME); m.select(Tab.HOME)
+        app.store.update { keep.copy(playback = keep.playback.copy(reportedAtMs = SystemClock.elapsedRealtime())) }
+        settle(1200)
     }
 
     /**
@@ -1499,19 +1733,21 @@ abstract class BehaviourRig {
         if (aa == null) check("M3", "가사 화면 Aa 보임", false, allTexts())
         else {
             val lp = app.browse.lyrics
-            lp.setScale(1f)
+            // (0.0.7 feedback 13: Aa changes the size of the page shown, this screen's)
+            val sz = com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(com.oneuibook.siren.next.settings.LyricsPrefs.mainScreen(w, h), page = true)
+            lp.setScale(sz, 1f)
             tap(aa.first, aa.second)
             val minus = str("lyrics_size") + " − (100%)"
             val at0 = textAt(minus)
             check("M3", "Aa 누르면 가사 팝업 (글자 크기…)", at0 != null, allTexts())
             if (at0 != null) {
                 tap(at0.first, at0.second)
-                check("M3", "글자 크기 −는 팝업을 닫지 않고 값이 바뀜", textAt(str("lyrics_size") + " − (95%)") != null && lp.scale() < 0.99f, "scale=${lp.scale()}")
+                check("M3", "글자 크기 −는 팝업을 닫지 않고 값이 바뀜", textAt(str("lyrics_size") + " − (95%)") != null && lp.scale(sz) < 0.99f, "scale=${lp.scale(sz)}")
             }
             back()
             check("M3", "뒤로가기: 팝업만 닫히고 가사는 그대로", textAt(str("lyrics_size") + " − (95%)") == null && motion.lyrics.targetValue >= 1f,
                 "lyrics=${motion.lyrics.targetValue}")
-            lp.setScale(1f)
+            lp.setScale(sz, 1f)
         }
         // M5 (b32 item 8, user: the lyrics' link by hand was not ported): Aa > "가사 직접 연결" raises the link sheet; its
         // search lists the providers' candidates; a tap on one makes its lyrics the song's.
@@ -1556,7 +1792,7 @@ abstract class BehaviourRig {
                     o.dialog.isShowing && sh.lastLoadedUrl == want && want.startsWith("https://www.google.com/search?q=") && !st.allowFileAccess && !st.allowContentAccess
                         && sh.getJavascriptInterface("siren") == null,
                     "showing=${o.dialog.isShowing} url=${sh.lastLoadedUrl} want=$want file=${st.allowFileAccess} content=${st.allowContentAccess}")
-                sh.pushEntryToHistory("https://www.youtube.com/watch?v=abc")
+                sh.pushEntryToHistory("https://www.google.com/search?q=abc")
                 o.link.performClick()
                 waitFor { o.status.text.toString() == str("lyrics_hook_unsupported") }
                 check("M6", "가사가 아닌 페이지에서 '이 가사 연결': 안내만 나오고 브라우저는 그대로",
@@ -1617,8 +1853,12 @@ abstract class BehaviourRig {
 class BehaviourTest : BehaviourRig() {
     @Test fun behaviour() {
         boot(411f, 891f)
+        // (BEH_SPLIT: the 폴드 울트라's inner screen on its side only, a split, for a quick look at the split's checks)
+        if (System.getenv("BEH_SPLIT") != null) { device("fold_ultra", 823f, 707f); windows(823f to 707f); done(); return }
         device("phone", 891f, 411f)
         windows(411f to 891f, 891f to 411f)
+        resize(411f, 891f)
+        localChecks()
         if (System.getenv("BEH_QUICK") != null) { done(); return }
         device("fold_ultra", 823f, 707f)
         windows(369f to 905f, 707f to 823f, 823f to 707f)

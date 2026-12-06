@@ -96,6 +96,24 @@ class SpotifyPlayback(
 
     val wantedRepeat: RepeatMode get() = SpotifyMapping.repeatOf(prefs.getString("repeat", "off"))
 
+    /**
+     * Another source plays (on-device music): Spotify's reports are left alone and nothing is asked of it until a
+     * Spotify play is asked for (old Player.refresh / apply: `if (local()) return`).
+     */
+    @Volatile var yielded = false
+        private set
+
+    /** The on-device player starts: Spotify pauses if it is the one playing (two engines never play together), and yields. */
+    fun yieldToOther() {
+        val st = store.value
+        if (!yielded && st.playback.playing && st.track?.id?.source == com.oneuibook.siren.next.state.Source.SPOTIFY) {
+            lastCommand = clock()
+            if (inAppActive) device.togglePlay(true, 0)
+            else if (!(sessionCtl() && session.pause())) command("PUT", "/me/player/pause")
+        }
+        yielded = true
+    }
+
     /** The in-app device is the one playing. */
     val inAppActive: Boolean get() = device.ready && reportedDevice?.id == device.deviceId
 
@@ -119,7 +137,7 @@ class SpotifyPlayback(
      * state and position are taken as the shown song's, with no request.
      */
     fun onAppSession(songChanged: Boolean) {
-        if (inAppActive) return
+        if (inAppActive || yielded) return
         if (songChanged) { if (session.live) refresh(force = true); return }
         if (!session.names(store.value.track?.title)) return
         val pos = session.position()
@@ -133,6 +151,7 @@ class SpotifyPlayback(
     // ---- state in ----
 
     fun refresh(force: Boolean = false) {
+        if (yielded) return
         val now = clock()
         if (!force && now - lastRefresh < REFRESH_MIN_MS) return
         lastRefresh = now
@@ -144,7 +163,7 @@ class SpotifyPlayback(
 
     /** A `/me/player` answer asked at [requestedAt]. */
     fun applyApi(o: JSONObject, requestedAt: Long) {
-        if (requestedAt < lastCommand) return
+        if (yielded || requestedAt < lastCommand) return
         val snap = SpotifyMapping.fromPlayer(o)
         com.oneuibook.siren.next.ci.Ci.note("api answer playing=${snap?.playing} device=${snap?.device?.id}")
         if (snap == null) {
@@ -164,6 +183,7 @@ class SpotifyPlayback(
     fun onSdkState(s: SdkState) {
         val mine = device.deviceId ?: return
         if (!s.paused) soundAt = clock()
+        if (yielded) return
         if (reportedDevice != null && reportedDevice!!.id != mine) return
         if (repeatOneNet(s)) return
         merge(SpotifyMapping.fromSdk(s, mine, inAppName))
@@ -347,6 +367,7 @@ class SpotifyPlayback(
      * running), Spotify said yes, nothing sounded, and the next answer put the play button back with no word why.
      */
     private fun startPlay(body: String, fallback: String?) {
+        yielded = false
         lastUserSkip = clock()
         val seq = ++playSeq
         device.wake()
@@ -433,6 +454,7 @@ class SpotifyPlayback(
 
     /** The user picked [d]: playback moves there, and the player names it at once (12-03). */
     fun transfer(d: Device) {
+        yielded = false
         val playing = store.value.playback.playing
         reportedDevice = d
         optimistic { it.copy(output = SpotifyMapping.output(d, device.deviceId)) }

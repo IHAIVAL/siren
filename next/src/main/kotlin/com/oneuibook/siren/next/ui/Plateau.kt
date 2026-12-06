@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
@@ -119,6 +120,8 @@ fun Plateau(
     fold: Float = 0f,
     /** The cover, tiny and blurred ([washOf]): the folded card's face, old FoldBar. */
     foldWash: androidx.compose.ui.graphics.ImageBitmap? = null,
+    /** A tap on the folded card (0.0.7 feedback 16: it closes the lyrics, back to the player). */
+    onFoldTap: (() -> Unit)? = null,
     /** Drawn inside the card under its glow (old drawPlateauLyricsBg: the player's background and mirror at its place). */
     ground: @Composable () -> Unit = {},
 ) {
@@ -141,16 +144,20 @@ fun Plateau(
     val pos by remember(s.playback) { derivedStateOf { s.playback.positionAt(now) } }
     val frac = scrub ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     val glowClock = remember { GlowClock() }
+    val foldNow = androidx.compose.runtime.rememberUpdatedState(fk)
+    val foldTap = androidx.compose.runtime.rememberUpdatedState(onFoldTap)
 
     Box(
         Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("plateau")
-            .pointerInput(Unit) { detectTapGestures { } },   // the plateau takes its touches (none reach the cover)
+            // the plateau takes its touches (none reach the cover); folded, a tap is the folded card's
+            .pointerInput(Unit) { detectTapGestures { if (foldNow.value > 0.5f) foldTap.value?.invoke() } },
     ) {
         // (the card's face: the whole box, but for the raised block, where it starts under the lyric line: rows.face)
         val face = rows.face.coerceIn(0f, box.h - 1f)
         Box(Modifier.fillMaxSize().clip(FaceShape(face, PLATEAU_R))) { ground() }
         Canvas(Modifier.fillMaxSize().ciMark("plateau_face").testTag(TAG_FACE).semantics { set(FaceTop, face) }.clip(FaceShape(face, PLATEAU_R))) {
           inset(0f, face.dp.toPx(), 0f, 0f) {
+            val ft = com.oneuibook.siren.next.ci.FrameStats.begin("plateau.face")
             val t = glowClock.at(now, playing)
             glowFace(corners, t, dark)
             val r = PLATEAU_R.dp.toPx()
@@ -169,6 +176,7 @@ fun Plateau(
                 } else drawRect(Color(0xFF1C1C1F).copy(alpha = fk))
                 if (frac > 0.002f) drawRect(ACCENT.copy(alpha = (if (dark) 0.22f else 0.18f) * fk), size = Size(size.width * frac, size.height))
             }
+            com.oneuibook.siren.next.ci.FrameStats.end("plateau.face", ft)
           }
         }
         val bar = rows[Part.BAR]
@@ -198,8 +206,11 @@ fun Plateau(
         // (old elapsed / remain: Ui.medium)
         Label(time(pos), rows[Part.ELAPSED], small, shadow, weight = FontWeight.Medium)
         // (old FoldBar's time: Ui.regular)
-        Label("-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
-        FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f - compact, onClick = actions::quality)
+        // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
+        val total = com.oneuibook.siren.next.settings.Looks.showTotal && fk <= 0.5f
+        Label(if (total) time(dur) else "-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
+        FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f - compact, onClick = actions::quality,
+            look = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk))
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.liked == true, fg, actions)
         val on = fg
@@ -390,19 +401,50 @@ internal val FaceTop = androidx.compose.ui.semantics.SemanticsPropertyKey<Float>
 
 /** The quality line: the longest of its texts that fits; centred on the full plateau, left on the compact one. */
 @Composable
-private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, shadow: Shadow, center: Float, onClick: () -> Unit) {
+private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, shadow: Shadow, center: Float, onClick: () -> Unit,
+                     look: QualityLine = QualityLine()) {
     if (item.alpha <= 0.01f || steps.isEmpty()) return
     val measurer = rememberTextMeasurer()
     val style = TextStyle(color = color, fontSize = item.sp.sp, shadow = shadow)
+    // (old PlayerBadge: the rainbow and the shine move 20 frames a second while the line is drawn)
+    val moving = look.rainbow || look.hiRes
+    var tick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(moving) {
+        while (moving) { withFrameMillis { tick = it }; kotlinx.coroutines.delay(QualityLook.FRAME_MS) }
+    }
     // (old audioBadge: a tap opens the sound popover from it, diff item 17)
     Canvas(Modifier.place(item.box).ciMark("quality").menuAnchor("quality").graphicsLayer { alpha = item.alpha }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)) {
+        tick
         val fit = steps.firstOrNull { measurer.measure(it, style).size.width <= size.width } ?: steps.last()
         val m = measurer.measure(fit, style, maxLines = 1)
         val x = (size.width - m.size.width).coerceAtLeast(0f) / 2 * center
-        drawText(m, topLeft = Offset(x, (size.height - m.size.height) / 2))
+        val at = Offset(x, (size.height - m.size.height) / 2)
+        val w = size.width
+        val base = look.base.toArgb()
+        when {
+            look.rainbow -> {
+                val period = maxOf(1f, w * 1.2f)
+                val off = QualityLook.shift(QualityLook.now(), w, period, 0.35) - x
+                drawText(m, Brush.horizontalGradient(QualityLook.rainbow(base, look.ink), off, off + period, androidx.compose.ui.graphics.TileMode.Repeated), at, alpha = 1f)
+            }
+            look.hiRes -> {
+                val lightInk = look.ink > 0.5f
+                val lit = Color(if (lightInk) QualityLook.LIT_ON_LIGHT else QualityLook.LIT)
+                val b = look.base
+                val period = maxOf(1f, w * 2f)
+                val off = QualityLook.shift(QualityLook.now(), w, period, 0.25) - x
+                drawText(m, Brush.horizontalGradient(0f to b, 0.38f to b, 0.5f to lit, 0.62f to b, 1f to b, startX = off, endX = off + period,
+                    tileMode = androidx.compose.ui.graphics.TileMode.Repeated), at, alpha = 1f,
+                    shadow = if (lightInk) Shadow.None else Shadow(Color(QualityLook.GLOW), blurRadius = 5.dp.toPx()))
+            }
+            else -> drawText(m, topLeft = at)
+        }
     }
 }
+
+/** How the quality line looks: the rainbow setting, a high-resolution file's shine, the letters' own colour, the ink (0 dark … 1 light plateau). */
+internal data class QualityLine(val rainbow: Boolean = false, val hiRes: Boolean = false, val base: Color = Color.White, val ink: Float = 0f)
 
 @Composable
 private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, shadow: Shadow, onClick: () -> Unit) {

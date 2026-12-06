@@ -51,6 +51,36 @@ class MirrorDiskTest {
 
     private fun t(id: String) = Track(TrackId("spotify:$id"), "T$id", "A", artUrl = "https://i.scdn.co/image/$id")
 
+    /**
+     * (0.0.7 check on a slow device: ⏭ soon after a start showed a dim square, then a black cover) a song's cover is
+     * read while another song's mirror is still being made: covers have their own threads.
+     */
+    @Test fun aCoverDoesNotWaitForAnotherSongsMirror() {
+        val dir = java.nio.file.Files.createTempDirectory("art").toFile()
+        val bytes = cover()
+        val building = java.util.concurrent.CountDownLatch(1)
+        val letGo = java.util.concurrent.CountDownLatch(1)
+        val mirrors = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val covers = java.util.concurrent.Executors.newFixedThreadPool(2)
+        val store = TrackArtStore(dir, mirrors, covers, build = { c -> building.countDown(); letGo.await(20, TimeUnit.SECONDS); MirrorCanvas.build(c) }) { bytes }
+        try {
+            store.follow(PlayerState(track = t("1")))
+            assertTrue("the first song's mirror is being made", building.await(10, TimeUnit.SECONDS))
+            // the next song is asked for while that mirror is not done: its cover comes without waiting for it
+            store.want(t("2"))
+            val until = System.currentTimeMillis() + 5000
+            while (store.ready.value[t("2").id] == null && System.currentTimeMillis() < until) Thread.sleep(10)
+            val second = store.ready.value[t("2").id]
+            assertNotNull("the second song's cover while the first mirror is still being made", second)
+            assertFalse(second!!.whole)
+            assertFalse("the first song still has its cover only", store.ready.value.getValue(t("1").id).whole)
+            letGo.countDown()
+            val end = System.currentTimeMillis() + 10000
+            while (store.ready.value.values.count { it.whole } < 2 && System.currentTimeMillis() < end) Thread.sleep(10)
+            assertTrue("both songs get their mirrors", store.ready.value.getValue(t("1").id).whole && store.ready.value.getValue(t("2").id).whole)
+        } finally { letGo.countDown(); mirrors.shutdownNow(); covers.shutdownNow() }
+    }
+
     @Test fun aMirrorIsMadeOnceAndReadBackAsMade() {
         val dir = java.nio.file.Files.createTempDirectory("art").toFile()
         val bytes = cover()

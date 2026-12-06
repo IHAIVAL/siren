@@ -53,7 +53,7 @@ import kotlin.math.roundToInt
 @Composable
 fun providerName(id: String): String = when (id) {
     "netease" -> "NetEase Cloud Music"; "lrclib" -> "LRCLIB"; "qq" -> "QQ Music"; "kugou" -> "Kugou Lyrics"
-    "web" -> stringResource(R.string.lyr_src_web); "namu" -> stringResource(R.string.lyr_src_namu); "bugs" -> stringResource(R.string.lyr_src_bugs)
+    "tistory" -> stringResource(R.string.lyr_src_tistory); "web" -> stringResource(R.string.lyr_src_web); "namu" -> stringResource(R.string.lyr_src_namu); "bugs" -> stringResource(R.string.lyr_src_bugs)
     "youtube" -> "YouTube"; "genius" -> "Genius"; else -> id
 }
 
@@ -68,16 +68,31 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
     val lp = m.lyrics
     var online by remember { mutableStateOf(lp.online()) }
     var ko by remember { mutableStateOf(lp.koTrans()) }
-    var scale by remember { mutableFloatStateOf(lp.scale()) }
     Group(null) {
         Toggle(BIcon.LYRICS, stringResource(R.string.lyrics_online), online) { online = it; lp.setOnline(it); a.lyricsChanged(false) }
         Toggle(BIcon.GLOBE, stringResource(R.string.lyrics_ko_trans), ko) { ko = it; lp.setKoTrans(it); a.lyricsChanged(true) }
-        // (F1, user 12-01: the lyric lines' size, 80–150% in 5% steps)
-        GroupRow(stringResource(R.string.lyrics_size), BIcon.LYRICS, "${(scale * 100).roundToInt()}%")
-        val span = LyricsPrefs.SCALE_MAX - LyricsPrefs.SCALE_MIN
-        OneUiSlider((scale - LyricsPrefs.SCALE_MIN) / span, (span / 0.05f).roundToInt(), Modifier.padding(horizontal = 4.dp)) { t ->
-            scale = Math.round((LyricsPrefs.SCALE_MIN + t * span) * 20f) / 20f
-            lp.setScale(scale); a.lyricsChanged(false)
+    }
+    // (F1, user 12-01: the lyric lines' size, 80–150% in 5% steps; 0.0.7 feedback 13: the preview and the page each on
+    // the cover and the main screen. A phone or tablet that does not fold has one kind of screen: its two only)
+    val fold = remember { ctx.packageManager.hasSystemFeature("android.hardware.sensor.hinge_angle") }
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val main = LyricsPrefs.mainScreen(conf.screenWidthDp.toFloat(), conf.screenHeightDp.toFloat())
+    val sizes = if (fold) LyricsPrefs.Size.entries.toList() else LyricsPrefs.Size.entries.filter { it.main == main }
+    Group(stringResource(R.string.lyrics_size)) {
+        for (sz in sizes) {
+            var scale by remember { mutableFloatStateOf(lp.scale(sz)) }
+            val label = stringResource(if (!fold) (if (sz.page) R.string.lyrics_size_page else R.string.lyrics_size_preview) else when (sz) {
+                LyricsPrefs.Size.COVER_PREVIEW -> R.string.lyrics_size_cover_preview
+                LyricsPrefs.Size.COVER_PAGE -> R.string.lyrics_size_cover_page
+                LyricsPrefs.Size.MAIN_PREVIEW -> R.string.lyrics_size_main_preview
+                LyricsPrefs.Size.MAIN_PAGE -> R.string.lyrics_size_main_page
+            })
+            GroupRow(label, BIcon.LYRICS, "${(scale * 100).roundToInt()}%")
+            val span = LyricsPrefs.SCALE_MAX - LyricsPrefs.SCALE_MIN
+            OneUiSlider((scale - LyricsPrefs.SCALE_MIN) / span, (span / 0.05f).roundToInt(), Modifier.padding(horizontal = 4.dp)) { t ->
+                scale = Math.round((LyricsPrefs.SCALE_MIN + t * span) * 20f) / 20f
+                lp.setScale(sz, scale); a.lyricsChanged(false)
+            }
         }
     }
     Caption(stringResource(R.string.lyrics_ko_trans_note))
@@ -85,6 +100,14 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
     Group(stringResource(R.string.lyrics_group_sync)) { ProviderOrder(lp, true) { a.lyricsChanged(true) } }
     Group(stringResource(R.string.lyrics_group_fill)) { ProviderOrder(lp, false) { a.lyricsChanged(true) } }
     Caption(stringResource(R.string.lyrics_priority_note))
+    // (old Settings > Lyrics, user 12-02 "유튜브 가사 직접 읽기는 설정 접근법이 없나?", "배터리"): lyric videos' burned-in
+    // Korean lines read by themselves (Wi-Fi only), and only while the phone charges
+    Group(null) {
+        var video by remember { mutableStateOf(m.prefs.getBoolean(com.oneuibook.siren.next.lyrics.VideoOcr.PREF_ENABLED, true)) }
+        var charging by remember { mutableStateOf(m.prefs.getBoolean(com.oneuibook.siren.next.lyrics.VideoOcr.PREF_CHARGING, true)) }
+        Toggle(BIcon.PLAY, stringResource(R.string.lyrics_video_ocr), video) { video = it; m.prefs.edit().putBoolean(com.oneuibook.siren.next.lyrics.VideoOcr.PREF_ENABLED, it).apply() }
+        Toggle(BIcon.CLOCK, stringResource(R.string.lyrics_video_ocr_charging), charging) { charging = it; m.prefs.edit().putBoolean(com.oneuibook.siren.next.lyrics.VideoOcr.PREF_CHARGING, it).apply() }
+    }
     val cleared = stringResource(R.string.cleared)
     Group(null) {
         GroupRow(stringResource(R.string.lyrics_clear_cache), BIcon.CLOSE, onClick = {

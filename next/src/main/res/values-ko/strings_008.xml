@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_size_cover_preview">커버 화면: 미리보기</string>
+    <string name="lyrics_size_cover_page">커버 화면: 가사 화면</string>
+    <string name="lyrics_size_main_preview">메인 화면: 미리보기</string>
+    <string name="lyrics_size_main_page">메인 화면: 가사 화면</string>
+    <string name="lyrics_size_preview">미리보기</string>
+    <string name="lyrics_size_page">가사 화면</string>
+    <string name="lyr_src_tistory">티스토리 블로그</string>
+    <string name="lyrics_info_details">자세히 보기</string>
+    <string name="lyrics_info_missed">결과 없음: %1$s</string>
+    <string name="lyrics_info_open_page">가사 페이지 열기 (%1$s)</string>
+    <string name="lyrics_trail_used">사용함</string>
+    <string name="lyrics_trail_other">찾았지만 안 씀</string>
+    <string name="lyrics_trail_none">결과 없음</string>
+    <string name="lyrics_trail_timeout">시간 안에 응답 없음</string>
+    <string name="lyrics_trail_skipped">건너뜀 (최근에 결과 없었음)</string>
+    <string name="lyrics_trail_saved">저장해 둔 가사예요. 이번에는 출처에 묻지 않았어요 (다시 찾기로 다시 물음)</string>
+    <string name="lyrics_trail_word">단어 싱크</string>
+    <string name="lyrics_trail_line">줄 싱크</string>
+    <string name="lyrics_trail_plain">싱크 없음</string>
+    <string name="selftest_step_land">가로로 돌려 주세요 (자동 회전이 켜져 있어야 해요)</string>
+    <string name="selftest_step_port">세로로 돌려 주세요</string>
+    <string name="selftest_step_unfold">펼쳐 주세요</string>
+    <string name="selftest_step_fold">접어 주세요 (커버 화면에 \'위로 밀어서 계속\'이 나오면 위로 밀어 주세요)</string>
+    <string name="selftest_skip_step">건너뛰기</string>
+    <string name="selftest_sec_transitions">회전·접기</string>
+    <string name="lyrics_video_has_trans">이 가사에는 이미 번역이 있어요. 영상의 한글 줄은 번역 없는 싱크 가사에만 붙여요</string>
+</resources>

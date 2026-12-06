@@ -103,6 +103,19 @@
     <string name="selftest_notice_budget80" formatted="false">今月の要約予算の80%を使用</string>
     <string name="selftest_notice_budget">要約予算を使い切り、要約なしで送信</string>
     <string name="selftest_notice_credit">APIクレジット不足、要約なしで送信</string>
-    <string name="selftest_note">このスマホでしか確認できないことを一度に点検します（30秒ほど）：端末とウィンドウ、今描かれているプレーヤーの配置と画面キャプチャ、カバーとミラー、再生状態と出力先、Spotifyのログインと応答、再生中の曲の歌詞とすべての歌詞提供元。再生には触れません。確認したい画面でプレーヤーを開いたまま実行してください。</string>
+    <string name="selftest_note">このスマホでしか確認できないことを一度に点検します（30秒ほど）：端末とウィンドウ、今描かれているプレーヤーの配置と画面キャプチャ、カバーとミラー、再生状態と出力先、Spotifyのログインと応答、再生中の曲の歌詞とすべての歌詞提供元。再生には触れません。確認したい画面でプレーヤーを開いたまま実行してください。 最後に向きの変更（折りたたみ端末では開閉も）を順に案内します。スキップできます。</string>
     <string name="selftest_no_relay">このビルドではレポートを送信できません。テキストでコピーしてください</string>
+    <string name="lyrics_hook_video">動画内の韓国語訳を読む</string>
+    <string name="lyrics_hook_video_sub">YouTubeのリンクをコピーしておくとその動画を、なければ検索して読みます</string>
+    <string name="lyrics_video_no_sync">訳を付けるには同期歌詞が必要です</string>
+    <string name="lyrics_video_reading">動画を読み取っています。この画面は閉じて大丈夫です。アプリを開いたままにすると、終わったら歌詞に付きます（進み具合は Aa > 歌詞の出典 に表示）</string>
+    <string name="lyrics_video_progress">動画を読み取り中 %d%%</string>
+    <string name="lyrics_video_done">歌詞動画の訳を付けました</string>
+    <string name="lyrics_video_none">韓国語訳のある歌詞動画が見つかりませんでした</string>
+    <string name="lyrics_video_blocked">YouTubeが動画のダウンロードを許可しませんでした</string>
+    <string name="lyrics_video_models">読み取りモデルをダウンロードできませんでした</string>
+    <string name="lyrics_video_nomatch">読み取った行がこの歌詞と合いませんでした</string>
+    <string name="lyrics_video_ocr">歌詞動画の翻訳を読む（Wi-Fi）</string>
+    <string name="lyrics_video_ocr_charging">歌詞動画の自動読み取りは充電中のみ</string>
+    <string name="lyrics_info_video_ocr">歌詞動画の韓国語字幕(OCR): %1$s</string>
 </resources>

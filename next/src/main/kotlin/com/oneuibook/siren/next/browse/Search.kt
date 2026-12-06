@@ -150,7 +150,10 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                 items(suggestions) { t -> SuggestChip(t) { s.submit(t) } }
             }
         }
-        if (shownQ.isEmpty()) { browse(m, s); return@PageFrame }
+        // (내 기기 음악: the songs on this device, old localSearch; no genre grid, its tiles are Spotify searches)
+        val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
+        if (shownQ.isEmpty()) { browse(m, s, genres = !local); return@PageFrame }
+        if (local) { item(key = "local:$shownQ") { LocalPages.SearchResults(m, a, shownQ) }; return@PageFrame }
         item(key = "res:$shownQ:${s.run}") {
             val got = rememberLoaded(m.spotify, shownQ to s.run) {
                 val o = m.spotify.get(SearchState.PATH + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(shownQ))
@@ -234,7 +237,7 @@ private fun SuggestChip(t: String, onClick: () -> Unit) {
 }
 
 /** Nothing typed: recent searches as chips, then the genre grid (old showBrowse). */
-private fun androidx.compose.foundation.lazy.LazyListScope.browse(m: BrowseModel, s: SearchState) {
+private fun androidx.compose.foundation.lazy.LazyListScope.browse(m: BrowseModel, s: SearchState, genres: Boolean = true) {
     val hist = s.history()
     if (hist.isNotEmpty()) item(key = "hist") {
         val look = LocalLook.current
@@ -248,6 +251,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.browse(m: BrowseModel
             items(hist) { t -> Chip(t, false) { s.submit(t) } }
         }
     }
+    if (!genres) return
     item(key = "genresHead") { SectionTitle(stringResource(R.string.browse_genres)) }
     item(key = "genres") {
         val names = LocalContext.current.resources.getStringArray(R.array.genres)

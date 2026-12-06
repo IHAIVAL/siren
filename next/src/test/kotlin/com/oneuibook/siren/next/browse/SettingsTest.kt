@@ -98,14 +98,24 @@ class SettingsTest {
         assertFalse(Updater.trusted("https://evil.example/IHAIVAL/siren/a.apk"))
     }
 
+    @Test fun anOrderSavedBeforeTistoryGetsIt() {
+        val f = Fixtures("lyr2")
+        val l = com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { true }
+        f.prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_FILL, "web,namu,bugs,youtube,genius").apply()
+        assertEquals("0.0.7's built-in order becomes the new one", listOf("tistory", "namu", "web", "bugs", "youtube", "genius"), l.order(false))
+        f.prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_FILL, "bugs,web,namu,youtube,genius").apply()
+        assertEquals("a dragged order: Tistory just before the web", listOf("bugs", "tistory", "web", "namu", "youtube", "genius"), l.order(false))
+    }
+
     @Test fun lyricsProvidersKeepEachGroupsOrderAndSwitches() {
         val f = Fixtures("lyr")
         var ko = true
         val l = com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { ko }
         assertEquals(listOf("netease", "lrclib", "qq", "kugou"), l.order(true))
-        assertEquals(listOf("web", "namu", "bugs", "youtube", "genius"), l.order(false))
+        // (0.0.7 feedback 18: Tistory posts, Namuwiki, then the other blogs; was web, namu, bugs, youtube, genius)
+        assertEquals(listOf("tistory", "namu", "web", "bugs", "youtube", "genius"), l.order(false))
         l.setOrder(false, listOf("bugs", "web", "netease", "bogus"))
-        assertEquals("the group's own ids, the rest after", listOf("bugs", "web", "namu", "youtube", "genius"), l.order(false))
+        assertEquals("the group's own ids, the rest after", listOf("bugs", "web", "tistory", "namu", "youtube", "genius"), l.order(false))
         assertEquals("the other group untouched", listOf("netease", "lrclib", "qq", "kugou"), l.order(true))
         assertTrue(l.on("namu"))
         ko = false
@@ -115,12 +125,24 @@ class SettingsTest {
         assertEquals(listOf("lrclib", "qq", "kugou", "netease").sorted(), l.asked(true).sorted())
         assertEquals(emptyList<String>(), l.asked(false))
         ko = true
-        assertEquals(listOf("web", "namu", "youtube", "genius"), l.asked(false))
+        assertEquals(listOf("web", "tistory", "namu", "youtube", "genius"), l.asked(false))
         val v = l.version.value
         l.setOnline(false)
         assertTrue(l.version.value > v)
         assertEquals("online off: nothing asked", emptyList<String>(), l.asked(true))
-        l.setScale(1.23f); assertEquals(1.25f, l.scale(), 0.001f)
-        l.setScale(3f); assertEquals(1.5f, l.scale(), 0.001f)
+        val S = com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE
+        l.setScale(S, 1.23f); assertEquals(1.25f, l.scale(S), 0.001f)
+        l.setScale(S, 3f); assertEquals(1.5f, l.scale(S), 0.001f)
+        // (0.0.7 feedback 13: four sizes, each its own; the one size of 0.0.7 is where the others start)
+        val mp = com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PREVIEW
+        assertEquals(1f, l.scale(mp), 0.001f)
+        l.setScale(mp, 0.9f)
+        assertEquals(0.9f, l.scale(mp), 0.001f)
+        assertEquals(1.5f, l.scale(S), 0.001f)
+        assertEquals(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(main = true, page = true))
+        com.oneuibook.siren.next.settings.LyricsPrefs.let { P ->
+            assertTrue(P.mainScreen(707f, 823f) && P.mainScreen(1400f, 876f))
+            assertFalse(P.mainScreen(411f, 891f) || P.mainScreen(891f, 411f) || P.mainScreen(369f, 905f))
+        }
     }
 }

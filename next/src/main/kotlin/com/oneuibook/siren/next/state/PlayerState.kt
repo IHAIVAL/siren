@@ -98,7 +98,8 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
             if (s.output.remote) return null
             return when (t.id.source) {
                 Source.SPOTIFY -> SPOTIFY_WEB
-                else -> null   // (files and Apple Music come with their sources, N11)
+                Source.LOCAL -> s.fileQuality
+                else -> null   // (Apple Music comes with its source, N11)
             }
         }
 
@@ -185,6 +186,8 @@ data class PlayerState(
     val singFor: TrackId? = null,
     /** The current track's tempo, when a source for it knows (the quality line, lyrics spacing); null until then. */
     val bpm: Float? = null,
+    /** An on-device song's own codec and figures, read from the file once it plays (null until then, and for other sources). */
+    val fileQuality: Quality? = null,
 ) {
     val singOn: Boolean get() = track != null && singFor == track.id
 
@@ -193,7 +196,7 @@ data class PlayerState(
 
     /** Moves to [next]: palette, cover, mirror and title change together (one value), Sing switches off. */
     fun withTrack(next: Track, palette: Palette, upNext: List<Track> = this.upNext): PlayerState =
-        copy(track = next, palette = palette, upNext = upNext, singFor = if (singFor == next.id) singFor else null, bpm = null,
+        copy(track = next, palette = palette, upNext = upNext, singFor = if (singFor == next.id) singFor else null, bpm = null, fileQuality = null,
             playback = playback.copy(positionMs = 0, durationMs = next.durationMs))
 
     fun withSing(on: Boolean, hasPronunciation: Boolean): PlayerState =

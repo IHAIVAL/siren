@@ -45,7 +45,42 @@ class YouTube(private val http: LyricsHttp) {
         return own.firstOrNull { want != null && it.lang.startsWith(want) } ?: own.firstOrNull { it.lang.startsWith("ja") } ?: own.first()
     }
 
+    /**
+     * One video's captions: on [base] its Korean lines when they pair with it, with no [base] the captions as synced
+     * lyrics (with their Korean lines when [wantKo]); null when the video has none that fit.
+     */
+    fun fromVideo(v: Video, base: Lyrics?, wantKo: Boolean): Lyrics? {
+        val (page, tracks) = tracks(v) ?: return null
+        val ko = if (wantKo) tracks.firstOrNull { !it.auto && it.lang.startsWith("ko") } else null
+        val orig = originalTrack(tracks, base) ?: return null
+        val oc = cues(orig.url)
+        if (base != null) {
+            if (ko == null) return null
+            val pairs = pairCues(oc, cues(ko.url))
+            if (pairs.size < 3) return null
+            return enough(base, pairs)?.copy(source = join("YouTube", base.source))
+        }
+        if (oc.size < 4) return null
+        val pairs = if (ko != null) pairCues(oc, cues(ko.url)) else emptyList()
+        val len = if (v.lengthMs > 0) v.lengthMs else lengthOf(page)
+        return Lyrics(oc.map { c -> Line(c.startMs, c.startMs + c.durMs, c.text, null, pairs.firstOrNull { it.orig == c.text }?.ko) }, true, "YouTube", len)
+    }
+
     companion object {
+        /** "https://youtu.be/ID", "…youtube.com/watch?v=ID", "/shorts/ID", "/live/ID", "/embed/ID" → ID; null otherwise. */
+        fun videoIdOf(url: String?): String? {
+            val u = try { java.net.URI(url?.trim() ?: return null) } catch (e: Exception) { return null }
+            val host = (u.host ?: return null).lowercase(java.util.Locale.ROOT).removePrefix("www.").removePrefix("m.").removePrefix("music.")
+            val path = u.rawPath ?: ""
+            val id = when {
+                host == "youtu.be" -> path.trim('/').substringBefore('/')
+                host == "youtube.com" && path == "/watch" -> (u.rawQuery ?: "").split('&').firstOrNull { it.startsWith("v=") }?.substring(2)
+                host == "youtube.com" && Regex("^/(shorts|live|embed)/").containsMatchIn(path) -> path.split('/').getOrNull(2)
+                else -> null
+            }
+            return id?.takeIf { Regex("^[A-Za-z0-9_-]{3,20}$").matches(it) }
+        }
+
         private const val BASE = "https://www.youtube.com"
 
         fun lengthOf(page: String): Long =
@@ -280,23 +315,7 @@ class YouTubeFill(private val yt: YouTube) : FillSource {
     override val id = "youtube"
 
     override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
-        for (v in yt.videos(q).take(2)) {
-            val (page, tracks) = yt.tracks(v) ?: continue
-            val ko = if (wantKo) tracks.firstOrNull { !it.auto && it.lang.startsWith("ko") } else null
-            val orig = yt.originalTrack(tracks, base) ?: continue
-            val oc = yt.cues(orig.url)
-            if (base != null) {
-                if (ko == null) continue
-                val pairs = YouTube.pairCues(oc, yt.cues(ko.url))
-                if (pairs.size < 3) continue
-                enough(base, pairs)?.let { return it.copy(source = join("YouTube", base.source)) }
-                continue
-            }
-            if (oc.size < 4) continue
-            val pairs = if (ko != null) YouTube.pairCues(oc, yt.cues(ko.url)) else emptyList()
-            val len = if (v.lengthMs > 0) v.lengthMs else YouTube.lengthOf(page)
-            return Lyrics(oc.map { c -> Line(c.startMs, c.startMs + c.durMs, c.text, null, pairs.firstOrNull { it.orig == c.text }?.ko) }, true, "YouTube", len)
-        }
+        for (v in yt.videos(q).take(2)) yt.fromVideo(v, base, wantKo)?.let { return it }
         return null
     }
 }

@@ -51,6 +51,32 @@ class FillTest {
         assertNull(enough(synced, other))
     }
 
+    /**
+     * 0.0.7 feedback 18 ("웹가사 우선도 티스토리 나무위키 블로그"): one search; the Tistory turn reads only the Tistory
+     * posts it found and the other turn (after Namuwiki) only the rest, each from the search's rank order.
+     */
+    @Test
+    fun tistoryPostsFirstThenTheOtherPages() {
+        val searches = ArrayList<String>()
+        val fetched = ArrayList<String>()
+        val http = LyricsHttp { url, _, _ -> fetched += url; if (url.contains("tistory")) blog else null }
+        val web = WebSearch(http) { searches += it; listOf("https://m.blog.naver.com/someone/1", "https://lyric.tistory.com/12", "https://example.com/yoasobi") }
+        val found = Found(web)
+        val q = LyricsQuery("YOASOBI", "夜に駆ける", "", 180_000)
+        val t = WebFill(http, found, WebFill.TISTORY).fill(q, synced, true)
+        assertEquals(listOf("https://lyric.tistory.com/12"), fetched)
+        assertNotNull(t); assertTrue(t!!.source.startsWith("Tistory"))
+        fetched.clear()
+        assertNull(WebFill(http, found, WebFill.OTHERS).fill(q, synced, true))
+        assertEquals(listOf("https://m.blog.naver.com/someone/1", "https://example.com/yoasobi"), fetched.filter { !it.contains("tistory") }.take(2))
+        assertTrue("no Tistory post read twice", fetched.none { it.contains("tistory") })
+        assertEquals("each query searched once for both turns", searches.distinct(), searches)
+        assertEquals(listOf("tistory", "namu", "web"), Fill.default(http, java.io.File.createTempFile("miss", ".json")).let { f ->
+            val l = Fill::class.java.getDeclaredField("sources").apply { isAccessible = true }.get(f) as List<*>
+            l.map { (it as FillSource).id }.take(3)
+        })
+    }
+
     private class Src(override val id: String, val give: (Lyrics?) -> Lyrics?) : FillSource {
         var asked = 0
         override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? { asked++; return give(base) }

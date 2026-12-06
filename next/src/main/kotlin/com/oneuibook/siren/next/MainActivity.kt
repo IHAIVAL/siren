@@ -25,12 +25,27 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         loggedIn = app.auth.loggedIn
+        // (the switches the player and pages draw by; again after a settings backup was read in, which re-creates this)
+        com.oneuibook.siren.next.settings.Looks.load(getSharedPreferences("siren", MODE_PRIVATE))
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         SpotifyWebDevice.starter = ::startDevice
+        // (a lyric video that can only be watched plays under this window's views: lyrics/VideoWeb.kt)
+        com.oneuibook.siren.next.lyrics.VideoWeb.activity = java.lang.ref.WeakReference(this)
         handle(intent)
         com.oneuibook.siren.next.ci.Ci.handle(this, intent)
         setContent { AppShell(app) }
+        com.oneuibook.siren.next.ci.FrameStats.install(this)   // debug builds: Settings > Debug > Frame report
+    }
+
+    /** The music files permission was answered (old code 41): the library is read. */
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_LOCAL) app.library.reload { app.main.post { app.local.restore() } }
+    }
+
+    companion object {
+        const val REQ_LOCAL = 41
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -61,6 +76,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        com.oneuibook.siren.next.ci.FrameStats.uninstall(this)
         SpotifyWebDevice.detach(this)
         if (SpotifyWebDevice.starter == (::startDevice)) SpotifyWebDevice.starter = null
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(null)

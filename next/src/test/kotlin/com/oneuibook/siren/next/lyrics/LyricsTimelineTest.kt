@@ -69,10 +69,21 @@ class LyricsTimelineTest {
         assertEquals(Slot.Break(2, 0, 8000), LyricsTimeline.slot(page, 600))
     }
 
+    /** Where the library may break a line: after a word, or at any Chinese character or kana (0.0.7 feedback 2). */
+    @Test
+    fun linesBreakBetweenWords() {
+        val u = com.oneuibook.siren.next.ui.LyricsAcc::units
+        assertEquals(listOf("밤을 ", "달리는 ", "너의 ", "목소리가"), u("밤을 달리는 너의 목소리가"))
+        assertEquals(listOf("夜", "に", "駆", "け", "る ", "君", "の", "声", "が"), u("夜に駆ける 君の声が"))
+        assertEquals(listOf("Hello, ", "world!"), u("Hello, world!"))
+        assertEquals(listOf(" a ", "b"), u(" a b"))
+        assertEquals("夜に駆ける 君の声が", u("夜に駆ける 君の声が").joinToString(""))
+    }
+
     /**
      * The fill is the library's now (b32, user 12-06: Accompanist lyrics-ui draws the lines; this replaces the check of
-     * our own LyricsTimeline.filled): what it is given is the words' own times, or the letters one by one where only the
-     * line is timed, a space with the letter before it, at most 0.45 s a letter.
+     * our own LyricsTimeline.filled): what it is given is the words' own times, or, where only the line is timed, its
+     * words sharing the line's fill (at most 0.45 s a letter).
      */
     @Test
     fun theLibraryGetsWordsOrLetters() {
@@ -82,10 +93,13 @@ class LyricsTimelineTest {
         assertEquals(listOf(12000 to 13000, 13000 to 15000), second.map { it.start to it.end })
         val first = com.oneuibook.siren.next.ui.LyricsAcc.syllables(p[0])
         assertEquals("First line", first.joinToString("") { it.content })
-        assertEquals(listOf("F", "i", "r", "s", "t ", "l", "i", "n", "e"), first.map { it.content })
+        // (0.0.7 feedback 2, "줄바꿈 이상한": a line timed as a whole goes to the library in words, which it breaks
+        // between, each its letters' share of the span; until 0.0.7 letter by letter, and the library broke inside words)
+        assertEquals(listOf("First ", "line"), first.map { it.content })
         assertEquals(8000, first.first().start)
+        assertEquals(8000 + Math.round(3000 * 5 / 9.0).toInt(), first[0].end)
+        assertEquals(first[0].end, first[1].start)
         assertEquals(11000, first.last().end)
-        assertTrue(first.all { it.end - it.start in 1..450 })
         // the caption rides in the row the library draws bright; a credit line has no span and is never the sung one
         val page = LyricsTimeline.shown(song, sing = true, preview = false)
         val lines = com.oneuibook.siren.next.ui.LyricsAcc.convert(page).lines

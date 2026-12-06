@@ -24,6 +24,10 @@ interface BrowseActions {
     fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int)
     /** A bare list of songs (liked songs, search results, home rows). */
     fun playUris(uris: List<String>, index: Int)
+    /** On-device songs ([ids]: their track ids) from the [index]-th; [sourceKey]: the album or artist they play from. */
+    fun playLocal(ids: List<String>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) {}
+    /** The permission to read the device's music files (the system asks). */
+    fun askLocalPermission() {}
     fun openPlayer()
     /** Spotify sign-in (the shell opens the browser). */
     fun login()
@@ -101,6 +105,9 @@ class BrowseModel(
     val search = SearchState(prefs)
     val menu = ItemMenu(spotify, io) { profile.value?.id }
 
+    /** On-device music (the pages of 내 기기 음악 read it); the app sets it. */
+    var local: com.oneuibook.siren.next.local.LocalLibrary? = null
+
     /** The account popup (N10) is open. */
     var accountOpen by mutableStateOf(false)
 
@@ -125,6 +132,15 @@ class BrowseModel(
     }
 
     val nav = NavTabs(prefs)
+
+    /** The tab search was opened from: the search field's ✕ goes back there (old onExitSearch). */
+    var beforeSearch = Tab.HOME
+        private set
+    /** The search field's ✕: the field empties and the page search was opened from is back (old Dock.setSearchMode(false)). */
+    fun closeSearch() {
+        search.type("")
+        tab = if (beforeSearch == Tab.SEARCH) Tab.HOME else beforeSearch
+    }
 
     /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
     fun go(kind: String) {
@@ -160,11 +176,18 @@ class BrowseModel(
         return true
     }
     /** A tab tapped again: back to its root page. */
-    fun select(t: Tab) { if (t == tab) stacks.getValue(t).clear() else tab = t }
+    fun select(t: Tab) {
+        if (t == tab) { stacks.getValue(t).clear(); return }
+        if (t == Tab.SEARCH) beforeSearch = tab
+        tab = t
+    }
 
     /** A song, an album, playlist or artist from a list: a song plays, the others open their page (old openItem). */
     fun openItem(it: BrowseItem, a: BrowseActions?) {
         when {
+            // (on-device music, old m.openItem: a song plays alone, an album or an artist opens its list)
+            it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK -> a?.playLocal(listOf(it.id), 0)
+            com.oneuibook.siren.next.local.LocalLibrary.isLocal(it) -> open(Route.Detail(it))
             it.type == "liked" -> open(Route.Listing(LIKED_TITLE, "liked"))
             it.isTrack || it.type == "episode" || it.type == "chapter" -> a?.playUris(listOf(it.uri), 0)
             it.isArtist -> open(Route.Artist(it))

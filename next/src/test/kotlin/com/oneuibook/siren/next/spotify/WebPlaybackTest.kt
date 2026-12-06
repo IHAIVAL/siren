@@ -57,4 +57,34 @@ class WebPlaybackTest {
         assertEquals(2, s.repeatMode)
         assertEquals(null, SdkState.parse("not json"))
     }
+    /**
+     * 0.0.7 feedback 3 ("곡 넘길때마다 튓튓 튀는 소리"): a skip while this phone plays starts the fade-out and sends the
+     * request only once the page says the level is down (or after SWITCH_WAIT_MS), never at the fade's first step.
+     */
+    @Test fun skipWaitsForTheFadeOut() {
+        val d = SpotifyWebDevice
+        val f = d.javaClass.getDeclaredField("web").apply { isAccessible = true }
+        val idF = d.javaClass.getDeclaredField("deviceId").apply { isAccessible = true }
+        val keepWeb = f.get(d)
+        val keepId = d.deviceId
+        try {
+            f.set(d, android.webkit.WebView(org.robolectric.RuntimeEnvironment.getApplication()))
+            idF.set(d, "dev")
+            var sent = 0
+            d.switchTrack(true, "a") { sent++ }
+            assertEquals("not sent while the level goes down", 0, sent)
+            d.onFaded("out", 112, 8)
+            assertEquals(1, sent)
+            assertTrue(d.fades.last().startsWith("out 112ms 8 steps"))
+            // the page never answers: the request goes after the wait, once
+            d.switchTrack(true, "b") { sent++ }
+            assertEquals(1, sent)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(SpotifyWebDevice.SWITCH_WAIT_MS + 10, java.util.concurrent.TimeUnit.MILLISECONDS)
+            assertEquals(2, sent)
+            d.onFaded("out", 110, 7)
+            assertEquals(2, sent)
+        } finally {
+            f.set(d, keepWeb); idF.set(d, keepId)
+        }
+    }
 }

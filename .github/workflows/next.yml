@@ -4,7 +4,7 @@
 name: next
 on:
   push:
-    branches: [claude/project-thread-l26hjx, claude/project-thread-7zg12p]
+    branches: [claude/project-thread-l26hjx, claude/project-thread-7zg12p, claude/project-thread-7higg8]
     paths: ['next/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
   workflow_dispatch:
 permissions:

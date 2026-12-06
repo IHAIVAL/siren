@@ -18,6 +18,16 @@ class SelfTestTest {
     private fun item(section: String, name: String, status: String, summary: String, detail: String = "") =
         SelfTest.Item(section, name).also { it.status = status; it.summary = summary; it.detail.append(detail) }
 
+    /** 0.0.7 feedback 17: turn and back; fold / unfold only where there is a hinge ("펴기는 폴더블일때만"). */
+    @Test
+    fun turnsAlwaysFoldsOnlyOnAFoldable() {
+        assertEquals(listOf("landscape", "portrait"), SelfTest.planKeys(411, 891, foldable = false))
+        assertEquals(listOf("portrait", "landscape"), SelfTest.planKeys(891, 411, foldable = false))
+        assertEquals(listOf("landscape", "portrait", "unfolded", "landscape", "portrait", "folded"), SelfTest.planKeys(369, 905, foldable = true))
+        assertEquals(listOf("landscape", "portrait", "folded", "landscape", "portrait", "unfolded"), SelfTest.planKeys(707, 823, foldable = true))
+        assertFalse("a tablet without a hinge is not asked to fold", SelfTest.planKeys(876, 1400, foldable = false).any { it == "folded" || it == "unfolded" })
+    }
+
     @Test
     fun theReportHidesSecretsAccountsAndTheOutputDevicesName() {
         SelfTest.setForTest(listOf(

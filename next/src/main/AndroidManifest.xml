@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Siren Next (docs/APP_REWRITE.md): installs next to Siren under its own package until the swap (N14).
      Security (CLAUDE.md, same level as the old app): no backup, no cleartext traffic. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- as the old app: the in-app player's page plays sound (WebView media) and keeps the CPU up while it does -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- On-device music (local/): the device's song files, read through MediaStore -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -35,6 +39,14 @@
         android:usesCleartextTraffic="false"
         android:networkSecurityConfig="@xml/network_security_config"
         android:localeConfig="@xml/locales_config">
+
+        <!-- ONNX Runtime (lyric video reading) brings a start-up provider that loads its 36 MB library at every app start
+             and sets up the library's own usage telemetry to Microsoft. Siren sends nothing of the kind: removed. The
+             library is loaded when a video is read (lyrics/VideoOcr.kt), with its telemetry switched off there too. -->
+        <provider
+            android:name="ai.onnxruntime.TelemetryInitializer"
+            android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
+            tools:node="remove" />
 
         <activity
             android:name=".MainActivity"

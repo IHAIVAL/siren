@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
 import dev.chrisbanes.haze.hazeSource
@@ -75,6 +76,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val menus = remember { MenuHost() }
     menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null }
     menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.unlike = null; m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null }
+    // the app tour on the first launch, once (old MainActivity: TourPage.shouldAutoShow)
+    LaunchedEffect(Unit) { if (com.oneuibook.siren.next.settings.Tour.shouldAutoShow(m.prefs)) m.open(com.oneuibook.siren.next.browse.Route.Settings("tour")) }
     var split by remember { mutableStateOf(false) }
     val pm = remember {
         PlayerMenus(app, activity, menus, openQueue = { motion.openQueue() }, leave = {
@@ -150,14 +153,14 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         val kindNow = androidx.compose.runtime.rememberUpdatedState(kind)
         val plateau = remember {
             object : PlateauActions {
-                override fun toggle() = app.spotify.toggle()
-                override fun next() = app.spotify.next()
-                override fun previous() = app.spotify.previous()
-                override fun seek(ms: Long) = app.spotify.seek(ms)
-                override fun shuffle() = app.spotify.toggleShuffle()
+                override fun toggle() = app.play.toggle()
+                override fun next() = app.play.next()
+                override fun previous() = app.play.previous()
+                override fun seek(ms: Long) = app.play.seek(ms)
+                override fun shuffle() = app.play.toggleShuffle()
                 // (old repeatBtn: a short toast names the mode it went to. Ally QA 12-06: Next showed none)
                 override fun repeat() {
-                    val to = app.spotify.cycleRepeat()
+                    val to = app.play.repeat()
                     android.widget.Toast.makeText(activity, when (to) {
                         com.oneuibook.siren.next.state.RepeatMode.ONE -> R.string.repeat_one
                         com.oneuibook.siren.next.state.RepeatMode.ALL -> R.string.repeat_all
@@ -246,15 +249,22 @@ private fun Pages(
             }
         }
     }
+    // (0.0.7 feedback 11, the search field in the bar: the bar stands over the keyboard while it is up, and it does not
+    // fold in search, old setSearchMode → setCollapsed(false))
+    val dens = LocalDensity.current
+    val ime = WindowInsets.ime.getBottom(dens) / dens.density
+    val searching = m.tab == com.oneuibook.siren.next.browse.Tab.SEARCH
     BoxWithConstraints(mod) {
         val w = maxWidth.value
+        val foot = maxOf(win.insets.bottom, ime)
+        @Suppress("NAME_SHADOWING") val folded = folded && !searching
         val h = maxHeight.value
         // on a split the player is beside the pages: no music bar there
         val music = s.track != null && (!kind.split || !playerOpen)
         // the old Dock: the tablet row in a tablet-sized window (wide, ≥ 840dp: Classic.tabletDock)
         val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
         val places by m.nav.places.collectAsState()
-        val barH = Dock.chrome(Dock.geometry(w, h, win.insets.bottom, tablet, places.size + 1, if (music) 1f else 0f, if (folded && collapses && music && win.w < Dock.ROW_MIN_W) 1f else 0f, win.w), h)
+        val barH = Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folded && collapses && music && win.w < Dock.ROW_MIN_W) 1f else 0f, win.w), h)
         val cover = s.palette.corners.take(3)
         // (the pages are what the bars' frost blurs, old Glass.Backdrop)
         val backdrop = rememberHazeState()
@@ -264,7 +274,7 @@ private fun Pages(
             BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
                 padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false)
         }
-        BottomBar(app, m, w, h, folded && collapses, win.insets.bottom, tablet, openPlayer, Modifier.fillMaxSize(), showMusic = music, windowW = win.w,
+        BottomBar(app, m, w, h, folded && collapses, foot, tablet, openPlayer, Modifier.fillMaxSize(), showMusic = music, windowW = win.w,
             onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered)
     }
 }
@@ -282,13 +292,24 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
     override fun sleepTimer() = sleep()
     override fun sleepStatus(): String? = app.sleep.status(activity)
     override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) =
-        app.spotify.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
-    override fun playUris(uris: List<String>, index: Int) = app.spotify.playUris(uris, index)
+        app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
+    override fun playUris(uris: List<String>, index: Int) = app.play.playUris(uris, index)
+    override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
+        val by = app.library.byId()
+        val list = ids.mapNotNull { by[it] }
+        val at = list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0)
+        app.play.playLocal(list, at, sourceKey, sourceTitle, shuffle)
+    }
+    override fun askLocalPermission() {
+        val p = mutableListOf(com.oneuibook.siren.next.local.LocalLibrary.permission())
+        runCatching { activity.requestPermissions(p.toTypedArray(), MainActivity.REQ_LOCAL) }
+    }
     override fun openPlayer() = open()
     // (user b19 item 1: "Spotify 연결" on Home closed the app: with no Client ID yet authorizeUrl threw. As the old
-    // Pages.connect: without one, the account page where it is entered; and a browser that is missing never crashes it)
+    // Pages.connect: without one, the step-by-step setup guide where it is made and entered (old SetupGuidePage, P1);
+    // and a browser that is missing never crashes it)
     override fun login() {
-        if (!app.auth.configured) { app.browse.open(com.oneuibook.siren.next.browse.Route.Settings("account")); return }
+        if (!app.auth.configured) { app.browse.open(com.oneuibook.siren.next.browse.Route.Settings("guide")); return }
         runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.auth.authorizeUrl()))) }
     }
     override fun checkUpdate() = Updater.check { r, _ -> Updater.known = r; r?.let { activity.runOnUiThread { com.oneuibook.siren.next.settings.offer(activity, it) } } }

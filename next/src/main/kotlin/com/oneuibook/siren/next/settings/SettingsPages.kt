@@ -83,7 +83,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val title = stringResource(when (page) {
         "account" -> R.string.set_spotify_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; else -> R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -100,6 +100,9 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "scrobble" -> ScrobbleSettings(m)
                     "about" -> About(m)
                     "selftest" -> SelfTestSettings(m)
+                    "guide" -> SetupGuidePage(m, a)
+                    "tour" -> TourPage(m)
+                    "feedback" -> FeedbackPage()
                     else -> Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -128,6 +131,23 @@ private fun Main(m: BrowseModel) {
     }
     Group(null) {
         GroupRow(stringResource(R.string.set_about), BIcon.INFO, BuildConfig.VERSION_NAME, { go("about") })
+        // (old SettingsMain, PORT_PLAN P1: the app tour again)
+        GroupRow(stringResource(R.string.tour_title), BIcon.HOME, onClick = { go("tour") })
+        // (old SettingsMain, user 12-02 "테스터가 직접 불만 업로드 할수 있게": what they write and their screenshots, to GitHub)
+        GroupRow(stringResource(R.string.feedback_title), BIcon.NOTE, onClick = { go("feedback") })
+    }
+    // (old SettingsMain's debug group, PORT_PLAN P1: the self test, and in debug builds the frame report, old About's row:
+    // where frames dropped since the last report, shared as text, then a new recording starts)
+    Group(stringResource(R.string.debug_group)) {
+        val ctx = LocalContext.current
+        GroupRow(stringResource(R.string.selftest_title), BIcon.CHECK, com.oneuibook.siren.next.selftest.SelfTest.summaryLine(ctx), { go("selftest") })
+        if (com.oneuibook.siren.next.ci.FrameStats.enabled) {
+            val name = stringResource(R.string.frame_report)
+            GroupRow(name, BIcon.WAVE, com.oneuibook.siren.next.ci.FrameStats.summaryLine(), {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, com.oneuibook.siren.next.ci.FrameStats.report(true))
+                runCatching { ctx.startActivity(Intent.createChooser(send, name)) }
+            })
+        }
     }
 }
 
@@ -168,6 +188,8 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
             GroupRow(stringResource(R.string.open_dashboard), BIcon.GLOBE, onClick = {
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))) }
             })
+            // (old AccountPage: the step-by-step first-time guide, PORT_PLAN P1)
+            GroupRow(stringResource(R.string.guide_open), BIcon.INFO, onClick = { m.open(Route.Settings("guide")) })
         }
         Caption(stringResource(R.string.setup_steps, SpotifyAuth.REDIRECT, ctx.packageName))
     }
@@ -176,7 +198,7 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
 private fun mask(id: String) = if (id.length <= 8) id else id.take(4) + "…" + id.takeLast(4)
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, done: String, onDone: () -> Unit) {
+internal fun Field(value: String, onChange: (String) -> Unit, done: String, onDone: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -274,6 +296,10 @@ private fun Appearance(m: BrowseModel) {
     var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
     Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply() } }
     Caption(stringResource(R.string.explore_wash_note))
+    // (old AppearancePage, user 12-02 shelf motion: off puts the titles on the covers of Explore's album and playlist shelves)
+    var below by remember { mutableStateOf(Looks.titlesBelow) }
+    Group(null) { Toggle(BIcon.ALBUM, stringResource(R.string.shelf_titles_below), below) { below = it; Looks.set(m.prefs, Looks.TITLES_BELOW, it) } }
+    Caption(stringResource(R.string.shelf_titles_below_note))
 }
 
 /** The custom accent (user 12-01 "강조 색상도 rgb 셀렉터 추가"): a swatch with its hex code over red, green and blue sliders. */
@@ -357,6 +383,12 @@ private fun Content(m: BrowseModel) {
             Toggle(icon(id), stringResource(titles.getValue(id)), on) { on = it; hp.set(id, it); m.refresh++ }
         }
     }
+    // (old ContentPage, 내 기기 음악: albums tagged "Name Disc 1", "Name Disc 2"… shown as one album; the library is read again)
+    Group(stringResource(R.string.source_local)) {
+        var merge by remember { mutableStateOf(m.prefs.getBoolean("merge_discs", true)) }
+        Toggle(BIcon.ALBUM, stringResource(R.string.merge_discs), merge) { merge = it; m.prefs.edit().putBoolean("merge_discs", it).apply(); m.local?.reload() }
+    }
+    Caption(stringResource(R.string.merge_discs_note))
     val order = remember(version) { hp.order() }
     val up = stringResource(R.string.nav_move_up); val down = stringResource(R.string.nav_move_down)
     Group(stringResource(R.string.home_order)) {
@@ -380,10 +412,24 @@ private fun Playback(m: BrowseModel) {
         GroupRow(stringResource(R.string.scrobble), BIcon.RECAP, m.scrobbler.connectedNames() ?: stringResource(R.string.eq_state_off),
             { m.open(Route.Settings("scrobble")) })
     }
-    if (act != null && SystemEq.available(ctx)) {
-        Group(stringResource(R.string.set_player_screen)) {
+    // (old PlaybackPage's listening group, F1 user 12-01: unplugged headphones, calls and prompts)
+    Group(stringResource(R.string.grp_listening)) {
+        val P = com.oneuibook.siren.next.local.LocalPlayback
+        var unplug by remember { mutableStateOf(m.prefs.getBoolean(P.PREF_UNPLUG, true)) }
+        Toggle(BIcon.HEADPHONES, stringResource(R.string.pause_on_unplug), unplug) { unplug = it; m.prefs.edit().putBoolean(P.PREF_UNPLUG, it).apply() }
+        var resume by remember { mutableStateOf(m.prefs.getBoolean(P.PREF_RESUME, true)) }
+        Toggle(BIcon.PLAY, stringResource(R.string.resume_after_focus), resume) { resume = it; m.prefs.edit().putBoolean(P.PREF_RESUME, it).apply() }
+    }
+    Caption(stringResource(R.string.listening_note))
+    // (old PlaybackPage's player-screen group: the full length switch, the phone's equalizer when there is one)
+    Group(stringResource(R.string.set_player_screen)) {
+        var total by remember { mutableStateOf(Looks.showTotal) }
+        Toggle(BIcon.CLOCK, stringResource(R.string.show_total), total) { total = it; Looks.set(m.prefs, Looks.SHOW_TOTAL, it) }
+        // (old Sound page's switch, user 12-02 "심심하니 무지개 옵션으로"; here until Next has that page, PORT_PLAN P2)
+        var rainbow by remember { mutableStateOf(Looks.rainbow) }
+        Toggle(BIcon.WAVE, stringResource(R.string.badge_rainbow), rainbow) { rainbow = it; Looks.set(m.prefs, Looks.RAINBOW, it) }
+        if (act != null && SystemEq.available(ctx))
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
-        }
     }
     Group(null) {
         GroupRow(stringResource(R.string.open_spotify_app), BIcon.LINK, onClick = {
@@ -438,10 +484,6 @@ private fun About(m: BrowseModel) {
         Toggle(BIcon.CLOCK, stringResource(R.string.upd_auto), auto) { auto = it; m.prefs.edit().putBoolean(Updater.PREF_AUTO, it).apply() }
     }
     Caption(stringResource(R.string.about_note))
-    // (old Settings > Debug > Self test; Next has no debug page yet)
-    Group(null) {
-        GroupRow(stringResource(R.string.selftest_title), BIcon.INFO, com.oneuibook.siren.next.selftest.SelfTest.summaryLine(ctx), { m.open(Route.Settings("selftest")) })
-    }
 }
 
 /** The offer of a newer release: its notes, "update now" (download, check, install) or later. */

@@ -47,6 +47,8 @@ object SpotifyWebDevice : InAppDevice {
     private const val SDK_TTL_MS = 24L * 60 * 60 * 1000
     private const val SWITCH_FADE_MS = 110
     private const val SWITCH_FADE_IN_MS = 180
+    /** The longest a skip waits for the fade-out (the fade's own time and a little more). */
+    internal const val SWITCH_WAIT_MS = SWITCH_FADE_MS + 140L
 
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -57,6 +59,10 @@ object SpotifyWebDevice : InAppDevice {
     private var fadeInPending = false
     private var fadeSeq = 0
     private var fadeFromId = ""
+    /** The skip waiting for the fade-out to end (0.0.7 feedback 3, "곡 넘길때마다 튓튓"): sent once the level is down. */
+    private var pendingSend: (() -> Unit)? = null
+    /** The last fades as the page timed them (tag, ms, steps), newest last, for the self-test report. */
+    val fades = java.util.concurrent.ConcurrentLinkedDeque<String>()
 
     override var deviceId: String? = null
         private set
@@ -192,9 +198,26 @@ object SpotifyWebDevice : InAppDevice {
         val seq = ++fadeSeq
         fadeFromId = currentId
         fadeInPending = true
+        // (0.0.7 feedback 3: the request went out as the fade began, and the new song cut the old one off before it was
+        // quiet. Now the request waits for the page's word that the level is down, at most SWITCH_WAIT_MS)
+        pendingSend?.invoke()
+        pendingSend = send
         js("window.sirenFade && window.sirenFade(0, $SWITCH_FADE_MS, 'out')")
-        send()
-        main.postDelayed({ if (seq == fadeSeq) fadeIn() }, 900)
+        main.postDelayed({ if (seq == fadeSeq) sendPending() }, SWITCH_WAIT_MS)
+        main.postDelayed({ if (seq == fadeSeq) fadeIn() }, SWITCH_WAIT_MS + 900)
+    }
+
+    private fun sendPending() {
+        val s = pendingSend ?: return
+        pendingSend = null
+        s()
+    }
+
+    /** The page's fade [tag] ended after [ms] in [steps] level changes. */
+    internal fun onFaded(tag: String?, ms: Int, steps: Int) {
+        fades.addLast("$tag ${ms}ms ${steps} steps")
+        while (fades.size > 8) fades.pollFirst()
+        if (tag == "out" || tag == "cut") sendPending()
     }
 
     private fun fadeIn() {
@@ -262,7 +285,10 @@ object SpotifyWebDevice : InAppDevice {
             }
         }
 
-        @JavascriptInterface fun faded(n: String?, tag: String?) { ok(n) }
+        @JavascriptInterface fun faded(n: String?, tag: String?, ms: Int, steps: Int) {
+            if (!ok(n)) return
+            main.post { onFaded(tag, ms, steps) }
+        }
     }
 
     private val PAGE = """<!DOCTYPE html><html><head><meta charset='utf-8'>
@@ -301,16 +327,17 @@ window.sirenApply = function() { var p = window.sirenPlayer; if (!p) return; try
 window.sirenSetMul = function(m) { window.sirenMul = m; window.sirenApply(); };
 window.sirenRestoreVol = function() { window.sirenFadeId = (window.sirenFadeId || 0) + 1; if (window.sirenVol < 0.99) { window.sirenVol = 1; window.sirenApply(); } };
 window.sirenFade = function(to, ms, tag) {
-  var p = window.sirenPlayer; if (!p) { Siren.faded(__N, tag); return; }
-  var from = window.sirenVol, t0 = performance.now(); window.sirenFadeId = (window.sirenFadeId || 0) + 1; var id = window.sirenFadeId;
+  var p = window.sirenPlayer; if (!p) { Siren.faded(__N, tag, 0, 0); return; }
+  var from = window.sirenVol, t0 = performance.now(), n = 0; window.sirenFadeId = (window.sirenFadeId || 0) + 1; var id = window.sirenFadeId;
   (function step() {
-    if (id !== window.sirenFadeId) return;
+    if (id !== window.sirenFadeId) { if (tag === 'out') Siren.faded(__N, 'cut', Math.round(performance.now() - t0), n); return; }
+    n++;
     var k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k);
     window.sirenVol = from + (to - from) * e;
     try { p.setVolume(Math.max(0.0001, window.sirenVol * window.sirenMul)); } catch (e2) {}
     if (k < 1) { setTimeout(step, 16); return; }
     if (tag === 'pause') { Promise.resolve(p.pause()).then(function() { if (id === window.sirenFadeId) { window.sirenVol = 1; window.sirenApply(); } }); }
-    Siren.faded(__N, tag);
+    Siren.faded(__N, tag, Math.round(performance.now() - t0), n);
   })();
 };
 window.sirenSoft = function(wasPlaying, ms) {

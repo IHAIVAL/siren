@@ -154,7 +154,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
         }
         i.stats?.artistTop?.takeIf { it.size >= 2 }?.let { top ->
             Card(stringResource(R.string.np_info_artist_top, track.artist.split(", ").first())) {
-                for ((n, e) in top.withIndex()) Row(Modifier.fillMaxWidth().tap { if (e.uri.startsWith("spotify:")) app.spotify.playUris(listOf(e.uri), 0) }
+                for ((n, e) in top.withIndex()) Row(Modifier.fillMaxWidth().tap { if (e.uri.startsWith("spotify:")) app.play.playUris(listOf(e.uri), 0) }
                     .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(24.dp)) { Line("${n + 1}", 15f, true) }
                     Box(Modifier.weight(1f)) { Line(e.name, 15f, e.id == track.id.local || e.uri == RecapStore.uriOf(track)) }

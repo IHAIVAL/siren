@@ -152,6 +152,123 @@ object SelfTest {
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
         providers(app, now)
+        phase = "transitions"; notifyUi()
+        transitions(a)
+    }
+
+    // ------------------------------------------------------------------ rotation and fold / unfold, guided
+
+    /** One thing the person is asked to do with the phone, and how its window looks when it is done (dp). */
+    private class Step(val key: String, val ask: Int, val wait: Int = 30, val done: (Int, Int) -> Boolean)
+
+    @Volatile private var skipStep = false
+    private var prompt: android.view.View? = null
+    private var promptText: android.widget.TextView? = null
+
+    /**
+     * 0.0.7 feedback 17 ("자가 진단의 경우 .20처럼 돌리기 펴기 지시할것(펴기는 폴더블일때만 띄워야 해!)", old
+     * SelfTest.transitions): a card at the foot of the window asks for each change in turn (가로로 / 세로로, and on a
+     * foldable only, one with a hinge sensor: 접기 / 펴기 and the turns again on that screen) and waits for the window to
+     * change (30 s, or 건너뛰기); after each the window must be the same one (not re-created), and the player as drawn
+     * and a picture are kept. Ends in the shape it started in. (Android's split screen steps are not ported.)
+     */
+    private fun transitions(a: Activity) {
+        fun size(): Pair<Int, Int>? = onMain { a.windowManager.currentWindowMetrics.bounds }?.let { b ->
+            val d = a.resources.displayMetrics.density
+            (b.width() / d).toInt() to (b.height() / d).toInt()
+        }
+        val (w0, h0) = size() ?: return
+        val foldable = a.packageManager.hasSystemFeature(HINGE)
+        val steps = plan(w0, h0, foldable)
+        try {
+            for ((i, st) in steps.withIndex()) {
+                val it = add("transitions", (i + 1).toString() + ". " + st.key)
+                skipStep = false
+                val ask = a.getString(st.ask)
+                var left = st.wait
+                var ok = false
+                val before = size()
+                while (left > 0 && !skipStep && !a.isDestroyed) {
+                    showPrompt(a, ask + "  (" + left + ")")
+                    Thread.sleep(1000)
+                    left--
+                    val now = size() ?: continue
+                    if (now != before && st.done(now.first, now.second)) { ok = true; break }
+                }
+                hidePrompt()
+                if (a.isDestroyed) { it.done("FAIL", "the screen was re-created (state lost)"); return }
+                if (!ok) { it.done("SKIP", if (skipStep) "skipped" else "no change in " + st.wait + " s"); continue }
+                Thread.sleep(2200)   // (the morph settles)
+                val (w, h) = size() ?: (0 to 0)
+                val text = onMain { playerNow?.invoke() }
+                val shot = try { capture(a, "turn_" + (i + 1) + "_" + st.key) } catch (e: Throwable) { null }
+                val detail = (text ?: "the player is not on screen") + if (shot != null) "\npicture: shots/" + shot.name else ""
+                val verdict = text?.let { t -> judgeLayout(t) }?.takeIf { v -> v == "FAIL" }
+                if (verdict != null) it.done("FAIL", "${w}x${h}dp: a part of the player is outside the window", detail)
+                else it.done("PASS", "${w}x${h}dp, kept", detail)
+            }
+        } finally { hidePrompt() }
+    }
+
+    private const val HINGE = "android.hardware.sensor.hinge_angle"
+
+    /**
+     * The changes asked for, from a window [w0]×[h0] dp: turned and back; on a [foldable] then folded (or unfolded), turned
+     * and back there, and unfolded (or folded) again. A phone without a hinge is never asked to unfold.
+     */
+    private fun plan(w0: Int, h0: Int, foldable: Boolean): List<Step> {
+        val land = Step("landscape", R.string.selftest_step_land) { w, h -> w > h }
+        val port = Step("portrait", R.string.selftest_step_port) { w, h -> h >= w }
+        val unfold = Step("unfolded", R.string.selftest_step_unfold) { w, h -> minOf(w, h) >= 600 }
+        val fold = Step("folded", R.string.selftest_step_fold) { w, h -> minOf(w, h) < 600 }
+        val turn = if (w0 > h0) listOf(port, land) else listOf(land, port)
+        val steps = ArrayList<Step>(turn)
+        if (foldable) {
+            val inner = minOf(w0, h0) >= 600
+            steps.add(if (inner) fold else unfold)
+            steps.addAll(turn)
+            steps.add(if (inner) unfold else fold)
+        }
+        return steps
+    }
+
+    /** The steps' keys for a window [w0]×[h0] dp (tests). */
+    internal fun planKeys(w0: Int, h0: Int, foldable: Boolean): List<String> = plan(w0, h0, foldable).map { it.key }
+
+    /** The card at the foot of the window asking for the next change, with 건너뛰기 (old showPrompt). */
+    private fun showPrompt(a: Activity, text: String) = onMain {
+        promptText?.let { if (prompt?.parent != null) { it.text = text; return@onMain } }
+        val d = a.resources.displayMetrics.density
+        fun dp(v: Float) = (v * d).toInt()
+        val box = android.widget.LinearLayout(a).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xF0202024.toInt()); cornerRadius = 20f * d }
+            setPadding(dp(20f), dp(14f), dp(12f), dp(14f))
+            elevation = 24f * d
+            isClickable = true
+        }
+        val tv = android.widget.TextView(a).apply { this.text = text; textSize = 16f; setTextColor(-1); typeface = android.graphics.Typeface.DEFAULT_BOLD }
+        box.addView(tv, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val skip = android.widget.TextView(a).apply {
+            this.text = a.getString(R.string.selftest_skip_step); textSize = 15f; setTextColor(0xFF6EA8FF.toInt())
+            setPadding(dp(14f), dp(10f), dp(8f), dp(10f))
+            setOnClickListener { skipStep = true }
+        }
+        box.addView(skip)
+        val lp = android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM)
+        lp.setMargins(dp(16f), 0, dp(16f), dp(140f))
+        (a.window.decorView as android.view.ViewGroup).addView(box, lp)
+        prompt = box
+        promptText = tv
+    }
+
+    private fun hidePrompt() {
+        onMain {
+            prompt?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+            prompt = null
+            promptText = null
+        }
     }
 
     // ------------------------------------------------------------------ device
@@ -298,6 +415,9 @@ object SelfTest {
         sb.append("output: ").append(kind).append('\n')
         sb.append("from: ").append(s.context.kind).append(", up next ").append(s.upNext.size).append(" songs\n")
         sb.append("in-app player (streaming scope): ").append(app.auth.hasScope("streaming"))
+        // (0.0.7 feedback 3, "곡 넘길때마다 튓튓": the in-app player's last fades as the page timed them)
+        val fades = com.oneuibook.siren.next.spotify.SpotifyWebDevice.fades.toList()
+        sb.append("\nlast fades (in-app player): ").append(if (fades.isEmpty()) "none" else fades.joinToString(", "))
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
     }
 
@@ -357,6 +477,8 @@ object SelfTest {
                 sb.append("credit lines: ").append(r.lines.count { l -> l.credit }).append(", first sung line at ").append(r.firstStartMs).append(" ms, made for a ")
                     .append(r.srcDurationMs / 1000).append(" s recording (song ").append(now.durationMs / 1000).append(" s)\n")
                 sb.append("linked by hand: ").append(listOfNotNull(sync, fill).joinToString(" / ").ifEmpty { "no" })
+                // (the lyric video reading: what its last look at this song did in this run)
+                com.oneuibook.siren.next.lyrics.VideoOcr.diag(now.id.value)?.let { d -> sb.append("\nlyric video reading: ").append(d) }
                 val needs = LyricsText.needsKorean(r) && tr == 0
                 it.done(if (needs) "WARN" else "PASS", r.source + ": " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + tr + " translated" +
                     (if (needs) " (foreign lyrics without Korean lines)" else ""), sb.toString())
@@ -517,7 +639,7 @@ object SelfTest {
         return (fin.optString("issue").takeIf { it.startsWith("https://") } ?: fin.getString("url")) to notice
     }
 
-    private fun relay(path: String, type: String, body: String): JSONObject {
+    internal fun relay(path: String, type: String, body: String): JSONObject {
         val c = URL(relayUrl().trimEnd('/') + path).openConnection() as HttpURLConnection
         try {
             c.instanceFollowRedirects = false

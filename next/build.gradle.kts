@@ -32,6 +32,9 @@ android {
         versionName = (findProperty("sirenVersionName") as String?) ?: rootProject.file("next/VERSION").readText().trim()
         // the emulator checks' build (ci/Ci.kt): only the CI job that drives the emulator passes -PsirenCiHooks=true
         buildConfigField("boolean", "CI_HOOKS", if ((findProperty("sirenCiHooks") as String?) == "true") "true" else "false")
+        // (ONNX Runtime, for reading lyric videos, brings native code for four CPU kinds, 150 MB in a debug APK: only the
+        // 64-bit ARM one the phones use; the test builds add x86_64 below)
+        ndk { abiFilters += listOf("arm64-v8a") }
         // Self-test relay (relay/, a Cloudflare Worker) that puts testers' reports on GitHub: its address and app key
         // come from CI (next.yml, from the repository's secrets, as debug-apk.yml does for the old app); empty = no relay.
         // The key only keeps casual callers out (anyone can read it from an APK): the relay's limits do the real work.
@@ -39,6 +42,11 @@ android {
         val relayKey = ((findProperty("sirenRelayKey") as String?) ?: "").filter { it.isLetterOrDigit() }
         buildConfigField("String", "SELFTEST_RELAY_URL", "\"$relayUrl\"")
         buildConfigField("String", "SELFTEST_RELAY_KEY", "\"$relayKey\"")
+    }
+
+    // (as the old app: native libraries compressed in the APK; libonnxruntime.so alone is 36 MB stored)
+    packaging {
+        jniLibs { useLegacyPackaging = true }
     }
 
     buildFeatures {
@@ -58,6 +66,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // (the test builds are checked on an x86_64 emulator before they go out: the same APK has to run there
+            // without the ARM translator, which crashed the old app at start on the Windows emulator, 12-05)
+            ndk { abiFilters += listOf("x86_64") }
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -100,6 +113,9 @@ dependencies {
     // Maven Central, checked 2026-12-06: 2.x keeps the blur in its own artifact)
     implementation("dev.chrisbanes.haze:haze:2.2.0")
     implementation("dev.chrisbanes.haze:haze-blur:2.2.0")
+    // Lyric videos' burned-in Korean lines read on the phone (lyrics/VideoOcr.kt: PaddleOCR models run by ONNX Runtime,
+    // as 0.20.0; user 12-06 approved it for Next). Version as the old app's (1.32.0).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }

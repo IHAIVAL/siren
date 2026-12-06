@@ -7,6 +7,7 @@ import com.oneuibook.siren.next.state.TrackId
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -173,6 +174,37 @@ class LyricsPickTest {
         again.follow(s.withTrack(t2, s.palette, upNext = emptyList()))
         assertNull(again.lyrics.value[t1.id])
         assertNotNull(again.lyrics.value[t2.id])
+        dir.deleteRecursively()
+    }
+
+    /**
+     * (b42 feedback 15) lines that come later (a lyric video read in the background) go on the lyrics a song shows and
+     * on the disk; the store says when a song's lyrics are there, so the reading can be asked.
+     */
+    @Test
+    fun linesThatComeLaterGoOnTheShownLyricsAndTheDisk() {
+        val dir = Files.createTempDirectory("lyr").toFile()
+        val found = lyr("x", 180_000)
+        val t1 = Track(TrackId.of(Source.SPOTIFY, "1"), "Song", "A", durationMs = 180_000)
+        val s = PlayerState().withTrack(t1, PlayerState().palette, upNext = emptyList())
+        val store = LyricsStore(dir, Now, { _: LyricsQuery, _: String -> found }) { 0L }
+        val told = ArrayList<Pair<Track, Lyrics>>()
+        store.onFound = { t, r -> told += t to r }
+        // nothing shown yet: nothing to change
+        assertFalse(store.amend(t1.id) { it.copy(source = "late") })
+        store.follow(s)
+        assertEquals(listOf(t1 to found), told)
+        // null or the same lyrics: left as they are
+        assertFalse(store.amend(t1.id) { null })
+        assertFalse(store.amend(t1.id) { it })
+        assertEquals(found, (store.lyrics.value[t1.id] as LyricsFor.Found).lyrics)
+        val late = found.copy(lines = found.lines.map { it.copy(trans = "번역") }, source = "YouTube OCR + x")
+        assertTrue(store.amend(t1.id) { late })
+        assertEquals(late, (store.lyrics.value[t1.id] as LyricsFor.Found).lyrics)
+        // a new store (app restart) reads them from the disk
+        val again = LyricsStore(dir, Now, { _: LyricsQuery, _: String -> null }) { 0L }
+        again.follow(s)
+        assertEquals(late, (again.lyrics.value[t1.id] as LyricsFor.Found).lyrics)
         dir.deleteRecursively()
     }
 

@@ -24,6 +24,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsInfo
+import com.oneuibook.siren.next.lyrics.LyricsTrail.What
 import com.oneuibook.siren.next.state.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,18 +43,53 @@ fun LyricsInfoSheet(app: SirenApp, t: Track) {
     val shown = (all[t.id] as? LyricsFor.Found)?.lyrics
     var picked by remember(t.id) { mutableStateOf<Pair<String?, String?>>(null to null) }
     var pinned by remember(t.id) { mutableStateOf(false) }
+    var percent by remember(t.id) { mutableStateOf(-1) }
+    var videoNote by remember(t.id) { mutableStateOf<String?>(null) }
+    var videoLog by remember(t.id) { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(t.id) {
+        while (true) {
+            percent = com.oneuibook.siren.next.lyrics.VideoOcr.progress(t.id.value)
+            videoNote = com.oneuibook.siren.next.lyrics.VideoOcr.diag(t.id.value)?.lineSequence()?.firstOrNull()
+            videoLog = com.oneuibook.siren.next.lyrics.VideoOcr.diag(t.id.value)?.lineSequence()?.drop(1)?.filter { it.isNotBlank() }?.toList()?.takeLast(12).orEmpty()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
     LaunchedEffect(t.id, shown) { withContext(Dispatchers.IO) { val p = app.lyricsLink.picked(t); val has = app.lyricsLink.pinned(t); picked = p; pinned = has } }
+    var details by remember(t.id) { mutableStateOf(false) }
+    val trail = remember(t.id, shown) { com.oneuibook.siren.next.lyrics.LyricsTrail.of(t.id.value) }
     Sheet(key = "lyrics_info:" + t.id.value, title = stringResource(R.string.lyrics_info), subtitle = t.title, art = t.artUrl, onClose = { app.lyricsInfo = null }) { dismiss ->
         val none = stringResource(R.string.lyrics_info_none)
         val info = shown?.let { LyricsInfo.of(it, picked) }
+        // (0.0.7 feedback 12, "가사출처 자세히", old lyricsInfo: a web page named by its site, "blog.naver.com/someone";
+        // each source's answer in this run, the used ones and one line of those without a result, everything under
+        // "자세히 보기")
+        val site = com.oneuibook.siren.next.lyrics.LyricsTrail.site(shown?.page)
+        fun named(s: String?) = s?.let { if (site != null && (it.startsWith("Web") || it.startsWith("Tistory"))) "$it · $site" else it }
+        val steps = trail.orEmpty().map { st -> st to stepText(st) }
+        val missed = trail.orEmpty().filter { it.what != com.oneuibook.siren.next.lyrics.LyricsTrail.What.USED }.map { it.source }.distinct()
+            .filter { id -> trail.orEmpty().none { it.source == id && it.what == com.oneuibook.siren.next.lyrics.LyricsTrail.What.USED } }
+        val missedNames = missed.map { com.oneuibook.siren.next.settings.providerName(it) }
+        val savedNote = if (trail == null && shown != null && !pinned) stringResource(R.string.lyrics_trail_saved) else null
         val lines = listOfNotNull(
-            stringResource(R.string.lyrics_info_lyrics, info?.lyrics ?: none),
-            stringResource(R.string.lyrics_info_trans, info?.translation ?: none),
+            stringResource(R.string.lyrics_info_lyrics, named(info?.lyrics) ?: none),
+            stringResource(R.string.lyrics_info_trans, named(info?.translation) ?: none),
             info?.linked?.let { stringResource(R.string.lyrics_info_pinned, it) },
-        )
+            // (a lyric video read for this song: how far it is, or what the last look at it came to)
+            (if (percent >= 0) stringResource(R.string.lyrics_video_progress, percent) else videoNote)?.let { stringResource(R.string.lyrics_info_video_ocr, it) },
+            savedNote,
+        ) + (if (details) steps.map { it.second } else steps.filter { it.first.what == com.oneuibook.siren.next.lyrics.LyricsTrail.What.USED }.map { it.second } +
+            listOfNotNull(if (missedNames.isEmpty()) null else stringResource(R.string.lyrics_info_missed, missedNames.joinToString(", ")))) +
+            (if (details) videoLog.map { "  $it" } else emptyList())
         lines.forEach {
             BasicText(it, Modifier.testTag(TAG_INFO_LINE).padding(horizontal = 20.dp, vertical = 10.dp),
                 style = TextStyle(fontSize = 16.sp, color = look.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        if (!details && (steps.isNotEmpty() || videoLog.isNotEmpty())) SheetRow(stringResource(R.string.lyrics_info_details), BIcon.LYRICS) { details = true }
+        // (the page the lines were read from, in the browser)
+        shown?.page?.takeIf { it.startsWith("https://") }?.let { page ->
+            SheetRow(stringResource(R.string.lyrics_info_open_page, site ?: page), BIcon.GLOBE) {
+                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(page)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
         }
         // (old: every source asked again for this song, misses forgotten; not for lyrics linked by hand)
         if (!pinned) SheetRow(stringResource(R.string.lyrics_info_search_again), BIcon.REPEAT) { app.lyrics.searchAgain(t); dismiss() }
@@ -63,4 +99,19 @@ fun LyricsInfoSheet(app: SirenApp, t: Track) {
             dismiss()
         }
     }
+}
+
+/** One source's answer as a line: "NetEase Cloud Music: 사용함 · 단어 싱크". */
+@Composable
+private fun stepText(st: com.oneuibook.siren.next.lyrics.LyricsTrail.Step): String {
+    val what = stringResource(when (st.what) {
+        What.USED -> R.string.lyrics_trail_used; What.OTHER -> R.string.lyrics_trail_other; What.NONE -> R.string.lyrics_trail_none
+        What.TIMEOUT -> R.string.lyrics_trail_timeout; What.SKIPPED -> R.string.lyrics_trail_skipped
+    })
+    val detail = when (st.detail) {
+        null -> null
+        "word" -> stringResource(R.string.lyrics_trail_word); "line" -> stringResource(R.string.lyrics_trail_line); "plain" -> stringResource(R.string.lyrics_trail_plain)
+        else -> st.detail
+    }
+    return com.oneuibook.siren.next.settings.providerName(st.source) + ": " + what + (detail?.let { " · $it" } ?: "")
 }

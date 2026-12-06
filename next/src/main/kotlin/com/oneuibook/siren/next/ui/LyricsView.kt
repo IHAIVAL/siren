@@ -23,6 +23,14 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -99,7 +107,7 @@ object LyricsAcc {
         else KaraokeLine.MainKaraokeLine(syl, null, KaraokeAlignment.Unspecified, start, max(end, syl.last().end), l.caption)
     }
 
-    /** The timed pieces of a line: its words, or its letters one by one where only the line is timed (a space goes with the letter before it). */
+    /** The timed pieces of a line: its words as timed, or, where only the line is timed, its [units] sharing the line's span. */
     fun syllables(l: Shown): List<KaraokeSyllable> {
         if (l.spans.isEmpty()) return emptyList()
         if (l.spans.size > 1) {
@@ -113,23 +121,66 @@ object LyricsAcc {
             return out
         }
         val s = l.spans[0]
-        val parts = ArrayList<String>()
-        val lead = StringBuilder()
-        var at = 0
-        while (at < l.text.length) {
-            val cp = l.text.codePointAt(at)
-            val ch = String(Character.toChars(cp))
-            at += ch.length
-            if (Character.isWhitespace(cp)) { if (parts.isEmpty()) lead.append(ch) else parts[parts.size - 1] = parts[parts.size - 1] + ch }
-            else parts.add(if (parts.isEmpty()) lead.toString() + ch else ch)
-        }
+        val parts = units(l.text)
         if (parts.isEmpty()) return emptyList()
-        val each = (s.endMs - s.startMs).coerceAtLeast(1).toDouble() / parts.size
+        // (each piece's share of the span is its letters' share, spaces not counted)
+        val weights = parts.map { p -> p.count { !it.isWhitespace() }.coerceAtLeast(1) }
+        val total = weights.sum().toDouble()
+        val span = (s.endMs - s.startMs).coerceAtLeast(1).toDouble()
+        var acc = 0
         return parts.mapIndexed { n, text ->
-            val a = s.startMs + (each * n).roundToInt()
-            val b = s.startMs + (each * (n + 1)).roundToInt()
+            val a = s.startMs + (span * acc / total).roundToInt()
+            acc += weights[n]
+            val b = s.startMs + (span * acc / total).roundToInt()
             KaraokeSyllable(text, a.toInt(), max(a + 1, b).toInt())
         }
+    }
+
+    /**
+     * A line timed only as a whole in the pieces the library may break it at (0.0.7 feedback 2, "가사 세줄째 줄바꿈
+     * 이상한"): its words, a space with the word before it; a Chinese character, kana or a fullwidth mark alone, as the
+     * library breaks those anywhere. Until 0.0.7 every letter was a piece, and a long line broke inside a word.
+     */
+    fun units(text: String): List<String> {
+        val parts = ArrayList<String>()
+        val cur = StringBuilder()
+        val lead = StringBuilder()
+        fun flush() { if (cur.isNotEmpty()) { parts.add(lead.toString() + cur); lead.setLength(0); cur.setLength(0) } }
+        var at = 0
+        while (at < text.length) {
+            val cp = text.codePointAt(at)
+            val ch = String(Character.toChars(cp))
+            at += ch.length
+            when {
+                Character.isWhitespace(cp) -> {
+                    if (cur.isNotEmpty()) { cur.append(ch); flush() }
+                    else if (parts.isEmpty()) lead.append(ch) else parts[parts.size - 1] = parts[parts.size - 1] + ch
+                }
+                breaksAnywhere(cp) -> { flush(); cur.append(ch); flush() }
+                else -> cur.append(ch)
+            }
+        }
+        flush()
+        return parts
+    }
+
+    private fun breaksAnywhere(cp: Int): Boolean {
+        val b = Character.UnicodeBlock.of(cp)
+        return Character.isIdeographic(cp) || b == Character.UnicodeBlock.HIRAGANA || b == Character.UnicodeBlock.KATAKANA ||
+            b == Character.UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION || b == Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS ||
+            b == Character.UnicodeBlock.KATAKANA_PHONETIC_EXTENSIONS
+    }
+
+    /** How much of [line] is lit at [t]: its letters' share, 0..1 (the caption follows it, 0.0.7 feedback 1). */
+    fun progress(line: KaraokeLine, t: Int): Float {
+        var lit = 0.0
+        var all = 0
+        for (y in line.syllables) {
+            val n = y.content.count { !it.isWhitespace() }.coerceAtLeast(1)
+            all += n
+            lit += n * ((t - y.start).toDouble() / max(1, y.end - y.start)).coerceIn(0.0, 1.0)
+        }
+        return if (all == 0) 0f else (lit / all).toFloat()
     }
 }
 
@@ -194,55 +245,107 @@ fun LyricsPage(
 
 /**
  * The preview over the plateau (old PlayerLineAcc): only the sung line (no next line), bottom-aligned, the library's
- * own line at the page's size, never the pronunciation (lines from [LyricsTimeline.shown] with preview = true). A line
- * too tall for the room is drawn smaller, down to 70 %, so it is never cut. A break shows the library's breathing dots.
+ * own line, never the pronunciation (lines from [LyricsTimeline.shown] with preview = true). Its caption (the
+ * translation) is ours, under it, lit from the left as the line is (0.0.7 feedback 1, "번역 가사는 추종 안되는"): the
+ * library draws a caption at full strength from the line's first moment. A line taller than the room grows upward,
+ * never smaller (0.0.7 feedback 2, "작아지는 문제"); with [fit] (the raised block's line, at the window's top) it is
+ * drawn smaller instead, all of it. [captions] false: the original line only (0.0.7 feedback 4). A break shows the
+ * library's breathing dots.
  */
 @Composable
-fun LyricsPreview(lines: List<Shown>, position: () -> Long, modifier: Modifier = Modifier, style: LyricsStyle = LyricsStyle.DEFAULT) {
+fun LyricsPreview(
+    lines: List<Shown>, position: () -> Long, modifier: Modifier = Modifier, style: LyricsStyle = LyricsStyle.DEFAULT,
+    fit: Boolean = false, captions: Boolean = true,
+) {
     val now = clock(position)
-    val lyrics = remember(lines) { LyricsAcc.convert(lines) }
+    val lyrics = remember(lines) { LyricsAcc.convert(lines.map { it.copy(caption = null) }) }
     val slot by remember(lines) { derivedStateOf { LyricsTimeline.slot(lines, now().toLong()) } }
     val (main, sub) = remember(style) { styles(style, shadow = true) }
     Crossfade(slot.key(), animationSpec = tween(320), label = "preview", modifier = modifier) { key ->
         // (old 12-03 22:24: the library keeps 16dp each side of a line; the line is laid out 32dp wider than the box and
         // 16dp to its left, so its text starts at the box's edge, under the plateau's title)
-        Fitted(Modifier.fillMaxSize()) {
+        Fitted(Modifier.fillMaxSize(), fit) {
             if (key <= -2) {
                 val b = slot as? Slot.Break
                 if (b != null) KaraokeBreathingDots(
                     alignment = KaraokeAlignment.Start, startTimeMs = b.fromMs.toInt(), endTimeMs = b.toMs.toInt(), currentTimeProvider = now,
                     lineHeight = (style.lineSp * 1.3f).dp,
                 )
-            } else when (val line = lyrics.lines.getOrNull(key)) {
-                is KaraokeLine -> KaraokeLineText(
-                    line, now,
-                    normalLineTextStyle = main, translationTextStyle = sub, accompanimentLineTextStyle = sub, phoneticTextStyle = sub,
-                    blendMode = BlendMode.Plus, showTranslation = false, showPhonetic = true,
-                )
-                is SyncedLine -> Column(Modifier.padding(horizontal = 16.dp)) {
-                    BasicText(line.content, Modifier.fillMaxWidth(), style = main.copy(color = Color.White))
-                    line.phonetic?.let { BasicText(it, Modifier.fillMaxWidth().padding(top = 2.dp), style = sub.copy(color = Color.White)) }
+            } else {
+                val caption = if (captions) lines.getOrNull(key)?.caption else null
+                when (val line = lyrics.lines.getOrNull(key)) {
+                    is KaraokeLine -> Column {
+                        KaraokeLineText(
+                            line, now,
+                            normalLineTextStyle = main, translationTextStyle = sub, accompanimentLineTextStyle = sub, phoneticTextStyle = sub,
+                            blendMode = BlendMode.Plus, showTranslation = false, showPhonetic = false,
+                        )
+                        if (caption != null) FollowingCaption(caption, { LyricsAcc.progress(line, now()) }, sub,
+                            Modifier.fillMaxWidth().padding(horizontal = LINE_INSET.dp))
+                    }
+                    is SyncedLine -> Column(Modifier.padding(horizontal = LINE_INSET.dp)) {
+                        BasicText(line.content, Modifier.fillMaxWidth(), style = main.copy(color = Color.White))
+                        if (caption != null) BasicText(caption, Modifier.fillMaxWidth().padding(top = 2.dp), style = sub.copy(color = Color.White))
+                    }
+                    else -> {}
                 }
-                else -> {}
             }
         }
     }
 }
 
+/** A caption not yet reached by the line's fill (old PlayerLineAcc's unsung look). */
+private const val CAPTION_DIM = 0.4f
+private const val CAPTION_EDGE = 14f
+
+/**
+ * [text] lit from its first letter to the share [progress] of its letters, in reading order across its rows, the rest
+ * at [CAPTION_DIM], a soft edge between (0.0.7 feedback 1).
+ */
+@Composable
+private fun FollowingCaption(text: String, progress: () -> Float, style: TextStyle, modifier: Modifier) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    BasicText(text, modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val l = layout ?: return@drawWithContent
+        val lit = progress().coerceIn(0f, 1f) * text.length
+        val edge = CAPTION_EDGE.dp.toPx()
+        for (i in 0 until l.lineCount) {
+            val from = l.getLineStart(i)
+            val to = l.getLineEnd(i, visibleEnd = true)
+            if (lit >= to) continue
+            val x = if (lit <= from) l.getLineLeft(i) - edge else {
+                val c = lit.toInt().coerceIn(from, to - 1)
+                val a = l.getHorizontalPosition(c, true)
+                val b = if (c + 1 < to) l.getHorizontalPosition(c + 1, true) else l.getLineRight(i)
+                a + (b - a) * (lit - c)
+            }
+            drawRect(
+                Brush.horizontalGradient(0f to Color.Black, 1f to Color.Black.copy(alpha = CAPTION_DIM), startX = x - edge / 2f, endX = x + edge / 2f),
+                topLeft = Offset(0f, l.getLineTop(i)), size = Size(size.width, l.getLineBottom(i) - l.getLineTop(i)), blendMode = BlendMode.DstIn,
+            )
+        }
+    }, style = style.copy(color = Color.White), onTextLayout = { layout = it })
+}
+
 /** The library's inset on each side of a line. */
 private const val LINE_INSET = 16f
-private const val FIT_MIN = 0.7f
+/** The raised block's line is drawn at least this large (its whole text stays in its box). */
+private const val FIT_MIN = 0.5f
 
-/** One line at the box's bottom, 16dp wider than the box on each side; smaller, about its text's bottom left, when it is too tall. */
+/**
+ * One line at the box's bottom, 16dp wider than the box on each side. Taller than the box, it reaches over the box's
+ * top; with [fit], it is drawn smaller about its text's bottom left instead.
+ */
 @Composable
-private fun Fitted(modifier: Modifier, content: @Composable () -> Unit) {
+private fun Fitted(modifier: Modifier, fit: Boolean, content: @Composable () -> Unit) {
     Layout(content, modifier) { ms, c ->
         val inset = LINE_INSET.dp.roundToPx()
         val w = c.maxWidth + 2 * inset
         val p = ms.firstOrNull()?.measure(Constraints(minWidth = w, maxWidth = w))
         layout(c.maxWidth, c.maxHeight) {
             if (p == null) return@layout
-            val k = if (p.height > c.maxHeight && p.height > 0) max(FIT_MIN, c.maxHeight.toFloat() / p.height) else 1f
+            val k = if (fit && p.height > c.maxHeight && p.height > 0) max(FIT_MIN, c.maxHeight.toFloat() / p.height) else 1f
             p.placeWithLayer(-inset, c.maxHeight - p.height) {
                 scaleX = k; scaleY = k
                 transformOrigin = TransformOrigin(if (p.width > 0) inset.toFloat() / p.width else 0f, 1f)

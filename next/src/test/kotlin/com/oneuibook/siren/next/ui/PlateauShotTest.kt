@@ -20,6 +20,7 @@ import com.oneuibook.siren.next.state.Playback
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,7 +52,7 @@ class PlateauShotTest {
         override fun output() {}
     }
 
-    private fun shot(name: String, compact: Float, sheet: Float, dark: Boolean = true): Pair<Bitmap, Float> {
+    private fun shot(name: String, compact: Float, sheet: Float, dark: Boolean = true, state: PlayerState = this.state): Pair<Bitmap, Float> {
         val w = 395f
         val h = PlateauRows.height(compact, sheet)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
@@ -82,6 +83,57 @@ class PlateauShotTest {
     }
 
     // (the old bottom output list is gone: the output popover is the one menu, checked in BehaviourTest M2 and GlassMenuTest)
+
+    /** Pixels in [part] whose colour is far from grey (the rainbow's hues). */
+    private fun colourful(b: Bitmap, d: Float, part: LBox): Int {
+        var n = 0
+        for (y in ((part.t + 8f) * d).toInt() until ((part.b + 8f) * d).toInt()) for (x in ((part.l + 8f) * d).toInt() until ((part.r + 8f) * d).toInt()) {
+            if (x !in 0 until b.width || y !in 0 until b.height) continue
+            val c = b.getPixel(x, y)
+            val r = c shr 16 and 255; val g = c shr 8 and 255; val bl = c and 255
+            if (maxOf(r, g, bl) - minOf(r, g, bl) > 70 && maxOf(r, g, bl) > 150) n++
+        }
+        return n
+    }
+
+    /** P1 (old PlayerBadge, PlayerComposeTest's badge picture): the rainbow setting's hues and a Hi-Res file's warm shine, clock held. */
+    @Test fun qualityLineRainbowAndShine() {
+        val prefs = org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("looks_test", android.content.Context.MODE_PRIVATE)
+        val S = com.oneuibook.siren.next.settings.Looks
+        QualityLook.testMs = 1_234L
+        try {
+            val q = PlateauRows.of(395f, 0f, 0f)[Part.QUALITY].box
+            val plainShot = shot("quality_plain", 0f, 0f)
+            S.set(prefs, S.RAINBOW, true)
+            val rainbowShot = shot("quality_rainbow", 0f, 0f)
+            S.set(prefs, S.RAINBOW, false)
+            val plain = colourful(plainShot.first, plainShot.second, q)
+            val rainbow = colourful(rainbowShot.first, rainbowShot.second, q)
+            assertTrue("rainbow letters have hues ($rainbow vs plain $plain)", rainbow > plain + 30)
+            // a 24-bit / 96 kHz file on the device: the band of warm light over its letters
+            val hi = state.copy(track = Track(TrackId("local:7"), "Hi-Res Song", "Some Artist", durationMs = 214_000),
+                fileQuality = com.oneuibook.siren.next.state.Quality("FLAC", 4600, 24, 96f))
+            assertTrue(QualityLook.hiRes(hi.fileQuality))
+            assertTrue("16 bit / 44.1 kHz does not shine", !QualityLook.hiRes(com.oneuibook.siren.next.state.Quality("FLAC", 900, 16, 44.1f)))
+            QualityLook.testMs = 6_000L   // (the band of light over the middle of the line: 1.5 widths moved)
+            val (b, d) = shot("quality_hires", 0f, 0f, state = hi)
+            var warm = 0
+            for (y in ((q.t + 8f) * d).toInt() until ((q.b + 8f) * d).toInt()) for (x in ((q.l + 8f) * d).toInt() until ((q.r + 8f) * d).toInt()) {
+                if (x !in 0 until b.width || y !in 0 until b.height) continue
+                val c = b.getPixel(x, y)
+                if ((c shr 16 and 255) > 200 && (c and 255) < (c shr 16 and 255) - 12) warm++
+            }
+            assertTrue("the shine's warm light on the letters ($warm)", warm > 3)
+        } finally { QualityLook.testMs = -1L; S.set(prefs, S.RAINBOW, false) }
+    }
+
+    @Test fun mixAndShiftAreTheOldOnes() {
+        assertEquals(0xFF7F7F7F.toInt(), QualityLook.mix(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0.5f))
+        assertEquals(0f, QualityLook.shift(0L, 100f, 120f, 0.35), 0.001f)
+        assertEquals(35f, QualityLook.shift(1000L, 100f, 120f, 0.35), 0.001f)
+        assertEquals("wraps at the period", 55f, QualityLook.shift(5000L, 100f, 120f, 0.35), 0.001f)
+        assertEquals(9, QualityLook.rainbow(0xD9FFFFFF.toInt(), 0f).size)
+    }
 
     @Test fun lightTheme() {
         val (b, d) = shot("full_light", 0f, 0f, dark = false)

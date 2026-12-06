@@ -228,7 +228,8 @@ class LayoutTest {
         assertTrue("a phone on its side ${side.stage} ${side.stageMelt}", near(side.stage!!.r, 411f * 1.05f) && near(side.stageMelt, 411f * 0.05f))
         assertTrue("the strip keeps the preview's place: ${one.strip} vs ${none.strip}", near(one.strip.l, none.strip.l) && near(one.strip.r, 1384f) && near(one.strip.t, 800f) && near(one.strip.b, 856f))
         // (old panelRect 596 … 1384, down to 8dp above the strip; the lines 26dp inside it)
-        assertTrue("pane 6: ${one.lyrics}", near(one.lyrics.l, 596f + 26f) && near(one.lyrics.r, 1384f - 26f) && near(one.lyrics.b, 792f))
+        // (0.0.7 feedback 14: the lines LyricsLook.BIG_PAD in from the panel, their text 24dp in; 0.20.0 has them 26dp in, the text 42)
+        assertTrue("pane 6: ${one.lyrics}", near(one.lyrics.l, 596f + LyricsLook.BIG_PAD) && near(one.lyrics.r, 1384f - LyricsLook.BIG_PAD) && near(one.lyrics.b, 792f))
         assertEquals("no second pane", 0f, one.pane2Alpha, 0f)
         val queue = at(0f, sheet = 1f)
         // (b32, the user's word: the queue's capsules on ⋮'s row, ⋮ 8 … 46, so the 36dp row starts at 9; was 30, old panelRect)
@@ -239,14 +240,14 @@ class LayoutTest {
         assertEquals("⋮ further down: 8dp under the status bar", 8f, Layout.infoTop(0f, queue.sheetPanel, queue.more.offset(0f, 100f)), 0.1f)
         val two = at(1f, pane2 = 1f)
         assertTrue("1:1:1 cover ${two.cover}", near(two.cover.r, 1400f / 3f, 0.1f) && near(two.cover.t, 72.5f, 0.1f) && near(two.plateau.r, 482f) && near(two.plateau.t, 626f, 1.2f))
-        assertTrue("1:1:1 first ${two.lyrics}", near(two.lyrics.r, 1400f * 2f / 3f - 16f - 26f, 0.1f) && two.lyrics.l >= 1400f / 3f + 16f + 26f)
+        assertTrue("1:1:1 first ${two.lyrics}", near(two.lyrics.r, 1400f * 2f / 3f - 16f - LyricsLook.BIG_PAD, 0.1f) && two.lyrics.l >= 1400f / 3f + 16f + LyricsLook.BIG_PAD)
         assertTrue("1:1:1 second, from the lyrics' top ${two.pane2}", near(two.pane2.l, 1400f * 2f / 3f + 16f, 0.1f) && near(two.pane2.t, 4f) && near(two.pane2.r, 1384f, 0.1f) && near(two.pane2.b, 792f))
         assertTrue("beside the queue the second starts where it does", near(at(0f, sheet = 1f, pane2 = 1f).pane2.t, 30f))
         assertEquals("the second shown", 1f, two.pane2Alpha, 0f)
         // half way in: the cover's column between 4 : 6 and a third, the first pane ending 32dp before the second begins
         val mid = at(1f, pane2 = 0.5f)
         assertTrue("half way ${mid.cover} ${mid.pane2}", mid.cover.r < 560f - 5f && mid.cover.r > 1400f / 3f + 5f && mid.pane2.l > 1400f * 2f / 3f && mid.pane2.l < 1400f
-            && near(mid.pane2.l - (mid.lyrics.r + 26f), 32f, 0.1f))
+            && near(mid.pane2.l - (mid.lyrics.r + LyricsLook.BIG_PAD), 32f, 0.1f))
         // beside the pages there is no second pane
         assertEquals(0f, Layout.compute(win, Progress(open = 1f, expand = 0.5f, lyrics = 1f, pane2 = 1f)).pane2Alpha, 0f)
     }
@@ -365,5 +366,40 @@ class LayoutTest {
         // 폴드 울트라 keeps 5:5: the handle only expands
         val (s4, de4) = SplitShare.drag(WindowKind.FOLD_SPLIT, 823f, 0.5f, 0f, -50f, 400f)
         assertEquals(0.5f, s4); assertTrue(de4 > 0f)
+    }
+
+    /**
+     * 0.0.7 feedback 6 ("이어서 재생 · 곡 정보 … 중침"): beside the cover on two columns the queue's rows and the song
+     * info's cards keep 16dp from the window's middle (the panel 8dp past it, they 8dp inside it), as 0.20.0; they came
+     * 8dp from it, closer than the plateau on the other side.
+     */
+    @Test fun panelsBesideTheCoverKeepFromTheMiddle() {
+        for (win in listOf(WindowSpec(823f, 707f), WindowSpec(933f, 704f))) {
+            val l = Layout.compute(win, Progress(open = 1f, expand = 1f, sheet = 1f))
+            assertEquals("$win", win.w / 2f + Layout.PANEL_IN - Layout.QUEUE_SIDE, l.sheetPanel.l, 0.6f)
+            assertEquals("$win plateau 8dp short of the middle", win.w / 2f - 8f, l.plateau.r, 0.6f)
+        }
+    }
+
+    /**
+     * 0.0.7 feedback 8 ("전체화면 플래토 축소시 새로고침되고 요소 크기 바뀜"): on a wide upright full window the lyrics or the
+     * queue opening move one plateau into the left half: the same card, its rows' sizes kept all the way, no crossfade into
+     * another card.
+     */
+    @Test fun theFullWindowsPlateauOnlyMoves() {
+        for (win in listOf(WindowSpec(707f, 823f, Insets(30f, 20f), 823f, 707f), WindowSpec(704f, 933f, Insets(30f, 20f), 933f, 704f))) {
+            val k0 = Layout.compute(win, Progress(open = 1f, expand = 1f))
+            if (k0.form.kind != Classic.Form.V4) continue
+            val t0 = PlateauRows.of(k0.plateau.w, 0f, 0f, k0.form)
+            for (i in 0..10) for (p in listOf(Progress(open = 1f, expand = 1f, lyrics = i / 10f), Progress(open = 1f, expand = 1f, sheet = i / 10f))) {
+                val l = Layout.compute(win, p)
+                assertEquals("$win $p one form", k0.form, l.formTo)
+                assertEquals("$win $p", k0.form, l.form)
+                val rows = PlateauRows.of(l.plateau.w, 0f, 0f, l.form)
+                assertEquals("$win $p title size", t0[PlateauRows.Part.TITLE].sp, rows[PlateauRows.Part.TITLE].sp, 0.01f)
+                assertEquals("$win $p ⏯", t0[PlateauRows.Part.PLAY].box.h, rows[PlateauRows.Part.PLAY].box.h, 0.01f)
+                assertEquals("$win $p card height", k0.plateau.h, l.plateau.h, 0.6f)
+            }
+        }
     }
 }

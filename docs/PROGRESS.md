@@ -4038,3 +4038,118 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 유튜브 가사 영상 읽기(15번): 0.0.7에 넣지 못함(옛 코드 1,900줄 + ONNX Runtime, 클라우드에서 검증 불가). 다음 빌드.
 - 커밋: 수정 1–12번은 PlayerScreen·PlayerLayout·BehaviourTest에서 겹쳐 한 커밋(c62f99e0)으로, 나머지는 기능별 커밋.
 - 테스트 기대값을 요청 디자인에 맞춰 바꾼 것: LayoutTest 가사 상자(Aa 줄 끝까지), PlateauRowsTest 올린 블록(12dp)·커버 아래 카드(오른쪽 칸 카드와 같음), ClassicTest wideFoldInner(커버 맞춤), LayoutTest의 와이드 폴드 예외 삭제(이제 플래토가 커버를 가리지 않음), S12·P10.
+
+### N8 유튜브 가사 영상 읽기 → 0.0.8 (브랜치 `claude/project-thread-7zg12p`)
+
+- 범위(사용자 12-06 17:08 KST 선택 "0.0.7 지금, 영상 읽기는 0.0.8"): b42 피드백 15번만. ONNX Runtime은 사용자 승인(12-06 15:48 KST), 버전은 옛 앱과 같은 1.32.0.
+- 옛 `LyricsVideoOcr.kt` → `lyrics/VideoOcr.kt`, `LyricsVideoWeb.kt` → `lyrics/VideoWeb.kt`로 값·규칙 그대로 옮김: 유튜브 검색에서 팬 가사 영상 고르기, 화면만 있는 480p 이하 스트림(`*.googlevideo.com`, https)을 캐시에 받아 초당 2장 읽기, PaddleOCR 감지 v3 + 한국어 인식 v5(모델 약 16MB는 처음 한 번 huggingface.co의 고정 리비전에서 받고 고정 SHA-256으로 확인, APK에는 없음), 읽은 줄을 동기 가사에 시간 차를 맞춰 올림, 발음 줄과 번역 줄 가르기. 받을 수 없는 영상은 보이지 않는 WebView(m.youtube.com만, 브리지 없음)에서 소리 없이 틀어 읽음. 읽은 줄은 cacheDir/lyrics_ocr에 보관, 못 찾은 곡은 14일 뒤 다시.
+- 언제 읽나: (1) 자동: 다른 언어의 동기 가사에 한국어 줄이 없을 때, Wi-Fi에서, 기본은 충전 중에만(설정 > 가사에 스위치 둘, 옛 값 그대로 기본 켬). (2) 직접: 가사 직접 연결 > "가사 영상 읽기"(클립보드의 유튜브 링크 또는 같은 검색), 링크 붙여넣기·브라우저의 "이 가사 연결"에 유튜브 영상 주소(자막이 있으면 자막이 동기 가사, 없으면 화면을 읽음). 진행률은 연결 시트와 Aa > 가사 출처에 나옴.
+- Next 쪽 연결: `LyricsStore.onFound`(가사가 나왔을 때 알림)와 `LyricsStore.amend`(보이는 가사를 원자적으로 바꾸고 디스크에도 씀), `LyricsLink.Outcome.READING`. 옛 규칙 그대로: 직접 연결한 가사와 자체 번역이 있는 가사에는 올리지 않음(`VideoOcr.takes`, 영상에서 읽은 줄 위에는 다시 읽어 올림).
+- APK: ONNX Runtime 네이티브 라이브러리 때문에 커짐(테스트 빌드 약 45MB → 79MB). 기본은 arm64-v8a만, 테스트(debug) 빌드에만 x86_64 추가(같은 APK를 Ally의 x86_64 에뮬레이터에서 확인해야 함. ARM 변환기로는 옛 앱이 시작 때 죽었음, 12-05). 옛 앱처럼 압축해 넣음. 배포(release) 빌드는 arm64-v8a만.
+- ONNX Runtime 1.32.0의 시작 프로바이더 제거(발견 12-06): AAR이 `ai.onnxruntime.TelemetryInitializer` ContentProvider를 매니페스트에 넣어, 앱을 켤 때마다 36MB 라이브러리를 올리고 라이브러리 자체의 사용 통계(Microsoft 1DS) 전송을 준비함. Next 매니페스트에서 `tools:node="remove"`로 빼고, 엔진을 만들 때 `OrtEnvironment.setTelemetry(false)`도 부름. 병합된 매니페스트에 프로바이더가 없는 것을 APK에서 확인. 옛 앱(0.20.0까지)은 같은 버전을 쓰면서 이 프로바이더가 그대로 들어가 있음(옛 앱 매니페스트에는 제거 줄이 없음).
+- 옮기지 않은 것: 옛 자가 진단의 단계별 영상 읽기 점검(`probe`), 원어 제목으로 검색(`LyricsTitle`이 Next에 아직 없음), 좋아요 곡 미리 읽기(Pregen). 자가 진단의 가사 항목에는 마지막 읽기 기록만 넣음.
+- 테스트: VideoOcrTest(옛 LyricsVideoOcrTest 15개 + 올릴 수 있는 가사 규칙), LyricsLinkTest(유튜브 주소: 자막 / 읽기 / 올릴 가사 없음), LyricsPickTest(나중에 온 줄이 화면과 디스크에). 기대값을 새 동작에 맞춰 바꾼 것: LyricsLinkTest.addresses와 검사 M6의 "연결할 수 없는 주소" 예시를 유튜브 영상에서 검색 페이지로(유튜브 영상은 이제 읽을 수 있는 주소). 실제 영상 읽기는 Robolectric에서 꺼져 있어(`off`) Ally의 실제 APK에서만 확인.
+- 0.0.7 Ally 확인에서 나온 것(12-06 17:35 KST): 켠 직후 ⏭/넘기기에서 커버 자리가 회색 사각형 → 검게 몇 초. 원인: 커버 읽기와 미러 만들기가 한 스레드라 다음 곡 커버가 앞 곡들의 미러 뒤에서 기다림 → 커버는 따로 두 스레드에서 읽고 미러만 한 줄로 만듦(`TrackArtStore.quick`). MirrorDiskTest.aCoverDoesNotWaitForAnotherSongsMirror(수정을 끄면 실패 확인). 남은 것: 에뮬레이터에서 첫 화면이 0.0.6보다 늦음(약 6초 → 9~10초), 원인 미확인(Ally에 커밋별 측정 요청).
+
+### N8 내 기기 음악 → 0.0.8 (브랜치 `claude/project-thread-7zg12p`)
+
+- 범위(사용자 12-06 17:43 KST "ㅇㅇ 그리고 애플뮤직 보류"): 옛 `LocalMusic.java`와 `Pages.java`의 로컬 화면을 0.0.8에 넣음. Apple Music은 보류.
+- 라이브러리(`local/LocalLibrary.kt`): MediaStore 한 번 조회(옛 컬럼·조건·정렬 그대로), 곡 id `local:<id>`, 디스크 표기("Disc 2", "CD1", "디스크 2", 로마 숫자)로 여러 장짜리 앨범을 하나로 묶기(설정 `merge_discs`, 기본 켬), 앨범 대표곡의 커버 하나를 앨범 전체가 씀. 권한: Android 13부터 `READ_MEDIA_AUDIO`, 그 아래 `READ_EXTERNAL_STORAGE`(maxSdk 32).
+- 커버(`local/LocalArt.kt`): MediaStore 썸네일(앨범 → 대표곡 순) 또는 사용자가 고른 커버(`files/covers/`, 최대 1200px 가운데 정사각형, JPEG 92). 파일 키는 이 폴더 안의 것만 읽음. 플레이어 커버·미러(`TrackArtStore.local`)와 목록 그림(`Images.local`)이 같은 키를 씀.
+- 재생(`local/LocalPlayback.kt`, `LocalVoice.kt`): MediaPlayer 한 개, 대기열·원래 순서·셔플(재생 중 곡은 그대로)·반복(끔/전체/한 곡)·곡 끝 자동 진행·자동 재생(끝나면 라이브러리 나머지 셔플)·오디오 포커스·이어폰 뽑힘·상태 저장과 복원(멈춘 채로)·수면 타이머의 "이 곡까지". 상태는 Spotify 쪽과 같은 `PlayerStore`에 씀.
+- 한 길(`playback/PlayRouter.kt`, `app.play`): ⏯ ⏮ ⏭ 탐색 셔플 반복이 지금 곡의 주인(기기 / Spotify)으로 감. 기기 재생이 시작되면 Spotify는 멈추고 폴링이 기기 곡을 덮지 않음(`SpotifyPlayback.yielded`), Spotify 재생을 시작하면 기기 재생은 포커스를 놓고 멈춤. 화면 쪽의 `app.spotify.*` 직접 호출은 모두 `app.play`로 바꿈.
+- 화면(`browse/LocalPages.kt`, 계정 창의 소스가 내 기기 음악일 때): 홈(인사말, 최근 추가 앨범 포스터 10장, 앨범 40, 모든 노래 30곡 칸, 아티스트 40), 보관함(로컬 리캡 · 모든 노래 · 앨범 · 아티스트 · 곡 수), 탐색(추천 트랙 5곡과 추천 앨범을 무작위로, "새로 추천"), 검색(제목·아티스트·앨범에 들어 있는 곡, 100줄까지), 앨범/아티스트/모든 노래 목록(재생 · 셔플, 정렬 칩, 앨범은 트랙 번호와 디스크 제목, 커버 변경 · 원래 커버), 권한 안내 카드, 계정 카드(곡 수 또는 권한 허용).
+- 0.20.0과 다른 점: 로컬 탐색은 옛 큰 카드·격자 대신 Next의 줄 모양. 홈의 리캡 배너 없음(보관함의 로컬 리캡으로 감). 검색어 입력창은 Next에 아직 없어(0.0.7 피드백 11번) 로컬 검색도 최근 검색어로만 들어감.
+- 아직 옮기지 않은 것: 로컬 곡의 좋아요와 곡 메뉴, 커버 뒷면의 앨범 곡 목록(로컬 곡은 "앨범 정보 없음"), 통합 플레이리스트, 음향 기능(크로스페이드, 갭리스, 일시정지 페이드, ReplayGain, 좌우 밸런스, 비트퍼펙트 USB).
+- 테스트: LocalLibraryTest 10개(디스크 표기, 묶기, 행 읽기, 커버 키, 정렬, 검색, 권한 없으면 읽지 않음), LocalPlaybackTest 16개(가짜 재생기: 시작, 다음/이전, 곡 끝, 반복, 셔플, 포커스, Spotify로 넘김, 열 수 없는 파일, 복원, 커버 변경), 동작 검사 LM1–LM10(권한 안내, 홈, 곡 재생, 앨범 페이지 순서, 재생 버튼, 다음 곡, 정렬 칩, 보관함, 검색, Spotify로 되돌아감).
+- 동작 검사 장치: `SirenApp.noSession`(Robolectric에는 묶을 미디어 서비스가 없어 이 폰 재생 때 세션을 만들지 않게 함), 검사용 라이브러리 5곡과 소리 없는 재생기.
+
+### 인계: 0.0.7 (b44) 피드백 18개와 남은 일 (12-06 20:20 KST, 수정은 다른 스레드에서)
+
+브랜치 `claude/project-thread-7zg12p`. 코드의 마지막 커밋은 8d7cb3c2(내 기기 음악: f659e0cc 라이브러리, 43467b38 재생, 8d7cb3c2 화면), 그 위에 이 문서 커밋. 그 상태에서 로컬 전체 실행: 단위 테스트 287개, 동작 검사 710줄, 실패 0. 이 메모를 쓴 스레드는 원인과 시안까지만 했고, 아래 18개는 **하나도 고치지 않았음**. 사용자에게 보고한 시안 그대로이며(12-06 20:00 KST 보고), 사용자가 답한 것은 3번뿐("넘길 때만", "0.20.0에서도 남"). 나머지는 "말씀 없는 항목은 시안대로 0.0.8에"라고 알렸고 반대는 없었음. 규칙: 항목마다 동작 검사나 단위 테스트를 넣고, 수정을 끄면 실패하는지 확인. 0.20.0과 달라지는 것은 배포 글에 적기.
+
+| # | 사용자 말 | 원인 (코드 위치) | 시안 |
+|---|---|---|---|
+| 1 | 번역 가사는 추종 안 됨 | `ui/LyricsView.kt`: 번역을 라이브러리의 phonetic 자리(`showPhonetic = true`)에 넣어 채움 없이 그림. 0.20.0 `PlayerLineAcc.kt`도 같은 호출 | 번역 줄도 원문 줄의 진행률에 맞춰 왼쪽부터 밝아지게. 미리보기는 직접 그림, 가사 화면은 라이브러리 줄로 되는지 확인(lyrics-ui 2.0.0은 소스 jar 없음) |
+| 2 | 세 줄째 줄바꿈 이상, 작아짐 | 작아짐: `LyricsView.Fitted`가 자리보다 큰 줄을 70%(`FIT_MIN`)까지 줄임. 줄바꿈: 라이브러리가 시간 조각 단위로 줄을 나눔(규칙 미확정) | 줄이지 않고 미리보기 자리를 세 줄까지 위로 늘림, 줄은 폭을 다 쓰고 넘김 |
+| 3 | 곡 넘길 때 튀는 소리 (넘길 때만, 0.20.0도 같음) | `spotify/SpotifyWebDevice.switchTrack`: 110ms 페이드아웃을 시작하면서 같은 순간에 `send()`. SDK가 바로 끊으면 페이드 전에 잘림(추정, 기기에서 재지 않음). 옛 `SpotifyWeb.switchTrack`과 같은 코드 | 페이드아웃이 끝난 뒤(`Siren.faded(…, 'out')`, 시간 제한 포함) 곡을 바꿈. 넘김이 약 0.1초 늦어짐(0.20.0과 다름). 페이드 실제 시간과 단계 수를 자가 진단 보고서에 기록해 확인 |
+| 4 | 상단 가사 원문만, 크게 | 올린 플래토 위 줄(`PlayerScreen`의 `pillLines` → `LyricsPreview`)이 원문 + 번역 | 번역을 빼고 그 높이만큼 원문을 키움 |
+| 5 | 하단바로 축소할 때 메뉴 위치 튐 | `ui/BottomBar.kt` `Dock.geometry`: 접히는 순간 `beside`가 false가 되어 탭 중심이 `lerp(winW/2, half/2, mini)`, `mini`(재생 바 페이드 `miniShow`, 280ms)가 0에서 다시 시작 | 곡이 있으면 탭 묶음은 재생 바 페이드와 상관없이 왼쪽 자리(곡 유무만으로 정함). 태블릿 줄(`winW/4`)도 같음 |
+| 6 | 이어서 재생 · 곡 정보 "중침" (폴드 울트라 두 칸) | 내 읽기: 오른쪽 패널이 중앙선을 침범. 패널 안쪽 여백이 8dp(`Layout.QUEUE_SIDE`, `SongInfo.PANEL_SIDE`, 0.0.7의 5번)라 커버의 번진 가장자리 위에 올라옴 | 두 칸에서 안쪽 16dp(0.20.0 값), 바깥쪽 8dp. 코디네이터는 "5:5가 아니라 플래토가 줄어듦"으로 읽었음: 사용자가 다르게 말하면 그쪽을 따름 |
+| 7 | 전체화면 가사(미리보기)가 작음 | 미리보기는 `LyricsStyle.DEFAULT` 26sp 고정(`PlayerScreen` `previewStyle`) | 메인 디스플레이 미리보기 기본 32sp, 13번 설정으로 조절 |
+| 8 | 전체화면 플래토 축소 시 새로고침, 요소 크기 바뀜 | 전체 창에 플래토 형태가 둘(`Classic.rest`의 `fit` 카드: 커버 폭 큰 카드 / 패널이 열렸을 때 커버 아래 두 칸 카드). 넘어갈 때 다시 배치됨 | 플래토 하나가 내용 크기를 유지하고 위치와 폭만 연속으로 이동(0.0.7 7번과 같은 원칙) |
+| 9 | 자연스러운 에셋 이동, 앨범 커버 글로우 실종 | 이동: `SplitMove`가 홈(`Home.RecentGrid`)과 `Frame`의 아바타·배경만 따라옴. 앨범/플레이리스트/아티스트 페이지는 한 프레임에 좁은 배치. 글로우(내 읽기): 이 페이지들 배경이 검정(`BrowseHost`의 `washed`: 홈·탐색만. 0.20.0도 탐색에서 연 페이지만) | 세 페이지의 커버·제목·버튼이 분할을 따라 움직임. 어느 탭에서 열든 그 페이지 커버 색으로 배경 글로우(0.20.0과 다름) |
+| 10 | 하단바 터치 시 강조 이동 | 옛 `Dock.lensX`(미끄러지는 강조)가 포팅되지 않음. 지금은 `pill.l + 5 + slotW * (selected + 0.5)`에 바로 그림 | 옛 값대로 포팅 |
+| 11 | 검색 탭에 검색창 없음 | Next에 검색 입력이 없음(`SearchState.text`는 `submit`으로만 바뀜). 옛 `Dock.field`(EditText)와 `setSearchMode`(하단바가 검색창으로 바뀜) | 포팅. 로컬 검색(`LocalPages.SearchResults`)도 이 입력을 씀 |
+| 12 | 가사 출처 자세히 | 0.0.7의 출처 시트(`browse/LyricsInfoSheet.kt`)에 제공처별 기록과 사이트 이름이 없음 | 제공처마다 찾은 결과와 실패 이유, 웹 페이지의 사이트 이름을 "자세히 보기"로 |
+| 13 | 가사 크기 네 가지 따로 | `settings/LyricsPrefs.SCALE` 하나 | 커버 미리보기 / 커버 전체 / 메인 미리보기 / 메인 전체를 따로 저장. Aa 메뉴의 크기 조절은 보이는 화면 것만. 폴더블이 아니면 둘만 표시 |
+| 14 | 전체 가사 좌우폭 (미리보기 한 줄이 전체에서 두 줄) | 가사 화면은 `LyricsLook.PAD` 28dp(펼친 화면 `FULL_IN` 34dp) + 라이브러리 자체 16dp, 미리보기는 24dp | 가사 화면도 한쪽 24dp(라이브러리 16dp 상쇄) |
+| 15 | 커버 가로에서 음질 표기가 붙음 | `layout/PlateauRows.classic`: 짧은 창에서 `ctrl = seek + 82 − 30(SHORT_CARD_CUT) − 6(PHONE_SIDE)`, 버튼 윗끝이 시간·음질 줄(`seek + 22`)에 닿음 | 이 형태에서 버튼 줄 8dp 아래, 카드 8dp 높게 |
+| 16 | 커버 가로에서 하단바 눌렀는데 가사 종료가 아니라 탐색으로 감 | 내 읽기: 가사가 열렸을 때 커버 아래 접힌 카드(옛 FoldBar, `PlayerLayout.plateauFold`)를 누름. 코드상 탭은 아무 동작이 없어야 함(`Plateau`의 `detectTapGestures { }`): **원인 미확정** | 먼저 동작 검사로 재현(폰 가로, 가사 열림, 접힌 카드 탭). 시안: 탭하면 가사가 닫히고 플레이어로 |
+| 17 | 자가 진단에 돌리기·펴기 지시 | 옛 `SelfTest.transitions`(가로/세로, 접기/펴기는 `android.hardware.sensor.hinge_angle`이 있을 때만, 분할 화면)가 포팅되지 않음 | 포팅. 분할 화면 단계는 넣지 않음 |
+| 18 | 웹 가사 우선도 티스토리, 나무위키, 블로그 | `lyrics/Fill.kt`: `WebFill`(검색 순위대로) → `NamuFill` → Bugs → YouTube → Genius | 티스토리 글 → 나무위키 → 나머지 블로그 → Bugs → YouTube → Genius (12-02 규칙을 바꿈) |
+
+그 밖에 남은 일:
+
+- **영상 읽기 99%**: Ally의 마지막 보고(e724dcc 훅 빌드, 12-06 18:01 KST에 세션이 `extra_usage_unavailable`로 멈춤): 붙여 넣은 유튜브 링크(https://youtu.be/jpq1jKNNPTo)를 0 → 99%까지 약 160초 읽은 뒤 결과 토스트가 없고 출처 줄이 "asked: nothing usable found"로 남음, OCR 스레드는 쉬는 상태. `lyrics/VideoOcr.kt`의 끝 처리와 `LyricsLink.readVideo`를 볼 것. 확인하지 않았음.
+- **0.0.8 테스트용 빌드는 아직 전달하지 않음**. 들어 있는 것: 영상 읽기(cf617667까지), 내 기기 음악(이 커밋들). 전달할 때 적을 것: ONNX Runtime 텔레메트리 프로바이더 제거(옛 앱 0.20.0 이하에는 그대로 있음), 테스트 APK 크기 약 45 → 79MB, 포팅하지 않은 것(위 두 절), 바꾼 테스트 기대값(LyricsLinkTest.addresses, M6), 실제 APK 확인을 못 함(Ally 멈춤. 내 기기 음악은 에뮬레이터에 음악 파일을 넣고 확인해야 함: 권한 창, 재생 소리, 알림, 커버 변경).
+- 0.0.7에서 나온 것으로 미확인: 콜드 스타트 첫 화면이 0.0.6보다 늦음(에뮬레이터 6초 → 9–10초, 원인 모름), Song_01 → Song_02 자동 진행 뒤 플레이어가 검게 남던 것(cf617667 전 빌드에서 관찰, 고쳐졌는지 미확인).
+- 내 기기 음악에서 아직 없는 것: 위 "아직 옮기지 않은 것" + 재생 중 곡 커버를 바꾼 뒤 알림 그림 갱신 확인, 로컬 곡의 커버 넘기기에서 이전 곡 미리보기(지금은 Spotify와 같은 "앞 곡 기억" 방식).
+
+### 0.0.8: 0.0.7 피드백 18개 수정 (12-06, Opus 스레드)
+
+브랜치 `claude/project-thread-7zg12p`. 위 인계 표의 시안대로 18개 모두 고침. 로컬 전체 실행: 단위 테스트 297개, 동작 검사 744줄, 실패 0.
+
+| # | 커밋 | 한 것 | 검사 |
+|---|---|---|---|
+| 3 | a07561d7 | 건너뛸 때 앱 안 플레이어의 페이드아웃(110ms)이 끝난 뒤(`Siren.faded('out')`, 최대 250ms) 곡을 바꿈. 자가진단 재생 항목에 마지막 페이드 8개의 실제 시간과 단계 수 | WebPlaybackTest.skipWaitsForTheFadeOut |
+| 1, 2, 4, 7, 13, 14 | 885bea3f | 미리보기 번역 줄이 원문 진행을 따라 밝아짐(라이브러리는 캡션을 닦지 못해 미리보기만 직접 그림; 전체 가사 화면의 번역은 그대로 한 번에 켜짐), 단어 사이에서만 줄바꿈·축소 없음, 올린 블록은 원문 한 줄만 1.35배, 가사 크기 4개(커버 미리보기/커버 전체/메인 미리보기/메인 전체, 폴더블이 아니면 2개), 메인 미리보기 기본 32sp, 전체 가사 줄은 판에서 24dp | LyricsTimelineTest, LyricsShotTest, SettingsTest, LayoutTest, BehaviourTest M3/L5 |
+| 6, 8, 15, 16 | e39b6242 | 커버 옆 패널 안쪽 16dp(바깥 8), 세로 전체 창의 플래토 한 모양(크기 그대로 자리만 이동), 폰 가로 짧은 카드 8dp 늘리고 버튼 8dp 아래, 가로 폰에서 가사 열린 채 접힌 카드 누르면 가사 닫힘 | LayoutTest 2개, ClassicTest, PlateauRowsTest, BehaviourTest P11 |
+| 5, 9, 10, 11 | dc8eedd6 | 탭 자리가 곡 유무로 정해짐(플레이어를 바로 접을 때 튀지 않음), 탭 강조 캡슐이 옛 스프링으로 미끄러짐, 검색 탭에서 하단바가 검색창(옛 setSearchMode, ✕·뒤로가기로 나감, 키보드 위로 올라감, 접히지 않음), 앨범·플레이리스트·아티스트 머리가 분할을 따라 움직임(`Modifier.splitWidth`), 그 페이지들은 자기 커버 색 배경(어느 탭이든, 0.20.0과 다름) | BehaviourTest S13, B7, B8, S14, W1 |
+| 18 | 7c83d5a0 | 채움 순서 티스토리 → 나무위키 → 다른 블로그·웹 → 벅스 → YouTube → Genius. 새 id `tistory`(검색은 한 번, `Found`가 나눠 씀). 0.0.7 기본 순서로 저장된 설정은 새 기본으로, 직접 바꾼 순서는 `web` 바로 앞에 티스토리 | FillTest, SettingsTest |
+| 12 | 65e67f7e | `LyricsTrail`: 출처마다 이번 실행의 답(사용/찾았지만 안 씀/없음/시간 초과/최근 없어 건너뜀, 싱크 종류, 페이지 사이트). 출처 시트: 쓴 출처 + "결과 없음: …" 한 줄, "자세히 보기"에 전부와 영상 읽기 기록, 블로그 이름 표시와 페이지 열기. `Lyrics.page` 디스크에 저장 | LyricsTrailTest |
+| 17 | 56ea2d9c | 자가진단 끝에 가로/세로 돌리기, 힌지 센서가 있는 기기만 접기·펴기와 그 화면에서 다시 돌리기(분할 화면 단계는 안 옮김) | SelfTestTest.turnsAlwaysFoldsOnlyOnAFoldable |
+| 영상 99% | 1f14a8aa | 원인 추정(실기 미확인): 붙여 넣은 영상은 길이를 곡 길이로 잡아 곡보다 긴 영상은 오래 99%에 머묾 → 영상 자체 길이(videoDetails.lengthSeconds). 끝 메모에 이유(로그 마지막 줄). 번역이 이미 있는 가사면 읽기 전에 바로 알림(`Outcome.HAS_TRANS`) | VideoOcrTest, LyricsLinkTest |
+| 내 기기 음악 | 4b22d150 | 커버 뒷면에 재생 중 곡의 앨범 곡(트랙 순), 누르면 그 곡부터 | BehaviourTest LM11 |
+
+바꾼 테스트 기대값(의도한 변경): LayoutTest.tabletSidePanels와 BehaviourTest T1/T2(가사 줄 안쪽 26 → `BIG_PAD`), LyricsTimelineTest(한 덩어리 줄이 단어로 나뉨), SettingsTest(채움 순서), PlateauRowsTest.shortWindowClosesUp(글자 간격 ≥ 1), ClassicTest(PHONE_SIDE 카드 높이), BehaviourTest B1(검색 대신 둘째 탭), LyricsLinkTest(영상 링크 질문 한 번 더). 테스트 도구: `BEH_SPLIT=1`이면 폴드 울트라 안쪽 가로 창만 검사.
+
+아직 없는 것(배포 글에 적기): 전체 가사 화면의 번역 줄 진행(라이브러리 한계), 내 기기 음악의 좋아요·곡 메뉴·통합 플레이리스트·음향 기능, 영상 읽기 실기 확인.
+
+### 0.20.0 남은 기능 이식 계획 (12-06, 계획 스레드, 브랜치 `claude/project-thread-e5qy4l`)
+
+- 계획 문서 `docs/PORT_PLAN.md`: 기능마다 옛 위치, 옛 동작과 값, Next에 넣는 자리, 테스트, 위험. 묶음 P1(안내·작은 설정) → P2(음향) → P3(소스) → P4(가사 1) → P5(가사 2) → P6(Spotify 웹 플레이어). 코드는 쓰지 않았음.
+- 코드에서 확인한 것 중 목록과 다른 점: USB 비트퍼펙트는 0.20.0에서 이미 꺼져 있음(`BitPerfect.enabled()` 항상 false), "제목을 아트 아래"는 둘러보기 선반 설정(`shelf_titles_below`), 디스크 묶기는 Next에 로직이 있고 스위치만 없음, 가사 애니메이션 비교는 Next에서 비교할 상대가 없음, 옛 ♡는 앱 목록에 모았다가 보내고 Next ♡는 Spotify에 바로 보냄.
+- 사용자 결정 대기: Q1 알림 상태 읽기(Play Protect), Q2 비트퍼펙트, Q3 좋아요 보내는 방식, Q4 가사 비교 화면. 답은 이 절에 이어 적음.
+- Q1 답(사용자 카드 12-06 22:29 KST): 알림 상태 읽기는 넣지 않음.
+- Q2 답(사용자 카드 12-06 22:39 KST): USB 비트퍼펙트는 0.20.0처럼 꺼둠(옮기지 않음).
+- Q3 답(사용자 카드 12-06 22:40 KST): 좋아요는 0.20.0처럼. 코드를 다시 보니 0.20.0은 길이 둘(플래토 ♡는 Spotify에 바로·한도면 대기, ＋의 앱 좋아요와 플레이리스트 추가는 20개·1시간마다 묶음)이라 그대로 옮기는 것으로 계획에 적음.
+- Q4 답(사용자 카드 12-06 22:41 KST): 가사 애니메이션 비교 화면은 옮기지 않음. 네 질문 모두 답을 받음. 남은 것: 시작 승인과 묶음 순서.
+- 시작 승인(사용자 카드 12-06 22:42 KST): P1부터 순서대로. 코드는 Opus 스레드가 `docs/PORT_PLAN.md`를 받아 씀(이 브랜치 `claude/project-thread-e5qy4l`의 문서 커밋들을 작업 브랜치에 합칠 것).
+
+### 0.0.9: P1 옮기기 (12-06, Opus 스레드 `claude/project-thread-7higg8`)
+
+계획 `docs/PORT_PLAN.md`의 P1만. 브랜치는 e5qy4l(문서) + 7zg12p(0.0.8 @ 04e793ba) 위.
+
+| 항목 | 커밋 | 확인 |
+|---|---|---|
+| Spotify Client ID 단계별 안내 (old SetupGuidePage) | b55389a9 | SetupGuideTest (ID 찾기, 붙여넣기, 다른 ID면 로그아웃) |
+| 첫 실행 둘러보기 (old TourPage) | 41f1f206 | TourTest (첫 실행만, 스와이프, 끝나면 안내로) |
+| 의견 보내기 페이지 (old Feedback, relay kind "feedback") | 84c32495 | FeedbackTest (relay 단계, 개인정보 지우기, 8000자) |
+| 프레임 기록 (old FrameStats, 디버그 빌드) | 08ca87b5 | FrameStatsTest |
+| 전체 길이 표시 (show_total) | 4e8678a1 | 단위 + 동작 테스트 통과 |
+| 커버 아래 제목 (shelf_titles_below) | 707644c5 | 〃 |
+| 이어폰 빼면 멈춤 / 통화 뒤 이어서 | ee335a70, b9e9c3ce | UnplugTest |
+| 여러 디스크 앨범 합치기 (merge_discs) | c576f3f4 | 〃 |
+| 음질 줄 무지개(차분) + 무손실 반짝임 (old PlayerBadge) | 0c1e56ce | PlateauShotTest (무지개 색 > 평범 +30, 24/96 FLAC 반짝임) |
+
+로컬: 단위 309개, 동작 744줄, 실패 0. 실제 APK 에뮬레이터 확인은 못 함(Ally 연결 없음).
+
+0.20.0과 다른 점:
+- 둘러보기 글: Apple Music 빼고, ⋮ → Aa 메뉴, 플래토 위로 밀기 = 곡 정보, "재생 중" 줄 = 대기열(0.0.8 동작에 맞춤).
+- 안내의 "한도에 걸리면 웹 플레이어로" 줄은 P6(웹 플레이어 대체) 때 넣음. 지금은 한도 설명만.
+- 커버 아래 제목: Next에서 제목이 커버 위에 올라갈 수 있는 선반은 둘러보기뿐이라 거기만 바뀜.
+- 통화 뒤 이어서: 기기 음악만 앱이 직접 처리. Spotify(앱 안 재생)는 0.0.8에서 앱이 오디오 포커스를 잡지 않게 바꿨으므로(재생 끊김 버그) WebView가 하는 대로 둠.
+- 이어폰 빼면 멈춤: 기기 음악 + 앱 안 Spotify. 다른 기기(Connect)로 재생 중이면 건드리지 않음.
+- 프레임 기록은 설정 > 디버그 묶음(자가 진단 옆), 디버그 빌드에서만 보임.
+옮기지 않은 것(결정대로): 알림 상태 읽기, USB 비트퍼펙트, 가사 애니메이션 비교 화면.

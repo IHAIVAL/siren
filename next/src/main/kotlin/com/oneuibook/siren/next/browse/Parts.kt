@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -100,6 +101,19 @@ class SplitMove(val k: () -> Float, val toW: Float) {
     fun at(pageW: Float, full: Float, to: Float): Float = if (pageW <= toW + 1f) full else full + (to - full) * k().coerceIn(0f, 1f)
 }
 val LocalSplitMove = androidx.compose.runtime.staticCompositionLocalOf<SplitMove?> { null }
+
+/**
+ * A page's head (cover, title, buttons) laid out for the width the page is going to have beside the player, on the
+ * split's way open (0.0.7 feedback 9, "자연스러운 에셋 이동 애니메이션": an album's, a playlist's and an artist's page
+ * kept the whole window's head until the player was there, then jumped to the half page's). From the page's left edge.
+ */
+fun Modifier.splitWidth(move: SplitMove?): Modifier = if (move == null) this else this.then(Modifier.layout { mm, c ->
+    if (!c.hasBoundedWidth) { val p = mm.measure(c); return@layout layout(p.width, p.height) { p.place(0, 0) } }
+    val full = c.maxWidth / density
+    val px = (move.at(full, full, move.toW) * density).toInt().coerceIn(0, c.maxWidth)
+    val p = mm.measure(c.copy(minWidth = px, maxWidth = px))
+    layout(c.maxWidth, p.height) { p.place(0, 0) }
+})
 
 @Composable
 fun rememberWin(): Win {
@@ -191,12 +205,19 @@ fun GradientTile(label: String, c1: Color, c2: Color, sizeDp: Dp, onClick: () ->
 
 /** Song row: picture (or its number), title, artists, the liked ✓, and a trailing ⋯ (old Widgets.trackRow). */
 @Composable
-fun TrackRow(it: BrowseItem, liked: Boolean, onClick: () -> Unit, number: Int = 0, onMore: (() -> Unit)? = null) {
+fun TrackRow(
+    it: BrowseItem, liked: Boolean, onClick: () -> Unit, number: Int = 0, onMore: (() -> Unit)? = null,
+    /** A number before the picture (an on-device album in track order, old LocalListPage: 26dp wide, the row 8dp in). */
+    lead: String? = null,
+) {
     val look = LocalLook.current
     val menu = LocalItemMenu.current
     val more = onMore ?: if (it.isTrack && menu != null) ({ menu(it) }) else null
-    Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
+    Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
+        if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {
+            BasicText(lead, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text2))
+        }
         if (number > 0) Box(Modifier.size(28.dp, 46.dp), contentAlignment = Alignment.Center) {
             BasicText("$number", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
         } else Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)

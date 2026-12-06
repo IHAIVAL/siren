@@ -19,6 +19,7 @@ object LyricsInfo {
             s.startsWith("YouTube") -> "YouTube"
             s.startsWith("Genius") -> "Genius"
             s.startsWith("Web") -> "Web"
+            s.startsWith("Tistory") -> "Tistory"
             s.startsWith("Bugs · ") -> "Bugs"
             else -> s.ifEmpty { null }
         }

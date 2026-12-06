@@ -5,6 +5,8 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -81,6 +83,26 @@ object AlbumWash {
 
 /** The wash colours for the pages under it (null: no wash on these pages). */
 val LocalWash = staticCompositionLocalOf<List<Color>?> { null }
+
+/**
+ * The wash of a page with a cover of its own (an album, a playlist, an artist), in that cover's colours, whichever tab
+ * it was opened from (0.0.7 feedback 9, "앨범커버 글로우 실종"; new against 0.20.0, which washed only Home, Explore and
+ * the pages opened from Explore, in the playing song's colours). Off with the wash setting.
+ */
+@Composable
+fun PageWash(url: String?, on: Boolean, content: @Composable () -> Unit) {
+    val dark = LocalLook.current.dark
+    var cols by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(emptyList<Int>()) }
+    androidx.compose.runtime.DisposableEffect(url, on) {
+        var live = true
+        if (url != null && on) Images.load(url, 160) { b ->
+            if (live && b != null) cols = com.oneuibook.siren.next.art.CoverPalette.corners(b.asAndroidBitmap()).take(3)
+        }
+        onDispose { live = false }
+    }
+    val w = rememberWash(cols, dark)
+    androidx.compose.runtime.CompositionLocalProvider(LocalWash provides if (on) w else null) { content() }
+}
 
 /** [cols] crossfaded over [AlbumWash.FADE_MS] when the song changes. */
 @Composable

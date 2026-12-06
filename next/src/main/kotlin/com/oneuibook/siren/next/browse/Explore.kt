@@ -140,7 +140,7 @@ fun ExplorePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
 }
 
 @Composable
-private fun RefreshChip(onClick: () -> Unit) {
+internal fun RefreshChip(onClick: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.height(30.dp).pressable(Press.BUTTON, onClick).background(look.chip, SquircleShape).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -167,7 +167,10 @@ private fun ExploreShelf(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int
             style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = look.text, letterSpacing = (-0.01).em), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (items == null) Rail(List(8) { it }, size, ExploreRows.GAP_DP) { _, _ -> SmallCard(null, size, false, null) }
         else Rail(items, size, ExploreRows.GAP_DP, key = { it.uri }) { i, it ->
-            SmallCard(it, size, s.tracks && it.id in liked, if (s.tracks) ({ a.playUris(items.map { x -> x.uri }, i) }) else ({ m.openItem(it, a) }))
+            // (Settings > 화면 > 제목을 아트 아래에 off, old ShelfMotion: the album and playlist shelves show their titles on
+            // the covers, flat and the same size; song shelves keep their cards)
+            if (!s.tracks && !com.oneuibook.siren.next.settings.Looks.titlesBelow) CoverCard(it, size) { m.openItem(it, a) }
+            else SmallCard(it, size, s.tracks && it.id in liked, if (s.tracks) ({ a.playUris(items.map { x -> x.uri }, i) }) else ({ m.openItem(it, a) }))
         }
     }
 }

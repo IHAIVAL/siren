@@ -236,7 +236,7 @@
     <string name="lyrics_size">Lyrics size</string>
     <string name="lyrics_group_sync">Synced lyrics</string>
     <string name="lyrics_group_fill">Translations and pronunciation</string>
-    <string name="lyr_src_web">Web search</string>
+    <string name="lyr_src_web">Other blogs and pages</string>
     <string name="lyr_src_namu">Namuwiki</string>
     <string name="lyr_src_bugs">Bugs</string>
     <string name="scrobble">Scrobbling</string>

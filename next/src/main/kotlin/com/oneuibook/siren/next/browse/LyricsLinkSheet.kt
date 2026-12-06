@@ -41,6 +41,7 @@ import com.oneuibook.siren.next.lyrics.LyricsCand
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsLink
 import com.oneuibook.siren.next.lyrics.LyricsText
+import com.oneuibook.siren.next.lyrics.VideoOcr
 import com.oneuibook.siren.next.state.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -72,6 +73,16 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
     var ask by remember(t.id) { mutableStateOf<Ask?>(null) }
     var typed by remember(t.id) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    // (old "영상읽기 진도 정도는 알려줬으면": a lyric video being read for this song, its percentage while the sheet is open)
+    var reading by remember(t.id) { mutableStateOf(false) }
+    var percent by remember(t.id) { mutableStateOf(-1) }
+    LaunchedEffect(t.id, reading) {
+        while (reading) {
+            percent = VideoOcr.progress(t.id.value)
+            if (percent < 0 && !VideoOcr.busy(t.id.value)) { reading = false; break }
+            kotlinx.coroutines.delay(1000)
+        }
+    }
     LaunchedEffect(t.id) { withContext(Dispatchers.IO) { val p = link.picked(t); val has = link.pinned(t); picked = p; pinned = has } }
     Sheet(key = "lyrics:" + t.id.value, title = stringResource(R.string.lyrics_hook), subtitle = listOf(t.title, t.artist).filter { it.isNotEmpty() }.joinToString(" · "),
         art = t.artUrl, onClose = { app.linking = null }) { dismiss ->
@@ -83,6 +94,8 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
                     LyricsLink.Outcome.OK -> done()
                     LyricsLink.Outcome.UNSUPPORTED -> status = R.string.lyrics_hook_unsupported
                     LyricsLink.Outcome.NOTHING -> status = R.string.lyrics_hook_failed
+                    LyricsLink.Outcome.HAS_TRANS -> status = R.string.lyrics_video_has_trans
+                    LyricsLink.Outcome.READING -> { status = R.string.lyrics_video_reading; reading = true }
                 }
             }
         }
@@ -99,7 +112,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         val auto = stringResource(R.string.lyrics_pick_auto)
         Head(stringResource(R.string.lyrics_pick_sync_now, picked.first ?: auto))
         Field(words, { words = it }, stringResource(R.string.lyrics_hook_hint), stringResource(R.string.lyrics_hook_search), false, Modifier.testTag(TAG_LINK_QUERY)) { search() }
-        status?.let { BasicText(stringResource(it), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = TextStyle(fontSize = 14.sp, color = look.text2)) }
+        (if (reading && percent >= 0) stringResource(R.string.lyrics_video_progress, percent) else status?.let { stringResource(it) })?.let { BasicText(it, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = TextStyle(fontSize = 14.sp, color = look.text2)) }
         val synced = stringResource(R.string.lyrics_hook_synced); val plain = stringResource(R.string.lyrics_hook_plain)
         results.forEach { c ->
             Cand(c.title + " — " + c.artist, candLine(link.providerName(c.provider), c, t.durationMs, synced, plain)) { run { link.linkCandidate(t, c, shown) } }
@@ -114,12 +127,30 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
             val a = LyricsBrowser.activity(ctx)
             val ok = a != null && LyricsBrowser.open(a, words.trim().ifEmpty { link.defaultQuery(t) }, accent,
                 link = { url -> link.linkUrl(t, url, shown) },
-                done = { app.browse.menu.say(R.string.lyrics_hook_done); app.linking = null })
+                done = { app.browse.menu.say(R.string.lyrics_hook_done); app.linking = null },
+                reading = { app.browse.menu.say(R.string.lyrics_video_reading) })
             if (!ok) status = R.string.lyrics_hook_failed
         }
         // (user 12-02, "링크 붙여넣기를 넣어줘"): a link copied anywhere, filled in from the clipboard
         if (ask == Ask.LINK) Field(typed, { typed = it }, "https://", stringResource(R.string.lyrics_hook_link), false) { val s = typed; run { link.linkAddress(t, s, shown) } }
         else SheetRow(stringResource(R.string.lyrics_hook_link_paste), BIcon.LINK) { typed = clipLink(ctx).orEmpty(); ask = Ask.LINK }
+        // (old, user 12-02 "유튜브 영상으로 된 가사들 직접 읽는 기능을 호출할 스위치"): a lyric video's burned-in Korean
+        // lines read now, from a YouTube link on the clipboard or from the same search the background reading does
+        Cand(stringResource(R.string.lyrics_hook_video), stringResource(R.string.lyrics_hook_video_sub)) {
+            if (shown == null || !shown.synced) status = R.string.lyrics_video_no_sync
+            else if (!VideoOcr.takes(shown)) status = R.string.lyrics_video_has_trans
+            else {
+                val video = clipLink(ctx)?.let { com.oneuibook.siren.next.lyrics.YouTube.videoIdOf(it) }
+                status = R.string.lyrics_video_reading
+                reading = true
+                VideoOcr.readNow(ctx, t, video) { code ->
+                    reading = false
+                    val msg = VideoOcr.outcomeText(code)
+                    status = msg
+                    app.browse.menu.say(msg)
+                }
+            }
+        }
         if (ask == Ask.ADDRESS) Field(typed, { typed = it }, stringResource(R.string.lyrics_hook_address), stringResource(R.string.lyrics_hook_link), false) { val s = typed; run { link.linkAddress(t, s, shown) } }
         else SheetRow(stringResource(R.string.lyrics_hook_address), BIcon.INFO) { typed = guessDoc(t); ask = Ask.ADDRESS }
         if (ask == Ask.PASTE) Field(typed, { typed = it }, stringResource(R.string.lyrics_hook_paste_hint), stringResource(R.string.lyrics_hook_link), true) { val s = typed; run { link.linkText(t, s, shown) } }

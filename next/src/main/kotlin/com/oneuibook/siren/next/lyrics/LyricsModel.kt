@@ -28,6 +28,8 @@ data class Lyrics(
     val synced: Boolean,
     val source: String = "",
     val srcDurationMs: Long = 0,
+    /** The web page the lines (or the Korean ones) were read from, if any (0.0.7 feedback 12: the sheet names its site). */
+    val page: String? = null,
 ) {
     val wordSynced: Boolean get() = lines.any { !it.words.isNullOrEmpty() }
     val hasPron: Boolean get() = lines.any { !it.pron.isNullOrBlank() }

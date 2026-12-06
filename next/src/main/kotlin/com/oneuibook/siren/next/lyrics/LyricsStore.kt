@@ -33,6 +33,9 @@ class LyricsStore(
     private val forget: (String) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
+    /** A song's lyrics were found or read from what was kept (the lookup's thread): more may be looked for ([VideoOcr]). */
+    @Volatile var onFound: (Track, Lyrics) -> Unit = { _, _ -> }
+
     private val known = MutableStateFlow<Map<TrackId, LyricsFor>>(emptyMap())
     val lyrics: StateFlow<Map<TrackId, LyricsFor>> = known
     private val asked = HashSet<TrackId>()
@@ -80,6 +83,23 @@ class LyricsStore(
         again(t)
     }
 
+    /**
+     * The lyrics a song shows are changed by [f] (a lyric video's lines read later, old Lyrics.addLateTranslation):
+     * null from [f] leaves them. Kept on disk too unless they are linked by hand. True when they were changed.
+     */
+    fun amend(id: TrackId, f: (Lyrics) -> Lyrics?): Boolean {
+        var out: Lyrics? = null
+        known.update { m ->
+            val cur = (m[id] as? LyricsFor.Found)?.lyrics ?: return@update m
+            val n = f(cur)?.takeIf { it != cur } ?: return@update m
+            out = n
+            m + (id to LyricsFor.Found(n))
+        }
+        val n = out ?: return false
+        io.execute { if (pinned(id) == null) write(id, LyricsFor.Found(n)) }
+        return true
+    }
+
     private fun ask(t: Track) {
         synchronized(asked) { if (!asked.add(t.id)) return }
         if (known.value[t.id] == null) put(t.id, LyricsFor.Looking)
@@ -90,6 +110,7 @@ class LyricsStore(
                 .also { write(t.id, it) }
             synchronized(asked) { if (t.id !in asked) return@execute }
             put(t.id, got)
+            if (got is LyricsFor.Found) runCatching { onFound(t, got.lyrics) }
         }
     }
 
@@ -130,6 +151,7 @@ class LyricsStore(
 object LyricsJson {
     fun to(l: Lyrics): JSONObject = JSONObject()
         .put("synced", l.synced).put("source", l.source).put("dur", l.srcDurationMs)
+        .apply { l.page?.let { put("page", it) } }
         .put("lines", JSONArray().apply {
             l.lines.forEach { x ->
                 put(JSONObject().put("s", x.startMs).put("e", x.endMs).put("t", x.text).put("x", x.explicitEnd)
@@ -148,6 +170,6 @@ object LyricsJson {
             val w = x.optJSONArray("w")?.let { wa -> (0 until wa.length()).map { j -> val e = wa.getJSONArray(j); Word(e.getLong(0), e.getLong(1), e.getString(2)) } }
             Line(x.getLong("s"), x.getLong("e"), x.getString("t"), w, x.optString("tr").ifEmpty { null }, x.optString("pr").ifEmpty { null }, x.getBoolean("x"))
         }
-        return Lyrics(lines, o.getBoolean("synced"), o.optString("source"), o.optLong("dur"))
+        return Lyrics(lines, o.getBoolean("synced"), o.optString("source"), o.optLong("dur"), o.optString("page").ifEmpty { null })
     }
 }

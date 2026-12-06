@@ -226,11 +226,24 @@ class CoverMoves(private val scope: CoroutineScope) {
     }
 }
 
-/** One album as the back shows it (old AlbumBack.Album). */
+/** One album as the back shows it (old AlbumBack.Album). [local]: the album's songs on this device. */
 private class BackAlbum(
     val uri: String, val name: String, val artist: String, val artistUri: String?, val meta: String, val image: String?,
-    val songs: List<BrowseItem>,
+    val songs: List<BrowseItem>, val local: List<com.oneuibook.siren.next.local.LocalSong>? = null,
 )
+
+/**
+ * A song on this device: its album's songs in track order from the library (old AlbumBack for LocalMusic; it said "앨범
+ * 정보 없음" in Next), or null when the song is not in the library.
+ */
+private fun localAlbum(app: SirenApp, t: Track): BackAlbum? {
+    val lib = app.library
+    val song = lib.byId()[t.id.value] ?: return null
+    val songs = com.oneuibook.siren.next.local.LocalLibrary.sorted(lib.tracksFor(song.albumKey).filter { it.albumKey == song.albumKey }, "track")
+    if (songs.isEmpty()) return null
+    return BackAlbum(song.albumKey, song.albumGroup ?: song.album.ifEmpty { song.title }, song.artist, song.artistKey, "", song.art.ifEmpty { null },
+        songs.map(com.oneuibook.siren.next.local.LocalLibrary::item), songs)
+}
 
 /**
  * The back of the cover (old AlbumBack): a header (thumbnail, album, artist, "year · type · genre", save and ⋯) over the
@@ -245,6 +258,11 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
     var saved by remember(track?.id) { mutableStateOf(false) }
     LaunchedEffect(track?.id) {
         val t = track ?: return@LaunchedEffect
+        if (t.id.source == Source.LOCAL) {
+            val a = withContext(Dispatchers.IO) { runCatching { localAlbum(app, t) }.getOrNull() }
+            if (a == null) failed = R.string.np_album_none else album = a
+            return@LaunchedEffect
+        }
         if (t.id.source != Source.SPOTIFY) { failed = R.string.np_album_none; return@LaunchedEffect }
         val s = app.browse.spotify
         val got = withContext(Dispatchers.IO) {
@@ -287,7 +305,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
                 BasicText(a?.artist ?: track?.artist.orEmpty(), style = TextStyle(color = Color(0xB3FFFFFF), fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!a?.meta.isNullOrEmpty()) BasicText(a!!.meta, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (a != null) {
+            if (a != null && a.local == null) {
                 Box(Modifier.size(40.dp).tap {
                     val to = !saved
                     saved = to
@@ -319,7 +337,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
         }
         if (a.songs.isEmpty()) BasicText(stringResource(R.string.np_album_none), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = TextStyle(color = Color(0x99FFFFFF), fontSize = 15.sp))
         a.songs.forEachIndexed { i, it ->
-            val cur = track != null && it.id == track.id.local
+            val cur = track != null && (it.id == track.id.local || it.id == track.id.value)
             val no = it.trackNumber.takeIf { n -> n > 0 } ?: (i + 1)
             val who = it.subtitle
             val ms = it.durationMs
@@ -345,6 +363,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
 
 /** The album as the context from that song, with a window of its songs if Spotify refuses the context (old playSpotify). */
 private fun playAlbum(app: SirenApp, a: BackAlbum, idx: Int) {
+    a.local?.let { l -> app.play.playLocal(l, idx, a.uri, a.name); return }
     val uris = ArrayList<String>()
     var pos = 0
     for (i in max(0, idx - 15) until minOf(a.songs.size, idx + 50)) {
@@ -353,7 +372,7 @@ private fun playAlbum(app: SirenApp, a: BackAlbum, idx: Int) {
         if (i == idx) pos = uris.size
         uris += u
     }
-    app.spotify.playContext(a.uri, a.songs[idx].uri, uris, pos)
+    app.play.playContext(a.uri, a.songs[idx].uri, uris, pos)
 }
 
 private fun artists(o: JSONObject): String {
