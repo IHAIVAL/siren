@@ -677,8 +677,10 @@ abstract class BehaviourRig {
                     check("L5", "가사 화면: 작은 플래토 높이·버튼 자리 0.20.0과 같음",
                         aa2 != null && kotlin.math.abs(lo.plateau.h - want) < 0.5f && kotlin.math.abs(aa2.second + 15f - (lo.plateau.t - 10f)) < 1.5f &&
                             (right == null || kotlin.math.abs(right - (lo.pane.r - inset)) < 1.5f) &&
-                            // (the 폴드 울트라 split on its side, measured on the old app: Sing's right end 33dp in, lines 22sp)
-                            (kind() != WindowKind.FOLD_SPLIT || e > 0f || (kotlin.math.abs(inset - 33f) < 2f && lo.lyricsSp <= 22.5f)),
+                            // (the 폴드 울트라 split on its side, measured on the old app: Sing's right end 33dp in, lines 22sp;
+                            // b32, the user's word: 28sp once the column is 400dp wide, LyricsLook.bigSp)
+                            (kind() != WindowKind.FOLD_SPLIT || e > 0f || (kotlin.math.abs(inset - 33f) < 2f &&
+                                lo.lyricsSp == com.oneuibook.siren.next.layout.LyricsLook.bigSp(w / 2f - 16f) && (w / 2f - 16f >= 400f || lo.lyricsSp <= 22.5f))),
                         "plateau.h=${lo.plateau.h} want=$want aa=$aa2 right=$right paneR=${lo.pane.r} inset=$inset sp=${lo.lyricsSp}")
                 }
             }

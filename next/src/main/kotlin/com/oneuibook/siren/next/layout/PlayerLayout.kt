@@ -114,7 +114,14 @@ object LyricsLook {
     /** The unfolded screen's lines: 8dp + 26dp in from the window's right half's sides. */
     const val FULL_IN = 34f
 
-    fun bigSp(paneW: Float) = (paneW / 22f).coerceIn(22f, 26f)
+    /**
+     * The lines' size in a column beside the cover (old setBig: a 22nd of the pane, 22 … 26sp). b32, user "가로화면에서 가사
+     * 열면 여유공간 많으니 글자 크기 조절?": a column at least [ROOMY] wide has them at [ROOMY_SP], where 22sp filled
+     * half of a 440dp column.
+     */
+    fun bigSp(paneW: Float) = if (paneW >= ROOMY) ROOMY_SP else (paneW / 22f).coerceIn(22f, 26f)
+    const val ROOMY = 400f
+    const val ROOMY_SP = 28f
 }
 
 /** An element drawn a second time, in place, fading ([PlayerLayout.ghosts]). */
