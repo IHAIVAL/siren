@@ -73,4 +73,5 @@
     <string name="listening_note">端末の音楽と、Siren内で再生するSpotify(この端末)に適用されます。ほかの端末やSpotifyアプリで再生するときは、そのアプリの設定に従います。</string>
     <string name="merge_discs">複数ディスクのアルバムをまとめる</string>
     <string name="merge_discs_note">「タイトル Disc 1」「タイトル CD2」「タイトル (ディスク 3)」のようにディスク番号の付いたアルバムを「タイトル」1つにまとめ、曲はディスク順に表示します。</string>
+    <string name="badge_rainbow">音質表示を虹色に</string>
 </resources>

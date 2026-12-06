@@ -425,6 +425,9 @@ private fun Playback(m: BrowseModel) {
     Group(stringResource(R.string.set_player_screen)) {
         var total by remember { mutableStateOf(Looks.showTotal) }
         Toggle(BIcon.CLOCK, stringResource(R.string.show_total), total) { total = it; Looks.set(m.prefs, Looks.SHOW_TOTAL, it) }
+        // (old Sound page's switch, user 12-02 "심심하니 무지개 옵션으로"; here until Next has that page, PORT_PLAN P2)
+        var rainbow by remember { mutableStateOf(Looks.rainbow) }
+        Toggle(BIcon.WAVE, stringResource(R.string.badge_rainbow), rainbow) { rainbow = it; Looks.set(m.prefs, Looks.RAINBOW, it) }
         if (act != null && SystemEq.available(ctx))
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
     }
