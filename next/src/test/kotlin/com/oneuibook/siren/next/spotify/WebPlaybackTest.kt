@@ -87,4 +87,64 @@ class WebPlaybackTest {
             f.set(d, keepWeb); idF.set(d, keepId)
         }
     }
+
+    /** C2 (Prism SpotifyWeb.onNotReady / onError): the counters. */
+    @Test fun connectC2ReconnectCounts() {
+        var now = 100_000L
+        val r = Reconnect { now }
+        assertEquals(3500L, r.notReady(true))
+        assertEquals("not twice within 3 s", -1L, r.notReady(true))
+        now += 3001; assertEquals(3500L, r.notReady(true))
+        now += 3001; assertEquals(3500L, r.notReady(true))
+        now += 3001; assertEquals("3 in 30 s at most", -1L, r.notReady(true))
+        now += 30_001; assertEquals("the count starts over after 30 s", 3500L, r.notReady(true))
+        r.ready(); now += 3001
+        assertEquals(-1L, r.notReady(false))
+        assertEquals(2200L, r.authError(true)); assertEquals(2200L, r.authError(true))
+        assertEquals("authentication: twice, then it fails", -1L, r.authError(true))
+        r.network(); assertEquals(2200L, r.authError(true))
+    }
+
+    /**
+     * C2: `not_ready` used to only clear the id (the device stayed gone until the app was restarted); now the page connects
+     * again 3.5 s later, and an authentication error gets a new token and connects again instead of failing.
+     */
+    @Test fun connectC2PageConnectsAgain() {
+        val d = SpotifyWebDevice
+        val f = d.javaClass.getDeclaredField("web").apply { isAccessible = true }
+        val keepWeb = f.get(d); val keepId = d.deviceId
+        val w = android.webkit.WebView(org.robolectric.RuntimeEnvironment.getApplication())
+        val sw = org.robolectric.Shadows.shadowOf(w)
+        var expired = 0
+        val keepSigned = d.signedIn
+        d.expireToken = { expired++ }
+        d.signedIn = { true }
+        try {
+            f.set(d, w)
+            d.ready("dev")
+            d.notReady("dev")
+            assertEquals(null, d.deviceId)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(3400, java.util.concurrent.TimeUnit.MILLISECONDS)
+            assertFalse(sw.lastEvaluatedJavascript.orEmpty().contains("connect()"))
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.MILLISECONDS)
+            assertTrue(sw.lastEvaluatedJavascript, sw.lastEvaluatedJavascript.contains("sirenPlayer.connect()"))
+            // authentication error: a new token, connect again, not failed
+            d.errored("authentication_error", "expired")
+            assertEquals(1, expired)
+            assertFalse(d.failed)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(2300, java.util.concurrent.TimeUnit.MILLISECONDS)
+            assertTrue(sw.lastEvaluatedJavascript.contains("connect()"))
+            d.errored("authentication_error", "expired")
+            d.errored("authentication_error", "expired")
+            assertTrue("the third in a row fails", d.failed)
+            d.ready("dev2")
+            assertFalse("ready clears the failure", d.failed)
+            assertEquals(null, d.lastError)
+        } finally {
+            f.set(d, keepWeb); org.robolectric.util.ReflectionHelpers.setField(d, "deviceId", keepId)
+            d.expireToken = {}
+            d.signedIn = keepSigned
+            org.robolectric.util.ReflectionHelpers.setField(d, "failed", false)
+        }
+    }
 }

@@ -422,6 +422,8 @@ object SelfTest {
         // (0.0.7 feedback 3, "곡 넘길때마다 튓튓": the in-app player's last fades as the page timed them)
         val fades = com.oneuibook.siren.next.spotify.SpotifyWebDevice.fades.toList()
         sb.append("\nlast fades (in-app player): ").append(if (fades.isEmpty()) "none" else fades.joinToString(", "))
+        // (CONNECT_PLAN C2: how often the in-app player had to connect again since the app started)
+        sb.append("\nin-app player reconnects: ").append(com.oneuibook.siren.next.spotify.SpotifyWebDevice.reconnect.total)
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
     }
 

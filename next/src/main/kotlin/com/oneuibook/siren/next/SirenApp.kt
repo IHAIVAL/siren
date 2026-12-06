@@ -150,6 +150,8 @@ class SirenApp : Application() {
             clock = SystemClock::elapsedRealtime,
         )
         SpotifyWebDevice.tokenSource = { auth.token() }
+        SpotifyWebDevice.signedIn = { auth.loggedIn }
+        SpotifyWebDevice.expireToken = { auth.expire() }
         SpotifyWebDevice.listener = object : SpotifyWebDevice.Listener {
             override fun onReady(deviceId: String) = spotify.onDeviceReady(deviceId)
             override fun onState(state: SdkState) {

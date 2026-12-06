@@ -71,6 +71,14 @@ object SpotifyWebDevice : InAppDevice {
     override var lastError: String? = null
         private set
     var listener: Listener? = null
+    /** Whether a Spotify sign-in exists (no reconnect without one). */
+    var signedIn: () -> Boolean = { true }
+    /** Marks the access token as expired, so the page's next [tokenSource] call gets a new one (an authentication error). */
+    var expireToken: () -> Unit = {}
+    /** C2: when the page asks Spotify again after it dropped the device; the count is in the self-test report. */
+    internal val reconnect = Reconnect(android.os.SystemClock::elapsedRealtime)
+    private var netCb: android.net.ConnectivityManager.NetworkCallback? = null
+    private val netChanged = Runnable { onNetworkChanged() }
     /** Starts the device in the current window (the activity sets it; it may refuse, e.g. without scope "streaming"). */
     var starter: (() -> Unit)? = null
 
@@ -134,7 +142,80 @@ object SpotifyWebDevice : InAppDevice {
         w.alpha = 0f
         web = w
         attach(activity, w)
+        registerNetworkCallback(activity.applicationContext)
         w.loadDataWithBaseURL(WebPlaybackGuard.BASE_URL, html(deviceName(activity)), "text/html", "utf-8", null)
+    }
+
+    /**
+     * C2 (Prism SpotifyWeb.registerNetworkCallback): Wi-Fi ↔ mobile data drops the SDK's connection; 1.2 s after the
+     * default network settles, a page that lost its device connects again. Not under Robolectric (as Prism).
+     */
+    private fun registerNetworkCallback(c: Context) {
+        if (netCb != null || android.os.Build.FINGERPRINT == "robolectric") return
+        runCatching {
+            val cm = c.getSystemService(android.net.ConnectivityManager::class.java) ?: return
+            val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+                private fun bump() { main.removeCallbacks(netChanged); main.postDelayed(netChanged, 1200L) }
+                override fun onAvailable(network: android.net.Network) = bump()
+                override fun onLost(network: android.net.Network) = bump()
+                override fun onCapabilitiesChanged(network: android.net.Network, nc: android.net.NetworkCapabilities) = bump()
+            }
+            cm.registerDefaultNetworkCallback(cb)
+            netCb = cb
+            netCtx = c
+        }
+    }
+    private var netCtx: Context? = null
+
+    private fun unregisterNetworkCallback() {
+        val cb = netCb ?: return
+        netCb = null
+        runCatching { netCtx?.getSystemService(android.net.ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
+    }
+
+    internal fun onNetworkChanged() {
+        if (web == null || failed || !signedIn()) return
+        reconnect.network()
+        if (!ready) connect()
+    }
+
+    private fun connect() = js("window.sirenPlayer && window.sirenPlayer.connect()")
+
+    /** The page registered (Prism Bridge.onReady): an earlier failure and the retry count are cleared. */
+    internal fun ready(id: String) {
+        reconnect.ready()
+        failed = false
+        lastError = null
+        deviceId = id
+        activate()
+        listener?.onReady(id)
+    }
+
+    /** C2: Spotify dropped the device (`not_ready`): connect again 3.5 s later, at most 3 times in 30 s. */
+    internal fun notReady(id: String) {
+        if (id == deviceId) deviceId = null
+        val wait = reconnect.notReady(web != null && !failed && signedIn())
+        if (wait >= 0) main.postDelayed({ if (web != null && deviceId == null && signedIn()) connect() }, wait)
+        listener?.onNotReady(id)
+    }
+
+    /**
+     * C2: an authentication error gets a new token and connects again (twice at most) before it counts as failed; the
+     * other fatal errors fail at once (the next play starts a new page, [wake]).
+     */
+    internal fun errored(kind: String, message: String) {
+        lastError = "$kind: $message"
+        if (kind == "authentication_error") {
+            val wait = reconnect.authError(signedIn())
+            if (wait >= 0) {
+                expireToken()
+                io.execute { runCatching { tokenSource() } }
+                main.postDelayed({ if (web != null && signedIn()) connect() }, wait)
+                return
+            }
+        }
+        if (kind == "initialization_error" || kind == "account_error" || kind == "authentication_error") failed = true
+        listener?.onError(kind, message)
     }
 
     /** The activity goes away: the page keeps playing on the application context. */
@@ -145,6 +226,7 @@ object SpotifyWebDevice : InAppDevice {
     }
 
     fun stop() {
+        unregisterNetworkCallback()
         val w = web ?: return
         w.evaluateJavascript("window.sirenPlayer && window.sirenPlayer.disconnect()", null)
         (w.parent as? ViewGroup)?.removeView(w)
@@ -259,21 +341,17 @@ object SpotifyWebDevice : InAppDevice {
 
         @JavascriptInterface fun onReady(n: String?, id: String) {
             if (!ok(n)) return
-            main.post { deviceId = id; activate(); listener?.onReady(id) }
+            main.post { ready(id) }
         }
 
         @JavascriptInterface fun onNotReady(n: String?, id: String) {
             if (!ok(n)) return
-            main.post { if (id == deviceId) deviceId = null; listener?.onNotReady(id) }
+            main.post { notReady(id) }
         }
 
         @JavascriptInterface fun onError(n: String?, kind: String, message: String) {
             if (!ok(n)) return
-            main.post {
-                lastError = "$kind: $message"
-                if (kind == "initialization_error" || kind == "account_error" || kind == "authentication_error") failed = true
-                listener?.onError(kind, message)
-            }
+            main.post { errored(kind, message) }
         }
 
         @JavascriptInterface fun onState(n: String?, json: String) {
@@ -353,4 +431,40 @@ window.sirenSoft = function(wasPlaying, ms) {
 };
 })();
 </script><script src='$SDK_URL'></script></head><body></body></html>"""
+}
+
+/**
+ * C2, Prism SpotifyWeb's reconnect counters (MIT, Bundelldebug/prism-music-android 259c566a): after `not_ready` the page
+ * connects again 3.5 s later, at most 3 times in 30 s and never twice within 3 s; after an authentication error with a
+ * new token 2.2 s later, at most twice; `ready` and a network change start the count over.
+ */
+class Reconnect(private val clock: () -> Long) {
+    var attempts = 0
+        private set
+    /** Every reconnect asked for since the app started (self-test). */
+    var total = 0
+        private set
+    private var lastMs = Long.MIN_VALUE / 2
+
+    fun ready() { attempts = 0 }
+    fun network() { attempts = 0 }
+
+    /** ms until connect() after `not_ready`, or -1 for none. [canTry]: a page, not failed, signed in. */
+    fun notReady(canTry: Boolean): Long {
+        val now = clock()
+        if (now - lastMs > 30_000L) attempts = 0
+        if (!canTry || attempts >= 3 || now - lastMs <= 3000L) return -1
+        attempts++
+        lastMs = now
+        total++
+        return 3500L
+    }
+
+    /** ms until connect() after an authentication error, or -1: it then counts as failed. */
+    fun authError(canTry: Boolean): Long {
+        if (!canTry || attempts >= 2) return -1
+        attempts++
+        total++
+        return 2200L
+    }
 }
