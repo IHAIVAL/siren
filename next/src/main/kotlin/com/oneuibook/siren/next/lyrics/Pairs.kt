@@ -10,6 +10,9 @@ data class PageLine(val orig: String, val ko: String?, val pron: String? = null)
 object Pairs {
     private fun norm(s: String) = LyricsText.norm(s)
 
+    /** Diagnostics only (a networked probe on CI): each step of [retime] described, or null (always null in the app). */
+    @Volatile var trace: ((String) -> Unit)? = null
+
     fun hasLetters(s: String) = s.count { it.isLetter() } >= 2
 
     /** A heading in a lyrics article (작사, 번역, 출처 …), not a lyric. */
@@ -91,12 +94,14 @@ object Pairs {
                     if (e >= 0 && e <= window + n.length) maxOf(cursor, e - (n.length - k)) else -1
                 }
             }
+            trace?.invoke("page $j len=${n.length} cursor=$cursor window=$window at=$p")
             if (p < 0) continue
             at[j] = p
             val end = minOf(s.length, p + n.length)
             for (c in p until end) covered[c] = true
             cursor = end; foundChars += n.length; foundLines++
         }
+        trace?.invoke("retime: synced chars=${s.length} lines=$ns, page lines=$np found=$foundLines chars $foundChars/$totalChars")
         if (foundLines < 3 || foundChars * 2 < totalChars) return null
         val t = LongArray(np) { -1 }
         for (j in 0 until np) {
