@@ -1750,6 +1750,8 @@ abstract class BehaviourRig {
             if (at0 != null) {
                 tap(at0.first, at0.second)
                 check("M3", "글자 크기 −는 팝업을 닫지 않고 값이 바뀜", textAt(str("lyrics_size") + " − (25sp)") != null && lp.sp(sz) == 25f, "sp=${lp.sp(sz)}")
+                // (b52 QA: the + row said the old size after a tap on −)
+                check("M3", "− 한 번에 + 줄도 같은 크기", textAt(str("lyrics_size") + " + (25sp)") != null, allTexts())
             }
             back()
             check("M3", "뒤로가기: 팝업만 닫히고 가사는 그대로", textAt(str("lyrics_size") + " − (25sp)") == null && motion.lyrics.targetValue >= 1f,
