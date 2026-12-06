@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
@@ -84,7 +85,9 @@ fun Modifier.glass(
             if (!dark) drawOutline(outline, Color(0x12000000).copy(alpha = 0x12 / 255f * k), style = Stroke(max(1f, Glass.HAIRLINE * density)))
         }
         .clip(shape)
-        .then(if (blurred && input != null) Modifier.hazeBlur(input, style) else Modifier)
+        // (the blur runs on the smallest copy Haze offers, half a side: the old Glass blurred a quarter-size copy, and
+        // Haze's default of 0.79 a side cost frames in the menus and under the bars; Ally frame times 12-06)
+        .then(if (blurred && input != null) Modifier.hazeBlur(input, style, performanceMode = HazePerformanceMode.Performance) else Modifier)
         .drawBehind {
             val k = a.value()
             if (k <= 0.001f) return@drawBehind
