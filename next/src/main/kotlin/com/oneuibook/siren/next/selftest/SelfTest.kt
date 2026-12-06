@@ -424,6 +424,8 @@ object SelfTest {
         sb.append("\nlast fades (in-app player): ").append(if (fades.isEmpty()) "none" else fades.joinToString(", "))
         // (CONNECT_PLAN C2: how often the in-app player had to connect again since the app started)
         sb.append("\nin-app player reconnects: ").append(com.oneuibook.siren.next.spotify.SpotifyWebDevice.reconnect.total)
+            .append(", pages made again: ").append(com.oneuibook.siren.next.spotify.SpotifyWebDevice.restarts)
+            .append(", last no-device recovery: ").append(app.spotify.lastRecovery)
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
     }
 

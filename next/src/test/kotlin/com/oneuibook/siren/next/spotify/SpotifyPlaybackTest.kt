@@ -45,6 +45,7 @@ class SpotifyPlaybackTest {
         val fades = mutableListOf<String>()
         override fun fade(to: Float, ms: Int, tag: String) { fades += "$tag $to $ms" }
         override fun restoreVolume() { fades += "restore" }
+        override fun restart() { calls += "restart"; ready = false; deviceId = null }
     }
 
     private class FakeSession : AppSession {
@@ -443,5 +444,42 @@ class SpotifyPlaybackTest {
         prefs.edit().putString("repeat", "track").apply()
         pb.applyApi(org.json.JSONObject(player("T1", "TV", "Living room TV", playing = false, repeat = "off")), clock + 10_000)
         assertTrue(problems.toString(), problems.isEmpty())
+    }
+
+    /**
+     * C3 (Prism A1C4 "404 after VPN off"): Spotify forgot the in-app device's id. Next sent the play to the dead id once
+     * more and failed; now a new page is made, the play goes to its new id, and on another 404 a transfer (play=false)
+     * and the play again 350 ms later. Never another device.
+     */
+    @Test fun connectC3StaleDeviceIsMadeAgain() {
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        dev.ready = true; dev.deviceId = "OLD"
+        var newPlays = 0
+        routes["PUT /me/player/play?device_id=OLD"] = { HttpResponse(404, notFound) }
+        routes["PUT /me/player/play?device_id=NEW"] = { if (newPlays++ == 0) HttpResponse(404, notFound) else HttpResponse(204, "") }
+        routes["GET /me/player/devices"] = { HttpResponse(200, twoOthers) }
+        pb.playUris(listOf("spotify:track:A"), 0)
+        runTimers(clock + 300)
+        assertTrue(dev.calls.toString(), "restart" in dev.calls)
+        assertEquals(listOf(SpotifyPlayback.STARTING), problems.map { it.code })
+        dev.ready = true; dev.deviceId = "NEW"
+        runTimers(clock + 300)
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player ") && it.contains("NEW") && it.contains("\"play\":false") })
+        runTimers(clock + SpotifyPlayback.RETRY_AFTER_TRANSFER_MS)
+        assertEquals(2, sent.count { it.startsWith("PUT /me/player/play?device_id=NEW") })
+        assertEquals("restarted+transfer", pb.lastRecovery)
+        assertTrue(sent.toString(), sent.none { it.contains("TV") || it.contains("S25") })
+        assertEquals(listOf(SpotifyPlayback.STARTING), problems.map { it.code })
+
+        // a page that never registers within 8 s is made again too; the play does not go out with no device
+        sent.clear(); dev.calls.clear(); problems.clear()
+        dev.ready = false; dev.deviceId = null
+        pb.playUris(listOf("spotify:track:B"), 0)
+        runTimers(clock + SpotifyPlayback.READY_WAIT_MS + 500)
+        assertTrue(dev.calls.toString(), "restart" in dev.calls)
+        assertTrue(sent.toString(), sent.none { it.startsWith("PUT /me/player/play {") })
+        runTimers(clock + SpotifyPlayback.READY_WAIT_MS + 500)
+        assertEquals("still nothing: said", 0, problems.last().code)
     }
 }

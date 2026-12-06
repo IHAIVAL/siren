@@ -91,7 +91,32 @@ object SpotifyWebDevice : InAppDevice {
     /** Gives the page a valid access token (called on a WebView thread). */
     var tokenSource: () -> String = { "" }
 
-    override val running: Boolean get() = web != null
+    override val running: Boolean get() = web != null || restarting
+    @Volatile private var restarting = false
+    /** Pages made again because Spotify forgot this device's id (self-test). */
+    @Volatile var restarts = 0
+        private set
+
+    /**
+     * C3 (Prism restartForStaleDevice): a new page in the current window, which registers with a new id. Without a window
+     * (no activity has started the device) nothing is done: a page cannot be made there.
+     */
+    override fun restart() {
+        if (starter == null) return
+        deviceId = null
+        restarting = true
+        val r = Runnable {
+            try {
+                failed = false
+                lastError = null
+                reconnect.ready()
+                if (web != null) stop()
+                restarts++
+                starter?.invoke()
+            } finally { restarting = false }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) r.run() else main.post(r)
+    }
     override val ready: Boolean get() = deviceId != null
 
     /** Starts the device inside [activity] (or moves the running one there). Main thread. */

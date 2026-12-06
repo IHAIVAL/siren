@@ -41,6 +41,7 @@
     <string name="play_device_error">このスマホのプレーヤーのエラー: %1$s</string>
     <string name="play_no_sound">Spotifyは曲を受け付けましたが、このスマホのプレーヤーが再生を始めませんでした (%1$s)</string>
     <string name="play_remote_gone">%1$sに接続できません</string>
+    <string name="play_starting">プレーヤーを起動しています</string>
     <string name="play_no_sound_unknown">理由不明</string>
     <string name="relogin_streaming">アプリ内で直接再生するには、設定 › アカウントで「再連携」を押してください。</string>
     <string name="lyrics_hook">歌詞を手動で設定</string>

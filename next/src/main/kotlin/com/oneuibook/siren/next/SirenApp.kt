@@ -167,6 +167,7 @@ class SirenApp : Application() {
                 0 -> getString(R.string.play_failed_device)
                 SpotifyPlayback.NO_SOUND -> getString(R.string.play_no_sound, p.detail.ifBlank { getString(R.string.play_no_sound_unknown) })
                 SpotifyPlayback.REMOTE_GONE -> getString(R.string.play_remote_gone, p.detail)
+                SpotifyPlayback.STARTING -> getString(R.string.play_starting)
                 else -> getString(R.string.play_failed_code, listOf(p.code.toString(), p.detail).filter { it.isNotBlank() }.joinToString(" "))
             })
         }

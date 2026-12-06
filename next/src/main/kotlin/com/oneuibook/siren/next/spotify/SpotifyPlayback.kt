@@ -28,6 +28,11 @@ interface InAppDevice {
     val running: Boolean get() = true
     /** The device's last error, for the note when a play made no sound. */
     val lastError: String? get() = null
+    /**
+     * C3 (Prism SpotifyWeb.restartForStaleDevice): Spotify no longer knows this device's id: a new page, which registers
+     * with a new id. [running] stays true meanwhile.
+     */
+    fun restart() {}
 }
 
 /**
@@ -64,6 +69,10 @@ class SpotifyPlayback(
         const val NO_SOUND = -2
         /** [Problem.code]: the other device that was playing is gone ([Problem.detail] its name; S2). */
         const val REMOTE_GONE = -3
+        /** [Problem.code]: not a failure, a note: the in-app player is being started again (C3, Prism "플레이어 시작 중"). */
+        const val STARTING = -5
+        /** C3: after a transfer to the new in-app device, the play is sent again this much later (Prism). */
+        const val RETRY_AFTER_TRANSFER_MS = 350L
         /**
          * `/me/player` while a song plays elsewhere and the app is on screen: just after the shown song should end (the
          * next one is known at once), never more than 90 s apart (b19 review, user "API로 재생 확인이면 소모량"); every
@@ -86,6 +95,10 @@ class SpotifyPlayback(
      */
     data class Problem(val code: Int, val detail: String = "")
     @Volatile var onProblem: (Problem) -> Unit = {}
+
+    /** How the last "no device" was handled (self-test): "listed", "restarted", "restarted+transfer", "none". */
+    @Volatile var lastRecovery: String = "-"
+        private set
 
     /** The device Spotify last reported playing (null: no session anywhere, or not known yet). */
     @Volatile var reportedDevice: Device? = null
@@ -347,7 +360,7 @@ class SpotifyPlayback(
                 // S2: the device playing (a TV, a PC) is gone. Prism moved the song to this phone or another device
                 // without asking; Siren says so and shows what Spotify really has. Picking "이 휴대폰" brings it here.
                 e.code == 404 && remote != null -> if (user) failedPlay(Problem(REMOTE_GONE, remote.name)) else refresh(force = true)
-                e.code == 404 -> recoverNoDevice(method, path, body)?.let(::failedPlay)
+                e.code == 404 -> recoverNoDevice(method, path, body) { p -> p?.let(::failedPlay) }
                 e.code == 401 || e.code == 403 -> failedPlay(Problem(e.code, e.reason))
                 else -> refresh(force = true)
             }
@@ -462,7 +475,10 @@ class SpotifyPlayback(
                     api.call("PUT", path, body); true
                 } catch (e: ApiError) {
                     when {
-                        e.code == 404 -> recoverNoDevice("PUT", "/me/player/play", body)?.let(::failedPlay) == null
+                        e.code == 404 -> {
+                            recoverNoDevice("PUT", "/me/player/play", body) { p -> if (p != null) failedPlay(p) else checkSound(seq, clock()) }
+                            false
+                        }
                         fallback != null && e.code != 401 && e.code != 429 -> runCatching { api.call("PUT", path, fallback) }
                             .onFailure { f -> failedPlay(Problem((f as? ApiError)?.code ?: e.code, (f as? ApiError)?.reason ?: e.reason)) }.isSuccess
                         else -> { failedPlay(Problem(e.code, e.reason)); false }
@@ -475,6 +491,13 @@ class SpotifyPlayback(
         whenReady {
             if (seq != playSeq) return@whenReady
             val here = device.deviceId?.takeIf { device.ready }
+            // (C3 + S1: a page that is there but did not register in 8 s is made again; the play never goes out with no
+            // device then, which would sound on whatever Spotify has active. Only a phone that cannot have the in-app
+            // player at all, or whose player failed for good, still sends it that way: Spotify's answer then says why.)
+            if (here == null && device.running && !device.failed) {
+                recoverNoDevice("PUT", "/me/player/play", body, restart = true) { p -> if (p != null) failedPlay(p) else checkSound(seq, clock()) }
+                return@whenReady
+            }
             if (here == null) { send(null); return@whenReady }
             reportedDevice = Device(here, inAppName, "Smartphone", active = true)
             endFadeId = null
@@ -503,21 +526,44 @@ class SpotifyPlayback(
     }
 
     /**
-     * No active device: the in-app one, never another. Null when it played; else what went wrong (code 0: no device).
-     * S1 (CONNECT_PLAN): Prism's pickFallbackOtherDevice (and Next's copy of it) sent the song to an active device, a
-     * phone or any device in the list, so a TV or PC the user never picked could start sounding. Not taken.
+     * No active device (Prism Player.recoverNoDevice, C3): the in-app device if Spotify lists it; else a new in-app page
+     * (its id went stale, e.g. after a long pause or a network change), the request to its new id, and if Spotify still
+     * says 404, a transfer to it (play=false) and the request again 350 ms later. [done] gets null when it played, else
+     * what went wrong (code 0: no device). S1: never another device (Prism's pickFallbackOtherDevice is not taken).
+     * [restart]: make the page again even if it has no id yet (it did not register in time).
      */
-    private fun recoverNoDevice(method: String, path: String, body: String?): Problem? {
-        val list = runCatching { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }.getOrDefault(emptyList())
-        val pick = list.firstOrNull { it.id == device.deviceId && device.ready }
-            ?: device.deviceId?.takeIf { device.ready }?.let { Device(it, inAppName, "Smartphone") }
-            ?: return Problem(0)
+    private fun recoverNoDevice(method: String, path: String, body: String?, restart: Boolean = false, done: (Problem?) -> Unit) = io {
         val clean = path.replace(Regex("[?&]device_id=[^&]*"), "")
-        val r = runCatching { api.call(method, withDevice(clean, pick.id), body) }
-        later(1200) { refresh(force = true) }
-        val f = r.exceptionOrNull() ?: return null
-        return Problem((f as? ApiError)?.code ?: -1, (f as? ApiError)?.reason ?: f.javaClass.simpleName)
+        val list = runCatching { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }.getOrDefault(emptyList())
+        val mine = device.deviceId?.takeIf { device.ready }
+        if (!restart && mine != null && list.any { it.id == mine }) {
+            lastRecovery = "listed"
+            done(send(method, withDevice(clean, mine), body))
+            later(1200) { refresh(force = true) }
+            return@io
+        }
+        if (device.failed || !device.running) { lastRecovery = "none"; done(Problem(0)); return@io }
+        onProblem(Problem(STARTING))
+        if (restart || device.deviceId != null) device.restart()
+        whenReady {
+            val id = device.deviceId?.takeIf { device.ready }
+            if (id == null) { lastRecovery = "none"; done(Problem(0)); return@whenReady }
+            io {
+                val target = withDevice(clean, id)
+                val p = send(method, target, body)
+                if (p?.code != 404) { lastRecovery = "restarted"; done(p); later(1200) { refresh(force = true) }; return@io }
+                lastRecovery = "restarted+transfer"
+                val moved = send("PUT", "/me/player", JSONObject().put("device_ids", JSONArray().put(id)).put("play", false).toString())
+                if (moved != null) { done(moved); return@io }
+                later(RETRY_AFTER_TRANSFER_MS) { io { done(send(method, target, body)); later(1200) { refresh(force = true) } } }
+            }
+        }
     }
+
+    /** One request; null when Spotify took it, else what it said. */
+    private fun send(method: String, path: String, body: String?): Problem? = try {
+        api.call(method, path, body); null
+    } catch (e: ApiError) { Problem(e.code, e.reason) } catch (e: Exception) { Problem(-1, e.javaClass.simpleName) }
 
     /** The Connect list for the picker (official Spotify app on phones and tablets hidden). */
     fun devices(done: (List<Device>) -> Unit, failed: (ApiError) -> Unit) = io {
