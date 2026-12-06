@@ -138,7 +138,9 @@ abstract class BehaviourRig {
         override fun start() { on = true }
         override fun pause() { on = false }
         override fun seekTo(ms: Long) { at = ms }
-        override fun setLevel(k: Float) {}
+        override fun setVolume(left: Float, right: Float) {}
+        override fun follow(next: com.oneuibook.siren.next.local.Voice?) = false
+        override val duration get() = 0L
         override val position get() = at
         override val playing get() = on
         override fun release() { on = false }

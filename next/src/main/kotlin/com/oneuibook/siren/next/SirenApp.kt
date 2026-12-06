@@ -132,10 +132,15 @@ class SirenApp : Application() {
         local = com.oneuibook.siren.next.local.LocalPlayback(store, library, prefs,
             open = { com.oneuibook.siren.next.local.LocalVoice.open(this, it) }, focus = focus, clock = SystemClock::elapsedRealtime,
             quality = { t, done -> io.execute { val q = com.oneuibook.siren.next.local.LocalQuality.read(this, t.uri); main.post { done(q) } } },
+            sound = com.oneuibook.siren.next.local.LocalSound(prefs) { uri, done ->
+                com.oneuibook.siren.next.local.ReplayGain.load(this, uri, io, { f -> main.post(f) }, done)
+            },
             later = { ms, f -> main.postDelayed(f, ms) })
         local.onTakeOver = { spotify.yieldToOther() }
         local.onFailed = { say(getString(R.string.playback_failed)) }
         local.endOfSong = { sleep.consumeEndOfSong() }
+        local.holdsNext = { sleep.endOfSong }
+        sleep.onHoldNext = { local.queueChanged() }
         play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify)
         // (old PlaybackGuard, PORT_PLAN P1: unplugged headphones pause Spotify in Siren's own player too)
         runCatching {
