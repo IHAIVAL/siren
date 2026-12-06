@@ -78,6 +78,8 @@ class MenuEntry(
     val checkable: Boolean = false,
     val stays: Boolean = false,
     val retitle: (() -> String)? = null,
+    /** Drawn faint (a device that cannot be controlled from here; N4). */
+    val dim: Boolean = false,
     val run: () -> Unit = {},
 )
 
@@ -124,6 +126,13 @@ class MenuHost {
 
     /** A sheet from the bottom with [title] / [subtitle] / [art] on top (old GlassMenu.bottomSheet). */
     fun sheet(title: String, subtitle: String, art: String?, entries: List<MenuEntry>) = show(BottomSheet(title, subtitle, art, entries))
+
+    /** The open popover's rows replaced in place, with no new opening (a list read again while it is open; N4). */
+    fun update(entries: List<MenuEntry>) {
+        val s = shown as? Pop ?: return
+        if (closing) return
+        shown = Pop(s.anchor, s.heading, entries, s.minWDp)
+    }
 
     private fun show(s: Shown) { closing = false; shown = s; key = ++serial }
 
@@ -303,7 +312,7 @@ private fun pivot(s: MenuHost.Pop, target: Rect, host: MenuHost): Float {
 @Composable
 private fun PopRow(e: MenuEntry, anyCheck: Boolean, fg: Color, tick: Int, onTap: () -> Unit) {
     val title = remember(e, tick) { if (tick == 0) e.title else e.retitle?.invoke() ?: e.title }
-    Row(Modifier.fillMaxWidth().height(46.dp).tap { onTap() }
+    Row(Modifier.fillMaxWidth().height(46.dp).graphicsLayer { alpha = if (e.dim) 0.4f else 1f }.tap { onTap() }
         .padding(start = (if (anyCheck) 12 else 18).dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         if (anyCheck) Box(Modifier.padding(end = 8.dp).size(22.dp), contentAlignment = Alignment.Center) {
             if (e.checked) GlyphIcon(Glyph.CHECK, ACCENT, Modifier.size(17.dp))

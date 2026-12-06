@@ -25,6 +25,7 @@
     <string name="output_usb">USB 오디오</string>
     <string name="output_switch">출력 바꾸기</string>
     <string name="output_no_devices">다른 기기가 없어요. 먼저 기기에서 Spotify를 열어 주세요.</string>
+    <string name="output_restricted">이 기기는 여기서 조작할 수 없어요</string>
     <string name="output_limit">Spotify 요청 한도에 걸려 지금은 기기 목록을 못 불러와요.</string>
     <string name="continue_playing">계속 재생</string>
     <string name="queue_empty">대기 중인 곡이 없어요</string>

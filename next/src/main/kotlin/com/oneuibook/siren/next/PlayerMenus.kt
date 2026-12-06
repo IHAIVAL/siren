@@ -75,7 +75,7 @@ class PlayerMenus(
         val a = host.anchor("device")
         app.routes.read()
         val spotify = app.store.value.track?.id?.source != Source.LOCAL
-        val show = { connect: List<com.oneuibook.siren.next.spotify.Device>?, limited: Boolean ->
+        val build = { connect: List<com.oneuibook.siren.next.spotify.Device>?, limited: Boolean ->
             val s = app.store.value
             val local = app.routes.now.value
             val rows = Outputs.rows(s.output, local.routes, local.current, connect, SpotifyWebDevice.deviceId, limited, spotify)
@@ -91,13 +91,23 @@ class PlayerMenus(
                     }
                     e += MenuEntry(name, glyph = if (route == null) Glyph.DEVICE_PHONE else Outputs.routeGlyph(route), checked = r.current, checkable = true) { pick(r) }
                 }
-                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type), checked = r.current, checkable = true) { pick(r) }
+                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type), checked = r.current, checkable = true,
+                    dim = r.device.restricted) { pick(r) }
                 is Outputs.Row.ConnectNote -> e += MenuEntry(str(if (r.limited) R.string.output_limit else R.string.output_no_devices))
                 Outputs.Row.FindBluetooth -> e += MenuEntry(str(R.string.output_find_bt), glyph = Glyph.BLUETOOTH) { pick(r) }
                 Outputs.Row.ConnectHeader -> {}
             }
             if (spotify) e += MenuEntry(str(R.string.open_spotify_app), BIcon.LINK) { ItemMenu.openInSpotify(activity, "spotify:") }
-            host.pop(e, anchor = a)
+            e
+        }
+        val show = { connect: List<com.oneuibook.siren.next.spotify.Device>?, limited: Boolean ->
+            host.pop(build(connect, limited), anchor = a)
+            // (N4: still open 5 s later: the list once more, rows replaced in place, so a device just switched on shows)
+            val k = host.key
+            if (spotify) app.main.postDelayed({
+                if (host.key == k && host.shown != null && !host.closing)
+                    app.spotify.devices({ l -> app.main.post { if (host.key == k && host.shown != null) host.update(build(l, false)) } }, {})
+            }, Outputs.REFETCH_MS)
         }
         if (spotify) app.spotify.devices({ l -> app.main.post { show(l, false) } }, { err -> app.main.post { show(emptyList(), err.code == 429) } })
         else show(null, false)
@@ -110,6 +120,7 @@ class PlayerMenus(
             is Outputs.Step.Transfer -> app.spotify.transfer(step.device)
             Outputs.Step.SystemSwitcher -> LocalRoutes.showSystemSwitcher(activity)
             Outputs.Step.BluetoothSettings -> LocalRoutes.bluetoothSettings(activity)
+            Outputs.Step.Restricted -> android.widget.Toast.makeText(activity, R.string.output_restricted, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 

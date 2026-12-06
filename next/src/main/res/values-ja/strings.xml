@@ -25,6 +25,7 @@
     <string name="output_usb">USB オーディオ</string>
     <string name="output_switch">出力を切り替え</string>
     <string name="output_no_devices">ほかのデバイスがありません。先にデバイスで Spotify を開いてください。</string>
+    <string name="output_restricted">このデバイスはここから操作できません</string>
     <string name="output_limit">Spotify のリクエスト上限のため、今はデバイス一覧を読み込めません。</string>
     <string name="continue_playing">続けて再生</string>
     <string name="queue_empty">キューに曲はありません</string>

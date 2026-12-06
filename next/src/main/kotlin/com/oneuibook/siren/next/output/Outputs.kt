@@ -32,7 +32,12 @@ object Outputs {
         /** The system's output switcher (Android 14+), Bluetooth settings before that. */
         data object SystemSwitcher : Step
         data object BluetoothSettings : Step
+        /** N4: a device Spotify lists as not controllable here (`is_restricted`): said, nothing sent. */
+        data object Restricted : Step
     }
+
+    /** N4: while the list is open it is read once more this much later, so a device just switched on shows up. */
+    const val REFETCH_MS = 5000L
 
     /**
      * The list. [routes]: the phone's outputs (the speaker included or not; it is shown once, first); [systemRoute]: the
@@ -82,7 +87,11 @@ object Outputs {
             if (!already) steps += Step.SystemSwitcher
             steps
         }
-        is Row.Connect -> if (output.remote && row.device.id == output.id) emptyList() else listOf(Step.Transfer(row.device))
+        is Row.Connect -> when {
+            output.remote && row.device.id == output.id -> emptyList()
+            row.device.restricted -> listOf(Step.Restricted)
+            else -> listOf(Step.Transfer(row.device))
+        }
         Row.FindBluetooth -> listOf(Step.BluetoothSettings)
         Row.ConnectHeader, is Row.ConnectNote -> emptyList()
     }

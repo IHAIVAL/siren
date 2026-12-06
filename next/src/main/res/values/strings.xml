@@ -25,6 +25,7 @@
     <string name="output_usb">USB audio</string>
     <string name="output_switch">Switch output</string>
     <string name="output_no_devices">No other devices. Open Spotify on a device first.</string>
+    <string name="output_restricted">This device can\'t be controlled from here</string>
     <string name="output_limit">Spotify\'s request limit is reached; the device list can\'t load right now.</string>
     <string name="continue_playing">Continue playing</string>
     <string name="queue_empty">Nothing queued</string>

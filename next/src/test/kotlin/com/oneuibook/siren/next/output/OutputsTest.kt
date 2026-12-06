@@ -81,4 +81,13 @@ class OutputsTest {
         assertEquals(Glyph.DAC, Outputs.routeGlyph(Outputs.Route(4, "USB-C Audio", Kind.USB)))
         assertEquals(Glyph.HEADPHONES, Outputs.routeGlyph(Outputs.Route(5, "Wired", Kind.WIRED)))
     }
+
+    /** N4: a device Spotify marks restricted is listed (drawn faint) but a pick sends nothing and says why. */
+    @Test fun connectN4RestrictedDeviceIsNotTransferredTo() {
+        val locked = Device("spk", "Office speaker", "Speaker", restricted = true)
+        val rows = Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tv, locked), "me")
+        assertTrue(rows.toString(), rows.any { it is Row.Connect && it.device == locked })
+        assertEquals(listOf(Step.Restricted), Outputs.pick(Row.Connect(locked, false), OutputDevice.THIS_PHONE, speaker))
+        assertEquals(5000L, Outputs.REFETCH_MS)
+    }
 }
