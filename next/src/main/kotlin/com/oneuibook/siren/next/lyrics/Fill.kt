@@ -27,9 +27,10 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
         for (s in sources) {
             if (r != null && (!wantKo || r.hasTrans || !LyricsText.needsKorean(r))) break
             val what = s.id + if (r == null) ":plain" else ":ko"
-            if (misses?.isMiss(key, what) == true) continue
+            if (misses?.isMiss(key, what) == true) { LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.SKIPPED)); continue }
             val got = runCatching { s.fill(q, r, wantKo) }.getOrNull()
-            if (got == null) { misses?.miss(key, what); continue }
+            if (got == null) { misses?.miss(key, what); LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.NONE)); continue }
+            LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.USED, LyricsTrail.site(got.page.takeIf { it != r?.page })))
             r = got
         }
         return r
@@ -133,12 +134,12 @@ class WebFill(private val http: LyricsHttp, private val found: Found, private va
             val pairs = WebPage.pagePairs(html)
             if (base != null) {
                 if (pairs.size < 3) continue
-                onLyrics(base, pairs, label, keepMissing = false)?.let { return it }
+                onLyrics(base, pairs, label, keepMissing = false)?.let { return it.copy(page = url) }
             } else {
                 val page = LyricsText.norm(html)
                 val titled = LyricsText.norm(q.clean).let { it.length >= 2 && page.contains(it) }
                 if (!titled || names.none { page.contains(it) } || pairs.size < 6) continue
-                return Pairs.plain(if (wantKo) pairs else pairs.map { it.copy(ko = null) }, label)
+                return Pairs.plain(if (wantKo) pairs else pairs.map { it.copy(ko = null) }, label).copy(page = url)
             }
         }
         return null

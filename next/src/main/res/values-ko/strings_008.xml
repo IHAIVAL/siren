@@ -7,4 +7,16 @@
     <string name="lyrics_size_preview">미리보기</string>
     <string name="lyrics_size_page">가사 화면</string>
     <string name="lyr_src_tistory">티스토리 블로그</string>
+    <string name="lyrics_info_details">자세히 보기</string>
+    <string name="lyrics_info_missed">결과 없음: %1$s</string>
+    <string name="lyrics_info_open_page">가사 페이지 열기 (%1$s)</string>
+    <string name="lyrics_trail_used">사용함</string>
+    <string name="lyrics_trail_other">찾았지만 안 씀</string>
+    <string name="lyrics_trail_none">결과 없음</string>
+    <string name="lyrics_trail_timeout">시간 안에 응답 없음</string>
+    <string name="lyrics_trail_skipped">건너뜀 (최근에 결과 없었음)</string>
+    <string name="lyrics_trail_saved">저장해 둔 가사예요. 이번에는 출처에 묻지 않았어요 (다시 찾기로 다시 물음)</string>
+    <string name="lyrics_trail_word">단어 싱크</string>
+    <string name="lyrics_trail_line">줄 싱크</string>
+    <string name="lyrics_trail_plain">싱크 없음</string>
 </resources>

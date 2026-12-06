@@ -163,7 +163,8 @@ class SirenApp : Application() {
             if (ci) return@LyricsStore com.oneuibook.siren.next.ci.CiSpotify.lyrics()
             val lp = browse.lyrics
             val wantKo = korean && lp.koTrans()
-            fill.run(q, pick.find(q, wantKo, lp.asked(sync = true)), wantKo, key, lp.asked(sync = false))
+            com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key)
+            fill.run(q, pick.find(q, wantKo, lp.asked(sync = true), key), wantKo, key, lp.asked(sync = false))
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
         }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it) })
         // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan

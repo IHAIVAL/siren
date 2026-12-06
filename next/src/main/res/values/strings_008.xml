@@ -7,4 +7,16 @@
     <string name="lyrics_size_preview">Preview</string>
     <string name="lyrics_size_page">Lyrics page</string>
     <string name="lyr_src_tistory">Tistory posts</string>
+    <string name="lyrics_info_details">Details</string>
+    <string name="lyrics_info_missed">No result: %1$s</string>
+    <string name="lyrics_info_open_page">Open the page (%1$s)</string>
+    <string name="lyrics_trail_used">used</string>
+    <string name="lyrics_trail_other">found, not used</string>
+    <string name="lyrics_trail_none">nothing found</string>
+    <string name="lyrics_trail_timeout">no answer in time</string>
+    <string name="lyrics_trail_skipped">skipped (nothing there lately)</string>
+    <string name="lyrics_trail_saved">Saved lyrics: the sources were not asked in this run (\"Search again\" asks them)</string>
+    <string name="lyrics_trail_word">word sync</string>
+    <string name="lyrics_trail_line">line sync</string>
+    <string name="lyrics_trail_plain">not synced</string>
 </resources>

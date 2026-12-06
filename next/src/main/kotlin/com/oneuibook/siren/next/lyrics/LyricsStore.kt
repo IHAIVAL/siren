@@ -151,6 +151,7 @@ class LyricsStore(
 object LyricsJson {
     fun to(l: Lyrics): JSONObject = JSONObject()
         .put("synced", l.synced).put("source", l.source).put("dur", l.srcDurationMs)
+        .apply { l.page?.let { put("page", it) } }
         .put("lines", JSONArray().apply {
             l.lines.forEach { x ->
                 put(JSONObject().put("s", x.startMs).put("e", x.endMs).put("t", x.text).put("x", x.explicitEnd)
@@ -169,6 +170,6 @@ object LyricsJson {
             val w = x.optJSONArray("w")?.let { wa -> (0 until wa.length()).map { j -> val e = wa.getJSONArray(j); Word(e.getLong(0), e.getLong(1), e.getString(2)) } }
             Line(x.getLong("s"), x.getLong("e"), x.getString("t"), w, x.optString("tr").ifEmpty { null }, x.optString("pr").ifEmpty { null }, x.getBoolean("x"))
         }
-        return Lyrics(lines, o.getBoolean("synced"), o.optString("source"), o.optLong("dur"))
+        return Lyrics(lines, o.getBoolean("synced"), o.optString("source"), o.optLong("dur"), o.optString("page").ifEmpty { null })
     }
 }

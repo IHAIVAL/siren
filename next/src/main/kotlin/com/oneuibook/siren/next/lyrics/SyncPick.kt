@@ -55,20 +55,27 @@ object SyncOrder {
 class SyncPick(val providers: List<SyncProvider>, private val io: ExecutorService, private val waitMs: Long = 9000) {
 
     /** [ids]: Settings > Lyrics' switched-on providers in the user's order (null: all, the built-in order). */
-    fun find(q: LyricsQuery, wantKorean: Boolean, ids: List<String>? = null): Lyrics? {
+    fun find(q: LyricsQuery, wantKorean: Boolean, ids: List<String>? = null, key: String? = null): Lyrics? {
         val providers = if (ids == null) providers else ids.mapNotNull { id -> providers.firstOrNull { it.id == id } }
         if (providers.isEmpty()) return null
         val tasks = providers.map { p -> Callable { runCatching { p.lookup(q, wantKorean) }.getOrNull() } }
         val futures = runCatching { io.invokeAll(tasks, waitMs, TimeUnit.MILLISECONDS) }.getOrNull() ?: return null
         val cands = futures.mapIndexedNotNull { i, f ->
-            val r = if (f.isCancelled) null else runCatching { f.get() }.getOrNull() ?: return@mapIndexedNotNull null
-            r ?: return@mapIndexedNotNull null
+            val r = if (f.isCancelled) null else runCatching { f.get() }.getOrNull()
+            // (0.0.7 feedback 12: what each provider answered, for the source sheet's details)
+            if (r == null || r.lines.isEmpty()) {
+                LyricsTrail.add(key, LyricsTrail.Step(providers[i].id, if (f.isCancelled) LyricsTrail.What.TIMEOUT else LyricsTrail.What.NONE))
+                return@mapIndexedNotNull null
+            }
             val l = if (wantKorean && providers[i].id == "lrclib") LyricsText.mergeDualKorean(r) else r
             SyncOrder.Cand(l, i)
         }
         val best = SyncOrder.rank(cands, q.durationMs).firstOrNull()?.lyrics
             ?: cands.firstOrNull { !it.lyrics.synced && it.lyrics.lines.isNotEmpty() }?.lyrics
             ?: return null
+        cands.forEach { c ->
+            LyricsTrail.add(key, LyricsTrail.Step(providers[c.order].id, if (c.lyrics === best) LyricsTrail.What.USED else LyricsTrail.What.OTHER, LyricsTrail.syncKind(c.lyrics)))
+        }
         return LyricsText.fitEnds(best, q.durationMs)
     }
 
