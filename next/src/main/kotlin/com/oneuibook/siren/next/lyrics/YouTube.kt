@@ -19,8 +19,8 @@ class YouTube(private val http: LyricsHttp) {
         runCatching { http.get(url, mapOf("Accept-Language" to "ko-KR,ko;q=0.9", "User-Agent" to "SirenNext"), 7000) }.getOrNull()
 
     fun videos(q: LyricsQuery): List<Video> {
-        val body = get("$BASE/results?search_query=" + URLEncoder.encode("${q.primary} ${q.clean}", "UTF-8") + "&hl=ko") ?: return emptyList()
-        return pick(parseSearch(body), q.primary, q.clean, null, q.durationMs)
+        val body = get("$BASE/results?search_query=" + URLEncoder.encode("${q.primary} ${q.alt ?: q.clean}", "UTF-8") + "&hl=ko") ?: return emptyList()
+        return pick(parseSearch(body), q.primary, q.clean, q.alt, q.durationMs)
     }
 
     fun tracks(v: Video): Pair<String, List<CaptionTrack>>? = get("$BASE/watch?v=${v.id}&hl=ko")?.let { it to parseTracks(it) }

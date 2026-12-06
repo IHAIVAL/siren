@@ -117,7 +117,7 @@ class LyricsLink(
     @Volatile var readVideo: (Track, String) -> Unit = { _, _ -> }
 
     private fun key(t: Track) = t.id.value
-    private fun query(t: Track) = LyricsQuery(t.artist, t.title, t.album, t.durationMs)
+    private fun query(t: Track) = LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value))
 
     /** What the search box starts with: the main artist and the cleaned title. */
     fun defaultQuery(t: Track): String = (LyricsText.primaryArtist(t.artist) + " " + LyricsText.cleanTitle(t.title.trim())).trim()

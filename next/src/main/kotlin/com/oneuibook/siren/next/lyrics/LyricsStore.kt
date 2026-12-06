@@ -105,7 +105,7 @@ class LyricsStore(
         if (known.value[t.id] == null) put(t.id, LyricsFor.Looking)
         io.execute {
             val cached = pinned(t.id) ?: read(t.id)
-            val got = cached ?: runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs), t.id.value) }.getOrNull()
+            val got = cached ?: runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value) }.getOrNull()
                 .let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }
                 .also { write(t.id, it) }
             synchronized(asked) { if (t.id !in asked) return@execute }

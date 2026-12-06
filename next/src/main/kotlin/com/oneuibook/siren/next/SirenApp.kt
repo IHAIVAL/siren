@@ -207,6 +207,11 @@ class SirenApp : Application() {
         val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"))
         // (lyrics linked by hand are kept in files/, not the cache: clearing the lyrics cache keeps them, old LyricsPin)
         val pins = com.oneuibook.siren.next.lyrics.LyricsPins(java.io.File(filesDir, "lyrics_pin"))
+        // (a Latin title's own-script one, for Namuwiki and the searches: old LyricsTitle, files/lyrics_titles.json)
+        com.oneuibook.siren.next.lyrics.LyricsTitle.file = java.io.File(filesDir, com.oneuibook.siren.next.lyrics.LyricsTitle.FILE)
+        com.oneuibook.siren.next.lyrics.LyricsTitle.lookup = com.oneuibook.siren.next.lyrics.LyricsTitle.Lookup(
+            com.oneuibook.siren.next.lyrics.Genius(LyricsHttp.URL), { "genius" in browse.lyrics.asked(sync = false) },
+            pick.providers.firstOrNull { it.id == "netease" }, pick.providers.firstOrNull { it.id == "qq" })
         lyrics = LyricsStore(java.io.File(cacheDir, com.oneuibook.siren.next.settings.LYRICS_DIR), Executors.newSingleThreadExecutor(), { q, key ->
             if (ci) return@LyricsStore com.oneuibook.siren.next.ci.CiSpotify.lyrics()
             val lp = browse.lyrics

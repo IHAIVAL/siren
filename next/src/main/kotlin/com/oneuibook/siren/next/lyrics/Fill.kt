@@ -149,7 +149,7 @@ class WebFill(private val http: LyricsHttp, private val found: Found, private va
     private fun urls(q: LyricsQuery): Sequence<String> = sequence {
         val seen = HashSet<String>()
         for (artist in listOfNotNull(q.primary, Namuwiki.artistReading(q.primary))) {
-            val links = found.links("$artist ${q.clean} 가사 번역") ?: continue
+            val links = found.links("$artist ${q.alt ?: q.clean} 가사 번역") ?: continue
             for (u in links.mapNotNull { WebPage.pageUrl(it.url) }.distinct().filter { tistory(it) == (which == TISTORY) }.take(pages)) if (seen.add(u)) yield(u)
         }
     }
@@ -160,7 +160,7 @@ class NamuFill(private val namu: Namuwiki) : FillSource {
     override val id = "namu"
 
     override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
-        val m = namu.find(q) ?: return null
+        val m = namu.find(q, resolveAlt = { LyricsTitle.resolve(q) }) ?: return null
         if (m.pairs.size >= 3) {
             if (base != null && base.synced && base.lines.isNotEmpty()) {
                 Pairs.retime(base, m.pairs, wantKo)?.let { return it.copy(source = join("Namuwiki", base.source)) }

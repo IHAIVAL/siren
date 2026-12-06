@@ -15,21 +15,40 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
         val hasLyrics: Boolean get() = pairs.size >= 3 || plain.size >= 4
     }
 
-    fun find(q: LyricsQuery, log: StringBuilder? = null): Match? {
+    /**
+     * The song's article: by its own-script title first when it is known ([LyricsQuery.alt]), then by the title; a Latin
+     * title nobody has looked up yet is looked up ([resolveAlt], old LyricsTitle) and asked by that; then the article a
+     * web search finds.
+     */
+    fun find(q: LyricsQuery, log: StringBuilder? = null, resolveAlt: (() -> String?)? = null): Match? {
         val artist = q.primary
-        val title = q.title.trim()
-        for (doc in candidates(artist, title, q.clean).take(4)) {
-            val html = get(doc, 5500) ?: continue
-            if (isChallenge(html)) { log?.append("$doc: bot check\n"); return null }
-            if (!isSongArticle(html, artist, title, q.clean)) { log?.append("$doc: not this song's article\n"); continue }
-            val m = parse(html, q.clean.ifEmpty { title })
-            log?.append("$doc: ${m.pairs.size} translated lines, ${m.plain.size} plain lines\n")
-            if (m.hasLyrics) return m
+        val bot = BooleanArray(1)
+        q.alt?.let { a -> byName(q.copy(title = a, alt = null), log, bot)?.let { return it }; if (bot[0]) return null }
+        byName(q, log, bot)?.let { return it }
+        if (bot[0]) return null
+        if (q.alt == null && resolveAlt != null && LyricsTitle.isLatinOnly(q.clean)) resolveAlt()?.let { a ->
+            byName(q.copy(title = a, alt = null), log, bot)?.let { return it }
+            if (bot[0]) return null
         }
         // (user 12-01, "구글에 서치를 해서 나무위키를 후크 하면"): the article a web search finds
         for (doc in web?.let { namuDocs(it, artist, q.clean, log) }.orEmpty()) {
             val m = document(doc, artist, log)
             if (m != null) return m
+        }
+        return null
+    }
+
+    /** The articles named after the song ("title(artist)" and the like); [bot]\[0] set when Namuwiki asked for a bot check. */
+    private fun byName(q: LyricsQuery, log: StringBuilder?, bot: BooleanArray): Match? {
+        val artist = q.primary
+        val title = q.title.trim()
+        for (doc in candidates(artist, title, q.clean).take(4)) {
+            val html = get(doc, 5500) ?: continue
+            if (isChallenge(html)) { log?.append("$doc: bot check\n"); bot[0] = true; return null }
+            if (!isSongArticle(html, artist, title, q.clean)) { log?.append("$doc: not this song's article\n"); continue }
+            val m = parse(html, q.clean.ifEmpty { title })
+            log?.append("$doc: ${m.pairs.size} translated lines, ${m.plain.size} plain lines\n")
+            if (m.hasLyrics) return m
         }
         return null
     }

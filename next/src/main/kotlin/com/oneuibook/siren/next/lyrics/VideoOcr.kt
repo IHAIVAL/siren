@@ -250,7 +250,7 @@ object VideoOcr {
         if (engine == null) { queued.remove(id); note(id, "no answer: the reading models could not be downloaded", log); return NO_MODELS }
         val artist = LyricsText.primaryArtist(t.artist)
         val clean = LyricsText.cleanTitle(t.title)
-        val alt: String? = null   // (the title in its original script: old LyricsTitle, not in Next yet)
+        val alt = LyricsTitle.known(t.id.value)   // (the title in its own script, old LyricsTitle)
         var answered = false
         var videos = 0
         var unread = 0

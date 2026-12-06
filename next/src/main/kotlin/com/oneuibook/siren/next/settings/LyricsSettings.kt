@@ -112,6 +112,8 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
     val cleared = stringResource(R.string.cleared)
     Group(null) {
         GroupRow(stringResource(R.string.lyrics_clear_cache), BIcon.CLOSE, onClick = {
+            // (old: only this button empties the songs' own-script titles found for Namuwiki)
+            com.oneuibook.siren.next.lyrics.LyricsTitle.clear()
             a.lyricsChanged(true)
             Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
         })
