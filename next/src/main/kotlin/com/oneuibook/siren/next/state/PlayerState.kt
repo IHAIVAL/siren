@@ -47,6 +47,9 @@ data class Track(
     val durationMs: Long = 0,
     val artUrl: String? = null,
     val liked: Boolean = false,
+    /** (API diet A8) Spotify ids of the album and the first artist, when the player or the list gave them ("" unknown). */
+    val albumId: String = "",
+    val artistId: String = "",
 )
 
 /**

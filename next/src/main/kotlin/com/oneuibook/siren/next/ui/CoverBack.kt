@@ -267,9 +267,9 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
         val s = app.browse.spotify
         val got = withContext(Dispatchers.IO) {
             runCatching {
-                val tr = s.get("/tracks/${t.id.local}")
-                val al = tr.optJSONObject("album") ?: return@runCatching null
-                val id = al.optString("id").ifEmpty { return@runCatching null }
+                // (API diet A8: the album id comes with the song; the song is asked only when it didn't)
+                val id = t.albumId.ifEmpty { null } ?: s.get("/tracks/${t.id.local}").optJSONObject("album")?.optString("id")?.ifEmpty { null }
+                    ?: return@runCatching null
                 val o = s.get("/albums/$id")
                 val item = BrowseItem("album", id, "spotify:album:$id", o.optString("name", t.album))
                 val songs = DetailLoad.album(s, item)

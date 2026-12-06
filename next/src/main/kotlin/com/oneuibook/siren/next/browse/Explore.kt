@@ -154,7 +154,7 @@ internal fun RefreshChip(onClick: () -> Unit) {
 private fun ExploreShelf(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: Dp, refresh: Int, salt: Int, liked: Set<String>) {
     val look = LocalLook.current
     val got = rememberLoaded(m.spotify, s.key to (refresh to salt)) { s.load(salt) }
-    if (got is Loaded.Failed) return
+    if (got is Loaded.Failed && (got.code != 429 || got.reason == "budget")) return
     val (title, items) = (got as? Loaded.Ok)?.value ?: (null to null)
     if (items != null && items.isEmpty()) return
     if (s.tracks && items != null) LaunchedEffect(items) { if (s.key == "e_liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }

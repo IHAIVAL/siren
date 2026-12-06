@@ -19,6 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -55,11 +58,23 @@ object DetailLoad {
         return all.map { t -> t.copy(image = t.image ?: img, albumUri = t.albumUri.ifEmpty { it.uri }, albumName = t.albumName.ifEmpty { o.optString("name") }) }
     }
 
+    /** Mine, or one I edit with others; unknown (no saved profile) counts as readable. */
+    fun readable(s: SpotifyBrowse, o: org.json.JSONObject): Boolean {
+        if (o.optBoolean("collaborative")) return true
+        val owner = o.optJSONObject("owner")?.optString("id").orEmpty()
+        val me = runCatching { s.fromSaved { s.get("/me") }.optString("id") }.getOrNull().orEmpty()
+        return owner.isEmpty() || me.isEmpty() || owner == me
+    }
+
     /** "items" since 2026 ("tracks" before); the playlist's own page of entries when the object has none. */
     fun playlist(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> {
         val o = runCatching { s.get("/playlists/${it.id}") }.getOrNull()
         val a = (o?.optJSONObject("items") ?: o?.optJSONObject("tracks"))?.optJSONArray("items")
         if (a != null) return Items.of(a)
+        // (API diet A11, Feb 2026 development mode: a playlist's songs are read only for playlists I made or edit with
+        // others; someone else's is not asked at all (old Spotify's 0-call filter) and the page says so. P6's web
+        // player will read them.)
+        if (o != null && !readable(s, o)) throw ApiError(403, "someone else's playlist", "not_own_playlist")
         // (Feb 2026: at most 50 per page on /playlists/{id}/items)
         val id = it.id
         return runCatching { Items.of(s.page("/playlists/$id/items?limit=50")) }.getOrElse { Items.of(s.page("/playlists/$id/tracks?limit=50")) }
@@ -72,7 +87,8 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     val look = LocalLook.current
     val ctx = LocalContext.current
     val liked by m.liked.ids.collectAsState()
-    val got = rememberLoaded(m.spotify, item.uri) { DetailLoad.tracks(m.spotify, item) }
+    var attempt by remember { mutableStateOf(0) }
+    val got = rememberLoaded(m.spotify, item.uri to attempt) { DetailLoad.tracks(m.spotify, item) }
     val tracks = (got as? Loaded.Ok)?.value.orEmpty()
     if (tracks.isNotEmpty()) LaunchedEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
     fun play(i: Int, shuffle: Boolean = false) {
@@ -102,7 +118,13 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         }
         when (got) {
             Loaded.Loading -> item { Spinner(140) }
-            is Loaded.Failed -> item { Caption(ctx.getString(R.string.load_failed)) }
+            is Loaded.Failed -> item {
+                // (API diet A6: Spotify's wait says how long and asks again itself; anything else can be tried again)
+                Caption(failedText(ctx, got))
+                if (got.code != 429 && got.reason != "not_own_playlist") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    PillButton(BIcon.REPEAT, stringResource(R.string.retry), false, Modifier.height(44.dp)) { attempt++ }
+                }
+            }
             is Loaded.Ok -> {
                 if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
                 val numbered = DetailLoad.isAlbum(item) || item.type == "audiobook"

@@ -181,7 +181,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                     // (old goArtist + leaveForPage: the artist's page; the player makes room for it)
                     val t = app.store.value.track?.takeIf { it.id.source == Source.SPOTIFY } ?: return
                     app.io.execute {
-                        val a = runCatching { m.spotify.get("/tracks/${t.id.local}").optJSONArray("artists")?.optJSONObject(0) }.getOrNull() ?: return@execute
+                        // (API diet A8: the player already knows the artist; asked only when it doesn't)
+                        val a = if (t.artistId.isNotEmpty()) org.json.JSONObject().put("id", t.artistId).put("name", t.artist.substringBefore(", "))
+                            else runCatching { m.spotify.get("/tracks/${t.id.local}").optJSONArray("artists")?.optJSONObject(0) }.getOrNull() ?: return@execute
                         val id = a.optString("id").ifEmpty { return@execute }
                         app.main.post {
                             motion.run(motion.sheet, 0f)

@@ -107,6 +107,17 @@ class ApiDietTest {
         assertEquals("a week later it is asked again (after the token refresh)", 10, sent.size)
     }
 
+    /** A8: the player's song carries its album and first artist, so song info, the cover's back and the artist tap ask no /tracks. */
+    @Test fun songsCarryAlbumAndArtistIds() {
+        val o = org.json.JSONObject("""{"id":"t1","name":"S","duration_ms":1,"artists":[{"id":"ar1","name":"A"}],"album":{"id":"al1","name":"B","images":[]}}""")
+        val t = SpotifyMapping.track(o)!!
+        assertEquals("al1", t.albumId); assertEquals("ar1", t.artistId)
+        val album = org.json.JSONObject("""{"id":"al1","name":"B","release_date":"2024","total_tracks":2,"tracks":{"items":[{"id":"t0"},{"id":"t1","track_number":2,"explicit":true}]}}""")
+        val tr = com.oneuibook.siren.next.ui.SongInfoLoad.fromAlbum(album, "t1")!!
+        assertEquals(2, tr.optInt("track_number")); assertEquals("2024", tr.getJSONObject("album").getString("release_date"))
+        assertNull(com.oneuibook.siren.next.ui.SongInfoLoad.fromAlbum(album, "t9"))
+    }
+
     @Test fun kinds() {
         assertEquals("/artists/*/top-tracks", SpotifyApi.kind("/artists/0OdUWJ0sBjDrqHygGUXeCF/top-tracks?market=x"))
         assertEquals("/me/library/contains", SpotifyApi.refusalKey("/me/library/contains?uris=a"))

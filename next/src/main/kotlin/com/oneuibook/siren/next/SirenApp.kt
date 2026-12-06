@@ -203,7 +203,7 @@ class SirenApp : Application() {
             fallback = { uri, id, title ->
                 com.oneuibook.siren.next.browse.ContextQueue.after(browse.spotify, uri, id, title)?.map {
                     com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId.of(com.oneuibook.siren.next.state.Source.SPOTIFY, it.id),
-                        it.title, it.subtitle, it.albumName, it.durationMs, it.image)
+                        it.title, it.subtitle, it.albumName, it.durationMs, it.image, albumId = it.albumUri.substringAfter("spotify:album:", ""))
                 }
             },
             nameOf = { uri ->

@@ -135,7 +135,7 @@ private fun SpotifyRecap(m: BrowseModel, a: BrowseActions, period: Int) {
     }
     when (got) {
         Loaded.Loading -> Spinner(180)
-        is Loaded.Failed -> Caption(stringResource(R.string.load_failed))
+        is Loaded.Failed -> Caption(failedText(LocalContext.current, got))
         is Loaded.Ok -> Column {
             val (tracks, artists, pls) = got.value
             LaunchedEffect(tracks) { m.liked.check(tracks.map { it.id }) }

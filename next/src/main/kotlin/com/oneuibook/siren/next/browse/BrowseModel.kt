@@ -12,6 +12,7 @@ import com.oneuibook.siren.next.state.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import android.content.SharedPreferences
 import org.json.JSONArray
@@ -254,7 +255,8 @@ class BrowseModel(
 sealed interface Loaded<out T> {
     data object Loading : Loaded<Nothing>
     data class Ok<T>(val value: T, val fresh: Boolean) : Loaded<T>
-    data class Failed(val code: Int, val message: String) : Loaded<Nothing>
+    /** [waitMs]: Spotify asked to wait this long (429), the list is asked again when it ends; [reason] as ApiError's. */
+    data class Failed(val code: Int, val message: String, val waitMs: Long = 0, val reason: String = "") : Loaded<Nothing>
 }
 
 /** A kept answer with nothing in it is not drawn (the row would hide, then come back when the fresh one arrives). */
@@ -274,11 +276,28 @@ fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<
         mutableStateOf<Loaded<T>>(runCatching { spotify.fromSaved(load) }.getOrNull()?.takeUnless(::nothing)?.let { Loaded.Ok(it, false) } ?: Loaded.Loading)
     }
     LaunchedEffect(key) {
-        val r = withContext(Dispatchers.IO) { runCatching { load() } }
-        v = r.fold({ Loaded.Ok(it, true) }, { e ->
-            val code = (e as? com.oneuibook.siren.next.spotify.ApiError)?.code ?: 0
-            if (v is Loaded.Ok) v else Loaded.Failed(code, e.message ?: "")
-        })
+        // (API diet A6, 0.0.8 b49 feedback 4–5: a list Spotify asked to wait for is asked again when the wait ends, a
+        // few times; what was shown stays meanwhile)
+        for (tries in 0 until 4) {
+            val r = withContext(Dispatchers.IO) { runCatching { load() } }
+            val e = r.exceptionOrNull()
+            if (e == null) { v = Loaded.Ok(r.getOrThrow(), true); break }
+            val api = e as? com.oneuibook.siren.next.spotify.ApiError
+            val code = api?.code ?: 0
+            val wait = maxOf(api?.waitMs ?: 0L, if (code == 429) spotify.browseWaitMs() else 0L)
+            if (v !is Loaded.Ok) v = Loaded.Failed(code, e.message ?: "", wait, api?.reason ?: "")
+            if (code != 429 || api?.reason == "budget") break
+            delay(maxOf(wait, 5_000L) + 500)
+        }
     }
     return v
+}
+
+/** What a failed list says: Spotify's wait in minutes (or seconds), its day's budget, or the plain "couldn't load". */
+fun failedText(ctx: android.content.Context, f: Loaded.Failed): String = when {
+    f.code == 429 && f.reason == "budget" -> ctx.getString(com.oneuibook.siren.next.R.string.load_budget)
+    f.code == 429 && f.waitMs >= 60_000 -> ctx.getString(com.oneuibook.siren.next.R.string.load_wait_min, ((f.waitMs + 59_999) / 60_000).toInt())
+    f.code == 429 -> ctx.getString(com.oneuibook.siren.next.R.string.load_wait_s, maxOf(1, ((f.waitMs + 999) / 1000).toInt()))
+    f.code == 403 && f.reason == "not_own_playlist" -> ctx.getString(com.oneuibook.siren.next.R.string.playlist_not_readable)
+    else -> ctx.getString(com.oneuibook.siren.next.R.string.load_failed)
 }

@@ -67,7 +67,7 @@ fun LibraryPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
             val got = rememberLoaded(m.spotify, "lib_saved" to refresh) { Items.of(m.spotify.page("/me/tracks?limit=20")) }
             when (got) {
                 Loaded.Loading -> Spinner(120)
-                is Loaded.Failed -> Caption(stringResource(R.string.load_failed))
+                is Loaded.Failed -> Caption(failedText(LocalContext.current, got))
                 is Loaded.Ok -> {
                     val l = got.value
                     LaunchedEffect(l) { m.liked.learn(l.map { it.id }) }

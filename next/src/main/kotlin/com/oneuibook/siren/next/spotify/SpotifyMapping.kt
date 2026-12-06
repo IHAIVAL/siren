@@ -49,6 +49,8 @@ object SpotifyMapping {
             album = album?.optString("name").orEmpty(),
             durationMs = o.optLong("duration_ms"),
             artUrl = image(album?.optJSONArray("images") ?: o.optJSONArray("images")),
+            albumId = album?.optString("id").orEmpty(),
+            artistId = artists?.optJSONObject(0)?.optString("id").orEmpty(),
         )
     }
 
@@ -72,7 +74,8 @@ object SpotifyMapping {
 
     fun fromSdk(s: SdkState, deviceId: String, deviceName: String): SpotifySnapshot = SpotifySnapshot(
         track = s.trackId.ifEmpty { null }?.let {
-            Track(TrackId.of(Source.SPOTIFY, it), s.name, s.artists.joinToString(", "), s.album, s.durationMs, s.image(ART_PX))
+            Track(TrackId.of(Source.SPOTIFY, it), s.name, s.artists.joinToString(", "), s.album, s.durationMs, s.image(ART_PX),
+                albumId = s.albumUri.substringAfter("spotify:album:", ""), artistId = s.artistUris.firstOrNull()?.substringAfter("spotify:artist:", "").orEmpty())
         },
         playing = !s.paused,
         positionMs = s.positionMs,

@@ -250,7 +250,8 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
     val got = rememberLoaded(m.spotify, s.key to (refresh to salt)) { s.load(salt) }
     val (title, items) = when (got) {
         is Loaded.Ok -> got.value
-        is Loaded.Failed -> return
+        // (API diet A6: a row Spotify asked to wait for keeps its place and fills when the wait ends; feedback 5)
+        is Loaded.Failed -> if (got.code == 429 && got.reason != "budget") null to null else return
         Loaded.Loading -> null to null
     }
     if (items != null && items.isEmpty()) return
