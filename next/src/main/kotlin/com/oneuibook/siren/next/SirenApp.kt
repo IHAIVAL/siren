@@ -161,6 +161,9 @@ class SirenApp : Application() {
             com.oneuibook.siren.next.spotify.SpotifyBrowse(api, java.io.File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
         )
         browse.local = library
+        // (PORT_PLAN P6: Spotify's web player reads the catalog first, and again while the developer API asks to wait)
+        com.oneuibook.siren.next.spotify.SpotifyOpen.init(this, prefs, ci)
+        browse.spotify.web = com.oneuibook.siren.next.spotify.SpotifyOpen
         // the source's own Korean lines are looked for in a Korean app only (old rule), and only when Settings > Lyrics
         // wants them; providers in the user's order, switched-off ones skipped
         val korean = java.util.Locale.getDefault().language == "ko"

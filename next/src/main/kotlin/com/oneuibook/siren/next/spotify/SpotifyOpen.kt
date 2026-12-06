@@ -1,0 +1,620 @@
+package com.oneuibook.siren.next.spotify
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.Dialog
+import android.content.Context
+import android.content.SharedPreferences
+import android.os.Build
+import android.os.Handler
+import android.util.TypedValue
+import android.widget.TextView
+import android.graphics.drawable.GradientDrawable
+import android.graphics.Color
+import android.net.Uri
+import android.view.Gravity
+import android.view.ViewGroup
+import android.view.Window
+import android.webkit.CookieManager
+import android.widget.FrameLayout
+import android.os.Looper
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Catalog answers from Spotify's own web player when the developer API asks the app to wait (user 2026-12-02, approved:
+ * "비공식 웹 API ... 공식이 막힐 때만 쓰는 예비"; alpha for friends, terms set aside by the user, like the Apple Music page).
+ *
+ * open.spotify.com runs in a hidden WebView and gets its own (anonymous) session as any visitor does. A CI probe showed
+ * that this session is refused at once on api.spotify.com/v1 (429 on every path), while the page reads its catalog
+ * through api-partner pathfinder (persisted GraphQL queries). So the page is asked to send the same kind of query it sends
+ * itself, with the headers it uses; the answer comes back through a bridge that takes only this session's nonce, and is
+ * turned into the developer API's shape ([SpotifyOpenMap]) so every screen reads it as before.
+ * Line kept (as with Apple Music): the page's tokens never leave the page; only catalog data (artists, albums, songs,
+ * search) is read; nothing is played or saved from it besides those answers in the usual cache.
+ *
+ * Signed in (user 2026-12-02 chose "웹 플레이어로 넓히기", after the daily quota proved to be the account's, not each
+ * developer app's): the user signs in to Spotify's own sign-in page once in [signIn]; the page then has the user's own
+ * session (its cookies, kept by the WebView like any browser's), and the user's library and playlists are read the same
+ * way while the developer API waits. Only reading: saving, following and playback stay with the developer API.
+ *
+ * Siren Next (PORT_PLAN P6): ported as it is from 0.20.0; the app hands it its context and settings once ([init]), and
+ * [SpotifyBrowse] asks it through [WebCatalog]. Off in the unit tests and the emulator checks' build (made-up Spotify).
+ */
+object SpotifyOpen : WebCatalog {
+    const val PREF = "spotify_open_fallback"
+    private const val HOME = "https://open.spotify.com/"
+    private const val QUERY = "https://api-partner.spotify.com/pathfinder/v2/query"
+    /** The page is let go after this long without a question (it holds a whole web app in memory). */
+    private const val IDLE_MS = 10 * 60 * 1000L
+
+    @Volatile private var web: WebView? = null
+    @Volatile private var ready = false
+    @Volatile private var broken: String? = null
+    @Volatile private var nonce = newNonce()
+    @Volatile private var lastUse = 0L
+    private val seq = AtomicInteger()
+    private val answers = ConcurrentHashMap<Int, CompletableFuture<Pair<Int, String>>>()
+    private val slots = Semaphore(2, true)
+    private val readyWait = ArrayList<CompletableFuture<Boolean>>()
+
+    /** Operation hashes the page used last (learned from its own queries), saved so a later start knows them. */
+    private val hashes = ConcurrentHashMap<String, String>()
+
+    /** The variables the page itself last sent with each query: what the app asks starts from them (see [merged]). */
+    private val templates = ConcurrentHashMap<String, String>()
+
+    /** Why the last answer could not be read (operation, error, the answer's keys without values): for the self test. */
+    @JvmStatic @Volatile var lastFailure: String? = null
+
+    private val MAIN = Handler(Looper.getMainLooper())
+    @Volatile private var appContext: Context? = null
+    @Volatile private var prefs: SharedPreferences? = null
+    /** Off: the unit tests (no web page to ask) and the emulator checks' build (its Spotify is made up, see ci/Ci.kt). */
+    @Volatile private var off = "robolectric" == Build.FINGERPRINT
+
+    /** Once, from the app: where the page runs and where the learned queries and the switch are kept. */
+    @JvmStatic fun init(c: Context, p: SharedPreferences, ci: Boolean) {
+        appContext = c.applicationContext
+        prefs = p
+        if (ci) off = true
+    }
+
+    @JvmStatic fun enabled(): Boolean {
+        val p = prefs ?: return false
+        return p.getBoolean(PREF, true)
+    }
+
+    /** Fallback can be tried for this request: a catalog GET (or, signed in, a library one), switched on, not in tests. */
+    override fun handles(path: String): Boolean {
+        if (!enabled() || off || appContext == null) return false
+        val plan = SpotifyOpenMap.plan(path) ?: return false
+        return !plan.signIn || signedIn()
+    }
+
+    /** Fallback is on and has not failed for good this run (screens that wait for Spotify's wait can go on instead). */
+    override fun usable(): Boolean =
+        enabled() && !off && broken == null && appContext != null && System.currentTimeMillis() >= failedUntil
+
+    /**
+     * The answer for a developer-API catalog [path], in that API's shape, or null (not a path it knows, the page did not
+     * come up, or the query failed). Blocks: call off the main thread only.
+     */
+    @JvmStatic fun get(path: String): JSONObject? = get(path, false)
+
+    override fun ask(path: String, quick: Boolean): JSONObject? = get(path, quick)
+
+    override fun radio(seedUri: String): String? = radioPlaylist(seedUri)
+
+    /**
+     * [quick] (the web player asked first, before the developer API; user 2026-12-02 "앨범커버 로딩이 안된다": screens
+     * waited on a page still starting or learning its queries): only when the page is already up and knows every query
+     * the path needs, otherwise null at once (the page is started for next time) and the caller asks the developer API.
+     */
+    @JvmStatic fun get(path: String, quick: Boolean): JSONObject? {
+        if (!handles(path) || Looper.myLooper() == Looper.getMainLooper()) return null
+        val plan = SpotifyOpenMap.plan(path) ?: return null
+        lastUse = System.currentTimeMillis()
+        if (quick) {
+            if (!ready || web == null) { warm(); return null }
+            if (plan.queries.any { hashFor(it.op) == null }) return null
+        } else if (!awaitReady(30_000)) return null
+        val parts = ArrayList<JSONObject>()
+        for (q in plan.queries) {
+            val raw = query(q.op, merged(q), if (quick) null else q.learnPath, quick)
+            if (raw == null) { lastFailure = q.op + ": no answer"; return null }
+            parts.add(raw)
+        }
+        val out = try { plan.build(parts) } catch (e: Exception) {
+            lastFailure = plan.queries.joinToString(",") { it.op } + ": " + e.javaClass.simpleName + " " + e.message + "\n" +
+                parts.joinToString("\n") { SpotifyOpenMap.skeleton(it, 6).take(1500) }
+            return null
+        }
+        // (a list whose rows came out without names would show as blank cards and be saved: not taken)
+        if (!SpotifyOpenMap.sane(out)) {
+            lastFailure = plan.queries.joinToString(",") { it.op } + ": rows without names\n" +
+                parts.joinToString("\n") { SpotifyOpenMap.skeleton(it, 7).take(1500) }
+            return null
+        }
+        return out
+    }
+
+    /** Starts the page in the background (for a later question), unless it is up, starting or failed lately. */
+    private fun warm() {
+        if (web != null || broken != null || System.currentTimeMillis() < failedUntil || !enabled()) return
+        MAIN.post { if (web == null) start() }
+    }
+
+    /**
+     * The variables for [q]: those the page itself last sent with this query (so a field Spotify adds is sent too), or the
+     * plan's defaults when the page has not run it yet, with the plan's own values over them.
+     */
+    private fun merged(q: SpotifyOpenMap.Q): JSONObject {
+        val t = (templates[q.op] ?: prefs?.getString("open_vars_" + q.op, null))?.let {
+            try { JSONObject(it) } catch (_: Exception) { null }
+        }
+        val out = t ?: q.defaults?.let { JSONObject(it.toString()) } ?: JSONObject()
+        val k = q.vars.keys()
+        while (k.hasNext()) { val n = k.next(); out.put(n, q.vars.get(n)) }
+        return out
+    }
+
+    // ------------------------------------------------------------------ queries
+
+    private fun hashFor(op: String): String? = hashes[op] ?: savedHash(op) ?: SpotifyOpenMap.DEFAULT_HASHES[op]
+
+    private fun query(op: String, vars: JSONObject, learnPath: String?, quick: Boolean = false): JSONObject? {
+        var learned = false
+        var restarted = quick
+        while (true) {
+            var hash = hashFor(op)
+            if (hash == null) {
+                if (learned || learnPath == null || !learn(op, learnPath)) return null
+                learned = true
+                hash = hashFor(op) ?: return null
+            }
+            val (code, text) = send(op, hash, vars) ?: return null
+            if (code == 401 || code == 403) {
+                // the page's session ran out: the page starts again and gets a new one
+                if (restarted) return null
+                restarted = true
+                restart()
+                if (!awaitReady(30_000)) return null
+                continue
+            }
+            if (code == 429) { coolUntil = System.currentTimeMillis() + 60_000; return null }
+            val o = try { JSONObject(text) } catch (e: Exception) { return null }
+            if (o.optJSONObject("data") == null) {
+                // an old hash (Spotify changed the query): the page goes where it asks this query itself, to learn the new one
+                if (!learned && learnPath != null && text.contains("PersistedQuery", true)) {
+                    learned = true
+                    hashes.remove(op)
+                    forgetHash(op)
+                    if (learn(op, learnPath)) continue
+                }
+                return null
+            }
+            return o
+        }
+    }
+
+    @Volatile private var coolUntil = 0L
+
+    // ------------------------------------------------------------------ radio (user 2026-12-02, "곡·아티스트 라디오" pick)
+
+    /** Spotify's own "radio" playlist maker, as the web player's "Go to song radio" asks it. Nothing else is asked there. */
+    private const val RADIO = "https://spclient.wg.spotify.com/inspiredby-mix/v2/seed_to_playlist/"
+    private val SEED = Regex("spotify:(track|artist|album|playlist):[A-Za-z0-9]{22}")
+
+    /** The URL asked for [seedUri]'s radio, or null for anything but a song, artist, album or playlist id. */
+    @JvmStatic fun radioUrl(seedUri: String?): String? =
+        if (seedUri != null && SEED.matches(seedUri)) "$RADIO$seedUri?response-format=json" else null
+
+    /**
+     * The id of the radio playlist Spotify makes for [seedUri] (a song or an artist), asked from inside the web player's
+     * page with its own session as the page itself does; null when the page cannot (not up, refused, no answer). Blocks:
+     * off the main thread only.
+     */
+    @JvmStatic fun radioPlaylist(seedUri: String?): String? {
+        val url = radioUrl(seedUri) ?: return null
+        if (!usable() || Looper.myLooper() == Looper.getMainLooper()) return null
+        lastUse = System.currentTimeMillis()
+        if (!awaitReady(30_000)) return null
+        val (code, text) = send { id ->
+            "window.__sirenG && window.__sirenG(" + id + "," + JSONObject.quote(nonce) + "," + JSONObject.quote(url) + ")"
+        } ?: return null
+        if (code != 200) { lastFailure = "radio: $code"; return null }
+        return SpotifyOpenMap.radioId(text) ?: run { lastFailure = "radio: no playlist in the answer"; null }
+    }
+
+    private fun send(op: String, hash: String, vars: JSONObject): Pair<Int, String>? {
+        val body = JSONObject().put("variables", vars).put("operationName", op)
+            .put("extensions", JSONObject().put("persistedQuery", JSONObject().put("version", 1).put("sha256Hash", hash)))
+        return send { id ->
+            "window.__sirenQ && window.__sirenQ(" + id + "," + JSONObject.quote(nonce) + "," +
+                JSONObject.quote(QUERY) + "," + JSONObject.quote(body.toString()) + ")"
+        }
+    }
+
+    /** Runs the page call [js] makes for an answer number, and waits for that answer (status, body). */
+    private fun send(call: (Int) -> String): Pair<Int, String>? {
+        if (System.currentTimeMillis() < coolUntil) return null
+        if (!slots.tryAcquire(20, TimeUnit.SECONDS)) return null
+        try {
+            val id = seq.incrementAndGet()
+            val f = CompletableFuture<Pair<Int, String>>()
+            answers[id] = f
+            val js = call(id)
+            MAIN.post {
+                val w = web
+                if (w == null) f.complete(Pair(0, "")) else w.evaluateJavascript(js, null)
+            }
+            return try { f.get(20, TimeUnit.SECONDS) } catch (e: Exception) { null } finally { answers.remove(id) }
+        } finally {
+            slots.release()
+        }
+    }
+
+    /**
+     * Sends the page to [path] (where it runs [op] itself) and waits until it has, so its hash is known: first inside the
+     * page (its own router, the session stays), then as a new page load.
+     */
+    private fun learn(op: String, path: String): Boolean {
+        val w = web ?: return false
+        val had = hashes[op]
+        fun waitFor(ms: Long): Boolean {
+            val until = System.currentTimeMillis() + ms
+            while (System.currentTimeMillis() < until) {
+                Thread.sleep(400)
+                val h = hashes[op]
+                if (h != null && h != had) return true
+            }
+            return false
+        }
+        MAIN.post { w.evaluateJavascript(go(path), null) }
+        if (waitFor(12_000)) return true
+        MAIN.post { if (web === w) w.loadUrl(HOME.trimEnd('/') + path) }
+        if (!waitFor(20_000)) return false
+        awaitReady(15_000)
+        return true
+    }
+
+    /** The page's own router to [path] (as a click on a link would). */
+    private fun go(path: String): String =
+        "try{history.pushState({},'',${JSONObject.quote(path)});window.dispatchEvent(new PopStateEvent('popstate',{state:{}}));}catch(e){}"
+
+    private fun savedHash(op: String): String? = prefs?.getString("open_hash_$op", null)?.also { hashes[op] = it }
+    private fun forgetHash(op: String) { prefs?.edit()?.remove("open_hash_$op")?.apply() }
+
+    // ------------------------------------------------------------------ signing in (the user's own account)
+
+    private const val SIGN_IN = "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+    @Volatile private var signedCache: Pair<Long, Boolean>? = null
+
+    /** The web player has the user's session (Spotify's own sign-in cookie for open.spotify.com is there). */
+    @JvmStatic fun signedIn(): Boolean {
+        val c = signedCache
+        val now = System.currentTimeMillis()
+        if (c != null && now - c.first < 5_000) return c.second
+        val v = try { CookieManager.getInstance().getCookie("https://open.spotify.com")?.contains("sp_dc=") == true } catch (_: Throwable) { false }
+        signedCache = Pair(now, v)
+        return v
+    }
+
+    /** Spotify's own sign-in pages only (accounts, challenge, open …): every other site is refused in the sign-in window. */
+    @JvmStatic fun allowedInSignIn(u: Uri?): Boolean {
+        if (u == null || !"https".equals(u.scheme, true)) return false
+        val h = u.host?.lowercase() ?: return false
+        return h == "spotify.com" || h.endsWith(".spotify.com")
+    }
+
+    private var signInDialog: Dialog? = null
+
+    /**
+     * Spotify's sign-in page, full screen; it closes itself once open.spotify.com has the session, and [done] runs. Nothing
+     * from the page is passed to the app (no bridge here): the session stays in the WebView's cookies.
+     */
+    @SuppressLint("SetJavaScriptEnabled")
+    @JvmStatic fun signIn(a: Activity, done: Runnable?) {
+        if (signInDialog != null) return
+        val w = try { WebView(a) } catch (e: Throwable) { return }
+        val d = Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val s = w.settings
+        s.allowFileAccess = false
+        s.allowContentAccess = false
+        @Suppress("DEPRECATION") run {
+            s.allowFileAccessFromFileURLs = false
+            s.allowUniversalAccessFromFileURLs = false
+            s.saveFormData = false
+        }
+        s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        s.javaScriptEnabled = true
+        s.domStorageEnabled = true
+        s.userAgentString = desktopUa(s.userAgentString)
+        CookieManager.getInstance().setAcceptCookie(true)
+        var finished = false
+        fun check(url: String?) {
+            if (finished) return
+            val host = try { Uri.parse(url ?: "").host } catch (_: Exception) { null }
+            signedCache = null
+            if ("open.spotify.com".equals(host, true) && signedIn()) {
+                finished = true
+                try { CookieManager.getInstance().flush() } catch (_: Throwable) {}
+                // the hidden page starts again on its next question, with the session
+                failedUntil = 0
+                stop()
+                try { d.dismiss() } catch (_: Exception) {}
+                done?.run()
+            }
+        }
+        w.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean =
+                req == null || !allowedInSignIn(req.url)
+            override fun onPageFinished(view: WebView, url: String?) { check(url) }
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) { check(url) }
+        }
+        val frame = FrameLayout(a)
+        frame.setBackgroundColor(Color.BLACK)
+        frame.addView(w, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // (0.20.0's close pill: 15 sp semibold white on a 200-alpha dark grey, 14 dp corners, bottom end)
+        fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, a.resources.displayMetrics).toInt()
+        val close = TextView(a)
+        close.text = a.getString(com.oneuibook.siren.next.R.string.close)
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        close.setTextColor(Color.WHITE)
+        close.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 600, false)
+        close.setPadding(dp(18f), dp(10f), dp(18f), dp(10f))
+        close.background = GradientDrawable().apply { setColor(Color.argb(200, 30, 30, 30)); cornerRadius = dp(14f).toFloat() }
+        close.setOnClickListener { d.dismiss() }
+        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
+        lp.setMargins(dp(16f), dp(16f), dp(16f), dp(28f))
+        frame.addView(close, lp)
+        d.setContentView(frame)
+        d.setOnDismissListener {
+            signInDialog = null
+            try { w.stopLoading(); w.destroy() } catch (_: Exception) {}
+            if (!finished) done?.run()
+        }
+        signInDialog = d
+        d.show()
+        w.loadUrl(SIGN_IN)
+    }
+
+    /** Signs the web player out: Spotify's cookies go (other sites' cookies, such as Apple Music's, stay). */
+    @JvmStatic fun signOut() {
+        try {
+            val cm = CookieManager.getInstance()
+            for (site in listOf("https://open.spotify.com", "https://accounts.spotify.com", "https://www.spotify.com")) {
+                val all = cm.getCookie(site) ?: continue
+                for (part in all.split(';')) {
+                    val name = part.substringBefore('=').trim()
+                    if (name.isEmpty()) continue
+                    cm.setCookie(site, "$name=; Max-Age=0; Path=/")
+                    cm.setCookie(site, "$name=; Max-Age=0; Path=/; Domain=.spotify.com")
+                }
+            }
+            cm.flush()
+        } catch (_: Throwable) {}
+        signedCache = null
+        MAIN.post { stop() }
+    }
+
+    /**
+     * A desktop Chrome user agent with the WebView's own Chrome version (old AppleMusic.desktopUa): the phone's own gets an
+     * "open the app" page with no session.
+     */
+    @JvmStatic fun desktopUa(def: String?): String {
+        val m = Regex("Chrome/(\\d+)").find(def ?: "")
+        val major = m?.groupValues?.get(1) ?: "140"
+        return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Safari/537.36"
+    }
+
+    // ------------------------------------------------------------------ the page
+
+    /** The page did not come up: asked again only after this (so screens do not wait half a minute each time). */
+    @Volatile private var failedUntil = 0L
+
+    private fun awaitReady(ms: Long): Boolean {
+        if (ready && web != null) return true
+        if (broken != null || System.currentTimeMillis() < failedUntil) return false
+        val f = CompletableFuture<Boolean>()
+        synchronized(readyWait) { readyWait.add(f) }
+        MAIN.post { if (web == null) start() else checkReady(0) }
+        val ok = try { f.get(ms, TimeUnit.MILLISECONDS) } catch (e: Exception) { false }
+        if (!ok) failedUntil = System.currentTimeMillis() + 5 * 60_000L
+        return ok
+    }
+
+    private fun settle(ok: Boolean) {
+        val l = synchronized(readyWait) { ArrayList(readyWait).also { readyWait.clear() } }
+        for (f in l) f.complete(ok)
+    }
+
+    /** open.spotify.com only, as the top page (its sign-in and every other site are refused). */
+    @JvmStatic fun shouldAllowNavigation(u: Uri?): Boolean =
+        u != null && "https".equals(u.scheme, true) && "open.spotify.com".equals(u.host, true)
+
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    private fun start() {
+        val c = appContext ?: run { settle(false); return }
+        val w = try { WebView(c) } catch (e: Throwable) { broken = "webview"; settle(false); return }
+        web = w
+        ready = false
+        nonce = newNonce()
+        val s = w.settings
+        s.allowFileAccess = false
+        s.allowContentAccess = false
+        @Suppress("DEPRECATION") run {
+            s.allowFileAccessFromFileURLs = false
+            s.allowUniversalAccessFromFileURLs = false
+            s.saveFormData = false
+        }
+        s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        s.javaScriptEnabled = true
+        s.domStorageEnabled = true
+        s.mediaPlaybackRequiresUserGesture = true
+        s.blockNetworkImage = true
+        // (the phone's own user agent gets an "open the app" page with no session: the desktop one, as in the probe)
+        s.userAgentString = desktopUa(s.userAgentString)
+        w.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean =
+                req == null || !shouldAllowNavigation(req.url)
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                view.evaluateJavascript(HOOK, null)
+            }
+            override fun onPageFinished(view: WebView, url: String?) {
+                view.evaluateJavascript(HOOK, null)
+            }
+        }
+        w.addJavascriptInterface(Bridge(), "SirenOpen")
+        w.loadUrl(HOME)
+        checkReady(0)
+        scheduleIdle()
+    }
+
+    /** Looks every half second for the page's session (its first own query carries it), up to 30 s. */
+    private fun checkReady(n: Int) {
+        val w = web ?: return
+        // (the session token is enough: on CI the page's queries answered the same without its client-token)
+        w.evaluateJavascript(HOOK + ";(window.__siren && window.__siren.auth) ? 'y' : 'n'") { v ->
+            if (web !== w) return@evaluateJavascript
+            if (v != null && v.contains("y")) { ready = true; settle(true); return@evaluateJavascript }
+            if (n >= 60) { settle(false); return@evaluateJavascript }
+            // (its first queries may have gone out before the watch was in: a search page makes it ask again)
+            if (n == 16) w.evaluateJavascript(go("/search"), null)
+            MAIN.postDelayed({ checkReady(n + 1) }, 500)
+        }
+    }
+
+    private fun restart() {
+        val f = CompletableFuture<Boolean>()
+        MAIN.post { stop(); f.complete(true) }
+        try { f.get(5, TimeUnit.SECONDS) } catch (_: Exception) {}
+    }
+
+    private fun scheduleIdle() {
+        MAIN.postDelayed({
+            if (web == null) return@postDelayed
+            if (System.currentTimeMillis() - lastUse > IDLE_MS && answers.isEmpty()) stop() else scheduleIdle()
+        }, 60_000)
+    }
+
+    private fun stop() {
+        val w = web ?: return
+        web = null
+        ready = false
+        nonce = newNonce()
+        try { w.stopLoading(); w.removeJavascriptInterface("SirenOpen"); w.destroy() } catch (_: Exception) {}
+        for (f in answers.values) f.complete(Pair(0, ""))
+    }
+
+    private fun newNonce(): String {
+        val b = ByteArray(16)
+        SecureRandom().nextBytes(b)
+        return android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING)
+    }
+
+    @JvmStatic fun verifyNonce(candidate: String?): Boolean =
+        candidate != null && MessageDigest.isEqual(nonce.toByteArray(Charsets.UTF_8), candidate.toByteArray(Charsets.UTF_8))
+
+    private class Bridge {
+        /** A query's answer (status, body). */
+        @JavascriptInterface fun answer(n: String?, id: Int, status: Int, body: String?) {
+            if (!verifyNonce(n)) return
+            answers[id]?.complete(Pair(status, body ?: ""))
+        }
+
+        /** The page ran a query itself: its operation name, hash and variables (no tokens pass here). */
+        @JavascriptInterface fun learned(n: String?, op: String?, hash: String?, vars: String?) {
+            if (!verifyNonce(n) || op.isNullOrEmpty() || !op.matches(Regex("[A-Za-z0-9_]{1,64}")) || hash == null ||
+                !hash.matches(Regex("[0-9a-f]{64}"))) return
+            if (vars != null && vars.length in 2..4000 && vars.startsWith("{") && templates[op] != vars) {
+                templates[op] = vars
+                prefs?.edit()?.putString("open_vars_$op", vars)?.apply()
+            }
+            if (hashes[op] == hash) return
+            hashes[op] = hash
+            prefs?.edit()?.putString("open_hash_$op", hash)?.apply()
+        }
+    }
+
+    /**
+     * Watches the page's own pathfinder requests for its session headers (kept in the page) and the hashes of its
+     * queries (told to the app), and adds the call the app uses to ask a query with those headers.
+     */
+    private val HOOK: String
+        get() = """
+(function(){
+  if (window.__siren) { window.__siren.n = ${JSONObject.quote(nonce)}; return; }
+  var S = window.__siren = { auth: null, ct: null, hdr: {}, n: ${JSONObject.quote(nonce)} };
+  function take(get, body) {
+    try {
+      var a = get('authorization'); if (a) S.auth = a;
+      var c = get('client-token'); if (c) S.ct = c;
+      ['app-platform', 'spotify-app-version', 'accept-language'].forEach(function (k) { var v = get(k); if (v) S.hdr[k] = v; });
+      if (typeof body === 'string' && body.indexOf('persistedQuery') >= 0) {
+        var j = JSON.parse(body);
+        if (j.operationName && j.extensions && j.extensions.persistedQuery && window.SirenOpen)
+          SirenOpen.learned(S.n, j.operationName, j.extensions.persistedQuery.sha256Hash, JSON.stringify(j.variables || {}));
+      }
+    } catch (e) {}
+  }
+  function getter(h) {
+    return function (k) {
+      if (!h) return null;
+      if (typeof h.get === 'function') return h.get(k);
+      for (var x in h) if (x.toLowerCase() === k) return h[x];
+      return null;
+    };
+  }
+  var of = window.fetch;
+  S.fetch = of;
+  window.fetch = function (i, init) {
+    try {
+      var url = typeof i === 'string' ? i : (i && i.url) || '';
+      if (url.indexOf('pathfinder') >= 0) {
+        take(getter((init && init.headers) || (i && i.headers)), init && init.body);
+        if (i && typeof i !== 'string' && i.clone && !(init && init.body)) {
+          i.clone().text().then(function (t) { take(function () { return null; }, t); }).catch(function () {});
+        }
+      }
+    } catch (e) {}
+    return of.apply(this, arguments);
+  };
+  var oo = XMLHttpRequest.prototype.open, sh = XMLHttpRequest.prototype.setRequestHeader, sd = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (m, u) { this.__sp = String(u).indexOf('pathfinder') >= 0; this.__h = {}; return oo.apply(this, arguments); };
+  XMLHttpRequest.prototype.setRequestHeader = function (k, v) { if (this.__sp) this.__h[String(k).toLowerCase()] = v; return sh.apply(this, arguments); };
+  XMLHttpRequest.prototype.send = function (b) { if (this.__sp) take(getter(this.__h), b); return sd.apply(this, arguments); };
+  window.__sirenQ = function (id, n, url, body) {
+    if (n !== S.n) return;
+    var h = { 'content-type': 'application/json;charset=UTF-8', 'accept': 'application/json', 'authorization': S.auth };
+    if (S.ct) h['client-token'] = S.ct;
+    for (var k in S.hdr) h[k] = S.hdr[k];
+    S.fetch.call(window, url, { method: 'POST', headers: h, body: body })
+      .then(function (r) { return r.text().then(function (t) { SirenOpen.answer(n, id, r.status, t); }); })
+      .catch(function (e) { SirenOpen.answer(n, id, 0, String(e)); });
+  };
+  window.__sirenG = function (id, n, url) {
+    if (n !== S.n || typeof url !== 'string' || url.indexOf('$RADIO') !== 0) return;
+    var h = { 'accept': 'application/json', 'authorization': S.auth };
+    if (S.ct) h['client-token'] = S.ct;
+    for (var k in S.hdr) h[k] = S.hdr[k];
+    S.fetch.call(window, url, { method: 'GET', headers: h })
+      .then(function (r) { return r.text().then(function (t) { SirenOpen.answer(n, id, r.status, t); }); })
+      .catch(function (e) { SirenOpen.answer(n, id, 0, String(e)); });
+  };
+})();
+""".trimIndent()
+}
