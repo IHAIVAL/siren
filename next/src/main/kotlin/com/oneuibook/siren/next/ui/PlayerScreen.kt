@@ -453,6 +453,7 @@ fun PlayerScreen(
                 }
                 else Queue(Modifier.at(lay.sheetPanel).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }, app, s.upNext,
                     s.context.name.ifEmpty { s.track?.album.orEmpty() }, s.context.uri, s.shuffle, s.repeat, actions, top = if (lay.sheetTravel > 1f) 4f else 0f,
+                    end = if (lay.sheetTravel > 1f) 24f else Layout.queueEnd(lay.sheetPanel, lay.more),
                     toLyrics = if (lay.wash > 0f) null else ({ motion.toggleLyrics() })) {
                     // (old leaveForPage, as the song info's)
                     motion.run(motion.sheet, 0f)
@@ -475,9 +476,9 @@ fun PlayerScreen(
                 Panel.INFO -> SongInfo(Modifier.at(lay.pane2.copy(t = Layout.infoTop(lay.pane.t + win.insets.top, lay.pane2, lay.more))).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 }, app, shown.track ?: s.track) {
                     motion.run(motion.sheet, 0f); motion.run(motion.expand, 0f)
                 }
-                Panel.QUEUE -> Queue(Modifier.at(lay.pane2).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 }, app, s.upNext,
+                Panel.QUEUE -> Queue(Modifier.at(lay.pane2.copy(t = Layout.queueTop(lay.more))).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 }, app, s.upNext,
                     s.context.name.ifEmpty { s.track?.album.orEmpty() }, s.context.uri, s.shuffle, s.repeat, actions, top = 0f,
-                    toLyrics = { motion.toggleLyrics() }) {
+                    end = Layout.queueEnd(lay.pane2, lay.more), toLyrics = { motion.toggleLyrics() }) {
                     motion.run(motion.sheet, 0f); motion.run(motion.expand, 0f)
                 }
                 null -> {}
@@ -654,13 +655,13 @@ private const val SHEET_R = 24f
 @Composable
 private fun Queue(
     m: Modifier, app: SirenApp, rows: List<com.oneuibook.siren.next.state.Track>, from: String, fromUri: String?, shuffle: Boolean,
-    repeat: com.oneuibook.siren.next.state.RepeatMode, actions: PlateauActions, top: Float, toLyrics: (() -> Unit)?, leave: () -> Unit,
+    repeat: com.oneuibook.siren.next.state.RepeatMode, actions: PlateauActions, top: Float, end: Float, toLyrics: (() -> Unit)?, leave: () -> Unit,
 ) {
     // (old placeQueue: 4dp over the list in the phone's sheet, none beside the cover)
     Column(m.verticalScroll(rememberScrollState()).padding(top = top.dp, bottom = 16.dp)) {
         // (old loadQueue: a row of wide capsules, shuffle, repeat and autoplay ∞, and beside the cover the way over to the
         // lyrics; diff item 30)
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = end.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val one = repeat == com.oneuibook.siren.next.state.RepeatMode.ONE
             var auto by remember { mutableStateOf(app.browse.prefs.getBoolean(AUTOPLAY, true)) }
             Toggle(Glyph.SHUFFLE, shuffle, Modifier.weight(1f)) { actions.shuffle() }
@@ -669,7 +670,7 @@ private fun Queue(
                 auto = !auto
                 app.browse.prefs.edit().putBoolean(AUTOPLAY, auto).apply()
             }
-            if (toLyrics != null) Toggle(Glyph.LYRICS, false, Modifier.weight(1f), onClick = toLyrics)
+            if (toLyrics != null) Toggle(Glyph.LYRICS, false, Modifier.weight(1f).ciMark("queue_lyrics").testTag(TAG_QUEUE_LYRICS), onClick = toLyrics)
         }
         // "계속 재생" with where it plays from, and at its right the way to that playlist / album (old goBtn; diff item 31)
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, top = 2.dp, end = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -797,6 +798,7 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
 internal const val TAG_PREVIEW = "lyrics_preview"
 internal const val TAG_PAGE = "lyrics_page"
 internal const val TAG_PANE2 = "pane2"
+internal const val TAG_QUEUE_LYRICS = "queue_lyrics"
 
 /** Old close by dragging down: past this share of the way, or flung down faster than this (dp/s; old 1400 px/s at ~2.6). */
 private const val CLOSE_SHARE = 0.16f

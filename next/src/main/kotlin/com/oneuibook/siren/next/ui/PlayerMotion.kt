@@ -38,7 +38,13 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** The finger let go at [velocity] (progress units a second): to the end it was flung to, else the nearer one. */
     fun release(a: Animatable<Float, *>, velocity: Float) = run(a, Settle.target(a.value, velocity))
 
-    fun toggleLyrics() { if (!pick(Panel.LYRICS)) runLyrics(if (lyrics.targetValue > 0.5f) 0f else 1f) }
+    fun toggleLyrics() {
+        if (pick(Panel.LYRICS)) return
+        // (b32, user "가사 안눌림": beside the cover the queue has the lyrics' place, so its lyrics button gives the place
+        // back, old setPanel(1): the lyrics are there under the queue as it goes)
+        if (onePane && sheet.targetValue > 0f) { scope.launch { lyrics.snapTo(1f) }; run(sheet, 0f); return }
+        runLyrics(if (lyrics.targetValue > 0.5f) 0f else 1f)
+    }
 
     /** The lyrics' run time for a whole way (old: 520 ms on the wide full window, 380 elsewhere); the screen sets it. */
     var lyricsMs = LyricsIn.MS

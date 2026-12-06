@@ -728,14 +728,7 @@ abstract class BehaviourRig {
             tap(st.l + 70f, st.cy)
             settle(900)
             check("I5", "두 칸: 재생 중 줄 누르면 옆에 대기열", motion.sheet.value >= 0.99f && !motion.info, "sheet=${motion.sheet.value} info=${motion.info}")
-            // Q4 (cloud compare 12-06, old panelRect: top + 30): the queue beside the cover starts 30dp under the status
-            // bar, its "계속 재생" line 91dp under it; Next had it 22dp higher, its buttons on ⋮'s row.
             val side = lay().form.kind != com.oneuibook.siren.next.layout.Classic.Form.V4
-            if (side) {
-                val cp = textAt(act.getString(com.oneuibook.siren.next.R.string.continue_playing))
-                check("Q4", "두 칸: 대기열이 상태 표시줄 30dp 아래에서 시작 (0.20.0과 같음)", cp != null && kotlin.math.abs(cp.second - (insetTop + 91f)) <= 4f,
-                    "continue=$cp top=$insetTop panel=${lay().sheetPanel}")
-            }
             tap(lay().strip.l + 70f, lay().strip.cy)
             settle(900)
             val shut = motion.sheet.value <= 0.01f
@@ -1172,6 +1165,29 @@ abstract class BehaviourRig {
         val row = textAt("Hype Boy")
         val go = textAt(str("go_current_playlist"))
         check("Q2", "대기열에 '현재 재생목록으로 이동'", go != null, "go=$go ${allTexts()}")
+        // Q4 / Q5 (b32, user "전체화면 스플릿뷰에서 다음에 재생 패널 열었을때 삼점메뉴랑 가사버튼 겹침, 정렬 안맞음, 가사
+        // 안눌림"): beside the cover the queue's capsules sit on ⋮'s row and end left of ⋮, and the lyrics capsule gives the
+        // place to the lyrics. (Q4 was "30dp under the status bar, as 0.20.0", cloud compare 12-06: changed on the user's
+        // word; Next's full window had the row 4dp under the status bar, its last capsule under ⋮, which took the tap.)
+        if (lay().sheetTravel <= 1f) {
+            val cap = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_QUEUE_LYRICS }?.boundsInRoot
+            val more = lay().more
+            val pane = lay().sheetPanel
+            val over = more.l < pane.r && more.r > pane.l
+            check("Q4", "두 칸: 대기열 버튼 줄이 ⋮ 줄에 있고 ⋮ 왼쪽에서 끝남", cap != null && kotlin.math.abs(cap.center.y / d - more.cy) <= 2f &&
+                (!over || cap.right / d <= more.l - 2f), "capsule=${cap?.let { "${it.left / d},${it.top / d},${it.right / d},${it.bottom / d}" }} more=$more pane=$pane")
+            if (cap != null) {
+                tap(cap.center.x / d, cap.center.y / d)
+                settle(900)
+                val swapped = motion.sheet.value <= 0.01f && motion.lyrics.value >= 0.99f
+                check("Q5", "두 칸: 대기열의 가사 버튼을 누르면 가사가 열림", swapped || motion.second == Panel.LYRICS,
+                    "sheet=${motion.sheet.value} lyrics=${motion.lyrics.value} second=${motion.second}")
+                motion.dropSecond()
+                at(1f, if (kind().split) 1f else 0f)
+                motion.openQueue()
+                settle(900)
+            }
+        }
         if (row == null) check("Q1", "대기열 곡 보임", false, allTexts())
         else {
             f.sent.clear()

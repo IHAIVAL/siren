@@ -180,6 +180,16 @@ object Layout {
     const val TABLET_PANE_IN = 16f
     /** The queue beside the cover starts this far under the status bar (old panelRect.top). */
     const val LIST_TOP = 30f
+    /** The queue's row of capsules (shuffle, repeat, ∞, lyrics): its height. */
+    const val QUEUE_ROW_H = 36f
+    /**
+     * Where the queue beside the cover starts (b32, user "다음에 재생 패널 열었을때 삼점메뉴랑 가사버튼 겹침, 정렬 안맞음,
+     * 가사 안눌림"): its row of capsules centred on ⋮'s row, as the lyrics' own buttons are, so the two swap in place.
+     * (0.20.0 has the row 30dp under the status bar, under ⋮; Next's full window had it 4dp under, half behind ⋮.)
+     */
+    fun queueTop(more: Box): Float = more.cy - QUEUE_ROW_H / 2f
+    /** The capsules' end inset in [pane]: 24dp, and 4dp short of ⋮ where ⋮ sits over that pane, so ⋮ never takes their taps. */
+    fun queueEnd(pane: Box, more: Box): Float = if (more.l < pane.r && more.r > pane.l) maxOf(24f, pane.r - more.l + 4f) else 24f
 
     /**
      * Old infoPaneTop: the song info beside the cover starts 8dp under the status bar, and under ⋮ where ⋮ sits over its
@@ -515,8 +525,8 @@ object Layout {
             lyricsAnchor = (anchorY - text.t).coerceIn(0f, text.h),
             chips = chipsTop, chipsAlpha = fadeIn(p.lyrics) * (1f - p.sheet),
             mini = Box(panel.l + PANEL_IN, top + FLOAT, panel.r - PANEL_IN, top + FLOAT + m.mini),
-            // (old panelRect for the queue beside the cover: 30dp under the status bar, its buttons under ⋮'s row)
-            sheetPanel = Box(panel.l, top + if (r.form == Classic.Form.V4) 4f else LIST_TOP, panel.r, panel.b), queueAlpha = p.sheet, raise = 0f,
+            // (the queue beside the cover: its buttons on ⋮'s row, see queueTop)
+            sheetPanel = Box(panel.l, queueTop(r.more), panel.r, panel.b), queueAlpha = p.sheet, raise = 0f,
             strip = lerp(r.strip, strip, l), stripAlpha = 1f, stripWide = 1f,
             more = r.more, moreAlpha = 1f,
             stage = stage, stageMelt = melt,
