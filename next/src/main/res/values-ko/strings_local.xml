@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- On-device music (local/): the old app's texts. -->
+<resources>
+    <string name="unknown_artist">알 수 없는 아티스트</string>
+    <string name="local_permission">휴대폰에 저장된 음악을 재생하려면 음악 파일 접근 권한이 필요해요.</string>
+    <string name="allow">권한 허용</string>
+    <string name="local_empty">기기에서 음악 파일을 찾지 못했어요.</string>
+    <string name="recently_added">최근 추가</string>
+    <string name="all_songs">모든 노래</string>
+    <string name="disc_n">디스크 %1$d</string>
+    <string name="disc_other">기타</string>
+    <string name="sort_track">트랙 번호</string>
+    <string name="sort_title">제목</string>
+    <string name="sort_added">최근 추가</string>
+    <string name="sort_artist">아티스트</string>
+    <string name="sort_duration">길이</string>
+    <string name="playback_failed">재생을 시작하지 못했어요</string>
+    <string name="greet_morning">좋은 아침이에요</string>
+    <string name="greet_afternoon">좋은 오후예요</string>
+    <string name="greet_evening">좋은 저녁이에요</string>
+    <string name="cover_set">커버 변경</string>
+    <string name="cover_reset">원래 커버</string>
+    <string name="exp_fresh_tracks">지금 추천하는 트랙</string>
+    <string name="exp_discover_albums">추천 앨범</string>
+</resources>

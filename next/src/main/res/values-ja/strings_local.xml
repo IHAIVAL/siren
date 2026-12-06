@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- On-device music (local/): the old app's texts. -->
+<resources>
+    <string name="unknown_artist">不明なアーティスト</string>
+    <string name="local_permission">スマートフォンに保存された音楽を再生するには、音楽ファイルへのアクセス許可が必要です。</string>
+    <string name="allow">許可する</string>
+    <string name="local_empty">デバイスに音楽ファイルが見つかりませんでした。</string>
+    <string name="recently_added">最近追加した項目</string>
+    <string name="all_songs">すべての曲</string>
+    <string name="disc_n">ディスク %1$d</string>
+    <string name="disc_other">その他</string>
+    <string name="sort_track">トラック番号</string>
+    <string name="sort_title">タイトル</string>
+    <string name="sort_added">最近追加</string>
+    <string name="sort_artist">アーティスト</string>
+    <string name="sort_duration">長さ</string>
+    <string name="playback_failed">再生を開始できませんでした</string>
+    <string name="greet_morning">おはようございます</string>
+    <string name="greet_afternoon">こんにちは</string>
+    <string name="greet_evening">こんばんは</string>
+    <string name="cover_set">カバーを変更</string>
+    <string name="cover_reset">元のカバー</string>
+    <string name="exp_fresh_tracks">おすすめのトラック</string>
+    <string name="exp_discover_albums">好みのアルバム</string>
+</resources>

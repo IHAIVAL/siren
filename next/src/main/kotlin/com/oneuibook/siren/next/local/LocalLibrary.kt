@@ -1,0 +1,288 @@
+package com.oneuibook.siren.next.local
+
+import android.Manifest
+import android.content.ContentUris
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.database.Cursor
+import android.os.Build
+import android.provider.MediaStore
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.text.Collator
+import java.util.Locale
+import java.util.concurrent.Executor
+
+/**
+ * A song file on the device, as MediaStore lists it (old Player.Track of LocalMusic). [id] is MediaStore's number;
+ * [albumKey] groups it ("lalbum:<album id>", or one key for every disc of a merged album); [art] the picture key of
+ * its album ([LocalArt]).
+ */
+data class LocalSong(
+    val id: Long, val uri: String, val title: String, val artist: String, val album: String, val albumId: Long,
+    val durationMs: Long, val added: Long, val disc: Int, val trackNo: Int,
+    val albumKey: String, val albumGroup: String? = null, val art: String = "",
+) {
+    val trackId: TrackId get() = TrackId("local:$id")
+    val artistKey: String get() = ARTIST_PREFIX + artist
+
+    /** The player's track for it. */
+    fun track(): Track = Track(trackId, title, artist, albumGroup ?: album, durationMs, art.ifEmpty { null })
+
+    companion object {
+        const val ARTIST_PREFIX = "lartist:"
+    }
+}
+
+/**
+ * On-device music (old LocalMusic's library half): one MediaStore query on a background thread, no per-file work. The
+ * songs come newest first; albums and artists are groups of them.
+ */
+class LocalLibrary(
+    private val app: Context,
+    private val io: Executor,
+    private val prefs: SharedPreferences,
+    /** The songs' rows (tests give their own). */
+    private val rows: () -> Cursor? = {
+        app.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, COLUMNS, MediaStore.Audio.Media.IS_MUSIC + "!=0", null,
+            MediaStore.Audio.Media.DATE_ADDED + " DESC")
+    },
+    private val permitted: () -> Boolean = { app.checkSelfPermission(permission()) == PackageManager.PERMISSION_GRANTED },
+) {
+    /** [permitted]: the files may be read; [loaded]: they were read ([songs] may still be empty). */
+    data class State(val permitted: Boolean = false, val loaded: Boolean = false, val songs: List<LocalSong> = emptyList())
+
+    private val flow = MutableStateFlow(State(permitted = runCatching { permitted() }.getOrDefault(false)))
+    val state: StateFlow<State> = flow
+    val songs: List<LocalSong> get() = flow.value.songs
+
+    private var loading = false
+    private val afterLoad = ArrayList<() -> Unit>()
+
+    fun hasPermission(): Boolean = runCatching { permitted() }.getOrDefault(false)
+
+    /** Multi-disc albums as one (old pref merge_discs, on unless switched off). */
+    fun mergeDiscs(): Boolean = prefs.getBoolean("merge_discs", true)
+
+    /**
+     * Reads the library; calls made while a read is running wait for it instead of starting another. [done] runs on the
+     * reading thread once the songs are there (at once without the permission).
+     */
+    fun load(done: (() -> Unit)? = null) {
+        if (!hasPermission()) { flow.value = flow.value.copy(permitted = false); done?.invoke(); return }
+        synchronized(afterLoad) {
+            if (done != null) afterLoad += done
+            if (loading) return
+            loading = true
+        }
+        flow.value = flow.value.copy(permitted = true)
+        io.execute {
+            val unknown = runCatching { app.getString(R.string.unknown_artist) }.getOrDefault("?")
+            val l = runCatching { rows()?.use { read(it, unknown, mergeDiscs()) } }.getOrNull() ?: emptyList()
+            flow.value = State(permitted = true, loaded = true, songs = withArt(l) { coverKey(it) })
+            val cbs = synchronized(afterLoad) { loading = false; ArrayList(afterLoad).also { afterLoad.clear() } }
+            cbs.forEach { runCatching { it() } }
+        }
+    }
+
+    /** Reads the library again (the disc-merge setting changed, the permission was given). */
+    fun reload(done: (() -> Unit)? = null) {
+        flow.value = flow.value.copy(loaded = false)
+        load(done)
+    }
+
+    /** Where the user's own cover for an album is kept (old coverFile), as an art key when it is there. */
+    private fun coverKey(albumKey: String): String? {
+        val f = LocalArt.coverFile(app.filesDir, albumKey)
+        return if (f.exists()) "file://" + f.absolutePath + "?v=" + f.lastModified() else null
+    }
+
+    /** Called with (album key, its picture key now) when an album's cover changes; not on the main thread. */
+    var onArt: ((String, String) -> Unit)? = null
+
+    fun hasCover(albumKey: String): Boolean = LocalArt.coverFile(app.filesDir, albumKey).exists()
+
+    /**
+     * [image], a picture the user picked, as the cover of the whole album: every song of it, the player and the
+     * notification (old setCover: read at about 1200 a side at most, its centre square, JPEG 92).
+     */
+    fun setCover(albumKey: String, image: android.net.Uri, done: (Boolean) -> Unit = {}) = io.execute {
+        val ok = runCatching {
+            val out = LocalArt.coverFile(app.filesDir, albumKey)
+            out.parentFile?.mkdirs()
+            val b = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(app.contentResolver, image)) { dec, info, _ ->
+                val max = maxOf(info.size.width, info.size.height)
+                if (max > 1200) dec.setTargetSampleSize(maxOf(1, max / 1200))
+                dec.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+            val side = minOf(b.width, b.height)
+            val sq = android.graphics.Bitmap.createBitmap(b, (b.width - side) / 2, (b.height - side) / 2, side, side)
+            java.io.FileOutputStream(out).use { sq.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+            true
+        }.getOrDefault(false)
+        if (ok) refreshArt(albumKey)
+        done(ok)
+    }
+
+    /** Back to the album's own picture. */
+    fun clearCover(albumKey: String) = io.execute {
+        runCatching { LocalArt.coverFile(app.filesDir, albumKey).delete() }
+        refreshArt(albumKey)
+    }
+
+    /** Every song of the album takes its picture key again (old refreshArt: no reading of the files again). */
+    private fun refreshArt(albumKey: String) {
+        val l = withArt(songs) { coverKey(it) }
+        flow.value = flow.value.copy(songs = l)
+        l.firstOrNull { it.albumKey == albumKey }?.let { onArt?.invoke(albumKey, it.art) }
+    }
+
+    /** Songs by album ([LocalSong.albumKey]) or by artist ([LocalSong.artistKey]), newest first as the songs are. */
+    fun group(byAlbum: Boolean): Map<String, List<LocalSong>> = group(songs, byAlbum)
+
+    fun tracksFor(key: String): List<LocalSong> = songs.filter { it.albumKey == key || it.artistKey == key }
+
+    fun byId(): Map<String, LocalSong> = songs.associateBy { it.trackId.value }
+
+    companion object {
+        val COLUMNS = arrayOf(
+            MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.ALBUM_ID, MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.DATE_ADDED, MediaStore.Audio.Media.TRACK,
+            MediaStore.Audio.Media.ALBUM_ARTIST,
+        )
+
+        fun permission(): String = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+        /** The rows of [COLUMNS] as songs, without their pictures yet. */
+        fun read(cur: Cursor, unknownArtist: String, merge: Boolean): List<LocalSong> {
+            val l = ArrayList<LocalSong>()
+            while (cur.moveToNext()) {
+                val id = cur.getLong(0)
+                val ar = cur.getString(2)
+                val album = cur.getString(3) ?: ""
+                val albumId = cur.getLong(4)
+                val tr = if (cur.isNull(7)) 0 else cur.getInt(7)
+                // (MediaStore packs disc × 1000 + track)
+                val key = keyAlbum(album, albumId, if (tr >= 1000) tr / 1000 else 0, if (cur.isNull(8)) null else cur.getString(8), merge)
+                l += LocalSong(
+                    id = id, uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString(),
+                    title = cur.getString(1) ?: "?", artist = if (ar == null || ar == "<unknown>") unknownArtist else ar,
+                    album = album, albumId = albumId, durationMs = cur.getLong(5), added = cur.getLong(6),
+                    disc = key.disc, trackNo = tr % 1000, albumKey = key.key, albumGroup = key.group,
+                )
+            }
+            return l
+        }
+
+        /**
+         * Trailing disc marker: "Disc 2", "Disk2", "CD 1", "디스크 2", "Disc II", optionally in () [] or after a dash /
+         * colon. Group 1 = the album name without it, group 2 = the number (digits or I–X). (old LocalMusic.DISC)
+         */
+        val DISC = Regex(
+            "^(.*?)[\\s\\-–—:_,]*[\\(\\[]?\\s*(?:disc|disk|cd|디스크)\\s*[\\.#]?\\s*(\\d{1,2}|[ivx]{1,4})\\s*[\\)\\]]?\\s*$", RegexOption.IGNORE_CASE)
+
+        /** (base name, disc number) if the album name ends in a disc marker, else null. */
+        fun splitDisc(album: String?): Pair<String, Int>? {
+            val m = DISC.matchEntire((album ?: return null).trim()) ?: return null
+            val base = m.groupValues[1].trim()
+            if (base.isEmpty()) return null
+            val n = m.groupValues[2]
+            val disc = if (n.all { it.isDigit() }) n.toInt() else roman(n.uppercase(Locale.ROOT))
+            return if (disc <= 0) null else base to disc
+        }
+
+        fun roman(s: String): Int {
+            var total = 0
+            var prev = 0
+            for (ch in s.reversed()) {
+                val v = when (ch) { 'I' -> 1; 'V' -> 5; 'X' -> 10; else -> 0 }
+                if (v < prev) total -= v else { total += v; prev = v }
+            }
+            return total
+        }
+
+        class AlbumKey(val key: String, val group: String?, val disc: Int)
+
+        /**
+         * Album key used for grouping. Plain albums: "lalbum:<MediaStore id>". Disc albums (merging on): one key for the
+         * base name + album artist, so every disc lands in the same album; the disc number fills in if the tags lack it.
+         */
+        fun keyAlbum(album: String, albumId: Long, disc: Int, albumArtist: String?, merge: Boolean): AlbumKey {
+            val d = (if (merge) splitDisc(album) else null) ?: return AlbumKey("lalbum:$albumId", null, disc)
+            val who = if (albumArtist.isNullOrEmpty() || albumArtist == "<unknown>") "" else albumArtist
+            return AlbumKey("lalbumx:" + d.first.lowercase(Locale.ROOT) + "\u0001" + who.lowercase(Locale.ROOT), d.first, if (disc == 0) d.second else disc)
+        }
+
+        /** Where a song stands in its album: first disc, first track first; songs without a number last. */
+        fun order(t: LocalSong): Long = t.disc * 10000L + (if (t.trackNo == 0) 9999 else t.trackNo)
+
+        /**
+         * Every song with its album's picture key: the user's cover ([cover], by album key) if set, else the MediaStore
+         * thumbnail of the album's representative song (first disc, first track): one key, decoded once, shared by every
+         * song of the album, all discs included.
+         */
+        fun withArt(l: List<LocalSong>, cover: (String) -> String? = { null }): List<LocalSong> {
+            val reps = HashMap<String, LocalSong>()
+            for (t in l) { val r = reps[t.albumKey]; if (r == null || order(t) < order(r)) reps[t.albumKey] = t }
+            val keys = HashMap<String, String>()
+            return l.map { t ->
+                t.copy(art = keys.getOrPut(t.albumKey) {
+                    val r = reps[t.albumKey] ?: t
+                    cover(t.albumKey) ?: (ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, r.albumId).toString() + "#song=" + r.uri)
+                })
+            }
+        }
+
+        fun group(songs: List<LocalSong>, byAlbum: Boolean): Map<String, List<LocalSong>> {
+            val m = LinkedHashMap<String, MutableList<LocalSong>>()
+            for (t in songs) m.getOrPut(if (byAlbum) t.albumKey else t.artistKey) { ArrayList() } += t
+            return m
+        }
+
+        const val TYPE_TRACK = "ltrack"
+        const val TYPE_ALBUM = "lalbum"
+        const val TYPE_ARTIST = "lartist"
+
+        fun isLocal(it: BrowseItem): Boolean = it.type == TYPE_TRACK || it.type == TYPE_ALBUM || it.type == TYPE_ARTIST
+        fun isAlbumKey(key: String): Boolean = key.startsWith("lalbum")
+
+        fun item(t: LocalSong): BrowseItem = BrowseItem(TYPE_TRACK, t.trackId.value, t.uri, t.title, t.artist, t.art.ifEmpty { null },
+            durationMs = t.durationMs, albumUri = t.albumKey, albumName = t.albumGroup ?: t.album, trackNumber = t.trackNo,
+            artistUri = t.artistKey, artistName = t.artist)
+
+        fun groupItem(key: String, l: List<LocalSong>, album: Boolean): BrowseItem {
+            val f = l.first()
+            return BrowseItem(if (album) TYPE_ALBUM else TYPE_ARTIST, key, key,
+                if (album) (f.albumGroup ?: f.album.ifEmpty { f.title }) else f.artist, if (album) f.artist else "", f.art.ifEmpty { null },
+                bigImage = f.art.ifEmpty { null }, count = l.size)
+        }
+
+        /** Songs whose title, artist or album has [q] in it (old localSearch). */
+        fun search(songs: List<LocalSong>, q: String): List<LocalSong> {
+            val s = q.lowercase(Locale.ROOT)
+            return songs.filter { it.title.lowercase(Locale.ROOT).contains(s) || it.artist.lowercase(Locale.ROOT).contains(s) || it.album.lowercase(Locale.ROOT).contains(s) }
+        }
+
+        /** The sorts of a list page: an album's "track" (its default), else "added" first (old LocalListPage.sorted). */
+        fun sorted(l: List<LocalSong>, sort: String, col: Comparator<in String> = Collator.getInstance()): List<LocalSong> = when (sort) {
+            "track" -> l.sortedWith { a, b ->
+                if (a.disc != b.disc) a.disc.compareTo(b.disc)
+                else {
+                    // (songs without a number go after the numbered ones, by title)
+                    val ta = if (a.trackNo == 0) Int.MAX_VALUE else a.trackNo
+                    val tb = if (b.trackNo == 0) Int.MAX_VALUE else b.trackNo
+                    if (ta != tb) ta.compareTo(tb) else col.compare(a.title, b.title)
+                }
+            }
+            "title" -> l.sortedWith { a, b -> col.compare(a.title, b.title) }
+            "artist" -> l.sortedWith { a, b -> col.compare(a.artist, b.artist) }
+            "duration" -> l.sortedBy { it.durationMs }
+            else -> l.sortedByDescending { it.added }
+        }
+    }
+}
