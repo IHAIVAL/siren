@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -87,6 +88,18 @@ data class Win(val w: Float, val h: Float) {
 
 /** The app's window as the shell measured it (null outside the app: the platform's container size is used). */
 val LocalWin = androidx.compose.runtime.staticCompositionLocalOf<Win?> { null }
+
+/**
+ * The pages making room for the player that opens beside them (the split): they keep the whole window until it is
+ * there (b32 item 2), and on the way what would jump at that moment goes to its place with the player, [k] 0 … 1 (the
+ * finger's own way when the bar is pulled up), toward the page [toW] dp wide (b42, user "최근재생이 움직이는 애니메이션이
+ * 하단바 올라오고 나서 움직이는데 하단바 움직임에 맞춰서" / "계정 프로필 순간이동" / "배경색도 자연스러운 이동").
+ */
+class SplitMove(val k: () -> Float, val toW: Float) {
+    /** A length that is [full] in a page [pageW] wide and [to] beside the player, now. Nothing moves in a page already that narrow. */
+    fun at(pageW: Float, full: Float, to: Float): Float = if (pageW <= toW + 1f) full else full + (to - full) * k().coerceIn(0f, 1f)
+}
+val LocalSplitMove = androidx.compose.runtime.staticCompositionLocalOf<SplitMove?> { null }
 
 @Composable
 fun rememberWin(): Win {
@@ -216,23 +229,32 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
         val gap = 10f
         val per = max(1, ((avail + gap) / (369f - PAGE_MARGIN * 2 + gap)).toInt())
         val colW = (avail - (per - 1) * gap) / per
-        val pages = max(1, (cols.size + per - 1) / per)
+        // (b42, user "어차피 위에 스크롤 창 있으니 다음/지난 창 안보이게": a page is what fits, and the pages stand a page
+        // margin apart, so at rest the next and the last one are just off the screen; they stood 10dp apart and showed
+        // 10dp of themselves at both edges)
+        val sheets = cols.chunked(per)
+        val pages = max(1, sheets.size)
         val state = rememberLazyListState()
         val pos by remember { derivedStateOf {
             val first = state.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@derivedStateOf 0f
-            (first.index + (-first.offset).toFloat() / max(1, first.size)) / per
+            first.index + (-first.offset).toFloat() / max(1, first.size)
         } }
         Column {
             if (pages > 1) PageDots(pages, pos, look)
-            LazyRow(state = state, contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(gap.dp),
-                flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start)) {
-                itemsIndexed(cols) { ci, col ->
-                    val shape = RoundedCornerShape(22.dp)
-                    Column(Modifier.width(colW.dp).background(look.card, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
-                        .padding(vertical = 4.dp)) {
-                        col.forEachIndexed { r, it ->
-                            if (r > 0) RowSeparator()
-                            TrackRow(it, liked(it), { play(ci * 3 + r) })
+            LazyRow(state = state, contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(PAGE_MARGIN.dp),
+                flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start), modifier = Modifier.testTag(TAG_TRACK_PAGES)) {
+                itemsIndexed(sheets) { si, sheet ->
+                    Row(Modifier.width(avail.dp), horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
+                        sheet.forEachIndexed { k, col ->
+                            val ci = si * per + k
+                            val shape = RoundedCornerShape(22.dp)
+                            Column(Modifier.width(colW.dp).background(look.card, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
+                                .padding(vertical = 4.dp)) {
+                                col.forEachIndexed { r, it ->
+                                    if (r > 0) RowSeparator()
+                                    TrackRow(it, liked(it), { play(ci * 3 + r) })
+                                }
+                            }
                         }
                     }
                 }
@@ -240,6 +262,8 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
         }
     }
 }
+
+internal const val TAG_TRACK_PAGES = "track_pages"
 
 @Composable
 private fun PageDots(count: Int, pos: Float, look: Look) {

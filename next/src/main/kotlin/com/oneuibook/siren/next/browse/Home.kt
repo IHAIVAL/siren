@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.browse
 
 import androidx.compose.ui.platform.testTag
-import androidx.compose.animation.animateBounds
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -260,7 +259,6 @@ private fun ApiRail(m: BrowseModel, a: BrowseActions, number: Int, title: String
 }
 
 /** Recently played places in a grid of small tiles: two across a phone page, four on a wide one (user 12-01). */
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
     val ctx = LocalContext.current
@@ -276,22 +274,32 @@ private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PAGE_MARGIN.dp)) {
             val g = RecentTiles.grid(maxWidth.value, win.w)
             val h = win.recentTileDp
-            // (b32 item 2, user 12-06: the tiles were resized on every frame of the player's way up. The page now changes
-            // its width once, the tiles are one flow that goes from four across to two, and each glides to its new place:
-            // old glideTilesFrom, 400 ms on the spatial curve)
-            androidx.compose.ui.layout.LookaheadScope {
-                androidx.compose.ui.layout.Layout({
-                    tiles.forEach { t ->
-                        androidx.compose.runtime.key(t.uri.ifEmpty { t.type + t.id }) {
-                            RecentTile(t, h.dp, Modifier.animateBounds(this@LookaheadScope, boundsTransform = RecentTiles.GLIDE).testTag(TAG_RECENT)) { m.openItem(t, null) }
-                        }
+            // (b32 item 2, user 12-06: the tiles were resized on every frame of the player's way up; the page now changes
+            // its width once the player is there. b42, user "최근재생이 움직이는 애니메이션이 하단바 올라오고 나서 움직이는데
+            // 하단바 움직임에 맞춰서 움직이게": on the way the tiles go from four across to the narrower page's two with
+            // the player, the finger's own way, and the rows under them with the grid's height; when the page narrows
+            // they are where it has them. They had glided there afterwards, 400 ms, the rows under them jumping.)
+            val move = LocalSplitMove.current
+            val to = move?.takeIf { maxWidth.value > it.toW - PAGE_MARGIN * 2 + 1f }?.let { RecentTiles.grid(it.toW - PAGE_MARGIN * 2, win.w) }
+            androidx.compose.ui.layout.Layout({
+                tiles.forEach { t ->
+                    androidx.compose.runtime.key(t.uri.ifEmpty { t.type + t.id }) {
+                        RecentTile(t, h.dp, Modifier.testTag(TAG_RECENT)) { m.openItem(t, null) }
                     }
-                }) { ms, c ->
-                    val tw = g.tile.dp.roundToPx(); val th = h.dp.roundToPx(); val gapY = RecentTiles.GAP.dp.roundToPx()
-                    val ps = ms.map { it.measure(androidx.compose.ui.unit.Constraints.fixed(tw, th)) }
-                    val rows = (ps.size + g.cols - 1) / g.cols
-                    layout(c.maxWidth, rows * th + (rows - 1).coerceAtLeast(0) * gapY) {
-                        ps.forEachIndexed { i, p -> p.place(((i % g.cols) * (g.tile + g.gap)).dp.roundToPx(), (i / g.cols) * (th + gapY)) }
+                }
+            }) { ms, c ->
+                val k = if (to != null && move != null) move.k().coerceIn(0f, 1f) else 0f
+                val th = h.dp.roundToPx(); val gapY = RecentTiles.GAP.dp.roundToPx()
+                val tw = RecentTiles.lerp(g.tile, to?.tile ?: g.tile, k).dp.roundToPx()
+                val ps = ms.map { it.measure(androidx.compose.ui.unit.Constraints.fixed(tw, th)) }
+                fun rows(cols: Int) = (ps.size + cols - 1) / cols
+                fun height(cols: Int) = rows(cols) * th + (rows(cols) - 1).coerceAtLeast(0) * gapY
+                val hNow = RecentTiles.lerp(height(g.cols).toFloat(), height(to?.cols ?: g.cols).toFloat(), k)
+                layout(c.maxWidth, hNow.toInt()) {
+                    ps.forEachIndexed { i, p ->
+                        val (x0, y0) = RecentTiles.spot(g, i, th.toFloat(), gapY.toFloat())
+                        val (x1, y1) = RecentTiles.spot(to ?: g, i, th.toFloat(), gapY.toFloat())
+                        p.place(RecentTiles.lerp(x0.dp.toPx(), x1.dp.toPx(), k).toInt(), RecentTiles.lerp(y0, y1, k).toInt())
                     }
                 }
             }
@@ -306,13 +314,12 @@ object RecentTiles {
     const val GAP = 8f
     data class Grid(val cols: Int, val tile: Float, val gap: Float)
 
-    /** Old Motion.RESIZE_MS on Motion.SPATIAL. */
-    @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-    val GLIDE = androidx.compose.animation.BoundsTransform { _, _ ->
-        androidx.compose.animation.core.tween(400, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))
-    }
-
     private fun cols(avail: Float) = if (avail >= 600f - PAGE_MARGIN * 2) 4 else 2
+
+    fun lerp(a: Float, b: Float, k: Float) = a + (b - a) * k
+
+    /** Tile [i]'s place in [g]: x in dp, y in the px of [rowH] and [gapY]. */
+    fun spot(g: Grid, i: Int, rowH: Float, gapY: Float): Pair<Float, Float> = (i % g.cols) * (g.tile + g.gap) to (i / g.cols) * (rowH + gapY)
 
     /**
      * The grid in a page [avail] wide (between its margins) in a window [winW] wide. Where the whole window shows four

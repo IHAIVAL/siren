@@ -1,0 +1,545 @@
+package com.oneuibook.siren.next.selftest
+
+import android.app.Activity
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.os.SystemClock
+import android.view.PixelCopy
+import com.oneuibook.siren.next.BuildConfig
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.lyrics.LyricsText
+import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.Track
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * 자가 진단 (old SelfTest.kt, for Next's own state; b42 feedback 16): one run checks what only the phone can show (the
+ * device and window, the player's layout as it is drawn now with a picture of the window, the cover and mirror, what
+ * plays and where, the Spotify sign-in and its answers, the playing song's lyrics and every lyric provider) and writes
+ * report.md / report.json; the report goes to the developer through Siren's relay (relay/, the old three steps), by
+ * itself after each run when the build has the relay. No token, password, cookie value, account name or output
+ * device name goes in ([scrub]).
+ */
+object SelfTest {
+    const val PREF_AUTO = "selftest_auto_upload"
+    private const val PREF_LAST = "selftest_last"
+    const val REPO = "IHAIVAL/siren"
+    const val BRANCH = "selftest-reports"
+    /** The name the relay files this app's reports under (the old app sends its bare version). */
+    val APP: String get() = "next-" + BuildConfig.VERSION_NAME
+
+    class Item(val section: String, val name: String) {
+        @Volatile var status = "RUN"
+        @Volatile var summary = ""
+        val detail = StringBuilder()
+        @Volatile var ms = 0L
+    }
+
+    @Volatile var running = false
+        private set
+    val items = CopyOnWriteArrayList<Item>()
+    @Volatile var startedAt = 0L
+        private set
+    @Volatile var finishedAt = 0L
+        private set
+    /** Sending: null (not tried), "uploading", "ok", or what went wrong. */
+    @Volatile var upload: String? = null
+        private set
+    @Volatile var uploadUrl: String? = null
+        private set
+    /** What the relay said about the summaries after the last send: "budget80", "budget", "credit" or null. */
+    @Volatile var relayNotice: String? = null
+        private set
+    @Volatile var phase: String = ""
+        private set
+    /** Names seen during the run that could identify a person (output device names), hidden in the report. */
+    private val privates = CopyOnWriteArraySet<String>()
+    /** Pages showing the run; called on the main thread after each change. */
+    val listeners = ArrayList<Runnable>()
+    /** The player as it is drawn now, one line per part (set by the player's screen while it is composed). */
+    @Volatile var playerNow: (() -> String)? = null
+
+    private val main = Handler(Looper.getMainLooper())
+
+    private fun notifyUi() = main.post { for (r in ArrayList(listeners)) r.run() }
+
+    private fun add(section: String, name: String): Item = Item(section, name).also { items.add(it); notifyUi() }
+
+    private fun Item.done(status: String, summary: String, detail: String? = null, ms: Long = 0) {
+        if (detail != null) this.detail.append(detail.trim())
+        this.summary = summary
+        this.ms = ms
+        this.status = status
+        notifyUi()
+    }
+
+    /** Runs [f] on the main thread and waits for it (at most [timeoutMs]). */
+    private fun <T> onMain(timeoutMs: Long = 5000, f: () -> T): T? {
+        if (Looper.myLooper() == Looper.getMainLooper()) return f()
+        val latch = CountDownLatch(1)
+        var r: T? = null
+        main.post { try { r = f() } catch (_: Throwable) { } finally { latch.countDown() } }
+        latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+        return r
+    }
+
+    fun dir(c: Context): File = File(c.filesDir, "selftest").apply { mkdirs() }
+    private fun shotsDir(c: Context): File = File(dir(c), "shots").apply { mkdirs() }
+    private fun prefs(c: Context) = c.getSharedPreferences("siren", Context.MODE_PRIVATE)
+
+    /** Starts a run (main thread); does nothing while one runs. */
+    fun start(a: Activity) {
+        if (running) return
+        running = true
+        items.clear()
+        privates.clear()
+        upload = null
+        uploadUrl = null
+        startedAt = System.currentTimeMillis()
+        finishedAt = 0
+        phase = "start"
+        shotsDir(a).listFiles()?.forEach { it.delete() }
+        notifyUi()
+        val app = a.applicationContext as SirenApp
+        Thread({
+            try { runAll(a, app) } catch (e: Throwable) {
+                add("run", "self test").done("FAIL", "stopped: " + e.javaClass.simpleName + ": " + e.message, android.util.Log.getStackTraceString(e))
+            }
+            finishedAt = System.currentTimeMillis()
+            phase = "report"
+            notifyUi()
+            try { writeReport(app) } catch (_: Throwable) { }
+            running = false
+            phase = ""
+            notifyUi()
+            if (hasRelay() && prefs(app).getBoolean(PREF_AUTO, true)) uploadNow(app)
+        }, "siren-selftest").start()
+    }
+
+    private fun runAll(a: Activity, app: SirenApp) {
+        val now = app.store.value.track
+        phase = "device"; notifyUi()
+        device(a, app)
+        phase = "player"; notifyUi()
+        player(a, app)
+        art(app, now)
+        phase = "playback"; notifyUi()
+        playback(app)
+        phase = "spotify"; notifyUi()
+        spotify(app)
+        phase = "lyrics"; notifyUi()
+        lyricsNow(app, now)
+        providers(app, now)
+    }
+
+    // ------------------------------------------------------------------ device
+
+    private fun device(a: Activity, app: SirenApp) {
+        val it = add("device", "phone and app")
+        val sb = StringBuilder()
+        val pi = try { a.packageManager.getPackageInfo(a.packageName, 0) } catch (e: Exception) { null }
+        sb.append("app: Siren Next ").append(BuildConfig.VERSION_NAME).append(" (code ").append(pi?.longVersionCode ?: 0).append(", ")
+            .append(if (BuildConfig.DEBUG) "debug" else "release").append(")\n")
+        sb.append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" (").append(Build.DEVICE).append("), Android ")
+            .append(Build.VERSION.RELEASE).append(" / API ").append(Build.VERSION.SDK_INT)
+        oneUi()?.let { sb.append(", One UI ").append(it) }
+        sb.append('\n')
+        val wv = try { android.webkit.WebView.getCurrentWebViewPackage() } catch (e: Throwable) { null }
+        sb.append("WebView: ").append(wv?.let { p -> p.packageName + " " + p.versionName } ?: "?").append('\n')
+        sb.append("language: ").append(a.resources.configuration.locales.get(0)).append('\n')
+        val den = a.resources.displayMetrics.density
+        val b = a.windowManager.currentWindowMetrics.bounds
+        sb.append("window: ").append(Math.round(b.width() / den)).append('x').append(Math.round(b.height() / den)).append("dp, density ").append(den)
+            .append(if (a.isInMultiWindowMode) ", split screen" else "").append(", refresh ")
+            .append(String.format(Locale.US, "%.0f", a.display?.refreshRate ?: 0f)).append(" Hz\n")
+        val pm = a.getSystemService(android.os.PowerManager::class.java)
+        sb.append("battery saver: ").append(pm?.isPowerSaveMode).append('\n')
+        sb.append("network: ").append(network(a)).append('\n')
+        val t = app.store.value.track
+        sb.append("playing: ").append(if (t == null) "nothing" else label(t) + " (" + t.id.source + ", " + t.durationMs / 1000 + " s, " +
+            (if (app.store.value.playback.playing) "playing" else "paused") + ")")
+        it.done("INFO", BuildConfig.VERSION_NAME + " · " + Build.MODEL + " · Android " + Build.VERSION.RELEASE, sb.toString())
+    }
+
+    private fun oneUi(): String? = try {
+        val v = Build.VERSION::class.java.getField("SEM_PLATFORM_INT").getInt(null) - 90000
+        if (v <= 0) null else (v / 10000).toString() + "." + (v % 10000) / 100
+    } catch (e: Throwable) { null }
+
+    private fun network(c: Context): String {
+        val cm = c.getSystemService(ConnectivityManager::class.java) ?: return "?"
+        val n = cm.activeNetwork ?: return "offline"
+        val caps = cm.getNetworkCapabilities(n) ?: return "?"
+        val kind = when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+            else -> "other"
+        }
+        return kind + (if (cm.isActiveNetworkMetered) ", metered" else "") + (if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) ", VPN" else "")
+    }
+
+    private fun label(t: Track) = t.artist + " - " + t.title
+
+    // ------------------------------------------------------------------ the player as drawn, and a picture of the window
+
+    private fun player(a: Activity, app: SirenApp) {
+        val it = add("player", "layout now")
+        val text = onMain { playerNow?.invoke() }
+        val shot = try { capture(a, "window") } catch (e: Throwable) { null }
+        if (text == null) it.done("WARN", "the player is not on screen", if (shot != null) "picture: shots/" + shot.name else null)
+        else it.done(judgeLayout(text), text.lineSequence().firstOrNull().orEmpty(), text + if (shot != null) "\npicture: shots/" + shot.name else "\npicture: not taken")
+    }
+
+    /** The player's parts in dp: a first line "window WxH kind … open= …", then "name: l,t,r,b" per part. */
+    fun playerText(win: com.oneuibook.siren.next.layout.WindowSpec, lay: com.oneuibook.siren.next.layout.PlayerLayout, p: com.oneuibook.siren.next.state.Progress): String {
+        fun box(b: com.oneuibook.siren.next.layout.Box) = String.format(Locale.US, "%.1f,%.1f,%.1f,%.1f", b.l, b.t, b.r, b.b)
+        val sb = StringBuilder()
+        sb.append("window ").append(String.format(Locale.US, "%.0fx%.0f", win.w, win.h)).append(" kind ").append(lay.kind).append(" open=").append(p.open)
+            .append(" expand=").append(p.expand).append(" lyrics=").append(p.lyrics).append(" sheet=").append(p.sheet).append('\n')
+        sb.append("insets: ").append(win.insets).append('\n')
+        lay.pages?.let { sb.append("pages: ").append(box(it)).append('\n') }
+        sb.append("pane: ").append(box(lay.pane)).append('\n')
+        sb.append("cover: ").append(box(lay.cover)).append('\n')
+        sb.append("plateau: ").append(box(lay.plateau)).append(" compact=").append(lay.plateauCompact).append('\n')
+        if (lay.stripAlpha > 0f) sb.append("strip: ").append(box(lay.strip)).append('\n')
+        sb.append("sheet: ").append(box(lay.sheet))
+        return sb.toString()
+    }
+
+    /**
+     * FAIL when a part of the open player lies outside its window ("outside" in a line of [playerNow]'s text), else
+     * INFO. The lines are "name: l,t,r,b" in dp after a first line "window WxH kind …".
+     */
+    internal fun judgeLayout(text: String): String {
+        val head = Regex("window (\\d+(?:\\.\\d+)?)x(\\d+(?:\\.\\d+)?)").find(text) ?: return "INFO"
+        val w = head.groupValues[1].toFloat(); val h = head.groupValues[2].toFloat()
+        if (!text.contains("open=1.0")) return "INFO"
+        for (m in Regex("(?m)^(cover|plateau|strip): (-?[\\d.]+),(-?[\\d.]+),(-?[\\d.]+),(-?[\\d.]+)").findAll(text)) {
+            val (l, t, r, b) = m.groupValues.drop(2).map { it.toFloat() }
+            // (the cover may bleed past the window's edges by design; a part wholly outside, or with no size, is wrong)
+            if (r <= l || b <= t || r < 0f || l > w || b < 0f || t > h) return "FAIL"
+        }
+        return "INFO"
+    }
+
+    private fun capture(a: Activity, name: String): File? {
+        val win = a.window ?: return null
+        val v = win.decorView
+        val w = v.width; val h = v.height
+        if (w <= 0 || h <= 0) return null
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val latch = CountDownLatch(1)
+        var ok = false
+        val ht = HandlerThread("selftest-copy").apply { start() }
+        try {
+            onMain { PixelCopy.request(win, bmp, { r -> ok = r == PixelCopy.SUCCESS; latch.countDown() }, Handler(ht.looper)) }
+            latch.await(3, TimeUnit.SECONDS)
+        } finally { ht.quitSafely() }
+        if (!ok) { bmp.recycle(); return null }
+        val half = Bitmap.createScaledBitmap(bmp, w / 2, h / 2, true)
+        bmp.recycle()
+        val f = File(shotsDir(a), "$name.jpg")
+        FileOutputStream(f).use { half.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+        half.recycle()
+        return f
+    }
+
+    private fun art(app: SirenApp, now: Track?) {
+        val it = add("player", "cover and mirror")
+        if (now == null) { it.done("SKIP", "no song playing"); return }
+        val a = app.art.ready.value[now.id]
+        val kept = File(app.cacheDir, com.oneuibook.siren.next.art.TrackArtStore.SHEET_DIR).listFiles()?.size ?: 0
+        val next = app.store.value.upNext.take(2).count { app.art.ready.value[it.id]?.whole == true }
+        val detail = "cover address: " + (if (now.artUrl == null) "none" else "yes") + "\ncover: " + (a?.cover?.let { c -> c.width.toString() + "x" + c.height } ?: "not loaded") +
+            "\nmirror: " + (if (a?.whole == true) "built" else "not built") + "\nnext two songs' mirrors built: " + next + "\nmirrors kept on the phone: " + kept
+        when {
+            now.artUrl == null -> it.done("INFO", "the song has no cover", detail)
+            a == null -> it.done("WARN", "cover not loaded", detail)
+            !a.whole -> it.done("WARN", "cover shown, mirror not built yet", detail)
+            else -> it.done("PASS", "cover and mirror ready, " + kept + " mirrors kept", detail)
+        }
+    }
+
+    // ------------------------------------------------------------------ what plays, and where
+
+    private fun playback(app: SirenApp) {
+        val it = add("playback", "state and output")
+        val s = app.store.value
+        if (s.output.name.length >= 2) privates.add(s.output.name)
+        val kind = when (s.output.kind) {
+            OutputDevice.Kind.THIS_PHONE -> "this phone"; OutputDevice.Kind.BLUETOOTH -> "Bluetooth"; OutputDevice.Kind.WIRED -> "wired"
+            OutputDevice.Kind.USB -> "USB"; OutputDevice.Kind.CONNECT -> "Spotify Connect (" + s.output.type.ifEmpty { "?" } + ")"
+        }
+        val sb = StringBuilder()
+        sb.append("playing: ").append(s.playback.playing).append(", position ").append(s.playback.positionMs / 1000).append(" s of ").append(s.playback.durationMs / 1000).append(" s\n")
+        sb.append("shuffle ").append(s.shuffle).append(", repeat ").append(s.repeat).append('\n')
+        sb.append("output: ").append(kind).append('\n')
+        sb.append("from: ").append(s.context.kind).append(", up next ").append(s.upNext.size).append(" songs\n")
+        sb.append("in-app player (streaming scope): ").append(app.auth.hasScope("streaming"))
+        it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
+    }
+
+    // ------------------------------------------------------------------ Spotify
+
+    private fun mask(s: String) = if (s.length <= 8) "(short)" else s.substring(0, 4) + "…" + s.substring(s.length - 4)
+
+    private fun spotify(app: SirenApp) {
+        val st = add("spotify", "sign-in and request limit")
+        val id = app.auth.clientId
+        val left = app.api.browseWaitMs()
+        val sb = StringBuilder()
+        sb.append("client ID: ").append(if (id.isEmpty()) "not set" else mask(id)).append('\n')
+        sb.append("signed in: ").append(app.auth.loggedIn).append(", streaming scope: ").append(app.auth.hasScope("streaming")).append('\n')
+        sb.append("waiting: ").append(if (left > 0) (left / 60_000).toString() + " min (" + app.api.lastRateReason + ")" else "no")
+        when {
+            id.isEmpty() -> st.done("FAIL", "no Client ID", sb.toString())
+            !app.auth.loggedIn -> st.done("FAIL", "not signed in", sb.toString())
+            left > 3_600_000 -> st.done("FAIL", "request limit used up, " + (left / 3_600_000 + 1) + " h left", sb.toString())
+            left > 0 -> st.done("WARN", "Spotify asks to wait " + (left / 1000) + " s", sb.toString())
+            else -> st.done("PASS", "signed in, no wait", sb.toString())
+        }
+        for ((name, path, key) in listOf(Triple("Web API answer (/me)", "/me", "id"), Triple("player state (/me/player)", "/me/player", "device"),
+                Triple("queue (/me/player/queue)", "/me/player/queue", "queue"))) {
+            val me = add("spotify", name)
+            if (!app.auth.loggedIn || (left > 0 && !path.startsWith("/me/player"))) { me.done("SKIP", if (left > 0) "not asked while Spotify asks to wait" else "not signed in"); continue }
+            val t0 = SystemClock.elapsedRealtime()
+            try {
+                val o = app.api.call("GET", path)
+                val what = when {
+                    key == "queue" -> (o.optJSONArray("queue")?.length() ?: 0).toString() + " songs"
+                    o.has(key) -> "answered"
+                    else -> "empty (nothing playing on Spotify)"
+                }
+                me.done("PASS", what, null, SystemClock.elapsedRealtime() - t0)
+            } catch (e: ApiError) {
+                me.done(if (e.code == 429) "WARN" else "FAIL", "HTTP " + e.code + " " + e.reason + ": " + e.message, null, SystemClock.elapsedRealtime() - t0)
+            } catch (e: Exception) {
+                me.done("FAIL", e.javaClass.simpleName + ": " + e.message, null, SystemClock.elapsedRealtime() - t0)
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ lyrics
+
+    private fun lyricsNow(app: SirenApp, now: Track?) {
+        val it = add("lyrics", "now playing: what was found")
+        if (now == null) { it.done("SKIP", "no song playing"); return }
+        val sb = StringBuilder(label(now)).append('\n')
+        when (val f = app.lyrics.lyrics.value[now.id]) {
+            is LyricsFor.Found -> {
+                val r = f.lyrics
+                val tr = r.lines.count { l -> !l.trans.isNullOrEmpty() }
+                val (sync, fill) = runCatching { app.lyricsLink.picked(now) }.getOrDefault(null to null)
+                sb.append("source: ").append(r.source).append(", ").append(r.lines.size).append(" lines, synced ").append(r.synced).append(", word timing ").append(r.wordSynced)
+                    .append(", translated lines ").append(tr).append(", pronunciation ").append(r.hasPron).append('\n')
+                sb.append("credit lines: ").append(r.lines.count { l -> l.credit }).append(", first sung line at ").append(r.firstStartMs).append(" ms, made for a ")
+                    .append(r.srcDurationMs / 1000).append(" s recording (song ").append(now.durationMs / 1000).append(" s)\n")
+                sb.append("linked by hand: ").append(listOfNotNull(sync, fill).joinToString(" / ").ifEmpty { "no" })
+                val needs = LyricsText.needsKorean(r) && tr == 0
+                it.done(if (needs) "WARN" else "PASS", r.source + ": " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + tr + " translated" +
+                    (if (needs) " (foreign lyrics without Korean lines)" else ""), sb.toString())
+            }
+            LyricsFor.None -> it.done("WARN", "no lyrics for this song", sb.toString())
+            else -> it.done("WARN", "still looking", sb.toString())
+        }
+    }
+
+    /** Every provider of synced lyrics asked for the playing song (the link sheet's search): how many candidates each gave. */
+    private fun providers(app: SirenApp, now: Track?) {
+        val it = add("lyrics", "providers: the playing song")
+        if (now == null) { it.done("SKIP", "no song playing"); return }
+        val t0 = SystemClock.elapsedRealtime()
+        val got = try { app.lyricsLink.search(now, "") } catch (e: Throwable) { it.done("FAIL", e.javaClass.simpleName + ": " + e.message); return }
+        val ms = SystemClock.elapsedRealtime() - t0
+        val by = got.groupingBy { c -> app.lyricsLink.providerName(c.provider) }.eachCount()
+        val lines = by.entries.joinToString("\n") { (k, v) -> "$k: $v" } + "\nbest: " + (got.firstOrNull()?.let { c ->
+            app.lyricsLink.providerName(c.provider) + " · " + c.artist + " - " + c.title + " (" + c.durationMs / 1000 + " s, synced " + c.synced + ")" } ?: "none")
+        it.done(if (got.isEmpty()) "WARN" else "PASS", if (got.isEmpty()) "no provider has it" else by.size.toString() + " providers, " + got.size + " candidates",
+            label(now) + "\n" + lines, ms)
+    }
+
+    // ------------------------------------------------------------------ the report
+
+    private val SCRUBS = listOf(
+        Regex("github_pat_[A-Za-z0-9_]{20,}") to "‹token›",
+        Regex("\\bgh[pousr]_[A-Za-z0-9]{20,}") to "‹token›",
+        Regex("sk-ant-[A-Za-z0-9_-]{10,}") to "‹key›",
+        Regex("\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", RegexOption.IGNORE_CASE) to "$1 ‹token›",
+        Regex("\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{4,}") to "‹jwt›",
+        Regex("\\b(BQ|AQ)[A-Za-z0-9_-]{60,}") to "‹token›",
+        Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+") to "‹email›",
+        Regex("\\b(media-user-token|myacinfo|itua|sp_dc|sp_key|sp_t|access_token|refresh_token|client_secret|password|token)([\"']?\\s*[=:]\\s*[\"']?)[^\\s\"';,&]{6,}",
+            RegexOption.IGNORE_CASE) to "$1$2‹hidden›",
+        Regex("spotify:user:[^\\s:\"]+") to "spotify:user:‹id›",
+        Regex("open\\.spotify\\.com/user/[^\\s/?\"]+") to "open.spotify.com/user/‹id›",
+        Regex("\\b[0-9a-fA-F]{32}\\b") to "‹id›",
+        Regex("[A-Za-z0-9+/_-]{100,}={0,2}") to "‹long value›",
+    )
+
+    /** [text] without what could be a secret or name a person (old SelfTest.scrub, the same rules). */
+    fun scrub(text: String): String {
+        var s = text
+        for (p in privates.sortedByDescending { it.length }) if (p.length >= 2) s = s.replace(p, "‹output device›")
+        for ((re, to) in SCRUBS) s = re.replace(s, to)
+        return s
+    }
+
+    fun counts(): Map<String, Int> = items.groupingBy { it.status }.eachCount()
+
+    /** The settings row's line: the last run's counts, or that none ran yet. */
+    fun summaryLine(c: Context): String {
+        if (running) return c.getString(R.string.selftest_running)
+        return prefs(c).getString(PREF_LAST, null) ?: c.getString(R.string.selftest_never)
+    }
+
+    private fun stamp(t: Long, fmt: String) = SimpleDateFormat(fmt, Locale.US).apply { timeZone = TimeZone.getDefault() }.format(Date(t))
+
+    fun markdown(): String {
+        val sb = StringBuilder()
+        val c = counts()
+        sb.append("# Siren Next self test ").append(BuildConfig.VERSION_NAME).append(" · ").append(Build.MODEL).append('\n')
+        sb.append(stamp(startedAt, "yyyy-MM-dd HH:mm:ss z")).append(", ").append((Math.max(finishedAt, startedAt) - startedAt) / 1000).append(" s\n\n")
+        sb.append("**").append(c["FAIL"] ?: 0).append(" fail · ").append(c["WARN"] ?: 0).append(" warn · ").append(c["PASS"] ?: 0)
+            .append(" pass · ").append(c["SKIP"] ?: 0).append(" skipped**\n\n")
+        sb.append("| | section | check | result | ms |\n|---|---|---|---|---|\n")
+        for (i in items) sb.append("| ").append(i.status).append(" | ").append(i.section).append(" | ").append(i.name.replace("|", "/"))
+            .append(" | ").append(i.summary.replace("|", "/").replace("\n", " ")).append(" | ").append(if (i.ms > 0) i.ms.toString() else "").append(" |\n")
+        sb.append("\n## Details\n")
+        for (i in items) {
+            if (i.detail.isEmpty()) continue
+            sb.append("\n### ").append(i.status).append(" · ").append(i.section).append(" · ").append(i.name).append("\n```\n").append(i.detail.toString().trim()).append("\n```\n")
+        }
+        return scrub(sb.toString())
+    }
+
+    fun json(): JSONObject {
+        val o = JSONObject()
+        o.put("app", APP).put("device", Build.MANUFACTURER + " " + Build.MODEL).put("android", Build.VERSION.RELEASE)
+            .put("started", stamp(startedAt, "yyyy-MM-dd'T'HH:mm:ssXXX")).put("seconds", (Math.max(finishedAt, startedAt) - startedAt) / 1000)
+        val a = JSONArray()
+        for (i in items) a.put(JSONObject().put("section", i.section).put("name", scrub(i.name)).put("status", i.status).put("summary", scrub(i.summary))
+            .put("ms", i.ms).put("detail", scrub(i.detail.toString())))
+        o.put("items", a)
+        return o
+    }
+
+    private fun writeReport(c: Context) {
+        val d = dir(c)
+        File(d, "report.md").writeText(markdown())
+        File(d, "report.json").writeText(json().toString(1))
+        val n = counts()
+        prefs(c).edit().putString(PREF_LAST, stamp(startedAt, "MM-dd HH:mm") + " · " +
+            c.getString(R.string.selftest_counts, n["FAIL"] ?: 0, n["WARN"] ?: 0, n["PASS"] ?: 0)).apply()
+    }
+
+    // ------------------------------------------------------------------ sending (the relay)
+
+    /** The relay this build sends reports to (CI fills it from the repository's secrets), or "" for none. */
+    fun relayUrl(): String = BuildConfig.SELFTEST_RELAY_URL
+
+    fun hasRelay(): Boolean = relayUrl().startsWith("https://") && BuildConfig.SELFTEST_RELAY_KEY.isNotEmpty()
+
+    /** Sends the last report off the main thread; [uploadUrl] then points at the issue the relay opened, or the report's folder. */
+    fun uploadNow(c: Context) {
+        val app = c.applicationContext
+        if (!hasRelay()) { upload = app.getString(R.string.selftest_no_relay); notifyUi(); return }
+        if (upload == "uploading") return
+        upload = "uploading"
+        relayNotice = null
+        notifyUi()
+        Thread({
+            try {
+                val d = dir(app)
+                val md = File(d, "report.md").takeIf { it.isFile }?.readText() ?: throw IllegalStateException("no report yet")
+                val js = File(d, "report.json").takeIf { it.isFile }?.readText() ?: ""
+                val shots = shotsDir(app).listFiles()?.filter { it.isFile && SHOT_NAME.matches(it.name) }?.sortedBy { it.name }?.take(24) ?: emptyList()
+                val out = send(md, js, shots.map { it.name to { it.readBytes() } }, ::relay)
+                relayNotice = out.second
+                uploadUrl = out.first
+                upload = "ok"
+            } catch (e: RelayLimit) {
+                upload = app.getString(R.string.selftest_send_limit)
+            } catch (e: Exception) {
+                upload = e.message ?: e.javaClass.simpleName
+            }
+            notifyUi()
+        }, "siren-selftest-upload").start()
+    }
+
+    internal class RelayLimit : Exception()
+    private val SHOT_NAME = Regex("[A-Za-z0-9_.-]{1,80}\\.(jpg|jpeg|png|webp)")
+
+    /**
+     * The relay's three steps (relay/src/index.js): begin with the report's text, one request per screenshot, then
+     * finish, which commits everything to the reports branch and opens an issue. Returns the issue's or folder's
+     * address and the relay's notice. [post]: one request to the relay (path, content type, body) → its JSON.
+     */
+    internal fun send(md: String, js: String, shots: List<Pair<String, () -> ByteArray>>, post: (String, String, String) -> JSONObject): Pair<String, String?> {
+        val n = try {
+            val a = JSONObject(js).getJSONArray("items")
+            (0 until a.length()).map { a.getJSONObject(it).optString("status") }.groupingBy { it }.eachCount()
+        } catch (e: Exception) { counts() }
+        val begin = post("/v1/begin", "application/json", JSONObject()
+            .put("app", APP).put("model", Build.MODEL ?: "").put("android", Build.VERSION.RELEASE ?: "")
+            .put("counts", JSONObject().put("fail", n["FAIL"] ?: 0).put("warn", n["WARN"] ?: 0).put("pass", n["PASS"] ?: 0).put("skip", n["SKIP"] ?: 0))
+            .put("md", scrub(md)).put("json", scrub(js)).put("shots", JSONArray(shots.map { it.first })).toString())
+        val ticket = begin.getString("ticket")
+        val q = "?ticket=" + java.net.URLEncoder.encode(ticket, "UTF-8") + "&name="
+        val files = JSONArray()
+        for ((name, bytes) in shots) {
+            val r = post("/v1/file" + q + java.net.URLEncoder.encode(name, "UTF-8"), "text/plain", java.util.Base64.getEncoder().encodeToString(bytes()))
+            files.put(JSONObject().put("name", name).put("sha", r.getString("sha")))
+        }
+        val fin = post("/v1/finish", "application/json", JSONObject().put("ticket", ticket).put("files", files).toString())
+        val notice = fin.optString("notice").takeIf { it == "budget80" || it == "budget" || it == "credit" }
+        return (fin.optString("issue").takeIf { it.startsWith("https://") } ?: fin.getString("url")) to notice
+    }
+
+    private fun relay(path: String, type: String, body: String): JSONObject {
+        val c = URL(relayUrl().trimEnd('/') + path).openConnection() as HttpURLConnection
+        try {
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 15_000; c.readTimeout = 150_000  // finish waits for the summary
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("X-Siren-Key", BuildConfig.SELFTEST_RELAY_KEY)
+            c.setRequestProperty("Content-Type", "$type; charset=utf-8")
+            c.setRequestProperty("User-Agent", "Siren-selftest")
+            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            val text = (if (code >= 400) c.errorStream else c.inputStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (code == 429) throw RelayLimit()
+            val o = try { JSONObject(text) } catch (e: Exception) { JSONObject() }
+            if (code != 200) throw IllegalStateException("relay HTTP " + code + (o.optString("error").takeIf { it.isNotEmpty() }?.let { ": $it" } ?: ""))
+            return o
+        } finally { c.disconnect() }
+    }
+
+    /** For tests: a finished run with these items. */
+    internal fun setForTest(list: List<Item>, private: List<String> = emptyList()) {
+        items.clear(); items.addAll(list); privates.clear(); privates.addAll(private)
+        startedAt = 1_700_000_000_000L; finishedAt = startedAt + 4000
+    }
+}

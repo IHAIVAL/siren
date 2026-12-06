@@ -58,7 +58,7 @@ class PlayerShotTest {
         val m = PlayerMotion(CoroutineScope(Dispatchers.Unconfined), open = true)
         runBlocking { m.lyrics.snapTo(lyrics); m.expand.snapTo(expand) }
         act.setContent {
-            PlayerScreen(app, WindowSpec(wDp, hDp, Insets(top = 24f, bottom = 24f)), m, host, none) { mod ->
+            PlayerScreen(app, WindowSpec(wDp, hDp, Insets(top = 24f, bottom = 24f)), m, host, none) { mod, _ ->
                 Box(mod.background(Color(0xFF181818)))
             }
         }

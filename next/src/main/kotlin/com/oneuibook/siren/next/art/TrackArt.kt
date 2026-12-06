@@ -18,16 +18,26 @@ import java.util.concurrent.ExecutorService
 
 /**
  * Everything a track shows besides its words, made together: the cover, its colours and its mirror sheet (look/
- * MirrorCanvas: the cover with its four sides and corners, one per track). [sheet] is null only where it could not be made.
+ * MirrorCanvas: the cover with its four sides and corners, one per track). [sheet] is null where it could not be made,
+ * and while it is still being made: [whole] is false then (the cover's picture comes first, b42).
  */
-class Art(val cover: Bitmap, val palette: Palette, val sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet? = null)
+class Art(val cover: Bitmap, val palette: Palette, val sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet? = null, val whole: Boolean = true)
 
 /**
  * Makes [Art] for the playing track and the next two ahead (§3.2), so a song change swaps cover, mirror, background and
  * title at once instead of piece by piece. Covers come over https only and are kept on disk; at most a few sets stay in
  * memory.
+ *
+ * Every mirror sheet made is kept on disk too (old NowPlaying.MirrorDisk; b42, user "미러 기능 한번 만든건 전부 캐시하는거
+ * 아니었어?": Next made each one again from the cover, the player black for seconds after a cold start on a slow
+ * device): [MAX_SHEETS] of them, the ones longest unused deleted first. A song whose sheet is not on disk shows its
+ * cover's picture as soon as that is read (an [Art] that is not [Art.whole]), the mirror when it is made.
  */
-class TrackArtStore(private val cacheDir: File, private val io: ExecutorService, private val fetch: (String) -> ByteArray? = ::download) {
+class TrackArtStore(
+    private val cacheDir: File, private val io: ExecutorService,
+    private val build: (Bitmap) -> com.oneuibook.siren.next.look.MirrorCanvas.Sheet = com.oneuibook.siren.next.look.MirrorCanvas::build,
+    private val fetch: (String) -> ByteArray? = ::download,
+) {
     private val made = MutableStateFlow<Map<TrackId, Art>>(emptyMap())
     val ready: StateFlow<Map<TrackId, Art>> = made
     private val memory = object : LruCache<TrackId, Art>(6) {
@@ -42,20 +52,32 @@ class TrackArtStore(private val cacheDir: File, private val io: ExecutorService,
         for (t in s.prebuild) request(t)
     }
 
+    /** One more song's art (the one a swipe on the cover brings in). */
+    fun want(t: Track) = request(t)
+
     @Synchronized
     private fun request(t: Track) {
         val url = t.artUrl ?: return
-        if (memory.get(t.id) != null || !pending.add(t.id)) return
+        if (memory.get(t.id)?.whole == true || !pending.add(t.id)) return
         io.execute {
-            val art = runCatching { make(url) }.getOrNull()
-            synchronized(this) {
-                pending.remove(t.id)
-                if (art != null) { memory.put(t.id, art); made.update { it + (t.id to art) } }
-            }
+            val first = runCatching { first(url) }.getOrNull()
+            if (first != null) publish(t.id, first)
+            val whole = if (first != null && !first.whole) {
+                val sheet = runCatching { build(first.cover) }.getOrNull()
+                Art(first.cover, first.palette, sheet)
+            } else null
+            if (whole != null) publish(t.id, whole)
+            synchronized(this) { pending.remove(t.id) }
+            // (written after the songs waiting for their art: the file is for the next time)
+            whole?.sheet?.let { sh -> io.execute { runCatching { saveSheet(url, sh) } } }
         }
     }
 
-    private fun make(url: String): Art? {
+    @Synchronized
+    private fun publish(id: TrackId, art: Art) { memory.put(id, art); made.update { it + (id to art) } }
+
+    /** The cover and its colours, with the mirror sheet where the disk has it. */
+    private fun first(url: String): Art? {
         val bytes = cached(url) ?: return null
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
@@ -63,8 +85,8 @@ class TrackArtStore(private val cacheDir: File, private val io: ExecutorService,
         while (maxOf(opts.outWidth, opts.outHeight) / (sample * 2) >= MAX_COVER_PX) sample *= 2
         val cover = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         val palette = CoverPalette.pick(CoverPalette.corners(cover))
-        val sheet = runCatching { com.oneuibook.siren.next.look.MirrorCanvas.build(cover) }.getOrNull()
-        return Art(cover, palette, sheet)
+        val sheet = runCatching { loadSheet(url) }.getOrNull()
+        return Art(cover, palette, sheet, whole = sheet != null)
     }
 
     private fun cached(url: String): ByteArray? {
@@ -77,8 +99,38 @@ class TrackArtStore(private val cacheDir: File, private val io: ExecutorService,
         return b
     }
 
+    // ---- the mirror sheets on disk ----
+
+    private fun sheetDir() = File(cacheDir, SHEET_DIR)
+    private fun sheetFile(url: String) = File(sheetDir(), sha1(url) + ".png")
+
+    private fun loadSheet(url: String): com.oneuibook.siren.next.look.MirrorCanvas.Sheet? {
+        val f = sheetFile(url)
+        if (!f.isFile || f.length() == 0L) return null
+        val cell = com.oneuibook.siren.next.look.MirrorCanvas.CELL
+        val margin = com.oneuibook.siren.next.look.MirrorCanvas.margin()
+        val bmp = BitmapFactory.decodeFile(f.path)
+        // (a file cut short, or one made by another recipe: made again)
+        if (bmp == null || bmp.width != cell + 2 * margin || bmp.height != bmp.width) { f.delete(); return null }
+        f.setLastModified(System.currentTimeMillis())
+        return com.oneuibook.siren.next.look.MirrorCanvas.Sheet(bmp, cell, margin)
+    }
+
+    private fun saveSheet(url: String, sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet) {
+        val dir = sheetDir().apply { mkdirs() }
+        val f = sheetFile(url)
+        val tmp = File(dir, f.name + ".tmp")
+        val ok = tmp.outputStream().use { sheet.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (!ok || !tmp.renameTo(f)) { tmp.delete(); return }
+        val all = dir.listFiles { x -> x.name.endsWith(".png") } ?: return
+        if (all.size > MAX_SHEETS) for (old in all.sortedBy { it.lastModified() }.take(all.size - MAX_SHEETS)) old.delete()
+    }
+
     companion object {
         const val MAX_COVER_PX = 1280
+        /** The mirror sheets' folder (its name changes with the recipe) and how many are kept (old MirrorDisk: 240 files, two a song). */
+        const val SHEET_DIR = "mirrors_n1"
+        const val MAX_SHEETS = 120
 
         private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
@@ -95,7 +147,7 @@ class TrackArtStore(private val cacheDir: File, private val io: ExecutorService,
 /**
  * Which track the player shows (§3.2, user 12-03): a new song appears only once its art is ready, cover, mirror,
  * background and title together; until then the previous one stays. A song whose art does not come within [WAIT_MS]
- * (or has none) appears without it.
+ * (or has none) appears with what there is of it.
  */
 object ShownTrack {
     const val WAIT_MS = 1500L
@@ -106,9 +158,13 @@ object ShownTrack {
     fun pick(current: Track?, previous: Shown, ready: Map<TrackId, Art>, since: Long, now: Long): Shown {
         if (current == null) return Shown(null, null)
         val art = ready[current.id]
-        if (art != null) return Shown(current, art)
-        if (current.id == previous.track?.id) return previous.copy(track = current)
-        if (current.artUrl == null || now - since >= WAIT_MS) return Shown(current, null)
+        if (art != null && art.whole) return Shown(current, art)
+        // (the same song: what it has, never back from its whole art to the cover alone)
+        if (current.id == previous.track?.id) return if (art == null || previous.art?.whole == true) previous.copy(track = current) else Shown(current, art)
+        // (b42: with nothing shown yet, after a start, the cover's picture as soon as it is read, the mirror when it is
+        // made; the player was black until both were. Over another song the new one still waits for all of it.)
+        if (art != null && previous.track == null) return Shown(current, art)
+        if (current.artUrl == null || now - since >= WAIT_MS) return Shown(current, art)
         return previous
     }
 }

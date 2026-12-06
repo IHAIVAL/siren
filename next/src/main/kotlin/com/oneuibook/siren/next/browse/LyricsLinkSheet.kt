@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -106,6 +107,16 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         if (picked.first != null) SheetRow(stringResource(R.string.lyrics_pick_sync_auto), BIcon.CLOCK) { run { link.syncToAutomatic(t); LyricsLink.Outcome.OK } }
 
         Head(stringResource(R.string.lyrics_pick_fill_now, picked.second ?: auto))
+        // (old openBrowser; b42 feedback "가사 직접연결할때 내장브라우저로 찾는거"): the search in Siren's own browser, whose
+        // button links the page on screen
+        val accent = look.accent.toArgb()
+        SheetRow(stringResource(R.string.lyrics_hook_browser), BIcon.GLOBE) {
+            val a = LyricsBrowser.activity(ctx)
+            val ok = a != null && LyricsBrowser.open(a, words.trim().ifEmpty { link.defaultQuery(t) }, accent,
+                link = { url -> link.linkUrl(t, url, shown) },
+                done = { app.browse.menu.say(R.string.lyrics_hook_done); app.linking = null })
+            if (!ok) status = R.string.lyrics_hook_failed
+        }
         // (user 12-02, "링크 붙여넣기를 넣어줘"): a link copied anywhere, filled in from the clipboard
         if (ask == Ask.LINK) Field(typed, { typed = it }, "https://", stringResource(R.string.lyrics_hook_link), false) { val s = typed; run { link.linkAddress(t, s, shown) } }
         else SheetRow(stringResource(R.string.lyrics_hook_link_paste), BIcon.LINK) { typed = clipLink(ctx).orEmpty(); ask = Ask.LINK }

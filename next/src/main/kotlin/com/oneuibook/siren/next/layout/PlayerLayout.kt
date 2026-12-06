@@ -68,6 +68,8 @@ data class PlayerLayout(
     val lyricsSp: Float = LyricsLook.SP,
     /** The sung line's place below [lyrics]' top (dp). */
     val lyricsAnchor: Float = 0f,
+    /** The cover's corners, dp: the lyrics page's small cover is rounded ([Layout.THUMB_R]); the big one is square. */
+    val coverRadius: Float = 0f,
     val chips: Box,
     val mini: Box,
     val sheetPanel: Box,
@@ -173,6 +175,8 @@ object Layout {
     const val COVER_SCREEN_RATIO = 2.3f
     /** The lyrics page's header cover (old artSmall): 64dp, 28dp in, 12dp under the status bar. */
     const val THUMB = 64f
+    /** The small cover's corners (b42, user: "좌상단 커버 썸네일 모서리 라운딩"; all squircle). */
+    const val THUMB_R = 12f
     const val THUMB_IN = 28f
     /** queue · Aa · Sing row above the compact plateau (old SING_ROW_DP). */
     const val CHIPS_H = 40f
@@ -215,8 +219,10 @@ object Layout {
      * (0.20.0 has the row 30dp under the status bar, under ⋮; Next's full window had it 4dp under, half behind ⋮.)
      */
     fun queueTop(more: Box): Float = more.cy - QUEUE_ROW_H / 2f
-    /** The capsules' end inset in [pane]: 24dp, and 4dp short of ⋮ where ⋮ sits over that pane, so ⋮ never takes their taps. */
-    fun queueEnd(pane: Box, more: Box): Float = if (more.l < pane.r && more.r > pane.l) maxOf(24f, pane.r - more.l + 4f) else 24f
+    /** How far the queue's capsules and rows and the song info's cards stand from their panel's sides: the plateau's float (b42; were 24 / 16). */
+    const val QUEUE_SIDE = 8f
+    /** The capsules' end inset in [pane]: [QUEUE_SIDE], and 4dp short of ⋮ where ⋮ sits over that pane, so ⋮ never takes their taps. */
+    fun queueEnd(pane: Box, more: Box): Float = if (more.l < pane.r && more.r > pane.l) maxOf(QUEUE_SIDE, pane.r - more.l + 4f) else QUEUE_SIDE
 
     /**
      * Old infoPaneTop: the song info beside the cover starts 8dp under the status bar, and under ⋮ where ⋮ sits over its
@@ -421,7 +427,9 @@ object Layout {
         // in from the pane's edge (old drawSing0: t = viewport foot − 2 − h, viewport foot = miniTop − 8; r = w − max(12, pad + 1))
         val chipsR = pane.r - maxOf(12f, textL - pane.l + 1f) + CHIP_END
         val chips = Box(pane.l + FLOAT, plateau.t - 8f - CHIPS_H, chipsR, plateau.t - 8f)
-        val lyricsBox = Box(textL, thumb.b + 14f, textR, plateauCompact.t - 8f - CHIPS_H)
+        // (b42, user "가사 aa버튼 있는 열까지?": the lines show down to the buttons' own foot, 8dp over the small plateau,
+        // the buttons floating over them at the right; they ended above the buttons' row)
+        val lyricsBox = Box(textL, thumb.b + 14f, textR, plateauCompact.t - 8f)
         // the sung line where the old viewport (to 8dp over the small plateau) had it, 22 % down (30 % big; on the
         // unfolded screen 30 % of the window under the status bar)
         val anchorY = if (likeFull) win.insets.top + LyricsLook.BIG_ANCHOR * (win.h - win.insets.top - win.insets.bottom)
@@ -442,7 +450,7 @@ object Layout {
             preview = lerp(preview, preview.offset(0f, mini.b - preview.b), s),
             lyrics = lyricsBox, lyricsAlpha = l,
             lyricsSp = if (likeFull) LyricsLook.bigSp(win.w / 2f - 16f) else LyricsLook.SP,
-            lyricsAnchor = anchorY - lyricsBox.t,
+            lyricsAnchor = anchorY - lyricsBox.t, coverRadius = THUMB_R * l,
             chips = chips, mini = mini, sheetPanel = sheetPanel, sheetTravel = r.strip.t - stripUp.t,
             header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
             strip = strip, stripAlpha = 1f - l, stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
@@ -503,8 +511,6 @@ object Layout {
             val band = Classic.floorPx(Classic.autoTopBand(maxOf(0f, stripB - r.card.h - Classic.STAGE_CARD_GAP - top - half), 0.5f, 0f,
                 Classic.TOP_SHARE_MIN_FREE), win.density)
             val c = Box.square(pane.l, if (band > 0f) top + band else maxOf(pane.t, minOf(top, stripB - r.card.h - half)), half)
-            // (old card under the cover: 12dp inside, not the right column's 24)
-            formTo = formTo.copy(under = true)
             // (old tabletFull: the strip keeps the preview's place and width while the cover's column narrows)
             strip = if (tablet) Box(r.strip.l, stripB - r.strip.h, r.strip.r, stripB)
                 else Box(pane.l + half + 16f, stripB - r.strip.h, pane.r - 16f, stripB)
@@ -515,8 +521,13 @@ object Layout {
             val lim = half + vis
             val lL = if (kind.split) PARKED_X + 12f else FLOAT
             val cw = minOf(maxOf(Classic.STAGE_CARD_MIN_W, c.w + vis - 2f * FLOAT), lim - 2f * FLOAT)
-            val cardW = minOf(maxOf(Classic.STAGE_CARD_MIN_W, minOf(cw, pane.w - lim - 2f * FLOAT)), lim - FLOAT - lL)
-            val cardX = pane.l + (c.w / 2f + vis / 2f - cardW / 2f).coerceIn(lL, maxOf(lL, lim - cardW - FLOAT))
+            // (b42, user "플래토 좌우 사이즈가 다른데...? 이동하면서 내부 요소 정렬도 바뀜": half and half, the card under the
+            // cover is the right column's own card, its width and its rows, moved: in the middle of the left half, 8dp in
+            // on each side. 0.20.0 has it 20dp narrower there, clear of the handle, its rows 12dp in for the
+            // right's 24. The tablet's cover column is narrower than its right one (4 : 6, a third): only there the
+            // card's width follows the column, by the old rule; its rows keep the same 24dp.)
+            val cardW = if (!tablet) r.card.w else minOf(maxOf(Classic.STAGE_CARD_MIN_W, minOf(cw, pane.w - lim - 2f * FLOAT)), lim - FLOAT - lL)
+            val cardX = if (!tablet) pane.l + (half - cardW) / 2f else pane.l + (c.w / 2f + vis / 2f - cardW / 2f).coerceIn(lL, maxOf(lL, lim - cardW - FLOAT))
             card = Box(cardX, stripB - r.card.h, cardX + cardW, stripB)
             cover = c
             if (tablet) {

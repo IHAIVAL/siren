@@ -62,10 +62,13 @@ object MirrorCanvas {
         return At(k, DARK_END * k, melt(dx) * melt(dy))
     }
 
+    /** The sheet's margin around the cover's cell, px. */
+    fun margin(): Int = (CELL * REACH).roundToInt()
+
     /** Builds the sheet for [cover] (centre-cropped to a square). Off the UI thread: ~1120 px square. */
     fun build(cover: Bitmap): Sheet {
         val c = CELL
-        val m = (c * REACH).roundToInt()
+        val m = margin()
         val s = c + 2 * m
         // 1) the cover in the middle, as a c × c square
         val side = min(cover.width, cover.height)

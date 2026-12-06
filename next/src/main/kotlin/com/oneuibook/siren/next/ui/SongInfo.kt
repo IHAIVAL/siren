@@ -282,7 +282,8 @@ private fun releaseDate(raw: String): String {
 /** Old card: white 10 % at 20dp corners, 16dp inside, 16dp from the sides, 12dp apart; its name 13sp semibold, white 60 %. */
 @Composable
 private fun Card(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).background(Color(0x1AFFFFFF), RoundedCornerShape(20.dp))
+    // (b42, user "곡정보 패널 좌우 여백 플래토랑 같게": the cards stand as far from the sides as the plateau over them, 8dp; were 16)
+    Column(Modifier.fillMaxWidth().padding(start = PANEL_SIDE.dp, end = PANEL_SIDE.dp, bottom = 12.dp).background(Color(0x1AFFFFFF), RoundedCornerShape(20.dp))
         .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 14.dp)) {
         BasicText(title, Modifier.padding(bottom = 8.dp), style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -328,3 +329,6 @@ private fun MonthBars(months: IntArray) = Canvas(Modifier.fillMaxWidth().height(
             Offset(k * (bw + gap), size.height - bh), Size(bw, bh), CornerRadius(3.dp.toPx()))
     }
 }
+
+/** How far the song info's cards and the queue's rows stand from the sheet's sides: the plateau's own float (b42). */
+internal const val PANEL_SIDE = com.oneuibook.siren.next.layout.Layout.QUEUE_SIDE

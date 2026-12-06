@@ -34,6 +34,9 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
         return r
     }
 
+    /** A song's misses are forgotten: the next [run] asks every source again. */
+    fun forget(key: String) { misses?.forget(key) }
+
     companion object {
         /** The user's order (12-02): web search → Namuwiki → Bugs → YouTube → Genius. */
         fun default(http: LyricsHttp, missFile: File): Fill {

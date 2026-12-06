@@ -21,9 +21,7 @@ object PlateauRows {
      * Which old card the full plateau is ([Classic.Rest]): its layout, its height, the rows cut on a short window on its
      * side, and the short cover screen's smaller buttons.
      */
-    data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false,
-        /** The wide card under its cover (lyrics or a list beside it): 12dp inside, ＋ 8 from the right; 24 and 20 at rest. */
-        val under: Boolean = false) {
+    data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false) {
         companion object {
             fun of(r: Classic.Rest) = Form(r.form, r.card.h, r.cardCut, r.shortCover)
         }
@@ -282,10 +280,10 @@ object PlateauRows {
         val sc = if (v4) Classic.V4_SCALE else 1f
         val title = if (v4) 13.4f else 18f
         val plus = 38f * sc
-        // (old card under the cover on two columns, ref_layout *_lyrics: title 12 in, ＋ 8 from the right)
-        val under = f.under && k == Classic.Form.TWO_COL
-        val ci = if (under) 12f else 24f
-        val pr = if (under) 8f else 20f
+        // (one card wherever it stands: 24dp inside, ＋ 20 from the right. The old card under its cover on two columns was
+        // 12 and 8, ref_layout *_lyrics; b42, user "이동하면서 내부 요소 정렬도 바뀜")
+        val ci = 24f
+        val pr = 20f
         actions(title + (if (v4) 12.9f else 15f), plus, right = pr + 38f * (1f - sc))
         val tr = w - pr - 38f - 11.8f
         put(Part.TITLE, Box(ci, title, tr, title + 30.1f), sp = 22f * sc)
@@ -411,10 +409,13 @@ object PlateauRows {
     /** The row's middle in the raised block (old cRowCy = top + 82). */
     const val MINI_ROW = 82f - MINI_TOP
     const val MINI_PILL_H = 37f
-    /** The pill ends 50dp under the status bar (old cLineTop + 42). */
-    const val MINI_PILL_TOP = 50f - MINI_TOP - MINI_PILL_H
-    /** The raised block's background starts 3dp under the lyric line's pill. */
-    const val MINI_FACE = MINI_PILL_TOP + MINI_PILL_H + 3f
+    /**
+     * The raised block's background starts 53dp under the status bar (old: 3dp under the lyric line's pill, which ended
+     * 50dp down, cLineTop + 42); the line's own box ends [MINI_LINE_GAP] over it (b42, user "가사랑 플래토 너무 붙어있음").
+     */
+    const val MINI_FACE = 53f - MINI_TOP
+    const val MINI_LINE_GAP = 12f
+    const val MINI_PILL_TOP = MINI_FACE - MINI_LINE_GAP - MINI_PILL_H
     const val MINI_TITLE_SCALE = 0.8f
     const val MINI_TRANSPORT_SCALE = 0.62f
 }

@@ -18,6 +18,22 @@ class LyricsTimelineTest {
         Line(24000, 27000, "After the break"),
     ), synced = true)
 
+    /** b42, user "가사 시작할때 곡? 작곡? 이런거 한글로 나오게": the credit lines' labels in Korean, the names as they are. */
+    @Test
+    fun creditLabelsInKorean() {
+        assertEquals("작사: Vaundy", LyricsText.creditInKorean("词：Vaundy"))
+        assertEquals("작곡: Vaundy", LyricsText.creditInKorean("作曲 : Vaundy"))
+        assertEquals("편곡: Vaundy", LyricsText.creditInKorean("编曲：Vaundy"))
+        assertEquals("프로듀서: Vaundy", LyricsText.creditInKorean("制作人：Vaundy"))
+        assertEquals("작사: A / B", LyricsText.creditInKorean("Written by: A / B"))
+        assertEquals("OP : Some Publisher", LyricsText.creditInKorean("OP : Some Publisher"))
+        assertEquals("First line", LyricsText.creditInKorean("First line"))
+        val page = LyricsTimeline.shown(song, sing = false, preview = false, koreanCredits = true)
+        assertEquals("작사: Someone", page[1].text)
+        assertEquals("First line", page[2].text)
+        assertEquals("作词 : Someone", LyricsTimeline.shown(song, sing = false, preview = false)[1].text)
+    }
+
     @Test
     fun pageKeepsCreditsDimmedPreviewDropsThem() {
         val page = LyricsTimeline.shown(song, sing = false, preview = false)

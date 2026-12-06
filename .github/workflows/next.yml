@@ -43,7 +43,21 @@ jobs:
       - run: |
           echo "VER=$(cat next/VERSION)" >> "$GITHUB_ENV"
           echo "CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
-      - run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :next:assembleDebug -PsirenVersionName="$VER" -PsirenVersionCode="$CODE"
+      # the self-test relay's address and app key (relay/README.md, as debug-apk.yml); nothing when its secrets are not set
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SELFTEST_APP_KEY: ${{ secrets.SELFTEST_APP_KEY }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "no relay secrets: APK without the relay"; exit 0; }
+          SUB=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["subdomain"])') || { echo "::warning::relay address not found"; exit 0; }
+          KEY="$SELFTEST_APP_KEY"
+          [ -n "$KEY" ] || KEY=$(printf 'siren-selftest-v1:%s' "$CLOUDFLARE_ACCOUNT_ID" | sha256sum | cut -c1-40)
+          echo "::add-mask::$KEY"
+          echo "RELAY_URL=https://siren-selftest.$SUB.workers.dev" >> "$GITHUB_ENV"
+          echo "RELAY_KEY=$KEY" >> "$GITHUB_ENV"
+      - run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :next:assembleDebug -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
       - if: always()
         run: |
           python3 - <<'PY'

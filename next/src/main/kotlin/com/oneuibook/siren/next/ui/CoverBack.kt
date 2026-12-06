@@ -80,6 +80,13 @@ class CoverMoves(private val scope: CoroutineScope) {
     var dir by mutableIntStateOf(0)
     /** Let go past the threshold: the song was asked for and the incoming cover holds until [holdFor] is no longer shown. */
     var holdFor by mutableStateOf<TrackId?>(null)
+    /**
+     * The song coming in, taken once when the pull turns its way (old incoming(dir): Player.neighbor(dir)); null where
+     * it is not known. (b42, user "앨범 스크롤 하면 한틱씩 튄다": read from the queue on every frame, it became the song
+     * after the next the moment the queue moved on, for the frames until the new song's own cover was drawn.)
+     */
+    var incoming by mutableStateOf<Track?>(null)
+        private set
     private var from = 0f
     private var job: Job? = null
     private var holdJob: Job? = null
@@ -94,10 +101,11 @@ class CoverMoves(private val scope: CoroutineScope) {
 
     fun grab() { job?.cancel(); from = swipe.value }
 
-    /** The finger is [travel] dp from where it went down; [has] whether a song is that way. */
-    fun drag(travel: Float, width: Float, has: (Int) -> Boolean) {
+    /** The finger is [travel] dp from where it went down; [has] whether a song is that way, [neighbor] which. */
+    fun drag(travel: Float, width: Float, has: (Int) -> Boolean, neighbor: (Int) -> Track? = { null }) {
         val raw = from + travel
         val d = if (raw < 0f) 1 else -1
+        if (d != dir || incoming == null) incoming = neighbor(d)
         dir = d
         val x = if (has(d)) raw else rubber(raw, width)
         job = scope.launch { swipe.snapTo(x) }
@@ -113,6 +121,7 @@ class CoverMoves(private val scope: CoroutineScope) {
             if (!ok) {
                 swipe.animateTo(0f, tween(BACK_MS, easing = POPUP_ENTER))
                 dir = 0
+                incoming = null
                 return@launch
             }
             val ms = max(100L, (200 * (1f - abs(x) / width)).roundToLong()).toInt()
@@ -124,15 +133,42 @@ class CoverMoves(private val scope: CoroutineScope) {
         }
     }
 
+    /**
+     * ⏭ / ⏮ (old skipByButton): the cover slides out and the next one in, 200 ms, then the song is asked for, as a
+     * swipe let go. False when a swipe is under way: the caller asks for the song at once.
+     */
+    fun byButton(d: Int, width: Float, neighbor: (Int) -> Track?, go: (Int) -> Unit, showing: TrackId?): Boolean {
+        if (busy || width <= 0f) return false
+        incoming = neighbor(d)
+        dir = d
+        job?.cancel()
+        job = scope.launch {
+            swipe.animateTo(if (d > 0) -width else width, tween(BUTTON_MS, easing = EMPHASIZED))
+            holdFor = showing
+            go(d)
+            holdJob?.cancel()
+            holdJob = scope.launch { delay(HOLD_MS); endHold() }
+        }
+        return true
+    }
+
     /** The new song's cover is drawn (or it took too long): the cover is back in its place. */
     fun shown(id: TrackId?) { if (holdFor != null && id != holdFor) endHold() }
 
+    /**
+     * The song asked for is the one shown now ([showing] is no longer the one the hold began on): the cover is in its
+     * place and nothing comes in beside it, from this very frame; [endHold] puts the values away after it. (b42: the
+     * incoming cover went a frame before the pull was back at 0, the stage still a width away for that frame.)
+     */
+    fun landed(showing: TrackId?): Boolean = holdFor != null && showing != holdFor
+
     private fun endHold() {
         holdJob?.cancel()
-        holdFor = null
-        dir = 0
         job?.cancel()
-        job = scope.launch { swipe.snapTo(0f) }
+        // (at once where nothing else moves the pull, as when the hold ends; the values are put away whatever happens)
+        job = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            try { swipe.snapTo(0f) } finally { holdFor = null; dir = 0; incoming = null }
+        }
     }
 
     /** Puts a swipe away at once (another layout, the lyrics, the player closing). */
@@ -170,6 +206,7 @@ class CoverMoves(private val scope: CoroutineScope) {
         const val COMMIT = 0.35f
         const val FLING_DP = 800f
         const val BACK_MS = 420
+        const val BUTTON_MS = 200
         const val HOLD_MS = 3000L
         const val FLIP_MS = 400f
         const val LIFT_GROW = 0.035f

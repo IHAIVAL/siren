@@ -45,7 +45,7 @@ object LyricsTimeline {
      * The lines to draw. The page keeps credit lines (dimmed, [Shown.credit]); the [preview] leaves them out and never
      * shows the pronunciation. Blank lines go (their time is a break).
      */
-    fun shown(l: Lyrics, sing: Boolean, preview: Boolean): List<Shown> {
+    fun shown(l: Lyrics, sing: Boolean, preview: Boolean, koreanCredits: Boolean = false): List<Shown> {
         val src = l.lines.filter { it.text.isNotBlank() && it.text.trim() != "♪" }
         val firstLyric = src.indexOfFirst { !it.credit && !isTagLine(it.text) }
         val out = ArrayList<Shown>(src.size)
@@ -56,7 +56,8 @@ object LyricsTimeline {
                 line.trans?.takeIf { it.isNotBlank() },
                 line.pron?.takeIf { sing && !preview && it.isNotBlank() },
             ).joinToString("\n").ifEmpty { null }
-            val text = line.text.trim()
+            // ([koreanCredits]: the app speaks Korean, so the credit lines' labels do too)
+            val text = line.text.trim().let { if (koreanCredits && line.credit) LyricsText.creditInKorean(it) else it }
             if (!l.synced || line.startMs < 0) { out += Shown(-1, -1, text, caption, credit, emptyList()); continue }
             if (credit) { out += Shown(line.startMs, line.startMs, text, caption, true, emptyList()); continue }
             val next = src.drop(i + 1).firstOrNull { it.startMs >= 0 }?.startMs ?: -1

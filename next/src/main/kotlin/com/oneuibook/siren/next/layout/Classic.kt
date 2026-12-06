@@ -141,6 +141,8 @@ object Classic {
         val limit = dotsY0 - (if (c) 40f else 64f)
         // coverFit
         val room = limit - s
+        val ct = titleY - padTop
+        val fit = !c && !side && W >= WIDE_MIN_W && ct - s < W
         val cover: Box = when {
             c && s > 0f && room - W < MIN_REFLECTION -> Box(0f, 0f, W, W)
             side -> {
@@ -153,6 +155,11 @@ object Classic {
                     Box(0f, s + band, W, s + band + W)
                 }
             }
+            // (b42, user "와이드 폴드 내부(4:3 에뮬레이팅)인데 커버 왜 꽉 차지..?" → the 폴드 울트라's way: a wide upright
+            // window too short for the whole cover over the card has the cover end at the card's top, whole and centred,
+            // the side mirrors beside it; the card and the strip are the cover's width. 0.20.0 has the cover edge to
+            // edge there, its foot under the card.)
+            fit -> { val hs = max(96f, ct - s); Box((W - hs) / 2f, s, (W + hs) / 2f, s + hs) }
             else -> {
                 val band = floorPx(autoTopBand(max(0f, room - W), CIDER_TOP_SHARE, 0f, TOP_SHARE_MIN_FREE), d)
                 var hh = max(96f, min(W, room - band))
@@ -162,15 +169,15 @@ object Classic {
                 Box(0f, s + band, W, s + band + hh)
             }
         }
-        val ct = titleY - padTop
         val cb = min(ctrlY + (if (side) 32f else 40f), stripTop - 8f)
         // (old bleedColW: beside a cover narrower than a wide pane the card's column is the cover's width and 12dp each side)
         val colW = if (cover.w < W - 0.5f && W >= 560f) min(W, cover.w + 24f) else W
         val colX = (W - colW) / 2f
-        val card = Box(colX + PLATEAU_FLOAT, ct, colX + colW - PLATEAU_FLOAT, ct + max(40f, cb - ct))
-        val strip = Box(PLATEAU_FLOAT, stripTop, W - PLATEAU_FLOAT, stripTop + stripH)
+        val card = if (fit) Box(cover.l, ct, cover.r, ct + max(40f, cb - ct))
+            else Box(colX + PLATEAU_FLOAT, ct, colX + colW - PLATEAU_FLOAT, ct + max(40f, cb - ct))
+        val strip = if (fit) Box(cover.l, stripTop, cover.r, stripTop + stripH) else Box(PLATEAU_FLOAT, stripTop, W - PLATEAU_FLOAT, stripTop + stripH)
         val lineBottom = titleY - (padTop + 8f)
-        val preview = Box(24f, lineBottom - lineRoom(fs), W - 24f, lineBottom)
+        val preview = if (fit) Box(card.l + 16f, lineBottom - lineRoom(fs), card.r - 16f, lineBottom) else Box(24f, lineBottom - lineRoom(fs), W - 24f, lineBottom)
         val more = Box(W - 12f - MORE, s + 8f, W - 12f, s + 8f + MORE)
         return Rest(if (side) Form.BLEED_SIDE else Form.BLEED, cover, card, strip, preview, more, 0f, c)
     }

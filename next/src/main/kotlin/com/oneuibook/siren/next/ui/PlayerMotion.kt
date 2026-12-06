@@ -159,6 +159,12 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         queueUp()
     }
 
+    /** The queue, up where it is not (two columns: a swipe up that began on the strip, b42). */
+    fun queueBySwipe() {
+        if (second == Panel.QUEUE || first() == Panel.QUEUE) return
+        toggleSheet()
+    }
+
     /** The song info, up (two columns: a swipe up, old showWideInfo). */
     fun openInfo() {
         if (pick(Panel.INFO)) return

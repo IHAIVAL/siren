@@ -107,7 +107,12 @@ fun Plateau(
     form: PlateauRows.Form,
     output: OutputLabel,
     actions: PlateauActions,
-    lyricLine: String? = null,
+    /**
+     * The raised block's live lyric line, drawn into the given box (b42, user "가사랑 플래토 너무 붙어있음. 가사 배경 삭제" /
+     * "저건 acomp 아니더라": the lyrics library's own line as the preview over the plateau, no dark pill behind it; it was
+     * a plain text on a 38 % scrim 3dp over the card, old NowLine).
+     */
+    lyric: (@Composable (Modifier, Float) -> Unit)? = null,
     dark: Boolean = isSystemInDarkTheme(),
     formTo: PlateauRows.Form = form,
     formK: Float = 0f,
@@ -185,7 +190,9 @@ fun Plateau(
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
         Label(s.track?.title.orEmpty(), rows[Part.TITLE], fg, shadow, bold = true, mark = "title")
         Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], fg.copy(alpha = 0.7f), shadow, mark = "artist", onTap = actions::artist)
-        LyricPill(lyricLine.orEmpty(), rows[Part.LYRIC])
+        rows[Part.LYRIC].let { li ->
+            if (lyric != null && li.alpha > 0.01f) lyric(Modifier.place(li.box).ciMark("lyric_pill").testTag(TAG_PILL).graphicsLayer { alpha = li.alpha }, li.sp)
+        }
         // (old FoldBar: its second line, the time too, at 70 %)
         val small = fg.copy(alpha = 0.6f + 0.1f * fk)
         // (old elapsed / remain: Ui.medium)
@@ -363,23 +370,6 @@ private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Sh
         style = TextStyle(color = color, fontSize = item.sp.sp, fontWeight = weight, shadow = shadow, textAlign = align),
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
-}
-
-/**
- * The raised block's live lyric line: a pill as wide as its text, centred, on the cover above the block's background
- * (old NowLine: white with a soft shadow on its own dark scrim, 38 %, in either theme).
- */
-@Composable
-private fun LyricPill(text: String, item: PlateauRows.Item) {
-    if (item.alpha <= 0.01f || text.isEmpty()) return
-    val b = item.box
-    Box(Modifier.place(b).ciMark("lyric_pill").testTag(TAG_PILL).graphicsLayer { alpha = item.alpha }, contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxHeight().background(Color(0x61000000), RoundedCornerShape(squircleRadius(b.w, b.h).dp))
-            .padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-            BasicText(text, style = TextStyle(color = Color.White.copy(alpha = 0.95f), fontSize = item.sp.sp,
-                shadow = Shadow(Color(0x99000000), Offset(0f, 1f * density()), 8f * density())), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
 }
 
 /** The card's face: the box from [top] dp down, its corners [r] dp. */

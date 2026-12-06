@@ -20,6 +20,36 @@ object LyricsText {
 
     fun isCreditLine(text: String): Boolean = CREDIT.containsMatchIn(text) || text.contains("著作权") || text.contains("著作權")
 
+    /** What a credit line's label says, in Korean (b42, user "가사 시작할때 곡? 작곡? 이런거 한글로 나오게"). */
+    private val CREDIT_KO: Map<String, String> = buildMap {
+        fun say(ko: String, vararg labels: String) { for (l in labels) this[l] = ko }
+        say("작사", "作词", "作詞", "词", "詞", "lyrics", "lyric", "lyricist", "written by", "words by")
+        say("작곡", "作曲", "曲", "composer", "composed by", "music by")
+        say("편곡", "编曲", "編曲", "arranger", "arranged by")
+        say("프로듀서", "制作人", "製作人", "producer", "produced by")
+        say("총괄 프로듀서", "监制", "監製")
+        say("믹싱", "混音", "mixed by", "mixing")
+        say("마스터링", "母带", "mastered by", "mastering")
+        say("코러스", "和声", "和聲")
+        say("녹음", "录音", "錄音")
+        say("기타", "吉他")
+        say("베이스", "贝斯", "貝斯")
+        say("드럼", "鼓")
+        say("현악", "弦乐", "弦樂")
+        say("제작", "出品")
+        say("발매", "发行", "發行")
+    }
+
+    /**
+     * A credit line with its label in Korean, the names as they are: "作词 : Vaundy" → "작사: Vaundy". A line whose label
+     * is not known (OP, SP, the copyright notice) stays as it is.
+     */
+    fun creditInKorean(text: String): String {
+        val m = CREDIT.find(text) ?: return text
+        val ko = CREDIT_KO[m.groupValues[1].lowercase(Locale.ROOT)] ?: return text
+        return ko + ": " + text.substring(m.range.last + 1).trim()
+    }
+
     /** Standard LRC ([offset:±ms] honoured), enhanced LRC word timing, else the plain text unsynced. */
     fun parse(synced: String?, plain: String?): Lyrics? {
         val lines = ArrayList<Line>()
