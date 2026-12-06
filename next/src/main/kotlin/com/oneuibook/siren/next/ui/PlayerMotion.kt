@@ -164,13 +164,17 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** The queue, up (the lyrics' ☰: old `if (panel == 1) setPanel(2)`, nothing while the lyrics are the second pane). */
     fun openQueue() { if (second != Panel.LYRICS) queueUp() }
 
-    /** Back: the sheet, then the lyrics, then the full window, then the player. False when nothing was open. */
+    /**
+     * Back: the sheet, then the lyrics, then the full window, then the player. False when nothing was open.
+     * (Old MainActivity.onBackPressed: the split closes too, np.close, once the pages beside it are on their first page,
+     * which have Back before this. Ally QA 12-06, the tablet: Next's Back did nothing in the split.)
+     */
     fun back(split: Boolean): Boolean = when {
         second != null -> { closeSecond(); true }
         sheet.targetValue > 0f -> { if (onePane && info && infoOverQueue) info = false else run(sheet, 0f); true }
         lyrics.targetValue > 0f -> { runLyrics(0f); true }
         split && expand.targetValue > 0f -> { run(expand, 0f); true }
-        !split && open.targetValue > 0f -> { run(open, 0f); true }
+        open.targetValue > 0f -> { run(open, 0f); true }
         else -> false
     }
 

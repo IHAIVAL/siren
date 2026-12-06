@@ -849,6 +849,12 @@ abstract class BehaviourRig {
         handleToFull("S5")
         back()
         check("S5", "전체화면에서 뒤로가기 → 스플릿", motion.expand.value <= 0.01f && motion.open.value >= 0.99f, "expand=${motion.expand.value}")
+        // S10 (Ally QA 12-06): in the split, with the pages on their first page, Back closes the player and the music bar
+        // comes back (old MainActivity.onBackPressed: np.close); Next's Back did nothing there
+        back()
+        settle(900)
+        check("S10", "스플릿에서 뒤로가기: 플레이어가 닫히고 음악 바가 돌아옴 (0.20.0과 같음)", motion.open.value <= 0.01f && bar(w).mini != null,
+            "open=${motion.open.value} mini=${bar(w).mini}")
         commonPlayerChecks()
         at(1f)
         if (kind() == WindowKind.TABLET_SPLIT) {
@@ -1006,7 +1012,8 @@ abstract class BehaviourRig {
             nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_BACK_THUMB }?.let { th ->
                 val want = l.pane.t + spec().insets.top + if (kind().split && motion.expand.value < 0.5f) 52f else 24f
                 // (the row's top: the picture's, or the album's name's where two lines of it make the row taller)
-                val nameTop = nodes().filter { n -> texts(n).any { it == name } }.minOfOrNull { it.boundsInRoot.top } ?: Float.MAX_VALUE
+                // (the name on the album side itself, in the player's pane: the pages beside it can show the same album)
+                val nameTop = nodes().filter { n -> n.boundsInRoot.left >= l.pane.l * d - 1f && texts(n).any { it == name } }.minOfOrNull { it.boundsInRoot.top } ?: Float.MAX_VALUE
                 val rowTop = minOf(th.boundsInRoot.top, nameTop) / d
                 check("G2", "뒤집힌 앨범 면이 상태바 아래 24dp(분할 칸 52dp)에서 시작", kotlin.math.abs(rowTop - want) < 1.5f, "row top=$rowTop thumb top=${th.boundsInRoot.top / d} want=$want")
             } ?: check("G2", "뒤집힌 앨범 면의 그림", false, "not found")
