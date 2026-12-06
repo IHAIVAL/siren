@@ -4,4 +4,25 @@
     <string name="lyr_other_version_timed">(Lyrics from another version · timing approximate)</string>
     <string name="lyrics_start_guess">Lyrics start: back to the guess</string>
     <string name="lyr_src_loose">Another version\'s lyrics</string>
+    <!-- lyrics edit and share card (old LyricsEdit, LyricsCard) -->
+    <string name="lyrics_edit">Write or edit lyrics</string>
+    <string name="lyrics_edit_saved_entry">Edit my lyrics</string>
+    <string name="lyrics_local_label">My lyrics</string>
+    <string name="lyrics_edit_hint">[mm:ss.xx] for synced lyrics, or plain lines. Add a translation as \"original || translation\".</string>
+    <string name="lyrics_edit_template">Template</string>
+    <string name="lyrics_edit_file">File (.lrc/.txt)</string>
+    <string name="lyrics_edit_current">Current lyrics</string>
+    <string name="lyrics_edit_save">Save for this song</string>
+    <string name="lyrics_edit_delete">Delete</string>
+    <string name="lyrics_edit_saved">Lyrics saved for this song</string>
+    <string name="lyrics_edit_deleted">Your lyrics were deleted. Lyrics are found automatically again.</string>
+    <string name="lyrics_edit_loading">Loading from %1$s…</string>
+    <string name="lyrics_edit_loaded">Loaded from %1$s · %2$d lines. Edit and save.</string>
+    <string name="lyrics_edit_none">%1$s has no lyrics for this song</string>
+    <string name="lyrics_edit_empty">There are no lyrics to save</string>
+    <string name="lyrics_edit_check_synced">Synced lyrics · %1$d lines</string>
+    <string name="lyrics_edit_check_plain">Plain lyrics · %1$d lines</string>
+    <string name="lyrics_edit_check_trans">%1$d translated</string>
+    <string name="lyrics_share">Share lyrics</string>
+    <string name="lyrics_share_pick">Share from this line</string>
 </resources>

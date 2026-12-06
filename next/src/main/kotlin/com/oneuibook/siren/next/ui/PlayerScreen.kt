@@ -748,7 +748,17 @@ private fun aaEntries(c: android.content.Context, app: SirenApp, id: TrackId?, w
     }
     // (old lyricsQuickMenu's "가사 직접 연결": the song's lyrics picked by hand, b32 item 8)
     app.store.value.track?.takeIf { it.id == id }?.let { t ->
+        // (old F1: a card of a few lyric lines, from the line the user picks)
+        if (words != null && words.lines.any { !it.note && it.text.isNotBlank() })
+            e += MenuEntry(c.getString(R.string.lyrics_share), com.oneuibook.siren.next.browse.BIcon.LINK) {
+                // (old: the line sung now, synced lyrics only, on the lyrics' own clock)
+                val at = if (words.synced) words.lineAt(app.store.value.playback.positionAt(android.os.SystemClock.elapsedRealtime()) - app.lyricOffsets.shiftOf(id)) else 0
+                app.sharing = com.oneuibook.siren.next.browse.ShareLines(t, com.oneuibook.siren.next.lyrics.LyricsCard.texts(words), at)
+            }
         e += MenuEntry(c.getString(R.string.lyrics_hook), com.oneuibook.siren.next.browse.BIcon.LINK) { app.linking = t }
+        // (old Prism 9.5 A1A6: write or edit this song's lyrics; saved lyrics win over every online source)
+        val mine = words?.source == c.getString(R.string.lyrics_local_label)
+        e += MenuEntry(c.getString(if (mine) R.string.lyrics_edit_saved_entry else R.string.lyrics_edit), com.oneuibook.siren.next.browse.BIcon.LYRICS) { app.editing = t }
         // (old "가사 출처": where the lyrics and the translation came from; b42 feedback 14)
         if (words != null) e += MenuEntry(c.getString(R.string.lyrics_info), com.oneuibook.siren.next.browse.BIcon.INFO) { app.lyricsInfo = t }
     }

@@ -50,6 +50,14 @@
             android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
             tools:node="remove" />
 
+        <!-- The lyrics card picture handed to the app it is shared with (old ShareProvider): not exported, read grant only,
+             plain names in cache/share only. -->
+        <provider
+            android:name=".ShareProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

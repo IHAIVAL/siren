@@ -316,6 +316,28 @@ class LyricsLink(
 
     fun backToAutomatic(t: Track) { pins.remove(key(t)); changed(t) }
 
+    // ---- written by hand (old LyricsEdit) ------------------------------------------------------------------------
+
+    /** The lyrics the user wrote for the song ([LyricsEdit]), or null. */
+    fun local(t: Track): Lyrics? = pins.read(key(t))?.takeIf { it.provider == LyricsEdit.SRC_LOCAL }?.lyrics
+
+    /** Saves the editor's text as the song's lyrics (they win over every source), named [label]. False: nothing to save. */
+    fun saveLocal(t: Track, raw: String?, label: String): Boolean {
+        val r = LyricsEdit.parse(raw) ?: return false
+        val done = LyricsText.fitEnds(r.copy(source = label, srcDurationMs = t.durationMs), t.durationMs)
+        return save(t, LyricsPins.Entry(LyricsEdit.SRC_LOCAL, "", t.title, t.artist, t.durationMs, done))
+    }
+
+    /** One provider's lyrics for the song as the editor's template (old LyricsEdit.template). Worker thread. */
+    fun template(t: Track, id: String): Lyrics? = runCatching {
+        val q = query(t)
+        val want = wantKo()
+        if (id == NAMU) {
+            val timing = providers.firstOrNull { it.id == "netease" }?.let { p -> runCatching { p.lookup(q, want) }.getOrNull() }
+            NamuFill(namu).fill(q, timing, want)?.takeIf { it.source.contains("Namuwiki") }
+        } else providers.firstOrNull { it.id == id }?.lookup(q, want)
+    }.getOrNull()?.takeIf { it.lines.isNotEmpty() }
+
     fun noLyrics(t: Track) { pins.writeNone(key(t)); changed(t) }
 
     fun pinned(t: Track): Boolean = pins.has(key(t))
@@ -324,6 +346,8 @@ class LyricsLink(
     fun picked(t: Track): Pair<String?, String?> {
         val e = pins.read(key(t)) ?: return null to null
         if (e.none) return null to null
+        // (old describe: lyrics written by hand are named by their label, "내가 저장한 가사")
+        if (e.provider == LyricsEdit.SRC_LOCAL) return (e.lyrics?.source?.ifEmpty { null } ?: e.provider) to null
         val s = syncOf(e)?.first?.let { c -> providerName(c.provider) + if (c.title.isNotEmpty()) " · " + c.title else "" }
         val f = fillOf(e)?.let { x ->
             val what = when (x.provider) {

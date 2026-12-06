@@ -68,6 +68,10 @@ class SirenApp : Application() {
         internal set
     /** The song whose lyrics are being linked by hand (the sheet is open), or null. */
     var linking by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
+    /** The song whose lyrics are being written or edited by hand ("가사 직접 입력·편집", old LyricsEdit). */
+    var editing by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
+    /** The song whose "가사 공유" line list is up (old shareLyricsMenu). */
+    var sharing by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.ShareLines?>(null)
     /** The song whose "가사 출처" sheet is up. */
     var lyricsInfo by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
     /** "이어서 재생": Spotify's queue, or the rest of the playlist / album (b30). */

@@ -4,4 +4,25 @@
     <string name="lyr_other_version_timed">（別バージョンの歌詞・タイミングは目安）</string>
     <string name="lyrics_start_guess">歌詞の開始を推定に戻す</string>
     <string name="lyr_src_loose">別バージョンの歌詞</string>
+    <!-- lyrics edit and share card (old LyricsEdit, LyricsCard) -->
+    <string name="lyrics_edit">歌詞を入力・編集</string>
+    <string name="lyrics_edit_saved_entry">自分の歌詞を編集</string>
+    <string name="lyrics_local_label">保存した歌詞</string>
+    <string name="lyrics_edit_hint">[mm:ss.xx] を付けると同期歌詞、なければ通常の歌詞です。「原文 || 訳」で訳も入れられます。</string>
+    <string name="lyrics_edit_template">テンプレート</string>
+    <string name="lyrics_edit_file">ファイル (.lrc/.txt)</string>
+    <string name="lyrics_edit_current">今の歌詞</string>
+    <string name="lyrics_edit_save">この曲に保存</string>
+    <string name="lyrics_edit_delete">削除</string>
+    <string name="lyrics_edit_saved">この曲の歌詞を保存しました</string>
+    <string name="lyrics_edit_deleted">保存した歌詞を削除しました。また自動で探します。</string>
+    <string name="lyrics_edit_loading">%1$s から読み込み中…</string>
+    <string name="lyrics_edit_loaded">%1$s から読み込みました · %2$d 行。直して保存してください。</string>
+    <string name="lyrics_edit_none">%1$s にこの曲の歌詞がありません</string>
+    <string name="lyrics_edit_empty">保存する歌詞がありません</string>
+    <string name="lyrics_edit_check_synced">同期歌詞 %1$d 行</string>
+    <string name="lyrics_edit_check_plain">通常の歌詞 %1$d 行</string>
+    <string name="lyrics_edit_check_trans">訳 %1$d 行</string>
+    <string name="lyrics_share">歌詞を共有</string>
+    <string name="lyrics_share_pick">この行から共有</string>
 </resources>
