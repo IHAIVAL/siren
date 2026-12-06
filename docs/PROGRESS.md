@@ -4366,3 +4366,37 @@ A1~A10은 이번 수정 빌드에, 웹 플레이어 먼저 묻기(P6: 옛 `Spoti
 - 묶음: C1~C7(Prism에서 가져옴), S1~S2(Siren 규칙대로 다르게), N1~N4(Next 구멍). 0.0.11 병합 뒤 브랜치에서 시작.
 - 사용자 결정 대기: 시작 승인 + 질문 1(풀 플레이어 열림 + 다른 기기 재생일 때 확인 간격 15초 / 지금 그대로). 답은 이 절에 이어 적음.
 - 답(사용자 카드 12-07 01:32 KST): "승인, 확인 간격은 그대로". 계획 승인. 다른 기기 재생 확인 간격은 지금 값 유지(15초 확인은 넣지 않음), 앱 기기 재생 중 90초 안전 확인만 추가. 코드는 Opus 스레드가 0.0.11 병합 뒤 브랜치에서 `docs/CONNECT_PLAN.md`를 받아 씀(이 브랜치의 문서 커밋 둘을 합칠 것).
+
+### Spotify Connect 고치기: 구현 (12-07, Opus 스레드 "Build Prism-based Spotify Connect fixes", 브랜치 `claude/project-thread-5mh3zy`)
+
+`docs/CONNECT_PLAN.md` 6절 순서대로, 항목 하나에 커밋 하나와 회귀 테스트 하나. 0.0.11(`70854d3e`) 위. APK는 만들지 않음(빌드 스레드가 합침).
+Prism `259c566a`(MIT)의 Java를 Kotlin으로 옮김. 저장소 `LICENSE`의 원본 저작권 줄 유지, `DeviceNames.kt` 머리에 출처 적음.
+
+| 항목 | 내용 | 테스트 |
+|---|---|---|
+| S1 | 기기 없음 복구가 다른 기기(활성·스마트폰·아무거나)를 고르던 부분 삭제. 앱 기기만, 안 되면 "재생할 기기를 찾지 못했어요" | `SpotifyPlaybackTest.connectS1NoFallbackToAnotherDevice` |
+| S2 | 다른 기기(TV·PC)로 보낸 명령이 404면 복구하지 않고 "〈이름〉에 연결할 수 없어요" + 상태 다시 읽음. 앱이 스스로 보내는 반복 설정·양보 일시정지는 조용히 | `connectS2VanishedRemoteIsSaidNotMoved` |
+| C2 | `not_ready` → 3.5초 뒤 다시 연결(30초에 3번), 인증 오류 → 토큰 새로 받고 2.2초 뒤 다시(2번), 네트워크 바뀌면 다시 연결, `ready`가 실패 표시 지움. 자가 진단에 횟수 | `WebPlaybackTest.connectC2ReconnectCounts`, `connectC2PageConnectsAgain` |
+| C3 | 목록에 없는 앱 기기 → 새 페이지(“플레이어를 시작하는 중이에요”) → 새 id로 재생 → 또 404면 전송(play=false) 뒤 350ms 후 다시. 8초 안에 등록 안 된 페이지도 새로 만들고, 그때 기기 없이 보내지 않음. 자가 진단에 다시 만든 횟수·마지막 복구 경로 | `connectC3StaleDeviceIsMadeAgain` |
+| C4 | 재생 요청 순서: 404 → 250ms 뒤 한 번 더 → 곡 목록 → 복구. 다른 거절 → 곡 목록 → 누른 곡 하나. 성공 250ms 뒤 반복 설정 다시 | `connectC4PlayRetryOrder` |
+| N1 | 페이지가 빈 상태를 주면, 또는 앱 기기에 ⏯·⏭·⏮·탐색을 보냈는데 1.5초 안에 상태가 안 오면 `/me/player` 한 번 | `connectN1PlaybackTakenAwayIsNoticed` |
+| N2 | 다른 기기 재생 중인데 앱 기기가 재생 상태를 보내면 `/me/player` 한 번(4초 제한 안에서) | `connectN2PlaybackHandedHereIsNoticed` |
+| N3 | 전송 뒤 1.5·4·8초 확인, 고른 기기를 말할 때까지 다른 기기 답은 무시, 8초에도 아니면 실제 상태 + "〈이름〉(으)로 옮기지 못했어요". 전송 실패도 같은 문구, 복구 안 돎 | `connectN3TransferIsConfirmed` |
+| C5 | 앱 기기 재생 중 + 화면에 있을 때 90초마다 `/me/player` 한 번(85초 안에 물었으면 건너뜀). 다른 기기 간격은 그대로(사용자 결정) | `connectC5SafetyCheckWhileTheInAppDevicePlays` |
+| C1 | `KeepAliveWebView`: 앱 기기 재생 중이거나 재생 요청 뒤 15초 동안 창이 숨어도 "보임"으로, `onPause` 무시. 재생 요청 때 타이머 다시 켬 | `WebPlaybackTest.connectC1PageKeptAwakeWhilePlaying` |
+| C7 | 같은 곡 재생 중 답의 위치가 화면 시계와 1.2초 안이면 시계 유지(확인 때마다 진행 바·가사가 튀던 것) | `connectC7PositionKeepsItsClock` |
+| C6 | `spotify/DeviceNames.kt`(Prism 규칙 181개 그대로): 출력 목록·재생 중 줄·앱 기기 이름을 정식 이름으로("SM-F956N" → "Galaxy Z Fold6"/"갤럭시 Z 폴드6"). Siren 기기 이름은 안 바꿈 | `DeviceNamesTest` 2개 |
+| N4 | `is_restricted` 기기는 흐리게, 누르면 "이 기기는 여기서 조작할 수 없어요". 목록이 열려 있으면 5초 뒤 한 번 더 받아 줄만 바꿈(`MenuHost.update`, 다시 열리지 않음) | `OutputsTest.connectN4RestrictedDeviceIsNotTransferredTo` |
+
+새 문구 4개 ×3(영·한·일): `play_remote_gone`(S2), `play_starting`(C3), `play_transfer_failed`(N3), `output_restricted`(N4).
+
+로컬(70854d3e 위로 올린 뒤): 단위 503개(건너뜀 13, 실패 0), 동작 검사 통과. 바꾼 기존 테스트 기대값 없음.
+
+계획과 다른 점·판단:
+- C3: 앱이 꺼져 창이 없으면(활동이 기기를 띄운 적 없음) 페이지를 새로 만들 수 없어 복구는 "기기 없음"으로 끝남(Prism은 창 없이 앱 컨텍스트로 만듦. Next의 `start`는 활동이 필요).
+- C4: Prism처럼 404의 대체는 곡 목록까지만, "누른 곡 하나"는 404가 아닌 거절에만.
+- 앱 기기를 못 쓰는 폰(스트리밍 권한 없음)이나 앱 기기가 영구 실패(계정·초기화 오류)일 때는 지금처럼 기기 없이 보냄(Spotify 답으로 "Premium 필요" 같은 이유를 보이려고; 기존 테스트 `aPlayThatGoesNowhereSaysWhy`). 이 경우 Spotify의 활성 기기에서 소리가 날 수 있음.
+- N1(a) 페이지의 빈 상태가 실제로 오는지는 공식 문서에 없어 실기기 확인 항목. 안 와도 (b)와 C5가 받침.
+- `AppSession`은 건드리지 않음.
+
+[실기기] 확인(확인 전, 폴드 울트라 + PC 또는 태블릿): `docs/CONNECT_PLAN.md` 6절 8개 그대로.
