@@ -153,6 +153,24 @@ object Dock {
         return Geo(pill, foldTab, m, false)
     }
 
+    /** The cover's picture on the music bar [mini] (old Dock.miniRects). */
+    fun art(mini: LBox, tablet: Boolean): LBox {
+        val s = mini.h - (if (tablet) 16f else 20f)
+        val x = mini.l + (if (tablet) 8f else 15f)
+        return LBox(x, mini.cy - s / 2f, x + s, mini.cy + s / 2f)
+    }
+
+    /**
+     * Where the player grows out of in the window [win] (old NowPlaying miniR / miniArt): the music bar over the pages'
+     * whole width, [folded] between the two buttons.
+     */
+    fun spot(win: com.oneuibook.siren.next.layout.WindowSpec, folded: Boolean = false): com.oneuibook.siren.next.layout.BarSpot {
+        val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
+        val g = geometry(win.w, win.h, win.insets.bottom, tablet, 4, 1f, if (folded && !tablet && win.w < ROW_MIN_W) 1f else 0f, win.w)
+        val mini = g.mini ?: LBox(SIDE, g.pill.t - GAP - MINI_H, win.w - SIDE, g.pill.t - GAP)
+        return com.oneuibook.siren.next.layout.BarSpot(mini, art(mini, tablet))
+    }
+
     /** The height the bar covers above the area's foot (the pages pad by this). */
     fun chrome(g: Geo, h: Float): Float = h - minOf(g.pill.t, g.mini?.t ?: g.pill.t)
 }
@@ -178,6 +196,8 @@ fun BottomBar(
     onOpenDrag: ((Float) -> Unit)? = null, onOpenRelease: ((Float) -> Unit)? = null,
     /** The pages behind, for the bars' frost (old Dock's Glass backdrop). */
     backdrop: com.oneuibook.siren.next.look.Backdrop? = null,
+    /** The player has grown over the music bar: the bar is not drawn (it keeps its place; read as it is drawn). */
+    miniCovered: () -> Boolean = { false },
 ) {
     val miniBlur = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val barBlur = androidx.compose.ui.graphics.rememberGraphicsLayer()
@@ -287,7 +307,7 @@ fun BottomBar(
             fun cardR(b: LBox) = minOf(b.h / 2f, Dock.CARD_R) * dp
             // the music bar (drawn under the pill, as the old drawDock)
             val mini = g.mini
-            if (mini != null && miniShow > 0.01f && t != null) {
+            if (mini != null && miniShow > 0.01f && t != null && !miniCovered()) {
                 val o = Offset(mini.l * dp, mini.t * dp)
                 val sz = Size(mini.w * dp, mini.h * dp)
                 val mr = cardR(mini)
@@ -316,9 +336,10 @@ fun BottomBar(
                     val fg = if (onArt) Color.White else ink(dark)
                     val fg2 = if (onArt) Color(0xB3FFFFFF) else ink2(dark)
                     val tab = g.tablet
-                    val artS = mini.h - (if (tab) 16f else 20f)
-                    val ax = mini.l + (if (tab) 8f else 15f)
-                    val ay = mini.cy - artS / 2f
+                    val ab = Dock.art(mini, tab)
+                    val artS = ab.w
+                    val ax = ab.l
+                    val ay = ab.t
                     val artR = maxOf(6f, minOf(mini.h / 2f, Dock.CARD_R) - (mini.h - artS) / 2f)
                     if (artImg != null) clipPath(Path().apply { addRoundRect(RoundRect(ax * dp, ay * dp, (ax + artS) * dp, (ay + artS) * dp, CornerRadius(artR * dp))) }) {
                         drawImage(artImg, IntOffset.Zero, IntSize(artImg.width, artImg.height), IntOffset((ax * dp).toInt(), (ay * dp).toInt()),
@@ -389,7 +410,7 @@ fun BottomBar(
 }
 
 /** One line of text, [x] its start (or end / middle), [baseline] its baseline, cut with an ellipsis at [maxW] (dp). */
-private fun DrawScope.text(
+internal fun DrawScope.text(
     measurer: TextMeasurer, s: String, x: Float, baseline: Float, maxW: Float, sp: Float, color: Color,
     weight: FontWeight = FontWeight.Normal, end: Boolean = false, center: Boolean = false,
 ) {

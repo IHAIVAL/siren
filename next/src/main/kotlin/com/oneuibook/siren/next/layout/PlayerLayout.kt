@@ -83,8 +83,20 @@ data class PlayerLayout(
     val headerAlpha: Float = 0f,
     val chipsAlpha: Float = 0f,
     val coverAlpha: Float = 1f,
-    /** The pane's corner radius (dp): round while a split's pane rises out of the bottom, square at rest. */
+    /** The pane's corner radius (dp): round while the player grows out of the music bar, square at rest. */
     val paneR: Float = 0f,
+    /**
+     * Opening and closing (b32 item 2, user "재생바 → 플레이어 변하는 전환"; old NowPlaying.dispatchDraw, the rect from
+     * miniR to the player's place): [pane] is what shows, grown out of the music bar; the content stays laid out for the
+     * pane at rest, [frame], and is drawn [scale] times its size from the pane's top left corner. Null: the pane itself.
+     */
+    val frame: Box? = null,
+    val scale: Float = 1f,
+    /** The pane comes in over the music bar it grows out of by this much (the bar is drawn until it is covered). */
+    val paneAlpha: Float = 1f,
+    /** The music bar's title and artist stay where they were on [bar] and fade out (old drawBarTextFading), by this much. */
+    val barText: Float = 0f,
+    val bar: BarSpot? = null,
     /**
      * Where the cover and its mirror are drawn (null: the whole pane). With the lyrics open on the unfolded screen upright
      * the left half is the cover screen's player and its mirror stays in that half (b30, user "걍 커버랑 같은 화면을 렌더").
@@ -97,7 +109,19 @@ data class PlayerLayout(
      */
     val stageMelt: Float = 0f,
     val ghosts: List<Ghost> = emptyList(),
-)
+) {
+    /** Where the pane's content is laid out. */
+    val content: Box get() = frame ?: pane
+
+    /** Where a box of the content shows in the window (itself at rest; smaller, from the pane's corner, while the player grows). */
+    fun shown(b: Box): Box {
+        val c = content
+        return Box(pane.l + (b.l - c.l) * scale, pane.t + (b.t - c.t) * scale, pane.l + (b.r - c.l) * scale, pane.t + (b.b - c.t) * scale)
+    }
+}
+
+/** Where the player grows out of: the music bar and the cover's picture on it (dp, the window's). */
+data class BarSpot(val bar: Box, val art: Box)
 
 /**
  * The old lyrics view's two looks and its text insets (LyricsView pad / setBig / syncLyricsPlace): the phone's 26sp
@@ -176,9 +200,8 @@ object Layout {
      */
     const val PARKED_X = 14f
     const val HANDLE_PARKED_H = 200f
-    /** The split pane's rise: from this far under the window's bottom, with corners this round (old riseSpan, 28dp). */
+    /** Shut, the player is this far under the window's foot. */
     const val RISE_GAP = 8f
-    const val RISE_R = 28f
     /** The tablet's full window with one pane open: the cover's column (old TABLET_ONE_PANE_STAGE), and the panes' margins. */
     const val TABLET_ONE_PANE = 0.4f
     const val TABLET_PANE_IN = 16f
@@ -212,13 +235,14 @@ object Layout {
         p: Progress,
         share: Float = SplitShare.default(WindowKind.of(win), win.w),
         m: PlateauMetrics = PlateauMetrics(),
+        spot: BarSpot? = null,
     ): PlayerLayout {
+        val from = spot ?: com.oneuibook.siren.next.ui.Dock.spot(win)
         val kind = WindowKind.of(win)
         val full = win.box
         if (!kind.split) {
             val content = content(kind, full, win, p, m, inSplit = false)
-            // opening: the player rises from the bottom (the bottom bar's morph is drawn by the bar, N8)
-            return content.moved(0f, (1f - p.open) * win.h).copy(pages = if (p.open < 1f) full else null)
+            return grow(content, win, p.open, from).copy(pages = if (p.open < 1f) full else null)
         }
         val span = win.w - SplitShare.BAND
         val paneW = span * share
@@ -290,15 +314,46 @@ object Layout {
         val hx = maxOf(band.l + SplitShare.BAND / 2f, PARKED_X)
         val hh = if (band.l + SplitShare.BAND / 2f < PARKED_X) minOf(HANDLE_PARKED_H, win.h) else win.h
         out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f))
-        // opening: the pane rises whole out of the bottom, laid out as it will be, while the pages make room; its corners
-        // round off on the way (old NowPlaying SPLIT_RISE: dy = (1 − p) × (window + 8dp), radius 28dp → 0 by p²;
-        // b27 user "위로 올라오면서 열려야지", it slid in from the right)
-        if (p.open < 1f) {
-            val dy = (1f - p.open) * (win.h + RISE_GAP)
-            out = out.moved(0f, dy).copy(pages = Box(0f, 0f, lerp(win.w, pagesSplit.r, p.open), win.h), paneR = lerp(RISE_R, 0f, p.open * p.open))
-        }
+        // opening: the pages keep the whole window until the pane is there, then make room once (b32 item 2, user 12-06:
+        // narrowed with the pane they were laid out again on every frame, the recent tiles resizing, a black gap beside
+        // them; old slideInPlayer / setOpenP, user 12-03 19:11 "올릴때 탐색창 전환 애니메이션 그지"). The band and the handle
+        // come with the pages' new width.
+        if (p.open < 1f) out = grow(out, win, p.open, from).copy(pages = full, band = null, handle = null)
         return out
     }
+
+    /** Share of the opening by which the bar's text has faded out (old BAR_TEXT_GONE). */
+    const val BAR_TEXT_GONE = 0.35f
+    /** Share of the opening by which the pane covers the music bar. */
+    const val GROW_OPAQUE = 0.1f
+
+    /**
+     * The player [k] of the way open (old NowPlaying.dispatchDraw, value for value): its rect goes from the music bar to
+     * its place, the corners from the bar's capsule through 38dp × 1.4 × (1 − k) to square, the content is the resting
+     * layout scaled by the rect's width, and the cover flies from the bar's picture to its place a little ahead
+     * (k × 1.08). Shut, it is out of the window, under its foot.
+     */
+    private fun grow(l: PlayerLayout, win: WindowSpec, k: Float, from: BarSpot): PlayerLayout {
+        if (k >= 1f) return l
+        if (k <= 0f) return l.moved(0f, win.h + RISE_GAP)
+        val rest = l.pane
+        // (the tablet's music bar is wider than the pane beside the pages and starts left of it: the pane grows out of
+        // the part of the bar in its own column, so nothing in it is ever drawn larger than it will be)
+        val bar = Box(maxOf(from.bar.l, minOf(rest.l, from.bar.r - 1f)), from.bar.t, minOf(from.bar.r, rest.r), from.bar.b)
+        val art = from.art.offset(bar.l - from.bar.l, 0f)
+        val pane = lerp(bar, rest, k)
+        val sc = if (rest.w > 0f) pane.w / rest.w else 1f
+        fun shown(b: Box) = Box(pane.l + (b.l - rest.l) * sc, pane.t + (b.t - rest.t) * sc, pane.l + (b.r - rest.l) * sc, pane.t + (b.b - rest.t) * sc)
+        fun laid(b: Box) = Box(rest.l + (b.l - pane.l) / sc, rest.t + (b.t - pane.t) / sc, rest.l + (b.r - pane.l) / sc, rest.t + (b.b - pane.t) / sc)
+        val cover = laid(lerp(art, shown(l.cover), (k * 1.08f).coerceIn(0f, 1f)))
+        val r = lerp(bar.h / 2f, 38f * (1f - k) * 1.4f, (k * 1.2f).coerceIn(0f, 1f))
+        return l.copy(
+            pane = pane, frame = rest, scale = sc, cover = cover, sheet = sheetOf(cover), paneR = if (k >= 0.999f) 0f else r,
+            paneAlpha = (k / GROW_OPAQUE).coerceIn(0f, 1f), barText = 1f - smooth((k / BAR_TEXT_GONE).coerceIn(0f, 1f)), bar = BarSpot(bar, art),
+        )
+    }
+
+    private fun smooth(t: Float) = t * t * (3f - 2f * t)
 
     private fun PlayerLayout.moved(dx: Float, dy: Float) = copy(
         pane = pane.offset(dx, dy), band = band?.offset(dx, dy), handle = handle?.offset(dx, dy),

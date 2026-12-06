@@ -189,9 +189,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             }
         }
         val host = remember { object : PlayerHost { override fun output() = pm.output() } }
-        // the music bar's drag up moves the player with the finger over the rise's whole travel (the split pane rises from
-        // 8dp under the window, the phone's player from its foot)
-        val span = if (kind.split) win.h + com.oneuibook.siren.next.layout.Layout.RISE_GAP else win.h
+        // the music bar's drag up opens the player with the finger: beside the pages its top edge goes with the finger
+        // from the bar's place to the window's top; elsewhere it is open after 280dp (old MainActivity.OPEN_DRAG_DP)
+        val span = if (kind.split) com.oneuibook.siren.next.ui.Dock.spot(win).bar.t.coerceAtLeast(120f) else OPEN_DRAG_DP
         val lift = remember(span) { { dy: Float -> motion.drag(motion.open, -dy / span); Unit } }
         // (old MainActivity.onMiniDragEnd: open on a flick up faster than 400dp/s, or past 35% when not flung down)
         val letGo = remember(span) { { vy: Float ->
@@ -203,11 +203,18 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         val appBack = remember { com.oneuibook.siren.next.look.Backdrop() }
         appBack.layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
         Box(Modifier.fillMaxSize().backdropOf(appBack)) {
-            PlayerScreen(app, win, motion, host, plateau) { mod -> Pages(app, mod, win, kind, actions, motion.open.targetValue >= 1f, lift, letGo) { motion.run(motion.open, 1f) } }
+            // (the pages make room for the player beside them once it is there, not on its way: b32 item 2; the music bar
+            // is drawn until the player growing out of it covers it)
+            val beside by remember(motion) { androidx.compose.runtime.derivedStateOf { motion.open.value >= 1f } }
+            val barFolded = remember { mutableStateOf(false) }
+            PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }) { mod ->
+                Pages(app, mod, win, kind, actions, beside, barFolded, { motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE }, lift, letGo) { motion.run(motion.open, 1f) }
+            }
         }
         // the song sheets over everything, the player included, and the menu over them
         val glassBack = remember(appBack, s.palette) { com.oneuibook.siren.next.look.GlassBack(appBack, s.palette.glow.take(2).takeIf { s.track != null && it.size >= 2 }) }
-        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.look.LocalGlassBack provides glassBack) {
+        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.look.LocalGlassBack provides glassBack,
+            com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h)) {
             ItemSheets(m, actions)
             MenuLayer(menus, dark)
         }
@@ -219,12 +226,13 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
 @Composable
 private fun Pages(
     app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKind, actions: BrowseActions, playerOpen: Boolean,
+    barFolded: androidx.compose.runtime.MutableState<Boolean>, barCovered: () -> Boolean,
     lift: (Float) -> Unit, letGo: (Float) -> Unit, openPlayer: () -> Unit,
 ) {
     val m = app.browse
     val s by app.store.state.collectAsState()
     val collapses by m.nav.collapses.collectAsState()
-    var folded by remember { mutableStateOf(false) }
+    var folded by barFolded
     val fold = remember(collapses) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -247,10 +255,13 @@ private fun Pages(
         // (the pages recorded for the bars' frost, old Glass.Backdrop)
         val backdrop = remember { com.oneuibook.siren.next.look.Backdrop() }
         backdrop.layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-        BrowseHost(m, actions, Modifier.fillMaxSize().backdropOf(backdrop).nestedScroll(fold),
-            padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false)
+        // (the pages size their cards for the app's window, as the shell measured it)
+        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h)) {
+            BrowseHost(m, actions, Modifier.fillMaxSize().backdropOf(backdrop).nestedScroll(fold),
+                padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false)
+        }
         BottomBar(app, m, w, h, folded && collapses, win.insets.bottom, tablet, openPlayer, Modifier.fillMaxSize(), showMusic = music, windowW = win.w,
-            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop)
+            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered)
     }
 }
 
@@ -284,6 +295,8 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
 
 /** The music bar's drag up opens the player when let go faster than this (dp a second, old Ui.dpf(400)). */
 private const val OPEN_FLING_DP = 400f
+/** Old MainActivity.OPEN_DRAG_DP: the music bar dragged this far up has the player open. */
+private const val OPEN_DRAG_DP = 280f
 
 /** Settings > 화면 > 펼쳤을 때 플레이어: how a player opened on the cover screen shows once the phone is unfolded. */
 const val UNFOLD_PLAYER = "unfold_player"

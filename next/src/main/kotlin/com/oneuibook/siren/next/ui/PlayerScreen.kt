@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +39,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -87,6 +89,8 @@ fun PlayerScreen(
     motion: PlayerMotion,
     host: PlayerHost,
     actions: PlateauActions,
+    /** The bottom bar is folded (scrolled down): the music bar the player grows out of is the small one between the buttons. */
+    barFolded: () -> Boolean = { false },
     pages: @Composable (Modifier) -> Unit,
 ) {
     val s by app.store.state.collectAsState()
@@ -120,7 +124,7 @@ fun PlayerScreen(
             } else if (e <= 0f && !shareBack.held) shareBack.on = false
         }
     }
-    val lay = Layout.compute(win, motion.progress, share)
+    val lay = Layout.compute(win, motion.progress, share, spot = Dock.spot(win, barFolded()))
     // (no sheet's way in the layout: the queue and the song info are panes beside the cover, one at a time, old `wide`)
     motion.onePane = lay.sheetTravel <= 1f
     // (old tabletFull: the tablet on its side with the player on the whole window; there a second pane opens beside the
@@ -245,13 +249,13 @@ fun PlayerScreen(
             detectHorizontalDragGestures(
                 onDragStart = { o ->
                     val l = layNow
-                    val wx = o.x / density + l.pane.l
+                    val wx = o.x / density + l.content.l
                     // (not from the system back-gesture zones at the window's edges, 24dp; old inBackZone)
-                    on = pageable() && o.y / density + l.pane.t < region(l) && wx > BACK_ZONE && wx < winW - BACK_ZONE
+                    on = pageable() && o.y / density + l.content.t < region(l) && wx > BACK_ZONE && wx < winW - BACK_ZONE
                     if (on) { moves.grab(); travel = 0f; vt.resetTracking(); moves.press(false) }
                 },
                 onDragEnd = {
-                    if (on) moves.release(vt.calculateVelocity().x / density, layNow.pane.w, has,
+                    if (on) moves.release(vt.calculateVelocity().x / density, layNow.content.w, has,
                         { d -> if (d > 0) actions.next() else actions.previous() }, shownNow)
                     on = false
                 },
@@ -259,18 +263,18 @@ fun PlayerScreen(
                 if (!on) return@detectHorizontalDragGestures
                 travel += dx / density
                 vt.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(travel, 0f))
-                moves.drag(travel, layNow.pane.w, has)
+                moves.drag(travel, layNow.content.w, has)
                 ch.consume()
             }
         }.pointerInput(kind) {
             fun inRegion(o: androidx.compose.ui.geometry.Offset): Boolean {
                 val l = layNow
-                val y = o.y / density + l.pane.t
+                val y = o.y / density + l.content.t
                 return y < region(l) && y < l.plateau.t
             }
             fun onCover(o: androidx.compose.ui.geometry.Offset): Boolean {
                 val l = layNow
-                val x = o.x / density + l.pane.l; val y = o.y / density + l.pane.t
+                val x = o.x / density + l.content.l; val y = o.y / density + l.content.t
                 return x >= l.cover.l && x <= l.cover.r && y >= l.cover.t && y <= l.cover.b
             }
             // (two columns: a tap on the cover opens the lyrics beside it, and closes what is open there; old wide
@@ -302,8 +306,13 @@ fun PlayerScreen(
         // (the emulator script's reset between its sections: everything shut, the player shut or open)
         Ci.reset = { o -> motion.dropSecond(); motion.info = false; motion.run(motion.sheet, 0f); motion.runLyrics(0f); motion.run(motion.expand, 0f); motion.run(motion.open, if (o) 1f else 0f) }
         Ci.state = { "kind=${kind.name} open=${motion.open.value} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} pane2=${motion.second?.name ?: "-"} win=${win.w}x${win.h}dp density=${win.density} nav=${win.insets.bottom} gest=${win.insets.gesture} top=${win.insets.top}" }
-        Box(Modifier.place(lay.pane).ciMark("pane").let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black).then(playerDrag).then(coverMoves)) {
-            val o = lay.pane
+        // (opening and closing: the pane is the part that shows, grown out of the music bar; its content is laid out
+        // once, for the pane at rest, and only drawn smaller: nothing in it is measured again on the way, b32 item 2)
+        Box(Modifier.place(lay.pane).ciMark("pane").graphicsLayer { alpha = lay.paneAlpha }.let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black)) {
+          val o = lay.content
+          Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(o.w.coerceAtLeast(0f).dp, o.h.coerceAtLeast(0f).dp)
+              .graphicsLayer { scaleX = lay.scale; scaleY = lay.scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
+              .then(playerDrag).then(coverMoves)) {
             fun Modifier.at(b: LBox) = this.place(b.offset(-o.l, -o.t))
             // the album background under everything, the whole pane: the two-column player's right half (lyrics, queue)
             // and the outer part of a pane wider than the mirror reaches (old drawImmersiveBack over the whole player)
@@ -441,11 +450,11 @@ fun PlayerScreen(
             if (lay.queueAlpha > 0f) {
                 // the phone: the strip grown into the sheet, one dark surface from the strip's top down, the list under it;
                 // two columns: the list in the right column, as the lyrics (old panelRect)
-                if (lay.wash > 0f) Box(Modifier.at(LBox(lay.pane.l, lay.strip.t, lay.pane.r, lay.pane.b)).graphicsLayer { alpha = lay.wash.coerceIn(0f, 1f) }
+                if (lay.wash > 0f) Box(Modifier.at(LBox(lay.content.l, lay.strip.t, lay.content.r, lay.content.b)).graphicsLayer { alpha = lay.wash.coerceIn(0f, 1f) }
                     .background(Color(SHEET_FACE), RoundedCornerShape(topStart = SHEET_R.dp, topEnd = SHEET_R.dp)))
                 // (beside the cover the song info starts under ⋮, old infoPaneTop; the phone's sheet has it under its head)
                 val infoBox = if (lay.sheetTravel > 1f) lay.sheetPanel
-                    else lay.sheetPanel.copy(t = Layout.infoTop(lay.pane.t + win.insets.top, lay.sheetPanel, lay.more))
+                    else lay.sheetPanel.copy(t = Layout.infoTop(lay.content.t + win.insets.top, lay.sheetPanel, lay.more))
                 if (motion.info) SongInfo(Modifier.at(infoBox).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }, app, shown.track ?: s.track) {
                     // (old leaveForPage: the sheet down and the player out of the way of the page that opens)
                     motion.run(motion.sheet, 0f)
@@ -473,7 +482,7 @@ fun PlayerScreen(
                             heading = ctx.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa"))
                     }
                 }
-                Panel.INFO -> SongInfo(Modifier.at(lay.pane2.copy(t = Layout.infoTop(lay.pane.t + win.insets.top, lay.pane2, lay.more))).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 }, app, shown.track ?: s.track) {
+                Panel.INFO -> SongInfo(Modifier.at(lay.pane2.copy(t = Layout.infoTop(lay.content.t + win.insets.top, lay.pane2, lay.more))).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 }, app, shown.track ?: s.track) {
                     motion.run(motion.sheet, 0f); motion.run(motion.expand, 0f)
                 }
                 Panel.QUEUE -> Queue(Modifier.at(lay.pane2.copy(t = Layout.queueTop(lay.more))).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 }, app, s.upNext,
@@ -510,6 +519,24 @@ fun PlayerScreen(
                 val k = if (dark || lay.lyricsAlpha >= 0.5f) 0f else 1f
                 GlyphIcon(Glyph.MORE_V, androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF1C1C1E), k), Modifier.size((lay.more.w * 0.5f).dp))
             }
+          }
+          // (old drawBarTextFading: the music bar's title and artist stay where they were and fade out over the first
+          // part of the way, white on the growing player)
+          val spot = lay.bar
+          val song = s.track
+          if (spot != null && song != null && lay.barText > 0.01f) {
+              val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+              val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
+              Box(Modifier.fillMaxSize().drawBehind {
+                  val x = spot.art.r + 10f - lay.pane.l
+                  val cy = spot.bar.cy - lay.pane.t
+                  val room = spot.bar.r - 96f - spot.art.r - 10f
+                  if (room >= 20f) {
+                      text(measurer, song.title, x, cy - (if (tablet) 3f else 2.5f), room, if (tablet) 14.5f else 14f, Color.White.copy(alpha = lay.barText), FontWeight.SemiBold)
+                      text(measurer, song.artist, x, cy + 13.5f, room, if (tablet) 12.5f else 12f, Color(0xB3FFFFFF).copy(alpha = 0.7f * lay.barText))
+                  }
+              })
+          }
         }
         lay.handle?.let { h ->
             Handle(Modifier.place(h).ciMark("handle"), win, motion, { SplitShare.resolve(kind, win.w, picked) },

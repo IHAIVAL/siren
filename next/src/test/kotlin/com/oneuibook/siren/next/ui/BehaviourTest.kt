@@ -687,6 +687,58 @@ abstract class BehaviourRig {
             at(1f, if (kind().split) 1f else 0f)
         }
         run {
+            // P10, S12 (b32 item 2, user 12-06 two recordings: pulling the music bar up, the pages narrowed with the pane on
+            // every frame (the recent tiles resizing, a black gap beside the pages) and the bar just vanished; "재생바 →
+            // 플레이어 변하는 전환"). Frame by frame while it opens: the player grows out of the music bar (its top edge
+            // from the bar's, the page still drawn above it, never the whole window at once), the pages keep the window's
+            // width, the recent tiles their size and place; once it is there the pages make room once and the tiles are
+            // as wide as before on a fold's 5:5 split.
+            app.browse.select(Tab.HOME); at(0f); settle(600)
+            fun tiles() = nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == com.oneuibook.siren.next.browse.TAG_RECENT }.map { it.boundsInRoot }
+            val t0 = tiles()
+            val before = shot()
+            val rest = Layout.compute(spec(), com.oneuibook.siren.next.state.Progress(open = 1f), share()).pane
+            val from = Dock.spot(spec()).bar
+            motion.run(motion.open, 1f)
+            var seen = 0; var pagesFull = true; var still = true; var above = 0f; var inside = 0f; var tops = true; var last = from.t + 1f
+            repeat(60) {
+                if (motion.open.value >= 1f) return@repeat
+                Frames.run(16)
+                root(act.window.decorView)?.measureAndLayoutForTest()
+                val o = motion.open.value
+                if (o > 0f && o < 1f) {
+                    seen++
+                    val l = lay()
+                    if (l.pages?.w != w) pagesFull = false
+                    if (l.pane.t > last + 0.01f || l.pane.t > from.t + 0.5f || l.pane.b < from.b - 0.5f) tops = false
+                    last = l.pane.t
+                    val t = tiles()
+                    if (t.size != t0.size || t.zip(t0).any { (a, b) -> kotlin.math.abs(a.width - b.width) > 0.5f || kotlin.math.abs(a.left - b.left) > 0.5f || kotlin.math.abs(a.top - b.top) > 0.5f }) still = false
+                    if (o in 0.25f..0.7f && l.pane.t > 90f) {
+                        val now = shot()
+                        // (pictures of the way, to look at: build/outputs/ui-screens/grow_*.png)
+                        File(File("build/outputs/ui-screens").apply { mkdirs() }, "grow_${kind().name.lowercase()}_${w.toInt()}_${"%02d".format((o * 100).toInt())}.png")
+                            .outputStream().use { now.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        above = maxOf(above, diff(before, now, LBox(rest.l + 24f, 40f, rest.r - 24f, l.pane.t - 14f)))
+                        inside = maxOf(inside, diff(before, now, LBox(l.pane.l + 20f, l.pane.t + 20f, l.pane.r - 20f, minOf(l.pane.b, from.t) - 20f)))
+                    }
+                }
+            }
+            settle(900)
+            check("P10", "재생바를 열면 플레이어가 재생바 자리에서 자라남 (위쪽은 열리는 동안 원래 화면 그대로)",
+                seen >= 5 && tops && above < 6f && inside > 8f && motion.open.value >= 0.99f && lay().pane == rest,
+                "frames=$seen tops=$tops above=$above inside=$inside open=${motion.open.value} bar=$from rest=$rest")
+            if (kind().split) {
+                val t1 = tiles()
+                val across = t1.count { kotlin.math.abs(it.top - (t1.firstOrNull()?.top ?: 0f)) < 1f }
+                val sameW = t0.isNotEmpty() && t1.size == t0.size && (kind() != WindowKind.FOLD_SPLIT || (across == 2 && t1.zip(t0).all { (a, b) -> kotlin.math.abs(a.width - b.width) <= 1f }))
+                check("S12", "플레이어가 올라오는 동안 탐색 화면 폭·최근 타일 크기 그대로, 다 올라온 뒤 한 번만 자리 이동 (폴드: 타일 폭 같음)",
+                    seen >= 5 && pagesFull && still && sameW && (lay().pages?.w ?: w) < w - 1f,
+                    "frames=$seen pagesFull=$pagesFull still=$still tiles=${t0.size}/${t1.size} across=$across w0=${t0.firstOrNull()?.width} w1=${t1.firstOrNull()?.width} pages=${lay().pages}")
+            }
+            at(1f, if (kind().split) 1f else 0f)
+        }
+        run {
             // L8, L9 (b32 item 13, user "가사 애니메이션 직접 판거 너무 이상한데 걍 외부 라이브러리 써": the lines are the
             // Accompanist library's; it lays them out off the main thread, so the check waits for them): the page shows
             // its lines and a tap on one seeks to it; the preview over the plateau shows the sung line.
@@ -976,9 +1028,12 @@ abstract class BehaviourRig {
                 Frames.run(32)
                 val mid = lay()
                 val open = motion.open.value
-                val follows = kotlin.math.abs(open - lift / (h + Layout.RISE_GAP)) < 0.12f
-                val rises = kotlin.math.abs(mid.pane.l - rest.l) < 1f && mid.pane.t > rest.t + h * 0.2f && mid.paneR > 1f
-                check("S9", "음악 바 위로 끌면 손가락 따라 아래에서 올라옴", follows && rises,
+                // (b32 item 2: the pane grows out of the music bar, its top edge with the finger; it rose whole from under
+                // the window before)
+                val from = Dock.spot(spec()).bar
+                val follows = kotlin.math.abs(open - lift / from.t) < 0.12f
+                val rises = mid.pane.l >= minOf(from.l, rest.l) - 0.5f && mid.pane.r <= maxOf(from.r, rest.r) + 0.5f && mid.pane.t > rest.t + h * 0.2f && mid.pane.t < from.t && mid.paneR > 1f
+                check("S9", "음악 바 위로 끌면 손가락 따라 재생바에서 자라남", follows && rises,
                     "open=${"%.2f".format(open)} pane=${mid.pane} rest=$rest r=${mid.paneR}")
                 v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t0, x0, y0 - lift))
                 settle(900)

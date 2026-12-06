@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.browse
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.animation.animateBounds
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -258,6 +260,7 @@ private fun ApiRail(m: BrowseModel, a: BrowseActions, number: Int, title: String
 }
 
 /** Recently played places in a grid of small tiles: two across a phone page, four on a wide one (user 12-01). */
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
     val ctx = LocalContext.current
@@ -271,17 +274,57 @@ private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
         SectionTitle(stringResource(R.string.home_recent), number)
         if (tiles == null) { Spinner(120); return@Column }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PAGE_MARGIN.dp)) {
-            val cols = if (maxWidth.value >= 600f - PAGE_MARGIN * 2) 4 else 2
-            val h = win.recentTileDp.dp
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                tiles.chunked(cols).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { RecentTile(it, h, Modifier.weight(1f)) { m.openItem(it, null) } }
-                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+            val g = RecentTiles.grid(maxWidth.value, win.w)
+            val h = win.recentTileDp
+            // (b32 item 2, user 12-06: the tiles were resized on every frame of the player's way up. The page now changes
+            // its width once, the tiles are one flow that goes from four across to two, and each glides to its new place:
+            // old glideTilesFrom, 400 ms on the spatial curve)
+            androidx.compose.ui.layout.LookaheadScope {
+                androidx.compose.ui.layout.Layout({
+                    tiles.forEach { t ->
+                        androidx.compose.runtime.key(t.uri.ifEmpty { t.type + t.id }) {
+                            RecentTile(t, h.dp, Modifier.animateBounds(this@LookaheadScope, boundsTransform = RecentTiles.GLIDE).testTag(TAG_RECENT)) { m.openItem(t, null) }
+                        }
+                    }
+                }) { ms, c ->
+                    val tw = g.tile.dp.roundToPx(); val th = h.dp.roundToPx(); val gapY = RecentTiles.GAP.dp.roundToPx()
+                    val ps = ms.map { it.measure(androidx.compose.ui.unit.Constraints.fixed(tw, th)) }
+                    val rows = (ps.size + g.cols - 1) / g.cols
+                    layout(c.maxWidth, rows * th + (rows - 1).coerceAtLeast(0) * gapY) {
+                        ps.forEachIndexed { i, p -> p.place(((i % g.cols) * (g.tile + g.gap)).dp.roundToPx(), (i / g.cols) * (th + gapY)) }
                     }
                 }
             }
         }
+    }
+}
+
+internal const val TAG_RECENT = "recent_tile"
+
+/** The recent tiles' grid (two across a phone page, four on a wide one: user 12-01). */
+object RecentTiles {
+    const val GAP = 8f
+    data class Grid(val cols: Int, val tile: Float, val gap: Float)
+
+    /** Old Motion.RESIZE_MS on Motion.SPATIAL. */
+    @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+    val GLIDE = androidx.compose.animation.BoundsTransform { _, _ ->
+        androidx.compose.animation.core.tween(400, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))
+    }
+
+    private fun cols(avail: Float) = if (avail >= 600f - PAGE_MARGIN * 2) 4 else 2
+
+    /**
+     * The grid in a page [avail] wide (between its margins) in a window [winW] wide. Where the whole window shows four
+     * across and its half (the pages beside the player, 5:5) two, the tiles are as wide in both, so opening the player
+     * only moves them (b32 item 2, user: "타일 크기가 바뀜"): the four then spread over the page's width.
+     */
+    fun grid(avail: Float, winW: Float): Grid {
+        val n = cols(avail)
+        val half = (winW - com.oneuibook.siren.next.layout.SplitShare.BAND) / 2f - PAGE_MARGIN * 2
+        val pair = (half - GAP) / 2f
+        val tile = if (n == 4 && cols(half) == 2 && pair * 4 + GAP * 3 <= avail) pair else (avail - GAP * (n - 1)) / n
+        return Grid(n, tile, if (n > 1) (avail - n * tile) / (n - 1) else 0f)
     }
 }
 

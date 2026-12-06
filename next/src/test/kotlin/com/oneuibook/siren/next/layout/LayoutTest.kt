@@ -148,7 +148,8 @@ class LayoutTest {
         for ((name, win) in devices) {
             for (which in listOf("lyrics", "expand", "sheet", "open")) {
                 if (which == "expand" && !WindowKind.of(win).split) continue
-                val frames = (0..40).map { i ->
+                // (opening: from the first step on; shut, the player is out of the window, which is not a place on the way)
+                val frames = ((if (which == "open") 1 else 0)..40).map { i ->
                     val k = i / 40f
                     val p = when (which) {
                         "lyrics" -> Progress(open = 1f, lyrics = k)
@@ -158,11 +159,20 @@ class LayoutTest {
                     }
                     Layout.compute(win, p)
                 }
-                for (part in listOf<(PlayerLayout) -> Box>({ it.cover }, { it.plateau }, { it.lyrics }, { it.pane })) {
+                // (where each part shows: opening, the content is drawn smaller inside the growing pane, b32 item 2)
+                val parts = listOf<Pair<String, (PlayerLayout) -> Box>>("cover" to { it.shown(it.cover) }, "plateau" to { it.shown(it.plateau) }, "lyrics" to { it.shown(it.lyrics) }, "pane" to { it.pane })
+                for ((what, part) in parts) {
+                    // (the cover flying out of the music bar is the old app's formula, the bar's picture growing into its
+                    // place a little ahead of the pane: it only grows, and its edges go where a growing picture's go)
+                    if (which == "open" && what == "cover") {
+                        val w = frames.map { part(it).w }
+                        assertTrue("$name open: the cover only grows $w", w.zipWithNext { a, b -> b - a }.all { it > -1e-3f })
+                        continue
+                    }
                     for (edge in listOf<(Box) -> Float>({ it.l }, { it.t }, { it.r }, { it.b })) {
                         val v = frames.map { edge(part(it)) }
                         val d = v.zipWithNext { a, b -> b - a }.filter { abs(it) > 1e-3f }
-                        assertTrue("$name $which: an edge turns back $v", d.all { it > 0 } || d.all { it < 0 })
+                        assertTrue("$name $which $what: an edge turns back $v", d.all { it > 0 } || d.all { it < 0 })
                     }
                 }
             }

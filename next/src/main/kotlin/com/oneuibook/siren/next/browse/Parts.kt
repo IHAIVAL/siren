@@ -85,8 +85,12 @@ data class Win(val w: Float, val h: Float) {
     val recentTileDp: Float get() = squareDp * 0.4f
 }
 
+/** The app's window as the shell measured it (null outside the app: the platform's container size is used). */
+val LocalWin = androidx.compose.runtime.staticCompositionLocalOf<Win?> { null }
+
 @Composable
 fun rememberWin(): Win {
+    LocalWin.current?.let { return it }
     val px = LocalWindowInfo.current.containerSize
     val d = LocalDensity.current.density
     return remember(px, d) { Win(px.width / d, px.height / d) }
