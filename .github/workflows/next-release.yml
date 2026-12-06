@@ -1,0 +1,209 @@
+name: next-release
+# Siren Next's GitHub alpha for friends (user 12-06 "이제 배포해도 될거같아", first release 0.0.7).
+# Push a tag next-v<version> (the version must equal next/VERSION) to build the signed release APK of next/, start it on
+# an emulator, and publish it as a GitHub pre-release. The app's updater (next/.../settings/Updater.kt) only offers
+# next-v… releases. Release builds are package io.github.ihaival.siren, label "Siren" (user card 12-06): they replace the
+# old app on the phone, while debug test builds (io.github.ihaival.siren.next, "Siren Next") install beside them.
+# Signing uses the same secrets and key as the old release.yml (never printed, removed after the build):
+#   SIREN_KEYSTORE_B64       the release keystore, base64 in one line
+#   SIREN_KEYSTORE_PASSWORD  its password (store and key password are the same; alias "siren")
+# A push to the release branch or a manual run is a dry run: everything but the publishing (signed with the release key
+# when the secrets are there, else a throwaway key; the log says which).
+on:
+  push:
+    tags: ['next-v*']
+    branches: [claude/project-thread-t2xq4m]
+    paths: ['.github/workflows/next-release.yml', 'next/**', 'docs/release-notes/next-v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: next-release-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  # SHA-256 of the release certificate (public value): a tag build signed with anything else is not published
+  RELEASE_CERT_SHA256: 21ee1b8dc60d1f7763e16dca4a1cc0c8e6b62c9b0e2d9bc52d43129ea8eeb747
+  PKG: io.github.ihaival.siren
+  LABEL: Siren
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      ver: ${{ steps.ver.outputs.ver }}
+      publish: ${{ steps.ver.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-next-release-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" > /dev/null
+      - id: ver
+        name: Version from the tag (must equal next/VERSION)
+        run: |
+          FILE_VER="$(tr -d ' \r\n' < next/VERSION)"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            TAG="$GITHUB_REF_NAME"
+            VER="${TAG#next-v}"
+            echo "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || { echo "::error::tag $TAG is not next-vX.Y.Z or next-vX.Y.Z-pre.N"; exit 1; }
+            [ "$VER" = "$FILE_VER" ] || { echo "::error::tag $TAG but next/VERSION is $FILE_VER"; exit 1; }
+            PUBLISH=1
+          else
+            TAG="dry-run"; VER="$FILE_VER"; PUBLISH=0
+          fi
+          # each run of this workflow has a higher number, so every published APK installs over the one before
+          CODE=$((1000 + GITHUB_RUN_NUMBER))
+          printf 'TAG=%s\nVER=%s\nCODE=%s\nPUBLISH=%s\n' "$TAG" "$VER" "$CODE" "$PUBLISH" >> "$GITHUB_ENV"
+          printf 'tag=%s\nver=%s\npublish=%s\n' "$TAG" "$VER" "$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "::notice::Siren $VER (code $CODE), publish=$PUBLISH"
+      # the self-test relay's address and app key (relay/README.md), as next.yml / debug-apk.yml; nothing when not set
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SELFTEST_APP_KEY: ${{ secrets.SELFTEST_APP_KEY }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "no relay secrets: APK without the relay"; exit 0; }
+          SUB=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["subdomain"])') || { echo "::warning::relay address not found"; exit 0; }
+          KEY="$SELFTEST_APP_KEY"
+          [ -n "$KEY" ] || KEY=$(printf 'siren-selftest-v1:%s' "$CLOUDFLARE_ACCOUNT_ID" | sha256sum | cut -c1-40)
+          echo "::add-mask::$KEY"
+          echo "RELAY_URL=https://siren-selftest.$SUB.workers.dev" >> "$GITHUB_ENV"
+          echo "RELAY_KEY=$KEY" >> "$GITHUB_ENV"
+      - name: Signing key (never printed, removed after the build)
+        env:
+          KS_B64: ${{ secrets.SIREN_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.SIREN_KEYSTORE_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/siren-release.jks"
+          if [ -n "$KS_B64" ] && [ -n "$KS_PW" ]; then
+            printf '%s' "$KS_B64" | tr -d ' \r\n' | base64 -d > "$KS"
+            PW="$KS_PW"
+          elif [ "$PUBLISH" = 1 ]; then
+            echo "::error::SIREN_KEYSTORE_B64 / SIREN_KEYSTORE_PASSWORD secrets are missing: nothing is published unsigned"; exit 1
+          else
+            echo "dry run without the release secrets: throwaway key"
+            PW="$(openssl rand -hex 24)"
+            keytool -genkeypair -keystore "$KS" -storetype PKCS12 -storepass "$PW" -keypass "$PW" -alias siren \
+              -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Siren dry run" > /dev/null 2>&1
+          fi
+          echo "::add-mask::$PW"
+          umask 077
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=siren\nkeyPassword=%s\n' "$KS" "$PW" "$PW" > keystore.properties
+      # the updater's checks (browse/SettingsTest: version order, next-v release pick, trusted hosts); the full suite runs
+      # in next.yml on every push of the app branch
+      - run: chmod +x gradlew && ./gradlew --no-daemon :next:testDebugUnitTest --tests '*.SettingsTest' -x :next:behaviourDebugUnitTest
+      - run: ./gradlew --no-daemon :next:assembleRelease -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
+      - name: Check the APK (signature, certificate, package, label, version)
+        run: |
+          rm -f keystore.properties "$RUNNER_TEMP/siren-release.jks"
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          APK=next/build/outputs/apk/release/next-release.apk
+          [ -f "$APK" ] || { echo "::error::no signed next-release.apk (unsigned build?)"; ls next/build/outputs/apk/release/; exit 1; }
+          "$BT/apksigner" verify --print-certs "$APK" | tee /tmp/certs.txt
+          CERT=$(grep -m1 'certificate SHA-256 digest' /tmp/certs.txt | awk '{print $NF}')
+          "$BT/aapt2" dump badging "$APK" > /tmp/badging.txt
+          head -1 /tmp/badging.txt
+          grep -q "name='$PKG'" /tmp/badging.txt || { echo "::error::package is not $PKG"; exit 1; }
+          grep -q "versionName='$VER'" /tmp/badging.txt || { echo "::error::APK versionName is not $VER"; exit 1; }
+          GOT=$(grep -m1 "^application-label:" /tmp/badging.txt | cut -d"'" -f2)
+          echo "label: $GOT"
+          [ "$GOT" = "$LABEL" ] || { echo "::error::app label is '$GOT', expected '$LABEL'"; exit 1; }
+          grep -q "debuggable" /tmp/badging.txt && { echo "::error::release APK is debuggable"; exit 1; }
+          # (a dry run uses the release secrets when they are set: this line tells whether they are in and right)
+          if [ "$CERT" = "$RELEASE_CERT_SHA256" ]; then echo "::notice::release key: OK (secrets set and match)"; else echo "::warning::release key: NOT used"; fi
+          if [ "$PUBLISH" = 1 ] && [ "$CERT" != "$RELEASE_CERT_SHA256" ]; then
+            echo "::error::signed with $CERT, expected the release key $RELEASE_CERT_SHA256"; exit 1
+          fi
+          mkdir -p dist
+          cp "$APK" "dist/siren-$VER.apk"
+          (cd dist && sha256sum "siren-$VER.apk" > "siren-$VER.apk.sha256" && cat "siren-$VER.apk.sha256")
+          ls -l dist
+          echo "::notice::APK $(stat -c %s "dist/siren-$VER.apk") bytes"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-apk
+          path: dist
+          retention-days: 3
+  # The release build is shrunk by R8 (debug builds are not): start it on an emulator before anything is published.
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-apk
+          path: /tmp/dist
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 30
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          disable-animations: false
+          script: bash .github/next-release/smoke.sh /tmp/dist /tmp/smoke
+      - name: Smoke pictures onto u1-shots (next/release-smoke/<sha>/)
+        if: always()
+        run: |
+          [ -d /tmp/smoke ] || exit 0
+          SHA=$(git rev-parse --short=8 HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout set --no-cone /next/index.tsv
+          for i in 1 2 3 4 5; do
+            git fetch -q --depth=1 --filter=blob:none origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD
+            mkdir -p "next/release-smoke/$SHA" && cp /tmp/smoke/* "next/release-smoke/$SHA/"
+            git add -f --sparse "next/release-smoke/$SHA"
+            git commit -q -m "Siren release smoke for $SHA" && git push -q origin u1-shots && { echo "::notice::smoke -> https://github.com/IHAIVAL/siren/tree/u1-shots/next/release-smoke/$SHA"; break; }
+            sleep $((i * 3))
+          done
+  publish:
+    needs: [build, smoke]
+    if: needs.build.outputs.publish == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-apk
+          path: dist
+      - name: Publish the GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VER: ${{ needs.build.outputs.ver }}
+        run: |
+          NOTES="docs/release-notes/$TAG.md"
+          { if [ -f "$NOTES" ]; then cat "$NOTES"; else echo "Siren $VER"; fi
+            echo
+            echo "---"
+            echo "APK SHA-256: \`$(cut -d' ' -f1 "dist/siren-$VER.apk.sha256")\`  "
+            echo "서명 인증서 SHA-256: \`$RELEASE_CERT_SHA256\`"
+          } > /tmp/notes.md
+          # the alpha is always a pre-release (friends only)
+          gh release create "$TAG" "dist/siren-$VER.apk" "dist/siren-$VER.apk.sha256" \
+            --verify-tag --prerelease --title "Siren $VER (알파)" --notes-file /tmp/notes.md
