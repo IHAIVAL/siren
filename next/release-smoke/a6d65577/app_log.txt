@@ -1,0 +1,29 @@
+12-06 08:36:46.049  2645  2645 I b.ihaival.siren: Using CollectorTypeCMC GC.
+12-06 08:36:46.050  2645  2645 W b.ihaival.siren: Unexpected CPU variant for x86: x86_64.
+12-06 08:36:46.050  2645  2645 W b.ihaival.siren: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
+12-06 08:36:46.062  2645  2645 E b.ihaival.siren: Not starting debugger since process cannot load the jdwp agent.
+12-06 08:36:46.201  2645  2645 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+12-06 08:36:46.414  2645  2645 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-06 08:36:46.418  2645  2645 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-06 08:36:46.436  2645  2645 D nativeloader: Configuring clns-7 for other apk /data/app/~~Ympo3lJl0fD7NPTGaR_10A==/io.github.ihaival.siren--VOEHG1BulIxxysl0OA18w==/base.apk. target_sdk_version=37, uses_libraries=, library_path=/data/app/~~Ympo3lJl0fD7NPTGaR_10A==/io.github.ihaival.siren--VOEHG1BulIxxysl0OA18w==/lib/x86_64:/data/app/~~Ympo3lJl0fD7NPTGaR_10A==/io.github.ihaival.siren--VOEHG1BulIxxysl0OA18w==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/io.github.ihaival.siren
+12-06 08:36:46.498  2645  2645 V GraphicsEnvironment: Currently set values for:
+12-06 08:36:46.498  2645  2645 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-06 08:36:46.498  2645  2645 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-06 08:36:46.498  2645  2645 V GraphicsEnvironment: Global.Settings values are invalid: number of packages: 0, number of values: 0
+12-06 08:36:46.498  2645  2645 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-06 08:36:47.969  2645  2645 I Choreographer: Skipped 80 frames!  The application may be doing too much work on its main thread.
+12-06 08:36:47.999  2645  2645 W HWUI    : Unknown dataspace 0
+12-06 08:36:48.394  2645  2733 I EGL_emulation: Opening libGLESv1_CM_emulation.so
+12-06 08:36:48.395  2645  2733 I EGL_emulation: Opening libGLESv2_emulation.so
+12-06 08:36:48.547  2645  2733 W HWUI    : Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-06 08:36:48.563  2645  2733 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-06 08:36:48.728  2645  2733 I Gralloc4: mapper 4.x is not supported
+12-06 08:36:49.596  2645  2743 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(wmsSync-VRI[MainActivity]#0) as ready
+12-06 08:36:49.601  2645  2743 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[MainActivity]#1) as ready
+12-06 08:36:50.445  2645  2645 I Choreographer: Skipped 139 frames!  The application may be doing too much work on its main thread.
+12-06 08:36:50.518  2645  2782 D TrafficStats: tagSocket(113) with statsTag=0xffffffff, statsUid=-1
+12-06 08:36:50.653  2645  2675 I HWUI    : Davey! duration=2402ms; Flags=1, FrameTimelineVsyncId=6767, IntendedVsync=49658868113, Vsync=49658868113, InputEventId=0, HandleInputStart=49660570389, AnimationStart=49660570788, PerformTraversalsStart=49660570988, DrawStart=50365724338, FrameDeadline=49675534779, FrameInterval=49660566572, FrameStartTime=16666666, SyncQueued=50395973491, SyncStart=50408278511, IssueDrawCommandsStart=50409109892, SwapBuffers=52011516896, FrameCompleted=52073384567, DequeueBufferDuration=4596, QueueBufferDuration=1305511, GpuCompleted=52073384567, SwapBuffersCompleted=52030928543, DisplayPresentTime=72904454231359566, CommandSubmissionCompleted=52011516896, 
+12-06 08:36:51.174  2645  2645 I Choreographer: Skipped 32 frames!  The application may be doing too much work on its main thread.
+12-06 08:36:51.349  2645  2679 I HWUI    : Davey! duration=3066ms; Flags=0, FrameTimelineVsyncId=6793, IntendedVsync=49742201443, Vsync=52058868017, InputEventId=0, HandleInputStart=52073517684, AnimationStart=52073518747, PerformTraversalsStart=52151157025, DrawStart=52151190476, FrameDeadline=52092201349, FrameInterval=52072845685, FrameStartTime=16666666, SyncQueued=52214253678, SyncStart=52214677135, IssueDrawCommandsStart=52214761850, SwapBuffers=52293903710, FrameCompleted=52809054440, DequeueBufferDuration=3155, QueueBufferDuration=457056, GpuCompleted=52809054440, SwapBuffersCompleted=52793432244, DisplayPresentTime=144115222452437076, CommandSubmissionCompleted=52293903710, 
+12-06 08:36:51.820  2645  2676 I HWUI    : Davey! duration=800ms; Flags=0, FrameTimelineVsyncId=6984, IntendedVsync=52075534683, Vsync=52225534677, InputEventId=0, HandleInputStart=52242749463, AnimationStart=52242750386, PerformTraversalsStart=52243252026, DrawStart=52243288495, FrameDeadline=52842201319, FrameInterval=52239061234, FrameStartTime=16666666, SyncQueued=52243397838, SyncStart=52793457060, IssueDrawCommandsStart=52793505916, SwapBuffers=52794555556, FrameCompleted=53425759448, DequeueBufferDuration=244227, QueueBufferDuration=164368678, GpuCompleted=53425759448, SwapBuffersCompleted=52977059042, DisplayPresentTime=0, CommandSubmissionCompleted=52794555556, 
+12-06 08:36:53.893  2645  2880 D ProfileInstaller: Installing profile for io.github.ihaival.siren
