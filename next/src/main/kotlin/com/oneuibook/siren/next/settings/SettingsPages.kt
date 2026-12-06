@@ -83,7 +83,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val title = stringResource(when (page) {
         "account" -> R.string.set_spotify_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; else -> R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -99,6 +99,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "lyrics" -> LyricsSettings(m, a)
                     "scrobble" -> ScrobbleSettings(m)
                     "about" -> About(m)
+                    "selftest" -> SelfTestSettings(m)
                     else -> Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -437,6 +438,10 @@ private fun About(m: BrowseModel) {
         Toggle(BIcon.CLOCK, stringResource(R.string.upd_auto), auto) { auto = it; m.prefs.edit().putBoolean(Updater.PREF_AUTO, it).apply() }
     }
     Caption(stringResource(R.string.about_note))
+    // (old Settings > Debug > Self test; Next has no debug page yet)
+    Group(null) {
+        GroupRow(stringResource(R.string.selftest_title), BIcon.INFO, com.oneuibook.siren.next.selftest.SelfTest.summaryLine(ctx), { m.open(Route.Settings("selftest")) })
+    }
 }
 
 /** The offer of a newer release: its notes, "update now" (download, check, install) or later. */

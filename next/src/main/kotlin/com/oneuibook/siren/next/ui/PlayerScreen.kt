@@ -136,6 +136,14 @@ fun PlayerScreen(
         }
     }
     val lay = Layout.compute(win, motion.progress, share, spot = Dock.spot(win, barFolded()))
+    // (자가 진단: the player as it is drawn now, read when a run asks)
+    val layShown by androidx.compose.runtime.rememberUpdatedState(lay)
+    val winShown by androidx.compose.runtime.rememberUpdatedState(win)
+    androidx.compose.runtime.DisposableEffect(motion) {
+        val f = { com.oneuibook.siren.next.selftest.SelfTest.playerText(winShown, layShown, motion.progress) }
+        com.oneuibook.siren.next.selftest.SelfTest.playerNow = f
+        onDispose { if (com.oneuibook.siren.next.selftest.SelfTest.playerNow === f) com.oneuibook.siren.next.selftest.SelfTest.playerNow = null }
+    }
     // (no sheet's way in the layout: the queue and the song info are panes beside the cover, one at a time, old `wide`)
     motion.onePane = lay.sheetTravel <= 1f
     // (old tabletFull: the tablet on its side with the player on the whole window; there a second pane opens beside the
