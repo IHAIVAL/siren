@@ -136,14 +136,15 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     }
 
     /**
-     * Song radio (old SpotifyRadio): the artist's own "<artist> Radio" playlist by Spotify, found by a playlist search.
-     * Spotify's per-song radio comes from the web player page, which arrives with the web fallback. [done] gets the
-     * playlist (on the IO thread), or null.
+     * Song radio (old SpotifyRadio): the playlist Spotify's web player makes for "Go to song radio" (asked inside its page,
+     * PORT_PLAN P6); when it makes none, the artist's own "<artist> Radio" playlist by Spotify, found by a playlist search.
+     * [done] gets the playlist (on the IO thread), or null.
      */
     fun radio(song: BrowseItem, done: (BrowseItem?) -> Unit) = io.execute {
         say(R.string.radio_making)
         val a = song.artistName.ifEmpty { song.subtitle.substringBefore(",") }.trim()
-        val id = if (a.isEmpty()) null else runCatching { pickArtistRadio(spotify.get("/search?type=playlist&limit=10&q=" + SpotifyBrowse.enc("$a radio")), a) }.getOrNull()
+        val id = spotify.radio(song.uri)
+            ?: if (a.isEmpty()) null else runCatching { pickArtistRadio(spotify.get("/search?type=playlist&limit=10&q=" + SpotifyBrowse.enc("$a radio")), a) }.getOrNull()
         if (id == null) say(R.string.radio_failed)
         done(id?.let { BrowseItem("playlist", it, "spotify:playlist:$it", a) })
     }
