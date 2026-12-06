@@ -8,6 +8,8 @@
     <!-- as the old app: the in-app player's page plays sound (WebView media) and keeps the CPU up while it does -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- the sound page reads the Bluetooth codec in use (PORT_PLAN P2 2.8); asked only from that page -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- On-device music (local/): the device's song files, read through MediaStore -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />

@@ -73,6 +73,9 @@ class SirenApp : Application() {
         internal set // tests put in a store with made-up lyrics
 
     val main = Handler(Looper.getMainLooper())
+    /** Song tempos (old TrackBpm): the quality line's BPM; [com.oneuibook.siren.next.playback.TrackBpm.forVersion] for borrowed lyrics. */
+    lateinit var tempo: com.oneuibook.siren.next.playback.TrackBpm
+        private set
     /** The sleep timer (⋮ > 슬립 타이머, the account popup's tile): pauses, fading the in-app player out first. */
     val sleep by lazy { com.oneuibook.siren.next.playback.SleepTimer(store, { play.toggle() }, { k -> play.setLevel(k) { SpotifyWebDevice.setLevel(it) } }, main) }
     /** On-device music (N11): the library, its player, and the one way to the player's commands for both sources. */
@@ -145,10 +148,15 @@ class SirenApp : Application() {
         local = com.oneuibook.siren.next.local.LocalPlayback(store, library, prefs,
             open = { com.oneuibook.siren.next.local.LocalVoice.open(this, it) }, focus = focus, clock = SystemClock::elapsedRealtime,
             quality = { t, done -> io.execute { val q = com.oneuibook.siren.next.local.LocalQuality.read(this, t.uri); main.post { done(q) } } },
+            sound = com.oneuibook.siren.next.local.LocalSound(prefs) { uri, done ->
+                com.oneuibook.siren.next.local.ReplayGain.load(this, uri, io, { f -> main.post(f) }, done)
+            },
             later = { ms, f -> main.postDelayed(f, ms) })
         local.onTakeOver = { spotify.yieldToOther() }
         local.onFailed = { say(getString(R.string.playback_failed)) }
         local.endOfSong = { sleep.consumeEndOfSong() }
+        local.holdsNext = { sleep.endOfSong }
+        sleep.onHoldNext = { local.queueChanged() }
         play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify)
         // (old PlaybackGuard, PORT_PLAN P1: unplugged headphones pause Spotify in Siren's own player too)
         runCatching {
@@ -236,8 +244,21 @@ class SirenApp : Application() {
             },
             io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
         browse.spotify.onQueueAdd = { main.post { upNext.changed() } }
+        // the quality line's tempo (old TrackBpm): asked when the song changes, written to the store when found
+        val offline = ci || android.os.Build.FINGERPRINT == "robolectric"
+        tempo = com.oneuibook.siren.next.playback.TrackBpm(
+            if (offline) LyricsHttp { _, _, _ -> null } else LyricsHttp.URL, io, java.io.File(cacheDir, com.oneuibook.siren.next.playback.TrackBpm.FILE),
+            uriOf = { t -> library.songs.firstOrNull { it.id.toString() == t.id.local }?.uri },
+            readHead = { u -> com.oneuibook.siren.next.playback.TrackBpm.head { contentResolver.openInputStream(android.net.Uri.parse(u)) } },
+            isrcOf = { id -> runCatching { browse.spotify.saved("/tracks/$id")?.optJSONObject("external_ids")?.optString("isrc") }.getOrNull()?.trim()?.ifEmpty { null } })
+        var tempoFor: com.oneuibook.siren.next.state.TrackId? = null
         scope.launch {
             store.state.collect { s ->
+                val t = s.track
+                if (t != null && t.id != tempoFor) {
+                    tempoFor = t.id
+                    tempo.request(t) { bpm -> main.post { store.update { st -> if (st.track?.id == t.id && st.bpm != bpm) st.copy(bpm = bpm) else st } } }
+                }
                 sessionPlayer.changed()
                 gate(s)
                 art.follow(s)

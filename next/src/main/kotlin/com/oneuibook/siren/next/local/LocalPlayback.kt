@@ -22,8 +22,16 @@ interface Voice {
     fun start()
     fun pause()
     fun seekTo(ms: Long)
-    fun setLevel(k: Float)
+    /** The player's two channel volumes, 0..1 (balance, ReplayGain, the sleep timer and the fades multiplied). */
+    fun setVolume(left: Float, right: Float)
+    /**
+     * Gapless (old setNextMediaPlayer): [next], prepared, starts the moment this one ends; null: none. False when it
+     * is refused.
+     */
+    fun follow(next: Voice?): Boolean
     val position: Long
+    /** The file's length (ms), 0 before it is known. */
+    val duration: Long
     val playing: Boolean
     fun release()
 }
@@ -39,7 +47,9 @@ interface Focus {
  * shuffled, one [Voice] at a time, the state written to the [PlayerStore] the way Spotify's side writes its own.
  * Main thread only.
  *
- * Not here yet (the sound batch): crossfade, gapless, the pause fade, ReplayGain, left/right balance, bit-perfect USB.
+ * The sound (PORT_PLAN P2, old LocalMusic F1): ReplayGain and left/right balance ([LocalSound]), the pause / play fade,
+ * gapless (the next song handed to the player), crossfade (the next song started near the end, the two levels crossed).
+ * Bit-perfect USB output is not ported (off in 0.20.0 since 12-01, user 12-06 Q2).
  */
 class LocalPlayback(
     private val store: PlayerStore,
@@ -51,7 +61,8 @@ class LocalPlayback(
     /** A song's own codec and figures, read off the main thread and handed back on it. */
     private val quality: (LocalSong, (Quality?) -> Unit) -> Unit = { _, _ -> },
     private val random: () -> Random = { Random() },
-    /** Runs a step [ms] later on the main thread (the end-of-song watch). */
+    private val sound: LocalSound = LocalSound(prefs),
+    /** Runs a block after some ms on the main thread (the end-of-song watch, the fades' steps and the crossfade's tick). */
     private val later: (Long, () -> Unit) -> Unit = { _, _ -> },
 ) {
     /** The on-device player is about to sound: the other source lets go (old: Spotify paused, Apple Music yields). */
@@ -62,6 +73,8 @@ class LocalPlayback(
     var endOfSong: () -> Boolean = { false }
     /** A shared playlist's queue takes the end of its song (old UnifiedPlaylist.onBackendTrackEnded): true when it did. */
     var ended: () -> Boolean = { false }
+    /** The sleep timer stops at this song's end: nothing is started early (old SleepTimer.holdsNext). */
+    var holdsNext: () -> Boolean = { false }
 
     private val queue = ArrayList<LocalSong>()
     private val original = ArrayList<LocalSong>()
@@ -69,6 +82,27 @@ class LocalPlayback(
     private var voice: Voice? = null
     private var source: PlayContext = PlayContext(ContextKind.NONE)
     private var lastSave = Long.MIN_VALUE / 2
+    // ---- the sound (old LocalMusic F1)
+    /** Siren's own level over the song's gains (0..1): the sleep timer's fade. */
+    private var level = 1f
+    /** The playing voice's own level in a crossfade or a soft pause (0..1). */
+    private var mixK = 1f
+    /** A soft pause is running: the voice still sounds while it fades, but it counts as paused. */
+    private var pausing = false
+    private var rampGen = 0
+    /** The song before, fading out under the new one (null: none), and its file. */
+    private var fading: Voice? = null
+    private var fadingUri: String? = null
+    private var fadingBase = 1f
+    private var fadeStart = 0L
+    private var fadeLen = 0
+    private var fadeGen = 0
+    /** The next song, prepared and handed to the voice to follow without a gap (null: none). */
+    private var nextVoice: Voice? = null
+    private var nextIdx = -1
+    private var nextSet = false
+    private var ticking = false
+
     /** Paused by a short focus loss (a call): play again when the focus comes back. */
     var resumeOnGain = false
         private set
@@ -121,6 +155,7 @@ class LocalPlayback(
             val cur = queue[index]
             if (on) shuffleRest()
             else { queue.clear(); queue.addAll(original); index = queue.indexOf(cur).coerceAtLeast(0) }
+            queueChanged()
         }
         store.update { it.copy(shuffle = on, upNext = if (owns) upNext() else it.upNext) }
         saveState(true)
@@ -130,6 +165,7 @@ class LocalPlayback(
         val next = when (store.value.repeat) { RepeatMode.OFF -> RepeatMode.ALL; RepeatMode.ALL -> RepeatMode.ONE; RepeatMode.ONE -> RepeatMode.OFF }
         prefs.edit().putString("repeat", SpotifyMapping.repeatName(next)).apply()
         store.update { it.copy(repeat = next) }
+        if (owns) queueChanged()
         return next
     }
 
@@ -140,6 +176,8 @@ class LocalPlayback(
         val v = open(t)
         if (v == null) { announce(t, seekTo, playing = false); onFailed(); return }
         voice = v
+        mixK = 1f
+        apply()
         // (named first: what the file answers, at once or later, is then the last word on whether it plays)
         announce(t, seekTo, playing = play)
         val gen = ++generation
@@ -148,22 +186,18 @@ class LocalPlayback(
             prepared = {
                 if (voice === v) {
                     ready = true
-                    if (play && focus.request()) v.start()
+                    if (play && focus.request()) {
+                        // (a song started from a pause fades in like a resume does)
+                        if (sound.fadePause() && seekTo > 0) rampIn(v)
+                        v.start()
+                    }
                     sync()
                     watch(gen, v, -1L, 0)
+                    prepareNext()
                 }
             },
-            completed = { if (voice === v) onComplete() },
-            failed = {
-                if (voice === v) {
-                    onFailed()
-                    // (0.0.9 QA: a file that breaks while it plays left the player "playing" at its end; MediaPlayer
-                    // sends no completion after an error. It goes on to the next song, unless songs keep failing.)
-                    val wasPlaying = store.value.playback.playing
-                    release()
-                    if (ready && wasPlaying && ++failedInRow < FAIL_MAX) onComplete() else stopHere()
-                }
-            })
+            completed = { ended(v) },
+            failed = { failedVoice(v, ready) })
     }
 
     private var generation = 0
@@ -195,6 +229,26 @@ class LocalPlayback(
         }
     }
 
+    /** A voice's file ended: the playing one goes on; the one fading out under a crossfade is let go. */
+    private fun ended(v: Voice) {
+        if (voice === v) onComplete() else if (fading === v) endFade()
+    }
+
+    private fun failedVoice(v: Voice, ready: Boolean) {
+        when {
+            voice === v -> {
+                onFailed()
+                // (0.0.9 QA: a file that breaks while it plays left the player "playing" at its end; MediaPlayer
+                // sends no completion after an error. It goes on to the next song, unless songs keep failing.)
+                val wasPlaying = store.value.playback.playing
+                release()
+                if (ready && wasPlaying && ++failedInRow < FAIL_MAX) onComplete() else stopHere()
+            }
+            fading === v -> endFade()
+            nextVoice === v -> dropNext()
+        }
+    }
+
     /** [t] is the playing song now: the store, with the songs after it. */
     private fun announce(t: LocalSong, at: Long, playing: Boolean) {
         val track = t.track()
@@ -209,12 +263,20 @@ class LocalPlayback(
             )
         }
         quality(t) { q -> store.update { st -> if (st.track?.id == track.id) st.copy(fileQuality = q) else st } }
+        // ReplayGain: the song's tags are read once, its level follows as soon as they are; the next song's ahead
+        sound.prefetch(t.uri) { apply() }
+        nextIndex().takeIf { it >= 0 }?.let { sound.prefetch(queue[it].uri, null) }
+        if (playing) ensureTicker()
         saveState(true)
     }
 
     private fun onComplete() {
         // sleep timer set to "end of this song": stop here, nothing of the next song plays
-        if (endOfSong()) { stopHere(); return }
+        if (endOfSong()) { dropNext(); stopHere(); return }
+        // gapless: the next song is already playing
+        if (adoptNext()) return
+        dropNext()
+        // (a shared playlist takes the end of its song, after the gapless hand-over as in old LocalMusic.onComplete)
         if (ended()) return
         when {
             wantedRepeat == RepeatMode.ONE -> start(0)
@@ -241,7 +303,10 @@ class LocalPlayback(
 
     /** Pauses the on-device song at once (headphones removed, a call came in). */
     fun pauseNow() {
+        endFade()
+        pausing = false
         runCatching { voice?.takeIf { it.playing }?.pause() }
+        if (mixK < 1f) { mixK = 1f; apply() }
         sync()
     }
 
@@ -263,7 +328,7 @@ class LocalPlayback(
         val now = clock()
         store.update { st ->
             if (v == null) st.copy(playback = st.playback.copy(reportedAtMs = now, positionMs = st.playback.positionAt(now)))
-            else st.copy(playback = st.playback.copy(playing = runCatching { v.playing }.getOrDefault(false),
+            else st.copy(playback = st.playback.copy(playing = runCatching { v.playing }.getOrDefault(false) && !pausing,
                 positionMs = runCatching { v.position }.getOrDefault(st.playback.positionMs), reportedAtMs = now))
         }
         if (!store.value.playback.playing || now - lastSave > 3000) saveState(false)
@@ -273,8 +338,18 @@ class LocalPlayback(
         val v = voice
         if (v == null) { if (queue.isNotEmpty()) start(store.value.playback.positionAt(clock())); return }
         runCatching {
-            if (v.playing) v.pause()
-            else if (focus.request()) v.start()
+            if (v.playing && !pausing) {
+                endFade()
+                // soft pause: fades out, then pauses; it shows as paused at once
+                if (sound.fadePause()) { rampOutAndPause(); sync(); return }
+                v.pause()
+            } else if (focus.request()) {
+                val soft = pausing || sound.fadePause()
+                pausing = false
+                if (soft) rampIn(v)
+                if (!v.playing) v.start()
+                ensureTicker()
+            }
         }
         sync()
     }
@@ -299,6 +374,7 @@ class LocalPlayback(
     }
 
     fun seek(ms: Long) {
+        endFade()
         runCatching { voice?.seekTo(ms) }
         val now = clock()
         store.update { if (owns) it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = now)) else it }
@@ -306,7 +382,10 @@ class LocalPlayback(
     }
 
     /** The level of this player's sound, 0..1 (the sleep timer's fade). */
-    fun setLevel(k: Float) { runCatching { voice?.setLevel(k.coerceIn(0f, 1f)) } }
+    fun setLevel(k: Float) {
+        level = k.coerceIn(0f, 1f)
+        apply()
+    }
 
     /** Jumps to the [i]-th song of the songs after this one. */
     fun jumpUpNext(i: Int) {
@@ -336,8 +415,229 @@ class LocalPlayback(
     fun neighbor(dir: Int): LocalSong? = if (queue.size < 2) null else queue[(index + dir + queue.size) % queue.size]
 
     private fun release() {
+        endFade()
+        dropNext()
+        pausing = false
         runCatching { voice?.release() }
         voice = null
+    }
+
+    // ---- the sound: gains, fades, gapless, crossfade (old LocalMusic F1)
+
+    /** The playing voice's volumes: the song's gains × the level × its fade (old applyChannelBalance). */
+    fun apply() {
+        val v = voice ?: return
+        val g = sound.gains(queue.getOrNull(index)?.uri)
+        val k = level * mixK
+        runCatching { v.setVolume(g[0] * k, g[1] * k) }
+    }
+
+    /** A sound setting changed (balance, ReplayGain, its mode): the playing song at once, its tags read if needed. */
+    fun soundChanged() {
+        queue.getOrNull(index)?.let { sound.prefetch(it.uri) { apply() } }
+        apply()
+    }
+
+    /**
+     * The song that follows the playing one by itself, or -1 when there is none to start early: repeat-one restarts
+     * the song, the sleep timer stops after this one, and the library autoplay at the end is picked when the queue
+     * runs out (old nextIndex).
+     */
+    fun nextIndex(): Int = when {
+        queue.isEmpty() || holdsNext() -> -1
+        wantedRepeat == RepeatMode.ONE -> -1
+        index + 1 < queue.size -> index + 1
+        wantedRepeat == RepeatMode.ALL -> 0
+        else -> -1
+    }
+
+    /** Gapless: once a song plays, the next one is opened and handed over to start the moment this one ends. */
+    private fun prepareNext() {
+        dropNext()
+        val cur = voice ?: return
+        if (!sound.gapless() || sound.crossfadeMs() > 0) return
+        val ni = nextIndex()
+        if (ni < 0 || ni == index) return
+        val n = open(queue[ni]) ?: return
+        nextVoice = n
+        nextIdx = ni
+        val g = sound.gains(queue[ni].uri)
+        runCatching { n.setVolume(g[0] * level, g[1] * level) }
+        n.prepare(0, false,
+            prepared = {
+                if (nextVoice === n && voice === cur) {
+                    if (runCatching { cur.follow(n) }.getOrDefault(false)) nextSet = true else dropNext()
+                }
+            },
+            completed = { ended(n) },
+            // (handed over only once prepared: if it breaks after taking over, it was playing)
+            failed = { failedVoice(n, true) })
+    }
+
+    /** Forgets the prepared next song (the queue, the order or the repeat changed). */
+    private fun dropNext() {
+        val n = nextVoice ?: return
+        if (nextSet) runCatching { voice?.follow(null) }
+        nextVoice = null
+        nextIdx = -1
+        nextSet = false
+        runCatching { n.release() }
+    }
+
+    /** The queue or the repeat mode changed: the song prepared to follow may be the wrong one now. */
+    fun queueChanged() {
+        if (voice == null) return
+        prepareNext()
+    }
+
+    /** The playing song ended and the prepared one already took over (gapless): make it the playing one. */
+    private fun adoptNext(): Boolean {
+        val n = nextVoice
+        if (n == null || !nextSet || nextIdx !in queue.indices || nextIdx != nextIndex()) return false
+        val old = voice
+        voice = n
+        index = nextIdx
+        nextVoice = null
+        nextIdx = -1
+        nextSet = false
+        mixK = 1f
+        runCatching { old?.release() }
+        // (the end-of-song watch hands over a song that never sent its completion: the next one is not sounding yet)
+        if (!runCatching { n.playing }.getOrDefault(true)) runCatching { n.start() }
+        announce(queue[index], 0, playing = true)
+        apply()
+        sync()
+        watch(++generation, n, -1L, 0)
+        prepareNext()
+        return true
+    }
+
+    /** The crossfade's tick, a few times a second while an on-device song plays (old FadeTicker). */
+    private fun ensureTicker() {
+        if (ticking) return
+        ticking = true
+        later(TICK_MS) { tick() }
+    }
+
+    private fun tick() {
+        // (the store says playing from the moment a song is asked for, before its file answers)
+        if (!owns || voice == null || !store.value.playback.playing) { ticking = false; return }
+        crossfadeTick()
+        later(TICK_MS) { tick() }
+    }
+
+    /** Crossfade: near the end of the playing song, the next one starts (old crossfadeTick). */
+    fun crossfadeTick() {
+        val v = voice ?: return
+        if (fading != null || pausing || !owns) return
+        val xf = sound.crossfadeMs()
+        if (xf <= 0) return
+        runCatching {
+            if (!v.playing) return
+            val dur = v.duration
+            val pos = v.position
+            // (short songs: at most a third of the song fades)
+            val len = minOf(xf.toLong(), dur / 3)
+            if (dur <= 0 || len < 1000 || dur - pos > len) return
+            val ni = nextIndex()
+            if (ni < 0 || ni == index) return
+            beginCrossfade(ni, maxOf(500L, dur - pos).toInt())
+        }
+    }
+
+    private fun beginCrossfade(ni: Int, len: Int) {
+        val t = queue[ni]
+        val n = open(t) ?: return
+        dropNext()
+        val old = voice ?: return
+        fading = old
+        fadingUri = queue.getOrNull(index)?.uri
+        fadingBase = mixK
+        voice = n
+        index = ni
+        mixK = 0f
+        apply()
+        fadeStart = clock()
+        fadeLen = len
+        val gen = ++fadeGen
+        val watchGen = ++generation
+        var ready = false
+        announce(t, 0, playing = true)
+        n.prepare(0, false,
+            prepared = {
+                if (voice === n) {
+                    ready = true
+                    fadeStart = clock()
+                    n.start()
+                    sync()
+                    watch(watchGen, n, -1L, 0)
+                    fadeStep(gen)
+                }
+            },
+            completed = { ended(n) },
+            failed = { failedVoice(n, ready) })
+    }
+
+    private fun fadeStep(gen: Int) {
+        val f = fading ?: return
+        if (gen != fadeGen) return
+        val k = if (fadeLen <= 0) 1f else (clock() - fadeStart) / fadeLen.toFloat()
+        val inK = LocalSound.fadeCurve(k)
+        mixK = inK
+        apply()
+        val g = sound.gains(fadingUri)
+        val out = (1f - inK) * fadingBase * level
+        runCatching { f.setVolume(g[0] * out, g[1] * out) }
+        if (k >= 1f) { endFade(); return }
+        later(FADE_STEP_MS) { fadeStep(gen) }
+    }
+
+    /** The old song is gone (faded out, ended, or the user moved on): released, the new one at full level. */
+    private fun endFade() {
+        fadeGen++
+        val f = fading ?: return
+        fading = null
+        fadingUri = null
+        runCatching { f.release() }
+        if (!pausing && mixK < 1f) { mixK = 1f; apply() }
+    }
+
+    /** Soft resume: the voice starts silent and comes up over [LocalSound.PAUSE_FADE_MS]. */
+    private fun rampIn(v: Voice) {
+        mixK = 0f
+        apply()
+        val t0 = clock()
+        val gen = ++rampGen
+        fun step() {
+            if (v !== voice || pausing || gen != rampGen) return
+            val k = (clock() - t0) / LocalSound.PAUSE_FADE_MS.toFloat()
+            mixK = LocalSound.fadeCurve(k)
+            apply()
+            if (k < 1f) later(RAMP_STEP_MS) { step() }
+        }
+        step()
+    }
+
+    /** Soft pause: down over [LocalSound.PAUSE_FADE_MS], then paused (it counts as paused at once). */
+    private fun rampOutAndPause() {
+        val v = voice ?: return
+        pausing = true
+        val from = mixK
+        val t0 = clock()
+        val gen = ++rampGen
+        fun step() {
+            if (v !== voice || !pausing || gen != rampGen) return
+            val k = (clock() - t0) / LocalSound.PAUSE_FADE_MS.toFloat()
+            mixK = from * (1f - LocalSound.fadeCurve(k))
+            apply()
+            if (k < 1f) { later(RAMP_STEP_MS) { step() }; return }
+            pausing = false
+            runCatching { if (v.playing) v.pause() }
+            mixK = 1f
+            apply()
+            sync()
+        }
+        step()
     }
 
     // ---- audio focus and unplugged headphones (old PlaybackGuard, the on-device half)
@@ -414,6 +714,10 @@ class LocalPlayback(
         const val STUCK_TICKS = 3
         /** Songs failing one after another: stop after this many. */
         const val FAIL_MAX = 3
+        /** The crossfade's check (old FadeTicker), the crossfade's steps, the soft pause's steps. */
+        const val TICK_MS = 250L
+        const val FADE_STEP_MS = 40L
+        const val RAMP_STEP_MS = 16L
         const val PREF_UNPLUG = "pause_on_unplug"
         const val PREF_RESUME = "resume_after_focus"
         const val LQ_IDS = "lq_ids"; const val LQ_ORIG = "lq_orig"; const val LQ_INDEX = "lq_index"; const val LQ_POS = "lq_pos"

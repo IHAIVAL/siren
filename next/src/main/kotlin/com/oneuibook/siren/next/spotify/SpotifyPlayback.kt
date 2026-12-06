@@ -18,6 +18,10 @@ interface InAppDevice {
     fun previous()
     fun seek(ms: Long)
     fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit)
+    /** The page's level from where it is to [to] over [ms] ([tag]: what the fade is for; crossfade "end" / "in"). */
+    fun fade(to: Float, ms: Int, tag: String) {}
+    /** The level back to full at once, silently (a song that stopped at the end of its fade). */
+    fun restoreVolume() {}
     /** The user wants sound: start the device if it is not running or has failed (old Player.play did this). */
     fun wake() {}
     /** The device's page exists (it may not be ready yet); false when it could not be started at all. */
@@ -69,6 +73,8 @@ class SpotifyPlayback(
         const val POLL_SESSION_MS = 180_000L
         /** After ⏭/⏮ through the session: if by then it names another song than the one shown, ask once (old rule). */
         const val SESSION_SKIP_CHECK_MS = 2500L
+        /** The crossfade's check while the in-app player plays (old FadeTicker). */
+        const val TICK_MS = 250L
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     }
 
@@ -91,8 +97,11 @@ class SpotifyPlayback(
     /** When the in-app device last said it plays; and which play the "no sound" check belongs to. */
     @Volatile private var soundAt = Long.MIN_VALUE / 2
     @Volatile private var playSeq = 0
-    /** Fade on play / pause (ms; the setting comes with N10). */
-    var pauseFadeMs = 0
+    /** Fade on play / pause (ms; Settings > 재생 > 일시정지·재생 페이드, old LocalMusic.PAUSE_FADE_MS). */
+    val pauseFadeMs: Int get() = com.oneuibook.siren.next.local.LocalSound.pauseFadeMs(prefs)
+    /** Crossfade on the in-app player: the song fading out at its end (null: none). */
+    private var endFadeId: String? = null
+    private var ticking = false
 
     val wantedRepeat: RepeatMode get() = SpotifyMapping.repeatOf(prefs.getString("repeat", "off"))
 
@@ -182,11 +191,65 @@ class SpotifyPlayback(
     /** A state from the in-app device. */
     fun onSdkState(s: SdkState) {
         val mine = device.deviceId ?: return
+        endFadeIn(s)
         if (!s.paused) soundAt = clock()
         if (yielded) return
         if (reportedDevice != null && reportedDevice!!.id != mine) return
         if (repeatOneNet(s)) return
         merge(SpotifyMapping.fromSdk(s, mine, inAppName))
+        if (!s.paused) ensureTicker()
+    }
+
+    // ---- crossfade on the in-app player (old SpotifyWeb F1): the SDK plays one song at a time, so the songs don't
+    // overlap: the last seconds fade out and the next song fades in.
+
+    /** A light tick (4 a second) while the in-app player plays (old FadeTicker). */
+    private fun ensureTicker() {
+        if (ticking) return
+        ticking = true
+        later(TICK_MS) { tick() }
+    }
+
+    private fun tick() {
+        if (yielded || !inAppActive || !store.value.playback.playing) { ticking = false; return }
+        endFadeTick()
+        later(TICK_MS) { tick() }
+    }
+
+    /** Starts the end fade near the song's end; seeking back out of it brings the level back (old endFadeTick). */
+    fun endFadeTick() {
+        val st = store.value
+        val id = st.track?.id?.local ?: return
+        if (!inAppActive || !st.playback.playing) return
+        val xf = com.oneuibook.siren.next.local.LocalSound.crossfadeMs(prefs)
+        val dur = st.playback.durationMs.takeIf { it > 0 } ?: st.track.durationMs
+        if (xf <= 0 || dur <= 0) return
+        val len = minOf(xf.toLong(), dur / 3)
+        val left = dur - st.playback.positionAt(clock())
+        val fadingId = endFadeId
+        if (fadingId != null) {
+            // seeked back out of the fade: the level back up
+            if (fadingId == id && left > len + 1500) { endFadeId = null; device.fade(1f, 300, "in") }
+            return
+        }
+        if (len < 1000 || left > len || left < 300) return
+        endFadeId = id
+        device.fade(0f, maxOf(200L, left - 250).toInt(), "end")
+    }
+
+    /** The in-app player moved on after an end fade (another song, or the same one from the top): fade in. */
+    private fun endFadeIn(s: SdkState) {
+        val fadingId = endFadeId ?: return
+        if (s.paused) {
+            // stopped at the end (nothing after it): the level back up for the next play, silently
+            endFadeId = null
+            device.restoreVolume()
+            return
+        }
+        if (s.trackId == fadingId && s.positionMs >= 2000) return
+        endFadeId = null
+        val xf = com.oneuibook.siren.next.local.LocalSound.crossfadeMs(prefs)
+        device.fade(1f, (xf / 2).coerceIn(300, 4000), "in")
     }
 
     /** The in-app device's last state, for the repeat-one safety net. */
@@ -292,7 +355,13 @@ class SpotifyPlayback(
         com.oneuibook.siren.next.ci.Ci.note("toggle wasPlaying=$was inApp=$inAppActive")
         if (!was) device.wake()
         optimistic { it.copy(playback = it.playback.copy(playing = !was, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
-        if (inAppActive) { device.togglePlay(was, pauseFadeMs); return }
+        if (inAppActive) {
+            val fade = pauseFadeMs
+            // (the soft toggle sets the level itself; old SpotifyWeb.togglePlay)
+            if (fade > 0) endFadeId = null
+            device.togglePlay(was, fade)
+            return
+        }
         if (sessionCtl() && (if (was) session.pause() else session.play())) return
         command("PUT", if (was) "/me/player/pause" else "/me/player/play")
         later(1200) { refresh(force = true) }
@@ -307,6 +376,7 @@ class SpotifyPlayback(
         val st = store.value
         optimistic { it.copy(playback = it.playback.copy(positionMs = 0, reportedAtMs = clock())) }
         if (inAppActive) {
+            endFadeId = null
             device.switchTrack(st.playback.playing, st.track?.id?.local.orEmpty()) { if (dir > 0) device.next() else device.previous() }
             return
         }
@@ -396,6 +466,7 @@ class SpotifyPlayback(
             val here = device.deviceId?.takeIf { device.ready }
             if (here == null) { send(null); return@whenReady }
             reportedDevice = Device(here, inAppName, "Smartphone", active = true)
+            endFadeId = null
             device.switchTrack(wasHere, st.track?.id?.local.orEmpty()) { send(here) }
         }
     }
