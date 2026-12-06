@@ -357,6 +357,8 @@ object SelfTest {
                 sb.append("credit lines: ").append(r.lines.count { l -> l.credit }).append(", first sung line at ").append(r.firstStartMs).append(" ms, made for a ")
                     .append(r.srcDurationMs / 1000).append(" s recording (song ").append(now.durationMs / 1000).append(" s)\n")
                 sb.append("linked by hand: ").append(listOfNotNull(sync, fill).joinToString(" / ").ifEmpty { "no" })
+                // (the lyric video reading: what its last look at this song did in this run)
+                com.oneuibook.siren.next.lyrics.VideoOcr.diag(now.id.value)?.let { d -> sb.append("\nlyric video reading: ").append(d) }
                 val needs = LyricsText.needsKorean(r) && tr == 0
                 it.done(if (needs) "WARN" else "PASS", r.source + ": " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + tr + " translated" +
                     (if (needs) " (foreign lyrics without Korean lines)" else ""), sb.toString())

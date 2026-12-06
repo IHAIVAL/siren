@@ -105,4 +105,17 @@
     <string name="selftest_notice_credit">API 크레딧 부족, 요약 없이 보냄</string>
     <string name="selftest_note">이 폰에서만 확인할 수 있는 것을 한 번에 점검해요(30초쯤): 기기와 창 크기, 지금 그려진 플레이어 배치와 화면 캡처, 커버와 미러, 재생 상태와 출력 기기, Spotify 로그인과 응답, 지금 곡의 가사와 가사 제공처 전부. 재생은 건드리지 않아요. 확인하고 싶은 화면에서 플레이어를 열어 둔 채로 실행해 주세요.</string>
     <string name="selftest_no_relay">이 빌드는 보고서를 보낼 수 없어요. 텍스트로 복사해 주세요</string>
+    <string name="lyrics_hook_video">영상 속 한글 번역 읽기</string>
+    <string name="lyrics_hook_video_sub">유튜브 링크를 복사해 두면 그 영상을, 아니면 찾아서 읽어요</string>
+    <string name="lyrics_video_no_sync">싱크 가사가 있어야 번역을 붙일 수 있어요</string>
+    <string name="lyrics_video_reading">영상을 읽는 중이에요. 이 창은 닫아도 돼요. 앱만 열어 두면 끝나고 가사에 붙어요(진행률은 Aa > 가사 출처에 나와요)</string>
+    <string name="lyrics_video_progress">영상 읽는 중 %d%%</string>
+    <string name="lyrics_video_done">가사 영상의 번역을 붙였어요</string>
+    <string name="lyrics_video_none">한글 번역이 있는 가사 영상을 못 찾았어요</string>
+    <string name="lyrics_video_blocked">유튜브가 영상 받기를 막았어요</string>
+    <string name="lyrics_video_models">읽기 모델을 받지 못했어요</string>
+    <string name="lyrics_video_nomatch">읽은 줄이 이 가사와 맞지 않았어요</string>
+    <string name="lyrics_video_ocr">가사 영상 속 번역 읽기 (Wi-Fi)</string>
+    <string name="lyrics_video_ocr_charging">가사 영상 자동 읽기는 충전 중일 때만</string>
+    <string name="lyrics_info_video_ocr">가사 영상 속 한글(OCR): %1$s</string>
 </resources>

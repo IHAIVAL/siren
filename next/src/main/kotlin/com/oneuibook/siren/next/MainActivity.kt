@@ -28,6 +28,8 @@ class MainActivity : ComponentActivity() {
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         SpotifyWebDevice.starter = ::startDevice
+        // (a lyric video that can only be watched plays under this window's views: lyrics/VideoWeb.kt)
+        com.oneuibook.siren.next.lyrics.VideoWeb.activity = java.lang.ref.WeakReference(this)
         handle(intent)
         com.oneuibook.siren.next.ci.Ci.handle(this, intent)
         setContent { AppShell(app) }

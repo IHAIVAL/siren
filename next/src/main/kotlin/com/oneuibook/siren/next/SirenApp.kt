@@ -147,12 +147,29 @@ class SirenApp : Application() {
             fill.run(q, pick.find(q, wantKo, lp.asked(sync = true)), wantKo, key, lp.asked(sync = false))
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
         }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it) })
+        // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan
+        // lyric video's burned-in lines are read in the background (Wi-Fi, charging, Settings > Lyrics) and put on them
+        val videoOcr = com.oneuibook.siren.next.lyrics.VideoOcr
+        videoOcr.appContext = this
+        // (old Lyrics.addLateTranslation: lyrics linked by hand stay as linked)
+        videoOcr.amend = { id, f -> pins.shown(id) == null && lyrics.amend(com.oneuibook.siren.next.state.TrackId(id), f) }
+        lyrics.onFound = { t, r ->
+            val lp = browse.lyrics
+            if (!ci && r.synced && korean && lp.koTrans() && "youtube" in lp.asked(sync = false) && videoOcr.enabled(this)
+                && com.oneuibook.siren.next.lyrics.LyricsText.needsKorean(r) && (!r.hasTrans || videoOcr.reapplies(this, r, t.id.value))
+                && pins.shown(t.id.value) == null) videoOcr.request(this, t)
+        }
         lyricsLink = com.oneuibook.siren.next.lyrics.LyricsLink(pins, pick.providers,
             com.oneuibook.siren.next.lyrics.Namuwiki(LyricsHttp.URL, null), com.oneuibook.siren.next.lyrics.Genius(LyricsHttp.URL), LyricsHttp.URL, io,
             auto = { q -> pick.find(q, korean && browse.lyrics.koTrans(), browse.lyrics.asked(sync = true)) },
             wantKo = { korean && browse.lyrics.koTrans() },
             pastedLabel = { getString(R.string.lyrics_src_pasted) },
             changed = { t -> lyrics.again(t) })
+        val yt = com.oneuibook.siren.next.lyrics.YouTube(LyricsHttp.URL)
+        lyricsLink.captions = { _, video ->
+            yt.fromVideo(com.oneuibook.siren.next.lyrics.YouTube.Video(video, video, "", 0L, false), null, korean && browse.lyrics.koTrans())
+        }
+        lyricsLink.readVideo = { t, video -> videoOcr.readNow(this, t, video) { code -> browse.menu.say(videoOcr.outcomeText(code)) } }
         upNext = com.oneuibook.siren.next.spotify.UpNext(store, { api.call("GET", "/me/player/queue") },
             fallback = { uri, id, title ->
                 com.oneuibook.siren.next.browse.ContextQueue.after(browse.spotify, uri, id, title)?.map {

@@ -1556,7 +1556,7 @@ abstract class BehaviourRig {
                     o.dialog.isShowing && sh.lastLoadedUrl == want && want.startsWith("https://www.google.com/search?q=") && !st.allowFileAccess && !st.allowContentAccess
                         && sh.getJavascriptInterface("siren") == null,
                     "showing=${o.dialog.isShowing} url=${sh.lastLoadedUrl} want=$want file=${st.allowFileAccess} content=${st.allowContentAccess}")
-                sh.pushEntryToHistory("https://www.youtube.com/watch?v=abc")
+                sh.pushEntryToHistory("https://www.google.com/search?q=abc")
                 o.link.performClick()
                 waitFor { o.status.text.toString() == str("lyrics_hook_unsupported") }
                 check("M6", "가사가 아닌 페이지에서 '이 가사 연결': 안내만 나오고 브라우저는 그대로",

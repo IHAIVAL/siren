@@ -107,7 +107,13 @@ class LyricsLink(
     /** A song's lyrics changed: they are read again. */
     private val changed: (Track) -> Unit = {},
 ) {
-    enum class Outcome { OK, UNSUPPORTED, NOTHING }
+    /** READING: a YouTube video without captions, its burned-in lines are being read ([VideoOcr.readNow]). */
+    enum class Outcome { OK, UNSUPPORTED, NOTHING, READING }
+
+    /** A YouTube video's own captions as the song's synced lyrics (null: it has none); set by the app. */
+    @Volatile var captions: (Track, String) -> Lyrics? = { _, _ -> null }
+    /** Starts the reading of a video's burned-in Korean lines for the song (returns at once); set by the app. */
+    @Volatile var readVideo: (Track, String) -> Unit = { _, _ -> }
 
     private fun key(t: Track) = t.id.value
     private fun query(t: Track) = LyricsQuery(t.artist, t.title, t.album, t.durationMs)
@@ -145,7 +151,7 @@ class LyricsLink(
     }
 
     fun providerName(id: String): String = providers.firstOrNull { it.id == id }?.name ?: when (id) {
-        GENIUS -> "Genius"; NAMU -> "Namuwiki"; WEB -> "Web"; PASTE -> pastedLabel(); else -> id
+        GENIUS -> "Genius"; NAMU -> "Namuwiki"; WEB -> "Web"; PASTE -> pastedLabel(); YOUTUBE -> "YouTube"; else -> id
     }
 
     // ---- linking --------------------------------------------------------------------------------------------------
@@ -179,6 +185,19 @@ class LyricsLink(
         namuDocOf(url)?.let { doc ->
             val m = namu.document(doc, null) ?: return Outcome.NOTHING
             return if (link(t, base, m, LyricsPins.Fill(NAMU, doc, "Namuwiki"))) Outcome.OK else Outcome.NOTHING
+        }
+        YouTube.videoIdOf(url)?.let { video ->
+            // a YouTube video: its own captions
+            val r = runCatching { captions(t, video) }.getOrNull()
+            if (r == null) {
+                // (user 12-02, "유튜브 영상을 출처로 지정할 방법이 없다"): no captions: the Korean lines burned into the
+                // picture are read and put on the song's synced lyrics; kept for the song
+                if (base == null || !base.synced) return Outcome.NOTHING
+                readVideo(t, video)
+                return Outcome.READING
+            }
+            val c = LyricsCand(YOUTUBE, video, t.title, t.artist, r.srcDurationMs, true)
+            return if (saveSync(t, c, r)) Outcome.OK else Outcome.NOTHING
         }
         if (isGenius(url)) {
             val clean = url.trim().substringBefore('#')
@@ -352,6 +371,7 @@ class LyricsLink(
         const val NAMU = "namu"
         const val WEB = "web"
         const val PASTE = "paste"
+        const val YOUTUBE = "youtube"
         /** Each provider's search gets this long (old L1-B2). */
         const val PROVIDER_TIMEOUT_MS = 6000L
         private val GENIUS_SONG = Regex("genius://songs/(\\d+)|\"song_id\"\\s*:\\s*(\\d+)")

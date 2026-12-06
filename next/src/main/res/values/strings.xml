@@ -105,4 +105,17 @@
     <string name="selftest_notice_credit">API credit ran out, sent without a summary</string>
     <string name="selftest_note">Checks in one go what only this phone can show (about half a minute): the phone and window, the player as it is drawn now with a picture of the screen, the cover and mirror, what plays and where, the Spotify sign-in and its answers, the playing song\'s lyrics and every lyric provider. Playback is not touched. Open the player on the screen you want checked before you run it.</string>
     <string name="selftest_no_relay">This build cannot send reports. Copy the text instead</string>
+    <string name="lyrics_hook_video">Read the Korean lines in a lyric video</string>
+    <string name="lyrics_hook_video_sub">Copy a YouTube link first to read that video; otherwise one is searched for</string>
+    <string name="lyrics_video_no_sync">Synced lyrics are needed to put the lines on</string>
+    <string name="lyrics_video_reading">Reading the video. You can close this; keep the app open and the lines go on the lyrics when done (the % shows in Aa > Where the lyrics come from)</string>
+    <string name="lyrics_video_progress">Reading the lyric video %d%%</string>
+    <string name="lyrics_video_done">Lines from the lyric video were added</string>
+    <string name="lyrics_video_none">No lyric video with Korean lines was found</string>
+    <string name="lyrics_video_blocked">YouTube did not let the video be downloaded</string>
+    <string name="lyrics_video_models">The reading models could not be downloaded</string>
+    <string name="lyrics_video_nomatch">The lines read did not match these lyrics</string>
+    <string name="lyrics_video_ocr">Read translations in lyric videos (Wi-Fi)</string>
+    <string name="lyrics_video_ocr_charging">Read lyric videos by themselves only while charging</string>
+    <string name="lyrics_info_video_ocr">Lyric video (on-screen Korean): %1$s</string>
 </resources>

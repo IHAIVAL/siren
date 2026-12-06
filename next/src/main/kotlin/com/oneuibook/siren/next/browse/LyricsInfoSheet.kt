@@ -42,6 +42,15 @@ fun LyricsInfoSheet(app: SirenApp, t: Track) {
     val shown = (all[t.id] as? LyricsFor.Found)?.lyrics
     var picked by remember(t.id) { mutableStateOf<Pair<String?, String?>>(null to null) }
     var pinned by remember(t.id) { mutableStateOf(false) }
+    var percent by remember(t.id) { mutableStateOf(-1) }
+    var videoNote by remember(t.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(t.id) {
+        while (true) {
+            percent = com.oneuibook.siren.next.lyrics.VideoOcr.progress(t.id.value)
+            videoNote = com.oneuibook.siren.next.lyrics.VideoOcr.diag(t.id.value)?.lineSequence()?.firstOrNull()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
     LaunchedEffect(t.id, shown) { withContext(Dispatchers.IO) { val p = app.lyricsLink.picked(t); val has = app.lyricsLink.pinned(t); picked = p; pinned = has } }
     Sheet(key = "lyrics_info:" + t.id.value, title = stringResource(R.string.lyrics_info), subtitle = t.title, art = t.artUrl, onClose = { app.lyricsInfo = null }) { dismiss ->
         val none = stringResource(R.string.lyrics_info_none)
@@ -50,6 +59,8 @@ fun LyricsInfoSheet(app: SirenApp, t: Track) {
             stringResource(R.string.lyrics_info_lyrics, info?.lyrics ?: none),
             stringResource(R.string.lyrics_info_trans, info?.translation ?: none),
             info?.linked?.let { stringResource(R.string.lyrics_info_pinned, it) },
+            // (a lyric video read for this song: how far it is, or what the last look at it came to)
+            (if (percent >= 0) stringResource(R.string.lyrics_video_progress, percent) else videoNote)?.let { stringResource(R.string.lyrics_info_video_ocr, it) },
         )
         lines.forEach {
             BasicText(it, Modifier.testTag(TAG_INFO_LINE).padding(horizontal = 20.dp, vertical = 10.dp),

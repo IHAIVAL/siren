@@ -154,6 +154,39 @@ class LyricsLinkTest {
         assertTrue(LyricsLink.isGenius("https://genius.com/Ado-ibara-lyrics"))
         assertFalse(LyricsLink.isGenius("https://genius.com.evil.example/x"))
         val (link, _) = rig()
-        assertEquals(LyricsLink.Outcome.UNSUPPORTED, link.linkAddress(t, "https://www.youtube.com/watch?v=abc", null))   // (a video site is not a page of lyrics)
+        assertEquals(LyricsLink.Outcome.UNSUPPORTED, link.linkAddress(t, "https://www.google.com/search?q=abc", null))   // (a search page is not a page of lyrics)
+    }
+
+    /**
+     * (b42 feedback 15, old LyricsPick.linkUrl) a YouTube video's address: its captions become the song's synced lyrics;
+     * a video without captions is read from its picture, which needs the song's synced lyrics to put the lines on.
+     */
+    @Test
+    fun aYouTubeVideoGivesItsCaptionsOrIsRead() {
+        val (link, pins) = rig()
+        val asked = ArrayList<String>()
+        val read = ArrayList<String>()
+        link.captions = { _, v -> asked += v; if (v == "withCaps") synced("YouTube", first = 11_000) else null }
+        link.readVideo = { _, v -> read += v }
+        assertEquals("abc", YouTube.videoIdOf("https://www.youtube.com/watch?v=abc"))
+        assertEquals("abc", YouTube.videoIdOf("https://youtu.be/abc?si=x"))
+        assertEquals("abc", YouTube.videoIdOf("https://m.youtube.com/shorts/abc"))
+        assertNull(YouTube.videoIdOf("https://www.youtube.com/results?search_query=abc"))
+        assertNull(YouTube.videoIdOf("https://youtube.com.evil.example/watch?v=abc"))
+        // no captions and nothing to put the picture's lines on: nothing is linked, nothing is read
+        assertEquals(LyricsLink.Outcome.NOTHING, link.linkAddress(t, "https://www.youtube.com/watch?v=noCaps", null))
+        assertEquals(LyricsLink.Outcome.NOTHING, link.linkAddress(t, "https://www.youtube.com/watch?v=noCaps", Lyrics(jp.map { Line(0, 0, it) }, false, "Plain", 0)))
+        assertTrue(read.isEmpty())
+        assertNull(pins.shown(t.id.value))
+        // no captions, synced lyrics there: the video is read; the song's lyrics stay until the reading ends
+        assertEquals(LyricsLink.Outcome.READING, link.linkAddress(t, "https://youtu.be/noCaps", synced("Auto")))
+        assertEquals(listOf("noCaps"), read)
+        assertNull(pins.shown(t.id.value))
+        // captions: the song's lyrics, kept for the song
+        assertEquals(LyricsLink.Outcome.OK, link.linkAddress(t, "https://www.youtube.com/watch?v=withCaps", synced("Auto")))
+        assertEquals("YouTube", shown(pins)?.source)
+        assertEquals(11_000L, shown(pins)?.lines?.first()?.startMs)
+        assertEquals(listOf("noCaps", "noCaps", "noCaps", "withCaps"), asked)
+        assertEquals(listOf("noCaps"), read)
     }
 }

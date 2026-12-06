@@ -72,10 +72,10 @@ object LyricsBrowser {
 
     /**
      * Opens the browser on the search for [words]. [link]: links the page at an address to the song (off the main
-     * thread); [done]: its lyrics are the song's now. False when the device has no WebView to show.
+     * thread); [done]: its lyrics are the song's now; [reading]: a video's picture is being read for it. False when the device has no WebView to show.
      */
     @SuppressLint("SetJavaScriptEnabled")
-    fun open(a: Activity, words: String, accent: Int, link: (String) -> LyricsLink.Outcome, done: () -> Unit): Boolean {
+    fun open(a: Activity, words: String, accent: Int, link: (String) -> LyricsLink.Outcome, done: () -> Unit, reading: () -> Unit = {}): Boolean {
         val w = try { WebView(a) } catch (e: Throwable) { return false }
         val d = Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -161,6 +161,8 @@ object LyricsBrowser {
                 linking = false
                 when (out) {
                     LyricsLink.Outcome.OK -> { done(); try { d.dismiss() } catch (_: Exception) {} }
+                    // (a YouTube video without captions: its picture is being read; the browser closes as when linked)
+                    LyricsLink.Outcome.READING -> { reading(); try { d.dismiss() } catch (_: Exception) {} }
                     LyricsLink.Outcome.UNSUPPORTED -> status.setText(R.string.lyrics_hook_unsupported)
                     LyricsLink.Outcome.NOTHING -> status.setText(R.string.lyrics_hook_failed)
                 }

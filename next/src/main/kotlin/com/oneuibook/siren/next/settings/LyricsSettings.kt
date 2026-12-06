@@ -85,6 +85,14 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
     Group(stringResource(R.string.lyrics_group_sync)) { ProviderOrder(lp, true) { a.lyricsChanged(true) } }
     Group(stringResource(R.string.lyrics_group_fill)) { ProviderOrder(lp, false) { a.lyricsChanged(true) } }
     Caption(stringResource(R.string.lyrics_priority_note))
+    // (old Settings > Lyrics, user 12-02 "유튜브 가사 직접 읽기는 설정 접근법이 없나?", "배터리"): lyric videos' burned-in
+    // Korean lines read by themselves (Wi-Fi only), and only while the phone charges
+    Group(null) {
+        var video by remember { mutableStateOf(m.prefs.getBoolean(com.oneuibook.siren.next.lyrics.VideoOcr.PREF_ENABLED, true)) }
+        var charging by remember { mutableStateOf(m.prefs.getBoolean(com.oneuibook.siren.next.lyrics.VideoOcr.PREF_CHARGING, true)) }
+        Toggle(BIcon.PLAY, stringResource(R.string.lyrics_video_ocr), video) { video = it; m.prefs.edit().putBoolean(com.oneuibook.siren.next.lyrics.VideoOcr.PREF_ENABLED, it).apply() }
+        Toggle(BIcon.CLOCK, stringResource(R.string.lyrics_video_ocr_charging), charging) { charging = it; m.prefs.edit().putBoolean(com.oneuibook.siren.next.lyrics.VideoOcr.PREF_CHARGING, it).apply() }
+    }
     val cleared = stringResource(R.string.cleared)
     Group(null) {
         GroupRow(stringResource(R.string.lyrics_clear_cache), BIcon.CLOSE, onClick = {
