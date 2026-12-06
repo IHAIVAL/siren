@@ -67,4 +67,8 @@
     <string name="show_total">残り時間の代わりに曲の長さを表示</string>
     <string name="shelf_titles_below">アートワークの下にタイトル</string>
     <string name="shelf_titles_below_note">オフにすると、探索のアルバム・プレイリストの列もホームと同じくタイトルがアートワークの上に重なります。</string>
+    <string name="grp_listening">再生の動作</string>
+    <string name="pause_on_unplug">イヤホンを外したら一時停止</string>
+    <string name="resume_after_focus">通話や案内が終わったら再開</string>
+    <string name="listening_note">端末の音楽と、Siren内で再生するSpotify(この端末)に適用されます。ほかの端末やSpotifyアプリで再生するときは、そのアプリの設定に従います。</string>
 </resources>

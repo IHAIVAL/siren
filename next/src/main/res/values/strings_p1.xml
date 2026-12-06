@@ -67,4 +67,8 @@
     <string name="show_total">Show full length instead of time left</string>
     <string name="shelf_titles_below">Titles under the artwork</string>
     <string name="shelf_titles_below_note">Off: the album and playlist shelves on Explore show their titles on the covers too, as Home does.</string>
+    <string name="grp_listening">Listening</string>
+    <string name="pause_on_unplug">Pause when headphones are removed</string>
+    <string name="resume_after_focus">Resume after calls and prompts</string>
+    <string name="listening_note">These apply to songs on this device and to Spotify played in Siren (This device). Spotify on another device or in the Spotify app follows that app\'s settings.</string>
 </resources>

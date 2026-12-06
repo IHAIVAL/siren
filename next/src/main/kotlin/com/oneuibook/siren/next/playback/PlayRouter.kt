@@ -38,4 +38,15 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
     /** On-device songs from the [index]-th; [sourceKey] / [sourceTitle]: the album or artist they are played from. */
     fun playLocal(list: List<LocalSong>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) =
         local.play(list, index, sourceKey, sourceTitle, shuffle)
+
+    /**
+     * Headphones unplugged (or a Bluetooth headset gone) while Spotify plays in Siren's own player (this device): pause,
+     * as for on-device songs (old PlaybackGuard: Settings > 재생 > 이어폰을 빼면 일시정지). Spotify on another device or in
+     * the Spotify app is that app's to handle. On-device songs are paused by [LocalPlayback.onNoisy].
+     */
+    fun onNoisy(on: Boolean, playing: Boolean) { if (unplugPausesSpotify(on, local.owns, spotify.inAppActive, playing)) spotify.toggle() }
+
+    companion object {
+        fun unplugPausesSpotify(on: Boolean, localOwns: Boolean, inApp: Boolean, playing: Boolean) = on && !localOwns && inApp && playing
+    }
 }

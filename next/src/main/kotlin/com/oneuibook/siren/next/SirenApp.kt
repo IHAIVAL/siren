@@ -136,6 +136,15 @@ class SirenApp : Application() {
         local.onFailed = { say(getString(R.string.playback_failed)) }
         local.endOfSong = { sleep.consumeEndOfSong() }
         play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify)
+        // (old PlaybackGuard, PORT_PLAN P1: unplugged headphones pause Spotify in Siren's own player too)
+        runCatching {
+            registerReceiver(object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context, i: android.content.Intent) {
+                    if (i.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+                        play.onNoisy(prefs.getBoolean(com.oneuibook.siren.next.local.LocalPlayback.PREF_UNPLUG, true), store.value.playback.playing)
+                }
+            }, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+        }
         library.onArt = { key, picture -> main.post { local.artChanged(key, picture) } }
         local.onArtChanged = { art.remake(it) }
         // (the songs are read at start when the permission is there; the last on-device queue comes back, paused)

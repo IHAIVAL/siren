@@ -406,6 +406,15 @@ private fun Playback(m: BrowseModel) {
         GroupRow(stringResource(R.string.scrobble), BIcon.RECAP, m.scrobbler.connectedNames() ?: stringResource(R.string.eq_state_off),
             { m.open(Route.Settings("scrobble")) })
     }
+    // (old PlaybackPage's listening group, F1 user 12-01: unplugged headphones, calls and prompts)
+    Group(stringResource(R.string.grp_listening)) {
+        val P = com.oneuibook.siren.next.local.LocalPlayback
+        var unplug by remember { mutableStateOf(m.prefs.getBoolean(P.PREF_UNPLUG, true)) }
+        Toggle(BIcon.HEADPHONES, stringResource(R.string.pause_on_unplug), unplug) { unplug = it; m.prefs.edit().putBoolean(P.PREF_UNPLUG, it).apply() }
+        var resume by remember { mutableStateOf(m.prefs.getBoolean(P.PREF_RESUME, true)) }
+        Toggle(BIcon.PLAY, stringResource(R.string.resume_after_focus), resume) { resume = it; m.prefs.edit().putBoolean(P.PREF_RESUME, it).apply() }
+    }
+    Caption(stringResource(R.string.listening_note))
     // (old PlaybackPage's player-screen group: the full length switch, the phone's equalizer when there is one)
     Group(stringResource(R.string.set_player_screen)) {
         var total by remember { mutableStateOf(Looks.showTotal) }
