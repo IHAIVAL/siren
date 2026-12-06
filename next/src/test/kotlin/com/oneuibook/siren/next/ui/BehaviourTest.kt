@@ -846,9 +846,14 @@ abstract class BehaviourRig {
             check("S4", "핸들을 오른쪽으로 끌면 스플릿으로 돌아옴", motion.expand.value <= 0.01f && motion.open.value >= 0.99f,
                 "expand=${motion.expand.value}")
         }
+        at(1f)
+        val before = share()
         handleToFull("S5")
         back()
-        check("S5", "전체화면에서 뒤로가기 → 스플릿", motion.expand.value <= 0.01f && motion.open.value >= 0.99f, "expand=${motion.expand.value}")
+        // (Ally QA 12-06, the tablet: the drag to the full window left the largest share remembered, and Back came back
+        // to pages 23 : player 77; 0.20.0 comes back to the ratio from before the drag)
+        check("S5", "전체화면에서 뒤로가기 → 끌기 전 비율의 스플릿", motion.expand.value <= 0.01f && motion.open.value >= 0.99f && kotlin.math.abs(share() - before) < 1e-3f,
+            "expand=${motion.expand.value} share $before → ${share()}")
         // S10 (Ally QA 12-06): in the split, with the pages on their first page, Back closes the player and the music bar
         // comes back (old MainActivity.onBackPressed: np.close); Next's Back did nothing there
         back()

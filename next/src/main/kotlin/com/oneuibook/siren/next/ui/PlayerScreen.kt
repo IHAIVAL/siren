@@ -105,6 +105,21 @@ fun PlayerScreen(
     val shareKey = "split_share_${win.w.toInt()}"
     var picked by remember(shareKey) { mutableStateOf(prefs.getFloat(shareKey, -1f).takeIf { it > 0f }) }
     val share = SplitShare.resolve(kind, win.w, picked)
+    // (old: out of the full window the split comes back at the ratio it had before the handle was dragged there. The
+    // drag to the full window goes through the largest share on its way, and that was what Next remembered and came
+    // back to, pages 23 : player 77 on the tablet: Ally QA 12-06. The ratio from before the drag is put back once the
+    // window is full, where it shows nothing.)
+    val shareBack = remember(shareKey) { object { var on = false; var held = false; var value: Float? = null } }
+    androidx.compose.runtime.LaunchedEffect(shareKey) {
+        androidx.compose.runtime.snapshotFlow { motion.expand.value }.collect { e ->
+            if (e >= 1f && shareBack.on) {
+                shareBack.on = false
+                val v = shareBack.value
+                picked = v
+                prefs.edit().apply { if (v == null) remove(shareKey) else putFloat(shareKey, v) }.apply()
+            } else if (e <= 0f && !shareBack.held) shareBack.on = false
+        }
+    }
     val lay = Layout.compute(win, motion.progress, share)
     // (no sheet's way in the layout: the queue and the song info are panes beside the cover, one at a time, old `wide`)
     motion.onePane = lay.sheetTravel <= 1f
@@ -485,7 +500,10 @@ fun PlayerScreen(
             }
         }
         lay.handle?.let { h ->
-            Handle(Modifier.place(h).ciMark("handle"), win, motion, { SplitShare.resolve(kind, win.w, picked) }) { v -> picked = v; prefs.edit().putFloat(shareKey, v).apply() }
+            Handle(Modifier.place(h).ciMark("handle"), win, motion, { SplitShare.resolve(kind, win.w, picked) },
+                onGrab = { shareBack.held = true; if (motion.expand.value <= 0f) { shareBack.on = true; shareBack.value = picked } },
+                onDrop = { shareBack.held = false; if (motion.expand.value <= 0f) shareBack.on = false },
+            ) { v -> picked = v; prefs.edit().putFloat(shareKey, v).apply() }
         }
     }
 }
@@ -698,7 +716,9 @@ private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
  * tablet the band first moves the split (remembered), and covers the pages past the largest share (§3.5).
  */
 @Composable
-private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: () -> Float, onShare: (Float) -> Unit) {
+private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: () -> Float, onGrab: () -> Unit, onDrop: () -> Unit, onShare: (Float) -> Unit) {
+    val grab by androidx.compose.runtime.rememberUpdatedState(onGrab)
+    val drop by androidx.compose.runtime.rememberUpdatedState(onDrop)
     val v = remember { VelocityTracker() }
     // the grip swells under a finger and settles back (old SplitHandle.press, "클로드 안드앱 핸들 움직임")
     var held by remember { mutableStateOf(false) }
@@ -719,8 +739,10 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
             // (the finger's own travel: the handle moves with the band under it)
             var travel = 0f
             detectHorizontalDragGestures(
-                onDragStart = { travel = 0f; v.resetTracking() },
+                onDragStart = { travel = 0f; v.resetTracking(); grab() },
+                onDragCancel = { drop() },
                 onDragEnd = {
+                    drop()
                     val vx = v.calculateVelocity().x / density
                     if (motion.expand.value > 0f) motion.release(motion.expand, -vx / win.w)
                     // (b19 item 6, old app: dragged to the right end the player leaves; the pages take the whole window and
