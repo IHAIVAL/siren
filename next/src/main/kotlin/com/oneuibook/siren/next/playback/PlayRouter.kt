@@ -53,9 +53,14 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
      * as for on-device songs (old PlaybackGuard: Settings > 재생 > 이어폰을 빼면 일시정지). Spotify on another device or in
      * the Spotify app is that app's to handle. On-device songs are paused by [LocalPlayback.onNoisy].
      */
-    fun onNoisy(on: Boolean, playing: Boolean) { if (!appleOwns && unplugPausesSpotify(on, local.owns, spotify.inAppActive, playing)) spotify.toggle() }
+    fun onNoisy(on: Boolean, playing: Boolean) {
+        // (Apple Music's page plays on this phone too: paused the same way. 0.20.0 left it playing; user 12-07 "ㅇㅇ")
+        if (unplugPausesApple(on, appleOwns, playing)) { apple!!.toggle(); return }
+        if (!appleOwns && unplugPausesSpotify(on, local.owns, spotify.inAppActive, playing)) spotify.toggle()
+    }
 
     companion object {
+        fun unplugPausesApple(on: Boolean, appleOwns: Boolean, playing: Boolean) = on && appleOwns && playing
         fun unplugPausesSpotify(on: Boolean, localOwns: Boolean, inApp: Boolean, playing: Boolean) = on && !localOwns && inApp && playing
     }
 }
