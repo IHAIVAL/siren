@@ -22,6 +22,13 @@ object Looks {
     var titlesBelow by mutableStateOf(true)
         private set
 
+    /**
+     * The right-hand time of the plateau and the collapsed bar: the full length with the switch on, else the time left
+     * (0.0.9 check 4, user: the switch worked on the plateau but not on the bottom bar).
+     */
+    fun endTime(durMs: Long, posMs: Long, clock: (Long) -> String, total: Boolean = showTotal): String =
+        if (total) clock(durMs) else "-" + clock((durMs - posMs).coerceAtLeast(0))
+
     fun load(p: SharedPreferences) {
         showTotal = p.getBoolean(SHOW_TOTAL, false)
         rainbow = p.getBoolean(RAINBOW, false)
