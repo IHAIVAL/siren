@@ -95,7 +95,8 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     }
     PageFrame(artist.title, padding, onBack = { m.back() }, fullBleed = true) {
         item(key = "hero") {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val move = LocalSplitMove.current
+            BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(move)) {
                 val h = min(maxWidth * 0.92f, 480.dp)
                 Box(Modifier.fillMaxWidth().height(h)) {
                     Art(artist.bigImage ?: artist.image, Modifier.matchParentSize(), RectangleShape, px = 640, glyph = BIcon.ARTIST)
@@ -108,7 +109,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+            Row(Modifier.fillMaxWidth().splitWidth(move).padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
                 PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(44.dp)) { play(0, true) }
                 Spacer(Modifier.width(10.dp))
                 PillButton(BIcon.HEART, stringResource(if (follow.on) R.string.following else R.string.follow), false, Modifier.weight(1f).height(44.dp)) { follow.toggle() }

@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -100,6 +101,19 @@ class SplitMove(val k: () -> Float, val toW: Float) {
     fun at(pageW: Float, full: Float, to: Float): Float = if (pageW <= toW + 1f) full else full + (to - full) * k().coerceIn(0f, 1f)
 }
 val LocalSplitMove = androidx.compose.runtime.staticCompositionLocalOf<SplitMove?> { null }
+
+/**
+ * A page's head (cover, title, buttons) laid out for the width the page is going to have beside the player, on the
+ * split's way open (0.0.7 feedback 9, "자연스러운 에셋 이동 애니메이션": an album's, a playlist's and an artist's page
+ * kept the whole window's head until the player was there, then jumped to the half page's). From the page's left edge.
+ */
+fun Modifier.splitWidth(move: SplitMove?): Modifier = if (move == null) this else this.then(Modifier.layout { mm, c ->
+    if (!c.hasBoundedWidth) { val p = mm.measure(c); return@layout layout(p.width, p.height) { p.place(0, 0) } }
+    val full = c.maxWidth / density
+    val px = (move.at(full, full, move.toW) * density).toInt().coerceIn(0, c.maxWidth)
+    val p = mm.measure(c.copy(minWidth = px, maxWidth = px))
+    layout(c.maxWidth, p.height) { p.place(0, 0) }
+})
 
 @Composable
 fun rememberWin(): Win {

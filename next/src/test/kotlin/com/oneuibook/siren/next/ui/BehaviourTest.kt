@@ -461,11 +461,51 @@ abstract class BehaviourRig {
         val g = bar()
         val search = if (m.nav.searchLeft.value) 0 else slots - 1
         val (sx, sy) = tabAt(g, search, slots)
-        tap(sx, sy)
-        check("B1", "탭 누르면 페이지 바뀜 (검색)", m.tab == Tab.SEARCH, "tab=${m.tab}")
+        // (0.0.7 feedback 11: the search tab turns the pill into the search field, so B1 goes to the second tab and back;
+        // search is B8)
+        val second = com.oneuibook.siren.next.browse.NavTabs.tabOf(m.nav.places.value[1])
+        val (ex, ey) = tabAt(g, if (search == 0) 2 else 1, slots)
+        tap(ex, ey)
+        check("B1", "탭 누르면 페이지 바뀜 (두번째 탭)", m.tab == second, "tab=${m.tab} want=$second")
         val (hx, hy) = tabAt(g, if (search == 0) 1 else 0, slots)
         tap(hx, hy)
         check("B1", "탭 누르면 페이지 바뀜 (홈)", m.tab == Tab.HOME, "tab=${m.tab}")
+        // B7 (0.0.7 feedback 10, "하단바 터치시 강조 이동하는 애니메이션"): the chosen tab's capsule slides from Home to
+        // the second tab over several frames (it was drawn on the new tab at once)
+        run {
+            settle(300); shot().recycle()
+            val from = Dock.drawnLens
+            val t = SystemClock.uptimeMillis()
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t, ex, ey))
+            Frames.run(48)
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, ex, ey))
+            val seen = ArrayList<Float>()
+            repeat(30) { Frames.run(16); root(act.window.decorView)?.measureAndLayoutForTest(); shot().recycle(); seen += Dock.drawnLens }
+            settle(600); shot().recycle()
+            val to = Dock.drawnLens
+            val between = seen.count { !it.isNaN() && kotlin.math.abs(it - from) > 2f && kotlin.math.abs(it - to) > 2f }
+            check("B7", "탭을 누르면 강조 캡슐이 새 탭으로 미끄러져 감", m.tab == second && kotlin.math.abs(to - ex) <= 2f && between >= 3,
+                "from=$from to=$to tab x=$ex between=$between tab=${m.tab} seen=${seen.take(8).map { it.toInt() }}")
+            tap(hx, hy)
+        }
+        // B8 (0.0.7 feedback 11, "검색탭에 검색창이 없음"): the search tab turns the tab pill into the search field (old
+        // Dock search mode), focused; what is typed is the search page's query; ✕ at the pill's end empties it and goes
+        // back to the tab search was opened from
+        run {
+            tap(sx, sy); settle(600)
+            fun field() = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == Dock.TAG_SEARCH_FIELD }
+            val f0 = field()
+            val focused = f0?.config?.getOrNull(SemanticsProperties.Focused) == true
+            val inPill = f0 != null && bar().pill.let { p -> f0.boundsInRoot.center.y / d in p.t..p.b && f0.boundsInRoot.left / d >= p.l }
+            f0?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsActions.SetText)?.action?.invoke(androidx.compose.ui.text.AnnotatedString("blue"))
+            settle(300)
+            val typed = m.search.text
+            val p = bar().pill
+            tap(p.r - 20f, p.cy); settle(600)
+            check("B8", "검색 탭: 하단바가 검색창으로 바뀌고 입력이 검색어가 됨, ✕로 비우고 원래 탭으로",
+                f0 != null && focused && inPill && typed == "blue" && m.tab == Tab.HOME && m.search.text.isEmpty() && field() == null,
+                "field=${f0?.boundsInRoot} focused=$focused inPill=$inPill typed=$typed tab=${m.tab} after=${m.search.text}")
+        }
         m.go("home"); settle(1500)
         val av = textAt("account")
         if (av == null) check("A1", "홈 프로필 사진 보임", false, allTexts())
@@ -563,6 +603,19 @@ abstract class BehaviourRig {
         drag(mini.cx, mini.cy, mini.cx, mini.cy - 120f, steps = 8)
         check("P4", "음악 바 위로 밀면 플레이어 열림", motion.open.value >= 0.99f, "open=${motion.open.value}")
         commonPlayerChecks()
+        // P11 (0.0.7 feedback 16, "커버 가로에서 하단바 눌렀는데 가사 전체 종료가 아니라 탐색으로 가짐"): a phone-sized
+        // window on its side with the lyrics open: a tap on the card folded under the cover closes the lyrics, back to the
+        // player; the pages' tabs under the player get nothing
+        if (kind() == WindowKind.PHONE_SIDE) {
+            at(1f, lyrics = 1f)
+            val tab0 = app.browse.tab
+            val card = lay().plateau
+            tap(card.l + minOf(40f, card.w * 0.2f), card.cy)
+            settle(900)
+            check("P11", "가로 폰: 가사 열린 채 접힌 카드 누르면 가사 닫히고 플레이어로 (탭 이동 없음)",
+                motion.lyrics.value <= 0.01f && motion.open.value >= 0.99f && app.browse.tab == tab0,
+                "lyrics=${motion.lyrics.value} open=${motion.open.value} tab $tab0 → ${app.browse.tab} card=$card fold=${lay().plateauFold}")
+        }
         at(1f)
         back()
         check("P9", "뒤로가기로 플레이어 닫힘", motion.open.value <= 0.01f, "open=${motion.open.value}")
@@ -723,7 +776,11 @@ abstract class BehaviourRig {
                 if (lo.plateauCompact >= 0.99f) {
                     val aa2 = textAt("Aa")
                     val want = com.oneuibook.siren.next.layout.PlateauRows.compactH(lo.form)
-                    val inset = maxOf(12f, lo.lyrics.l - lo.pane.l + 1f)
+                    // (0.0.7 feedback 14: the lines start 24dp in now; the buttons keep ending where the old lines' inset was)
+                    val LL = com.oneuibook.siren.next.layout.LyricsLook
+                    // (in the 폴드 울트라's split the lines sit as in the full screen, from the window's middle)
+                    val oldL = if (kind() == WindowKind.FOLD_SPLIT && lo.pane.l > 1f) w / 2f + LL.FULL_CHIP_IN else lo.pane.l + LL.CHIP_PAD
+                    val inset = maxOf(12f, oldL - lo.pane.l + 1f)
                     val sing = textAt("Sing")
                     val right = if (sing != null) null else aa2?.let { it.first + 15f }
                     check("L5", "가사 화면: 작은 플래토 높이·버튼 자리 0.20.0과 같음",
@@ -1038,6 +1095,50 @@ abstract class BehaviourRig {
         app.store.update { it.copy(track = track) }; settle(1000)
         check("S1", "스플릿: 곡이 있으면 플레이어가 옆에 열림", kind().split && motion.open.value >= 0.99f && motion.expand.value <= 0.01f,
             "kind=${kind()} open=${motion.open.value} expand=${motion.expand.value}")
+        // S13 (0.0.7 feedback 5, "플레이어에서 하단바로 축소할때 메뉴 위치 튐"): the player beside the pages folds away to
+        // the music bar; the tabs stay where they stood beside it, frame by frame (they jumped to the middle as the music
+        // bar began to fade in, and slid back)
+        run {
+            settle(300); shot().recycle()
+            val x0 = Dock.drawn?.pill?.cx ?: -1f
+            motion.run(motion.open, 0f)
+            var worst = 0f; var last = x0; var n = 0
+            repeat(40) { Frames.run(16); root(act.window.decorView)?.measureAndLayoutForTest(); shot().recycle(); Dock.drawn?.pill?.cx?.let { worst = maxOf(worst, kotlin.math.abs(it - last)); last = it; n++ } }
+            settle(800); shot().recycle()
+            val x1 = Dock.drawn?.pill?.cx ?: -1f
+            check("S13", "스플릿: 플레이어를 하단바로 접을 때 탭 묶음이 제자리 (튀지 않음)", n > 10 && worst <= 4f && kotlin.math.abs(x1 - x0) <= 4f && motion.open.value <= 0.01f,
+                "from=$x0 to=$x1 worst step=$worst frames=$n open=${motion.open.value}")
+            at(1f)
+        }
+        // S14 + W1 (0.0.7 feedback 9, "자연스러운 에셋 이동 애니메이션, 앨범커버 글로우 실종"): an album's page opened from
+        // the library: its head (cover, title, buttons) goes to the half page's place with the player on the split's way
+        // (it stayed on the whole window's place and jumped when the player was there), and the page is washed in the
+        // album cover's colours (only home and explore were washed)
+        run {
+            val m = app.browse
+            val al = Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/al_t1")().body))).first()
+            at(0f)
+            m.select(Tab.LIBRARY); settle(1500)
+            val sx = (lay().pages?.w ?: w) - 6f; val sy = h * 0.45f
+            val plain = shot().getPixel((sx * d).toInt(), (sy * d).toInt())
+            m.open(Route.Detail(al)); settle(2000)
+            val washed = shot().getPixel((sx * d).toInt(), (sy * d).toInt())
+            val dw = listOf(16, 8, 0).sumOf { k -> kotlin.math.abs((plain shr k and 255) - (washed shr k and 255)) } / 3f
+            check("W1", "서재에서 연 앨범 페이지에 그 앨범 커버 색 배경 글로우", dw > 6f, "plain=${Integer.toHexString(plain)} page=${Integer.toHexString(washed)} diff=$dw")
+            // (the album's artist line under its title: across the head, its text in the middle)
+            fun headX() = nodes().filter { n -> texts(n).any { it == al.subtitle } && n.boundsInRoot.width > 0f }
+                .map { it.boundsInRoot }.filter { it.left / d < 30f && it.width / d > 150f }.minByOrNull { it.top }?.let { it.center.x / d } ?: -1f
+            val x0 = headX()
+            at(0.5f); root(act.window.decorView)?.measureAndLayoutForTest()
+            val xm = headX()
+            at(1f); settle(500)
+            val x1 = headX()
+            val mid = (x0 + x1) / 2f
+            check("S14", "스플릿: 플레이어가 열리는 동안 앨범 페이지 머리(커버·제목·버튼)가 같이 반쪽 자리로 감 (다 열린 뒤 튐 없음)",
+                x0 > 0f && x1 > 0f && x0 - x1 > 40f && kotlin.math.abs(xm - mid) <= (x0 - x1) * 0.2f,
+                "title x full=$x0 half way=$xm open=$x1")
+            m.back(); m.select(Tab.HOME); settle(800)
+        }
         handleToFull("S2")
         val hd = lay().handle
         val b = shot()
@@ -1730,6 +1831,8 @@ abstract class BehaviourRig {
 class BehaviourTest : BehaviourRig() {
     @Test fun behaviour() {
         boot(411f, 891f)
+        // (BEH_SPLIT: the 폴드 울트라's inner screen on its side only, a split, for a quick look at the split's checks)
+        if (System.getenv("BEH_SPLIT") != null) { device("fold_ultra", 823f, 707f); windows(823f to 707f); done(); return }
         device("phone", 891f, 411f)
         windows(411f to 891f, 891f to 411f)
         resize(411f, 891f)

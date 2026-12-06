@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
 import dev.chrisbanes.haze.hazeSource
@@ -246,15 +247,22 @@ private fun Pages(
             }
         }
     }
+    // (0.0.7 feedback 11, the search field in the bar: the bar stands over the keyboard while it is up, and it does not
+    // fold in search, old setSearchMode → setCollapsed(false))
+    val dens = LocalDensity.current
+    val ime = WindowInsets.ime.getBottom(dens) / dens.density
+    val searching = m.tab == com.oneuibook.siren.next.browse.Tab.SEARCH
     BoxWithConstraints(mod) {
         val w = maxWidth.value
+        val foot = maxOf(win.insets.bottom, ime)
+        @Suppress("NAME_SHADOWING") val folded = folded && !searching
         val h = maxHeight.value
         // on a split the player is beside the pages: no music bar there
         val music = s.track != null && (!kind.split || !playerOpen)
         // the old Dock: the tablet row in a tablet-sized window (wide, ≥ 840dp: Classic.tabletDock)
         val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
         val places by m.nav.places.collectAsState()
-        val barH = Dock.chrome(Dock.geometry(w, h, win.insets.bottom, tablet, places.size + 1, if (music) 1f else 0f, if (folded && collapses && music && win.w < Dock.ROW_MIN_W) 1f else 0f, win.w), h)
+        val barH = Dock.chrome(Dock.geometry(w, h, foot, tablet, places.size + 1, if (music) 1f else 0f, if (folded && collapses && music && win.w < Dock.ROW_MIN_W) 1f else 0f, win.w), h)
         val cover = s.palette.corners.take(3)
         // (the pages are what the bars' frost blurs, old Glass.Backdrop)
         val backdrop = rememberHazeState()
@@ -264,7 +272,7 @@ private fun Pages(
             BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
                 padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false)
         }
-        BottomBar(app, m, w, h, folded && collapses, win.insets.bottom, tablet, openPlayer, Modifier.fillMaxSize(), showMusic = music, windowW = win.w,
+        BottomBar(app, m, w, h, folded && collapses, foot, tablet, openPlayer, Modifier.fillMaxSize(), showMusic = music, windowW = win.w,
             onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered)
     }
 }

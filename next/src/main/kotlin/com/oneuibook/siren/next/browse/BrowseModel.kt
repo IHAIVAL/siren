@@ -133,6 +133,15 @@ class BrowseModel(
 
     val nav = NavTabs(prefs)
 
+    /** The tab search was opened from: the search field's ✕ goes back there (old onExitSearch). */
+    var beforeSearch = Tab.HOME
+        private set
+    /** The search field's ✕: the field empties and the page search was opened from is back (old Dock.setSearchMode(false)). */
+    fun closeSearch() {
+        search.type("")
+        tab = if (beforeSearch == Tab.SEARCH) Tab.HOME else beforeSearch
+    }
+
     /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
     fun go(kind: String) {
         if (kind == NavTabs.SOURCE) { pickSource(nav.nextSource(source)); return }
@@ -167,7 +176,11 @@ class BrowseModel(
         return true
     }
     /** A tab tapped again: back to its root page. */
-    fun select(t: Tab) { if (t == tab) stacks.getValue(t).clear() else tab = t }
+    fun select(t: Tab) {
+        if (t == tab) { stacks.getValue(t).clear(); return }
+        if (t == Tab.SEARCH) beforeSearch = tab
+        tab = t
+    }
 
     /** A song, an album, playlist or artist from a list: a song plays, the others open their page (old openItem). */
     fun openItem(it: BrowseItem, a: BrowseActions?) {
