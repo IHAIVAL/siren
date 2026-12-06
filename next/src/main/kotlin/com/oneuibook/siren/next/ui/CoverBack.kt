@@ -141,9 +141,8 @@ class CoverMoves(private val scope: CoroutineScope) {
     fun toggleFlip() {
         val to = if (flipTo > 0.5f) 0f else 1f
         flipTo = to
-        scope.launch {
-            lift.animateTo(0f, tween(320))
-        }
+        pressJob?.cancel()
+        pressJob = scope.launch { lift.animateTo(0f, tween(320)) }
         scope.launch {
             val ms = max(120L, (FLIP_MS * abs(to - flip.value)).roundToLong()).toInt()
             flip.animateTo(to, tween(ms, easing = SINE_80))
@@ -153,8 +152,15 @@ class CoverMoves(private val scope: CoroutineScope) {
     /** Back to the cover at once (another song, the player leaving). */
     fun flipBackNow() { if (flipTo > 0f || flip.value > 0f) { flipTo = 0f; scope.launch { flip.snapTo(0f) } } }
 
+    private var pressJob: Job? = null
+
+    /**
+     * A finger down on the cover ([on]) or gone. (One at a time: let go within the wait before the rise, the rise still
+     * came after it and nothing took it back, so after any quick tap the cover stayed 3.5 % bigger; Ally QA 12-06.)
+     */
     fun press(on: Boolean) {
-        scope.launch {
+        pressJob?.cancel()
+        pressJob = scope.launch {
             if (on) { delay(LIFT_DELAY_MS); lift.animateTo(1f, tween(LIFT_MS, easing = STANDARD)) }
             else lift.animateTo(0f, tween(180, easing = EMPHASIZED))
         }

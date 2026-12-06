@@ -1000,6 +1000,26 @@ abstract class BehaviourRig {
         val l = lay()
         val c = l.cover
         if (kind() != WindowKind.PHONE_SIDE && kind() != WindowKind.SHORT_SIDE) {
+            // G7 (Ally QA 12-06: after a quick tap on the cover it stayed risen, 3.5 % bigger, for good; in the full window
+            // that put the cover's edge and its melt about 10dp further right than 0.20.0's): a quick tap leaves the cover
+            // as it was (old: the rise starts only as the long press counts, and goes back on letting go)
+            val b0 = shot()
+            tap(c.cx, c.t + c.h * 0.3f)
+            settle(900)
+            val b1 = shot()
+            // (the most any pixel of the cover's upper half changed: risen, the picture's edges move by up to 7dp)
+            var grown = 0
+            var yy = c.t + 8f
+            while (yy < c.t + c.h * 0.5f) {
+                var xx = c.l + 8f
+                while (xx < c.r - 8f) {
+                    val p = b0.getPixel((xx * d).toInt(), (yy * d).toInt()); val q = b1.getPixel((xx * d).toInt(), (yy * d).toInt())
+                    grown = maxOf(grown, kotlin.math.abs((p shr 16 and 255) - (q shr 16 and 255)), kotlin.math.abs((p shr 8 and 255) - (q shr 8 and 255)), kotlin.math.abs((p and 255) - (q and 255)))
+                    xx += 2f
+                }
+                yy += 2f
+            }
+            check("G7", "커버를 짧게 눌렀다 떼면 커버가 커진 채 남지 않음", grown < 12, "most=$grown cover=$c")
             app.store.update { it.copy(upNext = listOf(Track(TrackId("spotify:t2"), "밤양갱", "비비"))) }
             settle(200)
             f.sent.clear()
