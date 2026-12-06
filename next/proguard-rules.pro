@@ -4,3 +4,5 @@
 -dontoptimize
 -keep class com.oneuibook.siren.next.** { *; }
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable,Exceptions
+# ONNX Runtime (lyric video reading): its JNI code looks up its Java classes, fields and methods by name (as app/).
+-keep class ai.onnxruntime.** { *; }
