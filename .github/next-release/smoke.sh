@@ -8,6 +8,7 @@ mkdir -p "$OUT"
 APK=$(ls "$DIST"/siren-*.apk | head -1)
 adb wait-for-device
 adb install -r "$APK" || { echo "::error::install failed"; exit 1; }
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2> /dev/null
 adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > /dev/null
 fail=0
@@ -16,21 +17,27 @@ for s in 8 20 40; do
   adb exec-out screencap -p > "$OUT/launch_${s}s.png"
   if [ -z "$(adb shell pidof "$PKG" | tr -d '\r')" ]; then echo "::error::$PKG not running after ${s}s"; fail=1; break; fi
 done
-# a few touches in the first screen (top, middle, bottom) and Back, then check again
-for y in 0.2 0.5 0.9; do
-  read W H < <(adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /')
-  adb shell input tap $((W / 2)) $(python3 -c "print(int($H * $y))"); sleep 3
-done
-adb exec-out screencap -p > "$OUT/after_taps.png"
+# touch through the app: each bottom tab, the account popup, then Back (screens the R8-shrunk code has to draw)
+read W H < <(adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /')
+at() { adb shell input tap $(python3 -c "print(int($W * $1), int($H * $2))"); sleep 4; }
+n=0
+for x in 0.38 0.62 0.85 0.15; do at $x 0.93; n=$((n + 1)); adb exec-out screencap -p > "$OUT/tab_$n.png"; done
+at 0.9 0.1; adb exec-out screencap -p > "$OUT/account.png"
 adb shell input keyevent KEYCODE_BACK; sleep 3
+[ -n "$(adb shell pidof "$PKG" | tr -d '\r')" ] || { echo "::error::$PKG died during the touches"; fail=1; }
 adb logcat -d > "$OUT/logcat.txt"
 adb logcat -b crash -d > "$OUT/crash.txt"
 if grep -q "Process: $PKG" "$OUT/crash.txt" || grep -A3 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "$PKG"; then
   echo "::error::crash in $PKG"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -60; fail=1
 fi
 # R8 problems show up as missing classes or methods even when they are caught
-grep -E "ClassNotFoundException|NoSuchMethodError|NoClassDefFoundError|NoSuchFieldError" "$OUT/logcat.txt" | grep -v "^--" | head -20 > "$OUT/r8_suspects.txt"
+APP_PID=$(adb shell pidof "$PKG" | tr -d '\r')
+grep -E "ClassNotFoundException|NoSuchMethodError|NoClassDefFoundError|NoSuchFieldError|AbstractMethodError" "$OUT/logcat.txt" \
+  | { if [ -n "$APP_PID" ]; then grep -E "^\S+ \S+ +$APP_PID "; else grep -i siren; fi; } | head -20 > "$OUT/r8_suspects.txt"
 [ -s "$OUT/r8_suspects.txt" ] && { echo "::warning::possible R8 removals:"; cat "$OUT/r8_suspects.txt"; }
+# keep only the app's own lines (the whole log is ~5 MB)
+[ -n "$APP_PID" ] && grep -E "^\S+ \S+ +$APP_PID " "$OUT/logcat.txt" | tail -3000 > "$OUT/app_log.txt"
+rm -f "$OUT/logcat.txt"
 ls -l "$OUT"
-[ "$fail" = 0 ] && echo "::notice::release smoke: started, ran 40 s, taps, no crash"
+[ "$fail" = 0 ] && echo "::notice::release smoke: started, ran 40 s, 4 tabs + account popup, no crash"
 exit $fail
