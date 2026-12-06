@@ -32,9 +32,9 @@ android {
         versionName = (findProperty("sirenVersionName") as String?) ?: rootProject.file("next/VERSION").readText().trim()
         // the emulator checks' build (ci/Ci.kt): only the CI job that drives the emulator passes -PsirenCiHooks=true
         buildConfigField("boolean", "CI_HOOKS", if ((findProperty("sirenCiHooks") as String?) == "true") "true" else "false")
-        // (ONNX Runtime, for reading lyric videos, brings native code for four CPU kinds: the 64-bit ARM one the phones
-        // use, and x86_64 so the same APK still installs on the emulator the builds are checked on)
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // (ONNX Runtime, for reading lyric videos, brings native code for four CPU kinds, 150 MB in a debug APK: only the
+        // 64-bit ARM one the phones use; the test builds add x86_64 below)
+        ndk { abiFilters += listOf("arm64-v8a") }
         // Self-test relay (relay/, a Cloudflare Worker) that puts testers' reports on GitHub: its address and app key
         // come from CI (next.yml, from the repository's secrets, as debug-apk.yml does for the old app); empty = no relay.
         // The key only keeps casual callers out (anyone can read it from an APK): the relay's limits do the real work.
@@ -66,6 +66,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // (the test builds are checked on an x86_64 emulator before they go out: the same APK has to run there
+            // without the ARM translator, which crashed the old app at start on the Windows emulator, 12-05)
+            ndk { abiFilters += listOf("x86_64") }
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
