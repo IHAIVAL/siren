@@ -757,9 +757,6 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
                     drop()
                     val vx = v.calculateVelocity().x / density
                     if (motion.expand.value > 0f) motion.release(motion.expand, -vx / win.w)
-                    // (b19 item 6, old app: dragged to the right end the player leaves; the pages take the whole window and
-                    // the music bar comes back)
-                    else if (motion.open.value < 1f) motion.release(motion.open, -vx / (win.w * SplitShare.closeSpan(share())))
                     v.resetTracking()
                 },
             ) { ch, dx ->
@@ -767,11 +764,9 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
                 v.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(travel, 0f))
                 val kind = WindowKind.of(win)
                 val d = dx / density
-                // past the smallest share (the 폴드 울트라: at once, it keeps 5:5) a drag to the right closes the player
-                if (motion.expand.value <= 0f && (motion.open.value < 1f || (d > 0f && SplitShare.atMin(kind, win.w, share())))) {
-                    motion.drag(motion.open, -d / (win.w * SplitShare.closeSpan(share())))
-                    return@detectHorizontalDragGestures
-                }
+                // (b32, user "핸들잡고 플레이어 하단바까지 치워지는데 이거 반반 보려는거에 불편함 / 핸들은 딱 반까지만": the
+                // handle goes between the full window and the split, and stops there, the tablet's at its smallest share;
+                // the player closes by a drag down or Back. Replaces b19 item 6, where a drag on to the right closed it)
                 // the band travels from its place to the window's left edge over the whole expand
                 val lay = Layout.compute(win, motion.progress.copy(expand = 0f), share())
                 val span = lay.band?.l ?: (win.w / 2f)

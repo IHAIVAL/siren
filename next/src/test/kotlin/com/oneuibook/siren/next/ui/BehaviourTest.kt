@@ -911,10 +911,18 @@ abstract class BehaviourRig {
         }
         val h1 = lay().handle!!
         drag(h1.cx, h1.cy, w - 8f, h1.cy, steps = 16)
-        check("S6", "핸들을 오른쪽 끝까지 끌면 플레이어 닫힘", motion.open.value <= 0.01f, "open=${motion.open.value}")
+        // S6 (b32, user "핸들잡고 플레이어 하단바까지 치워지는데 이거 반반 보려는거에 불편함 / 핸들은 딱 반까지만"; was
+        // "핸들을 오른쪽 끝까지 끌면 플레이어 닫힘", b19 item 6, changed on the user's word): the handle dragged to the right
+        // end leaves the split standing at its smallest share, the 폴드 울트라 at 5:5
+        val least = SplitShare.resolve(kind(), w, 0f)
+        check("S6", "핸들을 오른쪽 끝까지 끌어도 플레이어는 안 닫히고 스플릿(가장 작은 비율)에서 멈춤",
+            motion.open.value >= 0.99f && motion.expand.value <= 0.01f && kotlin.math.abs(share() - least) < 1e-3f && lay().handle != null,
+            "open=${motion.open.value} expand=${motion.expand.value} share=${share()} least=$least")
+        back()
+        settle(900)
         val g = bar(w)
         val mini = g.mini
-        check("S6", "닫히면 하단 음악 바가 돌아옴", mini != null && bright(shot(), mini.l + 30f, mini.cy, 6f) > 40, "mini=$mini")
+        check("S6", "뒤로가기로 닫으면 하단 음악 바가 돌아옴", mini != null && bright(shot(), mini.l + 30f, mini.cy, 6f) > 40, "mini=$mini")
         if (mini != null) {
             tap(mini.l + 60f, mini.cy)
             check("S8", "음악 바 누르면 다시 옆에 열림", motion.open.value >= 0.99f && motion.expand.value <= 0.01f, "open=${motion.open.value}")

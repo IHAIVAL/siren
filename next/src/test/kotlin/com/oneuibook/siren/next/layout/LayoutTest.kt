@@ -60,13 +60,18 @@ class LayoutTest {
         assertEquals("a narrow tablet split: pages 4 : player 6", 0.6f, SplitShare.resolve(WindowKind.TABLET_SPLIT, 933f, null), 1e-4f)
     }
 
-    /** b19 item 6: dragging the handle on past the smallest player closes it (pages full width, the music bar back). */
-    @Test fun handleDragPastMinimumCloses() {
-        assertTrue("폴드 울트라 5:5 is its minimum", SplitShare.atMin(WindowKind.FOLD_SPLIT, 823f, 0.5f))
+    /**
+     * b32 (user "핸들은 딱 반까지만"; replaces b19 item 6, where a drag past the smallest player closed it): a drag of the
+     * handle to the right only ever shrinks the player to its smallest share, and never moves the split on the 폴드 울트라.
+     */
+    @Test fun handleDragToTheRightStopsAtTheSplit() {
+        val (fold, fe) = SplitShare.drag(WindowKind.FOLD_SPLIT, 823f, 0.5f, 0f, 300f, 411f)
+        assertEquals("폴드 울트라 stays 5:5", 0.5f, fold, 1e-4f)
+        assertTrue("and nothing to expand (the screen keeps expand at 0): $fe", fe <= 0f)
         val min = SplitShare.resolve(WindowKind.TABLET_SPLIT, 1400f, 0f)
-        assertTrue("tablet at its smallest share", SplitShare.atMin(WindowKind.TABLET_SPLIT, 1400f, min))
-        assertFalse("tablet at 1/3 still shrinks first", SplitShare.atMin(WindowKind.TABLET_SPLIT, 1400f, 1f / 3f))
-        assertTrue("the close drag spans at least a fifth of the window", SplitShare.closeSpan(0.05f) >= 0.2f)
+        val (tab, te) = SplitShare.drag(WindowKind.TABLET_SPLIT, 1400f, 1f / 3f, 0f, 900f, 930f)
+        assertEquals("the tablet stops at its smallest share", min, tab, 1e-4f)
+        assertEquals("and no expand", 0f, te, 0f)
     }
 
     /** Every layout at every step: cover whole and square, mirror one unit with it, plateau clear of the top bar. */
