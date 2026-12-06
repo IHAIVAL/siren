@@ -13,7 +13,7 @@ on:
   push:
     tags: ['next-v*']
     branches: [claude/project-thread-t2xq4m]
-    paths: ['.github/workflows/next-release.yml', 'next/**', 'docs/release-notes/next-v*']
+    paths: ['.github/workflows/next-release.yml', '.github/next-release/**', 'next/**', 'docs/release-notes/next-v*']
   workflow_dispatch:
 permissions:
   contents: read
