@@ -455,11 +455,18 @@ fun PlayerScreen(
             val lpos = { pos() - off }
             val version by app.browse.lyrics.version.collectAsState()
             // (old setBig: 26sp lines 22dp apart, or the big look beside the cover / in the unfolded split; diff item 27)
-            val style = remember(version, lay.lyricsSp) {
+            // (0.0.7 feedback 7 and 13: the preview and the page each have their size on the cover screen and on the main
+            // screen; the main screen's preview starts at 32sp, the cover screen's at 26)
+            val mainScreen = com.oneuibook.siren.next.settings.LyricsPrefs.mainScreen(win.w, win.h)
+            val pageSize = com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = true)
+            val style = remember(version, lay.lyricsSp, mainScreen) {
                 LyricsStyle(lineSp = lay.lyricsSp, captionSp = lay.lyricsSp * LyricsStyle.DEFAULT.captionSp / LyricsStyle.DEFAULT.lineSp)
-                    .scaled(app.browse.lyrics.scale())
+                    .scaled(app.browse.lyrics.scale(pageSize))
             }
-            val previewStyle = remember(version) { LyricsStyle.DEFAULT.scaled(app.browse.lyrics.scale()) }
+            val previewStyle = remember(version, mainScreen) {
+                val base = if (mainScreen) com.oneuibook.siren.next.settings.LyricsPrefs.MAIN_PREVIEW_SP / LyricsStyle.DEFAULT.lineSp else 1f
+                LyricsStyle.DEFAULT.scaled(base * app.browse.lyrics.scale(com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = false)))
+            }
             if (words != null) {
                 val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
                 val korean = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ko"
@@ -486,7 +493,7 @@ fun PlayerScreen(
                     val text = LBox(b.l + LyricsLook.BIG_PAD, b.t + Layout.CHIPS_H, b.r - LyricsLook.BIG_PAD, b.b)
                     val style2 = remember(version, b.w) {
                         val sp = LyricsLook.bigSp(b.w)
-                        LyricsStyle(lineSp = sp, captionSp = sp * LyricsStyle.DEFAULT.captionSp / LyricsStyle.DEFAULT.lineSp).scaled(app.browse.lyrics.scale())
+                        LyricsStyle(lineSp = sp, captionSp = sp * LyricsStyle.DEFAULT.captionSp / LyricsStyle.DEFAULT.lineSp).scaled(app.browse.lyrics.scale(pageSize))
                     }
                     LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(text).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 },
                         anchor = (b.h * LyricsLook.BIG_ANCHOR - Layout.CHIPS_H).coerceAtLeast(0f).dp, style = style2)
@@ -504,7 +511,7 @@ fun PlayerScreen(
                 val nowChip = words != null && words.synced && words.srcDurationMs > 0 && dur > 0 && kotlin.math.abs(words.srcDurationMs - dur) > START_NOW_MS && off == 0L
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 Chips(Modifier.at(lay.chips).graphicsLayer { alpha = chipsA }, words?.hasPron == true, s.singOn, nowChip, startHere, motion, app) {
-                    menus?.pop(aaEntries(ctx, app, s.track?.id, words, startHere) { leave(motion, kind) },
+                    menus?.pop(aaEntries(ctx, app, s.track?.id, words, startHere, pageSize) { leave(motion, kind) },
                         heading = ctx.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa"))
                 }
             }
@@ -537,9 +544,9 @@ fun PlayerScreen(
                 Panel.LYRICS -> {
                     val b = lay.pane2
                     val ctx = androidx.compose.ui.platform.LocalContext.current
-                    Chips(Modifier.at(LBox(b.l, b.t, b.r - LyricsLook.BIG_PAD - 1f + Layout.CHIP_END, b.t + Layout.CHIPS_H)).graphicsLayer { alpha = a2 },
+                    Chips(Modifier.at(LBox(b.l, b.t, b.r - LyricsLook.BIG_CHIP_PAD - 1f + Layout.CHIP_END, b.t + Layout.CHIPS_H)).graphicsLayer { alpha = a2 },
                         words?.hasPron == true, s.singOn, false, startHere, motion, app) {
-                        menus?.pop(aaEntries(ctx, app, s.track?.id, words, startHere) { leave(motion, kind) },
+                        menus?.pop(aaEntries(ctx, app, s.track?.id, words, startHere, pageSize) { leave(motion, kind) },
                             heading = ctx.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa"))
                     }
                 }
@@ -569,7 +576,9 @@ fun PlayerScreen(
             val pl = lay.plateau
             val foldWash = remember(shown.art) { shown.art?.cover?.let { washOf(it) } }
             Plateau(s.copy(track = shownTrack), pl.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, slideActions,
-                pillLines?.let { pl0 -> { m, sp -> LyricsPreview(pl0, lpos, m, LyricsStyle(sp, sp * 0.8f)) } },
+                // (0.0.7 feedback 4, "상단 가사 원문만 띄워서 크기 확보": the original line alone, larger by what the
+                // translation took)
+                pillLines?.let { pl0 -> { m, sp -> LyricsPreview(pl0, lpos, m, LyricsStyle(sp * RAISED_LINE_K, sp * 0.8f), fit = true, captions = false) } },
                 dark, lay.formTo, lay.formK, lay.plateauFold, foldWash = if (lay.plateauFold > 0f) foldWash else null) {
                 StageGround(shown.art, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
                     phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t))
@@ -666,6 +675,8 @@ private const val CHIP_H = Layout.CHIP_H
 private const val CHIP_R = CHIP_H * 0.32f
 
 private const val START_NOW_MS = 4500L
+/** The raised block's line without its translation: this much larger than before (0.0.7 feedback 4; it took 15.3sp + a 12sp caption). */
+private const val RAISED_LINE_K = 1.35f
 /** The player out of the way of a page that opens (old leaveForPage / close()). */
 private fun leave(motion: PlayerMotion, kind: WindowKind) {
     motion.run(motion.sheet, 0f)
@@ -678,14 +689,15 @@ private fun leave(motion: PlayerMotion, kind: WindowKind) {
  * "가사 직접 연결" opens the link sheet, "가사 출처" the source sheet. (Share and edit come with those features: docs/NEXT_FIX_PLAN.md 22.)
  */
 private fun aaEntries(c: android.content.Context, app: SirenApp, id: TrackId?, words: com.oneuibook.siren.next.lyrics.Lyrics?,
-                      startHere: () -> Unit, leave: () -> Unit): List<MenuEntry> {
+                      startHere: () -> Unit, sz: com.oneuibook.siren.next.settings.LyricsPrefs.Size, leave: () -> Unit): List<MenuEntry> {
     val lp = app.browse.lyrics
     val e = ArrayList<MenuEntry>()
-    val size = { " (" + Math.round(lp.scale() * 100) + "%)" }
+    // (0.0.7 feedback 13: the size of the lyrics shown, this screen's page)
+    val size = { " (" + Math.round(lp.scale(sz) * 100) + "%)" }
     for (d in intArrayOf(-1, 1)) {
         val name = c.getString(R.string.lyrics_size) + if (d < 0) " −" else " +"
         e += MenuEntry(name + size(), com.oneuibook.siren.next.browse.BIcon.LYRICS, stays = true, retitle = { name + size() }) {
-            lp.setScale(Math.round((lp.scale() + d * 0.05f) * 20f) / 20f)
+            lp.setScale(sz, Math.round((lp.scale(sz) + d * 0.05f) * 20f) / 20f)
         }
     }
     if (java.util.Locale.getDefault().language == "ko") {

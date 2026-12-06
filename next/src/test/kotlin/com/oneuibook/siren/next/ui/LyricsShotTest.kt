@@ -103,7 +103,8 @@ class LyricsShotTest {
         assertTrue("credit line drawn", bright(c, 0, (140 * f).toInt(), c.width, (195 * f).toInt(), min = 50) > 50)
 
         val pre = LyricsTimeline.shown(song, sing = true, preview = true)
-        // room for little more than two lines: the long wrapped line with its translation is drawn smaller, all of it
+        // room for little more than two lines: the long wrapped line with its translation keeps its size and reaches over
+        // the room's top (0.0.7 feedback 2, "작아지는 문제": until 0.0.7 it was drawn smaller, down to 70 %)
         val (p, e) = shot("lyrics_preview", 411, 160) {
             LyricsPreview(pre, { 13_000L }, Modifier.offset(24.dp, 20.dp).size(363.dp, 110.dp))
         }
@@ -113,5 +114,12 @@ class LyricsShotTest {
         // the text starts at the preview's left edge (pending bug: preview left alignment)
         assertTrue(bright(p, (24 * e).toInt(), (20 * e).toInt(), (34 * e).toInt(), (130 * e).toInt()) > 0)
         assertTrue(bright(p, 0, 0, (23 * e).toInt(), p.height) == 0)
+        assertTrue("not drawn smaller: over the room's top", bright(p, (24 * e).toInt(), 0, (387 * e).toInt(), (19 * e).toInt(), min = 150) > 0)
+        // (0.0.7 feedback 1, "번역 가사는 추종 안되는"): a third of the line is sung, and so is a third of its translation:
+        // its first letters bright, its last ones not yet (the library drew a caption whole at once)
+        val capT = (106 * e).toInt(); val capB = (130 * e).toInt()
+        assertTrue("translation's start lit", bright(p, (24 * e).toInt(), capT, (60 * e).toInt(), capB) > 20)
+        assertTrue("translation's end not lit yet", bright(p, (170 * e).toInt(), capT, (300 * e).toInt(), capB, min = 200) == 0)
+        assertTrue("translation's end drawn dim", bright(p, (170 * e).toInt(), capT, (300 * e).toInt(), capB, min = 90) > 20)
     }
 }

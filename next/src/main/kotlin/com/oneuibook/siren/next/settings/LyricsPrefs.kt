@@ -27,6 +27,10 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         val KOREAN_ONLY = setOf("web", "namu", "youtube", "genius")
 
         fun key(id: String) = "lyr_src_$id"
+        /** A window that is the main screen's (an unfolded inner screen, a tablet), not a phone-sized cover screen's. */
+        fun mainScreen(w: Float, h: Float) = minOf(w, h) >= 480f && maxOf(w, h) >= 600f
+        /** The preview's lines on the main screen at 100 % (0.0.7 feedback 7, "전체화면 가사 너무 작은듯"; cover screen 26). */
+        const val MAIN_PREVIEW_SP = 32f
         fun isSync(id: String) = id in SYNC
     }
 
@@ -40,10 +44,26 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
     fun koTrans() = prefs.getBoolean(KO_TRANS, true)
     fun setKoTrans(on: Boolean) { prefs.edit().putBoolean(KO_TRANS, on).apply(); changed() }
 
-    fun scale() = prefs.getFloat(SCALE, 1f).coerceIn(SCALE_MIN, SCALE_MAX)
+    /**
+     * The four sizes (0.0.7 feedback 13, "가사 크기 커버 미리보기 커버 전체 / 메인 미리보기 메인 전체 따로"): the preview
+     * over the plateau and the lyrics page, each on the cover screen (a phone-sized window) and on the main screen (a
+     * wide window: an unfolded inner screen, a tablet). One size set before 0.0.8 ([SCALE]) is where each starts.
+     */
+    enum class Size(val key: String, val main: Boolean, val page: Boolean) {
+        COVER_PREVIEW("lyrics_scale_cover_preview", false, false),
+        COVER_PAGE("lyrics_scale_cover_page", false, true),
+        MAIN_PREVIEW("lyrics_scale_main_preview", true, false),
+        MAIN_PAGE("lyrics_scale_main_page", true, true);
+
+        companion object {
+            fun of(main: Boolean, page: Boolean) = entries.first { it.main == main && it.page == page }
+        }
+    }
+
+    fun scale(s: Size) = prefs.getFloat(s.key, prefs.getFloat(SCALE, 1f)).coerceIn(SCALE_MIN, SCALE_MAX)
     /** In 5% steps (old F1: 80–150%). */
-    fun setScale(x: Float) {
-        prefs.edit().putFloat(SCALE, (Math.round(x.coerceIn(SCALE_MIN, SCALE_MAX) * 20f) / 20f)).apply(); changed()
+    fun setScale(s: Size, x: Float) {
+        prefs.edit().putFloat(s.key, (Math.round(x.coerceIn(SCALE_MIN, SCALE_MAX) * 20f) / 20f)).apply(); changed()
     }
 
     fun on(id: String) = prefs.getBoolean(key(id), id !in KOREAN_ONLY || korean())

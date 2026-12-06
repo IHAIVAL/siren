@@ -1610,19 +1610,21 @@ abstract class BehaviourRig {
         if (aa == null) check("M3", "가사 화면 Aa 보임", false, allTexts())
         else {
             val lp = app.browse.lyrics
-            lp.setScale(1f)
+            // (0.0.7 feedback 13: Aa changes the size of the page shown, this screen's)
+            val sz = com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(com.oneuibook.siren.next.settings.LyricsPrefs.mainScreen(w, h), page = true)
+            lp.setScale(sz, 1f)
             tap(aa.first, aa.second)
             val minus = str("lyrics_size") + " − (100%)"
             val at0 = textAt(minus)
             check("M3", "Aa 누르면 가사 팝업 (글자 크기…)", at0 != null, allTexts())
             if (at0 != null) {
                 tap(at0.first, at0.second)
-                check("M3", "글자 크기 −는 팝업을 닫지 않고 값이 바뀜", textAt(str("lyrics_size") + " − (95%)") != null && lp.scale() < 0.99f, "scale=${lp.scale()}")
+                check("M3", "글자 크기 −는 팝업을 닫지 않고 값이 바뀜", textAt(str("lyrics_size") + " − (95%)") != null && lp.scale(sz) < 0.99f, "scale=${lp.scale(sz)}")
             }
             back()
             check("M3", "뒤로가기: 팝업만 닫히고 가사는 그대로", textAt(str("lyrics_size") + " − (95%)") == null && motion.lyrics.targetValue >= 1f,
                 "lyrics=${motion.lyrics.targetValue}")
-            lp.setScale(1f)
+            lp.setScale(sz, 1f)
         }
         // M5 (b32 item 8, user: the lyrics' link by hand was not ported): Aa > "가사 직접 연결" raises the link sheet; its
         // search lists the providers' candidates; a tap on one makes its lyrics the song's.

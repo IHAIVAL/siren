@@ -133,12 +133,23 @@ data class BarSpot(val bar: Box, val art: Box)
  */
 object LyricsLook {
     const val SP = 26f
-    const val PAD = 28f
-    const val BIG_PAD = 26f
+    /**
+     * The page's lines start [EDGE] in from their column's sides, as the preview's (0.0.7 feedback 14, "미리보기에선
+     * 한줄인데 전체에서 두줄임"): the lyrics library keeps [LIB_INSET] inside its view, so the view stands [PAD] in. Until
+     * 0.0.7 the view stood 28dp in (26 beside the cover, 34 from the unfolded screen's middle), the text 44–50dp in.
+     */
+    const val EDGE = 24f
+    const val LIB_INSET = 16f
+    const val PAD = EDGE - LIB_INSET
+    const val BIG_PAD = PAD
+    /** Where the lyrics' buttons keep ending (the lines' old insets: one column, beside the cover). */
+    const val CHIP_PAD = 28f
+    const val BIG_CHIP_PAD = 26f
     const val ANCHOR = 0.22f
     const val BIG_ANCHOR = 0.30f
-    /** The unfolded screen's lines: 8dp + 26dp in from the window's right half's sides. */
-    const val FULL_IN = 34f
+    /** The unfolded screen's lines: [PAD] in from the window's right half's sides (0.0.7: 34). */
+    const val FULL_IN = PAD
+    const val FULL_CHIP_IN = 34f
 
     /**
      * The lines' size in a column beside the cover (old setBig: a 22nd of the pane, 22 … 26sp). b32, user "가로화면에서 가사
@@ -425,7 +436,7 @@ object Layout {
         val textR = if (likeFull) win.w - LyricsLook.FULL_IN else pane.r - LyricsLook.PAD
         // queue · Aa · Sing: their foot 10dp over the small plateau, their right end max(12, the lines' left inset + 1)
         // in from the pane's edge (old drawSing0: t = viewport foot − 2 − h, viewport foot = miniTop − 8; r = w − max(12, pad + 1))
-        val chipsR = pane.r - maxOf(12f, textL - pane.l + 1f) + CHIP_END
+        val chipsR = pane.r - maxOf(12f, (if (likeFull) win.w / 2f + LyricsLook.FULL_CHIP_IN else pane.l + LyricsLook.CHIP_PAD) - pane.l + 1f) + CHIP_END
         val chips = Box(pane.l + FLOAT, plateau.t - 8f - CHIPS_H, chipsR, plateau.t - 8f)
         // (b42, user "가사 aa버튼 있는 열까지?": the lines show down to the buttons' own foot, 8dp over the small plateau,
         // the buttons floating over them at the right; they ended above the buttons' row)
@@ -563,7 +574,7 @@ object Layout {
         val textL = if (unfolded) maxOf(panel.l + PANEL_IN, win.w / 2f + LyricsLook.FULL_IN) else panel.l + LyricsLook.BIG_PAD
         val textR = if (unfolded) win.w - LyricsLook.FULL_IN else panel.r - LyricsLook.BIG_PAD
         val text = Box(textL, panel.t, textR, panel.b)
-        val chipsR = minOf(textR - 1f, r.more.l + 4f) + CHIP_END
+        val chipsR = minOf((if (unfolded) win.w - LyricsLook.FULL_CHIP_IN else panel.r - LyricsLook.BIG_CHIP_PAD) - 1f, r.more.l + 4f) + CHIP_END
         // (the buttons themselves on ⋮'s middle: they stand CHIP_FOOT over their row's foot. Ally QA 12-06: the row was
         // centred there, the buttons 3dp under it)
         val chipsB = r.more.cy + CHIP_H / 2f + CHIP_FOOT

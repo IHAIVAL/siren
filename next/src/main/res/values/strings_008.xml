@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_size_cover_preview">Cover screen: preview</string>
+    <string name="lyrics_size_cover_page">Cover screen: lyrics page</string>
+    <string name="lyrics_size_main_preview">Main screen: preview</string>
+    <string name="lyrics_size_main_page">Main screen: lyrics page</string>
+    <string name="lyrics_size_preview">Preview</string>
+    <string name="lyrics_size_page">Lyrics page</string>
+</resources>

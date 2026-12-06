@@ -120,7 +120,19 @@ class SettingsTest {
         l.setOnline(false)
         assertTrue(l.version.value > v)
         assertEquals("online off: nothing asked", emptyList<String>(), l.asked(true))
-        l.setScale(1.23f); assertEquals(1.25f, l.scale(), 0.001f)
-        l.setScale(3f); assertEquals(1.5f, l.scale(), 0.001f)
+        val S = com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE
+        l.setScale(S, 1.23f); assertEquals(1.25f, l.scale(S), 0.001f)
+        l.setScale(S, 3f); assertEquals(1.5f, l.scale(S), 0.001f)
+        // (0.0.7 feedback 13: four sizes, each its own; the one size of 0.0.7 is where the others start)
+        val mp = com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PREVIEW
+        assertEquals(1f, l.scale(mp), 0.001f)
+        l.setScale(mp, 0.9f)
+        assertEquals(0.9f, l.scale(mp), 0.001f)
+        assertEquals(1.5f, l.scale(S), 0.001f)
+        assertEquals(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(main = true, page = true))
+        com.oneuibook.siren.next.settings.LyricsPrefs.let { P ->
+            assertTrue(P.mainScreen(707f, 823f) && P.mainScreen(1400f, 876f))
+            assertFalse(P.mainScreen(411f, 891f) || P.mainScreen(891f, 411f) || P.mainScreen(369f, 905f))
+        }
     }
 }
