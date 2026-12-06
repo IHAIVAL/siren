@@ -49,14 +49,28 @@ import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
-/** An artist's popular songs and releases (official API; the web player's overview comes with the web fallback). */
+/**
+ * An artist's popular songs and releases; from Spotify's web player (PORT_PLAN P6, old Pages.loadArtistTracks) the real top
+ * songs, "Fans also like" and "About" in one profile answer ([overview]).
+ */
 object ArtistLoad {
+    private val SPOTIFY_ID = Regex("[A-Za-z0-9]{22}")
+
+    /** Siren's web-player path for the artist's real top songs, related artists and About (null: not a Spotify id). */
+    fun overviewPath(id: String): String? = if (SPOTIFY_ID.matches(id)) "/artists/$id/overview" else null
+
+    /** The web player's profile answer ({tracks, artists, about}), waiting for its page; null when there is none. */
+    fun overview(s: SpotifyBrowse, it: BrowseItem): JSONObject? = overviewPath(it.id)?.let { p -> s.web(p, true) }
+
     /** 0 album, 1 single/EP, 2 appears on, 3 compilation (old classifyBucket). */
     fun bucket(it: BrowseItem): Int = when (it.albumType) { "single" -> 1; "appears_on" -> 2; "compilation" -> 3; else -> 0 }
 
     /** Top songs; where Spotify no longer gives them to apps in development mode, the artist's songs found by search. */
     fun top(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> {
+        // (a fresh web-player profile has the real ones: nothing sent)
+        overviewPath(it.id)?.let { p -> Items.tracksOf(s.web(p, false)?.optJSONArray("tracks"), 10) }?.takeIf { l -> l.isNotEmpty() }?.let { l -> return l }
         val a = runCatching { s.get("/artists/${it.id}/top-tracks?market=from_token").optJSONArray("tracks") }.getOrNull()
         val l = Items.tracksOf(a, 10)
         if (l.isNotEmpty()) return l
@@ -83,7 +97,10 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     val artist = (info as? Loaded.Ok)?.value ?: item
     val top = rememberLoaded(m.spotify, "top:" + item.id) { ArtistLoad.top(m.spotify, item) }
     val rel = rememberLoaded(m.spotify, "rel:" + item.id) { ArtistLoad.releases(m.spotify, item) }
-    val topL = (top as? Loaded.Ok)?.value.orEmpty()
+    // (old: the search's songs show first, the web player's real ones replace them with "Fans also like" and "About")
+    val ov = rememberLoaded(m.spotify, "ov:" + item.id) { ArtistLoad.overview(m.spotify, item) }
+    val ovJ = (ov as? Loaded.Ok)?.value
+    val topL = Items.tracksOf(ovJ?.optJSONArray("tracks"), 10).ifEmpty { (top as? Loaded.Ok)?.value.orEmpty() }
     if (topL.isNotEmpty()) LaunchedEffect(topL) { m.liked.check(topL.map { it.id }) }
     var allTop by rememberSaveable(item.id) { mutableStateOf(false) }
     var filter by rememberSaveable(item.id) { mutableIntStateOf(0) }
@@ -116,7 +133,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             }
         }
         if (top !is Loaded.Ok || topL.isNotEmpty()) item(key = "topHead") { SectionTitle(ctx.getString(R.string.popular_songs)) }
-        when (top) {
+        when (if (topL.isNotEmpty()) Loaded.Ok(topL, true) else top) {
             Loaded.Loading -> item { Spinner(120) }
             is Loaded.Failed -> {}
             is Loaded.Ok -> {
@@ -125,12 +142,68 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
                 if (!allTop && topL.size > 5) item { ShowAll(ctx.getString(R.string.show_all)) { allTop = true } }
             }
         }
+        val related = Items.of(ovJ?.optJSONArray("artists")).filter { it.isArtist }
+        if (related.isNotEmpty()) item(key = "related") {
+            val size = rememberWin().squareDp.dp
+            Column {
+                SectionTitle(ctx.getString(R.string.artist_related))
+                Rail(related, size, 10, key = { it.uri }) { _, r -> ArtistCard(r, size) { m.openItem(r, a) } }
+            }
+        }
+        ovJ?.optJSONObject("about")?.takeIf { it.length() > 0 }?.let { about -> item(key = "about") { ArtistAbout(about) } }
         item(key = "discog") {
             val all = (rel as? Loaded.Ok)?.value
             when {
                 rel is Loaded.Loading -> Spinner(64)
                 all.isNullOrEmpty() -> {}
                 else -> Discography(m, a, all, filter) { filter = it }
+            }
+        }
+    }
+}
+
+/**
+ * "About" from the web player's profile (old Pages.showArtistExtras): monthly listeners, followers · world rank, the
+ * biography (Spotify's HTML as plain text, four lines until tapped) and up to five cities, on a card.
+ */
+@Composable
+private fun ArtistAbout(about: JSONObject) {
+    val look = LocalLook.current
+    val ctx = LocalContext.current
+    val nf = remember { java.text.NumberFormat.getIntegerInstance() }
+    val monthly = about.optLong("monthly_listeners", 0)
+    val line = listOfNotNull(
+        about.optLong("followers", 0).takeIf { it > 0 }?.let { ctx.getString(R.string.artist_followers, nf.format(it)) },
+        about.optInt("world_rank", 0).takeIf { it > 0 }?.let { ctx.getString(R.string.artist_world_rank, it) },
+    ).joinToString(" · ")
+    val bio = remember(about) {
+        about.optString("biography", "").takeIf { it.isNotEmpty() }?.let { android.text.Html.fromHtml(it, 0).toString().trim() }.orEmpty()
+    }
+    val cities = about.optJSONArray("top_cities")
+    if (monthly <= 0 && line.isEmpty() && bio.isEmpty() && (cities == null || cities.length() == 0)) return
+    var open by remember(about) { mutableStateOf(false) }
+    Column {
+        SectionTitle(ctx.getString(R.string.artist_about))
+        Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().background(look.card, RoundedCornerShape(26.dp))
+            .padding(horizontal = 18.dp, vertical = 16.dp)) {
+            if (monthly > 0) BasicText(ctx.getString(R.string.artist_monthly, nf.format(monthly)),
+                style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = look.text))
+            if (line.isNotEmpty()) BasicText(line, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 13.sp, color = look.text2))
+            if (bio.isNotEmpty()) BasicText(bio, Modifier.padding(top = 12.dp).pressable(Press.ROW, { open = !open }),
+                style = TextStyle(fontSize = 14.sp, color = look.text, lineHeight = 14.sp * 1.15f * 1.2f),
+                maxLines = if (open) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
+            if (cities != null && cities.length() > 0) {
+                BasicText(ctx.getString(R.string.artist_cities), Modifier.padding(top = 14.dp),
+                    style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.text))
+                for (i in 0 until minOf(5, cities.length())) {
+                    val c = cities.optJSONObject(i) ?: continue
+                    val where = c.optString("city") + (c.optString("country").let { if (it.isEmpty()) "" else ", $it" })
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(where, Modifier.weight(1f), style = TextStyle(fontSize = 13.5.sp, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BasicText(ctx.getString(R.string.artist_city_listeners, nf.format(c.optLong("listeners"))),
+                            style = TextStyle(fontSize = 13.sp, color = look.text2))
+                    }
+                }
             }
         }
     }
