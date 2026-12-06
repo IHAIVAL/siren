@@ -101,6 +101,8 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
     Group(stringResource(R.string.lyrics_group_sync)) { ProviderOrder(lp, true) { a.lyricsChanged(true) } }
     Group(stringResource(R.string.lyrics_group_fill)) { ProviderOrder(lp, false) { a.lyricsChanged(true) } }
     Caption(stringResource(R.string.lyrics_priority_note))
+    // (old Settings > Lyrics "가사 번역", 9.5.31: off by default; the engine fills only the lines without a translation)
+    MachineTranslateSettings(m, a)
     // (old Settings > Lyrics, user 12-02 "유튜브 가사 직접 읽기는 설정 접근법이 없나?", "배터리"): lyric videos' burned-in
     // Korean lines read by themselves (Wi-Fi only), and only while the phone charges
     Group(null) {
@@ -114,6 +116,8 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
         GroupRow(stringResource(R.string.lyrics_clear_cache), BIcon.CLOSE, onClick = {
             // (old: only this button empties the songs' own-script titles found for Namuwiki)
             com.oneuibook.siren.next.lyrics.LyricsTitle.clear()
+            // (old: and the machine translations kept)
+            com.oneuibook.siren.next.lyrics.TransMemory.clear()
             a.lyricsChanged(true)
             Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
         })

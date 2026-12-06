@@ -37,7 +37,7 @@ class SettingsBackup(
          * Single files in the files folder (old SHARED): the kept machine translations and the songs' own-script titles.
          * Merged key by key on the way back (the phone's entries stay, the backup's win on the same key).
          */
-        val SHARED = listOf("lyrics_trans_mem.json", com.oneuibook.siren.next.lyrics.LyricsTitle.FILE)
+        val SHARED = listOf(com.oneuibook.siren.next.lyrics.TransMemory.FILE, com.oneuibook.siren.next.lyrics.LyricsTitle.FILE)
         private const val MAX_BYTES = 512L * 1024 * 1024
         private const val MAX_FILE_CHARS = 4 * 1024 * 1024
         private val SONG_FILE = Regex("[0-9a-f]{40}\\.json")
@@ -45,7 +45,7 @@ class SettingsBackup(
         private val EXCLUDED = setOf(
             "access_token", "refresh_token", "expires_at", "granted_scope", "pkce_state", "pkce_verifier", "client_id",
             "rate_cooldown_until",
-            "lastfm_api_key", "lastfm_secret", "lastfm_session", "lastfm_user", "listenbrainz_token", "listenbrainz_user", "scrobble_pending",
+            "lastfm_api_key", "lastfm_secret", "mt_deepl_key", "mt_google_key", "mt_papago_id", "mt_papago_secret", "lastfm_session", "lastfm_user", "listenbrainz_token", "listenbrainz_user", "scrobble_pending",
         )
         private val SECRET_NAME = Regex("token|secret|session|password|passwd|api_?key|_key$|pkce|cookie|credential")
 
@@ -169,6 +169,7 @@ class SettingsBackup(
             if (!tmp.renameTo(target)) tmp.delete()
         }
         if (name == com.oneuibook.siren.next.lyrics.LyricsTitle.FILE) com.oneuibook.siren.next.lyrics.LyricsTitle.reload()
+        if (name == com.oneuibook.siren.next.lyrics.TransMemory.FILE) com.oneuibook.siren.next.lyrics.TransMemory.reload()
     }
 
     private fun readValue(r: JsonReader): Any? = when (r.peek()) {

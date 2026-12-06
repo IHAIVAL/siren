@@ -994,10 +994,10 @@ object VideoOcr {
     }
 
     /**
-     * Lyrics a video's lines may go on (old Lyrics.addLateTranslation): synced ones without a translation of their own;
+     * Lyrics a video's lines may go on (old Lyrics.addLateTranslation): synced ones without a translation of their own (or with the engine's);
      * a video's lines may be read again over a video's lines. (Lyrics linked by hand are left out by the app.)
      */
-    fun takes(r: Lyrics): Boolean = r.synced && (!r.hasTrans || r.source.contains("YouTube OCR"))
+    fun takes(r: Lyrics): Boolean = r.synced && (!r.hasTrans || r.transBy != null || r.source.contains("YouTube OCR"))
 
     /** Lyrics whose translation came from a video read earlier, put on them again (a newer way of splitting lines). */
     fun reapplies(c: Context?, r: Lyrics?, id: String?): Boolean =

@@ -8,21 +8,24 @@ object LyricsInfo {
     class Info(val lyrics: String, val translation: String?, val linked: String?)
 
     /**
-     * Where the shown translation comes from (old Lyrics.translationSource; Next has no translation engine): the page
-     * that filled it in, else the lyrics' own source, or null for none.
+     * Where the shown translation comes from (old Lyrics.translationSource): the page that filled it in, else the
+     * lyrics' own source, with the engine that filled the rest ("Namuwiki + DeepL"), or null for none.
      */
     fun translationSource(l: Lyrics): String? {
         if (!l.hasTrans) return null
         val s = l.source
-        return when {
+        val web = when {
             s.contains("Namuwiki") -> "Namuwiki"
+            s.startsWith("yure.me") -> "yure.me"
             s.startsWith("YouTube") -> "YouTube"
             s.startsWith("Genius") -> "Genius"
             s.startsWith("Web") -> "Web"
             s.startsWith("Tistory") -> "Tistory"
             s.startsWith("Bugs · ") -> "Bugs"
-            else -> s.ifEmpty { null }
+            else -> null
         }
+        l.transBy?.let { return if (web != null) "$web + $it" else it }
+        return web ?: s.ifEmpty { null }
     }
 
     /** [picked]: [LyricsLink.picked], the synced lyrics and the filled lines picked by hand. */

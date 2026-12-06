@@ -151,7 +151,7 @@ class LyricsStore(
 object LyricsJson {
     fun to(l: Lyrics): JSONObject = JSONObject()
         .put("synced", l.synced).put("source", l.source).put("dur", l.srcDurationMs)
-        .apply { l.page?.let { put("page", it) }; if (l.loose) put("lz", true); if (l.srcBpm > 0f) put("sb", l.srcBpm.toDouble()) }
+        .apply { l.page?.let { put("page", it) }; if (l.loose) put("lz", true); if (l.srcBpm > 0f) put("sb", l.srcBpm.toDouble()); l.transBy?.let { put("tb", it) } }
         .put("lines", JSONArray().apply {
             l.lines.forEach { x ->
                 put(JSONObject().put("s", x.startMs).put("e", x.endMs).put("t", x.text).put("x", x.explicitEnd)
@@ -171,6 +171,6 @@ object LyricsJson {
             Line(x.getLong("s"), x.getLong("e"), x.getString("t"), w, x.optString("tr").ifEmpty { null }, x.optString("pr").ifEmpty { null }, x.getBoolean("x"))
         }
         return Lyrics(lines, o.getBoolean("synced"), o.optString("source"), o.optLong("dur"), o.optString("page").ifEmpty { null },
-            o.optBoolean("lz", false), o.optDouble("sb", 0.0).toFloat())
+            o.optBoolean("lz", false), o.optDouble("sb", 0.0).toFloat(), o.optString("tb").ifEmpty { null })
     }
 }

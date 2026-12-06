@@ -112,6 +112,21 @@ class SirenApp : Application() {
     /** A short note on screen, from any thread. */
     private fun say(text: String) { main.post { android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() } }
 
+    /**
+     * Machine translation (old Lyrics.find's last step, off unless an engine is chosen in Settings > Lyrics): only the
+     * lines the sources left without a translation, into the app's language. The lookup's thread.
+     */
+    private fun machineTranslate(r: com.oneuibook.siren.next.lyrics.Lyrics): com.oneuibook.siren.next.lyrics.Lyrics? {
+        val mt = com.oneuibook.siren.next.lyrics.MachineTranslate
+        val prefs = getSharedPreferences("siren", Context.MODE_PRIVATE)
+        val e = mt.engine(prefs)
+        if (e == mt.OFF || r.transBy != null) return null
+        val target = mt.targetLang(java.util.Locale.getDefault().language)
+        if (mt.allTranslated(r, target)) return null
+        val name = mt.engineName(e, getString(R.string.mt_engine_device))
+        return mt.fill(r, e, target, name) { src, all -> mt.ask(this, prefs, e, src, all, target) }
+    }
+
     override fun onCreate() {
         super.onCreate()
         val prefs = getSharedPreferences("siren", Context.MODE_PRIVATE)
@@ -219,6 +234,8 @@ class SirenApp : Application() {
         val pins = com.oneuibook.siren.next.lyrics.LyricsPins(java.io.File(filesDir, "lyrics_pin"))
         // (a Latin title's own-script one, for Namuwiki and the searches: old LyricsTitle, files/lyrics_titles.json)
         com.oneuibook.siren.next.lyrics.LyricsTitle.file = java.io.File(filesDir, com.oneuibook.siren.next.lyrics.LyricsTitle.FILE)
+        // (old LyricsTransMemory: the machine translations made, files/lyrics_trans_mem.json)
+        com.oneuibook.siren.next.lyrics.TransMemory.file = java.io.File(filesDir, com.oneuibook.siren.next.lyrics.TransMemory.FILE)
         com.oneuibook.siren.next.lyrics.LyricsTitle.lookup = com.oneuibook.siren.next.lyrics.LyricsTitle.Lookup(
             com.oneuibook.siren.next.lyrics.Genius(LyricsHttp.URL), { "genius" in browse.lyrics.asked(sync = false) },
             pick.providers.firstOrNull { it.id == "netease" }, pick.providers.firstOrNull { it.id == "qq" })
@@ -230,6 +247,7 @@ class SirenApp : Application() {
             val sync = lp.asked(sync = true)
             fill.run(q, pick.find(q, wantKo, sync, key), wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) })
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
+                ?.let { r -> machineTranslate(r) ?: r }
         }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it) })
         // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan
         // lyric video's burned-in lines are read in the background (Wi-Fi, charging, Settings > Lyrics) and put on them
@@ -240,7 +258,7 @@ class SirenApp : Application() {
         lyrics.onFound = { t, r ->
             val lp = browse.lyrics
             if (!ci && r.synced && korean && lp.koTrans() && "youtube" in lp.asked(sync = false) && videoOcr.enabled(this)
-                && com.oneuibook.siren.next.lyrics.LyricsText.needsKorean(r) && (!r.hasTrans || videoOcr.reapplies(this, r, t.id.value))
+                && com.oneuibook.siren.next.lyrics.LyricsText.needsKorean(r) && (!r.hasTrans || r.transBy != null || videoOcr.reapplies(this, r, t.id.value))
                 && pins.shown(t.id.value) == null) videoOcr.request(this, t)
         }
         lyricsLink = com.oneuibook.siren.next.lyrics.LyricsLink(pins, pick.providers,

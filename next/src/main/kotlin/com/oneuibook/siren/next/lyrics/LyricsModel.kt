@@ -39,6 +39,8 @@ data class Lyrics(
     val loose: Boolean = false,
     /** The lyric version's tempo when it is known (0 unknown), to space its lines on this recording's (old srcBpm). */
     val srcBpm: Float = 0f,
+    /** The engine that translated the lines without a translation of their own ([MachineTranslate], old transEngine), or null. */
+    val transBy: String? = null,
 ) {
     val wordSynced: Boolean get() = lines.any { !it.words.isNullOrEmpty() }
     val hasPron: Boolean get() = lines.any { !it.pron.isNullOrBlank() }
