@@ -98,7 +98,9 @@ class UnifiedPlaylists(
                 val local = t.id.source == Source.LOCAL
                 if (!local && t.id.source != Source.SPOTIFY) return null
                 val u = uri ?: if (local) return null else "spotify:track:" + t.id.local
-                return Entry(if (local) SRC_LOCAL else SRC_SPOTIFY, t.id.local, u, t.title, t.artist, t.album, t.artUrl.orEmpty(), durationMs = t.durationMs)
+                return Entry(if (local) SRC_LOCAL else SRC_SPOTIFY, t.id.local, u, t.title, t.artist, t.album, t.artUrl.orEmpty(),
+                    artistUri = if (!local && t.artistId.isNotEmpty()) "spotify:artist:" + t.artistId else "",
+                    albumUri = if (!local && t.albumId.isNotEmpty()) "spotify:album:" + t.albumId else "", durationMs = t.durationMs)
             }
         }
     }
@@ -255,7 +257,11 @@ class UnifiedPlaylists(
     private fun same(e: Entry, t: TrackId) = e.trackId() == t
 
     /** Whether [t] is among the app's liked songs. */
-    fun isLiked(t: TrackId?): Boolean = t != null && t in likedIds.value.also { synchronized(lock) { loaded() } }
+    fun isLiked(t: TrackId?): Boolean {
+        if (t == null) return false
+        synchronized(lock) { loaded() }
+        return t in likedIds.value
+    }
 
     /**
      * Likes [e] in the app (newest first), or takes the like back; returns whether it is liked now. A Spotify song is
