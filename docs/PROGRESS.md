@@ -4186,4 +4186,11 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 | A9 | 많이 들은 목록 | 6시간마다 | 24시간(Spotify 쪽도 자주 바뀌지 않음) | 6시간 |
 | A10 | 기록과 예산 | Next 자가 진단에 요청 수 없음 | 오늘 보낸 요청 수(전체, 탐색), 종류별 횟수, 429 횟수, 마지막 대기 시간과 이유를 자가 진단에. 하루 탐색 예산 1500(옛 `BROWSE_BUDGET`: 넘으면 탐색 GET은 보내지 않고 저장분 사용, 재생·대기열·기기 목록은 계속) | 같게 |
 
-A1~A10은 이번 수정 빌드에, 웹 플레이어 먼저 묻기(P6: 옛 `SpotifyOpen.kt`, `SpotifyOpenMap.kt`, `Spotify.callCached`의 순서 = 웹 플레이어 → 개발자 API → 저장분)는 그다음 빌드에(사용자 카드). 확인 못 한 것: Spotify 개발자 문서 사이트가 클라우드 환경에서 막혀 한도 숫자는 못 봄(검색으로는 "30초 구간 기준, 숫자 비공개", 2026년 2월 개발 모드에서 여러 곡 한 번에 받기 등이 빠졌다는 글까지). 4·5번이 정말 429인지는 A10이 들어간 빌드의 자가 진단이나 그 전에 사용자가 보내는 자가 진단으로 확인.
+A1~A10은 이번 수정 빌드에, 웹 플레이어 먼저 묻기(P6: 옛 `SpotifyOpen.kt`, `SpotifyOpenMap.kt`, `Spotify.callCached`의 순서 = 웹 플레이어 → 개발자 API → 저장분)는 그다음 빌드에(사용자 카드). Spotify 문서(12-06 23:25 KST, 클라우드에서는 막혀 있어 사용자 PC의 내장 브라우저로 읽음. https://developer.spotify.com/documentation/web-api/concepts/rate-limits , https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide ): 한도는 "30초 구간에 보낸 요청 수" 기준이고 숫자는 없음, 개발 모드는 이와 별도로 할당량 제한도 있음, 429에는 보통 Retry-After, 개발자 대시보드의 앱 화면에 요청량 그래프가 있음, 권장은 지연 로딩과 플레이리스트 `snapshot_id`. 2026년 2월 개발 모드 변경: 여러 개 한 번에 받기(`GET /tracks`, `/albums`, `/artists` …) 없어짐(하나씩만), `GET /artists/{id}/top-tracks`·`/browse/new-releases`·`/browse/categories` 없어짐, `GET /playlists/{id}/items`는 **내가 만들었거나 같이 편집하는 플레이리스트만**(남의 플레이리스트는 정보만 오고 곡 목록 없음), 검색 limit 최대 10, `/me`에서 `product`·`country` 빠짐, 앨범 `popularity`·`label`, 아티스트 `followers`·`popularity` 빠짐. 여기서 나온 추가 시안:
+
+| # | 무엇 | 지금 | 시안 |
+|---|---|---|---|
+| A11 | 없어진 주소에 계속 묻기 | 아티스트 페이지가 매번 `/artists/{id}/top-tracks`를 묻고(`browse/Artist.kt` 60), 남의 플레이리스트는 `/playlists/{id}` → `/items` → `/tracks` 세 번 묻고 실패("불러오지 못했어요"의 또 다른 원인. 0.20.0은 웹 플레이어 `fetchPlaylist`가 답함) | 403·404로 거절된 주소 종류는 7일 기억하고 묻지 않음. 남의 플레이리스트 곡과 아티스트 인기곡은 P6(웹 플레이어)에서 채움. 그 전까지 남의 플레이리스트 페이지는 "이 플레이리스트의 곡은 아직 볼 수 없음"으로 표시 |
+| A12 | 내 플레이리스트 다시 받기 | `/playlists/{id}`는 30분마다 다시 | `/me/playlists` 답의 `snapshot_id`가 저장분과 같으면 다시 받지 않음 |
+
+4·5번이 정말 429인지는 A10이 들어간 빌드의 자가 진단이나 그 전에 사용자가 보내는 자가 진단으로 확인.
