@@ -4316,3 +4316,9 @@ A1~A10은 이번 수정 빌드에, 웹 플레이어 먼저 묻기(P6: 옛 `Spoti
 5. Apple Music 고르기 → 로그인 → 보관함 곡이 끝까지 재생되는지(전곡 재생이 가장 큰 미지수).
 6. 앱을 껐다 켜도 Apple 로그인이 유지되는지(자가 진단 "apple"이 PASS).
 7. Apple 곡에서 ♥, 다음·이전, 셔플, 반복, 대기열 탭, Spotify/기기 음악으로 바꿀 때 Apple이 멈추는지.
+
+### 0.0.11: P2 음향 + P6 웹 플레이어·Apple Music + P3 좋아요·공유 플레이리스트 합침 (12-07)
+
+0.0.10(76882cf7) 위에 병합: P2 `claude/project-thread-z7fvaa` @ a52beaaa, P6 `claude/project-thread-h2kejq` @ 55f47a4a, P3 `claude/project-thread-4eawoi` @ 1c93e7ad. 각 항목과 확인 목록은 위의 "P2", "P6", "P3" 절.
+충돌 정리: `LocalPlayback.onComplete` 순서 = 잠자기 타이머 → 갭리스 넘겨받기 → 공유 플레이리스트(ended) → 반복/다음/자동 재생(0.20.0 LocalMusic.onComplete 순서). `PlayRouter` = 공유 플레이리스트 재생 중이면 ⏭ ⏮ 셔플은 그 대기열, 아니면 기기 음악 → Apple Music → Spotify. Apple Music 재생도 공유 플레이리스트를 끔. `SirenApp`: 기기 음악이 소리를 내면 Spotify와 Apple 둘 다 놓음; 다음 곡 목록은 공유 플레이리스트면 그 목록, 기기 음악·Apple 곡이면 각자.
+로컬: 단위 + 동작 443, 실패는 BehaviourTest G9(⏭ 200ms 타이밍, 411x891 폰) 1개뿐. 같은 코드로 다시 돌리면 통과(벽시계 타이밍, P6 스레드에서도 한 번 보임) → 불안정 테스트로 봄.
