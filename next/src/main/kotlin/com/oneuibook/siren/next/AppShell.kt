@@ -76,6 +76,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val menus = remember { MenuHost() }
     menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null }
     menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.unlike = null; m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null }
+    // the app tour on the first launch, once (old MainActivity: TourPage.shouldAutoShow)
+    LaunchedEffect(Unit) { if (com.oneuibook.siren.next.settings.Tour.shouldAutoShow(m.prefs)) m.open(com.oneuibook.siren.next.browse.Route.Settings("tour")) }
     var split by remember { mutableStateOf(false) }
     val pm = remember {
         PlayerMenus(app, activity, menus, openQueue = { motion.openQueue() }, leave = {

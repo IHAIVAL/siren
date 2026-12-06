@@ -83,7 +83,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val title = stringResource(when (page) {
         "account" -> R.string.set_spotify_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; else -> R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -101,6 +101,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "about" -> About(m)
                     "selftest" -> SelfTestSettings(m)
                     "guide" -> SetupGuidePage(m, a)
+                    "tour" -> TourPage(m)
                     else -> Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -129,6 +130,8 @@ private fun Main(m: BrowseModel) {
     }
     Group(null) {
         GroupRow(stringResource(R.string.set_about), BIcon.INFO, BuildConfig.VERSION_NAME, { go("about") })
+        // (old SettingsMain, PORT_PLAN P1: the app tour again)
+        GroupRow(stringResource(R.string.tour_title), BIcon.HOME, onClick = { go("tour") })
     }
 }
 
