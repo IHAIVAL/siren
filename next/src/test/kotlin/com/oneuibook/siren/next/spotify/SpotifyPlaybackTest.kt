@@ -634,4 +634,20 @@ class SpotifyPlaybackTest {
         pb.safetyCheck()
         assertEquals(2, sent.count { it.startsWith("GET /me/player?") })
     }
+
+    /** C7: a check's position within 1.2 s of the player's clock keeps the clock (the bar and lyrics jumped every check). */
+    @Test fun connectC7PositionKeepsItsClock() {
+        var pos = 5000
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "TV", "TV").replace("\"progress_ms\":5000", "\"progress_ms\":$pos")) }
+        pb.refresh(force = true)
+        assertEquals(5000L, store.value.playback.positionAt(clock))
+        clock += 10_000
+        pos = 15_700
+        pb.refresh(force = true)
+        assertEquals("kept", 15_000L, store.value.playback.positionAt(clock))
+        clock += 10_000
+        pos = 27_000
+        pb.refresh(force = true)
+        assertEquals("a real jump is taken", 27_000L, store.value.playback.positionAt(clock))
+    }
 }

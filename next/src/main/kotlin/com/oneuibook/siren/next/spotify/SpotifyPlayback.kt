@@ -90,6 +90,8 @@ class SpotifyPlayback(
         const val POLL_SESSION_MS = 180_000L
         /** C5: the in-app device's safety check is skipped when `/me/player` was asked this recently (Prism 85 s). */
         const val SAFETY_SKIP_MS = 85_000L
+        /** C7: a reported position this close to the player's own clock keeps the clock (Prism 1.2 s). */
+        const val SMOOTH_MS = 1200L
         /** After ⏭/⏮ through the session: if by then it names another song than the one shown, ask once (old rule). */
         const val SESSION_SKIP_CHECK_MS = 2500L
         /** The crossfade's check while the in-app player plays (old FadeTicker). */
@@ -239,7 +241,7 @@ class SpotifyPlayback(
             if (id == skipFrom && clock() < skipUntil) return
             skipFrom = null
         }
-        merge(snap)
+        merge(snap, smooth = true)
     }
 
     /** When the in-app device last sent any state (N1). */
@@ -378,17 +380,25 @@ class SpotifyPlayback(
         }
     }
 
-    private fun merge(s: SpotifySnapshot) {
+    /**
+     * [smooth] (C7, Prism Player.apply): a `/me/player` answer for the same song, still playing, within 1.2 s of the
+     * player's own clock keeps the clock (the answer is late by the request's time; taking it made the bar and the
+     * lyrics jump a little at every check).
+     */
+    private fun merge(s: SpotifySnapshot, smooth: Boolean = false) {
         reportedDevice = s.device
         val now = clock()
         store.update { st ->
+            val local = st.playback.positionAt(now)
+            val keepClock = smooth && s.track != null && s.track.id == st.track?.id && st.playback.playing && s.playing &&
+                kotlin.math.abs(s.positionMs - local) <= SMOOTH_MS
             var n: PlayerState = st
             val t = s.track
             if (t != null && t.id != st.track?.id) n = n.withTrack(t, st.palette)
             else if (t != null && st.track != null && st.track.durationMs <= 0 && t.durationMs > 0) n = n.copy(track = st.track.copy(durationMs = t.durationMs))
             val dur = n.track?.durationMs ?: 0
             n.copy(
-                playback = n.playback.copy(playing = s.playing, positionMs = s.positionMs, reportedAtMs = now, durationMs = dur),
+                playback = n.playback.copy(playing = s.playing, positionMs = if (keepClock) local else s.positionMs, reportedAtMs = now, durationMs = dur),
                 shuffle = s.shuffle,
                 repeat = wantedRepeat,
                 // (the same place keeps the name the queue found for it)
