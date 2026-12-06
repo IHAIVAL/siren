@@ -252,9 +252,14 @@ class SpotifyPlayback(
         try {
             api.call(method, path, body)
         } catch (e: ApiError) {
-            if (e.code == 404) recoverNoDevice(method, path, body)?.let(::failedPlay)
-            else { failedPlay(Problem(e.code, e.reason)) }
-        } catch (e: Exception) { failedPlay(Problem(-1, e.javaClass.simpleName)) }
+            // (old Player.command: only a missing device, no Premium and a lost login are said; anything else just reads
+            // the state again. b32: every failed skip, seek, shuffle or repeat was toasted as a failed play)
+            when (e.code) {
+                404 -> recoverNoDevice(method, path, body)?.let(::failedPlay)
+                401, 403 -> failedPlay(Problem(e.code, e.reason))
+                else -> refresh(force = true)
+            }
+        } catch (e: Exception) { refresh(force = true) }
     }
 
     private fun withDevice(path: String, id: String? = targetDeviceId()): String =

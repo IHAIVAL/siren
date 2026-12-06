@@ -74,6 +74,10 @@ class SpotifyApi(
             }
             val text = r.body.trim()
             if (text.isEmpty()) return JSONObject()
+            // (b32, user "재생요청 실패 토스트 발생" with the song playing: Spotify answered a player command 2xx with a
+            // body that is no JSON, and reading it failed the command; a command Spotify took is taken, whatever it says)
+            if (method != "GET" && path.startsWith("/me/player"))
+                return runCatching { if (text.startsWith("{")) JSONObject(text) else JSONObject() }.getOrDefault(JSONObject())
             return if (text.startsWith("[")) JSONObject().put("items", JSONArray(text)) else JSONObject(text)
         }
         throw ApiError(401, "unauthorized")

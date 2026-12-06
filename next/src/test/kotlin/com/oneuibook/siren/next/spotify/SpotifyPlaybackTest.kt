@@ -180,6 +180,32 @@ class SpotifyPlaybackTest {
         assertTrue(problems.toString(), problems.isEmpty())
     }
 
+    @Test fun aCommandSpotifyTookIsNotAFailedPlay() {
+        // b32 (user "재생요청 실패 토스트 발생", "재생 요청 실패 (-1 JSONException)" over a playing song): Spotify answers a
+        // player command 2xx with a body that is no JSON; nothing failed, nothing is said. Old Player.command says
+        // nothing for a refused skip, seek, shuffle or repeat either: it reads the state again
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        pb.applyApi(org.json.JSONObject(player("T1", "SPAPP", "Galaxy", playing = true)), clock)
+        for (path in listOf("PUT /me/player/repeat", "PUT /me/player/shuffle", "POST /me/player/next", "PUT /me/player/seek"))
+            routes[path] = { HttpResponse(200, "Aq3x9") }
+        pb.cycleRepeat(); pb.toggleShuffle(); pb.next(); pb.seek(1000)
+        assertTrue(problems.toString(), problems.isEmpty())
+        routes["PUT /me/player/play"] = { HttpResponse(202, "ok") }
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.playUris(listOf("spotify:track:A"), 0)
+        assertTrue(problems.toString(), problems.isEmpty())
+        // a refused shuffle (a 502, a 400) reads the state again and says nothing; no Premium is still said
+        sent.clear()
+        routes["PUT /me/player/shuffle"] = { HttpResponse(502, "") }
+        pb.toggleShuffle()
+        assertTrue(problems.toString(), problems.isEmpty())
+        assertTrue(sent.toString(), sent.any { it.startsWith("GET /me/player") })
+        routes["PUT /me/player/shuffle"] = { HttpResponse(403, """{"error":{"status":403,"message":"Premium required","reason":"PREMIUM_REQUIRED"}}""") }
+        pb.toggleShuffle()
+        assertEquals(listOf(403), problems.map { it.code })
+    }
+
     @Test fun noPageNoWait() {
         // the in-app device could not start (no "streaming" sign-in): the play goes out at once, to Spotify's active device
         dev.running = false
