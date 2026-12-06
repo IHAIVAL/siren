@@ -73,6 +73,9 @@ class SirenApp : Application() {
         internal set // tests put in a store with made-up lyrics
 
     val main = Handler(Looper.getMainLooper())
+    /** Song tempos (old TrackBpm): the quality line's BPM; [com.oneuibook.siren.next.playback.TrackBpm.forVersion] for borrowed lyrics. */
+    lateinit var tempo: com.oneuibook.siren.next.playback.TrackBpm
+        private set
     /** The sleep timer (⋮ > 슬립 타이머, the account popup's tile): pauses, fading the in-app player out first. */
     val sleep by lazy { com.oneuibook.siren.next.playback.SleepTimer(store, { play.toggle() }, { k -> play.setLevel(k) { SpotifyWebDevice.setLevel(it) } }, main) }
     /** On-device music (N11): the library, its player, and the one way to the player's commands for both sources. */
@@ -229,7 +232,7 @@ class SirenApp : Application() {
         browse.spotify.onQueueAdd = { main.post { upNext.changed() } }
         // the quality line's tempo (old TrackBpm): asked when the song changes, written to the store when found
         val offline = ci || android.os.Build.FINGERPRINT == "robolectric"
-        val tempo = com.oneuibook.siren.next.playback.TrackBpm(
+        tempo = com.oneuibook.siren.next.playback.TrackBpm(
             if (offline) LyricsHttp { _, _, _ -> null } else LyricsHttp.URL, io, java.io.File(cacheDir, com.oneuibook.siren.next.playback.TrackBpm.FILE),
             uriOf = { t -> library.songs.firstOrNull { it.id.toString() == t.id.local }?.uri },
             readHead = { u -> com.oneuibook.siren.next.playback.TrackBpm.head { contentResolver.openInputStream(android.net.Uri.parse(u)) } },
