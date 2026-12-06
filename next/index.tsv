@@ -24,3 +24,4 @@
 28	0.0.3	5a79bbb	2026-12-05T10:12:30Z	siren-next-0.0.3-b28-5a79bbb.apk	N8: behaviour checks L1 (⋮ stays through lyrics and widening) and S9 (split rises with the finger from the music bar)
 29	0.0.3	d60ff04	2026-12-05T10:29:56Z	siren-next-0.0.3-b29-d60ff04.apk	N8: song info panel (old SongInfoPanel cards): swipe up / strip tap opens it, strip tap again switches to the queue
 30	0.0.4	cebf967	2026-12-05T10:35:41Z	siren-next-0.0.4-b30-cebf967.apk	N8: 0.0.4
+32	0.0.5	9a2e069	2026-12-06T00:46:54Z	siren-next-0.0.5-b32-9a2e069.apk	N8: Siren Next 0.0.5; the build workflow also runs on the comparison branch; progress log
