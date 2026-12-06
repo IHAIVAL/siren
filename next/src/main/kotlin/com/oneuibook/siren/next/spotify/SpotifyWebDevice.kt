@@ -174,6 +174,11 @@ object SpotifyWebDevice : InAppDevice {
     override fun next() = js("window.sirenPlayer && window.sirenPlayer.nextTrack()")
     override fun previous() = js("window.sirenPlayer && window.sirenPlayer.previousTrack()")
     override fun seek(ms: Long) = js("window.sirenPlayer && window.sirenPlayer.seek(${ms.coerceAtLeast(0)})")
+    override fun fade(to: Float, ms: Int, tag: String) {
+        if (tag == "end") fadeInPending = false
+        js("window.sirenFade && window.sirenFade(${to.coerceIn(0f, 1f)}, ${ms.coerceAtLeast(1)}, '${tag.filter { it.isLetter() }}')")
+    }
+    override fun restoreVolume() = js("window.sirenRestoreVol && window.sirenRestoreVol()")
     /** The app's own level over the fades (0..1): the sleep timer's fade-out. */
     fun setLevel(k: Float) = js("window.sirenSetMul && window.sirenSetMul(${k.coerceIn(0f, 1f)})")
 

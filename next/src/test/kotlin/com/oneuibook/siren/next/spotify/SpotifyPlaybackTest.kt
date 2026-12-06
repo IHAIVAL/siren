@@ -35,12 +35,16 @@ class SpotifyPlaybackTest {
         override var running = true
         override var lastError: String? = null
         val calls = mutableListOf<String>()
-        override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) { calls += "toggle" }
+        override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) { calls += "toggle"; lastFadeMs = fadeMs }
         override fun next() { calls += "next" }
         override fun previous() { calls += "previous" }
         override fun seek(ms: Long) { calls += "seek $ms" }
         override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) { calls += "switch"; send() }
         override fun wake() { calls += "wake" }
+        var lastFadeMs = -1
+        val fades = mutableListOf<String>()
+        override fun fade(to: Float, ms: Int, tag: String) { fades += "$tag $to $ms" }
+        override fun restoreVolume() { fades += "restore" }
     }
 
     private class FakeSession : AppSession {
@@ -341,5 +345,62 @@ class SpotifyPlaybackTest {
         sent.clear()
         pb.onSdkState(sdk("T3", 0))
         assertTrue(sent.toString(), sent.none { it.contains("spotify:track:T1") })
+    }
+
+    // ---- the sound on the in-app player (PORT_PLAN P2, old SpotifyWeb F1)
+
+    private fun sdk(id: String, pos: Long, paused: Boolean = false) =
+        SdkState(paused, pos, 200000, false, 0, "", id, "spotify:track:$id", "S", "Al", "", listOf("A"), emptyList(), emptyList())
+
+    @Test fun pauseFadeFollowsTheSetting() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 1000))
+        pb.toggle()
+        assertEquals("off: the SDK's own toggle", 0, dev.lastFadeMs)
+        prefs.edit().putBoolean("fade_pause", true).commit()
+        pb.toggle()
+        assertEquals(280, dev.lastFadeMs)
+    }
+
+    @Test fun crossfadeFadesTheEndOutAndTheNextSongIn() {
+        prefs.edit().putInt("crossfade_s", 6).commit()
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 180_000))
+        runTimers(clock + 250)
+        assertTrue("20 s left: nothing yet ${dev.fades}", dev.fades.isEmpty())
+        pb.onSdkState(sdk("T1", 195_000))
+        runTimers(clock + 250)
+        assertEquals(1, dev.fades.size)
+        assertTrue(dev.fades[0], dev.fades[0].startsWith("end 0.0 "))
+        val ms = dev.fades[0].substringAfterLast(' ').toInt()
+        assertTrue("faded over what is left less 250 ms: $ms", ms in 4400..4800)
+        // the next song starts: it comes in over half the crossfade (3 s)
+        pb.onSdkState(sdk("T2", 300))
+        assertEquals("in 1.0 3000", dev.fades.last())
+        runTimers(clock + 1000)
+        assertEquals(2, dev.fades.size)
+    }
+
+    @Test fun seekingBackOutOfTheEndFadeOrStoppingBringsTheLevelBack() {
+        prefs.edit().putInt("crossfade_s", 6).commit()
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 196_000))
+        runTimers(clock + 250)
+        assertTrue(dev.fades.last().startsWith("end"))
+        pb.onSdkState(sdk("T1", 100_000))
+        runTimers(clock + 250)
+        assertEquals("in 1.0 300", dev.fades.last())
+        pb.onSdkState(sdk("T1", 197_000))
+        runTimers(clock + 250)
+        assertTrue(dev.fades.last().startsWith("end"))
+        // nothing after it: stopped at the end, the level back silently for the next play
+        pb.onSdkState(sdk("T1", 0, paused = true))
+        assertEquals("restore", dev.fades.last())
+        // crossfade off: never
+        prefs.edit().putInt("crossfade_s", 0).commit()
+        dev.fades.clear()
+        pb.onSdkState(sdk("T2", 198_000))
+        runTimers(clock + 1000)
+        assertTrue(dev.fades.isEmpty())
     }
 }
