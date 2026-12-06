@@ -64,4 +64,5 @@
     <string name="feedback_note">書いた内容と写真は GitHub の %1$s リポジトリ(公開)に送られ、アプリのバージョン、端末モデルと画面サイズ、最近の再生記録も一緒に送られます。アカウント名、トークン、Bluetooth 機器名は含まれません。</string>
     <string name="debug_group">デバッグ</string>
     <string name="frame_report">フレーム記録</string>
+    <string name="show_total">残り時間の代わりに曲の長さを表示</string>
 </resources>

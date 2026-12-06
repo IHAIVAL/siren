@@ -402,10 +402,12 @@ private fun Playback(m: BrowseModel) {
         GroupRow(stringResource(R.string.scrobble), BIcon.RECAP, m.scrobbler.connectedNames() ?: stringResource(R.string.eq_state_off),
             { m.open(Route.Settings("scrobble")) })
     }
-    if (act != null && SystemEq.available(ctx)) {
-        Group(stringResource(R.string.set_player_screen)) {
+    // (old PlaybackPage's player-screen group: the full length switch, the phone's equalizer when there is one)
+    Group(stringResource(R.string.set_player_screen)) {
+        var total by remember { mutableStateOf(Looks.showTotal) }
+        Toggle(BIcon.CLOCK, stringResource(R.string.show_total), total) { total = it; Looks.set(m.prefs, Looks.SHOW_TOTAL, it) }
+        if (act != null && SystemEq.available(ctx))
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
-        }
     }
     Group(null) {
         GroupRow(stringResource(R.string.open_spotify_app), BIcon.LINK, onClick = {

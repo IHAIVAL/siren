@@ -205,7 +205,9 @@ fun Plateau(
         // (old elapsed / remain: Ui.medium)
         Label(time(pos), rows[Part.ELAPSED], small, shadow, weight = FontWeight.Medium)
         // (old FoldBar's time: Ui.regular)
-        Label("-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
+        // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
+        val total = com.oneuibook.siren.next.settings.Looks.showTotal && fk <= 0.5f
+        Label(if (total) time(dur) else "-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
         FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f - compact, onClick = actions::quality)
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.liked == true, fg, actions)
