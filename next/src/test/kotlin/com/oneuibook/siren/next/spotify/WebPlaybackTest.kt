@@ -147,4 +147,36 @@ class WebPlaybackTest {
             org.robolectric.util.ReflectionHelpers.setField(d, "failed", false)
         }
     }
+
+    /**
+     * C1 (Prism SpotifyWebView): the page is kept awake while a song plays here and for 15 s after a play was asked
+     * (Next's plain WebView was paused with the window); a page that holds ignores onPause.
+     */
+    @Test fun connectC1PageKeptAwakeWhilePlaying() {
+        val d = SpotifyWebDevice
+        val keep = d.playingHere
+        try {
+            var playing = false
+            d.playingHere = { playing }
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(20))
+            assertFalse(d.holds())
+            playing = true
+            assertTrue(d.holds())
+            playing = false
+            d.wakeForBackground()
+            assertTrue("15 s after a play was asked", d.holds())
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(15_001))
+            assertFalse(d.holds())
+            // the WebView the device makes is the keep-alive one
+            val cls = Class.forName("com.oneuibook.siren.next.spotify.SpotifyWebDevice\$KeepAliveWebView")
+            val ctor = cls.getDeclaredConstructor(android.content.Context::class.java).apply { isAccessible = true }
+            val w = ctor.newInstance(org.robolectric.RuntimeEnvironment.getApplication()) as android.webkit.WebView
+            playing = true
+            w.onPause()
+            assertFalse("not paused while playing", org.robolectric.Shadows.shadowOf(w).wasOnPauseCalled())
+            playing = false
+            w.onPause()
+            assertTrue(org.robolectric.Shadows.shadowOf(w).wasOnPauseCalled())
+        } finally { d.playingHere = keep }
+    }
 }

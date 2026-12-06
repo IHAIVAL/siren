@@ -84,9 +84,36 @@ object SpotifyWebDevice : InAppDevice {
     /** Starts the device in the current window (the activity sets it; it may refuse, e.g. without scope "streaming"). */
     var starter: (() -> Unit)? = null
 
+    /** Whether a Spotify song plays on this device now (C1; the app sets it from the player's state). */
+    var playingHere: () -> Boolean = { false }
+    @Volatile private var preserveUntil = Long.MIN_VALUE / 2
+    /** C1: the page is kept awake (a song plays here, or one was asked for in the last 15 s). */
+    internal fun holds(): Boolean = playingHere() || android.os.SystemClock.elapsedRealtime() < preserveUntil
+
+    /**
+     * C1 (Prism SpotifyWeb.wakeForBackground): a play is coming; for 15 s the page is kept awake even in the background,
+     * and its timers run again if the system had paused them.
+     */
+    fun wakeForBackground() {
+        preserveUntil = android.os.SystemClock.elapsedRealtime() + 15_000L
+        web?.let { runCatching { it.onResume(); it.resumeTimers() } }
+    }
+
+    /**
+     * C1 (Prism SpotifyWebView, MIT): Android pauses a WebView whose window is hidden (screen off, app in the background),
+     * and the SDK's page slows or stops between songs. While [holds], it is told it is visible and is not paused.
+     */
+    private class KeepAliveWebView(c: Context) : WebView(c) {
+        override fun onWindowVisibilityChanged(visibility: Int) =
+            super.onWindowVisibilityChanged(if (holds()) android.view.View.VISIBLE else visibility)
+        override fun onVisibilityChanged(changedView: android.view.View, visibility: Int) =
+            super.onVisibilityChanged(changedView, if (holds()) android.view.View.VISIBLE else visibility)
+        override fun onPause() { if (!holds()) super.onPause() }
+    }
+
     override fun wake() {
         // at once on the main thread, so the play that follows knows whether a page is coming (old Player.play)
-        val r = Runnable { if (web == null || failed) starter?.invoke() }
+        val r = Runnable { if (web == null || failed) starter?.invoke(); wakeForBackground() }
         if (Looper.myLooper() == Looper.getMainLooper()) r.run() else main.post(r)
     }
 
@@ -132,7 +159,7 @@ object SpotifyWebDevice : InAppDevice {
         if (!sdk.isFile || System.currentTimeMillis() - sdk.lastModified() > SDK_TTL_MS) refreshSdk(sdk)
         nonce = WebPlaybackGuard.newNonce()
         val c = MutableContextWrapper(activity).also { ctx = it }
-        val w = WebView(c)
+        val w: WebView = KeepAliveWebView(c)
         w.settings.apply {
             allowFileAccess = false
             allowContentAccess = false
