@@ -119,6 +119,8 @@ fun Plateau(
     fold: Float = 0f,
     /** The cover, tiny and blurred ([washOf]): the folded card's face, old FoldBar. */
     foldWash: androidx.compose.ui.graphics.ImageBitmap? = null,
+    /** A tap on the folded card (0.0.7 feedback 16: it closes the lyrics, back to the player). */
+    onFoldTap: (() -> Unit)? = null,
     /** Drawn inside the card under its glow (old drawPlateauLyricsBg: the player's background and mirror at its place). */
     ground: @Composable () -> Unit = {},
 ) {
@@ -141,10 +143,13 @@ fun Plateau(
     val pos by remember(s.playback) { derivedStateOf { s.playback.positionAt(now) } }
     val frac = scrub ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     val glowClock = remember { GlowClock() }
+    val foldNow = androidx.compose.runtime.rememberUpdatedState(fk)
+    val foldTap = androidx.compose.runtime.rememberUpdatedState(onFoldTap)
 
     Box(
         Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("plateau")
-            .pointerInput(Unit) { detectTapGestures { } },   // the plateau takes its touches (none reach the cover)
+            // the plateau takes its touches (none reach the cover); folded, a tap is the folded card's
+            .pointerInput(Unit) { detectTapGestures { if (foldNow.value > 0.5f) foldTap.value?.invoke() } },
     ) {
         // (the card's face: the whole box, but for the raised block, where it starts under the lyric line: rows.face)
         val face = rows.face.coerceIn(0f, box.h - 1f)

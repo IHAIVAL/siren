@@ -39,7 +39,10 @@ class ClassicTest {
         //    stand DOWN lower (66 → 52dp over the transport), the card that much thinner; the cover has that much more room
         //    and stands up to that much lower in it;
         //  - "전체화면에서 플래토가 앨범 좀 가리지 않나?" → A: the v4 cover ends at the card's top, centred.)
-        val down = if (rest.form == Classic.Form.BLEED && !rest.shortCover) 66f - Classic.BLEED_TIMES_UP else 0f
+        //  (0.0.7 feedback 15, "커버 가로에서 음질표기 좀 너무 붙네": a phone-sized window on its side has its card
+        //  PlateauRows.PHONE_SIDE_ROOM taller, its title, bar and times that much higher, the buttons where the old ones are)
+        val down = if (rest.form == Classic.Form.BLEED && !rest.shortCover) 66f - Classic.BLEED_TIMES_UP
+            else if (rest.form == Classic.Form.PHONE_SIDE) -PlateauRows.PHONE_SIDE_ROOM else 0f
         val oldArt = d["rect:art"]
         // (b42, the user's word 12-06 "와이드 폴드 내부(4:3 에뮬레이팅)인데 커버 왜 꽉 차지..?", a third place: the wide upright
         // window too short for the whole cover over the card. The cover ends at the card's top, whole and centred; the

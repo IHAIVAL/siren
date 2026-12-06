@@ -151,7 +151,11 @@ class PlateauRowsTest {
         assertEquals(184f, r.height, 0f)
         assertTrue(r[Part.PLAY].box.b <= r.height)
         // (old ctrlY − seekY = 46; the bar's drawn line is 3dp under seekY on the wide card, see PlateauRows.WIDE_LINE)
-        assertEquals(46f - PlateauRows.WIDE_LINE, r[Part.PLAY].box.cy - r[Part.BAR].box.cy, 0.01f)
+        // (0.0.7 feedback 15: PHONE_SIDE_ROOM more between them than old, so ⏯'s glyph keeps clear of the times row)
+        assertEquals(46f + PlateauRows.PHONE_SIDE_ROOM - PlateauRows.WIDE_LINE, r[Part.PLAY].box.cy - r[Part.BAR].box.cy, 0.01f)
+        val glyphTop = r[Part.PLAY].box.cy - PlateauRows.PLAY_WIDE_DP / 2f
+        // (the glyph's top 6dp into the times row's box until 0.0.7, 2dp under it now)
+        assertTrue("⏯ ${glyphTop} under the times ${r[Part.ELAPSED].box.b}", glyphTop - r[Part.ELAPSED].box.b >= 1f)
     }
 
     private fun monotonic(v: List<Float>): Boolean {

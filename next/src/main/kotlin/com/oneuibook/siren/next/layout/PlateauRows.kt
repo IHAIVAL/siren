@@ -292,7 +292,9 @@ object PlateauRows {
         bar(seek + WIDE_LINE, l = ci)
         times(seek + 22f, ci, 1f, 1f)
         hidden(Part.DEVICE, Box(w / 2, seek + 12f, w - ci, seek + 32f))
-        val ctrl = seek + (if (v4) 68f else 82f - f.cut - (if (k == Classic.Form.PHONE_SIDE) 6f else 0f))
+        // (0.0.7 feedback 15, "커버 가로에서 음질표기 좀 너무 붙네": on a phone-sized window on its side the transport stood
+        // so high its glyphs met the times and quality row; it stands PHONE_SIDE_ROOM lower, the card as much taller)
+        val ctrl = seek + (if (v4) 68f else 82f - f.cut - (if (k == Classic.Form.PHONE_SIDE) 6f - PHONE_SIDE_ROOM else 0f))
         val sideB = 40f * sc
         val prevB = 54.1f * sc
         val playB = 65.9f * sc
@@ -313,6 +315,8 @@ object PlateauRows {
      * 12dp above seekY (33.1dp tall), the wide card its foot 10dp under seekY.
      */
     const val BLEED_LINE = 14.1f
+    /** The phone-on-its-side card's room between the times row and the transport, over 0.20.0's (0.0.7 feedback 15). */
+    const val PHONE_SIDE_ROOM = 8f
     const val WIDE_LINE = 3f
 
     /** A text part's size from its row's height (the compact and raised forms; the full card names its sizes). */

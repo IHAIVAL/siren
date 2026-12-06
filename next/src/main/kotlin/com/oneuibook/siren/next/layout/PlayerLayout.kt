@@ -504,12 +504,14 @@ object Layout {
             val left = Box(pane.l, pane.t, pane.l + half, pane.b)
             val h = rest(kind, left, win, inSplit = true)
             cover = h.cover
-            card = h.card
+            // (0.0.7 feedback 8, "전체화면 플래토 축소시 새로고침되고 요소 크기 바뀜": one plateau, the full window's card,
+            // that only moves and narrows into the left half; its rows keep their sizes. Until 0.0.7 it crossfaded into the
+            // split pane's card, other sizes and rows, on the way)
+            card = Box(h.card.l, h.card.b - r.card.h, h.card.r, h.card.b)
             strip = h.strip
             melt = h.cover.w * Classic.LAND_BLEED_SHARE * l
             stage = Box(pane.l, pane.t, lerp(pane.r, left.r + h.cover.w * Classic.LAND_BLEED_SHARE, l), pane.b)
             lyricsBox = Box(left.r, lyricsTop, pane.r, pane.b - win.insets.bottom - 20f)
-            formTo = PlateauRows.Form.of(h)
         } else if (r.form == Classic.Form.TWO_COL) {
             // (old stageShare: half and half; on the tablet's full window, old tabletFull, user 12-03 16:35 "앨범 커버가 4"
             // / "두개 띄워서 1:1:1": cover 4 : pane 6 with one pane open, a third each with two. Ally QA 12-06: Next had the
@@ -607,7 +609,9 @@ object Layout {
             chips = chipsTop, chipsAlpha = fadeIn(p.lyrics) * (1f - p.sheet),
             mini = Box(panel.l + PANEL_IN, top + FLOAT, panel.r - PANEL_IN, top + FLOAT + m.mini),
             // (the queue beside the cover: its buttons on ⋮'s row, see queueTop)
-            sheetPanel = Box(panel.l, queueTop(r.more), panel.r, panel.b), queueAlpha = p.sheet, raise = 0f,
+            // (0.0.7 feedback 6, "중침": beside the cover the queue and the song info keep PANEL_IN from the window's middle,
+            // as 0.20.0, their outer side QUEUE_SIDE as the plateau's; until 0.0.7 they came QUEUE_SIDE from the middle)
+            sheetPanel = Box(panel.l + (if (r.form == Classic.Form.TWO_COL && !tablet) PANEL_IN - QUEUE_SIDE else 0f), queueTop(r.more), panel.r, panel.b), queueAlpha = p.sheet, raise = 0f,
             strip = lerp(r.strip, strip, l), stripAlpha = 1f, stripWide = 1f,
             more = r.more, moreAlpha = 1f,
             stage = stage, stageMelt = melt,

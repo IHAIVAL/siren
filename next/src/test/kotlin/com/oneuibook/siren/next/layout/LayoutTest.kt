@@ -367,4 +367,39 @@ class LayoutTest {
         val (s4, de4) = SplitShare.drag(WindowKind.FOLD_SPLIT, 823f, 0.5f, 0f, -50f, 400f)
         assertEquals(0.5f, s4); assertTrue(de4 > 0f)
     }
+
+    /**
+     * 0.0.7 feedback 6 ("이어서 재생 · 곡 정보 … 중침"): beside the cover on two columns the queue's rows and the song
+     * info's cards keep 16dp from the window's middle (the panel 8dp past it, they 8dp inside it), as 0.20.0; they came
+     * 8dp from it, closer than the plateau on the other side.
+     */
+    @Test fun panelsBesideTheCoverKeepFromTheMiddle() {
+        for (win in listOf(WindowSpec(823f, 707f), WindowSpec(933f, 704f))) {
+            val l = Layout.compute(win, Progress(open = 1f, expand = 1f, sheet = 1f))
+            assertEquals("$win", win.w / 2f + Layout.PANEL_IN - Layout.QUEUE_SIDE, l.sheetPanel.l, 0.6f)
+            assertEquals("$win plateau 8dp short of the middle", win.w / 2f - 8f, l.plateau.r, 0.6f)
+        }
+    }
+
+    /**
+     * 0.0.7 feedback 8 ("전체화면 플래토 축소시 새로고침되고 요소 크기 바뀜"): on a wide upright full window the lyrics or the
+     * queue opening move one plateau into the left half: the same card, its rows' sizes kept all the way, no crossfade into
+     * another card.
+     */
+    @Test fun theFullWindowsPlateauOnlyMoves() {
+        for (win in listOf(WindowSpec(707f, 823f, Insets(30f, 20f), 823f, 707f), WindowSpec(704f, 933f, Insets(30f, 20f), 933f, 704f))) {
+            val k0 = Layout.compute(win, Progress(open = 1f, expand = 1f))
+            if (k0.form.kind != Classic.Form.V4) continue
+            val t0 = PlateauRows.of(k0.plateau.w, 0f, 0f, k0.form)
+            for (i in 0..10) for (p in listOf(Progress(open = 1f, expand = 1f, lyrics = i / 10f), Progress(open = 1f, expand = 1f, sheet = i / 10f))) {
+                val l = Layout.compute(win, p)
+                assertEquals("$win $p one form", k0.form, l.formTo)
+                assertEquals("$win $p", k0.form, l.form)
+                val rows = PlateauRows.of(l.plateau.w, 0f, 0f, l.form)
+                assertEquals("$win $p title size", t0[PlateauRows.Part.TITLE].sp, rows[PlateauRows.Part.TITLE].sp, 0.01f)
+                assertEquals("$win $p ⏯", t0[PlateauRows.Part.PLAY].box.h, rows[PlateauRows.Part.PLAY].box.h, 0.01f)
+                assertEquals("$win $p card height", k0.plateau.h, l.plateau.h, 0.6f)
+            }
+        }
+    }
 }

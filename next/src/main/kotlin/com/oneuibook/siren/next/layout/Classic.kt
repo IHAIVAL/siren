@@ -232,7 +232,8 @@ object Classic {
             stripH = SHORT_STRIP_H
             row2Y = bottomY - stripH / 2f
         }
-        if (phoneSide) cardH -= PHONE_SIDE_CARD_CUT
+        // (0.0.7 feedback 15: the card PlateauRows.PHONE_SIDE_ROOM taller for the room over its transport)
+        if (phoneSide) cardH -= PHONE_SIDE_CARD_CUT - PlateauRows.PHONE_SIDE_ROOM
         val half = W / 2f
         // the cover: as tall as the window lets it be in the left half
         val coverH: Float
