@@ -298,6 +298,9 @@ object SelfTest {
         sb.append("output: ").append(kind).append('\n')
         sb.append("from: ").append(s.context.kind).append(", up next ").append(s.upNext.size).append(" songs\n")
         sb.append("in-app player (streaming scope): ").append(app.auth.hasScope("streaming"))
+        // (0.0.7 feedback 3, "곡 넘길때마다 튓튓": the in-app player's last fades as the page timed them)
+        val fades = com.oneuibook.siren.next.spotify.SpotifyWebDevice.fades.toList()
+        sb.append("\nlast fades (in-app player): ").append(if (fades.isEmpty()) "none" else fades.joinToString(", "))
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
     }
 
