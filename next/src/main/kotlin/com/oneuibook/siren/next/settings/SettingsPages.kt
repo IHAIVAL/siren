@@ -83,7 +83,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val title = stringResource(when (page) {
         "account" -> R.string.set_spotify_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; else -> R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -100,6 +100,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "scrobble" -> ScrobbleSettings(m)
                     "about" -> About(m)
                     "selftest" -> SelfTestSettings(m)
+                    "guide" -> SetupGuidePage(m, a)
                     else -> Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -168,6 +169,8 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
             GroupRow(stringResource(R.string.open_dashboard), BIcon.GLOBE, onClick = {
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))) }
             })
+            // (old AccountPage: the step-by-step first-time guide, PORT_PLAN P1)
+            GroupRow(stringResource(R.string.guide_open), BIcon.INFO, onClick = { m.open(Route.Settings("guide")) })
         }
         Caption(stringResource(R.string.setup_steps, SpotifyAuth.REDIRECT, ctx.packageName))
     }
@@ -176,7 +179,7 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
 private fun mask(id: String) = if (id.length <= 8) id else id.take(4) + "…" + id.takeLast(4)
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, done: String, onDone: () -> Unit) {
+internal fun Field(value: String, onChange: (String) -> Unit, done: String, onDone: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {

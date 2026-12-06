@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1 of docs/PORT_PLAN.md: strings from the old app (0.20.0), a few changed for Next -->
+<resources>
+    <string name="guide_open">처음 설정 안내 (단계별)</string>
+    <string name="guide_title">Spotify 처음 설정</string>
+    <string name="guide_intro">Siren은 내가 만든 Spotify 개발자 앱의 키(Client ID)로 내 Spotify 계정에 연결해요. 사람마다 하나씩 만들어야 해요. 같은 키를 여럿이 쓰면 하루 요청 한도를 나눠 쓰게 돼요. 처음 한 번 5분쯤 걸리고, 휴대폰 브라우저로도 할 수 있어요.</string>
+    <string name="guide_step1">1. 개발자 대시보드 열기</string>
+    <string name="guide_step1_note">Siren에서 쓸 Spotify 계정으로 로그인하세요. 처음이면 이메일 인증과 개발자 약관 동의를 하라고 나와요.</string>
+    <string name="guide_step2">2. 앱 만들기</string>
+    <string name="guide_step2_note">Create app을 누르세요.\n• App name, App description: 아무거나 (예: Siren)\n• Redirect URIs: 위 주소를 눌러 복사한 뒤 붙여 넣고 Add (%1$s, 글자 하나도 다르면 안 돼요)\n• Which API/SDKs: Web API와 Web Playback SDK 체크\n• 약관 동의 체크 후 Save</string>
+    <string name="guide_step3">3. Client ID 붙여 넣기</string>
+    <string name="guide_paste">복사한 Client ID 붙여 넣기</string>
+    <string name="guide_type">직접 입력</string>
+    <string name="guide_step3_note">만든 앱의 Settings(Basic Information)에 있는 Client ID를 복사한 뒤 위의 \'붙여 넣기\'를 누르세요. 32자리 영문·숫자예요. Client Secret은 필요 없어요.</string>
+    <string name="guide_step4">4. Spotify 연결</string>
+    <string name="guide_need_id">먼저 Client ID를 넣어 주세요</string>
+    <string name="guide_step4_note">Spotify 로그인 화면에서 동의하면 Siren으로 돌아와요. 앱을 만든 계정과 다른 Spotify 계정으로 로그인하려면, 먼저 대시보드에서 앱의 User Management에 그 계정의 이름과 이메일을 추가하세요. 전곡 재생은 Spotify Premium이 필요해요.</string>
+    <string name="guide_quota">요청 한도에 걸렸을 때</string>
+    <string name="guide_quota_note">Spotify 개발자 앱은 하루에 보낼 수 있는 요청 수가 정해져 있어요. 한도에 걸리면 몇 시간 뒤 풀리고, 그동안 홈·앨범·검색은 저장해 둔 정보로 보여 줘요.</string>
+    <string name="guide_trouble">안 될 때</string>
+    <string name="guide_trouble_note">• INVALID_CLIENT: Invalid redirect URI → 2번의 Redirect URI가 정확히 %1$s 인지 확인\n• INVALID_CLIENT: Invalid client → Client ID를 다시 복사해 붙여 넣기\n• 로그인 뒤 \'등록되지 않은 사용자\'(403) → 4번처럼 User Management에 계정 추가\n• 곡이 30초만 나오거나 재생이 안 됨 → Spotify Premium 계정인지 확인</string>
+    <string name="guide_id_invalid">Client ID 형식이 아니에요. 대시보드에서 32자리 영문·숫자를 복사했는지 확인해 주세요.</string>
+    <string name="guide_id_saved">Client ID를 저장했어요. 이제 \'Spotify 연결\'을 누르세요.</string>
+    <string name="guide_clip_empty">클립보드가 비어 있어요. 대시보드에서 Client ID를 먼저 복사해 주세요.</string>
+    <string name="client_id_relogin">새 Client ID로 Spotify에 다시 로그인해 주세요.</string>
+</resources>

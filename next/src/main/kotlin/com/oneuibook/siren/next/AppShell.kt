@@ -304,9 +304,10 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
     }
     override fun openPlayer() = open()
     // (user b19 item 1: "Spotify 연결" on Home closed the app: with no Client ID yet authorizeUrl threw. As the old
-    // Pages.connect: without one, the account page where it is entered; and a browser that is missing never crashes it)
+    // Pages.connect: without one, the step-by-step setup guide where it is made and entered (old SetupGuidePage, P1);
+    // and a browser that is missing never crashes it)
     override fun login() {
-        if (!app.auth.configured) { app.browse.open(com.oneuibook.siren.next.browse.Route.Settings("account")); return }
+        if (!app.auth.configured) { app.browse.open(com.oneuibook.siren.next.browse.Route.Settings("guide")); return }
         runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.auth.authorizeUrl()))) }
     }
     override fun checkUpdate() = Updater.check { r, _ -> Updater.known = r; r?.let { activity.runOnUiThread { com.oneuibook.siren.next.settings.offer(activity, it) } } }

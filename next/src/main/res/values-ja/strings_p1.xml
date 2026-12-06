@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P1 of docs/PORT_PLAN.md: strings from the old app (0.20.0), a few changed for Next -->
+<resources>
+    <string name="guide_open">初回設定ガイド(手順つき)</string>
+    <string name="guide_title">Spotify 初回設定</string>
+    <string name="guide_intro">Sirenは、自分で作ったSpotify開発者アプリのキー(Client ID)でSpotifyアカウントにつなぎます。一人ひとつ作ってください。同じキーを何人かで使うと、1日のリクエスト上限を分け合うことになります。最初の一度だけ5分ほどかかり、スマホのブラウザでもできます。</string>
+    <string name="guide_step1">1. 開発者ダッシュボードを開く</string>
+    <string name="guide_step1_note">Sirenで使うSpotifyアカウントでログインします。初めてならメール確認と開発者規約への同意を求められます。</string>
+    <string name="guide_step2">2. アプリを作る</string>
+    <string name="guide_step2_note">Create appをタップします。\n• App name、App description: 何でも(例: Siren)\n• Redirect URIs: 上のアドレスをタップしてコピーし、貼り付けてAdd(%1$s、一文字も違わないように)\n• Which API/SDKs: Web APIとWeb Playback SDKにチェック\n• 規約に同意してSave</string>
+    <string name="guide_step3">3. Client IDを貼り付ける</string>
+    <string name="guide_paste">コピーしたClient IDを貼り付け</string>
+    <string name="guide_type">手入力</string>
+    <string name="guide_step3_note">作ったアプリのSettings(Basic Information)にあるClient IDをコピーし、上の「貼り付け」をタップします。英数字32文字です。Client Secretは不要です。</string>
+    <string name="guide_step4">4. Spotifyに接続</string>
+    <string name="guide_need_id">先にClient IDを入れてください</string>
+    <string name="guide_step4_note">Spotifyのログイン画面で同意するとSirenに戻ります。アプリを作ったアカウントと別のSpotifyアカウントでログインするなら、先にダッシュボードのUser Managementにそのアカウントの名前とメールを追加してください。全曲再生にはSpotify Premiumが必要です。</string>
+    <string name="guide_quota">リクエスト上限に達したとき</string>
+    <string name="guide_quota_note">Spotify開発者アプリは1日に送れるリクエスト数が決まっています。上限に達すると数時間後に戻り、その間ホーム・アルバム・検索は保存済みの情報を表示します。</string>
+    <string name="guide_trouble">うまくいかないとき</string>
+    <string name="guide_trouble_note">• INVALID_CLIENT: Invalid redirect URI → 手順2のRedirect URIが正確に %1$s か確認\n• INVALID_CLIENT: Invalid client → Client IDをもう一度コピーして貼り付け\n• ログイン後「登録されていないユーザー」(403) → 手順4のようにUser Managementにアカウントを追加\n• 30秒しか再生されない・再生できない → Spotify Premiumか確認</string>
+    <string name="guide_id_invalid">Client IDの形式ではありません。ダッシュボードの英数字32文字をコピーしたか確認してください。</string>
+    <string name="guide_id_saved">Client IDを保存しました。「Spotifyに接続」をタップしてください。</string>
+    <string name="guide_clip_empty">クリップボードが空です。先にダッシュボードでClient IDをコピーしてください。</string>
+    <string name="client_id_relogin">新しいClient IDでSpotifyにもう一度ログインしてください。</string>
+</resources>
