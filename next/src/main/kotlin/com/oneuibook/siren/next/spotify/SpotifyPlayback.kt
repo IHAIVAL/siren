@@ -73,6 +73,8 @@ class SpotifyPlayback(
         const val STARTING = -5
         /** C3: after a transfer to the new in-app device, the play is sent again this much later (Prism). */
         const val RETRY_AFTER_TRANSFER_MS = 350L
+        /** N1: a command to the in-app device with no state back by then asks `/me/player`. */
+        const val STATE_WAIT_MS = 1500L
         /**
          * `/me/player` while a song plays elsewhere and the app is on screen: just after the shown song should end (the
          * next one is known at once), never more than 90 s apart (b19 review, user "API로 재생 확인이면 소모량"); every
@@ -203,8 +205,32 @@ class SpotifyPlayback(
         merge(snap)
     }
 
+    /** When the in-app device last sent any state (N1). */
+    @Volatile private var sdkAt = Long.MIN_VALUE / 2
+
+    /**
+     * N1 (a): the page reported no state (the SDK does this when playback is no longer on this device, e.g. taken by the
+     * PC's Spotify): `/me/player` once, so the player names where it went. Not in the SDK's documentation: checked on a
+     * phone; (b) and the 90 s check stand in if it never comes.
+     */
+    fun onSdkLost() {
+        if (yielded || !inAppActive) return
+        refresh(force = true)
+    }
+
+    /**
+     * N1 (b): a ⏯ ⏭ ⏮ or seek sent to the in-app device must bring a state back; if none came in 1.5 s, playback may have
+     * left this device without a word: `/me/player` once. (Next asked nothing while the in-app device played, so the
+     * player stayed on "이 휴대폰, 일시정지" and ▶ did nothing.)
+     */
+    private fun expectState() {
+        val at = clock()
+        later(STATE_WAIT_MS) { if (sdkAt <= at && inAppActive && !yielded) refresh(force = true) }
+    }
+
     /** A state from the in-app device. */
     fun onSdkState(s: SdkState) {
+        sdkAt = clock()
         val mine = device.deviceId ?: return
         endFadeIn(s)
         if (!s.paused) soundAt = clock()
@@ -383,6 +409,7 @@ class SpotifyPlayback(
             // (the soft toggle sets the level itself; old SpotifyWeb.togglePlay)
             if (fade > 0) endFadeId = null
             device.togglePlay(was, fade)
+            expectState()
             return
         }
         if (sessionCtl() && (if (was) session.pause() else session.play())) return
@@ -401,6 +428,7 @@ class SpotifyPlayback(
         if (inAppActive) {
             endFadeId = null
             device.switchTrack(st.playback.playing, st.track?.id?.local.orEmpty()) { if (dir > 0) device.next() else device.previous() }
+            expectState()
             return
         }
         if (sessionCtl() && (if (dir > 0) session.next() else session.previous())) {
@@ -416,7 +444,7 @@ class SpotifyPlayback(
 
     fun seek(ms: Long) {
         optimistic { it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = clock())) }
-        if (inAppActive) { device.seek(ms); return }
+        if (inAppActive) { device.seek(ms); expectState(); return }
         if (sessionCtl() && session.seek(ms)) return
         command("PUT", "/me/player/seek?position_ms=$ms")
     }

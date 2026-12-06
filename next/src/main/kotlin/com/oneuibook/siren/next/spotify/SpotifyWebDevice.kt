@@ -38,6 +38,8 @@ object SpotifyWebDevice : InAppDevice {
         fun onReady(deviceId: String) {}
         fun onNotReady(deviceId: String) {}
         fun onState(state: SdkState) {}
+        /** The page reported no state at all (playback left this device; N1). */
+        fun onNoState() {}
         fun onError(kind: String, message: String) {}
     }
 
@@ -393,6 +395,11 @@ object SpotifyWebDevice : InAppDevice {
             }
         }
 
+        @JavascriptInterface fun onNoState(n: String?) {
+            if (!ok(n)) return
+            main.post { listener?.onNoState() }
+        }
+
         @JavascriptInterface fun faded(n: String?, tag: String?, ms: Int, steps: Int) {
             if (!ok(n)) return
             main.post { onFaded(tag, ms, steps) }
@@ -417,7 +424,7 @@ window.onSpotifyWebPlaybackSDKReady = function() {
     player.addListener(n, function(e) { Siren.onError(__N, n, '' + ((e && e.message) || '')); });
   });
   player.addListener('player_state_changed', function(s) {
-    if (!s) return;
+    if (!s) { Siren.onNoState(__N); return; }
     var t = s.track_window && s.track_window.current_track, al = t && t.album;
     Siren.onState(__N, JSON.stringify({
       paused: !!s.paused, position: s.position || 0, duration: s.duration || (t && t.duration_ms) || 0,

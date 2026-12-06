@@ -510,4 +510,38 @@ class SpotifyPlaybackTest {
         assertEquals(2, plays.size)
         assertTrue(plays[1], plays[1].contains("[\"spotify:track:B\"]"))
     }
+
+    /**
+     * N1: the PC's Spotify took playback from the in-app device. Next asked `/me/player` never while the in-app device was
+     * active, so the player stayed on "이 휴대폰" and ⏯ did nothing. Now (a) the page's empty state, (b) a command with no
+     * state back in 1.5 s, each ask once, and the player names the PC.
+     */
+    @Test fun connectN1PlaybackTakenAwayIsNoticed() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 10_000))
+        assertEquals(OutputDevice.THIS_PHONE, store.value.output)
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PC", "Desk PC")) }
+        sent.clear()
+        // (b) ⏯ goes to the page, nothing comes back
+        pb.toggle()
+        assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player") })
+        runTimers(clock + SpotifyPlayback.STATE_WAIT_MS)
+        assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
+        assertEquals("Desk PC", store.value.output.name)
+        // back on this phone: a command that does bring a state back asks nothing
+        pb.applyApi(org.json.JSONObject(player("T1", "PHONE", "Siren Next")), clock + 1)
+        assertTrue(pb.inAppActive)
+        sent.clear()
+        clock += 5000
+        pb.seek(20_000)
+        clock += 100
+        pb.onSdkState(sdk("T1", 20_000))
+        runTimers(clock + SpotifyPlayback.STATE_WAIT_MS)
+        assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player") })
+        // (a) the page's empty state
+        clock += 5000
+        pb.onSdkLost()
+        assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
+        assertEquals("Desk PC", store.value.output.name)
+    }
 }

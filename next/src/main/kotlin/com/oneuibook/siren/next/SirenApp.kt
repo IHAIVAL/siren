@@ -159,6 +159,7 @@ class SirenApp : Application() {
                 // (a shared playlist's Spotify song: its end is read here, old UnifiedPlaylist.onSpotifyWebState)
                 main.post { if (::mixed.isInitialized) mixed.onSpotifyState(state.trackId, state.paused, state.positionMs, state.durationMs) { it() } }
             }
+            override fun onNoState() = spotify.onSdkLost()
             override fun onError(kind: String, message: String) = say(getString(R.string.play_device_error, message.ifBlank { kind }))
         }
         // a play the user asked for that went nowhere says why on screen (b25 failed silently)
