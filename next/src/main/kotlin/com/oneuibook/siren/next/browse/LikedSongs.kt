@@ -88,24 +88,60 @@ class LikedSongs(
                 val t = now()
                 part.forEach { known[it] = t }
                 asked.removeAll(part.toSet())
-                _ids.value = _ids.value - no + yes
+                _ids.value = withWaiting(_ids.value - no + yes, part)
             }
             save()
         }
     }
 
-    /** Like or unlike: shown at once, sent after; put back if Spotify refuses. */
+    /**
+     * The ♡'s likes kept while Spotify asks the app to wait (old Player.queueLike, PORT_PLAN 3.1); the app sets it.
+     * Without one a refusal by the wait puts the like back, as any other refusal does.
+     */
+    var waiting: com.oneuibook.siren.next.spotify.LikeQueue? = null
+
+    /** One like or unlike to Spotify: the 2026 library endpoint, the older saved-tracks one if that is refused (not a wait). */
+    fun send(trackId: String, like: Boolean) {
+        val m = if (like) "PUT" else "DELETE"
+        try { spotify.change(m, "/me/library?uris=" + SpotifyBrowse.enc("spotify:track:$trackId")) }
+        catch (e: com.oneuibook.siren.next.spotify.ApiError) {
+            if (e.code == 429) throw e
+            spotify.change(m, "/me/tracks?ids=$trackId")
+        }
+    }
+
+    /**
+     * Like or unlike: shown at once, sent after; put back if Spotify refuses. While Spotify asks the app to wait (or a
+     * like of this song still waits) it is kept in [waiting] and stays shown (old toggleLike: "it stays, is kept, and goes
+     * to Spotify once the limit lifts").
+     */
     fun set(trackId: String, like: Boolean, done: (Boolean) -> Unit = {}) {
         val was = isLiked(trackId)
         _ids.value = if (like) _ids.value + trackId else _ids.value - trackId
-        io.execute {
-            val uri = SpotifyBrowse.enc("spotify:track:$trackId")
-            val ok = runCatching { spotify.change(if (like) "PUT" else "DELETE", "/me/library?uris=$uri") }
-                .recoverCatching { spotify.change(if (like) "PUT" else "DELETE", "/me/tracks?ids=$trackId") }.isSuccess
-            if (!ok) _ids.value = if (was) _ids.value + trackId else _ids.value - trackId
-            else known[trackId] = now()
-            save()
-            done(ok)
+        val q = waiting
+        if (q != null && (q.limited() || q.pending(trackId) != null)) {
+            known[trackId] = now()
+            io.execute { save() }
+            q.add(trackId, like, say = q.limited())
+            done(true)
+            return
         }
+        io.execute {
+            val r = runCatching { send(trackId, like) }
+            val limited = (r.exceptionOrNull() as? com.oneuibook.siren.next.spotify.ApiError)?.code == 429
+            if (r.isSuccess || (limited && q != null)) known[trackId] = now()
+            else _ids.value = if (was) _ids.value + trackId else _ids.value - trackId
+            save()
+            if (limited && q != null) q.add(trackId, like, say = true)
+            done(r.isSuccess || (limited && q != null))
+        }
+    }
+
+    /** A like still waiting counts as done (old checkLiked: pendingLike first). */
+    private fun withWaiting(s: Set<String>, ids: Collection<String>): Set<String> {
+        val q = waiting ?: return s
+        var out = s
+        for (id in ids) q.pending(id)?.let { out = if (it) out + id else out - id }
+        return out
     }
 }
