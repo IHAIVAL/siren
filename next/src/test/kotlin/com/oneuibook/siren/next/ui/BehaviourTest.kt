@@ -1529,6 +1529,10 @@ abstract class BehaviourRig {
             run {
                 val keep = app.store.value
                 val t2 = Track(TrackId("spotify:t2"), "밤양갱", "비비", artUrl = "https://i.scdn.co/image/t2")
+                // (G8 put the song back: the queue is asked for again on a worker thread and its (empty) answer replaced
+                // the list set here a moment later or not, so ⏭ found no song beside and asked at once now and then.
+                // Let that and G8's cover hold (CoverMoves.HOLD_MS, 3 s) end first, then set the list.)
+                settle(3200)
                 app.store.update { it.copy(upNext = listOf(t2)) }
                 settle(300)
                 val pl = lay().plateau
@@ -1544,7 +1548,7 @@ abstract class BehaviourRig {
                 settle(600)
                 // (asked once; the fixture's speaker makes the request go out a second time with its id)
                 val asked = f.sent.count { it.startsWith("POST /me/player/next") }
-                check("G9", "⏭ 버튼: 커버가 밀려 나간 뒤(200ms) 다음 곡 요청", !early && asked >= 1, "early=$early asked=$asked next=$nx " + f.sent.joinToString().take(120))
+                check("G9", "⏭ 버튼: 커버가 밀려 나간 뒤(200ms) 다음 곡 요청", !early && asked >= 1, "early=$early asked=$asked next=$nx up=${app.store.value.upNext.map { it.id.value }} " + f.sent.joinToString().take(120))
                 settle(3600)
                 app.store.update { keep }
                 settle(600)
