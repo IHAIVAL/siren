@@ -29,9 +29,9 @@ class LyricsStore(
     private val find: (LyricsQuery, String) -> Lyrics?,
     /** The lyrics the user linked to a song by hand ([LyricsLink]), before the cache and the lookup; null: none linked. */
     private val pinned: (TrackId) -> LyricsFor? = { null },
-    private val now: () -> Long = System::currentTimeMillis,
     /** A song's remembered "nothing there" answers are forgotten ([searchAgain]). */
     private val forget: (String) -> Unit = {},
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val known = MutableStateFlow<Map<TrackId, LyricsFor>>(emptyMap())
     val lyrics: StateFlow<Map<TrackId, LyricsFor>> = known
