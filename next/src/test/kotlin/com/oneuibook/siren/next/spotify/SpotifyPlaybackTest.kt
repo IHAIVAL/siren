@@ -482,4 +482,32 @@ class SpotifyPlaybackTest {
         runTimers(clock + SpotifyPlayback.READY_WAIT_MS + 500)
         assertEquals("still nothing: said", 0, problems.last().code)
     }
+
+    /**
+     * C4 (Prism commandPlay): a 404 for the in-app device is tried again 250 ms later before any recovery (Next went
+     * straight to the device list); a refused track list falls back to the song tapped; the user's repeat is sent again
+     * 250 ms after the play (Spotify drops it on a new play).
+     */
+    @Test fun connectC4PlayRetryOrder() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        prefs.edit().putString("repeat", "context").apply()
+        var n = 0
+        routes["PUT /me/player/play"] = { if (n++ == 0) HttpResponse(404, notFound) else HttpResponse(204, "") }
+        pb.playUris(listOf("spotify:track:A", "spotify:track:B"), 1)
+        assertEquals(1, sent.count { it.startsWith("PUT /me/player/play?device_id=PHONE") })
+        runTimers(clock + 250)
+        assertEquals(2, sent.count { it.startsWith("PUT /me/player/play?device_id=PHONE") })
+        assertTrue("no device list asked: $sent", sent.none { it.startsWith("GET /me/player/devices") })
+        assertTrue(sent.none { it.startsWith("PUT /me/player/repeat") })
+        runTimers(clock + 250)
+        assertTrue(sent.toString(), sent.last().startsWith("PUT /me/player/repeat?state=context&device_id=PHONE"))
+
+        // a refused list (400): the tapped song alone
+        sent.clear(); n = 0
+        routes["PUT /me/player/play"] = { if (n++ == 0) HttpResponse(400, "{}") else HttpResponse(204, "") }
+        pb.playUris(listOf("spotify:track:A", "spotify:track:B"), 1)
+        val plays = sent.filter { it.startsWith("PUT /me/player/play") }
+        assertEquals(2, plays.size)
+        assertTrue(plays[1], plays[1].contains("[\"spotify:track:B\"]"))
+    }
 }

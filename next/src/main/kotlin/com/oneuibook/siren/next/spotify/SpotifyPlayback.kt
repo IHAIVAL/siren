@@ -446,10 +446,11 @@ class SpotifyPlayback(
         if (offsetUri != null && (offsetUri.startsWith("spotify:track:") || offsetUri.startsWith("spotify:episode:")))
             b.put("offset", JSONObject().put("uri", offsetUri))
         val fb = fallbackUris.takeIf { it.isNotEmpty() }?.let { uriBody(it, fallbackIndex) }
-        startPlay(b.toString(), fb)
+        val one = (offsetUri ?: fallbackUris.getOrNull(fallbackIndex))?.takeIf { it.startsWith("spotify:track:") || it.startsWith("spotify:episode:") }
+        startPlay(b.toString(), fb, one?.let { uriBody(listOf(it), 0) })
     }
 
-    fun playUris(uris: List<String>, index: Int) = startPlay(uriBody(uris, index), uriBody(listOfNotNull(uris.getOrNull(index)), 0))
+    fun playUris(uris: List<String>, index: Int) = startPlay(uriBody(uris, index), null, uriBody(listOfNotNull(uris.getOrNull(index)), 0))
 
     private fun uriBody(uris: List<String>, index: Int) = JSONObject().put("uris", JSONArray(uris))
         .put("offset", JSONObject().put("position", index.coerceIn(0, (uris.size - 1).coerceAtLeast(0)))).toString()
@@ -460,7 +461,7 @@ class SpotifyPlayback(
      * (user "재생은 시바 아직도 안되네"): the play went to the device Spotify last reported (often the Spotify app, no longer
      * running), Spotify said yes, nothing sounded, and the next answer put the play button back with no word why.
      */
-    private fun startPlay(body: String, fallback: String?) {
+    private fun startPlay(body: String, fallback: String?, single: String?) {
         yielded = false
         lastUserSkip = clock()
         val seq = ++playSeq
@@ -468,26 +469,7 @@ class SpotifyPlayback(
         val st = store.value
         val wasHere = inAppActive && st.playback.playing
         optimistic { it.copy(playback = it.playback.copy(playing = true, positionMs = 0, reportedAtMs = clock())) }
-        val send = { id: String? ->
-            io {
-                val path = if (id == null) "/me/player/play" else withDevice("/me/player/play", id)
-                val ok = try {
-                    api.call("PUT", path, body); true
-                } catch (e: ApiError) {
-                    when {
-                        e.code == 404 -> {
-                            recoverNoDevice("PUT", "/me/player/play", body) { p -> if (p != null) failedPlay(p) else checkSound(seq, clock()) }
-                            false
-                        }
-                        fallback != null && e.code != 401 && e.code != 429 -> runCatching { api.call("PUT", path, fallback) }
-                            .onFailure { f -> failedPlay(Problem((f as? ApiError)?.code ?: e.code, (f as? ApiError)?.reason ?: e.reason)) }.isSuccess
-                        else -> { failedPlay(Problem(e.code, e.reason)); false }
-                    }
-                }
-                catch (e: Exception) { failedPlay(Problem(-1, e.javaClass.simpleName)); false }
-                if (ok && id != null && id == device.deviceId) checkSound(seq, clock())
-            }
-        }
+        val send = { id: String? -> commandPlay(seq, id, body, fallback, single, fastRetry = true, allowSingle = true) }
         whenReady {
             if (seq != playSeq) return@whenReady
             val here = device.deviceId?.takeIf { device.ready }
@@ -495,7 +477,7 @@ class SpotifyPlayback(
             // device then, which would sound on whatever Spotify has active. Only a phone that cannot have the in-app
             // player at all, or whose player failed for good, still sends it that way: Spotify's answer then says why.)
             if (here == null && device.running && !device.failed) {
-                recoverNoDevice("PUT", "/me/player/play", body, restart = true) { p -> if (p != null) failedPlay(p) else checkSound(seq, clock()) }
+                recoverNoDevice("PUT", "/me/player/play", body, restart = true) { p -> if (p != null) failedPlay(p) else played(seq, device.deviceId) }
                 return@whenReady
             }
             if (here == null) { send(null); return@whenReady }
@@ -503,6 +485,43 @@ class SpotifyPlayback(
             endFadeId = null
             device.switchTrack(wasHere, st.track?.id?.local.orEmpty()) { send(here) }
         }
+    }
+
+    /**
+     * C4, Prism Player.commandPlay's order (MIT, 259c566a): a 404 for the in-app device is tried once more 250 ms later
+     * (it is often just registering); then the [fallback] track list; then the no-device recovery. Another refusal of the
+     * context goes to the [fallback] list, a refused list to the [single] song tapped; no Premium, a lost sign-in and the
+     * request limit are said at once. Taken: the user's repeat sent again 250 ms later (Spotify drops it on a new play).
+     */
+    private fun commandPlay(seq: Int, id: String?, body: String, fallback: String?, single: String?, fastRetry: Boolean, allowSingle: Boolean): Unit = io {
+        if (seq != playSeq) return@io
+        val path = if (id == null) "/me/player/play" else withDevice("/me/player/play", id)
+        com.oneuibook.siren.next.ci.Ci.note("play $path")
+        val here = device.deviceId?.takeIf { device.ready }
+        try {
+            api.call("PUT", path, body)
+            played(seq, id)
+        } catch (e: ApiError) {
+            if (seq != playSeq) return@io
+            val premium = e.code == 403 && (e.reason.contains("PREMIUM", true) || e.message.orEmpty().contains("premium", true))
+            when {
+                e.code == 404 && fastRetry && id != null && device.ready ->
+                    later(250) { commandPlay(seq, id, body, fallback, single, fastRetry = false, allowSingle = allowSingle) }
+                e.code == 404 && fallback != null -> commandPlay(seq, here, fallback, null, single, false, allowSingle)
+                e.code == 404 -> recoverNoDevice("PUT", "/me/player/play", body) { p -> if (p != null) failedPlay(p) else played(seq, device.deviceId) }
+                e.code == 401 || e.code == 429 || premium -> failedPlay(Problem(e.code, e.reason))
+                fallback != null -> commandPlay(seq, here, fallback, null, single, false, allowSingle)
+                allowSingle && single != null && single != body -> commandPlay(seq, here, single, null, null, false, false)
+                else -> failedPlay(Problem(e.code, e.reason))
+            }
+        } catch (e: Exception) { failedPlay(Problem(-1, e.javaClass.simpleName)) }
+    }
+
+    /** Spotify took play [seq] on [id]. */
+    private fun played(seq: Int, id: String?) {
+        if (seq != playSeq) return
+        if (id != null && id == device.deviceId) checkSound(seq, clock())
+        if (wantedRepeat != RepeatMode.OFF) later(250) { if (seq == playSeq && !yielded) sendRepeat(wantedRepeat, user = false) }
     }
 
     /** Spotify took a play for the in-app device: it must say it plays within [SOUND_WAIT_MS], else the user is told. */
