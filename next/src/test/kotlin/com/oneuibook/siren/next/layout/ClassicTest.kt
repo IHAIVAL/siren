@@ -23,7 +23,7 @@ class ClassicTest {
         m
     }
 
-    private fun check(shot: String, w: Float, h: Float, density: Float, side: Boolean = false, form: Classic.Form, preview: Boolean = true, screen: Pair<Float, Float>? = null) {
+    private fun check(shot: String, w: Float, h: Float, density: Float, side: Boolean = false, form: Classic.Form, preview: Boolean = true, screen: Pair<Float, Float>? = null, fit: Boolean = false) {
         val d = ref.getValue(shot)
         val pane = d.getValue("rect:rect")
         val win = screen?.let { R(0f, 0f, it.first, it.second) } ?: R(0f, 0f, pane.r, pane.b)
@@ -41,7 +41,15 @@ class ClassicTest {
         //  - "전체화면에서 플래토가 앨범 좀 가리지 않나?" → A: the v4 cover ends at the card's top, centred.)
         val down = if (rest.form == Classic.Form.BLEED && !rest.shortCover) 66f - Classic.BLEED_TIMES_UP else 0f
         val oldArt = d["rect:art"]
-        if (down > 0f && oldArt != null) {
+        // (b42, the user's word 12-06 "와이드 폴드 내부(4:3 에뮬레이팅)인데 커버 왜 꽉 차지..?", a third place: the wide upright
+        // window too short for the whole cover over the card. The cover ends at the card's top, whole and centred; the
+        // card, the strip and the lines are the cover's width, where the old ones are otherwise.)
+        val fitTo: R? = if (fit) d.getValue("view:infoCard").let { c -> val size = c.t + down - pane.t; val mid = (pane.l + pane.r) / 2f
+            R(mid - size / 2f, pane.t, mid + size / 2f, pane.t + size) } else null
+        if (fitTo != null) {
+            near("cover", rest.cover, fitTo)
+            assertEquals("$shot cover whole, inside the window", true, rest.cover.w < pane.r - pane.l - 40f && abs(rest.cover.w - rest.cover.h) < 0.01f)
+        } else if (down > 0f && oldArt != null) {
             val c = rest.cover
             assertEquals("$shot cover: Next $c vs old $oldArt, at most $down lower", true, abs(c.l + pane.l - oldArt.l) <= 1.2f && abs(c.w - (oldArt.r - oldArt.l)) <= 1.2f &&
                 abs(c.h - (oldArt.b - oldArt.t)) <= 1.2f && c.t + pane.t >= oldArt.t - 1.2f && c.t + pane.t <= oldArt.t + down + 1.2f)
@@ -55,12 +63,14 @@ class ClassicTest {
         // the user's 5:5 rule, b30 "가로에서도 5대5 안지켜짐", replaces the old left edge there)
         val oldCard = d["view:infoCard"]
         near("plateau", rest.card, if (form == Classic.Form.TWO_COL && oldCard != null)
-            oldCard.copy(l = pane.l + (pane.r - pane.l) / 2f) else oldCard?.copy(t = oldCard.t + down))
+            oldCard.copy(l = pane.l + (pane.r - pane.l) / 2f) else oldCard?.copy(t = oldCard.t + down)?.let { if (fitTo != null) it.copy(l = fitTo.l, r = fitTo.r) else it })
         val oldStrip = d["view:wideStrip"] ?: d["view:actionPill"]?.let { R(pane.l + Classic.PLATEAU_FLOAT, it.t, pane.r - Classic.PLATEAU_FLOAT, it.t + rest.strip.h) }
-        near("strip", rest.strip, if (form == Classic.Form.TWO_COL && oldStrip != null) oldStrip.copy(l = pane.l + (pane.r - pane.l) / 2f) else oldStrip)
+        near("strip", rest.strip, if (form == Classic.Form.TWO_COL && oldStrip != null) oldStrip.copy(l = pane.l + (pane.r - pane.l) / 2f)
+            else if (fitTo != null) oldStrip?.copy(l = fitTo.l, r = fitTo.r) else oldStrip)
         near("more", rest.more.let { Box(it.l + pane.l, it.t, it.r + pane.l, it.b).offset(-pane.l, 0f) }, d["view:more"]?.let { R(it.l, it.t, it.r, it.b) })
         if (preview) near("preview", rest.preview, d["rect:nowLineRect"]?.let { r ->
-            if (form == Classic.Form.TWO_COL) r.copy(l = pane.l + (pane.r - pane.l) / 2f + 24f) else r.copy(t = r.t + down, b = r.b + down) })
+            if (form == Classic.Form.TWO_COL) r.copy(l = pane.l + (pane.r - pane.l) / 2f + 24f)
+            else r.copy(t = r.t + down, b = r.b + down).let { if (fitTo != null) it.copy(l = fitTo.l + 16f, r = fitTo.r - 16f) else it } })
         // the card's rows (PlateauRows.classic), in the old card's coordinates (the card's top DOWN lower, see above: the
         // title, the bar and the times with it, the buttons where the old ones are)
         val card = d.getValue("view:infoCard").let { it.copy(t = it.t + down) }
@@ -103,7 +113,7 @@ class ClassicTest {
     @Test fun foldUltraInnerSide() = check("ref_fold_ultra_inner_side_player", 822.9f, 706.7f, 2.625f, form = Classic.Form.TWO_COL)
     @Test fun wideFoldCover() = check("ref_wide_fold_cover_player", 474.7f, 750.9f, 2.625f, form = Classic.Form.BLEED)
     @Test fun wideFoldCoverSide() = check("ref_wide_fold_cover_side_player", 750.9f, 474.7f, 2.625f, form = Classic.Form.PHONE_SIDE)
-    @Test fun wideFoldInner() = check("ref_wide_fold_inner_player", 704f, 933f, 2.625f, form = Classic.Form.BLEED)
+    @Test fun wideFoldInner() = check("ref_wide_fold_inner_player", 704f, 933f, 2.625f, form = Classic.Form.BLEED, fit = true)
     @Test fun wideFoldInnerSplit() = check("ref_wide_fold_inner_side_player", 557.4f, 704f, 2.625f, side = true, form = Classic.Form.BLEED_SIDE, preview = false, screen = 933f to 704f)
     @Test fun wideFoldInnerSideFull() = check("ref_wide_fold_inner_side_full", 933f, 704f, 2.625f, form = Classic.Form.TWO_COL)
     @Test fun tablet() = check("ref_tablet_player", 876f, 1400f, 2f, form = Classic.Form.BLEED)

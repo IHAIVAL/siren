@@ -46,6 +46,30 @@ class ArtTest {
         assertEquals("no cover at all: at once", noArt, ShownTrack.pick(noArt, shown, emptyMap(), 3000, 3000).track)
     }
 
+    /**
+     * b42 (cold start: the player black until cover and mirror were both made): with nothing shown yet the cover's
+     * picture shows as soon as it is read; over another song the new one still waits for all of its art (user 12-03,
+     * "피스밀 로딩 없이"), and a song never goes back from its whole art to the cover alone.
+     */
+    @Test fun theCoverComesFirstOnlyWhenNothingIsShown() {
+        val a = t("a"); val b = t("b")
+        val bmp = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        val coverA = Art(bmp, Palette.DEFAULT, null, whole = false); val wholeA = Art(bmp, Palette.DEFAULT)
+        val coverB = Art(bmp, Palette.DEFAULT, null, whole = false); val wholeB = Art(bmp, Palette.DEFAULT)
+        var shown = ShownTrack.pick(a, ShownTrack.Shown(null, null), mapOf(a.id to coverA), 0, 0)
+        assertEquals("nothing shown: the cover at once", coverA, shown.art)
+        shown = ShownTrack.pick(a, shown, mapOf(a.id to wholeA), 0, 400)
+        assertEquals("then its mirror", wholeA, shown.art)
+        shown = ShownTrack.pick(a, shown, mapOf(a.id to coverA), 0, 500)
+        assertEquals("never back to the cover alone", wholeA, shown.art)
+        shown = ShownTrack.pick(b, shown, mapOf(a.id to wholeA, b.id to coverB), since = 1000, now = 1200)
+        assertEquals("over another song the new one waits for all of it", a, shown.track)
+        val late = ShownTrack.pick(b, shown, mapOf(a.id to wholeA, b.id to coverB), 1000, 1000 + ShownTrack.WAIT_MS)
+        assertEquals("too long: with what there is", b, late.track); assertEquals(coverB, late.art)
+        shown = ShownTrack.pick(b, shown, mapOf(a.id to wholeA, b.id to wholeB), 1000, 1300)
+        assertEquals(b, shown.track); assertEquals(wholeB, shown.art)
+    }
+
     @Test fun artIsMadeForThisSongAndTheNextTwo() {
         val asked = mutableListOf<String>()
         val direct = object : AbstractExecutorService() {

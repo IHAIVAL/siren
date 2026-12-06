@@ -90,8 +90,9 @@ fun rememberWash(cols: List<Int>, dark: Boolean): List<Color> {
     return target.mapIndexed { i, c -> animateColorAsState(c, tween(AlbumWash.FADE_MS, easing = ease), label = "wash$i").value }
 }
 
-fun Modifier.albumWash(cols: List<Color>?, dark: Boolean): Modifier = if (cols == null || cols.all { it.alpha == 0f }) this else drawBehind {
-    val w = size.width; val h = size.height
+fun Modifier.albumWash(cols: List<Color>?, dark: Boolean, width: (Float) -> Float = { it }): Modifier = if (cols == null || cols.all { it.alpha == 0f }) this else drawBehind {
+    // ([width]: the page's width the glows are laid out for, px, of its own; the split's opening narrows it on the way)
+    val w = width(size.width); val h = size.height
     val first = cols.firstOrNull { it.alpha > 0f } ?: return@drawBehind
     drawRect(first.copy(alpha = (if (dark) AlbumWash.BASE_DARK else AlbumWash.BASE_LIGHT) * first.alpha))
     val diag = hypot(w, h)

@@ -258,7 +258,9 @@ class LayoutTest {
         assertEquals(1f, o.plateauCompact)
         // (old drawSing0: the buttons' foot 10dp over the small plateau, their box's 2dp under its foot; diff item 26)
         assertTrue("chips 8dp above the compact plateau", near(o.chips.b, o.plateau.t - 8f))
-        assertTrue("lyrics end above the chips", o.lyrics.b <= o.chips.t + 0.01f)
+        // (b42, user "가사 aa버튼 있는 열까지?": the lines show down to the buttons' own foot, the buttons floating over
+        // them; they had ended above the buttons' row)
+        assertTrue("lyrics reach the chips' foot ${o.lyrics} ${o.chips}", near(o.lyrics.b, o.chips.b))
     }
 
     @Test fun sheetRaisesTheBlockToTheTop() {
@@ -317,9 +319,9 @@ class LayoutTest {
         for ((name, win) in devices) for (l in listOf(0f, 1f)) for (e in listOf(0f, 1f)) {
             if (e > 0f && !WindowKind.of(win).split) continue
             val o = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = l))
-            // 와이드 폴드 inner upright: "앨범 최대로 보여줘" (user 12-02 11:07) keeps the cover edge to edge under the plateau;
+            // (와이드 폴드 inner upright: the cover was edge to edge under the plateau, "앨범 최대로 보여줘" 12-02; since the
+            // user's word 12-06, b42, it ends at the plateau's top like the others)
             // the old one-column wide layout (v4, user's screenshot 12-05 "이 모양 유지") lays the card over the cover's foot
-            if (name == "와이드 폴드 inner" && l == 0f) continue
             if (o.form.kind == Classic.Form.V4 && l == 0f) continue
             // (old two-column lyrics: on a phone on its side the card folds to one row over the cover's foot; wide, the card
             // under the cover runs over its foot when the window is short, ref_wide_fold_inner_side_full_lyrics)

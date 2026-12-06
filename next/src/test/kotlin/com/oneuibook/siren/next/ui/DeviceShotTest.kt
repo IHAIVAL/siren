@@ -104,7 +104,7 @@ class DeviceShotTest {
             val m = PlayerMotion(CoroutineScope(Dispatchers.Unconfined), open = true)
             runBlocking { m.lyrics.snapTo(st.lyrics); m.sheet.snapTo(st.sheet); m.expand.snapTo(st.expand) }
             act.setContent {
-                PlayerScreen(app, WindowSpec(w, h, Insets(top = 24f, bottom = if (w > h) 0f else 24f)), m, object : PlayerHost { override fun output() {} }, NoActions) { mod ->
+                PlayerScreen(app, WindowSpec(w, h, Insets(top = 24f, bottom = if (w > h) 0f else 24f)), m, object : PlayerHost { override fun output() {} }, NoActions) { mod, _ ->
                     Box(mod.background(Color(0xFF181818)))
                 }
             }

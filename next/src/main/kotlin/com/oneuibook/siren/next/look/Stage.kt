@@ -309,6 +309,10 @@ class Stage(private val changed: () -> Unit) {
     private val coverP = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val coverM = Matrix()
 
+    /** The cover's corners, px (the lyrics page's small cover is rounded, b42 "좌상단 커버 썸네일 모서리 라운딩"); 0: square. */
+    var coverRadius = 0f
+    private val coverClip = android.graphics.Path()
+
     fun drawCover(c: Canvas, cover: Bitmap, r: RectF, a: Float) {
         if (r.width() < 1f || r.height() < 1f) return
         val s = max(r.width() / cover.width, r.height() / cover.height)
@@ -316,7 +320,8 @@ class Stage(private val changed: () -> Unit) {
         coverM.postTranslate(r.left + (r.width() - cover.width * s) / 2f, r.top + (r.height() - cover.height * s) / 2f)
         coverP.alpha = (255 * Ui.clamp(a, 0f, 1f)).roundToInt()
         val sv = c.save()
-        c.clipRect(r)
+        if (coverRadius > 0.5f) { coverClip.rewind(); coverClip.addRoundRect(r, coverRadius, coverRadius, android.graphics.Path.Direction.CW); c.clipPath(coverClip) }
+        else c.clipRect(r)
         c.drawBitmap(cover, coverM, coverP)
         c.restoreToCount(sv)
     }

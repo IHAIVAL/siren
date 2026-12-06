@@ -99,7 +99,10 @@ class PlateauRowsTest {
         // (old layoutMini, under the status bar: the pill ends at 50dp, the row's middle at 82, the bar's line 38 under
         // it, the times 14 under the line, the sheet's head at 156; Ally QA 12-06 found the block 8.5dp too low)
         val top = PlateauRows.MINI_TOP
-        assertEquals(50f, top + r[Part.LYRIC].box.b, 0.01f)
+        // (b42, user "가사랑 플래토 너무 붙어있음. 가사 배경 삭제": the line, with no capsule of its own, ends 12dp over the
+        // card's background, which starts at 53dp; 0.20.0 has its capsule end 3dp over it, at 50)
+        assertEquals(53f - PlateauRows.MINI_LINE_GAP, top + r[Part.LYRIC].box.b, 0.01f)
+        assertEquals(12f, PlateauRows.MINI_LINE_GAP, 0f)
         assertEquals(82f, top + r[Part.PLAY].box.cy, 0.01f)
         assertEquals(120f, top + r[Part.BAR].box.cy, 0.01f)
         assertEquals(134f, top + r[Part.ELAPSED].box.cy, 0.01f)
@@ -156,24 +159,28 @@ class PlateauRowsTest {
         return d.all { it > 0 } || d.all { it < 0 }
     }
     /**
-     * 0.20.0's card under the cover on two columns (ref_layout.tsv fold_ultra_inner_side_lyrics, card 28.6 … 403.4): the
-     * title and the times 11.8dp in, ＋ ending 8dp from the right, the transport's steps from that inset; in the right
-     * column (fold_ultra_inner_side_player, card 432 … 806.9) 24dp and 20.
+     * One card on two columns (b42, user "플래토 좌우 사이즈가 다른데...? 이동하면서 내부 요소 정렬도 바뀜"): under the cover
+     * with the lyrics beside it, it is the right column's card, the same width and the same rows, 8dp inside its half.
+     * (0.20.0, ref_layout.tsv fold_ultra_inner_side_lyrics: 28.6 … 403.4 under the cover, 20dp narrower than Next's right
+     * one, the title and the times 11.8dp in for the right's 24.)
      */
-    @Test fun theCardUnderItsCoverIsTwelveInside() {
-        val w = 374.8f
-        val rest = PlateauRows.of(w, 0f, 0f, PlateauRows.Form(Classic.Form.TWO_COL, 229.7f))
-        val under = PlateauRows.of(w, 0f, 0f, PlateauRows.Form(Classic.Form.TWO_COL, 229.7f, under = true))
-        fun near(a: Float, b: Float) = abs(a - b) <= 0.5f
-        assertTrue("rest ${rest[Part.TITLE].box} ${rest[Part.ELAPSED].box}", near(rest[Part.TITLE].box.l, 24f) && near(rest[Part.ELAPSED].box.l, 24f))
-        assertTrue("rest prev ${rest[Part.PREV].box}", near(rest[Part.PREV].box.cx, 551.25f - 432f))
-        assertTrue("under ${under[Part.TITLE].box} ${under[Part.ELAPSED].box} ${under[Part.REMAIN].box}",
-            near(under[Part.TITLE].box.l, 11.8f) && near(under[Part.ELAPSED].box.l, 11.8f) && near(under[Part.REMAIN].box.r, 390.9f - 28.6f))
-        assertTrue("under prev ${under[Part.PREV].box} shuffle ${under[Part.SHUFFLE].box}",
-            near(under[Part.PREV].box.cx, 141.75f - 28.6f) && near(under[Part.SHUFFLE].box.cx, 68f - 28.6f))
-        // (the same rows top to bottom)
-        assertEquals(rest[Part.TITLE].box.t, under[Part.TITLE].box.t, 0.01f)
-        assertEquals(rest[Part.PLAY].box.cy, under[Part.PLAY].box.cy, 0.01f)
+    @Test fun theCardUnderItsCoverIsTheRightColumnsCard() {
+        for (win in listOf(WindowSpec(822.9f, 706.7f), WindowSpec(933f, 704f))) {
+            val rest = Layout.compute(win, Progress(open = 1f, expand = 1f))
+            val open = Layout.compute(win, Progress(open = 1f, expand = 1f, lyrics = 1f))
+            assertEquals("width $win", rest.plateau.w, open.plateau.w, 0.01f)
+            assertEquals("8dp inside the left half $win", 8f, open.plateau.l, 0.01f)
+            assertEquals("and 8dp short of the middle $win", win.w / 2f - 8f, open.plateau.r, 0.01f)
+            val a = PlateauRows.of(rest.plateau.w, 0f, 0f, rest.form)
+            val b = PlateauRows.of(open.plateau.w, 0f, 0f, open.form)
+            fun same(what: String, x: Box, y: Box) = assertTrue("$what $win: $x vs $y", abs(x.l - y.l) < 0.01f && abs(x.t - y.t) < 0.01f && abs(x.r - y.r) < 0.01f && abs(x.b - y.b) < 0.01f)
+            for (p in Part.values()) same("$p", a[p].box, b[p].box)
+            // (half way there too: nothing inside it moves against the card)
+            val mid = Layout.compute(win, Progress(open = 1f, expand = 1f, lyrics = 0.5f))
+            assertEquals("width on the way $win", rest.plateau.w, mid.plateau.w, 0.01f)
+            val c = PlateauRows.of(mid.plateau.w, 0f, 0f, mid.form, mid.formTo, mid.formK)
+            for (p in listOf(Part.TITLE, Part.ELAPSED, Part.REMAIN, Part.PREV, Part.PLAY, Part.NEXT, Part.ACTIONS)) same("$p on the way", a[p].box, c[p].box)
+        }
     }
     /**
      * The folded card on a phone on its side is the old music bar (FoldBar.onDraw): title 14sp from 20dp in, ⏯ 21dp with

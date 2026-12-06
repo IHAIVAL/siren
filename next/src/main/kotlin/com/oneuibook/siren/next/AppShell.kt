@@ -207,8 +207,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.derivedStateOf { motion.open.value >= 1f } }
             val barFolded = remember { mutableStateOf(false) }
-            PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }) { mod ->
-                Pages(app, mod, win, kind, actions, beside, barFolded, { motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE }, lift, letGo) { motion.run(motion.open, 1f) }
+            PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }) { mod, besideW ->
+                val move = remember(besideW, motion) { if (besideW > 0f) com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW) else null }
+                Pages(app, mod, win, kind, actions, beside, barFolded, { motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE }, lift, letGo, move) { motion.run(motion.open, 1f) }
             }
         }
         // the song sheets over everything, the player included, and the menu over them
@@ -229,7 +230,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
 private fun Pages(
     app: SirenApp, mod: Modifier, win: WindowSpec, kind: WindowKind, actions: BrowseActions, playerOpen: Boolean,
     barFolded: androidx.compose.runtime.MutableState<Boolean>, barCovered: () -> Boolean,
-    lift: (Float) -> Unit, letGo: (Float) -> Unit, openPlayer: () -> Unit,
+    lift: (Float) -> Unit, letGo: (Float) -> Unit, move: com.oneuibook.siren.next.browse.SplitMove?, openPlayer: () -> Unit,
 ) {
     val m = app.browse
     val s by app.store.state.collectAsState()
@@ -257,7 +258,8 @@ private fun Pages(
         // (the pages are what the bars' frost blurs, old Glass.Backdrop)
         val backdrop = rememberHazeState()
         // (the pages size their cards for the app's window, as the shell measured it)
-        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h)) {
+        androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h),
+            com.oneuibook.siren.next.browse.LocalSplitMove provides move) {
             BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
                 padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false)
         }

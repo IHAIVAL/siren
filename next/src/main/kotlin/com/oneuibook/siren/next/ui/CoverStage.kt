@@ -29,6 +29,8 @@ fun CoverStage(
     pour: Float = 0f, pourAt: Box? = null, wash: Float = 0f,
     /** The app's theme: the background is made for it (old fxState: Ui.dark). */
     dark: Boolean = true,
+    /** The cover's corners, dp. */
+    radius: Float = 0f,
 ) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
@@ -39,6 +41,7 @@ fun CoverStage(
         tick
         val a = art ?: return@Canvas
         val d = density
+        stage.coverRadius = radius * d
         box.set(cover.l * d, cover.t * d, cover.r * d, cover.b * d)
         drawIntoCanvas { cv ->
             val c = cv.nativeCanvas

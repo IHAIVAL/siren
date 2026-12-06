@@ -5,6 +5,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -93,7 +95,12 @@ fun PageFrame(
     val pull = remember { Pull() }
     val scope = rememberCoroutineScope()
     val pullConn = remember(onRefresh) { onRefresh?.let { pull.connection(dens.density, scope, it) } }
-    Box(Modifier.fillMaxSize().background(look.bg).albumWash(LocalWash.current, look.dark)) {
+    // (the split's opening: the background's glows and the account picture go to where the narrower page has them)
+    val move = LocalSplitMove.current
+    var pageW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }.background(look.bg).albumWash(LocalWash.current, look.dark) { full ->
+        move?.let { it.at(full / dens.density, full, it.toW * dens.density) } ?: full
+    }) {
         LazyColumn(Modifier.fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
             contentPadding = PaddingValues(top = if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp, bottom = padding.calculateBottomPadding() + 24.dp)) {
@@ -116,11 +123,16 @@ fun PageFrame(
             Box(Modifier.weight(1f).padding(start = if (onBack != null) 6.dp else 22.dp, end = 12.dp).graphicsLayer { alpha = titleA }) {
                 BasicText(title, style = Type.barTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (avatar != null) Box(Modifier.padding(end = 16.dp)) { avatar() }
+            // (at the page's right end; on the split's way open it goes with the player to where the narrower page has it)
+            if (avatar != null) Box(Modifier.graphicsLayer {
+                translationX = move?.let { it.at(pageW / density, 0f, it.toW * density - pageW) } ?: 0f
+            }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
         }
         if (onRefresh != null) PullBadge(pull, top)
     }
 }
+
+internal const val TAG_AVATAR = "page_avatar"
 
 /**
  * Pull to refresh (old Page.Scroll): past 14dp of pull at the top the list follows at 0.55 of the finger (at most 104dp)

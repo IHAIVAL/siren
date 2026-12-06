@@ -719,6 +719,11 @@ abstract class BehaviourRig {
             val from = Dock.spot(spec()).bar
             motion.run(motion.open, 1f)
             var seen = 0; var pagesFull = true; var still = true; var above = 0f; var inside = 0f; var tops = true; var last = from.t + 1f
+            // (b42: on a split the tiles and the account picture go to their new places with the player; where they
+            // were on the last frame of the way, and how far through it that was)
+            fun avatar() = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == com.oneuibook.siren.next.browse.TAG_AVATAR }?.boundsInRoot
+            val a0 = avatar()
+            var tLast = t0; var aLast = a0; var oLast = 0f; var sizes = true; var midMoved = 0f
             repeat(60) {
                 if (motion.open.value >= 1f) return@repeat
                 Frames.run(16)
@@ -732,6 +737,9 @@ abstract class BehaviourRig {
                     last = l.pane.t
                     val t = tiles()
                     if (t.size != t0.size || t.zip(t0).any { (a, b) -> kotlin.math.abs(a.width - b.width) > 0.5f || kotlin.math.abs(a.left - b.left) > 0.5f || kotlin.math.abs(a.top - b.top) > 0.5f }) still = false
+                    if (t.size != t0.size || (kind() == WindowKind.FOLD_SPLIT && t.zip(t0).any { (a, b) -> kotlin.math.abs(a.width - b.width) > 1f })) sizes = false
+                    if (t.size == t0.size) { tLast = t; aLast = avatar(); oLast = o }
+                    if (o in 0.3f..0.7f && t.size == t0.size) midMoved = maxOf(midMoved, t.zip(t0).maxOfOrNull { (a, b) -> kotlin.math.abs(a.left - b.left) + kotlin.math.abs(a.top - b.top) } ?: 0f)
                     if (o in 0.25f..0.7f && l.pane.t > 90f) {
                         val now = shot()
                         // (pictures of the way, to look at: build/outputs/ui-screens/grow_*.png)
@@ -743,16 +751,32 @@ abstract class BehaviourRig {
                 }
             }
             settle(900)
+            // (b42: beside a split's pane the page above it is no longer the picture from before: its tiles and the rows
+            // under them move with the player there, S12)
             check("P10", "재생바를 열면 플레이어가 재생바 자리에서 자라남 (위쪽은 열리는 동안 원래 화면 그대로)",
-                seen >= 5 && tops && above < 6f && inside > 8f && motion.open.value >= 0.99f && lay().pane == rest,
+                seen >= 5 && tops && (above < 6f || kind().split) && inside > 8f && motion.open.value >= 0.99f && lay().pane == rest,
                 "frames=$seen tops=$tops above=$above inside=$inside open=${motion.open.value} bar=$from rest=$rest")
             if (kind().split) {
                 val t1 = tiles()
                 val across = t1.count { kotlin.math.abs(it.top - (t1.firstOrNull()?.top ?: 0f)) < 1f }
                 val sameW = t0.isNotEmpty() && t1.size == t0.size && (kind() != WindowKind.FOLD_SPLIT || (across == 2 && t1.zip(t0).all { (a, b) -> kotlin.math.abs(a.width - b.width) <= 1f }))
-                check("S12", "플레이어가 올라오는 동안 탐색 화면 폭·최근 타일 크기 그대로, 다 올라온 뒤 한 번만 자리 이동 (폴드: 타일 폭 같음)",
-                    seen >= 5 && pagesFull && still && sameW && (lay().pages?.w ?: w) < w - 1f,
-                    "frames=$seen pagesFull=$pagesFull still=$still tiles=${t0.size}/${t1.size} across=$across w0=${t0.firstOrNull()?.width} w1=${t1.firstOrNull()?.width} pages=${lay().pages}")
+                // (b42, user "최근재생이 움직이는 애니메이션이 하단바 올라오고 나서 움직이는데 하단바 움직임에 맞춰서 움직이게" /
+                // "계정 프로필 순간이동": the pages still keep the window's width on the way and the tiles their size, but
+                // the tiles and the account picture now go to their new places WITH the player: half way they have left
+                // their old ones, and on the last frame of the way they are where the narrower page then has them, but
+                // for what was left of the way. They had stood still until the player was there (`still`), then jumped
+                // and glided.)
+                val a1 = avatar()
+                val left = 1f - oLast
+                fun far(a: androidx.compose.ui.geometry.Rect, b: androidx.compose.ui.geometry.Rect) = kotlin.math.abs(a.left - b.left) + kotlin.math.abs(a.top - b.top)
+                val travel = t1.zip(t0).maxOfOrNull { (a, b) -> far(a, b) } ?: 0f
+                val landT = t1.size == tLast.size && t1.zip(tLast).all { (a, b) -> far(a, b) <= travel * left + 3f }
+                val aTravel = if (a0 != null && a1 != null) kotlin.math.abs(a1.left - a0.left) else 0f
+                val landA = a0 != null && a1 != null && aLast != null && aTravel > 20f && kotlin.math.abs(a1.left - aLast!!.left) <= aTravel * left + 3f
+                val withIt = travel < 1f || midMoved > 4f
+                check("S12", "플레이어가 올라오는 동안 탐색 화면 폭·최근 타일 크기 그대로, 타일·프로필이 플레이어 움직임에 맞춰 제자리로 (다 올라온 뒤 튐 없음)",
+                    seen >= 5 && pagesFull && sizes && sameW && withIt && landT && landA && (lay().pages?.w ?: w) < w - 1f,
+                    "frames=$seen pagesFull=$pagesFull sizes=$sizes withIt=$withIt($midMoved of $travel) landT=$landT landA=$landA(${aLast?.left} → ${a1?.left}, from ${a0?.left}) at=$oLast tiles=${t0.size}/${t1.size} across=$across w0=${t0.firstOrNull()?.width} w1=${t1.firstOrNull()?.width} pages=${lay().pages}")
             }
             at(1f, if (kind().split) 1f else 0f)
         }
@@ -819,6 +843,13 @@ abstract class BehaviourRig {
                 settle(900)
                 check("I4", "곡 정보에서 재생 중 줄의 그림을 누르면 내려감", motion.sheet.value <= 0.01f, "sheet=${motion.sheet.value} info=${motion.info}")
                 at(1f)
+                // I9 (b42, user "지금 재생중은 스크롤하면 애니메이션과 같이 그거만 열리게"): a swipe up that begins on the
+                // strip raises the queue, following the finger, not the song info (every swipe up had raised the info).
+                val st1 = lay().strip
+                drag(st1.cx, st1.cy, st1.cx, st1.cy - h * 0.45f, steps = 60, settleMs = 1200)
+                check("I9", "재생 중 줄을 위로 쓸면 다음 재생만 올라옴 (곡 정보 아님)", motion.sheet.value >= 0.99f && !motion.info,
+                    "sheet=${motion.sheet.value} info=${motion.info} strip=$st1")
+                at(1f)
             }
             val c = lay().cover
             drag(c.cx, c.cy + 60f, c.cx, c.cy + 60f - h * 0.4f)
@@ -875,6 +906,14 @@ abstract class BehaviourRig {
             settle(900)
             check("I7", "두 칸: 대기열 위에 올린 곡 정보는 뒤로가기로 대기열로, 한 번 더 누르면 닫힘", over && toQueue && motion.sheet.value <= 0.01f,
                 "over=$over toQueue=$toQueue sheet=${motion.sheet.value} info=${motion.info}")
+            motion.info = false
+            // I10 (b42): two columns, a swipe up that begins on the strip opens the queue beside the cover
+            settle(600)
+            val sq = lay().strip
+            drag(sq.cx, sq.cy, sq.cx, sq.cy - 100f, steps = 30, settleMs = 1200)
+            check("I10", "두 칸: 재생 중 줄을 위로 쓸면 옆에 다음 재생", motion.sheet.value >= 0.99f && !motion.info, "sheet=${motion.sheet.value} info=${motion.info} strip=$sq")
+            back()
+            settle(900)
             motion.info = false
         }
     }
@@ -1205,6 +1244,71 @@ abstract class BehaviourRig {
             drag(c.cx + c.w * 0.3f, y, c.cx - c.w * 0.3f, y, steps = 8, settleMs = 400)
             check("G1", "커버 왼쪽으로 밀면 다음 곡", f.sent.any { it.startsWith("POST /me/player/next") }, "cover=$c pane=${l.pane} preview=${l.preview} " + f.sent.joinToString().take(120))
             settle(3600)
+            // G8 (b42, user "앨범 스크롤 하면 한틱씩 튄다"): from the moment the pulled cover is out and the next one stands
+            // in its place, through the song changing under it, every frame shows the next song's cover there. The
+            // incoming cover was read from the queue on each frame, so it became the song after the next (here one with
+            // no picture: the dim square) once the queue moved on, and went a frame before the stage was back.
+            run {
+                val keep = app.store.value
+                val t2 = Track(TrackId("spotify:t2"), "밤양갱", "비비", artUrl = "https://i.scdn.co/image/t2")
+                val t3 = Track(TrackId("spotify:t3"), "셋째 곡", "셋")
+                app.store.update { it.copy(upNext = listOf(t2, t3)) }
+                var n = 0
+                while (app.art.ready.value[t2.id]?.whole != true && n++ < 100) settle(100)
+                drag(c.cx + c.w * 0.3f, y, c.cx - c.w * 0.3f, y, steps = 8, settleMs = 400)
+                // (the cover's middle: the picture's circle; mean difference per channel between two frames there)
+                fun apart(a: Bitmap, b: Bitmap): Int {
+                    var sum = 0L; var cnt = 0
+                    var yy = c.t + c.h * 0.2f
+                    while (yy < c.t + c.h * 0.8f) {
+                        var xx = c.l + c.w * 0.2f
+                        while (xx < c.l + c.w * 0.8f) {
+                            val p = a.getPixel((xx * d).toInt(), (yy * d).toInt()); val q = b.getPixel((xx * d).toInt(), (yy * d).toInt())
+                            sum += kotlin.math.abs((p shr 16 and 255) - (q shr 16 and 255)) + kotlin.math.abs((p shr 8 and 255) - (q shr 8 and 255)) + kotlin.math.abs((p and 255) - (q and 255))
+                            cnt += 3
+                            xx += 4f
+                        }
+                        yy += 4f
+                    }
+                    return (sum / maxOf(1, cnt)).toInt()
+                }
+                val held = shot()
+                app.store.update { it.copy(track = t2, upNext = listOf(t3)) }
+                val frames = ArrayList<Bitmap>()
+                repeat(14) { Frames.run(16); frames += shot() }
+                settle(700)
+                val end = shot()
+                val each = frames.map { apart(it, end) }
+                check("G8", "커버를 밀어 곡이 바뀌는 동안 매 프레임 다음 곡 커버가 제자리에 (한 틱 튐 없음)",
+                    app.art.ready.value[t2.id]?.whole == true && apart(held, end) < 12 && each.all { it < 12 }, "held=${apart(held, end)} frames=$each")
+                app.store.update { keep }
+                settle(900)
+            }
+            // G9 (b42, user "버튼으로 다음곡 하면 넘어가지 않고 탁탁 바뀜"; old skipByButton): ⏭ slides the cover out and the
+            // next one in, 200 ms, and only then asks for the song; it had asked at once, the cover standing still.
+            run {
+                val keep = app.store.value
+                val t2 = Track(TrackId("spotify:t2"), "밤양갱", "비비", artUrl = "https://i.scdn.co/image/t2")
+                app.store.update { it.copy(upNext = listOf(t2)) }
+                settle(300)
+                val pl = lay().plateau
+                val nx = com.oneuibook.siren.next.layout.PlateauRows.of(pl.w, 0f, 0f, lay().form)[com.oneuibook.siren.next.layout.PlateauRows.Part.NEXT].box.offset(pl.l, pl.t)
+                f.sent.clear()
+                val t = SystemClock.uptimeMillis()
+                val v = act.window.decorView
+                v.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t, nx.cx, nx.cy))
+                Frames.run(32)
+                v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, nx.cx, nx.cy))
+                Frames.run(96)
+                val early = f.sent.any { it.startsWith("POST /me/player/next") }
+                settle(600)
+                // (asked once; the fixture's speaker makes the request go out a second time with its id)
+                val asked = f.sent.count { it.startsWith("POST /me/player/next") }
+                check("G9", "⏭ 버튼: 커버가 밀려 나간 뒤(200ms) 다음 곡 요청", !early && asked >= 1, "early=$early asked=$asked next=$nx " + f.sent.joinToString().take(120))
+                settle(3600)
+                app.store.update { keep }
+                settle(600)
+            }
             val name = "Album Supernova Love"
             hold(c.cx, c.t + c.h * 0.4f)
             settle(1500)
