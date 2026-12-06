@@ -35,7 +35,7 @@ object PlateauRows {
         operator fun get(p: Part): Item = items.getValue(p)
     }
 
-    const val FULL_H = 236f
+    const val FULL_H = 222f
     /** The raised block: from 4dp under the status bar to 8dp over the sheet's head (old sheetTop, 156dp under the bar). */
     const val MINI_H = 144f
 
@@ -204,17 +204,17 @@ object PlateauRows {
      * row above it (old `clear`: twice the way from the times' foot less 4dp to the row's middle, 72dp there; the glyph
      * keeps its size). Ally QA 12-06, 폴드 울트라 unfolded: prev / next were 72dp where the old pane has 48.
      */
-    private fun bleedSizes(w: Float, f: Form): Pair<Float, Float> {
+    private fun bleedSizes(w: Float, f: Form, ctrl: Float = bleedCtrl(f)): Pair<Float, Float> {
         val W = w + 2f * Layout.FLOAT
         var play = maxOf(if (f.cover) 72f else 78f, minOf(if (f.cover) 80f else 88f, 2f * (W / 2f - 24f - 112f)))
         val skip = maxOf(48f, minOf(if (f.cover) 64f else 72f, W / 2f - 24f - 64f - play / 2f))
-        val clear = 2f * (bleedCtrl(f) - (BLEED_TIMES + 8f - 4f))
+        val clear = 2f * (ctrl - (BLEED_TIMES + 8f - 4f))
         if (play > clear && clear >= PLAY_DP + 12f) play = clear
         return play to skip
     }
 
     /** The transport's middle under the bar's top on a phone-shaped card (old ctrlY − seekY). */
-    private fun bleedCtrl(f: Form) = if (f.kind == Classic.Form.BLEED_SIDE) 75f else if (f.cover) 90f else 94f
+    private fun bleedCtrl(f: Form) = if (f.kind == Classic.Form.BLEED_SIDE) 75f else if (f.cover) 90f else Classic.BLEED_TIMES_UP + 28f
 
     /** The times' middle under the bar's top there (16dp high). */
     private const val BLEED_TIMES = 35f
@@ -390,7 +390,9 @@ object PlateauRows {
         fun at(p: Part, cx: Float, size: Float, glyph: Float) = put(p, Box.square(cx - size / 2, row - size / 2, size), sp = glyph)
         // (old: ⏯ comes to 68dp × 0.62 (the cover screen 64), ⏮ ⏭ shrink by the same share of their own size, the
         // glyphs with their buttons)
-        val (playFull, skipFull) = bleedSizes(w, f)
+        // (the old card's own sizes, its transport 94dp under the bar: the raised block is the old block whatever the
+        // full card's rows are now)
+        val (playFull, skipFull) = bleedSizes(w, f, if (f.kind == Classic.Form.BLEED_SIDE) 75f else if (f.cover) 90f else 94f)
         val play = (if (f.cover) 64f else 68f) * MINI_TRANSPORT_SCALE
         val ts = play / playFull
         at(Part.NEXT, w - 38f, skipFull * ts, SKIP_DP * ts)

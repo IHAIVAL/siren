@@ -130,7 +130,10 @@ object Classic {
         val stripH = if (c) STRIP_H_COVER else STRIP_H
         val stripTop = H - max(nav, min(gesture, STRIP_GESTURE_MAX)) - (STRIP_GAP + stripH)
         val ctrlY = stripTop + (stripH - 64f) - (if (c) 46f else if (side) 52f else 68f)
-        val timesY = ctrlY - (if (c) 62f else if (side) 47f else 66f)
+        // (b32, user "접은화면 플래토 두깨말인데 시간줄이랑 버튼줄이랑 간격 너무 넓지 않나?" → "ㅇㅇ": the phone-shaped card's
+        // times stand BLEED_TIMES_UP above the transport's middle, 52dp; 0.20.0 has 66 there, 38dp of air over the buttons
+        // against 23 under them. The buttons and the card's foot stay; title, bar and times come down 14dp)
+        val timesY = ctrlY - (if (c) 62f else if (side) 47f else BLEED_TIMES_UP)
         val seekY = timesY - 28f
         val titleY = seekY - 72f
         val padTop = if (side) 11f else 20f
@@ -183,11 +186,15 @@ object Classic {
         val title = seek - 72f
         val padT = 13f
         val size0 = max(120f, min(W, bottomY - s))
-        val cov = min(size0, V4_CARD_MAX)
-        val cover = Box((W - cov) / 2f, s, (W + cov) / 2f, s + cov)
-        val rw = cov - 2f * PLATEAU_FLOAT
+        val cov0 = min(size0, V4_CARD_MAX)
+        val rw = cov0 - 2f * PLATEAU_FLOAT
         val cx = W / 2f
         val card = Box(cx - rw / 2f, title - padT, cx + rw / 2f, vol + 52f)
+        // (b32, user "전체화면에서 플래토가 앨범 좀 가리지 않나?" → "A": the cover ends at the card's top, never under it, the
+        // side mirrors fill what it gives up; the card, the strip and the lines keep the old cover's width. 0.20.0 has
+        // the card over the cover's foot by status + nav + 853 − H, 17dp on the 폴드 울트라)
+        val cov = min(cov0, max(120f, card.t - s))
+        val cover = Box((W - cov) / 2f, s, (W + cov) / 2f, s + cov)
         val strip = Box(cx - rw / 2f, rowCy - stripH / 2f, cx + rw / 2f, rowCy + stripH / 2f)
         val lineBottom = title - (padT + 10f)
         val seekW = rw - 48f
@@ -196,6 +203,9 @@ object Classic {
         val more = Box(W - 12f - m, s + 8f, W - 12f, s + 8f + m)
         return Rest(Form.V4, cover, card, strip, preview, more, 0f, false)
     }
+
+    /** The phone-shaped card: its times row's top above the transport's middle (0.20.0: 66; the user's word 12-06). */
+    const val BLEED_TIMES_UP = 52f
 
     /** The v4 card's contents at this scale (old v4Scale). */
     const val V4_SCALE = 0.92f

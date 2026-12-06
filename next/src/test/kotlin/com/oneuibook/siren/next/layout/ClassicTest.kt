@@ -34,38 +34,60 @@ class ClassicTest {
             val ok = abs(b.l + pane.l - r.l) <= tol && abs(b.t + pane.t - r.t) <= tol && abs(b.r + pane.l - r.r) <= tol && abs(b.b + pane.t - r.b) <= tol
             assertEquals("$shot $what: Next $b vs old $r (pane at ${pane.l},${pane.t})", true, ok)
         }
-        near("cover", rest.cover, d["rect:art"])
+        // (b32, the user's word 12-06, two places where Next leaves the old layout on purpose:
+        //  - "접은화면 플래토 … 시간줄이랑 버튼줄이랑 간격 너무 넓지 않나?": the phone-shaped card's title, bar and times
+        //    stand DOWN lower (66 → 52dp over the transport), the card that much thinner; the cover has that much more room
+        //    and stands up to that much lower in it;
+        //  - "전체화면에서 플래토가 앨범 좀 가리지 않나?" → A: the v4 cover ends at the card's top, centred.)
+        val down = if (rest.form == Classic.Form.BLEED && !rest.shortCover) 66f - Classic.BLEED_TIMES_UP else 0f
+        val oldArt = d["rect:art"]
+        if (down > 0f && oldArt != null) {
+            val c = rest.cover
+            assertEquals("$shot cover: Next $c vs old $oldArt, at most $down lower", true, abs(c.l + pane.l - oldArt.l) <= 1.2f && abs(c.w - (oldArt.r - oldArt.l)) <= 1.2f &&
+                abs(c.h - (oldArt.b - oldArt.t)) <= 1.2f && c.t + pane.t >= oldArt.t - 1.2f && c.t + pane.t <= oldArt.t + down + 1.2f)
+        } else if (form == Classic.Form.V4 && oldArt != null) {
+            val top = d.getValue("view:infoCard").t
+            val size = minOf(oldArt.b - oldArt.t, top - oldArt.t)
+            val mid = (oldArt.l + oldArt.r) / 2f
+            near("cover", rest.cover, R(mid - size / 2f, oldArt.t, mid + size / 2f, oldArt.t + size))
+        } else near("cover", rest.cover, oldArt)
         // (two columns on its side: the card fills the window's right half exactly, not what is right of the cover's melt;
         // the user's 5:5 rule, b30 "가로에서도 5대5 안지켜짐", replaces the old left edge there)
         val oldCard = d["view:infoCard"]
         near("plateau", rest.card, if (form == Classic.Form.TWO_COL && oldCard != null)
-            oldCard.copy(l = pane.l + (pane.r - pane.l) / 2f) else oldCard)
+            oldCard.copy(l = pane.l + (pane.r - pane.l) / 2f) else oldCard?.copy(t = oldCard.t + down))
         val oldStrip = d["view:wideStrip"] ?: d["view:actionPill"]?.let { R(pane.l + Classic.PLATEAU_FLOAT, it.t, pane.r - Classic.PLATEAU_FLOAT, it.t + rest.strip.h) }
         near("strip", rest.strip, if (form == Classic.Form.TWO_COL && oldStrip != null) oldStrip.copy(l = pane.l + (pane.r - pane.l) / 2f) else oldStrip)
         near("more", rest.more.let { Box(it.l + pane.l, it.t, it.r + pane.l, it.b).offset(-pane.l, 0f) }, d["view:more"]?.let { R(it.l, it.t, it.r, it.b) })
         if (preview) near("preview", rest.preview, d["rect:nowLineRect"]?.let { r ->
-            if (form == Classic.Form.TWO_COL) r.copy(l = pane.l + (pane.r - pane.l) / 2f + 24f) else r })
-        // the card's rows (PlateauRows.classic), in the old card's coordinates
-        val card = d.getValue("view:infoCard")
+            if (form == Classic.Form.TWO_COL) r.copy(l = pane.l + (pane.r - pane.l) / 2f + 24f) else r.copy(t = r.t + down, b = r.b + down) })
+        // the card's rows (PlateauRows.classic), in the old card's coordinates (the card's top DOWN lower, see above: the
+        // title, the bar and the times with it, the buttons where the old ones are)
+        val card = d.getValue("view:infoCard").let { it.copy(t = it.t + down) }
         val rows = PlateauRows.of(card.r - card.l, 0f, 0f, PlateauRows.Form.of(rest))
         assertEquals("$shot card height", card.b - card.t, rows.height, 1.2f)
+        val buttons = setOf("view:shuffleBtn", "view:prev", "view:play", "view:next", "view:repeatBtn")
+        fun old(view: String): R? = d[view]?.let { if (view in buttons) it else it.copy(t = it.t + down, b = it.b + down) }
         fun row(part: PlateauRows.Part, view: String, tol: Float = 1.5f, height: Boolean = true) {
-            val r = d[view] ?: return
+            val r = old(view) ?: return
             val b = rows[part].box.offset(card.l, card.t)
             val ok = abs(b.cx - (r.l + r.r) / 2) <= tol && abs(b.cy - (r.t + r.b) / 2) <= tol && (!height || abs(b.h - (r.b - r.t)) <= tol)
             assertEquals("$shot $part: Next $b vs old $r", true, ok)
         }
         row(PlateauRows.Part.ACTIONS, "view:plus")
         for ((part, view) in listOf(PlateauRows.Part.SHUFFLE to "view:shuffleBtn", PlateauRows.Part.PREV to "view:prev", PlateauRows.Part.PLAY to "view:play",
-            PlateauRows.Part.NEXT to "view:next", PlateauRows.Part.REPEAT to "view:repeatBtn")) row(part, view)
+            PlateauRows.Part.NEXT to "view:next", PlateauRows.Part.REPEAT to "view:repeatBtn"))
+            // (with the times nearer, ⏯'s touch box stops 4dp into their row, old `clear`: 82dp for the old 88, the glyph the same)
+            row(part, view, height = !(down > 0f && part == PlateauRows.Part.PLAY))
+        if (down > 0f) assertEquals("$shot ⏯ box", 82f, rows[PlateauRows.Part.PLAY].box.h, 0.01f)
         // the times: their left / right edges and middles (their text width differs)
         for ((part, view) in listOf(PlateauRows.Part.ELAPSED to "view:elapsed", PlateauRows.Part.REMAIN to "view:remain")) {
-            val r = d.getValue(view)
+            val r = old(view)!!
             val b = rows[part].box.offset(card.l, card.t)
             val edge = if (part == PlateauRows.Part.ELAPSED) abs(b.l - r.l) else abs(b.r - r.r)
             assertEquals("$shot $part: Next $b vs old $r", true, edge <= 1.5f && abs(b.cy - (r.t + r.b) / 2) <= 1.5f)
         }
-        val t = d.getValue("view:title")
+        val t = old("view:title")!!
         val tb = rows[PlateauRows.Part.TITLE].box.offset(card.l, card.t)
         assertEquals("$shot title: Next $tb vs old $t", true, abs(tb.l - t.l) <= 1.5f && abs(tb.t - t.t) <= 1.5f && abs(tb.b - t.b) <= 1.5f)
         row(PlateauRows.Part.QUALITY, "view:audioBadge", height = false)
