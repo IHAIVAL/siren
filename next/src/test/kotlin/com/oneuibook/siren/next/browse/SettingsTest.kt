@@ -131,14 +131,15 @@ class SettingsTest {
         assertTrue(l.version.value > v)
         assertEquals("online off: nothing asked", emptyList<String>(), l.asked(true))
         val S = com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE
-        l.setScale(S, 1.23f); assertEquals(1.25f, l.scale(S), 0.001f)
-        l.setScale(S, 3f); assertEquals(1.5f, l.scale(S), 0.001f)
-        // (0.0.7 feedback 13: four sizes, each its own; the one size of 0.0.7 is where the others start)
+        // (0.0.8 b49 feedback 3: sizes in sp, 1sp steps, 18–48; was 80–150 % in 5 % steps)
+        l.setSp(S, 30.6f); assertEquals(31f, l.sp(S), 0.001f)
+        l.setSp(S, 90f); assertEquals(48f, l.sp(S), 0.001f)
+        // (0.0.7 feedback 13: four sizes, each its own)
         val mp = com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PREVIEW
-        assertEquals(1f, l.scale(mp), 0.001f)
-        l.setScale(mp, 0.9f)
-        assertEquals(0.9f, l.scale(mp), 0.001f)
-        assertEquals(1.5f, l.scale(S), 0.001f)
+        assertEquals(32f, l.sp(mp), 0.001f)
+        l.setSp(mp, 29f)
+        assertEquals(29f, l.sp(mp), 0.001f)
+        assertEquals(48f, l.sp(S), 0.001f)
         assertEquals(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(main = true, page = true))
         com.oneuibook.siren.next.settings.LyricsPrefs.let { P ->
             assertTrue(P.mainScreen(707f, 823f) && P.mainScreen(1400f, 876f))

@@ -70,6 +70,8 @@ data class LyricsStyle(val lineSp: Float = 26f, val captionSp: Float = 17f) {
 
     companion object {
         val DEFAULT = LyricsStyle()
+        /** Lines [sp] large, their captions in the default proportion. */
+        fun ofSp(sp: Float) = LyricsStyle(sp, sp * DEFAULT.captionSp / DEFAULT.lineSp)
         val SHADOW = Shadow(Color(0x99000000), Offset(0f, 2f), 16f)
         /**
          * The lines' follow springs (old PlayerLyricsAcc.CHAIN, user 12-03 20:37 "줄 올라갈때 튀는거만 조금 줄여서"):

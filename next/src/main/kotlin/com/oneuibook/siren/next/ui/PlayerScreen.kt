@@ -459,13 +459,10 @@ fun PlayerScreen(
             // screen; the main screen's preview starts at 32sp, the cover screen's at 26)
             val mainScreen = com.oneuibook.siren.next.settings.LyricsPrefs.mainScreen(win.w, win.h)
             val pageSize = com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = true)
-            val style = remember(version, lay.lyricsSp, mainScreen) {
-                LyricsStyle(lineSp = lay.lyricsSp, captionSp = lay.lyricsSp * LyricsStyle.DEFAULT.captionSp / LyricsStyle.DEFAULT.lineSp)
-                    .scaled(app.browse.lyrics.scale(pageSize))
-            }
+            // (0.0.8 b49 feedback 3: each is the size set, in sp; no width rule or base under it any more)
+            val style = remember(version, mainScreen) { LyricsStyle.ofSp(app.browse.lyrics.sp(pageSize)) }
             val previewStyle = remember(version, mainScreen) {
-                val base = if (mainScreen) com.oneuibook.siren.next.settings.LyricsPrefs.MAIN_PREVIEW_SP / LyricsStyle.DEFAULT.lineSp else 1f
-                LyricsStyle.DEFAULT.scaled(base * app.browse.lyrics.scale(com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = false)))
+                LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = false)))
             }
             if (words != null) {
                 val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
@@ -491,10 +488,7 @@ fun PlayerScreen(
                 if (motion.second == Panel.LYRICS && a2 > 0.004f) {
                     val b = lay.pane2
                     val text = LBox(b.l + LyricsLook.BIG_PAD, b.t + Layout.CHIPS_H, b.r - LyricsLook.BIG_PAD, b.b)
-                    val style2 = remember(version, b.w) {
-                        val sp = LyricsLook.bigSp(b.w)
-                        LyricsStyle(lineSp = sp, captionSp = sp * LyricsStyle.DEFAULT.captionSp / LyricsStyle.DEFAULT.lineSp).scaled(app.browse.lyrics.scale(pageSize))
-                    }
+                    val style2 = style
                     LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(text).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 },
                         anchor = (b.h * LyricsLook.BIG_ANCHOR - Layout.CHIPS_H).coerceAtLeast(0f).dp, style = style2)
                 }
@@ -702,11 +696,12 @@ private fun aaEntries(c: android.content.Context, app: SirenApp, id: TrackId?, w
     val lp = app.browse.lyrics
     val e = ArrayList<MenuEntry>()
     // (0.0.7 feedback 13: the size of the lyrics shown, this screen's page)
-    val size = { " (" + Math.round(lp.scale(sz) * 100) + "%)" }
+    // (0.0.8 b49 feedback 3: in sp, 1sp a step, the same number as Settings > Lyrics shows)
+    val size = { " (" + Math.round(lp.sp(sz)) + "sp)" }
     for (d in intArrayOf(-1, 1)) {
         val name = c.getString(R.string.lyrics_size) + if (d < 0) " −" else " +"
         e += MenuEntry(name + size(), com.oneuibook.siren.next.browse.BIcon.LYRICS, stays = true, retitle = { name + size() }) {
-            lp.setScale(sz, Math.round((lp.scale(sz) + d * 0.05f) * 20f) / 20f)
+            lp.setSp(sz, lp.sp(sz) + d)
         }
     }
     if (java.util.Locale.getDefault().language == "ko") {

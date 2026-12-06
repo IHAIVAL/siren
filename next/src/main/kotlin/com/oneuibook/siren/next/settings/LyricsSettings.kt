@@ -72,7 +72,7 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
         Toggle(BIcon.LYRICS, stringResource(R.string.lyrics_online), online) { online = it; lp.setOnline(it); a.lyricsChanged(false) }
         Toggle(BIcon.GLOBE, stringResource(R.string.lyrics_ko_trans), ko) { ko = it; lp.setKoTrans(it); a.lyricsChanged(true) }
     }
-    // (F1, user 12-01: the lyric lines' size, 80–150% in 5% steps; 0.0.7 feedback 13: the preview and the page each on
+    // (F1, user 12-01: the lyric lines' size (in sp since 0.0.10); 0.0.7 feedback 13: the preview and the page each on
     // the cover and the main screen. A phone or tablet that does not fold has one kind of screen: its two only)
     val fold = remember { ctx.packageManager.hasSystemFeature("android.hardware.sensor.hinge_angle") }
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
@@ -80,18 +80,19 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
     val sizes = if (fold) LyricsPrefs.Size.entries.toList() else LyricsPrefs.Size.entries.filter { it.main == main }
     Group(stringResource(R.string.lyrics_size)) {
         for (sz in sizes) {
-            var scale by remember { mutableFloatStateOf(lp.scale(sz)) }
+            var sp by remember { mutableFloatStateOf(lp.sp(sz)) }
             val label = stringResource(if (!fold) (if (sz.page) R.string.lyrics_size_page else R.string.lyrics_size_preview) else when (sz) {
                 LyricsPrefs.Size.COVER_PREVIEW -> R.string.lyrics_size_cover_preview
                 LyricsPrefs.Size.COVER_PAGE -> R.string.lyrics_size_cover_page
                 LyricsPrefs.Size.MAIN_PREVIEW -> R.string.lyrics_size_main_preview
                 LyricsPrefs.Size.MAIN_PAGE -> R.string.lyrics_size_main_page
             })
-            GroupRow(label, BIcon.LYRICS, "${(scale * 100).roundToInt()}%")
-            val span = LyricsPrefs.SCALE_MAX - LyricsPrefs.SCALE_MIN
-            OneUiSlider((scale - LyricsPrefs.SCALE_MIN) / span, (span / 0.05f).roundToInt(), Modifier.padding(horizontal = 4.dp)) { t ->
-                scale = Math.round((LyricsPrefs.SCALE_MIN + t * span) * 20f) / 20f
-                lp.setScale(sz, scale); a.lyricsChanged(false)
+            // (0.0.8 b49 feedback 3: the size itself, in sp, 1sp a step; the same number is the same size on every screen)
+            GroupRow(label, BIcon.LYRICS, "${sp.roundToInt()}sp")
+            val span = LyricsPrefs.SP_MAX - LyricsPrefs.SP_MIN
+            OneUiSlider((sp - LyricsPrefs.SP_MIN) / span, span.roundToInt(), Modifier.padding(horizontal = 4.dp)) { t ->
+                sp = Math.round(LyricsPrefs.SP_MIN + t * span).toFloat()
+                lp.setSp(sz, sp); a.lyricsChanged(false)
             }
         }
     }
