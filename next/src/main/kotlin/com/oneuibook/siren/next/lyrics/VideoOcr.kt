@@ -542,7 +542,8 @@ object VideoOcr {
                                            val rows: IntArray? = null)
 
     private class Engine(det: File, rec: File, dict: File) {
-        val env: ai.onnxruntime.OrtEnvironment = ai.onnxruntime.OrtEnvironment.getEnvironment()
+        // (the library's own usage telemetry stays off: its start-up provider is removed in the manifest as well)
+        val env: ai.onnxruntime.OrtEnvironment = ai.onnxruntime.OrtEnvironment.getEnvironment().also { runCatching { it.setTelemetry(false) } }
         val opts = ai.onnxruntime.OrtSession.SessionOptions().apply { setIntraOpNumThreads(2) }
         val detS: ai.onnxruntime.OrtSession = env.createSession(det.absolutePath, opts)
         val recS: ai.onnxruntime.OrtSession = env.createSession(rec.absolutePath, opts)
