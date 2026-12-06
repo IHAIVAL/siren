@@ -4229,7 +4229,7 @@ A1~A10은 이번 수정 빌드에, 웹 플레이어 먼저 묻기(P6: 옛 `Spoti
 |---|---|---|
 | 기기 음악 소리 한 길: 좌우 밸런스(`bp_balance`) × ReplayGain(`bp_replaygain`, `bp_replaygain_mode`, 옛 ReplayGain.kt 그대로) × 수면 타이머 × 페이드. 일시정지·재생 페이드(`fade_pause`, 280 ms), 갭리스(`gapless`), 크로스페이드(`crossfade_s` 0–12초), 오디오 세션 하나 + 시스템 EQ에 알림(옛 Eq.attach) | 72ee793d | LocalSoundTest(옛 F1FeaturesTest의 ReplayGain 6개·곡선 1개 옮김 + 밸런스·키), LocalPlaybackTest 6개(갭리스 넘겨받기, 꺼짐·수면 타이머, 크로스페이드 시작·교차, 짧은 곡 1/3·건너뛰기, 부드러운 일시정지, 소리 곱하기) |
 | 앱 안 Spotify: 일시정지 페이드 설정, 크로스페이드 끝 페이드(옛 SpotifyWeb endFadeTick/endFadeIn) | 832936bc | SpotifyPlaybackTest 3개(설정 따라 280 ms, 끝 페이드 → 다음 곡 들어옴, 뒤로 탐색·끝에서 멈춤) |
-| 음질 줄 BPM(옛 TrackBpm) | db3c58cb | TrackBpmTest(옛 3개 + ISRC·이름 검색·파일에 보관, 7일 재시도, 기기 곡은 네트워크 없이) |
+| 음질 줄 BPM(옛 TrackBpm), 다른 녹음의 템포 `forVersion`(P4 빌려 온 가사용) | db3c58cb, d2981dbf | TrackBpmTest(옛 3개 + ISRC·이름 검색·파일에 보관, 7일 재시도, 기기 곡은 네트워크 없이, forVersion) |
 | 설정 > 소리: 신호 경로(소스 → 오디오 처리 → 출력 기기·형식), 시스템 EQ, 사운드 세부 조정(ReplayGain, 밸런스 20칸), 무지개 스위치. 설정 > 재생 > 듣기에 크로스페이드·갭리스·페이드·ReplayGain(곡/앨범). 음질 줄의 "더 보기"가 이 페이지로 | 308782bc | AudioInfoTest(코덱 이름, 버즈 규칙, 예상 표시, 형식 줄) |
 
 로컬(13a354b6 위로 다시 올린 뒤): 단위 352개(건너뜀 12, 실패 0), 동작 검사 4기기 744줄 실패 0. 실제 APK·실기 확인은 못 함.
