@@ -69,6 +69,7 @@ import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.spotify.SpotifyAuth
+import com.oneuibook.siren.next.spotify.SpotifyOpen
 import java.io.File
 
 /**
@@ -193,6 +194,37 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
         }
         Caption(stringResource(R.string.setup_steps, SpotifyAuth.REDIRECT, ctx.packageName))
     }
+    WebPlayerGroup(m)
+}
+
+/**
+ * The web-player fallback (old AccountPage, PORT_PLAN P6): the switch, and signing the web player in (the library and own
+ * playlists are read there too) or out. 0.20.0's "Spotify 앱 따라가기" row is not ported (user 12-06, Q1 "넣지 않음").
+ */
+@Composable
+private fun WebPlayerGroup(m: BrowseModel) {
+    val ctx = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    var on by remember { mutableStateOf(m.prefs.getBoolean(SpotifyOpen.PREF, true)) }
+    Group(null) {
+        Toggle(BIcon.GLOBE, stringResource(R.string.open_fallback), on) { on = it; m.prefs.edit().putBoolean(SpotifyOpen.PREF, it).apply() }
+        WebSignInRow(ctx, tick) { tick++ }
+    }
+    Caption(stringResource(R.string.open_fallback_note))
+}
+
+/** "웹 플레이어 로그인": signs in when signed out, asks before signing out (old AccountPage). */
+@Composable
+internal fun WebSignInRow(ctx: android.content.Context, tick: Int, changed: () -> Unit) {
+    val webIn = tick >= 0 && SpotifyOpen.signedIn()
+    GroupRow(stringResource(R.string.open_signin), BIcon.PROFILE, stringResource(if (webIn) R.string.open_signed_in else R.string.open_signed_out), {
+        val act = ctx as? Activity ?: return@GroupRow
+        if (SpotifyOpen.signedIn()) {
+            AlertDialog.Builder(act).setMessage(R.string.open_signout_confirm)
+                .setPositiveButton(R.string.logout) { _, _ -> SpotifyOpen.signOut(); changed() }
+                .setNegativeButton(R.string.cancel, null).show()
+        } else SpotifyOpen.signIn(act) { changed() }
+    })
 }
 
 private fun mask(id: String) = if (id.length <= 8) id else id.take(4) + "…" + id.takeLast(4)

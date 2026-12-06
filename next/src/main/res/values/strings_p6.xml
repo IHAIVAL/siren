@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PORT_PLAN P6: Spotify web-player fallback, artist overview (0.20.0 strings as they were) -->
+<resources>
+    <string name="open_fallback">Load from the web player when limited</string>
+    <string name="open_fallback_note">When Spotify\'s developer API asks the app to wait, artist, album, song, search and public playlist pages are read from Spotify\'s web player (open.spotify.com) in the background instead. Signed in to the web player below, your liked songs, saved albums, followed artists and your own playlists are read there too. Unofficial: it may stop working when Spotify changes its web player.</string>
+    <string name="open_signin">Web player sign-in</string>
+    <string name="open_signed_in">Signed in</string>
+    <string name="open_signed_out">Not signed in</string>
+    <string name="open_signout_confirm">Sign the web player out? Your library will then only come from the developer API and what is saved.</string>
+    <string name="artist_related">Fans also like</string>
+    <string name="artist_about">About</string>
+    <string name="artist_monthly">%1$s monthly listeners</string>
+    <string name="artist_followers">%1$s followers</string>
+    <string name="artist_world_rank">#%1$d in the world</string>
+    <string name="artist_cities">Where people listen</string>
+    <string name="artist_city_listeners">%1$s listeners</string>
+</resources>
