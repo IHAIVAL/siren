@@ -156,6 +156,7 @@ fun Plateau(
         Box(Modifier.fillMaxSize().clip(FaceShape(face, PLATEAU_R))) { ground() }
         Canvas(Modifier.fillMaxSize().ciMark("plateau_face").testTag(TAG_FACE).semantics { set(FaceTop, face) }.clip(FaceShape(face, PLATEAU_R))) {
           inset(0f, face.dp.toPx(), 0f, 0f) {
+            val ft = com.oneuibook.siren.next.ci.FrameStats.begin("plateau.face")
             val t = glowClock.at(now, playing)
             glowFace(corners, t, dark)
             val r = PLATEAU_R.dp.toPx()
@@ -174,6 +175,7 @@ fun Plateau(
                 } else drawRect(Color(0xFF1C1C1F).copy(alpha = fk))
                 if (frac > 0.002f) drawRect(ACCENT.copy(alpha = (if (dark) 0.22f else 0.18f) * fk), size = Size(size.width * frac, size.height))
             }
+            com.oneuibook.siren.next.ci.FrameStats.end("plateau.face", ft)
           }
         }
         val bar = rows[Part.BAR]

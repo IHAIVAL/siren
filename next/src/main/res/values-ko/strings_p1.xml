@@ -62,4 +62,6 @@
     <string name="feedback_remove">이 사진을 뺄까요?</string>
     <string name="feedback_remove_yes">빼기</string>
     <string name="feedback_note">적은 글과 사진은 GitHub의 %1$s 저장소(공개)에 올라가고, 앱 버전, 폰 모델과 화면 크기, 최근 재생 기록이 함께 갑니다. 계정 이름, 토큰, 블루투스 기기 이름은 빠집니다.</string>
+    <string name="debug_group">디버그</string>
+    <string name="frame_report">프레임 기록</string>
 </resources>

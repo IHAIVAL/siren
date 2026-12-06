@@ -63,6 +63,13 @@ class Stage(private val changed: () -> Unit) {
      */
     fun draw(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
              k: Float = 1f, mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null, wash: Float = 0f) {
+        val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage")
+        try { drawStage(c, cover, sheet, pane, coverRect, density, statusInset, phone, k, mirrorK, dark, pour, pourAt, wash) }
+        finally { com.oneuibook.siren.next.ci.FrameStats.end("stage", t0) }
+    }
+
+    private fun drawStage(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
+             k: Float, mirrorK: Float, dark: Boolean, pour: Float, pourAt: RectF?, wash: Float) {
         rect.set(pane); art.set(coverRect)
         this.pour = pour; pourArt.set(pourAt ?: coverRect)
         this.density = density; this.statusInset = statusInset; this.phone = phone
@@ -339,7 +346,9 @@ class Stage(private val changed: () -> Unit) {
      */
     private fun mirrors(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet) {
         val ly = c.saveLayer(rect, null)
+        val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage.mirror")
         MirrorCanvas.draw(c, sheet, art, 1f)
+        com.oneuibook.siren.next.ci.FrameStats.end("stage.mirror", t0)
         val minGap = Mirror.SIDE_MIN_GAP_DP * density
         val gl = art.left - rect.left; val gr = rect.right - art.right
         if (gl >= minGap) sideMelt(c, rect.left, art.left)

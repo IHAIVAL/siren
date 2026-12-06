@@ -136,6 +136,19 @@ private fun Main(m: BrowseModel) {
         // (old SettingsMain, user 12-02 "테스터가 직접 불만 업로드 할수 있게": what they write and their screenshots, to GitHub)
         GroupRow(stringResource(R.string.feedback_title), BIcon.NOTE, onClick = { go("feedback") })
     }
+    // (old SettingsMain's debug group, PORT_PLAN P1: the self test, and in debug builds the frame report, old About's row:
+    // where frames dropped since the last report, shared as text, then a new recording starts)
+    Group(stringResource(R.string.debug_group)) {
+        val ctx = LocalContext.current
+        GroupRow(stringResource(R.string.selftest_title), BIcon.CHECK, com.oneuibook.siren.next.selftest.SelfTest.summaryLine(ctx), { go("selftest") })
+        if (com.oneuibook.siren.next.ci.FrameStats.enabled) {
+            val name = stringResource(R.string.frame_report)
+            GroupRow(name, BIcon.WAVE, com.oneuibook.siren.next.ci.FrameStats.summaryLine(), {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, com.oneuibook.siren.next.ci.FrameStats.report(true))
+                runCatching { ctx.startActivity(Intent.createChooser(send, name)) }
+            })
+        }
+    }
 }
 
 /** Spotify account: who is signed in and the plan, sign in again (for in-app playback), sign out; the developer app. */
@@ -447,10 +460,6 @@ private fun About(m: BrowseModel) {
         Toggle(BIcon.CLOCK, stringResource(R.string.upd_auto), auto) { auto = it; m.prefs.edit().putBoolean(Updater.PREF_AUTO, it).apply() }
     }
     Caption(stringResource(R.string.about_note))
-    // (old Settings > Debug > Self test; Next has no debug page yet)
-    Group(null) {
-        GroupRow(stringResource(R.string.selftest_title), BIcon.INFO, com.oneuibook.siren.next.selftest.SelfTest.summaryLine(ctx), { m.open(Route.Settings("selftest")) })
-    }
 }
 
 /** The offer of a newer release: its notes, "update now" (download, check, install) or later. */

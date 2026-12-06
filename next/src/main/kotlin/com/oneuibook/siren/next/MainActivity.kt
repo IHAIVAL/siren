@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
         handle(intent)
         com.oneuibook.siren.next.ci.Ci.handle(this, intent)
         setContent { AppShell(app) }
+        com.oneuibook.siren.next.ci.FrameStats.install(this)   // debug builds: Settings > Debug > Frame report
     }
 
     /** The music files permission was answered (old code 41): the library is read. */
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        com.oneuibook.siren.next.ci.FrameStats.uninstall(this)
         SpotifyWebDevice.detach(this)
         if (SpotifyWebDevice.starter == (::startDevice)) SpotifyWebDevice.starter = null
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(null)
