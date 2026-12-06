@@ -10,6 +10,10 @@ name: next-release
 # A push to the release branch or a manual run is a dry run: everything but the publishing (signed with the release key
 # when the secrets are there, else a throwaway key; the log says which).
 on:
+  # (cloud sessions can't push tags: the user can also publish a release with a next-v tag on GitHub's web page, and
+  # this run then builds, checks and adds the APK and notes to that release)
+  release:
+    types: [published]
   push:
     tags: ['next-v*']
     branches: [claude/project-thread-t2xq4m]
@@ -27,6 +31,7 @@ env:
   LABEL: Siren
 jobs:
   build:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'next-v')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs:
@@ -228,6 +233,12 @@ jobs:
             echo "APK SHA-256: \`$(cut -d' ' -f1 "dist/siren-$VER.apk.sha256")\`  "
             echo "서명 인증서 SHA-256: \`$RELEASE_CERT_SHA256\`"
           } > /tmp/notes.md
-          # the alpha is always a pre-release (friends only)
-          gh release create "$TAG" "dist/siren-$VER.apk" "dist/siren-$VER.apk.sha256" \
-            --verify-tag --prerelease --title "Siren $VER (알파)" --notes-file /tmp/notes.md
+          # the alpha is always a pre-release (friends only); a release made on the web page gets the APK and notes
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "dist/siren-$VER.apk" "dist/siren-$VER.apk.sha256" --clobber
+            gh release edit "$TAG" --prerelease --title "Siren $VER (알파)" --notes-file /tmp/notes.md
+          else
+            gh release create "$TAG" "dist/siren-$VER.apk" "dist/siren-$VER.apk.sha256" \
+              --verify-tag --prerelease --title "Siren $VER (알파)" --notes-file /tmp/notes.md
+          fi
+          echo "::notice::published https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
