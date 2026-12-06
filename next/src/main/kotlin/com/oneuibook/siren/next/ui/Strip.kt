@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import com.oneuibook.siren.next.look.glass
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -63,9 +64,8 @@ fun NowStrip(
     /** A tap on the strip's text (old queueText) and on the output's icon. */
     onTap: () -> Unit,
     onOutput: () -> Unit,
-    /** What is behind the strip (the player's background, cover and mirror) and where its origin is from the strip (dp). */
-    back: com.oneuibook.siren.next.look.Backdrop? = null,
-    backAt: Offset = Offset.Zero,
+    /** What is behind the strip (the player's background, cover and mirror). */
+    back: dev.chrisbanes.haze.HazeState? = null,
     /** The cover's two wash colours (old Glass.wash). */
     wash: List<Int>? = null,
     /** How many songs the playlist / album has (shown after its name on the phone's strip), or 0. */
@@ -73,7 +73,6 @@ fun NowStrip(
     /** A tap on the strip beside its text (old toggleSheet: the sheet's handle). */
     onPill: () -> Unit = onTap,
 ) {
-    val blur = androidx.compose.ui.graphics.rememberGraphicsLayer()
     if (alpha <= 0.01f || box.w <= 1f || box.h <= 1f) return
     // (the sheet up: the strip is the dark sheet's head, white on it, its own face gone into the sheet's)
     val sk = sheet.coerceIn(0f, 1f)
@@ -85,18 +84,11 @@ fun NowStrip(
         Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("strip").graphicsLayer { this.alpha = alpha }
             .clickable(remember { MutableInteractionSource() }, null, onClick = onPill),
     ) {
+        // (old GlassChip card / sheet: the plateau's dark glass, light frost in the light theme, over what is behind
+        // blurred 28dp, the cover's wash, a soft shadow; no light rim, a hairline in the light theme only)
+        Box(Modifier.fillMaxSize().glass(back, RoundedCornerShape(r.dp), face, dark, blurDp = 28f, alpha = { 1f - sk }, wash = wash,
+            shadow = 0.30f, rawTint = true))
         Canvas(Modifier.fillMaxSize()) {
-            val rp = r.dp.toPx()
-            // (old GlassChip card / sheet: the plateau's dark glass, light frost in the light theme, over what is behind
-            // blurred 28dp, the cover's wash, a soft shadow; no light rim, a hairline in the light theme only)
-            val shape = androidx.compose.ui.graphics.Path().apply {
-                addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, CornerRadius(rp)))
-            }
-            with(com.oneuibook.siren.next.look.Glass) {
-                frost(back, blur, shape, androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), face, dark,
-                    blurDp = 28f, padDp = 12f, alpha = 1f - sk, wash = wash, shadow = 0.30f, rawTint = true,
-                    backAt = Offset(backAt.x * density, backAt.y * density))
-            }
             val g = 1f - wide
             if (g > 0.01f) {
                 val gw = 36.dp.toPx(); val gh = 5.dp.toPx(); val gy = 7.dp.toPx()

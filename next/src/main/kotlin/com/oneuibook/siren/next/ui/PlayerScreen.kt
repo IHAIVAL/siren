@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.ci.ciMark
-import com.oneuibook.siren.next.look.backdropOf
+import dev.chrisbanes.haze.hazeSource
 import com.oneuibook.siren.next.ci.Ci
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.art.ShownTrack
@@ -229,8 +229,7 @@ fun PlayerScreen(
         val sNow by androidx.compose.runtime.rememberUpdatedState(s)
         val shownId = shown.track?.id
         val shownNow by androidx.compose.runtime.rememberUpdatedState(shownId)
-        val stageBackdrop = remember { com.oneuibook.siren.next.look.Backdrop() }
-        stageBackdrop.layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+        val stageBackdrop = dev.chrisbanes.haze.rememberHazeState()
         // (the window's width now: a turn keeps the kind on the unfolded 폴드 울트라, so the gesture's own copy would be stale)
         val winW by androidx.compose.runtime.rememberUpdatedState(win.w)
         androidx.compose.runtime.LaunchedEffect(shownId) { moves.shown(shownId); moves.flipBackNow() }
@@ -323,7 +322,7 @@ fun PlayerScreen(
             val sw = moves.swipe.value
             val cv = lay.cover.offset(-o.l, -o.t)
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
-            Box(Modifier.fillMaxSize().backdropOf(stageBackdrop)) {
+            Box(Modifier.fillMaxSize().hazeSource(stageBackdrop)) {
                 StageBack(shown.art, dark = themeDark)
                 // (old draw: under the region the front stays as it is; in it the front turns away over the bed for the
                 // first half of the turn, and the album side turns in for the second)
@@ -502,7 +501,7 @@ fun PlayerScreen(
             NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, motion.progress.sheet * lay.raise, shown.art?.cover,
                 from,
                 if (auto) s.upNext.firstOrNull()?.let { "${it.title} · ${it.artist}" }.orEmpty() else s.context.name.ifEmpty { shownTrack?.album.orEmpty() },
-                label.copy(name = outName), dark, back = stageBackdrop, backAt = androidx.compose.ui.geometry.Offset(-(lay.strip.l - o.l), -(lay.strip.t - o.t)), wash = s.palette.glow.take(2), count = s.context.count, onTap = { motion.toggleSheet() }, onOutput = actions::output, onPill = { if (swipeUp()) motion.sheetUpOrDown() else motion.toggleSheet() })
+                label.copy(name = outName), dark, back = stageBackdrop, wash = s.palette.glow.take(2), count = s.context.count, onTap = { motion.toggleSheet() }, onOutput = actions::output, onPill = { if (swipeUp()) motion.sheetUpOrDown() else motion.toggleSheet() })
             // (old drawPlateauLyricsBg: the card's ground is the player's background and, on one column, the mirror, at the
             // card's place, never the cover: where the card reaches over the cover it does not show through)
             val pl = lay.plateau

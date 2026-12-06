@@ -89,6 +89,10 @@ dependencies {
     // has, app/build.gradle.kts; brings Compose material3 with it, which Next itself does not use)
     implementation("com.mocharealm.accompanist:lyrics-ui:2.0.0")
     implementation("com.mocharealm.accompanist:lyrics-core:0.5.1")
+    // the frosted glass of the bars, strip, menus and sheets (user 12-06 "14 ㅇㅋ": Haze approved; latest stable on
+    // Maven Central, checked 2026-12-06: 2.x keeps the blur in its own artifact)
+    implementation("dev.chrisbanes.haze:haze:2.2.0")
+    implementation("dev.chrisbanes.haze:haze-blur:2.2.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }

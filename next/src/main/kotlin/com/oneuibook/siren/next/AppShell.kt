@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
-import com.oneuibook.siren.next.look.backdropOf
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.runtime.Composable
@@ -200,9 +201,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         } }
         // (the app under the menus is recorded: their glass blurs it, old GlassMenu over Glass.Backdrop. Ally QA 12-06: the
         // old sheets were frosted with the cover's colours in them, Next's plain white)
-        val appBack = remember { com.oneuibook.siren.next.look.Backdrop() }
-        appBack.layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-        Box(Modifier.fillMaxSize().backdropOf(appBack)) {
+        val appBack = rememberHazeState()
+        Box(Modifier.fillMaxSize().hazeSource(appBack)) {
             // (the pages make room for the player beside them once it is there, not on its way: b32 item 2; the music bar
             // is drawn until the player growing out of it covers it)
             val beside by remember(motion) { androidx.compose.runtime.derivedStateOf { motion.open.value >= 1f } }
@@ -252,12 +252,11 @@ private fun Pages(
         val places by m.nav.places.collectAsState()
         val barH = Dock.chrome(Dock.geometry(w, h, win.insets.bottom, tablet, places.size + 1, if (music) 1f else 0f, if (folded && collapses && music && win.w < Dock.ROW_MIN_W) 1f else 0f, win.w), h)
         val cover = s.palette.corners.take(3)
-        // (the pages recorded for the bars' frost, old Glass.Backdrop)
-        val backdrop = remember { com.oneuibook.siren.next.look.Backdrop() }
-        backdrop.layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+        // (the pages are what the bars' frost blurs, old Glass.Backdrop)
+        val backdrop = rememberHazeState()
         // (the pages size their cards for the app's window, as the shell measured it)
         androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h)) {
-            BrowseHost(m, actions, Modifier.fillMaxSize().backdropOf(backdrop).nestedScroll(fold),
+            BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
                 padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false)
         }
         BottomBar(app, m, w, h, folded && collapses, win.insets.bottom, tablet, openPlayer, Modifier.fillMaxSize(), showMusic = music, windowW = win.w,

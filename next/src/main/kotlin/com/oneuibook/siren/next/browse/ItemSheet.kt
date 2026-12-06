@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -40,7 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import com.oneuibook.siren.next.look.glass
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -315,34 +316,23 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
     // it; where nothing is recorded under it (a sheet inside the pages) it is drawn solid so the page does not show through)
     val panel = if (look.dark) Color(0xFF161618) else Color(0xFFFAFAFC)
     val glass = com.oneuibook.siren.next.look.LocalGlassBack.current
-    val blur = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val text = if (look.dark) Color.White else Color(0xFF0A0A0C)
     val text2 = if (look.dark) Color(0x99FFFFFF) else Color(0x99000000)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fade = (k.value - drag.value / maxOf(1f, h.toFloat())).coerceIn(0f, 1f)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade }.background(Color.Black.copy(alpha = SCRIM))
             .clickable(remember { MutableInteractionSource() }, null, onClick = dismiss))
-        Column(Modifier.align(Alignment.BottomCenter).widthIn(max = MAX_W_DP.dp).fillMaxWidth()
+        val shape = RoundedCornerShape(topStart = RADIUS_DP.dp, topEnd = RADIUS_DP.dp)
+        Box(Modifier.align(Alignment.BottomCenter).widthIn(max = MAX_W_DP.dp).fillMaxWidth()
             .heightIn(max = maxHeight - TOP_GAP_DP.dp)
             .onSizeChanged { h = it.height }
             .graphicsLayer { translationY = (1f - k.value) * h + drag.value }
-            .then(if (glass == null) Modifier.background(panel, RoundedCornerShape(topStart = RADIUS_DP.dp, topEnd = RADIUS_DP.dp))
-            else Modifier.drawBehind {
-                val r = RADIUS_DP.dp.toPx()
-                val shape = androidx.compose.ui.graphics.Path().apply {
-                    addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height,
-                        topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(r), topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(r)))
-                }
-                // (where the app's origin is from the sheet: it stands at the window's foot, centred, and slides)
-                val rootW = this@BoxWithConstraints.maxWidth.toPx(); val rootH = this@BoxWithConstraints.maxHeight.toPx()
-                val at = androidx.compose.ui.geometry.Offset(-(rootW - size.width) / 2f, -(rootH - size.height + (1f - k.value) * h + drag.value))
-                with(com.oneuibook.siren.next.look.Glass) {
-                    frost(glass.back, blur, shape, androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height),
-                        if (look.dark) Color(0xE6161618) else Color(0xEBFAFAFC), look.dark, blurDp = 6f, padDp = 17f,
-                        wash = glass.wash, shadow = 0.22f, rawTint = true, backAt = at)
-                }
-            })
-            .windowInsetsPadding(WindowInsets.navigationBars)) {
+            .then(if (glass == null) Modifier.background(panel, shape) else Modifier)) {
+            // (it is placed again as the sheet slides, so the blur knows where the sheet is over the app)
+            if (glass != null) Box(Modifier.matchParentSize().offset { k.value; drag.value; androidx.compose.ui.unit.IntOffset.Zero }
+                .glass(glass.back, shape, if (look.dark) Color(0xE6161618) else Color(0xEBFAFAFC), look.dark, blurDp = 6f,
+                    wash = glass.wash, shadow = 0.22f, rawTint = true))
+          Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
             Column(Modifier.fillMaxWidth().pointerInput(key) {
                 detectVerticalDragGestures(onDragEnd = {
                     if (drag.value > minOf(with(density) { 96.dp.toPx() }, h / 3f)) dismiss() else scope.launch { drag.animateTo(0f, tween(220)) }
@@ -360,6 +350,7 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
                 Box(Modifier.fillMaxWidth().height(1.dp).background(if (look.dark) Color(0x26FFFFFF) else Color(0x1F000000)))
             }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { rows(dismiss) }
+          }
         }
     }
 }

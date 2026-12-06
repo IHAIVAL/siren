@@ -27,6 +27,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
+import com.oneuibook.siren.next.look.glass
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -181,10 +186,9 @@ private const val MINI_RIM = 0x5CFFFFFF
 
 /** The old Ui.barTint at the default glass level (over the blurred pages). */
 private fun barTint(dark: Boolean) = com.oneuibook.siren.next.look.Glass.barTint(dark)
-/** Old Dock: the tab pill's blur (Ui.barBlur at the default level), the music bar's (MINI_BLUR_DP), the room sampled around them. */
+/** Old Dock: the tab pill's blur (Ui.barBlur at the default level) and the music bar's (MINI_BLUR_DP). */
 private const val BAR_BLUR_DP = 6f
 private const val MINI_BLUR_DP = 24f
-private const val GLASS_PAD_DP = 17f
 private fun ink(dark: Boolean) = Color(if (dark) 0xFFFCFCFF else 0xFF010102)
 private fun ink2(dark: Boolean) = Color(if (dark) 0xFF99999E else 0xFF77777A)
 
@@ -195,12 +199,10 @@ fun BottomBar(
     /** A drag up from the music bar moves the player with the finger (dp, up negative), then lets go (dp a second). */
     onOpenDrag: ((Float) -> Unit)? = null, onOpenRelease: ((Float) -> Unit)? = null,
     /** The pages behind, for the bars' frost (old Dock's Glass backdrop). */
-    backdrop: com.oneuibook.siren.next.look.Backdrop? = null,
+    backdrop: dev.chrisbanes.haze.HazeState? = null,
     /** The player has grown over the music bar: the bar is not drawn (it keeps its place; read as it is drawn). */
     miniCovered: () -> Boolean = { false },
 ) {
-    val miniBlur = androidx.compose.ui.graphics.rememberGraphicsLayer()
-    val barBlur = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val s by app.store.state.collectAsState()
     val ready by app.art.ready.collectAsState()
     val places by m.nav.places.collectAsState()
@@ -302,6 +304,27 @@ fun BottomBar(
             }
         }
     Box(modifier.fillMaxSize()) {
+        // the glass of the music bar and of the tab pill, under what the canvas draws on them
+        // (old drawMini, user 12-03 "하단 재생바 ... 블러 적용": glass like the plateau, what is behind blurred, 24dp)
+        val glow = if (t != null) s.palette.glow.take(2) else null
+        g.mini?.let { mini ->
+            if (miniShow > 0.01f && t != null) Box(Modifier.offset(mini.l.dp, mini.t.dp).requiredSize(mini.w.coerceAtLeast(0f).dp, mini.h.coerceAtLeast(0f).dp)
+                .graphicsLayer { alpha = if (miniCovered()) 0f else 1f }
+                .glass(backdrop, RoundedCornerShape(minOf(mini.h / 2f, Dock.CARD_R).dp), barTint(dark), dark, blurDp = MINI_BLUR_DP,
+                    alpha = { miniShow }, wash = glow))
+        }
+        // (old drawBar: the pill and the folded first tab are one glass surface, frosted over the pages)
+        val faces = listOfNotNull(g.pill, g.foldTab)
+        val all = LBox(faces.minOf { it.l }, faces.minOf { it.t }, faces.maxOf { it.r }, faces.maxOf { it.b })
+        val k = androidx.compose.ui.platform.LocalDensity.current.density
+        val barShape = remember(faces, all, k) {
+            GenericShape { _, _ ->
+                for (b in faces) addRoundRect(RoundRect((b.l - all.l) * k, (b.t - all.t) * k, (b.r - all.l) * k, (b.b - all.t) * k,
+                    CornerRadius(minOf(b.h / 2f, Dock.CARD_R) * k)))
+            }
+        }
+        Box(Modifier.offset(all.l.dp, all.t.dp).requiredSize(all.w.coerceAtLeast(0f).dp, all.h.coerceAtLeast(0f).dp)
+            .glass(backdrop, barShape, barTint(dark), dark, blurDp = BAR_BLUR_DP, wash = glow))
         Canvas(Modifier.fillMaxSize()) {
             val dp = density
             fun cardR(b: LBox) = minOf(b.h / 2f, Dock.CARD_R) * dp
@@ -312,11 +335,6 @@ fun BottomBar(
                 val sz = Size(mini.w * dp, mini.h * dp)
                 val mr = cardR(mini)
                 val miniPath = Path().apply { addRoundRect(RoundRect(o.x, o.y, o.x + sz.width, o.y + sz.height, CornerRadius(mr))) }
-                // (old drawMini, user 12-03 "하단 재생바 ... 블러 적용": glass like the plateau, what is behind blurred, 24dp)
-                with(com.oneuibook.siren.next.look.Glass) {
-                    frost(backdrop, miniBlur, miniPath, androidx.compose.ui.geometry.Rect(o, sz), barTint(dark), dark,
-                        blurDp = MINI_BLUR_DP, padDp = GLASS_PAD_DP, alpha = miniShow, wash = s.palette.glow.take(2))
-                }
                 clipPath(miniPath) {
                     val onArt = wash != null
                     if (wash != null) {
@@ -360,20 +378,6 @@ fun BottomBar(
                 drawRoundRect(Color(MINI_RIM), Offset(o.x + 0.5f * dp, o.y + 0.5f * dp), Size(sz.width - dp, sz.height - dp), CornerRadius(mr), style = Stroke(dp), alpha = miniShow)
             }
             // the tab pill (and, folded, the first tab's button)
-            // (old drawBar: the pill and the folded first tab are one glass surface, frosted over the pages)
-            val barPath = Path()
-            var barBounds: androidx.compose.ui.geometry.Rect? = null
-            for (b in listOfNotNull(g.pill, g.foldTab)) {
-                val r = androidx.compose.ui.geometry.Rect(b.l * dp, b.t * dp, b.r * dp, b.b * dp)
-                barPath.addRoundRect(RoundRect(r, CornerRadius(cardR(b))))
-                barBounds = barBounds?.let { androidx.compose.ui.geometry.Rect(minOf(it.left, r.left), minOf(it.top, r.top), maxOf(it.right, r.right), maxOf(it.bottom, r.bottom)) } ?: r
-            }
-            barBounds?.let { bb ->
-                with(com.oneuibook.siren.next.look.Glass) {
-                    frost(backdrop, barBlur, barPath, bb, barTint(dark), dark, blurDp = BAR_BLUR_DP, padDp = GLASS_PAD_DP,
-                        wash = if (t != null) s.palette.glow.take(2) else null)
-                }
-            }
             val pill = g.pill
             val tabsA = (1f - collapse * 2.2f).coerceIn(0f, 1f)
             val slotW = (pill.w - 10f) / slots.size
