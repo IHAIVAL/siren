@@ -118,6 +118,11 @@ jobs:
           echo "label: $GOT"
           [ "$GOT" = "$LABEL" ] || { echo "::error::app label is '$GOT', expected '$LABEL'"; exit 1; }
           grep -q "debuggable" /tmp/badging.txt && { echo "::error::release APK is debuggable"; exit 1; }
+          # ONNX Runtime's AAR adds a start-up provider that loads the engine and prepares its own usage telemetry; Next's
+          # manifest removes it (tools:node="remove") and the merged manifest must not have it back
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > /tmp/manifest.txt
+          grep -q "TelemetryInitializer" /tmp/manifest.txt && { echo "::error::ai.onnxruntime.TelemetryInitializer is in the manifest"; exit 1; }
+          echo "native: $(unzip -l "$APK" | grep -o 'lib/[^/]*/' | sort -u | tr '\n' ' ')"
           # (a dry run uses the release secrets when they are set: this line tells whether they are in and right)
           if [ "$CERT" = "$RELEASE_CERT_SHA256" ]; then echo "::notice::release key: OK (secrets set and match)"; else echo "::warning::release key: NOT used"; fi
           if [ "$PUBLISH" = 1 ] && [ "$CERT" != "$RELEASE_CERT_SHA256" ]; then
