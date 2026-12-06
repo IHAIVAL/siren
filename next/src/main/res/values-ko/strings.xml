@@ -40,6 +40,7 @@
     <string name="play_failed_code">재생 요청 실패 (%1$s)</string>
     <string name="play_device_error">이 휴대폰 재생기 오류: %1$s</string>
     <string name="play_no_sound">Spotify는 곡을 받았는데 이 휴대폰 재생기가 시작하지 않았어요 (%1$s)</string>
+    <string name="play_remote_gone">%1$s에 연결할 수 없어요</string>
     <string name="play_no_sound_unknown">이유 없음</string>
     <string name="relogin_streaming">앱 안에서 바로 재생하려면 설정 › 계정에서 \'다시 연결\'을 눌러 주세요.</string>
     <string name="lyrics_hook">가사 직접 연결</string>

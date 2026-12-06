@@ -62,6 +62,8 @@ class SpotifyPlayback(
         const val SOUND_WAIT_MS = 6000L
         /** [Problem.code]: Spotify took the play, the in-app device never started. */
         const val NO_SOUND = -2
+        /** [Problem.code]: the other device that was playing is gone ([Problem.detail] its name; S2). */
+        const val REMOTE_GONE = -3
         /**
          * `/me/player` while a song plays elsewhere and the app is on screen: just after the shown song should end (the
          * next one is known at once), never more than 90 s apart (b19 review, user "API로 재생 확인이면 소모량"); every
@@ -118,7 +120,7 @@ class SpotifyPlayback(
         if (!yielded && st.playback.playing && st.track?.id?.source == com.oneuibook.siren.next.state.Source.SPOTIFY) {
             lastCommand = clock()
             if (inAppActive) device.togglePlay(true, 0)
-            else if (!(sessionCtl() && session.pause())) command("PUT", "/me/player/pause")
+            else if (!(sessionCtl() && session.pause())) command("PUT", "/me/player/pause", user = false)
         }
         yielded = true
     }
@@ -274,9 +276,9 @@ class SpotifyPlayback(
             device.seek(0)
             device.togglePlay(wasPlaying = false, fadeMs = 0)
         } else {
-            command("PUT", withDevice("/me/player/play"), JSONObject().put("uris", JSONArray().put(prev.trackUri)).toString())
+            command("PUT", withDevice("/me/player/play"), JSONObject().put("uris", JSONArray().put(prev.trackUri)).toString(), user = false)
         }
-        sendRepeat(RepeatMode.ONE)
+        sendRepeat(RepeatMode.ONE, user = false)
         return true
     }
 
@@ -320,7 +322,7 @@ class SpotifyPlayback(
         if (repeatFixTrack != trackId) { repeatFixTrack = trackId; repeatFixes = 0 }
         if (repeatFixes >= 2) return
         repeatFixes++
-        sendRepeat(wantedRepeat)
+        sendRepeat(wantedRepeat, user = false)
     }
 
     // ---- commands ----
@@ -330,19 +332,27 @@ class SpotifyPlayback(
         store.update(f)
     }
 
-    private fun command(method: String, path: String, body: String? = null) = io {
+    /** [user]: the user pressed something (a vanished remote device is then said, S2); false for the app's own fixes. */
+    private fun command(method: String, path: String, body: String? = null, user: Boolean = true) {
+        // (where the command was meant to go, read now: the answer comes later)
+        val remote = reportedDevice?.takeIf { it.id != device.deviceId }
+        io {
         com.oneuibook.siren.next.ci.Ci.note("command $method $path")
         try {
             api.call(method, path, body)
         } catch (e: ApiError) {
             // (old Player.command: only a missing device, no Premium and a lost login are said; anything else just reads
             // the state again. b32: every failed skip, seek, shuffle or repeat was toasted as a failed play)
-            when (e.code) {
-                404 -> recoverNoDevice(method, path, body)?.let(::failedPlay)
-                401, 403 -> failedPlay(Problem(e.code, e.reason))
+            when {
+                // S2: the device playing (a TV, a PC) is gone. Prism moved the song to this phone or another device
+                // without asking; Siren says so and shows what Spotify really has. Picking "이 휴대폰" brings it here.
+                e.code == 404 && remote != null -> if (user) failedPlay(Problem(REMOTE_GONE, remote.name)) else refresh(force = true)
+                e.code == 404 -> recoverNoDevice(method, path, body)?.let(::failedPlay)
+                e.code == 401 || e.code == 403 -> failedPlay(Problem(e.code, e.reason))
                 else -> refresh(force = true)
             }
         } catch (e: Exception) { refresh(force = true) }
+        }
     }
 
     private fun withDevice(path: String, id: String? = targetDeviceId()): String =
@@ -414,7 +424,8 @@ class SpotifyPlayback(
         return next
     }
 
-    private fun sendRepeat(r: RepeatMode) = command("PUT", withDevice("/me/player/repeat?state=${SpotifyMapping.repeatName(r)}"))
+    private fun sendRepeat(r: RepeatMode, user: Boolean = true) =
+        command("PUT", withDevice("/me/player/repeat?state=${SpotifyMapping.repeatName(r)}"), user = user)
 
     /** Plays [contextUri] from [offsetUri]; if Spotify refuses the context, the [fallbackUris] list from [fallbackIndex]. */
     fun playContext(contextUri: String, offsetUri: String? = null, fallbackUris: List<String> = emptyList(), fallbackIndex: Int = 0) {

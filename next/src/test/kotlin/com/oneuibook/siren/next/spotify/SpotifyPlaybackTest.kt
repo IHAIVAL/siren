@@ -421,4 +421,27 @@ class SpotifyPlaybackTest {
         assertTrue(sent.toString(), sent.none { it.contains("device_id=TV") || it.contains("device_id=S25") || it.contains("\"TV\"") })
         assertEquals(listOf(0), problems.map { it.code })
     }
+
+    /** S2: ▶ while the player names a TV that is gone: said, state read again, nothing moved to this phone or elsewhere. */
+    @Test fun connectS2VanishedRemoteIsSaidNotMoved() {
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.applyApi(org.json.JSONObject(player("T1", "TV", "Living room TV", playing = false)), clock)
+        routes["PUT /me/player/play"] = { HttpResponse(404, notFound) }
+        routes["GET /me/player/devices"] = { HttpResponse(200, twoOthers) }
+        sent.clear()
+        pb.toggle()
+        assertEquals(listOf(SpotifyPlayback.REMOTE_GONE), problems.map { it.code })
+        assertEquals("Living room TV", problems[0].detail)
+        assertTrue(sent.toString(), sent.none { it.contains("PHONE") || it.contains("S25") || it.startsWith("PUT /me/player ") })
+        assertTrue("the real state is read again", sent.any { it.startsWith("GET /me/player?") })
+        assertTrue("no SDK call either", dev.calls.none { it == "toggle" })
+        // the app's own repeat fix to the gone device says nothing
+        problems.clear()
+        routes["PUT /me/player/repeat"] = { HttpResponse(404, notFound) }
+        prefs.edit().putString("repeat", "track").apply()
+        pb.applyApi(org.json.JSONObject(player("T1", "TV", "Living room TV", playing = false, repeat = "off")), clock + 10_000)
+        assertTrue(problems.toString(), problems.isEmpty())
+    }
 }
