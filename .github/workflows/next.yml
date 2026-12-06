@@ -56,6 +56,14 @@ jobs:
                       bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:200]}")
           print(f"::notice::next unit tests: {t} run, {f} failed")
           for b in bad: print(f"::error::{b}")
+          # the behaviour checks that failed, by id and window (the test's own report names only its last line)
+          ok = 0
+          for p in glob.glob('next/build/outputs/behaviour/*.tsv'):
+              for line in open(p, encoding='utf-8'):
+                  c = line.rstrip('\n').split('\t')
+                  if 'PASS' in c: ok += 1
+                  elif 'FAIL' in c: print(f"::error::behaviour {' | '.join(c)[:600]}")
+          print(f"::notice::next behaviour checks: {ok} passed")
           PY
       - run: |
           SHA=$(git rev-parse --short HEAD)
