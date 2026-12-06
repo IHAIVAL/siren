@@ -639,7 +639,7 @@ object SelfTest {
         return (fin.optString("issue").takeIf { it.startsWith("https://") } ?: fin.getString("url")) to notice
     }
 
-    private fun relay(path: String, type: String, body: String): JSONObject {
+    internal fun relay(path: String, type: String, body: String): JSONObject {
         val c = URL(relayUrl().trimEnd('/') + path).openConnection() as HttpURLConnection
         try {
             c.instanceFollowRedirects = false

@@ -158,6 +158,9 @@ object RecapStore {
             byArtist.values.sortedByDescending { it.plays }.take(5), albumPlays)
     }
 
+    /** The [n] songs played last, newest first (the feedback page's "last plays", old PlayWatch.recent). */
+    fun recent(c: Context, n: Int): List<Entry> = synchronized(lock) { load(c).sortedByDescending { it.lastPlayedAt }.take(n) }
+
     /** Forgets what was read (tests, and a restore of the settings backup). */
     fun reset() = synchronized(lock) { cache = null; file = null; lastCounted = null }
 
