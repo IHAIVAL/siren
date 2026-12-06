@@ -5,6 +5,7 @@ import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -39,7 +40,9 @@ class LyricsStore(
         val want = listOfNotNull(s.track) + s.upNext.take(1)
         val ids = want.map { it.id }.toSet()
         synchronized(asked) { asked.retainAll(ids) }
-        known.value = known.value.filterKeys { it in ids }
+        // (every change of the map is atomic: this runs on the main thread at each change of the player's state while
+        // the lookup thread puts what it found; a plain read-then-write here threw arriving lyrics away for good)
+        known.update { m -> m.filterKeys { it in ids } }
         want.forEach { ask(it) }
     }
 
@@ -79,7 +82,7 @@ class LyricsStore(
         }
     }
 
-    private fun put(id: TrackId, v: LyricsFor) = synchronized(known) { known.value = known.value + (id to v) }
+    private fun put(id: TrackId, v: LyricsFor) = known.update { it + (id to v) }
 
     private fun file(id: TrackId): File {
         val h = MessageDigest.getInstance("SHA-1").digest(id.value.toByteArray()).joinToString("") { "%02x".format(it) }
