@@ -8,6 +8,8 @@ mkdir -p "$OUT"
 APK=$(ls "$DIST"/siren-*.apk | head -1)
 adb wait-for-device
 adb install -r "$APK" || { echo "::error::install failed"; exit 1; }
+# a busy CI emulator often shows "Pixel Launcher isn't responding" over everything; crashes are read from the log
+adb shell settings put global hide_error_dialogs 1
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2> /dev/null
 adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > /dev/null
