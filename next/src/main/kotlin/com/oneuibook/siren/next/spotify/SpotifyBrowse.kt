@@ -26,6 +26,7 @@ class SpotifyBrowse(
 
     companion object {
         private const val MIN = 60_000L
+        const val MY_PLAYLISTS = "/me/playlists?limit=50"
         private const val HOUR = 60 * MIN
         private const val DAY = 24 * HOUR
 
@@ -35,7 +36,7 @@ class SpotifyBrowse(
         /** How long an answer is used without asking again (old Spotify.cacheTtlMs). */
         fun freshMs(p: String): Long = when {
             p.startsWith("/me/player/recently-played") -> 30 * MIN
-            p.startsWith("/me/top/") -> 6 * HOUR
+            p.startsWith("/me/top/") -> DAY   // (A9: was 6 h; Spotify's own top lists change slowly)
             p.startsWith("/me/") || p.startsWith("/playlists/") -> 30 * MIN
             fixed(p) -> 7 * DAY
             p.startsWith("/search") -> 6 * HOUR
@@ -53,6 +54,48 @@ class SpotifyBrowse(
         /** Live answers that are never kept. */
         fun cacheable(p: String) = !(p.startsWith("/me/player") && !p.startsWith("/me/player/recently-played")) &&
             !p.contains("/contains")
+
+        private val LIMIT = Regex("([?&])limit=(\\d+)")
+        private val ONE_PLAYLIST = Regex("^/playlists/[^/?]+\\?fields=.*$")
+        private val ARTIST_RECORDS = Regex("^/artists/[^/?]+/albums\\?include_groups=album,single(&limit=\\d+)?$")
+        private val FULL_LISTS = listOf("/me/top/artists?", "/me/top/tracks?", "/me/tracks?", "/me/albums?", "/me/playlists?", "/me/following?type=artist")
+
+        /**
+         * (API diet A2) One address per list: the same list asked with different sizes was asked and kept once per size.
+         * Every size of these lists is asked as its largest page (50; an artist's albums and singles as 10, the most a
+         * development app gets) and cut to the size asked; a playlist asked for some fields only is asked whole (the
+         * same address its page uses).
+         */
+        fun canonical(p: String): String = when {
+            ONE_PLAYLIST.matches(p) -> p.substringBefore('?')
+            ARTIST_RECORDS.matches(p) -> p.substringBefore('&') + "&limit=10"
+            FULL_LISTS.any { p.startsWith(it) } && LIMIT.containsMatchIn(p) && !p.contains("offset=") -> p.replace(LIMIT, "$1limit=50")
+            else -> p
+        }
+
+        /** The size [p] asked for, when its answer is a cut of a larger one (else null). */
+        fun cutTo(p: String): Int? {
+            val c = canonical(p)
+            if (c == p) return null
+            val asked = LIMIT.find(p)?.groupValues?.get(2)?.toIntOrNull() ?: return null
+            val got = LIMIT.find(c)?.groupValues?.get(2)?.toIntOrNull() ?: return null
+            return asked.takeIf { it < got }
+        }
+
+        /** [o] with its list ("items", or one object down as in followed artists) cut to [n]. */
+        fun cut(o: JSONObject, n: Int): JSONObject {
+            fun cutIn(x: JSONObject): JSONObject {
+                val a = x.optJSONArray("items") ?: return x
+                if (a.length() <= n) return x
+                val c = JSONObject(x.toString())
+                val b = JSONArray()
+                for (i in 0 until n) b.put(a.get(i))
+                return c.put("items", b)
+            }
+            if (o.has("items")) return cutIn(o)
+            val k = o.keys().asSequence().firstOrNull { o.optJSONObject(it)?.has("items") == true } ?: return o
+            return JSONObject(o.toString()).put(k, cutIn(o.getJSONObject(k)))
+        }
 
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
         private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -95,16 +138,26 @@ class SpotifyBrowse(
 
     /** GET [path] (blocking, off the main thread): fresh saved answer, else Spotify, else the saved one, else the error. */
     fun get(path: String): JSONObject {
+        val c = canonical(path)
+        if (c == path) return getExact(path)
+        val n = cutTo(path)
+        val o = getExact(c)
+        return if (n != null) cut(o, n) else o
+    }
+
+    private fun getExact(path: String): JSONObject {
         if (savedOnly.get() == true) return (if (cacheable(path)) saved(path) else null) ?: throw NotSaved(path)
         if (!cacheable(path)) return api.call("GET", path)
         val s = saved(path)
         if (s != null && now() - savedAt(path) < freshMs(path)) return s
+        if (s != null && unchanged(path)) return s
         val mine = CompletableFuture<JSONObject>()
         val running = flying.putIfAbsent(path, mine)
         if (running != null) return runCatching { running.get() }.getOrElse { s ?: throw (it.cause ?: it) }
         try {
             val j = api.call("GET", path)
             val t = now()
+            noteSnapshot(path, j)
             mem[path] = Saved(t, j)
             runCatching { dir.mkdirs(); val tmp = File(dir, file(path).name + ".tmp"); tmp.writeText("$t\n$j"); tmp.renameTo(file(path)) }
             mine.complete(j)
@@ -115,6 +168,37 @@ class SpotifyBrowse(
         } finally {
             flying.remove(path)
         }
+    }
+
+    // ---- (API diet A12) a playlist is asked again only when its snapshot_id in the list of my playlists has changed
+
+    private val PLAYLIST = Regex("^/playlists/([^/?]+)(/items|/tracks)?(\\?.*)?$")
+
+    /** path → the playlist's snapshot_id when that answer was saved (kept on disk with the answers). */
+    private val snaps: MutableMap<String, String> by lazy {
+        val m = ConcurrentHashMap<String, String>()
+        runCatching { val o = JSONObject(File(dir, "snapshots").readText()); o.keys().forEach { k -> m[k] = o.getString(k) } }
+        m
+    }
+
+    /** The snapshot_id the saved list of my playlists gives [id] (null: not listed, or no list saved). */
+    private fun listedSnapshot(id: String): String? {
+        val a = (mem[MY_PLAYLISTS]?.json ?: saved(MY_PLAYLISTS))?.optJSONArray("items") ?: return null
+        for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; if (o.optString("id") == id) return o.optString("snapshot_id").ifEmpty { null } }
+        return null
+    }
+
+    private fun noteSnapshot(path: String, j: JSONObject) {
+        val id = PLAYLIST.find(path)?.groupValues?.get(1) ?: return
+        val snap = j.optString("snapshot_id").ifEmpty { null } ?: listedSnapshot(id) ?: return
+        snaps[path] = snap
+        runCatching { dir.mkdirs(); File(dir, "snapshots").writeText(JSONObject(snaps as Map<*, *>).toString()) }
+    }
+
+    private fun unchanged(path: String): Boolean {
+        val id = PLAYLIST.find(path)?.groupValues?.get(1) ?: return false
+        val had = snaps[path] ?: return false
+        return listedSnapshot(id) == had
     }
 
     /** The "items" of a GET (inside [key] when the list is wrapped, as in search and followed artists). */
@@ -154,6 +238,9 @@ class SpotifyBrowse(
         mem.keys.filter { k -> prefixes.any { k.startsWith(it) } }.forEach { mem.remove(it); file(it).delete() }
     }
 
+    /** A song was put in Spotify's queue (the up-next list asks again, API diet A4). */
+    @Volatile var onQueueAdd: (() -> Unit)? = null
+
     /** A change (like, save, follow, playlist edit): sent at once, then what it changes is asked again next time. */
     fun change(method: String, path: String, body: String? = null): JSONObject {
         val drop = when {
@@ -165,6 +252,7 @@ class SpotifyBrowse(
         }
         val r = api.call(method, path, body)
         forget(*drop.toTypedArray())
+        if (path.startsWith("/me/player/queue")) onQueueAdd?.invoke()
         return r
     }
 }

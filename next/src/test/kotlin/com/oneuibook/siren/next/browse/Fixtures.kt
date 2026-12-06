@@ -29,7 +29,9 @@ class Fixtures(name: String = "browse_test") {
             """{"access_token":"AT","refresh_token":"RT","expires_in":3600,"scope":"streaming user-library-read"}""")
         val path = url.removePrefix(SpotifyApi.API)
         sent += "$method $path"
-        answers[path]?.invoke() ?: answers["$method $path"]?.invoke() ?: HttpResponse(404, """{"error":{"status":404,"message":"no fixture"}}""")
+        // (API diet A2: lists go out as one canonical address; a fixture written for any of its sizes answers it)
+        (answers[path] ?: answers["$method $path"] ?: answers.entries.firstOrNull { SpotifyBrowse.canonical(it.key) == path }?.value)
+            ?.invoke() ?: HttpResponse(404, """{"error":{"status":404,"message":"no fixture"}}""")
     }
     val auth = SpotifyAuth(prefs, http) { clock }.also { a ->
         a.switchClient("client123")

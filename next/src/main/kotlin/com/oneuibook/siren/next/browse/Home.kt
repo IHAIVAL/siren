@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.browse
 
+import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import androidx.compose.ui.platform.testTag
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
@@ -120,8 +121,19 @@ object HomeRows {
         val out = ArrayList<BrowseItem>()
         val done = HashSet<String>()
         val liked = BrowseItem("liked", "liked", "liked", likedTitle)
-        fun look(type: String, id: String): BrowseItem? = runCatching {
-            Items.item(s.get(if (type == "playlist") "/playlists/$id?fields=id,uri,type,name,images,owner(display_name),description" else "/${type}s/$id"))
+        // (API diet A7) a place's name and picture come from the lists already here (my playlists, my most played and
+        // followed artists) before Spotify is asked; a playlist is asked at the address its page uses
+        fun known(type: String, id: String): BrowseItem? {
+            val lists = if (type == "playlist") listOf(SpotifyBrowse.MY_PLAYLISTS to null)
+                else listOf(TOP_ARTISTS to null, "/me/top/artists?limit=50&time_range=long_term" to null, "/me/top/artists?limit=50&time_range=short_term" to null, FOLLOWING to "artists")
+            for ((path, key) in lists) {
+                val a = runCatching { s.fromSaved { s.page(path, key) } }.getOrNull() ?: continue
+                for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; if (o.optString("id") == id) return Items.item(o) }
+            }
+            return null
+        }
+        fun look(type: String, id: String): BrowseItem? = known(type, id) ?: runCatching {
+            Items.item(s.get(if (type == "playlist") "/playlists/$id" else "/${type}s/$id"))
         }.getOrNull()
         for (e in seen) {
             if (out.size >= max) break
@@ -130,7 +142,9 @@ object HomeRows {
             val x = if (isLiked) liked else {
                 val p = e.uri.split(":")
                 if (p.size < 3) continue
-                look(p[1], p[2])?.takeIf { it.title.isNotEmpty() } ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image)
+                // (the app saw it start: its name and picture were kept then)
+                (if (e.title.isNotEmpty() && e.image != null) known(p[1], p[2]) ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image) else null)
+                    ?: look(p[1], p[2])?.takeIf { it.title.isNotEmpty() } ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image)
             }
             if (x.title.isNotEmpty()) out += x
         }
@@ -244,7 +258,8 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
         SectionTitle(title ?: s.title, number)
         if (items == null) Rail(List(6) { it }, size) { _, _ -> CoverCard(null, size, null) }
         else {
-            if (s.tracks) LaunchedEffect(items) { m.liked.check(items.map { it.id }) }
+            // (API diet A3: the liked row is the liked list: learned, not asked)
+            if (s.tracks) LaunchedEffect(items) { if (s.key == "liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
             Rail(items, size, key = { it.uri }) { i, it ->
                 CoverCard(it, size, if (s.tracks) ({ a.playUris(items.map { x -> x.uri }, i) }) else ({ m.openItem(it, a) }))
             }

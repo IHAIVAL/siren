@@ -100,7 +100,7 @@ class BrowseModel(
         refresh++
     }
 
-    val liked = LikedSongs(spotify, io)
+    val liked = LikedSongs(spotify, io, prefs)
     val homePrefs = HomePrefs(prefs)
     val search = SearchState(prefs)
     val menu = ItemMenu(spotify, io) { profile.value?.id }
@@ -160,10 +160,11 @@ class BrowseModel(
 
     /**
      * Pull to refresh: what was kept is dropped and the pages load again; while Spotify asks the app to wait the kept
-     * answers stay (a reload would only fail, old HomePage.onPullRefresh).
+     * answers stay (a reload would only fail, old HomePage.onPullRefresh). (API diet A5) Only my own lists go, as the old
+     * invalidateUserCache: albums, artists and songs (kept a week or a day) are not asked again for a pull.
      */
     fun pullRefresh() = io.execute {
-        if (spotify.browseWaitMs() <= 0L) spotify.forget("/")
+        if (spotify.browseWaitMs() <= 0L) spotify.forget("/me/", "/playlists/")
         refresh++
     }
     private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }

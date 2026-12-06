@@ -157,7 +157,7 @@ private fun ExploreShelf(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int
     if (got is Loaded.Failed) return
     val (title, items) = (got as? Loaded.Ok)?.value ?: (null to null)
     if (items != null && items.isEmpty()) return
-    if (s.tracks && items != null) LaunchedEffect(items) { m.liked.check(items.map { it.id }) }
+    if (s.tracks && items != null) LaunchedEffect(items) { if (s.key == "e_liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
     Column {
         val head: AnnotatedString = buildAnnotatedString {
             withStyle(SpanStyle(color = look.text2)) { append("$number  ") }
