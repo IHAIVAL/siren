@@ -587,11 +587,17 @@ fun PlayerScreen(
                     phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t))
             }
             // ⋮ at the player's top right (old placeMoreTop)
-            if (lay.moreAlpha > 0.01f) Box(Modifier.at(lay.more).ciMark("more").menuAnchor("more").graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
+            // (feedback 6: where the lyric buttons come up to ⋮'s dots on its row, ⋮'s touch area starts where they end, so
+            // a tap on Sing is never taken by ⋮; the dots stay where they are)
+            val chipEnd = lay.chips.r - Layout.CHIP_END
+            val moreTouch = if (lay.chipsAlpha > 0.01f && lay.chips.b > lay.more.t && lay.chips.t < lay.more.b && chipEnd > lay.more.l && chipEnd < lay.more.cx)
+                lay.more.copy(l = chipEnd) else lay.more
+            if (lay.moreAlpha > 0.01f) Box(Modifier.at(moreTouch).ciMark("more").menuAnchor("more").graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
                 // (old applyInk: in the light theme ⋮ takes the plateau's dark ink with the card, white on the lyrics;
                 // diff item 7. It turns at once half way, never a grey ⋮ that reads as fading out: b27 L1)
                 val k = if (dark || lay.lyricsAlpha >= 0.5f) 0f else 1f
-                GlyphIcon(Glyph.MORE_V, androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF1C1C1E), k), Modifier.size((lay.more.w * 0.5f).dp))
+                GlyphIcon(Glyph.MORE_V, androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF1C1C1E), k),
+                    Modifier.offset(x = (lay.more.cx - moreTouch.cx).dp).size((lay.more.w * 0.5f).dp))
             }
           }
           // (old drawBarTextFading: the music bar's title and artist stay where they were and fade out over the first

@@ -760,8 +760,9 @@ abstract class BehaviourRig {
                 val aaNow = textAt("Aa")
                 val short = ly.pane.h < Layout.SHORT_WINDOW
                 val from = if (short) minOf(m.cy - 23f, ly.pane.t + spec().insets.top + 30f) else m.cy + 17f
-                check("L4", "가로 가사: Aa·Sing이 ⋮ 줄 가운데에, ⋮ 앞에서 끝나고 가사는 그 아래부터 (폰 가로는 버튼 옆까지)",
-                    c.r <= m.l + m.w * 0.25f && aaNow != null && kotlin.math.abs(aaNow.second - m.cy) < 1f && kotlin.math.abs(ly.lyrics.t - from) < 1f,
+                // (0.0.8 b49 feedback 6: the row ends 8dp left of ⋮'s drawn dots; it ended at the panel's pad, ~45dp off)
+                check("L4", "가로 가사: Aa·Sing이 ⋮ 줄 가운데에, ⋮ 점 8dp 앞에서 끝나고 가사는 그 아래부터 (폰 가로는 버튼 옆까지)",
+                    kotlin.math.abs((c.r - Layout.CHIP_END) - (Layout.dotsLeft(m) - Layout.DOTS_GAP)) < 0.5f && aaNow != null && kotlin.math.abs(aaNow.second - m.cy) < 1f && kotlin.math.abs(ly.lyrics.t - from) < 1f,
                     "chips=$c Aa=$aaNow more=$m lyrics=${ly.lyrics} short=$short")
             }
             at(1f, if (kind().split) 1f else 0f)

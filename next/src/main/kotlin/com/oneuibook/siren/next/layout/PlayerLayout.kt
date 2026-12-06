@@ -201,6 +201,10 @@ object Layout {
     const val PANEL_IN = 16f
     /** The lyrics buttons' row ends this far inside its box (PlayerScreen's Chips padding). */
     const val CHIP_END = 4f
+    /** Gap between the lyric buttons' row and ⋮'s drawn dots when they share a row (feedback 6). */
+    const val DOTS_GAP = 8f
+    /** The left edge of ⋮'s drawn dots: the glyph is half the box wide, its dots 1.9 of 24 either side of the middle. */
+    fun dotsLeft(more: Box) = more.cx - more.w * 0.5f * (1.9f / 24f)
     /** The lyrics buttons (old LYRICS_CHIP_H_DP), this far over their row's foot; on ⋮'s row their top is 8dp under the panel's (old LYRICS_CHIP_TOP_DP). */
     const val CHIP_H = 30f
     const val CHIP_FOOT = 2f
@@ -576,7 +580,9 @@ object Layout {
         val textL = if (unfolded) maxOf(panel.l + PANEL_IN, win.w / 2f + LyricsLook.FULL_IN) else panel.l + LyricsLook.BIG_PAD
         val textR = if (unfolded) win.w - LyricsLook.FULL_IN else panel.r - LyricsLook.BIG_PAD
         val text = Box(textL, panel.t, textR, panel.b)
-        val chipsR = minOf((if (unfolded) win.w - LyricsLook.FULL_CHIP_IN else panel.r - LyricsLook.BIG_CHIP_PAD) - 1f, r.more.l + 4f) + CHIP_END
+        // (0.0.8 b49 feedback 6, user "aa, sing 버튼 삼점메뉴 가까이로": the row ends DOTS_GAP left of ⋮'s drawn dots in
+        // every layout where they share ⋮'s row; it ended at the panel's inner pad, ~45dp short of the dots)
+        val chipsR = dotsLeft(r.more) - DOTS_GAP + CHIP_END
         // (the buttons themselves on ⋮'s middle: they stand CHIP_FOOT over their row's foot. Ally QA 12-06: the row was
         // centred there, the buttons 3dp under it)
         val chipsB = r.more.cy + CHIP_H / 2f + CHIP_FOOT
