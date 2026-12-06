@@ -25,4 +25,7 @@
     <string name="lyrics_edit_check_trans">訳 %1$d 行</string>
     <string name="lyrics_share">歌詞を共有</string>
     <string name="lyrics_share_pick">この行から共有</string>
+    <!-- the source line above the first lyric and under the last (old Lyrics.sourceLine) -->
+    <string name="lyrics_top_lyrics">歌詞 %1$s</string>
+    <string name="lyrics_top_trans">翻訳 %1$s</string>
 </resources>

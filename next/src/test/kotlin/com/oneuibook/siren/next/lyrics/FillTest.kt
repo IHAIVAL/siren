@@ -71,9 +71,9 @@ class FillTest {
         assertEquals(listOf("https://m.blog.naver.com/someone/1", "https://example.com/yoasobi"), fetched.filter { !it.contains("tistory") }.take(2))
         assertTrue("no Tistory post read twice", fetched.none { it.contains("tistory") })
         assertEquals("each query searched once for both turns", searches.distinct(), searches)
-        assertEquals(listOf("tistory", "namu", "web"), Fill.default(http, java.io.File.createTempFile("miss", ".json")).let { f ->
+        assertEquals(listOf("yure", "tistory", "namu", "web"), Fill.default(http, java.io.File.createTempFile("miss", ".json")).let { f ->
             val l = Fill::class.java.getDeclaredField("sources").apply { isAccessible = true }.get(f) as List<*>
-            l.map { (it as FillSource).id }.take(3)
+            l.map { (it as FillSource).id }.take(4)
         })
     }
 
@@ -100,6 +100,78 @@ class FillTest {
         val plainOnly = Fill(listOf(Src("x") { error("no fill without Korean") }))
         assertEquals(synced, plainOnly.run(q, synced, wantKo = false, key = "k"))
         dir.deleteRecursively()
+    }
+
+    /**
+     * (user 12-07, "가중치는 성능 먹으니 단순하게"): the first source whose Korean lines cover 60 % of the lines is taken;
+     * one that covers less is kept as the best so far and the next one is asked on the lyrics as they were.
+     */
+    @Test
+    fun theFirstSourceCoveringSixtyPercentIsTakenElseTheBest() {
+        val q = LyricsQuery("YOASOBI", "Yoru ni Kakeru", "", 180_000)
+        fun some(n: Int) = { b: Lyrics? -> b!!.copy(lines = b.lines.mapIndexed { i, l -> if (i < n) l.copy(trans = "번역$i") else l }) }
+        val yure = Src("yure", some(2))            // 2 of 5: too few
+        val tistory = Src("tistory") { b -> assertTrue("asked on the lyrics as they were", b!!.lines.none { it.trans != null }); some(3)(b) }
+        val namu = Src("namu") { error("not asked once 60 % is covered") }
+        val r = Fill(listOf(yure, tistory, namu)).run(q, synced, wantKo = true, key = "k60")!!
+        assertEquals(3, r.lines.count { it.trans != null })
+        assertEquals(0.6f, Fill.share(r), 0.001f)
+        assertEquals(listOf("yure" to LyricsTrail.What.OTHER, "tistory" to LyricsTrail.What.USED), LyricsTrail.of("k60")!!.map { it.source to it.what })
+        // none covers enough: the one that covered the most
+        val a = Src("a", some(1)); val b = Src("b", some(2)); val c = Src("c") { null }
+        val best = Fill(listOf(a, b, c)).run(q, synced, wantKo = true, key = "kbest")!!
+        assertEquals(2, best.lines.count { it.trans != null })
+        assertEquals(1, c.asked)
+        assertEquals(LyricsTrail.What.USED, LyricsTrail.of("kbest")!!.first { it.source == "b" }.what)
+    }
+
+    /** yure.me (user 12-07): its pages from the song's search first; a foreign song without Korean lines searches the site. */
+    @Test
+    fun yureMePagesFirstAndItsOwnSearchOnlyWhenNeeded() {
+        val page = """<html><body>
+            <p>夜に駆ける 君の声</p><p>요루니 카케루 키미노 코에</p><p>밤을 달리는 너의 목소리</p>
+            <p>さよなら だけど</p><p>사요나라 다케도</p><p>안녕 하지만</p>
+            <p>沈むように 溶けてゆくように</p><p>시즈무요오니 토케테 유쿠요오니</p><p>가라앉듯이 녹아가듯이</p>
+            <p>二人だけの空</p><p>후타리다케노 소라</p><p>둘만의 하늘</p>
+            <p>広がる夜に</p><p>히로가루 요루니</p><p>펼쳐지는 밤에</p></body></html>"""
+        val fetched = ArrayList<String>(); val searches = ArrayList<String>()
+        val http = LyricsHttp { url, _, _ -> fetched += url; if (url.contains("yure.me")) page else null }
+        var results = listOf("https://lyric.tistory.com/12")
+        val web = WebSearch(http) { searches += it; results }
+        val q = LyricsQuery("YOASOBI", "夜に駆ける", "", 180_000)
+        // not in the song's search: one site search, as the song is Japanese and has no Korean lines yet
+        results = listOf("https://lyric.tistory.com/12")
+        val y = YureFill(http, Found(web), web)
+        assertNull(y.fill(q, synced, true))
+        assertTrue(searches.any { it.startsWith("site:yure.me") })
+        // in the song's search: read, no site search
+        searches.clear(); fetched.clear()
+        results = listOf("https://yure.me/song/yoasobi-yoru-ni-kakeru", "https://lyric.tistory.com/12")
+        val r = YureFill(http, Found(web), web).fill(q, synced, true)!!
+        assertTrue(r.source.startsWith("yure.me"))
+        assertEquals("yure.me", LyricsInfo.translationSource(r))
+        assertTrue(r.lines.all { !it.trans.isNullOrEmpty() })
+        assertTrue(searches.none { it.startsWith("site:yure.me") })
+        // the other web turn leaves yure.me's pages to it
+        fetched.clear()
+        WebFill(http, Found(web), WebFill.OTHERS).fill(q, synced, true)
+        assertTrue(fetched.none { it.contains("yure.me") })
+        // a song that already has Korean lines: no site search
+        searches.clear(); results = emptyList()
+        assertNull(YureFill(http, Found(web), web).fill(q, synced.copy(lines = synced.lines.map { it.copy(trans = "x") }), true))
+        assertTrue(searches.none { it.startsWith("site:yure.me") })
+    }
+
+    @Test
+    fun theSourceLineNamesTheLyricsAndTheirTranslation() {
+        val ko = { s: String -> "가사 $s" }; val tr = { s: String -> "번역 $s" }
+        val withTrans = synced.copy(lines = synced.lines.map { it.copy(trans = "번역") })
+        assertEquals("가사 NetEase", LyricsInfo.sourceLine(synced, ko, tr))
+        assertEquals("가사 LRCLIB · 번역 Namuwiki", LyricsInfo.sourceLine(withTrans.copy(source = "Namuwiki · LRCLIB"), ko, tr))
+        assertEquals("가사 LRCLIB · 번역 lyric.tistory.com", LyricsInfo.sourceLine(withTrans.copy(source = "Tistory · LRCLIB", page = "https://lyric.tistory.com/12"), ko, tr))
+        assertEquals("가사 LRCLIB · 번역 Namuwiki + DeepL", LyricsInfo.sourceLine(withTrans.copy(source = "Namuwiki · LRCLIB", transBy = "DeepL"), ko, tr))
+        assertEquals("가사 blog.naver.com/someone", LyricsInfo.sourceLine(synced.copy(source = "Web", page = "https://m.blog.naver.com/someone/1"), ko, tr))
+        assertNull(LyricsInfo.sourceLine(synced.copy(source = ""), ko, tr))
     }
 
     @Test

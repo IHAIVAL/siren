@@ -28,6 +28,35 @@ object LyricsInfo {
         return web ?: s.ifEmpty { null }
     }
 
+    /** A page's site as the source line names it (old LyricsWeb.siteName): its host, a Naver blog with its id. */
+    fun siteName(url: String?): String? {
+        if (url == null) return null
+        val u = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+        val host = (u.host ?: return null).lowercase(java.util.Locale.ROOT).removePrefix("www.").removePrefix("m.")
+        if (host == "blog.naver.com") {
+            val id = (u.rawPath ?: "").trim('/').substringBefore('/')
+            if (id.isNotEmpty()) return "$host/$id"
+        }
+        return host
+    }
+
+    /**
+     * The one quiet line above the first lyric and under the last (old Lyrics.sourceLine, user 12-02 "가사 맨 위에 출처
+     * 표기하게 하자", "가사 끝날때도 출처 표기"): "가사 LRCLIB · 번역 tistory.com"; the translation part left out when there
+     * is none or it is the lyrics' own source. [lyricsLabel] / [transLabel]: "가사 %s" / "번역 %s". Null: no source.
+     */
+    fun sourceLine(l: Lyrics?, lyricsLabel: (String) -> String, transLabel: (String) -> String): String? {
+        if (l == null || l.source.isEmpty()) return null
+        val name = siteName(l.page)
+        var lyr = l.source.split(" · ").last()
+        if (name != null && (lyr == "Web" || lyr == "Tistory")) lyr = name
+        var ts = translationSource(l)
+        if (ts != null && name != null) ts = ts.replaceFirst(Regex("^(?:Web|Tistory)(?= \\+|$)"), Regex.escapeReplacement(name))
+        var line = lyricsLabel(lyr)
+        if (ts != null && ts != lyr && ts != l.source) line += " · " + transLabel(ts)
+        return line
+    }
+
     /** [picked]: [LyricsLink.picked], the synced lyrics and the filled lines picked by hand. */
     fun of(l: Lyrics, picked: Pair<String?, String?>): Info =
         Info(l.source.ifEmpty { "?" }, translationSource(l), listOfNotNull(picked.first, picked.second).joinToString(" / ").ifEmpty { null })

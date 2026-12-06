@@ -37,15 +37,34 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
             r = got
         }
         val sources = if (ids == null) sources else ids.mapNotNull { id -> sources.firstOrNull { it.id == id } }
+        // (user 12-07, "출처 우선에 yure.me도 추가", "가중치는 성능 먹으니 단순하게"): the sources in their fixed order, and
+        // the FIRST whose Korean lines cover [ENOUGH] of the lines is taken; one that covers less is kept only as the best
+        // so far, and the next source is asked on the lyrics as they were (no scoring, no reading of several at once)
+        var base = r
+        var best: Lyrics? = null; var bestShare = -1f; var bestId: String? = null
         for (s in sources) {
             val cur = r
-            if (cur != null && (!wantKo || cur.hasTrans || !LyricsText.needsKorean(cur))) break
-            ask(s, q, cur, wantKo, key)?.let { r = it }
-            if (s.id == "namu") tryLoose()
+            if (cur == null) {
+                ask(s, q, null, wantKo, key)?.let { got -> r = got; base = got; LyricsTrail.add(key, used(s, got, null)) }
+                if (s.id == "namu") tryLoose()
+                if (r != null && (!wantKo || !LyricsText.needsKorean(r!!) || share(r!!) >= ENOUGH)) break
+                continue
+            }
+            if (!wantKo || !LyricsText.needsKorean(cur) || share(cur) >= ENOUGH) break
+            val got = ask(s, q, base, wantKo, key) ?: continue
+            val sh = share(got)
+            if (sh >= ENOUGH) { r = got; LyricsTrail.add(key, used(s, got, base)); best = null; break }
+            LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.OTHER, LyricsTrail.site(got.page.takeIf { it != base?.page })))
+            if (sh > bestShare) { best = got; bestShare = sh; bestId = s.id }
         }
+        // none covered enough: the one that covered the most (over what the lyrics had of their own)
+        best?.let { b -> if (bestShare > share(r ?: b)) { r = b; LyricsTrail.mark(key, bestId!!) } }
         tryLoose()
         return r
     }
+
+    private fun used(s: FillSource, got: Lyrics, base: Lyrics?) =
+        LyricsTrail.Step(s.id, LyricsTrail.What.USED, LyricsTrail.site(got.page.takeIf { it != base?.page }))
 
     /** One source's turn: its lyrics, or null (remembered as a miss, or skipped as one). */
     private fun ask(s: FillSource, q: LyricsQuery, r: Lyrics?, wantKo: Boolean, key: String): Lyrics? {
@@ -53,7 +72,6 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
         if (misses?.isMiss(key, what) == true) { LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.SKIPPED)); return null }
         val got = runCatching { s.fill(q, r, wantKo) }.getOrNull()
         if (got == null) { misses?.miss(key, what); LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.NONE)); return null }
-        LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.USED, LyricsTrail.site(got.page.takeIf { it != r?.page })))
         return got
     }
 
@@ -63,12 +81,21 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
     companion object {
         /** The loose lookup's id in the trail (the source sheet's "다른 버전 가사"). */
         const val LOOSE = "loose"
+        /** A source's Korean lines are taken when they cover this share of the lines that want one (user 12-07). */
+        const val ENOUGH = 0.6f
 
-        /** The user's order (0.0.7 feedback 18): Tistory → Namuwiki → other blogs → Bugs → YouTube → Genius. */
+        /** The share of the lines wanting a Korean line (sung, with letters, not Korean already) that have one. */
+        fun share(r: Lyrics): Float {
+            val want = r.lines.filter { !it.credit && it.text.any(Char::isLetter) && !LyricsText.hasHangul(it.text) }
+            if (want.isEmpty()) return 1f
+            return want.count { !it.trans.isNullOrBlank() } / want.size.toFloat()
+        }
+
+        /** The user's order (0.0.7 feedback 18, 12-07): yure.me → Tistory → Namuwiki → other blogs → Bugs → YouTube → Genius. */
         fun default(http: LyricsHttp, missFile: File): Fill {
             val web = WebSearch(http, GoogleSearch::search)
             val found = Found(web)
-            return Fill(listOf(WebFill(http, found, WebFill.TISTORY), NamuFill(Namuwiki(http, web)), WebFill(http, found, WebFill.OTHERS),
+            return Fill(listOf(YureFill(http, found, web), WebFill(http, found, WebFill.TISTORY), NamuFill(Namuwiki(http, web)), WebFill(http, found, WebFill.OTHERS),
                 BugsFill(Bugs(http)), YouTubeFill(YouTube(http)), GeniusFill(Genius(http))), Misses(missFile))
         }
     }
@@ -174,8 +201,56 @@ class WebFill(private val http: LyricsHttp, private val found: Found, private va
         val seen = HashSet<String>()
         for (artist in listOfNotNull(q.primary, Namuwiki.artistReading(q.primary))) {
             val links = found.links("$artist ${q.alt ?: q.clean} 가사 번역") ?: continue
-            for (u in links.mapNotNull { WebPage.pageUrl(it.url) }.distinct().filter { tistory(it) == (which == TISTORY) }.take(pages)) if (seen.add(u)) yield(u)
+            for (u in links.mapNotNull { WebPage.pageUrl(it.url) }.distinct().filter { tistory(it) == (which == TISTORY) && !YureFill.yure(it) }.take(pages)) if (seen.add(u)) yield(u)
         }
+    }
+}
+
+/**
+ * yure.me (user 12-07, "출처 우선에 yure.me도 추가"): a site of Japanese and English songs with the original, the
+ * pronunciation and the Korean line of each lyric line (a Next.js page, read by [WebPage.pagePairs]); first in the fill
+ * order. Its pages come from the song's web search; only a foreign song with no Korean lines yet asks the search once
+ * more, for "site:yure.me".
+ */
+class YureFill(private val http: LyricsHttp, private val found: Found, private val web: WebSearch) : FillSource {
+    override val id = ID
+    companion object {
+        const val ID = "yure"
+        const val LABEL = "yure.me"
+        fun yure(url: String): Boolean {
+            val host = runCatching { java.net.URI(url).host }.getOrNull()?.lowercase() ?: return false
+            return host == "yure.me" || host.endsWith(".yure.me")
+        }
+    }
+
+    override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
+        val names = Namuwiki.artistAliases(q.primary).map { LyricsText.norm(it) }.filter { it.length >= 2 }
+        for (url in urls(q, base)) {
+            val html = runCatching { http.get(url, emptyMap(), 7000) }.getOrNull() ?: continue
+            val pairs = WebPage.pagePairs(html)
+            if (base != null) {
+                if (pairs.size < 3) continue
+                onLyrics(base, pairs, LABEL, keepMissing = false)?.let { return it.copy(page = url) }
+            } else {
+                val page = LyricsText.norm(html)
+                val titled = listOfNotNull(q.clean, q.alt).any { val n = LyricsText.norm(it); n.length >= 2 && page.contains(n) }
+                if (!titled || names.none { page.contains(it) } || pairs.size < 6) continue
+                return Pairs.plain(if (wantKo) pairs else pairs.map { it.copy(ko = null) }, LABEL).copy(page = url)
+            }
+        }
+        return null
+    }
+
+    private fun urls(q: LyricsQuery, base: Lyrics?): Sequence<String> = sequence {
+        val seen = HashSet<String>()
+        val links = found.links("${q.primary} ${q.alt ?: q.clean} 가사 번역").orEmpty()
+        for (u in links.map { it.url }.filter(::yure).mapNotNull { WebPage.pageUrl(it) }.take(2)) if (seen.add(u)) yield(u)
+        if (seen.isNotEmpty()) return@sequence
+        // a Japanese or English song still without its Korean lines: one search of the site itself
+        val foreign = if (base != null) LyricsText.needsKorean(base) && !base.hasTrans else !LyricsText.hasHangul(q.title + q.artist)
+        if (!foreign) return@sequence
+        val more = runCatching { web.webSearch("site:yure.me ${q.primary} ${q.alt ?: q.clean}", null) }.getOrNull().orEmpty()
+        for (u in more.map { it.url }.filter(::yure).mapNotNull { WebPage.pageUrl(it) }.take(2)) if (seen.add(u)) yield(u)
     }
 }
 

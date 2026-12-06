@@ -25,4 +25,7 @@
     <string name="lyrics_edit_check_trans">%1$d translated</string>
     <string name="lyrics_share">Share lyrics</string>
     <string name="lyrics_share_pick">Share from this line</string>
+    <!-- the source line above the first lyric and under the last (old Lyrics.sourceLine) -->
+    <string name="lyrics_top_lyrics">Lyrics %1$s</string>
+    <string name="lyrics_top_trans">Translation %1$s</string>
 </resources>

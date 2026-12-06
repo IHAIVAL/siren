@@ -25,4 +25,7 @@
     <string name="lyrics_edit_check_trans">번역 %1$d줄</string>
     <string name="lyrics_share">가사 공유</string>
     <string name="lyrics_share_pick">이 줄부터 공유</string>
+    <!-- the source line above the first lyric and under the last (old Lyrics.sourceLine) -->
+    <string name="lyrics_top_lyrics">가사 %1$s</string>
+    <string name="lyrics_top_trans">번역 %1$s</string>
 </resources>
