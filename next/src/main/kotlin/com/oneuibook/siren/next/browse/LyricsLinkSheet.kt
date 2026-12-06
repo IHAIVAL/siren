@@ -94,6 +94,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
                     LyricsLink.Outcome.OK -> done()
                     LyricsLink.Outcome.UNSUPPORTED -> status = R.string.lyrics_hook_unsupported
                     LyricsLink.Outcome.NOTHING -> status = R.string.lyrics_hook_failed
+                    LyricsLink.Outcome.HAS_TRANS -> status = R.string.lyrics_video_has_trans
                     LyricsLink.Outcome.READING -> { status = R.string.lyrics_video_reading; reading = true }
                 }
             }
@@ -137,6 +138,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         // lines read now, from a YouTube link on the clipboard or from the same search the background reading does
         Cand(stringResource(R.string.lyrics_hook_video), stringResource(R.string.lyrics_hook_video_sub)) {
             if (shown == null || !shown.synced) status = R.string.lyrics_video_no_sync
+            else if (!VideoOcr.takes(shown)) status = R.string.lyrics_video_has_trans
             else {
                 val video = clipLink(ctx)?.let { com.oneuibook.siren.next.lyrics.YouTube.videoIdOf(it) }
                 status = R.string.lyrics_video_reading

@@ -25,4 +25,5 @@
     <string name="selftest_step_fold">접어 주세요 (커버 화면에 \'위로 밀어서 계속\'이 나오면 위로 밀어 주세요)</string>
     <string name="selftest_skip_step">건너뛰기</string>
     <string name="selftest_sec_transitions">회전·접기</string>
+    <string name="lyrics_video_has_trans">이 가사에는 이미 번역이 있어요. 영상의 한글 줄은 번역 없는 싱크 가사에만 붙여요</string>
 </resources>

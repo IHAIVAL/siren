@@ -165,6 +165,7 @@ object LyricsBrowser {
                     LyricsLink.Outcome.READING -> { reading(); try { d.dismiss() } catch (_: Exception) {} }
                     LyricsLink.Outcome.UNSUPPORTED -> status.setText(R.string.lyrics_hook_unsupported)
                     LyricsLink.Outcome.NOTHING -> status.setText(R.string.lyrics_hook_failed)
+                    LyricsLink.Outcome.HAS_TRANS -> status.setText(R.string.lyrics_video_has_trans)
                 }
             }
         }

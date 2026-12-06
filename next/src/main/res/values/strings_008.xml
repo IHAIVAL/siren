@@ -25,4 +25,5 @@
     <string name="selftest_step_fold">Fold the phone (on the cover screen, swipe up to keep using the app if asked)</string>
     <string name="selftest_skip_step">Skip</string>
     <string name="selftest_sec_transitions">Rotation and fold</string>
+    <string name="lyrics_video_has_trans">These lyrics have their own translation: a video\'s lines go only on synced lyrics without one</string>
 </resources>

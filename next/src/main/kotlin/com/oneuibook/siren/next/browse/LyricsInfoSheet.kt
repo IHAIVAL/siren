@@ -45,10 +45,12 @@ fun LyricsInfoSheet(app: SirenApp, t: Track) {
     var pinned by remember(t.id) { mutableStateOf(false) }
     var percent by remember(t.id) { mutableStateOf(-1) }
     var videoNote by remember(t.id) { mutableStateOf<String?>(null) }
+    var videoLog by remember(t.id) { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(t.id) {
         while (true) {
             percent = com.oneuibook.siren.next.lyrics.VideoOcr.progress(t.id.value)
             videoNote = com.oneuibook.siren.next.lyrics.VideoOcr.diag(t.id.value)?.lineSequence()?.firstOrNull()
+            videoLog = com.oneuibook.siren.next.lyrics.VideoOcr.diag(t.id.value)?.lineSequence()?.drop(1)?.filter { it.isNotBlank() }?.toList()?.takeLast(12).orEmpty()
             kotlinx.coroutines.delay(1000)
         }
     }
@@ -76,12 +78,13 @@ fun LyricsInfoSheet(app: SirenApp, t: Track) {
             (if (percent >= 0) stringResource(R.string.lyrics_video_progress, percent) else videoNote)?.let { stringResource(R.string.lyrics_info_video_ocr, it) },
             savedNote,
         ) + (if (details) steps.map { it.second } else steps.filter { it.first.what == com.oneuibook.siren.next.lyrics.LyricsTrail.What.USED }.map { it.second } +
-            listOfNotNull(if (missedNames.isEmpty()) null else stringResource(R.string.lyrics_info_missed, missedNames.joinToString(", "))))
+            listOfNotNull(if (missedNames.isEmpty()) null else stringResource(R.string.lyrics_info_missed, missedNames.joinToString(", ")))) +
+            (if (details) videoLog.map { "  $it" } else emptyList())
         lines.forEach {
             BasicText(it, Modifier.testTag(TAG_INFO_LINE).padding(horizontal = 20.dp, vertical = 10.dp),
                 style = TextStyle(fontSize = 16.sp, color = look.text), maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
-        if (!details && steps.isNotEmpty()) SheetRow(stringResource(R.string.lyrics_info_details), BIcon.LYRICS) { details = true }
+        if (!details && (steps.isNotEmpty() || videoLog.isNotEmpty())) SheetRow(stringResource(R.string.lyrics_info_details), BIcon.LYRICS) { details = true }
         // (the page the lines were read from, in the browser)
         shown?.page?.takeIf { it.startsWith("https://") }?.let { page ->
             SheetRow(stringResource(R.string.lyrics_info_open_page, site ?: page), BIcon.GLOBE) {

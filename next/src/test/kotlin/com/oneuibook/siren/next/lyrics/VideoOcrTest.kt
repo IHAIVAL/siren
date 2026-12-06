@@ -230,4 +230,15 @@ class VideoOcrTest {
         val out = VideoOcr.resize(g, 2, 1, 6, 3, 12, 48)
         assertTrue(out.all { Math.abs(it - 200f) < 0.01f })
     }
+
+    /** 0.0.8 (Ally: 0 → 99 %, then only "asked: nothing usable found"): the end note carries the log's last reason. */
+    @Test
+    fun nothingFoundSaysWhy() {
+        assertEquals("asked: nothing usable found: Some video: 2 Korean lines on screen",
+            VideoOcr.nothingFound("searching\nSome video: 41 frames read, 2 Korean lines\nSome video: 2 Korean lines on screen\n"))
+        assertEquals("asked: nothing usable found", VideoOcr.nothingFound(""))
+        // (and the progress runs over the video's own length, not the song's)
+        assertEquals(245_000L, VideoOcr.lengthMs(org.json.JSONObject("{\"videoDetails\":{\"lengthSeconds\":\"245\"}}")))
+        assertEquals(0L, VideoOcr.lengthMs(null))
+    }
 }

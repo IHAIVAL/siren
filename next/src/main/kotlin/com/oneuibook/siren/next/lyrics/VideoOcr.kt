@@ -181,6 +181,10 @@ object VideoOcr {
         else -> com.oneuibook.siren.next.R.string.lyrics_video_nomatch
     }
 
+    /** The note a reading that found nothing ends on: with the log's last line, the reason (one video's lines too few, …). */
+    internal fun nothingFound(log: CharSequence): String =
+        "asked: nothing usable found" + (log.lines().lastOrNull { it.isNotBlank() }?.trim()?.let { ": $it" } ?: "")
+
     /** What a reading asked by hand ([readNow]) came to. */
     const val FOUND = 0
     const val NO_VIDEO = 1
@@ -276,7 +280,9 @@ object VideoOcr {
             break
         }
         stoppedWhy?.let { why -> note(id, "stopped ($why): read again later", log); return SKIPPED }
-        note(id, "asked: nothing usable found", log)
+        // (0.0.8, Ally's check: a reading that reached 99 % ended on "nothing usable found", the reason only further down
+        // the log: the last thing the log says comes with it, for the source sheet and the toast's line)
+        note(id, nothingFound(log), log)
         // (2026-12-02: a song whose videos could only be watched, asked while the app was in the background (Pregen's run
         // over liked songs), is read again when the app is open, not remembered as having none)
         if (noWindow && unread == videos) { queued.remove(id); note(id, "not read yet: the app was not open to watch the video", log); return BLOCKED }
@@ -369,15 +375,20 @@ object VideoOcr {
         } finally { con.disconnect() }
     }
 
+    /** The video's own length from its player answer (videoDetails.lengthSeconds), or 0. */
+    internal fun lengthMs(player: JSONObject?): Long =
+        (player?.optJSONObject("videoDetails")?.optString("lengthSeconds")?.toLongOrNull() ?: 0L) * 1000L
+
     /** The cues read off [v], or null when its picture could not be had. */
     private fun read(ctx: Context, engine: Engine, v: YouTube.Video, id: String, log: StringBuilder): List<Cue>? {
         var stream: Stream? = null
         var ua = ""
+        var realMs = 0L
         for (c in CLIENTS) {
             val p = try { player(v.id, c) } catch (e: Exception) { null }
             val st = p?.optJSONObject("playabilityStatus")?.optString("status", "") ?: ""
             val s = pickStreams(p).firstOrNull()
-            if (s != null) { stream = s; ua = c.ua; break }
+            if (s != null) { stream = s; ua = c.ua; realMs = lengthMs(p); break }
             log.append(v.title).append(": ").append(c.name).append(' ').append(c.version).append(" → ").append(st.ifEmpty { "no answer" }).append('\n')
         }
         if (stream == null) return watch(engine, v, id, log)
@@ -386,7 +397,9 @@ object VideoOcr {
             note(id, "downloading the picture of \"" + v.title + "\" (" + stream.height + "p, " + stream.bytes / 1_000_000 + " MB)", log)
             if (!download(stream, ua, file)) { log.append(v.title).append(": download failed\n"); file.delete(); return watch(engine, v, id, log) }
             val samples = ArrayList<Sample>()
-            val lenMs = Math.max(1L, v.lengthMs)
+            // (0.0.8, Ally: a pasted video sat at 99 % for a long while: its length was taken as the song's, and a video
+            // longer than the song read on at 99 %; the video's own length when YouTube gives it)
+            val lenMs = Math.max(1L, if (realMs > 0) realMs else v.lengthMs)
             decode(file) { tMs, g ->
                 samples.add(engine.sample(tMs, g))
                 setProgress(id, (tMs * 100 / lenMs).toInt())

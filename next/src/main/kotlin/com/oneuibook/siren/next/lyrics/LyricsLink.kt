@@ -108,7 +108,8 @@ class LyricsLink(
     private val changed: (Track) -> Unit = {},
 ) {
     /** READING: a YouTube video without captions, its burned-in lines are being read ([VideoOcr.readNow]). */
-    enum class Outcome { OK, UNSUPPORTED, NOTHING, READING }
+    /** HAS_TRANS: a lyric video was asked for, but these lyrics have their own translation (it would not be put on). */
+    enum class Outcome { OK, UNSUPPORTED, NOTHING, READING, HAS_TRANS }
 
     /** A YouTube video's own captions as the song's synced lyrics (null: it has none); set by the app. */
     @Volatile var captions: (Track, String) -> Lyrics? = { _, _ -> null }
@@ -193,6 +194,9 @@ class LyricsLink(
                 // (user 12-02, "유튜브 영상을 출처로 지정할 방법이 없다"): no captions: the Korean lines burned into the
                 // picture are read and put on the song's synced lyrics; kept for the song
                 if (base == null || !base.synced) return Outcome.NOTHING
+                // (a video's lines go only on synced lyrics without their own translation, VideoOcr.takes: said at once,
+                // not after reading the whole video)
+                if (!VideoOcr.takes(base)) return Outcome.HAS_TRANS
                 readVideo(t, video)
                 return Outcome.READING
             }

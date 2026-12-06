@@ -25,4 +25,5 @@
     <string name="selftest_step_fold">閉じてください（カバー画面で「上にスワイプして続ける」が出たらスワイプ）</string>
     <string name="selftest_skip_step">スキップ</string>
     <string name="selftest_sec_transitions">回転・折りたたみ</string>
+    <string name="lyrics_video_has_trans">この歌詞にはすでに翻訳があります。動画の行は翻訳のない同期歌詞にだけ付けます</string>
 </resources>
