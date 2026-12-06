@@ -94,6 +94,14 @@ class LyricsShotTest {
         assertTrue(bright(b, (24 * d).toInt(), (200 * d).toInt(), (387 * d).toInt(), (260 * d).toInt()) > 200)
         assertTrue(bright(b, 0, (600 * d).toInt(), b.width, b.height) < 50)
 
+        // (b42 item 19) before the first line is sung, the credit line over it is as dim as the lines not sung yet:
+        // nothing in its band is drawn at the strength of a line that was sung
+        val (c, f) = shot("lyrics_credits", 411, 700) {
+            LyricsPage(lines, { 3_000L }, {}, Modifier.padding(horizontal = 24.dp).size(363.dp, 700.dp), anchor = 200.dp)
+        }
+        assertTrue("credit line lit", bright(c, 0, (140 * f).toInt(), c.width, (195 * f).toInt(), min = 100) == 0)
+        assertTrue("credit line drawn", bright(c, 0, (140 * f).toInt(), c.width, (195 * f).toInt(), min = 50) > 50)
+
         val pre = LyricsTimeline.shown(song, sing = true, preview = true)
         // room for little more than two lines: the long wrapped line with its translation is drawn smaller, all of it
         val (p, e) = shot("lyrics_preview", 411, 160) {

@@ -73,16 +73,26 @@ data class LyricsStyle(val lineSp: Float = 26f, val captionSp: Float = 17f) {
 
 /**
  * Our lines as the library's (old LyricsLab.toAccompanist + captionsBright): word timing as syllables, a line timed
- * only as a whole filled letter by letter over its span; a credit line has no time span, so it is never the sung one;
+ * only as a whole filled letter by letter over its span; a credit line has no time span, so it is never the sung one,
+ * and its text is never lit;
  * the caption (translation, then the pronunciation with Sing) goes in the row the library draws at full strength (its
  * "phonetic" row; its "translation" row is drawn at 20 %).
  */
 object LyricsAcc {
+    /** A time no song reaches (a day in). */
+    const val NEVER = 86_400_000
+
     fun convert(lines: List<Shown>, title: String = ""): SyncedLyrics = SyncedLyrics(lines.map(::line), title)
 
     fun line(l: Shown): ISyncedLine {
         val start = l.startMs.coerceAtLeast(0).toInt()
-        if (l.credit) return SyncedLine(l.text, null, start, start, null)
+        // (b42, "가사 시작할때 … 밝게": the library draws a line whose text's time has come at full strength, and a line
+        // without a span is past from its first moment, so a credit stood out over the lines not sung yet. Its text is
+        // timed at a moment that never comes: it keeps the look of a line still to be sung, and with no span of its
+        // own it is never the sung one)
+        if (l.credit) return KaraokeLine.MainKaraokeLine(
+            listOf(KaraokeSyllable(l.text, NEVER, NEVER + 1)), null, KaraokeAlignment.Unspecified, start, start, null,
+        )
         val end = max(l.endMs, l.startMs + 1).toInt()
         val syl = syllables(l)
         return if (syl.isEmpty()) SyncedLine(l.text, null, start, end, l.caption)
