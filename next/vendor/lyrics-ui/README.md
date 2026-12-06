@@ -16,3 +16,6 @@ Changes made here (Siren, 12-06):
 - `internal/rendering/PreparedLineText.kt`: a line's translation caption lights from the left as the line is sung
   (0.0.8 b49 feedback 1, "번역가사 단어추종이 미리보기에서만 작동"), the same look as the app's preview caption:
   the part not sung yet at 0.4, a 14dp soft edge between. Everything else is as published.
+- `composable/lyrics/KaraokeLyricsView.kt`: optional `header` / `footer` slots (12-07, the lyrics' source line above the
+  first lyric and under the last, old Siren 0.20.0), 16dp in as the lines, drawn outside the first and last items so they take no height in
+  the list: its measures, focus and follow are as published.

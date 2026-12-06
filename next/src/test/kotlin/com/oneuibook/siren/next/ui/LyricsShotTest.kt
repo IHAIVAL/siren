@@ -102,6 +102,8 @@ class LyricsShotTest {
         assertTrue("credit line lit", bright(c, 0, (140 * f).toInt(), c.width, (195 * f).toInt(), min = 100) == 0)
         assertTrue("credit line drawn", bright(c, 0, (140 * f).toInt(), c.width, (195 * f).toInt(), min = 50) > 50)
 
+        sourceLineOverTheFirstLineAndUnderTheLast()
+
         val pre = LyricsTimeline.shown(song, sing = true, preview = true)
         // room for little more than two lines: the long wrapped line with its translation keeps its size and reaches over
         // the room's top (0.0.7 feedback 2, "작아지는 문제": until 0.0.7 it was drawn smaller, down to 70 %)
@@ -121,5 +123,40 @@ class LyricsShotTest {
         assertTrue("translation's start lit", bright(p, (24 * e).toInt(), capT, (60 * e).toInt(), capB) > 20)
         assertTrue("translation's end not lit yet", bright(p, (170 * e).toInt(), capT, (300 * e).toInt(), capB, min = 200) == 0)
         assertTrue("translation's end drawn dim", bright(p, (170 * e).toInt(), capT, (300 * e).toInt(), capB, min = 90) > 20)
+    }
+
+    private fun count(b: Bitmap, y0: Int, y1: Int, want: (Int) -> Boolean): Int {
+        var n = 0
+        for (y in y0.coerceAtLeast(0) until y1.coerceAtMost(b.height)) for (x in 0 until b.width) if (want(b.getPixel(x, y))) n++
+        return n
+    }
+
+    /**
+     * (0.0.9 feedback, "가사 맨위 맨 아래에 출처 표기 하는거 없음") the lyrics' source line over the first line and under the
+     * last (old drawSourceLine / drawEndSource), and the lines stay where they were without it.
+     */
+    // (a page shot in a second @Test of this class stays empty under Robolectric, see shot(): checked from pageAndPreview)
+    private fun sourceLineOverTheFirstLineAndUnderTheLast() {
+        val lines = LyricsTimeline.shown(song, sing = true, preview = false)
+        val red = { c: Int -> (c shr 16 and 255) > 150 && (c shr 8 and 255) < 100 && (c and 255) < 100 }
+        val green = { c: Int -> (c shr 8 and 255) > 150 && (c shr 16 and 255) < 100 && (c and 255) < 100 }
+        val (b, d) = shot("lyrics_source", 411, 700) {
+            LyricsPage(lines, { 3_000L }, {}, Modifier.padding(horizontal = 24.dp).size(363.dp, 700.dp), anchor = 200.dp,
+                header = { Box(Modifier.size(120.dp, 12.dp).background(Color.Red)) },
+                footer = { Box(Modifier.size(120.dp, 12.dp).background(Color.Green)) })
+        }
+        // the credit line (the first) is in its band, 140..195dp, as without the slots (pageAndPreview)
+        assertTrue("credit line drawn", bright(b, 0, (140 * d).toInt(), b.width, (195 * d).toInt(), min = 50) > 50)
+        // the header sits above it, nothing of it in or under the first line
+        assertTrue("header drawn above the first line", count(b, 0, (140 * d).toInt(), red) > 100)
+        assertTrue("header not over the lines", count(b, (140 * d).toInt(), b.height, red) == 0)
+        // and starts where the lines' text does (16dp into the page)
+        val firstRed = (0 until b.width).first { x -> (0 until (140 * d).toInt()).any { red(b.getPixel(x, it)) } }
+        assertTrue("header at the lines' start ($firstRed)", kotlin.math.abs(firstRed - (40 * d).toInt()) <= 2)
+        // the footer under the last line, after every line's light
+        val greenRows = (0 until b.height).filter { y -> (0 until b.width).any { green(b.getPixel(it, y)) } }
+        assertTrue("footer drawn", greenRows.isNotEmpty())
+        val lastLit = (0 until b.height).last { y -> (0 until b.width).any { x -> val c = b.getPixel(x, y); (c shr 16 and 255) > 90 && (c shr 8 and 255) > 90 && (c and 255) > 90 } }
+        assertTrue("footer under the last line ($lastLit, ${greenRows.first()})", greenRows.first() > lastLit)
     }
 }
