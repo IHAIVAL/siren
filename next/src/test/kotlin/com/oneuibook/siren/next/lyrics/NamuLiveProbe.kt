@@ -46,15 +46,26 @@ class NamuLiveProbe {
         for (i in 0 until a.length()) { val o = a.getJSONObject(i); if (o.optString("syncedLyrics").isNotEmpty()) { durMs = (o.optDouble("duration") * 1000).toLong(); album = o.optString("albumName"); break } }
         out("lrclib search: ${a.length()} results, duration ${durMs}ms")
         val q = LyricsQuery(artist, title, album, durMs, "probe:$title")
-        val base = SyncPick.default(http, Executors.newFixedThreadPool(4)).find(q, true)
-        if (base == null) { out("no synced lyrics"); return }
-        out("synced: ${base.source} lines=${base.lines.size} synced=${base.synced}")
-        base.lines.forEachIndexed { i, l -> out("S$i ${l.startMs} ${mask(l.text)} tr=${!l.trans.isNullOrBlank()}") }
+        val pick = SyncPick.default(http, Executors.newFixedThreadPool(4))
         val namu = Namuwiki(http, null)
-        val m = namu.document(doc, artist)
+        val log = StringBuilder()
+        val m = namu.document(doc, artist, log)
+        log.lines().filter { it.isNotBlank() }.forEach { out("namu log: ${mask(it)}") }
         if (m == null) { out("namuwiki: no article (or bot check)"); return }
         out("namuwiki: pairs=${m.pairs.size} plain=${m.plain.size}")
         m.pairs.forEachIndexed { i, p -> out("P$i ${mask(p.orig)} | ko=${mask(p.ko)} | pron=${p.pron != null}") }
+        // (the user's phone showed "Namuwiki · LRCLIB": LRCLIB's lines first, then whatever the app picks)
+        for (ids in listOf(listOf("lrclib"), null)) {
+            out("--- synced from ${ids ?: "the app's pick"}")
+            val base = pick.find(q, true, ids)
+            if (base == null) { out("no synced lyrics"); continue }
+            align(q, base, m, namu)
+        }
+    }
+
+    private fun align(q: LyricsQuery, base: Lyrics, m: Namuwiki.Match, namu: Namuwiki) {
+        out("synced: ${base.source} lines=${base.lines.size} synced=${base.synced}")
+        base.lines.forEachIndexed { i, l -> out("S$i ${l.startMs} ${mask(l.text)} tr=${!l.trans.isNullOrBlank()}") }
         Pairs.trace = { out("  $it") }
         val r = try { Pairs.retime(base, m.pairs, true) } finally { Pairs.trace = null }
         out("retime: ${if (r == null) "NULL" else "lines=${r.lines.size} translated=${r.lines.count { !it.trans.isNullOrBlank() }}"}")
