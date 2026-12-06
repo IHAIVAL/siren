@@ -1537,6 +1537,38 @@ abstract class BehaviourRig {
             app.lyricsLink.backToAutomatic(track)
             waitFor { shownSource() == song.source }
             settle(500)
+            // M6 (b42 feedback 13, "가사 직접연결할때 내장브라우저로 찾는거"): the sheet's "브라우저로 찾기" opens Siren's own
+            // browser on the search for the song's words; no file access and no bridge; a page that is not lyrics says so
+            // and stays; 닫기 closes only the browser.
+            val B = com.oneuibook.siren.next.browse.LyricsBrowser
+            app.linking = track
+            waitFor { textAt(str("lyrics_hook_browser")) != null }
+            val br = textAt(str("lyrics_hook_browser"))
+            if (br != null) tap(br.first, br.second)
+            waitFor { B.open != null }
+            val o = B.open
+            if (o == null) check("M6", "가사 직접 연결 > 브라우저로 찾기: 앱 안 브라우저가 열림", false, "row=$br ${allTexts()}")
+            else {
+                val sh = org.robolectric.Shadows.shadowOf(o.web)
+                val want = B.searchUrl(app.lyricsLink.defaultQuery(track), str("lyrics_hook_search_word"))
+                val st = o.web.settings
+                check("M6", "가사 직접 연결 > 브라우저로 찾기: 앱 안 브라우저가 곡 검색으로 열림 (파일 접근·브리지 없음)",
+                    o.dialog.isShowing && sh.lastLoadedUrl == want && want.startsWith("https://www.google.com/search?q=") && !st.allowFileAccess && !st.allowContentAccess
+                        && sh.getJavascriptInterface("siren") == null,
+                    "showing=${o.dialog.isShowing} url=${sh.lastLoadedUrl} want=$want file=${st.allowFileAccess} content=${st.allowContentAccess}")
+                sh.pushEntryToHistory("https://www.youtube.com/watch?v=abc")
+                o.link.performClick()
+                waitFor { o.status.text.toString() == str("lyrics_hook_unsupported") }
+                check("M6", "가사가 아닌 페이지에서 '이 가사 연결': 안내만 나오고 브라우저는 그대로",
+                    o.status.text.toString() == str("lyrics_hook_unsupported") && o.dialog.isShowing && shownSource() == song.source,
+                    "status=${o.status.text} showing=${o.dialog.isShowing} source=${shownSource()}")
+                o.close.performClick()
+                settle(300)
+                check("M6", "닫기: 브라우저만 닫히고 연결 시트는 그대로", B.open == null && !o.dialog.isShowing && app.linking != null,
+                    "open=${B.open != null} showing=${o.dialog.isShowing} linking=${app.linking != null}")
+            }
+            app.linking = null
+            settle(500)
         }
         at(1f)
         app.store.update { it.copy(track = it.track?.copy(liked = false)) }

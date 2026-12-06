@@ -67,4 +67,8 @@
     <string name="lyrics_hook_synced">synced</string>
     <string name="lyrics_hook_plain">plain</string>
     <string name="lyrics_src_pasted">Pasted</string>
+    <string name="lyrics_hook_browser">Find in the browser</string>
+    <string name="lyrics_hook_browser_button">Link these lyrics</string>
+    <string name="lyrics_hook_search_word">lyrics</string>
+    <string name="close">Close</string>
 </resources>
