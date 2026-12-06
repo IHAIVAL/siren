@@ -127,3 +127,10 @@ afterEvaluate {
     }
     unit.configure { finalizedBy(behaviour) }
 }
+
+// The GitHub alpha (user 12-06, .github/workflows/next-release.yml): release builds take the app's final package and
+// replace the old app on the phone; debug test builds keep io.github.ihaival.siren.next, so the two install side by side.
+// The label comes from src/release/res ("Siren").
+androidComponents {
+    onVariants(selector().withBuildType("release")) { it.applicationId.set("io.github.ihaival.siren") }
+}
