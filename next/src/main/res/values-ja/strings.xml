@@ -71,4 +71,11 @@
     <string name="lyrics_hook_browser_button">この歌詞を使う</string>
     <string name="lyrics_hook_search_word">歌詞</string>
     <string name="close">閉じる</string>
+    <string name="lyrics_info">歌詞の出典</string>
+    <string name="lyrics_info_lyrics">歌詞：%1$s</string>
+    <string name="lyrics_info_trans">翻訳：%1$s</string>
+    <string name="lyrics_info_none">なし</string>
+    <string name="lyrics_info_copy">この内容をコピー</string>
+    <string name="lyrics_info_pinned">手動で設定: %1$s</string>
+    <string name="lyrics_info_search_again">もう一度探す</string>
 </resources>

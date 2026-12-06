@@ -71,4 +71,11 @@
     <string name="lyrics_hook_browser_button">Link these lyrics</string>
     <string name="lyrics_hook_search_word">lyrics</string>
     <string name="close">Close</string>
+    <string name="lyrics_info">Where the lyrics come from</string>
+    <string name="lyrics_info_lyrics">Lyrics: %1$s</string>
+    <string name="lyrics_info_trans">Translation: %1$s</string>
+    <string name="lyrics_info_none">none</string>
+    <string name="lyrics_info_copy">Copy these details</string>
+    <string name="lyrics_info_pinned">Linked by you: %1$s</string>
+    <string name="lyrics_info_search_again">Search again</string>
 </resources>

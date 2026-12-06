@@ -667,7 +667,7 @@ private fun leave(motion: PlayerMotion, kind: WindowKind) {
 /**
  * Aa (old lyricsQuickMenu): the lyrics' size −/+ and the sync ±0.25 s (both stay open, their value in the title), the
  * Korean translation, "가사 여기서 시작" for synced lyrics, back to the guessed start once moved, and the lyrics settings.
- * "가사 직접 연결" opens the link sheet. (Share, edit and source info come with those features: docs/NEXT_FIX_PLAN.md 22.)
+ * "가사 직접 연결" opens the link sheet, "가사 출처" the source sheet. (Share and edit come with those features: docs/NEXT_FIX_PLAN.md 22.)
  */
 private fun aaEntries(c: android.content.Context, app: SirenApp, id: TrackId?, words: com.oneuibook.siren.next.lyrics.Lyrics?,
                       startHere: () -> Unit, leave: () -> Unit): List<MenuEntry> {
@@ -704,6 +704,8 @@ private fun aaEntries(c: android.content.Context, app: SirenApp, id: TrackId?, w
     // (old lyricsQuickMenu's "가사 직접 연결": the song's lyrics picked by hand, b32 item 8)
     app.store.value.track?.takeIf { it.id == id }?.let { t ->
         e += MenuEntry(c.getString(R.string.lyrics_hook), com.oneuibook.siren.next.browse.BIcon.LINK) { app.linking = t }
+        // (old "가사 출처": where the lyrics and the translation came from; b42 feedback 14)
+        if (words != null) e += MenuEntry(c.getString(R.string.lyrics_info), com.oneuibook.siren.next.browse.BIcon.INFO) { app.lyricsInfo = t }
     }
     e += MenuEntry(c.getString(R.string.set_lyrics), com.oneuibook.siren.next.browse.BIcon.LYRICS) {
         leave(); app.browse.open(com.oneuibook.siren.next.browse.Route.Settings("lyrics"))

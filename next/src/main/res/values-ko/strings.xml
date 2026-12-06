@@ -71,4 +71,11 @@
     <string name="lyrics_hook_browser_button">이 가사 연결</string>
     <string name="lyrics_hook_search_word">가사</string>
     <string name="close">닫기</string>
+    <string name="lyrics_info">가사 출처</string>
+    <string name="lyrics_info_lyrics">가사: %1$s</string>
+    <string name="lyrics_info_trans">번역: %1$s</string>
+    <string name="lyrics_info_none">없음</string>
+    <string name="lyrics_info_copy">이 내용 복사</string>
+    <string name="lyrics_info_pinned">직접 연결: %1$s</string>
+    <string name="lyrics_info_search_again">다시 찾기</string>
 </resources>

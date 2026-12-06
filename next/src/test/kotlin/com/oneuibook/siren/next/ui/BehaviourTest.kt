@@ -1569,6 +1569,25 @@ abstract class BehaviourRig {
             }
             app.linking = null
             settle(500)
+            // M7 (b42 feedback 14, "가사 출처버튼"): Aa > "가사 출처" raises the source sheet with the lyrics' source; Back
+            // closes only the sheet.
+            textAt("Aa")?.let { aa7 ->
+                tap(aa7.first, aa7.second)
+                var r7 = textAt(str("lyrics_info"))
+                if (r7 == null) { drag(aa7.first, h * 0.62f, aa7.first, h * 0.25f); r7 = textAt(str("lyrics_info")) }
+                if (r7 != null) tap(r7.first, r7.second)
+                val line = str("lyrics_info_lyrics").replace("%1\$s", song.source.ifEmpty { "?" })
+                waitFor { textAt(line) != null }
+                check("M7", "Aa > 가사 출처: 시트에 가사 출처·번역 출처, 다시 찾기, 복사",
+                    r7 != null && app.lyricsInfo != null && textAt(line) != null && textAt(str("lyrics_info_search_again")) != null && textAt(str("lyrics_info_copy")) != null,
+                    "row=$r7 open=${app.lyricsInfo != null} want=$line ${allTexts()}")
+                back()
+                settle(600)
+                check("M7", "뒤로가기: 출처 시트만 닫히고 가사는 그대로", app.lyricsInfo == null && motion.lyrics.targetValue >= 1f,
+                    "open=${app.lyricsInfo != null} lyrics=${motion.lyrics.targetValue}")
+                app.lyricsInfo = null
+                settle(300)
+            }
         }
         at(1f)
         app.store.update { it.copy(track = it.track?.copy(liked = false)) }

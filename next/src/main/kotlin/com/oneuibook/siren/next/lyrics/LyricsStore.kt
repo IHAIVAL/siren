@@ -30,6 +30,8 @@ class LyricsStore(
     /** The lyrics the user linked to a song by hand ([LyricsLink]), before the cache and the lookup; null: none linked. */
     private val pinned: (TrackId) -> LyricsFor? = { null },
     private val now: () -> Long = System::currentTimeMillis,
+    /** A song's remembered "nothing there" answers are forgotten ([searchAgain]). */
+    private val forget: (String) -> Unit = {},
 ) {
     private val known = MutableStateFlow<Map<TrackId, LyricsFor>>(emptyMap())
     val lyrics: StateFlow<Map<TrackId, LyricsFor>> = known
@@ -67,6 +69,15 @@ class LyricsStore(
         if (!followed) return
         put(t.id, LyricsFor.Looking)
         ask(t)
+    }
+
+    /**
+     * "다시 찾기" (old Lyrics.searchAgain): the kept answer and the sources' remembered misses are thrown away and every
+     * source is asked again. (The lookup's thread is one: the answer is gone before the song is read again.)
+     */
+    fun searchAgain(t: Track) {
+        io.execute { runCatching { file(t.id).delete() }; forget(t.id.value) }
+        again(t)
     }
 
     private fun ask(t: Track) {

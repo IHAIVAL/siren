@@ -66,6 +66,8 @@ class SirenApp : Application() {
         internal set
     /** The song whose lyrics are being linked by hand (the sheet is open), or null. */
     var linking by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
+    /** The song whose "가사 출처" sheet is up. */
+    var lyricsInfo by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
     /** "이어서 재생": Spotify's queue, or the rest of the playlist / album (b30). */
     lateinit var upNext: com.oneuibook.siren.next.spotify.UpNext
         internal set // tests put in a store with made-up lyrics
@@ -144,7 +146,7 @@ class SirenApp : Application() {
             val wantKo = korean && lp.koTrans()
             fill.run(q, pick.find(q, wantKo, lp.asked(sync = true)), wantKo, key, lp.asked(sync = false))
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
-        }, pinned = { id -> pins.shown(id.value) })
+        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it) })
         lyricsLink = com.oneuibook.siren.next.lyrics.LyricsLink(pins, pick.providers,
             com.oneuibook.siren.next.lyrics.Namuwiki(LyricsHttp.URL, null), com.oneuibook.siren.next.lyrics.Genius(LyricsHttp.URL), LyricsHttp.URL, io,
             auto = { q -> pick.find(q, korean && browse.lyrics.koTrans(), browse.lyrics.asked(sync = true)) },
