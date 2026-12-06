@@ -220,6 +220,7 @@ class SirenApp : Application() {
                 }
             },
             io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
+        browse.spotify.onQueueAdd = { main.post { upNext.changed() } }
         scope.launch {
             store.state.collect { s ->
                 sessionPlayer.changed()

@@ -44,6 +44,28 @@ class UpNextTest {
         assertEquals(listOf("Song 3", "Song 4"), store.value.upNext.map { it.title })
     }
 
+    /** API diet A4: the next song with five or more still listed asks nothing; fewer, a new order, or an add asks again. */
+    @Test fun asksOnlyWhenTheListRunsShortOrChanges() {
+        var asked = 0
+        answer = { asked++; q(2, 3, 4, 5, 6, 7, 8) }
+        store.update { it.copy(track = t(1), context = PlayContext(ContextKind.PLAYLIST, "P", null, "spotify:playlist:p")) }
+        up.follow(store.value)
+        assertEquals(1, asked)
+        store.update { it.copy(track = t(2)) }; up.follow(store.value)
+        store.update { it.copy(track = t(3)) }; up.follow(store.value)
+        assertEquals("six then five left: not asked", 1, asked)
+        assertEquals(listOf("Song 4", "Song 5", "Song 6", "Song 7", "Song 8"), store.value.upNext.map { it.title })
+        answer = { asked++; q(5, 6, 7, 8, 9, 10) }
+        store.update { it.copy(track = t(4)) }; up.follow(store.value)
+        assertEquals("four would be left: asked", 2, asked)
+        store.update { it.copy(track = t(5)) }; up.follow(store.value)
+        assertEquals(2, asked)
+        store.update { it.copy(shuffle = true) }; up.follow(store.value)
+        assertEquals("shuffle: asked", 3, asked)
+        up.changed()
+        assertEquals("a song added: asked", 4, asked)
+    }
+
     @Test fun cutWhereItStartsOver() {
         answer = { q(2, 3, 1, 2, 3) }
         store.update { it.copy(track = t(1)) }
