@@ -612,4 +612,26 @@ class SpotifyPlaybackTest {
         assertEquals("Desk PC", store.value.output.name)
         assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player/devices") || it.startsWith("PUT /me/player/play") })
     }
+
+    /** C5: while the in-app device plays, one `/me/player` every 90 s at most (Next asked none); paused or remote: none. */
+    @Test fun connectC5SafetyCheckWhileTheInAppDevicePlays() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 10_000))
+        assertEquals(0L, pb.pollMs())
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren Next")) }
+        clock += SpotifyPlayback.POLL_MAX_MS
+        pb.safetyCheck()
+        assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
+        clock += 60_000
+        pb.safetyCheck()
+        assertEquals("not within 85 s", 1, sent.count { it.startsWith("GET /me/player?") })
+        clock += 30_000
+        pb.safetyCheck()
+        assertEquals(2, sent.count { it.startsWith("GET /me/player?") })
+        // paused: none
+        pb.onSdkState(sdk("T1", 10_000, paused = true))
+        clock += 200_000
+        pb.safetyCheck()
+        assertEquals(2, sent.count { it.startsWith("GET /me/player?") })
+    }
 }

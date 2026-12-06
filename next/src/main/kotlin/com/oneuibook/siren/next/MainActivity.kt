@@ -78,11 +78,14 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    /** While the app is on screen and a song plays elsewhere, `/me/player` now and then ([SpotifyPlayback.pollMs]). */
+    /**
+     * While the app is on screen and a song plays elsewhere, `/me/player` now and then ([SpotifyPlayback.pollMs]); while
+     * the in-app device plays, once every 90 s ([SpotifyPlayback.safetyCheck], C5).
+     */
     private val poll: Runnable = object : Runnable {
         override fun run() {
             val ms = app.spotify.pollMs()
-            if (ms > 0) app.spotify.refresh()
+            if (ms > 0) app.spotify.refresh() else app.spotify.safetyCheck()
             app.main.postDelayed(this, if (ms > 0) ms else SpotifyPlayback.POLL_MAX_MS)
         }
     }

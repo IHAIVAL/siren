@@ -88,6 +88,8 @@ class SpotifyPlayback(
         /** How long after the song's expected end the player is asked. */
         const val POLL_END_MARGIN_MS = 1_500L
         const val POLL_SESSION_MS = 180_000L
+        /** C5: the in-app device's safety check is skipped when `/me/player` was asked this recently (Prism 85 s). */
+        const val SAFETY_SKIP_MS = 85_000L
         /** After ⏭/⏮ through the session: if by then it names another song than the one shown, ask once (old rule). */
         const val SESSION_SKIP_CHECK_MS = 2500L
         /** The crossfade's check while the in-app player plays (old FadeTicker). */
@@ -160,6 +162,17 @@ class SpotifyPlayback(
             else ((p.durationMs - p.positionAt(clock())) / p.speed.coerceAtLeast(0.1f) + POLL_END_MARGIN_MS).toLong()
                 .coerceIn(REFRESH_MIN_MS, POLL_MAX_MS)
         }
+    }
+
+    /**
+     * C5 (Prism Player.POLL, user card 12-07 "확인 간격은 그대로"): while the in-app device plays and the app is on
+     * screen, `/me/player` once every 90 s (none if anything asked in the last 85 s): the safety net under N1. Other
+     * devices keep [pollMs] as it was.
+     */
+    fun safetyCheck() {
+        if (yielded || !inAppActive || !store.value.playback.playing) return
+        if (clock() - lastRefresh < SAFETY_SKIP_MS) return
+        refresh(force = true)
     }
 
     /**
