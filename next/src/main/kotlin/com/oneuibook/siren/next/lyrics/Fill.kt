@@ -14,7 +14,8 @@ interface FillSource {
 }
 
 /**
- * The fill order (user 12-02, "나무위키보다 웹 검색 결과(순위순 우선으로)"): web search → Namuwiki → Bugs → YouTube →
+ * The fill order (0.0.7 feedback 18, "웹가사 우선도 티스토리 나무위키 블로그": it was 12-02's "web search → Namuwiki"):
+ * Tistory posts the web search found → Namuwiki → the other pages it found (Naver blogs and the rest) → Bugs → YouTube →
  * Genius. A source is asked only while the lyrics still want it: none yet, or a foreign song without its Korean lines.
  * A source that found nothing for a song is not asked again for three days ([misses]).
  */
@@ -38,10 +39,12 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
     fun forget(key: String) { misses?.forget(key) }
 
     companion object {
-        /** The user's order (12-02): web search → Namuwiki → Bugs → YouTube → Genius. */
+        /** The user's order (0.0.7 feedback 18): Tistory → Namuwiki → other blogs → Bugs → YouTube → Genius. */
         fun default(http: LyricsHttp, missFile: File): Fill {
             val web = WebSearch(http, GoogleSearch::search)
-            return Fill(listOf(WebFill(http, web), NamuFill(Namuwiki(http, web)), BugsFill(Bugs(http)), YouTubeFill(YouTube(http)), GeniusFill(Genius(http))), Misses(missFile))
+            val found = Found(web)
+            return Fill(listOf(WebFill(http, found, WebFill.TISTORY), NamuFill(Namuwiki(http, web)), WebFill(http, found, WebFill.OTHERS),
+                BugsFill(Bugs(http)), YouTubeFill(YouTube(http)), GeniusFill(Genius(http))), Misses(missFile))
         }
     }
 }
@@ -90,10 +93,38 @@ internal fun enough(base: Lyrics, pairs: List<PageLine>): Lyrics? {
 
 internal fun join(a: String, b: String) = if (b.isEmpty()) a else "$a · $b"
 
-/** Blogs and lyric pages a web search finds, in the search's own rank order (user 12-02). */
-class WebFill(private val http: LyricsHttp, private val web: WebSearch) : FillSource {
-    override val id = "web"
+/**
+ * One song's web search, asked once for both of [WebFill]'s turns (the Tistory posts first, the other pages after
+ * Namuwiki): the last few queries' links are kept.
+ */
+class Found(private val web: WebSearch) {
+    private val kept = object : LinkedHashMap<String, List<WebSearch.Link>?>(8, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, List<WebSearch.Link>?>) = size > 8
+    }
+    fun links(q: String): List<WebSearch.Link>? {
+        synchronized(kept) { if (kept.containsKey(q)) return kept[q] }
+        val l = web.blogSearch(q, null)
+        synchronized(kept) { kept[q] = l }
+        return l
+    }
+}
+
+/**
+ * Blogs and lyric pages a web search finds, in the search's own rank order (user 12-02); [which] of them: the Tistory
+ * posts ([TISTORY], asked before Namuwiki) or the others ([OTHERS], after it).
+ */
+class WebFill(private val http: LyricsHttp, private val found: Found, private val which: String = OTHERS) : FillSource {
+    override val id = which
     private val pages = 5
+    companion object {
+        const val TISTORY = "tistory"
+        const val OTHERS = "web"
+        fun tistory(url: String): Boolean {
+            val host = runCatching { java.net.URI(url).host }.getOrNull()?.lowercase() ?: return false
+            return host == "tistory.com" || host.endsWith(".tistory.com")
+        }
+    }
+    private val label = if (which == TISTORY) "Tistory" else "Web"
 
     override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
         val names = Namuwiki.artistAliases(q.primary).map { LyricsText.norm(it) }.filter { it.length >= 2 }
@@ -102,12 +133,12 @@ class WebFill(private val http: LyricsHttp, private val web: WebSearch) : FillSo
             val pairs = WebPage.pagePairs(html)
             if (base != null) {
                 if (pairs.size < 3) continue
-                onLyrics(base, pairs, "Web", keepMissing = false)?.let { return it }
+                onLyrics(base, pairs, label, keepMissing = false)?.let { return it }
             } else {
                 val page = LyricsText.norm(html)
                 val titled = LyricsText.norm(q.clean).let { it.length >= 2 && page.contains(it) }
                 if (!titled || names.none { page.contains(it) } || pairs.size < 6) continue
-                return Pairs.plain(if (wantKo) pairs else pairs.map { it.copy(ko = null) }, "Web")
+                return Pairs.plain(if (wantKo) pairs else pairs.map { it.copy(ko = null) }, label)
             }
         }
         return null
@@ -117,8 +148,8 @@ class WebFill(private val http: LyricsHttp, private val web: WebSearch) : FillSo
     private fun urls(q: LyricsQuery): Sequence<String> = sequence {
         val seen = HashSet<String>()
         for (artist in listOfNotNull(q.primary, Namuwiki.artistReading(q.primary))) {
-            val links = web.blogSearch("$artist ${q.clean} 가사 번역", null) ?: continue
-            for (u in links.mapNotNull { WebPage.pageUrl(it.url) }.distinct().take(pages)) if (seen.add(u)) yield(u)
+            val links = found.links("$artist ${q.clean} 가사 번역") ?: continue
+            for (u in links.mapNotNull { WebPage.pageUrl(it.url) }.distinct().filter { tistory(it) == (which == TISTORY) }.take(pages)) if (seen.add(u)) yield(u)
         }
     }
 }

@@ -22,9 +22,12 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
 
         /** The built-in orders (user 12-02 "NetEase 먼저"; "나무위키보다 웹 검색 결과", "벅스가사는 웹 아래"). */
         val SYNC = listOf("netease", "lrclib", "qq", "kugou")
-        val FILL = listOf("web", "namu", "bugs", "youtube", "genius")
+        /** (0.0.7 feedback 18, "웹가사 우선도 티스토리 나무위키 블로그": Tistory posts, Namuwiki, then the other blogs) */
+        val FILL = listOf("tistory", "namu", "web", "bugs", "youtube", "genius")
+        /** The order before 0.0.8: kept as it was it is the old built-in one, and becomes the new one. */
+        val FILL_007 = listOf("web", "namu", "bugs", "youtube", "genius")
         /** On by default only in a Korean app (old koreanOnly): the Korean web, Namuwiki, YouTube captions, Genius. */
-        val KOREAN_ONLY = setOf("web", "namu", "youtube", "genius")
+        val KOREAN_ONLY = setOf("tistory", "web", "namu", "youtube", "genius")
 
         fun key(id: String) = "lyr_src_$id"
         /** A window that is the main screen's (an unfolded inner screen, a tablet), not a phone-sized cover screen's. */
@@ -73,6 +76,13 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
     fun order(sync: Boolean): List<String> {
         val all = if (sync) SYNC else FILL
         val saved = prefs.getString(if (sync) ORDER_SYNC else ORDER_FILL, null)?.split(',').orEmpty().filter { it in all }.distinct()
+        // (Tistory came in 0.0.8: an order saved before it is the old default → the new default; one dragged by hand
+        // gets Tistory just before the web search, which it was part of)
+        if (!sync && saved.isNotEmpty() && "tistory" !in saved) {
+            if (saved == FILL_007) return FILL
+            val i = saved.indexOf("web")
+            if (i >= 0) return (saved.take(i) + "tistory" + saved.drop(i)).let { l -> l + all.filter { it !in l } }
+        }
         return saved + all.filter { it !in saved }
     }
 

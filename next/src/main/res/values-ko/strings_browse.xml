@@ -236,7 +236,7 @@
     <string name="lyrics_size">가사 글자 크기</string>
     <string name="lyrics_group_sync">싱크 가사</string>
     <string name="lyrics_group_fill">번역·발음 채우기</string>
-    <string name="lyr_src_web">웹 검색</string>
+    <string name="lyr_src_web">다른 블로그·웹</string>
     <string name="lyr_src_namu">나무위키</string>
     <string name="lyr_src_bugs">벅스</string>
     <string name="scrobble">스크로블</string>

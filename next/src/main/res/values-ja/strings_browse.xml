@@ -236,7 +236,7 @@
     <string name="lyrics_size">歌詞の文字サイズ</string>
     <string name="lyrics_group_sync">同期歌詞</string>
     <string name="lyrics_group_fill">翻訳・読みの補完</string>
-    <string name="lyr_src_web">ウェブ検索</string>
+    <string name="lyr_src_web">その他のブログ・ウェブ</string>
     <string name="lyr_src_namu">Namuwiki</string>
     <string name="lyr_src_bugs">Bugs</string>
     <string name="scrobble">スクロブル</string>

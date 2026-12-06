@@ -98,14 +98,24 @@ class SettingsTest {
         assertFalse(Updater.trusted("https://evil.example/IHAIVAL/siren/a.apk"))
     }
 
+    @Test fun anOrderSavedBeforeTistoryGetsIt() {
+        val f = Fixtures("lyr2")
+        val l = com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { true }
+        f.prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_FILL, "web,namu,bugs,youtube,genius").apply()
+        assertEquals("0.0.7's built-in order becomes the new one", listOf("tistory", "namu", "web", "bugs", "youtube", "genius"), l.order(false))
+        f.prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_FILL, "bugs,web,namu,youtube,genius").apply()
+        assertEquals("a dragged order: Tistory just before the web", listOf("bugs", "tistory", "web", "namu", "youtube", "genius"), l.order(false))
+    }
+
     @Test fun lyricsProvidersKeepEachGroupsOrderAndSwitches() {
         val f = Fixtures("lyr")
         var ko = true
         val l = com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { ko }
         assertEquals(listOf("netease", "lrclib", "qq", "kugou"), l.order(true))
-        assertEquals(listOf("web", "namu", "bugs", "youtube", "genius"), l.order(false))
+        // (0.0.7 feedback 18: Tistory posts, Namuwiki, then the other blogs; was web, namu, bugs, youtube, genius)
+        assertEquals(listOf("tistory", "namu", "web", "bugs", "youtube", "genius"), l.order(false))
         l.setOrder(false, listOf("bugs", "web", "netease", "bogus"))
-        assertEquals("the group's own ids, the rest after", listOf("bugs", "web", "namu", "youtube", "genius"), l.order(false))
+        assertEquals("the group's own ids, the rest after", listOf("bugs", "web", "tistory", "namu", "youtube", "genius"), l.order(false))
         assertEquals("the other group untouched", listOf("netease", "lrclib", "qq", "kugou"), l.order(true))
         assertTrue(l.on("namu"))
         ko = false
@@ -115,7 +125,7 @@ class SettingsTest {
         assertEquals(listOf("lrclib", "qq", "kugou", "netease").sorted(), l.asked(true).sorted())
         assertEquals(emptyList<String>(), l.asked(false))
         ko = true
-        assertEquals(listOf("web", "namu", "youtube", "genius"), l.asked(false))
+        assertEquals(listOf("web", "tistory", "namu", "youtube", "genius"), l.asked(false))
         val v = l.version.value
         l.setOnline(false)
         assertTrue(l.version.value > v)
