@@ -67,6 +67,16 @@ class SleepTimer(
         toast(c, c.getString(R.string.sleep_set_end))
     }
 
+    /**
+     * A song of a player that knows its own end (on-device music) just ended: true when the timer waits for that, and
+     * the timer is over (old consumeEndOfSong: nothing of the next song plays).
+     */
+    fun consumeEndOfSong(): Boolean {
+        if (!endOfSong) return false
+        cancelQuietly()
+        return true
+    }
+
     fun cancel(c: Context) {
         val was = active()
         cancelQuietly()

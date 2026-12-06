@@ -150,14 +150,14 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         val kindNow = androidx.compose.runtime.rememberUpdatedState(kind)
         val plateau = remember {
             object : PlateauActions {
-                override fun toggle() = app.spotify.toggle()
-                override fun next() = app.spotify.next()
-                override fun previous() = app.spotify.previous()
-                override fun seek(ms: Long) = app.spotify.seek(ms)
-                override fun shuffle() = app.spotify.toggleShuffle()
+                override fun toggle() = app.play.toggle()
+                override fun next() = app.play.next()
+                override fun previous() = app.play.previous()
+                override fun seek(ms: Long) = app.play.seek(ms)
+                override fun shuffle() = app.play.toggleShuffle()
                 // (old repeatBtn: a short toast names the mode it went to. Ally QA 12-06: Next showed none)
                 override fun repeat() {
-                    val to = app.spotify.cycleRepeat()
+                    val to = app.play.repeat()
                     android.widget.Toast.makeText(activity, when (to) {
                         com.oneuibook.siren.next.state.RepeatMode.ONE -> R.string.repeat_one
                         com.oneuibook.siren.next.state.RepeatMode.ALL -> R.string.repeat_all
@@ -282,8 +282,18 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
     override fun sleepTimer() = sleep()
     override fun sleepStatus(): String? = app.sleep.status(activity)
     override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) =
-        app.spotify.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
-    override fun playUris(uris: List<String>, index: Int) = app.spotify.playUris(uris, index)
+        app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
+    override fun playUris(uris: List<String>, index: Int) = app.play.playUris(uris, index)
+    override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
+        val by = app.library.byId()
+        val list = ids.mapNotNull { by[it] }
+        val at = list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0)
+        app.play.playLocal(list, at, sourceKey, sourceTitle, shuffle)
+    }
+    override fun askLocalPermission() {
+        val p = mutableListOf(com.oneuibook.siren.next.local.LocalLibrary.permission())
+        runCatching { activity.requestPermissions(p.toTypedArray(), MainActivity.REQ_LOCAL) }
+    }
     override fun openPlayer() = open()
     // (user b19 item 1: "Spotify 연결" on Home closed the app: with no Client ID yet authorizeUrl threw. As the old
     // Pages.connect: without one, the account page where it is entered; and a browser that is missing never crashes it)

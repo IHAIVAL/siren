@@ -74,10 +74,19 @@ class SirenApp : Application() {
 
     val main = Handler(Looper.getMainLooper())
     /** The sleep timer (⋮ > 슬립 타이머, the account popup's tile): pauses, fading the in-app player out first. */
-    val sleep by lazy { com.oneuibook.siren.next.playback.SleepTimer(store, { spotify.toggle() }, { SpotifyWebDevice.setLevel(it) }, main) }
+    val sleep by lazy { com.oneuibook.siren.next.playback.SleepTimer(store, { play.toggle() }, { k -> play.setLevel(k) { SpotifyWebDevice.setLevel(it) } }, main) }
+    /** On-device music (N11): the library, its player, and the one way to the player's commands for both sources. */
+    lateinit var library: com.oneuibook.siren.next.local.LocalLibrary
+        internal set
+    lateinit var local: com.oneuibook.siren.next.local.LocalPlayback
+        internal set
+    lateinit var play: com.oneuibook.siren.next.playback.PlayRouter
+        internal set
     val io = Executors.newFixedThreadPool(4)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: ListenableFuture<MediaController>? = null
+    /** The behaviour tests play on this phone with no media service to bind to (Robolectric answers the bind with no name). */
+    internal var noSession = false
 
     /** A short note on screen, from any thread. */
     private fun say(text: String) { main.post { android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() } }
@@ -117,23 +126,32 @@ class SirenApp : Application() {
                 else -> getString(R.string.play_failed_code, listOf(p.code.toString(), p.detail).filter { it.isNotBlank() }.joinToString(" "))
             })
         }
-        val controls = object : PlayerControls {
-            override fun toggle() = spotify.toggle()
-            override fun next() = spotify.next()
-            override fun previous() = spotify.previous()
-            override fun seek(ms: Long) = spotify.seek(ms)
-            override fun toggleShuffle() = spotify.toggleShuffle()
-            override fun cycleRepeat() { spotify.cycleRepeat() }
-        }
-        sessionPlayer = StorePlayer({ store.value }, controls)
+        // On-device music (old LocalMusic): starting it pauses Spotify, and a Spotify play stops it (PlayRouter)
+        library = com.oneuibook.siren.next.local.LocalLibrary(this, io, prefs)
+        val focus = com.oneuibook.siren.next.local.LocalFocus(this, { local.onFocusChange(it) }, { local.onNoisy() })
+        local = com.oneuibook.siren.next.local.LocalPlayback(store, library, prefs,
+            open = { com.oneuibook.siren.next.local.LocalVoice.open(this, it) }, focus = focus, clock = SystemClock::elapsedRealtime,
+            quality = { t, done -> io.execute { val q = com.oneuibook.siren.next.local.LocalQuality.read(this, t.uri); main.post { done(q) } } })
+        local.onTakeOver = { spotify.yieldToOther() }
+        local.onFailed = { say(getString(R.string.playback_failed)) }
+        local.endOfSong = { sleep.consumeEndOfSong() }
+        play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify)
+        library.onArt = { key, picture -> main.post { local.artChanged(key, picture) } }
+        local.onArtChanged = { art.remake(it) }
+        // (the songs are read at start when the permission is there; the last on-device queue comes back, paused)
+        if (!ci) library.load { main.post { local.restore() } }
+        sessionPlayer = StorePlayer({ store.value }, play)
         // (covers are read on their own two threads, the mirrors made one at a time on another)
         art = if (ci) TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), Executors.newFixedThreadPool(2), fetch = com.oneuibook.siren.next.ci.CiSpotify::image)
             else TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), Executors.newFixedThreadPool(2))
+        art.local = { com.oneuibook.siren.next.local.LocalArt.load(this, it, TrackArtStore.MAX_COVER_PX) }
+        com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
         // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
         browse = com.oneuibook.siren.next.browse.BrowseModel(
             com.oneuibook.siren.next.spotify.SpotifyBrowse(api, java.io.File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
         )
+        browse.local = library
         // the source's own Korean lines are looked for in a Korean app only (old rule), and only when Settings > Lyrics
         // wants them; providers in the user's order, switched-off ones skipped
         val korean = java.util.Locale.getDefault().language == "ko"
@@ -198,7 +216,8 @@ class SirenApp : Application() {
                 gate(s)
                 art.follow(s)
                 lyrics.follow(s)
-                upNext.follow(s)
+                // (an on-device song's queue is its player's own)
+                if (s.track?.id?.source != com.oneuibook.siren.next.state.Source.LOCAL) upNext.follow(s)
                 // listening recap and scrobbling count a song once per start (browse thread, N10)
                 com.oneuibook.siren.next.browse.RecapStore.onState(this@SirenApp, s.track, s.playback.playing)
                 browse.scrobbler.onState(s.track, s.playback.playing)
@@ -222,7 +241,7 @@ class SirenApp : Application() {
      * (old rule: no session then, so the volume keys stay the phone's).
      */
     private fun gate(s: PlayerState) {
-        val here = s.output.kind != OutputDevice.Kind.CONNECT && s.track != null
+        val here = s.output.kind != OutputDevice.Kind.CONNECT && s.track != null && !noSession
         if (here && controller == null) {
             controller = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         } else if (!here && controller != null) {
@@ -242,6 +261,7 @@ class SirenApp : Application() {
      * as the fallback, from the playlist / album it plays from when there is one, else as a plain list.
      */
     fun playFromQueue(i: Int) {
+        if (local.owns) { local.jumpUpNext(i); return }
         val s = store.value
         val spot = s.upNext.filter { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }
         val t = s.upNext.getOrNull(i)?.takeIf { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY } ?: return
@@ -249,8 +269,8 @@ class SirenApp : Application() {
         val at = spot.indexOfFirst { it.id == t.id }.coerceAtLeast(0)
         upNext.playedFrom(i)
         val ctx = s.context.uri
-        if (ctx != null && (ctx.contains(":playlist:") || ctx.contains(":album:"))) spotify.playContext(ctx, uris[at], uris, at)
-        else spotify.playUris(uris, at)
+        if (ctx != null && (ctx.contains(":playlist:") || ctx.contains(":album:"))) play.playContext(ctx, uris[at], uris, at)
+        else play.playUris(uris, at)
     }
 
     /** Sing (§3.3): on for this song only, and only when its lyrics have a pronunciation line. */

@@ -353,7 +353,7 @@ private fun playAlbum(app: SirenApp, a: BackAlbum, idx: Int) {
         if (i == idx) pos = uris.size
         uris += u
     }
-    app.spotify.playContext(a.uri, a.songs[idx].uri, uris, pos)
+    app.play.playContext(a.uri, a.songs[idx].uri, uris, pos)
 }
 
 private fun artists(o: JSONObject): String {

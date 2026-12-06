@@ -44,6 +44,8 @@ object Images {
     @Volatile var dir: File? = null
     /** Tests answer from here instead of the network. */
     @Volatile var fetch: (String) -> ByteArray? = ::download
+    /** Pictures of the songs on this device (local/LocalArt keys), at most the given size a side. */
+    @Volatile var local: ((String, Int) -> Bitmap?)? = null
 
     fun cached(url: String, px: Int): ImageBitmap? = mem.get(key(url, px))
 
@@ -63,7 +65,10 @@ object Images {
             waiting[k] = mutableListOf(done)
         }
         io.execute {
-            val b = runCatching { decode(bytes(url) ?: return@runCatching null, bucket(px)) }.getOrNull()
+            val b = runCatching {
+                if (com.oneuibook.siren.next.local.LocalArt.isLocal(url)) local?.invoke(url, bucket(px))?.asImageBitmap()
+                else decode(bytes(url) ?: return@runCatching null, bucket(px))
+            }.getOrNull()
             if (b != null) mem.put(k, b)
             main.post { synchronized(waiting) { waiting.remove(k) }?.forEach { it(b) } }
         }

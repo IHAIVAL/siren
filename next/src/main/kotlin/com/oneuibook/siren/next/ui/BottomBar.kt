@@ -248,7 +248,7 @@ fun BottomBar(
                 val ft = g.foldTab
                 when {
                     mini != null && miniShow > 0.5f && x in mini.l..mini.r && y in mini.t..mini.b ->
-                        if (x >= mini.r - 14f - 40f) app.spotify.toggle() else onOpenPlayer()
+                        if (x >= mini.r - 14f - 40f) app.play.toggle() else onOpenPlayer()
                     ft != null && collapse > 0.5f && x in ft.l..ft.r && y in ft.t..ft.b -> m.go(first)
                     x in g.pill.l..g.pill.r && y in g.pill.t..g.pill.b -> {
                         if (collapse > 0.5f) m.select(Tab.SEARCH)
@@ -291,7 +291,7 @@ fun BottomBar(
                 if (!onMini()) return@detectDragGestures
                 val dx = total.x / density; val dy = total.y / density
                 when {
-                    abs(dx) > 60f && abs(dx) > abs(dy) -> if (dx < 0) app.spotify.next() else app.spotify.previous()
+                    abs(dx) > 60f && abs(dx) > abs(dy) -> if (dx < 0) app.play.next() else app.play.previous()
                     dy < -24f -> onOpenPlayer()
                 }
             }) { ch, d ->

@@ -1,0 +1,136 @@
+package com.oneuibook.siren.next.local
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.OpenableColumns
+import com.oneuibook.siren.next.state.Quality
+
+/** A song file played by android.media.MediaPlayer (old LocalMusic.start: media usage, a wake lock while it plays). */
+class LocalVoice private constructor(private val mp: MediaPlayer) : Voice {
+    private var ready = false
+    private var gone = false
+
+    override fun prepare(seekTo: Long, play: Boolean, prepared: () -> Unit, completed: () -> Unit, failed: () -> Unit) {
+        mp.setOnPreparedListener { p ->
+            if (gone) return@setOnPreparedListener
+            ready = true
+            if (seekTo > 0) runCatching { p.seekTo(seekTo.toInt()) }
+            prepared()
+        }
+        mp.setOnCompletionListener { if (!gone) completed() }
+        mp.setOnErrorListener { _, _, _ -> if (!gone) failed(); true }
+        runCatching { mp.prepareAsync() }.onFailure { failed() }
+    }
+
+    override fun start() { if (ready && !gone) runCatching { mp.start() } }
+    override fun pause() { if (ready && !gone) runCatching { mp.pause() } }
+    override fun seekTo(ms: Long) { if (ready && !gone) runCatching { mp.seekTo(ms.toInt()) } }
+    override fun setLevel(k: Float) { if (!gone) runCatching { mp.setVolume(k, k) } }
+    override val position: Long get() = if (ready && !gone) runCatching { mp.currentPosition.toLong() }.getOrDefault(0L) else 0L
+    override val playing: Boolean get() = ready && !gone && runCatching { mp.isPlaying }.getOrDefault(false)
+    override fun release() { gone = true; runCatching { mp.release() } }
+
+    companion object {
+        /** Opens [t]'s file; null when it cannot be opened (deleted, unreadable). */
+        fun open(c: Context, t: LocalSong): Voice? {
+            val mp = MediaPlayer()
+            return try {
+                mp.setWakeMode(c.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+                mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                mp.setDataSource(c.applicationContext, Uri.parse(t.uri))
+                LocalVoice(mp)
+            } catch (e: Exception) {
+                runCatching { mp.release() }
+                null
+            }
+        }
+    }
+}
+
+/**
+ * The audio focus for music, and the "becoming noisy" broadcast while the app lives (old PlaybackGuard): [changed] gets
+ * AudioManager's focus values, [noisy] the unplugged headphones; both on the main thread.
+ */
+class LocalFocus(c: Context, private val changed: (Int) -> Unit, private val noisy: () -> Unit) : Focus {
+    private val app = c.applicationContext
+    private val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val req: AudioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+        .setOnAudioFocusChangeListener { ch -> main.post { changed(ch) } }
+        .build()
+    private var receiver: BroadcastReceiver? = null
+
+    override fun request(): Boolean {
+        listen()
+        return runCatching { am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED }.getOrDefault(true)
+    }
+
+    override fun abandon() { runCatching { am.abandonAudioFocusRequest(req) } }
+
+    private fun listen() {
+        if (receiver != null) return
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, i: Intent) { if (i.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) noisy() }
+        }
+        runCatching { app.registerReceiver(r, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)); receiver = r }
+    }
+}
+
+/** A file's own codec and figures (old SourceQuality.readFile). */
+object LocalQuality {
+    fun read(c: Context, uri: String): Quality? = runCatching {
+        val u = Uri.parse(uri)
+        val ex = MediaExtractor()
+        try {
+            ex.setDataSource(c, u, null)
+            val f = (0 until ex.trackCount).map { ex.getTrackFormat(it) }.firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
+                ?: return@runCatching null
+            val mime = f.getString(MediaFormat.KEY_MIME) ?: ""
+            val khz = if (f.containsKey(MediaFormat.KEY_SAMPLE_RATE)) f.getInteger(MediaFormat.KEY_SAMPLE_RATE) / 1000f else 0f
+            val bits = when {
+                f.containsKey("bits-per-sample") -> f.getInteger("bits-per-sample")
+                f.containsKey(MediaFormat.KEY_PCM_ENCODING) -> when (f.getInteger(MediaFormat.KEY_PCM_ENCODING)) {
+                    AudioFormat.ENCODING_PCM_8BIT -> 8
+                    AudioFormat.ENCODING_PCM_16BIT -> 16
+                    AudioFormat.ENCODING_PCM_24BIT_PACKED -> 24
+                    AudioFormat.ENCODING_PCM_32BIT, AudioFormat.ENCODING_PCM_FLOAT -> 32
+                    else -> 0
+                }
+                else -> 0
+            }
+            var kbps = if (f.containsKey(MediaFormat.KEY_BIT_RATE)) f.getInteger(MediaFormat.KEY_BIT_RATE) / 1000 else 0
+            if (kbps <= 0) {
+                val us = if (f.containsKey(MediaFormat.KEY_DURATION)) f.getLong(MediaFormat.KEY_DURATION) else 0L
+                val size = runCatching { c.contentResolver.query(u, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) else 0L } }.getOrNull() ?: 0L
+                if (us > 0 && size > 0) kbps = (size * 8L * 1000L / us).toInt()
+            }
+            Quality(codecName(mime), kbps, bits, khz)
+        } finally { ex.release() }
+    }.getOrNull()
+
+    fun codecName(mime: String): String = when (mime.lowercase()) {
+        "audio/flac" -> "FLAC"
+        "audio/mpeg" -> "MP3"
+        "audio/mp4a-latm", "audio/aac" -> "AAC"
+        "audio/alac" -> "ALAC"
+        "audio/opus" -> "Opus"
+        "audio/vorbis" -> "Vorbis"
+        "audio/raw", "audio/wav", "audio/x-wav" -> "PCM"
+        "audio/ac3" -> "AC-3"
+        "audio/eac3" -> "E-AC-3"
+        "audio/x-ape", "audio/ape" -> "APE"
+        else -> mime.substringAfter('/').uppercase()
+    }
+}

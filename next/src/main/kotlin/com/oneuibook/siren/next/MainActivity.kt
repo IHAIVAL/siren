@@ -35,6 +35,16 @@ class MainActivity : ComponentActivity() {
         setContent { AppShell(app) }
     }
 
+    /** The music files permission was answered (old code 41): the library is read. */
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_LOCAL) app.library.reload { app.main.post { app.local.restore() } }
+    }
+
+    companion object {
+        const val REQ_LOCAL = 41
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (com.oneuibook.siren.next.ci.Ci.handle(this, intent)) return

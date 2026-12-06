@@ -25,7 +25,7 @@ class Art(val cover: Bitmap, val palette: Palette, val sheet: com.oneuibook.sire
 
 /**
  * Makes [Art] for the playing track and the next two ahead (§3.2), so a song change swaps cover, mirror, background and
- * title at once instead of piece by piece. Covers come over https only and are kept on disk; at most a few sets stay in
+ * title at once instead of piece by piece. Covers come over https only (or from this device, [local]) and are kept on disk; at most a few sets stay in
  * memory.
  *
  * Every mirror sheet made is kept on disk too (old NowPlaying.MirrorDisk; b42, user "미러 기능 한번 만든건 전부 캐시하는거
@@ -52,6 +52,11 @@ class TrackArtStore(
         }
     }
     private val pending = HashSet<TrackId>()
+    /**
+     * Pictures of the songs on this device (local/LocalArt: keys "content://…" and "file://…"), read where the covers
+     * are; null: this store reads https only.
+     */
+    @Volatile var local: ((String) -> Bitmap?)? = null
 
     /** Builds what [s] needs: the current track and the next two (never waits for one in progress). */
     fun follow(s: PlayerState) {
@@ -60,6 +65,12 @@ class TrackArtStore(
 
     /** One more song's art (the one a swipe on the cover brings in). */
     fun want(t: Track) = request(t)
+
+    /** A song's picture changed (the user's own cover for an on-device album): it is made again from [t]'s address now. */
+    fun remake(t: Track) {
+        synchronized(this) { memory.remove(t.id) }
+        request(t)
+    }
 
     @Synchronized
     private fun request(t: Track) {
@@ -84,15 +95,19 @@ class TrackArtStore(
 
     /** The cover and its colours, with the mirror sheet where the disk has it. */
     private fun first(url: String): Art? {
+        val cover = if (com.oneuibook.siren.next.local.LocalArt.isLocal(url)) local?.invoke(url) ?: return null else decode(url) ?: return null
+        val palette = CoverPalette.pick(CoverPalette.corners(cover))
+        val sheet = runCatching { loadSheet(url) }.getOrNull()
+        return Art(cover, palette, sheet, whole = sheet != null)
+    }
+
+    private fun decode(url: String): Bitmap? {
         val bytes = cached(url) ?: return null
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
         var sample = 1
         while (maxOf(opts.outWidth, opts.outHeight) / (sample * 2) >= MAX_COVER_PX) sample *= 2
-        val cover = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-        val palette = CoverPalette.pick(CoverPalette.corners(cover))
-        val sheet = runCatching { loadSheet(url) }.getOrNull()
-        return Art(cover, palette, sheet, whole = sheet != null)
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
     private fun cached(url: String): ByteArray? {

@@ -1,0 +1,41 @@
+package com.oneuibook.siren.next.playback
+
+import com.oneuibook.siren.next.local.LocalPlayback
+import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.spotify.SpotifyPlayback
+import com.oneuibook.siren.next.state.RepeatMode
+
+/**
+ * The one way to the player's commands, whichever source has the song (old Player.toggle / next / …: `if (local())
+ * LocalMusic.… else Spotify`). Starting one source lets the other go, so two never sound together.
+ */
+class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyPlayback) : PlayerControls {
+    val localOwns: Boolean get() = local.owns
+
+    override fun toggle() = if (local.owns) local.toggle() else spotify.toggle()
+    override fun next() = if (local.owns) local.next() else spotify.next()
+    override fun previous() = if (local.owns) local.previous() else spotify.previous()
+    override fun seek(ms: Long) = if (local.owns) local.seek(ms) else spotify.seek(ms)
+    override fun toggleShuffle() = if (local.owns) local.toggleShuffle() else spotify.toggleShuffle()
+    override fun cycleRepeat() { repeat() }
+
+    /** Off → all → one; the mode it is now. */
+    fun repeat(): RepeatMode = if (local.owns) local.cycleRepeat() else spotify.cycleRepeat()
+
+    /** The sleep timer's fade: the level of this phone's own sound. */
+    fun setLevel(k: Float, web: (Float) -> Unit) { if (local.owns) local.setLevel(k) else web(k) }
+
+    fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {
+        local.stopForOther()
+        spotify.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
+    }
+
+    fun playUris(uris: List<String>, index: Int) {
+        local.stopForOther()
+        spotify.playUris(uris, index)
+    }
+
+    /** On-device songs from the [index]-th; [sourceKey] / [sourceTitle]: the album or artist they are played from. */
+    fun playLocal(list: List<LocalSong>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) =
+        local.play(list, index, sourceKey, sourceTitle, shuffle)
+}

@@ -475,7 +475,7 @@ fun PlayerScreen(
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
                 val inK = LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)
                 if (inK > 0.004f && lay.lyrics.h > 1f)
-                    LyricsPage(page, lpos, { app.spotify.seek(it + off) }, Modifier.at(lay.lyrics).ciMark("lyrics").testTag(TAG_PAGE).graphicsLayer {
+                    LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(lay.lyrics).ciMark("lyrics").testTag(TAG_PAGE).graphicsLayer {
                         alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
                     }, anchor = lay.lyricsAnchor.dp, style = style)
                 // (old placePaneViews: the lyrics in the second pane, their buttons at its top (old chipBand, 8 + 30 + 2dp),
@@ -488,7 +488,7 @@ fun PlayerScreen(
                         val sp = LyricsLook.bigSp(b.w)
                         LyricsStyle(lineSp = sp, captionSp = sp * LyricsStyle.DEFAULT.captionSp / LyricsStyle.DEFAULT.lineSp).scaled(app.browse.lyrics.scale())
                     }
-                    LyricsPage(page, lpos, { app.spotify.seek(it + off) }, Modifier.at(text).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 },
+                    LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(text).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 },
                         anchor = (b.h * LyricsLook.BIG_ANCHOR - Layout.CHIPS_H).coerceAtLeast(0f).dp, style = style2)
                 }
             }
