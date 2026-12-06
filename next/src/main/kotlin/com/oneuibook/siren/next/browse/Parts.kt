@@ -191,12 +191,19 @@ fun GradientTile(label: String, c1: Color, c2: Color, sizeDp: Dp, onClick: () ->
 
 /** Song row: picture (or its number), title, artists, the liked ✓, and a trailing ⋯ (old Widgets.trackRow). */
 @Composable
-fun TrackRow(it: BrowseItem, liked: Boolean, onClick: () -> Unit, number: Int = 0, onMore: (() -> Unit)? = null) {
+fun TrackRow(
+    it: BrowseItem, liked: Boolean, onClick: () -> Unit, number: Int = 0, onMore: (() -> Unit)? = null,
+    /** A number before the picture (an on-device album in track order, old LocalListPage: 26dp wide, the row 8dp in). */
+    lead: String? = null,
+) {
     val look = LocalLook.current
     val menu = LocalItemMenu.current
     val more = onMore ?: if (it.isTrack && menu != null) ({ menu(it) }) else null
-    Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
+    Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
+        if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {
+            BasicText(lead, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text2))
+        }
         if (number > 0) Box(Modifier.size(28.dp, 46.dp), contentAlignment = Alignment.Center) {
             BasicText("$number", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
         } else Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)

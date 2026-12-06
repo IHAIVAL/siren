@@ -83,7 +83,10 @@ fun BrowseHost(
                 // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
                 val washed = tab == Tab.EXPLORE || (tab == Tab.HOME && route == null)
                 holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) wash else null) {
-                    if (route == null) when (tab) {
+                    // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
+                    val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
+                    if (route == null && local && LocalPages.root(tab) != null) LocalPages.Root(m, a, tab, padding)
+                    else if (route == null) when (tab) {
                         Tab.HOME -> HomePage(m, a, padding, m.refresh)
                         Tab.EXPLORE -> ExplorePage(m, a, padding, m.refresh)
                         Tab.LIBRARY -> LibraryPage(m, a, padding, m.refresh)
@@ -109,9 +112,9 @@ internal data class Shown(val tab: Tab, val depth: Int, val route: Route?)
 @Composable
 private fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingValues) {
     when (r) {
-        is Route.Detail -> DetailPage(m, a, r.item, padding)
+        is Route.Detail -> if (com.oneuibook.siren.next.local.LocalLibrary.isLocal(r.item)) LocalListPage(m, a, r.item, padding) else DetailPage(m, a, r.item, padding)
         is Route.Artist -> ArtistPage(m, a, r.item, padding)
-        is Route.Listing -> ListingPage(m, a, r, padding)
+        is Route.Listing -> if (r.kind.startsWith(LocalPages.KIND)) LocalPages.Listing(m, a, r, padding, root = false) else ListingPage(m, a, r, padding)
         is Route.Releases -> ReleasesPage(m, a, r, padding)
         is Route.Recap -> RecapPage(m, a, r, padding)
         is Route.Settings -> com.oneuibook.siren.next.settings.SettingsPage(m, a, r.page, padding)

@@ -140,7 +140,7 @@ fun ExplorePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
 }
 
 @Composable
-private fun RefreshChip(onClick: () -> Unit) {
+internal fun RefreshChip(onClick: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.height(30.dp).pressable(Press.BUTTON, onClick).background(look.chip, SquircleShape).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {

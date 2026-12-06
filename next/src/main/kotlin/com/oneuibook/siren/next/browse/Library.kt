@@ -162,10 +162,10 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
 
 /** A playlist, album, artist or show row: picture (round for artists), name, its line and song count, chevron (old entityRow). */
 @Composable
-fun EntityRow(it: BrowseItem, onClick: () -> Unit) {
+fun EntityRow(it: BrowseItem, round: Boolean = it.isArtist, onClick: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick).padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Art(it.image, Modifier.size(58.dp), if (it.isArtist) CircleShape else RoundedCornerShape(8.dp), px = 160, glyph = if (it.isArtist) BIcon.ARTIST else BIcon.NOTE)
+        Art(it.image, Modifier.size(58.dp), if (round) CircleShape else RoundedCornerShape(8.dp), px = 160, glyph = if (round) BIcon.ARTIST else BIcon.NOTE)
         Column(Modifier.weight(1f).padding(start = 14.dp, end = 6.dp)) {
             BasicText(it.title, style = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = look.text), maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

@@ -202,11 +202,13 @@ private fun ProfileCard(m: BrowseModel, a: BrowseActions, close: (() -> Unit) ->
     val i = m.sources.indexOf(s)
     val signedIn = s == Source.SPOTIFY && m.loggedIn()
     val local = stringResource(R.string.source_local)
+    val localState = m.local?.state?.collectAsState()?.value
     val (title, sub) = when (s) {
         Source.SPOTIFY -> if (signedIn) (profile?.name?.ifEmpty { null } ?: stringResource(R.string.connected)) to "Spotify" else stringResource(R.string.connect_spotify) to null
         Source.APPLE -> stringResource(R.string.apple_signin) to null
         Source.YTM -> stringResource(R.string.ytm_signin) to null
-        Source.LOCAL -> local to stringResource(R.string.coming_soon)
+        // (the songs on this device, or the way to the permission: old account card of 내 기기 음악)
+        Source.LOCAL -> local to (localState?.let { if (!it.permitted) stringResource(R.string.allow) else if (it.loaded) stringResource(R.string.n_tracks, it.songs.size) else null })
     }
     val fill = if (look.dark) Color(0x1AFFFFFF) else Color(0x0D000000)
     val stroke = if (look.dark) Color(0x14FFFFFF) else Color(0x0F000000)
@@ -231,7 +233,7 @@ private fun ProfileCard(m: BrowseModel, a: BrowseActions, close: (() -> Unit) ->
             when {
                 s == Source.SPOTIFY && signedIn -> close { m.open(Route.Settings("account")) }
                 s == Source.SPOTIFY -> close { a.login() }
-                s == Source.LOCAL -> {}
+                s == Source.LOCAL -> if (localState?.permitted == false) close { a.askLocalPermission() }
                 else -> close { a.signIn(s) }
             }
         }), contentAlignment = Alignment.TopCenter) {

@@ -120,6 +120,30 @@ abstract class BehaviourRig {
         override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) = send()
     }
 
+    protected var localAllowed = false
+
+    // id, title, artist, album, album id, duration, added, track, album artist (LocalLibrary.COLUMNS)
+    private fun localRows() = android.database.MatrixCursor(com.oneuibook.siren.next.local.LocalLibrary.COLUMNS).apply {
+        addRow(arrayOf<Any?>(1L, "Zulu Dawn", "Device Band", "Garage Tapes", 10L, 200_000L, 500L, 2, null))
+        addRow(arrayOf<Any?>(2L, "Amber Road", "Device Band", "Garage Tapes", 10L, 180_000L, 500L, 1, null))
+        addRow(arrayOf<Any?>(3L, "Mellow Tide", "Device Band", "Garage Tapes", 10L, 150_000L, 500L, 3, null))
+        addRow(arrayOf<Any?>(4L, "Quiet Hours", "Night Owl", "Lamp Light", 11L, 240_000L, 400L, 1, null))
+        addRow(arrayOf<Any?>(5L, "Paper Moon", "Night Owl", "Lamp Light", 11L, 210_000L, 400L, 2, null))
+    }
+
+    private class LocalVoiceFake : com.oneuibook.siren.next.local.Voice {
+        private var on = false
+        private var at = 0L
+        override fun prepare(seekTo: Long, play: Boolean, prepared: () -> Unit, completed: () -> Unit, failed: () -> Unit) { at = seekTo; prepared() }
+        override fun start() { on = true }
+        override fun pause() { on = false }
+        override fun seekTo(ms: Long) { at = ms }
+        override fun setLevel(k: Float) {}
+        override val position get() = at
+        override val playing get() = on
+        override fun release() { on = false }
+    }
+
     /** The one provider of the link sheet's candidates in these checks. */
     protected object LinkedProvider : com.oneuibook.siren.next.lyrics.SyncProvider {
         override val id = "linked"
@@ -162,6 +186,16 @@ abstract class BehaviourRig {
             auto = { song }, wantKo = { true }, changed = { app.lyrics.again(it) })
         app.spotify = SpotifyPlayback(app.store, f.api, f.prefs, NoDevice, io = { it() }, later = { ms, r -> app.main.postDelayed(r, ms) },
             clock = SystemClock::elapsedRealtime)
+        // (내 기기 음악: a made-up library of five songs on two albums and a voice that plays nothing; the one way to the
+        // player's commands is made again for this Spotify side)
+        app.library = com.oneuibook.siren.next.local.LocalLibrary(app, { it.run() }, f.prefs, rows = { localRows() }, permitted = { localAllowed })
+        app.local = com.oneuibook.siren.next.local.LocalPlayback(app.store, app.library, f.prefs, open = { LocalVoiceFake() },
+            focus = object : com.oneuibook.siren.next.local.Focus { override fun request() = true; override fun abandon() {} },
+            clock = SystemClock::elapsedRealtime)
+        app.local.onTakeOver = { app.spotify.yieldToOther() }
+        app.play = com.oneuibook.siren.next.playback.PlayRouter(app.local, app.spotify)
+        f.model.local = app.library
+        app.noSession = true
         app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         app.store.update {
             it.copy(track = track, playback = Playback(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime(), durationMs = 201_000),
@@ -1198,6 +1232,83 @@ abstract class BehaviourRig {
     }
 
     /**
+     * 내 기기 음악 (0.0.8, user 12-06 "로컬 파일을 0.0.8에": the old app's local source): without the permission its home
+     * asks for it; with it the home lists the device's albums and songs, a song plays through the on-device player and
+     * Spotify's side lets go, an album's page plays in track order with its numbers, the sort chips sort, ⏭ goes on in
+     * the album, the library lists its rows, and Spotify's play takes the player back.
+     */
+    protected fun localChecks() {
+        val R = com.oneuibook.siren.next.R.string::class.java
+        fun str(name: String) = app.getString(R.getField(name).getInt(null))
+        val m = app.browse
+        val keep = app.store.value
+        at(0f)
+        m.pickSource(com.oneuibook.siren.next.state.Source.LOCAL)
+        m.select(Tab.HOME); m.select(Tab.HOME); settle(1200)
+        check("LM1", "내 기기 음악, 권한 없음: 홈에 권한 안내와 버튼", textAt(str("local_permission")) != null && textAt(str("allow")) != null, allTexts())
+        localAllowed = true
+        app.library.reload(); settle(1200)
+        val album = textAt("Garage Tapes")
+        check("LM2", "권한 있음: 홈에 인사말, 최근 추가 앨범, 모든 노래", textAt(str("recently_added")) != null && album != null &&
+            textAt(str("all_songs")) != null && listOf("greet_morning", "greet_afternoon", "greet_evening").any { textAt(str(it)) != null }, allTexts())
+        // a song of "모든 노래" plays on the device's own player
+        f.sent.clear()
+        var song = textAt("Amber Road")?.takeIf { it.second < h - 150f }
+        var tries = 0
+        while (song == null && tries++ < 4) { drag(w / 2f, h * 0.7f, w / 2f, h * 0.4f); song = textAt("Amber Road")?.takeIf { it.second < h - 150f } }
+        if (song == null) check("LM3", "홈의 노래 누르면 기기에서 재생", false, "row not on screen: ${allTexts()}")
+        else {
+            tap(song.first, song.second)
+            val st = app.store.value
+            check("LM3", "홈의 노래 누르면 기기에서 재생 (Spotify 요청 없음)", st.track?.id?.value == "local:2" && st.playback.playing && app.play.localOwns &&
+                f.sent.none { it.startsWith("PUT /me/player/play") }, "track=${st.track?.id?.value} playing=${st.playback.playing} sent=${f.sent.joinToString().take(80)}")
+        }
+        unfoldBar()
+        // the album's page: track order with numbers, play, the sort chips, ⏭
+        val al = com.oneuibook.siren.next.browse.LocalPages.groups(app.library.songs, true).first { it.title == "Garage Tapes" }
+        m.openItem(al, null); settle(1200)
+        val rows = listOf("Amber Road", "Zulu Dawn", "Mellow Tide").map { textAt(it)?.second ?: -1f }
+        check("LM4", "앨범 페이지: 트랙 번호 순서 (1 Amber Road, 2 Zulu Dawn, 3 Mellow Tide)", rows.all { it > 0f } && rows[0] < rows[1] && rows[1] < rows[2] &&
+            textAt(str("sort_track")) != null, "y=$rows ${allTexts()}")
+        val playBtn = textAt(str("play"))
+        if (playBtn == null) check("LM5", "앨범 페이지 재생 버튼", false, allTexts())
+        else {
+            tap(playBtn.first, playBtn.second)
+            val st = app.store.value
+            check("LM5", "재생 버튼: 첫 트랙부터, 이어질 곡은 앨범 순서, 출처는 앨범", st.track?.title == "Amber Road" &&
+                st.upNext.map { it.title } == listOf("Zulu Dawn", "Mellow Tide") && st.context.name == "Garage Tapes",
+                "track=${st.track?.title} next=${st.upNext.map { it.title }} ctx=${st.context.name}")
+            app.play.next(); settle(300)
+            check("LM6", "다음 곡: 앨범의 다음 트랙", app.store.value.track?.title == "Zulu Dawn", "track=${app.store.value.track?.title}")
+        }
+        val byTitle = textAt(str("sort_title"))
+        if (byTitle == null) check("LM7", "정렬 칩 보임", false, allTexts())
+        else {
+            tap(byTitle.first, byTitle.second); settle(600)
+            val ys = listOf("Amber Road", "Mellow Tide", "Zulu Dawn").map { textAt(it)?.second ?: -1f }
+            check("LM7", "정렬 칩 '제목': 제목 순서로 바뀜", ys.all { it > 0f } && ys[0] < ys[1] && ys[1] < ys[2], "y=$ys")
+            f.prefs.edit().remove("lsort_album").commit()
+        }
+        m.back(); settle(400)
+        // the library's rows, and a search on the device
+        m.select(Tab.LIBRARY); settle(900)
+        check("LM8", "보관함: 모든 노래, 앨범, 아티스트 줄과 곡 수", textAt(str("all_songs")) != null && textAt(str("lib_albums")) != null &&
+            textAt(str("lib_artists")) != null && textAt(app.getString(com.oneuibook.siren.next.R.string.n_tracks, 5)) != null, allTexts())
+        m.select(Tab.SEARCH); m.search.submit("night"); settle(1500)
+        check("LM9", "검색: 기기의 노래에서 찾음 (아티스트 Night Owl의 두 곡)", textAt("Quiet Hours") != null && textAt("Paper Moon") != null &&
+            textAt("Amber Road") == null, allTexts())
+        m.search.submit(""); settle(300)
+        // Spotify's play takes the player back: the on-device player lets go
+        app.play.playUris(listOf("spotify:track:t1"), 0); settle(300)
+        check("LM10", "Spotify 재생을 시작하면 기기 재생은 놓음", !app.local.active && !app.play.localOwns, "active=${app.local.active}")
+        // back as it was for the checks after this
+        m.pickSource(com.oneuibook.siren.next.state.Source.SPOTIFY)
+        m.select(Tab.HOME); m.select(Tab.HOME)
+        app.store.update { keep.copy(playback = keep.playback.copy(reportedAtMs = SystemClock.elapsedRealtime())) }
+        settle(1200)
+    }
+
+    /**
      * The player's menus (diff 17–23, b30): ⋮ raises the song's sheet, the output label its popover, Aa the lyrics'
      * popover (size steps keep it open), ＋ likes at once and raises the playlists; Back closes the menu and nothing else.
      */
@@ -1619,6 +1730,8 @@ class BehaviourTest : BehaviourRig() {
         boot(411f, 891f)
         device("phone", 891f, 411f)
         windows(411f to 891f, 891f to 411f)
+        resize(411f, 891f)
+        localChecks()
         if (System.getenv("BEH_QUICK") != null) { done(); return }
         device("fold_ultra", 823f, 707f)
         windows(369f to 905f, 707f to 823f, 823f to 707f)
