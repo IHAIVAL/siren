@@ -426,6 +426,25 @@ abstract class BehaviourRig {
             back()
             check("A3", "뒤로가기로 설정 닫힘", m.stack().lastOrNull() !is Route.Settings, "route=${m.stack().lastOrNull()}")
         }
+        // B6 (b32, user "화면 전환될때마다 홈화면 1프레임씩 뜸"): three frames into a Back the page that leaves is still
+        // itself (its title is drawn) and home is there once, coming in; the leaving page had turned into a second home
+        run {
+            val al = Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/al_t1")().body))).first()
+            m.select(Tab.HOME); m.open(Route.Detail(al)); settle(1500)
+            val had = nodes().count { n -> texts(n).any { it == al.title } }
+            act.onBackPressedDispatcher.onBackPressed()
+            // (each of the first six frames: the leaving page's title as often as before, home only once)
+            var still = Int.MAX_VALUE; var homes = 0
+            repeat(6) {
+                Frames.run(16)
+                val ns = nodes()
+                still = minOf(still, ns.count { n -> texts(n).any { it == al.title } })
+                homes = maxOf(homes, ns.count { n -> texts(n).any { it == "account" } })
+            }
+            check("B6", "뒤로 갈 때 사라지는 페이지가 끝까지 자기 모습 (홈이 먼저 뜨지 않음)", had >= 2 && still >= had && homes <= 1 && m.stack().isEmpty(),
+                "title before=$had during=$still homes=$homes stack=${m.stack().size}")
+            settle(700)
+        }
         m.go("home"); settle(800)
         val before = shot()
         val probe = listOf("Today's picks", "New music for you", "Your top artists", "Recently and most played").firstNotNullOfOrNull { s -> textAt(s)?.let { s to it } }

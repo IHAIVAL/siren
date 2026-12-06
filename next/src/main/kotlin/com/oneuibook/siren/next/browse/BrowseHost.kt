@@ -65,18 +65,20 @@ fun BrowseHost(
             }
         }
         Box(modifier) {
-            val key = m.tab to stack.size
+            // (b32, user "화면 전환될때마다 홈화면 1프레임씩 뜸": the page was looked up in the stack as it is NOW, so after a
+            // pop the page still fading out had no route left and drew the tab's first page, home, for its whole exit;
+            // the route is part of what is shown, so a leaving page stays itself)
+            val key = Shown(m.tab, stack.size, stack.lastOrNull())
             val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
             AnimatedContent(key, Modifier.fillMaxSize(), transitionSpec = {
-                val forward = targetState.first == initialState.first && targetState.second > initialState.second
-                val back = targetState.first == initialState.first && targetState.second < initialState.second
+                val forward = targetState.tab == initialState.tab && targetState.depth > initialState.depth
+                val back = targetState.tab == initialState.tab && targetState.depth < initialState.depth
                 when {
                     forward -> (slideInHorizontally(tween(350, easing = ease)) { it / 4 } + fadeIn(tween(250))) togetherWith fadeOut(tween(200))
                     back -> fadeIn(tween(250)) togetherWith (slideOutHorizontally(tween(300, easing = ease)) { it / 4 } + fadeOut(tween(200)))
                     else -> fadeIn(tween(180)) togetherWith fadeOut(tween(120))
                 }
-            }, label = "pages") { (tab, depth) ->
-                val route = m.stack(tab).getOrNull(depth - 1)
+            }, label = "pages") { (tab, depth, route) ->
                 // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
                 val washed = tab == Tab.EXPLORE || (tab == Tab.HOME && route == null)
                 holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) wash else null) {
@@ -99,6 +101,9 @@ fun BrowseHost(
         }
     }
 }
+
+/** What the pages' pane shows: the tab, how deep, and the page itself ([route] null: the tab's first page). */
+internal data class Shown(val tab: Tab, val depth: Int, val route: Route?)
 
 @Composable
 private fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingValues) {
