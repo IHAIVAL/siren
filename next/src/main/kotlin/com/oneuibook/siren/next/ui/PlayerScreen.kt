@@ -478,10 +478,17 @@ fun PlayerScreen(
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
                 val inK = LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)
-                if (inK > 0.004f && lay.lyrics.h > 1f)
-                    LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(lay.lyrics).ciMark("lyrics").testTag(TAG_PAGE).graphicsLayer {
+                if (inK > 0.004f && lay.lyrics.h > 1f) {
+                    // (feedback 2: laid out in the steady view, the part shown clipped out of it)
+                    val view = lay.lyricsView ?: lay.lyrics
+                    val clip = lay.lyrics
+                    LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(view).ciMark("lyrics").testTag(TAG_PAGE).graphicsLayer {
                         alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
+                    }.drawWithContent {
+                        if (lay.lyricsView == null) drawContent()
+                        else clipRect(0f, (clip.t - view.t).dp.toPx(), size.width, (clip.b - view.t).dp.toPx()) { this@drawWithContent.drawContent() }
                     }, anchor = lay.lyricsAnchor.dp, style = style)
+                }
                 // (old placePaneViews: the lyrics in the second pane, their buttons at its top (old chipBand, 8 + 30 + 2dp),
                 // the lines 26dp in, the sung line 30 % down the pane)
                 val a2 = lay.pane2Alpha * motion.swap.value

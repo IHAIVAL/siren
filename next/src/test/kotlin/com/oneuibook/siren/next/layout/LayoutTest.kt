@@ -74,6 +74,29 @@ class LayoutTest {
         assertEquals("and no expand", 0f, te, 0f)
     }
 
+    /**
+     * 0.0.8 b49 feedback 2 (폴드 울트라 inner, split ↔ full with the lyrics open, user "가사 아래에서 나오라고"): the lyrics
+     * page keeps one box and one sung line all the way (only its clip moves), and the cover's half comes out from under
+     * the lyrics' column, moving left as it shows.
+     */
+    @Test fun expandingWithLyricsKeepsThemStill() {
+        for (name in listOf("폴드 울트라 inner", "폴드 울트라 inner side")) {
+            val win = devices.getValue(name)
+            val ls = (0..10).map { Layout.compute(win, Progress(open = 1f, expand = it / 10f, lyrics = 1f)) }
+            if (!WindowKind.of(win).split) continue
+            val v0 = ls[0].lyricsView
+            assertTrue("$name: the page has a steady view", v0 != null)
+            for ((i, o) in ls.withIndex()) {
+                assertEquals("$name e=${i / 10f} view", v0, o.lyricsView)
+                assertEquals("$name e=${i / 10f} sung line", v0!!.t + ls[0].lyricsAnchor, o.lyricsView!!.t + o.lyricsAnchor, 0.5f)
+                assertTrue("$name e=${i / 10f} shown part inside the view", o.lyrics.t >= v0.t - 0.01f && o.lyrics.b <= v0.b + 0.01f)
+            }
+            val mid = ls.subList(1, 10)
+            assertTrue("$name: the cover moves left as it comes ${mid.map { it.cover.l }}", mid.zipWithNext().all { (a, b) -> b.cover.l <= a.cover.l + 0.01f })
+            assertTrue("$name: it starts at the lyrics' column", ls[1].cover.l > ls[10].cover.l + 100f)
+        }
+    }
+
     /** Every layout at every step: cover whole and square, mirror one unit with it, plateau clear of the top bar. */
     @Test fun invariantsEverywhere() {
         for ((name, win) in devices) for (l in steps) for (e in steps) {
@@ -169,8 +192,11 @@ class LayoutTest {
                         assertTrue("$name open: the cover only grows $w", w.zipWithNext { a, b -> b - a }.all { it > -1e-3f })
                         continue
                     }
+                    // (0.0.8 b49 feedback 2: expanding with the lyrics open, the big cover takes over from the header
+                    // thumb at the first step and then slides out from under the lyrics; from there on it moves one way)
+                    val run = if (which == "expand" && what == "cover") frames.drop(1) else frames
                     for (edge in listOf<(Box) -> Float>({ it.l }, { it.t }, { it.r }, { it.b })) {
-                        val v = frames.map { edge(part(it)) }
+                        val v = run.map { edge(part(it)) }
                         val d = v.zipWithNext { a, b -> b - a }.filter { abs(it) > 1e-3f }
                         assertTrue("$name $which $what: an edge turns back $v", d.all { it > 0 } || d.all { it < 0 })
                     }
@@ -287,7 +313,10 @@ class LayoutTest {
             for (i in 1..39) {
                 val e = i / 40f
                 val o = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f))
-                assertEquals("$name big cover waits at its own place: ${b.cover} vs ${o.cover}", true, b.cover.contains(o.cover, 1e-3f) && o.cover.contains(b.cover, 1e-3f))
+                // (0.0.8 b49 feedback 2, user "가사 아래에서 나오라고 했을텐데": the big cover no longer waits at its place; it
+                // comes out from under the lyrics' column, its own size and height, moving left to its place)
+                assertTrue("$name big cover its own size and height: ${b.cover} vs ${o.cover}", abs(o.cover.w - b.cover.w) < 1e-2f && abs(o.cover.t - b.cover.t) < 1e-2f)
+                assertTrue("$name big cover between the lyrics' column and its place: ${b.cover} vs ${o.cover}", o.cover.l >= b.cover.l - 1e-3f && o.cover.l <= b.lyrics.l)
                 val thumb = o.ghosts.firstOrNull { it.part == Ghost.Part.COVER }
                 if (thumb != null) assertEquals("$name thumb stays where it was", a.cover.w, thumb.box.w, 0.01f)
                 assertTrue("$name alphas in 0..1", (listOf(o.coverAlpha, o.headerAlpha, o.chipsAlpha) + o.ghosts.map { it.alpha }).all { it in 0f..1f })
@@ -296,8 +325,14 @@ class LayoutTest {
             val late = Layout.compute(win, Progress(open = 1f, expand = 0.8f, lyrics = 1f))
             assertEquals("$name header gone after 40%", 0f, Layout.compute(win, Progress(open = 1f, expand = 0.4f, lyrics = 1f)).headerAlpha, 0.01f)
             assertTrue("$name header fading out early", early.headerAlpha in 0.01f..0.99f)
-            assertTrue("$name big cover fading in late", late.coverAlpha in 0.01f..0.99f)
-            assertEquals("$name big cover hidden early", 0f, early.coverAlpha, 0.01f)
+            if (early.cover.l > b.cover.l + 1f) {
+                // (sliding out from under the lyrics: it shows over the first half and is whole for the rest)
+                assertTrue("$name sliding cover showing early", early.coverAlpha in 0.01f..0.99f)
+                assertEquals("$name sliding cover whole late", 1f, late.coverAlpha, 0.01f)
+            } else {
+                assertTrue("$name big cover fading in late", late.coverAlpha in 0.01f..0.99f)
+                assertEquals("$name big cover hidden early", 0f, early.coverAlpha, 0.01f)
+            }
             assertEquals("$name ends whole", 1f, b.coverAlpha, 0.01f)
             assertTrue("$name ends with no ghosts", b.ghosts.isEmpty())
         }

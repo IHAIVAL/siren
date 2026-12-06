@@ -66,8 +66,14 @@ data class PlayerLayout(
      * in the unfolded split, the pane's width over 22 letters (22–26sp), 24dp apart, 30 % down.
      */
     val lyricsSp: Float = LyricsLook.SP,
-    /** The sung line's place below [lyrics]' top (dp). */
+    /** The sung line's place below [lyrics]' top (dp); below [lyricsView]'s top when that is set. */
     val lyricsAnchor: Float = 0f,
+    /**
+     * (0.0.8 b49 feedback 2) Where the lyrics page is laid out when that must not change while [lyrics] (the part shown)
+     * does: between the split and the full window the lines keep one box, one size and one sung line, and only their
+     * clip moves. Null: laid out in [lyrics].
+     */
+    val lyricsView: Box? = null,
     /** The cover's corners, dp: the lyrics page's small cover is rounded ([Layout.THUMB_R]); the big one is square. */
     val coverRadius: Float = 0f,
     val chips: Box,
@@ -308,18 +314,38 @@ object Layout {
             stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
             stageMelt = lerp(a.stageMelt, b.stageMelt, e),
         )
+        // (0.0.8 b49 feedback 2: the lyrics stay put. Split and full window put the lines in the same column (5:5: the
+        // window's right half, the same insets) under the same sung line; the page is laid out once in the box covering
+        // both ends and only its clip moves, so the library never lays the lines out again on the way. Before, the box
+        // changed width every frame and the page drew nothing until it settled, ~0.4 s after the end.)
+        if (kotlin.math.abs(a.lyrics.l - b.lyrics.l) < 0.5f && kotlin.math.abs(a.lyrics.r - b.lyrics.r) < 0.5f &&
+                a.lyrics.h > 1f && b.lyrics.h > 1f) {   // (the same test as the cover's slide below)
+            val view = Box(b.lyrics.l, minOf(a.lyrics.t, b.lyrics.t), b.lyrics.r, maxOf(a.lyrics.b, b.lyrics.b))
+            val sung = lerp(a.lyrics.t + a.lyricsAnchor, b.lyrics.t + b.lyricsAnchor, e)
+            out = out.copy(lyricsView = view, lyricsAnchor = sung - view.t, lyricsSp = b.lyricsSp)
+        }
         // with the lyrics open the header cover and title fade where they are and the big cover fades in at its place;
         // queue · Aa · Sing fade out at the bottom and in at the top of the lyrics column (§3.5, old rule 12-03)
         // (the hand-over happens as the movement starts: the drawn picture does not move, only which copy draws it)
         val wl = a.lyricsAlpha
         val leaving = if (e > 0f) wl else 0f
-        val coverBox = lerp(lerp(a.cover, b.cover, e), b.cover, leaving)
+        // (0.0.8 b49 feedback 2, user "확장 애니메이션 왜이래, 가사 아래에서 나오라고 했을텐데": the cover's half comes
+        // out from under the lyrics, from their column's left edge to its place, as it shows; it faded in where it ends
+        // once most of the way was gone)
+        // (only where the lyrics keep their column, the window's right half, with the cover's half left of it: 5:5)
+        val sameColumn = kotlin.math.abs(a.lyrics.l - b.lyrics.l) < 0.5f && kotlin.math.abs(a.lyrics.r - b.lyrics.r) < 0.5f &&
+            a.lyrics.h > 1f && b.lyrics.h > 1f
+        val column = b.lyrics.l - LyricsLook.FULL_IN
+        val slideFrom = b.cover.offset(maxOf(0f, column - b.cover.l), 0f)
+        val sliding = leaving > 0f && sameColumn && b.cover.r <= column + 1f && column > b.cover.l + 1f
+        val coverBox = if (sliding) lerp(lerp(lerp(a.cover, b.cover, e), b.cover, leaving), lerp(slideFrom, b.cover, e), leaving)
+            else lerp(lerp(a.cover, b.cover, e), b.cover, leaving)
         // at the end the real header/chips of the full layout take over (ghosts are drawn, never touched)
         if (e >= 1f) out = out.copy(header = b.header, headerAlpha = b.headerAlpha, chipsAlpha = b.chipsAlpha)
         else out = out.copy(
             cover = coverBox,
             sheet = sheetOf(coverBox),
-            coverAlpha = 1f - leaving + leaving * fadeIn(e),
+            coverAlpha = 1f - leaving + leaving * (if (sliding) (e / 0.5f).coerceIn(0f, 1f) else fadeIn(e)),
             header = a.header,
             headerAlpha = a.headerAlpha * fadeOut(e),
             chips = a.chips,
@@ -379,7 +405,7 @@ object Layout {
     private fun PlayerLayout.moved(dx: Float, dy: Float) = copy(
         pane = pane.offset(dx, dy), band = band?.offset(dx, dy), handle = handle?.offset(dx, dy),
         cover = cover.offset(dx, dy), sheet = sheet.offset(dx, dy), plateau = plateau.offset(dx, dy),
-        preview = preview.offset(dx, dy), lyrics = lyrics.offset(dx, dy), chips = chips.offset(dx, dy),
+        preview = preview.offset(dx, dy), lyrics = lyrics.offset(dx, dy), lyricsView = lyricsView?.offset(dx, dy), chips = chips.offset(dx, dy),
         mini = mini.offset(dx, dy), sheetPanel = sheetPanel.offset(dx, dy), strip = strip.offset(dx, dy), more = more.offset(dx, dy),
         pane2 = pane2.offset(dx, dy),
         header = header.offset(dx, dy), ghosts = ghosts.map { it.copy(box = it.box.offset(dx, dy)) },
@@ -577,7 +603,9 @@ object Layout {
         // screen where its full screen has them: diff items 26-27)
         val panel = lyricsBox
         val unfolded = kind == WindowKind.FOLD_SPLIT
-        val textL = if (unfolded) maxOf(panel.l + PANEL_IN, win.w / 2f + LyricsLook.FULL_IN) else panel.l + LyricsLook.BIG_PAD
+        // (0.0.8 b49 feedback 2: on the unfolded screen the lines start where the split's do, FULL_IN past the window's
+        // middle; 16dp past the panel's edge they came 8dp further in, so the lines were laid out again on every expand)
+        val textL = if (unfolded) win.w / 2f + LyricsLook.FULL_IN else panel.l + LyricsLook.BIG_PAD
         val textR = if (unfolded) win.w - LyricsLook.FULL_IN else panel.r - LyricsLook.BIG_PAD
         val text = Box(textL, panel.t, textR, panel.b)
         // (0.0.8 b49 feedback 6, user "aa, sing 버튼 삼점메뉴 가까이로": the row ends DOTS_GAP left of ⋮'s drawn dots in
