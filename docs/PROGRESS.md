@@ -4223,16 +4223,18 @@ A1~A10은 이번 수정 빌드에, 웹 플레이어 먼저 묻기(P6: 옛 `Spoti
 
 ### P2 음향 옮기기 (12-07 KST, 스레드 "Port sound features to Next", 브랜치 `claude/project-thread-z7fvaa`)
 
-계획 `docs/PORT_PLAN.md` 5절 P2. 7higg8(P1 + 0.0.8 피드백·API 줄이기 @ 13a354b6) 위. P3~P6과 동시에 진행(파일은 P2 것만).
+계획 `docs/PORT_PLAN.md` 5절 P2. 7higg8(0.0.10 @ 76882cf7) 위로 다시 올림. P3~P6과 동시에 진행(파일은 P2 것만).
 
 | 항목 | 커밋 | 확인 |
 |---|---|---|
-| 기기 음악 소리 한 길: 좌우 밸런스(`bp_balance`) × ReplayGain(`bp_replaygain`, `bp_replaygain_mode`, 옛 ReplayGain.kt 그대로) × 수면 타이머 × 페이드. 일시정지·재생 페이드(`fade_pause`, 280 ms), 갭리스(`gapless`), 크로스페이드(`crossfade_s` 0–12초), 오디오 세션 하나 + 시스템 EQ에 알림(옛 Eq.attach) | 72ee793d | LocalSoundTest(옛 F1FeaturesTest의 ReplayGain 6개·곡선 1개 옮김 + 밸런스·키), LocalPlaybackTest 6개(갭리스 넘겨받기, 꺼짐·수면 타이머, 크로스페이드 시작·교차, 짧은 곡 1/3·건너뛰기, 부드러운 일시정지, 소리 곱하기) |
-| 앱 안 Spotify: 일시정지 페이드 설정, 크로스페이드 끝 페이드(옛 SpotifyWeb endFadeTick/endFadeIn) | 832936bc | SpotifyPlaybackTest 3개(설정 따라 280 ms, 끝 페이드 → 다음 곡 들어옴, 뒤로 탐색·끝에서 멈춤) |
-| 음질 줄 BPM(옛 TrackBpm), 다른 녹음의 템포 `forVersion`(P4 빌려 온 가사용) | db3c58cb, d2981dbf | TrackBpmTest(옛 3개 + ISRC·이름 검색·파일에 보관, 7일 재시도, 기기 곡은 네트워크 없이, forVersion) |
-| 설정 > 소리: 신호 경로(소스 → 오디오 처리 → 출력 기기·형식), 시스템 EQ, 사운드 세부 조정(ReplayGain, 밸런스 20칸), 무지개 스위치. 설정 > 재생 > 듣기에 크로스페이드·갭리스·페이드·ReplayGain(곡/앨범). 음질 줄의 "더 보기"가 이 페이지로 | 308782bc | AudioInfoTest(코덱 이름, 버즈 규칙, 예상 표시, 형식 줄) |
+| 기기 음악 소리 한 길: 좌우 밸런스(`bp_balance`) × ReplayGain(`bp_replaygain`, `bp_replaygain_mode`, 옛 ReplayGain.kt 그대로) × 수면 타이머 × 페이드. 일시정지·재생 페이드(`fade_pause`, 280 ms), 갭리스(`gapless`), 크로스페이드(`crossfade_s` 0–12초), 오디오 세션 하나 + 시스템 EQ에 알림(옛 Eq.attach) | d86dec9e | LocalSoundTest(옛 F1FeaturesTest의 ReplayGain 6개·곡선 1개 옮김 + 밸런스·키), LocalPlaybackTest 6개(갭리스 넘겨받기, 꺼짐·수면 타이머, 크로스페이드 시작·교차, 짧은 곡 1/3·건너뛰기, 부드러운 일시정지, 소리 곱하기) |
+| 앱 안 Spotify: 일시정지 페이드 설정, 크로스페이드 끝 페이드(옛 SpotifyWeb endFadeTick/endFadeIn) | c789dc29 | SpotifyPlaybackTest 3개(설정 따라 280 ms, 끝 페이드 → 다음 곡 들어옴, 뒤로 탐색·끝에서 멈춤) |
+| 음질 줄 BPM(옛 TrackBpm), 다른 녹음의 템포 `forVersion`(P4 빌려 온 가사용) | 24f9d646, 23a6d001 | TrackBpmTest(옛 3개 + ISRC·이름 검색·파일에 보관, 7일 재시도, 기기 곡은 네트워크 없이, forVersion) |
+| 설정 > 소리: 신호 경로(소스 → 오디오 처리 → 출력 기기·형식), 시스템 EQ, 사운드 세부 조정(ReplayGain, 밸런스 20칸), 무지개 스위치. 설정 > 재생 > 듣기에 크로스페이드·갭리스·페이드·ReplayGain(곡/앨범). 음질 줄의 "더 보기"가 이 페이지로 | 89d3f6ab | AudioInfoTest(코덱 이름, 버즈 규칙, 예상 표시, 형식 줄) |
 
-로컬(13a354b6 위로 다시 올린 뒤): 단위 352개(건너뜀 12, 실패 0), 동작 검사 4기기 744줄 실패 0. 실제 APK·실기 확인은 못 함.
+로컬(76882cf7 위로 다시 올린 뒤): 단위 363개(건너뜀 12, 실패 0), 동작 검사 4기기 744줄 실패 0. 실제 APK·실기 확인은 못 함.
+
+0.0.10의 곡 끝 감시(a282df2b)와 합침: 감시는 넘겨받은 소리(갭리스로 이어진 곡, 크로스페이드로 들어온 곡)도 따라감. 완료 신호 없이 끝에 멈춘 곡은 미리 준비한 다음 곡을 넘겨받고 시작시킴(LocalPlaybackTest aStuckSongHandsTheGaplessNextOneOverAndStartsIt). 미리 준비한 곡이나 페이드아웃 중인 곡의 파일 오류는 그 소리만 버리고, 재생 중인 곡의 오류만 "다음 곡으로, 3번 연속이면 멈춤" 규칙을 따름. `SirenApp.tempo`(TrackBpm)를 속성으로 둬 P4가 `app.tempo.forVersion`을 부를 수 있음.
 
 0.20.0과 다른 점:
 - BPM의 ISRC는 이미 받아 둔 `/tracks/{id}` 답에서만 읽음(Spotify에 새로 묻지 않음, API 줄이기 A8). A8 뒤로 곡 정보도 `/tracks`를 묻지 않으므로 Spotify 곡은 대부분 Deezer 이름 검색으로 찾음(0.20.0은 없으면 Spotify에 물었음).
