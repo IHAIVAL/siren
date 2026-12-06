@@ -4194,3 +4194,29 @@ A1~A10은 이번 수정 빌드에, 웹 플레이어 먼저 묻기(P6: 옛 `Spoti
 | A12 | 내 플레이리스트 다시 받기 | `/playlists/{id}`는 30분마다 다시 | `/me/playlists` 답의 `snapshot_id`가 저장분과 같으면 다시 받지 않음 |
 
 4·5번이 정말 429인지는 A10이 들어간 빌드의 자가 진단이나 그 전에 사용자가 보내는 자가 진단으로 확인.
+
+### 0.0.10: 0.0.8 b49 피드백 6개 + API 호출 줄이기 (12-07, Opus 스레드 `claude/project-thread-7higg8`)
+
+위 Fable 분석의 시안 그대로. 사용자 "ㅇㅇ"(코디네이터 전달). 0.0.9 체크 4번(하단바 전체 길이)과 0.0.9 에뮬레이터 QA의 기기 음악 곡 끝 멈춤도 같이.
+
+| 항목 | 커밋 | 확인 |
+|---|---|---|
+| A1 A6 A10 A11: 간격(동시 2, 260/700ms), 짧은 대기는 기다림, 하루 예산, 거절된 경로 일주일, 자가 진단에 횟수 | 094de7a8 | ApiDietTest |
+| A2 A3 A5 A7 A9 A12: 목록 주소 하나, 많이 들은 곡 하루, snapshot_id, 새로고침은 내 목록만, 최근 타일은 있는 목록에서, 좋아요 표시 하루 보관 | 4ab4c32e | BrowseDataTest 6개 |
+| A4: 다음 곡 목록은 모자라거나 순서가 바뀌거나 추가했을 때만 | b0eaee77 | UpNextTest |
+| A6 A8 A11 + 4·5: 기다릴 시간 안내, 다시 시도 버튼, 남의 플레이리스트 이유, 곡에 앨범·아티스트 id | 13a354b6 | ApiDietTest, BrowseDataTest |
+| 0.0.9 체크 4: 하단바 시간도 전체 길이 스위치 따름 | 5fb652ce | LooksTest |
+| 6: 가로 가사 Aa·Sing이 ⋮ 점 왼쪽 8dp에서 끝남 | d49e4d6f | BehaviourTest L4 (기대값 바뀜) |
+| 3: 가사 크기 sp (저장된 % 옮김) | f068dc04 | LyricsSizeTest, SettingsTest·BehaviourTest M3 (기대값 sp로) |
+| 1: 전체 가사 번역 줄도 단어 따라 밝아짐 (lyrics-ui 소스를 next/vendor/lyrics-ui에, Apache-2.0) | c85daf7b | PageCaptionTest |
+| 2: 가사 펼칠 때 가사 고정, 커버가 가사 아래에서 왼쪽으로 나옴 | f595612b | LayoutTest expandingWithLyricsKeepsThemStill, 기대값 바뀜 2개 |
+| QA: 기기 음악 곡 끝에서 멈춤, 재생 중 파일 오류 | a282df2b | LocalPlaybackTest 4개 |
+
+로컬: 단위 333개, 동작 줄 전부, 실패 0. 실제 APK 에뮬레이터 확인은 QA 스레드에 맡김.
+
+바뀐 테스트 기대값(규칙이 바뀐 것): L4(칩 끝 = ⋮ 점 − 8dp), M3·SettingsTest(크기 sp), BrowseDataTest Retry-After 30 → 60(30초는 이제 기다림), LayoutTest expandWithLyricsFadesInPlace·movementIsMonotonic(12-03 "커버가 제자리에서 나타남" → 가사 아래에서 나옴).
+
+0.20.0과 다른 점: A3 좋아요 표시는 최대 하루 늦게 맞춰질 수 있음(다른 기기에서 누른 것). A4 다른 기기에서 바꾼 대기열은 대기열을 열 때 보임.
+확인 안 된 것: 2번의 읽기(커버가 가사 밑에서 나온다), 4·5번이 몰린 429였다는 것.
+기기 음악 곡 끝 멈춤: 원인은 못 봄(완료 신호가 안 옴). 1초마다 보고, 끝에서 멈췄거나 3번 그대로면 다음 곡으로. Last Train 뒤 다른 앨범 곡으로 간 것은 0.20.0과 같은 "자동 재생"(라이브러리를 섞어 이어 감).
+다음: 0.0.11 = h2kejq(P6 + Apple Music) + z7fvaa(P2 음향, Voice 인터페이스 바뀜) 병합 → QA 스레드 스모크 → 전달.
