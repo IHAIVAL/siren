@@ -85,5 +85,11 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- P5 (old PregenJob): liked songs' lyrics and mirrors made ahead, on Wi-Fi, battery not low (Settings > Storage) -->
+        <service
+            android:name=".pregen.PregenJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

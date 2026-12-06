@@ -100,6 +100,22 @@ class LyricsStore(
         return true
     }
 
+    /**
+     * Pregen (its own thread, old Pregen.lyrics): [t]'s lyrics looked up as when it plays, kept on disk for when it does,
+     * without touching what the screens show. What is kept (or linked by hand) is answered at once. Null when the lookup
+     * failed (asked again on the next run). [onFound] is called as for a song that plays (its lyric video is asked for).
+     */
+    fun ahead(t: Track): LyricsFor? {
+        val got = pinned(t.id) ?: read(t.id) ?: runCatching {
+            find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value)
+        }.getOrElse { return null }.let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }.also { write(t.id, it) }
+        if (got is LyricsFor.Found) runCatching { onFound(t, got.lyrics) }
+        return got
+    }
+
+    /** The lyrics kept for [id] on disk (or linked by hand), never looked up; null: none kept. */
+    fun kept(id: TrackId): Lyrics? = ((pinned(id) ?: read(id)) as? LyricsFor.Found)?.lyrics
+
     private fun ask(t: Track) {
         synchronized(asked) { if (!asked.add(t.id)) return }
         if (known.value[t.id] == null) put(t.id, LyricsFor.Looking)

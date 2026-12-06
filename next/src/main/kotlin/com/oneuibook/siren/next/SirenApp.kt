@@ -211,6 +211,8 @@ class SirenApp : Application() {
         art = if (ci) TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), Executors.newFixedThreadPool(2), fetch = com.oneuibook.siren.next.ci.CiSpotify::image)
             else TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), Executors.newFixedThreadPool(2))
         art.local = { com.oneuibook.siren.next.local.LocalArt.load(this, it, TrackArtStore.MAX_COVER_PX) }
+        // (old MirrorDisk.likedDir: the liked songs' mirrors made ahead, files/, P5 Pregen)
+        art.likedDir = java.io.File(filesDir, TrackArtStore.LIKED_DIR)
         com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
         // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
@@ -261,6 +263,8 @@ class SirenApp : Application() {
                 && com.oneuibook.siren.next.lyrics.LyricsText.needsKorean(r) && (!r.hasTrans || r.transBy != null || videoOcr.reapplies(this, r, t.id.value))
                 && pins.shown(t.id.value) == null) videoOcr.request(this, t)
         }
+        // (old Pregen: the liked songs' lyrics and mirrors made ahead in the background; the job set up, or taken away)
+        if (!ci) runCatching { com.oneuibook.siren.next.pregen.Pregen.schedule(this) }
         lyricsLink = com.oneuibook.siren.next.lyrics.LyricsLink(pins, pick.providers,
             com.oneuibook.siren.next.lyrics.Namuwiki(LyricsHttp.URL, null), com.oneuibook.siren.next.lyrics.Genius(LyricsHttp.URL), LyricsHttp.URL, io,
             auto = { q -> pick.find(q, korean && browse.lyrics.koTrans(), browse.lyrics.asked(sync = true)) },

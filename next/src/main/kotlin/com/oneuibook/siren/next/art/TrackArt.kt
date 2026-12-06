@@ -125,8 +125,16 @@ class TrackArtStore(
     private fun sheetDir() = File(cacheDir, SHEET_DIR)
     private fun sheetFile(url: String) = File(sheetDir(), sha1(url) + ".png")
 
+    /**
+     * Mirror sheets made ahead for the liked songs (pregen/Pregen, old MirrorDisk.likedDir): read like the ones in the
+     * cache, kept apart from them (up to Pregen's budget, never trimmed to [MAX_SHEETS]). Null: none.
+     */
+    @Volatile var likedDir: File? = null
+
+    private fun likedFile(url: String) = likedDir?.let { File(it, sha1(url) + ".png") }
+
     private fun loadSheet(url: String): com.oneuibook.siren.next.look.MirrorCanvas.Sheet? {
-        val f = sheetFile(url)
+        val f = sheetFile(url).takeIf { it.isFile && it.length() > 0L } ?: likedFile(url) ?: return null
         if (!f.isFile || f.length() == 0L) return null
         val cell = com.oneuibook.siren.next.look.MirrorCanvas.CELL
         val margin = com.oneuibook.siren.next.look.MirrorCanvas.margin()
@@ -137,18 +145,52 @@ class TrackArtStore(
         return com.oneuibook.siren.next.look.MirrorCanvas.Sheet(bmp, cell, margin)
     }
 
+    private fun writeSheet(f: File, sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet): Boolean {
+        f.parentFile?.mkdirs()
+        val tmp = File(f.parentFile, f.name + ".tmp")
+        val ok = tmp.outputStream().use { sheet.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (!ok || !tmp.renameTo(f)) { tmp.delete(); return false }
+        return true
+    }
+
     private fun saveSheet(url: String, sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet) {
         val dir = sheetDir().apply { mkdirs() }
-        val f = sheetFile(url)
-        val tmp = File(dir, f.name + ".tmp")
-        val ok = tmp.outputStream().use { sheet.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        if (!ok || !tmp.renameTo(f)) { tmp.delete(); return }
+        if (!writeSheet(sheetFile(url), sheet)) return
         val all = dir.listFiles { x -> x.name.endsWith(".png") } ?: return
         if (all.size > MAX_SHEETS) for (old in all.sortedBy { it.lastModified() }.take(all.size - MAX_SHEETS)) old.delete()
     }
 
+    // ---- made ahead (pregen/Pregen) ----
+
+    /**
+     * The liked song's cover [url] with its mirror sheet kept in [likedDir] (the calling thread; old
+     * NowPlaying.pregenMirror): one the cache has already is copied there, else it is made from the cover. True when the
+     * song has one there now.
+     */
+    fun ahead(url: String): Boolean {
+        val f = likedFile(url) ?: return false
+        if (f.isFile && f.length() > 0L) return true
+        val c = sheetFile(url)
+        if (c.isFile && c.length() > 0L && runCatching { f.parentFile?.mkdirs(); c.copyTo(f, overwrite = true) }.isSuccess) return true
+        if (!url.startsWith("https://")) return false
+        val cover = decode(url) ?: return false
+        val sheet = runCatching { build(cover) }.getOrNull() ?: return false
+        return writeSheet(f, sheet)
+    }
+
+    /** Bytes of the sheets made ahead. */
+    fun aheadBytes(): Long = likedDir?.listFiles()?.sumOf { it.length() } ?: 0L
+
+    /** A song no longer liked: its sheet made ahead goes. */
+    fun dropAhead(url: String) { likedFile(url)?.delete() }
+
+    /** Settings: every sheet made ahead goes. */
+    fun clearAhead() { likedDir?.listFiles()?.forEach { it.delete() } }
+
     companion object {
         const val MAX_COVER_PX = 1280
+        /** The sheets made ahead for the liked songs (old likedDir), in files/. */
+        const val LIKED_DIR = "mirrors_liked"
         /** The mirror sheets' folder (its name changes with the recipe) and how many are kept (old MirrorDisk: 240 files, two a song). */
         const val SHEET_DIR = "mirrors_n1"
         const val MAX_SHEETS = 120
