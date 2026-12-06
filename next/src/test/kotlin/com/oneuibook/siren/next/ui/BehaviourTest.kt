@@ -1398,7 +1398,27 @@ abstract class BehaviourRig {
         m.select(Tab.SEARCH); m.search.submit("night"); settle(1500)
         check("LM9", "검색: 기기의 노래에서 찾음 (아티스트 Night Owl의 두 곡)", textAt("Quiet Hours") != null && textAt("Paper Moon") != null &&
             textAt("Amber Road") == null, allTexts())
-        m.search.submit(""); settle(300)
+        m.search.submit(""); m.closeSearch(); settle(300)
+        // LM11 (내 기기 음악, cover back: it said "앨범 정보 없음" for a song on the device): the playing song's album from
+        // the library, in track order; a tap plays it from there
+        run {
+            val al2 = com.oneuibook.siren.next.browse.LocalPages.groups(app.library.songs, true).first { it.title == "Garage Tapes" }
+            m.openItem(al2, null); settle(1000)
+            textAt(str("play"))?.let { tap(it.first, it.second) }
+            m.back(); settle(400)
+            at(1f)
+            val c = lay().cover
+            hold(c.cx, c.t + c.h * 0.4f)
+            settle(1500)
+            val pane = lay().pane.let { p -> LBox(p.l, p.t, p.r, lay().plateau.t) }
+            val rows = listOf("Amber Road", "Zulu Dawn", "Mellow Tide").map { textIn(it, pane)?.second ?: -1f }
+            val mellow = textIn("Mellow Tide", pane)
+            if (mellow != null) { tap(mellow.first, mellow.second); settle(600) }
+            check("LM11", "기기 곡의 커버 뒷면: 앨범 곡이 트랙 순서로, 누르면 그 곡부터 재생",
+                rows.all { it > 0f } && rows[0] < rows[1] && rows[1] < rows[2] && app.store.value.track?.title == "Mellow Tide" && app.play.localOwns,
+                "y=$rows track=${app.store.value.track?.title} " + allTexts())
+            at(0f)
+        }
         // Spotify's play takes the player back: the on-device player lets go
         app.play.playUris(listOf("spotify:track:t1"), 0); settle(300)
         check("LM10", "Spotify 재생을 시작하면 기기 재생은 놓음", !app.local.active && !app.play.localOwns, "active=${app.local.active}")
