@@ -4126,3 +4126,30 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - Q3 답(사용자 카드 12-06 22:40 KST): 좋아요는 0.20.0처럼. 코드를 다시 보니 0.20.0은 길이 둘(플래토 ♡는 Spotify에 바로·한도면 대기, ＋의 앱 좋아요와 플레이리스트 추가는 20개·1시간마다 묶음)이라 그대로 옮기는 것으로 계획에 적음.
 - Q4 답(사용자 카드 12-06 22:41 KST): 가사 애니메이션 비교 화면은 옮기지 않음. 네 질문 모두 답을 받음. 남은 것: 시작 승인과 묶음 순서.
 - 시작 승인(사용자 카드 12-06 22:42 KST): P1부터 순서대로. 코드는 Opus 스레드가 `docs/PORT_PLAN.md`를 받아 씀(이 브랜치 `claude/project-thread-e5qy4l`의 문서 커밋들을 작업 브랜치에 합칠 것).
+
+### 0.0.9: P1 옮기기 (12-06, Opus 스레드 `claude/project-thread-7higg8`)
+
+계획 `docs/PORT_PLAN.md`의 P1만. 브랜치는 e5qy4l(문서) + 7zg12p(0.0.8 @ 04e793ba) 위.
+
+| 항목 | 커밋 | 확인 |
+|---|---|---|
+| Spotify Client ID 단계별 안내 (old SetupGuidePage) | b55389a9 | SetupGuideTest (ID 찾기, 붙여넣기, 다른 ID면 로그아웃) |
+| 첫 실행 둘러보기 (old TourPage) | 41f1f206 | TourTest (첫 실행만, 스와이프, 끝나면 안내로) |
+| 의견 보내기 페이지 (old Feedback, relay kind "feedback") | 84c32495 | FeedbackTest (relay 단계, 개인정보 지우기, 8000자) |
+| 프레임 기록 (old FrameStats, 디버그 빌드) | 08ca87b5 | FrameStatsTest |
+| 전체 길이 표시 (show_total) | 4e8678a1 | 단위 + 동작 테스트 통과 |
+| 커버 아래 제목 (shelf_titles_below) | 707644c5 | 〃 |
+| 이어폰 빼면 멈춤 / 통화 뒤 이어서 | ee335a70, b9e9c3ce | UnplugTest |
+| 여러 디스크 앨범 합치기 (merge_discs) | c576f3f4 | 〃 |
+| 음질 줄 무지개(차분) + 무손실 반짝임 (old PlayerBadge) | 0c1e56ce | PlateauShotTest (무지개 색 > 평범 +30, 24/96 FLAC 반짝임) |
+
+로컬: 단위 309개, 동작 744줄, 실패 0. 실제 APK 에뮬레이터 확인은 못 함(Ally 연결 없음).
+
+0.20.0과 다른 점:
+- 둘러보기 글: Apple Music 빼고, ⋮ → Aa 메뉴, 플래토 위로 밀기 = 곡 정보, "재생 중" 줄 = 대기열(0.0.8 동작에 맞춤).
+- 안내의 "한도에 걸리면 웹 플레이어로" 줄은 P6(웹 플레이어 대체) 때 넣음. 지금은 한도 설명만.
+- 커버 아래 제목: Next에서 제목이 커버 위에 올라갈 수 있는 선반은 둘러보기뿐이라 거기만 바뀜.
+- 통화 뒤 이어서: 기기 음악만 앱이 직접 처리. Spotify(앱 안 재생)는 0.0.8에서 앱이 오디오 포커스를 잡지 않게 바꿨으므로(재생 끊김 버그) WebView가 하는 대로 둠.
+- 이어폰 빼면 멈춤: 기기 음악 + 앱 안 Spotify. 다른 기기(Connect)로 재생 중이면 건드리지 않음.
+- 프레임 기록은 설정 > 디버그 묶음(자가 진단 옆), 디버그 빌드에서만 보임.
+옮기지 않은 것(결정대로): 알림 상태 읽기, USB 비트퍼펙트, 가사 애니메이션 비교 화면.
