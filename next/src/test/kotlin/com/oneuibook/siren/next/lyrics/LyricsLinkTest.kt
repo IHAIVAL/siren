@@ -1,0 +1,159 @@
+package com.oneuibook.siren.next.lyrics
+
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.nio.file.Files
+import java.util.concurrent.Executors
+
+/** Lyrics linked by hand (b32 item 8; old LyricsPick / LyricsPin / LyricsSearch rules). */
+@RunWith(RobolectricTestRunner::class)
+class LyricsLinkTest {
+    private val t = Track(TrackId("spotify:x1"), "いばら", "Ado", "album", 200_000)
+    private val jp = listOf("君の声が聞こえる", "夜の空に星が降る", "遠い街の灯りを見て", "明日もきっと歌うから")
+    private val ko = listOf("너의 목소리가 들려", "밤하늘에 별이 내려", "먼 도시의 불빛을 보며", "내일도 분명 노래할 테니")
+    private fun synced(src: String, first: Long = 10_000) =
+        Lyrics(jp.mapIndexed { i, s -> Line(first + i * 5000L, first + i * 5000L + 4000, s) }, true, src, 200_000)
+    private val pasted = jp.indices.joinToString("\n") { jp[it] + "\n" + ko[it] }
+
+    private class P(override val id: String, override val name: String, val cands: List<LyricsCand>, val lyrics: Lyrics?) : SyncProvider {
+        override fun lookup(q: LyricsQuery, wantKorean: Boolean): Lyrics? = null
+        override fun candidates(keyword: String, q: LyricsQuery?) = cands
+        override fun load(c: LyricsCand, wantKorean: Boolean) = lyrics
+    }
+
+    private val candB = LyricsCand("b", "7", "いばら", "Ado", 200_000, true)
+    private val changed = ArrayList<Track>()
+
+    private fun rig(auto: Lyrics? = synced("Auto")): Pair<LyricsLink, LyricsPins> {
+        val pins = LyricsPins(Files.createTempDirectory("pins").toFile())
+        val http = LyricsHttp { _, _, _ -> null }
+        val link = LyricsLink(pins, listOf(P("a", "A", emptyList(), null), P("b", "B", listOf(candB), synced("B", first = 12_000))),
+            Namuwiki(http, null), Genius(http), http, Executors.newFixedThreadPool(2), auto = { auto }, wantKo = { true }, changed = { changed += it })
+        return link to pins
+    }
+
+    private fun shown(pins: LyricsPins) = (pins.shown(t.id.value) as? LyricsFor.Found)?.lyrics
+
+    @Test
+    fun aCandidateBecomesTheSongsLyrics() {
+        val (link, pins) = rig()
+        assertNull(pins.shown(t.id.value))
+        assertEquals(LyricsLink.Outcome.OK, link.linkCandidate(t, candB, synced("Auto")))
+        assertEquals("B", shown(pins)?.source)
+        assertEquals(12_000L, shown(pins)?.lines?.first()?.startMs)
+        assertEquals(listOf(t), changed)
+        assertEquals("B · いばら" to null, link.picked(t))
+    }
+
+    @Test
+    fun pastedLinesGoOnTheSyncedLyricsAndStayWhenTheSyncIsPickedAfterwards() {
+        val (link, pins) = rig()
+        assertEquals(LyricsLink.Outcome.OK, link.linkText(t, pasted, synced("Auto")))
+        var l = shown(pins)!!
+        assertTrue(l.synced)
+        assertEquals(ko, l.lines.map { it.trans })
+        assertEquals(10_000L, l.lines.first().startMs)
+        assertEquals(null to "Pasted", link.picked(t))
+        // (user 12-02 "둘 다 설정 가능하게": the synced lyrics picked afterwards keep the pasted translation)
+        assertEquals(LyricsLink.Outcome.OK, link.linkCandidate(t, candB, l))
+        l = shown(pins)!!
+        assertEquals(12_000L, l.lines.first().startMs)
+        assertEquals(ko, l.lines.map { it.trans })
+        assertEquals("B · いばら" to "Pasted", link.picked(t))
+    }
+
+    @Test
+    fun eachPartGoesBackToAutomaticOnItsOwn() {
+        val (link, pins) = rig()
+        link.linkText(t, pasted, synced("Auto"))
+        link.linkCandidate(t, candB, shown(pins))
+        link.fillToAutomatic(t)
+        assertEquals(12_000L, shown(pins)!!.lines.first().startMs)
+        assertTrue(shown(pins)!!.lines.all { it.trans == null })
+        assertEquals("B · いばら" to null, link.picked(t))
+
+        link.linkText(t, pasted, shown(pins))
+        assertEquals("B · いばら" to "Pasted", link.picked(t))
+        link.syncToAutomatic(t)
+        assertEquals(10_000L, shown(pins)!!.lines.first().startMs)   // the automatic lookup's timing
+        assertEquals(ko, shown(pins)!!.lines.map { it.trans })
+        assertEquals(null to "Pasted", link.picked(t))
+    }
+
+    @Test
+    fun noLyricsAndBackToAutomatic() {
+        val (link, pins) = rig()
+        link.noLyrics(t)
+        assertEquals(LyricsFor.None, pins.shown(t.id.value))
+        assertTrue(link.pinned(t))
+        link.backToAutomatic(t)
+        assertNull(pins.shown(t.id.value))
+        assertFalse(link.pinned(t))
+    }
+
+    @Test
+    fun anotherSongsLinesDoNotReplaceTheSyncPickedByHand() {
+        val (link, pins) = rig()
+        link.linkCandidate(t, candB, null)
+        val other = (1..5).joinToString("\n") { "completely different line number $it\n전혀 다른 줄 $it" }
+        assertEquals(LyricsLink.Outcome.NOTHING, link.linkText(t, other, shown(pins)))
+        assertEquals("B", shown(pins)?.source)
+    }
+
+    @Test
+    fun pastedTextWithoutSyncedLyricsIsShownUnsynced() {
+        val (link, pins) = rig(auto = null)
+        assertEquals(LyricsLink.Outcome.OK, link.linkText(t, pasted, null))
+        val l = shown(pins)!!
+        assertFalse(l.synced)
+        assertEquals(jp, l.lines.map { it.text })
+        assertEquals(ko, l.lines.map { it.trans })
+    }
+
+    @Test
+    fun pastedShapes() {
+        val three = jp.indices.joinToString("\n") { jp[it] + "\n발음 줄 $it\n" + ko[it] }
+        val m = LyricsLink.parsePasted(three)
+        assertEquals(4, m.pairs.size)
+        assertEquals("발음 줄 0", m.pairs[0].pron)
+        assertEquals(ko[0], m.pairs[0].ko)
+        val plain = LyricsLink.parsePasted("첫 줄\n둘째 줄\n셋째 줄\n넷째 줄")
+        assertTrue(plain.pairs.isEmpty())
+        assertEquals(4, plain.plain.size)
+    }
+
+    @Test
+    fun candidatesAreRankedAsTheOldSearch() {
+        val (link, _) = rig()
+        val same = LyricsCand("b", "1", "いばら", "Ado", 201_000, true)
+        val plain = LyricsCand("a", "2", "いばら", "Ado", 200_000, false)
+        val longer = LyricsCand("a", "3", "いばら", "Ado", 260_000, true)
+        val otherArtist = LyricsCand("a", "4", "いばら", "Someone", 200_000, true)
+        val live = LyricsCand("a", "5", "いばら (Live)", "Ado", 200_000, true)
+        assertEquals(listOf("1", "3", "2", "5", "4").take(2), link.rank(t, listOf(otherArtist, plain, longer, same, live)).map { it.id }.take(2))
+        assertEquals(1, LyricsLink.score("いばら", "Ado", 200_000, same))
+        assertEquals(150, LyricsLink.score("いばら", "Ado", 200_000, plain))
+        assertEquals(400, LyricsLink.score("いばら", "Ado", 200_000, otherArtist))
+        // ties: the providers' order (a before b)
+        val a = LyricsCand("a", "x", "いばら", "Ado", 200_000, true); val b = LyricsCand("b", "y", "いばら", "Ado", 200_000, true)
+        assertEquals(listOf("x", "y"), link.rank(t, listOf(b, a)).map { it.id })
+    }
+
+    @Test
+    fun addresses() {
+        assertEquals("いばら(Ado)", LyricsLink.namuDocOf("https://namu.wiki/w/%E3%81%84%E3%81%B0%E3%82%89(Ado)"))
+        assertNull(LyricsLink.namuDocOf("http://namu.wiki/w/x"))
+        assertNull(LyricsLink.namuDocOf("https://example.com/w/x"))
+        assertTrue(LyricsLink.isGenius("https://genius.com/Ado-ibara-lyrics"))
+        assertFalse(LyricsLink.isGenius("https://genius.com.evil.example/x"))
+        val (link, _) = rig()
+        assertEquals(LyricsLink.Outcome.UNSUPPORTED, link.linkAddress(t, "https://www.youtube.com/watch?v=abc", null))   // (a video site is not a page of lyrics)
+    }
+}

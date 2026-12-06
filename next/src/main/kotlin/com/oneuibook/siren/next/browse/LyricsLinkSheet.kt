@@ -1,0 +1,191 @@
+package com.oneuibook.siren.next.browse
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.lyrics.LyricsCand
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.lyrics.LyricsLink
+import com.oneuibook.siren.next.lyrics.LyricsText
+import com.oneuibook.siren.next.state.Track
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal const val TAG_LINK_QUERY = "lyrics_link_query"
+internal const val TAG_LINK_CAND = "lyrics_link_cand"
+
+/** What is being typed in below the rows: a copied link, a Namuwiki article name, or the lyrics themselves. */
+private enum class Ask { LINK, ADDRESS, PASTE }
+
+/**
+ * "가사 직접 연결" (old LyricsPick.show, as a sheet): two parts, the synced lyrics (the providers' candidates for the
+ * search words) and the lines filled in on them (a page's address, a Namuwiki article, pasted text); picking one keeps
+ * the other. Then both back to automatic, and "no lyrics for this song".
+ */
+@Composable
+fun LyricsLinkSheet(app: SirenApp, t: Track) {
+    val look = LocalLook.current
+    val ctx = LocalContext.current
+    val link = app.lyricsLink
+    val all by app.lyrics.lyrics.collectAsState()
+    val shown = (all[t.id] as? LyricsFor.Found)?.lyrics
+    var words by remember(t.id) { mutableStateOf(link.defaultQuery(t)) }
+    var status by remember(t.id) { mutableStateOf<Int?>(null) }
+    var results by remember(t.id) { mutableStateOf<List<LyricsCand>>(emptyList()) }
+    var picked by remember(t.id) { mutableStateOf<Pair<String?, String?>>(null to null) }
+    var pinned by remember(t.id) { mutableStateOf(false) }
+    var ask by remember(t.id) { mutableStateOf<Ask?>(null) }
+    var typed by remember(t.id) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(t.id) { withContext(Dispatchers.IO) { val p = link.picked(t); val has = link.pinned(t); picked = p; pinned = has } }
+    Sheet(key = "lyrics:" + t.id.value, title = stringResource(R.string.lyrics_hook), subtitle = listOf(t.title, t.artist).filter { it.isNotEmpty() }.joinToString(" · "),
+        art = t.artUrl, onClose = { app.linking = null }) { dismiss ->
+        fun done() { app.browse.menu.say(R.string.lyrics_hook_done); dismiss() }
+        fun run(job: () -> LyricsLink.Outcome) {
+            status = R.string.lyrics_hook_loading
+            scope.launch {
+                when (withContext(Dispatchers.IO) { runCatching(job).getOrDefault(LyricsLink.Outcome.NOTHING) }) {
+                    LyricsLink.Outcome.OK -> done()
+                    LyricsLink.Outcome.UNSUPPORTED -> status = R.string.lyrics_hook_unsupported
+                    LyricsLink.Outcome.NOTHING -> status = R.string.lyrics_hook_failed
+                }
+            }
+        }
+        fun search() {
+            results = emptyList()
+            status = R.string.lyrics_hook_searching
+            val q = words
+            scope.launch {
+                val out = withContext(Dispatchers.IO) { runCatching { link.search(t, q) }.getOrDefault(emptyList()) }
+                results = out
+                status = if (out.isEmpty()) R.string.lyrics_hook_not_found else null
+            }
+        }
+        val auto = stringResource(R.string.lyrics_pick_auto)
+        Head(stringResource(R.string.lyrics_pick_sync_now, picked.first ?: auto))
+        Field(words, { words = it }, stringResource(R.string.lyrics_hook_hint), stringResource(R.string.lyrics_hook_search), false, Modifier.testTag(TAG_LINK_QUERY)) { search() }
+        status?.let { BasicText(stringResource(it), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = TextStyle(fontSize = 14.sp, color = look.text2)) }
+        val synced = stringResource(R.string.lyrics_hook_synced); val plain = stringResource(R.string.lyrics_hook_plain)
+        results.forEach { c ->
+            Cand(c.title + " — " + c.artist, candLine(link.providerName(c.provider), c, t.durationMs, synced, plain)) { run { link.linkCandidate(t, c, shown) } }
+        }
+        if (picked.first != null) SheetRow(stringResource(R.string.lyrics_pick_sync_auto), BIcon.CLOCK) { run { link.syncToAutomatic(t); LyricsLink.Outcome.OK } }
+
+        Head(stringResource(R.string.lyrics_pick_fill_now, picked.second ?: auto))
+        // (user 12-02, "링크 붙여넣기를 넣어줘"): a link copied anywhere, filled in from the clipboard
+        if (ask == Ask.LINK) Field(typed, { typed = it }, "https://", stringResource(R.string.lyrics_hook_link), false) { val s = typed; run { link.linkAddress(t, s, shown) } }
+        else SheetRow(stringResource(R.string.lyrics_hook_link_paste), BIcon.LINK) { typed = clipLink(ctx).orEmpty(); ask = Ask.LINK }
+        if (ask == Ask.ADDRESS) Field(typed, { typed = it }, stringResource(R.string.lyrics_hook_address), stringResource(R.string.lyrics_hook_link), false) { val s = typed; run { link.linkAddress(t, s, shown) } }
+        else SheetRow(stringResource(R.string.lyrics_hook_address), BIcon.INFO) { typed = guessDoc(t); ask = Ask.ADDRESS }
+        if (ask == Ask.PASTE) Field(typed, { typed = it }, stringResource(R.string.lyrics_hook_paste_hint), stringResource(R.string.lyrics_hook_link), true) { val s = typed; run { link.linkText(t, s, shown) } }
+        else SheetRow(stringResource(R.string.lyrics_hook_paste), BIcon.LYRICS) { typed = ""; ask = Ask.PASTE }
+        if (picked.second != null) SheetRow(stringResource(R.string.lyrics_pick_fill_auto), BIcon.CLOCK) { run { link.fillToAutomatic(t); LyricsLink.Outcome.OK } }
+
+        Head(stringResource(R.string.lyrics_pick_both))
+        if (pinned) SheetRow(stringResource(R.string.lyrics_hook_auto), BIcon.CLOCK) { run { link.backToAutomatic(t); LyricsLink.Outcome.OK } }
+        SheetRow(stringResource(R.string.lyrics_hook_none), BIcon.CLOSE) { run { link.noLyrics(t); LyricsLink.Outcome.OK } }
+    }
+}
+
+/** "NetEase · 3:41 (+0:02) · synced" (old dialog's second line). */
+internal fun candLine(provider: String, c: LyricsCand, trackMs: Long, synced: String, plain: String): String {
+    val sb = StringBuilder(provider)
+    if (c.durationMs > 0) {
+        sb.append(" · ").append(clock(c.durationMs))
+        if (trackMs > 0) {
+            val d = c.durationMs - trackMs
+            if (kotlin.math.abs(d) >= 1000) sb.append(" (").append(if (d > 0) "+" else "−").append(clock(d)).append(')')
+        }
+    }
+    when (c.synced) { true -> sb.append(" · ").append(synced); false -> sb.append(" · ").append(plain); null -> {} }
+    return sb.toString()
+}
+
+private fun clock(ms: Long): String {
+    val s = kotlin.math.abs(ms) / 1000
+    return String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60)
+}
+
+/** The first web address on the clipboard, or null. */
+private fun clipLink(c: Context): String? {
+    val cm = c.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return null
+    val clip = runCatching { cm.primaryClip }.getOrNull() ?: return null
+    for (i in 0 until clip.itemCount) {
+        val text = clip.getItemAt(i)?.coerceToText(c)?.toString() ?: continue
+        Regex("https?://\\S+").find(text)?.let { return it.value }
+    }
+    return null
+}
+
+/** "いばら(Ado)": the title with the artist in brackets, as Namuwiki names songs. */
+private fun guessDoc(t: Track): String {
+    val title = LyricsText.cleanTitle(t.title)
+    val a = LyricsText.primaryArtist(t.artist)
+    return if (a.isEmpty()) title else "$title($a)"
+}
+
+@Composable
+private fun Head(text: String) {
+    val look = LocalLook.current
+    BasicText(text, Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp),
+        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = look.text2), maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun Cand(title: String, sub: String, onClick: () -> Unit) {
+    val look = LocalLook.current
+    Column(Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(TAG_LINK_CAND).pressable(Press.ROW, onClick).padding(horizontal = 20.dp, vertical = 8.dp)) {
+        BasicText(title, style = TextStyle(fontSize = 15.sp, color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText(sub, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 13.sp, color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun Field(value: String, onChange: (String) -> Unit, hint: String, action: String, multi: Boolean, modifier: Modifier = Modifier, done: () -> Unit) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+            if (value.isEmpty()) BasicText(hint, style = TextStyle(fontSize = 16.sp, color = look.text3), maxLines = if (multi) 3 else 1, overflow = TextOverflow.Ellipsis)
+            BasicTextField(value, onChange, modifier.fillMaxWidth().then(if (multi) Modifier.heightIn(min = 96.dp, max = 220.dp) else Modifier), singleLine = !multi,
+                textStyle = TextStyle(fontSize = 16.sp, color = look.text), cursorBrush = SolidColor(look.accent),
+                keyboardOptions = KeyboardOptions(imeAction = if (multi) ImeAction.Default else ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { done() }))
+        }
+        BasicText(action, Modifier.pressable(Press.BUTTON, done).padding(10.dp),
+            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (value.isBlank()) look.text3 else look.accent))
+    }
+}

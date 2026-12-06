@@ -30,6 +30,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.lyrics.Fill
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsHttp
@@ -59,6 +61,11 @@ class SirenApp : Application() {
     lateinit var browse: com.oneuibook.siren.next.browse.BrowseModel
         internal set // the behaviour tests put in a signed-in fixture library
     lateinit var lyrics: LyricsStore
+    /** Lyrics linked to a song by hand (the Aa menu's "가사 직접 연결"). */
+    lateinit var lyricsLink: com.oneuibook.siren.next.lyrics.LyricsLink
+        internal set
+    /** The song whose lyrics are being linked by hand (the sheet is open), or null. */
+    var linking by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
     /** "이어서 재생": Spotify's queue, or the rest of the playlist / album (b30). */
     lateinit var upNext: com.oneuibook.siren.next.spotify.UpNext
         internal set // tests put in a store with made-up lyrics
@@ -129,13 +136,21 @@ class SirenApp : Application() {
         val korean = java.util.Locale.getDefault().language == "ko"
         val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4))
         val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"))
+        // (lyrics linked by hand are kept in files/, not the cache: clearing the lyrics cache keeps them, old LyricsPin)
+        val pins = com.oneuibook.siren.next.lyrics.LyricsPins(java.io.File(filesDir, "lyrics_pin"))
         lyrics = LyricsStore(java.io.File(cacheDir, com.oneuibook.siren.next.settings.LYRICS_DIR), Executors.newSingleThreadExecutor(), { q, key ->
             if (ci) return@LyricsStore com.oneuibook.siren.next.ci.CiSpotify.lyrics()
             val lp = browse.lyrics
             val wantKo = korean && lp.koTrans()
             fill.run(q, pick.find(q, wantKo, lp.asked(sync = true)), wantKo, key, lp.asked(sync = false))
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
-        })
+        }, pinned = { id -> pins.shown(id.value) })
+        lyricsLink = com.oneuibook.siren.next.lyrics.LyricsLink(pins, pick.providers,
+            com.oneuibook.siren.next.lyrics.Namuwiki(LyricsHttp.URL, null), com.oneuibook.siren.next.lyrics.Genius(LyricsHttp.URL), LyricsHttp.URL, io,
+            auto = { q -> pick.find(q, korean && browse.lyrics.koTrans(), browse.lyrics.asked(sync = true)) },
+            wantKo = { korean && browse.lyrics.koTrans() },
+            pastedLabel = { getString(R.string.lyrics_src_pasted) },
+            changed = { t -> lyrics.again(t) })
         upNext = com.oneuibook.siren.next.spotify.UpNext(store, { api.call("GET", "/me/player/queue") },
             fallback = { uri, id, title ->
                 com.oneuibook.siren.next.browse.ContextQueue.after(browse.spotify, uri, id, title)?.map {

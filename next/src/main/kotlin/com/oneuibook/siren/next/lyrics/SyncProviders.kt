@@ -56,7 +56,20 @@ interface SyncProvider {
     val id: String
     val name: String
     fun lookup(q: LyricsQuery, wantKorean: Boolean): Lyrics?
+    /** What a search for [keyword] finds, as the provider orders it: the list lyrics are linked from by hand. */
+    fun candidates(keyword: String, q: LyricsQuery? = null): List<LyricsCand> = emptyList()
+    /** One candidate's lyrics. */
+    fun load(c: LyricsCand, wantKorean: Boolean): Lyrics? = null
 }
+
+/**
+ * One candidate of a provider's search (old LyricsCandidate). [synced]: null when the search does not say; [extra]:
+ * Kugou's access key; LRCLIB's lyrics come with its search answer ([syncedText], [plainText]).
+ */
+data class LyricsCand(
+    val provider: String, val id: String, val title: String, val artist: String, val durationMs: Long, val synced: Boolean? = null,
+    val extra: String = "", val syncedText: String? = null, val plainText: String? = null,
+)
 
 private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 private fun names(a: JSONArray?): String = (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it)?.optString("name") }.joinToString(" ")
@@ -116,6 +129,31 @@ class Lrclib(private val http: LyricsHttp) : SyncProvider {
         return LyricsText.parse(b.optString("syncedLyrics"), b.optString("plainLyrics"))
             ?.copy(source = name, srcDurationMs = b.optDouble("duration", 0.0).toLong() * 1000)
     }
+
+    /** (old LyricsSearch.lrclib: by title and artist first when the keyword is the track's own, then as free text) */
+    override fun candidates(keyword: String, q: LyricsQuery?): List<LyricsCand> {
+        if (q != null) parse(runCatching { http.get(api + "search?track_name=" + enc(q.clean) + "&artist_name=" + enc(q.primary), emptyMap(), 5500) }.getOrNull())
+            .takeIf { it.isNotEmpty() }?.let { return it }
+        return parse(runCatching { http.get(api + "search?q=" + enc(keyword), emptyMap(), 5500) }.getOrNull())
+    }
+
+    override fun load(c: LyricsCand, wantKorean: Boolean): Lyrics? =
+        LyricsText.parse(c.syncedText.orEmpty(), c.plainText.orEmpty())?.copy(source = name, srcDurationMs = c.durationMs)
+
+    companion object {
+        fun parse(body: String?): List<LyricsCand> {
+            val a = runCatching { JSONArray(body ?: return emptyList()) }.getOrNull() ?: return emptyList()
+            return (0 until a.length()).mapNotNull { i ->
+                val o = a.optJSONObject(i) ?: return@mapNotNull null
+                if (o.optBoolean("instrumental", false)) return@mapNotNull null
+                val synced = if (o.isNull("syncedLyrics")) "" else o.optString("syncedLyrics")
+                val plain = if (o.isNull("plainLyrics")) "" else o.optString("plainLyrics")
+                if (synced.isEmpty() && plain.isEmpty()) return@mapNotNull null
+                LyricsCand("lrclib", o.optString("id"), o.optString("trackName"), o.optString("artistName"),
+                    Math.round(o.optDouble("duration", 0.0) * 1000.0), synced.isNotEmpty(), syncedText = synced, plainText = plain)
+            }
+        }
+    }
 }
 
 /** A search hit of a provider that searches first and fetches by id. */
@@ -147,10 +185,20 @@ class NetEase(private val http: LyricsHttp) : SyncProvider {
     override fun lookup(q: LyricsQuery, wantKorean: Boolean): Lyrics? {
         val kw = (q.primary + " " + q.clean).trim()
         if (kw.isEmpty()) return null
-        // (the web search sometimes answers encrypted: then cloudsearch, as the old app)
-        val hits = songs("https://music.163.com/api/search/get/web?s=" + enc(kw) + "&type=1&limit=10")
-            ?: songs("https://music.163.com/api/cloudsearch/pc?s=" + enc(kw) + "&type=1&limit=10") ?: return null
-        val h = pick(hits, q) ?: return null
+        val h = pick(search(kw) ?: return null, q) ?: return null
+        return fetch(h, wantKorean)
+    }
+
+    // (the web search sometimes answers encrypted: then cloudsearch, as the old app)
+    private fun search(kw: String): List<Hit>? = songs("https://music.163.com/api/search/get/web?s=" + enc(kw) + "&type=1&limit=10")
+        ?: songs("https://music.163.com/api/cloudsearch/pc?s=" + enc(kw) + "&type=1&limit=10")
+
+    override fun candidates(keyword: String, q: LyricsQuery?): List<LyricsCand> =
+        search(keyword).orEmpty().map { LyricsCand(id, it.id, it.title, it.artists, it.durationMs) }
+
+    override fun load(c: LyricsCand, wantKorean: Boolean): Lyrics? = fetch(Hit(c.id, c.title, c.artist, c.durationMs), wantKorean)
+
+    private fun fetch(h: Hit, wantKorean: Boolean): Lyrics? {
         val lyr = runCatching { http.get("https://music.163.com/api/song/lyric?id=${h.id}&lv=1&yv=1&tv=1&rv=1", emptyMap(), 5500)?.let { JSONObject(it) } }.getOrNull() ?: return null
         var out = LyricsText.parseYrc(lyr.optJSONObject("yrc")?.optString("lyric"))
             ?: LyricsText.parse(lyr.optJSONObject("lrc")?.optString("lyric"), "") ?: return null
@@ -183,13 +231,25 @@ class QqMusic(private val http: LyricsHttp) : SyncProvider {
     override fun lookup(q: LyricsQuery, wantKorean: Boolean): Lyrics? {
         val kw = (q.primary + " " + q.clean).trim()
         if (kw.isEmpty()) return null
+        val h = pick(search(kw) ?: return null, q) ?: return null
+        return fetch(h, wantKorean)
+    }
+
+    private fun search(kw: String): List<Hit>? {
         val s = runCatching { http.get("https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w=" + enc(kw) + "&p=1&n=8&format=json", emptyMap(), 5500)?.let { JSONObject(it) } }.getOrNull()
         val list = s?.optJSONObject("data")?.optJSONObject("song")?.optJSONArray("list") ?: return null
-        val hits = (0 until list.length()).mapNotNull { i ->
+        return (0 until list.length()).mapNotNull { i ->
             val o = list.optJSONObject(i) ?: return@mapNotNull null
             Hit(o.optString("songmid").ifEmpty { return@mapNotNull null }, o.optString("songname"), names(o.optJSONArray("singer")), o.optLong("interval") * 1000)
         }
-        val h = pick(hits, q) ?: return null
+    }
+
+    override fun candidates(keyword: String, q: LyricsQuery?): List<LyricsCand> =
+        search(keyword).orEmpty().map { LyricsCand(id, it.id, it.title, it.artists, it.durationMs) }
+
+    override fun load(c: LyricsCand, wantKorean: Boolean): Lyrics? = fetch(Hit(c.id, c.title, c.artist, c.durationMs), wantKorean)
+
+    private fun fetch(h: Hit, wantKorean: Boolean): Lyrics? {
         val lyr = runCatching {
             http.get("https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=" + enc(h.id) + "&format=json&nobase64=0",
                 mapOf("Referer" to "https://y.qq.com/"), 5500)?.let { JSONObject(it) }
@@ -211,20 +271,34 @@ class Kugou(private val http: LyricsHttp) : SyncProvider {
     override fun lookup(q: LyricsQuery, wantKorean: Boolean): Lyrics? {
         val kw = (if (q.primary.isEmpty()) q.clean else q.primary + "-" + q.clean).trim()
         if (kw.isEmpty()) return null
-        val s = runCatching {
-            http.get("https://krcs.kugou.com/search?ver=1&man=yes&client=mobi&keyword=" + enc(kw) + (if (q.durationMs > 0) "&duration=${q.durationMs}" else ""), emptyMap(), 5500)
-                ?.let { JSONObject(it) }
-        }.getOrNull()
-        val c = s?.optJSONArray("candidates") ?: return null
-        val hits = (0 until c.length()).mapNotNull { i ->
-            val o = c.optJSONObject(i) ?: return@mapNotNull null
-            Hit(o.optString("id"), o.optString("song"), o.optString("singer"), o.optLong("duration"), o.optString("accesskey"))
-        }.filter { it.id.isNotEmpty() && it.extra.isNotEmpty() }
+        val hits = search(kw, q.durationMs) ?: return null
         // (Kugou's hits carry no reliable title: the closest length among related ones)
         val h = hits.filter {
             val diff = if (q.durationMs > 0 && it.durationMs > 0) kotlin.math.abs(it.durationMs - q.durationMs) else 0
             !LyricsText.unrelated(q.primary, q.clean, it.title, it.artists, q.durationMs > 0 && it.durationMs > 0 && diff <= 4500) && diff <= 4500
         }.minByOrNull { if (q.durationMs > 0 && it.durationMs > 0) kotlin.math.abs(it.durationMs - q.durationMs) else 0 } ?: return null
+        return fetch(h)
+    }
+
+    private fun search(kw: String, durationMs: Long): List<Hit>? {
+        val s = runCatching {
+            http.get("https://krcs.kugou.com/search?ver=1&man=yes&client=mobi&keyword=" + enc(kw) + (if (durationMs > 0) "&duration=$durationMs" else ""), emptyMap(), 5500)
+                ?.let { JSONObject(it) }
+        }.getOrNull()
+        val c = s?.optJSONArray("candidates") ?: return null
+        return (0 until c.length()).mapNotNull { i ->
+            val o = c.optJSONObject(i) ?: return@mapNotNull null
+            Hit(o.optString("id"), o.optString("song").trim(), o.optString("singer").trim(), o.optLong("duration"), o.optString("accesskey"))
+        }.filter { it.id.isNotEmpty() && it.extra.isNotEmpty() }
+    }
+
+    // (old kugouParse: candidates without a title are left out of the list shown to the user)
+    override fun candidates(keyword: String, q: LyricsQuery?): List<LyricsCand> =
+        search(keyword, 0).orEmpty().filter { it.title.isNotEmpty() }.map { LyricsCand(id, it.id, it.title, it.artists, it.durationMs, extra = it.extra) }
+
+    override fun load(c: LyricsCand, wantKorean: Boolean): Lyrics? = fetch(Hit(c.id, c.title, c.artist, c.durationMs, c.extra))
+
+    private fun fetch(h: Hit): Lyrics? {
         val dl = runCatching {
             http.get("https://lyrics.kugou.com/download?ver=1&client=pc&id=" + enc(h.id) + "&accesskey=" + enc(h.extra) + "&fmt=lrc&charset=utf8", emptyMap(), 5500)
                 ?.let { JSONObject(it) }

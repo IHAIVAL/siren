@@ -73,8 +73,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val liked by m.liked.ids.collectAsState()
     // the one menu host (old GlassMenu): popovers and sheets over everything, closed first by Back
     val menus = remember { MenuHost() }
-    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.savingQueue != null }
-    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.unlike = null; m.menu.savingQueue = null }
+    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.savingQueue != null || app.linking != null }
+    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.unlike = null; m.menu.savingQueue = null; app.linking = null }
     var split by remember { mutableStateOf(false) }
     val pm = remember {
         PlayerMenus(app, activity, menus, openQueue = { motion.openQueue() }, leave = {
@@ -216,6 +216,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.look.LocalGlassBack provides glassBack,
             com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h)) {
             ItemSheets(m, actions)
+            // "가사 직접 연결" from the Aa menu (b32 item 8)
+            app.linking?.let { com.oneuibook.siren.next.browse.LyricsLinkSheet(app, it) }
             MenuLayer(menus, dark)
         }
     }

@@ -26,6 +26,8 @@ class LyricsStore(
     private val dir: File,
     private val io: ExecutorService,
     private val find: (LyricsQuery, String) -> Lyrics?,
+    /** The lyrics the user linked to a song by hand ([LyricsLink]), before the cache and the lookup; null: none linked. */
+    private val pinned: (TrackId) -> LyricsFor? = { null },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val known = MutableStateFlow<Map<TrackId, LyricsFor>>(emptyMap())
@@ -56,11 +58,19 @@ class LyricsStore(
         follow(s)
     }
 
+    /** A song's lyrics were linked by hand or set back to automatic: they are read again if the song is still followed. */
+    fun again(t: Track) {
+        val followed = synchronized(asked) { asked.remove(t.id) }
+        if (!followed) return
+        put(t.id, LyricsFor.Looking)
+        ask(t)
+    }
+
     private fun ask(t: Track) {
         synchronized(asked) { if (!asked.add(t.id)) return }
         if (known.value[t.id] == null) put(t.id, LyricsFor.Looking)
         io.execute {
-            val cached = read(t.id)
+            val cached = pinned(t.id) ?: read(t.id)
             val got = cached ?: runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs), t.id.value) }.getOrNull()
                 .let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }
                 .also { write(t.id, it) }

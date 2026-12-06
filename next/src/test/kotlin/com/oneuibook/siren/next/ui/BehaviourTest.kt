@@ -120,6 +120,18 @@ abstract class BehaviourRig {
         override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) = send()
     }
 
+    /** The one provider of the link sheet's candidates in these checks. */
+    protected object LinkedProvider : com.oneuibook.siren.next.lyrics.SyncProvider {
+        override val id = "linked"
+        override val name = "Linked"
+        const val ROW = "Supernova Love — IVE"
+        val lyrics = Lyrics(listOf(Line(1000, 4000, "linked one"), Line(5000, 9000, "linked two")), true, "Linked", 201_000)
+        override fun lookup(q: com.oneuibook.siren.next.lyrics.LyricsQuery, wantKorean: Boolean): Lyrics? = null
+        override fun candidates(keyword: String, q: com.oneuibook.siren.next.lyrics.LyricsQuery?) =
+            listOf(com.oneuibook.siren.next.lyrics.LyricsCand(id, "1", "Supernova Love", "IVE", 201_000, true))
+        override fun load(c: com.oneuibook.siren.next.lyrics.LyricsCand, wantKorean: Boolean): Lyrics? = lyrics
+    }
+
     private fun cover(): ByteArray {
         val b = Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
@@ -141,7 +153,13 @@ abstract class BehaviourRig {
         val bytes = cover()
         val dir = File(app.cacheDir, "beh_$device").apply { deleteRecursively(); mkdirs() }
         app.art = TrackArtStore(File(dir, "art").apply { mkdirs() }, Executors.newSingleThreadExecutor()) { bytes }
-        app.lyrics = LyricsStore(File(dir, "lyrics").apply { mkdirs() }, Executors.newSingleThreadExecutor(), { _, _ -> song })
+        // (lyrics linked by hand, M5: one provider that offers one candidate with its own lines)
+        val pins = com.oneuibook.siren.next.lyrics.LyricsPins(File(dir, "pins"))
+        app.lyrics = LyricsStore(File(dir, "lyrics").apply { mkdirs() }, Executors.newSingleThreadExecutor(), { _, _ -> song }, pinned = { pins.shown(it.value) })
+        val http = com.oneuibook.siren.next.lyrics.LyricsHttp { _, _, _ -> null }
+        app.lyricsLink = com.oneuibook.siren.next.lyrics.LyricsLink(pins, listOf(LinkedProvider),
+            com.oneuibook.siren.next.lyrics.Namuwiki(http, null), com.oneuibook.siren.next.lyrics.Genius(http), http, Executors.newFixedThreadPool(2),
+            auto = { song }, wantKo = { true }, changed = { app.lyrics.again(it) })
         app.spotify = SpotifyPlayback(app.store, f.api, f.prefs, NoDevice, io = { it() }, later = { ms, r -> app.main.postDelayed(r, ms) },
             clock = SystemClock::elapsedRealtime)
         app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).edit().clear().commit()
@@ -1390,6 +1408,31 @@ abstract class BehaviourRig {
             check("M3", "뒤로가기: 팝업만 닫히고 가사는 그대로", textAt(str("lyrics_size") + " − (95%)") == null && motion.lyrics.targetValue >= 1f,
                 "lyrics=${motion.lyrics.targetValue}")
             lp.setScale(1f)
+        }
+        // M5 (b32 item 8, user: the lyrics' link by hand was not ported): Aa > "가사 직접 연결" raises the link sheet; its
+        // search lists the providers' candidates; a tap on one makes its lyrics the song's.
+        textAt("Aa")?.let { aa5 ->
+            fun shownSource() = (app.lyrics.lyrics.value[track.id] as? LyricsFor.Found)?.lyrics?.source
+            fun waitFor(ok: () -> Boolean) { var n = 0; while (!ok() && n++ < 40) { Thread.sleep(25); settle(200) } }
+            tap(aa5.first, aa5.second)
+            var row = textAt(str("lyrics_hook"))
+            if (row == null) { drag(aa5.first, h * 0.62f, aa5.first, h * 0.25f); row = textAt(str("lyrics_hook")) }
+            if (row != null) tap(row.first, row.second)
+            waitFor { textAt(str("lyrics_hook_search")) != null }
+            val find = textAt(str("lyrics_hook_search"))
+            val opened = app.linking != null && find != null
+            if (find != null) tap(find.first, find.second)
+            waitFor { textAt(LinkedProvider.ROW) != null }
+            val cand = textAt(LinkedProvider.ROW)
+            if (cand != null) tap(cand.first, cand.second)
+            waitFor { shownSource() == LinkedProvider.name && app.linking == null }
+            check("M5", "Aa > 가사 직접 연결: 시트가 열리고, 검색하면 후보가 나오고, 후보를 누르면 그 가사가 곡의 가사가 됨",
+                row != null && opened && cand != null && shownSource() == LinkedProvider.name && app.linking == null,
+                "row=$row opened=$opened cand=$cand source=${shownSource()} linking=${app.linking != null} ${allTexts()}")
+            app.linking = null
+            app.lyricsLink.backToAutomatic(track)
+            waitFor { shownSource() == song.source }
+            settle(500)
         }
         at(1f)
         app.store.update { it.copy(track = it.track?.copy(liked = false)) }
