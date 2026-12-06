@@ -403,4 +403,22 @@ class SpotifyPlaybackTest {
         runTimers(clock + 1000)
         assertTrue(dev.fades.isEmpty())
     }
+
+    // ---- Connect (docs/CONNECT_PLAN.md): one regression test per item
+
+    private val notFound = """{"error":{"status":404,"message":"Device not found","reason":"NO_ACTIVE_DEVICE"}}"""
+    private val twoOthers = """{"devices":[{"id":"TV","name":"TV","type":"TV","is_active":true},{"id":"S25","name":"Galaxy S25","type":"Smartphone"}]}"""
+
+    /** S1: a play that found no device never goes to a device the user did not pick (Prism's pickFallbackOtherDevice). */
+    @Test fun connectS1NoFallbackToAnotherDevice() {
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        dev.failed = true
+        routes["PUT /me/player/play"] = { HttpResponse(404, notFound) }
+        routes["GET /me/player/devices"] = { HttpResponse(200, twoOthers) }
+        pb.playUris(listOf("spotify:track:A"), 0)
+        runTimers(clock + 20_000)
+        assertTrue(sent.toString(), sent.none { it.contains("device_id=TV") || it.contains("device_id=S25") || it.contains("\"TV\"") })
+        assertEquals(listOf(0), problems.map { it.code })
+    }
 }

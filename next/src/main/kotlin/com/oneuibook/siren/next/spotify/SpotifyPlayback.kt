@@ -492,14 +492,14 @@ class SpotifyPlayback(
     }
 
     /**
-     * No active device: the in-app one if Spotify sees it, else an active (or phone) device that takes commands. Null when
-     * it played; else what went wrong (code 0: no device at all).
+     * No active device: the in-app one, never another. Null when it played; else what went wrong (code 0: no device).
+     * S1 (CONNECT_PLAN): Prism's pickFallbackOtherDevice (and Next's copy of it) sent the song to an active device, a
+     * phone or any device in the list, so a TV or PC the user never picked could start sounding. Not taken.
      */
     private fun recoverNoDevice(method: String, path: String, body: String?): Problem? {
         val list = runCatching { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }.getOrDefault(emptyList())
         val pick = list.firstOrNull { it.id == device.deviceId && device.ready }
             ?: device.deviceId?.takeIf { device.ready }?.let { Device(it, inAppName, "Smartphone") }
-            ?: list.filter { !it.restricted }.let { l -> l.firstOrNull { it.active } ?: l.firstOrNull { it.type.equals("Smartphone", true) } ?: l.firstOrNull() }
             ?: return Problem(0)
         val clean = path.replace(Regex("[?&]device_id=[^&]*"), "")
         val r = runCatching { api.call(method, withDevice(clean, pick.id), body) }
