@@ -88,6 +88,11 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     var unlike by mutableStateOf<(() -> Unit)?>(null)
     /** The queue being saved as a playlist (old saveQueueDialog): the name it is offered under, and the songs. */
     var savingQueue by mutableStateOf<Pair<String, List<String>>?>(null)
+    /**
+     * Sheets a page opens (its own menus, the shared playlist form), drawn here with the others over the mini player and
+     * the tabs ([OverBars]). b57 QA: drawn inside the page they sat under them, the form's fields and Create hidden.
+     */
+    val portal = androidx.compose.runtime.mutableStateMapOf<String, @Composable () -> Unit>()
     /** A short message at the bottom (old Player.toast); [noticeKey] changes for the same text twice. */
     var notice by mutableStateOf<Int?>(null)
         private set
@@ -220,6 +225,7 @@ private class Entry(val title: String, val icon: BIcon, val run: () -> Unit)
 fun ItemSheets(m: BrowseModel, a: BrowseActions) {
     val menu = m.menu
     val ctx = LocalContext.current
+    for ((k, sheet) in menu.portal.toList()) androidx.compose.runtime.key(k) { sheet() }
     menu.item?.let { it ->
         val play = stringResource(R.string.play); val queue = stringResource(R.string.add_to_queue)
         val addPl = stringResource(R.string.pl_add_track); val goAl = stringResource(R.string.go_album)
@@ -412,5 +418,16 @@ private fun Notice(menu: ItemMenu) {
             Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f }.widthIn(max = 360.dp)
                 .background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 11.dp),
             style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text))
+    }
+}
+
+
+/** [content] (a page's sheet) drawn over the bars with the app's other sheets, while this stays in the page. */
+@Composable
+internal fun OverBars(m: BrowseModel, key: String, content: @Composable () -> Unit) {
+    val latest = androidx.compose.runtime.rememberUpdatedState(content)
+    androidx.compose.runtime.DisposableEffect(key) {
+        m.menu.portal[key] = { latest.value() }
+        onDispose { m.menu.portal.remove(key) }
     }
 }

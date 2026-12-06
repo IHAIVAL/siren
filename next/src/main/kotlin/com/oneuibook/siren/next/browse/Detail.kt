@@ -147,7 +147,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             }
         }
     }
-    if (pageMenu) Sheet(key = "detail_menu:" + item.uri, title = item.title, subtitle = item.subtitle, art = item.image, onClose = { pageMenu = false }) { dismiss ->
+    if (pageMenu) OverBars(m, "detail_menu") { Sheet(key = "detail_menu:" + item.uri, title = item.title, subtitle = item.subtitle, art = item.image, onClose = { pageMenu = false }) { dismiss ->
         SheetRow(stringResource(R.string.upl_add_all), BIcon.LIST) {
             dismiss()
             val album = DetailLoad.isAlbum(item)
@@ -158,5 +158,5 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             }
             m.menu.sharing = SharePick(songs, item.title, item.image)
         }
-    }
+    } }
 }

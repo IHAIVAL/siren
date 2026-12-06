@@ -101,7 +101,7 @@ fun SharedListPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, roo
             }
         }
     }
-    if (naming) PlaylistForm(m, null) { naming = false }
+    if (naming) OverBars(m, "upl_form_new") { PlaylistForm(m, null) { naming = false } }
 }
 
 /**
@@ -164,7 +164,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
             item(key = "count") { Caption(ctx.getString(R.string.n_tracks, p.tracks.size)) }
         }
     }
-    if (menuOpen) Sheet(key = "upl_menu:" + p.id, title = p.name, subtitle = ctx.getString(R.string.n_tracks, p.tracks.size), art = p.coverArt().ifEmpty { null },
+    if (menuOpen) OverBars(m, "upl_menu:" + p.id) { Sheet(key = "upl_menu:" + p.id, title = p.name, subtitle = ctx.getString(R.string.n_tracks, p.tracks.size), art = p.coverArt().ifEmpty { null },
         onClose = { menuOpen = false }) { dismiss ->
         if (p.tracks.isNotEmpty()) {
             SheetRow(stringResource(R.string.play), BIcon.PLAY_SMALL) { dismiss(); play(0) }
@@ -172,10 +172,10 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
         }
         SheetRow(stringResource(R.string.pl_edit), BIcon.APPEARANCE) { dismiss(); editing = true }
         SheetRow(stringResource(R.string.upl_delete), BIcon.CLOSE) { dismiss(); pls.delete(p.id); m.back() }
-    }
+    } }
     rowMenu?.let { i ->
         val e = p.tracks.getOrNull(i) ?: run { rowMenu = null; return@let }
-        Sheet(key = "upl_row:$i:" + e.uri, title = e.title, subtitle = e.artist, art = e.art.ifEmpty { null }, onClose = { rowMenu = null }) { dismiss ->
+        OverBars(m, "upl_row") { Sheet(key = "upl_row:$i:" + e.uri, title = e.title, subtitle = e.artist, art = e.art.ifEmpty { null }, onClose = { rowMenu = null }) { dismiss ->
             SheetRow(stringResource(R.string.play), BIcon.PLAY_SMALL) { dismiss(); play(i) }
             if (i > 0) SheetRow(stringResource(R.string.pl_move_up), BIcon.CHEVRON_UP) { dismiss(); pls.moveTrack(p.id, i, i - 1) }
             if (i < p.tracks.size - 1) SheetRow(stringResource(R.string.pl_move_down), BIcon.CHEVRON) { dismiss(); pls.moveTrack(p.id, i, i + 1) }
@@ -190,9 +190,9 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
                 else m.open(Route.Artist(BrowseItem("artist", e.artistUri.substringAfterLast(':'), e.artistUri, e.artist)))
             }
             SheetRow(stringResource(R.string.pl_remove_track), BIcon.CLOSE) { dismiss(); pls.removeTrack(p.id, i); m.menu.say(R.string.pl_removed) }
-        }
+        } }
     }
-    if (editing) PlaylistForm(m, p) { editing = false }
+    if (editing) OverBars(m, "upl_form:" + p.id) { PlaylistForm(m, p) { editing = false } }
 }
 
 /** A song of a shared playlist: picture, title and artist, the ✓, its source's badge, ⋯ (old trackRow + sourceBadgeView). */
