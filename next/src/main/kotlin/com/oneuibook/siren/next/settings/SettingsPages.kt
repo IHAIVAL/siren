@@ -383,6 +383,12 @@ private fun Content(m: BrowseModel) {
             Toggle(icon(id), stringResource(titles.getValue(id)), on) { on = it; hp.set(id, it); m.refresh++ }
         }
     }
+    // (old ContentPage, 내 기기 음악: albums tagged "Name Disc 1", "Name Disc 2"… shown as one album; the library is read again)
+    Group(stringResource(R.string.source_local)) {
+        var merge by remember { mutableStateOf(m.prefs.getBoolean("merge_discs", true)) }
+        Toggle(BIcon.ALBUM, stringResource(R.string.merge_discs), merge) { merge = it; m.prefs.edit().putBoolean("merge_discs", it).apply(); m.local?.reload() }
+    }
+    Caption(stringResource(R.string.merge_discs_note))
     val order = remember(version) { hp.order() }
     val up = stringResource(R.string.nav_move_up); val down = stringResource(R.string.nav_move_down)
     Group(stringResource(R.string.home_order)) {

@@ -71,4 +71,6 @@
     <string name="pause_on_unplug">Pause when headphones are removed</string>
     <string name="resume_after_focus">Resume after calls and prompts</string>
     <string name="listening_note">These apply to songs on this device and to Spotify played in Siren (This device). Spotify on another device or in the Spotify app follows that app\'s settings.</string>
+    <string name="merge_discs">Combine multi-disc albums</string>
+    <string name="merge_discs_note">Albums named like “Title Disc 1”, “Title CD2” or “Title (Disc 3)” are shown as one album “Title”, with each disc in order.</string>
 </resources>
