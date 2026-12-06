@@ -69,6 +69,28 @@ class BackupTest {
         assertFalse(File(ctx.cacheDir, "evil.json").exists())
     }
 
+    /** P4 (old SHARED): the songs' own-script titles go along, merged into the phone's on the way back, no song counted. */
+    @Test fun sharedLyricsFilesGoAlongAndAreMerged() {
+        val files = File(ctx.cacheDir, "backup_files").apply { deleteRecursively(); mkdirs() }
+        val titles = File(files, com.oneuibook.siren.next.lyrics.LyricsTitle.FILE)
+        titles.writeText("""{"a":["イバラ","NetEase"],"b":["","1"]}""")
+        File(files, "other.json").writeText("{}")
+        val p = prefs("bk6")
+        val out = ByteArrayOutputStream()
+        assertEquals(0, SettingsBackup(p, dir, files).writeTo(out, withLyrics = true))
+        val j = JSONObject(out.toString())
+        assertEquals(setOf("files/lyrics_titles.json"), j.getJSONObject("lyrics").keys().asSequence().toSet())
+        titles.writeText("""{"b":["唱","Genius"],"c":["夜","QQ Music"]}""")
+        j.getJSONObject("lyrics").put("files/other.json", """{"x":1}""")
+        val got = SettingsBackup(p, dir, files).readFrom(ByteArrayInputStream(j.toString().toByteArray()))!!
+        assertEquals(0, got.songs)
+        val merged = JSONObject(titles.readText())
+        assertEquals(setOf("a", "b", "c"), merged.keys().asSequence().toSet())
+        assertEquals("the backup wins on the same key", "", merged.getJSONArray("b").getString(0))
+        assertEquals("{}", File(files, "other.json").readText())
+        files.deleteRecursively()
+    }
+
     @Test fun otherFilesAreNotBackups() {
         val b = SettingsBackup(prefs("bk5"), dir)
         assertNull(b.readFrom(ByteArrayInputStream("""{"format":"other","prefs":{}}""".toByteArray())))

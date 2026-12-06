@@ -37,7 +37,7 @@ const val LYRICS_DIR = "lyrics"
 internal fun BackupGroup(m: BrowseModel, a: BrowseActions) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext
-    val b = remember { SettingsBackup(m.prefs, File(ctx.cacheDir, LYRICS_DIR)) }
+    val b = remember { SettingsBackup(m.prefs, File(ctx.cacheDir, LYRICS_DIR), ctx.filesDir) }
     val io = remember { Executors.newSingleThreadExecutor() }
     val main = remember { Handler(Looper.getMainLooper()) }
     fun say(s: String, long: Boolean = false) = main.post { Toast.makeText(app, s, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show() }

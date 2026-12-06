@@ -23,11 +23,21 @@ import java.io.OutputStream
  * song named by its id's SHA-1) under "lyrics", file name → text. On the way back only that folder and such names are
  * written, each only when it is JSON. The file is read as a stream, capped at [MAX_BYTES].
  */
-class SettingsBackup(private val prefs: SharedPreferences, private val lyricsDir: File?) {
+class SettingsBackup(
+    private val prefs: SharedPreferences,
+    private val lyricsDir: File?,
+    /** The app's files folder: its lyrics files that are not one per song ([SHARED]) go in the backup too. */
+    private val filesDir: File? = null,
+) {
     companion object {
         const val FORMAT = "siren-settings"
         const val PREF_WITH_LYRICS = "backup_lyrics"
         const val LYRICS = "cache/lyrics/"
+        /**
+         * Single files in the files folder (old SHARED): the kept machine translations and the songs' own-script titles.
+         * Merged key by key on the way back (the phone's entries stay, the backup's win on the same key).
+         */
+        val SHARED = listOf("lyrics_trans_mem.json", com.oneuibook.siren.next.lyrics.LyricsTitle.FILE)
         private const val MAX_BYTES = 512L * 1024 * 1024
         private const val MAX_FILE_CHARS = 4 * 1024 * 1024
         private val SONG_FILE = Regex("[0-9a-f]{40}\\.json")
@@ -83,11 +93,20 @@ class SettingsBackup(private val prefs: SharedPreferences, private val lyricsDir
         w.write(head, 0, head.length - 1)   // (without its closing brace)
         w.write(",\"lyrics\":{")
         var n = 0
+        var wrote = false
         for (f in lyricsFiles()) {
             val text = runCatching { if (f.length() > MAX_FILE_CHARS) null else f.readText() }.getOrNull() ?: continue
-            if (n > 0) w.write(",")
+            if (wrote) w.write(",")
             w.write(JSONObject.quote(LYRICS + f.name)); w.write(":"); w.write(JSONObject.quote(text))
-            n++
+            n++; wrote = true
+        }
+        // (the shared files are no song's: they don't count)
+        for (name in SHARED) {
+            val f = filesDir?.let { File(it, name) }?.takeIf { it.isFile && it.length() <= MAX_FILE_CHARS } ?: continue
+            val text = runCatching { f.readText() }.getOrNull() ?: continue
+            if (wrote) w.write(",")
+            w.write(JSONObject.quote("files/$name")); w.write(":"); w.write(JSONObject.quote(text))
+            wrote = true
         }
         w.write("}}")
         w.flush()
@@ -119,6 +138,7 @@ class SettingsBackup(private val prefs: SharedPreferences, private val lyricsDir
             val name = r.nextName()
             if (r.peek() != JsonToken.STRING) { r.skipValue(); continue }
             val text = r.nextString()
+            if (name.startsWith("files/")) { shared(name.removePrefix("files/"), text); continue }
             val dir = lyricsDir ?: continue
             if (!name.startsWith(LYRICS) || !SONG_FILE.matches(name.removePrefix(LYRICS)) || text.length > MAX_FILE_CHARS) continue
             if (runCatching { JSONObject(text) }.isFailure) continue
@@ -132,6 +152,23 @@ class SettingsBackup(private val prefs: SharedPreferences, private val lyricsDir
         }
         r.endObject()
         return n
+    }
+
+    /** A shared file from a backup, merged into the phone's ([SHARED]); then read again by its owner. */
+    private fun shared(name: String, text: String) {
+        val dir = filesDir ?: return
+        if (name !in SHARED || text.length > MAX_FILE_CHARS) return
+        val o = runCatching { JSONObject(text) }.getOrNull() ?: return
+        val target = File(dir, name)
+        runCatching {
+            val mine = runCatching { if (target.isFile) JSONObject(target.readText()) else JSONObject() }.getOrDefault(JSONObject())
+            for (k in o.keys()) mine.put(k, o.get(k))
+            dir.mkdirs()
+            val tmp = File(dir, "$name.part")
+            tmp.writeText(mine.toString())
+            if (!tmp.renameTo(target)) tmp.delete()
+        }
+        if (name == com.oneuibook.siren.next.lyrics.LyricsTitle.FILE) com.oneuibook.siren.next.lyrics.LyricsTitle.reload()
     }
 
     private fun readValue(r: JsonReader): Any? = when (r.peek()) {
