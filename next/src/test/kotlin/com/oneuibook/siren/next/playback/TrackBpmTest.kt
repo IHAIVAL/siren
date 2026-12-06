@@ -113,4 +113,22 @@ class TrackBpmTest {
         assertFalse(TrackBpm.isAllowedUrl("https://evil.example/api.deezer.com/"))
         assertFalse(TrackBpm.isAllowedUrl("http://api.deezer.com/track/1"))
     }
+
+    @Test fun anotherRecordingsTempoForBorrowedLyrics() {
+        var asks = 0
+        val http = LyricsHttp { url, _, _ ->
+            asks++
+            when {
+                url.contains("/search") -> """{"data":[{"id":8,"duration":230,"artist":{"name":"Some Band"}}]}"""
+                url.endsWith("/track/8") -> """{"id":8,"bpm":101}"""
+                else -> null
+            }
+        }
+        val b = TrackBpm(http, { it.run() }, null)
+        assertEquals(101f, b.forVersion("Some Band", "Made Up", 231_000), 0f)
+        val n = asks
+        assertEquals("kept", 101f, b.forVersion("Some Band", "Made Up", 231_400), 0f)
+        assertEquals(n, asks)
+        assertEquals(0f, b.forVersion("", "Made Up", 231_000), 0f)
+    }
 }

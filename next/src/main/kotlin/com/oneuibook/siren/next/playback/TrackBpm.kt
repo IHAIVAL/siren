@@ -71,6 +71,21 @@ class TrackBpm(
         }
     }
 
+    /**
+     * The tempo of another recording of a song (the one a lyric version was timed to; P4's borrowed lyrics): Deezer's
+     * song by [artist] and [title] closest to [durationMs] (within 3 s). 0 when none. Worker thread; kept like the
+     * others (old TrackBpm.forVersion).
+     */
+    fun forVersion(artist: String?, title: String?, durationMs: Long): Float {
+        if (artist.isNullOrBlank() || title.isNullOrBlank() || durationMs <= 0) return 0f
+        val key = "v:" + LyricsText.norm(artist) + "|" + LyricsText.norm(title) + "|" + durationMs / 1000
+        load()
+        known[key]?.let { if (it.bpm > 0f || now() - it.at < MISS_TTL_MS) return maxOf(0f, it.bpm) }
+        val bpm = try { fromDeezer(null, artist, title, durationMs) } catch (_: Throwable) { 0f }
+        put(key, bpm)
+        return bpm
+    }
+
     // ---- Deezer
 
     private fun get(url: String): String? {
