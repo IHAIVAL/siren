@@ -4121,3 +4121,4 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 계획 문서 `docs/PORT_PLAN.md`: 기능마다 옛 위치, 옛 동작과 값, Next에 넣는 자리, 테스트, 위험. 묶음 P1(안내·작은 설정) → P2(음향) → P3(소스) → P4(가사 1) → P5(가사 2) → P6(Spotify 웹 플레이어). 코드는 쓰지 않았음.
 - 코드에서 확인한 것 중 목록과 다른 점: USB 비트퍼펙트는 0.20.0에서 이미 꺼져 있음(`BitPerfect.enabled()` 항상 false), "제목을 아트 아래"는 둘러보기 선반 설정(`shelf_titles_below`), 디스크 묶기는 Next에 로직이 있고 스위치만 없음, 가사 애니메이션 비교는 Next에서 비교할 상대가 없음, 옛 ♡는 앱 목록에 모았다가 보내고 Next ♡는 Spotify에 바로 보냄.
 - 사용자 결정 대기: Q1 알림 상태 읽기(Play Protect), Q2 비트퍼펙트, Q3 좋아요 보내는 방식, Q4 가사 비교 화면. 답은 이 절에 이어 적음.
+- Q1 답(사용자 카드 12-06 22:29 KST): 알림 상태 읽기는 넣지 않음.
