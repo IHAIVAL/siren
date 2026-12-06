@@ -706,12 +706,15 @@ abstract class BehaviourRig {
             at(1f, 0f, 1f)
             val box = lay().lyrics
             val m = waitFor { lay().lyrics }
+            // (the lines come to rest first: the page scrolls the sung line to its place, wherever the song has got to
+            // by now; then taps down the page until one falls on a line)
+            settle(1500)
             f.sent.clear()
-            var y = box.t + lay().lyricsAnchor + 44f
             var hit: String? = null
+            var y = box.t + 16f
             while (hit == null && y < box.b - 16f) { tap(box.l + 60f, y); hit = f.sent.firstOrNull { "/me/player/seek" in it }; y += 22f }
             check("L8", "가사 화면: 가사 줄이 그려지고, 줄을 누르면 그 줄로 이동 (Accompanist)",
-                m >= LINES_SHOW && hit != null && listOf(8000, 12000, 16000).any { hit!!.contains("position_ms=$it") }, "marks=$m hit=$hit box=$box anchor=${lay().lyricsAnchor}")
+                m >= LINES_SHOW && hit != null && listOf(0, 8000, 12000, 16000).any { hit!!.endsWith("position_ms=$it") }, "marks=$m hit=$hit box=$box anchor=${lay().lyricsAnchor}")
             app.store.update { it.copy(playback = it.playback.copy(positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
             at(1f, if (kind().split) 1f else 0f)
         }

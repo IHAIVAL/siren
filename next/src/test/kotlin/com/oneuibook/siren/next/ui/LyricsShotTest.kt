@@ -52,15 +52,26 @@ class LyricsShotTest {
         var tries = 0
         do {
             Frames.work()
+            // (measured and laid out as the device's next frame would: in a test after another the frames alone do
+            // not lay the page out again once its lines are ready, and it stays empty)
+            root(act.window.decorView)?.measureAndLayoutForTest()
+            Frames.run(64)
             bmp.eraseColor(0)
             act.window.decorView.draw(Canvas(bmp))
         } while (bright(bmp, 0, 0, bmp.width, bmp.height, min = 120) == 0 && tries++ < 40)
         // (and once the lines have come to rest: the page scrolls the sung line to its place)
-        repeat(4) { Frames.work() }
+        repeat(4) { Frames.work(); root(act.window.decorView)?.measureAndLayoutForTest() }
+        Frames.run(64)
         bmp.eraseColor(0)
         act.window.decorView.draw(Canvas(bmp))
         File(File("build/outputs/ui-screens").apply { mkdirs() }, "n5_$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return bmp to d
+    }
+
+    private fun root(v: android.view.View): androidx.compose.ui.node.RootForTest? {
+        if (v is androidx.compose.ui.node.RootForTest) return v
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
+        return null
     }
 
     private fun bright(b: Bitmap, x0: Int, y0: Int, x1: Int, y1: Int, min: Int = 235): Int {
@@ -72,10 +83,7 @@ class LyricsShotTest {
         return n
     }
 
-    /**
-     * The page, then the preview, in one test: the library keeps what it prepared off the main thread for the process,
-     * and Robolectric starts every test method with a new main thread, on which a second method's page stays empty.
-     */
+    /** The page, then the preview. */
     @Test
     fun pageAndPreview() {
         val lines = LyricsTimeline.shown(song, sing = true, preview = false)
