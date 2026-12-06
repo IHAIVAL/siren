@@ -41,6 +41,11 @@ interface BrowseActions {
     fun updateKnown(): Boolean = false
     /** Sign-in for a source other than Spotify (N11, N12). */
     fun signIn(source: Source) {}
+    /** Apple Music songs from [index], or the whole [collection] (PORT_PLAN P6, old AppleMusic.play). */
+    fun playApple(tracks: List<com.oneuibook.siren.next.state.Track>, index: Int, collection: com.oneuibook.siren.next.apple.ApplePlayback.Collection?,
+                  context: com.oneuibook.siren.next.state.PlayContext) {}
+    /** Apple Music's page is wanted (its pages are shown): it starts, if it hasn't (old `if (AppleMusic.web == null) start`). */
+    fun startApple() {}
     /** Spotify was signed out in Settings: the shell lets go of what was playing. */
     fun loggedOut() {}
     /** Settings > Lyrics changed ([com.oneuibook.siren.next.settings.LyricsPrefs]); [clearCache]: drop the kept lyrics too. */

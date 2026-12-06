@@ -14,4 +14,16 @@
     <string name="artist_world_rank">#%1$d in the world</string>
     <string name="artist_cities">Where people listen</string>
     <string name="artist_city_listeners">%1$s listeners</string>
+    <!-- Apple Music through its web player (0.20.0 AppleMusic, ApplePages) -->
+    <string name="apple_signout">Sign out of Apple Music</string>
+    <string name="apple_signin_prompt">Sign in with your Apple ID to play your Apple Music library. Siren uses Apple\'s own web player.</string>
+    <string name="apple_note">Unofficial: Apple Music plays through music.apple.com inside Siren. It can stop working if Apple changes its web player. A subscription is needed for full songs.</string>
+    <string name="apple_loading">Opening Apple Music…</string>
+    <string name="apple_load_failed">Apple Music\'s web player didn\'t load. Tap to open it and check.</string>
+    <string name="apple_play_failed">Apple Music couldn\'t play this</string>
+    <string name="apple_signin_needed">Sign in to Apple Music first</string>
+    <string name="apple_recent_added">Recently added</string>
+    <string name="apple_recent_played">Recently played</string>
+    <string name="apple_for_you">For you</string>
+    <string name="apple_restoring">Signing back in to Apple Music…</string>
 </resources>
