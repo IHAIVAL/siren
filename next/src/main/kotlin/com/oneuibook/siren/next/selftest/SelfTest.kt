@@ -151,6 +151,8 @@ object SelfTest {
         playback(app)
         phase = "spotify"; notifyUi()
         spotify(app)
+        phase = "apple"; notifyUi()
+        apple(a)
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
         providers(app, now)
@@ -508,6 +510,44 @@ object SelfTest {
     }
 
     // ------------------------------------------------------------------ lyrics
+
+    // ------------------------------------------------------------------ Apple Music (old SelfTest.apple, PORT_PLAN P6)
+
+    private fun apple(a: Activity) {
+        val it = add("apple", "web player, sign-in kept")
+        val am = com.oneuibook.siren.next.apple.AppleMusic
+        val p = prefs(a)
+        if (!am.used(p)) { it.done("SKIP", "Apple Music was never used on this phone"); return }
+        val t0 = SystemClock.elapsedRealtime()
+        if (am.web == null) onMain { am.start(a, p) }
+        var waited = 0L
+        while (waited < 45_000 && !am.status.value.kit && am.status.value.problem == null) { Thread.sleep(500); waited += 500 }
+        var w2 = 0L
+        while (w2 < 15_000 && am.status.value.restoring) { Thread.sleep(500); w2 += 500 }
+        val ms = SystemClock.elapsedRealtime() - t0
+        val st = am.status.value
+        val signedBefore = p.getBoolean("apple_signed_in", false)
+        val cookies = try { android.webkit.CookieManager.getInstance().getCookie("https://music.apple.com") } catch (e: Throwable) { null }
+        val names = cookies?.split(';')?.map { c -> c.substringBefore('=').trim() }?.filter { n -> n.isNotEmpty() } ?: emptyList()
+        val sb = StringBuilder()
+        sb.append("MusicKit ready: ").append(st.kit).append(", problem: ").append(st.problem).append('\n')
+        sb.append("signed in now: ").append(st.auth).append(", signed in before: ").append(signedBefore).append(", restoring: ").append(st.restoring).append('\n')
+        sb.append("cookies (names only): ").append(names.joinToString(", ").ifEmpty { "none" }).append('\n')
+        sb.append("media-user-token cookie: ").append(names.contains("media-user-token")).append('\n')
+        sb.append("Widevine: ").append(widevine())
+        when {
+            !st.kit -> it.done("FAIL", "page did not come up (" + (st.problem ?: "timeout") + ")", sb.toString(), ms)
+            signedBefore && !st.auth -> it.done("FAIL", "signed in before, but not now (sign-in not kept)", sb.toString(), ms)
+            !st.auth -> it.done("WARN", "page up, not signed in", sb.toString(), ms)
+            else -> it.done("PASS", "page up and signed in", sb.toString(), ms)
+        }
+    }
+
+    private fun widevine(): String = try {
+        val uuid = java.util.UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L)
+        if (!android.media.MediaDrm.isCryptoSchemeSupported(uuid)) "not supported"
+        else android.media.MediaDrm(uuid).let { d -> try { "security level " + d.getPropertyString("securityLevel") } finally { d.close() } }
+    } catch (e: Throwable) { "? (" + e.javaClass.simpleName + ")" }
 
     private fun lyricsNow(app: SirenApp, now: Track?) {
         val it = add("lyrics", "now playing: what was found")
