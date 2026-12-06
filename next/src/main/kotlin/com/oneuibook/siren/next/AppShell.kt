@@ -74,8 +74,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val liked by m.liked.ids.collectAsState()
     // the one menu host (old GlassMenu): popovers and sheets over everything, closed first by Back
     val menus = remember { MenuHost() }
-    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null }
-    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.sharing = null; m.menu.unlike = null; m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null }
+    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null || app.editing != null || app.sharing != null }
+    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.sharing = null; m.menu.unlike = null; m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null; app.editing = null; app.sharing = null }
     // the app tour on the first launch, once (old MainActivity: TourPage.shouldAutoShow)
     LaunchedEffect(Unit) { if (com.oneuibook.siren.next.settings.Tour.shouldAutoShow(m.prefs)) m.open(com.oneuibook.siren.next.browse.Route.Settings("tour")) }
     var split by remember { mutableStateOf(false) }
@@ -234,6 +234,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             // "가사 직접 연결" from the Aa menu (b32 item 8)
             app.linking?.let { com.oneuibook.siren.next.browse.LyricsLinkSheet(app, it) }
             app.lyricsInfo?.let { com.oneuibook.siren.next.browse.LyricsInfoSheet(app, it) }
+            app.editing?.let { com.oneuibook.siren.next.browse.LyricsEditSheet(app, it) }
+            app.sharing?.let { com.oneuibook.siren.next.browse.LyricsShareSheet(app, it) }
             MenuLayer(menus, dark)
         }
     }

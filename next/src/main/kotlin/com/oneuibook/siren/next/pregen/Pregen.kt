@@ -1,0 +1,526 @@
+package com.oneuibook.siren.next.pregen
+
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
+import android.content.Context
+import android.net.ConnectivityManager
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.lyrics.Lyrics
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.lyrics.LyricsText
+import com.oneuibook.siren.next.lyrics.VideoOcr
+import com.oneuibook.siren.next.spotify.SpotifyMapping
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Liked songs made ready ahead (old Pregen, user 2026-12-02 "가사랑 미러를 좋아요 표기한 노래들은 미리 생성하게 하는 기능
+ * 놓자"): for every song in Spotify's Liked Songs, in the background, the lyrics are looked up as when the song plays
+ * (sources, translation, pronunciation; its lyric video asked for as then) and its mirror sheet is made, into the places
+ * the player reads, so a liked song shows them at once.
+ *
+ * Runs as a [JobScheduler] job (no library) on an unmetered network, with the battery not low and, unless turned off,
+ * while charging; or at once from Settings ("지금 실행"). [WORKERS] songs at a time, in the order they were liked (newest
+ * first), remembering what is done in `files/pregen/state.json`, so a stopped run carries on where it was.
+ *
+ * Next differs from 0.20.0: one mirror sheet a song whatever the window (no player sizes to note first), and no extended
+ * covers (left out, 12-05).
+ */
+object Pregen {
+    const val PREF_ON = "pregen_liked"
+    const val PREF_CHARGING = "pregen_charging"
+    private const val PREF_LAST = "pregen_last"
+    const val JOB_PERIODIC = 0x5173
+    const val JOB_SOON = 0x5174
+    /** At most this many liked songs (newest first). */
+    const val MAX_SONGS = 3000
+    /** Mirrors made ahead are kept up to this many bytes; past it the rest of the songs get none made ahead. */
+    const val MIRROR_BUDGET = 400L * 1024 * 1024
+    /** A song whose lyrics were not found is looked up again after this long. */
+    const val NONE_RETRY_MS = 7L * 24 * 3600 * 1000
+    /** Songs worked on at once (user 2026-12-03, "개느리던데"). */
+    const val WORKERS = 4
+    /** Songs building mirrors at once (each holds a few large bitmaps). */
+    private const val MIRROR_SLOTS = 2
+
+    // ---- what Settings shows ----
+
+    @Volatile var running = false
+        private set
+    /** Liked songs in the last run, and how many are fully done / have lyrics / mirrors. */
+    @Volatile var total = 0
+        private set
+    @Volatile var ready = 0
+        private set
+    @Volatile var withLyrics = 0
+        private set
+    @Volatile var withMirrors = 0
+        private set
+    /** Songs whose lyric video is still to be read. */
+    @Volatile var videoLeft = 0
+        private set
+    /** Songs gone through in this run, and the one now (user 2026-12-02, "가사 일괄생성 진도는?"). */
+    @Volatile var position = 0
+        private set
+    @Volatile var current: String? = null
+        private set
+    /** Liked songs without synced lyrics, and without a translation of their own (none, or an engine's only). */
+    @Volatile var missingSync = 0
+        private set
+    @Volatile var missingTrans = 0
+        private set
+    /** Why the last run stopped short (null: it did not): [STOP_LOGIN], [STOP_NETWORK], [STOP_LIST]. */
+    @Volatile var stopped: String? = null
+        private set
+    const val STOP_LOGIN = "login"
+    const val STOP_NETWORK = "network"
+    const val STOP_LIST = "list"
+
+    fun percent(): Int = if (total <= 0) 0 else minOf(100, ready * 100 / total)
+
+    @Volatile private var cancel = false
+    @Volatile private var clearAfterRun = false
+
+    private fun prefs(c: Context) = c.getSharedPreferences("siren", Context.MODE_PRIVATE)
+    fun enabled(c: Context): Boolean = prefs(c).getBoolean(PREF_ON, true)
+    fun chargingOnly(c: Context): Boolean = prefs(c).getBoolean(PREF_CHARGING, true)
+    fun lastRun(c: Context): Long = prefs(c).getLong(PREF_LAST, 0L)
+
+    // ---- what is done, per song ----
+
+    /**
+     * One liked song's state: when its lyrics were looked up (0: not yet) and whether found, its lyric video still to read,
+     * whether its mirror was made ahead (and from which cover), what its lyrics lack, its name, artist and length.
+     */
+    class Song(
+        var lyricsAt: Long = 0L, var found: Boolean = false, var video: Boolean = false,
+        var mirror: Boolean = false, var art: String = "",
+        /** What its lyrics lack ([GAP_LYRICS], [GAP_SYNC], [GAP_TRANS], [GAP_ENGINE]; -1 not known yet). */
+        var gap: Int = -1,
+        var name: String = "", var artist: String = "", var durationMs: Long = 0L,
+    ) {
+        fun toJson(): JSONObject = JSONObject().put("l", lyricsAt).put("lf", found).put("o", video).put("mi", mirror).put("a", art)
+            .put("g", gap).put("tn", name).put("ta", artist).put("td", durationMs)
+
+        companion object {
+            fun of(o: JSONObject) = Song(o.optLong("l"), o.optBoolean("lf"), o.optBoolean("o"), o.optBoolean("mi"), o.optString("a"),
+                o.optInt("g", -1), o.optString("tn"), o.optString("ta"), o.optLong("td"))
+        }
+    }
+
+    // (user 2026-12-02, "싱크가사 못찾은놈, 정확한 번역 매치 못찾은 애들 모아서 알려줘")
+    const val GAP_LYRICS = 1
+    const val GAP_SYNC = 2
+    /** No Korean translation at all. */
+    const val GAP_TRANS = 4
+    /** Only an engine's translation (no site's, video's or the provider's own). */
+    const val GAP_ENGINE = 8
+
+    /** What [r] (a song's lyrics as kept; null: none) lacks, for a Korean listener when [wantKo]. Pure. */
+    fun gapOf(r: Lyrics?, wantKo: Boolean): Int {
+        if (r == null || r.lines.isEmpty()) return GAP_LYRICS or GAP_SYNC
+        var g = 0
+        if (!r.synced) g = g or GAP_SYNC
+        if (wantKo && LyricsText.needsKorean(r)) {
+            if (!r.hasTrans) g = g or GAP_TRANS
+            else if (r.transBy != null) g = g or GAP_ENGINE
+        }
+        return g
+    }
+
+    /** A liked song whose lyrics lack something. */
+    class Gap(val id: String, val name: String, val artist: String, val durationMs: Long, val gap: Int) {
+        fun track() = Track(TrackId(id), name, artist, durationMs = durationMs)
+    }
+
+    /** The liked songs (as of the last run) whose lyrics lack something, in liked order. */
+    fun gaps(dir: File): List<Gap> = readState(dir).entries
+        .filter { it.value.lyricsAt > 0 && it.value.gap > 0 && it.value.name.isNotEmpty() }
+        .map { Gap(it.key, it.value.name, it.value.artist, it.value.durationMs, it.value.gap) }
+
+    fun readState(dir: File): LinkedHashMap<String, Song> {
+        val out = LinkedHashMap<String, Song>()
+        runCatching {
+            val f = File(dir, "state.json")
+            if (!f.isFile) return out
+            val o = JSONObject(f.readText())
+            for (k in o.keys()) out[k] = Song.of(o.getJSONObject(k))
+        }
+        return out
+    }
+
+    fun writeState(dir: File, st: Map<String, Song>) {
+        val o = JSONObject()
+        for ((k, v) in st) o.put(k, v.toJson())
+        runCatching {
+            dir.mkdirs()
+            val f = File(dir, "state.json")
+            val tmp = File(f.path + ".tmp")
+            tmp.writeText(o.toString()); tmp.renameTo(f)
+        }
+    }
+
+    /** True when nothing is left to do for [s] ([mirrorsWanted]: within the disk budget). */
+    fun isReady(s: Song, mirrorsWanted: Boolean): Boolean = s.lyricsAt > 0 && !s.video && (!mirrorsWanted || s.mirror)
+
+    // ---- the run, on what the app gives it ----
+
+    /** What a run needs from the app (the app's own pieces in [AppEnv]; tests give their own). */
+    interface Env {
+        val dir: File
+        fun loggedIn(): Boolean
+        /** On a network at all ([byHand]) or on one without a data plan. */
+        fun network(byHand: Boolean): Boolean
+        /** A page of the liked songs (Spotify's /me/tracks, newest first); null when it could not be read. */
+        fun likedPage(offset: Int): JSONObject?
+        /** The song's lyrics looked up as when it plays; null when the lookup failed. */
+        fun lyrics(t: Track): LyricsFor?
+        /** The song's lyrics as kept now (a video, a page or a pick may have filled them in since). */
+        fun kept(id: String): Lyrics?
+        fun wantKo(): Boolean
+        fun videoOn(): Boolean
+        fun videoPending(id: String): Boolean
+        fun videoSettled(id: String): Boolean
+        fun videoRequest(t: Track)
+        fun videoPendingCount(): Int
+        /** The song's mirror sheet made ahead; true when it has one now. */
+        fun mirror(url: String): Boolean
+        fun mirrorBytes(): Long
+        fun dropMirror(url: String)
+        fun progress(pos: Int, total: Int, ready: Int, song: String?) {}
+        fun finished(sum: IntArray?) {}
+        fun sleep(ms: Long) = Thread.sleep(ms)
+        fun now(): Long = System.currentTimeMillis()
+    }
+
+    /** The liked songs, newest first; null when Spotify could not be read. */
+    private fun liked(env: Env): List<Track>? {
+        val out = ArrayList<Track>()
+        val seen = HashSet<String>()
+        var offset = 0
+        while (out.size < MAX_SONGS && !cancel) {
+            val o = env.likedPage(offset) ?: return if (offset == 0) null else out
+            val items = o.optJSONArray("items") ?: break
+            for (i in 0 until items.length()) {
+                val tj = items.optJSONObject(i)?.optJSONObject("track") ?: continue
+                if (tj.optBoolean("is_local")) continue
+                val t = SpotifyMapping.track(tj) ?: continue
+                if (seen.add(t.id.value)) out += t
+            }
+            if (items.length() < 50 || o.isNull("next")) break
+            offset += 50
+        }
+        return out
+    }
+
+    /** A run (its own thread): every liked song made ready; true when it got through all of them. */
+    fun run(env: Env, byHand: Boolean): Boolean {
+        stopped = null
+        if (!env.loggedIn()) { stopped = STOP_LOGIN; return true }
+        if (!env.network(byHand)) { stopped = STOP_NETWORK; return false }
+        val songs = liked(env) ?: run { stopped = STOP_LIST; return false }
+        val st = readState(env.dir)
+        // songs no longer liked: their state and the mirrors made for them go
+        val ids = songs.mapTo(HashSet()) { it.id.value }
+        val gone = st.keys.filter { it !in ids }
+        for (k in gone) {
+            st[k]?.art?.takeIf { it.isNotEmpty() && st[k]!!.mirror }?.let { env.dropMirror(it) }
+            st.remove(k)
+        }
+        total = songs.size
+        val videoOn = env.videoOn()
+        val wantKo = env.wantKo()
+        val lock = Any()
+        // (the songs gone are written away even when nothing else changes)
+        var dirty = if (gone.isEmpty()) 0 else 5
+        fun count() {
+            var ms = 0; var mt = 0; var r = 0; var l = 0; var m = 0; var v = 0
+            val budget = env.mirrorBytes() < MIRROR_BUDGET
+            for (t in songs) {
+                val s = st[t.id.value] ?: continue
+                if (s.gap > 0) {
+                    if ((s.gap and GAP_SYNC) != 0) ms++
+                    if ((s.gap and (GAP_TRANS or GAP_ENGINE)) != 0) mt++
+                }
+                if (s.found) l++
+                if (s.mirror) m++
+                if (s.video) v++
+                if (isReady(s, t.artUrl != null && (budget || s.mirror))) r++
+            }
+            missingSync = ms; missingTrans = mt; ready = r; withLyrics = l; withMirrors = m; videoLeft = v
+        }
+        count()
+        position = 0
+        val done = AtomicInteger(0)
+        val stop = AtomicBoolean(false)
+        val asked = HashSet<String>()
+        val slots = Semaphore(MIRROR_SLOTS)
+        var lastCount = 0L
+        val pool = Executors.newFixedThreadPool(WORKERS) { r ->
+            Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "siren-pregen-w").apply { isDaemon = true }
+        }
+        try {
+            val jobs = songs.map { t ->
+                pool.submit {
+                    if (cancel || stop.get()) return@submit
+                    if (!env.network(byHand)) { stopped = STOP_NETWORK; stop.set(true); return@submit }
+                    val name = t.title + if (t.artist.isEmpty()) "" else " · " + t.artist
+                    current = name
+                    val id = t.id.value
+                    var d = 0
+                    val s = synchronized(lock) { st.getOrPut(id) { Song() } }
+                    if (s.name != t.title || s.artist != t.artist) { s.name = t.title; s.artist = t.artist; s.durationMs = t.durationMs; d++ }
+                    // lyrics: once, and again a week later when none were found
+                    val now = env.now()
+                    if (s.lyricsAt == 0L || (!s.found && now - s.lyricsAt > NONE_RETRY_MS)) {
+                        val got = env.lyrics(t)
+                        // (nothing found while the network went: not a "none", asked again on the next run)
+                        if (got != null && (got is LyricsFor.Found || env.network(byHand))) {
+                            s.lyricsAt = now; s.found = got is LyricsFor.Found
+                            s.video = videoOn && env.videoPending(id)
+                            s.gap = gapOf((got as? LyricsFor.Found)?.lyrics, wantKo)
+                            d++
+                        }
+                    } else {
+                        if (s.video) {
+                            // the lyric video still to read (asked again once a run, e.g. when the app was not open to watch it)
+                            if (!videoOn || env.videoSettled(id)) { s.video = false; d++ }
+                            else if (!env.videoPending(id) && synchronized(asked) { asked.add(id) }) env.videoRequest(t)
+                        }
+                        if (s.lyricsAt > 0 && s.gap != 0) {
+                            val g = if (!s.found) GAP_LYRICS or GAP_SYNC else env.kept(id)?.let { gapOf(it, wantKo) } ?: s.gap
+                            if (g != s.gap) { s.gap = g; d++ }
+                        }
+                    }
+                    // the mirror sheet, from the cover the player will show (a new cover: made again)
+                    val url = t.artUrl
+                    if (url != null && !cancel && (!s.mirror || s.art != url) && env.mirrorBytes() < MIRROR_BUDGET) {
+                        slots.acquireUninterruptibly()
+                        val ok = try { runCatching { env.mirror(url) }.getOrDefault(false) } finally { slots.release() }
+                        if (ok) { if (s.mirror && s.art != url) env.dropMirror(s.art); s.mirror = true; s.art = url; d++ }
+                    }
+                    synchronized(lock) {
+                        dirty += d
+                        if (dirty >= 5) { writeState(env.dir, st); dirty = 0 }
+                        position = done.incrementAndGet()
+                        // (the tally walks every song: at most a few times a second, not after each one)
+                        val tn = System.nanoTime() / 1_000_000
+                        if (tn - lastCount > 400L || position == songs.size) { lastCount = tn; count() }
+                        env.progress(position, songs.size, ready, name)
+                    }
+                }
+            }
+            for (j in jobs) runCatching { j.get() }
+        } finally { pool.shutdownNow() }
+        var complete = !(cancel || stop.get())
+        synchronized(lock) { if (dirty > 0) writeState(env.dir, st); count() }
+        current = null
+        try {
+            // the lyric videos asked for meanwhile: waited for (as long as the run may go on)
+            while (!cancel && env.videoPendingCount() > 0) {
+                try { env.sleep(5000) } catch (_: InterruptedException) { break }
+                var changed = false
+                for (t in songs) {
+                    val s = st[t.id.value] ?: continue
+                    if (s.video && !env.videoPending(t.id.value) && env.videoSettled(t.id.value)) { s.video = false; changed = true }
+                }
+                if (changed) { writeState(env.dir, st); count() }
+                env.progress(position, songs.size, ready, null)
+            }
+        } finally { env.finished(if (position > 0) intArrayOf(ready, total, missingSync, missingTrans) else null) }
+        if (cancel) complete = false
+        return complete
+    }
+
+    // ---- the app's side ----
+
+    fun dir(c: Context) = File(c.filesDir, "pregen")
+
+    /** Settings: the toggles changed (or the app started): the background job is set up, or taken away. */
+    fun schedule(c: Context) {
+        val ctx = c.applicationContext
+        val js = ctx.getSystemService(JobScheduler::class.java) ?: return
+        if (!enabled(ctx)) { js.cancel(JOB_PERIODIC); js.cancel(JOB_SOON); stop(); return }
+        val charging = chargingOnly(ctx)
+        val have = runCatching { js.getPendingJob(JOB_PERIODIC) }.getOrNull()
+        // (scheduled again only when it changed: scheduling resets the period)
+        if (have == null || have.isRequireCharging != charging) {
+            js.schedule(builder(ctx, JOB_PERIODIC, charging).setPeriodic(6 * 3600_000L, 3600_000L).build())
+            // the first run as soon as the conditions are met
+            js.schedule(builder(ctx, JOB_SOON, charging).build())
+        }
+    }
+
+    /** Settings: "충전 중일 때만" changed: the job is taken away and set up again with it. */
+    fun reschedule(c: Context) {
+        c.applicationContext.getSystemService(JobScheduler::class.java)?.cancel(JOB_PERIODIC)
+        schedule(c)
+    }
+
+    private fun builder(ctx: Context, id: Int, charging: Boolean): JobInfo.Builder =
+        JobInfo.Builder(id, ComponentName(ctx, PregenJob::class.java))
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
+            .setRequiresBatteryNotLow(true)
+            .setRequiresCharging(charging)
+
+    /**
+     * Starts a run on its own thread unless one is going; [done] gets whether it got through every song. [byHand]: asked
+     * in Settings, so it also runs on mobile data. False when a run was going already.
+     */
+    fun start(c: Context, byHand: Boolean, done: ((Boolean) -> Unit)?): Boolean {
+        val ctx = c.applicationContext
+        val app = ctx as? SirenApp ?: return false
+        synchronized(this) {
+            if (running) return false
+            running = true
+            cancel = false
+        }
+        Thread({
+            var complete = false
+            try { complete = run(AppEnv(app), byHand) } catch (_: Throwable) { complete = false }
+            finally {
+                // (a clear asked while this run was going: done now, after its last write of the state)
+                if (clearAfterRun) { clearAfterRun = false; clearNow(app) }
+                running = false
+                prefs(ctx).edit().putLong(PREF_LAST, System.currentTimeMillis()).apply()
+            }
+            done?.invoke(complete)
+        }, "siren-pregen").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
+        return true
+    }
+
+    /** Stops a run after the songs it is on. */
+    fun stop() { cancel = true }
+
+    /** Bytes of the mirrors made ahead. */
+    fun mirrorBytes(c: Context): Long = (c.applicationContext as? SirenApp)?.art?.aheadBytes() ?: 0L
+
+    /**
+     * Settings: deletes the mirrors made ahead (made again on the next run unless turned off). User 2026-12-03 ("미리만든
+     * 미러 지우기 동작 안하는듯?"): the files go at once and a run going is stopped, its state cleared once it has
+     * stopped (else its last write would bring the mirrors' marks back).
+     */
+    fun clearMirrors(c: Context) {
+        val app = c.applicationContext as? SirenApp ?: return
+        if (running) { clearAfterRun = true; stop() }
+        clearNow(app)
+    }
+
+    private fun clearNow(app: SirenApp) {
+        app.art.clearAhead()
+        val d = dir(app)
+        val st = readState(d)
+        for (s in st.values) { s.mirror = false; s.art = "" }
+        writeState(d, st)
+        withMirrors = 0
+    }
+
+    private class AppEnv(private val app: SirenApp) : Env {
+        private val bar = Bar(app)
+        private val korean = java.util.Locale.getDefault().language == "ko"
+        override val dir: File = dir(app)
+        override fun loggedIn() = app.auth.loggedIn
+        override fun network(byHand: Boolean): Boolean {
+            val cm = app.getSystemService(ConnectivityManager::class.java) ?: return false
+            return cm.activeNetwork != null && (byHand || !cm.isActiveNetworkMetered)
+        }
+        override fun likedPage(offset: Int): JSONObject? = runCatching { app.browse.spotify.get("/me/tracks?limit=50&offset=$offset") }.getOrNull()
+        override fun lyrics(t: Track) = app.lyrics.ahead(t)
+        override fun kept(id: String) = app.lyrics.kept(TrackId(id))
+        override fun wantKo() = korean && app.browse.lyrics.koTrans()
+        override fun videoOn() = VideoOcr.enabled(app)
+        override fun videoPending(id: String) = VideoOcr.pending(id)
+        override fun videoSettled(id: String) = VideoOcr.settled(app, id)
+        override fun videoRequest(t: Track) = VideoOcr.request(app, t)
+        override fun videoPendingCount() = VideoOcr.pendingCount()
+        override fun mirror(url: String) = app.art.ahead(url)
+        override fun mirrorBytes() = app.art.aheadBytes()
+        override fun dropMirror(url: String) = app.art.dropAhead(url)
+        override fun progress(pos: Int, total: Int, ready: Int, song: String?) = bar.show(pos, total, ready, song)
+        override fun finished(sum: IntArray?) = bar.done(sum)
+    }
+
+    /**
+     * A quiet notification with the run's progress while it goes (user 2026-12-02): songs gone through of the liked
+     * songs, and how many are ready. Only when the app may post notifications; at the end a summary stays.
+     */
+    private class Bar(c: Context) {
+        private val ctx = c.applicationContext
+        private val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+        private var last = -1L
+        private var made = false
+
+        private fun channel() {
+            if (made || nm == null) return
+            nm.createNotificationChannel(android.app.NotificationChannel(CH, ctx.getString(R.string.pregen_group), android.app.NotificationManager.IMPORTANCE_LOW))
+            made = true
+        }
+
+        private fun open() = android.app.PendingIntent.getActivity(ctx, 0,
+            android.content.Intent(ctx, com.oneuibook.siren.next.MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            android.app.PendingIntent.FLAG_IMMUTABLE)
+
+        fun show(pos: Int, total: Int, ready: Int, song: String?) {
+            if (nm == null || !nm.areNotificationsEnabled()) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - last < 1500) return
+            last = now
+            runCatching {
+                channel()
+                val pct = if (total <= 0) 0 else minOf(100, ready * 100 / total)
+                val text = ctx.getString(R.string.pregen_progress, ready, total, pct) + if (song.isNullOrEmpty()) "" else "\n" + song
+                nm.notify(NOTIFY_ID, android.app.Notification.Builder(ctx, CH)
+                    .setSmallIcon(R.drawable.ic_stat_siren)
+                    .setContentTitle(ctx.getString(R.string.pregen_notify_title, minOf(pos + 1, total), total))
+                    .setContentText(text)
+                    .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+                    .setProgress(maxOf(1, total), minOf(pos, total), total <= 0)
+                    .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open())
+                    .build())
+            }   // (no permission on Android 13+: Settings shows the progress)
+        }
+
+        fun done(sum: IntArray?) {
+            runCatching {
+                nm?.cancel(NOTIFY_ID)
+                if (sum == null || nm == null || !nm.areNotificationsEnabled()) return
+                channel()
+                val text = ctx.getString(R.string.pregen_done_text, sum[0], sum[1], sum[2], sum[3])
+                nm.notify(NOTIFY_ID, android.app.Notification.Builder(ctx, CH)
+                    .setSmallIcon(R.drawable.ic_stat_siren)
+                    .setContentTitle(ctx.getString(R.string.pregen_done_title))
+                    .setContentText(text)
+                    .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+                    .setAutoCancel(true).setContentIntent(open())
+                    .build())
+            }
+        }
+    }
+
+    private const val CH = "pregen"
+    private const val NOTIFY_ID = 4107
+}
+
+/** The background job that runs [Pregen] (on Wi-Fi, battery not low, while charging unless turned off). */
+class PregenJob : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        if (!Pregen.enabled(this)) return false
+        // (the first run, cut short by the network: tried again; the periodic one comes again by itself)
+        return Pregen.start(this, false) { complete -> jobFinished(params, !complete && params.jobId == Pregen.JOB_SOON) }
+    }
+
+    override fun onStopJob(params: JobParameters): Boolean {
+        Pregen.stop()
+        return true
+    }
+}

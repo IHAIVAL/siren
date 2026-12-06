@@ -152,7 +152,13 @@ fun PlayerScreen(
     motion.panes = panes
     val firstOpen = motion.lyrics.targetValue > 0.5f || motion.sheet.targetValue > 0.5f
     androidx.compose.runtime.LaunchedEffect(panes, firstOpen) { if (!panes || !firstOpen) motion.dropSecond() }
-    val words = (s.track?.let { found[it.id] } as? LyricsFor.Found)?.lyrics?.takeIf { shown.track?.id == s.track?.id }
+    val raw = (s.track?.let { found[it.id] } as? LyricsFor.Found)?.lyrics?.takeIf { shown.track?.id == s.track?.id }
+    // (old Lyrics.forDisplay: another version's synced lyrics timed for this recording, under a note, LyricsBorrow)
+    val marked = app.lyricOffsets.startOf(s.track?.id)
+    val borrowNote = androidx.compose.ui.res.stringResource(R.string.lyr_other_version_timed)
+    val words = remember(raw, marked, s.track?.durationMs, s.bpm) {
+        com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L, marked, borrowNote, s.bpm ?: 0f)
+    }
     val pos = { s.playback.positionAt(android.os.SystemClock.elapsedRealtime()) }
     val label = com.oneuibook.siren.next.outputLabel(app)
     val d = LocalDensity.current
@@ -451,7 +457,7 @@ fun PlayerScreen(
                 Ghost.Part.CHIPS -> Chips(Modifier.at(g.box).graphicsLayer { alpha = g.alpha }, words?.hasPron == true, s.singOn, false, {}, motion, app) {}
             }
             // the lyrics' own clock: the song's position less the user's shift (Aa > 가사 여기서 시작, 지금 시작)
-            val off = s.track?.id?.let { app.lyricOffsets[it] } ?: 0L
+            val off = app.lyricOffsets.shiftOf(s.track?.id)
             val lpos = { pos() - off }
             val version by app.browse.lyrics.version.collectAsState()
             // (old setBig: 26sp lines 22dp apart, or the big look beside the cover / in the unfolded split; diff item 27)
@@ -468,6 +474,16 @@ fun PlayerScreen(
                 val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
                 val korean = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ko"
                 val page = remember(words, s.singOn, korean) { LyricsTimeline.shown(words, s.singOn, preview = false, koreanCredits = korean) }
+                // (old drawSourceLine / drawEndSource: "가사 X · 번역 Y" over the first line and under the last; a tap opens
+                // the source sheet. 0.0.9 feedback, "가사 맨위 맨 아래에 출처 표기 하는거 없음")
+                val ctxL = androidx.compose.ui.platform.LocalContext.current
+                val source = remember(words) {
+                    com.oneuibook.siren.next.lyrics.LyricsInfo.sourceLine(words,
+                        { ctxL.getString(R.string.lyrics_top_lyrics, it) }, { ctxL.getString(R.string.lyrics_top_trans, it) })
+                }
+                val openSource = { s.track?.let { app.lyricsInfo = it }; Unit }
+                val header: (@Composable () -> Unit)? = source?.let { t -> { LyricsSourceLine(t, top = true, onTap = openSource) } }
+                val footer: (@Composable () -> Unit)? = source?.let { t -> { LyricsSourceLine(t, top = false, onTap = openSource) } }
                 // (old lyricsFade: the preview lifts and fades in the first third, the page comes in only once the cover
                 // has mostly gone, rising into its lines; nothing of one shows behind the other)
                 val out = LyricsIn.previewOut(maxOf(lay.lyricsAlpha, motion.progress.lyrics))
@@ -487,7 +503,7 @@ fun PlayerScreen(
                     }.drawWithContent {
                         if (lay.lyricsView == null) drawContent()
                         else clipRect(0f, (clip.t - view.t).dp.toPx(), size.width, (clip.b - view.t).dp.toPx()) { this@drawWithContent.drawContent() }
-                    }, anchor = lay.lyricsAnchor.dp, style = style)
+                    }, anchor = lay.lyricsAnchor.dp, style = style, header = header, footer = footer)
                 }
                 // (old placePaneViews: the lyrics in the second pane, their buttons at its top (old chipBand, 8 + 30 + 2dp),
                 // the lines 26dp in, the sung line 30 % down the pane)
@@ -497,19 +513,25 @@ fun PlayerScreen(
                     val text = LBox(b.l + LyricsLook.BIG_PAD, b.t + Layout.CHIPS_H, b.r - LyricsLook.BIG_PAD, b.b)
                     val style2 = style
                     LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(text).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 },
-                        anchor = (b.h * LyricsLook.BIG_ANCHOR - Layout.CHIPS_H).coerceAtLeast(0f).dp, style = style2)
+                        anchor = (b.h * LyricsLook.BIG_ANCHOR - Layout.CHIPS_H).coerceAtLeast(0f).dp, style = style2, header = header, footer = footer)
                 }
             }
+            // (old startHere: the first sung line to this moment, a little before for the reaction; another version's lyrics
+            // keep that start, this recording's own get the shift that puts their first sung line here)
             val startHere = {
-                val t = s.track; val w = words
-                if (t != null && w != null) w.lines.firstOrNull { !it.credit && it.startMs > 0 }?.let { app.lyricOffsets[t.id] = pos() - it.startMs }
+                val t = s.track; val w = raw
+                val at = maxOf(0L, pos() - com.oneuibook.siren.next.lyrics.LyricsBorrow.REACTION_MS)
+                if (t != null && w != null) {
+                    if (com.oneuibook.siren.next.lyrics.LyricsBorrow.applies(com.oneuibook.siren.next.lyrics.LyricsBorrow.marked(w, t.durationMs))) app.lyricOffsets.setStart(t.id, at)
+                    else w.lines.firstOrNull { !it.credit && it.startMs > 0 }?.let { app.lyricOffsets.setShift(t.id, at - it.startMs) }
+                }
             }
             if (lay.headerAlpha > 0f) Header(Modifier.at(lay.header).ciMark("header").graphicsLayer { alpha = lay.headerAlpha }, s.track?.title.orEmpty(), s.track?.artist.orEmpty(), actions) { motion.toggleLyrics() }
             val chipsA = lay.chipsAlpha * (1f - motion.progress.sheet).coerceIn(0f, 1f)
             if (chipsA > 0.004f) {
                 // "지금 시작" only when the lyrics' recording and the song differ by more than 4.5 s (old rule)
                 val dur = s.track?.durationMs ?: 0L
-                val nowChip = words != null && words.synced && words.srcDurationMs > 0 && dur > 0 && kotlin.math.abs(words.srcDurationMs - dur) > START_NOW_MS && off == 0L
+                val nowChip = words != null && words.synced && words.srcDurationMs > 0 && dur > 0 && kotlin.math.abs(words.srcDurationMs - dur) > START_NOW_MS && off == 0L && marked < 0
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 Chips(Modifier.at(lay.chips).graphicsLayer { alpha = chipsA }, words?.hasPron == true, s.singOn, nowChip, startHere, motion, app) {
                     menus?.pop(aaEntries(ctx, app, s.track?.id, words, startHere, pageSize) { leave(motion, kind) },
@@ -719,22 +741,34 @@ private fun aaEntries(c: android.content.Context, app: SirenApp, id: TrackId?, w
     }
     if (id != null) {
         // (old offset: + = the lyrics earlier; here the lyrics' clock is the song's less the shift, so it goes the other way)
-        val cur = { " (" + String.format(java.util.Locale.US, "%+.2fs", -(app.lyricOffsets[id] ?: 0L) / 1000f) + ")" }
+        val cur = { " (" + String.format(java.util.Locale.US, "%+.2fs", -app.lyricOffsets.shiftOf(id) / 1000f) + ")" }
         for (d in intArrayOf(-1, 1)) {
             val name = c.getString(R.string.lyrics_sync_offset) + if (d < 0) " -0.25s" else " +0.25s"
             e += MenuEntry(name + cur(), com.oneuibook.siren.next.browse.BIcon.CLOCK, stays = true, retitle = { name + cur() }) {
-                val v = (app.lyricOffsets[id] ?: 0L) - d * 250L
-                if (v == 0L) app.lyricOffsets.remove(id) else app.lyricOffsets[id] = v
+                app.lyricOffsets.setShift(id, app.lyricOffsets.shiftOf(id) - d * 250L)
             }
         }
         if (words != null && words.synced && words.lines.any { !it.credit && it.startMs > 0 })
             e += MenuEntry(c.getString(R.string.lyrics_start_here), com.oneuibook.siren.next.browse.BIcon.CLOCK) { startHere() }
-        if (app.lyricOffsets[id] != null)
-            e += MenuEntry(c.getString(R.string.lyrics_offset_reset), com.oneuibook.siren.next.browse.BIcon.CLOCK) { app.lyricOffsets.remove(id) }
+        if (app.lyricOffsets.shift[id] != null)
+            e += MenuEntry(c.getString(R.string.lyrics_offset_reset), com.oneuibook.siren.next.browse.BIcon.CLOCK) { app.lyricOffsets.setShift(id, 0L) }
+        // (old "가사 시작 추정값으로 되돌리기": another version's lyrics back to the guessed start)
+        if (words?.lines?.firstOrNull()?.note == true && app.lyricOffsets.startOf(id) >= 0)
+            e += MenuEntry(c.getString(R.string.lyrics_start_guess), com.oneuibook.siren.next.browse.BIcon.CLOCK) { app.lyricOffsets.clearStart(id) }
     }
     // (old lyricsQuickMenu's "가사 직접 연결": the song's lyrics picked by hand, b32 item 8)
     app.store.value.track?.takeIf { it.id == id }?.let { t ->
+        // (old F1: a card of a few lyric lines, from the line the user picks)
+        if (words != null && words.lines.any { !it.note && it.text.isNotBlank() })
+            e += MenuEntry(c.getString(R.string.lyrics_share), com.oneuibook.siren.next.browse.BIcon.LINK) {
+                // (old: the line sung now, synced lyrics only, on the lyrics' own clock)
+                val at = if (words.synced) words.lineAt(app.store.value.playback.positionAt(android.os.SystemClock.elapsedRealtime()) - app.lyricOffsets.shiftOf(id)) else 0
+                app.sharing = com.oneuibook.siren.next.browse.ShareLines(t, com.oneuibook.siren.next.lyrics.LyricsCard.texts(words), at)
+            }
         e += MenuEntry(c.getString(R.string.lyrics_hook), com.oneuibook.siren.next.browse.BIcon.LINK) { app.linking = t }
+        // (old Prism 9.5 A1A6: write or edit this song's lyrics; saved lyrics win over every online source)
+        val mine = words?.source == c.getString(R.string.lyrics_local_label)
+        e += MenuEntry(c.getString(if (mine) R.string.lyrics_edit_saved_entry else R.string.lyrics_edit), com.oneuibook.siren.next.browse.BIcon.LYRICS) { app.editing = t }
         // (old "가사 출처": where the lyrics and the translation came from; b42 feedback 14)
         if (words != null) e += MenuEntry(c.getString(R.string.lyrics_info), com.oneuibook.siren.next.browse.BIcon.INFO) { app.lyricsInfo = t }
     }

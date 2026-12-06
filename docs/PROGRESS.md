@@ -4322,3 +4322,37 @@ A1~A10은 이번 수정 빌드에, 웹 플레이어 먼저 묻기(P6: 옛 `Spoti
 0.0.10(76882cf7) 위에 병합: P2 `claude/project-thread-z7fvaa` @ a52beaaa, P6 `claude/project-thread-h2kejq` @ 55f47a4a, P3 `claude/project-thread-4eawoi` @ 1c93e7ad. 각 항목과 확인 목록은 위의 "P2", "P6", "P3" 절.
 충돌 정리: `LocalPlayback.onComplete` 순서 = 잠자기 타이머 → 갭리스 넘겨받기 → 공유 플레이리스트(ended) → 반복/다음/자동 재생(0.20.0 LocalMusic.onComplete 순서). `PlayRouter` = 공유 플레이리스트 재생 중이면 ⏭ ⏮ 셔플은 그 대기열, 아니면 기기 음악 → Apple Music → Spotify. Apple Music 재생도 공유 플레이리스트를 끔. `SirenApp`: 기기 음악이 소리를 내면 Spotify와 Apple 둘 다 놓음; 다음 곡 목록은 공유 플레이리스트면 그 목록, 기기 음악·Apple 곡이면 각자.
 로컬: 단위 + 동작 443, 실패는 BehaviourTest G9(⏭ 200ms 타이밍, 411x891 폰) 1개뿐. 같은 코드로 다시 돌리면 통과(벽시계 타이밍, P6 스레드에서도 한 번 보임) → 불안정 테스트로 봄.
+
+### P4 + P5: 가사 도구 (12-07, Opus 스레드 "Port lyrics tools to Next", 브랜치 `claude/project-thread-0l4fh7`)
+
+계획 `docs/PORT_PLAN.md`의 P4, P5. 브랜치는 7higg8(0.0.11 @ d8b2e4eb) 위로 다시 올림. APK는 만들지 않음(합칠 때 한 번에).
+
+| 항목 | 커밋 | 확인 |
+|---|---|---|
+| 원래 글자 제목 찾기 (old LyricsTitle, `files/lyrics_titles.json`, 설정 백업 포함) | 0bbef287, 5ccc51da | LyricsTitleTest (old LyricsGeniusTest 경우) |
+| 다른 버전 가사 싱크 빌려 오기 (old LyricsBorrow: 길이 차이의 절반, 10초까지 = 0.0.9 피드백 2), 느슨한 찾기, 곡마다 싱크 이동·시작 저장 (`lyr_off_`, `lyr_borrow_`) | 0ed616ad | LyricsBorrowTest |
+| 가사 직접 쓰기 (old LyricsEdit) + 가사 공유 카드 (old LyricsCard + ShareProvider) | 4da25727 | LyricsEditTest 8개 |
+| 번역 엔진 (old LyricsTranslate: 끔/기기/DeepL/Google/Papago, 키는 SecureVault, 번역 메모리 `files/lyrics_trans_mem.json`) | 890c0028 | MachineTranslateTest 8개 |
+| yure.me를 첫 출처로, 출처 순서대로 처음 60 % 넘게 번역한 곳 채택 (사용자 12-07, 가중치 없음) | 18cf131b | FillTest 새 3개 |
+| 가사 맨 위·맨 아래 출처 줄 (old drawSourceLine / drawEndSource, 누르면 출처 시트), 들여온 lyrics-ui에 header/footer 자리 | b99f54e0 | LyricsShotTest (pageAndPreview 안) |
+| 나무위키 한 줄 한 행 표를 칸 모양으로 읽기 (CHAINSAW BLOOD: 지금까지 한국어 노래로 읽혀 번역 0줄) | 47cd9286 | NamuAlignTest |
+| 페이지 줄을 싱크 가사에서 찾기: 두 글 전체 정렬(LCS)로, 싱크보다 긴 페이지는 싱크의 60 %를 덮으면 채택 (花占い) | fb5344df | NamuAlignTest 5개 (옛 방식이면 2개 실패) |
+| 좋아요한 곡 미리 준비 (old Pregen: 가사 + 미러, JobScheduler, 진행 알림, 설정 > 저장공간, 못 찾은 곡 목록) | 361f4514 | PregenTest 5개 |
+
+나무위키 확인 자료: QA 스레드가 두 곡 문서의 가사 표를 글자만 가려서 `/mnt/project-files/namu/`에 저장(README에 두 모양 설명). 진짜 글자로는 확인 못 함(클라우드에서 namu.wiki 막힘, CI에서는 봇 확인). CI용 확인 도구는 `NamuLiveProbe`(`SIREN_LIVE=1`일 때만) + `.github/workflows/namu-probe.yml`.
+
+0.20.0과 다른 점:
+- 느슨한 찾기 설정 줄 없음(0.20.0에도 없었음, `lyr_loose` 기본 켬).
+- 출처 정보의 BPM 줄(srcBpm)은 P2 TrackBpm에 맞춰 나중에.
+- "가사 여기서 시작"은 반응 시간 250 ms를 뺌(old 그대로).
+- 크레딧 줄(작사/작곡)은 기계 번역하지 않음. 엔진을 바꾸면 가사 캐시를 비우고 다시 찾음.
+- 출처별 진단 기록은 Next에 없음(0.0.7부터).
+- yure.me 출처와 60 % 규칙, 나무위키 표 읽기, LCS 정렬은 0.20.0에 없던 새 규칙(0.20.0은 엔진이 빈 줄을 채워서 덜 보였음).
+- 미리 준비: 미러가 곡마다 한 장이라 "플레이어 크기 기억"이 없음, 확장 커버 없음(12-05 결정). 미러는 `files/mirrors_liked/`(400 MB), 플레이어가 캐시 옆에서 같이 읽음.
+
+로컬: 단위 488개, 동작 744줄, 실패 0. 실제 APK 확인은 못 함.
+
+[실기] 확인할 것:
+- 花占い, CHAINSAW BLOOD에서 번역이 모든 줄에 붙는지(번역 엔진 끄고).
+- 가사 화면 맨 위·맨 아래 출처 줄, 누르면 출처 시트.
+- 설정 > 저장공간 > 좋아요한 곡 미리 준비 > 지금 실행: 진행 알림, 끝난 뒤 좋아요 곡 재생 때 가사·미러가 바로 나오는지.

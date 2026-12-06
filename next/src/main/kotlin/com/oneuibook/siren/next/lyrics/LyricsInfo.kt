@@ -8,21 +8,53 @@ object LyricsInfo {
     class Info(val lyrics: String, val translation: String?, val linked: String?)
 
     /**
-     * Where the shown translation comes from (old Lyrics.translationSource; Next has no translation engine): the page
-     * that filled it in, else the lyrics' own source, or null for none.
+     * Where the shown translation comes from (old Lyrics.translationSource): the page that filled it in, else the
+     * lyrics' own source, with the engine that filled the rest ("Namuwiki + DeepL"), or null for none.
      */
     fun translationSource(l: Lyrics): String? {
         if (!l.hasTrans) return null
         val s = l.source
-        return when {
+        val web = when {
             s.contains("Namuwiki") -> "Namuwiki"
+            s.startsWith("yure.me") -> "yure.me"
             s.startsWith("YouTube") -> "YouTube"
             s.startsWith("Genius") -> "Genius"
             s.startsWith("Web") -> "Web"
             s.startsWith("Tistory") -> "Tistory"
             s.startsWith("Bugs · ") -> "Bugs"
-            else -> s.ifEmpty { null }
+            else -> null
         }
+        l.transBy?.let { return if (web != null) "$web + $it" else it }
+        return web ?: s.ifEmpty { null }
+    }
+
+    /** A page's site as the source line names it (old LyricsWeb.siteName): its host, a Naver blog with its id. */
+    fun siteName(url: String?): String? {
+        if (url == null) return null
+        val u = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+        val host = (u.host ?: return null).lowercase(java.util.Locale.ROOT).removePrefix("www.").removePrefix("m.")
+        if (host == "blog.naver.com") {
+            val id = (u.rawPath ?: "").trim('/').substringBefore('/')
+            if (id.isNotEmpty()) return "$host/$id"
+        }
+        return host
+    }
+
+    /**
+     * The one quiet line above the first lyric and under the last (old Lyrics.sourceLine, user 12-02 "가사 맨 위에 출처
+     * 표기하게 하자", "가사 끝날때도 출처 표기"): "가사 LRCLIB · 번역 tistory.com"; the translation part left out when there
+     * is none or it is the lyrics' own source. [lyricsLabel] / [transLabel]: "가사 %s" / "번역 %s". Null: no source.
+     */
+    fun sourceLine(l: Lyrics?, lyricsLabel: (String) -> String, transLabel: (String) -> String): String? {
+        if (l == null || l.source.isEmpty()) return null
+        val name = siteName(l.page)
+        var lyr = l.source.split(" · ").last()
+        if (name != null && (lyr == "Web" || lyr == "Tistory")) lyr = name
+        var ts = translationSource(l)
+        if (ts != null && name != null) ts = ts.replaceFirst(Regex("^(?:Web|Tistory)(?= \\+|$)"), Regex.escapeReplacement(name))
+        var line = lyricsLabel(lyr)
+        if (ts != null && ts != lyr && ts != l.source) line += " · " + transLabel(ts)
+        return line
     }
 
     /** [picked]: [LyricsLink.picked], the synced lyrics and the filled lines picked by hand. */

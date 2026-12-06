@@ -10,6 +10,9 @@ data class PageLine(val orig: String, val ko: String?, val pron: String? = null)
 object Pairs {
     private fun norm(s: String) = LyricsText.norm(s)
 
+    /** Diagnostics only (a networked probe on CI): each step of [retime] described, or null (always null in the app). */
+    @Volatile var trace: ((String) -> Unit)? = null
+
     fun hasLetters(s: String) = s.count { it.isLetter() } >= 2
 
     /** A heading in a lyrics article (작사, 번역, 출처 …), not a lyric. */
@@ -72,32 +75,27 @@ object Pairs {
         if (s.isEmpty()) return null
         val covered = BooleanArray(s.length)
         val np = pairs.size
-        val at = IntArray(np) { -1 }; val len = IntArray(np)
-        var cursor = 0; var foundChars = 0; var totalChars = 0; var foundLines = 0
+        val norms = pairs.map { norm(it.orig) }
+        val len = IntArray(np) { norms[it].length }
+        val totalChars = len.sum()
+        // (0.0.9 feedback, 花占い / CHAINSAW BLOOD: "싱크랑 줄바꿈이 다른건데") where each page line is in the synced text:
+        // by one alignment of both texts end to end, so a line written a little differently or split elsewhere is still
+        // found, and a line found too far ahead (a later chorus) no longer leaves the lines before it unfound
+        val (at, endAt) = align(s, norms) ?: greedy(s, norms)
+        var foundChars = 0; var foundLines = 0
         for (j in 0 until np) {
-            val n = norm(pairs[j].orig)
-            len[j] = n.length; totalChars += n.length
-            if (n.length < 2) continue
-            val window = minOf(s.length, cursor + n.length * 3 + 60)
-            var p = s.indexOf(n, cursor)
-            // far ahead (the synced lyrics repeat a part the page leaves out) only for a line long enough to be sure
-            if (p > window && n.length < 6) p = -1
-            if (p < 0) {
-                // a small difference in writing: the start of the line, then its end
-                val k = minOf(6, n.length)
-                val q = s.indexOf(n.substring(0, k), cursor)
-                p = if (q in 0..window) q else {
-                    val e = s.indexOf(n.substring(n.length - k), cursor)
-                    if (e >= 0 && e <= window + n.length) maxOf(cursor, e - (n.length - k)) else -1
-                }
-            }
-            if (p < 0) continue
-            at[j] = p
-            val end = minOf(s.length, p + n.length)
-            for (c in p until end) covered[c] = true
-            cursor = end; foundChars += n.length; foundLines++
+            trace?.invoke("page $j len=${len[j]} at=${at[j]} end=${endAt[j]}")
+            if (at[j] < 0) continue
+            for (c in at[j] until endAt[j]) covered[c] = true
+            foundChars += len[j]; foundLines++
         }
-        if (foundLines < 3 || foundChars * 2 < totalChars) return null
+        trace?.invoke("retime: synced chars=${s.length} lines=$ns, page lines=$np found=$foundLines chars $foundChars/$totalChars")
+        // (a page with more than the synced lyrics, a full version over a short one: most of the synced text found is
+        // enough, and the page's lines not found are left out, never sung)
+        val syncedCovered = covered.count { it }
+        val pageEnough = foundChars * 2 >= totalChars
+        if (foundLines < 3 || !pageEnough && syncedCovered * 10 < s.length * 6) return null
+        val keep = keepMissing && pageEnough
         val t = LongArray(np) { -1 }
         for (j in 0 until np) {
             if (at[j] < 0) continue
@@ -121,7 +119,7 @@ object Pairs {
         }
         val out = ArrayList<Line>()
         for (q in 0 until np) {
-            if (!keepMissing && at[q] < 0) continue
+            if (!keep && at[q] < 0) continue
             val pr = pairs[q]
             // a page line that is exactly one synced line keeps its word timing and end
             val same = if (at[q] >= 0) (0 until ns).firstOrNull { start[it] == at[q] && start[it + 1] - start[it] == len[q] }?.let { r.lines[it] } else null
@@ -138,6 +136,90 @@ object Pairs {
         out.sortBy { it.startMs }
         for (i in 1 until out.size) if (out[i].startMs <= out[i - 1].startMs) out[i] = out[i].copy(startMs = out[i - 1].startMs + 1)
         return r.copy(lines = out)
+    }
+
+    /** Above this many cells (synced characters × page characters) the old search ([greedy]) is used. */
+    private const val ALIGN_CELLS = 4_000_000
+
+    /**
+     * Each page line's place in the synced text [s] (start, end; -1 when not there): the longest common subsequence of
+     * both texts, then a line is there when most of its characters are matched close together (60 %, its matched part
+     * at most twice as long as the line). Null when the texts are too long for it.
+     */
+    internal fun align(s: String, norms: List<String>): Pair<IntArray, IntArray>? {
+        val np = norms.size
+        val p = norms.joinToString("")
+        val n = s.length; val m = p.length
+        if (n == 0 || m == 0 || n.toLong() * m > ALIGN_CELLS) return null
+        // lengths row by row, the way back as one byte a cell (0 diagonal, 1 up, 2 left)
+        val way = ByteArray((n + 1) * (m + 1))
+        var prev = IntArray(m + 1); var cur = IntArray(m + 1)
+        for (i in 1..n) {
+            val ch = s[i - 1]
+            cur[0] = 0
+            for (j in 1..m) {
+                val c = i * (m + 1) + j
+                if (ch == p[j - 1]) { cur[j] = prev[j - 1] + 1; way[c] = 0 }
+                else if (prev[j] >= cur[j - 1]) { cur[j] = prev[j]; way[c] = 1 }
+                else { cur[j] = cur[j - 1]; way[c] = 2 }
+            }
+            val t = prev; prev = cur; cur = t
+        }
+        val to = IntArray(m) { -1 }
+        var i = n; var j = m
+        while (i > 0 && j > 0) {
+            when (way[i * (m + 1) + j].toInt()) {
+                0 -> { to[j - 1] = i - 1; i--; j-- }
+                1 -> i--
+                else -> j--
+            }
+        }
+        val at = IntArray(np) { -1 }; val end = IntArray(np) { -1 }
+        var o = 0; var last = 0
+        for (k in 0 until np) {
+            val l = norms[k].length
+            if (l >= 2) {
+                var first = -1; var lastHit = -1; var hits = 0; var firstK = 0; var lastK = 0
+                for (x in 0 until l) { val y = to[o + x]; if (y >= 0) { if (first < 0) { first = y; firstK = x }; lastHit = y; lastK = x; hits++ } }
+                if (hits * 10 >= l * 6 && lastHit - first + 1 <= l * 2) {
+                    // the line's unmatched ends (a word written otherwise) taken as the synced characters beside it
+                    at[k] = maxOf(last, first - firstK)
+                    end[k] = minOf(n, maxOf(at[k] + 1, lastHit + 1 + (l - 1 - lastK)))
+                    last = end[k]
+                }
+            }
+            o += l
+        }
+        return at to end
+    }
+
+    /** The old search (old namuRetime): each page line by its text from where the one before ended. */
+    private fun greedy(s: String, norms: List<String>): Pair<IntArray, IntArray> {
+        val np = norms.size
+        val at = IntArray(np) { -1 }; val endAt = IntArray(np) { -1 }
+        var cursor = 0
+        for (j in 0 until np) {
+            val n = norms[j]
+            if (n.length < 2) continue
+            val window = minOf(s.length, cursor + n.length * 3 + 60)
+            var p = s.indexOf(n, cursor)
+            // far ahead (the synced lyrics repeat a part the page leaves out) only for a line long enough to be sure
+            if (p > window && n.length < 6) p = -1
+            if (p < 0) {
+                // a small difference in writing: the start of the line, then its end
+                val k = minOf(6, n.length)
+                val q = s.indexOf(n.substring(0, k), cursor)
+                p = if (q in 0..window) q else {
+                    val e = s.indexOf(n.substring(n.length - k), cursor)
+                    if (e >= 0 && e <= window + n.length) maxOf(cursor, e - (n.length - k)) else -1
+                }
+            }
+            if (p < 0) continue
+            at[j] = p
+            endAt[j] = minOf(s.length, p + n.length)
+            cursor = endAt[j]
+        }
+        return at to endAt
     }
 
     /** The page's translations put on the synced lines they match (a line may be two or three page lines in a row). */

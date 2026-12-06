@@ -85,7 +85,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "account" -> R.string.set_spotify_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; else -> R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -107,6 +107,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "guide" -> SetupGuidePage(m, a)
                     "tour" -> TourPage(m)
                     "feedback" -> FeedbackPage()
+                    "pregen_gaps" -> PregenGapsPage()
                     else -> Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -493,6 +494,8 @@ private fun Storage(m: BrowseModel, a: BrowseActions) {
             Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
         })
     }
+    // (old storage page: the liked songs made ready ahead, P5)
+    PregenGroup(m)
     BackupGroup(m, a)
 }
 

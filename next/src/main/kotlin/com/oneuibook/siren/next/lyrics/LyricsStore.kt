@@ -100,12 +100,28 @@ class LyricsStore(
         return true
     }
 
+    /**
+     * Pregen (its own thread, old Pregen.lyrics): [t]'s lyrics looked up as when it plays, kept on disk for when it does,
+     * without touching what the screens show. What is kept (or linked by hand) is answered at once. Null when the lookup
+     * failed (asked again on the next run). [onFound] is called as for a song that plays (its lyric video is asked for).
+     */
+    fun ahead(t: Track): LyricsFor? {
+        val got = pinned(t.id) ?: read(t.id) ?: runCatching {
+            find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value)
+        }.getOrElse { return null }.let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }.also { write(t.id, it) }
+        if (got is LyricsFor.Found) runCatching { onFound(t, got.lyrics) }
+        return got
+    }
+
+    /** The lyrics kept for [id] on disk (or linked by hand), never looked up; null: none kept. */
+    fun kept(id: TrackId): Lyrics? = ((pinned(id) ?: read(id)) as? LyricsFor.Found)?.lyrics
+
     private fun ask(t: Track) {
         synchronized(asked) { if (!asked.add(t.id)) return }
         if (known.value[t.id] == null) put(t.id, LyricsFor.Looking)
         io.execute {
             val cached = pinned(t.id) ?: read(t.id)
-            val got = cached ?: runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs), t.id.value) }.getOrNull()
+            val got = cached ?: runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value) }.getOrNull()
                 .let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }
                 .also { write(t.id, it) }
             synchronized(asked) { if (t.id !in asked) return@execute }
@@ -151,7 +167,7 @@ class LyricsStore(
 object LyricsJson {
     fun to(l: Lyrics): JSONObject = JSONObject()
         .put("synced", l.synced).put("source", l.source).put("dur", l.srcDurationMs)
-        .apply { l.page?.let { put("page", it) } }
+        .apply { l.page?.let { put("page", it) }; if (l.loose) put("lz", true); if (l.srcBpm > 0f) put("sb", l.srcBpm.toDouble()); l.transBy?.let { put("tb", it) } }
         .put("lines", JSONArray().apply {
             l.lines.forEach { x ->
                 put(JSONObject().put("s", x.startMs).put("e", x.endMs).put("t", x.text).put("x", x.explicitEnd)
@@ -170,6 +186,7 @@ object LyricsJson {
             val w = x.optJSONArray("w")?.let { wa -> (0 until wa.length()).map { j -> val e = wa.getJSONArray(j); Word(e.getLong(0), e.getLong(1), e.getString(2)) } }
             Line(x.getLong("s"), x.getLong("e"), x.getString("t"), w, x.optString("tr").ifEmpty { null }, x.optString("pr").ifEmpty { null }, x.getBoolean("x"))
         }
-        return Lyrics(lines, o.getBoolean("synced"), o.optString("source"), o.optLong("dur"), o.optString("page").ifEmpty { null })
+        return Lyrics(lines, o.getBoolean("synced"), o.optString("source"), o.optLong("dur"), o.optString("page").ifEmpty { null },
+            o.optBoolean("lz", false), o.optDouble("sb", 0.0).toFloat(), o.optString("tb").ifEmpty { null })
     }
 }

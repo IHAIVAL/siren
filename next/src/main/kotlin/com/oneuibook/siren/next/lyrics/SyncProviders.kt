@@ -45,8 +45,11 @@ fun interface LyricsHttp {
     }
 }
 
-/** What a lyrics lookup knows of the track. [title] as the service names it; [clean] without "(feat. …)", "- Live …". */
-data class LyricsQuery(val artist: String, val title: String, val album: String, val durationMs: Long) {
+/**
+ * What a lyrics lookup knows of the track. [title] as the service names it; [clean] without "(feat. …)", "- Live …".
+ * [key]: the song (its id), [alt]: its title in its own script when it is known ([LyricsTitle]).
+ */
+data class LyricsQuery(val artist: String, val title: String, val album: String, val durationMs: Long, val key: String = "", val alt: String? = null) {
     val primary: String get() = LyricsText.primaryArtist(artist)
     val clean: String get() = LyricsText.cleanTitle(title.trim())
 }

@@ -18,8 +18,10 @@ data class Line(
     val pron: String? = null,
     /** The end came with the lyrics (word timing, YRC, a blank marker), not estimated. */
     val explicitEnd: Boolean = endMs > startMs,
+    /** A note of the app's own over the lyrics ("다른 버전 가사 · 시간은 대략", [LyricsBorrow]): shown as a credit line. */
+    val note: Boolean = false,
 ) {
-    val credit: Boolean get() = LyricsText.isCreditLine(text)
+    val credit: Boolean get() = note || LyricsText.isCreditLine(text)
 }
 
 /** A song's lyrics. [srcDurationMs]: the length of the recording these lyrics belong to (0 unknown). */
@@ -30,6 +32,15 @@ data class Lyrics(
     val srcDurationMs: Long = 0,
     /** The web page the lines (or the Korean ones) were read from, if any (0.0.7 feedback 12: the sheet names its site). */
     val page: String? = null,
+    /**
+     * Synced lyrics of another recording of the song (another length: the loose lookup or picked by hand), shown with
+     * borrowed timing ([LyricsBorrow], old Result.loose).
+     */
+    val loose: Boolean = false,
+    /** The lyric version's tempo when it is known (0 unknown), to space its lines on this recording's (old srcBpm). */
+    val srcBpm: Float = 0f,
+    /** The engine that translated the lines without a translation of their own ([MachineTranslate], old transEngine), or null. */
+    val transBy: String? = null,
 ) {
     val wordSynced: Boolean get() = lines.any { !it.words.isNullOrEmpty() }
     val hasPron: Boolean get() = lines.any { !it.pron.isNullOrBlank() }

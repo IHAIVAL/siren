@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clipToBounds
 import com.mocharealm.accompanist.lyrics.ui.internal.effects.lyricsViewportEffects
 import com.mocharealm.accompanist.lyrics.ui.internal.effects.LyricsCaptionTransitions
@@ -101,6 +102,8 @@ fun KaraokeLyricsView(
     scrollAnimationSpec: AnimationSpec<Float> = tween(650, easing = FastOutSlowInEasing),
     autoScrollResumeDelayMillis: Long = 2500,
     scrollChain: LyricsScrollChain? = LyricsScrollChain(),
+    header: (@Composable () -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val currentProvider by rememberUpdatedState(currentPosition)
     val timeProvider = remember { { currentProvider() } }
@@ -251,6 +254,9 @@ fun KaraokeLyricsView(
                 val blur by
                 animateFloatAsState(if (useBlurEffect) distance * blurDelta else 0f, tween(300))
                 Column {
+                    // (Siren) a line drawn above the first lyric item, taking no room: the list's measures,
+                    // focus and follow stay as they are
+                    if (itemIndex == 0 && header != null) OutsideItem(above = true, gap = 14.dp) { header() }
                     if (index == 0 && focus.activeIntro)
                         KaraokeBreathingDots(
                             alignment =
@@ -312,8 +318,25 @@ fun KaraokeLyricsView(
                                     showDebugRectangles = showDebugRectangles,
                                 )
                         }
+                    // (Siren) the same under the last lyric item
+                    if (itemIndex == sourceIndices.lastIndex && footer != null) OutsideItem(above = false, gap = 14.dp) { footer() }
                 }
             }
         }
     }
+}
+
+/**
+ * (Siren) [content] laid out at the item's width, 16dp in as the lines are, and placed [gap] above its top ([above]) or
+ * below its bottom, taking no height in the item: the list's heights, focus and follow are not changed by it.
+ */
+@Composable
+private fun OutsideItem(above: Boolean, gap: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.Box(
+        Modifier.layout { m, c ->
+            val p = m.measure(c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+            val g = gap.roundToPx()
+            layout(c.maxWidth, 0) { p.place(0, if (above) -p.height - g else g) }
+        }
+    ) { androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp)) { content() } }
 }

@@ -117,7 +117,7 @@ class LyricsLink(
     @Volatile var readVideo: (Track, String) -> Unit = { _, _ -> }
 
     private fun key(t: Track) = t.id.value
-    private fun query(t: Track) = LyricsQuery(t.artist, t.title, t.album, t.durationMs)
+    private fun query(t: Track) = LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value))
 
     /** What the search box starts with: the main artist and the cleaned title. */
     fun defaultQuery(t: Track): String = (LyricsText.primaryArtist(t.artist) + " " + LyricsText.cleanTitle(t.title.trim())).trim()
@@ -164,7 +164,8 @@ class LyricsLink(
         val want = wantKo()
         var r = runCatching { p.load(c, want) }.getOrNull()?.takeIf { it.lines.isNotEmpty() } ?: return Outcome.NOTHING
         if (want && p.id == "lrclib") r = LyricsText.mergeDualKorean(r)
-        r = LyricsText.fitEnds(r.copy(srcDurationMs = maxOf(0L, c.durationMs)), c.durationMs)
+        // (old LyricsPick: another recording's synced lyrics are shown with borrowed timing, LyricsBorrow)
+        r = LyricsText.fitEnds(r.copy(srcDurationMs = maxOf(0L, c.durationMs), loose = LyricsBorrow.otherLength(t.durationMs, c.durationMs)), c.durationMs)
         return if (saveSync(t, c, r)) Outcome.OK else Outcome.NOTHING
     }
 
@@ -201,7 +202,7 @@ class LyricsLink(
                 return Outcome.READING
             }
             val c = LyricsCand(YOUTUBE, video, t.title, t.artist, r.srcDurationMs, true)
-            return if (saveSync(t, c, r)) Outcome.OK else Outcome.NOTHING
+            return if (saveSync(t, c, r.copy(loose = LyricsBorrow.otherLength(t.durationMs, r.srcDurationMs)))) Outcome.OK else Outcome.NOTHING
         }
         if (isGenius(url)) {
             val clean = url.trim().substringBefore('#')
@@ -315,6 +316,28 @@ class LyricsLink(
 
     fun backToAutomatic(t: Track) { pins.remove(key(t)); changed(t) }
 
+    // ---- written by hand (old LyricsEdit) ------------------------------------------------------------------------
+
+    /** The lyrics the user wrote for the song ([LyricsEdit]), or null. */
+    fun local(t: Track): Lyrics? = pins.read(key(t))?.takeIf { it.provider == LyricsEdit.SRC_LOCAL }?.lyrics
+
+    /** Saves the editor's text as the song's lyrics (they win over every source), named [label]. False: nothing to save. */
+    fun saveLocal(t: Track, raw: String?, label: String): Boolean {
+        val r = LyricsEdit.parse(raw) ?: return false
+        val done = LyricsText.fitEnds(r.copy(source = label, srcDurationMs = t.durationMs), t.durationMs)
+        return save(t, LyricsPins.Entry(LyricsEdit.SRC_LOCAL, "", t.title, t.artist, t.durationMs, done))
+    }
+
+    /** One provider's lyrics for the song as the editor's template (old LyricsEdit.template). Worker thread. */
+    fun template(t: Track, id: String): Lyrics? = runCatching {
+        val q = query(t)
+        val want = wantKo()
+        if (id == NAMU) {
+            val timing = providers.firstOrNull { it.id == "netease" }?.let { p -> runCatching { p.lookup(q, want) }.getOrNull() }
+            NamuFill(namu).fill(q, timing, want)?.takeIf { it.source.contains("Namuwiki") }
+        } else providers.firstOrNull { it.id == id }?.lookup(q, want)
+    }.getOrNull()?.takeIf { it.lines.isNotEmpty() }
+
     fun noLyrics(t: Track) { pins.writeNone(key(t)); changed(t) }
 
     fun pinned(t: Track): Boolean = pins.has(key(t))
@@ -323,6 +346,8 @@ class LyricsLink(
     fun picked(t: Track): Pair<String?, String?> {
         val e = pins.read(key(t)) ?: return null to null
         if (e.none) return null to null
+        // (old describe: lyrics written by hand are named by their label, "내가 저장한 가사")
+        if (e.provider == LyricsEdit.SRC_LOCAL) return (e.lyrics?.source?.ifEmpty { null } ?: e.provider) to null
         val s = syncOf(e)?.first?.let { c -> providerName(c.provider) + if (c.title.isNotEmpty()) " · " + c.title else "" }
         val f = fillOf(e)?.let { x ->
             val what = when (x.provider) {

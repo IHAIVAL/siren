@@ -1,0 +1,182 @@
+package com.oneuibook.siren.next.pregen
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import com.oneuibook.siren.next.art.TrackArtStore
+import com.oneuibook.siren.next.lyrics.Line
+import com.oneuibook.siren.next.lyrics.Lyrics
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.concurrent.AbstractExecutorService
+import java.util.concurrent.TimeUnit
+
+/**
+ * Liked songs made ready ahead (old PregenTest, user 2026-12-02): the per-song state, mirrors made into their own folder
+ * and read by the player, what a song's lyrics lack, and a run over the liked songs.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35])
+class PregenTest {
+    private fun tmp() = java.nio.file.Files.createTempDirectory("pregen").toFile()
+
+    @Test fun stateComesBackAsWritten() {
+        val d = tmp()
+        val st = LinkedHashMap<String, Pregen.Song>()
+        st["spotify:a"] = Pregen.Song(123L, true, false, true, "https://i.scdn.co/image/a", 0, "T", "A", 200_000L)
+        st["spotify:b"] = Pregen.Song()
+        Pregen.writeState(d, st)
+        val back = Pregen.readState(d)
+        assertEquals(listOf("spotify:a", "spotify:b"), back.keys.toList())
+        val a = back["spotify:a"]!!
+        assertEquals(123L, a.lyricsAt); assertTrue(a.found); assertTrue(a.mirror)
+        assertEquals("https://i.scdn.co/image/a", a.art); assertEquals("T", a.name); assertEquals(200_000L, a.durationMs)
+        assertTrue(Pregen.isReady(a, true))
+        assertFalse("lyrics not looked up yet", Pregen.isReady(back["spotify:b"]!!, false))
+        assertFalse("a lyric video still to read", Pregen.isReady(Pregen.Song(1L, true, true), false))
+        assertFalse("its mirror still to make", Pregen.isReady(Pregen.Song(1L, true, false), true))
+    }
+
+    private val direct = object : AbstractExecutorService() {
+        override fun execute(command: Runnable) = command.run()
+        override fun shutdown() {}
+        override fun shutdownNow() = mutableListOf<Runnable>()
+        override fun isShutdown() = false
+        override fun isTerminated() = false
+        override fun awaitTermination(timeout: Long, unit: TimeUnit) = true
+    }
+
+    private fun cover(): ByteArray {
+        val b = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
+        Canvas(b).drawRect(0f, 0f, 200f, 200f, Paint().apply { shader = LinearGradient(0f, 0f, 200f, 200f, 0xFFE04060.toInt(), 0xFF3050C0.toInt(), Shader.TileMode.CLAMP) })
+        return ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+
+    @Test fun mirrorsMadeAheadAreReadByThePlayer() {
+        val cache = tmp(); val liked = tmp()
+        val url = "https://i.scdn.co/image/abc"
+        var builds = 0
+        val store = TrackArtStore(cache, direct, direct, build = { builds++; com.oneuibook.siren.next.look.MirrorCanvas.build(it) }) { cover() }
+        store.likedDir = liked
+        assertTrue(store.ahead(url))
+        assertEquals(1, builds)
+        assertTrue(store.aheadBytes() > 0)
+        // (there already: not made again)
+        assertTrue(store.ahead(url)); assertEquals(1, builds)
+        // the player reads it from the liked folder: the song shows whole at once, nothing made
+        val player = TrackArtStore(cache, direct, direct, build = { builds++; com.oneuibook.siren.next.look.MirrorCanvas.build(it) }) { cover() }
+        player.likedDir = liked
+        val t = Track(TrackId("spotify:abc"), "T", "A", artUrl = url)
+        player.follow(PlayerState(track = t))
+        val art = player.ready.value[t.id]
+        assertNotNull(art); assertTrue(art!!.whole); assertNotNull(art.sheet)
+        assertEquals(1, builds)
+        store.clearAhead()
+        assertEquals(0L, store.aheadBytes())
+    }
+
+    // (user 2026-12-02, "싱크가사 못찾은놈, 정확한 번역 매치 못찾은 애들 모아서 알려줘")
+    @Test fun whatASongsLyricsLack() {
+        fun res(synced: Boolean, trans: String?, engine: String?) =
+            Lyrics((0 until 4).map { Line(it * 1000L, 0, "夢の中で歌う声 $it", trans = trans) }, synced, "LRCLIB", transBy = engine)
+        assertEquals(Pregen.GAP_LYRICS or Pregen.GAP_SYNC, Pregen.gapOf(null, true))
+        assertEquals(0, Pregen.gapOf(res(true, "꿈속에서", null), true))
+        assertEquals(Pregen.GAP_SYNC, Pregen.gapOf(res(false, "꿈속에서", null), true))
+        assertEquals(Pregen.GAP_TRANS, Pregen.gapOf(res(true, null, null), true))
+        assertEquals(Pregen.GAP_ENGINE or Pregen.GAP_SYNC, Pregen.gapOf(res(false, "꿈속에서", "google"), true))
+        assertEquals("no translation wanted", 0, Pregen.gapOf(res(true, null, null), false))
+        assertEquals("a Korean song needs none", 0, Pregen.gapOf(Lyrics(listOf(Line(0, 0, "한국어 가사 한 줄")), true), true))
+    }
+
+    private fun item(id: String) = JSONObject().put("track", JSONObject().put("id", id).put("name", "Song $id")
+        .put("artists", JSONArray().put(JSONObject().put("name", "Artist")))
+        .put("album", JSONObject().put("name", "Album").put("images", JSONArray().put(JSONObject().put("url", "https://i.scdn.co/image/$id").put("width", 640))))
+        .put("duration_ms", 200_000))
+
+    private open inner class Fake(override val dir: File, var liked: List<String>) : Pregen.Env {
+        var online = true
+        var logged = true
+        val looked = ArrayList<String>()
+        val mirrors = HashSet<String>()
+        val dropped = ArrayList<String>()
+        var time = 1_000_000_000L
+        override fun loggedIn() = logged
+        override fun network(byHand: Boolean) = online
+        override fun likedPage(offset: Int): JSONObject? {
+            val a = JSONArray(); liked.drop(offset).take(50).forEach { a.put(item(it)) }
+            return JSONObject().put("items", a).put("next", if (offset + 50 < liked.size) "more" else JSONObject.NULL)
+        }
+        override fun lyrics(t: Track): LyricsFor? {
+            synchronized(looked) { looked += t.id.local }
+            return if (t.id.local.startsWith("n")) LyricsFor.None
+            else LyricsFor.Found(Lyrics(listOf(Line(0, 0, "한국어 가사 첫 줄"), Line(1000, 0, "한국어 가사 둘째 줄")), synced = !t.id.local.startsWith("p")))
+        }
+        override fun kept(id: String): Lyrics? = null
+        override fun wantKo() = true
+        override fun videoOn() = false
+        override fun videoPending(id: String) = false
+        override fun videoSettled(id: String) = true
+        override fun videoRequest(t: Track) {}
+        override fun videoPendingCount() = 0
+        override fun mirror(url: String) = synchronized(mirrors) { mirrors.add(url); true }
+        override fun mirrorBytes() = 0L
+        override fun dropMirror(url: String) { synchronized(dropped) { dropped += url } }
+        override fun sleep(ms: Long) {}
+        override fun now() = time
+    }
+
+    @Test fun aRunMakesEveryLikedSongReadyAndCarriesOn() {
+        val d = tmp()
+        val env = Fake(d, listOf("a", "p", "n") + (1..60).map { "x$it" })
+        assertTrue(Pregen.run(env, byHand = false))
+        assertEquals(63, Pregen.total)
+        assertEquals("every song once, across the pages", 63, env.looked.toSet().size)
+        assertEquals(63, env.mirrors.size)
+        val st = Pregen.readState(d)
+        assertEquals(Pregen.GAP_SYNC, st.getValue("spotify:p").gap)
+        assertEquals(Pregen.GAP_LYRICS or Pregen.GAP_SYNC, st.getValue("spotify:n").gap)
+        assertEquals(listOf("spotify:n", "spotify:p"), Pregen.gaps(d).map { it.id }.sorted())
+        assertEquals(63, Pregen.ready)
+
+        // again: nothing looked up twice; a song no longer liked goes with its mirror
+        env.looked.clear()
+        env.liked = env.liked - "a"
+        assertTrue(Pregen.run(env, byHand = false))
+        assertTrue(env.looked.isEmpty())
+        assertEquals(listOf("https://i.scdn.co/image/a"), env.dropped)
+        assertNull(Pregen.readState(d)["spotify:a"])
+
+        // a week later the song without lyrics is looked up again, only it
+        env.time += Pregen.NONE_RETRY_MS + 1
+        assertTrue(Pregen.run(env, byHand = false))
+        assertEquals(listOf("n"), env.looked)
+    }
+
+    @Test fun aRunStopsWithoutSignInOrNetwork() {
+        val env = Fake(tmp(), listOf("a"))
+        env.logged = false
+        assertTrue(Pregen.run(env, false)); assertEquals(Pregen.STOP_LOGIN, Pregen.stopped)
+        env.logged = true; env.online = false
+        assertFalse(Pregen.run(env, false)); assertEquals(Pregen.STOP_NETWORK, Pregen.stopped)
+        assertTrue(env.looked.isEmpty())
+    }
+}
