@@ -170,11 +170,24 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
      * which have Back before this. Ally QA 12-06, the tablet: Next's Back did nothing in the split.)
      */
     fun back(split: Boolean): Boolean = when {
+        backStep() -> true
+        split && expand.targetValue > 0f -> { run(expand, 0f); true }
+        open.targetValue > 0f -> { run(open, 0f); true }
+        else -> false
+    }
+
+    /** Something inside the player is open that Back closes before anything else (old NowPlaying.backStep's panes). */
+    val inner: Boolean get() = second != null || sheet.targetValue > 0f || lyrics.targetValue > 0f
+
+    /**
+     * Old NowPlaying.backStep: the second pane, the sheet (the song info over the queue first), the lyrics. It comes
+     * before the pages' own Back (b32, user "가사에서 뒤로 가기 하고 싶은데 설정만 뒤로 가짐": in the split, with Settings
+     * open beside the lyrics, Back went through Settings' pages and never reached the lyrics).
+     */
+    fun backStep(): Boolean = when {
         second != null -> { closeSecond(); true }
         sheet.targetValue > 0f -> { if (onePane && info && infoOverQueue) info = false else run(sheet, 0f); true }
         lyrics.targetValue > 0f -> { runLyrics(0f); true }
-        split && expand.targetValue > 0f -> { run(expand, 0f); true }
-        open.targetValue > 0f -> { run(open, 0f); true }
         else -> false
     }
 

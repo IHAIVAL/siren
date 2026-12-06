@@ -873,6 +873,18 @@ abstract class BehaviourRig {
         // to pages 23 : player 77; 0.20.0 comes back to the ratio from before the drag)
         check("S5", "전체화면에서 뒤로가기 → 끌기 전 비율의 스플릿", motion.expand.value <= 0.01f && motion.open.value >= 0.99f && kotlin.math.abs(share() - before) < 1e-3f,
             "expand=${motion.expand.value} share $before → ${share()}")
+        // S11 (b32, user "가사에서 뒤로 가기 하고 싶은데 설정만 뒤로 가짐"): Settings open beside the lyrics; Back closes the
+        // lyrics first (old np.backStep), the next Back is the pages' own, and the player stays open through both
+        run {
+            app.browse.select(Tab.HOME); app.browse.open(Route.Settings("main")); motion.toggleLyrics(); settle(900)
+            val was = motion.inner && app.browse.stack().lastOrNull() is Route.Settings
+            back()
+            val first = !motion.inner && app.browse.stack().lastOrNull() is Route.Settings
+            back()
+            check("S11", "스플릿: 설정이 열려 있어도 뒤로가기는 가사부터 닫고 그다음 설정 (0.20.0 순서)",
+                was && first && app.browse.stack().isEmpty() && motion.open.value >= 0.99f,
+                "was=$was first=$first stack=${app.browse.stack().size} open=${motion.open.value} lyrics=${motion.lyrics.value}")
+        }
         // S10 (Ally QA 12-06): in the split, with the pages on their first page, Back closes the player and the music bar
         // comes back (old MainActivity.onBackPressed: np.close); Next's Back did nothing there
         back()

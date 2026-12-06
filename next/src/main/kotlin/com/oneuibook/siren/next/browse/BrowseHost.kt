@@ -61,7 +61,8 @@ fun BrowseHost(
                 m.menu.picking != null -> m.menu.picking = null
                 m.menu.item != null -> m.menu.close()
                 m.accountOpen -> m.accountOpen = false
-                else -> m.back()
+                // (b32, user "가사에서 뒤로 가기 하고 싶은데 설정만 뒤로 가짐")
+                else -> if (m.backFirst?.invoke() != true) m.back()
             }
         }
         Box(modifier) {

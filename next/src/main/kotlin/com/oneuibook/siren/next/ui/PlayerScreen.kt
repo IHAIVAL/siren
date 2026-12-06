@@ -136,7 +136,6 @@ fun PlayerScreen(
 
     // (a menu or sheet open over the player closes first: diff item 21, old GlassMenu.dismissAny before the panels)
     val menus = LocalMenus.current
-    BackHandler(enabled = motion.open.targetValue > 0f && menus?.open != true) { motion.back(kind.split) }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         lay.pages?.let { pages(Modifier.place(it)) }
@@ -211,6 +210,18 @@ fun PlayerScreen(
         // turns it over to the album, a tap beside the lyrics (two columns) opens or closes them
         val gScope = androidx.compose.runtime.rememberCoroutineScope()
         val moves = remember { CoverMoves(gScope) }
+        // (old MainActivity.onBackPressed: a menu, then np.backStep (song info, queue, the turned cover, the second pane,
+        // the lyrics), then the pages' own Back, then the player closes. The pages' handler is the later one, so it asks
+        // here first: BrowseModel.backFirst)
+        val inner = {
+            if (motion.open.targetValue <= 0f || !(motion.inner || moves.flipTo > 0f)) false
+            else { if (motion.sheet.targetValue <= 0f && moves.flipTo > 0f) moves.toggleFlip() else motion.backStep(); true }
+        }
+        androidx.compose.runtime.DisposableEffect(motion, moves) {
+            app.browse.backFirst = inner
+            onDispose { app.browse.backFirst = null }
+        }
+        BackHandler(enabled = motion.open.targetValue > 0f && menus?.open != true) { if (!inner()) motion.back(kind.split) }
         val sNow by androidx.compose.runtime.rememberUpdatedState(s)
         val shownId = shown.track?.id
         val shownNow by androidx.compose.runtime.rememberUpdatedState(shownId)

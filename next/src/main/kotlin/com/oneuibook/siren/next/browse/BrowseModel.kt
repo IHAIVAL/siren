@@ -104,6 +104,12 @@ class BrowseModel(
     /** The account popup (N10) is open. */
     var accountOpen by mutableStateOf(false)
 
+    /**
+     * What has Back before a page does (old MainActivity.onBackPressed: np.backStep, the player's lyrics / queue / song
+     * info / turned cover, before the pages'): the player sets it; true = it took the Back.
+     */
+    var backFirst: (() -> Boolean)? = null
+
     private val _profile = MutableStateFlow<Profile?>(null)
     val profile: StateFlow<Profile?> = _profile
 
