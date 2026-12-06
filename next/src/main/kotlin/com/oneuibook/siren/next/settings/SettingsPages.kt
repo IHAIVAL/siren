@@ -296,6 +296,10 @@ private fun Appearance(m: BrowseModel) {
     var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
     Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply() } }
     Caption(stringResource(R.string.explore_wash_note))
+    // (old AppearancePage, user 12-02 shelf motion: off puts the titles on the covers of Explore's album and playlist shelves)
+    var below by remember { mutableStateOf(Looks.titlesBelow) }
+    Group(null) { Toggle(BIcon.ALBUM, stringResource(R.string.shelf_titles_below), below) { below = it; Looks.set(m.prefs, Looks.TITLES_BELOW, it) } }
+    Caption(stringResource(R.string.shelf_titles_below_note))
 }
 
 /** The custom accent (user 12-01 "강조 색상도 rgb 셀렉터 추가"): a swatch with its hex code over red, green and blue sliders. */

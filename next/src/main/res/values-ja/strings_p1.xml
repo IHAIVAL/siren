@@ -65,4 +65,6 @@
     <string name="debug_group">デバッグ</string>
     <string name="frame_report">フレーム記録</string>
     <string name="show_total">残り時間の代わりに曲の長さを表示</string>
+    <string name="shelf_titles_below">アートワークの下にタイトル</string>
+    <string name="shelf_titles_below_note">オフにすると、探索のアルバム・プレイリストの列もホームと同じくタイトルがアートワークの上に重なります。</string>
 </resources>

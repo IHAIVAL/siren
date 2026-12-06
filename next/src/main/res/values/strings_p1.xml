@@ -65,4 +65,6 @@
     <string name="debug_group">Debug</string>
     <string name="frame_report">Frame report</string>
     <string name="show_total">Show full length instead of time left</string>
+    <string name="shelf_titles_below">Titles under the artwork</string>
+    <string name="shelf_titles_below_note">Off: the album and playlist shelves on Explore show their titles on the covers too, as Home does.</string>
 </resources>
