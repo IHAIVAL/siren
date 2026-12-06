@@ -23,6 +23,8 @@ enum class Glyph {
     HEADPHONES, EARBUDS, DAC, SPEAKER, DEVICE_PHONE, DEVICE_FOLDABLE, DEVICE_TABLET, DEVICE_PC, BLUETOOTH, LIST, LYRICS,
     /** Old Icons INFINITY (autoplay), DRAG (a queue row's grip), PLAYLIST_GO (go to the place it plays from). */
     INFINITY, DRAG, PLAYLIST_GO,
+    /** The Galaxy Buds by model (old Icons BUDS = Buds3, BUDS4, BUDS2 = Buds2 / Pro / FE / +, BUDS_LIVE, BUDS_ON = open-ear). */
+    BUDS3, BUDS4, BUDS2, BUDS_LIVE, BUDS_ON,
 }
 
 @Composable
@@ -179,6 +181,99 @@ internal object Glyphs {
                 stroke(1.75f)
                 c.drawCircle(7.2f, 8f, 3.4f, p); c.drawLine(8.6f, 11.2f, 8.6f, 19.2f, p)
                 c.drawCircle(16.8f, 8f, 3.4f, p); c.drawLine(15.4f, 11.2f, 15.4f, 19.2f, p)
+            }
+            // (old Icons BUDS, BUDS4, BUDS_ON, BUDS2, BUDS_LIVE: the Galaxy Buds by model, same strokes)
+            Glyph.BUDS3 -> {
+                stroke(1.55f)
+                r.set(3.95f, 5.15f, 10.85f, 12.05f); c.drawArc(r, 64f, -320f, false, p)
+                t.moveTo(6.5f, 9.7f); t.lineTo(6.5f, 19.25f); t.lineTo(7.65f, 20.2f); t.lineTo(8.8f, 19.25f); t.lineTo(8.8f, 11.75f)
+                c.drawPath(t, p)
+                t.reset()
+                t.moveTo(4.05f, 8.2f); t.cubicTo(1.75f, 8.7f, 1.75f, 11.85f, 3.65f, 12.75f); t.cubicTo(4.65f, 13.2f, 5.65f, 12.65f, 6.15f, 11.9f)
+                c.drawPath(t, p)
+                c.drawLine(7.85f, 8.05f, 8.75f, 7.25f, p)
+                r.set(13.15f, 5.15f, 20.05f, 12.05f); c.drawArc(r, 116f, 320f, false, p)
+                t.reset()
+                t.moveTo(17.5f, 9.7f); t.lineTo(17.5f, 19.25f); t.lineTo(16.35f, 20.2f); t.lineTo(15.2f, 19.25f); t.lineTo(15.2f, 11.75f)
+                c.drawPath(t, p)
+                t.reset()
+                t.moveTo(19.95f, 8.2f); t.cubicTo(22.25f, 8.7f, 22.25f, 11.85f, 20.35f, 12.75f); t.cubicTo(19.35f, 13.2f, 18.35f, 12.65f, 17.85f, 11.9f)
+                c.drawPath(t, p)
+                c.drawLine(16.15f, 8.05f, 15.25f, 7.25f, p)
+            }
+            Glyph.BUDS4 -> {
+                stroke(1.6f)
+                t.moveTo(9.7f, 12.75f)
+                t.cubicTo(7.45f, 11.35f, 7.35f, 7.35f, 9.45f, 5.45f)
+                t.cubicTo(11.65f, 3.55f, 16.45f, 3.65f, 18.35f, 6.55f)
+                t.cubicTo(19.85f, 8.85f, 18.95f, 12.25f, 16.05f, 13.45f)
+                t.cubicTo(15.25f, 13.8f, 14.35f, 13.95f, 13.65f, 13.9f)
+                c.drawPath(t, p)
+                t.reset()
+                t.moveTo(9.45f, 5.45f); t.cubicTo(6.35f, 5.15f, 4.65f, 7.45f, 4.95f, 10.05f); t.cubicTo(5.2f, 12.0f, 7.15f, 13.15f, 9.55f, 12.75f)
+                c.drawPath(t, p)
+                c.save()
+                c.rotate(24.5f, 11.4f, 14.0f)
+                r.set(9.4f, 6.25f, 13.4f, 21.15f); c.drawRoundRect(r, 2.0f, 2.0f, p)
+                stroke(1.65f)
+                c.drawLine(11.4f, 8.55f, 11.4f, 9.55f, p)
+                c.restore()
+            }
+            Glyph.BUDS_ON -> {
+                fill()
+                t.moveTo(4.7f, 10.35f)
+                t.cubicTo(7.9f, 5.9f, 13.4f, 2.95f, 17.4f, 3.95f); t.cubicTo(20.3f, 4.7f, 21.1f, 8.1f, 20.5f, 11.55f)
+                t.lineTo(17.55f, 10.65f)
+                t.cubicTo(17.9f, 7.85f, 16.85f, 6.7f, 14.8f, 6.6f); t.cubicTo(11.6f, 6.45f, 8.4f, 8.35f, 6.85f, 10.65f)
+                t.close(); c.drawPath(t, p)
+                t.reset()
+                t.moveTo(7.25f, 20.35f)
+                t.cubicTo(10.05f, 20.25f, 11.55f, 18.25f, 11.45f, 15.6f); t.cubicTo(11.35f, 13.0f, 9.65f, 11.35f, 7.25f, 11.55f)
+                t.cubicTo(4.75f, 11.75f, 3.35f, 13.45f, 3.85f, 16.05f); t.cubicTo(4.15f, 17.85f, 4.8f, 19.35f, 5.95f, 19.95f)
+                t.lineTo(5.65f, 17.85f); t.cubicTo(5.55f, 17.1f, 6.55f, 17.0f, 6.75f, 17.75f); t.lineTo(7.25f, 20.35f)
+                t.close(); c.drawPath(t, p)
+                t.reset()
+                t.moveTo(16.75f, 11.6f)
+                t.cubicTo(14.1f, 11.7f, 12.35f, 13.8f, 12.55f, 16.5f); t.cubicTo(12.75f, 19.0f, 14.45f, 20.7f, 16.85f, 20.8f)
+                t.cubicTo(16.75f, 18.0f, 17.65f, 14.3f, 18.95f, 12.1f); t.cubicTo(18.25f, 11.7f, 17.55f, 11.55f, 16.75f, 11.6f)
+                t.close(); c.drawPath(t, p)
+                t.reset()
+                t.moveTo(19.9f, 12.8f)
+                t.cubicTo(18.9f, 14.8f, 18.2f, 17.8f, 18.2f, 20.4f); t.cubicTo(18.2f, 20.9f, 18.75f, 21.0f, 19.05f, 20.5f)
+                t.cubicTo(20.4f, 18.6f, 21.0f, 15.6f, 20.5f, 13.0f); t.cubicTo(20.4f, 12.5f, 20.1f, 12.45f, 19.9f, 12.8f)
+                t.close(); c.drawPath(t, p)
+            }
+            Glyph.BUDS2 -> {
+                stroke(1.55f)
+                c.save(); c.rotate(-14f, 7.6f, 12.1f)
+                r.set(4.15f, 7.25f, 10.65f, 16.75f); c.drawRoundRect(r, 3.25f, 3.85f, p)
+                c.drawLine(7.65f, 10.15f, 7.65f, 11.35f, p)
+                c.restore()
+                t.moveTo(4.35f, 11.05f); t.cubicTo(1.75f, 11.55f, 1.75f, 15.15f, 4.15f, 15.85f); t.cubicTo(4.95f, 16.08f, 5.75f, 15.75f, 6.2f, 15.25f)
+                c.drawPath(t, p)
+                c.save(); c.rotate(14f, 16.4f, 12.1f)
+                r.set(13.35f, 7.25f, 19.85f, 16.75f); c.drawRoundRect(r, 3.25f, 3.85f, p)
+                c.drawLine(16.35f, 10.15f, 16.35f, 11.35f, p)
+                c.restore()
+                t.reset()
+                t.moveTo(19.65f, 11.05f); t.cubicTo(22.25f, 11.55f, 22.25f, 15.15f, 19.85f, 15.85f); t.cubicTo(19.05f, 16.08f, 18.25f, 15.75f, 17.8f, 15.25f)
+                c.drawPath(t, p)
+            }
+            Glyph.BUDS_LIVE -> {
+                stroke(1.55f)
+                t.moveTo(7.15f, 5.2f)
+                t.cubicTo(4.15f, 5.2f, 2.75f, 8.15f, 3.05f, 11.9f); t.cubicTo(3.35f, 15.8f, 5.25f, 18.85f, 7.95f, 18.75f)
+                t.cubicTo(10.05f, 18.65f, 10.85f, 16.55f, 9.75f, 14.55f); t.cubicTo(8.95f, 13.15f, 8.95f, 10.95f, 9.85f, 9.55f)
+                t.cubicTo(10.9f, 7.85f, 9.65f, 5.2f, 7.15f, 5.2f)
+                t.close(); c.drawPath(t, p)
+                t.reset()
+                t.moveTo(16.85f, 5.2f)
+                t.cubicTo(19.85f, 5.2f, 21.25f, 8.15f, 20.95f, 11.9f); t.cubicTo(20.65f, 15.8f, 18.75f, 18.85f, 16.05f, 18.75f)
+                t.cubicTo(13.95f, 18.65f, 13.15f, 16.55f, 14.25f, 14.55f); t.cubicTo(15.05f, 13.15f, 15.05f, 10.95f, 14.15f, 9.55f)
+                t.cubicTo(13.1f, 7.85f, 14.35f, 5.2f, 16.85f, 5.2f)
+                t.close(); c.drawPath(t, p)
+                fill()
+                c.drawCircle(6.55f, 8.35f, 0.9f, p); c.drawCircle(17.45f, 8.35f, 0.9f, p)
             }
             Glyph.DAC -> {
                 stroke(1.7f)

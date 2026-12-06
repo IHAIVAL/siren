@@ -59,10 +59,26 @@ class OutputsTest {
         assertEquals("Living room TV", Outputs.label(connectTv, buds).name)
         assertEquals(Glyph.SPEAKER, Outputs.label(connectTv, buds).glyph)
         assertEquals("Galaxy Buds3 Pro", Outputs.label(OutputDevice.THIS_PHONE, buds).name)
-        assertEquals(Glyph.EARBUDS, Outputs.label(OutputDevice.THIS_PHONE, buds).glyph)
+        // (b32, user "버즈 표시 아이콘 .20이랑 다름": the Buds by model, as old AudioInfo.deviceIconForName)
+        assertEquals(Glyph.BUDS3, Outputs.label(OutputDevice.THIS_PHONE, buds).glyph)
         // the phone's speaker: the label says "이 휴대폰" (empty name → the string)
         assertEquals("", Outputs.label(OutputDevice.THIS_PHONE, speaker).name)
         assertEquals(Glyph.HEADPHONES, Outputs.routeGlyph(Outputs.Route(3, "WH-1000XM5", Kind.BLUETOOTH)))
         assertEquals(Glyph.DEVICE_PC, Outputs.connectGlyph("Computer"))
+    }
+
+    @Test fun theBudsAreDrawnByModelAsTheOldApp() {
+        fun bt(name: String) = Outputs.routeGlyph(Outputs.Route(3, name, Kind.BLUETOOTH))
+        assertEquals(Glyph.BUDS4, bt("승원의 Buds4 Pro"))
+        assertEquals(Glyph.BUDS3, bt("Galaxy Buds3"))
+        assertEquals(Glyph.BUDS2, bt("Galaxy Buds2 Pro"))
+        assertEquals(Glyph.BUDS2, bt("Galaxy Buds FE"))
+        assertEquals(Glyph.BUDS_LIVE, bt("Galaxy Buds Live"))
+        assertEquals(Glyph.BUDS_ON, bt("Galaxy Buds On"))
+        assertEquals(Glyph.EARBUDS, bt("AirPods Pro"))
+        assertEquals(Glyph.EARBUDS, bt("Some Speaker"))          // (old: any other Bluetooth route)
+        assertEquals(Glyph.HEADPHONES, bt("AirPods Max"))
+        assertEquals(Glyph.DAC, Outputs.routeGlyph(Outputs.Route(4, "USB-C Audio", Kind.USB)))
+        assertEquals(Glyph.HEADPHONES, Outputs.routeGlyph(Outputs.Route(5, "Wired", Kind.WIRED)))
     }
 }

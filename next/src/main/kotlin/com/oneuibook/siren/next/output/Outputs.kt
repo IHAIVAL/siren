@@ -101,19 +101,35 @@ object Outputs {
         else -> Glyph.SPEAKER
     }
 
-    /** A local route's icon: over-ear names get headphones, other Bluetooth earbuds; wired headphones; USB a DAC. */
-    fun routeGlyph(r: Route): Glyph {
-        val n = r.name.lowercase(Locale.ROOT)
-        return when (r.kind) {
-            OutputDevice.Kind.USB -> Glyph.DAC
-            OutputDevice.Kind.WIRED -> Glyph.HEADPHONES
-            OutputDevice.Kind.BLUETOOTH -> if (OVER_EAR.any { it in n }) Glyph.HEADPHONES else Glyph.EARBUDS
+    /** A local route's icon (old AudioInfo.deviceIcon): by the device's name first, then by how it is connected. */
+    fun routeGlyph(r: Route): Glyph = glyphForName(r.name, bt = r.kind == OutputDevice.Kind.BLUETOOTH, usb = r.kind == OutputDevice.Kind.USB,
+        wired = r.kind == OutputDevice.Kind.WIRED)
+
+    /**
+     * Old AudioInfo.deviceIconForName, the same names in the same order: the Galaxy Buds by model, over-ear headphones,
+     * other earbuds, then a USB DAC, wired headphones, any other Bluetooth as earbuds, else the phone (b32, user "버즈
+     * 표시 아이콘 .20이랑 다름": every Bluetooth route had the one generic pair).
+     */
+    fun glyphForName(name: String, bt: Boolean, usb: Boolean, wired: Boolean): Glyph {
+        val n = name.lowercase(Locale.US)
+        fun has(vararg keys: String) = keys.any { it in n }
+        return when {
+            has("buds on", "budson", "buds able", "budsable", "버즈 온", "버즈온", "버즈 에이블", "버즈에이블") -> Glyph.BUDS_ON
+            has("buds4", "buds 4", "버즈4", "버즈 4", "sm-r640", "sm-r540") -> Glyph.BUDS4
+            has("buds3", "buds 3", "버즈3", "버즈 3", "sm-r630", "sm-r530") -> Glyph.BUDS3
+            has("buds live", "budslive", "버즈 라이브", "버즈라이브", "sm-r180") -> Glyph.BUDS_LIVE
+            has("buds2", "buds 2", "버즈2", "버즈 2", "buds pro", "버즈 프로", "buds fe", "버즈 fe", "buds+", "buds plus", "버즈+",
+                "버즈 플러스", "buds core", "버즈 코어", "sm-r170", "sm-r175", "sm-r177", "sm-r190", "sm-r400", "sm-r510", "galaxy buds",
+                "갤럭시 버즈", "sm-r", "버즈") -> Glyph.BUDS2
+            has("headphone", "wh-1000", "wh-", "quietcomfort", "airpods max") || ("momentum" in n && "tw" !in n && "true wireless" !in n) ||
+                has("hd 6", "hd 8", "hd 5", "dt 7", "dt 9", "dt 19", "ath-", "bose nc", "bose 700", "marshall", "beats studio", "beats solo",
+                    "space one", "space q", "q30", "q45", "xm4", "xm5", "akg", "meze", "focal", "hifiman", "sundara", "헤드폰", "헤드셋") -> Glyph.HEADPHONES
+            has("airpods", "earbuds", "wf-", "freebuds", "pixel buds", "nothing ear", "ear (", "beats fit", "studio buds", "jabra", "linkbuds",
+                "az80", "az60", "tour pro", "liberty", "pods", "buds", "earphone", "iem", "tws", "이어폰", "이어버드") -> Glyph.EARBUDS
+            usb -> Glyph.DAC
+            wired -> Glyph.HEADPHONES
+            bt -> Glyph.EARBUDS
             else -> Glyph.DEVICE_PHONE
         }
     }
-
-    private val OVER_EAR = listOf(
-        "headphone", "wh-", "quietcomfort", "airpods max", "bose 700", "bose nc", "marshall", "beats studio", "beats solo",
-        "space one", "xm4", "xm5", "akg", "ath-", "헤드폰", "헤드셋",
-    )
 }
