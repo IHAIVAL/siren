@@ -94,6 +94,9 @@ class SirenApp : Application() {
     /** The app's likes and playlist adds, sent to Spotify in batches (PORT_PLAN 3.3). */
     lateinit var sync: com.oneuibook.siren.next.spotify.SpotifySync
         internal set
+    /** Apple Music's playback through its web player page (PORT_PLAN P6; the page is [com.oneuibook.siren.next.apple.AppleMusic]). */
+    lateinit var apple: com.oneuibook.siren.next.apple.ApplePlayback
+        internal set
     val io = Executors.newFixedThreadPool(4)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: ListenableFuture<MediaController>? = null
@@ -152,12 +155,22 @@ class SirenApp : Application() {
                 com.oneuibook.siren.next.local.ReplayGain.load(this, uri, io, { f -> main.post(f) }, done)
             },
             later = { ms, f -> main.postDelayed(f, ms) })
-        local.onTakeOver = { spotify.yieldToOther() }
         local.onFailed = { say(getString(R.string.playback_failed)) }
         local.endOfSong = { sleep.consumeEndOfSong() }
         local.holdsNext = { sleep.endOfSong }
         sleep.onHoldNext = { local.queueChanged() }
-        play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify)
+        // Apple Music (old AppleMusic): its own page plays; starting it stops the others, and theirs stops it
+        val am = com.oneuibook.siren.next.apple.AppleMusic
+        apple = com.oneuibook.siren.next.apple.ApplePlayback(store, am, SystemClock::elapsedRealtime) { ms, f -> main.postDelayed(f, ms) }
+        apple.onTakeOver = { local.stopForOther(); spotify.yieldToOther() }
+        apple.onFailed = { signed -> say(getString(if (signed) R.string.apple_play_failed else R.string.apple_signin_needed)) }
+        apple.onLoveFailed = { say(getString(R.string.action_failed)) }
+        am.listener = object : com.oneuibook.siren.next.apple.AppleMusic.Listener {
+            override fun onState(o: org.json.JSONObject) = apple.onState(o)
+            override fun onError(message: String) = apple.onError()
+        }
+        local.onTakeOver = { spotify.yieldToOther(); apple.yieldToOther() }
+        play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify, apple)
         // (old PlaybackGuard, PORT_PLAN P1: unplugged headphones pause Spotify in Siren's own player too)
         runCatching {
             registerReceiver(object : android.content.BroadcastReceiver() {
@@ -183,6 +196,9 @@ class SirenApp : Application() {
             com.oneuibook.siren.next.spotify.SpotifyBrowse(api, java.io.File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
         )
         browse.local = library
+        // (PORT_PLAN P6: Spotify's web player reads the catalog first, and again while the developer API asks to wait)
+        com.oneuibook.siren.next.spotify.SpotifyOpen.init(this, prefs, ci)
+        browse.spotify.web = com.oneuibook.siren.next.spotify.SpotifyOpen
         wireShared(prefs, ci)
         // the source's own Korean lines are looked for in a Korean app only (old rule), and only when Settings > Lyrics
         // wants them; providers in the user's order, switched-off ones skipped
@@ -264,9 +280,10 @@ class SirenApp : Application() {
                 art.follow(s)
                 lyrics.follow(s)
                 // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
+                val src = s.track?.id?.source
                 if (mixed.isActive) mixed.overlay(s).let { o -> if (o !== s) store.update { mixed.overlay(it) } }
-                // (an on-device song's queue is its player's own)
-                else if (s.track?.id?.source != com.oneuibook.siren.next.state.Source.LOCAL) upNext.follow(s)
+                // (an on-device or Apple Music song's queue is its player's own)
+                else if (src != com.oneuibook.siren.next.state.Source.LOCAL && src != com.oneuibook.siren.next.state.Source.APPLE) upNext.follow(s)
                 // listening recap and scrobbling count a song once per start (browse thread, N10)
                 com.oneuibook.siren.next.browse.RecapStore.onState(this@SirenApp, s.track, s.playback.playing)
                 browse.scrobbler.onState(s.track, s.playback.playing)
@@ -380,6 +397,7 @@ class SirenApp : Application() {
     fun playFromQueue(i: Int) {
         if (mixed.isActive) { mixed.jumpTo(mixed.index + 1 + i); return }
         if (local.owns) { local.jumpUpNext(i); return }
+        if (play.appleOwns) { apple.jumpUpNext(i); return }
         val s = store.value
         val spot = s.upNext.filter { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }
         val t = s.upNext.getOrNull(i)?.takeIf { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY } ?: return

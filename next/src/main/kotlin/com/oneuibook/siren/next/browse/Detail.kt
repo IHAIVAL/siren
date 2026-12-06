@@ -73,9 +73,13 @@ object DetailLoad {
         val a = (o?.optJSONObject("items") ?: o?.optJSONObject("tracks"))?.optJSONArray("items")
         if (a != null) return Items.of(a)
         // (API diet A11, Feb 2026 development mode: a playlist's songs are read only for playlists I made or edit with
-        // others; someone else's is not asked at all (old Spotify's 0-call filter) and the page says so. P6's web
-        // player will read them.)
-        if (o != null && !readable(s, o)) throw ApiError(403, "someone else's playlist", "not_own_playlist")
+        // others; someone else's is not asked of the developer API at all (old Spotify's 0-call filter). Spotify's web
+        // player reads them (PORT_PLAN P6); when it cannot, the page says so.)
+        if (o != null && !readable(s, o)) {
+            val web = s.web("/playlists/${it.id}/items?limit=50", true)?.optJSONArray("items")
+            if (web != null) return Items.of(web)
+            throw ApiError(403, "someone else's playlist", "not_own_playlist")
+        }
         // (Feb 2026: at most 50 per page on /playlists/{id}/items)
         val id = it.id
         return runCatching { Items.of(s.page("/playlists/$id/items?limit=50")) }.getOrElse { Items.of(s.page("/playlists/$id/tracks?limit=50")) }

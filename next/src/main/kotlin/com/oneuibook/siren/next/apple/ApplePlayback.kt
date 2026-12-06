@@ -1,0 +1,260 @@
+package com.oneuibook.siren.next.apple
+
+import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.PlayContext
+import com.oneuibook.siren.next.state.Playback
+import com.oneuibook.siren.next.state.PlayerStore
+import com.oneuibook.siren.next.state.RepeatMode
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Apple Music's playback half (0.20.0 AppleMusic's "playback", "like" and "state from the page" parts): Siren hands
+ * the page a queue, the page plays it with its own MusicKit, and what the page reports is written to the [PlayerStore]
+ * the way the other sources write theirs. Main thread.
+ *
+ * Not here (as 0.20.0): the sleep timer's fade (the page's sound has no level of Siren's), crossfade, a quality line.
+ */
+class ApplePlayback(
+    private val store: PlayerStore,
+    private val page: ApplePage,
+    private val clock: () -> Long,
+    private val later: (Long, () -> Unit) -> Unit,
+) {
+    /** Apple is about to sound: the other sources let go (old: LocalMusic.stopForOther, the Spotify web player paused). */
+    var onTakeOver: () -> Unit = {}
+    /** A play the page refused: [signedIn] false says to sign in (old toasts apple_play_failed / apple_signin_needed). */
+    var onFailed: (signedIn: Boolean) -> Unit = {}
+    /** The love rating could not be changed (old toast action_failed). */
+    var onLoveFailed: () -> Unit = {}
+
+    /** Apple plays the current song: set when Siren starts Apple playback, cleared when another source starts. */
+    var owner = false
+        private set
+
+    /** The song the player shows is Apple's and Apple's page makes the sound. */
+    val owns: Boolean get() = owner && store.value.track?.id?.source == Source.APPLE
+
+    /** The page's queue as tracks, and where the playing song is in it. */
+    private val queue = ArrayList<Track>()
+    private var index = -1
+
+    fun fullQueue(): List<Track> = ArrayList(queue)
+    fun currentIndex(): Int = index
+
+    /** What to play as a whole instead of a list of songs: MusicKit's "playlist", "album" or "station" and its id. */
+    data class Collection(val kind: String, val id: String)
+
+    /** Another source starts (Spotify, on-device): Apple stops and lets go of the player. */
+    fun yieldToOther() {
+        if (!owner) return
+        owner = false
+        page.command("pause", null, null)
+    }
+
+    /**
+     * Plays [tracks] from [start] (Apple ids in their track ids), or a whole album / playlist / station when
+     * [collection] is set; [context]: what the player says it plays from.
+     */
+    fun play(tracks: List<Track>, start: Int, collection: Collection?, context: PlayContext) {
+        if (tracks.isEmpty() && collection == null) return
+        val i = start.coerceIn(0, maxOf(0, tracks.size - 1))
+        // the other sources stop first
+        onTakeOver()
+        owner = true
+        queue.clear(); queue.addAll(tracks); index = i
+        val now = clock()
+        val first = tracks.getOrNull(i)
+        store.update { st ->
+            val s = if (first != null) st.withTrack(first, st.palette, upNext()) else st
+            s.copy(playback = Playback(playing = true, positionMs = 0, reportedAtMs = now, durationMs = first?.durationMs ?: s.playback.durationMs),
+                context = context, output = OutputDevice.THIS_PHONE)
+        }
+        if (first != null) loveLater(first)
+        val q = JSONObject()
+        if (collection != null) q.put(collection.kind, collection.id)
+        else q.put("songs", JSONArray().apply { for (t in tracks) put(idOf(t)) })
+        q.put("startWith", i)
+        page.whenReady {
+            page.command("queue", q) { _, err ->
+                if (err != null) {
+                    val t = clock()
+                    store.update { if (owns) it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(t), reportedAtMs = t)) else it }
+                    onFailed(page.authorized)
+                }
+            }
+        }
+    }
+
+    fun toggle() {
+        val st = store.value
+        val was = st.playback.playing
+        val now = clock()
+        store.update { it.copy(playback = it.playback.copy(playing = !was, positionMs = it.playback.positionAt(now), reportedAtMs = now)) }
+        page.command(if (was) "pause" else "play", null, null)
+    }
+
+    fun next() { zero(); page.command("next", null, null) }
+    fun previous() { zero(); page.command("prev", null, null) }
+
+    private fun zero() {
+        val now = clock()
+        store.update { it.copy(playback = it.playback.copy(positionMs = 0, reportedAtMs = now)) }
+    }
+
+    fun seek(ms: Long) {
+        val now = clock()
+        store.update { it.copy(playback = it.playback.copy(positionMs = maxOf(0L, ms), reportedAtMs = now)) }
+        page.command("seek", maxOf(0L, ms), null)
+    }
+
+    /** MusicKit: shuffle 0 off / 1 songs. */
+    fun toggleShuffle() {
+        val on = !store.value.shuffle
+        store.update { it.copy(shuffle = on) }
+        page.command("shuffle", if (on) 1 else 0, null)
+    }
+
+    /** Off → all → one; Siren's repeat → MusicKit's (0 none, 2 all, 1 one). */
+    fun cycleRepeat(): RepeatMode {
+        val next = when (store.value.repeat) { RepeatMode.OFF -> RepeatMode.ALL; RepeatMode.ALL -> RepeatMode.ONE; RepeatMode.ONE -> RepeatMode.OFF }
+        store.update { it.copy(repeat = next) }
+        page.command("repeat", kitRepeat(next), null)
+        return next
+    }
+
+    /** Jumps to the [i]-th song of the songs after this one (the queue list in the player, old playQueued). */
+    fun jumpUpNext(i: Int) {
+        val to = index + 1 + i
+        if (i < 0 || to >= queue.size) return
+        zero()
+        page.command("at", to, null)
+    }
+
+    /** The songs after the playing one (50 at most, as the on-device player's). */
+    private fun upNext(): List<Track> = if (index < 0) emptyList() else queue.drop(index + 1).take(UP_NEXT_MAX)
+
+    // ------------------------------------------------------------------ like = Apple's "love" rating
+
+    private fun loveLater(t: Track) = later(800) { if (store.value.track?.id == t.id) checkLoved() }
+
+    fun checkLoved() {
+        val t = store.value.track?.takeIf { it.id.source == Source.APPLE } ?: return
+        page.command("rating", JSONObject().put("id", idOf(t))) { o, _ ->
+            val v = (o?.optInt("v") ?: 0) == 1
+            store.update { if (it.track?.id == t.id) it.copy(track = it.track.copy(liked = v)) else it }
+        }
+    }
+
+    fun toggleLove() {
+        val t = store.value.track?.takeIf { it.id.source == Source.APPLE } ?: return
+        val now = !t.liked
+        store.update { if (it.track?.id == t.id) it.copy(track = it.track.copy(liked = now)) else it }
+        page.command("rate", JSONObject().put("id", idOf(t)).put("v", if (now) 1 else 0)) { _, err ->
+            if (err != null) {
+                store.update { if (it.track?.id == t.id) it.copy(track = it.track.copy(liked = !now)) else it }
+                onLoveFailed()
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ state from the page
+
+    /** The page's MusicKit reported (playing, position, shuffle, repeat, the song, the queue when it changed). */
+    fun onState(o: JSONObject) {
+        if (!owner) return
+        val it = o.optJSONObject("item")
+        val now = clock()
+        val before = store.value
+        val expected = before.playback.positionAt(now)
+        var newTrack: Track? = null
+        var durationNow = 0L
+        val qi = o.optInt("idx", -1)
+        if (qi >= 0) index = qi
+        o.optJSONArray("queue")?.let { arr ->
+            val l = ArrayList<Track>()
+            for (k in 0 until arr.length()) {
+                val t = fromItem(arr.optJSONObject(k)) ?: continue
+                // a song from the list Siren sent: keep its richer fields
+                l.add(queue.firstOrNull { x -> idOf(x) == idOf(t) } ?: t)
+            }
+            queue.clear(); queue.addAll(l)
+        }
+        if (it != null && it.optString("id").isNotEmpty()) {
+            val id = it.optString("id")
+            val cur = before.track
+            if (cur == null || cur.id.source != Source.APPLE || idOf(cur) != id) {
+                newTrack = queue.firstOrNull { q -> idOf(q) == id } ?: fromItem(it)
+            } else if (cur.durationMs <= 0 && it.optLong("dur", 0) > 0) durationNow = it.optLong("dur")
+        }
+        val playing = o.optBoolean("playing")
+        val pos = o.optLong("pos", expected)
+        val shuffle = o.optInt("shuffle", 0) == 1
+        val repeat = repeatOf(o.optInt("repeat", kitRepeat(before.repeat)))
+        val up = upNext()
+        val changed = newTrack != null || durationNow > 0 || playing != before.playback.playing || shuffle != before.shuffle ||
+            repeat != before.repeat || up != before.upNext || Math.abs(pos - expected) > DRIFT_MS
+        if (!changed) return
+        store.update { st ->
+            var s = st
+            if (newTrack != null) s = s.withTrack(newTrack, s.palette, up)
+            else if (durationNow > 0 && s.track != null) s = s.copy(track = s.track.copy(durationMs = durationNow))
+            s.copy(upNext = up, shuffle = shuffle, repeat = repeat, output = OutputDevice.THIS_PHONE,
+                playback = Playback(playing = playing, positionMs = pos, reportedAtMs = now,
+                    durationMs = s.track?.durationMs?.takeIf { d -> d > 0 } ?: s.playback.durationMs))
+        }
+        if (newTrack != null) loveLater(newTrack)
+    }
+
+    /** The page reported a playback error (old: the player shows paused and says the song could not be played). */
+    fun onError() {
+        if (owns) {
+            val now = clock()
+            store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(now), reportedAtMs = now)) }
+        }
+        onFailed(true)
+    }
+
+    companion object {
+        const val UP_NEXT_MAX = 50
+        /** A reported position this far from where the player thinks it is gets written (old: 1500 ms). */
+        const val DRIFT_MS = 1500L
+
+        /** "apple:songs:123" → "123" (old idOf). */
+        fun idOf(t: Track): String = t.id.local.substringAfterLast(':')
+
+        fun kitRepeat(r: RepeatMode): Int = when (r) { RepeatMode.ONE -> 1; RepeatMode.ALL -> 2; RepeatMode.OFF -> 0 }
+        fun repeatOf(k: Int): RepeatMode = when (k) { 1 -> RepeatMode.ONE; 2 -> RepeatMode.ALL; else -> RepeatMode.OFF }
+
+        /** artwork.url is a template: "{w}x{h}bb.{f}" (old art). */
+        fun art(attrs: JSONObject?, px: Int): String? {
+            val u = attrs?.optJSONObject("artwork")?.optString("url", "") ?: return null
+            if (u.isEmpty()) return null
+            return u.replace("{w}", px.toString()).replace("{h}", px.toString()).replace("{f}", "jpg")
+        }
+
+        /** A song resource (catalog "songs" or "library-songs") as a track; null for anything else (old track). */
+        fun track(o: JSONObject?): Track? {
+            if (o == null) return null
+            val type = o.optString("type")
+            if (type != "songs" && type != "library-songs") return null
+            val a = o.optJSONObject("attributes") ?: return null
+            val id = o.optString("id").ifEmpty { return null }
+            return Track(TrackId.of(Source.APPLE, "$type:$id"), a.optString("name"), a.optString("artistName"), a.optString("albumName"),
+                a.optLong("durationInMillis", 0), art(a, 600))
+        }
+
+        /** The page's own flat item ({id, type, name, artist, album, dur, art}) as a track (old onState's fields). */
+        fun fromItem(q: JSONObject?): Track? {
+            if (q == null) return null
+            val id = q.optString("id").ifEmpty { return null }
+            val tpl = q.optString("art", "")
+            val art = if (tpl.isEmpty()) null else art(JSONObject().put("artwork", JSONObject().put("url", tpl)), 600)
+            return Track(TrackId.of(Source.APPLE, q.optString("type", "songs").ifEmpty { "songs" } + ":" + id), q.optString("name"),
+                q.optString("artist"), q.optString("album"), q.optLong("dur", 0), art)
+        }
+    }
+}

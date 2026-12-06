@@ -152,8 +152,9 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         }
         // (내 기기 음악: the songs on this device, old localSearch; no genre grid, its tiles are Spotify searches)
         val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
-        if (shownQ.isEmpty()) { browse(m, s, genres = !local); return@PageFrame }
+        if (shownQ.isEmpty()) { browse(m, s, genres = !local && m.source != com.oneuibook.siren.next.state.Source.APPLE); return@PageFrame }
         if (local) { item(key = "local:$shownQ") { LocalPages.SearchResults(m, a, shownQ) }; return@PageFrame }
+        if (m.source == com.oneuibook.siren.next.state.Source.APPLE) { item(key = "apple:$shownQ") { ApplePages.SearchResults(m, a, shownQ) }; return@PageFrame }
         item(key = "res:$shownQ:${s.run}") {
             val got = rememberLoaded(m.spotify, shownQ to s.run) {
                 val o = m.spotify.get(SearchState.PATH + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(shownQ))

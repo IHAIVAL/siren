@@ -32,8 +32,6 @@ import com.oneuibook.siren.next.spotify.SpotifyAuth
  * the first-run guide before the alpha): every friend makes their own Spotify developer app (the daily request limit is
  * per Client ID), copies the redirect URI, pastes the Client ID (checked: 32 hex digits), and signs in. Below: what to do
  * when the limit runs out, and when it does not work. Without a Client ID the sign-in buttons and the tour's end lead here.
- *
- * Not yet as in 0.20.0: the "web player sign-in" row under the limit's group comes with the web-player fallback (P6).
  */
 object SetupGuide {
     const val DASHBOARD = "https://developer.spotify.com/dashboard"
@@ -126,8 +124,8 @@ internal fun SetupGuidePage(m: BrowseModel, a: BrowseActions) {
             }
         }
         Caption(stringResource(R.string.guide_step4_note))
-        // (the web player's sign-in row of 0.20.0 comes back with the web-player fallback, PORT_PLAN P6)
-        Group(null) { GroupRow(stringResource(R.string.guide_quota), BIcon.CLOCK) }
+        // (old SetupGuide: the web player's sign-in under the limit's group, PORT_PLAN P6)
+        Group(stringResource(R.string.guide_quota)) { WebSignInRow(ctx, tick) { tick++ } }
         Caption(stringResource(R.string.guide_quota_note))
         Group(stringResource(R.string.guide_trouble)) {
             GroupRow(stringResource(R.string.open_dashboard), BIcon.GLOBE, onClick = { SetupGuide.openDashboard(ctx) })

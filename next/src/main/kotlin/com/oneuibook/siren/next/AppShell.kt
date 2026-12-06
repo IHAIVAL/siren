@@ -176,6 +176,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                 }
                 override fun like() {
                     val t = app.store.value.track ?: return
+                    // (Apple Music: the song's "love" rating, old AppleMusic.toggleLove)
+                    if (t.id.source == Source.APPLE) { app.apple.toggleLove(); return }
                     if (t.id.source != Source.SPOTIFY) return
                     m.liked.set(t.id.local, !t.liked)
                     app.store.update { it.copy(track = it.track?.copy(liked = !t.liked)) }
@@ -310,6 +312,12 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
         val at = list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0)
         app.play.playLocal(list, at, sourceKey, sourceTitle, shuffle)
     }
+    override fun playApple(tracks: List<com.oneuibook.siren.next.state.Track>, index: Int, collection: com.oneuibook.siren.next.apple.ApplePlayback.Collection?,
+                           context: com.oneuibook.siren.next.state.PlayContext) = app.play.playApple(tracks, index, collection, context)
+    override fun signIn(source: Source) {
+        if (source == Source.APPLE) com.oneuibook.siren.next.apple.AppleMusic.signIn(activity, app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE))
+    }
+    override fun startApple() = com.oneuibook.siren.next.apple.AppleMusic.start(activity, app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE))
     override fun askLocalPermission() {
         val p = mutableListOf(com.oneuibook.siren.next.local.LocalLibrary.permission())
         runCatching { activity.requestPermissions(p.toTypedArray(), MainActivity.REQ_LOCAL) }

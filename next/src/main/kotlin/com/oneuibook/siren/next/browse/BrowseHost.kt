@@ -88,7 +88,10 @@ fun BrowseHost(
                 holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) wash else null) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
+                    // (Apple Music: its library and lists from its web player, old ApplePages.home / libraryPage)
+                    val apple = m.source == com.oneuibook.siren.next.state.Source.APPLE
                     if (route == null && local && LocalPages.root(tab) != null) LocalPages.Root(m, a, tab, padding)
+                    else if (route == null && apple && ApplePages.root(tab) != null) ApplePages.Root(m, a, tab, padding)
                     else if (route == null) when (tab) {
                         Tab.HOME -> HomePage(m, a, padding, m.refresh)
                         Tab.EXPLORE -> ExplorePage(m, a, padding, m.refresh)
@@ -122,7 +125,11 @@ private fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingVal
             if (com.oneuibook.siren.next.local.LocalLibrary.isLocal(r.item)) LocalListPage(m, a, r.item, padding) else DetailPage(m, a, r.item, padding)
         }
         is Route.Artist -> PageWash(r.item.bigImage ?: r.item.image, washOn(m)) { ArtistPage(m, a, r.item, padding) }
-        is Route.Listing -> if (r.kind.startsWith(LocalPages.KIND)) LocalPages.Listing(m, a, r, padding, root = false) else ListingPage(m, a, r, padding)
+        is Route.Listing -> when {
+            r.kind.startsWith(LocalPages.KIND) -> LocalPages.Listing(m, a, r, padding, root = false)
+            r.kind.startsWith(ApplePages.KIND) -> ApplePages.Listing(m, a, r, padding, root = false)
+            else -> ListingPage(m, a, r, padding)
+        }
         is Route.Releases -> ReleasesPage(m, a, r, padding)
         is Route.Recap -> RecapPage(m, a, r, padding)
         is Route.Settings -> com.oneuibook.siren.next.settings.SettingsPage(m, a, r.page, padding)

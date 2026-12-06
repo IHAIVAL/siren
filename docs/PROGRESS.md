@@ -4278,3 +4278,41 @@ A1~A10은 이번 수정 빌드에, 웹 플레이어 먼저 묻기(P6: 옛 `Spoti
 - 기존 LocalPlaybackTest의 `now`(지금 재생 중인 소리)는 마지막으로 연 소리였는데, 갭리스가 다음 곡을 미리 열므로 "화면에 보이는 곡의 소리"로 바꿈. 가짜 소리는 MediaPlayer처럼 끝날 때 넘겨받은 다음 곡을 스스로 시작. 기대값은 그대로.
 옮기지 않은 것: USB 비트퍼펙트(Q2), 음질 줄의 "→ 블루투스 코덱" 표시(P2 목록 밖, 필요하면 따로).
 [실기] 확인 항목: 크로스페이드 6초로 기기 음악 두 곡 겹침(끊김 없는지), 갭리스(라이브 앨범 이어짐), 일시정지·재생 페이드(기기 음악, 앱 안 Spotify), 밸런스 L/R, ReplayGain 태그 있는 곡, 소리 페이지 신호 경로(스피커/버즈/유선/USB), 근처 기기 권한 뒤 코덱, BPM 표시.
+
+### P6: 웹 플레이어 대체 + Apple Music (12-07, Opus 스레드 `claude/project-thread-h2kejq`)
+
+계획 `docs/PORT_PLAN.md`의 P6 + 사용자 "애플뮤직 웹버전 활성화"(Apple Music 보류 해제). 0.0.10 API 절약 작업(7higg8 @ 13a354b6) 위. APK는 이 스레드에서 내지 않음.
+
+| 항목 | 커밋 | 확인 |
+|---|---|---|
+| 웹 플레이어가 먼저 읽기, 대기·거절 뒤 다시 웹 (old SpotifyOpen, SpotifyOpenMap, Spotify.callCached 순서) | 82370cd6 | SpotifyOpenTest 순서 테스트 5개 |
+| 곡 라디오 = 웹 플레이어의 Spotify 라디오, 없으면 아티스트 라디오 (old SpotifyRadio) | d7ac4f49 | SpotifyOpenTest radio |
+| 아티스트 페이지: 실제 인기곡, 비슷한 아티스트, 소개(월 청취자, 팔로워·순위, 소개글, 도시) (old overview) | db322d09 | SpotifyOpenTest overview |
+| 설정 > 계정: 웹 플레이어 대체 스위치, 웹 플레이어 로그인 (안내 페이지에도) | fe761486 | 컴파일 |
+| 자가 진단: 웹 플레이어 상태, 앨범 하나, 로그인한 보관함 | e54c77ef | 실기기에서 |
+| 남의 플레이리스트 곡 = 웹 플레이어 (개발자 API는 안 물음, A11) | 7912d212 | SpotifyOpenTest |
+| Apple Music 숨은 페이지 (old AppleMusic: 허용 목록, nonce, Widevine은 apple.com만, 로그인 창, 쿠키 옮기기), 재생을 플레이어 상태에, ♥ = 사랑 표시 | 4f509081 | AppleMusicTest |
+| Apple Music 화면: 로그인 카드, 홈·보관함 줄, 목록, 검색, 계정 카드 (old ApplePages) | f45381cd | AppleMusicTest rows/routes |
+| 자가 진단: Apple Music 페이지와 로그인 유지 (old SelfTest.apple) | 28188f5b | 실기기에서 |
+| 테스트: 0.20.0 SpotifyOpenMapTest·WebApiGapsTest·AppleMusicTest + 새 순서·재생 테스트 | 2535f4dc, 2ca9e6ab | 26 + 19개 통과 |
+
+0.20.0과 다른 점:
+- 웹 플레이어로 다시 묻는 경우가 429뿐 아니라 403·404(개발자 모드에서 없어진 주소, 0.0.10의 "refused"/"budget")에도. 2026년 2월 개발자 모드 변경으로 남의 플레이리스트 곡, 아티스트 인기곡이 개발자 API로는 안 나오기 때문.
+- 남의 플레이리스트는 개발자 API에 묻지 않고 바로 웹 플레이어로(0.0.10이 `not_own_playlist`로 비워 둔 곳).
+- 아티스트 인기곡: 개요에서 받은 것이 있으면 `/artists/{id}/top-tracks`를 묻지 않음.
+- 알림으로 Spotify 상태 읽기("Spotify 앱 따라가기")는 넣지 않음(Q1 답).
+- 웹 플레이어와 Apple 페이지는 Robolectric·CI 빌드에서는 시작하지 않음(30초 대기, 실제 네트워크 방지).
+- Apple 계정 카드: 로그인돼 있으면 누를 때 "Apple Music 로그아웃" 대화상자(옛 메뉴 한 줄 대신).
+- Apple 반복 모드: 페이지가 알려 주는 MusicKit 값을 그대로 표시(옛 코드는 무시).
+- Apple 재생은 0.20.0처럼 슬립 타이머 페이드 없음, 음질 줄 없음, 통합 플레이리스트에 없음.
+- 이어폰을 빼면 Apple도 멈춤(설정 "이어폰을 빼면 일시정지"를 따름). 0.20.0은 Apple을 제외했음, 사용자 승인 12-07 01:16 KST.
+- Apple은 탐색 탭이 없음(옛 앱도 없음): 탐색은 Spotify 탐색 그대로.
+
+[실기기] 확인 목록:
+1. Spotify 한도에 걸린 상태에서 앨범·아티스트·검색이 웹 플레이어로 열리는지, 자가 진단 "web player fallback (an album)"이 PASS인지.
+2. 설정 > 계정 > 웹 플레이어 로그인 뒤 자가 진단 "web player library (signed in)"이 PASS인지, 숨은 페이지가 Connect 기기 목록에 뜨지 않는지.
+3. 곡 메뉴 > 곡 라디오가 Spotify 라디오로 열리는지.
+4. 아티스트 페이지에 비슷한 아티스트, 소개 카드가 나오는지.
+5. Apple Music 고르기 → 로그인 → 보관함 곡이 끝까지 재생되는지(전곡 재생이 가장 큰 미지수).
+6. 앱을 껐다 켜도 Apple 로그인이 유지되는지(자가 진단 "apple"이 PASS).
+7. Apple 곡에서 ♥, 다음·이전, 셔플, 반복, 대기열 탭, Spotify/기기 음악으로 바꿀 때 Apple이 멈추는지.

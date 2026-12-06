@@ -7,6 +7,7 @@ import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The browse side's reads (home, explore, search, library, detail pages): every GET goes through [SpotifyApi] (host
@@ -27,6 +28,8 @@ class SpotifyBrowse(
     companion object {
         private const val MIN = 60_000L
         const val MY_PLAYLISTS = "/me/playlists?limit=50"
+        /** Developer-API answers after which the web player is asked (see [fetch]). */
+        private val WEB_AFTER = setOf(429, 403, 404)
         private const val HOUR = 60 * MIN
         private const val DAY = 24 * HOUR
 
@@ -104,6 +107,16 @@ class SpotifyBrowse(
     /** How long Spotify still asks browsing to wait (ms). */
     fun browseWaitMs(): Long = api.browseWaitMs()
 
+    /**
+     * Spotify's web player (0.20.0's SpotifyOpen, PORT_PLAN P6): asked first for what it can answer at once, and again,
+     * waiting for its page, when the developer API refuses (see [fetch]). Null: not used (tests, before the app sets it).
+     */
+    @Volatile var web: WebCatalog? = null
+
+    /** Answers the web player gave / could not give since the app started (self-test). */
+    val webAnswers = AtomicInteger()
+    val webFailed = AtomicInteger()
+
     private fun file(path: String) = File(dir, sha1(path) + ".json")
 
     /** The last answer kept for [path], however old (within [keepMs]); null if none. Never touches the network. */
@@ -155,11 +168,9 @@ class SpotifyBrowse(
         val running = flying.putIfAbsent(path, mine)
         if (running != null) return runCatching { running.get() }.getOrElse { s ?: throw (it.cause ?: it) }
         try {
-            val j = api.call("GET", path)
-            val t = now()
+            val j = fetch(path)
             noteSnapshot(path, j)
-            mem[path] = Saved(t, j)
-            runCatching { dir.mkdirs(); val tmp = File(dir, file(path).name + ".tmp"); tmp.writeText("$t\n$j"); tmp.renameTo(file(path)) }
+            keep(path, j)
             mine.complete(j)
             return j
         } catch (e: Exception) {
@@ -200,6 +211,53 @@ class SpotifyBrowse(
         val had = snaps[path] ?: return false
         return listedSnapshot(id) == had
     }
+
+    private fun keep(path: String, j: JSONObject) {
+        val t = now()
+        mem[path] = Saved(t, j)
+        runCatching { dir.mkdirs(); val tmp = File(dir, file(path).name + ".tmp"); tmp.writeText("$t\n$j"); tmp.renameTo(file(path)) }
+    }
+
+    /**
+     * One answer from the network (old Spotify.callCached, 12-02 "api 호출은 중요한거에만"): the web player first when it
+     * can answer at once, else the developer API; when that asks to wait (429), or refuses a path development-mode apps
+     * lost in Feb 2026 (403/404: others' playlists' songs, an artist's top songs), the web player again, waiting for its
+     * page; when that fails too, the developer API's error (and [get] falls back on what is kept).
+     */
+    private fun fetch(path: String): JSONObject {
+        val w = web?.takeIf { it.handles(path) }
+        if (w != null && w.usable()) runCatching { w.ask(path, true) }.getOrNull()?.let { webAnswers.incrementAndGet(); return it }
+        try {
+            return api.call("GET", path)
+        } catch (e: ApiError) {
+            if (w == null || e.code !in WEB_AFTER) throw e
+            val o = runCatching { w.ask(path, false) }.getOrNull()
+            if (o == null) { webFailed.incrementAndGet(); throw e }
+            webAnswers.incrementAndGet()
+            return o
+        }
+    }
+
+    /**
+     * An answer only the web player has (Siren's own `/artists/{id}/overview`: real top songs, fans also like, About), kept
+     * like the others (old Spotify.callWeb). [wait] false: a fresh kept one or null, nothing sent; true: the web player is
+     * asked when none is fresh (its page may take a while to start), else the last kept one however old. Off the main thread.
+     */
+    fun web(path: String, wait: Boolean): JSONObject? {
+        val s = saved(path)
+        if (savedOnly.get() == true) return s
+        if (s != null && now() - savedAt(path) < freshMs(path)) return s
+        if (!wait) return null
+        val w = web?.takeIf { it.handles(path) && it.usable() } ?: return s
+        val o = runCatching { w.ask(path, false) }.getOrNull()
+        if (o == null) { webFailed.incrementAndGet(); return s }
+        webAnswers.incrementAndGet()
+        keep(path, o)
+        return o
+    }
+
+    /** Spotify's own radio playlist for a song or artist uri (the web player's "Go to song radio"), or null. Off the main thread. */
+    fun radio(seedUri: String): String? = web?.takeIf { it.usable() }?.let { runCatching { it.radio(seedUri) }.getOrNull() }
 
     /** The "items" of a GET (inside [key] when the list is wrapped, as in search and followed artists). */
     fun page(path: String, key: String? = null): JSONArray {
