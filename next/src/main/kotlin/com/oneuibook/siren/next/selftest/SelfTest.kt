@@ -18,6 +18,7 @@ import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsText
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyApi
+import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.Track
 import org.json.JSONArray
@@ -433,11 +434,14 @@ object SelfTest {
         val sb = StringBuilder()
         sb.append("client ID: ").append(if (id.isEmpty()) "not set" else mask(id)).append('\n')
         sb.append("signed in: ").append(app.auth.loggedIn).append(", streaming scope: ").append(app.auth.hasScope("streaming")).append('\n')
-        sb.append("waiting: ").append(if (left > 0) (left / 60_000).toString() + " min (" + app.api.lastRateReason + ")" else "no")
+        sb.append("waiting: ").append(if (left > 0) (left / 60_000).toString() + " min (" + app.api.lastRateReason + ")" else "no").append('\n')
+        sb.append("web player fallback: ").append(if (SpotifyOpen.enabled()) "on" else "off").append(", usable ").append(SpotifyOpen.usable())
+            .append(", signed in ").append(SpotifyOpen.signedIn()).append(", answers this run ").append(app.browse.spotify.webAnswers.get())
+            .append(" (failed ").append(app.browse.spotify.webFailed.get()).append(')')
         when {
             id.isEmpty() -> st.done("FAIL", "no Client ID", sb.toString())
             !app.auth.loggedIn -> st.done("FAIL", "not signed in", sb.toString())
-            left > 3_600_000 -> st.done("FAIL", "request limit used up, " + (left / 3_600_000 + 1) + " h left", sb.toString())
+            left > 3_600_000 -> st.done(if (SpotifyOpen.usable()) "WARN" else "FAIL", "request limit used up, " + (left / 3_600_000 + 1) + " h left", sb.toString())
             left > 0 -> st.done("WARN", "Spotify asks to wait " + (left / 1000) + " s", sb.toString())
             else -> st.done("PASS", "signed in, no wait", sb.toString())
         }
@@ -465,6 +469,42 @@ object SelfTest {
                 me.done("FAIL", e.javaClass.simpleName + ": " + e.message, null, SystemClock.elapsedRealtime() - t0)
             }
         }
+        webPlayer()
+    }
+
+    /** 0.20.0's web-player checks (PORT_PLAN P6): one album through it, and signed in, the library's first rows. */
+    private fun webPlayer() {
+        val web = add("spotify", "web player fallback (an album)")
+        if (!SpotifyOpen.enabled()) web.done("SKIP", "switched off in settings")
+        else {
+            val t0 = SystemClock.elapsedRealtime()
+            SpotifyOpen.lastFailure = null
+            val o = try { SpotifyOpen.get("/albums/4aawyAB9vmqN3uQ7FjRGTy") } catch (e: Exception) { null }
+            val ms = SystemClock.elapsedRealtime() - t0
+            if (o != null && o.optString("name").isNotEmpty()) web.done("PASS", "\"" + o.optString("name") + "\", " + (o.optJSONObject("tracks")?.optJSONArray("items")?.length() ?: 0) + " songs", null, ms)
+            else web.done("FAIL", "no answer from the web player (usable=" + SpotifyOpen.usable() + ")", SpotifyOpen.lastFailure, ms)
+        }
+        // (signed in to the web player, the library comes from there too while the API waits; the answer's keys go in the
+        // report when it cannot be read, so its reader can be fixed from a tester's report)
+        val lib = add("spotify", "web player library (signed in)")
+        if (!SpotifyOpen.enabled()) { lib.done("SKIP", "switched off in settings"); return }
+        if (!SpotifyOpen.signedIn()) { lib.done("SKIP", "web player not signed in"); return }
+        val parts = ArrayList<String>()
+        var bad = 0
+        val detail = StringBuilder()
+        val t0 = SystemClock.elapsedRealtime()
+        for ((name, path) in listOf("liked" to "/me/tracks?limit=5", "playlists" to "/me/playlists?limit=5",
+                "albums" to "/me/albums?limit=5", "artists" to "/me/following?type=artist&limit=5")) {
+            SpotifyOpen.lastFailure = null
+            val o = try { SpotifyOpen.get(path) } catch (e: Exception) { null }
+            val src = o?.optJSONObject("artists") ?: o
+            if (src?.optJSONArray("items") != null) parts.add(name + " " + src.optInt("total"))
+            else { bad++; parts.add("$name failed"); detail.append(name).append(": ").append(SpotifyOpen.lastFailure).append('\n') }
+        }
+        val pl = try { SpotifyOpen.get("/playlists/37i9dQZF1DXcBWIGoYBM5M") } catch (e: Exception) { null }
+        if (pl?.optJSONObject("items")?.optJSONArray("items") != null) parts.add("public playlist " + pl.optJSONObject("items")!!.optJSONArray("items")!!.length())
+        else { bad++; parts.add("public playlist failed"); detail.append("playlist: ").append(SpotifyOpen.lastFailure).append('\n') }
+        lib.done(if (bad == 0) "PASS" else "FAIL", parts.joinToString(", "), detail.toString().ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
     }
 
     // ------------------------------------------------------------------ lyrics
