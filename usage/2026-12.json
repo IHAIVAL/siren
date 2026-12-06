@@ -26,7 +26,8 @@
    "reports": 1,
    "models": {
     "SM-F956N": 1
-   }
+   },
+   "feedback": 1
   }
  },
  "alerts": {}
