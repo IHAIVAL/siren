@@ -133,10 +133,29 @@ jobs:
           (cd dist && sha256sum "siren-$VER.apk" > "siren-$VER.apk.sha256" && cat "siren-$VER.apk.sha256")
           ls -l dist
           echo "::notice::APK $(stat -c %s "dist/siren-$VER.apk") bytes"
+      # the published APK has only arm64-v8a native code; the smoke runs a copy with x86_64 added (same code, same R8)
+      - name: Smoke copy with x86_64
+        env:
+          KS_B64: ${{ secrets.SIREN_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.SIREN_KEYSTORE_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/smoke.jks"; PW="$(openssl rand -hex 24)"; echo "::add-mask::$PW"
+          keytool -genkeypair -keystore "$KS" -storetype PKCS12 -storepass "$PW" -keypass "$PW" -alias siren \
+            -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Siren smoke" > /dev/null 2>&1
+          umask 077
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=siren\nkeyPassword=%s\n' "$KS" "$PW" "$PW" > keystore.properties
+          ./gradlew --no-daemon :next:assembleRelease -PsirenSmokeX86=true -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
+          rm -f keystore.properties "$KS"
+          mkdir -p smoke && cp next/build/outputs/apk/release/next-release.apk "smoke/siren-$VER-x86.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: release-apk
           path: dist
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-apk
+          path: smoke
           retention-days: 3
   # The release build is shrunk by R8 (debug builds are not): start it on an emulator before anything is published.
   smoke:
@@ -149,7 +168,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: release-apk
+          name: smoke-apk
           path: /tmp/dist
       - name: Enable KVM
         run: |

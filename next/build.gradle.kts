@@ -75,6 +75,9 @@ android {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
+            // next-release.yml's emulator smoke builds a second copy with x86_64 added (-PsirenSmokeX86=true); the
+            // published APK stays arm64-v8a only
+            if ((findProperty("sirenSmokeX86") as String?) == "true") ndk { abiFilters += listOf("x86_64") }
         }
     }
 
