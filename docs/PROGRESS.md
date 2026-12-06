@@ -4038,3 +4038,14 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 유튜브 가사 영상 읽기(15번): 0.0.7에 넣지 못함(옛 코드 1,900줄 + ONNX Runtime, 클라우드에서 검증 불가). 다음 빌드.
 - 커밋: 수정 1–12번은 PlayerScreen·PlayerLayout·BehaviourTest에서 겹쳐 한 커밋(c62f99e0)으로, 나머지는 기능별 커밋.
 - 테스트 기대값을 요청 디자인에 맞춰 바꾼 것: LayoutTest 가사 상자(Aa 줄 끝까지), PlateauRowsTest 올린 블록(12dp)·커버 아래 카드(오른쪽 칸 카드와 같음), ClassicTest wideFoldInner(커버 맞춤), LayoutTest의 와이드 폴드 예외 삭제(이제 플래토가 커버를 가리지 않음), S12·P10.
+
+### N8 유튜브 가사 영상 읽기 → 0.0.8 (브랜치 `claude/project-thread-7zg12p`)
+
+- 범위(사용자 12-06 17:08 KST 선택 "0.0.7 지금, 영상 읽기는 0.0.8"): b42 피드백 15번만. ONNX Runtime은 사용자 승인(12-06 15:48 KST), 버전은 옛 앱과 같은 1.32.0.
+- 옛 `LyricsVideoOcr.kt` → `lyrics/VideoOcr.kt`, `LyricsVideoWeb.kt` → `lyrics/VideoWeb.kt`로 값·규칙 그대로 옮김: 유튜브 검색에서 팬 가사 영상 고르기, 화면만 있는 480p 이하 스트림(`*.googlevideo.com`, https)을 캐시에 받아 초당 2장 읽기, PaddleOCR 감지 v3 + 한국어 인식 v5(모델 약 16MB는 처음 한 번 huggingface.co의 고정 리비전에서 받고 고정 SHA-256으로 확인, APK에는 없음), 읽은 줄을 동기 가사에 시간 차를 맞춰 올림, 발음 줄과 번역 줄 가르기. 받을 수 없는 영상은 보이지 않는 WebView(m.youtube.com만, 브리지 없음)에서 소리 없이 틀어 읽음. 읽은 줄은 cacheDir/lyrics_ocr에 보관, 못 찾은 곡은 14일 뒤 다시.
+- 언제 읽나: (1) 자동: 다른 언어의 동기 가사에 한국어 줄이 없을 때, Wi-Fi에서, 기본은 충전 중에만(설정 > 가사에 스위치 둘, 옛 값 그대로 기본 켬). (2) 직접: 가사 직접 연결 > "가사 영상 읽기"(클립보드의 유튜브 링크 또는 같은 검색), 링크 붙여넣기·브라우저의 "이 가사 연결"에 유튜브 영상 주소(자막이 있으면 자막이 동기 가사, 없으면 화면을 읽음). 진행률은 연결 시트와 Aa > 가사 출처에 나옴.
+- Next 쪽 연결: `LyricsStore.onFound`(가사가 나왔을 때 알림)와 `LyricsStore.amend`(보이는 가사를 원자적으로 바꾸고 디스크에도 씀), `LyricsLink.Outcome.READING`. 옛 규칙 그대로: 직접 연결한 가사와 자체 번역이 있는 가사에는 올리지 않음(`VideoOcr.takes`, 영상에서 읽은 줄 위에는 다시 읽어 올림).
+- APK: ONNX Runtime 네이티브 라이브러리 때문에 커짐(테스트 빌드 약 45MB → 79MB). 기본은 arm64-v8a만, 테스트(debug) 빌드에만 x86_64 추가(같은 APK를 Ally의 x86_64 에뮬레이터에서 확인해야 함. ARM 변환기로는 옛 앱이 시작 때 죽었음, 12-05). 옛 앱처럼 압축해 넣음. 배포(release) 빌드는 arm64-v8a만.
+- ONNX Runtime 1.32.0의 시작 프로바이더 제거(발견 12-06): AAR이 `ai.onnxruntime.TelemetryInitializer` ContentProvider를 매니페스트에 넣어, 앱을 켤 때마다 36MB 라이브러리를 올리고 라이브러리 자체의 사용 통계(Microsoft 1DS) 전송을 준비함. Next 매니페스트에서 `tools:node="remove"`로 빼고, 엔진을 만들 때 `OrtEnvironment.setTelemetry(false)`도 부름. 병합된 매니페스트에 프로바이더가 없는 것을 APK에서 확인. 옛 앱(0.20.0까지)은 같은 버전을 쓰면서 이 프로바이더가 그대로 들어가 있음(옛 앱 매니페스트에는 제거 줄이 없음).
+- 옮기지 않은 것: 옛 자가 진단의 단계별 영상 읽기 점검(`probe`), 원어 제목으로 검색(`LyricsTitle`이 Next에 아직 없음), 좋아요 곡 미리 읽기(Pregen). 자가 진단의 가사 항목에는 마지막 읽기 기록만 넣음.
+- 테스트: VideoOcrTest(옛 LyricsVideoOcrTest 15개 + 올릴 수 있는 가사 규칙), LyricsLinkTest(유튜브 주소: 자막 / 읽기 / 올릴 가사 없음), LyricsPickTest(나중에 온 줄이 화면과 디스크에). 기대값을 새 동작에 맞춰 바꾼 것: LyricsLinkTest.addresses와 검사 M6의 "연결할 수 없는 주소" 예시를 유튜브 영상에서 검색 페이지로(유튜브 영상은 이제 읽을 수 있는 주소). 실제 영상 읽기는 Robolectric에서 꺼져 있어(`off`) Ally의 실제 APK에서만 확인.
