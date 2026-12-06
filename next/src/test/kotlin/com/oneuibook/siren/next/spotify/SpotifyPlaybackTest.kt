@@ -544,4 +544,29 @@ class SpotifyPlaybackTest {
         assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
         assertEquals("Desk PC", store.value.output.name)
     }
+
+    /** N2: the PC handed playback to this phone; the in-app device's playing state asks once, the player says this phone. */
+    @Test fun connectN2PlaybackHandedHereIsNoticed() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PC", "Desk PC")) }
+        pb.refresh(force = true)
+        assertEquals("Desk PC", store.value.output.name)
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren Next")) }
+        sent.clear()
+        clock += 1000
+        pb.onSdkState(sdk("T1", 6000))
+        pb.onSdkState(sdk("T1", 6100))
+        assertTrue("the 4 s limit holds: $sent", sent.none { it.startsWith("GET /me/player") })
+        runTimers(clock + SpotifyPlayback.REFRESH_MIN_MS)
+        assertEquals("asked once", 1, sent.count { it.startsWith("GET /me/player?") })
+        assertEquals(OutputDevice.THIS_PHONE, store.value.output)
+        assertTrue(pb.inAppActive)
+        // a paused state from the page while the PC plays asks nothing
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PC", "Desk PC")) }
+        clock += 10_000; pb.refresh(force = true); sent.clear()
+        clock += 10_000
+        pb.onSdkState(sdk("T1", 6000, paused = true))
+        runTimers(clock + 10_000)
+        assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player") })
+    }
 }

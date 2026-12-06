@@ -187,6 +187,17 @@ class SpotifyPlayback(
         }
     }
 
+    private var refreshQueued = false
+
+    /** `/me/player` now, or once the 4 s limit allows it (asked at most once meanwhile). */
+    private fun refreshSoon() {
+        val wait = lastRefresh + REFRESH_MIN_MS - clock()
+        if (wait <= 0) { refresh(); return }
+        if (refreshQueued) return
+        refreshQueued = true
+        later(wait) { refreshQueued = false; refresh() }
+    }
+
     /** A `/me/player` answer asked at [requestedAt]. */
     fun applyApi(o: JSONObject, requestedAt: Long) {
         if (yielded || requestedAt < lastCommand) return
@@ -235,7 +246,12 @@ class SpotifyPlayback(
         endFadeIn(s)
         if (!s.paused) soundAt = clock()
         if (yielded) return
-        if (reportedDevice != null && reportedDevice!!.id != mine) return
+        if (reportedDevice != null && reportedDevice!!.id != mine) {
+            // N2: another device was playing and this one now plays (the PC's Spotify picked "Siren Next"): Next ignored
+            // these states and showed the old device for up to 90 s. `/me/player` once (the 4 s limit kept)
+            if (!s.paused) refreshSoon()
+            return
+        }
         if (repeatOneNet(s)) return
         merge(SpotifyMapping.fromSdk(s, mine, inAppName))
         if (!s.paused) ensureTicker()
