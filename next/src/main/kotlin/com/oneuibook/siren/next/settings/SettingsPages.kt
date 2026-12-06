@@ -171,6 +171,8 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
         }
     }
     if (signed && profile?.product?.let { it != "premium" && it.isNotEmpty() } == true) Caption(stringResource(R.string.free_note))
+    // (old AccountPage, user 2026-12-02: the app's likes and playlist songs go to Spotify, gathered and sent together)
+    m.sync?.let { sync -> SyncGroup(m, sync) }
     if (auth != null) {
         var editing by remember { mutableStateOf(false) }
         var id by remember { mutableStateOf(auth.clientId) }
@@ -490,4 +492,43 @@ private fun About(m: BrowseModel) {
 fun offer(a: Activity, r: Updater.Release) {
     AlertDialog.Builder(a).setTitle(a.getString(R.string.upd_available, r.version)).setMessage(r.notes.take(4000))
         .setPositiveButton(R.string.upd_now) { _, _ -> Updater.install(a, r) }.setNegativeButton(R.string.upd_later, null).show()
+}
+
+/** "Spotify로 보내기" (old Settings sync group, PORT_PLAN 3.3): the switch, "지금 보내기" with how many wait, the note. */
+@Composable
+private fun SyncGroup(m: BrowseModel, sync: com.oneuibook.siren.next.spotify.SpotifySync) {
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(sync.enabled()) }
+    var tick by remember { mutableIntStateOf(0) }
+    Group(stringResource(R.string.sync_group)) {
+        Toggle(BIcon.HEART, stringResource(R.string.sync_toggle), on) {
+            on = it
+            m.prefs.edit().putBoolean(com.oneuibook.siren.next.spotify.SpotifySync.PREF, it).apply()
+            if (it) sync.backfillAsync(); tick++
+        }
+        if (on) {
+            val waiting = remember(tick) { sync.pending() }
+            GroupSeparator()
+            GroupRow(stringResource(R.string.sync_now), BIcon.LINK,
+                if (waiting > 0) stringResource(R.string.sync_waiting, waiting) else stringResource(R.string.sync_nothing), {
+                    sync.flushAsync { r ->
+                        val msg = when (r.error) {
+                            "login" -> ctx.getString(R.string.login_needed)
+                            "429" -> {
+                                // (how long Spotify's own Retry-After still holds: minutes, or hours past an hour)
+                                val min = maxOf(1L, (m.spotify.browseWaitMs() + 59_999) / 60_000)
+                                ctx.getString(R.string.sync_wait, if (min < 60) ctx.getString(R.string.sync_wait_min, min.toInt())
+                                    else ctx.getString(R.string.sync_wait_hours, Math.round(min / 60.0).toInt()))
+                            }
+                            "scope" -> ctx.getString(R.string.pl_relogin_scope)
+                            "busy" -> ctx.getString(R.string.sync_busy)
+                            else -> ctx.getString(R.string.sync_sent, r.sent, r.left)
+                        }
+                        Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+                        tick++
+                    }
+                })
+        }
+    }
+    Caption(stringResource(R.string.sync_note, com.oneuibook.siren.next.spotify.SpotifySync.THRESHOLD))
 }

@@ -113,13 +113,21 @@ class PlayerMenus(
         }
     }
 
-    /** ＋ (old plusTap): the song is liked at once (＋ turns into the accent ✓), then the playlists rise as a sheet. */
-    fun plus(like: () -> Unit, item: BrowseItem?) {
+    /**
+     * ＋ (old plusTap, PORT_PLAN 3.1): the song is liked in the app at once, any source, no Spotify call (＋ turns into
+     * the accent ✓; [com.oneuibook.siren.next.spotify.SpotifySync] sends it later, in batches), then the shared playlists
+     * rise as a sheet whose first row takes the like back.
+     */
+    fun plus() {
         val t = app.store.value.track ?: return
-        if (!t.liked) like()
+        val e = (if (t.id.source == Source.LOCAL) app.library.byId()[t.id.value]?.let {
+            com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it)) }
+            else com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromTrack(t)) ?: return
+        val pl = app.playlists
+        if (!pl.isLiked(t.id)) pl.toggleLiked(e)
         val menu = app.browse.menu
-        menu.unlike = { if (app.store.value.track?.liked == true) like() }
-        item?.let { menu.picking = it }
+        menu.unlike = { if (pl.isLiked(t.id)) pl.toggleLiked(e) }
+        menu.sharing = com.oneuibook.siren.next.browse.SharePick(listOf(e.toItem()), t.title, t.artUrl)
     }
 
     /** ⋮ (old moreMenu): the song's actions as a sheet with the song on top. */
@@ -131,7 +139,7 @@ class PlayerMenus(
         if (uri != null) e += MenuEntry(str(R.string.open_in_spotify), BIcon.LINK) { ItemMenu.openInSpotify(activity, uri) }
         if (item != null && uri.orEmpty().startsWith("spotify:track:")) e += MenuEntry(str(R.string.radio_song), BIcon.INFINITY) {
             leave()
-            menu.radio(item) { p -> if (p != null) app.main.post { app.spotify.playContext(p.uri, null, emptyList(), 0) } }
+            menu.radio(item) { p -> if (p != null) app.main.post { app.play.playContext(p.uri, null, emptyList(), 0) } }
         }
         if (item != null && ItemMenu.webUrl(uri) != null) e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(activity, item)) menu.say(R.string.action_failed) }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }

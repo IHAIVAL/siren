@@ -42,12 +42,14 @@ import kotlinx.coroutines.withContext
 fun LibraryPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: Int) {
     val ctx = LocalContext.current
     val profile by m.profile.collectAsState()
-    val liked by m.liked.ids.collectAsState()
+    val liked by m.checks.collectAsState()
     fun open(res: Int, kind: String) = m.open(Route.Listing(ctx.getString(res), kind))
     PageFrame(stringResource(R.string.tab_library), padding, avatar = { AccountButton(m) }) {
         item(key = "rows") {
             Group(null) {
                 GroupRow(stringResource(R.string.recap_spotify), BIcon.RECAP, onClick = { m.open(Route.Recap(false)) })
+                // (old LibraryPage: the shared playlists second, their count as the badge)
+                m.playlists?.let { SharedRow(m) }
                 GroupRow(stringResource(R.string.lib_liked), BIcon.HEART, onClick = { open(R.string.lib_liked, "liked") })
                 GroupRow(stringResource(R.string.lib_playlists), BIcon.QUEUE, onClick = { open(R.string.lib_playlists, "playlists") })
                 GroupRow(stringResource(R.string.lib_albums), BIcon.ALBUM, onClick = { open(R.string.lib_albums, "albums") })
@@ -108,7 +110,7 @@ object Listings {
 @Composable
 fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues, root: Boolean = false) {
     val ctx = LocalContext.current
-    val liked by m.liked.ids.collectAsState()
+    val liked by m.checks.collectAsState()
     val title = r.title.ifEmpty { if (r.kind == "liked") ctx.getString(R.string.lib_liked) else "" }
     val all = remember(r) { mutableStateListOf<BrowseItem>() }
     var next by remember(r) { mutableStateOf<String?>(Listings.path(r.kind)) }
@@ -179,4 +181,13 @@ fun EntityRow(it: BrowseItem, round: Boolean = it.isArtist, onClick: () -> Unit)
         }
         Icon(BIcon.CHEVRON, look.text3, Modifier.size(18.dp), size = 15f)
     }
+}
+
+/** The library's shared-playlists row, how many there are at its end (old uplBadge). */
+@Composable
+fun SharedRow(m: BrowseModel) {
+    val pls = m.playlists ?: return
+    val v by pls.version.collectAsState()
+    val n = remember(v) { pls.list().size }
+    GroupRow(stringResource(R.string.upl_title), BIcon.LIST, if (n > 0) n.toString() else null, onClick = { m.open(Route.Shared(null)) })
 }

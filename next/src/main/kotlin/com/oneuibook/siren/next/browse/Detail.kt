@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 
@@ -86,7 +87,7 @@ object DetailLoad {
 fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues) {
     val look = LocalLook.current
     val ctx = LocalContext.current
-    val liked by m.liked.ids.collectAsState()
+    val liked by m.checks.collectAsState()
     var attempt by remember { mutableStateOf(0) }
     val got = rememberLoaded(m.spotify, item.uri to attempt) { DetailLoad.tracks(m.spotify, item) }
     val tracks = (got as? Loaded.Ok)?.value.orEmpty()
@@ -96,6 +97,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         val uris = tracks.map { it.uri }
         if (shuffle) a.playUris(uris.shuffled(), 0) else a.playContext(item.uri, uris.getOrNull(i), uris, i)
     }
+    var pageMenu by remember { mutableStateOf(false) }
     PageFrame(item.title, padding, onBack = { m.back() }) {
         item(key = "head") {
             BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current)) {
@@ -112,6 +114,11 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
                         PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) { play(0) }
                         Spacer(Modifier.width(12.dp))
                         PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(48.dp)) { play(0, true) }
+                        // (old DetailPage menu's "공용 플레이리스트에 모두 추가", PORT_PLAN 3.2: the page's songs into a shared playlist)
+                        if (m.playlists != null && tracks.any { it.isTrack } && !DetailLoad.isShow(item)) {
+                            Spacer(Modifier.width(4.dp))
+                            Icon(BIcon.MORE, look.text2, Modifier.size(48.dp).pressable(Press.ICON, { pageMenu = true }), size = 18f)
+                        }
                     }
                 }
             }
@@ -134,6 +141,18 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
                     Caption(ctx.getString(if (DetailLoad.isShow(item)) R.string.n_episodes else R.string.n_tracks, tracks.size) + " · " + ctx.getString(R.string.n_minutes, mins))
                 }
             }
+        }
+    }
+    if (pageMenu) Sheet(key = "detail_menu:" + item.uri, title = item.title, subtitle = item.subtitle, art = item.image, onClose = { pageMenu = false }) { dismiss ->
+        SheetRow(stringResource(R.string.upl_add_all), BIcon.LIST) {
+            dismiss()
+            val album = DetailLoad.isAlbum(item)
+            // (an album's songs come without the album's picture and name)
+            val songs = tracks.filter { it.isTrack }.map { t ->
+                t.copy(image = t.image ?: item.image, albumName = t.albumName.ifEmpty { if (album) item.title else "" },
+                    albumUri = t.albumUri.ifEmpty { if (album) item.uri else "" })
+            }
+            m.menu.sharing = SharePick(songs, item.title, item.image)
         }
     }
 }

@@ -56,8 +56,9 @@ fun BrowseHost(
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
     CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu) {
         val stack = m.stack()
-        BackHandler(enabled = stack.isNotEmpty() || m.accountOpen || m.menu.item != null || m.menu.picking != null || m.tab == Tab.SEARCH) {
+        BackHandler(enabled = stack.isNotEmpty() || m.accountOpen || m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.tab == Tab.SEARCH) {
             when {
+                m.menu.sharing != null -> { m.menu.sharing = null; m.menu.unlike = null }
                 m.menu.picking != null -> m.menu.picking = null
                 m.menu.item != null -> m.menu.close()
                 m.accountOpen -> m.accountOpen = false
@@ -97,6 +98,7 @@ fun BrowseHost(
                         Tab.PLAYLISTS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_playlists), "playlists"), padding, root = true)
                         Tab.ALBUMS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_albums), "albums"), padding, root = true)
                         Tab.ARTISTS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_artists), "artists"), padding, root = true)
+                        Tab.SHARED -> SharedListPage(m, a, padding, root = true)
                         Tab.RECAP -> RecapPage(m, a, Route.Recap(m.source != com.oneuibook.siren.next.state.Source.SPOTIFY), padding, root = true)
                         Tab.SETTINGS -> com.oneuibook.siren.next.settings.SettingsPage(m, a, "main", padding, root = true)
                     } else Page(m, a, route, padding)
@@ -124,5 +126,6 @@ private fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingVal
         is Route.Releases -> ReleasesPage(m, a, r, padding)
         is Route.Recap -> RecapPage(m, a, r, padding)
         is Route.Settings -> com.oneuibook.siren.next.settings.SettingsPage(m, a, r.page, padding)
+        is Route.Shared -> if (r.id == null) SharedListPage(m, a, padding) else SharedDetailPage(m, a, r.id, padding)
     }
 }

@@ -38,8 +38,8 @@ class NavTabs(private val prefs: SharedPreferences) {
         val DEFAULT = listOf(HOME, EXPLORE, LIBRARY)
         /** Everything a place can be, in the order the add menu lists it. */
         val ALL = listOf(HOME, EXPLORE, LIBRARY, SONGS, PLAYLISTS, ALBUMS, ARTISTS, SHARED, RECAP, SETTINGS, SOURCE)
-        /** Not offered yet: the cross-source playlists come with the device's music (N11). */
-        val LATER = setOf(SHARED)
+        /** Not offered yet (the shared playlists came with P3). */
+        val LATER = emptySet<String>()
 
         /** Known kinds only, each once, at most [MAX], never none. */
         fun parse(s: String?): List<String> {
@@ -52,7 +52,7 @@ class NavTabs(private val prefs: SharedPreferences) {
         /** The page tab a place opens; null for the switch (and the kinds not there yet). */
         fun tabOf(kind: String): Tab? = when (kind) {
             HOME -> Tab.HOME; EXPLORE -> Tab.EXPLORE; LIBRARY -> Tab.LIBRARY; SONGS -> Tab.SONGS; PLAYLISTS -> Tab.PLAYLISTS
-            ALBUMS -> Tab.ALBUMS; ARTISTS -> Tab.ARTISTS; RECAP -> Tab.RECAP; SETTINGS -> Tab.SETTINGS
+            ALBUMS -> Tab.ALBUMS; ARTISTS -> Tab.ARTISTS; SHARED -> Tab.SHARED; RECAP -> Tab.RECAP; SETTINGS -> Tab.SETTINGS
             else -> null
         }
 

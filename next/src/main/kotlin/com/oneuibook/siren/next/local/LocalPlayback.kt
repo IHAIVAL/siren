@@ -60,6 +60,8 @@ class LocalPlayback(
     var onFailed: () -> Unit = {}
     /** The sleep timer waits for the end of this song: true once, and it is over (old SleepTimer.consumeEndOfSong). */
     var endOfSong: () -> Boolean = { false }
+    /** A shared playlist's queue takes the end of its song (old UnifiedPlaylist.onBackendTrackEnded): true when it did. */
+    var ended: () -> Boolean = { false }
 
     private val queue = ArrayList<LocalSong>()
     private val original = ArrayList<LocalSong>()
@@ -213,6 +215,7 @@ class LocalPlayback(
     private fun onComplete() {
         // sleep timer set to "end of this song": stop here, nothing of the next song plays
         if (endOfSong()) { stopHere(); return }
+        if (ended()) return
         when {
             wantedRepeat == RepeatMode.ONE -> start(0)
             index + 1 < queue.size -> { index++; start(0) }

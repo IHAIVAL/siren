@@ -174,6 +174,9 @@ abstract class BehaviourRig {
         Images.fetch = Fixtures::fakeImage
         Images.dir = null
         app.browse = f.model
+        // (the fixture model in place of the app's: the shared playlists and their sending as the app wires them, P3)
+        f.model.playlists = app.playlists
+        f.model.sync = app.sync
         val bytes = cover()
         val dir = File(app.cacheDir, "beh_$device").apply { deleteRecursively(); mkdirs() }
         app.art = TrackArtStore(File(dir, "art").apply { mkdirs() }, Executors.newSingleThreadExecutor()) { bytes }
@@ -1834,11 +1837,14 @@ abstract class BehaviourRig {
         if (plus == null) check("M4", "플래토 ＋ 보임", false, allTexts())
         else {
             tap(plus.first, plus.second)
-            val pick = textAt("+ " + str("pl_create"))
-            check("M4", "＋ 누르면 바로 좋아요, 이어서 플레이리스트 시트", app.store.value.track?.liked == true && pick != null,
-                "liked=${app.store.value.track?.liked} pick=$pick")
+            // (P3, 0.20.0 ＋ / user's Q3 12-06: an app like (sent to Spotify in batches by SpotifySync), then the one sheet
+            // with app and Spotify playlists; the ♡ beside it is the straight Spotify like)
+            val pick = textAt("+ " + str("upl_create"))
+            val appLiked = app.playlists.isLiked(app.store.value.track?.id)
+            check("M4", "＋ 누르면 바로 앱 좋아요, 이어서 플레이리스트 시트", appLiked && pick != null,
+                "appLiked=$appLiked pick=$pick")
             back()
-            check("M4", "뒤로가기: 시트만 닫힘", textAt("+ " + str("pl_create")) == null && motion.open.targetValue >= 1f, "open=${motion.open.targetValue}")
+            check("M4", "뒤로가기: 시트만 닫힘", textAt("+ " + str("upl_create")) == null && motion.open.targetValue >= 1f, "open=${motion.open.targetValue}")
         }
     }
 }

@@ -124,7 +124,7 @@ private fun SegPill(label: String, on: Boolean, modifier: Modifier, onClick: () 
 @Composable
 private fun SpotifyRecap(m: BrowseModel, a: BrowseActions, period: Int) {
     val ctx = LocalContext.current
-    val liked by m.liked.ids.collectAsState()
+    val liked by m.checks.collectAsState()
     if (!m.loggedIn()) { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login); return }
     val range = RecapSpotify.RANGES[period]
     // (the library's playlist list is the same saved answer the library uses: no extra request when it is fresh)

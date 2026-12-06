@@ -120,7 +120,7 @@ fun ExplorePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
     val ctx = LocalContext.current
     val win = rememberWin()
     val profile by m.profile.collectAsState()
-    val liked by m.liked.ids.collectAsState()
+    val liked by m.checks.collectAsState()
     var salt by rememberSaveable { mutableIntStateOf(0) }
     PageFrame(stringResource(R.string.tab_explore), padding, avatar = { AccountButton(m) }) {
         if (!m.loggedIn()) {

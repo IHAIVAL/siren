@@ -38,7 +38,9 @@ class SettingsTest {
         assertEquals("the last place stays", 1, again.places.value.size)
         again.reset()
         assertEquals(NavTabs.DEFAULT, again.places.value)
-        assertFalse("not there yet", "shared" in again.addable())
+        // (P3: the shared playlists are a place now; was "not there yet" until 0.0.9)
+        assertTrue("the shared playlists are there now", "shared" in again.addable())
+        assertEquals(Tab.SHARED, NavTabs.tabOf("shared"))
         assertTrue("the recap page is there now", "recap" in again.addable())
         again.add("recap"); assertEquals(Tab.RECAP, NavTabs.tabOf("recap"))
     }

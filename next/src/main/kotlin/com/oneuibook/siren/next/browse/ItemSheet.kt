@@ -77,7 +77,12 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     var item by mutableStateOf<BrowseItem?>(null)
     /** The song being added to a playlist (the playlist picker is open). */
     var picking by mutableStateOf<BrowseItem?>(null)
-    /** The player's ＋ opened the picker on a song it just liked: the picker's first row takes the like back (old addEntries). */
+    /**
+     * Songs being added to a shared playlist (old addToUnifiedPlaylistDialog: the app's playlists, then my Spotify ones);
+     * one song from its menu or the player's ＋, or a whole album or playlist page.
+     */
+    var sharing by mutableStateOf<SharePick?>(null)
+    /** The player's ＋ liked the song in the app: the shared picker's first row takes the like back (old addEntries). */
     var unlike by mutableStateOf<(() -> Unit)?>(null)
     /** The queue being saved as a playlist (old saveQueueDialog): the name it is offered under, and the songs. */
     var savingQueue by mutableStateOf<Pair<String, List<String>>?>(null)
@@ -89,7 +94,12 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     var noticeKey by mutableStateOf(0)
         private set
 
-    fun say(@StringRes text: Int, arg: String = "") { notice = text; noticeArg = arg; noticeKey++ }
+    /** A notice already worded (a count in it). */
+    var noticeText by mutableStateOf<String?>(null)
+        private set
+
+    fun say(@StringRes text: Int, arg: String = "") { noticeText = null; notice = text; noticeArg = arg; noticeKey++ }
+    fun say(text: String) { noticeText = text; notice = R.string.action_failed; noticeArg = ""; noticeKey++ }
 
     fun open(it: BrowseItem) { item = it }
     fun close() { item = null }
@@ -197,6 +207,9 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     }
 }
 
+/** Songs for the shared-playlist picker, with the heading it shows (a song's name, or the album's). */
+data class SharePick(val songs: List<BrowseItem>, val subtitle: String, val art: String?)
+
 private class Entry(val title: String, val icon: BIcon, val run: () -> Unit)
 
 /** The song menu and the playlist picker over the browse pages, and the notice line (old GlassMenu sheet look). */
@@ -210,10 +223,23 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
         val goAr = stringResource(R.string.go_artist); val radio = stringResource(R.string.radio_song)
         val open = stringResource(R.string.open_in_spotify); val share = stringResource(R.string.share)
         val radioTitle = stringResource(R.string.radio_title, it.artistName.ifEmpty { it.title })
-        val e = buildList {
+        val addShared = stringResource(R.string.upl_add_track)
+        val share1 = { menu.sharing = SharePick(listOf(it), it.title, it.image) }
+        // (a song on this phone, old trackMenu's isLoc branch: play, into a shared playlist, its album, its artist)
+        val e = if (it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) buildList {
+            add(Entry(play, BIcon.PLAY_SMALL) { a.playLocal(listOf(it.id), 0) })
+            if (m.playlists != null) add(Entry(addShared, BIcon.QUEUE) { share1() })
+            if (it.albumUri.isNotEmpty()) add(Entry(goAl, BIcon.ALBUM) {
+                m.open(Route.Detail(BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ALBUM, it.albumUri, it.albumUri, it.albumName)))
+            })
+            if (it.artistUri.isNotEmpty()) add(Entry(goAr, BIcon.ARTIST) {
+                m.open(Route.Detail(BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ARTIST, it.artistUri, it.artistUri, it.artistName)))
+            })
+        } else buildList {
             add(Entry(play, BIcon.PLAY_SMALL) { a.playUris(listOf(it.uri), 0) })
             add(Entry(queue, BIcon.LIST) { menu.addToQueue(it) })
             if (it.isTrack) add(Entry(addPl, BIcon.QUEUE) { menu.picking = it })
+            if (it.isTrack && m.playlists != null) add(Entry(addShared, BIcon.LIST) { share1() })
             if (it.albumUri.isNotEmpty()) add(Entry(goAl, BIcon.ALBUM) {
                 m.open(Route.Detail(BrowseItem("album", it.albumUri.substringAfterLast(':'), it.albumUri, it.albumName)))
             })
@@ -237,6 +263,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
         }
     }
     menu.picking?.let { song -> PlaylistPicker(m, song) }
+    menu.sharing?.let { pick -> SharedPicker(m, pick) }
     menu.savingQueue?.let { (name0, uris) -> QueueSaver(menu, name0, uris) }
     Notice(menu)
 }
@@ -247,8 +274,7 @@ private fun PlaylistPicker(m: BrowseModel, song: BrowseItem) {
     val got = rememberLoaded(m.spotify, "pick" to song.uri) { menu.ownPlaylists() }
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
-    Sheet(key = "pick:" + song.uri, title = stringResource(R.string.pl_add_track), subtitle = song.title, art = song.image, onClose = { menu.picking = null; menu.unlike = null }) { dismiss ->
-        menu.unlike?.let { un -> SheetRow(stringResource(R.string.unlike), BIcon.HEART) { dismiss(); un() } }
+    Sheet(key = "pick:" + song.uri, title = stringResource(R.string.pl_add_track), subtitle = song.title, art = song.image, onClose = { menu.picking = null }) { dismiss ->
         if (!naming) SheetRow("+ " + stringResource(R.string.pl_create), BIcon.PLUS) { naming = true }
         else NameRow(name, { name = it }) { if (name.isNotBlank()) { dismiss(); menu.create(name.trim(), song) } }
         when (got) {
@@ -270,7 +296,7 @@ private fun QueueSaver(menu: ItemMenu, name0: String, uris: List<String>) {
 }
 
 @Composable
-private fun NameRow(value: String, onChange: (String) -> Unit, done: () -> Unit) {
+internal fun NameRow(value: String, onChange: (String) -> Unit, done: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -378,7 +404,7 @@ private fun Notice(menu: ItemMenu) {
         a.animateTo(1f, tween(180)); delay(2000); a.animateTo(0f, tween(220))
     }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 96.dp), contentAlignment = Alignment.BottomCenter) {
-        BasicText(if (menu.noticeArg.isEmpty()) stringResource(id) else stringResource(id, menu.noticeArg),
+        BasicText(menu.noticeText ?: if (menu.noticeArg.isEmpty()) stringResource(id) else stringResource(id, menu.noticeArg),
             Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f }.widthIn(max = 360.dp)
                 .background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 11.dp),
             style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text))

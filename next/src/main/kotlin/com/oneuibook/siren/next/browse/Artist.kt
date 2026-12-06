@@ -78,7 +78,7 @@ object ArtistLoad {
 fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues) {
     val look = LocalLook.current
     val ctx = LocalContext.current
-    val liked by m.liked.ids.collectAsState()
+    val liked by m.checks.collectAsState()
     val info = rememberLoaded(m.spotify, "artist:" + item.id) { Items.item(m.spotify.get("/artists/${item.id}")) ?: item }
     val artist = (info as? Loaded.Ok)?.value ?: item
     val top = rememberLoaded(m.spotify, "top:" + item.id) { ArtistLoad.top(m.spotify, item) }

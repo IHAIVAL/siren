@@ -74,8 +74,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val liked by m.liked.ids.collectAsState()
     // the one menu host (old GlassMenu): popovers and sheets over everything, closed first by Back
     val menus = remember { MenuHost() }
-    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null }
-    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.unlike = null; m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null }
+    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null }
+    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.sharing = null; m.menu.unlike = null; m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null }
     // the app tour on the first launch, once (old MainActivity: TourPage.shouldAutoShow)
     LaunchedEffect(Unit) { if (com.oneuibook.siren.next.settings.Tour.shouldAutoShow(m.prefs)) m.open(com.oneuibook.siren.next.browse.Route.Settings("tour")) }
     var split by remember { mutableStateOf(false) }
@@ -98,6 +98,13 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     LaunchedEffect(tid, liked) {
         val t = app.store.value.track ?: return@LaunchedEffect
         if (t.id.source == Source.SPOTIFY) { val on = t.id.local in liked; if (on != t.liked) app.store.update { it.copy(track = it.track?.copy(liked = on)) } }
+    }
+    // ＋'s ✓ follows the app's own likes (PORT_PLAN 3.1, old likeChanged)
+    val appLiked by app.playlists.likedIds.collectAsState()
+    LaunchedEffect(tid, appLiked) {
+        val t = app.store.value.track ?: return@LaunchedEffect
+        val on = t.id in appLiked
+        if (on != t.appLiked) app.store.update { it.copy(track = it.track?.copy(appLiked = on)) }
     }
     LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
     LaunchedEffect(Unit) { Updater.autoCheck(activity, m.prefs) { com.oneuibook.siren.next.settings.offer(activity, it) } }
@@ -173,7 +180,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                     m.liked.set(t.id.local, !t.liked)
                     app.store.update { it.copy(track = it.track?.copy(liked = !t.liked)) }
                 }
-                override fun add() = pm.plus({ like() }, itemOf(app.store.value))
+                override fun add() = pm.plus()
                 override fun more() = pm.more(itemOf(app.store.value))
                 override fun output() = pm.output()
                 override fun quality() = pm.sound()
@@ -296,6 +303,7 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
     override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) =
         app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
     override fun playUris(uris: List<String>, index: Int) = app.play.playUris(uris, index)
+    override fun playShared(id: String, index: Int, shuffle: Boolean) { app.playlists.get(id)?.let { app.mixed.play(it, index, shuffle) } }
     override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
         val by = app.library.byId()
         val list = ids.mapNotNull { by[it] }

@@ -59,10 +59,13 @@ class MainActivity : ComponentActivity() {
         // the lyrics' Google search needs a window for its hidden page
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(this)
         if (loggedIn) started()
+        // (old onResume / onPause: likes and playlist songs that waited an hour go to Spotify; once, the old ones)
+        if (!com.oneuibook.siren.next.ci.Ci.on) app.sync.onAppEvent()
     }
 
     override fun onStop() {
         app.main.removeCallbacks(poll)
+        if (!com.oneuibook.siren.next.ci.Ci.on) app.sync.onAppEvent()
         super.onStop()
     }
 

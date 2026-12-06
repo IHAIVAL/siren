@@ -212,7 +212,7 @@ fun TrackRow(
 ) {
     val look = LocalLook.current
     val menu = LocalItemMenu.current
-    val more = onMore ?: if (it.isTrack && menu != null) ({ menu(it) }) else null
+    val more = onMore ?: if ((it.isTrack || it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) && menu != null) ({ menu(it) }) else null
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {

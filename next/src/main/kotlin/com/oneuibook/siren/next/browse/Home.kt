@@ -185,7 +185,7 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
     val win = rememberWin()
     val ctx = LocalContext.current
     val profile by m.profile.collectAsState()
-    val liked by m.liked.ids.collectAsState()
+    val liked by m.checks.collectAsState()
     LaunchedEffect(Unit) { m.loadProfile() }
     PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = m::pullRefresh,
         titleExtra = { HomeTitlePill(m) }) {

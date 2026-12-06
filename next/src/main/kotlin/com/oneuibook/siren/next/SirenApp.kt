@@ -82,6 +82,15 @@ class SirenApp : Application() {
         internal set
     lateinit var play: com.oneuibook.siren.next.playback.PlayRouter
         internal set
+    /** Shared playlists and the app's own likes (＋), PORT_PLAN 3.1–3.2. */
+    lateinit var playlists: com.oneuibook.siren.next.playlist.UnifiedPlaylists
+        internal set
+    /** A shared playlist playing: Spotify and on-device songs in one queue (PORT_PLAN 3.2). */
+    lateinit var mixed: com.oneuibook.siren.next.playlist.MixedQueue
+        internal set
+    /** The app's likes and playlist adds, sent to Spotify in batches (PORT_PLAN 3.3). */
+    lateinit var sync: com.oneuibook.siren.next.spotify.SpotifySync
+        internal set
     val io = Executors.newFixedThreadPool(4)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: ListenableFuture<MediaController>? = null
@@ -115,7 +124,11 @@ class SirenApp : Application() {
         SpotifyWebDevice.tokenSource = { auth.token() }
         SpotifyWebDevice.listener = object : SpotifyWebDevice.Listener {
             override fun onReady(deviceId: String) = spotify.onDeviceReady(deviceId)
-            override fun onState(state: SdkState) = spotify.onSdkState(state)
+            override fun onState(state: SdkState) {
+                spotify.onSdkState(state)
+                // (a shared playlist's Spotify song: its end is read here, old UnifiedPlaylist.onSpotifyWebState)
+                main.post { if (::mixed.isInitialized) mixed.onSpotifyState(state.trackId, state.paused, state.positionMs, state.durationMs) { it() } }
+            }
             override fun onError(kind: String, message: String) = say(getString(R.string.play_device_error, message.ifBlank { kind }))
         }
         // a play the user asked for that went nowhere says why on screen (b25 failed silently)
@@ -162,6 +175,7 @@ class SirenApp : Application() {
             com.oneuibook.siren.next.spotify.SpotifyBrowse(api, java.io.File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
         )
         browse.local = library
+        wireShared(prefs, ci)
         // the source's own Korean lines are looked for in a Korean app only (old rule), and only when Settings > Lyrics
         // wants them; providers in the user's order, switched-off ones skipped
         val korean = java.util.Locale.getDefault().language == "ko"
@@ -228,8 +242,10 @@ class SirenApp : Application() {
                 gate(s)
                 art.follow(s)
                 lyrics.follow(s)
+                // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
+                if (mixed.isActive) mixed.overlay(s).let { o -> if (o !== s) store.update { mixed.overlay(it) } }
                 // (an on-device song's queue is its player's own)
-                if (s.track?.id?.source != com.oneuibook.siren.next.state.Source.LOCAL) upNext.follow(s)
+                else if (s.track?.id?.source != com.oneuibook.siren.next.state.Source.LOCAL) upNext.follow(s)
                 // listening recap and scrobbling count a song once per start (browse thread, N10)
                 com.oneuibook.siren.next.browse.RecapStore.onState(this@SirenApp, s.track, s.playback.playing)
                 browse.scrobbler.onState(s.track, s.playback.playing)
@@ -269,10 +285,79 @@ class SirenApp : Application() {
     }
 
     /**
+     * Shared playlists, the app's likes, the batches to Spotify and the ♡'s wait (PORT_PLAN 3.1–3.3), wired once: the
+     * store and the ♡ queue start at once; what waited an hour goes now (old SpotifySync.onAppEvent at app start).
+     */
+    private fun wireShared(prefs: android.content.SharedPreferences, ci: Boolean) {
+        val pl = com.oneuibook.siren.next.playlist.UnifiedPlaylists(filesDir, { getString(R.string.local_liked) })
+        playlists = pl
+        sync = com.oneuibook.siren.next.spotify.SpotifySync(filesDir, prefs, pl, { m, p, b -> browse.spotify.change(m, p, b) },
+            canSend = { !ci && auth.loggedIn && api.browseWaitMs() <= 0 }, limited = { api.browseWaitMs() > 0 },
+            userId = { browse.profile.value?.id }, io = { io.execute(it) }, main = { main.post(it) })
+        pl.sync = sync
+        browse.playlists = pl
+        browse.sync = sync
+        // the ♡'s likes kept while Spotify asks to wait (old Player.queueLike), sent once it lifts
+        val likes = com.oneuibook.siren.next.spotify.LikeQueue(prefs, { id, on -> browse.liked.send(id, on) }, { api.browseWaitMs() },
+            io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) },
+            tell = { h -> say(if (h != null) getString(R.string.like_queued_hours, h.toInt()) else getString(R.string.like_queued)) })
+        browse.liked.waiting = likes
+        mixed = com.oneuibook.siren.next.playlist.MixedQueue(object : com.oneuibook.siren.next.playlist.MixedQueue.Backend {
+            private fun song(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) =
+                library.byId()["local:" + e.id] ?: library.songs.firstOrNull { it.uri == e.uri }
+            override fun localPlayable(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) = !library.state.value.loaded || song(e) != null
+            override fun playLocal(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, sourceUri: String, title: String) {
+                val one = song(e) ?: return
+                play.playLocal(listOf(one), 0, sourceUri, title)
+            }
+            override fun playSpotify(uri: String) = play.playUris(listOf(uri), 0)
+            override fun loggedIn() = auth.loggedIn
+            override fun findLocal(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) = library.songs.firstOrNull {
+                com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSong(e.title, e.artist, it.title, it.artist)
+            }?.let { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it)) }
+            override fun findOnSpotify(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, done: (com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry?) -> Unit) {
+                io.execute {
+                    val found = if (!auth.loggedIn) null else runCatching {
+                        val q = if (e.isrc.isNotEmpty()) "isrc:" + e.isrc
+                            else "track:\"" + e.title + "\" artist:\"" + e.artist.split(Regex("\\s*[,&;/]\\s*"))[0] + "\""
+                        val a = browse.spotify.get("/search?type=track&limit=10&q=" + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(q))
+                            .optJSONObject("tracks")?.optJSONArray("items")
+                        var hit: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry? = null
+                        if (a != null) for (i in 0 until a.length()) {
+                            val o = a.optJSONObject(i) ?: continue
+                            val x = com.oneuibook.siren.next.browse.Items.item(o) ?: continue
+                            val isrc = o.optJSONObject("external_ids")?.optString("isrc").orEmpty()
+                            if ((e.isrc.isNotEmpty() && e.isrc.equals(isrc, true)) ||
+                                com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSong(e.title, e.artist, x.title, x.subtitle)) {
+                                hit = com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(x)?.copy(isrc = isrc); break
+                            }
+                        }
+                        hit
+                    }.getOrNull()
+                    main.post { done(found) }
+                }
+            }
+            override fun say(res: Int) = this@SirenApp.say(getString(res))
+            override fun position() = store.value.playback.positionAt(SystemClock.elapsedRealtime())
+            override fun seek(ms: Long) = play.seek(ms)
+            override fun repeat() = store.value.repeat
+            override fun stopped() {
+                val now = SystemClock.elapsedRealtime()
+                store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = 0, reportedAtMs = now)) }
+            }
+            override fun changed() { store.update { mixed.overlay(it) } }
+        }, SystemClock::elapsedRealtime)
+        play.mixed = mixed
+        local.ended = { mixed.playing(store.value.track?.id) && mixed.onEnded() }
+        if (!ci) likes.schedule()
+    }
+
+    /**
      * A row of 이어서 재생 tapped (old Player.playFromActiveQueue, diff item 29): that song plays, with the list after it
      * as the fallback, from the playlist / album it plays from when there is one, else as a plain list.
      */
     fun playFromQueue(i: Int) {
+        if (mixed.isActive) { mixed.jumpTo(mixed.index + 1 + i); return }
         if (local.owns) { local.jumpUpNext(i); return }
         val s = store.value
         val spot = s.upNext.filter { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }

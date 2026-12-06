@@ -124,7 +124,7 @@ private class Results(val tracks: List<BrowseItem>, val artists: List<BrowseItem
 fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val ctx = LocalContext.current
     val s = m.search
-    val liked by m.liked.ids.collectAsState()
+    val liked by m.checks.collectAsState()
     val q = s.text.trim()
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     // typing: suggestions after 120ms, results after 420ms; Enter or a pick runs at once

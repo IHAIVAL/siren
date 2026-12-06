@@ -12,11 +12,18 @@ import com.oneuibook.siren.next.state.RepeatMode
 class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyPlayback) : PlayerControls {
     val localOwns: Boolean get() = local.owns
 
+    /**
+     * A shared playlist playing (PORT_PLAN 3.2, old `if (UnifiedPlaylist.isActive())` in Player.next / prev / setShuffle):
+     * ⏭ ⏮ and shuffle go to its queue; any other play turns it off (old clearActive).
+     */
+    var mixed: com.oneuibook.siren.next.playlist.MixedQueue? = null
+    private val mixedOn: com.oneuibook.siren.next.playlist.MixedQueue? get() = mixed?.takeIf { it.isActive }
+
     override fun toggle() = if (local.owns) local.toggle() else spotify.toggle()
-    override fun next() = if (local.owns) local.next() else spotify.next()
-    override fun previous() = if (local.owns) local.previous() else spotify.previous()
+    override fun next() { val q = mixedOn; if (q != null) q.next() else if (local.owns) local.next() else spotify.next() }
+    override fun previous() { val q = mixedOn; if (q != null) q.prev() else if (local.owns) local.previous() else spotify.previous() }
     override fun seek(ms: Long) = if (local.owns) local.seek(ms) else spotify.seek(ms)
-    override fun toggleShuffle() = if (local.owns) local.toggleShuffle() else spotify.toggleShuffle()
+    override fun toggleShuffle() { val q = mixedOn; if (q != null) q.toggleShuffle() else if (local.owns) local.toggleShuffle() else spotify.toggleShuffle() }
     override fun cycleRepeat() { repeat() }
 
     /** Off → all → one; the mode it is now. */
@@ -26,18 +33,22 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
     fun setLevel(k: Float, web: (Float) -> Unit) { if (local.owns) local.setLevel(k) else web(k) }
 
     fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {
+        mixed?.clearActive()
         local.stopForOther()
         spotify.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
     }
 
     fun playUris(uris: List<String>, index: Int) {
+        mixed?.clearActive()
         local.stopForOther()
         spotify.playUris(uris, index)
     }
 
     /** On-device songs from the [index]-th; [sourceKey] / [sourceTitle]: the album or artist they are played from. */
-    fun playLocal(list: List<LocalSong>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) =
+    fun playLocal(list: List<LocalSong>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) {
+        mixed?.clearActive()
         local.play(list, index, sourceKey, sourceTitle, shuffle)
+    }
 
     /**
      * Headphones unplugged (or a Bluetooth headset gone) while Spotify plays in Siren's own player (this device): pause,

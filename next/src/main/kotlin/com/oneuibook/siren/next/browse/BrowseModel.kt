@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,6 +40,8 @@ interface BrowseActions {
     fun sleepStatus(): String? = null
     /** A newer version is known: a dot on the update tile. */
     fun updateKnown(): Boolean = false
+    /** A shared playlist ([com.oneuibook.siren.next.playlist.UnifiedPlaylists]) from its [index]-th song (PORT_PLAN 3.2). */
+    fun playShared(id: String, index: Int, shuffle: Boolean) {}
     /** Sign-in for a source other than Spotify (N11, N12). */
     fun signIn(source: Source) {}
     /** Spotify was signed out in Settings: the shell lets go of what was playing. */
@@ -63,10 +66,12 @@ sealed interface Route {
     data class Recap(val local: Boolean) : Route
     /** An artist's releases in full, with the discography chip picked ([filter]). */
     data class Releases(val all: List<BrowseItem>, val filter: Int) : Route
+    /** The shared playlists ([id] null), or one of them (old UnifiedPlaylistsPage / UnifiedPlaylistDetailPage). */
+    data class Shared(val id: String?) : Route
 }
 
 /** A page tab: the fixed ones and the places the bottom bar can hold ([NavTabs]). */
-enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH, SONGS, PLAYLISTS, ALBUMS, ARTISTS, RECAP, SETTINGS }
+enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH, SONGS, PLAYLISTS, ALBUMS, ARTISTS, SHARED, RECAP, SETTINGS }
 
 /**
  * The browse side's state (one per app): its Spotify reads, the liked songs, the profile, the chosen source, and each
@@ -102,9 +107,29 @@ class BrowseModel(
     }
 
     val liked = LikedSongs(spotify, io, prefs)
+
+    /**
+     * The ✓ in song lists: Spotify's likes and the app's own (＋, any source; PORT_PLAN 3.1). Spotify songs by their bare
+     * id, songs on this phone as "local:<n>" (their item ids). 0.20.0 showed the app's likes only.
+     */
+    val checks: StateFlow<Set<String>> by lazy {
+        val out = MutableStateFlow(liked.ids.value)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            val app = playlists?.likedIds ?: kotlinx.coroutines.flow.MutableStateFlow(emptySet())
+            kotlinx.coroutines.flow.combine(liked.ids, app) { s, a -> s + a.map { if (it.source == Source.SPOTIFY) it.local else it.value } }
+                .collect { out.value = it }
+        }
+        out
+    }
     val homePrefs = HomePrefs(prefs)
     val search = SearchState(prefs)
     val menu = ItemMenu(spotify, io) { profile.value?.id }
+
+    /** Shared playlists and the app's likes (PORT_PLAN 3.1–3.2); the app sets it. */
+    var playlists: com.oneuibook.siren.next.playlist.UnifiedPlaylists? = null
+    /** What goes to Spotify in batches (PORT_PLAN 3.3); the app sets it. */
+    var sync: com.oneuibook.siren.next.spotify.SpotifySync? = null
 
     /** On-device music (the pages of 내 기기 음악 read it); the app sets it. */
     var local: com.oneuibook.siren.next.local.LocalLibrary? = null
