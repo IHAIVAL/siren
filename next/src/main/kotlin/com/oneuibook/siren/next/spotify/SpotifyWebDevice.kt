@@ -381,7 +381,9 @@ object SpotifyWebDevice : InAppDevice {
     }
 
     private fun deviceName(c: Context): String {
-        val label = runCatching { Settings.Global.getString(c.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
+        // (C6: the phone's official name, "Siren Next (Galaxy Z Fold6)", not its model code)
+        val label = DeviceNames.localDeviceName(c).ifEmpty { null }
+            ?: runCatching { Settings.Global.getString(c.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
             ?: android.os.Build.MODEL
         return WebPlaybackGuard.deviceName(label, NAME_PREFIX)
     }

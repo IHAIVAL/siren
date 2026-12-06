@@ -55,7 +55,8 @@ object SpotifyMapping {
     }
 
     fun device(o: JSONObject?): Device? = o?.optString("id")?.ifEmpty { null }?.let {
-        Device(it, o.optString("name"), o.optString("type"), o.optBoolean("is_active"), o.optBoolean("is_restricted"))
+        // (C6: model codes as official names, "SM-F956N" → "Galaxy Z Fold6"; Siren's own devices kept)
+        Device(it, DeviceNames.connectName(o.optString("name")), o.optString("type"), o.optBoolean("is_active"), o.optBoolean("is_restricted"))
     }
 
     /** A `/me/player` answer; empty = no session anywhere. */
