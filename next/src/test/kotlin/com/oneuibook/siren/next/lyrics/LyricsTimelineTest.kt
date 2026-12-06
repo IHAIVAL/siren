@@ -53,18 +53,31 @@ class LyricsTimelineTest {
         assertEquals(Slot.Break(2, 0, 8000), LyricsTimeline.slot(page, 600))
     }
 
+    /**
+     * The fill is the library's now (b32, user 12-06: Accompanist lyrics-ui draws the lines; this replaces the check of
+     * our own LyricsTimeline.filled): what it is given is the words' own times, or the letters one by one where only the
+     * line is timed, a space with the letter before it, at most 0.45 s a letter.
+     */
     @Test
-    fun fillFollowsWordsOrLetters() {
+    fun theLibraryGetsWordsOrLetters() {
         val p = LyricsTimeline.shown(song, sing = false, preview = true)
-        val second = p[1]
-        assertEquals(0f, LyricsTimeline.filled(second, 11999), 0.01f)
-        assertEquals(1.5f, LyricsTimeline.filled(second, 12500), 0.01f)    // half of "Sec"
-        assertEquals(3f, LyricsTimeline.filled(second, 13000), 0.01f)
-        assertEquals(6f, LyricsTimeline.filled(second, 16000), 0.01f)
-        // no word timing: letters evenly, at most 0.45 s each ("First line": 9 letters, 3 s)
-        val first = p[0]
-        assertEquals(first.text.length / 2f, LyricsTimeline.filled(first, 9500), 0.6f)
-        assertEquals(first.text.length.toFloat(), LyricsTimeline.filled(first, 11000), 0.01f)
+        val second = com.oneuibook.siren.next.ui.LyricsAcc.syllables(p[1])
+        assertEquals(listOf("Sec", "ond"), second.map { it.content })
+        assertEquals(listOf(12000 to 13000, 13000 to 15000), second.map { it.start to it.end })
+        val first = com.oneuibook.siren.next.ui.LyricsAcc.syllables(p[0])
+        assertEquals("First line", first.joinToString("") { it.content })
+        assertEquals(listOf("F", "i", "r", "s", "t ", "l", "i", "n", "e"), first.map { it.content })
+        assertEquals(8000, first.first().start)
+        assertEquals(11000, first.last().end)
+        assertTrue(first.all { it.end - it.start in 1..450 })
+        // the caption rides in the row the library draws bright; a credit line has no span and is never the sung one
+        val page = LyricsTimeline.shown(song, sing = true, preview = false)
+        val lines = com.oneuibook.siren.next.ui.LyricsAcc.convert(page).lines
+        assertEquals(page.size, lines.size)
+        assertEquals(0, lines[0].end - lines[0].start)
+        val l = lines[2] as com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
+        assertEquals("첫 줄\n퍼스트", l.phonetic)
+        assertNull(l.translation)
     }
 
     @Test

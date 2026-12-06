@@ -386,9 +386,9 @@ fun PlayerScreen(
             val lpos = { pos() - off }
             val version by app.browse.lyrics.version.collectAsState()
             // (old setBig: 26sp lines 22dp apart, or the big look beside the cover / in the unfolded split; diff item 27)
-            val style = remember(version, lay.lyricsSp, lay.lyricsGap) {
-                LyricsStyle(lineSp = lay.lyricsSp, captionSp = lay.lyricsSp * LyricsStyle.DEFAULT.captionSp / LyricsStyle.DEFAULT.lineSp,
-                    gapDp = lay.lyricsGap).scaled(app.browse.lyrics.scale())
+            val style = remember(version, lay.lyricsSp) {
+                LyricsStyle(lineSp = lay.lyricsSp, captionSp = lay.lyricsSp * LyricsStyle.DEFAULT.captionSp / LyricsStyle.DEFAULT.lineSp)
+                    .scaled(app.browse.lyrics.scale())
             }
             val previewStyle = remember(version) { LyricsStyle.DEFAULT.scaled(app.browse.lyrics.scale()) }
             if (words != null) {
@@ -416,7 +416,7 @@ fun PlayerScreen(
                     val text = LBox(b.l + LyricsLook.BIG_PAD, b.t + Layout.CHIPS_H, b.r - LyricsLook.BIG_PAD, b.b)
                     val style2 = remember(version, b.w) {
                         val sp = LyricsLook.bigSp(b.w)
-                        LyricsStyle(lineSp = sp, captionSp = sp * LyricsStyle.DEFAULT.captionSp / LyricsStyle.DEFAULT.lineSp, gapDp = LyricsLook.BIG_GAP).scaled(app.browse.lyrics.scale())
+                        LyricsStyle(lineSp = sp, captionSp = sp * LyricsStyle.DEFAULT.captionSp / LyricsStyle.DEFAULT.lineSp).scaled(app.browse.lyrics.scale())
                     }
                     LyricsPage(page, lpos, { app.spotify.seek(it + off) }, Modifier.at(text).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 },
                         anchor = (b.h * LyricsLook.BIG_ANCHOR - Layout.CHIPS_H).coerceAtLeast(0f).dp, style = style2)

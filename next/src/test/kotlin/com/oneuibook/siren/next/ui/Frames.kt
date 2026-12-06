@@ -22,4 +22,10 @@ object Frames {
         looper.idle()
         repeat((ms / 16).toInt()) { looper.idleFor(Duration.ofMillis(16)) }
     }
+
+    /**
+     * Lets work on other threads finish and its results reach the screen: the lyrics library (Accompanist lyrics-ui)
+     * lays its lines out off the main thread, so a page shot straight after it is composed is still empty.
+     */
+    fun work(rounds: Int = 12) = repeat(rounds) { Thread.sleep(30); run(64) }
 }

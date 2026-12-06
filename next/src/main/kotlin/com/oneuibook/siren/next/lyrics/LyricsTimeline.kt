@@ -110,16 +110,4 @@ object LyricsTimeline {
         if (next != null && lines[next].startMs - cur.endMs > BREAK_MS) return Slot.Break(next, cur.endMs, lines[next].startMs)
         return Slot.Quiet
     }
-
-    /** How many characters of [l] are sung at [posMs] (fractional inside a span). */
-    fun filled(l: Shown, posMs: Long): Float {
-        if (l.spans.isEmpty()) return if (l.startMs in 0..posMs) l.text.length.toFloat() else 0f
-        var from = 0
-        for (s in l.spans) {
-            if (posMs < s.startMs) return from.toFloat()
-            if (posMs < s.endMs) return from + (s.toChar - from) * (posMs - s.startMs).toFloat() / (s.endMs - s.startMs)
-            from = s.toChar
-        }
-        return l.text.length.toFloat()
-    }
 }

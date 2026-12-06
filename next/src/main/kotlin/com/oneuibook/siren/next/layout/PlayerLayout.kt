@@ -66,7 +66,6 @@ data class PlayerLayout(
      * in the unfolded split, the pane's width over 22 letters (22–26sp), 24dp apart, 30 % down.
      */
     val lyricsSp: Float = LyricsLook.SP,
-    val lyricsGap: Float = LyricsLook.GAP,
     /** The sung line's place below [lyrics]' top (dp). */
     val lyricsAnchor: Float = 0f,
     val chips: Box,
@@ -108,8 +107,6 @@ data class PlayerLayout(
  */
 object LyricsLook {
     const val SP = 26f
-    const val GAP = 22f
-    const val BIG_GAP = 24f
     const val PAD = 28f
     const val BIG_PAD = 26f
     const val ANCHOR = 0.22f
@@ -250,7 +247,7 @@ object Layout {
             lyrics = lerp(a.lyrics, b.lyrics, e),
             lyricsAlpha = lerp(a.lyricsAlpha, b.lyricsAlpha, e),
             // (the look snaps at half way, as old setBig did, so the lines are not measured again every frame)
-            lyricsSp = if (e >= 0.5f) b.lyricsSp else a.lyricsSp, lyricsGap = if (e >= 0.5f) b.lyricsGap else a.lyricsGap,
+            lyricsSp = if (e >= 0.5f) b.lyricsSp else a.lyricsSp,
             lyricsAnchor = lerp(a.lyricsAnchor, b.lyricsAnchor, e),
             chips = lerp(a.chips, b.chips, e),
             mini = lerp(a.mini, b.mini, e), sheetTravel = lerp(a.sheetTravel, b.sheetTravel, e),
@@ -383,7 +380,7 @@ object Layout {
             preview = lerp(preview, preview.offset(0f, mini.b - preview.b), s),
             lyrics = lyricsBox, lyricsAlpha = l,
             lyricsSp = if (likeFull) LyricsLook.bigSp(win.w / 2f - 16f) else LyricsLook.SP,
-            lyricsGap = if (likeFull) LyricsLook.BIG_GAP else LyricsLook.GAP, lyricsAnchor = anchorY - lyricsBox.t,
+            lyricsAnchor = anchorY - lyricsBox.t,
             chips = chips, mini = mini, sheetPanel = sheetPanel, sheetTravel = r.strip.t - stripUp.t,
             header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
             strip = strip, stripAlpha = 1f - l, stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
@@ -521,7 +518,7 @@ object Layout {
             // column, as old setPanel(2) did; the lyrics and their buttons go while it comes, and come back as it goes)
             preview = r.preview, lyrics = text, lyricsAlpha = p.lyrics * (1f - p.sheet),
             // (old setBig: the pane's own width on the tablet)
-            lyricsSp = LyricsLook.bigSp(if (unfolded) win.w / 2f - 16f else if (tablet) panel.w else panel.w + 2f * PANEL_IN), lyricsGap = LyricsLook.BIG_GAP,
+            lyricsSp = LyricsLook.bigSp(if (unfolded) win.w / 2f - 16f else if (tablet) panel.w else panel.w + 2f * PANEL_IN),
             lyricsAnchor = (anchorY - text.t).coerceIn(0f, text.h),
             chips = chipsTop, chipsAlpha = fadeIn(p.lyrics) * (1f - p.sheet),
             mini = Box(panel.l + PANEL_IN, top + FLOAT, panel.r - PANEL_IN, top + FLOAT + m.mini),

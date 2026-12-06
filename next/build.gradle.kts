@@ -85,6 +85,10 @@ dependencies {
     // media session, notification, lock screen and Bluetooth buttons (AndroidX, allowed 12-05); latest stable on Google
     // Maven (checked 2026-12-05)
     implementation("androidx.media3:media3-session:1.11.1")
+    // the lyrics' lines and their motion (user 12-06 "가사 애니메이션 … 걍 외부 라이브러리 써"; the versions the old app
+    // has, app/build.gradle.kts; brings Compose material3 with it, which Next itself does not use)
+    implementation("com.mocharealm.accompanist:lyrics-ui:2.0.0")
+    implementation("com.mocharealm.accompanist:lyrics-core:0.5.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }

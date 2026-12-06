@@ -684,6 +684,35 @@ abstract class BehaviourRig {
             }
             at(1f, if (kind().split) 1f else 0f)
         }
+        run {
+            // L8, L9 (b32 item 13, user "가사 애니메이션 직접 판거 너무 이상한데 걍 외부 라이브러리 써": the lines are the
+            // Accompanist library's; it lays them out off the main thread, so the check waits for them): the page shows
+            // its lines and a tap on one seeks to it; the preview over the plateau shows the sung line.
+            fun marks(box: LBox): Int {
+                val b = shot(); var best = 0
+                var y = box.t + 10f
+                while (y < box.b - 10f) { var x = box.l + 14f; while (x < box.r - 14f) { best = maxOf(best, contrast(b, x, y, 6f)); x += 12f }; y += 12f }
+                return best
+            }
+            fun waitFor(box: () -> LBox): Int { var n = 0; var m = marks(box()); while (m < LINES_SHOW && n++ < 30) { Thread.sleep(40); settle(200); m = marks(box()) }; return m }
+            at(1f, 0f, 0f)
+            val pre = lay().preview
+            if (pre.h > 20f && TAG_PREVIEW in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }) {
+                val m = waitFor { lay().preview }
+                check("L9", "플래토 위 미리보기에 지금 부르는 줄이 그려짐 (Accompanist)", m >= LINES_SHOW, "marks=$m preview=$pre")
+            }
+            at(1f, 0f, 1f)
+            val box = lay().lyrics
+            val m = waitFor { lay().lyrics }
+            f.sent.clear()
+            var y = box.t + lay().lyricsAnchor + 44f
+            var hit: String? = null
+            while (hit == null && y < box.b - 16f) { tap(box.l + 60f, y); hit = f.sent.firstOrNull { "/me/player/seek" in it }; y += 22f }
+            check("L8", "가사 화면: 가사 줄이 그려지고, 줄을 누르면 그 줄로 이동 (Accompanist)",
+                m >= LINES_SHOW && hit != null && listOf(8000, 12000, 16000).any { hit!!.contains("position_ms=$it") }, "marks=$m hit=$hit box=$box anchor=${lay().lyricsAnchor}")
+            app.store.update { it.copy(playback = it.playback.copy(positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
+            at(1f, if (kind().split) 1f else 0f)
+        }
         val k = kind()
         // (the split's pane beside the pages is one column too: b30 "곡 정보 안나온다고", diff item 34)
         if (k != WindowKind.PHONE_SIDE && k != WindowKind.SHORT_SIDE) {
@@ -1344,3 +1373,6 @@ class BehaviourTest : BehaviourRig() {
         done()
     }
 }
+
+/** Brightest-less-darkest level within 12dp by which drawn lyric text stands out from the blurred background behind it. */
+private const val LINES_SHOW = 60
