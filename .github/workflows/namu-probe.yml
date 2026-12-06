@@ -26,7 +26,18 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" > /dev/null
-      - run: chmod +x gradlew && SIREN_LIVE=1 ./gradlew --no-daemon :next:testDebugUnitTest --tests '*NamuLiveProbe' || true
+      # Maven Central answers runners with 429 at times: Google's mirror of it first (as the cloud sessions do)
+      - run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/central-mirror.gradle <<'G'
+          settingsEvaluated { s ->
+              [s.dependencyResolutionManagement.repositories, s.pluginManagement.repositories].each { rh ->
+                  def m = rh.maven { name = 'centralMirror'; url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  rh.remove(m); rh.addFirst(m)
+              }
+          }
+          G
+      - run: chmod +x gradlew && SIREN_LIVE=1 ./gradlew --no-daemon :next:testDebugUnitTest --tests '*NamuLiveProbe' -x behaviourDebugUnitTest || true
       - if: always()
         run: |
           python3 - <<'PY'
