@@ -48,6 +48,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.drawText
@@ -129,7 +131,6 @@ fun Plateau(
     }
     val waveK by animateFloatAsState(if (playing) 1f else 0f, tween(260), label = "wave")
     val corners = s.palette.corners.map { animateColorAsState(Color(it), tween(PAL_BLEND_MS), label = "glow").value }
-    val shape = RoundedCornerShape(PLATEAU_R.dp)
     val dur = s.track?.durationMs ?: 0L
     var scrub by remember { mutableStateOf<Float?>(null) }
     val pos by remember(s.playback) { derivedStateOf { s.playback.positionAt(now) } }
@@ -137,11 +138,14 @@ fun Plateau(
     val glowClock = remember { GlowClock() }
 
     Box(
-        Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("plateau").clip(shape)
+        Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("plateau")
             .pointerInput(Unit) { detectTapGestures { } },   // the plateau takes its touches (none reach the cover)
     ) {
-        ground()
-        Canvas(Modifier.fillMaxSize()) {
+        // (the card's face: the whole box, but for the raised block, where it starts under the lyric line: rows.face)
+        val face = rows.face.coerceIn(0f, box.h - 1f)
+        Box(Modifier.fillMaxSize().clip(FaceShape(face, PLATEAU_R))) { ground() }
+        Canvas(Modifier.fillMaxSize().ciMark("plateau_face").testTag(TAG_FACE).semantics { set(FaceTop, face) }.clip(FaceShape(face, PLATEAU_R))) {
+          inset(0f, face.dp.toPx(), 0f, 0f) {
             val t = glowClock.at(now, playing)
             glowFace(corners, t, dark)
             val r = PLATEAU_R.dp.toPx()
@@ -160,6 +164,7 @@ fun Plateau(
                 } else drawRect(Color(0xFF1C1C1F).copy(alpha = fk))
                 if (frac > 0.002f) drawRect(ACCENT.copy(alpha = (if (dark) 0.22f else 0.18f) * fk), size = Size(size.width * frac, size.height))
             }
+          }
         }
         val bar = rows[Part.BAR]
         Canvas(Modifier.place(bar.box).ciMark("seek").graphicsLayer { alpha = bar.alpha }
@@ -180,7 +185,7 @@ fun Plateau(
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
         Label(s.track?.title.orEmpty(), rows[Part.TITLE], fg, shadow, bold = true, mark = "title")
         Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], fg.copy(alpha = 0.7f), shadow, mark = "artist", onTap = actions::artist)
-        LyricPill(lyricLine.orEmpty(), rows[Part.LYRIC], fg.copy(alpha = 0.9f), dark)
+        LyricPill(lyricLine.orEmpty(), rows[Part.LYRIC])
         // (old FoldBar: its second line, the time too, at 70 %)
         val small = fg.copy(alpha = 0.6f + 0.1f * fk)
         // (old elapsed / remain: Ui.medium)
@@ -360,18 +365,38 @@ private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Sh
     )
 }
 
-/** The raised block's live lyric line: a pill as wide as its text, centred (old compact block's line). */
+/**
+ * The raised block's live lyric line: a pill as wide as its text, centred, on the cover above the block's background
+ * (old NowLine: white with a soft shadow on its own dark scrim, 38 %, in either theme).
+ */
 @Composable
-private fun LyricPill(text: String, item: PlateauRows.Item, color: Color, dark: Boolean) {
+private fun LyricPill(text: String, item: PlateauRows.Item) {
     if (item.alpha <= 0.01f || text.isEmpty()) return
     val b = item.box
-    Box(Modifier.place(b).graphicsLayer { alpha = item.alpha }, contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxHeight().background(Color(if (dark) 0x40000000 else 0x30FFFFFF), RoundedCornerShape(squircleRadius(b.w, b.h).dp))
+    Box(Modifier.place(b).ciMark("lyric_pill").testTag(TAG_PILL).graphicsLayer { alpha = item.alpha }, contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxHeight().background(Color(0x61000000), RoundedCornerShape(squircleRadius(b.w, b.h).dp))
             .padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-            BasicText(text, style = TextStyle(color = color, fontSize = item.sp.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(text, style = TextStyle(color = Color.White.copy(alpha = 0.95f), fontSize = item.sp.sp,
+                shadow = Shadow(Color(0x99000000), Offset(0f, 1f * density()), 8f * density())), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
+
+/** The card's face: the box from [top] dp down, its corners [r] dp. */
+private class FaceShape(val top: Float, val r: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(size: Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
+        val t = top * density.density
+        val c = CornerRadius(r * density.density)
+        return androidx.compose.ui.graphics.Outline.Rounded(androidx.compose.ui.geometry.RoundRect(0f, t, size.width, size.height, c, c, c, c))
+    }
+    override fun equals(other: Any?) = other is FaceShape && other.top == top && other.r == r
+    override fun hashCode() = top.hashCode() * 31 + r.hashCode()
+}
+
+internal const val TAG_FACE = "plateau_face"
+internal const val TAG_PILL = "lyric_pill"
+/** Where the card's face starts under the plateau's top, dp (for the checks). */
+internal val FaceTop = androidx.compose.ui.semantics.SemanticsPropertyKey<Float>("FaceTop")
 
 /** The quality line: the longest of its texts that fits; centred on the full plateau, left on the compact one. */
 @Composable

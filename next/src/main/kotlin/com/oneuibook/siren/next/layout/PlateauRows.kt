@@ -30,7 +30,8 @@ object PlateauRows {
     }
 
     /** The rows of one frame, plus how strongly the bar's wave shows (full plateau only, §3.1 "물결 없는 진행바"). */
-    data class Rows(val items: Map<Part, Item>, val height: Float, val wave: Float) {
+    /** [face]: where the card's background starts under the rows' top (the raised block's lyric line stands above it). */
+    data class Rows(val items: Map<Part, Item>, val height: Float, val wave: Float, val face: Float = 0f) {
         operator fun get(p: Part): Item = items.getValue(p)
     }
 
@@ -134,7 +135,7 @@ object PlateauRows {
 
     private fun mix(a: Rows, b: Rows, k: Float): Rows = if (k <= 0f) a else if (k >= 1f) b else Rows(
         a.items.mapValues { (p, x) -> val y = b[p]; Item(lerp(x.box, y.box, k), fade(x.alpha, y.alpha, k), lerp(x.sp, y.sp, k)) },
-        lerp(a.height, b.height, k), lerp(a.wave, b.wave, k),
+        lerp(a.height, b.height, k), lerp(a.wave, b.wave, k), lerp(a.face, b.face, k),
     )
 
     private fun fade(from: Float, to: Float, k: Float): Float = when {
@@ -182,7 +183,7 @@ object PlateauRows {
             put(Part.QUALITY, Box(inset + 58f, cy - 11f, w - inset - 58f, cy + 11f), qualityAlpha, sp = 12f)
         }
 
-        fun rows(h: Float, wave: Float) = Rows(m, h, wave)
+        fun rows(h: Float, wave: Float, face: Float = 0f) = Rows(m, h, wave, face)
     }
 
     /**
@@ -397,7 +398,9 @@ object PlateauRows {
         at(Part.PREV, w - 126f, skipFull * ts, SKIP_DP * ts)
         hidden(Part.SHUFFLE, Box.square(PAD + 4f, row - 24f, 48f))
         hidden(Part.REPEAT, Box.square(w - PAD - 52f, row - 24f, 48f))
-        rows(MINI_H, 0f)
+        // (b32, user "곡 정보, 다음재생 띄울때 가사를 플래토 안에 놓지 말것(.20.0 참조)": the background from the title's row
+        // to the times, the lyric line above it on its own, as the old block's line stood on the cover)
+        rows(MINI_H, 0f, MINI_FACE)
     }
 
     /** The raised block starts this far under the status bar; the sheet's head (the strip) [SHEET_TOP] under it (old sheetTop). */
@@ -408,6 +411,8 @@ object PlateauRows {
     const val MINI_PILL_H = 37f
     /** The pill ends 50dp under the status bar (old cLineTop + 42). */
     const val MINI_PILL_TOP = 50f - MINI_TOP - MINI_PILL_H
+    /** The raised block's background starts 3dp under the lyric line's pill. */
+    const val MINI_FACE = MINI_PILL_TOP + MINI_PILL_H + 3f
     const val MINI_TITLE_SCALE = 0.8f
     const val MINI_TRANSPORT_SCALE = 0.62f
 }

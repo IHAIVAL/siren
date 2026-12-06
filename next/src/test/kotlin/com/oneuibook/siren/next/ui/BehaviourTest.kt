@@ -696,6 +696,19 @@ abstract class BehaviourRig {
                 drag(pl.cx, pl.t + pl.h * 0.25f, pl.cx, pl.t + pl.h * 0.25f - h * 0.45f, steps = 60, settleMs = 1200)
                 check("I3", "천천히 화면 45% 위로 끌어도 곡 정보가 올라옴", motion.sheet.value >= 0.99f && motion.info,
                     "sheet=${motion.sheet.value} info=${motion.info} travel=${lay().sheetTravel}")
+                // R1 (b32, user "곡 정보, 다음재생 띄울때 가사를 플래토 안에 놓지 말것(.20.0 참조)"): in the block raised over
+                // the sheet the lyric line stands above the card's background, which starts at the title's row; the
+                // background had run from the block's top, the line inside it.
+                run {
+                    val ns = nodes()
+                    fun tagged(t: String) = ns.lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == t }
+                    val pill = tagged(TAG_PILL)?.boundsInRoot
+                    val faceN = tagged(TAG_FACE)
+                    val face = faceN?.let { it.boundsInRoot.top / d + (it.config.getOrNull(FaceTop) ?: 0f) }
+                    val title = textAt(track.title)
+                    check("R1", "올라간 블록: 가사 줄은 플래토 배경 위에 따로, 배경은 제목 줄부터", pill != null && face != null && title != null &&
+                        pill.bottom / d <= face && face < title.second - 8f, "pill=${pill?.let { "${it.top / d}..${it.bottom / d}" }} face=$face title=$title")
+                }
                 // (old strip: its picture and bare face are the sheet's handle, down from either list; its text is the queue's)
                 val st0 = lay().strip
                 tap(st0.l + 30f, st0.cy)
