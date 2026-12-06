@@ -41,3 +41,4 @@
 50	0.0.9	c417c2c	2026-12-06T14:46:51Z	siren-next-0.0.9-b50-c417c2c.apk	Docs: PROGRESS, P1 (0.0.9)
 51	0.0.9	13a354b	2026-12-06T15:32:39Z	siren-next-0.0.9-b51-13a354b.apk	N8: pages say how long Spotify asked to wait and load again after it, a retry button, someone else's playlist says why; songs carry album and artist ids so info, cover back and artist tap skip /tracks (API diet A6 A8 A11)
 52	0.0.10	76882cf	2026-12-06T16:22:37Z	siren-next-0.0.10-b52-76882cf.apk	0.0.10: version and PROGRESS
+53	0.0.11	d8b2e4e	2026-12-06T16:49:57Z	siren-next-0.0.11-b53-d8b2e4e.apk	0.0.11: version and PROGRESS (P2 + P6 + P3 merged)
