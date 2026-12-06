@@ -4095,3 +4095,23 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - **0.0.8 테스트용 빌드는 아직 전달하지 않음**. 들어 있는 것: 영상 읽기(cf617667까지), 내 기기 음악(이 커밋들). 전달할 때 적을 것: ONNX Runtime 텔레메트리 프로바이더 제거(옛 앱 0.20.0 이하에는 그대로 있음), 테스트 APK 크기 약 45 → 79MB, 포팅하지 않은 것(위 두 절), 바꾼 테스트 기대값(LyricsLinkTest.addresses, M6), 실제 APK 확인을 못 함(Ally 멈춤. 내 기기 음악은 에뮬레이터에 음악 파일을 넣고 확인해야 함: 권한 창, 재생 소리, 알림, 커버 변경).
 - 0.0.7에서 나온 것으로 미확인: 콜드 스타트 첫 화면이 0.0.6보다 늦음(에뮬레이터 6초 → 9–10초, 원인 모름), Song_01 → Song_02 자동 진행 뒤 플레이어가 검게 남던 것(cf617667 전 빌드에서 관찰, 고쳐졌는지 미확인).
 - 내 기기 음악에서 아직 없는 것: 위 "아직 옮기지 않은 것" + 재생 중 곡 커버를 바꾼 뒤 알림 그림 갱신 확인, 로컬 곡의 커버 넘기기에서 이전 곡 미리보기(지금은 Spotify와 같은 "앞 곡 기억" 방식).
+
+### 0.0.8: 0.0.7 피드백 18개 수정 (12-06, Opus 스레드)
+
+브랜치 `claude/project-thread-7zg12p`. 위 인계 표의 시안대로 18개 모두 고침. 로컬 전체 실행: 단위 테스트 297개, 동작 검사 744줄, 실패 0.
+
+| # | 커밋 | 한 것 | 검사 |
+|---|---|---|---|
+| 3 | a07561d7 | 건너뛸 때 앱 안 플레이어의 페이드아웃(110ms)이 끝난 뒤(`Siren.faded('out')`, 최대 250ms) 곡을 바꿈. 자가진단 재생 항목에 마지막 페이드 8개의 실제 시간과 단계 수 | WebPlaybackTest.skipWaitsForTheFadeOut |
+| 1, 2, 4, 7, 13, 14 | 885bea3f | 미리보기 번역 줄이 원문 진행을 따라 밝아짐(라이브러리는 캡션을 닦지 못해 미리보기만 직접 그림; 전체 가사 화면의 번역은 그대로 한 번에 켜짐), 단어 사이에서만 줄바꿈·축소 없음, 올린 블록은 원문 한 줄만 1.35배, 가사 크기 4개(커버 미리보기/커버 전체/메인 미리보기/메인 전체, 폴더블이 아니면 2개), 메인 미리보기 기본 32sp, 전체 가사 줄은 판에서 24dp | LyricsTimelineTest, LyricsShotTest, SettingsTest, LayoutTest, BehaviourTest M3/L5 |
+| 6, 8, 15, 16 | e39b6242 | 커버 옆 패널 안쪽 16dp(바깥 8), 세로 전체 창의 플래토 한 모양(크기 그대로 자리만 이동), 폰 가로 짧은 카드 8dp 늘리고 버튼 8dp 아래, 가로 폰에서 가사 열린 채 접힌 카드 누르면 가사 닫힘 | LayoutTest 2개, ClassicTest, PlateauRowsTest, BehaviourTest P11 |
+| 5, 9, 10, 11 | dc8eedd6 | 탭 자리가 곡 유무로 정해짐(플레이어를 바로 접을 때 튀지 않음), 탭 강조 캡슐이 옛 스프링으로 미끄러짐, 검색 탭에서 하단바가 검색창(옛 setSearchMode, ✕·뒤로가기로 나감, 키보드 위로 올라감, 접히지 않음), 앨범·플레이리스트·아티스트 머리가 분할을 따라 움직임(`Modifier.splitWidth`), 그 페이지들은 자기 커버 색 배경(어느 탭이든, 0.20.0과 다름) | BehaviourTest S13, B7, B8, S14, W1 |
+| 18 | 7c83d5a0 | 채움 순서 티스토리 → 나무위키 → 다른 블로그·웹 → 벅스 → YouTube → Genius. 새 id `tistory`(검색은 한 번, `Found`가 나눠 씀). 0.0.7 기본 순서로 저장된 설정은 새 기본으로, 직접 바꾼 순서는 `web` 바로 앞에 티스토리 | FillTest, SettingsTest |
+| 12 | 65e67f7e | `LyricsTrail`: 출처마다 이번 실행의 답(사용/찾았지만 안 씀/없음/시간 초과/최근 없어 건너뜀, 싱크 종류, 페이지 사이트). 출처 시트: 쓴 출처 + "결과 없음: …" 한 줄, "자세히 보기"에 전부와 영상 읽기 기록, 블로그 이름 표시와 페이지 열기. `Lyrics.page` 디스크에 저장 | LyricsTrailTest |
+| 17 | 56ea2d9c | 자가진단 끝에 가로/세로 돌리기, 힌지 센서가 있는 기기만 접기·펴기와 그 화면에서 다시 돌리기(분할 화면 단계는 안 옮김) | SelfTestTest.turnsAlwaysFoldsOnlyOnAFoldable |
+| 영상 99% | 1f14a8aa | 원인 추정(실기 미확인): 붙여 넣은 영상은 길이를 곡 길이로 잡아 곡보다 긴 영상은 오래 99%에 머묾 → 영상 자체 길이(videoDetails.lengthSeconds). 끝 메모에 이유(로그 마지막 줄). 번역이 이미 있는 가사면 읽기 전에 바로 알림(`Outcome.HAS_TRANS`) | VideoOcrTest, LyricsLinkTest |
+| 내 기기 음악 | 4b22d150 | 커버 뒷면에 재생 중 곡의 앨범 곡(트랙 순), 누르면 그 곡부터 | BehaviourTest LM11 |
+
+바꾼 테스트 기대값(의도한 변경): LayoutTest.tabletSidePanels와 BehaviourTest T1/T2(가사 줄 안쪽 26 → `BIG_PAD`), LyricsTimelineTest(한 덩어리 줄이 단어로 나뉨), SettingsTest(채움 순서), PlateauRowsTest.shortWindowClosesUp(글자 간격 ≥ 1), ClassicTest(PHONE_SIDE 카드 높이), BehaviourTest B1(검색 대신 둘째 탭), LyricsLinkTest(영상 링크 질문 한 번 더). 테스트 도구: `BEH_SPLIT=1`이면 폴드 울트라 안쪽 가로 창만 검사.
+
+아직 없는 것(배포 글에 적기): 전체 가사 화면의 번역 줄 진행(라이브러리 한계), 내 기기 음악의 좋아요·곡 메뉴·통합 플레이리스트·음향 기능, 영상 읽기 실기 확인.

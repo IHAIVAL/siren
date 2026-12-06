@@ -1024,6 +1024,8 @@ abstract class BehaviourRig {
         fun pane2At(): LBox? = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_PANE2 }?.boundsInRoot
             ?.let { LBox(it.left / d, it.top / d, it.right / d, it.bottom / d) }
         val cont = act.getString(com.oneuibook.siren.next.R.string.continue_playing)
+        // (0.0.7 feedback 14: the lines LyricsLook.BIG_PAD in from the panel, their text 24dp; were 26, 0.20.0's)
+        val BIG = com.oneuibook.siren.next.layout.LyricsLook.BIG_PAD
         at(1f, expand = 1f)
         settle(900)
         val pv = lay().preview
@@ -1032,8 +1034,8 @@ abstract class BehaviourRig {
         var l = lay()
         keep("1_lyrics")
         check("T1", "태블릿 전체 화면: 가사는 옆 패널 (커버 4 : 패널 6)",
-            motion.lyrics.value >= 0.99f && motion.second == null && kotlin.math.abs(l.cover.r - w * 0.4f) < 1f && l.lyrics.l >= w * 0.4f + 16f + 26f - 0.5f
-                && kotlin.math.abs(l.lyrics.r - (w - 16f - 26f)) < 1f && TAG_PAGE in tags(),
+            motion.lyrics.value >= 0.99f && motion.second == null && kotlin.math.abs(l.cover.r - w * 0.4f) < 1f && l.lyrics.l >= w * 0.4f + 16f + BIG - 0.5f
+                && kotlin.math.abs(l.lyrics.r - (w - 16f - BIG)) < 1f && TAG_PAGE in tags(),
             "lyrics=${motion.lyrics.value} second=${motion.second} cover=${l.cover} lines=${l.lyrics}")
         tap(l.strip.l + 70f, l.strip.cy)
         settle(1400)
@@ -1042,7 +1044,7 @@ abstract class BehaviourRig {
         keep("2_lyrics_queue")
         check("T2", "가사 옆에서 재생 중 줄을 누르면 대기열이 둘째 패널 (1:1:1), 가사는 그대로",
             motion.second == Panel.QUEUE && motion.lyrics.value >= 0.99f && motion.sheet.value <= 0.01f && kotlin.math.abs(l.cover.r - w / 3f) < 1f
-                && kotlin.math.abs(l.lyrics.r - (w * 2f / 3f - 16f - 26f)) < 1f && kotlin.math.abs(l.pane2.l - (w * 2f / 3f + 16f)) < 1f && kotlin.math.abs(l.pane2.r - (w - 16f)) < 1f
+                && kotlin.math.abs(l.lyrics.r - (w * 2f / 3f - 16f - BIG)) < 1f && kotlin.math.abs(l.pane2.l - (w * 2f / 3f + 16f)) < 1f && kotlin.math.abs(l.pane2.r - (w - 16f)) < 1f
                 && p2 != null && kotlin.math.abs(p2.l - l.pane2.l) < 1f && kotlin.math.abs(p2.r - l.pane2.r) < 1f && TAG_PAGE in tags() && textIn(cont, l.pane2) != null,
             "second=${motion.second} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} cover=${l.cover} lines=${l.lyrics} pane2=${l.pane2} drawn=$p2 ${allTexts()}")
         val pl = l.plateau
