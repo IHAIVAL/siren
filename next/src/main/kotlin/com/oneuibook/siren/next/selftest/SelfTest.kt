@@ -17,6 +17,7 @@ import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsText
 import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.Track
 import org.json.JSONArray
@@ -440,6 +441,11 @@ object SelfTest {
             left > 0 -> st.done("WARN", "Spotify asks to wait " + (left / 1000) + " s", sb.toString())
             else -> st.done("PASS", "signed in, no wait", sb.toString())
         }
+        // (A10: how many requests today, of what kind, and every 429; to see whether a "couldn't load" was Spotify's limit)
+        val rq = add("spotify", "requests (today and this run)")
+        val today = app.api.browseToday()
+        rq.done(if (app.api.count429.get() > 0 || today >= SpotifyApi.BROWSE_BUDGET) "WARN" else "INFO",
+            "${app.api.apiToday()} today (${today} browsing), 429 × ${app.api.count429.get()}", app.api.report())
         for ((name, path, key) in listOf(Triple("Web API answer (/me)", "/me", "id"), Triple("player state (/me/player)", "/me/player", "device"),
                 Triple("queue (/me/player/queue)", "/me/player/queue", "queue"))) {
             val me = add("spotify", name)
