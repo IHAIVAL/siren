@@ -63,7 +63,7 @@ class PlayerMenus(
         e += MenuEntry(str(R.string.snd_system), BIcon.SETTINGS) {
             runCatching { activity.startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)) }
         }
-        e += MenuEntry(str(R.string.sound_more), BIcon.SETTINGS) { leave(); app.browse.open(Route.Settings("playback")) }
+        e += MenuEntry(str(R.string.sound_more), BIcon.SETTINGS) { leave(); app.browse.open(Route.Settings("sound")) }
         host.pop(e, heading = now?.name?.takeIf { it.isNotEmpty() } ?: str(R.string.this_device), anchor = host.anchor("quality"))
     }
 

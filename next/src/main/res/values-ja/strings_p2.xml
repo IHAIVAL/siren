@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PORT_PLAN P2 (sound): the old app's strings, same names -->
+<resources>
+    <string name="crossfade">クロスフェード</string>
+    <string name="crossfade_s">%1$d秒</string>
+    <string name="gapless">ギャップレス再生</string>
+    <string name="fade_pause">一時停止・再生時にフェード</string>
+    <string name="bpa_replaygain">音量均一化 (ReplayGain)</string>
+    <string name="rg_mode_track">曲ごと</string>
+    <string name="rg_mode_album">アルバムごと</string>
+    <string name="crossfade_note">クロスフェード: 端末の音楽は曲が変わるときに2曲が重なります。Siren内のSpotifyは一度に1曲しか再生できないため、曲の終わりが小さくなり次の曲が大きくなります。</string>
+    <string name="rg_note">音量の均一化は、端末の音楽に保存されたReplayGainタグを読んで適用します。タグのない曲はそのまま再生されます。SpotifyはSpotifyアプリの「音量の自動調節」を使ってください。</string>
+    <string name="sound_title">サウンド</string>
+    <string name="bpa_signal_path">オーディオ信号経路</string>
+    <string name="bpa_categories">詳細設定</string>
+    <string name="bpa_dsp_section">サウンド詳細調整</string>
+    <string name="bpa_active_count">%1$d件有効</string>
+    <string name="glass_default">デフォルト</string>
+    <string name="bpa_balance">左右チャンネルバランス</string>
+    <string name="bpa_balance_center">中央</string>
+    <string name="bpa_step_source">ソース</string>
+    <string name="bpa_step_engine">オーディオ処理</string>
+    <string name="bpa_step_output">出力機器</string>
+    <string name="bpa_proc_default">システム標準出力</string>
+    <string name="bt_codec_show">Bluetoothコーデックを表示</string>
+    <string name="bt_codec_note">使用中のコーデックを読むには「付近のデバイス」の権限が必要です。権限がない場合は出力機器の名前だけが表示されます。</string>
+    <string name="badge_est">(推定)</string>
+</resources>

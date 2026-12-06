@@ -83,6 +83,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val title = stringResource(when (page) {
         "account" -> R.string.set_spotify_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
+        "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
         "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
@@ -95,6 +96,8 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "navbar" -> NavBar(m)
                     "content" -> Content(m)
                     "playback" -> Playback(m)
+                    "sound" -> SoundSettings(m)
+                    "sound_dsp" -> SoundDspSettings(m)
                     "storage" -> Storage(m, a)
                     "lyrics" -> LyricsSettings(m, a)
                     "scrobble" -> ScrobbleSettings(m)
@@ -126,6 +129,8 @@ private fun Main(m: BrowseModel) {
         GroupRow(stringResource(R.string.nav_bar), BIcon.SIDEBAR, onClick = { go("navbar") })
         GroupRow(stringResource(R.string.set_content), BIcon.CONTENT, onClick = { go("content") })
         GroupRow(stringResource(R.string.set_playback), BIcon.WAVE, onClick = { go("playback") })
+        // (old SettingsMain, PORT_PLAN P2: the sound page, old BitPerfectAssistPage)
+        GroupRow(stringResource(R.string.sound_title), BIcon.HEADPHONES, onClick = { go("sound") })
         GroupRow(stringResource(R.string.set_lyrics), BIcon.LYRICS, onClick = { go("lyrics") })
         GroupRow(stringResource(R.string.set_storage), BIcon.STORAGE, onClick = { go("storage") })
     }
@@ -414,6 +419,8 @@ private fun Playback(m: BrowseModel) {
     }
     // (old PlaybackPage's listening group, F1 user 12-01: unplugged headphones, calls and prompts)
     Group(stringResource(R.string.grp_listening)) {
+        // (old listeningRows order: crossfade, gapless, the pause fade, ReplayGain, then unplug and calls; PORT_PLAN P2)
+        ListeningSoundRows(m)
         val P = com.oneuibook.siren.next.local.LocalPlayback
         var unplug by remember { mutableStateOf(m.prefs.getBoolean(P.PREF_UNPLUG, true)) }
         Toggle(BIcon.HEADPHONES, stringResource(R.string.pause_on_unplug), unplug) { unplug = it; m.prefs.edit().putBoolean(P.PREF_UNPLUG, it).apply() }
@@ -421,13 +428,12 @@ private fun Playback(m: BrowseModel) {
         Toggle(BIcon.PLAY, stringResource(R.string.resume_after_focus), resume) { resume = it; m.prefs.edit().putBoolean(P.PREF_RESUME, it).apply() }
     }
     Caption(stringResource(R.string.listening_note))
+    Caption(stringResource(R.string.crossfade_note))
+    Caption(stringResource(R.string.rg_note))
     // (old PlaybackPage's player-screen group: the full length switch, the phone's equalizer when there is one)
     Group(stringResource(R.string.set_player_screen)) {
         var total by remember { mutableStateOf(Looks.showTotal) }
         Toggle(BIcon.CLOCK, stringResource(R.string.show_total), total) { total = it; Looks.set(m.prefs, Looks.SHOW_TOTAL, it) }
-        // (old Sound page's switch, user 12-02 "심심하니 무지개 옵션으로"; here until Next has that page, PORT_PLAN P2)
-        var rainbow by remember { mutableStateOf(Looks.rainbow) }
-        Toggle(BIcon.WAVE, stringResource(R.string.badge_rainbow), rainbow) { rainbow = it; Looks.set(m.prefs, Looks.RAINBOW, it) }
         if (act != null && SystemEq.available(ctx))
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
     }

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PORT_PLAN P2 (sound): the old app's strings, same names -->
+<resources>
+    <string name="crossfade">Crossfade</string>
+    <string name="crossfade_s">%1$d s</string>
+    <string name="gapless">Gapless playback</string>
+    <string name="fade_pause">Fade on pause and play</string>
+    <string name="bpa_replaygain">Volume leveling (ReplayGain)</string>
+    <string name="rg_mode_track">Per song</string>
+    <string name="rg_mode_album">Per album</string>
+    <string name="crossfade_note">Crossfade: songs on this device overlap as they change. Spotify in Siren plays one song at a time, so the end fades out and the next song fades in.</string>
+    <string name="rg_note">Volume leveling reads the ReplayGain tags saved in songs on this device. Songs without them play as they are. For Spotify, use Audio normalization in the Spotify app.</string>
+    <string name="sound_title">Sound</string>
+    <string name="bpa_signal_path">Audio signal path</string>
+    <string name="bpa_categories">Advanced settings</string>
+    <string name="bpa_dsp_section">Sound Fine-Tuning</string>
+    <string name="bpa_active_count">%1$d active</string>
+    <string name="glass_default">Default</string>
+    <string name="bpa_balance">Channel balance (L / R)</string>
+    <string name="bpa_balance_center">Center</string>
+    <string name="bpa_step_source">Source</string>
+    <string name="bpa_step_engine">Audio processing</string>
+    <string name="bpa_step_output">Output device</string>
+    <string name="bpa_proc_default">System audio output</string>
+    <string name="bt_codec_show">Show the Bluetooth codec</string>
+    <string name="bt_codec_note">Reading the codec in use needs the Nearby devices permission. Without it, the output shows its name only.</string>
+    <string name="badge_est">(est.)</string>
+</resources>
