@@ -35,6 +35,12 @@ class Art(val cover: Bitmap, val palette: Palette, val sheet: com.oneuibook.sire
  */
 class TrackArtStore(
     private val cacheDir: File, private val io: ExecutorService,
+    /**
+     * Where covers are read (the mirror sheets are made on [io]). Its own threads in the app: a song's cover never
+     * waits for another song's mirror (0.0.7 check on a slow device: ⏭ soon after a start showed a dim square and then
+     * a black cover for seconds, the next song's cover queued behind the first songs' mirrors).
+     */
+    private val quick: ExecutorService = io,
     private val build: (Bitmap) -> com.oneuibook.siren.next.look.MirrorCanvas.Sheet = com.oneuibook.siren.next.look.MirrorCanvas::build,
     private val fetch: (String) -> ByteArray? = ::download,
 ) {
@@ -59,17 +65,17 @@ class TrackArtStore(
     private fun request(t: Track) {
         val url = t.artUrl ?: return
         if (memory.get(t.id)?.whole == true || !pending.add(t.id)) return
-        io.execute {
+        quick.execute {
             val first = runCatching { first(url) }.getOrNull()
             if (first != null) publish(t.id, first)
-            val whole = if (first != null && !first.whole) {
+            if (first == null || first.whole) { synchronized(this) { pending.remove(t.id) }; return@execute }
+            io.execute {
                 val sheet = runCatching { build(first.cover) }.getOrNull()
-                Art(first.cover, first.palette, sheet)
-            } else null
-            if (whole != null) publish(t.id, whole)
-            synchronized(this) { pending.remove(t.id) }
-            // (written after the songs waiting for their art: the file is for the next time)
-            whole?.sheet?.let { sh -> io.execute { runCatching { saveSheet(url, sh) } } }
+                publish(t.id, Art(first.cover, first.palette, sheet))
+                synchronized(this) { pending.remove(t.id) }
+                // (written after the songs waiting for their art: the file is for the next time)
+                sheet?.let { sh -> io.execute { runCatching { saveSheet(url, sh) } } }
+            }
         }
     }
 

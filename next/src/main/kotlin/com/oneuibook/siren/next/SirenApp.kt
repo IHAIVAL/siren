@@ -126,8 +126,9 @@ class SirenApp : Application() {
             override fun cycleRepeat() { spotify.cycleRepeat() }
         }
         sessionPlayer = StorePlayer({ store.value }, controls)
-        art = if (ci) TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), fetch = com.oneuibook.siren.next.ci.CiSpotify::image)
-            else TrackArtStore(cacheDir, Executors.newSingleThreadExecutor())
+        // (covers are read on their own two threads, the mirrors made one at a time on another)
+        art = if (ci) TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), Executors.newFixedThreadPool(2), fetch = com.oneuibook.siren.next.ci.CiSpotify::image)
+            else TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), Executors.newFixedThreadPool(2))
         routes = LocalRoutes(this)
         // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
         browse = com.oneuibook.siren.next.browse.BrowseModel(
