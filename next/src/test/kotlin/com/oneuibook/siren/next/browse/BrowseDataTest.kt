@@ -133,9 +133,14 @@ class BrowseDataTest {
         assertEquals(1, f.spotify.page("/me/following?type=artist&limit=1", "artists").length())
     }
 
-    /** API diet A9: the top lists are used a day before they are asked again. */
-    @Test fun topListsAreKeptADay() {
-        assertEquals(24 * 3600_000L, SpotifyBrowse.freshMs("/me/top/artists?limit=50&time_range=medium_term"))
+    /** API diet A9, API_MIN_PLAN C5: the 4-week top lists are used a day, the 6-month and all-time ones and the profile 7 days. */
+    @Test fun topListsAreKeptADayOrAWeek() {
+        assertEquals(24 * 3600_000L, SpotifyBrowse.freshMs("/me/top/artists?limit=50&time_range=short_term"))
+        assertEquals(7 * 24 * 3600_000L, SpotifyBrowse.freshMs("/me/top/artists?limit=50&time_range=medium_term"))
+        assertEquals(7 * 24 * 3600_000L, SpotifyBrowse.freshMs("/me/top/tracks?limit=50&time_range=long_term"))
+        assertEquals("no range is 6 months", 7 * 24 * 3600_000L, SpotifyBrowse.freshMs("/me/top/tracks?limit=50"))
+        assertEquals(7 * 24 * 3600_000L, SpotifyBrowse.freshMs("/me"))
+        assertTrue("kept past its freshness", SpotifyBrowse.keepMs("/me/top/tracks?limit=50") > SpotifyBrowse.freshMs("/me/top/tracks?limit=50"))
     }
 
     /**

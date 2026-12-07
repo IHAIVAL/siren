@@ -54,7 +54,10 @@ class SpotifyBrowse(
             // (API_MIN_PLAN C4: the user's own lists 30 min → 6 h; a pull to refresh asks at once, the app's own likes,
             // saves and follows patch them (C3), and home's recent row leads with the places the app played itself)
             p.startsWith("/me/player/recently-played") -> 6 * HOUR
-            p.startsWith("/me/top/") -> DAY   // (A9: was 6 h; Spotify's own top lists change slowly)
+            // (API_MIN_PLAN C5: Spotify's own top lists change slowly: 6 months and all time 7 days, the last 4 weeks a
+            // day; the profile 7 days)
+            p.startsWith("/me/top/") -> if (p.contains("time_range=short_term")) DAY else 7 * DAY
+            p == "/me" -> 7 * DAY
             p.startsWith("/me/") -> 6 * HOUR
             p.startsWith("/playlists/") -> 30 * MIN
             fixed(p) -> 7 * DAY
@@ -66,6 +69,7 @@ class SpotifyBrowse(
         /** How long an answer is kept to fall back on (old Spotify.staleMaxMs). */
         fun keepMs(p: String): Long = when {
             fixed(p) -> 60 * DAY
+            p.startsWith("/me/top/") || p == "/me" -> 30 * DAY
             slow(p) -> 30 * DAY
             else -> DAY
         }
