@@ -498,7 +498,7 @@ fun PlayerScreen(
                 if (lay.preview.h > 1f && out < 1f)
                     LyricsPreview(pre, lpos, Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
                         alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
-                    }.tap { motion.toggleLyrics() }, previewStyle)
+                    }.tap { motion.toggleLyrics() }, previewStyle, dark = shown.art?.footLight == true)
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
                 val inK = LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)

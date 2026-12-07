@@ -21,7 +21,45 @@ import java.util.concurrent.ExecutorService
  * MirrorCanvas: the cover with its four sides and corners, one per track). [sheet] is null where it could not be made,
  * and while it is still being made: [whole] is false then (the cover's picture comes first, b42).
  */
-class Art(val cover: Bitmap, val palette: Palette, val sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet? = null, val whole: Boolean = true)
+class Art(
+    val cover: Bitmap, val palette: Palette, val sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet? = null, val whole: Boolean = true,
+    /** The cover's foot, where the lyrics preview sits, is light: the preview is drawn dark on it ([PreviewInk]). */
+    val footLight: Boolean = PreviewInk.light(cover),
+)
+
+/**
+ * The lyrics preview's ink (0.0.9 feedback 1, "흰 커버에서 미리보기 가사 안 보임"; the user's pick 12-07 09:14 KST: dark
+ * text on a light cover, no dark band): white lines with a shadow, or, where white would stand under 4.5:1 on the cover's
+ * foot (its lowest 30 %, which the preview sits over, or over its mirror), dark lines without a shadow. Worked out once
+ * per cover, with it, so it changes with the cover.
+ */
+object PreviewInk {
+    /** The foot's share of the cover's height. */
+    const val FOOT = 0.3f
+    /** White's contrast on the foot under this: dark lines. */
+    const val MIN_CONTRAST = 4.5
+
+    /** WCAG relative luminance of an sRGB colour. */
+    fun luminance(c: Int): Double {
+        fun ch(v: Int): Double { val x = v / 255.0; return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4) }
+        return 0.2126 * ch(Pixels.r(c)) + 0.7152 * ch(Pixels.g(c)) + 0.0722 * ch(Pixels.b(c))
+    }
+
+    /** White's contrast on a colour of luminance [l]. */
+    fun whiteOn(l: Double) = 1.05 / (l + 0.05)
+
+    /** The foot's luminance: its 8×3 cells (scaled with filtering), averaged. */
+    fun footLuminance(cover: Bitmap): Double = runCatching {
+        val top = (cover.height * (1f - FOOT)).toInt().coerceIn(0, cover.height - 1)
+        val band = Bitmap.createBitmap(cover, 0, top, cover.width, cover.height - top)
+        val s = Bitmap.createScaledBitmap(band, 8, 3, true)
+        var sum = 0.0
+        for (y in 0 until 3) for (x in 0 until 8) sum += luminance(s.getPixel(x, y))
+        sum / 24.0
+    }.getOrDefault(0.0)
+
+    fun light(cover: Bitmap): Boolean = whiteOn(footLuminance(cover)) < MIN_CONTRAST
+}
 
 /**
  * Makes [Art] for the playing track and the next two ahead (§3.2), so a song change swaps cover, mirror, background and
@@ -82,7 +120,7 @@ class TrackArtStore(
             if (first == null || first.whole) { synchronized(this) { pending.remove(t.id) }; return@execute }
             io.execute {
                 val sheet = runCatching { build(first.cover) }.getOrNull()
-                publish(t.id, Art(first.cover, first.palette, sheet))
+                publish(t.id, Art(first.cover, first.palette, sheet, footLight = first.footLight))
                 synchronized(this) { pending.remove(t.id) }
                 // (written after the songs waiting for their art: the file is for the next time)
                 sheet?.let { sh -> io.execute { runCatching { saveSheet(url, sh) } } }

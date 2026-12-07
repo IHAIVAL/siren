@@ -42,9 +42,10 @@ class LyricsShotTest {
         Line(24000, 27000, "Fifth line"),
     ), synced = true)
 
-    private fun shot(name: String, w: Int, h: Int, content: @androidx.compose.runtime.Composable () -> Unit): Pair<Bitmap, Float> {
+    private fun shot(name: String, w: Int, h: Int, bg: Color = Color(0xFF26303F), drawn: (Bitmap) -> Boolean = { bright(it, 0, 0, it.width, it.height, min = 120) > 0 },
+                     content: @androidx.compose.runtime.Composable () -> Unit): Pair<Bitmap, Float> {
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        act.setContent { Box(Modifier.fillMaxSize().background(Color(0xFF26303F))) { content() } }
+        act.setContent { Box(Modifier.fillMaxSize().background(bg)) { content() } }
         Frames.run()
         val d = act.resources.displayMetrics.density
         val bmp = Bitmap.createBitmap((w * d).toInt(), (h * d).toInt(), Bitmap.Config.ARGB_8888)
@@ -58,7 +59,7 @@ class LyricsShotTest {
             Frames.run(64)
             bmp.eraseColor(0)
             act.window.decorView.draw(Canvas(bmp))
-        } while (bright(bmp, 0, 0, bmp.width, bmp.height, min = 120) == 0 && tries++ < 40)
+        } while (!drawn(bmp) && tries++ < 40)
         // (and once the lines have come to rest: the page scrolls the sung line to its place)
         repeat(4) { Frames.work(); root(act.window.decorView)?.measureAndLayoutForTest() }
         Frames.run(64)
@@ -130,6 +131,39 @@ class LyricsShotTest {
         assertTrue("translation's start lit", bright(p, (24 * e).toInt(), capT, (60 * e).toInt(), capB) > 20)
         assertTrue("translation's end not lit yet", bright(p, (170 * e).toInt(), capT, (300 * e).toInt(), capB, min = 200) == 0)
         assertTrue("translation's end drawn dim", bright(p, (170 * e).toInt(), capT, (300 * e).toInt(), capB, min = 90) > 20)
+
+        whiteCoverPreview(pre)
+    }
+
+    private fun dark(b: Bitmap, x0: Int, y0: Int, x1: Int, y1: Int, max: Int = 90): Int {
+        var n = 0
+        for (y in y0.coerceAtLeast(0) until y1.coerceAtMost(b.height)) for (x in x0.coerceAtLeast(0) until x1.coerceAtMost(b.width)) {
+            val c = b.getPixel(x, y)
+            if ((c shr 16 and 255) < max && (c shr 8 and 255) < max && (c and 255) < max) n++
+        }
+        return n
+    }
+
+    /**
+     * 0.0.9 feedback 1 ("흰 커버에서 미리보기 가사 안 보임, 번역 그림자 어색"; the user's pick 12-07: dark text on a light
+     * cover, no dark band): on white the preview's line and its translation are drawn dark, without a shadow (its
+     * grey smudge round the translation went with it); white lines added on white (the old look) leave nothing to see. A white cover's foot is light, a
+     * dark one's is not.
+     */
+    private fun whiteCoverPreview(pre: List<com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown>) {
+        val white = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
+        val navy = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF26303F.toInt()) }
+        assertTrue("white cover: dark ink", com.oneuibook.siren.next.art.PreviewInk.light(white))
+        assertTrue("dark cover: white ink", !com.oneuibook.siren.next.art.PreviewInk.light(navy))
+        val (p, e) = shot("lyrics_preview_white", 411, 160, Color.White, { dark(it, 0, 0, it.width, it.height) > 0 }) {
+            LyricsPreview(pre, { 13_000L }, Modifier.offset(24.dp, 20.dp).size(363.dp, 110.dp), dark = true)
+        }
+        val capT = (106 * e).toInt(); val capB = (130 * e).toInt()
+        assertTrue("the line drawn dark on white", dark(p, (24 * e).toInt(), 0, (387 * e).toInt(), capT) > 200)
+        assertTrue("its translation's start drawn dark", dark(p, (24 * e).toInt(), capT, (60 * e).toInt(), capB) > 20)
+        // the part not sung yet is drawn too, lighter than the sung part (its end, not lit yet)
+        assertTrue("its translation's end drawn, lighter", dark(p, (170 * e).toInt(), capT, (300 * e).toInt(), capB, max = 235) > 20 &&
+            dark(p, (170 * e).toInt(), capT, (300 * e).toInt(), capB) == 0)
     }
 
     private fun count(b: Bitmap, y0: Int, y1: Int, want: (Int) -> Boolean): Int {
