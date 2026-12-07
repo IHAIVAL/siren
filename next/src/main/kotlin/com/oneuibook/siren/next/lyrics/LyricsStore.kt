@@ -31,6 +31,11 @@ class LyricsStore(
     private val pinned: (TrackId) -> LyricsFor? = { null },
     /** A song's remembered "nothing there" answers are forgotten ([searchAgain]). */
     private val forget: (String) -> Unit = {},
+    /**
+     * What a song linked by hand shows when it is looked up (worker thread): [pinned], or [LyricsLink.shown], which also
+     * fills the automatic translation in on synced lyrics picked alone (0.0.9 feedback 7).
+     */
+    private val pinnedTrack: (Track) -> LyricsFor? = { pinned(it.id) },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     /** A song's lyrics were found or read from what was kept (the lookup's thread): more may be looked for ([VideoOcr]). */
@@ -106,7 +111,7 @@ class LyricsStore(
      * failed (asked again on the next run). [onFound] is called as for a song that plays (its lyric video is asked for).
      */
     fun ahead(t: Track): LyricsFor? {
-        val got = pinned(t.id) ?: read(t.id) ?: runCatching {
+        val got = pinnedTrack(t) ?: read(t.id) ?: runCatching {
             find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value)
         }.getOrElse { return null }.let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }.also { write(t.id, it) }
         if (got is LyricsFor.Found) runCatching { onFound(t, got.lyrics) }
@@ -120,7 +125,7 @@ class LyricsStore(
         synchronized(asked) { if (!asked.add(t.id)) return }
         if (known.value[t.id] == null) put(t.id, LyricsFor.Looking)
         io.execute {
-            val cached = pinned(t.id) ?: read(t.id)
+            val cached = pinnedTrack(t) ?: read(t.id)
             val got = cached ?: runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value) }.getOrNull()
                 .let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }
                 .also { write(t.id, it) }

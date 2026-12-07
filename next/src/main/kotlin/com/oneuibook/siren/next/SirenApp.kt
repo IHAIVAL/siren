@@ -257,7 +257,7 @@ class SirenApp : Application() {
             fill.run(q, pick.find(q, wantKo, sync, key), wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) })
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
                 ?.let { r -> machineTranslate(r) ?: r }
-        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it) })
+        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) })
         // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan
         // lyric video's burned-in lines are read in the background (Wi-Fi, charging, Settings > Lyrics) and put on them
         val videoOcr = com.oneuibook.siren.next.lyrics.VideoOcr
@@ -277,7 +277,12 @@ class SirenApp : Application() {
             auto = { q -> pick.find(q, korean && browse.lyrics.koTrans(), browse.lyrics.asked(sync = true)) },
             wantKo = { korean && browse.lyrics.koTrans() },
             pastedLabel = { getString(R.string.lyrics_src_pasted) },
-            changed = { t -> lyrics.again(t) })
+            changed = { t -> lyrics.again(t) },
+            // (0.0.9 feedback 7) synced lyrics picked alone: the automatic translation on them (no other version's lyrics)
+            fillAuto = { q, base, key ->
+                if (ci) null else fill.run(q, base, korean && browse.lyrics.koTrans(), key, browse.lyrics.asked(sync = false))
+                    ?.let { r -> machineTranslate(r) ?: r }
+            })
         val yt = com.oneuibook.siren.next.lyrics.YouTube(LyricsHttp.URL)
         lyricsLink.captions = { _, video ->
             yt.fromVideo(com.oneuibook.siren.next.lyrics.YouTube.Video(video, video, "", 0L, false), null, korean && browse.lyrics.koTrans())

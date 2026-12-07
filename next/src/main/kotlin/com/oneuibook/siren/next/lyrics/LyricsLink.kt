@@ -106,6 +106,11 @@ class LyricsLink(
     private val pastedLabel: () -> String = { "Pasted" },
     /** A song's lyrics changed: they are read again. */
     private val changed: (Track) -> Unit = {},
+    /**
+     * The automatic translation filled in on synced lyrics (Settings > Lyrics' fill sources in order, then the machine
+     * translation), as the automatic lookup does; null: nothing filled. [String] is the song's key for the misses.
+     */
+    private val fillAuto: (LyricsQuery, Lyrics, String) -> Lyrics? = { _, _, _ -> null },
 ) {
     /** READING: a YouTube video without captions, its burned-in lines are being read ([VideoOcr.readNow]). */
     /** HAS_TRANS: a lyric video was asked for, but these lyrics have their own translation (it would not be put on). */
@@ -229,6 +234,24 @@ class LyricsLink(
     }
 
     private fun fillOf(e: LyricsPins.Entry): LyricsPins.Fill? = if (e.none) null else e.fill
+
+    /**
+     * What a song linked by hand shows (null: nothing linked). (0.0.9 feedback 7, user 12-03 for 0.20.0: "싱크 가사
+     * 고르기랑 번역가사 고르기 별도로 돌게. 지금은 싱크만 잡아도 번역이 날아감", old Lyrics.fillTranslation) synced lyrics
+     * picked by hand with the translation left on automatic get it as automatic lyrics do: filled in once, then kept with
+     * the pick (the picked timing stays as loaded in [LyricsPins.Entry.syncLyrics]). Worker thread.
+     */
+    fun shown(t: Track): LyricsFor? {
+        val e = pins.read(key(t)) ?: return null
+        if (e.none) return LyricsFor.None
+        val l = e.lyrics ?: return LyricsFor.None
+        if (e.fill != null || e.sync == null || !l.synced || l.hasTrans || !wantKo() || !LyricsText.needsKorean(l)) return LyricsFor.Found(l)
+        val got = runCatching { fillAuto(query(t), l, key(t)) }.getOrNull()?.takeIf { it.hasTrans && it.synced }
+            ?: return LyricsFor.Found(l)
+        val done = got.copy(srcDurationMs = l.srcDurationMs, loose = l.loose)
+        pins.write(key(t), LyricsPins.Entry(e.provider, e.id, e.title, e.artist, e.durationMs, done, e.sync, e.syncLyrics, null))
+        return LyricsFor.Found(done)
+    }
 
     private fun syncOf(e: LyricsPins.Entry?): Pair<LyricsCand, Lyrics>? {
         if (e == null || e.none) return null
