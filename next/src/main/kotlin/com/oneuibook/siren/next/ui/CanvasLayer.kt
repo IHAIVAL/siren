@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
@@ -66,7 +67,29 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     var glowIn by mutableFloatStateOf(1f)
         private set
 
+    /**
+     * b67 N1 (user "넘길때 이건 어케 못하나벼": old clip → cover → new clip at every skip): the last picture of the clip
+     * that was showing, held where it was while the next song's clip opens; [fresh] brings the new clip in over it once
+     * its first picture is there. With no first picture in [HOLD_MS], or no clip for the new song, the held picture
+     * goes to the cover over [SWITCH_MS] instead.
+     */
+    var held by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+        private set
+    /** The clip [held] is a picture of. */
+    var heldClip by mutableStateOf<Clip?>(null)
+        private set
+    /** The new clip over the held picture: 0 → 1 from its first picture (1 when nothing is held). */
+    val fresh = Animatable(1f)
+    /** The clip whose place shows now: the playing one, else the held one. */
+    val face: Clip? get() = clip ?: heldClip
+    private var holdJob: Job? = null
+    /** For the tests: how many song changes held the last picture. */
+    var holds = 0
+        private set
+
     var view: TextureView? = null
+    /** The clip's last picture from its view (the tests give their own). */
+    internal var grab: () -> Bitmap? = { view?.takeIf { it.isAvailable }?.bitmap }
     private var player: ClipPlayer? = null
     private var surface: Surface? = null
     private var texture: SurfaceTexture? = null
@@ -101,10 +124,25 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
             this.away?.cancel(); this.away = null
         }
         if (f?.file != clip?.file) {
-            drop()
+            // (b67 N1: a clip showing whole, the next song's clip or none: its last picture stays until the next one is
+            // there; a clip hidden, behind, or turning to the cover picked for the new song goes as before)
+            val old = clip
+            val pic = if (old != null && active && shown.value > 0.5f && want.value > 0.5f && !cover)
+                runCatching { grab() }.getOrNull() else null
+            drop(keepLook = pic != null)
             clip = f
             lastCover = cover
             scope.launch { want.snapTo(if (cover) 0f else 1f) }
+            if (pic != null) {
+                holds++
+                held = pic.asImageBitmap(); heldClip = old
+                holdJob = scope.launch {
+                    if (f != null) { fresh.snapTo(0f); delay(HOLD_MS) }
+                    // (no new clip, or none in time: the held picture goes to the cover, as a clip-less song's)
+                    shown.animateTo(0f, tween(SWITCH_MS, easing = PlayerMotion.EASE))
+                    letGoHeld()
+                }
+            }
             if (f != null) read(f)
             openIfReady()
         } else if (cover != lastCover) {
@@ -115,15 +153,27 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         player?.play(this.playing)
     }
 
-    /** Lets the clip go: its player, its view's surface, its frames and its glow. */
-    private fun drop() {
+    /**
+     * Lets the clip go: its player, its view's surface, its frames and its glow. [keepLook]: its look stays, how strongly
+     * it shows and its glow, for the held picture (b67 N1); the next clip's glow fades in from it.
+     */
+    private fun drop(keepLook: Boolean = false) {
         player?.release(); player = null
         surface?.release(); surface = null; texture = null
         reader?.cancel(); reader = null
         frames = null; frameAt = -1
         clip = null
+        holdJob?.cancel(); holdJob = null
+        if (keepLook) return
+        letGoHeld()
         glow = null; glowWas = null; glowIn = 1f
         scope.launch { shown.snapTo(0f) }
+    }
+
+    private fun letGoHeld() {
+        held = null; heldClip = null
+        scope.launch { fresh.snapTo(1f) }
+        if (clip == null) { glow = null; glowWas = null; glowIn = 1f }
     }
 
     /** Reads the clip's tiny frames once, off the main thread. */
@@ -208,7 +258,13 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         player = p
         p.open(c.file, surface) {
             if (player !== p) return@open
-            scope.launch { shown.animateTo(1f, tween(SWITCH_MS, easing = PlayerMotion.EASE)) }
+            holdJob?.cancel(); holdJob = null
+            scope.launch {
+                // (b67 N1: over the held picture the new clip comes in; the held one goes once it is whole)
+                launch { shown.animateTo(1f, tween(SWITCH_MS, easing = PlayerMotion.EASE)) }
+                if (held != null) fresh.animateTo(1f, tween(SWITCH_MS, easing = PlayerMotion.EASE)) else fresh.snapTo(1f)
+                if (clip?.file == c.file) { held = null; heldClip = null }
+            }
         }
         p.play(playing)
     }
@@ -221,6 +277,8 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         const val FRAME_EVERY_MS = 500L
         const val GLOW_FADE_MS = 500L
         const val GLOW_STEP_MS = 33L
+        /** How long the last clip's picture waits for the next one's first (b67 N1). */
+        const val HOLD_MS = 600L
         /** How long the clip waits, paused, while the app is behind another one (b65 G4). */
         const val AWAY_KEEP_MS = 30_000L
     }
@@ -268,7 +326,7 @@ private fun paintGlow(c: android.graphics.Canvas, g: Ambient.Glow, stage: androi
  */
 @Composable
 fun CanvasAmbient(show: ClipShow, stage: LBox, fit: LBox, k: () -> Float, owns: Boolean = true) {
-    if (show.clip == null) return
+    if (show.face == null) return
     val d = LocalDensity.current.density
     // (one place sets the glow's geometry; another draw of the same glow only draws it)
     if (owns) SideEffect { show.place(stage.w * d, stage.h * d, (fit.l - stage.l) * d, (fit.t - stage.t) * d, (fit.r - stage.l) * d, (fit.b - stage.t) * d) }
@@ -286,9 +344,21 @@ fun CanvasAmbient(show: ClipShow, stage: LBox, fit: LBox, k: () -> Float, owns: 
  */
 @Composable
 fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, pane: LBox? = null) {
-    val c = show.clip ?: return
-    // (drawn whole until its first picture, when it is still empty: a view never drawn gets no surface to play into)
-    Box(Modifier.place(fit).graphicsLayer { alpha = if (show.shown.value < 0.001f) 1f else k().coerceIn(0f, 1f) }) {
+    if (show.face == null) return
+    // (b67 N1: the last clip's picture, held under the next one until that one is whole)
+    show.held?.let { pic ->
+        Canvas(Modifier.place(fit).graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
+            drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+        }
+    }
+    val c = show.clip
+    // (drawn whole until its first picture, when it is still empty: a view never drawn gets no surface to play into;
+    // over a held picture it comes in by [ClipShow.fresh], never quite 0 for the same reason)
+    if (c != null) Box(Modifier.place(fit).graphicsLayer {
+        val fr = show.fresh.value
+        alpha = if (show.shown.value < 0.001f) 1f else if (fr >= 1f) k().coerceIn(0f, 1f) else (k() * fr).coerceIn(0.004f, 1f)
+    }) {
       androidx.compose.runtime.key(c.file) {
         AndroidView(factory = { ctx ->
             TextureView(ctx).apply {

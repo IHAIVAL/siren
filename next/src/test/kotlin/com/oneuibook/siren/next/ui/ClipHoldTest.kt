@@ -1,0 +1,115 @@
+package com.oneuibook.siren.next.ui
+
+import android.graphics.Bitmap
+import android.os.Looper
+import androidx.compose.runtime.MonotonicFrameClock
+import com.oneuibook.siren.next.art.Clip
+import com.oneuibook.siren.next.playback.ClipPlayer
+import com.oneuibook.siren.next.playback.ClipPlayers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.Duration
+
+/**
+ * b67 N1 (user "넘길때 이건 어케 못하나벼", recording 483fc58b: old clip → cover → new clip at every skip): from a
+ * clip to the next song's clip the cover never shows; the last clip's picture is held until the new one's first
+ * picture, which then comes in over it. No first picture in time, or no clip for the new song: the held picture goes
+ * to the cover over the switch's length.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class ClipHoldTest {
+    private var frameT = 0L
+    private val clock = object : MonotonicFrameClock {
+        // (a frame every 16 ms of the looper's clock, as the tests move it)
+        override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R { kotlinx.coroutines.delay(16); frameT += 16_000_000L; return onFrame(frameT) }
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + clock)
+    /** Each player's first picture, run when the test says. */
+    private val firsts = ArrayList<() -> Unit>()
+    private val players = object : ClipPlayers {
+        override val needsSurface = false
+        override fun make() = object : ClipPlayer {
+            override fun open(file: File, surface: android.view.Surface?, firstFrame: () -> Unit) { firsts += firstFrame }
+            override fun play(on: Boolean) {}
+            override val durationMs = 300L
+            override fun release() {}
+        }
+        override fun frames(file: File, everyMs: Long, w: Int, h: Int): List<IntArray>? = null
+    }
+
+    @After fun end() { scope.cancel() }
+
+    private fun idle(ms: Long = 0) {
+        val l = shadowOf(Looper.getMainLooper())
+        l.idle()
+        repeat((ms / 16).toInt()) { l.idleFor(Duration.ofMillis(16)) }
+        l.idle()
+    }
+
+    private fun show(): ClipShow {
+        val s = ClipShow(scope, players)
+        s.grab = { Bitmap.createBitmap(4, 8, Bitmap.Config.ARGB_8888) }
+        s.set(Clip(File("a.mp4"), 720, 1280), active = true, playing = true, cover = false)
+        idle()
+        firsts.removeAt(0)()
+        idle(500)
+        assertEquals("the first clip whole", 1f, s.k, 1e-3f)
+        return s
+    }
+
+    @Test fun clipToClipNeverShowsTheCover() {
+        val s = show()
+        s.set(Clip(File("b.mp4"), 720, 1280), active = true, playing = true, cover = false)
+        idle(100)
+        // (waiting for the new clip's first picture: the held one where the clip was, the cover not)
+        assertNotNull("held picture", s.held)
+        assertEquals("still whole: no cover", 1f, s.k, 1e-3f)
+        assertEquals(0f, s.fresh.value, 1e-3f)
+        assertEquals(1, s.holds)
+        firsts.removeAt(0)()
+        idle(500)
+        assertEquals("new clip whole", 1f, s.fresh.value, 1e-3f)
+        assertEquals(1f, s.k, 1e-3f)
+        assertNull("held picture let go", s.held)
+        assertEquals("b.mp4", s.clip?.file?.name)
+    }
+
+    @Test fun noFirstPictureInTimeGoesToTheCover() {
+        val s = show()
+        s.set(Clip(File("c.mp4"), 720, 1280), active = true, playing = true, cover = false)
+        idle(ClipShow.HOLD_MS - 100)
+        assertEquals("held in the hold time", 1f, s.k, 1e-3f)
+        idle(ClipShow.SWITCH_MS + 300L)
+        assertEquals("then the cover", 0f, s.k, 1e-3f)
+        assertNull(s.held)
+        // (the clip there late: up as a clip comes)
+        firsts.removeAt(0)()
+        idle(500)
+        assertEquals(1f, s.k, 1e-3f)
+    }
+
+    @Test fun aSongWithoutAClipFadesToTheCover() {
+        val s = show()
+        s.set(null, active = true, playing = true, cover = false)
+        idle(50)
+        assertTrue("fading, not cut: ${s.k}", s.k > 0.5f && s.held != null && s.face != null)
+        idle(ClipShow.SWITCH_MS + 200L)
+        assertEquals(0f, s.k, 1e-3f)
+        assertNull(s.held)
+        assertNull(s.face)
+    }
+}
