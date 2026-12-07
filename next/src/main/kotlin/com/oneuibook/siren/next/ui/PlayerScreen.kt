@@ -341,6 +341,11 @@ fun PlayerScreen(
         val clipActive = clipOpen && front
         val clipCovered = shownId != null && shownId in coverPicked
         val playingNow = s.playback.playing
+        // (b67 N2/N3: the stills of the shown song's clip and its neighbours', read while the player is open)
+        val clipsOn = com.oneuibook.siren.next.settings.Looks.canvas != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF
+        val nearClips = if (!clipOpen || !clipsOn) emptyList() else
+            (listOfNotNull(shownId, before?.id) + s.upNext.take(2).map { it.id }).mapNotNull { clips[it] }
+        androidx.compose.runtime.LaunchedEffect(nearClips.map { it.file }) { clipShow.prime(nearClips) }
         androidx.compose.runtime.SideEffect {
             // (b65 G4: behind another app only, the clip waits paused, so it is there at once on the way back)
             clipShow.set(shownClip, clipActive, playingNow, clipCovered, away = clipOpen && !front)
@@ -540,9 +545,21 @@ fun PlayerScreen(
             if (!landed && moves.dir != 0 && (sw != 0f || moves.holdFor != null)) {
                 val inArt = moves.incoming?.let { ready[it.id] }
                 val dx = sw + if (moves.dir > 0) o.w else -o.w
+                // (b67 N3: a song with a clip comes in as its clip's first picture, where its clip will play)
+                val inClip = moves.incoming?.id?.takeIf { clipActive && clipsOn && it !in coverPicked }?.let { clips[it] }
+                val inStill = clipShow.still(inClip)
+                val inK = if (inStill != null) clipHide else 0f
                 Box(Modifier.fillMaxSize().graphicsLayer { translationX = dx.dp.toPx() }) {
-                    if (inArt != null) CoverStage(inArt, cv, if (o.t <= 0.5f) win.insets.top else 0f, phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = themeDark)
+                    if (inArt != null) CoverStage(inArt, cv, if (o.t <= 0.5f) win.insets.top else 0f, phone = lay.sheetTravel > 1f,
+                        mirror = lay.mirror * (1f - inK), dark = themeDark, coverK = 1f - inK)
                     else Box(Modifier.at(lay.cover).background(Color(0xFF26262A)))
+                    if (inStill != null && inClip != null) {
+                        val fitIn = com.oneuibook.siren.next.layout.CanvasFit.box(stageBox, inClip.w, inClip.h)
+                        androidx.compose.foundation.Canvas(Modifier.place(fitIn).graphicsLayer { alpha = inK }) {
+                            drawImage(inStill, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+                                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+                        }
+                    }
                 }
             }
             // the album side (old AlbumBack), turning in from edge-on for the second half

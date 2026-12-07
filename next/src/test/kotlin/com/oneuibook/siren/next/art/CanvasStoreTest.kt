@@ -31,9 +31,11 @@ class CanvasStoreTest {
         var answers: (String) -> CanvasStore.Answer? = { null }
         var bytes = 1000
         var fetchResult = CanvasStore.Fetched.OK
+        var stills = 0
         val store = CanvasStore(dir, { it.run() }, { u -> asked += u; answers(u) }, { mode }, { metered },
             fetch = { u, f, _ -> fetched += u; if (fetchResult == CanvasStore.Fetched.OK) f.writeBytes(ByteArray(bytes)); fetchResult },
-            strip = { s, d -> s.copyTo(d, true); intArrayOf(720, 1280) }, clock = { now },
+            strip = { s, d -> s.copyTo(d, true); intArrayOf(720, 1280) },
+            firstPicture = { _, d -> stills++; d.writeBytes(byteArrayOf(1, 2, 3)); true }, clock = { now },
             likedDir = File(data, CanvasStore.LIKED_DIR), recordFile = File(data, CanvasStore.RECORD))
     }
 
@@ -165,6 +167,31 @@ class CanvasStoreTest {
         r.store.clear()
         assertEquals(0L, r.store.bytes())
         assertTrue(r.store.ready.value.isEmpty())
+    }
+
+    /** b67 N2/N3: a clip gets its first picture as a still beside it, made once, gone with the clip. */
+    @Test fun aClipHasItsStillMadeOnceAndGoneWithIt() {
+        val r = Rig()
+        r.answers = { CanvasStore.Answer(clipUrl) }
+        r.store.follow(state(a))
+        val clip = r.store.ready.value[id(a)]!!
+        assertEquals("$a.jpg", clip.still?.name)
+        assertEquals(1, r.stills)
+        r.store.follow(state(a))
+        assertEquals("not made again", 1, r.stills)
+        // (a clip kept from before stills: its still made on the next follow)
+        clip.still!!.delete()
+        val r2 = Rig(r.data).also { it.answers = { error("asked") } }
+        clip.file.copyTo(File(r2.dir, clip.file.name))
+        r2.store.follow(state(a))
+        assertEquals("$a.jpg", r2.store.ready.value[id(a)]!!.still?.name)
+        // (the cache past its limit: the still goes with its clip)
+        File(r2.dir, "$a.mp4").setLastModified(1L)
+        r2.bytes = (CanvasStore.MAX_TOTAL / 2 - 10).toInt()
+        r2.answers = { CanvasStore.Answer(clipUrl) }
+        r2.now += 1000; r2.store.follow(state(b)); r2.now += 1000; r2.store.follow(state(c))
+        assertTrue(File(r2.dir, "$a.jpg").exists().not())
+        assertTrue(File(r2.dir, "$c.jpg").exists())
     }
 
     @Test fun onlySpotifySongs() {

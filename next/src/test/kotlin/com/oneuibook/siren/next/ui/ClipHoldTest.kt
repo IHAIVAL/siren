@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.ui
 
 import android.graphics.Bitmap
 import android.os.Looper
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.MonotonicFrameClock
 import com.oneuibook.siren.next.art.Clip
 import com.oneuibook.siren.next.playback.ClipPlayer
@@ -101,6 +102,43 @@ class ClipHoldTest {
         idle(500)
         assertEquals(1f, s.k, 1e-3f)
     }
+
+    /** b67 N2: the new clip's still is on the stage the moment its song comes, before its player opens; then the clip. */
+    @Test fun theNewClipsStillShowsAtOnce() {
+        val s = show()
+        val still = Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888).asImageBitmap()
+        s.readStill = { still }
+        // (no still file on disk in the test: the store's Clip finds none; a test clip says it has one)
+        s.prime(listOf(StillClip(File("b.mp4"))))
+        idle(50)
+        s.set(Clip(File("b.mp4"), 720, 1280), active = true, playing = true, cover = false)
+        idle(16)
+        assertTrue("the new clip's still, not the old picture", s.held === still)
+        assertEquals("b.mp4", s.face?.file?.name)
+        assertEquals("no cover", 1f, s.k, 1e-3f)
+        idle(ClipShow.HOLD_MS + ClipShow.SWITCH_MS + 300L)
+        assertEquals("the still stays until the clip is there, never the cover", 1f, s.k, 1e-3f)
+        firsts.removeAt(0)()
+        idle(500)
+        assertNull(s.held)
+        assertEquals(1f, s.k, 1e-3f)
+    }
+
+    /** b67 N2: from a song without a clip to one with a still: the still at once, not the cover then a fade. */
+    @Test fun fromTheCoverTheStillIsThereAtOnce() {
+        val s = ClipShow(scope, players)
+        val still = Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888).asImageBitmap()
+        s.readStill = { still }
+        s.prime(listOf(StillClip(File("d.mp4"))))
+        idle(50)
+        s.set(Clip(File("d.mp4"), 720, 1280), active = true, playing = true, cover = false)
+        idle(16)
+        assertEquals(1f, s.k, 1e-3f)
+        assertTrue(s.held === still)
+    }
+
+    /** A clip that says it has a still (the store's [Clip.still] looks on disk). */
+    private class StillClip(f: File) : Clip(f, 720, 1280) { override val still: File get() = file }
 
     @Test fun aSongWithoutAClipFadesToTheCover() {
         val s = show()

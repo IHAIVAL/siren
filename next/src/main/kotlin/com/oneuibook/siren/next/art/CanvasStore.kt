@@ -15,7 +15,13 @@ import java.util.concurrent.Executor
  * A song's Canvas clip on disk, its sound track taken off, [w] × [h] its picture's size (S7). (Its preview luminance,
  * V8, is gone: the preview is white with its shadow over everything, user 12-07, 0.0.15 b65 G3.)
  */
-class Clip(val file: File, val w: Int, val h: Int)
+open class Clip(val file: File, val w: Int, val h: Int) {
+    /**
+     * b67 N2/N3: the clip's first picture as a still beside it (`<key>.jpg`), shown the moment its song comes (a skip, a
+     * pull), before its player has opened. Null: none made (yet).
+     */
+    open val still: File? get() = File(file.parentFile, file.nameWithoutExtension + ".jpg").takeIf { it.isFile && it.length() > 0L }
+}
 
 /**
  * Spotify Canvas, the songs' looping clips (docs/CANVAS_PLAN.md 2.2, 10): asked and kept for the playing song and the next
@@ -42,6 +48,8 @@ class CanvasStore(
     private val metered: () -> Boolean,
     private val fetch: (String, File, Long) -> Fetched = ::download,
     private val strip: (File, File) -> IntArray? = { a, b -> ClipStrip.videoOnly(a, b) },
+    /** b67 N2/N3: writes the clip's first picture as a JPEG still; false when it could not. */
+    private val firstPicture: (File, File) -> Boolean = { a, b -> ClipStrip.firstPicture(a, b) },
     private val clock: () -> Long = System::currentTimeMillis,
     /** O1: the liked songs' clips (filesDir/canvas_liked); null: none kept apart. */
     val likedDir: File? = null,
@@ -79,6 +87,15 @@ class CanvasStore(
     fun showCover(id: TrackId, cover: Boolean) = coverPicked.update { if (cover) it + id else it - id }
 
     private val pending = HashSet<TrackId>()
+    /** Clips whose still is being made (or could not be). */
+    private val stilling = HashSet<File>()
+
+    /** The still for the clip [f] beside it; nothing on failure. */
+    private fun makeStill(f: File) {
+        val out = File(f.parentFile, f.nameWithoutExtension + ".jpg")
+        val part = File(f.parentFile, f.nameWithoutExtension + ".jpg.part")
+        if (runCatching { firstPicture(f, part) }.getOrDefault(false) && part.length() > 0L) part.renameTo(out) else part.delete()
+    }
     /** Songs that could not be asked now (no answer, a network fault): not asked again before this. */
     private val later = HashMap<TrackId, Long>()
 
@@ -89,6 +106,9 @@ class CanvasStore(
         val want = s.prebuild.take(3).filter { it.id.source == Source.SPOTIFY && ID.matches(it.id.local) }.map { it.id }
         // (O4: a clip the record knows is shown from its file at once, on this thread)
         for (id in want) if (id !in made.value) known(id.local)?.let { publish(id, it) }
+        // (b67 N2/N3: a clip kept from before stills were made gets its still, once, off this thread)
+        val noStill = synchronized(this) { want.mapNotNull { made.value[it] }.filter { it.still == null && stilling.add(it.file) } }
+        if (noStill.isNotEmpty()) io.execute { for (c in noStill) runCatching { makeStill(c.file) } }
         val todo = synchronized(this) { want.filter { it !in made.value && it !in pending && clock() >= (later[it] ?: 0L) }.onEach { pending += it } }
         if (todo.isEmpty()) { trimMemory(want); return }
         io.execute {
@@ -148,6 +168,7 @@ class CanvasStore(
         f.delete()
         if (!out.renameTo(f)) { out.delete(); return null }
         f.setLastModified(clock())
+        makeStill(f)
         record.put(key, Rec(true, size[0], size[1], clock()))
         return Clip(f, size[0], size[1])
     }
@@ -177,6 +198,7 @@ class CanvasStore(
             if (total <= MAX_TOTAL) break
             total -= f.length()
             f.delete()
+            File(dir, f.nameWithoutExtension + ".jpg").delete()
         }
     }
 
@@ -197,7 +219,11 @@ class CanvasStore(
         val cached = File(dir, "$key.mp4")
         if (r?.has == true && cached.isFile && cached.length() > 0L) {
             ld.mkdirs()
-            if (cached.renameTo(mine) || runCatching { cached.copyTo(mine, true); cached.delete() }.isSuccess) return true
+            if (cached.renameTo(mine) || runCatching { cached.copyTo(mine, true); cached.delete() }.isSuccess) {
+                val still = File(dir, "$key.jpg")
+                if (still.isFile && !still.renameTo(File(ld, "$key.jpg"))) still.delete()
+                return true
+            }
         }
         if (aheadBytes() >= LIKED_CAP) return false
         return fetchInto(key, ld) != null
@@ -219,7 +245,7 @@ class CanvasStore(
     /** A song no longer liked: its clip leaves the data folder (the record keeps its size: it may be fetched again). */
     fun dropAhead(key: String) {
         if (!ID.matches(key)) return
-        likedDir?.let { File(it, "$key.mp4").delete() }
+        likedDir?.let { File(it, "$key.mp4").delete(); File(it, "$key.jpg").delete() }
     }
 
     /** Settings: the liked songs' clips go. */
@@ -332,6 +358,28 @@ class CanvasRecord(private val file: File) {
 
 /** S3: a clip's picture alone, its sound track left out (platform MediaExtractor + MediaMuxer, no new library). */
 object ClipStrip {
+    /** The long side of a clip's still (b67 N2/N3), px. */
+    const val STILL_MAX = 720
+
+    /** Writes [src]'s first picture to [dst] as a JPEG, its long side at most [STILL_MAX]; false when it could not. */
+    fun firstPicture(src: File, dst: File): Boolean {
+        val r = android.media.MediaMetadataRetriever()
+        try {
+            r.setDataSource(src.absolutePath)
+            val w = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: return false
+            val h = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: return false
+            if (w <= 0 || h <= 0) return false
+            val k = minOf(1f, STILL_MAX / maxOf(w, h).toFloat())
+            val bm = r.getScaledFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, (w * k).toInt().coerceAtLeast(1), (h * k).toInt().coerceAtLeast(1))
+                ?: return false
+            try { dst.outputStream().use { o -> return bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, o) } } finally { bm.recycle() }
+        } catch (_: Exception) {
+            return false
+        } finally {
+            runCatching { r.release() }
+        }
+    }
+
     /** Copies [src]'s video track into [dst]; its picture's size as shown (rotation applied), or null. */
     fun videoOnly(src: File, dst: File): IntArray? {
         val ex = android.media.MediaExtractor()

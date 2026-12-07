@@ -36,6 +36,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * The Canvas clip on the player's stage (docs/CANVAS_PLAN.md 4): its player, how strongly it shows and its ambient glow.
@@ -87,6 +88,37 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     var holds = 0
         private set
 
+    /**
+     * b67 N2/N3: the stills of the clips about to play (the shown song's and the next ones'), read off the main thread
+     * by [prime]: a song's clip is on the stage, and coming in on a pull, the moment the song is, its player opening
+     * under it. (In place of a second open player: no second decoder, nothing more to stop when the app goes behind.)
+     */
+    private val stills = androidx.compose.runtime.mutableStateMapOf<File, androidx.compose.ui.graphics.ImageBitmap>()
+    private var priming: Job? = null
+    /** For the tests: reads a still (null: none). */
+    internal var readStill: (File) -> androidx.compose.ui.graphics.ImageBitmap? = { f ->
+        android.graphics.BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap()
+    }
+
+    /** The still of [c], when it is read. */
+    fun still(c: Clip?): androidx.compose.ui.graphics.ImageBitmap? = c?.let { stills[it.file] }
+
+    /** Reads the stills of [want] (the shown song's clip and the next ones'); the others are let go. */
+    fun prime(want: List<Clip>) {
+        val files = want.map { it.file }.toSet()
+        stills.keys.retainAll(files)
+        val todo = want.filter { it.file !in stills }
+        if (todo.isEmpty()) return
+        priming?.cancel()
+        priming = scope.launch {
+            for (c in todo) {
+                val f = c.still ?: continue
+                val pic = withContext(Dispatchers.IO) { runCatching { readStill(f) }.getOrNull() } ?: continue
+                stills[c.file] = pic
+            }
+        }
+    }
+
     var view: TextureView? = null
     /** The clip's last picture from its view (the tests give their own). */
     internal var grab: () -> Bitmap? = { view?.takeIf { it.isAvailable }?.bitmap }
@@ -127,13 +159,19 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
             // (b67 N1: a clip showing whole, the next song's clip or none: its last picture stays until the next one is
             // there; a clip hidden, behind, or turning to the cover picked for the new song goes as before)
             val old = clip
-            val pic = if (old != null && active && shown.value > 0.5f && want.value > 0.5f && !cover)
+            // (b67 N2/N3: the new clip's still, when it is read: the new song's clip is there at once, with its title)
+            val first = if (f != null && active && !cover) stills[f.file] else null
+            val pic = if (first == null && old != null && active && shown.value > 0.5f && want.value > 0.5f && !cover)
                 runCatching { grab() }.getOrNull() else null
-            drop(keepLook = pic != null)
+            drop(keepLook = pic != null || (first != null && old != null))
             clip = f
             lastCover = cover
             scope.launch { want.snapTo(if (cover) 0f else 1f) }
-            if (pic != null) {
+            if (first != null) {
+                holds++
+                held = first; heldClip = f
+                scope.launch { fresh.snapTo(0f); shown.snapTo(1f) }
+            } else if (pic != null) {
                 holds++
                 held = pic.asImageBitmap(); heldClip = old
                 holdJob = scope.launch {
