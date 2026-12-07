@@ -1,0 +1,55 @@
+package com.oneuibook.siren.next.layout
+
+import com.oneuibook.siren.next.state.Progress
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 2.0.0 b68 device feedback: the layout parts (item 7 V1–V5). */
+class B68LayoutTest {
+    private val bars = Insets(top = 24f, bottom = 24f)
+    /** The two-column screens: 폴드 울트라 inner on its side (two densities), 와이드 폴드 inner on its side, the tablet on its side. */
+    private val twoCol = listOf(WindowSpec(823f, 707f, bars), WindowSpec(872f, 750f, bars, density = 2.477f), WindowSpec(933f, 704f, bars),
+        WindowSpec(1400f, 876f, bars, density = 2f))
+    /** Upright ones whose stage melts once the lyrics open beside the cover. */
+    private val upright = listOf(WindowSpec(707f, 823f, bars), WindowSpec(750f, 872f, bars, density = 2.477f), WindowSpec(876f, 1400f, bars, density = 2f))
+    private val clips = listOf(1080 to 1920, 460 to 1000, 1080 to 1080, 1080 to 1317)
+
+    /** V1 / V4 (user "침범시발 침범"): wherever the stage melts, a clip never runs past its own column, its melt the mirror's alone. */
+    @Test fun clipNeverPastItsColumn() {
+        for (win in twoCol + upright) for (e in listOf(0f, 1f)) for (i in 0..10) {
+            val l = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = i / 10f))
+            val stage = l.stage ?: continue
+            val col = assertNotNull(l.clipStage).let { l.clipStage!! }
+            assertEquals("$win e=$e l=${i / 10f}: the column is the stage less its melt", stage.r - l.stageMelt, col.r, 0.01f)
+            if (l.stageMelt > 0.5f && i == 10) assertTrue("$win e=$e: the column ends at the cover's edge, ${col.r} vs ${l.cover.r}", col.r <= l.cover.r + 0.5f)
+            for ((cw, ch) in clips) for (banded in listOf(false, true)) {
+                val f = CanvasFit.box(col, cw, ch, banded)
+                assertTrue("$win e=$e l=${i / 10f} $cw×$ch: clip ${f.r} past its column ${col.r}", f.r <= col.r + 0.01f && f.l >= col.l - 0.01f)
+            }
+        }
+    }
+
+    /**
+     * V3: on two columns the plateau and the 재생 중 strip stand 8dp from the middle and 8dp from the window's edge (they
+     * began on the middle line, 0 / 16), and at rest no clip lies under them.
+     */
+    @Test fun twoColumnCardEightFromEitherSide() {
+        for (win in twoCol) {
+            val l = Layout.compute(win, Progress(open = 1f, expand = 1f))
+            if (l.form.kind != Classic.Form.TWO_COL) continue
+            val mid = l.pane.l + l.pane.w / 2f
+            assertEquals("$win plateau from the middle", mid + Classic.PLATEAU_FLOAT, l.plateau.l, 0.5f)
+            assertEquals("$win plateau from the edge", l.pane.r - Classic.PLATEAU_FLOAT, l.plateau.r, 0.5f)
+            assertEquals("$win strip as the plateau", l.plateau.l, l.strip.l, 0.5f)
+            assertEquals("$win strip as the plateau", l.plateau.r, l.strip.r, 0.5f)
+            val col = l.clipStage!!
+            for ((cw, ch) in clips) {
+                val f = CanvasFit.box(col, cw, ch)
+                assertTrue("$win $cw×$ch: the clip ${f.r} clear of the plateau ${l.plateau.l}", f.r <= l.plateau.l - Classic.PLATEAU_FLOAT + 0.5f)
+                assertTrue("$win $cw×$ch: the clip ${f.r} clear of the strip ${l.strip.l}", f.r <= l.strip.l - Classic.PLATEAU_FLOAT + 0.5f)
+            }
+        }
+    }
+}

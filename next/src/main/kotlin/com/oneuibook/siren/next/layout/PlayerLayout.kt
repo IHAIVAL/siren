@@ -136,6 +136,12 @@ data class PlayerLayout(
     /** Where the pane's content is laid out. */
     val content: Box get() = frame ?: pane
 
+    /**
+     * Where a Canvas clip may stand (2.0.0 b68 V1, user "침범시발 침범"): the stage without its melt. The melt is the
+     * cover's mirror's alone; a clip ends at its own column's edge and never runs into the other one.
+     */
+    val clipStage: Box? get() = stage?.let { Box(it.l, it.t, it.r - stageMelt, it.b) }
+
     /** Where a box of the content shows in the window (itself at rest; smaller, from the pane's corner, while the player grows). */
     fun shown(b: Box): Box {
         val c = content

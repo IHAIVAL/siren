@@ -491,13 +491,15 @@ fun PlayerScreen(
             val clipK = if (clipShow.face == null) 0f else clipShow.k * clipHide
             val paneBox = LBox(0f, 0f, o.w, o.h)
             val stageBox = st ?: LBox(0f, 0f, o.w, o.h)
+            // (b68 V1: the clip's own column, the stage without the cover's melt)
+            val clipBox = lay.clipStage?.offset(-o.l, -o.t) ?: stageBox
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
             Box(Modifier.fillMaxSize().hazeSource(stageBackdrop)) {
                 StageBack(shown.art, dark = themeDark)
                 // (the clip's glow over the whole pane, made once for it: on two columns the lyrics' half beside the stage
                 // takes the clip's colours too, b65 G7; the stage's own part is drawn over the cover's stage below. Its own
                 // layer, frame report B)
-                if (st != null) clipShow.face?.let { c -> CanvasAmbient(clipShow, paneBox, com.oneuibook.siren.next.layout.CanvasFit.box(stageBox, c.w, c.h), { clipK }, owns = false) }
+                if (st != null) clipShow.face?.let { c -> CanvasAmbient(clipShow, paneBox, com.oneuibook.siren.next.layout.CanvasFit.box(clipBox, c.w, c.h), { clipK }, owns = false) }
                 // (old draw: under the region the front stays as it is; in it the front turns away over the bed for the
                 // first half of the turn, and the album side turns in for the second)
                 val turning = fk > 0.001f
@@ -519,8 +521,8 @@ fun PlayerScreen(
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - clipK),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius,
                         coverK = 1f - clipK)
-                    clipShow.face?.let { c -> CanvasAmbient(clipShow, paneBox, com.oneuibook.siren.next.layout.CanvasFit.box(stageBox, c.w, c.h), { clipK }) }
-                    clipShow.face?.let { c -> CanvasClip(clipShow, com.oneuibook.siren.next.layout.CanvasFit.box(stageBox, c.w, c.h), { clipK }, stageBox, paneBox) }
+                    clipShow.face?.let { c -> CanvasAmbient(clipShow, paneBox, com.oneuibook.siren.next.layout.CanvasFit.box(clipBox, c.w, c.h), { clipK }) }
+                    clipShow.face?.let { c -> CanvasClip(clipShow, com.oneuibook.siren.next.layout.CanvasFit.box(clipBox, c.w, c.h), { clipK }, stageBox, paneBox) }
                 }
                 if (turning) {
                     FlipBed(shown.art, LBox(0f, 0f, o.w, regB), fk)
@@ -556,7 +558,7 @@ fun PlayerScreen(
                         mirror = lay.mirror * (1f - inK), dark = themeDark, coverK = 1f - inK)
                     else Box(Modifier.at(lay.cover).background(Color(0xFF26262A)))
                     if (inStill != null && inClip != null) {
-                        val fitIn = com.oneuibook.siren.next.layout.CanvasFit.box(stageBox, inClip.w, inClip.h)
+                        val fitIn = com.oneuibook.siren.next.layout.CanvasFit.box(clipBox, inClip.w, inClip.h)
                         androidx.compose.foundation.Canvas(Modifier.placeTop(fitIn).graphicsLayer { alpha = inK }) {
                             drawImage(inStill, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
                                 filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
