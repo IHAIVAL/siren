@@ -144,7 +144,7 @@ fun Plateau(
         }
     }
     val waveK by animateFloatAsState(if (playing) 1f else 0f, tween(260), label = "wave")
-    val corners = s.palette.corners.map { animateColorAsState(Color(it), tween(PAL_BLEND_MS), label = "glow").value }
+    val corners = s.palette.corners.map { animateColorAsState(Color(it), tween(PAL_BLEND_MS, easing = PlayerMotion.EASE), label = "glow").value }
     val dur = s.track?.durationMs ?: 0L
     var scrub by remember { mutableStateOf<Float?>(null) }
     val pos by remember(s.playback) { derivedStateOf { s.playback.positionAt(now) / 1000L * 1000L } }
@@ -241,7 +241,8 @@ fun squircleRadius(w: Float, h: Float): Float {
     return min(20f, m * 0.34f)
 }
 
-const val PAL_BLEND_MS = 600
+/** b67 N4: the card's ground turns with the cover, the clip and the glow, over the one switch time and ease. */
+const val PAL_BLEND_MS = ClipShow.SWITCH_MS
 /** The face glow's frame step: about 30 a second (frame report A). */
 private const val GLOW_FRAME_MS = 33L
 private const val RIM = 0x5CFFFFFF

@@ -275,7 +275,8 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         const val SHOW_MS = SWITCH_MS
         const val FRAME_W = 18
         const val FRAME_EVERY_MS = 500L
-        const val GLOW_FADE_MS = 500L
+        /** b67 N4: one glow into the next over the one switch time (the lyrics pane beside the stage takes it too). */
+        const val GLOW_FADE_MS = SWITCH_MS.toLong()
         const val GLOW_STEP_MS = 33L
         /** How long the last clip's picture waits for the next one's first (b67 N1). */
         const val HOLD_MS = 600L
