@@ -177,4 +177,60 @@ class LyricsLookupTest {
         assertEquals(null, pick.find(LyricsQuery("A", "B", "", 207_000), false))
         assertTrue(System.currentTimeMillis() - t0 < 1500)
     }
+
+    private val n1 = Track(TrackId.of(Source.SPOTIFY, "next1"), "Next", "Vaundy", durationMs = 200_000)
+    private val n2 = Track(TrackId.of(Source.SPOTIFY, "next2"), "After", "Vaundy", durationMs = 200_000)
+    private fun waitFound(store: LyricsStore, id: TrackId, ms: Long = 3000): Boolean {
+        val until = System.currentTimeMillis() + ms
+        while (store.lyrics.value[id] !is LyricsFor.Found && System.currentTimeMillis() < until) Thread.sleep(5)
+        return store.lyrics.value[id] is LyricsFor.Found
+    }
+
+    @Test fun q3ThePlayingSongNeverWaitsBehindTheSongsAhead() {
+        val dir = Files.createTempDirectory("lyr_q3").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        val ahead = Executors.newSingleThreadExecutor()
+        val gate = java.util.concurrent.CountDownLatch(1)
+        // (the thread for the songs ahead is busy with a slow lookup)
+        ahead.execute { gate.await() }
+        val store = LyricsStore(dir, io, { q, _ -> lyr(q.title) }, aheadIo = ahead)
+        store.follow(state(listOf(n1)))
+        assertTrue("the playing song is found while the songs ahead wait", waitFound(store, t.id))
+        assertTrue(store.lyrics.value[n1.id] is LyricsFor.Looking)
+        // the song ahead plays now before its lookup started: started at once on the playing song's thread
+        store.follow(PlayerState().withTrack(n1, PlayerState().palette, upNext = emptyList()))
+        assertTrue(waitFound(store, n1.id))
+        gate.countDown()
+        drain(ahead); drain(io)
+        io.shutdown(); ahead.shutdown(); dir.deleteRecursively()
+    }
+
+    @Test fun q3ASongSkippedPastStopsAfterItsSyncedLyricsAndIsLookedUpAgainLater() {
+        val dir = Files.createTempDirectory("lyr_q3b").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        val picked = java.util.concurrent.CountDownLatch(1)
+        val skipped = java.util.concurrent.CountDownLatch(1)
+        var filled = 0
+        lateinit var store: LyricsStore
+        store = LyricsStore(dir, io, { q, key ->
+            val synced = lyr(AppleTtml.NAME)
+            store.early(key, synced)
+            if (q.title == t.title) { picked.countDown(); skipped.await() }
+            if (store.stopped(key)) synced else { filled++; synced.copy(source = "yure.me · " + AppleTtml.NAME) }
+        })
+        store.follow(state())
+        picked.await()
+        store.follow(PlayerState().withTrack(n2, PlayerState().palette, upNext = emptyList()))
+        skipped.countDown()
+        drain(io)
+        assertEquals("only the song now playing went on to its translation", 1, filled)
+        // the song plays again: what was found shows at once and it is looked up again to the end
+        var asked = 0
+        val again = LyricsStore(dir, io, { _, _ -> asked++; lyr("yure.me · " + AppleTtml.NAME) })
+        again.follow(state())
+        drain(io)
+        assertEquals(1, asked)
+        assertEquals("yure.me · " + AppleTtml.NAME, (again.lyrics.value[t.id] as LyricsFor.Found).lyrics.source)
+        io.shutdown(); dir.deleteRecursively()
+    }
 }

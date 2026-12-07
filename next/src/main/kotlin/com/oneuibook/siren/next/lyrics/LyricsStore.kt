@@ -43,6 +43,11 @@ class LyricsStore(
     private val isrcKnown: (String) -> Boolean = { true },
     /** A marked song's ISRC, learned since (worker thread; may ask the network): true when there is one now (L4). */
     private val lateIsrc: (Track) -> Boolean = { false },
+    /**
+     * Where the songs ahead are looked up (2.0.0 b68 Q3): their own thread, so the playing song's lookup on [io] never
+     * waits behind theirs.
+     */
+    private val aheadIo: ExecutorService = io,
     // (last: the tests give it as a trailing lambda)
     private val now: () -> Long = System::currentTimeMillis,
 ) {
@@ -53,15 +58,42 @@ class LyricsStore(
     val lyrics: StateFlow<Map<TrackId, LyricsFor>> = known
     private val asked = HashSet<TrackId>()
 
+    /** One song's lookup (Q3): run once, on whichever thread gets to it first; [stopped] once the song is no longer followed. */
+    private class Job {
+        val started = java.util.concurrent.atomic.AtomicBoolean()
+        @Volatile var stopped = false
+        /** The lookup saw [stopped] and left out what was still to come. */
+        @Volatile var cut = false
+        var run: Runnable? = null
+    }
+
+    private val jobs = java.util.concurrent.ConcurrentHashMap<TrackId, Job>()
+
     /** Looks up the current track and the next one; forgets the rest. */
     fun follow(s: PlayerState) {
-        val want = listOfNotNull(s.track) + s.upNext.take(1)
+        val ahead = s.upNext.take(1)
+        val want = listOfNotNull(s.track) + ahead
         val ids = want.map { it.id }.toSet()
         synchronized(asked) { asked.retainAll(ids) }
+        // (Q3: a song skipped past is looked up no further: what it found so far is kept, the rest is left out)
+        jobs.forEach { (id, j) -> if (id !in ids) j.stopped = true }
         // (every change of the map is atomic: this runs on the main thread at each change of the player's state while
         // the lookup thread puts what it found; a plain read-then-write here threw arriving lyrics away for good)
         known.update { m -> m.filterKeys { it in ids } }
-        want.forEach { ask(it) }
+        s.track?.let { ask(it, now = true) }
+        ahead.forEach { ask(it, now = false) }
+    }
+
+    /**
+     * Whether the lookup of the song [key] should stop where it is (Q3, the lookup's own thread between its steps): the
+     * song was skipped past. Pregen's lookups ([ahead]) never stop.
+     */
+    fun stopped(key: String): Boolean {
+        val id = runCatching { TrackId(key) }.getOrNull() ?: return false
+        val j = jobs[id] ?: return false
+        if (!j.stopped) return false
+        j.cut = true
+        return true
     }
 
     /**
@@ -84,7 +116,7 @@ class LyricsStore(
         val followed = synchronized(asked) { asked.remove(t.id) }
         if (!followed) return
         put(t.id, LyricsFor.Looking)
-        ask(t)
+        ask(t, now = true)
     }
 
     /**
@@ -119,7 +151,7 @@ class LyricsStore(
      * failed (asked again on the next run). [onFound] is called as for a song that plays (its lyric video is asked for).
      */
     fun ahead(t: Track): LyricsFor? {
-        val got = pinnedTrack(t) ?: read(t.id)?.v ?: runCatching {
+        val got = pinnedTrack(t) ?: read(t.id)?.takeIf { !it.partial }?.v ?: runCatching {
             find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value)
         }.getOrElse { return null }.let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }.also { write(t.id, it) }
         if (got is LyricsFor.Found) runCatching { onFound(t, got.lyrics) }
@@ -129,23 +161,39 @@ class LyricsStore(
     /** The lyrics kept for [id] on disk (or linked by hand), never looked up; null: none kept. */
     fun kept(id: TrackId): Lyrics? = ((pinned(id) ?: read(id)?.v) as? LyricsFor.Found)?.lyrics
 
-    private fun ask(t: Track) {
-        synchronized(asked) { if (!asked.add(t.id)) return }
-        if (known.value[t.id] == null) put(t.id, LyricsFor.Looking)
-        io.execute {
-            val pin = pinnedTrack(t)
-            val kept = if (pin == null) read(t.id) else null
-            val cached = pin ?: kept?.v
-            // (L4: found while the ISRC was unknown and it is known now: looked up once more for the song's next start,
-            // never swapped while it plays; linked by hand: never)
-            if (kept != null && kept.noIsrc && kept.v is LyricsFor.Found) io.execute { relook(t) }
-            val got = cached ?: runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value) }.getOrNull()
-                .let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }
-                .also { write(t.id, it) }
-            synchronized(asked) { if (t.id !in asked) return@execute }
-            put(t.id, got)
-            if (got is LyricsFor.Found) runCatching { onFound(t, got.lyrics) }
+    private fun ask(t: Track, now: Boolean) {
+        val fresh = synchronized(asked) { asked.add(t.id) }
+        if (!fresh) {
+            // (Q3: a song looked up ahead that plays now and whose lookup has not started: started now, on the playing
+            // song's thread)
+            if (now) jobs[t.id]?.let { j -> if (!j.started.get() && !j.stopped) j.run?.let { io.execute(it) } }
+            return
         }
+        if (known.value[t.id] == null) put(t.id, LyricsFor.Looking)
+        val job = Job()
+        jobs[t.id] = job
+        job.run = Runnable {
+            if (!job.started.compareAndSet(false, true)) return@Runnable
+            try { if (!job.stopped) look(t, job) } finally { jobs.remove(t.id, job) }
+        }
+        (if (now) io else aheadIo).execute(job.run)
+    }
+
+    private fun look(t: Track, job: Job) {
+        val pin = pinnedTrack(t)
+        val kept = if (pin == null) read(t.id) else null
+        // (Q3: what a lookup cut short had found shows at once while the song is looked up again)
+        if (kept != null && kept.partial) (kept.v as? LyricsFor.Found)?.let { f -> early(t.id.value, f.lyrics) }
+        val cached = pin ?: kept?.takeIf { !it.partial }?.v
+        // (L4: found while the ISRC was unknown and it is known now: looked up once more for the song's next start,
+        // never swapped while it plays; linked by hand: never)
+        if (kept != null && !kept.partial && kept.noIsrc && kept.v is LyricsFor.Found) aheadIo.execute { relook(t) }
+        val got = cached ?: runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value) }.getOrNull()
+            .let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }
+            .also { if (cached == null) { if (!job.cut) write(t.id, it) else if (it is LyricsFor.Found) write(t.id, it, partial = true) } }
+        synchronized(asked) { if (t.id !in asked) return }
+        put(t.id, got)
+        if (got is LyricsFor.Found && !job.cut) runCatching { onFound(t, got.lyrics) }
     }
 
     private fun put(id: TrackId, v: LyricsFor) = known.update { it + (id to v) }
@@ -174,8 +222,11 @@ class LyricsStore(
         return File(dir, "$h.json")
     }
 
-    /** What is kept on disk: [noIsrc] lyrics found while the song's ISRC was unknown (L4). */
-    private class Kept(val v: LyricsFor, val noIsrc: Boolean)
+    /**
+     * What is kept on disk: [noIsrc] lyrics found while the song's ISRC was unknown (L4); [partial] what a lookup cut
+     * short had found (Q3): shown, and the song looked up again.
+     */
+    private class Kept(val v: LyricsFor, val noIsrc: Boolean, val partial: Boolean = false)
 
     private fun read(id: TrackId): Kept? = runCatching {
         val f = file(id)
@@ -188,14 +239,15 @@ class LyricsStore(
         // (lyrics laid on a page's lines under an older rule are laid again once: 0.0.15 frame report 4, lines left out;
         // 2.0.0 b68 M4: every filled one, Namuwiki's too, whose source names the filling one before the synced one)
         else if ((l.has("page") || l.optString("source").contains(" · ")) && o.optInt("r") < RULES) null
-        else Kept(LyricsFor.Found(LyricsJson.from(l)), o.optBoolean("ni", false))
+        else Kept(LyricsFor.Found(LyricsJson.from(l)), o.optBoolean("ni", false), o.optBoolean("part", false))
     }.getOrNull()
 
-    private fun write(id: TrackId, v: LyricsFor) {
+    private fun write(id: TrackId, v: LyricsFor, partial: Boolean = false) {
         if (v is LyricsFor.Looking) return
         runCatching {
             dir.mkdirs()
             val o = JSONObject().put("at", now()).put("r", RULES)
+            if (partial) o.put("part", true)
             if (v is LyricsFor.Found) {
                 o.put("lyrics", LyricsJson.to(v.lyrics))
                 if (!v.lyrics.source.contains(AppleTtml.NAME) && !runCatching { isrcKnown(id.value) }.getOrDefault(true)) o.put("ni", true)

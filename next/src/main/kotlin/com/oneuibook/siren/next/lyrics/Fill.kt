@@ -24,12 +24,14 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
      * [ids]: Settings > Lyrics' switched-on fill sources in the user's order (null: all, the built-in order). [loose]: the
      * lyrics of another version of the song ([Loose]), asked when nothing had lyrics, right after Namuwiki (old order:
      * "if (r == null) r = LyricsSearch.loose(…)" in Namuwiki's turn), or after the last source when Namuwiki is off.
+     * [stop]: true once the song is no longer wanted (Q3): no further source is asked.
      */
-    fun run(q: LyricsQuery, start: Lyrics?, wantKo: Boolean, key: String, ids: List<String>? = null, loose: ((LyricsQuery) -> Lyrics?)? = null): Lyrics? {
+    fun run(q: LyricsQuery, start: Lyrics?, wantKo: Boolean, key: String, ids: List<String>? = null, loose: ((LyricsQuery) -> Lyrics?)? = null,
+            stop: () -> Boolean = { false }): Lyrics? {
         var r = start
         var looseDone = loose == null
         fun tryLoose() {
-            if (looseDone) return
+            if (looseDone || stop()) return
             looseDone = true
             if (r != null) return
             val got = runCatching { loose!!(q) }.getOrNull()
@@ -43,6 +45,8 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
         var base = r
         var best: Lyrics? = null; var bestShare = -1f; var bestId: String? = null
         for (s in sources) {
+            // (2.0.0 b68 Q3: the song was skipped past: no further source; what was found is kept)
+            if (stop()) break
             val cur = r
             if (cur == null) {
                 ask(s, q, null, wantKo, key)?.let { got -> r = got; base = got; LyricsTrail.add(key, used(s, got, null)) }

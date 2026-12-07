@@ -316,10 +316,14 @@ class SirenApp : Application() {
             val sync = lp.asked(sync = true)
             // (2.0.0 b68 Q1: the synced lyrics show at once, the translation is laid on when it comes)
             val synced = pick.find(q, wantKo, sync, key)?.also { lyrics.early(key, it) }
-            fill.run(q, synced, wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) })
+            // (Q3: a song skipped past goes no further than what it has)
+            if (lyrics.stopped(key)) return@LyricsStore synced
+            fill.run(q, synced, wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) }, stop = { lyrics.stopped(key) })
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
-                ?.let { r -> machineTranslate(r) ?: r }
+                ?.let { r -> if (lyrics.stopped(key)) r else machineTranslate(r) ?: r }
         }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) },
+            // (2.0.0 b68 Q3: the songs ahead on a thread of their own, so the playing song's lookup comes first)
+            aheadIo = Executors.newSingleThreadExecutor(),
             // (2.0.0 b68 L4: lyrics found before the song's ISRC was known are looked up once more when it is)
             isrcKnown = { k -> com.oneuibook.siren.next.lyrics.AppleTtml.ID !in browse.lyrics.asked(sync = true) || isrcOf(k) != null || !isrcFind.saved(k).isNullOrEmpty() },
             lateIsrc = { t -> com.oneuibook.siren.next.lyrics.AppleTtml.ID in browse.lyrics.asked(sync = true) &&
