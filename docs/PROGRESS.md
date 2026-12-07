@@ -4535,3 +4535,15 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 | 3 Canvas 안 뜸 | `trackUnion`이나 `canvas` 칸이 없으면 "답 없음"(다시 물음), `canvas: null`만 "없음". 영상이 아닌 주소(그림 제외), 허용 안 된 호스트, 받기·소리 빼기 실패는 "없음"으로 안 적고 나중에 다시. 업데이트 첫 실행에 "없음" 기록 지움. 자가 진단 `canvas` 항목: 설정, 페이지, 웹 로그인, 기록 수, 마지막 질문 결과(상태·뼈대·호스트), 마지막으로 안 받은 이유, 한 곡 실제로 물어봄. 허용 호스트는 그대로(`canvaz.scdn.co`): 실제 답을 본 뒤 고침 | `CanvasStoreTest.onlyAPlainNoneIsWrittenDownAndNonesCanBeForgotten`, `otherHostsAreRefused`·`SpotifyOpenTest.canvasAnswerTakesAnHttpsMp4Only` 기대 바꿈(분석 3.2) |
 
 [실기기] 셔플·셔플 끔에서 ⏭ 커버·미러가 바로 맞는 곡, 좋아요·플레이리스트·Your Top Songs 2026, 자가 진단의 `canvas` 항목과 웹 보관함 줄.
+
+### 가사 화면 컨트롤: 가사 위에 떴다가 5초 뒤 사라짐 (12-07, Opus 스레드 "Auto-hide lyrics page controls", 브랜치 `claude/project-thread-j14qum`, 7higg8 @ 3624c875 = 0.0.14 위)
+
+계획: `docs/LYRICS_CONTROLS_PLAN.md` (Fable, i4dm4y @ b71ee27에서 가져옴). 사용자 12-07 14:33 KST 카드 "영상처럼 띄웠다가 가사만". 12-03 "아무것도 저절로 숨지 않음" 규칙을 대신함. 가사 화면은 여전히 하나, 값 하나(`Progress.controls`).
+
+- `ui/ControlsClock.kt`: 열 때·누를 때 보임, 마지막 손가락을 뗀 뒤 5초에 사라짐. 일시정지, 메뉴·시트(Aa, ⋮, ＋, 출력, 음향, 가사 출처 등 `menus.open`), 대기열 시트, TalkBack(터치 탐색), 가사 없음이면 그대로. 붙잡던 것이 풀리면 그때부터 5초.
+- `PlayerMotion.controls` (나갈 때 300 ms, 올 때 200 ms). 가사가 완전히 닫히면 1로. 회전·접기·분할 확장/축소 때 다시 "열림"부터.
+- `PlayerLayout.oneColumn`: `h = 가사 × (1 − controls) × (1 − 시트)`. 작은 플래토와 대기열·Aa·Sing 줄이 `1 − h`로 흐려지며 12dp 내려감(줄도 같이). 가사 칸은 늘 바닥까지 배치(다시 배치 안 함), 새 `lyricsFoot`까지 그림: 컨트롤이 보일 때 작은 플래토 8dp 위, 사라지면 바닥. 끝 24dp는 서서히 사라짐. 부르는 줄 자리(anchor)는 그대로. 두 칸 화면은 바뀐 것 없음(`lyricsFoot` = null).
+- `PlayerScreen`: 플레이어 전체에 터치 감시(Initial, 소비 안 함: 줄 탭은 그대로 이동). 절반 넘게 사라진 플래토·버튼 줄은 터치를 받지 않고(탭은 컨트롤만 다시 부름), 다 사라지면 그리지 않음(진행 바 물결 멈춤). 5초 대기는 메인 Handler 시계(`mainLater`)로: kotlinx `delay`는 테스트의 메인 루퍼 시간 밖에서 돌았음.
+- 테스트: `ControlsClockTest` 7개, `LayoutTest.lyricsControlsLeaveOnOneColumnOnly`(모든 기기, 분할 0/1: 사라지면 알파 0·바닥까지, 가사 칸·부르는 줄·view 같음, 시트·닫힌 가사·두 칸은 값 무시), 동작 검사 **L13**(계획엔 L8이지만 L8은 이미 있음): 5초 뒤 Aa·플래토 없음·가사 바닥까지, 숨은 플래토 자리 탭 → 돌아오고 ⏯ 안 눌림, 숨은 상태 줄 탭 → 이동, 일시정지 10초 → 그대로. 기존 `lyricsPagePutsTheCoverInTheHeaderAndCompactsThePlateau`의 "가사가 버튼 줄 바닥까지"는 `lyrics.b` 대신 `lyricsFoot`로 봄(같은 뜻, 칸이 바닥까지 늘어서).
+- 결과: 단위 577 통과, 동작 검사 4개 기기 통과(새 실패 없음). APK는 만들지 않음(7higg8에서 코디네이터가 합침).
+- 기기 확인(계획 §5) 남음: 폰·폴드 울트라 커버·와이드 폴드 커버·폴드 울트라 분할에서 5초 뒤 사라짐, 탭/스크롤/줄 탭, 일시정지, Aa·⋮·출력 메뉴 5초 넘게, 사라진 채 뒤로/아래로 끌기/머리 탭, 핸들 확장·회전·접기, 두 칸 화면은 안 숨음.

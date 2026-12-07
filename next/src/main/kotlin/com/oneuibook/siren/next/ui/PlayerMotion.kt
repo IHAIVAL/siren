@@ -26,8 +26,18 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** The tablet's second pane: out past the right edge → a third of the window (old pane2K). */
     val pane2 = Animatable(0f)
 
+    /** The lyrics page's floating controls: 1 shown, 0 gone ([ControlsClock] drives it; back to 1 whenever the lyrics are shut). */
+    val controls = Animatable(1f)
+
     val progress: Progress get() = Progress(open.value.coerceIn(0f, 1f), expand.value.coerceIn(0f, 1f), lyrics.value.coerceIn(0f, 1f),
-        sheet.value.coerceIn(0f, 1f), pane2.value.coerceIn(0f, 1f))
+        sheet.value.coerceIn(0f, 1f), pane2.value.coerceIn(0f, 1f), controls.value.coerceIn(0f, 1f))
+
+    /** The controls to [to]: away in [CONTROLS_OUT_MS], back in [CONTROLS_IN_MS] (plan B2). */
+    suspend fun runControls(to: Float) {
+        if (controls.value == to) return
+        val ms = if (to < controls.value) CONTROLS_OUT_MS else CONTROLS_IN_MS
+        controls.animateTo(to, tween(maxOf(1, (ms * abs(to - controls.value)).toInt()), easing = EASE))
+    }
 
     /** Runs [a] to [to] at the motion's pace (a full run [FULL_MS], a shorter one in proportion). */
     fun run(a: Animatable<Float, *>, to: Float) = scope.launch { a.animateTo(to, tween(Settle.durationMs(a.value, to), easing = EASE)) }
@@ -208,6 +218,9 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         val EASE = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
         /** The second pane's way in or out (old PANE2_MS). */
         const val PANE2_MS = 420
+        /** The lyrics page's controls leaving and coming back (plan §1: 300 ms out, 200 ms in). */
+        const val CONTROLS_OUT_MS = 300
+        const val CONTROLS_IN_MS = 200
         /** Old Ui.EMPHASIZED (0.2, 0, 0, 1). */
         val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     }

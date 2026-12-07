@@ -947,6 +947,58 @@ abstract class BehaviourRig {
             app.store.update { it.copy(playback = it.playback.copy(positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
             at(1f, if (kind().split) 1f else 0f)
         }
+        run {
+            // L13 (docs/LYRICS_CONTROLS_PLAN.md §4, user 12-07 "영상처럼 띄웠다가 가사만"; the plan calls it L8, taken): on
+            // one column the small plateau and the buttons' row float over the lyrics and leave 5 s after opening; the
+            // lines are then drawn to the foot; a touch brings them back; paused they stay; a tap on a line still seeks
+            // with them gone. Two columns: nothing hides.
+            app.store.update { it.copy(playback = it.playback.copy(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
+            at(1f, 0f, 1f)
+            val one = lay().plateauCompact >= 0.99f
+            val shownAa = textAt("Aa") != null
+            val pl0 = lay().plateau
+            settle(5300)
+            val goneAa = textAt("Aa") == null
+            val face = TAG_FACE in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+            val bottom = lay().pane.b - insetBottom - Layout.FLOAT
+            val foot = lay().lyricsFoot
+            if (!one) {
+                check("L13", "두 칸 가사: 5초 지나도 플래토·Aa 그대로", shownAa && !goneAa && face && motion.controls.value >= 0f,
+                    "aa=$shownAa/${!goneAa} face=$face kind=${kind()}")
+            } else {
+                check("L13", "가사 화면: 5초 뒤 작은 플래토·Aa·Sing 줄이 사라지고 가사가 아래까지",
+                    shownAa && goneAa && !face && motion.controls.value <= 0.001f && foot != null && kotlin.math.abs(foot - bottom) < 0.5f,
+                    "aa=$shownAa→${!goneAa} face=$face controls=${motion.controls.value} foot=$foot bottom=$bottom")
+                // a tap where ⏯ was: nothing under it takes it, the controls come back
+                val wasPlaying = app.store.value.playback.playing
+                tap(pl0.cx, pl0.cy)
+                check("L13", "가사 화면: 숨은 뒤 누르면 컨트롤이 돌아옴 (숨은 플래토 버튼은 안 눌림)",
+                    textAt("Aa") != null && motion.controls.value >= 0.999f && app.store.value.playback.playing == wasPlaying,
+                    "aa=${textAt("Aa")} controls=${motion.controls.value} playing $wasPlaying → ${app.store.value.playback.playing}")
+                // a tap on a line with the controls gone seeks to it (the lines round the sung one, as L8 scans; each tap
+                // made with the controls gone again)
+                f.sent.clear()
+                var hit: String? = null
+                val box = lay().lyrics
+                for (dy in listOf(0f, 30f, 52f, 74f, 96f, 118f, 140f, -40f, -62f)) {
+                    settle(5300)
+                    if (motion.controls.value > 0.001f) break
+                    tap(box.l + 60f, box.t + lay().lyricsAnchor + dy)
+                    hit = f.sent.firstOrNull { "/me/player/seek" in it }
+                    if (hit != null) break
+                }
+                check("L13", "가사 화면: 컨트롤이 숨은 상태에서도 줄을 누르면 그 줄로 이동", hit != null, "sent=${f.sent.joinToString().take(160)} controls=${motion.controls.value}")
+                // paused: they stay
+                app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
+                settle(300)
+                val back = textAt("Aa") != null
+                settle(10_000)
+                check("L13", "가사 화면: 일시정지 중엔 컨트롤이 사라지지 않음", back && textAt("Aa") != null && motion.controls.value >= 0.999f,
+                    "back=$back aa=${textAt("Aa")} controls=${motion.controls.value}")
+                app.store.update { it.copy(playback = it.playback.copy(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
+            }
+            at(1f, if (kind().split) 1f else 0f)
+        }
         val k = kind()
         // (the split's pane beside the pages is one column too: b30 "곡 정보 안나온다고", diff item 34)
         if (k != WindowKind.PHONE_SIDE && k != WindowKind.SHORT_SIDE) {

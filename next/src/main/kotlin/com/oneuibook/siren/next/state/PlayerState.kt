@@ -165,14 +165,17 @@ enum class Panel { LYRICS, QUEUE, INFO }
  *  - [expand]: beside the pages (split) → the whole window. Only windows with a split use it.
  *  - [lyrics]: cover page → lyrics page.
  *  - [sheet]: the queue / song info sheet down → up (one-column players).
+ *  - [controls]: the one-column lyrics page's small plateau and buttons' row gone → shown (docs/LYRICS_CONTROLS_PLAN.md:
+ *    they float over the lyrics and leave a while after the last touch). Only the open lyrics page uses it.
  */
 data class Progress(
     val open: Float = 0f, val expand: Float = 0f, val lyrics: Float = 0f, val sheet: Float = 0f,
     /** The tablet's full window on its side: the second pane out past the right edge → a third of the window (old pane2K). */
     val pane2: Float = 0f,
+    val controls: Float = 1f,
 ) {
     init {
-        for (v in floatArrayOf(open, expand, lyrics, sheet, pane2)) require(v in 0f..1f) { "progress values are 0..1: $this" }
+        for (v in floatArrayOf(open, expand, lyrics, sheet, pane2, controls)) require(v in 0f..1f) { "progress values are 0..1: $this" }
     }
 }
 
