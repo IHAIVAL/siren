@@ -49,11 +49,14 @@ object SpotifyMapping {
             album = album?.optString("name").orEmpty(),
             durationMs = o.optLong("duration_ms"),
             artUrl = image(album?.optJSONArray("images") ?: o.optJSONArray("images")),
+            albumId = album?.optString("id").orEmpty(),
+            artistId = artists?.optJSONObject(0)?.optString("id").orEmpty(),
         )
     }
 
     fun device(o: JSONObject?): Device? = o?.optString("id")?.ifEmpty { null }?.let {
-        Device(it, o.optString("name"), o.optString("type"), o.optBoolean("is_active"), o.optBoolean("is_restricted"))
+        // (C6: model codes as official names, "SM-F956N" → "Galaxy Z Fold6"; Siren's own devices kept)
+        Device(it, DeviceNames.connectName(o.optString("name")), o.optString("type"), o.optBoolean("is_active"), o.optBoolean("is_restricted"))
     }
 
     /** A `/me/player` answer; empty = no session anywhere. */
@@ -70,10 +73,14 @@ object SpotifyMapping {
         )
     }
 
+    /** The SDK state's song as a [Track], or null when it names none. */
+    fun trackOf(s: SdkState): Track? = s.trackId.ifEmpty { null }?.let {
+        Track(TrackId.of(Source.SPOTIFY, it), s.name, s.artists.joinToString(", "), s.album, s.durationMs, s.image(ART_PX),
+            albumId = s.albumUri.substringAfter("spotify:album:", ""), artistId = s.artistUris.firstOrNull()?.substringAfter("spotify:artist:", "").orEmpty())
+    }
+
     fun fromSdk(s: SdkState, deviceId: String, deviceName: String): SpotifySnapshot = SpotifySnapshot(
-        track = s.trackId.ifEmpty { null }?.let {
-            Track(TrackId.of(Source.SPOTIFY, it), s.name, s.artists.joinToString(", "), s.album, s.durationMs, s.image(ART_PX))
-        },
+        track = trackOf(s),
         playing = !s.paused,
         positionMs = s.positionMs,
         shuffle = s.shuffle,

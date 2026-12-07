@@ -4153,3 +4153,277 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 이어폰 빼면 멈춤: 기기 음악 + 앱 안 Spotify. 다른 기기(Connect)로 재생 중이면 건드리지 않음.
 - 프레임 기록은 설정 > 디버그 묶음(자가 진단 옆), 디버그 빌드에서만 보임.
 옮기지 않은 것(결정대로): 알림 상태 읽기, USB 비트퍼펙트, 가사 애니메이션 비교 화면.
+
+### 0.0.8 b49 피드백 6개와 Spotify API 호출 줄이기: 원인과 시안 (12-06 23시대 KST, Fable 분석 스레드. 코드는 고치지 않음)
+
+기준 코드: `claude/project-thread-7zg12p` @ 04e793ba(Next), `claude/project-thread-nxjbhz`(0.20.0). 사용자에게 보고(12-06 23:20 KST쯤)했고 "번호로 반대만, 나머지는 시안대로"라고 알림. 이 절을 쓸 때까지 반대는 없음. 사용자 결정(카드, 23:21 KST): **웹 플레이어에 먼저 묻기(포팅 P6)를 이 수정 빌드 바로 다음 빌드로 당김**(P2~P5는 한 칸씩 뒤로. `docs/PORT_PLAN.md`의 순서도 그렇게 고칠 것). 규칙은 전과 같음: 항목마다 동작 검사나 단위 테스트, 수정을 끄면 실패하는지 확인, 0.20.0과 달라지는 것은 배포 글에 적기.
+
+#### 피드백
+
+| # | 사용자 말 | 원인(코드 확인. 추정은 적음) | 시안 | 0.20.0 |
+|---|---|---|---|---|
+| 1 | 번역가사 단어추종이 미리보기에서만 작동 | 전체 가사 화면은 lyrics-ui의 `KaraokeLyricsView`가 그림. 줄 아래 캡션(번역)은 라이브러리 안쪽 `internal/rendering/PreparedLineText.kt`(2.0.0의 298~325행쯤)에서 `drawText` 한 번으로 칠하고, 밖에서 끼어들 슬롯이 없음. 2.0.1도 같음 | **권장**: 라이브러리 소스를 저장소에 넣고(Apache-2.0, 고지 유지. Maven Central에 `lyrics-ui-2.0.0-sources.jar`, `lyrics-ui-android-2.0.0-sources.jar`가 있음. 전에 "소스 jar 없음"이라 적은 것은 틀림) 캡션 그리는 그 한 곳만 줄 진행률(`LyricsAcc.progress`와 같은 값)로 왼쪽부터 밝아지게(미리보기의 `FollowingCaption`과 같은 모양: 안 부른 부분 0.4, 경계 14dp). 다른 동작은 그대로. 대안: 공개 부품(`LyricsLazyColumn`, `LyricsLineItem`, `KaraokeLineText`)으로 목록을 직접 짬. 자동 따라가기(`lyricsAutoScroll`)가 internal이라 다시 만들어야 해서 모양이 달라질 위험이 큼 | 같은 한계(`PlayerLineAcc.kt`도 같은 호출) |
+| 2 | 확장 애니메이션 왜이래, 가사 아래에서 나오라고 했을텐데 (녹화: 폴드 울트라 분할 ↔ 전체, 가사 열림) | 녹화 장면: 핸들을 잡자마자 가사 줄이 사라지고 빈 판에 플래토만 움직임, 다 펼쳐진 뒤 약 0.4초 지나 가사가 다시 나타남(번역 줄 먼저). 코드: 가사가 둘임. 분할 한 열의 `LyricsPage`(`lay.lyrics`)와 전체화면 둘째 판의 `LyricsPage`(`lay.pane2`) (`ui/PlayerScreen.kt` 483~499). 확장 보간(`layout/PlayerLayout.kt` 295~303)이 앞의 것은 상자 폭을 프레임마다 바꾸며 `lyricsAlpha`를 0으로 내리고(폭이 바뀌면 라이브러리가 장면을 다시 준비해 그동안 아무것도 안 그림), 뒤의 것은 `pane2Alpha = if (e >= 1f) … else 0f`라 이동이 끝나야 나타나 새로 준비됨 | 가사는 하나. 5:5에서 분할 오른쪽 열과 전체화면 오른쪽 절반은 같은 자리이므로 같은 상자·같은 글자 크기·같은 기준선(anchor)으로 맞추고, 이동 내내 그대로 둠(다시 준비 없음, 알파 1). 커버 쪽 판이 그 밑(왼쪽)에서 나옴. §3.5 "가사는 오른쪽에 고정, 나머지가 따라옴, 흐려졌다 팅 없음". 사용자 말의 읽기("커버 쪽이 가사 밑에서 나온다")는 보고에 적었고 확인 답은 아직 없음. 검사: 이동 프레임마다 가사 첫 줄의 화면 좌표가 그대로이고 보이는지 | 가사 고정(같은 뷰) |
+| 3 | 가사 크기 각각 조절, 퍼센트라 같은 100%여도 크기가 다름 | 네 개의 배율(`settings/LyricsPrefs.Size`, 80~150%)이 화면마다 다른 기준에 곱해짐: 가사 화면 26sp(`LyricsLook.SP`), 넓은 칸은 폭에 따라 22~26sp 또는 `ROOMY_SP`(`bigSp`), 미리보기는 커버 화면 26sp·메인 32sp(`MAIN_PREVIEW_SP`) | 퍼센트 대신 실제 크기(sp)로 보여 주고 정함. 화면별 기본값은 지금 보이는 크기 그대로(옮길 때 저장된 배율 × 기준을 sp로 환산). 메인 가사 화면은 폭 규칙(`bigSp`) 대신 정한 sp가 이김. Aa 메뉴도 같은 값 | 크기 하나(%) |
+| 4 | (앨범 再会) 못불러옴 너무 자주 뜸 | **추정**(기기 기록 없음, 코드와는 맞음): 아래 5와 같은 429. `SpotifyApi.call`은 기다릴 시간이 2.5초를 넘으면 바로 429를 던지고, `rememberLoaded`는 저장분이 없으면 `Failed`, `DetailPage`는 "불러오지 못했어요"를 띄운 뒤 다시 시도하지 않음(키 = `item.uri`) | 아래 A1, A5, A6 | 간격 두기 + 웹 플레이어 먼저라 드묾 |
+| 5 | 홈화면 다 띄우게 해놨는데 1,2,4,5,7,12만 뜸 | **추정**(위와 같음): 홈의 줄들이 `Dispatchers.IO`에서 한꺼번에 불러옴. 저장분이 없을 때 최대 33회(/me 1, 최근 재생 1 + 타일 조회 최대 8, 오늘 2, 새 음악 10, 플레이리스트 1, 많이 들은 곡 2, 좋아요 1, 아티스트 1, 아티스트 음반 2, 새 앨범 1, 좋아요 확인 3). Next의 `SpotifyApi`에는 0.20.0의 간격 두기가 없음. 보이는 줄 = 첫 묶음에 답을 받았거나(1, 2, 4) 그 답을 같이 쓰거나(5는 최근 재생, 7은 2의 /me/albums) 요청이 없는 줄(12). 빠진 줄 = 요청이 많거나(3) 뒤에 따로 요청하는 줄(6, 8, 9, 10, 11). 실패한 줄은 숨음(`ShelfRow`: `is Loaded.Failed -> return`). 당겨서 새로고침은 저장분을 전부 버려(`BrowseModel.pullRefresh` → `forget("/")`) 같은 묶음을 다시 보냄 | 아래 A1, A2, A5, A6, A7 | `Spotify.java` 238~268(동시 2개, 0.26초, 429 뒤 2분 0.7초), 당겨서 새로고침은 `/me/`·`/playlists/`만 |
+| 6 | (커버 화면 가로 가사) aa, sing 버튼 삼점메뉴 가까이로 | `PlayerLayout.kt` 579: 버튼 줄 끝 = `min(칸 오른쪽 − 26 − 1, more.l + 4) + CHIP_END`, 즉 ⋮의 터치 칸 왼쪽이나 칸 안쪽 여백에서 끝남. 사용자 사진에서 Sing 오른쪽 끝과 ⋮ 점 사이 약 45dp | ⋮와 같은 줄에 서는 모든 배치에서 버튼 줄이 ⋮ 점(그림) 왼쪽 8dp에서 끝남(≡ Aa Sing 순서 그대로). ⋮의 터치 칸은 그만큼 왼쪽이 줄어듦(겹치지 않게) | "⋮의 점 바로 왼쪽에서 끝남" |
+
+#### API 호출 줄이기 (사용자 12-06 23:09 KST "API호출 최소화 방법을 궁리해야")
+
+지금 드는 횟수(코드에서 셈): 홈 처음 33회(한꺼번에), 홈 당겨서 새로고침 33회, 곡이 넘어갈 때 2회(`UpNext`의 /me/player/queue, `AppShell.kt` 95의 좋아요 확인), 앨범 페이지 2회(앨범, 좋아요 확인), 아티스트 페이지 약 8회, 곡 정보 처음 최대 10회. 0.20.0의 자가 진단(12-04, 0.20.15): 보낸 요청 113, 캐시 194, 429는 0.
+
+| # | 무엇 | 지금 | 시안 | 0.20.0과 |
+|---|---|---|---|---|
+| A1 | 요청 간격 | 없음(`SpotifyApi.call`) | 재생 명령이 아닌 요청은 동시에 2개, 0.26초 간격, 429 뒤 2분은 0.7초(옛 `NET_SLOTS`, `paceRequest`, `elevatedPaceUntil`) | 같게 |
+| A2 | 같은 목록은 주소 하나 | `/me/top/artists` limit 15(홈 아티스트, 리캡)·20(홈 새 음악, 아티스트 음반)·50(탐색, 곡 정보), `/me/top/tracks` 20·50, `/me/tracks` 20(보관함)·50, `/artists/{id}/albums` limit 3·5·10·20과 묶음별이 서로 다른 저장 키 | 목록마다 주소 하나(limit 50, 아티스트 음반은 한 주소)로 묻고 화면이 잘라 씀. 최근 재생 타일의 `/playlists/{id}?fields=…`도 페이지와 같은 주소 | 옛 앱도 일부 제각각. 더 줄임 |
+| A3 | 좋아요 ✓ | 화면마다 `/me/library/contains`(40곡씩), 곡마다 1회. 저장 안 함(프로세스 동안만) | 좋아요 id 저장소(기기에 보관): 좋아요 목록을 읽을 때 배우고(`learn`), 앱에서 누르면 바로 고치고, 모르는 곡만 묻고 답은 하루 보관. 홈의 좋아요 줄은 묻지 않음(이미 좋아요) | 옛 목록의 ✓는 앱 좋아요(요청 없음), 하트는 곡마다 1회. 달라짐: 다른 기기에서 바꾼 좋아요가 최대 하루 늦음 |
+| A4 | 대기열 | 곡마다 `/me/player/queue` 1회(700ms 뒤) | 받아 둔 목록에 다음 곡이 5곡 이상 남아 있고 셔플·반복·재생 장소가 그대로면 다시 묻지 않음. 대기열을 열 때(`shown`), 셔플·반복 변경, 대기열 추가, 남은 곡 5 미만일 때만 물음 | 옛 앱은 곡마다. **달라짐**: 다른 기기에서 바꾼 대기열은 대기열을 열 때 반영 |
+| A5 | 당겨서 새로고침 | `forget("/")`: 앨범·아티스트 저장분(7일·1일)까지 버림 | 그 화면의 내 목록(`/me/…`, 자기 플레이리스트)만 버림 | 옛 `invalidateUserCache`와 같게 |
+| A6 | 실패 처리 | 2.5초 넘는 대기는 바로 실패, 홈 줄은 숨고 페이지는 재시도 없음, 글은 "연결을 확인하고" | 대기 30초까지는 기다렸다가 자동으로 다시. 더 길면 "Spotify가 n분 기다리라고 함"(검색 화면의 `search_rate_limited`처럼)과 끝나면 자동 재시도, 눌러서 다시 시도. 홈 줄은 저장분이나 자리를 유지하고 대기가 끝나면 다시 | 옛 앱도 실패 글은 같음. 더 나아짐 |
+| A7 | 최근 재생 타일 | 플레이리스트·아티스트마다 이름·그림 조회(최대 8회) | 이미 받은 목록(`/me/playlists`, 많이 들은·팔로우한 아티스트, 앱이 본 재생 장소 `home_seen`)에서 찾고 없을 때만 물음 | 옛 앱도 조회 |
+| A8 | 곡의 앨범·아티스트 id | `Track`에 없어서 곡 정보, 커버 뒷면, 아티스트 이동이 `/tracks/{id}`를 물음(`SdkState`에는 `albumUri`, `artistUris`가 있음) | `Track`에 앨범·첫 아티스트 id를 실어 조회를 없앰(/me/player 답과 목록 항목에서도 채움) | 더 줄임 |
+| A9 | 많이 들은 목록 | 6시간마다 | 24시간(Spotify 쪽도 자주 바뀌지 않음) | 6시간 |
+| A10 | 기록과 예산 | Next 자가 진단에 요청 수 없음 | 오늘 보낸 요청 수(전체, 탐색), 종류별 횟수, 429 횟수, 마지막 대기 시간과 이유를 자가 진단에. 하루 탐색 예산 1500(옛 `BROWSE_BUDGET`: 넘으면 탐색 GET은 보내지 않고 저장분 사용, 재생·대기열·기기 목록은 계속) | 같게 |
+
+A1~A10은 이번 수정 빌드에, 웹 플레이어 먼저 묻기(P6: 옛 `SpotifyOpen.kt`, `SpotifyOpenMap.kt`, `Spotify.callCached`의 순서 = 웹 플레이어 → 개발자 API → 저장분)는 그다음 빌드에(사용자 카드). Spotify 문서(12-06 23:25 KST, 클라우드에서는 막혀 있어 사용자 PC의 내장 브라우저로 읽음. https://developer.spotify.com/documentation/web-api/concepts/rate-limits , https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide ): 한도는 "30초 구간에 보낸 요청 수" 기준이고 숫자는 없음, 개발 모드는 이와 별도로 할당량 제한도 있음, 429에는 보통 Retry-After, 개발자 대시보드의 앱 화면에 요청량 그래프가 있음, 권장은 지연 로딩과 플레이리스트 `snapshot_id`. 2026년 2월 개발 모드 변경: 여러 개 한 번에 받기(`GET /tracks`, `/albums`, `/artists` …) 없어짐(하나씩만), `GET /artists/{id}/top-tracks`·`/browse/new-releases`·`/browse/categories` 없어짐, `GET /playlists/{id}/items`는 **내가 만들었거나 같이 편집하는 플레이리스트만**(남의 플레이리스트는 정보만 오고 곡 목록 없음), 검색 limit 최대 10, `/me`에서 `product`·`country` 빠짐, 앨범 `popularity`·`label`, 아티스트 `followers`·`popularity` 빠짐. 여기서 나온 추가 시안:
+
+| # | 무엇 | 지금 | 시안 |
+|---|---|---|---|
+| A11 | 없어진 주소에 계속 묻기 | 아티스트 페이지가 매번 `/artists/{id}/top-tracks`를 묻고(`browse/Artist.kt` 60), 남의 플레이리스트는 `/playlists/{id}` → `/items` → `/tracks` 세 번 묻고 실패("불러오지 못했어요"의 또 다른 원인. 0.20.0은 웹 플레이어 `fetchPlaylist`가 답함) | 403·404로 거절된 주소 종류는 7일 기억하고 묻지 않음. 남의 플레이리스트 곡과 아티스트 인기곡은 P6(웹 플레이어)에서 채움. 그 전까지 남의 플레이리스트 페이지는 "이 플레이리스트의 곡은 아직 볼 수 없음"으로 표시 |
+| A12 | 내 플레이리스트 다시 받기 | `/playlists/{id}`는 30분마다 다시 | `/me/playlists` 답의 `snapshot_id`가 저장분과 같으면 다시 받지 않음 |
+
+4·5번이 정말 429인지는 A10이 들어간 빌드의 자가 진단이나 그 전에 사용자가 보내는 자가 진단으로 확인.
+
+### 0.0.10: 0.0.8 b49 피드백 6개 + API 호출 줄이기 (12-07, Opus 스레드 `claude/project-thread-7higg8`)
+
+위 Fable 분석의 시안 그대로. 사용자 "ㅇㅇ"(코디네이터 전달). 0.0.9 체크 4번(하단바 전체 길이)과 0.0.9 에뮬레이터 QA의 기기 음악 곡 끝 멈춤도 같이.
+
+| 항목 | 커밋 | 확인 |
+|---|---|---|
+| A1 A6 A10 A11: 간격(동시 2, 260/700ms), 짧은 대기는 기다림, 하루 예산, 거절된 경로 일주일, 자가 진단에 횟수 | 094de7a8 | ApiDietTest |
+| A2 A3 A5 A7 A9 A12: 목록 주소 하나, 많이 들은 곡 하루, snapshot_id, 새로고침은 내 목록만, 최근 타일은 있는 목록에서, 좋아요 표시 하루 보관 | 4ab4c32e | BrowseDataTest 6개 |
+| A4: 다음 곡 목록은 모자라거나 순서가 바뀌거나 추가했을 때만 | b0eaee77 | UpNextTest |
+| A6 A8 A11 + 4·5: 기다릴 시간 안내, 다시 시도 버튼, 남의 플레이리스트 이유, 곡에 앨범·아티스트 id | 13a354b6 | ApiDietTest, BrowseDataTest |
+| 0.0.9 체크 4: 하단바 시간도 전체 길이 스위치 따름 | 5fb652ce | LooksTest |
+| 6: 가로 가사 Aa·Sing이 ⋮ 점 왼쪽 8dp에서 끝남 | d49e4d6f | BehaviourTest L4 (기대값 바뀜) |
+| 3: 가사 크기 sp (저장된 % 옮김) | f068dc04 | LyricsSizeTest, SettingsTest·BehaviourTest M3 (기대값 sp로) |
+| 1: 전체 가사 번역 줄도 단어 따라 밝아짐 (lyrics-ui 소스를 next/vendor/lyrics-ui에, Apache-2.0) | c85daf7b | PageCaptionTest |
+| 2: 가사 펼칠 때 가사 고정, 커버가 가사 아래에서 왼쪽으로 나옴 | f595612b | LayoutTest expandingWithLyricsKeepsThemStill, 기대값 바뀜 2개 |
+| QA: 기기 음악 곡 끝에서 멈춤, 재생 중 파일 오류 | a282df2b | LocalPlaybackTest 4개 |
+
+로컬: 단위 333개, 동작 줄 전부, 실패 0. 실제 APK 에뮬레이터 확인은 QA 스레드에 맡김.
+
+바뀐 테스트 기대값(규칙이 바뀐 것): L4(칩 끝 = ⋮ 점 − 8dp), M3·SettingsTest(크기 sp), BrowseDataTest Retry-After 30 → 60(30초는 이제 기다림), LayoutTest expandWithLyricsFadesInPlace·movementIsMonotonic(12-03 "커버가 제자리에서 나타남" → 가사 아래에서 나옴).
+
+0.20.0과 다른 점: A3 좋아요 표시는 최대 하루 늦게 맞춰질 수 있음(다른 기기에서 누른 것). A4 다른 기기에서 바꾼 대기열은 대기열을 열 때 보임.
+확인 안 된 것: 2번의 읽기(커버가 가사 밑에서 나온다), 4·5번이 몰린 429였다는 것.
+기기 음악 곡 끝 멈춤: 원인은 못 봄(완료 신호가 안 옴). 1초마다 보고, 끝에서 멈췄거나 3번 그대로면 다음 곡으로. Last Train 뒤 다른 앨범 곡으로 간 것은 0.20.0과 같은 "자동 재생"(라이브러리를 섞어 이어 감).
+다음: 0.0.11 = h2kejq(P6 + Apple Music) + z7fvaa(P2 음향, Voice 인터페이스 바뀜) 병합 → QA 스레드 스모크 → 전달.
+
+### P3: 좋아요 + 공용 플레이리스트 + Spotify로 보내기 (12-07, Opus 스레드 `claude/project-thread-4eawoi`)
+
+계획 `docs/PORT_PLAN.md`의 P3. 브랜치는 7higg8(0.0.10 @ 76882cf7) 위. APK는 만들지 않음(합칠 때 한 번에).
+좋아요는 사용자 답(Q3, 12-06 "0.20.0처럼 모아서")대로 0.20.0의 두 길을 그대로: 플래토 ♡ = Spotify에 바로(한도에 걸리면 보관했다 나중에),
+＋ = 앱 좋아요(어느 소스든) + 앱 플레이리스트 추가, SpotifySync가 모아서 보냄(20개 또는 1시간).
+
+| 항목 | 커밋 | 확인 |
+|---|---|---|
+| 공용 플레이리스트 저장 (old UnifiedPlaylist: `files/unified_playlists_v1.json`, 앱 좋아요 `upl_liked`, 같은 곡 판정) + 문자열 35개 ×3 | f79e79a9 | UnifiedMatchTest (old 그대로) |
+| 섞어 재생 (old mixed queue: 곡마다 제 소스로, 파일 없으면 Spotify에서, 로그아웃이면 기기에서) | 765cd507 | MixedQueueTest 10개 |
+| 플래토 ♡ 대기열 (old queueLike, prefs `pending_likes`, 기다림 + 2초 뒤 보냄) | e2ab3a3d | LikeQueueTest 6개 |
+| Spotify로 보내기 (old SpotifySync: 좋아요 40개/요청, 플리 100개/요청, 처음 한 번 예전 것까지, 앱 플리 → 같은 이름 비공개 Spotify 플리) | d8fce8a5 | SpotifySyncTest (old 경우 + 지운 앱 플리, 두 소스 앱 좋아요) |
+| ＋ 시트, 공용 플레이리스트 탭·목록·상세, 곡 메뉴(기기 곡·Spotify 곡), 앨범/플리 ⋯ "모두 추가", 목록 ✓, 설정 > Spotify로 보내기 | 6204d4d2 | 동작 점검 ＋ 줄 갱신, SettingsTest 갱신 |
+
+로컬: 단위 363개, 동작 744줄, 실패 0. 실제 APK 에뮬레이터 확인은 못 함.
+
+바꾼 테스트 기대값 (기능이 바뀌어서):
+- `SettingsTest`: "공용 플레이리스트 탭은 아직 없음" → 이제 있음(`shared`가 추가 가능, `Tab.SHARED`).
+- `BehaviourTest` M4: "＋ 누르면 Spotify 좋아요 + Spotify 플리 시트" → "＋ 누르면 앱 좋아요 + 공용 시트(＋ 새 공용 플레이리스트)". 테스트용 모델에 앱의 공용 플레이리스트를 이어 줌.
+
+0.20.0과 다른 점:
+- 추가 창이 하나: 0.20.0은 시트(앱 플리) 다음 대화상자(Spotify 플리)였는데, Next는 시트 하나에 좋아요 취소 / ＋ 새로 / 앱 플리(곡 수) / 내 Spotify 플리를 차례로.
+- 목록의 ✓ = Spotify 좋아요 ∪ 앱 좋아요(0.20.0 목록은 앱 좋아요만). Spotify 좋아요는 0.0.10의 저장된 목록(A3)이라 요청이 늘지 않음.
+- Spotify 곡 끝 판정: old 규칙(1.5초 뒤, 재생을 본 다음 0에서 멈춤 또는 끝 1.5초 안 멈춤)에 더해, 반복이 켜져 있어 같은 곡이 처음으로 돌아가거나 Spotify 자동재생이 다른 곡으로 넘어가도 끝으로 봄. 한 곡 반복이면 Spotify 쪽 반복에 맡김.
+- 보내기 시점: 0.20.0의 onResume/onPause 대신 onStart/onStop(앱을 열고 닫을 때).
+- 앨범·플리 페이지의 "공용 플레이리스트에 모두 추가"는 셔플 옆 ⋯ 안에 둠(0.20.0 위치에 해당하는 메뉴가 Next 페이지에 없음).
+
+[실기] 확인할 것:
+- 섞인 공용 플레이리스트에서 Spotify 곡 → 기기 곡 → Spotify 곡이 저절로 넘어가는지(반복 끔 / 전체 반복 / 한 곡 반복).
+- 한도에 걸린 동안 ♡: 채워진 채로 있고 "나중에 보낼게요" 안내, 풀린 뒤 Spotify에 들어가는지.
+- ＋ 20번(또는 1시간 뒤 앱 열기) 뒤 Spotify 좋아요·플리에 들어가는지, 설정 > 지금 보내기.
+
+### P2 음향 옮기기 (12-07 KST, 스레드 "Port sound features to Next", 브랜치 `claude/project-thread-z7fvaa`)
+
+계획 `docs/PORT_PLAN.md` 5절 P2. 7higg8(0.0.10 @ 76882cf7) 위로 다시 올림. P3~P6과 동시에 진행(파일은 P2 것만).
+
+| 항목 | 커밋 | 확인 |
+|---|---|---|
+| 기기 음악 소리 한 길: 좌우 밸런스(`bp_balance`) × ReplayGain(`bp_replaygain`, `bp_replaygain_mode`, 옛 ReplayGain.kt 그대로) × 수면 타이머 × 페이드. 일시정지·재생 페이드(`fade_pause`, 280 ms), 갭리스(`gapless`), 크로스페이드(`crossfade_s` 0–12초), 오디오 세션 하나 + 시스템 EQ에 알림(옛 Eq.attach) | d86dec9e | LocalSoundTest(옛 F1FeaturesTest의 ReplayGain 6개·곡선 1개 옮김 + 밸런스·키), LocalPlaybackTest 6개(갭리스 넘겨받기, 꺼짐·수면 타이머, 크로스페이드 시작·교차, 짧은 곡 1/3·건너뛰기, 부드러운 일시정지, 소리 곱하기) |
+| 앱 안 Spotify: 일시정지 페이드 설정, 크로스페이드 끝 페이드(옛 SpotifyWeb endFadeTick/endFadeIn) | c789dc29 | SpotifyPlaybackTest 3개(설정 따라 280 ms, 끝 페이드 → 다음 곡 들어옴, 뒤로 탐색·끝에서 멈춤) |
+| 음질 줄 BPM(옛 TrackBpm), 다른 녹음의 템포 `forVersion`(P4 빌려 온 가사용) | 24f9d646, 23a6d001 | TrackBpmTest(옛 3개 + ISRC·이름 검색·파일에 보관, 7일 재시도, 기기 곡은 네트워크 없이, forVersion) |
+| 설정 > 소리: 신호 경로(소스 → 오디오 처리 → 출력 기기·형식), 시스템 EQ, 사운드 세부 조정(ReplayGain, 밸런스 20칸), 무지개 스위치. 설정 > 재생 > 듣기에 크로스페이드·갭리스·페이드·ReplayGain(곡/앨범). 음질 줄의 "더 보기"가 이 페이지로 | 89d3f6ab | AudioInfoTest(코덱 이름, 버즈 규칙, 예상 표시, 형식 줄) |
+
+로컬(76882cf7 위로 다시 올린 뒤): 단위 363개(건너뜀 12, 실패 0), 동작 검사 4기기 744줄 실패 0. 실제 APK·실기 확인은 못 함.
+
+0.0.10의 곡 끝 감시(a282df2b)와 합침: 감시는 넘겨받은 소리(갭리스로 이어진 곡, 크로스페이드로 들어온 곡)도 따라감. 완료 신호 없이 끝에 멈춘 곡은 미리 준비한 다음 곡을 넘겨받고 시작시킴(LocalPlaybackTest aStuckSongHandsTheGaplessNextOneOverAndStartsIt). 미리 준비한 곡이나 페이드아웃 중인 곡의 파일 오류는 그 소리만 버리고, 재생 중인 곡의 오류만 "다음 곡으로, 3번 연속이면 멈춤" 규칙을 따름. `SirenApp.tempo`(TrackBpm)를 속성으로 둬 P4가 `app.tempo.forVersion`을 부를 수 있음.
+
+0.20.0과 다른 점:
+- BPM의 ISRC는 이미 받아 둔 `/tracks/{id}` 답에서만 읽음(Spotify에 새로 묻지 않음, API 줄이기 A8). A8 뒤로 곡 정보도 `/tracks`를 묻지 않으므로 Spotify 곡은 대부분 Deezer 이름 검색으로 찾음(0.20.0은 없으면 Spotify에 물었음).
+- 신호 경로의 소스 칸: 기기 곡은 파일 형식(예: "FLAC 24bit/96kHz"), 0.20.0은 비트퍼펙트가 꺼진 동안 "내 기기 음악"만 보였음. 출력 칸의 추정 코덱에 "(예상)"을 붙임(음질 줄 규칙, 0.20.0 카드에는 없었음). 다른 기기(Connect)로 재생 중이면 출력 칸은 그 기기 이름.
+- 블루투스 코덱 읽기에 `BLUETOOTH_CONNECT`(근처 기기) 권한을 매니페스트에 추가. 소리 페이지의 "블루투스 코덱 보기" 줄을 누를 때만 묻고, 없으면 이름만(코덱 추정도 안 함).
+- 크로스페이드 설명에서 "비트퍼펙트 출력이면 꺼짐" 문장을 뺌(비트퍼펙트를 옮기지 않음, Q2).
+- 수면 타이머 "이 곡까지"를 켜면 미리 넘겨 둔 다음 곡을 버림(0.20.0은 버리지 않아, 갭리스로 다음 곡이 잠깐 시작될 수 있었음).
+- 아이콘: Next에 볼륨 아이콘이 없어 "페이드" 줄은 재생 아이콘을 씀.
+- 기존 LocalPlaybackTest의 `now`(지금 재생 중인 소리)는 마지막으로 연 소리였는데, 갭리스가 다음 곡을 미리 열므로 "화면에 보이는 곡의 소리"로 바꿈. 가짜 소리는 MediaPlayer처럼 끝날 때 넘겨받은 다음 곡을 스스로 시작. 기대값은 그대로.
+옮기지 않은 것: USB 비트퍼펙트(Q2), 음질 줄의 "→ 블루투스 코덱" 표시(P2 목록 밖, 필요하면 따로).
+[실기] 확인 항목: 크로스페이드 6초로 기기 음악 두 곡 겹침(끊김 없는지), 갭리스(라이브 앨범 이어짐), 일시정지·재생 페이드(기기 음악, 앱 안 Spotify), 밸런스 L/R, ReplayGain 태그 있는 곡, 소리 페이지 신호 경로(스피커/버즈/유선/USB), 근처 기기 권한 뒤 코덱, BPM 표시.
+
+### P6: 웹 플레이어 대체 + Apple Music (12-07, Opus 스레드 `claude/project-thread-h2kejq`)
+
+계획 `docs/PORT_PLAN.md`의 P6 + 사용자 "애플뮤직 웹버전 활성화"(Apple Music 보류 해제). 0.0.10 API 절약 작업(7higg8 @ 13a354b6) 위. APK는 이 스레드에서 내지 않음.
+
+| 항목 | 커밋 | 확인 |
+|---|---|---|
+| 웹 플레이어가 먼저 읽기, 대기·거절 뒤 다시 웹 (old SpotifyOpen, SpotifyOpenMap, Spotify.callCached 순서) | 82370cd6 | SpotifyOpenTest 순서 테스트 5개 |
+| 곡 라디오 = 웹 플레이어의 Spotify 라디오, 없으면 아티스트 라디오 (old SpotifyRadio) | d7ac4f49 | SpotifyOpenTest radio |
+| 아티스트 페이지: 실제 인기곡, 비슷한 아티스트, 소개(월 청취자, 팔로워·순위, 소개글, 도시) (old overview) | db322d09 | SpotifyOpenTest overview |
+| 설정 > 계정: 웹 플레이어 대체 스위치, 웹 플레이어 로그인 (안내 페이지에도) | fe761486 | 컴파일 |
+| 자가 진단: 웹 플레이어 상태, 앨범 하나, 로그인한 보관함 | e54c77ef | 실기기에서 |
+| 남의 플레이리스트 곡 = 웹 플레이어 (개발자 API는 안 물음, A11) | 7912d212 | SpotifyOpenTest |
+| Apple Music 숨은 페이지 (old AppleMusic: 허용 목록, nonce, Widevine은 apple.com만, 로그인 창, 쿠키 옮기기), 재생을 플레이어 상태에, ♥ = 사랑 표시 | 4f509081 | AppleMusicTest |
+| Apple Music 화면: 로그인 카드, 홈·보관함 줄, 목록, 검색, 계정 카드 (old ApplePages) | f45381cd | AppleMusicTest rows/routes |
+| 자가 진단: Apple Music 페이지와 로그인 유지 (old SelfTest.apple) | 28188f5b | 실기기에서 |
+| 테스트: 0.20.0 SpotifyOpenMapTest·WebApiGapsTest·AppleMusicTest + 새 순서·재생 테스트 | 2535f4dc, 2ca9e6ab | 26 + 19개 통과 |
+
+0.20.0과 다른 점:
+- 웹 플레이어로 다시 묻는 경우가 429뿐 아니라 403·404(개발자 모드에서 없어진 주소, 0.0.10의 "refused"/"budget")에도. 2026년 2월 개발자 모드 변경으로 남의 플레이리스트 곡, 아티스트 인기곡이 개발자 API로는 안 나오기 때문.
+- 남의 플레이리스트는 개발자 API에 묻지 않고 바로 웹 플레이어로(0.0.10이 `not_own_playlist`로 비워 둔 곳).
+- 아티스트 인기곡: 개요에서 받은 것이 있으면 `/artists/{id}/top-tracks`를 묻지 않음.
+- 알림으로 Spotify 상태 읽기("Spotify 앱 따라가기")는 넣지 않음(Q1 답).
+- 웹 플레이어와 Apple 페이지는 Robolectric·CI 빌드에서는 시작하지 않음(30초 대기, 실제 네트워크 방지).
+- Apple 계정 카드: 로그인돼 있으면 누를 때 "Apple Music 로그아웃" 대화상자(옛 메뉴 한 줄 대신).
+- Apple 반복 모드: 페이지가 알려 주는 MusicKit 값을 그대로 표시(옛 코드는 무시).
+- Apple 재생은 0.20.0처럼 슬립 타이머 페이드 없음, 음질 줄 없음, 통합 플레이리스트에 없음.
+- 이어폰을 빼면 Apple도 멈춤(설정 "이어폰을 빼면 일시정지"를 따름). 0.20.0은 Apple을 제외했음, 사용자 승인 12-07 01:16 KST.
+- Apple은 탐색 탭이 없음(옛 앱도 없음): 탐색은 Spotify 탐색 그대로.
+
+[실기기] 확인 목록:
+1. Spotify 한도에 걸린 상태에서 앨범·아티스트·검색이 웹 플레이어로 열리는지, 자가 진단 "web player fallback (an album)"이 PASS인지.
+2. 설정 > 계정 > 웹 플레이어 로그인 뒤 자가 진단 "web player library (signed in)"이 PASS인지, 숨은 페이지가 Connect 기기 목록에 뜨지 않는지.
+3. 곡 메뉴 > 곡 라디오가 Spotify 라디오로 열리는지.
+4. 아티스트 페이지에 비슷한 아티스트, 소개 카드가 나오는지.
+5. Apple Music 고르기 → 로그인 → 보관함 곡이 끝까지 재생되는지(전곡 재생이 가장 큰 미지수).
+6. 앱을 껐다 켜도 Apple 로그인이 유지되는지(자가 진단 "apple"이 PASS).
+7. Apple 곡에서 ♥, 다음·이전, 셔플, 반복, 대기열 탭, Spotify/기기 음악으로 바꿀 때 Apple이 멈추는지.
+
+### 0.0.11: P2 음향 + P6 웹 플레이어·Apple Music + P3 좋아요·공유 플레이리스트 합침 (12-07)
+
+0.0.10(76882cf7) 위에 병합: P2 `claude/project-thread-z7fvaa` @ a52beaaa, P6 `claude/project-thread-h2kejq` @ 55f47a4a, P3 `claude/project-thread-4eawoi` @ 1c93e7ad. 각 항목과 확인 목록은 위의 "P2", "P6", "P3" 절.
+충돌 정리: `LocalPlayback.onComplete` 순서 = 잠자기 타이머 → 갭리스 넘겨받기 → 공유 플레이리스트(ended) → 반복/다음/자동 재생(0.20.0 LocalMusic.onComplete 순서). `PlayRouter` = 공유 플레이리스트 재생 중이면 ⏭ ⏮ 셔플은 그 대기열, 아니면 기기 음악 → Apple Music → Spotify. Apple Music 재생도 공유 플레이리스트를 끔. `SirenApp`: 기기 음악이 소리를 내면 Spotify와 Apple 둘 다 놓음; 다음 곡 목록은 공유 플레이리스트면 그 목록, 기기 음악·Apple 곡이면 각자.
+로컬: 단위 + 동작 443, 실패는 BehaviourTest G9(⏭ 200ms 타이밍, 411x891 폰) 1개뿐. 같은 코드로 다시 돌리면 통과(벽시계 타이밍, P6 스레드에서도 한 번 보임) → 불안정 테스트로 봄.
+
+### P4 + P5: 가사 도구 (12-07, Opus 스레드 "Port lyrics tools to Next", 브랜치 `claude/project-thread-0l4fh7`)
+
+계획 `docs/PORT_PLAN.md`의 P4, P5. 브랜치는 7higg8(0.0.11 @ d8b2e4eb) 위로 다시 올림. APK는 만들지 않음(합칠 때 한 번에).
+
+| 항목 | 커밋 | 확인 |
+|---|---|---|
+| 원래 글자 제목 찾기 (old LyricsTitle, `files/lyrics_titles.json`, 설정 백업 포함) | 0bbef287, 5ccc51da | LyricsTitleTest (old LyricsGeniusTest 경우) |
+| 다른 버전 가사 싱크 빌려 오기 (old LyricsBorrow: 길이 차이의 절반, 10초까지 = 0.0.9 피드백 2), 느슨한 찾기, 곡마다 싱크 이동·시작 저장 (`lyr_off_`, `lyr_borrow_`) | 0ed616ad | LyricsBorrowTest |
+| 가사 직접 쓰기 (old LyricsEdit) + 가사 공유 카드 (old LyricsCard + ShareProvider) | 4da25727 | LyricsEditTest 8개 |
+| 번역 엔진 (old LyricsTranslate: 끔/기기/DeepL/Google/Papago, 키는 SecureVault, 번역 메모리 `files/lyrics_trans_mem.json`) | 890c0028 | MachineTranslateTest 8개 |
+| yure.me를 첫 출처로, 출처 순서대로 처음 60 % 넘게 번역한 곳 채택 (사용자 12-07, 가중치 없음) | 18cf131b | FillTest 새 3개 |
+| 가사 맨 위·맨 아래 출처 줄 (old drawSourceLine / drawEndSource, 누르면 출처 시트), 들여온 lyrics-ui에 header/footer 자리 | b99f54e0 | LyricsShotTest (pageAndPreview 안) |
+| 나무위키 한 줄 한 행 표를 칸 모양으로 읽기 (CHAINSAW BLOOD: 지금까지 한국어 노래로 읽혀 번역 0줄) | 47cd9286 | NamuAlignTest |
+| 페이지 줄을 싱크 가사에서 찾기: 두 글 전체 정렬(LCS)로, 싱크보다 긴 페이지는 싱크의 60 %를 덮으면 채택 (花占い) | fb5344df | NamuAlignTest 5개 (옛 방식이면 2개 실패) |
+| 좋아요한 곡 미리 준비 (old Pregen: 가사 + 미러, JobScheduler, 진행 알림, 설정 > 저장공간, 못 찾은 곡 목록) | 361f4514 | PregenTest 5개 |
+
+나무위키 확인 자료: QA 스레드가 두 곡 문서의 가사 표를 글자만 가려서 `/mnt/project-files/namu/`에 저장(README에 두 모양 설명). 진짜 글자로는 확인 못 함(클라우드에서 namu.wiki 막힘, CI에서는 봇 확인). CI용 확인 도구는 `NamuLiveProbe`(`SIREN_LIVE=1`일 때만) + `.github/workflows/namu-probe.yml`.
+
+0.20.0과 다른 점:
+- 느슨한 찾기 설정 줄 없음(0.20.0에도 없었음, `lyr_loose` 기본 켬).
+- 출처 정보의 BPM 줄(srcBpm)은 P2 TrackBpm에 맞춰 나중에.
+- "가사 여기서 시작"은 반응 시간 250 ms를 뺌(old 그대로).
+- 크레딧 줄(작사/작곡)은 기계 번역하지 않음. 엔진을 바꾸면 가사 캐시를 비우고 다시 찾음.
+- 출처별 진단 기록은 Next에 없음(0.0.7부터).
+- yure.me 출처와 60 % 규칙, 나무위키 표 읽기, LCS 정렬은 0.20.0에 없던 새 규칙(0.20.0은 엔진이 빈 줄을 채워서 덜 보였음).
+- 미리 준비: 미러가 곡마다 한 장이라 "플레이어 크기 기억"이 없음, 확장 커버 없음(12-05 결정). 미러는 `files/mirrors_liked/`(400 MB), 플레이어가 캐시 옆에서 같이 읽음.
+
+로컬: 단위 488개, 동작 744줄, 실패 0. 실제 APK 확인은 못 함.
+
+[실기] 확인할 것:
+- 花占い, CHAINSAW BLOOD에서 번역이 모든 줄에 붙는지(번역 엔진 끄고).
+- 가사 화면 맨 위·맨 아래 출처 줄, 누르면 출처 시트.
+- 설정 > 저장공간 > 좋아요한 곡 미리 준비 > 지금 실행: 진행 알림, 끝난 뒤 좋아요 곡 재생 때 가사·미러가 바로 나오는지.
+0.0.11에 P4 + P5 가사 도구(`claude/project-thread-0l4fh7` @ 83ef2d42)도 합침(충돌 없음). 로컬 490개, 실패는 또 G9 하나(이번엔 와이드 폴드 704x933). 같은 타이밍 검사가 기기를 바꿔 가며 가끔 실패 → 불안정 테스트로 보고, 0.0.11 뒤에 따로 봄.
+
+### Spotify Connect: Prism 최신판에서 가져오기 계획 (12-07 01시대 KST, Fable 계획 스레드, 브랜치 `claude/project-thread-d37wuz`. 코드는 고치지 않음)
+
+- 사용자(12-07 01:25 KST): "spotify connect 구현은 그냥 엉망이다 지금. 차라리 프리즘껄 베겨오는게 나음".
+- 계획 문서 `docs/CONNECT_PLAN.md`. Prism `259c566a`(9.5 A1C5, MIT) ↔ Next `76882cf7` 비교.
+- 확인한 것: Next의 Connect는 포크 시점(`2cde1c7`) Prism 로직을 옮긴 것이고, Prism이 그 뒤 넣은 수정(백그라운드 유지, 다시 연결, 죽은 기기 id 복구, 재생 재시도)은 0.20.0에도 Next에도 없음. Next에만 있는 구멍 넷: 앱 기기 재생 중에는 `/me/player`를 한 번도 안 물음, 이 폰으로 넘어온 재생을 최대 90초 모름, 전송 뒤 1.5초 확인 한 번뿐이라 이름이 되돌아감, 기기 복구가 사용자가 고르지 않은 다른 기기를 고를 수 있음(Prism도 같음. 규칙 위반이라 뺌).
+- 묶음: C1~C7(Prism에서 가져옴), S1~S2(Siren 규칙대로 다르게), N1~N4(Next 구멍). 0.0.11 병합 뒤 브랜치에서 시작.
+- 사용자 결정 대기: 시작 승인 + 질문 1(풀 플레이어 열림 + 다른 기기 재생일 때 확인 간격 15초 / 지금 그대로). 답은 이 절에 이어 적음.
+- 답(사용자 카드 12-07 01:32 KST): "승인, 확인 간격은 그대로". 계획 승인. 다른 기기 재생 확인 간격은 지금 값 유지(15초 확인은 넣지 않음), 앱 기기 재생 중 90초 안전 확인만 추가. 코드는 Opus 스레드가 0.0.11 병합 뒤 브랜치에서 `docs/CONNECT_PLAN.md`를 받아 씀(이 브랜치의 문서 커밋 둘을 합칠 것).
+
+### Spotify Connect 고치기: 구현 (12-07, Opus 스레드 "Build Prism-based Spotify Connect fixes", 브랜치 `claude/project-thread-5mh3zy`)
+
+`docs/CONNECT_PLAN.md` 6절 순서대로, 항목 하나에 커밋 하나와 회귀 테스트 하나. 0.0.11(`70854d3e`) 위. APK는 만들지 않음(빌드 스레드가 합침).
+Prism `259c566a`(MIT)의 Java를 Kotlin으로 옮김. 저장소 `LICENSE`의 원본 저작권 줄 유지, `DeviceNames.kt` 머리에 출처 적음.
+
+| 항목 | 내용 | 테스트 |
+|---|---|---|
+| S1 | 기기 없음 복구가 다른 기기(활성·스마트폰·아무거나)를 고르던 부분 삭제. 앱 기기만, 안 되면 "재생할 기기를 찾지 못했어요" | `SpotifyPlaybackTest.connectS1NoFallbackToAnotherDevice` |
+| S2 | 다른 기기(TV·PC)로 보낸 명령이 404면 복구하지 않고 "〈이름〉에 연결할 수 없어요" + 상태 다시 읽음. 앱이 스스로 보내는 반복 설정·양보 일시정지는 조용히 | `connectS2VanishedRemoteIsSaidNotMoved` |
+| C2 | `not_ready` → 3.5초 뒤 다시 연결(30초에 3번), 인증 오류 → 토큰 새로 받고 2.2초 뒤 다시(2번), 네트워크 바뀌면 다시 연결, `ready`가 실패 표시 지움. 자가 진단에 횟수 | `WebPlaybackTest.connectC2ReconnectCounts`, `connectC2PageConnectsAgain` |
+| C3 | 목록에 없는 앱 기기 → 새 페이지(“플레이어를 시작하는 중이에요”) → 새 id로 재생 → 또 404면 전송(play=false) 뒤 350ms 후 다시. 8초 안에 등록 안 된 페이지도 새로 만들고, 그때 기기 없이 보내지 않음. 자가 진단에 다시 만든 횟수·마지막 복구 경로 | `connectC3StaleDeviceIsMadeAgain` |
+| C4 | 재생 요청 순서: 404 → 250ms 뒤 한 번 더 → 곡 목록 → 복구. 다른 거절 → 곡 목록 → 누른 곡 하나. 성공 250ms 뒤 반복 설정 다시 | `connectC4PlayRetryOrder` |
+| N1 | 페이지가 빈 상태를 주면, 또는 앱 기기에 ⏯·⏭·⏮·탐색을 보냈는데 1.5초 안에 상태가 안 오면 `/me/player` 한 번 | `connectN1PlaybackTakenAwayIsNoticed` |
+| N2 | 다른 기기 재생 중인데 앱 기기가 재생 상태를 보내면 `/me/player` 한 번(4초 제한 안에서) | `connectN2PlaybackHandedHereIsNoticed` |
+| N3 | 전송 뒤 1.5·4·8초 확인, 고른 기기를 말할 때까지 다른 기기 답은 무시, 8초에도 아니면 실제 상태 + "〈이름〉(으)로 옮기지 못했어요". 전송 실패도 같은 문구, 복구 안 돎 | `connectN3TransferIsConfirmed` |
+| C5 | 앱 기기 재생 중 + 화면에 있을 때 90초마다 `/me/player` 한 번(85초 안에 물었으면 건너뜀). 다른 기기 간격은 그대로(사용자 결정) | `connectC5SafetyCheckWhileTheInAppDevicePlays` |
+| C1 | `KeepAliveWebView`: 앱 기기 재생 중이거나 재생 요청 뒤 15초 동안 창이 숨어도 "보임"으로, `onPause` 무시. 재생 요청 때 타이머 다시 켬 | `WebPlaybackTest.connectC1PageKeptAwakeWhilePlaying` |
+| C7 | 같은 곡 재생 중 답의 위치가 화면 시계와 1.2초 안이면 시계 유지(확인 때마다 진행 바·가사가 튀던 것) | `connectC7PositionKeepsItsClock` |
+| C6 | `spotify/DeviceNames.kt`(Prism 규칙 181개 그대로): 출력 목록·재생 중 줄·앱 기기 이름을 정식 이름으로("SM-F956N" → "Galaxy Z Fold6"/"갤럭시 Z 폴드6"). Siren 기기 이름은 안 바꿈 | `DeviceNamesTest` 2개 |
+| N4 | `is_restricted` 기기는 흐리게, 누르면 "이 기기는 여기서 조작할 수 없어요". 목록이 열려 있으면 5초 뒤 한 번 더 받아 줄만 바꿈(`MenuHost.update`, 다시 열리지 않음) | `OutputsTest.connectN4RestrictedDeviceIsNotTransferredTo` |
+
+새 문구 4개 ×3(영·한·일): `play_remote_gone`(S2), `play_starting`(C3), `play_transfer_failed`(N3), `output_restricted`(N4).
+
+로컬(70854d3e 위로 올린 뒤): 단위 503개(건너뜀 13, 실패 0), 동작 검사 통과. 바꾼 기존 테스트 기대값 없음.
+
+계획과 다른 점·판단:
+- C3: 앱이 꺼져 창이 없으면(활동이 기기를 띄운 적 없음) 페이지를 새로 만들 수 없어 복구는 "기기 없음"으로 끝남(Prism은 창 없이 앱 컨텍스트로 만듦. Next의 `start`는 활동이 필요).
+- C4: Prism처럼 404의 대체는 곡 목록까지만, "누른 곡 하나"는 404가 아닌 거절에만.
+- 앱 기기를 못 쓰는 폰(스트리밍 권한 없음)이나 앱 기기가 영구 실패(계정·초기화 오류)일 때는 지금처럼 기기 없이 보냄(Spotify 답으로 "Premium 필요" 같은 이유를 보이려고; 기존 테스트 `aPlayThatGoesNowhereSaysWhy`). 이 경우 Spotify의 활성 기기에서 소리가 날 수 있음.
+- N1(a) 페이지의 빈 상태가 실제로 오는지는 공식 문서에 없어 실기기 확인 항목. 안 와도 (b)와 C5가 받침.
+- `AppSession`은 건드리지 않음.
+
+[실기기] 확인(확인 전, 폴드 울트라 + PC 또는 태블릿): `docs/CONNECT_PLAN.md` 6절 8개 그대로.
+
+### 0.0.12: 0.0.11(b55, 전달 안 함) + Spotify Connect 고치기 (12-07)
+
+b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고치기(`claude/project-thread-5mh3zy` @ 1a34d8c3, 70854d3e 위)를 빨리 감기로 합쳐 이 빌드를 테스트용으로 냄. 사용자: Connect가 들어간 빌드를 시험한 뒤 1.0.0으로. 로컬 505개, 실패는 또 G9 하나(와이드 폴드). G9는 ⏭ 뒤 128 ms 안에 요청이 나갔는지 보는데, 기기를 바꿔 가며 가끔만 실패(P6 브랜치에서도 봄) → 불안정 테스트로 봄. 원인 확인은 다음에.
+
+### 0.0.13: 0.0.9~0.0.12 기기 피드백 고치기 (12-07, Opus 스레드 "Fix 0.0.12 feedback for 0.0.13", 브랜치 `claude/project-thread-jvzv6r`, 7higg8 @ 15196bfd 위)
+
+원인과 계획은 Fable 분석 `/mnt/project-files/next-009-feedback/0.0.9-0.0.12-feedback-analysis.md`(12-07 09시대 KST). 항목 하나에 커밋 하나, 각각 화면 결과를 보는 회귀 테스트.
+
+| 항목 | 고친 것 | 테스트 |
+|---|---|---|
+| A 전체 가사 번역 단어 따라가기 | 앱이 번역을 넣는 줄은 라이브러리의 phonetic 줄. 그 줄 캔버스에도 같은 그리기(`drawCaption`: 불리는 동안 흐린 바탕 + 불린 만큼 밝게, 밖에서는 그대로) | `LyricsShotTest.pageAndPreview`: 가사 화면 그림에서 번역 줄 앞은 밝고 끝은 흐림(옛 함수 테스트는 계산만 봐서 놓쳤음) |
+| 7 싱크만 직접 연결하면 번역 사라짐 | `LyricsLink.shown`: 싱크만 고르고 번역은 자동이면, 고른 싱크 가사에 자동 번역 채우기(설정의 출처 순서 + 기계 번역)를 한 번 돌려 고른 것과 같이 보관. 번역을 직접 골랐으면 그대로. `LyricsStore.pinnedTrack`으로 읽음 | `LyricsLinkTest.syncedLyricsPickedByHandKeepTheAutomaticTranslation`(0.20.0 테스트 옮김) |
+| 3 스플릿 가사 크기 = 커버 값 | `LyricsPrefs.mainSizes`: 폴드 스플릿에서는 커버 화면 크기, 전체 화면에 다 펼쳐진 뒤에만 메인 크기(펼치는 동안 가사는 가만히) | `BehaviourTest` L12: 18sp/40sp로 두고 스플릿과 전체에서 지금 줄 글자 높이를 그림으로 잼 |
+| 4 "최근·많이 들은 곡" 카드 크기 | `TrackGrid.grid`: 넓은 창에서 카드 폭 = 5:5 반쪽에서의 폭, 들어가는 만큼, 남는 폭은 사이로(최근 재생 타일과 같은 규칙). 반쪽 카드가 480dp보다 넓은 태블릿은 그대로 | `TrackColumnsTest`: 823dp 창의 전체 쪽과 반쪽에서 카드 폭이 같음, 폰은 쪽 폭 |
+| C 무한 재생 때 다음 곡 한 박자 늦음 | 앱 안 플레이어 페이지가 `track_window.next_tracks`도 보냄 → `SdkState.next` → `UpNext.fromPlayer`가 요청 없이 이어서 재생 맨 앞에(목록이 비었거나 첫 곡이 다를 때). 미리 만들기(지금 + 다음 2곡)가 그대로 따라옴. 다른 기기 재생·공용 플레이리스트는 그대로 | `UpNextTest.thePlayersOwnNextSongsWithoutAskingSpotify`(429 중에도 요청 0번, prebuild에 두 곡) |
+| 1 흰 커버에서 미리보기 안 보임 | 사용자 선택(12-07 09:14): 밝은 커버는 어두운 글자. `PreviewInk`: 커버 아래 30 %(미리보기 자리)의 8×3 칸 평균 밝기에서 흰 글자 대비가 4.5:1 미만이면 `Art.footLight`. 그때 미리보기 원문·번역·쉼표 점이 어두운 색, 보통 그리기, 그림자 없음. 커버와 같이 정해져 같이 바뀜 | `LyricsShotTest` 흰 바탕 미리보기 그림: 원문·번역 앞이 어둡게, 번역 끝은 옅게 |
+| B/D/D+ 홈 빈 카드, 목록 "불러오지 못했어요" | 당겨서 새로고침·좋아요·플레이리스트 변경이 받아 둔 답을 디스크에서 지우지 않음(다시 묻기 표시만, 못 받으면 `lastKept`로 돌아감; 로그아웃만 `erase`). 줄은 429 대기 끝날 때마다 화면에 있는 동안 계속 다시 물음(4번 제한 없앰). 홈 위에 "n분 기다리라고 했어요" 한 줄 + 웹 플레이어 로그인 안 돼 있으면 그 버튼. 보관함 목록·최근 저장·리캡·상세: 한 모양 `LoadFailed`(이유 + 다시 시도, 대기 중엔 스스로) | `BrowseDataTest.aDroppedAnswerIsStillThereWhileSpotifyAsksToWait`, `BrowseShotTest` 목록 실패 → 다시 시도 버튼 → 목록 |
+| B/D 원인 추정(Pregen) | 좋아요 목록을 하루 보관, 첫 쪽의 개수·맨 위 곡이 같으면 나머지 안 읽음, 쪽 사이 1.5초, 대기 중이면 시작 안 함·도중이면 멈춤(멈춘 목록으로 좋아요 해제를 판단하지 않음) | `PregenTest.theLikedListIsNotReadWholeEveryRun` |
+
+분석과 다른 점·판단:
+- 1번 밝기 판단은 분석의 "가장 밝은 칸" 대신 아래 30 %의 평균. 밝은 점 하나 있는 어두운 커버에서 어두운 글자가 어두운 바탕에 놓이는 걸 피하려고.
+- B/D: 기존 테스트 `aDropOutlivesARestart`(새로고침 뒤 `saved`는 null)는 그대로 통과. 떨어진 답은 `saved`에는 안 나오고 실패 때만 `lastKept`로 씀.
+- 5(굿락 원핸드 리모컨): 코드 안 바꿈. 0.0.12의 C1(페이지 깨워 두기)로 될 수 있어 사용자 재확인 대기. 안 되면 `adb shell cmd media_session dispatch pause`로 재현, 후보는 매니페스트의 MediaButtonReceiver / MediaBrowserService 액션.
+- 2, 6은 0.0.11에 들어감(기기 확인만).
+
+[실기기] 확인할 것: 흰 커버 미리보기(어두운 글자), 전체 가사 번역 따라가기, 폴드 스플릿 가사 크기(설정 > 가사 > 커버 크기), 홈 카드 크기(스플릿 ↔ 전체), 무한 재생 다음 곡 바로 바뀜, 싱크만 직접 연결 뒤 번역 유지, 429 때 홈 안내 줄·목록 다시 시도, 굿락 리모컨.

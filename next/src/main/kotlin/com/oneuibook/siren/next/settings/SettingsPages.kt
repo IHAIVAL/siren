@@ -69,6 +69,7 @@ import com.oneuibook.siren.next.browse.Press
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.spotify.SpotifyAuth
+import com.oneuibook.siren.next.spotify.SpotifyOpen
 import java.io.File
 
 /**
@@ -83,7 +84,8 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val title = stringResource(when (page) {
         "account" -> R.string.set_spotify_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; else -> R.string.tab_settings
+        "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -95,6 +97,8 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "navbar" -> NavBar(m)
                     "content" -> Content(m)
                     "playback" -> Playback(m)
+                    "sound" -> SoundSettings(m)
+                    "sound_dsp" -> SoundDspSettings(m)
                     "storage" -> Storage(m, a)
                     "lyrics" -> LyricsSettings(m, a)
                     "scrobble" -> ScrobbleSettings(m)
@@ -103,6 +107,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "guide" -> SetupGuidePage(m, a)
                     "tour" -> TourPage(m)
                     "feedback" -> FeedbackPage()
+                    "pregen_gaps" -> PregenGapsPage()
                     else -> Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -126,6 +131,8 @@ private fun Main(m: BrowseModel) {
         GroupRow(stringResource(R.string.nav_bar), BIcon.SIDEBAR, onClick = { go("navbar") })
         GroupRow(stringResource(R.string.set_content), BIcon.CONTENT, onClick = { go("content") })
         GroupRow(stringResource(R.string.set_playback), BIcon.WAVE, onClick = { go("playback") })
+        // (old SettingsMain, PORT_PLAN P2: the sound page, old BitPerfectAssistPage)
+        GroupRow(stringResource(R.string.sound_title), BIcon.HEADPHONES, onClick = { go("sound") })
         GroupRow(stringResource(R.string.set_lyrics), BIcon.LYRICS, onClick = { go("lyrics") })
         GroupRow(stringResource(R.string.set_storage), BIcon.STORAGE, onClick = { go("storage") })
     }
@@ -171,6 +178,8 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
         }
     }
     if (signed && profile?.product?.let { it != "premium" && it.isNotEmpty() } == true) Caption(stringResource(R.string.free_note))
+    // (old AccountPage, user 2026-12-02: the app's likes and playlist songs go to Spotify, gathered and sent together)
+    m.sync?.let { sync -> SyncGroup(m, sync) }
     if (auth != null) {
         var editing by remember { mutableStateOf(false) }
         var id by remember { mutableStateOf(auth.clientId) }
@@ -193,6 +202,37 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
         }
         Caption(stringResource(R.string.setup_steps, SpotifyAuth.REDIRECT, ctx.packageName))
     }
+    WebPlayerGroup(m)
+}
+
+/**
+ * The web-player fallback (old AccountPage, PORT_PLAN P6): the switch, and signing the web player in (the library and own
+ * playlists are read there too) or out. 0.20.0's "Spotify 앱 따라가기" row is not ported (user 12-06, Q1 "넣지 않음").
+ */
+@Composable
+private fun WebPlayerGroup(m: BrowseModel) {
+    val ctx = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    var on by remember { mutableStateOf(m.prefs.getBoolean(SpotifyOpen.PREF, true)) }
+    Group(null) {
+        Toggle(BIcon.GLOBE, stringResource(R.string.open_fallback), on) { on = it; m.prefs.edit().putBoolean(SpotifyOpen.PREF, it).apply() }
+        WebSignInRow(ctx, tick) { tick++ }
+    }
+    Caption(stringResource(R.string.open_fallback_note))
+}
+
+/** "웹 플레이어 로그인": signs in when signed out, asks before signing out (old AccountPage). */
+@Composable
+internal fun WebSignInRow(ctx: android.content.Context, tick: Int, changed: () -> Unit) {
+    val webIn = tick >= 0 && SpotifyOpen.signedIn()
+    GroupRow(stringResource(R.string.open_signin), BIcon.PROFILE, stringResource(if (webIn) R.string.open_signed_in else R.string.open_signed_out), {
+        val act = ctx as? Activity ?: return@GroupRow
+        if (SpotifyOpen.signedIn()) {
+            AlertDialog.Builder(act).setMessage(R.string.open_signout_confirm)
+                .setPositiveButton(R.string.logout) { _, _ -> SpotifyOpen.signOut(); changed() }
+                .setNegativeButton(R.string.cancel, null).show()
+        } else SpotifyOpen.signIn(act) { changed() }
+    })
 }
 
 private fun mask(id: String) = if (id.length <= 8) id else id.take(4) + "…" + id.takeLast(4)
@@ -414,6 +454,8 @@ private fun Playback(m: BrowseModel) {
     }
     // (old PlaybackPage's listening group, F1 user 12-01: unplugged headphones, calls and prompts)
     Group(stringResource(R.string.grp_listening)) {
+        // (old listeningRows order: crossfade, gapless, the pause fade, ReplayGain, then unplug and calls; PORT_PLAN P2)
+        ListeningSoundRows(m)
         val P = com.oneuibook.siren.next.local.LocalPlayback
         var unplug by remember { mutableStateOf(m.prefs.getBoolean(P.PREF_UNPLUG, true)) }
         Toggle(BIcon.HEADPHONES, stringResource(R.string.pause_on_unplug), unplug) { unplug = it; m.prefs.edit().putBoolean(P.PREF_UNPLUG, it).apply() }
@@ -421,13 +463,12 @@ private fun Playback(m: BrowseModel) {
         Toggle(BIcon.PLAY, stringResource(R.string.resume_after_focus), resume) { resume = it; m.prefs.edit().putBoolean(P.PREF_RESUME, it).apply() }
     }
     Caption(stringResource(R.string.listening_note))
+    Caption(stringResource(R.string.crossfade_note))
+    Caption(stringResource(R.string.rg_note))
     // (old PlaybackPage's player-screen group: the full length switch, the phone's equalizer when there is one)
     Group(stringResource(R.string.set_player_screen)) {
         var total by remember { mutableStateOf(Looks.showTotal) }
         Toggle(BIcon.CLOCK, stringResource(R.string.show_total), total) { total = it; Looks.set(m.prefs, Looks.SHOW_TOTAL, it) }
-        // (old Sound page's switch, user 12-02 "심심하니 무지개 옵션으로"; here until Next has that page, PORT_PLAN P2)
-        var rainbow by remember { mutableStateOf(Looks.rainbow) }
-        Toggle(BIcon.WAVE, stringResource(R.string.badge_rainbow), rainbow) { rainbow = it; Looks.set(m.prefs, Looks.RAINBOW, it) }
         if (act != null && SystemEq.available(ctx))
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
     }
@@ -453,6 +494,8 @@ private fun Storage(m: BrowseModel, a: BrowseActions) {
             Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
         })
     }
+    // (old storage page: the liked songs made ready ahead, P5)
+    PregenGroup(m)
     BackupGroup(m, a)
 }
 
@@ -490,4 +533,43 @@ private fun About(m: BrowseModel) {
 fun offer(a: Activity, r: Updater.Release) {
     AlertDialog.Builder(a).setTitle(a.getString(R.string.upd_available, r.version)).setMessage(r.notes.take(4000))
         .setPositiveButton(R.string.upd_now) { _, _ -> Updater.install(a, r) }.setNegativeButton(R.string.upd_later, null).show()
+}
+
+/** "Spotify로 보내기" (old Settings sync group, PORT_PLAN 3.3): the switch, "지금 보내기" with how many wait, the note. */
+@Composable
+private fun SyncGroup(m: BrowseModel, sync: com.oneuibook.siren.next.spotify.SpotifySync) {
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(sync.enabled()) }
+    var tick by remember { mutableIntStateOf(0) }
+    Group(stringResource(R.string.sync_group)) {
+        Toggle(BIcon.HEART, stringResource(R.string.sync_toggle), on) {
+            on = it
+            m.prefs.edit().putBoolean(com.oneuibook.siren.next.spotify.SpotifySync.PREF, it).apply()
+            if (it) sync.backfillAsync(); tick++
+        }
+        if (on) {
+            val waiting = remember(tick) { sync.pending() }
+            GroupSeparator()
+            GroupRow(stringResource(R.string.sync_now), BIcon.LINK,
+                if (waiting > 0) stringResource(R.string.sync_waiting, waiting) else stringResource(R.string.sync_nothing), {
+                    sync.flushAsync { r ->
+                        val msg = when (r.error) {
+                            "login" -> ctx.getString(R.string.login_needed)
+                            "429" -> {
+                                // (how long Spotify's own Retry-After still holds: minutes, or hours past an hour)
+                                val min = maxOf(1L, (m.spotify.browseWaitMs() + 59_999) / 60_000)
+                                ctx.getString(R.string.sync_wait, if (min < 60) ctx.getString(R.string.sync_wait_min, min.toInt())
+                                    else ctx.getString(R.string.sync_wait_hours, Math.round(min / 60.0).toInt()))
+                            }
+                            "scope" -> ctx.getString(R.string.pl_relogin_scope)
+                            "busy" -> ctx.getString(R.string.sync_busy)
+                            else -> ctx.getString(R.string.sync_sent, r.sent, r.left)
+                        }
+                        Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+                        tick++
+                    }
+                })
+        }
+    }
+    Caption(stringResource(R.string.sync_note, com.oneuibook.siren.next.spotify.SpotifySync.THRESHOLD))
 }

@@ -8,6 +8,8 @@
     <!-- as the old app: the in-app player's page plays sound (WebView media) and keeps the CPU up while it does -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- the sound page reads the Bluetooth codec in use (PORT_PLAN P2 2.8); asked only from that page -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- On-device music (local/): the device's song files, read through MediaStore -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -48,6 +50,14 @@
             android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
             tools:node="remove" />
 
+        <!-- The lyrics card picture handed to the app it is shared with (old ShareProvider): not exported, read grant only,
+             plain names in cache/share only. -->
+        <provider
+            android:name=".ShareProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -75,5 +85,11 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- P5 (old PregenJob): liked songs' lyrics and mirrors made ahead, on Wi-Fi, battery not low (Settings > Storage) -->
+        <service
+            android:name=".pregen.PregenJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

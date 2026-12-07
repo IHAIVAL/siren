@@ -59,11 +59,16 @@ class SleepTimer(
         toast(c, c.getString(R.string.sleep_set, minutes))
     }
 
+    /** "End of this song" was set: the on-device player forgets a next song it prepared (gapless). */
+    var onHoldNext: () -> Unit = {}
+
     fun stopAtEndOfSong(c: Context) {
         cancelQuietly()
         endOfSong = true
         songId = store.value.track?.id
         main.postDelayed(songWatch, 1000L)
+        // (a song already handed to the player to follow gaplessly would start: dropped)
+        onHoldNext()
         toast(c, c.getString(R.string.sleep_set_end))
     }
 

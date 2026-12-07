@@ -33,6 +33,16 @@ object LyricsTrail {
         synchronized(kept) { kept.getOrPut(key) { ArrayList() } += s }
     }
 
+    /** [source]'s last answer becomes the one the song shows (the best of several that covered too little, [Fill.run]). */
+    fun mark(key: String?, source: String) {
+        if (key == null) return
+        synchronized(kept) {
+            val l = kept[key] ?: return
+            val i = l.indexOfLast { it.source == source && it.what == What.OTHER }
+            if (i >= 0) l[i] = l[i].copy(what = What.USED)
+        }
+    }
+
     fun of(key: String): List<Step>? = synchronized(kept) { kept[key]?.toList() }
 
     /** A synced provider's answer in a word: word sync, line sync, or plain lyrics. */

@@ -1,0 +1,193 @@
+package com.oneuibook.siren.next.playlist
+
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
+import com.oneuibook.siren.next.state.ContextKind
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.RepeatMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Random
+
+/** A shared playlist playing its songs one at a time on their own sources (PORT_PLAN 3.2, old UnifiedPlaylist queue). */
+class MixedQueueTest {
+    private val s1 = Entry(UnifiedPlaylists.SRC_SPOTIFY, "sp1", "spotify:track:sp1", "One", "A", isrc = "X1", durationMs = 200_000)
+    private val l2 = Entry(UnifiedPlaylists.SRC_LOCAL, "22", "content://media/22", "Two", "B")
+    private val s3 = Entry(UnifiedPlaylists.SRC_SPOTIFY, "sp3", "spotify:track:sp3", "Three", "C", durationMs = 180_000)
+    private val pl = UnifiedPlaylists.Playlist("p1", "Mix", tracks = listOf(s1, l2, s3))
+
+    private inner class Fake : MixedQueue.Backend {
+        val log = ArrayList<String>()
+        val said = ArrayList<Int>()
+        var gone = setOf<String>()
+        var signedIn = true
+        var localSame: Entry? = null
+        var spotifySame: Entry? = null
+        var pos = 0L
+        var rep = RepeatMode.OFF
+        var stops = 0
+        var changes = 0
+        /** What the router does on any play: turns the queue off (ignored while it hands a song over). */
+        var router: (() -> Unit)? = null
+        override fun localPlayable(e: Entry) = e.id !in gone
+        override fun playLocal(e: Entry, sourceUri: String, title: String) { router?.invoke(); log += "local:${e.id}@$sourceUri/$title" }
+        override fun playSpotify(uri: String) { router?.invoke(); log += uri }
+        override fun loggedIn() = signedIn
+        override fun findLocal(e: Entry) = localSame
+        override fun findOnSpotify(e: Entry, done: (Entry?) -> Unit) = done(spotifySame)
+        override fun say(res: Int) { said += res }
+        override fun position() = pos
+        override fun seek(ms: Long) { log += "seek:$ms" }
+        override fun repeat() = rep
+        override fun stopped() { stops++ }
+        override fun changed() { changes++ }
+    }
+
+    private var now = 10_000L
+    private val b = Fake()
+    private val q = MixedQueue(b, { now }, { Random(7) })
+    private val runNow: (() -> Unit) -> Unit = { it() }
+
+    @Test fun eachSongGoesToItsOwnSourceInOrder() {
+        q.play(pl, 0, false)
+        assertTrue(q.isActive)
+        assertEquals("upl:p1", q.sourceUri)
+        q.next(); q.next()
+        assertEquals(listOf("spotify:track:sp1", "local:22@upl:p1/Mix", "spotify:track:sp3"), b.log)
+        q.next()   // (⏭ at the end goes round, as old next did)
+        assertEquals("spotify:track:sp1", b.log.last())
+    }
+
+    @Test fun prevPastThreeSecondsGoesBackToTheStart() {
+        q.play(pl, 1, false)
+        b.pos = 5_000
+        q.prev()
+        assertEquals("seek:0", b.log.last())
+        b.pos = 1_000
+        q.prev()
+        assertEquals("spotify:track:sp1", b.log.last())
+    }
+
+    @Test fun theEndOfTheListStopsWithRepeatOffAndGoesRoundWithRepeatAll() {
+        q.play(pl, 2, false)
+        assertTrue(q.onEnded())
+        assertEquals(1, b.stops)
+        b.rep = RepeatMode.ALL
+        q.onEnded()
+        assertEquals(0, q.index)
+        b.rep = RepeatMode.ONE
+        val n = b.log.size
+        q.onEnded()
+        assertEquals("repeat one plays the same song again", 0, q.index)
+        assertEquals(n + 1, b.log.size)
+    }
+
+    @Test fun anotherPlayTurnsItOffButHandingASongOverDoesNot() {
+        b.router = { q.clearActive() }
+        q.play(pl, 0, false)
+        assertTrue("the queue's own play does not turn it off", q.isActive)
+        q.next()
+        assertTrue(q.isActive)
+        q.clearActive()
+        assertFalse(q.isActive)
+        assertFalse(q.onEnded())
+    }
+
+    @Test fun aSpotifySongEndsWhenPausedAtTheEndAfterPlaying() {
+        val later = ArrayList<() -> Unit>()
+        q.play(pl, 0, false)
+        q.onSpotifyState("sp1", true, 0, 200_000) { later += it }
+        now += 1_000
+        q.onSpotifyState("sp1", true, 0, 200_000) { later += it }
+        assertTrue("nothing read in the first 1.5 s, nor before it was seen playing", later.isEmpty())
+        now += 1_000
+        q.onSpotifyState("sp1", false, 60_000, 200_000) { later += it }
+        q.onSpotifyState("sp1", true, 120_000, 200_000) { later += it }
+        assertTrue("a pause in the middle is a pause", later.isEmpty())
+        q.onSpotifyState("sp1", true, 199_000, 200_000) { later += it }
+        assertEquals(1, later.size)
+        later.single()()
+        assertEquals("local:22@upl:p1/Mix", b.log.last())
+    }
+
+    @Test fun aSpotifySongEndsWhenItStartsOverOrSpotifyMovesOn() {
+        q.play(pl, 0, false)
+        now += 2_000
+        q.onSpotifyState("sp1", false, 10_000, 200_000, runNow)
+        q.onSpotifyState("sp1", false, 198_000, 200_000, runNow)
+        q.onSpotifyState("sp1", false, 300, 200_000, runNow)
+        assertEquals("started over by itself = the end", 1, q.index)
+
+        q.play(pl, 2, false)
+        now += 2_000
+        q.onSpotifyState("sp3", false, 10_000, 180_000, runNow)
+        q.onSpotifyState("other", false, 1_000, 150_000, runNow)
+        assertEquals("Spotify's autoplay moved on = the end (repeat off stops)", 1, b.stops)
+    }
+
+    @Test fun withRepeatOneSpotifysOwnLoopIsLeftAlone() {
+        b.rep = RepeatMode.ONE
+        q.play(pl, 0, false)
+        now += 2_000
+        val n = b.log.size
+        q.onSpotifyState("sp1", false, 10_000, 200_000, runNow)
+        q.onSpotifyState("sp1", false, 198_000, 200_000, runNow)
+        q.onSpotifyState("sp1", false, 300, 200_000, runNow)
+        q.onSpotifyState("sp1", true, 0, 200_000, runNow)
+        assertEquals(n, b.log.size)
+    }
+
+    @Test fun aFileGoneIsPlayedFromSpotifyAndSignedOutFromThePhone() {
+        b.gone = setOf("22")
+        b.spotifySame = s3.copy(id = "sp2", uri = "spotify:track:sp2")
+        q.play(pl, 1, false)
+        assertEquals("spotify:track:sp2", b.log.last())
+        assertEquals(R.string.upl_fallback_spotify, b.said.last())
+        assertTrue("the player is on the stand-in", q.playing(b.spotifySame!!.trackId()))
+
+        b.spotifySame = null
+        q.jumpTo(1)
+        assertEquals(R.string.upl_not_found, b.said.last())
+
+        b.signedIn = false
+        b.localSame = l2.copy(id = "99")
+        q.jumpTo(0)
+        assertEquals("local:99@upl:p1/Mix", b.log.last())
+        assertEquals(R.string.upl_fallback_local, b.said.last())
+        b.localSame = null
+        q.jumpTo(2)
+        assertEquals(R.string.login_needed, b.said.last())
+    }
+
+    @Test fun shuffleKeepsThisSongFirstAndOffGoesBackToTheListOrder() {
+        val big = pl.copy(tracks = (1..20).map { Entry(UnifiedPlaylists.SRC_SPOTIFY, "t$it", "spotify:track:t$it", "T$it", "A") })
+        q.play(big, 4, true)
+        assertEquals("t5", q.fullQueue()[0].id)
+        assertEquals(0, q.index)
+        assertEquals(big.tracks.toSet(), q.fullQueue().toSet())
+        assertTrue(q.fullQueue() != big.tracks)
+        q.next()
+        val cur = q.fullQueue()[q.index]
+        q.setShuffle(false)
+        assertEquals(big.tracks, q.fullQueue())
+        assertEquals(cur, q.fullQueue()[q.index])
+    }
+
+    @Test fun thePlayerStateShowsThePlaylistAndTheSongsAfter() {
+        q.play(pl, 0, false)
+        val s = PlayerState(track = s1.toTrack())
+        val o = q.overlay(s)
+        assertEquals(ContextKind.PLAYLIST, o.context.kind)
+        assertEquals("Mix", o.context.name)
+        assertEquals("upl:p1", o.context.uri)
+        assertEquals(3, o.context.count)
+        assertEquals(listOf(l2.trackId(), s3.trackId()), o.upNext.map { it.id })
+        assertEquals("not on the queue's song yet: unchanged", PlayerState(track = s3.toTrack()), q.overlay(PlayerState(track = s3.toTrack())))
+        q.clearActive()
+        assertEquals(s, q.overlay(s))
+        assertNull(q.overlay(PlayerState()).track)
+    }
+}

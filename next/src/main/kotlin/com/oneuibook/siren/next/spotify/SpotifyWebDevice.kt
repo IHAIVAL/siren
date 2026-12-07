@@ -38,6 +38,8 @@ object SpotifyWebDevice : InAppDevice {
         fun onReady(deviceId: String) {}
         fun onNotReady(deviceId: String) {}
         fun onState(state: SdkState) {}
+        /** The page reported no state at all (playback left this device; N1). */
+        fun onNoState() {}
         fun onError(kind: String, message: String) {}
     }
 
@@ -71,19 +73,79 @@ object SpotifyWebDevice : InAppDevice {
     override var lastError: String? = null
         private set
     var listener: Listener? = null
+    /** Whether a Spotify sign-in exists (no reconnect without one). */
+    var signedIn: () -> Boolean = { true }
+    /** Marks the access token as expired, so the page's next [tokenSource] call gets a new one (an authentication error). */
+    var expireToken: () -> Unit = {}
+    /** C2: when the page asks Spotify again after it dropped the device; the count is in the self-test report. */
+    internal val reconnect = Reconnect(android.os.SystemClock::elapsedRealtime)
+    private var netCb: android.net.ConnectivityManager.NetworkCallback? = null
+    private val netChanged = Runnable { onNetworkChanged() }
     /** Starts the device in the current window (the activity sets it; it may refuse, e.g. without scope "streaming"). */
     var starter: (() -> Unit)? = null
 
+    /** Whether a Spotify song plays on this device now (C1; the app sets it from the player's state). */
+    var playingHere: () -> Boolean = { false }
+    @Volatile private var preserveUntil = Long.MIN_VALUE / 2
+    /** C1: the page is kept awake (a song plays here, or one was asked for in the last 15 s). */
+    internal fun holds(): Boolean = playingHere() || android.os.SystemClock.elapsedRealtime() < preserveUntil
+
+    /**
+     * C1 (Prism SpotifyWeb.wakeForBackground): a play is coming; for 15 s the page is kept awake even in the background,
+     * and its timers run again if the system had paused them.
+     */
+    fun wakeForBackground() {
+        preserveUntil = android.os.SystemClock.elapsedRealtime() + 15_000L
+        web?.let { runCatching { it.onResume(); it.resumeTimers() } }
+    }
+
+    /**
+     * C1 (Prism SpotifyWebView, MIT): Android pauses a WebView whose window is hidden (screen off, app in the background),
+     * and the SDK's page slows or stops between songs. While [holds], it is told it is visible and is not paused.
+     */
+    private class KeepAliveWebView(c: Context) : WebView(c) {
+        override fun onWindowVisibilityChanged(visibility: Int) =
+            super.onWindowVisibilityChanged(if (holds()) android.view.View.VISIBLE else visibility)
+        override fun onVisibilityChanged(changedView: android.view.View, visibility: Int) =
+            super.onVisibilityChanged(changedView, if (holds()) android.view.View.VISIBLE else visibility)
+        override fun onPause() { if (!holds()) super.onPause() }
+    }
+
     override fun wake() {
         // at once on the main thread, so the play that follows knows whether a page is coming (old Player.play)
-        val r = Runnable { if (web == null || failed) starter?.invoke() }
+        val r = Runnable { if (web == null || failed) starter?.invoke(); wakeForBackground() }
         if (Looper.myLooper() == Looper.getMainLooper()) r.run() else main.post(r)
     }
 
     /** Gives the page a valid access token (called on a WebView thread). */
     var tokenSource: () -> String = { "" }
 
-    override val running: Boolean get() = web != null
+    override val running: Boolean get() = web != null || restarting
+    @Volatile private var restarting = false
+    /** Pages made again because Spotify forgot this device's id (self-test). */
+    @Volatile var restarts = 0
+        private set
+
+    /**
+     * C3 (Prism restartForStaleDevice): a new page in the current window, which registers with a new id. Without a window
+     * (no activity has started the device) nothing is done: a page cannot be made there.
+     */
+    override fun restart() {
+        if (starter == null) return
+        deviceId = null
+        restarting = true
+        val r = Runnable {
+            try {
+                failed = false
+                lastError = null
+                reconnect.ready()
+                if (web != null) stop()
+                restarts++
+                starter?.invoke()
+            } finally { restarting = false }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) r.run() else main.post(r)
+    }
     override val ready: Boolean get() = deviceId != null
 
     /** Starts the device inside [activity] (or moves the running one there). Main thread. */
@@ -97,7 +159,7 @@ object SpotifyWebDevice : InAppDevice {
         if (!sdk.isFile || System.currentTimeMillis() - sdk.lastModified() > SDK_TTL_MS) refreshSdk(sdk)
         nonce = WebPlaybackGuard.newNonce()
         val c = MutableContextWrapper(activity).also { ctx = it }
-        val w = WebView(c)
+        val w: WebView = KeepAliveWebView(c)
         w.settings.apply {
             allowFileAccess = false
             allowContentAccess = false
@@ -134,7 +196,80 @@ object SpotifyWebDevice : InAppDevice {
         w.alpha = 0f
         web = w
         attach(activity, w)
+        registerNetworkCallback(activity.applicationContext)
         w.loadDataWithBaseURL(WebPlaybackGuard.BASE_URL, html(deviceName(activity)), "text/html", "utf-8", null)
+    }
+
+    /**
+     * C2 (Prism SpotifyWeb.registerNetworkCallback): Wi-Fi ↔ mobile data drops the SDK's connection; 1.2 s after the
+     * default network settles, a page that lost its device connects again. Not under Robolectric (as Prism).
+     */
+    private fun registerNetworkCallback(c: Context) {
+        if (netCb != null || android.os.Build.FINGERPRINT == "robolectric") return
+        runCatching {
+            val cm = c.getSystemService(android.net.ConnectivityManager::class.java) ?: return
+            val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+                private fun bump() { main.removeCallbacks(netChanged); main.postDelayed(netChanged, 1200L) }
+                override fun onAvailable(network: android.net.Network) = bump()
+                override fun onLost(network: android.net.Network) = bump()
+                override fun onCapabilitiesChanged(network: android.net.Network, nc: android.net.NetworkCapabilities) = bump()
+            }
+            cm.registerDefaultNetworkCallback(cb)
+            netCb = cb
+            netCtx = c
+        }
+    }
+    private var netCtx: Context? = null
+
+    private fun unregisterNetworkCallback() {
+        val cb = netCb ?: return
+        netCb = null
+        runCatching { netCtx?.getSystemService(android.net.ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
+    }
+
+    internal fun onNetworkChanged() {
+        if (web == null || failed || !signedIn()) return
+        reconnect.network()
+        if (!ready) connect()
+    }
+
+    private fun connect() = js("window.sirenPlayer && window.sirenPlayer.connect()")
+
+    /** The page registered (Prism Bridge.onReady): an earlier failure and the retry count are cleared. */
+    internal fun ready(id: String) {
+        reconnect.ready()
+        failed = false
+        lastError = null
+        deviceId = id
+        activate()
+        listener?.onReady(id)
+    }
+
+    /** C2: Spotify dropped the device (`not_ready`): connect again 3.5 s later, at most 3 times in 30 s. */
+    internal fun notReady(id: String) {
+        if (id == deviceId) deviceId = null
+        val wait = reconnect.notReady(web != null && !failed && signedIn())
+        if (wait >= 0) main.postDelayed({ if (web != null && deviceId == null && signedIn()) connect() }, wait)
+        listener?.onNotReady(id)
+    }
+
+    /**
+     * C2: an authentication error gets a new token and connects again (twice at most) before it counts as failed; the
+     * other fatal errors fail at once (the next play starts a new page, [wake]).
+     */
+    internal fun errored(kind: String, message: String) {
+        lastError = "$kind: $message"
+        if (kind == "authentication_error") {
+            val wait = reconnect.authError(signedIn())
+            if (wait >= 0) {
+                expireToken()
+                io.execute { runCatching { tokenSource() } }
+                main.postDelayed({ if (web != null && signedIn()) connect() }, wait)
+                return
+            }
+        }
+        if (kind == "initialization_error" || kind == "account_error" || kind == "authentication_error") failed = true
+        listener?.onError(kind, message)
     }
 
     /** The activity goes away: the page keeps playing on the application context. */
@@ -145,6 +280,7 @@ object SpotifyWebDevice : InAppDevice {
     }
 
     fun stop() {
+        unregisterNetworkCallback()
         val w = web ?: return
         w.evaluateJavascript("window.sirenPlayer && window.sirenPlayer.disconnect()", null)
         (w.parent as? ViewGroup)?.removeView(w)
@@ -174,6 +310,11 @@ object SpotifyWebDevice : InAppDevice {
     override fun next() = js("window.sirenPlayer && window.sirenPlayer.nextTrack()")
     override fun previous() = js("window.sirenPlayer && window.sirenPlayer.previousTrack()")
     override fun seek(ms: Long) = js("window.sirenPlayer && window.sirenPlayer.seek(${ms.coerceAtLeast(0)})")
+    override fun fade(to: Float, ms: Int, tag: String) {
+        if (tag == "end") fadeInPending = false
+        js("window.sirenFade && window.sirenFade(${to.coerceIn(0f, 1f)}, ${ms.coerceAtLeast(1)}, '${tag.filter { it.isLetter() }}')")
+    }
+    override fun restoreVolume() = js("window.sirenRestoreVol && window.sirenRestoreVol()")
     /** The app's own level over the fades (0..1): the sleep timer's fade-out. */
     fun setLevel(k: Float) = js("window.sirenSetMul && window.sirenSetMul(${k.coerceIn(0f, 1f)})")
 
@@ -240,7 +381,9 @@ object SpotifyWebDevice : InAppDevice {
     }
 
     private fun deviceName(c: Context): String {
-        val label = runCatching { Settings.Global.getString(c.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
+        // (C6: the phone's official name, "Siren Next (Galaxy Z Fold6)", not its model code)
+        val label = DeviceNames.localDeviceName(c).ifEmpty { null }
+            ?: runCatching { Settings.Global.getString(c.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
             ?: android.os.Build.MODEL
         return WebPlaybackGuard.deviceName(label, NAME_PREFIX)
     }
@@ -254,21 +397,17 @@ object SpotifyWebDevice : InAppDevice {
 
         @JavascriptInterface fun onReady(n: String?, id: String) {
             if (!ok(n)) return
-            main.post { deviceId = id; activate(); listener?.onReady(id) }
+            main.post { ready(id) }
         }
 
         @JavascriptInterface fun onNotReady(n: String?, id: String) {
             if (!ok(n)) return
-            main.post { if (id == deviceId) deviceId = null; listener?.onNotReady(id) }
+            main.post { notReady(id) }
         }
 
         @JavascriptInterface fun onError(n: String?, kind: String, message: String) {
             if (!ok(n)) return
-            main.post {
-                lastError = "$kind: $message"
-                if (kind == "initialization_error" || kind == "account_error" || kind == "authentication_error") failed = true
-                listener?.onError(kind, message)
-            }
+            main.post { errored(kind, message) }
         }
 
         @JavascriptInterface fun onState(n: String?, json: String) {
@@ -283,6 +422,11 @@ object SpotifyWebDevice : InAppDevice {
                 if (fadeInPending && !s.paused && (s.trackId != fadeFromId || s.positionMs < 2000)) main.postDelayed({ fadeIn() }, 40)
                 listener?.onState(s)
             }
+        }
+
+        @JavascriptInterface fun onNoState(n: String?) {
+            if (!ok(n)) return
+            main.post { listener?.onNoState() }
         }
 
         @JavascriptInterface fun faded(n: String?, tag: String?, ms: Int, steps: Int) {
@@ -308,17 +452,21 @@ window.onSpotifyWebPlaybackSDKReady = function() {
   ['initialization_error','authentication_error','account_error','playback_error','autoplay_failed'].forEach(function(n) {
     player.addListener(n, function(e) { Siren.onError(__N, n, '' + ((e && e.message) || '')); });
   });
-  player.addListener('player_state_changed', function(s) {
-    if (!s) return;
-    var t = s.track_window && s.track_window.current_track, al = t && t.album;
-    Siren.onState(__N, JSON.stringify({
-      paused: !!s.paused, position: s.position || 0, duration: s.duration || (t && t.duration_ms) || 0,
-      shuffle: !!s.shuffle, repeat_mode: s.repeat_mode || 0, context_uri: (s.context && s.context.uri) || '',
-      id: (t && t.id) || '', uri: (t && t.uri) || '', name: (t && t.name) || '',
+  function song(t) {
+    var al = t && t.album;
+    return { id: (t && t.id) || '', uri: (t && t.uri) || '', name: (t && t.name) || '', duration: (t && t.duration_ms) || 0,
       album_name: (al && al.name) || '', album_uri: (al && al.uri) || '',
       images: (al && al.images) ? al.images.map(function(im){ return {url: im.url || '', width: im.width || 0}; }) : [],
-      artists: (t && t.artists) ? t.artists.map(function(a){ return {name: a.name || '', uri: a.uri || ''}; }) : []
-    }));
+      artists: (t && t.artists) ? t.artists.map(function(a){ return {name: a.name || '', uri: a.uri || ''}; }) : [] };
+  }
+  player.addListener('player_state_changed', function(s) {
+    if (!s) { Siren.onNoState(__N); return; }
+    var w = s.track_window || {}, t = w.current_track, o = song(t);
+    o.paused = !!s.paused; o.position = s.position || 0; o.duration = s.duration || o.duration;
+    o.shuffle = !!s.shuffle; o.repeat_mode = s.repeat_mode || 0; o.context_uri = (s.context && s.context.uri) || '';
+    // (0.0.12 feedback C: the songs it plays next, autoplay's too, known here without asking Spotify's queue)
+    o.next = (w.next_tracks || []).map(song);
+    Siren.onState(__N, JSON.stringify(o));
   });
   player.connect();
 };
@@ -348,4 +496,40 @@ window.sirenSoft = function(wasPlaying, ms) {
 };
 })();
 </script><script src='$SDK_URL'></script></head><body></body></html>"""
+}
+
+/**
+ * C2, Prism SpotifyWeb's reconnect counters (MIT, Bundelldebug/prism-music-android 259c566a): after `not_ready` the page
+ * connects again 3.5 s later, at most 3 times in 30 s and never twice within 3 s; after an authentication error with a
+ * new token 2.2 s later, at most twice; `ready` and a network change start the count over.
+ */
+class Reconnect(private val clock: () -> Long) {
+    var attempts = 0
+        private set
+    /** Every reconnect asked for since the app started (self-test). */
+    var total = 0
+        private set
+    private var lastMs = Long.MIN_VALUE / 2
+
+    fun ready() { attempts = 0 }
+    fun network() { attempts = 0 }
+
+    /** ms until connect() after `not_ready`, or -1 for none. [canTry]: a page, not failed, signed in. */
+    fun notReady(canTry: Boolean): Long {
+        val now = clock()
+        if (now - lastMs > 30_000L) attempts = 0
+        if (!canTry || attempts >= 3 || now - lastMs <= 3000L) return -1
+        attempts++
+        lastMs = now
+        total++
+        return 3500L
+    }
+
+    /** ms until connect() after an authentication error, or -1: it then counts as failed. */
+    fun authError(canTry: Boolean): Long {
+        if (!canTry || attempts >= 2) return -1
+        attempts++
+        total++
+        return 2200L
+    }
 }

@@ -198,17 +198,35 @@ private class Info(
         label.isEmpty() && copyrights.isEmpty() && (stats?.plays ?: 0) <= 0 && ranks.isEmpty()
 }
 
+internal object SongInfoLoad {
+    /** The song's entry in its album's track list, with the album's id, date and size put in (as /tracks gives them). */
+    fun fromAlbum(album: JSONObject?, id: String): JSONObject? {
+        val items = album?.optJSONObject("tracks")?.optJSONArray("items") ?: return null
+        for (i in 0 until items.length()) {
+            val o = items.optJSONObject(i) ?: continue
+            if (o.optString("id") != id) continue
+            return JSONObject(o.toString()).put("album", JSONObject().put("id", album.optString("id")).put("name", album.optString("name"))
+                .put("release_date", album.optString("release_date")).put("total_tracks", album.optInt("total_tracks", 0)))
+        }
+        return null
+    }
+}
+
 private suspend fun load(app: SirenApp, ctx: android.content.Context, t: Track): Info = coroutineScope {
     val s = app.browse.spotify
     fun get(p: String): JSONObject? = runCatching { s.get(p) }.getOrNull()
     val stats = async { runCatching { RecapStore.statsFor(ctx, t) }.getOrNull() }
-    val tr = if (t.id.source == Source.SPOTIFY) get("/tracks/${t.id.local}") else null
+    // (API diet A8: with the album and artist ids the player gave, the song's own entry is read from its album's list,
+    // which the info shows anyway; /tracks is asked only when an id is missing or the album's first page lacks the song)
+    val spot = t.id.source == Source.SPOTIFY
+    val knownAlbum = if (spot) t.albumId.ifEmpty { null }?.let { get("/albums/$it") } else null
+    val tr = if (!spot) null else SongInfoLoad.fromAlbum(knownAlbum, t.id.local)?.takeIf { t.artistId.isNotEmpty() } ?: get("/tracks/${t.id.local}")
     val artists = tr?.optJSONArray("artists")
-    val artistId = artists?.optJSONObject(0)?.optString("id")?.ifEmpty { null }
+    val artistId = t.artistId.ifEmpty { null } ?: artists?.optJSONObject(0)?.optString("id")?.ifEmpty { null }
     val albumId = tr?.optJSONObject("album")?.optString("id")?.ifEmpty { null }
     val artist = async { artistId?.let { get("/artists/$it") } }
     val more = async { artistId?.let { get("/artists/$it/albums?include_groups=album,single&limit=10") } }
-    val album = async { albumId?.let { get("/albums/$it") } }
+    val album = async { knownAlbum ?: albumId?.let { get("/albums/$it") } }
     // (Spotify's top lists over 4 weeks, 6 months and all time: where this song and its artist are; old fetchSpotifyRanks)
     val ranges = listOf("short_term" to R.string.np_range_short, "medium_term" to R.string.np_range_medium, "long_term" to R.string.np_range_long)
     val spotifyRanks = async {

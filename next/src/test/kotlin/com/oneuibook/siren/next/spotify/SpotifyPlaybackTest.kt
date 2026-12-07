@@ -35,12 +35,17 @@ class SpotifyPlaybackTest {
         override var running = true
         override var lastError: String? = null
         val calls = mutableListOf<String>()
-        override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) { calls += "toggle" }
+        override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) { calls += "toggle"; lastFadeMs = fadeMs }
         override fun next() { calls += "next" }
         override fun previous() { calls += "previous" }
         override fun seek(ms: Long) { calls += "seek $ms" }
         override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) { calls += "switch"; send() }
         override fun wake() { calls += "wake" }
+        var lastFadeMs = -1
+        val fades = mutableListOf<String>()
+        override fun fade(to: Float, ms: Int, tag: String) { fades += "$tag $to $ms" }
+        override fun restoreVolume() { fades += "restore" }
+        override fun restart() { calls += "restart"; ready = false; deviceId = null }
     }
 
     private class FakeSession : AppSession {
@@ -341,5 +346,308 @@ class SpotifyPlaybackTest {
         sent.clear()
         pb.onSdkState(sdk("T3", 0))
         assertTrue(sent.toString(), sent.none { it.contains("spotify:track:T1") })
+    }
+
+    // ---- the sound on the in-app player (PORT_PLAN P2, old SpotifyWeb F1)
+
+    private fun sdk(id: String, pos: Long, paused: Boolean = false) =
+        SdkState(paused, pos, 200000, false, 0, "", id, "spotify:track:$id", "S", "Al", "", listOf("A"), emptyList(), emptyList())
+
+    @Test fun pauseFadeFollowsTheSetting() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 1000))
+        pb.toggle()
+        assertEquals("off: the SDK's own toggle", 0, dev.lastFadeMs)
+        prefs.edit().putBoolean("fade_pause", true).commit()
+        pb.toggle()
+        assertEquals(280, dev.lastFadeMs)
+    }
+
+    @Test fun crossfadeFadesTheEndOutAndTheNextSongIn() {
+        prefs.edit().putInt("crossfade_s", 6).commit()
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 180_000))
+        runTimers(clock + 250)
+        assertTrue("20 s left: nothing yet ${dev.fades}", dev.fades.isEmpty())
+        pb.onSdkState(sdk("T1", 195_000))
+        runTimers(clock + 250)
+        assertEquals(1, dev.fades.size)
+        assertTrue(dev.fades[0], dev.fades[0].startsWith("end 0.0 "))
+        val ms = dev.fades[0].substringAfterLast(' ').toInt()
+        assertTrue("faded over what is left less 250 ms: $ms", ms in 4400..4800)
+        // the next song starts: it comes in over half the crossfade (3 s)
+        pb.onSdkState(sdk("T2", 300))
+        assertEquals("in 1.0 3000", dev.fades.last())
+        runTimers(clock + 1000)
+        assertEquals(2, dev.fades.size)
+    }
+
+    @Test fun seekingBackOutOfTheEndFadeOrStoppingBringsTheLevelBack() {
+        prefs.edit().putInt("crossfade_s", 6).commit()
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 196_000))
+        runTimers(clock + 250)
+        assertTrue(dev.fades.last().startsWith("end"))
+        pb.onSdkState(sdk("T1", 100_000))
+        runTimers(clock + 250)
+        assertEquals("in 1.0 300", dev.fades.last())
+        pb.onSdkState(sdk("T1", 197_000))
+        runTimers(clock + 250)
+        assertTrue(dev.fades.last().startsWith("end"))
+        // nothing after it: stopped at the end, the level back silently for the next play
+        pb.onSdkState(sdk("T1", 0, paused = true))
+        assertEquals("restore", dev.fades.last())
+        // crossfade off: never
+        prefs.edit().putInt("crossfade_s", 0).commit()
+        dev.fades.clear()
+        pb.onSdkState(sdk("T2", 198_000))
+        runTimers(clock + 1000)
+        assertTrue(dev.fades.isEmpty())
+    }
+
+    // ---- Connect (docs/CONNECT_PLAN.md): one regression test per item
+
+    private val notFound = """{"error":{"status":404,"message":"Device not found","reason":"NO_ACTIVE_DEVICE"}}"""
+    private val twoOthers = """{"devices":[{"id":"TV","name":"TV","type":"TV","is_active":true},{"id":"S25","name":"Galaxy S25","type":"Smartphone"}]}"""
+
+    /** S1: a play that found no device never goes to a device the user did not pick (Prism's pickFallbackOtherDevice). */
+    @Test fun connectS1NoFallbackToAnotherDevice() {
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        dev.failed = true
+        routes["PUT /me/player/play"] = { HttpResponse(404, notFound) }
+        routes["GET /me/player/devices"] = { HttpResponse(200, twoOthers) }
+        pb.playUris(listOf("spotify:track:A"), 0)
+        runTimers(clock + 20_000)
+        assertTrue(sent.toString(), sent.none { it.contains("device_id=TV") || it.contains("device_id=S25") || it.contains("\"TV\"") })
+        assertEquals(listOf(0), problems.map { it.code })
+    }
+
+    /** S2: ▶ while the player names a TV that is gone: said, state read again, nothing moved to this phone or elsewhere. */
+    @Test fun connectS2VanishedRemoteIsSaidNotMoved() {
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.applyApi(org.json.JSONObject(player("T1", "TV", "Living room TV", playing = false)), clock)
+        routes["PUT /me/player/play"] = { HttpResponse(404, notFound) }
+        routes["GET /me/player/devices"] = { HttpResponse(200, twoOthers) }
+        sent.clear()
+        pb.toggle()
+        assertEquals(listOf(SpotifyPlayback.REMOTE_GONE), problems.map { it.code })
+        assertEquals("Living room TV", problems[0].detail)
+        assertTrue(sent.toString(), sent.none { it.contains("PHONE") || it.contains("S25") || it.startsWith("PUT /me/player ") })
+        assertTrue("the real state is read again", sent.any { it.startsWith("GET /me/player?") })
+        assertTrue("no SDK call either", dev.calls.none { it == "toggle" })
+        // the app's own repeat fix to the gone device says nothing
+        problems.clear()
+        routes["PUT /me/player/repeat"] = { HttpResponse(404, notFound) }
+        prefs.edit().putString("repeat", "track").apply()
+        pb.applyApi(org.json.JSONObject(player("T1", "TV", "Living room TV", playing = false, repeat = "off")), clock + 10_000)
+        assertTrue(problems.toString(), problems.isEmpty())
+    }
+
+    /**
+     * C3 (Prism A1C4 "404 after VPN off"): Spotify forgot the in-app device's id. Next sent the play to the dead id once
+     * more and failed; now a new page is made, the play goes to its new id, and on another 404 a transfer (play=false)
+     * and the play again 350 ms later. Never another device.
+     */
+    @Test fun connectC3StaleDeviceIsMadeAgain() {
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        dev.ready = true; dev.deviceId = "OLD"
+        var newPlays = 0
+        routes["PUT /me/player/play?device_id=OLD"] = { HttpResponse(404, notFound) }
+        routes["PUT /me/player/play?device_id=NEW"] = { if (newPlays++ == 0) HttpResponse(404, notFound) else HttpResponse(204, "") }
+        routes["GET /me/player/devices"] = { HttpResponse(200, twoOthers) }
+        pb.playUris(listOf("spotify:track:A"), 0)
+        runTimers(clock + 300)
+        assertTrue(dev.calls.toString(), "restart" in dev.calls)
+        assertEquals(listOf(SpotifyPlayback.STARTING), problems.map { it.code })
+        dev.ready = true; dev.deviceId = "NEW"
+        runTimers(clock + 300)
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player ") && it.contains("NEW") && it.contains("\"play\":false") })
+        runTimers(clock + SpotifyPlayback.RETRY_AFTER_TRANSFER_MS)
+        assertEquals(2, sent.count { it.startsWith("PUT /me/player/play?device_id=NEW") })
+        assertEquals("restarted+transfer", pb.lastRecovery)
+        assertTrue(sent.toString(), sent.none { it.contains("TV") || it.contains("S25") })
+        assertEquals(listOf(SpotifyPlayback.STARTING), problems.map { it.code })
+
+        // a page that never registers within 8 s is made again too; the play does not go out with no device
+        sent.clear(); dev.calls.clear(); problems.clear()
+        dev.ready = false; dev.deviceId = null
+        pb.playUris(listOf("spotify:track:B"), 0)
+        runTimers(clock + SpotifyPlayback.READY_WAIT_MS + 500)
+        assertTrue(dev.calls.toString(), "restart" in dev.calls)
+        assertTrue(sent.toString(), sent.none { it.startsWith("PUT /me/player/play {") })
+        runTimers(clock + SpotifyPlayback.READY_WAIT_MS + 500)
+        assertEquals("still nothing: said", 0, problems.last().code)
+    }
+
+    /**
+     * C4 (Prism commandPlay): a 404 for the in-app device is tried again 250 ms later before any recovery (Next went
+     * straight to the device list); a refused track list falls back to the song tapped; the user's repeat is sent again
+     * 250 ms after the play (Spotify drops it on a new play).
+     */
+    @Test fun connectC4PlayRetryOrder() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        prefs.edit().putString("repeat", "context").apply()
+        var n = 0
+        routes["PUT /me/player/play"] = { if (n++ == 0) HttpResponse(404, notFound) else HttpResponse(204, "") }
+        pb.playUris(listOf("spotify:track:A", "spotify:track:B"), 1)
+        assertEquals(1, sent.count { it.startsWith("PUT /me/player/play?device_id=PHONE") })
+        runTimers(clock + 250)
+        assertEquals(2, sent.count { it.startsWith("PUT /me/player/play?device_id=PHONE") })
+        assertTrue("no device list asked: $sent", sent.none { it.startsWith("GET /me/player/devices") })
+        assertTrue(sent.none { it.startsWith("PUT /me/player/repeat") })
+        runTimers(clock + 250)
+        assertTrue(sent.toString(), sent.last().startsWith("PUT /me/player/repeat?state=context&device_id=PHONE"))
+
+        // a refused list (400): the tapped song alone
+        sent.clear(); n = 0
+        routes["PUT /me/player/play"] = { if (n++ == 0) HttpResponse(400, "{}") else HttpResponse(204, "") }
+        pb.playUris(listOf("spotify:track:A", "spotify:track:B"), 1)
+        val plays = sent.filter { it.startsWith("PUT /me/player/play") }
+        assertEquals(2, plays.size)
+        assertTrue(plays[1], plays[1].contains("[\"spotify:track:B\"]"))
+    }
+
+    /**
+     * N1: the PC's Spotify took playback from the in-app device. Next asked `/me/player` never while the in-app device was
+     * active, so the player stayed on "이 휴대폰" and ⏯ did nothing. Now (a) the page's empty state, (b) a command with no
+     * state back in 1.5 s, each ask once, and the player names the PC.
+     */
+    @Test fun connectN1PlaybackTakenAwayIsNoticed() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 10_000))
+        assertEquals(OutputDevice.THIS_PHONE, store.value.output)
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PC", "Desk PC")) }
+        sent.clear()
+        // (b) ⏯ goes to the page, nothing comes back
+        pb.toggle()
+        assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player") })
+        runTimers(clock + SpotifyPlayback.STATE_WAIT_MS)
+        assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
+        assertEquals("Desk PC", store.value.output.name)
+        // back on this phone: a command that does bring a state back asks nothing
+        pb.applyApi(org.json.JSONObject(player("T1", "PHONE", "Siren Next")), clock + 1)
+        assertTrue(pb.inAppActive)
+        sent.clear()
+        clock += 5000
+        pb.seek(20_000)
+        clock += 100
+        pb.onSdkState(sdk("T1", 20_000))
+        runTimers(clock + SpotifyPlayback.STATE_WAIT_MS)
+        assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player") })
+        // (a) the page's empty state
+        clock += 5000
+        pb.onSdkLost()
+        assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
+        assertEquals("Desk PC", store.value.output.name)
+    }
+
+    /** N2: the PC handed playback to this phone; the in-app device's playing state asks once, the player says this phone. */
+    @Test fun connectN2PlaybackHandedHereIsNoticed() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PC", "Desk PC")) }
+        pb.refresh(force = true)
+        assertEquals("Desk PC", store.value.output.name)
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren Next")) }
+        sent.clear()
+        clock += 1000
+        pb.onSdkState(sdk("T1", 6000))
+        pb.onSdkState(sdk("T1", 6100))
+        assertTrue("the 4 s limit holds: $sent", sent.none { it.startsWith("GET /me/player") })
+        runTimers(clock + SpotifyPlayback.REFRESH_MIN_MS)
+        assertEquals("asked once", 1, sent.count { it.startsWith("GET /me/player?") })
+        assertEquals(OutputDevice.THIS_PHONE, store.value.output)
+        assertTrue(pb.inAppActive)
+        // a paused state from the page while the PC plays asks nothing
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PC", "Desk PC")) }
+        clock += 10_000; pb.refresh(force = true); sent.clear()
+        clock += 10_000
+        pb.onSdkState(sdk("T1", 6000, paused = true))
+        runTimers(clock + 10_000)
+        assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player") })
+    }
+
+    /**
+     * N3: Spotify took longer than 1.5 s to move playback to the PC; its answer named the tablet still, and the name
+     * flipped back. Now answers naming another device are ignored until the PC is named (asked at 1.5, 4, 8 s); after 8 s
+     * the real state is shown and said; a refused transfer is said and recovers nothing.
+     */
+    @Test fun connectN3TransferIsConfirmed() {
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        var where = "TAB"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", where, if (where == "PC") "Desk PC" else "Tab")) }
+        pb.refresh(force = true)
+        assertEquals("Tab", store.value.output.name)
+        pb.transfer(Device("PC", "Desk PC", "Computer"))
+        assertEquals("Desk PC", store.value.output.name)
+        runTimers(clock + 1500)
+        assertEquals("not flipped back", "Desk PC", store.value.output.name)
+        where = "PC"
+        runTimers(clock + 2500)
+        assertEquals("Desk PC", store.value.output.name)
+        sent.clear()
+        runTimers(clock + 5000)
+        assertTrue("confirmed: no 8 s check: $sent", sent.none { it.startsWith("GET /me/player") })
+        assertTrue(problems.isEmpty())
+
+        // never moves: after 8 s the real device is shown and the user told
+        where = "PC"
+        pb.transfer(Device("TV", "Living room TV", "TV"))
+        runTimers(clock + 4000)
+        assertEquals("Living room TV", store.value.output.name)
+        runTimers(clock + 4000)
+        assertEquals("Desk PC", store.value.output.name)
+        assertEquals(listOf(SpotifyPlayback.TRANSFER_FAILED), problems.map { it.code })
+        assertEquals("Living room TV", problems[0].detail)
+
+        // refused at once: said, no recovery (no device list, no play)
+        problems.clear(); sent.clear()
+        routes["PUT /me/player"] = { HttpResponse(404, notFound) }
+        pb.transfer(Device("TV", "Living room TV", "TV"))
+        assertEquals(listOf(SpotifyPlayback.TRANSFER_FAILED), problems.map { it.code })
+        assertEquals("Desk PC", store.value.output.name)
+        assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player/devices") || it.startsWith("PUT /me/player/play") })
+    }
+
+    /** C5: while the in-app device plays, one `/me/player` every 90 s at most (Next asked none); paused or remote: none. */
+    @Test fun connectC5SafetyCheckWhileTheInAppDevicePlays() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 10_000))
+        assertEquals(0L, pb.pollMs())
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren Next")) }
+        clock += SpotifyPlayback.POLL_MAX_MS
+        pb.safetyCheck()
+        assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
+        clock += 60_000
+        pb.safetyCheck()
+        assertEquals("not within 85 s", 1, sent.count { it.startsWith("GET /me/player?") })
+        clock += 30_000
+        pb.safetyCheck()
+        assertEquals(2, sent.count { it.startsWith("GET /me/player?") })
+        // paused: none
+        pb.onSdkState(sdk("T1", 10_000, paused = true))
+        clock += 200_000
+        pb.safetyCheck()
+        assertEquals(2, sent.count { it.startsWith("GET /me/player?") })
+    }
+
+    /** C7: a check's position within 1.2 s of the player's clock keeps the clock (the bar and lyrics jumped every check). */
+    @Test fun connectC7PositionKeepsItsClock() {
+        var pos = 5000
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "TV", "TV").replace("\"progress_ms\":5000", "\"progress_ms\":$pos")) }
+        pb.refresh(force = true)
+        assertEquals(5000L, store.value.playback.positionAt(clock))
+        clock += 10_000
+        pos = 15_700
+        pb.refresh(force = true)
+        assertEquals("kept", 15_000L, store.value.playback.positionAt(clock))
+        clock += 10_000
+        pos = 27_000
+        pb.refresh(force = true)
+        assertEquals("a real jump is taken", 27_000L, store.value.playback.positionAt(clock))
     }
 }

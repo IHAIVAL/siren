@@ -35,6 +35,10 @@ class MainActivity : ComponentActivity() {
         handle(intent)
         com.oneuibook.siren.next.ci.Ci.handle(this, intent)
         setContent { AppShell(app) }
+        // Apple Music's page (old: started 600 ms after the window when its source is chosen or it was used before)
+        val prefs = getSharedPreferences("siren", MODE_PRIVATE)
+        if (app.browse.source == com.oneuibook.siren.next.state.Source.APPLE || com.oneuibook.siren.next.apple.AppleMusic.used(prefs))
+            window.decorView.postDelayed({ if (!isDestroyed) com.oneuibook.siren.next.apple.AppleMusic.start(this, prefs) }, 600)
         com.oneuibook.siren.next.ci.FrameStats.install(this)   // debug builds: Settings > Debug > Frame report
     }
 
@@ -59,18 +63,29 @@ class MainActivity : ComponentActivity() {
         // the lyrics' Google search needs a window for its hidden page
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(this)
         if (loggedIn) started()
+        // (old onResume / onPause: likes and playlist songs that waited an hour go to Spotify; once, the old ones)
+        if (!com.oneuibook.siren.next.ci.Ci.on) app.sync.onAppEvent()
+    }
+
+    override fun onPause() {
+        com.oneuibook.siren.next.apple.AppleMusic.persist()   // (the Apple sign-in's cookies on disk before the app can be closed)
+        super.onPause()
     }
 
     override fun onStop() {
         app.main.removeCallbacks(poll)
+        if (!com.oneuibook.siren.next.ci.Ci.on) app.sync.onAppEvent()
         super.onStop()
     }
 
-    /** While the app is on screen and a song plays elsewhere, `/me/player` now and then ([SpotifyPlayback.pollMs]). */
+    /**
+     * While the app is on screen and a song plays elsewhere, `/me/player` now and then ([SpotifyPlayback.pollMs]); while
+     * the in-app device plays, once every 90 s ([SpotifyPlayback.safetyCheck], C5).
+     */
     private val poll: Runnable = object : Runnable {
         override fun run() {
             val ms = app.spotify.pollMs()
-            if (ms > 0) app.spotify.refresh()
+            if (ms > 0) app.spotify.refresh() else app.spotify.safetyCheck()
             app.main.postDelayed(this, if (ms > 0) ms else SpotifyPlayback.POLL_MAX_MS)
         }
     }
@@ -80,6 +95,9 @@ class MainActivity : ComponentActivity() {
         SpotifyWebDevice.detach(this)
         if (SpotifyWebDevice.starter == (::startDevice)) SpotifyWebDevice.starter = null
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(null)
+        // (Apple's page keeps playing on the application context; closed with the app when it isn't playing)
+        val am = com.oneuibook.siren.next.apple.AppleMusic
+        if (isFinishing && !(app.store.value.playback.playing && app.play.appleOwns)) am.stop() else am.detach(this)
         super.onDestroy()
     }
 

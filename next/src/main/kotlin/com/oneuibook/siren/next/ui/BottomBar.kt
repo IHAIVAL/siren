@@ -415,7 +415,7 @@ fun BottomBar(
                     if (avail > 20f) {
                         text(measurer, t.title, tx, mini.cy - (if (tab) 3f else 2.5f), avail, (if (tab) 14.5f else 14f), fg.copy(alpha = miniShow), FontWeight.SemiBold)
                         text(measurer, t.artist, tx, mini.cy + 13.5f, avail - timeW, (if (tab) 12.5f else 12f), fg2.copy(alpha = miniShow))
-                        if (timed) text(measurer, "-" + clock(dur - pos), playCx - 20f - 6f, mini.cy + 13.5f, timeW, if (tab) 13f else 12.5f, fg2.copy(alpha = miniShow), end = true)
+                        if (timed) text(measurer, com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::clock), playCx - 20f - 6f, mini.cy + 13.5f, timeW, if (tab) 13f else 12.5f, fg2.copy(alpha = miniShow), end = true)
                     }
                 }
                 drawRoundRect(Color(MINI_RIM), Offset(o.x + 0.5f * dp, o.y + 0.5f * dp), Size(sz.width - dp, sz.height - dp), CornerRadius(mr), style = Stroke(dp), alpha = miniShow)

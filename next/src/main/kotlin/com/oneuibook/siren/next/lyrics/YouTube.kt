@@ -19,8 +19,8 @@ class YouTube(private val http: LyricsHttp) {
         runCatching { http.get(url, mapOf("Accept-Language" to "ko-KR,ko;q=0.9", "User-Agent" to "SirenNext"), 7000) }.getOrNull()
 
     fun videos(q: LyricsQuery): List<Video> {
-        val body = get("$BASE/results?search_query=" + URLEncoder.encode("${q.primary} ${q.clean}", "UTF-8") + "&hl=ko") ?: return emptyList()
-        return pick(parseSearch(body), q.primary, q.clean, null, q.durationMs)
+        val body = get("$BASE/results?search_query=" + URLEncoder.encode("${q.primary} ${q.alt ?: q.clean}", "UTF-8") + "&hl=ko") ?: return emptyList()
+        return pick(parseSearch(body), q.primary, q.clean, q.alt, q.durationMs)
     }
 
     fun tracks(v: Video): Pair<String, List<CaptionTrack>>? = get("$BASE/watch?v=${v.id}&hl=ko")?.let { it to parseTracks(it) }
@@ -315,7 +315,8 @@ class YouTubeFill(private val yt: YouTube) : FillSource {
     override val id = "youtube"
 
     override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
-        for (v in yt.videos(q).take(2)) yt.fromVideo(v, base, wantKo)?.let { return it }
+        // (old LyricsYouTube: a video of another length gives its timing loosely, LyricsBorrow)
+        for (v in yt.videos(q).take(2)) yt.fromVideo(v, base, wantKo)?.let { return if (base == null) it.copy(loose = LyricsBorrow.otherLength(q.durationMs, it.srcDurationMs)) else it }
         return null
     }
 }

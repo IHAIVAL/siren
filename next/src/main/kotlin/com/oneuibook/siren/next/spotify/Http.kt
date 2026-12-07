@@ -37,4 +37,5 @@ object UrlHttp : Http {
     }
 }
 
-class ApiError(val code: Int, message: String, val reason: String = "") : Exception(message)
+/** [waitMs]: how long Spotify asked browsing to wait, when that is why it failed (0 otherwise). */
+class ApiError(val code: Int, message: String, val reason: String = "", val waitMs: Long = 0) : Exception(message)

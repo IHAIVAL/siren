@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,6 +71,8 @@ data class LyricsStyle(val lineSp: Float = 26f, val captionSp: Float = 17f) {
 
     companion object {
         val DEFAULT = LyricsStyle()
+        /** Lines [sp] large, their captions in the default proportion. */
+        fun ofSp(sp: Float) = LyricsStyle(sp, sp * DEFAULT.captionSp / DEFAULT.lineSp)
         val SHADOW = Shadow(Color(0x99000000), Offset(0f, 2f), 16f)
         /**
          * The lines' follow springs (old PlayerLyricsAcc.CHAIN, user 12-03 20:37 "줄 올라갈때 튀는거만 조금 줄여서"):
@@ -212,14 +215,18 @@ fun LyricsPage(
     modifier: Modifier = Modifier,
     anchor: Dp = 160.dp,
     style: LyricsStyle = LyricsStyle.DEFAULT,
+    header: (@Composable () -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val (main, sub) = remember(style) { styles(style, shadow = false) }
     if (lines.none { !it.credit && it.startMs >= 0 }) {
         Column(modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 48.dp)) {
+            header?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
             for (l in lines) {
                 BasicText(l.text, Modifier.fillMaxWidth().padding(top = 14.dp), style = main.copy(color = Color.White.copy(alpha = if (l.credit) 0.45f else 1f)))
                 l.caption?.let { BasicText(it, Modifier.fillMaxWidth().padding(top = 3.dp), style = sub.copy(color = Color.White.copy(alpha = 0.9f))) }
             }
+            footer?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
         }
         return
     }
@@ -240,7 +247,20 @@ fun LyricsPage(
         showPhonetic = true,
         anchor = LyricsAnchor.Fixed(anchor.coerceAtLeast(0.dp)),
         scrollChain = LyricsStyle.CHAIN,
+        header = header,
+        footer = footer,
     )
+}
+
+/**
+ * The lyrics' source over the first line and under the last (old drawSourceLine / drawEndSource: 13sp, white at half
+ * strength; the top one on one line, the bottom one wraps to two). A tap opens the lyrics' source sheet.
+ */
+@Composable
+fun LyricsSourceLine(text: String, top: Boolean, onTap: () -> Unit) {
+    BasicText(text, Modifier.fillMaxWidth().tap(onTap),
+        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.5f)),
+        maxLines = if (top) 1 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 }
 
 /**
@@ -256,11 +276,16 @@ fun LyricsPage(
 fun LyricsPreview(
     lines: List<Shown>, position: () -> Long, modifier: Modifier = Modifier, style: LyricsStyle = LyricsStyle.DEFAULT,
     fit: Boolean = false, captions: Boolean = true,
+    /** Dark lines without a shadow, drawn as they are (a light cover's foot, [com.oneuibook.siren.next.art.PreviewInk]). */
+    dark: Boolean = false,
 ) {
     val now = clock(position)
     val lyrics = remember(lines) { LyricsAcc.convert(lines.map { it.copy(caption = null) }) }
     val slot by remember(lines) { derivedStateOf { LyricsTimeline.slot(lines, now().toLong()) } }
-    val (main, sub) = remember(style) { styles(style, shadow = true) }
+    // (0.0.9 feedback 1: added light vanishes on a white cover, and so does a black shadow added to it; a caption's
+    // shadow drawn as usual showed as a grey smudge. On a light foot both lines are dark and drawn as they are)
+    val (main, sub) = remember(style, dark) { styles(style, shadow = !dark) }
+    val ink = if (dark) PREVIEW_DARK else Color.White
     Crossfade(slot.key(), animationSpec = tween(320), label = "preview", modifier = modifier) { key ->
         // (old 12-03 22:24: the library keeps 16dp each side of a line; the line is laid out 32dp wider than the box and
         // 16dp to its left, so its text starts at the box's edge, under the plateau's title)
@@ -270,6 +295,7 @@ fun LyricsPreview(
                 if (b != null) KaraokeBreathingDots(
                     alignment = KaraokeAlignment.Start, startTimeMs = b.fromMs.toInt(), endTimeMs = b.toMs.toInt(), currentTimeProvider = now,
                     lineHeight = (style.lineSp * 1.3f).dp,
+                    defaults = com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeBreathingDotsDefaults(breathingDotsColor = ink),
                 )
             } else {
                 val caption = if (captions) lines.getOrNull(key)?.caption else null
@@ -278,14 +304,15 @@ fun LyricsPreview(
                         KaraokeLineText(
                             line, now,
                             normalLineTextStyle = main, translationTextStyle = sub, accompanimentLineTextStyle = sub, phoneticTextStyle = sub,
-                            blendMode = BlendMode.Plus, showTranslation = false, showPhonetic = false,
+                            activeColor = ink, blendMode = if (dark) BlendMode.SrcOver else BlendMode.Plus,
+                            showTranslation = false, showPhonetic = false,
                         )
-                        if (caption != null) FollowingCaption(caption, { LyricsAcc.progress(line, now()) }, sub,
+                        if (caption != null) FollowingCaption(caption, { LyricsAcc.progress(line, now()) }, sub.copy(color = ink),
                             Modifier.fillMaxWidth().padding(horizontal = LINE_INSET.dp))
                     }
                     is SyncedLine -> Column(Modifier.padding(horizontal = LINE_INSET.dp)) {
-                        BasicText(line.content, Modifier.fillMaxWidth(), style = main.copy(color = Color.White))
-                        if (caption != null) BasicText(caption, Modifier.fillMaxWidth().padding(top = 2.dp), style = sub.copy(color = Color.White))
+                        BasicText(line.content, Modifier.fillMaxWidth(), style = main.copy(color = ink))
+                        if (caption != null) BasicText(caption, Modifier.fillMaxWidth().padding(top = 2.dp), style = sub.copy(color = ink))
                     }
                     else -> {}
                 }
@@ -325,8 +352,11 @@ private fun FollowingCaption(text: String, progress: () -> Float, style: TextSty
                 topLeft = Offset(0f, l.getLineTop(i)), size = Size(size.width, l.getLineBottom(i) - l.getLineTop(i)), blendMode = BlendMode.DstIn,
             )
         }
-    }, style = style.copy(color = Color.White), onTextLayout = { layout = it })
+    }, style = style, onTextLayout = { layout = it })
 }
+
+/** The preview's dark ink on a light cover. */
+val PREVIEW_DARK = Color(0xFF141414)
 
 /** The library's inset on each side of a line. */
 private const val LINE_INSET = 16f

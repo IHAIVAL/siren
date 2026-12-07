@@ -63,7 +63,7 @@ class PlayerMenus(
         e += MenuEntry(str(R.string.snd_system), BIcon.SETTINGS) {
             runCatching { activity.startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)) }
         }
-        e += MenuEntry(str(R.string.sound_more), BIcon.SETTINGS) { leave(); app.browse.open(Route.Settings("playback")) }
+        e += MenuEntry(str(R.string.sound_more), BIcon.SETTINGS) { leave(); app.browse.open(Route.Settings("sound")) }
         host.pop(e, heading = now?.name?.takeIf { it.isNotEmpty() } ?: str(R.string.this_device), anchor = host.anchor("quality"))
     }
 
@@ -75,7 +75,7 @@ class PlayerMenus(
         val a = host.anchor("device")
         app.routes.read()
         val spotify = app.store.value.track?.id?.source != Source.LOCAL
-        val show = { connect: List<com.oneuibook.siren.next.spotify.Device>?, limited: Boolean ->
+        val build = { connect: List<com.oneuibook.siren.next.spotify.Device>?, limited: Boolean ->
             val s = app.store.value
             val local = app.routes.now.value
             val rows = Outputs.rows(s.output, local.routes, local.current, connect, SpotifyWebDevice.deviceId, limited, spotify)
@@ -91,13 +91,23 @@ class PlayerMenus(
                     }
                     e += MenuEntry(name, glyph = if (route == null) Glyph.DEVICE_PHONE else Outputs.routeGlyph(route), checked = r.current, checkable = true) { pick(r) }
                 }
-                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type), checked = r.current, checkable = true) { pick(r) }
+                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type), checked = r.current, checkable = true,
+                    dim = r.device.restricted) { pick(r) }
                 is Outputs.Row.ConnectNote -> e += MenuEntry(str(if (r.limited) R.string.output_limit else R.string.output_no_devices))
                 Outputs.Row.FindBluetooth -> e += MenuEntry(str(R.string.output_find_bt), glyph = Glyph.BLUETOOTH) { pick(r) }
                 Outputs.Row.ConnectHeader -> {}
             }
             if (spotify) e += MenuEntry(str(R.string.open_spotify_app), BIcon.LINK) { ItemMenu.openInSpotify(activity, "spotify:") }
-            host.pop(e, anchor = a)
+            e
+        }
+        val show = { connect: List<com.oneuibook.siren.next.spotify.Device>?, limited: Boolean ->
+            host.pop(build(connect, limited), anchor = a)
+            // (N4: still open 5 s later: the list once more, rows replaced in place, so a device just switched on shows)
+            val k = host.key
+            if (spotify) app.main.postDelayed({
+                if (host.key == k && host.shown != null && !host.closing)
+                    app.spotify.devices({ l -> app.main.post { if (host.key == k && host.shown != null) host.update(build(l, false)) } }, {})
+            }, Outputs.REFETCH_MS)
         }
         if (spotify) app.spotify.devices({ l -> app.main.post { show(l, false) } }, { err -> app.main.post { show(emptyList(), err.code == 429) } })
         else show(null, false)
@@ -110,16 +120,25 @@ class PlayerMenus(
             is Outputs.Step.Transfer -> app.spotify.transfer(step.device)
             Outputs.Step.SystemSwitcher -> LocalRoutes.showSystemSwitcher(activity)
             Outputs.Step.BluetoothSettings -> LocalRoutes.bluetoothSettings(activity)
+            Outputs.Step.Restricted -> android.widget.Toast.makeText(activity, R.string.output_restricted, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
-    /** ＋ (old plusTap): the song is liked at once (＋ turns into the accent ✓), then the playlists rise as a sheet. */
-    fun plus(like: () -> Unit, item: BrowseItem?) {
+    /**
+     * ＋ (old plusTap, PORT_PLAN 3.1): the song is liked in the app at once, any source, no Spotify call (＋ turns into
+     * the accent ✓; [com.oneuibook.siren.next.spotify.SpotifySync] sends it later, in batches), then the shared playlists
+     * rise as a sheet whose first row takes the like back.
+     */
+    fun plus() {
         val t = app.store.value.track ?: return
-        if (!t.liked) like()
+        val e = (if (t.id.source == Source.LOCAL) app.library.byId()[t.id.value]?.let {
+            com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it)) }
+            else com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromTrack(t)) ?: return
+        val pl = app.playlists
+        if (!pl.isLiked(t.id)) pl.toggleLiked(e)
         val menu = app.browse.menu
-        menu.unlike = { if (app.store.value.track?.liked == true) like() }
-        item?.let { menu.picking = it }
+        menu.unlike = { if (pl.isLiked(t.id)) pl.toggleLiked(e) }
+        menu.sharing = com.oneuibook.siren.next.browse.SharePick(listOf(e.toItem()), t.title, t.artUrl)
     }
 
     /** ⋮ (old moreMenu): the song's actions as a sheet with the song on top. */
@@ -131,7 +150,7 @@ class PlayerMenus(
         if (uri != null) e += MenuEntry(str(R.string.open_in_spotify), BIcon.LINK) { ItemMenu.openInSpotify(activity, uri) }
         if (item != null && uri.orEmpty().startsWith("spotify:track:")) e += MenuEntry(str(R.string.radio_song), BIcon.INFINITY) {
             leave()
-            menu.radio(item) { p -> if (p != null) app.main.post { app.spotify.playContext(p.uri, null, emptyList(), 0) } }
+            menu.radio(item) { p -> if (p != null) app.main.post { app.play.playContext(p.uri, null, emptyList(), 0) } }
         }
         if (item != null && ItemMenu.webUrl(uri) != null) e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(activity, item)) menu.say(R.string.action_failed) }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }

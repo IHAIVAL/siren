@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.browse
 
+import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import androidx.compose.ui.platform.testTag
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
@@ -24,6 +25,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -120,8 +124,19 @@ object HomeRows {
         val out = ArrayList<BrowseItem>()
         val done = HashSet<String>()
         val liked = BrowseItem("liked", "liked", "liked", likedTitle)
-        fun look(type: String, id: String): BrowseItem? = runCatching {
-            Items.item(s.get(if (type == "playlist") "/playlists/$id?fields=id,uri,type,name,images,owner(display_name),description" else "/${type}s/$id"))
+        // (API diet A7) a place's name and picture come from the lists already here (my playlists, my most played and
+        // followed artists) before Spotify is asked; a playlist is asked at the address its page uses
+        fun known(type: String, id: String): BrowseItem? {
+            val lists = if (type == "playlist") listOf(SpotifyBrowse.MY_PLAYLISTS to null)
+                else listOf(TOP_ARTISTS to null, "/me/top/artists?limit=50&time_range=long_term" to null, "/me/top/artists?limit=50&time_range=short_term" to null, FOLLOWING to "artists")
+            for ((path, key) in lists) {
+                val a = runCatching { s.fromSaved { s.page(path, key) } }.getOrNull() ?: continue
+                for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; if (o.optString("id") == id) return Items.item(o) }
+            }
+            return null
+        }
+        fun look(type: String, id: String): BrowseItem? = known(type, id) ?: runCatching {
+            Items.item(s.get(if (type == "playlist") "/playlists/$id" else "/${type}s/$id"))
         }.getOrNull()
         for (e in seen) {
             if (out.size >= max) break
@@ -130,7 +145,9 @@ object HomeRows {
             val x = if (isLiked) liked else {
                 val p = e.uri.split(":")
                 if (p.size < 3) continue
-                look(p[1], p[2])?.takeIf { it.title.isNotEmpty() } ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image)
+                // (the app saw it start: its name and picture were kept then)
+                (if (e.title.isNotEmpty() && e.image != null) known(p[1], p[2]) ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image) else null)
+                    ?: look(p[1], p[2])?.takeIf { it.title.isNotEmpty() } ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image)
             }
             if (x.title.isNotEmpty()) out += x
         }
@@ -171,7 +188,7 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
     val win = rememberWin()
     val ctx = LocalContext.current
     val profile by m.profile.collectAsState()
-    val liked by m.liked.ids.collectAsState()
+    val liked by m.checks.collectAsState()
     LaunchedEffect(Unit) { m.loadProfile() }
     PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = m::pullRefresh,
         titleExtra = { HomeTitlePill(m) }) {
@@ -179,6 +196,7 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
             item { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login) }
             return@PageFrame
         }
+        item(key = "wait") { WaitNotice(m) }
         val prefs = m.homePrefs
         val order = prefs.order()
         var n = 0
@@ -205,6 +223,38 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
         }
     }
 }
+
+/**
+ * While Spotify asks the app to wait (429), one line over the rows saying for how long (0.0.12 feedback B/D: the rows
+ * stood as grey cards without a word); the rows ask again by themselves when it ends. Where the web player could answer
+ * my own lists but is not signed in, its sign-in is offered with it.
+ */
+@Composable
+private fun WaitNotice(m: BrowseModel) {
+    val ctx = LocalContext.current
+    var wait by remember { mutableStateOf(0L) }
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            wait = m.spotify.browseWaitMs()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+    if (wait <= 0L) return
+    Column(Modifier.fillMaxWidth().testTag(TAG_WAIT)) {
+        Caption(failedText(ctx, Loaded.Failed(429, "", wait)))
+        val webOff = tick >= 0 && m.prefs.getBoolean(com.oneuibook.siren.next.spotify.SpotifyOpen.PREF, true) &&
+            !runCatching { com.oneuibook.siren.next.spotify.SpotifyOpen.signedIn() }.getOrDefault(true)
+        if (webOff) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            PillButton(BIcon.PROFILE, stringResource(R.string.open_signin), false, Modifier.height(44.dp)) {
+                val act = ctx as? android.app.Activity ?: return@PillButton
+                com.oneuibook.siren.next.spotify.SpotifyOpen.signIn(act) { tick++; m.pullRefresh() }
+            }
+        }
+    }
+}
+
+internal const val TAG_WAIT = "home_wait"
 
 /** Home's rows in order: user sections are the strings, the others [Shelf]s (old homeSpecs). */
 private fun homeSpecs(m: BrowseModel, ctx: android.content.Context): List<Any> {
@@ -236,7 +286,8 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
     val got = rememberLoaded(m.spotify, s.key to (refresh to salt)) { s.load(salt) }
     val (title, items) = when (got) {
         is Loaded.Ok -> got.value
-        is Loaded.Failed -> return
+        // (API diet A6: a row Spotify asked to wait for keeps its place and fills when the wait ends; feedback 5)
+        is Loaded.Failed -> if (got.code == 429 && got.reason != "budget") null to null else return
         Loaded.Loading -> null to null
     }
     if (items != null && items.isEmpty()) return
@@ -244,7 +295,8 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
         SectionTitle(title ?: s.title, number)
         if (items == null) Rail(List(6) { it }, size) { _, _ -> CoverCard(null, size, null) }
         else {
-            if (s.tracks) LaunchedEffect(items) { m.liked.check(items.map { it.id }) }
+            // (API diet A3: the liked row is the liked list: learned, not asked)
+            if (s.tracks) LaunchedEffect(items) { if (s.key == "liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
             Rail(items, size, key = { it.uri }) { i, it ->
                 CoverCard(it, size, if (s.tracks) ({ a.playUris(items.map { x -> x.uri }, i) }) else ({ m.openItem(it, a) }))
             }

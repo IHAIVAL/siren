@@ -193,9 +193,9 @@ private fun clipLink(c: Context): String? {
     return null
 }
 
-/** "いばら(Ado)": the title with the artist in brackets, as Namuwiki names songs. */
+/** "いばら(Ado)": the remembered own-script title, else the title, with the artist in brackets as Namuwiki names songs. */
 private fun guessDoc(t: Track): String {
-    val title = LyricsText.cleanTitle(t.title)
+    val title = com.oneuibook.siren.next.lyrics.LyricsTitle.known(t.id.value) ?: LyricsText.cleanTitle(t.title)
     val a = LyricsText.primaryArtist(t.artist)
     return if (a.isEmpty()) title else "$title($a)"
 }

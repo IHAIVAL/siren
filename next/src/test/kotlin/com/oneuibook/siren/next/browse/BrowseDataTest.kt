@@ -6,6 +6,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -37,7 +38,7 @@ class BrowseDataTest {
     @Test fun keptAnswerIsUsedWhileFreshAndWhenSpotifyFails() {
         val f = Fixtures("cache1")
         var n = 0
-        f.answers["/me/playlists?limit=50"] = { n++; if (n == 1) HttpResponse(200, Fixtures.page(Fixtures.playlist("p1", "A"))) else HttpResponse(429, "{}", mapOf("Retry-After" to "30")) }
+        f.answers["/me/playlists?limit=50"] = { n++; if (n == 1) HttpResponse(200, Fixtures.page(Fixtures.playlist("p1", "A"))) else HttpResponse(429, "{}", mapOf("Retry-After" to "60")) }
         assertEquals(1, f.spotify.page("/me/playlists?limit=50").length())
         f.spotify.page("/me/playlists?limit=50")
         assertEquals("fresh answer: not asked again", 1, n)
@@ -89,6 +90,83 @@ class BrowseDataTest {
         f.model.pullRefresh()
         assertEquals(r + 1, f.model.refresh)
         assertTrue(f.spotify.saved("/me/playlists?limit=50") != null)
+    }
+
+    /**
+     * 0.0.12 feedback B/D/D+ (home's 좋아요 and 내 플레이리스트 rows grey cards only, a playlist list "불러오지 못했어요"):
+     * a liked song or a playlist change dropped the kept answers from disk, so while Spotify asked to wait there was
+     * nothing to show. Dropped answers are asked again first, but stay to fall back on; signing out erases them.
+     */
+    @Test fun aDroppedAnswerIsStillThereWhileSpotifyAsksToWait() {
+        val f = Fixtures("cache7")
+        f.ok("/me/tracks?limit=50", Fixtures.page(JSONObject().put("track", Fixtures.track("t1", "S", "A"))))
+        f.ok("/me/playlists?limit=50", Fixtures.page(Fixtures.playlist("p1", "A")))
+        f.spotify.get("/me/tracks?limit=50"); f.spotify.get("/me/playlists?limit=50")
+        // a like and a playlist change drop both lists
+        f.ok("PUT /me/library", "{}")
+        f.spotify.change("PUT", "/me/library")
+        f.spotify.forget("/me/playlists", "/playlists/")
+        f.answers["/me/tracks?limit=50"] = { HttpResponse(429, "{}", mapOf("Retry-After" to "600")) }
+        f.answers["/me/playlists?limit=50"] = { HttpResponse(429, "{}", mapOf("Retry-After" to "600")) }
+        val before = f.sent.size
+        assertEquals("the liked row still has its songs", 1, f.spotify.page("/me/tracks?limit=50").length())
+        assertEquals("my playlists still listed", "A", f.spotify.page("/me/playlists?limit=50").getJSONObject(0).optString("name"))
+        assertTrue("asked again first", f.sent.size > before)
+        // signing out: nothing left to fall back on
+        f.spotify.erase("/")
+        assertEquals(null, f.spotify.lastKept("/me/tracks?limit=50"))
+        assertEquals(null, f.spotify.lastKept("/me/playlists?limit=50"))
+    }
+
+    /** API diet A2: one list asked at different sizes is asked once (its largest page), each caller gets its size. */
+    @Test fun oneListOneAddress() {
+        val f = Fixtures("canon")
+        val ts = (1..30).map { Fixtures.track("t$it", "S$it", "A") }
+        f.ok("/me/top/tracks?limit=50&time_range=short_term", Fixtures.page(*ts.toTypedArray()))
+        assertEquals(20, f.spotify.page("/me/top/tracks?limit=20&time_range=short_term").length())
+        assertEquals(30, f.spotify.page("/me/top/tracks?limit=50&time_range=short_term").length())
+        assertEquals(listOf("GET /me/top/tracks?limit=50&time_range=short_term"), f.sent)
+        assertEquals("/artists/x/albums?include_groups=album,single&limit=10", SpotifyBrowse.canonical("/artists/x/albums?include_groups=album,single&limit=3"))
+        assertEquals("/playlists/p1", SpotifyBrowse.canonical("/playlists/p1?fields=id,uri,name"))
+        assertEquals("a search is its own", "/search?type=track&limit=10&q=a", SpotifyBrowse.canonical("/search?type=track&limit=10&q=a"))
+        f.ok("/me/following?type=artist&limit=50", JSONObject().put("artists", JSONObject(Fixtures.page(Fixtures.artist("a", "A"), Fixtures.artist("b", "B")))).toString())
+        assertEquals(1, f.spotify.page("/me/following?type=artist&limit=1", "artists").length())
+    }
+
+    /** API diet A9: the top lists are used a day before they are asked again. */
+    @Test fun topListsAreKeptADay() {
+        assertEquals(24 * 3600_000L, SpotifyBrowse.freshMs("/me/top/artists?limit=50&time_range=medium_term"))
+    }
+
+    /** API diet A12: a playlist past its 30 minutes is not asked again while my playlists list the same snapshot_id. */
+    @Test fun aPlaylistIsAskedAgainOnlyWhenItsSnapshotChanged() {
+        val f = Fixtures("snap")
+        fun mine(snap: String) = Fixtures.page(Fixtures.playlist("p1", "A").put("snapshot_id", snap))
+        f.ok("/me/playlists?limit=50", mine("s1"))
+        f.ok("/playlists/p1", Fixtures.playlist("p1", "A").put("snapshot_id", "s1").toString())
+        f.ok("/playlists/p1/items?limit=50", Fixtures.page(JSONObject().put("item", Fixtures.track("t1", "S", "A"))))
+        f.spotify.get(SpotifyBrowse.MY_PLAYLISTS); f.spotify.get("/playlists/p1"); f.spotify.page("/playlists/p1/items?limit=50")
+        assertEquals(3, f.sent.size)
+        f.clock += 31 * 60_000L
+        f.spotify.get(SpotifyBrowse.MY_PLAYLISTS)
+        f.spotify.get("/playlists/p1"); f.spotify.page("/playlists/p1/items?limit=50")
+        assertEquals("only my playlists asked again", 4, f.sent.size)
+        f.clock += 31 * 60_000L
+        f.ok("/me/playlists?limit=50", mine("s2"))
+        f.spotify.get(SpotifyBrowse.MY_PLAYLISTS)
+        f.spotify.get("/playlists/p1"); f.spotify.page("/playlists/p1/items?limit=50")
+        assertEquals("changed: both asked again", 7, f.sent.size)
+    }
+
+    /** API diet A5: pull to refresh drops my own lists only; an album kept a week stays. */
+    @Test fun pullToRefreshDropsOnlyMyLists() {
+        val f = Fixtures("pull")
+        f.ok("/albums/x", Fixtures.album("x", "X", "Y").toString())
+        f.ok("/me/albums?limit=50", Fixtures.saved(Fixtures.album("b1", "X", "Y"), key = "album"))
+        f.spotify.get("/albums/x"); f.spotify.get("/me/albums?limit=50")
+        f.model.pullRefresh()
+        f.spotify.get("/albums/x"); f.spotify.get("/me/albums?limit=50")
+        assertEquals(listOf("GET /albums/x", "GET /me/albums?limit=50", "GET /me/albums?limit=50"), f.sent)
     }
 
     @Test fun queueStandInIsTheRestOfTheAlbumOrPlaylist() {
@@ -146,6 +224,24 @@ class BrowseDataTest {
         assertEquals(1, f.sent.count { it.contains("/contains") })
     }
 
+    /** API diet A3: answers are kept on the phone for a day; learned likes are never asked; an app like counts at once. */
+    @Test fun likedTicksAreKeptADayAcrossRestarts() {
+        val f = Fixtures("like4")
+        f.library()
+        val ids = listOf("t1", "t2", "t3", "t4", "t5", "t6")
+        LikedSongs(f.spotify, f.now, f.prefs) { f.clock }.check(ids)
+        val again = LikedSongs(f.spotify, f.now, f.prefs) { f.clock + 3_600_000L }
+        assertEquals(setOf("t1", "t3", "t6"), again.ids.value)
+        again.check(ids)
+        assertEquals("a restart within the day: not asked", 1, f.sent.count { it.contains("/contains") })
+        again.learn(listOf("t9"))
+        again.check(listOf("t9"))
+        assertEquals("learned from the liked list: not asked", 1, f.sent.count { it.contains("/contains") })
+        val later = LikedSongs(f.spotify, f.now, f.prefs) { f.clock + LikedSongs.KEEP_MS + 1 }
+        later.check(ids)
+        assertEquals("a day later: asked again", 2, f.sent.count { it.contains("/contains") })
+    }
+
     @Test fun recentPlacesLeadWithSeenThenHistoryEachOnce() {
         val f = Fixtures("recent1")
         f.library()
@@ -155,6 +251,17 @@ class BrowseDataTest {
         assertEquals(listOf("p1", "zz", "liked", "al_t3", "al_t4", "al_t5", "al_t6"), l.map { it.id })
         assertEquals("the playlist's name from Spotify", "드라이브", l[0].title)
         assertEquals("a place Spotify won't read: what was seen", "Seen Album", l[1].title)
+    }
+
+    /** API diet A7: a tile's playlist or artist found in the lists already here is not asked again. */
+    @Test fun recentTilesUseTheListsAlreadyHere() {
+        val f = Fixtures("recent2")
+        f.library()
+        f.spotify.get(SpotifyBrowse.MY_PLAYLISTS)
+        f.sent.clear()
+        val l = HomeRows.recentPlaces(f.spotify, f.spotify.page(HomeRows.RECENT), emptyList(), 8, "Liked")
+        assertEquals("드라이브", l[0].title)
+        assertEquals("no lookup of the playlist", listOf("GET /me/player/recently-played?limit=50"), f.sent)
     }
 
     @Test fun homeOrderKeepsOnlyAWholeValidOrder() {

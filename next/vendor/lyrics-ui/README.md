@@ -1,0 +1,21 @@
+# lyrics-ui 2.0.0 (vendored)
+
+Source of `com.mocharealm.accompanist:lyrics-ui:2.0.0` (Android target), from the `-sources.jar` that version
+publishes on Maven Central. Upstream: https://github.com/6xingyv/accompanist-lyrics-ui (Simon Scholz).
+Licensed under the Apache License, Version 2.0 (`LICENSE` here). The Siren Next app builds it from here instead of
+depending on the published library.
+
+Changes made here (Siren, 12-06):
+
+- The common and Android source sets are merged into one: `expect` declarations removed, `actual` dropped from their
+  Android bodies; the generated Compose resource accessors (unused) left out.
+- Its one other dependency, `com.mocharealm.gaze:capsule-android:2.1.1-patch2` (same version), is now declared in
+  `next/build.gradle.kts`.
+- `androidx.compose.material3` replaced: `LocalTextStyle.current` → `TextStyle.Default` (what it gives without a
+  Material theme), `Text` → `BasicText`. `androidx.tracing.Trace` → `android.os.Trace` (minSdk 31).
+- `internal/rendering/PreparedLineText.kt`: a line's translation caption lights from the left as the line is sung
+  (0.0.8 b49 feedback 1, "번역가사 단어추종이 미리보기에서만 작동"), the same look as the app's preview caption:
+  the part not sung yet at 0.4, a 14dp soft edge between. Everything else is as published.
+- `composable/lyrics/KaraokeLyricsView.kt`: optional `header` / `footer` slots (12-07, the lyrics' source line above the
+  first lyric and under the last, old Siren 0.20.0), 16dp in as the lines, drawn outside the first and last items so they take no height in
+  the list: its measures, focus and follow are as published.

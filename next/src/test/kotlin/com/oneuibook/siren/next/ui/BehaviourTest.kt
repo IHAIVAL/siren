@@ -138,7 +138,9 @@ abstract class BehaviourRig {
         override fun start() { on = true }
         override fun pause() { on = false }
         override fun seekTo(ms: Long) { at = ms }
-        override fun setLevel(k: Float) {}
+        override fun setVolume(left: Float, right: Float) {}
+        override fun follow(next: com.oneuibook.siren.next.local.Voice?) = false
+        override val duration get() = 0L
         override val position get() = at
         override val playing get() = on
         override fun release() { on = false }
@@ -174,6 +176,9 @@ abstract class BehaviourRig {
         Images.fetch = Fixtures::fakeImage
         Images.dir = null
         app.browse = f.model
+        // (the fixture model in place of the app's: the shared playlists and their sending as the app wires them, P3)
+        f.model.playlists = app.playlists
+        f.model.sync = app.sync
         val bytes = cover()
         val dir = File(app.cacheDir, "beh_$device").apply { deleteRecursively(); mkdirs() }
         app.art = TrackArtStore(File(dir, "art").apply { mkdirs() }, Executors.newSingleThreadExecutor()) { bytes }
@@ -760,8 +765,9 @@ abstract class BehaviourRig {
                 val aaNow = textAt("Aa")
                 val short = ly.pane.h < Layout.SHORT_WINDOW
                 val from = if (short) minOf(m.cy - 23f, ly.pane.t + spec().insets.top + 30f) else m.cy + 17f
-                check("L4", "가로 가사: Aa·Sing이 ⋮ 줄 가운데에, ⋮ 앞에서 끝나고 가사는 그 아래부터 (폰 가로는 버튼 옆까지)",
-                    c.r <= m.l + m.w * 0.25f && aaNow != null && kotlin.math.abs(aaNow.second - m.cy) < 1f && kotlin.math.abs(ly.lyrics.t - from) < 1f,
+                // (0.0.8 b49 feedback 6: the row ends 8dp left of ⋮'s drawn dots; it ended at the panel's pad, ~45dp off)
+                check("L4", "가로 가사: Aa·Sing이 ⋮ 줄 가운데에, ⋮ 점 8dp 앞에서 끝나고 가사는 그 아래부터 (폰 가로는 버튼 옆까지)",
+                    kotlin.math.abs((c.r - Layout.CHIP_END) - (Layout.dotsLeft(m) - Layout.DOTS_GAP)) < 0.5f && aaNow != null && kotlin.math.abs(aaNow.second - m.cy) < 1f && kotlin.math.abs(ly.lyrics.t - from) < 1f,
                     "chips=$c Aa=$aaNow more=$m lyrics=${ly.lyrics} short=$short")
             }
             at(1f, if (kind().split) 1f else 0f)
@@ -794,6 +800,42 @@ abstract class BehaviourRig {
                 }
             }
             at(1f, if (kind().split) 1f else 0f)
+        }
+        if (kind() == WindowKind.FOLD_SPLIT) run {
+            // L12 (0.0.9 feedback 3, "스플릿뷰에서는 가사 크기를 커버 값으로"): the cover screen's page size beside the
+            // pages, the main screen's once the player has come to rest at the full window. Sizes set far apart (18 and
+            // 48sp): the sung line's letters, the tallest run of bright rows in the lyrics, are less than 0.7 as tall in
+            // the split as in the full window.
+            val lp = app.browse.lyrics
+            val was = lp.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE) to lp.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE)
+            lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE, 18f); lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, 48f)
+            fun letters(name: String): Float {
+                val b = shot()
+                File(File("build/outputs/ui-screens").apply { mkdirs() }, "l12_${w.toInt()}x${h.toInt()}_$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                val v = lay().lyricsView ?: lay().lyrics
+                val x0 = (v.l * d).toInt().coerceAtLeast(0); val x1 = (v.r * d).toInt().coerceAtMost(b.width)
+                val y0 = (v.t * d).toInt().coerceAtLeast(0); val y1 = (v.b * d).toInt().coerceAtMost(b.height)
+                fun sum(c: Int) = (c shr 16 and 255) + (c shr 8 and 255) + (c and 255)
+                // the brightest letters in the lyrics (the sung line or its caption, whichever the light theme lights
+                // more), and the tallest run of rows that have them
+                var top = 0
+                for (y in y0 until y1) for (x in x0 until x1 step 2) top = maxOf(top, sum(b.getPixel(x, y)))
+                val thr = top * 0.92f
+                var best = 0; var run = 0
+                for (y in y0 until y1) {
+                    var n = 0
+                    for (x in x0 until x1 step 2) if (sum(b.getPixel(x, y)) >= thr) n++
+                    if (n >= 2) { run++; best = maxOf(best, run) } else run = 0
+                }
+                return best / d
+            }
+            at(1f, 0f, 1f); settle(900)
+            val split = letters("split")
+            at(1f, 1f, 1f); settle(900)
+            val full = letters("full")
+            check("L12", "폴드 스플릿 가사는 커버 화면 크기, 전체 화면은 메인 크기", split > 4f && full > 4f && split < full * 0.7f, "split=${split}dp full=${full}dp box=${lay().lyrics} view=${lay().lyricsView}")
+            lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE, was.first); lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, was.second)
+            at(1f, 1f)
         }
         run {
             // P10, S12 (b32 item 2, user 12-06 two recordings: pulling the music bar up, the pages narrowed with the pane on
@@ -882,6 +924,8 @@ abstract class BehaviourRig {
                 return best
             }
             fun waitFor(box: () -> LBox): Int { var n = 0; var m = marks(box()); while (m < LINES_SHOW && n++ < 30) { Thread.sleep(40); settle(200); m = marks(box()) }; return m }
+            // (the song's clock has run on through the checks before; back to the second line, so a line is sung)
+            app.store.update { it.copy(playback = it.playback.copy(positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
             at(1f, 0f, 0f)
             val pre = lay().preview
             if (pre.h > 20f && TAG_PREVIEW in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }) {
@@ -946,12 +990,16 @@ abstract class BehaviourRig {
             drag(c.cx, c.cy + 60f, c.cx, c.cy + 60f - h * 0.4f)
             // I1 (b27, user "곡 정보 패널은 통으로 없어지는거 어디감"): a swipe up brings the song info (old U1 4.6), its cards
             // (artist / album cards from /tracks/t1, as the old SongInfoPanel)
+            // (its answers are read off the main thread: on a slow machine they can take longer than the swipe, so the
+            // check gives them up to about six seconds)
             settle(1500)
-            val cards = listOf(com.oneuibook.siren.next.R.string.np_info_artist, com.oneuibook.siren.next.R.string.np_info_album,
+            fun infoCards() = listOf(com.oneuibook.siren.next.R.string.np_info_artist, com.oneuibook.siren.next.R.string.np_info_album,
                 com.oneuibook.siren.next.R.string.np_info_details).mapNotNull { r ->
                 app.getString(r).takeIf { textAt(it) != null } }
+            var cards = infoCards(); var waited = 0
+            while (cards.isEmpty() && waited++ < 15) { Thread.sleep(60); settle(250); cards = infoCards() }
             check("P8", "플레이어 위로 끌면 곡 정보", motion.sheet.value >= 0.99f && motion.info && cards.isNotEmpty(),
-                "sheet=${motion.sheet.value} info=${motion.info} cards=$cards")
+                "sheet=${motion.sheet.value} info=${motion.info} cards=$cards waited=$waited")
             val st = lay().strip
             // (the strip's text: old queueText; the name starts 64dp in)
             tap(st.l + 70f, st.cy + 8f)
@@ -1523,6 +1571,10 @@ abstract class BehaviourRig {
             run {
                 val keep = app.store.value
                 val t2 = Track(TrackId("spotify:t2"), "밤양갱", "비비", artUrl = "https://i.scdn.co/image/t2")
+                // (G8 put the song back: the queue is asked for again on a worker thread and its (empty) answer replaced
+                // the list set here a moment later or not, so ⏭ found no song beside and asked at once now and then.
+                // Let that and G8's cover hold (CoverMoves.HOLD_MS, 3 s) end first, then set the list.)
+                settle(3200)
                 app.store.update { it.copy(upNext = listOf(t2)) }
                 settle(300)
                 val pl = lay().plateau
@@ -1538,7 +1590,7 @@ abstract class BehaviourRig {
                 settle(600)
                 // (asked once; the fixture's speaker makes the request go out a second time with its id)
                 val asked = f.sent.count { it.startsWith("POST /me/player/next") }
-                check("G9", "⏭ 버튼: 커버가 밀려 나간 뒤(200ms) 다음 곡 요청", !early && asked >= 1, "early=$early asked=$asked next=$nx " + f.sent.joinToString().take(120))
+                check("G9", "⏭ 버튼: 커버가 밀려 나간 뒤(200ms) 다음 곡 요청", !early && asked >= 1, "early=$early asked=$asked next=$nx up=${app.store.value.upNext.map { it.id.value }} " + f.sent.joinToString().take(120))
                 settle(3600)
                 app.store.update { keep }
                 settle(600)
@@ -1734,20 +1786,25 @@ abstract class BehaviourRig {
         else {
             val lp = app.browse.lyrics
             // (0.0.7 feedback 13: Aa changes the size of the page shown, this screen's)
-            val sz = com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(com.oneuibook.siren.next.settings.LyricsPrefs.mainScreen(w, h), page = true)
-            lp.setScale(sz, 1f)
+            // (0.0.9 feedback 3: in a foldable's split the cover screen's size, the main screen's in the full window)
+            val sz = com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(
+                com.oneuibook.siren.next.settings.LyricsPrefs.mainSizes(w, h, kind() == WindowKind.FOLD_SPLIT, motion.expand.value >= 1f), page = true)
+            // (0.0.8 b49 feedback 3: the size is in sp, 1sp a step)
+            lp.setSp(sz, 26f)
             tap(aa.first, aa.second)
-            val minus = str("lyrics_size") + " − (100%)"
+            val minus = str("lyrics_size") + " − (26sp)"
             val at0 = textAt(minus)
             check("M3", "Aa 누르면 가사 팝업 (글자 크기…)", at0 != null, allTexts())
             if (at0 != null) {
                 tap(at0.first, at0.second)
-                check("M3", "글자 크기 −는 팝업을 닫지 않고 값이 바뀜", textAt(str("lyrics_size") + " − (95%)") != null && lp.scale(sz) < 0.99f, "scale=${lp.scale(sz)}")
+                check("M3", "글자 크기 −는 팝업을 닫지 않고 값이 바뀜", textAt(str("lyrics_size") + " − (25sp)") != null && lp.sp(sz) == 25f, "sp=${lp.sp(sz)}")
+                // (b52 QA: the + row said the old size after a tap on −)
+                check("M3", "− 한 번에 + 줄도 같은 크기", textAt(str("lyrics_size") + " + (25sp)") != null, allTexts())
             }
             back()
-            check("M3", "뒤로가기: 팝업만 닫히고 가사는 그대로", textAt(str("lyrics_size") + " − (95%)") == null && motion.lyrics.targetValue >= 1f,
+            check("M3", "뒤로가기: 팝업만 닫히고 가사는 그대로", textAt(str("lyrics_size") + " − (25sp)") == null && motion.lyrics.targetValue >= 1f,
                 "lyrics=${motion.lyrics.targetValue}")
-            lp.setScale(sz, 1f)
+            lp.setSp(sz, sz.baseSp)
         }
         // M5 (b32 item 8, user: the lyrics' link by hand was not ported): Aa > "가사 직접 연결" raises the link sheet; its
         // search lists the providers' candidates; a tap on one makes its lyrics the song's.
@@ -1832,11 +1889,14 @@ abstract class BehaviourRig {
         if (plus == null) check("M4", "플래토 ＋ 보임", false, allTexts())
         else {
             tap(plus.first, plus.second)
-            val pick = textAt("+ " + str("pl_create"))
-            check("M4", "＋ 누르면 바로 좋아요, 이어서 플레이리스트 시트", app.store.value.track?.liked == true && pick != null,
-                "liked=${app.store.value.track?.liked} pick=$pick")
+            // (P3, 0.20.0 ＋ / user's Q3 12-06: an app like (sent to Spotify in batches by SpotifySync), then the one sheet
+            // with app and Spotify playlists; the ♡ beside it is the straight Spotify like)
+            val pick = textAt("+ " + str("upl_create"))
+            val appLiked = app.playlists.isLiked(app.store.value.track?.id)
+            check("M4", "＋ 누르면 바로 앱 좋아요, 이어서 플레이리스트 시트", appLiked && pick != null,
+                "appLiked=$appLiked pick=$pick")
             back()
-            check("M4", "뒤로가기: 시트만 닫힘", textAt("+ " + str("pl_create")) == null && motion.open.targetValue >= 1f, "open=${motion.open.targetValue}")
+            check("M4", "뒤로가기: 시트만 닫힘", textAt("+ " + str("upl_create")) == null && motion.open.targetValue >= 1f, "open=${motion.open.targetValue}")
         }
     }
 }

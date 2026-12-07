@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P5: liked songs made ready ahead (old Pregen, Settings > Storage) -->
+<resources>
+    <string name="pregen_group">좋아요한 곡 미리 준비</string>
+    <string name="pregen_on">가사·미러 미리 만들기</string>
+    <string name="pregen_charging">충전 중일 때만</string>
+    <string name="pregen_status">진행</string>
+    <string name="pregen_run_now">지금 실행</string>
+    <string name="pregen_stop">멈추기</string>
+    <string name="pregen_clear">미리 만든 미러 지우기</string>
+    <string name="pregen_progress">좋아요한 곡 %2$d곡 중 %1$d곡 준비됨 (%3$d%%)</string>
+    <string name="pregen_notify_title">좋아요한 곡 미리 준비 중: %1$d / %2$d</string>
+    <string name="pregen_now">지금: %s</string>
+    <string name="pregen_detail">가사 %1$d · 미러 %2$d</string>
+    <string name="pregen_video_left">읽을 가사 영상 %d곡 남음</string>
+    <string name="pregen_wait_wifi">Wi-Fi 기다리는 중</string>
+    <string name="pregen_need_login">먼저 Spotify에 로그인하세요</string>
+    <string name="pregen_no_list">좋아요한 곡을 읽지 못했어요. 나중에 다시 해요</string>
+    <string name="pregen_last">마지막 실행 %s</string>
+    <string name="pregen_never">아직 실행 안 함</string>
+    <string name="pregen_gaps">못 찾은 곡</string>
+    <string name="pregen_gaps_sub">싱크 없음 %1$d곡 · 정확한 번역 없음 %2$d곡</string>
+    <string name="pregen_gaps_none">없음</string>
+    <string name="pregen_gaps_hint">곡을 누르면 가사 직접 연결이 열려요.</string>
+    <string name="pregen_gaps_sync">싱크 가사 없음 (%d곡)</string>
+    <string name="pregen_gaps_trans">정확한 번역 없음 (%d곡)</string>
+    <string name="pregen_gap_lyrics">가사를 못 찾음</string>
+    <string name="pregen_gap_plain">가사는 있지만 싱크 없음</string>
+    <string name="pregen_gap_engine">기계 번역만 있음</string>
+    <string name="pregen_gap_no_trans">번역 없음</string>
+    <string name="pregen_done_title">좋아요한 곡 미리 준비 끝</string>
+    <string name="pregen_done_text">%2$d곡 중 %1$d곡 준비 · 싱크 없음 %3$d곡 · 정확한 번역 없음 %4$d곡</string>
+    <string name="pregen_note">좋아요한 곡의 가사(번역·발음 포함)와 미러를 Wi-Fi에서 백그라운드로 미리 만들어 두어 바로 보여요. 미러는 400MB까지 보관해요. 가사 영상 읽기는 앱이 열려 있어야 해서, 기다리는 곡은 앱을 열었을 때 읽어요.</string>
+</resources>

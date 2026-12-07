@@ -38,13 +38,20 @@ class LocalPlaybackTest {
         var gone = false
         var vol = 1f
         var completed: () -> Unit = {}
+        var failed: () -> Unit = {}
         override fun prepare(seekTo: Long, play: Boolean, prepared: () -> Unit, completed: () -> Unit, failed: () -> Unit) {
-            at = seekTo; this.completed = completed; prepared()
+            // (as MediaPlayer: the voice handed over with follow() starts by itself when this one ends)
+            at = seekTo; this.completed = { (followed as? FakeVoice)?.on = true; completed() }; this.failed = failed; prepared()
         }
         override fun start() { on = true }
         override fun pause() { on = false }
         override fun seekTo(ms: Long) { at = ms }
-        override fun setLevel(k: Float) { vol = k }
+        var volR = 1f
+        var dur = 180_000L
+        var followed: Voice? = null
+        override fun setVolume(left: Float, right: Float) { vol = left; volR = right }
+        override fun follow(next: Voice?): Boolean { followed = next; return true }
+        override val duration get() = dur
         override val position get() = at
         override val playing get() = on && !gone
         override fun release() { gone = true; on = false }
@@ -69,12 +76,20 @@ class LocalPlaybackTest {
     }
 
     private fun player() = LocalPlayback(store, library, prefs, open = { if (broken) null else FakeVoice(it).also(voices::add) }, focus = focus,
-        clock = { clock }, random = { Random(7) }).also {
+        clock = { clock }, random = { Random(7) }, later = { _, f -> ticks.add(f) }).also {
         it.onTakeOver = { tookOver++ }
         it.onFailed = { failed++ }
     }
 
-    private val now get() = voices.last()
+    /** The voice of the song the player shows (with gapless on, the next song's voice is opened ahead too). */
+    private val now: FakeVoice get() {
+        fun shown(v: FakeVoice) = store.value.track?.id?.value == "local:${v.song.id}"
+        return voices.lastOrNull { !it.gone && shown(it) } ?: voices.last { shown(it) }
+    }
+
+    /** The end-of-song watch's pending steps; [tick] runs those due now (each schedules its next). */
+    private val ticks = ArrayList<() -> Unit>()
+    private fun tick(n: Int = 1) = repeat(n) { clock += 1000; val due = ArrayList(ticks); ticks.clear(); due.forEach { it() } }
 
     @Test fun aSongStartsAndTheStoreNamesIt() {
         p.play(songs(), 1, "lalbum:7", "Album")
@@ -240,5 +255,198 @@ class LocalPlaybackTest {
         val l = songs()
         assertEquals("2,3,4", LocalPlayback.idList(l, 1))
         assertEquals(listOf("Song 2", "Song 4"), LocalPlayback.fromIds("2,99,4", l.associateBy { it.id }).map { it.title })
+    }
+
+    /** 0.0.9 emulator QA: Song 03 reached its end and stayed "playing" there; no completion came. */
+    @Test fun aSongStuckAtItsEndGoesOn() {
+        p.play(songs(), 0, "lalbum:7", "Album")
+        now.at = 179_500L            // at the end, the file still says playing, the place stands still
+        tick(2)
+        assertEquals("Song 1", store.value.track?.title)
+        tick(2)
+        assertEquals("next song after three still looks", "Song 2", store.value.track?.title)
+        assertTrue(store.value.playback.playing)
+    }
+
+    /** The watch and gapless (P2): the song prepared to follow is handed over and started, not opened again. */
+    @Test fun aStuckSongHandsTheGaplessNextOneOverAndStartsIt() {
+        p.play(songs(), 0, "lalbum:7", "Album")
+        assertEquals("gapless: the next song is opened ahead", 2, voices.size)
+        val next = voices[1]
+        assertFalse(next.on)
+        now.at = 179_500L
+        tick(4)
+        assertEquals("Song 2", store.value.track?.title)
+        assertTrue("the handed-over song sounds", next.on)
+        assertTrue(voices[0].gone)
+        assertTrue(store.value.playback.playing)
+    }
+
+    @Test fun aSongThatStoppedAtItsEndWithoutACompletionGoesOn() {
+        p.play(songs(), 0, "lalbum:7", "Album")
+        now.at = 180_000L; now.on = false
+        tick()
+        assertEquals("Song 2", store.value.track?.title)
+    }
+
+    @Test fun theWatchLeavesAPausedSongAndOneStillPlayingAlone() {
+        p.play(songs(), 0, "lalbum:7", "Album")
+        now.at = 60_000L
+        tick(5)
+        assertEquals("plays on mid-song", "Song 1", store.value.track?.title)
+        now.at = 179_500L
+        p.toggle()
+        tick(5)
+        assertEquals("paused at the end stays", "Song 1", store.value.track?.title)
+    }
+
+    @Test fun aFileBreakingWhileItPlaysGoesOnAndStopsWhenAllBreak() {
+        p.play(songs(), 0, "lalbum:7", "Album")
+        now.failed()
+        assertEquals(1, failed)
+        assertEquals("Song 2", store.value.track?.title)
+        now.failed(); now.failed()
+        assertEquals(3, failed)
+        assertFalse("three in a row: stops", store.value.playback.playing)
+    }
+
+    // ---- the sound (PORT_PLAN P2, old LocalMusic F1): with the main thread's delays run by hand
+
+    private val timers = mutableListOf<Pair<Long, () -> Unit>>()
+
+    private fun runTimers(untilMs: Long) {
+        while (true) {
+            val due = timers.filter { it.first <= untilMs }.minByOrNull { it.first } ?: break
+            timers.remove(due)
+            clock = maxOf(clock, due.first)
+            due.second()
+        }
+        clock = untilMs
+    }
+
+    private fun soundPlayer() = LocalPlayback(store, library, prefs, open = { FakeVoice(it).also(voices::add) }, focus = focus,
+        clock = { clock }, random = { Random(7) }, sound = LocalSound(prefs), later = { ms, f -> timers += (clock + ms) to f })
+
+    @Test fun gaplessHandsTheNextSongToThePlayer() {
+        val p = soundPlayer()
+        p.play(songs(3), 0)
+        assertEquals("the next song is opened at once", 2, voices.size)
+        assertTrue(voices[0].followed === voices[1])
+        assertFalse(voices[1].on)
+        // the song ends: the prepared one already plays, it becomes the playing one (nothing opened again for it)
+        voices[1].on = true
+        voices[0].completed()
+        assertEquals("Song 2", store.value.track?.title)
+        assertTrue(voices[0].gone); assertFalse(voices[1].gone)
+        assertTrue(store.value.playback.playing)
+        assertEquals(3, voices.size); assertTrue(voices[1].followed === voices[2])
+        // the order changes: the prepared song is dropped and the right one prepared
+        p.cycleRepeat(); p.cycleRepeat()   // → one: nothing follows by itself
+        assertTrue(voices[2].gone); assertNull(voices[1].followed)
+    }
+
+    @Test fun gaplessWaitsWhenOffOrTheSleepTimerEndsTheSong() {
+        prefs.edit().putBoolean(LocalSound.PREF_GAPLESS, false).commit()
+        var p = soundPlayer()
+        p.play(songs(3), 0)
+        assertEquals(1, voices.size)
+        prefs.edit().putBoolean(LocalSound.PREF_GAPLESS, true).commit()
+        voices.clear()
+        p = soundPlayer()
+        var hold = true
+        p.holdsNext = { hold }
+        p.play(songs(3), 0)
+        assertEquals("sleep timer at this song's end: nothing prepared", 1, voices.size)
+        hold = false
+        p.queueChanged()
+        assertEquals(2, voices.size)
+        // the last song with repeat off: nothing after it
+        voices.clear()
+        p.play(songs(3), 2)
+        assertEquals(1, voices.size)
+    }
+
+    @Test fun crossfadeOverlapsTheEndAndTheNextSong() {
+        prefs.edit().putInt(LocalSound.PREF_XFADE, 6).commit()
+        val p = soundPlayer()
+        p.play(songs(3), 0)
+        assertEquals("crossfade on: no gapless hand-over", 1, voices.size)
+        val a = voices[0]
+        a.at = 170_000
+        runTimers(clock + 600)
+        assertEquals("10 s left > 6 s: not yet", 1, voices.size)
+        a.at = 175_000
+        runTimers(clock + 250)
+        assertEquals(2, voices.size)
+        val b = voices[1]
+        assertEquals("Song 2", store.value.track?.title)
+        assertTrue(b.on); assertTrue(a.on)
+        assertEquals(0f, b.vol, 0.05f)
+        runTimers(clock + 2500)
+        assertEquals(0.5f, b.vol, 0.08f); assertEquals(0.5f, a.vol, 0.08f)
+        runTimers(clock + 2600)
+        assertTrue("faded out and let go", a.gone)
+        assertEquals(1f, b.vol, 0f)
+        assertTrue(store.value.playback.playing)
+    }
+
+    @Test fun crossfadeOnShortSongsIsAThirdAndASkipEndsIt() {
+        prefs.edit().putInt(LocalSound.PREF_XFADE, 6).commit()
+        val p = soundPlayer()
+        p.play(songs(3), 0)
+        val a = voices[0]
+        a.dur = 9_000; a.at = 5_000
+        runTimers(clock + 250)
+        assertEquals("a third of 9 s is 3 s: 4 s left is too early", 1, voices.size)
+        a.at = 6_500
+        runTimers(clock + 250)
+        assertEquals(2, voices.size)
+        p.next()
+        assertTrue("⏭ ends the fade at once", a.gone)
+        assertEquals("Song 3", store.value.track?.title)
+        // songs under 3 s: never
+        val c = voices.last()
+        c.dur = 2_400; c.at = 2_000
+        runTimers(clock + 1000)
+        assertEquals("Song 3", store.value.track?.title)
+    }
+
+    @Test fun softPauseShowsPausedAtOnceAndFadesFirst() {
+        prefs.edit().putBoolean(LocalSound.PREF_FADE_PAUSE, true).putBoolean(LocalSound.PREF_GAPLESS, false).commit()
+        val p = soundPlayer()
+        p.play(songs(2), 0)
+        val v = voices[0]
+        p.toggle()
+        assertFalse("paused on screen at once", store.value.playback.playing)
+        assertTrue("still sounding while it fades", v.on)
+        runTimers(clock + 140)
+        assertTrue(v.vol in 0.05f..0.95f)
+        runTimers(clock + 200)
+        assertFalse(v.on); assertEquals(1f, v.vol, 0f)
+        // play: from silence up over 280 ms
+        p.toggle()
+        assertTrue(v.on); assertTrue(store.value.playback.playing)
+        assertEquals(0f, v.vol, 0f)
+        runTimers(clock + 300)
+        assertEquals(1f, v.vol, 0f)
+        // off: at once
+        prefs.edit().putBoolean(LocalSound.PREF_FADE_PAUSE, false).commit()
+        p.toggle()
+        assertFalse(v.on)
+    }
+
+    @Test fun balanceReplayGainAndTheSleepLevelMultiply() {
+        prefs.edit().putInt(LocalSound.PREF_BALANCE, 20).putBoolean(ReplayGain.PREF, true).putBoolean(LocalSound.PREF_GAPLESS, false).commit()
+        ReplayGain.putForTest("content://media/external/audio/media/1", ReplayGain.Tags(-6.0206f, null, null, null))
+        val p = soundPlayer()
+        p.play(songs(2), 0)
+        val v = voices[0]
+        assertEquals(0.4f, v.vol, 0.001f); assertEquals(0.5f, v.volR, 0.001f)
+        p.setLevel(0.5f)
+        assertEquals(0.2f, v.vol, 0.001f); assertEquals(0.25f, v.volR, 0.001f)
+        prefs.edit().putInt(LocalSound.PREF_BALANCE, 0).putBoolean(ReplayGain.PREF, false).commit()
+        p.soundChanged()
+        assertEquals(0.5f, v.vol, 0.001f); assertEquals(0.5f, v.volR, 0.001f)
+        ReplayGain.clearForTest()
     }
 }

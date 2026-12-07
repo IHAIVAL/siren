@@ -1,0 +1,340 @@
+package com.oneuibook.siren.next.playlist
+
+import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.util.Locale
+import java.util.UUID
+
+/**
+ * Shared playlists ("공용 플레이리스트", old UnifiedPlaylist, PORT_PLAN 3.1–3.2): Spotify songs and songs on this phone in
+ * one list, kept in `files/unified_playlists_v1.json` (written to a temporary file, then swapped in). The app's own likes
+ * (＋) are one of them, with the fixed id [LIKED_ID] (old 12-02, "그럼 저거 로컬 플레이리스트, 좋아요만 동작하게 하자": no
+ * Spotify call then; [SpotifySync] sends them later, in batches).
+ *
+ * [dir]: the app's files folder; [likedName]: the liked songs' playlist name when it is made; [sync]: what is written
+ * down for Spotify (old SpotifySync.liked / addedToAppPlaylist / appPlaylistDeleted).
+ */
+class UnifiedPlaylists(
+    private val dir: File,
+    private val likedName: () -> String,
+    var sync: Sync? = null,
+) {
+    /** What [SpotifySync] is told (old static calls). */
+    interface Sync {
+        fun liked(uri: String, on: Boolean)
+        fun added(playlistId: String, uris: List<String>)
+        fun deleted(playlistId: String)
+    }
+
+    /** One song of a shared playlist (old Entry; the JSON names are the old ones). */
+    data class Entry(
+        val source: String = SRC_SPOTIFY,
+        /** The source's own id: the Spotify track id, or MediaStore's number for a file on the phone. */
+        val id: String = "",
+        val uri: String = "",
+        val title: String = "",
+        val artist: String = "",
+        val album: String = "",
+        val art: String = "",
+        val artistUri: String = "",
+        val albumUri: String = "",
+        /** The recording's ISRC when Spotify gave one: finds the same song in another source exactly. */
+        val isrc: String = "",
+        val durationMs: Long = 0,
+    ) {
+        val local: Boolean get() = source == SRC_LOCAL
+
+        /** The player's id of this song. */
+        fun trackId(): TrackId? = runCatching { TrackId.of(if (local) Source.LOCAL else Source.SPOTIFY, id.ifEmpty { uri.substringAfterLast(':') }) }.getOrNull()
+
+        /** The player's track (old toTrack: 3:30 when the length is unknown). */
+        fun toTrack(): Track? = trackId()?.let { Track(it, title, artist, album, if (durationMs > 0) durationMs else 210_000L, art.ifEmpty { null }) }
+
+        /** A song row's item (old toItem: "ltrack" for a file on the phone). */
+        fun toItem(): BrowseItem = if (local) BrowseItem(LocalLibrary.TYPE_TRACK, "local:$id", uri, title, artist, art.ifEmpty { null },
+            durationMs = durationMs, albumUri = albumUri, albumName = album, artistUri = artistUri, artistName = artist)
+        else BrowseItem("track", id, uri, title, artist, art.ifEmpty { null }, durationMs = durationMs, albumUri = albumUri, albumName = album,
+            artistUri = artistUri, artistName = artist)
+
+        fun toJson(): JSONObject = JSONObject().put("source", source).put("id", id).put("uri", uri).put("title", title).put("artist", artist)
+            .put("album", album).put("art", art).put("artistUri", artistUri).put("albumUri", albumUri).put("isrc", isrc).put("durationMs", durationMs)
+
+        companion object {
+            fun fromJson(o: JSONObject?): Entry? {
+                if (o == null) return null
+                val e = Entry(o.optString("source", SRC_SPOTIFY), o.optString("id", ""), o.optString("uri", ""), o.optString("title", ""),
+                    o.optString("artist", ""), o.optString("album", ""), o.optString("art", ""), o.optString("artistUri", ""),
+                    o.optString("albumUri", ""), o.optString("isrc", ""), o.optLong("durationMs", 0L))
+                if (e.uri.isEmpty()) return null
+                // saved songs of the removed YouTube Music source can no longer play: leave them out
+                if (e.source == "ytm" || e.uri.startsWith("ytm:")) return null
+                return e
+            }
+
+            /** A song row's item (old fromItem): a Spotify song or a file on the phone; null for anything else. */
+            fun fromItem(it: BrowseItem?): Entry? {
+                if (it == null || it.uri.isEmpty()) return null
+                return when {
+                    it.type == LocalLibrary.TYPE_TRACK -> Entry(SRC_LOCAL, it.id.removePrefix("local:"), it.uri, it.title, it.subtitle, it.albumName,
+                        it.image.orEmpty(), it.artistUri, it.albumUri, "", it.durationMs)
+                    it.isTrack || it.type == "episode" -> Entry(SRC_SPOTIFY, it.id, it.uri, it.title, it.subtitle, it.albumName, it.image.orEmpty(),
+                        it.artistUri, it.albumUri, "", it.durationMs)
+                    else -> null
+                }
+            }
+
+            /** The player's song (old fromTrack); [uri]: a file's content uri (the player's id holds only its number). */
+            fun fromTrack(t: Track?, uri: String? = null): Entry? {
+                if (t == null) return null
+                val local = t.id.source == Source.LOCAL
+                if (!local && t.id.source != Source.SPOTIFY) return null
+                val u = uri ?: if (local) return null else "spotify:track:" + t.id.local
+                return Entry(if (local) SRC_LOCAL else SRC_SPOTIFY, t.id.local, u, t.title, t.artist, t.album, t.artUrl.orEmpty(),
+                    artistUri = if (!local && t.artistId.isNotEmpty()) "spotify:artist:" + t.artistId else "",
+                    albumUri = if (!local && t.albumId.isNotEmpty()) "spotify:album:" + t.albumId else "", durationMs = t.durationMs)
+            }
+        }
+    }
+
+    /** One shared playlist (old Playlist). */
+    data class Playlist(val id: String, val name: String, val desc: String = "", val tracks: List<Entry> = emptyList()) {
+        /** The first song's picture (old coverArt). */
+        fun coverArt(): String = tracks.firstOrNull { it.art.isNotEmpty() }?.art.orEmpty()
+        val liked: Boolean get() = id == LIKED_ID
+
+        fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("desc", desc).put("tracks", JSONArray().also { a -> tracks.forEach { a.put(it.toJson()) } })
+
+        companion object {
+            fun fromJson(o: JSONObject?): Playlist? {
+                if (o == null) return null
+                val id = o.optString("id", ""); val name = o.optString("name", "")
+                if (id.isEmpty() || name.isEmpty()) return null
+                val a = o.optJSONArray("tracks")
+                val l = ArrayList<Entry>()
+                if (a != null) for (i in 0 until a.length()) Entry.fromJson(a.optJSONObject(i))?.let { l += it }
+                return Playlist(id, name, o.optString("desc", ""), l)
+            }
+        }
+    }
+
+    companion object {
+        const val SRC_SPOTIFY = "spotify"
+        const val SRC_LOCAL = "local"
+        const val FILE_NAME = "unified_playlists_v1.json"
+        const val LIKED_ID = "upl_liked"
+        /** The playing place's uri of a shared playlist (old "upl:<id>"). */
+        const val URI_PREFIX = "upl:"
+
+        /** Title or artist without brackets, "feat." parts, " - Remastered" tails, case, spaces and punctuation. */
+        fun norm(s: String?): String {
+            if (s == null) return ""
+            var x = s.lowercase(Locale.ROOT).replace(Regex("[(\\[（【][^)\\]）】]*[)\\]）】]"), " ")
+            val dash = x.indexOf(" - ")
+            if (dash > 0) x = x.substring(0, dash)
+            x = x.replace(Regex("\\b(feat|ft)\\.?\\s.*$"), "")
+            val b = StringBuilder()
+            for (c in x) if (Character.isLetterOrDigit(c)) b.append(c)
+            return b.toString()
+        }
+
+        private fun firstArtist(a: String?): String {
+            if (a == null) return ""
+            return norm(a.split(Regex("\\s*(,|&|;|/|×| x | feat\\.? | ft\\.? |、)\\s*"))[0])
+        }
+
+        /** The same song (old sameSong): the same title and first artist, the artists may hold one another. */
+        fun sameSong(title1: String?, artist1: String?, title2: String?, artist2: String?): Boolean {
+            val t1 = norm(title1); val t2 = norm(title2)
+            if (t1.isEmpty() || t1 != t2) return false
+            val a1 = firstArtist(artist1); val a2 = firstArtist(artist2)
+            if (a1.isEmpty() || a2.isEmpty()) return false
+            return a1 == a2 || a1.contains(a2) || a2.contains(a1) || norm(artist1).contains(a2) || norm(artist2).contains(a1)
+        }
+    }
+
+    private val lock = Any()
+    private var cache: MutableList<Playlist>? = null
+    private val _version = MutableStateFlow(0)
+    /** Bumped on every change: pages draw again. */
+    val version: StateFlow<Int> = _version
+    private val _likedIds = MutableStateFlow<Set<TrackId>>(emptySet())
+    /** The app's liked songs, as player ids (＋'s ✓, the ✓ in song lists). */
+    val likedIds: StateFlow<Set<TrackId>> = _likedIds
+
+    private fun file() = File(dir, FILE_NAME)
+
+    private fun loaded(): MutableList<Playlist> {
+        cache?.let { return it }
+        val l = ArrayList<Playlist>()
+        runCatching {
+            val f = file()
+            if (f.isFile && f.length() in 1..(2L * 1024 * 1024)) {
+                val a = JSONArray(f.readText(StandardCharsets.UTF_8))
+                for (i in 0 until a.length()) Playlist.fromJson(a.optJSONObject(i))?.let { l += it }
+            }
+        }
+        cache = l
+        publish(l)
+        return l
+    }
+
+    private fun publish(l: List<Playlist>) {
+        _likedIds.value = l.firstOrNull { it.id == LIKED_ID }?.tracks?.mapNotNull { it.trackId() }?.toSet() ?: emptySet()
+    }
+
+    private fun save(l: MutableList<Playlist>) {
+        publish(l)
+        _version.value++
+        runCatching {
+            val text = JSONArray().also { a -> l.forEach { a.put(it.toJson()) } }.toString()
+            val f = file()
+            f.parentFile?.mkdirs()
+            val tmp = File(f.parentFile, "$FILE_NAME.tmp")
+            tmp.writeText(text, StandardCharsets.UTF_8)
+            if (!tmp.renameTo(f)) { f.writeText(text, StandardCharsets.UTF_8); tmp.delete() }
+        }
+    }
+
+    private fun replace(l: MutableList<Playlist>, p: Playlist) { val i = l.indexOfFirst { it.id == p.id }; if (i >= 0) l[i] = p }
+
+    fun list(): List<Playlist> = synchronized(lock) { ArrayList(loaded()) }
+
+    fun get(id: String?): Playlist? = if (id == null) null else synchronized(lock) { loaded().firstOrNull { it.id == id } }
+
+    /** A new playlist on top; null without a name. */
+    fun create(name: String?, desc: String?): Playlist? {
+        if (name.isNullOrBlank()) return null
+        return synchronized(lock) {
+            val l = loaded()
+            val p = Playlist("upl_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12), name.trim(), desc?.trim().orEmpty())
+            l.add(0, p)
+            save(l)
+            p
+        }
+    }
+
+    fun rename(id: String, name: String?, desc: String?): Boolean {
+        if (name.isNullOrBlank()) return false
+        return synchronized(lock) {
+            val l = loaded()
+            val p = l.firstOrNull { it.id == id } ?: return false
+            replace(l, p.copy(name = name.trim(), desc = desc?.trim().orEmpty()))
+            save(l)
+            true
+        }
+    }
+
+    fun delete(id: String): Boolean {
+        val gone = synchronized(lock) {
+            val l = loaded()
+            val i = l.indexOfFirst { it.id == id }
+            if (i < 0) return false
+            l.removeAt(i)
+            save(l)
+            true
+        }
+        if (gone) sync?.deleted(id)
+        return gone
+    }
+
+    // ---- likes kept in the app
+
+    /** The liked songs' playlist, made (named [likedName]) when [make] and it is not there. */
+    fun liked(make: Boolean): Playlist? = synchronized(lock) {
+        val l = loaded()
+        l.firstOrNull { it.id == LIKED_ID } ?: if (!make) null else Playlist(LIKED_ID, likedName()).also { l.add(0, it); save(l) }
+    }
+
+    private fun same(e: Entry, t: TrackId) = e.trackId() == t
+
+    /** Whether [t] is among the app's liked songs. */
+    fun isLiked(t: TrackId?): Boolean {
+        if (t == null) return false
+        synchronized(lock) { loaded() }
+        return t in likedIds.value
+    }
+
+    /**
+     * Likes [e] in the app (newest first), or takes the like back; returns whether it is liked now. A Spotify song is
+     * written down for Spotify too (old 12-02: the app's likes go there, gathered; files on the phone stay here).
+     */
+    fun toggleLiked(e: Entry?): Boolean {
+        val t = e?.trackId() ?: return false
+        val sent = ArrayList<Pair<String, Boolean>>()
+        val now = synchronized(lock) {
+            val l = loaded()
+            val p = l.firstOrNull { it.id == LIKED_ID }
+            if (p != null && p.tracks.any { same(it, t) }) {
+                p.tracks.filter { same(it, t) }.forEach { sent += it.uri to false }
+                replace(l, p.copy(tracks = p.tracks.filterNot { same(it, t) }))
+                save(l)
+                false
+            } else {
+                if (e.uri.isEmpty()) return false
+                val base = p ?: Playlist(LIKED_ID, likedName()).also { l.add(0, it) }
+                if (p == null) save(l)
+                replace(l, base.copy(tracks = listOf(e) + base.tracks))
+                save(l)
+                sent += e.uri to true
+                true
+            }
+        }
+        sent.forEach { (u, on) -> sync?.liked(u, on) }
+        return now
+    }
+
+    fun addEntry(id: String, e: Entry?): Boolean = e != null && addEntries(id, listOf(e)) > 0
+
+    /** Adds several songs at once (one save), e.g. a whole album; how many were added. */
+    fun addEntries(id: String, es: List<Entry?>): Int {
+        val add = es.filterNotNull().filter { it.uri.isNotEmpty() }
+        val n = synchronized(lock) {
+            val l = loaded()
+            val p = l.firstOrNull { it.id == id } ?: return 0
+            if (add.isEmpty()) return 0
+            replace(l, p.copy(tracks = p.tracks + add))
+            save(l)
+            add.size
+        }
+        if (id == LIKED_ID) add.forEach { sync?.liked(it.uri, true) } else sync?.added(id, add.map { it.uri })
+        return n
+    }
+
+    fun removeTrack(id: String, index: Int): Boolean {
+        val gone = synchronized(lock) {
+            val l = loaded()
+            val p = l.firstOrNull { it.id == id } ?: return false
+            if (index !in p.tracks.indices) return false
+            val g = p.tracks[index]
+            replace(l, p.copy(tracks = p.tracks.filterIndexed { i, _ -> i != index }))
+            save(l)
+            g
+        }
+        // (taken out of the liked songs is a like taken back; other playlists' removals stay in the app)
+        if (id == LIKED_ID) sync?.liked(gone.uri, false)
+        return true
+    }
+
+    fun moveTrack(id: String, from: Int, to: Int): Boolean = synchronized(lock) {
+        val l = loaded()
+        val p = l.firstOrNull { it.id == id } ?: return false
+        if (from !in p.tracks.indices || to !in p.tracks.indices || from == to) return false
+        val t = p.tracks.toMutableList()
+        t.add(to, t.removeAt(from))
+        replace(l, p.copy(tracks = t))
+        save(l)
+        true
+    }
+
+    /** Reads the file again (tests). */
+    fun resetForTest() = synchronized(lock) { cache = null; loaded(); Unit }
+}

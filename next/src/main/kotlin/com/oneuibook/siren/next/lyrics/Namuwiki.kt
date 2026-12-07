@@ -15,21 +15,40 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
         val hasLyrics: Boolean get() = pairs.size >= 3 || plain.size >= 4
     }
 
-    fun find(q: LyricsQuery, log: StringBuilder? = null): Match? {
+    /**
+     * The song's article: by its own-script title first when it is known ([LyricsQuery.alt]), then by the title; a Latin
+     * title nobody has looked up yet is looked up ([resolveAlt], old LyricsTitle) and asked by that; then the article a
+     * web search finds.
+     */
+    fun find(q: LyricsQuery, log: StringBuilder? = null, resolveAlt: (() -> String?)? = null): Match? {
         val artist = q.primary
-        val title = q.title.trim()
-        for (doc in candidates(artist, title, q.clean).take(4)) {
-            val html = get(doc, 5500) ?: continue
-            if (isChallenge(html)) { log?.append("$doc: bot check\n"); return null }
-            if (!isSongArticle(html, artist, title, q.clean)) { log?.append("$doc: not this song's article\n"); continue }
-            val m = parse(html, q.clean.ifEmpty { title })
-            log?.append("$doc: ${m.pairs.size} translated lines, ${m.plain.size} plain lines\n")
-            if (m.hasLyrics) return m
+        val bot = BooleanArray(1)
+        q.alt?.let { a -> byName(q.copy(title = a, alt = null), log, bot)?.let { return it }; if (bot[0]) return null }
+        byName(q, log, bot)?.let { return it }
+        if (bot[0]) return null
+        if (q.alt == null && resolveAlt != null && LyricsTitle.isLatinOnly(q.clean)) resolveAlt()?.let { a ->
+            byName(q.copy(title = a, alt = null), log, bot)?.let { return it }
+            if (bot[0]) return null
         }
         // (user 12-01, "구글에 서치를 해서 나무위키를 후크 하면"): the article a web search finds
         for (doc in web?.let { namuDocs(it, artist, q.clean, log) }.orEmpty()) {
             val m = document(doc, artist, log)
             if (m != null) return m
+        }
+        return null
+    }
+
+    /** The articles named after the song ("title(artist)" and the like); [bot]\[0] set when Namuwiki asked for a bot check. */
+    private fun byName(q: LyricsQuery, log: StringBuilder?, bot: BooleanArray): Match? {
+        val artist = q.primary
+        val title = q.title.trim()
+        for (doc in candidates(artist, title, q.clean).take(4)) {
+            val html = get(doc, 5500) ?: continue
+            if (isChallenge(html)) { log?.append("$doc: bot check\n"); bot[0] = true; return null }
+            if (!isSongArticle(html, artist, title, q.clean)) { log?.append("$doc: not this song's article\n"); continue }
+            val m = parse(html, q.clean.ifEmpty { title })
+            log?.append("$doc: ${m.pairs.size} translated lines, ${m.plain.size} plain lines\n")
+            if (m.hasLyrics) return m
         }
         return null
     }
@@ -74,6 +93,7 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
         private val SCRIPT_STYLE = Regex("(?is)<(?:script|style|noscript)\\b[^>]*>.*?</(?:script|style|noscript)>")
         private val TR = Regex("(?is)<tr\\b[^>]*>(.*?)</tr>")
         private val TD = Regex("(?is)<td\\b[^>]*>(.*?)</td>")
+        private val ROW_ORIG = Regex("(?i)background(?:-color)?\\s*:")
         private val TITLE = Regex("(?is)<title[^>]*>(.*?)</title>")
         private val HEADING = Regex("(?is)<h([1-6])\\b[^>]*>(.*?)</h\\1>")
         private val LATIN = Regex("[A-Za-z]")
@@ -234,8 +254,39 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
             return if (all.size == 1) Region(all[0], all[0], false) else null
         }
 
+        /**
+         * A lyrics table of one row per line (0.0.9 feedback, CHAINSAW BLOOD): the original line's cell coloured and in
+         * bold, the rows after it in a plain cell its pronunciation and its translation. An English line the page leaves
+         * untranslated has no rows after it, so the lines are told apart by the cell, not by their order or their
+         * letters (the text-only reading took the article for a Korean song's, and a Korean note in an original's cell
+         * for the line before's translation). Empty when the table is not of this kind.
+         */
+        fun rowPairs(block: String): List<PageLine> {
+            val rows = TR.findAll(block).map { tr -> TD.findAll(tr.groupValues[1]).map { it.groupValues[0] }.toList() }.toList()
+            if (rows.count { it.size == 1 } < 8) return emptyList()
+            val out = ArrayList<PageLine>()
+            var i = 0
+            fun isOrig(cell: String) = ROW_ORIG.containsMatchIn(cell.substringBefore('>')) && "<strong" in cell
+            var origs = 0
+            while (i < rows.size) {
+                val r = rows[i]
+                if (r.size != 1 || !isOrig(r[0])) { i++; continue }
+                origs++
+                val a = cellLines(r[0]).joinToString(" ")
+                i++
+                val after = ArrayList<String>()
+                while (i < rows.size && rows[i].size == 1 && !isOrig(rows[i][0])) { cellLines(rows[i][0]).joinToString(" ").takeIf { it.isNotEmpty() }?.let { after += it }; i++ }
+                if (a.length < 2 || a.length > 180 || LyricsText.hasHangul(a) || !Pairs.hasLetters(a) || Pairs.isMetaLine(a) || Pairs.isJunkLine(a)) continue
+                val ko = after.filter { LyricsText.hasHangul(it) && !Pairs.isMetaLine(it) && !Pairs.isJunkLine(it) && it.length <= 180 }.takeLast(2)
+                if (ko.isEmpty()) continue
+                out += PageLine(a, ko.last(), if (ko.size == 2) ko[0] else null)
+            }
+            return if (origs >= 4 && out.size >= 3) out else emptyList()
+        }
+
         fun pairs(html: String, title: String?): List<PageLine> {
             val reg = region(SCRIPT_STYLE.replace(html, ""), title) ?: return emptyList()
+            rowPairs(reg.foldout ?: reg.html).takeIf { it.isNotEmpty() }?.let { return it }
             reg.foldout?.let { f ->
                 val bl = blockLines(f)
                 val p = if (junkShare(bl) <= .3f && isTranslationLayout(bl)) Pairs.fromSequential(bl) else emptyList()
@@ -270,6 +321,7 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
         fun plainLines(html: String, title: String?): List<String> {
             val reg = region(SCRIPT_STYLE.replace(html, ""), title) ?: return emptyList()
             val block = reg.foldout ?: (if (reg.lyricsHeading) reg.html else null) ?: return emptyList()
+            if (rowPairs(block).isNotEmpty()) return emptyList()
             val lines = blockLines(block)
             if (junkShare(lines) > .3f || isTranslationLayout(lines)) return emptyList()
             return lines.filter { it.length <= 180 && !Pairs.isMetaLine(it) && !Pairs.isJunkLine(it) }

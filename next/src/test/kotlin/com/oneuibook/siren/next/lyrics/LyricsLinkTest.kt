@@ -31,12 +31,41 @@ class LyricsLinkTest {
     private val candB = LyricsCand("b", "7", "いばら", "Ado", 200_000, true)
     private val changed = ArrayList<Track>()
 
-    private fun rig(auto: Lyrics? = synced("Auto")): Pair<LyricsLink, LyricsPins> {
+    private val fills = ArrayList<Lyrics>()
+
+    private fun rig(auto: Lyrics? = synced("Auto"), fillAuto: (Lyrics) -> Lyrics? = { null }): Pair<LyricsLink, LyricsPins> {
         val pins = LyricsPins(Files.createTempDirectory("pins").toFile())
         val http = LyricsHttp { _, _, _ -> null }
         val link = LyricsLink(pins, listOf(P("a", "A", emptyList(), null), P("b", "B", listOf(candB), synced("B", first = 12_000))),
-            Namuwiki(http, null), Genius(http), http, Executors.newFixedThreadPool(2), auto = { auto }, wantKo = { true }, changed = { changed += it })
+            Namuwiki(http, null), Genius(http), http, Executors.newFixedThreadPool(2), auto = { auto }, wantKo = { true }, changed = { changed += it },
+            fillAuto = { _, base, _ -> fills += base; fillAuto(base) })
         return link to pins
+    }
+
+    /**
+     * 0.0.9 feedback 7 ("싱크만 직접 연결하면 번역이 사라짐"; 0.20.0's syncedLyricsPickedByHandKeepTheAutomaticTranslation):
+     * synced lyrics picked by hand with the translation left on automatic still get the automatic translation, on the
+     * picked timing; asked once, then kept with the pick. A translation picked by hand is not filled over.
+     */
+    @Test
+    fun syncedLyricsPickedByHandKeepTheAutomaticTranslation() {
+        val (link, pins) = rig(fillAuto = { base -> base.copy(source = "Web · " + base.source, lines = base.lines.mapIndexed { i, l -> l.copy(trans = ko[i]) }) })
+        assertEquals(LyricsLink.Outcome.OK, link.linkCandidate(t, candB, synced("Auto")))
+        val l = (link.shown(t) as LyricsFor.Found).lyrics
+        assertEquals("the picked timing", 12_000L, l.lines.first().startMs)
+        assertEquals("the translation still filled in", ko, l.lines.map { it.trans })
+        assertEquals("asked on the picked lyrics", listOf(12_000L), fills.map { it.lines.first().startMs })
+        assertEquals("still a pick of the synced lyrics only", "B · いばら" to null, link.picked(t))
+        // kept: shown again without asking again
+        assertEquals(ko, (link.shown(t) as LyricsFor.Found).lyrics.lines.map { it.trans })
+        assertEquals(1, fills.size)
+        // the translation picked by hand wins and nothing is filled over it
+        fills.clear()
+        val (hand, _) = rig(fillAuto = { error("not asked") })
+        hand.linkText(t, pasted, synced("Auto"))
+        hand.linkCandidate(t, candB, synced("Auto"))
+        assertEquals(ko, (hand.shown(t) as LyricsFor.Found).lyrics.lines.map { it.trans })
+        assertTrue(fills.isEmpty())
     }
 
     private fun shown(pins: LyricsPins) = (pins.shown(t.id.value) as? LyricsFor.Found)?.lyrics

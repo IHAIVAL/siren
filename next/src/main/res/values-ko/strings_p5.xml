@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- P5: lyrics machine translation (old Settings > Lyrics "가사 번역") -->
+    <string name="key_set">설정됨</string>
+    <string name="key_remove">삭제</string>
+    <string name="mt_group">가사 번역</string>
+    <string name="mt_engine">번역 엔진</string>
+    <string name="mt_engine_off">끄기</string>
+    <string name="mt_engine_device">기기 내 번역</string>
+    <string name="mt_key">API 키</string>
+    <string name="mt_key_help_deepl">본인 DeepL API 키를 넣어 주세요(무료 키는 \":fx\"로 끝나요). 암호화해 저장하고 DeepL에만 보내요.</string>
+    <string name="mt_key_help_google">본인 Google Cloud Translation API 키를 넣어 주세요. 암호화해 저장하고 Google에만 보내요.</string>
+    <string name="mt_key_help_papago">네이버 클라우드 플랫폼(Papago Translation)에서 발급받은 값을 넣어 주세요. 암호화해 저장하고 네이버 클라우드에만 보내요.</string>
+    <string name="mt_device_unavailable">이 휴대폰에는 기기 내 번역 서비스가 없어 번역되지 않아요. 다른 엔진을 골라 주세요.</string>
+    <string name="mt_note">기본은 꺼짐이에요. 켜면 가사 소스에 자체 번역이 없는 가사만 앱 언어로 기계 번역해 각 줄 아래에 보여줘요. 기기 내 번역은 휴대폰 밖으로 보내지 않고, DeepL·Google·파파고는 본인 키로 가사 문장을 그 서비스에 보내요.</string>
+</resources>

@@ -1,0 +1,50 @@
+name: namu-probe
+# A networked look at why some Namuwiki translation lines do not land on the synced lyrics (0.0.9 feedback, lyrics
+# thread): the app's own Namuwiki and LRCLIB lookups and alignment, run once on CI (the cloud sessions cannot reach
+# namu.wiki). Words are masked in the output (NamuLiveProbe).
+on:
+  push:
+    branches: [claude/project-thread-0l4fh7]
+    paths: ['.github/workflows/namu-probe.yml', 'next/src/test/kotlin/com/oneuibook/siren/next/lyrics/NamuLiveProbe.kt']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" > /dev/null
+      # Maven Central answers runners with 429 at times: Google's mirror of it first (as the cloud sessions do)
+      - run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/central-mirror.gradle <<'G'
+          settingsEvaluated { s ->
+              [s.dependencyResolutionManagement.repositories, s.pluginManagement.repositories].each { rh ->
+                  def m = rh.maven { name = 'centralMirror'; url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  rh.remove(m); rh.addFirst(m)
+              }
+          }
+          G
+      - run: chmod +x gradlew && SIREN_LIVE=1 ./gradlew --no-daemon :next:testDebugUnitTest --tests '*NamuLiveProbe' -x behaviourDebugUnitTest || true
+      - if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          for p in glob.glob('next/build/test-results/testDebugUnitTest/*NamuLiveProbe*.xml'):
+              r = ET.parse(p).getroot()
+              for so in r.iter('system-out'):
+                  for line in (so.text or '').splitlines():
+                      if line.startswith('PROBE'): print(line)
+          PY

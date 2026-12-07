@@ -169,6 +169,7 @@ object LocalPages {
             item(key = "rows") {
                 Group(null) {
                     GroupRow(stringResource(R.string.recap_local), BIcon.RECAP, onClick = { m.open(Route.Recap(true)) })
+                    SharedRow(m)
                     GroupRow(stringResource(R.string.all_songs), BIcon.NOTE, onClick = { open(SONGS) })
                     GroupRow(stringResource(R.string.lib_albums), BIcon.ALBUM, onClick = { open(ALBUMS) })
                     GroupRow(stringResource(R.string.lib_artists), BIcon.ARTIST, onClick = { open(ARTISTS) })
@@ -200,7 +201,7 @@ object LocalPages {
                 }
             }
             item(key = "songsHead") { SectionTitle(stringResource(R.string.exp_fresh_tracks), 1) }
-            item(key = "songs") { TrackCard(songs, emptySet()) { i -> a.playLocal(songs.map { it.id }, i) } }
+            item(key = "songs") { val checks by m.checks.collectAsState(); TrackCard(songs, checks) { i -> a.playLocal(songs.map { it.id }, i) } }
             item(key = "albumsHead") { SectionTitle(stringResource(R.string.exp_discover_albums), 2) }
             item(key = "albums") {
                 val sq = win.squareDp.dp
@@ -219,10 +220,11 @@ object LocalPages {
         val st by lib.state.collectAsState()
         LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
         val found = remember(st.songs, q) { LocalLibrary.search(st.songs, q).map(LocalLibrary::item) }
+        val checks by m.checks.collectAsState()
         if (found.isEmpty()) { Caption(stringResource(R.string.no_results)); return }
         Column {
             SectionTitle(stringResource(R.string.songs))
-            found.take(100).forEachIndexed { i, t -> TrackRow(t, false, { a.playLocal(found.map { it.id }, i) }) }
+            found.take(100).forEachIndexed { i, t -> TrackRow(t, t.id in checks, { a.playLocal(found.map { it.id }, i) }) }
         }
     }
 
@@ -252,6 +254,7 @@ object LocalPages {
 fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding: PaddingValues, root: Boolean = false, title: String = group?.title.orEmpty()) {
     val lib = m.local ?: return
     val st by lib.state.collectAsState()
+    val checks by m.checks.collectAsState()
     LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
     val album = group != null && LocalLibrary.isAlbumKey(group.uri)
     val sortKey = if (album) "lsort_album" else "lsort_list"
@@ -300,7 +303,7 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
                     if (t.disc > 0) stringResource(R.string.disc_n, t.disc) else stringResource(R.string.disc_other),
                     Modifier.fillMaxWidth().padding(start = 20.dp, top = if (i == 0) 6.dp else 18.dp, end = 20.dp, bottom = 6.dp),
                     style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = LocalLook.current.text2))
-                TrackRow(it, false, { play(i) }, lead = if (numbers) (if (t.trackNo > 0) t.trackNo.toString() else "–") else null)
+                TrackRow(it, it.id in checks, { play(i) }, lead = if (numbers) (if (t.trackNo > 0) t.trackNo.toString() else "–") else null)
             }
         }
     }

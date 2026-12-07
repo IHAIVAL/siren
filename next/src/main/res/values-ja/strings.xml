@@ -25,6 +25,7 @@
     <string name="output_usb">USB オーディオ</string>
     <string name="output_switch">出力を切り替え</string>
     <string name="output_no_devices">ほかのデバイスがありません。先にデバイスで Spotify を開いてください。</string>
+    <string name="output_restricted">このデバイスはここから操作できません</string>
     <string name="output_limit">Spotify のリクエスト上限のため、今はデバイス一覧を読み込めません。</string>
     <string name="continue_playing">続けて再生</string>
     <string name="queue_empty">キューに曲はありません</string>
@@ -40,6 +41,9 @@
     <string name="play_failed_code">再生リクエストに失敗しました (%1$s)</string>
     <string name="play_device_error">このスマホのプレーヤーのエラー: %1$s</string>
     <string name="play_no_sound">Spotifyは曲を受け付けましたが、このスマホのプレーヤーが再生を始めませんでした (%1$s)</string>
+    <string name="play_remote_gone">%1$sに接続できません</string>
+    <string name="play_starting">プレーヤーを起動しています</string>
+    <string name="play_transfer_failed">%1$sに切り替えられませんでした</string>
     <string name="play_no_sound_unknown">理由不明</string>
     <string name="relogin_streaming">アプリ内で直接再生するには、設定 › アカウントで「再連携」を押してください。</string>
     <string name="lyrics_hook">歌詞を手動で設定</string>

@@ -74,8 +74,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val liked by m.liked.ids.collectAsState()
     // the one menu host (old GlassMenu): popovers and sheets over everything, closed first by Back
     val menus = remember { MenuHost() }
-    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null }
-    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.unlike = null; m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null }
+    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null || app.editing != null || app.sharing != null }
+    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.sharing = null; m.menu.unlike = null; m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null; app.editing = null; app.sharing = null }
     // the app tour on the first launch, once (old MainActivity: TourPage.shouldAutoShow)
     LaunchedEffect(Unit) { if (com.oneuibook.siren.next.settings.Tour.shouldAutoShow(m.prefs)) m.open(com.oneuibook.siren.next.browse.Route.Settings("tour")) }
     var split by remember { mutableStateOf(false) }
@@ -98,6 +98,13 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     LaunchedEffect(tid, liked) {
         val t = app.store.value.track ?: return@LaunchedEffect
         if (t.id.source == Source.SPOTIFY) { val on = t.id.local in liked; if (on != t.liked) app.store.update { it.copy(track = it.track?.copy(liked = on)) } }
+    }
+    // ＋'s ✓ follows the app's own likes (PORT_PLAN 3.1, old likeChanged)
+    val appLiked by app.playlists.likedIds.collectAsState()
+    LaunchedEffect(tid, appLiked) {
+        val t = app.store.value.track ?: return@LaunchedEffect
+        val on = t.id in appLiked
+        if (on != t.appLiked) app.store.update { it.copy(track = it.track?.copy(appLiked = on)) }
     }
     LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
     LaunchedEffect(Unit) { Updater.autoCheck(activity, m.prefs) { com.oneuibook.siren.next.settings.offer(activity, it) } }
@@ -169,11 +176,13 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                 }
                 override fun like() {
                     val t = app.store.value.track ?: return
+                    // (Apple Music: the song's "love" rating, old AppleMusic.toggleLove)
+                    if (t.id.source == Source.APPLE) { app.apple.toggleLove(); return }
                     if (t.id.source != Source.SPOTIFY) return
                     m.liked.set(t.id.local, !t.liked)
                     app.store.update { it.copy(track = it.track?.copy(liked = !t.liked)) }
                 }
-                override fun add() = pm.plus({ like() }, itemOf(app.store.value))
+                override fun add() = pm.plus()
                 override fun more() = pm.more(itemOf(app.store.value))
                 override fun output() = pm.output()
                 override fun quality() = pm.sound()
@@ -181,7 +190,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                     // (old goArtist + leaveForPage: the artist's page; the player makes room for it)
                     val t = app.store.value.track?.takeIf { it.id.source == Source.SPOTIFY } ?: return
                     app.io.execute {
-                        val a = runCatching { m.spotify.get("/tracks/${t.id.local}").optJSONArray("artists")?.optJSONObject(0) }.getOrNull() ?: return@execute
+                        // (API diet A8: the player already knows the artist; asked only when it doesn't)
+                        val a = if (t.artistId.isNotEmpty()) org.json.JSONObject().put("id", t.artistId).put("name", t.artist.substringBefore(", "))
+                            else runCatching { m.spotify.get("/tracks/${t.id.local}").optJSONArray("artists")?.optJSONObject(0) }.getOrNull() ?: return@execute
                         val id = a.optString("id").ifEmpty { return@execute }
                         app.main.post {
                             motion.run(motion.sheet, 0f)
@@ -223,6 +234,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             // "가사 직접 연결" from the Aa menu (b32 item 8)
             app.linking?.let { com.oneuibook.siren.next.browse.LyricsLinkSheet(app, it) }
             app.lyricsInfo?.let { com.oneuibook.siren.next.browse.LyricsInfoSheet(app, it) }
+            app.editing?.let { com.oneuibook.siren.next.browse.LyricsEditSheet(app, it) }
+            app.sharing?.let { com.oneuibook.siren.next.browse.LyricsShareSheet(app, it) }
             MenuLayer(menus, dark)
         }
     }
@@ -294,12 +307,19 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
     override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) =
         app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
     override fun playUris(uris: List<String>, index: Int) = app.play.playUris(uris, index)
+    override fun playShared(id: String, index: Int, shuffle: Boolean) { app.playlists.get(id)?.let { app.mixed.play(it, index, shuffle) } }
     override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
         val by = app.library.byId()
         val list = ids.mapNotNull { by[it] }
         val at = list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0)
         app.play.playLocal(list, at, sourceKey, sourceTitle, shuffle)
     }
+    override fun playApple(tracks: List<com.oneuibook.siren.next.state.Track>, index: Int, collection: com.oneuibook.siren.next.apple.ApplePlayback.Collection?,
+                           context: com.oneuibook.siren.next.state.PlayContext) = app.play.playApple(tracks, index, collection, context)
+    override fun signIn(source: Source) {
+        if (source == Source.APPLE) com.oneuibook.siren.next.apple.AppleMusic.signIn(activity, app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE))
+    }
+    override fun startApple() = com.oneuibook.siren.next.apple.AppleMusic.start(activity, app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE))
     override fun askLocalPermission() {
         val p = mutableListOf(com.oneuibook.siren.next.local.LocalLibrary.permission())
         runCatching { activity.requestPermissions(p.toTypedArray(), MainActivity.REQ_LOCAL) }

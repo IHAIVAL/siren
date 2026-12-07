@@ -19,6 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -32,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 
@@ -55,11 +59,27 @@ object DetailLoad {
         return all.map { t -> t.copy(image = t.image ?: img, albumUri = t.albumUri.ifEmpty { it.uri }, albumName = t.albumName.ifEmpty { o.optString("name") }) }
     }
 
+    /** Mine, or one I edit with others; unknown (no saved profile) counts as readable. */
+    fun readable(s: SpotifyBrowse, o: org.json.JSONObject): Boolean {
+        if (o.optBoolean("collaborative")) return true
+        val owner = o.optJSONObject("owner")?.optString("id").orEmpty()
+        val me = runCatching { s.fromSaved { s.get("/me") }.optString("id") }.getOrNull().orEmpty()
+        return owner.isEmpty() || me.isEmpty() || owner == me
+    }
+
     /** "items" since 2026 ("tracks" before); the playlist's own page of entries when the object has none. */
     fun playlist(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> {
         val o = runCatching { s.get("/playlists/${it.id}") }.getOrNull()
         val a = (o?.optJSONObject("items") ?: o?.optJSONObject("tracks"))?.optJSONArray("items")
         if (a != null) return Items.of(a)
+        // (API diet A11, Feb 2026 development mode: a playlist's songs are read only for playlists I made or edit with
+        // others; someone else's is not asked of the developer API at all (old Spotify's 0-call filter). Spotify's web
+        // player reads them (PORT_PLAN P6); when it cannot, the page says so.)
+        if (o != null && !readable(s, o)) {
+            val web = s.web("/playlists/${it.id}/items?limit=50", true)?.optJSONArray("items")
+            if (web != null) return Items.of(web)
+            throw ApiError(403, "someone else's playlist", "not_own_playlist")
+        }
         // (Feb 2026: at most 50 per page on /playlists/{id}/items)
         val id = it.id
         return runCatching { Items.of(s.page("/playlists/$id/items?limit=50")) }.getOrElse { Items.of(s.page("/playlists/$id/tracks?limit=50")) }
@@ -71,8 +91,9 @@ object DetailLoad {
 fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues) {
     val look = LocalLook.current
     val ctx = LocalContext.current
-    val liked by m.liked.ids.collectAsState()
-    val got = rememberLoaded(m.spotify, item.uri) { DetailLoad.tracks(m.spotify, item) }
+    val liked by m.checks.collectAsState()
+    var attempt by remember { mutableStateOf(0) }
+    val got = rememberLoaded(m.spotify, item.uri to attempt) { DetailLoad.tracks(m.spotify, item) }
     val tracks = (got as? Loaded.Ok)?.value.orEmpty()
     if (tracks.isNotEmpty()) LaunchedEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
     fun play(i: Int, shuffle: Boolean = false) {
@@ -80,6 +101,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         val uris = tracks.map { it.uri }
         if (shuffle) a.playUris(uris.shuffled(), 0) else a.playContext(item.uri, uris.getOrNull(i), uris, i)
     }
+    var pageMenu by remember { mutableStateOf(false) }
     PageFrame(item.title, padding, onBack = { m.back() }) {
         item(key = "head") {
             BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current)) {
@@ -96,13 +118,21 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
                         PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) { play(0) }
                         Spacer(Modifier.width(12.dp))
                         PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(48.dp)) { play(0, true) }
+                        // (old DetailPage menu's "공용 플레이리스트에 모두 추가", PORT_PLAN 3.2: the page's songs into a shared playlist)
+                        if (m.playlists != null && tracks.any { it.isTrack } && !DetailLoad.isShow(item)) {
+                            Spacer(Modifier.width(4.dp))
+                            Icon(BIcon.MORE, look.text2, Modifier.size(48.dp).pressable(Press.ICON, { pageMenu = true }), size = 18f)
+                        }
                     }
                 }
             }
         }
         when (got) {
             Loaded.Loading -> item { Spinner(140) }
-            is Loaded.Failed -> item { Caption(ctx.getString(R.string.load_failed)) }
+            is Loaded.Failed -> item {
+                // (API diet A6: Spotify's wait says how long and asks again itself; anything else can be tried again)
+                LoadFailed(got) { attempt++ }
+            }
             is Loaded.Ok -> {
                 if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
                 val numbered = DetailLoad.isAlbum(item) || item.type == "audiobook"
@@ -114,4 +144,16 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             }
         }
     }
+    if (pageMenu) OverBars(m, "detail_menu") { Sheet(key = "detail_menu:" + item.uri, title = item.title, subtitle = item.subtitle, art = item.image, onClose = { pageMenu = false }) { dismiss ->
+        SheetRow(stringResource(R.string.upl_add_all), BIcon.LIST) {
+            dismiss()
+            val album = DetailLoad.isAlbum(item)
+            // (an album's songs come without the album's picture and name)
+            val songs = tracks.filter { it.isTrack }.map { t ->
+                t.copy(image = t.image ?: item.image, albumName = t.albumName.ifEmpty { if (album) item.title else "" },
+                    albumUri = t.albumUri.ifEmpty { if (album) item.uri else "" })
+            }
+            m.menu.sharing = SharePick(songs, item.title, item.image)
+        }
+    } }
 }

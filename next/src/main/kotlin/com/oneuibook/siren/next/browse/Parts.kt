@@ -142,6 +142,21 @@ fun Caption(text: String) {
     BasicText(text, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp), style = Type.caption.copy(color = look.text2))
 }
 
+/**
+ * A list that could not load: what Spotify said ([failedText]: its wait in minutes, its day's budget, or "couldn't load")
+ * and, unless it asked to wait (asked again by itself when the wait ends), a button to try again (0.0.12 feedback D+,
+ * "불러오지 못했어요 … 다시 시도 없음"; one look for every page that loads a list).
+ */
+@Composable
+fun LoadFailed(f: Loaded.Failed, retry: () -> Unit) {
+    Caption(failedText(androidx.compose.ui.platform.LocalContext.current, f))
+    if (f.code != 429 && f.reason != "not_own_playlist") Row(Modifier.fillMaxWidth().testTag(TAG_RETRY), horizontalArrangement = Arrangement.Center) {
+        PillButton(BIcon.REPEAT, stringResource(R.string.retry), false, Modifier.height(44.dp)) { retry() }
+    }
+}
+
+internal const val TAG_RETRY = "load_retry"
+
 /** A horizontal row of cards: page margin 20dp at the start, the gap after each card (old Widgets.rail, gap = spacing + 4). */
 @Composable
 fun <T> Rail(items: List<T>, cardDp: Dp, gapDp: Int = 8, key: ((T) -> Any)? = null, card: @Composable (Int, T) -> Unit) {
@@ -212,7 +227,7 @@ fun TrackRow(
 ) {
     val look = LocalLook.current
     val menu = LocalItemMenu.current
-    val more = onMore ?: if (it.isTrack && menu != null) ({ menu(it) }) else null
+    val more = onMore ?: if ((it.isTrack || it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) && menu != null) ({ menu(it) }) else null
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {
@@ -245,11 +260,10 @@ fun RowSeparator(start: Dp = 74.dp, end: Dp = 14.dp) {
 fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: (Int) -> Unit) {
     val look = LocalLook.current
     val cols = items.chunked(3)
+    val win = rememberWin()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val avail = max(120f, maxWidth.value - PAGE_MARGIN * 2)
-        val gap = 10f
-        val per = max(1, ((avail + gap) / (369f - PAGE_MARGIN * 2 + gap)).toInt())
-        val colW = (avail - (per - 1) * gap) / per
+        val (per, colW, gap) = TrackGrid.grid(avail, win.w)
         // (b42, user "어차피 위에 스크롤 창 있으니 다음/지난 창 안보이게": a page is what fits, and the pages stand a page
         // margin apart, so at rest the next and the last one are just off the screen; they stood 10dp apart and showed
         // 10dp of themselves at both edges)
@@ -269,7 +283,7 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
                         sheet.forEachIndexed { k, col ->
                             val ci = si * per + k
                             val shape = RoundedCornerShape(22.dp)
-                            Column(Modifier.width(colW.dp).background(look.card, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
+                            Column(Modifier.width(colW.dp).testTag(TAG_TRACK_COL).background(look.card, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
                                 .padding(vertical = 4.dp)) {
                                 col.forEachIndexed { r, it ->
                                     if (r > 0) RowSeparator()
@@ -285,6 +299,38 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
 }
 
 internal const val TAG_TRACK_PAGES = "track_pages"
+internal const val TAG_TRACK_COL = "track_col"
+
+/** [TrackColumns]' columns: how many to a page, their width and the gap between them (dp). */
+object TrackGrid {
+    const val GAP = 10f
+    /** A column at about the folded page's width (old trackColumns). */
+    const val BASE = 369f - PAGE_MARGIN * 2
+    /** Half a wide window's page wider than this (a tablet's) keeps the plain rule. */
+    const val HALF_MAX = 480f
+
+    data class Grid(val per: Int, val colW: Float, val gap: Float)
+
+    private fun plain(avail: Float): Grid {
+        val per = max(1, ((avail + GAP) / (BASE + GAP)).toInt())
+        return Grid(per, (avail - (per - 1) * GAP) / per, GAP)
+    }
+
+    /**
+     * The columns in a page [avail] wide (between its margins) in a window [winW] wide. On a wide window the columns are
+     * as wide as in the half page beside the player (a foldable's 5:5 split), as many as fit, the room left between
+     * them, so opening or expanding the player only moves the cards (0.0.9 feedback 4, "최근 들은 곡 카드 크기 바뀜":
+     * 477 ↔ 501 px on the 폴드 울트라; the recent tiles' rule, [RecentTiles.grid]).
+     */
+    fun grid(avail: Float, winW: Float): Grid {
+        if (winW < com.oneuibook.siren.next.layout.WindowKind.WIDE_MIN_W) return plain(avail)
+        val half = (winW - com.oneuibook.siren.next.layout.SplitShare.BAND) / 2f - PAGE_MARGIN * 2
+        val col = plain(half).colW
+        if (col > HALF_MAX || col > avail) return plain(avail)
+        val per = max(1, ((avail + GAP) / (col + GAP)).toInt())
+        return Grid(per, col, if (per > 1) (avail - per * col) / (per - 1) else GAP)
+    }
+}
 
 @Composable
 private fun PageDots(count: Int, pos: Float, look: Look) {

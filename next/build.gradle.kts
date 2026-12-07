@@ -54,6 +54,9 @@ android {
         compose = true
     }
 
+    // (lyrics-ui 2.0.0's source, vendored: vendor/lyrics-ui/README.md)
+    sourceSets.getByName("main").kotlin.srcDir("vendor/lyrics-ui/src")
+
     signingConfigs {
         if (keystoreProps.getProperty("storeFile") != null) {
             create("release") {
@@ -109,9 +112,11 @@ dependencies {
     // Maven (checked 2026-12-05)
     implementation("androidx.media3:media3-session:1.11.1")
     // the lyrics' lines and their motion (user 12-06 "가사 애니메이션 … 걍 외부 라이브러리 써"; the versions the old app
-    // has, app/build.gradle.kts; brings Compose material3 with it, which Next itself does not use)
-    implementation("com.mocharealm.accompanist:lyrics-ui:2.0.0")
+    // has, app/build.gradle.kts). lyrics-ui 2.0.0 is built from its source in vendor/lyrics-ui (Apache-2.0; 0.0.8 b49
+    // feedback 1: its caption drawing changed, see vendor/lyrics-ui/README.md); it no longer brings Compose material3.
     implementation("com.mocharealm.accompanist:lyrics-core:0.5.1")
+    // (what lyrics-ui 2.0.0 itself depends on for its rounded line backgrounds; it came with it before, same version)
+    implementation("com.mocharealm.gaze:capsule-android:2.1.1-patch2")
     // the frosted glass of the bars, strip, menus and sheets (user 12-06 "14 ㅇㅋ": Haze approved; latest stable on
     // Maven Central, checked 2026-12-06: 2.x keeps the blur in its own artifact)
     implementation("dev.chrisbanes.haze:haze:2.2.0")
@@ -129,7 +134,7 @@ dependencies {
 // picture test (ui/LyricsShotTest): the lyrics library lays its lines out off the main thread and shows them on a later
 // frame, which never comes after another UI test.
 tasks.withType<Test>().configureEach {
-    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); isFailOnNoMatchingTests = false }
+    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.ListingRetryTest"); isFailOnNoMatchingTests = false }
 }
 afterEvaluate {
     val unit = tasks.named<Test>("testDebugUnitTest")
@@ -138,7 +143,7 @@ afterEvaluate {
         group = "verification"
         testClassesDirs = files(provider { unit.get().testClassesDirs })
         classpath = files(provider { unit.get().classpath })
-        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest") }
+        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.ListingRetryTest") }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

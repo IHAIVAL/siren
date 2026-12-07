@@ -42,12 +42,14 @@ import kotlinx.coroutines.withContext
 fun LibraryPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: Int) {
     val ctx = LocalContext.current
     val profile by m.profile.collectAsState()
-    val liked by m.liked.ids.collectAsState()
+    val liked by m.checks.collectAsState()
     fun open(res: Int, kind: String) = m.open(Route.Listing(ctx.getString(res), kind))
     PageFrame(stringResource(R.string.tab_library), padding, avatar = { AccountButton(m) }) {
         item(key = "rows") {
             Group(null) {
                 GroupRow(stringResource(R.string.recap_spotify), BIcon.RECAP, onClick = { m.open(Route.Recap(false)) })
+                // (old LibraryPage: the shared playlists second, their count as the badge)
+                m.playlists?.let { SharedRow(m) }
                 GroupRow(stringResource(R.string.lib_liked), BIcon.HEART, onClick = { open(R.string.lib_liked, "liked") })
                 GroupRow(stringResource(R.string.lib_playlists), BIcon.QUEUE, onClick = { open(R.string.lib_playlists, "playlists") })
                 GroupRow(stringResource(R.string.lib_albums), BIcon.ALBUM, onClick = { open(R.string.lib_albums, "albums") })
@@ -64,10 +66,11 @@ fun LibraryPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
         }
         item(key = "savedHead") { SectionTitle(ctx.getString(R.string.lib_recently_saved)) }
         item(key = "saved") {
-            val got = rememberLoaded(m.spotify, "lib_saved" to refresh) { Items.of(m.spotify.page("/me/tracks?limit=20")) }
+            var attempt by remember { mutableStateOf(0) }
+            val got = rememberLoaded(m.spotify, Triple("lib_saved", refresh, attempt)) { Items.of(m.spotify.page("/me/tracks?limit=20")) }
             when (got) {
                 Loaded.Loading -> Spinner(120)
-                is Loaded.Failed -> Caption(stringResource(R.string.load_failed))
+                is Loaded.Failed -> LoadFailed(got) { attempt++ }
                 is Loaded.Ok -> {
                     val l = got.value
                     LaunchedEffect(l) { m.liked.learn(l.map { it.id }) }
@@ -108,17 +111,18 @@ object Listings {
 @Composable
 fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues, root: Boolean = false) {
     val ctx = LocalContext.current
-    val liked by m.liked.ids.collectAsState()
+    val liked by m.checks.collectAsState()
     val title = r.title.ifEmpty { if (r.kind == "liked") ctx.getString(R.string.lib_liked) else "" }
     val all = remember(r) { mutableStateListOf<BrowseItem>() }
     var next by remember(r) { mutableStateOf<String?>(Listings.path(r.kind)) }
-    var failed by remember(r) { mutableStateOf<Int?>(null) }
+    // (0.0.12 feedback D+: why it failed, asked again when Spotify's wait ends, or by the button)
+    var failed by remember(r) { mutableStateOf<Loaded.Failed?>(null) }
     var loading by remember(r) { mutableStateOf(false) }
     val state = rememberLazyListState()
     val tracks = Listings.isTracks(r.kind)
     suspend fun more() {
         val p = next ?: return
-        if (loading) return
+        if (loading || failed != null) return
         loading = true
         val res = withContext(Dispatchers.IO) { runCatching { m.spotify.get(p) } }
         loading = false
@@ -128,9 +132,17 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
             val l = Items.of(src.optJSONArray("items"))
             all += l
             if (r.kind == "liked") m.liked.learn(l.map { it.id }) else if (tracks) m.liked.check(l.map { it.id })
-        }.onFailure { failed = (it as? com.oneuibook.siren.next.spotify.ApiError)?.code ?: 0; next = null }
+        }.onFailure { failed = failedOf(it, m.spotify) }
     }
-    LaunchedEffect(r) { more() }
+    var attempt by remember(r) { mutableStateOf(0) }
+    LaunchedEffect(r, attempt) { failed = null; more() }
+    // (Spotify asked to wait: the page asks again by itself once the wait is over, for as long as it is open)
+    LaunchedEffect(failed) {
+        val f = failed ?: return@LaunchedEffect
+        if (!f.waiting) return@LaunchedEffect
+        kotlinx.coroutines.delay(maxOf(f.waitMs, 5_000L) + 500)
+        attempt++
+    }
     val nearEnd by remember { derivedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 8 } }
     LaunchedEffect(nearEnd, all.size) { if (nearEnd && all.isNotEmpty()) more() }
     // (a bottom-bar place: the tab's first page, big title and the account button, no back)
@@ -148,15 +160,11 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
             if (tracks) TrackRow(it, it.id in liked, { m.playList(a, r.kind, all, i) })
             else EntityRow(it) { m.openItem(it, a) }
         }
+        val f = failed
         if (loading) item { Spinner(90) }
-        else if (all.isEmpty()) item {
-            val f = failed
-            Caption(stringResource(when {
-                f == null -> R.string.empty
-                r.kind == "episodes" && (f == 401 || f == 403) -> R.string.lib_episodes_scope
-                else -> R.string.load_failed
-            }))
-        }
+        else if (f != null && r.kind == "episodes" && (f.code == 401 || f.code == 403) && all.isEmpty()) item { Caption(stringResource(R.string.lib_episodes_scope)) }
+        else if (f != null) item { LoadFailed(f) { attempt++ } }
+        else if (all.isEmpty()) item { Caption(stringResource(R.string.empty)) }
     }
 }
 
@@ -179,4 +187,13 @@ fun EntityRow(it: BrowseItem, round: Boolean = it.isArtist, onClick: () -> Unit)
         }
         Icon(BIcon.CHEVRON, look.text3, Modifier.size(18.dp), size = 15f)
     }
+}
+
+/** The library's shared-playlists row, how many there are at its end (old uplBadge). */
+@Composable
+fun SharedRow(m: BrowseModel) {
+    val pls = m.playlists ?: return
+    val v by pls.version.collectAsState()
+    val n = remember(v) { pls.list().size }
+    GroupRow(stringResource(R.string.upl_title), BIcon.LIST, if (n > 0) n.toString() else null, onClick = { m.open(Route.Shared(null)) })
 }

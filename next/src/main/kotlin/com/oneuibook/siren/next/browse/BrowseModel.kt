@@ -12,7 +12,9 @@ import com.oneuibook.siren.next.state.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,8 +40,15 @@ interface BrowseActions {
     fun sleepStatus(): String? = null
     /** A newer version is known: a dot on the update tile. */
     fun updateKnown(): Boolean = false
+    /** A shared playlist ([com.oneuibook.siren.next.playlist.UnifiedPlaylists]) from its [index]-th song (PORT_PLAN 3.2). */
+    fun playShared(id: String, index: Int, shuffle: Boolean) {}
     /** Sign-in for a source other than Spotify (N11, N12). */
     fun signIn(source: Source) {}
+    /** Apple Music songs from [index], or the whole [collection] (PORT_PLAN P6, old AppleMusic.play). */
+    fun playApple(tracks: List<com.oneuibook.siren.next.state.Track>, index: Int, collection: com.oneuibook.siren.next.apple.ApplePlayback.Collection?,
+                  context: com.oneuibook.siren.next.state.PlayContext) {}
+    /** Apple Music's page is wanted (its pages are shown): it starts, if it hasn't (old `if (AppleMusic.web == null) start`). */
+    fun startApple() {}
     /** Spotify was signed out in Settings: the shell lets go of what was playing. */
     fun loggedOut() {}
     /** Settings > Lyrics changed ([com.oneuibook.siren.next.settings.LyricsPrefs]); [clearCache]: drop the kept lyrics too. */
@@ -62,10 +71,12 @@ sealed interface Route {
     data class Recap(val local: Boolean) : Route
     /** An artist's releases in full, with the discography chip picked ([filter]). */
     data class Releases(val all: List<BrowseItem>, val filter: Int) : Route
+    /** The shared playlists ([id] null), or one of them (old UnifiedPlaylistsPage / UnifiedPlaylistDetailPage). */
+    data class Shared(val id: String?) : Route
 }
 
 /** A page tab: the fixed ones and the places the bottom bar can hold ([NavTabs]). */
-enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH, SONGS, PLAYLISTS, ALBUMS, ARTISTS, RECAP, SETTINGS }
+enum class Tab { HOME, EXPLORE, LIBRARY, SEARCH, SONGS, PLAYLISTS, ALBUMS, ARTISTS, SHARED, RECAP, SETTINGS }
 
 /**
  * The browse side's state (one per app): its Spotify reads, the liked songs, the profile, the chosen source, and each
@@ -93,17 +104,37 @@ class BrowseModel(
     /** Settings > Spotify account > sign out: the sign-in, the kept answers and the profile go. */
     fun logout(a: BrowseActions) {
         auth?.logout()
-        io.execute { spotify.forget("/") }
+        io.execute { spotify.erase("/") }
         _profile.value = null
         liked.forget()
         a.loggedOut()
         refresh++
     }
 
-    val liked = LikedSongs(spotify, io)
+    val liked = LikedSongs(spotify, io, prefs)
+
+    /**
+     * The ✓ in song lists: Spotify's likes and the app's own (＋, any source; PORT_PLAN 3.1). Spotify songs by their bare
+     * id, songs on this phone as "local:<n>" (their item ids). 0.20.0 showed the app's likes only.
+     */
+    val checks: StateFlow<Set<String>> by lazy {
+        val out = MutableStateFlow(liked.ids.value)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            val app = playlists?.likedIds ?: kotlinx.coroutines.flow.MutableStateFlow(emptySet())
+            kotlinx.coroutines.flow.combine(liked.ids, app) { s, a -> s + a.map { if (it.source == Source.SPOTIFY) it.local else it.value } }
+                .collect { out.value = it }
+        }
+        out
+    }
     val homePrefs = HomePrefs(prefs)
     val search = SearchState(prefs)
     val menu = ItemMenu(spotify, io) { profile.value?.id }
+
+    /** Shared playlists and the app's likes (PORT_PLAN 3.1–3.2); the app sets it. */
+    var playlists: com.oneuibook.siren.next.playlist.UnifiedPlaylists? = null
+    /** What goes to Spotify in batches (PORT_PLAN 3.3); the app sets it. */
+    var sync: com.oneuibook.siren.next.spotify.SpotifySync? = null
 
     /** On-device music (the pages of 내 기기 음악 read it); the app sets it. */
     var local: com.oneuibook.siren.next.local.LocalLibrary? = null
@@ -160,10 +191,11 @@ class BrowseModel(
 
     /**
      * Pull to refresh: what was kept is dropped and the pages load again; while Spotify asks the app to wait the kept
-     * answers stay (a reload would only fail, old HomePage.onPullRefresh).
+     * answers stay (a reload would only fail, old HomePage.onPullRefresh). (API diet A5) Only my own lists go, as the old
+     * invalidateUserCache: albums, artists and songs (kept a week or a day) are not asked again for a pull.
      */
     fun pullRefresh() = io.execute {
-        if (spotify.browseWaitMs() <= 0L) spotify.forget("/")
+        if (spotify.browseWaitMs() <= 0L) spotify.forget("/me/", "/playlists/")
         refresh++
     }
     private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
@@ -253,7 +285,11 @@ class BrowseModel(
 sealed interface Loaded<out T> {
     data object Loading : Loaded<Nothing>
     data class Ok<T>(val value: T, val fresh: Boolean) : Loaded<T>
-    data class Failed(val code: Int, val message: String) : Loaded<Nothing>
+    /** [waitMs]: Spotify asked to wait this long (429), the list is asked again when it ends; [reason] as ApiError's. */
+    data class Failed(val code: Int, val message: String, val waitMs: Long = 0, val reason: String = "") : Loaded<Nothing> {
+        /** Spotify asked to wait (not its day's budget): asked again by itself when the wait ends. */
+        val waiting: Boolean get() = code == 429 && reason != "budget"
+    }
 }
 
 /** A kept answer with nothing in it is not drawn (the row would hide, then come back when the fresh one arrives). */
@@ -273,11 +309,35 @@ fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<
         mutableStateOf<Loaded<T>>(runCatching { spotify.fromSaved(load) }.getOrNull()?.takeUnless(::nothing)?.let { Loaded.Ok(it, false) } ?: Loaded.Loading)
     }
     LaunchedEffect(key) {
-        val r = withContext(Dispatchers.IO) { runCatching { load() } }
-        v = r.fold({ Loaded.Ok(it, true) }, { e ->
-            val code = (e as? com.oneuibook.siren.next.spotify.ApiError)?.code ?: 0
-            if (v is Loaded.Ok) v else Loaded.Failed(code, e.message ?: "")
-        })
+        // (API diet A6, 0.0.8 b49 feedback 4–5: a list Spotify asked to wait for is asked again when the wait ends; what
+        // was shown stays meanwhile. 0.0.12 feedback B/D: for as long as the list is on screen, not four times and then
+        // grey cards for good)
+        while (true) {
+            val r = withContext(Dispatchers.IO) { runCatching { load() } }
+            val e = r.exceptionOrNull()
+            if (e == null) { v = Loaded.Ok(r.getOrThrow(), true); break }
+            val f = failedOf(e, spotify)
+            if (v !is Loaded.Ok) v = f
+            if (!f.waiting) break
+            delay(maxOf(f.waitMs, 5_000L) + 500)
+        }
     }
     return v
+}
+
+/** A load's failure as a [Loaded.Failed]: Spotify's code, reason and how long it asked to wait. */
+fun failedOf(e: Throwable, spotify: SpotifyBrowse): Loaded.Failed {
+    val api = e as? com.oneuibook.siren.next.spotify.ApiError
+    val code = api?.code ?: 0
+    val wait = maxOf(api?.waitMs ?: 0L, if (code == 429) spotify.browseWaitMs() else 0L)
+    return Loaded.Failed(code, e.message ?: "", wait, api?.reason ?: "")
+}
+
+/** What a failed list says: Spotify's wait in minutes (or seconds), its day's budget, or the plain "couldn't load". */
+fun failedText(ctx: android.content.Context, f: Loaded.Failed): String = when {
+    f.code == 429 && f.reason == "budget" -> ctx.getString(com.oneuibook.siren.next.R.string.load_budget)
+    f.code == 429 && f.waitMs >= 60_000 -> ctx.getString(com.oneuibook.siren.next.R.string.load_wait_min, ((f.waitMs + 59_999) / 60_000).toInt())
+    f.code == 429 -> ctx.getString(com.oneuibook.siren.next.R.string.load_wait_s, maxOf(1, ((f.waitMs + 999) / 1000).toInt()))
+    f.code == 403 && f.reason == "not_own_playlist" -> ctx.getString(com.oneuibook.siren.next.R.string.playlist_not_readable)
+    else -> ctx.getString(com.oneuibook.siren.next.R.string.load_failed)
 }

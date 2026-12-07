@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 0.0.10: Spotify's waits on pages (API diet A6), someone else's playlist (A11), lyric sizes in sp (feedback 3) -->
+    <string name="load_wait_min">Spotify asked the app to wait %1$d min. It will try again then.</string>
+    <string name="load_wait_s">Spotify asked the app to wait %1$d s. It will try again then.</string>
+    <string name="load_budget">Today\'s Spotify request budget is used up. Showing what was saved.</string>
+    <string name="playlist_not_readable">This playlist\'s songs can\'t be shown yet. Spotify only lets apps read playlists you made or edit together.</string>
+</resources>

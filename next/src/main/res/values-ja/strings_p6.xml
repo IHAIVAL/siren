@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PORT_PLAN P6: Spotify web-player fallback, artist overview (0.20.0 strings as they were) -->
+<resources>
+    <string name="open_fallback">制限中はウェブプレーヤーから読み込む</string>
+    <string name="open_fallback_note">Spotifyの開発者APIが待機を求めたとき、アーティスト・アルバム・曲・検索・公開プレイリストの画面をSpotifyのウェブプレーヤー(open.spotify.com)からバックグラウンドで読み込みます。下でウェブプレーヤーにログインすると、お気に入りの曲、保存したアルバム、フォロー中のアーティスト、自分のプレイリストもそこから読み込みます。非公式の方法のため、Spotifyがウェブプレーヤーを変えると使えなくなることがあります。</string>
+    <string name="open_signin">ウェブプレーヤーにログイン</string>
+    <string name="open_signed_in">ログイン済み</string>
+    <string name="open_signed_out">未ログイン</string>
+    <string name="open_signout_confirm">ウェブプレーヤーからログアウトしますか？ライブラリは開発者APIと保存済みの内容だけになります。</string>
+    <string name="artist_related">ファンはこちらも聴いています</string>
+    <string name="artist_about">アーティスト情報</string>
+    <string name="artist_monthly">月間リスナー %1$s人</string>
+    <string name="artist_followers">フォロワー %1$s人</string>
+    <string name="artist_world_rank">世界%1$d位</string>
+    <string name="artist_cities">よく聴かれている都市</string>
+    <string name="artist_city_listeners">%1$s人</string>
+    <!-- Apple Music through its web player (0.20.0 AppleMusic, ApplePages) -->
+    <string name="apple_signout">Apple Musicからサインアウト</string>
+    <string name="apple_signin_prompt">Apple IDでサインインすると、Apple Musicのライブラリを再生できます。Appleのウェブプレーヤーをそのまま使います。</string>
+    <string name="apple_note">非公式の連携です。Siren内でmusic.apple.comを使って再生します。Appleがウェブプレーヤーを変えると動かなくなることがあり、フル再生にはサブスクリプションが必要です。</string>
+    <string name="apple_loading">Apple Musicを開いています…</string>
+    <string name="apple_load_failed">Apple Musicのウェブプレーヤーを開けませんでした。タップして開いて確認してください。</string>
+    <string name="apple_play_failed">Apple Musicで再生できませんでした</string>
+    <string name="apple_signin_needed">先にApple Musicにサインインしてください</string>
+    <string name="apple_recent_added">最近追加した項目</string>
+    <string name="apple_recent_played">最近再生した曲</string>
+    <string name="apple_for_you">おすすめ</string>
+    <string name="apple_restoring">Apple Musicに再サインインしています…</string>
+</resources>

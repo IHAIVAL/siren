@@ -13,7 +13,7 @@ import android.media.audiofx.AudioEffect
 object SystemEq {
     const val REQUEST_PANEL = 79
 
-    fun panel(c: Context, session: Int = 0): Intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
+    fun panel(c: Context, session: Int = com.oneuibook.siren.next.local.LocalVoice.audioSession()): Intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
         .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, session)
         .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, c.packageName)
         .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
@@ -23,4 +23,19 @@ object SystemEq {
     /** Equalizer apps expect startActivityForResult (they read the calling package). */
     @Suppress("DEPRECATION")
     fun open(a: Activity): Boolean = runCatching { a.startActivityForResult(panel(a), REQUEST_PANEL) }.isSuccess
+
+    /** The session announced to the system equalizer (0 = none). */
+    private var announced = 0
+
+    /** On-device songs play on [session]: the system equalizer may attach to it (old Eq.attach). */
+    fun attach(c: Context, session: Int) {
+        if (session <= 0 || session == announced) return
+        runCatching {
+            c.applicationContext.sendBroadcast(Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
+                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, session)
+                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, c.packageName)
+                .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC))
+            announced = session
+        }
+    }
 }

@@ -17,6 +17,8 @@ import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsText
 import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.spotify.SpotifyApi
+import com.oneuibook.siren.next.spotify.SpotifyOpen
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.Track
 import org.json.JSONArray
@@ -149,6 +151,8 @@ object SelfTest {
         playback(app)
         phase = "spotify"; notifyUi()
         spotify(app)
+        phase = "apple"; notifyUi()
+        apple(a)
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
         providers(app, now)
@@ -418,6 +422,10 @@ object SelfTest {
         // (0.0.7 feedback 3, "곡 넘길때마다 튓튓": the in-app player's last fades as the page timed them)
         val fades = com.oneuibook.siren.next.spotify.SpotifyWebDevice.fades.toList()
         sb.append("\nlast fades (in-app player): ").append(if (fades.isEmpty()) "none" else fades.joinToString(", "))
+        // (CONNECT_PLAN C2: how often the in-app player had to connect again since the app started)
+        sb.append("\nin-app player reconnects: ").append(com.oneuibook.siren.next.spotify.SpotifyWebDevice.reconnect.total)
+            .append(", pages made again: ").append(com.oneuibook.siren.next.spotify.SpotifyWebDevice.restarts)
+            .append(", last no-device recovery: ").append(app.spotify.lastRecovery)
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
     }
 
@@ -432,14 +440,22 @@ object SelfTest {
         val sb = StringBuilder()
         sb.append("client ID: ").append(if (id.isEmpty()) "not set" else mask(id)).append('\n')
         sb.append("signed in: ").append(app.auth.loggedIn).append(", streaming scope: ").append(app.auth.hasScope("streaming")).append('\n')
-        sb.append("waiting: ").append(if (left > 0) (left / 60_000).toString() + " min (" + app.api.lastRateReason + ")" else "no")
+        sb.append("waiting: ").append(if (left > 0) (left / 60_000).toString() + " min (" + app.api.lastRateReason + ")" else "no").append('\n')
+        sb.append("web player fallback: ").append(if (SpotifyOpen.enabled()) "on" else "off").append(", usable ").append(SpotifyOpen.usable())
+            .append(", signed in ").append(SpotifyOpen.signedIn()).append(", answers this run ").append(app.browse.spotify.webAnswers.get())
+            .append(" (failed ").append(app.browse.spotify.webFailed.get()).append(')')
         when {
             id.isEmpty() -> st.done("FAIL", "no Client ID", sb.toString())
             !app.auth.loggedIn -> st.done("FAIL", "not signed in", sb.toString())
-            left > 3_600_000 -> st.done("FAIL", "request limit used up, " + (left / 3_600_000 + 1) + " h left", sb.toString())
+            left > 3_600_000 -> st.done(if (SpotifyOpen.usable()) "WARN" else "FAIL", "request limit used up, " + (left / 3_600_000 + 1) + " h left", sb.toString())
             left > 0 -> st.done("WARN", "Spotify asks to wait " + (left / 1000) + " s", sb.toString())
             else -> st.done("PASS", "signed in, no wait", sb.toString())
         }
+        // (A10: how many requests today, of what kind, and every 429; to see whether a "couldn't load" was Spotify's limit)
+        val rq = add("spotify", "requests (today and this run)")
+        val today = app.api.browseToday()
+        rq.done(if (app.api.count429.get() > 0 || today >= SpotifyApi.BROWSE_BUDGET) "WARN" else "INFO",
+            "${app.api.apiToday()} today (${today} browsing), 429 × ${app.api.count429.get()}", app.api.report())
         for ((name, path, key) in listOf(Triple("Web API answer (/me)", "/me", "id"), Triple("player state (/me/player)", "/me/player", "device"),
                 Triple("queue (/me/player/queue)", "/me/player/queue", "queue"))) {
             val me = add("spotify", name)
@@ -459,9 +475,83 @@ object SelfTest {
                 me.done("FAIL", e.javaClass.simpleName + ": " + e.message, null, SystemClock.elapsedRealtime() - t0)
             }
         }
+        webPlayer()
+    }
+
+    /** 0.20.0's web-player checks (PORT_PLAN P6): one album through it, and signed in, the library's first rows. */
+    private fun webPlayer() {
+        val web = add("spotify", "web player fallback (an album)")
+        if (!SpotifyOpen.enabled()) web.done("SKIP", "switched off in settings")
+        else {
+            val t0 = SystemClock.elapsedRealtime()
+            SpotifyOpen.lastFailure = null
+            val o = try { SpotifyOpen.get("/albums/4aawyAB9vmqN3uQ7FjRGTy") } catch (e: Exception) { null }
+            val ms = SystemClock.elapsedRealtime() - t0
+            if (o != null && o.optString("name").isNotEmpty()) web.done("PASS", "\"" + o.optString("name") + "\", " + (o.optJSONObject("tracks")?.optJSONArray("items")?.length() ?: 0) + " songs", null, ms)
+            else web.done("FAIL", "no answer from the web player (usable=" + SpotifyOpen.usable() + ")", SpotifyOpen.lastFailure, ms)
+        }
+        // (signed in to the web player, the library comes from there too while the API waits; the answer's keys go in the
+        // report when it cannot be read, so its reader can be fixed from a tester's report)
+        val lib = add("spotify", "web player library (signed in)")
+        if (!SpotifyOpen.enabled()) { lib.done("SKIP", "switched off in settings"); return }
+        if (!SpotifyOpen.signedIn()) { lib.done("SKIP", "web player not signed in"); return }
+        val parts = ArrayList<String>()
+        var bad = 0
+        val detail = StringBuilder()
+        val t0 = SystemClock.elapsedRealtime()
+        for ((name, path) in listOf("liked" to "/me/tracks?limit=5", "playlists" to "/me/playlists?limit=5",
+                "albums" to "/me/albums?limit=5", "artists" to "/me/following?type=artist&limit=5")) {
+            SpotifyOpen.lastFailure = null
+            val o = try { SpotifyOpen.get(path) } catch (e: Exception) { null }
+            val src = o?.optJSONObject("artists") ?: o
+            if (src?.optJSONArray("items") != null) parts.add(name + " " + src.optInt("total"))
+            else { bad++; parts.add("$name failed"); detail.append(name).append(": ").append(SpotifyOpen.lastFailure).append('\n') }
+        }
+        val pl = try { SpotifyOpen.get("/playlists/37i9dQZF1DXcBWIGoYBM5M") } catch (e: Exception) { null }
+        if (pl?.optJSONObject("items")?.optJSONArray("items") != null) parts.add("public playlist " + pl.optJSONObject("items")!!.optJSONArray("items")!!.length())
+        else { bad++; parts.add("public playlist failed"); detail.append("playlist: ").append(SpotifyOpen.lastFailure).append('\n') }
+        lib.done(if (bad == 0) "PASS" else "FAIL", parts.joinToString(", "), detail.toString().ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
     }
 
     // ------------------------------------------------------------------ lyrics
+
+    // ------------------------------------------------------------------ Apple Music (old SelfTest.apple, PORT_PLAN P6)
+
+    private fun apple(a: Activity) {
+        val it = add("apple", "web player, sign-in kept")
+        val am = com.oneuibook.siren.next.apple.AppleMusic
+        val p = prefs(a)
+        if (!am.used(p)) { it.done("SKIP", "Apple Music was never used on this phone"); return }
+        val t0 = SystemClock.elapsedRealtime()
+        if (am.web == null) onMain { am.start(a, p) }
+        var waited = 0L
+        while (waited < 45_000 && !am.status.value.kit && am.status.value.problem == null) { Thread.sleep(500); waited += 500 }
+        var w2 = 0L
+        while (w2 < 15_000 && am.status.value.restoring) { Thread.sleep(500); w2 += 500 }
+        val ms = SystemClock.elapsedRealtime() - t0
+        val st = am.status.value
+        val signedBefore = p.getBoolean("apple_signed_in", false)
+        val cookies = try { android.webkit.CookieManager.getInstance().getCookie("https://music.apple.com") } catch (e: Throwable) { null }
+        val names = cookies?.split(';')?.map { c -> c.substringBefore('=').trim() }?.filter { n -> n.isNotEmpty() } ?: emptyList()
+        val sb = StringBuilder()
+        sb.append("MusicKit ready: ").append(st.kit).append(", problem: ").append(st.problem).append('\n')
+        sb.append("signed in now: ").append(st.auth).append(", signed in before: ").append(signedBefore).append(", restoring: ").append(st.restoring).append('\n')
+        sb.append("cookies (names only): ").append(names.joinToString(", ").ifEmpty { "none" }).append('\n')
+        sb.append("media-user-token cookie: ").append(names.contains("media-user-token")).append('\n')
+        sb.append("Widevine: ").append(widevine())
+        when {
+            !st.kit -> it.done("FAIL", "page did not come up (" + (st.problem ?: "timeout") + ")", sb.toString(), ms)
+            signedBefore && !st.auth -> it.done("FAIL", "signed in before, but not now (sign-in not kept)", sb.toString(), ms)
+            !st.auth -> it.done("WARN", "page up, not signed in", sb.toString(), ms)
+            else -> it.done("PASS", "page up and signed in", sb.toString(), ms)
+        }
+    }
+
+    private fun widevine(): String = try {
+        val uuid = java.util.UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L)
+        if (!android.media.MediaDrm.isCryptoSchemeSupported(uuid)) "not supported"
+        else android.media.MediaDrm(uuid).let { d -> try { "security level " + d.getPropertyString("securityLevel") } finally { d.close() } }
+    } catch (e: Throwable) { "? (" + e.javaClass.simpleName + ")" }
 
     private fun lyricsNow(app: SirenApp, now: Track?) {
         val it = add("lyrics", "now playing: what was found")

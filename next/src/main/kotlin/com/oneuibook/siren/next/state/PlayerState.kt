@@ -47,6 +47,11 @@ data class Track(
     val durationMs: Long = 0,
     val artUrl: String? = null,
     val liked: Boolean = false,
+    /** (API diet A8) Spotify ids of the album and the first artist, when the player or the list gave them ("" unknown). */
+    val albumId: String = "",
+    val artistId: String = "",
+    /** Liked in the app (＋, PORT_PLAN 3.1; any source): ＋ shows the accent ✓. [liked] is Spotify's own ♡. */
+    val appLiked: Boolean = false,
 )
 
 /**

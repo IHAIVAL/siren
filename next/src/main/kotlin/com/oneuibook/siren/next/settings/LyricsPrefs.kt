@@ -22,18 +22,28 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
 
         /** The built-in orders (user 12-02 "NetEase 먼저"; "나무위키보다 웹 검색 결과", "벅스가사는 웹 아래"). */
         val SYNC = listOf("netease", "lrclib", "qq", "kugou")
-        /** (0.0.7 feedback 18, "웹가사 우선도 티스토리 나무위키 블로그": Tistory posts, Namuwiki, then the other blogs) */
-        val FILL = listOf("tistory", "namu", "web", "bugs", "youtube", "genius")
+        /** (0.0.7 feedback 18, "웹가사 우선도 티스토리 나무위키 블로그": Tistory posts, Namuwiki, then the other blogs; 12-07: yure.me first) */
+        val FILL = listOf("yure", "tistory", "namu", "web", "bugs", "youtube", "genius")
         /** The order before 0.0.8: kept as it was it is the old built-in one, and becomes the new one. */
         val FILL_007 = listOf("web", "namu", "bugs", "youtube", "genius")
         /** On by default only in a Korean app (old koreanOnly): the Korean web, Namuwiki, YouTube captions, Genius. */
-        val KOREAN_ONLY = setOf("tistory", "web", "namu", "youtube", "genius")
+        val KOREAN_ONLY = setOf("yure", "tistory", "web", "namu", "youtube", "genius")
 
         fun key(id: String) = "lyr_src_$id"
         /** A window that is the main screen's (an unfolded inner screen, a tablet), not a phone-sized cover screen's. */
         fun mainScreen(w: Float, h: Float) = minOf(w, h) >= 480f && maxOf(w, h) >= 600f
+        /**
+         * Which sizes the player's lyrics take: the main screen's, except in a foldable's split, where the player has half
+         * the inner screen and takes the cover screen's (0.0.9 feedback 3, "스플릿뷰에서는 커버 값으로"); [expanded]: the
+         * player has come to rest at the full window.
+         */
+        fun mainSizes(w: Float, h: Float, foldSplit: Boolean, expanded: Boolean) = mainScreen(w, h) && (!foldSplit || expanded)
         /** The preview's lines on the main screen at 100 % (0.0.7 feedback 7, "전체화면 가사 너무 작은듯"; cover screen 26). */
         const val MAIN_PREVIEW_SP = 32f
+        /** The main screen's lyrics page as it showed (the roomy column's [com.oneuibook.siren.next.layout.LyricsLook.ROOMY_SP]). */
+        const val MAIN_PAGE_SP = 28f
+        const val SP_MIN = 18f
+        const val SP_MAX = 48f
         fun isSync(id: String) = id in SYNC
     }
 
@@ -52,21 +62,33 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
      * over the plateau and the lyrics page, each on the cover screen (a phone-sized window) and on the main screen (a
      * wide window: an unfolded inner screen, a tablet). One size set before 0.0.8 ([SCALE]) is where each starts.
      */
-    enum class Size(val key: String, val main: Boolean, val page: Boolean) {
-        COVER_PREVIEW("lyrics_scale_cover_preview", false, false),
-        COVER_PAGE("lyrics_scale_cover_page", false, true),
-        MAIN_PREVIEW("lyrics_scale_main_preview", true, false),
-        MAIN_PAGE("lyrics_scale_main_page", true, true);
+    enum class Size(val key: String, val main: Boolean, val page: Boolean, val spKey: String, val baseSp: Float) {
+        COVER_PREVIEW("lyrics_scale_cover_preview", false, false, "lyrics_sp_cover_preview", 26f),
+        COVER_PAGE("lyrics_scale_cover_page", false, true, "lyrics_sp_cover_page", 26f),
+        MAIN_PREVIEW("lyrics_scale_main_preview", true, false, "lyrics_sp_main_preview", MAIN_PREVIEW_SP),
+        MAIN_PAGE("lyrics_scale_main_page", true, true, "lyrics_sp_main_page", MAIN_PAGE_SP);
 
         companion object {
             fun of(main: Boolean, page: Boolean) = entries.first { it.main == main && it.page == page }
         }
     }
 
+    /** The 0.0.8 percent, kept only to carry it over ([sp]). */
     fun scale(s: Size) = prefs.getFloat(s.key, prefs.getFloat(SCALE, 1f)).coerceIn(SCALE_MIN, SCALE_MAX)
-    /** In 5% steps (old F1: 80–150%). */
-    fun setScale(s: Size, x: Float) {
-        prefs.edit().putFloat(s.key, (Math.round(x.coerceIn(SCALE_MIN, SCALE_MAX) * 20f) / 20f)).apply(); changed()
+
+    /**
+     * The lines' size in sp (0.0.8 b49 feedback 3, "퍼센트라 같은 100%여도 크기가 다름": the four percents multiplied
+     * four different bases, 26, 32 and a width rule of 22–28). The size set is the size drawn, the same number the same
+     * size on every screen; one saved as a percent starts as that percent of the base it had (so nothing changes size).
+     */
+    fun sp(s: Size): Float {
+        val v = prefs.getFloat(s.spKey, -1f)
+        return (if (v > 0f) v else Math.round(scale(s) * s.baseSp).toFloat()).coerceIn(SP_MIN, SP_MAX)
+    }
+
+    /** In 1sp steps. */
+    fun setSp(s: Size, v: Float) {
+        prefs.edit().putFloat(s.spKey, Math.round(v.coerceIn(SP_MIN, SP_MAX)).toFloat()).apply(); changed()
     }
 
     fun on(id: String) = prefs.getBoolean(key(id), id !in KOREAN_ONLY || korean())
@@ -78,12 +100,15 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         val saved = prefs.getString(if (sync) ORDER_SYNC else ORDER_FILL, null)?.split(',').orEmpty().filter { it in all }.distinct()
         // (Tistory came in 0.0.8: an order saved before it is the old default → the new default; one dragged by hand
         // gets Tistory just before the web search, which it was part of)
-        if (!sync && saved.isNotEmpty() && "tistory" !in saved) {
-            if (saved == FILL_007) return FILL
-            val i = saved.indexOf("web")
-            if (i >= 0) return (saved.take(i) + "tistory" + saved.drop(i)).let { l -> l + all.filter { it !in l } }
+        var kept = saved
+        if (!sync && kept.isNotEmpty() && "tistory" !in kept) {
+            if (kept == FILL_007) return FILL
+            val i = kept.indexOf("web")
+            if (i >= 0) kept = kept.take(i) + "tistory" + kept.drop(i)
         }
-        return saved + all.filter { it !in saved }
+        // (yure.me came in 12-07, first: an order saved before it gets it on top, user "출처 우선에 yure.me도 추가")
+        if (!sync && kept.isNotEmpty() && "yure" !in kept) kept = listOf("yure") + kept
+        return kept + all.filter { it !in kept }
     }
 
     fun setOrder(sync: Boolean, ids: List<String>) {

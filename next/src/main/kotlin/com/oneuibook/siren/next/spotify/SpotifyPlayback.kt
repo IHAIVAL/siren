@@ -18,12 +18,21 @@ interface InAppDevice {
     fun previous()
     fun seek(ms: Long)
     fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit)
+    /** The page's level from where it is to [to] over [ms] ([tag]: what the fade is for; crossfade "end" / "in"). */
+    fun fade(to: Float, ms: Int, tag: String) {}
+    /** The level back to full at once, silently (a song that stopped at the end of its fade). */
+    fun restoreVolume() {}
     /** The user wants sound: start the device if it is not running or has failed (old Player.play did this). */
     fun wake() {}
     /** The device's page exists (it may not be ready yet); false when it could not be started at all. */
     val running: Boolean get() = true
     /** The device's last error, for the note when a play made no sound. */
     val lastError: String? get() = null
+    /**
+     * C3 (Prism SpotifyWeb.restartForStaleDevice): Spotify no longer knows this device's id: a new page, which registers
+     * with a new id. [running] stays true meanwhile.
+     */
+    fun restart() {}
 }
 
 /**
@@ -58,6 +67,18 @@ class SpotifyPlayback(
         const val SOUND_WAIT_MS = 6000L
         /** [Problem.code]: Spotify took the play, the in-app device never started. */
         const val NO_SOUND = -2
+        /** [Problem.code]: the other device that was playing is gone ([Problem.detail] its name; S2). */
+        const val REMOTE_GONE = -3
+        /** [Problem.code]: not a failure, a note: the in-app player is being started again (C3, Prism "플레이어 시작 중"). */
+        const val STARTING = -5
+        /** C3: after a transfer to the new in-app device, the play is sent again this much later (Prism). */
+        const val RETRY_AFTER_TRANSFER_MS = 350L
+        /** N1: a command to the in-app device with no state back by then asks `/me/player`. */
+        const val STATE_WAIT_MS = 1500L
+        /** [Problem.code]: playback could not be moved to the device picked ([Problem.detail] its name; N3). */
+        const val TRANSFER_FAILED = -4
+        /** N3: answers naming another device than the one picked are ignored this long; then the real state is shown. */
+        const val TRANSFER_CONFIRM_MS = 8000L
         /**
          * `/me/player` while a song plays elsewhere and the app is on screen: just after the shown song should end (the
          * next one is known at once), never more than 90 s apart (b19 review, user "API로 재생 확인이면 소모량"); every
@@ -67,8 +88,14 @@ class SpotifyPlayback(
         /** How long after the song's expected end the player is asked. */
         const val POLL_END_MARGIN_MS = 1_500L
         const val POLL_SESSION_MS = 180_000L
+        /** C5: the in-app device's safety check is skipped when `/me/player` was asked this recently (Prism 85 s). */
+        const val SAFETY_SKIP_MS = 85_000L
+        /** C7: a reported position this close to the player's own clock keeps the clock (Prism 1.2 s). */
+        const val SMOOTH_MS = 1200L
         /** After ⏭/⏮ through the session: if by then it names another song than the one shown, ask once (old rule). */
         const val SESSION_SKIP_CHECK_MS = 2500L
+        /** The crossfade's check while the in-app player plays (old FadeTicker). */
+        const val TICK_MS = 250L
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     }
 
@@ -78,6 +105,10 @@ class SpotifyPlayback(
      */
     data class Problem(val code: Int, val detail: String = "")
     @Volatile var onProblem: (Problem) -> Unit = {}
+
+    /** How the last "no device" was handled (self-test): "listed", "restarted", "restarted+transfer", "none". */
+    @Volatile var lastRecovery: String = "-"
+        private set
 
     /** The device Spotify last reported playing (null: no session anywhere, or not known yet). */
     @Volatile var reportedDevice: Device? = null
@@ -91,8 +122,11 @@ class SpotifyPlayback(
     /** When the in-app device last said it plays; and which play the "no sound" check belongs to. */
     @Volatile private var soundAt = Long.MIN_VALUE / 2
     @Volatile private var playSeq = 0
-    /** Fade on play / pause (ms; the setting comes with N10). */
-    var pauseFadeMs = 0
+    /** Fade on play / pause (ms; Settings > 재생 > 일시정지·재생 페이드, old LocalMusic.PAUSE_FADE_MS). */
+    val pauseFadeMs: Int get() = com.oneuibook.siren.next.local.LocalSound.pauseFadeMs(prefs)
+    /** Crossfade on the in-app player: the song fading out at its end (null: none). */
+    private var endFadeId: String? = null
+    private var ticking = false
 
     val wantedRepeat: RepeatMode get() = SpotifyMapping.repeatOf(prefs.getString("repeat", "off"))
 
@@ -109,7 +143,7 @@ class SpotifyPlayback(
         if (!yielded && st.playback.playing && st.track?.id?.source == com.oneuibook.siren.next.state.Source.SPOTIFY) {
             lastCommand = clock()
             if (inAppActive) device.togglePlay(true, 0)
-            else if (!(sessionCtl() && session.pause())) command("PUT", "/me/player/pause")
+            else if (!(sessionCtl() && session.pause())) command("PUT", "/me/player/pause", user = false)
         }
         yielded = true
     }
@@ -130,6 +164,17 @@ class SpotifyPlayback(
             else ((p.durationMs - p.positionAt(clock())) / p.speed.coerceAtLeast(0.1f) + POLL_END_MARGIN_MS).toLong()
                 .coerceIn(REFRESH_MIN_MS, POLL_MAX_MS)
         }
+    }
+
+    /**
+     * C5 (Prism Player.POLL, user card 12-07 "확인 간격은 그대로"): while the in-app device plays and the app is on
+     * screen, `/me/player` once every 90 s (none if anything asked in the last 85 s): the safety net under N1. Other
+     * devices keep [pollMs] as it was.
+     */
+    fun safetyCheck() {
+        if (yielded || !inAppActive || !store.value.playback.playing) return
+        if (clock() - lastRefresh < SAFETY_SKIP_MS) return
+        refresh(force = true)
     }
 
     /**
@@ -161,10 +206,30 @@ class SpotifyPlayback(
         }
     }
 
+    private var refreshQueued = false
+
+    /** `/me/player` now, or once the 4 s limit allows it (asked at most once meanwhile). */
+    private fun refreshSoon() {
+        val wait = lastRefresh + REFRESH_MIN_MS - clock()
+        if (wait <= 0) { refresh(); return }
+        if (refreshQueued) return
+        refreshQueued = true
+        later(wait) { refreshQueued = false; refresh() }
+    }
+
     /** A `/me/player` answer asked at [requestedAt]. */
     fun applyApi(o: JSONObject, requestedAt: Long) {
         if (yielded || requestedAt < lastCommand) return
         val snap = SpotifyMapping.fromPlayer(o)
+        val moving = transferTo
+        if (moving != null) {
+            when {
+                snap?.device?.id == moving.id -> transferTo = null
+                // (Spotify still names the device left: not moved yet)
+                requestedAt < transferUntil -> return
+                else -> { transferTo = null; onProblem(Problem(TRANSFER_FAILED, moving.name)) }
+            }
+        }
         com.oneuibook.siren.next.ci.Ci.note("api answer playing=${snap?.playing} device=${snap?.device?.id}")
         if (snap == null) {
             reportedDevice = null
@@ -176,17 +241,101 @@ class SpotifyPlayback(
             if (id == skipFrom && clock() < skipUntil) return
             skipFrom = null
         }
-        merge(snap)
+        merge(snap, smooth = true)
+    }
+
+    /** When the in-app device last sent any state (N1). */
+    @Volatile private var sdkAt = Long.MIN_VALUE / 2
+
+    /**
+     * N1 (a): the page reported no state (the SDK does this when playback is no longer on this device, e.g. taken by the
+     * PC's Spotify): `/me/player` once, so the player names where it went. Not in the SDK's documentation: checked on a
+     * phone; (b) and the 90 s check stand in if it never comes.
+     */
+    fun onSdkLost() {
+        if (yielded || !inAppActive) return
+        refresh(force = true)
+    }
+
+    /**
+     * N1 (b): a ⏯ ⏭ ⏮ or seek sent to the in-app device must bring a state back; if none came in 1.5 s, playback may have
+     * left this device without a word: `/me/player` once. (Next asked nothing while the in-app device played, so the
+     * player stayed on "이 휴대폰, 일시정지" and ▶ did nothing.)
+     */
+    private fun expectState() {
+        val at = clock()
+        later(STATE_WAIT_MS) { if (sdkAt <= at && inAppActive && !yielded) refresh(force = true) }
     }
 
     /** A state from the in-app device. */
     fun onSdkState(s: SdkState) {
+        sdkAt = clock()
         val mine = device.deviceId ?: return
+        endFadeIn(s)
         if (!s.paused) soundAt = clock()
         if (yielded) return
-        if (reportedDevice != null && reportedDevice!!.id != mine) return
+        if (transferTo?.id == mine) transferTo = null
+        if (reportedDevice != null && reportedDevice!!.id != mine) {
+            // N2: another device was playing and this one now plays (the PC's Spotify picked "Siren Next"): Next ignored
+            // these states and showed the old device for up to 90 s. `/me/player` once (the 4 s limit kept)
+            if (!s.paused && transferTo == null) refreshSoon()
+            return
+        }
         if (repeatOneNet(s)) return
         merge(SpotifyMapping.fromSdk(s, mine, inAppName))
+        if (!s.paused) ensureTicker()
+    }
+
+    // ---- crossfade on the in-app player (old SpotifyWeb F1): the SDK plays one song at a time, so the songs don't
+    // overlap: the last seconds fade out and the next song fades in.
+
+    /** A light tick (4 a second) while the in-app player plays (old FadeTicker). */
+    private fun ensureTicker() {
+        if (ticking) return
+        ticking = true
+        later(TICK_MS) { tick() }
+    }
+
+    private fun tick() {
+        if (yielded || !inAppActive || !store.value.playback.playing) { ticking = false; return }
+        endFadeTick()
+        later(TICK_MS) { tick() }
+    }
+
+    /** Starts the end fade near the song's end; seeking back out of it brings the level back (old endFadeTick). */
+    fun endFadeTick() {
+        val st = store.value
+        val id = st.track?.id?.local ?: return
+        if (!inAppActive || !st.playback.playing) return
+        val xf = com.oneuibook.siren.next.local.LocalSound.crossfadeMs(prefs)
+        val dur = st.playback.durationMs.takeIf { it > 0 } ?: st.track.durationMs
+        if (xf <= 0 || dur <= 0) return
+        val len = minOf(xf.toLong(), dur / 3)
+        val left = dur - st.playback.positionAt(clock())
+        val fadingId = endFadeId
+        if (fadingId != null) {
+            // seeked back out of the fade: the level back up
+            if (fadingId == id && left > len + 1500) { endFadeId = null; device.fade(1f, 300, "in") }
+            return
+        }
+        if (len < 1000 || left > len || left < 300) return
+        endFadeId = id
+        device.fade(0f, maxOf(200L, left - 250).toInt(), "end")
+    }
+
+    /** The in-app player moved on after an end fade (another song, or the same one from the top): fade in. */
+    private fun endFadeIn(s: SdkState) {
+        val fadingId = endFadeId ?: return
+        if (s.paused) {
+            // stopped at the end (nothing after it): the level back up for the next play, silently
+            endFadeId = null
+            device.restoreVolume()
+            return
+        }
+        if (s.trackId == fadingId && s.positionMs >= 2000) return
+        endFadeId = null
+        val xf = com.oneuibook.siren.next.local.LocalSound.crossfadeMs(prefs)
+        device.fade(1f, (xf / 2).coerceIn(300, 4000), "in")
     }
 
     /** The in-app device's last state, for the repeat-one safety net. */
@@ -211,9 +360,9 @@ class SpotifyPlayback(
             device.seek(0)
             device.togglePlay(wasPlaying = false, fadeMs = 0)
         } else {
-            command("PUT", withDevice("/me/player/play"), JSONObject().put("uris", JSONArray().put(prev.trackUri)).toString())
+            command("PUT", withDevice("/me/player/play"), JSONObject().put("uris", JSONArray().put(prev.trackUri)).toString(), user = false)
         }
-        sendRepeat(RepeatMode.ONE)
+        sendRepeat(RepeatMode.ONE, user = false)
         return true
     }
 
@@ -231,17 +380,25 @@ class SpotifyPlayback(
         }
     }
 
-    private fun merge(s: SpotifySnapshot) {
+    /**
+     * [smooth] (C7, Prism Player.apply): a `/me/player` answer for the same song, still playing, within 1.2 s of the
+     * player's own clock keeps the clock (the answer is late by the request's time; taking it made the bar and the
+     * lyrics jump a little at every check).
+     */
+    private fun merge(s: SpotifySnapshot, smooth: Boolean = false) {
         reportedDevice = s.device
         val now = clock()
         store.update { st ->
+            val local = st.playback.positionAt(now)
+            val keepClock = smooth && s.track != null && s.track.id == st.track?.id && st.playback.playing && s.playing &&
+                kotlin.math.abs(s.positionMs - local) <= SMOOTH_MS
             var n: PlayerState = st
             val t = s.track
             if (t != null && t.id != st.track?.id) n = n.withTrack(t, st.palette)
             else if (t != null && st.track != null && st.track.durationMs <= 0 && t.durationMs > 0) n = n.copy(track = st.track.copy(durationMs = t.durationMs))
             val dur = n.track?.durationMs ?: 0
             n.copy(
-                playback = n.playback.copy(playing = s.playing, positionMs = s.positionMs, reportedAtMs = now, durationMs = dur),
+                playback = n.playback.copy(playing = s.playing, positionMs = if (keepClock) local else s.positionMs, reportedAtMs = now, durationMs = dur),
                 shuffle = s.shuffle,
                 repeat = wantedRepeat,
                 // (the same place keeps the name the queue found for it)
@@ -257,7 +414,7 @@ class SpotifyPlayback(
         if (repeatFixTrack != trackId) { repeatFixTrack = trackId; repeatFixes = 0 }
         if (repeatFixes >= 2) return
         repeatFixes++
-        sendRepeat(wantedRepeat)
+        sendRepeat(wantedRepeat, user = false)
     }
 
     // ---- commands ----
@@ -267,19 +424,27 @@ class SpotifyPlayback(
         store.update(f)
     }
 
-    private fun command(method: String, path: String, body: String? = null) = io {
+    /** [user]: the user pressed something (a vanished remote device is then said, S2); false for the app's own fixes. */
+    private fun command(method: String, path: String, body: String? = null, user: Boolean = true) {
+        // (where the command was meant to go, read now: the answer comes later)
+        val remote = reportedDevice?.takeIf { it.id != device.deviceId }
+        io {
         com.oneuibook.siren.next.ci.Ci.note("command $method $path")
         try {
             api.call(method, path, body)
         } catch (e: ApiError) {
             // (old Player.command: only a missing device, no Premium and a lost login are said; anything else just reads
             // the state again. b32: every failed skip, seek, shuffle or repeat was toasted as a failed play)
-            when (e.code) {
-                404 -> recoverNoDevice(method, path, body)?.let(::failedPlay)
-                401, 403 -> failedPlay(Problem(e.code, e.reason))
+            when {
+                // S2: the device playing (a TV, a PC) is gone. Prism moved the song to this phone or another device
+                // without asking; Siren says so and shows what Spotify really has. Picking "이 휴대폰" brings it here.
+                e.code == 404 && remote != null -> if (user) failedPlay(Problem(REMOTE_GONE, remote.name)) else refresh(force = true)
+                e.code == 404 -> recoverNoDevice(method, path, body) { p -> p?.let(::failedPlay) }
+                e.code == 401 || e.code == 403 -> failedPlay(Problem(e.code, e.reason))
                 else -> refresh(force = true)
             }
         } catch (e: Exception) { refresh(force = true) }
+        }
     }
 
     private fun withDevice(path: String, id: String? = targetDeviceId()): String =
@@ -292,7 +457,14 @@ class SpotifyPlayback(
         com.oneuibook.siren.next.ci.Ci.note("toggle wasPlaying=$was inApp=$inAppActive")
         if (!was) device.wake()
         optimistic { it.copy(playback = it.playback.copy(playing = !was, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
-        if (inAppActive) { device.togglePlay(was, pauseFadeMs); return }
+        if (inAppActive) {
+            val fade = pauseFadeMs
+            // (the soft toggle sets the level itself; old SpotifyWeb.togglePlay)
+            if (fade > 0) endFadeId = null
+            device.togglePlay(was, fade)
+            expectState()
+            return
+        }
         if (sessionCtl() && (if (was) session.pause() else session.play())) return
         command("PUT", if (was) "/me/player/pause" else "/me/player/play")
         later(1200) { refresh(force = true) }
@@ -307,7 +479,9 @@ class SpotifyPlayback(
         val st = store.value
         optimistic { it.copy(playback = it.playback.copy(positionMs = 0, reportedAtMs = clock())) }
         if (inAppActive) {
+            endFadeId = null
             device.switchTrack(st.playback.playing, st.track?.id?.local.orEmpty()) { if (dir > 0) device.next() else device.previous() }
+            expectState()
             return
         }
         if (sessionCtl() && (if (dir > 0) session.next() else session.previous())) {
@@ -323,7 +497,7 @@ class SpotifyPlayback(
 
     fun seek(ms: Long) {
         optimistic { it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = clock())) }
-        if (inAppActive) { device.seek(ms); return }
+        if (inAppActive) { device.seek(ms); expectState(); return }
         if (sessionCtl() && session.seek(ms)) return
         command("PUT", "/me/player/seek?position_ms=$ms")
     }
@@ -344,7 +518,8 @@ class SpotifyPlayback(
         return next
     }
 
-    private fun sendRepeat(r: RepeatMode) = command("PUT", withDevice("/me/player/repeat?state=${SpotifyMapping.repeatName(r)}"))
+    private fun sendRepeat(r: RepeatMode, user: Boolean = true) =
+        command("PUT", withDevice("/me/player/repeat?state=${SpotifyMapping.repeatName(r)}"), user = user)
 
     /** Plays [contextUri] from [offsetUri]; if Spotify refuses the context, the [fallbackUris] list from [fallbackIndex]. */
     fun playContext(contextUri: String, offsetUri: String? = null, fallbackUris: List<String> = emptyList(), fallbackIndex: Int = 0) {
@@ -352,10 +527,11 @@ class SpotifyPlayback(
         if (offsetUri != null && (offsetUri.startsWith("spotify:track:") || offsetUri.startsWith("spotify:episode:")))
             b.put("offset", JSONObject().put("uri", offsetUri))
         val fb = fallbackUris.takeIf { it.isNotEmpty() }?.let { uriBody(it, fallbackIndex) }
-        startPlay(b.toString(), fb)
+        val one = (offsetUri ?: fallbackUris.getOrNull(fallbackIndex))?.takeIf { it.startsWith("spotify:track:") || it.startsWith("spotify:episode:") }
+        startPlay(b.toString(), fb, one?.let { uriBody(listOf(it), 0) })
     }
 
-    fun playUris(uris: List<String>, index: Int) = startPlay(uriBody(uris, index), uriBody(listOfNotNull(uris.getOrNull(index)), 0))
+    fun playUris(uris: List<String>, index: Int) = startPlay(uriBody(uris, index), null, uriBody(listOfNotNull(uris.getOrNull(index)), 0))
 
     private fun uriBody(uris: List<String>, index: Int) = JSONObject().put("uris", JSONArray(uris))
         .put("offset", JSONObject().put("position", index.coerceIn(0, (uris.size - 1).coerceAtLeast(0)))).toString()
@@ -366,7 +542,7 @@ class SpotifyPlayback(
      * (user "재생은 시바 아직도 안되네"): the play went to the device Spotify last reported (often the Spotify app, no longer
      * running), Spotify said yes, nothing sounded, and the next answer put the play button back with no word why.
      */
-    private fun startPlay(body: String, fallback: String?) {
+    private fun startPlay(body: String, fallback: String?, single: String?) {
         yielded = false
         lastUserSkip = clock()
         val seq = ++playSeq
@@ -374,30 +550,59 @@ class SpotifyPlayback(
         val st = store.value
         val wasHere = inAppActive && st.playback.playing
         optimistic { it.copy(playback = it.playback.copy(playing = true, positionMs = 0, reportedAtMs = clock())) }
-        val send = { id: String? ->
-            io {
-                val path = if (id == null) "/me/player/play" else withDevice("/me/player/play", id)
-                val ok = try {
-                    api.call("PUT", path, body); true
-                } catch (e: ApiError) {
-                    when {
-                        e.code == 404 -> recoverNoDevice("PUT", "/me/player/play", body)?.let(::failedPlay) == null
-                        fallback != null && e.code != 401 && e.code != 429 -> runCatching { api.call("PUT", path, fallback) }
-                            .onFailure { f -> failedPlay(Problem((f as? ApiError)?.code ?: e.code, (f as? ApiError)?.reason ?: e.reason)) }.isSuccess
-                        else -> { failedPlay(Problem(e.code, e.reason)); false }
-                    }
-                }
-                catch (e: Exception) { failedPlay(Problem(-1, e.javaClass.simpleName)); false }
-                if (ok && id != null && id == device.deviceId) checkSound(seq, clock())
-            }
-        }
+        val send = { id: String? -> commandPlay(seq, id, body, fallback, single, fastRetry = true, allowSingle = true) }
         whenReady {
             if (seq != playSeq) return@whenReady
             val here = device.deviceId?.takeIf { device.ready }
+            // (C3 + S1: a page that is there but did not register in 8 s is made again; the play never goes out with no
+            // device then, which would sound on whatever Spotify has active. Only a phone that cannot have the in-app
+            // player at all, or whose player failed for good, still sends it that way: Spotify's answer then says why.)
+            if (here == null && device.running && !device.failed) {
+                recoverNoDevice("PUT", "/me/player/play", body, restart = true) { p -> if (p != null) failedPlay(p) else played(seq, device.deviceId) }
+                return@whenReady
+            }
             if (here == null) { send(null); return@whenReady }
             reportedDevice = Device(here, inAppName, "Smartphone", active = true)
+            endFadeId = null
             device.switchTrack(wasHere, st.track?.id?.local.orEmpty()) { send(here) }
         }
+    }
+
+    /**
+     * C4, Prism Player.commandPlay's order (MIT, 259c566a): a 404 for the in-app device is tried once more 250 ms later
+     * (it is often just registering); then the [fallback] track list; then the no-device recovery. Another refusal of the
+     * context goes to the [fallback] list, a refused list to the [single] song tapped; no Premium, a lost sign-in and the
+     * request limit are said at once. Taken: the user's repeat sent again 250 ms later (Spotify drops it on a new play).
+     */
+    private fun commandPlay(seq: Int, id: String?, body: String, fallback: String?, single: String?, fastRetry: Boolean, allowSingle: Boolean): Unit = io {
+        if (seq != playSeq) return@io
+        val path = if (id == null) "/me/player/play" else withDevice("/me/player/play", id)
+        com.oneuibook.siren.next.ci.Ci.note("play $path")
+        val here = device.deviceId?.takeIf { device.ready }
+        try {
+            api.call("PUT", path, body)
+            played(seq, id)
+        } catch (e: ApiError) {
+            if (seq != playSeq) return@io
+            val premium = e.code == 403 && (e.reason.contains("PREMIUM", true) || e.message.orEmpty().contains("premium", true))
+            when {
+                e.code == 404 && fastRetry && id != null && device.ready ->
+                    later(250) { commandPlay(seq, id, body, fallback, single, fastRetry = false, allowSingle = allowSingle) }
+                e.code == 404 && fallback != null -> commandPlay(seq, here, fallback, null, single, false, allowSingle)
+                e.code == 404 -> recoverNoDevice("PUT", "/me/player/play", body) { p -> if (p != null) failedPlay(p) else played(seq, device.deviceId) }
+                e.code == 401 || e.code == 429 || premium -> failedPlay(Problem(e.code, e.reason))
+                fallback != null -> commandPlay(seq, here, fallback, null, single, false, allowSingle)
+                allowSingle && single != null && single != body -> commandPlay(seq, here, single, null, null, false, false)
+                else -> failedPlay(Problem(e.code, e.reason))
+            }
+        } catch (e: Exception) { failedPlay(Problem(-1, e.javaClass.simpleName)) }
+    }
+
+    /** Spotify took play [seq] on [id]. */
+    private fun played(seq: Int, id: String?) {
+        if (seq != playSeq) return
+        if (id != null && id == device.deviceId) checkSound(seq, clock())
+        if (wantedRepeat != RepeatMode.OFF) later(250) { if (seq == playSeq && !yielded) sendRepeat(wantedRepeat, user = false) }
     }
 
     /** Spotify took a play for the in-app device: it must say it plays within [SOUND_WAIT_MS], else the user is told. */
@@ -421,21 +626,44 @@ class SpotifyPlayback(
     }
 
     /**
-     * No active device: the in-app one if Spotify sees it, else an active (or phone) device that takes commands. Null when
-     * it played; else what went wrong (code 0: no device at all).
+     * No active device (Prism Player.recoverNoDevice, C3): the in-app device if Spotify lists it; else a new in-app page
+     * (its id went stale, e.g. after a long pause or a network change), the request to its new id, and if Spotify still
+     * says 404, a transfer to it (play=false) and the request again 350 ms later. [done] gets null when it played, else
+     * what went wrong (code 0: no device). S1: never another device (Prism's pickFallbackOtherDevice is not taken).
+     * [restart]: make the page again even if it has no id yet (it did not register in time).
      */
-    private fun recoverNoDevice(method: String, path: String, body: String?): Problem? {
-        val list = runCatching { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }.getOrDefault(emptyList())
-        val pick = list.firstOrNull { it.id == device.deviceId && device.ready }
-            ?: device.deviceId?.takeIf { device.ready }?.let { Device(it, inAppName, "Smartphone") }
-            ?: list.filter { !it.restricted }.let { l -> l.firstOrNull { it.active } ?: l.firstOrNull { it.type.equals("Smartphone", true) } ?: l.firstOrNull() }
-            ?: return Problem(0)
+    private fun recoverNoDevice(method: String, path: String, body: String?, restart: Boolean = false, done: (Problem?) -> Unit) = io {
         val clean = path.replace(Regex("[?&]device_id=[^&]*"), "")
-        val r = runCatching { api.call(method, withDevice(clean, pick.id), body) }
-        later(1200) { refresh(force = true) }
-        val f = r.exceptionOrNull() ?: return null
-        return Problem((f as? ApiError)?.code ?: -1, (f as? ApiError)?.reason ?: f.javaClass.simpleName)
+        val list = runCatching { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }.getOrDefault(emptyList())
+        val mine = device.deviceId?.takeIf { device.ready }
+        if (!restart && mine != null && list.any { it.id == mine }) {
+            lastRecovery = "listed"
+            done(send(method, withDevice(clean, mine), body))
+            later(1200) { refresh(force = true) }
+            return@io
+        }
+        if (device.failed || !device.running) { lastRecovery = "none"; done(Problem(0)); return@io }
+        onProblem(Problem(STARTING))
+        if (restart || device.deviceId != null) device.restart()
+        whenReady {
+            val id = device.deviceId?.takeIf { device.ready }
+            if (id == null) { lastRecovery = "none"; done(Problem(0)); return@whenReady }
+            io {
+                val target = withDevice(clean, id)
+                val p = send(method, target, body)
+                if (p?.code != 404) { lastRecovery = "restarted"; done(p); later(1200) { refresh(force = true) }; return@io }
+                lastRecovery = "restarted+transfer"
+                val moved = send("PUT", "/me/player", JSONObject().put("device_ids", JSONArray().put(id)).put("play", false).toString())
+                if (moved != null) { done(moved); return@io }
+                later(RETRY_AFTER_TRANSFER_MS) { io { done(send(method, target, body)); later(1200) { refresh(force = true) } } }
+            }
+        }
     }
+
+    /** One request; null when Spotify took it, else what it said. */
+    private fun send(method: String, path: String, body: String?): Problem? = try {
+        api.call(method, path, body); null
+    } catch (e: ApiError) { Problem(e.code, e.reason) } catch (e: Exception) { Problem(-1, e.javaClass.simpleName) }
 
     /** The Connect list for the picker (official Spotify app on phones and tablets hidden). */
     fun devices(done: (List<Device>) -> Unit, failed: (ApiError) -> Unit) = io {
@@ -452,13 +680,33 @@ class SpotifyPlayback(
         transfer(Device(id, inAppName, "Smartphone"))
     }
 
-    /** The user picked [d]: playback moves there, and the player names it at once (12-03). */
+    /** N3: the device the user just picked, until Spotify names it (or [TRANSFER_CONFIRM_MS] passed). */
+    @Volatile private var transferTo: Device? = null
+    @Volatile private var transferUntil = 0L
+
+    /**
+     * The user picked [d]: playback moves there, and the player names it at once (12-03). N3: Spotify often needs more
+     * than the one check at 1.5 s; its answer then named the device left and the name flipped back. Now it is asked at
+     * 1.5, 4 and 8 s, answers naming another device are ignored until it names [d], and after 8 s the real state is shown
+     * with "〈이름〉(으)로 옮기지 못했어요". A refused transfer says the same and runs no recovery (Next's 404 recovery could
+     * start the song elsewhere).
+     */
     fun transfer(d: Device) {
         yielded = false
         val playing = store.value.playback.playing
         reportedDevice = d
+        transferTo = d
+        transferUntil = clock() + TRANSFER_CONFIRM_MS
         optimistic { it.copy(output = SpotifyMapping.output(d, device.deviceId)) }
-        command("PUT", "/me/player", JSONObject().put("device_ids", JSONArray().put(d.id)).put("play", playing).toString())
-        later(1500) { refresh(force = true) }
+        io {
+            val p = send("PUT", "/me/player", JSONObject().put("device_ids", JSONArray().put(d.id)).put("play", playing).toString())
+            if (p != null && transferTo === d) {
+                transferTo = null
+                failedPlay(Problem(TRANSFER_FAILED, d.name))
+            }
+        }
+        later(1500) { if (transferTo === d) refresh(force = true) }
+        later(4000) { if (transferTo === d) refresh(force = true) }
+        later(TRANSFER_CONFIRM_MS) { if (transferTo === d) refresh(force = true) }
     }
 }

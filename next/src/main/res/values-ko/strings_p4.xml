@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P4 lyrics 1 (old strings where 0.20.0 had them) -->
+<resources>
+    <string name="lyr_other_version_timed">(다른 버전 가사 · 시간은 대략)</string>
+    <string name="lyrics_start_guess">가사 시작 추정값으로 되돌리기</string>
+    <string name="lyr_src_loose">다른 버전 가사</string>
+    <!-- lyrics edit and share card (old LyricsEdit, LyricsCard) -->
+    <string name="lyrics_edit">직접 입력·편집</string>
+    <string name="lyrics_edit_saved_entry">내 가사 편집</string>
+    <string name="lyrics_local_label">내가 저장한 가사</string>
+    <string name="lyrics_edit_hint">[mm:ss.xx]를 붙이면 싱크 가사, 없으면 일반 가사예요. \"원문 || 번역\"으로 번역도 넣을 수 있어요.</string>
+    <string name="lyrics_edit_template">템플릿</string>
+    <string name="lyrics_edit_file">파일 (.lrc/.txt)</string>
+    <string name="lyrics_edit_current">지금 가사</string>
+    <string name="lyrics_edit_save">이 곡에 저장</string>
+    <string name="lyrics_edit_delete">삭제</string>
+    <string name="lyrics_edit_saved">이 곡의 가사를 저장했어요</string>
+    <string name="lyrics_edit_deleted">저장한 가사를 지웠어요. 다시 자동으로 찾아요.</string>
+    <string name="lyrics_edit_loading">%1$s에서 가져오는 중…</string>
+    <string name="lyrics_edit_loaded">%1$s에서 가져왔어요 · %2$d줄. 고친 뒤 저장하세요.</string>
+    <string name="lyrics_edit_none">%1$s에 이 곡의 가사가 없어요</string>
+    <string name="lyrics_edit_empty">저장할 가사가 없어요</string>
+    <string name="lyrics_edit_check_synced">싱크 가사 %1$d줄</string>
+    <string name="lyrics_edit_check_plain">일반 가사 %1$d줄</string>
+    <string name="lyrics_edit_check_trans">번역 %1$d줄</string>
+    <string name="lyrics_share">가사 공유</string>
+    <string name="lyrics_share_pick">이 줄부터 공유</string>
+    <!-- the source line above the first lyric and under the last (old Lyrics.sourceLine) -->
+    <string name="lyrics_top_lyrics">가사 %1$s</string>
+    <string name="lyrics_top_trans">번역 %1$s</string>
+</resources>

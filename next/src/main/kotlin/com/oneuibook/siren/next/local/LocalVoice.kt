@@ -36,8 +36,14 @@ class LocalVoice private constructor(private val mp: MediaPlayer) : Voice {
     override fun start() { if (ready && !gone) runCatching { mp.start() } }
     override fun pause() { if (ready && !gone) runCatching { mp.pause() } }
     override fun seekTo(ms: Long) { if (ready && !gone) runCatching { mp.seekTo(ms.toInt()) } }
-    override fun setLevel(k: Float) { if (!gone) runCatching { mp.setVolume(k, k) } }
+    override fun setVolume(left: Float, right: Float) { if (!gone) runCatching { mp.setVolume(left, right) } }
+    override fun follow(next: Voice?): Boolean {
+        if (gone || !ready) return false
+        val n = (next as? LocalVoice)?.mp
+        return runCatching { mp.setNextMediaPlayer(n) }.isSuccess
+    }
     override val position: Long get() = if (ready && !gone) runCatching { mp.currentPosition.toLong() }.getOrDefault(0L) else 0L
+    override val duration: Long get() = if (ready && !gone) runCatching { mp.duration.toLong().coerceAtLeast(0L) }.getOrDefault(0L) else 0L
     override val playing: Boolean get() = ready && !gone && runCatching { mp.isPlaying }.getOrDefault(false)
     override fun release() { gone = true; runCatching { mp.release() } }
 
@@ -46,6 +52,9 @@ class LocalVoice private constructor(private val mp: MediaPlayer) : Voice {
         fun open(c: Context, t: LocalSong): Voice? {
             val mp = MediaPlayer()
             return try {
+                // (one audio session for every on-device player: the song fading in or following gaplessly plays
+                // through the same system equalizer as the one before; old LocalMusic.session)
+                runCatching { mp.audioSessionId = session(c) }
                 mp.setWakeMode(c.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
                 mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 mp.setDataSource(c.applicationContext, Uri.parse(t.uri))
@@ -54,6 +63,21 @@ class LocalVoice private constructor(private val mp: MediaPlayer) : Voice {
                 runCatching { mp.release() }
                 null
             }
+        }
+
+        private var sessionId = 0
+
+        /** The on-device players' shared audio session, 0 before the first song (the system equalizer's panel takes it). */
+        fun audioSession(): Int = sessionId
+
+        private fun session(c: Context): Int {
+            if (sessionId == 0) {
+                val am = c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                sessionId = am.generateAudioSessionId()
+                // (the phone's equalizer may attach to it, as music players announce; old Eq.attach)
+                com.oneuibook.siren.next.settings.SystemEq.attach(c, sessionId)
+            }
+            return sessionId
         }
     }
 }

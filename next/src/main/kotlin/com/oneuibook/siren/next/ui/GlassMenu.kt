@@ -78,6 +78,8 @@ class MenuEntry(
     val checkable: Boolean = false,
     val stays: Boolean = false,
     val retitle: (() -> String)? = null,
+    /** Drawn faint (a device that cannot be controlled from here; N4). */
+    val dim: Boolean = false,
     val run: () -> Unit = {},
 )
 
@@ -124,6 +126,13 @@ class MenuHost {
 
     /** A sheet from the bottom with [title] / [subtitle] / [art] on top (old GlassMenu.bottomSheet). */
     fun sheet(title: String, subtitle: String, art: String?, entries: List<MenuEntry>) = show(BottomSheet(title, subtitle, art, entries))
+
+    /** The open popover's rows replaced in place, with no new opening (a list read again while it is open; N4). */
+    fun update(entries: List<MenuEntry>) {
+        val s = shown as? Pop ?: return
+        if (closing) return
+        shown = Pop(s.anchor, s.heading, entries, s.minWDp)
+    }
 
     private fun show(s: Shown) { closing = false; shown = s; key = ++serial }
 
@@ -180,11 +189,12 @@ fun MenuLayer(host: MenuHost, dark: Boolean, modifier: Modifier = Modifier.fillM
             is MenuHost.BottomSheet -> {
                 val k = host.key
                 // (the sheet plays its own way out; a Back or a row closes it the same way)
+                var tick by remember(k) { mutableStateOf(0) }
                 Sheet(key = "menu$k", title = s.title, subtitle = s.subtitle, art = s.art, onClose = { host.gone(k) }, closeNow = host.closing) { dismiss ->
                     s.entries.forEach { e ->
-                        var title by remember(e) { mutableStateOf(e.title) }
+                        val title = remember(e, tick) { if (tick == 0) e.title else e.retitle?.invoke() ?: e.title }
                         SheetRow(title, e.icon ?: BIcon.NOTE, color = if (e.checked) ACCENT else null) {
-                            if (e.stays) { e.run(); e.retitle?.let { title = it() } } else { dismiss(); e.run() }
+                            if (e.stays) { e.run(); tick++ } else { dismiss(); e.run() }
                         }
                     }
                 }
@@ -252,7 +262,9 @@ private fun Popover(host: MenuHost, s: MenuHost.Pop, key: Int, dark: Boolean) {
                     }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(top = if (s.heading != null) 0.dp else 6.dp, bottom = 6.dp)) {
-                    s.entries.forEach { e -> PopRow(e, anyCheck, fg) { if (e.stays) e.run() else { host.dismiss(); e.run() } } }
+                    // (b52 QA: a step on one row (size −) changes what its pair (size +) says too: every row reads its title again)
+                    var tick by remember(key) { mutableStateOf(0) }
+                    s.entries.forEach { e -> PopRow(e, anyCheck, fg, tick) { if (e.stays) { e.run(); tick++ } else { host.dismiss(); e.run() } } }
                 }
             }
         }
@@ -298,9 +310,9 @@ private fun pivot(s: MenuHost.Pop, target: Rect, host: MenuHost): Float {
 
 /** A popover row (old GlassMenu row): 46dp; the check column when the menu has checks; 16sp; the icon at the end. */
 @Composable
-private fun PopRow(e: MenuEntry, anyCheck: Boolean, fg: Color, onTap: () -> Unit) {
-    var title by remember(e) { mutableStateOf(e.title) }
-    Row(Modifier.fillMaxWidth().height(46.dp).tap { onTap(); if (e.stays) e.retitle?.let { title = it() } }
+private fun PopRow(e: MenuEntry, anyCheck: Boolean, fg: Color, tick: Int, onTap: () -> Unit) {
+    val title = remember(e, tick) { if (tick == 0) e.title else e.retitle?.invoke() ?: e.title }
+    Row(Modifier.fillMaxWidth().height(46.dp).graphicsLayer { alpha = if (e.dim) 0.4f else 1f }.tap { onTap() }
         .padding(start = (if (anyCheck) 12 else 18).dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         if (anyCheck) Box(Modifier.padding(end = 8.dp).size(22.dp), contentAlignment = Alignment.Center) {
             if (e.checked) GlyphIcon(Glyph.CHECK, ACCENT, Modifier.size(17.dp))

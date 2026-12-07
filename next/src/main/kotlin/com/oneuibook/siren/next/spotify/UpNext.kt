@@ -27,6 +27,8 @@ class UpNext(
         const val SETTLE_MS = 700L
         const val KEEP_MS = 12_000L
         const val MAX = 35
+        /** (API diet A4) A song change with this many songs still listed (same shuffle, repeat, place) asks nothing. */
+        const val MIN_LEFT = 5
         fun key(s: PlayerState) = s.track?.let { "${it.id}|${s.shuffle}|${s.repeat}|${s.context.uri}" }
         /** A /me/player/queue answer's "queue". */
         fun parse(o: JSONObject): List<Track> {
@@ -56,6 +58,7 @@ class UpNext(
     fun follow(s: PlayerState) {
         val k = key(s) ?: return
         if (k == lastKey) return
+        val prev = lastKey
         lastKey = k
         // (old activeQueue: the list never empties when the song moves on; the songs up to the new one go at once,
         // b30 "대기 하나도 안나옴", diff item 32)
@@ -67,8 +70,36 @@ class UpNext(
                 store.update { st -> if (st.track?.id == t.id) st.copy(upNext = st.upNext.drop(st.upNext.indexOfFirst { it.id == t.id } + 1)) else st }
             }
         }
+        // (API diet A4: 0.20.0 asked Spotify on every song; the list moving on is enough while enough of it is left and
+        // the order and place are the same. Asked again when the queue opens, shuffle / repeat / place change, a song is
+        // added, or fewer than five are left; a queue changed on another device shows when the queue is opened.)
+        if (!dirty && t != null && listFor == t.id && prev?.substringAfter('|') == k.substringAfter('|') &&
+            store.value.upNext.size >= MIN_LEFT) return
         val my = ++seq
         later(SETTLE_MS) { if (my == seq) load() }
+    }
+
+    /** Something was put in Spotify's queue: the next change (or now, when [now]) asks again. */
+    @Volatile private var dirty = false
+    fun changed(now: Boolean = true) { dirty = true; if (now) { val my = ++seq; later(SETTLE_MS) { if (my == seq) load() } } }
+
+    /**
+     * The in-app player's own next songs ([SdkState.next]) while it plays [now] (0.0.12 feedback C, "무한 재생 켜져있을때
+     * 다음곡 로딩이 바로 안되니까 한박자씩 느린듯"): when the list is empty or starts with another song, they go at its
+     * head at once, without a request (Spotify's queue may be held by a wait, and lists nothing past the end of a place
+     * where autoplay goes on), so the next song's cover, mirror and lyrics are made ahead. Main thread.
+     */
+    fun fromPlayer(now: com.oneuibook.siren.next.state.TrackId, next: List<Track>) {
+        if (next.isEmpty()) return
+        val st = store.value
+        if (st.track?.id != now || next.any { it.id == now }) return
+        if (st.upNext.firstOrNull()?.id == next.first().id) return
+        listFor = now
+        emptyFor = null
+        store.update { s ->
+            if (s.track?.id != now) s
+            else s.copy(upNext = next + s.upNext.filter { c -> next.none { it.id == c.id } })
+        }
     }
 
     /** A row was played from (old playFromActiveQueue): the rows before it and itself go, the rest stays for it. */
@@ -79,13 +110,14 @@ class UpNext(
     }
 
     /** The queue is shown: ask again if the last answer is old (old: 12 s). */
-    fun shown() { if (clock() - loadedAt > KEEP_MS) load() }
+    fun shown() { if (clock() - loadedAt > KEEP_MS) { seq++; load() } }
 
     fun load() {
         val s = store.value
         val t = s.track ?: return
         val my = seq
         loadedAt = clock()
+        dirty = false
         val ctx = s.context.uri
         io {
             // (old loadQueue: Spotify's queue, at most 35, until it repeats; empty or failed, the list shown for this

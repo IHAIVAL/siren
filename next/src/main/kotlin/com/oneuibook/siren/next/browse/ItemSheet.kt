@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -77,10 +79,20 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     var item by mutableStateOf<BrowseItem?>(null)
     /** The song being added to a playlist (the playlist picker is open). */
     var picking by mutableStateOf<BrowseItem?>(null)
-    /** The player's ＋ opened the picker on a song it just liked: the picker's first row takes the like back (old addEntries). */
+    /**
+     * Songs being added to a shared playlist (old addToUnifiedPlaylistDialog: the app's playlists, then my Spotify ones);
+     * one song from its menu or the player's ＋, or a whole album or playlist page.
+     */
+    var sharing by mutableStateOf<SharePick?>(null)
+    /** The player's ＋ liked the song in the app: the shared picker's first row takes the like back (old addEntries). */
     var unlike by mutableStateOf<(() -> Unit)?>(null)
     /** The queue being saved as a playlist (old saveQueueDialog): the name it is offered under, and the songs. */
     var savingQueue by mutableStateOf<Pair<String, List<String>>?>(null)
+    /**
+     * Sheets a page opens (its own menus, the shared playlist form), drawn here with the others over the mini player and
+     * the tabs ([OverBars]). b57 QA: drawn inside the page they sat under them, the form's fields and Create hidden.
+     */
+    val portal = androidx.compose.runtime.mutableStateMapOf<String, @Composable () -> Unit>()
     /** A short message at the bottom (old Player.toast); [noticeKey] changes for the same text twice. */
     var notice by mutableStateOf<Int?>(null)
         private set
@@ -89,7 +101,12 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     var noticeKey by mutableStateOf(0)
         private set
 
-    fun say(@StringRes text: Int, arg: String = "") { notice = text; noticeArg = arg; noticeKey++ }
+    /** A notice already worded (a count in it). */
+    var noticeText by mutableStateOf<String?>(null)
+        private set
+
+    fun say(@StringRes text: Int, arg: String = "") { noticeText = null; notice = text; noticeArg = arg; noticeKey++ }
+    fun say(text: String) { noticeText = text; notice = R.string.action_failed; noticeArg = ""; noticeKey++ }
 
     fun open(it: BrowseItem) { item = it }
     fun close() { item = null }
@@ -136,14 +153,15 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     }
 
     /**
-     * Song radio (old SpotifyRadio): the artist's own "<artist> Radio" playlist by Spotify, found by a playlist search.
-     * Spotify's per-song radio comes from the web player page, which arrives with the web fallback. [done] gets the
-     * playlist (on the IO thread), or null.
+     * Song radio (old SpotifyRadio): the playlist Spotify's web player makes for "Go to song radio" (asked inside its page,
+     * PORT_PLAN P6); when it makes none, the artist's own "<artist> Radio" playlist by Spotify, found by a playlist search.
+     * [done] gets the playlist (on the IO thread), or null.
      */
     fun radio(song: BrowseItem, done: (BrowseItem?) -> Unit) = io.execute {
         say(R.string.radio_making)
         val a = song.artistName.ifEmpty { song.subtitle.substringBefore(",") }.trim()
-        val id = if (a.isEmpty()) null else runCatching { pickArtistRadio(spotify.get("/search?type=playlist&limit=10&q=" + SpotifyBrowse.enc("$a radio")), a) }.getOrNull()
+        val id = spotify.radio(song.uri)
+            ?: if (a.isEmpty()) null else runCatching { pickArtistRadio(spotify.get("/search?type=playlist&limit=10&q=" + SpotifyBrowse.enc("$a radio")), a) }.getOrNull()
         if (id == null) say(R.string.radio_failed)
         done(id?.let { BrowseItem("playlist", it, "spotify:playlist:$it", a) })
     }
@@ -197,6 +215,9 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     }
 }
 
+/** Songs for the shared-playlist picker, with the heading it shows (a song's name, or the album's). */
+data class SharePick(val songs: List<BrowseItem>, val subtitle: String, val art: String?)
+
 private class Entry(val title: String, val icon: BIcon, val run: () -> Unit)
 
 /** The song menu and the playlist picker over the browse pages, and the notice line (old GlassMenu sheet look). */
@@ -204,16 +225,30 @@ private class Entry(val title: String, val icon: BIcon, val run: () -> Unit)
 fun ItemSheets(m: BrowseModel, a: BrowseActions) {
     val menu = m.menu
     val ctx = LocalContext.current
+    for ((k, sheet) in menu.portal.toList()) androidx.compose.runtime.key(k) { sheet() }
     menu.item?.let { it ->
         val play = stringResource(R.string.play); val queue = stringResource(R.string.add_to_queue)
         val addPl = stringResource(R.string.pl_add_track); val goAl = stringResource(R.string.go_album)
         val goAr = stringResource(R.string.go_artist); val radio = stringResource(R.string.radio_song)
         val open = stringResource(R.string.open_in_spotify); val share = stringResource(R.string.share)
         val radioTitle = stringResource(R.string.radio_title, it.artistName.ifEmpty { it.title })
-        val e = buildList {
+        val addShared = stringResource(R.string.upl_add_track)
+        val share1 = { menu.sharing = SharePick(listOf(it), it.title, it.image) }
+        // (a song on this phone, old trackMenu's isLoc branch: play, into a shared playlist, its album, its artist)
+        val e = if (it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) buildList {
+            add(Entry(play, BIcon.PLAY_SMALL) { a.playLocal(listOf(it.id), 0) })
+            if (m.playlists != null) add(Entry(addShared, BIcon.QUEUE) { share1() })
+            if (it.albumUri.isNotEmpty()) add(Entry(goAl, BIcon.ALBUM) {
+                m.open(Route.Detail(BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ALBUM, it.albumUri, it.albumUri, it.albumName)))
+            })
+            if (it.artistUri.isNotEmpty()) add(Entry(goAr, BIcon.ARTIST) {
+                m.open(Route.Detail(BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ARTIST, it.artistUri, it.artistUri, it.artistName)))
+            })
+        } else buildList {
             add(Entry(play, BIcon.PLAY_SMALL) { a.playUris(listOf(it.uri), 0) })
             add(Entry(queue, BIcon.LIST) { menu.addToQueue(it) })
             if (it.isTrack) add(Entry(addPl, BIcon.QUEUE) { menu.picking = it })
+            if (it.isTrack && m.playlists != null) add(Entry(addShared, BIcon.LIST) { share1() })
             if (it.albumUri.isNotEmpty()) add(Entry(goAl, BIcon.ALBUM) {
                 m.open(Route.Detail(BrowseItem("album", it.albumUri.substringAfterLast(':'), it.albumUri, it.albumName)))
             })
@@ -237,6 +272,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
         }
     }
     menu.picking?.let { song -> PlaylistPicker(m, song) }
+    menu.sharing?.let { pick -> SharedPicker(m, pick) }
     menu.savingQueue?.let { (name0, uris) -> QueueSaver(menu, name0, uris) }
     Notice(menu)
 }
@@ -247,8 +283,7 @@ private fun PlaylistPicker(m: BrowseModel, song: BrowseItem) {
     val got = rememberLoaded(m.spotify, "pick" to song.uri) { menu.ownPlaylists() }
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
-    Sheet(key = "pick:" + song.uri, title = stringResource(R.string.pl_add_track), subtitle = song.title, art = song.image, onClose = { menu.picking = null; menu.unlike = null }) { dismiss ->
-        menu.unlike?.let { un -> SheetRow(stringResource(R.string.unlike), BIcon.HEART) { dismiss(); un() } }
+    Sheet(key = "pick:" + song.uri, title = stringResource(R.string.pl_add_track), subtitle = song.title, art = song.image, onClose = { menu.picking = null }) { dismiss ->
         if (!naming) SheetRow("+ " + stringResource(R.string.pl_create), BIcon.PLUS) { naming = true }
         else NameRow(name, { name = it }) { if (name.isNotBlank()) { dismiss(); menu.create(name.trim(), song) } }
         when (got) {
@@ -270,7 +305,7 @@ private fun QueueSaver(menu: ItemMenu, name0: String, uris: List<String>) {
 }
 
 @Composable
-private fun NameRow(value: String, onChange: (String) -> Unit, done: () -> Unit) {
+internal fun NameRow(value: String, onChange: (String) -> Unit, done: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -332,7 +367,8 @@ internal fun Sheet(key: String, title: String, subtitle: String, art: String?, o
             if (glass != null) Box(Modifier.matchParentSize().offset { k.value; drag.value; androidx.compose.ui.unit.IntOffset.Zero }
                 .glass(glass.back, shape, if (look.dark) Color(0xE6161618) else Color(0xEBFAFAFC), look.dark, blurDp = 6f,
                     wash = glass.wash, shadow = 0.22f, rawTint = true))
-          Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
+          // (b56 QA: the keyboard covered the new playlist's name and Create; the sheet stands on the keyboard while it is up)
+          Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))) {
             Column(Modifier.fillMaxWidth().pointerInput(key) {
                 detectVerticalDragGestures(onDragEnd = {
                     if (drag.value > minOf(with(density) { 96.dp.toPx() }, h / 3f)) dismiss() else scope.launch { drag.animateTo(0f, tween(220)) }
@@ -378,9 +414,20 @@ private fun Notice(menu: ItemMenu) {
         a.animateTo(1f, tween(180)); delay(2000); a.animateTo(0f, tween(220))
     }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 96.dp), contentAlignment = Alignment.BottomCenter) {
-        BasicText(if (menu.noticeArg.isEmpty()) stringResource(id) else stringResource(id, menu.noticeArg),
+        BasicText(menu.noticeText ?: if (menu.noticeArg.isEmpty()) stringResource(id) else stringResource(id, menu.noticeArg),
             Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12f }.widthIn(max = 360.dp)
                 .background(if (look.dark) Color(0xF02C2C2E) else Color(0xF0FFFFFF), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 11.dp),
             style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text))
+    }
+}
+
+
+/** [content] (a page's sheet) drawn over the bars with the app's other sheets, while this stays in the page. */
+@Composable
+internal fun OverBars(m: BrowseModel, key: String, content: @Composable () -> Unit) {
+    val latest = androidx.compose.runtime.rememberUpdatedState(content)
+    androidx.compose.runtime.DisposableEffect(key) {
+        m.menu.portal[key] = { latest.value() }
+        onDispose { m.menu.portal.remove(key) }
     }
 }

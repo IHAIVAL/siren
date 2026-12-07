@@ -25,6 +25,7 @@
     <string name="output_usb">USB 오디오</string>
     <string name="output_switch">출력 바꾸기</string>
     <string name="output_no_devices">다른 기기가 없어요. 먼저 기기에서 Spotify를 열어 주세요.</string>
+    <string name="output_restricted">이 기기는 여기서 조작할 수 없어요</string>
     <string name="output_limit">Spotify 요청 한도에 걸려 지금은 기기 목록을 못 불러와요.</string>
     <string name="continue_playing">계속 재생</string>
     <string name="queue_empty">대기 중인 곡이 없어요</string>
@@ -40,6 +41,9 @@
     <string name="play_failed_code">재생 요청 실패 (%1$s)</string>
     <string name="play_device_error">이 휴대폰 재생기 오류: %1$s</string>
     <string name="play_no_sound">Spotify는 곡을 받았는데 이 휴대폰 재생기가 시작하지 않았어요 (%1$s)</string>
+    <string name="play_remote_gone">%1$s에 연결할 수 없어요</string>
+    <string name="play_starting">플레이어를 시작하는 중이에요</string>
+    <string name="play_transfer_failed">%1$s(으)로 옮기지 못했어요</string>
     <string name="play_no_sound_unknown">이유 없음</string>
     <string name="relogin_streaming">앱 안에서 바로 재생하려면 설정 › 계정에서 \'다시 연결\'을 눌러 주세요.</string>
     <string name="lyrics_hook">가사 직접 연결</string>

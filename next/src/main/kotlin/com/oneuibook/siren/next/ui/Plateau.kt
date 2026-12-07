@@ -208,11 +208,11 @@ fun Plateau(
         // (old FoldBar's time: Ui.regular)
         // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
         val total = com.oneuibook.siren.next.settings.Looks.showTotal && fk <= 0.5f
-        Label(if (total) time(dur) else "-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
+        Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
         FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f - compact, onClick = actions::quality,
             look = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk))
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
-        Actions(rows[Part.ACTIONS], s.track?.liked == true, fg, actions)
+        Actions(rows[Part.ACTIONS], s.track?.appLiked == true, s.track?.liked == true, fg, actions)
         val on = fg
         val off = fg.copy(alpha = 0.38f)
         Button(rows[Part.SHUFFLE], Glyph.SHUFFLE, if (s.shuffle) on else off, if (s.shuffle) PlateauRows.ON_SCALE else 1f, R.string.a11y_shuffle, actions::shuffle)
@@ -463,14 +463,14 @@ private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, sha
 }
 
 @Composable
-private fun Actions(item: PlateauRows.Item, liked: Boolean, fg: Color, a: PlateauActions) {
+private fun Actions(item: PlateauRows.Item, appLiked: Boolean, liked: Boolean, fg: Color, a: PlateauActions) {
     if (item.alpha <= 0.01f) return
     val b = item.box
     val z = b.h
     // (old plateau: ＋ alone; the box holds as many buttons as fit, ＋ first)
     val list = listOf(
-        // (old plusTap / likeChanged: ＋ likes at once and turns into the accent ✓)
-        Triple(if (liked) Glyph.CHECK else Glyph.PLUS, R.string.a11y_add, a::add),
+        // (old plusTap / likeChanged: ＋ likes in the app at once and turns into the accent ✓; ♡ is Spotify's like)
+        Triple(if (appLiked) Glyph.CHECK else Glyph.PLUS, R.string.a11y_add, a::add),
         Triple(if (liked) Glyph.HEART_FILL else Glyph.HEART, R.string.a11y_like, a::like),
         Triple(Glyph.MORE_V, R.string.a11y_more, a::more),
     ).take(kotlin.math.round(b.w / z).toInt().coerceIn(1, 3))
