@@ -975,19 +975,32 @@ abstract class BehaviourRig {
                 check("L13", "가사 화면: 숨은 뒤 누르면 컨트롤이 돌아옴 (숨은 플래토 버튼은 안 눌림)",
                     textAt("Aa") != null && motion.controls.value >= 0.999f && app.store.value.playback.playing == wasPlaying,
                     "aa=${textAt("Aa")} controls=${motion.controls.value} playing $wasPlaying → ${app.store.value.playback.playing}")
-                // a tap on a line with the controls gone seeks to it (the lines round the sung one, as L8 scans; each tap
-                // made with the controls gone again)
+                // (Ally QA b65, 3/3: a tap on a line with the controls gone brought them back AND seeked) a tap on the
+                // lines with the controls gone only brings them back; with them shown, a tap on a line seeks (the lines
+                // round the sung one, as L8 scans)
+                f.sent.clear()
+                val box = lay().lyrics
+                var hiddenSeek: String? = null
+                var hiddenBack = true
+                for (dy in listOf(0f, 30f, 52f, 74f, -40f)) {
+                    settle(5300)
+                    if (motion.controls.value > 0.001f) { hiddenBack = false; break }
+                    tap(box.l + 60f, box.t + lay().lyricsAnchor + dy)
+                    hiddenSeek = hiddenSeek ?: f.sent.firstOrNull { "/me/player/seek" in it }
+                    if (motion.controls.value < 0.999f) hiddenBack = false
+                }
+                check("L13", "가사 화면: 컨트롤이 숨은 상태에서 줄을 누르면 컨트롤만 돌아오고 이동하지 않음", hiddenSeek == null && hiddenBack,
+                    "seek=$hiddenSeek back=$hiddenBack controls=${motion.controls.value}")
                 f.sent.clear()
                 var hit: String? = null
-                val box = lay().lyrics
                 for (dy in listOf(0f, 30f, 52f, 74f, 96f, 118f, 140f, -40f, -62f)) {
-                    settle(5300)
-                    if (motion.controls.value > 0.001f) break
+                    settle(300)
+                    if (motion.controls.value < 0.999f) break
                     tap(box.l + 60f, box.t + lay().lyricsAnchor + dy)
                     hit = f.sent.firstOrNull { "/me/player/seek" in it }
                     if (hit != null) break
                 }
-                check("L13", "가사 화면: 컨트롤이 숨은 상태에서도 줄을 누르면 그 줄로 이동", hit != null, "sent=${f.sent.joinToString().take(160)} controls=${motion.controls.value}")
+                check("L13", "가사 화면: 컨트롤이 보일 때 줄을 누르면 그 줄로 이동", hit != null, "sent=${f.sent.joinToString().take(160)} controls=${motion.controls.value}")
                 // paused: they stay
                 app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
                 settle(300)

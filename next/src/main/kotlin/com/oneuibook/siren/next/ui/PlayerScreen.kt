@@ -196,14 +196,22 @@ fun PlayerScreen(
     androidx.compose.runtime.LaunchedEffect(motion) {
         androidx.compose.runtime.snapshotFlow { motion.lyrics.value <= 0f }.collect { if (it) motion.controls.snapTo(1f) }
     }
-    // (B3: every touch on the open lyrics page, seen first and never taken, so a tap on a line still seeks)
+    // (B3: every touch on the open lyrics page, seen first. Ally QA b65, 3/3: a tap with the controls gone brought them
+    // back AND seeked to the line under the finger; now such a tap only brings them back: its lift is taken here, before
+    // the lines see it. A drag still scrolls the lines, and with the controls shown a tap on a line seeks as before.)
     val controlsWatch = Modifier.pointerInput(motion) {
         awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
             val on = lyricsOpenNow
+            val hidden = on && motion.controls.value < 0.5f
+            var moved = false
             if (on) { controlsClock.touchDown(clockNow()); controlsTick++ }
             do {
                 val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (hidden) {
+                    if (e.changes.any { (it.position - down.position).getDistance() > viewConfiguration.touchSlop }) moved = true
+                    if (!moved) e.changes.forEach { if (!it.pressed && it.previousPressed) it.consume() }
+                }
             } while (e.changes.any { it.pressed })
             if (on) { controlsClock.touchUp(clockNow()); controlsTick++ }
         }
