@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify listening stats (2.0.0 b68 item 10) -->
+<resources>
+    <string name="stats_group">Spotify listening stats</string>
+    <string name="stats_open">Open Spotify\'s listening stats</string>
+    <string name="stats_open_path">Spotify app › profile picture › Listening stats</string>
+    <string name="stats_opened">In Spotify: profile picture › Listening stats</string>
+</resources>

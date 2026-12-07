@@ -143,6 +143,8 @@ private fun SpotifyRecap(m: BrowseModel, a: BrowseActions, period: Int) {
             if (tracks.isEmpty() && artists.isEmpty() && pls.isEmpty()) { MessageCard(BIcon.RECAP, stringResource(R.string.recap_empty)); return@Column }
             val label = stringResource(listOf(R.string.chart_short, R.string.chart_medium, R.string.chart_long)[period])
             HeroCard(stringResource(R.string.recap_spotify), label, ctx.getString(R.string.n_tracks, tracks.size), artists.firstOrNull()?.title.orEmpty())
+            // (2.0.0 item 10 T1: Spotify's own weekly stats, in its app only)
+            Group(null) { GroupRow(stringResource(R.string.stats_open), BIcon.RECAP, stringResource(R.string.stats_open_path), { SpotifyStats.open(ctx) }) }
             if (pls.isNotEmpty()) {
                 SectionTitle(stringResource(R.string.recap_official_playlists))
                 val sq = rememberWin().squareDp.dp

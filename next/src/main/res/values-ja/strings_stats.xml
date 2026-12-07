@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify listening stats (2.0.0 b68 item 10) -->
+<resources>
+    <string name="stats_group">Spotify の再生統計</string>
+    <string name="stats_open">Spotify の再生統計を開く</string>
+    <string name="stats_open_path">Spotify アプリ › プロフィール写真 › 再生統計</string>
+    <string name="stats_opened">Spotify でプロフィール写真 › 再生統計をタップしてください</string>
+</resources>

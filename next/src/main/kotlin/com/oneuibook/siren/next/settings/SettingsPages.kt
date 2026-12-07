@@ -185,6 +185,8 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
     if (signed && profile?.product?.let { it != "premium" && it.isNotEmpty() } == true) Caption(stringResource(R.string.free_note))
     // (old AccountPage, user 2026-12-02: the app's likes and playlist songs go to Spotify, gathered and sent together)
     m.sync?.let { sync -> SyncGroup(m, sync) }
+    // (2.0.0 item 10: Spotify's own listening stats)
+    SpotifyStatsGroup(m)
     if (auth != null) {
         var editing by remember { mutableStateOf(false) }
         var id by remember { mutableStateOf(auth.clientId) }

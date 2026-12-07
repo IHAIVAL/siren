@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify listening stats (2.0.0 b68 item 10) -->
+<resources>
+    <string name="stats_group">Spotify 청취 통계</string>
+    <string name="stats_open">Spotify 청취 통계 열기</string>
+    <string name="stats_open_path">Spotify 앱 › 프로필 사진 › 청취 통계</string>
+    <string name="stats_opened">Spotify에서 프로필 사진 › 청취 통계를 눌러요</string>
+</resources>
