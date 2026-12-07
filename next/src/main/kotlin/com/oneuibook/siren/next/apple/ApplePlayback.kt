@@ -106,12 +106,12 @@ class ApplePlayback(
 
     private fun zero() {
         val now = clock()
-        store.update { it.copy(playback = it.playback.copy(positionMs = 0, reportedAtMs = now)) }
+        store.update { it.copy(playback = it.playback.copy(positionMs = 0, reportedAtMs = now).seeked()) }
     }
 
     fun seek(ms: Long) {
         val now = clock()
-        store.update { it.copy(playback = it.playback.copy(positionMs = maxOf(0L, ms), reportedAtMs = now)) }
+        store.update { it.copy(playback = it.playback.copy(positionMs = maxOf(0L, ms), reportedAtMs = now).seeked()) }
         page.command("seek", maxOf(0L, ms), null)
     }
 
@@ -246,7 +246,7 @@ class ApplePlayback(
             else if (durationNow > 0 && s.track != null) s = s.copy(track = s.track.copy(durationMs = durationNow))
             s.copy(upNext = up, shuffle = shuffle, repeat = repeat, output = OutputDevice.THIS_PHONE,
                 playback = Playback(playing = playing, positionMs = pos, reportedAtMs = now,
-                    durationMs = s.track?.durationMs?.takeIf { d -> d > 0 } ?: s.playback.durationMs))
+                    durationMs = s.track?.durationMs?.takeIf { d -> d > 0 } ?: s.playback.durationMs, seekMark = s.playback.seekMark))
         }
         if (newTrack != null) loveLater(newTrack)
     }

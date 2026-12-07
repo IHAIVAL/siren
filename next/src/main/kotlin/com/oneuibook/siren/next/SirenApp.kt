@@ -66,6 +66,8 @@ class SirenApp : Application() {
      */
     lateinit var lyricOffsets: com.oneuibook.siren.next.lyrics.LyricOffsets
         internal set
+    /** b67 C1/C2: the lyrics' one clock (page, preview, translation follow, a tap on a line). */
+    val lyricClock = com.oneuibook.siren.next.state.LyricClock()
     lateinit var browse: com.oneuibook.siren.next.browse.BrowseModel
         internal set // the behaviour tests put in a signed-in fixture library
     lateinit var lyrics: LyricsStore

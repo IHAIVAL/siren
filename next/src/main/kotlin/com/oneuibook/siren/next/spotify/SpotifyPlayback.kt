@@ -99,6 +99,8 @@ class SpotifyPlayback(
         const val ANSWER_REUSE_MS = 15_000L
         /** C7: a reported position this close to the player's own clock keeps the clock (Prism 1.2 s). */
         const val SMOOTH_MS = 1200L
+        /** b67 C4: a longer wait than this (a queue before the request) is not taken as the way there and back. */
+        const val TRIP_MAX_MS = 3000L
         /** After ⏭/⏮ through the session: if by then it names another song than the one shown, ask once (old rule). */
         const val SESSION_SKIP_CHECK_MS = 2500L
         /** The crossfade's check while the in-app player plays (old FadeTicker). */
@@ -255,7 +257,10 @@ class SpotifyPlayback(
             }
             skipFrom = null
         }
-        merge(snap, smooth = true)
+        // (b67 C4: the answer stood where it says about half way between asking and hearing back)
+        val heard = clock()
+        val trip = heard - requestedAt
+        merge(snap, smooth = true, at = if (trip in 0L..TRIP_MAX_MS) requestedAt + trip / 2 else heard)
     }
 
     /** When the in-app device last sent any state (N1). */
@@ -403,9 +408,9 @@ class SpotifyPlayback(
      * player's own clock keeps the clock (the answer is late by the request's time; taking it made the bar and the
      * lyrics jump a little at every check).
      */
-    private fun merge(s: SpotifySnapshot, smooth: Boolean = false) {
+    private fun merge(s: SpotifySnapshot, smooth: Boolean = false, at: Long = clock()) {
         reportedDevice = s.device
-        val now = clock()
+        val now = at
         store.update { st ->
             val local = st.playback.positionAt(now)
             val keepClock = smooth && s.track != null && s.track.id == st.track?.id && st.playback.playing && s.playing &&
@@ -416,7 +421,9 @@ class SpotifyPlayback(
             else if (t != null && st.track != null && st.track.durationMs <= 0 && t.durationMs > 0) n = n.copy(track = st.track.copy(durationMs = t.durationMs))
             val dur = n.track?.durationMs ?: 0
             n.copy(
-                playback = n.playback.copy(playing = s.playing, positionMs = if (keepClock) local else s.positionMs, reportedAtMs = now, durationMs = dur),
+                // (b67 C4: where the bar keeps its clock, the report itself goes along for the lyrics' clock)
+                playback = n.playback.copy(playing = s.playing, positionMs = if (keepClock) local else s.positionMs, reportedAtMs = now, durationMs = dur,
+                    heardMs = if (keepClock) s.positionMs else -1L, heardAtMs = now),
                 shuffle = s.shuffle,
                 repeat = wantedRepeat,
                 // (the same place keeps the name the queue found for it)
@@ -495,7 +502,7 @@ class SpotifyPlayback(
     private fun skip(dir: Int) {
         lastUserSkip = clock()
         val st = store.value
-        optimistic { it.copy(playback = it.playback.copy(positionMs = 0, reportedAtMs = clock())) }
+        optimistic { it.copy(playback = it.playback.copy(positionMs = 0, reportedAtMs = clock()).seeked()) }
         if (inAppActive) {
             endFadeId = null
             device.switchTrack(st.playback.playing, st.track?.id?.local.orEmpty()) { if (dir > 0) device.next() else device.previous() }
@@ -515,7 +522,7 @@ class SpotifyPlayback(
     }
 
     fun seek(ms: Long) {
-        optimistic { it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = clock())) }
+        optimistic { it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = clock()).seeked()) }
         if (inAppActive) { device.seek(ms); expectState(); return }
         if (sessionCtl() && session.seek(ms)) return
         command("PUT", "/me/player/seek?position_ms=$ms")
@@ -568,7 +575,7 @@ class SpotifyPlayback(
         device.wake()
         val st = store.value
         val wasHere = inAppActive && st.playback.playing
-        optimistic { it.copy(playback = it.playback.copy(playing = true, positionMs = 0, reportedAtMs = clock())) }
+        optimistic { it.copy(playback = it.playback.copy(playing = true, positionMs = 0, reportedAtMs = clock()).seeked()) }
         val send = { id: String? -> commandPlay(seq, id, body, fallback, single, fastRetry = true, allowSingle = true) }
         whenReady {
             if (seq != playSeq) return@whenReady

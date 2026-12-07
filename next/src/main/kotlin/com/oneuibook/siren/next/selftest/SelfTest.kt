@@ -500,6 +500,7 @@ object SelfTest {
         webPlayer(app)
         canvas(app)
         skips()
+        lyricClock(app)
         homeRecent(app)
     }
 
@@ -524,6 +525,11 @@ object SelfTest {
         val text = lines.asReversed().joinToString("\n")
         if (other > 0) it.done("WARN", "$other of ${lines.size} presses brought another song", text)
         else it.done("PASS", "${lines.size} presses, each the song expected", text)
+    }
+
+    /** b67 C5: the lyrics' clock: reports a minute, how far off it was when each came, how often it took one at once. */
+    private fun lyricClock(app: SirenApp) {
+        add("player", "lyric clock").done("INFO", app.lyricClock.report())
     }
 
     /** 0.20.0's web-player checks (PORT_PLAN P6): one album through it, and signed in, the library's first rows. */

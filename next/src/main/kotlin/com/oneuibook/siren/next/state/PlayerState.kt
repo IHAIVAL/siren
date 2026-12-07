@@ -132,11 +132,33 @@ data class Playback(
     val reportedAtMs: Long = 0,
     val speed: Float = 1f,
     val durationMs: Long = 0,
+    /**
+     * b67 C3: one more for every seek the user asked for (the bar, a lyric line, "가사 여기서 시작", ⏮ to the start): the
+     * lyrics' clock ([LyricClock]) takes the new place at once instead of easing to it.
+     */
+    val seekMark: Int = 0,
+    /**
+     * b67 C4: what the player really reported at [reportedAtMs] where [positionMs] kept the bar's own clock (Spotify's
+     * check within 1.2 s, C7); -1: [positionMs] is the report. Only for the report it came with: any later change
+     * moves [reportedAtMs] and leaves it behind.
+     */
+    val heardMs: Long = -1,
+    val heardAtMs: Long = 0,
 ) {
     fun positionAt(nowMs: Long): Long {
         val p = if (playing) positionMs + ((nowMs - reportedAtMs).coerceAtLeast(0) * speed).toLong() else positionMs
         return if (durationMs > 0) p.coerceIn(0, durationMs) else p.coerceAtLeast(0)
     }
+
+    /** Where the player itself last said it was, run on to [nowMs] (the bar may keep its own clock; the lyrics follow this). */
+    fun heardAt(nowMs: Long): Long {
+        if (heardMs < 0 || heardAtMs != reportedAtMs) return positionAt(nowMs)
+        val p = if (playing) heardMs + ((nowMs - heardAtMs).coerceAtLeast(0) * speed).toLong() else heardMs
+        return if (durationMs > 0) p.coerceIn(0, durationMs) else p.coerceAtLeast(0)
+    }
+
+    /** The same place, a user's seek (b67 C3). */
+    fun seeked(): Playback = copy(seekMark = seekMark + 1)
 }
 
 enum class RepeatMode { OFF, ALL, ONE }

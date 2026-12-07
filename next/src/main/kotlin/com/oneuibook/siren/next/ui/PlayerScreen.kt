@@ -161,6 +161,8 @@ fun PlayerScreen(
         com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L, marked, borrowNote, s.bpm ?: 0f)
     }
     val pos = { s.playback.positionAt(android.os.SystemClock.elapsedRealtime()) }
+    // (b67 C2: the lyrics read the app's one lyric clock, which eases to each report instead of jumping; the bar keeps [pos])
+    val lyricNow = { app.lyricClock.at(s.playback, s.track?.id, android.os.SystemClock.elapsedRealtime()) }
     val label = com.oneuibook.siren.next.outputLabel(app)
     val d = LocalDensity.current
 
@@ -580,7 +582,7 @@ fun PlayerScreen(
             }
             // the lyrics' own clock: the song's position less the user's shift (Aa > 가사 여기서 시작, 지금 시작)
             val off = app.lyricOffsets.shiftOf(s.track?.id)
-            val lpos = { pos() - off }
+            val lpos = { lyricNow() - off }
             val version by app.browse.lyrics.version.collectAsState()
             // (old setBig: 26sp lines 22dp apart, or the big look beside the cover / in the unfolded split; diff item 27)
             // (0.0.7 feedback 7 and 13: the preview and the page each have their size on the cover screen and on the main
@@ -929,7 +931,7 @@ private fun aaEntries(c: android.content.Context, app: SirenApp, id: TrackId?, w
         if (words != null && words.lines.any { !it.note && it.text.isNotBlank() })
             e += MenuEntry(c.getString(R.string.lyrics_share), com.oneuibook.siren.next.browse.BIcon.LINK) {
                 // (old: the line sung now, synced lyrics only, on the lyrics' own clock)
-                val at = if (words.synced) words.lineAt(app.store.value.playback.positionAt(android.os.SystemClock.elapsedRealtime()) - app.lyricOffsets.shiftOf(id)) else 0
+                val at = if (words.synced) words.lineAt(app.store.value.let { st -> app.lyricClock.at(st.playback, st.track?.id, android.os.SystemClock.elapsedRealtime()) } - app.lyricOffsets.shiftOf(id)) else 0
                 app.sharing = com.oneuibook.siren.next.browse.ShareLines(t, com.oneuibook.siren.next.lyrics.LyricsCard.texts(words), at)
             }
         e += MenuEntry(c.getString(R.string.lyrics_hook), com.oneuibook.siren.next.browse.BIcon.LINK) { app.linking = t }
