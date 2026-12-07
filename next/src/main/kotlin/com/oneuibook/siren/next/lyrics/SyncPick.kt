@@ -1,6 +1,6 @@
 package com.oneuibook.siren.next.lyrics
 
-import java.util.concurrent.Callable
+import java.util.concurrent.ExecutorCompletionService
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 
@@ -51,21 +51,53 @@ object SyncOrder {
     }
 }
 
-/** Asks every provider at once and keeps the best answer by [SyncOrder]. */
-class SyncPick(val providers: List<SyncProvider>, private val io: ExecutorService, private val waitMs: Long = 9000) {
+/**
+ * Asks every provider at once and keeps the best answer by [SyncOrder]. It does not wait for all of them (2.0.0 b68 Q2,
+ * "가사 매칭속도도 좀": LRCLIB alone could take 12 s while Apple had answered in 0.3 s): an answer its provider is sure of
+ * ([SyncProvider.decisive]: Apple's word sync by the ISRC) ends the wait at once; else the first synced answer whose
+ * length fits gives the others [graceMs] more; never more than [waitMs] in all. The ones not waited for are cancelled.
+ */
+class SyncPick(
+    val providers: List<SyncProvider>, private val io: ExecutorService, private val waitMs: Long = WAIT_MS, private val graceMs: Long = GRACE_MS,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
 
     /** [ids]: Settings > Lyrics' switched-on providers in the user's order (null: all, the built-in order). */
     fun find(q: LyricsQuery, wantKorean: Boolean, ids: List<String>? = null, key: String? = null): Lyrics? {
         val providers = if (ids == null) providers else ids.mapNotNull { id -> providers.firstOrNull { it.id == id } }
         if (providers.isEmpty()) return null
-        val tasks = providers.map { p -> Callable { runCatching { p.lookup(q, wantKorean) }.getOrNull() } }
-        val futures = runCatching { io.invokeAll(tasks, waitMs, TimeUnit.MILLISECONDS) }.getOrNull() ?: return null
-        val cands = futures.mapIndexedNotNull { i, f ->
-            val r = if (f.isCancelled) null else runCatching { f.get() }.getOrNull()
+        val n = providers.size
+        val t0 = clock()
+        val ecs = ExecutorCompletionService<Pair<Int, Lyrics?>>(io)
+        val futures = runCatching { providers.mapIndexed { i, p -> ecs.submit { i to runCatching { p.lookup(q, wantKorean) }.getOrNull() } } }.getOrNull() ?: return null
+        val got = arrayOfNulls<Lyrics>(n)
+        val done = BooleanArray(n)
+        val ms = LongArray(n) { -1 }
+        var deadline = t0 + waitMs
+        var cut = false
+        var left = n
+        while (left > 0) {
+            val wait = deadline - clock()
+            if (wait <= 0) break
+            val f = runCatching { ecs.poll(wait, TimeUnit.MILLISECONDS) }.getOrNull() ?: break
+            left--
+            val (i, r) = runCatching { f.get() }.getOrNull() ?: continue
+            done[i] = true; got[i] = r; ms[i] = clock() - t0
+            if (r == null || r.lines.isEmpty() || !r.synced) continue
+            if (runCatching { providers[i].decisive(q, r) }.getOrDefault(false)) { cut = left > 0; break }
+            if (SyncOrder.lengthGroup(r, q.durationMs) != 2) {
+                val d = clock() + graceMs
+                if (d < deadline) { deadline = d; cut = true }
+            }
+        }
+        futures.forEach { if (!it.isDone) it.cancel(true) }
+        val cands = (0 until n).mapNotNull { i ->
+            val r = got[i]
             // (0.0.7 feedback 12: what each provider answered, for the source sheet's details)
             if (r == null || r.lines.isEmpty()) {
-                LyricsTrail.add(key, LyricsTrail.Step(providers[i].id, if (f.isCancelled) LyricsTrail.What.TIMEOUT else LyricsTrail.What.NONE))
-                return@mapIndexedNotNull null
+                val what = if (done[i]) LyricsTrail.What.NONE else if (cut) LyricsTrail.What.CUT else LyricsTrail.What.TIMEOUT
+                LyricsTrail.add(key, LyricsTrail.Step(providers[i].id, what))
+                return@mapNotNull null
             }
             val l = if (wantKorean && providers[i].id == "lrclib") LyricsText.mergeDualKorean(r) else r
             SyncOrder.Cand(l, i)
@@ -74,7 +106,8 @@ class SyncPick(val providers: List<SyncProvider>, private val io: ExecutorServic
             ?: cands.firstOrNull { !it.lyrics.synced && it.lyrics.lines.isNotEmpty() }?.lyrics
             ?: return null
         cands.forEach { c ->
-            LyricsTrail.add(key, LyricsTrail.Step(providers[c.order].id, if (c.lyrics === best) LyricsTrail.What.USED else LyricsTrail.What.OTHER, LyricsTrail.syncKind(c.lyrics)))
+            LyricsTrail.add(key, LyricsTrail.Step(providers[c.order].id, if (c.lyrics === best) LyricsTrail.What.USED else LyricsTrail.What.OTHER,
+                LyricsTrail.syncKind(c.lyrics)))
         }
         return LyricsText.fitEnds(best, q.durationMs)
     }
@@ -86,5 +119,12 @@ class SyncPick(val providers: List<SyncProvider>, private val io: ExecutorServic
          */
         fun default(http: LyricsHttp, io: ExecutorService, isrcOf: (String) -> String? = { null }, misses: Misses? = null, isrcs: IsrcFind? = null) =
             SyncPick(listOf(AppleTtml(http, isrcOf, misses, isrcs = isrcs), NetEase(http), Lrclib(http), QqMusic(http), Kugou(http)), io)
+
+        /** The longest wait for the providers (Q2, my default; was 9 s). */
+        const val WAIT_MS = 6000L
+        /** How much longer the others are waited for once a synced answer of the right length came (Q2, my default). */
+        const val GRACE_MS = 1500L
+        /** Threads a lookup wants: one per provider (Q2), two lookups at once (Q3: the playing song's and one ahead). */
+        const val THREADS = 10
     }
 }

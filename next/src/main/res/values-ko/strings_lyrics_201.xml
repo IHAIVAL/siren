@@ -3,4 +3,6 @@
     <!-- 2.0.0 b68 M3: the translation languages Apple's lyrics file has (the source sheet) -->
     <string name="lyrics_info_apple_trans">Apple 번역: %1$s</string>
     <string name="lyrics_info_apple_trans_none">Apple 번역: 없음</string>
+    <!-- 2.0.0 b68 Q2: a lyrics source not waited for -->
+    <string name="lyrics_trail_cut">기다리지 않음 (다른 출처로 정해짐)</string>
 </resources>

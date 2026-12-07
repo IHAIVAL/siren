@@ -111,7 +111,7 @@ fun LyricsInfoSheet(app: SirenApp, t: Track) {
 private fun stepText(st: com.oneuibook.siren.next.lyrics.LyricsTrail.Step): String {
     val what = stringResource(when (st.what) {
         What.USED -> R.string.lyrics_trail_used; What.OTHER -> R.string.lyrics_trail_other; What.NONE -> R.string.lyrics_trail_none
-        What.TIMEOUT -> R.string.lyrics_trail_timeout; What.SKIPPED -> R.string.lyrics_trail_skipped
+        What.TIMEOUT -> R.string.lyrics_trail_timeout; What.SKIPPED -> R.string.lyrics_trail_skipped; What.CUT -> R.string.lyrics_trail_cut
     })
     val detail = when (st.detail) {
         null -> null

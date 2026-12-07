@@ -142,4 +142,39 @@ class LyricsLookupTest {
         assertEquals(filled, LyricsStore(dir, io, { _, _ -> null }).kept(t.id))
         io.shutdown(); dir.deleteRecursively()
     }
+
+    private class Slow(override val id: String, val ms: Long, val r: Lyrics?) : SyncProvider {
+        override val name = id
+        override fun lookup(q: LyricsQuery, wantKorean: Boolean): Lyrics? { Thread.sleep(ms); return r }
+    }
+    private fun synced(src: String, word: Boolean = false) = Lyrics(listOf(Line(1000, 3000, "line", if (word) listOf(Word(1000, 2000, "line")) else null),
+        Line(4000, 6000, "two")), true, src, 207_000)
+
+    @Test fun q2AppleByIsrcEndsTheWaitAtOnce() {
+        val net = LyricsHttp { url, _, _ -> if (url == AppleTtml.ttmlUrl("JPR652100061")) javaClass.classLoader!!.getResourceAsStream("apple-ttml/ja-word.ttml")!!.readBytes().toString(Charsets.UTF_8) else null }
+        val pick = SyncPick(listOf(AppleTtml(net), Slow("lrclib", 4000, synced("LRCLIB"))), Executors.newFixedThreadPool(2))
+        val t0 = System.currentTimeMillis()
+        val r = pick.find(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:q2", isrc = "JPR652100061"), false, null, "spotify:q2")!!
+        assertEquals(AppleTtml.NAME, r.source)
+        assertTrue("not waited for LRCLIB: " + (System.currentTimeMillis() - t0) + " ms", System.currentTimeMillis() - t0 < 2000)
+        assertEquals(LyricsTrail.What.CUT, LyricsTrail.of("spotify:q2")!!.first { it.source == "lrclib" }.what)
+    }
+
+    @Test fun q2AfterTheFirstFittingAnswerTheOthersGetAGraceOnly() {
+        val io = Executors.newFixedThreadPool(3)
+        val pick = SyncPick(listOf(Slow("a", 0, synced("A")), Slow("b", 150, synced("B", word = true)), Slow("c", 3000, synced("C", word = true))), io,
+            waitMs = 5000, graceMs = 500)
+        val t0 = System.currentTimeMillis()
+        val r = pick.find(LyricsQuery("Vaundy", "花占い", "", 207_000), false)!!
+        val took = System.currentTimeMillis() - t0
+        assertEquals("a better answer inside the grace still wins", "B", r.source)
+        assertTrue("the slow one is not waited for: $took ms", took < 1500)
+    }
+
+    @Test fun q2NeverLongerThanTheLimit() {
+        val pick = SyncPick(listOf(Slow("a", 3000, synced("A"))), Executors.newFixedThreadPool(1), waitMs = 300, graceMs = 100)
+        val t0 = System.currentTimeMillis()
+        assertEquals(null, pick.find(LyricsQuery("A", "B", "", 207_000), false))
+        assertTrue(System.currentTimeMillis() - t0 < 1500)
+    }
 }

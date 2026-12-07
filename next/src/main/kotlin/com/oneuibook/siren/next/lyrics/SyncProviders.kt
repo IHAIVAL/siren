@@ -85,6 +85,8 @@ interface SyncProvider {
     fun candidates(keyword: String, q: LyricsQuery? = null): List<LyricsCand> = emptyList()
     /** One candidate's lyrics. */
     fun load(c: LyricsCand, wantKorean: Boolean): Lyrics? = null
+    /** [l], its answer for [q], is surely this recording's: nothing else is waited for (2.0.0 b68 Q2). */
+    fun decisive(q: LyricsQuery, l: Lyrics): Boolean = false
 }
 
 /**

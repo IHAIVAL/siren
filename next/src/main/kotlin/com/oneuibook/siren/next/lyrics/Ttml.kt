@@ -289,6 +289,13 @@ class AppleTtml(
         return r
     }
 
+    /**
+     * Q2: word sync read by the song's ISRC names this very recording; nothing else is waited for (unless the file says
+     * another length: then the order decides, 0.0.17 T4).
+     */
+    override fun decisive(q: LyricsQuery, l: Lyrics): Boolean =
+        l.wordSynced && q.key.isNotEmpty() && SyncOrder.lengthGroup(l, q.durationMs) != 2 && synchronized(diags) { diags[q.key] }?.let { it.how == "isrc" && it.answer == "200" && it.lines > 0 } == true
+
     override fun candidates(keyword: String, q: LyricsQuery?): List<LyricsCand> {
         val hits = (if (q != null) search(byTrack(q)) else emptyList()).ifEmpty { search(SEARCH + "?q=" + enc(keyword)) }
         return hits.map { LyricsCand(ID, it.url, it.title, it.artist, it.durationMs, synced = true, extra = if (it.word) "word" else "") }

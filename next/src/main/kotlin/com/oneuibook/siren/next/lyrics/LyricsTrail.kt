@@ -16,6 +16,8 @@ object LyricsTrail {
         TIMEOUT,
         /** It found nothing for this song lately and was not asked ([Misses]). */
         SKIPPED,
+        /** Not waited for: another source's answer settled it first (2.0.0 b68 Q2). */
+        CUT,
     }
 
     /** [source]: the provider's id (as in Settings > Lyrics); [detail]: "word" / "line" / "plain" sync, or a web page's site. */
