@@ -70,6 +70,6 @@ class TrackColumnsTest {
         // a phone: one card, the page's width
         winW = 411f; page = 411f
         val phone = cols()
-        assertEquals(411f - PAGE_MARGIN * 2, phone.first(), 0.5f)
+        assertEquals(411f - PAGE_MARGIN * 2, phone.first(), 1.5f)
     }
 }

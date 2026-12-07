@@ -990,12 +990,16 @@ abstract class BehaviourRig {
             drag(c.cx, c.cy + 60f, c.cx, c.cy + 60f - h * 0.4f)
             // I1 (b27, user "곡 정보 패널은 통으로 없어지는거 어디감"): a swipe up brings the song info (old U1 4.6), its cards
             // (artist / album cards from /tracks/t1, as the old SongInfoPanel)
+            // (its answers are read off the main thread: on a slow machine they can take longer than the swipe, so the
+            // check gives them up to about six seconds)
             settle(1500)
-            val cards = listOf(com.oneuibook.siren.next.R.string.np_info_artist, com.oneuibook.siren.next.R.string.np_info_album,
+            fun infoCards() = listOf(com.oneuibook.siren.next.R.string.np_info_artist, com.oneuibook.siren.next.R.string.np_info_album,
                 com.oneuibook.siren.next.R.string.np_info_details).mapNotNull { r ->
                 app.getString(r).takeIf { textAt(it) != null } }
+            var cards = infoCards(); var waited = 0
+            while (cards.isEmpty() && waited++ < 15) { Thread.sleep(60); settle(250); cards = infoCards() }
             check("P8", "플레이어 위로 끌면 곡 정보", motion.sheet.value >= 0.99f && motion.info && cards.isNotEmpty(),
-                "sheet=${motion.sheet.value} info=${motion.info} cards=$cards")
+                "sheet=${motion.sheet.value} info=${motion.info} cards=$cards waited=$waited")
             val st = lay().strip
             // (the strip's text: old queueText; the name starts 64dp in)
             tap(st.l + 70f, st.cy + 8f)
