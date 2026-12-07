@@ -314,7 +314,9 @@ class SirenApp : Application() {
             val wantKo = korean && lp.koTrans()
             com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key)
             val sync = lp.asked(sync = true)
-            fill.run(q, pick.find(q, wantKo, sync, key), wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) })
+            // (2.0.0 b68 Q1: the synced lyrics show at once, the translation is laid on when it comes)
+            val synced = pick.find(q, wantKo, sync, key)?.also { lyrics.early(key, it) }
+            fill.run(q, synced, wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) })
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
                 ?.let { r -> machineTranslate(r) ?: r }
         }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) },

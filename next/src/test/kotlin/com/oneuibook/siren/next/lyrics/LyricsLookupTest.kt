@@ -120,4 +120,26 @@ class LyricsLookupTest {
         assertEquals(1, asked)
         io.shutdown(); dir.deleteRecursively()
     }
+
+    // ---------------------------------------------------------------- item 18 (가사 매칭 속도)
+
+    @Test fun q1TheSyncedLyricsShowBeforeTheTranslationIsFound() {
+        val dir = Files.createTempDirectory("lyr_q1").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        val synced = lyr(AppleTtml.NAME)
+        val filled = synced.copy(lines = synced.lines.map { it.copy(trans = "줄") }, source = "yure.me · " + AppleTtml.NAME)
+        val gate = java.util.concurrent.CountDownLatch(1)
+        lateinit var store: LyricsStore
+        store = LyricsStore(dir, io, { _, key -> store.early(key, synced); gate.await(); filled })
+        store.follow(state())
+        val until = System.currentTimeMillis() + 5000
+        while (store.lyrics.value[t.id] !is LyricsFor.Found && System.currentTimeMillis() < until) Thread.sleep(5)
+        assertEquals("the synced lyrics show while the page is still looked for", synced, (store.lyrics.value[t.id] as LyricsFor.Found).lyrics)
+        gate.countDown()
+        drain(io)
+        assertEquals(filled, (store.lyrics.value[t.id] as LyricsFor.Found).lyrics)
+        // (only what was found in the end is kept)
+        assertEquals(filled, LyricsStore(dir, io, { _, _ -> null }).kept(t.id))
+        io.shutdown(); dir.deleteRecursively()
+    }
 }

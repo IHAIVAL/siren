@@ -150,6 +150,18 @@ class LyricsStore(
 
     private fun put(id: TrackId, v: LyricsFor) = known.update { it + (id to v) }
 
+    /**
+     * The synced lyrics picked for the song [key] while their translation is still looked for (2.0.0 b68 Q1, "가사
+     * 매칭속도도 좀"): shown at once, the rest laid on when it comes (word-synced lyrics keep their lines then, M1, so
+     * nothing moves). Only while the song is followed and still shows "looking"; nothing is kept on disk.
+     */
+    fun early(key: String, l: Lyrics) {
+        if (l.lines.isEmpty()) return
+        val id = runCatching { TrackId(key) }.getOrNull() ?: return
+        synchronized(asked) { if (id !in asked) return }
+        known.update { m -> if (m[id] is LyricsFor.Looking) m + (id to LyricsFor.Found(l)) else m }
+    }
+
     /** L4: a marked song whose ISRC is known now is looked up again and kept on disk; what shows stays until it starts again. */
     private fun relook(t: Track) {
         if (!runCatching { lateIsrc(t) }.getOrDefault(false)) return
