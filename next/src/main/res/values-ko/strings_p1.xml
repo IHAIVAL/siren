@@ -15,8 +15,8 @@
     <string name="guide_step4">4. Spotify 연결</string>
     <string name="guide_need_id">먼저 Client ID를 넣어 주세요</string>
     <string name="guide_step4_note">Spotify 로그인 화면에서 동의하면 Siren으로 돌아와요. 앱을 만든 계정과 다른 Spotify 계정으로 로그인하려면, 먼저 대시보드에서 앱의 User Management에 그 계정의 이름과 이메일을 추가하세요. 전곡 재생은 Spotify Premium이 필요해요.</string>
-    <string name="guide_quota">요청 한도에 걸렸을 때</string>
-    <string name="guide_quota_note">Spotify 개발자 앱은 하루에 보낼 수 있는 요청 수가 정해져 있어요. 한도에 걸리면 몇 시간 뒤 풀리고, 그동안 아티스트·앨범·검색은 저장된 정보와 Spotify 웹 플레이어에서 대신 불러와요. 위에서 웹 플레이어에 로그인해 두면 내 보관함과 재생목록도 계속 보여요.</string>
+    <string name="guide_quota">5. 웹 플레이어 로그인 (권장)</string>
+    <string name="guide_quota_note">Siren은 아티스트·앨범·검색·보관함·재생목록을 먼저 Spotify 웹 플레이어에서 읽고, 안 될 때만 개발자 앱에 요청해요. 로그인해 두면 보관함과 재생목록도 웹 플레이어에서 읽어서 개발자 앱의 하루 요청 한도가 훨씬 오래가요. 로그인은 Spotify 자체 화면에서 하고, 로그인 정보는 Siren에 넘어오지 않아요.</string>
     <string name="guide_trouble">안 될 때</string>
     <string name="guide_trouble_note">• INVALID_CLIENT: Invalid redirect URI → 2번의 Redirect URI가 정확히 %1$s 인지 확인\n• INVALID_CLIENT: Invalid client → Client ID를 다시 복사해 붙여 넣기\n• 로그인 뒤 \'등록되지 않은 사용자\'(403) → 4번처럼 User Management에 계정 추가\n• 곡이 30초만 나오거나 재생이 안 됨 → Spotify Premium 계정인지 확인</string>
     <string name="guide_id_invalid">Client ID 형식이 아니에요. 대시보드에서 32자리 영문·숫자를 복사했는지 확인해 주세요.</string>
