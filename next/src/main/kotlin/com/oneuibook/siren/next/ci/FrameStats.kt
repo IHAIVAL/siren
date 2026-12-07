@@ -70,6 +70,12 @@ object FrameStats {
     private val scenes = HashMap<String, LongArray>()
     /** long messages -> [count, ns, max ns] */
     private val longMsgs = HashMap<String, LongArray>()
+    /**
+     * (2.0.0 b68 item 13 K1/K4) Frames per screen that is set with [page]: [frames, late, total ns, UI-thread ns,
+     * RenderThread sync + issue ns, GPU ns]. The lyrics page's line in the self test is read from here.
+     */
+    private val pages = LinkedHashMap<String, LongArray>()
+    @Volatile private var pageNow: String? = null
     private class Worst(val total: Long, val text: String)
     private val worst = ArrayList<Worst>()
 
@@ -86,6 +92,9 @@ object FrameStats {
         if (log != messages) { messages = log; if (log) logMessages() else Looper.getMainLooper().setMessageLogging(null) }
         window?.let { w -> try { w.removeOnFrameMetricsAvailableListener(listener) } catch (_: Throwable) {} }
         window = a.window
+        // (b68 K1: the lyrics library's own trace points are sections of this record too)
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.begin = { n -> begin(n) }
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.end = { n, t -> end(n, t) }
         refreshHz = try { a.display?.refreshRate ?: 0f } catch (_: Throwable) { 0f }
         a.window.addOnFrameMetricsAvailableListener(listener, h)
     }
@@ -181,7 +190,13 @@ object FrameStats {
         // the UI thread's part of this frame, where its sections ran
         val uiEnd = vsync + p[1] + p[2] + p[3] + p[4] + 1_000_000L
         val isJank = total > deadline + 500_000L || gpu > deadline
+        val pg = pageNow
         synchronized(lock) {
+            if (pg != null) {
+                val a = pages.getOrPut(pg) { LongArray(6) }
+                a[0]++; if (isJank) a[1]++
+                a[2] += total; a[3] += p[1] + p[2] + p[3] + p[4]; a[4] += p[5] + p[6]; a[5] += gpu
+            }
             frames++
             dropped += drop
             deadlineSum += deadline
@@ -236,6 +251,37 @@ object FrameStats {
         }
     }
 
+    /**
+     * The screen the next frames belong to (b68 K1), e.g. "lyrics page"; null: none of them. A lyrics probe switched
+     * on in Settings > Debug is part of the name, so one record compares the two.
+     */
+    @JvmStatic fun page(name: String?) {
+        if (!enabled) return
+        val p = com.mocharealm.accompanist.lyrics.ui.LyricsHooks.probe
+        pageNow = if (name == null || p == 0) name else "$name (${probeName(p)} off)"
+    }
+
+    /** What [page] set last, with the probe (tests). */
+    internal fun pageName(): String? = pageNow
+
+    @JvmStatic fun probeName(p: Int): String = when (p) {
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NO_FADE -> "fade layer"
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NO_CAPTION_FILL -> "caption fill"
+        else -> "none"
+    }
+
+    /** One line per screen set with [page]: "lyrics page: 812 frames, mean 9.1 ms (ui 3.2, render 1.1, gpu 6.0), late 3.1 %". */
+    @JvmStatic fun pageLines(): String = synchronized(lock) {
+        val sb = StringBuilder()
+        for ((name, a) in pages) {
+            if (a[0] == 0L) continue
+            sb.append(name).append(": ").append(a[0]).append(" frames, mean ").append(ms(a[2] / a[0]))
+                .append(" ms (ui ").append(ms(a[3] / a[0])).append(", render ").append(ms(a[4] / a[0])).append(", gpu ").append(ms(a[5] / a[0]))
+                .append(String.format(Locale.US, "), late %.1f %%", 100.0 * a[1] / a[0])).append('\n')
+        }
+        sb.toString()
+    }
+
     private fun ms(ns: Long): String = String.format(Locale.US, "%.1f", ns / 1e6)
 
     /** The frame time [q] (0..1) of the frames recorded, in ms; 0 with none. */
@@ -276,7 +322,8 @@ object FrameStats {
             for (k in phase.indices) if (phase[k] / janky >= 300_000L) sb.append(' ').append(phaseNames[k]).append('=').append(ms(phase[k] / janky))
             sb.append('\n')
         }
-        val sec = sections.entries.filter { it.value[1] > 0 }.sortedByDescending { it.value[3] }.take(6)
+        val sec = sections.entries.filter { it.value[1] > 0 }.sortedByDescending { it.value[3] }.take(10)
+        sb.append(pageLines())
         if (sec.isNotEmpty()) {
             sb.append("sections (avg ms, max ms, ms in slow frames):\n")
             for ((name, a) in sec) sb.append("  ").append(name).append(": ").append(ms(a[0] / a[1])).append(", ").append(ms(a[2]))
@@ -305,6 +352,7 @@ object FrameStats {
             .append(String.format(Locale.US, " (%.1f%%)", 100f * janky / frames)).append(" listenerDropped=").append(dropped)
             .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms")
             .append(" pregenNow=").append(com.oneuibook.siren.next.pregen.Pregen.running).append(" jankyWhilePregen=").append(jankyPregen).append('\n')
+        sb.append(pageLines())
         sb.append("total ms histogram:")
         var lo = 0L
         for (b in buckets.indices) {
@@ -335,7 +383,7 @@ object FrameStats {
             since = SystemClock.elapsedRealtime()
             frames = 0; janky = 0; jankyPregen = 0; dropped = 0; deadlineSum = 0
             hist.fill(0); fine.fill(0); phase.fill(0)
-            sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear()
+            sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear(); pages.clear()
         }
         sb.toString()
     }

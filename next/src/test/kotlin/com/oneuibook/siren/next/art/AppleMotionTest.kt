@@ -1,0 +1,110 @@
+package com.oneuibook.siren.next.art
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * 2.0.0 b68, Apple's moving album cover step M0 (bitchord-apple-motion-cover.md): the album found without a token, only
+ * when artist and album name are both the same (any script); the public page's moving cover addresses read, only from
+ * Apple's hosts; the playlist's shape told. Answers come from saved text, no network.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class AppleMotionTest {
+    private val asked = ArrayList<String>()
+    private fun net(answers: Map<String, String>) {
+        AppleMotion.net = AppleMotion.Net { url, _ ->
+            asked.add(url)
+            answers.entries.firstOrNull { url.startsWith(it.key) }?.let { AppleMotion.Got(200, it.value.toByteArray()) } ?: AppleMotion.Got(404, null)
+        }
+    }
+
+    @After fun back() { AppleMotion.net = AppleMotion.Net { _, _ -> null } }
+
+    private val search = """{"resultCount":3,"results":[
+        {"artistName":"아이유","collectionName":"꽃갈피 (Deluxe)","collectionId":11},
+        {"artistName":"Someone","collectionName":"꽃갈피","collectionId":12},
+        {"artistName":"아이유","collectionName":"꽃갈피","collectionId":13}]}"""
+
+    @Test fun albumNeedsTheSameArtistAndName() {
+        net(mapOf("https://itunes.apple.com/search" to search))
+        assertEquals("13", AppleMotion.album(null, "아이유", "꽃갈피", "KR").first)
+        assertEquals("", AppleMotion.album(null, "아이유", "꽃갈피 2", "KR").first)
+        assertTrue(asked.all { it.contains("country=kr") })
+    }
+
+    @Test fun appleSongUsesItsOwnAlbum() {
+        net(mapOf("https://itunes.apple.com/lookup?id=123" to """{"results":[{"collectionId":456}]}"""))
+        assertEquals("456", AppleMotion.album("123", "x", "y", "jp").first)
+    }
+
+    private val page = """<html><script type="application/json" id="serialized-server-data">
+        [{"data":{"sections":[{"items":[{"editorialVideo":{"motionDetailSquare":{"video":"https://mvod.itunes.apple.com/itunes-assets/a/P.m3u8?x=1"},
+        "motionDetailTall":{"video":"https://mvod.itunes.apple.com/itunes-assets/b/T.m3u8"},
+        "motionOther":{"video":"https://evil.example.com/v.m3u8"}}}]}]}}]</script></html>"""
+
+    @Test fun pageGivesAppleVideoAddressesOnly() {
+        val (m, keys) = AppleMotion.parsePage(page)
+        assertEquals(listOf("motionDetailSquare", "motionDetailTall"), m.map { it.key })
+        assertTrue(keys.containsAll(listOf("editorialVideo", "motionDetailSquare", "motionDetailTall")))
+        assertTrue(m.none { it.url.contains("example.com") })
+        assertTrue(AppleMotion.parsePage("<html>nothing</html>").first.isEmpty())
+    }
+
+    @Test fun playlistShapeOneFile() {
+        val master = """#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=720x720,CODECS="avc1.640020"
+v720.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1080x1080,CODECS="avc1.640028"
+v1080.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=2048x2048,CODECS="hvc1.2.4.L150"
+v2048.m3u8"""
+        val media = """#EXTM3U
+#EXT-X-MAP:URI="clip.mp4",BYTERANGE="800@0"
+#EXTINF:6.0,
+#EXT-X-BYTERANGE:500000@800
+clip.mp4
+#EXTINF:4.5,
+#EXT-X-BYTERANGE:400000@500800
+clip.mp4"""
+        net(mapOf(
+            "https://music.apple.com/us/album/13" to page,
+            "https://itunes.apple.com/search" to search,
+            "https://mvod.itunes.apple.com/itunes-assets/a/P.m3u8" to master,
+            "https://mvod.itunes.apple.com/itunes-assets/a/v1080.m3u8" to media,
+        ))
+        val o = AppleMotion.look(null, "아이유", "꽃갈피", "")
+        assertTrue(o.line(), o.found)
+        val s = o.shape!!
+        assertEquals(3, s.variants.size)
+        assertEquals("1080x1080 avc1", s.picked)
+        assertTrue(s.oneFile)
+        assertEquals(900000L, s.bytes)
+        assertEquals(10.5, s.seconds, 0.01)
+        assertEquals("mp4", s.ext)
+        assertTrue(o.line(), o.line().startsWith("apple motion: album 13, video on the page (motionDetailSquare, motionDetailTall), 3 variants"))
+        // (only Apple's hosts were asked)
+        assertTrue(asked.toString(), asked.all { it.startsWith("https://itunes.apple.com/") || it.startsWith("https://music.apple.com/") || it.startsWith("https://mvod.itunes.apple.com/") })
+    }
+
+    @Test fun noVideoSaysWhichKeysThereWere() {
+        net(mapOf("https://itunes.apple.com/search" to search,
+            "https://music.apple.com/us/album/13" to """<script id="serialized-server-data">[{"editorialVideo":{}}]</script>"""))
+        val o = AppleMotion.look(null, "아이유", "꽃갈피", "us")
+        assertFalse(o.found)
+        assertEquals("apple motion: album 13, none: no video address on the album page (keys: editorialVideo)", o.line())
+    }
+
+    @Test fun hostsAllowed() {
+        assertTrue(AppleMotion.videoAllowed("https://mvod.itunes.apple.com/a.m3u8"))
+        assertFalse(AppleMotion.videoAllowed("http://mvod.itunes.apple.com/a.m3u8"))
+        assertFalse(AppleMotion.videoAllowed("https://apple.com.evil.net/a.m3u8"))
+        assertFalse(AppleMotion.videoAllowed("https://music.apple.com/a.m3u8"))
+    }
+}

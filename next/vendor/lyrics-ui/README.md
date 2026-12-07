@@ -19,3 +19,8 @@ Changes made here (Siren, 12-06):
 - `composable/lyrics/KaraokeLyricsView.kt`: optional `header` / `footer` slots (12-07, the lyrics' source line above the
   first lyric and under the last, old Siren 0.20.0), 16dp in as the lines, drawn outside the first and last items so they take no height in
   the list: its measures, focus and follow are as published.
+- 2.0.0 b68 item 13 (lyrics page jank, Siren): `LyricsHooks` (new) lets the app's frame record take the library's trace
+  points as named sections and switch one suspect off for a measurement (`probe`: the viewport's fade layer, the
+  caption's lit-part layer). `KaraokeLyricsView` takes an optional `footEdge` / `footFade`: the lines end there, faded,
+  inside the viewport's one layer (`internal/effects/LyricsEdgeFade.kt` `lyricsFoot`), where the app had drawn a second
+  whole-view layer for it. Unset, all is as published.

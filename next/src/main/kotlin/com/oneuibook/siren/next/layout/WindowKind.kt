@@ -97,6 +97,35 @@ object SplitShare {
         return next to 0f
     }
 
+    /**
+     * 2.0.0 b68 item 27 (user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개"): where the tablet's handle settles when let
+     * go, the two third lines: player 1/3 (pages 2/3) or player 2/3 (pages 1/3). None elsewhere (the 폴드 울트라 keeps 5:5,
+     * a narrower tablet window stays free).
+     */
+    fun snaps(kind: WindowKind, w: Float): List<Float> =
+        if (kind == WindowKind.TABLET_SPLIT && w >= THIRDS_MIN_W) listOf(clamp(1f / 3f, w), clamp(2f / 3f, w)) else emptyList()
+
+    /** A flick faster than this (dp/s) picks the third line it goes towards, else the nearer one. */
+    const val SNAP_FLING = 600f
+
+    /** Where a share let go at [share], the handle moving at [vx] dp/s (left negative: the player widens), settles; null: where it is. */
+    fun snap(kind: WindowKind, w: Float, share: Float, vx: Float): Float? {
+        val s = snaps(kind, w)
+        if (s.isEmpty()) return null
+        if (vx <= -SNAP_FLING) return s.firstOrNull { it > share + 1e-4f } ?: s.last()
+        if (vx >= SNAP_FLING) return s.lastOrNull { it < share - 1e-4f } ?: s.first()
+        return s.minByOrNull { kotlin.math.abs(it - share) }
+    }
+
+    /**
+     * b68 item 21 Y1 (user "태블릿 이상태, 가사 좌우분할이 아님"): a tablet's player pane at least this wide beside the pages
+     * opens the lyrics, the queue and the song info in its right 6, the cover, the plateau and the strip staying in its
+     * left 4 (the tablet's full window's 4 : 6). With the third lines (item 27) that is the player at 2/3.
+     */
+    const val PANE_TWO_COL_MIN = 800f
+
+    fun paneTwoColumns(kind: WindowKind, paneW: Float): Boolean = kind == WindowKind.TABLET_SPLIT && paneW >= PANE_TWO_COL_MIN
+
     private fun clamp(share: Float, w: Float): Float {
         val span = w - BAND
         val lo = SIDE_MIN / span

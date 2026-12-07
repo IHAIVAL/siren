@@ -504,6 +504,8 @@ internal fun DrawScope.drawCaption(
 private fun DrawScope.drawCaptionLit(layout: androidx.compose.ui.text.TextLayoutResult, color: Color, k: Float) {
     val n = layout.layoutInput.text.length
     if (n == 0) return
+    // (Siren, b68 K2: a device measures the lines without this caption's own layer)
+    if (com.mocharealm.accompanist.lyrics.ui.LyricsHooks.probe == com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NO_CAPTION_FILL) return
     val lit = k.coerceIn(0f, 1f) * n
     val edge = 14.dp.toPx()
     drawIntoCanvas { c ->

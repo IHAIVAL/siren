@@ -97,6 +97,41 @@ class ClipHoldTest {
         assertEquals("b.mp4", s.clip?.file?.name)
     }
 
+    /**
+     * b68 item 5 J1 (user "캔버스 전환 프레임 튀는거 여전함", recordings 86565890 / abf08caf): a song reached by a slide
+     * starts from what slid in; the old clip's picture never comes back, with or without a clip for the new song.
+     */
+    @Test fun afterASlideTheOldClipIsNeverHeld() {
+        val s = show()
+        s.set(Clip(File("b.mp4"), 720, 1280), active = true, playing = true, cover = false, slid = true)
+        // (J2: in this call, no frame later)
+        assertNull("no held picture", s.held)
+        assertEquals("from the cover that slid in", 0f, s.k, 1e-3f)
+        assertEquals(0, s.holds)
+        firsts.removeAt(0)()
+        idle(500)
+        assertEquals("then the new clip", 1f, s.k, 1e-3f)
+        // (to a song without a clip: the cover that slid in, at once, not the old clip fading to it)
+        s.set(null, active = true, playing = true, cover = false, slid = true)
+        assertNull(s.held)
+        assertEquals(0f, s.k, 1e-3f)
+    }
+
+    @Test fun afterASlideTheStillThatSlidInStays() {
+        val s = show()
+        val still = Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888).asImageBitmap()
+        s.readStill = { still }
+        primed(s, StillClip(File("b.mp4")))
+        s.set(Clip(File("b.mp4"), 720, 1280), active = true, playing = true, cover = false, slid = true)
+        assertTrue("the still that slid in, in this call", s.held === still)
+        assertEquals(1f, s.k, 1e-3f)
+        assertEquals(0f, s.fresh.value, 1e-3f)
+        firsts.removeAt(0)()
+        idle(500)
+        assertNull(s.held)
+        assertEquals(1f, s.fresh.value, 1e-3f)
+    }
+
     @Test fun noFirstPictureInTimeGoesToTheCover() {
         val s = show()
         s.set(Clip(File("c.mp4"), 720, 1280), active = true, playing = true, cover = false)

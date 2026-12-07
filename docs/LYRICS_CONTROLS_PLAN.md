@@ -2,7 +2,7 @@
 
 Decision (user, 12-07, two cards). 14:30 KST the user first picked "컨트롤 없이 가사만"; 14:31 looked at the reference
 video again ("가사 위에 플레이어 띄우다 완전 전체가 되는데 이게 나으려나") and 14:33 picked **"영상처럼 띄웠다가 가사만"**:
-opening the lyrics leaves the controls floating over the lyrics for about 5 s, then they go and the lines run to the
+opening the lyrics leaves the controls floating over the lyrics for about 3 s (b68 item 3, was 5 s), then they go and the lines run to the
 foot of the screen; a touch brings them back; while paused they stay.
 
 This replaces the 12-03 rule "nothing hides by itself, a touch brings nothing back". What stays from 12-03: ONE
@@ -19,7 +19,7 @@ Code read at `claude/project-thread-7higg8` @ `3624c87` (0.0.14). Line numbers a
 
 | | now | after |
 |---|---|---|
-| Open lyrics | plateau shrinks to the small plateau at the foot and stays | same, and it stays for 5 s after the last touch |
+| Open lyrics | plateau shrinks to the small plateau at the foot and stays | same, and it stays for 3 s after the last touch |
 | Then | | small plateau and the queue · 지금 시작 · Aa · Sing row fade out (300 ms, dropping 12dp); lines appear down to the foot |
 | Touch (tap anywhere, start of a scroll) | | they fade back in (200 ms); a tap on a line still seeks |
 | Paused, menu or sheet open, seek bar held, TalkBack on, no lyrics for the song | | they stay |
@@ -49,7 +49,7 @@ header). No new form.
 
 - B1 `ui/ControlsClock.kt` (plain class, no Android): input = events (lyricsOpened, touchDown, touchUp, playing
   on/off, hold on/off) with their time; output = shown or not. Shown on lyricsOpened and on every touchDown; hidden
-  `HIDE_MS = 5000` after the later of lyricsOpened / last touchUp, unless a hold is on. Holds: not playing, a menu or
+  `HIDE_MS = 2700` (+ 0.3 s fade = 3 s; b68 item 3, was 5000) after the later of lyricsOpened / last touchUp, unless a hold is on. Holds: not playing, a menu or
   sheet open (Aa, ⋮, ＋, output picker, sound sheet), the seek bar held, TalkBack / touch exploration on, no lyrics
   shown (loading, none, error).
 - B2 `ui/PlayerMotion.kt`: `val controls = Animatable(1f)`, driven by the clock: to 0 in 300 ms, to 1 in 200 ms. It is
@@ -57,7 +57,7 @@ header). No new form.
 - B3 `ui/PlayerScreen.kt`: one pointer watcher over the lyrics page (initial pass, never consumes) feeds touchDown /
   touchUp. The plateau and the buttons' row take touches only while `controls > 0.5`; under that the touch goes to the
   lines (and brings the controls back). Plateau and row are not drawn at alpha 0 (the seek bar's wave stops).
-- B4 A song change does not bring them back. Pause → shown at once; resume → 5 s from then.
+- B4 A song change does not bring them back. Pause → shown at once; resume → 3 s from then.
 - B5 Back, drag down, the header's tap: as now.
 - B6 Kept across rotation / fold as the lyrics state is; after such a change the clock starts again from "opened".
 
@@ -65,21 +65,21 @@ header). No new form.
 
 Existing layout and behaviour checks stay as they are (they run at `controls = 1`, the default). New:
 
-- `ControlsClockTest`: gone 5 s after opening; a touch at 4 s moves it to 5 s after the finger lifts; never while
+- `ControlsClockTest`: gone 3 s after opening; a touch at 2 s moves it to 3 s after the finger lifts; never while
   paused, a hold is on, or TalkBack is on; back at once on touchDown.
 - `LayoutTest`: at `lyrics = 1`, `controls = 0`: `plateauAlpha == 0`, `chipsAlpha == 0`, `lyricsFoot == bottom`;
   `lyrics` box and `lyricsAnchor` equal to those at `controls = 1`. At `lyrics = 0` the layout is equal for
   `controls` 0 and 1. With `sheet = 1` the block is there for `controls = 0`. Two-column layouts equal for 0 and 1.
-- `BehaviourTest` L8 "가사 화면: 5초 뒤 컨트롤이 사라지고 가사가 아래까지, 누르면 돌아옴, 일시정지 중엔 그대로":
+- `BehaviourTest` L8 "가사 화면: 3초 뒤 컨트롤이 사라지고 가사가 아래까지, 누르면 돌아옴, 일시정지 중엔 그대로":
   open the lyrics, advance 5.3 s → "Aa" not found, a line's text found under the old plateau's top; tap → "Aa" found;
   pause, advance 10 s → still found; a tap on a line seeks in both states.
 
 ## 5. Device checks
 
-1. Phone, 폴드 울트라 cover screen, 와이드 폴드 cover screen, 폴드 울트라 split pane: open the lyrics, hands off: after ~5 s
+1. Phone, 폴드 울트라 cover screen, 와이드 폴드 cover screen, 폴드 울트라 split pane: open the lyrics, hands off: after ~3 s
    the controls fade, lines reach the foot, the sung line does not move.
-2. Tap an empty place, scroll, tap a line (seeks): controls back each time, gone again 5 s after letting go.
-3. Pause: they stay. Play: gone after 5 s.
+2. Tap an empty place, scroll, tap a line (seeks): controls back each time, gone again 3 s after letting go.
+3. Pause: they stay. Play: gone after 3 s.
 4. Aa menu, ⋮, output picker open for more than 5 s: they stay; close → 5 s.
 5. Controls gone → Back / drag down / header tap: the player returns with its plateau, nothing jumps.
 6. Controls gone → 폴드 울트라 handle to full screen and back; rotate; fold: plateau under the cover in two columns, no

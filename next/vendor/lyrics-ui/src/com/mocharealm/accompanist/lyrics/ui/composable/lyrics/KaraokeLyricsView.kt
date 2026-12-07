@@ -104,6 +104,10 @@ fun KaraokeLyricsView(
     scrollChain: LyricsScrollChain? = LyricsScrollChain(),
     header: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
+    // (Siren, b68 item 13 K3: the lines end at this line from the view's top, fading over footFade above it, in the
+    // viewport's one layer; null: they run to the view's foot, as published)
+    footEdge: (() -> Dp)? = null,
+    footFade: Dp = 0.dp,
 ) {
     val currentProvider by rememberUpdatedState(currentPosition)
     val timeProvider = remember { { currentProvider() } }
@@ -239,7 +243,7 @@ fun KaraokeLyricsView(
                 modifier =
                     Modifier.fillMaxSize()
                         .then(followModifier)
-                        .lyricsViewportEffects(topFade, bottomFade, anchorOffset, blendMode),
+                        .lyricsViewportEffects(topFade, bottomFade, anchorOffset, blendMode, footEdge, footFade),
             ) { itemIndex ->
                 val index = sourceIndices[itemIndex]
                 val line = lyrics.lines[index]

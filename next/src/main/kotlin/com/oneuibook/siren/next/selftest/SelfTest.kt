@@ -146,6 +146,7 @@ object SelfTest {
         device(a, app)
         exits(a)
         speed(a)
+        lyricsFrames()
         phase = "player"; notifyUi()
         player(a, app)
         art(app, now)
@@ -158,6 +159,7 @@ object SelfTest {
         applePlayback(app)
         com.oneuibook.siren.next.browse.ApplePages.selfTest(com.oneuibook.siren.next.apple.AppleMusic.used(prefs(app))).let { (s, l, d) -> add("apple", "home: answer shapes (keys and counts)").done(s, l, d) }
         artistArt(app)
+        appleMotion(app, now)
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
         providers(app, now)
@@ -328,6 +330,26 @@ object SelfTest {
         it.done("INFO", fs.shortLine() + " · " + st.shortLine(c), fs.summary() + "\n" + st.text(c))
     }
 
+    /**
+     * 2.0.0 b68 item 13 K4 (user "가사창 왤케 버벅대지"): the lyrics page's frames since the app started (or the last frame
+     * report), each probe switched on in Settings > Debug on its own line; WARN over 5 % late frames on the page as it is.
+     */
+    private fun lyricsFrames() {
+        val it = add("device", "lyrics page frames")
+        val fs = com.oneuibook.siren.next.ci.FrameStats
+        val lines = fs.pageLines().trim()
+        val page = lines.lineSequence().firstOrNull { l -> l.startsWith("lyrics page:") }
+        val late = page?.substringAfterLast("late ")?.substringBefore(" %")?.toDoubleOrNull()
+        when {
+            !fs.enabled -> it.done("INFO", "not recorded (release build)")
+            page == null -> it.done("INFO", "lyrics page not shown since the last report: open it for a minute, then run again", lines.ifEmpty { null })
+            else -> it.done(if (late != null && late > LYRICS_LATE_MAX) "WARN" else "INFO", page, lines)
+        }
+    }
+
+    /** K4: at most this share of the lyrics page's frames late, in %. */
+    private const val LYRICS_LATE_MAX = 5.0
+
     private fun oneUi(): String? = try {
         val v = Build.VERSION::class.java.getField("SEM_PLATFORM_INT").getInt(null) - 90000
         if (v <= 0) null else (v / 10000).toString() + "." + (v % 10000) / 100
@@ -367,8 +389,11 @@ object SelfTest {
         lay.pages?.let { sb.append("pages: ").append(box(it)).append('\n') }
         sb.append("pane: ").append(box(lay.pane)).append('\n')
         sb.append("cover: ").append(box(lay.cover)).append('\n')
-        sb.append("plateau: ").append(box(lay.plateau)).append('\n')
-        if (lay.stripAlpha > 0f) sb.append("strip: ").append(box(lay.strip)).append('\n')
+        sb.append("plateau: ").append(box(lay.plateau)).append(if (lay.plateauCompact > 0f) " compact=" + lay.plateauCompact else "").append('\n')
+        if (lay.stripAlpha > 0f) sb.append("strip: ").append(box(lay.strip)).append(if (lay.stripContent < 1f) " content=" + lay.stripContent else "").append('\n')
+        // (b68 V5: on a melting stage the clip's box ends at the cover column's edge, never over the melt; the plateau
+        // 8dp in from that edge)
+        lay.clipStage?.let { c -> sb.append("clip box: ").append(box(c)).append(String.format(Locale.US, " (melt %.1f, plateau %.1f from its edge)", lay.stageMelt, lay.plateau.l - c.r)).append('\n') }
         sb.append("sheet: ").append(box(lay.sheet))
         return sb.toString()
     }
@@ -559,6 +584,17 @@ object SelfTest {
         sb.append("last skipped: ").append(store?.lastSkip ?: "none").append('\n')
         // (b65 G4: the clips' players this run: opened, failed, opened again, back on a new surface)
         sb.append("clip player: ").append(com.oneuibook.siren.next.playback.ClipStats.line()).append('\n')
+        // (2.0.0 b68 item 1 B5: the playing song's clip file and its picture (file px), then every clip judged for baked
+        // black bands, by song: a wrong cut is found by its name)
+        runCatching { canvasBands(app, store, sb) }
+        // (b68 item 5 J6: each song change of the clip: what came in, what the first frame drew, the first picture's time)
+        com.oneuibook.siren.next.ui.ClipTrace.paths().takeIf { it.isNotEmpty() }?.let { ls ->
+            sb.append("stage changes:\n"); ls.forEach { sb.append("  ").append(it).append('\n') }
+        }
+        com.oneuibook.siren.next.ui.ClipTrace.lastFlip?.let { sb.append("flip: face = ").append(it).append('\n') }
+        com.oneuibook.siren.next.ui.ClipTrace.lines().takeIf { it.isNotEmpty() }?.let { ls ->
+            sb.append("clip changes:\n"); ls.forEach { sb.append("  ").append(it).append('\n') }
+        }
         if (!SpotifyOpen.canvasUsable()) { it.done("SKIP", "web player page off", sb.toString()); return }
         val t0 = SystemClock.elapsedRealtime()
         // (a widely played song that has had a Canvas: Billie Eilish, BIRDS OF A FEATHER; none for it is a WARN, not a fault)
@@ -572,6 +608,25 @@ object SelfTest {
             else -> it.done("FAIL", "no answer", sb.toString(), ms)
         }
     }
+
+    private fun canvasBands(app: SirenApp, store: com.oneuibook.siren.next.art.CanvasStore?, sb: StringBuilder) {
+        store ?: return
+        val st = app.store.value
+        st.track?.id?.let { id -> store.ready.value[id] }?.let { c ->
+            val t = c.cut?.top ?: 0; val b = c.cut?.bottom ?: 0
+            sb.append("canvas now: clip ").append(c.w).append('x').append(c.h).append(" pic 0,").append(t).append(',').append(c.w).append(',').append(c.h - b)
+                .append(if (c.cut != null) " (bands cut on main screens)" else "").append('\n')
+        }
+        val judged = store.bands()
+        val names = (listOfNotNull(st.track) + st.upNext).associate { it.id.local to (it.title + " / " + it.artist) }
+        sb.append("canvas bands: ").append(judged.count { it.value.first }).append(" banded / ").append(judged.size).append(" judged\n")
+        for ((k, v) in judged.entries.sortedByDescending { it.value.first }.take(BAND_LINES)) {
+            sb.append("  ").append(names[k] ?: k).append(": ").append(v.second).append('\n')
+        }
+    }
+
+    /** The judged clips listed in the self test's `canvas:` line (banded ones first). */
+    private const val BAND_LINES = 40
 
     private fun webPlayer(app: SirenApp?) {
         val web = add("spotify", "web player fallback (an album)")
@@ -641,6 +696,32 @@ object SelfTest {
         val line = "artist art: " + o.line() + (if (f != null) ", photo " + (pic?.let { b -> (b / 1024).toString() + " KB" } ?: "not downloaded") else "") +
             " (" + times.line() + ")"
         it.done(when { f != null && pic != null && f.logo != null -> "PASS"; f != null -> "WARN"; else -> "FAIL" }, line, detail, SystemClock.elapsedRealtime() - t0)
+    }
+
+    /**
+     * 2.0.0 b68, Apple's moving album cover, step M0 (bitchord-apple-motion-cover.md): whether Apple's public album page
+     * (no sign-in, no token) carries a moving cover's address, and its playlist's shape, for the song playing and for
+     * one album known to have one. Nothing is shown or kept; the plan's next steps wait for this line.
+     */
+    private fun appleMotion(app: SirenApp, now: Track?) {
+        val it = add("apple", "apple motion: moving album cover on the public album page (no sign-in)")
+        if (!com.oneuibook.siren.next.settings.Looks.appleArtist) { it.done("SKIP", "Apple artist pictures switched off in settings"); return }
+        val t0 = SystemClock.elapsedRealtime()
+        val am = com.oneuibook.siren.next.art.AppleMotion
+        val country = runCatching { app.browse.spotify.let { s -> s.fromSaved { s.get("/me") } }.optString("country") }.getOrNull().orEmpty()
+        val mine = now?.let { t ->
+            am.look(if (t.id.source == com.oneuibook.siren.next.state.Source.APPLE) t.id.local else null, t.artist, t.album, country)
+        }
+        val known = am.look(null, "Taylor Swift", "Midnights", "us")
+        val sb = StringBuilder()
+        sb.append("song playing: ").append(now?.let { t -> "${t.artist} — ${t.album} (${t.id.source})" } ?: "none").append('\n')
+        sb.append("  ").append(mine?.line() ?: "apple motion: no song").append('\n')
+        mine?.motions?.forEach { m -> sb.append("  ").append(m.key).append(": ").append(m.url.substringBefore('?').take(120)).append('\n') }
+        mine?.shape?.variants?.take(8)?.forEach { v -> sb.append("  variant ").append(v).append('\n') }
+        sb.append("known album (Taylor Swift — Midnights, us):\n  ").append(known.line()).append('\n')
+        known.shape?.variants?.take(8)?.forEach { v -> sb.append("  variant ").append(v).append('\n') }
+        val line = (mine ?: known).line()
+        it.done(if (known.found || mine?.found == true) "INFO" else "WARN", line, sb.toString(), SystemClock.elapsedRealtime() - t0)
     }
 
     private fun apple(a: Activity) {

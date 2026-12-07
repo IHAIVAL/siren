@@ -779,7 +779,9 @@ abstract class BehaviourRig {
                 // L5 (diff items 26-28): one column, the old small plateau's height (the card's foot from 24dp over its bar's
                 // line: phone 144, beside the pages 117), the buttons' foot 10dp over it, their right end the lines' inset + 1
                 // in from the pane (old drawSing0; 33dp in the unfolded split, where the lines sit as in the full screen)
-                if (lo.let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) }) {
+                // (b68 item 21: a wide tablet pane beside the pages shows the cover beside the lyrics, its card the one-column
+                // pane's; only the one-column page has the cover in its header)
+                if (lo.let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) && it.cover.w <= Layout.THUMB + 0.5f }) {
                     val aa2 = textAt("Aa")
                     // (b67, user "축소 플래토 안하기로 했잖아": the whole card's height, as on the player)
                     val want = lo.form.h
@@ -798,6 +800,17 @@ abstract class BehaviourRig {
                             (kind() != WindowKind.FOLD_SPLIT || e > 0f || (kotlin.math.abs(inset - 33f) < 2f &&
                                 lo.lyricsSp == com.oneuibook.siren.next.layout.LyricsLook.bigSp(w / 2f - 16f) && (w / 2f - 16f >= 400f || lo.lyricsSp <= 22.5f))),
                         "plateau.h=${lo.plateau.h} want=$want aa=$aa2 right=$right paneR=${lo.pane.r} inset=$inset sp=${lo.lyricsSp}")
+                    // SP1 (2.0.0 b68 item 2 P5, user "재생중이 낮아져서 핸들이랑 사각형 위쪽만 보이게"): the strip's top peeks
+                    // STRIP_PEEK over its old foot, the plateau 8dp over it; a tap on that top raises the queue
+                    val ls = lay().strip
+                    val peek = lo.pane.b - ls.t
+                    tap(ls.cx, ls.t + 8f)
+                    settle(900)
+                    val up = motion.sheet.value
+                    check("SP1", "가사 화면: 재생 중 줄은 윗부분 20dp만 보이고, 그걸 누르면 대기열",
+                        up >= 0.99f && !motion.info && ls.t - lo.plateau.b in 7.5f..8.5f && ls.b > lo.pane.b - 1f,
+                        "sheet=$up info=${motion.info} strip=$ls plateau=${lo.plateau} peek=$peek")
+                    back(); settle(900)
                 }
             }
             at(1f, if (kind().split) 1f else 0f)
@@ -950,24 +963,24 @@ abstract class BehaviourRig {
         }
         run {
             // L13 (docs/LYRICS_CONTROLS_PLAN.md §4, user 12-07 "영상처럼 띄웠다가 가사만"; the plan calls it L8, taken): on
-            // one column the small plateau and the buttons' row float over the lyrics and leave 5 s after opening; the
+            // one column the small plateau and the buttons' row float over the lyrics and leave 3 s after opening (b68 item 3); the
             // lines are then drawn to the foot; a touch brings them back; paused they stay; a tap on a line still seeks
             // with them gone. Two columns: nothing hides.
             app.store.update { it.copy(playback = it.playback.copy(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
             at(1f, 0f, 1f)
-            val one = lay().let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) }
+            val one = lay().let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) && it.cover.w <= Layout.THUMB + 0.5f }
             val shownAa = textAt("Aa") != null
             val pl0 = lay().plateau
-            settle(5300)
+            settle(3300)
             val goneAa = textAt("Aa") == null
             val face = TAG_FACE in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
             val bottom = lay().pane.b - insetBottom - Layout.FLOAT
             val foot = lay().lyricsFoot
             if (!one) {
-                check("L13", "두 칸 가사: 5초 지나도 플래토·Aa 그대로", shownAa && !goneAa && face && motion.controls.value >= 0f,
+                check("L13", "두 칸 가사: 3초 지나도 플래토·Aa 그대로", shownAa && !goneAa && face && motion.controls.value >= 0f,
                     "aa=$shownAa/${!goneAa} face=$face kind=${kind()}")
             } else {
-                check("L13", "가사 화면: 5초 뒤 작은 플래토·Aa·Sing 줄이 사라지고 가사가 아래까지",
+                check("L13", "가사 화면: 3초 뒤 작은 플래토·Aa·Sing 줄이 사라지고 가사가 아래까지",
                     shownAa && goneAa && !face && motion.controls.value <= 0.001f && foot != null && kotlin.math.abs(foot - bottom) < 0.5f,
                     "aa=$shownAa→${!goneAa} face=$face controls=${motion.controls.value} foot=$foot bottom=$bottom")
                 // a tap where ⏯ was: nothing under it takes it, the controls come back
@@ -1297,18 +1310,50 @@ abstract class BehaviourRig {
             tabletPanes()
             at(1f)
             val s0 = share()
-            val h0 = lay().handle!!
-            drag(h0.cx, h0.cy, h0.cx + 160f, h0.cy)
-            val saved = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
-            check("S7", "태블릿: 핸들로 비율 조절, 기억됨", share() < s0 - 0.05f && motion.open.value >= 0.99f && kotlin.math.abs(saved - share()) < 1e-3f,
-                "share $s0 → ${share()} saved $saved")
+            val snaps = SplitShare.snaps(kind(), w)
+            if (snaps.size == 2) {
+                // (2.0.0 b68 item 27, user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개": let go, the handle glides to the
+                // nearer third line; was free, any ratio kept)
+                val h0 = lay().handle!!
+                drag(h0.cx, h0.cy, h0.cx - w * 0.22f, h0.cy, steps = 24)
+                settle(700)
+                val saved = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
+                check("S7", "태블릿: 핸들을 놓으면 삼분할선(플레이어 2/3)에 붙고 기억됨", kotlin.math.abs(share() - snaps[1]) < 1e-3f &&
+                    motion.open.value >= 0.99f && kotlin.math.abs(saved - share()) < 1e-3f, "share $s0 → ${share()} saved $saved")
+                val h2 = lay().handle!!
+                drag(h2.cx, h2.cy, h2.cx + w * 0.12f, h2.cy, steps = 24)
+                settle(700)
+                check("S7", "태블릿: 조금만 끌고 놓으면 가까운 삼분할선으로 돌아감", kotlin.math.abs(share() - snaps[1]) < 1e-3f, "share ${share()}")
+                val h3 = lay().handle!!
+                drag(h3.cx, h3.cy, h3.cx + w * 0.22f, h3.cy, steps = 24)
+                settle(700)
+                check("S7", "태블릿: 반대로 끌면 플레이어 1/3에 붙음", kotlin.math.abs(share() - snaps[0]) < 1e-3f, "share ${share()}")
+                // (item 27, user "탭 플레이어가 1/3인데 가사 누르면 자동으로 2/3 연장되면서 가사 나오게"; item 21: there the
+                // lyrics open beside the cover, its 4 : 6)
+                motion.toggleLyrics()
+                settle(1200)
+                val wl = lay()
+                check("S7b", "태블릿 1/3에서 가사 열면 플레이어가 2/3로 넓어지고 커버 | 가사 4:6",
+                    kotlin.math.abs(share() - snaps[1]) < 1e-3f && wl.lyrics.l >= wl.pane.l + wl.pane.w * 0.4f - 0.5f && wl.cover.r <= wl.pane.l + wl.pane.w * 0.4f + 0.5f &&
+                        wl.plateau.r <= wl.pane.l + wl.pane.w * 0.4f + 0.5f, "share ${share()} pane=${wl.pane} cover=${wl.cover} lyrics=${wl.lyrics} plateau=${wl.plateau}")
+                motion.toggleLyrics()
+                settle(1500)
+                check("S7b", "가사 닫으면 플레이어 1/3로 돌아감", kotlin.math.abs(share() - snaps[0]) < 1e-3f, "share ${share()}")
+            } else {
+                val h0 = lay().handle!!
+                drag(h0.cx, h0.cy, h0.cx + 160f, h0.cy)
+                val saved = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
+                check("S7", "태블릿: 핸들로 비율 조절, 기억됨", share() < s0 - 0.05f && motion.open.value >= 0.99f && kotlin.math.abs(saved - share()) < 1e-3f,
+                    "share $s0 → ${share()} saved $saved")
+            }
         }
         val h1 = lay().handle!!
         drag(h1.cx, h1.cy, w - 8f, h1.cy, steps = 16)
         // S6 (b32, user "핸들잡고 플레이어 하단바까지 치워지는데 이거 반반 보려는거에 불편함 / 핸들은 딱 반까지만"; was
         // "핸들을 오른쪽 끝까지 끌면 플레이어 닫힘", b19 item 6, changed on the user's word): the handle dragged to the right
         // end leaves the split standing at its smallest share, the 폴드 울트라 at 5:5
-        val least = SplitShare.resolve(kind(), w, 0f)
+        // (b68 item 27: on a tablet with third lines, the smaller one)
+        val least = SplitShare.snaps(kind(), w).firstOrNull() ?: SplitShare.resolve(kind(), w, 0f)
         check("S6", "핸들을 오른쪽 끝까지 끌어도 플레이어는 안 닫히고 스플릿(가장 작은 비율)에서 멈춤",
             motion.open.value >= 0.99f && motion.expand.value <= 0.01f && kotlin.math.abs(share() - least) < 1e-3f && lay().handle != null,
             "open=${motion.open.value} expand=${motion.expand.value} share=${share()} least=$least")
@@ -2066,6 +2111,27 @@ abstract class BehaviourRig {
             near(lay().plateau.t, l.plateau.t, 0.5f) && near(lay().plateau.b, l.plateau.b, 0.5f) && motion.lyrics.targetValue <= 0f &&
                 green(b, c.cx, c.cy) && track.id !in app.canvas.covers.value,
             "plateau ${l.plateau} → ${lay().plateau} lyrics=${motion.lyrics.targetValue}")
+        // (b68 item 19 X2, user "canvas 꾹 눌러서 앨범으로 전환될때 미러가 떴다 돌아가는거야": the finger held on the clip
+        // lifts it with the cover; the clip stays, no mirror before the long press counts)
+        run {
+            val t0 = SystemClock.uptimeMillis()
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t0, c.cx, c.t + c.h * 0.3f))
+            var left = 330L
+            while (left > 0) { Frames.run(16); Thread.sleep(16); left -= 16 }
+            val held = shot()
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t0, c.cx, c.t + c.h * 0.3f))
+            settle(700)
+            check("CV2b", "꾹 누르는 동안: 영상이 커버와 같이 떠오르고 그대로 (미러로 안 바뀜)", green(held, c.cx, c.cy), "")
+            // (the long press turns it over; the clip waits paused, and is there again as the face turns back)
+            hold(c.cx, c.t + c.h * 0.3f, 700)
+            settle(600)
+            val thumb = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_BACK_THUMB }?.boundsInRoot
+            val paused = !clips.playing
+            thumb?.let { tap(it.center.x / d, it.center.y / d) }
+            settle(900)
+            check("CV2c", "뒤집으면 영상은 멈춰 기다리고, 되돌리면 그 자리에서 다시 영상", thumb != null && paused &&
+                green(shot(), c.cx, c.cy) && clips.playing, "back=$thumb paused=$paused playing=${clips.playing}")
+        }
         check("CV3b", "영상 프레임은 파일에서 한 번만 읽음 (화면에서 읽지 않음, 끊김 B)", clips.framesAsked == readOn, "asked=${clips.framesAsked} at on=$readOn")
         // (P2: paused with the song)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
@@ -2108,8 +2174,69 @@ abstract class BehaviourRig {
         check("CV9", "두 단: 커버 탭은 그대로 가사 열기, 영상 전환 아님", motion.lyrics.targetValue > 0.5f && track.id !in app.canvas.covers.value,
             "lyrics=${motion.lyrics.targetValue}")
         check("CV10", "폰 가로: 영상 없음 (b65 사용자 \"폰 가로만!!\")", clips.live == 0 && !green(shot(), sc.cx, sc.cy), "live=${clips.live}")
+        // (b68 N1 / N6 / V1, user "ㅇㅇ" to the lyrics pane on the cover's colours, "침범시발 침범": two columns on a wide
+        // window on its side: the clip and its glow stay in the left column, past its melt nothing of them; the right
+        // column, the lyrics open or not, is the cover's background and the plateau card there too)
+        // (the 폴드 울트라 inner screen on its side, for this check only: the phone's own display has no two columns
+        // with a clip)
+        val phoneDisplay = display
+        display = 823f to 707f
+        resize(823f, 707f)
+        at(1f, expand = 1f)
+        settle(900)
+        for (ly in listOf(0f, 1f)) {
+            at(1f, expand = 1f, lyrics = ly)
+            settle(700)
+            val tl = lay()
+            val edge = (tl.stage?.r ?: (tl.pane.l + tl.pane.w / 2f)) + 4f
+            b = shot()
+            val spots = listOf(0.62f, 0.75f, 0.9f).flatMap { fx -> listOf(0.1f, 0.5f, 0.95f).map { fy -> tl.pane.l + tl.pane.w * fx to tl.pane.t + tl.pane.h * fy } } +
+                listOf(edge to tl.pane.t + tl.pane.h * 0.3f, tl.plateau.cx to tl.plateau.b - 4f)
+            val leak = spots.filter { (x, y) -> x > edge - 0.5f && x < tl.pane.r - 1f && green(b, x, y) }
+            check("CV11", "두 칸 (가사 ${if (ly > 0f) "열림" else "닫힘"}): 영상과 앰비언트는 왼쪽 칸 안에만, 오른쪽 칸과 그 위 플래토는 커버 색",
+                tl.form.kind == com.oneuibook.siren.next.layout.Classic.Form.TWO_COL && clips.live == 1 && green(b, tl.cover.cx, tl.cover.cy) && leak.isEmpty(),
+                "kind=${kind()} live=${clips.live} cover=${tl.cover} stage=${tl.stage} melt=${tl.stageMelt} leak=$leak")
+        }
+        // (b68 item 1 B2', user "커버는 자르지 않고 메인은 … 이쁘게": a clip with baked black bands shows its picture alone
+        // on the main screens, its file reaching past the picture's top, clipped; the cover screen and phones keep the
+        // whole file from the stage's top)
+        fun clipView(): android.view.TextureView? {
+            fun find(v: android.view.View): android.view.TextureView? = when (v) {
+                is android.view.TextureView -> v
+                is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+                else -> null
+            }
+            return find(act.window.decorView)
+        }
+        fun viewTop(v: android.view.View): Float { val xy = IntArray(2); v.getLocationInWindow(xy); return xy[1] / d }
+        val bandDir = File(app.cacheDir, "beh_canvas_bands").apply { deleteRecursively(); mkdirs() }
+        app.canvas = com.oneuibook.siren.next.art.CanvasStore(bandDir, { it.run() }, { com.oneuibook.siren.next.art.CanvasStore.Answer("https://canvaz.scdn.co/x/v.mp4") },
+            { com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS }, { false },
+            fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
+            strip = { a, b -> a.copyTo(b, true); intArrayOf(720, 1280) },
+            judge = { com.oneuibook.siren.next.art.ClipBands.Verdict(22, 22, 100, 32, 0, null) })
+        app.canvas.follow(app.store.value)
+        at(1f, expand = 1f)
+        settle(900)
+        val bl = lay()
+        val bv = clipView()
+        val bStage = (bl.clipStage ?: bl.stage ?: bl.pane)
+        val bTop = bv?.let { viewTop(it) }
+        check("CV12", "메인 (펼친 화면): 검은 띠가 박힌 영상은 그림만, 파일은 위아래로 넘쳐 잘림",
+            bv != null && bTop != null && bTop < bStage.t - 20f && kotlin.math.abs(bv.height / d - bv.width / d * 1280f / 720f) < 2f,
+            "kind=${kind()} view=${bv?.width}x${bv?.height} top=$bTop stage=$bStage")
+        at(1f)
+        display = phoneDisplay
         at(0f)
         resize(411f, 891f)
+        at(1f)
+        settle(900)
+        val pv = clipView()
+        val pTop = pv?.let { viewTop(it) }
+        val pStage = lay().let { it.clipStage ?: it.stage ?: it.pane }
+        check("CV12", "폰 / 커버 화면: 띠가 있어도 파일 통째로, 무대 맨 위부터", pv != null && pTop != null && kotlin.math.abs(pTop - pStage.t) < 1f,
+            "kind=${kind()} view=${pv?.width}x${pv?.height} top=$pTop stage=$pStage")
+        at(0f)
         app.canvas = keepStore
         app.clips = keepClips
         com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.DEFAULT)
@@ -2132,6 +2259,8 @@ class BehaviourTest : BehaviourRig() {
         boot(411f, 891f)
         // (BEH_SPLIT: the 폴드 울트라's inner screen on its side only, a split, for a quick look at the split's checks)
         if (System.getenv("BEH_SPLIT") != null) { device("fold_ultra", 823f, 707f); windows(823f to 707f); done(); return }
+        // (BEH_TABLET: the tablet only, its split's handle and panes)
+        if (System.getenv("BEH_TABLET") != null) { device("tablet", 1400f, 876f); windows(876f to 1400f, 1400f to 876f); done(); return }
         device("phone", 891f, 411f)
         windows(411f to 891f, 891f to 411f)
         resize(411f, 891f)

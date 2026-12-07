@@ -93,15 +93,16 @@ class ClassicTest {
             // (the split's side: a card as wide as the cover and 12dp each side widens with the cover)
             if (form == Classic.Form.BLEED_SIDE && pane.r - pane.l >= 560f && it.r - it.l < pane.r - pane.l - 2f * Classic.PLATEAU_FLOAT - 0.5f)
                 it.copy(l = it.l - (lift + trim) / 2f, r = it.r + (lift + trim) / 2f) else it }
+        // (2.0.0 b68 V3: and 8dp from the middle and from the window's edge, 0 / 16 before)
         near("plateau", rest.card, if (form == Classic.Form.TWO_COL && oldCard != null)
-            oldCard.copy(l = pane.l + (pane.r - pane.l) / 2f) else oldCard?.copy(t = oldCard.t + down + trim)?.let { if (fitTo != null) it.copy(l = fitTo.l, r = fitTo.r) else it })
+            oldCard.copy(l = pane.l + (pane.r - pane.l) / 2f + Classic.PLATEAU_FLOAT, r = oldCard.r + Classic.PLATEAU_FLOAT) else oldCard?.copy(t = oldCard.t + down + trim)?.let { if (fitTo != null) it.copy(l = fitTo.l, r = fitTo.r) else it })
         val oldStrip = (d["view:wideStrip"] ?: d["view:actionPill"]?.let { R(pane.l + Classic.PLATEAU_FLOAT, it.t, pane.r - Classic.PLATEAU_FLOAT, it.t + rest.strip.h) })
             ?.let { val k = if (form == Classic.Form.TWO_COL) lift else stripDown; it.copy(t = it.t + k, b = it.b + k) }
-        near("strip", rest.strip, if (form == Classic.Form.TWO_COL && oldStrip != null) oldStrip.copy(l = pane.l + (pane.r - pane.l) / 2f)
+        near("strip", rest.strip, if (form == Classic.Form.TWO_COL && oldStrip != null) oldStrip.copy(l = pane.l + (pane.r - pane.l) / 2f + Classic.PLATEAU_FLOAT, r = oldStrip.r + Classic.PLATEAU_FLOAT)
             else if (fitTo != null) oldStrip?.copy(l = fitTo.l, r = fitTo.r) else oldStrip)
         near("more", rest.more.let { Box(it.l + pane.l, it.t, it.r + pane.l, it.b).offset(-pane.l, 0f) }, d["view:more"]?.let { R(it.l, it.t, it.r, it.b) })
         if (preview) near("preview", rest.preview, d["rect:nowLineRect"]?.let { r ->
-            if (form == Classic.Form.TWO_COL) r.copy(l = pane.l + (pane.r - pane.l) / 2f + 24f, t = r.t + lift, b = r.b + lift)
+            if (form == Classic.Form.TWO_COL) r.copy(l = pane.l + (pane.r - pane.l) / 2f + Classic.PLATEAU_FLOAT + 24f, r = r.r + Classic.PLATEAU_FLOAT, t = r.t + lift, b = r.b + lift)
             else r.copy(t = r.t + down + lift + trim, b = r.b + down + lift + trim).let { if (fitTo != null) it.copy(l = fitTo.l + 16f, r = fitTo.r - 16f) else it } })
         // the card's rows (PlateauRows.classic), in the old card's coordinates (the card's top DOWN lower, see above: the
         // title, the bar and the times with it, the buttons where the old ones are)
