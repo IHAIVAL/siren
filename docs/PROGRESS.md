@@ -4523,3 +4523,15 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 - C11: 기기 이동 확인(1.5·4·8초)은 이미 답이 맞으면 멈추고 있어서 그대로.
 
 [실기기] 확인할 것: B3(웹 로그인 후 설정 > 자가 진단의 "web player library" 줄과 `queries:` 줄), C7(앱 내 재생 중 PC Spotify가 재생을 가져가면 플레이어가 PC로 바뀌는지), 하루 사용 뒤 자가 진단 API 줄의 "today by kind"(실측).
+
+### 가사 화면 컨트롤: 가사 위에 떴다가 5초 뒤 사라짐 (12-07, Opus 스레드 "Auto-hide lyrics page controls", 브랜치 `claude/project-thread-j14qum`, 7higg8 @ 3624c875 = 0.0.14 위)
+
+계획: `docs/LYRICS_CONTROLS_PLAN.md` (Fable, i4dm4y @ b71ee27에서 가져옴). 사용자 12-07 14:33 KST 카드 "영상처럼 띄웠다가 가사만". 12-03 "아무것도 저절로 숨지 않음" 규칙을 대신함. 가사 화면은 여전히 하나, 값 하나(`Progress.controls`).
+
+- `ui/ControlsClock.kt`: 열 때·누를 때 보임, 마지막 손가락을 뗀 뒤 5초에 사라짐. 일시정지, 메뉴·시트(Aa, ⋮, ＋, 출력, 음향, 가사 출처 등 `menus.open`), 대기열 시트, TalkBack(터치 탐색), 가사 없음이면 그대로. 붙잡던 것이 풀리면 그때부터 5초.
+- `PlayerMotion.controls` (나갈 때 300 ms, 올 때 200 ms). 가사가 완전히 닫히면 1로. 회전·접기·분할 확장/축소 때 다시 "열림"부터.
+- `PlayerLayout.oneColumn`: `h = 가사 × (1 − controls) × (1 − 시트)`. 작은 플래토와 대기열·Aa·Sing 줄이 `1 − h`로 흐려지며 12dp 내려감(줄도 같이). 가사 칸은 늘 바닥까지 배치(다시 배치 안 함), 새 `lyricsFoot`까지 그림: 컨트롤이 보일 때 작은 플래토 8dp 위, 사라지면 바닥. 끝 24dp는 서서히 사라짐. 부르는 줄 자리(anchor)는 그대로. 두 칸 화면은 바뀐 것 없음(`lyricsFoot` = null).
+- `PlayerScreen`: 플레이어 전체에 터치 감시(Initial, 소비 안 함: 줄 탭은 그대로 이동). 절반 넘게 사라진 플래토·버튼 줄은 터치를 받지 않고(탭은 컨트롤만 다시 부름), 다 사라지면 그리지 않음(진행 바 물결 멈춤). 5초 대기는 메인 Handler 시계(`mainLater`)로: kotlinx `delay`는 테스트의 메인 루퍼 시간 밖에서 돌았음.
+- 테스트: `ControlsClockTest` 7개, `LayoutTest.lyricsControlsLeaveOnOneColumnOnly`(모든 기기, 분할 0/1: 사라지면 알파 0·바닥까지, 가사 칸·부르는 줄·view 같음, 시트·닫힌 가사·두 칸은 값 무시), 동작 검사 **L13**(계획엔 L8이지만 L8은 이미 있음): 5초 뒤 Aa·플래토 없음·가사 바닥까지, 숨은 플래토 자리 탭 → 돌아오고 ⏯ 안 눌림, 숨은 상태 줄 탭 → 이동, 일시정지 10초 → 그대로. 기존 `lyricsPagePutsTheCoverInTheHeaderAndCompactsThePlateau`의 "가사가 버튼 줄 바닥까지"는 `lyrics.b` 대신 `lyricsFoot`로 봄(같은 뜻, 칸이 바닥까지 늘어서).
+- 결과: 단위 577 통과, 동작 검사 4개 기기 통과(새 실패 없음). APK는 만들지 않음(7higg8에서 코디네이터가 합침).
+- 기기 확인(계획 §5) 남음: 폰·폴드 울트라 커버·와이드 폴드 커버·폴드 울트라 분할에서 5초 뒤 사라짐, 탭/스크롤/줄 탭, 일시정지, Aa·⋮·출력 메뉴 5초 넘게, 사라진 채 뒤로/아래로 끌기/머리 탭, 핸들 확장·회전·접기, 두 칸 화면은 안 숨음.
