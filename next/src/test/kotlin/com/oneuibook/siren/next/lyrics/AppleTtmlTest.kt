@@ -270,4 +270,32 @@ class AppleTtmlTest {
         assertEquals("JPR652100006", g.isrc)
         assertEquals(IsrcFind.From.DEEZER, g.from)
     }
+
+    @Test fun l2RomanizedTitleWithArtistAndTheFilesOwnLength() {
+        // (しわあわせ on 12-07: the search by its title found only another singer's cover; the original is indexed as
+        // "Shiwaawase" / VAUNDY, the search answer says 278 s, the file 4:33.5, the track is 273 s)
+        val url = "https://lrc.red/s/JPR652100006.ttml"
+        val net = Net(mapOf(
+            "https://lyrics-api.binimum.org/?track=" + enc("しわあわせ") + "&artist=Vaundy" to search(
+                hit("https://lrc.red/s/COVER.ttml", "しわあわせ (cover)", "Micah Blue", 0, "line"),
+                hit("https://lrc.red/s/OTHER.ttml", "Kaiju no Hanauta", "Vaundy", 275.0),
+                hit(url, "Shiwaawase", "VAUNDY", 278.0)),
+            url to res("ja-word.ttml").replace("3:45.120", "4:33.500")))
+        val r = AppleTtml(net).lookup(LyricsQuery("Vaundy", "しわあわせ", "", 273_000, key = "spotify:shiwa"), true)
+        assertNotNull("the romanized title is taken by the artist and the file's length", r)
+        assertEquals(273_500L, r!!.srcDurationMs)
+        assertFalse("a cover is never read", net.asked.any { "COVER" in it })
+    }
+
+    @Test fun l2TheFilesLengthDecidesNotTheSearchAnswers() {
+        val url = "https://lrc.red/s/JPR652100006.ttml"
+        val net = Net(mapOf(
+            "https://lyrics-api.binimum.org/?track=" + enc("しわあわせ") + "&artist=Vaundy" to search(hit(url, "Shiwaawase", "VAUNDY", 273.0)),
+            url to res("ja-word.ttml")))   // (the file says 3:45)
+        assertNull(AppleTtml(net).lookup(LyricsQuery("Vaundy", "しわあわせ", "", 273_000, key = "spotify:shiwa2"), true))
+        val c = AppleTtml.ranked(listOf(AppleTtml.Hit(url, "Shiwaawase", "Someone Else", 273_000, true)), LyricsQuery("Vaundy", "しわあわせ", "", 273_000))
+        assertTrue("a romanized title needs the artist", c.isEmpty())
+        val far = AppleTtml.ranked(listOf(AppleTtml.Hit(url, "しわあわせ", "Vaundy", 284_000, true)), LyricsQuery("Vaundy", "しわあわせ", "", 273_000))
+        assertTrue("the search answer may be off up to 10 s only", far.isEmpty())
+    }
 }

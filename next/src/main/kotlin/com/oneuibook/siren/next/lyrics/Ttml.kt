@@ -243,12 +243,17 @@ class AppleTtml(
             got = Ttml.parse(body, wantKorean)?.let { p -> if (p.lyrics.srcDurationMs > 0) p else p.copy(lyrics = p.lyrics.copy(srcDurationMs = q.durationMs)) }
         }
         if (got == null) {
-            val hit = pick(search(byTrack(q)), q)
-            d = d.copy(how = if (d.how.isEmpty()) "search" else d.how + "+search", host = if (hit == null) HOST_SEARCH else host(hit.url) ?: HOST_SEARCH)
-            if (hit != null) {
-                val body = fetch(hit.url)
-                d = d.copy(answered = body != null)
-                got = Ttml.parse(body, wantKorean)?.let { p -> if (p.lyrics.srcDurationMs > 0) p else p.copy(lyrics = p.lyrics.copy(srcDurationMs = hit.durationMs)) }
+            // (L2: the search answer's length only makes a candidate (しわあわせ: 278 s there, 273 s the track, 4:33.5 the
+            // file); the fetched file's own length decides; at most [FETCH_HITS] files are read)
+            val ranked = ranked(search(byTrack(q)), q)
+            d = d.copy(how = if (d.how.isEmpty()) "search" else d.how + "+search", host = ranked.firstOrNull()?.let { host(it.hit.url) } ?: HOST_SEARCH)
+            for (c in ranked.take(FETCH_HITS)) {
+                val body = fetch(c.hit.url)
+                d = d.copy(answered = d.answered || body != null)
+                val p = Ttml.parse(body, wantKorean) ?: continue
+                if (!fileFits(p.lyrics.srcDurationMs, c, q)) continue
+                got = if (p.lyrics.srcDurationMs > 0) p else p.copy(lyrics = p.lyrics.copy(srcDurationMs = c.hit.durationMs))
+                break
             }
         }
         val r = got?.lyrics?.copy(source = name)
@@ -302,6 +307,10 @@ class AppleTtml(
         const val SEARCH = "https://$HOST_SEARCH/"
         const val TIMEOUT_MS = 6000
         const val LENGTH_MS = 3000L
+        /** How far a search answer's own length may be off and the hit still be read (L2: the file's length decides). */
+        const val SEARCH_LENGTH_MS = 10_000L
+        /** At most this many search hits' files are read per lookup. */
+        const val FETCH_HITS = 2
         /** How long "nothing there" is kept for a song. */
         const val MISS_TTL_MS = 7L * 24 * 3600 * 1000
         /** The song checked by hand on 12-07 (Vaundy 踊り子): the self-test's probe. */
@@ -336,19 +345,49 @@ class AppleTtml(
             }
         }
 
-        /** The hit that is this track: the title matches, length within [LENGTH_MS] when both are known, closest first. */
-        fun pick(hits: List<Hit>, q: LyricsQuery): Hit? {
-            val nTitle = LyricsText.norm(q.clean)
-            return hits.withIndex().filter { (_, h) ->
-                val nt = LyricsText.norm(LyricsText.cleanTitle(h.title))
+        /** A search hit worth reading: [romanized] when its title is the track's written in Latin letters (L2). */
+        data class Cand(val hit: Hit, val romanized: Boolean)
+
+        /**
+         * The hits that may be this track, best first (L2, 2.0.0 b68 item 8): the title matches, or it is in Latin letters
+         * while the track's is not (the server keeps some Japanese songs under romanized titles: "hanauranai") with the
+         * artist matching; the search answer's length within [SEARCH_LENGTH_MS] (the file's own length decides,
+         * [fileFits]); never a live / cover / karaoke version; another artist only with the exact title and a length
+         * within [LENGTH_MS] (a cover, as before).
+         */
+        fun ranked(hits: List<Hit>, q: LyricsQuery): List<Cand> {
+            val titles = listOfNotNull(q.clean, q.alt)
+            val nonLatin = (LyricsText.scripts(q.clean) and 1.inv()) != 0
+            return hits.withIndex().mapNotNull { (i, h) ->
                 val both = q.durationMs > 0 && h.durationMs > 0
                 val diff = if (both) kotlin.math.abs(h.durationMs - q.durationMs) else 0
-                !LyricsText.versionMismatch(q.title, h.title) && nTitle.isNotEmpty() && nt.isNotEmpty() && (nTitle in nt || nt in nTitle) &&
-                    !LyricsText.unrelated(q.primary, q.clean, h.title, h.artist, both && diff <= LENGTH_MS) && diff <= LENGTH_MS
-            }.minByOrNull { (i, h) ->
-                (if (q.durationMs > 0 && h.durationMs > 0) kotlin.math.abs(h.durationMs - q.durationMs) else 0) + (if (h.word) 0 else 500) + i * 50L
-            }?.value
+                if (LyricsText.versionMismatch(q.title, h.title) || diff > SEARCH_LENGTH_MS) return@mapNotNull null
+                val titleOk = titles.any { LyricsText.sameTitle(it, h.title) }
+                val c = when {
+                    titleOk -> if (LyricsText.unrelated(q.primary, q.clean, h.title, h.artist, both && diff <= LENGTH_MS)) null else Cand(h, false)
+                    nonLatin && LyricsText.scripts(h.title) == 1 && artistMatches(q, h) -> Cand(h, true)
+                    else -> null
+                } ?: return@mapNotNull null
+                IndexedValue(i, c)
+            }.sortedBy { (i, c) -> (if (c.romanized) 10_000L else 0L) + (if (q.durationMs > 0 && c.hit.durationMs > 0) kotlin.math.abs(c.hit.durationMs - q.durationMs) else 0) +
+                (if (c.hit.word) 0 else 500) + i * 50L }.map { it.value }
         }
+
+        private fun artistMatches(q: LyricsQuery, h: Hit) = h.artist.split(Regex("[,&/、]| feat\\.? | ft\\.? ")).any { LyricsText.sameArtist(q.primary, it.trim()) }
+
+        /**
+         * The fetched file is this recording (L2): its own length (`body dur`) within [LENGTH_MS] of the track's; a file
+         * without one is judged by the search answer's length, and a romanized title needs the file's length.
+         */
+        fun fileFits(fileMs: Long, c: Cand, q: LyricsQuery): Boolean = when {
+            q.durationMs <= 0 -> !c.romanized
+            fileMs > 0 -> kotlin.math.abs(fileMs - q.durationMs) <= LENGTH_MS
+            c.romanized -> false
+            else -> c.hit.durationMs <= 0 || kotlin.math.abs(c.hit.durationMs - q.durationMs) <= LENGTH_MS
+        }
+
+        /** The hit that is this track (the best of [ranked]; its file not read). */
+        fun pick(hits: List<Hit>, q: LyricsQuery): Hit? = ranked(hits, q).firstOrNull()?.hit
 
         private val diags = object : LinkedHashMap<String, Diag>(16, 0.75f, true) {
             override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Diag>) = size > 16
