@@ -108,6 +108,10 @@ class ArtistPageWideTest {
         val problems = ArrayList<String>()
         fun check(id: String, ok: Boolean, detail: String) { if (!ok) problems += "$id: $detail" }
         val ar = Items.of(JSONArray().put(JSONObject(f.answers.getValue("/artists/a1")().body))).first()
+        // (user 12-07 "앨범, EP 많을때 옆으로 무한 스크롤됨") fifteen singles, older than the newest release
+        f.ok("/artists/a1/albums?include_groups=single&limit=10", Fixtures.page(*(1..15).map { i ->
+            Fixtures.album("s$i", "IVE single $i", "IVE", "single", "2020-%02d-01".format(13 - minOf(i, 12)))
+        }.toTypedArray()))
         m.select(Tab.HOME)
         m.open(Route.Artist(ar))
         settle(160)
@@ -116,6 +120,21 @@ class ArtistPageWideTest {
             val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
             v.draw(Canvas(b))
             File(File("build/outputs/ui-screens").apply { mkdirs() }, "artist_wide.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        // (user 12-07 "가수 폰트 따로 움직이는거만") scrolled, the name goes up with the page and the photo behind it lags
+        run {
+            val list = nodes().firstOrNull { n -> n.config.getOrNull(SemanticsActions.ScrollBy) != null &&
+                all(n).any { c -> c.config.getOrNull(SemanticsProperties.TestTag) == TAG_ARTIST_PHOTO } }
+            fun y(t: String) = tag(t)?.positionInRoot?.y
+            val name0 = y(TAG_ARTIST_NAME); val photo0 = y(TAG_ARTIST_PHOTO_LAYER)
+            list?.config?.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 300f)
+            settle(10)
+            val name1 = y(TAG_ARTIST_NAME); val photo1 = y(TAG_ARTIST_PHOTO_LAYER)
+            check("12-7 name with the page", name0 != null && name1 != null && abs((name0 - name1) - 300f) < 2f, "the name moved ${name0?.let { a -> name1?.let { a - it } }} px for 300")
+            check("12-7 photo lags", photo0 != null && photo1 != null && abs((photo0 - photo1) - 300f * (1 - PHOTO_LAG)) < 2f,
+                "the photo moved ${photo0?.let { a -> photo1?.let { a - it } }} px for 300 (${300f * (1 - PHOTO_LAG)} wanted)")
+            list?.config?.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, -300f)
+            settle(10)
         }
         val latestHead = tag(TAG_ARTIST_LATEST_HEAD)?.boundsInRoot
         val topHead = tag(TAG_ARTIST_TOP_HEAD)?.boundsInRoot
@@ -135,6 +154,18 @@ class ArtistPageWideTest {
             "Albums and Singles & EPs rails")
         check("12-2 no chips", nodes().none { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text.startsWith(f.ctx.getString(R.string.discography)) } == true },
             "no discography chip row in the wide arrangement")
+        // (user 12-07 "앨범 분류 옆에 확장버튼을 넣어") the newest ten singles in the rail, swiped through to the tenth, and a
+        // ">" by the title of the kind that does not fit across the page only (two albums fit: none by theirs)
+        // (the innermost list holding the first single: the rail, not the page around it)
+        val rail = nodes().filter { n -> n.config.getOrNull(SemanticsActions.ScrollToIndex) != null &&
+            all(n).any { c -> c.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == "IVE single 1" } == true } }.minByOrNull { all(it).size }
+        check("12-7 rail", rail != null, "the singles rail is there")
+        rail?.config?.getOrNull(SemanticsActions.ScrollToIndex)?.action?.invoke(9)
+        settle(20)
+        check("12-7 ten", text("IVE single 10") != null && text("IVE single 11") == null, "the tenth single at the rail's end, the eleventh not in it")
+        val more = nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_ARTIST_MORE }
+        check("12-7 one >", more.size == 1, "one \">\" by a title (the singles'), found ${more.size}")
+        check("12-7 no line", text(f.ctx.getString(R.string.show_all) + "  15") == null, "no \"Show all\" line under the rail")
         // (12-2 rule 1) the split's way open: the arrangement takes the width the page is going to, and changes once
         k = 0.4f
         settle(20)
@@ -143,6 +174,13 @@ class ArtistPageWideTest {
         settle(20)
         val end = tag(TAG_ARTIST_LATEST_HEAD) == null
         check("12-2 split once", mid && end, "the narrow arrangement from the first moved frame on (mid $mid, end $end)")
+        // the ">" opens every single in the grid
+        k = 0f
+        settle(20)
+        nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_ARTIST_MORE }
+            ?.config?.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+        settle(40)
+        check("12-7 grid", text("IVE single 15") != null, "the fifteenth single in the grid the \">\" opened")
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 }

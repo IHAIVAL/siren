@@ -253,7 +253,7 @@ private fun KeptImage(f: File, modifier: Modifier, scale: ContentScale, align: A
  */
 @Composable
 fun ArtistHero(title: String, spotImage: String?, shown: ArtistLook.Shown?, follow: Follow, scrolledPast: Boolean,
-               onPlay: () -> Unit, onShuffle: () -> Unit) {
+               onPlay: () -> Unit, onShuffle: () -> Unit, scrolled: () -> Float = { 0f }) {
     val look = LocalLook.current
     val move = LocalSplitMove.current
     val win = rememberWin()
@@ -266,29 +266,37 @@ fun ArtistHero(title: String, spotImage: String?, shown: ArtistLook.Shown?, foll
             // round head (where the page's colour lies over the backdrop), the page's
             val photoLight = remember(thumb) { thumb?.let { ArtistFetch.topLight(it) } }
             StatusIcons(if (photoLight == null) null else if (scrolledPast || !wide) !look.dark else photoLight, pageW.value >= win.w * 0.9f)
-            if (wide) WideHead(title, spotImage, shown, thumb, pageW, win) else RoundHead(title, shown, thumb, pageW)
+            if (wide) WideHead(title, spotImage, shown, thumb, pageW, win, scrolled) else RoundHead(title, shown, thumb, pageW)
         }
         ArtistButtons(follow, onPlay, onShuffle)
     }
 }
 
-/** The photo across the page (A3), the logo or name on its melt; the moving photo (A8) belongs to this shape only. */
+/**
+ * The photo across the page (A3), the logo or name on its melt; the moving photo (A8) belongs to this shape only.
+ * (user 12-07 22:26 KST, Apple Music's recording: "가수 폰트 따로 움직이는거만") scrolled, the logo or name and the
+ * buttons go up with the page while the photo behind them lags ([PHOTO_LAG] of the way back down, [scrolled] the px the
+ * head has gone up), the melt staying with the head, so the page slides over the photo.
+ */
 @Composable
 private fun WideHead(title: String, spotImage: String?, shown: ArtistLook.Shown?, thumb: android.graphics.Bitmap?,
-                     pageW: androidx.compose.ui.unit.Dp, win: Win) {
+                     pageW: androidx.compose.ui.unit.Dp, win: Win, scrolled: () -> Float) {
     val look = LocalLook.current
     val h = min(pageW * 1.15f, (win.h * 0.62f).dp)
     Box(Modifier.fillMaxWidth().height(h).clipToBounds().testTag(TAG_ARTIST_PHOTO)) {
-        val hero = shown?.hero
-        if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-        if (hero != null) KeptImage(hero, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter, 1280)
-        else if (thumb == null) Art(spotImage, Modifier.matchParentSize(), RectangleShape, px = 640, glyph = BIcon.ARTIST)
-        // (A8) the moving photo over it, online only, never kept; square, cut like the photo (from its top)
-        val motion = shown?.motion.orEmpty()
-        if (motion.isNotEmpty() && ArtistMotion.wanted(LocalContext.current)) {
-            val side = max(pageW.value, h.value).dp
-            Box(Modifier.align(Alignment.TopCenter).wrapContentSize(Alignment.TopCenter, unbounded = true).requiredSize(side)) {
-                ArtistMotion.Layer(motion, Modifier.matchParentSize())
+        // (read while drawing only: a scroll moves the layer without composing the head again)
+        Box(Modifier.matchParentSize().graphicsLayer { translationY = scrolled().coerceAtLeast(0f) * PHOTO_LAG }.testTag(TAG_ARTIST_PHOTO_LAYER)) {
+            val hero = shown?.hero
+            if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+            if (hero != null) KeptImage(hero, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter, 1280)
+            else if (thumb == null) Art(spotImage, Modifier.matchParentSize(), RectangleShape, px = 640, glyph = BIcon.ARTIST)
+            // (A8) the moving photo over it, online only, never kept; square, cut like the photo (from its top)
+            val motion = shown?.motion.orEmpty()
+            if (motion.isNotEmpty() && ArtistMotion.wanted(LocalContext.current)) {
+                val side = max(pageW.value, h.value).dp
+                Box(Modifier.align(Alignment.TopCenter).wrapContentSize(Alignment.TopCenter, unbounded = true).requiredSize(side)) {
+                    ArtistMotion.Layer(motion, Modifier.matchParentSize())
+                }
             }
         }
         // the melt: the photo's lowest 35% into the page's colour, no line between them
@@ -321,6 +329,11 @@ private fun RoundHead(title: String, shown: ArtistLook.Shown?, thumb: android.gr
         }
     }
 }
+
+/** How much of the head's scroll the wide photo gives back (0: scrolls with the page, 1: stays where it is). */
+internal const val PHOTO_LAG = 0.7f
+
+internal const val TAG_ARTIST_PHOTO_LAYER = "artist_photo_layer"
 
 /** The artist's logo, or the name in big letters where Apple has none (A3): one implementation, both head shapes. */
 @Composable
