@@ -4594,3 +4594,25 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 바뀐 규칙에 맞춰 고친 테스트: `CanvasFitTest`(F2/F3 → 폭 맞춤), `ArtTest`·`PlayerStateTest`(미리 만들기 3곡), 동작 검사 G9(요청 시점)·CV2/CV3(탭 = 작은 플래토), `ArtistArtTest` 로고 크기(실제 3059×589), `LyricsLinkTest` HAS_TRANS, `LyricsShotTest` 검은 클립 검사 영역(노래 중인 첫 줄), `ArtistPageWideTest`(화면 800x2000dp, 옆 카드의 넷째 곡은 잘리지 않은 위치로 봄). 지운 테스트(지운 기능): `AmbientTest.previewInkOverAClipIsDecidedOnTheLoopsMean`, `CanvasStoreTest`의 밝기 기록 부분.
 
 [실기기] 영상 탭 작은 플래토, 최근 앱 다녀오기, 흰 커버 위 미리보기 그림자, 영상↔앰비언트 경계, 자가 진단의 skip trace / apple playback / lyric video reading / home recent 줄.
+
+### 2.0.0: b67 기기 피드백 + 가사 시계 + KWGT (12-07, Opus 스레드, 브랜치 `claude/project-thread-spg75h`, 7higg8 @ 8437021f 위)
+
+이름(사용자): 테스트 빌드도 배포 번호를 이어 씀(2.0.0), 앱 이름 "Siren (테스트)", APK 파일 `siren-<ver>-b<run>-<sha>.apk`, 패키지 `.next` 그대로. 계획 문서: `/mnt/project-files/next-009-feedback/0.0.17-*.md`. Apple Music 홈·최근 재생 로컬, 가수 페이지 앨범·줄 제한, Apple 단어 싱크 가사(TTML)는 다른 스레드에서 병렬로 만들어 이 브랜치에 합침(아래에 따로).
+
+| 항목 | 고친 것 | 테스트 |
+|---|---|---|
+| N1 영상 → 영상 넘김에 커버가 끼어듦 | 보이던 영상의 마지막 그림을 새 영상 첫 그림까지 잡아 둠(0.6초 안에 안 오면 커버로) | `ClipHoldTest` |
+| N2/N3 넘길 때 새 영상이 늦게 | 영상마다 첫 장면 그림(`<id>.jpg`, 긴 변 720)을 받을 때 만들어 둠(옛 영상은 다음에 한 번). 곡이 바뀌는 순간 그 그림이 바로 나오고 재생기가 밑에서 열림, 밀어 넘길 때 들어오는 쪽도 그 그림. 두 번째 재생기를 미리 여는 대신(디코더 하나 더, 뒤로 갈 때 멈출 것 하나 더) 그림으로 함 | `ClipHoldTest` 2개, `CanvasStoreTest.aClipHasItsStillMadeOnceAndGoneWithIt` |
+| N4 색이 따로 바뀜 | 플래토 바탕색(600 → 400 ms)과 영상 앰비언트(500 → 400 ms)가 커버·영상과 같은 400 ms 한 이징 | 기기 |
+| 영상 위 작은 플래토 (사용자 "빼지 뭐") | 영상 탭 = 아무것도 안 함, 작은 플래토 삭제 | 동작 검사 CV2 바꿈 |
+| 간격 (사용자 "스와이프 제스처-재생중바-플래토 사이 간격은 줄여") | 플래토 아래 ↔ 재생 중 바 8dp(모든 창), 재생 중 바 아래 16dp(STRIP_GESTURE_MAX 18 → 12, 넓은 창 20 → 16) | `B67LayoutTest`, `ClassicTest` 바꿈 |
+| 가사 화면 축소 플래토 (사용자 "축소 플래토 안하기로 했잖아") | 가사 화면도 원래 플래토(제목 줄 포함), 5초 뒤 사라짐·터치로 다시·멈춤 중 유지는 그대로. Aa/Sing은 원래 플래토 위. 축소형 경로(`compactForm`, `plateauCompact`) 삭제 | `B67LayoutTest`, `LayoutTest`, 동작 검사 L5/L13/M7 |
+| 가사 위쪽 블러 (사용자 "시작점 더 위로") | 위 페이드를 머리줄 바로 밑 56dp 띠로 | 기기 |
+| 가사 → 전체 미러 약함 | 분할 → 전체 길의 처음 1/4에서 미러가 끝 세기가 됨(`MIRROR_WAY`) | `B67LayoutTest` |
+| 플래토 높이 (사용자 "상하 좀 더 줄이지? 아티스트 탭 뒤로 재생바 물결") | 폰 모양 카드: 바를 제목 쪽으로 20dp(물결이 아티스트 줄 뒤로), 제목 위 20 → 14(옆 11 → 8), 버튼 아래 40 → 34(옆 32 → 28), 짧은 커버 창도 같은 규칙. 남은 높이는 커버가 가짐 | `ClassicTest` 바꿈 |
+| C1–C5 가사 시계 | `LyricClock`: 프레임마다 스스로 흐르고 보고 쪽으로 ±5%까지 빠르게/느리게, 뒤로 안 감. 바로 맞춤: 사용자 탐색(`Playback.seekMark`), 곡 바뀜, 재생↔멈춤, 0.4초 넘게 뒤처짐, 1초 넘게 앞섬. 가사 화면·미리보기·번역 따라가기·줄 탭이 앱의 한 시계를 봄, 진행 바는 그대로. `/me/player` 답은 왕복 시간의 가운데 시각으로, 바가 자기 시계를 지킨 경우에도 가사는 실제 보고(`heardMs`)를 따름. 자가 진단 "player/lyric clock"(분당 보고, 평균 오차, 바로 맞춤 횟수) | `LyricClockTest` |
+| KWGT 목록에 안 뜸 | 재생 서비스가 `android.media.browse.MediaBrowserService`에도 답함(Media3가 최소 루트로 답함). 원격 Connect 때 세션 없음 규칙 그대로 | `MediaBrowserListedTest` |
+
+바뀐 규칙에 맞춰 고친 테스트: `ClassicTest`(아래 간격 lift/stripDown, 플래토 높이 trim/ft/su, 옆 커버가 그만큼 커짐), `LayoutTest`(가사 화면에 원래 플래토), `PlateauRowsTest`·`PlateauShotTest`(축소형 빠짐), 동작 검사 L5·L13·M7(Aa 위치에 따라 끌기 시작점)·CV2(탭 = 아무것도 안 함). 지운 테스트(지운 기능): `B65LayoutTest.smallPlateauKeepsItsFootAndThePreviewFollows`, 동작 검사 CV2b/CV3(작은 플래토), `PlateauRowsTest.compactRowsEvenAndSymmetric`, `PlateauShotTest`의 compact/half_compact 그림, `PlateauRowsTest.movementHasNoJumps`의 축소형 갈래.
+
+[실기기] 재생 중 바 아래 16dp에서 위로 밀기가 홈 제스처에 먹히지 않는지, 가사 위 블러 시작점, 가사 → 전체 미러, 얇아진 플래토, 영상 → 영상 넘김(첫 장면 그림 → 재생), KWGT "선호하는 음악 플레이어"에 Siren (테스트), 자가 진단 lyric clock 줄.
