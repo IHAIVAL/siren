@@ -264,6 +264,8 @@ class SirenApp : Application() {
         // (PORT_PLAN P6: Spotify's web player reads the catalog first, and again while the developer API asks to wait)
         com.oneuibook.siren.next.spotify.SpotifyOpen.init(this, prefs, ci)
         browse.spotify.web = com.oneuibook.siren.next.spotify.SpotifyOpen
+        // (0.0.17 b67 A4: the artists' release lists kept before the fix are asked again, once)
+        com.oneuibook.siren.next.keep.ArtistAhead.forgetOldReleases(prefs, browse.spotify)
         // (0.0.14 b63: its web player answers kept some of my lists empty for hours; asked again once, from the developer API)
         if (prefs.getInt("browse_reset", 0) < 15) {
             browse.spotify.forget("/me/", "/playlists/")

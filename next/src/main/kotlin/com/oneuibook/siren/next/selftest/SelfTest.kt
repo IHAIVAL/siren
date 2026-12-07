@@ -613,7 +613,8 @@ object SelfTest {
         val keep = com.oneuibook.siren.next.keep.ArtistKeep.of(app)
         val detail = "last on this phone: " + com.oneuibook.siren.next.keep.ArtistFetch.last +
             "\nmy artists kept: " + com.oneuibook.siren.next.keep.ArtistAhead.ready + " / " + com.oneuibook.siren.next.keep.ArtistAhead.total +
-            ", " + keep.bytes() / 1024 + " KB (others " + keep.seenBytes() / 1024 + " KB)"
+            ", " + keep.bytes() / 1024 + " KB (others " + keep.seenBytes() / 1024 + " KB)" +
+            "\nartist releases: " + com.oneuibook.siren.next.browse.ArtistLoad.last
         if (!com.oneuibook.siren.next.settings.Looks.appleArtist) { it.done("SKIP", "switched off in settings", detail); return }
         val t0 = SystemClock.elapsedRealtime()
         val o = com.oneuibook.siren.next.browse.ArtistArt.find("Vaundy", "jp", listOf("怪獣の花唄", "踊り子", "東京フラッシュ"))

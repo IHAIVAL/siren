@@ -76,7 +76,23 @@ object ArtistLoad {
      * artists (ARTIST_PAGE_PLAN K5).
      */
     fun paths(id: String): List<String> = listOfNotNull("/artists/$id", overviewPath(id), "/artists/$id/top-tracks?market=from_token") +
-        listOf("album" to 20, "single" to 30, "compilation" to 10).map { (g, n) -> "/artists/$id/albums?include_groups=$g&limit=${minOf(n, 10)}" }
+        KINDS.map { kindPath(id, it) } + (0 until MAX_RELEASES step PAGE).map { allPath(id, it) }
+
+    /** The kinds of releases asked one by one of the developer API (A3), its most for a development app (10) each. */
+    private val KINDS = listOf("album", "single", "compilation")
+
+    /** A page of all the artist's releases, every kind in one list, newest first (A1: the web player's own list). */
+    private const val PAGE = 50
+
+    /** The most releases read for one artist (A1: 4 pages; past these the "Show all" page has what was read). */
+    const val MAX_RELEASES = 200
+
+    fun allPath(id: String, offset: Int) = "/artists/$id/albums?include_groups=album,single,compilation&limit=$PAGE&offset=$offset"
+
+    fun kindPath(id: String, kind: String) = "/artists/$id/albums?include_groups=$kind&limit=10"
+
+    /** What the last artist page read of the releases (the self-test's line). */
+    @Volatile var last: String = "none yet"
 
     /** The artist id of one of [paths] (null: not an artist's answer). */
     fun artistOf(path: String): String? = if (path.startsWith("/artists/")) path.removePrefix("/artists/").substringBefore('/').substringBefore('?').takeIf { it.isNotEmpty() && it.all(Char::isLetterOrDigit) } else null
@@ -97,14 +113,50 @@ object ArtistLoad {
         return Items.tracksOf(s.search("track", "artist:\"${it.title}\""), 10).filter { t -> t.subtitle.contains(it.title, ignoreCase = true) }
     }
 
-    /** Albums, singles and compilations, newest first, each once (appears-on is left out, as the old rails). */
+    /**
+     * Albums, singles and compilations, newest first, each once (appears-on is left out, as the old rails). 0.0.17 b67
+     * ("앨범 또 왜 안뜨냐"): asked one kind at a time, the web player answered each with the newest 10 of any kind, and
+     * an artist with many new singles had no albums. A1: the web player's whole list, read page by page (up to
+     * [MAX_RELEASES]) and split by kind on the page; A3: when the web player cannot answer, the developer API one kind
+     * at a time, 10 each, as before.
+     */
     fun releases(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> {
+        all(s, it.id)?.let { l ->
+            val r = Items.newestFirst(Items.distinctByName(l))
+            note(r, "web", l.size)
+            return r
+        }
         val out = ArrayList<BrowseItem>()
-        for ((g, n) in listOf("album" to 20, "single" to 30, "compilation" to 10)) {
-            runCatching { Items.of(s.page("/artists/${it.id}/albums?include_groups=$g&limit=${minOf(n, 10)}")) }.getOrNull()
+        for (g in KINDS) {
+            runCatching { Items.of(s.page(kindPath(it.id, g))) }.getOrNull()
                 ?.forEach { r -> out += if (r.albumType.isEmpty()) r.copy(albumType = g) else r }
         }
-        return Items.newestFirst(Items.distinctByName(out))
+        val r = Items.newestFirst(Items.distinctByName(out))
+        note(r, "api", out.size)
+        return r
+    }
+
+    /**
+     * Every release from the web player's list ([SpotifyBrowse.web]: kept while fresh, never the developer API), page
+     * by page to its total; null when not even the first page could be read.
+     */
+    fun all(s: SpotifyBrowse, id: String): List<BrowseItem>? {
+        if (!SPOTIFY_ID.matches(id)) return null
+        val out = ArrayList<BrowseItem>()
+        var offset = 0
+        while (offset < MAX_RELEASES) {
+            val o = s.web(allPath(id, offset), true) ?: break
+            val items = o.optJSONArray("items") ?: break
+            Items.of(items).forEach { r -> out += if (r.albumType.isEmpty()) r.copy(albumType = "album") else r }
+            offset += PAGE
+            if (items.length() < PAGE || offset >= o.optInt("total", 0)) return out
+        }
+        return if (offset == 0) null else out
+    }
+
+    private fun note(l: List<BrowseItem>, from: String, read: Int) {
+        val c = IntArray(4).also { n -> l.forEach { n[bucket(it)]++ } }
+        last = "all $read (albums ${c[0]}, singles/EPs ${c[1]}, compilations ${c[3]}), from $from"
     }
 }
 
