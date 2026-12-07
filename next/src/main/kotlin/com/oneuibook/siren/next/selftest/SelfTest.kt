@@ -404,7 +404,17 @@ object SelfTest {
         override fun sleep(ms: Long) = Thread.sleep(ms)
         override fun layout(): String? = onMain { playerNow?.invoke() }
         override fun shotsLeft(): Int = Round.MAX_SHOTS - shotsTaken
-        override fun shoot(name: String, seams: Boolean): Shot? = try { capture(a, name)?.let { Shot(it.name) } } catch (e: Throwable) { null }
+        override fun shoot(name: String, seams: Boolean): Shot? = try {
+            // (plan S6: on the cover the mirror's four seams are read from the whole-size picture, old mirrorSeams)
+            val boxes = if (seams) onMain { playerNow?.invoke() }?.let { Seams.boxes(it) } else null
+            var read: Pair<String, Boolean>? = null
+            val d = a.resources.displayMetrics.density
+            val f = capture(a, name, boxes?.first?.let { c -> { bmp: Bitmap ->
+                fun px(b: com.oneuibook.siren.next.layout.Box) = com.oneuibook.siren.next.layout.Box(b.l * d, b.t * d, b.r * d, b.b * d)
+                read = try { Seams.read(bmp, px(c), boxes?.second?.let(::px)) } catch (e: Throwable) { null }
+            } })
+            f?.let { Shot(it.name, read?.first, read?.second == true) }
+        } catch (e: Throwable) { null }
         override fun watch(ms: Long, action: () -> Unit): List<Frame> = watchFrames(ms, action)
         override fun report(section: String, name: String, status: String, summary: String, detail: String) {
             add(section, name).done(status, summary, detail.ifEmpty { null })
@@ -434,7 +444,7 @@ object SelfTest {
         return synchronized(out) { ArrayList(out) }
     }
 
-    private fun capture(a: Activity, name: String): File? {
+    private fun capture(a: Activity, name: String, whole: ((Bitmap) -> Unit)? = null): File? {
         if (shotsTaken >= Round.MAX_SHOTS) return null
         val win = a.window ?: return null
         val v = win.decorView
@@ -450,6 +460,7 @@ object SelfTest {
         } finally { ht.quitSafely() }
         if (!ok) { bmp.recycle(); return null }
         shotsTaken++
+        whole?.invoke(bmp)
         val half = Bitmap.createScaledBitmap(bmp, w / 2, h / 2, true)
         bmp.recycle()
         val f = File(shotsDir(a), "$name.jpg")

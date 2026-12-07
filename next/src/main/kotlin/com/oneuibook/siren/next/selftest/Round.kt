@@ -55,6 +55,55 @@ internal class Round(private val env: RoundEnv) {
          * Pictures for the step round when [left] may still be taken and [stepsAfter] steps follow: both (cover and
          * lyrics) while every later step can still have one, else the lyrics only (plan S5), else none.
          */
+        /** A part of the bottom bar moving this far in one frame has jumped (old judgeDock, "순간이동"). */
+        const val JUMP_DP = 48f
+        /** On a split the tab bar stays where it was as the player opens beside the pages (memory 12-02 13:06). */
+        const val KEPT_DP = 4f
+
+        /**
+         * Plan S6, the old judgeDock to Next's bar ([com.oneuibook.siren.next.ui.Dock]): no part of the bar (the tabs'
+         * pill, the music bar, the folded first tab) jumps [JUMP_DP] in one frame; on a [split] the tabs stay where they
+         * were; and the pane grows over frames, not at once (fewer than two frames on the way while there were ten
+         * or more is a jump). The old "centred in its area" rule is not Next's: its row puts the tabs in the left half.
+         */
+        fun judgeOpen(frames: List<Frame>, split: Boolean): Triple<String, String, String> {
+            val notes = ArrayList<String>()
+            var status = "PASS"
+            fun warn(s: String) { notes.add("WARN $s"); status = "WARN" }
+            fun ok(s: String) = notes.add("ok $s")
+            fun info(s: String) = notes.add("info $s")
+            fun moved(a: Box, b: Box) = maxOf(kotlin.math.abs(a.l - b.l), kotlin.math.abs(a.t - b.t), kotlin.math.abs(a.r - b.r), kotlin.math.abs(a.b - b.b))
+            val f = java.util.Locale.US
+            if (frames.size < 3) info("only " + frames.size + " frames seen")
+            else {
+                var jump = 0f; var at = -1; var part = ""
+                for (i in 1 until frames.size) {
+                    for ((k, get) in listOf<Pair<String, (Frame) -> Box?>>("tabs" to { it.pill }, "music bar" to { it.mini }, "first tab" to { it.fold })) {
+                        val a = get(frames[i - 1]) ?: continue; val b = get(frames[i]) ?: continue
+                        val j = moved(a, b)
+                        if (j > jump) { jump = j; at = i; part = k }
+                    }
+                }
+                if (jump >= JUMP_DP) warn(String.format(f, "the %s jumped %.0fdp in one frame (frame %d of %d)", part, jump, at, frames.size))
+                else ok(String.format(f, "largest move of the bar in one frame %.0fdp over %d frames", jump, frames.size))
+                val mid = frames.count { it.open > 0.001f && it.open < 0.999f }
+                if (frames.size >= 10 && mid < 2) warn("the player jumped open ($mid frames on the way)")
+                else ok("the player grew over $mid frames")
+                var paneJump = 0f
+                for (i in 1 until frames.size) { val a = frames[i - 1].pane ?: continue; val b = frames[i].pane ?: continue; paneJump = maxOf(paneJump, moved(a, b)) }
+                info(String.format(f, "largest move of the pane in one frame %.0fdp", paneJump))
+            }
+            val p0 = frames.firstOrNull { it.pill != null }?.pill; val p1 = frames.lastOrNull { it.pill != null }?.pill
+            if (split && p0 != null && p1 != null) {
+                val m = moved(p0, p1)
+                if (m <= KEPT_DP) ok("the tabs stayed in place as the player opened beside the pages")
+                else warn(String.format(f, "the tabs moved %.0fdp as the player opened beside the pages (left %.0f→%.0f, right %.0f→%.0f)", m, p0.l, p1.l, p0.r, p1.r))
+            }
+            val m0 = frames.firstOrNull()?.mini; val m1 = frames.lastOrNull()?.mini
+            info("music bar " + (m0?.let { String.format(f, "%.0f–%.0fdp", it.l, it.r) } ?: "none") + " → " + (m1?.let { String.format(f, "%.0f–%.0fdp", it.l, it.r) } ?: "none"))
+            return Triple(status, notes.filter { !it.startsWith("info") }.joinToString(" · ").ifEmpty { "nothing to check" }, notes.joinToString("\n"))
+        }
+
         fun stepShots(left: Int, stepsAfter: Int): Int = when {
             left >= 2 + stepsAfter -> 2
             left >= 1 -> 1
@@ -176,12 +225,11 @@ internal class Round(private val env: RoundEnv) {
             (env.layout() ?: "") + "\n" + pictureLine(pic))
     }
 
-    /** The music bar's way in: how many frames it took and where the pane went (S6 judges the bar). */
+    /** The music bar's way in, judged ([judgeOpen]). */
     private fun opening(frames: List<Frame>, after: DriveState?) {
-        val mid = frames.count { it.open > 0.001f && it.open < 0.999f }
-        val detail = "frames seen " + frames.size + ", on the way " + mid
-        if (after?.isOpen != true) env.report(SEC, "round · opened by the music bar", "FAIL", "the player did not open", detail)
-        else env.report(SEC, "round · opened by the music bar", "PASS", "open in $mid frames", detail)
+        if (after?.isOpen != true) { env.report(SEC, "round · opened by the music bar", "FAIL", "the player did not open", "frames seen " + frames.size); return }
+        val (status, summary, detail) = judgeOpen(frames, after.split)
+        env.report(SEC, "round · opened by the music bar", status, summary, detail)
     }
 
     /** Back to how [s0] stood (S4): open or shut, the full window or the split, the panel that was open. */
