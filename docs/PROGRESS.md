@@ -4427,3 +4427,21 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 - 2, 6은 0.0.11에 들어감(기기 확인만).
 
 [실기기] 확인할 것: 흰 커버 미리보기(어두운 글자), 전체 가사 번역 따라가기, 폴드 스플릿 가사 크기(설정 > 가사 > 커버 크기), 홈 카드 크기(스플릿 ↔ 전체), 무한 재생 다음 곡 바로 바뀜, 싱크만 직접 연결 뒤 번역 유지, 429 때 홈 안내 줄·목록 다시 시도, 굿락 리모컨.
+
+### Canvas: 커버 대신 도는 짧은 영상 (12-07, Opus 스레드 "Build Spotify Canvas", 브랜치 `claude/project-thread-i4dm4y`, 7higg8 @ 1a888c3b = 0.0.13 위)
+
+계획은 `docs/CANVAS_PLAN.md`(6fd3107, 10절 좋아요 곡 보관 420ddb4). 새 라이브러리 없음(플랫폼 `MediaPlayer` + `TextureView`).
+
+| 단계 | 커밋 | 한 것 | 테스트 |
+|---|---|---|---|
+| V1 | d49aa0eb | `SpotifyOpen.canvas`: 숨은 웹 플레이어 페이지가 pathfinder `canvas` 질의(기본 해시 + 페이지 스크립트에서 배움, 해시 틀리면 한 번 다시 배움, 429면 쉼). 답은 https + `.mp4`만 | `SpotifyOpenTest` 3개 |
+| V2·V2b | ec61e7e2 | `CanvasStore`: 받는 곳 `canvaz.scdn.co`만, 리디렉트 없음, 12 MB 상한, 소리 트랙 빼고 저장, 캐시 200 MB(오래된 것부터), 없음은 7일 기억, 데이터 요금제 망에서는 Wi-Fi만 모드면 안 받음. 좋아요 곡 폴더 `filesDir/canvas_liked`(1 GB) + 기록 `filesDir/keep/canvas.json` | `CanvasStoreTest` |
+| V3 | 9ec56324 | `CanvasFit`: 폭 맞춤·위 정렬, 넓은 창은 세운 9:16 가운데, 가로 5:5는 위아래 4 % 미만만 잘림 | `CanvasFitTest` |
+| V4 | d4ae76e6 | `ClipPlayer`: 소리 0, 오디오 포커스 안 잡음, 반복, 첫 프레임 뒤에만 보임 | (V7 CV 검사에서 가짜 재생기로) |
+| V5·V6·V8 | ed47e93e | 무대 위 영상 + 앰비언트(영상 18×h 읽기 250 ms마다, 크게 흐림, 가장자리에서 어둡게), 커버는 영상이 보이는 만큼 사라짐(한 값 clipK), 탭 = 커버 ↔ 영상(그 곡만 기억), 미리보기 글자색은 영상 한 바퀴의 평균 밝기로. PlayerScreen에서 엉켜 있어 한 커밋 | `AmbientTest`, `PreviewInk` |
+| V7 | b33fc6c5 | 설정 > 재생: Canvas 끔 / Wi-Fi만(기본) / 항상, 저장 크기 + 지우기, ⋮ 메뉴 "커버 보기/영상 보기", 문자열 3개 언어 | `BehaviourTest` CV0–CV9 |
+| V7b | 573af3d1 | 미리 만들기(Pregen)가 좋아요 곡 영상도 받음: 최신 곡부터, 곡 사이 0.5초, 데이터 요금제 망에서는 안 함, 1 GB 차면 멈춤, 좋아요 해제하면 지움. 미리 만들기 설정에 "좋아요 곡 Canvas 지우기" | `PregenTest.aRunKeepsTheLikedSongsCanvasClips` |
+
+열린 질문은 계획 기본값으로: Q1 커버/영상 전환 기억 = 그 곡만, Q2 기본 = Wi-Fi만, Q4 좋아요 곡 상한 = 1 GB.
+
+[실기기] 확인할 것(계획 R1–R9): 로그인한 웹 플레이어로 Canvas가 실제로 오는지(자가 진단 없이 화면으로), 첫 프레임 전 깜빡임 없음, 반복 끊김, 탭 전환, 곡 바뀔 때 커버·영상 같이 바뀜, 앰비언트가 영상 따라감, 밝은 영상 위 미리보기 글자, 백그라운드·절전에서 멈춤, Wi-Fi만 모드에서 모바일 데이터로 안 받음.
