@@ -35,13 +35,46 @@ class FillTest {
         val pairs = WebPage.pagePairs(blog)
         assertEquals(6, pairs.size)
         assertEquals(PageLine("夜に駆ける", "밤을 달리는", "요루니 카케루"), pairs[0])
-        val r = Pairs.retime(synced, pairs, wantKo = true, keepMissing = false)!!
+        val r = Pairs.retime(synced, pairs, wantKo = true, keepMissing = Pairs.Keep.NONE)!!
         // the page's lines on the synced times, translations and pronunciations with them
         assertEquals("夜に駆ける", r.lines[0].text)
         assertEquals(10_000, r.lines[0].startMs)
         assertEquals("밤을 달리는", r.lines[0].trans)
         assertTrue(r.lines.first { it.text == "二人だけの空" }.startMs == 22_000L)
         assertTrue(r.lines.all { it.trans != null })
+    }
+
+    /**
+     * 0.0.15 frame report 4 (裸の勇者 on yure.me, 「力が伴う」 left out): a page line the synced text lacks, between found
+     * lines, stays on a time between its neighbours; the page's head and foot not found are still left out; a blog keeps
+     * such a line only in kana or kanji.
+     */
+    @Test
+    fun aLineTheSyncedTextLacksBetweenFoundOnesStays() {
+        val page = listOf(
+            PageLine("오늘의 번역 노래입니다", "", null),
+            PageLine("夜に駆ける", "밤을 달리는"), PageLine("君の声", "너의 목소리"),
+            PageLine("力が伴う", "힘이 따라오고"),
+            PageLine("さよなら だけど", "안녕 그렇지만"), PageLine("沈むように", "가라앉듯이"), PageLine("溶けてゆくように", "녹아가듯이"),
+            PageLine("Share this post", "공유하기"),
+        )
+        val r = Pairs.retime(synced, page, wantKo = true, keepMissing = Pairs.Keep.BETWEEN)!!
+        val kept = r.lines.firstOrNull { it.text == "力が伴う" }
+        assertNotNull("the line between found ones stays", kept)
+        val before = r.lines.first { it.text == "君の声" }.startMs
+        val after = r.lines.first { it.text == "さよなら だけど" }.startMs
+        assertTrue("on a time between its neighbours: $before < ${kept!!.startMs} < $after", kept.startMs in (before + 1) until after)
+        assertEquals("its translation with it", "힘이 따라오고", kept.trans)
+        assertTrue("the page's head is left out", r.lines.none { it.text.startsWith("오늘의") })
+        assertTrue("the page's foot is left out", r.lines.none { it.text.startsWith("Share") })
+        // (a blog: only a line in kana or kanji is the song's)
+        val blogPage = page.toMutableList().also { it[3] = PageLine("Thanks for reading", "읽어 주셔서 감사") }
+        val b = Pairs.retime(synced, blogPage, wantKo = true, keepMissing = Pairs.Keep.BETWEEN_LYRIC)!!
+        assertTrue("a blog's Latin line between found ones is left out", b.lines.none { it.text.startsWith("Thanks") })
+        assertNotNull(Pairs.retime(synced, page, wantKo = true, keepMissing = Pairs.Keep.BETWEEN_LYRIC)!!.lines.firstOrNull { it.text == "力が伴う" })
+        // (more than two in a row: not the song's)
+        val long = page.toMutableList().also { it.addAll(4, listOf(PageLine("広告です", "광고"), PageLine("広告です二", "광고2"))) }
+        assertTrue(Pairs.retime(synced, long, wantKo = true, keepMissing = Pairs.Keep.BETWEEN)!!.lines.none { it.text == "力が伴う" })
     }
 
     @Test

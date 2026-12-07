@@ -126,7 +126,7 @@ class Misses(private val file: File?, private val ttlMs: Long = 3L * 24 * 3600 *
 }
 
 /** A page's lines on lyrics: retimed onto synced ones (the page's other text left out), else matched line by line. */
-internal fun onLyrics(base: Lyrics, pairs: List<PageLine>, source: String, keepMissing: Boolean): Lyrics? {
+internal fun onLyrics(base: Lyrics, pairs: List<PageLine>, source: String, keepMissing: Pairs.Keep): Lyrics? {
     if (base.synced) Pairs.retime(base, pairs, wantKo = true, keepMissing = keepMissing)?.let { r ->
         if (r.lines.any { !it.trans.isNullOrEmpty() }) return r.copy(source = join(source, base.source))
     }
@@ -185,7 +185,7 @@ class WebFill(private val http: LyricsHttp, private val found: Found, private va
             val pairs = WebPage.pagePairs(html)
             if (base != null) {
                 if (pairs.size < 3) continue
-                onLyrics(base, pairs, label, keepMissing = false)?.let { return it.copy(page = url) }
+                onLyrics(base, pairs, label, keepMissing = Pairs.Keep.BETWEEN_LYRIC)?.let { return it.copy(page = url) }
             } else {
                 val page = LyricsText.norm(html)
                 val titled = LyricsText.norm(q.clean).let { it.length >= 2 && page.contains(it) }
@@ -230,7 +230,7 @@ class YureFill(private val http: LyricsHttp, private val found: Found, private v
             val pairs = WebPage.pagePairs(html)
             if (base != null) {
                 if (pairs.size < 3) continue
-                onLyrics(base, pairs, LABEL, keepMissing = false)?.let { return it.copy(page = url) }
+                onLyrics(base, pairs, LABEL, keepMissing = Pairs.Keep.BETWEEN)?.let { return it.copy(page = url) }
             } else {
                 val page = LyricsText.norm(html)
                 val titled = listOfNotNull(q.clean, q.alt).any { val n = LyricsText.norm(it); n.length >= 2 && page.contains(n) }

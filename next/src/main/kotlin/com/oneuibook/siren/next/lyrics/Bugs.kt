@@ -73,7 +73,7 @@ class Bugs(private val http: LyricsHttp, private val pause: (Long) -> Unit = { T
             if (synced != null) {
                 val pronOnly = synced.lines.count { LyricsText.hasHangul(it.text) } * 10 >= synced.lines.size * 8 && foreign >= 3 && foreign * 4 >= lines.size
                 if (!pronOnly) {
-                    val r = if (pairs.isNotEmpty() && !synced.hasTrans) onLyrics(synced, pairs, "", keepMissing = false)?.copy(source = "Bugs") ?: synced else synced
+                    val r = if (pairs.isNotEmpty() && !synced.hasTrans) onLyrics(synced, pairs, "", keepMissing = Pairs.Keep.NONE)?.copy(source = "Bugs") ?: synced else synced
                     return tidy(r, pairs)
                 }
                 return onPronunciation(synced, pairs)?.let { tidy(it, pairs) } ?: plainPairs(pairs)
@@ -185,6 +185,6 @@ class BugsFill(private val bugs: Bugs) : FillSource {
         if (!b.hasTrans) return null
         val pairs = b.lines.filter { !it.trans.isNullOrEmpty() }.map { PageLine(it.text, it.trans, it.pron) }
         if (pairs.size < 3) return null
-        return onLyrics(base, pairs, "Bugs", keepMissing = false)
+        return onLyrics(base, pairs, "Bugs", keepMissing = Pairs.Keep.NONE)
     }
 }
