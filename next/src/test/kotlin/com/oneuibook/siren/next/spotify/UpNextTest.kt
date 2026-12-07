@@ -66,6 +66,40 @@ class UpNextTest {
         assertEquals("a song added: asked", 4, asked)
     }
 
+    /**
+     * API_MIN_PLAN C10: not shuffled, from a playlist: the list is worked out from the kept playlist, Spotify not asked;
+     * shuffled, the next song asks nothing (the player's own next two stand in); opening the queue asks, kept 60 s.
+     */
+    @Test fun theListComesFromThePlaceItPlaysFromWithoutAsking() {
+        var asked = 0
+        var now = 0L
+        answer = { asked++; q(9, 8, 7) }
+        val place = (2..12).map { t(it) }
+        val u = UpNext(store, { answer() }, { _, id, _ -> place.dropWhile { it.id.local != id }.drop(1).ifEmpty { place } }, { "P" to 12 },
+            { it() }, { _, f -> f() }, { now })
+        store.update { it.copy(track = t(1), context = PlayContext(ContextKind.PLAYLIST, "", null, "spotify:playlist:p")) }
+        u.follow(store.value)
+        assertEquals((2..12).map { "Song $it" }, store.value.upNext.map { it.title })
+        assertEquals("P", store.value.context.name)
+        for (n in 2..9) { store.update { it.copy(track = t(n)) }; u.follow(store.value) }
+        assertEquals("never asked", 0, asked)
+        assertEquals(listOf("Song 10", "Song 11", "Song 12"), store.value.upNext.map { it.title })
+        // shuffle on: asked once for the new order; the next songs then ask nothing
+        store.update { it.copy(shuffle = true) }; u.follow(store.value)
+        assertEquals(1, asked)
+        store.update { it.copy(track = t(9)) }; u.follow(store.value)
+        store.update { it.copy(track = t(8)) }; u.follow(store.value)
+        assertEquals(1, asked)
+        // the queue opened: asked when the last answer is over 60 s old
+        u.shown()
+        assertEquals(1, asked)
+        now += UpNext.KEEP_MS + 1
+        u.shown()
+        assertEquals(2, asked)
+        u.shown()
+        assertEquals(2, asked)
+    }
+
     @Test fun cutWhereItStartsOver() {
         answer = { q(2, 3, 1, 2, 3) }
         store.update { it.copy(track = t(1)) }
