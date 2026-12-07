@@ -233,4 +233,16 @@ class LyricsLookupTest {
         assertEquals("yure.me · " + AppleTtml.NAME, (again.lyrics.value[t.id] as LyricsFor.Found).lyrics.source)
         io.shutdown(); dir.deleteRecursively()
     }
+
+    @Test fun q5TwoSongsAheadAreLookedUp() {
+        val dir = Files.createTempDirectory("lyr_q5").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        val asked = java.util.Collections.synchronizedList(ArrayList<String>())
+        val n3 = Track(TrackId.of(Source.SPOTIFY, "next3"), "Third", "Vaundy", durationMs = 200_000)
+        val store = LyricsStore(dir, io, { q, _ -> asked += q.title; lyr(q.title) })
+        store.follow(state(listOf(n1, n2, n3)))
+        drain(io)
+        assertEquals(listOf(t.title, n1.title, n2.title), asked.toList())
+        io.shutdown(); dir.deleteRecursively()
+    }
 }

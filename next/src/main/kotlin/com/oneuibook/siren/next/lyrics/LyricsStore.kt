@@ -20,7 +20,7 @@ sealed interface LyricsFor {
 }
 
 /**
- * The lyrics of the current track and the next one (looked up ahead, so a song change shows its lyrics at once). Kept on
+ * The lyrics of the current track and the next ones (looked up ahead, so a song change shows its lyrics at once). Kept on
  * disk: found lyrics 30 days, "none" 1 day (a provider may add them).
  */
 class LyricsStore(
@@ -69,9 +69,10 @@ class LyricsStore(
 
     private val jobs = java.util.concurrent.ConcurrentHashMap<TrackId, Job>()
 
-    /** Looks up the current track and the next one; forgets the rest. */
+    /** Looks up the current track and the next [AHEAD] ones; forgets the rest. */
     fun follow(s: PlayerState) {
-        val ahead = s.upNext.take(1)
+        // (2.0.0 b68 Q5: two songs ahead, was one; only the lyrics sources are asked, never Spotify)
+        val ahead = s.upNext.take(AHEAD)
         val want = listOfNotNull(s.track) + ahead
         val ids = want.map { it.id }.toSet()
         synchronized(asked) { asked.retainAll(ids) }
@@ -259,6 +260,8 @@ class LyricsStore(
     companion object {
         const val FOUND_KEEP_MS = 30L * 24 * 3600 * 1000
         const val NONE_KEEP_MS = 24L * 3600 * 1000
+        /** How many songs ahead are looked up (Q5, my default). */
+        const val AHEAD = 2
         /**
          * The rule a page's lines were laid on synced lyrics with; kept lyrics from a page under an older one are looked
          * up again. 1: 0.0.17, the lines a page has between found ones are kept (Pairs.Keep.BETWEEN). 2: 2.0.0 b68 M1/M2,
