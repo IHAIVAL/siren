@@ -325,4 +325,13 @@ class AppleTtmlTest {
         p.lookup(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:late"), true)
         assertTrue("a day later the search is asked again", net.asked.isNotEmpty())
     }
+
+    @Test fun l5TheOldMissesGoOnce() {
+        val f = java.io.File.createTempFile("ttml", ".json").also { it.delete() }
+        Misses(f, AppleTtml.MISS_TTL_MS).miss("spotify:old", AppleTtml.ID)   // (as 2.0.0 wrote it)
+        val net = Net(mapOf(AppleTtml.ttmlUrl("JPR652100061") to res("ja-word.ttml")))
+        val r = AppleTtml(net, misses = Misses(f, AppleTtml.MISS_TTL_MS)).lookup(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:old", isrc = "JPR652100061"), true)
+        assertNotNull("the old miss no longer stops the lookup", r)
+        assertFalse(Misses(f, AppleTtml.MISS_TTL_MS).isMiss("spotify:old", AppleTtml.ID))
+    }
 }

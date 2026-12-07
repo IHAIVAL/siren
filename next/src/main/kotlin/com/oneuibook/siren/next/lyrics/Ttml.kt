@@ -225,9 +225,14 @@ class AppleTtml(
     /** One search hit. */
     data class Hit(val url: String, val title: String, val artist: String, val durationMs: Long, val word: Boolean)
 
+    @Volatile private var oldMissesDropped = false
+
     override fun lookup(q: LyricsQuery, wantKorean: Boolean): Lyrics? {
         val t0 = clock()
         val key = q.key
+        // (L5: the misses 2.0.0 wrote (one per song, time-outs and search misses too, checked before the ISRC) go once;
+        // the ones written now are per path)
+        if (!oldMissesDropped) { oldMissesDropped = true; runCatching { misses?.dropWhat(ID) } }
         val atHand = isrc(q.isrc) ?: if (key.isEmpty()) null else isrc(runCatching { isrcOf(key) }.getOrNull())
         // (L1: none at hand → the one kept for the song, else Deezer's search: 花占い's search by title found only a cover)
         val got0 = if (atHand != null) IsrcFind.Got(atHand, IsrcFind.From.KEPT)

@@ -122,6 +122,11 @@ class Misses(private val file: File?, private val ttlMs: Long = 3L * 24 * 3600 *
         runCatching { file?.parentFile?.mkdirs(); file?.writeText(JSONObject(m as Map<*, *>).toString()) }
     }
 
+    /** Every song's misses of [what] exactly go (a rule that wrote them changed, 2.0.0 b68 L5). */
+    @Synchronized fun dropWhat(what: String) {
+        if (loaded().keys.removeAll { it.substringAfter('\u0001') == what }) runCatching { file?.writeText(JSONObject(loaded() as Map<*, *>).toString()) }
+    }
+
     /** Forgets a song's misses (the user asks for its lyrics again). */
     @Synchronized fun forget(key: String) {
         if (loaded().keys.removeAll { it.startsWith("$key\u0001") }) runCatching { file?.writeText(JSONObject(loaded() as Map<*, *>).toString()) }
