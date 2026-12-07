@@ -1,0 +1,297 @@
+{
+ "app": "next-2.0.0",
+ "device": "samsung SM-F956N",
+ "android": "17",
+ "started": "2026-12-08T01:02:46+09:00",
+ "seconds": 40,
+ "items": [
+  {
+   "section": "device",
+   "name": "phone and app",
+   "status": "INFO",
+   "summary": "2.0.0 · SM-F956N · Android 17",
+   "ms": 0,
+   "detail": "app: Siren Next 2.0.0 (code 1017, release)\ndevice: samsung SM-F956N (q6q), Android 17 \/ API 37, One UI 9.0\nWebView: com.google.android.webview 158.0.8127.92\nlanguage: ko_KR\nwindow: 391x960dp, density 2.4750001, refresh 120 Hz\nbattery saver: false\nnetwork: Wi-Fi\nplaying: Vaundy - 常熱 (SPOTIFY, 239 s, playing)"
+  },
+  {
+   "section": "device",
+   "name": "crashes and freezes",
+   "status": "INFO",
+   "summary": "last 24 h: 0 crash(es), 0 freeze(s) (ANR) · last exit 12-08 00:21:25 closed by the user",
+   "ms": 0,
+   "detail": "12-08 00:21:25 · closed by the user · importance 125 · [REMOVE TASK] remove task\n12-08 00:21:24 · closed by the user · importance 125 · [FORCE STOP] stop io.github.ihaival.siren due to from pid 11783 (com.android.settings)"
+  },
+  {
+   "section": "device",
+   "name": "speed",
+   "status": "INFO",
+   "summary": "no frames recorded (release build) · start: first frame 0.48 s, home row 0.75 s, fresh row 0.79 s",
+   "ms": 0,
+   "detail": "no frames recorded (release build)\n\nthis start: first frame 0.48 s, home row 0.75 s, fresh row 0.79 s\nlast starts:\n  12-07 23:53 first frame 0.30 s, home row 93.19 s, fresh row 93.19 s\n  12-08 00:21 first frame 0.48 s, home row 0.75 s, fresh row 0.79 s"
+  },
+  {
+   "section": "player",
+   "name": "layout now",
+   "status": "INFO",
+   "summary": "window 391x960 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,391.1,960.0\npane: 0.0,968.0,391.1,1928.0\ncover: 0.0,1042.7,391.1,1433.9\nplateau: 8.0,1652.0,383.1,1832.0\nstrip: 8.0,1840.0,383.1,1912.0\nsheet: -488.9,553.9,880.0,1922.7\npicture: shots\/window.jpg"
+  },
+  {
+   "section": "player",
+   "name": "cover and mirror",
+   "status": "PASS",
+   "summary": "cover and mirror ready, 2 mirrors kept",
+   "ms": 0,
+   "detail": "cover address: yes\ncover: 640x640\nmirror: built\nnext two songs' mirrors built: 2\nmirrors kept on the phone: 2"
+  },
+  {
+   "section": "playback",
+   "name": "state and output",
+   "status": "INFO",
+   "summary": "this phone, up next 29",
+   "ms": 0,
+   "detail": "playing: true, position 125 s of 239 s\nshuffle false, repeat OFF\noutput: this phone\nfrom: ALBUM, up next 29 songs\nin-app player (streaming scope): true\nlast fades (in-app player): out 115ms 8 steps, in 190ms 12 steps, out 114ms 8 steps, in 184ms 12 steps, out 114ms 8 steps, in 181ms 12 steps\nin-app player reconnects: 1, pages made again: 0, last no-device recovery: -"
+  },
+  {
+   "section": "spotify",
+   "name": "sign-in and request limit",
+   "status": "PASS",
+   "summary": "signed in, no wait",
+   "ms": 0,
+   "detail": "client ID: 5999…2e55\nsigned in: true, streaming scope: true\nwaiting: no\nweb player fallback: on, usable true, signed in true, answers this run 23 (failed 1)"
+  },
+  {
+   "section": "spotify",
+   "name": "requests (today and this run)",
+   "status": "INFO",
+   "summary": "32 today (23 browsing), 429 × 0",
+   "ms": 0,
+   "detail": "today: 32 requests, 23 browsing (budget 1500)\nthis run: 429 × 0, budget refusals 0, refused paths skipped 3\nlast wait: none\nrefused (not asked for 7 days): \/playlists\/37i9dQZEVXgvuLLK4005a0\ntoday by kind:\n  6  GET \/me\/top\/tracks\n  4  GET \/me\/top\/artists\n  3  PUT \/me\/player\n  3  GET \/me\/tracks\n  3  GET \/me\/player\/recently-played\n  3  PUT \/me\/player\/play\n  2  GET \/me\/player\n  2  GET \/me\/playlists\n  2  GET \/me\/albums\n  2  GET \/me\/following\n  1  GET \/search\n  1  GET \/me\/player\/queue\nthis run by kind:\n  6  GET \/me\/top\/tracks\n  4  GET \/me\/top\/artists\n  3  GET \/me\/player\/recently-played\n  3  GET \/me\/tracks\n  3  PUT \/me\/player\n  3  PUT \/me\/player\/play\n  2  GET \/me\/albums\n  2  GET \/me\/following\n  2  GET \/me\/playlists\n  2  GET \/me\/player\n  1  GET \/me\/player\/queue\n  1  GET \/search"
+  },
+  {
+   "section": "spotify",
+   "name": "Web API answer (\/me)",
+   "status": "PASS",
+   "summary": "answered",
+   "ms": 139,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "player state (\/me\/player)",
+   "status": "PASS",
+   "summary": "answered",
+   "ms": 249,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "queue (\/me\/player\/queue)",
+   "status": "PASS",
+   "summary": "20 songs",
+   "ms": 562,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player fallback (an album)",
+   "status": "PASS",
+   "summary": "\"Global Warming\", 18 songs",
+   "ms": 194,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player library (signed in)",
+   "status": "PASS",
+   "summary": "liked 5\/1181, playlists 5\/56, albums 5\/255, artists 5\/146, public playlist 50",
+   "ms": 1084,
+   "detail": "queries: canvas=default, fetchLibraryTracks=learned, fetchPlaylist=default, getAlbum=default, libraryV3=learned, queryAlbumTracks=default, queryArtistDiscographyAll=default, queryArtistOverview=default, searchAlbums=default, searchDesktop=default, searchTracks=default\nempty web answers not used: 0"
+  },
+  {
+   "section": "spotify",
+   "name": "canvas",
+   "status": "WARN",
+   "summary": "answered, no clip",
+   "ms": 266,
+   "detail": "setting: wifi, page usable: true, web signed in: true\nrecord: 64 with a clip, 293 none\nlast question: ok clip canvaz.scdn.co\nlast skipped: download failed\nclip player: opens 3, errors 0, reopened 0, surface back 0\nprobe: ok none ()"
+  },
+  {
+   "section": "player",
+   "name": "skip trace",
+   "status": "PASS",
+   "summary": "1 presses, each the song expected",
+   "ms": 0,
+   "detail": "⏭ slide · asked 0 ms · state 192 ms · screen - · art whole · expected spotify:1CC9gpmBhKRr9SzYEfStct · player next spotify:1CC9gpmBhKRr9SzYEfStct · came spotify:1CC9gpmBhKRr9SzYEfStct (as expected)"
+  },
+  {
+   "section": "player",
+   "name": "lyric clock",
+   "status": "INFO",
+   "summary": "lyricClock: reports\/min=1.2 meanErr=436ms snaps=27",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "home recent",
+   "status": "PASS",
+   "summary": "seen 2 places (front spotify:album), app heard 0 songs, history asked 5 min ago, played since",
+   "ms": 0,
+   "detail": "seen 2 places (front spotify:album), app heard 0 songs, history asked 5 min ago, played since"
+  },
+  {
+   "section": "apple",
+   "name": "web player, sign-in kept",
+   "status": "SKIP",
+   "summary": "Apple Music was never used on this phone",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "apple",
+   "name": "playback: last errors",
+   "status": "SKIP",
+   "summary": "Apple Music was never used on this phone",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "apple",
+   "name": "home: answer shapes (keys and counts)",
+   "status": "SKIP",
+   "summary": "Apple Music was never used on this phone",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "apple",
+   "name": "artist art: Apple Music artist page (no sign-in)",
+   "status": "PASS",
+   "summary": "artist art: found 1487570516 wide with logo, photo 197 KB",
+   "ms": 1128,
+   "detail": "last on this phone: not asked since the app started\nmy artists kept: 0 \/ 0, 0 KB (others 0 KB)\nartist releases: none yet"
+  },
+  {
+   "section": "lyrics",
+   "name": "now playing: what was found",
+   "status": "PASS",
+   "summary": "yure.me · Apple Music (lrc.red): 48 lines synced, 48 translated",
+   "ms": 0,
+   "detail": "Vaundy - 常熱\nsource: yure.me · Apple Music (lrc.red), 48 lines, synced true, word timing false, translated lines 48, pronunciation true\ncredit lines: 0, first sung line at 29153 ms, made for a 239 s recording (song 239 s)\nlinked by hand: no"
+  },
+  {
+   "section": "lyrics",
+   "name": "providers: the playing song",
+   "status": "PASS",
+   "summary": "6 providers, 34 candidates",
+   "ms": 5123,
+   "detail": "Vaundy - 常熱\nApple Music (lrc.red): 1\nNetEase: 10\nLRCLIB: 5\nQQ Music: 8\nKugou: 7\nGenius: 3\nbest: Apple Music (lrc.red) · VAUNDY - 常熱 (240 s, synced true)"
+  },
+  {
+   "section": "lyrics",
+   "name": "apple ttml hosts",
+   "status": "PASS",
+   "summary": "2 of 2 hosts answered",
+   "ms": 810,
+   "detail": "lrc.red 200, 46 lines, word sync true (258 ms)\nlyrics-api.binimum.org 200, 1 results (551 ms)"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "recent readings",
+   "status": "INFO",
+   "summary": "last: waits for charging (0 of 5 found)",
+   "ms": 0,
+   "detail": "12-08 01:01 · auto · UVERworld - earthy world · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)\n12-08 00:58 · auto · Carly Rae Jepsen - E·mo·tion · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)\n12-08 00:57 · auto · Straightener - Dry Flower · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)\n12-08 00:54 · auto · Dio - Don't Talk To Strangers · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)\n12-08 00:54 · auto · PAWSA - DOUBLE C · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "models",
+   "status": "PASS",
+   "summary": "3 files there, SHA-256 as pinned",
+   "ms": 37,
+   "detail": "ocr_det_v3.onnx: 2429873 bytes, SHA-256 as pinned\nocr_rec_ko_v5.onnx: 13401252 bytes, SHA-256 as pinned\nocr_rec_ko_v5_dict.txt: 47451 bytes, SHA-256 as pinned"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "player API: video jNQXAC9IVRw",
+   "status": "PASS",
+   "summary": "1 of 3 clients gave picture streams",
+   "ms": 388,
+   "detail": "ANDROID_VR 1.65.10: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams\nANDROID_VR 1.62.27: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams\nIOS 20.10.4: HTTP 200 OK, 3 picture streams"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "picture file: first 64 KB",
+   "status": "PASS",
+   "summary": "HTTP 200, 65536 bytes",
+   "ms": 105,
+   "detail": "IOS 20.10.4, 240p video\/mp4"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "YouTube's page: 3 frames",
+   "status": "PASS",
+   "summary": "3 frames seen",
+   "ms": 2936,
+   "detail": "watching: stopped after 3 frames"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "models: a drawn Korean line",
+   "status": "PASS",
+   "summary": "read \"너의 목소리가 들려\"",
+   "ms": 307,
+   "detail": "drawn: 너의 목소리가 들려\nread: 너의 목소리가 들려"
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape",
+   "status": "PASS",
+   "summary": "959x391dp, kept",
+   "ms": 0,
+   "detail": "window 960x391 kind PHONE_SIDE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=29.898989, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,960.0,391.1\npane: 0.0,399.1,960.0,790.2\ncover: 0.0,399.1,391.1,790.2\nplateau: 475.3,520.2,895.3,712.2\nstrip: 475.3,720.2,895.3,774.2\nsheet: -488.9,-89.8,880.0,1279.1\npicture: shots\/turn_1_landscape.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait",
+   "status": "PASS",
+   "summary": "391x959dp, kept",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,391.1,960.0\npane: 0.0,968.0,391.1,1928.0\ncover: 0.0,1042.7,391.1,1433.9\nplateau: 8.0,1652.0,383.1,1832.0\nstrip: 8.0,1840.0,383.1,1912.0\nsheet: -488.9,553.9,880.0,1922.7\npicture: shots\/turn_2_portrait.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded",
+   "status": "PASS",
+   "summary": "749x872dp, kept",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 376.9,62.6,749.9,435.6\nplateau: 384.9,613.7,741.9,776.7\nstrip: 384.9,784.7,741.9,856.7\nsheet: -89.2,-403.6,1216.1,901.8\npicture: shots\/turn_3_unfolded.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape",
+   "status": "PASS",
+   "summary": "872x749dp, kept",
+   "ms": 0,
+   "detail": "window 873x750 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=29.898989, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,434.4,749.9\npane: 438.4,0.0,872.7,749.9\ncover: 438.4,29.9,872.7,464.3\nplateau: 446.4,490.9,864.7,653.9\nstrip: 446.4,661.9,864.7,733.9\nsheet: -104.6,-513.1,1415.7,1007.2\npicture: shots\/turn_4_landscape.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait",
+   "status": "PASS",
+   "summary": "749x872dp, kept",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 376.9,62.6,749.9,435.6\nplateau: 384.9,613.7,741.9,776.7\nstrip: 384.9,784.7,741.9,856.7\nsheet: -89.2,-403.6,1216.1,901.8\npicture: shots\/turn_5_portrait.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "6. folded",
+   "status": "PASS",
+   "summary": "391x959dp, kept",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,391.1,960.0\npane: 0.0,968.0,391.1,1928.0\ncover: 0.0,1042.7,391.1,1433.9\nplateau: 8.0,1652.0,383.1,1832.0\nstrip: 8.0,1840.0,383.1,1912.0\nsheet: -488.9,553.9,880.0,1922.7\npicture: shots\/turn_6_folded.jpg"
+  }
+ ]
+}
