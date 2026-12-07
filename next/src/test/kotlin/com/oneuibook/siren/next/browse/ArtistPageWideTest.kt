@@ -144,6 +144,17 @@ class ArtistPageWideTest {
             check("12-2 sides", latestHead.left < topHead.left, "the newest release at the left of the popular songs")
         }
         check("12-2 release card", tag(TAG_ARTIST_LATEST) != null, "the newest release's card is there")
+        // (2.0.0 b68 item 28) the newest release's cover and the songs' card beside it: top and bottom edges level, and
+        // the card the cards' own gap after the cover
+        run {
+            val cover = tag(TAG_ARTIST_LATEST_ART)?.boundsInRoot
+            val card = tag(TAG_ARTIST_TOP_CARD)?.boundsInRoot
+            val d = f.ctx.resources.displayMetrics.density
+            check("28 level", cover != null && card != null && abs(cover.top - card.top) < 1.5f && abs(cover.bottom - card.bottom) < 1.5f,
+                "cover $cover, card $card")
+            check("28 gap", cover != null && card != null && abs((card.left - cover.right) - 12 * d) < 1.5f,
+                "gap ${cover?.let { c -> card?.let { it.left - c.right } }} px (${12 * d} wanted)")
+        }
         // the popular songs: ten in cards of three, paged sideways — the fourth row sits at the first row's height
         val row1 = text("Supernova Love")
         val row4 = text("Shooting Star")
