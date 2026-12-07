@@ -472,6 +472,7 @@ private fun Playback(m: BrowseModel) {
         if (act != null && SystemEq.available(ctx))
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
     }
+    CanvasGroup(m)
     Group(null) {
         GroupRow(stringResource(R.string.open_spotify_app), BIcon.LINK, onClick = {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")).setPackage("com.spotify.music")) }
@@ -573,3 +574,30 @@ private fun SyncGroup(m: BrowseModel, sync: com.oneuibook.siren.next.spotify.Spo
     }
     Caption(stringResource(R.string.sync_note, com.oneuibook.siren.next.spotify.SpotifySync.THRESHOLD))
 }
+
+/** Spotify Canvas (docs/CANVAS_PLAN.md 6): off / Wi-Fi only / always, then the videos kept and their clearing. */
+@Composable
+private fun CanvasGroup(m: BrowseModel) {
+    val ctx = LocalContext.current
+    val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
+    var mode by remember { mutableStateOf(Looks.canvas) }
+    var bytes by remember { mutableStateOf(-1L) }
+    androidx.compose.runtime.LaunchedEffect(bytes) { if (bytes < 0) bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { app?.canvas?.bytes() }.getOrNull() ?: 0L } }
+    val cleared = stringResource(R.string.cleared)
+    Group(stringResource(R.string.canvas_setting)) {
+        listOf(com.oneuibook.siren.next.art.CanvasStore.Mode.OFF to R.string.canvas_off, com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI to R.string.canvas_wifi,
+            com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS to R.string.canvas_always).forEachIndexed { i, (k, name) ->
+            if (i > 0) GroupSeparator()
+            Option(stringResource(name), mode == k) { mode = k; Looks.setCanvas(m.prefs, k) }
+        }
+        GroupSeparator()
+        GroupRow(stringResource(R.string.canvas_saved), BIcon.VIDEO, if (bytes < 0) "…" else sizeText(bytes), {
+            app?.canvas?.clear()
+            bytes = -1L
+            Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
+        })
+    }
+    Caption(stringResource(R.string.canvas_note))
+}
+
+private fun sizeText(b: Long) = if (b < 1024 * 1024) "%d KB".format(b / 1024) else "%.1f MB".format(b / (1024.0 * 1024.0))
