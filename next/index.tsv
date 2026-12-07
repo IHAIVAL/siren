@@ -48,3 +48,4 @@
 57	0.0.12	43f24f8	2026-12-06T18:07:49Z	siren-next-0.0.12-b57-43f24f8.apk	0.0.12: sheets stand on the keyboard (b56 emulator QA)
 59	0.0.12	15196bf	2026-12-06T18:54:40Z	siren-next-0.0.12-b59-15196bf.apk	0.0.12: BehaviourTest G9 starts from a settled queue and a cover at rest
 61	0.0.13	1a888c3	2026-12-07T01:39:14Z	siren-next-0.0.13-b61-1a888c3.apk	0.0.13: CI timing: phone card width within a pixel, song info cards given time to load (P8)
+62	0.0.13	1a888c3	2026-12-07T02:06:16Z	siren-next-0.0.13-b62-1a888c3.apk	0.0.13: CI timing: phone card width within a pixel, song info cards given time to load (P8)
