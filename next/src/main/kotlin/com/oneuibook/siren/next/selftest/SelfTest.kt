@@ -159,6 +159,7 @@ object SelfTest {
         applePlayback(app)
         com.oneuibook.siren.next.browse.ApplePages.selfTest(com.oneuibook.siren.next.apple.AppleMusic.used(prefs(app))).let { (s, l, d) -> add("apple", "home: answer shapes (keys and counts)").done(s, l, d) }
         artistArt(app)
+        appleMotion(app, now)
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
         providers(app, now)
@@ -681,6 +682,32 @@ object SelfTest {
         val pic = f?.hero?.let { h -> com.oneuibook.siren.next.browse.ArtistArt.picture(h.url)?.size }
         val line = "artist art: " + o.line() + (if (f != null) ", photo " + (pic?.let { b -> (b / 1024).toString() + " KB" } ?: "not downloaded") else "")
         it.done(when { f != null && pic != null && f.logo != null -> "PASS"; f != null -> "WARN"; else -> "FAIL" }, line, detail, SystemClock.elapsedRealtime() - t0)
+    }
+
+    /**
+     * 2.0.0 b68, Apple's moving album cover, step M0 (bitchord-apple-motion-cover.md): whether Apple's public album page
+     * (no sign-in, no token) carries a moving cover's address, and its playlist's shape, for the song playing and for
+     * one album known to have one. Nothing is shown or kept; the plan's next steps wait for this line.
+     */
+    private fun appleMotion(app: SirenApp, now: Track?) {
+        val it = add("apple", "apple motion: moving album cover on the public album page (no sign-in)")
+        if (!com.oneuibook.siren.next.settings.Looks.appleArtist) { it.done("SKIP", "Apple artist pictures switched off in settings"); return }
+        val t0 = SystemClock.elapsedRealtime()
+        val am = com.oneuibook.siren.next.art.AppleMotion
+        val country = runCatching { app.browse.spotify.let { s -> s.fromSaved { s.get("/me") } }.optString("country") }.getOrNull().orEmpty()
+        val mine = now?.let { t ->
+            am.look(if (t.id.source == com.oneuibook.siren.next.state.Source.APPLE) t.id.local else null, t.artist, t.album, country)
+        }
+        val known = am.look(null, "Taylor Swift", "Midnights", "us")
+        val sb = StringBuilder()
+        sb.append("song playing: ").append(now?.let { t -> "${t.artist} — ${t.album} (${t.id.source})" } ?: "none").append('\n')
+        sb.append("  ").append(mine?.line() ?: "apple motion: no song").append('\n')
+        mine?.motions?.forEach { m -> sb.append("  ").append(m.key).append(": ").append(m.url.substringBefore('?').take(120)).append('\n') }
+        mine?.shape?.variants?.take(8)?.forEach { v -> sb.append("  variant ").append(v).append('\n') }
+        sb.append("known album (Taylor Swift — Midnights, us):\n  ").append(known.line()).append('\n')
+        known.shape?.variants?.take(8)?.forEach { v -> sb.append("  variant ").append(v).append('\n') }
+        val line = (mine ?: known).line()
+        it.done(if (known.found || mine?.found == true) "INFO" else "WARN", line, sb.toString(), SystemClock.elapsedRealtime() - t0)
     }
 
     private fun apple(a: Activity) {

@@ -1,0 +1,215 @@
+package com.oneuibook.siren.next.art
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.net.URLEncoder
+import java.text.Normalizer
+
+/**
+ * 2.0.0 b68, Apple Music's moving album cover, step M0 only (/mnt/project-files/next-009-feedback/bitchord-apple-motion-cover.md,
+ * user 12-08 "애플뮤직 움직이는 커버 가져오던데..?"): before anything is built, the self test finds out on the device
+ * whether Apple's PUBLIC album page (no sign-in, no token: no web player token is read from anywhere) carries a moving
+ * cover's address, and what that address gives (one file or pieces, sizes, codecs). Nothing is shown or kept.
+ *
+ * The album: an Apple Music song's own album by the iTunes look-up of its id; any other song's by the iTunes album
+ * search, taken only when the artist and the album's name are both the same (a deluxe or remaster is another album).
+ * Only these hosts are asked, over https, with size limits: itunes.apple.com, music.apple.com, and for the playlists
+ * Apple's own video hosts (*.apple.com). Blocking, off the main thread. [net] is the network seam (tests).
+ */
+object AppleMotion {
+    val PAGE_HOSTS = setOf("itunes.apple.com", "music.apple.com")
+    const val MAX_HTML = 3 * 1024 * 1024
+    const val MAX_JSON = 1024 * 1024
+    const val MAX_LIST = 256 * 1024
+    private const val UA = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
+    class Got(val code: Int, val body: ByteArray?, val location: String? = null, val tooBig: Boolean = false)
+    fun interface Net { fun get(url: String, max: Int): Got? }
+    @Volatile var net: Net = Net(::download)
+
+    /** One moving cover's address on the page: its key there (e.g. motionDetailSquare) and the HLS address. */
+    data class Motion(val key: String, val url: String)
+
+    /** The playlist's shape: variants (resolution, codecs), and the one looked into: one file or pieces, its size. */
+    data class Shape(val variants: List<String>, val picked: String, val pieces: Int, val oneFile: Boolean, val bytes: Long, val seconds: Double, val ext: String) {
+        fun line(): String = "${variants.size} variants" + (if (picked.isNotEmpty()) ", picked $picked" else "") +
+            ", " + (if (oneFile) "one file" else "$pieces pieces") + (if (ext.isNotEmpty()) " .$ext" else "") +
+            String.format(java.util.Locale.US, ", %.1f s", seconds) + (if (bytes > 0) ", ${bytes / 1024} KB" else ", size unknown")
+    }
+
+    /** How the look went (the self test's `apple motion:` line). */
+    data class Outcome(val album: String, val stage: String, val note: String = "", val keys: List<String> = emptyList(),
+                       val motions: List<Motion> = emptyList(), val shape: Shape? = null) {
+        val found get() = motions.isNotEmpty()
+        fun line(): String = "apple motion: " + (if (album.isEmpty()) "no album" else "album $album") + ", " +
+            when {
+                shape != null -> "video on the page (" + motions.joinToString(", ") { it.key } + "), " + shape.line()
+                found -> "video on the page (" + motions.joinToString(", ") { it.key } + "), playlist: $note"
+                else -> "$stage" + (if (note.isNotEmpty()) ": $note" else "") + (if (keys.isNotEmpty()) " (keys: " + keys.joinToString(", ") + ")" else "")
+            }
+    }
+
+    // ---- hosts ----
+
+    private fun host(url: String): String? = runCatching {
+        val u = URI(url)
+        if (u.scheme != "https" || u.rawUserInfo != null || u.port != -1) null else u.host?.lowercase()
+    }.getOrNull()
+
+    fun pageAllowed(url: String): Boolean = host(url) in PAGE_HOSTS
+    /** Apple's video hosts (the playlist and its pieces), e.g. mvod.itunes.apple.com. */
+    fun videoAllowed(url: String): Boolean = host(url)?.let { it.endsWith(".apple.com") && it !in PAGE_HOSTS } == true
+
+    fun norm(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFKC).lowercase().filter { it.isLetterOrDigit() }
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    private fun json(url: String): Pair<JSONObject?, Got?> {
+        val g = runCatching { net.get(url, MAX_JSON) }.getOrNull()
+        val o = g?.body?.takeIf { g.code == 200 }?.let { runCatching { JSONObject(String(it, Charsets.UTF_8)) }.getOrNull() }
+        return o to g
+    }
+
+    private fun cc(country: String) = country.lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } } ?: "us"
+
+    /** The Apple album id: an Apple song's by its id, any other by the album search (artist and album both the same). */
+    fun album(appleSongId: String?, artist: String, album: String, country: String): Pair<String, String> {
+        val c = cc(country)
+        if (!appleSongId.isNullOrEmpty() && appleSongId.all { it.isDigit() }) {
+            val (o, g) = json("https://itunes.apple.com/lookup?id=$appleSongId&country=$c")
+            val id = o?.optJSONArray("results")?.optJSONObject(0)?.optLong("collectionId", 0L) ?: 0L
+            return if (id > 0) id.toString() to "" else "" to "lookup" + (g?.let { " HTTP ${it.code}" } ?: " no answer")
+        }
+        val a = norm(artist); val b = norm(album)
+        if (a.isEmpty() || b.isEmpty()) return "" to "no artist or album name"
+        val (o, g) = json("https://itunes.apple.com/search?term=${enc("$artist $album")}&entity=album&limit=10&country=$c")
+        val rs = o?.optJSONArray("results") ?: return "" to "search" + (g?.let { " HTTP ${it.code}" } ?: " no answer")
+        for (i in 0 until rs.length()) {
+            val r = rs.optJSONObject(i) ?: continue
+            if (norm(r.optString("artistName")) == a && norm(r.optString("collectionName")) == b) return r.optLong("collectionId").toString() to ""
+        }
+        return "" to "no album with the same artist and name (${rs.length()} results)"
+    }
+
+    private val SERVER_DATA = Regex("<script[^>]*\\bid=\"serialized-server-data\"[^>]*>(.*?)</script>", RegexOption.DOT_MATCHES_ALL)
+    private val M3U8 = Regex("https://[^\"'\\s\\\\]+\\.m3u8[^\"'\\s\\\\]*")
+
+    /** Every key in [v] whose name has "motion" or "editorialVideo" (to see what Apple calls things), and the HLS addresses under them. */
+    private fun walk(v: Any?, path: String, keys: MutableSet<String>, out: MutableList<Motion>, depth: Int = 0) {
+        if (depth > 40) return
+        when (v) {
+            is JSONObject -> for (k in v.keys()) {
+                val x = v.opt(k)
+                if (k.contains("motion", ignoreCase = true) || k == "editorialVideo") keys.add(k)
+                if (x is String && x.contains(".m3u8") && videoAllowed(x)) out.add(Motion(if (k == "video") path else k, x))
+                walk(x, if (k.contains("motion", ignoreCase = true)) k else path, keys, out, depth + 1)
+            }
+            is JSONArray -> for (i in 0 until v.length()) walk(v.opt(i), path, keys, out, depth + 1)
+        }
+    }
+
+    /** The album page's moving covers and the keys that name them (empty: none on the page). */
+    fun parsePage(html: String): Pair<List<Motion>, List<String>> {
+        val raw = SERVER_DATA.find(html)?.groupValues?.get(1)?.trim()
+        val keys = LinkedHashSet<String>(); val out = ArrayList<Motion>()
+        val root: Any? = raw?.let { runCatching { if (it.startsWith("[")) JSONArray(it) else JSONObject(it) }.getOrNull() }
+        if (root != null) walk(root, "", keys, out)
+        // (no server data, or none under a motion key: any HLS address of Apple's anywhere in the page)
+        if (out.isEmpty()) M3U8.findAll(html).map { it.value }.filter { videoAllowed(it) }.distinct().take(4).forEach { out.add(Motion("page", it)) }
+        return out.distinctBy { it.url } to keys.toList()
+    }
+
+    /** A playlist's lines, or null. */
+    private fun list(url: String): List<String>? {
+        if (!videoAllowed(url)) return null
+        val g = runCatching { net.get(url, MAX_LIST) }.getOrNull() ?: return null
+        if (g.code != 200 || g.body == null) return null
+        return String(g.body, Charsets.UTF_8).lines().map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    private fun attr(line: String, name: String): String =
+        Regex("$name=(\"[^\"]*\"|[^,]*)").find(line)?.groupValues?.get(1)?.trim('"').orEmpty()
+
+    /**
+     * The master playlist's variants and the one a cover would use (H.264, at most 1080 wide, the largest such; else
+     * the first), looked into: one file in byte ranges or pieces, its length, and the bytes when the ranges say.
+     */
+    fun shape(master: String): Pair<Shape?, String> {
+        val m = list(master) ?: return null to "master playlist not read"
+        val base = URI(master)
+        val vars = ArrayList<Triple<String, String, String>>()   // resolution, codecs, address
+        for (i in m.indices) if (m[i].startsWith("#EXT-X-STREAM-INF")) {
+            val u = m.getOrNull(i + 1)?.takeIf { !it.startsWith("#") } ?: continue
+            vars.add(Triple(attr(m[i], "RESOLUTION"), attr(m[i], "CODECS"), base.resolve(u).toString()))
+        }
+        val media = if (vars.isEmpty()) master else {
+            fun w(r: String) = r.substringBefore('x').toIntOrNull() ?: 0
+            (vars.filter { it.second.startsWith("avc1") && w(it.first) in 1..1080 }.maxByOrNull { w(it.first) } ?: vars.first()).third
+        }
+        val picked = vars.firstOrNull { it.third == media }?.let { "${it.first} ${it.second.substringBefore('.')}" }.orEmpty()
+        val p = if (media == master) m else list(media) ?: return Shape(vars.map { "${it.first} ${it.second}" }, picked, 0, false, 0, 0.0, "") to "variant not read"
+        var secs = 0.0; var pieces = 0; var bytes = 0L; var ranges = 0
+        val files = LinkedHashSet<String>()
+        for (l in p) when {
+            l.startsWith("#EXTINF:") -> { secs += l.removePrefix("#EXTINF:").substringBefore(',').toDoubleOrNull() ?: 0.0; pieces++ }
+            l.startsWith("#EXT-X-BYTERANGE:") -> { ranges++; bytes += l.removePrefix("#EXT-X-BYTERANGE:").substringBefore('@').toLongOrNull() ?: 0L }
+            l.startsWith("#EXT-X-MAP:") -> attr(l, "URI").takeIf { it.isNotEmpty() }?.let { files.add(it) }
+            !l.startsWith("#") -> files.add(l.substringBefore('?'))
+        }
+        val ext = files.firstOrNull()?.substringAfterLast('.', "")?.take(5).orEmpty()
+        return Shape(vars.map { "${it.first} ${it.second}" }, picked, pieces, files.size == 1 && ranges > 0, if (ranges > 0) bytes else 0L, secs, ext) to ""
+    }
+
+    /** M0 for one song: the album, its page, the moving covers there, the first one's playlist. */
+    fun look(appleSongId: String?, artist: String, album: String, country: String): Outcome {
+        val (id, why) = album(appleSongId, artist, album, country)
+        if (id.isEmpty()) return Outcome("", "album", why)
+        var url = "https://music.apple.com/${cc(country)}/album/$id"
+        var g = runCatching { net.get(url, MAX_HTML) }.getOrNull()
+        if (g != null && g.code in 300..399) {
+            val next = g.location?.let { l -> runCatching { URI(url).resolve(l).toString() }.getOrNull() }
+            if (next == null || !pageAllowed(next)) return Outcome(id, "page", "redirect not followed")
+            url = next
+            g = runCatching { net.get(url, MAX_HTML) }.getOrNull()
+        }
+        if (g == null) return Outcome(id, "page", "no answer")
+        if (g.tooBig) return Outcome(id, "page", "over ${MAX_HTML / 1024 / 1024} MB")
+        val body = g.body
+        if (g.code != 200 || body == null) return Outcome(id, "page", "HTTP ${g.code}")
+        val (motions, keys) = parsePage(String(body, Charsets.UTF_8))
+        if (motions.isEmpty()) return Outcome(id, "none", "no video address on the album page", keys)
+        val first = motions.firstOrNull { it.key.contains("square", true) } ?: motions.first()
+        val (sh, note) = shape(first.url)
+        return Outcome(id, "found", note, keys, motions, sh)
+    }
+
+    private fun download(url: String, max: Int): Got? = runCatching {
+        if (!pageAllowed(url) && !videoAllowed(url)) return null
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 8000
+            c.readTimeout = 15000
+            c.setRequestProperty("User-Agent", UA)
+            c.setRequestProperty("Accept-Language", "en")
+            val code = c.responseCode
+            if (code in 300..399) return Got(code, null, c.getHeaderField("Location"))
+            if (code != 200) return Got(code, null)
+            if (c.contentLengthLong > max) return Got(code, null, tooBig = true)
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            c.inputStream.use { s ->
+                while (true) {
+                    val n = s.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > max) return Got(code, null, tooBig = true)
+                }
+            }
+            Got(code, out.toByteArray())
+        } finally { c.disconnect() }
+    }.getOrNull()
+}
