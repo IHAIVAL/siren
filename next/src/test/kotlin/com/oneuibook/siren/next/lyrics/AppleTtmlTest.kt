@@ -1,0 +1,221 @@
+package com.oneuibook.siren.next.lyrics
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.util.concurrent.Executors
+
+/**
+ * 0.0.17 T1–T9: Apple Music's TTML read and ranked, the hosts allowed, the ISRC and search paths (fixtures in
+ * resources/apple-ttml: the cloud cannot reach the hosts).
+ */
+@RunWith(RobolectricTestRunner::class)
+class AppleTtmlTest {
+
+    private fun res(n: String) = javaClass.classLoader!!.getResourceAsStream("apple-ttml/$n")!!.readBytes().toString(Charsets.UTF_8)
+
+    // ---------------------------------------------------------------- T3 reading
+
+    @Test fun timesInEveryForm() {
+        assertEquals(11_783L, Ttml.time("11.783"))
+        assertEquals(61_557L, Ttml.time("1:01.557"))
+        assertEquals(3_723_500L, Ttml.time("1:02:03.5"))
+        assertEquals(12_500L, Ttml.time("12.5s"))
+        assertEquals(500L, Ttml.time("500ms"))
+        assertEquals(-1L, Ttml.time("soon"))
+        assertEquals(-1L, Ttml.time(null))
+    }
+
+    @Test fun japaneseWordSyncLinesAndRecordingLength() {
+        val p = Ttml.parse(res("ja-word.ttml"))!!
+        val l = p.lyrics
+        assertTrue(l.synced)
+        assertTrue(l.wordSynced)
+        assertEquals("body dur = the recording's length", 225_120L, l.srcDurationMs)
+        assertEquals(listOf("夜空の下", "風が冷たい", "Hello again"), l.lines.map { it.text })
+        assertEquals("Japanese syllables run together", listOf("夜", "空", "の", "下"), l.lines[0].words!!.map { it.text })
+        assertEquals(11_783L, l.lines[0].startMs)
+        assertEquals(13_500L, l.lines[0].endMs)
+        val w = l.lines[1].words!!.last()
+        assertEquals("m:ss.fff end", 61_557L, w.endMs)
+        assertEquals("a space between Latin spans stays on the word", listOf("Hello ", "again"), l.lines[2].words!!.map { it.text })
+        assertEquals(listOf("en-US"), p.transLangs)
+        assertEquals(listOf("ja-Latn"), p.translitLangs)
+        assertEquals(1, p.agents)
+    }
+
+    @Test fun romajiBecomesHangulByLineKey() {
+        val l = Ttml.parse(res("ja-word.ttml"))!!.lyrics
+        assertEquals(Romaji.romajiToHangul("yozora no shita"), l.lines[0].pron)
+        assertNotNull(l.lines[0].pron)
+        assertEquals(Romaji.romajiToHangul("kaze ga tsumetai"), l.lines[1].pron)
+        assertNull("a Latin line has no pronunciation", l.lines[2].pron)
+    }
+
+    @Test fun englishTranslationIsNotShownKoreanIs() {
+        val ja = Ttml.parse(res("ja-word.ttml"))!!.lyrics
+        assertFalse("en-US never goes to trans", ja.hasTrans)
+        val duet = Ttml.parse(res("duet.ttml"))!!
+        assertEquals(listOf("ko", "en-US"), duet.transLangs)
+        assertEquals("우리 같이 노래해", duet.lyrics.lines[0].trans)
+        assertEquals("밤새도록", duet.lyrics.lines[1].trans)
+        assertFalse("not asked for Korean: none", Ttml.parse(res("duet.ttml"), wantKorean = false)!!.lyrics.hasTrans)
+    }
+
+    @Test fun backgroundVocalsLeftOutIndentationIsASpaceBetweenWords() {
+        val p = Ttml.parse(res("duet.ttml"))!!
+        val l = p.lyrics
+        assertEquals(listOf("We sing together", "All night"), l.lines.map { it.text })
+        assertEquals(listOf("We ", "sing ", "together"), l.lines[0].words!!.map { it.text })
+        assertEquals(2, p.agents)
+        assertEquals(200_500L, l.srcDurationMs)
+    }
+
+    @Test fun aTtmlWithoutHeadExtrasAndLineTimingReads() {
+        val x = """<tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" itunes:timing="Line"><body>""" +
+            """<div><p begin="1.0" end="3.0">first line</p><p begin="4.0" end="6.0"><span begin="4.0" end="6.0">second line</span></p></div></body></tt>"""
+        val l = Ttml.parse(x)!!.lyrics
+        assertTrue(l.synced)
+        assertFalse("line timing: no words", l.wordSynced)
+        assertEquals(listOf("first line", "second line"), l.lines.map { it.text })
+        assertEquals(0L, l.srcDurationMs)
+    }
+
+    @Test fun refusesWhatIsNotTtml() {
+        assertNull(Ttml.parse(null))
+        assertNull(Ttml.parse("{\"error\":\"not found\"}"))
+        assertNull(Ttml.parse("<html><body><p>404</p></body></html>"))
+        assertNull("entities are never read",
+            Ttml.parse("<!DOCTYPE tt [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><tt><body><p begin=\"1\" end=\"2\">&x;</p></body></tt>"))
+        assertNull("too large", Ttml.parse("<tt>" + "a".repeat(Ttml.MAX_CHARS) + "</tt>"))
+    }
+
+    // ---------------------------------------------------------------- T5 hosts
+
+    @Test fun onlyTheTwoHostsOverHttps() {
+        assertTrue(AppleTtml.allowed("https://lrc.red/s/JPR652100061.ttml"))
+        assertTrue(AppleTtml.allowed("https://lyrics-api.binimum.org/?isrc=JPR652100061"))
+        assertFalse(AppleTtml.allowed("http://lrc.red/s/JPR652100061.ttml"))
+        assertFalse(AppleTtml.allowed("https://lrc.red.evil.example/s/x.ttml"))
+        assertFalse(AppleTtml.allowed("https://evil.example/lrc.red/x.ttml"))
+        assertFalse(AppleTtml.allowed("https://user@lrc.red/s/x.ttml"))
+        assertFalse(AppleTtml.allowed("https://lrc.red:8443/s/x.ttml"))
+        assertFalse(AppleTtml.allowed(null))
+    }
+
+    @Test fun isrcShape() {
+        assertEquals("JPR652100061", AppleTtml.isrc(" jp-r65-21-00061 "))
+        assertNull(AppleTtml.isrc("JPR65210006"))
+        assertNull(AppleTtml.isrc("../../etc/passwd"))
+        assertNull(AppleTtml.isrc(null))
+    }
+
+    /** A fake network: url → body; every url asked is written down. */
+    private class Net(val pages: Map<String, String>) : LyricsHttp {
+        val asked = ArrayList<String>()
+        override fun get(url: String, headers: Map<String, String>, timeoutMs: Int): String? { synchronized(asked) { asked += url }; return pages[url] }
+    }
+
+    private fun search(vararg r: JSONObject) = JSONObject().put("results", JSONArray(r.toList())).toString()
+    private fun hit(url: String, title: String, artist: String, dur: Number, timing: String = "word") =
+        JSONObject().put("lyricsUrl", url).put("track_name", title).put("artist_name", artist).put("duration", dur).put("timing_type", timing)
+
+    @Test fun byIsrcOneRequestToLrcRed() {
+        val net = Net(mapOf(AppleTtml.ttmlUrl("JPR652100061") to res("ja-word.ttml")))
+        val p = AppleTtml(net, isrcOf = { k -> if (k == "spotify:abc") "JPR652100061" else null })
+        val r = p.lookup(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:abc"), true)!!
+        assertEquals(AppleTtml.NAME, r.source)
+        assertTrue(r.wordSynced)
+        assertEquals(listOf("https://lrc.red/s/JPR652100061.ttml"), net.asked)
+        val d = AppleTtml.diag("spotify:abc")!!
+        assertTrue(d, d.startsWith("isrc yes, by isrc, host lrc.red, answer 200, 3 lines, word sync true"))
+        assertTrue("T9: the languages", d.endsWith("tr=en-US tl=ja-Latn"))
+    }
+
+    @Test fun withoutIsrcTheSearchByTitleAndLength() {
+        val good = "https://lrc.red/s/USAAA2400001.ttml"
+        val net = Net(mapOf(
+            "https://lyrics-api.binimum.org/?track=All+night&artist=Duo" to search(
+                hit("https://evil.example/x.ttml", "All Night", "Duo", 200.5),
+                hit("https://lrc.red/s/USAAA2400009.ttml", "All Night", "Duo", 260.0),
+                hit(good, "All Night", "Duo", 201.0)),
+            good to res("duet.ttml")))
+        val r = AppleTtml(net).lookup(LyricsQuery("Duo", "All night", "", 200_000, key = "local:1"), true)!!
+        assertEquals(listOf("We sing together", "All night"), r.lines.map { it.text })
+        assertFalse("another host's url is never followed", net.asked.any { "evil" in it })
+        assertFalse("another length is not taken", net.asked.any { "USAAA2400009" in it })
+        assertTrue(AppleTtml.diag("local:1")!!.startsWith("isrc no, by search, host lrc.red, answer 200"))
+    }
+
+    @Test fun isrcMissFallsBackToSearchAndMissesAreKept() {
+        val f = java.io.File.createTempFile("ttml", ".json").also { it.delete() }
+        val misses = Misses(f, AppleTtml.MISS_TTL_MS)
+        val net = Net(emptyMap())
+        val p = AppleTtml(net, misses = misses)
+        assertNull(p.lookup(LyricsQuery("A", "B", "", 100_000, key = "spotify:x", isrc = "JPR652100061"), true))
+        assertEquals(listOf("https://lrc.red/s/JPR652100061.ttml", "https://lyrics-api.binimum.org/?track=B&artist=A"), net.asked)
+        net.asked.clear()
+        assertNull(p.lookup(LyricsQuery("A", "B", "", 100_000, key = "spotify:x", isrc = "JPR652100061"), true))
+        assertTrue("a miss is not asked again for 7 days", net.asked.isEmpty())
+        misses.forget("spotify:x")
+        p.lookup(LyricsQuery("A", "B", "", 100_000, key = "spotify:x"), true)
+        assertTrue("asked again after the user asks again", net.asked.isNotEmpty())
+    }
+
+    @Test fun searchLengthsInSecondsOrMs() {
+        val h = AppleTtml.hits(JSONObject(search(hit("https://lrc.red/s/a.ttml", "t", "a", 201.5), hit("https://lrc.red/s/b.ttml", "t", "a", 201500))))
+        assertEquals(listOf(201_500L, 201_500L), h.map { it.durationMs })
+    }
+
+    @Test fun candidatesForTheLinkSheetOnlyAllowedUrls() {
+        val net = Net(mapOf("https://lyrics-api.binimum.org/?track=B&artist=A" to search(
+            hit("https://lrc.red/s/X.ttml", "B", "A", 100.0), hit("ftp://lrc.red/s/Y.ttml", "B", "A", 100.0)), "https://lrc.red/s/X.ttml" to res("duet.ttml")))
+        val p = AppleTtml(net)
+        val c = p.candidates("A B", LyricsQuery("A", "B", "", 100_000))
+        assertEquals(listOf("https://lrc.red/s/X.ttml"), c.map { it.id })
+        assertEquals(AppleTtml.ID, c[0].provider)
+        assertNotNull(p.load(c[0], true))
+        assertNull("load refuses another host", p.load(c[0].copy(id = "https://evil.example/X.ttml"), true))
+    }
+
+    // ---------------------------------------------------------------- T4 order
+
+    private fun lrc(first: Long, n: Int = 4) = (0 until n).joinToString("\n") { i ->
+        val ms = first + i * 4000L
+        "[%02d:%02d.%02d]line %d".format(ms / 60000, ms / 1000 % 60, ms % 1000 / 10, i)
+    }
+
+    @Test fun sameLengthWordSyncTtmlBeatsLineSyncLrclib() {
+        val ttml = AppleTtml.ttmlUrl("JPR652100061")
+        val lrclib = JSONObject().put("syncedLyrics", lrc(11_800)).put("plainLyrics", "").put("duration", 225.0).toString()
+        val net = Net(mapOf(ttml to res("ja-word.ttml"))).let { n ->
+            LyricsHttp { url, h, t -> if (url.startsWith("https://lrclib.net/api/get-cached")) lrclib else n.get(url, h, t) }
+        }
+        val pick = SyncPick(listOf(AppleTtml(net), Lrclib(net)), Executors.newFixedThreadPool(2))
+        val r = pick.find(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:t4", isrc = "JPR652100061"), false, null, "spotify:t4")!!
+        assertEquals(AppleTtml.NAME, r.source)
+    }
+
+    @Test fun farOffLengthTtmlGoesBehind() {
+        val ttml = AppleTtml.ttmlUrl("JPR652100061")
+        val lrclib = JSONObject().put("syncedLyrics", lrc(11_800)).put("plainLyrics", "").put("duration", 180.0).toString()
+        val net = Net(mapOf(ttml to res("ja-word.ttml"))).let { n ->
+            LyricsHttp { url, h, t -> if (url.startsWith("https://lrclib.net/api/get-cached")) lrclib else n.get(url, h, t) }
+        }
+        val pick = SyncPick(listOf(AppleTtml(net), Lrclib(net)), Executors.newFixedThreadPool(2))
+        // (the TTML is for a 3:45 recording, the track is 3:00)
+        val r = pick.find(LyricsQuery("Someone", "夜空", "", 180_000, key = "spotify:t4b", isrc = "JPR652100061"), false, null, "spotify:t4b")!!
+        assertEquals("LRCLIB", r.source)
+    }
+
+    @Test fun builtInOrderPutsItFirst() {
+        assertEquals(AppleTtml.ID, SyncPick.default(LyricsHttp { _, _, _ -> null }, Executors.newSingleThreadExecutor()).providers.first().id)
+    }
+}
