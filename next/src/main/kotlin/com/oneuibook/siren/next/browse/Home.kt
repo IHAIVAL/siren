@@ -306,6 +306,9 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
         SectionTitle(title ?: s.title, number)
         if (items == null) Rail(List(6) { it }, size) { _, _ -> CoverCard(null, size, null) }
         else {
+            // (speed plan S0-3: the start-up time to the first home row)
+            val fresh = (got as? Loaded.Ok)?.fresh == true
+            LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
             // (API diet A3: the liked row is the liked list: learned, not asked)
             if (s.tracks) LaunchedEffect(items) { if (s.key == "liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
             Rail(items, size, key = { it.uri }) { i, it ->
@@ -334,6 +337,8 @@ private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
     Column {
         SectionTitle(stringResource(R.string.home_recent), number)
         if (tiles == null) { Spinner(120); return@Column }
+        val fresh = (got as? Loaded.Ok)?.fresh == true
+        LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PAGE_MARGIN.dp)) {
             val g = RecentTiles.grid(maxWidth.value, win.w)
             val h = win.recentTileDp

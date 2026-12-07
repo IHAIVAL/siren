@@ -154,6 +154,11 @@ private fun Main(m: BrowseModel) {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, com.oneuibook.siren.next.ci.FrameStats.report(true))
                 runCatching { ctx.startActivity(Intent.createChooser(send, name)) }
             })
+            // (speed plan S1: the release-style test build logs the main thread's messages only when asked)
+            if (!BuildConfig.DEBUG) {
+                var log by remember { mutableStateOf(com.oneuibook.siren.next.ci.FrameStats.messages) }
+                Toggle(BIcon.WAVE, stringResource(R.string.frame_messages), log) { log = it; com.oneuibook.siren.next.ci.FrameStats.setMessages(ctx, it) }
+            }
         }
     }
 }

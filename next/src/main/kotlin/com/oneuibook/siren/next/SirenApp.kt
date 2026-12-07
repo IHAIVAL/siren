@@ -137,6 +137,7 @@ class SirenApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.oneuibook.siren.next.ci.Startup.processStarted(this)
         com.oneuibook.siren.next.selftest.Exits.install(this)
         val prefs = getSharedPreferences("siren", Context.MODE_PRIVATE)
         store = PlayerStore()

@@ -142,6 +142,7 @@ object Feedback {
         sb.append("- last self test: ").append(SelfTest.summaryLine(c)).append('\n')
         // (Fable 0.0.13 b62 analysis, fix 1: the app's last crashes and freezes go with what the person writes)
         runCatching {
+            sb.append("- ").append(com.oneuibook.siren.next.ci.FrameStats.shortLine()).append(" · ").append(com.oneuibook.siren.next.ci.Startup.shortLine(c)).append('\n')
             val ex = com.oneuibook.siren.next.selftest.Exits.system(c)
             sb.append("- ").append(com.oneuibook.siren.next.selftest.Exits.summary(ex, System.currentTimeMillis())).append('\n')
             if (ex.any { com.oneuibook.siren.next.selftest.Exits.bad(it.reason) })

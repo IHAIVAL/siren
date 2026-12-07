@@ -145,6 +145,7 @@ object SelfTest {
         phase = "device"; notifyUi()
         device(a, app)
         exits(a)
+        speed(a)
         phase = "player"; notifyUi()
         player(a, app)
         art(app, now)
@@ -284,7 +285,7 @@ object SelfTest {
         val sb = StringBuilder()
         val pi = try { a.packageManager.getPackageInfo(a.packageName, 0) } catch (e: Exception) { null }
         sb.append("app: Siren Next ").append(BuildConfig.VERSION_NAME).append(" (code ").append(pi?.longVersionCode ?: 0).append(", ")
-            .append(if (BuildConfig.DEBUG) "debug" else "release").append(")\n")
+            .append(BuildConfig.BUILD_TYPE).append(")\n")
         sb.append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" (").append(Build.DEVICE).append("), Android ")
             .append(Build.VERSION.RELEASE).append(" / API ").append(Build.VERSION.SDK_INT)
         oneUi()?.let { sb.append(", One UI ").append(it) }
@@ -313,6 +314,14 @@ object SelfTest {
         val now = System.currentTimeMillis()
         val bad = ex.any { x -> Exits.bad(x.reason) && now - x.at < 24 * 3600_000L }
         it.done(if (bad) "WARN" else "INFO", Exits.summary(ex, now), Exits.text(ex, Exits.kept(dir(c))))
+    }
+
+    /** Speed plan S0: the frames since the app started (or the last frame report) and how long the app took to come up. */
+    private fun speed(c: Context) {
+        val it = add("device", "speed")
+        val fs = com.oneuibook.siren.next.ci.FrameStats
+        val st = com.oneuibook.siren.next.ci.Startup
+        it.done("INFO", fs.shortLine() + " · " + st.shortLine(c), fs.summary() + "\n" + st.text(c))
     }
 
     private fun oneUi(): String? = try {

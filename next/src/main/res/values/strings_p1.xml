@@ -63,6 +63,7 @@
     <string name="feedback_remove_yes">Remove</string>
     <string name="feedback_note">What you write and the pictures go to the %1$s repository on GitHub (public), with the app version, the phone model and window size, and the last few plays. Account names, tokens and Bluetooth names are left out.</string>
     <string name="debug_group">Debug</string>
+    <string name="frame_messages">Record main-thread work (slower)</string>
     <string name="frame_report">Frame report</string>
     <string name="show_total">Show full length instead of time left</string>
     <string name="shelf_titles_below">Titles under the artwork</string>

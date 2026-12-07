@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.oneuibook.siren.next.ci.Startup.activityCreated()
         loggedIn = app.auth.loggedIn
         // (the switches the player and pages draw by; again after a settings backup was read in, which re-creates this)
         com.oneuibook.siren.next.settings.Looks.load(getSharedPreferences("siren", MODE_PRIVATE))
@@ -39,7 +40,16 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("siren", MODE_PRIVATE)
         if (app.browse.source == com.oneuibook.siren.next.state.Source.APPLE || com.oneuibook.siren.next.apple.AppleMusic.used(prefs))
             window.decorView.postDelayed({ if (!isDestroyed) com.oneuibook.siren.next.apple.AppleMusic.start(this, prefs) }, 600)
-        com.oneuibook.siren.next.ci.FrameStats.install(this)   // debug builds: Settings > Debug > Frame report
+        com.oneuibook.siren.next.ci.FrameStats.install(this)   // test builds: Settings > Debug > Frame report, the self test
+        // (speed plan S0-3: the first frame drawn, for the start-up time)
+        val vto = window.decorView.viewTreeObserver
+        val first = object : android.view.ViewTreeObserver.OnDrawListener {
+            override fun onDraw() {
+                com.oneuibook.siren.next.ci.Startup.firstFrame()
+                window.decorView.post { runCatching { window.decorView.viewTreeObserver.removeOnDrawListener(this) } }
+            }
+        }
+        vto.addOnDrawListener(first)
     }
 
     /** The music files permission was answered (old code 41): the library is read. */
