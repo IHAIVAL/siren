@@ -1,7 +1,7 @@
 name: next-release
 # Siren Next's GitHub alpha for friends (user 12-06 "이제 배포해도 될거같아", first release 0.0.7).
 # Push a tag next-v<version> (the version must equal next/VERSION) to build the signed release APK of next/, start it on
-# an emulator, and publish it as a GitHub pre-release. The app's updater (next/.../settings/Updater.kt) only offers
+# an emulator, and publish it on GitHub (pre-release for 0.x, full release from 1.0.0). The app's updater (next/.../settings/Updater.kt) only offers
 # next-v… releases. Release builds are package io.github.ihaival.siren, label "Siren" (user card 12-06): they replace the
 # old app on the phone, while debug test builds (io.github.ihaival.siren.next, "Siren Next") install beside them.
 # Signing uses the same secrets and key as the old release.yml (never printed, removed after the build):
@@ -220,7 +220,7 @@ jobs:
         with:
           name: release-apk
           path: dist
-      - name: Publish the GitHub pre-release
+      - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.tag }}
@@ -233,12 +233,15 @@ jobs:
             echo "APK SHA-256: \`$(cut -d' ' -f1 "dist/siren-$VER.apk.sha256")\`  "
             echo "서명 인증서 SHA-256: \`$RELEASE_CERT_SHA256\`"
           } > /tmp/notes.md
-          # the alpha is always a pre-release (friends only); a release made on the web page gets the APK and notes
+          # 0.x and -pre versions are alphas (pre-releases); from 1.0.0 (user 12-07 "1.0.0 배포") full releases, which
+          # GitHub shows as Latest. A release made on the web page gets the APK and notes.
+          case "$VER" in 0.*|*-*) PRE=true; TITLE="Siren $VER (알파)";; *) PRE=false; TITLE="Siren $VER";; esac
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "dist/siren-$VER.apk" "dist/siren-$VER.apk.sha256" --clobber
-            gh release edit "$TAG" --prerelease --title "Siren $VER (알파)" --notes-file /tmp/notes.md
+            gh release edit "$TAG" --prerelease="$PRE" --latest="$([ "$PRE" = true ] && echo false || echo true)" --title "$TITLE" --notes-file /tmp/notes.md
           else
+            FLAG=""; [ "$PRE" = true ] && FLAG="--prerelease"
             gh release create "$TAG" "dist/siren-$VER.apk" "dist/siren-$VER.apk.sha256" \
-              --verify-tag --prerelease --title "Siren $VER (알파)" --notes-file /tmp/notes.md
+              --verify-tag $FLAG --title "$TITLE" --notes-file /tmp/notes.md
           fi
           echo "::notice::published https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
