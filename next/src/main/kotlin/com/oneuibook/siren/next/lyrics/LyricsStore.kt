@@ -64,6 +64,9 @@ class LyricsStore(
         @Volatile var stopped = false
         /** The lookup saw [stopped] and left out what was still to come. */
         @Volatile var cut = false
+        /** When the lookup started and when its first lyrics showed (Q6), −1 not yet. */
+        @Volatile var t0 = -1L
+        @Volatile var firstAt = -1L
         var run: Runnable? = null
     }
 
@@ -181,6 +184,7 @@ class LyricsStore(
     }
 
     private fun look(t: Track, job: Job) {
+        job.t0 = now()
         val pin = pinnedTrack(t)
         val kept = if (pin == null) read(t.id) else null
         // (Q3: what a lookup cut short had found shows at once while the song is looked up again)
@@ -192,6 +196,8 @@ class LyricsStore(
         val got = cached ?: runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value) }.getOrNull()
             .let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }
             .also { if (cached == null) { if (!job.cut) write(t.id, it) else if (it is LyricsFor.Found) write(t.id, it, partial = true) } }
+        // (Q6: how long the song waited for its first lyrics and for the rest, for the self-test)
+        if (cached == null) Times.add(t.title, if (job.firstAt >= 0) job.firstAt - job.t0 else -1, now() - job.t0, (got as? LyricsFor.Found)?.lyrics?.hasTrans == true, job.cut)
         synchronized(asked) { if (t.id !in asked) return }
         put(t.id, got)
         if (got is LyricsFor.Found && !job.cut) runCatching { onFound(t, got.lyrics) }
@@ -209,6 +215,7 @@ class LyricsStore(
         val id = runCatching { TrackId(key) }.getOrNull() ?: return
         synchronized(asked) { if (id !in asked) return }
         known.update { m -> if (m[id] is LyricsFor.Looking) m + (id to LyricsFor.Found(l)) else m }
+        jobs[id]?.let { j -> if (j.firstAt < 0) j.firstAt = now() }
     }
 
     /** L4: a marked song whose ISRC is known now is looked up again and kept on disk; what shows stays until it starts again. */
@@ -254,6 +261,27 @@ class LyricsStore(
                 if (!v.lyrics.source.contains(AppleTtml.NAME) && !runCatching { isrcKnown(id.value) }.getOrDefault(true)) o.put("ni", true)
             }
             file(id).writeText(o.toString())
+        }
+    }
+
+    /** The last [KEEP] lookups' times (Q6, "가사 매칭속도도 좀"): the self-test's "lyrics:" line. */
+    object Times {
+        const val KEEP = 10
+        private class One(val title: String, val firstMs: Long, val doneMs: Long, val trans: Boolean, val cut: Boolean)
+        private val last = ArrayDeque<One>()
+
+        fun add(title: String, firstMs: Long, doneMs: Long, trans: Boolean, cut: Boolean) = synchronized(last) {
+            last.addLast(One(title, firstMs, doneMs, trans, cut))
+            while (last.size > KEEP) last.removeFirst()
+        }
+
+        /** "花占い: first 0.4 s, all 3.1 s (translation)" per lookup, newest last; "" when none in this run. */
+        fun text(): String = synchronized(last) {
+            last.joinToString("\n") { o ->
+                fun sec(ms: Long) = if (ms < 0) "-" else String.format(java.util.Locale.ROOT, "%.1f s", ms / 1000f)
+                o.title.take(30) + ": first " + sec(if (o.firstMs >= 0) o.firstMs else o.doneMs) + ", all " + sec(o.doneMs) +
+                    (if (o.trans) " (translation)" else "") + (if (o.cut) " (skipped past)" else "")
+            }
         }
     }
 

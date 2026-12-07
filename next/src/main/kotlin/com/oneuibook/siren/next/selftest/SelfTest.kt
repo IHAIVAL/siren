@@ -720,6 +720,8 @@ object SelfTest {
                 com.oneuibook.siren.next.lyrics.VideoOcr.diag(now.id.value)?.let { d -> sb.append("\nlyric video reading: ").append(d) }
                 // (0.0.17 T6, T9: Apple Music's TTML for this song: ISRC, host, answer, lines, word sync, time, its languages)
                 com.oneuibook.siren.next.lyrics.AppleTtml.diag(now.id.value)?.let { d -> sb.append("\napple ttml: ").append(d) }
+                // (2.0.0 b68 Q6: the last lookups' times, first lyrics shown and all done)
+                com.oneuibook.siren.next.lyrics.LyricsStore.Times.text().takeIf { t -> t.isNotEmpty() }?.let { t -> sb.append("\nlyrics lookup times:\n").append(t) }
                 val needs = LyricsText.needsKorean(r) && tr == 0
                 it.done(if (needs) "WARN" else "PASS", r.source + ": " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + tr + " translated" +
                     (if (needs) " (foreign lyrics without Korean lines)" else ""), sb.toString())

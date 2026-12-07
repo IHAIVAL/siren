@@ -256,4 +256,22 @@ class LyricsLookupTest {
         assertEquals("body of " + urls[2], got[2].second)
         assertTrue("three pages in about one page's time: $took ms", took < 800)
     }
+
+    @Test fun q6TheSourceSheetAndTheSelfTestHaveTheTimes() {
+        val pick = SyncPick(listOf(Slow("a", 120, synced("A")), Slow("b", 0, null)), Executors.newFixedThreadPool(2), waitMs = 2000, graceMs = 300)
+        pick.find(LyricsQuery("Vaundy", "花占い", "", 207_000, key = "spotify:q6"), false, null, "spotify:q6")
+        val steps = LyricsTrail.of("spotify:q6")!!
+        assertTrue(steps.toString(), steps.first { it.source == "a" }.ms >= 100)
+        assertTrue(steps.toString(), steps.first { it.source == "b" }.ms >= 0)
+        // (a lookup's first lyrics and its end)
+        val dir = Files.createTempDirectory("lyr_q6").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        lateinit var store: LyricsStore
+        store = LyricsStore(dir, io, { _, key -> store.early(key, lyr("A")); Thread.sleep(50); lyr("A").copy(lines = listOf(Line(1000, 3000, "line", trans = "줄"))) })
+        store.follow(state())
+        drain(io)
+        val line = LyricsStore.Times.text().lines().last()
+        assertTrue(line, line.startsWith(t.title + ": first ") && line.endsWith("(translation)"))
+        io.shutdown(); dir.deleteRecursively()
+    }
 }

@@ -58,7 +58,7 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
             val got = ask(s, q, base, wantKo, key) ?: continue
             val sh = share(got)
             if (sh >= ENOUGH) { r = got; LyricsTrail.add(key, used(s, got, base)); best = null; break }
-            LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.OTHER, LyricsTrail.site(got.page.takeIf { it != base?.page })))
+            LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.OTHER, LyricsTrail.site(got.page.takeIf { it != base?.page }), lastMs.get() ?: -1L))
             if (sh > bestShare) { best = got; bestShare = sh; bestId = s.id }
         }
         // none covered enough: the one that covered the most (over what the lyrics had of their own)
@@ -68,14 +68,20 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
     }
 
     private fun used(s: FillSource, got: Lyrics, base: Lyrics?) =
-        LyricsTrail.Step(s.id, LyricsTrail.What.USED, LyricsTrail.site(got.page.takeIf { it != base?.page }))
+        LyricsTrail.Step(s.id, LyricsTrail.What.USED, LyricsTrail.site(got.page.takeIf { it != base?.page }), lastMs.get() ?: -1L)
+
+    /** How long this thread's last [ask] took (Q6: the source sheet's times; two lookups run at once, Q3). */
+    private val lastMs = ThreadLocal<Long>()
 
     /** One source's turn: its lyrics, or null (remembered as a miss, or skipped as one). */
     private fun ask(s: FillSource, q: LyricsQuery, r: Lyrics?, wantKo: Boolean, key: String): Lyrics? {
         val what = s.id + if (r == null) ":plain" else ":ko"
         if (misses?.isMiss(key, what) == true) { LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.SKIPPED)); return null }
+        val t0 = System.currentTimeMillis()
         val got = runCatching { s.fill(q, r, wantKo) }.getOrNull()
-        if (got == null) { misses?.miss(key, what); LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.NONE)); return null }
+        val ms = System.currentTimeMillis() - t0
+        lastMs.set(ms)
+        if (got == null) { misses?.miss(key, what); LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.NONE, ms = ms)); return null }
         return got
     }
 

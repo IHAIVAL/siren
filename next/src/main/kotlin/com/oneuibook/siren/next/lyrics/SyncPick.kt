@@ -93,10 +93,10 @@ class SyncPick(
         futures.forEach { if (!it.isDone) it.cancel(true) }
         val cands = (0 until n).mapNotNull { i ->
             val r = got[i]
-            // (0.0.7 feedback 12: what each provider answered, for the source sheet's details)
+            // (0.0.7 feedback 12: what each provider answered, for the source sheet's details; Q6: how long it took)
             if (r == null || r.lines.isEmpty()) {
                 val what = if (done[i]) LyricsTrail.What.NONE else if (cut) LyricsTrail.What.CUT else LyricsTrail.What.TIMEOUT
-                LyricsTrail.add(key, LyricsTrail.Step(providers[i].id, what))
+                LyricsTrail.add(key, LyricsTrail.Step(providers[i].id, what, ms = ms[i]))
                 return@mapNotNull null
             }
             val l = if (wantKorean && providers[i].id == "lrclib") LyricsText.mergeDualKorean(r) else r
@@ -107,7 +107,7 @@ class SyncPick(
             ?: return null
         cands.forEach { c ->
             LyricsTrail.add(key, LyricsTrail.Step(providers[c.order].id, if (c.lyrics === best) LyricsTrail.What.USED else LyricsTrail.What.OTHER,
-                LyricsTrail.syncKind(c.lyrics)))
+                LyricsTrail.syncKind(c.lyrics), ms[c.order]))
         }
         return LyricsText.fitEnds(best, q.durationMs)
     }

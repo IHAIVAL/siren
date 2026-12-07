@@ -118,5 +118,7 @@ private fun stepText(st: com.oneuibook.siren.next.lyrics.LyricsTrail.Step): Stri
         "word" -> stringResource(R.string.lyrics_trail_word); "line" -> stringResource(R.string.lyrics_trail_line); "plain" -> stringResource(R.string.lyrics_trail_plain)
         else -> st.detail
     }
-    return com.oneuibook.siren.next.settings.providerName(st.source) + ": " + what + (detail?.let { " · $it" } ?: "")
+    // (2.0.0 b68 Q6: how long each source took)
+    val took = if (st.ms >= 0) stringResource(R.string.lyrics_trail_secs, String.format(java.util.Locale.ROOT, "%.1f", st.ms / 1000f)) else null
+    return com.oneuibook.siren.next.settings.providerName(st.source) + ": " + what + (detail?.let { " · $it" } ?: "") + (took?.let { " · $it" } ?: "")
 }

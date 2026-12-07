@@ -5,4 +5,6 @@
     <string name="lyrics_info_apple_trans_none">Apple translation: none</string>
     <!-- 2.0.0 b68 Q2: a lyrics source not waited for -->
     <string name="lyrics_trail_cut">not waited for (settled by another source)</string>
+    <!-- 2.0.0 b68 Q6: how long a lyrics source took -->
+    <string name="lyrics_trail_secs">%1$s s</string>
 </resources>
