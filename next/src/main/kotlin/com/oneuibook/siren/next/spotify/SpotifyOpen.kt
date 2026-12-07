@@ -98,6 +98,9 @@ object SpotifyOpen : WebCatalog {
         if (ci) off = true
     }
 
+    /** The web player's sign-in is asked for (browse/WebGate): switched on, a real app (not the emulator checks). */
+    @JvmStatic fun required(): Boolean = enabled() && !off && appContext != null
+
     @JvmStatic fun enabled(): Boolean {
         val p = prefs ?: return false
         return p.getBoolean(PREF, true)
@@ -196,8 +199,13 @@ object SpotifyOpen : WebCatalog {
         onScreen = on
         if (!on) return
         lastUse = System.currentTimeMillis()
-        if (!off && appContext != null) warm()
+        // (speed plan S2-1: not in the app's first frames, which home draws from kept answers; a question that needs the
+        // page before then starts it at once ([get], [askSoon]))
+        if (!off && appContext != null) MAIN.postDelayed({ if (onScreen) warm() }, WARM_AFTER_MS)
     }
+
+    /** After coming on screen, the page is started this much later (speed plan S2-1). */
+    private const val WARM_AFTER_MS = 2_500L
 
     /** Starts the page in the background (for a later question), unless it is up, starting or failed lately. */
     private fun warm() {

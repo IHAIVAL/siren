@@ -205,6 +205,29 @@ class PregenTest {
         assertEquals(listOf("n"), env.looked)
     }
 
+    /** Speed plan S2-3: while the app is on screen the songs are made one at a time; off screen, several at once. */
+    @Test fun onScreenOneSongAtATime() {
+        fun most(screen: Boolean): Int {
+            val now = java.util.concurrent.atomic.AtomicInteger(0)
+            val top = java.util.concurrent.atomic.AtomicInteger(0)
+            val env = object : Fake(tmp(), (1..24).map { "x$it" }) {
+                override fun onScreen() = screen
+                override fun lyrics(t: Track): LyricsFor? {
+                    val n = now.incrementAndGet()
+                    top.accumulateAndGet(n) { a, b -> maxOf(a, b) }
+                    Thread.sleep(15)
+                    now.decrementAndGet()
+                    return super.lyrics(t)
+                }
+            }
+            assertTrue(Pregen.run(env, byHand = false))
+            assertEquals(24, Pregen.ready)
+            return top.get()
+        }
+        assertEquals(1, most(screen = true))
+        assertTrue("off screen, more than one worker", most(screen = false) > 1)
+    }
+
     @Test fun aRunStopsWithoutSignInOrNetwork() {
         val env = Fake(tmp(), listOf("a"))
         env.logged = false

@@ -85,6 +85,8 @@ class SirenApp : Application() {
         internal set // tests put in a store with made-up lyrics
 
     val main = Handler(Looper.getMainLooper())
+    /** An activity of the app is on screen (MainActivity onStart / onStop; speed plan S2: work made ahead slows down). */
+    @Volatile var onScreen = false
     /** Song tempos (old TrackBpm): the quality line's BPM; [com.oneuibook.siren.next.playback.TrackBpm.forVersion] for borrowed lyrics. */
     lateinit var tempo: com.oneuibook.siren.next.playback.TrackBpm
         private set

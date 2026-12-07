@@ -214,6 +214,8 @@ object Pregen {
         fun now(): Long = System.currentTimeMillis()
         /** How long Spotify still asks the app to wait (429), 0 none. */
         fun waitMs(): Long = 0L
+        /** The app is on screen (speed plan S2-3: then one song at a time, so the screen keeps the phone's time). */
+        fun onScreen(): Boolean = false
     }
 
     /** The liked list kept between runs (0.0.12 feedback B/D: the list is not read whole every six hours). */
@@ -325,6 +327,8 @@ object Pregen {
         val stop = AtomicBoolean(false)
         val asked = HashSet<String>()
         val slots = Semaphore(MIRROR_SLOTS)
+        // (speed plan S2-3: while the app is on screen the songs go through this one at a time; off screen, all workers)
+        val front = Semaphore(1)
         var lastCount = 0L
         val pool = Executors.newFixedThreadPool(WORKERS) { r ->
             Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "siren-pregen-w").apply { isDaemon = true }
@@ -333,56 +337,60 @@ object Pregen {
             val jobs = songs.map { t ->
                 pool.submit {
                     if (cancel || stop.get()) return@submit
-                    if (!env.network(byHand)) { stopped = STOP_NETWORK; stop.set(true); return@submit }
-                    val name = t.title + if (t.artist.isEmpty()) "" else " · " + t.artist
-                    current = name
-                    val id = t.id.value
-                    var d = 0
-                    val s = synchronized(lock) { st.getOrPut(id) { Song() } }
-                    if (s.name != t.title || s.artist != t.artist) { s.name = t.title; s.artist = t.artist; s.durationMs = t.durationMs; d++ }
-                    // lyrics: once, and again a week later when none were found
-                    val now = env.now()
-                    if (s.lyricsAt == 0L || (!s.found && now - s.lyricsAt > NONE_RETRY_MS)) {
-                        val got = env.lyrics(t)
-                        // (nothing found while the network went: not a "none", asked again on the next run)
-                        if (got != null && (got is LyricsFor.Found || env.network(byHand))) {
-                            s.lyricsAt = now; s.found = got is LyricsFor.Found
-                            s.video = videoOn && env.videoPending(id)
-                            s.gap = gapOf((got as? LyricsFor.Found)?.lyrics, wantKo)
-                            d++
+                    val one = env.onScreen()
+                    if (one) front.acquireUninterruptibly()
+                    try {
+                        if (!env.network(byHand)) { stopped = STOP_NETWORK; stop.set(true); return@submit }
+                        val name = t.title + if (t.artist.isEmpty()) "" else " · " + t.artist
+                        current = name
+                        val id = t.id.value
+                        var d = 0
+                        val s = synchronized(lock) { st.getOrPut(id) { Song() } }
+                        if (s.name != t.title || s.artist != t.artist) { s.name = t.title; s.artist = t.artist; s.durationMs = t.durationMs; d++ }
+                        // lyrics: once, and again a week later when none were found
+                        val now = env.now()
+                        if (s.lyricsAt == 0L || (!s.found && now - s.lyricsAt > NONE_RETRY_MS)) {
+                            val got = env.lyrics(t)
+                            // (nothing found while the network went: not a "none", asked again on the next run)
+                            if (got != null && (got is LyricsFor.Found || env.network(byHand))) {
+                                s.lyricsAt = now; s.found = got is LyricsFor.Found
+                                s.video = videoOn && env.videoPending(id)
+                                s.gap = gapOf((got as? LyricsFor.Found)?.lyrics, wantKo)
+                                d++
+                            }
+                        } else {
+                            if (s.video) {
+                                // the lyric video still to read (asked again once a run, e.g. when the app was not open to watch it)
+                                if (!videoOn || env.videoSettled(id)) { s.video = false; d++ }
+                                else if (!env.videoPending(id) && synchronized(asked) { asked.add(id) }) env.videoRequest(t)
+                            }
+                            if (s.lyricsAt > 0 && s.gap != 0) {
+                                val g = if (!s.found) GAP_LYRICS or GAP_SYNC else env.kept(id)?.let { gapOf(it, wantKo) } ?: s.gap
+                                if (g != s.gap) { s.gap = g; d++ }
+                            }
                         }
-                    } else {
-                        if (s.video) {
-                            // the lyric video still to read (asked again once a run, e.g. when the app was not open to watch it)
-                            if (!videoOn || env.videoSettled(id)) { s.video = false; d++ }
-                            else if (!env.videoPending(id) && synchronized(asked) { asked.add(id) }) env.videoRequest(t)
+                        // the mirror sheet, from the cover the player will show (a new cover: made again)
+                        val url = t.artUrl
+                        if (url != null && !cancel && (!s.mirror || s.art != url) && env.mirrorBytes() < MIRROR_BUDGET) {
+                            slots.acquireUninterruptibly()
+                            val ok = try { runCatching { env.mirror(url) }.getOrDefault(false) } finally { slots.release() }
+                            if (ok) { if (s.mirror && s.art != url) env.dropMirror(s.art); s.mirror = true; s.art = url; d++ }
                         }
-                        if (s.lyricsAt > 0 && s.gap != 0) {
-                            val g = if (!s.found) GAP_LYRICS or GAP_SYNC else env.kept(id)?.let { gapOf(it, wantKo) } ?: s.gap
-                            if (g != s.gap) { s.gap = g; d++ }
+                        // the Canvas clip (O2): newest liked first, half a second between songs that were asked, none at the cap
+                        if (canvasOn && !cancel && t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY && !env.canvasKnown(t.id.local) && !env.canvasFull()) {
+                            runCatching { env.canvas(t.id.local) }
+                            env.sleep(CANVAS_GAP_MS)
                         }
-                    }
-                    // the mirror sheet, from the cover the player will show (a new cover: made again)
-                    val url = t.artUrl
-                    if (url != null && !cancel && (!s.mirror || s.art != url) && env.mirrorBytes() < MIRROR_BUDGET) {
-                        slots.acquireUninterruptibly()
-                        val ok = try { runCatching { env.mirror(url) }.getOrDefault(false) } finally { slots.release() }
-                        if (ok) { if (s.mirror && s.art != url) env.dropMirror(s.art); s.mirror = true; s.art = url; d++ }
-                    }
-                    // the Canvas clip (O2): newest liked first, half a second between songs that were asked, none at the cap
-                    if (canvasOn && !cancel && t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY && !env.canvasKnown(t.id.local) && !env.canvasFull()) {
-                        runCatching { env.canvas(t.id.local) }
-                        env.sleep(CANVAS_GAP_MS)
-                    }
-                    synchronized(lock) {
-                        dirty += d
-                        if (dirty >= 5) { writeState(env.dir, st); dirty = 0 }
-                        position = done.incrementAndGet()
-                        // (the tally walks every song: at most a few times a second, not after each one)
-                        val tn = System.nanoTime() / 1_000_000
-                        if (tn - lastCount > 400L || position == songs.size) { lastCount = tn; count() }
-                        env.progress(position, songs.size, ready, name)
-                    }
+                        synchronized(lock) {
+                            dirty += d
+                            if (dirty >= 5) { writeState(env.dir, st); dirty = 0 }
+                            position = done.incrementAndGet()
+                            // (the tally walks every song: at most a few times a second, not after each one)
+                            val tn = System.nanoTime() / 1_000_000
+                            if (tn - lastCount > 400L || position == songs.size) { lastCount = tn; count() }
+                            env.progress(position, songs.size, ready, name)
+                        }
+                    } finally { if (one) front.release() }
                 }
             }
             for (j in jobs) runCatching { j.get() }
@@ -457,7 +465,9 @@ object Pregen {
                 // (ARTIST_PAGE_PLAN K6) then my artists' pages, in the same job
                 if (!cancel && stopped != STOP_LOGIN && stopped != STOP_NETWORK && com.oneuibook.siren.next.keep.ArtistAhead.enabled(app))
                     com.oneuibook.siren.next.keep.ArtistAhead.run(com.oneuibook.siren.next.keep.ArtistKeep.of(app), app.browse.spotify, java.io.File(dir(app), LIST_FILE),
-                        com.oneuibook.siren.next.settings.Looks.appleArtist, { cancel })
+                        com.oneuibook.siren.next.settings.Looks.appleArtist, { cancel },
+                        // (speed plan S2-3: an artist every three seconds while the app is on screen)
+                        { ms -> Thread.sleep(if (app.onScreen) ms * 3 else ms) })
             } catch (_: Throwable) { complete = false }
             finally {
                 // (a clear asked while this run was going: done now, after its last write of the state)
@@ -514,6 +524,7 @@ object Pregen {
             return runCatching { s.webOnly(path) }.getOrNull() ?: runCatching { s.get(path) }.getOrNull()
         }
         override fun waitMs() = app.browse.spotify.browseWaitMs()
+        override fun onScreen() = app.onScreen
         override fun lyrics(t: Track) = app.lyrics.ahead(t)
         override fun kept(id: String) = app.lyrics.kept(TrackId(id))
         override fun wantKo() = korean && app.browse.lyrics.koTrans()

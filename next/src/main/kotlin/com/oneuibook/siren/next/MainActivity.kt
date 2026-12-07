@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        app.onScreen = true
         // the lyrics' Google search needs a window for its hidden page
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(this)
         if (loggedIn) started()
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        app.onScreen = false
         app.main.removeCallbacks(poll)
         app.browse.spotify.web?.foreground(false)
         if (!com.oneuibook.siren.next.ci.Ci.on) app.sync.onAppEvent()
