@@ -154,6 +154,17 @@ private fun Main(m: BrowseModel) {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, com.oneuibook.siren.next.ci.FrameStats.report(true))
                 runCatching { ctx.startActivity(Intent.createChooser(send, name)) }
             })
+            // (2.0.0 b68 item 13 K2: one suspect of the lyrics page's slow frames off at a time, for a measurement on the
+            // device; its frames get their own line in the record, the self test and the report)
+            var probe by remember { mutableIntStateOf(com.mocharealm.accompanist.lyrics.ui.LyricsHooks.probe) }
+            GroupRow(stringResource(R.string.lyrics_probe), BIcon.WAVE, when (probe) {
+                1 -> stringResource(R.string.lyrics_probe_fade)
+                2 -> stringResource(R.string.lyrics_probe_caption)
+                else -> stringResource(R.string.lyrics_probe_none)
+            }, {
+                probe = (probe + 1) % 3
+                com.mocharealm.accompanist.lyrics.ui.LyricsHooks.probe = probe
+            })
             // (speed plan S1: the release-style test build logs the main thread's messages only when asked)
             if (!BuildConfig.DEBUG) {
                 var log by remember { mutableStateOf(com.oneuibook.siren.next.ci.FrameStats.messages) }

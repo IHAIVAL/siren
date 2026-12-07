@@ -223,6 +223,11 @@ fun LyricsPage(
     style: LyricsStyle = LyricsStyle.DEFAULT,
     header: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
+    /**
+     * (2.0.0 b68 item 13 K3) Where the lines end, from the view's top, over the floating controls; they fade out over
+     * [Layout.LYRICS_FOOT_FADE] above it inside the library's own layer (the page drew a second whole-view layer for it).
+     */
+    footEdge: (() -> Dp)? = null,
 ) {
     val (main, sub) = remember(style) { styles(style) }
     if (lines.none { !it.credit && it.startMs >= 0 }) {
@@ -261,6 +266,11 @@ fun LyricsPage(
         scrollChain = LyricsStyle.CHAIN,
         header = header,
         footer = footer,
+        // (with a foot the lines were drawn into the app's own layer first, so the library's Plus fell on nothing and
+        // they showed as SrcOver; the same look in the one layer)
+        blendMode = if (footEdge != null) androidx.compose.ui.graphics.BlendMode.SrcOver else androidx.compose.ui.graphics.BlendMode.Plus,
+        footEdge = footEdge,
+        footFade = com.oneuibook.siren.next.layout.Layout.LYRICS_FOOT_FADE.dp,
     )
 }
 

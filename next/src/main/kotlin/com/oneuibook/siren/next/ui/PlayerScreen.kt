@@ -800,6 +800,12 @@ fun PlayerScreen(
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
                 val inK = LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)
+                // (b68 item 13 K1/K4: the frames while the lyrics fill their page, on their own line of the frame record)
+                val framePage = if (inK < 0.99f || lay.lyrics.h <= 1f) null else if (lay.lyricsFoot != null) "lyrics page" else "lyrics beside"
+                androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ci.FrameStats.page(framePage) }
+                androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.oneuibook.siren.next.ci.FrameStats.page(null) } }
+                // (one lambda for the page's life, read at draw time: the foot moves with the controls every frame)
+                val lyricsFootEdge = remember { { val l = layNow; val v = l.lyricsView ?: l.lyrics; (minOf(l.lyrics.b, l.lyricsFoot ?: l.lyrics.b) - v.t).dp } }
                 if (inK > 0.004f && lay.lyrics.h > 1f) {
                     // (feedback 2: laid out in the steady view, the part shown clipped out of it)
                     val view = lay.lyricsView ?: lay.lyrics
@@ -807,26 +813,14 @@ fun PlayerScreen(
                     LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(view).ciMark("lyrics").testTag(TAG_PAGE).graphicsLayer {
                         alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
                     }.drawWithContent {
-                        val foot = lay.lyricsFoot
-                        if (foot == null) {
-                            if (lay.lyricsView == null) drawContent()
-                            else clipRect(0f, (clip.t - view.t).dp.toPx(), size.width, (clip.b - view.t).dp.toPx()) { this@drawWithContent.drawContent() }
-                        } else {
-                            // (plan C4: the lines down to the foot, fading out over the last 24dp, so nothing of them shows
-                            // through the floating small plateau)
-                            val top = if (lay.lyricsView == null) 0f else (clip.t - view.t).dp.toPx()
-                            val end = (minOf(clip.b, foot) - view.t).dp.toPx().coerceAtMost(size.height)
-                            val fade = Layout.LYRICS_FOOT_FADE.dp.toPx()
-                            if (end > top) drawIntoCanvas { c ->
-                                c.saveLayer(androidx.compose.ui.geometry.Rect(0f, top, size.width, end), androidx.compose.ui.graphics.Paint())
-                                clipRect(0f, top, size.width, end) { this@drawWithContent.drawContent() }
-                                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = end - fade, endY = end),
-                                    topLeft = androidx.compose.ui.geometry.Offset(0f, end - fade), size = androidx.compose.ui.geometry.Size(size.width, fade),
-                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                                c.restore()
-                            }
-                        }
-                    }, anchor = lay.lyricsAnchor.dp, style = style, header = header, footer = footer)
+                        val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("lyrics.page")
+                        if (lay.lyricsView == null) drawContent()
+                        else clipRect(0f, (clip.t - view.t).dp.toPx(), size.width, (clip.b - view.t).dp.toPx()) { this@drawWithContent.drawContent() }
+                        com.oneuibook.siren.next.ci.FrameStats.end("lyrics.page", t0)
+                    }, anchor = lay.lyricsAnchor.dp, style = style, header = header, footer = footer,
+                        // (plan C4: the lines down to the foot, fading out over the last 24dp, so nothing of them shows
+                        // through the floating plateau; b68 K3: inside the library's one layer, no second layer of ours)
+                        footEdge = if (lay.lyricsFoot != null) lyricsFootEdge else null)
                 }
                 // (old placePaneViews: the lyrics in the second pane, their buttons at its top (old chipBand, 8 + 30 + 2dp),
                 // the lines 26dp in, the sung line 30 % down the pane)

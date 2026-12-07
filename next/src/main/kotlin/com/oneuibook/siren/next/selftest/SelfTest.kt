@@ -146,6 +146,7 @@ object SelfTest {
         device(a, app)
         exits(a)
         speed(a)
+        lyricsFrames()
         phase = "player"; notifyUi()
         player(a, app)
         art(app, now)
@@ -327,6 +328,26 @@ object SelfTest {
         val st = com.oneuibook.siren.next.ci.Startup
         it.done("INFO", fs.shortLine() + " · " + st.shortLine(c), fs.summary() + "\n" + st.text(c))
     }
+
+    /**
+     * 2.0.0 b68 item 13 K4 (user "가사창 왤케 버벅대지"): the lyrics page's frames since the app started (or the last frame
+     * report), each probe switched on in Settings > Debug on its own line; WARN over 5 % late frames on the page as it is.
+     */
+    private fun lyricsFrames() {
+        val it = add("device", "lyrics page frames")
+        val fs = com.oneuibook.siren.next.ci.FrameStats
+        val lines = fs.pageLines().trim()
+        val page = lines.lineSequence().firstOrNull { l -> l.startsWith("lyrics page:") }
+        val late = page?.substringAfterLast("late ")?.substringBefore(" %")?.toDoubleOrNull()
+        when {
+            !fs.enabled -> it.done("INFO", "not recorded (release build)")
+            page == null -> it.done("INFO", "lyrics page not shown since the last report: open it for a minute, then run again", lines.ifEmpty { null })
+            else -> it.done(if (late != null && late > LYRICS_LATE_MAX) "WARN" else "INFO", page, lines)
+        }
+    }
+
+    /** K4: at most this share of the lyrics page's frames late, in %. */
+    private const val LYRICS_LATE_MAX = 5.0
 
     private fun oneUi(): String? = try {
         val v = Build.VERSION::class.java.getField("SEM_PLATFORM_INT").getInt(null) - 90000
