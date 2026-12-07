@@ -248,6 +248,9 @@ fun LyricsPage(
         useBlurEffect = false,
         // (old 12-03 21:48, "아래 가사 너무 안보인다": a short fade at the foot only)
         bottomFade = LyricsFade.Fixed(48.dp),
+        // (b67, user "가사 위쪽 블러 시작점 더 위로": the library's top fade ran from the page's top down to 16dp over
+        // the sung line, so the lines just over it were already faint; now only a band under the header fades)
+        topFade = LyricsFade.Fixed(TOP_FADE.dp),
         showTranslation = false,
         showPhonetic = true,
         anchor = LyricsAnchor.Fixed(anchor.coerceAtLeast(0.dp)),
@@ -444,6 +447,9 @@ internal fun previewShadow(density: Float): androidx.compose.ui.graphics.RenderE
 internal const val SHADOW_BLUR = 4f
 internal const val SHADOW_DROP = 1.5f
 internal const val SHADOW_ALPHA = 0.85f
+
+/** The lyrics page's fade under the header, dp (b67). */
+internal const val TOP_FADE = 56f
 
 /** How often a standing lyrics clock looks again (paused). */
 private const val CLOCK_REST_MS = 100L
