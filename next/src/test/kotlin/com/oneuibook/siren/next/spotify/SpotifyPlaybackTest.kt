@@ -165,6 +165,30 @@ class SpotifyPlaybackTest {
         assertEquals("T2", store.value.track!!.id.local)
     }
 
+    /**
+     * API_MIN_PLAN C11: ⏭ on another device is checked once (was twice, 1.2 and 3 s); again once only when that answer
+     * still names the song left.
+     */
+    @Test fun aRemoteSkipIsCheckedOnce() {
+        pb.applyApi(org.json.JSONObject(player("T1", "TV", "TV")), clock)
+        routes["GET /me/player"] = { HttpResponse(200, player("T2", "TV", "TV")) }
+        pb.next()
+        runTimers(clock + 5000)
+        assertEquals(1, sent.count { it.startsWith("GET /me/player") })
+        assertEquals("T2", store.value.track!!.id.local)
+        sent.clear()
+        routes["GET /me/player"] = { HttpResponse(200, player("T2", "TV", "TV")) }
+        clock += 10_000
+        var n = 0
+        routes["GET /me/player"] = { if (n++ == 0) HttpResponse(200, player("T2", "TV", "TV")) else HttpResponse(200, player("T3", "TV", "TV")) }
+        pb.next()
+        runTimers(clock + 1500)
+        runTimers(clock + 1500)
+        runTimers(clock + 5000)
+        assertEquals("the song left named: once more, then no more", 2, sent.count { it.startsWith("GET /me/player") })
+        assertEquals("T3", store.value.track!!.id.local)
+    }
+
     @Test fun repeatIsPutBackAtMostTwicePerSong() {
         prefs.edit().putString("repeat", "track").apply()
         for (i in 0 until 4) pb.applyApi(org.json.JSONObject(player("T1", "TV", "TV", repeat = "off")), clock + i)

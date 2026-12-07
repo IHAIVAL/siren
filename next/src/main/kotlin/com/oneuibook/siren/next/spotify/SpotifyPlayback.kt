@@ -62,6 +62,8 @@ class SpotifyPlayback(
     companion object {
         const val REFRESH_MIN_MS = 4000L
         const val SKIP_GUARD_MS = 4000L
+        /** C11: after ⏭/⏮ on another device, `/me/player` once this much later. */
+        const val SKIP_CHECK_MS = 1500L
         const val READY_WAIT_MS = 8000L
         /** A play sent to the in-app device that has not started sounding by then is reported. */
         const val SOUND_WAIT_MS = 6000L
@@ -121,6 +123,8 @@ class SpotifyPlayback(
     @Volatile private var lastRefresh = Long.MIN_VALUE / 2
     @Volatile private var lastCommand = Long.MIN_VALUE / 2
     private var skipFrom: String? = null
+    /** C11: checks left after a skip on another device whose answer still names the song left. */
+    @Volatile private var skipRecheck = 0
     private var skipUntil = 0L
     private var repeatFixTrack: String? = null
     private var repeatFixes = 0
@@ -245,7 +249,10 @@ class SpotifyPlayback(
         }
         val id = snap.track?.id?.local
         if (id != null && skipFrom != null) {
-            if (id == skipFrom && clock() < skipUntil) return
+            if (id == skipFrom && clock() < skipUntil) {
+                if (skipRecheck > 0) { skipRecheck--; later(SKIP_CHECK_MS) { refresh(force = true) } }
+                return
+            }
             skipFrom = null
         }
         merge(snap, smooth = true)
@@ -502,8 +509,9 @@ class SpotifyPlayback(
         skipFrom = st.track?.id?.local
         skipUntil = clock() + SKIP_GUARD_MS
         command("POST", if (dir > 0) "/me/player/next" else "/me/player/previous")
-        later(1200) { refresh(force = true) }
-        later(3000) { refresh(force = true) }
+        // (API_MIN_PLAN C11: one check, was two at 1.2 and 3 s; a second only when it still named the song left)
+        skipRecheck = 1
+        later(SKIP_CHECK_MS) { refresh(force = true) }
     }
 
     fun seek(ms: Long) {
