@@ -93,6 +93,43 @@ class BrowseDataTest {
     }
 
     /**
+     * 0.0.14 b63 ("spotify 계정에 있는 좋아요랑 플리 가져오기는 해야할거아니야", "Your Top Songs 2026" empty): my own lists
+     * came from the web player first and its empty answers were kept for hours. Now the developer API first; the web
+     * player only when it asks to wait, and an empty web list is no answer (nothing kept, the error stands).
+     */
+    @Test fun myListsAskTheApiFirstAndAnEmptyWebListIsNoAnswer() {
+        val f = Fixtures("cache9")
+        val asked = ArrayList<String>()
+        val hollow = JSONObject().put("items", JSONArray()).put("total", 120)
+        f.spotify.web = object : com.oneuibook.siren.next.spotify.WebCatalog {
+            override fun handles(path: String) = true
+            override fun usable() = true
+            override fun ask(path: String, quick: Boolean): JSONObject? { asked += path; return hollow }
+            override fun radio(seedUri: String): String? = null
+        }
+        f.ok("/me/tracks?limit=50", Fixtures.page(JSONObject().put("track", Fixtures.track("t1", "S", "A"))))
+        assertEquals("the developer API's answer", 1, f.spotify.page("/me/tracks?limit=50").length())
+        assertTrue("the web player not asked first: $asked", asked.isEmpty())
+        // the API asks to wait: the web player's empty list is not taken, nothing kept
+        f.answers["/me/playlists?limit=50"] = { HttpResponse(429, "{}", mapOf("Retry-After" to "60")) }
+        assertTrue(runCatching { f.spotify.get("/me/playlists?limit=50") }.isFailure)
+        assertEquals(1, asked.size)
+        assertEquals(null, f.spotify.saved("/me/playlists?limit=50"))
+        assertEquals(1, f.spotify.webEmpty.get())
+        // a catalog answer still comes from the web player first
+        val album = JSONObject(Fixtures.album("x", "X", "Y").toString())
+        f.spotify.web = object : com.oneuibook.siren.next.spotify.WebCatalog {
+            override fun handles(path: String) = true
+            override fun usable() = true
+            override fun ask(path: String, quick: Boolean): JSONObject? { asked += path; return album }
+            override fun radio(seedUri: String): String? = null
+        }
+        val sent = f.sent.size
+        f.spotify.get("/albums/x")
+        assertEquals("the catalog from the web player", sent, f.sent.size)
+    }
+
+    /**
      * Fable 0.0.13 b62 analysis, fix 2 (the recording: every pull turned rows 1–8 into grey cards until they loaded
      * again): a page's first draw after a pull uses the answers it had, the fresh ones replace them; and a second pull
      * while the first one's lists still load asks nothing again.

@@ -71,13 +71,16 @@ object DetailLoad {
     fun playlist(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> {
         val o = runCatching { s.get("/playlists/${it.id}") }.getOrNull()
         val a = (o?.optJSONObject("items") ?: o?.optJSONObject("tracks"))?.optJSONArray("items")
-        if (a != null) return Items.of(a)
+        // (0.0.14 b63, "Your Top Songs 2026" "아직 아무것도 없어요": an empty first page of a playlist that says it has
+        // songs, or of one that is not mine, is read again below, not shown as an empty playlist)
+        val total = (o?.optJSONObject("items") ?: o?.optJSONObject("tracks"))?.optInt("total", -1) ?: -1
+        if (a != null && (a.length() > 0 || (total == 0 && readable(s, o!!)))) return Items.of(a)
         // (API diet A11, Feb 2026 development mode: a playlist's songs are read only for playlists I made or edit with
         // others; someone else's is not asked of the developer API at all (old Spotify's 0-call filter). Spotify's web
         // player reads them (PORT_PLAN P6); when it cannot, the page says so.)
         if (o != null && !readable(s, o)) {
             val web = s.web("/playlists/${it.id}/items?limit=50", true)?.optJSONArray("items")
-            if (web != null) return Items.of(web)
+            if (web != null && web.length() > 0) return Items.of(web)
             throw ApiError(403, "someone else's playlist", "not_own_playlist")
         }
         // (Feb 2026: at most 50 per page on /playlists/{id}/items)

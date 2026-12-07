@@ -40,8 +40,26 @@ class SpotifyBrowse(
          * `genre:`): the web player's search drops them (SpotifyOpenMap.searchTerm), and home's "new albums" and the
          * explore shelves came out different (API_MIN_PLAN §4); those ask the web player only when the API cannot answer.
          */
-        fun webFirst(p: String): Boolean = !(p.startsWith("/search") &&
+        fun webFirst(p: String): Boolean = !mine(p) && !(p.startsWith("/search") &&
             FILTER.containsMatchIn(runCatching { java.net.URLDecoder.decode(p, "UTF-8") }.getOrDefault(p)))
+
+        /**
+         * My own library and playlists (0.0.14 b63 "spotify 계정에 있는 좋아요랑 플리 가져오기는 해야할거아니야": the web
+         * player's library answers, never seen signed in, came back empty and were kept 6 h): the developer API first,
+         * the web player only when it asks to wait or refuses, and an empty web list is no answer.
+         */
+        fun mine(p: String) = p.startsWith("/me/tracks") || p.startsWith("/me/playlists") || p.startsWith("/me/albums") ||
+            p.startsWith("/me/following") || p.startsWith("/playlists/")
+
+        /** A list answer with nothing in it (its items, or its artists' / tracks' items, empty). */
+        fun hollow(j: JSONObject): Boolean {
+            val items = j.optJSONArray("items") ?: j.optJSONObject("artists")?.optJSONArray("items")
+                ?: j.optJSONObject("tracks")?.optJSONArray("items") ?: j.optJSONObject("items")?.optJSONArray("items") ?: return false
+            return items.length() == 0
+        }
+
+        /** A web player answer for [p] that is no answer: an empty list of my own (see [mine]). */
+        fun webHollow(p: String, j: JSONObject) = mine(p) && hollow(j)
 
         /** Developer-API answers after which the web player is asked (see [fetch]). */
         private val WEB_AFTER = setOf(429, 403, 404)
@@ -144,6 +162,9 @@ class SpotifyBrowse(
     /** Answers the web player gave / could not give since the app started (self-test). */
     val webAnswers = AtomicInteger()
     val webFailed = AtomicInteger()
+    /** Web player answers of my own lists that came back empty and were not used ([webHollow]), and the last one's path. */
+    val webEmpty = AtomicInteger()
+    @Volatile var lastWebEmpty: String? = null
 
     private fun file(path: String) = File(dir, sha1(path) + ".json")
 
@@ -202,7 +223,8 @@ class SpotifyBrowse(
         if (!f.isFile) return null
         val text = f.readText()
         val at = text.substringBefore('\n').toLong()
-        if (now() - at > keepMs(path)) null else JSONObject(text.substringAfter('\n'))
+        // (0.0.14 b63: an empty list of my own is nothing to fall back on; b63 kept some from the web player)
+        if (now() - at > keepMs(path)) null else JSONObject(text.substringAfter('\n')).takeUnless { mine(path) && hollow(it) }
     }.getOrNull()
 
     private fun savedAt(path: String): Long = mem[path]?.at ?: run { saved(path); mem[path]?.at ?: 0L }
@@ -296,12 +318,15 @@ class SpotifyBrowse(
     private fun fetch(path: String): JSONObject {
         val w = web?.takeIf { it.handles(path) }
         if (w != null && w.usable() && webFirst(path))
-            runCatching { w.askSoon(path, WEB_WAIT_MS) }.getOrNull()?.let { webAnswers.incrementAndGet(); return it }
+            runCatching { w.askSoon(path, WEB_WAIT_MS) }.getOrNull()?.let { o ->
+                if (webHollow(path, o)) { webEmpty.incrementAndGet(); lastWebEmpty = path } else { webAnswers.incrementAndGet(); return o }
+            }
         try {
             return api.call("GET", path)
         } catch (e: ApiError) {
             if (w == null || e.code !in WEB_AFTER) throw e
             val o = runCatching { w.ask(path, false) }.getOrNull()
+            if (o != null && webHollow(path, o)) { webEmpty.incrementAndGet(); lastWebEmpty = path; throw e }
             if (o == null) { webFailed.incrementAndGet(); throw e }
             webAnswers.incrementAndGet()
             return o
@@ -320,6 +345,7 @@ class SpotifyBrowse(
         if (!wait) return null
         val w = web?.takeIf { it.handles(path) && it.usable() } ?: return s
         val o = runCatching { w.ask(path, false) }.getOrNull()
+        if (o != null && webHollow(path, o)) { webEmpty.incrementAndGet(); lastWebEmpty = path; return s }
         if (o == null) { webFailed.incrementAndGet(); return s }
         webAnswers.incrementAndGet()
         keep(path, o)
@@ -337,6 +363,7 @@ class SpotifyBrowse(
         val o = if (s != null && now() - savedAt(c) < freshMs(c)) s else {
             val w = web?.takeIf { it.handles(c) && it.usable() } ?: return null
             val a = runCatching { w.askSoon(c, WEB_WAIT_MS) }.getOrNull()
+            if (a != null && webHollow(c, a)) { webEmpty.incrementAndGet(); lastWebEmpty = c; return null }
             if (a == null) { webFailed.incrementAndGet(); return null }
             webAnswers.incrementAndGet()
             keep(c, a)
