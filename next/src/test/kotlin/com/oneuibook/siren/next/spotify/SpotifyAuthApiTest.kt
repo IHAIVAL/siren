@@ -92,13 +92,26 @@ class SpotifyAuthApiTest {
         assertTrue(sent.last().contains("Bearer AT2"))
     }
 
+    /**
+     * QUOTA_EXCEEDED is honoured whole and kept; playback still works. API_MIN_PLAN C13: first for its own kind only (other
+     * kinds go on); a second kind out of quota while the first waits: every browsing request waits.
+     */
     @Test fun quotaWaitIsHonouredAndKeptButPlaybackStillWorks() {
         signIn()
         answers += HttpResponse(429, """{"error":{"status":429,"reason":"QUOTA_EXCEEDED"}}""", mapOf("Retry-After" to "30000"))
         expectError { api.call("GET", "/browse/new-releases") }
-        val n = sent.size
+        var n = sent.size
+        expectError { api.call("GET", "/browse/categories") }
+        assertEquals("its kind waits: no request", n, sent.size)
+        assertEquals("not every kind", 0L, api.browseWaitMs())
+        answers += HttpResponse(200, "{}")
+        api.call("GET", "/artists/x")
+        assertEquals("another kind goes on", n + 1, sent.size)
+        answers += HttpResponse(429, """{"error":{"status":429,"reason":"QUOTA_EXCEEDED"}}""", mapOf("Retry-After" to "30000"))
         expectError { api.call("GET", "/albums/x") }
-        assertEquals("no request while waiting", n, sent.size)
+        n = sent.size
+        expectError { api.call("GET", "/search?q=a&type=track") }
+        assertEquals("two kinds out: no request while waiting", n, sent.size)
         assertTrue(api.browseWaitMs() > 29_000_000)
         assertEquals("kept across restarts", prefs.getLong("rate_cooldown_until", 0), clock + 30_000_000)
         api.call("PUT", "/me/player/pause")

@@ -55,6 +55,17 @@ class SpotifyApi(
 
         private val ID = Regex("^[0-9A-Za-z]{16,}$")
 
+        /**
+         * (API_MIN_PLAN C13) The group a request's daily quota is counted in, as far as the app can tell: Spotify groups
+         * endpoints into quota buckets it does not publish; the first part of the path is the guess ("/albums",
+         * "/search", "/me/tracks", "/me/top" …).
+         */
+        fun bucket(path: String): String {
+            val parts = kind(path).split('/').filter { it.isNotEmpty() }
+            if (parts.isEmpty()) return "/"
+            return if (parts[0] == "me" && parts.size > 1) "/me/" + parts[1] else "/" + parts[0]
+        }
+
         /** The path without its query, every id as "*": what kind of request it is (counts, refused kinds). */
         fun kind(path: String): String {
             val p = (if (path.startsWith("http")) path.removePrefix(API) else path).substringBefore('?')
@@ -150,8 +161,33 @@ class SpotifyApi(
     @Volatile var lastRateReason = ""
         private set
 
-    /** How long browsing still waits (ms). */
+    /** How long browsing still waits (ms): every kind (a wait for one kind only shows on the pages that need it, C13). */
     fun browseWaitMs(): Long = (browseUntil - now()).coerceAtLeast(0)
+
+    /**
+     * C13: QUOTA_EXCEEDED kept per [bucket] (before, one stopped every browsing request up to a day): bucket → until. A
+     * second bucket out of quota while the first still waits means the quota is one for all after all: everything waits.
+     */
+    private val kindUntil: MutableMap<String, Long> by lazy {
+        val m = ConcurrentHashMap<String, Long>()
+        runCatching { val o = JSONObject(prefs.getString("rate_kind_until", "{}")!!); o.keys().forEach { k -> m[k] = o.getLong(k) } }
+        m
+    }
+
+    private fun quotaFor(path: String, until: Long) {
+        val t = now()
+        kindUntil.entries.removeIf { it.value <= t }
+        val b = bucket(path)
+        if (kindUntil.keys.any { it != b }) {
+            browseUntil = maxOf(browseUntil, until, kindUntil.values.maxOrNull() ?: 0L)
+            prefs.edit().putLong("rate_cooldown_until", browseUntil).apply()
+        }
+        kindUntil[b] = maxOf(kindUntil[b] ?: 0L, until)
+        prefs.edit().putString("rate_kind_until", JSONObject(kindUntil as Map<*, *>).toString()).apply()
+    }
+
+    /** When [path]'s browsing may go again (the wait for all, or for its own kind). */
+    private fun browseUntilFor(path: String): Long = maxOf(browseUntil, kindUntil[bucket(path)] ?: 0L)
 
     /** Sends one request. Empty answers (204) give an empty object; a top-level array comes back under "items". */
     fun call(method: String, path: String, json: String? = null): JSONObject {
@@ -162,7 +198,7 @@ class SpotifyApi(
         if (browsing && refusedNow(path)) { refusedSkipped.incrementAndGet(); throw ApiError(403, "refused before", "refused") }
         if (browsing && browseToday() >= BROWSE_BUDGET) { budgetRefused.incrementAndGet(); throw ApiError(429, "daily browsing budget", "budget") }
         for (attempt in 0 until 2) {
-            val wait = (if (play) playUntil else browseUntil) - now()
+            val wait = (if (play) playUntil else browseUntilFor(path)) - now()
             if (wait > 0) {
                 if (wait > (if (play) 2500 else WAIT_INLINE_MS)) throw ApiError(429, lastRateReason.ifEmpty { "rate limited" }, "rate", wait)
                 sleep(wait)
@@ -199,8 +235,12 @@ class SpotifyApi(
                 slowUntil = maxOf(slowUntil, t + SLOW_AFTER_429_MS)
                 if (play) {
                     playUntil = maxOf(playUntil, t + minOf(secs, 10) * 1000)
+                } else if (quota) {
+                    // (C13: the day's quota of this kind only; a short 429 is the app's rate, kept for all)
+                    lastRateReason = "QUOTA_EXCEEDED ${bucket(path)} (${secs}s)"
+                    quotaFor(path, t + minOf(secs, 86_400) * 1000)
                 } else {
-                    browseUntil = maxOf(browseUntil, t + minOf(secs, if (quota) 86_400 else 300) * 1000)
+                    browseUntil = maxOf(browseUntil, t + minOf(secs, 300) * 1000)
                     prefs.edit().putLong("rate_cooldown_until", browseUntil).apply()
                 }
                 // (A6: a short wait is waited out and asked again, as a pause, not a failure)
