@@ -1731,9 +1731,12 @@ abstract class BehaviourRig {
             val title = app.store.value.track?.title.orEmpty()
             val tl = lineIn(Regex(Regex.escape(title)), pl)
             val tm = lineIn(Regex("\\d+:\\d\\d"), pl)
-            // (the rows of the old card: the title 34dp from 20dp down, the times 16dp centred 35dp under the bar's 92dp)
-            val okTitle = tl != null && tl.first in 26f..31f && kotlin.math.abs(tl.second - (pl.t + 20f + 33.9f / 2f)) <= 1f
-            val okTime = tm != null && tm.first in 12.5f..15.5f && kotlin.math.abs(tm.second - (pl.t + 20f + 72f + 35f)) <= 1f
+            // (the rows of the old card: the title 34dp from 20dp down, the times 16dp centred 35dp under the bar's 92dp;
+            // b67 "플래토 상하 좀 더 줄이지?": the title Classic.bleedPad down, the bar Classic.BLEED_SEEK_UP nearer it)
+            val pad = com.oneuibook.siren.next.layout.Classic.bleedPad(false)
+            val okTitle = tl != null && tl.first in 26f..31f && kotlin.math.abs(tl.second - (pl.t + pad + 33.9f / 2f)) <= 1f
+            val okTime = tm != null && tm.first in 12.5f..15.5f &&
+                kotlin.math.abs(tm.second - (pl.t + pad + 72f - com.oneuibook.siren.next.layout.Classic.BLEED_SEEK_UP + 35f)) <= 1f
             check("T3", "제목·시간 글자가 줄 가운데 (0.20.0과 같은 높이)", okTitle && okTime, "title=$tl time=$tm plateau.t=${pl.t}")
             app.store.update { it.copy(output = keep.output, context = keep.context) }
             settle(300)

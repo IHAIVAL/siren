@@ -61,6 +61,14 @@ class ClipHoldTest {
         l.idle()
     }
 
+    /** Runs the looper until [c]'s still is read (the read is on the IO threads). */
+    private fun primed(s: ClipShow, c: Clip) {
+        s.prime(listOf(c))
+        val until = System.currentTimeMillis() + 5_000
+        while (s.still(c) == null && System.currentTimeMillis() < until) { Thread.sleep(5); idle() }
+        assertNotNull("still read", s.still(c))
+    }
+
     private fun show(): ClipShow {
         val s = ClipShow(scope, players)
         s.grab = { Bitmap.createBitmap(4, 8, Bitmap.Config.ARGB_8888) }
@@ -109,8 +117,7 @@ class ClipHoldTest {
         val still = Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888).asImageBitmap()
         s.readStill = { still }
         // (no still file on disk in the test: the store's Clip finds none; a test clip says it has one)
-        s.prime(listOf(StillClip(File("b.mp4"))))
-        idle(50)
+        primed(s, StillClip(File("b.mp4")))
         s.set(Clip(File("b.mp4"), 720, 1280), active = true, playing = true, cover = false)
         idle(16)
         assertTrue("the new clip's still, not the old picture", s.held === still)
@@ -129,8 +136,7 @@ class ClipHoldTest {
         val s = ClipShow(scope, players)
         val still = Bitmap.createBitmap(9, 16, Bitmap.Config.ARGB_8888).asImageBitmap()
         s.readStill = { still }
-        s.prime(listOf(StillClip(File("d.mp4"))))
-        idle(50)
+        primed(s, StillClip(File("d.mp4")))
         s.set(Clip(File("d.mp4"), 720, 1280), active = true, playing = true, cover = false)
         idle(16)
         assertEquals(1f, s.k, 1e-3f)
