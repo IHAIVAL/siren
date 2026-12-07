@@ -79,6 +79,16 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
+        // Speed plan S1 (coordinator 12-07, "testRelease as proposed"; Gradle refuses build type names starting with
+        // "test", so "fast"): the test builds users get are built like the release (R8, not debuggable: Compose runs
+        // several times faster than in a debug build) but keep Siren Next's package and the CI debug key, so each
+        // installs over the last with its data. Frames are still recorded (ci/FrameStats: BUILD_TYPE != "release");
+        // the main-thread message log only when Settings > Debug turns it on.
+        create("fast") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {

@@ -47,7 +47,7 @@ object Updater {
 
     /** Background check, at most once a day, when automatic checks are on (debug builds never: their key differs). */
     fun autoCheck(a: Activity, p: android.content.SharedPreferences, offer: (Release) -> Unit) {
-        if (BuildConfig.DEBUG || !p.getBoolean(PREF_AUTO, true)) return
+        if (BuildConfig.BUILD_TYPE != "release" || !p.getBoolean(PREF_AUTO, true)) return
         val now = System.currentTimeMillis()
         if (now - p.getLong("update_last", 0) < DAY) return
         p.edit().putLong("update_last", now).apply()
