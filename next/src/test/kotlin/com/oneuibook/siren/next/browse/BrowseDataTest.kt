@@ -268,6 +268,25 @@ class BrowseDataTest {
         assertEquals(0, f.sent.count { it.contains("/contains") })
     }
 
+    /** API_MIN_PLAN C2: a saved album and a followed artist come from the kept lists (every page), never `/contains`. */
+    @Test fun savedAndFollowedComeFromTheKeptLists() {
+        val f = Fixtures("saved_lists")
+        f.ok(SavedLists.ALBUMS, JSONObject(Fixtures.saved(Fixtures.album("b1", "One", "X"), key = "album"))
+            .put("next", "https://api.spotify.com/v1/me/albums?offset=50&limit=50").toString())
+        f.ok("/me/albums?offset=50&limit=50", Fixtures.saved(Fixtures.album("b2", "Two", "Y"), key = "album"))
+        f.ok(SavedLists.ARTISTS, JSONObject().put("artists", JSONObject(Fixtures.page(Fixtures.artist("ar1", "IVE")))
+            .put("next", "https://api.spotify.com/v1/me/following?type=artist&after=ar1&limit=50")).toString())
+        f.ok("/me/following?type=artist&after=ar1&limit=50", JSONObject().put("artists", JSONObject(Fixtures.page(Fixtures.artist("ar2", "YOASOBI")))
+            .put("next", JSONObject.NULL)).toString())
+        assertTrue(SavedLists.albumSaved(f.spotify, "b1"))
+        assertTrue("on the second page", SavedLists.albumSaved(f.spotify, "b2"))
+        assertFalse(SavedLists.albumSaved(f.spotify, "b3"))
+        assertTrue(SavedLists.artistFollowed(f.spotify, "ar2"))
+        assertFalse(SavedLists.artistFollowed(f.spotify, "ar3"))
+        assertEquals(0, f.sent.count { it.contains("/contains") })
+        assertEquals("each page read once, then kept", 4, f.sent.size)
+    }
+
     @Test fun recentPlacesLeadWithSeenThenHistoryEachOnce() {
         val f = Fixtures("recent1")
         f.library()

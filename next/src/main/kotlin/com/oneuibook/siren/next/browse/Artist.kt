@@ -242,7 +242,7 @@ fun ReleaseCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () -
 
 class Follow(val on: Boolean, val toggle: () -> Unit)
 
-/** Whether the user follows the artist (2026 /me/library first, the older /me/following after), and the switch. */
+/** Whether the user follows the artist (from the kept list of followed artists, C2), and the switch. */
 @Composable
 internal fun rememberFollow(m: BrowseModel, id: String): Follow {
     var on by remember(id) { mutableStateOf(false) }
@@ -251,8 +251,8 @@ internal fun rememberFollow(m: BrowseModel, id: String): Follow {
     val s = m.spotify
     LaunchedEffect(id) {
         on = withContext(Dispatchers.IO) {
-            runCatching { s.get("/me/library/contains?uris=" + SpotifyBrowse.enc("spotify:artist:$id")).optJSONArray("items")!!.optBoolean(0) }
-                .recoverCatching { s.get("/me/following/contains?type=artist&ids=$id").optJSONArray("items")!!.optBoolean(0) }.getOrDefault(false)
+            // (API_MIN_PLAN C2: from the kept list of followed artists, not asked on every artist page)
+            runCatching { SavedLists.artistFollowed(s, id) }.getOrDefault(false)
         }
     }
     return Follow(on) {
