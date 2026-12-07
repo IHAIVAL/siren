@@ -38,6 +38,7 @@ class ControlsClock(private val hideMs: Long = HIDE_MS) {
     fun hideAt(t: Long): Long? = if (shown(t) && !down && !held) from + hideMs else null
 
     companion object {
-        const val HIDE_MS = 5000L
+        /** 2.0.0 b68 item 3 (user 12-07 23:18 KST "미안 3초"): 2.7 s + the 0.3 s fade (PlayerMotion.CONTROLS_OUT_MS) = gone 3 s after letting go. */
+        const val HIDE_MS = 2700L
     }
 }

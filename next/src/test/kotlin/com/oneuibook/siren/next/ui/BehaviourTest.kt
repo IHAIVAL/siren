@@ -950,7 +950,7 @@ abstract class BehaviourRig {
         }
         run {
             // L13 (docs/LYRICS_CONTROLS_PLAN.md §4, user 12-07 "영상처럼 띄웠다가 가사만"; the plan calls it L8, taken): on
-            // one column the small plateau and the buttons' row float over the lyrics and leave 5 s after opening; the
+            // one column the small plateau and the buttons' row float over the lyrics and leave 3 s after opening (b68 item 3); the
             // lines are then drawn to the foot; a touch brings them back; paused they stay; a tap on a line still seeks
             // with them gone. Two columns: nothing hides.
             app.store.update { it.copy(playback = it.playback.copy(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
@@ -958,16 +958,16 @@ abstract class BehaviourRig {
             val one = lay().let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) }
             val shownAa = textAt("Aa") != null
             val pl0 = lay().plateau
-            settle(5300)
+            settle(3300)
             val goneAa = textAt("Aa") == null
             val face = TAG_FACE in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
             val bottom = lay().pane.b - insetBottom - Layout.FLOAT
             val foot = lay().lyricsFoot
             if (!one) {
-                check("L13", "두 칸 가사: 5초 지나도 플래토·Aa 그대로", shownAa && !goneAa && face && motion.controls.value >= 0f,
+                check("L13", "두 칸 가사: 3초 지나도 플래토·Aa 그대로", shownAa && !goneAa && face && motion.controls.value >= 0f,
                     "aa=$shownAa/${!goneAa} face=$face kind=${kind()}")
             } else {
-                check("L13", "가사 화면: 5초 뒤 작은 플래토·Aa·Sing 줄이 사라지고 가사가 아래까지",
+                check("L13", "가사 화면: 3초 뒤 작은 플래토·Aa·Sing 줄이 사라지고 가사가 아래까지",
                     shownAa && goneAa && !face && motion.controls.value <= 0.001f && foot != null && kotlin.math.abs(foot - bottom) < 0.5f,
                     "aa=$shownAa→${!goneAa} face=$face controls=${motion.controls.value} foot=$foot bottom=$bottom")
                 // a tap where ⏯ was: nothing under it takes it, the controls come back
