@@ -179,4 +179,19 @@ class WebPlaybackTest {
             assertTrue(org.robolectric.Shadows.shadowOf(w).wasOnPauseCalled())
         } finally { d.playingHere = keep }
     }
+
+    /** 2.0.0 item 30 (user "커넥트 화면 꺼진 기기로는 안보내짐"): the screen off with Siren on top keeps the page awake. */
+    @Test fun item30ScreenOffOnTopKeepsThePageAwake() {
+        val d = SpotifyWebDevice
+        val keep = d.playingHere
+        try {
+            d.playingHere = { false }
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(20))
+            assertFalse(d.holds())
+            d.onScreenOff(true)
+            assertTrue(d.holds())
+            d.onScreenOff(false)
+            assertFalse("on screen again (or left for another app): as before", d.holds())
+        } finally { d.playingHere = keep; d.onScreenOff(false) }
+    }
 }
