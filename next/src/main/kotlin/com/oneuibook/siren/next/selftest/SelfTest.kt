@@ -622,13 +622,17 @@ object SelfTest {
         val detail = "last on this phone: " + com.oneuibook.siren.next.keep.ArtistFetch.last +
             "\nmy artists kept: " + com.oneuibook.siren.next.keep.ArtistAhead.ready + " / " + com.oneuibook.siren.next.keep.ArtistAhead.total +
             ", " + keep.bytes() / 1024 + " KB (others " + keep.seenBytes() / 1024 + " KB)" +
-            "\nartist releases: " + com.oneuibook.siren.next.browse.ArtistLoad.last
+            "\nartist releases: " + com.oneuibook.siren.next.browse.ArtistLoad.last +
+            // (2.0.0 b68 item 17 R6) where the last artist page's look-up spent its time
+            "\nlast artist times: " + com.oneuibook.siren.next.keep.ArtistFetch.lastTimes
         if (!com.oneuibook.siren.next.settings.Looks.appleArtist) { it.done("SKIP", "switched off in settings", detail); return }
         val t0 = SystemClock.elapsedRealtime()
-        val o = com.oneuibook.siren.next.browse.ArtistArt.find("Vaundy", "jp", listOf("怪獣の花唄", "踊り子", "東京フラッシュ"))
+        val times = com.oneuibook.siren.next.browse.ArtistArt.Times()
+        val o = com.oneuibook.siren.next.browse.ArtistArt.find("Vaundy", "jp", listOf("怪獣の花唄", "踊り子", "東京フラッシュ"), times = times)
         val f = o.found
-        val pic = f?.hero?.let { h -> com.oneuibook.siren.next.browse.ArtistArt.picture(h.url)?.size }
-        val line = "artist art: " + o.line() + (if (f != null) ", photo " + (pic?.let { b -> (b / 1024).toString() + " KB" } ?: "not downloaded") else "")
+        val pic = f?.hero?.let { h -> times.time("photo") { com.oneuibook.siren.next.browse.ArtistArt.picture(h.url) }?.size }
+        val line = "artist art: " + o.line() + (if (f != null) ", photo " + (pic?.let { b -> (b / 1024).toString() + " KB" } ?: "not downloaded") else "") +
+            " (" + times.line() + ")"
         it.done(when { f != null && pic != null && f.logo != null -> "PASS"; f != null -> "WARN"; else -> "FAIL" }, line, detail, SystemClock.elapsedRealtime() - t0)
     }
 

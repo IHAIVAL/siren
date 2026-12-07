@@ -67,6 +67,19 @@ object ArtistArt {
     /** A future's answer, null when it failed or was cancelled. */
     fun <T> java.util.concurrent.Future<T>.answer(): T? = runCatching { get() }.getOrNull()
 
+    /**
+     * (2.0.0 b68 item 17 R6) How long a look-up's steps took, for the self-test: "step N ms" for a step timed, "step at
+     * N ms" for a moment counted from the start. Steps run side by side may end in any order.
+     */
+    class Times {
+        private val t0 = System.nanoTime()
+        private val parts = java.util.Collections.synchronizedList(ArrayList<String>())
+        private fun ms(from: Long) = (System.nanoTime() - from) / 1_000_000
+        fun <T> time(step: String, f: () -> T): T { val s = System.nanoTime(); try { return f() } finally { parts += "$step ${ms(s)} ms" } }
+        fun mark(step: String) { parts += "$step at ${ms(t0)} ms" }
+        fun line(): String = synchronized(parts) { parts.joinToString(", ") }
+    }
+
     /** A picture's address and size. */
     data class Pic(val url: String, val w: Int, val h: Int)
 
@@ -236,7 +249,7 @@ object ArtistArt {
      * no such name, Japan's and the US's are asked once each. [known]: titles of the artist's songs and records on Spotify;
      * with none, nothing is taken (a same-named other artist cannot be told apart) and the outcome is not a "none".
      */
-    fun find(name: String, country: String, known: Collection<String>, px: Px = Px()): Outcome {
+    fun find(name: String, country: String, known: Collection<String>, px: Px = Px(), times: Times = Times()): Outcome {
         val want = norm(name)
         if (want.isEmpty()) return Outcome(null, "name", note = "empty")
         val mine = known.map { title(it) }.filter { it.isNotEmpty() }.toSet()
@@ -245,7 +258,7 @@ object ArtistArt {
         var last: Outcome? = null
         var answered = false
         for (c in listOf(cc, "jp", "us").distinct()) {
-            val (s, g) = json("https://itunes.apple.com/search?term=${enc(name)}&entity=musicArtist&limit=5&country=$c")
+            val (s, g) = times.time("search $c") { json("https://itunes.apple.com/search?term=${enc(name)}&entity=musicArtist&limit=5&country=$c") }
             if (s == null) { last = Outcome(null, "search", g?.code ?: 0, "itunes.apple.com", if (g == null) "no answer" else ""); continue }
             answered = true
             val same = candidates(s).filter { norm(it.second) == want }
@@ -254,11 +267,11 @@ object ArtistArt {
                 val at = link.substringBefore('?')
                 // (R3) the only artist of that name: its page read while its songs are looked up. With two or more, one
                 // after the other as before, so a same-named other artist's page is never read.
-                val early = if (same.size == 1) async { page(id, at, px) } else null
-                val (l, lg) = json("https://itunes.apple.com/lookup?id=$id&entity=song&limit=200&country=$c")
+                val early = if (same.size == 1) async { times.time("page") { page(id, at, px) } } else null
+                val (l, lg) = times.time("songs") { json("https://itunes.apple.com/lookup?id=$id&entity=song&limit=200&country=$c") }
                 if (l == null) { early?.cancel(true); last = Outcome(null, "lookup", lg?.code ?: 0, "itunes.apple.com"); continue }
                 if (titles(l).none { it in mine }) { early?.cancel(true); continue }
-                return early?.answer() ?: page(id, at, px)
+                return early?.answer() ?: times.time("page") { page(id, at, px) }
             }
         }
         return if (answered && (last == null || last.stage == "search")) Outcome(null, "match", note = "no artist with these songs") else last ?: Outcome(null, "match")

@@ -217,6 +217,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     val knownNow by rememberUpdatedState(known)
     val allIn by rememberUpdatedState(settled && info !is Loaded.Loading)
     val nameNow by rememberUpdatedState(artist.title)
+    val openedAt = remember(item.id) { android.os.SystemClock.elapsedRealtime() }
     LaunchedEffect(item.id, apple, spotImage) {
         fun appleDue(r: com.oneuibook.siren.next.keep.ArtistKeep.Rec?) =
             apple && (keep.due(r) || (r?.found == true && keep.file(item.id, com.oneuibook.siren.next.keep.ArtistKeep.HERO) == null))
@@ -232,7 +233,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             val name = nameNow
             rec = withContext(Dispatchers.IO) {
                 com.oneuibook.siren.next.keep.ArtistFetch.refresh(keep, item.id, name, titles, spotImage, country, apple && titles.isNotEmpty(),
-                    px = px, final = final) { r ->
+                    px = px, final = final, who = "page", waited = android.os.SystemClock.elapsedRealtime() - openedAt) { r ->
                     // (2.0.0 b68 item 17 R2) each stage drawn as it is kept
                     rec = r
                 }

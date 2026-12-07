@@ -91,7 +91,7 @@ object ArtistSoon {
                 val country = runCatching { spotify.fromSaved { spotify.get("/me") }.optString("country") }.getOrNull().orEmpty()
                 // (asked with a song or two: Apple's "not this artist" is left for the page to say, R1)
                 ArtistFetch.refresh(keep, w.id, name, titles, saved?.let { it.bigImage ?: it.image }, country, apple = true,
-                    px = ArtistArt.Px.of(app.resources.displayMetrics.density), final = false)
+                    px = ArtistArt.Px.of(app.resources.displayMetrics.density), final = false, who = "playing song")
             })
     }
 }

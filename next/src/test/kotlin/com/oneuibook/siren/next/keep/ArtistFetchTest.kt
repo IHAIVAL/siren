@@ -141,4 +141,13 @@ class ArtistFetchTest {
         ArtistFetch.hint("", listOf("x"))
         assertTrue(ArtistFetch.hints("").isEmpty())
     }
+
+    /** (R6) The last look-up's steps and their times, for the self-test. */
+    @Test fun theStepsTimesAreThereForTheSelfTest() {
+        vaundy()
+        ArtistFetch.refresh(keep("times"), "a6", "Vaundy", listOf("怪獣の花唄"), null, "jp", apple = true, now = clock, who = "page", waited = 420)
+        val t = ArtistFetch.lastTimes
+        assertTrue(t, t.startsWith("page, Vaundy, asked 420 ms after the page opened: "))
+        for (step in listOf("search jp ", "songs ", "page ", "colours drawn at ", "photo drawn at ", "logo drawn at ")) assertTrue("$step in $t", t.contains(step))
+    }
 }

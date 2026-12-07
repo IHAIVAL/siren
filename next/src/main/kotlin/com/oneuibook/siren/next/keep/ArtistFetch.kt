@@ -17,6 +17,9 @@ object ArtistFetch {
     /** The last look-up's outcome, for the self-test's `artist art:` line. */
     @Volatile var last: String = "not asked since the app started"
 
+    /** (2.0.0 b68 item 17 R6) The last look-up's steps and how long each took, for the self-test. */
+    @Volatile var lastTimes: String = "none since the app started"
+
     /** Preview width (px) of the record's photo. */
     const val THUMB_PX = 24
 
@@ -95,7 +98,10 @@ object ArtistFetch {
      */
     fun refresh(keep: ArtistKeep, id: String, name: String, titles: Collection<String>, spotUrl: String?, country: String, apple: Boolean,
                 now: Long = System.currentTimeMillis(), px: ArtistArt.Px = ArtistArt.Px(), final: Boolean = true,
+                who: String = "my artists ahead", waited: Long = -1L,
                 step: (ArtistKeep.Rec) -> Unit = {}): ArtistKeep.Rec? = synchronized(locks.getOrPut(id) { Any() }) {
+        // (R6) [who] asked, [waited] ms after the page opened (-1: not a page)
+        val times = ArtistArt.Times()
         var r = keep.get(id) ?: ArtistKeep.Rec(id, name, seen = now)
         if (name.isNotEmpty()) r = r.copy(name = name)
         // (the page's "opened" time may have moved meanwhile: kept as it is)
@@ -112,11 +118,12 @@ object ArtistFetch {
                 val (bg, key) = colours(bm)
                 r = r.copy(spotUrl = spotUrl, spotBg = bg, spotKey = key, spotThumb = thumb(b))
                 save(spot = b); saved = true
+                times.mark("Spotify photo")
             }
         }
         val lost = r.found && keep.file(id, ArtistKeep.HERO) == null
         if (apple && (keep.due(r, now) || lost)) {
-            val o = ArtistArt.find(name.ifEmpty { r.name }, country, titles, px)
+            val o = ArtistArt.find(name.ifEmpty { r.name }, country, titles, px, times)
             last = (name.ifEmpty { r.name }) + ": " + o.line()
             val f = o.found
             if (f != null) {
@@ -129,14 +136,17 @@ object ArtistFetch {
                 r = r.copy(found = true, appleId = f.appleId, page = f.page, bg = f.bg, key = f.key, text1 = f.text1, motion = f.motion,
                     shape = if (f.wide) ArtistKeep.SHAPE_WIDE else ArtistKeep.SHAPE_ROUND)
                 save(); saved = true
+                times.mark("colours drawn")
                 val h = with(ArtistArt) { hf?.answer() }
                 if (hp != null && h != null) {
                     r = r.copy(appleAt = now, heroW = hp.w, heroH = hp.h, thumb = thumb(h), heroUrl = hp.url)
                     save(hero = h)
+                    times.mark("photo drawn")
                 } else last += " (photo not downloaded)"
                 val lb = with(ArtistArt) { lf?.answer() }
                 r = r.copy(logoW = if (lb != null) lp!!.w else 0, logoH = if (lb != null) lp!!.h else 0, logoUrl = if (lb != null) lp!!.url else "")
                 save(logo = lb ?: ByteArray(0))
+                times.mark(if (lb != null) "logo drawn" else "no logo")
             } else if (o.none && !final) {
                 // (R1) asked early, with some of the titles or a name not yet the artist's own: not kept as "none"
                 last += " (early, not kept)"
@@ -147,6 +157,9 @@ object ArtistFetch {
             }
         }
         if (!saved) save()
+        val did = times.line()
+        if (did.isNotEmpty()) lastTimes = "$who, ${name.ifEmpty { r.name }}" + (if (waited >= 0) ", asked $waited ms after the page opened" else "") +
+            (if (!final) " (early)" else "") + ": " + did
         keep.get(id)
     }
 }
