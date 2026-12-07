@@ -496,10 +496,9 @@ fun PlayerScreen(
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
             Box(Modifier.fillMaxSize().hazeSource(stageBackdrop)) {
                 StageBack(shown.art, dark = themeDark)
-                // (the clip's glow over the whole pane, made once for it: on two columns the lyrics' half beside the stage
-                // takes the clip's colours too, b65 G7; the stage's own part is drawn over the cover's stage below. Its own
-                // layer, frame report B)
-                if (st != null) clipShow.face?.let { c -> CanvasAmbient(clipShow, paneBox, com.oneuibook.siren.next.layout.CanvasFit.box(clipBox, c.w, c.h), { clipK }, owns = false) }
+                // (b68 N1, user "ㅇㅇ" to the lyrics pane on the cover's colours: the clip's glow stays in its own column, the
+                // stage below; the other column keeps the cover's background, whatever the clip shows. b65 G7's glow over the
+                // whole pane is gone)
                 // (old draw: under the region the front stays as it is; in it the front turns away over the bed for the
                 // first half of the turn, and the album side turns in for the second)
                 val turning = fk > 0.001f
@@ -766,15 +765,18 @@ fun PlayerScreen(
                 // under the cover is the lyrics' way back to the player)
                 onFoldTap = { if (motion.lyrics.targetValue > 0.5f) motion.toggleLyrics() }) {
                 StageGround(shown.art, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
-                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - clipK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t))
+                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - clipK * cardOverClip(pl, lay.clipStage)), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t))
                 // (a clip showing: the card's ground is its glow where the mirror was; the clip's foot behind the card
                 // does not show through, as the cover's does not, 4.1)
-                if (clipK > 0.004f) {
+                // (b68 N5: only as much as the card lies over the clip's column; a card in the other column, on two columns,
+                // is on the cover's colours, as the background there)
+                val cardK = clipK * cardOverClip(pl, lay.clipStage)
+                if (cardK > 0.004f) {
                     val gr = remember { android.graphics.RectF() }
                     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                         val b = paneBox.offset(o.l - pl.l, o.t - pl.t)
                         gr.set(b.l * density, b.t * density, b.r * density, b.b * density)
-                        drawAmbient(clipShow, gr, clipK)
+                        drawAmbient(clipShow, gr, cardK)
                     }
                 }
             }
@@ -841,6 +843,16 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.meltRight(right: Fl
 }
 
 private val MELT_STOPS = Array(9) { i -> val t = i / 8f; t to Color.Black.copy(alpha = 1f - t * t * (3f - 2f * t)) }
+
+/**
+ * How much of the plateau card [card] lies over the clip's column [col] (window dp; null: one column, all of it): 0 … 1,
+ * so a card moving between the columns takes the clip's glow in and out as it goes (b68 N5).
+ */
+internal fun cardOverClip(card: LBox, col: LBox?): Float {
+    if (col == null) return 1f
+    if (card.w <= 0f) return 0f
+    return ((minOf(card.r, col.r) - maxOf(card.l, col.l)) / card.w).coerceIn(0f, 1f)
+}
 
 fun Modifier.place(b: LBox): Modifier = this.offset(b.l.dp, b.t.dp).requiredSize(b.w.coerceAtLeast(0f).dp, b.h.coerceAtLeast(0f).dp)
 

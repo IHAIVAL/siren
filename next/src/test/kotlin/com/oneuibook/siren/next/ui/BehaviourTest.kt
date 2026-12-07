@@ -2108,6 +2108,31 @@ abstract class BehaviourRig {
         check("CV9", "두 단: 커버 탭은 그대로 가사 열기, 영상 전환 아님", motion.lyrics.targetValue > 0.5f && track.id !in app.canvas.covers.value,
             "lyrics=${motion.lyrics.targetValue}")
         check("CV10", "폰 가로: 영상 없음 (b65 사용자 \"폰 가로만!!\")", clips.live == 0 && !green(shot(), sc.cx, sc.cy), "live=${clips.live}")
+        // (b68 N1 / N6 / V1, user "ㅇㅇ" to the lyrics pane on the cover's colours, "침범시발 침범": two columns on a wide
+        // window on its side: the clip and its glow stay in the left column, past its melt nothing of them; the right
+        // column, the lyrics open or not, is the cover's background and the plateau card there too)
+        // (the 폴드 울트라 inner screen on its side, for this check only: the phone's own display has no two columns
+        // with a clip)
+        val phoneDisplay = display
+        display = 823f to 707f
+        resize(823f, 707f)
+        at(1f, expand = 1f)
+        settle(900)
+        for (ly in listOf(0f, 1f)) {
+            at(1f, expand = 1f, lyrics = ly)
+            settle(700)
+            val tl = lay()
+            val edge = (tl.stage?.r ?: (tl.pane.l + tl.pane.w / 2f)) + 4f
+            b = shot()
+            val spots = listOf(0.62f, 0.75f, 0.9f).flatMap { fx -> listOf(0.1f, 0.5f, 0.95f).map { fy -> tl.pane.l + tl.pane.w * fx to tl.pane.t + tl.pane.h * fy } } +
+                listOf(edge to tl.pane.t + tl.pane.h * 0.3f, tl.plateau.cx to tl.plateau.b - 4f)
+            val leak = spots.filter { (x, y) -> x > edge - 0.5f && x < tl.pane.r - 1f && green(b, x, y) }
+            check("CV11", "두 칸 (가사 ${if (ly > 0f) "열림" else "닫힘"}): 영상과 앰비언트는 왼쪽 칸 안에만, 오른쪽 칸과 그 위 플래토는 커버 색",
+                tl.form.kind == com.oneuibook.siren.next.layout.Classic.Form.TWO_COL && clips.live == 1 && green(b, tl.cover.cx, tl.cover.cy) && leak.isEmpty(),
+                "kind=${kind()} live=${clips.live} cover=${tl.cover} stage=${tl.stage} melt=${tl.stageMelt} leak=$leak")
+        }
+        at(1f)
+        display = phoneDisplay
         at(0f)
         resize(411f, 891f)
         app.canvas = keepStore
