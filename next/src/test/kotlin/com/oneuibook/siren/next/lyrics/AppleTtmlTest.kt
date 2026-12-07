@@ -218,4 +218,56 @@ class AppleTtmlTest {
     @Test fun builtInOrderPutsItFirst() {
         assertEquals(AppleTtml.ID, SyncPick.default(LyricsHttp { _, _, _ -> null }, Executors.newSingleThreadExecutor()).providers.first().id)
     }
+
+    // ---------------------------------------------------------------- 2.0.0 b68 item 8 (花占い: no ISRC at hand)
+
+    private fun enc(x: String) = java.net.URLEncoder.encode(x, "UTF-8")
+    private fun deezerUrl(artist: String, title: String) = "https://api.deezer.com/search?limit=15&q=" + enc("$artist $title")
+    private fun dz(id: Long, title: String, artist: String, sec: Int, isrc: String?) =
+        JSONObject().put("id", id).put("title", title).put("duration", sec).put("artist", JSONObject().put("name", artist)).apply { isrc?.let { put("isrc", it) } }
+    private fun deezer(vararg d: JSONObject) = JSONObject().put("data", JSONArray(d.toList())).toString()
+
+    @Test fun l1NoIsrcAtHandDeezerGivesItAndItIsKept() {
+        val f = java.io.File.createTempFile("isrc", ".json").also { it.delete() }
+        val net = Net(mapOf(
+            // (karaoke first in the shop's own order, then the original under its romanized title, as for 花占い)
+            deezerUrl("Vaundy", "花占い") to deezer(dz(9, "花占い (Originally Performed by Vaundy)", "Karaoke Hits", 207, "XXA000000001"),
+                dz(1, "hanauranai", "Vaundy", 207, "JPR652100020")),
+            AppleTtml.ttmlUrl("JPR652100020") to res("ja-word.ttml")))
+        val q = LyricsQuery("Vaundy", "花占い", "", 207_000, key = "spotify:hana")
+        val r = AppleTtml(net, isrcs = IsrcFind(net, f)).lookup(q, true)!!
+        assertEquals(AppleTtml.NAME, r.source)
+        assertEquals(listOf(deezerUrl("Vaundy", "花占い"), AppleTtml.ttmlUrl("JPR652100020")), net.asked)
+        assertTrue(AppleTtml.diag("spotify:hana")!!.contains("isrc from deezer"))
+        // kept for the song: asked of no one again, also after a restart
+        net.asked.clear()
+        assertNotNull(AppleTtml(net, isrcs = IsrcFind(net, f)).lookup(q, true))
+        assertEquals(listOf(AppleTtml.ttmlUrl("JPR652100020")), net.asked)
+        assertEquals("JPR652100020", IsrcFind(net, f).saved("spotify:hana"))
+    }
+
+    @Test fun l1DeezerHitNeedsTheArtistAndTheLengthWithin2s() {
+        val o = JSONObject(deezer(dz(1, "hanauranai", "Vaundy", 210, "JPR652100020"), dz(2, "花占い", "Osamu", 207, "JPA000000002"),
+            dz(3, "花占い", "VAUNDY", 208, "JPR652100020"), dz(4, "花占い - Live", "Vaundy", 207, "JPR652100099")))
+        val h = IsrcFind.pick(o, LyricsQuery("Vaundy", "花占い", "", 207_000))!!
+        assertEquals("the same artist (any case) within 2 s; 3 s off, another singer and a live take left out", 3L, h.id)
+        assertNull(IsrcFind.pick(JSONObject(deezer(dz(1, "hanauranai", "Vaundy", 211, "JPR652100020"))), LyricsQuery("Vaundy", "花占い", "", 207_000)))
+    }
+
+    @Test fun l1OnlyDeezerOverHttps() {
+        assertTrue(IsrcFind.allowed("https://api.deezer.com/search?q=a"))
+        assertFalse(IsrcFind.allowed("http://api.deezer.com/search?q=a"))
+        assertFalse(IsrcFind.allowed("https://api.deezer.com.evil.example/search"))
+        assertFalse(IsrcFind.allowed("https://user@api.deezer.com/search"))
+        assertFalse(IsrcFind.allowed("https://api.deezer.com:8443/search"))
+    }
+
+    @Test fun l1DeezerHitWithoutIsrcAsksTheTrack() {
+        val net = Net(mapOf(
+            deezerUrl("Vaundy", "しわあわせ") to deezer(dz(77, "Shiwaawase", "Vaundy", 273, null)),
+            "https://api.deezer.com/track/77" to JSONObject().put("id", 77).put("isrc", "JPR652100006").toString()))
+        val g = IsrcFind(net, null).find(LyricsQuery("Vaundy", "しわあわせ", "", 273_000, key = "spotify:shi"))
+        assertEquals("JPR652100006", g.isrc)
+        assertEquals(IsrcFind.From.DEEZER, g.from)
+    }
 }

@@ -208,13 +208,16 @@ object Ttml {
  * title, artist (no account, no token).
  *
  * [isrcOf]: the song's ISRC by its key (track id) when the app already knows it (a kept Spotify `/tracks/{id}` answer,
- * the Apple Music page's own value): nothing is asked of Spotify for it.
+ * the Apple Music page's own value): nothing is asked of Spotify for it. Else [isrcs] (2.0.0 b68 L1): the one kept for
+ * the song, or Deezer's public search ([IsrcFind], api.deezer.com).
  */
 class AppleTtml(
     private val http: LyricsHttp,
     private val isrcOf: (String) -> String? = { null },
     private val misses: Misses? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** The ISRC when none is at hand: kept per song, else Deezer's public search (2.0.0 b68 L1). */
+    private val isrcs: IsrcFind? = null,
 ) : SyncProvider {
     override val id = ID
     override val name = NAME
@@ -226,8 +229,12 @@ class AppleTtml(
         val t0 = clock()
         val key = q.key
         if (key.isNotEmpty() && misses?.isMiss(key, ID) == true) { note(key, Diag(skipped = true)); return null }
-        val isrc = isrc(q.isrc) ?: if (key.isEmpty()) null else isrc(runCatching { isrcOf(key) }.getOrNull())
-        var d = Diag(isrc = isrc != null)
+        val atHand = isrc(q.isrc) ?: if (key.isEmpty()) null else isrc(runCatching { isrcOf(key) }.getOrNull())
+        // (L1: none at hand → the one kept for the song, else Deezer's search: 花占い's search by title found only a cover)
+        val got0 = if (atHand != null) IsrcFind.Got(atHand, IsrcFind.From.KEPT)
+            else isrcs?.let { f -> runCatching { f.find(q) }.getOrNull() } ?: IsrcFind.Got(null, IsrcFind.From.NONE)
+        val isrc = got0.isrc
+        var d = Diag(isrc = isrc != null, from = got0.from.word, fromWhy = got0.why)
         var got: Ttml.Parsed? = null
         if (isrc != null) {
             val body = fetch(ttmlUrl(isrc))
@@ -277,11 +284,13 @@ class AppleTtml(
     data class Diag(
         val skipped: Boolean = false, val isrc: Boolean = false, val how: String = "", val host: String = "", val answered: Boolean = false,
         val lines: Int = 0, val word: Boolean = false, val ms: Long = 0, val tr: List<String> = emptyList(), val tl: List<String> = emptyList(),
+        val from: String = "", val fromWhy: String = "",
     ) {
         /** The self-test's line (T6, T9). */
         override fun toString(): String = if (skipped) "skipped (nothing there lately)" else
             "isrc " + (if (isrc) "yes" else "no") + ", by " + how.ifEmpty { "-" } + ", host " + host.ifEmpty { "-" } + ", answer " + (if (answered) "200" else "none") +
-                ", " + lines + " lines, word sync " + word + ", " + ms + " ms, tr=" + tr.joinToString(",").ifEmpty { "-" } + " tl=" + tl.joinToString(",").ifEmpty { "-" }
+                ", " + lines + " lines, word sync " + word + ", " + ms + " ms" +
+                (if (from.isEmpty()) "" else ", isrc from " + from + (if (fromWhy.isEmpty()) "" else " (" + fromWhy + ")")) + ", tr=" + tr.joinToString(",").ifEmpty { "-" } + " tl=" + tl.joinToString(",").ifEmpty { "-" }
     }
 
     companion object {

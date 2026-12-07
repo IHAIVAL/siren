@@ -292,7 +292,9 @@ class SirenApp : Application() {
             }.getOrNull()?.trim()?.ifEmpty { null }
         }
         val ttmlMisses = com.oneuibook.siren.next.lyrics.Misses(java.io.File(cacheDir, "lyrics_ttml_miss.json"), com.oneuibook.siren.next.lyrics.AppleTtml.MISS_TTL_MS)
-        val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4), isrcOf, ttmlMisses)
+        // (2.0.0 b68 L1: an ISRC not at hand from Deezer's public search, kept per song in files/)
+        val isrcFind = com.oneuibook.siren.next.lyrics.IsrcFind(LyricsHttp.URL, java.io.File(filesDir, com.oneuibook.siren.next.lyrics.IsrcFind.FILE))
+        val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4), isrcOf, ttmlMisses, isrcFind)
         val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"))
         // (old L1-B4: another version's lyrics when nothing had any; `lyr_loose`, on by default, no settings row in 0.20.0)
         val loose = com.oneuibook.siren.next.lyrics.Loose(pick.providers, Executors.newFixedThreadPool(4),

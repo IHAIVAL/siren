@@ -82,9 +82,9 @@ class SyncPick(val providers: List<SyncProvider>, private val io: ExecutorServic
     companion object {
         /**
          * The source order (user 12-02, "NetEase 먼저"): NetEase, LRCLIB, QQ Music, Kugou; Apple Music's TTML before them
-         * (0.0.17 T4: picked by ISRC it is this very recording). [isrcOf], [misses]: see [AppleTtml].
+         * (0.0.17 T4: picked by ISRC it is this very recording). [isrcOf], [misses], [isrcs]: see [AppleTtml].
          */
-        fun default(http: LyricsHttp, io: ExecutorService, isrcOf: (String) -> String? = { null }, misses: Misses? = null) =
-            SyncPick(listOf(AppleTtml(http, isrcOf, misses), NetEase(http), Lrclib(http), QqMusic(http), Kugou(http)), io)
+        fun default(http: LyricsHttp, io: ExecutorService, isrcOf: (String) -> String? = { null }, misses: Misses? = null, isrcs: IsrcFind? = null) =
+            SyncPick(listOf(AppleTtml(http, isrcOf, misses, isrcs = isrcs), NetEase(http), Lrclib(http), QqMusic(http), Kugou(http)), io)
     }
 }
