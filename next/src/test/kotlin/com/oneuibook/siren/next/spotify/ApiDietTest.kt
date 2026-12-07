@@ -118,6 +118,22 @@ class ApiDietTest {
         assertNull(com.oneuibook.siren.next.ui.SongInfoLoad.fromAlbum(album, "t9"))
     }
 
+    /** API_MIN_PLAN C14: the day's requests by kind and the kinds out of quota are kept across restarts, new each day. */
+    @Test fun theDaysCountsByKindOutliveARestart() {
+        api.call("GET", "/albums/4aawyAB9vmqN3uQ7FjRGTy")
+        api.call("GET", "/albums/5BLrEOEDKoDDg5T8PzdIHN")
+        api.call("PUT", "/me/player/pause")
+        answers += HttpResponse(429, """{"error":{"status":429,"reason":"QUOTA_EXCEEDED"}}""", mapOf("Retry-After" to "3600"))
+        runCatching { api.call("GET", "/search?q=x&type=track") }
+        val again = SpotifyApi(SpotifyAuth(prefs, http) { clock }, prefs, http, { clock }, { clock += it }, { day })
+        assertEquals(listOf("GET /albums/*" to 2), again.kindsToday().filter { it.first == "GET /albums/*" })
+        assertEquals(listOf("GET /search"), again.quotaKindsToday())
+        assertTrue(again.report(), again.report().contains("QUOTA_EXCEEDED today for: GET /search"))
+        day = "20261207"
+        assertTrue(again.kindsToday().isEmpty())
+        assertTrue(again.quotaKindsToday().isEmpty())
+    }
+
     @Test fun kinds() {
         assertEquals("/artists/*/top-tracks", SpotifyApi.kind("/artists/0OdUWJ0sBjDrqHygGUXeCF/top-tracks?market=x"))
         assertEquals("/me/library/contains", SpotifyApi.refusalKey("/me/library/contains?uris=a"))

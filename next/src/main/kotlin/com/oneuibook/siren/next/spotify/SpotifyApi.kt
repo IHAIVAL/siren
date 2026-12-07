@@ -104,12 +104,36 @@ class SpotifyApi(
     private val dayLock = Any()
     fun apiToday(): Int = synchronized(dayLock) { if (prefs.getString("api_day", "") == today()) prefs.getInt("api_day_all", 0) else 0 }
     fun browseToday(): Int = synchronized(dayLock) { if (prefs.getString("api_day", "") == today()) prefs.getInt("api_day_browse", 0) else 0 }
-    private fun countToday(browse: Boolean) = synchronized(dayLock) {
+    private fun countToday(browse: Boolean, what: String) = synchronized(dayLock) {
         val d = today()
         val same = prefs.getString("api_day", "") == d
         val all = if (same) prefs.getInt("api_day_all", 0) else 0
         val br = if (same) prefs.getInt("api_day_browse", 0) else 0
-        prefs.edit().putString("api_day", d).putInt("api_day_all", all + 1).putInt("api_day_browse", br + if (browse) 1 else 0).apply()
+        // (API_MIN_PLAN C14: the day's requests by kind, kept across restarts, so a self-test report measures a whole day)
+        val kinds = if (same) runCatching { JSONObject(prefs.getString("api_day_kinds", "{}")!!) }.getOrDefault(JSONObject()) else JSONObject()
+        kinds.put(what, kinds.optInt(what) + 1)
+        val e = prefs.edit().putString("api_day", d).putInt("api_day_all", all + 1).putInt("api_day_browse", br + if (browse) 1 else 0)
+            .putString("api_day_kinds", kinds.toString())
+        if (!same) e.remove("api_day_quota")
+        e.apply()
+    }
+
+    /** C14: the day's requests by kind ("GET /me/tracks" → n), most first. */
+    fun kindsToday(): List<Pair<String, Int>> = synchronized(dayLock) {
+        if (prefs.getString("api_day", "") != today()) return emptyList()
+        val o = runCatching { JSONObject(prefs.getString("api_day_kinds", "{}")!!) }.getOrDefault(JSONObject())
+        o.keys().asSequence().map { it to o.optInt(it) }.sortedByDescending { it.second }.toList()
+    }
+
+    /** C14: the kinds Spotify answered QUOTA_EXCEEDED for today. */
+    fun quotaKindsToday(): List<String> = synchronized(dayLock) {
+        if (prefs.getString("api_day", "") != today()) return emptyList()
+        prefs.getString("api_day_quota", "").orEmpty().split('\n').filter { it.isNotEmpty() }
+    }
+
+    private fun noteQuota(what: String) = synchronized(dayLock) {
+        val had = quotaKindsToday()
+        if (what !in had) prefs.edit().putString("api_day_quota", (had + what).joinToString("\n")).apply()
     }
 
     /** Refused paths and kinds: key → until (kept across restarts). Kinds are learned from two different refused ids. */
@@ -222,7 +246,7 @@ class SpotifyApi(
             if (body != null) headers["Content-Type"] = "application/json"
             val r = http.request(method, url, headers, body)
             byKind.getOrPut(method + " " + kind(path)) { AtomicInteger() }.incrementAndGet()
-            countToday(browsing)
+            countToday(browsing, method + " " + kind(path))
             if (r.code == 401 && first) { auth.expire(); return null }
             if (r.code == 429) {
                 count429.incrementAndGet()
@@ -238,6 +262,7 @@ class SpotifyApi(
                 } else if (quota) {
                     // (C13: the day's quota of this kind only; a short 429 is the app's rate, kept for all)
                     lastRateReason = "QUOTA_EXCEEDED ${bucket(path)} (${secs}s)"
+                    noteQuota(method + " " + kind(path))
                     quotaFor(path, t + minOf(secs, 86_400) * 1000)
                 } else {
                     browseUntil = maxOf(browseUntil, t + minOf(secs, 300) * 1000)
@@ -272,6 +297,13 @@ class SpotifyApi(
         val t = now()
         val gone = refused.filterValues { it > t }.keys.sorted()
         if (gone.isNotEmpty()) sb.append("refused (not asked for 7 days): ").append(gone.joinToString(", ")).append('\n')
+        val q = quotaKindsToday()
+        if (q.isNotEmpty()) sb.append("QUOTA_EXCEEDED today for: ").append(q.joinToString(", ")).append('\n')
+        val waits = kindUntil.filterValues { it > t }
+        if (waits.isNotEmpty()) sb.append("waiting kinds: ").append(waits.entries.joinToString(", ") { "${it.key} ${(it.value - t) / 60_000} min" }).append('\n')
+        sb.append("today by kind:\n")
+        kindsToday().take(25).forEach { (k, v) -> sb.append("  ").append(v).append("  ").append(k).append('\n') }
+        sb.append("this run by kind:\n")
         byKind.entries.sortedByDescending { it.value.get() }.take(20).forEach { (k, v) -> sb.append("  ").append(v.get()).append("  ").append(k).append('\n') }
         return sb.toString().trimEnd()
     }
