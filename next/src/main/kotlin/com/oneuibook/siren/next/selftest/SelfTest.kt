@@ -82,6 +82,8 @@ object SelfTest {
     val listeners = ArrayList<Runnable>()
     /** The player as it is drawn now, one line per part (set by the player's screen while it is composed). */
     @Volatile var playerNow: (() -> String)? = null
+    /** The player's control set (plan S1), set by the player's screen while it is composed; main thread only. */
+    @Volatile var drive: Drive? = null
 
     private val main = Handler(Looper.getMainLooper())
 
