@@ -33,4 +33,11 @@
     <string name="pregen_done_title">Liked songs made ready</string>
     <string name="pregen_done_text">%1$d of %2$d ready · no synced lyrics %3$d · no exact translation %4$d</string>
     <string name="pregen_note">For your liked songs, the lyrics (with translation and pronunciation) and the mirrors are made ahead in the background on Wi-Fi while the phone is not in use (it pauses when Siren opens or plays), so they show at once. Mirrors are kept up to 400 MB. Reading lyric videos needs the app open; songs waiting for it are read when it is.</string>
+    <string name="pregen_made">What was made ahead</string>
+    <string name="pregen_made_hint">%1$d songs: lyrics %2$d, mirrors %3$d, Canvas %4$d. ✓ made, ✗ none found, … not yet. Tap a song to see them.</string>
+    <string name="pregen_made_row">Lyrics %1$s · Mirror %2$s · Canvas %3$s</string>
+    <string name="pregen_made_more">%1$d more</string>
+    <string name="pregen_made_none">Nothing made ahead yet</string>
+    <string name="pregen_made_no_lyrics">No lyrics were found</string>
+    <string name="pregen_made_waiting">Not looked up yet</string>
 </resources>

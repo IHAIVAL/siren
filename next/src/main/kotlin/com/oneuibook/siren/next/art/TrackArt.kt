@@ -227,6 +227,9 @@ class TrackArtStore(
     /** A song no longer liked: its sheet made ahead goes. */
     fun dropAhead(url: String) { likedFile(url)?.delete() }
 
+    /** The mirror sheet made ahead for [url], when there is one (Settings' list of what was made ahead, item 31). */
+    fun aheadFile(url: String): File? = likedFile(url)?.takeIf { it.isFile && it.length() > 0L }
+
     /** Settings: every sheet made ahead goes. */
     fun clearAhead() { likedDir?.listFiles()?.forEach { it.delete() } }
 

@@ -173,6 +173,19 @@ object Pregen {
         .filter { it.value.lyricsAt > 0 && it.value.gap > 0 && it.value.name.isNotEmpty() }
         .map { Gap(it.key, it.value.name, it.value.artist, it.value.durationMs, it.value.gap) }
 
+    /**
+     * One liked song as made ahead (2.0.0 b68 item 31, user "미리만든 가사 미러 캔버스 조회 가능하게"): its lyrics
+     * looked up (null: not yet) and found, its mirror made (from [art]), its name.
+     */
+    class Made(val id: String, val name: String, val artist: String, val durationMs: Long, val lyrics: Boolean?, val mirror: Boolean, val art: String) {
+        fun track() = Track(TrackId(id), name, artist, durationMs = durationMs, artUrl = art.ifEmpty { null })
+    }
+
+    /** Every song of the last runs, in liked order (newest first), with what was made for it. */
+    fun made(dir: File): List<Made> = readState(dir).entries.filter { it.value.name.isNotEmpty() }.map { (k, s) ->
+        Made(k, s.name, s.artist, s.durationMs, if (s.lyricsAt > 0) s.found else null, s.mirror && s.art.isNotEmpty(), s.art)
+    }
+
     fun readState(dir: File): LinkedHashMap<String, Song> {
         val out = LinkedHashMap<String, Song>()
         runCatching {

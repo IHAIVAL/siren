@@ -190,6 +190,14 @@ class PregenTest {
         assertEquals(Pregen.GAP_LYRICS or Pregen.GAP_SYNC, st.getValue("spotify:n").gap)
         assertEquals(listOf("spotify:n", "spotify:p"), Pregen.gaps(d).map { it.id }.sorted())
         assertEquals(63, Pregen.ready)
+        // (2.0.0 b68 item 31: Settings' list of what was made ahead, per song)
+        val made = Pregen.made(d).associateBy { it.id }
+        assertEquals(63, made.size)
+        assertEquals(true, made.getValue("spotify:a").lyrics)
+        assertEquals(false, made.getValue("spotify:n").lyrics)
+        assertTrue(made.getValue("spotify:a").mirror)
+        assertEquals("https://i.scdn.co/image/a", made.getValue("spotify:a").art)
+        assertEquals("Song a", made.getValue("spotify:a").name)
 
         // again: nothing looked up twice; a song no longer liked goes with its mirror
         env.looked.clear()

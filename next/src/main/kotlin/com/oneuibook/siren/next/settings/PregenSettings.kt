@@ -64,6 +64,8 @@ fun PregenGroup(m: BrowseModel) {
         })
         // (user 2026-12-02, "싱크가사 못찾은놈, 정확한 번역 매치 못찾은 애들 모아서 알려줘")
         GroupRow(stringResource(R.string.pregen_gaps), BIcon.LYRICS, gaps, { m.open(Route.Settings("pregen_gaps")) })
+        // (2.0.0 b68 item 31, user "미리만든 가사 미러 캔버스 조회 가능하게": per song, what was made and a look at it)
+        GroupRow(stringResource(R.string.pregen_made), BIcon.LIST, onClick = { m.open(Route.Settings("pregen_made")) })
         GroupRow(stringResource(R.string.pregen_clear), BIcon.CLOSE, mb(bytes), {
             Pregen.clearMirrors(ctx)
             tick++

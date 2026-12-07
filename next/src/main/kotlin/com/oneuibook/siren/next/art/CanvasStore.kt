@@ -242,6 +242,9 @@ class CanvasStore(
     /** The folder is full (O3): the Canvas step stops. */
     fun aheadFull(): Boolean = aheadBytes() >= LIKED_CAP
 
+    /** The liked song [key]'s clip kept ahead, when there is one (Settings' list of what was made ahead, item 31). */
+    fun aheadFile(key: String): File? = likedDir?.let { File(it, "$key.mp4") }?.takeIf { it.isFile && it.length() > 0L }
+
     /** A song no longer liked: its clip leaves the data folder (the record keeps its size: it may be fetched again). */
     fun dropAhead(key: String) {
         if (!ID.matches(key)) return

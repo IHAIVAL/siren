@@ -33,4 +33,11 @@
     <string name="pregen_done_title">좋아요한 곡 미리 준비 끝</string>
     <string name="pregen_done_text">%2$d곡 중 %1$d곡 준비 · 싱크 없음 %3$d곡 · 정확한 번역 없음 %4$d곡</string>
     <string name="pregen_note">좋아요한 곡의 가사(번역·발음 포함)와 미러를 기기를 쓰지 않을 때 Wi-Fi에서 백그라운드로 미리 만들어 두어(Siren을 열거나 재생하면 멈춰요) 바로 보여요. 미러는 400MB까지 보관해요. 가사 영상 읽기는 앱이 열려 있어야 해서, 기다리는 곡은 앱을 열었을 때 읽어요.</string>
+    <string name="pregen_made">미리 만든 것 보기</string>
+    <string name="pregen_made_hint">%1$d곡: 가사 %2$d, 미러 %3$d, Canvas %4$d. ✓ 만듦, ✗ 못 찾음, … 아직. 곡을 누르면 볼 수 있어요.</string>
+    <string name="pregen_made_row">가사 %1$s · 미러 %2$s · Canvas %3$s</string>
+    <string name="pregen_made_more">%1$d곡 더 보기</string>
+    <string name="pregen_made_none">아직 미리 만든 곡이 없어요</string>
+    <string name="pregen_made_no_lyrics">가사를 찾지 못했어요</string>
+    <string name="pregen_made_waiting">아직 찾지 않았어요</string>
 </resources>
