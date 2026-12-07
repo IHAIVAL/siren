@@ -4594,3 +4594,17 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 바뀐 규칙에 맞춰 고친 테스트: `CanvasFitTest`(F2/F3 → 폭 맞춤), `ArtTest`·`PlayerStateTest`(미리 만들기 3곡), 동작 검사 G9(요청 시점)·CV2/CV3(탭 = 작은 플래토), `ArtistArtTest` 로고 크기(실제 3059×589), `LyricsLinkTest` HAS_TRANS, `LyricsShotTest` 검은 클립 검사 영역(노래 중인 첫 줄), `ArtistPageWideTest`(화면 800x2000dp, 옆 카드의 넷째 곡은 잘리지 않은 위치로 봄). 지운 테스트(지운 기능): `AmbientTest.previewInkOverAClipIsDecidedOnTheLoopsMean`, `CanvasStoreTest`의 밝기 기록 부분.
 
 [실기기] 영상 탭 작은 플래토, 최근 앱 다녀오기, 흰 커버 위 미리보기 그림자, 영상↔앰비언트 경계, 자가 진단의 skip trace / apple playback / lyric video reading / home recent 줄.
+
+### 2.0.0 묶음 B: 가수 페이지 앨범 줄 + 움직임 (12-07, Opus 스레드 "Fix artist page album rows", 브랜치 `claude/project-thread-nyddhx`, spg75h @ 5c0c77dc 위)
+
+- 원인(Fable 분석 `/mnt/project-files/next-009-feedback/0.0.17-artist-albums-missing.md`): 가수 페이지가 종류별(album/single/compilation)로 물었는데 웹 플레이어 쪽 계획이 종류를 안 보고 언제나 "종류 상관없는 최신 10개"를 돌려줌. 싱글이 잦은 가수(Vaundy)는 앨범 줄이 비거나 라이브 앨범 하나만 남음.
+- A1: 페이지는 `ArtistLoad.allPath`(`include_groups=album,single,compilation&limit=50&offset=N`)를 `SpotifyBrowse.web`으로 50개씩, total까지(최대 `MAX_RELEASES` 200) 읽고 종류로 나눔. 개발자 API에는 보내지 않음.
+- A2: `SpotifyOpenMap` 발매 답은 물은 종류만 담음. 한 종류만 물으면 최신 50개에서 찾아 자름(album+single은 예전처럼 그 쪽 그대로, 컴필만 빠짐).
+- A3: 웹 플레이어가 못 답하면 예전처럼 개발자 API 종류별 10개(`kindPath`). `paths()`는 종류별 주소를 먼저 둠(개발자 API의 404는 경로 단위로 일주일 막히므로).
+- A4: 업데이트 뒤 한 번 `forget("/artists/")`(`ArtistAhead.forgetOldReleases`, pref `artist_releases_reset`). 캐시 파일 이름이 해시라 앨범 목록만 골라 버릴 수 없어 가수 답 전체를 다시 묻게 함(한 번).
+- 자가 진단 "artist art" 항목 상세에 `artist releases: all N (albums a, singles/EPs s, compilations c), from web|api`.
+- 사용자 12-07 22:21 "앨범 분류 옆에 확장버튼을 넣어": 앨범/싱글 및 EP/컴필 줄은 최신 10개, 줄이 화면에 다 안 들어갈 때만 제목 옆 ">"(`MoreTitle`, `railFits`) → 그 종류로 걸러진 전체 격자. 줄 아래 "모두 보기" 줄은 없앰. 좁은 화면의 디스코그래피 제목도 같음.
+- 사용자 12-07 22:22 Apple Music 녹화("동작 개선"), 22:26 "가수 폰트 따로 움직이는거만": 넓은 사진 머리에서 스크롤하면 로고/이름·버튼은 페이지와 같이, 사진은 `PHOTO_LAG` 0.7만큼 뒤처짐(graphicsLayer, 다시 그리기 없음). 당겨서 사진 늘리기는 안 함.
+- 넓은 화면: 최신 발매와 인기곡 카드가 한 LazyRow로 같이 옆으로 넘어가고 카드마다 페이지 여백에 멈춤(멈춘 첫 모습은 예전과 같은 자리).
+- 테스트: `ArtistReleasesTest`(새, 60개 목록에서 앨범 4개 모두, 웹 2페이지만 묻고 API 안 물음, 종류별 답에 다른 종류 없음, 실제 웹 답으로 싱글/EP 14개, API 대체, 한 번만 비우기), `ArtistPageWideTest`에 줄 10개·">" 하나·격자 15개·이름 300px/사진 90px 확인 추가.
+- 실기기 확인 필요: Vaundy 앨범 줄에 strobo/replica, 싱글 및 EP ">" → 격자, 스크롤 때 사진이 뒤처지는 느낌, 폴드 울트라 안쪽에서 최신 발매+인기곡 한 줄 넘김.
