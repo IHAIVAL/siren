@@ -787,4 +787,48 @@ class SpotifyPlaybackTest {
         assertFalse("the real state is shown", store.value.playback.playing)
         assertTrue(sent.toString(), sent.none { it.contains("PHONE") })
     }
+
+    /**
+     * 2.0.0 item 25 (user: three devices; A sent it to B, then C took it; A still showed B): the output picker's device
+     * list names the active device: taken at once and `/me/player` asked once. Opening the player while a song plays
+     * elsewhere asks once (4 s limit); nothing is asked while this phone's player plays.
+     */
+    @Test fun item25AnotherDeviceThatTookOverIsNamed() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "B", "Tab B")) }
+        pb.refresh(force = true)
+        assertEquals("Tab B", store.value.output.name)
+        clock += 30_000
+        routes["GET /me/player/devices"] = { HttpResponse(200, """{"devices":[{"id":"B","name":"Tab B","type":"Tablet"},{"id":"C","name":"Desk PC","type":"Computer","is_active":true}]}""") }
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "C", "Desk PC")) }
+        sent.clear()
+        var listed: List<Device>? = null
+        pb.devices({ listed = it }, {})
+        assertEquals("Desk PC", store.value.output.name)
+        assertTrue(store.value.output.remote)
+        assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
+        assertTrue(listed.toString(), listed.orEmpty().any { it.id == "C" })
+        // the same list again: nothing more asked
+        sent.clear(); clock += 5000
+        pb.devices({}, {})
+        assertEquals(0, sent.count { it.startsWith("GET /me/player?") })
+
+        // the player opened: once, then the 4 s limit
+        sent.clear(); clock += 5000
+        pb.onPlayerShown(); pb.onPlayerShown()
+        assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
+
+        // while a transfer the user picked is on its way the list does not overrule it
+        pb.transfer(Device("B", "Tab B", "Tablet"))
+        pb.devices({}, {})
+        assertEquals("Tab B", store.value.output.name)
+    }
+
+    @Test fun item25NothingAskedWhileThisPhonePlays() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 10_000))
+        sent.clear()
+        pb.onPlayerShown()
+        assertTrue(sent.toString(), sent.isEmpty())
+    }
 }

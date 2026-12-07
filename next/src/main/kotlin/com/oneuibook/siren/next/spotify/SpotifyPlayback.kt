@@ -766,15 +766,42 @@ class SpotifyPlayback(
     /** One request; null when Spotify took it, else what it said. */
     private fun send(method: String, path: String, body: String?): Problem? = try {
         api.call(method, path, body); null
-    } catch (e: ApiError) { Problem(e.code, e.reason) } catch (e: Exception) { Problem(-1, e.javaClass.simpleName) }
+    } catch (e: ApiError) { Problem(e.code, e.reason, e.message.orEmpty()) } catch (e: Exception) { Problem(-1, e.javaClass.simpleName) }
 
     /** The Connect list for the picker (official Spotify app on phones and tablets hidden). */
     fun devices(done: (List<Device>) -> Unit, failed: (ApiError) -> Unit) = io {
         try {
-            done(SpotifyMapping.visibleDevices(SpotifyMapping.devices(api.call("GET", "/me/player/devices"))))
+            val all = SpotifyMapping.devices(api.call("GET", "/me/player/devices"))
+            onDeviceList(all)
+            done(SpotifyMapping.visibleDevices(all))
         } catch (e: ApiError) {
             failed(e)
         }
+    }
+
+    /**
+     * 2.0.0 item 25 O1 (user: A sent it to B, then B or C moved it to C, and A still showed B): the device list names the
+     * active device; one other than the player shows is taken at once (the picker's check mark too) and `/me/player`
+     * asked once for the rest. Not while a transfer the user picked is on its way, nor while another source plays.
+     */
+    fun onDeviceList(all: List<Device>) {
+        if (yielded || transferTo != null) return
+        val active = all.firstOrNull { it.active } ?: return
+        if (active.id == reportedDevice?.id) return
+        // (this phone's player said nothing yet: its own state, not the list, says when it plays)
+        if (active.id == device.deviceId && !device.ready) return
+        reportedDevice = active
+        store.update { it.copy(output = SpotifyMapping.output(active, device.deviceId)) }
+        refresh(force = true)
+    }
+
+    /**
+     * Item 25 O2: the player was opened or expanded while a song plays elsewhere: `/me/player` once (the 4 s limit kept),
+     * so another device that took it is named. The poll's interval stays as it is (user 12-07 "간격 그대로").
+     */
+    fun onPlayerShown() {
+        if (yielded || inAppActive || sessionCtl() || reportedDevice == null) return
+        refresh()
     }
 
     /** The user picked this phone in the output picker: playback comes to the in-app device (once it is there). */
