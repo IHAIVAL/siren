@@ -801,6 +801,36 @@ abstract class BehaviourRig {
             }
             at(1f, if (kind().split) 1f else 0f)
         }
+        if (kind() == WindowKind.FOLD_SPLIT) run {
+            // L12 (0.0.9 feedback 3, "스플릿뷰에서는 가사 크기를 커버 값으로"): the cover screen's page size beside the
+            // pages, the main screen's once the player has come to rest at the full window. Sizes set far apart (18 and
+            // 40sp): the sung line's letters, the tallest run of bright rows in the lyrics, are less than 0.7 as tall in
+            // the split as in the full window.
+            val lp = app.browse.lyrics
+            val was = lp.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE) to lp.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE)
+            lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE, 18f); lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, 40f)
+            fun letters(): Float {
+                val b = shot()
+                val v = lay().lyrics
+                var best = 0; var run = 0
+                for (y in (v.t * d).toInt().coerceAtLeast(0) until (v.b * d).toInt().coerceAtMost(b.height)) {
+                    var n = 0
+                    for (x in (v.l * d).toInt().coerceAtLeast(0) until (v.r * d).toInt().coerceAtMost(b.width) step 2) {
+                        val c = b.getPixel(x, y)
+                        if ((c shr 16 and 255) > 235 && (c shr 8 and 255) > 235 && (c and 255) > 235) n++
+                    }
+                    if (n >= 2) { run++; best = maxOf(best, run) } else run = 0
+                }
+                return best / d
+            }
+            at(1f, 0f, 1f); settle(900)
+            val split = letters()
+            at(1f, 1f, 1f); settle(900)
+            val full = letters()
+            check("L12", "폴드 스플릿 가사는 커버 화면 크기, 전체 화면은 메인 크기", split > 4f && full > 4f && split < full * 0.7f, "split=${split}dp full=${full}dp")
+            lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE, was.first); lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, was.second)
+            at(1f, 1f)
+        }
         run {
             // P10, S12 (b32 item 2, user 12-06 two recordings: pulling the music bar up, the pages narrowed with the pane on
             // every frame (the recent tiles resizing, a black gap beside the pages) and the bar just vanished; "재생바 →

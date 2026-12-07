@@ -32,6 +32,12 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         fun key(id: String) = "lyr_src_$id"
         /** A window that is the main screen's (an unfolded inner screen, a tablet), not a phone-sized cover screen's. */
         fun mainScreen(w: Float, h: Float) = minOf(w, h) >= 480f && maxOf(w, h) >= 600f
+        /**
+         * Which sizes the player's lyrics take: the main screen's, except in a foldable's split, where the player has half
+         * the inner screen and takes the cover screen's (0.0.9 feedback 3, "스플릿뷰에서는 커버 값으로"); [expanded]: the
+         * player has come to rest at the full window.
+         */
+        fun mainSizes(w: Float, h: Float, foldSplit: Boolean, expanded: Boolean) = mainScreen(w, h) && (!foldSplit || expanded)
         /** The preview's lines on the main screen at 100 % (0.0.7 feedback 7, "전체화면 가사 너무 작은듯"; cover screen 26). */
         const val MAIN_PREVIEW_SP = 32f
         /** The main screen's lyrics page as it showed (the roomy column's [com.oneuibook.siren.next.layout.LyricsLook.ROOMY_SP]). */

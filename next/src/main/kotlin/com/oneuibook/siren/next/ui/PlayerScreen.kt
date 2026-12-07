@@ -463,7 +463,15 @@ fun PlayerScreen(
             // (old setBig: 26sp lines 22dp apart, or the big look beside the cover / in the unfolded split; diff item 27)
             // (0.0.7 feedback 7 and 13: the preview and the page each have their size on the cover screen and on the main
             // screen; the main screen's preview starts at 32sp, the cover screen's at 26)
-            val mainScreen = com.oneuibook.siren.next.settings.LyricsPrefs.mainScreen(win.w, win.h)
+            // (0.0.9 feedback 3: in the 폴드 split the cover screen's sizes; changed only once the expand has come to rest,
+            // so the lines stay still while the player grows, 0.0.10 b49 item 2)
+            var expandedAtRest by remember { mutableStateOf(motion.expand.value >= 1f) }
+            androidx.compose.runtime.LaunchedEffect(motion) {
+                androidx.compose.runtime.snapshotFlow { motion.expand.value }.collect { v ->
+                    if (v >= 1f) expandedAtRest = true else if (v <= 0f) expandedAtRest = false
+                }
+            }
+            val mainScreen = com.oneuibook.siren.next.settings.LyricsPrefs.mainSizes(win.w, win.h, kind == WindowKind.FOLD_SPLIT, expandedAtRest)
             val pageSize = com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = true)
             // (0.0.8 b49 feedback 3: each is the size set, in sp; no width rule or base under it any more)
             val style = remember(version, mainScreen) { LyricsStyle.ofSp(app.browse.lyrics.sp(pageSize)) }
