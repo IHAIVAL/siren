@@ -237,6 +237,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             app.editing?.let { com.oneuibook.siren.next.browse.LyricsEditSheet(app, it) }
             app.sharing?.let { com.oneuibook.siren.next.browse.LyricsShareSheet(app, it) }
             MenuLayer(menus, dark)
+            // (user 12-07: the web player's sign-in is required; over everything until it is there)
+            com.oneuibook.siren.next.browse.WebSignInGate(m)
         }
     }
     }

@@ -15,7 +15,7 @@
     <string name="guide_step4">4. Spotifyに接続</string>
     <string name="guide_need_id">先にClient IDを入れてください</string>
     <string name="guide_step4_note">Spotifyのログイン画面で同意するとSirenに戻ります。アプリを作ったアカウントと別のSpotifyアカウントでログインするなら、先にダッシュボードのUser Managementにそのアカウントの名前とメールを追加してください。全曲再生にはSpotify Premiumが必要です。</string>
-    <string name="guide_quota">5. ウェブプレーヤーにログイン（推奨）</string>
+    <string name="guide_quota">5. ウェブプレーヤーにログイン（必須）</string>
     <string name="guide_quota_note">Sirenはアーティスト・アルバム・検索・ライブラリ・プレイリストをまずSpotifyウェブプレーヤーから読み込み、できないときだけ開発者アプリにリクエストします。ログインしておくとライブラリとプレイリストもウェブプレーヤーから読むので、開発者アプリの1日のリクエスト上限がずっと長持ちします。ログインはSpotify自身の画面で行い、ログイン情報はSirenに渡りません。</string>
     <string name="guide_trouble">うまくいかないとき</string>
     <string name="guide_trouble_note">• INVALID_CLIENT: Invalid redirect URI → 手順2のRedirect URIが正確に %1$s か確認\n• INVALID_CLIENT: Invalid client → Client IDをもう一度コピーして貼り付け\n• ログイン後「登録されていないユーザー」(403) → 手順4のようにUser Managementにアカウントを追加\n• 30秒しか再生されない・再生できない → Spotify Premiumか確認</string>
