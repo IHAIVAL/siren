@@ -117,6 +117,8 @@ fun Plateau(
     formTo: PlateauRows.Form = form,
     formK: Float = 0f,
     fold: Float = 0f,
+    /** 1: the small plateau (no title rows; PlayerLayout.plateauCompact, the tablet's panes). */
+    compact: Float = 0f,
     /** The cover, tiny and blurred ([washOf]): the folded card's face, old FoldBar. */
     foldWash: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** A tap on the folded card (0.0.7 feedback 16: it closes the lyrics, back to the player). */
@@ -129,7 +131,7 @@ fun Plateau(
     // music bar on a phone on its side, white on its dark face in either theme (old FoldBar)
     val fk = fold.coerceIn(0f, 1f)
     val fg = androidx.compose.ui.graphics.lerp(if (dark) Color.White else Color(INK), Color.White, fk)
-    val rows = PlateauRows.of(box.w, sheet, form, formTo, formK, fold)
+    val rows = PlateauRows.of(box.w, sheet, form, formTo, formK, fold, compact)
     val playing = s.playback.playing
     // (0.0.15 frame report A, "plateau.face" redrawn and the plateau composed again every frame: the clock is read only
     // where it is drawn, the bar every frame in a layer of its own, the face's glow at about 30 frames a second in its
@@ -234,7 +236,7 @@ fun Plateau(
         // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
         val total = com.oneuibook.siren.next.settings.Looks.showTotal && fk <= 0.5f
         Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
-        FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f, onClick = actions::quality,
+        FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f - compact, onClick = actions::quality,
             look = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk))
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.appLiked == true, s.track?.liked == true, fg, actions)

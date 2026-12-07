@@ -44,6 +44,11 @@ data class PlayerLayout(
     val plateauAlpha: Float = 1f,
     /** 1: the card folded to one row beside the strip (old two-column lyrics on a phone on its side: title, artist, time, ⏯). */
     val plateauFold: Float = 0f,
+    /**
+     * 1: the small plateau, no title rows ([PlateauRows.compactH]); only on the tablet's panes (2.0.0 b68 item 22, user
+     * "축소 플래토 꺼내쓰자": the cover keeps its column's whole width, the card under it gives up its title rows instead).
+     */
+    val plateauCompact: Float = 0f,
     /** How much the mirror shows (old: off on the lyrics page; kept beside the lyrics on two columns). */
     val mirror: Float = 1f,
     /** The phone's lyrics background (old pourCover): the cover page at [pourAt] blurred over the pane, by this much. */
@@ -321,6 +326,7 @@ object Layout {
             plateau = lerp(a.plateau, b.plateau, e),
             plateauAlpha = lerp(a.plateauAlpha, b.plateauAlpha, e),
             plateauFold = lerp(a.plateauFold, b.plateauFold, e),
+            plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e),
             mirror = lerp(a.mirror, b.mirror, mk),
             pour = lerp(a.pour, b.pour, mk), pourAt = lerp(a.pourAt, b.pourAt, e), wash = lerp(a.wash, b.wash, e),
             raise = lerp(a.raise, b.raise, e), queueAlpha = lerp(a.queueAlpha, b.queueAlpha, e),
@@ -607,14 +613,17 @@ object Layout {
             if (tablet) {
                 // (2.0.0 b68 item 22 Z1–Z3, user "탭 3분할, 플래토 삐져나옴" / "위에 플래토 크기랑 재생바 크기 안맞는것도": one
                 // rule with the other two-column screens: the card 8dp in from the column's sides, never over the melt; the
-                // strip right under it, its sides the card's; the cover over them, never covered, smaller and centred in its
-                // column where the height is short, the mirror at its sides. Was old tabletFull: the card 26 … cover + 20,
-                // the strip under the right panes at the rest's place and width)
+                // strip right under it, its sides the card's; the cover over them, never covered. Was old tabletFull: the
+                // card 26 … cover + 20, the strip under the right panes at the rest's place and width)
+                // (user "축소 플래토 꺼내쓰자": the cover keeps the column's whole width; the card is the small plateau (no
+                // title rows) to make the room. Only a window too short even for that still stands the cover smaller,
+                // centred, the mirror at its sides)
                 val vis = half * Classic.LAND_BLEED_SHARE
                 val cardX = pane.l + FLOAT
                 val cardW = half - 2f * FLOAT
+                val cardH = PlateauRows.compactH(PlateauRows.Form.of(r))
                 strip = Box(cardX, stripB - r.strip.h, cardX + cardW, stripB)
-                card = Box(cardX, strip.t - Classic.STRIP_DOCK_GAP - r.card.h, cardX + cardW, strip.t - Classic.STRIP_DOCK_GAP)
+                card = Box(cardX, strip.t - Classic.STRIP_DOCK_GAP - cardH, cardX + cardW, strip.t - Classic.STRIP_DOCK_GAP)
                 val room = card.t - Classic.STAGE_CARD_GAP - top
                 val size = minOf(half, maxOf(half * 0.5f, room))
                 val band = Classic.floorPx(Classic.autoTopBand(maxOf(0f, room - size), 0.5f, 0f, Classic.TOP_SHARE_MIN_FREE), win.density)
@@ -701,7 +710,7 @@ object Layout {
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             cover = coverNow, sheet = sheetOf(coverNow),
-            plateau = lerp(r.card, card, l), plateauFold = fold,
+            plateau = lerp(r.card, card, l), plateauFold = fold, plateauCompact = if (tablet) l else 0f,
             form = if (l >= 1f) formTo else form, formTo = formTo, formK = if (l >= 1f) 0f else l,
             // (b30, user "가사창 계속 재생창 위 버튼 전부 겹쳐짐": the queue opened from the lyrics takes their place in the right
             // column, as old setPanel(2) did; the lyrics and their buttons go while it comes, and come back as it goes)

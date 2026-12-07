@@ -760,7 +760,7 @@ fun PlayerScreen(
                 // (0.0.7 feedback 4, "상단 가사 원문만 띄워서 크기 확보": the original line alone, larger by what the
                 // translation took)
                 pillLines?.let { pl0 -> { m, sp -> LyricsPreview(pl0, lpos, m, LyricsStyle(sp * RAISED_LINE_K, sp * 0.8f), fit = true, captions = false) } },
-                dark, lay.formTo, lay.formK, lay.plateauFold, foldWash = if (lay.plateauFold > 0f) foldWash else null,
+                dark, lay.formTo, lay.formK, lay.plateauFold, compact = lay.plateauCompact, foldWash = if (lay.plateauFold > 0f) foldWash else null,
                 // (0.0.7 feedback 16, "커버 가로에서 하단바 눌렀는데 가사 전체 종료가 아니라 탐색으로 가짐": the folded card
                 // under the cover is the lyrics' way back to the player)
                 onFoldTap = { if (motion.lyrics.targetValue > 0.5f) motion.toggleLyrics() }) {

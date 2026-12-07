@@ -367,7 +367,7 @@ object SelfTest {
         lay.pages?.let { sb.append("pages: ").append(box(it)).append('\n') }
         sb.append("pane: ").append(box(lay.pane)).append('\n')
         sb.append("cover: ").append(box(lay.cover)).append('\n')
-        sb.append("plateau: ").append(box(lay.plateau)).append('\n')
+        sb.append("plateau: ").append(box(lay.plateau)).append(if (lay.plateauCompact > 0f) " compact=" + lay.plateauCompact else "").append('\n')
         if (lay.stripAlpha > 0f) sb.append("strip: ").append(box(lay.strip)).append('\n')
         sb.append("sheet: ").append(box(lay.sheet))
         return sb.toString()

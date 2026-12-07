@@ -20,12 +20,13 @@ class PlateauRowsTest {
 
     /** The rows' height is the plateau box's height the layout gives, at every frame of lyrics and sheet, on every device. */
     @Test fun rowsFillThePlateauBoxEverywhere() {
-        for (win in devices) for (l in steps) for (s in steps) {
-            val lay = Layout.compute(win, Progress(open = 1f, lyrics = l, sheet = s))
+        for (win in devices) for (e in floatArrayOf(0f, 1f)) for (l in steps) for (s in steps) {
+            val lay = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = l, sheet = s))
             // (the plateau turns into the raised block only where the queue is a sheet: lay.raise; on two columns the
-            // queue opens in the right column and the card moves as for the lyrics)
-            val rows = PlateauRows.of(lay.plateau.w, s * lay.raise, lay.form, lay.formTo, lay.formK, fold = lay.plateauFold)
-            assertEquals("$win l=$l s=$s", lay.plateau.h, rows.height, 0.05f)
+            // queue opens in the right column and the card moves as for the lyrics; the tablet's panes take the small
+            // plateau, b68 item 22)
+            val rows = PlateauRows.of(lay.plateau.w, s * lay.raise, lay.form, lay.formTo, lay.formK, fold = lay.plateauFold, compact = lay.plateauCompact)
+            assertEquals("$win e=$e l=$l s=$s", lay.plateau.h, rows.height, 0.05f)
         }
     }
 
@@ -37,6 +38,36 @@ class PlateauRowsTest {
             for ((p, it) in r.items) if (it.alpha > 0.5f && p != Part.BAR) assertTrue("$p w=$w s=$s ${it.box}", inside.contains(it.box))
             val boxes = transport.filter { r[it].alpha > 0.5f }.map { r[it].box }
             for (i in 1 until boxes.size) assertTrue("w=$w s=$s", boxes[i - 1].r <= boxes[i].l + 0.01f)
+        }
+    }
+
+    /**
+     * The small plateau (restored for the tablet's panes, 2.0.0 b68 item 22, user "축소 플래토 꺼내쓰자"): rows evenly
+     * spaced, the same room above and below; no title, no times, no wave; the label row quality + output.
+     */
+    @Test fun compactRowsEvenAndSymmetric() {
+        val r = PlateauRows.of(395f, 0f, compact = 1f)
+        assertEquals(PlateauRows.compactH(PlateauRows.Form()), r.height, 0.01f)
+        val line = r[Part.BAR].box.cy
+        val play = r[Part.PLAY].box
+        val glyph = r[Part.PLAY].sp
+        val glyphTop = play.cy - glyph / 2
+        val glyphFoot = play.cy + glyph / 2
+        assertEquals("room above = room below", line, r.height - glyphFoot, 0.01f)
+        val label = r[Part.QUALITY].box.cy
+        assertEquals("label halfway", label - line, glyphTop - label, 0.01f)
+        assertEquals(label, r[Part.DEVICE].box.cy, 0.01f)
+        for (p in listOf(Part.TITLE, Part.ARTIST, Part.ELAPSED, Part.REMAIN, Part.LYRIC)) assertEquals(p.name, 0f, r[p].alpha, 0f)
+        assertEquals(0f, r.wave, 0f)
+        assertEquals(1f, r[Part.DEVICE].alpha, 0f)
+        // (the tablet's two-column card: its own small form, the buttons inside, apart)
+        val two = PlateauRows.Form(Classic.Form.TWO_COL)
+        for (w in floatArrayOf(450f, 544f)) for (c in steps) {
+            val t = PlateauRows.of(w, 0f, two, compact = c)
+            val inside = Box(0f, 0f, w, t.height)
+            for ((p, it) in t.items) if (it.alpha > 0.5f && p != Part.BAR) assertTrue("$p w=$w c=$c ${it.box}", inside.contains(it.box))
+            val boxes = transport.filter { t[it].alpha > 0.5f }.map { t[it].box }
+            for (i in 1 until boxes.size) assertTrue("w=$w c=$c", boxes[i - 1].r <= boxes[i].l + 0.01f)
         }
     }
 
