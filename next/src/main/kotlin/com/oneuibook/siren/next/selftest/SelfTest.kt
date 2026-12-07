@@ -125,6 +125,7 @@ object SelfTest {
         finishedAt = 0
         phase = "start"
         shotsDir(a).listFiles()?.forEach { it.delete() }
+        shotsTaken = 0
         notifyUi()
         val app = a.applicationContext as SirenApp
         Thread({
@@ -151,6 +152,8 @@ object SelfTest {
         phase = "player"; notifyUi()
         player(a, app)
         art(app, now)
+        phase = "round"; notifyUi()
+        Round(RunEnv(a)).full(app.store.value.track != null)
         phase = "playback"; notifyUi()
         playback(app)
         phase = "spotify"; notifyUi()
@@ -391,7 +394,48 @@ object SelfTest {
         return "INFO"
     }
 
+    /** Pictures taken in this run; at most [Round.MAX_SHOTS] (what the relay takes). */
+    @Volatile private var shotsTaken = 0
+
+    /** The round's way to the run (plan S2): the player's control set, the main thread, the pictures, the report. */
+    private class RunEnv(private val a: Activity) : RoundEnv {
+        override fun drive(): Drive? = SelfTest.drive
+        override fun <T> main(f: () -> T): T? = onMain(f = f)
+        override fun sleep(ms: Long) = Thread.sleep(ms)
+        override fun layout(): String? = onMain { playerNow?.invoke() }
+        override fun shotsLeft(): Int = Round.MAX_SHOTS - shotsTaken
+        override fun shoot(name: String, seams: Boolean): Shot? = try { capture(a, name)?.let { Shot(it.name) } } catch (e: Throwable) { null }
+        override fun watch(ms: Long, action: () -> Unit): List<Frame> = watchFrames(ms, action)
+        override fun report(section: String, name: String, status: String, summary: String, detail: String) {
+            add(section, name).done(status, summary, detail.ifEmpty { null })
+        }
+    }
+
+    /**
+     * Runs [action] on the main thread and writes down, on every frame for [ms], the bottom bar as drawn
+     * ([com.oneuibook.siren.next.ui.Dock.drawn]) and the player's pane and open value (old watchDock). Oldest first.
+     */
+    private fun watchFrames(ms: Long, action: () -> Unit): List<Frame> {
+        val out = java.util.Collections.synchronizedList(ArrayList<Frame>())
+        val until = SystemClock.uptimeMillis() + ms
+        onMain {
+            val cb = object : android.view.Choreographer.FrameCallback {
+                override fun doFrame(t: Long) {
+                    val g = com.oneuibook.siren.next.ui.Dock.drawn
+                    val st = drive?.state()
+                    out.add(Frame(g?.pill, g?.mini, g?.foldTab, st?.pane, st?.open ?: -1f))
+                    if (SystemClock.uptimeMillis() < until) android.view.Choreographer.getInstance().postFrameCallback(this)
+                }
+            }
+            android.view.Choreographer.getInstance().postFrameCallback(cb)
+            action()
+        }
+        Thread.sleep(ms + 100)
+        return synchronized(out) { ArrayList(out) }
+    }
+
     private fun capture(a: Activity, name: String): File? {
+        if (shotsTaken >= Round.MAX_SHOTS) return null
         val win = a.window ?: return null
         val v = win.decorView
         val w = v.width; val h = v.height
@@ -405,6 +449,7 @@ object SelfTest {
             latch.await(3, TimeUnit.SECONDS)
         } finally { ht.quitSafely() }
         if (!ok) { bmp.recycle(); return null }
+        shotsTaken++
         val half = Bitmap.createScaledBitmap(bmp, w / 2, h / 2, true)
         bmp.recycle()
         val f = File(shotsDir(a), "$name.jpg")

@@ -107,7 +107,7 @@
     <string name="selftest_notice_budget80" formatted="false">이번 달 요약 예산 80% 사용</string>
     <string name="selftest_notice_budget">요약 예산 소진, 요약 없이 보냄</string>
     <string name="selftest_notice_credit">API 크레딧 부족, 요약 없이 보냄</string>
-    <string name="selftest_note">이 폰에서만 확인할 수 있는 것을 한 번에 점검해요(30초쯤): 기기와 창 크기, 지금 그려진 플레이어 배치와 화면 캡처, 커버와 미러, 재생 상태와 출력 기기, Spotify 로그인과 응답, 지금 곡의 가사와 가사 제공처 전부. 재생은 건드리지 않아요. 확인하고 싶은 화면에서 플레이어를 열어 둔 채로 실행해 주세요. 끝에 가로·세로로 돌리기(폴더블이면 접기·펴기도)를 차례로 안내해요. 건너뛰어도 돼요.</string>
+    <string name="selftest_note">이 폰에서만 확인할 수 있는 것을 한 번에 점검해요(30초쯤): 기기와 창 크기, 지금 그려진 플레이어 배치와 화면 캡처, 커버와 미러, 재생 상태와 출력 기기, Spotify 로그인과 응답, 지금 곡의 가사와 가사 제공처 전부. 재생은 건드리지 않아요. 곡이 재생 중이면 플레이어를 스스로 움직여요(20초쯤): 닫았다가 재생바로 열고, 커버·가사·대기열·곡 정보를 차례로 띄워 찍은 뒤 처음 상태로 되돌려요. 끝에 가로·세로로 돌리기(폴더블이면 접기·펴기도)를 차례로 안내해요. 건너뛰어도 돼요.</string>
     <string name="selftest_no_relay">이 빌드는 보고서를 보낼 수 없어요. 텍스트로 복사해 주세요</string>
     <string name="lyrics_hook_video">영상 속 한글 번역 읽기</string>
     <string name="lyrics_hook_video_sub">유튜브 링크를 복사해 두면 그 영상을, 아니면 찾아서 읽어요</string>
