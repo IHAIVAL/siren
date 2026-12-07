@@ -1,0 +1,185 @@
+{
+ "app": "next-0.0.14",
+ "device": "samsung SM-F956N",
+ "android": "17",
+ "started": "2026-12-07T15:33:02+09:00",
+ "seconds": 35,
+ "items": [
+  {
+   "section": "device",
+   "name": "phone and app",
+   "status": "INFO",
+   "summary": "0.0.14 · SM-F956N · Android 17",
+   "ms": 0,
+   "detail": "app: Siren Next 0.0.14 (code 63, debug)\ndevice: samsung SM-F956N (q6q), Android 17 \/ API 37, One UI 9.0\nWebView: com.google.android.webview 158.0.8127.92\nlanguage: ko_KR\nwindow: 750x873dp, density 2.4750001, refresh 120 Hz\nbattery saver: false\nnetwork: Wi-Fi\nplaying: Vaundy - 踊り子 (SPOTIFY, 229 s, playing)"
+  },
+  {
+   "section": "device",
+   "name": "crashes and freezes",
+   "status": "INFO",
+   "summary": "last 24 h: 0 crash(es), 0 freeze(s) (ANR) · last exit 12-07 14:43:29 closed by the user",
+   "ms": 0,
+   "detail": "12-07 14:43:29 · closed by the user · importance 125 · [REMOVE TASK] remove task\n12-07 14:43:29 · closed by the user · importance 125 · [FORCE STOP] stop io.github.ihaival.siren.next due to from pid 8023 (com.android.settings)\n12-07 14:39:23 · closed by the user · importance 125 · [REMOVE TASK] remove task\n12-07 14:39:23 · unknown (16) · importance 125 · stop io.github.ihaival.siren.next due to killDueToPackageUpdate\n12-07 11:37:35 · other (system) · importance 400 · [ISOLATED NOT NEEDED] isolated not needed"
+  },
+  {
+   "section": "player",
+   "name": "layout now",
+   "status": "INFO",
+   "summary": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 376.9,55.8,749.9,428.7\nplateau: 384.9,576.7,741.9,766.7 compact=0.0\nstrip: 384.9,778.7,741.9,850.7\nsheet: -89.2,-410.4,1216.1,894.9\npicture: shots\/window.jpg"
+  },
+  {
+   "section": "player",
+   "name": "cover and mirror",
+   "status": "PASS",
+   "summary": "cover and mirror ready, 24 mirrors kept",
+   "ms": 0,
+   "detail": "cover address: yes\ncover: 640x640\nmirror: built\nnext two songs' mirrors built: 2\nmirrors kept on the phone: 24"
+  },
+  {
+   "section": "playback",
+   "name": "state and output",
+   "status": "INFO",
+   "summary": "this phone, up next 11",
+   "ms": 0,
+   "detail": "playing: true, position 33 s of 229 s\nshuffle false, repeat OFF\noutput: this phone\nfrom: ALBUM, up next 11 songs\nin-app player (streaming scope): true\nlast fades (in-app player): none\nin-app player reconnects: 0, pages made again: 0, last no-device recovery: -"
+  },
+  {
+   "section": "spotify",
+   "name": "sign-in and request limit",
+   "status": "PASS",
+   "summary": "signed in, no wait",
+   "ms": 0,
+   "detail": "client ID: 5999…2e55\nsigned in: true, streaming scope: true\nwaiting: no\nweb player fallback: on, usable true, signed in false, answers this run 3 (failed 2)"
+  },
+  {
+   "section": "spotify",
+   "name": "requests (today and this run)",
+   "status": "INFO",
+   "summary": "260 today (146 browsing), 429 × 0",
+   "ms": 0,
+   "detail": "today: 260 requests, 146 browsing (budget 1500)\nthis run: 429 × 0, budget refusals 0, refused paths skipped 2\nlast wait: none\nrefused (not asked for 7 days): \/artists\/2IUl3m1H1EQ7QfNbNWvgru\/top-tracks, \/playlists\/37i9dQZEVXgvuLLK4005a0, \/playlists\/37i9dQZF1E8M8Sru8zCiPq\ntoday by kind:\n  11  GET \/search\n  7  GET \/me\/tracks\n  6  PUT \/me\/player\/play\n  5  GET \/me\/player\n  3  PUT \/me\/player\n  3  GET \/me\/top\/tracks\n  2  GET \/me\/player\/queue\n  1  GET \/me\/player\/recently-played\n  1  GET \/me\/albums\n  1  GET \/me\/top\/artists\n  1  GET \/me\/following\n  1  GET \/me\/playlists\nthis run by kind:\n  11  GET \/search\n  4  GET \/me\/player\n  2  PUT \/me\/player\n  1  PUT \/me\/player\/play\n  1  GET \/me\/player\/queue"
+  },
+  {
+   "section": "spotify",
+   "name": "Web API answer (\/me)",
+   "status": "PASS",
+   "summary": "answered",
+   "ms": 220,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "player state (\/me\/player)",
+   "status": "PASS",
+   "summary": "answered",
+   "ms": 184,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "queue (\/me\/player\/queue)",
+   "status": "PASS",
+   "summary": "19 songs",
+   "ms": 296,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player fallback (an album)",
+   "status": "PASS",
+   "summary": "\"Global Warming\", 18 songs",
+   "ms": 263,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player library (signed in)",
+   "status": "SKIP",
+   "summary": "web player not signed in",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "apple",
+   "name": "web player, sign-in kept",
+   "status": "SKIP",
+   "summary": "Apple Music was never used on this phone",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "apple",
+   "name": "artist art: Apple Music artist page (no sign-in)",
+   "status": "PASS",
+   "summary": "artist art: found 1487570516 with logo, photo 197 KB",
+   "ms": 3881,
+   "detail": "last on this phone: not asked since the app started\nmy artists kept: 0 \/ 0, 0 KB (others 0 KB)"
+  },
+  {
+   "section": "lyrics",
+   "name": "now playing: what was found",
+   "status": "PASS",
+   "summary": "yure.me · NetEase: 50 lines synced, 34 translated",
+   "ms": 0,
+   "detail": "Vaundy - 踊り子\nsource: yure.me · NetEase, 50 lines, synced true, word timing false, translated lines 34, pronunciation true\ncredit lines: 1, first sung line at 1250 ms, made for a 230 s recording (song 229 s)\nlinked by hand: no"
+  },
+  {
+   "section": "lyrics",
+   "name": "providers: the playing song",
+   "status": "PASS",
+   "summary": "5 providers, 60 candidates",
+   "ms": 2915,
+   "detail": "Vaundy - 踊り子\nNetEase: 10\nLRCLIB: 20\nKugou: 20\nQQ Music: 8\nGenius: 2\nbest: NetEase · Vaundy - 踊り子 (230 s, synced null)"
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape",
+   "status": "PASS",
+   "summary": "872x749dp, kept",
+   "ms": 0,
+   "detail": "window 873x750 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=29.898989, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,434.4,749.9\npane: 438.4,0.0,872.7,749.9\ncover: 447.5,29.9,863.5,445.9\nplateau: 446.4,453.9,864.7,643.9 compact=0.0\nstrip: 446.4,655.9,864.7,727.9\nsheet: -72.5,-490.1,1383.5,965.9\npicture: shots\/turn_1_landscape.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait",
+   "status": "PASS",
+   "summary": "749x872dp, kept",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 376.9,55.8,749.9,428.7\nplateau: 384.9,576.7,741.9,766.7 compact=0.0\nstrip: 384.9,778.7,741.9,850.7\nsheet: -89.2,-410.4,1216.1,894.9\npicture: shots\/turn_2_portrait.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "3. folded",
+   "status": "PASS",
+   "summary": "391x959dp, kept",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,391.1,960.0\npane: 0.0,968.0,391.1,1928.0\ncover: 0.0,1033.9,391.1,1425.0\nplateau: 8.0,1602.0,383.1,1814.0 compact=0.0\nstrip: 8.0,1834.0,383.1,1906.0\nsheet: -488.9,545.0,880.0,1913.9\npicture: shots\/turn_3_folded.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape",
+   "status": "PASS",
+   "summary": "959x391dp, kept",
+   "ms": 0,
+   "detail": "window 960x391 kind PHONE_SIDE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=29.898989, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,960.0,391.1\npane: 0.0,399.1,960.0,790.2\ncover: 0.0,399.1,391.1,790.2\nplateau: 475.3,516.2,895.3,708.2 compact=0.0\nstrip: 475.3,716.2,895.3,770.2\nsheet: -488.9,-89.8,880.0,1279.1\npicture: shots\/turn_4_landscape.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait",
+   "status": "PASS",
+   "summary": "391x959dp, kept",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,391.1,960.0\npane: 0.0,968.0,391.1,1928.0\ncover: 0.0,1033.9,391.1,1425.0\nplateau: 8.0,1602.0,383.1,1814.0 compact=0.0\nstrip: 8.0,1834.0,383.1,1906.0\nsheet: -488.9,545.0,880.0,1913.9\npicture: shots\/turn_5_portrait.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "6. unfolded",
+   "status": "PASS",
+   "summary": "749x872dp, kept",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 376.9,55.8,749.9,428.7\nplateau: 384.9,576.7,741.9,766.7 compact=0.0\nstrip: 384.9,778.7,741.9,850.7\nsheet: -89.2,-410.4,1216.1,894.9\npicture: shots\/turn_6_unfolded.jpg"
+  }
+ ]
+}
