@@ -56,6 +56,17 @@ object ArtistArt {
 
     @Volatile var net: Net = Net(::download)
 
+    /** (2.0.0 b68 item 17 R3) Steps of one look-up asked side by side (the artist's songs and its page; photo and logo). */
+    private val pool: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newCachedThreadPool { r ->
+        Thread(r, "artist-art").apply { isDaemon = true }
+    }
+
+    /** [f] started on its own thread (R3); its answer is the future's. */
+    fun <T> async(f: () -> T): java.util.concurrent.Future<T> = pool.submit(java.util.concurrent.Callable { f() })
+
+    /** A future's answer, null when it failed or was cancelled. */
+    fun <T> java.util.concurrent.Future<T>.answer(): T? = runCatching { get() }.getOrNull()
+
     /** A picture's address and size. */
     data class Pic(val url: String, val w: Int, val h: Int)
 
@@ -240,10 +251,14 @@ object ArtistArt {
             val same = candidates(s).filter { norm(it.second) == want }
             if (same.isEmpty()) continue
             for ((id, _, link) in same) {
+                val at = link.substringBefore('?')
+                // (R3) the only artist of that name: its page read while its songs are looked up. With two or more, one
+                // after the other as before, so a same-named other artist's page is never read.
+                val early = if (same.size == 1) async { page(id, at, px) } else null
                 val (l, lg) = json("https://itunes.apple.com/lookup?id=$id&entity=song&limit=200&country=$c")
-                if (l == null) { last = Outcome(null, "lookup", lg?.code ?: 0, "itunes.apple.com"); continue }
-                if (titles(l).none { it in mine }) continue
-                return page(id, link.substringBefore('?'), px)
+                if (l == null) { early?.cancel(true); last = Outcome(null, "lookup", lg?.code ?: 0, "itunes.apple.com"); continue }
+                if (titles(l).none { it in mine }) { early?.cancel(true); continue }
+                return early?.answer() ?: page(id, at, px)
             }
         }
         return if (answered && (last == null || last.stage == "search")) Outcome(null, "match", note = "no artist with these songs") else last ?: Outcome(null, "match")

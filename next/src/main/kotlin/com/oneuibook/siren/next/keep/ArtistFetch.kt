@@ -94,11 +94,13 @@ object ArtistFetch {
             val f = o.found
             if (f != null) {
                 val hp = f.hero
+                val lp = f.logo
+                // (2.0.0 b68 item 17 R3) the photo and the logo come side by side
+                val lf = lp?.let { ArtistArt.async { ArtistArt.picture(it.url) } }
                 val h = hp?.let { ArtistArt.picture(it.url) }
+                val lb = with(ArtistArt) { lf?.answer() }
                 if (hp != null && h != null) {
                     hero = h
-                    val lp = f.logo
-                    val lb = lp?.let { ArtistArt.picture(it.url) }
                     logo = lb ?: ByteArray(0)
                     r = r.copy(appleAt = now, found = true, appleId = f.appleId, page = f.page, bg = f.bg, key = f.key, text1 = f.text1,
                         heroW = hp.w, heroH = hp.h, logoW = if (lb != null) lp!!.w else 0, logoH = if (lb != null) lp!!.h else 0,

@@ -82,6 +82,28 @@ class ArtistArtTest {
         assertFalse(unsure.none)
     }
 
+    /**
+     * (2.0.0 b68 item 17 R3) the only artist of that name: its page is read while its songs are looked up (the look-up
+     * here answers only once the page has been asked, so one after the other it would fail).
+     */
+    @Test fun theOnlyArtistOfThatNameHasItsPageReadWhileItsSongsAreLookedUp() {
+        val one = "{\"resultCount\":1,\"results\":[{\"wrapperType\":\"artist\",\"artistName\":\"Vaundy\",\"artistId\":1487570516," +
+            "\"artistLinkUrl\":\"https://music.apple.com/jp/artist/vaundy/1487570516?uo=4\"}]}"
+        val pageAsked = java.util.concurrent.CountDownLatch(1)
+        pages["https://itunes.apple.com/search?term=Vaundy&entity=musicArtist&limit=5&country=jp"] = { ArtistArt.Got(200, one.toByteArray()) }
+        pages["https://itunes.apple.com/lookup?id=1487570516"] = {
+            if (pageAsked.await(5, java.util.concurrent.TimeUnit.SECONDS)) ArtistArt.Got(200, res("lookup_1487570516.json")) else ArtistArt.Got(503, null)
+        }
+        pages["https://music.apple.com/jp/artist/vaundy/1487570516"] = { pageAsked.countDown(); ArtistArt.Got(200, res("page_vaundy.html")) }
+        use()
+        val o = ArtistArt.find("Vaundy", "jp", listOf("怪獣の花唄"))
+        assertEquals(o.line(), "1487570516", o.found?.appleId)
+        // its songs not this artist's: the page read early is not taken
+        val other = ArtistArt.find("Vaundy", "jp", listOf("Completely unrelated"))
+        assertNull(other.found)
+        assertTrue(other.line(), other.none)
+    }
+
     @Test fun anArtistWithoutALogoHasThePhotoAndColoursOnly() {
         val f = ArtistArt.parsePage(String(res("page_nologo.html")), "1", "https://music.apple.com/us/artist/x/1")
         assertNotNull(f)
