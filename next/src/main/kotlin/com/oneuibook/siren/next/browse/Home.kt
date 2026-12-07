@@ -233,22 +233,25 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
 private fun WaitNotice(m: BrowseModel) {
     val ctx = LocalContext.current
     var wait by remember { mutableStateOf(0L) }
-    var tick by remember { mutableStateOf(0) }
+    var webOff by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             wait = m.spotify.browseWaitMs()
+            // (the web player's sign-in cookie is read off the main thread, not while the page is drawn)
+            webOff = wait > 0L && m.prefs.getBoolean(com.oneuibook.siren.next.spotify.SpotifyOpen.PREF, true) &&
+                !kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { com.oneuibook.siren.next.spotify.SpotifyOpen.signedIn() }.getOrDefault(true)
+                }
             kotlinx.coroutines.delay(1000)
         }
     }
     if (wait <= 0L) return
     Column(Modifier.fillMaxWidth().testTag(TAG_WAIT)) {
         Caption(failedText(ctx, Loaded.Failed(429, "", wait)))
-        val webOff = tick >= 0 && m.prefs.getBoolean(com.oneuibook.siren.next.spotify.SpotifyOpen.PREF, true) &&
-            !runCatching { com.oneuibook.siren.next.spotify.SpotifyOpen.signedIn() }.getOrDefault(true)
         if (webOff) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             PillButton(BIcon.PROFILE, stringResource(R.string.open_signin), false, Modifier.height(44.dp)) {
                 val act = ctx as? android.app.Activity ?: return@PillButton
-                com.oneuibook.siren.next.spotify.SpotifyOpen.signIn(act) { tick++; m.pullRefresh() }
+                com.oneuibook.siren.next.spotify.SpotifyOpen.signIn(act) { webOff = false; m.pullRefresh() }
             }
         }
     }
