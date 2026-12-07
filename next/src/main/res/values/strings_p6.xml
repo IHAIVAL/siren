@@ -23,6 +23,7 @@
     <string name="apple_loading">Opening Apple Music…</string>
     <string name="apple_load_failed">Apple Music\'s web player didn\'t load. Tap to open it and check.</string>
     <string name="apple_play_failed">Apple Music couldn\'t play this</string>
+    <string name="apple_play_failed_code">Apple Music couldn\'t play this (%1$s)</string>
     <string name="apple_signin_needed">Sign in to Apple Music first</string>
     <string name="apple_recent_added">Recently added</string>
     <string name="apple_recent_played">Recently played</string>

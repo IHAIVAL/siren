@@ -55,8 +55,12 @@ object AppleMusic : ApplePage {
     /** Signed in before on this device (only the fact, never a token): a start waits for the page to restore it. */
     private const val PREF_SIGNED = "apple_signed_in"
 
-    /** What the screens show: the page's MusicKit found, signed in, a sign-in being restored, why it could not start. */
-    data class Status(val kit: Boolean = false, val auth: Boolean = false, val restoring: Boolean = false, val problem: String? = null) {
+    /**
+     * What the screens show: the page's MusicKit found, signed in, a sign-in being restored, why it could not start,
+     * and MusicKit's storefront ([sf], e.g. "kr"; empty until the page says it — b65 G10 wants it in the self test).
+     */
+    data class Status(val kit: Boolean = false, val auth: Boolean = false, val restoring: Boolean = false, val problem: String? = null,
+        val sf: String = "") {
         /** MusicKit is up and signed in: the library can be read. */
         val ready: Boolean get() = kit && auth
     }
@@ -229,6 +233,7 @@ object AppleMusic : ApplePage {
         if (web != null) { attach(a, root); return }
         nonce = newNonce()
         set { Status() }
+        mediaPermission = null
         val c = MutableContextWrapper(a)
         ctx = c
         val w = try { WebView(c) } catch (e: Throwable) { set { it.copy(problem = "webview") }; return }
@@ -298,12 +303,21 @@ object AppleMusic : ApplePage {
         calls.clear()
     }
 
+    /**
+     * Whether the page asked for the EME (Widevine) permission and what Siren answered, for the self test's playback
+     * line (b65 G10: a play that fails without the page ever asking points at the licence, not at MusicKit).
+     * null: never asked. Only the answer is kept, never the origin or anything of the licence.
+     */
+    @Volatile var mediaPermission: String? = null
+        private set
+
     private class Chrome : WebChromeClient() {
         override fun onPermissionRequest(r: PermissionRequest) {
             // Apple's player decrypts with Widevine (EME); nothing else is granted, and only to apple.com
-            if (!isAppleHost(r.origin)) { r.deny(); return }
+            if (!isAppleHost(r.origin)) { mediaPermission = "denied (not apple.com)"; r.deny(); return }
             val ok = r.resources.filter { it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID }
-            if (ok.isEmpty()) r.deny() else r.grant(ok.toTypedArray())
+            if (ok.isEmpty()) { mediaPermission = "denied (asked for " + r.resources.size + " other)"; r.deny() }
+            else { mediaPermission = "granted (protected media)"; r.grant(ok.toTypedArray()) }
         }
 
         /** MusicKit's authorize() opens Apple's sign-in in a new window: it gets a child WebView in the sign-in window. */
@@ -451,7 +465,8 @@ object AppleMusic : ApplePage {
     private fun applyStatus(o: JSONObject) {
         val was = authorized
         val now = o.optBoolean("auth", was)
-        set { it.copy(auth = now, restoring = if (now) false else it.restoring) }
+        val sf = o.optString("sf", "")
+        set { it.copy(auth = now, sf = if (sf.isNotEmpty()) sf else it.sf, restoring = if (now) false else it.restoring) }
         if (now) {
             rememberSigned(true)
             if (!was) persist()

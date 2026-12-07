@@ -23,6 +23,7 @@
     <string name="apple_loading">Apple Musicを開いています…</string>
     <string name="apple_load_failed">Apple Musicのウェブプレーヤーを開けませんでした。タップして開いて確認してください。</string>
     <string name="apple_play_failed">Apple Musicで再生できませんでした</string>
+    <string name="apple_play_failed_code">Apple Musicで再生できませんでした (%1$s)</string>
     <string name="apple_signin_needed">先にApple Musicにサインインしてください</string>
     <string name="apple_recent_added">最近追加した項目</string>
     <string name="apple_recent_played">最近再生した曲</string>
