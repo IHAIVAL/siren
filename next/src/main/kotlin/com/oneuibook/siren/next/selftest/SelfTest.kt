@@ -144,6 +144,7 @@ object SelfTest {
         val now = app.store.value.track
         phase = "device"; notifyUi()
         device(a, app)
+        exits(a)
         phase = "player"; notifyUi()
         player(a, app)
         art(app, now)
@@ -302,6 +303,15 @@ object SelfTest {
         sb.append("playing: ").append(if (t == null) "nothing" else label(t) + " (" + t.id.source + ", " + t.durationMs / 1000 + " s, " +
             (if (app.store.value.playback.playing) "playing" else "paused") + ")")
         it.done("INFO", BuildConfig.VERSION_NAME + " · " + Build.MODEL + " · Android " + Build.VERSION.RELEASE, sb.toString())
+    }
+
+    /** How the app last ended (crashes, freezes): WARN when one came in the last day (Fable 0.0.13 b62 analysis, fix 1). */
+    private fun exits(c: Context) {
+        val it = add("device", "crashes and freezes")
+        val ex = Exits.system(c)
+        val now = System.currentTimeMillis()
+        val bad = ex.any { x -> Exits.bad(x.reason) && now - x.at < 24 * 3600_000L }
+        it.done(if (bad) "WARN" else "INFO", Exits.summary(ex, now), Exits.text(ex, Exits.kept(dir(c))))
     }
 
     private fun oneUi(): String? = try {

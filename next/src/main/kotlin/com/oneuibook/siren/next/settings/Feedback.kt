@@ -140,6 +140,14 @@ object Feedback {
         sb.append("- playing: ").append(if (t == null) "nothing" else (if (s.playback.playing) "playing" else "paused") + " · " +
             when (t.id.source) { Source.LOCAL -> "on-device song"; Source.SPOTIFY -> "Spotify"; else -> t.id.source.name }).append('\n')
         sb.append("- last self test: ").append(SelfTest.summaryLine(c)).append('\n')
+        // (Fable 0.0.13 b62 analysis, fix 1: the app's last crashes and freezes go with what the person writes)
+        runCatching {
+            val ex = com.oneuibook.siren.next.selftest.Exits.system(c)
+            sb.append("- ").append(com.oneuibook.siren.next.selftest.Exits.summary(ex, System.currentTimeMillis())).append('\n')
+            if (ex.any { com.oneuibook.siren.next.selftest.Exits.bad(it.reason) })
+                sb.append("\nCrashes and freezes:\n").append(com.oneuibook.siren.next.selftest.Exits.text(ex.filter { com.oneuibook.siren.next.selftest.Exits.bad(it.reason) }.take(3),
+                    com.oneuibook.siren.next.selftest.Exits.kept(SelfTest.dir(c)).take(1)).prependIndent("    ")).append('\n')
+        }
         // (old PlayWatch: Next keeps no play log of its own; the recap's count of plays stands in)
         val plays = runCatching { RecapStore.recent(c, 8) }.getOrDefault(emptyList())
         if (plays.isNotEmpty()) {
