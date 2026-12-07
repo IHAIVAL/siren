@@ -173,8 +173,9 @@ class LyricsStore(
         val l = o.optJSONObject("lyrics")
         if (l == null) { if (age > NONE_KEEP_MS) null else Kept(LyricsFor.None, false) }
         else if (age > FOUND_KEEP_MS) null
-        // (lyrics laid on a page's lines under an older rule are laid again once: 0.0.15 frame report 4, lines left out)
-        else if (l.has("page") && o.optInt("r") < RULES) null
+        // (lyrics laid on a page's lines under an older rule are laid again once: 0.0.15 frame report 4, lines left out;
+        // 2.0.0 b68 M4: every filled one, Namuwiki's too, whose source names the filling one before the synced one)
+        else if ((l.has("page") || l.optString("source").contains(" · ")) && o.optInt("r") < RULES) null
         else Kept(LyricsFor.Found(LyricsJson.from(l)), o.optBoolean("ni", false))
     }.getOrNull()
 
@@ -196,9 +197,10 @@ class LyricsStore(
         const val NONE_KEEP_MS = 24L * 3600 * 1000
         /**
          * The rule a page's lines were laid on synced lyrics with; kept lyrics from a page under an older one are looked
-         * up again. 1: 0.0.17, the lines a page has between found ones are kept (Pairs.Keep.BETWEEN).
+         * up again. 1: 0.0.17, the lines a page has between found ones are kept (Pairs.Keep.BETWEEN). 2: 2.0.0 b68 M1/M2,
+         * word-synced lyrics keep their lines (Pairs.lay), page lines timed inside their line's span.
          */
-        const val RULES = 1
+        const val RULES = 2
     }
 }
 

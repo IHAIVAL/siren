@@ -95,4 +95,29 @@ class LyricsLookupTest {
         // (no end: 85 % of the way to the next line, "here" 8 of 12 characters in)
         assertEquals(10_000L + Math.round(8.0 / 12 * 3400), at["here"])
     }
+
+    private fun keptFile(dir: java.io.File, id: TrackId) = java.io.File(dir,
+        java.security.MessageDigest.getInstance("SHA-1").digest(id.value.toByteArray()).joinToString("") { "%02x".format(it) } + ".json")
+
+    @Test fun m4FilledLyricsKeptUnderTheOldRuleAreLaidAgainOnce() {
+        val dir = Files.createTempDirectory("lyr_m4").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        val old = lyr("Namuwiki · " + AppleTtml.NAME)
+        keptFile(dir, t.id).writeText(org.json.JSONObject().put("at", System.currentTimeMillis()).put("r", 1).put("lyrics", LyricsJson.to(old)).toString())
+        var asked = 0
+        val s = LyricsStore(dir, io, { _, _ -> asked++; lyr("yure.me · " + AppleTtml.NAME) })
+        s.follow(state())
+        drain(io)
+        assertEquals("laid again under rule ${LyricsStore.RULES}", 1, asked)
+        val s2 = LyricsStore(dir, io, { _, _ -> asked++; lyr("x") })
+        s2.follow(state())
+        drain(io)
+        assertEquals("once", 1, asked)
+        // (lyrics no page filled are kept as they are)
+        keptFile(dir, t.id).writeText(org.json.JSONObject().put("at", System.currentTimeMillis()).put("r", 1).put("lyrics", LyricsJson.to(lyr("LRCLIB"))).toString())
+        LyricsStore(dir, io, { _, _ -> asked++; lyr("x") }).follow(state())
+        drain(io)
+        assertEquals(1, asked)
+        io.shutdown(); dir.deleteRecursively()
+    }
 }
