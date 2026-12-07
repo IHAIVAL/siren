@@ -52,23 +52,33 @@ class ClassicTest {
         val oldGap = if (oldStrip0 != null) oldStrip0.t - d.getValue("view:infoCard").b else Classic.STRIP_DOCK_GAP
         // (two columns centre their block in the window: it comes down half the strip's way)
         val lift = if (form == Classic.Form.TWO_COL) stripDown / 2f else stripDown + maxOf(0f, oldGap - Classic.STRIP_DOCK_GAP)
+        // (b67, the user's word 12-07 "플래토 상하 좀 더 줄이지? 아티스트 탭 뒤로 재생바 물결 지나가게 하고 여타 여백좀
+        // 줄이면", a fifth place, the phone-shaped cards: the buttons [ft] lower (less foot), the bar and times with them,
+        // the title [ft] + BLEED_SEEK_UP lower (the bar's wave behind the artist's line) and the card's top [trim] lower
+        // in all (less room over the title); the cover has that much more room)
+        val bleed = form == Classic.Form.BLEED || form == Classic.Form.BLEED_SIDE
+        val bs = form == Classic.Form.BLEED_SIDE
+        // (the short-cover card's buttons stood stripH − 110dp under the strip's top; now the one rule)
+        val ft = if (!bleed) 0f else if (rest.shortCover) 68f - rest.strip.h else (if (bs) 32f else 40f) - Classic.bleedFoot(bs)
+        val su = if (bleed) Classic.BLEED_SEEK_UP else 0f
+        val trim = if (bleed) ft + su + (if (bs) 11f else 20f) - Classic.bleedPad(bs) else 0f
         val oldArt = d["rect:art"]
         // (b42, the user's word 12-06 "와이드 폴드 내부(4:3 에뮬레이팅)인데 커버 왜 꽉 차지..?", a third place: the wide upright
         // window too short for the whole cover over the card. The cover ends at the card's top, whole and centred; the
         // card, the strip and the lines are the cover's width, where the old ones are otherwise.)
-        val fitTo: R? = if (fit) d.getValue("view:infoCard").let { c -> val size = c.t + down + lift - pane.t; val mid = (pane.l + pane.r) / 2f
+        val fitTo: R? = if (fit) d.getValue("view:infoCard").let { c -> val size = c.t + down + lift + trim - pane.t; val mid = (pane.l + pane.r) / 2f
             R(mid - size / 2f, pane.t, mid + size / 2f, pane.t + size) } else null
         if (fitTo != null) {
             near("cover", rest.cover, fitTo)
-            assertEquals("$shot cover whole, inside the window", true, rest.cover.w < pane.r - pane.l - 40f && abs(rest.cover.w - rest.cover.h) < 0.01f)
-        } else if (form == Classic.Form.BLEED_SIDE && lift > 0f && oldArt != null) {
-            // (the split's side: the cover takes the room down to the card, so it is [lift] bigger, centred, from the top)
-            val size = oldArt.b - oldArt.t + lift
+            assertEquals("$shot cover whole, inside the window", true, rest.cover.w < pane.r - pane.l - 2f * Classic.PLATEAU_FLOAT && abs(rest.cover.w - rest.cover.h) < 0.01f)
+        } else if (form == Classic.Form.BLEED_SIDE && lift + trim > 0f && oldArt != null) {
+            // (the split's side: the cover takes the room down to the card, so it is [lift] + [trim] bigger, centred, from the top)
+            val size = oldArt.b - oldArt.t + lift + trim
             val mid = (oldArt.l + oldArt.r) / 2f
             near("cover", rest.cover, R(mid - size / 2f, oldArt.t, mid + size / 2f, oldArt.t + size))
-        } else if ((down > 0f || lift > 0f) && form != Classic.Form.V4 && oldArt != null) {
+        } else if ((down > 0f || lift > 0f || trim > 0f) && form != Classic.Form.V4 && oldArt != null) {
             val c = rest.cover
-            val most = maxOf(0f, down) + lift
+            val most = maxOf(0f, down) + lift + trim
             assertEquals("$shot cover: Next $c vs old $oldArt, at most $most lower", true, abs(c.l + pane.l - oldArt.l) <= 1.2f && abs(c.w - (oldArt.r - oldArt.l)) <= 1.2f &&
                 abs(c.h - (oldArt.b - oldArt.t)) <= 1.2f && c.t + pane.t >= oldArt.t - 1.2f && c.t + pane.t <= oldArt.t + most + 1.2f)
         } else if (form == Classic.Form.V4 && oldArt != null) {
@@ -82,9 +92,9 @@ class ClassicTest {
         val oldCard = d["view:infoCard"]?.let { it.copy(t = it.t + lift, b = it.b + lift) }?.let {
             // (the split's side: a card as wide as the cover and 12dp each side widens with the cover)
             if (form == Classic.Form.BLEED_SIDE && pane.r - pane.l >= 560f && it.r - it.l < pane.r - pane.l - 2f * Classic.PLATEAU_FLOAT - 0.5f)
-                it.copy(l = it.l - lift / 2f, r = it.r + lift / 2f) else it }
+                it.copy(l = it.l - (lift + trim) / 2f, r = it.r + (lift + trim) / 2f) else it }
         near("plateau", rest.card, if (form == Classic.Form.TWO_COL && oldCard != null)
-            oldCard.copy(l = pane.l + (pane.r - pane.l) / 2f) else oldCard?.copy(t = oldCard.t + down)?.let { if (fitTo != null) it.copy(l = fitTo.l, r = fitTo.r) else it })
+            oldCard.copy(l = pane.l + (pane.r - pane.l) / 2f) else oldCard?.copy(t = oldCard.t + down + trim)?.let { if (fitTo != null) it.copy(l = fitTo.l, r = fitTo.r) else it })
         val oldStrip = (d["view:wideStrip"] ?: d["view:actionPill"]?.let { R(pane.l + Classic.PLATEAU_FLOAT, it.t, pane.r - Classic.PLATEAU_FLOAT, it.t + rest.strip.h) })
             ?.let { val k = if (form == Classic.Form.TWO_COL) lift else stripDown; it.copy(t = it.t + k, b = it.b + k) }
         near("strip", rest.strip, if (form == Classic.Form.TWO_COL && oldStrip != null) oldStrip.copy(l = pane.l + (pane.r - pane.l) / 2f)
@@ -92,14 +102,16 @@ class ClassicTest {
         near("more", rest.more.let { Box(it.l + pane.l, it.t, it.r + pane.l, it.b).offset(-pane.l, 0f) }, d["view:more"]?.let { R(it.l, it.t, it.r, it.b) })
         if (preview) near("preview", rest.preview, d["rect:nowLineRect"]?.let { r ->
             if (form == Classic.Form.TWO_COL) r.copy(l = pane.l + (pane.r - pane.l) / 2f + 24f, t = r.t + lift, b = r.b + lift)
-            else r.copy(t = r.t + down + lift, b = r.b + down + lift).let { if (fitTo != null) it.copy(l = fitTo.l + 16f, r = fitTo.r - 16f) else it } })
+            else r.copy(t = r.t + down + lift + trim, b = r.b + down + lift + trim).let { if (fitTo != null) it.copy(l = fitTo.l + 16f, r = fitTo.r - 16f) else it } })
         // the card's rows (PlateauRows.classic), in the old card's coordinates (the card's top DOWN lower, see above: the
         // title, the bar and the times with it, the buttons where the old ones are)
-        val card = d.getValue("view:infoCard").let { it.copy(t = it.t + down + lift, b = it.b + lift) }
-        val rows = PlateauRows.of(card.r - card.l, 0f, 0f, PlateauRows.Form.of(rest))
+        val card = d.getValue("view:infoCard").let { it.copy(t = it.t + down + lift + trim, b = it.b + lift) }
+        val rows = PlateauRows.of(card.r - card.l, 0f, PlateauRows.Form.of(rest))
         assertEquals("$shot card height", card.b - card.t, rows.height, 1.2f)
         val buttons = setOf("view:shuffleBtn", "view:prev", "view:play", "view:next", "view:repeatBtn")
-        fun old(view: String): R? = d[view]?.let { if (view in buttons) it.copy(t = it.t + lift, b = it.b + lift) else it.copy(t = it.t + down + lift, b = it.b + down + lift) }
+        val upper = setOf("view:title", "view:artist", "view:plus", "view:heart", "view:more")
+        fun old(view: String): R? = d[view]?.let { val k = if (view in buttons) lift + ft else if (view in upper) down + lift + ft + su else down + lift + ft
+            it.copy(t = it.t + k, b = it.b + k) }
         fun row(part: PlateauRows.Part, view: String, tol: Float = 1.5f, height: Boolean = true) {
             val r = old(view) ?: return
             val b = rows[part].box.offset(card.l, card.t)

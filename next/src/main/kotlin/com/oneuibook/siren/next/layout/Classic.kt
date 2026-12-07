@@ -135,14 +135,17 @@ object Classic {
         // (b67, user "스와이프 제스처-재생중바-플래토 사이 간격은 줄여": the card's foot STRIP_DOCK_GAP over the strip on
         // every window, as two columns have it; it was 20dp upright, 12 on the split's side. Everything above the card
         // comes down with it)
-        val ctrlY = if (c) stripTop + (stripH - 64f) - 46f else stripTop - STRIP_DOCK_GAP - (if (side) 32f else 40f)
+        val ctrlY = stripTop - STRIP_DOCK_GAP - bleedFoot(side)
         // (b32, user "접은화면 플래토 두깨말인데 시간줄이랑 버튼줄이랑 간격 너무 넓지 않나?" → "ㅇㅇ": the phone-shaped card's
         // times stand BLEED_TIMES_UP above the transport's middle, 52dp; 0.20.0 has 66 there, 38dp of air over the buttons
         // against 23 under them. The buttons and the card's foot stay; title, bar and times come down 14dp)
         val timesY = ctrlY - (if (c) 62f else if (side) 47f else BLEED_TIMES_UP)
         val seekY = timesY - 28f
-        val titleY = seekY - 72f
-        val padTop = if (side) 11f else 20f
+        // (b67, user "플래토 상하 좀 더 줄이지? 아티스트 탭 뒤로 재생바 물결 지나가게 하고 여타 여백좀 줄이면": the bar
+        // BLEED_SEEK_UP nearer the title, its wave running behind the artist's line; less room over the title and
+        // under the buttons. One rule for every phone-shaped card)
+        val titleY = seekY - 72f + BLEED_SEEK_UP
+        val padTop = bleedPad(side)
         val dotsY0 = titleY - 22f
         val limit = dotsY0 - (if (c) 40f else 64f)
         // coverFit
@@ -175,7 +178,7 @@ object Classic {
                 Box(0f, s + band, W, s + band + hh)
             }
         }
-        val cb = min(ctrlY + (if (side) 32f else 40f), stripTop - STRIP_DOCK_GAP)
+        val cb = min(ctrlY + bleedFoot(side), stripTop - STRIP_DOCK_GAP)
         // (old bleedColW: beside a cover narrower than a wide pane the card's column is the cover's width and 12dp each side)
         val colW = if (cover.w < W - 0.5f && W >= 560f) min(W, cover.w + 24f) else W
         val colX = (W - colW) / 2f
@@ -217,6 +220,13 @@ object Classic {
         val more = Box(W - 12f - m, s + 8f, W - 12f, s + 8f + m)
         return Rest(Form.V4, cover, card, strip, preview, more, 0f, false)
     }
+
+    /** b67: the phone-shaped card's bar this much nearer its title than 0.20.0's (its wave behind the artist's line). */
+    const val BLEED_SEEK_UP = 20f
+    /** b67: the phone-shaped card's room over its title (0.20.0: 20, beside the pages 11). */
+    fun bleedPad(side: Boolean) = if (side) 8f else 14f
+    /** b67: the phone-shaped card's foot under the transport's middle (0.20.0: 40, beside the pages 32). */
+    fun bleedFoot(side: Boolean) = if (side) 28f else 34f
 
     /** The phone-shaped card: its times row's top above the transport's middle (0.20.0: 66; the user's word 12-06). */
     const val BLEED_TIMES_UP = 52f

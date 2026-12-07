@@ -208,14 +208,15 @@ object PlateauRows {
         val k = f.kind
         if (k == Classic.Form.BLEED || k == Classic.Form.BLEED_SIDE) {
             val side = k == Classic.Form.BLEED_SIDE
-            val title = if (side) 11f else 20f
+            val title = Classic.bleedPad(side)
             val plus = 48f
             val plusCy = title + 16.7f
             actions(plusCy, plus, right = 8f)
             val tr = w - 8f - plus - 4.2f
             put(Part.TITLE, Box(16f, title, tr, title + 33.9f), sp = 24f)
             put(Part.ARTIST, Box(16f, title + 33.9f, tr, title + 59.8f), sp = 16.5f)
-            val seek = title + 72f
+            // (b67: the bar Classic.BLEED_SEEK_UP nearer the title, its wave behind the artist's line)
+            val seek = title + 72f - Classic.BLEED_SEEK_UP
             // (the old bar's line runs near its view's foot, h − 7dp, the view starting 12dp above seekY: seekY + 14.1;
             // b30 compare: Next's line was 14dp too high)
             bar(seek + BLEED_LINE, l = 16f)
