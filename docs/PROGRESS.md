@@ -4572,7 +4572,7 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 | 항목 | 고친 것 | 테스트 |
 |---|---|---|
 | E 분할 가운데 선이 툭 나타남 | 여는 동안에도 선·손잡이가 칸 왼쪽에 붙어 `bandAlpha`로 같이 들어옴, 손잡이는 열린 뒤에만 터치 | `B65LayoutTest.bandAndGripComeInWithThePane` |
-| G9 줄 바뀔 때 반 줄 | Crossfade 대신 `SlotFade`(ModulateAlpha, 오프스크린 없음), 미리보기 페이드도 ModulateAlpha | `LyricsShotTest` 중간 페이드(160 ms) 위쪽 넘친 줄 있음 |
+| G9 줄 바뀔 때 반 줄 | Crossfade 대신 `SlotFade`: 박스 크기 레이어 없이 페이드 값을 줄 자신의 레이어(`Fitted`, 넘친 부분 포함)에 줌. 두 슬롯을 줄 번호로 key → 나가는 줄이 다시 조합되지 않아 가사 라이브러리의 비동기 레이아웃 동안 빈칸이 안 생김(시험에서 나가는 줄이 통째로 사라지던 것). 박스 크기 ModulateAlpha 레이어는 소프트웨어 그림에서 여전히 위를 잘랐음 | `LyricsShotTest` 중간 페이드(160 ms) 위쪽 넘친 줄 있음 |
 | G3 영상 위 가사 | 항상 흰 글자 SrcOver + 줄 레이어의 드롭 섀도(`previewShadow`, RenderEffect; 라이브러리가 글자 그림자를 안 그려 흰 커버에서 노래 줄이 안 보였음). `PreviewInk`·`footLight`·클립 밝기 기록(`setLum`, 기록 "l") 삭제 | `LyricsShotTest` 흰·검은 바탕(그림자 모양은 소프트웨어 렌더에 안 나와 기기 확인) |
 | G11 커버+미러 한 몸 | 커버만 있는 Art를 내보내지 않음: 저해상도 미러(셀 1/4)와 함께 바로, 전체 미러는 우선순위 줄(넘겨 받은 곡이 맨 앞, 필요 없어진 곡은 버림) | `MirrorDiskTest`(새 `aSkipsSongJumpsTheQueue…`), `ArtTest` |
 | K1–K3 곡 넘김 지연 | ⏭/⏮ 누르는 순간 요청(슬라이드와 겹침, 도착이 빠르면 슬라이드 끝 프레임에 내려놓음), 미리 만들기 다음 3곡(Canvas는 2곡 그대로), `SkipTrace` 자가 진단 "player/skip trace"(요청·상태·화면 ms, 그림 준비, 예상/실제 다음 곡 id, 플레이어의 다음 곡) | 동작 검사 G9 바꿈(누르는 순간 요청), `PlayerStateTest`·`ArtTest` 3곡 |
@@ -4591,6 +4591,6 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 | G12 가수 페이지 | wideArtwork/wideVideoArtwork 있으면 전면 히어로, 없으면 원형 사진(circleArtwork `cc`) + 흐린 배경 + 로고. 600dp 이상: 최신 발매 + 인기곡 3줄 페이지, 앨범/싱글 레일. 옛 기록은 한 번 다시 받음. 테스트 자료는 Apple 실제 Vaundy 값 | `ArtistArtTest`, `ArtistKeepTest`, `ArtistPageWideTest`(따로 JVM) |
 | R1–R4 홈 최근 재생 | `BrowseModel.onState`(SirenApp 구독): 재생 중인 곳을 바로 맨 앞(늦게 온 이름 채움), 30초 넘게 들은 곡 20개를 "최근·많이 들은 곡" 맨 앞, 재생 + 30분이면 홈이 보일 때 기록 다시 물음, 자가 진단 "home recent" | `BrowseDataTest` 연결 테스트 2개 |
 
-바뀐 규칙에 맞춰 고친 테스트: `CanvasFitTest`(F2/F3 → 폭 맞춤), `ArtTest`·`PlayerStateTest`(미리 만들기 3곡), 동작 검사 G9(요청 시점)·CV2/CV3(탭 = 작은 플래토), `ArtistArtTest` 로고 크기(실제 3059×589), `LyricsLinkTest` HAS_TRANS. 지운 테스트(지운 기능): `AmbientTest.previewInkOverAClipIsDecidedOnTheLoopsMean`, `CanvasStoreTest`의 밝기 기록 부분.
+바뀐 규칙에 맞춰 고친 테스트: `CanvasFitTest`(F2/F3 → 폭 맞춤), `ArtTest`·`PlayerStateTest`(미리 만들기 3곡), 동작 검사 G9(요청 시점)·CV2/CV3(탭 = 작은 플래토), `ArtistArtTest` 로고 크기(실제 3059×589), `LyricsLinkTest` HAS_TRANS, `LyricsShotTest` 검은 클립 검사 영역(노래 중인 첫 줄), `ArtistPageWideTest`(화면 800x2000dp, 옆 카드의 넷째 곡은 잘리지 않은 위치로 봄). 지운 테스트(지운 기능): `AmbientTest.previewInkOverAClipIsDecidedOnTheLoopsMean`, `CanvasStoreTest`의 밝기 기록 부분.
 
 [실기기] 영상 탭 작은 플래토, 최근 앱 다녀오기, 흰 커버 위 미리보기 그림자, 영상↔앰비언트 경계, 자가 진단의 skip trace / apple playback / lyric video reading / home recent 줄.
