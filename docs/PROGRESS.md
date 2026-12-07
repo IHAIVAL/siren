@@ -4651,3 +4651,20 @@ Apple Music 홈을 Spotify 홈의 구역 배치로(H0–H4, 자세한 페이지 
 - 넓은 화면: 최신 발매와 인기곡 카드가 한 LazyRow로 같이 옆으로 넘어가고 카드마다 페이지 여백에 멈춤(멈춘 첫 모습은 예전과 같은 자리).
 - 테스트: `ArtistReleasesTest`(새, 60개 목록에서 앨범 4개 모두, 웹 2페이지만 묻고 API 안 물음, 종류별 답에 다른 종류 없음, 실제 웹 답으로 싱글/EP 14개, API 대체, 한 번만 비우기), `ArtistPageWideTest`에 줄 10개·">" 하나·격자 15개·이름 300px/사진 90px 확인 추가.
 - 실기기 확인 필요: Vaundy 앨범 줄에 strobo/replica, 싱글 및 EP ">" → 격자, 스크롤 때 사진이 뒤처지는 느낌, 폴드 울트라 안쪽에서 최신 발매+인기곡 한 줄 넘김.
+
+### 2.0.0 묶음 다+라: 첫 Spotify 연동 부하(9번 F1–F7) + Spotify 청취 통계(10번 T1–T3) (12-08, Opus 스레드 "Ease first Spotify sync and add stats", 브랜치 `claude/project-thread-c8pxt2`, 7higg8 @ 4150621e 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.0-first-sync-load.md`, `2.0.0-spotify-listening-stats.md`. 기본값은 분석 문서 것 그대로(200곡, Canvas 100곡, 30초).
+
+- F3 `spotify/LikedList.kt`(새): 좋아요 목록을 읽는 곳 하나. ✓(`LikedSongs`)와 미리 준비(`Pregen`)가 같은 인스턴스(`app.browse.liked.list`)와 같은 파일(`files/pregen/liked_list.json`, 예전 Pregen 파일 그대로)을 씀. 첫 장은 웹 플레이어(또는 신선한 보관 답) 먼저, 아니면 개발자 API. 첫 장의 개수·최신 곡이 보관 목록과 같고 7일 안이면 보관 목록(그 한 장만 물음). 아니면 웹 플레이어 장은 1.5초 간격, 개발자 API만 되는 장은 앞 개발자 API 장에서 30초 뒤. 429 중이면 아무것도 안 물음, 도중에 끊기면 읽은 장 + 예전 목록 나머지(안 좋아요로 치지 않음). ✓는 장마다 채워짐. 읽기는 전용 스레드 `siren-liked`(30초 간격이 browse 스레드를 막지 않게). 예전 LikedSongs의 "같으면 첫 장만" 규칙은 보관 목록 기준으로 바뀜(최초 한 번은 다시 전체를 읽을 수 있음).
+- F4 처음 연동(LikedSongs에 읽은 적 없음): 첫 장의 ✓ 바로, 나머지는 1분(`FIRST_REST_MS`) 뒤.
+- F1 미리 준비 작업 조건에 기기 쉬는 중(`setRequiresDeviceIdle`) 추가(예전 작업은 조건이 없으면 다시 등록). 백그라운드 실행은 Siren이 화면에 오거나 재생하면 하던 곡까지만 하고 멈춤(`STOP_BUSY`, 설정에 "앱을 쓰는 동안 멈췄어요"). 가수 미리 받기(ArtistAhead)도 같이 멈춤. "지금 실행"은 그대로(화면에 있으면 한 곡씩).
+- F2 백그라운드 실행은 할 일이 있는 곡 중 최신 200곡(`RUN_SONGS`)만, 나머지는 다음 실행(`STOP_MORE`, JOB_SOON은 다시 잡힘). Canvas는 실행당 100곡(`CANVAS_PER_RUN`, 지금 실행에도 적용). "지금 실행"은 곡 수 제한 없음.
+- F5는 이미 코드에 있음(문서와 다름): 12-07 15:45 사용자 요청으로 Spotify 연동 뒤 웹 플레이어 로그인 카드(`WebGate`)가 필수. 손대지 않음.
+- F6 자가 진단 spotify 묶음에 "liked list and songs made ahead"(웹/개발자 API 장 수, 전체 읽기·끊긴 횟수, 429 수, Pregen 상태와 마지막 실행: 백그라운드/수동, 고른 곡 수, Canvas 수, 만든 MB, 걸린 초, 멈춘 이유). 프레임 보고서 머리에 `pregenNow`, `jankyWhilePregen`, 느린 프레임 줄 끝에 `| pregen running`.
+- T1 "Spotify 청취 통계 열기": 설정 > Spotify 계정 > Spotify 청취 통계, Spotify 리캡 화면 hero 카드 아래. 청취 통계로 바로 가는 링크는 확인 못 해서 Spotify 앱을 열고 "프로필 사진 › 청취 통계" 안내 토스트, 앱이 없으면 Spotify 도움말 페이지.
+- T3 리캡 저장 한도 600/500 → 6000/5000(곡·달 칸).
+- T2 `browse/SpotifyHistory.kt`(새): ZIP 또는 JSON 여러 개를 골라 기기 안에서만 읽음(`android.util.JsonReader`, 라이브러리 추가 없음). 확장 스트리밍 기록(`ts`, `ms_played`, `spotify_track_uri`, `master_metadata_*`), 계정 데이터의 짧은 기록(`endTime`, `msPlayed`, `artistName`, `trackName`; 이름으로 다른 파일의 id를 찾고, 없으면 `spotifyname:` id), 영상 기록·팟캐스트는 뺌. 30초 이상이 재생 1회(Spotify의 스트림 기준, 제 기본값), 들은 시간은 모든 재생. `RecapStore`가 `recap_spotify.json`에 곡·달 단위로 보관, 다시 가져오면 바꿈. Siren이 센 것과 같은 곡·달은 큰 쪽만(두 번 세지 않음). 리캡에 세 번째 칸 "청취 기록"(가져온 뒤에만): 이번 달/올해/전체 + 지난 해마다. 곡 정보 창 통계에도 들어감. 설정에 요청 페이지(spotify.com/account/privacy), 가져오기, 지우기, 설명.
+- F7 같은 가져오기에서 `YourLibrary.json`의 `tracks[].uri`로 좋아요 ✓를 바로 채움(목록 읽기는 그대로 뒤에서). 플레이리스트 파일은 안 씀(Spotify 플레이리스트 id가 없어 맞출 수 없음).
+- 테스트: `LikedListTest`(새, 5), `SpotifyStatsTest`(새, 2), `SpotifyHistoryTest`(새, 5), `PregenTest`에 F1·F2(+F6 줄) 2개, `BrowseDataTest`에 F4 1개와 기존 좋아요 목록 테스트에 보관 파일·30초 간격 확인, `RecapTest`의 600/500 테스트를 새 한도로(파일을 미리 채워 확인).
+- 실기기 확인 필요: 새로 연동한 뒤 버벅임/429가 줄었는지(자가 진단 "liked list and songs made ahead"의 개발자 API 장 수), 앱을 쓰는 중 미리 준비 알림이 안 뜨는지, 밤새 충전 중에 미리 준비가 이어지는지, 실제 Spotify ZIP으로 가져오기(필드 이름이 문서와 맞는지), Spotify 청취 통계 열기.
