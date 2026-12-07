@@ -4651,3 +4651,29 @@ Apple Music 홈을 Spotify 홈의 구역 배치로(H0–H4, 자세한 페이지 
 - 넓은 화면: 최신 발매와 인기곡 카드가 한 LazyRow로 같이 옆으로 넘어가고 카드마다 페이지 여백에 멈춤(멈춘 첫 모습은 예전과 같은 자리).
 - 테스트: `ArtistReleasesTest`(새, 60개 목록에서 앨범 4개 모두, 웹 2페이지만 묻고 API 안 물음, 종류별 답에 다른 종류 없음, 실제 웹 답으로 싱글/EP 14개, API 대체, 한 번만 비우기), `ArtistPageWideTest`에 줄 10개·">" 하나·격자 15개·이름 300px/사진 90px 확인 추가.
 - 실기기 확인 필요: Vaundy 앨범 줄에 strobo/replica, 싱글 및 EP ">" → 격자, 스크롤 때 사진이 뒤처지는 느낌, 폴드 울트라 안쪽에서 최신 발매+인기곡 한 줄 넘김.
+
+### 2.0.0 b68 라운드 묶음 나: 가사 찾기 (8번 L1–L6, 12번 M1–M5, 18번 Q1–Q6) (12-08, Opus 스레드 "Fix 2.0.0 lyrics lookup feedback", 브랜치 `claude/project-thread-w9z5c4`, 7higg8 @ 4150621e 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.0-fix-list.md` 묶음 나, `2.0.0-apple-ttml-not-picked.md`, `2.0.0-items-12-18.md`. APK 없음.
+
+- **새 호스트(사용자 승인 12-07 23:58 KST "ㅇㅇ")**: `api.deezer.com`(가사 쪽). 공개 검색이라 키·로그인 없음, 보내는 것은 제목과 가수뿐. TrackBpm이 이미 같은 호스트를 씀.
+- L1 `lyrics/IsrcFind.kt`: 손에 ISRC가 없으면(보관된 `/tracks`, Apple 페이지 값) 곡별 보관(`files/lyrics_isrc.json`) → Deezer `search?q=가수 제목`. 가수 일치 + 길이 2초 안이면 제목 표기가 달라도(로마자) 받음, live/karaoke/cover 제외, 검색 결과에 isrc가 없으면 `/track/{id}`. "맞는 것 없음"은 3일 보관, 요청 실패는 보관 안 함. Spotify 개발자 API는 묻지 않음.
+- L2 검색: 검색 답의 길이는 10초 안이면 후보, 받은 파일의 `body dur`가 곡과 3초 안이어야 채택(파일에 길이가 없으면 검색 길이 3초). 제목이 로마자이고 곡 제목은 아닐 때 가수가 맞으면 후보(파일 길이 필수). 파일은 최대 2개 읽음.
+- L3 "없음" 기록: `LyricsHttp.answer`(상태 코드)를 새로 둠. 404/410만 "없음". ISRC 파일 없음 7일(`apple_ttml:isrc:{ISRC}`, ISRC가 바뀌면 다시 물음), 검색 없음 1일(`apple_ttml:search`), 시간 초과·연결 실패는 기록 안 함. ISRC 확인이 검색 기록보다 먼저.
+- L4 늦은 ISRC: ISRC를 모를 때 찾은 가사는 저장 파일에 `ni` 표시. 다음 재생 때 ISRC가 생겼으면(보관·Deezer) 뒤에서 한 번 다시 찾아 파일만 바꿈, 화면은 그 곡이 다시 시작될 때부터. 직접 연결한 곡은 안 건드림.
+- L5 2.0.0이 쓴 옛 "없음"(`apple_ttml` 키)은 첫 조회 때 한 번 지움.
+- L6 자가 진단 `apple ttml:` 줄 끝에 `isrc from kept/saved/deezer/none (이유)`, `dropped "제목" version|length Ns|title|artist|file length Ns`.
+- M1 `Pairs.lay`: 단어 싱크 가사는 줄·글자·단어 시각을 그대로 두고 페이지의 번역·발음만 얹음(`Pairs.overlay`: 정렬로 찾은 페이지 줄이 시작하는 싱크 줄에, 여러 줄이면 이어 붙임). 줄 싱크만 있는 가사는 예전처럼 `retime`. yure.me, 웹, 나무위키, Bugs 채움, 손 연결(나무위키) 모두 같은 함수.
+- M2 `retime`: 싱크 줄 안에서 시작하는 페이지 줄의 시각은 그 줄의 구간(끝 시각이 있으면 거기, 없으면 다음 줄까지의 85 %, 짧은 쪽) 안에서 글자 비율로. 85 %는 분석 기본값(`Pairs.SPAN_SHARE`).
+- M3 가사 출처 창: Apple 가사일 때 "Apple 번역: 영어"(파일이 가진 번역 언어, 없으면 "없음"). 이번 실행에서 읽은 곡만. 문자열 `strings_lyrics_201.xml`(영·한·일).
+- M4 `LyricsStore.RULES` 1 → 2. 페이지로 채운 저장 가사(page 있음 또는 출처에 " · ")는 한 번 다시 맞춤. 손 연결 가사는 그대로.
+- Q1 싱크 가사가 정해지면 바로 화면에(`LyricsStore.early`, 디스크엔 안 씀), 번역·발음은 채움이 끝나면 얹음. M1 덕분에 단어 싱크 가사는 줄이 안 바뀜.
+- Q2 `SyncPick`: 다 기다리지 않음. ISRC로 읽은 Apple 단어 싱크(길이가 크게 다르지 않을 때)는 바로 결정, 그 밖에는 길이가 맞는 싱크 답이 처음 온 뒤 1.5초, 전체 9초 → 6초. 못 기다린 출처는 취소, 출처 창에 "기다리지 않음". 싱크 스레드 4 → 10(출처 5 × 조회 2).
+- Q3 지금 곡 먼저: 미리 찾기는 자기 스레드(`aheadIo`). 미리 찾던 곡이 재생되면 시작 안 된 조회를 지금 곡 스레드로 옮김. 넘긴 곡은 싱크 고른 뒤·채움 출처 사이·기계 번역 전에 멈추고 찾은 것은 `part` 표시로 저장(다음 재생 때 바로 보이고 끝까지 다시 찾음).
+- Q4 채움(Tistory·웹·yure.me) 페이지를 3개씩 같이 받고 순위대로 읽음, 페이지 한도 7초 → 4초(`Pages`).
+- Q5 미리 찾기 다음 1곡 → 2곡(`LyricsStore.AHEAD`).
+- Q6 출처 창 자세히 보기의 출처마다 걸린 시간, 자가 진단 "now playing" 자세히에 최근 10곡 "first / all" 시간.
+- 기본값(분석이 고른 값, 사용자 답 없음): M2 85 %, Q2 1.5초·6초, Q4 4초·3개, Q5 2곡, L1 Deezer 없음 3일.
+- 테스트: `AppleTtmlTest` +11(L1 4, L2 2, L3 2, L5, L6, M3), 새 `LyricsLookupTest`(L4 2, M1, M2, M4, Q1, Q2 3, Q3 2, Q4, Q5, Q6). 기존 테스트는 고치지 않음.
+- 확인 못 한 것(클라우드에서 lrc.red·Deezer가 막힘): Deezer 검색이 한국·중국 곡에서도 잘 맞는지, 실제 404/200 모양, 融解sink 페이지 줄바꿈.
+- [실기기] 花占い·しわあわせ가 새로 깐 뒤 Apple Music 가사로 뜨는지(자가 진단 `isrc from deezer`), 融解sink 싱크가 노래와 맞는지·출처 창 "Apple 번역" 줄, 곡 넘길 때 싱크 가사가 먼저 뜨고 번역이 나중에 붙는지, 출처 창 시간·자가 진단 "lyrics lookup times".
