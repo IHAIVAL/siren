@@ -390,7 +390,10 @@ object SelfTest {
         sb.append("pane: ").append(box(lay.pane)).append('\n')
         sb.append("cover: ").append(box(lay.cover)).append('\n')
         sb.append("plateau: ").append(box(lay.plateau)).append(if (lay.plateauCompact > 0f) " compact=" + lay.plateauCompact else "").append('\n')
-        if (lay.stripAlpha > 0f) sb.append("strip: ").append(box(lay.strip)).append('\n')
+        if (lay.stripAlpha > 0f) sb.append("strip: ").append(box(lay.strip)).append(if (lay.stripContent < 1f) " content=" + lay.stripContent else "").append('\n')
+        // (b68 V5: on a melting stage the clip's box ends at the cover column's edge, never over the melt; the plateau
+        // 8dp in from that edge)
+        lay.clipStage?.let { c -> sb.append("clip box: ").append(box(c)).append(String.format(Locale.US, " (melt %.1f, plateau %.1f from its edge)", lay.stageMelt, lay.plateau.l - c.r)).append('\n') }
         sb.append("sheet: ").append(box(lay.sheet))
         return sb.toString()
     }
