@@ -83,6 +83,9 @@
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <!-- 2.0.0: listed as a music player by widget apps (KWGT) and others that look for a media browser,
+                     as 0.20.0 was; Media3 answers the legacy bind with its own minimal root -->
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
 
