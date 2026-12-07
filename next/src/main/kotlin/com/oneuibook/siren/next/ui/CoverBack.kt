@@ -125,42 +125,58 @@ class CoverMoves(private val scope: CoroutineScope) {
                 return@launch
             }
             val ms = max(100L, (200 * (1f - abs(x) / width)).roundToLong()).toInt()
-            swipe.animateTo(if (d > 0) -width else width, tween(ms, easing = EMPHASIZED))
+            // (skip latency K1: the song is asked for as the slide starts, its sound's fade inside the slide)
             holdFor = showing
             go(d)
-            holdJob?.cancel()
-            holdJob = scope.launch { delay(HOLD_MS); endHold() }
+            slideOut(if (d > 0) -width else width, ms)
         }
     }
 
+    /** The slide out, the song already asked for; one that arrives during it is put down on the slide's last frame. */
+    private suspend fun slideOut(to: Float, ms: Int) {
+        sliding = true
+        try { swipe.animateTo(to, tween(ms, easing = EMPHASIZED)) } finally { sliding = false }
+        holdJob?.cancel()
+        if (landedEarly) { landedEarly = false; endHold(); return }
+        holdJob = scope.launch { delay(HOLD_MS); endHold() }
+    }
+
+    /** The slide out is running (go already called). */
+    var sliding by mutableStateOf(false)
+        private set
+    private var landedEarly = false
+
     /**
-     * ⏭ / ⏮ (old skipByButton): the cover slides out and the next one in, 200 ms, then the song is asked for, as a
-     * swipe let go. False when a swipe is under way: the caller asks for the song at once.
+     * ⏭ / ⏮ (old skipByButton): the song is asked for at the press and the cover slides out and the next one in over
+     * 200 ms meanwhile (skip latency K1: it was asked for only after the slide, 310–450 ms after the press). False when
+     * a swipe is under way: the caller asks for the song at once.
      */
     fun byButton(d: Int, width: Float, neighbor: (Int) -> Track?, go: (Int) -> Unit, showing: TrackId?): Boolean {
         if (busy || width <= 0f) return false
         incoming = neighbor(d)
         dir = d
         job?.cancel()
-        job = scope.launch {
-            swipe.animateTo(if (d > 0) -width else width, tween(BUTTON_MS, easing = EMPHASIZED))
-            holdFor = showing
-            go(d)
-            holdJob?.cancel()
-            holdJob = scope.launch { delay(HOLD_MS); endHold() }
-        }
+        holdFor = showing
+        go(d)
+        job = scope.launch { slideOut(if (d > 0) -width else width, BUTTON_MS) }
         return true
     }
 
-    /** The new song's cover is drawn (or it took too long): the cover is back in its place. */
-    fun shown(id: TrackId?) { if (holdFor != null && id != holdFor) endHold() }
+    /**
+     * The new song's cover is drawn (or it took too long): the cover is back in its place; during the slide out, on its
+     * last frame (K1: never cut short).
+     */
+    fun shown(id: TrackId?) {
+        if (holdFor == null || id == holdFor) return
+        if (sliding) landedEarly = true else endHold()
+    }
 
     /**
      * The song asked for is the one shown now ([showing] is no longer the one the hold began on): the cover is in its
      * place and nothing comes in beside it, from this very frame; [endHold] puts the values away after it. (b42: the
      * incoming cover went a frame before the pull was back at 0, the stage still a width away for that frame.)
      */
-    fun landed(showing: TrackId?): Boolean = holdFor != null && showing != holdFor
+    fun landed(showing: TrackId?): Boolean = holdFor != null && showing != holdFor && !sliding
 
     private fun endHold() {
         holdJob?.cancel()

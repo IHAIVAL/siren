@@ -115,6 +115,7 @@ class UpNext(
         if (next.isEmpty()) return
         val st = store.value
         if (st.track?.id != now || next.any { it.id == now }) return
+        com.oneuibook.siren.next.playback.SkipTrace.playerNext = next.map { it.id.value }
         // (0.0.14 b63 "렉 시발 미러 시발": they are remembered and kept at the head whatever list comes after them, so the
         // next song's cover, mirror and lyrics are made for the song that really comes)
         sdkNext = now to next
