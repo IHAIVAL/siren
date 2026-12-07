@@ -81,12 +81,13 @@ class MainActivity : ComponentActivity() {
 
     /**
      * While the app is on screen and a song plays elsewhere, `/me/player` now and then ([SpotifyPlayback.pollMs]); while
-     * the in-app device plays, once every 90 s ([SpotifyPlayback.safetyCheck], C5).
+     * the in-app device plays, none (API_MIN_PLAN C7: the 90 s check, 40 an hour, is gone; the in-app player's own
+     * "no state" and a command with no state back still ask once, SpotifyPlayback.onSdkLost / expectState).
      */
     private val poll: Runnable = object : Runnable {
         override fun run() {
             val ms = app.spotify.pollMs()
-            if (ms > 0) app.spotify.refresh() else app.spotify.safetyCheck()
+            if (ms > 0) app.spotify.refresh()
             app.main.postDelayed(this, if (ms > 0) ms else SpotifyPlayback.POLL_MAX_MS)
         }
     }

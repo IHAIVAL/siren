@@ -88,8 +88,6 @@ class SpotifyPlayback(
         /** How long after the song's expected end the player is asked. */
         const val POLL_END_MARGIN_MS = 1_500L
         const val POLL_SESSION_MS = 180_000L
-        /** C5: the in-app device's safety check is skipped when `/me/player` was asked this recently (Prism 85 s). */
-        const val SAFETY_SKIP_MS = 85_000L
         /** C7: a reported position this close to the player's own clock keeps the clock (Prism 1.2 s). */
         const val SMOOTH_MS = 1200L
         /** After ⏭/⏮ through the session: if by then it names another song than the one shown, ask once (old rule). */
@@ -167,17 +165,6 @@ class SpotifyPlayback(
     }
 
     /**
-     * C5 (Prism Player.POLL, user card 12-07 "확인 간격은 그대로"): while the in-app device plays and the app is on
-     * screen, `/me/player` once every 90 s (none if anything asked in the last 85 s): the safety net under N1. Other
-     * devices keep [pollMs] as it was.
-     */
-    fun safetyCheck() {
-        if (yielded || !inAppActive || !store.value.playback.playing) return
-        if (clock() - lastRefresh < SAFETY_SKIP_MS) return
-        refresh(force = true)
-    }
-
-    /**
      * The Spotify app's session changed: a new song is asked for once (its id, device and context); otherwise its play
      * state and position are taken as the shown song's, with no request.
      */
@@ -250,7 +237,7 @@ class SpotifyPlayback(
     /**
      * N1 (a): the page reported no state (the SDK does this when playback is no longer on this device, e.g. taken by the
      * PC's Spotify): `/me/player` once, so the player names where it went. Not in the SDK's documentation: checked on a
-     * phone; (b) and the 90 s check stand in if it never comes.
+     * phone; (b) stands in if it never comes (API_MIN_PLAN C7: the 90 s check that also stood in is gone).
      */
     fun onSdkLost() {
         if (yielded || !inAppActive) return

@@ -613,26 +613,21 @@ class SpotifyPlaybackTest {
         assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player/devices") || it.startsWith("PUT /me/player/play") })
     }
 
-    /** C5: while the in-app device plays, one `/me/player` every 90 s at most (Next asked none); paused or remote: none. */
-    @Test fun connectC5SafetyCheckWhileTheInAppDevicePlays() {
+    /**
+     * API_MIN_PLAN C7 (replaces Connect C5's 90 s safety check, 40 requests an hour): while the in-app device plays,
+     * nothing is asked over time; the page's own "no state" asks once (N1 a).
+     */
+    @Test fun noPeriodicCheckWhileTheInAppDevicePlays() {
         dev.ready = true; dev.deviceId = "PHONE"
         pb.onSdkState(sdk("T1", 10_000))
         assertEquals(0L, pb.pollMs())
-        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren Next")) }
-        clock += SpotifyPlayback.POLL_MAX_MS
-        pb.safetyCheck()
-        assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
-        clock += 60_000
-        pb.safetyCheck()
-        assertEquals("not within 85 s", 1, sent.count { it.startsWith("GET /me/player?") })
-        clock += 30_000
-        pb.safetyCheck()
-        assertEquals(2, sent.count { it.startsWith("GET /me/player?") })
-        // paused: none
-        pb.onSdkState(sdk("T1", 10_000, paused = true))
-        clock += 200_000
-        pb.safetyCheck()
-        assertEquals(2, sent.count { it.startsWith("GET /me/player?") })
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PC", "Desk PC")) }
+        clock += 10 * SpotifyPlayback.POLL_MAX_MS
+        runTimers(clock)
+        assertEquals(0, sent.count { it.startsWith("GET /me/player") })
+        pb.onSdkLost()
+        assertEquals(1, sent.count { it.startsWith("GET /me/player") })
+        assertEquals("Desk PC", store.value.output.name)
     }
 
     /** C7: a check's position within 1.2 s of the player's clock keeps the clock (the bar and lyrics jumped every check). */
