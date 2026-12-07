@@ -106,11 +106,15 @@ fun PlayerScreen(
     val now = android.os.SystemClock.elapsedRealtime()
     // (the song before this one, where this one came after it in the queue: what a pull to the right brings back. Old
     // Player.neighbor(−1) read the playing list; Next knows the songs ahead only.)
+    // (b68 item 5 J3, user "캔버스 전환 프레임 튀는거 여전함": the songs gone through, up to [BACK_KEEP]: a song reached by
+    // going forward puts the one before on the list, going back takes it off, so a second ⏮ still knows its song; it
+    // knew one song only and the second back-skip came in as a dim square)
+    val back = remember { BackList() }
     var before by remember { mutableStateOf<com.oneuibook.siren.next.state.Track?>(null) }
     var lastTrack by remember { mutableStateOf<com.oneuibook.siren.next.state.Track?>(null) }
     var lastNext by remember { mutableStateOf<TrackId?>(null) }
     if (s.track?.id != lastId) {
-        before = if (s.track != null && s.track?.id == lastNext) lastTrack else null
+        before = back.step(s.track, lastTrack, lastNext)
         lastId = s.track?.id; since = now
     }
     lastTrack = s.track
@@ -385,13 +389,26 @@ fun PlayerScreen(
         val playingNow = s.playback.playing
         // (b67 N2/N3: the stills of the shown song's clip and its neighbours', read while the player is open)
         val clipsOn = com.oneuibook.siren.next.settings.Looks.canvas != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF
-        val nearClips = if (!clipOpen || !clipsOn) emptyList() else
-            (listOfNotNull(shownId, before?.id) + s.upNext.take(2).map { it.id }).mapNotNull { clips[it] }
+        // (b68 J4: the song a slide brings in keeps its still while the slide stands, and the stills stay read while the
+        // player is shut, so it opens again on the clip's first picture, not on the cover)
+        val nearClips = if (!clipsOn) emptyList() else
+            (listOfNotNull(shownId, before?.id, moves.incoming?.id) + s.upNext.take(2).map { it.id }).distinct().mapNotNull { clips[it] }
+        // (b68 J4: the song before is made ready as the next ones are: its art, its mirror and its clip)
+        androidx.compose.runtime.LaunchedEffect(before?.id) {
+            before?.let { b -> app.art.want(b); app.canvas.keepBack(b.id) } ?: app.canvas.keepBack(null)
+        }
         androidx.compose.runtime.LaunchedEffect(nearClips.map { it.file }) { clipShow.prime(nearClips) }
+        // (b68 J1: the song came by a slide, its face already in its place: see ClipShow.set)
+        val slidIn = moves.holdFor != null && shownId != moves.holdFor
         androidx.compose.runtime.SideEffect {
             // (b65 G4: behind another app only, the clip waits paused, so it is there at once on the way back)
-            clipShow.set(shownClip, clipActive, playingNow, clipCovered, away = clipOpen && !front)
+            clipShow.set(shownClip, clipActive, playingNow, clipCovered, away = clipOpen && !front, slid = slidIn)
         }
+        // (b68 J2: the frame a slid-in song lands on, before the clip has changed (that is after the frame): what came in
+        // is drawn, its clip's first picture or its cover, never the old clip for that frame)
+        val clipPending = slidIn && clipShow.clip?.file != shownClip?.file
+        val pendingStill = if (clipPending && clipActive && !clipCovered) clipShow.still(shownClip) else null
+        if (clipPending) com.oneuibook.siren.next.ui.ClipTrace.drewOnChange(if (pendingStill != null) "still" else "cover")
         // (b65 G2: a turn of the cover or a held press takes the clip away, and back, over the clip's one switch time)
         val clipAwayK = remember { androidx.compose.animation.core.Animatable(0f) }
         val clipAwayNow = moves.flip.value > 0.001f || moves.flipTo > 0f || moves.lift.value > 0.001f
@@ -528,7 +545,9 @@ fun PlayerScreen(
             // slides with the stage as the cover does)
             val clipAway = clipAwayK.value
             val clipHide = (1f - lay.pour).coerceIn(0f, 1f) * (1f - lay.wash).coerceIn(0f, 1f) * (1f - clipAway)
-            val clipK = if (clipShow.face == null) 0f else clipShow.k * clipHide
+            val clipK = if (clipShow.face == null || clipPending) 0f else clipShow.k * clipHide
+            // (the cover gives way to the clip, or on a landing frame to the incoming still, b68 J2)
+            val faceK = if (pendingStill != null) clipHide else clipK
             val paneBox = LBox(0f, 0f, o.w, o.h)
             val stageBox = st ?: LBox(0f, 0f, o.w, o.h)
             // (b68 V1: the clip's own column, the stage without the cover's melt)
@@ -562,9 +581,18 @@ fun PlayerScreen(
                     }
                 }) {
                     CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
-                        phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - clipK),
+                        phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - faceK),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius,
-                        coverK = 1f - clipK)
+                        coverK = 1f - faceK)
+                    if (pendingStill != null && shownClip != null) {
+                        val pc = placeClip(shownClip)
+                        Box(Modifier.placeTop(pc.pic).clipToBounds().graphicsLayer { alpha = clipHide }) {
+                            androidx.compose.foundation.Canvas(Modifier.placeTop(pc.file.offset(-pc.pic.l, -pc.pic.t))) {
+                                drawImage(pendingStill, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+                            }
+                        }
+                    }
                     clipShow.face?.let { c -> val pc = placeClip(c); CanvasAmbient(clipShow, paneBox, pc.pic, { clipK }, crop = pc) }
                     // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band)
                     clipShow.face?.let { c -> val pc = placeClip(c)
@@ -603,7 +631,9 @@ fun PlayerScreen(
                 Box(Modifier.fillMaxSize().graphicsLayer { translationX = dx.dp.toPx() }) {
                     if (inArt != null) CoverStage(inArt, cv, if (o.t <= 0.5f) win.insets.top else 0f, phone = lay.sheetTravel > 1f,
                         mirror = lay.mirror * (1f - inK), dark = themeDark, coverK = 1f - inK)
-                    else Box(Modifier.at(lay.cover).background(Color(0xFF26262A)))
+                    // (b68 J5: a song not known at all comes in as the stage's own ground, the album's colours, not a flat
+                    // grey square)
+                    else StageBack(shown.art, dark = themeDark)
                     if (inStill != null && inClip != null) {
                         val fitIn = placeClip(inClip)
                         Box(Modifier.placeTop(fitIn.pic).clipToBounds().graphicsLayer { alpha = inK }) {
@@ -1205,6 +1235,29 @@ internal const val TAG_QUEUE_LYRICS = "queue_lyrics"
 
 /** The tablet's handle gliding to a third line (b68 item 27). */
 private const val SHARE_GLIDE_MS = 320
+
+/** b68 J3: how many songs gone through are remembered for ⏮ and a pull to the right. */
+internal const val BACK_KEEP = 10
+
+/**
+ * b68 J3: the songs gone through, newest last. A song reached going forward (it was the one after the last song) puts
+ * the last song on; a song that is the newest on it (going back) takes it off; any other change (a song picked) starts
+ * afresh, as nothing before it is known.
+ */
+internal class BackList {
+    private val songs = ArrayDeque<com.oneuibook.siren.next.state.Track>()
+
+    /** The song is now [t], after [last] whose next was [lastNext]: the song before [t], or null. */
+    fun step(t: com.oneuibook.siren.next.state.Track?, last: com.oneuibook.siren.next.state.Track?, lastNext: TrackId?): com.oneuibook.siren.next.state.Track? {
+        when {
+            t == null -> {}
+            last != null && t.id == lastNext -> { songs.addLast(last); while (songs.size > BACK_KEEP) songs.removeFirst() }
+            songs.lastOrNull()?.id == t.id -> songs.removeLast()
+            else -> songs.clear()
+        }
+        return songs.lastOrNull()
+    }
+}
 
 /** Old close by dragging down: past this share of the way, or flung down faster than this (dp/s; old 1400 px/s at ~2.6). */
 private const val CLOSE_SHARE = 0.16f

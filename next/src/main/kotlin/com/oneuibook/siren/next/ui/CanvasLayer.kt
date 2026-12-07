@@ -148,7 +148,12 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
      * clip and its paused player are kept up to [AWAY_KEEP_MS], so on the way back the clip is just there, no cover
      * between.
      */
-    fun set(c: Clip?, active: Boolean, playing: Boolean, cover: Boolean, away: Boolean = false) {
+    fun set(c: Clip?, active: Boolean, playing: Boolean, cover: Boolean, away: Boolean = false,
+            /**
+             * b68 item 5 J1: the song came by a completed slide, its face (its clip's first picture, or its cover) already
+             * standing on the screen: the old clip is not held, the new one starts from what slid in.
+             */
+            slid: Boolean = false) {
         val keep = !active && away && c != null && c.file == clip?.file
         val f = if (active || keep) c else null
         if (keep) {
@@ -162,21 +167,26 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
             val old = clip
             // (b67 N2/N3: the new clip's still, when it is read: the new song's clip is there at once, with its title)
             val first = if (f != null && active && !cover) stills[f.file] else null
-            val pic = if (first == null && old != null && active && shown.value > 0.5f && want.value > 0.5f && !cover)
+            // (b68 J1, user "캔버스 전환 프레임 튀는거 여전함": after a slide the new song's face has already come in, so
+            // the old clip's last picture is never brought back over it; b67 N1 only for changes without a slide)
+            val pic = if (!slid && first == null && old != null && active && shown.value > 0.5f && want.value > 0.5f && !cover)
                 runCatching { grab() }.getOrNull() else null
             drop(keepLook = pic != null || (first != null && old != null))
             clip = f
             lastCover = cover
-            scope.launch { want.snapTo(if (cover) 0f else 1f) }
+            // (b68 J2: the values change at once, not a frame later in a launched coroutine)
+            snapNow(want, if (cover) 0f else 1f)
+            ClipTrace.change(f?.file?.nameWithoutExtension, when { first != null -> "still"; pic != null -> "old clip held"; f == null -> "no clip"; else -> "cover" }, slid)
             if (first != null) {
                 holds++
                 held = first; heldClip = f
-                scope.launch { fresh.snapTo(0f); shown.snapTo(1f) }
+                snapNow(fresh, 0f); snapNow(shown, 1f)
             } else if (pic != null) {
                 holds++
                 held = pic.asImageBitmap(); heldClip = old
+                if (f != null) snapNow(fresh, 0f)
                 holdJob = scope.launch {
-                    if (f != null) { fresh.snapTo(0f); delay(HOLD_MS) }
+                    if (f != null) delay(HOLD_MS)
                     // (no new clip, or none in time: the held picture goes to the cover, as a clip-less song's)
                     shown.animateTo(0f, tween(SWITCH_MS, easing = PlayerMotion.EASE))
                     letGoHeld()
@@ -206,12 +216,17 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         if (keepLook) return
         letGoHeld()
         glow = null; glowWas = null; glowIn = 1f
-        scope.launch { shown.snapTo(0f) }
+        snapNow(shown, 0f)
+    }
+
+    /** Snaps [a] to [v] now, in this call (the snap does not wait when nothing else is moving it). */
+    private fun snapNow(a: Animatable<Float, *>, v: Float) {
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { a.snapTo(v) }
     }
 
     private fun letGoHeld() {
         held = null; heldClip = null
-        scope.launch { fresh.snapTo(1f) }
+        snapNow(fresh, 1f)
         if (clip == null) { glow = null; glowWas = null; glowIn = 1f }
     }
 
@@ -305,6 +320,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         player = p
         p.open(c.file, surface) {
             if (player !== p) return@open
+            ClipTrace.first(c.file.nameWithoutExtension, p.positionMs)
             holdJob?.cancel(); holdJob = null
             scope.launch {
                 // (b67 N1: over the held picture the new clip comes in; the held one goes once it is whole)
@@ -341,6 +357,46 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         /** How long the clip waits, paused, while the app is behind another one (b65 G4). */
         const val AWAY_KEEP_MS = 30_000L
     }
+}
+
+/**
+ * b68 item 5 J6: one line per song change of the clip for the self test's `canvas:` line: what came in (its clip's
+ * first picture, its cover, the old clip held), whether a slide brought it, what the first frame after the change drew,
+ * and how long until the new clip's first picture, at which place of the clip.
+ */
+object ClipTrace {
+    const val KEEP = 10
+    private class Change(val key: String?, val face: String, val slid: Boolean, val at: Long) {
+        @Volatile var drew: String? = null
+        @Volatile var firstMs = -1L
+        @Volatile var firstPos = -1L
+    }
+    private val changes = ArrayDeque<Change>()
+    /** What the player screen drew on the frame the song changed, before the clip had changed (see PlayerScreen). */
+    @Volatile private var drewEarly: String? = null
+
+    @Synchronized fun drewOnChange(what: String) { drewEarly = what }
+
+    @Synchronized fun change(key: String?, face: String, slid: Boolean) {
+        val c = Change(key, face, slid, android.os.SystemClock.elapsedRealtime())
+        c.drew = drewEarly ?: face
+        drewEarly = null
+        changes.addLast(c)
+        while (changes.size > KEEP) changes.removeFirst()
+    }
+
+    @Synchronized fun first(key: String, posMs: Long) {
+        val c = changes.lastOrNull()?.takeIf { it.key == key && it.firstMs < 0 } ?: return
+        c.firstMs = android.os.SystemClock.elapsedRealtime() - c.at
+        c.firstPos = posMs
+    }
+
+    @Synchronized fun lines(): List<String> = changes.map { c ->
+        "${c.key ?: "-"}: ${if (c.slid) "slide" else "no slide"}, came in as ${c.face}, first frame ${c.drew}, clip's first picture " +
+            (if (c.firstMs < 0) "-" else "${c.firstMs} ms at ${c.firstPos} ms")
+    }
+
+    @Synchronized fun clear() { changes.clear(); drewEarly = null }
 }
 
 @Composable

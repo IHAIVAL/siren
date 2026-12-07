@@ -555,6 +555,10 @@ object SelfTest {
         // (2.0.0 b68 item 1 B5: the playing song's clip file and its picture (file px), then every clip judged for baked
         // black bands, by song: a wrong cut is found by its name)
         runCatching { canvasBands(app, store, sb) }
+        // (b68 item 5 J6: each song change of the clip: what came in, what the first frame drew, the first picture's time)
+        com.oneuibook.siren.next.ui.ClipTrace.lines().takeIf { it.isNotEmpty() }?.let { ls ->
+            sb.append("clip changes:\n"); ls.forEach { sb.append("  ").append(it).append('\n') }
+        }
         if (!SpotifyOpen.canvasUsable()) { it.done("SKIP", "web player page off", sb.toString()); return }
         val t0 = SystemClock.elapsedRealtime()
         // (a widely played song that has had a Canvas: Billie Eilish, BIRDS OF A FEATHER; none for it is a WARN, not a fault)

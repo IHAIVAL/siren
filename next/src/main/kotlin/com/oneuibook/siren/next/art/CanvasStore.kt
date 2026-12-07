@@ -228,7 +228,17 @@ class CanvasStore(
 
     /** Only the songs still followed stay published once there are more than a few (the files stay on disk). */
     private fun trimMemory(want: List<TrackId>) {
-        made.update { m -> if (m.size <= MEMORY) m else m.filterKeys { it in want } }
+        val b = back
+        made.update { m -> if (m.size <= MEMORY) m else m.filterKeys { it in want || it == b } }
+    }
+
+    /** b68 J4: the song before the playing one, kept with the next ones (its clip from the record, never asked for). */
+    @Volatile private var back: TrackId? = null
+
+    fun keepBack(id: TrackId?) {
+        back = id
+        if (id == null || mode() == Mode.OFF || id.source != Source.SPOTIFY || id in made.value) return
+        known(id.local)?.let { publish(id, it) }
     }
 
     /** S4: past [MAX_TOTAL] the cache's clips longest unused go (never the liked songs' folder). */
