@@ -402,10 +402,40 @@ fun PlayerScreen(
         androidx.compose.runtime.LaunchedEffect(nearClips.map { it.file }) { clipShow.prime(nearClips) }
         // (b68 J1: the song came by a slide, its face already in its place: see ClipShow.set)
         val slidIn = moves.holdFor != null && shownId != moves.holdFor
+        // (b68 D1–D7, user's card "저절로 넘어갈 때만": a change without a slide dissolves the leaving stage into the new
+        // one; the pair is taken here, on the frame the song changes, and kept to the end)
+        var dissolve by remember { mutableStateOf<Dissolve?>(null) }
+        val dissolveK = remember { androidx.compose.animation.core.Animatable(0f) }
+        var seenShown by remember { mutableStateOf(ShownTrack.Shown(null, null)) }
+        val animationsOn = remember { runCatching { android.provider.Settings.Global.getFloat(ctxP.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) > 0f }
+        if (shownId != seenShown.track?.id) {
+            val prev = seenShown
+            val go = Dissolve.wanted(slidIn, prev.track != null && shownId != null, prev.art != null, shown.art != null, motion.open.value >= 0.95f, animationsOn)
+            val masked = android.os.Build.VERSION.SDK_INT >= 33 && power?.isPowerSaveMode != true
+            val oldClip = clipShow.clip?.takeIf { clipShow.k > 0.5f }
+            dissolve = if (go) Dissolve(prev.art, oldClip?.let { clipShow.snapshot() }, oldClip, kotlin.random.Random.nextFloat() * 97f, masked) else null
+            com.oneuibook.siren.next.ui.ClipTrace.path(shownId?.local, when {
+                slidIn -> "slide"
+                go -> if (masked) "dissolve" else "cross-fade"
+                prev.track == null -> "plain (first song)"
+                motion.open.value < 0.95f -> "plain (player shut)"
+                !animationsOn -> "plain (animations off)"
+                else -> "plain (no art)"
+            })
+            seenShown = shown
+        } else if (shown.art !== seenShown.art) seenShown = shown
+        androidx.compose.runtime.LaunchedEffect(dissolve) {
+            val dv = dissolve ?: return@LaunchedEffect
+            dissolveK.snapTo(0f)
+            dissolveK.animateTo(1f, androidx.compose.animation.core.tween(if (dv.masked) Dissolve.MS else Dissolve.FADE_MS, easing = androidx.compose.animation.core.LinearEasing))
+            if (dissolve === dv) dissolve = null
+        }
+        val dissolveShader = remember { if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { android.graphics.RuntimeShader(Dissolve.AGSL) }.getOrNull() else null }
         androidx.compose.runtime.SideEffect {
             // (b65 G4: behind another app only, the clip waits paused, so it is there at once on the way back)
             // (b68 X2: paused while the album side shows, so it goes on from the picture that turned)
-            clipShow.set(shownClip, clipActive, playingNow && moves.flipTo <= 0f && moves.flip.value <= 0.001f, clipCovered, away = clipOpen && !front, slid = slidIn)
+            // (b68 D6: under a dissolve the leaving clip is its picture in the dissolve, so nothing of it is held here)
+            clipShow.set(shownClip, clipActive, playingNow && moves.flipTo <= 0f && moves.flip.value <= 0.001f, clipCovered, away = clipOpen && !front, slid = slidIn || dissolve != null)
         }
         // (b68 J2: the frame a slid-in song lands on, before the clip has changed (that is after the frame): what came in
         // is drawn, its clip's first picture or its cover, never the old clip for that frame)
@@ -612,6 +642,40 @@ fun PlayerScreen(
                     clipShow.face?.let { c -> val pc = placeClip(c)
                         CanvasClip(clipShow, pc.pic, { clipK }, stageBox, paneBox, file = pc.file,
                             openSeam = pc.cropped && pc.pic.b < lay.plateau.t - o.t - 1f) }
+                    // (b68 D1–D7: the leaving stage over the new one, swept away by the noise mask, or faded)
+                    dissolve?.let { dv ->
+                        val coverPx = cv.w
+                        Box(Modifier.fillMaxSize().graphicsLayer {
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                            if (!dv.masked || dissolveShader == null) alpha = 1f - Dissolve.curve(dissolveK.value)
+                        }.drawWithContent {
+                            drawContent()
+                            val sh = dissolveShader
+                            if (dv.masked && sh != null && android.os.Build.VERSION.SDK_INT >= 33) {
+                                sh.setFloatUniform("size", coverPx.dp.toPx().coerceAtLeast(1f), size.height)
+                                sh.setFloatUniform("t", Dissolve.curve(dissolveK.value))
+                                sh.setFloatUniform("seed", dv.seed)
+                                sh.setFloatUniform("cells", Dissolve.CELLS)
+                                sh.setFloatUniform("soft", Dissolve.SOFT)
+                                drawRect(androidx.compose.ui.graphics.ShaderBrush(sh), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                            }
+                        }) {
+                            StageBack(dv.leaving, dark = themeDark)
+                            val pic = dv.picture
+                            val oc = dv.clip
+                            if (pic != null && oc != null) {
+                                val pc = placeClip(oc)
+                                Box(Modifier.placeTop(pc.pic).clipToBounds()) {
+                                    androidx.compose.foundation.Canvas(Modifier.placeTop(pc.file.offset(-pc.pic.l, -pc.pic.t))) {
+                                        drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+                                            filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+                                    }
+                                }
+                            } else CoverStage(dv.leaving, cv, if (o.t <= 0.5f) win.insets.top else 0f,
+                                phone = lay.sheetTravel > 1f, mirror = lay.mirror,
+                                pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius)
+                        }
+                    }
                 }
                 if (turning) {
                     FlipBed(shown.art, LBox(0f, 0f, o.w, regB), fk)

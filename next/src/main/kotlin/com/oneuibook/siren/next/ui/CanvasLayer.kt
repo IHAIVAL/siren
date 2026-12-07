@@ -380,6 +380,16 @@ object ClipTrace {
 
     @Synchronized fun drewOnChange(what: String) { drewEarly = what }
 
+    /** b68 D7: how the stage changed for each song: "slide", "dissolve", "cross-fade", or "plain (why)". */
+    private val paths = ArrayDeque<String>()
+
+    @Synchronized fun path(song: String?, p: String) {
+        paths.addLast("${song ?: "-"}: $p")
+        while (paths.size > KEEP) paths.removeFirst()
+    }
+
+    @Synchronized fun paths(): List<String> = paths.toList()
+
     @Synchronized fun change(key: String?, face: String, slid: Boolean) {
         val c = Change(key, face, slid, android.os.SystemClock.elapsedRealtime())
         c.drew = drewEarly ?: face
@@ -405,7 +415,7 @@ object ClipTrace {
 
     fun flip(face: String) { lastFlip = face }
 
-    @Synchronized fun clear() { changes.clear(); drewEarly = null; lastFlip = null }
+    @Synchronized fun clear() { changes.clear(); paths.clear(); drewEarly = null; lastFlip = null }
 }
 
 @Composable
