@@ -39,7 +39,10 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -108,17 +111,73 @@ object ArtistLook {
      * colours when [apple] is on and Apple had the artist, else Spotify's photo and the colours taken from it.
      */
     data class Shown(val bg: Int, val key: Int, val text1: Int, val thumb: String, val hero: File?, val logo: File?,
-                     val logoW: Int, val logoH: Int, val apple: Boolean)
+                     val logoW: Int, val logoH: Int, val apple: Boolean, val motion: String = "")
 
     fun shown(keep: ArtistKeep, r: ArtistKeep.Rec?, apple: Boolean): Shown? {
         if (r == null) return null
         if (apple && r.found && r.bg != 0) {
             val logo = keep.file(r.id, ArtistKeep.LOGO)
             return Shown(r.bg, r.key, r.text1, r.thumb, keep.file(r.id, ArtistKeep.HERO), logo,
-                if (logo != null) r.logoW else 0, if (logo != null) r.logoH else 0, true)
+                if (logo != null) r.logoW else 0, if (logo != null) r.logoH else 0, true, r.motion)
         }
         if (r.spotBg == 0) return null
         return Shown(r.spotBg, r.spotKey, 0, r.spotThumb, keep.file(r.id, ArtistKeep.SPOT), null, 0, 0, false)
+    }
+}
+
+/**
+ * The artist's moving photo (ARTIST_PAGE_PLAN A8): Apple's HLS square played silent and looping by Canvas's
+ * [com.oneuibook.siren.next.playback.ClipPlayer] straight from its address (never kept), over the still photo once its
+ * first picture is there; only with the Canvas setting letting clips come on this network, and online.
+ */
+object ArtistMotion {
+    /** For the tests: the addresses opened. */
+    val opened = java.util.concurrent.CopyOnWriteArrayList<String>()
+
+    /** Pure: [mode] Canvas's setting, [online] a network, [metered] a paid one. */
+    fun wanted(mode: com.oneuibook.siren.next.art.CanvasStore.Mode, online: Boolean, metered: Boolean): Boolean = online && when (mode) {
+        com.oneuibook.siren.next.art.CanvasStore.Mode.OFF -> false
+        com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI -> !metered
+        com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS -> true
+    }
+
+    @Composable
+    fun wanted(c: android.content.Context): Boolean {
+        val cm = remember { c.getSystemService(android.net.ConnectivityManager::class.java) }
+        return wanted(com.oneuibook.siren.next.settings.Looks.canvas, cm?.activeNetwork != null, cm?.isActiveNetworkMetered != false)
+    }
+
+    @Composable
+    fun Layer(url: String, modifier: Modifier) {
+        val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp ?: return
+        val players = app.clips
+        val player = remember(url) { players.make() }
+        var shown by remember(url) { mutableStateOf(false) }
+        val a by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "motion")
+        DisposableEffect(url) { onDispose { player.release() } }
+        if (!players.needsSurface) {
+            LaunchedEffect(url) { opened += url; player.openUrl(url, null) { shown = true }; player.play(true) }
+            return
+        }
+        androidx.compose.ui.viewinterop.AndroidView({ ctx ->
+            android.view.TextureView(ctx).apply {
+                isOpaque = false
+                surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                    var surface: android.view.Surface? = null
+                    override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                        surface = android.view.Surface(st)
+                        opened += url
+                        player.openUrl(url, surface) { shown = true }
+                        player.play(true)
+                    }
+                    override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
+                    override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
+                        player.release(); shown = false; surface?.release(); surface = null; return true
+                    }
+                    override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
+                }
+            }
+        }, modifier.graphicsLayer { alpha = a })
     }
 }
 
@@ -190,6 +249,14 @@ fun ArtistHero(title: String, spotImage: String?, shown: ArtistLook.Shown?, foll
                 if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
                 if (hero != null) KeptImage(hero, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter, 1280)
                 else if (thumb == null) Art(spotImage, Modifier.matchParentSize(), RectangleShape, px = 640, glyph = BIcon.ARTIST)
+                // (A8) the moving photo over it, online only, never kept; square, cut like the photo (from its top)
+                val motion = shown?.motion.orEmpty()
+                if (motion.isNotEmpty() && ArtistMotion.wanted(LocalContext.current)) {
+                    val side = max(pageW.value, h.value).dp
+                    Box(Modifier.align(Alignment.TopCenter).wrapContentSize(Alignment.TopCenter, unbounded = true).requiredSize(side)) {
+                        ArtistMotion.Layer(motion, Modifier.matchParentSize())
+                    }
+                }
                 // the melt: the photo's lowest 35% into the page's colour, no line between them
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.65f to look.bg.copy(alpha = 0f), 1f to look.bg)))
                 val logo = shown?.logo

@@ -92,6 +92,24 @@ class ArtistPageTest {
                 else -> ArtistArt.Got(404, null)
             }
         }
+        // (A8) a clip player that needs no surface, as the Canvas checks have
+        val app = f.ctx as com.oneuibook.siren.next.SirenApp
+        val clipsWas = app.clips
+        val urls = ArrayList<String>()
+        app.clips = object : com.oneuibook.siren.next.playback.ClipPlayers {
+            override val needsSurface = false
+            override fun make() = object : com.oneuibook.siren.next.playback.ClipPlayer {
+                override fun open(file: File, surface: android.view.Surface?, firstFrame: () -> Unit) {}
+                override fun openUrl(url: String, surface: android.view.Surface?, firstFrame: () -> Unit) { urls += url; firstFrame() }
+                override fun play(on: Boolean) {}
+                override val durationMs = 0L
+                override fun release() {}
+            }
+            override fun frame(view: android.view.TextureView?, w: Int, h: Int): Bitmap? = null
+        }
+        // (Robolectric's network counts as a paid one: clips allowed on it for this check)
+        val canvasWas = com.oneuibook.siren.next.settings.Looks.canvas
+        com.oneuibook.siren.next.settings.Looks.setCanvas(f.prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS)
         val m = f.model
         val split = SplitMove({ 1f }, 300f)
         var splitOn by mutableStateOf(false)
@@ -147,6 +165,8 @@ class ArtistPageTest {
         // key colour FFD83A has 3:1 on that red: the play button wears it
         check("A4 accent", near(b1.getPixel((playB.left + 6 * d).toInt(), playB.center.y.toInt()), 0xFFFFD83A.toInt(), 30),
             "play = #" + Integer.toHexString(b1.getPixel((playB.left + 6 * d).toInt(), playB.center.y.toInt())))
+        check("A8 motion", urls == listOf("https://mvod.itunes.apple.com/itunes-assets/HLSMusic/vaundy/P1.m3u8"),
+            "Apple's moving photo played from its address: $urls")
         played.clear()
         click(TAG_ARTIST_PLAY); click(TAG_ARTIST_SHUFFLE)
         check("A3 play", played == listOf("ctx:spotify:artist:a1", "uris:6"), "play the artist, shuffle its top songs: $played")
@@ -176,6 +196,7 @@ class ArtistPageTest {
         // ---- A3/A4 without a logo, a light page: the name, dark text, a dark accent
         m.back(); settle(30)
         keep.clear()
+        val motions = urls.size
         page = "page_nologo.html"
         m.open(Route.Artist(ar))
         settle(160)
@@ -205,6 +226,10 @@ class ArtistPageTest {
         val c = b4.getPixel((20 * d).toInt(), (200 * d).toInt())
         check("A6 wash", (c shr 8 and 255) > (c shr 16 and 255) + 20 && (c shr 8 and 255) > (c and 255) + 20, "kept green wash on the first frame: #" + Integer.toHexString(c))
 
+        // (A8) no moving photo where Apple has none
+        check("A8 none", urls.size == motions, "a moving photo opened for an artist without one: $urls")
+        app.clips = clipsWas
+        com.oneuibook.siren.next.settings.Looks.setCanvas(f.prefs, canvasWas)
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 }

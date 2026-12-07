@@ -17,6 +17,11 @@ import java.io.File
 interface ClipPlayer {
     /** Plays [file] into [surface]; [firstFrame] runs on the main thread once its first picture is drawn (P1). */
     fun open(file: File, surface: Surface?, firstFrame: () -> Unit)
+    /**
+     * Plays an https stream (an HLS address) into [surface], never kept (the artist page's moving photo,
+     * ARTIST_PAGE_PLAN A8); players that cannot do nothing.
+     */
+    fun openUrl(url: String, surface: Surface?, firstFrame: () -> Unit) {}
     /** P2: moves with the song's playback; paused, the last picture stays. */
     fun play(on: Boolean)
     /** One loop's length, ms (0 until known). */
@@ -50,13 +55,19 @@ private class MediaClipPlayer : ClipPlayer {
     override var durationMs = 0L
         private set
 
-    override fun open(file: File, surface: Surface?, firstFrame: () -> Unit) {
+    override fun open(file: File, surface: Surface?, firstFrame: () -> Unit) = start(file.path, surface, firstFrame)
+
+    override fun openUrl(url: String, surface: Surface?, firstFrame: () -> Unit) {
+        if (url.startsWith("https://")) start(url, surface, firstFrame)
+    }
+
+    private fun start(source: String, surface: Surface?, firstFrame: () -> Unit) {
         release()
         val p = MediaPlayer()
         mp = p
         runCatching {
             p.setSurface(surface)
-            p.setDataSource(file.path)
+            p.setDataSource(source)
             p.isLooping = true
             p.setVolume(0f, 0f)
             p.setOnInfoListener { _, what, _ ->

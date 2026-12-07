@@ -124,6 +124,14 @@ class ArtistArtTest {
         assertNull(ArtistArt.picture("https://i.scdn.co/ok.jpg"))
     }
 
+    @Test fun theMovingPhotoPlaysOnlyWhereCanvasClipsMayCome() {
+        assertFalse(ArtistMotion.wanted(com.oneuibook.siren.next.art.CanvasStore.Mode.OFF, online = true, metered = false))
+        assertTrue(ArtistMotion.wanted(com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI, online = true, metered = false))
+        assertFalse(ArtistMotion.wanted(com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI, online = true, metered = true))
+        assertTrue(ArtistMotion.wanted(com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS, online = true, metered = true))
+        assertFalse("offline: never", ArtistMotion.wanted(com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS, online = false, metered = false))
+    }
+
     @Test fun titlesAreComparedWithoutEditionsAndFeatures() {
         assertEquals(ArtistArt.title("踊り子"), ArtistArt.title("踊り子 - Single"))
         assertEquals(ArtistArt.title("Lemon"), ArtistArt.title("Lemon (Remastered 2020)"))
