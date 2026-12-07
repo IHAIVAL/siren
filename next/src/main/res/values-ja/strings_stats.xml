@@ -16,5 +16,6 @@
     <string name="stats_import_done">%1$d 回の再生を取り込みました</string>
     <string name="stats_import_fail">選んだファイルに Spotify の再生履歴が見つかりませんでした</string>
     <string name="stats_clear">取り込んだ履歴を削除</string>
-    <string name="stats_note">Spotify のプライバシーページで「拡張ストリーミング履歴」（全再生、最大 30 日）または「アカウントデータ」（1 年分、約 5 日）をリクエストすると、ZIP がメールで届きます。ZIP か、その中の JSON ファイルをまとめて選んでください。ファイルはこの端末の中だけで読み、どこにも送りません。もう一度取り込むと、前に取り込んだ履歴を置き換えます。</string>
+    <string name="stats_note">Spotify のプライバシーページで「拡張ストリーミング履歴」（全再生、最大 30 日）または「アカウントデータ」（1 年分、約 5 日）をリクエストすると、ZIP がメールで届きます。ZIP か、その中の JSON ファイルをまとめて選んでください。ファイルはこの端末の中だけで読み、どこにも送りません。もう一度取り込むと、前に取り込んだ履歴を置き換えます。 アカウントデータの YourLibrary.json は、お気に入りの ✓ をすぐに付けます。</string>
+    <string name="stats_import_liked">お気に入り %1$d 曲に ✓ を付けました</string>
 </resources>

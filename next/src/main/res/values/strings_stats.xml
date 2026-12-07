@@ -16,5 +16,6 @@
     <string name="stats_import_done">%1$d plays brought in</string>
     <string name="stats_import_fail">No Spotify history found in those files</string>
     <string name="stats_clear">Remove the history brought in</string>
-    <string name="stats_note">On Spotify\'s privacy page ask for the \"Extended streaming history\" (all plays, up to 30 days) or the \"Account data\" (a year, about 5 days); a ZIP comes by email. Pick the ZIP, or all the JSON files in it at once. They are read on this phone only and sent nowhere. Bringing in again replaces the history brought in before.</string>
+    <string name="stats_note">On Spotify\'s privacy page ask for the \"Extended streaming history\" (all plays, up to 30 days) or the \"Account data\" (a year, about 5 days); a ZIP comes by email. Pick the ZIP, or all the JSON files in it at once. They are read on this phone only and sent nowhere. Bringing in again replaces the history brought in before. Its \"YourLibrary.json\" fills in the ✓ of your liked songs at once.</string>
+    <string name="stats_import_liked">%1$d liked songs ticked</string>
 </resources>

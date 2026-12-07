@@ -26,7 +26,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Settings > Spotify account > Spotify 청취 통계 (2.0.0 b68 item 10): Spotify's own stats screen (T1); asking Spotify
- * for the data files, bringing their history in and taking it out again (T2). The files are read on the phone only.
+ * for the data files, bringing their history in and taking it out again (T2), and the account data's saved songs into
+ * the ✓ (item 9 F7). The files are read on the phone only.
  */
 @Composable
 fun SpotifyStatsGroup(m: BrowseModel) {
@@ -41,13 +42,16 @@ fun SpotifyStatsGroup(m: BrowseModel) {
         busy = true
         val app = ctx.applicationContext
         Thread({
-            val n = runCatching {
-                val r = SpotifyHistory.read(app, uris)
-                if (r.plays.isEmpty()) -1 else RecapStore.importHistory(app, r.plays)
-            }.getOrDefault(-1)
+            val r = runCatching { SpotifyHistory.read(app, uris) }.getOrNull()
+            val n = runCatching { if (r == null || r.plays.isEmpty()) -1 else RecapStore.importHistory(app, r.plays) }.getOrDefault(-1)
+            // (F7: YourLibrary.json's saved songs: their ✓ at once, before the liked list has been read through)
+            val liked = r?.liked.orEmpty()
+            if (liked.isNotEmpty()) m.liked.learn(liked)
             main.post {
                 busy = false; tick++; m.refresh++
-                Toast.makeText(app, if (n < 0) app.getString(R.string.stats_import_fail) else app.getString(R.string.stats_import_done, n), Toast.LENGTH_LONG).show()
+                val say = listOfNotNull(if (n >= 0) app.getString(R.string.stats_import_done, n) else null,
+                    if (liked.isNotEmpty()) app.getString(R.string.stats_import_liked, liked.size) else null)
+                Toast.makeText(app, if (say.isEmpty()) app.getString(R.string.stats_import_fail) else say.joinToString("\n"), Toast.LENGTH_LONG).show()
             }
         }, "siren-history").apply { isDaemon = true }.start()
     }

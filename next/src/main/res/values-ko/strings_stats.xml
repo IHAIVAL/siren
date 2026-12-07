@@ -16,5 +16,6 @@
     <string name="stats_import_done">%1$d회 재생을 가져왔어요</string>
     <string name="stats_import_fail">고른 파일에서 Spotify 청취 기록을 찾지 못했어요</string>
     <string name="stats_clear">가져온 기록 지우기</string>
-    <string name="stats_note">Spotify 개인정보 보호 페이지에서 \"확장 스트리밍 기록\"(전체 재생, 최대 30일 걸림)이나 \"계정 데이터\"(1년치, 약 5일)를 요청하면 이메일로 ZIP이 와요. ZIP이나 그 안의 JSON 파일을 한 번에 모두 고르세요. 파일은 이 기기 안에서만 읽고 어디로도 보내지 않아요. 다시 가져오면 전에 가져온 기록을 바꿔요.</string>
+    <string name="stats_note">Spotify 개인정보 보호 페이지에서 \"확장 스트리밍 기록\"(전체 재생, 최대 30일 걸림)이나 \"계정 데이터\"(1년치, 약 5일)를 요청하면 이메일로 ZIP이 와요. ZIP이나 그 안의 JSON 파일을 한 번에 모두 고르세요. 파일은 이 기기 안에서만 읽고 어디로도 보내지 않아요. 다시 가져오면 전에 가져온 기록을 바꿔요. 계정 데이터의 YourLibrary.json은 좋아요 ✓를 바로 채워요.</string>
+    <string name="stats_import_liked">좋아요 %1$d곡의 ✓를 채웠어요</string>
 </resources>

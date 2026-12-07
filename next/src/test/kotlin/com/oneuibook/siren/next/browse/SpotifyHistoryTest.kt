@@ -79,6 +79,16 @@ class SpotifyHistoryTest {
         assertEquals(4, twice.plays.size)
     }
 
+    /** Item 9, F7: the account data's YourLibrary.json gives the saved songs (their ✓ at once); other entries are left. */
+    @Test fun theLibraryFileGivesTheSavedSongs() {
+        val lib = """{"tracks":[{"artist":"IVE","album":"Album","track":"Song A","uri":"spotify:track:a1"},
+            {"artist":"aespa","album":"B","track":"Song B","uri":"spotify:track:b2"},{"artist":"x","track":"local","uri":"spotify:local:x"}],
+            "albums":[{"artist":"IVE","album":"Album","uri":"spotify:album:al1"}],"shows":[],"episodes":[],"bannedTracks":[],"artists":[],"other":[]}"""
+        val r = SpotifyHistory.merge(listOf(read("YourLibrary.json", lib), read("Streaming_History_Audio_0.json", extended)))
+        assertEquals(listOf("a1", "b2"), r.liked)
+        assertEquals(4, r.plays.size)
+    }
+
     @Test fun aZipAsSpotifyMailsIt() {
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { z ->

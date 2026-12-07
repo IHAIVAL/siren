@@ -17,6 +17,8 @@ import java.util.zip.ZipInputStream
  *
  * - Extended streaming history (`Streaming_History_Audio_*.json`, older `endsong_*.json`): every play since the account
  *   began, with when it ended (`ts`, UTC), how long it played (`ms_played`), the song's uri and names.
+ * - `YourLibrary.json` (the account data): the saved songs (`tracks[].uri`), for the ✓ at once (2.0.0 item 9 F7). Its
+ *   playlist files are not used: they carry no playlist id to match Spotify's own lists with.
  * - The account data's short history (`StreamingHistory_music_*.json` / `StreamingHistory*.json`): a year of plays with
  *   `endTime`, `msPlayed`, `artistName`, `trackName` (no uri: matched by name to a song the other files name).
  *
@@ -32,7 +34,7 @@ object SpotifyHistory {
 
     class Play(val id: String, val uri: String, val name: String, val artist: String, val album: String, val at: Long, val ms: Long)
 
-    /** What the files held: the plays, the saved songs' track ids (none yet), and how many files were read. */
+    /** What the files held: the plays, the saved songs' track ids, and how many files were read. */
     class Read(val plays: List<Play>, val liked: List<String>, val files: Int)
 
     private fun utc(p: String) = SimpleDateFormat(p, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
@@ -75,12 +77,13 @@ object SpotifyHistory {
         return merge(parts)
     }
 
-    /** One JSON file, by its shape: a list of plays. [name] leaves video history out. */
+    /** One JSON file, by its shape: a list of plays, or the library (F7). [name] leaves video history out. */
     fun readJson(name: String, ins: InputStream): Read {
         if (name.contains("Video", true)) return Read(emptyList(), emptyList(), 0)
         val r = JsonReader(InputStreamReader(ins, Charsets.UTF_8))
         return when (r.peek()) {
             JsonToken.BEGIN_ARRAY -> Read(plays(r), emptyList(), 1)
+            JsonToken.BEGIN_OBJECT -> Read(emptyList(), library(r), 1)
             else -> Read(emptyList(), emptyList(), 0)
         }
     }
@@ -121,6 +124,29 @@ object SpotifyHistory {
             out += Play(id, if (uri.startsWith("spotify:track:")) uri else "", name, artist, album, at, ms)
         }
         r.endArray()
+        return out
+    }
+
+    /** YourLibrary.json: the saved songs' track ids ("tracks": [{ "uri": "spotify:track:…" }]). */
+    private fun library(r: JsonReader): List<String> {
+        val out = ArrayList<String>()
+        r.beginObject()
+        while (r.hasNext()) {
+            if (r.nextName() != "tracks" || r.peek() != JsonToken.BEGIN_ARRAY) { r.skipValue(); continue }
+            r.beginArray()
+            while (r.hasNext()) {
+                if (r.peek() != JsonToken.BEGIN_OBJECT) { r.skipValue(); continue }
+                r.beginObject()
+                while (r.hasNext()) {
+                    val k = r.nextName()
+                    if (k == "uri" && r.peek() == JsonToken.STRING) r.nextString().takeIf { it.startsWith("spotify:track:") }?.let { out += it.removePrefix("spotify:track:") }
+                    else r.skipValue()
+                }
+                r.endObject()
+            }
+            r.endArray()
+        }
+        r.endObject()
         return out
     }
 
