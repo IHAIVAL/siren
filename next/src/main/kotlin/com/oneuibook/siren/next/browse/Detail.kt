@@ -85,7 +85,13 @@ object DetailLoad {
         }
         // (Feb 2026: at most 50 per page on /playlists/{id}/items)
         val id = it.id
-        return runCatching { Items.of(s.page("/playlists/$id/items?limit=50")) }.getOrElse { Items.of(s.page("/playlists/$id/tracks?limit=50")) }
+        // (b63 self test: Spotify's own mixes, "Your Top Songs 2026", are refused by the developer API and come back empty
+        // from a web player not signed in: said so, with the web player's sign-in, never shown as an empty playlist)
+        return runCatching { Items.of(s.page("/playlists/$id/items?limit=50")) }.recoverCatching { Items.of(s.page("/playlists/$id/tracks?limit=50")) }
+            .getOrElse { e ->
+                if (o == null && e is ApiError && e.code in setOf(403, 404)) throw ApiError(403, "Spotify's own playlist", "not_own_playlist")
+                throw e
+            }
     }
 }
 

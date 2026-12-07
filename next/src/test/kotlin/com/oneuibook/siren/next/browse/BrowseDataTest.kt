@@ -97,6 +97,14 @@ class BrowseDataTest {
      * came from the web player first and its empty answers were kept for hours. Now the developer API first; the web
      * player only when it asks to wait, and an empty web list is no answer (nothing kept, the error stands).
      */
+    /** b63 self test: "Your Top Songs 2026", refused by the developer API, is said to be unreadable, never an empty list. */
+    @Test fun spotifysOwnRefusedPlaylistIsSaidUnreadable() {
+        val f = Fixtures("cache10")
+        val e = runCatching { DetailLoad.playlist(f.spotify, BrowseItem("playlist", "37i9dQZF1E8M8Sru8zCiPq", "spotify:playlist:37i9dQZF1E8M8Sru8zCiPq", "Your Top Songs 2026")) }
+            .exceptionOrNull() as? com.oneuibook.siren.next.spotify.ApiError
+        assertEquals("not_own_playlist", e?.reason)
+    }
+
     @Test fun myListsAskTheApiFirstAndAnEmptyWebListIsNoAnswer() {
         val f = Fixtures("cache9")
         val asked = ArrayList<String>()
