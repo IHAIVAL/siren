@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="artist_apple_look">가수 페이지에 Apple Music 사진·로고 쓰기</string>
+    <string name="artist_apple_look_note">가수 사진, 로고, 페이지 색을 Apple Music의 공개 가수 페이지에서 가져옵니다(로그인 없음). 끄면 같은 모양에 Spotify 사진을 씁니다.</string>
+    <string name="artist_keep_group">가수 페이지</string>
+    <string name="artist_keep_on">가수 페이지 미리 받기</string>
+    <string name="artist_keep_status">저장됨</string>
+    <string name="artist_keep_count">내 가수 %1$d명 준비됨, %2$s</string>
+    <string name="artist_keep_clear">저장한 가수 페이지 지우기</string>
+    <string name="artist_keep_note">팔로우한 가수와 좋아요 곡의 가수를 좋아요 곡 미리 준비 때 함께 폰에 저장해, 오프라인에서도 페이지가 바로 열립니다. 그 밖에 연 가수도 한동안 저장합니다.</string>
+</resources>

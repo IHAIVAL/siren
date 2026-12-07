@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="artist_apple_look">アーティストページに Apple Music の写真とロゴを使う</string>
+    <string name="artist_apple_look_note">アーティストの写真、ロゴ、ページの色を Apple Music の公開アーティストページから取得します（サインイン不要）。オフにすると同じレイアウトで Spotify の写真を使います。</string>
+    <string name="artist_keep_group">アーティストページ</string>
+    <string name="artist_keep_on">アーティストページを事前に保存</string>
+    <string name="artist_keep_status">保存済み</string>
+    <string name="artist_keep_count">マイアーティスト %1$d 人準備済み、%2$s</string>
+    <string name="artist_keep_clear">保存したアーティストページを削除</string>
+    <string name="artist_keep_note">フォロー中のアーティストとお気に入りの曲のアーティストを、お気に入りの曲の事前準備と一緒に端末に保存するので、オフラインでもページがすぐ開きます。ほかに開いたアーティストもしばらく保存します。</string>
+</resources>

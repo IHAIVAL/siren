@@ -340,6 +340,10 @@ private fun Appearance(m: BrowseModel) {
     var below by remember { mutableStateOf(Looks.titlesBelow) }
     Group(null) { Toggle(BIcon.ALBUM, stringResource(R.string.shelf_titles_below), below) { below = it; Looks.set(m.prefs, Looks.TITLES_BELOW, it) } }
     Caption(stringResource(R.string.shelf_titles_below_note))
+    // (ARTIST_PAGE_PLAN §3: the artist page's photo, logo and colours from Apple Music's public page; off: Spotify's photo)
+    var appleArtist by remember { mutableStateOf(Looks.appleArtist) }
+    Group(null) { Toggle(BIcon.ARTIST, stringResource(R.string.artist_apple_look), appleArtist) { appleArtist = it; Looks.set(m.prefs, Looks.APPLE_ARTIST, it) } }
+    Caption(stringResource(R.string.artist_apple_look_note))
 }
 
 /** The custom accent (user 12-01 "강조 색상도 rgb 셀렉터 추가"): a swatch with its hex code over red, green and blue sliders. */

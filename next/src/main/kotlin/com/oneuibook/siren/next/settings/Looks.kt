@@ -14,12 +14,16 @@ object Looks {
     const val SHOW_TOTAL = "show_total"
     const val RAINBOW = "badge_rainbow"
     const val TITLES_BELOW = "shelf_titles_below"
+    /** The artist page's photo, logo and colours from Apple Music's public page (ARTIST_PAGE_PLAN §3; off: Spotify's photo). */
+    const val APPLE_ARTIST = "artist_apple_look"
 
     var showTotal by mutableStateOf(false)
         private set
     var rainbow by mutableStateOf(false)
         private set
     var titlesBelow by mutableStateOf(true)
+        private set
+    var appleArtist by mutableStateOf(true)
         private set
 
     /**
@@ -43,10 +47,11 @@ object Looks {
         showTotal = p.getBoolean(SHOW_TOTAL, false)
         rainbow = p.getBoolean(RAINBOW, false)
         titlesBelow = p.getBoolean(TITLES_BELOW, true)
+        appleArtist = p.getBoolean(APPLE_ARTIST, true)
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on }
     }
 }

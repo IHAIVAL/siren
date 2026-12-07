@@ -76,6 +76,8 @@ fun PageFrame(
     onRefresh: (() -> Unit)? = null,
     /** In the big title's row, 12dp after the title (home's Wrapped pill); fades with the title. */
     titleExtra: (@Composable () -> Unit)? = null,
+    /** The page's own background in place of the theme's flat one (the artist page's colour, ARTIST_PAGE_PLAN C2). */
+    backdrop: Brush? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val look = LocalLook.current
@@ -98,7 +100,7 @@ fun PageFrame(
     // (the split's opening: the background's glows and the account picture go to where the narrower page has them)
     val move = LocalSplitMove.current
     var pageW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }.background(look.bg).albumWash(LocalWash.current, look.dark) { full ->
+    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }.then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg)).albumWash(LocalWash.current, look.dark) { full ->
         move?.let { it.at(full / dens.density, full, it.toW * dens.density) } ?: full
     }) {
         LazyColumn(Modifier.fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
