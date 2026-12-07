@@ -28,12 +28,18 @@ class ArtistKeepTest {
     @Test fun aRecordComesBackAsItWasKeptAfterARestart() {
         val (f, c) = dirs("round")
         val k = ArtistKeep(f, c, { clock })
-        val r = ArtistKeep.Rec("a1", "Vaundy", seen = clock, appleAt = clock, found = true, appleId = "1477894384", page = "https://music.apple.com/jp/artist/vaundy/1477894384",
+        val r = ArtistKeep.Rec("a1", "Vaundy", seen = clock, appleAt = clock, found = true, appleId = "1487570516", page = "https://music.apple.com/jp/artist/vaundy/1487570516",
             bg = 0xFFB31E23.toInt(), key = 0xFFFFD83A.toInt(), text1 = 0xFFFDF6F0.toInt(), heroW = 1280, heroH = 1280, logoW = 840, logoH = 336,
-            thumb = "AAAA", motion = "https://mvod.itunes.apple.com/x.m3u8", spotUrl = "https://i.scdn.co/image/a1", spotBg = 0xFF102030.toInt())
+            thumb = "AAAA", motion = "https://mvod.itunes.apple.com/x.m3u8", spotUrl = "https://i.scdn.co/image/a1", spotBg = 0xFF102030.toInt(),
+            shape = ArtistKeep.SHAPE_WIDE)
         k.put(r, hero = byteArrayOf(1, 2, 3), logo = byteArrayOf(4, 5))
         val again = ArtistKeep(f, c, { clock })
         assertEquals(r, again.get("a1"))
+        // (G12 12-1) the head's shape comes back with it, and a round one is not drawn across the page
+        assertTrue(again.get("a1")!!.wide)
+        val round = ArtistKeep(f, c, { clock }).also { it.put(r.copy(id = "a2", shape = ArtistKeep.SHAPE_ROUND)) }
+        assertEquals(ArtistKeep.SHAPE_ROUND, round.get("a2")!!.shape)
+        assertFalse(ArtistKeep(f, c, { clock }).get("a2")!!.wide)
         assertEquals(3L, again.file("a1", ArtistKeep.HERO)!!.length())
         assertEquals(2L, again.file("a1", ArtistKeep.LOGO)!!.length())
         assertNull(again.file("a1", ArtistKeep.SPOT))
@@ -82,12 +88,20 @@ class ArtistKeepTest {
     @Test fun notOnAppleIsAskedAgainAfter14DaysFoundAfter30() {
         val k = keep("due")
         val none = ArtistKeep.Rec("a", "A", appleAt = clock, found = false)
-        val found = none.copy(found = true)
+        val found = none.copy(found = true, shape = ArtistKeep.SHAPE_WIDE)
         assertTrue(k.due(null)); assertTrue(k.due(none.copy(appleAt = 0)))
         assertFalse(k.due(none, clock + 13 * ArtistKeep.DAY))
         assertTrue(k.due(none, clock + 15 * ArtistKeep.DAY))
         assertFalse(k.due(found, clock + 29 * ArtistKeep.DAY))
         assertTrue(k.due(found, clock + 31 * ArtistKeep.DAY))
+        assertFalse(k.due(found.copy(shape = ArtistKeep.SHAPE_ROUND), clock + 29 * ArtistKeep.DAY))
+        // (G12 12-1) a record found before the shape was kept has none: asked again at once, not in 30 days
+        val old = found.copy(shape = ArtistKeep.SHAPE_UNKNOWN)
+        assertTrue("a found record without the shape is due", k.due(old, clock + 1))
+        // and once it is asked and kept with a shape it waits the 30 days again
+        assertFalse(k.due(old.copy(shape = ArtistKeep.SHAPE_ROUND), clock + 1))
+        // a "none" record carries no shape and still waits its 14 days
+        assertFalse(k.due(none.copy(shape = ArtistKeep.SHAPE_UNKNOWN), clock + 13 * ArtistKeep.DAY))
     }
 
     @Test fun aPhotoGivesASmallPreviewAndItsColours() {

@@ -102,10 +102,12 @@ object ArtistFetch {
                     logo = lb ?: ByteArray(0)
                     r = r.copy(appleAt = now, found = true, appleId = f.appleId, page = f.page, bg = f.bg, key = f.key, text1 = f.text1,
                         heroW = hp.w, heroH = hp.h, logoW = if (lb != null) lp!!.w else 0, logoH = if (lb != null) lp!!.h else 0,
-                        thumb = thumb(h), motion = f.motion, heroUrl = hp.url, logoUrl = if (lb != null) lp!!.url else "")
+                        thumb = thumb(h), motion = f.motion, heroUrl = hp.url, logoUrl = if (lb != null) lp!!.url else "",
+                        shape = if (f.wide) ArtistKeep.SHAPE_WIDE else ArtistKeep.SHAPE_ROUND)
                 } else last += " (photo not downloaded)"
             } else if (o.none) {
-                r = r.copy(appleAt = now, found = false, appleId = "", page = "", heroW = 0, heroH = 0, logoW = 0, logoH = 0, thumb = "", motion = "")
+                r = r.copy(appleAt = now, found = false, appleId = "", page = "", heroW = 0, heroH = 0, logoW = 0, logoH = 0, thumb = "", motion = "",
+                    shape = ArtistKeep.SHAPE_UNKNOWN)
                 hero = ByteArray(0); logo = ByteArray(0)
             }
         }

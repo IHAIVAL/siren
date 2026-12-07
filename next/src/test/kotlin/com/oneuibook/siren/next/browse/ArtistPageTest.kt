@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.keep.ArtistKeep
 import com.oneuibook.siren.next.keep.ColourKeep
 import org.json.JSONArray
@@ -105,7 +106,7 @@ class ArtistPageTest {
                 override val durationMs = 0L
                 override fun release() {}
             }
-            override fun frame(view: android.view.TextureView?, w: Int, h: Int): Bitmap? = null
+            override fun frames(file: File, everyMs: Long, w: Int, h: Int): List<IntArray>? = null
         }
         // (Robolectric's network counts as a paid one: clips allowed on it for this check)
         val canvasWas = com.oneuibook.siren.next.settings.Looks.canvas
@@ -200,7 +201,12 @@ class ArtistPageTest {
         settle(60)
         check("A5 nothing asked", asked.isEmpty(), "Apple asked again: $asked")
 
-        // ---- A3/A4 without a logo, a light page: the name, dark text, a dark accent
+        // (12-2) the narrow page keeps the one column: no side-by-side head row
+        check("12-2 narrow", tag(TAG_ARTIST_LATEST_HEAD) == null && tag(TAG_ARTIST_TOP_HEAD) == null,
+            "a 411dp page has the plain popular-songs list")
+
+        // ---- A3/A4 without a logo, a light page: the name, dark text, a dark accent; and (G12 12-1) the round head,
+        // since this page has no wideArtwork
         m.back(); settle(30)
         keep.clear()
         val motions = urls.size
@@ -210,6 +216,23 @@ class ArtistPageTest {
         val b3 = shot("nologo")
         check("A3 name", tag(TAG_ARTIST_NAME) != null && tag(TAG_ARTIST_LOGO) == null, "the name instead of a logo")
         check("A3 name centred", cx(TAG_ARTIST_NAME)?.let { abs(it - w / 2) < 2f } == true, "name at ${cx(TAG_ARTIST_NAME)}")
+        // (12-1) the round photo and no photo across the page; its record says which shape it is
+        check("12-1 shape kept", keep.get("a1")?.shape == ArtistKeep.SHAPE_ROUND, "round shape kept: " + keep.get("a1")?.shape)
+        check("12-1 round", tag(TAG_ARTIST_ROUND) != null && tag(TAG_ARTIST_PHOTO) == null,
+            "round photo ${tag(TAG_ARTIST_ROUND) != null}, full-width photo ${tag(TAG_ARTIST_PHOTO) != null}")
+        val circle = tag(TAG_ARTIST_ROUND)?.boundsInRoot
+        check("12-1 round centred", cx(TAG_ARTIST_ROUND)?.let { abs(it - w / 2) < 2f } == true, "circle at ${cx(TAG_ARTIST_ROUND)}")
+        val wantSide = (w * ArtistLook.ROUND_PART).coerceIn(ArtistLook.ROUND_MIN.value, ArtistLook.ROUND_MAX.value)
+        check("12-1 round size", circle != null && abs(circle.width / d - wantSide) < 2f && abs(circle.height / d - wantSide) < 2f,
+            "circle ${circle?.width?.div(d)} x ${circle?.height?.div(d)} dp, wanted $wantSide")
+        check("12-1 round order", circle != null && tag(TAG_ARTIST_NAME)!!.boundsInRoot.top >= circle.bottom - 1f &&
+            tag(TAG_ARTIST_PLAY)!!.boundsInRoot.top > tag(TAG_ARTIST_NAME)!!.boundsInRoot.bottom - 1f, "name under the circle, the buttons under the name")
+        // the buttons are the same row doing the same thing in both shapes
+        played.clear()
+        click(TAG_ARTIST_PLAY); click(TAG_ARTIST_SHUFFLE)
+        check("12-1 round buttons", played == listOf("ctx:spotify:artist:a1", "uris:6"), "play and shuffle on the round head: $played")
+        check("12-1 round row", (cx(TAG_ARTIST_SHUFFLE) ?: 999f) < (cx(TAG_ARTIST_PLAY) ?: 0f) && (cx(TAG_ARTIST_PLAY) ?: 999f) < (cx(TAG_ARTIST_FOLLOW) ?: 0f),
+            "shuffle · play · follow in one row")
         val pb = tag(TAG_ARTIST_PLAY)!!.boundsInRoot
         val y3 = (pb.bottom + 40 * d).toInt()
         check("A4 light page", near(b3.getPixel((4 * d).toInt(), y3), 0xFFF0EEE8.toInt()), "page = #" + Integer.toHexString(b3.getPixel((4 * d).toInt(), y3)))
@@ -239,4 +262,5 @@ class ArtistPageTest {
         com.oneuibook.siren.next.settings.Looks.setCanvas(f.prefs, canvasWas)
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
+
 }

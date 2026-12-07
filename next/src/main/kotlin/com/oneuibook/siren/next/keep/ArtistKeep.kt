@@ -23,6 +23,8 @@ class ArtistKeep(
      * One artist. Apple: when asked ([appleAt], 0 never), whether found, its id and page, colours (0xAARRGGBB, 0 none),
      * photo and logo sizes (0: none), the photo's preview (24 px JPEG, base64), the moving photo's address. Spotify's
      * photo: its address, the colours taken from it and its preview (the same look when Apple has none, plan L6).
+     * [shape]: which head Apple's page has ([SHAPE_WIDE] the photo across the page, [SHAPE_ROUND] the round photo over
+     * the blurred backdrop, [SHAPE_UNKNOWN] a record kept before the two shapes were told apart — asked again at once).
      */
     data class Rec(
         val id: String, val name: String,
@@ -32,8 +34,12 @@ class ArtistKeep(
         val heroW: Int = 0, val heroH: Int = 0, val logoW: Int = 0, val logoH: Int = 0,
         val thumb: String = "", val motion: String = "", val heroUrl: String = "", val logoUrl: String = "",
         val spotUrl: String = "", val spotBg: Int = 0, val spotKey: Int = 0, val spotThumb: String = "",
+        val shape: Int = SHAPE_UNKNOWN,
     ) {
-        fun json(): JSONObject = JSONObject().put("id", id).put("n", name).put("s", seen)
+        /** The photo goes across the page (every record but a round one, Spotify's photo included). */
+        val wide get() = shape != SHAPE_ROUND
+
+        fun json(): JSONObject = JSONObject().put("id", id).put("n", name).put("s", seen).put("sh", shape)
             .put("aa", appleAt).put("af", found).put("ai", appleId).put("ap", page)
             .put("bg", bg).put("k", key).put("t1", text1).put("hw", heroW).put("hh", heroH).put("lw", logoW).put("lh", logoH)
             .put("th", thumb).put("mv", motion).put("hu", heroUrl).put("lu", logoUrl).put("su", spotUrl).put("sb", spotBg).put("sk", spotKey).put("st", spotThumb)
@@ -44,6 +50,7 @@ class ArtistKeep(
                 o.optLong("aa"), o.optBoolean("af"), o.optString("ai"), o.optString("ap"),
                 o.optInt("bg"), o.optInt("k"), o.optInt("t1"), o.optInt("hw"), o.optInt("hh"), o.optInt("lw"), o.optInt("lh"),
                 o.optString("th"), o.optString("mv"), o.optString("hu"), o.optString("lu"), o.optString("su"), o.optInt("sb"), o.optInt("sk"), o.optString("st"),
+                o.optInt("sh", SHAPE_UNKNOWN),
             )
         }
     }
@@ -58,6 +65,10 @@ class ArtistKeep(
         const val BUDGET = 300L * 1024 * 1024
         /** Other artists kept, the last opened. */
         const val SEEN_MAX = 200
+        /** The head's shape (G12 12-1): not in the record yet, the photo across the page, the round photo. */
+        const val SHAPE_UNKNOWN = 0
+        const val SHAPE_WIDE = 1
+        const val SHAPE_ROUND = 2
         const val HERO = "hero.jpg"
         const val LOGO = "logo.png"
         const val SPOT = "spot.jpg"
@@ -121,8 +132,13 @@ class ArtistKeep(
         return f.takeIf { it.isFile && it.length() > 0 }
     }
 
-    /** When a record is to be asked again: Apple not asked yet, or [FOUND_MS] / [NONE_MS] after it was. */
-    fun due(r: Rec?, t: Long = now()): Boolean = r == null || r.appleAt == 0L || t - r.appleAt > (if (r.found) FOUND_MS else NONE_MS)
+    /**
+     * When a record is to be asked again: Apple not asked yet, or [FOUND_MS] / [NONE_MS] after it was. A record found
+     * before the head's two shapes were told apart has no shape in it, and is asked again at once rather than kept
+     * drawn the wrong way for [FOUND_MS] (G12 12-1).
+     */
+    fun due(r: Rec?, t: Long = now()): Boolean = r == null || r.appleAt == 0L ||
+        (r.found && r.shape == SHAPE_UNKNOWN) || t - r.appleAt > (if (r.found) FOUND_MS else NONE_MS)
 
     /**
      * Keeps [r] and the files given (null: the kept one stays; an empty array: taken away), as "mine" when the artist is

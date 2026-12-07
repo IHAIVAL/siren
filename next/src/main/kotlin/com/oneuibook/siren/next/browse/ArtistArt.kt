@@ -26,6 +26,8 @@ object ArtistArt {
     const val MAX_JSON = 1024 * 1024
     const val MAX_PIC = 4 * 1024 * 1024
     const val HERO_W = 1280
+    /** The round photo's width: enough for the widest circle the head draws (280dp at 3x). */
+    const val ROUND_W = 840
     const val LOGO_W = 840
     const val UA = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
@@ -41,18 +43,21 @@ object ArtistArt {
 
     /**
      * What Apple's page gives (colours as 0xAARRGGBB, 0 when it gave none): the photo, the logo (null: the artist has
-     * none, most do not), the page colours and the moving photo's HLS address (empty: none).
+     * none, most do not), the page colours and the moving photo's HLS address (empty: none). [wide]: which of the two
+     * head shapes the artist has (see [parsePage]) — true, the photo goes across the page; false, [hero] is the square
+     * cut for a round photo.
      */
     data class Found(
         val appleId: String, val page: String, val hero: Pic?, val logo: Pic?,
-        val bg: Int, val text1: Int, val key: Int, val motion: String,
+        val bg: Int, val text1: Int, val key: Int, val motion: String, val wide: Boolean = true,
     )
 
     /** How a look-up went (the self-test's `artist art:` line): what was found, or at which step it stopped and why. */
     data class Outcome(val found: Found?, val stage: String, val code: Int = 0, val host: String = "", val note: String = "") {
         /** True when Apple answered and none of its artists is this one (asked again after 14 days); false: it could not tell. */
         val none get() = found == null && stage == "match"
-        fun line(): String = if (found != null) "found ${found.appleId}" + (if (found.logo != null) " with logo" else " no logo") + (if (found.motion.isNotEmpty()) ", motion" else "")
+        fun line(): String = if (found != null) "found ${found.appleId} " + (if (found.wide) "wide" else "circle") +
+            (if (found.logo != null) " with logo" else " no logo") + (if (found.motion.isNotEmpty()) ", motion" else "")
             else "$stage" + (if (code != 0) " HTTP $code" else "") + (if (host.isNotEmpty()) " $host" else "") + (if (note.isNotEmpty()) ": $note" else "")
     }
 
@@ -130,41 +135,60 @@ object ArtistArt {
         return s.toLongOrNull(16)?.let { (0xFF000000L or it).toInt() } ?: 0
     }
 
-    /** The template's {w}x{h}{c}.{f} filled: [w] wide, the height kept to the picture's own shape. */
-    fun picUrl(template: String, srcW: Int, srcH: Int, w: Int, format: String): String {
+    /**
+     * The template's {w}x{h}{c}.{f} filled: [w] wide, [crop] Apple's crop code ("bb" the picture on its own background,
+     * as the page's photo and the logo want it; "cc" a centred square cut, what the round photo wants), the height kept
+     * to the picture's own shape unless [square].
+     */
+    fun picUrl(template: String, srcW: Int, srcH: Int, w: Int, format: String, crop: String = "bb", square: Boolean = false): String {
         val ww = if (srcW in 1 until w) srcW else w
-        val hh = if (srcW > 0 && srcH > 0) Math.round(ww.toDouble() * srcH / srcW).toInt() else ww
-        return template.replace("{w}", ww.toString()).replace("{h}", hh.toString()).replace("{c}", "bb").replace("{f}", format)
+        val hh = if (square) ww else if (srcW > 0 && srcH > 0) Math.round(ww.toDouble() * srcH / srcW).toInt() else ww
+        return template.replace("{w}", ww.toString()).replace("{h}", hh.toString()).replace("{c}", crop).replace("{f}", format)
     }
 
-    private fun pic(d: JSONObject?, w: Int, format: String): Pic? {
+    private fun pic(d: JSONObject?, w: Int, format: String, crop: String = "bb", square: Boolean = false): Pic? {
         val t = d?.optString("url").orEmpty()
         if (t.isEmpty()) return null
         val sw = d!!.optInt("width"); val sh = d.optInt("height")
-        val url = picUrl(t, sw, sh, w, format)
+        val url = picUrl(t, sw, sh, w, format, crop, square)
         if (!picAllowed(url)) return null
         val ww = if (sw in 1 until w) sw else w
-        return Pic(url, ww, if (sw > 0 && sh > 0) Math.round(ww.toDouble() * sh / sw).toInt() else ww)
+        return Pic(url, ww, if (square) ww else if (sw > 0 && sh > 0) Math.round(ww.toDouble() * sh / sw).toInt() else ww)
     }
 
-    /** The header of an Apple artist page's HTML; null when the page has no server data or no artist header in it. */
+    /**
+     * The header of an Apple artist page's HTML; null when the page has no server data or no artist header in it.
+     *
+     * The head comes in two shapes, and the page says which by what it has rather than by a name: an artist with a
+     * landscape photo has `wideArtwork` (or `wideVideoArtwork`), and that photo goes across the page. Where both are
+     * null the only photo is the square file made for a round avatar, and drawing it across the page shows the mosaic
+     * band it is padded with — so the round shape is drawn instead, its picture taken from `circleArtwork` (else
+     * `artwork`) with a square `cc` cut. The colours, the logo and the moving photo are read the same way for both;
+     * the moving photo is only ever drawn on the wide shape.
+     */
     fun parsePage(html: String, appleId: String, page: String): Found? {
         val raw = SERVER_DATA.find(html)?.groupValues?.get(1)?.trim() ?: return null
         val root: Any = runCatching { if (raw.startsWith("[")) JSONArray(raw) else JSONObject(raw) }.getOrNull() ?: return null
         val head = withKey(root, "artistLogo") ?: return null
+        // (isNull is true for a key that is not there as well as for one that is null)
+        val wide = !head.isNull("wideArtwork") || !head.isNull("wideVideoArtwork")
         val art = dict(head.optJSONObject("artwork")) ?: dict(head.optJSONObject("colorBackdropArtwork"))
+        val round = dict(head.optJSONObject("circleArtwork")) ?: art
         val logo = dict(head.optJSONObject("artistLogo"))
         val video = head.optJSONObject("videoArtwork")?.let { dict(it) ?: it }?.optJSONObject("motionArtistSquare1x1")
         val motion = video?.optString("video").orEmpty().takeIf { host(it)?.endsWith(".apple.com") == true }.orEmpty()
-        val bg = colour(art?.opt("bgColor"))
+        // the colours come with the photo; a page with only a round photo gives them on that one
+        val paint = art ?: round
+        val bg = colour(paint?.opt("bgColor"))
         return Found(
             appleId, page,
-            hero = pic(art, HERO_W, "jpg"),
+            hero = if (wide) pic(art, HERO_W, "jpg") else pic(round, ROUND_W, "jpg", crop = "cc", square = true),
             logo = pic(logo, LOGO_W, "png"),
             bg = bg,
-            text1 = colour(art?.opt("textColor1")),
+            text1 = colour(paint?.opt("textColor1")),
             key = colour(head.opt("keyColor")).takeIf { it != 0 } ?: colour((head.opt("keyColor") as? JSONObject)?.opt("hex")),
             motion = motion,
+            wide = wide,
         )
     }
 

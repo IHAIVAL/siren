@@ -9,4 +9,5 @@
     <string name="artist_keep_count">%1$d of your artists ready, %2$s</string>
     <string name="artist_keep_clear">Delete kept artist pages</string>
     <string name="artist_keep_note">Your followed artists and the artists of your liked songs are kept on the phone with the liked-songs preparation, so their pages open at once, even offline. Other artists you open are kept for a while too.</string>
+    <string name="artist_latest">Latest Release</string>
 </resources>

@@ -15,10 +15,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -30,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -62,6 +66,7 @@ import java.util.concurrent.Executors
 import kotlin.math.max
 
 internal const val TAG_ARTIST_PHOTO = "artist_photo"
+internal const val TAG_ARTIST_ROUND = "artist_round"
 internal const val TAG_ARTIST_LOGO = "artist_logo"
 internal const val TAG_ARTIST_NAME = "artist_name"
 internal const val TAG_ARTIST_PLAY = "artist_play"
@@ -106,20 +111,31 @@ object ArtistLook {
     private fun Color.toArgbInt(): Int = ((alpha * 255 + 0.5f).toInt() shl 24) or ((red * 255 + 0.5f).toInt() shl 16) or
         ((green * 255 + 0.5f).toInt() shl 8) or (blue * 255 + 0.5f).toInt()
 
+    /** The round head (G12 12-1): the circle's share of the page's width, and how small or large it may get. */
+    const val ROUND_PART = 0.42f
+    val ROUND_MIN = 160.dp
+    val ROUND_MAX = 280.dp
+    /** The round head's backdrop: how far the preview is blurred, and how much of the page's colour lies over it. */
+    val BACKDROP_BLUR = 26.dp
+    const val BACKDROP_WASH = 0.35f
+
     /**
      * What the page shows of an artist's record (plan L6: one look, only the data differs): Apple's photo, logo and
      * colours when [apple] is on and Apple had the artist, else Spotify's photo and the colours taken from it.
+     * [wide]: the photo goes across the page; false (Apple's round-avatar artists only, G12 12-1): the round photo over
+     * the blurred backdrop.
      */
     data class Shown(val bg: Int, val key: Int, val text1: Int, val thumb: String, val hero: File?, val logo: File?,
-                     val logoW: Int, val logoH: Int, val apple: Boolean, val motion: String = "")
+                     val logoW: Int, val logoH: Int, val apple: Boolean, val motion: String = "", val wide: Boolean = true)
 
     fun shown(keep: ArtistKeep, r: ArtistKeep.Rec?, apple: Boolean): Shown? {
         if (r == null) return null
         if (apple && r.found && r.bg != 0) {
             val logo = keep.file(r.id, ArtistKeep.LOGO)
             return Shown(r.bg, r.key, r.text1, r.thumb, keep.file(r.id, ArtistKeep.HERO), logo,
-                if (logo != null) r.logoW else 0, if (logo != null) r.logoH else 0, true, r.motion)
+                if (logo != null) r.logoW else 0, if (logo != null) r.logoH else 0, true, r.motion, r.wide)
         }
+        // (12-1: Spotify's photo has no padded band, so it keeps the full-width shape)
         if (r.spotBg == 0) return null
         return Shown(r.spotBg, r.spotKey, 0, r.spotThumb, keep.file(r.id, ArtistKeep.SPOT), null, 0, 0, false)
     }
@@ -225,10 +241,15 @@ private fun KeptImage(f: File, modifier: Modifier, scale: ContentScale, align: A
 }
 
 /**
- * The artist page's head (ARTIST_PAGE_PLAN §1, A3): the photo across the page, cut from its top, melting into the
- * page's colour over its lowest 35%; on the melt, the artist's logo (or the name in big letters), centred; under it
- * one centred row: shuffle · play · follow. Drawn first from the kept record (its colour, then its preview, then the
- * photo and logo from their files, A5); without a record, Spotify's photo.
+ * The artist page's head (ARTIST_PAGE_PLAN §1, A3) in the two shapes Apple's own page has (G12 12-1):
+ *
+ * - the photo across the page, cut from its top, melting into the page's colour over its lowest 35% ([WideHead]);
+ * - for an artist whose only photo is the square avatar file, the round photo over the record's preview laid blurred
+ *   across the head ([RoundHead]).
+ *
+ * Either way the artist's logo (or the name in big letters) is centred under the photo and one centred row under that:
+ * shuffle · play · follow — one implementation of each, used by both shapes. Drawn first from the kept record (its
+ * colour, then its preview, then the photo and logo from their files, A5); without a record, Spotify's photo.
  */
 @Composable
 fun ArtistHero(title: String, spotImage: String?, shown: ArtistLook.Shown?, follow: Follow, scrolledPast: Boolean,
@@ -239,52 +260,103 @@ fun ArtistHero(title: String, spotImage: String?, shown: ArtistLook.Shown?, foll
     Column(Modifier.fillMaxWidth().splitWidth(move)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val pageW = maxWidth
-            val h = min(pageW * 1.15f, (win.h * 0.62f).dp)
+            val wide = shown?.wide != false
             val thumb = remember(shown?.thumb) { shown?.thumb?.let { ArtistFetch.thumbBitmap(it) } }
-            // (C3) the status bar's icons over the photo follow its top's brightness; past the photo, the page's
+            // (C3) the status bar's icons over the photo follow its top's brightness; past the photo, and over the
+            // round head (where the page's colour lies over the backdrop), the page's
             val photoLight = remember(thumb) { thumb?.let { ArtistFetch.topLight(it) } }
-            StatusIcons(if (photoLight == null) null else if (scrolledPast) !look.dark else photoLight, pageW.value >= win.w * 0.9f)
-            Box(Modifier.fillMaxWidth().height(h).clipToBounds().testTag(TAG_ARTIST_PHOTO)) {
-                val hero = shown?.hero
-                if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-                if (hero != null) KeptImage(hero, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter, 1280)
-                else if (thumb == null) Art(spotImage, Modifier.matchParentSize(), RectangleShape, px = 640, glyph = BIcon.ARTIST)
-                // (A8) the moving photo over it, online only, never kept; square, cut like the photo (from its top)
-                val motion = shown?.motion.orEmpty()
-                if (motion.isNotEmpty() && ArtistMotion.wanted(LocalContext.current)) {
-                    val side = max(pageW.value, h.value).dp
-                    Box(Modifier.align(Alignment.TopCenter).wrapContentSize(Alignment.TopCenter, unbounded = true).requiredSize(side)) {
-                        ArtistMotion.Layer(motion, Modifier.matchParentSize())
-                    }
-                }
-                // the melt: the photo's lowest 35% into the page's colour, no line between them
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.65f to look.bg.copy(alpha = 0f), 1f to look.bg)))
-                val logo = shown?.logo
-                if (logo != null && shown!!.logoW > 0 && shown.logoH > 0) {
-                    val ratio = shown.logoW.toFloat() / shown.logoH
-                    var w = min(pageW * 0.78f, 420.dp)
-                    var lh = w / ratio
-                    if (lh > 120.dp) { lh = 120.dp; w = lh * ratio }
-                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp).size(w, lh).testTag(TAG_ARTIST_LOGO)) {
-                        KeptImage(logo, Modifier.matchParentSize(), ContentScale.Fit, Alignment.Center, 840)
-                    }
-                } else BasicText(title, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 12.dp).testTag(TAG_ARTIST_NAME),
-                    style = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = look.text, textAlign = TextAlign.Center, lineHeight = 40.sp),
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            StatusIcons(if (photoLight == null) null else if (scrolledPast || !wide) !look.dark else photoLight, pageW.value >= win.w * 0.9f)
+            if (wide) WideHead(title, spotImage, shown, thumb, pageW, win) else RoundHead(title, shown, thumb, pageW)
+        }
+        ArtistButtons(follow, onPlay, onShuffle)
+    }
+}
+
+/** The photo across the page (A3), the logo or name on its melt; the moving photo (A8) belongs to this shape only. */
+@Composable
+private fun WideHead(title: String, spotImage: String?, shown: ArtistLook.Shown?, thumb: android.graphics.Bitmap?,
+                     pageW: androidx.compose.ui.unit.Dp, win: Win) {
+    val look = LocalLook.current
+    val h = min(pageW * 1.15f, (win.h * 0.62f).dp)
+    Box(Modifier.fillMaxWidth().height(h).clipToBounds().testTag(TAG_ARTIST_PHOTO)) {
+        val hero = shown?.hero
+        if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+        if (hero != null) KeptImage(hero, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter, 1280)
+        else if (thumb == null) Art(spotImage, Modifier.matchParentSize(), RectangleShape, px = 640, glyph = BIcon.ARTIST)
+        // (A8) the moving photo over it, online only, never kept; square, cut like the photo (from its top)
+        val motion = shown?.motion.orEmpty()
+        if (motion.isNotEmpty() && ArtistMotion.wanted(LocalContext.current)) {
+            val side = max(pageW.value, h.value).dp
+            Box(Modifier.align(Alignment.TopCenter).wrapContentSize(Alignment.TopCenter, unbounded = true).requiredSize(side)) {
+                ArtistMotion.Layer(motion, Modifier.matchParentSize())
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically) {
-            val soft = look.text.copy(alpha = 0.14f)
-            Box(Modifier.size(48.dp).testTag(TAG_ARTIST_SHUFFLE).pressable(Press.ICON, onShuffle, stringResource(R.string.shuffle)).background(soft, CircleShape),
-                contentAlignment = Alignment.Center) { Icon(BIcon.SHUFFLE, look.text, Modifier.size(22.dp)) }
-            val on = if (ArtistLook.contrast(0xFFFFFFFF.toInt(), look.accent.toArgb()) >= ArtistLook.contrast(0xFF000000.toInt(), look.accent.toArgb())) Color.White else Color.Black
-            Box(Modifier.size(72.dp).testTag(TAG_ARTIST_PLAY).shadow(6.dp, CircleShape).pressable(Press.ICON, onPlay, stringResource(R.string.play)).background(look.accent, CircleShape),
-                contentAlignment = Alignment.Center) { Icon(BIcon.PLAY_SMALL, on, Modifier.size(30.dp)) }
-            Box(Modifier.size(48.dp).testTag(TAG_ARTIST_FOLLOW).pressable(Press.ICON, { follow.toggle() }, stringResource(if (follow.on) R.string.following else R.string.follow))
-                .background(soft, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(if (follow.on) BIcon.HEART_FILL else BIcon.HEART, if (follow.on) look.accent else look.text, Modifier.size(22.dp))
+        // the melt: the photo's lowest 35% into the page's colour, no line between them
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.65f to look.bg.copy(alpha = 0f), 1f to look.bg)))
+        LogoOrName(title, shown, pageW, Modifier.align(Alignment.BottomCenter), bottom = 14.dp)
+    }
+}
+
+/**
+ * The round head (12-1): the record's 24 px preview stretched over the head and blurred, the page's colour over it, its
+ * lowest 35% melting into the page as the photo does; the round photo centred on it, the logo or name under it. Nothing
+ * new is read for it — the backdrop is the preview the record already carries.
+ */
+@Composable
+private fun RoundHead(title: String, shown: ArtistLook.Shown?, thumb: android.graphics.Bitmap?, pageW: androidx.compose.ui.unit.Dp) {
+    val look = LocalLook.current
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val side = (pageW * ArtistLook.ROUND_PART).coerceIn(ArtistLook.ROUND_MIN, ArtistLook.ROUND_MAX)
+    Box(Modifier.fillMaxWidth().clipToBounds()) {
+        if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize().blur(ArtistLook.BACKDROP_BLUR),
+            contentScale = ContentScale.Crop, alignment = Alignment.Center)
+        Box(Modifier.matchParentSize().background(look.bg.copy(alpha = ArtistLook.BACKDROP_WASH)))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.65f to look.bg.copy(alpha = 0f), 1f to look.bg)))
+        Column(Modifier.fillMaxWidth().padding(top = statusBar + 20.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(side).shadow(8.dp, CircleShape).testTag(TAG_ARTIST_ROUND)) {
+                if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.Center)
+                shown?.hero?.let { KeptImage(it, Modifier.matchParentSize(), ContentScale.Crop, Alignment.Center, 840) }
             }
+            LogoOrName(title, shown, pageW, Modifier.padding(top = 16.dp))
+        }
+    }
+}
+
+/** The artist's logo, or the name in big letters where Apple has none (A3): one implementation, both head shapes. */
+@Composable
+private fun LogoOrName(title: String, shown: ArtistLook.Shown?, pageW: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier,
+                       bottom: androidx.compose.ui.unit.Dp = 0.dp) {
+    val look = LocalLook.current
+    val logo = shown?.logo
+    if (logo != null && shown!!.logoW > 0 && shown.logoH > 0) {
+        val ratio = shown.logoW.toFloat() / shown.logoH
+        var w = min(pageW * 0.78f, 420.dp)
+        var lh = w / ratio
+        if (lh > 120.dp) { lh = 120.dp; w = lh * ratio }
+        Box(modifier.padding(bottom = bottom).size(w, lh).testTag(TAG_ARTIST_LOGO)) {
+            KeptImage(logo, Modifier.matchParentSize(), ContentScale.Fit, Alignment.Center, 840)
+        }
+    } else BasicText(title, modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp,
+        bottom = if (bottom > 2.dp) bottom - 2.dp else bottom).testTag(TAG_ARTIST_NAME),
+        style = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = look.text, textAlign = TextAlign.Center, lineHeight = 40.sp),
+        maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+/** The head's one centred row (A3): shuffle · play · follow, the same in both head shapes. */
+@Composable
+private fun ArtistButtons(follow: Follow, onPlay: () -> Unit, onShuffle: () -> Unit) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically) {
+        val soft = look.text.copy(alpha = 0.14f)
+        Box(Modifier.size(48.dp).testTag(TAG_ARTIST_SHUFFLE).pressable(Press.ICON, onShuffle, stringResource(R.string.shuffle)).background(soft, CircleShape),
+            contentAlignment = Alignment.Center) { Icon(BIcon.SHUFFLE, look.text, Modifier.size(22.dp)) }
+        val on = if (ArtistLook.contrast(0xFFFFFFFF.toInt(), look.accent.toArgb()) >= ArtistLook.contrast(0xFF000000.toInt(), look.accent.toArgb())) Color.White else Color.Black
+        Box(Modifier.size(72.dp).testTag(TAG_ARTIST_PLAY).shadow(6.dp, CircleShape).pressable(Press.ICON, onPlay, stringResource(R.string.play)).background(look.accent, CircleShape),
+            contentAlignment = Alignment.Center) { Icon(BIcon.PLAY_SMALL, on, Modifier.size(30.dp)) }
+        Box(Modifier.size(48.dp).testTag(TAG_ARTIST_FOLLOW).pressable(Press.ICON, { follow.toggle() }, stringResource(if (follow.on) R.string.following else R.string.follow))
+            .background(soft, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(if (follow.on) BIcon.HEART_FILL else BIcon.HEART, if (follow.on) look.accent else look.text, Modifier.size(22.dp))
         }
     }
 }

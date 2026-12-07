@@ -1,19 +1,24 @@
 package com.oneuibook.siren.next.browse
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -39,6 +44,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -102,6 +108,17 @@ object ArtistLoad {
     }
 }
 
+/** The wide arrangement of the artist page (G12 12-2) from this page width on; narrower pages keep the one column. */
+const val ARTIST_WIDE_MIN = com.oneuibook.siren.next.layout.WindowKind.WIDE_MIN_W
+
+/**
+ * The width the page's arrangement goes by (12-2 rule 1): the page's own width, not the window's, so half a split
+ * screen counts as narrow; while the player opens beside it the page is still at its full width but is going to the
+ * narrower one ([SplitMove]), and the arrangement takes that one at once instead of jumping when the page is resized.
+ */
+fun artistPageW(pageDp: Float, move: SplitMove?): Float =
+    if (move != null && move.k().coerceIn(0f, 1f) > 0.02f) minOf(pageDp, move.toW) else pageDp
+
 @Composable
 fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues) {
     val base = LocalLook.current
@@ -147,11 +164,30 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     val state = rememberLazyListState()
     val dens = LocalDensity.current
     val past by remember { derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > with(dens) { 280.dp.toPx() } } }
+    val move = LocalSplitMove.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // (12-2) the arrangement goes by the page's own width, and by the one it is going to while the split moves
+    val wideLayout = artistPageW(maxWidth.value, move) >= ARTIST_WIDE_MIN
     CompositionLocalProvider(LocalLook provides look, LocalWash provides null) {
     PageFrame(artist.title, padding, onBack = { m.back() }, state = state, fullBleed = true, backdrop = if (shown != null) ArtistLook.backdrop(look.bg) else null) {
         item(key = "hero") {
             ArtistHero(artist.title, spotImage, shown, follow, past, onPlay = { play(0) }, onShuffle = { play(0, true) })
         }
+        val releases = (rel as? Loaded.Ok)?.value
+        if (wideLayout) {
+            // (12-2) the newest release and the popular songs side by side under the head, Apple's own arrangement
+            if (topL.isEmpty() && releases == null) item(key = "wideTop") { Spinner(120) }
+            else item(key = "wideTop") {
+                ArtistWideTop(releases?.firstOrNull(), topL, { t -> t.id in liked }, { r -> m.openItem(r, a) }, { i -> play(i) })
+            }
+            for ((label, bucket, which) in listOf(Triple(R.string.albums, 0, 1), Triple(R.string.singles_eps, 1, 2), Triple(R.string.compilations, 3, 3))) {
+                val l = releases.orEmpty().filter { ArtistLoad.bucket(it) == bucket }
+                if (l.isEmpty()) continue
+                item(key = "rel$bucket") {
+                    ReleaseRail(ctx.getString(label), l, { m.open(Route.Releases(releases.orEmpty(), which)) }) { r -> m.openItem(r, a) }
+                }
+            }
+        } else {
         if (top !is Loaded.Ok || topL.isNotEmpty()) item(key = "topHead") { SectionTitle(ctx.getString(R.string.popular_songs)) }
         when (if (topL.isNotEmpty()) Loaded.Ok(topL, true) else top) {
             Loaded.Loading -> item { Spinner(120) }
@@ -162,6 +198,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
                 if (!allTop && topL.size > 5) item { ShowAll(ctx.getString(R.string.show_all)) { allTop = true } }
             }
         }
+        }
         val related = Items.of(ovJ?.optJSONArray("artists")).filter { it.isArtist }
         if (related.isNotEmpty()) item(key = "related") {
             val size = rememberWin().squareDp.dp
@@ -171,17 +208,114 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             }
         }
         ovJ?.optJSONObject("about")?.takeIf { it.length() > 0 }?.let { about -> item(key = "about") { ArtistAbout(about) } }
-        item(key = "discog") {
-            val all = (rel as? Loaded.Ok)?.value
+        // (12-2: the wide arrangement has the releases in rails of their own above, with no chip row)
+        if (!wideLayout) item(key = "discog") {
             when {
                 rel is Loaded.Loading -> Spinner(64)
-                all.isNullOrEmpty() -> {}
-                else -> Discography(m, a, all, filter) { filter = it }
+                releases.isNullOrEmpty() -> {}
+                else -> Discography(m, a, releases, filter) { filter = it }
             }
         }
     }
     }
+    }
 }
+
+/**
+ * (G12 12-2) The row under the head on a wide page: at the left the newest release as one large cover with its date,
+ * title and song count; at the right the popular songs in cards of three rows ([PopularPages]), paged
+ * sideways, so ten songs are all there and no "Show all" line is needed. Siren's own rows and buttons: Apple's ＋ on
+ * the release and its music-video shelf are not here (no such action on this page, and no video list in Siren's data).
+ */
+@Composable
+private fun ArtistWideTop(latest: BrowseItem?, top: List<BrowseItem>, liked: (BrowseItem) -> Boolean,
+                          open: (BrowseItem) -> Unit, play: (Int) -> Unit) {
+    val ctx = LocalContext.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(0.45f)) {
+            SectionTitle(ctx.getString(R.string.artist_latest), modifier = Modifier.testTag(TAG_ARTIST_LATEST_HEAD))
+            if (latest != null) LatestRelease(latest) { open(latest) }
+        }
+        Column(Modifier.weight(0.55f)) {
+            SectionTitle(ctx.getString(R.string.popular_songs), modifier = Modifier.testTag(TAG_ARTIST_TOP_HEAD))
+            if (top.isNotEmpty()) PopularPages(top.take(10), liked, play)
+        }
+    }
+}
+
+/**
+ * (12-2) The popular songs beside the newest release: the ten of them in cards of three rows ([TrackRow] as everywhere
+ * else, the liked ✓ and tap to play), paged sideways and snapping; the card is [POPULAR_PEEK] dp narrower than its
+ * side of the page, so the next card shows at the edge and no "Show all" line is needed.
+ */
+@Composable
+private fun PopularPages(top: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: (Int) -> Unit) {
+    val look = LocalLook.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // the page margin at the start, the gap and the peek at the end: the next card's edge is POPULAR_PEEK dp wide
+        val cardW = (maxWidth - PAGE_MARGIN.dp - POPULAR_GAP.dp - POPULAR_PEEK.dp).coerceAtLeast(200.dp)
+        val state = rememberLazyListState()
+        LazyRow(state = state, contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(POPULAR_GAP.dp), flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
+            modifier = Modifier.testTag(TAG_ARTIST_TOP_PAGES)) {
+            itemsIndexed(top.chunked(3)) { ci, group ->
+                val shape = RoundedCornerShape(22.dp)
+                Column(Modifier.width(cardW).background(look.card, shape)
+                    .border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape).padding(vertical = 4.dp)) {
+                    group.forEachIndexed { r, t ->
+                        if (r > 0) RowSeparator()
+                        TrackRow(t, liked(t), { play(ci * 3 + r) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** How much of the next card of songs shows at the edge of its side of the page, and the gap between cards (12-2). */
+private const val POPULAR_PEEK = 28
+private const val POPULAR_GAP = 12
+
+/** The newest release (12-2): a large cover, the date, the title and the song count; tapped, the album opens. */
+@Composable
+private fun LatestRelease(it: BrowseItem, onClick: () -> Unit) {
+    val look = LocalLook.current
+    val ctx = LocalContext.current
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PAGE_MARGIN.dp)) {
+        val size = min(maxWidth, 240.dp)
+        Column(Modifier.width(size).pressable(Press.ROW, onClick).testTag(TAG_ARTIST_LATEST)) {
+            Art(it.bigImage ?: it.image, Modifier.size(size), RoundedCornerShape(20.dp), rim = true)
+            if (it.releaseDate.isNotEmpty()) BasicText(releaseDateText(it.releaseDate), Modifier.padding(top = 10.dp),
+                style = Type.cardSub.copy(color = look.text2), maxLines = 1)
+            BasicText(it.title, Modifier.padding(top = 2.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (it.count > 0) BasicText(ctx.getString(R.string.n_tracks, it.count), Modifier.padding(top = 2.dp),
+                style = Type.cardSub.copy(color = look.text2), maxLines = 1)
+        }
+    }
+}
+
+/** A release date as the phone writes dates ("2025-01-01" → 1 Jan 2025); a year or a month alone stays the year. */
+internal fun releaseDateText(d: String): String = if (d.length < 10) d.take(4) else runCatching {
+    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
+        .format(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(d)!!)
+}.getOrDefault(d.take(4))
+
+/** (12-2) One kind of release as a rail, with "Show all" to the full list when there are more than the rail shows. */
+@Composable
+private fun ReleaseRail(title: String, l: List<BrowseItem>, onAll: () -> Unit, onItem: (BrowseItem) -> Unit) {
+    val ctx = LocalContext.current
+    val size = rememberWin().squareDp.dp
+    Column {
+        SectionTitle(title)
+        Rail(l.take(10), size, 10, key = { it.uri }) { _, r -> ReleaseCard(r, size) { onItem(r) } }
+        if (l.size > 10) ShowAll(ctx.getString(R.string.show_all) + "  " + l.size, onAll)
+    }
+}
+
+internal const val TAG_ARTIST_LATEST = "artist_latest"
+internal const val TAG_ARTIST_LATEST_HEAD = "artist_latest_head"
+internal const val TAG_ARTIST_TOP_HEAD = "artist_top_head"
+internal const val TAG_ARTIST_TOP_PAGES = "artist_top_pages"
 
 /**
  * "About" from the web player's profile (old Pages.showArtistExtras): monthly listeners, followers · world rank, the
