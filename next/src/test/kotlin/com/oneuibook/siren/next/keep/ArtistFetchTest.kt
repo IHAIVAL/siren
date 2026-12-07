@@ -111,4 +111,34 @@ class ArtistFetchTest {
         assertTrue(k.due(r, clock))
         assertTrue(ArtistFetch.last, ArtistFetch.last.endsWith("(photo not downloaded)"))
     }
+
+    /**
+     * (R1) Asked early (some of the titles, a name maybe not the artist's own), Apple's "not this artist" is not kept:
+     * the record stays due for the page's second ask with everything; asked with everything, it is kept.
+     */
+    @Test fun anEarlyNoneIsNotKept() {
+        vaundy()
+        val k = keep("early")
+        val early = ArtistFetch.refresh(k, "a4", "Vaundy", listOf("Unrelated"), null, "jp", apple = true, now = clock, final = false)!!
+        assertEquals(0L, early.appleAt)
+        assertTrue(k.due(early, clock))
+        assertTrue(ArtistFetch.last, ArtistFetch.last.endsWith("(early, not kept)"))
+        val late = ArtistFetch.refresh(k, "a4", "Vaundy", listOf("Unrelated"), null, "jp", apple = true, now = clock, final = true)!!
+        assertEquals(clock, late.appleAt)
+        assertTrue(!late.found && !k.due(late, clock))
+        // found early: kept as found (a match on fewer titles is still this artist)
+        val found = ArtistFetch.refresh(k, "a5", "Vaundy", listOf("怪獣の花唄"), null, "jp", apple = true, now = clock, final = false)!!
+        assertTrue(found.found)
+        assertEquals(clock, found.appleAt)
+    }
+
+    /** (R1) Titles handed in ahead (the playing song's, R5) are there for the page; a few per artist, the newest first. */
+    @Test fun hintsAreKeptPerArtist() {
+        ArtistFetch.hint("h1", listOf("Song A", "Album A"))
+        ArtistFetch.hint("h1", listOf("Song B", "Album A", ""))
+        assertEquals(listOf("Song B", "Album A", "Song A"), ArtistFetch.hints("h1"))
+        assertTrue(ArtistFetch.hints("other").isEmpty())
+        ArtistFetch.hint("", listOf("x"))
+        assertTrue(ArtistFetch.hints("").isEmpty())
+    }
 }

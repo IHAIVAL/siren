@@ -66,6 +66,17 @@ object ArtistFetch {
         return l / 8 > 0.4
     }
 
+    /** (R1) Titles known for an artist before its page has Spotify's lists: the playing song's and its record's (R5). */
+    private val hints = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    fun hint(id: String, titles: Collection<String>) {
+        if (id.isEmpty()) return
+        if (hints.size > 200) hints.clear()
+        hints[id] = (titles.filter { it.isNotEmpty() } + hints[id].orEmpty()).distinct().take(20)
+    }
+
+    fun hints(id: String): List<String> = hints[id].orEmpty()
+
     /** One look-up per artist at a time (the page and the playing song's look-ahead, R5, may ask for the same one). */
     private val locks = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
@@ -78,9 +89,12 @@ object ArtistFetch {
      * comes; Apple's colours and head shape the moment its page is read (drawn over Spotify's photo, [ArtistLook.shown]);
      * then its photo and its logo, each as it comes. Only the photo's arrival marks Apple asked ([ArtistKeep.Rec.appleAt]):
      * a look-up that stops before it is asked again the next time.
+     *
+     * (R1) [final] false: asked before the page has all its titles and the artist's own name, so Apple's "not this
+     * artist" is not kept (the page asks again once everything is in).
      */
     fun refresh(keep: ArtistKeep, id: String, name: String, titles: Collection<String>, spotUrl: String?, country: String, apple: Boolean,
-                now: Long = System.currentTimeMillis(), px: ArtistArt.Px = ArtistArt.Px(),
+                now: Long = System.currentTimeMillis(), px: ArtistArt.Px = ArtistArt.Px(), final: Boolean = true,
                 step: (ArtistKeep.Rec) -> Unit = {}): ArtistKeep.Rec? = synchronized(locks.getOrPut(id) { Any() }) {
         var r = keep.get(id) ?: ArtistKeep.Rec(id, name, seen = now)
         if (name.isNotEmpty()) r = r.copy(name = name)
@@ -123,6 +137,9 @@ object ArtistFetch {
                 val lb = with(ArtistArt) { lf?.answer() }
                 r = r.copy(logoW = if (lb != null) lp!!.w else 0, logoH = if (lb != null) lp!!.h else 0, logoUrl = if (lb != null) lp!!.url else "")
                 save(logo = lb ?: ByteArray(0))
+            } else if (o.none && !final) {
+                // (R1) asked early, with some of the titles or a name not yet the artist's own: not kept as "none"
+                last += " (early, not kept)"
             } else if (o.none) {
                 r = r.copy(appleAt = now, found = false, appleId = "", page = "", heroW = 0, heroH = 0, logoW = 0, logoH = 0, thumb = "", motion = "",
                     shape = ArtistKeep.SHAPE_UNKNOWN)

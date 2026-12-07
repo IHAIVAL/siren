@@ -38,6 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -61,6 +63,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -206,19 +209,44 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     val px = ArtistArt.Px.of(LocalDensity.current.density)
     val settled = top !is Loaded.Loading && rel !is Loaded.Loading && ov !is Loaded.Loading
     LaunchedEffect(item.id) { withContext(Dispatchers.IO) { keep.opened(item.id) } }
-    LaunchedEffect(item.id, apple, settled, spotImage) {
-        val r = rec
-        val spotNew = spotImage != null && r?.spotUrl != spotImage
-        if (!settled && r != null) return@LaunchedEffect
-        if (!spotNew && !(apple && (keep.due(r) || (r?.found == true && keep.file(item.id, com.oneuibook.siren.next.keep.ArtistKeep.HERO) == null)))) return@LaunchedEffect
-        val titles = if (settled) topL.map { it.title } + (rel as? Loaded.Ok)?.value.orEmpty().map { it.title } else emptyList()
-        rec = withContext(Dispatchers.IO) {
-            val country = runCatching { m.spotify.fromSaved { m.spotify.get("/me") }.optString("country") }.getOrNull().orEmpty()
-            com.oneuibook.siren.next.keep.ArtistFetch.refresh(keep, item.id, artist.title, titles, spotImage, country, apple && settled, px = px) { r ->
-                // (2.0.0 b68 item 17 R2) each stage drawn as it is kept
-                rec = r
-            }
-        } ?: rec
+    // (2.0.0 b68 item 17 R1) Apple is asked as soon as any of the artist's titles are known — the playing song's and its
+    // record's (R5), the ones kept from an earlier visit, or the first of Spotify's lists to come — instead of after all
+    // three lists. Until the lists and the artist's own name are in, Apple's "not this artist" is not kept (fewer titles
+    // or a name from elsewhere could say it wrongly): the record stays due and is asked again with everything.
+    val known = topL.map { it.title } + (rel as? Loaded.Ok)?.value.orEmpty().map { it.title }
+    val knownNow by rememberUpdatedState(known)
+    val allIn by rememberUpdatedState(settled && info !is Loaded.Loading)
+    val nameNow by rememberUpdatedState(artist.title)
+    LaunchedEffect(item.id, apple, spotImage) {
+        fun appleDue(r: com.oneuibook.siren.next.keep.ArtistKeep.Rec?) =
+            apple && (keep.due(r) || (r?.found == true && keep.file(item.id, com.oneuibook.siren.next.keep.ArtistKeep.HERO) == null))
+        val spotNew = spotImage != null && rec?.spotUrl != spotImage
+        if (!spotNew && !appleDue(rec)) return@LaunchedEffect
+        val (country, before) = withContext(Dispatchers.IO) {
+            runCatching { m.spotify.fromSaved { m.spotify.get("/me") }.optString("country") }.getOrNull().orEmpty() to
+                (com.oneuibook.siren.next.keep.ArtistFetch.hints(item.id) +
+                    runCatching { com.oneuibook.siren.next.keep.ArtistAhead.keptTitles(m.spotify, item.id) }.getOrDefault(emptyList()))
+        }
+        suspend fun fetch(final: Boolean) {
+            val titles = (before + knownNow).distinct()
+            val name = nameNow
+            rec = withContext(Dispatchers.IO) {
+                com.oneuibook.siren.next.keep.ArtistFetch.refresh(keep, item.id, name, titles, spotImage, country, apple && titles.isNotEmpty(),
+                    px = px, final = final) { r ->
+                    // (2.0.0 b68 item 17 R2) each stage drawn as it is kept
+                    rec = r
+                }
+            } ?: rec
+        }
+        // (Spotify's photo and its colours need no titles: drawn while the first titles are awaited)
+        if (spotNew && apple && before.isEmpty() && knownNow.isEmpty()) fetch(false)
+        snapshotFlow { !apple || before.isNotEmpty() || knownNow.isNotEmpty() || allIn }.first { it }
+        val final = allIn
+        fetch(final)
+        if (!final && appleDue(rec)) {
+            snapshotFlow { allIn }.first { it }
+            fetch(true)
+        }
     }
     val shown = remember(rec, apple) { ArtistLook.shown(keep, rec, apple) }
     val look = if (shown != null) ArtistLook.of(base, shown.bg, shown.key, shown.text1) else base
