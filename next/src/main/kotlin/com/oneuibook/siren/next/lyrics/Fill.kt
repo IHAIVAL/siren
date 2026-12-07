@@ -110,7 +110,10 @@ class Misses(private val file: File?, private val ttlMs: Long = 3L * 24 * 3600 *
         map = m
     }
 
-    @Synchronized fun isMiss(key: String, what: String): Boolean = loaded()["$key\u0001$what"]?.let { now() - it < ttlMs } == true
+    @Synchronized fun isMiss(key: String, what: String): Boolean = isMiss(key, what, ttlMs)
+
+    /** As [isMiss] with a shorter time of its own ([ttl] ≤ the file's [ttlMs], 2.0.0 b68 L3). */
+    @Synchronized fun isMiss(key: String, what: String, ttl: Long): Boolean = loaded()["$key\u0001$what"]?.let { now() - it < minOf(ttl, ttlMs) } == true
 
     @Synchronized fun miss(key: String, what: String) {
         val m = loaded()

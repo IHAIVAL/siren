@@ -298,4 +298,31 @@ class AppleTtmlTest {
         val far = AppleTtml.ranked(listOf(AppleTtml.Hit(url, "しわあわせ", "Vaundy", 284_000, true)), LyricsQuery("Vaundy", "しわあわせ", "", 273_000))
         assertTrue("the search answer may be off up to 10 s only", far.isEmpty())
     }
+
+    @Test fun l3ATimeOutIsNotRememberedAsNothingThere() {
+        val misses = Misses(java.io.File.createTempFile("ttml", ".json").also { it.delete() }, AppleTtml.MISS_TTL_MS)
+        var calls = 0
+        val down = LyricsHttp { _, _, _ -> calls++; throw java.net.SocketTimeoutException("slow") }
+        val q = LyricsQuery("A", "B", "", 100_000, key = "spotify:slow", isrc = "JPR652100061")
+        assertNull(AppleTtml(down, misses = misses).lookup(q, true))
+        val first = calls
+        assertNull(AppleTtml(down, misses = misses).lookup(q, true))
+        assertEquals("asked again: no answer is not \"nothing there\"", first * 2, calls)
+    }
+
+    @Test fun l3ASearchMissIsIgnoredOnceTheIsrcArrivesAndKeptOneDay() {
+        var now = 1_000_000_000L
+        val misses = Misses(java.io.File.createTempFile("ttml", ".json").also { it.delete() }, AppleTtml.MISS_TTL_MS) { now }
+        val net = Net(mapOf(AppleTtml.ttmlUrl("JPR652100061") to res("ja-word.ttml")))
+        val p = AppleTtml(net, misses = misses)
+        assertNull(p.lookup(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:late"), true))
+        net.asked.clear()
+        assertNull(p.lookup(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:late"), true))
+        assertTrue("the search's miss is kept", net.asked.isEmpty())
+        assertNotNull("an ISRC learned later is asked at once", p.lookup(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:late", isrc = "JPR652100061"), true))
+        net.asked.clear()
+        now += 25L * 3600 * 1000
+        p.lookup(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:late"), true)
+        assertTrue("a day later the search is asked again", net.asked.isNotEmpty())
+    }
 }
