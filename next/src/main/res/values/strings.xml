@@ -44,6 +44,15 @@
     <string name="play_remote_gone">Can\'t reach %1$s</string>
     <string name="play_starting">Starting the player…</string>
     <string name="play_transfer_failed">Couldn\'t move playback to %1$s</string>
+    <string name="play_failed_why">Play request failed: %1$s</string>
+    <string name="play_transfer_failed_why">Couldn\'t move playback to %1$s: %2$s</string>
+    <string name="why_not_controllable">this device can\'t be controlled from here</string>
+    <string name="why_premium">Spotify Premium is needed</string>
+    <string name="why_rate_limited">too many requests, try again in a moment</string>
+    <string name="why_no_device">no device is playing</string>
+    <string name="why_cant_play_this">this can\'t be played right now</string>
+    <string name="why_no_more_songs">there is no song to skip to</string>
+    <string name="why_signed_out">signed out of Spotify, please sign in again</string>
     <string name="play_no_sound_unknown">no reason given</string>
     <string name="relogin_streaming">To play inside the app, tap Reconnect in Settings › Account.</string>
     <string name="lyrics_hook">Link lyrics yourself</string>

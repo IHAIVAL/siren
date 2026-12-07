@@ -186,8 +186,11 @@ class SirenApp : Application() {
                 SpotifyPlayback.NO_SOUND -> getString(R.string.play_no_sound, p.detail.ifBlank { getString(R.string.play_no_sound_unknown) })
                 SpotifyPlayback.REMOTE_GONE -> getString(R.string.play_remote_gone, p.detail)
                 SpotifyPlayback.STARTING -> getString(R.string.play_starting)
-                SpotifyPlayback.TRANSFER_FAILED -> getString(R.string.play_transfer_failed, p.detail)
-                else -> getString(R.string.play_failed_code, listOf(p.code.toString(), p.detail).filter { it.isNotBlank() }.joinToString(" "))
+                SpotifyPlayback.TRANSFER_FAILED -> playWhy(-1, p.reason, p.message)?.let { getString(R.string.play_transfer_failed_why, p.detail, it) }
+                    ?: getString(R.string.play_transfer_failed, p.detail)
+                // (2.0.0 item 24 E4: Spotify's reason in words; an unknown one still shows its code and reason)
+                else -> playWhy(p.code, p.detail, p.message)?.let { getString(R.string.play_failed_why, it) }
+                    ?: getString(R.string.play_failed_code, listOf(p.code.toString(), p.detail).filter { it.isNotBlank() }.joinToString(" "))
             })
         }
         // On-device music (old LocalMusic): starting it pauses Spotify, and a Spotify play stops it (PlayRouter)
@@ -533,4 +536,17 @@ class SirenApp : Application() {
         this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+    /** Item 24 E4: Spotify's refusal reason as a phrase for the failed-play note (null: not one Siren knows). */
+    private fun playWhy(code: Int, reason: String, message: String): String? =
+        when (com.oneuibook.siren.next.spotify.PlayReasons.kind(code, reason, message)) {
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.NOT_CONTROLLABLE -> getString(R.string.why_not_controllable)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.PREMIUM -> getString(R.string.why_premium)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.RATE_LIMITED -> getString(R.string.why_rate_limited)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.NO_DEVICE -> getString(R.string.why_no_device)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.CANT_PLAY_THIS -> getString(R.string.why_cant_play_this)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.NO_MORE_SONGS -> getString(R.string.why_no_more_songs)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.SIGNED_OUT -> getString(R.string.why_signed_out)
+            null -> null
+        }
 }

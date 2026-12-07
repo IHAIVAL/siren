@@ -44,6 +44,15 @@
     <string name="play_remote_gone">%1$sに接続できません</string>
     <string name="play_starting">プレーヤーを起動しています</string>
     <string name="play_transfer_failed">%1$sに切り替えられませんでした</string>
+    <string name="play_failed_why">再生リクエストに失敗しました: %1$s</string>
+    <string name="play_transfer_failed_why">%1$sに切り替えられませんでした: %2$s</string>
+    <string name="why_not_controllable">このデバイスはここから操作できません</string>
+    <string name="why_premium">Spotify Premiumが必要です</string>
+    <string name="why_rate_limited">リクエストが多すぎます。しばらくしてからもう一度お試しください</string>
+    <string name="why_no_device">再生中のデバイスがありません</string>
+    <string name="why_cant_play_this">今は再生できない曲またはリストです</string>
+    <string name="why_no_more_songs">スキップできる曲がありません</string>
+    <string name="why_signed_out">Spotifyのログインが切れました。もう一度ログインしてください</string>
     <string name="play_no_sound_unknown">理由不明</string>
     <string name="relogin_streaming">アプリ内で直接再生するには、設定 › アカウントで「再連携」を押してください。</string>
     <string name="lyrics_hook">歌詞を手動で設定</string>
