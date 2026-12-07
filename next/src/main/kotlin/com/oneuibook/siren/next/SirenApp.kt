@@ -181,6 +181,10 @@ class SirenApp : Application() {
         }
         // a play the user asked for that went nowhere says why on screen (b25 failed silently)
         spotify.onProblem = { p ->
+            // (2.0.0 item 30: another phone's or tablet's Siren that did not answer is said as such, with what to do)
+            val sirenThere = (p.code == SpotifyPlayback.TRANSFER_FAILED || p.code == SpotifyPlayback.REMOTE_GONE) &&
+                com.oneuibook.siren.next.spotify.DeviceNames.isSirenName(p.detail)
+            if (sirenThere) say(getString(R.string.play_siren_asleep, p.detail)) else
             say(when (p.code) {
                 0 -> getString(R.string.play_failed_device)
                 SpotifyPlayback.NO_SOUND -> getString(R.string.play_no_sound, p.detail.ifBlank { getString(R.string.play_no_sound_unknown) })

@@ -46,6 +46,7 @@
     <string name="play_transfer_failed">%1$sに切り替えられませんでした</string>
     <string name="play_failed_why">再生リクエストに失敗しました: %1$s</string>
     <string name="play_transfer_failed_why">%1$sに切り替えられませんでした: %2$s</string>
+    <string name="play_siren_asleep">%1$sが応答しません。そのデバイスのSirenが他のアプリの裏で休んでいる可能性があります。そのデバイスでSirenを開いてください</string>
     <string name="why_not_controllable">このデバイスはここから操作できません</string>
     <string name="why_premium">Spotify Premiumが必要です</string>
     <string name="why_rate_limited">リクエストが多すぎます。しばらくしてからもう一度お試しください</string>

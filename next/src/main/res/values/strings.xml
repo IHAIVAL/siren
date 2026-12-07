@@ -46,6 +46,7 @@
     <string name="play_transfer_failed">Couldn\'t move playback to %1$s</string>
     <string name="play_failed_why">Play request failed: %1$s</string>
     <string name="play_transfer_failed_why">Couldn\'t move playback to %1$s: %2$s</string>
+    <string name="play_siren_asleep">%1$s didn\'t answer: Siren there may be resting behind other apps. Open Siren on that device</string>
     <string name="why_not_controllable">this device can\'t be controlled from here</string>
     <string name="why_premium">Spotify Premium is needed</string>
     <string name="why_rate_limited">too many requests, try again in a moment</string>
