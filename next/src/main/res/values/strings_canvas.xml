@@ -9,4 +9,6 @@
     <string name="canvas_note">Spotify songs only. Videos play silently in place of the cover; tap the video to see the cover. Downloaded videos are kept and play without downloading again.</string>
     <string name="canvas_show_cover">Show cover</string>
     <string name="canvas_show_clip">Show video</string>
+    <string name="canvas_liked_clear">Clear liked songs\' Canvas videos</string>
+    <string name="canvas_liked_note">Liked songs\' Canvas videos are also downloaded by this run on Wi-Fi, up to 1 GB.</string>
 </resources>

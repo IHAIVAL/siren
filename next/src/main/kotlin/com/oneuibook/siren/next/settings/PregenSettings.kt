@@ -38,10 +38,13 @@ fun PregenGroup(m: BrowseModel) {
     var charging by remember { mutableStateOf(Pregen.chargingOnly(ctx)) }
     var gaps by remember { mutableStateOf("…") }
     var bytes by remember { mutableStateOf(0L) }
+    var clipBytes by remember { mutableStateOf(0L) }
+    val app = ctx.applicationContext as? SirenApp
     val cleared = stringResource(R.string.cleared)
     LaunchedEffect(tick) {
         withContext(Dispatchers.IO) {
             bytes = Pregen.mirrorBytes(ctx)
+            clipBytes = runCatching { app?.canvas?.aheadBytes() }.getOrNull() ?: 0L
             gaps = gapsSummary(ctx)
         }
         // (refreshed every second while a run goes)
@@ -67,7 +70,16 @@ fun PregenGroup(m: BrowseModel) {
             Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
         })
     }
+    // (Canvas O3: the liked songs' clips kept as data, their size and clearing; fetched by the same run)
+    Group(null) {
+        GroupRow(stringResource(R.string.canvas_liked_clear), BIcon.VIDEO, mb(clipBytes), {
+            app?.canvas?.clearAhead()
+            tick++
+            Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
+        })
+    }
     Caption(stringResource(R.string.pregen_note))
+    Caption(stringResource(R.string.canvas_liked_note))
 }
 
 private fun mb(b: Long) = if (b < 1024 * 1024) "%d KB".format(b / 1024) else "%.1f MB".format(b / (1024.0 * 1024.0))

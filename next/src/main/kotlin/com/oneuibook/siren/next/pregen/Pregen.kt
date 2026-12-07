@@ -82,6 +82,8 @@ object Pregen {
     /** Why the last run stopped short (null: it did not): [STOP_LOGIN], [STOP_NETWORK], [STOP_LIST]. */
     @Volatile var stopped: String? = null
         private set
+    /** Between two liked songs whose Canvas was asked (O2). */
+    const val CANVAS_GAP_MS = 500L
     const val STOP_LOGIN = "login"
     const val STOP_NETWORK = "network"
     const val STOP_LIST = "list"
@@ -197,6 +199,15 @@ object Pregen {
         fun mirror(url: String): Boolean
         fun mirrorBytes(): Long
         fun dropMirror(url: String)
+        /**
+         * Canvas (docs/CANVAS_PLAN.md O2): the liked songs' clips are fetched ahead (Settings' Canvas not off, a network
+         * without a data plan, O5); [canvasKnown] needs nothing asked, [canvas] fetches one, [canvasFull] the 1 GB is used.
+         */
+        fun canvasOn(): Boolean = false
+        fun canvasKnown(id: String): Boolean = true
+        fun canvas(id: String): Boolean = false
+        fun canvasFull(): Boolean = true
+        fun dropCanvas(id: String) {}
         fun progress(pos: Int, total: Int, ready: Int, song: String?) {}
         fun finished(sum: IntArray?) {}
         fun sleep(ms: Long) = Thread.sleep(ms)
@@ -282,10 +293,12 @@ object Pregen {
         val gone = if (listShort) emptyList() else st.keys.filter { it !in ids }
         for (k in gone) {
             st[k]?.art?.takeIf { it.isNotEmpty() && st[k]!!.mirror }?.let { env.dropMirror(it) }
+            if (k.startsWith("spotify:")) env.dropCanvas(k.removePrefix("spotify:"))
             st.remove(k)
         }
         total = songs.size
         val videoOn = env.videoOn()
+        val canvasOn = env.canvasOn()
         val wantKo = env.wantKo()
         val lock = Any()
         // (the songs gone are written away even when nothing else changes)
@@ -355,6 +368,11 @@ object Pregen {
                         slots.acquireUninterruptibly()
                         val ok = try { runCatching { env.mirror(url) }.getOrDefault(false) } finally { slots.release() }
                         if (ok) { if (s.mirror && s.art != url) env.dropMirror(s.art); s.mirror = true; s.art = url; d++ }
+                    }
+                    // the Canvas clip (O2): newest liked first, half a second between songs that were asked, none at the cap
+                    if (canvasOn && !cancel && t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY && !env.canvasKnown(t.id.local) && !env.canvasFull()) {
+                        runCatching { env.canvas(t.id.local) }
+                        env.sleep(CANVAS_GAP_MS)
                     }
                     synchronized(lock) {
                         dirty += d
@@ -494,6 +512,17 @@ object Pregen {
         override fun mirror(url: String) = app.art.ahead(url)
         override fun mirrorBytes() = app.art.aheadBytes()
         override fun dropMirror(url: String) = app.art.dropAhead(url)
+        override fun canvasOn(): Boolean {
+            // (the setting as saved: a run in the background may come before any screen has read it)
+            val mode = com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs(app).getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null))
+            if (mode == com.oneuibook.siren.next.art.CanvasStore.Mode.OFF) return false
+            val cm = app.getSystemService(ConnectivityManager::class.java) ?: return false
+            return cm.activeNetwork != null && !cm.isActiveNetworkMetered
+        }
+        override fun canvasKnown(id: String) = app.canvas.aheadKnown(id)
+        override fun canvas(id: String) = app.canvas.ahead(id)
+        override fun canvasFull() = app.canvas.aheadFull()
+        override fun dropCanvas(id: String) = app.canvas.dropAhead(id)
         override fun progress(pos: Int, total: Int, ready: Int, song: String?) = bar.show(pos, total, ready, song)
         override fun finished(sum: IntArray?) = bar.done(sum)
     }

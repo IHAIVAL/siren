@@ -199,6 +199,13 @@ class CanvasStore(
         return fetchInto(key, ld) != null
     }
 
+    /** [key] needs nothing asked now: its clip is in the data folder, or it was written down as none lately. */
+    fun aheadKnown(key: String): Boolean {
+        val r = record.get(key) ?: return false
+        if (!r.has) return clock() - r.at < NONE_MS
+        return likedDir?.let { File(it, "$key.mp4") }?.let { it.isFile && it.length() > 0L } == true
+    }
+
     /** Bytes of the liked songs' clips. */
     fun aheadBytes(): Long = likedDir?.listFiles { x -> x.name.endsWith(".mp4") }?.sumOf { it.length() } ?: 0L
 
