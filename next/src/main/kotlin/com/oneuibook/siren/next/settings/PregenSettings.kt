@@ -102,6 +102,7 @@ private fun state(c: Context): String {
             "\n" + c.getString(R.string.pregen_now, cur)
         if (!Pregen.running && Pregen.stopped == Pregen.STOP_NETWORK) s += "\n" + c.getString(R.string.pregen_wait_wifi)
         if (!Pregen.running && Pregen.stopped == Pregen.STOP_BUSY) s += "\n" + c.getString(R.string.pregen_busy)
+        if (!Pregen.running && Pregen.stopped == Pregen.STOP_MORE) s += "\n" + c.getString(R.string.pregen_more)
         return s
     }
     when (Pregen.stopped) {

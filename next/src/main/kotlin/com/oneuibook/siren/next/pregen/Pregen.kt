@@ -49,6 +49,13 @@ object Pregen {
     const val MIRROR_BUDGET = 400L * 1024 * 1024
     /** A song whose lyrics were not found is looked up again after this long. */
     const val NONE_RETRY_MS = 7L * 24 * 3600 * 1000
+    /**
+     * A run in the background works on at most this many songs that need something (2.0.0 item 9, F2: the first run
+     * after connecting took all 3000 at once); the rest, newest first, in the runs after. Settings' "지금 실행" has no cap.
+     */
+    const val RUN_SONGS = 200
+    /** At most this many Canvas clips are asked in one run (F2; before, until the 1 GB was full). */
+    const val CANVAS_PER_RUN = 100
     /** Songs worked on at once (user 2026-12-03, "개느리던데"). */
     const val WORKERS = 4
     /** Songs building mirrors at once (each holds a few large bitmaps). */
@@ -90,6 +97,8 @@ object Pregen {
     const val STOP_LIST = "list"
     /** A run in the background stopped because Siren came on screen or began to play (2.0.0 item 9, F1). */
     const val STOP_BUSY = "busy"
+    /** A run in the background did its [RUN_SONGS]; the rest come in the next runs (F2). */
+    const val STOP_MORE = "more"
 
     fun percent(): Int = if (total <= 0) 0 else minOf(100, ready * 100 / total)
 
@@ -303,12 +312,30 @@ object Pregen {
         val slots = Semaphore(MIRROR_SLOTS)
         // (speed plan S2-3: while the app is on screen the songs go through this one at a time; off screen, all workers)
         val front = Semaphore(1)
+        // (F2: a background run takes at most RUN_SONGS of the songs that need a lookup, a mirror or a clip, newest
+        // first; the ones that need nothing still go through, for their lyric video and what their lyrics lack)
+        val canvasAsked = AtomicInteger(0)
+        val more = AtomicBoolean(false)
+        val budget0 = env.mirrorBytes() < MIRROR_BUDGET
+        val now0 = env.now()
+        var taken = 0
+        val picked = if (byHand) songs else songs.filter { t ->
+            val s = st[t.id.value]
+            val due = s == null || s.lyricsAt == 0L || (!s.found && now0 - s.lyricsAt > NONE_RETRY_MS) ||
+                (t.artUrl != null && (!s.mirror || s.art != t.artUrl) && budget0) ||
+                (canvasOn && t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY && !env.canvasKnown(t.id.local) && !env.canvasFull())
+            when {
+                !due -> true
+                taken < RUN_SONGS -> { taken++; true }
+                else -> { more.set(true); false }
+            }
+        }
         var lastCount = 0L
         val pool = Executors.newFixedThreadPool(WORKERS) { r ->
             Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "siren-pregen-w").apply { isDaemon = true }
         }
         try {
-            val jobs = songs.map { t ->
+            val jobs = picked.map { t ->
                 pool.submit {
                     if (cancel || stop.get()) return@submit
                     if (!byHand && env.busy()) { stopped = STOP_BUSY; stop.set(true); return@submit }
@@ -351,8 +378,10 @@ object Pregen {
                             val ok = try { runCatching { env.mirror(url) }.getOrDefault(false) } finally { slots.release() }
                             if (ok) { if (s.mirror && s.art != url) env.dropMirror(s.art); s.mirror = true; s.art = url; d++ }
                         }
-                        // the Canvas clip (O2): newest liked first, half a second between songs that were asked, none at the cap
-                        if (canvasOn && !cancel && t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY && !env.canvasKnown(t.id.local) && !env.canvasFull()) {
+                        // the Canvas clip (O2): newest liked first, half a second between songs that were asked, none at the cap,
+                        // at most CANVAS_PER_RUN a run (F2)
+                        if (canvasOn && !cancel && t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY && !env.canvasKnown(t.id.local) && !env.canvasFull() &&
+                            canvasAsked.incrementAndGet() <= CANVAS_PER_RUN) {
                             runCatching { env.canvas(t.id.local) }
                             env.sleep(CANVAS_GAP_MS)
                         }
@@ -362,7 +391,7 @@ object Pregen {
                             position = done.incrementAndGet()
                             // (the tally walks every song: at most a few times a second, not after each one)
                             val tn = System.nanoTime() / 1_000_000
-                            if (tn - lastCount > 400L || position == songs.size) { lastCount = tn; count() }
+                            if (tn - lastCount > 400L || position == picked.size) { lastCount = tn; count() }
                             env.progress(position, songs.size, ready, name)
                         }
                     } finally { if (one) front.release() }
@@ -370,7 +399,8 @@ object Pregen {
             }
             for (j in jobs) runCatching { j.get() }
         } finally { pool.shutdownNow() }
-        var complete = !(cancel || stop.get())
+        if (more.get() && !(cancel || stop.get())) stopped = STOP_MORE
+        var complete = !(cancel || stop.get() || more.get())
         synchronized(lock) { if (dirty > 0) writeState(env.dir, st); count() }
         current = null
         try {

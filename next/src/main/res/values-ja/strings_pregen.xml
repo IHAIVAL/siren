@@ -17,6 +17,7 @@
     <string name="pregen_need_login">先に Spotify にログインしてください</string>
     <string name="pregen_no_list">お気に入りの曲を読み込めませんでした。後でもう一度試します</string>
     <string name="pregen_busy">アプリの使用中は止めています。端末を使っていないときに続けます</string>
+    <string name="pregen_more">残りは次回の実行で続けます</string>
     <string name="pregen_last">前回の実行 %s</string>
     <string name="pregen_never">まだ実行していません</string>
     <string name="pregen_gaps">見つからなかった曲</string>

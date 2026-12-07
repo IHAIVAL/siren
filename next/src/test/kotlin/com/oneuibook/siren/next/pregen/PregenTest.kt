@@ -252,6 +252,36 @@ class PregenTest {
         assertTrue(job.isRequireCharging)
     }
 
+    /**
+     * 2.0.0 item 9, F2: a run in the background takes at most RUN_SONGS songs that need something, newest first, the rest
+     * in the next runs; "지금 실행" takes all; at most CANVAS_PER_RUN Canvas clips are asked in a run.
+     */
+    @Test fun aBackgroundRunStartsSmall() {
+        val d = tmp()
+        val canvasAsked = java.util.Collections.synchronizedList(ArrayList<String>())
+        val have = java.util.Collections.synchronizedSet(HashSet<String>())
+        val env = object : Fake(d, (1..250).map { "x$it" }) {
+            override fun canvasOn() = true
+            override fun canvasKnown(id: String) = id in have
+            override fun canvas(id: String): Boolean { canvasAsked += id; have += id; return true }
+            override fun canvasFull() = false
+        }
+        assertFalse(Pregen.run(env, byHand = false))
+        assertEquals(Pregen.STOP_MORE, Pregen.stopped)
+        assertEquals(Pregen.RUN_SONGS, env.looked.size)
+        assertEquals("the newest first", (1..Pregen.RUN_SONGS).map { "x$it" }.toSet(), env.looked.toSet())
+        assertEquals(Pregen.CANVAS_PER_RUN, canvasAsked.size)
+        env.looked.clear()
+        assertTrue(Pregen.run(env, byHand = false))
+        assertEquals("the rest in the next run", (Pregen.RUN_SONGS + 1..250).map { "x$it" }.toSet(), env.looked.toSet())
+        assertEquals(2 * Pregen.CANVAS_PER_RUN, canvasAsked.size)
+        // asked for in Settings: no song cap (a new list of 300)
+        env.looked.clear()
+        env.liked = (1..300).map { "y$it" }
+        Pregen.run(env, byHand = true)
+        assertEquals(300, env.looked.size)
+    }
+
     @Test fun aRunStopsWithoutSignInOrNetwork() {
         val env = Fake(tmp(), listOf("a"))
         env.logged = false

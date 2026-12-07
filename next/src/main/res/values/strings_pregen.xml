@@ -17,6 +17,7 @@
     <string name="pregen_need_login">Sign in to Spotify first</string>
     <string name="pregen_no_list">Liked songs could not be read; tried again later</string>
     <string name="pregen_busy">Paused while Siren is in use; carries on when the phone rests</string>
+    <string name="pregen_more">The rest carries on in the next runs</string>
     <string name="pregen_last">Last run %s</string>
     <string name="pregen_never">Not run yet</string>
     <string name="pregen_gaps">Songs with something missing</string>
