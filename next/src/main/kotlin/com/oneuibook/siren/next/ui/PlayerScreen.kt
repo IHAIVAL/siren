@@ -533,6 +533,11 @@ fun PlayerScreen(
             val stageBox = st ?: LBox(0f, 0f, o.w, o.h)
             // (b68 V1: the clip's own column, the stage without the cover's melt)
             val clipBox = lay.clipStage?.offset(-o.l, -o.t) ?: stageBox
+            // (b68 item 1 B2': on the main screens a clip with baked black bands shows its picture alone, fitted as its
+            // picture; the cover screen and phones keep the whole file)
+            val cropBands = com.oneuibook.siren.next.layout.CanvasFit.cropsBands(kind)
+            fun placeClip(c: com.oneuibook.siren.next.art.Clip) =
+                com.oneuibook.siren.next.layout.CanvasFit.placed(clipBox, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands)
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
             Box(Modifier.fillMaxSize().hazeSource(stageBackdrop)) {
                 StageBack(shown.art, dark = themeDark)
@@ -560,8 +565,11 @@ fun PlayerScreen(
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - clipK),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius,
                         coverK = 1f - clipK)
-                    clipShow.face?.let { c -> CanvasAmbient(clipShow, paneBox, com.oneuibook.siren.next.layout.CanvasFit.box(clipBox, c.w, c.h), { clipK }) }
-                    clipShow.face?.let { c -> CanvasClip(clipShow, com.oneuibook.siren.next.layout.CanvasFit.box(clipBox, c.w, c.h), { clipK }, stageBox, paneBox) }
+                    clipShow.face?.let { c -> val pc = placeClip(c); CanvasAmbient(clipShow, paneBox, pc.pic, { clipK }, crop = pc) }
+                    // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band)
+                    clipShow.face?.let { c -> val pc = placeClip(c)
+                        CanvasClip(clipShow, pc.pic, { clipK }, stageBox, paneBox, file = pc.file,
+                            openSeam = pc.cropped && pc.pic.b < lay.plateau.t - o.t - 1f) }
                 }
                 if (turning) {
                     FlipBed(shown.art, LBox(0f, 0f, o.w, regB), fk)
@@ -597,10 +605,12 @@ fun PlayerScreen(
                         mirror = lay.mirror * (1f - inK), dark = themeDark, coverK = 1f - inK)
                     else Box(Modifier.at(lay.cover).background(Color(0xFF26262A)))
                     if (inStill != null && inClip != null) {
-                        val fitIn = com.oneuibook.siren.next.layout.CanvasFit.box(clipBox, inClip.w, inClip.h)
-                        androidx.compose.foundation.Canvas(Modifier.placeTop(fitIn).graphicsLayer { alpha = inK }) {
-                            drawImage(inStill, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+                        val fitIn = placeClip(inClip)
+                        Box(Modifier.placeTop(fitIn.pic).clipToBounds().graphicsLayer { alpha = inK }) {
+                            androidx.compose.foundation.Canvas(Modifier.placeTop(fitIn.file.offset(-fitIn.pic.l, -fitIn.pic.t))) {
+                                drawImage(inStill, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+                            }
                         }
                     }
                 }

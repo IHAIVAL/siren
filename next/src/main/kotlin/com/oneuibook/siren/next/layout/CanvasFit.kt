@@ -40,4 +40,31 @@ object CanvasFit {
         val w = stage.w - shown
         return Box.ltwh(stage.l + (stage.w - w) / 2f, stage.t, w, w / ar)
     }
+
+    /**
+     * b68 item 1 B2' (user "커버는 자르지 않고 메인은 … 이쁘게"): which windows show a banded clip's picture alone — the
+     * main screens (the unfolded inner screen whole or split, a tablet, a tall inner screen upright). The cover screen and
+     * a phone, upright or on its side, keep the whole file, bands and all.
+     */
+    fun cropsBands(kind: WindowKind): Boolean = when (kind) {
+        WindowKind.UPRIGHT_SINGLE, WindowKind.WIDE_SINGLE, WindowKind.WIDE_SIDE, WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT -> true
+        else -> false
+    }
+
+    /** A clip's [pic]ture box and its whole [file]'s box (the same unless its bands are cut away, above and below it). */
+    data class Placed(val pic: Box, val file: Box) {
+        val cropped: Boolean get() = file.t < pic.t - 0.01f || file.b > pic.b + 0.01f
+    }
+
+    /**
+     * Where a clip [w] × [h] with [cutTop] / [cutBottom] band rows stands on [stage]: on a window that [crops] them its
+     * picture alone is fitted (C4, [banded]), the file laid round it so the bands fall outside; else the whole file.
+     */
+    fun placed(stage: Box, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean): Placed {
+        val ph = h - cutTop - cutBottom
+        if (!crops || cutTop <= 0 || cutBottom <= 0 || ph <= 0 || w <= 0) { val b = box(stage, w, h); return Placed(b, b) }
+        val pic = box(stage, w, ph, banded = true)
+        val s = pic.w / w
+        return Placed(pic, Box(pic.l, pic.t - cutTop * s, pic.r, pic.b + cutBottom * s))
+    }
 }

@@ -552,6 +552,9 @@ object SelfTest {
         sb.append("last skipped: ").append(store?.lastSkip ?: "none").append('\n')
         // (b65 G4: the clips' players this run: opened, failed, opened again, back on a new surface)
         sb.append("clip player: ").append(com.oneuibook.siren.next.playback.ClipStats.line()).append('\n')
+        // (2.0.0 b68 item 1 B5: the playing song's clip file and its picture (file px), then every clip judged for baked
+        // black bands, by song: a wrong cut is found by its name)
+        runCatching { canvasBands(app, store, sb) }
         if (!SpotifyOpen.canvasUsable()) { it.done("SKIP", "web player page off", sb.toString()); return }
         val t0 = SystemClock.elapsedRealtime()
         // (a widely played song that has had a Canvas: Billie Eilish, BIRDS OF A FEATHER; none for it is a WARN, not a fault)
@@ -565,6 +568,25 @@ object SelfTest {
             else -> it.done("FAIL", "no answer", sb.toString(), ms)
         }
     }
+
+    private fun canvasBands(app: SirenApp, store: com.oneuibook.siren.next.art.CanvasStore?, sb: StringBuilder) {
+        store ?: return
+        val st = app.store.value
+        st.track?.id?.let { id -> store.ready.value[id] }?.let { c ->
+            val t = c.cut?.top ?: 0; val b = c.cut?.bottom ?: 0
+            sb.append("canvas now: clip ").append(c.w).append('x').append(c.h).append(" pic 0,").append(t).append(',').append(c.w).append(',').append(c.h - b)
+                .append(if (c.cut != null) " (bands cut on main screens)" else "").append('\n')
+        }
+        val judged = store.bands()
+        val names = (listOfNotNull(st.track) + st.upNext).associate { it.id.local to (it.title + " / " + it.artist) }
+        sb.append("canvas bands: ").append(judged.count { it.value.first }).append(" banded / ").append(judged.size).append(" judged\n")
+        for ((k, v) in judged.entries.sortedByDescending { it.value.first }.take(BAND_LINES)) {
+            sb.append("  ").append(names[k] ?: k).append(": ").append(v.second).append('\n')
+        }
+    }
+
+    /** The judged clips listed in the self test's `canvas:` line (banded ones first). */
+    private const val BAND_LINES = 40
 
     private fun webPlayer(app: SirenApp?) {
         val web = add("spotify", "web player fallback (an album)")

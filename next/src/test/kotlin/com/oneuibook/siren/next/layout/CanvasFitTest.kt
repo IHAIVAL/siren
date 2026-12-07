@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.layout
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -131,5 +132,32 @@ class CanvasFitTest {
                 last = f
             }
         }
+    }
+
+    /**
+     * b68 item 1 B2' / C4: a clip with baked bands shows its picture alone on the main screens, fitted as its picture (HERO,
+     * 1080 × 2340 round a 1080 × 1317 picture: the 폴드 울트라 main screen's whole width), the file laid round it; the
+     * cover screen and phones keep the whole file. A clip without bands stands the same everywhere.
+     */
+    @Test fun bandedClipsShowTheirPictureOnTheMainScreens() {
+        val main = Box(0f, 0f, 750f, 872f)
+        val p = CanvasFit.placed(main, 1080, 2340, 511, 512, crops = true)
+        assertTrue(p.cropped)
+        assertEquals(750f, p.pic.w, 0.01f)
+        assertEquals(0f, p.pic.t, 0.01f)
+        assertEquals(750f * 1317f / 1080f, p.pic.h, 0.01f)
+        val s = 750f / 1080f
+        assertEquals(-511f * s, p.file.t, 0.01f)
+        assertEquals(p.pic.b + 512f * s, p.file.b, 0.01f)
+        assertEquals(p.pic.w, p.file.w, 0.01f)
+        // (the cover screen: the whole file as before)
+        val cover = Box(0f, 0f, 391f, 960f)
+        assertEquals(CanvasFit.Placed(CanvasFit.box(cover, 1080, 2340), CanvasFit.box(cover, 1080, 2340)),
+            CanvasFit.placed(cover, 1080, 2340, 511, 512, crops = false))
+        // (no bands: the same box whatever the window)
+        assertEquals(CanvasFit.box(main, 720, 1280), CanvasFit.placed(main, 720, 1280, 0, 0, crops = true).pic)
+        assertFalse(CanvasFit.placed(main, 720, 1280, 0, 0, crops = true).cropped)
+        for (k in WindowKind.entries) assertEquals(k.name, k in setOf(WindowKind.UPRIGHT_SINGLE, WindowKind.WIDE_SINGLE, WindowKind.WIDE_SIDE,
+            WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT), CanvasFit.cropsBands(k))
     }
 }

@@ -1,0 +1,94 @@
+package com.oneuibook.siren.next.art
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 2.0.0 b68 item 1 B1, strict (user "분명 아닌데 짤리는게 생길거야"): only rows black in every frame, at the top and the
+ * foot alike, with a fixed bright edge, are bands; anything else is cut nowhere.
+ */
+class ClipBandsTest {
+    private val w = 40
+    private val h = 100
+
+    /** A frame: [top] / [foot] rows black, the picture between them [pic] bright (or [dark] for a dark scene). */
+    private fun frame(top: Int, foot: Int, pic: Int = 120, picFrom: Int = top, picTo: Int = h - foot, dim: Int = 8): IntArray =
+        IntArray(w * h) { i -> val y = i / w; if (y < top || y >= h - foot) 4 else if (y in picFrom until picTo) pic else dim }
+
+    private fun clip(n: Int = 32, f: (Int) -> IntArray) = (0 until n).map(f)
+
+    @Test fun hero() {
+        // (HERO: a 9:19.5 file round a 9:11 picture, bands of 22 % above and under)
+        val v = ClipBands.judge(clip { frame(22, 22, pic = 60 + it * 3) }, w, h)
+        assertTrue(v.line(), v.banded)
+        assertEquals(22, v.top); assertEquals(22, v.bottom)
+        assertEquals(ClipBands.Cut(22 * 2340 / 100, 22 * 2340 / 100), v.cut(2340))
+    }
+
+    @Test fun noBands() {
+        val v = ClipBands.judge(clip { frame(0, 0) }, w, h)
+        assertFalse(v.banded); assertEquals("none", v.failed); assertNull(v.cut(1920))
+    }
+
+    @Test fun aDarkClipIsNotBanded() {
+        // (a dark film: every row under the dark line in every frame)
+        assertFalse(ClipBands.judge(clip { IntArray(w * h) { 6 } }, w, h).banded)
+        // (a dark film with a few lit rows in the middle now and then: its dark edges move)
+        assertFalse(ClipBands.judge(clip { i -> frame(30 + i % 9, 30 + i % 9) }, w, h).banded)
+        // (dark at the top and foot of the scene, its edges moving with the scene)
+        val v = ClipBands.judge(clip { i -> frame(10 + i % 7, 10 + i % 5) }, w, h)
+        assertFalse(v.line(), v.banded); assertEquals("edge moves", v.failed)
+    }
+
+    @Test fun oneSideDarkIsNotBanded() {
+        val v = ClipBands.judge(clip { frame(20, 0) }, w, h)
+        assertFalse(v.banded); assertEquals("one side only", v.failed)
+    }
+
+    @Test fun lopsidedBandsAreNotBanded() {
+        val v = ClipBands.judge(clip { frame(20, 10) }, w, h)
+        assertFalse(v.banded); assertEquals("not symmetric", v.failed)
+    }
+
+    @Test fun aSlowFadeToBlackIsNotBanded() {
+        // (the picture darkens over the clip: its edge rows go dark one after another)
+        val v = ClipBands.judge(clip(40) { i -> frame(15 + i / 4, 15 + i / 4) }, w, h)
+        assertFalse(v.line(), v.banded)
+    }
+
+    @Test fun aPictureComingIntoTheBandIsNotBanded() {
+        // (half way through, the picture reaches into the top band: those rows are not black in every frame)
+        val v = ClipBands.judge(clip { i -> if (i < 16) frame(20, 20) else frame(5, 20) }, w, h)
+        assertFalse(v.line(), v.banded)
+    }
+
+    @Test fun thinBandsAndSmallPicturesAreLeft() {
+        assertEquals("band under 3 %", ClipBands.judge(clip { frame(2, 2) }, w, h).failed)
+        assertEquals("picture under 40 %", ClipBands.judge(clip { frame(32, 32) }, w, h).failed)
+    }
+
+    @Test fun aDarkEdgeInsideTheBandsIsNotBanded() {
+        // (bands, but the picture's rows next to them are dark grey in most frames: no clear edge, nothing cut)
+        val v = ClipBands.judge(clip { frame(20, 20, pic = 120, picFrom = 24, picTo = 76, dim = 20) }, w, h)
+        assertFalse(v.line(), v.banded); assertEquals("edge not bright", v.failed)
+    }
+
+    @Test fun wholeDarkFramesSayNothing() {
+        // (a black frame at the loop's seam has no edge: the others decide)
+        val frames = clip { i -> if (i == 0) IntArray(w * h) { 3 } else frame(20, 20) }
+        assertTrue(ClipBands.judge(frames, w, h).banded)
+        assertEquals("all frames dark", ClipBands.judge(clip { IntArray(w * h) { 3 } }, w, h).failed)
+        // (a fixed edge with a dim but lit frame now and then: banded)
+        val v = ClipBands.judge(clip { i -> frame(20, 20, pic = if (i % 4 == 0) 30 else 120) }, w, h)
+        assertTrue(v.line(), v.banded)
+    }
+
+    @Test fun cutRoundsInwards() {
+        // (17 of 100 frame rows at a 1317-row file: 223.89 → 223, never a picture row)
+        val v = ClipBands.judge(clip { frame(17, 17) }, w, h)
+        assertEquals(ClipBands.Cut(223, 223), v.cut(1317))
+    }
+}

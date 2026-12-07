@@ -2165,10 +2165,46 @@ abstract class BehaviourRig {
                 tl.form.kind == com.oneuibook.siren.next.layout.Classic.Form.TWO_COL && clips.live == 1 && green(b, tl.cover.cx, tl.cover.cy) && leak.isEmpty(),
                 "kind=${kind()} live=${clips.live} cover=${tl.cover} stage=${tl.stage} melt=${tl.stageMelt} leak=$leak")
         }
+        // (b68 item 1 B2', user "커버는 자르지 않고 메인은 … 이쁘게": a clip with baked black bands shows its picture alone
+        // on the main screens, its file reaching past the picture's top, clipped; the cover screen and phones keep the
+        // whole file from the stage's top)
+        fun clipView(): android.view.TextureView? {
+            fun find(v: android.view.View): android.view.TextureView? = when (v) {
+                is android.view.TextureView -> v
+                is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+                else -> null
+            }
+            return find(act.window.decorView)
+        }
+        fun viewTop(v: android.view.View): Float { val xy = IntArray(2); v.getLocationInWindow(xy); return xy[1] / d }
+        val bandDir = File(app.cacheDir, "beh_canvas_bands").apply { deleteRecursively(); mkdirs() }
+        app.canvas = com.oneuibook.siren.next.art.CanvasStore(bandDir, { it.run() }, { com.oneuibook.siren.next.art.CanvasStore.Answer("https://canvaz.scdn.co/x/v.mp4") },
+            { com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS }, { false },
+            fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
+            strip = { a, b -> a.copyTo(b, true); intArrayOf(720, 1280) },
+            judge = { com.oneuibook.siren.next.art.ClipBands.Verdict(22, 22, 100, 32, 0, null) })
+        app.canvas.follow(app.store.value)
+        at(1f, expand = 1f)
+        settle(900)
+        val bl = lay()
+        val bv = clipView()
+        val bStage = (bl.clipStage ?: bl.stage ?: bl.pane)
+        val bTop = bv?.let { viewTop(it) }
+        check("CV12", "메인 (펼친 화면): 검은 띠가 박힌 영상은 그림만, 파일은 위아래로 넘쳐 잘림",
+            bv != null && bTop != null && bTop < bStage.t - 20f && kotlin.math.abs(bv.height / d - bv.width / d * 1280f / 720f) < 2f,
+            "kind=${kind()} view=${bv?.width}x${bv?.height} top=$bTop stage=$bStage")
         at(1f)
         display = phoneDisplay
         at(0f)
         resize(411f, 891f)
+        at(1f)
+        settle(900)
+        val pv = clipView()
+        val pTop = pv?.let { viewTop(it) }
+        val pStage = lay().let { it.clipStage ?: it.stage ?: it.pane }
+        check("CV12", "폰 / 커버 화면: 띠가 있어도 파일 통째로, 무대 맨 위부터", pv != null && pTop != null && kotlin.math.abs(pTop - pStage.t) < 1f,
+            "kind=${kind()} view=${pv?.width}x${pv?.height} top=$pTop stage=$pStage")
+        at(0f)
         app.canvas = keepStore
         app.clips = keepClips
         com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.DEFAULT)

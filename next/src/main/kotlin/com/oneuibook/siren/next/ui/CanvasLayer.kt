@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.asImageBitmap
@@ -231,12 +232,20 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         }
     }
 
-    /** The stage is [w] × [h] px with the clip at [l],[t],[r],[b] in it. */
-    fun place(w: Float, h: Float, l: Float, t: Float, r: Float, b: Float) {
-        if (w == stageW && h == stageH && fit.left == l && fit.top == t && fit.right == r && fit.bottom == b) return
+    /**
+     * The stage is [w] × [h] px with the clip's picture at [l],[t],[r],[b] in it; [cutT] / [cutB]: the share of the file's
+     * height above and under that picture, cut away (b68 B2': a banded clip on a main screen; its glow is read from its
+     * picture alone, not from the black bands).
+     */
+    fun place(w: Float, h: Float, l: Float, t: Float, r: Float, b: Float, cutT: Float = 0f, cutB: Float = 0f) {
+        if (w == stageW && h == stageH && fit.left == l && fit.top == t && fit.right == r && fit.bottom == b && cutT == this.cutT && cutB == this.cutB) return
         stageW = w; stageH = h; fit.set(l, t, r, b)
+        this.cutT = cutT; this.cutB = cutB
         moved = true
     }
+
+    private var cutT = 0f
+    private var cutB = 0f
 
     private var moved = false
 
@@ -248,8 +257,8 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         if (!newFrame && !moved) return
         frameAt = at
         moved = false
-        val px = fs[at]; val fh = frameH
         val sw = stageW; val sh = stageH; val l = fit.left; val t = fit.top; val r = fit.right; val b = fit.bottom
+        val (px, fh) = picRows(fs[at], frameH, cutT, cutB)
         val g = withContext(Dispatchers.Default) { Ambient.make(px, FRAME_W, fh, sw, sh, l, t, r, b) }
         // (moved only: the same frame where the clip is now, at once, no fade)
         if (!newFrame) { if (glowIn >= 1f) { glowWas = g; glow = g }; return }
@@ -308,6 +317,17 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     }
 
     companion object {
+        /**
+         * b68 B2': a tiny frame's rows inside its picture, [cutT] / [cutB] of its height cut away above and under (rounded
+         * inwards, so no band row is read); the frame itself when nothing is cut.
+         */
+        internal fun picRows(px: IntArray, fh: Int, cutT: Float, cutB: Float): Pair<IntArray, Int> {
+            if (cutT <= 0f && cutB <= 0f) return px to fh
+            val a = kotlin.math.ceil(cutT * fh).toInt().coerceIn(0, fh - 1)
+            val z = (fh - kotlin.math.ceil(cutB * fh).toInt()).coerceIn(a + 1, fh)
+            return px.copyOfRange(a * FRAME_W, z * FRAME_W) to (z - a)
+        }
+
         /** The clip's coming in and the cover / clip choice: one length, one ease (b65 G8). */
         const val SWITCH_MS = 400
         const val SHOW_MS = SWITCH_MS
@@ -364,11 +384,15 @@ private fun paintGlow(c: android.graphics.Canvas, g: Ambient.Glow, stage: androi
  * [k] read while drawing. Drawn right over the stage's ground, under everything else of the stage.
  */
 @Composable
-fun CanvasAmbient(show: ClipShow, stage: LBox, fit: LBox, k: () -> Float, owns: Boolean = true) {
+fun CanvasAmbient(show: ClipShow, stage: LBox, fit: LBox, k: () -> Float, owns: Boolean = true,
+                  crop: com.oneuibook.siren.next.layout.CanvasFit.Placed? = null) {
     if (show.face == null) return
     val d = LocalDensity.current.density
+    val fileH = crop?.file?.h ?: 0f
+    val cutT = if (crop != null && crop.cropped && fileH > 0f) (crop.pic.t - crop.file.t) / fileH else 0f
+    val cutB = if (crop != null && crop.cropped && fileH > 0f) (crop.file.b - crop.pic.b) / fileH else 0f
     // (one place sets the glow's geometry; another draw of the same glow only draws it)
-    if (owns) SideEffect { show.place(stage.w * d, stage.h * d, (fit.l - stage.l) * d, (fit.t - stage.t) * d, (fit.r - stage.l) * d, (fit.b - stage.t) * d) }
+    if (owns) SideEffect { show.place(stage.w * d, stage.h * d, (fit.l - stage.l) * d, (fit.t - stage.t) * d, (fit.r - stage.l) * d, (fit.b - stage.t) * d, cutT, cutB) }
     val stageR = remember { android.graphics.RectF() }
     Canvas(Modifier.place(stage).graphicsLayer { }) {
         stageR.set(0f, 0f, size.width, size.height)
@@ -382,19 +406,29 @@ fun CanvasAmbient(show: ClipShow, stage: LBox, fit: LBox, k: () -> Float, owns: 
  * cover (a SurfaceView would float apart, 4.1).
  */
 @Composable
-fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, pane: LBox? = null) {
+fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, pane: LBox? = null,
+               /** The whole file's box: past [fit] above and below when its baked bands are cut away (b68 B2'). */
+               file: LBox = fit,
+               /** The picture's foot in the open, not behind the plateau: the wider soft band there (b68 B3). */
+               openSeam: Boolean = false) {
     if (show.face == null) return
+    val cropped = file.t < fit.t - 0.01f || file.b > fit.b + 0.01f
+    // (b68 B2': the file laid round its picture, the bands outside the picture's box and clipped off)
+    val inner = LBox(0f, file.t - fit.t, fit.w, file.t - fit.t + file.h)
+    fun Modifier.clipped() = if (cropped) this.clipToBounds() else this
     // (b67 N1: the last clip's picture, held under the next one until that one is whole)
     show.held?.let { pic ->
-        Canvas(Modifier.placeTop(fit).graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
-            drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
-                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+        Box(Modifier.placeTop(fit).clipped().graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
+            Canvas(Modifier.placeTop(inner)) {
+                drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+            }
         }
     }
     val c = show.clip
     // (drawn whole until its first picture, when it is still empty: a view never drawn gets no surface to play into;
     // over a held picture it comes in by [ClipShow.fresh], never quite 0 for the same reason)
-    if (c != null) Box(Modifier.placeTop(fit).graphicsLayer {
+    if (c != null) Box(Modifier.placeTop(fit).clipped().graphicsLayer {
         val fr = show.fresh.value
         alpha = if (show.shown.value < 0.001f) 1f else if (fr >= 1f) k().coerceIn(0f, 1f) else (k() * fr).coerceIn(0.004f, 1f)
     }) {
@@ -412,7 +446,7 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
                 // (a view made again after its surface went: the clip goes on in the new one)
                 surfaceTexture?.let { show.surfaceReady(it) }
             }
-        }, modifier = Modifier.place(LBox(0f, 0f, fit.w, fit.h)), onRelease = { v -> if (show.view === v) show.view = null })
+        }, modifier = Modifier.placeTop(inner), onRelease = { v -> if (show.view === v) show.view = null })
       }
     }
     // (0.0.16 C3, user "canvas와 테두리 앰비언트 사이 전환이 부드럽게": where the clip's edge meets the glow, the glow is
@@ -421,7 +455,8 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
     // b68 C3: the sides too, where a clip stands whole in the middle of a wide stage with its glow either side)
     if (stage != null && pane != null) {
         val band = EDGE * minOf(fit.w, fit.h)
-        if (fit.b < stage.b - 0.5f) SoftBand(show, LBox(fit.l, fit.b - band, fit.r, fit.b), pane, k, Side.FOOT)
+        val foot = (if (openSeam) OPEN_EDGE else EDGE) * minOf(fit.w, fit.h)
+        if (fit.b < stage.b - 0.5f) SoftBand(show, LBox(fit.l, fit.b - foot, fit.r, fit.b), pane, k, Side.FOOT)
         if (fit.l > stage.l + 0.5f) SoftBand(show, LBox(fit.l, fit.t, fit.l + band, minOf(fit.b, stage.b)), pane, k, Side.LEFT)
         if (fit.r < stage.r - 0.5f) SoftBand(show, LBox(fit.r - band, fit.t, fit.r, minOf(fit.b, stage.b)), pane, k, Side.RIGHT)
     }
@@ -448,5 +483,7 @@ private fun SoftBand(show: ClipShow, at: LBox, pane: LBox, k: () -> Float, side:
 
 /** The soft band's share of the clip's short side (0.0.16 C3). */
 const val EDGE = 0.06f
+/** b68 B3: the foot's soft band where it is in the open, above the plateau (a banded clip's picture on a main screen). */
+const val OPEN_EDGE = 0.12f
 /** Smoothstep over the band, top (nothing of the glow) to foot (the glow whole). */
 private val SOFT_STOPS = (0..8).map { i -> val x = i / 8f; x to x * x * (3f - 2f * x) }
