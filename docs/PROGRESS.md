@@ -4523,3 +4523,15 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 - C11: 기기 이동 확인(1.5·4·8초)은 이미 답이 맞으면 멈추고 있어서 그대로.
 
 [실기기] 확인할 것: B3(웹 로그인 후 설정 > 자가 진단의 "web player library" 줄과 `queries:` 줄), C7(앱 내 재생 중 PC Spotify가 재생을 가져가면 플레이어가 PC로 바뀌는지), 하루 사용 뒤 자가 진단 API 줄의 "today by kind"(실측).
+
+### 0.0.15: b63 회귀 급한 수정 (12-07, Opus 스레드 "Fix 0.0.12 feedback for 0.0.13", 7higg8 @ 3624c875 위)
+
+분석은 Fable `/mnt/project-files/next-009-feedback/0.0.14-b63-regressions.md`. 사용자 14:40–14:53 KST "렉 시발 미러 시발", "정작 캔버스는 전혀 안뜸", "spotify 계정에 있는 좋아요랑 플리 가져오기는 해야할거아니야", "다음곡은 랜덤재생이 제일 문제지".
+
+| 항목 | 고친 것 | 테스트 |
+|---|---|---|
+| 1 ⏭ 렉 + 틀린 커버 + 미러 없음 | `UpNext`: 앱 안 플레이어의 다음 곡(`SdkState.next`)을 기억해 어떤 목록이 와도 항상 머리에. C10의 플레이리스트 줄 순서 목록은 SDK 다음 곡과 첫 곡이 같을 때만 쓰고, 다르면 Spotify 대기열을 한 번 물음. 셔플 중에는 줄 순서를 쓰지 않음(그대로) | `UpNextTest.thePlayersNextSongsStayFirstOverThePlaylistsOrder`, `shuffledTheNextSongIsThePlayersNeverThePlacesOrder` |
+| 2 좋아요·플레이리스트·"Your Top Songs 2026" 빈 화면 | 내 목록(`/me/tracks`, `/me/playlists`, `/me/albums`, `/me/following`, `/playlists/`)은 개발자 API 먼저(b62처럼), 웹은 429·403·404 뒤에만. 웹의 빈 목록은 답으로 안 씀·안 보관(`webHollow`, `webOnly`·`web()`도). 빈 보관 답은 대신 보여 줄 것으로도 안 씀. 업데이트 첫 실행에 `/me/`, `/playlists/` 보관 답 한 번 버림. 빈 첫 쪽의 남의 플레이리스트는 웹으로 다시, 그래도 없으면 "읽을 수 없는 플레이리스트" + 웹 플레이어 로그인 버튼. 자가 진단 웹 보관함 줄: 항목 수/total, 비면 답의 뼈대, 안 쓴 빈 웹 답 수 | `BrowseDataTest.myListsAskTheApiFirstAndAnEmptyWebListIsNoAnswer` |
+| 3 Canvas 안 뜸 | `trackUnion`이나 `canvas` 칸이 없으면 "답 없음"(다시 물음), `canvas: null`만 "없음". 영상이 아닌 주소(그림 제외), 허용 안 된 호스트, 받기·소리 빼기 실패는 "없음"으로 안 적고 나중에 다시. 업데이트 첫 실행에 "없음" 기록 지움. 자가 진단 `canvas` 항목: 설정, 페이지, 웹 로그인, 기록 수, 마지막 질문 결과(상태·뼈대·호스트), 마지막으로 안 받은 이유, 한 곡 실제로 물어봄. 허용 호스트는 그대로(`canvaz.scdn.co`): 실제 답을 본 뒤 고침 | `CanvasStoreTest.onlyAPlainNoneIsWrittenDownAndNonesCanBeForgotten`, `otherHostsAreRefused`·`SpotifyOpenTest.canvasAnswerTakesAnHttpsMp4Only` 기대 바꿈(분석 3.2) |
+
+[실기기] 셔플·셔플 끔에서 ⏭ 커버·미러가 바로 맞는 곡, 좋아요·플레이리스트·Your Top Songs 2026, 자가 진단의 `canvas` 항목과 웹 보관함 줄.
