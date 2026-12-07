@@ -272,20 +272,53 @@ class BrowseModel(
      * home-recent R1: nothing did, so the grid never changed). A place already in front whose name came late gets it.
      */
     fun notePlaying(contextUri: String, title: String, image: String?) {
-        val ok = contextUri == "liked" || contextUri.endsWith(":collection") || contextUri.startsWith("spotify:playlist:") ||
-            contextUri.startsWith("spotify:album:") || contextUri.startsWith("spotify:artist:")
-        if (!ok) return
+        if (!placeKept(contextUri)) return
         val l = seen()
         val front = l.firstOrNull()
         if (front?.uri == contextUri && (front.title.isNotEmpty() || title.isEmpty()) && (front.image != null || image == null)) return
         val head = if (front?.uri == contextUri) SeenPlace(contextUri, title.ifEmpty { front.title }, front.image ?: image)
             else SeenPlace(contextUri, title, image)
-        val next = (listOf(head) + l.filter { it.uri != contextUri }).take(8)
+        val next = (listOf(head) + l.filter { it.uri != contextUri }).take(SEEN_KEEP)
         seenList = next
         val a = JSONArray()
         next.forEach { a.put(JSONArray().put(it.uri).put(it.title).put(it.image ?: "")) }
         prefs.edit().putString("home_seen", a.toString()).apply()
         seenVersion++
+    }
+
+    /**
+     * A place a recent tile can be made of: Spotify's (album, playlist, artist, liked songs), an on-device album or artist
+     * (0.0.17 recent-local L1, as 0.20.0's RecentSeen.note: "lalbum…", "lartist:") or an Apple Music album or playlist
+     * (0.0.17 Apple home H4, "apple:album:<id>" / "apple:playlist:<id>").
+     */
+    private fun placeKept(uri: String): Boolean = uri == "liked" || uri.endsWith(":collection") || uri.startsWith("spotify:playlist:") ||
+        uri.startsWith("spotify:album:") || uri.startsWith("spotify:artist:") || isLocalPlace(uri) ||
+        uri.startsWith("apple:album:") || uri.startsWith("apple:playlist:")
+
+    /**
+     * An on-device place seen playing as a recent tile (0.0.17 recent-local L3–L4): the album or artist of 내 기기 음악,
+     * with the name and picture kept when it played (no reading); null when the music can't be read (no permission, the
+     * library not read yet) or the album / artist is no longer on the phone.
+     */
+    fun localPlace(e: SeenPlace): BrowseItem? {
+        if (!isLocalPlace(e.uri)) return null
+        val lib = local ?: return null
+        val st = lib.state.value
+        if (!st.permitted || !st.loaded) return null
+        val songs = lib.tracksFor(e.uri)
+        if (songs.isEmpty()) return null
+        val album = com.oneuibook.siren.next.local.LocalLibrary.isAlbumKey(e.uri)
+        val g = com.oneuibook.siren.next.local.LocalLibrary.groupItem(e.uri, songs, album)
+        return g.copy(title = e.title.ifEmpty { g.title }, image = e.image ?: g.image)
+    }
+
+    /** The on-device song [t] without a place (played straight from a list of songs): its album, as 0.20.0 did (L2). */
+    private var lastLooseLocal: String? = null
+    private fun looseLocalAlbum(t: com.oneuibook.siren.next.state.Track) {
+        if (t.id.value == lastLooseLocal) return
+        val song = local?.songs?.firstOrNull { it.trackId == t.id } ?: return
+        lastLooseLocal = t.id.value
+        notePlaying(song.albumKey, song.albumGroup ?: song.album, song.art.ifEmpty { null } ?: t.artUrl)
     }
 
     // ---- what the app played (0.0.15 home-recent R1–R3)
@@ -309,9 +342,10 @@ class BrowseModel(
         val t = s.track
         val uri = s.context.uri
         if (t != null && s.playback.playing && !uri.isNullOrEmpty()) {
-            val name = s.context.name.ifEmpty { if (uri.startsWith("spotify:album:")) t.album else "" }
+            val name = s.context.name.ifEmpty { if (uri.startsWith("spotify:album:") || uri.startsWith("lalbum") || uri.startsWith("apple:album:")) t.album else "" }
             notePlaying(uri, name, s.context.artUrl ?: t.artUrl)
-        }
+            lastLooseLocal = null
+        } else if (t != null && s.playback.playing && t.id.source == Source.LOCAL) looseLocalAlbum(t)
         if (t != null && s.playback.playing) playedSinceHistory = true
         val prev = lastState
         val pt = prev?.track
@@ -380,6 +414,10 @@ class BrowseModel(
         /** A song heard this long goes to the front of "최근·많이 들은 곡" (R2). */
         const val HEARD_MS = 30_000L
         const val HEARD_KEEP = 20
+        /** Places seen playing that are kept: the sources' homes each take theirs from one list (0.0.17 L1, H4). */
+        const val SEEN_KEEP = 16
+        fun isLocalPlace(uri: String): Boolean = uri.startsWith("lalbum") || uri.startsWith(com.oneuibook.siren.next.local.LocalSong.ARTIST_PREFIX)
+        fun isApplePlace(uri: String): Boolean = uri.startsWith("apple:")
         /** Spotify's history asked again after a play and this long (R3). */
         const val HISTORY_AGAIN_MS = 30L * 60_000
         fun profileOf(o: JSONObject) = Profile(o.optString("display_name").ifEmpty { o.optString("id") }, Items.image(o, 160),

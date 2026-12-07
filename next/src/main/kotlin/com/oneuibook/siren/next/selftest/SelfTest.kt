@@ -156,6 +156,7 @@ object SelfTest {
         phase = "apple"; notifyUi()
         apple(a)
         applePlayback(app)
+        com.oneuibook.siren.next.browse.ApplePages.selfTest(com.oneuibook.siren.next.apple.AppleMusic.used(prefs(app))).let { (s, l, d) -> add("apple", "home: answer shapes (keys and counts)").done(s, l, d) }
         artistArt(app)
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
