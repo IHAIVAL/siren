@@ -167,6 +167,48 @@ fun PlayerScreen(
     // (a menu or sheet open over the player closes first: diff item 21, old GlassMenu.dismissAny before the panels)
     val menus = LocalMenus.current
 
+    // the lyrics page's controls (docs/LYRICS_CONTROLS_PLAN.md B1-B6, user 12-07 "영상처럼 띄웠다가 가사만"): the small
+    // plateau and the buttons' row show when the lyrics open and at every touch, and leave 5 s after the last finger
+    // lifts; paused, a menu or sheet open, TalkBack on, no lyrics: they stay. Only one column hides them (the layout).
+    val controlsClock = remember(motion) { ControlsClock() }
+    var controlsTick by remember(motion) { androidx.compose.runtime.mutableIntStateOf(0) }
+    val clockNow = { android.os.SystemClock.uptimeMillis() }
+    val lyricsOpen = motion.open.targetValue > 0.5f && motion.lyrics.targetValue > 0.5f
+    val lyricsOpenNow by androidx.compose.runtime.rememberUpdatedState(lyricsOpen)
+    val touchExplore = rememberTouchExploration()
+    val controlsHeld = !s.playback.playing || menus?.open == true || motion.sheet.targetValue > 0f || touchExplore || words == null
+    // (opened, and again after a turn, a fold or the split's expand: shown, the 5 s from then, B6)
+    androidx.compose.runtime.LaunchedEffect(motion, lyricsOpen, win.w, win.h, motion.expand.targetValue > 0.5f) {
+        if (lyricsOpen) { controlsClock.opened(clockNow()); motion.controls.snapTo(1f) }
+        controlsTick++
+    }
+    androidx.compose.runtime.LaunchedEffect(motion, controlsHeld) { controlsClock.hold(controlsHeld, clockNow()); controlsTick++ }
+    androidx.compose.runtime.LaunchedEffect(motion, controlsTick) {
+        if (!lyricsOpenNow) return@LaunchedEffect
+        while (true) {
+            if (!controlsClock.shown(clockNow())) { motion.runControls(0f); break }
+            motion.runControls(1f)
+            val at = controlsClock.hideAt(clockNow()) ?: break
+            mainLater(maxOf(1L, at - clockNow()))
+        }
+    }
+    // (B2: back to shown whenever the lyrics are shut; while they close the plateau comes back with them, h = l × (1 − c))
+    androidx.compose.runtime.LaunchedEffect(motion) {
+        androidx.compose.runtime.snapshotFlow { motion.lyrics.value <= 0f }.collect { if (it) motion.controls.snapTo(1f) }
+    }
+    // (B3: every touch on the open lyrics page, seen first and never taken, so a tap on a line still seeks)
+    val controlsWatch = Modifier.pointerInput(motion) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            val on = lyricsOpenNow
+            if (on) { controlsClock.touchDown(clockNow()); controlsTick++ }
+            do {
+                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            } while (e.changes.any { it.pressed })
+            if (on) { controlsClock.touchUp(clockNow()); controlsTick++ }
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // (the pages' width once the player stands beside them: on its way open they move what would jump then, b42)
         val pagesBeside = remember(win, share, kind) { if (kind.split) Layout.compute(win, com.oneuibook.siren.next.state.Progress(open = 1f), share).pages?.w ?: 0f else 0f }
@@ -396,7 +438,7 @@ fun PlayerScreen(
           val o = lay.content
           Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(o.w.coerceAtLeast(0f).dp, o.h.coerceAtLeast(0f).dp)
               .graphicsLayer { scaleX = lay.scale; scaleY = lay.scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }
-              .then(playerDrag).then(coverMoves)) {
+              .then(controlsWatch).then(playerDrag).then(coverMoves)) {
             fun Modifier.at(b: LBox) = this.place(b.offset(-o.l, -o.t))
             // the album background under everything, the whole pane: the two-column player's right half (lyrics, queue)
             // and the outer part of a pane wider than the mirror reaches (old drawImmersiveBack over the whole player)
@@ -544,8 +586,25 @@ fun PlayerScreen(
                     LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(view).ciMark("lyrics").testTag(TAG_PAGE).graphicsLayer {
                         alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
                     }.drawWithContent {
-                        if (lay.lyricsView == null) drawContent()
-                        else clipRect(0f, (clip.t - view.t).dp.toPx(), size.width, (clip.b - view.t).dp.toPx()) { this@drawWithContent.drawContent() }
+                        val foot = lay.lyricsFoot
+                        if (foot == null) {
+                            if (lay.lyricsView == null) drawContent()
+                            else clipRect(0f, (clip.t - view.t).dp.toPx(), size.width, (clip.b - view.t).dp.toPx()) { this@drawWithContent.drawContent() }
+                        } else {
+                            // (plan C4: the lines down to the foot, fading out over the last 24dp, so nothing of them shows
+                            // through the floating small plateau)
+                            val top = if (lay.lyricsView == null) 0f else (clip.t - view.t).dp.toPx()
+                            val end = (minOf(clip.b, foot) - view.t).dp.toPx().coerceAtMost(size.height)
+                            val fade = Layout.LYRICS_FOOT_FADE.dp.toPx()
+                            if (end > top) drawIntoCanvas { c ->
+                                c.saveLayer(androidx.compose.ui.geometry.Rect(0f, top, size.width, end), androidx.compose.ui.graphics.Paint())
+                                clipRect(0f, top, size.width, end) { this@drawWithContent.drawContent() }
+                                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = end - fade, endY = end),
+                                    topLeft = androidx.compose.ui.geometry.Offset(0f, end - fade), size = androidx.compose.ui.geometry.Size(size.width, fade),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                                c.restore()
+                            }
+                        }
                     }, anchor = lay.lyricsAnchor.dp, style = style, header = header, footer = footer)
                 }
                 // (old placePaneViews: the lyrics in the second pane, their buttons at its top (old chipBand, 8 + 30 + 2dp),
@@ -571,12 +630,14 @@ fun PlayerScreen(
             }
             if (lay.headerAlpha > 0f) Header(Modifier.at(lay.header).ciMark("header").graphicsLayer { alpha = lay.headerAlpha }, s.track?.title.orEmpty(), s.track?.artist.orEmpty(), actions) { motion.toggleLyrics() }
             val chipsA = lay.chipsAlpha * (1f - motion.progress.sheet).coerceIn(0f, 1f)
+            // (plan B3: leaving, the controls take no touch once they are half gone; the touch only brings them back)
+            val controlsAway = lay.plateauAlpha <= 0.5f
             if (chipsA > 0.004f) {
                 // "지금 시작" only when the lyrics' recording and the song differ by more than 4.5 s (old rule)
                 val dur = s.track?.durationMs ?: 0L
                 val nowChip = words != null && words.synced && words.srcDurationMs > 0 && dur > 0 && kotlin.math.abs(words.srcDurationMs - dur) > START_NOW_MS && off == 0L && marked < 0
                 val ctx = androidx.compose.ui.platform.LocalContext.current
-                Chips(Modifier.at(lay.chips).graphicsLayer { alpha = chipsA }, words?.hasPron == true, s.singOn, nowChip, startHere, motion, app) {
+                Chips(Modifier.at(lay.chips).graphicsLayer { alpha = chipsA }.then(if (controlsAway) Swallow else Modifier), words?.hasPron == true, s.singOn, nowChip, startHere, motion, app) {
                     menus?.pop(aaEntries(ctx, app, s.track?.id, words, startHere, pageSize) { leave(motion, kind) },
                         heading = ctx.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa"))
                 }
@@ -641,7 +702,11 @@ fun PlayerScreen(
             // card's place, never the cover: where the card reaches over the cover it does not show through)
             val pl = lay.plateau
             val foldWash = remember(shown.art) { shown.art?.cover?.let { washOf(it) } }
-            Plateau(s.copy(track = shownTrack), pl.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, slideActions,
+            // (plan B3: the lyrics page's small plateau fades and drops as it leaves, takes no touch once half gone, and is
+            // not drawn at all once gone, its seek bar's wave stopped)
+            val plA = lay.plateauAlpha
+            if (plA > 0.004f) Box(Modifier.at(pl).graphicsLayer { alpha = plA }.then(if (controlsAway) Swallow else Modifier)) {
+            Plateau(s.copy(track = shownTrack), LBox(0f, 0f, pl.w, pl.h), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, slideActions,
                 // (0.0.7 feedback 4, "상단 가사 원문만 띄워서 크기 확보": the original line alone, larger by what the
                 // translation took)
                 pillLines?.let { pl0 -> { m, sp -> LyricsPreview(pl0, lpos, m, LyricsStyle(sp * RAISED_LINE_K, sp * 0.8f), fit = true, captions = false) } },
@@ -661,6 +726,7 @@ fun PlayerScreen(
                         drawAmbient(clipShow, gr, clipK)
                     }
                 }
+            }
             }
             // ⋮ at the player's top right (old placeMoreTop)
             // (feedback 6: where the lyric buttons come up to ⋮'s dots on its row, ⋮'s touch area starts where they end, so
@@ -1007,3 +1073,35 @@ private const val CLOSE_SHARE = 0.16f
 /** How far up a swipe goes before it opens the song info beside the cover (old INFO_SWIPE_DP). */
 private const val INFO_SWIPE_DP = 72f
 private const val CLOSE_FLING_DP = 540f
+
+/** Takes every touch inside it before what is in it sees one (the lyrics page's controls on their way out, plan B3). */
+private val Swallow = Modifier.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() }
+    }
+}
+
+/** TalkBack's touch exploration on (the lyrics page's controls then stay, plan B1). */
+@Composable
+private fun rememberTouchExploration(): Boolean {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val am = remember(ctx) { ctx.getSystemService(android.view.accessibility.AccessibilityManager::class.java) }
+    var on by remember(am) { mutableStateOf(am?.isTouchExplorationEnabled == true) }
+    androidx.compose.runtime.DisposableEffect(am) {
+        val l = android.view.accessibility.AccessibilityManager.TouchExplorationStateChangeListener { on = it }
+        am?.addTouchExplorationStateChangeListener(l)
+        onDispose { am?.removeTouchExplorationStateChangeListener(l) }
+    }
+    return on
+}
+
+/**
+ * Waits [ms] on the main thread's own clock (SystemClock.uptimeMillis, the one [ControlsClock] is given): a Handler post,
+ * not kotlinx's delay, whose timer runs on another thread outside the main looper's time.
+ */
+private suspend fun mainLater(ms: Long) = kotlinx.coroutines.suspendCancellableCoroutine<Unit> { c ->
+    val h = android.os.Handler(android.os.Looper.getMainLooper())
+    val r = Runnable { c.resumeWith(Result.success(Unit)) }
+    h.postDelayed(r, ms)
+    c.invokeOnCancellation { h.removeCallbacks(r) }
+}
