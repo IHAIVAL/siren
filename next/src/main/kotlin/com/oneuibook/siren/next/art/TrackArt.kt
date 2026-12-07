@@ -59,6 +59,22 @@ object PreviewInk {
     }.getOrDefault(0.0)
 
     fun light(cover: Bitmap): Boolean = whiteOn(footLuminance(cover)) < MIN_CONTRAST
+
+    /**
+     * Over a Canvas clip (docs/CANVAS_PLAN.md 4.4): the mean luminance of the part [u0],[v0]–[u1],[v1] (shares of the clip,
+     * held to it) of one tiny frame [px] ([w] × [h]); null where the preview is not over the clip at all.
+     */
+    fun region(px: IntArray, w: Int, h: Int, u0: Float, v0: Float, u1: Float, v1: Float): Double? {
+        val x0 = (u0.coerceIn(0f, 1f) * w).toInt(); val x1 = (u1.coerceIn(0f, 1f) * w).toInt().coerceAtMost(w)
+        val y0 = (v0.coerceIn(0f, 1f) * h).toInt(); val y1 = (v1.coerceIn(0f, 1f) * h).toInt().coerceAtMost(h)
+        if (x1 <= x0 || y1 <= y0) return null
+        var sum = 0.0; var n = 0
+        for (y in y0 until y1) for (x in x0 until x1) { sum += luminance(px[y * w + x]); n++ }
+        return sum / n
+    }
+
+    /** One whole loop's frames read ([lums]): dark lines where white on their mean would stand under 4.5:1. */
+    fun lightOver(lums: List<Double>): Boolean = lums.isNotEmpty() && whiteOn(lums.average()) < MIN_CONTRAST
 }
 
 /**

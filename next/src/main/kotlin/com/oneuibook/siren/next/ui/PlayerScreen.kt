@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.currentStateAsState
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.ci.ciMark
 import dev.chrisbanes.haze.hazeSource
@@ -273,6 +274,25 @@ fun PlayerScreen(
         val sNow by androidx.compose.runtime.rememberUpdatedState(s)
         val shownId = shown.track?.id
         val shownNow by androidx.compose.runtime.rememberUpdatedState(shownId)
+        // Spotify Canvas (docs/CANVAS_PLAN.md 4): the shown song's clip in its cover's place, played while the player is
+        // open, the app in front and the phone not saving power (P3, P4); off in Settings: none
+        val clips by app.canvas.ready.collectAsState()
+        val coverPicked by app.canvas.covers.collectAsState()
+        val clipShow = rememberClipShow(app.clips)
+        val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        val lifeState = life.lifecycle.currentStateAsState().value
+        val ctxP = androidx.compose.ui.platform.LocalContext.current
+        val power = remember { ctxP.getSystemService(android.os.PowerManager::class.java) }
+        val shownClip = shownId?.let { clips[it] }?.takeIf { com.oneuibook.siren.next.settings.Looks.canvas != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF }
+        val clipActive = motion.open.value > 0.001f && lifeState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && power?.isPowerSaveMode != true
+        val clipCovered = shownId != null && shownId in coverPicked
+        val playingNow = s.playback.playing
+        androidx.compose.runtime.SideEffect {
+            clipShow.set(shownClip, clipActive, playingNow, clipCovered) { lum -> shownId?.let { app.canvas.setLum(it, lum) } }
+        }
+        // (T1: on one column a tap on the clip shows the cover, one on the cover the clip again; this song, this run)
+        val clipTap by androidx.compose.runtime.rememberUpdatedState(clipShow.clip != null && shownId != null)
+        val clipCoveredNow by androidx.compose.runtime.rememberUpdatedState(clipCovered)
         val stageBackdrop = dev.chrisbanes.haze.rememberHazeState()
         // (the window's width now: a turn keeps the kind on the unfolded 폴드 울트라, so the gesture's own copy would be stale)
         val winW by androidx.compose.runtime.rememberUpdatedState(win.w)
@@ -360,6 +380,8 @@ fun PlayerScreen(
                     when {
                         // (turned over: a tap on what is left of the front turns it back; the back's own rows take theirs)
                         moves.flipTo > 0f && inRegion(o) -> moves.toggleFlip()
+                        clipTap && pageable() && (if (clipCoveredNow) onCover(o) else inRegion(o)) ->
+                            shownNow?.let { app.canvas.showCover(it, !clipCoveredNow) }
                         else -> sideCoverTap(o)
                     }
                 },
@@ -386,6 +408,12 @@ fun PlayerScreen(
             val landed = moves.landed(shownId)
             val sw = if (landed) 0f else moves.swipe.value
             val cv = lay.cover.offset(-o.l, -o.t)
+            // (the clip leaves where the cover changes or goes: the phone's lyrics page, the queue / info sheet, a turn, a
+            // song's slide; there the cover's own transition shows as it is, one implementation each, 4.1)
+            val clipHide = (1f - lay.pour).coerceIn(0f, 1f) * (1f - lay.wash).coerceIn(0f, 1f) *
+                (if (fk > 0.001f || moves.flipTo > 0f || sw != 0f) 0f else 1f)
+            val clipK = if (clipShow.clip == null) 0f else clipShow.k * clipHide
+            val stageBox = st ?: LBox(0f, 0f, o.w, o.h)
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
             Box(Modifier.fillMaxSize().hazeSource(stageBackdrop)) {
                 StageBack(shown.art, dark = themeDark)
@@ -407,8 +435,13 @@ fun PlayerScreen(
                     }
                 }) {
                     CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
-                        phone = lay.sheetTravel > 1f, mirror = lay.mirror,
-                        pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius)
+                        phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - clipK),
+                        pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius,
+                        coverK = 1f - clipK)
+                    clipShow.clip?.let { c ->
+                        CanvasLayer(clipShow, stageBox, com.oneuibook.siren.next.layout.CanvasFit.box(stageBox, c.w, c.h), clipK,
+                            lay.preview.takeIf { it.h > 1f }?.offset(-o.l, -o.t))
+                    }
                 }
                 if (turning) {
                     FlipBed(shown.art, LBox(0f, 0f, o.w, regB), fk)
@@ -498,7 +531,9 @@ fun PlayerScreen(
                 if (lay.preview.h > 1f && out < 1f)
                     LyricsPreview(pre, lpos, Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
                         alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
-                    }.tap { motion.toggleLyrics() }, previewStyle, dark = shown.art?.footLight == true)
+                    }.tap { motion.toggleLyrics() }, previewStyle,
+                        // (over a Canvas clip: the ink one loop of it asks for, white with its shadow until then, 4.4)
+                        dark = if (clipK >= 0.5f) clipShow.inkDark == true else shown.art?.footLight == true)
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
                 val inK = LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)
@@ -615,7 +650,17 @@ fun PlayerScreen(
                 // under the cover is the lyrics' way back to the player)
                 onFoldTap = { if (motion.lyrics.targetValue > 0.5f) motion.toggleLyrics() }) {
                 StageGround(shown.art, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
-                    phone = lay.sheetTravel > 1f, mirror = lay.mirror, dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t))
+                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - clipK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t))
+                // (a clip showing: the card's ground is its glow where the mirror was; the clip's foot behind the card
+                // does not show through, as the cover's does not, 4.1)
+                if (clipK > 0.004f) {
+                    val gr = remember { android.graphics.RectF() }
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val b = stageBox.offset(o.l - pl.l, o.t - pl.t)
+                        gr.set(b.l * density, b.t * density, b.r * density, b.b * density)
+                        drawAmbient(clipShow, gr, clipK)
+                    }
+                }
             }
             // ⋮ at the player's top right (old placeMoreTop)
             // (feedback 6: where the lyric buttons come up to ⋮'s dots on its row, ⋮'s touch area starts where they end, so

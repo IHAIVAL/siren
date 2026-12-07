@@ -29,7 +29,17 @@ object Looks {
     fun endTime(durMs: Long, posMs: Long, clock: (Long) -> String, total: Boolean = showTotal): String =
         if (total) clock(durMs) else "-" + clock((durMs - posMs).coerceAtLeast(0))
 
+    /** Spotify Canvas: off, fetched on Wi-Fi only (default), or always (docs/CANVAS_PLAN.md 6). */
+    var canvas by mutableStateOf(com.oneuibook.siren.next.art.CanvasStore.DEFAULT)
+        private set
+
+    fun setCanvas(p: SharedPreferences, m: com.oneuibook.siren.next.art.CanvasStore.Mode) {
+        p.edit().putString(com.oneuibook.siren.next.art.CanvasStore.PREF, m.key).apply()
+        canvas = m
+    }
+
     fun load(p: SharedPreferences) {
+        canvas = com.oneuibook.siren.next.art.CanvasStore.Mode.of(p.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null))
         showTotal = p.getBoolean(SHOW_TOTAL, false)
         rainbow = p.getBoolean(RAINBOW, false)
         titlesBelow = p.getBoolean(TITLES_BELOW, true)
