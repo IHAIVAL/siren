@@ -82,7 +82,7 @@ jobs:
           PY
       - run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-next-$VER-b$CODE-$SHA.apk"
+          FILE="siren-$VER-b$CODE-$SHA.apk"
           SUMMARY=$(git log -1 --no-merges --format=%s HEAD | tr '\t' ' ')
           cp next/build/outputs/apk/fast/next-fast.apk /tmp/next.apk
           git config user.name "github-actions[bot]"
