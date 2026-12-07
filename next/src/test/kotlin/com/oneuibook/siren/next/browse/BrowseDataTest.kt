@@ -93,6 +93,29 @@ class BrowseDataTest {
     }
 
     /**
+     * Fable 0.0.13 b62 analysis, fix 2 (the recording: every pull turned rows 1–8 into grey cards until they loaded
+     * again): a page's first draw after a pull uses the answers it had, the fresh ones replace them; and a second pull
+     * while the first one's lists still load asks nothing again.
+     */
+    @Test fun aPullKeepsTheRowsItHadAndASecondPullWaitsForTheFirst() {
+        val f = Fixtures("cache8")
+        f.ok("/me/playlists?limit=50", Fixtures.page(Fixtures.playlist("p1", "A")))
+        f.spotify.get("/me/playlists?limit=50")
+        assertFalse("nothing pulled yet", f.model.refreshBusy())
+        f.model.pullRefresh()
+        assertEquals("dropped: asked again before it is used", null, f.spotify.saved("/me/playlists?limit=50"))
+        assertEquals("but drawn first from what was there", 1, f.spotify.fromSaved { f.spotify.page("/me/playlists?limit=50") }.length())
+        assertTrue("just pulled", f.model.refreshBusy())
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2))
+        assertFalse("nothing loading: a pull may go", f.model.refreshBusy())
+        f.spotify.pageLoads.incrementAndGet()
+        assertTrue("the rows still load: a pull springs back", f.model.refreshBusy())
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(BrowseModel.REFRESH_BUSY_MS))
+        assertFalse("a list that hangs does not hold pulls off for good", f.model.refreshBusy())
+        f.spotify.pageLoads.decrementAndGet()
+    }
+
+    /**
      * 0.0.12 feedback B/D/D+ (home's 좋아요 and 내 플레이리스트 rows grey cards only, a playlist list "불러오지 못했어요"):
      * a liked song or a playlist change dropped the kept answers from disk, so while Spotify asked to wait there was
      * nothing to show. Dropped answers are asked again first, but stay to fall back on; signing out erases them.

@@ -24,6 +24,8 @@ class SpotifyBrowse(
 
     private val mem = ConcurrentHashMap<String, Saved>()
     private val flying = ConcurrentHashMap<String, CompletableFuture<JSONObject>>()
+    /** When the answer on disk for a dropped path was saved: [saved] need not read the file again to find it dropped. */
+    private val staleAt = ConcurrentHashMap<String, Long>()
 
     companion object {
         private const val MIN = 60_000L
@@ -113,6 +115,9 @@ class SpotifyBrowse(
      */
     @Volatile var web: WebCatalog? = null
 
+    /** Page lists loading right now ([com.oneuibook.siren.next.browse.rememberLoaded]): a pull to refresh waits for them. */
+    val pageLoads = AtomicInteger()
+
     /** Answers the web player gave / could not give since the app started (self-test). */
     val webAnswers = AtomicInteger()
     val webFailed = AtomicInteger()
@@ -122,6 +127,7 @@ class SpotifyBrowse(
     /** The last answer kept for [path], however old (within [keepMs]); null if none. Never touches the network. */
     fun saved(path: String): JSONObject? {
         mem[path]?.let { return it.json }
+        staleAt[path]?.let { if (droppedSince(path, it)) return null }
         val f = file(path)
         if (!f.isFile) return null
         return runCatching {
@@ -130,7 +136,7 @@ class SpotifyBrowse(
             if (now() - at > keepMs(path)) { f.delete(); return null }
             // (0.0.12 feedback B/D: an answer dropped by a pull to refresh or a change is not drawn or used again, but it
             // stays on disk until a fresh one replaces it, the last thing to fall back on while Spotify asks to wait)
-            if (droppedSince(path, at)) return null
+            if (droppedSince(path, at)) { staleAt[path] = at; return null }
             val j = JSONObject(text.substringAfter('\n'))
             mem[path] = Saved(at, j)
             j
@@ -174,7 +180,9 @@ class SpotifyBrowse(
     }
 
     private fun getExact(path: String): JSONObject {
-        if (savedOnly.get() == true) return (if (cacheable(path)) saved(path) else null) ?: throw NotSaved(path)
+        // (a page's first draw: a dropped answer too, so a pull to refresh keeps the rows it had until the fresh ones
+        // come, rather than grey cards; Fable 0.0.13 b62 analysis, fix 2)
+        if (savedOnly.get() == true) return (if (cacheable(path)) lastKept(path) else null) ?: throw NotSaved(path)
         if (!cacheable(path)) return api.call("GET", path)
         val s = saved(path)
         if (s != null && now() - savedAt(path) < freshMs(path)) return s
@@ -230,6 +238,7 @@ class SpotifyBrowse(
     private fun keep(path: String, j: JSONObject) {
         val t = now()
         mem[path] = Saved(t, j)
+        staleAt.remove(path)
         runCatching { dir.mkdirs(); val tmp = File(dir, file(path).name + ".tmp"); tmp.writeText("$t\n$j"); tmp.renameTo(file(path)) }
     }
 

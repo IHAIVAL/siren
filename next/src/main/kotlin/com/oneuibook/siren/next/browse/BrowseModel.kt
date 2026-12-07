@@ -194,9 +194,23 @@ class BrowseModel(
      * answers stay (a reload would only fail, old HomePage.onPullRefresh). (API diet A5) Only my own lists go, as the old
      * invalidateUserCache: albums, artists and songs (kept a week or a day) are not asked again for a pull.
      */
-    fun pullRefresh() = io.execute {
-        if (spotify.browseWaitMs() <= 0L) spotify.forget("/me/", "/playlists/")
-        refresh++
+    fun pullRefresh() {
+        refreshedAt = android.os.SystemClock.elapsedRealtime()
+        io.execute {
+            if (spotify.browseWaitMs() <= 0L) spotify.forget("/me/", "/playlists/")
+            refresh++
+        }
+    }
+    @Volatile private var refreshedAt = Long.MIN_VALUE / 2
+
+    /**
+     * The last pull's lists are still loading (Fable 0.0.13 b62 analysis, fix 2: a second pull 0.7 s later asked
+     * everything twice): a pull now only springs back. For at most [REFRESH_BUSY_MS], so a list that hangs never
+     * blocks the next pull for good.
+     */
+    fun refreshBusy(): Boolean {
+        val since = android.os.SystemClock.elapsedRealtime() - refreshedAt
+        return since < 1_000L || (since < REFRESH_BUSY_MS && spotify.pageLoads.get() > 0)
     }
     private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
     fun stack(t: Tab = tab): List<Route> = stacks.getValue(t)
@@ -276,6 +290,8 @@ class BrowseModel(
     companion object {
         /** Title of the liked-songs page when opened from a tile (the page reads its own string). */
         const val LIKED_TITLE = ""
+        /** How long the last pull's loading can hold off the next pull. */
+        const val REFRESH_BUSY_MS = 20_000L
         fun profileOf(o: JSONObject) = Profile(o.optString("display_name").ifEmpty { o.optString("id") }, Items.image(o, 160),
             o.optString("product"), o.optString("id"))
     }
@@ -313,7 +329,10 @@ fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<
         // was shown stays meanwhile. 0.0.12 feedback B/D: for as long as the list is on screen, not four times and then
         // grey cards for good)
         while (true) {
-            val r = withContext(Dispatchers.IO) { runCatching { load() } }
+            val r = withContext(Dispatchers.IO) {
+                spotify.pageLoads.incrementAndGet()
+                try { runCatching { load() } } finally { spotify.pageLoads.decrementAndGet() }
+            }
             val e = r.exceptionOrNull()
             if (e == null) { v = Loaded.Ok(r.getOrThrow(), true); break }
             val f = failedOf(e, spotify)
