@@ -24,6 +24,7 @@ class MediaButtons : BroadcastReceiver() {
         val st = app.store.value
         val a = action(k.keyCode, st.playback.playing)
         log?.invoke(k.keyCode, a)
+        EventLogs.mediaKeys.add("key " + KeyEvent.keyCodeToString(k.keyCode) + " → " + (if (st.track == null) "no song, ignored" else a?.name ?: "nothing (already so)"))
         if (a == null || st.track == null) return
         when (a) {
             Action.TOGGLE -> app.play.toggle()

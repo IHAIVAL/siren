@@ -873,4 +873,19 @@ class SpotifyPlaybackTest {
         pb.onSdkState(SdkState(false, 1000, 200000, false, 0, "", "T1", "spotify:track:T1", "S", "Al", "", listOf("A"), emptyList(), emptyList()))
         assertTrue(sent.toString(), sent.none { it.startsWith("PUT /me/player/repeat") })
     }
+
+    /** Item 24 E1: the Connect log keeps transfers, their answers, changed `/me/player` answers and notes, without names. */
+    @Test fun item24ConnectEventsAreLoggedWithoutNames() {
+        val log = com.oneuibook.siren.next.playback.EventLogs.connect
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TVTV1234", "Living room TV")) }
+        pb.refresh(force = true)
+        clock += 5000; pb.refresh(force = true)
+        pb.transfer(Device("PC12345", "Desk PC", "Computer"))
+        val lines = log.lines()
+        assertTrue(lines.toString(), lines.any { it.endsWith("answer Tablet/TVTV playing=true") })
+        assertEquals("an unchanged answer is logged once", 1, lines.count { it.endsWith("answer Tablet/TVTV playing=true") })
+        assertTrue(lines.toString(), lines.any { it.endsWith("transfer to Computer/PC12 play=true") })
+        assertTrue(lines.toString(), lines.any { it.endsWith("transfer answer ok") })
+        assertTrue("no names: $lines", lines.none { it.contains("Living") || it.contains("Desk") })
+    }
 }

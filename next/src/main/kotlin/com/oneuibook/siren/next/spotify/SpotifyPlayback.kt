@@ -254,10 +254,11 @@ class SpotifyPlayback(
                 snap?.device?.id == moving.id -> transferTo = null
                 // (Spotify still names the device left: not moved yet)
                 requestedAt < transferUntil -> return
-                else -> { transferTo = null; lateTransfer = moving; onProblem(Problem(TRANSFER_FAILED, moving.name)) }
+                else -> { transferTo = null; lateTransfer = moving; say(Problem(TRANSFER_FAILED, moving.name)) }
             }
         }
         com.oneuibook.siren.next.ci.Ci.note("api answer playing=${snap?.playing} device=${snap?.device?.id}")
+        logAnswer(snap)
         if (snap == null) {
             reportedDevice = null
             store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
@@ -275,6 +276,20 @@ class SpotifyPlayback(
         val heard = clock()
         val trip = heard - requestedAt
         merge(snap, smooth = true, at = if (trip in 0L..TRIP_MAX_MS) requestedAt + trip / 2 else heard)
+    }
+
+    /** Item 24 E1: the last answer logged (device and play state); an answer that changed neither is not logged again. */
+    @Volatile private var lastLogged = ""
+    private fun logAnswer(snap: SpotifySnapshot?) {
+        val d = snap?.device
+        val line = "answer " + (if (d == null) "no session" else (if (d.id == device.deviceId) "this phone" else com.oneuibook.siren.next.playback.EventLogs.device(d.type, d.id)) + " playing=" + snap.playing)
+        if (line != lastLogged) { lastLogged = line; com.oneuibook.siren.next.playback.EventLogs.connect.add(line) }
+    }
+
+    /** The user is told [p] (item 24 E1: logged too). */
+    private fun say(p: Problem) {
+        com.oneuibook.siren.next.playback.EventLogs.connect.add("note " + p.code + (if (p.reason.isNotEmpty() || (p.code > 0 && p.detail.isNotEmpty())) " " + p.reason.ifEmpty { p.detail } else ""))
+        onProblem(p)
     }
 
     /** When the in-app device last sent any state (N1). */
@@ -626,6 +641,7 @@ class SpotifyPlayback(
             val there = target
             if (there == null) { startHere(seq, body, fallback, single); return@io }
             com.oneuibook.siren.next.ci.Ci.note("play there ${there.id}")
+            com.oneuibook.siren.next.playback.EventLogs.connect.add("new play to " + com.oneuibook.siren.next.playback.EventLogs.device(there.type, there.id) + (if (fresh) "" else " (checked first)"))
             commandPlay(seq, there.id, body, fallback, single, fastRetry = false, allowSingle = true, remote = there)
         }
     }
@@ -643,7 +659,7 @@ class SpotifyPlayback(
             seen.set(there)
             if (!there && !last) return@io
             applyApi(o, asked)
-            if (!there && seq == playSeq) onProblem(Problem(REMOTE_GONE, remote.name))
+            if (!there && seq == playSeq) say(Problem(REMOTE_GONE, remote.name))
         }
         later(REMOTE_CHECK_MS) { check(last = false) }
         later(REMOTE_LAST_CHECK_MS) { check(last = true) }
@@ -735,7 +751,7 @@ class SpotifyPlayback(
 
     /** The request failed: say so, and show again what Spotify really plays (the optimistic state was wrong). */
     private fun failedPlay(p: Problem) {
-        onProblem(p)
+        say(p)
         refresh(force = true)
     }
 
@@ -757,7 +773,7 @@ class SpotifyPlayback(
             return@io
         }
         if (device.failed || !device.running) { lastRecovery = "none"; done(Problem(0)); return@io }
-        onProblem(Problem(STARTING))
+        say(Problem(STARTING))
         if (restart || device.deviceId != null) device.restart()
         whenReady {
             val id = device.deviceId?.takeIf { device.ready }
@@ -842,8 +858,10 @@ class SpotifyPlayback(
         transferTo = d
         transferUntil = clock() + TRANSFER_CONFIRM_MS
         optimistic { it.copy(output = SpotifyMapping.output(d, device.deviceId)) }
+        com.oneuibook.siren.next.playback.EventLogs.connect.add("transfer to " + (if (d.id == device.deviceId) "this phone" else com.oneuibook.siren.next.playback.EventLogs.device(d.type, d.id)) + " play=" + playing)
         io {
             val p = send("PUT", "/me/player", JSONObject().put("device_ids", JSONArray().put(d.id)).put("play", playing).toString())
+            com.oneuibook.siren.next.playback.EventLogs.connect.add("transfer answer " + (p?.let { it.code.toString() + " " + it.detail } ?: "ok"))
             if (p != null && transferTo === d) {
                 transferTo = null
                 failedPlay(Problem(TRANSFER_FAILED, d.name, p.message, reason = p.detail))
