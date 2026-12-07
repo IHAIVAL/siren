@@ -256,6 +256,9 @@ class SirenApp : Application() {
         // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
         browse = com.oneuibook.siren.next.browse.BrowseModel(
             com.oneuibook.siren.next.spotify.SpotifyBrowse(api, java.io.File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
+            // (2.0.0 item 9, F3: one liked list for the ✓ and Pregen, read on its own thread, paced)
+            likedFile = java.io.File(com.oneuibook.siren.next.pregen.Pregen.dir(this), com.oneuibook.siren.next.pregen.Pregen.LIST_FILE),
+            likedIo = Executors.newSingleThreadExecutor { Thread(it, "siren-liked").apply { isDaemon = true } },
         )
         browse.local = library
         // (ARTIST_PAGE_PLAN K5: "my" artists' page answers kept in the data folder too)

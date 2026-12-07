@@ -53,6 +53,8 @@ object FrameStats {
     private var since = SystemClock.elapsedRealtime()
     private var frames = 0
     private var janky = 0
+    /** Janky frames while the liked songs were being made ahead (2.0.0 item 9, F6: told apart at once). */
+    private var jankyPregen = 0
     private var dropped = 0
     private var deadlineSum = 0L
     private val buckets = longArrayOf(8, 12, 17, 25, 33, 50, 100, Long.MAX_VALUE)
@@ -188,6 +190,7 @@ object FrameStats {
             fine[(total / 500_000L).toInt().coerceIn(0, fine.size - 1)]++
             if (!isJank) return
             janky++
+            if (com.oneuibook.siren.next.pregen.Pregen.running) jankyPregen++
             for (k in p.indices) phase[k] += p[k]
             // sections of this frame, newest first, until before the frame's start
             val inFrame = LinkedHashMap<String, Long>()
@@ -225,6 +228,7 @@ object FrameStats {
                 for (k in 0 until 9) if (p[k] >= 500_000L) sb.append(' ').append(phaseNames[k]).append('=').append(ms(p[k]))
                 for ((name, d) in inFrame) sb.append(" [").append(name).append(' ').append(ms(d)).append(']')
                 sb.append(msgs)
+                if (com.oneuibook.siren.next.pregen.Pregen.running) sb.append(" | pregen running")
                 worst.add(Worst(total, sb.toString()))
                 worst.sortByDescending { it.total }
                 while (worst.size > 15) worst.removeAt(worst.size - 1)
@@ -299,7 +303,8 @@ object FrameStats {
             .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n")
         if (frames > 0) sb.append("frames=").append(frames).append(" janky=").append(janky)
             .append(String.format(Locale.US, " (%.1f%%)", 100f * janky / frames)).append(" listenerDropped=").append(dropped)
-            .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms\n")
+            .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms")
+            .append(" pregenNow=").append(com.oneuibook.siren.next.pregen.Pregen.running).append(" jankyWhilePregen=").append(jankyPregen).append('\n')
         sb.append("total ms histogram:")
         var lo = 0L
         for (b in buckets.indices) {
@@ -328,7 +333,7 @@ object FrameStats {
         for (w in worst) sb.append("  ").append(w.text).append('\n')
         if (reset) {
             since = SystemClock.elapsedRealtime()
-            frames = 0; janky = 0; dropped = 0; deadlineSum = 0
+            frames = 0; janky = 0; jankyPregen = 0; dropped = 0; deadlineSum = 0
             hist.fill(0); fine.fill(0); phase.fill(0)
             sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear()
         }

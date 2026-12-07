@@ -190,6 +190,14 @@ class PregenTest {
         assertEquals(Pregen.GAP_LYRICS or Pregen.GAP_SYNC, st.getValue("spotify:n").gap)
         assertEquals(listOf("spotify:n", "spotify:p"), Pregen.gaps(d).map { it.id }.sorted())
         assertEquals(63, Pregen.ready)
+        // (2.0.0 b68 item 31: Settings' list of what was made ahead, per song)
+        val made = Pregen.made(d).associateBy { it.id }
+        assertEquals(63, made.size)
+        assertEquals(true, made.getValue("spotify:a").lyrics)
+        assertEquals(false, made.getValue("spotify:n").lyrics)
+        assertTrue(made.getValue("spotify:a").mirror)
+        assertEquals("https://i.scdn.co/image/a", made.getValue("spotify:a").art)
+        assertEquals("Song a", made.getValue("spotify:a").name)
 
         // again: nothing looked up twice; a song no longer liked goes with its mirror
         env.looked.clear()
@@ -226,6 +234,64 @@ class PregenTest {
         }
         assertEquals(1, most(screen = true))
         assertTrue("off screen, more than one worker", most(screen = false) > 1)
+    }
+
+    /**
+     * 2.0.0 item 9, F1 ("어마무시하게 버벅이잖아"): a run in the background stops once Siren is on screen or plays, after the
+     * songs it is on, and says why; one asked for in Settings goes on. The job waits for the device to be idle.
+     */
+    @Test fun aBackgroundRunStopsWhenSirenIsInUse() {
+        var busy = false
+        val env = object : Fake(tmp(), (1..40).map { "x$it" }) {
+            override fun busy() = busy
+            override fun lyrics(t: Track): LyricsFor? {
+                if (t.id.local == "x3") busy = true
+                return super.lyrics(t)
+            }
+        }
+        assertFalse(Pregen.run(env, byHand = false))
+        assertEquals(Pregen.STOP_BUSY, Pregen.stopped)
+        assertTrue("stopped after the songs it was on: ${env.looked.size}", env.looked.size <= 3 + Pregen.WORKERS)
+        env.looked.clear()
+        assertTrue("asked for in Settings: on to the end", Pregen.run(env, byHand = true))
+        assertEquals(40, Pregen.ready)
+        val job = Pregen.builder(org.robolectric.RuntimeEnvironment.getApplication(), Pregen.JOB_SOON, true).build()
+        assertTrue(job.isRequireDeviceIdle)
+        assertTrue(job.isRequireCharging)
+    }
+
+    /**
+     * 2.0.0 item 9, F2: a run in the background takes at most RUN_SONGS songs that need something, newest first, the rest
+     * in the next runs; "지금 실행" takes all; at most CANVAS_PER_RUN Canvas clips are asked in a run.
+     */
+    @Test fun aBackgroundRunStartsSmall() {
+        val d = tmp()
+        val canvasAsked = java.util.Collections.synchronizedList(ArrayList<String>())
+        val have = java.util.Collections.synchronizedSet(HashSet<String>())
+        val env = object : Fake(d, (1..250).map { "x$it" }) {
+            override fun canvasOn() = true
+            override fun canvasKnown(id: String) = id in have
+            override fun canvas(id: String): Boolean { canvasAsked += id; have += id; return true }
+            override fun canvasFull() = false
+        }
+        assertFalse(Pregen.run(env, byHand = false))
+        assertEquals(Pregen.STOP_MORE, Pregen.stopped)
+        assertEquals(Pregen.RUN_SONGS, env.looked.size)
+        assertEquals("the newest first", (1..Pregen.RUN_SONGS).map { "x$it" }.toSet(), env.looked.toSet())
+        assertEquals(Pregen.CANVAS_PER_RUN, canvasAsked.size)
+        // (F6: the self test's line says what the run took and why it stopped)
+        val line = Pregen.lastRunLine!!
+        assertTrue(line, line.startsWith("background: ") && line.contains("${Pregen.RUN_SONGS} needing work") &&
+            line.contains("${Pregen.CANVAS_PER_RUN} clips asked") && line.endsWith("stopped: " + Pregen.STOP_MORE))
+        env.looked.clear()
+        assertTrue(Pregen.run(env, byHand = false))
+        assertEquals("the rest in the next run", (Pregen.RUN_SONGS + 1..250).map { "x$it" }.toSet(), env.looked.toSet())
+        assertEquals(2 * Pregen.CANVAS_PER_RUN, canvasAsked.size)
+        // asked for in Settings: no song cap (a new list of 300)
+        env.looked.clear()
+        env.liked = (1..300).map { "y$it" }
+        Pregen.run(env, byHand = true)
+        assertEquals(300, env.looked.size)
     }
 
     @Test fun aRunStopsWithoutSignInOrNetwork() {

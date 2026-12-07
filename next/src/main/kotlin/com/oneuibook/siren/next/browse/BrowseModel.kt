@@ -91,6 +91,9 @@ class BrowseModel(
     val auth: com.oneuibook.siren.next.spotify.SpotifyAuth? = null,
     /** The network the scrobbler uses (tests answer from fixtures). */
     scrobbleHttp: com.oneuibook.siren.next.spotify.Http = com.oneuibook.siren.next.spotify.UrlHttp,
+    /** Where the liked list is kept, and the thread it is read on (2.0.0 item 9, F3; null: in memory, on [io]). */
+    likedFile: java.io.File? = null,
+    likedIo: Executor? = null,
 ) {
     /** Last.fm / ListenBrainz (Settings > Playback > Scrobble); the player calls [com.oneuibook.siren.next.scrobble.Scrobbler.onState]. */
     val scrobbler = com.oneuibook.siren.next.scrobble.Scrobbler(prefs, scrobbleHttp, io)
@@ -111,7 +114,7 @@ class BrowseModel(
         refresh++
     }
 
-    val liked = LikedSongs(spotify, io, prefs)
+    val liked = LikedSongs(spotify, io, prefs, likedFile, likedIo ?: io)
 
     /**
      * The ✓ in song lists: Spotify's likes and the app's own (＋, any source; PORT_PLAN 3.1). Spotify songs by their bare

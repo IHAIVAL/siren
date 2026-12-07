@@ -345,25 +345,51 @@ class BrowseDataTest {
         val f = Fixtures("like4")
         val all = (1..120).map { "s$it" }
         for (o in listOf(0, 50, 100)) f.ok(if (o == 0) LikedSongs.FIRST else "/me/tracks?limit=50&offset=$o", likedPage(all, o))
-        LikedSongs(f.spotify, f.now, f.prefs) { f.clock }.check(listOf("s1"))
+        // (2.0.0 item 9, F3: the list kept in a file across restarts, as the app's; the pages paced, the waits recorded)
+        val file = java.io.File(f.dir, "liked_list.json")
+        val slept = ArrayList<Long>()
+        LikedSongs(f.spotify, f.now, f.prefs, file, sleep = { slept += it }) { f.clock }.check(listOf("s1"))
         assertEquals("three pages", 3, f.sent.count { it.startsWith("GET /me/tracks") })
-        val again = LikedSongs(f.spotify, f.now, f.prefs) { f.clock + 3_600_000L }
+        assertEquals("no web player: the developer API's pages 30 s apart", 2, slept.count { it == com.oneuibook.siren.next.spotify.LikedList.DEV_GAP_MS })
+        val again = LikedSongs(f.spotify, f.now, f.prefs, file, sleep = { slept += it }) { f.clock + 3_600_000L }
         assertEquals("kept across a restart", all.toSet(), again.ids.value)
         again.check(listOf("s200"))
         assertEquals("within the day: nothing asked", 3, f.sent.count { it.startsWith("GET /me/tracks") })
         f.clock += LikedSongs.LIST_MS + 1
-        val nextDay = LikedSongs(f.spotify, f.now, f.prefs) { f.clock }
+        val nextDay = LikedSongs(f.spotify, f.now, f.prefs, file, sleep = { slept += it }) { f.clock }
         nextDay.check(listOf("s1"))
         assertEquals("the same count and newest song: the first page only", 4, f.sent.count { it.startsWith("GET /me/tracks") })
         f.clock += LikedSongs.LIST_MS + 1
         val fewer = all - "s70"
         for (o in listOf(0, 50, 100)) f.ok(if (o == 0) LikedSongs.FIRST else "/me/tracks?limit=50&offset=$o", likedPage(fewer, o))
-        val changed = LikedSongs(f.spotify, f.now, f.prefs) { f.clock }
+        val changed = LikedSongs(f.spotify, f.now, f.prefs, file, sleep = { slept += it }) { f.clock }
         changed.check(listOf("s1"))
         assertEquals(7, f.sent.count { it.startsWith("GET /me/tracks") })
         assertFalse("unliked elsewhere: gone", changed.isLiked("s70"))
         assertTrue(changed.isLiked("s120"))
         assertEquals(0, f.sent.count { it.contains("/contains") })
+    }
+
+    /**
+     * 2.0.0 item 9, F4 (first connect used up the API): just connected, the first page's ✓ come at once and the rest of
+     * the list is asked a minute later; the next day's check does not wait.
+     */
+    @Test fun justConnectedTheFirstPageAtOnceTheRestAMinuteLater() {
+        val f = Fixtures("like5")
+        val all = (1..120).map { "s$it" }
+        for (o in listOf(0, 50, 100)) f.ok(if (o == 0) LikedSongs.FIRST else "/me/tracks?limit=50&offset=$o", likedPage(all, o))
+        var liked: LikedSongs? = null
+        val atRest = ArrayList<Pair<Int, Int>>()
+        liked = LikedSongs(f.spotify, f.now, f.prefs, java.io.File(f.dir, "liked_list.json"), sleep = { ms ->
+            if (ms == LikedSongs.FIRST_REST_MS) atRest += f.sent.count { it.startsWith("GET /me/tracks") } to liked!!.ids.value.size
+        }) { f.clock }
+        liked.check(listOf("s1"))
+        assertEquals("one wait of a minute, after the first page only, its ✓ already there", listOf(1 to 50), atRest)
+        assertEquals(all.toSet(), liked.ids.value)
+        f.clock += LikedSongs.LIST_MS + 1
+        f.clock += 7 * 24 * 3600_000L
+        liked.check(listOf("s1"))
+        assertEquals("no minute's wait after the first time", 1, atRest.size)
     }
 
     /** API_MIN_PLAN C6: explore's filtered shelf searches are kept 7 days ("new" a day), a typed search 6 h. */
