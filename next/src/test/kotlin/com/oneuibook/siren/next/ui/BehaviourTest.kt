@@ -779,7 +779,9 @@ abstract class BehaviourRig {
                 // L5 (diff items 26-28): one column, the old small plateau's height (the card's foot from 24dp over its bar's
                 // line: phone 144, beside the pages 117), the buttons' foot 10dp over it, their right end the lines' inset + 1
                 // in from the pane (old drawSing0; 33dp in the unfolded split, where the lines sit as in the full screen)
-                if (lo.let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) }) {
+                // (b68 item 21: a wide tablet pane beside the pages shows the cover beside the lyrics, its card the one-column
+                // pane's; only the one-column page has the cover in its header)
+                if (lo.let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) && it.cover.w <= Layout.THUMB + 0.5f }) {
                     val aa2 = textAt("Aa")
                     // (b67, user "축소 플래토 안하기로 했잖아": the whole card's height, as on the player)
                     val want = lo.form.h
@@ -955,7 +957,7 @@ abstract class BehaviourRig {
             // with them gone. Two columns: nothing hides.
             app.store.update { it.copy(playback = it.playback.copy(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
             at(1f, 0f, 1f)
-            val one = lay().let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) }
+            val one = lay().let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) && it.cover.w <= Layout.THUMB + 0.5f }
             val shownAa = textAt("Aa") != null
             val pl0 = lay().plateau
             settle(3300)
@@ -1297,18 +1299,50 @@ abstract class BehaviourRig {
             tabletPanes()
             at(1f)
             val s0 = share()
-            val h0 = lay().handle!!
-            drag(h0.cx, h0.cy, h0.cx + 160f, h0.cy)
-            val saved = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
-            check("S7", "태블릿: 핸들로 비율 조절, 기억됨", share() < s0 - 0.05f && motion.open.value >= 0.99f && kotlin.math.abs(saved - share()) < 1e-3f,
-                "share $s0 → ${share()} saved $saved")
+            val snaps = SplitShare.snaps(kind(), w)
+            if (snaps.size == 2) {
+                // (2.0.0 b68 item 27, user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개": let go, the handle glides to the
+                // nearer third line; was free, any ratio kept)
+                val h0 = lay().handle!!
+                drag(h0.cx, h0.cy, h0.cx - w * 0.22f, h0.cy, steps = 24)
+                settle(700)
+                val saved = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
+                check("S7", "태블릿: 핸들을 놓으면 삼분할선(플레이어 2/3)에 붙고 기억됨", kotlin.math.abs(share() - snaps[1]) < 1e-3f &&
+                    motion.open.value >= 0.99f && kotlin.math.abs(saved - share()) < 1e-3f, "share $s0 → ${share()} saved $saved")
+                val h2 = lay().handle!!
+                drag(h2.cx, h2.cy, h2.cx + w * 0.12f, h2.cy, steps = 24)
+                settle(700)
+                check("S7", "태블릿: 조금만 끌고 놓으면 가까운 삼분할선으로 돌아감", kotlin.math.abs(share() - snaps[1]) < 1e-3f, "share ${share()}")
+                val h3 = lay().handle!!
+                drag(h3.cx, h3.cy, h3.cx + w * 0.22f, h3.cy, steps = 24)
+                settle(700)
+                check("S7", "태블릿: 반대로 끌면 플레이어 1/3에 붙음", kotlin.math.abs(share() - snaps[0]) < 1e-3f, "share ${share()}")
+                // (item 27, user "탭 플레이어가 1/3인데 가사 누르면 자동으로 2/3 연장되면서 가사 나오게"; item 21: there the
+                // lyrics open beside the cover, its 4 : 6)
+                motion.toggleLyrics()
+                settle(1200)
+                val wl = lay()
+                check("S7b", "태블릿 1/3에서 가사 열면 플레이어가 2/3로 넓어지고 커버 | 가사 4:6",
+                    kotlin.math.abs(share() - snaps[1]) < 1e-3f && wl.lyrics.l >= wl.pane.l + wl.pane.w * 0.4f - 0.5f && wl.cover.r <= wl.pane.l + wl.pane.w * 0.4f + 0.5f &&
+                        wl.plateau.r <= wl.pane.l + wl.pane.w * 0.4f + 0.5f, "share ${share()} pane=${wl.pane} cover=${wl.cover} lyrics=${wl.lyrics} plateau=${wl.plateau}")
+                motion.toggleLyrics()
+                settle(1500)
+                check("S7b", "가사 닫으면 플레이어 1/3로 돌아감", kotlin.math.abs(share() - snaps[0]) < 1e-3f, "share ${share()}")
+            } else {
+                val h0 = lay().handle!!
+                drag(h0.cx, h0.cy, h0.cx + 160f, h0.cy)
+                val saved = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
+                check("S7", "태블릿: 핸들로 비율 조절, 기억됨", share() < s0 - 0.05f && motion.open.value >= 0.99f && kotlin.math.abs(saved - share()) < 1e-3f,
+                    "share $s0 → ${share()} saved $saved")
+            }
         }
         val h1 = lay().handle!!
         drag(h1.cx, h1.cy, w - 8f, h1.cy, steps = 16)
         // S6 (b32, user "핸들잡고 플레이어 하단바까지 치워지는데 이거 반반 보려는거에 불편함 / 핸들은 딱 반까지만"; was
         // "핸들을 오른쪽 끝까지 끌면 플레이어 닫힘", b19 item 6, changed on the user's word): the handle dragged to the right
         // end leaves the split standing at its smallest share, the 폴드 울트라 at 5:5
-        val least = SplitShare.resolve(kind(), w, 0f)
+        // (b68 item 27: on a tablet with third lines, the smaller one)
+        val least = SplitShare.snaps(kind(), w).firstOrNull() ?: SplitShare.resolve(kind(), w, 0f)
         check("S6", "핸들을 오른쪽 끝까지 끌어도 플레이어는 안 닫히고 스플릿(가장 작은 비율)에서 멈춤",
             motion.open.value >= 0.99f && motion.expand.value <= 0.01f && kotlin.math.abs(share() - least) < 1e-3f && lay().handle != null,
             "open=${motion.open.value} expand=${motion.expand.value} share=${share()} least=$least")
@@ -2157,6 +2191,8 @@ class BehaviourTest : BehaviourRig() {
         boot(411f, 891f)
         // (BEH_SPLIT: the 폴드 울트라's inner screen on its side only, a split, for a quick look at the split's checks)
         if (System.getenv("BEH_SPLIT") != null) { device("fold_ultra", 823f, 707f); windows(823f to 707f); done(); return }
+        // (BEH_TABLET: the tablet only, its split's handle and panes)
+        if (System.getenv("BEH_TABLET") != null) { device("tablet", 1400f, 876f); windows(876f to 1400f, 1400f to 876f); done(); return }
         device("phone", 891f, 411f)
         windows(411f to 891f, 891f to 411f)
         resize(411f, 891f)

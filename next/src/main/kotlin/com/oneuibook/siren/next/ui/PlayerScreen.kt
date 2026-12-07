@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.ui
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -136,7 +138,45 @@ fun PlayerScreen(
             } else if (e <= 0f && !shareBack.held) shareBack.on = false
         }
     }
-    val lay = Layout.compute(win, motion.progress, share, spot = Dock.spot(win, barFolded()))
+    // (b68 items 27 / 21: the tablet's handle settles on a third line when let go, gliding there; the pane's two columns
+    // follow where it settles, never where a finger has it on the way)
+    val shareScope = androidx.compose.runtime.rememberCoroutineScope()
+    var shareTarget by remember(shareKey) { mutableStateOf(share) }
+    var dragging by remember { mutableStateOf(false) }
+    val shareGlide = remember(shareKey) { object { var job: kotlinx.coroutines.Job? = null; var autoWide = false } }
+    fun glideShare(to: Float, keep: Boolean = true) {
+        shareGlide.job?.cancel()
+        shareTarget = to
+        val from = SplitShare.resolve(kind, win.w, picked)
+        shareGlide.job = shareScope.launch {
+            val a = androidx.compose.animation.core.Animatable(from)
+            a.animateTo(to, androidx.compose.animation.core.tween(SHARE_GLIDE_MS, easing = PlayerMotion.EASE)) { picked = value }
+            picked = to
+            if (keep) prefs.edit().putFloat(shareKey, to).apply()
+        }
+    }
+    // (item 27, user "탭 플레이어가 1/3인데 가사 누르면 자동으로 2/3 연장되면서 가사 나오게": the lyrics opened beside the
+    // pages with the player at 1/3 widen it to 2/3; closed again, once they are gone, it goes back to 1/3 if nothing
+    // else moved it. My default: back, as it was only widened for them)
+    val snapsNow = SplitShare.snaps(kind, win.w)
+    androidx.compose.runtime.LaunchedEffect(shareKey, snapsNow.size) {
+        if (snapsNow.size < 2) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { motion.lyrics.targetValue > 0.5f && motion.expand.targetValue < 0.5f && motion.open.targetValue > 0.5f }
+            .collect { want ->
+                val now = SplitShare.resolve(kind, win.w, picked)
+                if (want && !dragging && kotlin.math.abs(now - snapsNow[0]) < 0.02f) {
+                    shareGlide.autoWide = true
+                    glideShare(snapsNow[1])
+                } else if (!want && shareGlide.autoWide) {
+                    shareGlide.autoWide = false
+                    androidx.compose.runtime.snapshotFlow { motion.lyrics.value <= 0.001f }.first { it }
+                    if (!dragging && motion.lyrics.targetValue <= 0.5f) glideShare(snapsNow[0])
+                }
+            }
+    }
+    val settledShare = if (dragging || shareGlide.job?.isActive == true) shareTarget else share
+    val paneTwo = if (kind == WindowKind.TABLET_SPLIT) SplitShare.paneTwoColumns(kind, (win.w - SplitShare.BAND) * settledShare) else null
+    val lay = Layout.compute(win, motion.progress, share, spot = Dock.spot(win, barFolded()), paneTwo = paneTwo)
     // (자가 진단: the player as it is drawn now, read when a run asks)
     val layShown by androidx.compose.runtime.rememberUpdatedState(lay)
     val winShown by androidx.compose.runtime.rememberUpdatedState(win)
@@ -816,8 +856,16 @@ fun PlayerScreen(
         lay.handle?.takeIf { lay.bandAlpha > 0.004f }?.let { h ->
             Handle(Modifier.place(h).ciMark("handle").graphicsLayer { alpha = lay.bandAlpha }, win, motion, { SplitShare.resolve(kind, win.w, picked) },
                 touch = lay.handleTouch,
-                onGrab = { shareBack.held = true; if (motion.expand.value <= 0f) { shareBack.on = true; shareBack.value = picked } },
-                onDrop = { shareBack.held = false; if (motion.expand.value <= 0f) shareBack.on = false },
+                onGrab = { shareBack.held = true; dragging = true; shareGlide.job?.cancel(); shareGlide.autoWide = false
+                    if (motion.expand.value <= 0f) { shareBack.on = true; shareBack.value = picked } },
+                onDrop = { shareBack.held = false; dragging = false; if (motion.expand.value <= 0f) shareBack.on = false },
+                onRelease = { vx ->
+                    // (b68 item 27: let go beside the pages, it glides to a third line)
+                    val now = SplitShare.resolve(kind, win.w, picked)
+                    val to = if (motion.expand.value <= 0f && motion.expand.targetValue <= 0f) SplitShare.snap(kind, win.w, now, vx) else null
+                    if (to != null) glideShare(to) else shareTarget = now
+                    shareGlide.autoWide = false
+                },
             ) { v -> picked = v; prefs.edit().putFloat(shareKey, v).apply() }
         }
     }
@@ -1073,9 +1121,11 @@ private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
  * tablet the band first moves the split (remembered), and covers the pages past the largest share (§3.5).
  */
 @Composable
-private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: () -> Float, touch: Boolean = true, onGrab: () -> Unit, onDrop: () -> Unit, onShare: (Float) -> Unit) {
+private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: () -> Float, touch: Boolean = true, onGrab: () -> Unit, onDrop: () -> Unit,
+                   onRelease: (Float) -> Unit = {}, onShare: (Float) -> Unit) {
     val grab by androidx.compose.runtime.rememberUpdatedState(onGrab)
     val drop by androidx.compose.runtime.rememberUpdatedState(onDrop)
+    val release by androidx.compose.runtime.rememberUpdatedState(onRelease)
     val v = remember { VelocityTracker() }
     // the grip swells under a finger and settles back (old SplitHandle.press, "클로드 안드앱 핸들 움직임")
     var held by remember { mutableStateOf(false) }
@@ -1102,6 +1152,7 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
                     drop()
                     val vx = v.calculateVelocity().x / density
                     if (motion.expand.value > 0f) motion.release(motion.expand, -vx / win.w)
+                    release(vx)
                     v.resetTracking()
                 },
             ) { ch, dx ->
@@ -1141,6 +1192,9 @@ internal const val TAG_PREVIEW = "lyrics_preview"
 internal const val TAG_PAGE = "lyrics_page"
 internal const val TAG_PANE2 = "pane2"
 internal const val TAG_QUEUE_LYRICS = "queue_lyrics"
+
+/** The tablet's handle gliding to a third line (b68 item 27). */
+private const val SHARE_GLIDE_MS = 320
 
 /** Old close by dragging down: past this share of the way, or flung down faster than this (dp/s; old 1400 px/s at ~2.6). */
 private const val CLOSE_SHARE = 0.16f

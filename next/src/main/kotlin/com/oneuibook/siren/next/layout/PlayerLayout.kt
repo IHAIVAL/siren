@@ -293,6 +293,11 @@ object Layout {
         share: Float = SplitShare.default(WindowKind.of(win), win.w),
         m: PlateauMetrics = PlateauMetrics(),
         spot: BarSpot? = null,
+        /**
+         * The tablet's pane beside the pages in two columns (b68 item 21); null: by its width now. The player screen holds
+         * it while the handle is dragged and sets it by where the handle settles, so nothing jumps on the way.
+         */
+        paneTwo: Boolean? = null,
     ): PlayerLayout {
         val from = spot ?: com.oneuibook.siren.next.ui.Dock.spot(win)
         val kind = WindowKind.of(win)
@@ -308,7 +313,7 @@ object Layout {
         val pagesSplit = Box(0f, 0f, bandBox.l, win.h)
         // beside the pages ↔ the whole window: both ends laid out, everything moves between them (§3.5: nothing teleports,
         // the plateau moves as one block, the pages stay still under the player)
-        val a = content(kind, split, win, p, m, inSplit = true)
+        val a = content(kind, split, win, p, m, inSplit = true, paneTwo = paneTwo ?: SplitShare.paneTwoColumns(kind, paneW))
         val b = content(kind, full, win, p, m, inSplit = false)
         val e = p.expand
         // (b67, user "가사에서 전체로 갈때 꺼내지는 아래쪽 미러가 약하네": from the split's lyrics page, which has no mirror and
@@ -463,9 +468,10 @@ object Layout {
 
     /** The player's content in [pane] for the window's arrangement (split pane, full window): the old app's resting layout. */
     private fun content(
-        kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, inSplit: Boolean,
+        kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, inSplit: Boolean, paneTwo: Boolean = false,
     ): PlayerLayout {
         val r = rest(kind, pane, win, inSplit)
+        if (inSplit && paneTwo && kind == WindowKind.TABLET_SPLIT) return twoColumn(kind, pane, win, p, m, r, paneSplit = true)
         return when (r.form) {
             Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE, Classic.Form.V4 -> twoColumn(kind, pane, win, p, m, r)
             else -> oneColumn(kind, pane, win, p, m, r, inSplit)
@@ -566,7 +572,8 @@ object Layout {
      *  - phone on its side ([Classic.Form.PHONE_SIDE]): the cover stays, the card folds to one row at the cover's foot
      *    beside the strip, which stays; the lyrics fill the right above them.
      */
-    private fun twoColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest): PlayerLayout {
+    private fun twoColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest,
+                          paneSplit: Boolean = false): PlayerLayout {
         val top = pane.t + win.insets.top
         // (old panelRect.top with the buttons on ⋮'s row: 23dp over ⋮'s middle (the buttons' 8dp + half their 30), at most
         // 30dp under the status bar; the lines show from 40dp under it (old chipBand: 8 + 30 + 2), just under the buttons;
@@ -588,11 +595,13 @@ object Layout {
         // (the tablet's cover column's right edge: the mirror fills it beside a cover made smaller, b68 Z3)
         var tabletCol = Float.NaN
         var tabletVis = 0f
-        if (r.form == Classic.Form.V4) {
+        if (r.form == Classic.Form.V4 || paneSplit) {
             // (b30, user "5:5도 안맞잖아" / "이 상황에서는 걍 커버랑 같은 화면을 렌더하면 되는건데": the left half is the cover
             // screen's player, the same one-column composition the split's pane shows, laid out for that half; the lyrics
             // or the queue take the right half; the mirror stays in the left half)
-            val half = pane.w / 2f
+            // (b68 Y1–Y2: a tablet's wide pane beside the pages the same way, at its full window's 4 : 6; at rest its own
+            // one-column player, which is where this starts from)
+            val half = pane.w * if (paneSplit) TABLET_ONE_PANE else 0.5f
             val left = Box(pane.l, pane.t, pane.l + half, pane.b)
             val h = rest(kind, left, win, inSplit = true)
             cover = h.cover
@@ -724,7 +733,7 @@ object Layout {
             // (0.0.7 feedback 6, "중침": beside the cover the queue and the song info keep PANEL_IN from the window's middle,
             // as 0.20.0, their outer side QUEUE_SIDE as the plateau's; until 0.0.7 they came QUEUE_SIDE from the middle)
             sheetPanel = Box(panel.l + (if (r.form == Classic.Form.TWO_COL && !tablet) PANEL_IN - QUEUE_SIDE else 0f), queueTop(r.more), panel.r, panel.b), queueAlpha = p.sheet, raise = 0f,
-            strip = lerp(r.strip, strip, l), stripAlpha = 1f, stripWide = 1f,
+            strip = lerp(r.strip, strip, l), stripAlpha = 1f, stripWide = if (paneSplit) 0f else 1f,
             more = r.more, moreAlpha = 1f,
             stage = stage, stageMelt = melt,
             // (old pane2Alpha: the second pane fades in over the last 70 % of its way in)

@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.layout
 import com.oneuibook.siren.next.state.Progress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -288,6 +289,46 @@ class LayoutTest {
             && near(mid.pane2.l - (mid.lyrics.r + LyricsLook.BIG_PAD), 32f, 0.1f))
         // beside the pages there is no second pane
         assertEquals(0f, Layout.compute(win, Progress(open = 1f, expand = 0.5f, lyrics = 1f, pane2 = 1f)).pane2Alpha, 0f)
+    }
+
+    /** 2.0.0 b68 item 27 (user "딱 붙는게 애니메이션 유리할듯" / "삼분할선 두개"): the tablet's handle settles on a third line. */
+    @Test fun tabletHandleSnapsToThirds() {
+        val k = WindowKind.TABLET_SPLIT
+        val s = SplitShare.snaps(k, 1400f)
+        assertEquals(2, s.size)
+        assertTrue("about a third and two $s", abs(s[0] - 1f / 3f) < 0.02f && abs(s[1] - 2f / 3f) < 0.02f)
+        assertEquals("the nearer line", s[0], SplitShare.snap(k, 1400f, 0.45f, 0f)!!, 0f)
+        assertEquals("the nearer line", s[1], SplitShare.snap(k, 1400f, 0.55f, 0f)!!, 0f)
+        assertEquals("a flick left widens the player", s[1], SplitShare.snap(k, 1400f, 0.36f, -SplitShare.SNAP_FLING)!!, 0f)
+        assertEquals("a flick right narrows it", s[0], SplitShare.snap(k, 1400f, 0.62f, SplitShare.SNAP_FLING)!!, 0f)
+        assertEquals("a flick past the last line stays on it", s[1], SplitShare.snap(k, 1400f, s[1], -2000f)!!, 0f)
+        assertNull("the 폴드 울트라 keeps its own way", SplitShare.snap(WindowKind.FOLD_SPLIT, 872f, 0.5f, 0f))
+        assertTrue("a narrow tablet window stays free", SplitShare.snaps(k, 1100f).isEmpty())
+    }
+
+    /**
+     * 2.0.0 b68 item 21 (user "태블릿 이상태, 가사 좌우분할이 아님"): a wide tablet pane beside the pages opens the lyrics in
+     * its right 6, the cover and the plateau staying in its left 4; a narrow one keeps its one-column lyrics page.
+     */
+    @Test fun tabletWidePaneShowsCoverBesideLyrics() {
+        assertFalse(SplitShare.paneTwoColumns(WindowKind.TABLET_SPLIT, 467f))
+        assertFalse(SplitShare.paneTwoColumns(WindowKind.TABLET_SPLIT, 799f))
+        assertTrue(SplitShare.paneTwoColumns(WindowKind.TABLET_SPLIT, 800f))
+        assertTrue(SplitShare.paneTwoColumns(WindowKind.TABLET_SPLIT, 1036f))
+        assertFalse(SplitShare.paneTwoColumns(WindowKind.FOLD_SPLIT, 1036f))
+        val win = WindowSpec(1400f, 876f, density = 2f)
+        val (third, twoThirds) = SplitShare.snaps(WindowKind.TABLET_SPLIT, win.w)
+        val wide = Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = twoThirds)
+        val pane = wide.pane
+        val col = pane.l + pane.w * Layout.TABLET_ONE_PANE
+        assertTrue("the lines in the right 6 ${wide.lyrics} $pane", wide.lyrics.l >= col - 0.5f)
+        assertTrue("the cover in the left 4 ${wide.cover}", wide.cover.l >= pane.l - 0.5f && wide.cover.r <= col + 0.5f)
+        assertTrue("the plateau in the left 4 ${wide.plateau}", wide.plateau.l >= pane.l - 0.5f && wide.plateau.r <= col + 0.5f)
+        assertTrue("the cover big, not the header's thumb ${wide.cover}", wide.cover.w > 200f)
+        val narrow = Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = third)
+        assertEquals("a third: the one-column page, the cover in its header", Layout.THUMB, narrow.cover.w, 0.01f)
+        // (held while the handle is dragged: the arrangement the screen passes wins over the width)
+        assertEquals(Layout.THUMB, Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = twoThirds, paneTwo = false).cover.w, 0.01f)
     }
 
     @Test fun lyricsPagePutsTheCoverInTheHeaderAndKeepsThePlateau() {
