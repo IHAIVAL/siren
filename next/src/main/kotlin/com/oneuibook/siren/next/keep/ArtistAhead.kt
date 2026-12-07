@@ -21,6 +21,23 @@ object ArtistAhead {
 
     fun enabled(c: Context): Boolean = c.getSharedPreferences("siren", Context.MODE_PRIVATE).getBoolean(PREF, true)
 
+    /** Set once the artists' answers kept before 0.0.17 b67's fix were dropped ([forgetOldReleases]). */
+    const val RELEASES_RESET = "artist_releases_reset"
+
+    /**
+     * (0.0.17 b67 "앨범 또 왜 안뜨냐", A4) Once after the update: the artists' answers kept so far are asked again before
+     * they are used. Their release lists were the newest 10 of any kind kept under one kind's address, a day in the cache
+     * and for good in "my" artists' pinned copies. The kept files cannot be told apart by name (they are hashes), so every
+     * artist answer goes ([SpotifyBrowse.forget] "/artists/"): each page asks once, and what was kept stays only to fall
+     * back on while Spotify cannot answer.
+     */
+    fun forgetOldReleases(prefs: android.content.SharedPreferences, s: SpotifyBrowse): Boolean {
+        if (prefs.getInt(RELEASES_RESET, 0) >= 1) return false
+        s.forget("/artists/")
+        prefs.edit().putInt(RELEASES_RESET, 1).apply()
+        return true
+    }
+
     /** "Mine" in the last run, and how many have a record. */
     @Volatile var total = 0
         private set
