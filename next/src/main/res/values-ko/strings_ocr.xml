@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.0.15 OCR O1/O3 -->
+<resources>
+    <string name="lyrics_video_few">영상에서 읽은 한글 줄이 너무 적었어요</string>
+    <string name="lyrics_video_window">영상을 보려면 앱을 앞에 열어 두어야 해요</string>
+    <string name="lyrics_video_stopped">영상 읽기가 중간에 멈췄어요</string>
+    <string name="lyrics_video_wait_wifi">Wi-Fi에서 읽어요</string>
+    <string name="lyrics_video_wait_charging">충전 중일 때 읽어요</string>
+    <string name="lyrics_video_miss_kept">지난번에 가사 영상이 없었어요(14일 뒤 다시 찾아요)</string>
+    <string name="lyrics_video_own">직접 쓴 가사에는 영상 번역을 붙이지 않아요</string>
+    <string name="lyrics_video_last">마지막 읽기(%1$s, %2$s): %3$s</string>
+    <string name="lyrics_video_by_hand">직접</string>
+    <string name="lyrics_video_auto">자동</string>
+</resources>

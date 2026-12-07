@@ -113,8 +113,17 @@ class LyricsLink(
     private val fillAuto: (LyricsQuery, Lyrics, String) -> Lyrics? = { _, _, _ -> null },
 ) {
     /** READING: a YouTube video without captions, its burned-in lines are being read ([VideoOcr.readNow]). */
-    /** HAS_TRANS: a lyric video was asked for, but these lyrics have their own translation (it would not be put on). */
+    /**
+     * HAS_TRANS: a lyric video was asked for, but these lyrics have their own translation (it would not be put on). (0.0.15
+     * OCR O2: no longer answered: a video asked for by hand is read over a translation too, which it replaces.)
+     */
     enum class Outcome { OK, UNSUPPORTED, NOTHING, READING, HAS_TRANS }
+
+    /**
+     * 0.0.15 OCR O1: what a lyric video read by hand would go on, said before it is read ([videoOn]): OK; NO_SYNC no
+     * synced lyrics (or "no lyrics" picked); WRITTEN lyrics the user wrote ([LyricsEdit]), which keep their own lines.
+     */
+    enum class VideoOn { OK, NO_SYNC, WRITTEN }
 
     /** A YouTube video's own captions as the song's synced lyrics (null: it has none); set by the app. */
     @Volatile var captions: (Track, String) -> Lyrics? = { _, _ -> null }
@@ -157,7 +166,7 @@ class LyricsLink(
     }
 
     fun providerName(id: String): String = providers.firstOrNull { it.id == id }?.name ?: when (id) {
-        GENIUS -> "Genius"; NAMU -> "Namuwiki"; WEB -> "Web"; PASTE -> pastedLabel(); YOUTUBE -> "YouTube"; else -> id
+        GENIUS -> "Genius"; NAMU -> "Namuwiki"; WEB -> "Web"; PASTE -> pastedLabel(); YOUTUBE, VIDEO -> "YouTube"; else -> id
     }
 
     // ---- linking --------------------------------------------------------------------------------------------------
@@ -199,10 +208,9 @@ class LyricsLink(
             if (r == null) {
                 // (user 12-02, "유튜브 영상을 출처로 지정할 방법이 없다"): no captions: the Korean lines burned into the
                 // picture are read and put on the song's synced lyrics; kept for the song
-                if (base == null || !base.synced) return Outcome.NOTHING
-                // (a video's lines go only on synced lyrics without their own translation, VideoOcr.takes: said at once,
-                // not after reading the whole video)
-                if (!VideoOcr.takes(base)) return Outcome.HAS_TRANS
+                // (said at once, not after reading the whole video: 0.0.15 OCR O1, what they would go on, the synced
+                // lyrics picked by hand when there are; O2, asked by hand, so a translation there is replaced, not a refusal)
+                if (videoOn(t, base) != VideoOn.OK) return Outcome.NOTHING
                 readVideo(t, video)
                 return Outcome.READING
             }
@@ -228,7 +236,8 @@ class LyricsLink(
      */
     private fun saveSync(t: Track, c: LyricsCand, r: Lyrics): Boolean {
         val fill = if (r.synced) pins.read(key(t))?.let { fillOf(it) } else null
-        val merged = fill?.let { f -> refetch(f, r)?.let { m -> merge(m, r, f.label) } }
+        // (0.0.15 OCR O1: a video's lines read by hand stay as the translation, put on the newly picked timing)
+        val merged = fill?.let { f -> if (f.provider == VIDEO) videoLines(r, f) else refetch(f, r)?.let { m -> merge(m, r, f.label) } }
         return save(t, LyricsPins.Entry(c.provider, c.id, c.title, c.artist, c.durationMs, merged ?: r, c.copy(syncedText = null, plainText = null), r,
             if (merged != null) fill else null))
     }
@@ -325,6 +334,13 @@ class LyricsLink(
     fun syncToAutomatic(t: Track) {
         val fill = pins.read(key(t))?.let { fillOf(it) }
         pins.remove(key(t))
+        if (fill?.provider == VIDEO) {
+            // (0.0.15 OCR O1: a video's lines stay, on the providers' synced lyrics)
+            val looked = runCatching { auto(query(t)) }.getOrNull()?.takeIf { it.synced }
+            val out = looked?.let { videoLines(it, fill) }
+            if (looked == null || out == null || !save(t, LyricsPins.Entry(VIDEO, fill.id, t.title, t.artist, looked.srcDurationMs, out, null, null, fill))) changed(t)
+            return
+        }
         val m = fill?.let { refetch(it, null) }
         if (fill == null || m == null || !link(t, null, m, fill)) changed(t)
     }
@@ -338,6 +354,54 @@ class LyricsLink(
     }
 
     fun backToAutomatic(t: Track) { pins.remove(key(t)); changed(t) }
+
+    // ---- a lyric video read by hand (0.0.15 OCR O1) -------------------------------------------------------------------
+
+    /**
+     * What a lyric video read by hand would go on, asked before it is read: a song linked by hand, its picked synced
+     * lyrics (or the synced lyrics its picked lines are on); else [shown], the lyrics it shows. A translation there is
+     * no reason not to (O2). Worker thread.
+     */
+    fun videoOn(t: Track, shown: Lyrics?): VideoOn {
+        val e = pins.read(key(t)) ?: return if (shown != null && shown.synced && shown.lines.isNotEmpty()) VideoOn.OK else VideoOn.NO_SYNC
+        if (!e.none && e.provider == LyricsEdit.SRC_LOCAL) return VideoOn.WRITTEN
+        return if (videoBase(e) != null) VideoOn.OK else VideoOn.NO_SYNC
+    }
+
+    /**
+     * (user 12-03, synced lyrics and translation picked apart; 0.0.15 OCR O1, "손으로 영상 읽기는 번역 쪽을 고른 것") the
+     * lines of a lyric video read by hand ([video], [title], its timed Korean [cues]) on a song linked by hand: kept in its
+     * pin as the translation picked ([LyricsPins.Entry.fill] the video, its cues kept with it), on the picked synced
+     * lyrics, whose pick stays. Null: the song is not linked by hand (the lyrics it shows take them, [VideoOcr.handOn]);
+     * false: nothing to put them on, or they did not line up (the pin stays as it was). Worker thread.
+     */
+    fun putVideo(t: Track, video: String, title: String, cues: List<VideoOcr.Cue>): Boolean? {
+        val e = pins.read(key(t)) ?: return null
+        if (!e.none && e.provider == LyricsEdit.SRC_LOCAL) return false
+        val base = videoBase(e) ?: return false
+        val out = VideoOcr.applyCues(base, cues, key(t), title)?.lyrics ?: return false
+        val sync = syncOf(e)
+        val fill = LyricsPins.Fill(VIDEO, video, title, VideoOcr.cuesJson(cues).toString())
+        return save(t, LyricsPins.Entry(VIDEO, video, t.title, t.artist, base.srcDurationMs, out, sync?.first, sync?.second, fill))
+    }
+
+    /**
+     * The synced lyrics a video's lines go on in a pin, their translation dropped: the picked synced lyrics as loaded;
+     * else (lines picked on automatic timing) the pin's lyrics without the lines filled in on them. Null: none.
+     */
+    private fun videoBase(e: LyricsPins.Entry): Lyrics? {
+        if (e.none) return null
+        syncOf(e)?.let { (_, l) -> return l.takeIf { it.synced && it.lines.isNotEmpty() }?.let { VideoOcr.bare(it) } }
+        val l = e.lyrics?.takeIf { it.synced && it.lines.isNotEmpty() } ?: return null
+        val prev = l.source.replace(Regex("^((YouTube OCR|Namuwiki|Genius|Web|" + Regex.escape(pastedLabel()) + ") · )+"), "")
+        return l.copy(lines = l.lines.map { it.copy(trans = null, pron = null) }, source = prev, transBy = null, page = null)
+    }
+
+    /** A video fill's kept lines on the synced lyrics [r] (their translation dropped), or null when they don't line up. */
+    private fun videoLines(r: Lyrics, f: LyricsPins.Fill): Lyrics? {
+        val cues = runCatching { VideoOcr.cuesOf(org.json.JSONArray(f.text ?: return null)) }.getOrNull() ?: return null
+        return VideoOcr.handOn(r, cues, null, f.label)
+    }
 
     // ---- written by hand (old LyricsEdit) ------------------------------------------------------------------------
 
@@ -377,6 +441,7 @@ class LyricsLink(
                 NAMU -> x.id
                 WEB -> runCatching { java.net.URI(x.id).host }.getOrNull() ?: x.id
                 GENIUS -> x.id.substringAfterLast('/')
+                VIDEO -> x.label   // (the video's title, 0.0.15 OCR O1)
                 else -> ""
             }
             providerName(x.provider).let { if (what.isEmpty()) it else "$it · $what" }
@@ -424,6 +489,8 @@ class LyricsLink(
         const val WEB = "web"
         const val PASTE = "paste"
         const val YOUTUBE = "youtube"
+        /** A lyric video's lines read by hand as the translation (0.0.15 OCR O1). */
+        const val VIDEO = "video"
         /** Each provider's search gets this long (old L1-B2). */
         const val PROVIDER_TIMEOUT_MS = 6000L
         private val GENIUS_SONG = Regex("genius://songs/(\\d+)|\"song_id\"\\s*:\\s*(\\d+)")

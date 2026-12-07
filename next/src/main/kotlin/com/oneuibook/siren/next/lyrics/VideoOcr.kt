@@ -171,14 +171,33 @@ object VideoOcr {
 
     private val byHandNow: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /** The words for what a reading by hand came to (old LyricsPick.videoOutcome). */
+    /**
+     * The words for what a reading came to (old LyricsPick.videoOutcome). (0.0.15 OCR O1: "did not match" was said for
+     * every other end; lines too few, a video that could not be had and a reading that stopped are said apart.)
+     */
     fun outcomeText(code: Int): Int = when (code) {
         FOUND -> com.oneuibook.siren.next.R.string.lyrics_video_done
         NO_VIDEO -> com.oneuibook.siren.next.R.string.lyrics_video_none
         BLOCKED -> com.oneuibook.siren.next.R.string.lyrics_video_blocked
+        NO_MATCH -> com.oneuibook.siren.next.R.string.lyrics_video_nomatch
         NO_MODELS -> com.oneuibook.siren.next.R.string.lyrics_video_models
-        SKIPPED -> com.oneuibook.siren.next.R.string.lyrics_hook_failed
-        else -> com.oneuibook.siren.next.R.string.lyrics_video_nomatch
+        FEW_LINES -> com.oneuibook.siren.next.R.string.lyrics_video_few
+        NO_WINDOW -> com.oneuibook.siren.next.R.string.lyrics_video_window
+        STOPPED -> com.oneuibook.siren.next.R.string.lyrics_video_stopped
+        NO_SYNC -> com.oneuibook.siren.next.R.string.lyrics_video_no_sync
+        WAIT_WIFI -> com.oneuibook.siren.next.R.string.lyrics_video_wait_wifi
+        WAIT_CHARGING -> com.oneuibook.siren.next.R.string.lyrics_video_wait_charging
+        MISS_KEPT -> com.oneuibook.siren.next.R.string.lyrics_video_miss_kept
+        else -> com.oneuibook.siren.next.R.string.lyrics_hook_failed
+    }
+
+    /** A code in words for the self test and the readings kept ([VideoRecord.line]). */
+    fun codeName(code: Int): String = when (code) {
+        FOUND -> "found"; NO_VIDEO -> "no lyric video"; BLOCKED -> "video could not be fetched"; NO_MATCH -> "lines did not line up"
+        NO_MODELS -> "models not downloaded"; SKIPPED -> "skipped"; FEW_LINES -> "too few Korean lines"
+        NO_WINDOW -> "app not open to watch"; STOPPED -> "stopped"; NO_SYNC -> "nothing to put the lines on"
+        WAIT_WIFI -> "waits for Wi-Fi"; WAIT_CHARGING -> "waits for charging"; MISS_KEPT -> "no video last time (kept 14 days)"
+        else -> "code $code"
     }
 
     /** The note a reading that found nothing ends on: with the log's last line, the reason (one video's lines too few, …). */
@@ -192,12 +211,26 @@ object VideoOcr {
     const val NO_MATCH = 3
     const val NO_MODELS = 4
     const val SKIPPED = 5
+    // (0.0.15 OCR O1/O3: the ends said apart, and why a reading by itself waits)
+    const val FEW_LINES = 6
+    const val NO_WINDOW = 7
+    const val STOPPED = 8
+    const val NO_SYNC = 9
+    const val WAIT_WIFI = 10
+    const val WAIT_CHARGING = 11
+    const val MISS_KEPT = 12
+    /** Readings that only waited (nothing fetched). */
+    val WAITS = setOf(WAIT_WIFI, WAIT_CHARGING, MISS_KEPT)
+    /** (lines read before, put on again: not a reading, not kept) */
+    private const val REUSED = -2
 
     /**
      * Reads a lyric video for [t] now (user 2026-12-02, "유튜브 영상으로 된 가사들 직접 읽는 기능을 호출할 스위치"), from the
      * "link lyrics by hand" sheet: [videoId] when given, else the same search as the background one. Asked by hand, so it
-     * also runs on mobile data and for a song remembered as having no such video. [done] gets one of the codes above on
-     * the main thread. Returns at once.
+     * also runs on mobile data and for a song remembered as having no such video, and (0.0.15 OCR O2) over a translation
+     * the lyrics have: the video's lines take its place when they line up, else it stays. (0.0.15 OCR O1) a song linked
+     * by hand gets them in its pin, as the translation picked ([byHandPut]). [done] gets one of the codes above on the
+     * main thread. Returns at once.
      */
     fun readNow(ctx: Context, t: Track, videoId: String?, done: (Int) -> Unit) {
         val id = t.id.value
@@ -207,32 +240,84 @@ object VideoOcr {
         byHandNow.add(id)
         work.execute {
             val code = try { run(app, t, true, videoId) } catch (e: Throwable) {
-                note(id, "stopped (" + e.javaClass.simpleName + ": " + e.message + ")"); NO_MATCH
+                note(id, "stopped (" + e.javaClass.simpleName + ": " + e.message + ")"); STOPPED
             } finally { setProgress(id, -1); byHandNow.remove(id) }
             MAIN.post { done(code) }
         }
     }
 
+    /**
+     * 0.0.15 OCR O1 (SirenApp:300 refused every song linked by hand, so a reading by hand of one ended, after the whole
+     * video, on "did not match"): the lines of a video read by hand on a song linked by hand, set by the app to
+     * [LyricsLink.putVideo]. (song, video id, video title, cues) → true put on, false they did not line up; null: the song
+     * is not linked by hand (they go on the lyrics it shows, through [amend]).
+     */
+    @Volatile var byHandPut: (Track, String, String, List<Cue>) -> Boolean? = { _, _, _, _ -> null }
+
+    /** 0.0.15 OCR O3: the readings kept, in the app's files (or [recordsForTest]). */
+    fun records(c: Context?): VideoRecords? {
+        recordsForTest?.let { return VideoRecords(it) }
+        val ctx = c ?: appContext ?: return null
+        return VideoRecords(File(ctx.filesDir, VideoRecords.FILE))
+    }
+    var recordsForTest: File? = null
+
+    /** The song's last reading kept (the link sheet's line under the reading row), or null. Worker thread. */
+    fun lastRecord(c: Context?, id: String): VideoRecord? = runCatching { records(c)?.last(id) }.getOrNull()
+
+    /** The reading going on on this thread: its steps are noted as they go (0.0.15 OCR O3). */
+    private val trace = ThreadLocal<VideoRecord?>()
+    private fun step(s: String) { trace.get()?.step(s) }
+
     private fun run(ctx: Context, t: Track, byHand: Boolean = false, videoId: String? = null): Int {
+        val id = t.id.value
+        val rec = VideoRecord(id, listOf(t.artist, t.title).filter { it.isNotEmpty() }.joinToString(" - "), System.currentTimeMillis(), byHand,
+            video = videoId ?: "")
+        trace.set(rec)
+        var code = STOPPED
+        try {
+            code = look(ctx, t, byHand, videoId)
+            return if (code == REUSED) FOUND else code
+        } catch (e: Throwable) {
+            rec.step("stopped: " + e.javaClass.simpleName)
+            throw e
+        } finally {
+            trace.remove()
+            if (code != REUSED) {
+                rec.code = code
+                rec.note = DIAG[id]?.lineSequence()?.firstOrNull().orEmpty()
+                runCatching { records(ctx)?.add(rec) }
+            }
+        }
+    }
+
+    private fun look(ctx: Context, t: Track, byHand: Boolean, videoId: String?): Int {
         val id = t.id.value
         // lines read before: put on the lyrics again (no network)
         if (videoId == null) readCues(ctx, id)?.let { saved ->
-            amend(id) { r -> if (!takes(r)) null else applyCues(r, saved.cues, id, saved.title)?.lyrics?.takeIf { n -> n.lines.map { it.trans to it.pron } != r.lines.map { it.trans to it.pron } } }
-            return FOUND
+            if (!byHand) {
+                amend(id) { r -> again(r, saved, id)?.takeIf { n -> n.lines.map { it.trans to it.pron } != r.lines.map { it.trans to it.pron } } }
+                return REUSED
+            }
+            // (0.0.15 OCR O1/O2: asked by hand, the lines kept go on as a reading by hand's would; when they don't, read anew)
+            if (put(ctx, t, true, saved.video, saved.title, saved.cues, null, keep = false)) {
+                note(id, "used: the lines read before from \"" + saved.title + "\""); step("lines read before put on"); return FOUND
+            }
+            step("lines read before did not line up: read anew")
         }
         noWindow = false
         stoppedWhy = null
-        if (!byHand && isMiss(ctx, id)) { note(id, "not asked: no lyric video with Korean lines when last asked (kept 14 days)"); return SKIPPED }
+        if (!byHand && isMiss(ctx, id)) { note(id, "not asked: no lyric video with Korean lines when last asked (kept 14 days)"); return MISS_KEPT }
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
         if (!byHand && (cm == null || cm.activeNetwork == null || cm.isActiveNetworkMetered)) {
             queued.remove(id)   // asked again when the song plays on Wi-Fi
             note(id, "not asked: waits for Wi-Fi (a video is downloaded)")
-            return SKIPPED
+            return WAIT_WIFI
         }
         if (!byHand && chargingOnly(ctx) && !charging(ctx)) {
             queued.remove(id)   // asked again when the song plays while charging
             note(id, "not asked: waits for charging (Settings > Lyrics)")
-            return SKIPPED
+            return WAIT_CHARGING
         }
         // (user 2026-12-02, battery) a reading the app started by itself stops when the phone is unplugged or leaves Wi-Fi
         guard = if (byHand) null else ({
@@ -254,6 +339,7 @@ object VideoOcr {
         var answered = false
         var videos = 0
         var unread = 0
+        var unmatched = 0
         val queries = if (videoId != null) listOf("") else listOf("$artist ${alt ?: clean} 가사 번역", "$artist ${alt ?: clean} 한글 자막")
         for (q in queries) {
             val list = if (videoId != null) {
@@ -262,37 +348,74 @@ object VideoOcr {
             } else {
                 note(id, "searching YouTube", log)
                 val body = try { http.get("$YT/results?search_query=" + java.net.URLEncoder.encode(q, "UTF-8") + "&hl=ko", mapOf("Accept-Language" to "ko-KR,ko;q=0.9"), 8000) } catch (e: Exception) { null }
-                if (body == null) { log.append("search: no answer\n"); continue }
+                if (body == null) { log.append("search: no answer\n"); step("search: no answer"); continue }
                 answered = true
-                pick(YouTube.parseSearch(body), artist, clean, alt, t.durationMs)
+                val all = YouTube.parseSearch(body)
+                pick(all, artist, clean, alt, t.durationMs).also { p ->
+                    step("search: " + all.size + " results, " + p.size + " lyric videos")
+                    trace.get()?.let { it.searchHits = Math.max(0, it.searchHits) + all.size }
+                }
             }
             if (list.isEmpty()) { log.append("search \"").append(q).append("\": no lyric video\n"); continue }
             for (v in list.take(2)) {
                 videos++
+                trace.get()?.video = v.id
                 setProgress(id, 0)
                 val cues = read(ctx, engine, v, id, log)
                 if (cues == null) { unread++; continue }
-                if (cues.size < 4) { log.append(v.title).append(": ").append(cues.size).append(" Korean lines on screen\n"); continue }
-                val used = amend(id) { r -> if (!takes(r)) null else applyCues(r, cues, id, v.title, log)?.lyrics }
-                if (used) { saveCues(ctx, id, v.title, cues); return FOUND }
+                if (cues.size < 4) { log.append(v.title).append(": ").append(cues.size).append(" Korean lines on screen\n"); step("too few Korean lines (" + cues.size + ")"); continue }
+                if (put(ctx, t, byHand, v.id, v.title, cues, log)) return FOUND
+                unmatched++
                 log.append(v.title).append(": ").append(cues.size).append(" lines did not line up with these lyrics\n")
+                step("lines did not line up")
             }
             break
         }
-        stoppedWhy?.let { why -> note(id, "stopped ($why): read again later", log); return SKIPPED }
+        stoppedWhy?.let { why -> note(id, "stopped ($why): read again later", log); return STOPPED }
         // (0.0.8, Ally's check: a reading that reached 99 % ended on "nothing usable found", the reason only further down
         // the log: the last thing the log says comes with it, for the source sheet and the toast's line)
         note(id, nothingFound(log), log)
         // (2026-12-02: a song whose videos could only be watched, asked while the app was in the background (Pregen's run
         // over liked songs), is read again when the app is open, not remembered as having none)
-        if (noWindow && unread == videos) { queued.remove(id); note(id, "not read yet: the app was not open to watch the video", log); return BLOCKED }
+        if (noWindow && unread == videos) { queued.remove(id); note(id, "not read yet: the app was not open to watch the video", log); return NO_WINDOW }
         if (answered && !byHand) miss(ctx, id)
+        // (0.0.15 OCR O1: said apart: lines that did not line up, too few lines read, no video to be had)
         return when {
             videos == 0 -> NO_VIDEO
             unread == videos -> BLOCKED
-            else -> NO_MATCH
+            unmatched > 0 -> NO_MATCH
+            else -> FEW_LINES
         }
     }
+
+    /**
+     * Puts [cues] read off a video ([video], [title]) on [t]'s lyrics; true when they went on. By itself: on lyrics
+     * without a translation of their own ([takes]). (0.0.15 OCR O1/O2) by hand: on a song linked by hand through its pin
+     * ([byHandPut]), else on the lyrics shown in place of their translation ([handOn]). What went on is kept to be put on
+     * again ([saveCues], [reapplies]) unless [keep] is false; a pin keeps its own.
+     */
+    internal fun put(ctx: Context?, t: Track, byHand: Boolean, video: String, title: String, cues: List<Cue>, log: StringBuilder?, keep: Boolean = true): Boolean {
+        val id = t.id.value
+        var pinned = false
+        val used = if (!byHand) amend(id) { r -> if (!takes(r)) null else applyCues(r, cues, id, title, log)?.lyrics }
+            else byHandPut(t, video, title, cues)?.also { pinned = true } ?: amend(id) { r -> handOn(r, cues, id, title, log) }
+        if (used && keep && !pinned) saveCues(ctx, id, title, cues, byHand, video)
+        return used
+    }
+
+    /** Lines kept put on [r] again: by hand over its translation, else only where [takes] lets them. */
+    private fun again(r: Lyrics, saved: Saved, id: String): Lyrics? =
+        if (saved.byHand) handOn(r, saved.cues, id, saved.title) else if (!takes(r)) null else applyCues(r, saved.cues, id, saved.title)?.lyrics
+
+    /**
+     * 0.0.15 OCR O2: [r] with [cues] as its translation, read by hand: the translation it had is dropped first (lines,
+     * times and pronunciations stay); null when they don't line up (it keeps its own).
+     */
+    fun handOn(r: Lyrics, cues: List<Cue>, id: String?, title: String, log: StringBuilder? = null): Lyrics? =
+        if (!r.synced || r.lines.isEmpty()) null else applyCues(bare(r), cues, id, title, log)?.lyrics
+
+    /** [r] without its translation (lines, times and pronunciations kept). */
+    fun bare(r: Lyrics): Lyrics = r.copy(lines = r.lines.map { it.copy(trans = null) }, transBy = null, page = null)
 
     // ---- which video ----------------------------------------------------------------------------------------------
 
@@ -356,24 +479,48 @@ object VideoOcr {
         return out.sortedBy { rank(it) }
     }
 
-    private fun player(videoId: String, c: Client): JSONObject? {
+    /**
+     * One client's answer to the player API (0.0.15 OCR O3: kept per client in the readings and asked by the self test):
+     * its HTTP code (-1: none), playability status and YouTube's reason, the picture streams. No address goes in [line].
+     */
+    class PlayerAnswer(val client: String, internal val ua: String, val http: Int, val status: String, val reason: String,
+                       val streams: List<Stream>, val lengthMs: Long, val error: String? = null) {
+        /** "ANDROID_VR 1.65.10: HTTP 200 OK, 4 picture streams". */
+        fun line(): String = client + ": " + when {
+            error != null -> "no answer ($error)"
+            http != 200 -> "HTTP $http"
+            else -> "HTTP 200 " + status.ifEmpty { "?" } + (if (reason.isNotEmpty()) " (" + reason.take(80) + ")" else "") + ", " + streams.size + " picture streams"
+        }
+    }
+
+    private fun player(videoId: String, c: Client): PlayerAnswer {
+        val name = c.name + " " + c.version
         val client = JSONObject().put("clientName", c.name).put("clientVersion", c.version).put("hl", "ko").put("gl", "KR")
         c.extra(client)
         val body = JSONObject().put("context", JSONObject().put("client", client)).put("videoId", videoId)
             .put("contentCheckOk", true).put("racyCheckOk", true)
         val url = URL("$YT/youtubei/v1/player?prettyPrint=false")
-        val con = url.openConnection() as HttpsURLConnection
+        var con: HttpsURLConnection? = null
         try {
+            con = url.openConnection() as HttpsURLConnection
             con.connectTimeout = 10_000; con.readTimeout = 15_000
             con.requestMethod = "POST"; con.doOutput = true
             con.setRequestProperty("Content-Type", "application/json")
             con.setRequestProperty("User-Agent", c.ua)
             con.setRequestProperty("Origin", YT)
             con.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            if (con.responseCode != 200) return null
-            return JSONObject(con.inputStream.bufferedReader(Charsets.UTF_8).readText())
-        } finally { con.disconnect() }
+            val code = con.responseCode
+            if (code != 200) return PlayerAnswer(name, c.ua, code, "", "", emptyList(), 0L)
+            val p = JSONObject(con.inputStream.bufferedReader(Charsets.UTF_8).readText())
+            val ps = p.optJSONObject("playabilityStatus")
+            return PlayerAnswer(name, c.ua, 200, ps?.optString("status", "") ?: "", ps?.optString("reason", "") ?: "", pickStreams(p), lengthMs(p))
+        } catch (e: Exception) {
+            return PlayerAnswer(name, c.ua, -1, "", "", emptyList(), 0L, e.javaClass.simpleName)
+        } finally { con?.disconnect() }
     }
+
+    /** Every client's answer for [videoId], in the reading's order (the self test's look, 0.0.15 OCR O3). Network. */
+    fun players(videoId: String): List<PlayerAnswer> = CLIENTS.map { player(videoId, it) }
 
     /** The video's own length from its player answer (videoDetails.lengthSeconds), or 0. */
     internal fun lengthMs(player: JSONObject?): Long =
@@ -385,17 +532,21 @@ object VideoOcr {
         var ua = ""
         var realMs = 0L
         for (c in CLIENTS) {
-            val p = try { player(v.id, c) } catch (e: Exception) { null }
-            val st = p?.optJSONObject("playabilityStatus")?.optString("status", "") ?: ""
-            val s = pickStreams(p).firstOrNull()
-            if (s != null) { stream = s; ua = c.ua; realMs = lengthMs(p); break }
-            log.append(v.title).append(": ").append(c.name).append(' ').append(c.version).append(" → ").append(st.ifEmpty { "no answer" }).append('\n')
+            val a = player(v.id, c)
+            step("player " + a.line())
+            val s = a.streams.firstOrNull()
+            if (s != null) { stream = s; ua = c.ua; realMs = a.lengthMs; break }
+            log.append(v.title).append(": ").append(c.name).append(' ').append(c.version).append(" → ")
+                .append((if (a.http == 200) a.status else "").ifEmpty { "no answer" }).append('\n')
         }
         if (stream == null) return watch(engine, v, id, log)
         val file = File(ctx.cacheDir, "ocr_video.part")
         try {
             note(id, "downloading the picture of \"" + v.title + "\" (" + stream.height + "p, " + stream.bytes / 1_000_000 + " MB)", log)
-            if (!download(stream, ua, file)) { log.append(v.title).append(": download failed\n"); file.delete(); return watch(engine, v, id, log) }
+            // (0.0.15 OCR O3: why the download failed is kept; a dropped connection goes on to watching as a refusal does)
+            val failed = try { download(stream, ua, file) } catch (e: java.io.IOException) { e.javaClass.simpleName }
+            if (failed != null) { log.append(v.title).append(": download failed\n"); step("download: $failed"); file.delete(); return watch(engine, v, id, log) }
+            step("download: ok, " + stream.height + "p, " + file.length() / 1_000_000 + " MB")
             val samples = ArrayList<Sample>()
             // (0.0.8, Ally: a pasted video sat at 99 % for a long while: its length was taken as the song's, and a video
             // longer than the song read on at 99 %; the video's own length when YouTube gives it)
@@ -408,10 +559,16 @@ object VideoOcr {
             }
             val cues = buildCues(samples, STEP_MS)
             log.append(v.title).append(": ").append(samples.size).append(" frames read, ").append(cues.size).append(" Korean lines\n")
+            read(samples.size, cues.size)
             return cues
         } finally {
             file.delete()
         }
+    }
+
+    private fun read(frames: Int, korean: Int) {
+        trace.get()?.let { it.frames = frames; it.korean = korean }
+        step("read: $frames frames, $korean Korean lines")
     }
 
     /**
@@ -430,23 +587,28 @@ object VideoOcr {
         }
         stoppedWhy?.let { why ->
             queued.remove(id)   // read again later, from the start
-            log.append(v.title).append(": stopped (").append(why).append(")\n"); return null
+            log.append(v.title).append(": stopped (").append(why).append(")\n"); step("watch: stopped ($why)"); return null
         }
         if (n <= 0) {
             val a = VideoWeb.host()
-            if (a == null || !a.hasWindowFocus()) noWindow = true
-            log.append(v.title).append(": could not be watched here\n"); return null
+            val away = a == null || !a.hasWindowFocus()
+            if (away) noWindow = true
+            log.append(v.title).append(": could not be watched here\n")
+            step("watch: could not be watched" + if (away) " (the app was not in front)" else ""); return null
         }
         val cues = buildCues(samples, WATCH_STEP_MS)
         log.append(v.title).append(": watched, ").append(samples.size).append(" frames read, ").append(cues.size).append(" Korean lines\n")
+        step("watch: $n frames on YouTube's page")
+        read(samples.size, cues.size)
         return cues
     }
 
-    private fun download(s: Stream, ua: String, dest: File): Boolean {
+    /** Fetches the picture stream [s] to [dest]: null when it came whole, else why not (no address, 0.0.15 OCR O3). */
+    private fun download(s: Stream, ua: String, dest: File): String? {
         val u = URL(s.url)
-        if (u.protocol != "https" || !u.host.endsWith(".googlevideo.com")) return false
+        if (u.protocol != "https" || !u.host.endsWith(".googlevideo.com")) return "not a googlevideo.com address"
         val total = s.bytes
-        if (total <= 0 || total > MAX_VIDEO_BYTES) return false
+        if (total <= 0 || total > MAX_VIDEO_BYTES) return if (total <= 0) "size unknown" else "over 80 MB (" + total / 1_000_000 + " MB)"
         FileOutputStream(dest).use { out ->
             var pos = 0L
             val buf = ByteArray(1 shl 16)
@@ -456,7 +618,8 @@ object VideoOcr {
                 try {
                     con.connectTimeout = 10_000; con.readTimeout = 20_000
                     con.setRequestProperty("User-Agent", ua)
-                    if (con.responseCode !in 200..206) return false
+                    val code = con.responseCode
+                    if (code !in 200..206) return "HTTP $code at " + pos / 1_000_000 + " MB"
                     con.inputStream.use { ins ->
                         while (true) {
                             val n = ins.read(buf)
@@ -466,10 +629,136 @@ object VideoOcr {
                         }
                     }
                 } finally { con.disconnect() }
-                if (pos <= end) return false   // a short answer
+                if (pos <= end) return "short answer at " + pos / 1_000_000 + " MB"
             }
         }
-        return true
+        return null
+    }
+
+    // ---- the self test's looks at each step (0.0.15 OCR O3, the old app's self test steps) ----------------------------
+
+    /** One look: PASS / WARN / FAIL / SKIP / INFO, a line, and what was seen. No address, token or cookie. */
+    class Probe(val status: String, val summary: String, val detail: String = "")
+
+    /** A video every client can be asked about when no reading was kept: YouTube's first upload, 19 s. */
+    const val PROBE_VIDEO = "jNQXAC9IVRw"
+
+    /** The models: there and as pinned, or not yet fetched and whether the pinned address answers (its first bytes). */
+    fun probeModels(ctx: Context): Probe {
+        val dir = File(ctx.filesDir, "models")
+        val sb = StringBuilder()
+        var missing = 0; var bad = 0
+        for (m in listOf(DET, REC, DICT)) {
+            val f = File(dir, m.local)
+            if (!(f.isFile && f.length() > 0)) { missing++; sb.append(m.local).append(": not downloaded\n"); continue }
+            val ok = sha256(f).equals(m.sha256, ignoreCase = true)
+            if (!ok) bad++
+            sb.append(m.local).append(": ").append(f.length()).append(" bytes, SHA-256 ").append(if (ok) "as pinned" else "differs").append('\n')
+        }
+        if (missing > 0) sb.append("pinned address (first bytes of ").append(DET.remote).append("): ").append(firstBytes(DET)).append('\n')
+        return when {
+            bad > 0 -> Probe("FAIL", "$bad model file(s) differ from the pinned SHA-256", sb.toString())
+            missing > 0 -> Probe("WARN", "not downloaded yet ($missing of 3; fetched at the first reading)", sb.toString())
+            else -> Probe("PASS", "3 files there, SHA-256 as pinned", sb.toString())
+        }
+    }
+
+    private fun sha256(f: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { ins -> val buf = ByteArray(1 shl 16); while (true) { val n = ins.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun firstBytes(m: ModelFile): String {
+        var c: HttpsURLConnection? = null
+        return try {
+            c = URL("https://$MODEL_HOST/monkt/paddleocr-onnx/resolve/$MODEL_REV/" + m.remote).openConnection() as HttpsURLConnection
+            c.connectTimeout = 10_000; c.readTimeout = 15_000
+            c.instanceFollowRedirects = true
+            c.setRequestProperty("Range", "bytes=0-1023")
+            val code = c.responseCode
+            if (code !in 200..206) "HTTP $code" else {
+                var n = 0
+                c.inputStream.use { ins -> val buf = ByteArray(1024); while (n < 1024) { val k = ins.read(buf, 0, 1024 - n); if (k < 0) break; n += k } }
+                "HTTP $code, $n bytes from " + (c.url.host ?: "?")
+            }
+        } catch (e: Exception) { "no answer (" + e.javaClass.simpleName + ")" } finally { c?.disconnect() }
+    }
+
+    /** The first [bytes] of the first picture stream any client gave, fetched as the reading fetches it. */
+    fun probeDownload(answers: List<PlayerAnswer>, bytes: Int = 65_536): Probe {
+        val a = answers.firstOrNull { it.streams.isNotEmpty() } ?: return Probe("SKIP", "no client gave a picture stream")
+        val s = a.streams.first()
+        val u = URL(s.url)
+        if (u.protocol != "https" || !u.host.endsWith(".googlevideo.com")) return Probe("FAIL", "not a googlevideo.com address")
+        var con: HttpsURLConnection? = null
+        val what = a.client + ", " + s.height + "p " + s.mime.substringBefore(';')
+        return try {
+            con = URL(s.url + "&range=0-" + (bytes - 1)).openConnection() as HttpsURLConnection
+            con.connectTimeout = 10_000; con.readTimeout = 20_000
+            con.setRequestProperty("User-Agent", a.ua)
+            val code = con.responseCode
+            if (code !in 200..206) Probe("FAIL", "HTTP $code (YouTube refused the file; the reading watches the page instead)", what)
+            else {
+                var n = 0
+                con.inputStream.use { ins -> val buf = ByteArray(1 shl 14); while (n < bytes) { val k = ins.read(buf, 0, Math.min(buf.size, bytes - n)); if (k < 0) break; n += k } }
+                Probe(if (n > 0) "PASS" else "FAIL", "HTTP $code, $n bytes", what)
+            }
+        } catch (e: Exception) { Probe("FAIL", "no answer (" + e.javaClass.simpleName + ")", what) } finally { con?.disconnect() }
+    }
+
+    /** Three frames of [videoId] seen on YouTube's page ([VideoWeb]), as a reading watches it; needs the app in front. */
+    fun probeWatch(videoId: String): Probe {
+        val a = VideoWeb.host() ?: return Probe("SKIP", "the app has no window open")
+        if (!a.hasWindowFocus()) return Probe("SKIP", "the app is not in front")
+        val log = StringBuilder()
+        var lit = 0
+        val n = VideoWeb.play(videoId, WATCH_STEP_MS, log, 3) { _, g -> if (g.w > 0 && g.h > 0) lit++ }
+        return when {
+            n >= 3 -> Probe("PASS", "$n frames seen", log.toString())
+            n > 0 -> Probe("WARN", "only $n frame(s) seen", log.toString())
+            else -> Probe("FAIL", "no frame seen", log.toString())
+        }
+    }
+
+    /**
+     * One picture with a Korean line drawn on it, read by the models as a video frame is (the old self test's built-in
+     * picture). Runs after any reading going on (the models are not shared at once); SKIP when they are not fetched yet.
+     */
+    fun probePicture(ctx: Context): Probe {
+        val dir = File(ctx.filesDir, "models")
+        if (listOf(DET, REC, DICT).any { val f = File(dir, it.local); !(f.isFile && f.length() > 0) }) return Probe("SKIP", "models not downloaded yet")
+        val want = "너의 목소리가 들려"
+        val job = work.submit(java.util.concurrent.Callable {
+            val engine = engine(ctx, StringBuilder()) ?: return@Callable null
+            val w = 854; val h = 480
+            val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            val cv = android.graphics.Canvas(bmp)
+            cv.drawColor(android.graphics.Color.BLACK)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE; textSize = 40f; textAlign = android.graphics.Paint.Align.CENTER
+            }
+            cv.drawText(want, w / 2f, h - 80f, paint)
+            val px = IntArray(w * h)
+            bmp.getPixels(px, 0, w, 0, 0, w, h)
+            bmp.recycle()
+            val g = Gray(w, h, ByteArray(w * h) { i -> val p = px[i]; ((((p shr 16) and 255) * 299 + ((p shr 8) and 255) * 587 + (p and 255) * 114) / 1000).toByte() })
+            engine.last = emptyList(); engine.lastThumbs = emptyList()
+            val s = engine.sample(0, g)
+            engine.last = emptyList(); engine.lastThumbs = emptyList()
+            s.texts.joinToString(" ")
+        })
+        val read = try { job.get(90, java.util.concurrent.TimeUnit.SECONDS) } catch (e: java.util.concurrent.TimeoutException) {
+            return Probe("SKIP", "a reading is going on (not read now)")
+        } catch (e: Exception) { return Probe("FAIL", "stopped (" + e.javaClass.simpleName + ")") }
+            ?: return Probe("FAIL", "the models could not be loaded")
+        val sim = similarity(read, want)
+        val detail = "drawn: $want\nread: " + read.ifEmpty { "(nothing)" }
+        return when {
+            sim >= 0.8f -> Probe("PASS", "read \"$read\"", detail)
+            sim >= 0.4f -> Probe("WARN", "read in part: \"$read\"", detail)
+            else -> Probe("FAIL", if (read.isEmpty()) "nothing read" else "misread: \"$read\"", detail)
+        }
     }
 
     /** A frame's brightness (the Y plane), [w]×[h], one byte a pixel. */
@@ -838,7 +1127,10 @@ object VideoOcr {
         val lines = r.lines
         val sung = lines.indices.filter { i -> lines[i].text.any { Character.isLetter(it) } }
         val off = offset(LongArray(sung.size) { lines[sung[it]].startMs }, cues)
-        if (off == null) { id?.let { note(it, "asked: the lines read did not line up with these lyrics", log) }; return null }
+        if (off == null) {
+            trace.get()?.let { it.matched = 0; it.lines = sung.size }
+            id?.let { note(it, "asked: the lines read did not line up with these lyrics", log) }; return null
+        }
         val ends = LongArray(lines.size) { i ->
             val l = lines[i]
             val next = if (i + 1 < lines.size) lines[i + 1].startMs else l.startMs + 5000
@@ -858,6 +1150,7 @@ object VideoOcr {
             val l = got.getOrPut(bestI) { ArrayList() }
             if (l.none { key(it) == key(c.text) }) l.add(c.text)
         }
+        trace.get()?.let { it.matched = got.size; it.lines = sung.size }   // (0.0.15 OCR O3)
         if (got.size < 3 || got.size < sung.size * 0.25) {
             id?.let { note(it, "asked: only " + got.size + " of " + sung.size + " lines matched \"" + title + "\"", log) }
             return null
@@ -995,13 +1288,29 @@ object VideoOcr {
 
     /**
      * Lyrics a video's lines may go on (old Lyrics.addLateTranslation): synced ones without a translation of their own (or with the engine's);
-     * a video's lines may be read again over a video's lines. (Lyrics linked by hand are left out by the app.)
+     * a video's lines may be read again over a video's lines. (Lyrics linked by hand are left out by the app.) (0.0.15
+     * OCR O2: a reading by itself only; one asked by hand goes over a translation too, [handOn].)
      */
     fun takes(r: Lyrics): Boolean = r.synced && (!r.hasTrans || r.transBy != null || r.source.contains("YouTube OCR"))
 
-    /** Lyrics whose translation came from a video read earlier, put on them again (a newer way of splitting lines). */
-    fun reapplies(c: Context?, r: Lyrics?, id: String?): Boolean =
-        !off && r?.source?.contains("YouTube OCR") == true && id != null && readCues(c, id) != null
+    /**
+     * Lyrics whose translation came from a video read earlier, put on them again (a newer way of splitting lines);
+     * (0.0.15 OCR O2) lines read by hand go on again over another translation, so the next lookup does not undo them.
+     */
+    fun reapplies(c: Context?, r: Lyrics?, id: String?): Boolean {
+        if (off || r == null || id == null) return false
+        val saved = readCues(c, id) ?: return false
+        return saved.byHand || r.source.contains("YouTube OCR")
+    }
+
+    /**
+     * Whether lyrics found for a song start a reading by itself (the app's lookup): synced lyrics that want Korean lines
+     * and have no translation of their own (or the engine's), or lines read before to put on again ([reapply]); never a
+     * song linked by hand ([pinned]: its lyrics stay as linked; a reading by hand goes through its pin, 0.0.15 OCR O1).
+     * (Settings > Lyrics' switches are asked by the app before.)
+     */
+    fun startsByItself(r: Lyrics, reapply: () -> Boolean, pinned: () -> Boolean): Boolean =
+        r.synced && LyricsText.needsKorean(r) && (!r.hasTrans || r.transBy != null || reapply()) && !pinned()
 
     // ---- models -----------------------------------------------------------------------------------------------------
 
@@ -1053,7 +1362,8 @@ object VideoOcr {
 
     // ---- what was read, and songs without a video ---------------------------------------------------------------------
 
-    class Saved(val title: String, val cues: List<Cue>)
+    /** Lines kept: [byHand] read by hand (they go over another translation, 0.0.15 OCR O2), [video] its id or "". */
+    class Saved(val title: String, val cues: List<Cue>, val byHand: Boolean = false, val video: String = "")
 
     private fun cacheDir(c: Context?): File? {
         dirForTest?.let { return it }
@@ -1063,21 +1373,33 @@ object VideoOcr {
 
     private fun safe(id: String) = id.replace(Regex("[^A-Za-z0-9_-]"), "_")
 
-    fun saveCues(c: Context?, id: String, title: String, cues: List<Cue>) {
+    fun saveCues(c: Context?, id: String, title: String, cues: List<Cue>, byHand: Boolean = false, video: String = "") {
         val d = cacheDir(c) ?: return
         d.mkdirs()
+        val o = JSONObject().put("title", title).put("cues", cuesJson(cues))
+        if (byHand) o.put("byHand", true)
+        if (video.isNotEmpty()) o.put("video", video)
+        try { File(d, safe(id) + ".json").writeText(o.toString()) } catch (_: Exception) {}
+    }
+
+    /** [cues] as kept ([[start, end, text], …]); also in a pin's video fill (0.0.15 OCR O1). */
+    fun cuesJson(cues: List<Cue>): JSONArray {
         val a = JSONArray()
         for (q in cues) a.put(JSONArray().put(q.startMs).put(q.endMs).put(q.text))
-        try { File(d, safe(id) + ".json").writeText(JSONObject().put("title", title).put("cues", a).toString()) } catch (_: Exception) {}
+        return a
     }
+
+    /** [cuesJson]'s cues back, or null. */
+    fun cuesOf(a: JSONArray?): List<Cue>? = if (a == null) null else try {
+        (0 until a.length()).map { val q = a.getJSONArray(it); Cue(q.getLong(0), q.getLong(1), q.getString(2)) }
+    } catch (e: Exception) { null }
 
     fun readCues(c: Context?, id: String): Saved? {
         val f = File(cacheDir(c) ?: return null, safe(id) + ".json")
         if (!f.isFile) return null
         return try {
             val o = JSONObject(f.readText())
-            val a = o.getJSONArray("cues")
-            Saved(o.optString("title", ""), (0 until a.length()).map { val q = a.getJSONArray(it); Cue(q.getLong(0), q.getLong(1), q.getString(2)) })
+            Saved(o.optString("title", ""), cuesOf(o.getJSONArray("cues")) ?: return null, o.optBoolean("byHand"), o.optString("video", ""))
         } catch (e: Exception) { null }
     }
 
