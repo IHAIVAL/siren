@@ -21,4 +21,10 @@ interface WebCatalog {
 
     /** The id of Spotify's radio playlist for a song or artist uri, or null. */
     fun radio(seedUri: String): String?
+
+    /**
+     * (API_MIN_PLAN B1) The app came on screen ([on]) or left it: on screen the page is started at once and kept, so the
+     * first wave of a screen's questions finds it up; off screen it is let go after a while without questions.
+     */
+    fun foreground(on: Boolean) {}
 }

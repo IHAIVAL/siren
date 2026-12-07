@@ -56,7 +56,10 @@ object SpotifyOpen : WebCatalog {
     const val PREF = "spotify_open_fallback"
     private const val HOME = "https://open.spotify.com/"
     private const val QUERY = "https://api-partner.spotify.com/pathfinder/v2/query"
-    /** The page is let go after this long without a question (it holds a whole web app in memory). */
+    /**
+     * The page is let go after this long without a question (it holds a whole web app in memory), but never while the
+     * app is on screen ([foreground], API_MIN_PLAN B1).
+     */
     private const val IDLE_MS = 10 * 60 * 1000L
 
     @Volatile private var web: WebView? = null
@@ -64,6 +67,8 @@ object SpotifyOpen : WebCatalog {
     @Volatile private var broken: String? = null
     @Volatile private var nonce = newNonce()
     @Volatile private var lastUse = 0L
+    /** The app is on screen (B1): the page is started with it and not let go. */
+    @Volatile private var onScreen = false
     private val seq = AtomicInteger()
     private val answers = ConcurrentHashMap<Int, CompletableFuture<Pair<Int, String>>>()
     private val slots = Semaphore(2, true)
@@ -148,6 +153,17 @@ object SpotifyOpen : WebCatalog {
             return null
         }
         return out
+    }
+
+    /**
+     * B1 (API_MIN_PLAN, "웹 페이지를 앱 시작 때 띄우지 않음": the first wave of every screen went to the developer API
+     * while the page was only starting): on screen, the page is started at once and kept up; off screen, the idle rule.
+     */
+    override fun foreground(on: Boolean) {
+        onScreen = on
+        if (!on) return
+        lastUse = System.currentTimeMillis()
+        if (!off && appContext != null) warm()
     }
 
     /** Starts the page in the background (for a later question), unless it is up, starting or failed lately. */
@@ -507,7 +523,7 @@ object SpotifyOpen : WebCatalog {
     private fun scheduleIdle() {
         MAIN.postDelayed({
             if (web == null) return@postDelayed
-            if (System.currentTimeMillis() - lastUse > IDLE_MS && answers.isEmpty()) stop() else scheduleIdle()
+            if (!onScreen && System.currentTimeMillis() - lastUse > IDLE_MS && answers.isEmpty()) stop() else scheduleIdle()
         }, 60_000)
     }
 

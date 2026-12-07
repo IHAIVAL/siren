@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         app.main.removeCallbacks(poll)
+        app.browse.spotify.web?.foreground(false)
         if (!com.oneuibook.siren.next.ci.Ci.on) app.sync.onAppEvent()
         super.onStop()
     }
@@ -119,6 +120,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun started() {
+        // (API_MIN_PLAN B1: the web player's page comes up with the app, so screens' first questions find it)
+        if (!com.oneuibook.siren.next.ci.Ci.on) app.browse.spotify.web?.foreground(true)
         startDevice()
         app.spotify.refresh(force = true)
         app.main.removeCallbacks(poll)
