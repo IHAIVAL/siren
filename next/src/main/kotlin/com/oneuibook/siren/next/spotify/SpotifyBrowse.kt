@@ -61,6 +61,9 @@ class SpotifyBrowse(
             p.startsWith("/me/") -> 6 * HOUR
             p.startsWith("/playlists/") -> 30 * MIN
             fixed(p) -> 7 * DAY
+            // (API_MIN_PLAN C6: explore's genre and era shelves are searches with filters, the same for days: 7 days;
+            // "new" ones a day)
+            p.startsWith("/search") && !webFirst(p) -> if (p.contains("tag%3Anew") || p.contains("tag:new")) DAY else 7 * DAY
             p.startsWith("/search") -> 6 * HOUR
             slow(p) -> DAY
             else -> 30 * MIN

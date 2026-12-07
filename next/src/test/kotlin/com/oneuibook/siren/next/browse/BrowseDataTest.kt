@@ -298,6 +298,15 @@ class BrowseDataTest {
         assertEquals(0, f.sent.count { it.contains("/contains") })
     }
 
+    /** API_MIN_PLAN C6: explore's filtered shelf searches are kept 7 days ("new" a day), a typed search 6 h. */
+    @Test fun filteredShelfSearchesAreKeptLonger() {
+        fun q(t: String) = "/search?type=track&limit=10&q=" + SpotifyBrowse.enc(t)
+        assertEquals(7 * 24 * 3600_000L, SpotifyBrowse.freshMs(q("genre:\"k-pop\" year:2024-2026")))
+        assertEquals(7 * 24 * 3600_000L, SpotifyBrowse.freshMs(q("year:1990-1999")))
+        assertEquals(24 * 3600_000L, SpotifyBrowse.freshMs("/search?type=album&limit=10&q=" + SpotifyBrowse.enc("tag:new")))
+        assertEquals(6 * 3600_000L, SpotifyBrowse.freshMs(q("night dancer")))
+    }
+
     /** API_MIN_PLAN C2: a saved album and a followed artist come from the kept lists (every page), never `/contains`. */
     @Test fun savedAndFollowedComeFromTheKeptLists() {
         val f = Fixtures("saved_lists")
