@@ -69,10 +69,10 @@ object ArtistFetch {
     /**
      * [id]'s record brought up to date: [spotUrl] (Spotify's photo) kept with its colours when new; with [apple] on and
      * the record due (or its kept photo gone), Apple asked with [titles] (the artist's songs and records on Spotify) in
-     * [country]'s store. Returns the record as kept.
+     * [country]'s store, its pictures [px] wide (R4). Returns the record as kept.
      */
     fun refresh(keep: ArtistKeep, id: String, name: String, titles: Collection<String>, spotUrl: String?, country: String, apple: Boolean,
-                now: Long = System.currentTimeMillis()): ArtistKeep.Rec? {
+                now: Long = System.currentTimeMillis(), px: ArtistArt.Px = ArtistArt.Px()): ArtistKeep.Rec? {
         var r = keep.get(id) ?: ArtistKeep.Rec(id, name, seen = now)
         if (name.isNotEmpty()) r = r.copy(name = name)
         var spot: ByteArray? = null
@@ -89,7 +89,7 @@ object ArtistFetch {
         }
         val lost = r.found && keep.file(id, ArtistKeep.HERO) == null
         if (apple && (keep.due(r, now) || lost)) {
-            val o = ArtistArt.find(name.ifEmpty { r.name }, country, titles)
+            val o = ArtistArt.find(name.ifEmpty { r.name }, country, titles, px)
             last = (name.ifEmpty { r.name }) + ": " + o.line()
             val f = o.found
             if (f != null) {

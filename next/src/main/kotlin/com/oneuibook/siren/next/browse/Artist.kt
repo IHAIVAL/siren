@@ -201,6 +201,8 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     val apple = com.oneuibook.siren.next.settings.Looks.appleArtist
     var rec by remember(item.id) { mutableStateOf(keep.get(item.id)) }
     val spotImage = artist.bigImage ?: artist.image
+    // (2.0.0 b68 item 17 R4) Apple's round photo and logo asked as wide as this screen draws them
+    val px = ArtistArt.Px.of(LocalDensity.current.density)
     val settled = top !is Loaded.Loading && rel !is Loaded.Loading && ov !is Loaded.Loading
     LaunchedEffect(item.id) { withContext(Dispatchers.IO) { keep.opened(item.id) } }
     LaunchedEffect(item.id, apple, settled, spotImage) {
@@ -211,7 +213,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         val titles = if (settled) topL.map { it.title } + (rel as? Loaded.Ok)?.value.orEmpty().map { it.title } else emptyList()
         rec = withContext(Dispatchers.IO) {
             val country = runCatching { m.spotify.fromSaved { m.spotify.get("/me") }.optString("country") }.getOrNull().orEmpty()
-            com.oneuibook.siren.next.keep.ArtistFetch.refresh(keep, item.id, artist.title, titles, spotImage, country, apple && settled)
+            com.oneuibook.siren.next.keep.ArtistFetch.refresh(keep, item.id, artist.title, titles, spotImage, country, apple && settled, px = px)
         } ?: rec
     }
     val shown = remember(rec, apple) { ArtistLook.shown(keep, rec, apple) }

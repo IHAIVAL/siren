@@ -29,6 +29,24 @@ object ArtistArt {
     /** The round photo's width: enough for the widest circle the head draws (280dp at 3x). */
     const val ROUND_W = 840
     const val LOGO_W = 840
+    /** (2.0.0 b68 item 17 R4) Widest the round head draws ([ArtistLook.ROUND_MAX]) and the logo ([LOGO_MAX_DP]), in dp. */
+    const val ROUND_MAX_DP = 280
+    const val LOGO_MAX_DP = 420
+
+    /**
+     * (R4) The widths asked of Apple's picture host. The defaults are what was always asked. [of] fits the round photo
+     * and the logo to what this screen draws at most (never more than the defaults); the wide photo stays [HERO_W]: the
+     * head cuts it to its own height, wider than the page (a 16:9 photo under a phone's 1.15 × width head is drawn about
+     * 2200 px wide), so a smaller one would only be blurrier.
+     */
+    data class Px(val hero: Int = HERO_W, val round: Int = ROUND_W, val logo: Int = LOGO_W) {
+        companion object {
+            fun of(density: Float): Px = Px(HERO_W,
+                minOf(ROUND_W, Math.ceil(ROUND_MAX_DP * density.toDouble()).toInt()).coerceAtLeast(1),
+                minOf(LOGO_W, Math.ceil(LOGO_MAX_DP * density.toDouble()).toInt()).coerceAtLeast(1))
+        }
+    }
+
     const val UA = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
     /** One answer: its HTTP code, its body (null: none, or over the limit), where it moves to (a redirect). */
@@ -166,7 +184,7 @@ object ArtistArt {
      * `artwork`) with a square `cc` cut. The colours, the logo and the moving photo are read the same way for both;
      * the moving photo is only ever drawn on the wide shape.
      */
-    fun parsePage(html: String, appleId: String, page: String): Found? {
+    fun parsePage(html: String, appleId: String, page: String, px: Px = Px()): Found? {
         val raw = SERVER_DATA.find(html)?.groupValues?.get(1)?.trim() ?: return null
         val root: Any = runCatching { if (raw.startsWith("[")) JSONArray(raw) else JSONObject(raw) }.getOrNull() ?: return null
         val head = withKey(root, "artistLogo") ?: return null
@@ -182,8 +200,8 @@ object ArtistArt {
         val bg = colour(paint?.opt("bgColor"))
         return Found(
             appleId, page,
-            hero = if (wide) pic(art, HERO_W, "jpg") else pic(round, ROUND_W, "jpg", crop = "cc", square = true),
-            logo = pic(logo, LOGO_W, "png"),
+            hero = if (wide) pic(art, px.hero, "jpg") else pic(round, px.round, "jpg", crop = "cc", square = true),
+            logo = pic(logo, px.logo, "png"),
             bg = bg,
             text1 = colour(paint?.opt("textColor1")),
             key = colour(head.opt("keyColor")).takeIf { it != 0 } ?: colour((head.opt("keyColor") as? JSONObject)?.opt("hex")),
@@ -207,7 +225,7 @@ object ArtistArt {
      * no such name, Japan's and the US's are asked once each. [known]: titles of the artist's songs and records on Spotify;
      * with none, nothing is taken (a same-named other artist cannot be told apart) and the outcome is not a "none".
      */
-    fun find(name: String, country: String, known: Collection<String>): Outcome {
+    fun find(name: String, country: String, known: Collection<String>, px: Px = Px()): Outcome {
         val want = norm(name)
         if (want.isEmpty()) return Outcome(null, "name", note = "empty")
         val mine = known.map { title(it) }.filter { it.isNotEmpty() }.toSet()
@@ -225,14 +243,14 @@ object ArtistArt {
                 val (l, lg) = json("https://itunes.apple.com/lookup?id=$id&entity=song&limit=200&country=$c")
                 if (l == null) { last = Outcome(null, "lookup", lg?.code ?: 0, "itunes.apple.com"); continue }
                 if (titles(l).none { it in mine }) continue
-                return page(id, link.substringBefore('?'))
+                return page(id, link.substringBefore('?'), px)
             }
         }
         return if (answered && (last == null || last.stage == "search")) Outcome(null, "match", note = "no artist with these songs") else last ?: Outcome(null, "match")
     }
 
     /** L3: the artist's page read (one redirect within music.apple.com followed). */
-    fun page(id: String, link: String): Outcome {
+    fun page(id: String, link: String, px: Px = Px()): Outcome {
         if (!pageAllowed(link)) return Outcome(null, "page", host = host(link).orEmpty(), note = "host not allowed")
         var url = link
         var g = runCatching { net.get(url, MAX_HTML) }.getOrNull()
@@ -246,7 +264,7 @@ object ArtistArt {
         if (g.tooBig) return Outcome(null, "page", g.code, "music.apple.com", "over ${MAX_HTML / 1024 / 1024} MB")
         val body = g.body
         if (g.code != 200 || body == null) return Outcome(null, "page", g.code, "music.apple.com")
-        val f = parsePage(String(body, Charsets.UTF_8), id, url) ?: return Outcome(null, "parse", 200, "music.apple.com", "no artist header in the page")
+        val f = parsePage(String(body, Charsets.UTF_8), id, url, px) ?: return Outcome(null, "parse", 200, "music.apple.com", "no artist header in the page")
         if (f.hero == null) return Outcome(null, "parse", 200, "music.apple.com", "no photo")
         return Outcome(f, "page", 200, "music.apple.com")
     }

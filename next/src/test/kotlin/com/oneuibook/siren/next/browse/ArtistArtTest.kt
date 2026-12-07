@@ -122,6 +122,24 @@ class ArtistArtTest {
         assertEquals(nk.text1, ArtistLook.accent(nk.bg, nk.key, nk.text1))
     }
 
+    /** (2.0.0 b68 item 17 R4) the round photo and the logo asked as wide as the screen draws them, never wider than before. */
+    @Test fun picturesAreAskedAsWideAsTheScreenDrawsThem() {
+        val px = ArtistArt.Px.of(2.625f)
+        // the round head is at most 280dp (735 px here), the logo 420dp (1103 px, over the old 840: stays 840)
+        assertEquals(735, px.round); assertEquals(ArtistArt.LOGO_W, px.logo)
+        // the wide photo is cut to the head's height and drawn wider than the page: never asked smaller
+        assertEquals(ArtistArt.HERO_W, px.hero)
+        val round = ArtistArt.parsePage(String(res("page_nologo.html")), "1", "p", px)!!
+        assertEquals("https://is4-ssl.mzstatic.com/image/thumb/circle/735x735cc.jpg", round.hero!!.url)
+        val small = ArtistArt.Px.of(1.5f)
+        assertEquals(420, small.round); assertEquals(630, small.logo)
+        val wide = ArtistArt.parsePage(String(res("page_vaundy.html")), "1487570516", "p", small)!!
+        assertEquals("https://is3-ssl.mzstatic.com/image/thumb/Features/v4/aa/bb/logo.png/630x121bb.png", wide.logo!!.url)
+        assertEquals("https://is1-ssl.mzstatic.com/image/thumb/AMCArtistImages/v4/cc/dd/hero.jpg/1280x1280bb.jpg", wide.hero!!.url)
+        // a big screen never asks more than before
+        assertEquals(ArtistArt.Px(), ArtistArt.Px.of(4f))
+    }
+
     @Test fun hostsOutsideTheListAreRefused() {
         assertTrue(ArtistArt.pageAllowed("https://music.apple.com/jp/artist/x/1"))
         assertTrue(ArtistArt.pageAllowed("https://itunes.apple.com/search?term=a"))
