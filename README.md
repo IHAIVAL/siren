@@ -49,3 +49,6 @@ Spotify 곡은 앱 안의 "Siren" 플레이어(Spotify 공식 Web Playback SDK, 
 앱 업데이트: 설정 → 정보 → 업데이트 확인 (이 저장소의 최신 릴리스 APK를 받아 설치, 하루 한 번 자동 확인).
 
 Spotify는 Spotify AB의 상표이며, 이 앱은 Spotify와 제휴 관계가 없습니다.
+
+## 만든 사람
+- [IHAIVAL](https://github.com/IHAIVAL)
