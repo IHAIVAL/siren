@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
         // (API_MIN_PLAN B1: the web player's page comes up with the app, so screens' first questions find it)
         if (!com.oneuibook.siren.next.ci.Ci.on) app.browse.spotify.web?.foreground(true)
         startDevice()
-        app.spotify.refresh(force = true)
+        app.spotify.onForeground()
         app.main.removeCallbacks(poll)
         app.main.postDelayed(poll, SpotifyPlayback.POLL_MAX_MS)
     }

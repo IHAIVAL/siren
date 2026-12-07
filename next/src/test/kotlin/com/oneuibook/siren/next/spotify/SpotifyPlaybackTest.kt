@@ -126,6 +126,30 @@ class SpotifyPlaybackTest {
         assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player ") && it.contains("PHONE") && it.contains("\"play\":false") })
     }
 
+    /**
+     * API_MIN_PLAN C8: coming on screen while the in-app device plays and spoke lately asks nothing; otherwise once. The
+     * in-app device registering right after an empty answer takes the session without asking `/me/player` again.
+     */
+    @Test fun foregroundAndDeviceReadyAskOnlyWhenNeeded() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 10_000))
+        pb.onForeground()
+        assertEquals(0, sent.count { it.startsWith("GET /me/player") })
+        clock += SpotifyPlayback.FOREGROUND_FRESH_MS + 1
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren Next")) }
+        pb.onForeground()
+        assertEquals("its last state is old: asked once", 1, sent.count { it.startsWith("GET /me/player") })
+
+        val store2 = PlayerStore(); sent.clear()
+        val pb2 = SpotifyPlayback(store2, SpotifyApi(SpotifyAuth(prefs, http), prefs, http, sleep = {}), prefs, dev, { it() }, { _, _ -> }, { clock })
+        routes["GET /me/player"] = { HttpResponse(204, "") }
+        pb2.onForeground()
+        clock += 3000
+        pb2.onDeviceReady("PHONE")
+        assertEquals(1, sent.count { it.startsWith("GET /me/player") })
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player ") && it.contains("PHONE") })
+    }
+
     @Test fun staleAnswersAndTheSongJustLeftAreIgnored() {
         pb.applyApi(org.json.JSONObject(player("T1", "TV", "TV")), clock)
         clock += 100

@@ -88,6 +88,13 @@ class SpotifyPlayback(
         /** How long after the song's expected end the player is asked. */
         const val POLL_END_MARGIN_MS = 1_500L
         const val POLL_SESSION_MS = 180_000L
+        /**
+         * API_MIN_PLAN C8: coming on screen asks nothing while the in-app device plays here and said something this
+         * recently (it says when playback leaves it, onSdkLost).
+         */
+        const val FOREGROUND_FRESH_MS = 5 * 60_000L
+        /** C8: the in-app device registering uses a `/me/player` answer this recent instead of asking again. */
+        const val ANSWER_REUSE_MS = 15_000L
         /** C7: a reported position this close to the player's own clock keeps the clock (Prism 1.2 s). */
         const val SMOOTH_MS = 1200L
         /** After ⏭/⏮ through the session: if by then it names another song than the one shown, ask once (old rule). */
@@ -189,8 +196,21 @@ class SpotifyPlayback(
         lastRefresh = now
         io {
             val o = runCatching { api.call("GET", "/me/player?additional_types=track,episode") }.getOrNull() ?: return@io
+            answeredAt = clock()
             applyApi(o, now)
         }
+    }
+
+    /** When `/me/player` last answered (C8). */
+    @Volatile private var answeredAt = Long.MIN_VALUE / 2
+
+    /**
+     * The app came on screen (API_MIN_PLAN C8): `/me/player`, unless the in-app device plays here and its last state is
+     * recent (it says itself when playback leaves it).
+     */
+    fun onForeground() {
+        if (inAppActive && !device.failed && clock() - sdkAt < FOREGROUND_FRESH_MS) return
+        refresh(force = true)
     }
 
     private var refreshQueued = false
@@ -356,9 +376,13 @@ class SpotifyPlayback(
     /** The in-app device registered: it takes the session only when nothing plays or waits anywhere (12-03). */
     fun onDeviceReady(id: String) {
         if (store.value.playback.playing || reportedDevice != null) return
+        // (C8: the app's start asked `/me/player` a moment ago and Spotify had no session: not asked twice)
+        val known = clock() - answeredAt < ANSWER_REUSE_MS
         io {
-            val o = runCatching { api.call("GET", "/me/player") }.getOrNull() ?: return@io
-            if (o.length() > 0) { applyApi(o, clock()); return@io }
+            if (!known) {
+                val o = runCatching { api.call("GET", "/me/player") }.getOrNull() ?: return@io
+                if (o.length() > 0) { applyApi(o, clock()); return@io }
+            }
             if (store.value.playback.playing || reportedDevice != null || device.deviceId != id) return@io
             runCatching {
                 api.call("PUT", "/me/player", JSONObject().put("device_ids", JSONArray().put(id)).put("play", false).toString())
