@@ -316,15 +316,19 @@ private fun nothing(v: Any?): Boolean = when (v) {
 }
 
 /**
- * [load] run twice: once from the kept answers only (instant, no network), then for real. [key] changes start over
+ * [load] run twice: once from the kept answers only (in memory at once; on disk a frame later, off the main thread; no
+ * network), then for real. [key] changes start over
  * (pull to refresh passes a new one).
  */
 @Composable
 fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<T> {
     var v by remember(key) {
-        mutableStateOf<Loaded<T>>(runCatching { spotify.fromSaved(load) }.getOrNull()?.takeUnless(::nothing)?.let { Loaded.Ok(it, false) } ?: Loaded.Loading)
+        mutableStateOf<Loaded<T>>(runCatching { spotify.fromMemory(load) }.getOrNull()?.takeUnless(::nothing)?.let { Loaded.Ok(it, false) } ?: Loaded.Loading)
     }
     LaunchedEffect(key) {
+        // (speed plan S3: what is kept only on disk is read here, off the main thread, a frame after the first draw)
+        if (v !is Loaded.Ok) withContext(Dispatchers.IO) { runCatching { spotify.fromSaved(load) }.getOrNull() }
+            ?.takeUnless(::nothing)?.let { if (v !is Loaded.Ok) v = Loaded.Ok(it, false) }
         // (API diet A6, 0.0.8 b49 feedback 4–5: a list Spotify asked to wait for is asked again when the wait ends; what
         // was shown stays meanwhile. 0.0.12 feedback B/D: for as long as the list is on screen, not four times and then
         // grey cards for good)

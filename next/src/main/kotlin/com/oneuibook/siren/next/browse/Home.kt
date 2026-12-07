@@ -190,6 +190,14 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
     val profile by m.profile.collectAsState()
     val liked by m.checks.collectAsState()
     LaunchedEffect(Unit) { m.loadProfile() }
+    // (speed plan S3: every row's kept answers read into memory off the main thread, so rows scrolled to draw at once)
+    LaunchedEffect(refresh) {
+        if (!m.loggedIn()) return@LaunchedEffect
+        val specs = homeSpecs(m, ctx)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            for (sp in specs) if (sp is Shelf) runCatching { m.spotify.fromSaved { sp.load(0) } }
+        }
+    }
     PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = m::pullRefresh, refreshBusy = m::refreshBusy,
         titleExtra = { HomeTitlePill(m) }) {
         if (!m.loggedIn()) {

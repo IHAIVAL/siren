@@ -240,6 +240,19 @@ class SpotifyBrowse(
         try { return block() } finally { savedOnly.remove() }
     }
 
+    private val memOnlyTl = ThreadLocal<Boolean>()
+
+    /**
+     * Speed plan S3: [fromSaved] from what is in memory only (no file read, no JSON parse while a frame is drawn); what
+     * is only on disk is [NotSaved] here and read off the main thread ([rememberLoaded]'s first value).
+     */
+    fun <T> fromMemory(block: () -> T): T {
+        memOnlyTl.set(true)
+        try { return fromSaved(block) } finally { memOnlyTl.remove() }
+    }
+
+    private fun memOnly(): Boolean = memOnlyTl.get() == true
+
     class NotSaved(path: String) : Exception("not saved: $path")
 
     /** GET [path] (blocking, off the main thread): fresh saved answer, else Spotify, else the saved one, else the error. */
@@ -254,7 +267,7 @@ class SpotifyBrowse(
     private fun getExact(path: String): JSONObject {
         // (a page's first draw: a dropped answer too, so a pull to refresh keeps the rows it had until the fresh ones
         // come, rather than grey cards; Fable 0.0.13 b62 analysis, fix 2)
-        if (savedOnly.get() == true) return (if (cacheable(path)) lastKept(path) else null) ?: throw NotSaved(path)
+        if (savedOnly.get() == true) return (if (!cacheable(path)) null else if (memOnly()) mem[path]?.json else lastKept(path)) ?: throw NotSaved(path)
         if (!cacheable(path)) return api.call("GET", path)
         val s = saved(path)
         if (s != null && now() - savedAt(path) < freshMs(path)) return s
@@ -339,6 +352,7 @@ class SpotifyBrowse(
      * asked when none is fresh (its page may take a while to start), else the last kept one however old. Off the main thread.
      */
     fun web(path: String, wait: Boolean): JSONObject? {
+        if (savedOnly.get() == true && memOnly()) return mem[path]?.json
         val s = saved(path)
         if (savedOnly.get() == true) return s
         if (s != null && now() - savedAt(path) < freshMs(path)) return s
