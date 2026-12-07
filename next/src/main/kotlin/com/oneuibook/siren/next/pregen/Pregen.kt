@@ -201,26 +201,73 @@ object Pregen {
         fun finished(sum: IntArray?) {}
         fun sleep(ms: Long) = Thread.sleep(ms)
         fun now(): Long = System.currentTimeMillis()
+        /** How long Spotify still asks the app to wait (429), 0 none. */
+        fun waitMs(): Long = 0L
     }
 
-    /** The liked songs, newest first; null when Spotify could not be read. */
+    /** The liked list kept between runs (0.0.12 feedback B/D: the list is not read whole every six hours). */
+    const val LIST_FILE = "liked_list.json"
+    /** A kept list is used this long while the first page shows the same count and newest song. */
+    const val LIST_KEEP_MS = 24L * 3600 * 1000
+    /** Between two pages of the liked list (it was 0: a thousand songs were twenty requests in six seconds). */
+    const val PAGE_GAP_MS = 1500L
+
+    /** True after a run whose list stopped short (Spotify asked to wait): no song is taken as unliked from it. */
+    @Volatile var listShort = false
+        private set
+
+    /**
+     * The liked songs, newest first; null when Spotify could not be read. (0.0.12 feedback B/D, Spotify's waits that
+     * left home's rows empty: likely this list read whole at every run) The list kept from the last run is used for a
+     * day while the first page has the same count and newest song; the pages are asked 1.5 s apart; a wait (429) stops
+     * the reading, and no run starts during one.
+     */
     private fun liked(env: Env): List<Track>? {
+        listShort = false
+        if (env.waitMs() > 0L) return null
+        val first = env.likedPage(0) ?: return null
+        val total = first.optInt("total", -1)
+        val head = first.optJSONArray("items")?.optJSONObject(0)?.optJSONObject("track")?.optString("id").orEmpty()
+        val kept = readList(env.dir)
+        if (kept != null && kept.total == total && kept.head == head && env.now() - kept.at < LIST_KEEP_MS) return kept.tracks.mapNotNull(SpotifyMapping::track)
         val out = ArrayList<Track>()
+        val raw = ArrayList<JSONObject>()
         val seen = HashSet<String>()
         var offset = 0
+        var o: JSONObject = first
         while (out.size < MAX_SONGS && !cancel) {
-            val o = env.likedPage(offset) ?: return if (offset == 0) null else out
             val items = o.optJSONArray("items") ?: break
             for (i in 0 until items.length()) {
                 val tj = items.optJSONObject(i)?.optJSONObject("track") ?: continue
                 if (tj.optBoolean("is_local")) continue
                 val t = SpotifyMapping.track(tj) ?: continue
-                if (seen.add(t.id.value)) out += t
+                if (seen.add(t.id.value)) { out += t; raw += tj }
             }
-            if (items.length() < 50 || o.isNull("next")) break
+            if (items.length() < 50 || o.isNull("next")) { writeList(env.dir, KeptList(env.now(), total, head, raw)); return out }
             offset += 50
+            env.sleep(PAGE_GAP_MS)
+            if (env.waitMs() > 0L) break
+            o = env.likedPage(offset) ?: break
         }
+        if (cancel || out.size >= MAX_SONGS) return out
+        // stopped short: the songs read, then the rest of the last whole list; none of them counted as unliked
+        listShort = true
+        kept?.tracks?.mapNotNull(SpotifyMapping::track)?.forEach { if (seen.add(it.id.value)) out += it }
         return out
+    }
+
+    private class KeptList(val at: Long, val total: Int, val head: String, val tracks: List<JSONObject>)
+
+    private fun readList(dir: File): KeptList? = runCatching {
+        val o = JSONObject(File(dir, LIST_FILE).readText())
+        val a = o.getJSONArray("tracks")
+        KeptList(o.getLong("at"), o.getInt("total"), o.getString("head"), (0 until a.length()).map { a.getJSONObject(it) })
+    }.getOrNull()
+
+    private fun writeList(dir: File, l: KeptList) = runCatching {
+        dir.mkdirs()
+        File(dir, LIST_FILE).writeText(JSONObject().put("at", l.at).put("total", l.total).put("head", l.head)
+            .put("tracks", org.json.JSONArray().apply { l.tracks.forEach { put(it) } }).toString())
     }
 
     /** A run (its own thread): every liked song made ready; true when it got through all of them. */
@@ -232,7 +279,7 @@ object Pregen {
         val st = readState(env.dir)
         // songs no longer liked: their state and the mirrors made for them go
         val ids = songs.mapTo(HashSet()) { it.id.value }
-        val gone = st.keys.filter { it !in ids }
+        val gone = if (listShort) emptyList() else st.keys.filter { it !in ids }
         for (k in gone) {
             st[k]?.art?.takeIf { it.isNotEmpty() && st[k]!!.mirror }?.let { env.dropMirror(it) }
             st.remove(k)
@@ -435,6 +482,7 @@ object Pregen {
             return cm.activeNetwork != null && (byHand || !cm.isActiveNetworkMetered)
         }
         override fun likedPage(offset: Int): JSONObject? = runCatching { app.browse.spotify.get("/me/tracks?limit=50&offset=$offset") }.getOrNull()
+        override fun waitMs() = app.browse.spotify.browseWaitMs()
         override fun lyrics(t: Track) = app.lyrics.ahead(t)
         override fun kept(id: String) = app.lyrics.kept(TrackId(id))
         override fun wantKo() = korean && app.browse.lyrics.koTrans()

@@ -121,7 +121,12 @@ class PregenTest {
         var time = 1_000_000_000L
         override fun loggedIn() = logged
         override fun network(byHand: Boolean) = online
+        val pages = ArrayList<Int>()
+        var wait = 0L
+        val slept = ArrayList<Long>()
+        override fun waitMs() = wait
         override fun likedPage(offset: Int): JSONObject? {
+            pages += offset
             val a = JSONArray(); liked.drop(offset).take(50).forEach { a.put(item(it)) }
             return JSONObject().put("items", a).put("next", if (offset + 50 < liked.size) "more" else JSONObject.NULL)
         }
@@ -140,8 +145,37 @@ class PregenTest {
         override fun mirror(url: String) = synchronized(mirrors) { mirrors.add(url); true }
         override fun mirrorBytes() = 0L
         override fun dropMirror(url: String) { synchronized(dropped) { dropped += url } }
-        override fun sleep(ms: Long) {}
+        override fun sleep(ms: Long) { slept += ms }
         override fun now() = time
+    }
+
+    /**
+     * 0.0.12 feedback B/D (home rows empty while Spotify asked to wait; this run read the whole liked list every six
+     * hours, its pages back to back): the pages 1.5 s apart; the next run within a day with the same newest song reads
+     * only the first page; no run reads anything during a wait.
+     */
+    @Test fun theLikedListIsNotReadWholeEveryRun() {
+        val d = tmp()
+        val env = Fake(d, (1..120).map { "x$it" })
+        assertTrue(Pregen.run(env, byHand = false))
+        assertEquals(listOf(0, 50, 100), env.pages)
+        assertEquals(listOf(Pregen.PAGE_GAP_MS, Pregen.PAGE_GAP_MS), env.slept.filter { it == Pregen.PAGE_GAP_MS })
+        env.pages.clear()
+        env.time += 6 * 3600_000L
+        assertTrue(Pregen.run(env, byHand = false))
+        assertEquals("the kept list: only the first page asked", listOf(0), env.pages)
+        assertEquals(120, Pregen.total)
+        // a newly liked song on top: read again
+        env.pages.clear()
+        env.liked = listOf("new") + env.liked
+        Pregen.run(env, byHand = false)
+        assertEquals(listOf(0, 50, 100), env.pages)
+        // while Spotify asks to wait nothing is asked
+        env.pages.clear()
+        env.wait = 60_000L
+        assertFalse(Pregen.run(env, byHand = false))
+        assertTrue(env.pages.isEmpty())
+        assertEquals(Pregen.STOP_LIST, Pregen.stopped)
     }
 
     @Test fun aRunMakesEveryLikedSongReadyAndCarriesOn() {
