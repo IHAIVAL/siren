@@ -51,9 +51,12 @@ class SpotifyBrowse(
 
         /** How long an answer is used without asking again (old Spotify.cacheTtlMs). */
         fun freshMs(p: String): Long = when {
-            p.startsWith("/me/player/recently-played") -> 30 * MIN
+            // (API_MIN_PLAN C4: the user's own lists 30 min → 6 h; a pull to refresh asks at once, the app's own likes,
+            // saves and follows patch them (C3), and home's recent row leads with the places the app played itself)
+            p.startsWith("/me/player/recently-played") -> 6 * HOUR
             p.startsWith("/me/top/") -> DAY   // (A9: was 6 h; Spotify's own top lists change slowly)
-            p.startsWith("/me/") || p.startsWith("/playlists/") -> 30 * MIN
+            p.startsWith("/me/") -> 6 * HOUR
+            p.startsWith("/playlists/") -> 30 * MIN
             fixed(p) -> 7 * DAY
             p.startsWith("/search") -> 6 * HOUR
             slow(p) -> DAY

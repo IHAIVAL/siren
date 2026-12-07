@@ -42,7 +42,7 @@ class BrowseDataTest {
         assertEquals(1, f.spotify.page("/me/playlists?limit=50").length())
         f.spotify.page("/me/playlists?limit=50")
         assertEquals("fresh answer: not asked again", 1, n)
-        f.clock += 31 * 60_000L
+        f.clock += SpotifyBrowse.freshMs("/me/playlists?limit=50") + 60_000L
         assertEquals("rate limited: the kept answer", 1, f.spotify.page("/me/playlists?limit=50").length())
         assertEquals(2, n)
     }
@@ -84,7 +84,7 @@ class BrowseDataTest {
         f.ok("/me/playlists?limit=50", Fixtures.page(Fixtures.playlist("p1", "A")))
         f.spotify.get("/me/playlists?limit=50")
         f.answers["/me/playlists?limit=50"] = { HttpResponse(429, "{}", mapOf("Retry-After" to "60")) }
-        f.clock += 31 * 60_000L
+        f.clock += SpotifyBrowse.freshMs("/me/playlists?limit=50") + 60_000L
         f.spotify.get("/me/playlists?limit=50")
         val r = f.model.refresh
         f.model.pullRefresh()
@@ -138,7 +138,10 @@ class BrowseDataTest {
         assertEquals(24 * 3600_000L, SpotifyBrowse.freshMs("/me/top/artists?limit=50&time_range=medium_term"))
     }
 
-    /** API diet A12: a playlist past its 30 minutes is not asked again while my playlists list the same snapshot_id. */
+    /**
+     * API diet A12: a playlist past its 30 minutes is not asked again while my playlists list the same snapshot_id (my
+     * playlists asked again after their 6 h, C4).
+     */
     @Test fun aPlaylistIsAskedAgainOnlyWhenItsSnapshotChanged() {
         val f = Fixtures("snap")
         fun mine(snap: String) = Fixtures.page(Fixtures.playlist("p1", "A").put("snapshot_id", snap))
@@ -147,11 +150,11 @@ class BrowseDataTest {
         f.ok("/playlists/p1/items?limit=50", Fixtures.page(JSONObject().put("item", Fixtures.track("t1", "S", "A"))))
         f.spotify.get(SpotifyBrowse.MY_PLAYLISTS); f.spotify.get("/playlists/p1"); f.spotify.page("/playlists/p1/items?limit=50")
         assertEquals(3, f.sent.size)
-        f.clock += 31 * 60_000L
+        f.clock += SpotifyBrowse.freshMs(SpotifyBrowse.MY_PLAYLISTS) + 60_000L
         f.spotify.get(SpotifyBrowse.MY_PLAYLISTS)
         f.spotify.get("/playlists/p1"); f.spotify.page("/playlists/p1/items?limit=50")
         assertEquals("only my playlists asked again", 4, f.sent.size)
-        f.clock += 31 * 60_000L
+        f.clock += SpotifyBrowse.freshMs(SpotifyBrowse.MY_PLAYLISTS) + 60_000L
         f.ok("/me/playlists?limit=50", mine("s2"))
         f.spotify.get(SpotifyBrowse.MY_PLAYLISTS)
         f.spotify.get("/playlists/p1"); f.spotify.page("/playlists/p1/items?limit=50")
