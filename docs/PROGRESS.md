@@ -4547,3 +4547,20 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 - 테스트: `ControlsClockTest` 7개, `LayoutTest.lyricsControlsLeaveOnOneColumnOnly`(모든 기기, 분할 0/1: 사라지면 알파 0·바닥까지, 가사 칸·부르는 줄·view 같음, 시트·닫힌 가사·두 칸은 값 무시), 동작 검사 **L13**(계획엔 L8이지만 L8은 이미 있음): 5초 뒤 Aa·플래토 없음·가사 바닥까지, 숨은 플래토 자리 탭 → 돌아오고 ⏯ 안 눌림, 숨은 상태 줄 탭 → 이동, 일시정지 10초 → 그대로. 기존 `lyricsPagePutsTheCoverInTheHeaderAndCompactsThePlateau`의 "가사가 버튼 줄 바닥까지"는 `lyrics.b` 대신 `lyricsFoot`로 봄(같은 뜻, 칸이 바닥까지 늘어서).
 - 결과: 단위 577 통과, 동작 검사 4개 기기 통과(새 실패 없음). APK는 만들지 않음(7higg8에서 코디네이터가 합침).
 - 기기 확인(계획 §5) 남음: 폰·폴드 울트라 커버·와이드 폴드 커버·폴드 울트라 분할에서 5초 뒤 사라짐, 탭/스크롤/줄 탭, 일시정지, Aa·⋮·출력 메뉴 5초 넘게, 사라진 채 뒤로/아래로 끌기/머리 탭, 핸들 확장·회전·접기, 두 칸 화면은 안 숨음.
+
+### 0.0.16: 추가 수정 + 앱 속도 + 웹 플레이어 로그인 필수 (12-07, Opus 스레드, 7higg8 @ f60677c0 위)
+
+속도 계획: Fable `/mnt/project-files/next-009-feedback/speed-plan.md` (사용자 15:32 KST "전체적인 앱 속도 관리 필요"). 웹 로그인 필수: 사용자 15:45 KST "웹 로그인하니까 됨. 이거 필수로 하게 만들자".
+
+| 항목 | 고친 것 | 테스트 |
+|---|---|---|
+| 좋아요 곡 미리 만들기가 웹 로그인 없이 안 돎 (b63 자가 진단) | `Pregen.likedPage`: 웹 플레이어가 못 읽으면 개발자 API로 | 기존 `PregenTest` |
+| Spotify가 만든 플레이리스트 빈 화면 | API가 403/404면 `not_own_playlist`: "읽을 수 없는 플레이리스트" + 웹 로그인 버튼 | `BrowseDataTest.spotifysOwnRefusedPlaylistIsSaidUnreadable` |
+| S0 측정 | `FrameStats`: 0.5 ms 단위 프레임 시간, p50/p95/p99, `shortLine`/`summary`(느린 프레임 구간, 오래 걸린 메인 스레드 작업 5개). `ci/Startup`: 프로세스 시작 → 첫 프레임 → 홈 첫 줄(보관 답) → 첫 새 줄, 마지막 5번 파일에. 자가 진단 `device/speed` 항목, 피드백 보고 한 줄 | 없음(기기 값) |
+| S1 빠른 테스트 빌드 | 빌드 종류 `fast`(Gradle이 test로 시작하는 이름을 거부): release 설정(R8, 비디버그) + CI 디버그 키 + Siren Next 패키지. next.yml이 `assembleFast`로 APK. 프레임 기록은 계속, 메인 스레드 메시지 기록은 설정 > 디버그 토글. 자동 업데이트 확인은 release에서만(`BUILD_TYPE`) | 로컬 `assembleFast` |
+| S2 시작 때 겹치는 일 | 앱이 화면에 있으면 미리 만들기는 한 곡씩(`Env.onScreen`, 화면 밖이면 작업자 4), 아티스트 준비는 3초 간격. 웹 플레이어 페이지는 화면에 온 뒤 2.5초에(그 전에 웹이 필요한 질문이 오면 바로). 스크립트 읽기는 이미 값이 없을 때만(그대로) | `PregenTest.onScreenOneSongAtATime` |
+| S3 메인 스레드 파일 읽기 | `rememberLoaded`의 첫 값은 `fromMemory`(메모리만), 파일은 IO에서 한 프레임 뒤. 홈은 열릴 때 모든 줄의 보관 답을 IO에서 메모리로 | 기존 동작 검사 |
+| 가사 컨트롤 숨은 상태의 탭 (Ally QA b65, 3/3) | 숨은 상태의 탭은 컨트롤만 부르고 줄 이동 안 함(손가락을 뗄 때를 먼저 가져감). 끌기는 그대로 가사 스크롤, 보일 때 줄 탭은 이동 | 동작 검사 L13 바꿈: 숨은 상태 탭 → 이동 없음 + 돌아옴, 보일 때 탭 → 이동 |
+| 웹 플레이어 로그인 필수 | `browse/WebGate`: Spotify 연결 뒤 웹 세션이 없으면 앱 전체를 덮는 카드 + 로그인 버튼(처음 설정 5단계 "(필수)", 나중에 로그아웃돼도). 2초마다 IO에서 쿠키 확인. 로그인 창을 두 번 실패로 닫으면 "이번만 나중에"(앱을 잠그지 않게). 웹 플레이어를 설정에서 끄면 안 뜸. 그동안 목록은 개발자 API로 계속 | `WebGateTest` |
+
+[실기기] 빠른 빌드에서 웹 플레이어·Connect·Canvas가 그대로 도는지(R8), 처음 실행/로그아웃 때 웹 로그인 카드, 자가 진단 `speed` 항목 값.
