@@ -1,0 +1,521 @@
+{
+ "app": "next-2.0.1",
+ "device": "samsung SM-F956N",
+ "android": "17",
+ "started": "2026-12-08T08:55:21+09:00",
+ "seconds": 96,
+ "items": [
+  {
+   "section": "device",
+   "name": "phone and app",
+   "status": "INFO",
+   "summary": "2.0.1 · SM-F956N · Android 17",
+   "ms": 0,
+   "detail": "app: Siren Next 2.0.1 (code 69, fast)\ndevice: samsung SM-F956N (q6q), Android 17 \/ API 37, One UI 9.0\nWebView: com.google.android.webview 158.0.8127.92\nlanguage: ko_KR\nwindow: 391x960dp, density 2.4750001, refresh 120 Hz\nbattery saver: false\nnetwork: Wi-Fi\nplaying: Imagine Dragons, JID, Arcane, League of Legends - Enemy (with JID) - from the series Arcane League of Legends (SPOTIFY, 173 s, playing)"
+  },
+  {
+   "section": "device",
+   "name": "crashes and freezes",
+   "status": "INFO",
+   "summary": "last 24 h: 0 crash(es), 0 freeze(s) (ANR) · last exit 12-08 08:49:23 exited itself",
+   "ms": 0,
+   "detail": "12-08 08:49:23 · exited itself · importance 400 · stop io.github.ihaival.siren.next due to SPEG"
+  },
+  {
+   "section": "device",
+   "name": "speed",
+   "status": "INFO",
+   "summary": "slow frames 0.4% of 726, frame ms p50 6.5 \/ p95 10.0 \/ p99 18.5 (120 Hz) · start: first frame 0.22 s, home row 47.41 s, fresh row 47.42 s",
+   "ms": 0,
+   "detail": "slow frames 0.4% of 726, frame ms p50 6.5 \/ p95 10.0 \/ p99 18.5 (120 Hz)\nrecorded over 10 s, 0 not measured\nslow frames, avg ms: delay=15.8 anim=5.1 draw=1.1 issue=10.2 swap=0.4 gpu=1.2 total=33.9\nsections (avg ms, max ms, ms in slow frames):\n  stage: 0.5, 3.0, 0.1\n  Lyrics.drawRow: 0.1, 0.8, 0.1\n  plateau.face: 0.1, 1.3, 0.0\n  Lyrics.drawVertices: 0.0, 0.5, 0.0\n  stage.mirror: 0.0, 0.0, 0.0\n  Lyrics.layerCache: 0.0, 0.0, 0.0\nlongest main-thread work (count, total ms, max ms):\n\nthis start: first frame 0.22 s, home row 47.41 s, fresh row 47.42 s\nlast starts:\n  12-08 08:50 first frame 0.22 s, home row 47.41 s, fresh row 47.42 s"
+  },
+  {
+   "section": "device",
+   "name": "lyrics page frames",
+   "status": "INFO",
+   "summary": "lyrics page not shown since the last report: open it for a minute, then run again",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "player",
+   "name": "layout now",
+   "status": "INFO",
+   "summary": "window 391x960 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,391.1,960.0\npane: 0.0,968.0,391.1,1928.0\ncover: 0.0,1042.7,391.1,1433.9\nplateau: 8.0,1652.0,383.1,1832.0\nstrip: 8.0,1840.0,383.1,1912.0\nsheet: -488.9,553.9,880.0,1922.7\npicture: shots\/window.jpg"
+  },
+  {
+   "section": "player",
+   "name": "cover and mirror",
+   "status": "PASS",
+   "summary": "cover and mirror ready, 6 mirrors kept",
+   "ms": 0,
+   "detail": "cover address: yes\ncover: 640x640\nmirror: built\nnext two songs' mirrors built: 2\nmirrors kept on the phone: 6"
+  },
+  {
+   "section": "player",
+   "name": "round · pages",
+   "status": "INFO",
+   "summary": "pages with the music bar (see the picture)",
+   "ms": 0,
+   "detail": "picture: shots\/r1_pages.jpg"
+  },
+  {
+   "section": "player",
+   "name": "round · opened by the music bar",
+   "status": "PASS",
+   "summary": "ok largest move of the bar in one frame 0dp over 179 frames · ok the player grew over 45 frames",
+   "ms": 0,
+   "detail": "ok largest move of the bar in one frame 0dp over 179 frames\nok the player grew over 45 frames\ninfo largest move of the pane in one frame 986dp\ninfo music bar 64–327dp → 64–327dp"
+  },
+  {
+   "section": "player",
+   "name": "round · player · cover",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 · clip 720x1280, shown 1.00",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 0.0,74.7,391.1,465.9\nplateau: 8.0,684.0,383.1,864.0\nstrip: 8.0,872.0,383.1,944.0\nsheet: -488.9,-414.1,880.0,954.7\nCanvas: clip 720x1280, shown 1.00\npicture: shots\/r2_cover.jpg\nmirror seams: top: across 0.4, around 0.4, mirror texture 26.7; bottom: across 1.3, around 1.3, mirror texture 23.9; left: at the window's border; right: at the window's border"
+  },
+  {
+   "section": "player",
+   "name": "round · player · lyrics",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 28.0,50.4,92.0,114.4\nplateau: 8.0,736.0,383.1,916.0\nstrip: 8.0,924.0,383.1,996.0 content=0.0\nsheet: -52.0,-29.6,172.0,194.4\npicture: shots\/r2_lyrics.jpg"
+  },
+  {
+   "section": "player",
+   "name": "round · player · lyrics, controls gone",
+   "status": "INFO",
+   "summary": "gone by themselves after about 2.3 s",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 28.0,50.4,92.0,114.4\nplateau: 8.0,748.0,383.1,928.0\nsheet: -52.0,-29.6,172.0,194.4\npicture: shots\/r2_lyrics_quiet.jpg"
+  },
+  {
+   "section": "player",
+   "name": "round · player · queue",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 0.0,74.7,391.1,465.9\nplateau: 8.0,42.4,383.1,186.4\nstrip: 8.0,194.4,383.1,266.4\nsheet: -488.9,-414.1,880.0,954.7\npicture: shots\/r2_queue.jpg"
+  },
+  {
+   "section": "player",
+   "name": "round · player · song info",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 0.0,74.7,391.1,465.9\nplateau: 8.0,42.4,383.1,186.4\nstrip: 8.0,194.4,383.1,266.4\nsheet: -488.9,-414.1,880.0,954.7\npicture: shots\/r2_song_info.jpg"
+  },
+  {
+   "section": "playback",
+   "name": "state and output",
+   "status": "INFO",
+   "summary": "this phone, up next 31",
+   "ms": 0,
+   "detail": "playing: true, position 158 s of 173 s\nshuffle false, repeat OFF\noutput: this phone\nfrom: ALBUM, up next 31 songs\nin-app player (streaming scope): true\nlast fades (in-app player): none\nin-app player reconnects: 0, pages made again: 0, last no-device recovery: -\nConnect (last 10): -333s answer no session\nmedia keys and session (last 10): -332s connected io.github.ihaival.siren.next | -332s connected io.github.ihaival.siren.next | -332s connected com.samsung.wearable.watch7plugin | -331s connected com.widgets.music | -125s connected com.samsung.android.sidegesturepad"
+  },
+  {
+   "section": "spotify",
+   "name": "sign-in and request limit",
+   "status": "PASS",
+   "summary": "signed in, no wait",
+   "ms": 0,
+   "detail": "client ID: 5999…2e55\nsigned in: true, streaming scope: true\nwaiting: no\nweb player fallback: on, usable true, signed in true, answers this run 36 (failed 0)"
+  },
+  {
+   "section": "spotify",
+   "name": "requests (today and this run)",
+   "status": "INFO",
+   "summary": "27 today (21 browsing), 429 × 0",
+   "ms": 0,
+   "detail": "today: 27 requests, 21 browsing (budget 1500)\nthis run: 429 × 0, budget refusals 0, refused paths skipped 0\nlast wait: none\nrefused (not asked for 7 days): \/playlists\/37i9dQZF1E8M8Sru8zCiPq\ntoday by kind:\n  6  GET \/me\/albums\n  3  GET \/me\/top\/artists\n  3  GET \/me\/following\n  3  GET \/me\/top\/tracks\n  2  PUT \/me\/player\/repeat\n  2  GET \/playlists\/*\n  1  GET \/me\/player\n  1  PUT \/me\/player\n  1  GET \/me\/tracks\n  1  GET \/me\/player\/queue\n  1  GET \/me\n  1  GET \/me\/player\/recently-played\n  1  GET \/me\/playlists\n  1  PUT \/me\/player\/play\nthis run by kind:\n  6  GET \/me\/albums\n  3  GET \/me\/top\/artists\n  3  GET \/me\/following\n  3  GET \/me\/top\/tracks\n  2  PUT \/me\/player\/repeat\n  2  GET \/playlists\/*\n  1  GET \/me\/player\/recently-played\n  1  GET \/me\/tracks\n  1  PUT \/me\/player\n  1  PUT \/me\/player\/play\n  1  GET \/me\/playlists\n  1  GET \/me\n  1  GET \/me\/player\n  1  GET \/me\/player\/queue"
+  },
+  {
+   "section": "spotify",
+   "name": "liked list and songs made ahead",
+   "status": "INFO",
+   "summary": "pages web 23 \/ developer API 1, 429 × 0, pregen idle",
+   "ms": 0,
+   "detail": "liked list: 1181 kept, pages web 23 \/ developer API 1, whole reads 1, cut short 0\npregen: idle, job no run this start\nstopped: no"
+  },
+  {
+   "section": "spotify",
+   "name": "Web API answer (\/me)",
+   "status": "PASS",
+   "summary": "answered",
+   "ms": 107,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "player state (\/me\/player)",
+   "status": "PASS",
+   "summary": "answered",
+   "ms": 352,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "queue (\/me\/player\/queue)",
+   "status": "PASS",
+   "summary": "20 songs",
+   "ms": 193,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player fallback (an album)",
+   "status": "PASS",
+   "summary": "\"Global Warming\", 18 songs",
+   "ms": 188,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player library (signed in)",
+   "status": "PASS",
+   "summary": "liked 5\/1181, playlists 5\/56, albums 5\/255, artists 5\/146, public playlist 50",
+   "ms": 1363,
+   "detail": "queries: canvas=default, fetchLibraryTracks=learned, fetchPlaylist=default, getAlbum=default, libraryV3=learned, queryAlbumTracks=default, queryArtistDiscographyAll=default, queryArtistOverview=default, searchAlbums=default, searchDesktop=default, searchTracks=default\nempty web answers not used: 0"
+  },
+  {
+   "section": "spotify",
+   "name": "canvas",
+   "status": "WARN",
+   "summary": "answered, no clip",
+   "ms": 128,
+   "detail": "setting: always, page usable: true, web signed in: true\nrecord: 3 with a clip, 3 none\nlast question: ok clip canvaz.scdn.co\nlast skipped: none\nclip player: opens 4, errors 0, reopened 0, surface back 0\ncanvas now: clip 720x1280 pic 0,0,720,1280\ncanvas bands: 0 banded \/ 3 judged\n  My Life \/ Imagine Dragons: none: no frames (top 0 \/ bottom 0 of 360 rows, 0 frames, wobble 0)\n  Enemy (with JID) - from the series Arcane League of Legends \/ Imagine Dragons, JID, Arcane, League of Legends: none: no frames (top 0 \/ bottom 0 of 360 rows, 0 frames, wobble 0)\n  Lonely \/ Imagine Dragons: none: no frames (top 0 \/ bottom 0 of 360 rows, 0 frames, wobble 0)\nstage changes:\n  7qh0x2jx6JFjEPtMminC8X: plain (first song)\n  3CIyK1V4JEJkg02E4EJnDl: plain (player shut)\nflip: face = clip picture\nclip changes:\n  3CIyK1V4JEJkg02E4EJnDl: no slide, came in as cover, first frame cover, clip's first picture 275 ms at 1 ms\n  3CIyK1V4JEJkg02E4EJnDl: no slide, came in as still, first frame still, clip's first picture 391 ms at 1 ms\n  -: no slide, came in as no clip, first frame no clip, clip's first picture -\n  3CIyK1V4JEJkg02E4EJnDl: no slide, came in as still, first frame still, clip's first picture 260 ms at 32 ms\n  -: no slide, came in as no clip, first frame no clip, clip's first picture -\n  3CIyK1V4JEJkg02E4EJnDl: no slide, came in as still, first frame still, clip's first picture 194 ms at 15 ms\n  -: no slide, came in as no clip, first frame no clip, clip's first picture -\nprobe: ok none ()"
+  },
+  {
+   "section": "player",
+   "name": "skip trace",
+   "status": "INFO",
+   "summary": "no ⏭ \/ ⏮ pressed since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "player",
+   "name": "lyric clock",
+   "status": "INFO",
+   "summary": "lyricClock: reports\/min=2.2 meanErr=221ms snaps=13",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "home recent",
+   "status": "PASS",
+   "summary": "seen 2 places (front spotify:album), app heard 0 songs, history asked 5 min ago, played since",
+   "ms": 0,
+   "detail": "seen 2 places (front spotify:album), app heard 0 songs, history asked 5 min ago, played since"
+  },
+  {
+   "section": "apple",
+   "name": "web player, sign-in kept",
+   "status": "SKIP",
+   "summary": "Apple Music was never used on this phone",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "apple",
+   "name": "playback: last errors",
+   "status": "SKIP",
+   "summary": "Apple Music was never used on this phone",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "apple",
+   "name": "home: answer shapes (keys and counts)",
+   "status": "SKIP",
+   "summary": "Apple Music was never used on this phone",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "apple",
+   "name": "artist art: Apple Music artist page (no sign-in)",
+   "status": "PASS",
+   "summary": "artist art: found 1487570516 wide with logo, photo 197 KB (search jp 125 ms, songs 18 ms, page 637 ms, photo 154 ms)",
+   "ms": 919,
+   "detail": "last on this phone: Imagine Dragons: found 358714030 wide with logo, motion\nmy artists kept: 0 \/ 0, 0 KB (others 539 KB)\nartist releases: none yet\nlast artist times: playing song, Imagine Dragons (early): search kr 122 ms, songs 38 ms, page 1646 ms, colours drawn at 1773 ms, photo drawn at 1933 ms, logo drawn at 1933 ms"
+  },
+  {
+   "section": "apple",
+   "name": "apple motion: moving album cover on the public album page (no sign-in)",
+   "status": "INFO",
+   "summary": "apple motion: no album, album: no album with the same artist and name (0 results)",
+   "ms": 3350,
+   "detail": "song playing: Imagine Dragons, JID, Arcane, League of Legends — Mercury - Acts 1 & 2 (SPOTIFY)\n  apple motion: no album, album: no album with the same artist and name (0 results)\nknown album (Taylor Swift — Midnights, us):\n  apple motion: album 1649434996, video on the page (motionDetailSquare, motionDetailTall), 29 variants, picked 1080x1080 avc1, one file .mp4, 22.7 s, 10468 KB\n  variant 768x768 avc1.64001f\n  variant 768x768 hvc1.2.20000000.L123.B0\n  variant 360x360 avc1.64001f\n  variant 408x408 avc1.64001f\n  variant 456x456 avc1.64001f\n  variant 486x486 avc1.64001f\n  variant 486x486 avc1.64001f\n  variant 486x486 avc1.64001f"
+  },
+  {
+   "section": "lyrics",
+   "name": "now playing: what was found",
+   "status": "PASS",
+   "summary": "Web · Apple Music (lrc.red): 66 lines synced, 51 translated",
+   "ms": 0,
+   "detail": "Imagine Dragons, JID, Arcane, League of Legends - Enemy (with JID) - from the series Arcane League of Legends\nsource: Web · Apple Music (lrc.red), 66 lines, synced true, word timing true, translated lines 51, pronunciation false\ncredit lines: 0, first sung line at 4302 ms, made for a 173 s recording (song 173 s)\nlinked by hand: no\napple ttml: isrc yes, by isrc, host lrc.red, answer 200, 66 lines, word sync true, 872 ms, isrc from deezer, tr=- tl=-\nlyrics lookup times:\nTokyo Drift: first 34.8 s, all 34.8 s\nTerminal Rangers - Original Mi: first 1.8 s, all 35.5 s\nJumpin` Jumpin: first 1.7 s, all 31.7 s\nEnemy (with JID) - from the se: first 0.9 s, all 25.7 s (translation)\nMy Life: first 2.2 s, all 36.8 s (translation)\nLonely: first 1.4 s, all 22.1 s (translation)"
+  },
+  {
+   "section": "lyrics",
+   "name": "providers: the playing song",
+   "status": "PASS",
+   "summary": "5 providers, 47 candidates",
+   "ms": 1393,
+   "detail": "Imagine Dragons, JID, Arcane, League of Legends - Enemy (with JID) - from the series Arcane League of Legends\nApple Music (lrc.red): 4\nNetEase: 10\nLRCLIB: 20\nQQ Music: 8\nGenius: 5\nbest: Apple Music (lrc.red) · Imagine Dragons, JID, Arcane, League of Legends Music - Enemy (from the series Arcane League of Legends) (173 s, synced true)"
+  },
+  {
+   "section": "lyrics",
+   "name": "apple ttml hosts",
+   "status": "PASS",
+   "summary": "2 of 2 hosts answered",
+   "ms": 808,
+   "detail": "lrc.red 200, 46 lines, word sync true (293 ms)\nlyrics-api.binimum.org 200, 1 results (514 ms)"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "recent readings",
+   "status": "INFO",
+   "summary": "last: waits for charging (0 of 3 found)",
+   "ms": 0,
+   "detail": "12-08 08:51 · auto · ATMOX - Jumpin` Jumpin · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)\n12-08 08:51 · auto · Epiik, SixThema, Arkins - Terminal Rangers - Original Mix · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)\n12-08 08:51 · auto · ASTER - Tokyo Drift · waits for charging\n  note: not asked: waits for charging (Settings > Lyrics)"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "models",
+   "status": "WARN",
+   "summary": "not downloaded yet (3 of 3; fetched at the first reading)",
+   "ms": 1007,
+   "detail": "ocr_det_v3.onnx: not downloaded\nocr_rec_ko_v5.onnx: not downloaded\nocr_rec_ko_v5_dict.txt: not downloaded\npinned address (first bytes of detection\/v3\/det.onnx): HTTP 206, 1024 bytes from us.aws.cdn.hf.co"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "player API: video jNQXAC9IVRw",
+   "status": "PASS",
+   "summary": "1 of 3 clients gave picture streams",
+   "ms": 620,
+   "detail": "ANDROID_VR 1.65.10: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams\nANDROID_VR 1.62.27: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams\nIOS 20.10.4: HTTP 200 OK, 3 picture streams"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "picture file: first 64 KB",
+   "status": "PASS",
+   "summary": "HTTP 200, 65536 bytes",
+   "ms": 123,
+   "detail": "IOS 20.10.4, 240p video\/mp4"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "YouTube's page: 3 frames",
+   "status": "PASS",
+   "summary": "3 frames seen",
+   "ms": 2510,
+   "detail": "watching: stopped after 3 frames"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "models: a drawn Korean line",
+   "status": "SKIP",
+   "summary": "models not downloaded yet",
+   "ms": 2,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape",
+   "status": "PASS",
+   "summary": "959x391dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape: player · cover",
+   "status": "PASS",
+   "summary": "window 960x391 kind PHONE_SIDE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 960x391 kind PHONE_SIDE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=29.898989, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,960.0,391.1\ncover: 0.0,0.0,391.1,391.1\nplateau: 475.3,117.1,895.3,313.1\nstrip: 475.3,321.1,895.3,375.1\nclip box: 0.0,0.0,391.1,391.1 (melt 19.6, plateau 84.2 from its edge)\nsheet: -488.9,-488.9,880.0,880.0\npicture: shots\/t1_cover.jpg\nmirror seams: top: at the window's border; bottom: at the window's border; left: at the window's border; right: across 2.6, around 2.5, mirror texture 4.2"
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape: player · lyrics",
+   "status": "PASS",
+   "summary": "window 960x391 kind PHONE_SIDE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 960x391 kind PHONE_SIDE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=29.898989, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,960.0,391.1\ncover: 0.0,0.0,391.1,391.1\nplateau: 24.0,321.1,360.0,374.8\nstrip: 475.3,321.1,895.3,375.1\nclip box: 0.0,0.0,391.1,391.1 (melt 19.6, plateau -367.1 from its edge)\nsheet: -488.9,-488.9,880.0,880.0\npicture: shots\/t1_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait",
+   "status": "PASS",
+   "summary": "391x959dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait: player · cover",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 · clip 720x1280, shown 1.00",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 0.0,74.7,391.1,465.9\nplateau: 8.0,684.0,383.1,864.0\nstrip: 8.0,872.0,383.1,944.0\nsheet: -488.9,-414.1,880.0,954.7\nCanvas: clip 720x1280, shown 1.00\npicture: shots\/t2_cover.jpg\nmirror seams: top: across 0.0, around 0.1, mirror texture 6.3; bottom: across 0.4, around 0.3, mirror texture 23.5; left: at the window's border; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait: player · lyrics",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 28.0,50.4,92.0,114.4\nplateau: 8.0,736.0,383.1,916.0\nstrip: 8.0,924.0,383.1,996.0 content=0.0\nsheet: -52.0,-29.6,172.0,194.4\npicture: shots\/t2_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded",
+   "status": "PASS",
+   "summary": "749x872dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded: split · cover",
+   "status": "PASS",
+   "summary": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 · clip 720x1280, shown 1.00",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 376.9,62.6,749.9,435.6\nplateau: 384.9,613.7,741.9,776.7\nstrip: 384.9,784.7,741.9,856.7\nclip box: 376.9,0.0,749.9,872.7 (melt 0.0, plateau -364.9 from its edge)\nsheet: -89.2,-403.6,1216.1,901.8\nCanvas: clip 720x1280, shown 1.00\npicture: shots\/t3_cover.jpg\nmirror seams: top: across 0.1, around 0.3, mirror texture 7.3; bottom: across 0.5, around 0.7, mirror texture 27.5; left: across 0.2, around 1.2, mirror texture 18.6; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded: split · lyrics",
+   "status": "PASS",
+   "summary": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 404.9,50.0,468.9,114.0\nplateau: 384.9,665.7,741.9,828.7\nstrip: 384.9,836.7,741.9,908.7 content=0.0\nclip box: 376.9,0.0,749.9,872.7 (melt 0.0, plateau -364.9 from its edge)\nsheet: 324.9,-30.0,548.9,194.0\npicture: shots\/t3_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape",
+   "status": "PASS",
+   "summary": "872x749dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape: split · cover",
+   "status": "WARN",
+   "summary": "a hard line where the mirror meets the cover",
+   "ms": 0,
+   "detail": "window 873x750 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=29.898989, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,434.4,749.9\npane: 438.4,0.0,872.7,749.9\ncover: 438.4,29.9,872.7,464.3\nplateau: 446.4,490.9,864.7,653.9\nstrip: 446.4,661.9,864.7,733.9\nclip box: 438.4,0.0,872.7,749.9 (melt 0.0, plateau -426.4 from its edge)\nsheet: -104.6,-513.1,1415.7,1007.2\nCanvas: clip 720x1280, shown 1.00\npicture: shots\/t4_cover.jpg\nmirror seams: top: across 0.3, around 0.4, mirror texture 12.1; bottom: across 3.2, around 1.6, mirror texture 51.7; left: across 74.9, around 0.2, mirror texture 28.8 → hard line; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape: split · lyrics",
+   "status": "PASS",
+   "summary": "window 873x750 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 873x750 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=29.898989, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,434.4,749.9\npane: 438.4,0.0,872.7,749.9\ncover: 466.4,41.9,530.4,105.9\nplateau: 446.4,542.9,864.7,705.9\nstrip: 446.4,713.9,864.7,785.9 content=0.0\nclip box: 438.4,0.0,872.7,749.9 (melt 0.0, plateau -426.4 from its edge)\nsheet: 386.4,-38.1,610.4,185.9\npicture: shots\/t4_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait",
+   "status": "PASS",
+   "summary": "749x872dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait: split · cover",
+   "status": "PASS",
+   "summary": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 · clip 720x1280, shown 1.00",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 376.9,62.6,749.9,435.6\nplateau: 384.9,613.7,741.9,776.7\nstrip: 384.9,784.7,741.9,856.7\nclip box: 376.9,0.0,749.9,872.7 (melt 0.0, plateau -364.9 from its edge)\nsheet: -89.2,-403.6,1216.1,901.8\nCanvas: clip 720x1280, shown 1.00\npicture: shots\/t5_cover.jpg\nmirror seams: top: across 7.5, around 5.1, mirror texture 44.0; bottom: across 2.5, around 3.3, mirror texture 42.8; left: across 0.2, around 1.6, mirror texture 18.6; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait: split · lyrics",
+   "status": "PASS",
+   "summary": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 404.9,50.0,468.9,114.0\nplateau: 384.9,665.7,741.9,828.7\nstrip: 384.9,836.7,741.9,908.7 content=0.0\nclip box: 376.9,0.0,749.9,872.7 (melt 0.0, plateau -364.9 from its edge)\nsheet: 324.9,-30.0,548.9,194.0\npicture: shots\/t5_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "6. folded",
+   "status": "PASS",
+   "summary": "391x959dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "6. folded: player · cover",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 · clip 720x1280, shown 1.00",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 0.0,74.7,391.1,465.9\nplateau: 8.0,684.0,383.1,864.0\nstrip: 8.0,872.0,383.1,944.0\nsheet: -488.9,-414.1,880.0,954.7\nCanvas: clip 720x1280, shown 1.00\npicture: shots\/t6_cover.jpg\nmirror seams: top: across 0.1, around 0.3, mirror texture 9.9; bottom: across 0.4, around 0.5, mirror texture 98.6; left: at the window's border; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "6. folded: player · lyrics",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 28.0,50.4,92.0,114.4\nplateau: 8.0,736.0,383.1,916.0\nstrip: 8.0,924.0,383.1,996.0 content=0.0\nsheet: -52.0,-29.6,172.0,194.4\npicture: shots\/t6_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "7. split screen",
+   "status": "PASS",
+   "summary": "391x477dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "7. split screen: player · cover",
+   "status": "PASS",
+   "summary": "window 391x477 kind SHORT_COVER open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 · clip 720x1280, shown 1.00",
+   "ms": 0,
+   "detail": "window 391x477 kind SHORT_COVER open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=0.0)\npane: 0.0,0.0,391.1,477.2\ncover: 90.0,0.0,301.1,211.2\nplateau: 8.0,211.2,383.1,401.2\nstrip: 8.0,409.2,383.1,473.2\nsheet: -174.0,-264.0,565.1,475.1\nCanvas: clip 720x1280, shown 1.00\npicture: shots\/t7_cover.jpg\nmirror seams: top: at the window's border; bottom: under the plateau; left: across 1.2, around 1.2, mirror texture 50.3; right: across 1.0, around 1.3, mirror texture 43.5"
+  },
+  {
+   "section": "transitions",
+   "name": "7. split screen: player · lyrics",
+   "status": "PASS",
+   "summary": "window 391x477 kind SHORT_COVER open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x477 kind SHORT_COVER open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=0.0)\npane: 0.0,0.0,391.1,477.2\ncover: 28.0,50.4,92.0,114.4\nplateau: 8.0,255.2,383.1,445.2\nstrip: 8.0,453.2,383.1,517.2 content=0.0\nsheet: -52.0,-29.6,172.0,194.4\npicture: shots\/t7_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "8. whole screen",
+   "status": "PASS",
+   "summary": "391x959dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "8. whole screen: player · cover",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 · clip 720x1280, shown 1.00",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 0.0,74.7,391.1,465.9\nplateau: 8.0,684.0,383.1,864.0\nstrip: 8.0,872.0,383.1,944.0\nsheet: -488.9,-414.1,880.0,954.7\nCanvas: clip 720x1280, shown 1.00\npicture: shots\/t8_cover.jpg\nmirror seams: top: across 0.6, around 0.6, mirror texture 42.2; bottom: across 0.9, around 0.8, mirror texture 57.5; left: at the window's border; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "8. whole screen: player · lyrics",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 28.0,50.4,92.0,114.4\nplateau: 8.0,736.0,383.1,916.0\nstrip: 8.0,924.0,383.1,996.0 content=0.0\nsheet: -52.0,-29.6,172.0,194.4\npicture: shots\/t8_lyrics.jpg"
+  }
+ ]
+}
