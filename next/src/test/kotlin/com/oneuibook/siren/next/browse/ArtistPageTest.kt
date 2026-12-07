@@ -170,9 +170,16 @@ class ArtistPageTest {
         played.clear()
         click(TAG_ARTIST_PLAY); click(TAG_ARTIST_SHUFFLE)
         check("A3 play", played == listOf("ctx:spotify:artist:a1", "uris:6"), "play the artist, shuffle its top songs: $played")
+        // (merged with API_MIN_PLAN C2: whether the artist is followed comes from the kept list of followed artists, and
+        // the fixture library follows a1, so the first tap unfollows and the second follows again)
+        f.ok("DELETE /me/library?uris=spotify%3Aartist%3Aa1", "{}"); f.ok("PUT /me/library?uris=spotify%3Aartist%3Aa1", "{}")
         val before = f.sent.size
         click(TAG_ARTIST_FOLLOW); settle(20)
-        check("A3 follow", f.sent.drop(before).any { it.startsWith("PUT /me/library?uris=") && it.contains("a1") }, "follow sent: ${f.sent.drop(before)}")
+        val unfollow = f.sent.drop(before)
+        val mid = f.sent.size
+        click(TAG_ARTIST_FOLLOW); settle(20)
+        check("A3 follow", unfollow.any { it.startsWith("DELETE /me/library?uris=") && it.contains("a1") } &&
+            f.sent.drop(mid).any { it.startsWith("PUT /me/library?uris=") && it.contains("a1") }, "unfollow sent: $unfollow, follow sent: ${f.sent.drop(mid)}")
 
         // ---- A3 split: the head at the split's width, centred in it
         splitOn = true
