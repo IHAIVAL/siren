@@ -556,6 +556,7 @@ object SelfTest {
         // black bands, by song: a wrong cut is found by its name)
         runCatching { canvasBands(app, store, sb) }
         // (b68 item 5 J6: each song change of the clip: what came in, what the first frame drew, the first picture's time)
+        com.oneuibook.siren.next.ui.ClipTrace.lastFlip?.let { sb.append("flip: face = ").append(it).append('\n') }
         com.oneuibook.siren.next.ui.ClipTrace.lines().takeIf { it.isNotEmpty() }?.let { ls ->
             sb.append("clip changes:\n"); ls.forEach { sb.append("  ").append(it).append('\n') }
         }

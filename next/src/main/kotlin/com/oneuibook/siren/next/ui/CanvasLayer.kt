@@ -219,6 +219,9 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         snapNow(shown, 0f)
     }
 
+    /** The clip's picture now (b68 X1: the face the long press turns over), or null. */
+    fun snapshot(): androidx.compose.ui.graphics.ImageBitmap? = runCatching { grab() }.getOrNull()?.asImageBitmap()
+
     /** Snaps [a] to [v] now, in this call (the snap does not wait when nothing else is moving it). */
     private fun snapNow(a: Animatable<Float, *>, v: Float) {
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { a.snapTo(v) }
@@ -396,7 +399,13 @@ object ClipTrace {
             (if (c.firstMs < 0) "-" else "${c.firstMs} ms at ${c.firstPos} ms")
     }
 
-    @Synchronized fun clear() { changes.clear(); drewEarly = null }
+    /** b68 X5: what the last long press turned over: the clip's picture, or the cover. */
+    @Volatile var lastFlip: String? = null
+        private set
+
+    fun flip(face: String) { lastFlip = face }
+
+    @Synchronized fun clear() { changes.clear(); drewEarly = null; lastFlip = null }
 }
 
 @Composable

@@ -2100,6 +2100,27 @@ abstract class BehaviourRig {
             near(lay().plateau.t, l.plateau.t, 0.5f) && near(lay().plateau.b, l.plateau.b, 0.5f) && motion.lyrics.targetValue <= 0f &&
                 green(b, c.cx, c.cy) && track.id !in app.canvas.covers.value,
             "plateau ${l.plateau} → ${lay().plateau} lyrics=${motion.lyrics.targetValue}")
+        // (b68 item 19 X2, user "canvas 꾹 눌러서 앨범으로 전환될때 미러가 떴다 돌아가는거야": the finger held on the clip
+        // lifts it with the cover; the clip stays, no mirror before the long press counts)
+        run {
+            val t0 = SystemClock.uptimeMillis()
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t0, c.cx, c.t + c.h * 0.3f))
+            var left = 330L
+            while (left > 0) { Frames.run(16); Thread.sleep(16); left -= 16 }
+            val held = shot()
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t0, c.cx, c.t + c.h * 0.3f))
+            settle(700)
+            check("CV2b", "꾹 누르는 동안: 영상이 커버와 같이 떠오르고 그대로 (미러로 안 바뀜)", green(held, c.cx, c.cy), "")
+            // (the long press turns it over; the clip waits paused, and is there again as the face turns back)
+            hold(c.cx, c.t + c.h * 0.3f, 700)
+            settle(600)
+            val thumb = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_BACK_THUMB }?.boundsInRoot
+            val paused = !clips.playing
+            thumb?.let { tap(it.center.x / d, it.center.y / d) }
+            settle(900)
+            check("CV2c", "뒤집으면 영상은 멈춰 기다리고, 되돌리면 그 자리에서 다시 영상", thumb != null && paused &&
+                green(shot(), c.cx, c.cy) && clips.playing, "back=$thumb paused=$paused playing=${clips.playing}")
+        }
         check("CV3b", "영상 프레임은 파일에서 한 번만 읽음 (화면에서 읽지 않음, 끊김 B)", clips.framesAsked == readOn, "asked=${clips.framesAsked} at on=$readOn")
         // (P2: paused with the song)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }

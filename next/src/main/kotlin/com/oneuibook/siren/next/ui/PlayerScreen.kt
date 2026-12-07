@@ -376,6 +376,8 @@ fun PlayerScreen(
         val clips by app.canvas.ready.collectAsState()
         val coverPicked by app.canvas.covers.collectAsState()
         val clipShow = rememberClipShow(app.clips)
+        // (b68 X1: the clip's picture taken at the long press, the face that turns over; null: the cover turns)
+        var flipFace by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
         val life = androidx.lifecycle.compose.LocalLifecycleOwner.current
         val lifeState = life.lifecycle.currentStateAsState().value
         val ctxP = androidx.compose.ui.platform.LocalContext.current
@@ -402,18 +404,25 @@ fun PlayerScreen(
         val slidIn = moves.holdFor != null && shownId != moves.holdFor
         androidx.compose.runtime.SideEffect {
             // (b65 G4: behind another app only, the clip waits paused, so it is there at once on the way back)
-            clipShow.set(shownClip, clipActive, playingNow, clipCovered, away = clipOpen && !front, slid = slidIn)
+            // (b68 X2: paused while the album side shows, so it goes on from the picture that turned)
+            clipShow.set(shownClip, clipActive, playingNow && moves.flipTo <= 0f && moves.flip.value <= 0.001f, clipCovered, away = clipOpen && !front, slid = slidIn)
         }
         // (b68 J2: the frame a slid-in song lands on, before the clip has changed (that is after the frame): what came in
         // is drawn, its clip's first picture or its cover, never the old clip for that frame)
         val clipPending = slidIn && clipShow.clip?.file != shownClip?.file
         val pendingStill = if (clipPending && clipActive && !clipCovered) clipShow.still(shownClip) else null
         if (clipPending) com.oneuibook.siren.next.ui.ClipTrace.drewOnChange(if (pendingStill != null) "still" else "cover")
-        // (b65 G2: a turn of the cover or a held press takes the clip away, and back, over the clip's one switch time)
+        // (b65 G2: a turn of the cover takes the clip away, and back, over the clip's one switch time)
+        // (b68 item 19, user "canvas 꾹 눌러서 앨범으로 전환될때 미러가 떴다 돌아가는거야": X2 the held press no longer takes
+        // it away, the clip rises with the cover; X1 the clip's picture at the long press is what turns over, and X3 the
+        // clip is back the moment that picture has turned back in, paused there while the album side showed; X4 with no
+        // picture, the old way: to the cover and its mirror, then the turn)
         val clipAwayK = remember { androidx.compose.animation.core.Animatable(0f) }
-        val clipAwayNow = moves.flip.value > 0.001f || moves.flipTo > 0f || moves.lift.value > 0.001f
+        val clipAwayNow = if (flipFace != null) moves.flip.value > 0.001f else moves.flip.value > 0.001f || moves.flipTo > 0f
         androidx.compose.runtime.LaunchedEffect(clipAwayNow) {
-            clipAwayK.animateTo(if (clipAwayNow) 1f else 0f, androidx.compose.animation.core.tween(ClipShow.SWITCH_MS, easing = PlayerMotion.EASE))
+            if (flipFace != null) clipAwayK.snapTo(if (clipAwayNow) 1f else 0f)
+            else clipAwayK.animateTo(if (clipAwayNow) 1f else 0f, androidx.compose.animation.core.tween(ClipShow.SWITCH_MS, easing = PlayerMotion.EASE))
+            if (!clipAwayNow && moves.flipTo <= 0f) flipFace = null
         }
         // (b67, user "빼지 뭐": a tap on the clip does nothing; the small plateau of b65 G5 is gone. The cover and the clip
         // are chosen in ⋮ only)
@@ -506,7 +515,12 @@ fun PlayerScreen(
                 onLongPress = { o ->
                     // (two columns have no long press: the old cover there only knows taps, so a finger held on it and
                     // let go still opens the lyrics. Ally QA 12-06: the long hold did nothing in Next)
-                    if (pageable() && inRegion(o)) moves.toggleFlip() else if (!pageable()) sideCoverTap(o)
+                    if (pageable() && inRegion(o)) {
+                        // (b68 X1: the clip showing whole, its picture now is the face that turns)
+                        flipFace = if (moves.flipTo <= 0f && clipShow.clip != null && clipShow.k > 0.5f && !clipCovered) clipShow.snapshot() else null
+                        com.oneuibook.siren.next.ui.ClipTrace.flip(if (flipFace != null) "clip picture" else if (clipShow.clip != null) "cover (no picture)" else "cover")
+                        moves.toggleFlip()
+                    } else if (!pageable()) sideCoverTap(o)
                 },
                 onTap = { o ->
                     when {
@@ -601,6 +615,7 @@ fun PlayerScreen(
                 }
                 if (turning) {
                     FlipBed(shown.art, LBox(0f, 0f, o.w, regB), fk)
+                    val face = flipFace
                     if (fk < 0.5f) Box(Modifier.fillMaxSize().graphicsLayer {
                         alpha = lay.coverAlpha
                         rotationY = fk * 180f
@@ -612,7 +627,19 @@ fun PlayerScreen(
                             meltRight(st?.r?.dp?.toPx() ?: size.width, lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
                         }
                     }) {
-                        CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
+                        val fc = clipShow.face
+                        if (face != null && fc != null) {
+                            // (b68 X1: the clip's picture and its glow, as they stood, turning)
+                            val pc = placeClip(fc)
+                            StageBack(shown.art, dark = themeDark)
+                            CanvasAmbient(clipShow, paneBox, pc.pic, { 1f }, owns = false)
+                            Box(Modifier.placeTop(pc.pic).clipToBounds()) {
+                                androidx.compose.foundation.Canvas(Modifier.placeTop(pc.file.offset(-pc.pic.l, -pc.pic.t))) {
+                                    drawImage(face, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+                                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+                                }
+                            }
+                        } else CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                             phone = lay.sheetTravel > 1f, mirror = lay.mirror,
                             pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius)
                     }
