@@ -1,116 +1,106 @@
-12-07 14:31:34.689  3211  3211 I b.ihaival.siren: Using CollectorTypeCMC GC.
-12-07 14:31:34.691  3211  3211 W b.ihaival.siren: Unexpected CPU variant for x86: x86_64.
-12-07 14:31:34.691  3211  3211 W b.ihaival.siren: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
-12-07 14:31:34.692  3211  3211 E b.ihaival.siren: Not starting debugger since process cannot load the jdwp agent.
-12-07 14:31:34.694  3211  3211 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
-12-07 14:31:35.128  3211  3211 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
-12-07 14:31:35.128  3211  3211 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
-12-07 14:31:35.129  3211  3211 D nativeloader: Configuring clns-7 for other apk /data/app/~~YJYntjHOwRAzdsMtfkkZ0Q==/io.github.ihaival.siren-6DxLubiDNFTchtjs0LGNEw==/base.apk. target_sdk_version=37, uses_libraries=, library_path=/data/app/~~YJYntjHOwRAzdsMtfkkZ0Q==/io.github.ihaival.siren-6DxLubiDNFTchtjs0LGNEw==/lib/x86_64:/data/app/~~YJYntjHOwRAzdsMtfkkZ0Q==/io.github.ihaival.siren-6DxLubiDNFTchtjs0LGNEw==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/io.github.ihaival.siren
-12-07 14:31:35.288  3211  3211 V GraphicsEnvironment: Currently set values for:
-12-07 14:31:35.288  3211  3211 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
-12-07 14:31:35.288  3211  3211 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
-12-07 14:31:35.288  3211  3211 V GraphicsEnvironment: Global.Settings values are invalid: number of packages: 0, number of values: 0
-12-07 14:31:35.288  3211  3211 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
-12-07 14:31:35.726  3211  3211 W HWUI    : Unknown dataspace 0
-12-07 14:31:36.279  3211  3239 I EGL_emulation: Opening libGLESv1_CM_emulation.so
-12-07 14:31:36.279  3211  3239 I EGL_emulation: Opening libGLESv2_emulation.so
-12-07 14:31:36.387  3211  3239 W HWUI    : Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
-12-07 14:31:36.387  3211  3239 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
-12-07 14:31:36.519  3211  3239 I Gralloc4: mapper 4.x is not supported
-12-07 14:31:37.457  3211  3320 D TrafficStats: tagSocket(113) with statsTag=0xffffffff, statsUid=-1
-12-07 14:31:37.515  3211  3211 I Choreographer: Skipped 105 frames!  The application may be doing too much work on its main thread.
-12-07 14:31:37.651  3211  3324 I WebViewFactory: Loading com.google.android.webview version 124.0.6367.219 (code 636771938)
-12-07 14:31:37.728  3211  3221 I HWUI    : Davey! duration=1662ms; Flags=1, FrameTimelineVsyncId=10826, IntendedVsync=56305367283, Vsync=56305367283, InputEventId=0, HandleInputStart=56305512312, AnimationStart=56305512973, PerformTraversalsStart=56305513123, DrawStart=57108243621, FrameDeadline=56322033949, FrameInterval=56305509598, FrameStartTime=16666666, SyncQueued=57135655320, SyncStart=57136946470, IssueDrawCommandsStart=57139177227, SwapBuffers=57417866181, FrameCompleted=57968659278, DequeueBufferDuration=3626, QueueBufferDuration=476349, GpuCompleted=57968659278, SwapBuffersCompleted=57437652903, DisplayPresentTime=72904454231359566, CommandSubmissionCompleted=57417866181, 
-12-07 14:31:37.738  3211  3324 V ResourcesManager: The following library key has been added: ResourcesKey{ mHash=8999563a mResDir=null mSplitDirs=[] mOverlayDirs=[/product/overlay/EmulationPixel7/EmulationPixel7Overlay.apk,/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk] mLibDirs=[/data/app/~~3iAGqwwIC9u36cCRNHqzUw==/com.google.android.webview-1rVC3B9L2RBYMnmke3bb_w==/WebViewGoogle.apk,/data/app/~~vUzht9y-C006h7sugZUiIQ==/com.google.android.trichromelibrary_636771938-OlBmz5v-Aoe7RMdwI2Ap_Q==/TrichromeLibrary.apk,/system_ext/framework/androidx.window.extensions.jar] mDisplayId=0 mOverrideConfig=v35 mCompatInfo={420dpi always-compat} mLoaders=[]}
-12-07 14:31:37.827  3211  3324 W ziparchive: Unable to open '/data/app/~~vUzht9y-C006h7sugZUiIQ==/com.google.android.trichromelibrary_636771938-OlBmz5v-Aoe7RMdwI2Ap_Q==/TrichromeLibrary.dm': No such file or directory
-12-07 14:31:37.827  3211  3324 W ziparchive: Unable to open '/data/app/~~vUzht9y-C006h7sugZUiIQ==/com.google.android.trichromelibrary_636771938-OlBmz5v-Aoe7RMdwI2Ap_Q==/TrichromeLibrary.dm': No such file or directory
-12-07 14:31:37.828  3211  3324 W b.ihaival.siren: Entry not found
-12-07 14:31:37.828  3211  3324 D nativeloader: Configuring clns-8 for other apk /data/app/~~vUzht9y-C006h7sugZUiIQ==/com.google.android.trichromelibrary_636771938-OlBmz5v-Aoe7RMdwI2Ap_Q==/TrichromeLibrary.apk. target_sdk_version=34, uses_libraries=ALL, library_path=/data/app/~~3iAGqwwIC9u36cCRNHqzUw==/com.google.android.webview-1rVC3B9L2RBYMnmke3bb_w==/lib/x86_64:/data/app/~~3iAGqwwIC9u36cCRNHqzUw==/com.google.android.webview-1rVC3B9L2RBYMnmke3bb_w==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~vUzht9y-C006h7sugZUiIQ==/com.google.android.trichromelibrary_636771938-OlBmz5v-Aoe7RMdwI2Ap_Q==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
-12-07 14:31:37.828  3211  3324 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
-12-07 14:31:37.928  3211  3324 D nativeloader: Configuring clns-9 for other apk /data/app/~~3iAGqwwIC9u36cCRNHqzUw==/com.google.android.webview-1rVC3B9L2RBYMnmke3bb_w==/WebViewGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~3iAGqwwIC9u36cCRNHqzUw==/com.google.android.webview-1rVC3B9L2RBYMnmke3bb_w==/lib/x86_64:/data/app/~~3iAGqwwIC9u36cCRNHqzUw==/com.google.android.webview-1rVC3B9L2RBYMnmke3bb_w==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~vUzht9y-C006h7sugZUiIQ==/com.google.android.trichromelibrary_636771938-OlBmz5v-Aoe7RMdwI2Ap_Q==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
-12-07 14:31:37.941  3211  3211 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
-12-07 14:31:37.941  3211  3211 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
-12-07 14:31:37.969  3211  3211 I ImeTracker: io.github.ihaival.siren:6bce2a14: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT fromUser false
-12-07 14:31:37.980  3211  3211 I ImeTracker: io.github.ihaival.siren:6bce2a14: onFailed at PHASE_CLIENT_VIEW_SERVED
-12-07 14:31:37.980  3211  3211 D InsetsController: hide(ime(), fromIme=false)
-12-07 14:31:37.986  3211  3211 I ImeTracker: io.github.ihaival.siren:3c74bc5: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_BY_INSETS_API fromUser false
-12-07 14:31:37.986  3211  3211 I ImeTracker: io.github.ihaival.siren:3c74bc5: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
-12-07 14:31:38.265  3211  3211 I Choreographer: Skipped 43 frames!  The application may be doing too much work on its main thread.
-12-07 14:31:38.640  3211  3324 I cr_WVCFactoryProvider: Loaded version=124.0.6367.219 minSdkVersion=29 isBundle=false multiprocess=true packageId=2
-12-07 14:31:38.874  3211  3324 D nativeloader: Load /data/app/~~vUzht9y-C006h7sugZUiIQ==/com.google.android.trichromelibrary_636771938-OlBmz5v-Aoe7RMdwI2Ap_Q==/TrichromeLibrary.apk!/lib/x86_64/libmonochrome_64.so using ns clns-9 from class loader (caller=/data/app/~~3iAGqwwIC9u36cCRNHqzUw==/com.google.android.webview-1rVC3B9L2RBYMnmke3bb_w==/WebViewGoogle.apk): ok
-12-07 14:31:38.930  3211  3324 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using ns clns-9 from class loader (caller=/data/app/~~3iAGqwwIC9u36cCRNHqzUw==/com.google.android.webview-1rVC3B9L2RBYMnmke3bb_w==/WebViewGoogle.apk): ok
-12-07 14:31:39.516  3211  3211 I Choreographer: Skipped 73 frames!  The application may be doing too much work on its main thread.
-12-07 14:31:39.681  3211  3324 I cr_LibraryLoader: Successfully loaded native library
-12-07 14:31:39.686  3211  3324 I cr_CachingUmaRecorder: Flushed 6 samples from 6 histograms, 0 samples were dropped.
-12-07 14:31:39.695  3211  3221 I HWUI    : Davey! duration=3745ms; Flags=0, FrameTimelineVsyncId=10840, IntendedVsync=56322033949, Vsync=58072033879, InputEventId=0, HandleInputStart=58094016144, AnimationStart=58094017146, PerformTraversalsStart=58556208809, DrawStart=58556277181, FrameDeadline=57988700549, FrameInterval=58085913797, FrameStartTime=16666666, SyncQueued=58825082749, SyncStart=58828238151, IssueDrawCommandsStart=58828353863, SwapBuffers=59376223198, FrameCompleted=60071107076, DequeueBufferDuration=4276, QueueBufferDuration=556123473, GpuCompleted=60071040157, SwapBuffersCompleted=60071107076, DisplayPresentTime=144115222452437076, CommandSubmissionCompleted=59376223198, 
-12-07 14:31:39.836  3211  3342 I chromium: [INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
-12-07 14:31:39.842  3211  3342 I cr_VariationsUtils: Failed reading seed file "/data/user/0/io.github.ihaival.siren/app_webview/variations_seed_new"
-12-07 14:31:39.854  3211  3342 I chromium: [INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
-12-07 14:31:39.855  3211  3342 I cr_VariationsUtils: Failed reading seed file "/data/user/0/io.github.ihaival.siren/app_webview/variations_seed"
-12-07 14:31:39.855  3211  3342 I cr_VariationsUtils: Requesting new seed from IVariationsSeedServer
-12-07 14:31:40.158  3211  3221 I HWUI    : Davey! duration=1293ms; Flags=0, FrameTimelineVsyncId=11219, IntendedVsync=58105367211, Vsync=58822033849, InputEventId=0, HandleInputStart=58851374723, AnimationStart=58851374973, PerformTraversalsStart=58854331369, DrawStart=58854372600, FrameDeadline=60088700465, FrameInterval=58835358328, FrameStartTime=16666666, SyncQueued=58897453939, SyncStart=60071126245, IssueDrawCommandsStart=60071183450, SwapBuffers=60072895205, FrameCompleted=60572141636, DequeueBufferDuration=10819077, QueueBufferDuration=1600170, GpuCompleted=60572141636, SwapBuffersCompleted=60265257393, DisplayPresentTime=0, CommandSubmissionCompleted=60072895205, 
-12-07 14:31:40.222  3211  3221 I HWUI    : Davey! duration=1765ms; Flags=0, FrameTimelineVsyncId=11328, IntendedVsync=58855367181, Vsync=60072033799, InputEventId=0, HandleInputStart=60088494420, AnimationStart=60088495391, PerformTraversalsStart=60102904447, DrawStart=60102935443, FrameDeadline=60605367111, FrameInterval=60086408829, FrameStartTime=16666666, SyncQueued=60103969841, SyncStart=60265291103, IssueDrawCommandsStart=60265365654, SwapBuffers=60730656470, FrameCompleted=60782011937, DequeueBufferDuration=2874, QueueBufferDuration=772719, GpuCompleted=60782011937, SwapBuffersCompleted=60732054088, DisplayPresentTime=0, CommandSubmissionCompleted=60730656470, 
-12-07 14:31:40.704  3211  3364 D ProfileInstaller: Installing profile for io.github.ihaival.siren
-12-07 14:31:50.323  3211  3215 I b.ihaival.siren: Background concurrent mark compact GC freed 6884KB AllocSpace bytes, 34(1684KB) LOS objects, 49% free, 4559KB/9119KB, paused 85us,454us total 114.525ms
-12-07 14:31:50.326  3211  3217 W b.ihaival.siren: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~3iAGqwwIC9u36cCRNHqzUw==/com.google.android.webview-1rVC3B9L2RBYMnmke3bb_w==/WebViewGoogle.apk' with 2 weak references
-12-07 14:32:21.873  3211  3239 D EGL_emulation: app_time_stats: avg=11248.84ms min=183.32ms max=41711.87ms count=4
-12-07 14:32:22.909  3211  3239 D EGL_emulation: app_time_stats: avg=1035.86ms min=1035.86ms max=1035.86ms count=1
-12-07 14:32:23.648  3211  3214 I b.ihaival.siren: Compiler allocated 5895KB to compile void com.oneuibook.siren.next.ui.BottomBarKt.BottomBar(com.oneuibook.siren.next.SirenApp, com.oneuibook.siren.next.browse.BrowseModel, float, float, boolean, float, boolean, kotlin.jvm.functions.Function0, androidx.compose.ui.Modifier, boolean, float, kotlin.jvm.functions.Function1, kotlin.jvm.functions.Function1, dev.chrisbanes.haze.HazeState, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int, int, int)
-12-07 14:32:24.101  3211  3239 D EGL_emulation: app_time_stats: avg=204.07ms min=67.27ms max=428.48ms count=5
-12-07 14:32:24.423  3211  3221 I HWUI    : Davey! duration=949ms; Flags=0, FrameTimelineVsyncId=13266, IntendedVsync=103622032057, Vsync=104055365373, InputEventId=0, HandleInputStart=104060549859, AnimationStart=104060550620, PerformTraversalsStart=104102008865, DrawStart=104102041693, FrameDeadline=104305365363, FrameInterval=104060459344, FrameStartTime=16666666, SyncQueued=104116802912, SyncStart=104216254799, IssueDrawCommandsStart=104222240430, SwapBuffers=104272706369, FrameCompleted=104671216808, DequeueBufferDuration=115628406, QueueBufferDuration=204925, GpuCompleted=104671216808, SwapBuffersCompleted=104399149685, DisplayPresentTime=0, CommandSubmissionCompleted=104272706369, 
-12-07 14:32:24.424  3211  3211 I Choreographer: Skipped 34 frames!  The application may be doing too much work on its main thread.
-12-07 14:32:24.714  3211  3214 I b.ihaival.siren: Compiler allocated 6357KB to compile void com.oneuibook.siren.next.ui.StripKt.NowStrip(com.oneuibook.siren.next.layout.Box, float, float, float, android.graphics.Bitmap, java.lang.String, java.lang.String, com.oneuibook.siren.next.ui.OutputLabel, boolean, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, dev.chrisbanes.haze.HazeState, java.util.List, int, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int, int, int)
-12-07 14:32:24.820  3211  3221 I HWUI    : Davey! duration=700ms; Flags=0, FrameTimelineVsyncId=13341, IntendedVsync=104355365361, Vsync=104355365361, InputEventId=0, HandleInputStart=104356113053, AnimationStart=104356113214, PerformTraversalsStart=104385483705, DrawStart=104385507911, FrameDeadline=104688698681, FrameInterval=104356111381, FrameStartTime=16666666, SyncQueued=104401704614, SyncStart=104405474200, IssueDrawCommandsStart=104405580147, SwapBuffers=104668313121, FrameCompleted=105060067129, DequeueBufferDuration=321624831, QueueBufferDuration=2330245, GpuCompleted=105060067129, SwapBuffersCompleted=104993855457, DisplayPresentTime=72904454231491274, CommandSubmissionCompleted=104668313121, 
-12-07 14:32:25.667  3211  3239 D EGL_emulation: app_time_stats: avg=456.93ms min=66.30ms max=847.57ms count=2
-12-07 14:32:31.655  3211  3239 D EGL_emulation: app_time_stats: avg=2800.15ms min=51.85ms max=5548.45ms count=2
-12-07 14:32:32.348  3211  3211 I Choreographer: Skipped 38 frames!  The application may be doing too much work on its main thread.
-12-07 14:32:32.454  3211  4560 I HWUI    : Davey! duration=776ms; Flags=0, FrameTimelineVsyncId=14221, IntendedVsync=112238698379, Vsync=112238698379, InputEventId=0, HandleInputStart=112240593970, AnimationStart=112240594571, PerformTraversalsStart=112241042006, DrawStart=112241065170, FrameDeadline=112588698365, FrameInterval=112240590935, FrameStartTime=16666666, SyncQueued=112242393295, SyncStart=112242411683, IssueDrawCommandsStart=112242498762, SwapBuffers=112917403528, FrameCompleted=113015186129, DequeueBufferDuration=2263, QueueBufferDuration=335909, GpuCompleted=113015186129, SwapBuffersCompleted=112918128216, DisplayPresentTime=72904454214516736, CommandSubmissionCompleted=112917403528, 
-12-07 14:32:32.670  3211  4560 I HWUI    : Davey! duration=865ms; Flags=0, FrameTimelineVsyncId=14235, IntendedVsync=112272031711, Vsync=112905365019, InputEventId=0, HandleInputStart=112918687638, AnimationStart=112918688259, PerformTraversalsStart=112921862378, DrawStart=112921885893, FrameDeadline=113172031675, FrameInterval=112918526528, FrameStartTime=16666666, SyncQueued=112924267294, SyncStart=113025939903, IssueDrawCommandsStart=113026056166, SwapBuffers=113148416973, FrameCompleted=113239052045, DequeueBufferDuration=45329291, QueueBufferDuration=408257, GpuCompleted=113239052045, SwapBuffersCompleted=113194534216, DisplayPresentTime=0, CommandSubmissionCompleted=113148416973, 
-12-07 14:32:40.135  3211  3211 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
-12-07 14:32:40.135  3211  3211 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
-12-07 14:32:40.158  3211  3239 D EGL_emulation: app_time_stats: avg=2114.45ms min=107.78ms max=7534.32ms count=4
-12-07 14:32:40.194  3211  3211 D InsetsController: show(ime(), fromIme=false)
-12-07 14:32:40.194  3211  3211 I ImeTracker: io.github.ihaival.siren:12b65f75: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT_BY_INSETS_API fromUser false
-12-07 14:32:40.195  3211  3211 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{d30683e VFED..... .F....ID 0,0-1080,2400 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT_BY_INSETS_API
-12-07 14:32:40.210  3211  3211 I AssistStructure: Flattened final assist data: 532 bytes, containing 1 windows, 3 views
-12-07 14:32:40.215  3211  3211 I ImeTracker: io.github.ihaival.siren:b2cc5008: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
-12-07 14:32:40.215  3211  3211 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{d30683e VFED..... .F...... 0,0-1080,2400 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
-12-07 14:32:40.344  3211  3211 D InsetsController: show(ime(), fromIme=false)
-12-07 14:32:40.346  3211  3211 I ImeTracker: io.github.ihaival.siren:ae418134: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT_BY_INSETS_API fromUser false
-12-07 14:32:40.346  3211  3211 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{d30683e VFED..... .F...... 0,0-1080,2400 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT_BY_INSETS_API
-12-07 14:32:40.577  3211  3211 I ImeTracker: io.github.ihaival.siren:4c817c21: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
-12-07 14:32:40.584  3211  3211 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{d30683e VFED..... .F...... 0,0-1080,2400 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
-12-07 14:32:41.204  3211  3239 D EGL_emulation: app_time_stats: avg=174.28ms min=105.09ms max=230.51ms count=6
-12-07 14:32:41.854  3211  3211 D InsetsController: show(ime(), fromIme=true)
-12-07 14:32:41.875  3211  3211 W InteractionJankMonitor: Initializing without READ_DEVICE_CONFIG permission. enabled=true, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=io.github.ihaival.siren
-12-07 14:32:42.230  3211  3239 D EGL_emulation: app_time_stats: avg=243.43ms min=120.23ms max=503.61ms count=4
-12-07 14:32:42.245  3211  3211 I ImeTracker: io.github.ihaival.siren:4c817c21: onShown
-12-07 14:32:43.449  3211  3239 D EGL_emulation: app_time_stats: avg=219.51ms min=131.05ms max=255.98ms count=5
-12-07 14:32:44.779  3211  3239 D EGL_emulation: app_time_stats: avg=443.56ms min=196.60ms max=588.98ms count=3
-12-07 14:32:45.783  3211  3239 D EGL_emulation: app_time_stats: avg=501.54ms min=391.87ms max=611.22ms count=2
-12-07 14:32:47.245  3211  3239 D EGL_emulation: app_time_stats: avg=487.46ms min=410.73ms max=556.78ms count=3
-12-07 14:32:48.247  3211  3239 D EGL_emulation: app_time_stats: avg=500.73ms min=458.29ms max=543.18ms count=2
-12-07 14:32:49.311  3211  3239 D EGL_emulation: app_time_stats: avg=532.24ms min=456.84ms max=607.65ms count=2
-12-07 14:32:50.703  3211  3239 D EGL_emulation: app_time_stats: avg=463.85ms min=391.92ms max=499.84ms count=3
-12-07 14:32:51.703  3211  3239 D EGL_emulation: app_time_stats: avg=500.01ms min=499.93ms max=500.08ms count=2
-12-07 14:32:52.704  3211  3239 D EGL_emulation: app_time_stats: avg=500.04ms min=499.91ms max=500.17ms count=2
-12-07 14:32:53.314  3211  3211 E FrameTracker: force finish cuj, time out: J<IME_INSETS_SHOW_ANIMATION::0@1@io.github.ihaival.siren>
-12-07 14:32:53.314  3211  3211 W FrameTracker: Missed SF frame:UNKNOWN: 80, 14794, 0, CUJ=J<IME_INSETS_SHOW_ANIMATION::0@1@io.github.ihaival.siren>
-12-07 14:32:53.314  3211  3211 W FrameTracker: Missed SF frame:UNKNOWN: 66, 14809, 0, CUJ=J<IME_INSETS_SHOW_ANIMATION::0@1@io.github.ihaival.siren>
-12-07 14:32:53.314  3211  3211 W FrameTracker: Missed SF frame:UNKNOWN: 80, 14832, 0, CUJ=J<IME_INSETS_SHOW_ANIMATION::0@1@io.github.ihaival.siren>
-12-07 14:32:53.316  3211  4954 V PerfettoTrigger: Not triggering com.android.telemetry.interaction-jank-monitor-80 - not enough time since last trigger
-12-07 14:32:53.704  3211  3239 D EGL_emulation: app_time_stats: avg=500.39ms min=443.77ms max=557.02ms count=2
-12-07 14:32:54.722  3211  3239 D EGL_emulation: app_time_stats: avg=508.79ms min=442.76ms max=574.82ms count=2
-12-07 14:32:55.779  3211  3239 D EGL_emulation: app_time_stats: avg=528.46ms min=498.23ms max=558.69ms count=2
-12-07 14:32:56.825  3211  3239 D EGL_emulation: app_time_stats: avg=522.88ms min=440.73ms max=605.04ms count=2
-12-07 14:32:58.221  3211  3239 D EGL_emulation: app_time_stats: avg=465.13ms min=395.08ms max=500.25ms count=3
-12-07 14:32:59.720  3211  3239 D EGL_emulation: app_time_stats: avg=499.32ms min=498.18ms max=499.98ms count=3
-12-07 14:33:00.720  3211  3239 D EGL_emulation: app_time_stats: avg=500.07ms min=499.82ms max=500.32ms count=2
-12-07 14:33:01.798  3211  3239 D EGL_emulation: app_time_stats: avg=538.78ms min=499.80ms max=577.75ms count=2
-12-07 14:33:02.814  3211  3239 D EGL_emulation: app_time_stats: avg=508.15ms min=422.24ms max=594.05ms count=2
-12-07 14:33:04.050  3211  3211 D InsetsController: hide(ime(), fromIme=true)
-12-07 14:33:04.055  3211  3239 D EGL_emulation: app_time_stats: avg=413.63ms min=334.42ms max=500.58ms count=3
-12-07 14:33:04.375  3211  3211 I ImeTracker: io.github.ihaival.siren:570eb7e9: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_ON_ANIMATION_STATE_CHANGED fromUser false
-12-07 14:33:04.375  3211  3211 I ImeTracker: com.google.android.inputmethod.latin:2360feaf: onHidden
-12-07 14:33:05.387  3211  3239 D EGL_emulation: app_time_stats: avg=174.82ms min=38.64ms max=499.29ms count=7
-12-07 14:33:06.387  3211  3239 D EGL_emulation: app_time_stats: avg=499.88ms min=499.68ms max=500.09ms count=2
+12-07 14:36:16.312  3272  3272 I b.ihaival.siren: Using CollectorTypeCMC GC.
+12-07 14:36:16.315  3272  3272 W b.ihaival.siren: Unexpected CPU variant for x86: x86_64.
+12-07 14:36:16.315  3272  3272 W b.ihaival.siren: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
+12-07 14:36:16.318  3272  3272 E b.ihaival.siren: Not starting debugger since process cannot load the jdwp agent.
+12-07 14:36:16.359  3272  3272 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+12-07 14:36:16.875  3272  3272 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-07 14:36:16.875  3272  3272 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.sidecar.jar
+12-07 14:36:16.881  3272  3272 D nativeloader: Configuring clns-7 for other apk /data/app/~~jNtHVjgJav2kLwAwxq6OTA==/io.github.ihaival.siren-eAJ-iQ1vfoQrNj08t06CVQ==/base.apk. target_sdk_version=37, uses_libraries=, library_path=/data/app/~~jNtHVjgJav2kLwAwxq6OTA==/io.github.ihaival.siren-eAJ-iQ1vfoQrNj08t06CVQ==/lib/x86_64:/data/app/~~jNtHVjgJav2kLwAwxq6OTA==/io.github.ihaival.siren-eAJ-iQ1vfoQrNj08t06CVQ==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/io.github.ihaival.siren
+12-07 14:36:16.905  3272  3272 V GraphicsEnvironment: Currently set values for:
+12-07 14:36:16.905  3272  3272 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-07 14:36:16.905  3272  3272 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-07 14:36:16.905  3272  3272 V GraphicsEnvironment: Global.Settings values are invalid: number of packages: 0, number of values: 0
+12-07 14:36:16.905  3272  3272 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-07 14:36:17.434  3272  3272 W HWUI    : Unknown dataspace 0
+12-07 14:36:17.811  3272  3310 I EGL_emulation: Opening libGLESv1_CM_emulation.so
+12-07 14:36:17.811  3272  3310 I EGL_emulation: Opening libGLESv2_emulation.so
+12-07 14:36:17.934  3272  3310 W HWUI    : Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-07 14:36:17.934  3272  3310 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-07 14:36:18.056  3272  3310 I Gralloc4: mapper 4.x is not supported
+12-07 14:36:18.486  3272  3272 I Choreographer: Skipped 58 frames!  The application may be doing too much work on its main thread.
+12-07 14:36:18.521  3272  3421 D TrafficStats: tagSocket(113) with statsTag=0xffffffff, statsUid=-1
+12-07 14:36:18.532  3272  3423 I WebViewFactory: Loading com.google.android.webview version 124.0.6367.219 (code 636771938)
+12-07 14:36:18.594  3272  3272 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-07 14:36:18.594  3272  3272 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-07 14:36:18.607  3272  3423 V ResourcesManager: The following library key has been added: ResourcesKey{ mHash=8a3bcd49 mResDir=null mSplitDirs=[] mOverlayDirs=[/product/overlay/EmulationPixel7/EmulationPixel7Overlay.apk,/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk] mLibDirs=[/data/app/~~MBcOcBTe_xqx-faF6VYIMA==/com.google.android.webview-S8UL1DcGKrR6chiDQVQGdQ==/WebViewGoogle.apk,/data/app/~~KovqUY0k6f5IuZKyKTCYRA==/com.google.android.trichromelibrary_636771938-hyh7CRrJ2j-4Ux8lIiTWPw==/TrichromeLibrary.apk,/system_ext/framework/androidx.window.extensions.jar] mDisplayId=0 mOverrideConfig=v35 mCompatInfo={420dpi always-compat} mLoaders=[]}
+12-07 14:36:18.613  3272  3423 W ziparchive: Unable to open '/data/app/~~KovqUY0k6f5IuZKyKTCYRA==/com.google.android.trichromelibrary_636771938-hyh7CRrJ2j-4Ux8lIiTWPw==/TrichromeLibrary.dm': No such file or directory
+12-07 14:36:18.613  3272  3423 W ziparchive: Unable to open '/data/app/~~KovqUY0k6f5IuZKyKTCYRA==/com.google.android.trichromelibrary_636771938-hyh7CRrJ2j-4Ux8lIiTWPw==/TrichromeLibrary.dm': No such file or directory
+12-07 14:36:18.613  3272  3423 W b.ihaival.siren: Entry not found
+12-07 14:36:18.613  3272  3423 D nativeloader: Configuring clns-8 for other apk /data/app/~~KovqUY0k6f5IuZKyKTCYRA==/com.google.android.trichromelibrary_636771938-hyh7CRrJ2j-4Ux8lIiTWPw==/TrichromeLibrary.apk. target_sdk_version=34, uses_libraries=ALL, library_path=/data/app/~~MBcOcBTe_xqx-faF6VYIMA==/com.google.android.webview-S8UL1DcGKrR6chiDQVQGdQ==/lib/x86_64:/data/app/~~MBcOcBTe_xqx-faF6VYIMA==/com.google.android.webview-S8UL1DcGKrR6chiDQVQGdQ==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~KovqUY0k6f5IuZKyKTCYRA==/com.google.android.trichromelibrary_636771938-hyh7CRrJ2j-4Ux8lIiTWPw==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
+12-07 14:36:18.614  3272  3423 D ApplicationLoaders: Returning zygote-cached class loader: /system_ext/framework/androidx.window.extensions.jar
+12-07 14:36:18.616  3272  3272 I ImeTracker: io.github.ihaival.siren:c3c2ef50: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT fromUser false
+12-07 14:36:18.617  3272  3272 I ImeTracker: io.github.ihaival.siren:c3c2ef50: onFailed at PHASE_CLIENT_VIEW_SERVED
+12-07 14:36:18.617  3272  3272 D InsetsController: hide(ime(), fromIme=false)
+12-07 14:36:18.618  3272  3272 I ImeTracker: io.github.ihaival.siren:2aa3b6b9: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_BY_INSETS_API fromUser false
+12-07 14:36:18.618  3272  3272 I ImeTracker: io.github.ihaival.siren:2aa3b6b9: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-07 14:36:18.688  3272  3423 D nativeloader: Configuring clns-9 for other apk /data/app/~~MBcOcBTe_xqx-faF6VYIMA==/com.google.android.webview-S8UL1DcGKrR6chiDQVQGdQ==/WebViewGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~MBcOcBTe_xqx-faF6VYIMA==/com.google.android.webview-S8UL1DcGKrR6chiDQVQGdQ==/lib/x86_64:/data/app/~~MBcOcBTe_xqx-faF6VYIMA==/com.google.android.webview-S8UL1DcGKrR6chiDQVQGdQ==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~KovqUY0k6f5IuZKyKTCYRA==/com.google.android.trichromelibrary_636771938-hyh7CRrJ2j-4Ux8lIiTWPw==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
+12-07 14:36:19.013  3272  3292 I HWUI    : Davey! duration=1270ms; Flags=1, FrameTimelineVsyncId=7274, IntendedVsync=43947495429, Vsync=43947495429, InputEventId=0, HandleInputStart=43949754532, AnimationStart=43949755293, PerformTraversalsStart=43949755444, DrawStart=44545121775, FrameDeadline=43964162095, FrameInterval=43949750726, FrameStartTime=16666666, SyncQueued=44567695471, SyncStart=44574597405, IssueDrawCommandsStart=44575629124, SwapBuffers=44841640991, FrameCompleted=45225329858, DequeueBufferDuration=3745, QueueBufferDuration=403702, GpuCompleted=45225329858, SwapBuffersCompleted=44852450113, DisplayPresentTime=72904454231359566, CommandSubmissionCompleted=44841640991, 
+12-07 14:36:19.491  3272  3292 I HWUI    : Davey! duration=1963ms; Flags=0, FrameTimelineVsyncId=7283, IntendedVsync=43980828761, Vsync=44947495389, InputEventId=0, HandleInputStart=44961250157, AnimationStart=44961251609, PerformTraversalsStart=45085241906, DrawStart=45085554642, FrameDeadline=45247495377, FrameInterval=44953627388, FrameStartTime=16666666, SyncQueued=45299677840, SyncStart=45303957298, IssueDrawCommandsStart=45304095594, SwapBuffers=45497923471, FrameCompleted=45949017670, DequeueBufferDuration=3125, QueueBufferDuration=333437, GpuCompleted=45949017670, SwapBuffersCompleted=45717008219, DisplayPresentTime=144115222452437076, CommandSubmissionCompleted=45497923471, 
+12-07 14:36:19.491  3272  3423 I cr_WVCFactoryProvider: Loaded version=124.0.6367.219 minSdkVersion=29 isBundle=false multiprocess=true packageId=2
+12-07 14:36:19.819  3272  3281 I HWUI    : Davey! duration=1073ms; Flags=0, FrameTimelineVsyncId=7436, IntendedVsync=44964162055, Vsync=45297495375, InputEventId=0, HandleInputStart=45329606053, AnimationStart=45329607295, PerformTraversalsStart=45473199158, DrawStart=45473228762, FrameDeadline=45980828681, FrameInterval=45310862707, FrameStartTime=16666666, SyncQueued=45474118920, SyncStart=45717032636, IssueDrawCommandsStart=45717094047, SwapBuffers=45932832670, FrameCompleted=46281013033, DequeueBufferDuration=4016, QueueBufferDuration=217704, GpuCompleted=46281013033, SwapBuffersCompleted=45958720552, DisplayPresentTime=0, CommandSubmissionCompleted=45932832670, 
+12-07 14:36:19.841  3272  3423 D nativeloader: Load /data/app/~~KovqUY0k6f5IuZKyKTCYRA==/com.google.android.trichromelibrary_636771938-hyh7CRrJ2j-4Ux8lIiTWPw==/TrichromeLibrary.apk!/lib/x86_64/libmonochrome_64.so using ns clns-9 from class loader (caller=/data/app/~~MBcOcBTe_xqx-faF6VYIMA==/com.google.android.webview-S8UL1DcGKrR6chiDQVQGdQ==/WebViewGoogle.apk): ok
+12-07 14:36:19.845  3272  3423 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using ns clns-9 from class loader (caller=/data/app/~~MBcOcBTe_xqx-faF6VYIMA==/com.google.android.webview-S8UL1DcGKrR6chiDQVQGdQ==/WebViewGoogle.apk): ok
+12-07 14:36:19.861  3272  3491 I chromium: [1207/143619.856470:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-07 14:36:19.866  3272  3491 I cr_VariationsUtils: Failed reading seed file "/data/user/0/io.github.ihaival.siren/app_webview/variations_seed_new"
+12-07 14:36:19.866  3272  3491 I chromium: [1207/143619.866349:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-07 14:36:19.866  3272  3491 I cr_VariationsUtils: Failed reading seed file "/data/user/0/io.github.ihaival.siren/app_webview/variations_seed"
+12-07 14:36:19.866  3272  3491 I cr_VariationsUtils: Requesting new seed from IVariationsSeedServer
+12-07 14:36:19.953  3272  3423 I cr_LibraryLoader: Successfully loaded native library
+12-07 14:36:19.953  3272  3423 I cr_CachingUmaRecorder: Flushed 6 samples from 6 histograms, 0 samples were dropped.
+12-07 14:36:20.026  3272  3490 I HWUI    : Davey! duration=852ms; Flags=0, FrameTimelineVsyncId=7500, IntendedVsync=45330828707, Vsync=45714162025, InputEventId=0, HandleInputStart=45720941576, AnimationStart=45720941957, PerformTraversalsStart=45731547665, DrawStart=45731580755, FrameDeadline=46314162001, FrameInterval=45720872102, FrameStartTime=16666666, SyncQueued=45735610015, SyncStart=45958744908, IssueDrawCommandsStart=45958864897, SwapBuffers=46279268963, FrameCompleted=46406676315, DequeueBufferDuration=4376, QueueBufferDuration=1414580, GpuCompleted=46406676315, SwapBuffersCompleted=46286917411, DisplayPresentTime=0, CommandSubmissionCompleted=46279268963, 
+12-07 14:36:23.058  3272  3618 D ProfileInstaller: Installing profile for io.github.ihaival.siren
+12-07 14:36:35.050  3272  3278 W b.ihaival.siren: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~MBcOcBTe_xqx-faF6VYIMA==/com.google.android.webview-S8UL1DcGKrR6chiDQVQGdQ==/WebViewGoogle.apk' with 2 weak references
+12-07 14:37:03.087  3272  3310 D EGL_emulation: app_time_stats: avg=11175.40ms min=241.68ms max=43267.18ms count=4
+12-07 14:37:04.081  3272  3275 I b.ihaival.siren: Compiler allocated 5895KB to compile void com.oneuibook.siren.next.ui.BottomBarKt.BottomBar(com.oneuibook.siren.next.SirenApp, com.oneuibook.siren.next.browse.BrowseModel, float, float, boolean, float, boolean, kotlin.jvm.functions.Function0, androidx.compose.ui.Modifier, boolean, float, kotlin.jvm.functions.Function1, kotlin.jvm.functions.Function1, dev.chrisbanes.haze.HazeState, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int, int, int)
+12-07 14:37:04.092  3272  3310 D EGL_emulation: app_time_stats: avg=502.33ms min=95.20ms max=909.46ms count=2
+12-07 14:37:05.099  3272  3310 D EGL_emulation: app_time_stats: avg=242.62ms min=36.27ms max=471.37ms count=4
+12-07 14:37:05.116  3272  3275 I b.ihaival.siren: Compiler allocated 6357KB to compile void com.oneuibook.siren.next.ui.StripKt.NowStrip(com.oneuibook.siren.next.layout.Box, float, float, float, android.graphics.Bitmap, java.lang.String, java.lang.String, com.oneuibook.siren.next.ui.OutputLabel, boolean, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function0, dev.chrisbanes.haze.HazeState, java.util.List, int, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int, int, int)
+12-07 14:37:06.187  3272  3310 D EGL_emulation: app_time_stats: avg=362.79ms min=265.00ms max=546.67ms count=3
+12-07 14:37:12.330  3272  3310 D EGL_emulation: app_time_stats: avg=5905.88ms min=5905.88ms max=5905.88ms count=1
+12-07 14:37:20.419  3272  3272 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-07 14:37:20.419  3272  3272 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-07 14:37:20.430  3272  3310 D EGL_emulation: app_time_stats: avg=2025.02ms min=103.97ms max=7345.97ms count=4
+12-07 14:37:20.440  3272  3272 D InsetsController: show(ime(), fromIme=false)
+12-07 14:37:20.440  3272  3272 I ImeTracker: io.github.ihaival.siren:ea74bc04: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT_BY_INSETS_API fromUser false
+12-07 14:37:20.440  3272  3272 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{7423d50 VFED..... .F....ID 0,0-1080,2400 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT_BY_INSETS_API
+12-07 14:37:20.466  3272  3272 I AssistStructure: Flattened final assist data: 532 bytes, containing 1 windows, 3 views
+12-07 14:37:20.484  3272  3272 I ImeTracker: io.github.ihaival.siren:5f8acf22: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+12-07 14:37:20.484  3272  3272 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{7423d50 VFED..... .F...... 0,0-1080,2400 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-07 14:37:20.719  3272  3272 D InsetsController: show(ime(), fromIme=false)
+12-07 14:37:20.730  3272  3272 I ImeTracker: io.github.ihaival.siren:96727318: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT_BY_INSETS_API fromUser false
+12-07 14:37:20.731  3272  3272 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{7423d50 VFED..... .F...... 0,0-1080,2400 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT_BY_INSETS_API
+12-07 14:37:20.823  3272  3272 I ImeTracker: io.github.ihaival.siren:e601bbc4: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser false
+12-07 14:37:20.823  3272  3272 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{7423d50 VFED..... .F...... 0,0-1080,2400 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+12-07 14:37:21.350  3272  3272 D InsetsController: show(ime(), fromIme=true)
+12-07 14:37:21.385  3272  3272 W InteractionJankMonitor: Initializing without READ_DEVICE_CONFIG permission. enabled=true, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=io.github.ihaival.siren
+12-07 14:37:21.459  3272  3310 D EGL_emulation: app_time_stats: avg=133.48ms min=29.73ms max=293.30ms count=7
+12-07 14:37:21.460  3272  3272 D InsetsController: show(ime(), fromIme=true)
+12-07 14:37:21.460  3272  3272 I ImeTracker: io.github.ihaival.siren:5f8acf22: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-07 14:37:21.460  3272  3272 D InsetsController: show(ime(), fromIme=true)
+12-07 14:37:21.460  3272  3272 I ImeTracker: io.github.ihaival.siren:e601bbc4: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+12-07 14:37:21.692  3272  3272 I ImeTracker: io.github.ihaival.siren:ea74bc04: onShown
+12-07 14:37:22.795  3272  3310 D EGL_emulation: app_time_stats: avg=153.41ms min=38.11ms max=398.16ms count=7
+12-07 14:37:24.232  3272  3310 D EGL_emulation: app_time_stats: avg=479.18ms min=462.74ms max=499.76ms count=3
+12-07 14:37:25.732  3272  3310 D EGL_emulation: app_time_stats: avg=499.99ms min=499.69ms max=500.19ms count=3
+12-07 14:37:26.733  3272  3310 D EGL_emulation: app_time_stats: avg=500.44ms min=499.70ms max=501.18ms count=2
+12-07 14:37:28.232  3272  3310 D EGL_emulation: app_time_stats: avg=499.57ms min=498.77ms max=500.55ms count=3
+12-07 14:37:29.732  3272  3310 D EGL_emulation: app_time_stats: avg=500.14ms min=497.91ms max=502.03ms count=3
+12-07 14:37:31.232  3272  3310 D EGL_emulation: app_time_stats: avg=499.88ms min=499.71ms max=500.15ms count=3
+12-07 14:37:32.232  3272  3310 D EGL_emulation: app_time_stats: avg=500.02ms min=499.87ms max=500.17ms count=2
+12-07 14:37:32.365  3272  3272 E FrameTracker: force finish cuj, time out: J<IME_INSETS_SHOW_ANIMATION::0@1@io.github.ihaival.siren>
+12-07 14:37:32.365  3272  3272 W FrameTracker: Missed SF frame:UNKNOWN: 66, 10902, 0, CUJ=J<IME_INSETS_SHOW_ANIMATION::0@1@io.github.ihaival.siren>
+12-07 14:37:32.365  3272  3272 W FrameTracker: Missed SF frame:UNKNOWN: 66, 10910, 0, CUJ=J<IME_INSETS_SHOW_ANIMATION::0@1@io.github.ihaival.siren>
+12-07 14:37:33.749  3272  3310 D EGL_emulation: app_time_stats: avg=505.59ms min=499.59ms max=516.99ms count=3
+12-07 14:37:34.750  3272  3310 D EGL_emulation: app_time_stats: avg=500.16ms min=499.86ms max=500.47ms count=2
+12-07 14:37:35.751  3272  3310 D EGL_emulation: app_time_stats: avg=500.54ms min=478.83ms max=522.26ms count=2
+12-07 14:37:37.249  3272  3310 D EGL_emulation: app_time_stats: avg=499.46ms min=457.49ms max=541.04ms count=3
+12-07 14:37:38.749  3272  3310 D EGL_emulation: app_time_stats: avg=500.03ms min=499.52ms max=500.52ms count=3
+12-07 14:37:40.249  3272  3310 D EGL_emulation: app_time_stats: avg=499.87ms min=499.45ms max=500.24ms count=3
+12-07 14:37:41.311  3272  3310 D EGL_emulation: app_time_stats: avg=530.99ms min=500.04ms max=561.93ms count=2
+12-07 14:37:42.749  3272  3310 D EGL_emulation: app_time_stats: avg=479.32ms min=438.05ms max=528.07ms count=3
+12-07 14:37:43.400  3272  3272 D InsetsController: hide(ime(), fromIme=true)
+12-07 14:37:43.809  3272  3310 D EGL_emulation: app_time_stats: avg=211.71ms min=37.41ms max=500.62ms count=5
+12-07 14:37:43.861  3272  3272 I ImeTracker: io.github.ihaival.siren:a0e1c20e: onRequestHide at ORIGIN_CLIENT reason HIDE_SOFT_INPUT_ON_ANIMATION_STATE_CHANGED fromUser false
+12-07 14:37:43.866  3272  3272 I ImeTracker: com.google.android.inputmethod.latin:da1471ef: onHidden
+12-07 14:37:44.816  3272  3310 D EGL_emulation: app_time_stats: avg=169.96ms min=3.08ms max=500.43ms count=5
+12-07 14:37:46.316  3272  3310 D EGL_emulation: app_time_stats: avg=499.94ms min=499.75ms max=500.16ms count=3
