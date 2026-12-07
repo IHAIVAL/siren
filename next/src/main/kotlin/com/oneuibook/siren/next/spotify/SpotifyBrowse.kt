@@ -240,11 +240,7 @@ class SpotifyBrowse(
         return listedSnapshot(id) == had
     }
 
-    private fun keep(path: String, j: JSONObject) {
-        val t = now()
-        mem[path] = Saved(t, j)
-        runCatching { dir.mkdirs(); val tmp = File(dir, file(path).name + ".tmp"); tmp.writeText("$t\n$j"); tmp.renameTo(file(path)) }
-    }
+    private fun keep(path: String, j: JSONObject) = keepAt(path, j, now())
 
     /**
      * One answer from the network (old Spotify.callCached, 12-02 "api 호출은 중요한거에만"): the web player first, its
@@ -338,18 +334,121 @@ class SpotifyBrowse(
     /** A song was put in Spotify's queue (the up-next list asks again, API diet A4). */
     @Volatile var onQueueAdd: (() -> Unit)? = null
 
-    /** A change (like, save, follow, playlist edit): sent at once, then what it changes is asked again next time. */
+    /**
+     * A change (like, save, follow, playlist edit): sent at once. (API_MIN_PLAN C3) A like, save or follow puts itself
+     * into the kept list it changes ([patch]); before, one tap made the liked songs, saved albums and followed artists
+     * all be read again. Anything else drops what it changes, asked again next time.
+     */
     fun change(method: String, path: String, body: String? = null): JSONObject {
-        val drop = when {
-            path.startsWith("/me/player") -> emptyList()
-            path.startsWith("/playlists/") || path.startsWith("/me/playlists") -> listOf("/me/playlists", "/playlists/")
-            path.contains("library") || path.contains("tracks") || path.contains("albums") -> listOf("/me/tracks", "/me/albums", "/me/library", "/me/following")
-            path.contains("following") -> listOf("/me/following")
-            else -> listOf("/me/")
-        }
         val r = api.call(method, path, body)
-        forget(*drop.toTypedArray())
+        val saved = savedChange(method, path)
+        if (saved != null) patch(saved.first, saved.second, method == "PUT")
+        else {
+            val drop = when {
+                path.startsWith("/me/player") -> emptyList()
+                path.startsWith("/playlists/") || path.startsWith("/me/playlists") -> listOf("/me/playlists", "/playlists/")
+                else -> listOf("/me/")
+            }
+            if (drop.isNotEmpty()) forget(*drop.toTypedArray())
+        }
         if (path.startsWith("/me/player/queue")) onQueueAdd?.invoke()
         return r
+    }
+
+    /** (kind: track / album / artist, ids) of a like, save or follow [path], or null for any other change. */
+    private fun savedChange(method: String, path: String): Pair<String, List<String>>? {
+        if (method != "PUT" && method != "DELETE") return null
+        val u = android.net.Uri.parse("https://x$path")
+        val p = path.substringBefore('?')
+        fun ids(k: String) = u.getQueryParameter(k)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        return when (p) {
+            "/me/library" -> {
+                val uris = ids("uris").map { it.split(':') }.filter { it.size == 3 && it[0] == "spotify" }
+                val kind = uris.map { it[1] }.distinct().singleOrNull() ?: return null
+                if (kind !in LISTS) null else kind to uris.map { it[2] }
+            }
+            "/me/tracks" -> "track" to ids("ids")
+            "/me/albums" -> "album" to ids("ids")
+            "/me/following" -> if (u.getQueryParameter("type") == "artist") "artist" to ids("ids") else null
+            else -> null
+        }?.takeIf { it.second.isNotEmpty() }
+    }
+
+    /** The kept list each kind of like / save / follow is in. */
+    private val LISTS = mapOf("track" to "/me/tracks", "album" to "/me/albums", "artist" to "/me/following?type=artist")
+
+    /**
+     * C3: [ids] of [kind] put into ([add]) or taken out of the pages of its kept list read this run: taken out of every
+     * page; put at the top of the first page with the thing's own answer when one is kept (an album page, a song in any
+     * list), else that first page is asked again. Pages not read this run are asked again (their disk names cannot be
+     * listed). The patched pages count as just read.
+     */
+    private fun patch(kind: String, ids: List<String>, add: Boolean) {
+        val prefix = LISTS[kind] ?: return
+        val pages = mem.entries.filter { it.key.startsWith(prefix) }.map { it.key to it.value.json }
+        forget(prefix)
+        val t = now() + 1
+        val found = if (add) ids.mapNotNull { findKept(kind, it) } else emptyList()
+        for ((p, j) in pages) {
+            val first = !p.contains("offset=") && !p.contains("after=")
+            if (add && first && found.size < ids.size) continue
+            var o = removeFrom(j, ids.toSet(), kind)
+            if (add && first) o = insertInto(o, found, kind)
+            keepAt(p, o, t)
+        }
+    }
+
+    /** The list part of a kept page (followed artists are one object down). */
+    private fun listPart(o: JSONObject): JSONObject = o.optJSONObject("artists") ?: o
+
+    private fun itemId(x: JSONObject, kind: String): String = (x.optJSONObject(kind) ?: x).optString("id")
+
+    private fun removeFrom(page: JSONObject, ids: Set<String>, kind: String): JSONObject {
+        val c = JSONObject(page.toString())
+        val l = listPart(c)
+        val a = l.optJSONArray("items") ?: return c
+        val b = JSONArray()
+        var gone = 0
+        for (i in 0 until a.length()) { val x = a.optJSONObject(i); if (x != null && itemId(x, kind) in ids) gone++ else b.put(a.get(i)) }
+        l.put("items", b)
+        if (gone > 0 && l.has("total")) l.put("total", (l.optInt("total") - gone).coerceAtLeast(0))
+        return c
+    }
+
+    private fun insertInto(page: JSONObject, things: List<JSONObject>, kind: String): JSONObject {
+        val l = listPart(page)
+        val a = l.optJSONArray("items") ?: return page
+        val b = JSONArray()
+        val stamp = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US)
+            .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(now()))
+        for (x in things) b.put(if (kind == "artist") x else JSONObject().put("added_at", stamp).put(kind, x))
+        for (i in 0 until a.length()) b.put(a.get(i))
+        l.put("items", b)
+        if (l.has("total")) l.put("total", l.optInt("total") + things.size)
+        return page
+    }
+
+    /** The answer kept this run for a [kind] with this [id] (an album page, a song in any kept list), or null. */
+    private fun findKept(kind: String, id: String): JSONObject? {
+        fun look(x: Any?, depth: Int): JSONObject? {
+            if (depth > 6) return null
+            when (x) {
+                is JSONObject -> {
+                    if (x.optString("id") == id && x.optString("type") == kind && x.has("name")) return x
+                    for (k in x.keys()) look(x.opt(k), depth + 1)?.let { return it }
+                }
+                is JSONArray -> for (i in 0 until x.length()) look(x.opt(i), depth + 1)?.let { return it }
+            }
+            return null
+        }
+        if (kind == "album") (mem["/albums/$id"]?.json)?.let { return JSONObject(it.toString()).apply { remove("tracks") } }
+        if (kind == "artist") mem["/artists/$id"]?.json?.let { return it }
+        for (v in mem.values) look(v.json, 0)?.let { return it }
+        return null
+    }
+
+    private fun keepAt(path: String, j: JSONObject, t: Long) {
+        mem[path] = Saved(t, j)
+        runCatching { dir.mkdirs(); val tmp = File(dir, file(path).name + ".tmp"); tmp.writeText("$t\n$j"); tmp.renameTo(file(path)) }
     }
 }

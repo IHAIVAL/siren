@@ -197,13 +197,35 @@ class BrowseDataTest {
         assertEquals(2026, Wrapped.year(day(2027, java.util.Calendar.JANUARY, 3)))
     }
 
-    @Test fun aLikeDropsTheKeptLikedSongs() {
+    /**
+     * API_MIN_PLAN C3 (was "a like drops the kept liked songs"): a like puts the song at the top of the kept liked list
+     * (the song's own answer taken from what is kept), an unlike takes it out; neither the liked songs nor the saved
+     * albums are read again. A song with no kept answer: the first page is asked again.
+     */
+    @Test fun aLikePutsItselfInTheKeptLikedSongs() {
         val f = Fixtures("cache4")
-        f.ok("/me/tracks?limit=50", Fixtures.saved(Fixtures.track("t1", "A", "B")))
+        f.ok("/me/tracks?limit=50", JSONObject(Fixtures.saved(Fixtures.track("t1", "A", "B"))).put("total", 1).toString())
+        f.ok("/me/albums?limit=50", Fixtures.saved(Fixtures.album("b1", "One", "X"), key = "album"))
+        f.ok("/albums/al9", Fixtures.album("al9", "Nine", "C").put("tracks", JSONObject(Fixtures.page(Fixtures.track("t9", "Nine", "C")))).toString())
         f.ok("PUT /me/library?uris=spotify%3Atrack%3At9", "{}")
+        f.ok("DELETE /me/library?uris=spotify%3Atrack%3At1", "{}")
+        f.ok("PUT /me/library?uris=spotify%3Atrack%3Ax0", "{}")
         f.spotify.get("/me/tracks?limit=50")
+        f.spotify.get("/me/albums?limit=50")
+        f.spotify.get("/albums/al9")
         f.model.liked.set("t9", true)
         assertTrue(f.model.liked.isLiked("t9"))
+        val l = f.spotify.get("/me/tracks?limit=20").getJSONArray("items")
+        assertEquals("t9", l.getJSONObject(0).getJSONObject("track").getString("id"))
+        assertEquals(2, f.spotify.get("/me/tracks?limit=50").getInt("total"))
+        f.model.liked.set("t1", false)
+        assertEquals(listOf("t9"), (0 until f.spotify.get("/me/tracks?limit=50").getJSONArray("items").length())
+            .map { f.spotify.get("/me/tracks?limit=50").getJSONArray("items").getJSONObject(it).getJSONObject("track").getString("id") })
+        f.spotify.get("/me/albums?limit=50")
+        assertEquals("not read again", 1, f.sent.count { it == "GET /me/tracks?limit=50" })
+        assertEquals(1, f.sent.count { it == "GET /me/albums?limit=50" })
+        // a song nothing kept knows: the first page is asked again
+        f.model.liked.set("x0", true)
         f.spotify.get("/me/tracks?limit=50")
         assertEquals(2, f.sent.count { it == "GET /me/tracks?limit=50" })
     }
