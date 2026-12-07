@@ -480,6 +480,13 @@ object SelfTest {
         val today = app.api.browseToday()
         rq.done(if (app.api.count429.get() > 0 || today >= SpotifyApi.BROWSE_BUDGET) "WARN" else "INFO",
             "${app.api.apiToday()} today (${today} browsing), 429 × ${app.api.count429.get()}", app.api.report())
+        // (2.0.0 item 9, F6: the liked list's pages by where they came from, and the songs made ahead, their run and state)
+        val lk = add("spotify", "liked list and songs made ahead")
+        val list = app.browse.liked.list
+        lk.done(if (list.devPages.get() > 10 || (com.oneuibook.siren.next.pregen.Pregen.running && app.onScreen)) "WARN" else "INFO",
+            "pages web ${list.webPages.get()} / developer API ${list.devPages.get()}, 429 × ${app.api.count429.get()}, pregen " +
+                (if (com.oneuibook.siren.next.pregen.Pregen.running) "running" else "idle"),
+            list.line() + "\n" + com.oneuibook.siren.next.pregen.Pregen.line() + "\nstopped: " + (com.oneuibook.siren.next.pregen.Pregen.stopped ?: "no"))
         for ((name, path, key) in listOf(Triple("Web API answer (/me)", "/me", "id"), Triple("player state (/me/player)", "/me/player", "device"),
                 Triple("queue (/me/player/queue)", "/me/player/queue", "queue"))) {
             val me = add("spotify", name)

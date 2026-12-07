@@ -54,9 +54,12 @@ class LikedListTest {
         webAnswers = emptySet()
         liked = (1..220).map { "s$it" }
         val pages = ArrayList<Int>()
-        val r = list(null).read(onPage = { pages += it.size })!!
+        val l = list(null)
+        val r = l.read(onPage = { pages += it.size })!!
         assertTrue(r.whole)
         assertEquals(220, r.ids().size)
+        // (F6: the self test's line counts the pages by where they came from)
+        assertTrue(l.line(), l.line().contains("pages web 0 / developer API 5"))
         assertEquals(listOf(0, 50, 100, 150, 200), devAsked.map { it.second })
         val gaps = devAsked.zipWithNext { a, b -> b.first - a.first }
         assertTrue("30 s between the developer API's pages: $gaps", gaps.all { it >= LikedList.DEV_GAP_MS })

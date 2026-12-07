@@ -271,6 +271,10 @@ class PregenTest {
         assertEquals(Pregen.RUN_SONGS, env.looked.size)
         assertEquals("the newest first", (1..Pregen.RUN_SONGS).map { "x$it" }.toSet(), env.looked.toSet())
         assertEquals(Pregen.CANVAS_PER_RUN, canvasAsked.size)
+        // (F6: the self test's line says what the run took and why it stopped)
+        val line = Pregen.lastRunLine!!
+        assertTrue(line, line.startsWith("background: ") && line.contains("${Pregen.RUN_SONGS} needing work") &&
+            line.contains("${Pregen.CANVAS_PER_RUN} clips asked") && line.endsWith("stopped: " + Pregen.STOP_MORE))
         env.looked.clear()
         assertTrue(Pregen.run(env, byHand = false))
         assertEquals("the rest in the next run", (Pregen.RUN_SONGS + 1..250).map { "x$it" }.toSet(), env.looked.toSet())

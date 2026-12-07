@@ -102,6 +102,17 @@ object Pregen {
 
     fun percent(): Int = if (total <= 0) 0 else minOf(100, ready * 100 / total)
 
+    /**
+     * The last run for the self test (2.0.0 item 9, F6): background or by hand, songs taken of the liked ones, Canvas clips
+     * asked, megabytes made (mirrors + clips), how long, why it stopped.
+     */
+    @Volatile var lastRunLine: String? = null
+        private set
+
+    /** One line for the self test: running now or not, the last run. */
+    fun line(): String = "pregen: " + (if (running) "running" else "idle") + (current?.let { ", on $it" } ?: "") +
+        ", job " + (if (lastRunLine == null) "no run this start" else lastRunLine)
+
     @Volatile private var cancel = false
     @Volatile private var clearAfterRun = false
 
@@ -225,6 +236,8 @@ object Pregen {
         fun canvasKnown(id: String): Boolean = true
         fun canvas(id: String): Boolean = false
         fun canvasFull(): Boolean = true
+        /** Bytes of the Canvas clips kept ahead (F6). */
+        fun canvasBytes(): Long = 0L
         fun dropCanvas(id: String) {}
         fun progress(pos: Int, total: Int, ready: Int, song: String?) {}
         fun finished(sum: IntArray?) {}
@@ -271,7 +284,8 @@ object Pregen {
         stopped = null
         if (!env.loggedIn()) { stopped = STOP_LOGIN; return true }
         if (!env.network(byHand)) { stopped = STOP_NETWORK; return false }
-        val songs = liked(env) ?: run { stopped = STOP_LIST; return false }
+        val started = env.now()
+        val songs = liked(env) ?: run { stopped = STOP_LIST; lastRunLine = (if (byHand) "by hand" else "background") + ": list not read"; return false }
         val st = readState(env.dir)
         // songs no longer liked: their state and the mirrors made for them go
         val ids = songs.mapTo(HashSet()) { it.id.value }
@@ -316,6 +330,7 @@ object Pregen {
         // first; the ones that need nothing still go through, for their lyric video and what their lyrics lack)
         val canvasAsked = AtomicInteger(0)
         val more = AtomicBoolean(false)
+        val bytes0 = env.mirrorBytes() + env.canvasBytes()
         val budget0 = env.mirrorBytes() < MIRROR_BUDGET
         val now0 = env.now()
         var taken = 0
@@ -417,6 +432,10 @@ object Pregen {
             }
         } finally { env.finished(if (position > 0) intArrayOf(ready, total, missingSync, missingTrans) else null) }
         if (cancel) complete = false
+        lastRunLine = (if (byHand) "by hand" else "background") + ": ${picked.size} of ${songs.size} liked songs taken" +
+            (if (byHand) "" else " ($taken needing work, cap $RUN_SONGS)") + ", ${minOf(canvasAsked.get(), CANVAS_PER_RUN)} clips asked, " +
+            ((env.mirrorBytes() + env.canvasBytes() - bytes0).coerceAtLeast(0L) / 1024 / 1024) + " MB made, " +
+            ((env.now() - started) / 1000) + " s, " + (if (complete) "done" else "stopped: " + (stopped ?: if (cancel) "cancelled" else "?"))
         return complete
     }
 
@@ -555,6 +574,7 @@ object Pregen {
         override fun canvasKnown(id: String) = app.canvas.aheadKnown(id)
         override fun canvas(id: String) = app.canvas.ahead(id)
         override fun canvasFull() = app.canvas.aheadFull()
+        override fun canvasBytes() = app.canvas.aheadBytes()
         override fun dropCanvas(id: String) = app.canvas.dropAhead(id)
         override fun progress(pos: Int, total: Int, ready: Int, song: String?) = bar.show(pos, total, ready, song)
         override fun finished(sum: IntArray?) = bar.done(sum)
