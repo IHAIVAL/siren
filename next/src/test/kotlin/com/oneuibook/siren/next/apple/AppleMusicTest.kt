@@ -177,10 +177,11 @@ class AppleMusicTest {
         val later = ArrayList<Pair<Long, () -> Unit>>()
         val p = ApplePlayback(store, page, { now }) { ms, f -> later.add(ms to f) }
         var tookOver = 0
-        val failed = ArrayList<Boolean>()
+        /** Each refused play: whether the page said someone is signed in, and the error's code (b65 G10). */
+        val failed = ArrayList<Pair<Boolean, String>>()
         init {
             p.onTakeOver = { tookOver++ }
-            p.onFailed = { failed.add(it) }
+            p.onFailed = { signed, code -> failed.add(signed to code) }
         }
         fun runLater() { val l = ArrayList(later); later.clear(); l.forEach { it.second() } }
     }
@@ -221,7 +222,50 @@ class AppleMusicTest {
         r.page.answer = { if (it == "queue") null to "auth" else null to null }
         r.p.play(listOf(t("1")), 0, null, PlayContext(ContextKind.NONE))
         assertFalse(r.store.value.playback.playing)
-        assertEquals(listOf(false), r.failed)
+        assertEquals(listOf(false to "queue/auth"), r.failed)
+    }
+
+    // ------------------------------------------------------------------ b65 G10: the error is carried, not dropped
+
+    @Test fun thePagesErrorReachesTheFailureCallbackWithItsCode() {
+        val r = Rig()
+        r.page.answer = { if (it == "queue") null to "NOT_AUTHORIZED" else null to null }
+        r.p.play(listOf(t("1")), 0, null, PlayContext(ContextKind.NONE))
+        assertEquals(listOf(true to "queue/NOT_AUTHORIZED"), r.failed)
+        // MusicKit's own mediaPlaybackError keeps its text under its own kind
+        r.p.onError("CONTENT_UNAVAILABLE")
+        assertEquals(true to "play/CONTENT_UNAVAILABLE", r.failed.last())
+        assertFalse(r.store.value.playback.playing)
+        assertEquals(listOf("queue", "play"), r.p.problems().map { it.kind })
+    }
+
+    @Test fun theCommandTimeoutAndAPageWithoutMusicKitAreToldApart() {
+        // (AppleMusic.command answers "timeout" after 30 s and the page's script "nokit" when MusicKit is not there)
+        for ((err, code) in listOf("timeout" to "queue/timeout", "nokit" to "queue/nokit", "noweb" to "queue/noweb")) {
+            val r = Rig()
+            r.page.answer = { if (it == "queue") null to err else null to null }
+            r.p.play(listOf(t("1")), 0, null, PlayContext(ContextKind.NONE))
+            assertEquals(code, r.failed.single().second)
+            assertEquals(code, r.p.problemLine())
+        }
+    }
+
+    @Test fun theSelfTestLineNamesTheLastErrorsKindAndWhetherStateArrived() {
+        val r = Rig()
+        assertEquals("none", r.p.problemLine())
+        assertEquals(0, r.p.statesSeen)
+        r.p.play(listOf(t("1")), 0, null, PlayContext(ContextKind.NONE))
+        r.p.onState(JSONObject("""{"playing":true,"pos":0,"item":{"id":"1","type":"songs","name":"Song 1"}}"""))
+        assertEquals(1, r.p.statesSeen)
+        val n = ApplePlayback.PROBLEMS_KEPT + 2
+        for (i in 1..n) r.p.onError("e$i")
+        // newest first, the kind in front of the code, and only the last few kept
+        assertEquals("play/e$n", r.p.problemLine().substringBefore(','))
+        assertEquals(ApplePlayback.PROBLEMS_KEPT, r.p.problems().size)
+        assertFalse(r.p.problemLine(), r.p.problemLine().contains("/e1"))
+        // a long text from the page is cut (a toast and one report line, not a log)
+        r.p.onError("x".repeat(300))
+        assertEquals(ApplePlayback.CODE_MAX, r.p.problems().last().code.length)
     }
 
     @Test fun waitsForThePageBeforeSendingTheQueue() {

@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.ui
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -22,10 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
@@ -73,7 +73,6 @@ data class LyricsStyle(val lineSp: Float = 26f, val captionSp: Float = 17f) {
         val DEFAULT = LyricsStyle()
         /** Lines [sp] large, their captions in the default proportion. */
         fun ofSp(sp: Float) = LyricsStyle(sp, sp * DEFAULT.captionSp / DEFAULT.lineSp)
-        val SHADOW = Shadow(Color(0x99000000), Offset(0f, 2f), 16f)
         /**
          * The lines' follow springs (old PlayerLyricsAcc.CHAIN, user 12-03 20:37 "줄 올라갈때 튀는거만 조금 줄여서"):
          * damping 18 at stiffness 100, a ratio of 0.9 where the library's own 12 overshoots, a looser pull between lines.
@@ -192,14 +191,20 @@ object LyricsAcc {
 private fun clock(position: () -> Long): () -> Int {
     val pos by rememberUpdatedState(position)
     val now = remember { mutableIntStateOf(pos().toInt()) }
-    LaunchedEffect(Unit) { while (true) withFrameMillis { now.intValue = pos().toInt() } }
+    // (0.0.15 frame report A: paused, the clock rests, never asking for a frame each vsync for a time that stands still)
+    LaunchedEffect(Unit) {
+        var still = 0
+        while (true) {
+            withFrameMillis { val p = pos().toInt(); if (p == now.intValue) still++ else { still = 0; now.intValue = p } }
+            if (still > 2) kotlinx.coroutines.delay(CLOCK_REST_MS)
+        }
+    }
     return remember { { now.intValue } }
 }
 
-private fun styles(s: LyricsStyle, shadow: Boolean): Pair<TextStyle, TextStyle> {
-    val sh = if (shadow) LyricsStyle.SHADOW else null
-    return TextStyle(fontSize = s.lineSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated, shadow = sh) to
-        TextStyle(fontSize = s.captionSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated, shadow = sh)
+private fun styles(s: LyricsStyle): Pair<TextStyle, TextStyle> {
+    return TextStyle(fontSize = s.lineSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated) to
+        TextStyle(fontSize = s.captionSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated)
 }
 
 /**
@@ -218,7 +223,7 @@ fun LyricsPage(
     header: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
-    val (main, sub) = remember(style) { styles(style, shadow = false) }
+    val (main, sub) = remember(style) { styles(style) }
     if (lines.none { !it.credit && it.startMs >= 0 }) {
         Column(modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 48.dp)) {
             header?.let { Box(Modifier.padding(top = 14.dp)) { it() } }
@@ -243,6 +248,9 @@ fun LyricsPage(
         useBlurEffect = false,
         // (old 12-03 21:48, "아래 가사 너무 안보인다": a short fade at the foot only)
         bottomFade = LyricsFade.Fixed(48.dp),
+        // (b67, user "가사 위쪽 블러 시작점 더 위로": the library's top fade ran from the page's top down to 16dp over
+        // the sung line, so the lines just over it were already faint; now only a band under the header fades)
+        topFade = LyricsFade.Fixed(TOP_FADE.dp),
         showTranslation = false,
         showPhonetic = true,
         anchor = LyricsAnchor.Fixed(anchor.coerceAtLeast(0.dp)),
@@ -276,20 +284,21 @@ fun LyricsSourceLine(text: String, top: Boolean, onTap: () -> Unit) {
 fun LyricsPreview(
     lines: List<Shown>, position: () -> Long, modifier: Modifier = Modifier, style: LyricsStyle = LyricsStyle.DEFAULT,
     fit: Boolean = false, captions: Boolean = true,
-    /** Dark lines without a shadow, drawn as they are (a light cover's foot, [com.oneuibook.siren.next.art.PreviewInk]). */
-    dark: Boolean = false,
 ) {
     val now = clock(position)
     val lyrics = remember(lines) { LyricsAcc.convert(lines.map { it.copy(caption = null) }) }
     val slot by remember(lines) { derivedStateOf { LyricsTimeline.slot(lines, now().toLong()) } }
-    // (0.0.9 feedback 1: added light vanishes on a white cover, and so does a black shadow added to it; a caption's
-    // shadow drawn as usual showed as a grey smudge. On a light foot both lines are dark and drawn as they are)
-    val (main, sub) = remember(style, dark) { styles(style, shadow = !dark) }
-    val ink = if (dark) PREVIEW_DARK else Color.White
-    Crossfade(slot.key(), animationSpec = tween(320), label = "preview", modifier = modifier) { key ->
+    // (user 12-07 "그럼 가사 색변경 대신 그걸로": one look everywhere — white lines, drawn as they are (SrcOver), with a
+    // strong soft shadow, over a light cover and over a Canvas clip alike. The dark-ink rule on light covers and the
+    // per-clip ink reading are gone; no dark band under the lines. 0.0.9 feedback 1 and 0.0.15 b65 G3.)
+    // (the shadow is the line layer's own drop shadow, [previewShadow]: the lyrics library draws its lines without the
+    // text style's shadow, so on a white cover the sung line had none and was lost)
+    val (main, sub) = remember(style) { styles(style) }
+    val ink = Color.White
+    SlotFade(slot.key(), modifier) { key, fade ->
         // (old 12-03 22:24: the library keeps 16dp each side of a line; the line is laid out 32dp wider than the box and
         // 16dp to its left, so its text starts at the box's edge, under the plateau's title)
-        Fitted(Modifier.fillMaxSize(), fit) {
+        Fitted(Modifier.fillMaxSize(), fit, shadow = true, alpha = fade) {
             if (key <= -2) {
                 val b = slot as? Slot.Break
                 if (b != null) KaraokeBreathingDots(
@@ -304,7 +313,7 @@ fun LyricsPreview(
                         KaraokeLineText(
                             line, now,
                             normalLineTextStyle = main, translationTextStyle = sub, accompanimentLineTextStyle = sub, phoneticTextStyle = sub,
-                            activeColor = ink, blendMode = if (dark) BlendMode.SrcOver else BlendMode.Plus,
+                            activeColor = ink, blendMode = BlendMode.SrcOver,
                             showTranslation = false, showPhonetic = false,
                         )
                         if (caption != null) FollowingCaption(caption, { LyricsAcc.progress(line, now()) }, sub.copy(color = ink),
@@ -355,9 +364,6 @@ private fun FollowingCaption(text: String, progress: () -> Float, style: TextSty
     }, style = style, onTextLayout = { layout = it })
 }
 
-/** The preview's dark ink on a light cover. */
-val PREVIEW_DARK = Color(0xFF141414)
-
 /** The library's inset on each side of a line. */
 private const val LINE_INSET = 16f
 /** The raised block's line is drawn at least this large (its whole text stays in its box). */
@@ -368,7 +374,7 @@ private const val FIT_MIN = 0.5f
  * top; with [fit], it is drawn smaller about its text's bottom left instead.
  */
 @Composable
-private fun Fitted(modifier: Modifier, fit: Boolean, content: @Composable () -> Unit) {
+private fun Fitted(modifier: Modifier, fit: Boolean, shadow: Boolean = false, alpha: () -> Float = { 1f }, content: @Composable () -> Unit) {
     Layout(content, modifier) { ms, c ->
         val inset = LINE_INSET.dp.roundToPx()
         val w = c.maxWidth + 2 * inset
@@ -378,11 +384,78 @@ private fun Fitted(modifier: Modifier, fit: Boolean, content: @Composable () -> 
             val k = if (fit && p.height > c.maxHeight && p.height > 0) max(FIT_MIN, c.maxHeight.toFloat() / p.height) else 1f
             p.placeWithLayer(-inset, c.maxHeight - p.height) {
                 scaleX = k; scaleY = k
+                // (the whole line's layer, overflow above the box included: the shadow never cuts the line, b65 G9)
+                if (shadow) renderEffect = previewShadow(density)
+                // (the slot's fade, on this layer: it holds the whole line, so fading it never cuts what is over the top)
+                this.alpha = alpha()
                 transformOrigin = TransformOrigin(if (p.width > 0) inset.toFloat() / p.width else 0f, 1f)
             }
         }
     }
 }
 
-/** The crossfade key of a slot: the line index, −2 − k for the break before line k, −1 quiet. */
+/**
+ * One slot fading into the next over [FADE_MS] (0.0.15 b65 item G9, recording `e3a2dd54`, "가사 줄 바뀔 때 반 줄만 보임"):
+ * both are drawn where they are, and each one's opacity is handed to its content ([Fitted] sets it on the line's own
+ * layer, which holds the whole line). Compose's own Crossfade puts each slot in a layer the size of the box, which cut
+ * off the part of a line that reaches over the box's top for the length of the change; a box-sized layer here, even
+ * one that only modulates alpha, did the same in a software drawing.
+ */
+@Composable
+private fun SlotFade(key: Int, modifier: Modifier, content: @Composable (Int, () -> Float) -> Unit) {
+    var cur by remember { mutableIntStateOf(key) }
+    var prev by remember { mutableStateOf<Int?>(null) }
+    val k = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(key) {
+        if (key == cur) return@LaunchedEffect
+        prev = cur
+        cur = key
+        k.snapTo(0f)
+        k.animateTo(1f, tween(FADE_MS))
+        prev = null
+    }
+    Box(modifier) {
+        val leaving = prev
+        // each slot keyed by its own index: the leaving line keeps its composition, and with it the lyrics library's
+        // finished layout (laid out off the main thread), so it does not go blank for the frames a new one would take
+        for (s in if (leaving != null) listOf(leaving, cur) else listOf(cur)) key(s) {
+            val out = s == leaving
+            content(s) { if (prev == null) 1f else if (out) 1f - k.value else k.value }
+        }
+    }
+}
+
+/**
+ * The preview's drop shadow (b65 G3, user "가사 색변경 대신 그걸로", example g3-shadow-example.png): the lines' own shapes
+ * in near black, blurred [SHADOW_BLUR] dp and [SHADOW_DROP] dp down, under the white lines. One effect on the line's layer,
+ * so the library's karaoke line, its caption and a plain line all get it alike.
+ */
+internal fun previewShadow(density: Float): androidx.compose.ui.graphics.RenderEffect {
+    val r = SHADOW_BLUR * density
+    val black = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(
+        0f, 0f, 0f, 0f, 0f,
+        0f, 0f, 0f, 0f, 0f,
+        0f, 0f, 0f, 0f, 0f,
+        0f, 0f, 0f, SHADOW_ALPHA, 0f,
+    )))
+    val dark = android.graphics.RenderEffect.createColorFilterEffect(black, android.graphics.RenderEffect.createOffsetEffect(0f, SHADOW_DROP * density))
+    val soft = android.graphics.RenderEffect.createBlurEffect(r, r, dark, android.graphics.Shader.TileMode.DECAL)
+    return android.graphics.RenderEffect.createBlendModeEffect(soft, android.graphics.RenderEffect.createOffsetEffect(0f, 0f),
+        android.graphics.BlendMode.SRC_OVER).asComposeRenderEffect()
+}
+
+internal const val SHADOW_BLUR = 4f
+internal const val SHADOW_DROP = 1.5f
+internal const val SHADOW_ALPHA = 0.85f
+
+/** The lyrics page's fade under the header, dp (b67). */
+internal const val TOP_FADE = 56f
+
+/** How often a standing lyrics clock looks again (paused). */
+private const val CLOCK_REST_MS = 100L
+
+/** The old Crossfade's length. */
+private const val FADE_MS = 320
+
+/** The fade's key of a slot: the line index, −2 − k for the break before line k, −1 quiet. */
 private fun Slot.key(): Int = when (this) { is Slot.Sung -> index; is Slot.Break -> -2 - next; Slot.Quiet -> -1 }

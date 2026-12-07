@@ -124,7 +124,8 @@ internal fun SetupGuidePage(m: BrowseModel, a: BrowseActions) {
             }
         }
         Caption(stringResource(R.string.guide_step4_note))
-        // (old SetupGuide: the web player's sign-in under the limit's group, PORT_PLAN P6)
+        // (API_MIN_PLAN B4: the web player's sign-in is step 5 of the first-run guide: without it every library list goes to
+        // the developer API; old SetupGuide had it under the request limit's group, PORT_PLAN P6)
         Group(stringResource(R.string.guide_quota)) { WebSignInRow(ctx, tick) { tick++ } }
         Caption(stringResource(R.string.guide_quota_note))
         Group(stringResource(R.string.guide_trouble)) {

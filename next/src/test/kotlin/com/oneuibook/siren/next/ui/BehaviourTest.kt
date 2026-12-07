@@ -779,9 +779,10 @@ abstract class BehaviourRig {
                 // L5 (diff items 26-28): one column, the old small plateau's height (the card's foot from 24dp over its bar's
                 // line: phone 144, beside the pages 117), the buttons' foot 10dp over it, their right end the lines' inset + 1
                 // in from the pane (old drawSing0; 33dp in the unfolded split, where the lines sit as in the full screen)
-                if (lo.plateauCompact >= 0.99f) {
+                if (lo.let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) }) {
                     val aa2 = textAt("Aa")
-                    val want = com.oneuibook.siren.next.layout.PlateauRows.compactH(lo.form)
+                    // (b67, user "축소 플래토 안하기로 했잖아": the whole card's height, as on the player)
+                    val want = lo.form.h
                     // (0.0.7 feedback 14: the lines start 24dp in now; the buttons keep ending where the old lines' inset was)
                     val LL = com.oneuibook.siren.next.layout.LyricsLook
                     // (in the 폴드 울트라's split the lines sit as in the full screen, from the window's middle)
@@ -789,7 +790,7 @@ abstract class BehaviourRig {
                     val inset = maxOf(12f, oldL - lo.pane.l + 1f)
                     val sing = textAt("Sing")
                     val right = if (sing != null) null else aa2?.let { it.first + 15f }
-                    check("L5", "가사 화면: 작은 플래토 높이·버튼 자리 0.20.0과 같음",
+                    check("L5", "가사 화면: 플래토는 플레이어와 같은 온전한 높이, 버튼 자리 0.20.0과 같음",
                         aa2 != null && kotlin.math.abs(lo.plateau.h - want) < 0.5f && kotlin.math.abs(aa2.second + 15f - (lo.plateau.t - 10f)) < 1.5f &&
                             (right == null || kotlin.math.abs(right - (lo.pane.r - inset)) < 1.5f) &&
                             // (the 폴드 울트라 split on its side, measured on the old app: Sing's right end 33dp in, lines 22sp;
@@ -945,6 +946,71 @@ abstract class BehaviourRig {
             check("L8", "가사 화면: 가사 줄이 그려지고, 줄을 누르면 그 줄로 이동 (Accompanist)",
                 m >= LINES_SHOW && hit != null && listOf(0, 8000, 12000, 16000).any { hit!!.endsWith("position_ms=$it") }, "marks=$m hit=$hit box=$box anchor=${lay().lyricsAnchor}")
             app.store.update { it.copy(playback = it.playback.copy(positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
+            at(1f, if (kind().split) 1f else 0f)
+        }
+        run {
+            // L13 (docs/LYRICS_CONTROLS_PLAN.md §4, user 12-07 "영상처럼 띄웠다가 가사만"; the plan calls it L8, taken): on
+            // one column the small plateau and the buttons' row float over the lyrics and leave 5 s after opening; the
+            // lines are then drawn to the foot; a touch brings them back; paused they stay; a tap on a line still seeks
+            // with them gone. Two columns: nothing hides.
+            app.store.update { it.copy(playback = it.playback.copy(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
+            at(1f, 0f, 1f)
+            val one = lay().let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) }
+            val shownAa = textAt("Aa") != null
+            val pl0 = lay().plateau
+            settle(5300)
+            val goneAa = textAt("Aa") == null
+            val face = TAG_FACE in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+            val bottom = lay().pane.b - insetBottom - Layout.FLOAT
+            val foot = lay().lyricsFoot
+            if (!one) {
+                check("L13", "두 칸 가사: 5초 지나도 플래토·Aa 그대로", shownAa && !goneAa && face && motion.controls.value >= 0f,
+                    "aa=$shownAa/${!goneAa} face=$face kind=${kind()}")
+            } else {
+                check("L13", "가사 화면: 5초 뒤 작은 플래토·Aa·Sing 줄이 사라지고 가사가 아래까지",
+                    shownAa && goneAa && !face && motion.controls.value <= 0.001f && foot != null && kotlin.math.abs(foot - bottom) < 0.5f,
+                    "aa=$shownAa→${!goneAa} face=$face controls=${motion.controls.value} foot=$foot bottom=$bottom")
+                // a tap where ⏯ was: nothing under it takes it, the controls come back
+                val wasPlaying = app.store.value.playback.playing
+                tap(pl0.cx, pl0.cy)
+                check("L13", "가사 화면: 숨은 뒤 누르면 컨트롤이 돌아옴 (숨은 플래토 버튼은 안 눌림)",
+                    textAt("Aa") != null && motion.controls.value >= 0.999f && app.store.value.playback.playing == wasPlaying,
+                    "aa=${textAt("Aa")} controls=${motion.controls.value} playing $wasPlaying → ${app.store.value.playback.playing}")
+                // (Ally QA b65, 3/3: a tap on a line with the controls gone brought them back AND seeked) a tap on the
+                // lines with the controls gone only brings them back; with them shown, a tap on a line seeks (the lines
+                // round the sung one, as L8 scans)
+                f.sent.clear()
+                val box = lay().lyrics
+                var hiddenSeek: String? = null
+                var hiddenBack = true
+                for (dy in listOf(0f, 30f, 52f, 74f, -40f)) {
+                    settle(5300)
+                    if (motion.controls.value > 0.001f) { hiddenBack = false; break }
+                    tap(box.l + 60f, box.t + lay().lyricsAnchor + dy)
+                    hiddenSeek = hiddenSeek ?: f.sent.firstOrNull { "/me/player/seek" in it }
+                    if (motion.controls.value < 0.999f) hiddenBack = false
+                }
+                check("L13", "가사 화면: 컨트롤이 숨은 상태에서 줄을 누르면 컨트롤만 돌아오고 이동하지 않음", hiddenSeek == null && hiddenBack,
+                    "seek=$hiddenSeek back=$hiddenBack controls=${motion.controls.value}")
+                f.sent.clear()
+                var hit: String? = null
+                for (dy in listOf(0f, 30f, 52f, 74f, 96f, 118f, 140f, -40f, -62f)) {
+                    settle(300)
+                    if (motion.controls.value < 0.999f) break
+                    tap(box.l + 60f, box.t + lay().lyricsAnchor + dy)
+                    hit = f.sent.firstOrNull { "/me/player/seek" in it }
+                    if (hit != null) break
+                }
+                check("L13", "가사 화면: 컨트롤이 보일 때 줄을 누르면 그 줄로 이동", hit != null, "sent=${f.sent.joinToString().take(160)} controls=${motion.controls.value}")
+                // paused: they stay
+                app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
+                settle(300)
+                val back = textAt("Aa") != null
+                settle(10_000)
+                check("L13", "가사 화면: 일시정지 중엔 컨트롤이 사라지지 않음", back && textAt("Aa") != null && motion.controls.value >= 0.999f,
+                    "back=$back aa=${textAt("Aa")} controls=${motion.controls.value}")
+                app.store.update { it.copy(playback = it.playback.copy(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
+            }
             at(1f, if (kind().split) 1f else 0f)
         }
         val k = kind()
@@ -1567,7 +1633,7 @@ abstract class BehaviourRig {
                 settle(900)
             }
             // G9 (b42, user "버튼으로 다음곡 하면 넘어가지 않고 탁탁 바뀜"; old skipByButton): ⏭ slides the cover out and the
-            // next one in, 200 ms, and only then asks for the song; it had asked at once, the cover standing still.
+            // next one in, 200 ms; since 0.0.17 (skip latency K1) the song is asked for at the press, during the slide.
             run {
                 val keep = app.store.value
                 val t2 = Track(TrackId("spotify:t2"), "밤양갱", "비비", artUrl = "https://i.scdn.co/image/t2")
@@ -1578,7 +1644,7 @@ abstract class BehaviourRig {
                 app.store.update { it.copy(upNext = listOf(t2)) }
                 settle(300)
                 val pl = lay().plateau
-                val nx = com.oneuibook.siren.next.layout.PlateauRows.of(pl.w, 0f, 0f, lay().form)[com.oneuibook.siren.next.layout.PlateauRows.Part.NEXT].box.offset(pl.l, pl.t)
+                val nx = com.oneuibook.siren.next.layout.PlateauRows.of(pl.w, 0f, lay().form)[com.oneuibook.siren.next.layout.PlateauRows.Part.NEXT].box.offset(pl.l, pl.t)
                 f.sent.clear()
                 val t = SystemClock.uptimeMillis()
                 val v = act.window.decorView
@@ -1590,7 +1656,9 @@ abstract class BehaviourRig {
                 settle(600)
                 // (asked once; the fixture's speaker makes the request go out a second time with its id)
                 val asked = f.sent.count { it.startsWith("POST /me/player/next") }
-                check("G9", "⏭ 버튼: 커버가 밀려 나간 뒤(200ms) 다음 곡 요청", !early && asked >= 1, "early=$early asked=$asked next=$nx up=${app.store.value.upNext.map { it.id.value }} " + f.sent.joinToString().take(120))
+                // (0.0.15 skip latency K1: the song is asked for at the press, the slide running meanwhile; it was asked only
+                // after the 200 ms slide, 310–450 ms after the press with the fade)
+                check("G9", "⏭ 버튼: 누르는 순간 다음 곡 요청, 커버는 그동안 밀려 나감 (곡 넘김 K1)", early && asked >= 1, "early=$early asked=$asked next=$nx up=${app.store.value.upNext.map { it.id.value }} " + f.sent.joinToString().take(120))
                 settle(3600)
                 app.store.update { keep }
                 settle(600)
@@ -1663,9 +1731,12 @@ abstract class BehaviourRig {
             val title = app.store.value.track?.title.orEmpty()
             val tl = lineIn(Regex(Regex.escape(title)), pl)
             val tm = lineIn(Regex("\\d+:\\d\\d"), pl)
-            // (the rows of the old card: the title 34dp from 20dp down, the times 16dp centred 35dp under the bar's 92dp)
-            val okTitle = tl != null && tl.first in 26f..31f && kotlin.math.abs(tl.second - (pl.t + 20f + 33.9f / 2f)) <= 1f
-            val okTime = tm != null && tm.first in 12.5f..15.5f && kotlin.math.abs(tm.second - (pl.t + 20f + 72f + 35f)) <= 1f
+            // (the rows of the old card: the title 34dp from 20dp down, the times 16dp centred 35dp under the bar's 92dp;
+            // b67 "플래토 상하 좀 더 줄이지?": the title Classic.bleedPad down, the bar Classic.BLEED_SEEK_UP nearer it)
+            val pad = com.oneuibook.siren.next.layout.Classic.bleedPad(false)
+            val okTitle = tl != null && tl.first in 26f..31f && kotlin.math.abs(tl.second - (pl.t + pad + 33.9f / 2f)) <= 1f
+            val okTime = tm != null && tm.first in 12.5f..15.5f &&
+                kotlin.math.abs(tm.second - (pl.t + pad + 72f - com.oneuibook.siren.next.layout.Classic.BLEED_SEEK_UP + 35f)) <= 1f
             check("T3", "제목·시간 글자가 줄 가운데 (0.20.0과 같은 높이)", okTitle && okTime, "title=$tl time=$tm plateau.t=${pl.t}")
             app.store.update { it.copy(output = keep.output, context = keep.context) }
             settle(300)
@@ -1867,7 +1938,13 @@ abstract class BehaviourRig {
             textAt("Aa")?.let { aa7 ->
                 tap(aa7.first, aa7.second)
                 var r7 = textAt(str("lyrics_info"))
-                if (r7 == null) { drag(aa7.first, h * 0.62f, aa7.first, h * 0.25f); r7 = textAt(str("lyrics_info")) }
+                // (the menu opens up from Aa; scrolled from inside it, just over the button: b67's whole plateau stands
+                // higher than the compact one did, so a fixed 62 % of the window can be under the menu)
+                // (down from Aa at the top: from its lower part up)
+                if (r7 == null) {
+                    if (aa7.second < h / 2f) drag(aa7.first, h * 0.62f, aa7.first, h * 0.25f) else drag(aa7.first, aa7.second - 60f, aa7.first, h * 0.12f)
+                    r7 = textAt(str("lyrics_info"))
+                }
                 if (r7 != null) tap(r7.first, r7.second)
                 val line = str("lyrics_info_lyrics").replace("%1\$s", song.source.ifEmpty { "?" })
                 waitFor { textAt(line) != null }
@@ -1899,6 +1976,146 @@ abstract class BehaviourRig {
             check("M4", "뒤로가기: 시트만 닫힘", textAt("+ " + str("upl_create")) == null && motion.open.targetValue >= 1f, "open=${motion.open.targetValue}")
         }
     }
+
+    // ---- Spotify Canvas (docs/CANVAS_PLAN.md V4–V6) ----
+
+    /** A clip player that needs no surface: its first picture comes at once; what it was told is kept. */
+    private class FakeClips : com.oneuibook.siren.next.playback.ClipPlayers {
+        var live = 0
+        var playing = false
+        override val needsSurface = false
+        override fun make() = object : com.oneuibook.siren.next.playback.ClipPlayer {
+            var on = true
+            override fun open(file: File, surface: android.view.Surface?, firstFrame: () -> Unit) { live++; app0.main.post(firstFrame) }
+            override fun play(on: Boolean) { playing = on }
+            override val durationMs = 300L
+            override fun release() { if (on) { on = false; live-- } }
+        }
+        /** A green frame: the glow that shows where the clip is is green. */
+        var framesAsked = 0
+        override fun frames(file: File, everyMs: Long, w: Int, h: Int): List<IntArray> {
+            framesAsked++
+            return listOf(IntArray(w * h) { 0xFF20D040.toInt() })
+        }
+        lateinit var app0: SirenApp
+    }
+
+    private fun green(b: Bitmap, x: Float, y: Float): Boolean {
+        val c = b.getPixel((x * d).toInt().coerceIn(0, b.width - 1), (y * d).toInt().coerceIn(0, b.height - 1))
+        val r = c shr 16 and 255; val g = c shr 8 and 255; val bl = c and 255
+        return g > r + 40 && g > bl + 40
+    }
+
+    /**
+     * One column: a song with a clip shows it (its glow, green here) in the cover's place, the cover not; Canvas off is
+     * the player as it was, pixel for pixel; a tap on the clip changes nothing (b67: the
+     * small plateau of b65 G5 is gone); the lyrics page and the queue sheet show the cover's own transition; ⋮ has "커버 보기",
+     * the only way to the cover; the clip pauses with the song and is let go when the player closes; its frames are
+     * read from the file once (frame report B). Two columns: a tap on the cover still opens the lyrics; the phone on its
+     * side has no clip (b65 user "폰 가로만!!").
+     */
+    protected fun canvasChecks() {
+        fun near(a: Float, b: Float, e: Float) = kotlin.math.abs(a - b) <= e
+        val R = com.oneuibook.siren.next.R.string::class.java
+        fun str(name: String) = app.getString(R.getField(name).getInt(null))
+        val prefs = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)
+        val keepStore = app.canvas
+        val keepClips = app.clips
+        val keepState = app.store.value
+        val clips = FakeClips().also { it.app0 = app }
+        val dir = File(app.cacheDir, "beh_canvas").apply { deleteRecursively(); mkdirs() }
+        app.clips = clips
+        app.canvas = com.oneuibook.siren.next.art.CanvasStore(dir, { it.run() }, { com.oneuibook.siren.next.art.CanvasStore.Answer("https://canvaz.scdn.co/x/v.mp4") },
+            { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) }, { false },
+            fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
+            strip = { a, b -> a.copyTo(b, true); intArrayOf(720, 1280) })
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.OFF)
+        app.store.update { it.copy(track = track, playback = Playback(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime(), durationMs = 201_000)) }
+        settle(800)
+        at(1f)
+        val l = lay()
+        val c = l.cover
+        val before = shot()
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS)
+        app.canvas.follow(app.store.value)
+        settle(1500)
+        var b = shot()
+        check("CV1", "영상 있는 곡: 커버 자리에 영상(초록 앰비언트), 커버 숨김",
+            app.canvas.ready.value[track.id] != null && green(b, c.cx, c.cy) && !green(before, c.cx, c.cy) && clips.live == 1,
+            "clip=${app.canvas.ready.value[track.id] != null} live=${clips.live} cover=$c")
+        // (V5: the setting off with the clip on disk: the player as it was, pixel for pixel)
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.OFF)
+        settle(600)
+        val off = shot()
+        // (the cover, its mirror and the background down to the moving lyric lines)
+        val still = LBox(0f, 0f, w, if (l.preview.h > 1f) minOf(c.b, l.preview.t) else c.b)
+        check("CV0", "Canvas 끔: 플레이어가 한 픽셀도 다르지 않음", diff(before, off, still) < 0.01f && clips.live == 0,
+            "diff=${diff(before, off, still)} live=${clips.live}")
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS)
+        settle(1500)
+        val readOn = clips.framesAsked
+        val under = l.plateau
+        b = shot()
+        check("CV1b", "플래토 아래·옆도 영상 색(앰비언트), 거울 아님", green(b, under.l + 4f, under.b + 6f) || green(b, 6f, l.pane.b - 8f),
+            "plateau=$under")
+        // (b67, user "빼지 뭐": the small plateau is gone; a tap on the clip changes nothing, the clip staying)
+        tap(c.cx, c.t + c.h * 0.3f)
+        settle(700)
+        b = shot()
+        check("CV2", "영상 탭 → 아무 변화 없음: 플래토 그대로, 영상 그대로, 가사 안 열림 (b67 축소 삭제)",
+            near(lay().plateau.t, l.plateau.t, 0.5f) && near(lay().plateau.b, l.plateau.b, 0.5f) && motion.lyrics.targetValue <= 0f &&
+                green(b, c.cx, c.cy) && track.id !in app.canvas.covers.value,
+            "plateau ${l.plateau} → ${lay().plateau} lyrics=${motion.lyrics.targetValue}")
+        check("CV3b", "영상 프레임은 파일에서 한 번만 읽음 (화면에서 읽지 않음, 끊김 B)", clips.framesAsked == readOn, "asked=${clips.framesAsked} at on=$readOn")
+        // (P2: paused with the song)
+        app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
+        settle(400)
+        val paused = !clips.playing
+        app.store.update { it.copy(playback = it.playback.copy(playing = true)) }
+        settle(400)
+        check("CV4", "재생 멈추면 영상도 멈춤, 다시 재생하면 이어감", paused && clips.playing)
+        // (the lyrics page: the cover's own transition, no clip)
+        at(1f, lyrics = 1f)
+        settle(400)
+        val ly = lay()
+        check("CV5", "가사 화면에서는 영상 대신 지금의 커버 전환 그대로", !green(shot(), ly.cover.cx, ly.cover.cy) && !green(shot(), w / 2f, h * 0.5f))
+        at(1f)
+        // (T3: ⋮ has "커버 보기")
+        val more = lay().more
+        if (more.w > 1f) {
+            tap(more.cx, more.cy)
+            val row = textAt(str("canvas_show_cover"))
+            if (row != null) tap(row.first, row.second) else back()
+            settle(500)
+            check("CV6", "⋮ 메뉴 '커버 보기' → 커버", row != null && track.id in app.canvas.covers.value && !green(shot(), c.cx, c.cy), allTexts())
+            app.canvas.showCover(track.id, false)
+            settle(500)
+        }
+        // (P3: the player closed to the bar: the clip is let go)
+        at(0f)
+        settle(400)
+        check("CV7", "플레이어 닫히면 영상 재생기 놓아줌", clips.live == 0, "live=${clips.live}")
+        at(1f)
+        settle(600)
+        check("CV8", "다시 열면 파일에서 다시 틀어 영상", clips.live == 1 && green(shot(), lay().cover.cx, lay().cover.cy), "live=${clips.live}")
+        // (T2: two columns, a tap on the cover opens the lyrics as before)
+        resize(891f, 411f)
+        at(1f)
+        settle(600)
+        val sc = lay().cover
+        tap(sc.cx, sc.cy)
+        settle(600)
+        check("CV9", "두 단: 커버 탭은 그대로 가사 열기, 영상 전환 아님", motion.lyrics.targetValue > 0.5f && track.id !in app.canvas.covers.value,
+            "lyrics=${motion.lyrics.targetValue}")
+        check("CV10", "폰 가로: 영상 없음 (b65 사용자 \"폰 가로만!!\")", clips.live == 0 && !green(shot(), sc.cx, sc.cy), "live=${clips.live}")
+        at(0f)
+        resize(411f, 891f)
+        app.canvas = keepStore
+        app.clips = keepClips
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.DEFAULT)
+        app.store.update { keepState }
+        settle(800)
+    }
 }
 
 /**
@@ -1918,6 +2135,7 @@ class BehaviourTest : BehaviourRig() {
         device("phone", 891f, 411f)
         windows(411f to 891f, 891f to 411f)
         resize(411f, 891f)
+        canvasChecks()
         localChecks()
         if (System.getenv("BEH_QUICK") != null) { done(); return }
         device("fold_ultra", 823f, 707f)

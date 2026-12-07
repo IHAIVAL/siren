@@ -84,6 +84,9 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         }
     }
     LaunchedEffect(t.id) { withContext(Dispatchers.IO) { val p = link.picked(t); val has = link.pinned(t); picked = p; pinned = has } }
+    // (0.0.15 OCR O3: the song's last lyric video reading, by itself or by hand, in one line under the reading row)
+    var lastRead by remember(t.id) { mutableStateOf<com.oneuibook.siren.next.lyrics.VideoRecord?>(null) }
+    LaunchedEffect(t.id, reading) { if (!reading) lastRead = withContext(Dispatchers.IO) { VideoOcr.lastRecord(ctx, t.id.value) } }
     Sheet(key = "lyrics:" + t.id.value, title = stringResource(R.string.lyrics_hook), subtitle = listOf(t.title, t.artist).filter { it.isNotEmpty() }.joinToString(" · "),
         art = t.artUrl, onClose = { app.linking = null }) { dismiss ->
         fun done() { app.browse.menu.say(R.string.lyrics_hook_done); dismiss() }
@@ -136,20 +139,31 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         else SheetRow(stringResource(R.string.lyrics_hook_link_paste), BIcon.LINK) { typed = clipLink(ctx).orEmpty(); ask = Ask.LINK }
         // (old, user 12-02 "유튜브 영상으로 된 가사들 직접 읽는 기능을 호출할 스위치"): a lyric video's burned-in Korean
         // lines read now, from a YouTube link on the clipboard or from the same search the background reading does
+        // (0.0.15 OCR O1/O2: what the lines would go on is asked first, the synced lyrics picked by hand when there are,
+        // and said before reading; a translation there is no refusal: the video's lines take its place when they line up)
         Cand(stringResource(R.string.lyrics_hook_video), stringResource(R.string.lyrics_hook_video_sub)) {
-            if (shown == null || !shown.synced) status = R.string.lyrics_video_no_sync
-            else if (!VideoOcr.takes(shown)) status = R.string.lyrics_video_has_trans
-            else {
-                val video = clipLink(ctx)?.let { com.oneuibook.siren.next.lyrics.YouTube.videoIdOf(it) }
-                status = R.string.lyrics_video_reading
-                reading = true
-                VideoOcr.readNow(ctx, t, video) { code ->
-                    reading = false
-                    val msg = VideoOcr.outcomeText(code)
-                    status = msg
-                    app.browse.menu.say(msg)
+            val video = clipLink(ctx)?.let { com.oneuibook.siren.next.lyrics.YouTube.videoIdOf(it) }
+            scope.launch {
+                when (withContext(Dispatchers.IO) { runCatching { link.videoOn(t, shown) }.getOrDefault(LyricsLink.VideoOn.NO_SYNC) }) {
+                    LyricsLink.VideoOn.NO_SYNC -> status = R.string.lyrics_video_no_sync
+                    LyricsLink.VideoOn.WRITTEN -> status = R.string.lyrics_video_own
+                    LyricsLink.VideoOn.OK -> {
+                        status = R.string.lyrics_video_reading
+                        reading = true
+                        VideoOcr.readNow(ctx, t, video) { code ->
+                            reading = false
+                            val msg = VideoOcr.outcomeText(code)
+                            status = msg
+                            app.browse.menu.say(msg)
+                        }
+                    }
                 }
             }
+        }
+        lastRead?.let { r ->
+            val how = stringResource(if (r.byHand) R.string.lyrics_video_by_hand else R.string.lyrics_video_auto)
+            BasicText(stringResource(R.string.lyrics_video_last, com.oneuibook.siren.next.lyrics.VideoRecord.stamp(r.at), how, stringResource(VideoOcr.outcomeText(r.code))),
+                Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp), style = TextStyle(fontSize = 13.sp, color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (ask == Ask.ADDRESS) Field(typed, { typed = it }, stringResource(R.string.lyrics_hook_address), stringResource(R.string.lyrics_hook_link), false) { val s = typed; run { link.linkAddress(t, s, shown) } }
         else SheetRow(stringResource(R.string.lyrics_hook_address), BIcon.INFO) { typed = guessDoc(t); ask = Ask.ADDRESS }

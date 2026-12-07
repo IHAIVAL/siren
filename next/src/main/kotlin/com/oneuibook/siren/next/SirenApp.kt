@@ -54,12 +54,20 @@ class SirenApp : Application() {
         internal set // tests put in a store with a made-up cover
     lateinit var routes: LocalRoutes
         private set
+    /** Spotify Canvas, the songs' looping clips (docs/CANVAS_PLAN.md), asked and kept with the art. */
+    lateinit var canvas: com.oneuibook.siren.next.art.CanvasStore
+        internal set // tests put in one over a made-up Spotify
+    /** How the clips are played (tests: a player that needs no surface and a made-up frame). */
+    var clips: com.oneuibook.siren.next.playback.ClipPlayers = com.oneuibook.siren.next.playback.MediaClips
+        internal set
     /**
      * "가사 여기서 시작" / "지금 시작" / Aa's ±0.25 s: how far each song's lyrics are moved (ms, later = positive), and
      * where another version's lyrics start (old lyr_off_ / lyr_borrow_, kept per song).
      */
     lateinit var lyricOffsets: com.oneuibook.siren.next.lyrics.LyricOffsets
         internal set
+    /** b67 C1/C2: the lyrics' one clock (page, preview, translation follow, a tap on a line). */
+    val lyricClock = com.oneuibook.siren.next.state.LyricClock()
     lateinit var browse: com.oneuibook.siren.next.browse.BrowseModel
         internal set // the behaviour tests put in a signed-in fixture library
     lateinit var lyrics: LyricsStore
@@ -79,6 +87,8 @@ class SirenApp : Application() {
         internal set // tests put in a store with made-up lyrics
 
     val main = Handler(Looper.getMainLooper())
+    /** An activity of the app is on screen (MainActivity onStart / onStop; speed plan S2: work made ahead slows down). */
+    @Volatile var onScreen = false
     /** Song tempos (old TrackBpm): the quality line's BPM; [com.oneuibook.siren.next.playback.TrackBpm.forVersion] for borrowed lyrics. */
     lateinit var tempo: com.oneuibook.siren.next.playback.TrackBpm
         private set
@@ -129,6 +139,8 @@ class SirenApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.oneuibook.siren.next.ci.Startup.processStarted(this)
+        com.oneuibook.siren.next.selftest.Exits.install(this)
         val prefs = getSharedPreferences("siren", Context.MODE_PRIVATE)
         store = PlayerStore()
         lyricOffsets = com.oneuibook.siren.next.lyrics.LyricOffsets(prefs)
@@ -196,11 +208,18 @@ class SirenApp : Application() {
         val am = com.oneuibook.siren.next.apple.AppleMusic
         apple = com.oneuibook.siren.next.apple.ApplePlayback(store, am, SystemClock::elapsedRealtime) { ms, f -> main.postDelayed(f, ms) }
         apple.onTakeOver = { local.stopForOther(); spotify.yieldToOther() }
-        apple.onFailed = { signed -> say(getString(if (signed) R.string.apple_play_failed else R.string.apple_signin_needed)) }
+        // (b65 G10: the cause was unknown because every error string was dropped; a test build puts the code in the toast)
+        apple.onFailed = { signed, code ->
+            say(when {
+                !signed -> getString(R.string.apple_signin_needed)
+                code.isNotBlank() && BuildConfig.BUILD_TYPE != "release" -> getString(R.string.apple_play_failed_code, code)
+                else -> getString(R.string.apple_play_failed)
+            })
+        }
         apple.onLoveFailed = { say(getString(R.string.action_failed)) }
         am.listener = object : com.oneuibook.siren.next.apple.AppleMusic.Listener {
             override fun onState(o: org.json.JSONObject) = apple.onState(o)
-            override fun onError(message: String) = apple.onError()
+            override fun onError(message: String) = apple.onError(message)
         }
         local.onTakeOver = { spotify.yieldToOther(); apple.yieldToOther() }
         play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify, apple)
@@ -224,6 +243,14 @@ class SirenApp : Application() {
         art.local = { com.oneuibook.siren.next.local.LocalArt.load(this, it, TrackArtStore.MAX_COVER_PX) }
         // (old MirrorDisk.likedDir: the liked songs' mirrors made ahead, files/, P5 Pregen)
         art.likedDir = java.io.File(filesDir, TrackArtStore.LIKED_DIR)
+        // (Canvas: asked through the web player's page, which is off in the tests and the emulator checks' build)
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        canvas = com.oneuibook.siren.next.art.CanvasStore(java.io.File(cacheDir, com.oneuibook.siren.next.art.CanvasStore.DIR), Executors.newSingleThreadExecutor(),
+            ask = { uri -> if (ci) null else com.oneuibook.siren.next.spotify.SpotifyOpen.canvas(uri)?.let { com.oneuibook.siren.next.art.CanvasStore.Answer(it.url, it.url == null && it.raw.isNotEmpty() && !it.type.startsWith("IMAGE", true)) } },
+            mode = { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) },
+            metered = { cm == null || cm.isActiveNetworkMetered },
+            likedDir = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.LIKED_DIR),
+            recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.RECORD))
         com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
         // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
@@ -231,14 +258,41 @@ class SirenApp : Application() {
             com.oneuibook.siren.next.spotify.SpotifyBrowse(api, java.io.File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
         )
         browse.local = library
+        // (ARTIST_PAGE_PLAN K5: "my" artists' page answers kept in the data folder too)
+        browse.spotify.pinDir = java.io.File(filesDir, "keep/browse")
+        browse.spotify.pinned = { p -> com.oneuibook.siren.next.browse.ArtistLoad.artistOf(p)?.let { com.oneuibook.siren.next.keep.ArtistKeep.of(this).isMine(it) } == true }
+        // (the emulator checks' build asks no one outside: no Apple artist pages)
+        if (ci) com.oneuibook.siren.next.browse.ArtistArt.net = com.oneuibook.siren.next.browse.ArtistArt.Net { _, _ -> null }
         // (PORT_PLAN P6: Spotify's web player reads the catalog first, and again while the developer API asks to wait)
         com.oneuibook.siren.next.spotify.SpotifyOpen.init(this, prefs, ci)
         browse.spotify.web = com.oneuibook.siren.next.spotify.SpotifyOpen
+        // (0.0.17 b67 A4: the artists' release lists kept before the fix are asked again, once)
+        com.oneuibook.siren.next.keep.ArtistAhead.forgetOldReleases(prefs, browse.spotify)
+        // (0.0.14 b63: its web player answers kept some of my lists empty for hours; asked again once, from the developer API)
+        if (prefs.getInt("browse_reset", 0) < 15) {
+            browse.spotify.forget("/me/", "/playlists/")
+            // (and every song b63 wrote down as having no Canvas, which a wrong answer or host had made it say)
+            runCatching { canvas.forgetNone() }
+            prefs.edit().putInt("browse_reset", 15).apply()
+        }
         wireShared(prefs, ci)
         // the source's own Korean lines are looked for in a Korean app only (old rule), and only when Settings > Lyrics
         // wants them; providers in the user's order, switched-off ones skipped
         val korean = java.util.Locale.getDefault().language == "ko"
-        val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4))
+        // (0.0.17 T1: Apple Music's TTML by the song's ISRC, only from what is already at hand: a kept Spotify /tracks/{id}
+        // answer (the song info panel's), the Apple Music page's own value; nothing is asked of Spotify for it)
+        val isrcOf: (String) -> String? = { key ->
+            runCatching {
+                val id = com.oneuibook.siren.next.state.TrackId(key)
+                when (id.source) {
+                    com.oneuibook.siren.next.state.Source.SPOTIFY -> browse.spotify.saved("/tracks/${id.local}")?.optJSONObject("external_ids")?.optString("isrc")
+                    com.oneuibook.siren.next.state.Source.APPLE -> com.oneuibook.siren.next.apple.AppleMusic.isrcOf(id.local)
+                    else -> null
+                }
+            }.getOrNull()?.trim()?.ifEmpty { null }
+        }
+        val ttmlMisses = com.oneuibook.siren.next.lyrics.Misses(java.io.File(cacheDir, "lyrics_ttml_miss.json"), com.oneuibook.siren.next.lyrics.AppleTtml.MISS_TTL_MS)
+        val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4), isrcOf, ttmlMisses)
         val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"))
         // (old L1-B4: another version's lyrics when nothing had any; `lyr_loose`, on by default, no settings row in 0.20.0)
         val loose = com.oneuibook.siren.next.lyrics.Loose(pick.providers, Executors.newFixedThreadPool(4),
@@ -261,18 +315,19 @@ class SirenApp : Application() {
             fill.run(q, pick.find(q, wantKo, sync, key), wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) })
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
                 ?.let { r -> machineTranslate(r) ?: r }
-        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) })
+        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) })
         // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan
         // lyric video's burned-in lines are read in the background (Wi-Fi, charging, Settings > Lyrics) and put on them
         val videoOcr = com.oneuibook.siren.next.lyrics.VideoOcr
         videoOcr.appContext = this
         // (old Lyrics.addLateTranslation: lyrics linked by hand stay as linked)
         videoOcr.amend = { id, f -> pins.shown(id) == null && lyrics.amend(com.oneuibook.siren.next.state.TrackId(id), f) }
+        // (0.0.15 OCR O1: a reading asked by hand of a song linked by hand goes in its pin, as the translation picked)
+        videoOcr.byHandPut = { t, video, title, cues -> lyricsLink.putVideo(t, video, title, cues) }
         lyrics.onFound = { t, r ->
             val lp = browse.lyrics
             if (!ci && r.synced && korean && lp.koTrans() && "youtube" in lp.asked(sync = false) && videoOcr.enabled(this)
-                && com.oneuibook.siren.next.lyrics.LyricsText.needsKorean(r) && (!r.hasTrans || r.transBy != null || videoOcr.reapplies(this, r, t.id.value))
-                && pins.shown(t.id.value) == null) videoOcr.request(this, t)
+                && videoOcr.startsByItself(r, { videoOcr.reapplies(this, r, t.id.value) }, { pins.shown(t.id.value) != null })) videoOcr.request(this, t)
         }
         // (old Pregen: the liked songs' lyrics and mirrors made ahead in the background; the job set up, or taken away)
         if (!ci) runCatching { com.oneuibook.siren.next.pregen.Pregen.schedule(this) }
@@ -332,6 +387,7 @@ class SirenApp : Application() {
                 sessionPlayer.changed()
                 gate(s)
                 art.follow(s)
+                canvas.follow(s)
                 lyrics.follow(s)
                 lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })
                 // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
@@ -342,6 +398,8 @@ class SirenApp : Application() {
                 // listening recap and scrobbling count a song once per start (browse thread, N10)
                 com.oneuibook.siren.next.browse.RecapStore.onState(this@SirenApp, s.track, s.playback.playing)
                 browse.scrobbler.onState(s.track, s.playback.playing)
+                // (0.0.15 home-recent R1/R2: the place and the songs played go to the front of home's rows)
+                browse.onState(s)
             }
         }
         // Settings > Lyrics changed: look the lyrics up again

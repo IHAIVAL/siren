@@ -144,6 +144,8 @@ object SelfTest {
         val now = app.store.value.track
         phase = "device"; notifyUi()
         device(a, app)
+        exits(a)
+        speed(a)
         phase = "player"; notifyUi()
         player(a, app)
         art(app, now)
@@ -153,9 +155,14 @@ object SelfTest {
         spotify(app)
         phase = "apple"; notifyUi()
         apple(a)
+        applePlayback(app)
+        com.oneuibook.siren.next.browse.ApplePages.selfTest(com.oneuibook.siren.next.apple.AppleMusic.used(prefs(app))).let { (s, l, d) -> add("apple", "home: answer shapes (keys and counts)").done(s, l, d) }
+        artistArt(app)
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
         providers(app, now)
+        appleTtml()
+        lyricVideo(a)
         phase = "transitions"; notifyUi()
         transitions(a)
     }
@@ -282,7 +289,7 @@ object SelfTest {
         val sb = StringBuilder()
         val pi = try { a.packageManager.getPackageInfo(a.packageName, 0) } catch (e: Exception) { null }
         sb.append("app: Siren Next ").append(BuildConfig.VERSION_NAME).append(" (code ").append(pi?.longVersionCode ?: 0).append(", ")
-            .append(if (BuildConfig.DEBUG) "debug" else "release").append(")\n")
+            .append(BuildConfig.BUILD_TYPE).append(")\n")
         sb.append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" (").append(Build.DEVICE).append("), Android ")
             .append(Build.VERSION.RELEASE).append(" / API ").append(Build.VERSION.SDK_INT)
         oneUi()?.let { sb.append(", One UI ").append(it) }
@@ -302,6 +309,23 @@ object SelfTest {
         sb.append("playing: ").append(if (t == null) "nothing" else label(t) + " (" + t.id.source + ", " + t.durationMs / 1000 + " s, " +
             (if (app.store.value.playback.playing) "playing" else "paused") + ")")
         it.done("INFO", BuildConfig.VERSION_NAME + " · " + Build.MODEL + " · Android " + Build.VERSION.RELEASE, sb.toString())
+    }
+
+    /** How the app last ended (crashes, freezes): WARN when one came in the last day (Fable 0.0.13 b62 analysis, fix 1). */
+    private fun exits(c: Context) {
+        val it = add("device", "crashes and freezes")
+        val ex = Exits.system(c)
+        val now = System.currentTimeMillis()
+        val bad = ex.any { x -> Exits.bad(x.reason) && now - x.at < 24 * 3600_000L }
+        it.done(if (bad) "WARN" else "INFO", Exits.summary(ex, now), Exits.text(ex, Exits.kept(dir(c))))
+    }
+
+    /** Speed plan S0: the frames since the app started (or the last frame report) and how long the app took to come up. */
+    private fun speed(c: Context) {
+        val it = add("device", "speed")
+        val fs = com.oneuibook.siren.next.ci.FrameStats
+        val st = com.oneuibook.siren.next.ci.Startup
+        it.done("INFO", fs.shortLine() + " · " + st.shortLine(c), fs.summary() + "\n" + st.text(c))
     }
 
     private fun oneUi(): String? = try {
@@ -343,7 +367,7 @@ object SelfTest {
         lay.pages?.let { sb.append("pages: ").append(box(it)).append('\n') }
         sb.append("pane: ").append(box(lay.pane)).append('\n')
         sb.append("cover: ").append(box(lay.cover)).append('\n')
-        sb.append("plateau: ").append(box(lay.plateau)).append(" compact=").append(lay.plateauCompact).append('\n')
+        sb.append("plateau: ").append(box(lay.plateau)).append('\n')
         if (lay.stripAlpha > 0f) sb.append("strip: ").append(box(lay.strip)).append('\n')
         sb.append("sheet: ").append(box(lay.sheet))
         return sb.toString()
@@ -475,11 +499,74 @@ object SelfTest {
                 me.done("FAIL", e.javaClass.simpleName + ": " + e.message, null, SystemClock.elapsedRealtime() - t0)
             }
         }
-        webPlayer()
+        webPlayer(app)
+        canvas(app)
+        skips()
+        lyricClock(app)
+        homeRecent(app)
+    }
+
+    /** Home's recent rows (0.0.15 home-recent R4): the places the app saw play, the songs it heard, the history's age. */
+    private fun homeRecent(app: SirenApp) {
+        val it = add("spotify", "home recent")
+        val m = runCatching { app.browse }.getOrNull() ?: run { it.done("SKIP", "no browse model"); return }
+        val line = m.recentLine()
+        it.done(if (m.seen().isEmpty()) "INFO" else "PASS", line, line)
+    }
+
+    /**
+     * ⏭ / ⏮ (0.0.15 b65 G11 "두 번째 ⏭에 다른 곡", skip latency K3): each of the last presses, how long until the song
+     * was asked for, its state came and the screen showed it, whether its art was ready, and the song expected against the
+     * one that came. Ids only.
+     */
+    private fun skips() {
+        val it = add("player", "skip trace")
+        val lines = com.oneuibook.siren.next.playback.SkipTrace.lines()
+        if (lines.isEmpty()) { it.done("INFO", "no ⏭ / ⏮ pressed since the app started"); return }
+        val other = com.oneuibook.siren.next.playback.SkipTrace.others()
+        val text = lines.asReversed().joinToString("\n")
+        if (other > 0) it.done("WARN", "$other of ${lines.size} presses brought another song", text)
+        else it.done("PASS", "${lines.size} presses, each the song expected", text)
+    }
+
+    /** b67 C5: the lyrics' clock: reports a minute, how far off it was when each came, how often it took one at once. */
+    private fun lyricClock(app: SirenApp) {
+        add("player", "lyric clock").done("INFO", app.lyricClock.report())
     }
 
     /** 0.20.0's web-player checks (PORT_PLAN P6): one album through it, and signed in, the library's first rows. */
-    private fun webPlayer() {
+    /**
+     * Canvas (0.0.14 b63 "캔버스는 전혀 안뜸", the plan's `canvas:` line): the setting, the last question's result (status,
+     * answer shape, the clip's host), why the last clip was not taken, and the record's counts; then one song with a known
+     * Canvas asked now.
+     */
+    private fun canvas(app: SirenApp) {
+        val it = add("spotify", "canvas")
+        val store = runCatching { app.canvas }.getOrNull()
+        val sb = StringBuilder()
+        val mode = prefs(app).getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null) ?: com.oneuibook.siren.next.art.CanvasStore.DEFAULT.key
+        sb.append("setting: ").append(mode).append(", page usable: ").append(SpotifyOpen.canvasUsable()).append(", web signed in: ")
+            .append(runCatching { SpotifyOpen.signedIn() }.getOrDefault(false)).append('\n')
+        store?.counts()?.let { (has, none) -> sb.append("record: ").append(has).append(" with a clip, ").append(none).append(" none\n") }
+        sb.append("last question: ").append(SpotifyOpen.canvasNote ?: "none yet").append('\n')
+        sb.append("last skipped: ").append(store?.lastSkip ?: "none").append('\n')
+        // (b65 G4: the clips' players this run: opened, failed, opened again, back on a new surface)
+        sb.append("clip player: ").append(com.oneuibook.siren.next.playback.ClipStats.line()).append('\n')
+        if (!SpotifyOpen.canvasUsable()) { it.done("SKIP", "web player page off", sb.toString()); return }
+        val t0 = SystemClock.elapsedRealtime()
+        // (a widely played song that has had a Canvas: Billie Eilish, BIRDS OF A FEATHER; none for it is a WARN, not a fault)
+        val a = runCatching { SpotifyOpen.canvas("spotify:track:6dOtVTDdiauQNBQEDOtlAB") }.getOrNull()
+        sb.append("probe: ").append(SpotifyOpen.canvasNote ?: "?")
+        val ms = SystemClock.elapsedRealtime() - t0
+        when {
+            a?.url != null && com.oneuibook.siren.next.art.CanvasStore.allowed(a.url) -> it.done("PASS", "clip from " + (android.net.Uri.parse(a.url).host ?: "?"), sb.toString(), ms)
+            a?.url != null -> it.done("FAIL", "clip host not taken: " + android.net.Uri.parse(a.url).host, sb.toString(), ms)
+            a != null -> it.done("WARN", "answered, no clip", sb.toString(), ms)
+            else -> it.done("FAIL", "no answer", sb.toString(), ms)
+        }
+    }
+
+    private fun webPlayer(app: SirenApp?) {
         val web = add("spotify", "web player fallback (an album)")
         if (!SpotifyOpen.enabled()) web.done("SKIP", "switched off in settings")
         else {
@@ -504,18 +591,46 @@ object SelfTest {
             SpotifyOpen.lastFailure = null
             val o = try { SpotifyOpen.get(path) } catch (e: Exception) { null }
             val src = o?.optJSONObject("artists") ?: o
-            if (src?.optJSONArray("items") != null) parts.add(name + " " + src.optInt("total"))
+            val items = src?.optJSONArray("items")
+            // (0.0.14 b63: lists the web player answered empty; the items read against the total, and the answer's shape
+            // when it has none, so the reader can be fixed from this report)
+            if (items != null && (items.length() > 0 || src.optInt("total") == 0)) parts.add(name + " " + items.length() + "/" + src.optInt("total"))
+            else if (items != null) { bad++; parts.add("$name empty (total " + src.optInt("total") + ")"); detail.append(name).append(" empty: ")
+                .append(com.oneuibook.siren.next.spotify.SpotifyOpenMap.skeleton(o, 5).take(600)).append('\n') }
             else { bad++; parts.add("$name failed"); detail.append(name).append(": ").append(SpotifyOpen.lastFailure).append('\n') }
         }
         val pl = try { SpotifyOpen.get("/playlists/37i9dQZF1DXcBWIGoYBM5M") } catch (e: Exception) { null }
         if (pl?.optJSONObject("items")?.optJSONArray("items") != null) parts.add("public playlist " + pl.optJSONObject("items")!!.optJSONArray("items")!!.length())
         else { bad++; parts.add("public playlist failed"); detail.append("playlist: ").append(SpotifyOpen.lastFailure).append('\n') }
-        lib.done(if (bad == 0) "PASS" else "FAIL", parts.joinToString(", "), detail.toString().ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
+        // (API_MIN_PLAN B3: which queries the page taught the app, so a report shows what is still missing)
+        detail.append("queries: ").append(SpotifyOpen.knownQueries())
+        app?.browse?.spotify?.let { s -> detail.append("\nempty web answers not used: ").append(s.webEmpty.get()).append(s.lastWebEmpty?.let { " (last $it)" } ?: "") }
+        lib.done(if (bad == 0) "PASS" else "FAIL", parts.joinToString(", "), detail.toString(), SystemClock.elapsedRealtime() - t0)
     }
 
     // ------------------------------------------------------------------ lyrics
 
     // ------------------------------------------------------------------ Apple Music (old SelfTest.apple, PORT_PLAN P6)
+
+    /**
+     * ARTIST_PAGE_PLAN R1: Apple Music's public artist page read live for one artist (Vaundy, the user's example), and
+     * the last look-up on this phone: the step it stopped at, the HTTP code and the host, when it did not work.
+     */
+    private fun artistArt(app: SirenApp) {
+        val it = add("apple", "artist art: Apple Music artist page (no sign-in)")
+        val keep = com.oneuibook.siren.next.keep.ArtistKeep.of(app)
+        val detail = "last on this phone: " + com.oneuibook.siren.next.keep.ArtistFetch.last +
+            "\nmy artists kept: " + com.oneuibook.siren.next.keep.ArtistAhead.ready + " / " + com.oneuibook.siren.next.keep.ArtistAhead.total +
+            ", " + keep.bytes() / 1024 + " KB (others " + keep.seenBytes() / 1024 + " KB)" +
+            "\nartist releases: " + com.oneuibook.siren.next.browse.ArtistLoad.last
+        if (!com.oneuibook.siren.next.settings.Looks.appleArtist) { it.done("SKIP", "switched off in settings", detail); return }
+        val t0 = SystemClock.elapsedRealtime()
+        val o = com.oneuibook.siren.next.browse.ArtistArt.find("Vaundy", "jp", listOf("怪獣の花唄", "踊り子", "東京フラッシュ"))
+        val f = o.found
+        val pic = f?.hero?.let { h -> com.oneuibook.siren.next.browse.ArtistArt.picture(h.url)?.size }
+        val line = "artist art: " + o.line() + (if (f != null) ", photo " + (pic?.let { b -> (b / 1024).toString() + " KB" } ?: "not downloaded") else "")
+        it.done(when { f != null && pic != null && f.logo != null -> "PASS"; f != null -> "WARN"; else -> "FAIL" }, line, detail, SystemClock.elapsedRealtime() - t0)
+    }
 
     private fun apple(a: Activity) {
         val it = add("apple", "web player, sign-in kept")
@@ -547,6 +662,40 @@ object SelfTest {
         }
     }
 
+    /**
+     * b65 G10, the plan's `apple:` playback line: a play that fails said only "Apple Music에서 재생하지 못했습니다",
+     * so this line carries what was dropped. MusicKit ready and signed in, MusicKit's storefront, the last failures the
+     * page reported with their kind ([com.oneuibook.siren.next.apple.ApplePlayback.Problem]: queue / play, and the code
+     * "timeout", "nokit" and such), whether the page ever asked for the EME (Widevine) permission and what it got, and
+     * whether any playback state ever arrived. A page error is a code or a message; no token or cookie goes in it, and
+     * [scrub] runs over the whole report as it does for the line above (Widevine's own level is on that line).
+     */
+    private fun applePlayback(app: SirenApp) {
+        val it = add("apple", "playback: last errors")
+        val am = com.oneuibook.siren.next.apple.AppleMusic
+        if (!am.used(prefs(app))) { it.done("SKIP", "Apple Music was never used on this phone"); return }
+        val p = runCatching { app.apple }.getOrNull()
+        val st = am.status.value
+        val problems = p?.problems() ?: emptyList()
+        val states = p?.statesSeen ?: 0
+        val now = SystemClock.elapsedRealtime()
+        val sb = StringBuilder()
+        sb.append("MusicKit ready: ").append(st.kit).append(", authorized: ").append(st.auth)
+            .append(", storefront: ").append(st.sf.ifEmpty { "not said yet" }).append(", problem: ").append(st.problem).append('\n')
+        sb.append("Apple owns the player: ").append(p?.owns ?: false).append(", playback state from the page: ")
+            .append(if (states > 0) "$states times" else "never arrived").append('\n')
+        sb.append("EME (Widevine) permission: ").append(am.mediaPermission ?: "never asked").append('\n')
+        sb.append("last errors (newest first): ").append(p?.problemLine() ?: "no playback yet").append('\n')
+        for (q in problems.asReversed()) sb.append("  ").append(q.kind).append(" · ").append(q.code.ifEmpty { "(no text)" })
+            .append(" · ").append((now - q.atMs) / 1000).append(" s ago\n")
+        val last = problems.lastOrNull()
+        when {
+            last != null -> it.done("FAIL", "last error " + last.label + " (" + problems.size + " kept)", sb.toString())
+            states > 0 -> it.done("PASS", "no error, " + states + " state reports", sb.toString())
+            else -> it.done("INFO", "nothing played through Apple since the app started", sb.toString())
+        }
+    }
+
     private fun widevine(): String = try {
         val uuid = java.util.UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L)
         if (!android.media.MediaDrm.isCryptoSchemeSupported(uuid)) "not supported"
@@ -569,6 +718,8 @@ object SelfTest {
                 sb.append("linked by hand: ").append(listOfNotNull(sync, fill).joinToString(" / ").ifEmpty { "no" })
                 // (the lyric video reading: what its last look at this song did in this run)
                 com.oneuibook.siren.next.lyrics.VideoOcr.diag(now.id.value)?.let { d -> sb.append("\nlyric video reading: ").append(d) }
+                // (0.0.17 T6, T9: Apple Music's TTML for this song: ISRC, host, answer, lines, word sync, time, its languages)
+                com.oneuibook.siren.next.lyrics.AppleTtml.diag(now.id.value)?.let { d -> sb.append("\napple ttml: ").append(d) }
                 val needs = LyricsText.needsKorean(r) && tr == 0
                 it.done(if (needs) "WARN" else "PASS", r.source + ": " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + tr + " translated" +
                     (if (needs) " (foreign lyrics without Korean lines)" else ""), sb.toString())
@@ -590,6 +741,61 @@ object SelfTest {
             app.lyricsLink.providerName(c.provider) + " · " + c.artist + " - " + c.title + " (" + c.durationMs / 1000 + " s, synced " + c.synced + ")" } ?: "none")
         it.done(if (got.isEmpty()) "WARN" else "PASS", if (got.isEmpty()) "no provider has it" else by.size.toString() + " providers, " + got.size + " candidates",
             label(now) + "\n" + lines, ms)
+    }
+
+    /** (0.0.17 T6) Both Apple Music TTML hosts asked for the song checked by hand (unofficial hosts: WARN, never FAIL). */
+    private fun appleTtml() {
+        val it = add("lyrics", "apple ttml hosts")
+        val t0 = SystemClock.elapsedRealtime()
+        val r = try { com.oneuibook.siren.next.lyrics.AppleTtml.probe(com.oneuibook.siren.next.lyrics.LyricsHttp.URL) } catch (e: Throwable) { "stopped: " + e.javaClass.simpleName }
+        val ok = r.lines().count { l -> " 200, " in l }
+        it.done(if (ok == 2) "PASS" else "WARN", "$ok of 2 hosts answered", r, SystemClock.elapsedRealtime() - t0)
+    }
+
+    // ------------------------------------------------------------------ lyric video reading (0.0.15 OCR O3)
+
+    private const val VIDEO_SECTION = "lyric video reading"
+
+    /**
+     * 0.0.15 OCR O3 (12-07, "OCR 좆도 작동 안하네": 0.0.8's reading steps were not carried over, so nothing told which step
+     * failed): the last readings kept, then a look at each step a reading takes: the models, the player API's answer per
+     * client for one video (the last one read, else a known one), the first bytes of its picture file, three frames on
+     * YouTube's page (needs the app in front), and one drawn Korean line read by the models.
+     */
+    private fun lyricVideo(c: Context) {
+        val recs = runCatching { com.oneuibook.siren.next.lyrics.VideoOcr.records(c)?.all() }.getOrNull().orEmpty()
+        videoRecent(recs)
+        videoProbe("models") { com.oneuibook.siren.next.lyrics.VideoOcr.probeModels(c) }
+        val video = recs.firstOrNull { r -> Regex("[A-Za-z0-9_-]{11}").matches(r.video) }?.video ?: com.oneuibook.siren.next.lyrics.VideoOcr.PROBE_VIDEO
+        val pl = add(VIDEO_SECTION, "player API: video $video")
+        val t0 = SystemClock.elapsedRealtime()
+        val answers = runCatching { com.oneuibook.siren.next.lyrics.VideoOcr.players(video) }.getOrDefault(emptyList())
+        val good = answers.count { a -> a.streams.isNotEmpty() }
+        pl.done(if (good > 0) "PASS" else "FAIL",
+            if (good > 0) "$good of ${answers.size} clients gave picture streams" else "no client gave a picture stream (the reading watches YouTube's page instead)",
+            answers.joinToString("\n") { a -> a.line() }, SystemClock.elapsedRealtime() - t0)
+        videoProbe("picture file: first 64 KB") { com.oneuibook.siren.next.lyrics.VideoOcr.probeDownload(answers) }
+        videoProbe("YouTube's page: 3 frames") { com.oneuibook.siren.next.lyrics.VideoOcr.probeWatch(video) }
+        videoProbe("models: a drawn Korean line") { com.oneuibook.siren.next.lyrics.VideoOcr.probePicture(c) }
+    }
+
+    private fun videoProbe(name: String, f: () -> com.oneuibook.siren.next.lyrics.VideoOcr.Probe) {
+        val it = add(VIDEO_SECTION, name)
+        val t0 = SystemClock.elapsedRealtime()
+        val p = try { f() } catch (e: Throwable) { com.oneuibook.siren.next.lyrics.VideoOcr.Probe("FAIL", "stopped: " + e.javaClass.simpleName) }
+        it.done(p.status, p.summary, p.detail.ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
+    }
+
+    /** The section's first row: the last five readings kept, newest first, each with its steps. */
+    internal fun videoRecent(recs: List<com.oneuibook.siren.next.lyrics.VideoRecord>) {
+        val it = add(VIDEO_SECTION, "recent readings")
+        if (recs.isEmpty()) { it.done("INFO", "no reading kept yet"); return }
+        val last = recs.take(5)
+        val found = last.count { r -> r.code == com.oneuibook.siren.next.lyrics.VideoOcr.FOUND }
+        val waits = last.all { r -> r.code in com.oneuibook.siren.next.lyrics.VideoOcr.WAITS }
+        it.done(if (found > 0) "PASS" else if (waits) "INFO" else "WARN",
+            "last: " + com.oneuibook.siren.next.lyrics.VideoOcr.codeName(last[0].code) + " (" + found + " of " + last.size + " found)",
+            last.joinToString("\n") { r -> r.detail() })
     }
 
     // ------------------------------------------------------------------ the report

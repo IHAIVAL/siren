@@ -28,7 +28,7 @@ import kotlin.math.abs
 /**
  * b42 (user "미러 기능 한번 만든건 전부 캐시하는거 아니었어?"; old MirrorDiskTest): every mirror sheet made is kept on
  * disk and read back as it was made, never made twice; the ones longest unused are deleted past the cap; and a song's
- * cover is out before its mirror is made.
+ * cover is out before its full mirror is made — with the quick mirror made with it, never alone (0.0.15 b65 G11).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -62,7 +62,11 @@ class MirrorDiskTest {
         val letGo = java.util.concurrent.CountDownLatch(1)
         val mirrors = java.util.concurrent.Executors.newSingleThreadExecutor()
         val covers = java.util.concurrent.Executors.newFixedThreadPool(2)
-        val store = TrackArtStore(dir, mirrors, covers, build = { c -> building.countDown(); letGo.await(20, TimeUnit.SECONDS); MirrorCanvas.build(c) }) { bytes }
+        // (only the full sheet is held up: the quick one is made with the cover, b65 G11)
+        val store = TrackArtStore(dir, mirrors, covers, build = { c, cell ->
+            if (cell == MirrorCanvas.CELL) { building.countDown(); letGo.await(20, TimeUnit.SECONDS) }
+            MirrorCanvas.build(c, cell)
+        }) { bytes }
         try {
             store.follow(PlayerState(track = t("1")))
             assertTrue("the first song's mirror is being made", building.await(10, TimeUnit.SECONDS))
@@ -73,7 +77,10 @@ class MirrorDiskTest {
             val second = store.ready.value[t("2").id]
             assertNotNull("the second song's cover while the first mirror is still being made", second)
             assertFalse(second!!.whole)
-            assertFalse("the first song still has its cover only", store.ready.value.getValue(t("1").id).whole)
+            assertNotNull("it comes with a mirror of its own (b65 G11: never a cover alone)", second.sheet)
+            val one = store.ready.value.getValue(t("1").id)
+            assertFalse("the first song still waits for its full mirror", one.whole)
+            assertNotNull("but it has its quick mirror", one.sheet)
             letGo.countDown()
             val end = System.currentTimeMillis() + 10000
             while (store.ready.value.values.count { it.whole } < 2 && System.currentTimeMillis() < end) Thread.sleep(10)
@@ -87,19 +94,24 @@ class MirrorDiskTest {
         var builds = 0
         var seenAtBuild: Art? = null
         lateinit var first: TrackArtStore
-        first = TrackArtStore(dir, direct, build = { c -> builds++; seenAtBuild = first.ready.value[t("1").id]; MirrorCanvas.build(c) }) { bytes }
+        first = TrackArtStore(dir, direct, build = { c, cell ->
+            if (cell == MirrorCanvas.CELL) { builds++; seenAtBuild = first.ready.value[t("1").id] }
+            MirrorCanvas.build(c, cell)
+        }) { bytes }
         first.follow(PlayerState(track = t("1")))
         val made = first.ready.value.getValue(t("1").id)
         assertTrue("whole, with its mirror", made.whole && made.sheet != null)
         assertEquals(1, builds)
-        // the cover was out before the mirror was made
+        // the cover was out before the full mirror was made, with its quick mirror (b65 G11)
         assertNotNull("the cover first", seenAtBuild)
-        assertFalse(seenAtBuild!!.whole); assertNull(seenAtBuild!!.sheet)
+        assertFalse(seenAtBuild!!.whole)
+        assertNotNull("with a mirror of its own", seenAtBuild!!.sheet)
+        assertEquals("the quick one", MirrorCanvas.QUICK_CELL, seenAtBuild!!.sheet!!.cell)
         val files = File(dir, TrackArtStore.SHEET_DIR).listFiles()!!.filter { it.name.endsWith(".png") }
         assertEquals("on disk", 1, files.size)
 
         // another start of the app: read, not made
-        val again = TrackArtStore(dir, direct, build = { c -> builds++; MirrorCanvas.build(c) }) { bytes }
+        val again = TrackArtStore(dir, direct, build = { c, cell -> if (cell == MirrorCanvas.CELL) builds++; MirrorCanvas.build(c, cell) }) { bytes }
         again.follow(PlayerState(track = t("1")))
         val read = again.ready.value.getValue(t("1").id)
         assertEquals("not made again", 1, builds)
@@ -132,5 +144,44 @@ class MirrorDiskTest {
         assertEquals(TrackArtStore.MAX_SHEETS, left.size)
         assertFalse("the oldest went", "old0.png" in left || "old1.png" in left || "old2.png" in left)
         assertTrue("the newest stay", "old${TrackArtStore.MAX_SHEETS + 1}.png" in left && left.any { !it.startsWith("old") })
+    }
+
+    /**
+     * 0.0.15 b65 G11 (recording `c6bbf3b8`, user "미러가 커버와 같이 안 움직임", a repeat report): no [Art] is ever
+     * published without a mirror; the song ⏭ brings in ([TrackArtStore.want]) goes to the head of the full sheets'
+     * queue; and a song that has fallen out of the playing one and the two ahead has no full sheet made for it.
+     */
+    @Test fun aSkipsSongJumpsTheQueueAndDroppedSongsAreNotMade() {
+        val dir = java.nio.file.Files.createTempDirectory("art").toFile()
+        val bytes = cover()
+        val queued = ArrayList<Runnable>()
+        val held = object : AbstractExecutorService() {
+            override fun execute(command: Runnable) { queued += command }
+            override fun shutdown() {}
+            override fun shutdownNow() = mutableListOf<Runnable>()
+            override fun isShutdown() = false
+            override fun isTerminated() = false
+            override fun awaitTermination(timeout: Long, unit: TimeUnit) = true
+        }
+        val full = ArrayList<Int>()
+        val store = TrackArtStore(dir, held, direct, build = { c, cell -> if (cell == MirrorCanvas.CELL) full += c.width; MirrorCanvas.build(c, cell) }) { bytes }
+        store.follow(PlayerState(track = t("1"), upNext = listOf(t("2"), t("3"))))
+        for (i in 1..3) {
+            val a = store.ready.value.getValue(t("$i").id)
+            assertNotNull("song $i: a mirror with its cover", a.sheet)
+            assertFalse("song $i: the full sheet is still to come", a.whole)
+        }
+        assertEquals(listOf(t("1").id, t("2").id, t("3").id), store.waiting())
+        store.want(t("4"))
+        assertEquals("the song ⏭ brings in is made first", t("4").id, store.waiting().first())
+        assertNotNull("and it has its mirror at once", store.ready.value.getValue(t("4").id).sheet)
+        // the queue moves on: songs 2 and 3 are behind now, song 4 plays with song 1 ahead
+        store.follow(PlayerState(track = t("4"), upNext = listOf(t("1"))))
+        var n = 0
+        while (n < queued.size && n < 64) queued[n++].run()
+        assertEquals("only the two songs still needed get a full sheet", 2, full.size)
+        assertTrue(store.ready.value.getValue(t("4").id).whole && store.ready.value.getValue(t("1").id).whole)
+        assertFalse("the dropped song keeps its quick mirror only", store.ready.value.getValue(t("3").id).whole)
+        assertNotNull(store.ready.value.getValue(t("3").id).sheet)
     }
 }

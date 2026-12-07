@@ -18,7 +18,8 @@ class AppShellTest {
 
     @Test fun installsBesideSiren() {
         assertEquals("io.github.ihaival.siren.next", ctx.packageName)
-        assertEquals("Siren Next", ctx.getString(R.string.app_name))
+        // (user 12-07 21:02 KST: the test build is labelled "Siren (테스트)"; the release build keeps "Siren")
+        assertEquals("Siren (Test)", ctx.getString(R.string.app_name))
     }
 
     @Test fun backupIsOff() {

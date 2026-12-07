@@ -211,16 +211,17 @@ class LyricsLinkTest {
         assertEquals(LyricsLink.Outcome.READING, link.linkAddress(t, "https://youtu.be/noCaps", synced("Auto")))
         assertEquals(listOf("noCaps"), read)
         assertNull(pins.shown(t.id.value))
-        // (0.0.8, Ally's check of a reading that ended on nothing usable: lyrics with their own translation take no
-        // video lines; said at once instead of after reading the whole video)
+        // (0.0.8, Ally's check of a reading that ended on nothing usable: lyrics with their own translation took no
+        // video lines and it was said at once. 0.0.15 OCR O2: a video asked for by hand is read over a translation too,
+        // which its lines replace when they line up; nothing to put them on is still said at once, above)
         val translated = synced("Auto").let { l -> l.copy(lines = l.lines.map { it.copy(trans = "번역") }) }
-        assertEquals(LyricsLink.Outcome.HAS_TRANS, link.linkAddress(t, "https://youtu.be/noCaps", translated))
-        assertEquals(listOf("noCaps"), read)
+        assertEquals(LyricsLink.Outcome.READING, link.linkAddress(t, "https://youtu.be/noCaps", translated))
+        assertEquals(listOf("noCaps", "noCaps"), read)
         // captions: the song's lyrics, kept for the song
         assertEquals(LyricsLink.Outcome.OK, link.linkAddress(t, "https://www.youtube.com/watch?v=withCaps", synced("Auto")))
         assertEquals("YouTube", shown(pins)?.source)
         assertEquals(11_000L, shown(pins)?.lines?.first()?.startMs)
         assertEquals(listOf("noCaps", "noCaps", "noCaps", "noCaps", "withCaps"), asked)
-        assertEquals(listOf("noCaps"), read)
+        assertEquals(listOf("noCaps", "noCaps"), read)
     }
 }

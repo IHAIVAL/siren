@@ -22,9 +22,16 @@ import java.util.Locale
  *
  * Settings > Debug > Frame report shares a text summary and starts a new recording. Release builds record nothing.
  * (Ported from 0.20.0 as it was, PORT_PLAN P1; sections in Next: the plateau and the player's background.)
+ * Speed plan S0/S1: the test builds (debug and the release-style "fast" build) record frames; the self test and the
+ * feedback report carry [summary]. The main-thread message log (a string for every message) is on in debug builds and
+ * otherwise only when Settings > Debug turns it on ([PREF_MESSAGES]).
  */
 object FrameStats {
-    @JvmField var enabled: Boolean = BuildConfig.DEBUG
+    @JvmField var enabled: Boolean = BuildConfig.BUILD_TYPE != "release"
+    /** Settings > Debug: the main-thread message log in a build that is not a debug build. */
+    const val PREF_MESSAGES = "frame_messages"
+    @Volatile var messages = false
+        private set
 
     // ---- sections (main thread only), a ring the frame listener reads back ----
     private const val RING = 8192
@@ -50,6 +57,8 @@ object FrameStats {
     private var deadlineSum = 0L
     private val buckets = longArrayOf(8, 12, 17, 25, 33, 50, 100, Long.MAX_VALUE)
     private val hist = IntArray(buckets.size)
+    /** Frame times in half milliseconds (the last slot: 200 ms and over), for the percentiles. */
+    private val fine = IntArray(401)
     /** Sums over janky frames: delay, input, animation, layout, draw, sync, issue, swap, gpu, total. */
     private val phase = LongArray(10)
     private val phaseNames = arrayOf("delay", "input", "anim", "layout", "draw", "sync", "issue", "swap", "gpu", "total")
@@ -70,7 +79,9 @@ object FrameStats {
     /** Records the frames of [a]'s window (an activity made again after a fold or rotation takes over). */
     @JvmStatic fun install(a: Activity) {
         if (!enabled || window === a.window || android.os.Build.FINGERPRINT == "robolectric") return
-        val h = handler ?: Handler(HandlerThread("frame-stats").also { it.start() }.looper).also { handler = it; logMessages() }
+        val h = handler ?: Handler(HandlerThread("frame-stats").also { it.start() }.looper).also { handler = it }
+        val log = BuildConfig.DEBUG || a.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getBoolean(PREF_MESSAGES, false)
+        if (log != messages) { messages = log; if (log) logMessages() else Looper.getMainLooper().setMessageLogging(null) }
         window?.let { w -> try { w.removeOnFrameMetricsAvailableListener(listener) } catch (_: Throwable) {} }
         window = a.window
         refreshHz = try { a.display?.refreshRate ?: 0f } catch (_: Throwable) { 0f }
@@ -174,6 +185,7 @@ object FrameStats {
             deadlineSum += deadline
             val totalMs = total / 1_000_000L
             for (b in buckets.indices) if (totalMs < buckets[b]) { hist[b]++; break }
+            fine[(total / 500_000L).toInt().coerceIn(0, fine.size - 1)]++
             if (!isJank) return
             janky++
             for (k in p.indices) phase[k] += p[k]
@@ -222,6 +234,59 @@ object FrameStats {
 
     private fun ms(ns: Long): String = String.format(Locale.US, "%.1f", ns / 1e6)
 
+    /** The frame time [q] (0..1) of the frames recorded, in ms; 0 with none. */
+    private fun pct(q: Double): Double {
+        if (frames == 0) return 0.0
+        val want = Math.ceil(q * frames).toLong().coerceAtLeast(1)
+        var n = 0L
+        for (i in fine.indices) { n += fine[i]; if (n >= want) return (i + 1) * 0.5 }
+        return 200.0
+    }
+
+    /** Settings > Debug switched the message log ([PREF_MESSAGES]); takes effect at once. */
+    @JvmStatic fun setMessages(c: android.content.Context, on: Boolean) {
+        c.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).edit().putBoolean(PREF_MESSAGES, on).apply()
+        if (handler == null || on == messages || BuildConfig.DEBUG) return
+        messages = on
+        if (on) logMessages() else Looper.getMainLooper().setMessageLogging(null)
+    }
+
+    /** One line for the self test's list and the feedback report: slow frames and the frame times. */
+    @JvmStatic fun shortLine(): String = synchronized(lock) {
+        if (frames == 0) return "no frames recorded" + if (!enabled) " (release build)" else ""
+        String.format(Locale.US, "slow frames %.1f%% of %d, frame ms p50 %.1f / p95 %.1f / p99 %.1f (%.0f Hz)",
+            100f * janky / frames, frames, pct(0.5), pct(0.95), pct(0.99), refreshHz)
+    }
+
+    /**
+     * Speed plan S0-1, for the self test and the feedback report: [shortLine], the sections the slow frames were in, and
+     * the five main-thread messages that held it longest (when that log is on). Nothing is reset.
+     */
+    @JvmStatic fun summary(): String = synchronized(lock) {
+        val sb = StringBuilder(shortLine()).append('\n')
+        if (frames == 0) return sb.toString()
+        val secs = (SystemClock.elapsedRealtime() - since) / 1000
+        sb.append("recorded over ").append(secs).append(" s, ").append(dropped).append(" not measured\n")
+        if (janky > 0) {
+            sb.append("slow frames, avg ms:")
+            for (k in phase.indices) if (phase[k] / janky >= 300_000L) sb.append(' ').append(phaseNames[k]).append('=').append(ms(phase[k] / janky))
+            sb.append('\n')
+        }
+        val sec = sections.entries.filter { it.value[1] > 0 }.sortedByDescending { it.value[3] }.take(6)
+        if (sec.isNotEmpty()) {
+            sb.append("sections (avg ms, max ms, ms in slow frames):\n")
+            for ((name, a) in sec) sb.append("  ").append(name).append(": ").append(ms(a[0] / a[1])).append(", ").append(ms(a[2]))
+                .append(", ").append(ms(a[3])).append('\n')
+        }
+        if (!messages) sb.append("main-thread log off (Settings > Debug)\n")
+        else {
+            sb.append("longest main-thread work (count, total ms, max ms):\n")
+            for ((name, a) in longMsgs.entries.sortedByDescending { it.value[1] }.take(5))
+                sb.append("  ").append(a[0]).append(", ").append(ms(a[1])).append(", ").append(ms(a[2])).append("  ").append(name.take(100)).append('\n')
+        }
+        sb.toString()
+    }
+
     @JvmStatic fun summaryLine(): String = synchronized(lock) {
         if (frames == 0) "—" else String.format(Locale.US, "%d / %d (%.1f%%)", janky, frames, 100f * janky / frames)
     }
@@ -264,7 +329,7 @@ object FrameStats {
         if (reset) {
             since = SystemClock.elapsedRealtime()
             frames = 0; janky = 0; dropped = 0; deadlineSum = 0
-            hist.fill(0); phase.fill(0)
+            hist.fill(0); fine.fill(0); phase.fill(0)
             sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear()
         }
         sb.toString()

@@ -70,7 +70,8 @@ class ArtTest {
         assertEquals(b, shown.track); assertEquals(wholeB, shown.art)
     }
 
-    @Test fun artIsMadeForThisSongAndTheNextTwo() {
+    /** Skip latency K2(c): this song and the next three (quick ⏭⏭⏭). */
+    @Test fun artIsMadeForThisSongAndTheNextThree() {
         val asked = mutableListOf<String>()
         val direct = object : AbstractExecutorService() {
             override fun execute(command: Runnable) = command.run()
@@ -83,7 +84,7 @@ class ArtTest {
         val dir = java.nio.file.Files.createTempDirectory("art").toFile()
         val store = TrackArtStore(dir, direct) { asked += it; null }
         store.follow(PlayerState(track = t("1"), upNext = listOf(t("2"), t("3"), t("4"))))
-        assertEquals(listOf("1", "2", "3").map { "https://i.scdn.co/image/$it" }, asked)
+        assertEquals(listOf("1", "2", "3", "4").map { "https://i.scdn.co/image/$it" }, asked)
         TrackArtStore(dir, direct) { asked += it; null }.follow(PlayerState(track = t("x", art = "http://insecure/x")))
         assertNotEquals("http only is never fetched", "http://insecure/x", asked.last())
     }

@@ -71,18 +71,27 @@ object DetailLoad {
     fun playlist(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> {
         val o = runCatching { s.get("/playlists/${it.id}") }.getOrNull()
         val a = (o?.optJSONObject("items") ?: o?.optJSONObject("tracks"))?.optJSONArray("items")
-        if (a != null) return Items.of(a)
+        // (0.0.14 b63, "Your Top Songs 2026" "아직 아무것도 없어요": an empty first page of a playlist that says it has
+        // songs, or of one that is not mine, is read again below, not shown as an empty playlist)
+        val total = (o?.optJSONObject("items") ?: o?.optJSONObject("tracks"))?.optInt("total", -1) ?: -1
+        if (a != null && (a.length() > 0 || (total == 0 && readable(s, o!!)))) return Items.of(a)
         // (API diet A11, Feb 2026 development mode: a playlist's songs are read only for playlists I made or edit with
         // others; someone else's is not asked of the developer API at all (old Spotify's 0-call filter). Spotify's web
         // player reads them (PORT_PLAN P6); when it cannot, the page says so.)
         if (o != null && !readable(s, o)) {
             val web = s.web("/playlists/${it.id}/items?limit=50", true)?.optJSONArray("items")
-            if (web != null) return Items.of(web)
+            if (web != null && web.length() > 0) return Items.of(web)
             throw ApiError(403, "someone else's playlist", "not_own_playlist")
         }
         // (Feb 2026: at most 50 per page on /playlists/{id}/items)
         val id = it.id
-        return runCatching { Items.of(s.page("/playlists/$id/items?limit=50")) }.getOrElse { Items.of(s.page("/playlists/$id/tracks?limit=50")) }
+        // (b63 self test: Spotify's own mixes, "Your Top Songs 2026", are refused by the developer API and come back empty
+        // from a web player not signed in: said so, with the web player's sign-in, never shown as an empty playlist)
+        return runCatching { Items.of(s.page("/playlists/$id/items?limit=50")) }.recoverCatching { Items.of(s.page("/playlists/$id/tracks?limit=50")) }
+            .getOrElse { e ->
+                if (o == null && e is ApiError && e.code in setOf(403, 404)) throw ApiError(403, "Spotify's own playlist", "not_own_playlist")
+                throw e
+            }
     }
 }
 

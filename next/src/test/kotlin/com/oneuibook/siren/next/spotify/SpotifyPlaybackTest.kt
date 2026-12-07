@@ -126,6 +126,30 @@ class SpotifyPlaybackTest {
         assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player ") && it.contains("PHONE") && it.contains("\"play\":false") })
     }
 
+    /**
+     * API_MIN_PLAN C8: coming on screen while the in-app device plays and spoke lately asks nothing; otherwise once. The
+     * in-app device registering right after an empty answer takes the session without asking `/me/player` again.
+     */
+    @Test fun foregroundAndDeviceReadyAskOnlyWhenNeeded() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 10_000))
+        pb.onForeground()
+        assertEquals(0, sent.count { it.startsWith("GET /me/player") })
+        clock += SpotifyPlayback.FOREGROUND_FRESH_MS + 1
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren Next")) }
+        pb.onForeground()
+        assertEquals("its last state is old: asked once", 1, sent.count { it.startsWith("GET /me/player") })
+
+        val store2 = PlayerStore(); sent.clear()
+        val pb2 = SpotifyPlayback(store2, SpotifyApi(SpotifyAuth(prefs, http), prefs, http, sleep = {}), prefs, dev, { it() }, { _, _ -> }, { clock })
+        routes["GET /me/player"] = { HttpResponse(204, "") }
+        pb2.onForeground()
+        clock += 3000
+        pb2.onDeviceReady("PHONE")
+        assertEquals(1, sent.count { it.startsWith("GET /me/player") })
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player ") && it.contains("PHONE") })
+    }
+
     @Test fun staleAnswersAndTheSongJustLeftAreIgnored() {
         pb.applyApi(org.json.JSONObject(player("T1", "TV", "TV")), clock)
         clock += 100
@@ -139,6 +163,30 @@ class SpotifyPlaybackTest {
         assertEquals("T1 still shown, no flash back", "T1", store.value.track!!.id.local)
         pb.applyApi(org.json.JSONObject(player("T2", "TV", "TV")), clock + 2)
         assertEquals("T2", store.value.track!!.id.local)
+    }
+
+    /**
+     * API_MIN_PLAN C11: ⏭ on another device is checked once (was twice, 1.2 and 3 s); again once only when that answer
+     * still names the song left.
+     */
+    @Test fun aRemoteSkipIsCheckedOnce() {
+        pb.applyApi(org.json.JSONObject(player("T1", "TV", "TV")), clock)
+        routes["GET /me/player"] = { HttpResponse(200, player("T2", "TV", "TV")) }
+        pb.next()
+        runTimers(clock + 5000)
+        assertEquals(1, sent.count { it.startsWith("GET /me/player") })
+        assertEquals("T2", store.value.track!!.id.local)
+        sent.clear()
+        routes["GET /me/player"] = { HttpResponse(200, player("T2", "TV", "TV")) }
+        clock += 10_000
+        var n = 0
+        routes["GET /me/player"] = { if (n++ == 0) HttpResponse(200, player("T2", "TV", "TV")) else HttpResponse(200, player("T3", "TV", "TV")) }
+        pb.next()
+        runTimers(clock + 1500)
+        runTimers(clock + 1500)
+        runTimers(clock + 5000)
+        assertEquals("the song left named: once more, then no more", 2, sent.count { it.startsWith("GET /me/player") })
+        assertEquals("T3", store.value.track!!.id.local)
     }
 
     @Test fun repeatIsPutBackAtMostTwicePerSong() {
@@ -486,7 +534,7 @@ class SpotifyPlaybackTest {
     /**
      * C4 (Prism commandPlay): a 404 for the in-app device is tried again 250 ms later before any recovery (Next went
      * straight to the device list); a refused track list falls back to the song tapped; the user's repeat is sent again
-     * 250 ms after the play (Spotify drops it on a new play).
+     * when the in-app device's state shows Spotify dropped it on the new play (C9).
      */
     @Test fun connectC4PlayRetryOrder() {
         dev.ready = true; dev.deviceId = "PHONE"
@@ -500,6 +548,11 @@ class SpotifyPlaybackTest {
         assertTrue("no device list asked: $sent", sent.none { it.startsWith("GET /me/player/devices") })
         assertTrue(sent.none { it.startsWith("PUT /me/player/repeat") })
         runTimers(clock + 250)
+        // (API_MIN_PLAN C9, was "sent again 250 ms after the play": only when the in-app device's state shows another)
+        assertTrue(sent.toString(), sent.none { it.startsWith("PUT /me/player/repeat") })
+        pb.onSdkState(sdk("B", 0, repeat = 1))
+        assertTrue("the same repeat: not sent", sent.none { it.startsWith("PUT /me/player/repeat") })
+        pb.onSdkState(sdk("B", 1000, repeat = 0))
         assertTrue(sent.toString(), sent.last().startsWith("PUT /me/player/repeat?state=context&device_id=PHONE"))
 
         // a refused list (400): the tapped song alone
@@ -613,26 +666,21 @@ class SpotifyPlaybackTest {
         assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player/devices") || it.startsWith("PUT /me/player/play") })
     }
 
-    /** C5: while the in-app device plays, one `/me/player` every 90 s at most (Next asked none); paused or remote: none. */
-    @Test fun connectC5SafetyCheckWhileTheInAppDevicePlays() {
+    /**
+     * API_MIN_PLAN C7 (replaces Connect C5's 90 s safety check, 40 requests an hour): while the in-app device plays,
+     * nothing is asked over time; the page's own "no state" asks once (N1 a).
+     */
+    @Test fun noPeriodicCheckWhileTheInAppDevicePlays() {
         dev.ready = true; dev.deviceId = "PHONE"
         pb.onSdkState(sdk("T1", 10_000))
         assertEquals(0L, pb.pollMs())
-        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren Next")) }
-        clock += SpotifyPlayback.POLL_MAX_MS
-        pb.safetyCheck()
-        assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
-        clock += 60_000
-        pb.safetyCheck()
-        assertEquals("not within 85 s", 1, sent.count { it.startsWith("GET /me/player?") })
-        clock += 30_000
-        pb.safetyCheck()
-        assertEquals(2, sent.count { it.startsWith("GET /me/player?") })
-        // paused: none
-        pb.onSdkState(sdk("T1", 10_000, paused = true))
-        clock += 200_000
-        pb.safetyCheck()
-        assertEquals(2, sent.count { it.startsWith("GET /me/player?") })
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PC", "Desk PC")) }
+        clock += 10 * SpotifyPlayback.POLL_MAX_MS
+        runTimers(clock)
+        assertEquals(0, sent.count { it.startsWith("GET /me/player") })
+        pb.onSdkLost()
+        assertEquals(1, sent.count { it.startsWith("GET /me/player") })
+        assertEquals("Desk PC", store.value.output.name)
     }
 
     /** C7: a check's position within 1.2 s of the player's clock keeps the clock (the bar and lyrics jumped every check). */

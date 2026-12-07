@@ -74,8 +74,12 @@ fun PageFrame(
     fullBleed: Boolean = false,
     /** Pull down at the top to load again (old Page.onPullRefresh: home). */
     onRefresh: (() -> Unit)? = null,
+    /** True while the last refresh is still loading: a pull then only springs back (no second round of requests). */
+    refreshBusy: () -> Boolean = { false },
     /** In the big title's row, 12dp after the title (home's Wrapped pill); fades with the title. */
     titleExtra: (@Composable () -> Unit)? = null,
+    /** The page's own background in place of the theme's flat one (the artist page's colour, ARTIST_PAGE_PLAN C2). */
+    backdrop: Brush? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val look = LocalLook.current
@@ -94,11 +98,12 @@ fun PageFrame(
     } }
     val pull = remember { Pull() }
     val scope = rememberCoroutineScope()
-    val pullConn = remember(onRefresh) { onRefresh?.let { pull.connection(dens.density, scope, it) } }
+    val busy by androidx.compose.runtime.rememberUpdatedState(refreshBusy)
+    val pullConn = remember(onRefresh) { onRefresh?.let { pull.connection(dens.density, scope, { busy() }, it) } }
     // (the split's opening: the background's glows and the account picture go to where the narrower page has them)
     val move = LocalSplitMove.current
     var pageW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }.background(look.bg).albumWash(LocalWash.current, look.dark) { full ->
+    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }.then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg)).albumWash(LocalWash.current, look.dark) { full ->
         move?.let { it.at(full / dens.density, full, it.toW * dens.density) } ?: full
     }) {
         LazyColumn(Modifier.fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
@@ -137,13 +142,18 @@ internal const val TAG_AVATAR = "page_avatar"
 /**
  * Pull to refresh (old Page.Scroll): past 14dp of pull at the top the list follows at 0.55 of the finger (at most 104dp)
  * and a badge comes down; let go past 56dp and the page loads again while the list rests 36dp down for a moment.
+ * (Fable 0.0.13 b62 analysis, fix 2: the recording showed two refreshes within two seconds while scrolling up fast) Only
+ * a drag that began with the list already at the top pulls: one that scrolled the list up to the top and on does not.
+ * While the last refresh is still loading ([busy]) a pull springs back without asking again.
  */
-private class Pull {
+internal class Pull {
     var raw = 0f
+    /** The list moved under this drag: it did not begin at the top, so it does not pull. */
+    var moved = false
     val shown = Animatable(0f)
     var refreshing by mutableStateOf(false)
 
-    fun connection(density: Float, scope: CoroutineScope, onRefresh: () -> Unit) = object : NestedScrollConnection {
+    fun connection(density: Float, scope: CoroutineScope, busy: () -> Boolean, onRefresh: () -> Unit) = object : NestedScrollConnection {
         fun dist() = minOf(104f * density, maxOf(0f, (raw - 14f * density) * 0.55f))
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             if (raw <= 0f || available.y >= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
@@ -153,14 +163,17 @@ private class Pull {
             return Offset(0f, used)
         }
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-            if (available.y <= 0f || source != NestedScrollSource.UserInput || refreshing) return Offset.Zero
+            if (source != NestedScrollSource.UserInput) return Offset.Zero
+            if (consumed.y != 0f && raw <= 0f) moved = true
+            if (available.y <= 0f || refreshing || moved) return Offset.Zero
             raw += available.y
             scope.launch { shown.snapTo(dist()) }
             return Offset(0f, available.y)
         }
         override suspend fun onPreFling(available: Velocity): Velocity {
+            moved = false
             if (raw <= 0f) return Velocity.Zero
-            val go = dist() >= 56f * density
+            val go = dist() >= 56f * density && !busy()
             raw = 0f
             if (go) {
                 refreshing = true

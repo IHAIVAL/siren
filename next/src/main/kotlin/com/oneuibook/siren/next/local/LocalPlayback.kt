@@ -257,7 +257,7 @@ class LocalPlayback(
         store.update { st ->
             val changed = st.track?.id != track.id
             (if (changed) st.withTrack(track, st.palette, upNext()) else st.copy(track = track, upNext = upNext())).copy(
-                playback = Playback(playing = playing, positionMs = at, reportedAtMs = now, durationMs = track.durationMs),
+                playback = Playback(playing = playing, positionMs = at, reportedAtMs = now, durationMs = track.durationMs, seekMark = st.playback.seekMark),
                 repeat = wantedRepeat, context = source, output = OutputDevice.THIS_PHONE,
                 fileQuality = if (changed) null else st.fileQuality,
             )
@@ -377,7 +377,7 @@ class LocalPlayback(
         endFade()
         runCatching { voice?.seekTo(ms) }
         val now = clock()
-        store.update { if (owns) it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = now)) else it }
+        store.update { if (owns) it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = now).seeked()) else it }
         if (voice != null) sync()
     }
 

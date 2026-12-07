@@ -1,4 +1,5 @@
-# Siren Next (docs/APP_REWRITE.md): unit tests + debug APK of the next/ module on every push of the rebuild branch.
+# Siren Next (docs/APP_REWRITE.md): unit tests (debug) + the test APK of the next/ module on every push of the rebuild
+# branch. The test APK is the release-style "fast" build (speed plan S1: R8, not debuggable, Siren Next's package).
 # The APK also goes onto branch u1-shots under next/ (artifact downloads are blocked for the sessions) with a row in
 # next/index.tsv. It signs with the same cached CI debug key as debug-apk.yml, so each build installs over the last.
 name: next
@@ -57,7 +58,7 @@ jobs:
           echo "::add-mask::$KEY"
           echo "RELAY_URL=https://siren-selftest.$SUB.workers.dev" >> "$GITHUB_ENV"
           echo "RELAY_KEY=$KEY" >> "$GITHUB_ENV"
-      - run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :next:assembleDebug -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
+      - run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :next:assembleFast -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
       - if: always()
         run: |
           python3 - <<'PY'
@@ -81,9 +82,9 @@ jobs:
           PY
       - run: |
           SHA=$(git rev-parse --short HEAD)
-          FILE="siren-next-$VER-b$CODE-$SHA.apk"
+          FILE="siren-$VER-b$CODE-$SHA.apk"
           SUMMARY=$(git log -1 --no-merges --format=%s HEAD | tr '\t' ' ')
-          cp next/build/outputs/apk/debug/next-debug.apk /tmp/next.apk
+          cp next/build/outputs/apk/fast/next-fast.apk /tmp/next.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git sparse-checkout set --no-cone /next/index.tsv
@@ -94,7 +95,7 @@ jobs:
             cp /tmp/next.apk "next/$FILE"
             printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$CODE" "$VER" "$SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$FILE" "$SUMMARY" >> next/index.tsv
             git add -f --sparse "next/$FILE" next/index.tsv
-            git commit -q -m "Siren Next: CI debug APK $VER (build $CODE) for $SHA"
+            git commit -q -m "Siren Next: CI test APK $VER (build $CODE) for $SHA"
             git push -q origin u1-shots && break
             sleep $((i * 3))
           done

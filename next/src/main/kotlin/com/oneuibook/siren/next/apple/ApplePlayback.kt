@@ -10,6 +10,7 @@ import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Apple Music's playback half (0.20.0 AppleMusic's "playback", "like" and "state from the page" parts): Siren hands
@@ -26,8 +27,11 @@ class ApplePlayback(
 ) {
     /** Apple is about to sound: the other sources let go (old: LocalMusic.stopForOther, the Spotify web player paused). */
     var onTakeOver: () -> Unit = {}
-    /** A play the page refused: [signedIn] false says to sign in (old toasts apple_play_failed / apple_signin_needed). */
-    var onFailed: (signedIn: Boolean) -> Unit = {}
+    /**
+     * A play the page refused: [signedIn] false says to sign in (old toasts apple_play_failed / apple_signin_needed),
+     * [code] what went wrong ([Problem.label], e.g. "queue/timeout"), for the toast of a test build and the self test.
+     */
+    var onFailed: (signedIn: Boolean, code: String) -> Unit = { _, _ -> }
     /** The love rating could not be changed (old toast action_failed). */
     var onLoveFailed: () -> Unit = {}
 
@@ -83,7 +87,7 @@ class ApplePlayback(
                 if (err != null) {
                     val t = clock()
                     store.update { if (owns) it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(t), reportedAtMs = t)) else it }
-                    onFailed(page.authorized)
+                    onFailed(page.authorized, note("queue", err))
                 }
             }
         }
@@ -102,12 +106,12 @@ class ApplePlayback(
 
     private fun zero() {
         val now = clock()
-        store.update { it.copy(playback = it.playback.copy(positionMs = 0, reportedAtMs = now)) }
+        store.update { it.copy(playback = it.playback.copy(positionMs = 0, reportedAtMs = now).seeked()) }
     }
 
     fun seek(ms: Long) {
         val now = clock()
-        store.update { it.copy(playback = it.playback.copy(positionMs = maxOf(0L, ms), reportedAtMs = now)) }
+        store.update { it.copy(playback = it.playback.copy(positionMs = maxOf(0L, ms), reportedAtMs = now).seeked()) }
         page.command("seek", maxOf(0L, ms), null)
     }
 
@@ -161,10 +165,48 @@ class ApplePlayback(
         }
     }
 
+    // ------------------------------------------------------------------ what went wrong (b65 G10)
+
+    /**
+     * One failure the page reported, kept for the self test's `apple:` playback line (b65 G10: every error string was
+     * thrown away, so "Apple Music에서 재생하지 못했습니다" could not be told apart from the other causes).
+     * [kind]: where it came from ("queue" the setQueue + play command, "play" MusicKit's mediaPlaybackError);
+     * [code]: the page's own error text, or one the command itself gives ("timeout" 30 s with no answer, "nokit" no
+     * MusicKit in the page, "noweb" no page at all). A page error carries a code or a message, never a token or cookie.
+     */
+    data class Problem(val kind: String, val code: String, val atMs: Long) {
+        /** Short enough for a toast: "queue/timeout", or just the kind when the page gave no text. */
+        val label: String get() = if (code.isEmpty()) kind else "$kind/$code"
+    }
+
+    /** The last [PROBLEMS_KEPT] failures, oldest first (written on the main thread, read by the self test's thread). */
+    private val problems = CopyOnWriteArrayList<Problem>()
+
+    fun problems(): List<Problem> = ArrayList(problems)
+
+    /** The self test's line: the last failures, newest first ("none" when none was seen). */
+    fun problemLine(): String {
+        val l = problems()
+        return if (l.isEmpty()) "none" else l.asReversed().joinToString(", ") { it.label }
+    }
+
+    /** How many times the page reported playback state (0: no state ever arrived). */
+    @Volatile var statesSeen = 0
+        private set
+
+    /** Keeps [code] under [kind] and gives the label the toast and the self test show. */
+    private fun note(kind: String, code: String?): String {
+        val p = Problem(kind, (code ?: "").trim().take(CODE_MAX), clock())
+        problems.add(p)
+        while (problems.size > PROBLEMS_KEPT) problems.removeAt(0)
+        return p.label
+    }
+
     // ------------------------------------------------------------------ state from the page
 
     /** The page's MusicKit reported (playing, position, shuffle, repeat, the song, the queue when it changed). */
     fun onState(o: JSONObject) {
+        statesSeen++
         if (!owner) return
         val it = o.optJSONObject("item")
         val now = clock()
@@ -204,22 +246,29 @@ class ApplePlayback(
             else if (durationNow > 0 && s.track != null) s = s.copy(track = s.track.copy(durationMs = durationNow))
             s.copy(upNext = up, shuffle = shuffle, repeat = repeat, output = OutputDevice.THIS_PHONE,
                 playback = Playback(playing = playing, positionMs = pos, reportedAtMs = now,
-                    durationMs = s.track?.durationMs?.takeIf { d -> d > 0 } ?: s.playback.durationMs))
+                    durationMs = s.track?.durationMs?.takeIf { d -> d > 0 } ?: s.playback.durationMs, seekMark = s.playback.seekMark))
         }
         if (newTrack != null) loveLater(newTrack)
     }
 
-    /** The page reported a playback error (old: the player shows paused and says the song could not be played). */
-    fun onError() {
+    /**
+     * The page reported a playback error (old: the player shows paused and says the song could not be played);
+     * [message] is MusicKit's mediaPlaybackError text or code, kept so the toast and the self test can name it.
+     */
+    fun onError(message: String) {
         if (owns) {
             val now = clock()
             store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(now), reportedAtMs = now)) }
         }
-        onFailed(true)
+        onFailed(true, note("play", message))
     }
 
     companion object {
         const val UP_NEXT_MAX = 50
+        /** How many of the last failures the self test's line shows. */
+        const val PROBLEMS_KEPT = 5
+        /** A page error text longer than this is cut (a toast and one report line, not a log). */
+        const val CODE_MAX = 60
         /** A reported position this far from where the player thinks it is gets written (old: 1500 ms). */
         const val DRIFT_MS = 1500L
 

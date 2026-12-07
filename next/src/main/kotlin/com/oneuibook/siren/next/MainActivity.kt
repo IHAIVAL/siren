@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.oneuibook.siren.next.ci.Startup.activityCreated()
         loggedIn = app.auth.loggedIn
         // (the switches the player and pages draw by; again after a settings backup was read in, which re-creates this)
         com.oneuibook.siren.next.settings.Looks.load(getSharedPreferences("siren", MODE_PRIVATE))
@@ -39,7 +40,16 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("siren", MODE_PRIVATE)
         if (app.browse.source == com.oneuibook.siren.next.state.Source.APPLE || com.oneuibook.siren.next.apple.AppleMusic.used(prefs))
             window.decorView.postDelayed({ if (!isDestroyed) com.oneuibook.siren.next.apple.AppleMusic.start(this, prefs) }, 600)
-        com.oneuibook.siren.next.ci.FrameStats.install(this)   // debug builds: Settings > Debug > Frame report
+        com.oneuibook.siren.next.ci.FrameStats.install(this)   // test builds: Settings > Debug > Frame report, the self test
+        // (speed plan S0-3: the first frame drawn, for the start-up time)
+        val vto = window.decorView.viewTreeObserver
+        val first = object : android.view.ViewTreeObserver.OnDrawListener {
+            override fun onDraw() {
+                com.oneuibook.siren.next.ci.Startup.firstFrame()
+                window.decorView.post { runCatching { window.decorView.viewTreeObserver.removeOnDrawListener(this) } }
+            }
+        }
+        vto.addOnDrawListener(first)
     }
 
     /** The music files permission was answered (old code 41): the library is read. */
@@ -60,6 +70,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        app.onScreen = true
         // the lyrics' Google search needs a window for its hidden page
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(this)
         if (loggedIn) started()
@@ -73,19 +84,22 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        app.onScreen = false
         app.main.removeCallbacks(poll)
+        app.browse.spotify.web?.foreground(false)
         if (!com.oneuibook.siren.next.ci.Ci.on) app.sync.onAppEvent()
         super.onStop()
     }
 
     /**
      * While the app is on screen and a song plays elsewhere, `/me/player` now and then ([SpotifyPlayback.pollMs]); while
-     * the in-app device plays, once every 90 s ([SpotifyPlayback.safetyCheck], C5).
+     * the in-app device plays, none (API_MIN_PLAN C7: the 90 s check, 40 an hour, is gone; the in-app player's own
+     * "no state" and a command with no state back still ask once, SpotifyPlayback.onSdkLost / expectState).
      */
     private val poll: Runnable = object : Runnable {
         override fun run() {
             val ms = app.spotify.pollMs()
-            if (ms > 0) app.spotify.refresh() else app.spotify.safetyCheck()
+            if (ms > 0) app.spotify.refresh()
             app.main.postDelayed(this, if (ms > 0) ms else SpotifyPlayback.POLL_MAX_MS)
         }
     }
@@ -119,8 +133,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun started() {
+        // (API_MIN_PLAN B1: the web player's page comes up with the app, so screens' first questions find it)
+        if (!com.oneuibook.siren.next.ci.Ci.on) app.browse.spotify.web?.foreground(true)
         startDevice()
-        app.spotify.refresh(force = true)
+        app.spotify.onForeground()
         app.main.removeCallbacks(poll)
         app.main.postDelayed(poll, SpotifyPlayback.POLL_MAX_MS)
     }

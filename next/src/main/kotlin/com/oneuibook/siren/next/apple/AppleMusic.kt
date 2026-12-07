@@ -55,8 +55,12 @@ object AppleMusic : ApplePage {
     /** Signed in before on this device (only the fact, never a token): a start waits for the page to restore it. */
     private const val PREF_SIGNED = "apple_signed_in"
 
-    /** What the screens show: the page's MusicKit found, signed in, a sign-in being restored, why it could not start. */
-    data class Status(val kit: Boolean = false, val auth: Boolean = false, val restoring: Boolean = false, val problem: String? = null) {
+    /**
+     * What the screens show: the page's MusicKit found, signed in, a sign-in being restored, why it could not start,
+     * and MusicKit's storefront ([sf], e.g. "kr"; empty until the page says it — b65 G10 wants it in the self test).
+     */
+    data class Status(val kit: Boolean = false, val auth: Boolean = false, val restoring: Boolean = false, val problem: String? = null,
+        val sf: String = "") {
         /** MusicKit is up and signed in: the library can be read. */
         val ready: Boolean get() = kit && auth
     }
@@ -222,6 +226,7 @@ object AppleMusic : ApplePage {
     /** Starts the page (once per process), or moves the running one into this activity's views. */
     @SuppressLint("AddJavascriptInterface")
     fun start(a: Activity, p: SharedPreferences) {
+        AppleKeep.use(a.cacheDir)
         if ("robolectric" == android.os.Build.FINGERPRINT) return
         prefs = p
         p.edit().putBoolean(PREF_USED, true).apply()
@@ -229,6 +234,7 @@ object AppleMusic : ApplePage {
         if (web != null) { attach(a, root); return }
         nonce = newNonce()
         set { Status() }
+        mediaPermission = null
         val c = MutableContextWrapper(a)
         ctx = c
         val w = try { WebView(c) } catch (e: Throwable) { set { it.copy(problem = "webview") }; return }
@@ -298,12 +304,21 @@ object AppleMusic : ApplePage {
         calls.clear()
     }
 
+    /**
+     * Whether the page asked for the EME (Widevine) permission and what Siren answered, for the self test's playback
+     * line (b65 G10: a play that fails without the page ever asking points at the licence, not at MusicKit).
+     * null: never asked. Only the answer is kept, never the origin or anything of the licence.
+     */
+    @Volatile var mediaPermission: String? = null
+        private set
+
     private class Chrome : WebChromeClient() {
         override fun onPermissionRequest(r: PermissionRequest) {
             // Apple's player decrypts with Widevine (EME); nothing else is granted, and only to apple.com
-            if (!isAppleHost(r.origin)) { r.deny(); return }
+            if (!isAppleHost(r.origin)) { mediaPermission = "denied (not apple.com)"; r.deny(); return }
             val ok = r.resources.filter { it == PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID }
-            if (ok.isEmpty()) r.deny() else r.grant(ok.toTypedArray())
+            if (ok.isEmpty()) { mediaPermission = "denied (asked for " + r.resources.size + " other)"; r.deny() }
+            else { mediaPermission = "granted (protected media)"; r.grant(ok.toTypedArray()) }
         }
 
         /** MusicKit's authorize() opens Apple's sign-in in a new window: it gets a child WebView in the sign-in window. */
@@ -411,6 +426,7 @@ object AppleMusic : ApplePage {
     /** Signs Apple Music out (the page's own sign-out); [done] after. */
     fun signOut(done: () -> Unit = {}) {
         rememberSigned(false)
+        AppleKeep.clear()
         command("unauth", null) { _, _ ->
             set { it.copy(auth = false) }
             persist()
@@ -451,12 +467,35 @@ object AppleMusic : ApplePage {
     private fun applyStatus(o: JSONObject) {
         val was = authorized
         val now = o.optBoolean("auth", was)
-        set { it.copy(auth = now, restoring = if (now) false else it.restoring) }
+        val sf = o.optString("sf", "")
+        set { it.copy(auth = now, sf = if (sf.isNotEmpty()) sf else it.sf, restoring = if (now) false else it.restoring) }
         if (now) {
             rememberSigned(true)
             if (!was) persist()
         }
     }
+
+    // ------------------------------------------------------------------ ISRC (0.0.17 T1)
+
+    /** The ISRCs the page gave for its songs (the playing one, the queue), by Apple id: the lyrics' TTML is found by them. */
+    private val isrcs = object : LinkedHashMap<String, String>(64, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, String>) = size > 600
+    }
+
+    private fun keepIsrc(o: JSONObject) {
+        val l = ArrayList<JSONObject>()
+        o.optJSONObject("item")?.let { l += it }
+        o.optJSONArray("queue")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { l += it } }
+        synchronized(isrcs) {
+            for (x in l) {
+                val id = x.optString("id"); val isrc = x.optString("isrc").trim()
+                if (id.isNotEmpty() && isrc.isNotEmpty()) isrcs[id] = isrc
+            }
+        }
+    }
+
+    /** An Apple Music song's ISRC as the page gave it, or null (nothing is asked for it). */
+    @JvmStatic fun isrcOf(id: String): String? = synchronized(isrcs) { isrcs[id] }
 
     class Bridge {
         @JavascriptInterface fun on(n: String?, kind: String?, json: String?) {
@@ -477,7 +516,7 @@ object AppleMusic : ApplePage {
                         applyStatus(o)
                         if (authorized) { try { signIn?.dismiss() } catch (_: Exception) {} }
                     }
-                    "state" -> listener?.onState(o)
+                    "state" -> { keepIsrc(o); listener?.onState(o) }
                     "error" -> listener?.onError(o.optString("msg"))
                     "res" -> {
                         val cb = calls.remove(o.optInt("id")) ?: return@post

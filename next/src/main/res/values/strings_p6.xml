@@ -3,6 +3,8 @@
 <resources>
     <string name="open_fallback">Load from the web player when limited</string>
     <string name="open_fallback_note">When Spotify\'s developer API asks the app to wait, artist, album, song, search and public playlist pages are read from Spotify\'s web player (open.spotify.com) in the background instead. Signed in to the web player below, your liked songs, saved albums, followed artists and your own playlists are read there too. Unofficial: it may stop working when Spotify changes its web player.</string>
+    <string name="web_gate_message">Siren needs your Spotify web player sign-in to load your library, playlists, liked songs and Canvas. You sign in on Spotify\'s own page; nothing you type there reaches Siren.</string>
+    <string name="web_gate_later">Not now (this time only)</string>
     <string name="open_signin">Web player sign-in</string>
     <string name="open_signed_in">Signed in</string>
     <string name="open_signed_out">Not signed in</string>
@@ -21,6 +23,7 @@
     <string name="apple_loading">Opening Apple Music…</string>
     <string name="apple_load_failed">Apple Music\'s web player didn\'t load. Tap to open it and check.</string>
     <string name="apple_play_failed">Apple Music couldn\'t play this</string>
+    <string name="apple_play_failed_code">Apple Music couldn\'t play this (%1$s)</string>
     <string name="apple_signin_needed">Sign in to Apple Music first</string>
     <string name="apple_recent_added">Recently added</string>
     <string name="apple_recent_played">Recently played</string>

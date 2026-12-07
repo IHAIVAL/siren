@@ -74,7 +74,8 @@ object Images {
         }
     }
 
-    private fun bytes(url: String): ByteArray? {
+    /** A picture's bytes, from the disk copy when there is one (else fetched and kept). Off the main thread. */
+    fun bytes(url: String): ByteArray? {
         if (!url.startsWith("https://")) return null
         val d = dir
         val f = d?.let { File(it, sha1(url)) }

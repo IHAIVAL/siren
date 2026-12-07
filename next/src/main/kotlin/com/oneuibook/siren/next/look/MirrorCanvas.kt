@@ -28,6 +28,8 @@ import kotlin.math.sqrt
 object MirrorCanvas {
     /** The cover's cell in the sheet (px) and how far the mirrors reach beyond it, in covers. */
     const val CELL = 320
+    /** The cell of the quick sheet made with the cover (b65 G11): a quarter of [CELL], a few ms to build. */
+    const val QUICK_CELL = CELL / 4
     const val REACH = 1.25f
     /** The full blur, in covers (old bottom 2.6 × 40dp over a ~400dp cover), and how far from the edge it is reached. */
     const val BLUR_MAX = 0.26f
@@ -62,13 +64,18 @@ object MirrorCanvas {
         return At(k, DARK_END * k, melt(dx) * melt(dy))
     }
 
-    /** The sheet's margin around the cover's cell, px. */
-    fun margin(): Int = (CELL * REACH).roundToInt()
+    /** The sheet's margin around a [cell]-px cover cell. */
+    fun margin(cell: Int = CELL): Int = (cell * REACH).roundToInt()
 
-    /** Builds the sheet for [cover] (centre-cropped to a square). Off the UI thread: ~1120 px square. */
-    fun build(cover: Bitmap): Sheet {
-        val c = CELL
-        val m = margin()
+    /**
+     * Builds the sheet for [cover] (centre-cropped to a square), its cover cell [cell] px. Off the UI thread: ~1120 px
+     * square at [CELL]. A smaller cell is the same picture at less detail, drawn the same way (the layout scales the
+     * sheet by its own cell): [com.oneuibook.siren.next.art.TrackArtStore] makes one at [QUICK_CELL] with the cover so a
+     * cover is never shown without its mirror, and swaps the full one in when it is ready (0.0.15 b65 G11).
+     */
+    fun build(cover: Bitmap, cell: Int = CELL): Sheet {
+        val c = cell
+        val m = margin(c)
         val s = c + 2 * m
         // 1) the cover in the middle, as a c × c square
         val side = min(cover.width, cover.height)

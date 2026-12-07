@@ -82,6 +82,16 @@ android {
             // published APK stays arm64-v8a only
             if ((findProperty("sirenSmokeX86") as String?) == "true") ndk { abiFilters += listOf("x86_64") }
         }
+        // Speed plan S1 (coordinator 12-07, "testRelease as proposed"; Gradle refuses build type names starting with
+        // "test", so "fast"): the test builds users get are built like the release (R8, not debuggable: Compose runs
+        // several times faster than in a debug build) but keep Siren Next's package and the CI debug key, so each
+        // installs over the last with its data. Frames are still recorded (ci/FrameStats: BUILD_TYPE != "release");
+        // the main-thread message log only when Settings > Debug turns it on.
+        create("fast") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {
@@ -134,7 +144,7 @@ dependencies {
 // picture test (ui/LyricsShotTest): the lyrics library lays its lines out off the main thread and shows them on a later
 // frame, which never comes after another UI test.
 tasks.withType<Test>().configureEach {
-    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.ListingRetryTest"); isFailOnNoMatchingTests = false }
+    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); isFailOnNoMatchingTests = false }
 }
 afterEvaluate {
     val unit = tasks.named<Test>("testDebugUnitTest")
@@ -143,7 +153,7 @@ afterEvaluate {
         group = "verification"
         testClassesDirs = files(provider { unit.get().testClassesDirs })
         classpath = files(provider { unit.get().classpath })
-        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.ListingRetryTest") }
+        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest") }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

@@ -92,11 +92,18 @@ val LocalWash = staticCompositionLocalOf<List<Color>?> { null }
 @Composable
 fun PageWash(url: String?, on: Boolean, content: @Composable () -> Unit) {
     val dark = LocalLook.current.dark
-    var cols by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(emptyList<Int>()) }
+    // (ARTIST_PAGE_PLAN K3) the colours kept for this picture lay the wash on the first frame; the picture read changes
+    // them quietly when they differ
+    val kept = com.oneuibook.siren.next.keep.ColourKeep.of(androidx.compose.ui.platform.LocalContext.current)
+    var cols by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(url?.let { kept.get(it)?.toList() } ?: emptyList()) }
     androidx.compose.runtime.DisposableEffect(url, on) {
         var live = true
         if (url != null && on) Images.load(url, 160) { b ->
-            if (live && b != null) cols = com.oneuibook.siren.next.art.CoverPalette.corners(b.asAndroidBitmap()).take(3)
+            if (live && b != null) {
+                val c = com.oneuibook.siren.next.art.CoverPalette.corners(b.asAndroidBitmap()).take(3)
+                if (c != cols) cols = c
+                kept.put(url, c.toIntArray())
+            }
         }
         onDispose { live = false }
     }

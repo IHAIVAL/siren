@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- side-by-side name until the swap (N14), then "Siren" again -->
-    <string name="app_name" translatable="false">Siren Next</string>
+    <string name="app_name" translatable="false">Siren (테스트)</string>
     <!-- N2 test screen (DevShell.kt), removed with N8 -->
     <!-- player (N4) -->
     <string name="this_phone">이 휴대폰</string>

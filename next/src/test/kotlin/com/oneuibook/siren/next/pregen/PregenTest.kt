@@ -75,7 +75,7 @@ class PregenTest {
         val cache = tmp(); val liked = tmp()
         val url = "https://i.scdn.co/image/abc"
         var builds = 0
-        val store = TrackArtStore(cache, direct, direct, build = { builds++; com.oneuibook.siren.next.look.MirrorCanvas.build(it) }) { cover() }
+        val store = TrackArtStore(cache, direct, direct, build = { c, cell -> if (cell == com.oneuibook.siren.next.look.MirrorCanvas.CELL) builds++; com.oneuibook.siren.next.look.MirrorCanvas.build(c, cell) }) { cover() }
         store.likedDir = liked
         assertTrue(store.ahead(url))
         assertEquals(1, builds)
@@ -83,7 +83,7 @@ class PregenTest {
         // (there already: not made again)
         assertTrue(store.ahead(url)); assertEquals(1, builds)
         // the player reads it from the liked folder: the song shows whole at once, nothing made
-        val player = TrackArtStore(cache, direct, direct, build = { builds++; com.oneuibook.siren.next.look.MirrorCanvas.build(it) }) { cover() }
+        val player = TrackArtStore(cache, direct, direct, build = { c, cell -> if (cell == com.oneuibook.siren.next.look.MirrorCanvas.CELL) builds++; com.oneuibook.siren.next.look.MirrorCanvas.build(c, cell) }) { cover() }
         player.likedDir = liked
         val t = Track(TrackId("spotify:abc"), "T", "A", artUrl = url)
         player.follow(PlayerState(track = t))
@@ -205,6 +205,29 @@ class PregenTest {
         assertEquals(listOf("n"), env.looked)
     }
 
+    /** Speed plan S2-3: while the app is on screen the songs are made one at a time; off screen, several at once. */
+    @Test fun onScreenOneSongAtATime() {
+        fun most(screen: Boolean): Int {
+            val now = java.util.concurrent.atomic.AtomicInteger(0)
+            val top = java.util.concurrent.atomic.AtomicInteger(0)
+            val env = object : Fake(tmp(), (1..24).map { "x$it" }) {
+                override fun onScreen() = screen
+                override fun lyrics(t: Track): LyricsFor? {
+                    val n = now.incrementAndGet()
+                    top.accumulateAndGet(n) { a, b -> maxOf(a, b) }
+                    Thread.sleep(15)
+                    now.decrementAndGet()
+                    return super.lyrics(t)
+                }
+            }
+            assertTrue(Pregen.run(env, byHand = false))
+            assertEquals(24, Pregen.ready)
+            return top.get()
+        }
+        assertEquals(1, most(screen = true))
+        assertTrue("off screen, more than one worker", most(screen = false) > 1)
+    }
+
     @Test fun aRunStopsWithoutSignInOrNetwork() {
         val env = Fake(tmp(), listOf("a"))
         env.logged = false
@@ -212,5 +235,49 @@ class PregenTest {
         env.logged = true; env.online = false
         assertFalse(Pregen.run(env, false)); assertEquals(Pregen.STOP_NETWORK, Pregen.stopped)
         assertTrue(env.looked.isEmpty())
+    }
+
+    /**
+     * Canvas O2 (docs/CANVAS_PLAN.md 10): a run fetches the liked songs' clips into the data folder, half a second
+     * between the songs asked, nothing asked again for a song that has one or none; an unliked song's clip goes; at the
+     * cap nothing more is fetched.
+     */
+    @Test fun aRunKeepsTheLikedSongsCanvasClips() {
+        val d = tmp()
+        val data = tmp()
+        val asked = java.util.Collections.synchronizedList(ArrayList<String>())
+        val store = com.oneuibook.siren.next.art.CanvasStore(File(d, "cache"), { it.run() },
+            { u -> asked += u; com.oneuibook.siren.next.art.CanvasStore.Answer(if (u.endsWith("x3")) null else "https://canvaz.scdn.co/v/$u.mp4") },
+            { com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI }, { false },
+            fetch = { _, f, _ -> f.writeBytes(ByteArray(100)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
+            strip = { a, b -> a.copyTo(b, true); intArrayOf(720, 1280) },
+            likedDir = File(data, "canvas_liked"), recordFile = File(data, "keep/canvas.json"))
+        val gaps = java.util.Collections.synchronizedList(ArrayList<Long>())
+        val env = object : Fake(d, listOf("x1", "x2", "x3")) {
+            override fun canvasOn() = true
+            override fun canvasKnown(id: String) = store.aheadKnown(id)
+            override fun canvas(id: String) = store.ahead(id)
+            override fun canvasFull() = store.aheadFull()
+            override fun dropCanvas(id: String) = store.dropAhead(id)
+            override fun sleep(ms: Long) { if (ms == Pregen.CANVAS_GAP_MS) gaps += ms }
+        }
+        assertTrue(Pregen.run(env, byHand = false))
+        assertEquals(setOf("x1.mp4", "x2.mp4"), File(data, "canvas_liked").list()!!.toSet())
+        assertEquals(3, asked.size)
+        assertEquals(3, gaps.size)
+        // (the next run: nothing asked; x3 was written down as none)
+        Pregen.run(env, byHand = false)
+        assertEquals(3, asked.size)
+        // (x2 unliked, read on the next day's list: its clip goes)
+        env.liked = listOf("x1", "x3")
+        env.time += Pregen.LIST_KEEP_MS + 1
+        Pregen.run(env, byHand = false)
+        assertEquals(setOf("x1.mp4"), File(data, "canvas_liked").list()!!.toSet())
+        // (at the cap: a new liked song is not fetched)
+        java.io.RandomAccessFile(File(data, "canvas_liked/filler.mp4"), "rw").use { it.setLength(com.oneuibook.siren.next.art.CanvasStore.LIKED_CAP) }
+        env.liked = listOf("x4", "x1", "x3")
+        Pregen.run(env, byHand = false)
+        assertFalse(File(data, "canvas_liked/x4.mp4").exists())
+        assertEquals(3, asked.size)
     }
 }

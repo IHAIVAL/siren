@@ -132,11 +132,33 @@ data class Playback(
     val reportedAtMs: Long = 0,
     val speed: Float = 1f,
     val durationMs: Long = 0,
+    /**
+     * b67 C3: one more for every seek the user asked for (the bar, a lyric line, "가사 여기서 시작", ⏮ to the start): the
+     * lyrics' clock ([LyricClock]) takes the new place at once instead of easing to it.
+     */
+    val seekMark: Int = 0,
+    /**
+     * b67 C4: what the player really reported at [reportedAtMs] where [positionMs] kept the bar's own clock (Spotify's
+     * check within 1.2 s, C7); -1: [positionMs] is the report. Only for the report it came with: any later change
+     * moves [reportedAtMs] and leaves it behind.
+     */
+    val heardMs: Long = -1,
+    val heardAtMs: Long = 0,
 ) {
     fun positionAt(nowMs: Long): Long {
         val p = if (playing) positionMs + ((nowMs - reportedAtMs).coerceAtLeast(0) * speed).toLong() else positionMs
         return if (durationMs > 0) p.coerceIn(0, durationMs) else p.coerceAtLeast(0)
     }
+
+    /** Where the player itself last said it was, run on to [nowMs] (the bar may keep its own clock; the lyrics follow this). */
+    fun heardAt(nowMs: Long): Long {
+        if (heardMs < 0 || heardAtMs != reportedAtMs) return positionAt(nowMs)
+        val p = if (playing) heardMs + ((nowMs - heardAtMs).coerceAtLeast(0) * speed).toLong() else heardMs
+        return if (durationMs > 0) p.coerceIn(0, durationMs) else p.coerceAtLeast(0)
+    }
+
+    /** The same place, a user's seek (b67 C3). */
+    fun seeked(): Playback = copy(seekMark = seekMark + 1)
 }
 
 enum class RepeatMode { OFF, ALL, ONE }
@@ -165,14 +187,17 @@ enum class Panel { LYRICS, QUEUE, INFO }
  *  - [expand]: beside the pages (split) → the whole window. Only windows with a split use it.
  *  - [lyrics]: cover page → lyrics page.
  *  - [sheet]: the queue / song info sheet down → up (one-column players).
+ *  - [controls]: the one-column lyrics page's small plateau and buttons' row gone → shown (docs/LYRICS_CONTROLS_PLAN.md:
+ *    they float over the lyrics and leave a while after the last touch). Only the open lyrics page uses it.
  */
 data class Progress(
     val open: Float = 0f, val expand: Float = 0f, val lyrics: Float = 0f, val sheet: Float = 0f,
     /** The tablet's full window on its side: the second pane out past the right edge → a third of the window (old pane2K). */
     val pane2: Float = 0f,
+    val controls: Float = 1f,
 ) {
     init {
-        for (v in floatArrayOf(open, expand, lyrics, sheet, pane2)) require(v in 0f..1f) { "progress values are 0..1: $this" }
+        for (v in floatArrayOf(open, expand, lyrics, sheet, pane2, controls)) require(v in 0f..1f) { "progress values are 0..1: $this" }
     }
 }
 
@@ -197,7 +222,8 @@ data class PlayerState(
     val singOn: Boolean get() = track != null && singFor == track.id
 
     /** Tracks whose mirrors are built ahead: the current one and the next two. */
-    val prebuild: List<Track> get() = listOfNotNull(track) + upNext.take(2)
+    /** The songs whose cover and mirror are made ahead: this one and the next three (skip latency K2(c), quick ⏭⏭⏭). */
+    val prebuild: List<Track> get() = listOfNotNull(track) + upNext.take(3)
 
     /** Moves to [next]: palette, cover, mirror and title change together (one value), Sing switches off. */
     fun withTrack(next: Track, palette: Palette, upNext: List<Track> = this.upNext): PlayerState =

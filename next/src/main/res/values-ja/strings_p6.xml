@@ -3,6 +3,8 @@
 <resources>
     <string name="open_fallback">制限中はウェブプレーヤーから読み込む</string>
     <string name="open_fallback_note">Spotifyの開発者APIが待機を求めたとき、アーティスト・アルバム・曲・検索・公開プレイリストの画面をSpotifyのウェブプレーヤー(open.spotify.com)からバックグラウンドで読み込みます。下でウェブプレーヤーにログインすると、お気に入りの曲、保存したアルバム、フォロー中のアーティスト、自分のプレイリストもそこから読み込みます。非公式の方法のため、Spotifyがウェブプレーヤーを変えると使えなくなることがあります。</string>
+    <string name="web_gate_message">Siren がライブラリ、プレイリスト、お気に入り、Canvas を読み込むには Spotify ウェブプレーヤーへのログインが必要です。ログインは Spotify 自身の画面で行い、入力した情報は Siren に渡りません。</string>
+    <string name="web_gate_later">今回はあとで</string>
     <string name="open_signin">ウェブプレーヤーにログイン</string>
     <string name="open_signed_in">ログイン済み</string>
     <string name="open_signed_out">未ログイン</string>
@@ -21,6 +23,7 @@
     <string name="apple_loading">Apple Musicを開いています…</string>
     <string name="apple_load_failed">Apple Musicのウェブプレーヤーを開けませんでした。タップして開いて確認してください。</string>
     <string name="apple_play_failed">Apple Musicで再生できませんでした</string>
+    <string name="apple_play_failed_code">Apple Musicで再生できませんでした (%1$s)</string>
     <string name="apple_signin_needed">先にApple Musicにサインインしてください</string>
     <string name="apple_recent_added">最近追加した項目</string>
     <string name="apple_recent_played">最近再生した曲</string>

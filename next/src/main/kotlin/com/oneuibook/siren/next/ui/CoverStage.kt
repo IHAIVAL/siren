@@ -31,6 +31,8 @@ fun CoverStage(
     dark: Boolean = true,
     /** The cover's corners, dp. */
     radius: Float = 0f,
+    /** The cover's own strength: a Canvas clip over it takes its place (docs/CANVAS_PLAN.md 4.1); 1 without one. */
+    coverK: Float = 1f,
 ) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
@@ -48,7 +50,7 @@ fun CoverStage(
             if (coverOnly) { stage.drawCover(c, a.cover, box, 1f); return@drawIntoCanvas }
             pane.set(0f, 0f, size.width, size.height)
             val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
-            stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, wash = wash, dark = dark)
+            stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, wash = wash, dark = dark, coverK = coverK)
         }
     }
 }

@@ -149,14 +149,17 @@ class LyricsStore(
         val age = now() - o.optLong("at")
         val l = o.optJSONObject("lyrics")
         if (l == null) { if (age > NONE_KEEP_MS) null else LyricsFor.None }
-        else if (age > FOUND_KEEP_MS) null else LyricsFor.Found(LyricsJson.from(l))
+        else if (age > FOUND_KEEP_MS) null
+        // (lyrics laid on a page's lines under an older rule are laid again once: 0.0.15 frame report 4, lines left out)
+        else if (l.has("page") && o.optInt("r") < RULES) null
+        else LyricsFor.Found(LyricsJson.from(l))
     }.getOrNull()
 
     private fun write(id: TrackId, v: LyricsFor) {
         if (v is LyricsFor.Looking) return
         runCatching {
             dir.mkdirs()
-            val o = JSONObject().put("at", now())
+            val o = JSONObject().put("at", now()).put("r", RULES)
             if (v is LyricsFor.Found) o.put("lyrics", LyricsJson.to(v.lyrics))
             file(id).writeText(o.toString())
         }
@@ -165,6 +168,11 @@ class LyricsStore(
     companion object {
         const val FOUND_KEEP_MS = 30L * 24 * 3600 * 1000
         const val NONE_KEEP_MS = 24L * 3600 * 1000
+        /**
+         * The rule a page's lines were laid on synced lyrics with; kept lyrics from a page under an older one are looked
+         * up again. 1: 0.0.17, the lines a page has between found ones are kept (Pairs.Keep.BETWEEN).
+         */
+        const val RULES = 1
     }
 }
 

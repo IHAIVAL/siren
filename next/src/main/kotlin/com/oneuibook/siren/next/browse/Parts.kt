@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -152,6 +153,22 @@ fun LoadFailed(f: Loaded.Failed, retry: () -> Unit) {
     Caption(failedText(androidx.compose.ui.platform.LocalContext.current, f))
     if (f.code != 429 && f.reason != "not_own_playlist") Row(Modifier.fillMaxWidth().testTag(TAG_RETRY), horizontalArrangement = Arrangement.Center) {
         PillButton(BIcon.REPEAT, stringResource(R.string.retry), false, Modifier.height(44.dp)) { retry() }
+    }
+    // (0.0.14 b63, "Your Top Songs 2026": Spotify's own playlists are read by the web player only when it is signed in)
+    if (f.reason == "not_own_playlist") {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        var off by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            off = !kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { com.oneuibook.siren.next.spotify.SpotifyOpen.signedIn() }.getOrDefault(true)
+            }
+        }
+        if (off) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            PillButton(BIcon.PROFILE, stringResource(R.string.open_signin), false, Modifier.height(44.dp)) {
+                val act = ctx as? android.app.Activity ?: return@PillButton
+                com.oneuibook.siren.next.spotify.SpotifyOpen.signIn(act) { off = false; retry() }
+            }
+        }
     }
 }
 

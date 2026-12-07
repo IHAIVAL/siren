@@ -24,43 +24,25 @@ class PlateauRowsTest {
             val lay = Layout.compute(win, Progress(open = 1f, lyrics = l, sheet = s))
             // (the plateau turns into the raised block only where the queue is a sheet: lay.raise; on two columns the
             // queue opens in the right column and the card moves as for the lyrics)
-            val rows = PlateauRows.of(lay.plateau.w, lay.plateauCompact, s * lay.raise, lay.form, lay.formTo, lay.formK, fold = lay.plateauFold)
+            val rows = PlateauRows.of(lay.plateau.w, s * lay.raise, lay.form, lay.formTo, lay.formK, fold = lay.plateauFold)
             assertEquals("$win l=$l s=$s", lay.plateau.h, rows.height, 0.05f)
         }
     }
 
     /** Whatever shows (alpha over a half) lies inside the plateau, and the five buttons never overlap, on every width. */
     @Test fun shownPartsStayInsideAndButtonsApart() {
-        for (w in floatArrayOf(300f, 344f, 395f, 460f, 560f, 700f)) for (c in steps) for (s in steps) {
-            val r = PlateauRows.of(w, c, s)
+        for (w in floatArrayOf(300f, 344f, 395f, 460f, 560f, 700f)) for (s in steps) {
+            val r = PlateauRows.of(w, s)
             val inside = Box(0f, 0f, w, r.height)
-            for ((p, it) in r.items) if (it.alpha > 0.5f && p != Part.BAR) assertTrue("$p w=$w c=$c s=$s ${it.box}", inside.contains(it.box))
+            for ((p, it) in r.items) if (it.alpha > 0.5f && p != Part.BAR) assertTrue("$p w=$w s=$s ${it.box}", inside.contains(it.box))
             val boxes = transport.filter { r[it].alpha > 0.5f }.map { r[it].box }
-            for (i in 1 until boxes.size) assertTrue("w=$w c=$c s=$s", boxes[i - 1].r <= boxes[i].l + 0.01f)
+            for (i in 1 until boxes.size) assertTrue("w=$w s=$s", boxes[i - 1].r <= boxes[i].l + 0.01f)
         }
-    }
-
-    /** Pending fix (user 12-05): the compact plateau's rows evenly spaced, the same room above and below. */
-    @Test fun compactRowsEvenAndSymmetric() {
-        val r = PlateauRows.of(395f, 1f, 0f)
-        val line = r[Part.BAR].box.cy
-        val play = r[Part.PLAY].box
-        val glyph = r[Part.PLAY].sp   // (the glyph's own size, old sizeDp 48)
-        val glyphTop = play.cy - glyph / 2
-        val glyphFoot = play.cy + glyph / 2
-        assertEquals("room above = room below", line, r.height - glyphFoot, 0.01f)
-        val label = r[Part.QUALITY].box.cy
-        assertEquals("label halfway", label - line, glyphTop - label, 0.01f)
-        assertEquals(label, r[Part.DEVICE].box.cy, 0.01f)
-        // no title, no times, no wave
-        for (p in listOf(Part.TITLE, Part.ARTIST, Part.ELAPSED, Part.REMAIN, Part.LYRIC)) assertEquals(p.name, 0f, r[p].alpha, 0f)
-        assertEquals(0f, r.wave, 0f)
-        assertEquals(1f, r[Part.DEVICE].alpha, 0f)
     }
 
     /** The full plateau (old card, ClassicTest checks its values): title rows with ＋ beside them, wave on, times row, device hidden. */
     @Test fun fullPlateau() {
-        val r = PlateauRows.of(395f, 0f, 0f)
+        val r = PlateauRows.of(395f, 0f)
         assertEquals(PlateauRows.FULL_H, r.height, 0f)
         assertEquals(1f, r.wave, 0f)
         assertTrue(r[Part.TITLE].box.r <= r[Part.ACTIONS].box.l)
@@ -81,9 +63,9 @@ class PlateauRowsTest {
      */
     @Test fun besideThePagesTheTransportComesIn() {
         val side = PlateauRows.Form(Classic.Form.BLEED_SIDE)
-        val wide = PlateauRows.of(409.5f - 16f, 0f, 0f, side)
+        val wide = PlateauRows.of(409.5f - 16f, 0f, side)
         assertEquals(72f, wide[Part.PREV].box.w, 0.01f); assertEquals(72f, wide[Part.PLAY].box.w, 0.01f)
-        val narrow = PlateauRows.of(351.6f - 16f, 0f, 0f, side)
+        val narrow = PlateauRows.of(351.6f - 16f, 0f, side)
         assertEquals(48f, narrow[Part.PREV].box.w, 0.01f); assertEquals(48f, narrow[Part.NEXT].box.w, 0.01f)
         assertEquals(72f, narrow[Part.PLAY].box.w, 0.01f)
         assertEquals(48f, narrow[Part.PLAY].sp, 0f); assertEquals(36f, narrow[Part.PREV].sp, 0f)
@@ -94,7 +76,7 @@ class PlateauRowsTest {
 
     /** The raised block = the old phone's (user 12-05 screenshot) on the plateau's background. */
     @Test fun raisedBlock() {
-        val r = PlateauRows.of(395f, 0f, 1f)
+        val r = PlateauRows.of(395f, 1f)
         assertEquals(PlateauRows.MINI_H, r.height, 0f)
         // (old layoutMini, under the status bar: the pill ends at 50dp, the row's middle at 82, the bar's line 38 under
         // it, the times 14 under the line, the sheet's head at 156; Ally QA 12-06 found the block 8.5dp too low)
@@ -110,7 +92,7 @@ class PlateauRowsTest {
         // (the title's room: from 24dp to 24 + 3 × 44dp short of the window's right edge, old availVisW)
         assertEquals(395f + 16f - 156f, 8f + r[Part.TITLE].box.r, 0.01f)
         // (a wide window: no wider than the title's own row at 0.8; 와이드 폴드 unfolded, 704dp: old 513.6dp)
-        assertEquals(24f + (704f - 92f) * 0.8f, 8f + PlateauRows.of(704f - 16f, 0f, 1f)[Part.TITLE].box.r, 0.01f)
+        assertEquals(24f + (704f - 92f) * 0.8f, 8f + PlateauRows.of(704f - 16f, 1f)[Part.TITLE].box.r, 0.01f)
         // (⏯ comes to 68dp × 0.62, ⏮ ⏭ shrink by the same share of their own 72dp: old transportScale)
         assertEquals(68f * 0.62f, r[Part.PLAY].box.w, 0.01f)
         assertEquals(72f * 68f * 0.62f / 88f, r[Part.PREV].box.w, 0.01f)
@@ -133,8 +115,8 @@ class PlateauRowsTest {
 
     /** Frame by frame: every part moves the same way all through (no back-and-forth), and alpha only rises or falls. */
     @Test fun movementHasNoJumps() {
-        for (which in listOf("compact", "sheet")) {
-            val frames = (0..20).map { i -> val k = i / 20f; if (which == "compact") PlateauRows.of(395f, k, 0f) else PlateauRows.of(395f, 0f, k) }
+        for (which in listOf("sheet")) {
+            val frames = (0..20).map { i -> PlateauRows.of(395f, i / 20f) }
             for (p in Part.entries) {
                 val ys = frames.map { it[p].box.cy }
                 val as_ = frames.map { it[p].alpha }
@@ -147,7 +129,7 @@ class PlateauRowsTest {
     /** A short window on its side: the old card loses 30dp between the bar and the buttons, which still fit. */
     @Test fun shortWindowClosesUp() {
         val f = PlateauRows.Form(Classic.Form.PHONE_SIDE, 184f, 30f)
-        val r = PlateauRows.of(395f, 0f, 0f, f)
+        val r = PlateauRows.of(395f, 0f, f)
         assertEquals(184f, r.height, 0f)
         assertTrue(r[Part.PLAY].box.b <= r.height)
         // (old ctrlY − seekY = 46; the bar's drawn line is 3dp under seekY on the wide card, see PlateauRows.WIDE_LINE)
@@ -175,14 +157,14 @@ class PlateauRowsTest {
             assertEquals("width $win", rest.plateau.w, open.plateau.w, 0.01f)
             assertEquals("8dp inside the left half $win", 8f, open.plateau.l, 0.01f)
             assertEquals("and 8dp short of the middle $win", win.w / 2f - 8f, open.plateau.r, 0.01f)
-            val a = PlateauRows.of(rest.plateau.w, 0f, 0f, rest.form)
-            val b = PlateauRows.of(open.plateau.w, 0f, 0f, open.form)
+            val a = PlateauRows.of(rest.plateau.w, 0f, rest.form)
+            val b = PlateauRows.of(open.plateau.w, 0f, open.form)
             fun same(what: String, x: Box, y: Box) = assertTrue("$what $win: $x vs $y", abs(x.l - y.l) < 0.01f && abs(x.t - y.t) < 0.01f && abs(x.r - y.r) < 0.01f && abs(x.b - y.b) < 0.01f)
             for (p in Part.values()) same("$p", a[p].box, b[p].box)
             // (half way there too: nothing inside it moves against the card)
             val mid = Layout.compute(win, Progress(open = 1f, expand = 1f, lyrics = 0.5f))
             assertEquals("width on the way $win", rest.plateau.w, mid.plateau.w, 0.01f)
-            val c = PlateauRows.of(mid.plateau.w, 0f, 0f, mid.form, mid.formTo, mid.formK)
+            val c = PlateauRows.of(mid.plateau.w, 0f, mid.form, mid.formTo, mid.formK)
             for (p in listOf(Part.TITLE, Part.ELAPSED, Part.REMAIN, Part.PREV, Part.PLAY, Part.NEXT, Part.ACTIONS)) same("$p on the way", a[p].box, c[p].box)
         }
     }
@@ -192,7 +174,7 @@ class PlateauRowsTest {
      */
     @Test fun theFoldedCardIsTheOldMusicBar() {
         val w = 308.2f
-        val r = PlateauRows.of(w, 0f, 0f, PlateauRows.Form(Classic.Form.PHONE_SIDE, 200f), fold = 1f)
+        val r = PlateauRows.of(w, 0f, PlateauRows.Form(Classic.Form.PHONE_SIDE, 200f), fold = 1f)
         assertEquals(PlateauRows.FOLD_H, r.height, 0.01f)
         assertEquals(20f, r[Part.TITLE].box.l, 0.01f)
         assertEquals(14f, r[Part.TITLE].sp, 0.01f)

@@ -60,11 +60,11 @@ object Pairs {
     /**
      * The page's own lines, translations and pronunciations on the synced lyrics' times, whatever the line breaks (user
      * 12-01): both texts end to end without spaces and punctuation, each page line found in order, its time where it
-     * starts (inside a synced line, by the characters before it). Lines not found go between their neighbours
-     * ([keepMissing] false: left out, a blog's other text). Synced lines the page has no text for stay. Null when too
-     * little of the page is found (another version or page).
+     * starts (inside a synced line, by the characters before it). Lines not found go between their neighbours, as
+     * [keepMissing] says. Synced lines the page has no text for stay. Null when too little of the page is found (another
+     * version or page).
      */
-    fun retime(r: Lyrics, pairs: List<PageLine>, wantKo: Boolean, keepMissing: Boolean = true): Lyrics? {
+    fun retime(r: Lyrics, pairs: List<PageLine>, wantKo: Boolean, keepMissing: Keep = Keep.ALL): Lyrics? {
         if (!r.synced || r.lines.isEmpty() || pairs.size < 3) return null
         val ns = r.lines.size
         val sb = StringBuilder()
@@ -95,7 +95,22 @@ object Pairs {
         val syncedCovered = covered.count { it }
         val pageEnough = foundChars * 2 >= totalChars
         if (foundLines < 3 || !pageEnough && syncedCovered * 10 < s.length * 6) return null
-        val keep = keepMissing && pageEnough
+        val keepAll = keepMissing == Keep.ALL && pageEnough
+        // (0.0.15 frame report 4, 裸の勇者 on yure.me: 「力が伴う」 is not in the synced text and was dropped. A line not
+        // found between found ones, at most [BETWEEN_RUN] in a row, is the song's own; the head and the foot not found
+        // are the page's other text, left out)
+        val between = BooleanArray(np)
+        if (keepMissing == Keep.BETWEEN || keepMissing == Keep.BETWEEN_LYRIC) {
+            var j0 = 0
+            while (j0 < np) {
+                if (at[j0] >= 0) { j0++; continue }
+                var e = j0
+                while (e < np && at[e] < 0) e++
+                if (j0 > 0 && e < np && e - j0 <= BETWEEN_RUN) for (x in j0 until e)
+                    between[x] = keepMissing == Keep.BETWEEN || (LyricsText.scripts(pairs[x].orig) and 2) != 0
+                j0 = e
+            }
+        }
         val t = LongArray(np) { -1 }
         for (j in 0 until np) {
             if (at[j] < 0) continue
@@ -119,7 +134,7 @@ object Pairs {
         }
         val out = ArrayList<Line>()
         for (q in 0 until np) {
-            if (!keep && at[q] < 0) continue
+            if (at[q] < 0 && !keepAll && !between[q]) continue
             val pr = pairs[q]
             // a page line that is exactly one synced line keeps its word timing and end
             val same = if (at[q] >= 0) (0 until ns).firstOrNull { start[it] == at[q] && start[it + 1] - start[it] == len[q] }?.let { r.lines[it] } else null
@@ -137,6 +152,21 @@ object Pairs {
         for (i in 1 until out.size) if (out[i].startMs <= out[i - 1].startMs) out[i] = out[i].copy(startMs = out[i - 1].startMs + 1)
         return r.copy(lines = out)
     }
+
+    /** What [retime] does with a page's lines not found in the synced text. */
+    enum class Keep {
+        /** None of them (a page whose lines are each a synced line's, as Bugs' own). */
+        NONE,
+        /** All of them, between their neighbours (a page of the song's lyrics alone). */
+        ALL,
+        /** Only those between found lines (a pairs page such as yure.me: its head and foot are other text). */
+        BETWEEN,
+        /** As [BETWEEN], and only lines in kana or kanji (a blog: other text can sit between the lyrics too). */
+        BETWEEN_LYRIC,
+    }
+
+    /** At most this many lines not found in a row are kept between found ones. */
+    const val BETWEEN_RUN = 2
 
     /** Above this many cells (synced characters × page characters) the old search ([greedy]) is used. */
     private const val ALIGN_CELLS = 4_000_000

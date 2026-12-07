@@ -21,7 +21,7 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         const val SCALE_MAX = 1.5f
 
         /** The built-in orders (user 12-02 "NetEase 먼저"; "나무위키보다 웹 검색 결과", "벅스가사는 웹 아래"). */
-        val SYNC = listOf("netease", "lrclib", "qq", "kugou")
+        val SYNC = listOf("apple_ttml", "netease", "lrclib", "qq", "kugou")
         /** (0.0.7 feedback 18, "웹가사 우선도 티스토리 나무위키 블로그": Tistory posts, Namuwiki, then the other blogs; 12-07: yure.me first) */
         val FILL = listOf("yure", "tistory", "namu", "web", "bugs", "youtube", "genius")
         /** The order before 0.0.8: kept as it was it is the old built-in one, and becomes the new one. */
@@ -108,6 +108,8 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         }
         // (yure.me came in 12-07, first: an order saved before it gets it on top, user "출처 우선에 yure.me도 추가")
         if (!sync && kept.isNotEmpty() && "yure" !in kept) kept = listOf("yure") + kept
+        // (Apple Music's TTML came in 0.0.17, first: a synced order saved before it gets it on top, on by default)
+        if (sync && kept.isNotEmpty() && "apple_ttml" !in kept) kept = listOf("apple_ttml") + kept
         return kept + all.filter { it !in kept }
     }
 

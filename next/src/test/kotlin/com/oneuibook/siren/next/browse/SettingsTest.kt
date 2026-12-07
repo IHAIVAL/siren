@@ -109,22 +109,34 @@ class SettingsTest {
         assertEquals("a dragged order: Tistory just before the web, yure.me (12-07) on top", listOf("yure", "bugs", "tistory", "web", "namu", "youtube", "genius"), l.order(false))
     }
 
+    @Test fun aSyncedOrderSavedBeforeAppleTtmlGetsItOnTop() {
+        val f = Fixtures("lyr3")
+        val l = com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { false }
+        f.prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_SYNC, "lrclib,netease,qq,kugou").apply()
+        assertEquals(listOf("apple_ttml", "lrclib", "netease", "qq", "kugou"), l.order(true))
+        assertTrue("on in any language", l.on("apple_ttml"))
+        l.set("apple_ttml", false)
+        assertFalse("its switch is its own", "apple_ttml" in l.asked(true))
+    }
+
     @Test fun lyricsProvidersKeepEachGroupsOrderAndSwitches() {
         val f = Fixtures("lyr")
         var ko = true
         val l = com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { ko }
-        assertEquals(listOf("netease", "lrclib", "qq", "kugou"), l.order(true))
+        // (0.0.17 T4: Apple Music's TTML first, on by default)
+        assertEquals(listOf("apple_ttml", "netease", "lrclib", "qq", "kugou"), l.order(true))
+        assertTrue(l.on("apple_ttml"))
         // (0.0.7 feedback 18: Tistory posts, Namuwiki, then the other blogs; was web, namu, bugs, youtube, genius; 12-07: yure.me first)
         assertEquals(listOf("yure", "tistory", "namu", "web", "bugs", "youtube", "genius"), l.order(false))
         l.setOrder(false, listOf("bugs", "web", "netease", "bogus"))
         assertEquals("the group's own ids, the rest after", listOf("bugs", "web", "yure", "tistory", "namu", "youtube", "genius"), l.order(false))
-        assertEquals("the other group untouched", listOf("netease", "lrclib", "qq", "kugou"), l.order(true))
+        assertEquals("the other group untouched", listOf("apple_ttml", "netease", "lrclib", "qq", "kugou"), l.order(true))
         assertTrue(l.on("namu"))
         ko = false
         assertFalse("Korean web sources: on by default only in a Korean app", l.on("namu"))
         assertTrue(l.on("bugs"))
         l.set("bugs", false)
-        assertEquals(listOf("lrclib", "qq", "kugou", "netease").sorted(), l.asked(true).sorted())
+        assertEquals(listOf("apple_ttml", "lrclib", "qq", "kugou", "netease").sorted(), l.asked(true).sorted())
         assertEquals(emptyList<String>(), l.asked(false))
         ko = true
         assertEquals(listOf("web", "yure", "tistory", "namu", "youtube", "genius"), l.asked(false))

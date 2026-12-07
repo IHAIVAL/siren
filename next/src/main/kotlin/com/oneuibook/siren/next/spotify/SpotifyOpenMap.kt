@@ -28,7 +28,52 @@ object SpotifyOpenMap {
         "searchDesktop" to "dd4baf2c2759133c5422531bda654eadd8363589991778e0496abb8b9d9a40bc",
         "searchAlbums" to "202cb3305e31e5a0767ba7925f28bd728cf8f8b0217e6da43909056071cd70e9",
         "searchTracks" to "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751",
+        // (Canvas, docs/CANVAS_PLAN.md G1: the value two other clients carried in 2026-01; not yet seen answering, R1)
+        "canvas" to "575138ab27cd5c1b3e54da54d0a7cc8d85485402de26340c2145f0f6bb5e7a9f",
+        // (API_MIN_PLAN B3: seen in the CI probe of 2026-12-02, u1-shots probe/spotify-web/32c08a0; the library queries
+        // fetchLibraryTracks and libraryV3 were never seen signed in, so they have none and are learned at start)
+        "fetchPlaylist" to "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf",
     )
+
+    // ---------------------------------------------------------------- Canvas (docs/CANVAS_PLAN.md 2.1)
+
+    /**
+     * What the `canvas` query said for a song: [url] is its looping clip (https, an .mp4), or null when the song has none
+     * (no canvas, a still picture, or a clip given by file id alone).
+     */
+    class CanvasAnswer(@JvmField val url: String?, @JvmField val type: String, @JvmField val fileId: String, @JvmField val raw: String = "")
+
+    private val CANVAS_URI = Regex("spotify:track:[A-Za-z0-9]{22}")
+
+    @JvmStatic fun canvasUri(uri: String?): Boolean = uri != null && CANVAS_URI.matches(uri)
+
+    /**
+     * The `canvas` query's answer read ([text] its body): null when it is no answer at all (an error, no `data`; asked
+     * again later), else what it says, a clip only where `url` is https and its path ends in .mp4.
+     */
+    @JvmStatic fun canvasAnswer(text: String?): CanvasAnswer? {
+        val o = try { JSONObject(text ?: return null) } catch (_: Exception) { return null }
+        val data = o.optJSONObject("data") ?: return null
+        // (0.0.14 b63 "캔버스는 전혀 안뜸": a missing song or canvas field is no answer, asked again; only a canvas that
+        // is there and null means the song has none)
+        val tu = data.optJSONObject("trackUnion") ?: return null
+        if (!tu.has("canvas")) return null
+        val c = tu.optJSONObject("canvas") ?: return CanvasAnswer(null, "", "")
+        val raw = c.optString("url", "").takeIf { !c.isNull("url") }.orEmpty()
+        val type = c.optString("type", ""); val fileId = c.optString("fileId", "")
+        val u = try { Uri.parse(raw) } catch (_: Exception) { null }
+        val video = u != null && "https".equals(u.scheme, true) && !u.host.isNullOrEmpty() && (u.path ?: "").lowercase().endsWith(".mp4")
+        return CanvasAnswer(if (video) raw else null, type, fileId, raw)
+    }
+
+    /**
+     * The `canvas` query's hash where the web player's own scripts name it (G2: `"canvas","query","<64 hex>"`); the page
+     * runs the same pattern ([CANVAS_HASH_JS]).
+     */
+    @JvmField val CANVAS_HASH = Regex("[\"']canvas[\"']\\s*,\\s*[\"']query[\"']\\s*,\\s*[\"']([0-9a-f]{64})[\"']")
+    const val CANVAS_HASH_JS = "/[\"']canvas[\"']\\s*,\\s*[\"']query[\"']\\s*,\\s*[\"']([0-9a-f]{64})[\"']/"
+
+    @JvmStatic fun canvasHash(script: String?): String? = script?.let { CANVAS_HASH.find(it)?.groupValues?.get(1) }
 
     /**
      * A query: [vars] are always sent; [defaults] only fill in when the page has not run this query yet (otherwise the
@@ -75,11 +120,17 @@ object SpotifyOpenMap {
                         val groups = (u.getQueryParameter("include_groups") ?: "album,single").split(',')
                         val limit = num("limit", 20).coerceIn(1, 50)
                         val offset = num("offset", 0).coerceAtLeast(0)
-                        if (groups.any { it == "album" || it == "single" }) {
+                        val kinds = groups.map { it.trim() }.filter { it in OWN_KINDS }.toSet()
+                        if (kinds.isNotEmpty()) {
+                            // (0.0.17 b67 "앨범 또 왜 안뜨냐": the query has every kind of release in one list, newest first;
+                            // the answer keeps the kinds asked only. One kind alone is looked for in the newest 50, where
+                            // the page of [limit] asked would hold only what the other kinds left of it.)
+                            val wide = !("album" in kinds && "single" in kinds)
                             val disc = Q("queryArtistDiscographyAll", JSONObject().put("uri", "spotify:artist:$id")
-                                .put("offset", offset).put("limit", limit).put("order", "DATE_DESC"), "/artist/$id/discography/all")
+                                .put("offset", if (wide) 0 else offset).put("limit", if (wide) 50 else limit).put("order", "DATE_DESC"),
+                                "/artist/$id/discography/all")
                             val parts = if (artistNames.containsKey(id)) listOf(disc) else listOf(disc, ov)
-                            Plan(parts) { releases(it, id, limit, offset) }
+                            Plan(parts) { releases(it, id, limit, offset, kinds, wide) }
                         } else {
                             Plan(listOf(ov)) { appearsOn(it[0], limit, offset) }
                         }
@@ -304,8 +355,17 @@ object SpotifyOpenMap {
     @JvmStatic fun radioId(text: String?): String? =
         text?.let { Regex("spotify:playlist:([A-Za-z0-9]{22})").find(it)?.groupValues?.get(1) }
 
-    /** One page of an artist's own releases (`parts[1]`, when there, is their profile for the name). */
-    @JvmStatic fun releases(parts: List<JSONObject>, artistId: String, limit: Int, offset: Int): JSONObject {
+    /** The kinds of an artist's own releases (`include_groups`; appears-on is from the profile). */
+    @JvmField val OWN_KINDS: Set<String> = setOf("album", "single", "compilation")
+
+    /**
+     * One page of an artist's own releases (`parts[1]`, when there, is their profile for the name), only the [kinds] asked
+     * (A2: an answer for one kind never holds another). [wide]: the answer is the newest 50 of every kind, and the page
+     * of [limit] from [offset] is cut from the kinds asked in it.
+     */
+    @JvmStatic @JvmOverloads
+    fun releases(parts: List<JSONObject>, artistId: String, limit: Int, offset: Int,
+                 kinds: Set<String> = OWN_KINDS, wide: Boolean = false): JSONObject {
         if (parts.size > 1) try { artist(parts[1]) } catch (_: Exception) {}
         val all = data(parts[0], "artistUnion").optJSONObject("discography")?.optJSONObject("all")
             ?: throw IllegalStateException("no discography")
@@ -313,11 +373,22 @@ object SpotifyOpenMap {
             .put("uri", "spotify:artist:$artistId").put("type", "artist"))
         val out = JSONArray()
         val items = all.optJSONArray("items") ?: JSONArray()
+        var left = 0
         for (i in 0 until items.length()) {
             val rs = items.optJSONObject(i)?.optJSONObject("releases")?.optJSONArray("items") ?: continue
-            for (j in 0 until rs.length()) rs.optJSONObject(j)?.let { out.put(albumOf(it, owner)) }
+            for (j in 0 until rs.length()) rs.optJSONObject(j)?.let { r ->
+                val a = albumOf(r, owner)
+                if (a.optString("album_group") in kinds) out.put(a) else left++
+            }
         }
-        return page(out, all.optInt("totalCount", out.length()), limit, offset)
+        val total = all.optInt("totalCount", items.length())
+        if (!wide) {
+            // (every kind asked: the page is as Spotify gave it; else the ones of other kinds left out of its count too)
+            return page(out, if (left == 0) total else maxOf(out.length(), total - left), limit, offset)
+        }
+        val cut = JSONArray()
+        for (i in offset until minOf(out.length(), offset + limit)) cut.put(out.get(i))
+        return page(cut, out.length(), limit, offset)
     }
 
     /** Releases the artist appears on (from their profile, first page only). */

@@ -60,7 +60,8 @@ import java.util.Locale
 
 /**
  * What the search field holds (the field itself is in the bottom bar, the shell's): [text] as typed, [committed] once
- * Enter or a pick sent it. Typing shows suggestions after 120ms and results after 420ms (old SearchPage.query).
+ * Enter or a pick sent it. Typing shows suggestions after 120ms; results only for Enter or a picked suggestion
+ * (API_MIN_PLAN C6: 0.20.0 searched at every 420 ms pause, 2–4 Spotify searches per search typed).
  */
 class SearchState(private val prefs: SharedPreferences) {
     var text by mutableStateOf("")
@@ -127,7 +128,7 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     val liked by m.checks.collectAsState()
     val q = s.text.trim()
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
-    // typing: suggestions after 120ms, results after 420ms; Enter or a pick runs at once
+    // typing: suggestions after 120ms; Enter or a pick searches (C6)
     LaunchedEffect(q, s.committed) {
         if (q.isEmpty() || s.committed == q) { suggestions = emptyList(); return@LaunchedEffect }
         delay(120)
@@ -138,10 +139,10 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         suggestions = (instant + remote).distinct().take(7)
     }
     var shownQ by remember { mutableStateOf("") }
+    // (while a new term is typed, the last results stay)
     LaunchedEffect(q, s.run) {
         if (q.isEmpty()) { shownQ = ""; return@LaunchedEffect }
-        if (s.committed != q) delay(420)
-        shownQ = q
+        if (s.committed == q) shownQ = q
     }
     PageFrame(stringResource(R.string.search), padding) {
         if (suggestions.isNotEmpty()) item(key = "sug") {

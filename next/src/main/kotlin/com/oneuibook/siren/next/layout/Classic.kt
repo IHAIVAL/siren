@@ -63,7 +63,10 @@ object Classic {
     const val STRIP_H = 72f
     const val STRIP_H_COVER = 64f
     const val STRIP_GAP = 4f
-    const val STRIP_GESTURE_MAX = 18f
+    /** (b67, user "스와이프 제스처-재생중바-플래토 사이 간격은 줄여": 18 → 12, the strip's foot 16dp over the window's edge) */
+    const val STRIP_GESTURE_MAX = 12f
+    /** The strip's foot over the navigation area on wide windows (b67: 20 → 16, as the gesture one). */
+    const val STRIP_NAV_GAP = 16f
     const val CIDER_TOP_SHARE = 0.2f
     const val TOP_SHARE_MIN_FREE = 48f
     const val MIN_REFLECTION = 40f
@@ -129,14 +132,20 @@ object Classic {
     private fun bleed(W: Float, H: Float, s: Float, nav: Float, gesture: Float, side: Boolean, d: Float, fs: Float, c: Boolean): Rest {
         val stripH = if (c) STRIP_H_COVER else STRIP_H
         val stripTop = H - max(nav, min(gesture, STRIP_GESTURE_MAX)) - (STRIP_GAP + stripH)
-        val ctrlY = stripTop + (stripH - 64f) - (if (c) 46f else if (side) 52f else 68f)
+        // (b67, user "스와이프 제스처-재생중바-플래토 사이 간격은 줄여": the card's foot STRIP_DOCK_GAP over the strip on
+        // every window, as two columns have it; it was 20dp upright, 12 on the split's side. Everything above the card
+        // comes down with it)
+        val ctrlY = stripTop - STRIP_DOCK_GAP - bleedFoot(side)
         // (b32, user "접은화면 플래토 두깨말인데 시간줄이랑 버튼줄이랑 간격 너무 넓지 않나?" → "ㅇㅇ": the phone-shaped card's
         // times stand BLEED_TIMES_UP above the transport's middle, 52dp; 0.20.0 has 66 there, 38dp of air over the buttons
         // against 23 under them. The buttons and the card's foot stay; title, bar and times come down 14dp)
         val timesY = ctrlY - (if (c) 62f else if (side) 47f else BLEED_TIMES_UP)
         val seekY = timesY - 28f
-        val titleY = seekY - 72f
-        val padTop = if (side) 11f else 20f
+        // (b67, user "플래토 상하 좀 더 줄이지? 아티스트 탭 뒤로 재생바 물결 지나가게 하고 여타 여백좀 줄이면": the bar
+        // BLEED_SEEK_UP nearer the title, its wave running behind the artist's line; less room over the title and
+        // under the buttons. One rule for every phone-shaped card)
+        val titleY = seekY - 72f + BLEED_SEEK_UP
+        val padTop = bleedPad(side)
         val dotsY0 = titleY - 22f
         val limit = dotsY0 - (if (c) 40f else 64f)
         // coverFit
@@ -169,7 +178,7 @@ object Classic {
                 Box(0f, s + band, W, s + band + hh)
             }
         }
-        val cb = min(ctrlY + (if (side) 32f else 40f), stripTop - 8f)
+        val cb = min(ctrlY + bleedFoot(side), stripTop - STRIP_DOCK_GAP)
         // (old bleedColW: beside a cover narrower than a wide pane the card's column is the cover's width and 12dp each side)
         val colW = if (cover.w < W - 0.5f && W >= 560f) min(W, cover.w + 24f) else W
         val colX = (W - colW) / 2f
@@ -185,9 +194,10 @@ object Classic {
     /** wideSlots, not two columns (v4): the cover ≤ 560dp centred from the top, the card and the strip under it. */
     private fun v4(W: Float, H: Float, s: Float, nav: Float, fs: Float, translation: Boolean): Rest {
         val stripH = if (tabletDock(W, H)) WIDE_STRIP_H_TABLET else WIDE_STRIP_H_TALL
-        val bottomY = H - nav - 20f
+        val bottomY = H - nav - STRIP_NAV_GAP
         val rowCy = bottomY - stripH / 2f
-        val ctrl = rowCy - (stripH / 2f + 14f + 40f)
+        // (b67: the card's foot STRIP_DOCK_GAP over the strip, was 14)
+        val ctrl = rowCy - (stripH / 2f + STRIP_DOCK_GAP + 40f)
         val vol = ctrl - 12f
         val seek = ctrl - 68f
         val title = seek - 72f
@@ -211,6 +221,13 @@ object Classic {
         return Rest(Form.V4, cover, card, strip, preview, more, 0f, false)
     }
 
+    /** b67: the phone-shaped card's bar this much nearer its title than 0.20.0's (its wave behind the artist's line). */
+    const val BLEED_SEEK_UP = 20f
+    /** b67: the phone-shaped card's room over its title (0.20.0: 20, beside the pages 11). */
+    fun bleedPad(side: Boolean) = if (side) 8f else 14f
+    /** b67: the phone-shaped card's foot under the transport's middle (0.20.0: 40, beside the pages 32). */
+    fun bleedFoot(side: Boolean) = if (side) 28f else 34f
+
     /** The phone-shaped card: its times row's top above the transport's middle (0.20.0: 66; the user's word 12-06). */
     const val BLEED_TIMES_UP = 52f
 
@@ -221,7 +238,7 @@ object Classic {
     private fun twoCol(W: Float, H: Float, s: Float, nav: Float, fs: Float, coverShare: Float): Rest {
         val phoneSide = H < LAND_FOLD_MAX_H
         var stripH = if (tabletDock(W, H)) WIDE_STRIP_H_TABLET else WIDE_STRIP_H_TALL
-        val bottomY = H - nav - 20f
+        val bottomY = H - nav - STRIP_NAV_GAP
         var row2Y = bottomY - stripH / 2f
         val lineH = 22f * 1.3f * 3f * fs
         var cardH = 18f + TITLE_TO_SEEK + 4f + 82f + 44f

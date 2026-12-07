@@ -126,7 +126,7 @@ class LayoutTest {
             assertTrue("$at preview at least two lines: ${o.preview}", o.preview.h >= least - 0.01f)
             val gap = o.plateau.t - o.preview.b
             assertTrue("$at preview just above the plateau ($gap)", gap in 3.9f..23.1f)
-            val text = PlateauRows.of(o.plateau.w, 0f, 0f, o.form)[PlateauRows.Part.TITLE].box.l + o.plateau.l
+            val text = PlateauRows.of(o.plateau.w, 0f, o.form)[PlateauRows.Part.TITLE].box.l + o.plateau.l
             assertTrue("$at preview's edge = the plateau's text edge (bug 1) ${o.preview} $text", near(o.preview.l, text, 0.5f))
             assertTrue("$at preview inside the window", win.box.contains(o.preview))
         }
@@ -278,16 +278,61 @@ class LayoutTest {
         assertEquals(0f, Layout.compute(win, Progress(open = 1f, expand = 0.5f, lyrics = 1f, pane2 = 1f)).pane2Alpha, 0f)
     }
 
-    @Test fun lyricsPagePutsTheCoverInTheHeaderAndCompactsThePlateau() {
+    @Test fun lyricsPagePutsTheCoverInTheHeaderAndKeepsThePlateau() {
         val win = devices.getValue("phone")
         val o = Layout.compute(win, Progress(open = 1f, lyrics = 1f))
         assertEquals(Layout.THUMB, o.cover.w, 0.01f)
-        assertEquals(1f, o.plateauCompact)
+        // (b67, user "축소 플래토 안하기로 했잖아": the whole plateau, where it is on the player, the one of every page)
+        assertEquals(Layout.compute(win, Progress(open = 1f)).plateau, o.plateau)
         // (old drawSing0: the buttons' foot 10dp over the small plateau, their box's 2dp under its foot; diff item 26)
         assertTrue("chips 8dp above the compact plateau", near(o.chips.b, o.plateau.t - 8f))
         // (b42, user "가사 aa버튼 있는 열까지?": the lines show down to the buttons' own foot, the buttons floating over
         // them; they had ended above the buttons' row)
-        assertTrue("lyrics reach the chips' foot ${o.lyrics} ${o.chips}", near(o.lyrics.b, o.chips.b))
+        // (docs/LYRICS_CONTROLS_PLAN.md C4: the page is laid out down to the foot now and drawn down to lyricsFoot, so
+        // with the controls shown the lines still end at the buttons' foot)
+        assertTrue("lyrics reach the chips' foot ${o.lyricsFoot} ${o.chips}", o.lyricsFoot != null && near(o.lyricsFoot!!, o.chips.b))
+    }
+
+    /**
+     * docs/LYRICS_CONTROLS_PLAN.md §4 (user 12-07 "영상처럼 띄웠다가 가사만"): on one column, the controls gone, the small
+     * plateau and the buttons are invisible and the lines are drawn to the foot, but laid out in the same box under the
+     * same sung line; shut lyrics, the queue raised from them and two columns ignore the value.
+     */
+    @Test fun lyricsControlsLeaveOnOneColumnOnly() {
+        for ((name, win) in devices) {
+            val kind = WindowKind.of(win)
+            for (e in if (kind.split) floatArrayOf(0f, 1f) else floatArrayOf(0f)) {
+                val shown = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f))
+                val gone = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f, controls = 0f))
+                val oneColumn = shown.let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) }
+                val tag = "$name e=$e"
+                assertEquals("$tag lyrics box", shown.lyrics, gone.lyrics)
+                assertEquals("$tag sung line", shown.lyricsAnchor, gone.lyricsAnchor, 1e-4f)
+                assertEquals("$tag lyrics view", shown.lyricsView, gone.lyricsView)
+                assertEquals("$tag plateau shown", 1f, shown.plateauAlpha, 0f)
+                if (oneColumn) {
+                    val bottom = shown.pane.b - win.insets.bottom - Layout.FLOAT
+                    assertEquals("$tag plateau gone", 0f, gone.plateauAlpha, 0f)
+                    assertEquals("$tag chips gone", 0f, gone.chipsAlpha, 0f)
+                    assertEquals("$tag lines to the foot", bottom, gone.lyricsFoot!!, 0.01f)
+                    assertEquals("$tag laid out to the foot", bottom, gone.lyrics.b, 0.01f)
+                    assertTrue("$tag shown: lines end over the small plateau ${shown.lyricsFoot} ${shown.plateau}", shown.lyricsFoot!! <= shown.plateau.t - 7.99f)
+                    assertEquals("$tag the plateau drops 12dp as it goes", shown.plateau.t + Layout.CONTROLS_DROP, gone.plateau.t, 0.01f)
+                } else {
+                    // (the split's full window is lerped from the pane beside the pages: the plateau's box to rounding)
+                    assertTrue("$tag two columns: plateau in place ${shown.plateau} ${gone.plateau}",
+                        near(shown.plateau.t, gone.plateau.t, 1e-3f) && near(shown.plateau.b, gone.plateau.b, 1e-3f))
+                    assertEquals("$tag two columns: nothing hides", shown, gone.copy(plateau = shown.plateau))
+                }
+                // the queue raised from the lyrics always has its block
+                val q1 = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f, sheet = 1f))
+                val q0 = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f, sheet = 1f, controls = 0f))
+                assertEquals("$tag queue: block there", q1, q0)
+                // shut lyrics: the value changes nothing
+                for (s in floatArrayOf(0f, 1f)) assertEquals("$tag shut lyrics sheet=$s",
+                    Layout.compute(win, Progress(open = 1f, expand = e, sheet = s)), Layout.compute(win, Progress(open = 1f, expand = e, sheet = s, controls = 0f)))
+            }
+        }
     }
 
     @Test fun sheetRaisesTheBlockToTheTop() {
@@ -425,12 +470,12 @@ class LayoutTest {
         for (win in listOf(WindowSpec(707f, 823f, Insets(30f, 20f), 823f, 707f), WindowSpec(704f, 933f, Insets(30f, 20f), 933f, 704f))) {
             val k0 = Layout.compute(win, Progress(open = 1f, expand = 1f))
             if (k0.form.kind != Classic.Form.V4) continue
-            val t0 = PlateauRows.of(k0.plateau.w, 0f, 0f, k0.form)
+            val t0 = PlateauRows.of(k0.plateau.w, 0f, k0.form)
             for (i in 0..10) for (p in listOf(Progress(open = 1f, expand = 1f, lyrics = i / 10f), Progress(open = 1f, expand = 1f, sheet = i / 10f))) {
                 val l = Layout.compute(win, p)
                 assertEquals("$win $p one form", k0.form, l.formTo)
                 assertEquals("$win $p", k0.form, l.form)
-                val rows = PlateauRows.of(l.plateau.w, 0f, 0f, l.form)
+                val rows = PlateauRows.of(l.plateau.w, 0f, l.form)
                 assertEquals("$win $p title size", t0[PlateauRows.Part.TITLE].sp, rows[PlateauRows.Part.TITLE].sp, 0.01f)
                 assertEquals("$win $p ⏯", t0[PlateauRows.Part.PLAY].box.h, rows[PlateauRows.Part.PLAY].box.h, 0.01f)
                 assertEquals("$win $p card height", k0.plateau.h, l.plateau.h, 0.6f)
