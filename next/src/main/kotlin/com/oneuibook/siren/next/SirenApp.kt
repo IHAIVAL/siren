@@ -234,7 +234,7 @@ class SirenApp : Application() {
         // (Canvas: asked through the web player's page, which is off in the tests and the emulator checks' build)
         val cm = getSystemService(android.net.ConnectivityManager::class.java)
         canvas = com.oneuibook.siren.next.art.CanvasStore(java.io.File(cacheDir, com.oneuibook.siren.next.art.CanvasStore.DIR), Executors.newSingleThreadExecutor(),
-            ask = { uri -> if (ci) null else com.oneuibook.siren.next.spotify.SpotifyOpen.canvas(uri)?.let { com.oneuibook.siren.next.art.CanvasStore.Answer(it.url) } },
+            ask = { uri -> if (ci) null else com.oneuibook.siren.next.spotify.SpotifyOpen.canvas(uri)?.let { com.oneuibook.siren.next.art.CanvasStore.Answer(it.url, it.url == null && it.raw.isNotEmpty() && !it.type.startsWith("IMAGE", true)) } },
             mode = { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) },
             metered = { cm == null || cm.isActiveNetworkMetered },
             likedDir = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.LIKED_DIR),
@@ -254,6 +254,13 @@ class SirenApp : Application() {
         // (PORT_PLAN P6: Spotify's web player reads the catalog first, and again while the developer API asks to wait)
         com.oneuibook.siren.next.spotify.SpotifyOpen.init(this, prefs, ci)
         browse.spotify.web = com.oneuibook.siren.next.spotify.SpotifyOpen
+        // (0.0.14 b63: its web player answers kept some of my lists empty for hours; asked again once, from the developer API)
+        if (prefs.getInt("browse_reset", 0) < 15) {
+            browse.spotify.forget("/me/", "/playlists/")
+            // (and every song b63 wrote down as having no Canvas, which a wrong answer or host had made it say)
+            runCatching { canvas.forgetNone() }
+            prefs.edit().putInt("browse_reset", 15).apply()
+        }
         wireShared(prefs, ci)
         // the source's own Korean lines are looked for in a Korean app only (old rule), and only when Settings > Lyrics
         // wants them; providers in the user's order, switched-off ones skipped

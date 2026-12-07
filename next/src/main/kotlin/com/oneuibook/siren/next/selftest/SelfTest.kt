@@ -486,11 +486,41 @@ object SelfTest {
                 me.done("FAIL", e.javaClass.simpleName + ": " + e.message, null, SystemClock.elapsedRealtime() - t0)
             }
         }
-        webPlayer()
+        webPlayer(app)
+        canvas(app)
     }
 
     /** 0.20.0's web-player checks (PORT_PLAN P6): one album through it, and signed in, the library's first rows. */
-    private fun webPlayer() {
+    /**
+     * Canvas (0.0.14 b63 "캔버스는 전혀 안뜸", the plan's `canvas:` line): the setting, the last question's result (status,
+     * answer shape, the clip's host), why the last clip was not taken, and the record's counts; then one song with a known
+     * Canvas asked now.
+     */
+    private fun canvas(app: SirenApp) {
+        val it = add("spotify", "canvas")
+        val store = runCatching { app.canvas }.getOrNull()
+        val sb = StringBuilder()
+        val mode = prefs(app).getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null) ?: com.oneuibook.siren.next.art.CanvasStore.DEFAULT.key
+        sb.append("setting: ").append(mode).append(", page usable: ").append(SpotifyOpen.canvasUsable()).append(", web signed in: ")
+            .append(runCatching { SpotifyOpen.signedIn() }.getOrDefault(false)).append('\n')
+        store?.counts()?.let { (has, none) -> sb.append("record: ").append(has).append(" with a clip, ").append(none).append(" none\n") }
+        sb.append("last question: ").append(SpotifyOpen.canvasNote ?: "none yet").append('\n')
+        sb.append("last skipped: ").append(store?.lastSkip ?: "none").append('\n')
+        if (!SpotifyOpen.canvasUsable()) { it.done("SKIP", "web player page off", sb.toString()); return }
+        val t0 = SystemClock.elapsedRealtime()
+        // (a widely played song that has had a Canvas: Billie Eilish, BIRDS OF A FEATHER; none for it is a WARN, not a fault)
+        val a = runCatching { SpotifyOpen.canvas("spotify:track:6dOtVTDdiauQNBQEDOtlAB") }.getOrNull()
+        sb.append("probe: ").append(SpotifyOpen.canvasNote ?: "?")
+        val ms = SystemClock.elapsedRealtime() - t0
+        when {
+            a?.url != null && com.oneuibook.siren.next.art.CanvasStore.allowed(a.url) -> it.done("PASS", "clip from " + (android.net.Uri.parse(a.url).host ?: "?"), sb.toString(), ms)
+            a?.url != null -> it.done("FAIL", "clip host not taken: " + android.net.Uri.parse(a.url).host, sb.toString(), ms)
+            a != null -> it.done("WARN", "answered, no clip", sb.toString(), ms)
+            else -> it.done("FAIL", "no answer", sb.toString(), ms)
+        }
+    }
+
+    private fun webPlayer(app: SirenApp?) {
         val web = add("spotify", "web player fallback (an album)")
         if (!SpotifyOpen.enabled()) web.done("SKIP", "switched off in settings")
         else {
@@ -515,7 +545,12 @@ object SelfTest {
             SpotifyOpen.lastFailure = null
             val o = try { SpotifyOpen.get(path) } catch (e: Exception) { null }
             val src = o?.optJSONObject("artists") ?: o
-            if (src?.optJSONArray("items") != null) parts.add(name + " " + src.optInt("total"))
+            val items = src?.optJSONArray("items")
+            // (0.0.14 b63: lists the web player answered empty; the items read against the total, and the answer's shape
+            // when it has none, so the reader can be fixed from this report)
+            if (items != null && (items.length() > 0 || src.optInt("total") == 0)) parts.add(name + " " + items.length() + "/" + src.optInt("total"))
+            else if (items != null) { bad++; parts.add("$name empty (total " + src.optInt("total") + ")"); detail.append(name).append(" empty: ")
+                .append(com.oneuibook.siren.next.spotify.SpotifyOpenMap.skeleton(o, 5).take(600)).append('\n') }
             else { bad++; parts.add("$name failed"); detail.append(name).append(": ").append(SpotifyOpen.lastFailure).append('\n') }
         }
         val pl = try { SpotifyOpen.get("/playlists/37i9dQZF1DXcBWIGoYBM5M") } catch (e: Exception) { null }
@@ -523,6 +558,7 @@ object SelfTest {
         else { bad++; parts.add("public playlist failed"); detail.append("playlist: ").append(SpotifyOpen.lastFailure).append('\n') }
         // (API_MIN_PLAN B3: which queries the page taught the app, so a report shows what is still missing)
         detail.append("queries: ").append(SpotifyOpen.knownQueries())
+        app?.browse?.spotify?.let { s -> detail.append("\nempty web answers not used: ").append(s.webEmpty.get()).append(s.lastWebEmpty?.let { " (last $it)" } ?: "") }
         lib.done(if (bad == 0) "PASS" else "FAIL", parts.joinToString(", "), detail.toString(), SystemClock.elapsedRealtime() - t0)
     }
 
