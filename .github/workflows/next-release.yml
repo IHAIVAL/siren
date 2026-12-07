@@ -10,10 +10,9 @@ name: next-release
 # A push to the release branch or a manual run is a dry run: everything but the publishing (signed with the release key
 # when the secrets are there, else a throwaway key; the log says which).
 on:
-  # (cloud sessions can't push tags: the user can also publish a release with a next-v tag on GitHub's web page, and
-  # this run then builds, checks and adds the APK and notes to that release)
-  release:
-    types: [published]
+  # (cloud sessions can't push tags: the user publishes a release with a next-v tag on GitHub's web page; making the tag
+  # there fires this push event, and the run adds the APK and notes to that release. No `release:` trigger: it ran the
+  # whole build a second time, 12-07.)
   push:
     tags: ['next-v*']
     branches: [claude/project-thread-t2xq4m]
@@ -31,7 +30,6 @@ env:
   LABEL: Siren
 jobs:
   build:
-    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'next-v')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs:
