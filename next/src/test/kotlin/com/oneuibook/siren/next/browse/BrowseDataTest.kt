@@ -214,32 +214,58 @@ class BrowseDataTest {
         assertFalse(f.model.liked.isLiked("t9"))
     }
 
-    @Test fun likedTicksAreAskedOncePerSong() {
-        val f = Fixtures("like3")
-        f.library()
-        val ids = listOf("t1", "t2", "t3", "t4", "t5", "t6")
-        f.model.liked.check(ids)
-        f.model.liked.check(ids)
-        assertEquals(setOf("t1", "t3", "t6"), f.model.liked.ids.value)
-        assertEquals(1, f.sent.count { it.contains("/contains") })
+    /** The liked list's page [offset] of [all] (Spotify's shape, with its total and next). */
+    private fun likedPage(all: List<String>, offset: Int): String {
+        val items = org.json.JSONArray()
+        all.drop(offset).take(50).forEach { items.put(JSONObject().put("track", Fixtures.track(it, "Song $it", "A"))) }
+        val next = if (offset + 50 < all.size) "https://api.spotify.com/v1/me/tracks?offset=${offset + 50}&limit=50" else null
+        return JSONObject().put("items", items).put("total", all.size).put("next", next ?: JSONObject.NULL).toString()
     }
 
-    /** API diet A3: answers are kept on the phone for a day; learned likes are never asked; an app like counts at once. */
-    @Test fun likedTicksAreKeptADayAcrossRestarts() {
-        val f = Fixtures("like4")
+    /**
+     * API_MIN_PLAN C1 (was A3, "asked once per song"): the ✓ comes from the liked list itself; no song is asked about
+     * (`/contains`), however many lists and songs are shown.
+     */
+    @Test fun likedTicksComeFromTheLikedListNotAskedPerSong() {
+        val f = Fixtures("like3")
         f.library()
+        f.ok(LikedSongs.FIRST, likedPage(listOf("t1", "t3", "t6"), 0))
         val ids = listOf("t1", "t2", "t3", "t4", "t5", "t6")
-        LikedSongs(f.spotify, f.now, f.prefs) { f.clock }.check(ids)
+        f.model.liked.check(ids)
+        f.model.liked.check(listOf("t7", "t8"))
+        f.model.liked.check(ids)
+        assertEquals(setOf("t1", "t3", "t6"), f.model.liked.ids.value)
+        assertEquals(0, f.sent.count { it.contains("/contains") })
+        assertEquals(1, f.sent.count { it.startsWith("GET /me/tracks") })
+    }
+
+    /**
+     * C1: the whole list is read at most once a day, kept across restarts; a day later only its first page when the count
+     * and the newest song are the same; all of it again when they changed (a song unliked elsewhere goes).
+     */
+    @Test fun theLikedListIsReadOnceADayAndWholeOnlyWhenItChanged() {
+        val f = Fixtures("like4")
+        val all = (1..120).map { "s$it" }
+        for (o in listOf(0, 50, 100)) f.ok(if (o == 0) LikedSongs.FIRST else "/me/tracks?limit=50&offset=$o", likedPage(all, o))
+        LikedSongs(f.spotify, f.now, f.prefs) { f.clock }.check(listOf("s1"))
+        assertEquals("three pages", 3, f.sent.count { it.startsWith("GET /me/tracks") })
         val again = LikedSongs(f.spotify, f.now, f.prefs) { f.clock + 3_600_000L }
-        assertEquals(setOf("t1", "t3", "t6"), again.ids.value)
-        again.check(ids)
-        assertEquals("a restart within the day: not asked", 1, f.sent.count { it.contains("/contains") })
-        again.learn(listOf("t9"))
-        again.check(listOf("t9"))
-        assertEquals("learned from the liked list: not asked", 1, f.sent.count { it.contains("/contains") })
-        val later = LikedSongs(f.spotify, f.now, f.prefs) { f.clock + LikedSongs.KEEP_MS + 1 }
-        later.check(ids)
-        assertEquals("a day later: asked again", 2, f.sent.count { it.contains("/contains") })
+        assertEquals("kept across a restart", all.toSet(), again.ids.value)
+        again.check(listOf("s200"))
+        assertEquals("within the day: nothing asked", 3, f.sent.count { it.startsWith("GET /me/tracks") })
+        f.clock += LikedSongs.LIST_MS + 1
+        val nextDay = LikedSongs(f.spotify, f.now, f.prefs) { f.clock }
+        nextDay.check(listOf("s1"))
+        assertEquals("the same count and newest song: the first page only", 4, f.sent.count { it.startsWith("GET /me/tracks") })
+        f.clock += LikedSongs.LIST_MS + 1
+        val fewer = all - "s70"
+        for (o in listOf(0, 50, 100)) f.ok(if (o == 0) LikedSongs.FIRST else "/me/tracks?limit=50&offset=$o", likedPage(fewer, o))
+        val changed = LikedSongs(f.spotify, f.now, f.prefs) { f.clock }
+        changed.check(listOf("s1"))
+        assertEquals(7, f.sent.count { it.startsWith("GET /me/tracks") })
+        assertFalse("unliked elsewhere: gone", changed.isLiked("s70"))
+        assertTrue(changed.isLiked("s120"))
+        assertEquals(0, f.sent.count { it.contains("/contains") })
     }
 
     @Test fun recentPlacesLeadWithSeenThenHistoryEachOnce() {
