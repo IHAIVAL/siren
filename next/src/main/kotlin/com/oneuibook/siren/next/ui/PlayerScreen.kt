@@ -351,12 +351,9 @@ fun PlayerScreen(
         androidx.compose.runtime.LaunchedEffect(clipAwayNow) {
             clipAwayK.animateTo(if (clipAwayNow) 1f else 0f, androidx.compose.animation.core.tween(ClipShow.SWITCH_MS, easing = PlayerMotion.EASE))
         }
-        // (b65 G5/G1, user: on one column a tap on the clip makes the plateau small and the next one whole again; the
-        // cover and the clip are chosen in ⋮ only. Small stays across songs while there is a clip to show, whole again
-        // once there is none)
+        // (b67, user "빼지 뭐": a tap on the clip does nothing; the small plateau of b65 G5 is gone. The cover and the clip
+        // are chosen in ⋮ only)
         val clipTap by androidx.compose.runtime.rememberUpdatedState(clipShow.clip != null && shownId != null && !clipCovered)
-        val clipThere = shownClip != null && !clipCovered && kind != WindowKind.PHONE_SIDE
-        androidx.compose.runtime.LaunchedEffect(clipThere) { if (!clipThere) motion.smallOff() }
         val stageBackdrop = dev.chrisbanes.haze.rememberHazeState()
         // (the window's width now: a turn keeps the kind on the unfolded 폴드 울트라, so the gesture's own copy would be stale)
         val winW by androidx.compose.runtime.rememberUpdatedState(win.w)
@@ -451,14 +448,14 @@ fun PlayerScreen(
                     when {
                         // (turned over: a tap on what is left of the front turns it back; the back's own rows take theirs)
                         moves.flipTo > 0f && inRegion(o) -> moves.toggleFlip()
-                        clipTap && pageable() && inRegion(o) -> motion.toggleSmall()
+                        clipTap && pageable() && inRegion(o) -> {}
                         else -> sideCoverTap(o)
                     }
                 },
             )
         }
         // (the emulator script's reset between its sections: everything shut, the player shut or open)
-        Ci.reset = { o -> motion.dropSecond(); motion.smallOff(); motion.info = false; motion.run(motion.sheet, 0f); motion.runLyrics(0f); motion.run(motion.expand, 0f); motion.run(motion.open, if (o) 1f else 0f) }
+        Ci.reset = { o -> motion.dropSecond(); motion.info = false; motion.run(motion.sheet, 0f); motion.runLyrics(0f); motion.run(motion.expand, 0f); motion.run(motion.open, if (o) 1f else 0f) }
         Ci.state = { "kind=${kind.name} open=${motion.open.value} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} pane2=${motion.second?.name ?: "-"} win=${win.w}x${win.h}dp density=${win.density} nav=${win.insets.bottom} gest=${win.insets.gesture} top=${win.insets.top}" }
         // (opening and closing: the pane is the part that shows, grown out of the music bar; its content is laid out
         // once, for the pane at rest, and only drawn smaller: nothing in it is measured again on the way, b32 item 2)
@@ -746,7 +743,7 @@ fun PlayerScreen(
                 dark, lay.formTo, lay.formK, lay.plateauFold, foldWash = if (lay.plateauFold > 0f) foldWash else null,
                 // (0.0.7 feedback 16, "커버 가로에서 하단바 눌렀는데 가사 전체 종료가 아니라 탐색으로 가짐": the folded card
                 // under the cover is the lyrics' way back to the player)
-                onFoldTap = { if (motion.lyrics.targetValue > 0.5f) motion.toggleLyrics() }, small = lay.plateauSmall) {
+                onFoldTap = { if (motion.lyrics.targetValue > 0.5f) motion.toggleLyrics() }) {
                 StageGround(shown.art, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
                     phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - clipK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t))
                 // (a clip showing: the card's ground is its glow where the mirror was; the clip's foot behind the card

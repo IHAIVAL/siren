@@ -45,38 +45,6 @@ class B65LayoutTest {
     }
 
     /**
-     * G5/G1 (user: one tap on the clip makes the plateau small, the next whole again): the card keeps its foot and takes
-     * the raised block's form; the preview comes down with the card's face; the lyrics page takes it from there.
-     */
-    @Test fun smallPlateauKeepsItsFootAndThePreviewFollows() {
-        for (win in oneColumn) {
-            val whole = Layout.compute(win, Progress(open = 1f))
-            val small = Layout.compute(win, Progress(open = 1f, small = 1f))
-            assertEquals("foot kept on $win", whole.plateau.b, small.plateau.b, 0.01f)
-            assertEquals("the raised block's height on $win", PlateauRows.MINI_H, small.plateau.h, 0.01f)
-            assertEquals(1f, small.plateauSmall, 0f)
-            val face = small.plateau.t + PlateauRows.MINI_FACE
-            assertEquals("preview the same gap over the card's face on $win",
-                whole.plateau.t - whole.preview.b, face - small.preview.b, 0.01f)
-            // (no lyric line on the small card; the sheet brings it)
-            val rows = PlateauRows.of(small.plateau.w, 0f, 0f, small.form, small = 1f)
-            assertEquals(0f, rows[PlateauRows.Part.LYRIC].alpha, 0f)
-            assertEquals(1f, PlateauRows.of(small.plateau.w, 0f, 1f, small.form, small = 1f)[PlateauRows.Part.LYRIC].alpha, 0f)
-            // (the lyrics page from the small card: the compact plateau, as from the whole one)
-            val ly = Layout.compute(win, Progress(open = 1f, lyrics = 1f, small = 1f))
-            val ly0 = Layout.compute(win, Progress(open = 1f, lyrics = 1f))
-            assertEquals("lyrics page the same from small on $win", ly0.plateau, ly.plateau)
-            // (every step of the way: no jump)
-            var p = whole.plateau
-            for (i in 1..50) {
-                val q = Layout.compute(win, Progress(open = 1f, small = i / 50f)).plateau
-                assertTrue("small step $i on $win", abs(q.t - p.t) < 6f && abs(q.b - p.b) < 0.01f)
-                p = q
-            }
-        }
-    }
-
-    /**
      * G6 with the user's "플래토를 좀 내려서 가리자": a 9:16 clip and the wolf's 0.46 one, as wide as the stage from its
      * top, never end in the open stage above the plateau: behind its card, under it (the gap to the strip, where the
      * soft band takes the seam, 0.0.16 C3) or past the stage.

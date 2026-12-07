@@ -122,8 +122,6 @@ fun Plateau(
     foldWash: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** A tap on the folded card (0.0.7 feedback 16: it closes the lyrics, back to the player). */
     onFoldTap: (() -> Unit)? = null,
-    /** Made small over a Canvas clip (b65 G5, Layout.plateauSmall). */
-    small: Float = 0f,
     /** Drawn inside the card under its glow (old drawPlateauLyricsBg: the player's background and mirror at its place). */
     ground: @Composable () -> Unit = {},
 ) {
@@ -132,7 +130,7 @@ fun Plateau(
     // music bar on a phone on its side, white on its dark face in either theme (old FoldBar)
     val fk = fold.coerceIn(0f, 1f)
     val fg = androidx.compose.ui.graphics.lerp(if (dark) Color.White else Color(INK), Color.White, fk)
-    val rows = PlateauRows.of(box.w, compact, sheet, form, formTo, formK, fold, small)
+    val rows = PlateauRows.of(box.w, compact, sheet, form, formTo, formK, fold)
     val playing = s.playback.playing
     // (0.0.15 frame report A, "plateau.face" redrawn and the plateau composed again every frame: the clock is read only
     // where it is drawn, the bar every frame in a layer of its own, the face's glow at about 30 frames a second in its

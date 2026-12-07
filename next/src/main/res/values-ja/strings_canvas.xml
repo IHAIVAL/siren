@@ -6,7 +6,7 @@
     <string name="canvas_wifi">Wi-Fi のときだけ取得</string>
     <string name="canvas_always">常に</string>
     <string name="canvas_saved">保存した動画</string>
-    <string name="canvas_note">Spotify の曲だけに表示されます。動画は音なしでジャケットの位置に流れ、動画をタップすると操作部が小さくなり、もう一度タップすると戻ります。ジャケットと動画は ⋮ メニューで切り替えます。一度取得した動画は保存され、再取得しません。</string>
+    <string name="canvas_note">Spotify の曲だけに表示されます。動画は音なしでジャケットの位置に流れます。ジャケットと動画は ⋮ メニューで切り替えます。一度取得した動画は保存され、再取得しません。</string>
     <string name="canvas_show_cover">ジャケットを表示</string>
     <string name="canvas_show_clip">動画を表示</string>
     <string name="canvas_liked_clear">お気に入り曲の Canvas 動画を削除</string>

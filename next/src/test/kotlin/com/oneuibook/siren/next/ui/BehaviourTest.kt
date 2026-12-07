@@ -1998,8 +1998,8 @@ abstract class BehaviourRig {
 
     /**
      * One column: a song with a clip shows it (its glow, green here) in the cover's place, the cover not; Canvas off is
-     * the player as it was, pixel for pixel; a tap on the clip makes the plateau small and the next one whole again, the
-     * clip staying (b65 G5/G1); the lyrics page and the queue sheet show the cover's own transition; ⋮ has "커버 보기",
+     * the player as it was, pixel for pixel; a tap on the clip changes nothing (b67: the
+     * small plateau of b65 G5 is gone); the lyrics page and the queue sheet show the cover's own transition; ⋮ has "커버 보기",
      * the only way to the cover; the clip pauses with the song and is let go when the player closes; its frames are
      * read from the file once (frame report B). Two columns: a tap on the cover still opens the lyrics; the phone on its
      * side has no clip (b65 user "폰 가로만!!").
@@ -2048,21 +2048,14 @@ abstract class BehaviourRig {
         b = shot()
         check("CV1b", "플래토 아래·옆도 영상 색(앰비언트), 거울 아님", green(b, under.l + 4f, under.b + 6f) || green(b, 6f, l.pane.b - 8f),
             "plateau=$under")
+        // (b67, user "빼지 뭐": the small plateau is gone; a tap on the clip changes nothing, the clip staying)
         tap(c.cx, c.t + c.h * 0.3f)
         settle(700)
         b = shot()
-        val small = lay()
-        check("CV2", "영상 탭 → 플래토 작게, 영상은 그대로 (b65 G5)",
-            motion.small.targetValue >= 1f && small.plateau.t > l.plateau.t + 60f && near(small.plateau.b, l.plateau.b, 1f) &&
+        check("CV2", "영상 탭 → 아무 변화 없음: 플래토 그대로, 영상 그대로, 가사 안 열림 (b67 축소 삭제)",
+            near(lay().plateau.t, l.plateau.t, 0.5f) && near(lay().plateau.b, l.plateau.b, 0.5f) && motion.lyrics.targetValue <= 0f &&
                 green(b, c.cx, c.cy) && track.id !in app.canvas.covers.value,
-            "small=${motion.small.targetValue} plateau ${l.plateau} → ${small.plateau}")
-        check("CV2b", "작은 플래토: 미리보기 가사도 같이 내려감, 카드 위에 그대로",
-            small.preview.b <= small.plateau.t + com.oneuibook.siren.next.layout.PlateauRows.MINI_FACE + 0.5f && small.preview.t > l.preview.t + 60f,
-            "preview ${l.preview} → ${small.preview}")
-        tap(c.cx, c.t + c.h * 0.3f)
-        settle(700)
-        check("CV3", "다시 탭 → 플래토 원래대로", motion.small.targetValue <= 0f && near(lay().plateau.t, l.plateau.t, 0.5f) &&
-            green(shot(), c.cx, c.cy) && track.id !in app.canvas.covers.value, "plateau=${lay().plateau}")
+            "plateau ${l.plateau} → ${lay().plateau} lyrics=${motion.lyrics.targetValue}")
         check("CV3b", "영상 프레임은 파일에서 한 번만 읽음 (화면에서 읽지 않음, 끊김 B)", clips.framesAsked == readOn, "asked=${clips.framesAsked} at on=$readOn")
         // (P2: paused with the song)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }

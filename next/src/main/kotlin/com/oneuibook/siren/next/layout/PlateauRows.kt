@@ -66,21 +66,14 @@ object PlateauRows {
      * The rows of a plateau [w] wide: the full card [form] (moving to [to] by [k] while the player expands from a split),
      * then [compact] and [sheet] as above.
      */
-    fun of(w: Float, compact: Float, sheet: Float, form: Form = Form(), to: Form = form, k: Float = 0f, fold: Float = 0f, small: Float = 0f): Rows {
+    fun of(w: Float, compact: Float, sheet: Float, form: Form = Form(), to: Form = form, k: Float = 0f, fold: Float = 0f): Rows {
         val c = compact.coerceIn(0f, 1f)
         val s = sheet.coerceIn(0f, 1f)
-        val sm = small.coerceIn(0f, 1f)
         val f = if (to == form || k <= 0f) classic(w, form) else if (k >= 1f) classic(w, to) else mix(classic(w, form), classic(w, to), k)
         val cf = if (c <= 0f) f else if (to == form || k <= 0f) compactForm(w, form) else if (k >= 1f) compactForm(w, to) else mix(compactForm(w, form), compactForm(w, to), k)
         val a = mix(mix(f, cf, c), folded(w), fold.coerceIn(0f, 1f))
-        // (b65 G5/G1: made small over a Canvas clip, the raised block's own form at the foot without its lyric line,
-        // which only the sheet brings)
-        val m = mini(w, form)
-        val b = if (sm <= 0f) a else mix(a, withoutLyric(m), sm)
-        return mix(b, m, s)
+        return mix(a, mini(w, form), s)
     }
-
-    private fun withoutLyric(r: Rows): Rows = r.copy(items = r.items + (Part.LYRIC to r[Part.LYRIC].copy(alpha = 0f)))
 
 
     /**
