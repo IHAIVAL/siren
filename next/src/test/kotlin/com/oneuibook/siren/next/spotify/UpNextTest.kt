@@ -100,6 +100,58 @@ class UpNextTest {
         assertEquals(2, asked)
     }
 
+    /**
+     * 0.0.14 b63 "렉 시발 미러 시발" (recording: ⏭ brought the next ROW's cover, Caramel Pain, held it up to 3 s, then the
+     * song that really played, HELP!!, came without its mirror): the list worked out from the playlist's order had pushed
+     * the in-app player's own next songs out. They stay at the head; when they disagree with the order Spotify is asked.
+     */
+    @Test fun thePlayersNextSongsStayFirstOverThePlaylistsOrder() {
+        var asked = 0
+        answer = { asked++; q(4, 2, 3) }
+        val place = (1..4).map { t(it) }
+        val u = UpNext(store, { answer() }, { _, id, _ -> place.dropWhile { it.id.local != id }.drop(1) }, { "P" to 4 },
+            { it() }, { _, f -> f() }, { 0L })
+        store.update { it.copy(track = t(1), context = PlayContext(ContextKind.PLAYLIST, "P", null, "spotify:playlist:p")) }
+        u.fromPlayer(t(1).id, listOf(t(4), t(2)))
+        u.follow(store.value)
+        assertEquals("the player's own next songs first, after the settle too", listOf("Song 4", "Song 2"), store.value.upNext.take(2).map { it.title })
+        assertEquals("the order disagreed: Spotify asked once", 1, asked)
+        assertEquals(listOf("Song 4", "Song 2", "Song 3"), store.value.upNext.map { it.title })
+        // where they agree with the order, nothing is asked
+        store.update { it.copy(track = t(2), upNext = emptyList()) }
+        u.fromPlayer(t(2).id, listOf(t(3), t(4)))
+        u.follow(store.value)
+        assertEquals(listOf("Song 3", "Song 4"), store.value.upNext.map { it.title })
+        assertEquals(1, asked)
+    }
+
+    /**
+     * 0.0.14 b63, user "다음곡은 랜덤재생이 제일 문제지": shuffled, the next song is never guessed from the place's order;
+     * the in-app player's own next songs lead, song after song, and only turning shuffle on asks Spotify.
+     */
+    @Test fun shuffledTheNextSongIsThePlayersNeverThePlacesOrder() {
+        var asked = 0
+        answer = { asked++; q(5, 3, 6, 2, 4) }
+        val place = (1..6).map { t(it) }
+        val u = UpNext(store, { answer() }, { _, id, _ -> place.dropWhile { it.id.local != id }.drop(1) }, { "P" to 6 },
+            { it() }, { _, f -> f() }, { 0L })
+        store.update { it.copy(track = t(1), shuffle = true, context = PlayContext(ContextKind.PLAYLIST, "P", null, "spotify:playlist:p")) }
+        u.fromPlayer(t(1).id, listOf(t(5), t(3)))
+        u.follow(store.value)
+        assertEquals("shuffle on: Spotify's order asked once", 1, asked)
+        assertEquals(listOf("Song 5", "Song 3"), store.value.upNext.take(2).map { it.title })
+        // ⏭: song 5 plays, the player names 2 and 6 next; the place's order (6 after 5) is not used, nothing asked
+        store.update { it.copy(track = t(5)) }
+        u.fromPlayer(t(5).id, listOf(t(2), t(6)))
+        u.follow(store.value)
+        assertEquals(listOf("Song 2", "Song 6"), store.value.upNext.take(2).map { it.title })
+        store.update { it.copy(track = t(2)) }
+        u.follow(store.value)
+        u.fromPlayer(t(2).id, listOf(t(4), t(6)))
+        assertEquals("the player's next songs, whichever comes first", listOf("Song 4", "Song 6"), store.value.upNext.take(2).map { it.title })
+        assertEquals(1, asked)
+    }
+
     @Test fun cutWhereItStartsOver() {
         answer = { q(2, 3, 1, 2, 3) }
         store.update { it.copy(track = t(1)) }

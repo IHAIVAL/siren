@@ -45,6 +45,18 @@ class UpNext(
     @Volatile private var listFor: com.oneuibook.siren.next.state.TrackId? = null
     /** The song Spotify last answered an empty queue for (old fetchedQueue). */
     @Volatile private var emptyFor: com.oneuibook.siren.next.state.TrackId? = null
+    /** The in-app player's own next songs ([fromPlayer]) and the song they follow: always the list's head. */
+    @Volatile private var sdkNext: Pair<com.oneuibook.siren.next.state.TrackId, List<Track>>? = null
+
+    /** The in-app player's next songs for [t], or none. */
+    private fun sdkFor(t: Track): List<Track> = sdkNext?.takeIf { it.first == t.id }?.second.orEmpty()
+
+    /** [list] with the in-app player's next songs for [t] at its head (each once). */
+    private fun withSdk(t: Track, list: List<Track>): List<Track> {
+        val head = sdkFor(t)
+        if (head.isEmpty()) return list
+        return (head + list.filter { c -> head.none { it.id == c.id } }).take(MAX)
+    }
 
     /**
      * No song that way (old Player.noNeighbor): only forward, with repeat off, once Spotify answered an empty queue for
@@ -103,7 +115,10 @@ class UpNext(
         if (next.isEmpty()) return
         val st = store.value
         if (st.track?.id != now || next.any { it.id == now }) return
-        if (st.upNext.firstOrNull()?.id == next.first().id) return
+        // (0.0.14 b63 "렉 시발 미러 시발": they are remembered and kept at the head whatever list comes after them, so the
+        // next song's cover, mirror and lyrics are made for the song that really comes)
+        sdkNext = now to next
+        if (st.upNext.take(next.size).map { it.id } == next.map { it.id }) return
         listFor = now
         emptyFor = null
         store.update { s ->
@@ -136,14 +151,16 @@ class UpNext(
             if (!askSpotify) {
                 val here = ctx?.let { runCatching { fallback(it, t.id.local, t.title) }.getOrNull() }
                 if (here.isNullOrEmpty()) { if (my == seq) load(askSpotify = true); return@io }
+                // (0.0.14 b63: the place's order is not what plays when the in-app player names another next song, a
+                // Spotify-side shuffle or a song added by hand; then Spotify's queue is asked once, its next songs first)
+                val sdk = sdkFor(t)
+                if (sdk.isNotEmpty() && sdk.first().id != here.first().id) { if (my == seq) load(askSpotify = true); return@io }
                 val name = if (s.context.name.isEmpty()) runCatching { nameOf(ctx) }.getOrNull() else null
                 store.update { st ->
                     if (st.track?.id != t.id || my != seq) st
                     else {
-                        // (the in-app player's own next songs for this song, when they differ at the head, stay first)
-                        val head = if (listFor == t.id) st.upNext.takeWhile { c -> here.none { it.id == c.id } }.take(2) else emptyList()
                         listFor = t.id
-                        st.copy(upNext = (head + here).take(MAX), context = if (name != null && st.context.uri == ctx) st.context.copy(name = name.first, count = name.second) else st.context)
+                        st.copy(upNext = withSdk(t, here), context = if (name != null && st.context.uri == ctx) st.context.copy(name = name.first, count = name.second) else st.context)
                     }
                 }
                 return@io
@@ -160,7 +177,7 @@ class UpNext(
                 if (st.track?.id != t.id || my != seq) st
                 else {
                     listFor = t.id
-                    st.copy(upNext = list, context = if (name != null && st.context.uri == ctx) st.context.copy(name = name.first, count = name.second) else st.context)
+                    st.copy(upNext = withSdk(t, list), context = if (name != null && st.context.uri == ctx) st.context.copy(name = name.first, count = name.second) else st.context)
                 }
             }
         }
