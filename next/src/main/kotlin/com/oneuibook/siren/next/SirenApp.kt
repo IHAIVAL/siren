@@ -57,6 +57,9 @@ class SirenApp : Application() {
     /** Spotify Canvas, the songs' looping clips (docs/CANVAS_PLAN.md), asked and kept with the art. */
     lateinit var canvas: com.oneuibook.siren.next.art.CanvasStore
         internal set // tests put in one over a made-up Spotify
+    /** How the clips are played (tests: a player that needs no surface and a made-up frame). */
+    var clips: com.oneuibook.siren.next.playback.ClipPlayers = com.oneuibook.siren.next.playback.MediaClips
+        internal set
     /**
      * "가사 여기서 시작" / "지금 시작" / Aa's ±0.25 s: how far each song's lyrics are moved (ms, later = positive), and
      * where another version's lyrics start (old lyr_off_ / lyr_borrow_, kept per song).
