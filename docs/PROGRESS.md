@@ -4564,3 +4564,33 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 | 웹 플레이어 로그인 필수 | `browse/WebGate`: Spotify 연결 뒤 웹 세션이 없으면 앱 전체를 덮는 카드 + 로그인 버튼(처음 설정 5단계 "(필수)", 나중에 로그아웃돼도). 2초마다 IO에서 쿠키 확인. 로그인 창을 두 번 실패로 닫으면 "이번만 나중에"(앱을 잠그지 않게). 웹 플레이어를 설정에서 끄면 안 뜸. 그동안 목록은 개발자 API로 계속 | `WebGateTest` |
 
 [실기기] 빠른 빌드에서 웹 플레이어·Connect·Canvas가 그대로 도는지(R8), 처음 실행/로그아웃 때 웹 로그인 카드, 자가 진단 `speed` 항목 값.
+
+### 0.0.17: b65 기기 피드백 + 끊김 + OCR + 곡 넘김 + 홈 최근 재생 (12-07, Opus 스레드, 브랜치 `claude/project-thread-spg75h`, 7higg8 @ 91737f8e 위)
+
+분석(Fable): `/mnt/project-files/next-009-feedback/0.0.15-b65-feedback.md`(E, G1–G12), `0.0.15-frame-report-and-lyrics.md`(끊김 A·B, 가사 4), `0.0.15-video-ocr.md`(O1–O3), `0.0.15-skip-latency.md`(K1–K3), `0.0.15-home-recent.md`(R1–R4), `0.0.16-canvas-edge-and-push.md`(C1–C4). 사용자 결정: 미리보기는 커버·영상 모두 흰 글자 + 그림자(어두운 글자 경로 삭제), 폰 가로만 Canvas 끔, 영상 탭 = 플래토 작게(다시 탭 = 원래), 커버↔영상은 ⋮에서만, 가로는 위아래만 자름.
+
+| 항목 | 고친 것 | 테스트 |
+|---|---|---|
+| E 분할 가운데 선이 툭 나타남 | 여는 동안에도 선·손잡이가 칸 왼쪽에 붙어 `bandAlpha`로 같이 들어옴, 손잡이는 열린 뒤에만 터치 | `B65LayoutTest.bandAndGripComeInWithThePane` |
+| G9 줄 바뀔 때 반 줄 | Crossfade 대신 `SlotFade`(ModulateAlpha, 오프스크린 없음), 미리보기 페이드도 ModulateAlpha | `LyricsShotTest` 중간 페이드(160 ms) 위쪽 넘친 줄 있음 |
+| G3 영상 위 가사 | 항상 흰 글자 SrcOver + 줄 레이어의 드롭 섀도(`previewShadow`, RenderEffect; 라이브러리가 글자 그림자를 안 그려 흰 커버에서 노래 줄이 안 보였음). `PreviewInk`·`footLight`·클립 밝기 기록(`setLum`, 기록 "l") 삭제 | `LyricsShotTest` 흰·검은 바탕(그림자 모양은 소프트웨어 렌더에 안 나와 기기 확인) |
+| G11 커버+미러 한 몸 | 커버만 있는 Art를 내보내지 않음: 저해상도 미러(셀 1/4)와 함께 바로, 전체 미러는 우선순위 줄(넘겨 받은 곡이 맨 앞, 필요 없어진 곡은 버림) | `MirrorDiskTest`(새 `aSkipsSongJumpsTheQueue…`), `ArtTest` |
+| K1–K3 곡 넘김 지연 | ⏭/⏮ 누르는 순간 요청(슬라이드와 겹침, 도착이 빠르면 슬라이드 끝 프레임에 내려놓음), 미리 만들기 다음 3곡(Canvas는 2곡 그대로), `SkipTrace` 자가 진단 "player/skip trace"(요청·상태·화면 ms, 그림 준비, 예상/실제 다음 곡 id, 플레이어의 다음 곡) | 동작 검사 G9 바꿈(누르는 순간 요청), `PlayerStateTest`·`ArtTest` 3곡 |
+| G4 최근 앱에서 돌아오면 커버 | 앱이 뒤로 가면 클립과 멈춘 재생기를 30초 유지, 표면이 새로 오면 다시 열지 않고 붙임(`attach`), 재생기 오류는 2번까지 다시 열기 + `ClipStats` 자가 진단 줄 | 기기 |
+| G8 커버↔영상 | 영상 등장·선택 모두 400 ms 한 이징(`PlayerMotion.EASE`) | 기기 |
+| G2 넘김·뒤집기 | 뒤집기·길게 누름은 영상을 400 ms로 빼고, 밀기는 무대와 같이 밀려 나감(하드 스위치 삭제) | 기기 |
+| G5/G1 영상 탭 | 한 칸 플레이어에서 영상 탭 = 플래토가 올린 블록 모양(가사 줄 없음)으로 작아짐, 다시 탭 = 원래, 영상 없는 곡이면 원래로. 미리보기 가사가 같이 내려감. 커버↔영상은 ⋮만. `canvas_note` 3개 언어 | `B65LayoutTest.smallPlateau…`, 동작 검사 CV2/CV2b/CV3 |
+| G6/G7 + C1 + 사용자 "가로는 위아래만" | `CanvasFit`: 언제나 무대 폭, 위에서부터(넘치면 아래가 잘림). 앰비언트는 판 전체에 한 번 만들어(두 단에서 가사 칸도 영상 색) 무대 이동을 따라 다시 만듦 | `CanvasFitTest` 바꿈, `B65LayoutTest.clipFoot…`·`clipPlaceMovesOn…` |
+| 폰 가로 Canvas 끔 | `WindowKind.PHONE_SIDE`면 클립 없음 | 동작 검사 CV10 |
+| C3/C4 경계 | 영상 아래 끝 6% 띠에 앰비언트를 smoothstep으로 겹침, `Ambient.NEAR` 0.8 → 1.0 | 기기 |
+| 끊김 B | 화면에서 `TextureView.getBitmap` 읽기 삭제. 클립 파일에서 0.5초마다 작은 프레임을 IO에서 한 번 읽고(`ClipPlayers.frames`), 재생 위치로 고른 프레임의 앰비언트는 Default 스레드에서, 30 fps 페이드, 앰비언트는 자기 레이어. FrameStats `canvas.ambient` | 동작 검사 CV3b(파일에서 한 번만) |
+| 끊김 A | 플래토: 시계는 그릴 때만 읽고 조합은 초 단위만, 빛은 30 fps(`glowNow`), 면·바 각자 레이어. 가사 시계: 멈추면 매 vsync 대신 100 ms마다 | 기존 |
+| 가사 4 줄 빠짐 (裸の勇者, yure.me) | `Pairs.Keep`: yure.me는 찾은 줄 사이 2줄 이하 남김, 블로그는 거기에 가나·한자 줄만, Bugs는 그대로(NONE). 저장본 규칙 번호 `r`(1): 페이지로 얹은 가사는 한 번 다시 찾음 | `FillTest.aLineTheSyncedTextLacksBetweenFoundOnesStays` |
+| O1–O3 OCR | 손으로 읽은 영상은 손 연결 곡의 번역 쪽으로 저장(싱크 선택 유지), 붙일 곳이 없으면 읽기 전에 말함, 결과 문구 구분, 번역이 있어도 손으로 읽기, 읽기 기록 10건(`VideoRecords`) + 자가 진단 "lyric video reading" | `VideoOcrHandTest`, `LyricsLinkTest` 한 줄 바뀜(HAS_TRANS → READING, O2) |
+| G10 Apple Music 실패 | 오류 코드를 끝까지(queue/play, timeout, nokit), 테스트 빌드 토스트에 코드, 자가 진단 "apple/playback: last errors"(kit, 권한, storefront, EME 권한, 상태 수신 횟수). 토큰·쿠키 없음 | `AppleMusicTest` |
+| G12 가수 페이지 | wideArtwork/wideVideoArtwork 있으면 전면 히어로, 없으면 원형 사진(circleArtwork `cc`) + 흐린 배경 + 로고. 600dp 이상: 최신 발매 + 인기곡 3줄 페이지, 앨범/싱글 레일. 옛 기록은 한 번 다시 받음. 테스트 자료는 Apple 실제 Vaundy 값 | `ArtistArtTest`, `ArtistKeepTest`, `ArtistPageWideTest`(따로 JVM) |
+| R1–R4 홈 최근 재생 | `BrowseModel.onState`(SirenApp 구독): 재생 중인 곳을 바로 맨 앞(늦게 온 이름 채움), 30초 넘게 들은 곡 20개를 "최근·많이 들은 곡" 맨 앞, 재생 + 30분이면 홈이 보일 때 기록 다시 물음, 자가 진단 "home recent" | `BrowseDataTest` 연결 테스트 2개 |
+
+바뀐 규칙에 맞춰 고친 테스트: `CanvasFitTest`(F2/F3 → 폭 맞춤), `ArtTest`·`PlayerStateTest`(미리 만들기 3곡), 동작 검사 G9(요청 시점)·CV2/CV3(탭 = 작은 플래토), `ArtistArtTest` 로고 크기(실제 3059×589), `LyricsLinkTest` HAS_TRANS. 지운 테스트(지운 기능): `AmbientTest.previewInkOverAClipIsDecidedOnTheLoopsMean`, `CanvasStoreTest`의 밝기 기록 부분.
+
+[실기기] 영상 탭 작은 플래토, 최근 앱 다녀오기, 흰 커버 위 미리보기 그림자, 영상↔앰비언트 경계, 자가 진단의 skip trace / apple playback / lyric video reading / home recent 줄.
