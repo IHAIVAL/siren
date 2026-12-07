@@ -440,6 +440,16 @@ class AppleTtml(
 
         private fun note(key: String, d: Diag) { if (key.isNotEmpty()) synchronized(diags) { diags[key] = d } }
 
+        /**
+         * The translation languages of the Apple file the song [key] got in this run (2.0.0 b68 M3, "앱뮤 번역은 왜 안
+         * 가져오지?": only a Korean one is shown), or null when no Apple file was read for it.
+         */
+        fun transLangs(key: String): List<String>? = synchronized(diags) { diags[key] }?.takeIf { !it.skipped && it.lines > 0 }?.tr
+
+        /** [tags] as the sheet names them ("영어"), in the app's language. */
+        fun langNames(tags: List<String>, locale: java.util.Locale = java.util.Locale.getDefault()): String =
+            tags.map { java.util.Locale.forLanguageTag(it).getDisplayLanguage(locale).ifEmpty { it } }.distinct().joinToString(", ")
+
         /** What the last lookup of the song [key] did (T6, T9), or null. */
         fun diag(key: String): String? = synchronized(diags) { diags[key] }?.toString()
 

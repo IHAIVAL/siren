@@ -350,4 +350,14 @@ class AppleTtmlTest {
         assertTrue(d, d.contains("\"しわあわせ\" length 300s"))
         assertTrue(d, d.contains("\"Shiwaawase\" file length 225s"))
     }
+
+    // ---------------------------------------------------------------- 2.0.0 b68 item 12 M3
+
+    @Test fun m3TheSheetNamesTheTranslationsApplesFileHas() {
+        val net = Net(mapOf(AppleTtml.ttmlUrl("JPR652100061") to res("ja-word.ttml")))
+        AppleTtml(net).lookup(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:m3", isrc = "JPR652100061"), true)
+        assertEquals(listOf("en-US"), AppleTtml.transLangs("spotify:m3"))
+        assertEquals("영어", AppleTtml.langNames(listOf("en-US"), java.util.Locale.KOREAN))
+        assertNull("no Apple file read: nothing to say", AppleTtml.transLangs("spotify:never"))
+    }
 }

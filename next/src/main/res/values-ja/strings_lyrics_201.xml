@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 2.0.0 b68 M3: the translation languages Apple's lyrics file has (the source sheet) -->
+    <string name="lyrics_info_apple_trans">Apple翻訳：%1$s</string>
+    <string name="lyrics_info_apple_trans_none">Apple翻訳：なし</string>
+</resources>
