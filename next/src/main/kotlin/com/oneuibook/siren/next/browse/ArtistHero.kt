@@ -132,7 +132,11 @@ object ArtistLook {
         if (r == null) return null
         if (apple && r.found && r.bg != 0) {
             val logo = keep.file(r.id, ArtistKeep.LOGO)
-            return Shown(r.bg, r.key, r.text1, r.thumb, keep.file(r.id, ArtistKeep.HERO), logo,
+            // (2.0.0 b68 item 17 R2) Apple's colours come the moment its page is read: until its photo is in, Spotify's
+            // photo (and its preview) under them
+            val hero = keep.file(r.id, ArtistKeep.HERO)
+            val thumb = if (hero != null) r.thumb.ifEmpty { r.spotThumb } else r.spotThumb.ifEmpty { r.thumb }
+            return Shown(r.bg, r.key, r.text1, thumb, hero ?: keep.file(r.id, ArtistKeep.SPOT), logo,
                 if (logo != null) r.logoW else 0, if (logo != null) r.logoH else 0, true, r.motion, r.wide)
         }
         // (12-1: Spotify's photo has no padded band, so it keeps the full-width shape)

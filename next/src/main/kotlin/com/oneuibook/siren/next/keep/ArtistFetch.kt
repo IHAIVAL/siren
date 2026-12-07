@@ -66,25 +66,38 @@ object ArtistFetch {
         return l / 8 > 0.4
     }
 
+    /** One look-up per artist at a time (the page and the playing song's look-ahead, R5, may ask for the same one). */
+    private val locks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
     /**
      * [id]'s record brought up to date: [spotUrl] (Spotify's photo) kept with its colours when new; with [apple] on and
      * the record due (or its kept photo gone), Apple asked with [titles] (the artist's songs and records on Spotify) in
      * [country]'s store, its pictures [px] wide (R4). Returns the record as kept.
+     *
+     * (2.0.0 b68 item 17 R2) Kept, and given to [step], at each stage rather than once at the end: Spotify's photo as it
+     * comes; Apple's colours and head shape the moment its page is read (drawn over Spotify's photo, [ArtistLook.shown]);
+     * then its photo and its logo, each as it comes. Only the photo's arrival marks Apple asked ([ArtistKeep.Rec.appleAt]):
+     * a look-up that stops before it is asked again the next time.
      */
     fun refresh(keep: ArtistKeep, id: String, name: String, titles: Collection<String>, spotUrl: String?, country: String, apple: Boolean,
-                now: Long = System.currentTimeMillis(), px: ArtistArt.Px = ArtistArt.Px()): ArtistKeep.Rec? {
+                now: Long = System.currentTimeMillis(), px: ArtistArt.Px = ArtistArt.Px(),
+                step: (ArtistKeep.Rec) -> Unit = {}): ArtistKeep.Rec? = synchronized(locks.getOrPut(id) { Any() }) {
         var r = keep.get(id) ?: ArtistKeep.Rec(id, name, seen = now)
         if (name.isNotEmpty()) r = r.copy(name = name)
-        var spot: ByteArray? = null
-        var hero: ByteArray? = null
-        var logo: ByteArray? = null
+        // (the page's "opened" time may have moved meanwhile: kept as it is)
+        fun save(hero: ByteArray? = null, logo: ByteArray? = null, spot: ByteArray? = null) {
+            keep.get(id)?.let { k -> if (k.seen > r.seen) r = r.copy(seen = k.seen) }
+            keep.put(r, hero, logo, spot)
+            keep.get(id)?.let(step)
+        }
+        var saved = false
         if (spotUrl != null && (r.spotUrl != spotUrl || keep.file(id, ArtistKeep.SPOT) == null)) {
             val b = runCatching { Images.bytes(spotUrl) }.getOrNull()
             val bm = b?.let { decode(it, 256) }
             if (b != null && bm != null) {
                 val (bg, key) = colours(bm)
                 r = r.copy(spotUrl = spotUrl, spotBg = bg, spotKey = key, spotThumb = thumb(b))
-                spot = b
+                save(spot = b); saved = true
             }
         }
         val lost = r.found && keep.file(id, ArtistKeep.HERO) == null
@@ -95,25 +108,28 @@ object ArtistFetch {
             if (f != null) {
                 val hp = f.hero
                 val lp = f.logo
-                // (2.0.0 b68 item 17 R3) the photo and the logo come side by side
+                // (R3) the photo and the logo come side by side
+                val hf = hp?.let { ArtistArt.async { ArtistArt.picture(it.url) } }
                 val lf = lp?.let { ArtistArt.async { ArtistArt.picture(it.url) } }
-                val h = hp?.let { ArtistArt.picture(it.url) }
-                val lb = with(ArtistArt) { lf?.answer() }
+                // (R2) the page's colours and shape at once; the photo kept so far stays until the new one is in
+                r = r.copy(found = true, appleId = f.appleId, page = f.page, bg = f.bg, key = f.key, text1 = f.text1, motion = f.motion,
+                    shape = if (f.wide) ArtistKeep.SHAPE_WIDE else ArtistKeep.SHAPE_ROUND)
+                save(); saved = true
+                val h = with(ArtistArt) { hf?.answer() }
                 if (hp != null && h != null) {
-                    hero = h
-                    logo = lb ?: ByteArray(0)
-                    r = r.copy(appleAt = now, found = true, appleId = f.appleId, page = f.page, bg = f.bg, key = f.key, text1 = f.text1,
-                        heroW = hp.w, heroH = hp.h, logoW = if (lb != null) lp!!.w else 0, logoH = if (lb != null) lp!!.h else 0,
-                        thumb = thumb(h), motion = f.motion, heroUrl = hp.url, logoUrl = if (lb != null) lp!!.url else "",
-                        shape = if (f.wide) ArtistKeep.SHAPE_WIDE else ArtistKeep.SHAPE_ROUND)
+                    r = r.copy(appleAt = now, heroW = hp.w, heroH = hp.h, thumb = thumb(h), heroUrl = hp.url)
+                    save(hero = h)
                 } else last += " (photo not downloaded)"
+                val lb = with(ArtistArt) { lf?.answer() }
+                r = r.copy(logoW = if (lb != null) lp!!.w else 0, logoH = if (lb != null) lp!!.h else 0, logoUrl = if (lb != null) lp!!.url else "")
+                save(logo = lb ?: ByteArray(0))
             } else if (o.none) {
                 r = r.copy(appleAt = now, found = false, appleId = "", page = "", heroW = 0, heroH = 0, logoW = 0, logoH = 0, thumb = "", motion = "",
                     shape = ArtistKeep.SHAPE_UNKNOWN)
-                hero = ByteArray(0); logo = ByteArray(0)
+                save(hero = ByteArray(0), logo = ByteArray(0)); saved = true
             }
         }
-        keep.put(r, hero, logo, spot)
-        return keep.get(id)
+        if (!saved) save()
+        keep.get(id)
     }
 }

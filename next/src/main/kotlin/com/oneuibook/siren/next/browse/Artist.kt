@@ -213,7 +213,10 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         val titles = if (settled) topL.map { it.title } + (rel as? Loaded.Ok)?.value.orEmpty().map { it.title } else emptyList()
         rec = withContext(Dispatchers.IO) {
             val country = runCatching { m.spotify.fromSaved { m.spotify.get("/me") }.optString("country") }.getOrNull().orEmpty()
-            com.oneuibook.siren.next.keep.ArtistFetch.refresh(keep, item.id, artist.title, titles, spotImage, country, apple && settled, px = px)
+            com.oneuibook.siren.next.keep.ArtistFetch.refresh(keep, item.id, artist.title, titles, spotImage, country, apple && settled, px = px) { r ->
+                // (2.0.0 b68 item 17 R2) each stage drawn as it is kept
+                rec = r
+            }
         } ?: rec
     }
     val shown = remember(rec, apple) { ArtistLook.shown(keep, rec, apple) }
