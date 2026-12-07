@@ -549,6 +549,10 @@ object SelfTest {
         sb.append("\nin-app player reconnects: ").append(com.oneuibook.siren.next.spotify.SpotifyWebDevice.reconnect.total)
             .append(", pages made again: ").append(com.oneuibook.siren.next.spotify.SpotifyWebDevice.restarts)
             .append(", last no-device recovery: ").append(app.spotify.lastRecovery)
+        // (2.0.0 items 24 E1 and 20 G3: the last Connect events and media keys, newest last)
+        val logs = com.oneuibook.siren.next.playback.EventLogs
+        sb.append("\nConnect (last 10): ").append(logs.connect.lines().ifEmpty { listOf("none") }.joinToString(" | "))
+        sb.append("\nmedia keys and session (last 10): ").append(logs.mediaKeys.lines().ifEmpty { listOf("none") }.joinToString(" | "))
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
     }
 
