@@ -155,10 +155,12 @@ object SelfTest {
         spotify(app)
         phase = "apple"; notifyUi()
         apple(a)
+        applePlayback(app)
         artistArt(app)
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
         providers(app, now)
+        lyricVideo(a)
         phase = "transitions"; notifyUi()
         transitions(a)
     }
@@ -497,6 +499,31 @@ object SelfTest {
         }
         webPlayer(app)
         canvas(app)
+        skips()
+        homeRecent(app)
+    }
+
+    /** Home's recent rows (0.0.15 home-recent R4): the places the app saw play, the songs it heard, the history's age. */
+    private fun homeRecent(app: SirenApp) {
+        val it = add("spotify", "home recent")
+        val m = runCatching { app.browse }.getOrNull() ?: run { it.done("SKIP", "no browse model"); return }
+        val line = m.recentLine()
+        it.done(if (m.seen().isEmpty()) "INFO" else "PASS", line, line)
+    }
+
+    /**
+     * ⏭ / ⏮ (0.0.15 b65 G11 "두 번째 ⏭에 다른 곡", skip latency K3): each of the last presses, how long until the song
+     * was asked for, its state came and the screen showed it, whether its art was ready, and the song expected against the
+     * one that came. Ids only.
+     */
+    private fun skips() {
+        val it = add("player", "skip trace")
+        val lines = com.oneuibook.siren.next.playback.SkipTrace.lines()
+        if (lines.isEmpty()) { it.done("INFO", "no ⏭ / ⏮ pressed since the app started"); return }
+        val other = com.oneuibook.siren.next.playback.SkipTrace.others()
+        val text = lines.asReversed().joinToString("\n")
+        if (other > 0) it.done("WARN", "$other of ${lines.size} presses brought another song", text)
+        else it.done("PASS", "${lines.size} presses, each the song expected", text)
     }
 
     /** 0.20.0's web-player checks (PORT_PLAN P6): one album through it, and signed in, the library's first rows. */
@@ -515,6 +542,8 @@ object SelfTest {
         store?.counts()?.let { (has, none) -> sb.append("record: ").append(has).append(" with a clip, ").append(none).append(" none\n") }
         sb.append("last question: ").append(SpotifyOpen.canvasNote ?: "none yet").append('\n')
         sb.append("last skipped: ").append(store?.lastSkip ?: "none").append('\n')
+        // (b65 G4: the clips' players this run: opened, failed, opened again, back on a new surface)
+        sb.append("clip player: ").append(com.oneuibook.siren.next.playback.ClipStats.line()).append('\n')
         if (!SpotifyOpen.canvasUsable()) { it.done("SKIP", "web player page off", sb.toString()); return }
         val t0 = SystemClock.elapsedRealtime()
         // (a widely played song that has had a Canvas: Billie Eilish, BIRDS OF A FEATHER; none for it is a WARN, not a fault)
@@ -624,6 +653,40 @@ object SelfTest {
         }
     }
 
+    /**
+     * b65 G10, the plan's `apple:` playback line: a play that fails said only "Apple Music에서 재생하지 못했습니다",
+     * so this line carries what was dropped. MusicKit ready and signed in, MusicKit's storefront, the last failures the
+     * page reported with their kind ([com.oneuibook.siren.next.apple.ApplePlayback.Problem]: queue / play, and the code
+     * "timeout", "nokit" and such), whether the page ever asked for the EME (Widevine) permission and what it got, and
+     * whether any playback state ever arrived. A page error is a code or a message; no token or cookie goes in it, and
+     * [scrub] runs over the whole report as it does for the line above (Widevine's own level is on that line).
+     */
+    private fun applePlayback(app: SirenApp) {
+        val it = add("apple", "playback: last errors")
+        val am = com.oneuibook.siren.next.apple.AppleMusic
+        if (!am.used(prefs(app))) { it.done("SKIP", "Apple Music was never used on this phone"); return }
+        val p = runCatching { app.apple }.getOrNull()
+        val st = am.status.value
+        val problems = p?.problems() ?: emptyList()
+        val states = p?.statesSeen ?: 0
+        val now = SystemClock.elapsedRealtime()
+        val sb = StringBuilder()
+        sb.append("MusicKit ready: ").append(st.kit).append(", authorized: ").append(st.auth)
+            .append(", storefront: ").append(st.sf.ifEmpty { "not said yet" }).append(", problem: ").append(st.problem).append('\n')
+        sb.append("Apple owns the player: ").append(p?.owns ?: false).append(", playback state from the page: ")
+            .append(if (states > 0) "$states times" else "never arrived").append('\n')
+        sb.append("EME (Widevine) permission: ").append(am.mediaPermission ?: "never asked").append('\n')
+        sb.append("last errors (newest first): ").append(p?.problemLine() ?: "no playback yet").append('\n')
+        for (q in problems.asReversed()) sb.append("  ").append(q.kind).append(" · ").append(q.code.ifEmpty { "(no text)" })
+            .append(" · ").append((now - q.atMs) / 1000).append(" s ago\n")
+        val last = problems.lastOrNull()
+        when {
+            last != null -> it.done("FAIL", "last error " + last.label + " (" + problems.size + " kept)", sb.toString())
+            states > 0 -> it.done("PASS", "no error, " + states + " state reports", sb.toString())
+            else -> it.done("INFO", "nothing played through Apple since the app started", sb.toString())
+        }
+    }
+
     private fun widevine(): String = try {
         val uuid = java.util.UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L)
         if (!android.media.MediaDrm.isCryptoSchemeSupported(uuid)) "not supported"
@@ -667,6 +730,52 @@ object SelfTest {
             app.lyricsLink.providerName(c.provider) + " · " + c.artist + " - " + c.title + " (" + c.durationMs / 1000 + " s, synced " + c.synced + ")" } ?: "none")
         it.done(if (got.isEmpty()) "WARN" else "PASS", if (got.isEmpty()) "no provider has it" else by.size.toString() + " providers, " + got.size + " candidates",
             label(now) + "\n" + lines, ms)
+    }
+
+    // ------------------------------------------------------------------ lyric video reading (0.0.15 OCR O3)
+
+    private const val VIDEO_SECTION = "lyric video reading"
+
+    /**
+     * 0.0.15 OCR O3 (12-07, "OCR 좆도 작동 안하네": 0.0.8's reading steps were not carried over, so nothing told which step
+     * failed): the last readings kept, then a look at each step a reading takes: the models, the player API's answer per
+     * client for one video (the last one read, else a known one), the first bytes of its picture file, three frames on
+     * YouTube's page (needs the app in front), and one drawn Korean line read by the models.
+     */
+    private fun lyricVideo(c: Context) {
+        val recs = runCatching { com.oneuibook.siren.next.lyrics.VideoOcr.records(c)?.all() }.getOrNull().orEmpty()
+        videoRecent(recs)
+        videoProbe("models") { com.oneuibook.siren.next.lyrics.VideoOcr.probeModels(c) }
+        val video = recs.firstOrNull { r -> Regex("[A-Za-z0-9_-]{11}").matches(r.video) }?.video ?: com.oneuibook.siren.next.lyrics.VideoOcr.PROBE_VIDEO
+        val pl = add(VIDEO_SECTION, "player API: video $video")
+        val t0 = SystemClock.elapsedRealtime()
+        val answers = runCatching { com.oneuibook.siren.next.lyrics.VideoOcr.players(video) }.getOrDefault(emptyList())
+        val good = answers.count { a -> a.streams.isNotEmpty() }
+        pl.done(if (good > 0) "PASS" else "FAIL",
+            if (good > 0) "$good of ${answers.size} clients gave picture streams" else "no client gave a picture stream (the reading watches YouTube's page instead)",
+            answers.joinToString("\n") { a -> a.line() }, SystemClock.elapsedRealtime() - t0)
+        videoProbe("picture file: first 64 KB") { com.oneuibook.siren.next.lyrics.VideoOcr.probeDownload(answers) }
+        videoProbe("YouTube's page: 3 frames") { com.oneuibook.siren.next.lyrics.VideoOcr.probeWatch(video) }
+        videoProbe("models: a drawn Korean line") { com.oneuibook.siren.next.lyrics.VideoOcr.probePicture(c) }
+    }
+
+    private fun videoProbe(name: String, f: () -> com.oneuibook.siren.next.lyrics.VideoOcr.Probe) {
+        val it = add(VIDEO_SECTION, name)
+        val t0 = SystemClock.elapsedRealtime()
+        val p = try { f() } catch (e: Throwable) { com.oneuibook.siren.next.lyrics.VideoOcr.Probe("FAIL", "stopped: " + e.javaClass.simpleName) }
+        it.done(p.status, p.summary, p.detail.ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
+    }
+
+    /** The section's first row: the last five readings kept, newest first, each with its steps. */
+    internal fun videoRecent(recs: List<com.oneuibook.siren.next.lyrics.VideoRecord>) {
+        val it = add(VIDEO_SECTION, "recent readings")
+        if (recs.isEmpty()) { it.done("INFO", "no reading kept yet"); return }
+        val last = recs.take(5)
+        val found = last.count { r -> r.code == com.oneuibook.siren.next.lyrics.VideoOcr.FOUND }
+        val waits = last.all { r -> r.code in com.oneuibook.siren.next.lyrics.VideoOcr.WAITS }
+        it.done(if (found > 0) "PASS" else if (waits) "INFO" else "WARN",
+            "last: " + com.oneuibook.siren.next.lyrics.VideoOcr.codeName(last[0].code) + " (" + found + " of " + last.size + " found)",
+            last.joinToString("\n") { r -> r.detail() })
     }
 
     // ------------------------------------------------------------------ the report

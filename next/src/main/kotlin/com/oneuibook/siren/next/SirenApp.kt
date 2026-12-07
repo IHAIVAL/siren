@@ -206,11 +206,18 @@ class SirenApp : Application() {
         val am = com.oneuibook.siren.next.apple.AppleMusic
         apple = com.oneuibook.siren.next.apple.ApplePlayback(store, am, SystemClock::elapsedRealtime) { ms, f -> main.postDelayed(f, ms) }
         apple.onTakeOver = { local.stopForOther(); spotify.yieldToOther() }
-        apple.onFailed = { signed -> say(getString(if (signed) R.string.apple_play_failed else R.string.apple_signin_needed)) }
+        // (b65 G10: the cause was unknown because every error string was dropped; a test build puts the code in the toast)
+        apple.onFailed = { signed, code ->
+            say(when {
+                !signed -> getString(R.string.apple_signin_needed)
+                code.isNotBlank() && BuildConfig.BUILD_TYPE != "release" -> getString(R.string.apple_play_failed_code, code)
+                else -> getString(R.string.apple_play_failed)
+            })
+        }
         apple.onLoveFailed = { say(getString(R.string.action_failed)) }
         am.listener = object : com.oneuibook.siren.next.apple.AppleMusic.Listener {
             override fun onState(o: org.json.JSONObject) = apple.onState(o)
-            override fun onError(message: String) = apple.onError()
+            override fun onError(message: String) = apple.onError(message)
         }
         local.onTakeOver = { spotify.yieldToOther(); apple.yieldToOther() }
         play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify, apple)
@@ -298,11 +305,12 @@ class SirenApp : Application() {
         videoOcr.appContext = this
         // (old Lyrics.addLateTranslation: lyrics linked by hand stay as linked)
         videoOcr.amend = { id, f -> pins.shown(id) == null && lyrics.amend(com.oneuibook.siren.next.state.TrackId(id), f) }
+        // (0.0.15 OCR O1: a reading asked by hand of a song linked by hand goes in its pin, as the translation picked)
+        videoOcr.byHandPut = { t, video, title, cues -> lyricsLink.putVideo(t, video, title, cues) }
         lyrics.onFound = { t, r ->
             val lp = browse.lyrics
             if (!ci && r.synced && korean && lp.koTrans() && "youtube" in lp.asked(sync = false) && videoOcr.enabled(this)
-                && com.oneuibook.siren.next.lyrics.LyricsText.needsKorean(r) && (!r.hasTrans || r.transBy != null || videoOcr.reapplies(this, r, t.id.value))
-                && pins.shown(t.id.value) == null) videoOcr.request(this, t)
+                && videoOcr.startsByItself(r, { videoOcr.reapplies(this, r, t.id.value) }, { pins.shown(t.id.value) != null })) videoOcr.request(this, t)
         }
         // (old Pregen: the liked songs' lyrics and mirrors made ahead in the background; the job set up, or taken away)
         if (!ci) runCatching { com.oneuibook.siren.next.pregen.Pregen.schedule(this) }
@@ -373,6 +381,8 @@ class SirenApp : Application() {
                 // listening recap and scrobbling count a song once per start (browse thread, N10)
                 com.oneuibook.siren.next.browse.RecapStore.onState(this@SirenApp, s.track, s.playback.playing)
                 browse.scrobbler.onState(s.track, s.playback.playing)
+                // (0.0.15 home-recent R1/R2: the place and the songs played go to the front of home's rows)
+                browse.onState(s)
             }
         }
         // Settings > Lyrics changed: look the lyrics up again
