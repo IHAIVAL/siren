@@ -386,7 +386,7 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
     if (show.face == null) return
     // (b67 N1: the last clip's picture, held under the next one until that one is whole)
     show.held?.let { pic ->
-        Canvas(Modifier.place(fit).graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
+        Canvas(Modifier.placeTop(fit).graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
             drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
         }
@@ -394,7 +394,7 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
     val c = show.clip
     // (drawn whole until its first picture, when it is still empty: a view never drawn gets no surface to play into;
     // over a held picture it comes in by [ClipShow.fresh], never quite 0 for the same reason)
-    if (c != null) Box(Modifier.place(fit).graphicsLayer {
+    if (c != null) Box(Modifier.placeTop(fit).graphicsLayer {
         val fr = show.fresh.value
         alpha = if (show.shown.value < 0.001f) 1f else if (fr >= 1f) k().coerceIn(0f, 1f) else (k() * fr).coerceIn(0.004f, 1f)
     }) {
@@ -415,19 +415,34 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
         }, modifier = Modifier.place(LBox(0f, 0f, fit.w, fit.h)), onRelease = { v -> if (show.view === v) show.view = null })
       }
     }
-    // (0.0.16 C3, user "canvas와 테두리 앰비언트 사이 전환이 부드럽게": where the clip's foot meets the glow, the glow is
+    // (0.0.16 C3, user "canvas와 테두리 앰비언트 사이 전환이 부드럽게": where the clip's edge meets the glow, the glow is
     // laid over the clip's last [EDGE] of its short side, from nothing to whole, so neither sharpness nor light steps there.
-    // A foot at the stage's own foot has no seam and no band; redrawn only when the glow changes, never per clip frame)
-    if (stage != null && pane != null && fit.b < stage.b - 0.5f) {
+    // An edge at the stage's own edge has no seam and no band; redrawn only when the glow changes, never per clip frame.
+    // b68 C3: the sides too, where a clip stands whole in the middle of a wide stage with its glow either side)
+    if (stage != null && pane != null) {
         val band = EDGE * minOf(fit.w, fit.h)
-        val foot = LBox(fit.l, fit.b - band, fit.r, fit.b)
-        val paneR = remember { android.graphics.RectF() }
-        Canvas(Modifier.place(foot).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
-            paneR.set((pane.l - foot.l) * density, (pane.t - foot.t) * density, (pane.r - foot.l) * density, (pane.b - foot.t) * density)
-            drawAmbient(show, paneR, k())
-            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*SOFT_STOPS.map { (x, a) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = a) }.toTypedArray()),
-                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-        }
+        if (fit.b < stage.b - 0.5f) SoftBand(show, LBox(fit.l, fit.b - band, fit.r, fit.b), pane, k, Side.FOOT)
+        if (fit.l > stage.l + 0.5f) SoftBand(show, LBox(fit.l, fit.t, fit.l + band, minOf(fit.b, stage.b)), pane, k, Side.LEFT)
+        if (fit.r < stage.r - 0.5f) SoftBand(show, LBox(fit.r - band, fit.t, fit.r, minOf(fit.b, stage.b)), pane, k, Side.RIGHT)
+    }
+}
+
+/** Which edge of the clip a soft band is on: the glow is whole at that edge. */
+internal enum class Side { FOOT, LEFT, RIGHT }
+
+@Composable
+private fun SoftBand(show: ClipShow, at: LBox, pane: LBox, k: () -> Float, side: Side) {
+    val paneR = remember { android.graphics.RectF() }
+    Canvas(Modifier.placeTop(at).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
+        paneR.set((pane.l - at.l) * density, (pane.t - at.t) * density, (pane.r - at.l) * density, (pane.b - at.t) * density)
+        drawAmbient(show, paneR, k())
+        val stops = when (side) {
+            Side.LEFT -> SOFT_STOPS.map { (x, a) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = 1f - a) }
+            else -> SOFT_STOPS.map { (x, a) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = a) }
+        }.toTypedArray()
+        val brush = if (side == Side.FOOT) androidx.compose.ui.graphics.Brush.verticalGradient(*stops)
+            else androidx.compose.ui.graphics.Brush.horizontalGradient(*stops)
+        drawRect(brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
     }
 }
 

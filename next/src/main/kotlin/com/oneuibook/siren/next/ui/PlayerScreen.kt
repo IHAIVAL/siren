@@ -557,7 +557,7 @@ fun PlayerScreen(
                     else Box(Modifier.at(lay.cover).background(Color(0xFF26262A)))
                     if (inStill != null && inClip != null) {
                         val fitIn = com.oneuibook.siren.next.layout.CanvasFit.box(stageBox, inClip.w, inClip.h)
-                        androidx.compose.foundation.Canvas(Modifier.place(fitIn).graphicsLayer { alpha = inK }) {
+                        androidx.compose.foundation.Canvas(Modifier.placeTop(fitIn).graphicsLayer { alpha = inK }) {
                             drawImage(inStill, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
                                 filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
                         }
@@ -841,6 +841,14 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.meltRight(right: Fl
 private val MELT_STOPS = Array(9) { i -> val t = i / 8f; t to Color.Black.copy(alpha = 1f - t * t * (3f - 2f * t)) }
 
 fun Modifier.place(b: LBox): Modifier = this.offset(b.l.dp, b.t.dp).requiredSize(b.w.coerceAtLeast(0f).dp, b.h.coerceAtLeast(0f).dp)
+
+/**
+ * [place] for a box that may reach past its parent's foot (a Canvas clip taller than its stage, b68 C2): laid from [b]'s
+ * own top, so only its foot is cut. ([place]'s requiredSize centres a child larger than the room it is given, and cut a
+ * tall clip equally at top and foot, 2.0.0 b68 item 1, 1-3.)
+ */
+fun Modifier.placeTop(b: LBox): Modifier = this.offset(b.l.dp, b.t.dp).wrapContentSize(Alignment.TopStart, unbounded = true)
+    .requiredSize(b.w.coerceAtLeast(0f).dp, b.h.coerceAtLeast(0f).dp)
 
 /** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ (⋮ is the player's own); a tap closes the lyrics. */
 @Composable
