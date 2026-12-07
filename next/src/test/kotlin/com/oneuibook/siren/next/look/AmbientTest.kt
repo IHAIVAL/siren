@@ -1,10 +1,7 @@
 package com.oneuibook.siren.next.look
 
 import com.oneuibook.siren.next.art.Pixels
-import com.oneuibook.siren.next.art.PreviewInk
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,18 +58,4 @@ class AmbientTest {
         assertEquals(grey, Ambient.saturate(grey, Ambient.SATURATION))
     }
 
-    @Test fun previewInkOverAClipIsDecidedOnTheLoopsMean() {
-        val w = 18; val h = 32
-        val white = IntArray(w * h) { Pixels.argb(250, 250, 250) }
-        val black = IntArray(w * h) { Pixels.argb(10, 10, 10) }
-        val lw = PreviewInk.region(white, w, h, 0f, 0.7f, 1f, 0.9f)!!
-        val lb = PreviewInk.region(black, w, h, 0f, 0.7f, 1f, 0.9f)!!
-        assertTrue(PreviewInk.lightOver(listOf(lw, lw)))
-        assertFalse(PreviewInk.lightOver(listOf(lb, lb)))
-        // (a loop mostly dark with a bright flash: white text stays)
-        assertFalse(PreviewInk.lightOver(listOf(lb, lb, lb, lb, lb, lb, lb, lw)))
-        assertFalse(PreviewInk.lightOver(emptyList()))
-        // (a preview not over the clip at all: nothing read)
-        assertNull(PreviewInk.region(white, w, h, 0f, 1.2f, 1f, 1.4f))
-    }
 }

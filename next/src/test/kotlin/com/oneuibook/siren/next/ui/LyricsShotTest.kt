@@ -133,6 +133,44 @@ class LyricsShotTest {
         assertTrue("translation's end drawn dim", bright(p, (170 * e).toInt(), capT, (300 * e).toInt(), capB, min = 90) > 20)
 
         whiteCoverPreview(pre)
+        blackClipPreview(pre)
+        lineChangeKeepsTheTop(pre)
+    }
+
+    /** b65 G3: over a black clip frame the same white lines read as they are (the glyphs bright at their edges). */
+    private fun blackClipPreview(pre: List<com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown>) {
+        val (p, e) = shot("lyrics_preview_black", 411, 160, Color.Black) {
+            LyricsPreview(pre, { 13_000L }, Modifier.offset(24.dp, 20.dp).size(363.dp, 110.dp))
+        }
+        // the sung words of the line in focus (its first row, at the top of the box): white glyphs on the black frame
+        assertTrue("the line bright on black", bright(p, (24 * e).toInt(), 0, (230 * e).toInt(), (40 * e).toInt()) > 200)
+    }
+
+    /**
+     * b65 G9 (recording e3a2dd54, "가사 줄 바뀔 때 반 줄만 보임"): half way through a line change the leaving line, which
+     * reaches over the preview's top, is still drawn there, half strong: the fade has no layer of its own to cut it.
+     */
+    private fun lineChangeKeepsTheTop(pre: List<com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown>) {
+        val clock = androidx.compose.runtime.mutableLongStateOf(13_000L)
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act.setContent { Box(Modifier.fillMaxSize().background(Color(0xFF26303F))) {
+            LyricsPreview(pre, { clock.longValue }, Modifier.offset(24.dp, 20.dp).size(363.dp, 110.dp))
+        } }
+        val d = act.resources.displayMetrics.density
+        val bmp = Bitmap.createBitmap((411 * d).toInt(), (160 * d).toInt(), Bitmap.Config.ARGB_8888)
+        fun draw() { bmp.eraseColor(0); act.window.decorView.draw(Canvas(bmp)) }
+        val top = { bright(bmp, (24 * d).toInt(), 0, (387 * d).toInt(), (19 * d).toInt(), min = 100) }
+        var tries = 0
+        do { Frames.work(); root(act.window.decorView)?.measureAndLayoutForTest(); Frames.run(64); draw() } while (top() == 0 && tries++ < 40)
+        assertTrue("the long line reaches over the top before the change", top() > 0)
+        // (the next line: the fade starts; 160 ms of its 320)
+        clock.longValue = 16_500L
+        Frames.run(32)
+        root(act.window.decorView)?.measureAndLayoutForTest()
+        Frames.run(128)
+        draw()
+        File(File("build/outputs/ui-screens").apply { mkdirs() }, "n5_lyrics_preview_midfade.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("mid-fade: the leaving line still over the top, not cut", top() > 0)
     }
 
     private fun dark(b: Bitmap, x0: Int, y0: Int, x1: Int, y1: Int, max: Int = 90): Int {
@@ -145,25 +183,23 @@ class LyricsShotTest {
     }
 
     /**
-     * 0.0.9 feedback 1 ("흰 커버에서 미리보기 가사 안 보임, 번역 그림자 어색"; the user's pick 12-07: dark text on a light
-     * cover, no dark band): on white the preview's line and its translation are drawn dark, without a shadow (its
-     * grey smudge round the translation went with it); white lines added on white (the old look) leave nothing to see. A white cover's foot is light, a
-     * dark one's is not.
+     * One preview look everywhere (user 12-07 "그럼 가사 색변경 대신 그걸로", 0.0.15 b65 G3; replaces 0.0.9 feedback 1's
+     * dark ink on light covers): white lines drawn as they are, with a strong soft shadow, so they are read on a white
+     * cover (a dark halo round every glyph, and the cover untouched away from the lines) as well as on a dark one.
      */
     private fun whiteCoverPreview(pre: List<com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown>) {
-        val white = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
-        val navy = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF26303F.toInt()) }
-        assertTrue("white cover: dark ink", com.oneuibook.siren.next.art.PreviewInk.light(white))
-        assertTrue("dark cover: white ink", !com.oneuibook.siren.next.art.PreviewInk.light(navy))
-        val (p, e) = shot("lyrics_preview_white", 411, 160, Color.White, { dark(it, 0, 0, it.width, it.height) > 0 }) {
-            LyricsPreview(pre, { 13_000L }, Modifier.offset(24.dp, 20.dp).size(363.dp, 110.dp), dark = true)
+        val (p, e) = shot("lyrics_preview_white", 411, 160, Color.White, { dark(it, 0, 0, it.width, it.height, max = 215) > 0 }) {
+            LyricsPreview(pre, { 13_000L }, Modifier.offset(24.dp, 20.dp).size(363.dp, 110.dp))
         }
-        val capT = (106 * e).toInt(); val capB = (130 * e).toInt()
-        assertTrue("the line drawn dark on white", dark(p, (24 * e).toInt(), 0, (387 * e).toInt(), capT) > 200)
-        assertTrue("its translation's start drawn dark", dark(p, (24 * e).toInt(), capT, (60 * e).toInt(), capB) > 20)
-        // the part not sung yet is drawn too, lighter than the sung part (its end, not lit yet)
-        assertTrue("its translation's end drawn, lighter", dark(p, (170 * e).toInt(), capT, (300 * e).toInt(), capB, max = 235) > 20 &&
-            dark(p, (170 * e).toInt(), capT, (300 * e).toInt(), capB) == 0)
+        val capT = (106 * e).toInt()
+        // the glyphs themselves stay white on white; what makes them readable is the shadow around them, the line
+        // layer's own drop shadow (previewShadow: the lyrics library draws the sung line without a text shadow). A render
+        // effect: this software shot does not draw it, so here it is only built; its look is checked on the device.
+        assertTrue("the drop shadow is made", runCatching { previewShadow(e) }.getOrNull() != null)
+        assertTrue("the line is still white, not dark ink", bright(p, (24 * e).toInt(), (60 * e).toInt(), (387 * e).toInt(), capT) > 200)
+        // no band: the cover away from the lines is untouched
+        assertTrue("no dark band under the lines", dark(p, 0, (140 * e).toInt(), p.width, p.height, max = 245) == 0)
+        assertTrue("no dark band left of the lines", dark(p, 0, 0, (20 * e).toInt(), p.height, max = 245) == 0)
     }
 
     private fun count(b: Bitmap, y0: Int, y1: Int, want: (Int) -> Boolean): Int {

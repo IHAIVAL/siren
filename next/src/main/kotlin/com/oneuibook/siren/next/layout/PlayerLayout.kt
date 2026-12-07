@@ -30,10 +30,19 @@ data class PlayerLayout(
     val pane: Box,
     val band: Box?,
     val handle: Box?,
+    /**
+     * The band's and the grip's opacity: below 1 while the player grows out of the music bar, so they come in with the
+     * pane instead of appearing at once when it is there (b62 recording `97cec114`, the line popping in).
+     */
+    val bandAlpha: Float = 1f,
+    /** The grip takes no touch until the player is open (it is only drawn on its way in). */
+    val handleTouch: Boolean = true,
     val cover: Box,
     val sheet: Box,
     val plateau: Box,
     val plateauCompact: Float,
+    /** The one-column plateau made small over a Canvas clip (Progress.small, b65 G5): 0 whole, 1 small. */
+    val plateauSmall: Float = 0f,
     /** The plateau's opacity: below 1 only on the one-column lyrics page while its controls leave (Progress.controls). */
     val plateauAlpha: Float = 1f,
     /** 1: the card folded to one row beside the strip (old two-column lyrics on a phone on its side: title, artist, time, ⏯). */
@@ -304,6 +313,7 @@ object Layout {
             sheet = lerp(a.sheet, b.sheet, e),
             plateau = lerp(a.plateau, b.plateau, e),
             plateauCompact = lerp(a.plateauCompact, b.plateauCompact, e),
+            plateauSmall = lerp(a.plateauSmall, b.plateauSmall, e),
             plateauAlpha = lerp(a.plateauAlpha, b.plateauAlpha, e),
             plateauFold = lerp(a.plateauFold, b.plateauFold, e),
             mirror = lerp(a.mirror, b.mirror, e),
@@ -380,9 +390,20 @@ object Layout {
         out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f))
         // opening: the pages keep the whole window until the pane is there, then make room once (b32 item 2, user 12-06:
         // narrowed with the pane they were laid out again on every frame, the recent tiles resizing, a black gap beside
-        // them; old slideInPlayer / setOpenP, user 12-03 19:11 "올릴때 탐색창 전환 애니메이션 그지"). The band and the handle
-        // come with the pages' new width.
-        if (p.open < 1f) out = grow(out, win, p.open, from).copy(pages = full, band = null, handle = null)
+        // them; old slideInPlayer / setOpenP, user 12-03 19:11 "올릴때 탐색창 전환 애니메이션 그지").
+        // (b65 item E, b62 recording `97cec114`: the band and the grip were dropped until the pane was there and then
+        // appeared in one frame. They come in with the pane now, hugging its left edge over its own height, fading in
+        // with it, and the grip takes no touch before the player is open.)
+        if (p.open < 1f) {
+            val bw = out.band!!.w
+            val g = grow(out, win, p.open, from)
+            val gb = Box(g.pane.l - bw, g.pane.t, g.pane.l, g.pane.b)
+            val hh = minOf(out.handle?.h ?: gb.h, gb.h)
+            out = g.copy(
+                pages = full, band = gb, bandAlpha = g.paneAlpha, handleTouch = false,
+                handle = Box(gb.cx - HANDLE_W / 2f, gb.cy - hh / 2f, gb.cx + HANDLE_W / 2f, gb.cy + hh / 2f),
+            )
+        }
         return out
     }
 
@@ -479,7 +500,13 @@ object Layout {
         // the buttons' row float over the lines and leave a while after the last touch, fading and dropping 12dp; the
         // queue raised from the lyrics always has its block)
         val hide = l * (1f - p.controls) * (1f - p.sheet)
-        val plateau = lerp(plateauFull, plateauCompact, l).offset(0f, CONTROLS_DROP * hide)
+        // (b65 G5/G1: made small over a Canvas clip, the card keeps its foot and the raised block's form; its face starts
+        // MINI_FACE under the box's top, where that block's lyric line would be. The lyrics page and the sheet take it
+        // from there as from the whole card)
+        val sm = p.small * (1f - l)
+        val plateauSmall = Box(plateauFull.l, plateauFull.b - PlateauRows.MINI_H, plateauFull.r, plateauFull.b)
+        val plateau = lerp(lerp(plateauFull, plateauSmall, sm), plateauCompact, l).offset(0f, CONTROLS_DROP * hide)
+        val smallDrop = sm * (plateauSmall.t + PlateauRows.MINI_FACE - plateauFull.t)
         // the lines: 28dp in (old pad); in the unfolded split, where the full screen has them, in the big look (diff
         // items 26-27)
         val likeFull = inSplit && kind == WindowKind.FOLD_SPLIT
@@ -499,7 +526,8 @@ object Layout {
         // unfolded screen 30 % of the window under the status bar)
         val anchorY = if (likeFull) win.insets.top + LyricsLook.BIG_ANCHOR * (win.h - win.insets.top - win.insets.bottom)
             else lyricsBox.t + (plateauCompact.t - 8f - lyricsBox.t) * LyricsLook.ANCHOR
-        val preview = r.preview
+        // (the preview stays its gap over the card's face as the card grows small)
+        val preview = r.preview.offset(0f, smallDrop)
         // the queue / info sheet: the player's block goes up to the top on the plateau's background, the strip at the
         // sheet's head under it (old phone sheet), the list under that
         val s = p.sheet
@@ -511,7 +539,7 @@ object Layout {
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             cover = cover, sheet = sheetOf(cover),
-            plateau = lerp(plateau, mini, s), plateauCompact = l, plateauAlpha = 1f - hide, form = PlateauRows.Form.of(r),
+            plateau = lerp(plateau, mini, s), plateauCompact = l, plateauSmall = sm, plateauAlpha = 1f - hide, form = PlateauRows.Form.of(r),
             preview = lerp(preview, preview.offset(0f, mini.b - preview.b), s),
             lyrics = lyricsBox, lyricsAlpha = l, lyricsFoot = lyricsFoot,
             lyricsSp = if (likeFull) LyricsLook.bigSp(win.w / 2f - 16f) else LyricsLook.SP,

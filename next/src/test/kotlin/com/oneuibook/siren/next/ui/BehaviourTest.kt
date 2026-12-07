@@ -1632,7 +1632,7 @@ abstract class BehaviourRig {
                 settle(900)
             }
             // G9 (b42, user "버튼으로 다음곡 하면 넘어가지 않고 탁탁 바뀜"; old skipByButton): ⏭ slides the cover out and the
-            // next one in, 200 ms, and only then asks for the song; it had asked at once, the cover standing still.
+            // next one in, 200 ms; since 0.0.17 (skip latency K1) the song is asked for at the press, during the slide.
             run {
                 val keep = app.store.value
                 val t2 = Track(TrackId("spotify:t2"), "밤양갱", "비비", artUrl = "https://i.scdn.co/image/t2")
@@ -1655,7 +1655,9 @@ abstract class BehaviourRig {
                 settle(600)
                 // (asked once; the fixture's speaker makes the request go out a second time with its id)
                 val asked = f.sent.count { it.startsWith("POST /me/player/next") }
-                check("G9", "⏭ 버튼: 커버가 밀려 나간 뒤(200ms) 다음 곡 요청", !early && asked >= 1, "early=$early asked=$asked next=$nx up=${app.store.value.upNext.map { it.id.value }} " + f.sent.joinToString().take(120))
+                // (0.0.15 skip latency K1: the song is asked for at the press, the slide running meanwhile; it was asked only
+                // after the 200 ms slide, 310–450 ms after the press with the fade)
+                check("G9", "⏭ 버튼: 누르는 순간 다음 곡 요청, 커버는 그동안 밀려 나감 (곡 넘김 K1)", early && asked >= 1, "early=$early asked=$asked next=$nx up=${app.store.value.upNext.map { it.id.value }} " + f.sent.joinToString().take(120))
                 settle(3600)
                 app.store.update { keep }
                 settle(600)
@@ -1980,8 +1982,11 @@ abstract class BehaviourRig {
             override fun release() { if (on) { on = false; live-- } }
         }
         /** A green frame: the glow that shows where the clip is is green. */
-        override fun frame(view: android.view.TextureView?, w: Int, h: Int): Bitmap =
-            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF20D040.toInt()) }
+        var framesAsked = 0
+        override fun frames(file: File, everyMs: Long, w: Int, h: Int): List<IntArray> {
+            framesAsked++
+            return listOf(IntArray(w * h) { 0xFF20D040.toInt() })
+        }
         lateinit var app0: SirenApp
     }
 
@@ -1993,11 +1998,14 @@ abstract class BehaviourRig {
 
     /**
      * One column: a song with a clip shows it (its glow, green here) in the cover's place, the cover not; Canvas off is
-     * the player as it was, pixel for pixel; a tap on the clip shows the cover and one on the cover the clip again; the
-     * lyrics page and the queue sheet show the cover's own transition; ⋮ has "커버 보기"; the clip pauses with the song
-     * and is let go when the player closes. Two columns: a tap on the cover still opens the lyrics.
+     * the player as it was, pixel for pixel; a tap on the clip makes the plateau small and the next one whole again, the
+     * clip staying (b65 G5/G1); the lyrics page and the queue sheet show the cover's own transition; ⋮ has "커버 보기",
+     * the only way to the cover; the clip pauses with the song and is let go when the player closes; its frames are
+     * read from the file once (frame report B). Two columns: a tap on the cover still opens the lyrics; the phone on its
+     * side has no clip (b65 user "폰 가로만!!").
      */
     protected fun canvasChecks() {
+        fun near(a: Float, b: Float, e: Float) = kotlin.math.abs(a - b) <= e
         val R = com.oneuibook.siren.next.R.string::class.java
         fun str(name: String) = app.getString(R.getField(name).getInt(null))
         val prefs = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)
@@ -2035,18 +2043,27 @@ abstract class BehaviourRig {
             "diff=${diff(before, off, still)} live=${clips.live}")
         com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS)
         settle(1500)
+        val readOn = clips.framesAsked
         val under = l.plateau
         b = shot()
         check("CV1b", "플래토 아래·옆도 영상 색(앰비언트), 거울 아님", green(b, under.l + 4f, under.b + 6f) || green(b, 6f, l.pane.b - 8f),
             "plateau=$under")
         tap(c.cx, c.t + c.h * 0.3f)
-        settle(500)
+        settle(700)
         b = shot()
-        check("CV2", "영상 탭 → 커버", !green(b, c.cx, c.cy) && diff(before, b, c.inset(c.w * 0.2f)) < 6f && track.id in app.canvas.covers.value,
-            "diff=${diff(before, b, c.inset(c.w * 0.2f))}")
+        val small = lay()
+        check("CV2", "영상 탭 → 플래토 작게, 영상은 그대로 (b65 G5)",
+            motion.small.targetValue >= 1f && small.plateau.t > l.plateau.t + 60f && near(small.plateau.b, l.plateau.b, 1f) &&
+                green(b, c.cx, c.cy) && track.id !in app.canvas.covers.value,
+            "small=${motion.small.targetValue} plateau ${l.plateau} → ${small.plateau}")
+        check("CV2b", "작은 플래토: 미리보기 가사도 같이 내려감, 카드 위에 그대로",
+            small.preview.b <= small.plateau.t + com.oneuibook.siren.next.layout.PlateauRows.MINI_FACE + 0.5f && small.preview.t > l.preview.t + 60f,
+            "preview ${l.preview} → ${small.preview}")
         tap(c.cx, c.t + c.h * 0.3f)
-        settle(500)
-        check("CV3", "커버 탭 → 다시 영상", green(shot(), c.cx, c.cy) && track.id !in app.canvas.covers.value)
+        settle(700)
+        check("CV3", "다시 탭 → 플래토 원래대로", motion.small.targetValue <= 0f && near(lay().plateau.t, l.plateau.t, 0.5f) &&
+            green(shot(), c.cx, c.cy) && track.id !in app.canvas.covers.value, "plateau=${lay().plateau}")
+        check("CV3b", "영상 프레임은 파일에서 한 번만 읽음 (화면에서 읽지 않음, 끊김 B)", clips.framesAsked == readOn, "asked=${clips.framesAsked} at on=$readOn")
         // (P2: paused with the song)
         app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
         settle(400)
@@ -2087,6 +2104,7 @@ abstract class BehaviourRig {
         settle(600)
         check("CV9", "두 단: 커버 탭은 그대로 가사 열기, 영상 전환 아님", motion.lyrics.targetValue > 0.5f && track.id !in app.canvas.covers.value,
             "lyrics=${motion.lyrics.targetValue}")
+        check("CV10", "폰 가로: 영상 없음 (b65 사용자 \"폰 가로만!!\")", clips.live == 0 && !green(shot(), sc.cx, sc.cy), "live=${clips.live}")
         at(0f)
         resize(411f, 891f)
         app.canvas = keepStore

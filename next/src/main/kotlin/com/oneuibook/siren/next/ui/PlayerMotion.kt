@@ -29,8 +29,17 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** The lyrics page's floating controls: 1 shown, 0 gone ([ControlsClock] drives it; back to 1 whenever the lyrics are shut). */
     val controls = Animatable(1f)
 
+    /** The plateau made small over a Canvas clip (b65 G5): 1 small; [toggleSmall] by a tap on the clip. */
+    val small = Animatable(0f)
+
     val progress: Progress get() = Progress(open.value.coerceIn(0f, 1f), expand.value.coerceIn(0f, 1f), lyrics.value.coerceIn(0f, 1f),
-        sheet.value.coerceIn(0f, 1f), pane2.value.coerceIn(0f, 1f), controls.value.coerceIn(0f, 1f))
+        sheet.value.coerceIn(0f, 1f), pane2.value.coerceIn(0f, 1f), controls.value.coerceIn(0f, 1f), small.value.coerceIn(0f, 1f))
+
+    /** b65 G5: a tap on the clip makes the plateau small, the next one whole again. */
+    fun toggleSmall() { run(small, if (small.targetValue > 0.5f) 0f else 1f) }
+
+    /** The clip went (another song without one, the cover picked, Canvas off): the plateau whole again. */
+    fun smallOff() { if (small.targetValue > 0f) run(small, 0f) }
 
     /** The controls to [to]: away in [CONTROLS_OUT_MS], back in [CONTROLS_IN_MS] (plan B2). */
     suspend fun runControls(to: Float) {

@@ -6,7 +6,7 @@
     <string name="canvas_wifi">Download on Wi-Fi only</string>
     <string name="canvas_always">Always</string>
     <string name="canvas_saved">Saved videos</string>
-    <string name="canvas_note">Spotify songs only. Videos play silently in place of the cover; tap the video to see the cover. Downloaded videos are kept and play without downloading again.</string>
+    <string name="canvas_note">Spotify songs only. Videos play silently in place of the cover; tap the video to make the controls small, tap again to bring them back. Switch between the cover and the video in the ⋮ menu. Downloaded videos are kept and play without downloading again.</string>
     <string name="canvas_show_cover">Show cover</string>
     <string name="canvas_show_clip">Show video</string>
     <string name="canvas_liked_clear">Clear liked songs\' Canvas videos</string>

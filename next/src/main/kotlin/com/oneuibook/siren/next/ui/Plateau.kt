@@ -122,6 +122,8 @@ fun Plateau(
     foldWash: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** A tap on the folded card (0.0.7 feedback 16: it closes the lyrics, back to the player). */
     onFoldTap: (() -> Unit)? = null,
+    /** Made small over a Canvas clip (b65 G5, Layout.plateauSmall). */
+    small: Float = 0f,
     /** Drawn inside the card under its glow (old drawPlateauLyricsBg: the player's background and mirror at its place). */
     ground: @Composable () -> Unit = {},
 ) {
@@ -130,19 +132,27 @@ fun Plateau(
     // music bar on a phone on its side, white on its dark face in either theme (old FoldBar)
     val fk = fold.coerceIn(0f, 1f)
     val fg = androidx.compose.ui.graphics.lerp(if (dark) Color.White else Color(INK), Color.White, fk)
-    val rows = PlateauRows.of(box.w, compact, sheet, form, formTo, formK, fold)
+    val rows = PlateauRows.of(box.w, compact, sheet, form, formTo, formK, fold, small)
     val playing = s.playback.playing
+    // (0.0.15 frame report A, "plateau.face" redrawn and the plateau composed again every frame: the clock is read only
+    // where it is drawn, the bar every frame in a layer of its own, the face's glow at about 30 frames a second in its
+    // own layer; the composition reads the whole seconds alone)
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var glowNow by remember { mutableLongStateOf(now) }
     LaunchedEffect(playing) {
-        now = SystemClock.elapsedRealtime()
-        while (playing) withFrameMillis { now = SystemClock.elapsedRealtime() }
+        now = SystemClock.elapsedRealtime(); glowNow = now
+        while (playing) withFrameMillis {
+            now = SystemClock.elapsedRealtime()
+            if (now - glowNow >= GLOW_FRAME_MS) glowNow = now
+        }
     }
     val waveK by animateFloatAsState(if (playing) 1f else 0f, tween(260), label = "wave")
     val corners = s.palette.corners.map { animateColorAsState(Color(it), tween(PAL_BLEND_MS), label = "glow").value }
     val dur = s.track?.durationMs ?: 0L
     var scrub by remember { mutableStateOf<Float?>(null) }
-    val pos by remember(s.playback) { derivedStateOf { s.playback.positionAt(now) } }
-    val frac = scrub ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    val pos by remember(s.playback) { derivedStateOf { s.playback.positionAt(now) / 1000L * 1000L } }
+    // (read while drawing only)
+    val frac = { scrub ?: if (dur > 0) (s.playback.positionAt(now).toFloat() / dur).coerceIn(0f, 1f) else 0f }
     val glowClock = remember { GlowClock() }
     val foldNow = androidx.compose.runtime.rememberUpdatedState(fk)
     val foldTap = androidx.compose.runtime.rememberUpdatedState(onFoldTap)
@@ -155,10 +165,10 @@ fun Plateau(
         // (the card's face: the whole box, but for the raised block, where it starts under the lyric line: rows.face)
         val face = rows.face.coerceIn(0f, box.h - 1f)
         Box(Modifier.fillMaxSize().clip(FaceShape(face, PLATEAU_R))) { ground() }
-        Canvas(Modifier.fillMaxSize().ciMark("plateau_face").testTag(TAG_FACE).semantics { set(FaceTop, face) }.clip(FaceShape(face, PLATEAU_R))) {
+        Canvas(Modifier.fillMaxSize().ciMark("plateau_face").testTag(TAG_FACE).semantics { set(FaceTop, face) }.clip(FaceShape(face, PLATEAU_R)).graphicsLayer { }) {
           inset(0f, face.dp.toPx(), 0f, 0f) {
             val ft = com.oneuibook.siren.next.ci.FrameStats.begin("plateau.face")
-            val t = glowClock.at(now, playing)
+            val t = glowClock.at(glowNow, playing)
             glowFace(corners, t, dark)
             val r = PLATEAU_R.dp.toPx()
             drawRoundRect(Color(RIM).let { it.copy(alpha = it.alpha * (1f - fk)) }, cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx()),
@@ -174,7 +184,8 @@ fun Plateau(
                         dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()), alpha = fk)
                     drawRect(Color(0xFF101012).copy(alpha = 0.42f * fk))
                 } else drawRect(Color(0xFF1C1C1F).copy(alpha = fk))
-                if (frac > 0.002f) drawRect(ACCENT.copy(alpha = (if (dark) 0.22f else 0.18f) * fk), size = Size(size.width * frac, size.height))
+                val fr = frac()
+                if (fr > 0.002f) drawRect(ACCENT.copy(alpha = (if (dark) 0.22f else 0.18f) * fk), size = Size(size.width * fr, size.height))
             }
             com.oneuibook.siren.next.ci.FrameStats.end("plateau.face", ft)
           }
@@ -193,7 +204,7 @@ fun Plateau(
                     onDragCancel = { scrub = null },
                 ) { ch, _ -> scrub = (ch.position.x / size.width).coerceIn(0f, 1f) }
             }) {
-            seekBar(frac, rows.wave * waveK * (if (scrub != null) 0f else 1f), now, scrub != null)
+            seekBar(frac(), rows.wave * waveK * (if (scrub != null) 0f else 1f), now, scrub != null)
         }
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
         Label(s.track?.title.orEmpty(), rows[Part.TITLE], fg, shadow, bold = true, mark = "title")
@@ -234,6 +245,8 @@ fun squircleRadius(w: Float, h: Float): Float {
 }
 
 const val PAL_BLEND_MS = 600
+/** The face glow's frame step: about 30 a second (frame report A). */
+private const val GLOW_FRAME_MS = 33L
 private const val RIM = 0x5CFFFFFF
 /** The old info card's corner (GlassChip card: 22dp). */
 private const val PLATEAU_R = 22f

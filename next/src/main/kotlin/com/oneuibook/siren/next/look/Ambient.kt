@@ -17,8 +17,11 @@ object Ambient {
     /** The blur's radius, a share of the stage's long side. */
     const val BLUR = 0.045f
     const val SATURATION = 1.25f
-    /** Brightness at the clip's edge and far from it; half way at [MID] of the clip's long side. */
-    const val NEAR = 0.80f
+    /**
+     * Brightness at the clip's edge and far from it; half way at [MID] of the clip's long side. At the edge the clip's own
+     * light, so no step there (0.0.16 C4, was 0.80).
+     */
+    const val NEAR = 1.0f
     const val FAR = 0.34f
     const val MID = 0.25f
     /** A new glow replaces the last over this long (no flicker), and frames are read this often. */
