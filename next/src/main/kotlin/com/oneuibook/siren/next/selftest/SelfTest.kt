@@ -169,13 +169,13 @@ object SelfTest {
         appleTtml()
         lyricVideo(a)
         phase = "transitions"; notifyUi()
-        transitions(a)
+        transitions(a, app)
     }
 
     // ------------------------------------------------------------------ rotation and fold / unfold, guided
 
     /** One thing the person is asked to do with the phone, and how its window looks when it is done (dp). */
-    private class Step(val key: String, val ask: Int, val wait: Int = 30, val done: (Int, Int) -> Boolean)
+    private class Step(val key: String, val ask: Int, val wait: Int = 30, val done: (Int, Int, Boolean) -> Boolean)
 
     @Volatile private var skipStep = false
     private var prompt: android.view.View? = null
@@ -186,16 +186,20 @@ object SelfTest {
      * SelfTest.transitions): a card at the foot of the window asks for each change in turn (가로로 / 세로로, and on a
      * foldable only, one with a hinge sensor: 접기 / 펴기 and the turns again on that screen) and waits for the window to
      * change (30 s, or 건너뛰기); after each the window must be the same one (not re-created), and the player as drawn
-     * and a picture are kept. Ends in the shape it started in. (Android's split screen steps are not ported.)
+     * and a picture are kept. Ends in the shape it started in.
+     * 2.0.0 b68 item 6 (plan S3): with a song playing, each step is followed by the round's cover and lyrics
+     * ([Round.short]: moved there by the run itself, measured and pictured, then back), and Android's split screen steps
+     * come last again (old app, each skippable).
      */
-    private fun transitions(a: Activity) {
+    private fun transitions(a: Activity, app: SirenApp) {
         fun size(): Pair<Int, Int>? = onMain { a.windowManager.currentWindowMetrics.bounds }?.let { b ->
             val d = a.resources.displayMetrics.density
             (b.width() / d).toInt() to (b.height() / d).toInt()
         }
         val (w0, h0) = size() ?: return
         val foldable = a.packageManager.hasSystemFeature(HINGE)
-        val steps = plan(w0, h0, foldable)
+        val steps = plan(w0, h0, foldable, canSplit = onMain { a.isInMultiWindowMode } == false)
+        val round = Round(RunEnv(a))
         try {
             for ((i, st) in steps.withIndex()) {
                 val it = add("transitions", (i + 1).toString() + ". " + st.key)
@@ -209,15 +213,22 @@ object SelfTest {
                     Thread.sleep(1000)
                     left--
                     val now = size() ?: continue
-                    if (now != before && st.done(now.first, now.second)) { ok = true; break }
+                    if (now != before && st.done(now.first, now.second, onMain { a.isInMultiWindowMode } == true)) { ok = true; break }
                 }
                 hidePrompt()
                 if (a.isDestroyed) { it.done("FAIL", "the screen was re-created (state lost)"); return }
                 if (!ok) { it.done("SKIP", if (skipStep) "skipped" else "no change in " + st.wait + " s"); continue }
                 Thread.sleep(2200)   // (the morph settles)
                 val (w, h) = size() ?: (0 to 0)
+                // (S3: the cover and the lyrics again, as many pictures as leave every later step one, S5)
+                val pics = Round.stepShots(Round.MAX_SHOTS - shotsTaken, steps.size - i - 1)
+                if (onMain { drive } != null && app.store.value.track != null) {
+                    it.done("PASS", "${w}x${h}dp, kept")
+                    round.short(true, (i + 1).toString() + ". " + st.key, "t" + (i + 1), pics)
+                    continue
+                }
                 val text = onMain { playerNow?.invoke() }
-                val shot = try { capture(a, "turn_" + (i + 1) + "_" + st.key) } catch (e: Throwable) { null }
+                val shot = if (pics == 0) null else try { capture(a, "turn_" + (i + 1) + "_" + st.key.replace(' ', '_')) } catch (e: Throwable) { null }
                 val detail = (text ?: "the player is not on screen") + if (shot != null) "\npicture: shots/" + shot.name else ""
                 val verdict = text?.let { t -> judgeLayout(t) }?.takeIf { v -> v == "FAIL" }
                 if (verdict != null) it.done("FAIL", "${w}x${h}dp: a part of the player is outside the window", detail)
@@ -232,11 +243,11 @@ object SelfTest {
      * The changes asked for, from a window [w0]×[h0] dp: turned and back; on a [foldable] then folded (or unfolded), turned
      * and back there, and unfolded (or folded) again. A phone without a hinge is never asked to unfold.
      */
-    private fun plan(w0: Int, h0: Int, foldable: Boolean): List<Step> {
-        val land = Step("landscape", R.string.selftest_step_land) { w, h -> w > h }
-        val port = Step("portrait", R.string.selftest_step_port) { w, h -> h >= w }
-        val unfold = Step("unfolded", R.string.selftest_step_unfold) { w, h -> minOf(w, h) >= 600 }
-        val fold = Step("folded", R.string.selftest_step_fold) { w, h -> minOf(w, h) < 600 }
+    private fun plan(w0: Int, h0: Int, foldable: Boolean, canSplit: Boolean = false): List<Step> {
+        val land = Step("landscape", R.string.selftest_step_land) { w, h, _ -> w > h }
+        val port = Step("portrait", R.string.selftest_step_port) { w, h, _ -> h >= w }
+        val unfold = Step("unfolded", R.string.selftest_step_unfold) { w, h, _ -> minOf(w, h) >= 600 }
+        val fold = Step("folded", R.string.selftest_step_fold) { w, h, _ -> minOf(w, h) < 600 }
         val turn = if (w0 > h0) listOf(port, land) else listOf(land, port)
         val steps = ArrayList<Step>(turn)
         if (foldable) {
@@ -245,11 +256,16 @@ object SelfTest {
             steps.addAll(turn)
             steps.add(if (inner) unfold else fold)
         }
+        // (plan S3, old app: Android's split screen and back, last, when the window is not in one already; 60 s and 45 s)
+        if (canSplit) {
+            steps.add(Step("split screen", R.string.selftest_step_split, 60) { _, _, multi -> multi })
+            steps.add(Step("whole screen", R.string.selftest_step_unsplit, 45) { _, _, multi -> !multi })
+        }
         return steps
     }
 
-    /** The steps' keys for a window [w0]×[h0] dp (tests). */
-    internal fun planKeys(w0: Int, h0: Int, foldable: Boolean): List<String> = plan(w0, h0, foldable).map { it.key }
+    /** The steps' keys for a window [w0]×[h0] dp (tests); [canSplit]: not in Android's split screen now. */
+    internal fun planKeys(w0: Int, h0: Int, foldable: Boolean, canSplit: Boolean = false): List<String> = plan(w0, h0, foldable, canSplit).map { it.key }
 
     /** The card at the foot of the window asking for the next change, with 건너뛰기 (old showPrompt). */
     private fun showPrompt(a: Activity, text: String) = onMain {

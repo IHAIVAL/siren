@@ -108,6 +108,14 @@ class RoundTest {
         assertEquals(15, shortShots)
     }
 
+    /** Plan S3: Android's split screen and back come last again (old app), only when the window is not in one already. */
+    @Test fun splitScreenStepsComeLastWhenTheWindowIsWhole() {
+        assertEquals(listOf("landscape", "portrait", "split screen", "whole screen"), SelfTest.planKeys(411, 891, foldable = false, canSplit = true))
+        assertEquals(listOf("landscape", "portrait", "unfolded", "landscape", "portrait", "folded", "split screen", "whole screen"),
+            SelfTest.planKeys(369, 905, foldable = true, canSplit = true))
+        assertEquals(listOf("landscape", "portrait"), SelfTest.planKeys(411, 891, foldable = false, canSplit = false))
+    }
+
     @Test fun stepPicturesShrinkToTheLyricsOnlyBeforeRunningOut() {
         assertEquals(2, Round.stepShots(left = 10, stepsAfter = 3))
         assertEquals(1, Round.stepShots(left = 3, stepsAfter = 3))
