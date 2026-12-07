@@ -48,10 +48,15 @@ object PlateauRows {
      * on the cover screen, 44 on the wide cards; ⏮ ⏭ 36; shuffle / repeat 23; ＋ ♡ ⋮ 24). An [Item]'s sp holds its glyph's
      * size. Ally QA 12-06: Next sized them by their boxes, ⏯ a fifth bigger than old on the phone.
      */
-    const val PLAY_DP = 48f
-    const val PLAY_COVER_DP = 42f
-    const val PLAY_WIDE_DP = 44f
-    const val SKIP_DP = 36f
+    /**
+     * 2.0.0 b68 item 29 (user "플래토 재생 다음 이전 버튼만 조금 더 키우기"): ⏯ ⏮ ⏭ a seventh bigger on every form (full
+     * card, small plateau, raised block, folded bar); shuffle / repeat and ＋ ♡ ⋮ keep their sizes, the touch boxes too.
+     */
+    const val TRANSPORT_UP = 1.15f
+    const val PLAY_DP = 48f * TRANSPORT_UP
+    const val PLAY_COVER_DP = 42f * TRANSPORT_UP
+    const val PLAY_WIDE_DP = 44f * TRANSPORT_UP
+    const val SKIP_DP = 36f * TRANSPORT_UP
     const val SIDE_DP = 23f
     const val ACTION_DP = 24f
     /** Shuffle / repeat when on: white and slightly larger (§3.1). */
@@ -113,7 +118,7 @@ object PlateauRows {
     const val FOLD_H = 53.7f
     /** Old FoldBar: the remaining time's room on the artist's line, and ⏯'s glyph (21dp paused, 22 playing). */
     const val FOLD_TIME_W = 58f
-    const val FOLD_PLAY_DP = 21.5f
+    const val FOLD_PLAY_DP = 21.5f * TRANSPORT_UP
 
     fun height(sheet: Float, form: Form = Form(), compact: Float = 0f): Float = lerp(lerp(form.h, compactH(form), compact), MINI_H, sheet)
 
@@ -319,8 +324,11 @@ object PlateauRows {
      * 12dp above seekY (33.1dp tall), the wide card its foot 10dp under seekY.
      */
     const val BLEED_LINE = 14.1f
-    /** The phone-on-its-side card's room between the times row and the transport, over 0.20.0's (0.0.7 feedback 15). */
-    const val PHONE_SIDE_ROOM = 8f
+    /**
+     * The phone-on-its-side card's room between the times row and the transport, over 0.20.0's (0.0.7 feedback 15); 4dp
+     * more with ⏯'s bigger glyph (b68 item 29), so its top stays 2dp under the times there.
+     */
+    const val PHONE_SIDE_ROOM = 12f
     const val WIDE_LINE = 3f
 
     /** A text part's size from its row's height (the compact and raised forms; the full card names its sizes). */
