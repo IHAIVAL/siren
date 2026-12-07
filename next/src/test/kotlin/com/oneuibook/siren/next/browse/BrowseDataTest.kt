@@ -405,6 +405,52 @@ class BrowseDataTest {
         assertEquals("a place Spotify won't read: what was seen", "Seen Album", l[1].title)
     }
 
+    /**
+     * 0.0.15 home-recent R1 ("홈탭 최근 재생은 새로 뜨질 않음"): the wiring, not notePlaying called by hand. The player's
+     * states, the place going from A to B, put B in front of the recent grid and bump its version; a name that comes late
+     * fills the front tile; a play from a list of songs (no place) adds nothing.
+     */
+    @Test fun playerStatesPutThePlaceInFrontOfTheRecentGrid() {
+        val f = Fixtures("recent_wire")
+        val m = f.model
+        fun track(id: String) = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId("spotify:$id"), "Song $id", "Artist", "Album $id",
+            200_000, "https://i.scdn.co/image/$id")
+        fun state(id: String, uri: String?, name: String = "", playing: Boolean = true, pos: Long = 0) = com.oneuibook.siren.next.state.PlayerState(
+            track = track(id), context = com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.PLAYLIST, name, null, uri),
+            playback = com.oneuibook.siren.next.state.Playback(playing = playing, positionMs = pos, reportedAtMs = 0, durationMs = 200_000))
+        val v0 = m.seenVersion
+        m.onState(state("t1", "spotify:playlist:A", "A list"), now = 0)
+        assertEquals("spotify:playlist:A", m.seen().first().uri)
+        m.onState(state("t2", "spotify:playlist:B"), now = 1000)
+        assertEquals("B in front", listOf("spotify:playlist:B", "spotify:playlist:A"), m.seen().map { it.uri })
+        assertTrue("the grid's key moves", m.seenVersion > v0 + 1)
+        m.onState(state("t2", "spotify:playlist:B", "B list"), now = 2000)
+        assertEquals("the late name fills the front tile", "B list", m.seen().first().title)
+        m.onState(state("t3", null), now = 3000)
+        assertEquals("a list of songs adds no place", "spotify:playlist:B", m.seen().first().uri)
+        // (R2: a song heard 30 s or more goes in front of "최근·많이 들은 곡" when the next comes; a skipped one does not)
+        m.onState(state("t4", "spotify:playlist:B", pos = 40_000), now = 4000)
+        m.onState(state("t5", "spotify:playlist:B", pos = 5_000, playing = false), now = 4100)
+        m.onState(state("t6", "spotify:playlist:B"), now = 4200)
+        assertEquals("heard: t4 only", listOf("t4"), m.heardByApp().map { it.id })
+        val heard = HomeRows.heard(f.spotify, m.heardByApp())
+        assertEquals("first in the row, no request for it", "t4", heard.firstOrNull()?.id)
+    }
+
+    /** R3: Spotify's history is asked again once a song has played and 30 minutes have passed, never without a play. */
+    @Test fun historyIsAskedAgainOnlyAfterAPlayAndHalfAnHour() {
+        val f = Fixtures("recent_again")
+        val m = f.model
+        assertFalse("the first look takes what is kept", m.historyDue(now = 1_000))
+        assertFalse("no play: not asked again", m.historyDue(now = 1_000 + BrowseModel.HISTORY_AGAIN_MS + 1))
+        m.onState(com.oneuibook.siren.next.state.PlayerState(
+            track = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId("spotify:x"), "X", "Y"),
+            playback = com.oneuibook.siren.next.state.Playback(playing = true)), now = 2_000)
+        assertFalse("a play, but not half an hour", m.historyDue(now = 1_000 + 60_000))
+        assertTrue("a play and half an hour: asked again", m.historyDue(now = 1_000 + BrowseModel.HISTORY_AGAIN_MS + 1))
+        assertFalse("once", m.historyDue(now = 1_000 + BrowseModel.HISTORY_AGAIN_MS + 2))
+    }
+
     /** API diet A7: a tile's playlist or artist found in the lists already here is not asked again. */
     @Test fun recentTilesUseTheListsAlreadyHere() {
         val f = Fixtures("recent2")

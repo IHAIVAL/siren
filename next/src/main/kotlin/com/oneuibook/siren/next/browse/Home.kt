@@ -76,6 +76,7 @@ object HomeRows {
     private const val TOP_ARTISTS = "/me/top/artists?limit=20&time_range=medium_term"
     private const val FOLLOWING = "/me/following?type=artist&limit=50"
     const val RECENT = "/me/player/recently-played?limit=50"
+    const val RECENT_PREFIX = "/me/player/recently-played"
     /** The most songs in the heard row (15 columns of three). */
     const val HEARD_MAX = 45
 
@@ -106,8 +107,10 @@ object HomeRows {
     }
 
     /** The songs heard lately, most (four weeks, six months) and over the years, each once, in that order (user 12-01). */
-    fun heard(s: com.oneuibook.siren.next.spotify.SpotifyBrowse): List<BrowseItem> {
+    fun heard(s: com.oneuibook.siren.next.spotify.SpotifyBrowse, app: List<BrowseItem> = emptyList()): List<BrowseItem> {
         val out = LinkedHashMap<String, BrowseItem>()
+        // (0.0.15 home-recent R2: what the app played first, no request)
+        app.forEach { if (out.size < HEARD_MAX) out.putIfAbsent(it.id, it) }
         for (p in listOf(RECENT, "/me/top/tracks?limit=20&time_range=short_term", "/me/top/tracks?limit=20&time_range=medium_term",
             "/me/top/tracks?limit=50&time_range=long_term")) {
             runCatching { Items.tracksOf(s.page(p), 50) }.getOrDefault(emptyList()).forEach { if (out.size < HEARD_MAX) out.putIfAbsent(it.id, it) }
@@ -329,7 +332,12 @@ private fun ApiRail(m: BrowseModel, a: BrowseActions, number: Int, title: String
 private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
     val ctx = LocalContext.current
     val win = rememberWin()
-    val got = rememberLoaded(m.spotify, "recent" to (refresh to m.seenVersion)) {
+    // (0.0.15 home-recent R3: Spotify's history asked again once a song has played and half an hour has passed)
+    var again by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { m.historyDue() }) again++
+    }
+    val got = rememberLoaded(m.spotify, "recent" to (refresh to (m.seenVersion to again))) {
         HomeRows.recentPlaces(m.spotify, m.spotify.page(HomeRows.RECENT), m.seen(), 8, ctx.getString(R.string.lib_liked))
     }
     val tiles = (got as? Loaded.Ok)?.value
@@ -420,7 +428,7 @@ private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier:
 /** The songs heard lately and most, in pages of card columns. */
 @Composable
 private fun HeardRow(m: BrowseModel, a: BrowseActions, number: Int, refresh: Int, liked: Set<String>) {
-    val got = rememberLoaded(m.spotify, "heard" to refresh) { HomeRows.heard(m.spotify) }
+    val got = rememberLoaded(m.spotify, "heard" to (refresh to m.heardVersion)) { HomeRows.heard(m.spotify, m.heardByApp()) }
     val l = (got as? Loaded.Ok)?.value ?: return
     if (l.isEmpty()) return
     LaunchedEffect(l) { m.liked.check(l.map { it.id }) }

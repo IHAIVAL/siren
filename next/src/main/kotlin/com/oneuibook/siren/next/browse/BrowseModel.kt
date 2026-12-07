@@ -258,26 +258,111 @@ class BrowseModel(
     var seenVersion by mutableStateOf(0)
         private set
 
-    fun seen(): List<SeenPlace> = runCatching {
+    /** Read from the settings once, then kept here (0.0.15 home-recent: the first draw parsed it on the main thread each time). */
+    @Volatile private var seenList: List<SeenPlace>? = null
+
+    fun seen(): List<SeenPlace> = seenList ?: runCatching {
         val a = JSONArray(prefs.getString("home_seen", "[]"))
         (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.takeIf { it.length() == 3 }?.let { SeenPlace(it.optString(0), it.optString(1), it.optString(2).ifEmpty { null }) } }
-    }.getOrDefault(emptyList())
+    }.getOrDefault(emptyList()).also { seenList = it }
 
     /**
-     * The shell calls this when a song starts from a place (album, playlist, artist, the liked songs): it goes to the front
-     * of home's recent grid at once (user 12-01 "최근 재생에 추가 안됨"; Spotify lists a play only after a while).
+     * A song started from a place (album, playlist, artist, the liked songs): it goes to the front of home's recent grid
+     * at once (user 12-01 "최근 재생에 추가 안됨"; Spotify lists a play only after a while). [onState] calls it (0.0.15
+     * home-recent R1: nothing did, so the grid never changed). A place already in front whose name came late gets it.
      */
     fun notePlaying(contextUri: String, title: String, image: String?) {
         val ok = contextUri == "liked" || contextUri.endsWith(":collection") || contextUri.startsWith("spotify:playlist:") ||
             contextUri.startsWith("spotify:album:") || contextUri.startsWith("spotify:artist:")
         if (!ok) return
         val l = seen()
-        if (l.firstOrNull()?.uri == contextUri) return
-        val next = (listOf(SeenPlace(contextUri, title, image)) + l.filter { it.uri != contextUri }).take(8)
+        val front = l.firstOrNull()
+        if (front?.uri == contextUri && (front.title.isNotEmpty() || title.isEmpty()) && (front.image != null || image == null)) return
+        val head = if (front?.uri == contextUri) SeenPlace(contextUri, title.ifEmpty { front.title }, front.image ?: image)
+            else SeenPlace(contextUri, title, image)
+        val next = (listOf(head) + l.filter { it.uri != contextUri }).take(8)
+        seenList = next
         val a = JSONArray()
         next.forEach { a.put(JSONArray().put(it.uri).put(it.title).put(it.image ?: "")) }
         prefs.edit().putString("home_seen", a.toString()).apply()
         seenVersion++
+    }
+
+    // ---- what the app played (0.0.15 home-recent R1–R3)
+    private var lastState: com.oneuibook.siren.next.state.PlayerState? = null
+    /** A song played since Spotify's history was last asked for (R3). */
+    @Volatile var playedSinceHistory = false
+        private set
+    /** When this run last asked for Spotify's history (R3); 0: not yet. */
+    @Volatile var historyAskedAt = 0L
+        private set
+    var heardVersion by mutableStateOf(0)
+        private set
+    @Volatile private var heardList: List<BrowseItem>? = null
+
+    /**
+     * Each state of the player (SirenApp's one subscription): the place it plays from goes to the front of the recent grid
+     * as it plays (R1), a Spotify song heard [HEARD_MS] or more goes to the front of "최근·많이 들은 곡" when the next one
+     * comes (R2), and a play marks the history to be asked again (R3). Main thread.
+     */
+    fun onState(s: com.oneuibook.siren.next.state.PlayerState, now: Long = android.os.SystemClock.elapsedRealtime()) {
+        val t = s.track
+        val uri = s.context.uri
+        if (t != null && s.playback.playing && !uri.isNullOrEmpty()) {
+            val name = s.context.name.ifEmpty { if (uri.startsWith("spotify:album:")) t.album else "" }
+            notePlaying(uri, name, s.context.artUrl ?: t.artUrl)
+        }
+        if (t != null && s.playback.playing) playedSinceHistory = true
+        val prev = lastState
+        val pt = prev?.track
+        if (pt != null && pt.id != t?.id && pt.id.source == Source.SPOTIFY && prev.playback.positionAt(now) >= HEARD_MS) noteHeard(pt)
+        lastState = s
+    }
+
+    /** The songs the app played lately, newest first (R2). */
+    fun heardByApp(): List<BrowseItem> = heardList ?: runCatching {
+        val a = JSONArray(prefs.getString("home_heard_app", "[]"))
+        (0 until a.length()).mapNotNull { i ->
+            a.optJSONObject(i)?.let { o ->
+                BrowseItem("track", o.optString("id"), o.optString("uri"), o.optString("t"), o.optString("a"), o.optString("i").ifEmpty { null },
+                    durationMs = o.optLong("d"), albumName = o.optString("al"))
+            }
+        }
+    }.getOrDefault(emptyList()).also { heardList = it }
+
+    private fun noteHeard(t: com.oneuibook.siren.next.state.Track) {
+        val id = t.id.local
+        val item = BrowseItem("track", id, "spotify:track:$id", t.title, t.artist, t.artUrl, durationMs = t.durationMs, albumName = t.album)
+        val next = (listOf(item) + heardByApp().filter { it.id != id }).take(HEARD_KEEP)
+        heardList = next
+        val a = JSONArray()
+        next.forEach { a.put(JSONObject().put("id", it.id).put("uri", it.uri).put("t", it.title).put("a", it.subtitle).put("i", it.image ?: "")
+            .put("d", it.durationMs).put("al", it.albumName)) }
+        prefs.edit().putString("home_heard_app", a.toString()).apply()
+        heardVersion++
+    }
+
+    /**
+     * Home shows the recent grid: Spotify's history is kept 6 hours (API_MIN_PLAN C4), but once a song has played since
+     * it was asked and [HISTORY_AGAIN_MS] have passed, it is asked once more (R3: what played on other devices comes in).
+     * Off the main thread.
+     */
+    fun historyDue(now: Long = android.os.SystemClock.elapsedRealtime()): Boolean {
+        if (historyAskedAt == 0L) { historyAskedAt = now; return false }
+        if (!playedSinceHistory || now - historyAskedAt < HISTORY_AGAIN_MS) return false
+        spotify.forget(HomeRows.RECENT_PREFIX)
+        historyAskedAt = now
+        playedSinceHistory = false
+        return true
+    }
+
+    /** The self-test's line (R4). */
+    fun recentLine(now: Long = android.os.SystemClock.elapsedRealtime()): String {
+        val l = seen()
+        return "seen ${l.size} places" + (l.firstOrNull()?.let { " (front ${it.uri.substringBeforeLast(':')}" + (if (it.title.isEmpty()) ", no name" else "") + ")" } ?: "") +
+            ", app heard ${heardByApp().size} songs, history asked " +
+            (if (historyAskedAt == 0L) "not yet this run" else "${(now - historyAskedAt) / 60_000} min ago") +
+            (if (playedSinceHistory) ", played since" else "")
     }
 
     /** Shown pages ask this when they appear; once per process, then from the cache. */
@@ -292,6 +377,11 @@ class BrowseModel(
         const val LIKED_TITLE = ""
         /** How long the last pull's loading can hold off the next pull. */
         const val REFRESH_BUSY_MS = 20_000L
+        /** A song heard this long goes to the front of "최근·많이 들은 곡" (R2). */
+        const val HEARD_MS = 30_000L
+        const val HEARD_KEEP = 20
+        /** Spotify's history asked again after a play and this long (R3). */
+        const val HISTORY_AGAIN_MS = 30L * 60_000
         fun profileOf(o: JSONObject) = Profile(o.optString("display_name").ifEmpty { o.optString("id") }, Items.image(o, 160),
             o.optString("product"), o.optString("id"))
     }
