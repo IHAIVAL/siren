@@ -277,7 +277,20 @@ class SirenApp : Application() {
         // the source's own Korean lines are looked for in a Korean app only (old rule), and only when Settings > Lyrics
         // wants them; providers in the user's order, switched-off ones skipped
         val korean = java.util.Locale.getDefault().language == "ko"
-        val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4))
+        // (0.0.17 T1: Apple Music's TTML by the song's ISRC, only from what is already at hand: a kept Spotify /tracks/{id}
+        // answer (the song info panel's), the Apple Music page's own value; nothing is asked of Spotify for it)
+        val isrcOf: (String) -> String? = { key ->
+            runCatching {
+                val id = com.oneuibook.siren.next.state.TrackId(key)
+                when (id.source) {
+                    com.oneuibook.siren.next.state.Source.SPOTIFY -> browse.spotify.saved("/tracks/${id.local}")?.optJSONObject("external_ids")?.optString("isrc")
+                    com.oneuibook.siren.next.state.Source.APPLE -> com.oneuibook.siren.next.apple.AppleMusic.isrcOf(id.local)
+                    else -> null
+                }
+            }.getOrNull()?.trim()?.ifEmpty { null }
+        }
+        val ttmlMisses = com.oneuibook.siren.next.lyrics.Misses(java.io.File(cacheDir, "lyrics_ttml_miss.json"), com.oneuibook.siren.next.lyrics.AppleTtml.MISS_TTL_MS)
+        val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4), isrcOf, ttmlMisses)
         val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"))
         // (old L1-B4: another version's lyrics when nothing had any; `lyr_loose`, on by default, no settings row in 0.20.0)
         val loose = com.oneuibook.siren.next.lyrics.Loose(pick.providers, Executors.newFixedThreadPool(4),
@@ -300,7 +313,7 @@ class SirenApp : Application() {
             fill.run(q, pick.find(q, wantKo, sync, key), wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) })
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
                 ?.let { r -> machineTranslate(r) ?: r }
-        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) })
+        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) })
         // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan
         // lyric video's burned-in lines are read in the background (Wi-Fi, charging, Settings > Lyrics) and put on them
         val videoOcr = com.oneuibook.siren.next.lyrics.VideoOcr
