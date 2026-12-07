@@ -736,7 +736,7 @@ fun PlayerScreen(
             // not drawn at all once gone, its seek bar's wave stopped)
             val plA = lay.plateauAlpha
             if (plA > 0.004f) Box(Modifier.at(pl).graphicsLayer { alpha = plA }.then(if (controlsAway) Swallow else Modifier)) {
-            Plateau(s.copy(track = shownTrack), LBox(0f, 0f, pl.w, pl.h), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, slideActions,
+            Plateau(s.copy(track = shownTrack), LBox(0f, 0f, pl.w, pl.h), motion.progress.sheet * lay.raise, lay.form, label, slideActions,
                 // (0.0.7 feedback 4, "상단 가사 원문만 띄워서 크기 확보": the original line alone, larger by what the
                 // translation took)
                 pillLines?.let { pl0 -> { m, sp -> LyricsPreview(pl0, lpos, m, LyricsStyle(sp * RAISED_LINE_K, sp * 0.8f), fit = true, captions = false) } },

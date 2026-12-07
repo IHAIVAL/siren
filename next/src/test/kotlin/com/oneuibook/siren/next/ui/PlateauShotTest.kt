@@ -52,13 +52,13 @@ class PlateauShotTest {
         override fun output() {}
     }
 
-    private fun shot(name: String, compact: Float, sheet: Float, dark: Boolean = true, state: PlayerState = this.state): Pair<Bitmap, Float> {
+    private fun shot(name: String, sheet: Float, dark: Boolean = true, state: PlayerState = this.state): Pair<Bitmap, Float> {
         val w = 395f
-        val h = PlateauRows.height(compact, sheet)
+        val h = PlateauRows.height(sheet)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
             Box(Modifier.fillMaxSize().background(Color(0xFF202838))) {
-                Plateau(state, LBox(8f, 8f, 8f + w, 8f + h), compact, sheet, PlateauRows.Form(), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none,
+                Plateau(state, LBox(8f, 8f, 8f + w, 8f + h), sheet, PlateauRows.Form(), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none,
                     { m, sp -> androidx.compose.foundation.text.BasicText("Lyric line here", m, style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = androidx.compose.ui.unit.TextUnit(sp, androidx.compose.ui.unit.TextUnitType.Sp))) }, dark)
             }
         }
@@ -102,10 +102,10 @@ class PlateauShotTest {
         val S = com.oneuibook.siren.next.settings.Looks
         QualityLook.testMs = 1_234L
         try {
-            val q = PlateauRows.of(395f, 0f, 0f)[Part.QUALITY].box
-            val plainShot = shot("quality_plain", 0f, 0f)
+            val q = PlateauRows.of(395f, 0f)[Part.QUALITY].box
+            val plainShot = shot("quality_plain", 0f)
             S.set(prefs, S.RAINBOW, true)
-            val rainbowShot = shot("quality_rainbow", 0f, 0f)
+            val rainbowShot = shot("quality_rainbow", 0f)
             S.set(prefs, S.RAINBOW, false)
             val plain = colourful(plainShot.first, plainShot.second, q)
             val rainbow = colourful(rainbowShot.first, rainbowShot.second, q)
@@ -116,7 +116,7 @@ class PlateauShotTest {
             assertTrue(QualityLook.hiRes(hi.fileQuality))
             assertTrue("16 bit / 44.1 kHz does not shine", !QualityLook.hiRes(com.oneuibook.siren.next.state.Quality("FLAC", 900, 16, 44.1f)))
             QualityLook.testMs = 6_000L   // (the band of light over the middle of the line: 1.5 widths moved)
-            val (b, d) = shot("quality_hires", 0f, 0f, state = hi)
+            val (b, d) = shot("quality_hires", 0f, state = hi)
             var warm = 0
             for (y in ((q.t + 8f) * d).toInt() until ((q.b + 8f) * d).toInt()) for (x in ((q.l + 8f) * d).toInt() until ((q.r + 8f) * d).toInt()) {
                 if (x !in 0 until b.width || y !in 0 until b.height) continue
@@ -136,8 +136,8 @@ class PlateauShotTest {
     }
 
     @Test fun lightTheme() {
-        val (b, d) = shot("full_light", 0f, 0f, dark = false)
-        val rows = PlateauRows.of(395f, 0f, 0f)
+        val (b, d) = shot("full_light", 0f, dark = false)
+        val rows = PlateauRows.of(395f, 0f)
         // ink on a light face: the play button's middle is dark, its surroundings light
         val p = rows[Part.PLAY].box
         val c = b.getPixel(((p.cx + 8f - 3f) * d).toInt(), ((p.cy + 8f) * d).toInt())
@@ -145,9 +145,10 @@ class PlateauShotTest {
     }
 
     @Test fun formsDrawTheirParts() {
-        for ((name, cs) in listOf("full" to (0f to 0f), "compact" to (1f to 0f), "raised" to (0f to 1f), "half_compact" to (0.5f to 0f))) {
-            val (b, d) = shot(name, cs.first, cs.second)
-            val rows = PlateauRows.of(395f, cs.first, cs.second)
+        // (b67: the lyrics page's compact form is gone; the full card and the raised block)
+        for ((name, sheet) in listOf("full" to 0f, "raised" to 1f)) {
+            val (b, d) = shot(name, sheet)
+            val rows = PlateauRows.of(395f, sheet)
             // the play glyph is white where the play button is
             assertTrue("$name play", bright(b, d, rows[Part.PLAY].box) > 20)
             if (rows[Part.TITLE].alpha > 0.9f) assertTrue("$name title", bright(b, d, rows[Part.TITLE].box) > 20)

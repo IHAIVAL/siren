@@ -779,9 +779,10 @@ abstract class BehaviourRig {
                 // L5 (diff items 26-28): one column, the old small plateau's height (the card's foot from 24dp over its bar's
                 // line: phone 144, beside the pages 117), the buttons' foot 10dp over it, their right end the lines' inset + 1
                 // in from the pane (old drawSing0; 33dp in the unfolded split, where the lines sit as in the full screen)
-                if (lo.plateauCompact >= 0.99f) {
+                if (lo.let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) }) {
                     val aa2 = textAt("Aa")
-                    val want = com.oneuibook.siren.next.layout.PlateauRows.compactH(lo.form)
+                    // (b67, user "축소 플래토 안하기로 했잖아": the whole card's height, as on the player)
+                    val want = lo.form.h
                     // (0.0.7 feedback 14: the lines start 24dp in now; the buttons keep ending where the old lines' inset was)
                     val LL = com.oneuibook.siren.next.layout.LyricsLook
                     // (in the 폴드 울트라's split the lines sit as in the full screen, from the window's middle)
@@ -789,7 +790,7 @@ abstract class BehaviourRig {
                     val inset = maxOf(12f, oldL - lo.pane.l + 1f)
                     val sing = textAt("Sing")
                     val right = if (sing != null) null else aa2?.let { it.first + 15f }
-                    check("L5", "가사 화면: 작은 플래토 높이·버튼 자리 0.20.0과 같음",
+                    check("L5", "가사 화면: 플래토는 플레이어와 같은 온전한 높이, 버튼 자리 0.20.0과 같음",
                         aa2 != null && kotlin.math.abs(lo.plateau.h - want) < 0.5f && kotlin.math.abs(aa2.second + 15f - (lo.plateau.t - 10f)) < 1.5f &&
                             (right == null || kotlin.math.abs(right - (lo.pane.r - inset)) < 1.5f) &&
                             // (the 폴드 울트라 split on its side, measured on the old app: Sing's right end 33dp in, lines 22sp;
@@ -954,7 +955,7 @@ abstract class BehaviourRig {
             // with them gone. Two columns: nothing hides.
             app.store.update { it.copy(playback = it.playback.copy(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
             at(1f, 0f, 1f)
-            val one = lay().plateauCompact >= 0.99f
+            val one = lay().let { (it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED || it.form.kind == com.oneuibook.siren.next.layout.Classic.Form.BLEED_SIDE) }
             val shownAa = textAt("Aa") != null
             val pl0 = lay().plateau
             settle(5300)
@@ -1643,7 +1644,7 @@ abstract class BehaviourRig {
                 app.store.update { it.copy(upNext = listOf(t2)) }
                 settle(300)
                 val pl = lay().plateau
-                val nx = com.oneuibook.siren.next.layout.PlateauRows.of(pl.w, 0f, 0f, lay().form)[com.oneuibook.siren.next.layout.PlateauRows.Part.NEXT].box.offset(pl.l, pl.t)
+                val nx = com.oneuibook.siren.next.layout.PlateauRows.of(pl.w, 0f, lay().form)[com.oneuibook.siren.next.layout.PlateauRows.Part.NEXT].box.offset(pl.l, pl.t)
                 f.sent.clear()
                 val t = SystemClock.uptimeMillis()
                 val v = act.window.decorView
@@ -1934,7 +1935,13 @@ abstract class BehaviourRig {
             textAt("Aa")?.let { aa7 ->
                 tap(aa7.first, aa7.second)
                 var r7 = textAt(str("lyrics_info"))
-                if (r7 == null) { drag(aa7.first, h * 0.62f, aa7.first, h * 0.25f); r7 = textAt(str("lyrics_info")) }
+                // (the menu opens up from Aa; scrolled from inside it, just over the button: b67's whole plateau stands
+                // higher than the compact one did, so a fixed 62 % of the window can be under the menu)
+                // (down from Aa at the top: from its lower part up)
+                if (r7 == null) {
+                    if (aa7.second < h / 2f) drag(aa7.first, h * 0.62f, aa7.first, h * 0.25f) else drag(aa7.first, aa7.second - 60f, aa7.first, h * 0.12f)
+                    r7 = textAt(str("lyrics_info"))
+                }
                 if (r7 != null) tap(r7.first, r7.second)
                 val line = str("lyrics_info_lyrics").replace("%1\$s", song.source.ifEmpty { "?" })
                 waitFor { textAt(line) != null }
