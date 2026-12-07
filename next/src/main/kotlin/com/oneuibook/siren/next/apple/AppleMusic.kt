@@ -473,6 +473,28 @@ object AppleMusic : ApplePage {
         }
     }
 
+    // ------------------------------------------------------------------ ISRC (0.0.17 T1)
+
+    /** The ISRCs the page gave for its songs (the playing one, the queue), by Apple id: the lyrics' TTML is found by them. */
+    private val isrcs = object : LinkedHashMap<String, String>(64, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, String>) = size > 600
+    }
+
+    private fun keepIsrc(o: JSONObject) {
+        val l = ArrayList<JSONObject>()
+        o.optJSONObject("item")?.let { l += it }
+        o.optJSONArray("queue")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { l += it } }
+        synchronized(isrcs) {
+            for (x in l) {
+                val id = x.optString("id"); val isrc = x.optString("isrc").trim()
+                if (id.isNotEmpty() && isrc.isNotEmpty()) isrcs[id] = isrc
+            }
+        }
+    }
+
+    /** An Apple Music song's ISRC as the page gave it, or null (nothing is asked for it). */
+    @JvmStatic fun isrcOf(id: String): String? = synchronized(isrcs) { isrcs[id] }
+
     class Bridge {
         @JavascriptInterface fun on(n: String?, kind: String?, json: String?) {
             if (!verifyNonce(n) || kind == null) return
@@ -492,7 +514,7 @@ object AppleMusic : ApplePage {
                         applyStatus(o)
                         if (authorized) { try { signIn?.dismiss() } catch (_: Exception) {} }
                     }
-                    "state" -> listener?.onState(o)
+                    "state" -> { keepIsrc(o); listener?.onState(o) }
                     "error" -> listener?.onError(o.optString("msg"))
                     "res" -> {
                         val cb = calls.remove(o.optInt("id")) ?: return@post
