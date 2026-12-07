@@ -89,6 +89,15 @@
             </intent-filter>
         </service>
 
+        <!-- 2.0.0 item 20: media keys from other apps (Good Lock's remote, music widgets), as 0.20.0's MediaButtons -->
+        <receiver
+            android:name=".playback.MediaButtons"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <!-- P5 (old PregenJob): liked songs' lyrics and mirrors made ahead, on Wi-Fi, battery not low (Settings > Storage) -->
         <service
             android:name=".pregen.PregenJob"

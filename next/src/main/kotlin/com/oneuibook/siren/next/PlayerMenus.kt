@@ -7,6 +7,7 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.output.LocalRoutes
 import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.settings.SystemEq
@@ -75,6 +76,8 @@ class PlayerMenus(
         val a = host.anchor("device")
         app.routes.read()
         val spotify = app.store.value.track?.id?.source != Source.LOCAL
+        // (item 26: this device's own row says what it is: "이 태블릿" on a tablet, with its icon)
+        val form = DeviceForm.of(activity)
         val build = { connect: List<com.oneuibook.siren.next.spotify.Device>?, limited: Boolean ->
             val s = app.store.value
             val local = app.routes.now.value
@@ -84,14 +87,14 @@ class PlayerMenus(
                 is Outputs.Row.Local -> {
                     val route = r.route
                     val name = when {
-                        route == null -> str(R.string.this_phone)
+                        route == null -> str(DeviceForm.labelRes(form))
                         route.name.isNotEmpty() -> route.name
                         route.kind == OutputDevice.Kind.USB -> str(R.string.output_usb)
                         else -> str(R.string.output_wired)
                     }
-                    e += MenuEntry(name, glyph = if (route == null) Glyph.DEVICE_PHONE else Outputs.routeGlyph(route), checked = r.current, checkable = true) { pick(r) }
+                    e += MenuEntry(name, glyph = if (route == null) DeviceForm.glyph(form) else Outputs.routeGlyph(route), checked = r.current, checkable = true) { pick(r) }
                 }
-                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type), checked = r.current, checkable = true,
+                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type, r.device.name), checked = r.current, checkable = true,
                     dim = r.device.restricted) { pick(r) }
                 is Outputs.Row.ConnectNote -> e += MenuEntry(str(if (r.limited) R.string.output_limit else R.string.output_no_devices))
                 Outputs.Row.FindBluetooth -> e += MenuEntry(str(R.string.output_find_bt), glyph = Glyph.BLUETOOTH) { pick(r) }

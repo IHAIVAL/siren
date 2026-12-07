@@ -88,7 +88,23 @@ object SpotifyWebDevice : InAppDevice {
     var playingHere: () -> Boolean = { false }
     @Volatile private var preserveUntil = Long.MIN_VALUE / 2
     /** C1: the page is kept awake (a song plays here, or one was asked for in the last 15 s). */
-    internal fun holds(): Boolean = playingHere() || android.os.SystemClock.elapsedRealtime() < preserveUntil
+    internal fun holds(): Boolean = playingHere() || screenOffOnTop || android.os.SystemClock.elapsedRealtime() < preserveUntil
+
+    /**
+     * 2.0.0 item 30 (user "커넥트 화면 꺼진 기기로는 안보내짐"): the screen went off with Siren on top. The page was paused
+     * with the window, and a transfer from another device found no one answering. It now stays awake until Siren comes
+     * on screen again (or another app's): the process is not frozen then, only its window is hidden. In the background
+     * behind another app Android may freeze the process; that is not changed here.
+     */
+    @Volatile private var screenOffOnTop = false
+
+    /** The activity stopped ([screenOff]: because the screen went off) or started again (false). Main thread. */
+    fun onScreenOff(screenOff: Boolean) {
+        screenOffOnTop = screenOff
+        if (!screenOff) return
+        (web as? KeepAliveWebView)?.keepVisible()
+        web?.let { runCatching { it.onResume(); it.resumeTimers() } }
+    }
 
     /**
      * C1 (Prism SpotifyWeb.wakeForBackground): a play is coming; for 15 s the page is kept awake even in the background,
@@ -109,6 +125,8 @@ object SpotifyWebDevice : InAppDevice {
         override fun onVisibilityChanged(changedView: android.view.View, visibility: Int) =
             super.onVisibilityChanged(changedView, if (holds()) android.view.View.VISIBLE else visibility)
         override fun onPause() { if (!holds()) super.onPause() }
+        /** The window was already hidden when [holds] began: the page is told it is visible again. */
+        fun keepVisible() = super.onWindowVisibilityChanged(android.view.View.VISIBLE)
     }
 
     override fun wake() {

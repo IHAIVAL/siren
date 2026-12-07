@@ -142,6 +142,15 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         LaunchedEffect(Unit) {
             androidx.compose.runtime.snapshotFlow { motion.open.targetValue > 0f }.collect { on -> if (on) last.openedOn = displayState.value }
         }
+        // (2.0.0 item 25 O2: the player opened or expanded while a song plays on another device asks Spotify once where
+        // it plays; another device may have taken it without a word to this one)
+        LaunchedEffect(Unit) {
+            var was = false to false
+            androidx.compose.runtime.snapshotFlow { (motion.open.targetValue >= 1f) to (motion.expand.targetValue >= 1f) }.collect { now ->
+                if ((now.first && !was.first) || (now.second && !was.second)) app.spotify.onPlayerShown()
+                was = now
+            }
+        }
         LaunchedEffect(displayNow, kind.split) {
             repeat(FOLD_SETTLE_FRAMES) { androidx.compose.runtime.withFrameNanos { } }
             if (last.display != displayNow && last.split && !kind.split && motion.expand.targetValue < 0.5f && motion.open.targetValue > 0f)

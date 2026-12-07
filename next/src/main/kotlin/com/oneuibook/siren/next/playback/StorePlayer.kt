@@ -28,6 +28,11 @@ interface PlayerControls {
  */
 class StorePlayer(private val state: () -> PlayerState, private val controls: PlayerControls) : SimpleBasePlayer(Looper.getMainLooper()) {
 
+    /** Who sent the command being handled (the session sets it: the controller's package), for the self-test (item 20 G3). */
+    @Volatile var sender: () -> String? = { null }
+
+    private fun log(what: String) = EventLogs.mediaKeys.add("session " + what + " from " + (sender() ?: "?"))
+
     fun changed() = invalidateState()
 
     override fun getState(): State {
@@ -62,11 +67,17 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
     private val done: ListenableFuture<*> = Futures.immediateVoidFuture()
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        log((if (playWhenReady) "play" else "pause") + if (playWhenReady == state().playback.playing) " (already so)" else "")
         if (playWhenReady != state().playback.playing) controls.toggle()
         return done
     }
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+        log(when (seekCommand) {
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> "next"
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> "previous"
+            else -> "seek"
+        })
         when (seekCommand) {
             Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> controls.next()
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> controls.previous()
