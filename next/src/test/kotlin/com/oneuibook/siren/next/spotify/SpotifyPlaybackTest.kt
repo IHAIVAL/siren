@@ -510,7 +510,7 @@ class SpotifyPlaybackTest {
     /**
      * C4 (Prism commandPlay): a 404 for the in-app device is tried again 250 ms later before any recovery (Next went
      * straight to the device list); a refused track list falls back to the song tapped; the user's repeat is sent again
-     * 250 ms after the play (Spotify drops it on a new play).
+     * when the in-app device's state shows Spotify dropped it on the new play (C9).
      */
     @Test fun connectC4PlayRetryOrder() {
         dev.ready = true; dev.deviceId = "PHONE"
@@ -524,6 +524,11 @@ class SpotifyPlaybackTest {
         assertTrue("no device list asked: $sent", sent.none { it.startsWith("GET /me/player/devices") })
         assertTrue(sent.none { it.startsWith("PUT /me/player/repeat") })
         runTimers(clock + 250)
+        // (API_MIN_PLAN C9, was "sent again 250 ms after the play": only when the in-app device's state shows another)
+        assertTrue(sent.toString(), sent.none { it.startsWith("PUT /me/player/repeat") })
+        pb.onSdkState(sdk("B", 0, repeat = 1))
+        assertTrue("the same repeat: not sent", sent.none { it.startsWith("PUT /me/player/repeat") })
+        pb.onSdkState(sdk("B", 1000, repeat = 0))
         assertTrue(sent.toString(), sent.last().startsWith("PUT /me/player/repeat?state=context&device_id=PHONE"))
 
         // a refused list (400): the tapped song alone

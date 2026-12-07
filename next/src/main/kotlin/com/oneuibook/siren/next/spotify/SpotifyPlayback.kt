@@ -583,7 +583,8 @@ class SpotifyPlayback(
      * C4, Prism Player.commandPlay's order (MIT, 259c566a): a 404 for the in-app device is tried once more 250 ms later
      * (it is often just registering); then the [fallback] track list; then the no-device recovery. Another refusal of the
      * context goes to the [fallback] list, a refused list to the [single] song tapped; no Premium, a lost sign-in and the
-     * request limit are said at once. Taken: the user's repeat sent again 250 ms later (Spotify drops it on a new play).
+     * request limit are said at once. Taken: the user's repeat sent again 250 ms later on another device (Spotify drops it
+     * on a new play); on the in-app device only when its state shows another one (C9).
      */
     private fun commandPlay(seq: Int, id: String?, body: String, fallback: String?, single: String?, fastRetry: Boolean, allowSingle: Boolean): Unit = io {
         if (seq != playSeq) return@io
@@ -612,8 +613,11 @@ class SpotifyPlayback(
     /** Spotify took play [seq] on [id]. */
     private fun played(seq: Int, id: String?) {
         if (seq != playSeq) return
-        if (id != null && id == device.deviceId) checkSound(seq, clock())
-        if (wantedRepeat != RepeatMode.OFF) later(250) { if (seq == playSeq && !yielded) sendRepeat(wantedRepeat, user = false) }
+        val here = id != null && id == device.deviceId
+        if (here) checkSound(seq, clock())
+        // (API_MIN_PLAN C9: on the in-app device its own state says the repeat Spotify has, and a different one is put
+        // back from there ([merge] → fixRepeat); only a play on another device, whose state comes later, sends it at once)
+        if (!here && wantedRepeat != RepeatMode.OFF) later(250) { if (seq == playSeq && !yielded) sendRepeat(wantedRepeat, user = false) }
     }
 
     /** Spotify took a play for the in-app device: it must say it plays within [SOUND_WAIT_MS], else the user is told. */
