@@ -501,6 +501,7 @@ private fun Storage(m: BrowseModel, a: BrowseActions) {
     }
     // (old storage page: the liked songs made ready ahead, P5)
     PregenGroup(m)
+    ArtistKeepGroup(m)
     BackupGroup(m, a)
 }
 

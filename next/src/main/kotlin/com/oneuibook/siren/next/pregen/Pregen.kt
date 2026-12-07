@@ -452,7 +452,13 @@ object Pregen {
         }
         Thread({
             var complete = false
-            try { complete = run(AppEnv(app), byHand) } catch (_: Throwable) { complete = false }
+            try {
+                complete = run(AppEnv(app), byHand)
+                // (ARTIST_PAGE_PLAN K6) then my artists' pages, in the same job
+                if (!cancel && stopped != STOP_LOGIN && stopped != STOP_NETWORK && com.oneuibook.siren.next.keep.ArtistAhead.enabled(app))
+                    com.oneuibook.siren.next.keep.ArtistAhead.run(com.oneuibook.siren.next.keep.ArtistKeep.of(app), app.browse.spotify, java.io.File(dir(app), LIST_FILE),
+                        com.oneuibook.siren.next.settings.Looks.appleArtist, { cancel })
+            } catch (_: Throwable) { complete = false }
             finally {
                 // (a clear asked while this run was going: done now, after its last write of the state)
                 if (clearAfterRun) { clearAfterRun = false; clearNow(app) }

@@ -245,6 +245,11 @@ class SirenApp : Application() {
             com.oneuibook.siren.next.spotify.SpotifyBrowse(api, java.io.File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
         )
         browse.local = library
+        // (ARTIST_PAGE_PLAN K5: "my" artists' page answers kept in the data folder too)
+        browse.spotify.pinDir = java.io.File(filesDir, "keep/browse")
+        browse.spotify.pinned = { p -> com.oneuibook.siren.next.browse.ArtistLoad.artistOf(p)?.let { com.oneuibook.siren.next.keep.ArtistKeep.of(this).isMine(it) } == true }
+        // (the emulator checks' build asks no one outside: no Apple artist pages)
+        if (ci) com.oneuibook.siren.next.browse.ArtistArt.net = com.oneuibook.siren.next.browse.ArtistArt.Net { _, _ -> null }
         // (PORT_PLAN P6: Spotify's web player reads the catalog first, and again while the developer API asks to wait)
         com.oneuibook.siren.next.spotify.SpotifyOpen.init(this, prefs, ci)
         browse.spotify.web = com.oneuibook.siren.next.spotify.SpotifyOpen

@@ -65,6 +65,16 @@ object ArtistLoad {
     /** Siren's web-player path for the artist's real top songs, related artists and About (null: not a Spotify id). */
     fun overviewPath(id: String): String? = if (SPOTIFY_ID.matches(id)) "/artists/$id/overview" else null
 
+    /**
+     * The answers the artist's page reads (its own, the web player's profile, top songs, releases): pinned for "my"
+     * artists (ARTIST_PAGE_PLAN K5).
+     */
+    fun paths(id: String): List<String> = listOfNotNull("/artists/$id", overviewPath(id), "/artists/$id/top-tracks?market=from_token") +
+        listOf("album" to 20, "single" to 30, "compilation" to 10).map { (g, n) -> "/artists/$id/albums?include_groups=$g&limit=${minOf(n, 10)}" }
+
+    /** The artist id of one of [paths] (null: not an artist's answer). */
+    fun artistOf(path: String): String? = if (path.startsWith("/artists/")) path.removePrefix("/artists/").substringBefore('/').substringBefore('?').takeIf { it.isNotEmpty() && it.all(Char::isLetterOrDigit) } else null
+
     /** The web player's profile answer ({tracks, artists, about}), waiting for its page; null when there is none. */
     fun overview(s: SpotifyBrowse, it: BrowseItem): JSONObject? = overviewPath(it.id)?.let { p -> s.web(p, true) }
 
