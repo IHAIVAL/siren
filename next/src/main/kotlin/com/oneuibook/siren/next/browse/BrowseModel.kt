@@ -104,7 +104,7 @@ class BrowseModel(
     /** Settings > Spotify account > sign out: the sign-in, the kept answers and the profile go. */
     fun logout(a: BrowseActions) {
         auth?.logout()
-        io.execute { spotify.forget("/") }
+        io.execute { spotify.erase("/") }
         _profile.value = null
         liked.forget()
         a.loggedOut()
@@ -286,7 +286,10 @@ sealed interface Loaded<out T> {
     data object Loading : Loaded<Nothing>
     data class Ok<T>(val value: T, val fresh: Boolean) : Loaded<T>
     /** [waitMs]: Spotify asked to wait this long (429), the list is asked again when it ends; [reason] as ApiError's. */
-    data class Failed(val code: Int, val message: String, val waitMs: Long = 0, val reason: String = "") : Loaded<Nothing>
+    data class Failed(val code: Int, val message: String, val waitMs: Long = 0, val reason: String = "") : Loaded<Nothing> {
+        /** Spotify asked to wait (not its day's budget): asked again by itself when the wait ends. */
+        val waiting: Boolean get() = code == 429 && reason != "budget"
+    }
 }
 
 /** A kept answer with nothing in it is not drawn (the row would hide, then come back when the fresh one arrives). */
@@ -306,21 +309,28 @@ fun <T> rememberLoaded(spotify: SpotifyBrowse, key: Any, load: () -> T): Loaded<
         mutableStateOf<Loaded<T>>(runCatching { spotify.fromSaved(load) }.getOrNull()?.takeUnless(::nothing)?.let { Loaded.Ok(it, false) } ?: Loaded.Loading)
     }
     LaunchedEffect(key) {
-        // (API diet A6, 0.0.8 b49 feedback 4–5: a list Spotify asked to wait for is asked again when the wait ends, a
-        // few times; what was shown stays meanwhile)
-        for (tries in 0 until 4) {
+        // (API diet A6, 0.0.8 b49 feedback 4–5: a list Spotify asked to wait for is asked again when the wait ends; what
+        // was shown stays meanwhile. 0.0.12 feedback B/D: for as long as the list is on screen, not four times and then
+        // grey cards for good)
+        while (true) {
             val r = withContext(Dispatchers.IO) { runCatching { load() } }
             val e = r.exceptionOrNull()
             if (e == null) { v = Loaded.Ok(r.getOrThrow(), true); break }
-            val api = e as? com.oneuibook.siren.next.spotify.ApiError
-            val code = api?.code ?: 0
-            val wait = maxOf(api?.waitMs ?: 0L, if (code == 429) spotify.browseWaitMs() else 0L)
-            if (v !is Loaded.Ok) v = Loaded.Failed(code, e.message ?: "", wait, api?.reason ?: "")
-            if (code != 429 || api?.reason == "budget") break
-            delay(maxOf(wait, 5_000L) + 500)
+            val f = failedOf(e, spotify)
+            if (v !is Loaded.Ok) v = f
+            if (!f.waiting) break
+            delay(maxOf(f.waitMs, 5_000L) + 500)
         }
     }
     return v
+}
+
+/** A load's failure as a [Loaded.Failed]: Spotify's code, reason and how long it asked to wait. */
+fun failedOf(e: Throwable, spotify: SpotifyBrowse): Loaded.Failed {
+    val api = e as? com.oneuibook.siren.next.spotify.ApiError
+    val code = api?.code ?: 0
+    val wait = maxOf(api?.waitMs ?: 0L, if (code == 429) spotify.browseWaitMs() else 0L)
+    return Loaded.Failed(code, e.message ?: "", wait, api?.reason ?: "")
 }
 
 /** What a failed list says: Spotify's wait in minutes (or seconds), its day's budget, or the plain "couldn't load". */

@@ -142,6 +142,21 @@ fun Caption(text: String) {
     BasicText(text, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp), style = Type.caption.copy(color = look.text2))
 }
 
+/**
+ * A list that could not load: what Spotify said ([failedText]: its wait in minutes, its day's budget, or "couldn't load")
+ * and, unless it asked to wait (asked again by itself when the wait ends), a button to try again (0.0.12 feedback D+,
+ * "불러오지 못했어요 … 다시 시도 없음"; one look for every page that loads a list).
+ */
+@Composable
+fun LoadFailed(f: Loaded.Failed, retry: () -> Unit) {
+    Caption(failedText(androidx.compose.ui.platform.LocalContext.current, f))
+    if (f.code != 429 && f.reason != "not_own_playlist") Row(Modifier.fillMaxWidth().testTag(TAG_RETRY), horizontalArrangement = Arrangement.Center) {
+        PillButton(BIcon.REPEAT, stringResource(R.string.retry), false, Modifier.height(44.dp)) { retry() }
+    }
+}
+
+internal const val TAG_RETRY = "load_retry"
+
 /** A horizontal row of cards: page margin 20dp at the start, the gap after each card (old Widgets.rail, gap = spacing + 4). */
 @Composable
 fun <T> Rail(items: List<T>, cardDp: Dp, gapDp: Int = 8, key: ((T) -> Any)? = null, card: @Composable (Int, T) -> Unit) {

@@ -131,7 +131,7 @@ dependencies {
 // picture test (ui/LyricsShotTest): the lyrics library lays its lines out off the main thread and shows them on a later
 // frame, which never comes after another UI test.
 tasks.withType<Test>().configureEach {
-    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); isFailOnNoMatchingTests = false }
+    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.ListingRetryTest"); isFailOnNoMatchingTests = false }
 }
 afterEvaluate {
     val unit = tasks.named<Test>("testDebugUnitTest")
@@ -140,7 +140,7 @@ afterEvaluate {
         group = "verification"
         testClassesDirs = files(provider { unit.get().testClassesDirs })
         classpath = files(provider { unit.get().classpath })
-        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest") }
+        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.ListingRetryTest") }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

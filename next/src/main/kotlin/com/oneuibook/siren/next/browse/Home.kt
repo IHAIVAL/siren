@@ -25,6 +25,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -193,6 +196,7 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
             item { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login) }
             return@PageFrame
         }
+        item(key = "wait") { WaitNotice(m) }
         val prefs = m.homePrefs
         val order = prefs.order()
         var n = 0
@@ -219,6 +223,38 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
         }
     }
 }
+
+/**
+ * While Spotify asks the app to wait (429), one line over the rows saying for how long (0.0.12 feedback B/D: the rows
+ * stood as grey cards without a word); the rows ask again by themselves when it ends. Where the web player could answer
+ * my own lists but is not signed in, its sign-in is offered with it.
+ */
+@Composable
+private fun WaitNotice(m: BrowseModel) {
+    val ctx = LocalContext.current
+    var wait by remember { mutableStateOf(0L) }
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            wait = m.spotify.browseWaitMs()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+    if (wait <= 0L) return
+    Column(Modifier.fillMaxWidth().testTag(TAG_WAIT)) {
+        Caption(failedText(ctx, Loaded.Failed(429, "", wait)))
+        val webOff = tick >= 0 && m.prefs.getBoolean(com.oneuibook.siren.next.spotify.SpotifyOpen.PREF, true) &&
+            !runCatching { com.oneuibook.siren.next.spotify.SpotifyOpen.signedIn() }.getOrDefault(true)
+        if (webOff) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            PillButton(BIcon.PROFILE, stringResource(R.string.open_signin), false, Modifier.height(44.dp)) {
+                val act = ctx as? android.app.Activity ?: return@PillButton
+                com.oneuibook.siren.next.spotify.SpotifyOpen.signIn(act) { tick++; m.pullRefresh() }
+            }
+        }
+    }
+}
+
+internal const val TAG_WAIT = "home_wait"
 
 /** Home's rows in order: user sections are the strings, the others [Shelf]s (old homeSpecs). */
 private fun homeSpecs(m: BrowseModel, ctx: android.content.Context): List<Any> {

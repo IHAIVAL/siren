@@ -127,12 +127,27 @@ class SpotifyBrowse(
         return runCatching {
             val text = f.readText()
             val at = text.substringBefore('\n').toLong()
-            if (now() - at > keepMs(path) || droppedSince(path, at)) { f.delete(); return null }
+            if (now() - at > keepMs(path)) { f.delete(); return null }
+            // (0.0.12 feedback B/D: an answer dropped by a pull to refresh or a change is not drawn or used again, but it
+            // stays on disk until a fresh one replaces it, the last thing to fall back on while Spotify asks to wait)
+            if (droppedSince(path, at)) return null
             val j = JSONObject(text.substringAfter('\n'))
             mem[path] = Saved(at, j)
             j
         }.getOrNull()
     }
+
+    /**
+     * The last answer kept for [path] however it was dropped ([forget]), within [keepMs]: what [get] falls back on when
+     * Spotify cannot answer (0.0.12 feedback B/D/D+, "좋아요·내 플레이리스트 빈 카드", "불러오지 못했어요").
+     */
+    fun lastKept(path: String): JSONObject? = saved(path) ?: runCatching {
+        val f = file(path)
+        if (!f.isFile) return null
+        val text = f.readText()
+        val at = text.substringBefore('\n').toLong()
+        if (now() - at > keepMs(path)) null else JSONObject(text.substringAfter('\n'))
+    }.getOrNull()
 
     private fun savedAt(path: String): Long = mem[path]?.at ?: run { saved(path); mem[path]?.at ?: 0L }
 
@@ -166,7 +181,7 @@ class SpotifyBrowse(
         if (s != null && unchanged(path)) return s
         val mine = CompletableFuture<JSONObject>()
         val running = flying.putIfAbsent(path, mine)
-        if (running != null) return runCatching { running.get() }.getOrElse { s ?: throw (it.cause ?: it) }
+        if (running != null) return runCatching { running.get() }.getOrElse { s ?: lastKept(path) ?: throw (it.cause ?: it) }
         try {
             val j = fetch(path)
             noteSnapshot(path, j)
@@ -175,7 +190,7 @@ class SpotifyBrowse(
             return j
         } catch (e: Exception) {
             mine.completeExceptionally(e)
-            return s ?: throw e
+            return s ?: lastKept(path) ?: throw e
         } finally {
             flying.remove(path)
         }
@@ -286,14 +301,24 @@ class SpotifyBrowse(
 
     private fun droppedSince(path: String, at: Long) = dropped.any { (k, t) -> path.startsWith(k) && at <= t }
 
-    /** Drops what is kept under these path prefixes (pull to refresh, a change): in memory and on disk. */
-    fun forget(vararg prefixes: String) {
+    /**
+     * Drops what is kept under these path prefixes (pull to refresh, a change): asked again before it is used, the old
+     * answers left on disk only to fall back on ([lastKept]) until fresh ones replace them. [erase]: gone from disk too
+     * (signing out).
+     */
+    fun forget(vararg prefixes: String) = drop(prefixes, erase = false)
+
+    /** Signing out: everything kept under these prefixes goes, nothing to fall back on. */
+    fun erase(vararg prefixes: String) = drop(prefixes, erase = true)
+
+    private fun drop(prefixes: Array<out String>, erase: Boolean) {
         val t = now()
         prefixes.forEach { dropped[it] = t }
         // a broader prefix covers the narrower ones
         dropped.keys.filter { k -> prefixes.any { p -> k != p && k.startsWith(p) } }.forEach { dropped.remove(it) }
         runCatching { dir.mkdirs(); File(dir, "dropped").writeText(JSONObject(dropped as Map<*, *>).toString()) }
-        mem.keys.filter { k -> prefixes.any { k.startsWith(it) } }.forEach { mem.remove(it); file(it).delete() }
+        mem.keys.filter { k -> prefixes.any { k.startsWith(it) } }.forEach { mem.remove(it); if (erase) file(it).delete() }
+        if (erase && prefixes.any { it == "/" }) runCatching { dir.listFiles()?.forEach { f -> if (f.name != "dropped") f.delete() } }
     }
 
     /** A song was put in Spotify's queue (the up-next list asks again, API diet A4). */

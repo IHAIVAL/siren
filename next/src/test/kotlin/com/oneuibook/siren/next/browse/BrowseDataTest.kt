@@ -92,6 +92,32 @@ class BrowseDataTest {
         assertTrue(f.spotify.saved("/me/playlists?limit=50") != null)
     }
 
+    /**
+     * 0.0.12 feedback B/D/D+ (home's 좋아요 and 내 플레이리스트 rows grey cards only, a playlist list "불러오지 못했어요"):
+     * a liked song or a playlist change dropped the kept answers from disk, so while Spotify asked to wait there was
+     * nothing to show. Dropped answers are asked again first, but stay to fall back on; signing out erases them.
+     */
+    @Test fun aDroppedAnswerIsStillThereWhileSpotifyAsksToWait() {
+        val f = Fixtures("cache7")
+        f.ok("/me/tracks?limit=50", Fixtures.page(JSONObject().put("track", Fixtures.track("t1", "S", "A"))))
+        f.ok("/me/playlists?limit=50", Fixtures.page(Fixtures.playlist("p1", "A")))
+        f.spotify.get("/me/tracks?limit=50"); f.spotify.get("/me/playlists?limit=50")
+        // a like and a playlist change drop both lists
+        f.ok("PUT /me/library", "{}")
+        f.spotify.change("PUT", "/me/library")
+        f.spotify.forget("/me/playlists", "/playlists/")
+        f.answers["/me/tracks?limit=50"] = { HttpResponse(429, "{}", mapOf("Retry-After" to "600")) }
+        f.answers["/me/playlists?limit=50"] = { HttpResponse(429, "{}", mapOf("Retry-After" to "600")) }
+        val before = f.sent.size
+        assertEquals("the liked row still has its songs", 1, f.spotify.page("/me/tracks?limit=50").length())
+        assertEquals("my playlists still listed", "A", f.spotify.page("/me/playlists?limit=50").getJSONObject(0).optString("name"))
+        assertTrue("asked again first", f.sent.size > before)
+        // signing out: nothing left to fall back on
+        f.spotify.erase("/")
+        assertEquals(null, f.spotify.lastKept("/me/tracks?limit=50"))
+        assertEquals(null, f.spotify.lastKept("/me/playlists?limit=50"))
+    }
+
     /** API diet A2: one list asked at different sizes is asked once (its largest page), each caller gets its size. */
     @Test fun oneListOneAddress() {
         val f = Fixtures("canon")

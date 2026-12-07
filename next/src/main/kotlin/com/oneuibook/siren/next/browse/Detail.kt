@@ -131,10 +131,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             Loaded.Loading -> item { Spinner(140) }
             is Loaded.Failed -> item {
                 // (API diet A6: Spotify's wait says how long and asks again itself; anything else can be tried again)
-                Caption(failedText(ctx, got))
-                if (got.code != 429 && got.reason != "not_own_playlist") Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    PillButton(BIcon.REPEAT, stringResource(R.string.retry), false, Modifier.height(44.dp)) { attempt++ }
-                }
+                LoadFailed(got) { attempt++ }
             }
             is Loaded.Ok -> {
                 if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }

@@ -128,14 +128,15 @@ private fun SpotifyRecap(m: BrowseModel, a: BrowseActions, period: Int) {
     if (!m.loggedIn()) { MessageCard(BIcon.PROFILE, ctx.getString(R.string.connect_message), ctx.getString(R.string.connect_spotify), a::login); return }
     val range = RecapSpotify.RANGES[period]
     // (the library's playlist list is the same saved answer the library uses: no extra request when it is fresh)
-    val got = rememberLoaded(m.spotify, Triple("recap", range, m.refresh)) {
+    var attempt by remember { mutableIntStateOf(0) }
+    val got = rememberLoaded(m.spotify, listOf("recap", range, m.refresh, attempt)) {
         Triple(Items.tracksOf(m.spotify.page("/me/top/tracks?limit=20&time_range=$range"), 20),
             Items.of(m.spotify.page("/me/top/artists?limit=15&time_range=$range")),
             runCatching { RecapSpotify.official(m.spotify.page("/me/playlists?limit=50")) }.getOrDefault(emptyList()))
     }
     when (got) {
         Loaded.Loading -> Spinner(180)
-        is Loaded.Failed -> Caption(failedText(LocalContext.current, got))
+        is Loaded.Failed -> LoadFailed(got) { attempt++ }
         is Loaded.Ok -> Column {
             val (tracks, artists, pls) = got.value
             LaunchedEffect(tracks) { m.liked.check(tracks.map { it.id }) }
