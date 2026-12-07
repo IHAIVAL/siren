@@ -88,7 +88,8 @@ object SpotifyWebDevice : InAppDevice {
     var playingHere: () -> Boolean = { false }
     @Volatile private var preserveUntil = Long.MIN_VALUE / 2
     /** C1: the page is kept awake (a song plays here, or one was asked for in the last 15 s). */
-    internal fun holds(): Boolean = playingHere() || screenOffOnTop || android.os.SystemClock.elapsedRealtime() < preserveUntil
+    internal fun holds(): Boolean = playingHere() || screenOffOnTop || ConnectStandby.running ||
+        android.os.SystemClock.elapsedRealtime() < preserveUntil
 
     /**
      * 2.0.0 item 30 (user "커넥트 화면 꺼진 기기로는 안보내짐"): the screen went off with Siren on top. The page was paused

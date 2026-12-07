@@ -16,6 +16,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- 2.0.0 item 30: 커넥트 대기 모드 (a Connect device waiting for another device's transfer); the type's prerequisite -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Settings > update: installs a newer Siren Next after checking its package name and signing certificate -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -88,6 +91,12 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- 2.0.0 item 30: Settings > 재생 > 커넥트 대기 모드 -->
+        <service
+            android:name=".spotify.ConnectStandby$Service"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
 
         <!-- 2.0.0 item 20: media keys from other apps (Good Lock's remote, music widgets), as 0.20.0's MediaButtons -->
         <receiver

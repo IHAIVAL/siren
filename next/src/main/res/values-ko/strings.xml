@@ -47,7 +47,11 @@
     <string name="play_transfer_failed">%1$s(으)로 옮기지 못했어요</string>
     <string name="play_failed_why">재생 요청 실패: %1$s</string>
     <string name="play_transfer_failed_why">%1$s(으)로 옮기지 못했어요: %2$s</string>
-    <string name="play_siren_asleep">%1$s이(가) 응답하지 않아요. 그 기기의 Siren이 다른 앱 뒤에서 쉬고 있을 수 있어요. 그 기기에서 Siren을 열어 주세요</string>
+    <string name="play_siren_asleep">%1$s이(가) 응답하지 않아요. 그 기기의 Siren이 다른 앱 뒤에서 쉬고 있을 수 있어요. 그 기기에서 Siren을 열거나 커넥트 대기 모드를 켜 주세요</string>
+    <string name="connect_standby">커넥트 대기 모드</string>
+    <string name="connect_standby_title">커넥트 대기 중</string>
+    <string name="connect_standby_text">다른 기기에서 이 기기로 재생을 보낼 수 있어요</string>
+    <string name="connect_standby_note">Siren이 다른 앱 뒤에 있거나 화면이 꺼져 있어도 다른 기기에서 이 기기로 재생을 보낼 수 있어요. 켜 둔 동안 조용한 알림 하나가 떠 있고 배터리를 조금 더 써요.</string>
     <string name="why_not_controllable">이 기기는 여기서 조작할 수 없어요</string>
     <string name="why_premium">Spotify 프리미엄이 필요해요</string>
     <string name="why_rate_limited">요청이 많아 잠시 쓸 수 없어요. 조금 뒤에 다시 해 주세요</string>

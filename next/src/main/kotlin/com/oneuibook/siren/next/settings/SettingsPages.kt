@@ -474,6 +474,17 @@ private fun Playback(m: BrowseModel) {
     Caption(stringResource(R.string.listening_note))
     Caption(stringResource(R.string.crossfade_note))
     Caption(stringResource(R.string.rg_note))
+    // (2.0.0 item 30, user's card 12-08: other devices can send to this one while Siren rests behind other apps)
+    Group(null) {
+        val S = com.oneuibook.siren.next.spotify.ConnectStandby
+        var standby by remember { mutableStateOf(m.prefs.getBoolean(S.PREF, false)) }
+        Toggle(BIcon.DEVICE, stringResource(R.string.connect_standby), standby) {
+            standby = it
+            m.prefs.edit().putBoolean(S.PREF, it).apply()
+            S.sync(ctx, m.prefs, (ctx.applicationContext as com.oneuibook.siren.next.SirenApp).auth.loggedIn)
+        }
+    }
+    Caption(stringResource(R.string.connect_standby_note))
     // (old PlaybackPage's player-screen group: the full length switch, the phone's equalizer when there is one)
     Group(stringResource(R.string.set_player_screen)) {
         var total by remember { mutableStateOf(Looks.showTotal) }

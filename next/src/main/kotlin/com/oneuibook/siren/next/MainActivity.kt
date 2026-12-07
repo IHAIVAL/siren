@@ -139,6 +139,8 @@ class MainActivity : ComponentActivity() {
         // (API_MIN_PLAN B1: the web player's page comes up with the app, so screens' first questions find it)
         if (!com.oneuibook.siren.next.ci.Ci.on) app.browse.spotify.web?.foreground(true)
         startDevice()
+        // (2.0.0 item 30: Settings > 재생 > 커넥트 대기 모드, started while the app is on screen)
+        com.oneuibook.siren.next.spotify.ConnectStandby.sync(this, getSharedPreferences("siren", MODE_PRIVATE), app.auth.loggedIn)
         app.spotify.onForeground()
         app.main.removeCallbacks(poll)
         app.main.postDelayed(poll, SpotifyPlayback.POLL_MAX_MS)

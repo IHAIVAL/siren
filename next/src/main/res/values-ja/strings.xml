@@ -47,7 +47,11 @@
     <string name="play_transfer_failed">%1$sに切り替えられませんでした</string>
     <string name="play_failed_why">再生リクエストに失敗しました: %1$s</string>
     <string name="play_transfer_failed_why">%1$sに切り替えられませんでした: %2$s</string>
-    <string name="play_siren_asleep">%1$sが応答しません。そのデバイスのSirenが他のアプリの裏で休んでいる可能性があります。そのデバイスでSirenを開いてください</string>
+    <string name="play_siren_asleep">%1$sが応答しません。そのデバイスのSirenが他のアプリの裏で休んでいる可能性があります。そのデバイスでSirenを開くか、Connect待機モードをオンにしてください</string>
+    <string name="connect_standby">Connect待機モード</string>
+    <string name="connect_standby_title">Connectで待機中</string>
+    <string name="connect_standby_text">他のデバイスからこのデバイスに再生を送れます</string>
+    <string name="connect_standby_note">Sirenが他のアプリの裏にあっても、画面がオフでも、他のデバイスからこのデバイスに再生を送れます。オンの間は控えめな通知が1つ表示され、バッテリーを少し多く使います。</string>
     <string name="why_not_controllable">このデバイスはここから操作できません</string>
     <string name="why_premium">Spotify Premiumが必要です</string>
     <string name="why_rate_limited">リクエストが多すぎます。しばらくしてからもう一度お試しください</string>
