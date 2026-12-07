@@ -153,6 +153,7 @@ object SelfTest {
         spotify(app)
         phase = "apple"; notifyUi()
         apple(a)
+        artistArt(app)
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
         providers(app, now)
@@ -516,6 +517,25 @@ object SelfTest {
     // ------------------------------------------------------------------ lyrics
 
     // ------------------------------------------------------------------ Apple Music (old SelfTest.apple, PORT_PLAN P6)
+
+    /**
+     * ARTIST_PAGE_PLAN R1: Apple Music's public artist page read live for one artist (Vaundy, the user's example), and
+     * the last look-up on this phone: the step it stopped at, the HTTP code and the host, when it did not work.
+     */
+    private fun artistArt(app: SirenApp) {
+        val it = add("apple", "artist art: Apple Music artist page (no sign-in)")
+        val keep = com.oneuibook.siren.next.keep.ArtistKeep.of(app)
+        val detail = "last on this phone: " + com.oneuibook.siren.next.keep.ArtistFetch.last +
+            "\nmy artists kept: " + com.oneuibook.siren.next.keep.ArtistAhead.ready + " / " + com.oneuibook.siren.next.keep.ArtistAhead.total +
+            ", " + keep.bytes() / 1024 + " KB (others " + keep.seenBytes() / 1024 + " KB)"
+        if (!com.oneuibook.siren.next.settings.Looks.appleArtist) { it.done("SKIP", "switched off in settings", detail); return }
+        val t0 = SystemClock.elapsedRealtime()
+        val o = com.oneuibook.siren.next.browse.ArtistArt.find("Vaundy", "jp", listOf("怪獣の花唄", "踊り子", "東京フラッシュ"))
+        val f = o.found
+        val pic = f?.hero?.let { h -> com.oneuibook.siren.next.browse.ArtistArt.picture(h.url)?.size }
+        val line = "artist art: " + o.line() + (if (f != null) ", photo " + (pic?.let { b -> (b / 1024).toString() + " KB" } ?: "not downloaded") else "")
+        it.done(when { f != null && pic != null && f.logo != null -> "PASS"; f != null -> "WARN"; else -> "FAIL" }, line, detail, SystemClock.elapsedRealtime() - t0)
+    }
 
     private fun apple(a: Activity) {
         val it = add("apple", "web player, sign-in kept")
