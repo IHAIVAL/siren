@@ -284,7 +284,7 @@ class LyricsLink(
         if (m.pairs.size < 3) return null
         val prev = b.source.replace(Regex("^((Namuwiki|Genius|Web|" + Regex.escape(pastedLabel()) + ") · )+"), "")
         val bare = b.copy(lines = b.lines.map { it.copy(trans = null, pron = null) }, source = prev)
-        Pairs.retime(bare, m.pairs, wantKo())?.let { return it.copy(source = join(label, prev)) }
+        Pairs.lay(bare, m.pairs, wantKo())?.let { return it.copy(source = join(label, prev)) }
         val (r, n) = Pairs.apply(bare, m.pairs)
         return if (n >= maxOf(2, minOf(bare.lines.size, m.pairs.size) / 4)) r.copy(source = join(label, prev)) else null
     }

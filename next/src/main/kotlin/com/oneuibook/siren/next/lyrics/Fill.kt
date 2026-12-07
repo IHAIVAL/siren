@@ -133,9 +133,12 @@ class Misses(private val file: File?, private val ttlMs: Long = 3L * 24 * 3600 *
     }
 }
 
-/** A page's lines on lyrics: retimed onto synced ones (the page's other text left out), else matched line by line. */
+/**
+ * A page's lines on lyrics: laid on synced ones ([Pairs.lay]: word-synced keep their lines, line-synced take the page's,
+ * the page's other text left out), else matched line by line.
+ */
 internal fun onLyrics(base: Lyrics, pairs: List<PageLine>, source: String, keepMissing: Pairs.Keep): Lyrics? {
-    if (base.synced) Pairs.retime(base, pairs, wantKo = true, keepMissing = keepMissing)?.let { r ->
+    if (base.synced) Pairs.lay(base, pairs, wantKo = true, keepMissing = keepMissing)?.let { r ->
         if (r.lines.any { !it.trans.isNullOrEmpty() }) return r.copy(source = join(source, base.source))
     }
     return enough(base, pairs)?.copy(source = join(source, base.source))
@@ -270,7 +273,7 @@ class NamuFill(private val namu: Namuwiki) : FillSource {
         val m = namu.find(q, resolveAlt = { LyricsTitle.resolve(q) }) ?: return null
         if (m.pairs.size >= 3) {
             if (base != null && base.synced && base.lines.isNotEmpty()) {
-                Pairs.retime(base, m.pairs, wantKo)?.let { return it.copy(source = join("Namuwiki", base.source)) }
+                Pairs.lay(base, m.pairs, wantKo)?.let { return it.copy(source = join("Namuwiki", base.source)) }
                 val need = maxOf(2, minOf(base.lines.size, m.pairs.size) / 4)
                 val (r, n) = Pairs.apply(base, m.pairs)
                 if (n >= need) return r.copy(source = join("Namuwiki", base.source))

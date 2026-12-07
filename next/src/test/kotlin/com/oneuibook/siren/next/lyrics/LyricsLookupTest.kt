@@ -56,4 +56,30 @@ class LyricsLookupTest {
         assertTrue((s2.lyrics.value[t.id] as LyricsFor.Found).lyrics.source == "Pasted")
         io.shutdown(); dir.deleteRecursively()
     }
+
+    // ---------------------------------------------------------------- item 12 (融解sink: Apple's words + yure.me's lines)
+
+    private fun w(start: Long, vararg parts: Pair<String, Long>): List<Word> {
+        var t = start
+        return parts.map { (x, d) -> Word(t, d, x).also { t += d } }
+    }
+
+    @Test fun m1WordSyncedLyricsKeepTheirLinesAndTimingOnlyTheTranslationIsLaidOn() {
+        val base = Lyrics(listOf(
+            Line(1000, 4000, "hello world again", w(1000, "hello " to 1000L, "world " to 1000L, "again" to 1000L)),
+            Line(6000, 8000, "next line", w(6000, "next " to 1000L, "line" to 1000L)),
+            Line(9000, 11000, "here we go", w(9000, "here " to 700L, "we " to 600L, "go" to 700L)),
+            Line(13000, 15000, "last one now", w(13000, "last " to 700L, "one " to 600L, "now" to 700L)),
+        ), synced = true, source = AppleTtml.NAME, srcDurationMs = 200_000)
+        // (the page breaks its lines elsewhere: two page lines in the first synced line, one over the next two)
+        val page = listOf(PageLine("hello world", "안녕 세상"), PageLine("again", "다시"), PageLine("next line here we go", "다음 줄 간다"),
+            PageLine("last one now", "마지막"))
+        val r = onLyrics(base, page, YureFill.LABEL, Pairs.Keep.BETWEEN)!!
+        assertEquals("the lines stay", base.lines.map { it.text }, r.lines.map { it.text })
+        assertEquals("their starts stay", base.lines.map { it.startMs }, r.lines.map { it.startMs })
+        assertEquals("their ends stay", base.lines.map { it.endMs }, r.lines.map { it.endMs })
+        assertEquals("their word timing stays", base.lines.map { it.words }, r.lines.map { it.words })
+        assertEquals(listOf("안녕 세상 다시", "다음 줄 간다", null, "마지막"), r.lines.map { it.trans })
+        assertEquals("yure.me · " + AppleTtml.NAME, r.source)
+    }
 }
