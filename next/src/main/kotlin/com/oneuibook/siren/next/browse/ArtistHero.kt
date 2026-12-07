@@ -1,0 +1,315 @@
+package com.oneuibook.siren.next.browse
+
+import android.app.Activity
+import android.content.ContextWrapper
+import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
+import android.util.LruCache
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.keep.ArtistFetch
+import com.oneuibook.siren.next.keep.ArtistKeep
+import java.io.File
+import java.util.concurrent.Executors
+import kotlin.math.max
+
+internal const val TAG_ARTIST_PHOTO = "artist_photo"
+internal const val TAG_ARTIST_LOGO = "artist_logo"
+internal const val TAG_ARTIST_NAME = "artist_name"
+internal const val TAG_ARTIST_PLAY = "artist_play"
+internal const val TAG_ARTIST_SHUFFLE = "artist_shuffle"
+internal const val TAG_ARTIST_FOLLOW = "artist_follow"
+
+/**
+ * The artist page's colours (ARTIST_PAGE_PLAN C1): the page's background is the artist's colour; the text, cards and
+ * chips follow Siren's own light/dark rules for whichever reads better on it; the accent is the artist's key colour,
+ * else its first text colour, else white or black, whichever has at least 3:1 against the background.
+ */
+object ArtistLook {
+    private const val WHITE = 0xFFFFFFFF.toInt()
+    private const val BLACK = 0xFF000000.toInt()
+    /** The page darkens to this much less at its foot (C2). */
+    const val FOOT_DARKER = 0.12f
+    /** The page keeps its colour flat down to here (the photo's foot at most), then darkens: no seam under the photo. */
+    const val FLAT_TO = 0.62f
+
+    fun contrast(a: Int, b: Int): Double {
+        val la = AlbumWash.lum(a); val lb = AlbumWash.lum(b)
+        return (max(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+    }
+
+    /** Dark text reads worse than light on [bg]: the page is "dark". */
+    fun darkOn(bg: Int): Boolean = contrast(WHITE, bg) >= contrast(BLACK, bg)
+
+    fun accent(bg: Int, key: Int, text1: Int): Int =
+        listOf(key, text1).firstOrNull { it != 0 && contrast(it, bg) >= 3.0 } ?: if (darkOn(bg)) WHITE else BLACK
+
+    fun of(base: Look, bg: Int, key: Int, text1: Int): Look =
+        base.copy(dark = darkOn(bg), accent = Color(accent(bg, key, text1)), page = Color(bg or 0xFF000000.toInt()))
+
+    fun darker(c: Int, by: Float = FOOT_DARKER): Int {
+        fun ch(s: Int) = (((c shr s) and 255) * (1f - by)).toInt().coerceIn(0, 255) shl s
+        return (0xFF000000.toInt()) or ch(16) or ch(8) or ch(0)
+    }
+
+    /** The page's background (C2): its colour, flat to under the photo, then down to [FOOT_DARKER] darker. */
+    fun backdrop(bg: Color): Brush = Brush.verticalGradient(0f to bg, FLAT_TO to bg, 1f to Color(darker(bg.toArgbInt())))
+
+    private fun Color.toArgbInt(): Int = ((alpha * 255 + 0.5f).toInt() shl 24) or ((red * 255 + 0.5f).toInt() shl 16) or
+        ((green * 255 + 0.5f).toInt() shl 8) or (blue * 255 + 0.5f).toInt()
+
+    /**
+     * What the page shows of an artist's record (plan L6: one look, only the data differs): Apple's photo, logo and
+     * colours when [apple] is on and Apple had the artist, else Spotify's photo and the colours taken from it.
+     */
+    data class Shown(val bg: Int, val key: Int, val text1: Int, val thumb: String, val hero: File?, val logo: File?,
+                     val logoW: Int, val logoH: Int, val apple: Boolean, val motion: String = "")
+
+    fun shown(keep: ArtistKeep, r: ArtistKeep.Rec?, apple: Boolean): Shown? {
+        if (r == null) return null
+        if (apple && r.found && r.bg != 0) {
+            val logo = keep.file(r.id, ArtistKeep.LOGO)
+            return Shown(r.bg, r.key, r.text1, r.thumb, keep.file(r.id, ArtistKeep.HERO), logo,
+                if (logo != null) r.logoW else 0, if (logo != null) r.logoH else 0, true, r.motion)
+        }
+        if (r.spotBg == 0) return null
+        return Shown(r.spotBg, r.spotKey, 0, r.spotThumb, keep.file(r.id, ArtistKeep.SPOT), null, 0, 0, false)
+    }
+}
+
+/**
+ * The artist's moving photo (ARTIST_PAGE_PLAN A8): Apple's HLS square played silent and looping by Canvas's
+ * [com.oneuibook.siren.next.playback.ClipPlayer] straight from its address (never kept), over the still photo once its
+ * first picture is there; only with the Canvas setting letting clips come on this network, and online.
+ */
+object ArtistMotion {
+    /** For the tests: the addresses opened. */
+    val opened = java.util.concurrent.CopyOnWriteArrayList<String>()
+
+    /** Pure: [mode] Canvas's setting, [online] a network, [metered] a paid one. */
+    fun wanted(mode: com.oneuibook.siren.next.art.CanvasStore.Mode, online: Boolean, metered: Boolean): Boolean = online && when (mode) {
+        com.oneuibook.siren.next.art.CanvasStore.Mode.OFF -> false
+        com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI -> !metered
+        com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS -> true
+    }
+
+    @Composable
+    fun wanted(c: android.content.Context): Boolean {
+        val cm = remember { c.getSystemService(android.net.ConnectivityManager::class.java) }
+        return wanted(com.oneuibook.siren.next.settings.Looks.canvas, cm?.activeNetwork != null, cm?.isActiveNetworkMetered != false)
+    }
+
+    @Composable
+    fun Layer(url: String, modifier: Modifier) {
+        val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp ?: return
+        val players = app.clips
+        val player = remember(url) { players.make() }
+        var shown by remember(url) { mutableStateOf(false) }
+        val a by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "motion")
+        DisposableEffect(url) { onDispose { player.release() } }
+        if (!players.needsSurface) {
+            LaunchedEffect(url) { opened += url; player.openUrl(url, null) { shown = true }; player.play(true) }
+            return
+        }
+        androidx.compose.ui.viewinterop.AndroidView({ ctx ->
+            android.view.TextureView(ctx).apply {
+                isOpaque = false
+                surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                    var surface: android.view.Surface? = null
+                    override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                        surface = android.view.Surface(st)
+                        opened += url
+                        player.openUrl(url, surface) { shown = true }
+                        player.play(true)
+                    }
+                    override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
+                    override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
+                        player.release(); shown = false; surface?.release(); surface = null; return true
+                    }
+                    override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
+                }
+            }
+        }, modifier.graphicsLayer { alpha = a })
+    }
+}
+
+/** Pictures kept as files (the artists' photos and logos), decoded off the main thread, held in memory a while. */
+object KeptPics {
+    private val mem = object : LruCache<String, ImageBitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+    }
+    private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-kept-pics").apply { isDaemon = true } }
+    private val main = Handler(Looper.getMainLooper())
+
+    private fun key(f: File) = f.path + "#" + f.lastModified() + "#" + f.length()
+
+    fun cached(f: File): ImageBitmap? = mem.get(key(f))
+
+    fun load(f: File, maxSide: Int, done: (ImageBitmap?) -> Unit) {
+        mem.get(key(f))?.let { done(it); return }
+        io.execute {
+            val b = runCatching {
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(f.path, o)
+                var s = 1
+                while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= maxSide) s *= 2
+                BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = s })?.asImageBitmap()
+            }.getOrNull()
+            if (b != null) mem.put(key(f), b)
+            main.post { done(b) }
+        }
+    }
+}
+
+/** A kept picture: at once when it is in memory, else faded in over 150 ms once read (plan K1). */
+@Composable
+private fun KeptImage(f: File, modifier: Modifier, scale: ContentScale, align: Alignment, maxSide: Int) {
+    val first = remember(f.path) { KeptPics.cached(f) }
+    var img by remember(f.path) { mutableStateOf(first) }
+    val a = remember(f.path) { Animatable(if (first != null) 1f else 0f) }
+    if (img == null) DisposableEffect(f.path) {
+        var live = true
+        KeptPics.load(f, maxSide) { if (live) img = it }
+        onDispose { live = false }
+    }
+    LaunchedEffect(img) { if (img != null && a.value < 1f) a.animateTo(1f, tween(150)) }
+    img?.let { Image(it, null, modifier.graphicsLayer { alpha = a.value }, contentScale = scale, alignment = align) }
+}
+
+/**
+ * The artist page's head (ARTIST_PAGE_PLAN §1, A3): the photo across the page, cut from its top, melting into the
+ * page's colour over its lowest 35%; on the melt, the artist's logo (or the name in big letters), centred; under it
+ * one centred row: shuffle · play · follow. Drawn first from the kept record (its colour, then its preview, then the
+ * photo and logo from their files, A5); without a record, Spotify's photo.
+ */
+@Composable
+fun ArtistHero(title: String, spotImage: String?, shown: ArtistLook.Shown?, follow: Follow, scrolledPast: Boolean,
+               onPlay: () -> Unit, onShuffle: () -> Unit) {
+    val look = LocalLook.current
+    val move = LocalSplitMove.current
+    val win = rememberWin()
+    Column(Modifier.fillMaxWidth().splitWidth(move)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val pageW = maxWidth
+            val h = min(pageW * 1.15f, (win.h * 0.62f).dp)
+            val thumb = remember(shown?.thumb) { shown?.thumb?.let { ArtistFetch.thumbBitmap(it) } }
+            // (C3) the status bar's icons over the photo follow its top's brightness; past the photo, the page's
+            val photoLight = remember(thumb) { thumb?.let { ArtistFetch.topLight(it) } }
+            StatusIcons(if (photoLight == null) null else if (scrolledPast) !look.dark else photoLight, pageW.value >= win.w * 0.9f)
+            Box(Modifier.fillMaxWidth().height(h).clipToBounds().testTag(TAG_ARTIST_PHOTO)) {
+                val hero = shown?.hero
+                if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+                if (hero != null) KeptImage(hero, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter, 1280)
+                else if (thumb == null) Art(spotImage, Modifier.matchParentSize(), RectangleShape, px = 640, glyph = BIcon.ARTIST)
+                // (A8) the moving photo over it, online only, never kept; square, cut like the photo (from its top)
+                val motion = shown?.motion.orEmpty()
+                if (motion.isNotEmpty() && ArtistMotion.wanted(LocalContext.current)) {
+                    val side = max(pageW.value, h.value).dp
+                    Box(Modifier.align(Alignment.TopCenter).wrapContentSize(Alignment.TopCenter, unbounded = true).requiredSize(side)) {
+                        ArtistMotion.Layer(motion, Modifier.matchParentSize())
+                    }
+                }
+                // the melt: the photo's lowest 35% into the page's colour, no line between them
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.65f to look.bg.copy(alpha = 0f), 1f to look.bg)))
+                val logo = shown?.logo
+                if (logo != null && shown!!.logoW > 0 && shown.logoH > 0) {
+                    val ratio = shown.logoW.toFloat() / shown.logoH
+                    var w = min(pageW * 0.78f, 420.dp)
+                    var lh = w / ratio
+                    if (lh > 120.dp) { lh = 120.dp; w = lh * ratio }
+                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp).size(w, lh).testTag(TAG_ARTIST_LOGO)) {
+                        KeptImage(logo, Modifier.matchParentSize(), ContentScale.Fit, Alignment.Center, 840)
+                    }
+                } else BasicText(title, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 12.dp).testTag(TAG_ARTIST_NAME),
+                    style = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = look.text, textAlign = TextAlign.Center, lineHeight = 40.sp),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically) {
+            val soft = look.text.copy(alpha = 0.14f)
+            Box(Modifier.size(48.dp).testTag(TAG_ARTIST_SHUFFLE).pressable(Press.ICON, onShuffle, stringResource(R.string.shuffle)).background(soft, CircleShape),
+                contentAlignment = Alignment.Center) { Icon(BIcon.SHUFFLE, look.text, Modifier.size(22.dp)) }
+            val on = if (ArtistLook.contrast(0xFFFFFFFF.toInt(), look.accent.toArgb()) >= ArtistLook.contrast(0xFF000000.toInt(), look.accent.toArgb())) Color.White else Color.Black
+            Box(Modifier.size(72.dp).testTag(TAG_ARTIST_PLAY).shadow(6.dp, CircleShape).pressable(Press.ICON, onPlay, stringResource(R.string.play)).background(look.accent, CircleShape),
+                contentAlignment = Alignment.Center) { Icon(BIcon.PLAY_SMALL, on, Modifier.size(30.dp)) }
+            Box(Modifier.size(48.dp).testTag(TAG_ARTIST_FOLLOW).pressable(Press.ICON, { follow.toggle() }, stringResource(if (follow.on) R.string.following else R.string.follow))
+                .background(soft, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(if (follow.on) BIcon.HEART_FILL else BIcon.HEART, if (follow.on) look.accent else look.text, Modifier.size(22.dp))
+            }
+        }
+    }
+}
+
+private fun Color.toArgb(): Int = ((alpha * 255 + 0.5f).toInt() shl 24) or ((red * 255 + 0.5f).toInt() shl 16) or
+    ((green * 255 + 0.5f).toInt() shl 8) or (blue * 255 + 0.5f).toInt()
+
+/**
+ * (C3) The status bar's icons dark over a light top ([light]: whether they should be dark now; null: as the
+ * theme has them), while the page has the whole window's width (beside the player the bar is over both). Put back
+ * when the page goes.
+ */
+@Composable
+private fun StatusIcons(light: Boolean?, full: Boolean) {
+    val view = LocalView.current
+    val want = if (full) light else null
+    DisposableEffect(want, full) {
+        var c: android.content.Context? = view.context
+        while (c is ContextWrapper && c !is Activity) c = c.baseContext
+        val window = (c as? Activity)?.window
+        if (want == null || window == null) return@DisposableEffect onDispose {}
+        val ctl = WindowCompat.getInsetsController(window, view)
+        val before = ctl.isAppearanceLightStatusBars
+        ctl.isAppearanceLightStatusBars = want
+        onDispose { ctl.isAppearanceLightStatusBars = before }
+    }
+}
+

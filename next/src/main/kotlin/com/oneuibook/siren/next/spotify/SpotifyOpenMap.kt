@@ -28,7 +28,45 @@ object SpotifyOpenMap {
         "searchDesktop" to "dd4baf2c2759133c5422531bda654eadd8363589991778e0496abb8b9d9a40bc",
         "searchAlbums" to "202cb3305e31e5a0767ba7925f28bd728cf8f8b0217e6da43909056071cd70e9",
         "searchTracks" to "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751",
+        // (Canvas, docs/CANVAS_PLAN.md G1: the value two other clients carried in 2026-01; not yet seen answering, R1)
+        "canvas" to "575138ab27cd5c1b3e54da54d0a7cc8d85485402de26340c2145f0f6bb5e7a9f",
     )
+
+    // ---------------------------------------------------------------- Canvas (docs/CANVAS_PLAN.md 2.1)
+
+    /**
+     * What the `canvas` query said for a song: [url] is its looping clip (https, an .mp4), or null when the song has none
+     * (no canvas, a still picture, or a clip given by file id alone).
+     */
+    class CanvasAnswer(@JvmField val url: String?, @JvmField val type: String, @JvmField val fileId: String)
+
+    private val CANVAS_URI = Regex("spotify:track:[A-Za-z0-9]{22}")
+
+    @JvmStatic fun canvasUri(uri: String?): Boolean = uri != null && CANVAS_URI.matches(uri)
+
+    /**
+     * The `canvas` query's answer read ([text] its body): null when it is no answer at all (an error, no `data`; asked
+     * again later), else what it says, a clip only where `url` is https and its path ends in .mp4.
+     */
+    @JvmStatic fun canvasAnswer(text: String?): CanvasAnswer? {
+        val o = try { JSONObject(text ?: return null) } catch (_: Exception) { return null }
+        val data = o.optJSONObject("data") ?: return null
+        val c = data.optJSONObject("trackUnion")?.optJSONObject("canvas") ?: return CanvasAnswer(null, "", "")
+        val raw = c.optString("url", "").takeIf { !c.isNull("url") }.orEmpty()
+        val type = c.optString("type", ""); val fileId = c.optString("fileId", "")
+        val u = try { Uri.parse(raw) } catch (_: Exception) { null }
+        val video = u != null && "https".equals(u.scheme, true) && !u.host.isNullOrEmpty() && (u.path ?: "").lowercase().endsWith(".mp4")
+        return CanvasAnswer(if (video) raw else null, type, fileId)
+    }
+
+    /**
+     * The `canvas` query's hash where the web player's own scripts name it (G2: `"canvas","query","<64 hex>"`); the page
+     * runs the same pattern ([CANVAS_HASH_JS]).
+     */
+    @JvmField val CANVAS_HASH = Regex("[\"']canvas[\"']\\s*,\\s*[\"']query[\"']\\s*,\\s*[\"']([0-9a-f]{64})[\"']")
+    const val CANVAS_HASH_JS = "/[\"']canvas[\"']\\s*,\\s*[\"']query[\"']\\s*,\\s*[\"']([0-9a-f]{64})[\"']/"
+
+    @JvmStatic fun canvasHash(script: String?): String? = script?.let { CANVAS_HASH.find(it)?.groupValues?.get(1) }
 
     /**
      * A query: [vars] are always sent; [defaults] only fill in when the page has not run this query yet (otherwise the

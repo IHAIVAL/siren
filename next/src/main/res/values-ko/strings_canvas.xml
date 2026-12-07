@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify Canvas (docs/CANVAS_PLAN.md 5-6): the songs' looping clips in the cover's place -->
+<resources>
+    <string name="canvas_setting">Canvas 영상</string>
+    <string name="canvas_off">끔</string>
+    <string name="canvas_wifi">Wi-Fi에서만 받기</string>
+    <string name="canvas_always">항상</string>
+    <string name="canvas_saved">보관한 영상</string>
+    <string name="canvas_note">Spotify 곡에서만 나와요. 영상은 소리 없이 커버 자리에 나오고, 영상을 탭하면 커버가 보여요. 한 번 받은 영상은 보관해 두고 다시 받지 않아요.</string>
+    <string name="canvas_show_cover">커버 보기</string>
+    <string name="canvas_show_clip">영상 보기</string>
+    <string name="canvas_liked_clear">좋아요 곡 Canvas 영상 지우기</string>
+    <string name="canvas_liked_note">좋아요 곡의 Canvas 영상도 이 작업이 Wi-Fi에서 1 GB까지 미리 받아 둬요.</string>
+</resources>

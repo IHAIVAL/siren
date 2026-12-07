@@ -38,8 +38,10 @@ import kotlin.math.min
 data class Look(
     val dark: Boolean,
     val accent: Color = Color(0xFFE92D44),
+    /** A page's own background (the artist page's colour, ARTIST_PAGE_PLAN C1); null: the theme's. */
+    val page: Color? = null,
 ) {
-    val bg = if (dark) Color(0xFF010102) else Color(0xFFF2F2F5)
+    val bg = page ?: if (dark) Color(0xFF010102) else Color(0xFFF2F2F5)
     val card = if (dark) Color(0xFF17171A) else Color.White
     val text = if (dark) Color(0xFFFCFCFF) else Color(0xFF010102)
     val text2 = if (dark) Color(0xFF99999E) else Color(0xFF77777A)

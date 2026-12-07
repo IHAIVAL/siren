@@ -14,12 +14,16 @@ object Looks {
     const val SHOW_TOTAL = "show_total"
     const val RAINBOW = "badge_rainbow"
     const val TITLES_BELOW = "shelf_titles_below"
+    /** The artist page's photo, logo and colours from Apple Music's public page (ARTIST_PAGE_PLAN §3; off: Spotify's photo). */
+    const val APPLE_ARTIST = "artist_apple_look"
 
     var showTotal by mutableStateOf(false)
         private set
     var rainbow by mutableStateOf(false)
         private set
     var titlesBelow by mutableStateOf(true)
+        private set
+    var appleArtist by mutableStateOf(true)
         private set
 
     /**
@@ -29,14 +33,25 @@ object Looks {
     fun endTime(durMs: Long, posMs: Long, clock: (Long) -> String, total: Boolean = showTotal): String =
         if (total) clock(durMs) else "-" + clock((durMs - posMs).coerceAtLeast(0))
 
+    /** Spotify Canvas: off, fetched on Wi-Fi only (default), or always (docs/CANVAS_PLAN.md 6). */
+    var canvas by mutableStateOf(com.oneuibook.siren.next.art.CanvasStore.DEFAULT)
+        private set
+
+    fun setCanvas(p: SharedPreferences, m: com.oneuibook.siren.next.art.CanvasStore.Mode) {
+        p.edit().putString(com.oneuibook.siren.next.art.CanvasStore.PREF, m.key).apply()
+        canvas = m
+    }
+
     fun load(p: SharedPreferences) {
+        canvas = com.oneuibook.siren.next.art.CanvasStore.Mode.of(p.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null))
         showTotal = p.getBoolean(SHOW_TOTAL, false)
         rainbow = p.getBoolean(RAINBOW, false)
         titlesBelow = p.getBoolean(TITLES_BELOW, true)
+        appleArtist = p.getBoolean(APPLE_ARTIST, true)
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on }
     }
 }

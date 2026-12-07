@@ -124,16 +124,43 @@ class SpotifyBrowse(
 
     private fun file(path: String) = File(dir, sha1(path) + ".json")
 
+    /**
+     * (ARTIST_PAGE_PLAN K5) A second copy of some answers in the app's data folder, never dropped by age: "my" artists'
+     * pages, so they open after the cache is cleared, after [keepMs], and offline. [pinned] says which paths; when to ask
+     * Spotify again ([freshMs]) and what is sent do not change.
+     */
+    @Volatile var pinDir: File? = null
+    @Volatile var pinned: (String) -> Boolean = { false }
+
+    private fun pinFile(path: String) = pinDir?.let { File(it, sha1(path) + ".json") }
+
+    /** The pinned copy of [path] (null: none). */
+    private fun pinnedSaved(path: String): Pair<Long, JSONObject>? = runCatching {
+        val f = pinFile(path)?.takeIf { it.isFile } ?: return null
+        val text = f.readText()
+        text.substringBefore('\n').toLong() to JSONObject(text.substringAfter('\n'))
+    }.getOrNull()
+
+    /** Copies what is kept for [path] to the pinned copies (an artist just became "mine"); false when nothing is kept. */
+    fun pin(path: String): Boolean {
+        val src = file(path).takeIf { it.isFile } ?: return pinnedSaved(path) != null
+        val d = pinDir ?: return false
+        return runCatching { d.mkdirs(); val t = File(d, src.name + ".tmp"); src.copyTo(t, true); t.renameTo(File(d, src.name)) }.getOrDefault(false)
+    }
+
+    /** The pinned copy of [path] goes (the artist is no longer "mine"). */
+    fun unpin(path: String) { pinFile(path)?.delete() }
+
     /** The last answer kept for [path], however old (within [keepMs]); null if none. Never touches the network. */
     fun saved(path: String): JSONObject? {
         mem[path]?.let { return it.json }
         staleAt[path]?.let { if (droppedSince(path, it)) return null }
         val f = file(path)
-        if (!f.isFile) return null
+        if (!f.isFile) return pinnedSaved(path)?.takeIf { !droppedSince(path, it.first) }?.let { (at, j) -> mem[path] = Saved(at, j); j }
         return runCatching {
             val text = f.readText()
             val at = text.substringBefore('\n').toLong()
-            if (now() - at > keepMs(path)) { f.delete(); return null }
+            if (now() - at > keepMs(path)) { f.delete(); return pinnedSaved(path)?.takeIf { !droppedSince(path, it.first) }?.let { (pa, j) -> mem[path] = Saved(pa, j); j } }
             // (0.0.12 feedback B/D: an answer dropped by a pull to refresh or a change is not drawn or used again, but it
             // stays on disk until a fresh one replaces it, the last thing to fall back on while Spotify asks to wait)
             if (droppedSince(path, at)) { staleAt[path] = at; return null }
@@ -240,6 +267,10 @@ class SpotifyBrowse(
         mem[path] = Saved(t, j)
         staleAt.remove(path)
         runCatching { dir.mkdirs(); val tmp = File(dir, file(path).name + ".tmp"); tmp.writeText("$t\n$j"); tmp.renameTo(file(path)) }
+        val pd = pinDir
+        if (pd != null && runCatching { pinned(path) }.getOrDefault(false)) runCatching {
+            pd.mkdirs(); val tmp = File(pd, file(path).name + ".tmp"); tmp.writeText("$t\n$j"); tmp.renameTo(File(pd, file(path).name))
+        }
     }
 
     /**
@@ -327,7 +358,10 @@ class SpotifyBrowse(
         dropped.keys.filter { k -> prefixes.any { p -> k != p && k.startsWith(p) } }.forEach { dropped.remove(it) }
         runCatching { dir.mkdirs(); File(dir, "dropped").writeText(JSONObject(dropped as Map<*, *>).toString()) }
         mem.keys.filter { k -> prefixes.any { k.startsWith(it) } }.forEach { mem.remove(it); if (erase) file(it).delete() }
-        if (erase && prefixes.any { it == "/" }) runCatching { dir.listFiles()?.forEach { f -> if (f.name != "dropped") f.delete() } }
+        if (erase && prefixes.any { it == "/" }) runCatching {
+            dir.listFiles()?.forEach { f -> if (f.name != "dropped") f.delete() }
+            pinDir?.listFiles()?.forEach { it.delete() }
+        }
     }
 
     /** A song was put in Spotify's queue (the up-next list asks again, API diet A4). */

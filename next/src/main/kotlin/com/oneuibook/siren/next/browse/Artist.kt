@@ -20,7 +20,11 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +65,16 @@ object ArtistLoad {
     /** Siren's web-player path for the artist's real top songs, related artists and About (null: not a Spotify id). */
     fun overviewPath(id: String): String? = if (SPOTIFY_ID.matches(id)) "/artists/$id/overview" else null
 
+    /**
+     * The answers the artist's page reads (its own, the web player's profile, top songs, releases): pinned for "my"
+     * artists (ARTIST_PAGE_PLAN K5).
+     */
+    fun paths(id: String): List<String> = listOfNotNull("/artists/$id", overviewPath(id), "/artists/$id/top-tracks?market=from_token") +
+        listOf("album" to 20, "single" to 30, "compilation" to 10).map { (g, n) -> "/artists/$id/albums?include_groups=$g&limit=${minOf(n, 10)}" }
+
+    /** The artist id of one of [paths] (null: not an artist's answer). */
+    fun artistOf(path: String): String? = if (path.startsWith("/artists/")) path.removePrefix("/artists/").substringBefore('/').substringBefore('?').takeIf { it.isNotEmpty() && it.all(Char::isLetterOrDigit) } else null
+
     /** The web player's profile answer ({tracks, artists, about}), waiting for its page; null when there is none. */
     fun overview(s: SpotifyBrowse, it: BrowseItem): JSONObject? = overviewPath(it.id)?.let { p -> s.web(p, true) }
 
@@ -90,7 +104,7 @@ object ArtistLoad {
 
 @Composable
 fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues) {
-    val look = LocalLook.current
+    val base = LocalLook.current
     val ctx = LocalContext.current
     val liked by m.checks.collectAsState()
     val info = rememberLoaded(m.spotify, "artist:" + item.id) { Items.item(m.spotify.get("/artists/${item.id}")) ?: item }
@@ -110,27 +124,33 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         if (shuffle) { if (uris.isNotEmpty()) a.playUris(uris.shuffled(), 0) }
         else a.playContext(item.uri, uris.getOrNull(i), uris, i)
     }
-    PageFrame(artist.title, padding, onBack = { m.back() }, fullBleed = true) {
+    // (ARTIST_PAGE_PLAN K1/A5) the kept record draws the head at once; brought up to date once the songs are in (L2)
+    val keep = remember { com.oneuibook.siren.next.keep.ArtistKeep.of(ctx) }
+    val apple = com.oneuibook.siren.next.settings.Looks.appleArtist
+    var rec by remember(item.id) { mutableStateOf(keep.get(item.id)) }
+    val spotImage = artist.bigImage ?: artist.image
+    val settled = top !is Loaded.Loading && rel !is Loaded.Loading && ov !is Loaded.Loading
+    LaunchedEffect(item.id) { withContext(Dispatchers.IO) { keep.opened(item.id) } }
+    LaunchedEffect(item.id, apple, settled, spotImage) {
+        val r = rec
+        val spotNew = spotImage != null && r?.spotUrl != spotImage
+        if (!settled && r != null) return@LaunchedEffect
+        if (!spotNew && !(apple && (keep.due(r) || (r?.found == true && keep.file(item.id, com.oneuibook.siren.next.keep.ArtistKeep.HERO) == null)))) return@LaunchedEffect
+        val titles = if (settled) topL.map { it.title } + (rel as? Loaded.Ok)?.value.orEmpty().map { it.title } else emptyList()
+        rec = withContext(Dispatchers.IO) {
+            val country = runCatching { m.spotify.fromSaved { m.spotify.get("/me") }.optString("country") }.getOrNull().orEmpty()
+            com.oneuibook.siren.next.keep.ArtistFetch.refresh(keep, item.id, artist.title, titles, spotImage, country, apple && settled)
+        } ?: rec
+    }
+    val shown = remember(rec, apple) { ArtistLook.shown(keep, rec, apple) }
+    val look = if (shown != null) ArtistLook.of(base, shown.bg, shown.key, shown.text1) else base
+    val state = rememberLazyListState()
+    val dens = LocalDensity.current
+    val past by remember { derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > with(dens) { 280.dp.toPx() } } }
+    CompositionLocalProvider(LocalLook provides look, LocalWash provides null) {
+    PageFrame(artist.title, padding, onBack = { m.back() }, state = state, fullBleed = true, backdrop = if (shown != null) ArtistLook.backdrop(look.bg) else null) {
         item(key = "hero") {
-            val move = LocalSplitMove.current
-            BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(move)) {
-                val h = min(maxWidth * 0.92f, 480.dp)
-                Box(Modifier.fillMaxWidth().height(h)) {
-                    Art(artist.bigImage ?: artist.image, Modifier.matchParentSize(), RectangleShape, px = 640, glyph = BIcon.ARTIST)
-                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x73000000)))))
-                    BasicText(artist.title, Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 22.dp, end = 110.dp),
-                        style = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp).size(56.dp).shadow(6.dp, CircleShape)
-                        .pressable(Press.ICON, { play(0) }).background(look.accent, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(BIcon.PLAY_SMALL, Color.White, Modifier.size(24.dp))
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().splitWidth(move).padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
-                PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(44.dp)) { play(0, true) }
-                Spacer(Modifier.width(10.dp))
-                PillButton(BIcon.HEART, stringResource(if (follow.on) R.string.following else R.string.follow), false, Modifier.weight(1f).height(44.dp)) { follow.toggle() }
-            }
+            ArtistHero(artist.title, spotImage, shown, follow, past, onPlay = { play(0) }, onShuffle = { play(0, true) })
         }
         if (top !is Loaded.Ok || topL.isNotEmpty()) item(key = "topHead") { SectionTitle(ctx.getString(R.string.popular_songs)) }
         when (if (topL.isNotEmpty()) Loaded.Ok(topL, true) else top) {
@@ -159,6 +179,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
                 else -> Discography(m, a, all, filter) { filter = it }
             }
         }
+    }
     }
 }
 

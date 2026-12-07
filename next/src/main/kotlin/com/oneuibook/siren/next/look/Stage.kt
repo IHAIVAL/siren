@@ -62,14 +62,16 @@ class Stage(private val changed: () -> Unit) {
      * one-column player, old fullBleed (the mirror under the cover melts over its whole length, [alongMelt]). [k]: the whole stage's strength; [mirrorK]: the mirrors'.
      */
     fun draw(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
-             k: Float = 1f, mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null, wash: Float = 0f) {
+             k: Float = 1f, mirrorK: Float = 1f, dark: Boolean = true, pour: Float = 0f, pourAt: RectF? = null, wash: Float = 0f,
+             /** The cover's own strength (a Canvas clip over it takes its place, docs/CANVAS_PLAN.md 4.1). */
+             coverK: Float = 1f) {
         val t0 = com.oneuibook.siren.next.ci.FrameStats.begin("stage")
-        try { drawStage(c, cover, sheet, pane, coverRect, density, statusInset, phone, k, mirrorK, dark, pour, pourAt, wash) }
+        try { drawStage(c, cover, sheet, pane, coverRect, density, statusInset, phone, k, mirrorK, dark, pour, pourAt, wash, coverK) }
         finally { com.oneuibook.siren.next.ci.FrameStats.end("stage", t0) }
     }
 
     private fun drawStage(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet?, pane: RectF, coverRect: RectF, density: Float, statusInset: Float, phone: Boolean,
-             k: Float, mirrorK: Float, dark: Boolean, pour: Float, pourAt: RectF?, wash: Float) {
+             k: Float, mirrorK: Float, dark: Boolean, pour: Float, pourAt: RectF?, wash: Float, coverK: Float) {
         rect.set(pane); art.set(coverRect)
         this.pour = pour; pourArt.set(pourAt ?: coverRect)
         this.density = density; this.statusInset = statusInset; this.phone = phone
@@ -82,7 +84,7 @@ class Stage(private val changed: () -> Unit) {
                 if (a < 0.999f) { val fl = c.saveLayerAlpha(rect, (255f * a).roundToInt()); mirrors(c, cover, sheet); c.restoreToCount(fl) }
                 else mirrors(c, cover, sheet)
             }
-            drawCover(c, cover, art, 1f)
+            if (coverK > 0.004f) drawCover(c, cover, art, coverK)
             sheetWash(c, cover, k * wash)
         } finally { c.restoreToCount(clip) }
     }

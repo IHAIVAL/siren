@@ -4439,3 +4439,33 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 | 3 작은 것 | 홈 대기 안내의 웹 플레이어 로그인 쿠키 읽기를 IO로. `saved()`가 버려진 답 파일을 매번 다시 읽지 않게 경로별 시각 기억 | (기존 테스트) |
 
 단위 테스트 전부, 화면 동작 검사 757개 통과.
+
+### Canvas: 커버 대신 도는 짧은 영상 (12-07, Opus 스레드 "Build Spotify Canvas", 브랜치 `claude/project-thread-i4dm4y`, 7higg8 @ 1a888c3b = 0.0.13 위)
+
+계획은 `docs/CANVAS_PLAN.md`(6fd3107, 10절 좋아요 곡 보관 420ddb4). 새 라이브러리 없음(플랫폼 `MediaPlayer` + `TextureView`).
+
+| 단계 | 커밋 | 한 것 | 테스트 |
+|---|---|---|---|
+| V1 | d49aa0eb | `SpotifyOpen.canvas`: 숨은 웹 플레이어 페이지가 pathfinder `canvas` 질의(기본 해시 + 페이지 스크립트에서 배움, 해시 틀리면 한 번 다시 배움, 429면 쉼). 답은 https + `.mp4`만 | `SpotifyOpenTest` 3개 |
+| V2·V2b | ec61e7e2 | `CanvasStore`: 받는 곳 `canvaz.scdn.co`만, 리디렉트 없음, 12 MB 상한, 소리 트랙 빼고 저장, 캐시 200 MB(오래된 것부터), 없음은 7일 기억, 데이터 요금제 망에서는 Wi-Fi만 모드면 안 받음. 좋아요 곡 폴더 `filesDir/canvas_liked`(1 GB) + 기록 `filesDir/keep/canvas.json` | `CanvasStoreTest` |
+| V3 | 9ec56324 | `CanvasFit`: 폭 맞춤·위 정렬, 넓은 창은 세운 9:16 가운데, 가로 5:5는 위아래 4 % 미만만 잘림 | `CanvasFitTest` |
+| V4 | d4ae76e6 | `ClipPlayer`: 소리 0, 오디오 포커스 안 잡음, 반복, 첫 프레임 뒤에만 보임 | (V7 CV 검사에서 가짜 재생기로) |
+| V5·V6·V8 | ed47e93e | 무대 위 영상 + 앰비언트(영상 18×h 읽기 250 ms마다, 크게 흐림, 가장자리에서 어둡게), 커버는 영상이 보이는 만큼 사라짐(한 값 clipK), 탭 = 커버 ↔ 영상(그 곡만 기억), 미리보기 글자색은 영상 한 바퀴의 평균 밝기로. PlayerScreen에서 엉켜 있어 한 커밋 | `AmbientTest`, `PreviewInk` |
+| V7 | b33fc6c5 | 설정 > 재생: Canvas 끔 / Wi-Fi만(기본) / 항상, 저장 크기 + 지우기, ⋮ 메뉴 "커버 보기/영상 보기", 문자열 3개 언어 | `BehaviourTest` CV0–CV9 |
+| V7b | 573af3d1 | 미리 만들기(Pregen)가 좋아요 곡 영상도 받음: 최신 곡부터, 곡 사이 0.5초, 데이터 요금제 망에서는 안 함, 1 GB 차면 멈춤, 좋아요 해제하면 지움. 미리 만들기 설정에 "좋아요 곡 Canvas 지우기" | `PregenTest.aRunKeepsTheLikedSongsCanvasClips` |
+
+열린 질문은 계획 기본값으로: Q1 커버/영상 전환 기억 = 그 곡만, Q2 기본 = Wi-Fi만, Q4 좋아요 곡 상한 = 1 GB.
+
+[실기기] 확인할 것(계획 R1–R9): 로그인한 웹 플레이어로 Canvas가 실제로 오는지(자가 진단 없이 화면으로), 첫 프레임 전 깜빡임 없음, 반복 끊김, 탭 전환, 곡 바뀔 때 커버·영상 같이 바뀜, 앰비언트가 영상 따라감, 밝은 영상 위 미리보기 글자, 백그라운드·절전에서 멈춤, Wi-Fi만 모드에서 모바일 데이터로 안 받음.
+### 가수 페이지(애플뮤직 스타일) + 데이터로 저장 (12-07, Opus 스레드 "Build Apple Music style artist page", 브랜치 `claude/project-thread-i4dm4y`)
+
+`docs/ARTIST_PAGE_PLAN.md` A1–A8을 구현. Q1·Q2는 계획 기본값(원 버튼 세 개, 내 가수 = 팔로우 + 좋아요 곡의 첫 가수).
+
+- A1 `browse/ArtistArt.kt`: iTunes 검색 → 후보의 곡 제목이 Spotify 인기 곡·음반 제목과 하나 이상 같으면 채택 → 공개 가수 페이지의 `serialized-server-data`에서 `artistLogo`를 가진 객체(사진·로고·bgColor·textColor1·keyColor·motionArtistSquare1x1). 호스트는 itunes/music.apple.com, 그림은 is1–5-ssl.mzstatic.com만, https, HTML 3 MB·그림 4 MB, 리다이렉트는 music.apple.com 안에서 한 번. Spotify 제목이 없으면 채택하지 않고 "없음"으로도 치지 않음.
+- A2 `keep/ArtistKeep.kt`, `keep/ArtistFetch.kt`: 가수 기록(색, 크기, 24px 미리보기, 출처) + `hero.jpg`/`logo.png`/`spot.jpg`. 내 가수는 `files/keep/`(상한 300 MB, 넘으면 오래된 쪽부터 일반으로), 그 밖은 `cache/keep_seen/` 최근 200명. Apple 찾음 30일, 없음 14일 뒤 다시.
+- A3–A5 `browse/ArtistHero.kt`, `browse/Artist.kt`: 사진 `min(폭×1.15, 창 높이×0.62)`, 위 기준으로 자름, 아래 35% 녹아듦, 로고(폭 78%, 최대 420dp·높이 120dp) 또는 36sp 이름, 아래 셔플·재생(72dp)·팔로잉 원 한 줄. 예전 알약 두 개와 오른쪽 아래 재생 원은 없앰. `Look.page`(페이지 배경), 글자는 대비가 더 좋은 쪽(흰/검정)의 Siren 규칙, 강조색은 keyColor→textColor1→흰/검정 중 3:1 이상. 배경은 62%까지 같은 색, 아래로 12% 어두워짐(사진 밑 선 없음). 상태 표시줄 아이콘은 창 전체 폭일 때만 사진 윗부분 밝기를 따름. 첫 화면은 기록만으로(색 → 미리보기 → 파일 150 ms). 가수 페이지만 앨범 번짐(PageWash) 대신 자기 색.
+- A6 `keep/ColourKeep.kt`: 그림 주소 → 번짐 색 3개, 최근 2000개, `files/keep/colours.json`. PageWash가 첫 구성에서 씀.
+- A7 `SpotifyBrowse.pinDir/pinned/pin/unpin`: 내 가수의 페이지 답을 `files/keep/browse/`에 한 벌 더(캐시가 없거나 30일이 지나도 페이지가 뜸, 보내는 요청 수는 같음). `keep/ArtistAhead.kt`: 좋아요 곡 미리 준비 작업 끝에 이어서, 이미 저장된 목록(좋아요 목록, 팔로우 목록)만 읽어 내 가수를 정하고 가수당 1초 간격으로 기록·그림을 만듦(Spotify에 새로 묻지 않음). 설정 > 저장 공간 > 가수 페이지(미리 받기, 저장 수·용량, 지우기), 설정 > 화면 > "가수 페이지에 Apple Music 사진·로고 쓰기"(기본 켬). 문자열은 `strings_artist.xml` 3개 언어.
+- A8: 움직이는 사진은 Canvas의 `ClipPlayer`에 `openUrl`(https만, 저장 안 함)을 더해 HLS 주소를 바로 재생. Canvas 설정(끔/Wi-Fi만/항상)과 온라인일 때만. 첫 그림이 나온 뒤 300 ms로 겹침.
+- 자가 진단: Apple 항목 아래 `artist art:` 줄(Vaundy를 실제로 찾아 보고, 단계·상태 코드·호스트, 이 폰의 마지막 찾기 결과, 저장 용량).
+- 테스트: `ArtistArtTest` 7, `ArtistKeepTest` 6, `KeepDataTest` 4, `ArtistPageTest`(따로 JVM, behaviourDebugUnitTest에서): 로고·색·강조색·버튼 위치·동작·분할 폭 가운데·기록으로 첫 화면·Apple에 다시 묻지 않음·로고 없는 밝은 가수·번짐 기록·움직이는 사진. Apple 호스트는 클라우드에서 막혀 실제 답은 확인 못 함: 예시 페이지는 계획의 자료 모양대로 만든 것. 실기기 R1–R7 필요.

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify Canvas (docs/CANVAS_PLAN.md 5-6): the songs' looping clips in the cover's place -->
+<resources>
+    <string name="canvas_setting">Canvas 動画</string>
+    <string name="canvas_off">オフ</string>
+    <string name="canvas_wifi">Wi-Fi のときだけ取得</string>
+    <string name="canvas_always">常に</string>
+    <string name="canvas_saved">保存した動画</string>
+    <string name="canvas_note">Spotify の曲だけに表示されます。動画は音なしでジャケットの位置に流れ、動画をタップするとジャケットが表示されます。一度取得した動画は保存され、再取得しません。</string>
+    <string name="canvas_show_cover">ジャケットを表示</string>
+    <string name="canvas_show_clip">動画を表示</string>
+    <string name="canvas_liked_clear">お気に入り曲の Canvas 動画を削除</string>
+    <string name="canvas_liked_note">お気に入り曲の Canvas 動画もこの処理で Wi-Fi 接続時に 1 GB まで事前取得します。</string>
+</resources>

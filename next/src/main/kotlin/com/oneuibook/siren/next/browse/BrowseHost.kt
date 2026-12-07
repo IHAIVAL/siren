@@ -124,7 +124,8 @@ private fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingVal
         is Route.Detail -> PageWash(r.item.bigImage ?: r.item.image, washOn(m)) {
             if (com.oneuibook.siren.next.local.LocalLibrary.isLocal(r.item)) LocalListPage(m, a, r.item, padding) else DetailPage(m, a, r.item, padding)
         }
-        is Route.Artist -> PageWash(r.item.bigImage ?: r.item.image, washOn(m)) { ArtistPage(m, a, r.item, padding) }
+        // (the artist page has its own colour instead of the wash, ARTIST_PAGE_PLAN C2)
+        is Route.Artist -> ArtistPage(m, a, r.item, padding)
         is Route.Listing -> when {
             r.kind.startsWith(LocalPages.KIND) -> LocalPages.Listing(m, a, r, padding, root = false)
             r.kind.startsWith(ApplePages.KIND) -> ApplePages.Listing(m, a, r, padding, root = false)

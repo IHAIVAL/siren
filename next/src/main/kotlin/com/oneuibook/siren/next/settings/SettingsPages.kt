@@ -340,6 +340,10 @@ private fun Appearance(m: BrowseModel) {
     var below by remember { mutableStateOf(Looks.titlesBelow) }
     Group(null) { Toggle(BIcon.ALBUM, stringResource(R.string.shelf_titles_below), below) { below = it; Looks.set(m.prefs, Looks.TITLES_BELOW, it) } }
     Caption(stringResource(R.string.shelf_titles_below_note))
+    // (ARTIST_PAGE_PLAN §3: the artist page's photo, logo and colours from Apple Music's public page; off: Spotify's photo)
+    var appleArtist by remember { mutableStateOf(Looks.appleArtist) }
+    Group(null) { Toggle(BIcon.ARTIST, stringResource(R.string.artist_apple_look), appleArtist) { appleArtist = it; Looks.set(m.prefs, Looks.APPLE_ARTIST, it) } }
+    Caption(stringResource(R.string.artist_apple_look_note))
 }
 
 /** The custom accent (user 12-01 "강조 색상도 rgb 셀렉터 추가"): a swatch with its hex code over red, green and blue sliders. */
@@ -472,6 +476,7 @@ private fun Playback(m: BrowseModel) {
         if (act != null && SystemEq.available(ctx))
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
     }
+    CanvasGroup(m)
     Group(null) {
         GroupRow(stringResource(R.string.open_spotify_app), BIcon.LINK, onClick = {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")).setPackage("com.spotify.music")) }
@@ -496,6 +501,7 @@ private fun Storage(m: BrowseModel, a: BrowseActions) {
     }
     // (old storage page: the liked songs made ready ahead, P5)
     PregenGroup(m)
+    ArtistKeepGroup(m)
     BackupGroup(m, a)
 }
 
@@ -573,3 +579,30 @@ private fun SyncGroup(m: BrowseModel, sync: com.oneuibook.siren.next.spotify.Spo
     }
     Caption(stringResource(R.string.sync_note, com.oneuibook.siren.next.spotify.SpotifySync.THRESHOLD))
 }
+
+/** Spotify Canvas (docs/CANVAS_PLAN.md 6): off / Wi-Fi only / always, then the videos kept and their clearing. */
+@Composable
+private fun CanvasGroup(m: BrowseModel) {
+    val ctx = LocalContext.current
+    val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
+    var mode by remember { mutableStateOf(Looks.canvas) }
+    var bytes by remember { mutableStateOf(-1L) }
+    androidx.compose.runtime.LaunchedEffect(bytes) { if (bytes < 0) bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { app?.canvas?.bytes() }.getOrNull() ?: 0L } }
+    val cleared = stringResource(R.string.cleared)
+    Group(stringResource(R.string.canvas_setting)) {
+        listOf(com.oneuibook.siren.next.art.CanvasStore.Mode.OFF to R.string.canvas_off, com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI to R.string.canvas_wifi,
+            com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS to R.string.canvas_always).forEachIndexed { i, (k, name) ->
+            if (i > 0) GroupSeparator()
+            Option(stringResource(name), mode == k) { mode = k; Looks.setCanvas(m.prefs, k) }
+        }
+        GroupSeparator()
+        GroupRow(stringResource(R.string.canvas_saved), BIcon.VIDEO, if (bytes < 0) "…" else sizeText(bytes), {
+            app?.canvas?.clear()
+            bytes = -1L
+            Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
+        })
+    }
+    Caption(stringResource(R.string.canvas_note))
+}
+
+private fun sizeText(b: Long) = if (b < 1024 * 1024) "%d KB".format(b / 1024) else "%.1f MB".format(b / (1024.0 * 1024.0))

@@ -238,6 +238,59 @@ object SpotifyOpen : WebCatalog {
         return SpotifyOpenMap.radioId(text) ?: run { lastFailure = "radio: no playlist in the answer"; null }
     }
 
+    // ------------------------------------------------------------------ Canvas (docs/CANVAS_PLAN.md 2.1)
+
+    /** Why the last Canvas question got no answer (status, the answer's keys), for the self test's `canvas:` line. */
+    @JvmStatic @Volatile var canvasNote: String? = null
+
+    /** Whether Canvas can be asked now: the page is switched on and allowed here (not in the tests or the CI build). */
+    @JvmStatic fun canvasUsable(): Boolean = usable()
+
+    /**
+     * Spotify's looping clip for the song [trackUri] ("spotify:track:<id>"), asked with the page's own session as it asks
+     * it on its playing screen (G1), or null when it could not be asked (page not up, refused, an error: asked again
+     * later). An answer whose [SpotifyOpenMap.CanvasAnswer.url] is null: the song has none. An old hash is learned again
+     * from the page's own scripts (G2): the hidden page never opens the playing screen, so it never asks this itself.
+     * Blocks: off the main thread only.
+     */
+    @JvmStatic fun canvas(trackUri: String): SpotifyOpenMap.CanvasAnswer? {
+        if (!SpotifyOpenMap.canvasUri(trackUri) || !usable() || Looper.myLooper() == Looper.getMainLooper()) return null
+        lastUse = System.currentTimeMillis()
+        if (!awaitReady(30_000)) { canvasNote = "page not ready"; return null }
+        val vars = JSONObject().put("trackUri", trackUri)
+        var relearned = false
+        while (true) {
+            val hash = hashFor("canvas") ?: return null
+            val (code, text) = send("canvas", hash, vars) ?: run { canvasNote = "no answer"; return null }
+            if (code == 429) { coolUntil = System.currentTimeMillis() + 60_000; canvasNote = "429"; return null }
+            val a = if (code == 200) SpotifyOpenMap.canvasAnswer(text) else null
+            if (a != null) { canvasNote = "ok " + (if (a.url != null) "clip " + (Uri.parse(a.url).host ?: "?") else "none (" + a.type + ")"); return a }
+            canvasNote = "$code " + (try { SpotifyOpenMap.skeleton(JSONObject(text), 4).take(300) } catch (_: Exception) { text.take(120) })
+            if (!relearned && text.contains("PersistedQuery", true)) {
+                relearned = true
+                hashes.remove("canvas"); forgetHash("canvas")
+                if (scriptHash()) continue
+            }
+            return null
+        }
+    }
+
+    /** G2: the page reads its own scripts for the `canvas` query's hash and tells it ([Bridge.learned]); once a run. */
+    @Volatile private var scriptAsked = false
+
+    private fun scriptHash(): Boolean {
+        if (scriptAsked) return false
+        scriptAsked = true
+        val w = web ?: return false
+        MAIN.post { w.evaluateJavascript("window.__sirenH && window.__sirenH(" + JSONObject.quote(nonce) + ")", null) }
+        val until = System.currentTimeMillis() + 20_000
+        while (System.currentTimeMillis() < until) {
+            Thread.sleep(400)
+            if (hashes["canvas"] != null) return true
+        }
+        return false
+    }
+
     private fun send(op: String, hash: String, vars: JSONObject): Pair<Int, String>? {
         val body = JSONObject().put("variables", vars).put("operationName", op)
             .put("extensions", JSONObject().put("persistedQuery", JSONObject().put("version", 1).put("sha256Hash", hash)))
@@ -605,6 +658,19 @@ object SpotifyOpen : WebCatalog {
     S.fetch.call(window, url, { method: 'POST', headers: h, body: body })
       .then(function (r) { return r.text().then(function (t) { SirenOpen.answer(n, id, r.status, t); }); })
       .catch(function (e) { SirenOpen.answer(n, id, 0, String(e)); });
+  };
+  window.__sirenH = function (n) {
+    if (n !== S.n) return;
+    var re = ${SpotifyOpenMap.CANVAS_HASH_JS};
+    var urls = [];
+    try { Array.prototype.forEach.call(document.scripts, function (s) { if (s.src && s.src.indexOf('https://open.spotifycdn.com/cdn/build/web-player/') === 0) urls.push(s.src); }); } catch (e) {}
+    (function next(i) {
+      if (i >= urls.length) return;
+      S.fetch.call(window, urls[i]).then(function (r) { return r.text(); }).then(function (t) {
+        var m = re.exec(t);
+        if (m && window.SirenOpen) SirenOpen.learned(n, 'canvas', m[1], null); else next(i + 1);
+      }).catch(function () { next(i + 1); });
+    })(0);
   };
   window.__sirenG = function (id, n, url) {
     if (n !== S.n || typeof url !== 'string' || url.indexOf('$RADIO') !== 0) return;

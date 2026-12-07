@@ -1,0 +1,371 @@
+package com.oneuibook.siren.next.art
+
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.TrackId
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executor
+
+/**
+ * A song's Canvas clip on disk, its sound track taken off, [w] × [h] its picture's size (S7); [lum]: the mean luminance
+ * under the lyrics preview over one loop, once known (4.4, kept in the record so the ink is right from the first frame).
+ */
+class Clip(val file: File, val w: Int, val h: Int, val lum: Double? = null)
+
+/**
+ * Spotify Canvas, the songs' looping clips (docs/CANVAS_PLAN.md 2.2, 10): asked and kept for the playing song and the next
+ * two, as [TrackArtStore] makes their art, and published in [ready] once a clip is on disk. Spotify songs only.
+ *
+ *  - S1 a clip is taken from [HOSTS] only, without following a redirect;
+ *  - S2 one over [MAX_BYTES] is not kept;
+ *  - S3 its sound track is taken off ([strip]) so its player never opens a sound output;
+ *  - S4 kept in the cache as `<id>.mp4` and never fetched again; past [MAX_TOTAL] the ones longest unused go;
+ *  - S5 a song without one is written down and not asked again for [NONE_MS];
+ *  - S6 [mode] "Wi-Fi only" asks nothing on a metered network (the clips kept still play);
+ *  - O1 the liked songs' clips in [likedDir] (data, never trimmed by itself; read before the cache), made by [ahead]
+ *    up to [LIKED_CAP] (O3), dropped when the like goes;
+ *  - O4 one record ([recordFile]) of every song asked: clip or none, its size, its preview luminance, when; a song
+ *    change knows at once whether there is a clip and plays it from its file without asking.
+ *
+ * [ask] is Spotify's answer for a song uri (null: could not ask now), [fetch] writes a clip to a file.
+ */
+class CanvasStore(
+    private val dir: File,
+    private val io: Executor,
+    private val ask: (String) -> Answer?,
+    private val mode: () -> Mode,
+    private val metered: () -> Boolean,
+    private val fetch: (String, File, Long) -> Fetched = ::download,
+    private val strip: (File, File) -> IntArray? = { a, b -> ClipStrip.videoOnly(a, b) },
+    private val clock: () -> Long = System::currentTimeMillis,
+    /** O1: the liked songs' clips (filesDir/canvas_liked); null: none kept apart. */
+    val likedDir: File? = null,
+    /** O4: the record (filesDir/keep/canvas.json); null: [dir]/record.json. */
+    recordFile: File? = null,
+) {
+    enum class Mode(val key: String) {
+        OFF("off"), WIFI("wifi"), ALWAYS("always");
+        companion object { fun of(k: String?) = entries.firstOrNull { it.key == k } ?: DEFAULT }
+    }
+
+    /** What Spotify said for a song: its clip's address, or null for none. */
+    class Answer(val url: String?)
+
+    enum class Fetched { OK, TOO_BIG, FAILED }
+
+    /** O4: one song's line in the record. */
+    data class Rec(val has: Boolean, val w: Int = 0, val h: Int = 0, val lum: Double? = null, val at: Long = 0L)
+
+    private val record = CanvasRecord(recordFile ?: File(dir, "record.json"))
+
+    private val made = MutableStateFlow<Map<TrackId, Clip>>(emptyMap())
+    val ready: StateFlow<Map<TrackId, Clip>> = made
+
+    /**
+     * Songs the user turned to their cover (a tap, or ⋮ "커버 보기"): this run only, each song by itself; the next song
+     * starts with its clip again (Q1, the plan's default).
+     */
+    private val coverPicked = MutableStateFlow<Set<TrackId>>(emptySet())
+    val covers: StateFlow<Set<TrackId>> = coverPicked
+
+    fun showCover(id: TrackId, cover: Boolean) = coverPicked.update { if (cover) it + id else it - id }
+
+    private val pending = HashSet<TrackId>()
+    /** Songs that could not be asked now (no answer, a network fault): not asked again before this. */
+    private val later = HashMap<TrackId, Long>()
+
+    /** The current song and the next two, the Spotify ones (G3: asked in one go, so the page is woken once a change). */
+    fun follow(s: PlayerState) {
+        if (mode() == Mode.OFF) return
+        val want = s.prebuild.filter { it.id.source == Source.SPOTIFY && ID.matches(it.id.local) }.map { it.id }
+        // (O4: a clip the record knows is shown from its file at once, on this thread)
+        for (id in want) if (id !in made.value) known(id.local)?.let { publish(id, it) }
+        val todo = synchronized(this) { want.filter { it !in made.value && it !in pending && clock() >= (later[it] ?: 0L) }.onEach { pending += it } }
+        if (todo.isEmpty()) { trimMemory(want); return }
+        io.execute {
+            for (id in todo) {
+                runCatching { take(id) }
+                synchronized(this) { pending -= id }
+            }
+            trimMemory(want)
+        }
+    }
+
+    /** The clip the record and the disk have for [key] (the liked songs' folder first), or null. */
+    private fun known(key: String): Clip? {
+        val r = record.get(key) ?: return null
+        if (!r.has || r.w <= 0 || r.h <= 0) return null
+        val f = fileOf(key) ?: return null
+        return Clip(f, r.w, r.h, r.lum)
+    }
+
+    private fun fileOf(key: String): File? =
+        likedDir?.let { File(it, "$key.mp4") }?.takeIf { it.isFile && it.length() > 0L }
+            ?: File(dir, "$key.mp4").takeIf { it.isFile && it.length() > 0L }
+
+    private fun take(id: TrackId) {
+        val key = id.local
+        known(key)?.let { c -> if (c.file.parentFile == dir) c.file.setLastModified(clock()); publish(id, c); return }
+        val r = record.get(key)
+        if (r != null && !r.has && clock() - r.at < NONE_MS) return
+        if (mode() == Mode.OFF || (mode() == Mode.WIFI && metered())) { retry(id); return }
+        val c = fetchInto(key, dir) ?: run { retry(id); return }
+        trimDisk()
+        publish(id, c)
+    }
+
+    /**
+     * Asks for [key]'s clip and puts it in [into] as `<key>.mp4`: the clip, or null (none is written down; a fault leaves
+     * nothing written, to be asked again).
+     */
+    private fun fetchInto(key: String, into: File): Clip? {
+        into.mkdirs(); dir.mkdirs()
+        val a = ask("spotify:track:$key") ?: return null
+        val url = a.url ?: run { none(key); return null }
+        if (!allowed(url)) { none(key); return null }
+        val raw = File(dir, "$key.part")
+        when (fetch(url, raw, MAX_BYTES)) {
+            Fetched.TOO_BIG -> { raw.delete(); none(key); return null }
+            Fetched.FAILED -> { raw.delete(); return null }
+            Fetched.OK -> {}
+        }
+        val out = File(into, "$key.strip")
+        val size = runCatching { strip(raw, out) }.getOrNull()
+        raw.delete()
+        if (size == null || size.size < 2 || size[0] <= 0 || size[1] <= 0 || !out.isFile) { out.delete(); none(key); return null }
+        val f = File(into, "$key.mp4")
+        f.delete()
+        if (!out.renameTo(f)) { out.delete(); return null }
+        f.setLastModified(clock())
+        record.put(key, Rec(true, size[0], size[1], null, clock()))
+        return Clip(f, size[0], size[1])
+    }
+
+    private fun retry(id: TrackId) = synchronized(this) { later[id] = clock() + RETRY_MS }
+
+    private fun none(key: String) = record.put(key, Rec(false, at = clock()))
+
+    private fun publish(id: TrackId, c: Clip) = made.update { it + (id to c) }
+
+    /** Only the songs still followed stay published once there are more than a few (the files stay on disk). */
+    private fun trimMemory(want: List<TrackId>) {
+        made.update { m -> if (m.size <= MEMORY) m else m.filterKeys { it in want } }
+    }
+
+    /** S4: past [MAX_TOTAL] the cache's clips longest unused go (never the liked songs' folder). */
+    private fun trimDisk() {
+        val all = dir.listFiles { x -> x.name.endsWith(".mp4") }?.sortedBy { it.lastModified() } ?: return
+        var total = all.sumOf { it.length() }
+        for (f in all) {
+            if (total <= MAX_TOTAL) break
+            total -= f.length()
+            f.delete()
+        }
+    }
+
+    /** V8: the preview's mean luminance over [id]'s clip, read over one loop: kept, so next time the ink is right at once. */
+    fun setLum(id: TrackId, lum: Double) {
+        val r = record.get(id.local) ?: return
+        if (!r.has || r.lum == lum) return
+        record.put(id.local, r.copy(lum = lum))
+        made.update { m -> m[id]?.let { c -> m + (id to Clip(c.file, c.w, c.h, lum)) } ?: m }
+    }
+
+    // ---- O1–O3: the liked songs' clips, kept as data (pregen/Pregen's Canvas step) ----
+
+    /**
+     * The liked song [key]'s clip in [likedDir] (the calling thread): one the cache has is moved there, else it is asked
+     * and fetched. False when it has none, could not be asked, or the folder is at [LIKED_CAP] (O3: no more fetched).
+     * A song written down as none in the last [NONE_MS] is not asked again.
+     */
+    fun ahead(key: String): Boolean {
+        val ld = likedDir ?: return false
+        if (mode() == Mode.OFF || !ID.matches(key)) return false
+        val r = record.get(key)
+        val mine = File(ld, "$key.mp4")
+        if (mine.isFile && mine.length() > 0L && r?.has == true) return true
+        if (r != null && !r.has && clock() - r.at < NONE_MS) return false
+        val cached = File(dir, "$key.mp4")
+        if (r?.has == true && cached.isFile && cached.length() > 0L) {
+            ld.mkdirs()
+            if (cached.renameTo(mine) || runCatching { cached.copyTo(mine, true); cached.delete() }.isSuccess) return true
+        }
+        if (aheadBytes() >= LIKED_CAP) return false
+        return fetchInto(key, ld) != null
+    }
+
+    /** [key] needs nothing asked now: its clip is in the data folder, or it was written down as none lately. */
+    fun aheadKnown(key: String): Boolean {
+        val r = record.get(key) ?: return false
+        if (!r.has) return clock() - r.at < NONE_MS
+        return likedDir?.let { File(it, "$key.mp4") }?.let { it.isFile && it.length() > 0L } == true
+    }
+
+    /** Bytes of the liked songs' clips. */
+    fun aheadBytes(): Long = likedDir?.listFiles { x -> x.name.endsWith(".mp4") }?.sumOf { it.length() } ?: 0L
+
+    /** The folder is full (O3): the Canvas step stops. */
+    fun aheadFull(): Boolean = aheadBytes() >= LIKED_CAP
+
+    /** A song no longer liked: its clip leaves the data folder (the record keeps its size: it may be fetched again). */
+    fun dropAhead(key: String) {
+        if (!ID.matches(key)) return
+        likedDir?.let { File(it, "$key.mp4").delete() }
+    }
+
+    /** Settings: the liked songs' clips go. */
+    fun clearAhead() { likedDir?.listFiles()?.forEach { it.delete() } }
+
+    /** Bytes of the clips in the cache (Settings). */
+    fun bytes(): Long = dir.listFiles { x -> x.name.endsWith(".mp4") }?.sumOf { it.length() } ?: 0L
+
+    /** Settings > "지우기": every clip in the cache and what was written down goes; what is shown stays until its song changes. */
+    fun clear() {
+        dir.listFiles()?.forEach { it.delete() }
+        // (the liked songs' clips stay, and their lines with them)
+        record.retain { key -> likedDir?.let { File(it, "$key.mp4").isFile } == true }
+        synchronized(this) { later.clear() }
+        made.value = emptyMap()
+    }
+
+    companion object {
+        /** The clips' only host (S1; R1 tells whether Spotify serves them from another, then it is added here by name). */
+        val HOSTS = setOf("canvaz.scdn.co")
+        const val MAX_BYTES = 12L * 1024 * 1024
+        const val MAX_TOTAL = 200L * 1024 * 1024
+        /** O3 (Q4, the plan's default). */
+        const val LIKED_CAP = 1024L * 1024 * 1024
+        const val NONE_MS = 7L * 24 * 3600 * 1000
+        const val RETRY_MS = 10L * 60 * 1000
+        const val MEMORY = 8
+        val DEFAULT = Mode.WIFI
+        const val PREF = "canvas_mode"
+        const val DIR = "canvas"
+        const val LIKED_DIR = "canvas_liked"
+        const val RECORD = "keep/canvas.json"
+        private val ID = Regex("[A-Za-z0-9]{1,64}")
+
+        fun allowed(url: String): Boolean {
+            val u = runCatching { URL(url) }.getOrNull() ?: return false
+            return u.protocol == "https" && u.host.lowercase() in HOSTS && (u.port == -1 || u.port == 443)
+        }
+
+        /** The clip at [url] into [to], never more than [limit] bytes, no redirect followed (as TrackArtStore.download). */
+        fun download(url: String, to: File, limit: Long): Fetched = runCatching {
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 8000
+            c.readTimeout = 20000
+            try {
+                if (c.responseCode != 200) return@runCatching Fetched.FAILED
+                if (c.contentLengthLong > limit) return@runCatching Fetched.TOO_BIG
+                var n = 0L
+                val buf = ByteArray(64 * 1024)
+                c.inputStream.use { input ->
+                    to.outputStream().use { out ->
+                        while (true) {
+                            val r = input.read(buf)
+                            if (r < 0) break
+                            n += r
+                            if (n > limit) return@runCatching Fetched.TOO_BIG
+                            out.write(buf, 0, r)
+                        }
+                    }
+                }
+                if (n > 0) Fetched.OK else Fetched.FAILED
+            } finally { c.disconnect() }
+        }.getOrDefault(Fetched.FAILED)
+    }
+}
+
+/** O4: the Canvas record, one JSON file read once and written on each change (song id → [CanvasStore.Rec]). */
+class CanvasRecord(private val file: File) {
+    private var map: HashMap<String, CanvasStore.Rec>? = null
+
+    @Synchronized fun get(key: String): CanvasStore.Rec? = all()[key]
+
+    @Synchronized fun put(key: String, r: CanvasStore.Rec) { all()[key] = r; save() }
+
+    @Synchronized fun retain(keep: (String) -> Boolean) { all().keys.retainAll(keep); save() }
+
+    private fun all(): HashMap<String, CanvasStore.Rec> = map ?: load().also { map = it }
+
+    private fun load(): HashMap<String, CanvasStore.Rec> {
+        val out = HashMap<String, CanvasStore.Rec>()
+        runCatching {
+            val o = org.json.JSONObject(file.readText())
+            for (k in o.keys()) {
+                val e = o.getJSONObject(k)
+                out[k] = CanvasStore.Rec(e.optBoolean("c"), e.optInt("w"), e.optInt("h"),
+                    if (e.has("l")) e.getDouble("l") else null, e.optLong("t"))
+            }
+        }
+        return out
+    }
+
+    private fun save() {
+        val o = org.json.JSONObject()
+        for ((k, r) in all()) {
+            val e = org.json.JSONObject().put("c", r.has).put("t", r.at)
+            if (r.has) { e.put("w", r.w).put("h", r.h); r.lum?.let { e.put("l", it) } }
+            o.put(k, e)
+        }
+        runCatching {
+            file.parentFile?.mkdirs()
+            val tmp = File(file.parentFile, file.name + ".tmp")
+            tmp.writeText(o.toString())
+            if (!tmp.renameTo(file)) tmp.delete()
+        }
+    }
+}
+
+/** S3: a clip's picture alone, its sound track left out (platform MediaExtractor + MediaMuxer, no new library). */
+object ClipStrip {
+    /** Copies [src]'s video track into [dst]; its picture's size as shown (rotation applied), or null. */
+    fun videoOnly(src: File, dst: File): IntArray? {
+        val ex = android.media.MediaExtractor()
+        var mux: android.media.MediaMuxer? = null
+        try {
+            ex.setDataSource(src.path)
+            val track = (0 until ex.trackCount).firstOrNull {
+                ex.getTrackFormat(it).getString(android.media.MediaFormat.KEY_MIME)?.startsWith("video/") == true
+            } ?: return null
+            val fmt = ex.getTrackFormat(track)
+            val w = fmt.getInteger(android.media.MediaFormat.KEY_WIDTH)
+            val h = fmt.getInteger(android.media.MediaFormat.KEY_HEIGHT)
+            val rot = if (fmt.containsKey(android.media.MediaFormat.KEY_ROTATION)) fmt.getInteger(android.media.MediaFormat.KEY_ROTATION) else 0
+            val m = android.media.MediaMuxer(dst.path, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            mux = m
+            if (rot != 0) m.setOrientationHint(rot)
+            val out = m.addTrack(fmt)
+            m.start()
+            ex.selectTrack(track)
+            val cap = if (fmt.containsKey(android.media.MediaFormat.KEY_MAX_INPUT_SIZE)) fmt.getInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE) else 0
+            val buf = java.nio.ByteBuffer.allocate(maxOf(cap, 2 * 1024 * 1024))
+            val info = android.media.MediaCodec.BufferInfo()
+            var frames = 0
+            while (true) {
+                val n = ex.readSampleData(buf, 0)
+                if (n < 0) break
+                val key = (ex.sampleFlags and android.media.MediaExtractor.SAMPLE_FLAG_SYNC) != 0
+                info.set(0, n, ex.sampleTime, if (key) android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                m.writeSampleData(out, buf, info)
+                frames++
+                ex.advance()
+            }
+            m.stop()
+            if (frames == 0) return null
+            return if (rot == 90 || rot == 270) intArrayOf(h, w) else intArrayOf(w, h)
+        } catch (_: Throwable) {
+            return null
+        } finally {
+            runCatching { mux?.release() }
+            runCatching { ex.release() }
+        }
+    }
+}

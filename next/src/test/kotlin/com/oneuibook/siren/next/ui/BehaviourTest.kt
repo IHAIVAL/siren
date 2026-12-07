@@ -1899,6 +1899,137 @@ abstract class BehaviourRig {
             check("M4", "뒤로가기: 시트만 닫힘", textAt("+ " + str("upl_create")) == null && motion.open.targetValue >= 1f, "open=${motion.open.targetValue}")
         }
     }
+
+    // ---- Spotify Canvas (docs/CANVAS_PLAN.md V4–V6) ----
+
+    /** A clip player that needs no surface: its first picture comes at once; what it was told is kept. */
+    private class FakeClips : com.oneuibook.siren.next.playback.ClipPlayers {
+        var live = 0
+        var playing = false
+        override val needsSurface = false
+        override fun make() = object : com.oneuibook.siren.next.playback.ClipPlayer {
+            var on = true
+            override fun open(file: File, surface: android.view.Surface?, firstFrame: () -> Unit) { live++; app0.main.post(firstFrame) }
+            override fun play(on: Boolean) { playing = on }
+            override val durationMs = 300L
+            override fun release() { if (on) { on = false; live-- } }
+        }
+        /** A green frame: the glow that shows where the clip is is green. */
+        override fun frame(view: android.view.TextureView?, w: Int, h: Int): Bitmap =
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF20D040.toInt()) }
+        lateinit var app0: SirenApp
+    }
+
+    private fun green(b: Bitmap, x: Float, y: Float): Boolean {
+        val c = b.getPixel((x * d).toInt().coerceIn(0, b.width - 1), (y * d).toInt().coerceIn(0, b.height - 1))
+        val r = c shr 16 and 255; val g = c shr 8 and 255; val bl = c and 255
+        return g > r + 40 && g > bl + 40
+    }
+
+    /**
+     * One column: a song with a clip shows it (its glow, green here) in the cover's place, the cover not; Canvas off is
+     * the player as it was, pixel for pixel; a tap on the clip shows the cover and one on the cover the clip again; the
+     * lyrics page and the queue sheet show the cover's own transition; ⋮ has "커버 보기"; the clip pauses with the song
+     * and is let go when the player closes. Two columns: a tap on the cover still opens the lyrics.
+     */
+    protected fun canvasChecks() {
+        val R = com.oneuibook.siren.next.R.string::class.java
+        fun str(name: String) = app.getString(R.getField(name).getInt(null))
+        val prefs = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)
+        val keepStore = app.canvas
+        val keepClips = app.clips
+        val keepState = app.store.value
+        val clips = FakeClips().also { it.app0 = app }
+        val dir = File(app.cacheDir, "beh_canvas").apply { deleteRecursively(); mkdirs() }
+        app.clips = clips
+        app.canvas = com.oneuibook.siren.next.art.CanvasStore(dir, { it.run() }, { com.oneuibook.siren.next.art.CanvasStore.Answer("https://canvaz.scdn.co/x/v.mp4") },
+            { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) }, { false },
+            fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
+            strip = { a, b -> a.copyTo(b, true); intArrayOf(720, 1280) })
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.OFF)
+        app.store.update { it.copy(track = track, playback = Playback(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime(), durationMs = 201_000)) }
+        settle(800)
+        at(1f)
+        val l = lay()
+        val c = l.cover
+        val before = shot()
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS)
+        app.canvas.follow(app.store.value)
+        settle(1500)
+        var b = shot()
+        check("CV1", "영상 있는 곡: 커버 자리에 영상(초록 앰비언트), 커버 숨김",
+            app.canvas.ready.value[track.id] != null && green(b, c.cx, c.cy) && !green(before, c.cx, c.cy) && clips.live == 1,
+            "clip=${app.canvas.ready.value[track.id] != null} live=${clips.live} cover=$c")
+        // (V5: the setting off with the clip on disk: the player as it was, pixel for pixel)
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.OFF)
+        settle(600)
+        val off = shot()
+        // (the cover, its mirror and the background down to the moving lyric lines)
+        val still = LBox(0f, 0f, w, if (l.preview.h > 1f) minOf(c.b, l.preview.t) else c.b)
+        check("CV0", "Canvas 끔: 플레이어가 한 픽셀도 다르지 않음", diff(before, off, still) < 0.01f && clips.live == 0,
+            "diff=${diff(before, off, still)} live=${clips.live}")
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS)
+        settle(1500)
+        val under = l.plateau
+        b = shot()
+        check("CV1b", "플래토 아래·옆도 영상 색(앰비언트), 거울 아님", green(b, under.l + 4f, under.b + 6f) || green(b, 6f, l.pane.b - 8f),
+            "plateau=$under")
+        tap(c.cx, c.t + c.h * 0.3f)
+        settle(500)
+        b = shot()
+        check("CV2", "영상 탭 → 커버", !green(b, c.cx, c.cy) && diff(before, b, c.inset(c.w * 0.2f)) < 6f && track.id in app.canvas.covers.value,
+            "diff=${diff(before, b, c.inset(c.w * 0.2f))}")
+        tap(c.cx, c.t + c.h * 0.3f)
+        settle(500)
+        check("CV3", "커버 탭 → 다시 영상", green(shot(), c.cx, c.cy) && track.id !in app.canvas.covers.value)
+        // (P2: paused with the song)
+        app.store.update { it.copy(playback = it.playback.copy(playing = false)) }
+        settle(400)
+        val paused = !clips.playing
+        app.store.update { it.copy(playback = it.playback.copy(playing = true)) }
+        settle(400)
+        check("CV4", "재생 멈추면 영상도 멈춤, 다시 재생하면 이어감", paused && clips.playing)
+        // (the lyrics page: the cover's own transition, no clip)
+        at(1f, lyrics = 1f)
+        settle(400)
+        val ly = lay()
+        check("CV5", "가사 화면에서는 영상 대신 지금의 커버 전환 그대로", !green(shot(), ly.cover.cx, ly.cover.cy) && !green(shot(), w / 2f, h * 0.5f))
+        at(1f)
+        // (T3: ⋮ has "커버 보기")
+        val more = lay().more
+        if (more.w > 1f) {
+            tap(more.cx, more.cy)
+            val row = textAt(str("canvas_show_cover"))
+            if (row != null) tap(row.first, row.second) else back()
+            settle(500)
+            check("CV6", "⋮ 메뉴 '커버 보기' → 커버", row != null && track.id in app.canvas.covers.value && !green(shot(), c.cx, c.cy), allTexts())
+            app.canvas.showCover(track.id, false)
+            settle(500)
+        }
+        // (P3: the player closed to the bar: the clip is let go)
+        at(0f)
+        settle(400)
+        check("CV7", "플레이어 닫히면 영상 재생기 놓아줌", clips.live == 0, "live=${clips.live}")
+        at(1f)
+        settle(600)
+        check("CV8", "다시 열면 파일에서 다시 틀어 영상", clips.live == 1 && green(shot(), lay().cover.cx, lay().cover.cy), "live=${clips.live}")
+        // (T2: two columns, a tap on the cover opens the lyrics as before)
+        resize(891f, 411f)
+        at(1f)
+        settle(600)
+        val sc = lay().cover
+        tap(sc.cx, sc.cy)
+        settle(600)
+        check("CV9", "두 단: 커버 탭은 그대로 가사 열기, 영상 전환 아님", motion.lyrics.targetValue > 0.5f && track.id !in app.canvas.covers.value,
+            "lyrics=${motion.lyrics.targetValue}")
+        at(0f)
+        resize(411f, 891f)
+        app.canvas = keepStore
+        app.clips = keepClips
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.DEFAULT)
+        app.store.update { keepState }
+        settle(800)
+    }
 }
 
 /**
@@ -1918,6 +2049,7 @@ class BehaviourTest : BehaviourRig() {
         device("phone", 891f, 411f)
         windows(411f to 891f, 891f to 411f)
         resize(411f, 891f)
+        canvasChecks()
         localChecks()
         if (System.getenv("BEH_QUICK") != null) { done(); return }
         device("fold_ultra", 823f, 707f)
