@@ -72,12 +72,21 @@ class RecapTest {
         assertEquals(2, s.topTracks.first { it.name == "Spot" }.plays)
     }
 
-    @Test fun theStoreKeepsTheLatestFiveHundredOnceOverSixHundred() {
-        for (i in 0..600) RecapStore.record(ctx, local("x$i", "S$i", "A"), clock + i)
+    /** 2.0.0 item 10, T3: the limit raised from 600 / 500 (a full store written at once: 6000 single plays are slow). */
+    @Test fun theStoreKeepsTheLatestOnesOnceOverItsLimit() {
+        assertEquals(6000, RecapStore.MAX)
+        assertEquals(5000, RecapStore.KEEP)
+        val a = JSONArray()
+        for (i in 0 until RecapStore.MAX) a.put(JSONObject().put("id", "local:x$i").put("uri", "local:x$i").put("name", "S$i").put("artist", "A")
+            .put("album", "L").put("art", "").put("dur", 240_000).put("plays", 1).put("ms", 240_000).put("ts", clock + i).put("ym", "2026-12"))
+        File(ctx.filesDir, RecapStore.FILE).writeText(a.toString())
+        RecapStore.reset()
+        assertEquals("not trimmed below the limit", RecapStore.MAX, RecapStore.summary(ctx, RecapStore.Period.ALL, true).topTracks.size)
+        RecapStore.record(ctx, local("new", "Snew", "A"), clock + RecapStore.MAX + 1)
         RecapStore.reset()
         val s = RecapStore.summary(ctx, RecapStore.Period.ALL, true)
-        assertEquals(500, s.topTracks.size)
-        assertTrue("the newest stay", s.topTracks.any { it.name == "S600" })
+        assertEquals(RecapStore.KEEP, s.topTracks.size)
+        assertTrue("the newest stay", s.topTracks.any { it.name == "Snew" } && s.topTracks.any { it.name == "S${RecapStore.MAX - 1}" })
         assertTrue("the oldest go", s.topTracks.none { it.name == "S0" })
     }
 

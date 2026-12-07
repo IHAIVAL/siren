@@ -15,12 +15,13 @@ import java.util.concurrent.Executors
 /**
  * The app's own play history, by song and month (old Recap): each song counted once when it starts playing, from every
  * source. The local recap shows the plays not from Spotify; the song info panel reads one song's history ([statsFor]).
- * Kept in filesDir/recap_v1.json, at most 600 song-month buckets (then the 500 played last).
+ * Kept in filesDir/recap_v1.json, at most [MAX] song-month buckets (then the [KEEP] played last; 2.0.0 item 10 T3: it was
+ * 600 / 500, a few months of listening).
  */
 object RecapStore {
     const val FILE = "recap_v1.json"
-    private const val MAX = 600
-    private const val KEEP = 500
+    const val MAX = 6000
+    const val KEEP = 5000
 
     /** One song in one month (yyyy-MM). Summaries reuse it for artists and albums (then [name] is theirs). */
     data class Entry(
