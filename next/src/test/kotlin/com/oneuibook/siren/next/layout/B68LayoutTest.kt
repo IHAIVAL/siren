@@ -23,7 +23,10 @@ class B68LayoutTest {
             val stage = l.stage ?: continue
             val col = assertNotNull(l.clipStage).let { l.clipStage!! }
             assertEquals("$win e=$e l=${i / 10f}: the column is the stage less its melt", stage.r - l.stageMelt, col.r, 0.01f)
-            if (l.stageMelt > 0.5f && i == 10) assertTrue("$win e=$e: the column ends at the cover's edge, ${col.r} vs ${l.cover.r}", col.r <= l.cover.r + 0.5f)
+            // (the column ends where the cover's does, or, the tablet's cover made smaller in its middle (b68 Z3), at its
+            // column's edge: before the lyrics' panel, never in it)
+            if (l.stageMelt > 0.5f && i == 10) assertTrue("$win e=$e: the column ends before the lyrics, ${col.r} vs ${l.cover.r} / ${l.lyrics.l}",
+                col.r <= l.cover.r + 0.5f || col.r <= l.lyrics.l - LyricsLook.BIG_PAD + 0.5f)
             for ((cw, ch) in clips) for (banded in listOf(false, true)) {
                 val f = CanvasFit.box(col, cw, ch, banded)
                 assertTrue("$win e=$e l=${i / 10f} $cw×$ch: clip ${f.r} past its column ${col.r}", f.r <= col.r + 0.01f && f.l >= col.l - 0.01f)
