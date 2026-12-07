@@ -121,9 +121,12 @@ object HomeRows {
     /**
      * Places the recent songs were played from, newest first, each once: the playlist or artist of the play (looked up for
      * its name and picture), the liked songs, or the song's album when the play has none or it can't be read (Spotify's
-     * own playlists for apps in development mode). [seen]: places the app saw start, ahead of Spotify's history.
+     * own playlists for apps in development mode). [seen]: places the app saw start, ahead of Spotify's history; among
+     * them on-device albums and artists ([local] makes their tiles, null: gone; 0.0.17 recent-local L3–L4), mixed in by
+     * when they played. Apple Music's places are for Apple's home and are left out.
      */
-    fun recentPlaces(s: com.oneuibook.siren.next.spotify.SpotifyBrowse, plays: JSONArray, seen: List<SeenPlace>, max: Int, likedTitle: String): List<BrowseItem> {
+    fun recentPlaces(s: com.oneuibook.siren.next.spotify.SpotifyBrowse, plays: JSONArray, seen: List<SeenPlace>, max: Int, likedTitle: String,
+                     local: (SeenPlace) -> BrowseItem? = { null }): List<BrowseItem> {
         val out = ArrayList<BrowseItem>()
         val done = HashSet<String>()
         val liked = BrowseItem("liked", "liked", "liked", likedTitle)
@@ -144,8 +147,9 @@ object HomeRows {
         for (e in seen) {
             if (out.size >= max) break
             val isLiked = e.uri == "liked" || e.uri.endsWith(":collection")
+            if (BrowseModel.isApplePlace(e.uri)) continue
             if (!done.add(if (isLiked) "liked" else e.uri)) continue
-            val x = if (isLiked) liked else {
+            val x = if (isLiked) liked else if (BrowseModel.isLocalPlace(e.uri)) local(e) ?: continue else {
                 val p = e.uri.split(":")
                 if (p.size < 3) continue
                 // (the app saw it start: its name and picture were kept then)
@@ -331,14 +335,15 @@ private fun ApiRail(m: BrowseModel, a: BrowseActions, number: Int, title: String
 @Composable
 private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
     val ctx = LocalContext.current
-    val win = rememberWin()
     // (0.0.15 home-recent R3: Spotify's history asked again once a song has played and half an hour has passed)
     var again by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { m.historyDue() }) again++
     }
-    val got = rememberLoaded(m.spotify, "recent" to (refresh to (m.seenVersion to again))) {
-        HomeRows.recentPlaces(m.spotify, m.spotify.page(HomeRows.RECENT), m.seen(), 8, ctx.getString(R.string.lib_liked))
+    // (0.0.17 recent-local L3: an on-device place among the seen ones needs the library read to make its tile)
+    val localRead = rememberLocalRead(m)
+    val got = rememberLoaded(m.spotify, "recent" to (refresh to (m.seenVersion to (again to localRead)))) {
+        HomeRows.recentPlaces(m.spotify, m.spotify.page(HomeRows.RECENT), m.seen(), 8, ctx.getString(R.string.lib_liked), m::localPlace)
     }
     val tiles = (got as? Loaded.Ok)?.value
     if (got is Loaded.Failed || tiles?.isEmpty() == true) return
@@ -347,6 +352,29 @@ private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
         if (tiles == null) { Spinner(120); return@Column }
         val fresh = (got as? Loaded.Ok)?.fresh == true
         LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
+        RecentTileGrid(tiles) { t -> m.openItem(t, null) }
+    }
+}
+
+/**
+ * Whether the on-device library has been read; when a place seen playing is on the phone and the music may be read, it
+ * is read now (one MediaStore query, the library's own; 0.0.17 recent-local L3), so the home's tiles can show it.
+ */
+@Composable
+internal fun rememberLocalRead(m: BrowseModel): Boolean {
+    val lib = m.local ?: return false
+    val st by lib.state.collectAsState()
+    LaunchedEffect(st.loaded, m.seenVersion) {
+        if (!st.loaded && m.seen().any { BrowseModel.isLocalPlace(it.uri) } && lib.hasPermission()) lib.load()
+    }
+    return st.loaded
+}
+
+/** The recent places' tiles laid out as the home's grid (two across a phone page, four on a wide one); any source's. */
+@Composable
+internal fun RecentTileGrid(tiles: List<BrowseItem>, open: (BrowseItem) -> Unit) {
+    val win = rememberWin()
+    run {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PAGE_MARGIN.dp)) {
             val g = RecentTiles.grid(maxWidth.value, win.w)
             val h = win.recentTileDp
@@ -360,7 +388,7 @@ private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
             androidx.compose.ui.layout.Layout({
                 tiles.forEach { t ->
                     androidx.compose.runtime.key(t.uri.ifEmpty { t.type + t.id }) {
-                        RecentTile(t, h.dp, Modifier.testTag(TAG_RECENT)) { m.openItem(t, null) }
+                        RecentTile(t, h.dp, Modifier.testTag(TAG_RECENT)) { open(t) }
                     }
                 }
             }) { ms, c ->
