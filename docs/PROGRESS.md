@@ -4404,3 +4404,26 @@ Prism `259c566a`(MIT)의 Java를 Kotlin으로 옮김. 저장소 `LICENSE`의 원
 ### 0.0.12: 0.0.11(b55, 전달 안 함) + Spotify Connect 고치기 (12-07)
 
 b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고치기(`claude/project-thread-5mh3zy` @ 1a34d8c3, 70854d3e 위)를 빨리 감기로 합쳐 이 빌드를 테스트용으로 냄. 사용자: Connect가 들어간 빌드를 시험한 뒤 1.0.0으로. 로컬 505개, 실패는 또 G9 하나(와이드 폴드). G9는 ⏭ 뒤 128 ms 안에 요청이 나갔는지 보는데, 기기를 바꿔 가며 가끔만 실패(P6 브랜치에서도 봄) → 불안정 테스트로 봄. 원인 확인은 다음에.
+
+### 0.0.13: 0.0.9~0.0.12 기기 피드백 고치기 (12-07, Opus 스레드 "Fix 0.0.12 feedback for 0.0.13", 브랜치 `claude/project-thread-jvzv6r`, 7higg8 @ 15196bfd 위)
+
+원인과 계획은 Fable 분석 `/mnt/project-files/next-009-feedback/0.0.9-0.0.12-feedback-analysis.md`(12-07 09시대 KST). 항목 하나에 커밋 하나, 각각 화면 결과를 보는 회귀 테스트.
+
+| 항목 | 고친 것 | 테스트 |
+|---|---|---|
+| A 전체 가사 번역 단어 따라가기 | 앱이 번역을 넣는 줄은 라이브러리의 phonetic 줄. 그 줄 캔버스에도 같은 그리기(`drawCaption`: 불리는 동안 흐린 바탕 + 불린 만큼 밝게, 밖에서는 그대로) | `LyricsShotTest.pageAndPreview`: 가사 화면 그림에서 번역 줄 앞은 밝고 끝은 흐림(옛 함수 테스트는 계산만 봐서 놓쳤음) |
+| 7 싱크만 직접 연결하면 번역 사라짐 | `LyricsLink.shown`: 싱크만 고르고 번역은 자동이면, 고른 싱크 가사에 자동 번역 채우기(설정의 출처 순서 + 기계 번역)를 한 번 돌려 고른 것과 같이 보관. 번역을 직접 골랐으면 그대로. `LyricsStore.pinnedTrack`으로 읽음 | `LyricsLinkTest.syncedLyricsPickedByHandKeepTheAutomaticTranslation`(0.20.0 테스트 옮김) |
+| 3 스플릿 가사 크기 = 커버 값 | `LyricsPrefs.mainSizes`: 폴드 스플릿에서는 커버 화면 크기, 전체 화면에 다 펼쳐진 뒤에만 메인 크기(펼치는 동안 가사는 가만히) | `BehaviourTest` L12: 18sp/40sp로 두고 스플릿과 전체에서 지금 줄 글자 높이를 그림으로 잼 |
+| 4 "최근·많이 들은 곡" 카드 크기 | `TrackGrid.grid`: 넓은 창에서 카드 폭 = 5:5 반쪽에서의 폭, 들어가는 만큼, 남는 폭은 사이로(최근 재생 타일과 같은 규칙). 반쪽 카드가 480dp보다 넓은 태블릿은 그대로 | `TrackColumnsTest`: 823dp 창의 전체 쪽과 반쪽에서 카드 폭이 같음, 폰은 쪽 폭 |
+| C 무한 재생 때 다음 곡 한 박자 늦음 | 앱 안 플레이어 페이지가 `track_window.next_tracks`도 보냄 → `SdkState.next` → `UpNext.fromPlayer`가 요청 없이 이어서 재생 맨 앞에(목록이 비었거나 첫 곡이 다를 때). 미리 만들기(지금 + 다음 2곡)가 그대로 따라옴. 다른 기기 재생·공용 플레이리스트는 그대로 | `UpNextTest.thePlayersOwnNextSongsWithoutAskingSpotify`(429 중에도 요청 0번, prebuild에 두 곡) |
+| 1 흰 커버에서 미리보기 안 보임 | 사용자 선택(12-07 09:14): 밝은 커버는 어두운 글자. `PreviewInk`: 커버 아래 30 %(미리보기 자리)의 8×3 칸 평균 밝기에서 흰 글자 대비가 4.5:1 미만이면 `Art.footLight`. 그때 미리보기 원문·번역·쉼표 점이 어두운 색, 보통 그리기, 그림자 없음. 커버와 같이 정해져 같이 바뀜 | `LyricsShotTest` 흰 바탕 미리보기 그림: 원문·번역 앞이 어둡게, 번역 끝은 옅게 |
+| B/D/D+ 홈 빈 카드, 목록 "불러오지 못했어요" | 당겨서 새로고침·좋아요·플레이리스트 변경이 받아 둔 답을 디스크에서 지우지 않음(다시 묻기 표시만, 못 받으면 `lastKept`로 돌아감; 로그아웃만 `erase`). 줄은 429 대기 끝날 때마다 화면에 있는 동안 계속 다시 물음(4번 제한 없앰). 홈 위에 "n분 기다리라고 했어요" 한 줄 + 웹 플레이어 로그인 안 돼 있으면 그 버튼. 보관함 목록·최근 저장·리캡·상세: 한 모양 `LoadFailed`(이유 + 다시 시도, 대기 중엔 스스로) | `BrowseDataTest.aDroppedAnswerIsStillThereWhileSpotifyAsksToWait`, `BrowseShotTest` 목록 실패 → 다시 시도 버튼 → 목록 |
+| B/D 원인 추정(Pregen) | 좋아요 목록을 하루 보관, 첫 쪽의 개수·맨 위 곡이 같으면 나머지 안 읽음, 쪽 사이 1.5초, 대기 중이면 시작 안 함·도중이면 멈춤(멈춘 목록으로 좋아요 해제를 판단하지 않음) | `PregenTest.theLikedListIsNotReadWholeEveryRun` |
+
+분석과 다른 점·판단:
+- 1번 밝기 판단은 분석의 "가장 밝은 칸" 대신 아래 30 %의 평균. 밝은 점 하나 있는 어두운 커버에서 어두운 글자가 어두운 바탕에 놓이는 걸 피하려고.
+- B/D: 기존 테스트 `aDropOutlivesARestart`(새로고침 뒤 `saved`는 null)는 그대로 통과. 떨어진 답은 `saved`에는 안 나오고 실패 때만 `lastKept`로 씀.
+- 5(굿락 원핸드 리모컨): 코드 안 바꿈. 0.0.12의 C1(페이지 깨워 두기)로 될 수 있어 사용자 재확인 대기. 안 되면 `adb shell cmd media_session dispatch pause`로 재현, 후보는 매니페스트의 MediaButtonReceiver / MediaBrowserService 액션.
+- 2, 6은 0.0.11에 들어감(기기 확인만).
+
+[실기기] 확인할 것: 흰 커버 미리보기(어두운 글자), 전체 가사 번역 따라가기, 폴드 스플릿 가사 크기(설정 > 가사 > 커버 크기), 홈 카드 크기(스플릿 ↔ 전체), 무한 재생 다음 곡 바로 바뀜, 싱크만 직접 연결 뒤 번역 유지, 429 때 홈 안내 줄·목록 다시 시도, 굿락 리모컨.
