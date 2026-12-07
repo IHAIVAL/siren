@@ -28,6 +28,9 @@ object SpotifyOpenMap {
         "searchDesktop" to "dd4baf2c2759133c5422531bda654eadd8363589991778e0496abb8b9d9a40bc",
         "searchAlbums" to "202cb3305e31e5a0767ba7925f28bd728cf8f8b0217e6da43909056071cd70e9",
         "searchTracks" to "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751",
+        // (API_MIN_PLAN B3: seen in the CI probe of 2026-12-02, u1-shots probe/spotify-web/32c08a0; the library queries
+        // fetchLibraryTracks and libraryV3 were never seen signed in, so they have none and are learned at start)
+        "fetchPlaylist" to "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf",
     )
 
     /**
