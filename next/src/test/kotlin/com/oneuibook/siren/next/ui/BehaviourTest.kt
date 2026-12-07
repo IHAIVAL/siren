@@ -804,30 +804,36 @@ abstract class BehaviourRig {
         if (kind() == WindowKind.FOLD_SPLIT) run {
             // L12 (0.0.9 feedback 3, "스플릿뷰에서는 가사 크기를 커버 값으로"): the cover screen's page size beside the
             // pages, the main screen's once the player has come to rest at the full window. Sizes set far apart (18 and
-            // 40sp): the sung line's letters, the tallest run of bright rows in the lyrics, are less than 0.7 as tall in
+            // 48sp): the sung line's letters, the tallest run of bright rows in the lyrics, are less than 0.7 as tall in
             // the split as in the full window.
             val lp = app.browse.lyrics
             val was = lp.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE) to lp.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE)
-            lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE, 18f); lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, 40f)
-            fun letters(): Float {
+            lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE, 18f); lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, 48f)
+            fun letters(name: String): Float {
                 val b = shot()
-                val v = lay().lyrics
+                File(File("build/outputs/ui-screens").apply { mkdirs() }, "l12_${w.toInt()}x${h.toInt()}_$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                val v = lay().lyricsView ?: lay().lyrics
+                val x0 = (v.l * d).toInt().coerceAtLeast(0); val x1 = (v.r * d).toInt().coerceAtMost(b.width)
+                val y0 = (v.t * d).toInt().coerceAtLeast(0); val y1 = (v.b * d).toInt().coerceAtMost(b.height)
+                fun sum(c: Int) = (c shr 16 and 255) + (c shr 8 and 255) + (c and 255)
+                // the brightest letters in the lyrics (the sung line or its caption, whichever the light theme lights
+                // more), and the tallest run of rows that have them
+                var top = 0
+                for (y in y0 until y1) for (x in x0 until x1 step 2) top = maxOf(top, sum(b.getPixel(x, y)))
+                val thr = top * 0.92f
                 var best = 0; var run = 0
-                for (y in (v.t * d).toInt().coerceAtLeast(0) until (v.b * d).toInt().coerceAtMost(b.height)) {
+                for (y in y0 until y1) {
                     var n = 0
-                    for (x in (v.l * d).toInt().coerceAtLeast(0) until (v.r * d).toInt().coerceAtMost(b.width) step 2) {
-                        val c = b.getPixel(x, y)
-                        if ((c shr 16 and 255) > 235 && (c shr 8 and 255) > 235 && (c and 255) > 235) n++
-                    }
+                    for (x in x0 until x1 step 2) if (sum(b.getPixel(x, y)) >= thr) n++
                     if (n >= 2) { run++; best = maxOf(best, run) } else run = 0
                 }
                 return best / d
             }
             at(1f, 0f, 1f); settle(900)
-            val split = letters()
+            val split = letters("split")
             at(1f, 1f, 1f); settle(900)
-            val full = letters()
-            check("L12", "폴드 스플릿 가사는 커버 화면 크기, 전체 화면은 메인 크기", split > 4f && full > 4f && split < full * 0.7f, "split=${split}dp full=${full}dp")
+            val full = letters("full")
+            check("L12", "폴드 스플릿 가사는 커버 화면 크기, 전체 화면은 메인 크기", split > 4f && full > 4f && split < full * 0.7f, "split=${split}dp full=${full}dp box=${lay().lyrics} view=${lay().lyricsView}")
             lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE, was.first); lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, was.second)
             at(1f, 1f)
         }
@@ -918,6 +924,8 @@ abstract class BehaviourRig {
                 return best
             }
             fun waitFor(box: () -> LBox): Int { var n = 0; var m = marks(box()); while (m < LINES_SHOW && n++ < 30) { Thread.sleep(40); settle(200); m = marks(box()) }; return m }
+            // (the song's clock has run on through the checks before; back to the second line, so a line is sung)
+            app.store.update { it.copy(playback = it.playback.copy(positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
             at(1f, 0f, 0f)
             val pre = lay().preview
             if (pre.h > 20f && TAG_PREVIEW in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }) {
@@ -1774,7 +1782,9 @@ abstract class BehaviourRig {
         else {
             val lp = app.browse.lyrics
             // (0.0.7 feedback 13: Aa changes the size of the page shown, this screen's)
-            val sz = com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(com.oneuibook.siren.next.settings.LyricsPrefs.mainScreen(w, h), page = true)
+            // (0.0.9 feedback 3: in a foldable's split the cover screen's size, the main screen's in the full window)
+            val sz = com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(
+                com.oneuibook.siren.next.settings.LyricsPrefs.mainSizes(w, h, kind() == WindowKind.FOLD_SPLIT, motion.expand.value >= 1f), page = true)
             // (0.0.8 b49 feedback 3: the size is in sp, 1sp a step)
             lp.setSp(sz, 26f)
             tap(aa.first, aa.second)
