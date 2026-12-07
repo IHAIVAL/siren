@@ -54,6 +54,9 @@ class SirenApp : Application() {
         internal set // tests put in a store with a made-up cover
     lateinit var routes: LocalRoutes
         private set
+    /** Spotify Canvas, the songs' looping clips (docs/CANVAS_PLAN.md), asked and kept with the art. */
+    lateinit var canvas: com.oneuibook.siren.next.art.CanvasStore
+        internal set // tests put in one over a made-up Spotify
     /**
      * "가사 여기서 시작" / "지금 시작" / Aa's ±0.25 s: how far each song's lyrics are moved (ms, later = positive), and
      * where another version's lyrics start (old lyr_off_ / lyr_borrow_, kept per song).
@@ -224,6 +227,14 @@ class SirenApp : Application() {
         art.local = { com.oneuibook.siren.next.local.LocalArt.load(this, it, TrackArtStore.MAX_COVER_PX) }
         // (old MirrorDisk.likedDir: the liked songs' mirrors made ahead, files/, P5 Pregen)
         art.likedDir = java.io.File(filesDir, TrackArtStore.LIKED_DIR)
+        // (Canvas: asked through the web player's page, which is off in the tests and the emulator checks' build)
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        canvas = com.oneuibook.siren.next.art.CanvasStore(java.io.File(cacheDir, com.oneuibook.siren.next.art.CanvasStore.DIR), Executors.newSingleThreadExecutor(),
+            ask = { uri -> if (ci) null else com.oneuibook.siren.next.spotify.SpotifyOpen.canvas(uri)?.let { com.oneuibook.siren.next.art.CanvasStore.Answer(it.url) } },
+            mode = { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) },
+            metered = { cm == null || cm.isActiveNetworkMetered },
+            likedDir = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.LIKED_DIR),
+            recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.RECORD))
         com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
         // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
@@ -332,6 +343,7 @@ class SirenApp : Application() {
                 sessionPlayer.changed()
                 gate(s)
                 art.follow(s)
+                canvas.follow(s)
                 lyrics.follow(s)
                 lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })
                 // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
