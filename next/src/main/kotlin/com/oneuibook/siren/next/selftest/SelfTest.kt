@@ -160,6 +160,7 @@ object SelfTest {
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
         providers(app, now)
+        appleTtml()
         lyricVideo(a)
         phase = "transitions"; notifyUi()
         transitions(a)
@@ -709,6 +710,8 @@ object SelfTest {
                 sb.append("linked by hand: ").append(listOfNotNull(sync, fill).joinToString(" / ").ifEmpty { "no" })
                 // (the lyric video reading: what its last look at this song did in this run)
                 com.oneuibook.siren.next.lyrics.VideoOcr.diag(now.id.value)?.let { d -> sb.append("\nlyric video reading: ").append(d) }
+                // (0.0.17 T6, T9: Apple Music's TTML for this song: ISRC, host, answer, lines, word sync, time, its languages)
+                com.oneuibook.siren.next.lyrics.AppleTtml.diag(now.id.value)?.let { d -> sb.append("\napple ttml: ").append(d) }
                 val needs = LyricsText.needsKorean(r) && tr == 0
                 it.done(if (needs) "WARN" else "PASS", r.source + ": " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + tr + " translated" +
                     (if (needs) " (foreign lyrics without Korean lines)" else ""), sb.toString())
@@ -730,6 +733,15 @@ object SelfTest {
             app.lyricsLink.providerName(c.provider) + " · " + c.artist + " - " + c.title + " (" + c.durationMs / 1000 + " s, synced " + c.synced + ")" } ?: "none")
         it.done(if (got.isEmpty()) "WARN" else "PASS", if (got.isEmpty()) "no provider has it" else by.size.toString() + " providers, " + got.size + " candidates",
             label(now) + "\n" + lines, ms)
+    }
+
+    /** (0.0.17 T6) Both Apple Music TTML hosts asked for the song checked by hand (unofficial hosts: WARN, never FAIL). */
+    private fun appleTtml() {
+        val it = add("lyrics", "apple ttml hosts")
+        val t0 = SystemClock.elapsedRealtime()
+        val r = try { com.oneuibook.siren.next.lyrics.AppleTtml.probe(com.oneuibook.siren.next.lyrics.LyricsHttp.URL) } catch (e: Throwable) { "stopped: " + e.javaClass.simpleName }
+        val ok = r.lines().count { l -> " 200, " in l }
+        it.done(if (ok == 2) "PASS" else "WARN", "$ok of 2 hosts answered", r, SystemClock.elapsedRealtime() - t0)
     }
 
     // ------------------------------------------------------------------ lyric video reading (0.0.15 OCR O3)
