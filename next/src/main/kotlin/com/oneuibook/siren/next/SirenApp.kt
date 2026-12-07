@@ -388,6 +388,8 @@ class SirenApp : Application() {
                 gate(s)
                 art.follow(s)
                 canvas.follow(s)
+                // (2.0.0 b68 item 17 R5) the playing and next song's artist page made ready
+                com.oneuibook.siren.next.keep.ArtistSoon.follow(this@SirenApp, s)
                 lyrics.follow(s)
                 lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })
                 // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
