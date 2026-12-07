@@ -19,6 +19,12 @@ interface WebCatalog {
      */
     fun ask(path: String, quick: Boolean): JSONObject?
 
+    /**
+     * (API_MIN_PLAN B2) As [ask] quick, but a page still starting is waited for, up to [ms]: the developer API is asked
+     * only when the page could not answer by then. Off the main thread.
+     */
+    fun askSoon(path: String, ms: Long): JSONObject? = ask(path, true)
+
     /** The id of Spotify's radio playlist for a song or artist uri, or null. */
     fun radio(seedUri: String): String?
 

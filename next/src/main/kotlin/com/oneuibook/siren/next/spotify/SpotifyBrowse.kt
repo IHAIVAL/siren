@@ -28,6 +28,19 @@ class SpotifyBrowse(
     companion object {
         private const val MIN = 60_000L
         const val MY_PLAYLISTS = "/me/playlists?limit=50"
+        /** B2: how long a question the web player can answer waits for its page before the developer API is asked. */
+        const val WEB_WAIT_MS = 8_000L
+
+        private val FILTER = Regex("\\b(tag|year|genre):")
+
+        /**
+         * B2: asked of the web player before the developer API. Not a search with field filters (`tag:new`, `year:`,
+         * `genre:`): the web player's search drops them (SpotifyOpenMap.searchTerm), and home's "new albums" and the
+         * explore shelves came out different (API_MIN_PLAN §4); those ask the web player only when the API cannot answer.
+         */
+        fun webFirst(p: String): Boolean = !(p.startsWith("/search") &&
+            FILTER.containsMatchIn(runCatching { java.net.URLDecoder.decode(p, "UTF-8") }.getOrDefault(p)))
+
         /** Developer-API answers after which the web player is asked (see [fetch]). */
         private val WEB_AFTER = setOf(429, 403, 404)
         private const val HOUR = 60 * MIN
@@ -234,14 +247,15 @@ class SpotifyBrowse(
     }
 
     /**
-     * One answer from the network (old Spotify.callCached, 12-02 "api 호출은 중요한거에만"): the web player first when it
-     * can answer at once, else the developer API; when that asks to wait (429), or refuses a path development-mode apps
+     * One answer from the network (old Spotify.callCached, 12-02 "api 호출은 중요한거에만"): the web player first, its
+     * page waited for up to [WEB_WAIT_MS] (B2: the screen shows what is kept meanwhile), else the developer API; when that asks to wait (429), or refuses a path development-mode apps
      * lost in Feb 2026 (403/404: others' playlists' songs, an artist's top songs), the web player again, waiting for its
      * page; when that fails too, the developer API's error (and [get] falls back on what is kept).
      */
     private fun fetch(path: String): JSONObject {
         val w = web?.takeIf { it.handles(path) }
-        if (w != null && w.usable()) runCatching { w.ask(path, true) }.getOrNull()?.let { webAnswers.incrementAndGet(); return it }
+        if (w != null && w.usable() && webFirst(path))
+            runCatching { w.askSoon(path, WEB_WAIT_MS) }.getOrNull()?.let { webAnswers.incrementAndGet(); return it }
         try {
             return api.call("GET", path)
         } catch (e: ApiError) {

@@ -64,6 +64,8 @@ object SpotifyOpen : WebCatalog {
 
     @Volatile private var web: WebView? = null
     @Volatile private var ready = false
+    /** When the page last came up. */
+    @Volatile private var readyAt = 0L
     @Volatile private var broken: String? = null
     @Volatile private var nonce = newNonce()
     @Volatile private var lastUse = 0L
@@ -121,6 +123,34 @@ object SpotifyOpen : WebCatalog {
     override fun ask(path: String, quick: Boolean): JSONObject? = get(path, quick)
 
     override fun radio(seedUri: String): String? = radioPlaylist(seedUri)
+
+    /**
+     * B2 (API_MIN_PLAN): the page asked first, as [get] quick, but a page that is still coming up is waited for up to [ms]
+     * (its first own queries teach it the hashes); null then, and the caller asks the developer API. The page failing
+     * to come up in that time is not taken as a failure (a slow start is not a broken page).
+     */
+    override fun askSoon(path: String, ms: Long): JSONObject? {
+        if (!handles(path) || Looper.myLooper() == Looper.getMainLooper()) return null
+        val plan = SpotifyOpenMap.plan(path) ?: return null
+        val until = System.currentTimeMillis() + ms
+        lastUse = System.currentTimeMillis()
+        if (!ready || web == null) {
+            warm()
+            while (!(ready && web != null)) {
+                if (broken != null || System.currentTimeMillis() >= until || System.currentTimeMillis() < failedUntil) return null
+                Thread.sleep(150)
+            }
+        }
+        while (plan.queries.any { hashFor(it.op) == null }) {
+            if (!waitingForHash(plan) || System.currentTimeMillis() >= until) return null
+            Thread.sleep(150)
+        }
+        return get(path, true)
+    }
+
+    /** A hash [plan] lacks may still come: the page started a moment ago (its own first queries are coming in). */
+    private fun waitingForHash(plan: SpotifyOpenMap.Plan): Boolean =
+        System.currentTimeMillis() - readyAt < 4_000
 
     /**
      * [quick] (the web player asked first, before the developer API; user 2026-12-02 "앨범커버 로딩이 안된다": screens
@@ -506,7 +536,7 @@ object SpotifyOpen : WebCatalog {
         // (the session token is enough: on CI the page's queries answered the same without its client-token)
         w.evaluateJavascript(HOOK + ";(window.__siren && window.__siren.auth) ? 'y' : 'n'") { v ->
             if (web !== w) return@evaluateJavascript
-            if (v != null && v.contains("y")) { ready = true; settle(true); return@evaluateJavascript }
+            if (v != null && v.contains("y")) { ready = true; readyAt = System.currentTimeMillis(); settle(true); return@evaluateJavascript }
             if (n >= 60) { settle(false); return@evaluateJavascript }
             // (its first queries may have gone out before the watch was in: a search page makes it ask again)
             if (n == 16) w.evaluateJavascript(go("/search"), null)
