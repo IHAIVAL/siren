@@ -161,6 +161,36 @@ internal fun enough(base: Lyrics, pairs: List<PageLine>): Lyrics? {
 internal fun join(a: String, b: String) = if (b.isEmpty()) a else "$a · $b"
 
 /**
+ * A source's pages read in their rank order, [AT_ONCE] fetched together (2.0.0 b68 Q4, "가사 매칭속도도 좀": one after
+ * another, up to 7 s each, before), each within [TIMEOUT_MS]. The first page that fits is taken; at most [AT_ONCE] − 1
+ * more were asked for.
+ */
+internal object Pages {
+    const val AT_ONCE = 3
+    const val TIMEOUT_MS = 4000
+    private val pool = java.util.concurrent.Executors.newFixedThreadPool(6) { r -> Thread(r, "lyrics-page").apply { isDaemon = true } }
+
+    /** (url, its body or null) in [urls]' order. */
+    fun inOrder(http: LyricsHttp, urls: Sequence<String>): Sequence<Pair<String, String?>> = sequence {
+        val it = urls.iterator()
+        val q = ArrayDeque<Pair<String, java.util.concurrent.Future<String?>>>()
+        fun more() {
+            while (q.size < AT_ONCE && it.hasNext()) {
+                val u = it.next()
+                q.addLast(u to pool.submit(java.util.concurrent.Callable { runCatching { http.get(u, emptyMap(), TIMEOUT_MS) }.getOrNull() }))
+            }
+        }
+        more()
+        while (q.isNotEmpty()) {
+            val (u, f) = q.removeFirst()
+            val body = runCatching { f.get() }.getOrNull()
+            more()
+            yield(u to body)
+        }
+    }
+}
+
+/**
  * One song's web search, asked once for both of [WebFill]'s turns (the Tistory posts first, the other pages after
  * Namuwiki): the last few queries' links are kept.
  */
@@ -195,8 +225,8 @@ class WebFill(private val http: LyricsHttp, private val found: Found, private va
 
     override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
         val names = Namuwiki.artistAliases(q.primary).map { LyricsText.norm(it) }.filter { it.length >= 2 }
-        for (url in urls(q)) {
-            val html = runCatching { http.get(url, emptyMap(), 7000) }.getOrNull() ?: continue
+        for ((url, got) in Pages.inOrder(http, urls(q))) {
+            val html = got ?: continue
             val pairs = WebPage.pagePairs(html)
             if (base != null) {
                 if (pairs.size < 3) continue
@@ -240,8 +270,8 @@ class YureFill(private val http: LyricsHttp, private val found: Found, private v
 
     override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
         val names = Namuwiki.artistAliases(q.primary).map { LyricsText.norm(it) }.filter { it.length >= 2 }
-        for (url in urls(q, base)) {
-            val html = runCatching { http.get(url, emptyMap(), 7000) }.getOrNull() ?: continue
+        for ((url, got) in Pages.inOrder(http, urls(q, base))) {
+            val html = got ?: continue
             val pairs = WebPage.pagePairs(html)
             if (base != null) {
                 if (pairs.size < 3) continue

@@ -245,4 +245,15 @@ class LyricsLookupTest {
         assertEquals(listOf(t.title, n1.title, n2.title), asked.toList())
         io.shutdown(); dir.deleteRecursively()
     }
+
+    @Test fun q4AFillSourcesPagesAreFetchedThreeAtATimeAndReadInOrder() {
+        val net = LyricsHttp { url, _, timeout -> assertEquals(4000, timeout); Thread.sleep(300); "body of $url" }
+        val urls = (1..5).map { "https://example.tistory.com/$it" }
+        val t0 = System.currentTimeMillis()
+        val got = Pages.inOrder(net, urls.asSequence()).take(3).toList()
+        val took = System.currentTimeMillis() - t0
+        assertEquals("read in their rank order", urls.take(3), got.map { it.first })
+        assertEquals("body of " + urls[2], got[2].second)
+        assertTrue("three pages in about one page's time: $took ms", took < 800)
+    }
 }
