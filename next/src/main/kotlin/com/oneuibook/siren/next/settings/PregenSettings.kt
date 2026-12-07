@@ -101,12 +101,14 @@ private fun state(c: Context): String {
         if (Pregen.running && cur != null) s += "\n" + c.getString(R.string.pregen_notify_title, minOf(Pregen.position + 1, Pregen.total), Pregen.total) +
             "\n" + c.getString(R.string.pregen_now, cur)
         if (!Pregen.running && Pregen.stopped == Pregen.STOP_NETWORK) s += "\n" + c.getString(R.string.pregen_wait_wifi)
+        if (!Pregen.running && Pregen.stopped == Pregen.STOP_BUSY) s += "\n" + c.getString(R.string.pregen_busy)
         return s
     }
     when (Pregen.stopped) {
         Pregen.STOP_LOGIN -> return c.getString(R.string.pregen_need_login)
         Pregen.STOP_NETWORK -> return c.getString(R.string.pregen_wait_wifi)
         Pregen.STOP_LIST -> return c.getString(R.string.pregen_no_list)
+        Pregen.STOP_BUSY -> return c.getString(R.string.pregen_busy)
     }
     val last = Pregen.lastRun(c)
     return if (last > 0) c.getString(R.string.pregen_last, DateUtils.getRelativeTimeSpanString(last)) else c.getString(R.string.pregen_never)

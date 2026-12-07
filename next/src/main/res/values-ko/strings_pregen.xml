@@ -16,6 +16,7 @@
     <string name="pregen_wait_wifi">Wi-Fi 기다리는 중</string>
     <string name="pregen_need_login">먼저 Spotify에 로그인하세요</string>
     <string name="pregen_no_list">좋아요한 곡을 읽지 못했어요. 나중에 다시 해요</string>
+    <string name="pregen_busy">앱을 쓰는 동안 멈췄어요. 기기를 쉬게 두면 이어서 해요</string>
     <string name="pregen_last">마지막 실행 %s</string>
     <string name="pregen_never">아직 실행 안 함</string>
     <string name="pregen_gaps">못 찾은 곡</string>
@@ -30,5 +31,5 @@
     <string name="pregen_gap_no_trans">번역 없음</string>
     <string name="pregen_done_title">좋아요한 곡 미리 준비 끝</string>
     <string name="pregen_done_text">%2$d곡 중 %1$d곡 준비 · 싱크 없음 %3$d곡 · 정확한 번역 없음 %4$d곡</string>
-    <string name="pregen_note">좋아요한 곡의 가사(번역·발음 포함)와 미러를 Wi-Fi에서 백그라운드로 미리 만들어 두어 바로 보여요. 미러는 400MB까지 보관해요. 가사 영상 읽기는 앱이 열려 있어야 해서, 기다리는 곡은 앱을 열었을 때 읽어요.</string>
+    <string name="pregen_note">좋아요한 곡의 가사(번역·발음 포함)와 미러를 기기를 쓰지 않을 때 Wi-Fi에서 백그라운드로 미리 만들어 두어(Siren을 열거나 재생하면 멈춰요) 바로 보여요. 미러는 400MB까지 보관해요. 가사 영상 읽기는 앱이 열려 있어야 해서, 기다리는 곡은 앱을 열었을 때 읽어요.</string>
 </resources>

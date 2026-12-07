@@ -16,6 +16,7 @@
     <string name="pregen_wait_wifi">Wi-Fi を待っています</string>
     <string name="pregen_need_login">先に Spotify にログインしてください</string>
     <string name="pregen_no_list">お気に入りの曲を読み込めませんでした。後でもう一度試します</string>
+    <string name="pregen_busy">アプリの使用中は止めています。端末を使っていないときに続けます</string>
     <string name="pregen_last">前回の実行 %s</string>
     <string name="pregen_never">まだ実行していません</string>
     <string name="pregen_gaps">見つからなかった曲</string>
@@ -30,5 +31,5 @@
     <string name="pregen_gap_no_trans">翻訳なし</string>
     <string name="pregen_done_title">お気に入りの準備完了</string>
     <string name="pregen_done_text">%2$d曲中 %1$d曲 準備 · 同期なし %3$d曲 · 正確な翻訳なし %4$d曲</string>
-    <string name="pregen_note">お気に入りの曲の歌詞（翻訳・発音を含む）とミラーを Wi-Fi でバックグラウンドに先に作っておき、すぐ表示します。ミラーは 400 MB まで保存します。歌詞動画の読み取りはアプリを開いている必要があるため、待っている曲はアプリを開いたときに読み取ります。</string>
+    <string name="pregen_note">お気に入りの曲の歌詞（翻訳・発音を含む）とミラーを 端末を使っていないときに Wi-Fi でバックグラウンドに先に作っておき（Siren を開くか再生すると止まります）、すぐ表示します。ミラーは 400 MB まで保存します。歌詞動画の読み取りはアプリを開いている必要があるため、待っている曲はアプリを開いたときに読み取ります。</string>
 </resources>

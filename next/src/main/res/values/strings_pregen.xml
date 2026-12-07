@@ -16,6 +16,7 @@
     <string name="pregen_wait_wifi">Waiting for Wi-Fi</string>
     <string name="pregen_need_login">Sign in to Spotify first</string>
     <string name="pregen_no_list">Liked songs could not be read; tried again later</string>
+    <string name="pregen_busy">Paused while Siren is in use; carries on when the phone rests</string>
     <string name="pregen_last">Last run %s</string>
     <string name="pregen_never">Not run yet</string>
     <string name="pregen_gaps">Songs with something missing</string>
@@ -30,5 +31,5 @@
     <string name="pregen_gap_no_trans">No translation</string>
     <string name="pregen_done_title">Liked songs made ready</string>
     <string name="pregen_done_text">%1$d of %2$d ready · no synced lyrics %3$d · no exact translation %4$d</string>
-    <string name="pregen_note">For your liked songs, the lyrics (with translation and pronunciation) and the mirrors are made ahead in the background on Wi-Fi, so they show at once. Mirrors are kept up to 400 MB. Reading lyric videos needs the app open; songs waiting for it are read when it is.</string>
+    <string name="pregen_note">For your liked songs, the lyrics (with translation and pronunciation) and the mirrors are made ahead in the background on Wi-Fi while the phone is not in use (it pauses when Siren opens or plays), so they show at once. Mirrors are kept up to 400 MB. Reading lyric videos needs the app open; songs waiting for it are read when it is.</string>
 </resources>

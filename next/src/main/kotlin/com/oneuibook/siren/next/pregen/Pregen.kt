@@ -29,8 +29,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * (sources, translation, pronunciation; its lyric video asked for as then) and its mirror sheet is made, into the places
  * the player reads, so a liked song shows them at once.
  *
- * Runs as a [JobScheduler] job (no library) on an unmetered network, with the battery not low and, unless turned off,
- * while charging; or at once from Settings ("지금 실행"). [WORKERS] songs at a time, in the order they were liked (newest
+ * Runs as a [JobScheduler] job (no library) on an unmetered network, with the battery not low, the device idle (2.0.0
+ * item 9, F1) and, unless turned off, while charging; such a run stops once Siren is on screen or plays. Or at once from
+ * Settings ("지금 실행"). [WORKERS] songs at a time, in the order they were liked (newest
  * first), remembering what is done in `files/pregen/state.json`, so a stopped run carries on where it was.
  *
  * Next differs from 0.20.0: one mirror sheet a song whatever the window (no player sizes to note first), and no extended
@@ -87,6 +88,8 @@ object Pregen {
     const val STOP_LOGIN = "login"
     const val STOP_NETWORK = "network"
     const val STOP_LIST = "list"
+    /** A run in the background stopped because Siren came on screen or began to play (2.0.0 item 9, F1). */
+    const val STOP_BUSY = "busy"
 
     fun percent(): Int = if (total <= 0) 0 else minOf(100, ready * 100 / total)
 
@@ -222,6 +225,11 @@ object Pregen {
         fun waitMs(): Long = 0L
         /** The app is on screen (speed plan S2-3: then one song at a time, so the screen keeps the phone's time). */
         fun onScreen(): Boolean = false
+        /**
+         * Siren is on screen or playing (2.0.0 item 9, F1, "버벅이잖아"): a run in the background stops after the songs it
+         * is on; one asked for in Settings goes on, one song at a time.
+         */
+        fun busy(): Boolean = false
     }
 
     /** The liked list kept between runs (0.0.12 feedback B/D: the list is not read whole every six hours). */
@@ -303,6 +311,7 @@ object Pregen {
             val jobs = songs.map { t ->
                 pool.submit {
                     if (cancel || stop.get()) return@submit
+                    if (!byHand && env.busy()) { stopped = STOP_BUSY; stop.set(true); return@submit }
                     val one = env.onScreen()
                     if (one) front.acquireUninterruptibly()
                     try {
@@ -366,7 +375,7 @@ object Pregen {
         current = null
         try {
             // the lyric videos asked for meanwhile: waited for (as long as the run may go on)
-            while (!cancel && env.videoPendingCount() > 0) {
+            while (!cancel && env.videoPendingCount() > 0 && !(!byHand && env.busy())) {
                 try { env.sleep(5000) } catch (_: InterruptedException) { break }
                 var changed = false
                 for (t in songs) {
@@ -392,8 +401,9 @@ object Pregen {
         if (!enabled(ctx)) { js.cancel(JOB_PERIODIC); js.cancel(JOB_SOON); stop(); return }
         val charging = chargingOnly(ctx)
         val have = runCatching { js.getPendingJob(JOB_PERIODIC) }.getOrNull()
-        // (scheduled again only when it changed: scheduling resets the period)
-        if (have == null || have.isRequireCharging != charging) {
+        // (scheduled again only when it changed: scheduling resets the period; 2.0.0 F1: jobs set up before without the
+        // device-idle condition are set up again with it)
+        if (have == null || have.isRequireCharging != charging || !have.isRequireDeviceIdle) {
             js.schedule(builder(ctx, JOB_PERIODIC, charging).setPeriodic(6 * 3600_000L, 3600_000L).build())
             // the first run as soon as the conditions are met
             js.schedule(builder(ctx, JOB_SOON, charging).build())
@@ -406,11 +416,16 @@ object Pregen {
         schedule(c)
     }
 
-    private fun builder(ctx: Context, id: Int, charging: Boolean): JobInfo.Builder =
+    /**
+     * The job's conditions: a network without a data plan, battery not low, charging unless turned off, and (2.0.0 item 9,
+     * F1: it ran right after the first connect while the app was in use) the device idle, i.e. not in use for a while.
+     */
+    internal fun builder(ctx: Context, id: Int, charging: Boolean): JobInfo.Builder =
         JobInfo.Builder(id, ComponentName(ctx, PregenJob::class.java))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
             .setRequiresBatteryNotLow(true)
             .setRequiresCharging(charging)
+            .setRequiresDeviceIdle(true)
 
     /**
      * Starts a run on its own thread unless one is going; [done] gets whether it got through every song. [byHand]: asked
@@ -429,9 +444,9 @@ object Pregen {
             try {
                 complete = run(AppEnv(app), byHand)
                 // (ARTIST_PAGE_PLAN K6) then my artists' pages, in the same job
-                if (!cancel && stopped != STOP_LOGIN && stopped != STOP_NETWORK && com.oneuibook.siren.next.keep.ArtistAhead.enabled(app))
+                if (!cancel && stopped != STOP_LOGIN && stopped != STOP_NETWORK && stopped != STOP_BUSY && com.oneuibook.siren.next.keep.ArtistAhead.enabled(app))
                     com.oneuibook.siren.next.keep.ArtistAhead.run(com.oneuibook.siren.next.keep.ArtistKeep.of(app), app.browse.spotify, java.io.File(dir(app), LIST_FILE),
-                        com.oneuibook.siren.next.settings.Looks.appleArtist, { cancel },
+                        com.oneuibook.siren.next.settings.Looks.appleArtist, { cancel || (!byHand && busy(app)) },
                         // (speed plan S2-3: an artist every three seconds while the app is on screen)
                         { ms -> Thread.sleep(if (app.onScreen) ms * 3 else ms) })
             } catch (_: Throwable) { complete = false }
@@ -448,6 +463,9 @@ object Pregen {
 
     /** Stops a run after the songs it is on. */
     fun stop() { cancel = true }
+
+    /** Siren on screen or playing (F1). */
+    private fun busy(app: SirenApp): Boolean = app.onScreen || runCatching { app.store.value.playback.playing }.getOrDefault(false)
 
     /** Bytes of the mirrors made ahead. */
     fun mirrorBytes(c: Context): Long = (c.applicationContext as? SirenApp)?.art?.aheadBytes() ?: 0L
@@ -485,6 +503,7 @@ object Pregen {
         override fun likedList() = app.browse.liked.list
         override fun waitMs() = app.browse.spotify.browseWaitMs()
         override fun onScreen() = app.onScreen
+        override fun busy() = busy(app)
         override fun lyrics(t: Track) = app.lyrics.ahead(t)
         override fun kept(id: String) = app.lyrics.kept(TrackId(id))
         override fun wantKo() = korean && app.browse.lyrics.koTrans()

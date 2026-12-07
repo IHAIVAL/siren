@@ -228,6 +228,30 @@ class PregenTest {
         assertTrue("off screen, more than one worker", most(screen = false) > 1)
     }
 
+    /**
+     * 2.0.0 item 9, F1 ("어마무시하게 버벅이잖아"): a run in the background stops once Siren is on screen or plays, after the
+     * songs it is on, and says why; one asked for in Settings goes on. The job waits for the device to be idle.
+     */
+    @Test fun aBackgroundRunStopsWhenSirenIsInUse() {
+        var busy = false
+        val env = object : Fake(tmp(), (1..40).map { "x$it" }) {
+            override fun busy() = busy
+            override fun lyrics(t: Track): LyricsFor? {
+                if (t.id.local == "x3") busy = true
+                return super.lyrics(t)
+            }
+        }
+        assertFalse(Pregen.run(env, byHand = false))
+        assertEquals(Pregen.STOP_BUSY, Pregen.stopped)
+        assertTrue("stopped after the songs it was on: ${env.looked.size}", env.looked.size <= 3 + Pregen.WORKERS)
+        env.looked.clear()
+        assertTrue("asked for in Settings: on to the end", Pregen.run(env, byHand = true))
+        assertEquals(40, Pregen.ready)
+        val job = Pregen.builder(org.robolectric.RuntimeEnvironment.getApplication(), Pregen.JOB_SOON, true).build()
+        assertTrue(job.isRequireDeviceIdle)
+        assertTrue(job.isRequireCharging)
+    }
+
     @Test fun aRunStopsWithoutSignInOrNetwork() {
         val env = Fake(tmp(), listOf("a"))
         env.logged = false
