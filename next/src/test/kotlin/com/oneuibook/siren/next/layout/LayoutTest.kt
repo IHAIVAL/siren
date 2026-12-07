@@ -287,7 +287,51 @@ class LayoutTest {
         assertTrue("chips 8dp above the compact plateau", near(o.chips.b, o.plateau.t - 8f))
         // (b42, user "가사 aa버튼 있는 열까지?": the lines show down to the buttons' own foot, the buttons floating over
         // them; they had ended above the buttons' row)
-        assertTrue("lyrics reach the chips' foot ${o.lyrics} ${o.chips}", near(o.lyrics.b, o.chips.b))
+        // (docs/LYRICS_CONTROLS_PLAN.md C4: the page is laid out down to the foot now and drawn down to lyricsFoot, so
+        // with the controls shown the lines still end at the buttons' foot)
+        assertTrue("lyrics reach the chips' foot ${o.lyricsFoot} ${o.chips}", o.lyricsFoot != null && near(o.lyricsFoot!!, o.chips.b))
+    }
+
+    /**
+     * docs/LYRICS_CONTROLS_PLAN.md §4 (user 12-07 "영상처럼 띄웠다가 가사만"): on one column, the controls gone, the small
+     * plateau and the buttons are invisible and the lines are drawn to the foot, but laid out in the same box under the
+     * same sung line; shut lyrics, the queue raised from them and two columns ignore the value.
+     */
+    @Test fun lyricsControlsLeaveOnOneColumnOnly() {
+        for ((name, win) in devices) {
+            val kind = WindowKind.of(win)
+            for (e in if (kind.split) floatArrayOf(0f, 1f) else floatArrayOf(0f)) {
+                val shown = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f))
+                val gone = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f, controls = 0f))
+                val oneColumn = shown.plateauCompact >= 0.99f
+                val tag = "$name e=$e"
+                assertEquals("$tag lyrics box", shown.lyrics, gone.lyrics)
+                assertEquals("$tag sung line", shown.lyricsAnchor, gone.lyricsAnchor, 1e-4f)
+                assertEquals("$tag lyrics view", shown.lyricsView, gone.lyricsView)
+                assertEquals("$tag plateau shown", 1f, shown.plateauAlpha, 0f)
+                if (oneColumn) {
+                    val bottom = shown.pane.b - win.insets.bottom - Layout.FLOAT
+                    assertEquals("$tag plateau gone", 0f, gone.plateauAlpha, 0f)
+                    assertEquals("$tag chips gone", 0f, gone.chipsAlpha, 0f)
+                    assertEquals("$tag lines to the foot", bottom, gone.lyricsFoot!!, 0.01f)
+                    assertEquals("$tag laid out to the foot", bottom, gone.lyrics.b, 0.01f)
+                    assertTrue("$tag shown: lines end over the small plateau ${shown.lyricsFoot} ${shown.plateau}", shown.lyricsFoot!! <= shown.plateau.t - 7.99f)
+                    assertEquals("$tag the plateau drops 12dp as it goes", shown.plateau.t + Layout.CONTROLS_DROP, gone.plateau.t, 0.01f)
+                } else {
+                    // (the split's full window is lerped from the pane beside the pages: the plateau's box to rounding)
+                    assertTrue("$tag two columns: plateau in place ${shown.plateau} ${gone.plateau}",
+                        near(shown.plateau.t, gone.plateau.t, 1e-3f) && near(shown.plateau.b, gone.plateau.b, 1e-3f))
+                    assertEquals("$tag two columns: nothing hides", shown, gone.copy(plateau = shown.plateau))
+                }
+                // the queue raised from the lyrics always has its block
+                val q1 = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f, sheet = 1f))
+                val q0 = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f, sheet = 1f, controls = 0f))
+                assertEquals("$tag queue: block there", q1, q0)
+                // shut lyrics: the value changes nothing
+                for (s in floatArrayOf(0f, 1f)) assertEquals("$tag shut lyrics sheet=$s",
+                    Layout.compute(win, Progress(open = 1f, expand = e, sheet = s)), Layout.compute(win, Progress(open = 1f, expand = e, sheet = s, controls = 0f)))
+            }
+        }
     }
 
     @Test fun sheetRaisesTheBlockToTheTop() {
