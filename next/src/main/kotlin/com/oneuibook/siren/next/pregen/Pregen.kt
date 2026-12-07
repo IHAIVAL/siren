@@ -481,7 +481,10 @@ object Pregen {
             val cm = app.getSystemService(ConnectivityManager::class.java) ?: return false
             return cm.activeNetwork != null && (byHand || !cm.isActiveNetworkMetered)
         }
-        override fun likedPage(offset: Int): JSONObject? = runCatching { app.browse.spotify.get("/me/tracks?limit=50&offset=$offset") }.getOrNull()
+        // (API_MIN_PLAN C12: the web player only; a day it cannot answer, nothing is made ahead. The first page is the
+        // one the app's liked ticks and home read, one kept answer)
+        override fun likedPage(offset: Int): JSONObject? =
+            runCatching { app.browse.spotify.webOnly(if (offset == 0) "/me/tracks?limit=50" else "/me/tracks?limit=50&offset=$offset") }.getOrNull()
         override fun waitMs() = app.browse.spotify.browseWaitMs()
         override fun lyrics(t: Track) = app.lyrics.ahead(t)
         override fun kept(id: String) = app.lyrics.kept(TrackId(id))

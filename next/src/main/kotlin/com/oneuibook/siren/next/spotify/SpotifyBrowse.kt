@@ -291,6 +291,25 @@ class SpotifyBrowse(
         return o
     }
 
+    /**
+     * (API_MIN_PLAN C12) [path] from what is kept while fresh, else from the web player only (its page waited for up to
+     * [WEB_WAIT_MS]); never the developer API: null when the web player cannot answer. For background work that can wait a
+     * day (the liked songs made ahead). Off the main thread.
+     */
+    fun webOnly(path: String): JSONObject? {
+        val c = canonical(path)
+        val s = saved(c)
+        val o = if (s != null && now() - savedAt(c) < freshMs(c)) s else {
+            val w = web?.takeIf { it.handles(c) && it.usable() } ?: return null
+            val a = runCatching { w.askSoon(c, WEB_WAIT_MS) }.getOrNull()
+            if (a == null) { webFailed.incrementAndGet(); return null }
+            webAnswers.incrementAndGet()
+            keep(c, a)
+            a
+        }
+        return cutTo(path)?.let { cut(o, it) } ?: o
+    }
+
     /** Spotify's own radio playlist for a song or artist uri (the web player's "Go to song radio"), or null. Off the main thread. */
     fun radio(seedUri: String): String? = web?.takeIf { it.usable() }?.let { runCatching { it.radio(seedUri) }.getOrNull() }
 
