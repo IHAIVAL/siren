@@ -5,6 +5,7 @@
     <!-- N2 test screen (DevShell.kt), removed with N8 -->
     <!-- player (N4) -->
     <string name="this_phone">이 휴대폰</string>
+    <string name="this_tablet">이 태블릿</string>
     <string name="a11y_play">재생</string>
     <string name="a11y_pause">일시정지</string>
     <string name="a11y_next">다음 곡</string>

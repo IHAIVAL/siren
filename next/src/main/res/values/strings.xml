@@ -5,6 +5,7 @@
     <!-- N2 test screen (DevShell.kt), removed with N8 -->
     <!-- player (N4) -->
     <string name="this_phone">This phone</string>
+    <string name="this_tablet">This tablet</string>
     <string name="a11y_play">Play</string>
     <string name="a11y_pause">Pause</string>
     <string name="a11y_next">Next</string>
