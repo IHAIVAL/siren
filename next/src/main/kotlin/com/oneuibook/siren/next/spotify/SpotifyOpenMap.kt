@@ -30,6 +30,9 @@ object SpotifyOpenMap {
         "searchTracks" to "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751",
         // (Canvas, docs/CANVAS_PLAN.md G1: the value two other clients carried in 2026-01; not yet seen answering, R1)
         "canvas" to "575138ab27cd5c1b3e54da54d0a7cc8d85485402de26340c2145f0f6bb5e7a9f",
+        // (API_MIN_PLAN B3: seen in the CI probe of 2026-12-02, u1-shots probe/spotify-web/32c08a0; the library queries
+        // fetchLibraryTracks and libraryV3 were never seen signed in, so they have none and are learned at start)
+        "fetchPlaylist" to "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf",
     )
 
     // ---------------------------------------------------------------- Canvas (docs/CANVAS_PLAN.md 2.1)

@@ -285,9 +285,8 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
                 val genre = o.optJSONArray("genres")?.optString(0)?.ifEmpty { null }
                 val meta = listOfNotNull(date.takeIf { it.length >= 4 }?.substring(0, 4), type, genre).joinToString(" · ")
                 val img = o.optJSONArray("images")?.optJSONObject(0)?.optString("url")?.ifEmpty { null } ?: t.artUrl
-                val isSaved = runCatching {
-                    s.get("/me/library/contains?uris=" + SpotifyBrowse.enc(item.uri)).optJSONArray("items")?.optBoolean(0) == true
-                }.getOrDefault(false)
+                // (API_MIN_PLAN C2: from the kept list of saved albums, not asked each time)
+                val isSaved = runCatching { com.oneuibook.siren.next.browse.SavedLists.albumSaved(s, item.uri.substringAfterLast(':')) }.getOrDefault(false)
                 BackAlbum(item.uri, item.title, who, ar, meta, img, songs) to isSaved
             }
         }

@@ -56,14 +56,21 @@ object SpotifyOpen : WebCatalog {
     const val PREF = "spotify_open_fallback"
     private const val HOME = "https://open.spotify.com/"
     private const val QUERY = "https://api-partner.spotify.com/pathfinder/v2/query"
-    /** The page is let go after this long without a question (it holds a whole web app in memory). */
+    /**
+     * The page is let go after this long without a question (it holds a whole web app in memory), but never while the
+     * app is on screen ([foreground], API_MIN_PLAN B1).
+     */
     private const val IDLE_MS = 10 * 60 * 1000L
 
     @Volatile private var web: WebView? = null
     @Volatile private var ready = false
+    /** When the page last came up. */
+    @Volatile private var readyAt = 0L
     @Volatile private var broken: String? = null
     @Volatile private var nonce = newNonce()
     @Volatile private var lastUse = 0L
+    /** The app is on screen (B1): the page is started with it and not let go. */
+    @Volatile private var onScreen = false
     private val seq = AtomicInteger()
     private val answers = ConcurrentHashMap<Int, CompletableFuture<Pair<Int, String>>>()
     private val slots = Semaphore(2, true)
@@ -118,6 +125,37 @@ object SpotifyOpen : WebCatalog {
     override fun radio(seedUri: String): String? = radioPlaylist(seedUri)
 
     /**
+     * B2 (API_MIN_PLAN): the page asked first, as [get] quick, but a page that is still coming up is waited for up to [ms]
+     * (its first own queries teach it the hashes); null then, and the caller asks the developer API. The page failing
+     * to come up in that time is not taken as a failure (a slow start is not a broken page).
+     */
+    override fun askSoon(path: String, ms: Long): JSONObject? {
+        if (!handles(path) || Looper.myLooper() == Looper.getMainLooper()) return null
+        val plan = SpotifyOpenMap.plan(path) ?: return null
+        val until = System.currentTimeMillis() + ms
+        lastUse = System.currentTimeMillis()
+        if (!ready || web == null) {
+            warm()
+            while (!(ready && web != null)) {
+                if (broken != null || System.currentTimeMillis() >= until || System.currentTimeMillis() < failedUntil) return null
+                Thread.sleep(150)
+            }
+        }
+        while (plan.queries.any { hashFor(it.op) == null }) {
+            if (!waitingForHash(plan) || System.currentTimeMillis() >= until) return null
+            Thread.sleep(150)
+        }
+        return get(path, true)
+    }
+
+    /**
+     * A hash [plan] lacks may still come: the page started a moment ago (its own first queries are coming in), or the
+     * start-up learning (B3) is on one of its queries.
+     */
+    private fun waitingForHash(plan: SpotifyOpenMap.Plan): Boolean =
+        System.currentTimeMillis() - readyAt < 4_000 || plan.queries.any { it.op in learning }
+
+    /**
      * [quick] (the web player asked first, before the developer API; user 2026-12-02 "앨범커버 로딩이 안된다": screens
      * waited on a page still starting or learning its queries): only when the page is already up and knows every query
      * the path needs, otherwise null at once (the page is started for next time) and the caller asks the developer API.
@@ -150,6 +188,17 @@ object SpotifyOpen : WebCatalog {
         return out
     }
 
+    /**
+     * B1 (API_MIN_PLAN, "웹 페이지를 앱 시작 때 띄우지 않음": the first wave of every screen went to the developer API
+     * while the page was only starting): on screen, the page is started at once and kept up; off screen, the idle rule.
+     */
+    override fun foreground(on: Boolean) {
+        onScreen = on
+        if (!on) return
+        lastUse = System.currentTimeMillis()
+        if (!off && appContext != null) warm()
+    }
+
     /** Starts the page in the background (for a later question), unless it is up, starting or failed lately. */
     private fun warm() {
         if (web != null || broken != null || System.currentTimeMillis() < failedUntil || !enabled()) return
@@ -180,6 +229,9 @@ object SpotifyOpen : WebCatalog {
         while (true) {
             var hash = hashFor(op)
             if (hash == null) {
+                // (B3: a query the page could not be made to run is not tried again for a while: each try held the
+                // screen 32 s, four library lists 128 s in the 12-04 device report)
+                if (System.currentTimeMillis() - (learnFailed[op] ?: 0L) < LEARN_AGAIN_MS) { lastFailure = "$op: not learned"; return null }
                 if (learned || learnPath == null || !learn(op, learnPath)) return null
                 learned = true
                 hash = hashFor(op) ?: return null
@@ -323,7 +375,22 @@ object SpotifyOpen : WebCatalog {
      * Sends the page to [path] (where it runs [op] itself) and waits until it has, so its hash is known: first inside the
      * page (its own router, the session stays), then as a new page load.
      */
-    private fun learn(op: String, path: String): Boolean {
+    private fun learn(op: String, path: String): Boolean = synchronized(learnLock) {
+        // (callers come with no hash for [op]: one there now was learned while this one waited its turn)
+        if (hashes[op] != null) return true
+        val ok = learnNow(op, path)
+        if (ok) learnFailed.remove(op) else learnFailed[op] = System.currentTimeMillis()
+        ok
+    }
+
+    private val learnLock = Any()
+    /** op → when the page last could not be made to run it (B3). */
+    private val learnFailed = ConcurrentHashMap<String, Long>()
+    private const val LEARN_AGAIN_MS = 30 * 60_000L
+    /** Queries the start-up learning is on (B3): questions needing them wait a little ([askSoon]). */
+    private val learning = ConcurrentHashMap.newKeySet<String>()
+
+    private fun learnNow(op: String, path: String): Boolean {
         val w = web ?: return false
         val had = hashes[op]
         fun waitFor(ms: Long): Boolean {
@@ -531,6 +598,16 @@ object SpotifyOpen : WebCatalog {
                 view.evaluateJavascript(HOOK, null)
             }
         }
+        // (B3, a guess not seen on a device: a view never laid out is 0×0, and the web player's library sidebar and its
+        // lists, drawn only as far as the window shows, may then never ask for their rows; a desktop-sized window)
+        runCatching {
+            val d = c.resources.displayMetrics.density
+            val wpx = (1280 * d).toInt()
+            val hpx = (800 * d).toInt()
+            w.measure(android.view.View.MeasureSpec.makeMeasureSpec(wpx, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(hpx, android.view.View.MeasureSpec.EXACTLY))
+            w.layout(0, 0, wpx, hpx)
+        }
         w.addJavascriptInterface(Bridge(), "SirenOpen")
         w.loadUrl(HOME)
         checkReady(0)
@@ -543,11 +620,73 @@ object SpotifyOpen : WebCatalog {
         // (the session token is enough: on CI the page's queries answered the same without its client-token)
         w.evaluateJavascript(HOOK + ";(window.__siren && window.__siren.auth) ? 'y' : 'n'") { v ->
             if (web !== w) return@evaluateJavascript
-            if (v != null && v.contains("y")) { ready = true; settle(true); return@evaluateJavascript }
+            if (v != null && v.contains("y")) {
+                ready = true
+                readyAt = System.currentTimeMillis()
+                settle(true)
+                learnAtStart(w)
+                return@evaluateJavascript
+            }
             if (n >= 60) { settle(false); return@evaluateJavascript }
             // (its first queries may have gone out before the watch was in: a search page makes it ask again)
             if (n == 16) w.evaluateJavascript(go("/search"), null)
             MAIN.postDelayed({ checkReady(n + 1) }, 500)
+        }
+    }
+
+    /**
+     * B3 (API_MIN_PLAN): the queries for playlists and, signed in, the library and liked songs, learned as soon as the
+     * page is up. They were learned only after the developer API refused (429/403/404), so those lists normally went to
+     * the developer API; and on the 12-04 device the library ones were never learned (4 × 32 s, "no answer"). First the
+     * page's own scripts are read for them (each query is named there with its hash: no screen needed), then the page is
+     * sent where it runs the ones still missing.
+     */
+    private fun learnAtStart(w: WebView) {
+        val signed = signedIn()
+        val want = START_LEARN.filter { (op, _, signIn) ->
+            hashFor(op) == null && (!signIn || signed) && System.currentTimeMillis() - (learnFailed[op] ?: 0L) >= LEARN_AGAIN_MS
+        }
+        if (want.isEmpty()) return
+        learning.addAll(want.map { it.first })
+        val t = Thread {
+            try {
+                MAIN.post { if (web === w) w.evaluateJavascript("window.__sirenScan && window.__sirenScan(" + JSONObject.quote(nonce) + "," +
+                    org.json.JSONArray(want.map { it.first }).toString() + ")", null) }
+                val until = System.currentTimeMillis() + SCAN_WAIT_MS
+                while (System.currentTimeMillis() < until && want.any { hashFor(it.first) == null }) Thread.sleep(200)
+                for ((op, path) in want) {
+                    if (web !== w) break
+                    if (hashFor(op) == null) learn(op, path)
+                    learning.remove(op)
+                }
+            } catch (_: Exception) {
+            } finally {
+                learning.removeAll(want.map { it.first }.toSet())
+            }
+        }
+        t.isDaemon = true
+        t.start()
+    }
+
+    /** B3: queries learned at start (op, where the page runs it, needs the user's web sign-in). */
+    private val START_LEARN = listOf(
+        Triple("fetchPlaylist", "/playlist/37i9dQZF1DXcBWIGoYBM5M", false),
+        Triple("fetchLibraryTracks", "/collection/tracks", true),
+        Triple("libraryV3", "/collection/playlists", true),
+    )
+    private const val SCAN_WAIT_MS = 5_000L
+
+    /** For the self test: which of the queries the app uses have a hash, and which failed to be learned lately. */
+    @JvmStatic fun knownQueries(): String {
+        val ops = (SpotifyOpenMap.DEFAULT_HASHES.keys + START_LEARN.map { it.first }).toSortedSet()
+        val t = System.currentTimeMillis()
+        return ops.joinToString(", ") { op ->
+            op + "=" + when {
+                hashes[op] != null || savedHash(op) != null -> "learned"
+                SpotifyOpenMap.DEFAULT_HASHES[op] != null -> "default"
+                t - (learnFailed[op] ?: 0L) < LEARN_AGAIN_MS -> "failed"
+                else -> "none"
+            }
         }
     }
 
@@ -560,7 +699,7 @@ object SpotifyOpen : WebCatalog {
     private fun scheduleIdle() {
         MAIN.postDelayed({
             if (web == null) return@postDelayed
-            if (System.currentTimeMillis() - lastUse > IDLE_MS && answers.isEmpty()) stop() else scheduleIdle()
+            if (!onScreen && System.currentTimeMillis() - lastUse > IDLE_MS && answers.isEmpty()) stop() else scheduleIdle()
         }, 60_000)
     }
 
@@ -632,12 +771,23 @@ object SpotifyOpen : WebCatalog {
       return null;
     };
   }
+  // (B3: a query sent as a GET carries its name, hash and variables in the address)
+  function takeUrl(url) {
+    try {
+      if (url.indexOf('operationName=') < 0) return;
+      var q = new URL(url, location.href).searchParams;
+      var ext = JSON.parse(q.get('extensions') || '{}');
+      if (ext.persistedQuery && window.SirenOpen)
+        SirenOpen.learned(S.n, q.get('operationName'), ext.persistedQuery.sha256Hash, q.get('variables') || '{}');
+    } catch (e) {}
+  }
   var of = window.fetch;
   S.fetch = of;
   window.fetch = function (i, init) {
     try {
       var url = typeof i === 'string' ? i : (i && i.url) || '';
       if (url.indexOf('pathfinder') >= 0) {
+        takeUrl(url);
         take(getter((init && init.headers) || (i && i.headers)), init && init.body);
         if (i && typeof i !== 'string' && i.clone && !(init && init.body)) {
           i.clone().text().then(function (t) { take(function () { return null; }, t); }).catch(function () {});
@@ -647,7 +797,7 @@ object SpotifyOpen : WebCatalog {
     return of.apply(this, arguments);
   };
   var oo = XMLHttpRequest.prototype.open, sh = XMLHttpRequest.prototype.setRequestHeader, sd = XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.open = function (m, u) { this.__sp = String(u).indexOf('pathfinder') >= 0; this.__h = {}; return oo.apply(this, arguments); };
+  XMLHttpRequest.prototype.open = function (m, u) { this.__sp = String(u).indexOf('pathfinder') >= 0; this.__h = {}; if (this.__sp) takeUrl(String(u)); return oo.apply(this, arguments); };
   XMLHttpRequest.prototype.setRequestHeader = function (k, v) { if (this.__sp) this.__h[String(k).toLowerCase()] = v; return sh.apply(this, arguments); };
   XMLHttpRequest.prototype.send = function (b) { if (this.__sp) take(getter(this.__h), b); return sd.apply(this, arguments); };
   window.__sirenQ = function (id, n, url, body) {
@@ -671,6 +821,22 @@ object SpotifyOpen : WebCatalog {
         if (m && window.SirenOpen) SirenOpen.learned(n, 'canvas', m[1], null); else next(i + 1);
       }).catch(function () { next(i + 1); });
     })(0);
+  };
+  // (B3: the page's own scripts name each query with its hash; only the ones asked for are told)
+  window.__sirenScan = function (n, ops) {
+    if (n !== S.n || !window.SirenOpen) return;
+    var want = {}; ops.forEach(function (o) { want[o] = 1; });
+    var urls = {};
+    try { performance.getEntriesByType('resource').forEach(function (e) { if (/\.js(\?|$)/.test(e.name)) urls[e.name] = 1; }); } catch (e) {}
+    try { Array.prototype.forEach.call(document.scripts, function (x) { if (x.src) urls[x.src] = 1; }); } catch (e) {}
+    var ok = /^https:\/\/([a-z0-9-]+\.)*(spotify\.com|spotifycdn\.com|scdn\.co)\//;
+    Object.keys(urls).forEach(function (u) {
+      if (!ok.test(u)) return;
+      S.fetch.call(window, u).then(function (r) { return r.text(); }).then(function (t) {
+        var re = /"([A-Za-z0-9_]{1,64})","(?:query|mutation)","([0-9a-f]{64})"/g, m;
+        while ((m = re.exec(t)) !== null) if (want[m[1]]) SirenOpen.learned(S.n, m[1], m[2], null);
+      }).catch(function () {});
+    });
   };
   window.__sirenG = function (id, n, url) {
     if (n !== S.n || typeof url !== 'string' || url.indexOf('$RADIO') !== 0) return;

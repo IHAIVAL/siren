@@ -62,6 +62,8 @@ class SpotifyPlayback(
     companion object {
         const val REFRESH_MIN_MS = 4000L
         const val SKIP_GUARD_MS = 4000L
+        /** C11: after ⏭/⏮ on another device, `/me/player` once this much later. */
+        const val SKIP_CHECK_MS = 1500L
         const val READY_WAIT_MS = 8000L
         /** A play sent to the in-app device that has not started sounding by then is reported. */
         const val SOUND_WAIT_MS = 6000L
@@ -88,8 +90,13 @@ class SpotifyPlayback(
         /** How long after the song's expected end the player is asked. */
         const val POLL_END_MARGIN_MS = 1_500L
         const val POLL_SESSION_MS = 180_000L
-        /** C5: the in-app device's safety check is skipped when `/me/player` was asked this recently (Prism 85 s). */
-        const val SAFETY_SKIP_MS = 85_000L
+        /**
+         * API_MIN_PLAN C8: coming on screen asks nothing while the in-app device plays here and said something this
+         * recently (it says when playback leaves it, onSdkLost).
+         */
+        const val FOREGROUND_FRESH_MS = 5 * 60_000L
+        /** C8: the in-app device registering uses a `/me/player` answer this recent instead of asking again. */
+        const val ANSWER_REUSE_MS = 15_000L
         /** C7: a reported position this close to the player's own clock keeps the clock (Prism 1.2 s). */
         const val SMOOTH_MS = 1200L
         /** After ⏭/⏮ through the session: if by then it names another song than the one shown, ask once (old rule). */
@@ -116,6 +123,8 @@ class SpotifyPlayback(
     @Volatile private var lastRefresh = Long.MIN_VALUE / 2
     @Volatile private var lastCommand = Long.MIN_VALUE / 2
     private var skipFrom: String? = null
+    /** C11: checks left after a skip on another device whose answer still names the song left. */
+    @Volatile private var skipRecheck = 0
     private var skipUntil = 0L
     private var repeatFixTrack: String? = null
     private var repeatFixes = 0
@@ -167,17 +176,6 @@ class SpotifyPlayback(
     }
 
     /**
-     * C5 (Prism Player.POLL, user card 12-07 "확인 간격은 그대로"): while the in-app device plays and the app is on
-     * screen, `/me/player` once every 90 s (none if anything asked in the last 85 s): the safety net under N1. Other
-     * devices keep [pollMs] as it was.
-     */
-    fun safetyCheck() {
-        if (yielded || !inAppActive || !store.value.playback.playing) return
-        if (clock() - lastRefresh < SAFETY_SKIP_MS) return
-        refresh(force = true)
-    }
-
-    /**
      * The Spotify app's session changed: a new song is asked for once (its id, device and context); otherwise its play
      * state and position are taken as the shown song's, with no request.
      */
@@ -202,8 +200,21 @@ class SpotifyPlayback(
         lastRefresh = now
         io {
             val o = runCatching { api.call("GET", "/me/player?additional_types=track,episode") }.getOrNull() ?: return@io
+            answeredAt = clock()
             applyApi(o, now)
         }
+    }
+
+    /** When `/me/player` last answered (C8). */
+    @Volatile private var answeredAt = Long.MIN_VALUE / 2
+
+    /**
+     * The app came on screen (API_MIN_PLAN C8): `/me/player`, unless the in-app device plays here and its last state is
+     * recent (it says itself when playback leaves it).
+     */
+    fun onForeground() {
+        if (inAppActive && !device.failed && clock() - sdkAt < FOREGROUND_FRESH_MS) return
+        refresh(force = true)
     }
 
     private var refreshQueued = false
@@ -238,7 +249,10 @@ class SpotifyPlayback(
         }
         val id = snap.track?.id?.local
         if (id != null && skipFrom != null) {
-            if (id == skipFrom && clock() < skipUntil) return
+            if (id == skipFrom && clock() < skipUntil) {
+                if (skipRecheck > 0) { skipRecheck--; later(SKIP_CHECK_MS) { refresh(force = true) } }
+                return
+            }
             skipFrom = null
         }
         merge(snap, smooth = true)
@@ -250,7 +264,7 @@ class SpotifyPlayback(
     /**
      * N1 (a): the page reported no state (the SDK does this when playback is no longer on this device, e.g. taken by the
      * PC's Spotify): `/me/player` once, so the player names where it went. Not in the SDK's documentation: checked on a
-     * phone; (b) and the 90 s check stand in if it never comes.
+     * phone; (b) stands in if it never comes (API_MIN_PLAN C7: the 90 s check that also stood in is gone).
      */
     fun onSdkLost() {
         if (yielded || !inAppActive) return
@@ -369,9 +383,13 @@ class SpotifyPlayback(
     /** The in-app device registered: it takes the session only when nothing plays or waits anywhere (12-03). */
     fun onDeviceReady(id: String) {
         if (store.value.playback.playing || reportedDevice != null) return
+        // (C8: the app's start asked `/me/player` a moment ago and Spotify had no session: not asked twice)
+        val known = clock() - answeredAt < ANSWER_REUSE_MS
         io {
-            val o = runCatching { api.call("GET", "/me/player") }.getOrNull() ?: return@io
-            if (o.length() > 0) { applyApi(o, clock()); return@io }
+            if (!known) {
+                val o = runCatching { api.call("GET", "/me/player") }.getOrNull() ?: return@io
+                if (o.length() > 0) { applyApi(o, clock()); return@io }
+            }
             if (store.value.playback.playing || reportedDevice != null || device.deviceId != id) return@io
             runCatching {
                 api.call("PUT", "/me/player", JSONObject().put("device_ids", JSONArray().put(id)).put("play", false).toString())
@@ -491,8 +509,9 @@ class SpotifyPlayback(
         skipFrom = st.track?.id?.local
         skipUntil = clock() + SKIP_GUARD_MS
         command("POST", if (dir > 0) "/me/player/next" else "/me/player/previous")
-        later(1200) { refresh(force = true) }
-        later(3000) { refresh(force = true) }
+        // (API_MIN_PLAN C11: one check, was two at 1.2 and 3 s; a second only when it still named the song left)
+        skipRecheck = 1
+        later(SKIP_CHECK_MS) { refresh(force = true) }
     }
 
     fun seek(ms: Long) {
@@ -572,7 +591,8 @@ class SpotifyPlayback(
      * C4, Prism Player.commandPlay's order (MIT, 259c566a): a 404 for the in-app device is tried once more 250 ms later
      * (it is often just registering); then the [fallback] track list; then the no-device recovery. Another refusal of the
      * context goes to the [fallback] list, a refused list to the [single] song tapped; no Premium, a lost sign-in and the
-     * request limit are said at once. Taken: the user's repeat sent again 250 ms later (Spotify drops it on a new play).
+     * request limit are said at once. Taken: the user's repeat sent again 250 ms later on another device (Spotify drops it
+     * on a new play); on the in-app device only when its state shows another one (C9).
      */
     private fun commandPlay(seq: Int, id: String?, body: String, fallback: String?, single: String?, fastRetry: Boolean, allowSingle: Boolean): Unit = io {
         if (seq != playSeq) return@io
@@ -601,8 +621,11 @@ class SpotifyPlayback(
     /** Spotify took play [seq] on [id]. */
     private fun played(seq: Int, id: String?) {
         if (seq != playSeq) return
-        if (id != null && id == device.deviceId) checkSound(seq, clock())
-        if (wantedRepeat != RepeatMode.OFF) later(250) { if (seq == playSeq && !yielded) sendRepeat(wantedRepeat, user = false) }
+        val here = id != null && id == device.deviceId
+        if (here) checkSound(seq, clock())
+        // (API_MIN_PLAN C9: on the in-app device its own state says the repeat Spotify has, and a different one is put
+        // back from there ([merge] → fixRepeat); only a play on another device, whose state comes later, sends it at once)
+        if (!here && wantedRepeat != RepeatMode.OFF) later(250) { if (seq == playSeq && !yielded) sendRepeat(wantedRepeat, user = false) }
     }
 
     /** Spotify took a play for the in-app device: it must say it plays within [SOUND_WAIT_MS], else the user is told. */

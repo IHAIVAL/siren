@@ -42,7 +42,7 @@ class BrowseDataTest {
         assertEquals(1, f.spotify.page("/me/playlists?limit=50").length())
         f.spotify.page("/me/playlists?limit=50")
         assertEquals("fresh answer: not asked again", 1, n)
-        f.clock += 31 * 60_000L
+        f.clock += SpotifyBrowse.freshMs("/me/playlists?limit=50") + 60_000L
         assertEquals("rate limited: the kept answer", 1, f.spotify.page("/me/playlists?limit=50").length())
         assertEquals(2, n)
     }
@@ -84,7 +84,7 @@ class BrowseDataTest {
         f.ok("/me/playlists?limit=50", Fixtures.page(Fixtures.playlist("p1", "A")))
         f.spotify.get("/me/playlists?limit=50")
         f.answers["/me/playlists?limit=50"] = { HttpResponse(429, "{}", mapOf("Retry-After" to "60")) }
-        f.clock += 31 * 60_000L
+        f.clock += SpotifyBrowse.freshMs("/me/playlists?limit=50") + 60_000L
         f.spotify.get("/me/playlists?limit=50")
         val r = f.model.refresh
         f.model.pullRefresh()
@@ -156,12 +156,20 @@ class BrowseDataTest {
         assertEquals(1, f.spotify.page("/me/following?type=artist&limit=1", "artists").length())
     }
 
-    /** API diet A9: the top lists are used a day before they are asked again. */
-    @Test fun topListsAreKeptADay() {
-        assertEquals(24 * 3600_000L, SpotifyBrowse.freshMs("/me/top/artists?limit=50&time_range=medium_term"))
+    /** API diet A9, API_MIN_PLAN C5: the 4-week top lists are used a day, the 6-month and all-time ones and the profile 7 days. */
+    @Test fun topListsAreKeptADayOrAWeek() {
+        assertEquals(24 * 3600_000L, SpotifyBrowse.freshMs("/me/top/artists?limit=50&time_range=short_term"))
+        assertEquals(7 * 24 * 3600_000L, SpotifyBrowse.freshMs("/me/top/artists?limit=50&time_range=medium_term"))
+        assertEquals(7 * 24 * 3600_000L, SpotifyBrowse.freshMs("/me/top/tracks?limit=50&time_range=long_term"))
+        assertEquals("no range is 6 months", 7 * 24 * 3600_000L, SpotifyBrowse.freshMs("/me/top/tracks?limit=50"))
+        assertEquals(7 * 24 * 3600_000L, SpotifyBrowse.freshMs("/me"))
+        assertTrue("kept past its freshness", SpotifyBrowse.keepMs("/me/top/tracks?limit=50") > SpotifyBrowse.freshMs("/me/top/tracks?limit=50"))
     }
 
-    /** API diet A12: a playlist past its 30 minutes is not asked again while my playlists list the same snapshot_id. */
+    /**
+     * API diet A12: a playlist past its 30 minutes is not asked again while my playlists list the same snapshot_id (my
+     * playlists asked again after their 6 h, C4).
+     */
     @Test fun aPlaylistIsAskedAgainOnlyWhenItsSnapshotChanged() {
         val f = Fixtures("snap")
         fun mine(snap: String) = Fixtures.page(Fixtures.playlist("p1", "A").put("snapshot_id", snap))
@@ -170,11 +178,11 @@ class BrowseDataTest {
         f.ok("/playlists/p1/items?limit=50", Fixtures.page(JSONObject().put("item", Fixtures.track("t1", "S", "A"))))
         f.spotify.get(SpotifyBrowse.MY_PLAYLISTS); f.spotify.get("/playlists/p1"); f.spotify.page("/playlists/p1/items?limit=50")
         assertEquals(3, f.sent.size)
-        f.clock += 31 * 60_000L
+        f.clock += SpotifyBrowse.freshMs(SpotifyBrowse.MY_PLAYLISTS) + 60_000L
         f.spotify.get(SpotifyBrowse.MY_PLAYLISTS)
         f.spotify.get("/playlists/p1"); f.spotify.page("/playlists/p1/items?limit=50")
         assertEquals("only my playlists asked again", 4, f.sent.size)
-        f.clock += 31 * 60_000L
+        f.clock += SpotifyBrowse.freshMs(SpotifyBrowse.MY_PLAYLISTS) + 60_000L
         f.ok("/me/playlists?limit=50", mine("s2"))
         f.spotify.get(SpotifyBrowse.MY_PLAYLISTS)
         f.spotify.get("/playlists/p1"); f.spotify.page("/playlists/p1/items?limit=50")
@@ -220,13 +228,35 @@ class BrowseDataTest {
         assertEquals(2026, Wrapped.year(day(2027, java.util.Calendar.JANUARY, 3)))
     }
 
-    @Test fun aLikeDropsTheKeptLikedSongs() {
+    /**
+     * API_MIN_PLAN C3 (was "a like drops the kept liked songs"): a like puts the song at the top of the kept liked list
+     * (the song's own answer taken from what is kept), an unlike takes it out; neither the liked songs nor the saved
+     * albums are read again. A song with no kept answer: the first page is asked again.
+     */
+    @Test fun aLikePutsItselfInTheKeptLikedSongs() {
         val f = Fixtures("cache4")
-        f.ok("/me/tracks?limit=50", Fixtures.saved(Fixtures.track("t1", "A", "B")))
+        f.ok("/me/tracks?limit=50", JSONObject(Fixtures.saved(Fixtures.track("t1", "A", "B"))).put("total", 1).toString())
+        f.ok("/me/albums?limit=50", Fixtures.saved(Fixtures.album("b1", "One", "X"), key = "album"))
+        f.ok("/albums/al9", Fixtures.album("al9", "Nine", "C").put("tracks", JSONObject(Fixtures.page(Fixtures.track("t9", "Nine", "C")))).toString())
         f.ok("PUT /me/library?uris=spotify%3Atrack%3At9", "{}")
+        f.ok("DELETE /me/library?uris=spotify%3Atrack%3At1", "{}")
+        f.ok("PUT /me/library?uris=spotify%3Atrack%3Ax0", "{}")
         f.spotify.get("/me/tracks?limit=50")
+        f.spotify.get("/me/albums?limit=50")
+        f.spotify.get("/albums/al9")
         f.model.liked.set("t9", true)
         assertTrue(f.model.liked.isLiked("t9"))
+        val l = f.spotify.get("/me/tracks?limit=20").getJSONArray("items")
+        assertEquals("t9", l.getJSONObject(0).getJSONObject("track").getString("id"))
+        assertEquals(2, f.spotify.get("/me/tracks?limit=50").getInt("total"))
+        f.model.liked.set("t1", false)
+        assertEquals(listOf("t9"), (0 until f.spotify.get("/me/tracks?limit=50").getJSONArray("items").length())
+            .map { f.spotify.get("/me/tracks?limit=50").getJSONArray("items").getJSONObject(it).getJSONObject("track").getString("id") })
+        f.spotify.get("/me/albums?limit=50")
+        assertEquals("not read again", 1, f.sent.count { it == "GET /me/tracks?limit=50" })
+        assertEquals(1, f.sent.count { it == "GET /me/albums?limit=50" })
+        // a song nothing kept knows: the first page is asked again
+        f.model.liked.set("x0", true)
         f.spotify.get("/me/tracks?limit=50")
         assertEquals(2, f.sent.count { it == "GET /me/tracks?limit=50" })
     }
@@ -237,32 +267,86 @@ class BrowseDataTest {
         assertFalse(f.model.liked.isLiked("t9"))
     }
 
-    @Test fun likedTicksAreAskedOncePerSong() {
-        val f = Fixtures("like3")
-        f.library()
-        val ids = listOf("t1", "t2", "t3", "t4", "t5", "t6")
-        f.model.liked.check(ids)
-        f.model.liked.check(ids)
-        assertEquals(setOf("t1", "t3", "t6"), f.model.liked.ids.value)
-        assertEquals(1, f.sent.count { it.contains("/contains") })
+    /** The liked list's page [offset] of [all] (Spotify's shape, with its total and next). */
+    private fun likedPage(all: List<String>, offset: Int): String {
+        val items = org.json.JSONArray()
+        all.drop(offset).take(50).forEach { items.put(JSONObject().put("track", Fixtures.track(it, "Song $it", "A"))) }
+        val next = if (offset + 50 < all.size) "https://api.spotify.com/v1/me/tracks?offset=${offset + 50}&limit=50" else null
+        return JSONObject().put("items", items).put("total", all.size).put("next", next ?: JSONObject.NULL).toString()
     }
 
-    /** API diet A3: answers are kept on the phone for a day; learned likes are never asked; an app like counts at once. */
-    @Test fun likedTicksAreKeptADayAcrossRestarts() {
-        val f = Fixtures("like4")
+    /**
+     * API_MIN_PLAN C1 (was A3, "asked once per song"): the ✓ comes from the liked list itself; no song is asked about
+     * (`/contains`), however many lists and songs are shown.
+     */
+    @Test fun likedTicksComeFromTheLikedListNotAskedPerSong() {
+        val f = Fixtures("like3")
         f.library()
+        f.ok(LikedSongs.FIRST, likedPage(listOf("t1", "t3", "t6"), 0))
         val ids = listOf("t1", "t2", "t3", "t4", "t5", "t6")
-        LikedSongs(f.spotify, f.now, f.prefs) { f.clock }.check(ids)
+        f.model.liked.check(ids)
+        f.model.liked.check(listOf("t7", "t8"))
+        f.model.liked.check(ids)
+        assertEquals(setOf("t1", "t3", "t6"), f.model.liked.ids.value)
+        assertEquals(0, f.sent.count { it.contains("/contains") })
+        assertEquals(1, f.sent.count { it.startsWith("GET /me/tracks") })
+    }
+
+    /**
+     * C1: the whole list is read at most once a day, kept across restarts; a day later only its first page when the count
+     * and the newest song are the same; all of it again when they changed (a song unliked elsewhere goes).
+     */
+    @Test fun theLikedListIsReadOnceADayAndWholeOnlyWhenItChanged() {
+        val f = Fixtures("like4")
+        val all = (1..120).map { "s$it" }
+        for (o in listOf(0, 50, 100)) f.ok(if (o == 0) LikedSongs.FIRST else "/me/tracks?limit=50&offset=$o", likedPage(all, o))
+        LikedSongs(f.spotify, f.now, f.prefs) { f.clock }.check(listOf("s1"))
+        assertEquals("three pages", 3, f.sent.count { it.startsWith("GET /me/tracks") })
         val again = LikedSongs(f.spotify, f.now, f.prefs) { f.clock + 3_600_000L }
-        assertEquals(setOf("t1", "t3", "t6"), again.ids.value)
-        again.check(ids)
-        assertEquals("a restart within the day: not asked", 1, f.sent.count { it.contains("/contains") })
-        again.learn(listOf("t9"))
-        again.check(listOf("t9"))
-        assertEquals("learned from the liked list: not asked", 1, f.sent.count { it.contains("/contains") })
-        val later = LikedSongs(f.spotify, f.now, f.prefs) { f.clock + LikedSongs.KEEP_MS + 1 }
-        later.check(ids)
-        assertEquals("a day later: asked again", 2, f.sent.count { it.contains("/contains") })
+        assertEquals("kept across a restart", all.toSet(), again.ids.value)
+        again.check(listOf("s200"))
+        assertEquals("within the day: nothing asked", 3, f.sent.count { it.startsWith("GET /me/tracks") })
+        f.clock += LikedSongs.LIST_MS + 1
+        val nextDay = LikedSongs(f.spotify, f.now, f.prefs) { f.clock }
+        nextDay.check(listOf("s1"))
+        assertEquals("the same count and newest song: the first page only", 4, f.sent.count { it.startsWith("GET /me/tracks") })
+        f.clock += LikedSongs.LIST_MS + 1
+        val fewer = all - "s70"
+        for (o in listOf(0, 50, 100)) f.ok(if (o == 0) LikedSongs.FIRST else "/me/tracks?limit=50&offset=$o", likedPage(fewer, o))
+        val changed = LikedSongs(f.spotify, f.now, f.prefs) { f.clock }
+        changed.check(listOf("s1"))
+        assertEquals(7, f.sent.count { it.startsWith("GET /me/tracks") })
+        assertFalse("unliked elsewhere: gone", changed.isLiked("s70"))
+        assertTrue(changed.isLiked("s120"))
+        assertEquals(0, f.sent.count { it.contains("/contains") })
+    }
+
+    /** API_MIN_PLAN C6: explore's filtered shelf searches are kept 7 days ("new" a day), a typed search 6 h. */
+    @Test fun filteredShelfSearchesAreKeptLonger() {
+        fun q(t: String) = "/search?type=track&limit=10&q=" + SpotifyBrowse.enc(t)
+        assertEquals(7 * 24 * 3600_000L, SpotifyBrowse.freshMs(q("genre:\"k-pop\" year:2024-2026")))
+        assertEquals(7 * 24 * 3600_000L, SpotifyBrowse.freshMs(q("year:1990-1999")))
+        assertEquals(24 * 3600_000L, SpotifyBrowse.freshMs("/search?type=album&limit=10&q=" + SpotifyBrowse.enc("tag:new")))
+        assertEquals(6 * 3600_000L, SpotifyBrowse.freshMs(q("night dancer")))
+    }
+
+    /** API_MIN_PLAN C2: a saved album and a followed artist come from the kept lists (every page), never `/contains`. */
+    @Test fun savedAndFollowedComeFromTheKeptLists() {
+        val f = Fixtures("saved_lists")
+        f.ok(SavedLists.ALBUMS, JSONObject(Fixtures.saved(Fixtures.album("b1", "One", "X"), key = "album"))
+            .put("next", "https://api.spotify.com/v1/me/albums?offset=50&limit=50").toString())
+        f.ok("/me/albums?offset=50&limit=50", Fixtures.saved(Fixtures.album("b2", "Two", "Y"), key = "album"))
+        f.ok(SavedLists.ARTISTS, JSONObject().put("artists", JSONObject(Fixtures.page(Fixtures.artist("ar1", "IVE")))
+            .put("next", "https://api.spotify.com/v1/me/following?type=artist&after=ar1&limit=50")).toString())
+        f.ok("/me/following?type=artist&after=ar1&limit=50", JSONObject().put("artists", JSONObject(Fixtures.page(Fixtures.artist("ar2", "YOASOBI")))
+            .put("next", JSONObject.NULL)).toString())
+        assertTrue(SavedLists.albumSaved(f.spotify, "b1"))
+        assertTrue("on the second page", SavedLists.albumSaved(f.spotify, "b2"))
+        assertFalse(SavedLists.albumSaved(f.spotify, "b3"))
+        assertTrue(SavedLists.artistFollowed(f.spotify, "ar2"))
+        assertFalse(SavedLists.artistFollowed(f.spotify, "ar3"))
+        assertEquals(0, f.sent.count { it.contains("/contains") })
+        assertEquals("each page read once, then kept", 4, f.sent.size)
     }
 
     @Test fun recentPlacesLeadWithSeenThenHistoryEachOnce() {

@@ -74,18 +74,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         app.main.removeCallbacks(poll)
+        app.browse.spotify.web?.foreground(false)
         if (!com.oneuibook.siren.next.ci.Ci.on) app.sync.onAppEvent()
         super.onStop()
     }
 
     /**
      * While the app is on screen and a song plays elsewhere, `/me/player` now and then ([SpotifyPlayback.pollMs]); while
-     * the in-app device plays, once every 90 s ([SpotifyPlayback.safetyCheck], C5).
+     * the in-app device plays, none (API_MIN_PLAN C7: the 90 s check, 40 an hour, is gone; the in-app player's own
+     * "no state" and a command with no state back still ask once, SpotifyPlayback.onSdkLost / expectState).
      */
     private val poll: Runnable = object : Runnable {
         override fun run() {
             val ms = app.spotify.pollMs()
-            if (ms > 0) app.spotify.refresh() else app.spotify.safetyCheck()
+            if (ms > 0) app.spotify.refresh()
             app.main.postDelayed(this, if (ms > 0) ms else SpotifyPlayback.POLL_MAX_MS)
         }
     }
@@ -119,8 +121,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun started() {
+        // (API_MIN_PLAN B1: the web player's page comes up with the app, so screens' first questions find it)
+        if (!com.oneuibook.siren.next.ci.Ci.on) app.browse.spotify.web?.foreground(true)
         startDevice()
-        app.spotify.refresh(force = true)
+        app.spotify.onForeground()
         app.main.removeCallbacks(poll)
         app.main.postDelayed(poll, SpotifyPlayback.POLL_MAX_MS)
     }
