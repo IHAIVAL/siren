@@ -4437,3 +4437,47 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 - 횟수는 코드 기준 추정(하루 150~250회 → 25~40회). C14(하루 단위 종류별 횟수)로 실측.
 - 0.20.0과 달라지는 동작: 검색은 Enter·추천어에서만(C6), 다른 앱에서 바꾼 라이브러리가 최대 6시간 늦게 보임(C4), 셔플 중 대기열은 다음 2곡 이후를 대기열을 열 때 받음(C10).
 - [실기기] B3(웹 로그인 후 자가 진단의 "web player library" 줄), C7(다른 기기가 재생을 가져갔을 때 플레이어가 알아차리는지).
+
+### Spotify 개발자 API 호출 최소화: 1+2단계 구현 (12-07, Opus 스레드 "Cut Spotify API calls (steps 1+2)", 브랜치 `claude/project-thread-v11ll8`, cjecjz @ 0b6da280 위)
+
+`docs/API_MIN_PLAN.md`의 B1~B4, C1~C14. 항목 하나에 커밋 하나(메시지 앞 `API min Bn/Cn`). D, E1은 하지 않음.
+
+| 항목 | 한 것 | 테스트 |
+|---|---|---|
+| B1 | 로그인 상태로 앱이 화면에 오면 웹 플레이어 페이지를 바로 띄우고(`WebCatalog.foreground`), 화면에 있는 동안은 10분 유휴로 내리지 않음 | (WebView라 Robolectric에서 꺼짐: 실기기) |
+| B2 | 웹이 답할 수 있는 읽기는 페이지가 뜨기를 최대 8초 기다린 뒤 개발자 API(`askSoon`, `SpotifyBrowse.WEB_WAIT_MS`). 기다림 시간초과는 페이지 실패로 치지 않음. 필터 검색(`tag:`, `year:`, `genre:`)은 개발자 API 먼저(§4) | `SpotifyOpenTest.aSearchWithFiltersAsksTheApiFirst` |
+| B3 | 페이지가 뜨면 `fetchPlaylist`, (웹 로그인 시) `fetchLibraryTracks`, `libraryV3` 해시를 바로 배움: 먼저 페이지 스크립트에서 `"op","query","hash"`를 읽고, 없으면 그 화면으로 보내 배움. 배우다 실패한 쿼리는 30분 동안 다시 안 배움(12-04 기기 보고의 4×32초). GET으로 가는 쿼리도 훅이 읽음. 숨은 페이지에 1280×800dp 크기를 줌(추측: 0×0이면 보관함 목록이 행을 안 부를 수 있음). `fetchPlaylist` 기본 해시 = 12-02 CI 탐침에서 본 값. 자가 진단 "web player library"에 쿼리별 상태(learned/default/failed/none) | (실기기) |
+| B4 | 설정 안내(첫 실행)의 웹 플레이어 로그인을 "5. 웹 플레이어 로그인 (권장)"으로, 이유 설명 | - |
+| C1 | 좋아요 ✓: 곡마다 `/contains` 대신 좋아요 목록 전체를 하루 1번(첫 쪽의 개수·맨 위 곡이 같으면 첫 쪽만) | `BrowseDataTest.likedTicksComeFromTheLikedListNotAskedPerSong`, `theLikedListIsReadOnceADayAndWholeOnlyWhenItChanged` |
+| C2 | 앨범 저장(커버 뒷면)·아티스트 팔로우: 보관한 `/me/albums`, `/me/following` 목록(모든 쪽)에서 판단 (`SavedLists`) | `savedAndFollowedComeFromTheKeptLists` |
+| C3 | 좋아요·저장·팔로우를 누르면 보관 목록을 고쳐 씀(빼기는 모든 쪽에서, 넣기는 첫 쪽 맨 위에 보관된 그 곡·앨범·아티스트 답으로; 답이 없으면 그 첫 쪽만 다시 물음) | `aLikePutsItselfInTheKeptLikedSongs` |
+| C4 | `/me/*`, 최근 재생 30분 → 6시간 | 시간 상수 바꾼 기존 테스트 |
+| C5 | 탑 목록 6개월·전체 7일, 4주 1일, `/me` 7일 | `topListsAreKeptADayOrAWeek` |
+| C6 | 검색은 Enter·추천어에서만(입력 중엔 이전 결과 유지). 탐색 필터 검색 선반 7일(`tag:new`는 1일) | `filteredShelfSearchesAreKeptLonger` |
+| C7 | 앱 내 재생 중 90초 `/me/player` 확인 삭제(`safetyCheck`). SDK의 빈 상태(N1 a)와 명령 뒤 무응답(N1 b)은 그대로 | `noPeriodicCheckWhileTheInAppDevicePlays` |
+| C8 | 화면에 올 때 앱 내 기기가 재생 중이고 5분 안에 상태를 보냈으면 `/me/player` 생략. 기기 등록 때 15초 안의 답을 다시 씀 | `foregroundAndDeviceReadyAskOnlyWhenNeeded` |
+| C9 | 앱 내 기기 재생 뒤 반복 재전송은 SDK 상태의 반복이 다를 때만(원격 기기는 그대로 250ms 뒤) | `connectC4PlayRetryOrder` 고침 |
+| C10 | 셔플 꺼짐 + 재생 위치(플레이리스트·앨범)가 있으면 대기열을 보관된 목록에서 계산. Spotify 대기열은 직접 추가, 셔플 켬·위치 바뀜, 계산 불가, 대기열 화면 열 때(60초 보관)만 | `UpNextTest.theListComesFromThePlaceItPlaysFromWithoutAsking` |
+| C11 | 원격 ⏭/⏮ 뒤 확인 2회 → 1회(1.5초), 답이 아직 이전 곡이면 1회 더. 기기 이동은 이미 답이 맞으면 중단 | `aRemoteSkipIsCheckedOnce` |
+| C12 | 좋아요 미리 만들기는 목록을 웹 플레이어로만(`SpotifyBrowse.webOnly`); 웹이 안 되면 그 회차는 건너뜀 | `webOnlyNeverAsksTheDeveloperApi` |
+| C13 | QUOTA_EXCEEDED는 요청 종류(`SpotifyApi.bucket`: 경로 첫 부분)별로 대기. 다른 종류가 대기 중일 때 또 나면 전체 대기. 짧은 429는 전과 같이 전체 | `quotaWaitIsHonouredAndKeptButPlaybackStillWorks` 고침 |
+| C14 | 하루 단위 종류별 요청 수와 QUOTA 난 종류를 prefs에 보관, 자가 진단 API 줄에 표시 | `theDaysCountsByKindOutliveARestart` |
+
+테스트: 클라우드에서 `:next:testDebugUnitTest` 전체 516개, 실패 0, 건너뜀 13(원래 건너뛰던 것). APK는 이 스레드에서 만들지 않음(서명 키는 7higg8 CI).
+
+바꾼 기존 테스트(계획이 바꾸라고 한 동작, 약화 아님):
+- `BrowseDataTest.likedTicksAreAskedOncePerSong`, `likedTicksAreKeptADayAcrossRestarts` → C1의 두 테스트로 대체(곡마다 묻는 동작이 없어짐).
+- `BrowseDataTest.aLikeDropsTheKeptLikedSongs` → `aLikePutsItselfInTheKeptLikedSongs`(C3).
+- `SpotifyPlaybackTest.connectC5SafetyCheckWhileTheInAppDevicePlays` → `noPeriodicCheckWhileTheInAppDevicePlays`(C7, 90초 확인 삭제).
+- `SpotifyPlaybackTest.connectC4PlayRetryOrder`: 재생 250ms 뒤 반복 전송 → SDK 상태가 다를 때만(C9). 404 재시도·대체 순서 부분은 그대로.
+- `SpotifyAuthApiTest.quotaWaitIsHonouredAndKeptButPlaybackStillWorks`: 한 종류 QUOTA는 그 종류만, 두 번째 종류에서 전체 대기(C13). 재생 명령이 막히지 않는 확인은 그대로.
+- 시간 상수: `keptAnswerIsUsedWhileFreshAndWhenSpotifyFails`, `pullToRefreshKeepsWhatWasKeptWhileSpotifyAsksToWait`, `aPlaylistIsAskedAgainOnlyWhenItsSnapshotChanged`(31분 → `freshMs`+1분), `cacheKeepsCatalogLonger`(`/me/*` 30분 → 6시간), `topListsAreKeptADay` → `topListsAreKeptADayOrAWeek`.
+
+0.20.0과 달라지는 동작(전달 때 알림): 검색은 Enter·추천어에서만(C6), 다른 앱에서 바꾼 보관함·재생목록이 최대 6시간 늦게(C4), 셔플 중 대기열은 다음 2곡(앱 내 재생) 이후를 대기열을 열 때 받음(C10; 원격 기기에서 셔플 중이면 대기열을 열기 전까지 비어 있을 수 있음), 다른 기기에서 누른 좋아요·저장·팔로우는 최대 하루(좋아요)·6시간(저장·팔로우) 늦게(C1, C2).
+
+판단·계획과 다른 점:
+- B3 라이브러리 해시는 클라우드에서 open.spotify.com이 막혀 확인하지 못함. 기본값은 CI 탐침에 실제로 있던 `fetchPlaylist`만 넣음. 0×0 페이지 원인은 추측.
+- C10: 셔플을 켠 순간은 새 순서를 위해 한 번 물음(계획엔 없음, 켠 뒤 곡이 바뀔 때는 안 물음).
+- C11: 기기 이동 확인(1.5·4·8초)은 이미 답이 맞으면 멈추고 있어서 그대로.
+
+[실기기] 확인할 것: B3(웹 로그인 후 설정 > 자가 진단의 "web player library" 줄과 `queries:` 줄), C7(앱 내 재생 중 PC Spotify가 재생을 가져가면 플레이어가 PC로 바뀌는지), 하루 사용 뒤 자가 진단 API 줄의 "today by kind"(실측).
