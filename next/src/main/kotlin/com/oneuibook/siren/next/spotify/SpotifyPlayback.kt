@@ -79,8 +79,14 @@ class SpotifyPlayback(
         const val STATE_WAIT_MS = 1500L
         /** [Problem.code]: playback could not be moved to the device picked ([Problem.detail] its name; N3). */
         const val TRANSFER_FAILED = -4
-        /** N3: answers naming another device than the one picked are ignored this long; then the real state is shown. */
-        const val TRANSFER_CONFIRM_MS = 8000L
+        /**
+         * N3: answers naming another device than the one picked are ignored this long; then the real state is shown.
+         * 2.0.0 item 24 E2 (user "PC 스포티파이는 연결이 되서 넘겨주다가 갑자기 사용불가라 나옴"): 8 s was too short for a
+         * resting PC app; 15 s, asked at 1.5, 4, 8 and 15 s.
+         */
+        const val TRANSFER_CONFIRM_MS = 15_000L
+        /** Item 24 E2: a transfer said to have failed is looked for once more this long after it was asked; there: taken silently. */
+        const val TRANSFER_LATE_MS = 30_000L
         /**
          * `/me/player` while a song plays elsewhere and the app is on screen: just after the shown song should end (the
          * next one is known at once), never more than 90 s apart (b19 review, user "API로 재생 확인이면 소모량"); every
@@ -248,7 +254,7 @@ class SpotifyPlayback(
                 snap?.device?.id == moving.id -> transferTo = null
                 // (Spotify still names the device left: not moved yet)
                 requestedAt < transferUntil -> return
-                else -> { transferTo = null; onProblem(Problem(TRANSFER_FAILED, moving.name)) }
+                else -> { transferTo = null; lateTransfer = moving; onProblem(Problem(TRANSFER_FAILED, moving.name)) }
             }
         }
         com.oneuibook.siren.next.ci.Ci.note("api answer playing=${snap?.playing} device=${snap?.device?.id}")
@@ -444,6 +450,8 @@ class SpotifyPlayback(
     }
 
     private fun fixRepeat(trackId: String) {
+        // (item 24 E3: not while a transfer is on its way; once it arrived, the answer naming it puts it back once)
+        if (transferTo != null) return
         if (repeatFixTrack != trackId) { repeatFixTrack = trackId; repeatFixes = 0 }
         if (repeatFixes >= 2) return
         repeatFixes++
@@ -473,7 +481,10 @@ class SpotifyPlayback(
                 // without asking; Siren says so and shows what Spotify really has. Picking "이 휴대폰" brings it here.
                 e.code == 404 && remote != null -> if (user) failedPlay(Problem(REMOTE_GONE, remote.name)) else refresh(force = true)
                 e.code == 404 -> recoverNoDevice(method, path, body) { p -> p?.let(::failedPlay) }
-                e.code == 401 || e.code == 403 -> failedPlay(Problem(e.code, e.reason))
+                // (item 24 E3: the app's own follow-up (repeat put back) refused by a PC just taken over said "재생 요청
+                // 실패 (403 …)" with nothing pressed: only the user's own commands are said; a state Spotify already
+                // had (already paused, …) is no failure either)
+                (e.code == 401 || e.code == 403) && user && !alreadyThere(e.reason) -> failedPlay(Problem(e.code, e.reason, e.message.orEmpty()))
                 else -> refresh(force = true)
             }
         } catch (e: Exception) { refresh(force = true) }
@@ -812,6 +823,8 @@ class SpotifyPlayback(
 
     /** N3: the device the user just picked, until Spotify names it (or [TRANSFER_CONFIRM_MS] passed). */
     @Volatile private var transferTo: Device? = null
+    /** Item 24 E2: the transfer last said to have failed, looked for once more at [TRANSFER_LATE_MS]. */
+    @Volatile private var lateTransfer: Device? = null
     @Volatile private var transferUntil = 0L
 
     /**
@@ -823,6 +836,7 @@ class SpotifyPlayback(
      */
     fun transfer(d: Device) {
         yielded = false
+        lateTransfer = null
         val playing = store.value.playback.playing
         reportedDevice = d
         transferTo = d
@@ -832,11 +846,14 @@ class SpotifyPlayback(
             val p = send("PUT", "/me/player", JSONObject().put("device_ids", JSONArray().put(d.id)).put("play", playing).toString())
             if (p != null && transferTo === d) {
                 transferTo = null
-                failedPlay(Problem(TRANSFER_FAILED, d.name))
+                failedPlay(Problem(TRANSFER_FAILED, d.name, p.message, reason = p.detail))
             }
         }
         later(1500) { if (transferTo === d) refresh(force = true) }
         later(4000) { if (transferTo === d) refresh(force = true) }
+        later(8000) { if (transferTo === d) refresh(force = true) }
         later(TRANSFER_CONFIRM_MS) { if (transferTo === d) refresh(force = true) }
+        // (E2: said to have failed, it may still arrive late: once more; an answer naming it is then simply taken)
+        later(TRANSFER_LATE_MS) { if (lateTransfer === d) { lateTransfer = null; refresh(force = true) } }
     }
 }

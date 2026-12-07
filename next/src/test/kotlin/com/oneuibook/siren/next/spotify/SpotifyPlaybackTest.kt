@@ -647,15 +647,27 @@ class SpotifyPlaybackTest {
         assertTrue("confirmed: no 8 s check: $sent", sent.none { it.startsWith("GET /me/player") })
         assertTrue(problems.isEmpty())
 
-        // never moves: after 8 s the real device is shown and the user told
+        // never moves: after 15 s (item 24 E2, was 8 s) the real device is shown and the user told
         where = "PC"
+        val asked = clock
         pb.transfer(Device("TV", "Living room TV", "TV"))
         runTimers(clock + 4000)
         assertEquals("Living room TV", store.value.output.name)
-        runTimers(clock + 4000)
+        runTimers(asked + 8000)
+        assertEquals("still waited for at 8 s", "Living room TV", store.value.output.name)
+        assertTrue(problems.isEmpty())
+        runTimers(asked + SpotifyPlayback.TRANSFER_CONFIRM_MS)
         assertEquals("Desk PC", store.value.output.name)
         assertEquals(listOf(SpotifyPlayback.TRANSFER_FAILED), problems.map { it.code })
         assertEquals("Living room TV", problems[0].detail)
+        // E2: it arrived late after all: looked for once more at 30 s and simply taken
+        where = "TV"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "TV", "Living room TV")) }
+        runTimers(asked + SpotifyPlayback.TRANSFER_LATE_MS)
+        assertEquals("Living room TV", store.value.output.name)
+        assertEquals(1, problems.size)
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", where, if (where == "PC") "Desk PC" else "Tab")) }
+        where = "PC"; clock += 5000; pb.refresh(force = true)
 
         // refused at once: said, no recovery (no device list, no play)
         problems.clear(); sent.clear()
@@ -830,5 +842,35 @@ class SpotifyPlaybackTest {
         sent.clear()
         pb.onPlayerShown()
         assertTrue(sent.toString(), sent.isEmpty())
+    }
+
+    /**
+     * 2.0.0 item 24 E3 (user "PC 스포티파이는 연결이 되서 넘겨주다가 갑자기 사용불가라 나옴"): the app's own follow-up
+     * (the repeat put back) refused by a device just taken over says nothing; a pause of a song already paused neither.
+     * The user's own refused command is still said.
+     */
+    @Test fun item24TheAppsOwnRefusedCommandsSayNothing() {
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        prefs.edit().putString("repeat", "track").apply()
+        routes["PUT /me/player/repeat"] = { HttpResponse(403, """{"error":{"status":403,"message":"Player command failed: Restriction violated","reason":"UNKNOWN"}}""") }
+        pb.applyApi(org.json.JSONObject(player("T1", "PC", "Desk PC", repeat = "off")), clock)
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player/repeat") })
+        assertTrue(problems.toString(), problems.isEmpty())
+        routes["PUT /me/player/pause"] = { HttpResponse(403, """{"error":{"status":403,"message":"Player command failed: Already paused","reason":"ALREADY_PAUSED"}}""") }
+        pb.toggle()
+        assertTrue(problems.toString(), problems.isEmpty())
+        pb.cycleRepeat()
+        assertEquals(listOf(403), problems.map { it.code })
+        assertEquals("Player command failed: Restriction violated", problems[0].message)
+    }
+
+    /** Item 24 E3: no repeat fix is sent while a transfer the user picked is on its way. */
+    @Test fun item24NoRepeatFixDuringATransfer() {
+        prefs.edit().putString("repeat", "track").apply()
+        pb.transfer(Device("PC", "Desk PC", "Computer"))
+        sent.clear()
+        pb.onSdkState(SdkState(false, 1000, 200000, false, 0, "", "T1", "spotify:track:T1", "S", "Al", "", listOf("A"), emptyList(), emptyList()))
+        assertTrue(sent.toString(), sent.none { it.startsWith("PUT /me/player/repeat") })
     }
 }
