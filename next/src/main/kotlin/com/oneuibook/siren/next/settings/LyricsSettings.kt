@@ -52,7 +52,7 @@ import kotlin.math.roundToInt
 /** A provider's name in the lists (old LyricsProviders names; the Korean ones from the strings). */
 @Composable
 fun providerName(id: String): String = when (id) {
-    "netease" -> "NetEase Cloud Music"; "lrclib" -> "LRCLIB"; "qq" -> "QQ Music"; "kugou" -> "Kugou Lyrics"
+    "apple_ttml" -> com.oneuibook.siren.next.lyrics.AppleTtml.NAME; "netease" -> "NetEase Cloud Music"; "lrclib" -> "LRCLIB"; "qq" -> "QQ Music"; "kugou" -> "Kugou Lyrics"
     "tistory" -> stringResource(R.string.lyr_src_tistory); "web" -> stringResource(R.string.lyr_src_web); "namu" -> stringResource(R.string.lyr_src_namu); "bugs" -> stringResource(R.string.lyr_src_bugs)
     "youtube" -> "YouTube"; "genius" -> "Genius"; "yure" -> "yure.me"; com.oneuibook.siren.next.lyrics.Fill.LOOSE -> stringResource(R.string.lyr_src_loose); else -> id
 }
