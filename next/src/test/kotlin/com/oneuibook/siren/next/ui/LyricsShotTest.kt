@@ -93,6 +93,13 @@ class LyricsShotTest {
         // the sung line (the second, half sung) is bright around the anchor; the lines are dimmed elsewhere
         assertTrue(bright(b, (24 * d).toInt(), (200 * d).toInt(), (387 * d).toInt(), (260 * d).toInt()) > 200)
         assertTrue(bright(b, 0, (600 * d).toInt(), b.width, b.height) < 50)
+        // (0.0.12 feedback A, "전체 가사 번역 단어 추종 여전히 안 됨": 0.0.10 lit the library's translation row, which the
+        // app hides; its caption is in the phonetic row) a fifth of the second line is sung, and so is the start of its
+        // translation under it: its first letters bright, its last ones drawn dim, not yet lit
+        val pT = (300 * d).toInt(); val pB = (322 * d).toInt()
+        assertTrue("page translation's start lit", bright(b, (40 * d).toInt(), pT, (90 * d).toInt(), pB) > 20)
+        assertTrue("page translation's end not lit yet", bright(b, (150 * d).toInt(), pT, (250 * d).toInt(), pB, min = 200) == 0)
+        assertTrue("page translation's end drawn dim", bright(b, (150 * d).toInt(), pT, (250 * d).toInt(), pB, min = 70) > 20)
 
         // (b42 item 19) before the first line is sung, the credit line over it is as dim as the lines not sung yet:
         // nothing in its band is drawn at the strength of a line that was sung

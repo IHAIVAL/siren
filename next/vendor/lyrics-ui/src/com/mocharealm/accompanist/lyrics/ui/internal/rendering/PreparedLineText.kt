@@ -306,14 +306,9 @@ private fun PreparedLineContent(
                         with(density) { layout.size.height.toDp() },
                     )
                 ) {
-                    drawText(
-                        layout,
-                        activeColor.copy(alpha = activeColor.alpha * FocusedRowUnlitAlpha),
-                    )
                     // (Siren, 0.0.8 b49 feedback 1: while its line is sung the caption lights from the left with it, as
                     // the app's preview caption does; before and after, as published)
-                    val lit = captionProgress(prepared.source, currentTimeProvider())
-                    if (lit > 0f) drawCaptionLit(layout, activeColor, lit)
+                    drawCaption(layout, activeColor, captionProgress(prepared.source, currentTimeProvider()), lit = false)
                 }
             }
         }
@@ -325,7 +320,9 @@ private fun PreparedLineContent(
                         with(density) { layout.size.height.toDp() },
                     )
                 ) {
-                    drawText(layout, activeColor)
+                    // (Siren, 0.0.12 feedback A: the app puts its translation caption in this row (LyricsView), so the
+                    // sung-words lighting has to be here too; 0.0.10 lit only the translation row, which the app hides)
+                    drawCaption(layout, activeColor, captionProgress(prepared.source, currentTimeProvider()), lit = true)
                 }
             }
         }
@@ -483,6 +480,24 @@ internal fun captionProgress(line: KaraokeLine, t: Int): Float {
         lit += n * ((t - y.start).toDouble() / maxOf(1, y.end - y.start)).coerceIn(0.0, 1.0)
     }
     return if (all == 0) 0f else (lit / all).toFloat()
+}
+
+/**
+ * (Siren) One caption row (translation or phonetic): while its line is sung ([k] > 0) a dim caption with the sung part
+ * lit over it; otherwise the whole caption dim, or fully lit when [lit] (the phonetic row as published).
+ */
+internal fun DrawScope.drawCaption(
+    layout: androidx.compose.ui.text.TextLayoutResult,
+    activeColor: Color,
+    k: Float,
+    lit: Boolean,
+) {
+    if (k <= 0f && lit) {
+        drawText(layout, activeColor)
+        return
+    }
+    drawText(layout, activeColor.copy(alpha = activeColor.alpha * FocusedRowUnlitAlpha))
+    if (k > 0f) drawCaptionLit(layout, activeColor, k)
 }
 
 /** (Siren) The caption's sung part, [k] of its letters, drawn in [color] over the dim caption, a 14dp soft edge after it. */
