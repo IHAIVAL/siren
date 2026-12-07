@@ -4427,3 +4427,15 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 - 2, 6은 0.0.11에 들어감(기기 확인만).
 
 [실기기] 확인할 것: 흰 커버 미리보기(어두운 글자), 전체 가사 번역 따라가기, 폴드 스플릿 가사 크기(설정 > 가사 > 커버 크기), 홈 카드 크기(스플릿 ↔ 전체), 무한 재생 다음 곡 바로 바뀜, 싱크만 직접 연결 뒤 번역 유지, 429 때 홈 안내 줄·목록 다시 시도, 굿락 리모컨.
+
+### 0.0.14 (작업 중): b62 "무거워지고 가끔 튕김" 뒤 작은 수정 (12-07, 같은 Opus 스레드, 브랜치 `claude/project-thread-jvzv6r`, 7higg8 @ 1a888c3b 위)
+
+원인 분석은 Fable `/mnt/project-files/next-009-feedback/0.0.13-b62-heavy-first-launch.md`. 빌드는 Canvas·아티스트 페이지 작업과 합쳐서(코디네이터 지시까지 보류, `next/VERSION`은 그때 올림).
+
+| 항목 | 고친 것 | 테스트 |
+|---|---|---|
+| 1 충돌·무응답 기록 없음 | `selftest/Exits`: 시스템의 최근 종료 5건(`getHistoricalProcessExitReasons`: 사유, 시각, 설명, ANR이면 trace의 main 스레드 스택 앞 40줄) + 앱이 잡히지 않은 예외 스택을 파일에 남김(최근 3개, 기존 핸들러로 넘김). 자가 진단 "crashes and freezes" 항목(지난 24시간에 충돌·ANR 있으면 WARN), 피드백 보고에도 요약 + 충돌·ANR 상세. 주소의 쿼리는 지움, 나머지는 기존 `scrub` | `ExitsTest` (Robolectric 종료 목록 + ANR trace, 예외 3개 보관, 쿼리 지움) |
+| 2 당겨서 새로고침 두 번, 회색 카드 | 끌기가 목록을 움직였으면(맨 위에서 시작 안 함) 당김으로 안 셈. 직전 새로고침 1초 안, 또는 그 목록들이 아직 불러오는 중(최대 20초)이면 당겨도 되돌아가기만. 첫 그리기는 버려진 답도 씀(`fromSaved` → `lastKept`) → 새 답이 올 때까지 직전 행 유지 | `PullTest` 4개, `BrowseDataTest.aPullKeepsTheRowsItHadAndASecondPullWaitsForTheFirst` |
+| 3 작은 것 | 홈 대기 안내의 웹 플레이어 로그인 쿠키 읽기를 IO로. `saved()`가 버려진 답 파일을 매번 다시 읽지 않게 경로별 시각 기억 | (기존 테스트) |
+
+단위 테스트 전부, 화면 동작 검사 757개 통과.
