@@ -226,6 +226,7 @@ object AppleMusic : ApplePage {
     /** Starts the page (once per process), or moves the running one into this activity's views. */
     @SuppressLint("AddJavascriptInterface")
     fun start(a: Activity, p: SharedPreferences) {
+        AppleKeep.use(a.cacheDir)
         if ("robolectric" == android.os.Build.FINGERPRINT) return
         prefs = p
         p.edit().putBoolean(PREF_USED, true).apply()
@@ -425,6 +426,7 @@ object AppleMusic : ApplePage {
     /** Signs Apple Music out (the page's own sign-out); [done] after. */
     fun signOut(done: () -> Unit = {}) {
         rememberSigned(false)
+        AppleKeep.clear()
         command("unauth", null) { _, _ ->
             set { it.copy(auth = false) }
             persist()
