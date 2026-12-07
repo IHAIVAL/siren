@@ -4594,3 +4594,20 @@ b55는 QA 스모크 중이라 사용자에게 보내지 않았고, Connect 고�
 바뀐 규칙에 맞춰 고친 테스트: `CanvasFitTest`(F2/F3 → 폭 맞춤), `ArtTest`·`PlayerStateTest`(미리 만들기 3곡), 동작 검사 G9(요청 시점)·CV2/CV3(탭 = 작은 플래토), `ArtistArtTest` 로고 크기(실제 3059×589), `LyricsLinkTest` HAS_TRANS, `LyricsShotTest` 검은 클립 검사 영역(노래 중인 첫 줄), `ArtistPageWideTest`(화면 800x2000dp, 옆 카드의 넷째 곡은 잘리지 않은 위치로 봄). 지운 테스트(지운 기능): `AmbientTest.previewInkOverAClipIsDecidedOnTheLoopsMean`, `CanvasStoreTest`의 밝기 기록 부분.
 
 [실기기] 영상 탭 작은 플래토, 최근 앱 다녀오기, 흰 커버 위 미리보기 그림자, 영상↔앰비언트 경계, 자가 진단의 skip trace / apple playback / lyric video reading / home recent 줄.
+
+### 0.0.17 묶음 C: Apple Music 단어 싱크 가사 T1–T9 (12-07, Opus 스레드 "Add Apple Music word-synced lyrics", 브랜치 `claude/project-thread-ht0w79`, spg75h @ 5c0c77dc 위)
+
+계획: `/mnt/project-files/next-009-feedback/0.0.17-apple-ttml-lyrics-and-clock.md` A절(T1–T9). 가사 시계 C1–C5는 플레이어 스레드가 함. APK 없음.
+
+- **규칙 예외(보고)**: `lrc.red`, `lyrics-api.binimum.org`는 Apple의 가사(TTML)를 자기 서버에서 내주는 비공식 커뮤니티 서비스입니다. CLAUDE.md "남의 토큰 사용(… Cider 서버 등) 금지"와 성격이 가깝지만, Siren은 토큰을 쥐지도 쓰지도 않고, 사용자가 비공식임을 듣고 넣기로 정했습니다(12-07 21:01 KST "난 이미 넣은줄"). Apple Music 웹 플레이어 때처럼 사용자 예외로 적습니다. 언제든 없어질 수 있어 선택 출처이고, 실패는 조용히 넘어갑니다.
+- T3 `lyrics/Ttml.kt` `Ttml.parse`: `p` = 줄, `span` = 단어·음절(파일에 공백이 있을 때만 띄움, 줄바꿈 들여쓰기는 라틴 글자 사이에서만 공백), 시간 `11.783`·`1:01.557`·`h:mm:ss`·`12.5s`·`500ms`, `body dur` → `srcDurationMs`, `timing="Line"`이면 단어 없음, `ttm:role="x-bg"` 조각은 줄 글자에서 뺌, `ttm:agent`는 수만 셈. 512K자 넘거나 DOCTYPE·ENTITY가 있으면 읽지 않음(엔티티 처리 없음).
+- T7 발음: `ja`로 시작하는 transliteration의 줄을 `key`로 붙여 `Romaji.romajiToHangul` → `Line.pron`(가나·한자가 있는 줄만). 남은 가나 줄은 `Romaji.fill`이 지금처럼 채움.
+- T8 번역: `ko`로 시작하는 translation만 `Line.trans`(한국어 앱 + 번역 켬일 때). en-US 등은 보이지 않음.
+- T2/T5 `AppleTtml`(같은 파일): ISRC가 있으면 `https://lrc.red/s/{ISRC}.ttml` 한 번, 없거나 못 받으면 BiniLyrics `?track=&artist=` 검색에서 제목 일치·길이 ±3초(초·ms 둘 다 받음)인 것의 `lyricsUrl`. 허용 호스트는 둘뿐, https·기본 포트·사용자 정보 없음일 때만 요청(검색 답의 다른 호스트 URL은 버림). 제한 시간 6초, 없음은 곡별 7일 기억(`cache/lyrics_ttml_miss.json`, "가사 다시 찾기"가 지움). 가사 연결 시트의 후보와 Loose도 같은 검색.
+- T1 ISRC: `LyricsQuery.isrc` 추가. 앱에서는 `AppleTtml`이 곡 키로 묻습니다: Spotify 곡은 보관된 `/tracks/{id}` 답(곡 정보 패널 것, TrackBpm과 같은 길)에서, Apple Music 곡은 페이지가 상태 보고에 실어 보낸 값(`AppleMusic.isrcOf`, 재생 곡과 대기열, 600개까지). Spotify에 ISRC만을 위해 새로 묻지 않습니다. 내 기기 음악은 검색만.
+- T4 순서: 싱크 출처 맨 앞(`LyricsPrefs.SYNC`, `SyncPick.default`), 기본 켬(한국어 앱 아니어도). 0.0.17 전에 저장된 순서에는 맨 앞에 끼움. 순위 규칙(`SyncOrder`)은 그대로라 길이가 크게 다르면 뒤로 감.
+- T6/T9 표시: 출처 이름 "Apple Music (lrc.red)"(가사 출처 줄, 설정 목록, 연결 시트). 자가 진단 "now playing" 자세히에 `apple ttml: isrc yes/no, by isrc/search, host, answer 200/none, 줄 수, word sync, ms, tr=… tl=…`, 새 항목 "apple ttml hosts"(踊り子 ISRC로 두 호스트 점검, 비공식이라 실패도 WARN).
+- 테스트(단위 619 + 동작 5클래스 통과): `AppleTtmlTest` 17개(시간 모양, 일본어 단어 싱크와 녹음 길이, 줄 열쇠 발음, en-US 번역 안 보임·ko 보임, 배경 보컬·들여쓰기, Line 타이밍, 엔티티·크기 거절, 허용 호스트, ISRC 모양, ISRC 경로 요청 1번, 검색 경로의 다른 호스트·길이 거절, ISRC 실패 → 검색 → 7일 기억, 초/ms, 연결 후보, 같은 길이면 TTML이 LRCLIB 앞·길이가 크게 다르면 뒤, 기본 순서 맨 앞). 저장해 둔 자료(`src/test/resources/apple-ttml`)는 12-07 사용자 PC에서 본 답의 모양을 따르고 가사 글자는 지어낸 것.
+- 바뀐 규칙에 맞춰 고친 테스트: `SettingsTest.lyricsProvidersKeepEachGroupsOrderAndSwitches`의 싱크 기본 순서 기대값에 `apple_ttml` 맨 앞 추가(설계 결정 T4). 새 `aSyncedOrderSavedBeforeAppleTtmlGetsItOnTop`.
+- 확인 못 한 것: 클라우드에서 두 호스트가 막혀 실제 답으로는 못 돌려 봄. 배경 보컬·두 사람·한국어 번역이 실제 파일에서 어떤 모양인지, 검색 답의 `duration` 단위.
+- [실기기] 일본어 곡(踊り子 등)에서 단어 싱크와 Sing 한글 발음, 출처 줄 "Apple Music (lrc.red)", 자가 진단 `apple ttml:` 줄과 "apple ttml hosts" 항목.
