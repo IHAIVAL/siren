@@ -75,7 +75,7 @@ class PregenTest {
         val cache = tmp(); val liked = tmp()
         val url = "https://i.scdn.co/image/abc"
         var builds = 0
-        val store = TrackArtStore(cache, direct, direct, build = { builds++; com.oneuibook.siren.next.look.MirrorCanvas.build(it) }) { cover() }
+        val store = TrackArtStore(cache, direct, direct, build = { c, cell -> if (cell == com.oneuibook.siren.next.look.MirrorCanvas.CELL) builds++; com.oneuibook.siren.next.look.MirrorCanvas.build(c, cell) }) { cover() }
         store.likedDir = liked
         assertTrue(store.ahead(url))
         assertEquals(1, builds)
@@ -83,7 +83,7 @@ class PregenTest {
         // (there already: not made again)
         assertTrue(store.ahead(url)); assertEquals(1, builds)
         // the player reads it from the liked folder: the song shows whole at once, nothing made
-        val player = TrackArtStore(cache, direct, direct, build = { builds++; com.oneuibook.siren.next.look.MirrorCanvas.build(it) }) { cover() }
+        val player = TrackArtStore(cache, direct, direct, build = { c, cell -> if (cell == com.oneuibook.siren.next.look.MirrorCanvas.CELL) builds++; com.oneuibook.siren.next.look.MirrorCanvas.build(c, cell) }) { cover() }
         player.likedDir = liked
         val t = Track(TrackId("spotify:abc"), "T", "A", artUrl = url)
         player.follow(PlayerState(track = t))

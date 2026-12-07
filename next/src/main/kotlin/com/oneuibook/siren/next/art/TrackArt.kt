@@ -23,59 +23,7 @@ import java.util.concurrent.ExecutorService
  */
 class Art(
     val cover: Bitmap, val palette: Palette, val sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet? = null, val whole: Boolean = true,
-    /** The cover's foot, where the lyrics preview sits, is light: the preview is drawn dark on it ([PreviewInk]). */
-    val footLight: Boolean = PreviewInk.light(cover),
 )
-
-/**
- * The lyrics preview's ink (0.0.9 feedback 1, "흰 커버에서 미리보기 가사 안 보임"; the user's pick 12-07 09:14 KST: dark
- * text on a light cover, no dark band): white lines with a shadow, or, where white would stand under 4.5:1 on the cover's
- * foot (its lowest 30 %, which the preview sits over, or over its mirror), dark lines without a shadow. Worked out once
- * per cover, with it, so it changes with the cover.
- */
-object PreviewInk {
-    /** The foot's share of the cover's height. */
-    const val FOOT = 0.3f
-    /** White's contrast on the foot under this: dark lines. */
-    const val MIN_CONTRAST = 4.5
-
-    /** WCAG relative luminance of an sRGB colour. */
-    fun luminance(c: Int): Double {
-        fun ch(v: Int): Double { val x = v / 255.0; return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4) }
-        return 0.2126 * ch(Pixels.r(c)) + 0.7152 * ch(Pixels.g(c)) + 0.0722 * ch(Pixels.b(c))
-    }
-
-    /** White's contrast on a colour of luminance [l]. */
-    fun whiteOn(l: Double) = 1.05 / (l + 0.05)
-
-    /** The foot's luminance: its 8×3 cells (scaled with filtering), averaged. */
-    fun footLuminance(cover: Bitmap): Double = runCatching {
-        val top = (cover.height * (1f - FOOT)).toInt().coerceIn(0, cover.height - 1)
-        val band = Bitmap.createBitmap(cover, 0, top, cover.width, cover.height - top)
-        val s = Bitmap.createScaledBitmap(band, 8, 3, true)
-        var sum = 0.0
-        for (y in 0 until 3) for (x in 0 until 8) sum += luminance(s.getPixel(x, y))
-        sum / 24.0
-    }.getOrDefault(0.0)
-
-    fun light(cover: Bitmap): Boolean = whiteOn(footLuminance(cover)) < MIN_CONTRAST
-
-    /**
-     * Over a Canvas clip (docs/CANVAS_PLAN.md 4.4): the mean luminance of the part [u0],[v0]–[u1],[v1] (shares of the clip,
-     * held to it) of one tiny frame [px] ([w] × [h]); null where the preview is not over the clip at all.
-     */
-    fun region(px: IntArray, w: Int, h: Int, u0: Float, v0: Float, u1: Float, v1: Float): Double? {
-        val x0 = (u0.coerceIn(0f, 1f) * w).toInt(); val x1 = (u1.coerceIn(0f, 1f) * w).toInt().coerceAtMost(w)
-        val y0 = (v0.coerceIn(0f, 1f) * h).toInt(); val y1 = (v1.coerceIn(0f, 1f) * h).toInt().coerceAtMost(h)
-        if (x1 <= x0 || y1 <= y0) return null
-        var sum = 0.0; var n = 0
-        for (y in y0 until y1) for (x in x0 until x1) { sum += luminance(px[y * w + x]); n++ }
-        return sum / n
-    }
-
-    /** One whole loop's frames read ([lums]): dark lines where white on their mean would stand under 4.5:1. */
-    fun lightOver(lums: List<Double>): Boolean = lums.isNotEmpty() && whiteOn(lums.average()) < MIN_CONTRAST
-}
 
 /**
  * Makes [Art] for the playing track and the next two ahead (§3.2), so a song change swaps cover, mirror, background and
@@ -84,8 +32,13 @@ object PreviewInk {
  *
  * Every mirror sheet made is kept on disk too (old NowPlaying.MirrorDisk; b42, user "미러 기능 한번 만든건 전부 캐시하는거
  * 아니었어?": Next made each one again from the cover, the player black for seconds after a cold start on a slow
- * device): [MAX_SHEETS] of them, the ones longest unused deleted first. A song whose sheet is not on disk shows its
- * cover's picture as soon as that is read (an [Art] that is not [Art.whole]), the mirror when it is made.
+ * device): [MAX_SHEETS] of them, the ones longest unused deleted first.
+ *
+ * A cover is never published without a mirror (0.0.15 b65 G11, user "미러가 커버랑 같이 안 움직임", a repeat report): a
+ * song whose sheet is not on disk gets a quick low-res sheet made with the cover ([MirrorCanvas.QUICK_CELL], a few ms)
+ * and published with it, and the full sheet takes its place when it is made ([Art.whole] from then). The full sheets are
+ * made one at a time in a queue of this store's own, so the song a ⏭ brings in ([want]) goes to its head and a song that
+ * has fallen out of what is needed is dropped.
  */
 class TrackArtStore(
     private val cacheDir: File, private val io: ExecutorService,
@@ -95,7 +48,7 @@ class TrackArtStore(
      * a black cover for seconds, the next song's cover queued behind the first songs' mirrors).
      */
     private val quick: ExecutorService = io,
-    private val build: (Bitmap) -> com.oneuibook.siren.next.look.MirrorCanvas.Sheet = com.oneuibook.siren.next.look.MirrorCanvas::build,
+    private val build: (Bitmap, Int) -> com.oneuibook.siren.next.look.MirrorCanvas.Sheet = com.oneuibook.siren.next.look.MirrorCanvas::build,
     private val fetch: (String) -> ByteArray? = ::download,
 ) {
     private val made = MutableStateFlow<Map<TrackId, Art>>(emptyMap())
@@ -114,11 +67,16 @@ class TrackArtStore(
 
     /** Builds what [s] needs: the current track and the next two (never waits for one in progress). */
     fun follow(s: PlayerState) {
+        val ids = s.prebuild.map { it.id }
+        synchronized(this) { needed.clear(); needed += ids }
         for (t in s.prebuild) request(t)
     }
 
-    /** One more song's art (the one a swipe on the cover brings in). */
-    fun want(t: Track) = request(t)
+    /** One more song's art, before everything else (the one ⏭ or a swipe on the cover brings in, b65 G11). */
+    fun want(t: Track) {
+        synchronized(this) { needed += t.id }
+        request(t, urgent = true)
+    }
 
     /** A song's picture changed (the user's own cover for an on-device album): it is made again from [t]'s address now. */
     fun remake(t: Track) {
@@ -127,21 +85,49 @@ class TrackArtStore(
     }
 
     @Synchronized
-    private fun request(t: Track) {
+    private fun request(t: Track, urgent: Boolean = false) {
         val url = t.artUrl ?: return
-        if (memory.get(t.id)?.whole == true || !pending.add(t.id)) return
+        if (memory.get(t.id)?.whole == true) return
+        if (!pending.add(t.id)) { if (urgent) bump(t.id); return }
         quick.execute {
             val first = runCatching { first(url) }.getOrNull()
-            if (first != null) publish(t.id, first)
-            if (first == null || first.whole) { synchronized(this) { pending.remove(t.id) }; return@execute }
-            io.execute {
-                val sheet = runCatching { build(first.cover) }.getOrNull()
-                publish(t.id, Art(first.cover, first.palette, sheet, footLight = first.footLight))
-                synchronized(this) { pending.remove(t.id) }
-                // (written after the songs waiting for their art: the file is for the next time)
-                sheet?.let { sh -> io.execute { runCatching { saveSheet(url, sh) } } }
-            }
+            if (first == null) { synchronized(this) { pending.remove(t.id) }; return@execute }
+            if (first.whole) { publish(t.id, first); synchronized(this) { pending.remove(t.id) }; return@execute }
+            // (G11: the cover goes out with a mirror of its own from the first moment)
+            val fast = runCatching { build(first.cover, com.oneuibook.siren.next.look.MirrorCanvas.QUICK_CELL) }.getOrNull()
+            publish(t.id, Art(first.cover, first.palette, fast, whole = false))
+            queueSheet(Job(t.id, url, first.cover, first.palette), urgent)
         }
+    }
+
+    /** A song's full sheet still to be made. */
+    private class Job(val id: TrackId, val url: String, val cover: Bitmap, val palette: Palette)
+
+    /** The full sheets' queue (the head first) and the songs still worth one. */
+    private val jobs = ArrayDeque<Job>()
+    private val needed = LinkedHashSet<TrackId>()
+
+    private fun queueSheet(job: Job, urgent: Boolean) {
+        synchronized(this) { if (urgent) jobs.addFirst(job) else jobs.addLast(job) }
+        io.execute { makeSheet() }
+    }
+
+    /** [id]'s sheet to the head of the queue (⏭ while it waits behind the songs ahead). */
+    private fun bump(id: TrackId) {
+        val j = jobs.firstOrNull { it.id == id } ?: return
+        jobs.remove(j)
+        jobs.addFirst(j)
+    }
+
+    private fun makeSheet() {
+        val job = synchronized(this) { jobs.removeFirstOrNull() } ?: return
+        // (a song no longer the playing one or ahead of it: its sheet is not made, so ⏭ after ⏭ never waits behind it)
+        if (synchronized(this) { job.id !in needed }) { synchronized(this) { pending.remove(job.id) }; return }
+        val sheet = runCatching { build(job.cover, com.oneuibook.siren.next.look.MirrorCanvas.CELL) }.getOrNull()
+        if (sheet != null) publish(job.id, Art(job.cover, job.palette, sheet))
+        synchronized(this) { pending.remove(job.id) }
+        // (written after the songs waiting for their art: the file is for the next time)
+        sheet?.let { sh -> io.execute { runCatching { saveSheet(job.url, sh) } } }
     }
 
     @Synchronized
@@ -154,6 +140,9 @@ class TrackArtStore(
         val sheet = runCatching { loadSheet(url) }.getOrNull()
         return Art(cover, palette, sheet, whole = sheet != null)
     }
+
+    /** For the tests: how many full sheets are waiting, and in what order. */
+    internal fun waiting(): List<TrackId> = synchronized(this) { jobs.map { it.id } }
 
     private fun decode(url: String): Bitmap? {
         val bytes = cached(url) ?: return null
@@ -228,7 +217,7 @@ class TrackArtStore(
         if (c.isFile && c.length() > 0L && runCatching { f.parentFile?.mkdirs(); c.copyTo(f, overwrite = true) }.isSuccess) return true
         if (!url.startsWith("https://")) return false
         val cover = decode(url) ?: return false
-        val sheet = runCatching { build(cover) }.getOrNull() ?: return false
+        val sheet = runCatching { build(cover, com.oneuibook.siren.next.look.MirrorCanvas.CELL) }.getOrNull() ?: return false
         return writeSheet(f, sheet)
     }
 
@@ -275,7 +264,9 @@ object ShownTrack {
     fun pick(current: Track?, previous: Shown, ready: Map<TrackId, Art>, since: Long, now: Long): Shown {
         if (current == null) return Shown(null, null)
         val art = ready[current.id]
-        if (art != null && art.whole) return Shown(current, art)
+        // (b65 G11: the cover and a mirror of its own are one unit — the quick sheet is enough to show the song, and the
+        // full sheet takes its place in the same picture when it is made)
+        if (art != null && (art.whole || art.sheet != null)) return Shown(current, art)
         // (the same song: what it has, never back from its whole art to the cover alone)
         if (current.id == previous.track?.id) return if (art == null || previous.art?.whole == true) previous.copy(track = current) else Shown(current, art)
         // (b42: with nothing shown yet, after a start, the cover's picture as soon as it is read, the mirror when it is

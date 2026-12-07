@@ -173,9 +173,14 @@ data class Progress(
     /** The tablet's full window on its side: the second pane out past the right edge → a third of the window (old pane2K). */
     val pane2: Float = 0f,
     val controls: Float = 1f,
+    /**
+     * The one-column plateau over a Canvas clip made small by a tap on the clip (0.0.15 b65 G5/G1, user: one tap small,
+     * one tap back): 0 whole, 1 the raised block's form at the foot, without its lyric line.
+     */
+    val small: Float = 0f,
 ) {
     init {
-        for (v in floatArrayOf(open, expand, lyrics, sheet, pane2, controls)) require(v in 0f..1f) { "progress values are 0..1: $this" }
+        for (v in floatArrayOf(open, expand, lyrics, sheet, pane2, controls, small)) require(v in 0f..1f) { "progress values are 0..1: $this" }
     }
 }
 
@@ -200,7 +205,8 @@ data class PlayerState(
     val singOn: Boolean get() = track != null && singFor == track.id
 
     /** Tracks whose mirrors are built ahead: the current one and the next two. */
-    val prebuild: List<Track> get() = listOfNotNull(track) + upNext.take(2)
+    /** The songs whose cover and mirror are made ahead: this one and the next three (skip latency K2(c), quick ⏭⏭⏭). */
+    val prebuild: List<Track> get() = listOfNotNull(track) + upNext.take(3)
 
     /** Moves to [next]: palette, cover, mirror and title change together (one value), Sing switches off. */
     fun withTrack(next: Track, palette: Palette, upNext: List<Track> = this.upNext): PlayerState =

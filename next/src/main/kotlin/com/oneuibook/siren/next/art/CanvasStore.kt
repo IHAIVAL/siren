@@ -12,10 +12,10 @@ import java.net.URL
 import java.util.concurrent.Executor
 
 /**
- * A song's Canvas clip on disk, its sound track taken off, [w] × [h] its picture's size (S7); [lum]: the mean luminance
- * under the lyrics preview over one loop, once known (4.4, kept in the record so the ink is right from the first frame).
+ * A song's Canvas clip on disk, its sound track taken off, [w] × [h] its picture's size (S7). (Its preview luminance,
+ * V8, is gone: the preview is white with its shadow over everything, user 12-07, 0.0.15 b65 G3.)
  */
-class Clip(val file: File, val w: Int, val h: Int, val lum: Double? = null)
+class Clip(val file: File, val w: Int, val h: Int)
 
 /**
  * Spotify Canvas, the songs' looping clips (docs/CANVAS_PLAN.md 2.2, 10): asked and kept for the playing song and the next
@@ -29,7 +29,7 @@ class Clip(val file: File, val w: Int, val h: Int, val lum: Double? = null)
  *  - S6 [mode] "Wi-Fi only" asks nothing on a metered network (the clips kept still play);
  *  - O1 the liked songs' clips in [likedDir] (data, never trimmed by itself; read before the cache), made by [ahead]
  *    up to [LIKED_CAP] (O3), dropped when the like goes;
- *  - O4 one record ([recordFile]) of every song asked: clip or none, its size, its preview luminance, when; a song
+ *  - O4 one record ([recordFile]) of every song asked: clip or none, its size, when; a song
  *    change knows at once whether there is a clip and plays it from its file without asking.
  *
  * [ask] is Spotify's answer for a song uri (null: could not ask now), [fetch] writes a clip to a file.
@@ -62,7 +62,7 @@ class CanvasStore(
     enum class Fetched { OK, TOO_BIG, FAILED }
 
     /** O4: one song's line in the record. */
-    data class Rec(val has: Boolean, val w: Int = 0, val h: Int = 0, val lum: Double? = null, val at: Long = 0L)
+    data class Rec(val has: Boolean, val w: Int = 0, val h: Int = 0, val at: Long = 0L)
 
     private val record = CanvasRecord(recordFile ?: File(dir, "record.json"))
 
@@ -85,7 +85,8 @@ class CanvasStore(
     /** The current song and the next two, the Spotify ones (G3: asked in one go, so the page is woken once a change). */
     fun follow(s: PlayerState) {
         if (mode() == Mode.OFF) return
-        val want = s.prebuild.filter { it.id.source == Source.SPOTIFY && ID.matches(it.id.local) }.map { it.id }
+        // (this song and the next two: clips are downloads, the art's fourth song is not asked for)
+        val want = s.prebuild.take(3).filter { it.id.source == Source.SPOTIFY && ID.matches(it.id.local) }.map { it.id }
         // (O4: a clip the record knows is shown from its file at once, on this thread)
         for (id in want) if (id !in made.value) known(id.local)?.let { publish(id, it) }
         val todo = synchronized(this) { want.filter { it !in made.value && it !in pending && clock() >= (later[it] ?: 0L) }.onEach { pending += it } }
@@ -104,7 +105,7 @@ class CanvasStore(
         val r = record.get(key) ?: return null
         if (!r.has || r.w <= 0 || r.h <= 0) return null
         val f = fileOf(key) ?: return null
-        return Clip(f, r.w, r.h, r.lum)
+        return Clip(f, r.w, r.h)
     }
 
     private fun fileOf(key: String): File? =
@@ -147,7 +148,7 @@ class CanvasStore(
         f.delete()
         if (!out.renameTo(f)) { out.delete(); return null }
         f.setLastModified(clock())
-        record.put(key, Rec(true, size[0], size[1], null, clock()))
+        record.put(key, Rec(true, size[0], size[1], clock()))
         return Clip(f, size[0], size[1])
     }
 
@@ -177,14 +178,6 @@ class CanvasStore(
             total -= f.length()
             f.delete()
         }
-    }
-
-    /** V8: the preview's mean luminance over [id]'s clip, read over one loop: kept, so next time the ink is right at once. */
-    fun setLum(id: TrackId, lum: Double) {
-        val r = record.get(id.local) ?: return
-        if (!r.has || r.lum == lum) return
-        record.put(id.local, r.copy(lum = lum))
-        made.update { m -> m[id]?.let { c -> m + (id to Clip(c.file, c.w, c.h, lum)) } ?: m }
     }
 
     // ---- O1–O3: the liked songs' clips, kept as data (pregen/Pregen's Canvas step) ----
@@ -314,8 +307,8 @@ class CanvasRecord(private val file: File) {
             val o = org.json.JSONObject(file.readText())
             for (k in o.keys()) {
                 val e = o.getJSONObject(k)
-                out[k] = CanvasStore.Rec(e.optBoolean("c"), e.optInt("w"), e.optInt("h"),
-                    if (e.has("l")) e.getDouble("l") else null, e.optLong("t"))
+                // (an older record's "l", the preview luminance, is left unread: b65 G3)
+                out[k] = CanvasStore.Rec(e.optBoolean("c"), e.optInt("w"), e.optInt("h"), e.optLong("t"))
             }
         }
         return out
@@ -325,7 +318,7 @@ class CanvasRecord(private val file: File) {
         val o = org.json.JSONObject()
         for ((k, r) in all()) {
             val e = org.json.JSONObject().put("c", r.has).put("t", r.at)
-            if (r.has) { e.put("w", r.w).put("h", r.h); r.lum?.let { e.put("l", it) } }
+            if (r.has) e.put("w", r.w).put("h", r.h)
             o.put(k, e)
         }
         runCatching {

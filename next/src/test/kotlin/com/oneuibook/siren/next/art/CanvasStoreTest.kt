@@ -237,19 +237,22 @@ class CanvasStoreTest {
         assertEquals(2, r.asked.size)
     }
 
-    @Test fun recordKeepsSizeAndPreviewLuminanceAcrossRuns() {
+    /**
+     * O4: the record keeps every song asked, clip or none and its size, across runs. (Its preview luminance, V8, went with
+     * the per-clip ink: the preview is white with its shadow everywhere, user 12-07, b65 G3.)
+     */
+    @Test fun recordKeepsSizeAcrossRuns() {
         val r = Rig()
         r.answers = { u -> CanvasStore.Answer(if (u.endsWith(a)) clipUrl else null) }
         r.store.follow(state(a, b))
-        r.store.setLum(id(a), 0.62)
-        assertEquals(0.62, r.store.ready.value[id(a)]!!.lum!!, 1e-9)
         val rec = CanvasRecord(File(r.data, CanvasStore.RECORD))
-        assertEquals(CanvasStore.Rec(true, 720, 1280, 0.62, r.now), rec.get(a))
+        assertEquals(CanvasStore.Rec(true, 720, 1280, r.now), rec.get(a))
         assertEquals(false, rec.get(b)!!.has)
         val r2 = Rig(r.data).also { it.answers = { error("asked") } }
         File(r.dir, "$a.mp4").copyTo(File(r2.dir, "$a.mp4"))
         r2.store.follow(state(a, b))
-        assertEquals(0.62, r2.store.ready.value[id(a)]!!.lum!!, 1e-9)
+        val c = r2.store.ready.value[id(a)]!!
+        assertEquals(720, c.w); assertEquals(1280, c.h)
         assertTrue(r2.asked.isEmpty())
     }
 }

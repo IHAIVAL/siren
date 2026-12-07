@@ -31,7 +31,8 @@ class PlayerStateTest {
         assertEquals(t("2"), s.track)
         assertEquals(p, s.palette)
         assertEquals(0L, s.playback.positionMs)
-        assertEquals(listOf("2", "3", "4"), s.prebuild.map { it.id.local })
+        // (skip latency K2(c): this song and the next three)
+        assertEquals(listOf("2", "3", "4", "5"), s.prebuild.map { it.id.local })
     }
 
     @Test fun positionIsExtrapolatedEachFrame() {
