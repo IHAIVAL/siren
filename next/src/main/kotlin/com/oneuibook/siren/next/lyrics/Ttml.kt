@@ -264,7 +264,9 @@ class AppleTtml(
                 // (L2: the search answer's length only makes a candidate (しわあわせ: 278 s there, 273 s the track, 4:33.5 the
                 // file); the fetched file's own length decides; at most [FETCH_HITS] files are read)
                 val sa = answer(byTrack(q))
-                val ranked = sa?.body?.let { b -> runCatching { hits(JSONObject(b)) }.getOrNull() }?.let { ranked(it, q) }.orEmpty()
+                val all = sa?.body?.let { b -> runCatching { hits(JSONObject(b)) }.getOrNull() }.orEmpty()
+                val ranked = ranked(all, q)
+                val drops = ArrayList(dropped(all, q))
                 d = d.copy(how = how, host = ranked.firstOrNull()?.let { host(it.hit.url) } ?: HOST_SEARCH,
                     answer = d.answer.takeIf { it == "200" } ?: sa?.code?.toString() ?: "none")
                 var failed = sa == null || (sa.code != 200 && !sa.notThere)
@@ -273,10 +275,11 @@ class AppleTtml(
                     if (a == null || (a.code != 200 && !a.notThere)) failed = true
                     if (a?.code == 200) d = d.copy(answer = "200")
                     val p = Ttml.parse(a?.body, wantKorean) ?: continue
-                    if (!fileFits(p.lyrics.srcDurationMs, c, q)) continue
+                    if (!fileFits(p.lyrics.srcDurationMs, c, q)) { drops += "\"" + c.hit.title.take(24) + "\" file length " + p.lyrics.srcDurationMs / 1000 + "s"; continue }
                     got = if (p.lyrics.srcDurationMs > 0) p else p.copy(lyrics = p.lyrics.copy(srcDurationMs = c.hit.durationMs))
                     break
                 }
+                d = d.copy(dropped = drops)
                 if (got == null && !failed && key.isNotEmpty()) misses?.miss(key, what)
             }
         }
@@ -315,13 +318,14 @@ class AppleTtml(
     data class Diag(
         val skipped: Boolean = false, val isrc: Boolean = false, val how: String = "", val host: String = "", val answer: String = "",
         val lines: Int = 0, val word: Boolean = false, val ms: Long = 0, val tr: List<String> = emptyList(), val tl: List<String> = emptyList(),
-        val from: String = "", val fromWhy: String = "",
+        val from: String = "", val fromWhy: String = "", val dropped: List<String> = emptyList(),
     ) {
         /** The self-test's line (T6, T9). */
-        override fun toString(): String = if (skipped) "skipped (nothing there lately)" else
+        override fun toString(): String = if (skipped) "skipped (nothing there lately)" + (if (from.isEmpty()) "" else ", isrc from $from") else
             "isrc " + (if (isrc) "yes" else "no") + ", by " + how.ifEmpty { "-" } + ", host " + host.ifEmpty { "-" } + ", answer " + answer.ifEmpty { "none" } +
                 ", " + lines + " lines, word sync " + word + ", " + ms + " ms" +
-                (if (from.isEmpty()) "" else ", isrc from " + from + (if (fromWhy.isEmpty()) "" else " (" + fromWhy + ")")) + ", tr=" + tr.joinToString(",").ifEmpty { "-" } + " tl=" + tl.joinToString(",").ifEmpty { "-" }
+                (if (from.isEmpty()) "" else ", isrc from " + from + (if (fromWhy.isEmpty()) "" else " (" + fromWhy + ")")) +
+                (if (dropped.isEmpty()) "" else ", dropped " + dropped.joinToString("; ")) + ", tr=" + tr.joinToString(",").ifEmpty { "-" } + " tl=" + tl.joinToString(",").ifEmpty { "-" }
     }
 
     companion object {
@@ -387,18 +391,31 @@ class AppleTtml(
             val titles = listOfNotNull(q.clean, q.alt)
             val nonLatin = (LyricsText.scripts(q.clean) and 1.inv()) != 0
             return hits.withIndex().mapNotNull { (i, h) ->
-                val both = q.durationMs > 0 && h.durationMs > 0
-                val diff = if (both) kotlin.math.abs(h.durationMs - q.durationMs) else 0
-                if (LyricsText.versionMismatch(q.title, h.title) || diff > SEARCH_LENGTH_MS) return@mapNotNull null
-                val titleOk = titles.any { LyricsText.sameTitle(it, h.title) }
-                val c = when {
-                    titleOk -> if (LyricsText.unrelated(q.primary, q.clean, h.title, h.artist, both && diff <= LENGTH_MS)) null else Cand(h, false)
-                    nonLatin && LyricsText.scripts(h.title) == 1 && artistMatches(q, h) -> Cand(h, true)
-                    else -> null
-                } ?: return@mapNotNull null
+                val c = judge(h, q, titles, nonLatin).first ?: return@mapNotNull null
                 IndexedValue(i, c)
             }.sortedBy { (i, c) -> (if (c.romanized) 10_000L else 0L) + (if (q.durationMs > 0 && c.hit.durationMs > 0) kotlin.math.abs(c.hit.durationMs - q.durationMs) else 0) +
                 (if (c.hit.word) 0 else 500) + i * 50L }.map { it.value }
+        }
+
+        /** A hit as a candidate, or why it is not one (L6: "length", "title", "artist", "version"). */
+        private fun judge(h: Hit, q: LyricsQuery, titles: List<String>, nonLatin: Boolean): Pair<Cand?, String> {
+            val both = q.durationMs > 0 && h.durationMs > 0
+            val diff = if (both) kotlin.math.abs(h.durationMs - q.durationMs) else 0
+            if (LyricsText.versionMismatch(q.title, h.title)) return null to "version"
+            if (diff > SEARCH_LENGTH_MS) return null to "length " + h.durationMs / 1000 + "s"
+            val titleOk = titles.any { LyricsText.sameTitle(it, h.title) }
+            return when {
+                titleOk -> if (LyricsText.unrelated(q.primary, q.clean, h.title, h.artist, both && diff <= LENGTH_MS)) null to "artist" else Cand(h, false) to ""
+                nonLatin && LyricsText.scripts(h.title) == 1 -> if (artistMatches(q, h)) Cand(h, true) to "" else null to "artist"
+                else -> null to "title"
+            }
+        }
+
+        /** Why each hit not taken was left out, as the self-test shows it ("Micah Blue: artist"), at most 4. */
+        fun dropped(hits: List<Hit>, q: LyricsQuery): List<String> {
+            val titles = listOfNotNull(q.clean, q.alt)
+            val nonLatin = (LyricsText.scripts(q.clean) and 1.inv()) != 0
+            return hits.mapNotNull { h -> judge(h, q, titles, nonLatin).second.takeIf { it.isNotEmpty() }?.let { "\"" + h.title.take(24) + "\" " + it } }.take(4)
         }
 
         private fun artistMatches(q: LyricsQuery, h: Hit) = h.artist.split(Regex("[,&/、]| feat\\.? | ft\\.? ")).any { LyricsText.sameArtist(q.primary, it.trim()) }

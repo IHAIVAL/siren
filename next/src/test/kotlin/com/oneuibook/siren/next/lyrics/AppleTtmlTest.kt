@@ -334,4 +334,20 @@ class AppleTtmlTest {
         assertNotNull("the old miss no longer stops the lookup", r)
         assertFalse(Misses(f, AppleTtml.MISS_TTL_MS).isMiss("spotify:old", AppleTtml.ID))
     }
+
+    @Test fun l6TheSelfTestLineSaysWhereTheIsrcCameFromAndWhyHitsWereDropped() {
+        val url = "https://lrc.red/s/JPR652100006.ttml"
+        val net = Net(mapOf(
+            "https://lyrics-api.binimum.org/?track=" + enc("しわあわせ") + "&artist=Vaundy" to search(
+                hit("https://lrc.red/s/COVER.ttml", "しわあわせ (cover)", "Micah Blue", 0, "line"),
+                hit("https://lrc.red/s/FAR.ttml", "しわあわせ", "Vaundy", 300.0),
+                hit(url, "Shiwaawase", "VAUNDY", 278.0)),
+            url to res("ja-word.ttml")))
+        assertNull(AppleTtml(net, isrcs = IsrcFind(net, null)).lookup(LyricsQuery("Vaundy", "しわあわせ", "", 273_000, key = "spotify:l6"), true))
+        val d = AppleTtml.diag("spotify:l6")!!
+        assertTrue(d, d.contains("isrc from none (deezer: no answer)"))
+        assertTrue(d, d.contains("\"しわあわせ (cover)\" version"))
+        assertTrue(d, d.contains("\"しわあわせ\" length 300s"))
+        assertTrue(d, d.contains("\"Shiwaawase\" file length 225s"))
+    }
 }
