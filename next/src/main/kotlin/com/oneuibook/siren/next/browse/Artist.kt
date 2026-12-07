@@ -29,6 +29,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -286,8 +287,8 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
  * (G12 12-2) The row under the head on a wide page: at the left the newest release as one large cover with its date,
  * title and song count; at the right the popular songs in cards of three rows, so ten songs are all there and no
  * "Show all" line is needed. (user 12-07 22:22 KST, Apple Music's recording, "동작 개선") the newest release and the
- * cards are one row swiped sideways together, each stopping at the page margin; at rest it is laid as before (the
- * cards from 45% of the width on, the next one [POPULAR_PEEK] dp at the edge). Siren's own rows and buttons: Apple's ＋
+ * cards are one row swiped sideways together, each stopping at the page margin; at rest the cover is as tall as the
+ * first card and the cards follow it a gap away (item 28), the next one [POPULAR_PEEK] dp at the edge. Siren's own rows and buttons: Apple's ＋
  * on the release and its music-video shelf are not here (no such action on this page, and no video list in Siren's data).
  */
 @Composable
@@ -297,17 +298,21 @@ private fun ArtistWideTop(latest: BrowseItem?, top: List<BrowseItem>, liked: (Br
     val look = LocalLook.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val leftW = maxWidth * 0.45f
-        // the cards as wide as they were in the right 55% (its margin, the gap and the next card's edge taken off)
-        val cardW = (maxWidth * 0.55f - PAGE_MARGIN.dp - POPULAR_GAP.dp - POPULAR_PEEK.dp).coerceAtLeast(200.dp)
+        // (2.0.0 b68 item 28, user "최신발매랑 인기곡 위아래 폭은 맞춰야지. 간격도 좀 더 붙여") the newest release's cover as
+        // tall as the songs' card beside it, top and bottom edges level, and the card [POPULAR_GAP] after it, as the
+        // cards are after each other; the cards take the width left (the next one's [POPULAR_PEEK] dp at the edge)
+        val dens = LocalDensity.current
+        var cardH by remember { mutableStateOf(0.dp) }
+        val side = (if (cardH > 0.dp) cardH else 240.dp).coerceAtMost(leftW - POPULAR_GAP.dp).coerceAtLeast(120.dp)
+        val cardW = (maxWidth - PAGE_MARGIN.dp - side - POPULAR_GAP.dp * 2 - POPULAR_PEEK.dp).coerceAtLeast(200.dp)
         val state = rememberLazyListState()
         LazyRow(state = state, contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(POPULAR_GAP.dp), flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
             verticalAlignment = Alignment.Top, modifier = Modifier.testTag(TAG_ARTIST_TOP_PAGES)) {
-            // (the first card starts where the right half did: 45% of the width and the page margin in)
             item(key = "latest") {
-                Column(Modifier.width(leftW - POPULAR_GAP.dp)) {
+                Column(Modifier.width(side)) {
                     RowTitle(ctx.getString(R.string.artist_latest), Modifier.testTag(TAG_ARTIST_LATEST_HEAD))
-                    if (latest != null) LatestRelease(latest, end = (PAGE_MARGIN - POPULAR_GAP).dp) { open(latest) }
+                    if (latest != null) LatestRelease(latest, side) { open(latest) }
                 }
             }
             itemsIndexed(top.take(10).chunked(3), key = { ci, _ -> "songs$ci" }) { ci, group ->
@@ -316,7 +321,9 @@ private fun ArtistWideTop(latest: BrowseItem?, top: List<BrowseItem>, liked: (Br
                     if (ci == 0) RowTitle(ctx.getString(R.string.popular_songs), Modifier.testTag(TAG_ARTIST_TOP_HEAD))
                     else Box(Modifier.alpha(0f)) { RowTitle(ctx.getString(R.string.popular_songs)) }
                     val shape = RoundedCornerShape(22.dp)
-                    Column(Modifier.fillMaxWidth().background(look.card, shape)
+                    Column(Modifier.fillMaxWidth()
+                        .then(if (ci == 0) Modifier.testTag(TAG_ARTIST_TOP_CARD).onSizeChanged { cardH = with(dens) { it.height.toDp() } } else Modifier)
+                        .background(look.card, shape)
                         .border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape).padding(vertical = 4.dp)) {
                         group.forEachIndexed { r, t ->
                             if (r > 0) RowSeparator()
@@ -343,19 +350,16 @@ private const val POPULAR_GAP = 12
 
 /** The newest release (12-2): a large cover, the date, the title and the song count; tapped, the album opens. */
 @Composable
-private fun LatestRelease(it: BrowseItem, end: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+private fun LatestRelease(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val look = LocalLook.current
     val ctx = LocalContext.current
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(end = end)) {
-        val size = min(maxWidth, 240.dp)
-        Column(Modifier.width(size).pressable(Press.ROW, onClick).testTag(TAG_ARTIST_LATEST)) {
-            Art(it.bigImage ?: it.image, Modifier.size(size), RoundedCornerShape(20.dp), rim = true)
-            if (it.releaseDate.isNotEmpty()) BasicText(releaseDateText(it.releaseDate), Modifier.padding(top = 10.dp),
-                style = Type.cardSub.copy(color = look.text2), maxLines = 1)
-            BasicText(it.title, Modifier.padding(top = 2.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (it.count > 0) BasicText(ctx.getString(R.string.n_tracks, it.count), Modifier.padding(top = 2.dp),
-                style = Type.cardSub.copy(color = look.text2), maxLines = 1)
-        }
+    Column(Modifier.width(size).pressable(Press.ROW, onClick).testTag(TAG_ARTIST_LATEST)) {
+        Art(it.bigImage ?: it.image, Modifier.size(size).testTag(TAG_ARTIST_LATEST_ART), RoundedCornerShape(20.dp), rim = true)
+        if (it.releaseDate.isNotEmpty()) BasicText(releaseDateText(it.releaseDate), Modifier.padding(top = 10.dp),
+            style = Type.cardSub.copy(color = look.text2), maxLines = 1)
+        BasicText(it.title, Modifier.padding(top = 2.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (it.count > 0) BasicText(ctx.getString(R.string.n_tracks, it.count), Modifier.padding(top = 2.dp),
+            style = Type.cardSub.copy(color = look.text2), maxLines = 1)
     }
 }
 
@@ -410,6 +414,8 @@ internal fun MoreTitle(text: String, onMore: (() -> Unit)?, modifier: Modifier =
 
 internal const val TAG_ARTIST_MORE = "artist_more"
 internal const val TAG_ARTIST_LATEST = "artist_latest"
+internal const val TAG_ARTIST_LATEST_ART = "artist_latest_art"
+internal const val TAG_ARTIST_TOP_CARD = "artist_top_card"
 internal const val TAG_ARTIST_LATEST_HEAD = "artist_latest_head"
 internal const val TAG_ARTIST_TOP_HEAD = "artist_top_head"
 internal const val TAG_ARTIST_TOP_PAGES = "artist_top_pages"
