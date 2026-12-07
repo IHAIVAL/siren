@@ -317,7 +317,11 @@ class SirenApp : Application() {
             fill.run(q, pick.find(q, wantKo, sync, key), wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) })
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
                 ?.let { r -> machineTranslate(r) ?: r }
-        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) })
+        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) },
+            // (2.0.0 b68 L4: lyrics found before the song's ISRC was known are looked up once more when it is)
+            isrcKnown = { k -> com.oneuibook.siren.next.lyrics.AppleTtml.ID !in browse.lyrics.asked(sync = true) || isrcOf(k) != null || !isrcFind.saved(k).isNullOrEmpty() },
+            lateIsrc = { t -> com.oneuibook.siren.next.lyrics.AppleTtml.ID in browse.lyrics.asked(sync = true) &&
+                (isrcOf(t.id.value) != null || isrcFind.find(com.oneuibook.siren.next.lyrics.LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value)).isrc != null) })
         // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan
         // lyric video's burned-in lines are read in the background (Wi-Fi, charging, Settings > Lyrics) and put on them
         val videoOcr = com.oneuibook.siren.next.lyrics.VideoOcr

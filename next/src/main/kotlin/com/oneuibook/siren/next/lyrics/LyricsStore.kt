@@ -36,6 +36,14 @@ class LyricsStore(
      * fills the automatic translation in on synced lyrics picked alone (0.0.9 feedback 7).
      */
     private val pinnedTrack: (Track) -> LyricsFor? = { pinned(it.id) },
+    /**
+     * Whether the song's ISRC is known now, without asking anyone (2.0.0 b68 L4): lyrics found while it was not are
+     * kept with a mark, so the song is looked up once more when it is (true: nothing to wait for, Apple's lyrics off).
+     */
+    private val isrcKnown: (String) -> Boolean = { true },
+    /** A marked song's ISRC, learned since (worker thread; may ask the network): true when there is one now (L4). */
+    private val lateIsrc: (Track) -> Boolean = { false },
+    // (last: the tests give it as a trailing lambda)
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     /** A song's lyrics were found or read from what was kept (the lookup's thread): more may be looked for ([VideoOcr]). */
@@ -111,7 +119,7 @@ class LyricsStore(
      * failed (asked again on the next run). [onFound] is called as for a song that plays (its lyric video is asked for).
      */
     fun ahead(t: Track): LyricsFor? {
-        val got = pinnedTrack(t) ?: read(t.id) ?: runCatching {
+        val got = pinnedTrack(t) ?: read(t.id)?.v ?: runCatching {
             find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value)
         }.getOrElse { return null }.let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }.also { write(t.id, it) }
         if (got is LyricsFor.Found) runCatching { onFound(t, got.lyrics) }
@@ -119,13 +127,18 @@ class LyricsStore(
     }
 
     /** The lyrics kept for [id] on disk (or linked by hand), never looked up; null: none kept. */
-    fun kept(id: TrackId): Lyrics? = ((pinned(id) ?: read(id)) as? LyricsFor.Found)?.lyrics
+    fun kept(id: TrackId): Lyrics? = ((pinned(id) ?: read(id)?.v) as? LyricsFor.Found)?.lyrics
 
     private fun ask(t: Track) {
         synchronized(asked) { if (!asked.add(t.id)) return }
         if (known.value[t.id] == null) put(t.id, LyricsFor.Looking)
         io.execute {
-            val cached = pinnedTrack(t) ?: read(t.id)
+            val pin = pinnedTrack(t)
+            val kept = if (pin == null) read(t.id) else null
+            val cached = pin ?: kept?.v
+            // (L4: found while the ISRC was unknown and it is known now: looked up once more for the song's next start,
+            // never swapped while it plays; linked by hand: never)
+            if (kept != null && kept.noIsrc && kept.v is LyricsFor.Found) io.execute { relook(t) }
             val got = cached ?: runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value) }.getOrNull()
                 .let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }
                 .also { write(t.id, it) }
@@ -137,22 +150,32 @@ class LyricsStore(
 
     private fun put(id: TrackId, v: LyricsFor) = known.update { it + (id to v) }
 
+    /** L4: a marked song whose ISRC is known now is looked up again and kept on disk; what shows stays until it starts again. */
+    private fun relook(t: Track) {
+        if (!runCatching { lateIsrc(t) }.getOrDefault(false)) return
+        val r = runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value) }.getOrNull()
+        if (r != null && r.lines.isNotEmpty() && pinnedTrack(t) == null) write(t.id, LyricsFor.Found(r))
+    }
+
     private fun file(id: TrackId): File {
         val h = MessageDigest.getInstance("SHA-1").digest(id.value.toByteArray()).joinToString("") { "%02x".format(it) }
         return File(dir, "$h.json")
     }
 
-    private fun read(id: TrackId): LyricsFor? = runCatching {
+    /** What is kept on disk: [noIsrc] lyrics found while the song's ISRC was unknown (L4). */
+    private class Kept(val v: LyricsFor, val noIsrc: Boolean)
+
+    private fun read(id: TrackId): Kept? = runCatching {
         val f = file(id)
         if (!f.isFile) return null
         val o = JSONObject(f.readText())
         val age = now() - o.optLong("at")
         val l = o.optJSONObject("lyrics")
-        if (l == null) { if (age > NONE_KEEP_MS) null else LyricsFor.None }
+        if (l == null) { if (age > NONE_KEEP_MS) null else Kept(LyricsFor.None, false) }
         else if (age > FOUND_KEEP_MS) null
         // (lyrics laid on a page's lines under an older rule are laid again once: 0.0.15 frame report 4, lines left out)
         else if (l.has("page") && o.optInt("r") < RULES) null
-        else LyricsFor.Found(LyricsJson.from(l))
+        else Kept(LyricsFor.Found(LyricsJson.from(l)), o.optBoolean("ni", false))
     }.getOrNull()
 
     private fun write(id: TrackId, v: LyricsFor) {
@@ -160,7 +183,10 @@ class LyricsStore(
         runCatching {
             dir.mkdirs()
             val o = JSONObject().put("at", now()).put("r", RULES)
-            if (v is LyricsFor.Found) o.put("lyrics", LyricsJson.to(v.lyrics))
+            if (v is LyricsFor.Found) {
+                o.put("lyrics", LyricsJson.to(v.lyrics))
+                if (!v.lyrics.source.contains(AppleTtml.NAME) && !runCatching { isrcKnown(id.value) }.getOrDefault(true)) o.put("ni", true)
+            }
             file(id).writeText(o.toString())
         }
     }
