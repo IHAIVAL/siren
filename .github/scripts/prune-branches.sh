@@ -7,10 +7,10 @@
 #   git push origin <sha>:refs/heads/<name>
 set -euo pipefail
 REPO="${REPO:-IHAIVAL/siren}"
-BASE="${BASE:-claude/project-thread-nxjbhz}"
+BASE="${BASE:-claude/project-thread-7higg8}"
 QUIET_HOURS="${QUIET_HOURS:-2}"
 DRY_RUN="${DRY_RUN:-0}"
-KEEP_RE='^(main|u1-shots|selftest-reports)$'
+KEEP_RE='^(main|u1-shots|selftest-reports|claude/project-thread-(nxjbhz|spg75h|l26hjx|7zg12p|3i0urn))$'
 now=$(date -u +%s)
 cutoff=$((now - QUIET_HOURS * 3600))
 prs=$(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq '.[].head.ref')

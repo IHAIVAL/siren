@@ -1,10 +1,10 @@
 name: Prune merged branches
 # Runs after every push to the integration branch (and from this cleanup branch).
-# Deletes remote branches whose commits are all in claude/project-thread-nxjbhz.
+# Deletes remote branches whose commits are all in claude/project-thread-7higg8.
 # Rules and recovery: .github/scripts/prune-branches.sh
 on:
   push:
-    branches: [claude/project-thread-nxjbhz, claude/project-thread-9t22n2]
+    branches: [claude/project-thread-7higg8, claude/project-thread-96vfac]
   workflow_dispatch:
 permissions:
   contents: write
