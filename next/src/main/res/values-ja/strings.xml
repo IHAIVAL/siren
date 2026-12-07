@@ -118,7 +118,7 @@
     <string name="selftest_notice_budget80" formatted="false">今月の要約予算の80%を使用</string>
     <string name="selftest_notice_budget">要約予算を使い切り、要約なしで送信</string>
     <string name="selftest_notice_credit">APIクレジット不足、要約なしで送信</string>
-    <string name="selftest_note">このスマホでしか確認できないことを一度に点検します（30秒ほど）：端末とウィンドウ、今描かれているプレーヤーの配置と画面キャプチャ、カバーとミラー、再生状態と出力先、Spotifyのログインと応答、再生中の曲の歌詞とすべての歌詞提供元。再生には触れません。確認したい画面でプレーヤーを開いたまま実行してください。 最後に向きの変更（折りたたみ端末では開閉も）を順に案内します。スキップできます。</string>
+    <string name="selftest_note">このスマホでしか確認できないことを一度に点検します（30秒ほど）：端末とウィンドウ、今描かれているプレーヤーの配置と画面キャプチャ、カバーとミラー、再生状態と出力先、Spotifyのログインと応答、再生中の曲の歌詞とすべての歌詞提供元。再生には触れません。曲の再生中はプレーヤーを自動で動かします（20秒ほど）：一度閉じてミニバーから開き、カバー・歌詞・再生キュー・曲の情報を順に表示して撮影し、最初の状態に戻します。 最後に向きの変更（折りたたみ端末では開閉も）を順に案内します。スキップできます。</string>
     <string name="selftest_no_relay">このビルドではレポートを送信できません。テキストでコピーしてください</string>
     <string name="lyrics_hook_video">動画内の韓国語訳を読む</string>
     <string name="lyrics_hook_video_sub">YouTubeのリンクをコピーしておくとその動画を、なければ検索して読みます</string>

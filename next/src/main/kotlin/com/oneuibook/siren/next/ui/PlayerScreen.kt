@@ -562,8 +562,16 @@ fun PlayerScreen(
                 },
             )
         }
-        // (the emulator script's reset between its sections: everything shut, the player shut or open)
-        Ci.reset = { o -> motion.dropSecond(); motion.info = false; motion.run(motion.sheet, 0f); motion.runLyrics(0f); motion.run(motion.expand, 0f); motion.run(motion.open, if (o) 1f else 0f) }
+        // (the self test's control set and the emulator script's reset between its sections, one set: 2.0.0 b68 S1)
+        val drive = remember(motion) { PlayerDrive(motion) }
+        drive.split = kind.split
+        drive.pane = { layShown.pane }
+        drive.clipNow = { clipShow.clip?.let { c -> "clip ${c.w}x${c.h}, shown ${"%.2f".format(java.util.Locale.US, clipShow.k)}" + (if (clipCovered) ", cover chosen" else "") } }
+        androidx.compose.runtime.DisposableEffect(drive) {
+            com.oneuibook.siren.next.selftest.SelfTest.drive = drive
+            onDispose { if (com.oneuibook.siren.next.selftest.SelfTest.drive === drive) com.oneuibook.siren.next.selftest.SelfTest.drive = null }
+        }
+        Ci.reset = { o -> drive.reset(o) }
         Ci.state = { "kind=${kind.name} open=${motion.open.value} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} pane2=${motion.second?.name ?: "-"} win=${win.w}x${win.h}dp density=${win.density} nav=${win.insets.bottom} gest=${win.insets.gesture} top=${win.insets.top}" }
         // (opening and closing: the pane is the part that shows, grown out of the music bar; its content is laid out
         // once, for the pane at rest, and only drawn smaller: nothing in it is measured again on the way, b32 item 2)

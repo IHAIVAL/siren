@@ -82,6 +82,8 @@ object SelfTest {
     val listeners = ArrayList<Runnable>()
     /** The player as it is drawn now, one line per part (set by the player's screen while it is composed). */
     @Volatile var playerNow: (() -> String)? = null
+    /** The player's control set (plan S1), set by the player's screen while it is composed; main thread only. */
+    @Volatile var drive: Drive? = null
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -123,6 +125,7 @@ object SelfTest {
         finishedAt = 0
         phase = "start"
         shotsDir(a).listFiles()?.forEach { it.delete() }
+        shotsTaken = 0
         notifyUi()
         val app = a.applicationContext as SirenApp
         Thread({
@@ -150,6 +153,8 @@ object SelfTest {
         phase = "player"; notifyUi()
         player(a, app)
         art(app, now)
+        phase = "round"; notifyUi()
+        Round(RunEnv(a)).full(app.store.value.track != null)
         phase = "playback"; notifyUi()
         playback(app)
         phase = "spotify"; notifyUi()
@@ -166,13 +171,13 @@ object SelfTest {
         appleTtml()
         lyricVideo(a)
         phase = "transitions"; notifyUi()
-        transitions(a)
+        transitions(a, app)
     }
 
     // ------------------------------------------------------------------ rotation and fold / unfold, guided
 
     /** One thing the person is asked to do with the phone, and how its window looks when it is done (dp). */
-    private class Step(val key: String, val ask: Int, val wait: Int = 30, val done: (Int, Int) -> Boolean)
+    private class Step(val key: String, val ask: Int, val wait: Int = 30, val done: (Int, Int, Boolean) -> Boolean)
 
     @Volatile private var skipStep = false
     private var prompt: android.view.View? = null
@@ -183,16 +188,20 @@ object SelfTest {
      * SelfTest.transitions): a card at the foot of the window asks for each change in turn (가로로 / 세로로, and on a
      * foldable only, one with a hinge sensor: 접기 / 펴기 and the turns again on that screen) and waits for the window to
      * change (30 s, or 건너뛰기); after each the window must be the same one (not re-created), and the player as drawn
-     * and a picture are kept. Ends in the shape it started in. (Android's split screen steps are not ported.)
+     * and a picture are kept. Ends in the shape it started in.
+     * 2.0.0 b68 item 6 (plan S3): with a song playing, each step is followed by the round's cover and lyrics
+     * ([Round.short]: moved there by the run itself, measured and pictured, then back), and Android's split screen steps
+     * come last again (old app, each skippable).
      */
-    private fun transitions(a: Activity) {
+    private fun transitions(a: Activity, app: SirenApp) {
         fun size(): Pair<Int, Int>? = onMain { a.windowManager.currentWindowMetrics.bounds }?.let { b ->
             val d = a.resources.displayMetrics.density
             (b.width() / d).toInt() to (b.height() / d).toInt()
         }
         val (w0, h0) = size() ?: return
         val foldable = a.packageManager.hasSystemFeature(HINGE)
-        val steps = plan(w0, h0, foldable)
+        val steps = plan(w0, h0, foldable, canSplit = onMain { a.isInMultiWindowMode } == false)
+        val round = Round(RunEnv(a))
         try {
             for ((i, st) in steps.withIndex()) {
                 val it = add("transitions", (i + 1).toString() + ". " + st.key)
@@ -206,15 +215,22 @@ object SelfTest {
                     Thread.sleep(1000)
                     left--
                     val now = size() ?: continue
-                    if (now != before && st.done(now.first, now.second)) { ok = true; break }
+                    if (now != before && st.done(now.first, now.second, onMain { a.isInMultiWindowMode } == true)) { ok = true; break }
                 }
                 hidePrompt()
                 if (a.isDestroyed) { it.done("FAIL", "the screen was re-created (state lost)"); return }
                 if (!ok) { it.done("SKIP", if (skipStep) "skipped" else "no change in " + st.wait + " s"); continue }
                 Thread.sleep(2200)   // (the morph settles)
                 val (w, h) = size() ?: (0 to 0)
+                // (S3: the cover and the lyrics again, as many pictures as leave every later step one, S5)
+                val pics = Round.stepShots(Round.MAX_SHOTS - shotsTaken, steps.size - i - 1)
+                if (onMain { drive } != null && app.store.value.track != null) {
+                    it.done("PASS", "${w}x${h}dp, kept")
+                    round.short(true, (i + 1).toString() + ". " + st.key, "t" + (i + 1), pics)
+                    continue
+                }
                 val text = onMain { playerNow?.invoke() }
-                val shot = try { capture(a, "turn_" + (i + 1) + "_" + st.key) } catch (e: Throwable) { null }
+                val shot = if (pics == 0) null else try { capture(a, "turn_" + (i + 1) + "_" + st.key.replace(' ', '_')) } catch (e: Throwable) { null }
                 val detail = (text ?: "the player is not on screen") + if (shot != null) "\npicture: shots/" + shot.name else ""
                 val verdict = text?.let { t -> judgeLayout(t) }?.takeIf { v -> v == "FAIL" }
                 if (verdict != null) it.done("FAIL", "${w}x${h}dp: a part of the player is outside the window", detail)
@@ -229,11 +245,11 @@ object SelfTest {
      * The changes asked for, from a window [w0]×[h0] dp: turned and back; on a [foldable] then folded (or unfolded), turned
      * and back there, and unfolded (or folded) again. A phone without a hinge is never asked to unfold.
      */
-    private fun plan(w0: Int, h0: Int, foldable: Boolean): List<Step> {
-        val land = Step("landscape", R.string.selftest_step_land) { w, h -> w > h }
-        val port = Step("portrait", R.string.selftest_step_port) { w, h -> h >= w }
-        val unfold = Step("unfolded", R.string.selftest_step_unfold) { w, h -> minOf(w, h) >= 600 }
-        val fold = Step("folded", R.string.selftest_step_fold) { w, h -> minOf(w, h) < 600 }
+    private fun plan(w0: Int, h0: Int, foldable: Boolean, canSplit: Boolean = false): List<Step> {
+        val land = Step("landscape", R.string.selftest_step_land) { w, h, _ -> w > h }
+        val port = Step("portrait", R.string.selftest_step_port) { w, h, _ -> h >= w }
+        val unfold = Step("unfolded", R.string.selftest_step_unfold) { w, h, _ -> minOf(w, h) >= 600 }
+        val fold = Step("folded", R.string.selftest_step_fold) { w, h, _ -> minOf(w, h) < 600 }
         val turn = if (w0 > h0) listOf(port, land) else listOf(land, port)
         val steps = ArrayList<Step>(turn)
         if (foldable) {
@@ -242,11 +258,16 @@ object SelfTest {
             steps.addAll(turn)
             steps.add(if (inner) unfold else fold)
         }
+        // (plan S3, old app: Android's split screen and back, last, when the window is not in one already; 60 s and 45 s)
+        if (canSplit) {
+            steps.add(Step("split screen", R.string.selftest_step_split, 60) { _, _, multi -> multi })
+            steps.add(Step("whole screen", R.string.selftest_step_unsplit, 45) { _, _, multi -> !multi })
+        }
         return steps
     }
 
-    /** The steps' keys for a window [w0]×[h0] dp (tests). */
-    internal fun planKeys(w0: Int, h0: Int, foldable: Boolean): List<String> = plan(w0, h0, foldable).map { it.key }
+    /** The steps' keys for a window [w0]×[h0] dp (tests); [canSplit]: not in Android's split screen now. */
+    internal fun planKeys(w0: Int, h0: Int, foldable: Boolean, canSplit: Boolean = false): List<String> = plan(w0, h0, foldable, canSplit).map { it.key }
 
     /** The card at the foot of the window asking for the next change, with 건너뛰기 (old showPrompt). */
     private fun showPrompt(a: Activity, text: String) = onMain {
@@ -414,7 +435,58 @@ object SelfTest {
         return "INFO"
     }
 
-    private fun capture(a: Activity, name: String): File? {
+    /** Pictures taken in this run; at most [Round.MAX_SHOTS] (what the relay takes). */
+    @Volatile private var shotsTaken = 0
+
+    /** The round's way to the run (plan S2): the player's control set, the main thread, the pictures, the report. */
+    private class RunEnv(private val a: Activity) : RoundEnv {
+        override fun drive(): Drive? = SelfTest.drive
+        override fun <T> main(f: () -> T): T? = onMain(f = f)
+        override fun sleep(ms: Long) = Thread.sleep(ms)
+        override fun layout(): String? = onMain { playerNow?.invoke() }
+        override fun shotsLeft(): Int = Round.MAX_SHOTS - shotsTaken
+        override fun shoot(name: String, seams: Boolean): Shot? = try {
+            // (plan S6: on the cover the mirror's four seams are read from the whole-size picture, old mirrorSeams)
+            val boxes = if (seams) onMain { playerNow?.invoke() }?.let { Seams.boxes(it) } else null
+            var read: Pair<String, Boolean>? = null
+            val d = a.resources.displayMetrics.density
+            val f = capture(a, name, boxes?.first?.let { c -> { bmp: Bitmap ->
+                fun px(b: com.oneuibook.siren.next.layout.Box) = com.oneuibook.siren.next.layout.Box(b.l * d, b.t * d, b.r * d, b.b * d)
+                read = try { Seams.read(bmp, px(c), boxes?.second?.let(::px)) } catch (e: Throwable) { null }
+            } })
+            f?.let { Shot(it.name, read?.first, read?.second == true) }
+        } catch (e: Throwable) { null }
+        override fun watch(ms: Long, action: () -> Unit): List<Frame> = watchFrames(ms, action)
+        override fun report(section: String, name: String, status: String, summary: String, detail: String) {
+            add(section, name).done(status, summary, detail.ifEmpty { null })
+        }
+    }
+
+    /**
+     * Runs [action] on the main thread and writes down, on every frame for [ms], the bottom bar as drawn
+     * ([com.oneuibook.siren.next.ui.Dock.drawn]) and the player's pane and open value (old watchDock). Oldest first.
+     */
+    private fun watchFrames(ms: Long, action: () -> Unit): List<Frame> {
+        val out = java.util.Collections.synchronizedList(ArrayList<Frame>())
+        val until = SystemClock.uptimeMillis() + ms
+        onMain {
+            val cb = object : android.view.Choreographer.FrameCallback {
+                override fun doFrame(t: Long) {
+                    val g = com.oneuibook.siren.next.ui.Dock.drawn
+                    val st = drive?.state()
+                    out.add(Frame(g?.pill, g?.mini, g?.foldTab, st?.pane, st?.open ?: -1f))
+                    if (SystemClock.uptimeMillis() < until) android.view.Choreographer.getInstance().postFrameCallback(this)
+                }
+            }
+            android.view.Choreographer.getInstance().postFrameCallback(cb)
+            action()
+        }
+        Thread.sleep(ms + 100)
+        return synchronized(out) { ArrayList(out) }
+    }
+
+    private fun capture(a: Activity, name: String, whole: ((Bitmap) -> Unit)? = null): File? {
+        if (shotsTaken >= Round.MAX_SHOTS) return null
         val win = a.window ?: return null
         val v = win.decorView
         val w = v.width; val h = v.height
@@ -428,6 +500,8 @@ object SelfTest {
             latch.await(3, TimeUnit.SECONDS)
         } finally { ht.quitSafely() }
         if (!ok) { bmp.recycle(); return null }
+        shotsTaken++
+        whole?.invoke(bmp)
         val half = Bitmap.createScaledBitmap(bmp, w / 2, h / 2, true)
         bmp.recycle()
         val f = File(shotsDir(a), "$name.jpg")

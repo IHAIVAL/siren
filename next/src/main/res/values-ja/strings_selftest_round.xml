@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.0.0 b68 item 6, plan S3: the old app's split-screen steps (app/…/res strings.xml) -->
+<resources>
+    <string name="selftest_step_split">分割画面でほかのアプリと並べて開いてください（最近のアプリでアイコンをタップし「分割画面で開く」）</string>
+    <string name="selftest_step_unsplit">全画面に戻してください（中央のバーを端までドラッグ）</string>
+</resources>
