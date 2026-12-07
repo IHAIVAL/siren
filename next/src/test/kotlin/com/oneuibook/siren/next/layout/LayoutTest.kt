@@ -335,8 +335,10 @@ class LayoutTest {
         val win = devices.getValue("phone")
         val o = Layout.compute(win, Progress(open = 1f, lyrics = 1f))
         assertEquals(Layout.THUMB, o.cover.w, 0.01f)
-        // (b67, user "축소 플래토 안하기로 했잖아": the whole plateau, where it is on the player, the one of every page)
-        assertEquals(Layout.compute(win, Progress(open = 1f)).plateau, o.plateau)
+        // (b67, user "축소 플래토 안하기로 했잖아": the whole plateau, the one of every page; b68 P2: as far down as the
+        // strip goes, which leaves only its top STRIP_PEEK)
+        val player = Layout.compute(win, Progress(open = 1f))
+        assertEquals(player.plateau.offset(0f, player.strip.h - Layout.STRIP_PEEK), o.plateau)
         // (old drawSing0: the buttons' foot 10dp over the small plateau, their box's 2dp under its foot; diff item 26)
         assertTrue("chips 8dp above the compact plateau", near(o.chips.b, o.plateau.t - 8f))
         // (b42, user "가사 aa버튼 있는 열까지?": the lines show down to the buttons' own foot, the buttons floating over
@@ -351,6 +353,42 @@ class LayoutTest {
      * plateau and the buttons are invisible and the lines are drawn to the foot, but laid out in the same box under the
      * same sung line; shut lyrics, the queue raised from them and two columns ignore the value.
      */
+    /**
+     * 2.0.0 b68 item 2 P1–P6 (user "가사창 들어가면 플래토랑 같이 재생중이 낮아져서 핸들이랑 사각형 위쪽만 보이게"): on every
+     * one-column lyrics page the strip goes down until only its top 20dp stays over its old foot, the plateau with it,
+     * the gap between them kept; what is inside the strip fades, its glass stays and leaves with the controls; the queue
+     * raised from there rises from the lowered strip and has its contents; back on the player all is where it was.
+     */
+    @Test fun lyricsPageLowersTheStripToItsTop() {
+        var seen = 0
+        for ((name, win) in devices) {
+            val kind = WindowKind.of(win)
+            for (e in if (kind.split) floatArrayOf(0f, 1f) else floatArrayOf(0f)) {
+                val player = Layout.compute(win, Progress(open = 1f, expand = e))
+                val ly = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f))
+                if (ly.form.kind != Classic.Form.BLEED && ly.form.kind != Classic.Form.BLEED_SIDE) continue
+                if (ly.cover.w > Layout.THUMB + 0.5f) continue
+                seen++
+                val tag = "$name e=$e"
+                assertEquals("$tag strip top", player.strip.b - Layout.STRIP_PEEK, ly.strip.t, 0.01f)
+                assertEquals("$tag strip size", player.strip.h, ly.strip.h, 0.01f)
+                assertEquals("$tag gap kept", player.strip.t - player.plateau.b, ly.strip.t - ly.plateau.b, 0.01f)
+                assertEquals("$tag strip glass", 1f, ly.stripAlpha, 1e-4f)
+                assertEquals("$tag strip contents", 0f, ly.stripContent, 1e-4f)
+                assertEquals("$tag lines further down", player.strip.h - Layout.STRIP_PEEK,
+                    ly.lyricsFoot!! - (player.plateau.t - 8f), 0.01f)
+                val gone = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f, controls = 0f))
+                assertEquals("$tag strip leaves with the controls", 0f, gone.stripAlpha, 1e-4f)
+                val q = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f, sheet = 1f))
+                assertEquals("$tag queue's head has its contents", 1f, q.stripContent, 1e-4f)
+                val q0 = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f, sheet = 0.001f))
+                assertEquals("$tag queue rises from the lowered strip", ly.strip.t, q0.strip.t, 2f)
+                assertEquals("$tag player strip", 1f, player.stripContent, 1e-4f)
+            }
+        }
+        assertTrue("one-column lyrics pages seen: $seen", seen >= 3)
+    }
+
     @Test fun lyricsControlsLeaveOnOneColumnOnly() {
         for ((name, win) in devices) {
             val kind = WindowKind.of(win)

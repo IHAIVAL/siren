@@ -67,6 +67,8 @@ data class PlayerLayout(
     /** The now-playing strip under the plateau (old actionPill / wideStrip) and ⋮ at the player's top right (old more). */
     val strip: Box = Box(0f, 0f, 0f, 0f),
     val stripAlpha: Float = 0f,
+    /** The strip's cover, texts and output icon (b68 P3: on the one-column lyrics page only its glass and handle peek). */
+    val stripContent: Float = 1f,
     /** The strip's look: the phone's sheet head (grabber, two lines) or the wide capsule (one line). */
     val stripWide: Float = 0f,
     val more: Box = Box(0f, 0f, 0f, 0f),
@@ -212,6 +214,8 @@ object Layout {
     const val FLOAT = 8f
     /** The lyrics page's controls drop this far as they leave (docs/LYRICS_CONTROLS_PLAN.md §1). */
     const val CONTROLS_DROP = 12f
+    /** On the one-column lyrics page the strip goes down and only this much of its top stays over its old foot (b68 P1). */
+    const val STRIP_PEEK = 20f
     /** The lines fade out over this much above [PlayerLayout.lyricsFoot] (plan C4). */
     const val LYRICS_FOOT_FADE = 24f
     /** Free height beside the cover under which nothing goes above it (old TOP_SHARE_MIN_FREE_DP). */
@@ -338,6 +342,7 @@ object Layout {
             form = if (e >= 1f) b.form else a.form, formTo = b.form, formK = if (e >= 1f) 0f else e,
             strip = lerp(a.strip, b.strip, e),
             stripAlpha = lerp(a.stripAlpha, b.stripAlpha, e),
+            stripContent = lerp(a.stripContent, b.stripContent, e),
             stripWide = lerp(a.stripWide, b.stripWide, e),
             more = lerp(a.more, b.more, e),
             moreAlpha = lerp(a.moreAlpha, b.moreAlpha, e),
@@ -518,9 +523,14 @@ object Layout {
         // the buttons' row float over the lines and leave a while after the last touch, fading and dropping 12dp; the
         // queue raised from the lyrics always has its block)
         val hide = l * (1f - p.controls) * (1f - p.sheet)
-        // (b67, user "축소 플래토 안하기로 했잖아": the lyrics page keeps the whole plateau where it is, title rows and
-        // all, the one plateau of every page; it still floats over the lines and leaves with the controls)
-        val plateau = plateauFull.offset(0f, CONTROLS_DROP * hide)
+        // (2.0.0 b68 item 2 P1–P2, user "가사창 들어가면 플래토랑 같이 재생중이 낮아져서 핸들이랑 사각형 위쪽만 보이게": on
+        // the lyrics page the strip goes down until only its top STRIP_PEEK stays over its old foot, and the plateau comes
+        // down with it, the 8dp between them kept; the lines show that much further down. Was: the strip faded where it was)
+        val drop = maxOf(0f, r.strip.h - STRIP_PEEK) * l
+        // (b67, user "축소 플래토 안하기로 했잖아": the lyrics page keeps the whole plateau, title rows and all, the one
+        // plateau of every page; it still floats over the lines and leaves with the controls)
+        val plateauLy = plateauFull.offset(0f, drop)
+        val plateau = plateauLy.offset(0f, CONTROLS_DROP * hide)
         // the lines: 28dp in (old pad); in the unfolded split, where the full screen has them, in the big look (diff
         // items 26-27)
         val likeFull = inSplit && kind == WindowKind.FOLD_SPLIT
@@ -535,11 +545,11 @@ object Layout {
         // (plan C4: laid out down to the foot whatever the controls do, so the lines are never laid out again; drawn down
         // to 8dp over the small plateau while it shows, to the foot once it has gone, lyricsFoot)
         val lyricsBox = Box(textL, thumb.b + 14f, textR, bottom)
-        val lyricsFoot = lerp(plateauFull.t - 8f, bottom, hide)
+        val lyricsFoot = lerp(plateauLy.t - 8f, bottom, hide)
         // the sung line where the old viewport (to 8dp over the small plateau) had it, 22 % down (30 % big; on the
         // unfolded screen 30 % of the window under the status bar)
         val anchorY = if (likeFull) win.insets.top + LyricsLook.BIG_ANCHOR * (win.h - win.insets.top - win.insets.bottom)
-            else lyricsBox.t + (plateauFull.t - 8f - lyricsBox.t) * LyricsLook.ANCHOR
+            else lyricsBox.t + (plateauLy.t - 8f - lyricsBox.t) * LyricsLook.ANCHOR
         val preview = r.preview
         // the queue / info sheet: the player's block goes up to the top on the plateau's background, the strip at the
         // sheet's head under it (old phone sheet), the list under that
@@ -547,7 +557,9 @@ object Layout {
         // (old cLineTop.. / sheetTop: the sheet's head 156dp under the status bar, the block over it)
         val mini = Box(pane.l + FLOAT, top + PlateauRows.MINI_TOP, pane.r - FLOAT, top + PlateauRows.MINI_TOP + m.mini)
         val stripUp = r.strip.offset(0f, top + PlateauRows.SHEET_TOP - r.strip.t)
-        val strip = lerp(r.strip, stripUp, s)
+        // (P5: the queue raised from the lyrics page rises from the lowered strip)
+        val stripLy = r.strip.offset(0f, drop)
+        val strip = lerp(stripLy, stripUp, s)
         val sheetPanel = Box(pane.l, lerp(pane.b, stripUp.b, s), pane.r, pane.b)
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
@@ -557,9 +569,11 @@ object Layout {
             lyrics = lyricsBox, lyricsAlpha = l, lyricsFoot = lyricsFoot,
             lyricsSp = if (likeFull) LyricsLook.bigSp(win.w / 2f - 16f) else LyricsLook.SP,
             lyricsAnchor = anchorY - lyricsBox.t, coverRadius = THUMB_R * l,
-            chips = chips, mini = mini, sheetPanel = sheetPanel, sheetTravel = r.strip.t - stripUp.t,
+            chips = chips, mini = mini, sheetPanel = sheetPanel, sheetTravel = stripLy.t - stripUp.t,
             header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l) * (1f - hide),
-            strip = strip, stripAlpha = 1f - l, stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
+            // (P3–P4: what is inside the strip fades with the lyrics, its glass and handle stay and leave with the plateau
+            // when the controls hide; the queue's head shows them again)
+            strip = strip, stripAlpha = 1f - hide, stripContent = 1f - l * (1f - s), stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
             pour = l, pourAt = coverBig, wash = s, queueAlpha = s,
             more = more, moreAlpha = 1f - s,
         )

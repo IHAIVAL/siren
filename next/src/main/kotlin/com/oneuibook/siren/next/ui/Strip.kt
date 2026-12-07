@@ -72,6 +72,8 @@ fun NowStrip(
     count: Int = 0,
     /** A tap on the strip beside its text (old toggleSheet: the sheet's handle). */
     onPill: () -> Unit = onTap,
+    /** The cover, texts and output icon (2.0.0 b68 P3: the lyrics page shows only the glass and the handle peeking). */
+    content: Float = 1f,
 ) {
     if (alpha <= 0.01f || box.w <= 1f || box.h <= 1f) return
     // (the sheet up: the strip is the dark sheet's head, white on it, its own face gone into the sheet's)
@@ -96,6 +98,8 @@ fun NowStrip(
                     Offset(size.width / 2 - gw / 2, gy), Size(gw, gh), CornerRadius(gh / 2))
             }
         }
+        val ck = content.coerceIn(0f, 1f)
+        if (ck > 0.01f) Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = ck }) {
         // the cover, 12dp in, centred on the strip
         if (art != null) Image(art.asImageBitmap(), null, Modifier.offset(12.dp, ((box.h - 40f) / 2f).dp).size(40.dp).clip(RoundedCornerShape(6.dp)),
             contentScale = ContentScale.Crop)
@@ -150,6 +154,7 @@ fun NowStrip(
                         style = TextStyle(color = ink.copy(alpha = 0.7f), fontSize = 14.sp, textAlign = TextAlign.End), maxLines = 1, overflow = TextOverflow.Clip)
                 }
             }
+        }
         }
     }
 }

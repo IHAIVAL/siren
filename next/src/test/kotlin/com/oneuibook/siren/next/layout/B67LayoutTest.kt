@@ -36,7 +36,8 @@ class B67LayoutTest {
             val player = Layout.compute(win, Progress(open = 1f))
             val lyrics = Layout.compute(win, Progress(open = 1f, lyrics = 1f))
             if (lyrics.form.kind != Classic.Form.BLEED && lyrics.form.kind != Classic.Form.BLEED_SIDE) continue
-            assertEquals("plateau on $win", player.plateau, lyrics.plateau)
+            // (b68 P2: as far down as the strip goes)
+            assertEquals("plateau on $win", player.plateau.offset(0f, player.strip.h - Layout.STRIP_PEEK), lyrics.plateau)
             assertEquals("whole card's rows on $win", player.plateau.h, PlateauRows.of(lyrics.plateau.w, 0f, lyrics.form).height, 0.05f)
             assertTrue("chips over the plateau on $win", lyrics.chips.b <= lyrics.plateau.t - 7.99f)
         }

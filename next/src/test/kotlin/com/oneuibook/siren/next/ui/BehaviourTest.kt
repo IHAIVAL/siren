@@ -800,6 +800,17 @@ abstract class BehaviourRig {
                             (kind() != WindowKind.FOLD_SPLIT || e > 0f || (kotlin.math.abs(inset - 33f) < 2f &&
                                 lo.lyricsSp == com.oneuibook.siren.next.layout.LyricsLook.bigSp(w / 2f - 16f) && (w / 2f - 16f >= 400f || lo.lyricsSp <= 22.5f))),
                         "plateau.h=${lo.plateau.h} want=$want aa=$aa2 right=$right paneR=${lo.pane.r} inset=$inset sp=${lo.lyricsSp}")
+                    // SP1 (2.0.0 b68 item 2 P5, user "재생중이 낮아져서 핸들이랑 사각형 위쪽만 보이게"): the strip's top peeks
+                    // STRIP_PEEK over its old foot, the plateau 8dp over it; a tap on that top raises the queue
+                    val ls = lay().strip
+                    val peek = lo.pane.b - ls.t
+                    tap(ls.cx, ls.t + 8f)
+                    settle(900)
+                    val up = motion.sheet.value
+                    check("SP1", "가사 화면: 재생 중 줄은 윗부분 20dp만 보이고, 그걸 누르면 대기열",
+                        up >= 0.99f && !motion.info && ls.t - lo.plateau.b in 7.5f..8.5f && ls.b > lo.pane.b - 1f,
+                        "sheet=$up info=${motion.info} strip=$ls plateau=${lo.plateau} peek=$peek")
+                    back(); settle(900)
                 }
             }
             at(1f, if (kind().split) 1f else 0f)
