@@ -39,6 +39,11 @@ class LikedSongs(
         const val MAX = LikedList.MAX
         /** The liked list's first page, the one home's "좋아요" shelf and the library read too (one kept answer). */
         const val FIRST = LikedList.FIRST
+        /**
+         * Just connected (2.0.0 item 9, F4): the first page's ✓ at once, the rest of the list only after this long, so
+         * the first screens' own requests (and the web player's sign-in) go first.
+         */
+        const val FIRST_REST_MS = 60_000L
     }
 
     /** The liked list's one reader (2.0.0 item 9, F3): the ✓ here and the songs made ahead read the same list, kept once. */
@@ -106,13 +111,15 @@ class LikedSongs(
 
     /**
      * The liked list (off the main thread), through [list]: its first page, and when the count or the newest song changed
-     * since the last whole read, every page, paced (F3). The ✓ fill in page by page. A list that stops short (Spotify
-     * asks to wait) only adds what it read.
+     * since the last whole read, every page, paced (F3). The ✓ fill in page by page. The first time (just connected, F4)
+     * only the first page at once, the rest after [FIRST_REST_MS]. A list that stops short (Spotify asks to wait) only
+     * adds what it read.
      */
     private fun readList() {
         val g = generation
         val firstTime = listAt == 0L
-        val r = list.read({ generation != g }, { page -> if (generation == g) learn(page.map { it.optString("id") }.filter { it.isNotEmpty() }) }) ?: return
+        val r = list.read({ generation != g }, { page -> if (generation == g) learn(page.map { it.optString("id") }.filter { it.isNotEmpty() }) },
+            if (firstTime) FIRST_REST_MS else 0L) ?: return
         if (generation != g) return
         when {
             r.unchanged || r.whole -> {

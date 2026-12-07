@@ -370,6 +370,28 @@ class BrowseDataTest {
         assertEquals(0, f.sent.count { it.contains("/contains") })
     }
 
+    /**
+     * 2.0.0 item 9, F4 (first connect used up the API): just connected, the first page's ✓ come at once and the rest of
+     * the list is asked a minute later; the next day's check does not wait.
+     */
+    @Test fun justConnectedTheFirstPageAtOnceTheRestAMinuteLater() {
+        val f = Fixtures("like5")
+        val all = (1..120).map { "s$it" }
+        for (o in listOf(0, 50, 100)) f.ok(if (o == 0) LikedSongs.FIRST else "/me/tracks?limit=50&offset=$o", likedPage(all, o))
+        var liked: LikedSongs? = null
+        val atRest = ArrayList<Pair<Int, Int>>()
+        liked = LikedSongs(f.spotify, f.now, f.prefs, java.io.File(f.dir, "liked_list.json"), sleep = { ms ->
+            if (ms == LikedSongs.FIRST_REST_MS) atRest += f.sent.count { it.startsWith("GET /me/tracks") } to liked!!.ids.value.size
+        }) { f.clock }
+        liked.check(listOf("s1"))
+        assertEquals("one wait of a minute, after the first page only, its ✓ already there", listOf(1 to 50), atRest)
+        assertEquals(all.toSet(), liked.ids.value)
+        f.clock += LikedSongs.LIST_MS + 1
+        f.clock += 7 * 24 * 3600_000L
+        liked.check(listOf("s1"))
+        assertEquals("no minute's wait after the first time", 1, atRest.size)
+    }
+
     /** API_MIN_PLAN C6: explore's filtered shelf searches are kept 7 days ("new" a day), a typed search 6 h. */
     @Test fun filteredShelfSearchesAreKeptLonger() {
         fun q(t: String) = "/search?type=track&limit=10&q=" + SpotifyBrowse.enc(t)
