@@ -116,8 +116,14 @@ object Pairs {
             if (at[j] < 0) continue
             var k = 0
             while (k + 1 < ns && start[k + 1] <= at[j]) k++
-            val t0 = r.lines[k].startMs
-            val t1 = if (k + 1 < ns) r.lines[k + 1].startMs else t0 + 4000
+            // (2.0.0 b68 M2: inside the line's own span, not up to the next line's start: a line sung 4 s with 2 s of rest
+            // after it lit its second half a beat late. The span: its end when the lyrics give one, else [SPAN_SHARE] of
+            // the way to the next line, the shorter)
+            val line = r.lines[k]
+            val t0 = line.startMs
+            val next = if (k + 1 < ns) r.lines[k + 1].startMs else t0 + 4000
+            var t1 = t0 + Math.round((next - t0) * SPAN_SHARE)
+            if (line.explicitEnd && line.endMs > t0) t1 = minOf(t1, line.endMs)
             val l = maxOf(1, start[k + 1] - start[k])
             t[j] = t0 + Math.round((at[j] - start[k]).toDouble() / l * maxOf(0L, t1 - t0))
         }
@@ -217,6 +223,9 @@ object Pairs {
         /** As [BETWEEN], and only lines in kana or kanji (a blog: other text can sit between the lyrics too). */
         BETWEEN_LYRIC,
     }
+
+    /** The share of the way to the next line a line without an end of its own is taken to be sung (M2, my default). */
+    const val SPAN_SHARE = 0.85
 
     /** At most this many lines not found in a row are kept between found ones. */
     const val BETWEEN_RUN = 2

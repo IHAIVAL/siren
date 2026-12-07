@@ -82,4 +82,17 @@ class LyricsLookupTest {
         assertEquals(listOf("안녕 세상 다시", "다음 줄 간다", null, "마지막"), r.lines.map { it.trans })
         assertEquals("yure.me · " + AppleTtml.NAME, r.source)
     }
+
+    @Test fun m2LineSyncedPageLinesAreTimedInsideTheirLinesOwnSpan() {
+        val base = Lyrics(listOf(Line(0, 6000, "hello world again"), Line(10_000, 0, "next line here"), Line(14_000, 0, "last one now"),
+            Line(18_000, 0, "and the end")), synced = true, source = "LRCLIB")
+        val page = listOf(PageLine("hello world", "가"), PageLine("again", "나"), PageLine("next line", "다"), PageLine("here", "라"),
+            PageLine("last one now", "마"), PageLine("and the end", "바"))
+        val r = Pairs.retime(base, page, wantKo = true)!!
+        val at = r.lines.associate { it.text to it.startMs }
+        // ("again" starts 10 of 15 characters in: inside the sung 6 s, not the 10 s up to the next line)
+        assertEquals(4000L, at["again"])
+        // (no end: 85 % of the way to the next line, "here" 8 of 12 characters in)
+        assertEquals(10_000L + Math.round(8.0 / 12 * 3400), at["here"])
+    }
 }
