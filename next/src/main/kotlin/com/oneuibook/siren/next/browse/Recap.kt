@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -88,25 +89,47 @@ fun RecapPage(m: BrowseModel, a: BrowseActions, r: Route.Recap, padding: Padding
     val ctx = LocalContext.current
     var mode by rememberSaveable { mutableIntStateOf(if (r.local || !m.loggedIn()) 2 else 0) }
     var period by rememberSaveable { mutableIntStateOf(2) }
+    // (2.0.0 item 10 T2: Spotify's own history, once brought in; read off the main thread)
+    var history by remember { mutableStateOf<RecapStore.ImportInfo?>(null) }
+    var years by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(m.refresh) {
+        val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.importInfo(ctx) to RecapStore.historyYears(ctx) }
+        history = got.first; years = got.second
+    }
     PageFrame(stringResource(R.string.recap_title), padding, onBack = if (root) null else ({ m.back() }),
         avatar = if (root) ({ AccountButton(m) }) else null, titleExtra = if (mode == 0) ({ WrappedPill() }) else null) {
         item(key = "src") {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp)) {
-                SegPill("Spotify", mode == 0, Modifier.weight(1f)) { mode = 0 }
+                SegPill("Spotify", mode == 0, Modifier.weight(1f)) { mode = 0; period = minOf(period, 2) }
                 Spacer(Modifier.width(6.dp))
-                SegPill(stringResource(R.string.recap_local), mode == 2, Modifier.weight(1f)) { mode = 2 }
+                if (history != null) {
+                    SegPill(stringResource(R.string.stats_history), mode == 1, Modifier.weight(1f)) { mode = 1 }
+                    Spacer(Modifier.width(6.dp))
+                }
+                SegPill(stringResource(R.string.recap_local), mode == 2, Modifier.weight(1f)) { mode = 2; period = minOf(period, 2) }
             }
         }
         item(key = "period") {
-            val labels = if (mode == 0) listOf(R.string.chart_short, R.string.chart_medium, R.string.chart_long)
-                else listOf(R.string.recap_month, R.string.recap_year, R.string.recap_all)
+            val labels = (if (mode == 0) listOf(R.string.chart_short, R.string.chart_medium, R.string.chart_long)
+                else listOf(R.string.recap_month, R.string.recap_year, R.string.recap_all)).map { ctx.getString(it) }
+            // (the history: this month, this year, all, then each earlier year: "연도별 순위")
+            val more = if (mode == 1) years.filter { it != RecapStore.ym().take(4) } else emptyList()
             LazyRow(contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(bottom = 10.dp)) {
-                labels.forEachIndexed { i, res -> item { Chip(ctx.getString(res), i == period) { period = i } } }
+                (labels + more).forEachIndexed { i, label -> item { Chip(label, i == period) { period = i } } }
             }
         }
-        if (mode == 2) item(key = "local$period") { LocalRecap(m, a, RecapStore.Period.entries[period]) }
-        else item(key = "spotify$period") { SpotifyRecap(m, a, period) }
+        when {
+            mode == 2 -> item(key = "local$period") { LocalRecap(m, a, RecapStore.Period.entries[period]) }
+            mode == 1 && history != null -> item(key = "history$period") {
+                val prefix = when (period) {
+                    0 -> RecapStore.ym(); 1 -> RecapStore.ym().take(4); 2 -> null
+                    else -> years.filter { it != RecapStore.ym().take(4) }.getOrNull(period - 3)
+                }
+                HistoryRecap(m, a, prefix, history!!)
+            }
+            else -> item(key = "spotify$period") { SpotifyRecap(m, a, minOf(period, 2)) }
+        }
     }
 }
 
@@ -167,10 +190,34 @@ private fun LocalRecap(m: BrowseModel, a: BrowseActions, period: RecapStore.Peri
     val ctx = LocalContext.current
     val s = remember(period, m.refresh) { RecapStore.summary(ctx, period, localOnly = true) }
     if (s.totalPlays == 0) { MessageCard(BIcon.RECAP, stringResource(R.string.recap_empty)); return }
+    SummaryRecap(m, a, s, stringResource(R.string.recap_local))
+}
+
+/**
+ * Spotify's own history brought in (2.0.0 item 10 T2) with Siren's Spotify plays, the months of [ymPrefix] (null: all):
+ * the same cards as the local recap, and how far the history goes.
+ */
+@Composable
+private fun HistoryRecap(m: BrowseModel, a: BrowseActions, ymPrefix: String?, info: RecapStore.ImportInfo) {
+    val ctx = LocalContext.current
+    var s by remember { mutableStateOf<RecapStore.Summary?>(null) }
+    LaunchedEffect(ymPrefix, m.refresh) { s = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.history(ctx, ymPrefix) } }
+    val got = s ?: run { Spinner(180); return }
+    Column {
+        if (got.totalPlays == 0) MessageCard(BIcon.RECAP, stringResource(R.string.recap_empty))
+        else SummaryRecap(m, a, got, stringResource(R.string.stats_history))
+        Caption(ctx.getString(R.string.stats_history_span, SpotifyStats.span(info.from, info.until)))
+    }
+}
+
+/** A recap from the app's counts: the hero card, the top artists (ranked), songs and albums. */
+@Composable
+private fun SummaryRecap(m: BrowseModel, a: BrowseActions, s: RecapStore.Summary, kicker: String) {
+    val ctx = LocalContext.current
     // (no local artist / album pages yet: a search for the name, as the old page did when the device had none)
     fun find(q: String) { m.search.submit(q); m.select(Tab.SEARCH) }
     Column {
-        HeroCard(stringResource(R.string.recap_local), recapTime(ctx, s.totalMs), ctx.getString(R.string.recap_plays, s.totalPlays),
+        HeroCard(kicker, recapTime(ctx, s.totalMs), ctx.getString(R.string.recap_plays, s.totalPlays),
             s.topArtists.firstOrNull()?.name.orEmpty())
         if (s.topArtists.isNotEmpty()) {
             SectionTitle(stringResource(R.string.recap_top_artists))
@@ -185,7 +232,8 @@ private fun LocalRecap(m: BrowseModel, a: BrowseActions, period: RecapStore.Peri
             val l = s.topTracks.take(15).map { e ->
                 BrowseItem("ltrack", e.id, e.uri, e.name, e.artist + " · " + ctx.getString(R.string.recap_plays, e.plays), e.art.ifEmpty { null }, durationMs = e.durationMs, albumName = e.album)
             }
-            TrackCard(l, emptySet(), numbered = true) { i -> a.playUris(l.map { it.uri }, i) }
+            // (a song the history only knows by name: searched for)
+            TrackCard(l, emptySet(), numbered = true) { i -> if (l[i].uri.isEmpty()) find(l[i].title + " " + s.topTracks[i].artist) else a.playUris(l.map { it.uri }.filter { it.isNotEmpty() }, l.take(i).count { it.uri.isNotEmpty() }) }
         }
         if (s.topAlbums.isNotEmpty()) {
             SectionTitle(stringResource(R.string.recap_top_albums))

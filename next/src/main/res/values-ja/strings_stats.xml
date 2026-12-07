@@ -5,4 +5,16 @@
     <string name="stats_open">Spotify の再生統計を開く</string>
     <string name="stats_open_path">Spotify アプリ › プロフィール写真 › 再生統計</string>
     <string name="stats_opened">Spotify でプロフィール写真 › 再生統計をタップしてください</string>
+    <string name="stats_history">再生履歴</string>
+    <string name="stats_history_span">取り込んだ Spotify の履歴: %1$s、その後は Siren が数えた Spotify の再生</string>
+    <string name="stats_request">再生履歴をリクエスト</string>
+    <string name="stats_request_sub">Spotify アカウント › プライバシー</string>
+    <string name="stats_import">再生履歴を取り込む</string>
+    <string name="stats_import_none">まだ取り込んでいません</string>
+    <string name="stats_import_has">%1$d 回再生 · %2$s</string>
+    <string name="stats_importing">読み込み中…</string>
+    <string name="stats_import_done">%1$d 回の再生を取り込みました</string>
+    <string name="stats_import_fail">選んだファイルに Spotify の再生履歴が見つかりませんでした</string>
+    <string name="stats_clear">取り込んだ履歴を削除</string>
+    <string name="stats_note">Spotify のプライバシーページで「拡張ストリーミング履歴」（全再生、最大 30 日）または「アカウントデータ」（1 年分、約 5 日）をリクエストすると、ZIP がメールで届きます。ZIP か、その中の JSON ファイルをまとめて選んでください。ファイルはこの端末の中だけで読み、どこにも送りません。もう一度取り込むと、前に取り込んだ履歴を置き換えます。</string>
 </resources>

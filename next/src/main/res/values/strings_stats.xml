@@ -5,4 +5,16 @@
     <string name="stats_open">Open Spotify\'s listening stats</string>
     <string name="stats_open_path">Spotify app › profile picture › Listening stats</string>
     <string name="stats_opened">In Spotify: profile picture › Listening stats</string>
+    <string name="stats_history">Spotify history</string>
+    <string name="stats_history_span">Spotify\'s history brought in: %1$s, with Siren\'s own Spotify plays after it</string>
+    <string name="stats_request">Ask Spotify for your history</string>
+    <string name="stats_request_sub">Spotify account › Privacy</string>
+    <string name="stats_import">Bring in the history</string>
+    <string name="stats_import_none">Nothing brought in yet</string>
+    <string name="stats_import_has">%1$d plays · %2$s</string>
+    <string name="stats_importing">Reading…</string>
+    <string name="stats_import_done">%1$d plays brought in</string>
+    <string name="stats_import_fail">No Spotify history found in those files</string>
+    <string name="stats_clear">Remove the history brought in</string>
+    <string name="stats_note">On Spotify\'s privacy page ask for the \"Extended streaming history\" (all plays, up to 30 days) or the \"Account data\" (a year, about 5 days); a ZIP comes by email. Pick the ZIP, or all the JSON files in it at once. They are read on this phone only and sent nowhere. Bringing in again replaces the history brought in before.</string>
 </resources>
