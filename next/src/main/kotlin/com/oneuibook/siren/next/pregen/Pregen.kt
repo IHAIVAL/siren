@@ -183,8 +183,14 @@ object Pregen {
         fun loggedIn(): Boolean
         /** On a network at all ([byHand]) or on one without a data plan. */
         fun network(byHand: Boolean): Boolean
-        /** A page of the liked songs (Spotify's /me/tracks, newest first); null when it could not be read. */
-        fun likedPage(offset: Int): JSONObject?
+        /** A page of the liked songs (Spotify's /me/tracks, newest first); null when it could not be read (tests; the app gives [likedList]). */
+        fun likedPage(offset: Int): JSONObject? = null
+        /**
+         * The liked list's one reader (2.0.0 item 9, F3): the app's is the one the ✓ read too; by default one over
+         * [likedPage], kept in [dir].
+         */
+        fun likedList(): com.oneuibook.siren.next.spotify.LikedList =
+            com.oneuibook.siren.next.spotify.LikedList(File(dir, LIST_FILE), { likedPage(it) }, { null }, { waitMs() }, { sleep(it) }, { now() })
         /** The song's lyrics looked up as when it plays; null when the lookup failed. */
         fun lyrics(t: Track): LyricsFor?
         /** The song's lyrics as kept now (a video, a page or a pick may have filled them in since). */
@@ -221,66 +227,26 @@ object Pregen {
     /** The liked list kept between runs (0.0.12 feedback B/D: the list is not read whole every six hours). */
     const val LIST_FILE = "liked_list.json"
     /** A kept list is used this long while the first page shows the same count and newest song. */
-    const val LIST_KEEP_MS = 24L * 3600 * 1000
+    const val LIST_KEEP_MS = com.oneuibook.siren.next.spotify.LikedList.KEEP_MS
     /** Between two pages of the liked list (it was 0: a thousand songs were twenty requests in six seconds). */
-    const val PAGE_GAP_MS = 1500L
+    const val PAGE_GAP_MS = com.oneuibook.siren.next.spotify.LikedList.WEB_GAP_MS
 
     /** True after a run whose list stopped short (Spotify asked to wait): no song is taken as unliked from it. */
     @Volatile var listShort = false
         private set
 
     /**
-     * The liked songs, newest first; null when Spotify could not be read. (0.0.12 feedback B/D, Spotify's waits that
-     * left home's rows empty: likely this list read whole at every run) The list kept from the last run is used for a
-     * day while the first page has the same count and newest song; the pages are asked 1.5 s apart; a wait (429) stops
-     * the reading, and no run starts during one.
+     * The liked songs, newest first; null when Spotify could not be read. Read through the app's one reader (2.0.0 item 9,
+     * F3, [Env.likedList]): the kept list while its first page shows the same count and newest song, else the pages
+     * paced (web player 1.5 s apart, developer API 30 s); nothing during a wait (429).
      */
     private fun liked(env: Env): List<Track>? {
         listShort = false
-        if (env.waitMs() > 0L) return null
-        val first = env.likedPage(0) ?: return null
-        val total = first.optInt("total", -1)
-        val head = first.optJSONArray("items")?.optJSONObject(0)?.optJSONObject("track")?.optString("id").orEmpty()
-        val kept = readList(env.dir)
-        if (kept != null && kept.total == total && kept.head == head && env.now() - kept.at < LIST_KEEP_MS) return kept.tracks.mapNotNull(SpotifyMapping::track)
-        val out = ArrayList<Track>()
-        val raw = ArrayList<JSONObject>()
+        val r = env.likedList().read({ cancel }) ?: return null
+        if (!r.whole) listShort = true
         val seen = HashSet<String>()
-        var offset = 0
-        var o: JSONObject = first
-        while (out.size < MAX_SONGS && !cancel) {
-            val items = o.optJSONArray("items") ?: break
-            for (i in 0 until items.length()) {
-                val tj = items.optJSONObject(i)?.optJSONObject("track") ?: continue
-                if (tj.optBoolean("is_local")) continue
-                val t = SpotifyMapping.track(tj) ?: continue
-                if (seen.add(t.id.value)) { out += t; raw += tj }
-            }
-            if (items.length() < 50 || o.isNull("next")) { writeList(env.dir, KeptList(env.now(), total, head, raw)); return out }
-            offset += 50
-            env.sleep(PAGE_GAP_MS)
-            if (env.waitMs() > 0L) break
-            o = env.likedPage(offset) ?: break
-        }
-        if (cancel || out.size >= MAX_SONGS) return out
-        // stopped short: the songs read, then the rest of the last whole list; none of them counted as unliked
-        listShort = true
-        kept?.tracks?.mapNotNull(SpotifyMapping::track)?.forEach { if (seen.add(it.id.value)) out += it }
-        return out
-    }
-
-    private class KeptList(val at: Long, val total: Int, val head: String, val tracks: List<JSONObject>)
-
-    private fun readList(dir: File): KeptList? = runCatching {
-        val o = JSONObject(File(dir, LIST_FILE).readText())
-        val a = o.getJSONArray("tracks")
-        KeptList(o.getLong("at"), o.getInt("total"), o.getString("head"), (0 until a.length()).map { a.getJSONObject(it) })
-    }.getOrNull()
-
-    private fun writeList(dir: File, l: KeptList) = runCatching {
-        dir.mkdirs()
-        File(dir, LIST_FILE).writeText(JSONObject().put("at", l.at).put("total", l.total).put("head", l.head)
-            .put("tracks", org.json.JSONArray().apply { l.tracks.forEach { put(it) } }).toString())
+        return r.tracks.asSequence().filter { !it.optBoolean("is_local") }.mapNotNull(SpotifyMapping::track)
+            .filter { seen.add(it.id.value) }.take(MAX_SONGS).toList()
     }
 
     /** A run (its own thread): every liked song made ready; true when it got through all of them. */
@@ -515,14 +481,8 @@ object Pregen {
             val cm = app.getSystemService(ConnectivityManager::class.java) ?: return false
             return cm.activeNetwork != null && (byHand || !cm.isActiveNetworkMetered)
         }
-        // (API_MIN_PLAN C12: the web player first. b63 self test: with the web player not signed in it never answered and
-        // nothing was made ahead at all; then the developer API, the list kept a day and read 1.5 s a page ([liked]).
-        // The first page is the one the app's liked ticks and home read, one kept answer)
-        override fun likedPage(offset: Int): JSONObject? {
-            val path = if (offset == 0) "/me/tracks?limit=50" else "/me/tracks?limit=50&offset=$offset"
-            val s = app.browse.spotify
-            return runCatching { s.webOnly(path) }.getOrNull() ?: runCatching { s.get(path) }.getOrNull()
-        }
+        // (API_MIN_PLAN C12 + 2.0.0 item 9 F3: the one reader the ✓ use too; the web player first, the developer API paced)
+        override fun likedList() = app.browse.liked.list
         override fun waitMs() = app.browse.spotify.browseWaitMs()
         override fun onScreen() = app.onScreen
         override fun lyrics(t: Track) = app.lyrics.ahead(t)

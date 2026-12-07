@@ -345,20 +345,24 @@ class BrowseDataTest {
         val f = Fixtures("like4")
         val all = (1..120).map { "s$it" }
         for (o in listOf(0, 50, 100)) f.ok(if (o == 0) LikedSongs.FIRST else "/me/tracks?limit=50&offset=$o", likedPage(all, o))
-        LikedSongs(f.spotify, f.now, f.prefs) { f.clock }.check(listOf("s1"))
+        // (2.0.0 item 9, F3: the list kept in a file across restarts, as the app's; the pages paced, the waits recorded)
+        val file = java.io.File(f.dir, "liked_list.json")
+        val slept = ArrayList<Long>()
+        LikedSongs(f.spotify, f.now, f.prefs, file, sleep = { slept += it }) { f.clock }.check(listOf("s1"))
         assertEquals("three pages", 3, f.sent.count { it.startsWith("GET /me/tracks") })
-        val again = LikedSongs(f.spotify, f.now, f.prefs) { f.clock + 3_600_000L }
+        assertEquals("no web player: the developer API's pages 30 s apart", 2, slept.count { it == com.oneuibook.siren.next.spotify.LikedList.DEV_GAP_MS })
+        val again = LikedSongs(f.spotify, f.now, f.prefs, file, sleep = { slept += it }) { f.clock + 3_600_000L }
         assertEquals("kept across a restart", all.toSet(), again.ids.value)
         again.check(listOf("s200"))
         assertEquals("within the day: nothing asked", 3, f.sent.count { it.startsWith("GET /me/tracks") })
         f.clock += LikedSongs.LIST_MS + 1
-        val nextDay = LikedSongs(f.spotify, f.now, f.prefs) { f.clock }
+        val nextDay = LikedSongs(f.spotify, f.now, f.prefs, file, sleep = { slept += it }) { f.clock }
         nextDay.check(listOf("s1"))
         assertEquals("the same count and newest song: the first page only", 4, f.sent.count { it.startsWith("GET /me/tracks") })
         f.clock += LikedSongs.LIST_MS + 1
         val fewer = all - "s70"
         for (o in listOf(0, 50, 100)) f.ok(if (o == 0) LikedSongs.FIRST else "/me/tracks?limit=50&offset=$o", likedPage(fewer, o))
-        val changed = LikedSongs(f.spotify, f.now, f.prefs) { f.clock }
+        val changed = LikedSongs(f.spotify, f.now, f.prefs, file, sleep = { slept += it }) { f.clock }
         changed.check(listOf("s1"))
         assertEquals(7, f.sent.count { it.startsWith("GET /me/tracks") })
         assertFalse("unliked elsewhere: gone", changed.isLiked("s70"))
