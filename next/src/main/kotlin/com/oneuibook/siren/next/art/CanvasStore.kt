@@ -54,7 +54,10 @@ class CanvasStore(
     }
 
     /** What Spotify said for a song: its clip's address, or null for none. */
-    class Answer(val url: String?)
+    class Answer(val url: String?, /** The answer named something, but no video this app takes (not "none"). */ val other: Boolean = false)
+
+    /** Why the last clip was not taken (self test's `canvas:` line), or null. */
+    @Volatile var lastSkip: String? = null
 
     enum class Fetched { OK, TOO_BIG, FAILED }
 
@@ -126,18 +129,20 @@ class CanvasStore(
     private fun fetchInto(key: String, into: File): Clip? {
         into.mkdirs(); dir.mkdirs()
         val a = ask("spotify:track:$key") ?: return null
-        val url = a.url ?: run { none(key); return null }
-        if (!allowed(url)) { none(key); return null }
+        // (0.0.14 b63 "캔버스는 전혀 안뜸": only a plain "this song has none" is written down for 7 days; a host or a
+        // kind of address this app does not take, a failed download or strip, is asked again later)
+        val url = a.url ?: run { if (a.other) lastSkip = "not a video" else none(key); return null }
+        if (!allowed(url)) { lastSkip = "host " + (runCatching { URL(url).host }.getOrNull() ?: "?"); return null }
         val raw = File(dir, "$key.part")
         when (fetch(url, raw, MAX_BYTES)) {
             Fetched.TOO_BIG -> { raw.delete(); none(key); return null }
-            Fetched.FAILED -> { raw.delete(); return null }
+            Fetched.FAILED -> { raw.delete(); lastSkip = "download failed"; return null }
             Fetched.OK -> {}
         }
         val out = File(into, "$key.strip")
         val size = runCatching { strip(raw, out) }.getOrNull()
         raw.delete()
-        if (size == null || size.size < 2 || size[0] <= 0 || size[1] <= 0 || !out.isFile) { out.delete(); none(key); return null }
+        if (size == null || size.size < 2 || size[0] <= 0 || size[1] <= 0 || !out.isFile) { out.delete(); lastSkip = "strip failed"; return null }
         val f = File(into, "$key.mp4")
         f.delete()
         if (!out.renameTo(f)) { out.delete(); return null }
@@ -149,6 +154,12 @@ class CanvasStore(
     private fun retry(id: TrackId) = synchronized(this) { later[id] = clock() + RETRY_MS }
 
     private fun none(key: String) = record.put(key, Rec(false, at = clock()))
+
+    /** Every "none" written down goes (asked again); the clips stay. */
+    fun forgetNone() = record.retain { k -> record.get(k)?.has == true }
+
+    /** Songs in the record with a clip / written down as none. */
+    fun counts(): Pair<Int, Int> = record.counts()
 
     private fun publish(id: TrackId, c: Clip) = made.update { it + (id to c) }
 
@@ -292,6 +303,8 @@ class CanvasRecord(private val file: File) {
     @Synchronized fun put(key: String, r: CanvasStore.Rec) { all()[key] = r; save() }
 
     @Synchronized fun retain(keep: (String) -> Boolean) { all().keys.retainAll(keep); save() }
+
+    @Synchronized fun counts(): Pair<Int, Int> = all().values.count { it.has } to all().values.count { !it.has }
 
     private fun all(): HashMap<String, CanvasStore.Rec> = map ?: load().also { map = it }
 

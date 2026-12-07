@@ -316,7 +316,12 @@ object SpotifyOpen : WebCatalog {
             val (code, text) = send("canvas", hash, vars) ?: run { canvasNote = "no answer"; return null }
             if (code == 429) { coolUntil = System.currentTimeMillis() + 60_000; canvasNote = "429"; return null }
             val a = if (code == 200) SpotifyOpenMap.canvasAnswer(text) else null
-            if (a != null) { canvasNote = "ok " + (if (a.url != null) "clip " + (Uri.parse(a.url).host ?: "?") else "none (" + a.type + ")"); return a }
+            if (a != null) {
+                canvasNote = "ok " + (if (a.url != null) "clip " + (Uri.parse(a.url).host ?: "?")
+                    else if (a.raw.isNotEmpty()) "not a video: " + (Uri.parse(a.raw).host ?: "?") + " " + (Uri.parse(a.raw).path ?: "").substringAfterLast('.').take(8) + " (" + a.type + ")"
+                    else "none (" + a.type + ")")
+                return a
+            }
             canvasNote = "$code " + (try { SpotifyOpenMap.skeleton(JSONObject(text), 4).take(300) } catch (_: Exception) { text.take(120) })
             if (!relearned && text.contains("PersistedQuery", true)) {
                 relearned = true

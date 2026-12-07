@@ -69,9 +69,13 @@ class CanvasStoreTest {
         r.store.follow(state(a))
         assertTrue(r.fetched.isEmpty())
         assertNull(r.store.ready.value[id(a)])
+        assertEquals("host evil.example", r.store.lastSkip)
         r.now += CanvasStore.RETRY_MS + 1
         r.store.follow(state(a))
-        assertEquals("written down as none", 1, r.asked.size)
+        // (0.0.14 b63 "캔버스는 전혀 안뜸": a host this app does not take is not "this song has none"; asked again later,
+        // never fetched)
+        assertEquals("not written down as none", 2, r.asked.size)
+        assertTrue(r.fetched.isEmpty())
     }
 
     @Test fun tooBigIsNone() {
@@ -84,6 +88,25 @@ class CanvasStoreTest {
         r.now += CanvasStore.RETRY_MS + 1
         r.store.follow(state(a))
         assertEquals("written down as none", 1, r.asked.size)
+    }
+
+    /** 0.0.14 b63: an answer naming something that is no video this app takes is asked again; b63's "none"s are forgotten once. */
+    @Test fun onlyAPlainNoneIsWrittenDownAndNonesCanBeForgotten() {
+        val r = Rig()
+        r.answers = { CanvasStore.Answer(null, other = true) }
+        r.store.follow(state(a))
+        r.now += CanvasStore.RETRY_MS + 1
+        r.store.follow(state(a))
+        assertEquals("asked again", 2, r.asked.size)
+        r.answers = { CanvasStore.Answer(null) }
+        r.store.follow(state(b))
+        assertEquals(0 to 1, r.store.counts())
+        r.store.forgetNone()
+        assertEquals(0 to 0, r.store.counts())
+        r.now += CanvasStore.RETRY_MS + 1
+        r.answers = { CanvasStore.Answer(clipUrl) }
+        r.store.follow(state(b))
+        assertTrue(r.store.ready.value[id(b)] != null)
     }
 
     @Test fun noneIsRememberedForSevenDays() {

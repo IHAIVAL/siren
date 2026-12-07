@@ -41,7 +41,7 @@ object SpotifyOpenMap {
      * What the `canvas` query said for a song: [url] is its looping clip (https, an .mp4), or null when the song has none
      * (no canvas, a still picture, or a clip given by file id alone).
      */
-    class CanvasAnswer(@JvmField val url: String?, @JvmField val type: String, @JvmField val fileId: String)
+    class CanvasAnswer(@JvmField val url: String?, @JvmField val type: String, @JvmField val fileId: String, @JvmField val raw: String = "")
 
     private val CANVAS_URI = Regex("spotify:track:[A-Za-z0-9]{22}")
 
@@ -54,12 +54,16 @@ object SpotifyOpenMap {
     @JvmStatic fun canvasAnswer(text: String?): CanvasAnswer? {
         val o = try { JSONObject(text ?: return null) } catch (_: Exception) { return null }
         val data = o.optJSONObject("data") ?: return null
-        val c = data.optJSONObject("trackUnion")?.optJSONObject("canvas") ?: return CanvasAnswer(null, "", "")
+        // (0.0.14 b63 "캔버스는 전혀 안뜸": a missing song or canvas field is no answer, asked again; only a canvas that
+        // is there and null means the song has none)
+        val tu = data.optJSONObject("trackUnion") ?: return null
+        if (!tu.has("canvas")) return null
+        val c = tu.optJSONObject("canvas") ?: return CanvasAnswer(null, "", "")
         val raw = c.optString("url", "").takeIf { !c.isNull("url") }.orEmpty()
         val type = c.optString("type", ""); val fileId = c.optString("fileId", "")
         val u = try { Uri.parse(raw) } catch (_: Exception) { null }
         val video = u != null && "https".equals(u.scheme, true) && !u.host.isNullOrEmpty() && (u.path ?: "").lowercase().endsWith(".mp4")
-        return CanvasAnswer(if (video) raw else null, type, fileId)
+        return CanvasAnswer(if (video) raw else null, type, fileId, raw)
     }
 
     /**
