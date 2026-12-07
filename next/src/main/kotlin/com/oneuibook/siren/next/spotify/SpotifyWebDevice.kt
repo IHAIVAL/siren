@@ -452,17 +452,21 @@ window.onSpotifyWebPlaybackSDKReady = function() {
   ['initialization_error','authentication_error','account_error','playback_error','autoplay_failed'].forEach(function(n) {
     player.addListener(n, function(e) { Siren.onError(__N, n, '' + ((e && e.message) || '')); });
   });
-  player.addListener('player_state_changed', function(s) {
-    if (!s) { Siren.onNoState(__N); return; }
-    var t = s.track_window && s.track_window.current_track, al = t && t.album;
-    Siren.onState(__N, JSON.stringify({
-      paused: !!s.paused, position: s.position || 0, duration: s.duration || (t && t.duration_ms) || 0,
-      shuffle: !!s.shuffle, repeat_mode: s.repeat_mode || 0, context_uri: (s.context && s.context.uri) || '',
-      id: (t && t.id) || '', uri: (t && t.uri) || '', name: (t && t.name) || '',
+  function song(t) {
+    var al = t && t.album;
+    return { id: (t && t.id) || '', uri: (t && t.uri) || '', name: (t && t.name) || '', duration: (t && t.duration_ms) || 0,
       album_name: (al && al.name) || '', album_uri: (al && al.uri) || '',
       images: (al && al.images) ? al.images.map(function(im){ return {url: im.url || '', width: im.width || 0}; }) : [],
-      artists: (t && t.artists) ? t.artists.map(function(a){ return {name: a.name || '', uri: a.uri || ''}; }) : []
-    }));
+      artists: (t && t.artists) ? t.artists.map(function(a){ return {name: a.name || '', uri: a.uri || ''}; }) : [] };
+  }
+  player.addListener('player_state_changed', function(s) {
+    if (!s) { Siren.onNoState(__N); return; }
+    var w = s.track_window || {}, t = w.current_track, o = song(t);
+    o.paused = !!s.paused; o.position = s.position || 0; o.duration = s.duration || o.duration;
+    o.shuffle = !!s.shuffle; o.repeat_mode = s.repeat_mode || 0; o.context_uri = (s.context && s.context.uri) || '';
+    // (0.0.12 feedback C: the songs it plays next, autoplay's too, known here without asking Spotify's queue)
+    o.next = (w.next_tracks || []).map(song);
+    Siren.onState(__N, JSON.stringify(o));
   });
   player.connect();
 };

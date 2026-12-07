@@ -73,11 +73,14 @@ object SpotifyMapping {
         )
     }
 
+    /** The SDK state's song as a [Track], or null when it names none. */
+    fun trackOf(s: SdkState): Track? = s.trackId.ifEmpty { null }?.let {
+        Track(TrackId.of(Source.SPOTIFY, it), s.name, s.artists.joinToString(", "), s.album, s.durationMs, s.image(ART_PX),
+            albumId = s.albumUri.substringAfter("spotify:album:", ""), artistId = s.artistUris.firstOrNull()?.substringAfter("spotify:artist:", "").orEmpty())
+    }
+
     fun fromSdk(s: SdkState, deviceId: String, deviceName: String): SpotifySnapshot = SpotifySnapshot(
-        track = s.trackId.ifEmpty { null }?.let {
-            Track(TrackId.of(Source.SPOTIFY, it), s.name, s.artists.joinToString(", "), s.album, s.durationMs, s.image(ART_PX),
-                albumId = s.albumUri.substringAfter("spotify:album:", ""), artistId = s.artistUris.firstOrNull()?.substringAfter("spotify:artist:", "").orEmpty())
-        },
+        track = trackOf(s),
         playing = !s.paused,
         positionMs = s.positionMs,
         shuffle = s.shuffle,

@@ -83,6 +83,25 @@ class UpNext(
     @Volatile private var dirty = false
     fun changed(now: Boolean = true) { dirty = true; if (now) { val my = ++seq; later(SETTLE_MS) { if (my == seq) load() } } }
 
+    /**
+     * The in-app player's own next songs ([SdkState.next]) while it plays [now] (0.0.12 feedback C, "무한 재생 켜져있을때
+     * 다음곡 로딩이 바로 안되니까 한박자씩 느린듯"): when the list is empty or starts with another song, they go at its
+     * head at once, without a request (Spotify's queue may be held by a wait, and lists nothing past the end of a place
+     * where autoplay goes on), so the next song's cover, mirror and lyrics are made ahead. Main thread.
+     */
+    fun fromPlayer(now: com.oneuibook.siren.next.state.TrackId, next: List<Track>) {
+        if (next.isEmpty()) return
+        val st = store.value
+        if (st.track?.id != now || next.any { it.id == now }) return
+        if (st.upNext.firstOrNull()?.id == next.first().id) return
+        listFor = now
+        emptyFor = null
+        store.update { s ->
+            if (s.track?.id != now) s
+            else s.copy(upNext = next + s.upNext.filter { c -> next.none { it.id == c.id } })
+        }
+    }
+
     /** A row was played from (old playFromActiveQueue): the rows before it and itself go, the rest stays for it. */
     fun playedFrom(i: Int) {
         val t = store.value.upNext.getOrNull(i) ?: return

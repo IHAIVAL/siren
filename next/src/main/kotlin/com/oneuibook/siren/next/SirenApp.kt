@@ -157,6 +157,10 @@ class SirenApp : Application() {
             override fun onReady(deviceId: String) = spotify.onDeviceReady(deviceId)
             override fun onState(state: SdkState) {
                 spotify.onSdkState(state)
+                // (0.0.12 feedback C) the player's own next songs at the head of 이어서 재생, before Spotify's queue answers
+                if (::upNext.isInitialized && spotify.inAppActive && !(::mixed.isInitialized && mixed.isActive)) com.oneuibook.siren.next.spotify.SpotifyMapping.trackOf(state)?.let { now ->
+                    upNext.fromPlayer(now.id, state.next.mapNotNull { com.oneuibook.siren.next.spotify.SpotifyMapping.trackOf(it) })
+                }
                 // (a shared playlist's Spotify song: its end is read here, old UnifiedPlaylist.onSpotifyWebState)
                 main.post { if (::mixed.isInitialized) mixed.onSpotifyState(state.trackId, state.paused, state.positionMs, state.durationMs) { it() } }
             }

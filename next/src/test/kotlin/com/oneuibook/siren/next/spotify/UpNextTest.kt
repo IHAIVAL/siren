@@ -80,4 +80,39 @@ class UpNextTest {
         up.playedFrom(1)
         assertEquals(listOf("Song 4"), store.value.upNext.map { it.title })
     }
+
+    /**
+     * 0.0.12 feedback C ("무한 재생 켜져있을때 다음곡 로딩이 바로 안되니까 한박자씩 느린듯"): with Spotify's queue held by a
+     * wait (429) and nothing left in the place (autoplay), the in-app player's own next songs (the SDK's next_tracks, as
+     * the page sends them) head the list at once without a request, so the next two are among the songs made ahead.
+     */
+    @Test fun thePlayersOwnNextSongsWithoutAskingSpotify() {
+        var asked = 0
+        answer = { asked++; throw RuntimeException("429") }
+        val json = JSONObject().put("paused", false).put("position", 1000).put("duration", 200_000).put("id", "t1").put("uri", "spotify:track:t1")
+            .put("name", "Song 1").put("artists", org.json.JSONArray().put(JSONObject().put("name", "A")))
+            .put("next", org.json.JSONArray()
+                .put(JSONObject().put("id", "t8").put("uri", "spotify:track:t8").put("name", "Autoplay 8").put("duration", 180_000)
+                    .put("album_name", "X").put("images", org.json.JSONArray().put(JSONObject().put("url", "https://i.scdn.co/image/a8").put("width", 640)))
+                    .put("artists", org.json.JSONArray().put(JSONObject().put("name", "B"))))
+                .put(JSONObject().put("id", "t9").put("uri", "spotify:track:t9").put("name", "Autoplay 9").put("artists", org.json.JSONArray())))
+        val sdk = SdkState.parse(json.toString())!!
+        assertEquals(listOf("t8", "t9"), sdk.next.map { it.trackId })
+        val now = SpotifyMapping.trackOf(sdk)!!
+        store.update { it.copy(track = now) }
+        up.fromPlayer(now.id, sdk.next.mapNotNull { SpotifyMapping.trackOf(it) })
+        assertEquals(listOf("Autoplay 8", "Autoplay 9"), store.value.upNext.map { it.title })
+        assertEquals("the cover to make ahead", "https://i.scdn.co/image/a8", store.value.upNext.first().artUrl)
+        assertEquals("made ahead: this song and the next two", listOf("t1", "t8", "t9"), store.value.prebuild.map { it.id.local })
+        assertEquals("no request", 0, asked)
+        // Spotify's queue failing afterwards keeps them
+        up.follow(store.value)
+        assertEquals(listOf("Autoplay 8", "Autoplay 9"), store.value.upNext.map { it.title })
+        // the same head again changes nothing; the song moving on drops the played one
+        up.fromPlayer(now.id, sdk.next.mapNotNull { SpotifyMapping.trackOf(it) })
+        assertEquals(2, store.value.upNext.size)
+        store.update { it.copy(track = store.value.upNext.first()) }
+        up.follow(store.value)
+        assertEquals(listOf("Autoplay 9"), store.value.upNext.map { it.title })
+    }
 }
