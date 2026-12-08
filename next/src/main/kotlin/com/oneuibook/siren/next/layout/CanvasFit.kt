@@ -4,17 +4,204 @@ package com.oneuibook.siren.next.layout
  * Where a Canvas clip stands in the player's stage (docs/CANVAS_PLAN.md 3). [stage]: the pane on one column, the left
  * half on two.
  *
- * Always as wide as the stage, from the very top (under the status bar), never cropped at the sides (user 12-07).
- *  - A stage narrower than the clip: the rest below is the ambient glow, its seam behind the plateau (0.0.15 b65 user
- *    "캔버스와 앰비언트 구분선 안보이게 플래토를 좀 내려서 가리자").
- *  - A wider one: the clip loses its foot, never a band at the sides (b65 G6, user "영상 폭 = 플래토 폭 이상, 위아래
- *    자름" and "가로는 위아래만 자르면 되겠네"; cut from the foot, which is behind the plateau anyway: the user's default,
- *    "위 기준").
+ * b68 item 16 (user 12-08 01:08–01:09 "캔버스 왜 모든게 전체 전체화면으로 나오지" / "그건 블랙바 들어간거만 하기로
+ * 했잖아"), back to the plan's rule of 12-07 11:18 (D2 "좌우를 안자르고", D3 the YouTube full-screen ambient round it):
+ *  - F1 a stage narrower than the clip's shape: as wide as the stage, from its very top (under the status bar); the rest
+ *    below is the ambient glow, its seam behind the plateau (b65 "플래토를 좀 내려서 가리자").
+ *  - F2 a wider one: as tall as the stage, in its middle, never cropped; the sides are the clip's own ambient glow.
+ *  - F3 when that leaves only thin sides (the clip at least [FILL_AT] of the stage's width) it fills the width and loses
+ *    a little of its foot instead (폴드 울트라 on its side: 3.4 %). Between [FILL_AT] − [RAMP] and [FILL_AT] the width
+ *    moves on from one to the other, so a stage that grows or shrinks never makes the clip jump.
+ *  - C4 a clip with black bands baked in ([banded], judged on its picture only, 2.0.0 b68 item 1): the same, but it fills
+ *    the width from [BANDED_FILL_AT] (HERO's 0.82 picture on the 폴드 울트라 main screen: 715 of 750dp → 750).
+ * The box may reach past the stage's foot; it is placed from the stage's top (b68 C2: never centred up and down), so
+ * only the foot is cut.
+ *  - 2.0.1 b69 item 5 (user "영상 조금 더 넓혀", 폴드 울트라 main): F2's clip is never narrower than [minW] (the plateau
+ *    under it): 490 → 543dp there, its edges on the plateau's; the foot it gains is cut (it is behind the plateau and
+ *    the strip), the top stays at the stage's top.
  */
 object CanvasFit {
-    fun box(stage: Box, clipW: Int, clipH: Int): Box {
+    const val FILL_AT = 0.92f
+    const val BANDED_FILL_AT = 0.90f
+    /** (wide enough that the lyrics opening on the 폴드 split, the stage shrinking 3.4dp a step, moves the clip on, B65LayoutTest) */
+    const val RAMP = 0.12f
+
+    fun box(stage: Box, clipW: Int, clipH: Int, banded: Boolean = false, minW: Float = 0f): Box {
         if (clipW <= 0 || clipH <= 0 || stage.w <= 0f || stage.h <= 0f) return stage
         val ar = clipW.toFloat() / clipH
-        return Box.ltwh(stage.l, stage.t, stage.w, stage.w / ar)
+        val wideH = stage.w / ar
+        // F1: the width reaches first
+        if (wideH <= stage.h) return Box.ltwh(stage.l, stage.t, stage.w, wideH)
+        val tallW = stage.h * ar
+        val at = if (banded) BANDED_FILL_AT else FILL_AT
+        // (the sides left, both together, against the ones shown: none up to (1 − at) of the stage, all of them from
+        // RAMP more, straight between, so the clip's width never moves faster than the stage's own)
+        val gap = stage.w - tallW
+        val g0 = (1f - at) * stage.w
+        val g1 = (1f - at + RAMP) * stage.w
+        val shown = if (gap <= g0) 0f else if (gap >= g1) gap else g1 * (gap - g0) / (g1 - g0)
+        val w = maxOf(stage.w - shown, minOf(minW, stage.w))
+        return Box.ltwh(stage.l + (stage.w - w) / 2f, stage.t, w, w / ar)
+    }
+
+    /**
+     * b68 item 1 B2' (user "커버는 자르지 않고 메인은 … 이쁘게"): which windows show a banded clip's picture alone — the
+     * main screens (the unfolded inner screen whole or split, a tablet, a tall inner screen upright). The cover screen and
+     * a phone, upright or on its side, keep the whole file, bands and all.
+     */
+    fun cropsBands(kind: WindowKind): Boolean = when (kind) {
+        WindowKind.UPRIGHT_SINGLE, WindowKind.WIDE_SINGLE, WindowKind.WIDE_SIDE, WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT -> true
+        else -> false
+    }
+
+    /** The soft band's share of the clip's short side where it meets its glow (0.0.16 C3). */
+    const val SOFT = 0.06f
+    /** b68 B3: the foot's soft band where it is in the open, above the plateau (a banded clip's picture on a main screen). */
+    const val OPEN_SOFT = 0.12f
+    /** 2.0.3 C3: a banded picture's side soft band at least this wide (dp) where it is narrowed to keep the sharp part the plateau's. */
+    const val MIN_SOFT = 12f
+
+    /**
+     * A clip's [pic]ture box and its whole [file]'s box (the same unless its bands are cut away, above and below it), with
+     * the width of its soft bands (dp): [soft] at the sides, [foot] at its foot (where the glow meets it).
+     */
+    data class Placed(val pic: Box, val file: Box,
+                      val soft: Float = SOFT * minOf(pic.w, pic.h), val foot: Float = SOFT * minOf(pic.w, pic.h)) {
+        val cropped: Boolean get() = file.t < pic.t - 0.01f || file.b > pic.b + 0.01f
+    }
+
+    /** The [plateau] where it stands in [stage]'s column (the clip's floor and, for a banded picture, its foot), else null. */
+    fun plateauIn(stage: Box, plateau: Box?): Box? =
+        plateau?.takeIf { it.w > 1f && it.l >= stage.l - 1f && it.r <= stage.r + 1f }
+
+    /**
+     * 2.0.3 G1 (user "전체화면 캔버스 여전히 플래토보다 좁은데. 더 넓히고"): the width of a clip shaped [ar] whose sharp
+     * part, inside its side soft bands, is [sharp] wide: the bands lie outside the plateau's width, never on it.
+     */
+    fun sharpFloor(sharp: Float, ar: Float): Float = sharp / (1f - 2f * SOFT * minOf(1f, 1f / ar))
+
+    /**
+     * Where a clip [w] × [h] with [cutTop] / [cutBottom] band rows stands on [stage]: on a window that [crops] them its
+     * picture alone is fitted (C4, [banded]), the file laid round it so the bands fall outside; else the whole file.
+     * [plateau]: the plateau's box (taken where it stands in the stage's column, [plateauIn]).
+     *  - 2.0.3 G1: an ordinary clip's sharp part (the box less its side soft bands) is at least the plateau's width
+     *    (폴드 울트라 main 543 → 618dp, the foot it gains behind the plateau and the strip).
+     *  - 2.0.3 C3 (user's card 12-08 14:27 KST "플래토 위에 전부 보임"): a banded picture on a main screen with the plateau
+     *    under it stands from the stage's top, the biggest whose foot stays above the plateau's top (a square one on the
+     *    폴드 울트라 main: 590 × 590dp); C4 never narrower than the plateau (a tall one's foot goes
+     *    behind it); C5 never wider than the stage (a wide one fills the width, above the plateau). Its side soft bands
+     *    narrow (to [MIN_SOFT] at least) so the sharp part keeps the plateau's width where it can.
+     */
+    fun placed(stage: Box, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean, plateau: Box? = null,
+               /** 2.5.0 V1: where the picture stands in the open space above the plateau, 0 = top … 1 = on the plateau ([shift]). */
+               pos: Float = 0f): Placed {
+        val plate = plateauIn(stage, plateau)
+        val ph = h - cutTop - cutBottom
+        val cut = cutTop > 0 && cutBottom > 0 && ph > 0 && w > 0 && h > 0
+        if (!crops || !cut) {
+            val floor = if (plate != null && w > 0 && h > 0) sharpFloor(plate.w, w.toFloat() / h) else 0f
+            val b = box(stage, w, h, minW = floor)
+            // (2.0.0: these windows show the whole file, bands and all; the picture inside it is what is placed)
+            val s = if (w > 0) b.w / w else 0f
+            val top = if (cut) cutTop * s else 0f
+            val bottom = if (cut) cutBottom * s else 0f
+            val dy = shift(stage, plate, b.t + top, b.h - top - bottom, pos)
+            if (kotlin.math.abs(dy) < 0.01f) return Placed(b, b)
+            val f = b.offset(0f, dy)
+            return Placed(f, f)
+        }
+        val ar = w.toFloat() / ph
+        val pic0 = if (plate == null) box(stage, w, ph, banded = true) else {
+            val above = (plate.t - stage.t) * ar
+            val pw = minOf(stage.w, maxOf(above, plate.w))
+            Box.ltwh(stage.l + (stage.w - pw) / 2f, stage.t, pw, pw / ar)
+        }
+        val pic = pic0.offset(0f, shift(stage, plate, pic0.t, pic0.h, pos))
+        val s = pic.w / w
+        val file = Box(pic.l, pic.t - cutTop * s, pic.r, pic.b + cutBottom * s)
+        val short = minOf(pic.w, pic.h)
+        val soft = if (plate == null) SOFT * short else ((pic.w - plate.w) / 2f).coerceIn(MIN_SOFT, maxOf(MIN_SOFT, SOFT * short))
+        // (b68 B3: a picture's foot in the open, above the plateau or short of the stage's foot, gets the wider soft band)
+        val open = if (plate != null) pic.b <= plate.t + 1f else pic.b < stage.b - 1f
+        return Placed(pic, file, soft, (if (open) OPEN_SOFT else SOFT) * short)
+    }
+
+    /** 2.5.0 V2: the setting's defaults, the cover screen and phones (whole file) and the main screens (picture alone). */
+    const val POS_COVER = 0.5f
+    const val POS_MAIN = 0f
+
+    /**
+     * 2.5.0 V1 (user "커버에서도 조금은 위로 올려야겠다. 위치 배분이 이상해" / "이 위치배분 문제를 앱내 설정값으로"): how far
+     * (dp, + down) a picture now at [picT], [picH] high moves so it stands at [pos] of the open space between the stage's
+     * top and the plateau's top (the stage's foot without one): 0 at the top, 1 on the plateau. A picture taller than that
+     * space stands at its top (a banded one's top band goes above the stage; an ordinary clip filling it is not moved).
+     * Vaundy HERO on the 폴드 울트라 cover screen: its picture 186 → 104dp at 50 %, as much dark above it as below.
+     */
+    fun shift(stage: Box, plate: Box?, picT: Float, picH: Float, pos: Float): Float {
+        val openB = plate?.t ?: stage.b
+        val free = openB - stage.t - picH
+        return stage.t + pos.coerceIn(0f, 1f) * maxOf(0f, free) - picT
+    }
+
+    /** 2.0.3 K1: [a] and [b] mixed straight by [k], every edge and band alike. */
+    fun blend(a: Placed, b: Placed, k: Float): Placed =
+        Placed(lerp(a.pic, b.pic, k), lerp(a.file, b.file, k), lerp(a.soft, b.soft, k), lerp(a.foot, b.foot, k))
+}
+
+/**
+ * 2.0.3 K1 / K2 (user "전환 애니메이션 꿀렁이는거 없애기"; 폴드 울트라 main, lyrics opening: 546 → 496 → 531 → 377dp):
+ * while the player changes its form (the lyrics, the queue / info pane, split ↔ full, the tablet's second pane) the clip's
+ * place is never fitted again from the stage of that frame (the plateau floor came and went, the fill ramp grew it on the
+ * way); it is its resting places at either end mixed straight by the one progress the plateau and the lyrics move by. The
+ * ramp and the floor work at rest and while the split handle is dragged (the progress is at rest then, the share moves).
+ * The controls' dip on the lyrics page is left out: the clip stands where the plateau rests.
+ */
+object ClipPlace {
+    private const val EPS = 0.0005f
+
+    private class Field(val get: (com.oneuibook.siren.next.state.Progress) -> Float,
+                        val set: (com.oneuibook.siren.next.state.Progress, Float) -> com.oneuibook.siren.next.state.Progress)
+
+    private val FIELDS = listOf(
+        Field({ it.lyrics }, { p, v -> p.copy(lyrics = v) }),
+        Field({ it.sheet }, { p, v -> p.copy(sheet = v) }),
+        Field({ it.expand }, { p, v -> p.copy(expand = v) }),
+        Field({ it.pane2 }, { p, v -> p.copy(pane2 = v) }),
+    )
+
+    /** The resting progresses round [p], each with its weight (summing to 1): every form value on its way at its two ends. */
+    fun rests(p: com.oneuibook.siren.next.state.Progress): List<Pair<com.oneuibook.siren.next.state.Progress, Float>> {
+        var out = listOf(p.copy(controls = 1f) to 1f)
+        for (f in FIELDS) {
+            val v = f.get(p)
+            if (v <= EPS || v >= 1f - EPS) continue
+            out = out.flatMap { (q, wt) -> listOf(f.set(q, 0f) to wt * (1f - v), f.set(q, 1f) to wt * v) }
+        }
+        return out
+    }
+
+    /** One resting end: the clip's column and the plateau (the content's coordinates) and its weight. */
+    class Rest(val col: Box, val plateau: Box, val weight: Float)
+
+    /** The resting ends round [p]: [now] where it is at rest, else each laid out by [layout]. */
+    fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout,
+                layout: (com.oneuibook.siren.next.state.Progress) -> PlayerLayout): List<Rest> = rests(p).map { (q, wt) ->
+        val r = if (q == p) now else layout(q)
+        val o = r.content
+        Rest((r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h), r.plateau.offset(-o.l, -o.t), wt)
+    }
+
+    /** A clip [w] × [h] (its band rows cut where the window [crops] them) placed at each rest and mixed. */
+    fun place(rests: List<Rest>, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean, pos: Float = 0f): CanvasFit.Placed =
+        mix(rests.map { r -> CanvasFit.placed(r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos) to r.weight })
+
+    /** [parts] mixed by their weights. */
+    fun mix(parts: List<Pair<CanvasFit.Placed, Float>>): CanvasFit.Placed {
+        if (parts.size == 1) return parts[0].first
+        fun sum(f: (CanvasFit.Placed) -> Float) = parts.fold(0f) { a, (pl, wt) -> a + f(pl) * wt }
+        return CanvasFit.Placed(
+            Box(sum { it.pic.l }, sum { it.pic.t }, sum { it.pic.r }, sum { it.pic.b }),
+            Box(sum { it.file.l }, sum { it.file.t }, sum { it.file.r }, sum { it.file.b }),
+            sum { it.soft }, sum { it.foot })
     }
 }

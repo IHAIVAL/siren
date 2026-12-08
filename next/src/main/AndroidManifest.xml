@@ -25,6 +25,9 @@
         <intent>
             <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
         </intent>
+        <!-- the self test says whether the other Siren app (released or test build) is on this phone too -->
+        <package android:name="io.github.ihaival.siren" />
+        <package android:name="io.github.ihaival.siren.next" />
     </queries>
 
     <application
@@ -88,6 +91,15 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- 2.0.0 item 20: media keys from other apps (Good Lock's remote, music widgets), as 0.20.0's MediaButtons -->
+        <receiver
+            android:name=".playback.MediaButtons"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
 
         <!-- P5 (old PregenJob): liked songs' lyrics and mirrors made ahead, on Wi-Fi, battery not low (Settings > Storage) -->
         <service

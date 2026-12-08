@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.browse
 
 import android.content.SharedPreferences
+import com.oneuibook.siren.next.spotify.LikedList
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,6 +22,11 @@ class LikedSongs(
     private val spotify: SpotifyBrowse,
     private val io: Executor,
     private val prefs: SharedPreferences? = null,
+    /** Where the liked list is kept between reads ([list]; the app's is the one Pregen kept before); null: in memory. */
+    listFile: java.io.File? = null,
+    /** Where the list is read: its pages go up to 30 s apart, so not on the browse threads (the app gives its own). */
+    private val slow: Executor = io,
+    private val sleep: (Long) -> Unit = { Thread.sleep(it) },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
@@ -29,12 +35,22 @@ class LikedSongs(
         /** A list that could not be read whole is tried again after this long. */
         const val RETRY_MS = 10 * 60_000L
         private const val PREF = "liked_known"
-        private const val PAGE = 50
         /** At most this many liked songs are read (newest first). */
-        const val MAX = 5000
+        const val MAX = LikedList.MAX
         /** The liked list's first page, the one home's "좋아요" shelf and the library read too (one kept answer). */
-        const val FIRST = "/me/tracks?limit=50"
+        const val FIRST = LikedList.FIRST
+        /**
+         * Just connected (2.0.0 item 9, F4): the first page's ✓ at once, the rest of the list only after this long, so
+         * the first screens' own requests (and the web player's sign-in) go first.
+         */
+        const val FIRST_REST_MS = 60_000L
     }
+
+    /** The liked list's one reader (2.0.0 item 9, F3): the ✓ here and the songs made ahead read the same list, kept once. */
+    val list: LikedList = LikedList(listFile,
+        { o -> runCatching { spotify.webOnly(LikedList.path(o)) }.getOrNull() },
+        { o -> runCatching { spotify.get(LikedList.path(o)) }.getOrNull() },
+        spotify::browseWaitMs, sleep, now)
 
     private val _ids = MutableStateFlow<Set<String>>(emptySet())
     /** Spotify track ids known to be liked. */
@@ -45,6 +61,8 @@ class LikedSongs(
     @Volatile private var listHead = ""
     @Volatile private var triedAt = Long.MIN_VALUE / 2
     private val reading = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** Signing out moves it on: a read going for the old account adds nothing. */
+    @Volatile private var generation = 0
 
     init {
         runCatching {
@@ -66,7 +84,11 @@ class LikedSongs(
     fun isLiked(id: String) = id in _ids.value
 
     /** Signed out: nothing is known any more. */
-    fun forget() { _ids.value = emptySet(); listAt = 0L; listTotal = -1; listHead = ""; prefs?.edit()?.remove(PREF)?.apply() }
+    fun forget() {
+        generation++
+        _ids.value = emptySet(); listAt = 0L; listTotal = -1; listHead = ""; prefs?.edit()?.remove(PREF)?.apply()
+        slow.execute { list.forget() }
+    }
 
     /** Songs read from the liked list are liked. */
     fun learn(likedIds: Collection<String>) {
@@ -84,39 +106,31 @@ class LikedSongs(
         if (t - listAt < LIST_MS || t - triedAt < RETRY_MS) return
         if (!reading.compareAndSet(false, true)) return
         triedAt = t
-        io.execute { try { readList() } finally { reading.set(false) } }
+        slow.execute { try { readList() } finally { reading.set(false) } }
     }
 
     /**
-     * The whole liked list (off the main thread): its first page, and when the count or the newest song changed since the
-     * last whole read, every page. A list that stops short (Spotify asks to wait) only adds what it read.
+     * The liked list (off the main thread), through [list]: its first page, and when the count or the newest song changed
+     * since the last whole read, every page, paced (F3). The ✓ fill in page by page. The first time (just connected, F4)
+     * only the first page at once, the rest after [FIRST_REST_MS]. A list that stops short (Spotify asks to wait) only
+     * adds what it read.
      */
     private fun readList() {
-        val first = runCatching { spotify.get(FIRST) }.getOrNull() ?: return
-        val total = first.optInt("total", -1)
-        val head = idAt(first, 0)
-        if (listAt > 0 && total == listTotal && head == listHead) { listAt = now(); save(); return }
-        val read = LinkedHashSet<String>()
-        var page: JSONObject = first
-        var offset = 0
-        while (true) {
-            val items = page.optJSONArray("items") ?: break
-            for (i in 0 until items.length()) idAt(page, i).takeIf { it.isNotEmpty() }?.let { read += it }
-            offset += PAGE
-            if (items.length() < PAGE || page.isNull("next") || offset >= MAX || (total in 0..offset)) {
-                _ids.value = withWaiting(read, _ids.value)
-                listAt = now(); listTotal = total; listHead = head
+        val g = generation
+        val firstTime = listAt == 0L
+        val r = list.read({ generation != g }, { page -> if (generation == g) learn(page.map { it.optString("id") }.filter { it.isNotEmpty() }) },
+            if (firstTime) FIRST_REST_MS else 0L) ?: return
+        if (generation != g) return
+        when {
+            r.unchanged || r.whole -> {
+                if (!r.unchanged || firstTime) _ids.value = withWaiting(r.ids().toSet(), _ids.value)
+                listAt = now(); listTotal = r.total; listHead = r.head
                 save()
-                return
             }
-            page = runCatching { spotify.get("/me/tracks?limit=$PAGE&offset=$offset") }.getOrNull() ?: break
+            // stopped short: what was read is liked (learned page by page); nothing is taken as unliked from a part
+            else -> learn(r.ids())
         }
-        // stopped short: what was read is liked; nothing is taken as unliked from a part of the list
-        learn(read)
     }
-
-    private fun idAt(page: JSONObject, i: Int): String =
-        page.optJSONArray("items")?.optJSONObject(i)?.let { it.optJSONObject("track") ?: it }?.optString("id").orEmpty()
 
     /**
      * The ♡'s likes kept while Spotify asks the app to wait (old Player.queueLike, PORT_PLAN 3.1); the app sets it.

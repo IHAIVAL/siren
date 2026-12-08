@@ -141,10 +141,10 @@ dependencies {
 // The behaviour test (ui/BehaviourTest: the whole app driven by touches on every device) needs the app's own
 // animations to run; under Robolectric, Compose keeps the frame clock of the first activity a JVM shows, so after other
 // UI tests nothing would move. It runs in a JVM of its own, right after the other unit tests. So does the lyrics
-// picture test (ui/LyricsShotTest): the lyrics library lays its lines out off the main thread and shows them on a later
+// picture test (ui/LyricsShotTest, and ui/CaptionClockTest): the lyrics library lays its lines out off the main thread and shows them on a later
 // frame, which never comes after another UI test.
 tasks.withType<Test>().configureEach {
-    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); isFailOnNoMatchingTests = false }
+    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); isFailOnNoMatchingTests = false }
 }
 afterEvaluate {
     val unit = tasks.named<Test>("testDebugUnitTest")
@@ -153,7 +153,7 @@ afterEvaluate {
         group = "verification"
         testClassesDirs = files(provider { unit.get().testClassesDirs })
         classpath = files(provider { unit.get().classpath })
-        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest") }
+        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest") }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

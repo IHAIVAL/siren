@@ -116,8 +116,14 @@ object Pairs {
             if (at[j] < 0) continue
             var k = 0
             while (k + 1 < ns && start[k + 1] <= at[j]) k++
-            val t0 = r.lines[k].startMs
-            val t1 = if (k + 1 < ns) r.lines[k + 1].startMs else t0 + 4000
+            // (2.0.0 b68 M2: inside the line's own span, not up to the next line's start: a line sung 4 s with 2 s of rest
+            // after it lit its second half a beat late. The span: its end when the lyrics give one, else [SPAN_SHARE] of
+            // the way to the next line, the shorter)
+            val line = r.lines[k]
+            val t0 = line.startMs
+            val next = if (k + 1 < ns) r.lines[k + 1].startMs else t0 + 4000
+            var t1 = t0 + Math.round((next - t0) * SPAN_SHARE)
+            if (line.explicitEnd && line.endMs > t0) t1 = minOf(t1, line.endMs)
             val l = maxOf(1, start[k + 1] - start[k])
             t[j] = t0 + Math.round((at[j] - start[k]).toDouble() / l * maxOf(0L, t1 - t0))
         }
@@ -153,6 +159,59 @@ object Pairs {
         return r.copy(lines = out)
     }
 
+    /**
+     * A page's lines on synced lyrics, the one way every source does it (2.0.0 b68 M1, user 12-08 01:00 "앱뮤 … 싱크
+     * 한박자씩 느린거 같은데"): word-synced lyrics (Apple's TTML, another source's word timing) keep their own lines,
+     * words and times, and only the page's translations and pronunciations are laid on them ([overlay]); line-synced
+     * lyrics take the page's lines ([retime]). Null as they return null.
+     */
+    fun lay(r: Lyrics, pairs: List<PageLine>, wantKo: Boolean, keepMissing: Keep = Keep.ALL): Lyrics? =
+        if (r.wordSynced) overlay(r, pairs, wantKo) else retime(r, pairs, wantKo, keepMissing)
+
+    /**
+     * The page's translations and pronunciations on the synced lines, whatever the line breaks, the lines left as they
+     * are (M1): each page line found in the synced text ([align], as [retime]) goes on the synced line it starts in;
+     * several page lines in one synced line are joined; a page line over several synced lines goes on the first. Synced
+     * lines no page line starts in keep their own. Null when too little of the page is found (as [retime]).
+     */
+    fun overlay(r: Lyrics, pairs: List<PageLine>, wantKo: Boolean): Lyrics? {
+        if (!r.synced || r.lines.isEmpty() || pairs.size < 3) return null
+        val ns = r.lines.size
+        val sb = StringBuilder()
+        val start = IntArray(ns + 1)
+        for (k in 0 until ns) { start[k] = sb.length; sb.append(norm(r.lines[k].text)) }
+        start[ns] = sb.length
+        val s = sb.toString()
+        if (s.isEmpty()) return null
+        val norms = pairs.map { norm(it.orig) }
+        val (at, endAt) = align(s, norms) ?: greedy(s, norms)
+        val covered = BooleanArray(s.length)
+        var foundChars = 0; var foundLines = 0
+        for (j in pairs.indices) {
+            if (at[j] < 0) continue
+            for (c in at[j] until endAt[j]) covered[c] = true
+            foundChars += norms[j].length; foundLines++
+        }
+        val pageEnough = foundChars * 2 >= norms.sumOf { it.length }
+        if (foundLines < 3 || !pageEnough && covered.count { it } * 10 < s.length * 6) return null
+        val ko = arrayOfNulls<MutableList<String>>(ns)
+        val pron = arrayOfNulls<MutableList<String?>>(ns)
+        for (j in pairs.indices) {
+            if (at[j] < 0) continue
+            var k = 0
+            while (k + 1 < ns && start[k + 1] <= at[j]) k++
+            pairs[j].ko?.takeIf { it.isNotEmpty() }?.let { (ko[k] ?: ArrayList<String>().also { l -> ko[k] = l }) += it }
+            (pron[k] ?: ArrayList<String?>().also { l -> pron[k] = l }) += pairs[j].pron
+        }
+        val lines = r.lines.mapIndexed { k, l ->
+            val tr = ko[k]?.joinToString(" ")
+            val pr = pron[k]?.takeIf { p -> p.all { !it.isNullOrEmpty() } }?.joinToString(" ")
+            if (tr == null && pr == null) l
+            else l.copy(trans = if (wantKo && tr != null) tr else l.trans, pron = pr ?: l.pron)
+        }
+        return r.copy(lines = lines)
+    }
+
     /** What [retime] does with a page's lines not found in the synced text. */
     enum class Keep {
         /** None of them (a page whose lines are each a synced line's, as Bugs' own). */
@@ -164,6 +223,9 @@ object Pairs {
         /** As [BETWEEN], and only lines in kana or kanji (a blog: other text can sit between the lyrics too). */
         BETWEEN_LYRIC,
     }
+
+    /** The share of the way to the next line a line without an end of its own is taken to be sung (M2, my default). */
+    const val SPAN_SHARE = 0.85
 
     /** At most this many lines not found in a row are kept between found ones. */
     const val BETWEEN_RUN = 2

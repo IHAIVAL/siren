@@ -11,4 +11,8 @@
     <string name="canvas_show_clip">영상 보기</string>
     <string name="canvas_liked_clear">좋아요 곡 Canvas 영상 지우기</string>
     <string name="canvas_liked_note">좋아요 곡의 Canvas 영상도 이 작업이 Wi-Fi에서 1 GB까지 미리 받아 둬요.</string>
+    <string name="canvas_pos">영상 세로 위치</string>
+    <string name="canvas_pos_cover">커버 화면·폰</string>
+    <string name="canvas_pos_main">메인 화면</string>
+    <string name="canvas_pos_note">플레이어 조작부 위 빈 공간에서 영상이 서는 자리예요. 0 %는 맨 위, 100 %는 조작부 바로 위예요. 영상이 그 공간보다 짧을 때만 움직여요.</string>
 </resources>

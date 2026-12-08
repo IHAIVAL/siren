@@ -22,7 +22,15 @@ class PlaybackService : MediaSessionService() {
         val app = application as SirenApp
         session = MediaSession.Builder(this, app.sessionPlayer)
             .setSessionActivity(app.openAppIntent())
+            .setCallback(object : MediaSession.Callback {
+                // (2.0.0 item 20 G3: which apps connect, for the self-test; the answer is Media3's own)
+                override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+                    EventLogs.mediaKeys.add("connected " + controller.packageName)
+                    return super.onConnect(session, controller)
+                }
+            })
             .build()
+        app.sessionPlayer.sender = { session?.controllerForCurrentRequest?.packageName }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session

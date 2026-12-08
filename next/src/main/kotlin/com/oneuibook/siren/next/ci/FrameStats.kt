@@ -53,6 +53,8 @@ object FrameStats {
     private var since = SystemClock.elapsedRealtime()
     private var frames = 0
     private var janky = 0
+    /** Janky frames while the liked songs were being made ahead (2.0.0 item 9, F6: told apart at once). */
+    private var jankyPregen = 0
     private var dropped = 0
     private var deadlineSum = 0L
     private val buckets = longArrayOf(8, 12, 17, 25, 33, 50, 100, Long.MAX_VALUE)
@@ -68,6 +70,13 @@ object FrameStats {
     private val scenes = HashMap<String, LongArray>()
     /** long messages -> [count, ns, max ns] */
     private val longMsgs = HashMap<String, LongArray>()
+    /**
+     * (2.0.0 b68 item 13 K1/K4) Frames per screen that is set with [page]: [frames, late, total ns, UI-thread ns,
+     * RenderThread sync + issue ns, GPU ns, (2.0.1 L4 a) late frames while a hidden web page was alive]. The lyrics
+     * page's line in the self test is read from here.
+     */
+    private val pages = LinkedHashMap<String, LongArray>()
+    @Volatile private var pageNow: String? = null
     private class Worst(val total: Long, val text: String)
     private val worst = ArrayList<Worst>()
 
@@ -84,6 +93,9 @@ object FrameStats {
         if (log != messages) { messages = log; if (log) logMessages() else Looper.getMainLooper().setMessageLogging(null) }
         window?.let { w -> try { w.removeOnFrameMetricsAvailableListener(listener) } catch (_: Throwable) {} }
         window = a.window
+        // (b68 K1: the lyrics library's own trace points are sections of this record too)
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.begin = { n -> begin(n) }
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.end = { n, t -> end(n, t) }
         refreshHz = try { a.display?.refreshRate ?: 0f } catch (_: Throwable) { 0f }
         a.window.addOnFrameMetricsAvailableListener(listener, h)
     }
@@ -179,8 +191,17 @@ object FrameStats {
         // the UI thread's part of this frame, where its sections ran
         val uiEnd = vsync + p[1] + p[2] + p[3] + p[4] + 1_000_000L
         val isJank = total > deadline + 500_000L || gpu > deadline
+        val pg = pageNow
+        // (2.0.1 b69 L4 a: a hidden web page alive at this frame, which may share the RenderThread)
+        val web = if (isJank) WebPages.names() else ""
         synchronized(lock) {
+            if (pg != null) {
+                val a = pages.getOrPut(pg) { LongArray(7) }
+                a[0]++; if (isJank) a[1]++; if (web.isNotEmpty()) a[6]++
+                a[2] += total; a[3] += p[1] + p[2] + p[3] + p[4]; a[4] += p[5] + p[6]; a[5] += gpu
+            }
             frames++
+            countAfterSeek(intended, total, isJank)
             dropped += drop
             deadlineSum += deadline
             val totalMs = total / 1_000_000L
@@ -188,6 +209,7 @@ object FrameStats {
             fine[(total / 500_000L).toInt().coerceIn(0, fine.size - 1)]++
             if (!isJank) return
             janky++
+            if (com.oneuibook.siren.next.pregen.Pregen.running) jankyPregen++
             for (k in p.indices) phase[k] += p[k]
             // sections of this frame, newest first, until before the frame's start
             val inFrame = LinkedHashMap<String, Long>()
@@ -225,11 +247,123 @@ object FrameStats {
                 for (k in 0 until 9) if (p[k] >= 500_000L) sb.append(' ').append(phaseNames[k]).append('=').append(ms(p[k]))
                 for ((name, d) in inFrame) sb.append(" [").append(name).append(' ').append(ms(d)).append(']')
                 sb.append(msgs)
+                if (com.oneuibook.siren.next.pregen.Pregen.running) sb.append(" | pregen running")
+                if (web.isNotEmpty()) sb.append(" | web: ").append(web)
                 worst.add(Worst(total, sb.toString()))
                 worst.sortByDescending { it.total }
                 while (worst.size > 15) worst.removeAt(worst.size - 1)
             }
         }
+    }
+
+    /**
+     * The screen the next frames belong to (b68 K1), e.g. "lyrics page"; null: none of them. A lyrics probe switched
+     * on in Settings > Debug is part of the name, so one record compares the two.
+     */
+    @JvmStatic fun page(name: String?) {
+        if (!enabled) return
+        pageBase = name
+        val p = com.mocharealm.accompanist.lyrics.ui.LyricsHooks.probe
+        pageNow = if (name == null || p == 0) name else "$name (${probeName(p)} off)"
+    }
+
+    /** The screen [page] named last, without the probe. */
+    @Volatile private var pageBase: String? = null
+
+    /** The screen shown now as [page] named it (no probe in it), e.g. "lyrics page"; null: none named. */
+    @JvmStatic fun pageBaseName(): String? = pageBase
+
+    /** (2.0.1 b69 T1/L4) The lyrics probe changed while a screen is shown: its next frames go under the new name. */
+    @JvmStatic fun probeChanged() = page(pageBase)
+
+    /** What [page] set last, with the probe (tests). */
+    internal fun pageName(): String? = pageNow
+
+    @JvmStatic fun probeName(p: Int): String = when (p) {
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NO_FADE -> "fade layer"
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NO_CAPTION_FILL -> "caption fill"
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_CAPTION_FROZEN -> "caption clock"
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NO_LINE_LAYERS -> "line layers"
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NO_GLOW -> "glow"
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_WEB_HOLD -> "new web pages"
+        else -> "none"
+    }
+
+    /** One line per screen set with [page]: "lyrics page: 812 frames, mean 9.1 ms (ui 3.2, render 1.1, gpu 6.0), late 3.1 %". */
+    @JvmStatic fun pageLines(): String = synchronized(lock) {
+        val sb = StringBuilder()
+        for ((name, a) in pages) {
+            if (a[0] == 0L) continue
+            sb.append(name).append(": ").append(a[0]).append(" frames, mean ").append(ms(a[2] / a[0]))
+                .append(" ms (ui ").append(ms(a[3] / a[0])).append(", render ").append(ms(a[4] / a[0])).append(", gpu ").append(ms(a[5] / a[0]))
+                .append(String.format(Locale.US, "), late %.1f %%", 100.0 * a[1] / a[0]))
+            if (a[6] > 0) sb.append(", late with a hidden web page ").append(a[6])
+            sb.append('\n')
+        }
+        sb.toString()
+    }
+
+    /**
+     * 2.0.1 b69 item 2 L4 (a): what the lyrics library drew since the last report: caption rows drawn and those that read
+     * the clock (drawn again every frame), line layers on screen now, lines rasterized and their pages' size. [reset]
+     * starts the counts over.
+     */
+    @JvmStatic fun lyricsLine(reset: Boolean = false): String {
+        val h = com.mocharealm.accompanist.lyrics.ui.LyricsHooks
+        val s = String.format(Locale.US, "lyrics drawing: captions drawn %d (reading the clock %d), line layers now %d, lines rasterized %d (%.1f MB)",
+            h.captionDraws, h.captionClockReads, h.lineLayers, h.rasterized.get(), h.rasterBytes.get() / 1e6)
+        if (reset) {
+            h.captionDraws = 0; h.captionClockReads = 0; h.rasterized.set(0); h.rasterBytes.set(0); h.evictedUnused.set(0)
+            com.oneuibook.siren.next.look.Stage.pouredMade.set(0)
+            rasterSince = SystemClock.elapsedRealtime()
+            synchronized(lock) { seeks = 0; seekFrames = 0; seekLate = 0; seekOver50 = 0; seekWorst = 0L }
+        }
+        return s
+    }
+
+    /**
+     * 2.0.3 R4: lines rasterized a second and those evicted before they were drawn (since the last reset), and the frames
+     * in the second after each lyrics seek.
+     */
+    @JvmStatic fun rasterLine(): String {
+        val h = com.mocharealm.accompanist.lyrics.ui.LyricsHooks
+        val secs = ((SystemClock.elapsedRealtime() - rasterSince) / 1000.0).coerceAtLeast(1.0)
+        return String.format(Locale.US, "lyrics rasters: %.2f lines / s, evicted before drawn %d; poured backgrounds blurred %d\n",
+            h.rasterized.get() / secs, h.evictedUnused.get(), com.oneuibook.siren.next.look.Stage.pouredMade.get()) + seekLine()
+    }
+
+    // ---- (2.0.3 R4, user "가사 끌어내려서 타임스탬프 이동 직후 버벅임") the frames in the second after a lyrics seek ----
+    @Volatile private var rasterSince = SystemClock.elapsedRealtime()
+    /** System.nanoTime of the last seek from a lyric line (0: none yet). */
+    @Volatile private var seekAt = 0L
+    private var seeks = 0
+    private var seekFrames = 0
+    private var seekLate = 0
+    private var seekOver50 = 0
+    private var seekWorst = 0L
+    private const val AFTER_SEEK_NS = 1_000_000_000L
+
+    /** A lyric line was tapped to seek: the frames of the next second are counted apart. */
+    @JvmStatic fun seeked() {
+        seekAt = System.nanoTime()
+        synchronized(lock) { seeks++ }
+    }
+
+    /** Counts a frame that began [intended] (System.nanoTime) and took [total] ns, if it is within a second of a seek. Under [lock]. */
+    internal fun countAfterSeek(intended: Long, total: Long, late: Boolean) {
+        val at = seekAt
+        if (at == 0L || intended < at || intended - at > AFTER_SEEK_NS) return
+        seekFrames++
+        if (late) seekLate++
+        if (total > 50_000_000L) seekOver50++
+        if (total > seekWorst) seekWorst = total
+    }
+
+    /** "after lyrics seeks: 3 seeks, 180 frames in the second after, late 4, over 50 ms 0, worst 31.2 ms" (target: none over 50 ms). */
+    @JvmStatic fun seekLine(): String = synchronized(lock) {
+        if (seeks == 0) "after lyrics seeks: none" else String.format(Locale.US,
+            "after lyrics seeks: %d seeks, %d frames in the second after, late %d, over 50 ms %d, worst %s ms",
+            seeks, seekFrames, seekLate, seekOver50, ms(seekWorst))
     }
 
     private fun ms(ns: Long): String = String.format(Locale.US, "%.1f", ns / 1e6)
@@ -272,7 +406,10 @@ object FrameStats {
             for (k in phase.indices) if (phase[k] / janky >= 300_000L) sb.append(' ').append(phaseNames[k]).append('=').append(ms(phase[k] / janky))
             sb.append('\n')
         }
-        val sec = sections.entries.filter { it.value[1] > 0 }.sortedByDescending { it.value[3] }.take(6)
+        val sec = sections.entries.filter { it.value[1] > 0 }.sortedByDescending { it.value[3] }.take(10)
+        sb.append(pageLines())
+        sb.append(lyricsLine()).append('\n').append(rasterLine()).append('\n')
+        sb.append(LyricsProbe.line()).append('\n')
         if (sec.isNotEmpty()) {
             sb.append("sections (avg ms, max ms, ms in slow frames):\n")
             for ((name, a) in sec) sb.append("  ").append(name).append(": ").append(ms(a[0] / a[1])).append(", ").append(ms(a[2]))
@@ -299,7 +436,11 @@ object FrameStats {
             .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n")
         if (frames > 0) sb.append("frames=").append(frames).append(" janky=").append(janky)
             .append(String.format(Locale.US, " (%.1f%%)", 100f * janky / frames)).append(" listenerDropped=").append(dropped)
-            .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms\n")
+            .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms")
+            .append(" pregenNow=").append(com.oneuibook.siren.next.pregen.Pregen.running).append(" jankyWhilePregen=").append(jankyPregen).append('\n')
+        sb.append(pageLines())
+        sb.append(rasterLine()).append('\n').append(lyricsLine(reset)).append('\n')
+        sb.append(LyricsProbe.line()).append('\n')
         sb.append("total ms histogram:")
         var lo = 0L
         for (b in buckets.indices) {
@@ -328,9 +469,9 @@ object FrameStats {
         for (w in worst) sb.append("  ").append(w.text).append('\n')
         if (reset) {
             since = SystemClock.elapsedRealtime()
-            frames = 0; janky = 0; dropped = 0; deadlineSum = 0
+            frames = 0; janky = 0; jankyPregen = 0; dropped = 0; deadlineSum = 0
             hist.fill(0); fine.fill(0); phase.fill(0)
-            sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear()
+            sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear(); pages.clear()
         }
         sb.toString()
     }

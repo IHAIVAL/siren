@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2.0.0 b68 item 6, plan S3: the old app's split-screen steps (app/…/res strings.xml) -->
+<resources>
+    <string name="selftest_step_split">Open Siren in split screen next to another app (recent apps, tap the app icon, split screen)</string>
+    <string name="selftest_step_unsplit">Make Siren full screen again (drag the divider to the edge)</string>
+</resources>

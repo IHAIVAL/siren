@@ -20,12 +20,13 @@ class PlateauRowsTest {
 
     /** The rows' height is the plateau box's height the layout gives, at every frame of lyrics and sheet, on every device. */
     @Test fun rowsFillThePlateauBoxEverywhere() {
-        for (win in devices) for (l in steps) for (s in steps) {
-            val lay = Layout.compute(win, Progress(open = 1f, lyrics = l, sheet = s))
+        for (win in devices) for (e in floatArrayOf(0f, 1f)) for (l in steps) for (s in steps) {
+            val lay = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = l, sheet = s))
             // (the plateau turns into the raised block only where the queue is a sheet: lay.raise; on two columns the
-            // queue opens in the right column and the card moves as for the lyrics)
-            val rows = PlateauRows.of(lay.plateau.w, s * lay.raise, lay.form, lay.formTo, lay.formK, fold = lay.plateauFold)
-            assertEquals("$win l=$l s=$s", lay.plateau.h, rows.height, 0.05f)
+            // queue opens in the right column and the card moves as for the lyrics; the tablet's panes take the small
+            // plateau, b68 item 22)
+            val rows = PlateauRows.of(lay.plateau.w, s * lay.raise, lay.form, lay.formTo, lay.formK, fold = lay.plateauFold, compact = lay.plateauCompact)
+            assertEquals("$win e=$e l=$l s=$s", lay.plateau.h, rows.height, 0.05f)
         }
     }
 
@@ -38,6 +39,53 @@ class PlateauRowsTest {
             val boxes = transport.filter { r[it].alpha > 0.5f }.map { r[it].box }
             for (i in 1 until boxes.size) assertTrue("w=$w s=$s", boxes[i - 1].r <= boxes[i].l + 0.01f)
         }
+    }
+
+    /**
+     * The small plateau (restored for the tablet's panes, 2.0.0 b68 item 22, user "축소 플래토 꺼내쓰자"): rows evenly
+     * spaced, the same room above and below; no title, no times, no wave; the label row quality + output.
+     */
+    @Test fun compactRowsEvenAndSymmetric() {
+        val r = PlateauRows.of(395f, 0f, compact = 1f)
+        assertEquals(PlateauRows.compactH(PlateauRows.Form()), r.height, 0.01f)
+        val line = r[Part.BAR].box.cy
+        val play = r[Part.PLAY].box
+        val glyph = r[Part.PLAY].sp
+        val glyphTop = play.cy - glyph / 2
+        val glyphFoot = play.cy + glyph / 2
+        assertEquals("room above = room below", line, r.height - glyphFoot, 0.01f)
+        val label = r[Part.QUALITY].box.cy
+        assertEquals("label halfway", label - line, glyphTop - label, 0.01f)
+        assertEquals(label, r[Part.DEVICE].box.cy, 0.01f)
+        for (p in listOf(Part.TITLE, Part.ARTIST, Part.ELAPSED, Part.REMAIN, Part.LYRIC)) assertEquals(p.name, 0f, r[p].alpha, 0f)
+        assertEquals(0f, r.wave, 0f)
+        assertEquals(1f, r[Part.DEVICE].alpha, 0f)
+        // (the tablet's two-column card: its own small form, the buttons inside, apart)
+        val two = PlateauRows.Form(Classic.Form.TWO_COL)
+        for (w in floatArrayOf(450f, 544f)) for (c in steps) {
+            val t = PlateauRows.of(w, 0f, two, compact = c)
+            val inside = Box(0f, 0f, w, t.height)
+            for ((p, it) in t.items) if (it.alpha > 0.5f && p != Part.BAR) assertTrue("$p w=$w c=$c ${it.box}", inside.contains(it.box))
+            val boxes = transport.filter { t[it].alpha > 0.5f }.map { t[it].box }
+            for (i in 1 until boxes.size) assertTrue("w=$w c=$c", boxes[i - 1].r <= boxes[i].l + 0.01f)
+        }
+    }
+
+    /**
+     * 2.0.0 b68 item 29 (user "플래토 재생 다음 이전 버튼만 조금 더 키우기"): on every form and width ⏯ ⏮ ⏭'s glyphs are
+     * 15 % over the old sizes and still inside their touch boxes; shuffle / repeat keep 23dp.
+     */
+    @Test fun transportGlyphsBiggerAndInsideTheirBoxes() {
+        val forms = listOf(PlateauRows.Form(), PlateauRows.Form(cover = true), PlateauRows.Form(Classic.Form.BLEED_SIDE),
+            PlateauRows.Form(Classic.Form.TWO_COL), PlateauRows.Form(Classic.Form.V4), PlateauRows.Form(Classic.Form.STAGE, Classic.STAGE_CARD_H))
+        for (f in forms) for (w in floatArrayOf(300f, 344f, 395f, 460f, 544f)) for (c in floatArrayOf(0f, 1f)) for (s in floatArrayOf(0f, 1f)) {
+            val r = PlateauRows.of(w, s, f, compact = c)
+            for (p in listOf(Part.PREV, Part.PLAY, Part.NEXT)) assertTrue("$p $f w=$w c=$c s=$s ${r[p]}", r[p].sp <= r[p].box.w + 0.01f)
+            if (s == 0f) assertEquals("$f c=$c", PlateauRows.SIDE_DP, r[Part.SHUFFLE].sp, 0.01f)
+        }
+        val r = PlateauRows.of(395f, 0f)
+        assertTrue(r[Part.PLAY].sp > 48f * 1.1f && r[Part.PREV].sp > 36f * 1.1f)
+        assertEquals(21.5f * 1.15f, PlateauRows.FOLD_PLAY_DP, 0.01f)
     }
 
     /** The full plateau (old card, ClassicTest checks its values): title rows with ＋ beside them, wave on, times row, device hidden. */
@@ -53,7 +101,7 @@ class PlateauRowsTest {
         assertEquals(r[Part.SHUFFLE].box.l, 395f - r[Part.REPEAT].box.r, 0.01f)
         assertEquals(395f / 2, r[Part.PLAY].box.cx, 0.01f)
         // (old IconView.sizeDp: ⏯ 48, ⏮ ⏭ 36, shuffle / repeat 23, ＋ 24, whatever their boxes)
-        assertEquals(48f, r[Part.PLAY].sp, 0f); assertEquals(36f, r[Part.PREV].sp, 0f); assertEquals(23f, r[Part.SHUFFLE].sp, 0f); assertEquals(24f, r[Part.ACTIONS].sp, 0f)
+        assertEquals(48f * 1.15f, r[Part.PLAY].sp, 0.01f); assertEquals(36f * 1.15f, r[Part.PREV].sp, 0.01f); assertEquals(23f, r[Part.SHUFFLE].sp, 0f); assertEquals(24f, r[Part.ACTIONS].sp, 0f)
     }
 
     /**
@@ -68,7 +116,7 @@ class PlateauRowsTest {
         val narrow = PlateauRows.of(351.6f - 16f, 0f, side)
         assertEquals(48f, narrow[Part.PREV].box.w, 0.01f); assertEquals(48f, narrow[Part.NEXT].box.w, 0.01f)
         assertEquals(72f, narrow[Part.PLAY].box.w, 0.01f)
-        assertEquals(48f, narrow[Part.PLAY].sp, 0f); assertEquals(36f, narrow[Part.PREV].sp, 0f)
+        assertEquals(48f * 1.15f, narrow[Part.PLAY].sp, 0.01f); assertEquals(36f * 1.15f, narrow[Part.PREV].sp, 0.01f)
         // (8dp at least beside ⏯ and beside shuffle / repeat)
         assertTrue(narrow[Part.PREV].box.r <= narrow[Part.PLAY].box.l - 8f)
         assertTrue(narrow[Part.PREV].box.l >= narrow[Part.SHUFFLE].box.r + 8f - 0.01f)
@@ -97,8 +145,8 @@ class PlateauRowsTest {
         assertEquals(68f * 0.62f, r[Part.PLAY].box.w, 0.01f)
         assertEquals(72f * 68f * 0.62f / 88f, r[Part.PREV].box.w, 0.01f)
         // (the glyphs shrink with their buttons: 48 and 36dp by 68 × 0.62 / 88)
-        assertEquals(48f * 68f * 0.62f / 88f, r[Part.PLAY].sp, 0.01f)
-        assertEquals(36f * 68f * 0.62f / 88f, r[Part.PREV].sp, 0.01f)
+        assertEquals(48f * 1.15f * 68f * 0.62f / 88f, r[Part.PLAY].sp, 0.01f)
+        assertEquals(36f * 1.15f * 68f * 0.62f / 88f, r[Part.PREV].sp, 0.01f)
         for (p in listOf(Part.LYRIC, Part.TITLE, Part.ARTIST, Part.BAR, Part.ELAPSED, Part.QUALITY, Part.REMAIN, Part.PREV, Part.PLAY, Part.NEXT))
             assertEquals(p.name, 1f, r[p].alpha, 0f)
         for (p in listOf(Part.SHUFFLE, Part.REPEAT, Part.ACTIONS, Part.DEVICE)) assertEquals(p.name, 0f, r[p].alpha, 0f)
@@ -128,9 +176,9 @@ class PlateauRowsTest {
 
     /** A short window on its side: the old card loses 30dp between the bar and the buttons, which still fit. */
     @Test fun shortWindowClosesUp() {
-        val f = PlateauRows.Form(Classic.Form.PHONE_SIDE, 184f, 30f)
+        val f = PlateauRows.Form(Classic.Form.PHONE_SIDE, 176f + PlateauRows.PHONE_SIDE_ROOM, 30f)
         val r = PlateauRows.of(395f, 0f, f)
-        assertEquals(184f, r.height, 0f)
+        assertEquals(176f + PlateauRows.PHONE_SIDE_ROOM, r.height, 0f)
         assertTrue(r[Part.PLAY].box.b <= r.height)
         // (old ctrlY − seekY = 46; the bar's drawn line is 3dp under seekY on the wide card, see PlateauRows.WIDE_LINE)
         // (0.0.7 feedback 15: PHONE_SIDE_ROOM more between them than old, so ⏯'s glyph keeps clear of the times row)
@@ -184,7 +232,7 @@ class PlateauRowsTest {
         assertEquals(w - 60f, r[Part.REMAIN].box.r, 0.01f)
         assertEquals(w - 34f, r[Part.PLAY].box.cx, 0.01f)
         assertEquals(PlateauRows.FOLD_H / 2f, r[Part.PLAY].box.cy, 0.01f)
-        assertEquals(21.5f, r[Part.PLAY].sp, 0.01f)
+        assertEquals(21.5f * 1.15f, r[Part.PLAY].sp, 0.01f)
         assertEquals("no bar's line", 0f, r[Part.BAR].alpha, 0f)
     }
 }

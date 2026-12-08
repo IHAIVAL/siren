@@ -64,14 +64,18 @@ class B65LayoutTest {
     /** 0.0.16 C1 (recording: the clip jumped as the lyrics opened): the clip's place moves on, never jumps, as the stage does. */
     @Test fun clipPlaceMovesOnWithTheStage() {
         for (win in splits + oneColumn) for (pair in listOf(1080 to 1920, 460 to 1000)) {
-            val boxes = (0..100).map { i ->
+            val stages = (0..100).map { i ->
                 val l = Layout.compute(win, Progress(open = 1f, expand = 1f, lyrics = i / 100f))
-                CanvasFit.box(l.stage ?: l.content, pair.first, pair.second)
+                l.stage ?: l.content
             }
+            val boxes = stages.map { CanvasFit.box(it, pair.first, pair.second) }
             val total = abs(boxes.last().w - boxes.first().w) + abs(boxes.last().h - boxes.first().h) + 1f
             for (i in 1..100) {
                 val d = abs(boxes[i].w - boxes[i - 1].w) + abs(boxes[i].h - boxes[i - 1].h) + abs(boxes[i].t - boxes[i - 1].t)
-                assertTrue("step $i on $win: $d of $total", d <= 0.03f * total + 0.5f)
+                // (b68 item 16: a clip standing whole at the start and as wide at the end changes little in all, so a
+                // step is also allowed what the stage's own step moves it, at most: as wide, its height growing by its own shape's share)
+                val ds = abs(stages[i].w - stages[i - 1].w) + abs(stages[i].h - stages[i - 1].h) + abs(stages[i].t - stages[i - 1].t)
+                assertTrue("step $i on $win: $d of $total (stage $ds)", d <= maxOf(0.03f * total, (1f + pair.second.toFloat() / pair.first) * ds * 1.05f) + 0.5f)
             }
         }
     }

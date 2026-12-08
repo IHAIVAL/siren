@@ -281,8 +281,10 @@ object Classic {
         // block centred on the window's middle (never above the status bar + 8), the cover centred on the block
         // (b30, user "가로에서도 5대5 안지켜짐": the right column is the window's right half exactly, not what is left
         // right of the cover's melt; the mirror stays in the left half, PlayerLayout.stage)
+        // (2.0.0 b68 V3, user "침범시발 침범": 8dp from the middle and 8dp from the window's edge, as the card under the cover
+        // with the lyrics open; it began right on the middle line, 0 / 16, over the cover's melt and the clip's edge)
         val rw = min(W - half - 2f * PLATEAU_FLOAT, W)
-        val l = W - 2f * PLATEAU_FLOAT - rw
+        val l = half + PLATEAU_FLOAT
         val blockH = room + 12f + cardH + STRIP_DOCK_GAP + stripH
         val bb0 = bottomY
         val bt0 = bb0 - blockH

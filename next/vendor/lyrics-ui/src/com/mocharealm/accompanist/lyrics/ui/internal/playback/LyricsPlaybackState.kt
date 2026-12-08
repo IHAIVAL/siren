@@ -25,4 +25,9 @@ internal class RowPlaybackState {
 
 internal class LinePlaybackState(visible: Boolean) {
     val visible = mutableStateOf(visible)
+    /**
+     * (Siren, 2.0.1 b69 item 2 L1) Whether the line is being sung now (its first syllable's start to its last one's end):
+     * only then does its caption read the clock, as [RowPlaybackState.isAnimating] does for rows.
+     */
+    val captionSung = mutableStateOf(false)
 }

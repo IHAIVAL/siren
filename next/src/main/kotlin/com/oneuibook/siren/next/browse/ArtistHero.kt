@@ -1,7 +1,5 @@
 package com.oneuibook.siren.next.browse
 
-import android.app.Activity
-import android.content.ContextWrapper
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
@@ -44,7 +42,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.platform.testTag
@@ -56,7 +53,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.keep.ArtistFetch
@@ -132,7 +128,11 @@ object ArtistLook {
         if (r == null) return null
         if (apple && r.found && r.bg != 0) {
             val logo = keep.file(r.id, ArtistKeep.LOGO)
-            return Shown(r.bg, r.key, r.text1, r.thumb, keep.file(r.id, ArtistKeep.HERO), logo,
+            // (2.0.0 b68 item 17 R2) Apple's colours come the moment its page is read: until its photo is in, Spotify's
+            // photo (and its preview) under them
+            val hero = keep.file(r.id, ArtistKeep.HERO)
+            val thumb = if (hero != null) r.thumb.ifEmpty { r.spotThumb } else r.spotThumb.ifEmpty { r.thumb }
+            return Shown(r.bg, r.key, r.text1, thumb, hero ?: keep.file(r.id, ArtistKeep.SPOT), logo,
                 if (logo != null) r.logoW else 0, if (logo != null) r.logoH else 0, true, r.motion, r.wide)
         }
         // (12-1: Spotify's photo has no padded band, so it keeps the full-width shape)
@@ -384,17 +384,12 @@ private fun Color.toArgb(): Int = ((alpha * 255 + 0.5f).toInt() shl 24) or ((red
  */
 @Composable
 private fun StatusIcons(light: Boolean?, full: Boolean) {
-    val view = LocalView.current
     val want = if (full) light else null
-    DisposableEffect(want, full) {
-        var c: android.content.Context? = view.context
-        while (c is ContextWrapper && c !is Activity) c = c.baseContext
-        val window = (c as? Activity)?.window
-        if (want == null || window == null) return@DisposableEffect onDispose {}
-        val ctl = WindowCompat.getInsetsController(window, view)
-        val before = ctl.isAppearanceLightStatusBars
-        ctl.isAppearanceLightStatusBars = want
-        onDispose { ctl.isAppearanceLightStatusBars = before }
+    // (2.0.1: said through StatusInk, so the player over the bar and the app's theme are weighed in one place)
+    DisposableEffect(want) {
+        if (want == null) return@DisposableEffect onDispose {}
+        com.oneuibook.siren.next.ui.StatusInk.page = want
+        onDispose { if (com.oneuibook.siren.next.ui.StatusInk.page == want) com.oneuibook.siren.next.ui.StatusInk.page = null }
     }
 }
 

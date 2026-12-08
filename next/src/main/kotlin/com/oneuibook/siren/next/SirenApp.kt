@@ -181,13 +181,20 @@ class SirenApp : Application() {
         }
         // a play the user asked for that went nowhere says why on screen (b25 failed silently)
         spotify.onProblem = { p ->
+            // (2.0.0 item 30: another phone's or tablet's Siren that did not answer is said as such, with what to do)
+            val sirenThere = (p.code == SpotifyPlayback.TRANSFER_FAILED || p.code == SpotifyPlayback.REMOTE_GONE) &&
+                com.oneuibook.siren.next.spotify.DeviceNames.isSirenName(p.detail)
+            if (sirenThere) say(getString(R.string.play_siren_asleep, p.detail)) else
             say(when (p.code) {
                 0 -> getString(R.string.play_failed_device)
                 SpotifyPlayback.NO_SOUND -> getString(R.string.play_no_sound, p.detail.ifBlank { getString(R.string.play_no_sound_unknown) })
                 SpotifyPlayback.REMOTE_GONE -> getString(R.string.play_remote_gone, p.detail)
                 SpotifyPlayback.STARTING -> getString(R.string.play_starting)
-                SpotifyPlayback.TRANSFER_FAILED -> getString(R.string.play_transfer_failed, p.detail)
-                else -> getString(R.string.play_failed_code, listOf(p.code.toString(), p.detail).filter { it.isNotBlank() }.joinToString(" "))
+                SpotifyPlayback.TRANSFER_FAILED -> playWhy(-1, p.reason, p.message)?.let { getString(R.string.play_transfer_failed_why, p.detail, it) }
+                    ?: getString(R.string.play_transfer_failed, p.detail)
+                // (2.0.0 item 24 E4: Spotify's reason in words; an unknown one still shows its code and reason)
+                else -> playWhy(p.code, p.detail, p.message)?.let { getString(R.string.play_failed_why, it) }
+                    ?: getString(R.string.play_failed_code, listOf(p.code.toString(), p.detail).filter { it.isNotBlank() }.joinToString(" "))
             })
         }
         // On-device music (old LocalMusic): starting it pauses Spotify, and a Spotify play stops it (PlayRouter)
@@ -256,6 +263,9 @@ class SirenApp : Application() {
         // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
         browse = com.oneuibook.siren.next.browse.BrowseModel(
             com.oneuibook.siren.next.spotify.SpotifyBrowse(api, java.io.File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
+            // (2.0.0 item 9, F3: one liked list for the ✓ and Pregen, read on its own thread, paced)
+            likedFile = java.io.File(com.oneuibook.siren.next.pregen.Pregen.dir(this), com.oneuibook.siren.next.pregen.Pregen.LIST_FILE),
+            likedIo = Executors.newSingleThreadExecutor { Thread(it, "siren-liked").apply { isDaemon = true } },
         )
         browse.local = library
         // (ARTIST_PAGE_PLAN K5: "my" artists' page answers kept in the data folder too)
@@ -292,7 +302,9 @@ class SirenApp : Application() {
             }.getOrNull()?.trim()?.ifEmpty { null }
         }
         val ttmlMisses = com.oneuibook.siren.next.lyrics.Misses(java.io.File(cacheDir, "lyrics_ttml_miss.json"), com.oneuibook.siren.next.lyrics.AppleTtml.MISS_TTL_MS)
-        val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4), isrcOf, ttmlMisses)
+        // (2.0.0 b68 L1: an ISRC not at hand from Deezer's public search, kept per song in files/)
+        val isrcFind = com.oneuibook.siren.next.lyrics.IsrcFind(LyricsHttp.URL, java.io.File(filesDir, com.oneuibook.siren.next.lyrics.IsrcFind.FILE))
+        val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(SyncPick.THREADS), isrcOf, ttmlMisses, isrcFind)
         val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"))
         // (old L1-B4: another version's lyrics when nothing had any; `lyr_loose`, on by default, no settings row in 0.20.0)
         val loose = com.oneuibook.siren.next.lyrics.Loose(pick.providers, Executors.newFixedThreadPool(4),
@@ -312,10 +324,20 @@ class SirenApp : Application() {
             val wantKo = korean && lp.koTrans()
             com.oneuibook.siren.next.lyrics.LyricsTrail.begin(key)
             val sync = lp.asked(sync = true)
-            fill.run(q, pick.find(q, wantKo, sync, key), wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) })
+            // (2.0.0 b68 Q1: the synced lyrics show at once, the translation is laid on when it comes)
+            val synced = pick.find(q, wantKo, sync, key)?.also { lyrics.early(key, it) }
+            // (Q3: a song skipped past goes no further than what it has)
+            if (lyrics.stopped(key)) return@LyricsStore synced
+            fill.run(q, synced, wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) }, stop = { lyrics.stopped(key) })
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
-                ?.let { r -> machineTranslate(r) ?: r }
-        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) })
+                ?.let { r -> if (lyrics.stopped(key)) r else machineTranslate(r) ?: r }
+        }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) },
+            // (2.0.0 b68 Q3: the songs ahead on a thread of their own, so the playing song's lookup comes first)
+            aheadIo = Executors.newSingleThreadExecutor(),
+            // (2.0.0 b68 L4: lyrics found before the song's ISRC was known are looked up once more when it is)
+            isrcKnown = { k -> com.oneuibook.siren.next.lyrics.AppleTtml.ID !in browse.lyrics.asked(sync = true) || isrcOf(k) != null || !isrcFind.saved(k).isNullOrEmpty() },
+            lateIsrc = { t -> com.oneuibook.siren.next.lyrics.AppleTtml.ID in browse.lyrics.asked(sync = true) &&
+                (isrcOf(t.id.value) != null || isrcFind.find(com.oneuibook.siren.next.lyrics.LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value)).isrc != null) })
         // Lyric videos (old LyricsVideoOcr): after synced lyrics in another language come without Korean lines, a fan
         // lyric video's burned-in lines are read in the background (Wi-Fi, charging, Settings > Lyrics) and put on them
         val videoOcr = com.oneuibook.siren.next.lyrics.VideoOcr
@@ -388,6 +410,8 @@ class SirenApp : Application() {
                 gate(s)
                 art.follow(s)
                 canvas.follow(s)
+                // (2.0.0 b68 item 17 R5) the playing and next song's artist page made ready
+                com.oneuibook.siren.next.keep.ArtistSoon.follow(this@SirenApp, s)
                 lyrics.follow(s)
                 lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })
                 // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
@@ -533,4 +557,17 @@ class SirenApp : Application() {
         this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+    /** Item 24 E4: Spotify's refusal reason as a phrase for the failed-play note (null: not one Siren knows). */
+    private fun playWhy(code: Int, reason: String, message: String): String? =
+        when (com.oneuibook.siren.next.spotify.PlayReasons.kind(code, reason, message)) {
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.NOT_CONTROLLABLE -> getString(R.string.why_not_controllable)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.PREMIUM -> getString(R.string.why_premium)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.RATE_LIMITED -> getString(R.string.why_rate_limited)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.NO_DEVICE -> getString(R.string.why_no_device)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.CANT_PLAY_THIS -> getString(R.string.why_cant_play_this)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.NO_MORE_SONGS -> getString(R.string.why_no_more_songs)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.SIGNED_OUT -> getString(R.string.why_signed_out)
+            null -> null
+        }
 }

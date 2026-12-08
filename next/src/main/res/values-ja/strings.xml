@@ -5,6 +5,7 @@
     <!-- N2 test screen (DevShell.kt), removed with N8 -->
     <!-- player (N4) -->
     <string name="this_phone">このスマートフォン</string>
+    <string name="this_tablet">このタブレット</string>
     <string name="a11y_play">再生</string>
     <string name="a11y_pause">一時停止</string>
     <string name="a11y_next">次の曲</string>
@@ -44,6 +45,16 @@
     <string name="play_remote_gone">%1$sに接続できません</string>
     <string name="play_starting">プレーヤーを起動しています</string>
     <string name="play_transfer_failed">%1$sに切り替えられませんでした</string>
+    <string name="play_failed_why">再生リクエストに失敗しました: %1$s</string>
+    <string name="play_transfer_failed_why">%1$sに切り替えられませんでした: %2$s</string>
+    <string name="play_siren_asleep">%1$sが応答しません。そのデバイスのSirenが他のアプリの裏で休んでいる可能性があります。そのデバイスでSirenを開いてください</string>
+    <string name="why_not_controllable">このデバイスはここから操作できません</string>
+    <string name="why_premium">Spotify Premiumが必要です</string>
+    <string name="why_rate_limited">リクエストが多すぎます。しばらくしてからもう一度お試しください</string>
+    <string name="why_no_device">再生中のデバイスがありません</string>
+    <string name="why_cant_play_this">今は再生できない曲またはリストです</string>
+    <string name="why_no_more_songs">スキップできる曲がありません</string>
+    <string name="why_signed_out">Spotifyのログインが切れました。もう一度ログインしてください</string>
     <string name="play_no_sound_unknown">理由不明</string>
     <string name="relogin_streaming">アプリ内で直接再生するには、設定 › アカウントで「再連携」を押してください。</string>
     <string name="lyrics_hook">歌詞を手動で設定</string>
@@ -107,7 +118,7 @@
     <string name="selftest_notice_budget80" formatted="false">今月の要約予算の80%を使用</string>
     <string name="selftest_notice_budget">要約予算を使い切り、要約なしで送信</string>
     <string name="selftest_notice_credit">APIクレジット不足、要約なしで送信</string>
-    <string name="selftest_note">このスマホでしか確認できないことを一度に点検します（30秒ほど）：端末とウィンドウ、今描かれているプレーヤーの配置と画面キャプチャ、カバーとミラー、再生状態と出力先、Spotifyのログインと応答、再生中の曲の歌詞とすべての歌詞提供元。再生には触れません。確認したい画面でプレーヤーを開いたまま実行してください。 最後に向きの変更（折りたたみ端末では開閉も）を順に案内します。スキップできます。</string>
+    <string name="selftest_note">このスマホでしか確認できないことを一度に点検します（30秒ほど）：端末とウィンドウ、今描かれているプレーヤーの配置と画面キャプチャ、カバーとミラー、再生状態と出力先、Spotifyのログインと応答、再生中の曲の歌詞とすべての歌詞提供元。再生には触れません。曲の再生中はプレーヤーを自動で動かします（20秒ほど）：一度閉じてミニバーから開き、カバー・歌詞・再生キュー・曲の情報を順に表示して撮影し、最初の状態に戻します。 最後に向きの変更（折りたたみ端末では開閉も）を順に案内します。スキップできます。</string>
     <string name="selftest_no_relay">このビルドではレポートを送信できません。テキストでコピーしてください</string>
     <string name="lyrics_hook_video">動画内の韓国語訳を読む</string>
     <string name="lyrics_hook_video_sub">YouTubeのリンクをコピーしておくとその動画を、なければ検索して読みます</string>

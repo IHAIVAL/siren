@@ -98,12 +98,16 @@ object Outputs {
 
     /** The label of where the sound is now (§4): the Connect device, else the system's local route, else this phone. */
     fun label(output: OutputDevice, systemRoute: Route?, phone: Glyph = Glyph.DEVICE_PHONE): OutputLabel = when {
-        output.remote -> OutputLabel(output.name, connectGlyph(output.type))
+        output.remote -> OutputLabel(output.name, connectGlyph(output.type, output.name))
         systemRoute != null && systemRoute.kind != OutputDevice.Kind.THIS_PHONE -> OutputLabel(systemRoute.name, routeGlyph(systemRoute))
         else -> OutputLabel("", phone)
     }
 
-    fun connectGlyph(type: String): Glyph = when (type.lowercase(Locale.ROOT)) {
+    /**
+     * A Connect device's icon by the type Spotify reports; another Siren (reported "Computer", as every web player) by
+     * the form its name says (item 26, [DeviceForm.ofSirenName]).
+     */
+    fun connectGlyph(type: String, name: String = ""): Glyph = DeviceForm.ofSirenName(name)?.let(DeviceForm::glyph) ?: when (type.lowercase(Locale.ROOT)) {
         "smartphone" -> Glyph.DEVICE_PHONE
         "tablet" -> Glyph.DEVICE_TABLET
         "computer" -> Glyph.DEVICE_PC

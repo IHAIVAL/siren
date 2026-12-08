@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
         loggedIn = app.auth.loggedIn
         // (the switches the player and pages draw by; again after a settings backup was read in, which re-creates this)
         com.oneuibook.siren.next.settings.Looks.load(getSharedPreferences("siren", MODE_PRIVATE))
+        com.oneuibook.siren.next.settings.CanvasLook.load(getSharedPreferences("siren", MODE_PRIVATE))
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         SpotifyWebDevice.starter = ::startDevice
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.onScreen = true
+        SpotifyWebDevice.onScreenOff(false)
         // the lyrics' Google search needs a window for its hidden page
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(this)
         if (loggedIn) started()
@@ -85,6 +87,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         app.onScreen = false
+        // (2.0.0 item 30: stopped by the screen going off, the in-app Connect device stays reachable for a transfer)
+        SpotifyWebDevice.onScreenOff(getSystemService(android.os.PowerManager::class.java)?.isInteractive == false)
         app.main.removeCallbacks(poll)
         app.browse.spotify.web?.foreground(false)
         if (!com.oneuibook.siren.next.ci.Ci.on) app.sync.onAppEvent()

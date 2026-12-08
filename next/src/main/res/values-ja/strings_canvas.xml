@@ -11,4 +11,8 @@
     <string name="canvas_show_clip">動画を表示</string>
     <string name="canvas_liked_clear">お気に入り曲の Canvas 動画を削除</string>
     <string name="canvas_liked_note">お気に入り曲の Canvas 動画もこの処理で Wi-Fi 接続時に 1 GB まで事前取得します。</string>
+    <string name="canvas_pos">動画の縦位置</string>
+    <string name="canvas_pos_cover">カバー画面・スマホ</string>
+    <string name="canvas_pos_main">メイン画面</string>
+    <string name="canvas_pos_note">操作パネルの上の空いた所で動画が立つ位置です。0 % は一番上、100 % は操作パネルのすぐ上。動画がその空間より短いときだけ動きます。</string>
 </resources>

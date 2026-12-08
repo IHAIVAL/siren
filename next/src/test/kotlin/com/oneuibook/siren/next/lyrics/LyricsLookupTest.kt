@@ -1,0 +1,277 @@
+package com.oneuibook.siren.next.lyrics
+
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.nio.file.Files
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+/** 2.0.0 b68 bundle 나 (items 8, 12, 18): how a song's lyrics are looked up, kept and shown (LyricsStore). */
+@RunWith(RobolectricTestRunner::class)
+class LyricsLookupTest {
+    private val t = Track(TrackId.of(Source.SPOTIFY, "hana"), "花占い", "Vaundy", durationMs = 207_000)
+    private fun state(up: List<Track> = emptyList()) = PlayerState().withTrack(t, PlayerState().palette, upNext = up)
+    private fun lyr(source: String) = Lyrics(listOf(Line(1000, 3000, "line")), true, source, 207_000)
+    private fun drain(io: ExecutorService) { repeat(3) { io.submit {}.get() } }
+
+    @Test fun l4FoundWithoutTheIsrcLookedUpOnceMoreForTheSongsNextStart() {
+        val dir = Files.createTempDirectory("lyr_l4").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        // first play: no ISRC anywhere, QQ's lyrics
+        LyricsStore(dir, io, { _, _ -> lyr("QQ Music") }, isrcKnown = { false }).follow(state())
+        drain(io)
+        // next start: the ISRC is known now (the song info panel was opened): what was kept shows, Apple's is looked up
+        var asked = 0
+        val s2 = LyricsStore(dir, io, { _, _ -> asked++; lyr(AppleTtml.NAME) }, isrcKnown = { true }, lateIsrc = { true })
+        s2.follow(state())
+        drain(io)
+        assertEquals("never swapped while it plays", "QQ Music", (s2.lyrics.value[t.id] as LyricsFor.Found).lyrics.source)
+        assertEquals(1, asked)
+        // the start after that: Apple's, and no more lookups
+        val s3 = LyricsStore(dir, io, { _, _ -> asked++; lyr("x") }, isrcKnown = { true }, lateIsrc = { true })
+        s3.follow(state())
+        drain(io)
+        assertEquals(AppleTtml.NAME, (s3.lyrics.value[t.id] as LyricsFor.Found).lyrics.source)
+        assertEquals("looked up once only", 1, asked)
+        io.shutdown(); dir.deleteRecursively()
+    }
+
+    @Test fun l4LinkedByHandIsNeverLookedUpAgain() {
+        val dir = Files.createTempDirectory("lyr_l4b").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        LyricsStore(dir, io, { _, _ -> lyr("QQ Music") }, isrcKnown = { false }).follow(state())
+        drain(io)
+        var asked = 0
+        val s2 = LyricsStore(dir, io, { _, _ -> asked++; lyr(AppleTtml.NAME) }, pinned = { LyricsFor.Found(lyr("Pasted")) }, isrcKnown = { true }, lateIsrc = { true })
+        s2.follow(state())
+        drain(io)
+        assertEquals(0, asked)
+        assertTrue((s2.lyrics.value[t.id] as LyricsFor.Found).lyrics.source == "Pasted")
+        io.shutdown(); dir.deleteRecursively()
+    }
+
+    // ---------------------------------------------------------------- item 12 (融解sink: Apple's words + yure.me's lines)
+
+    private fun w(start: Long, vararg parts: Pair<String, Long>): List<Word> {
+        var t = start
+        return parts.map { (x, d) -> Word(t, d, x).also { t += d } }
+    }
+
+    @Test fun m1WordSyncedLyricsKeepTheirLinesAndTimingOnlyTheTranslationIsLaidOn() {
+        val base = Lyrics(listOf(
+            Line(1000, 4000, "hello world again", w(1000, "hello " to 1000L, "world " to 1000L, "again" to 1000L)),
+            Line(6000, 8000, "next line", w(6000, "next " to 1000L, "line" to 1000L)),
+            Line(9000, 11000, "here we go", w(9000, "here " to 700L, "we " to 600L, "go" to 700L)),
+            Line(13000, 15000, "last one now", w(13000, "last " to 700L, "one " to 600L, "now" to 700L)),
+        ), synced = true, source = AppleTtml.NAME, srcDurationMs = 200_000)
+        // (the page breaks its lines elsewhere: two page lines in the first synced line, one over the next two)
+        val page = listOf(PageLine("hello world", "안녕 세상"), PageLine("again", "다시"), PageLine("next line here we go", "다음 줄 간다"),
+            PageLine("last one now", "마지막"))
+        val r = onLyrics(base, page, YureFill.LABEL, Pairs.Keep.BETWEEN)!!
+        assertEquals("the lines stay", base.lines.map { it.text }, r.lines.map { it.text })
+        assertEquals("their starts stay", base.lines.map { it.startMs }, r.lines.map { it.startMs })
+        assertEquals("their ends stay", base.lines.map { it.endMs }, r.lines.map { it.endMs })
+        assertEquals("their word timing stays", base.lines.map { it.words }, r.lines.map { it.words })
+        assertEquals(listOf("안녕 세상 다시", "다음 줄 간다", null, "마지막"), r.lines.map { it.trans })
+        assertEquals("yure.me · " + AppleTtml.NAME, r.source)
+    }
+
+    @Test fun m2LineSyncedPageLinesAreTimedInsideTheirLinesOwnSpan() {
+        val base = Lyrics(listOf(Line(0, 6000, "hello world again"), Line(10_000, 0, "next line here"), Line(14_000, 0, "last one now"),
+            Line(18_000, 0, "and the end")), synced = true, source = "LRCLIB")
+        val page = listOf(PageLine("hello world", "가"), PageLine("again", "나"), PageLine("next line", "다"), PageLine("here", "라"),
+            PageLine("last one now", "마"), PageLine("and the end", "바"))
+        val r = Pairs.retime(base, page, wantKo = true)!!
+        val at = r.lines.associate { it.text to it.startMs }
+        // ("again" starts 10 of 15 characters in: inside the sung 6 s, not the 10 s up to the next line)
+        assertEquals(4000L, at["again"])
+        // (no end: 85 % of the way to the next line, "here" 8 of 12 characters in)
+        assertEquals(10_000L + Math.round(8.0 / 12 * 3400), at["here"])
+    }
+
+    private fun keptFile(dir: java.io.File, id: TrackId) = java.io.File(dir,
+        java.security.MessageDigest.getInstance("SHA-1").digest(id.value.toByteArray()).joinToString("") { "%02x".format(it) } + ".json")
+
+    @Test fun m4FilledLyricsKeptUnderTheOldRuleAreLaidAgainOnce() {
+        val dir = Files.createTempDirectory("lyr_m4").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        val old = lyr("Namuwiki · " + AppleTtml.NAME)
+        keptFile(dir, t.id).writeText(org.json.JSONObject().put("at", System.currentTimeMillis()).put("r", 1).put("lyrics", LyricsJson.to(old)).toString())
+        var asked = 0
+        val s = LyricsStore(dir, io, { _, _ -> asked++; lyr("yure.me · " + AppleTtml.NAME) })
+        s.follow(state())
+        drain(io)
+        assertEquals("laid again under rule ${LyricsStore.RULES}", 1, asked)
+        val s2 = LyricsStore(dir, io, { _, _ -> asked++; lyr("x") })
+        s2.follow(state())
+        drain(io)
+        assertEquals("once", 1, asked)
+        // (lyrics no page filled are kept as they are)
+        keptFile(dir, t.id).writeText(org.json.JSONObject().put("at", System.currentTimeMillis()).put("r", 1).put("lyrics", LyricsJson.to(lyr("LRCLIB"))).toString())
+        LyricsStore(dir, io, { _, _ -> asked++; lyr("x") }).follow(state())
+        drain(io)
+        assertEquals(1, asked)
+        io.shutdown(); dir.deleteRecursively()
+    }
+
+    // ---------------------------------------------------------------- item 18 (가사 매칭 속도)
+
+    @Test fun q1TheSyncedLyricsShowBeforeTheTranslationIsFound() {
+        val dir = Files.createTempDirectory("lyr_q1").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        val synced = lyr(AppleTtml.NAME)
+        val filled = synced.copy(lines = synced.lines.map { it.copy(trans = "줄") }, source = "yure.me · " + AppleTtml.NAME)
+        val gate = java.util.concurrent.CountDownLatch(1)
+        lateinit var store: LyricsStore
+        store = LyricsStore(dir, io, { _, key -> store.early(key, synced); gate.await(); filled })
+        store.follow(state())
+        val until = System.currentTimeMillis() + 5000
+        while (store.lyrics.value[t.id] !is LyricsFor.Found && System.currentTimeMillis() < until) Thread.sleep(5)
+        assertEquals("the synced lyrics show while the page is still looked for", synced, (store.lyrics.value[t.id] as LyricsFor.Found).lyrics)
+        gate.countDown()
+        drain(io)
+        assertEquals(filled, (store.lyrics.value[t.id] as LyricsFor.Found).lyrics)
+        // (only what was found in the end is kept)
+        assertEquals(filled, LyricsStore(dir, io, { _, _ -> null }).kept(t.id))
+        io.shutdown(); dir.deleteRecursively()
+    }
+
+    private class Slow(override val id: String, val ms: Long, val r: Lyrics?) : SyncProvider {
+        override val name = id
+        override fun lookup(q: LyricsQuery, wantKorean: Boolean): Lyrics? { Thread.sleep(ms); return r }
+    }
+    private fun synced(src: String, word: Boolean = false) = Lyrics(listOf(Line(1000, 3000, "line", if (word) listOf(Word(1000, 2000, "line")) else null),
+        Line(4000, 6000, "two")), true, src, 207_000)
+
+    @Test fun q2AppleByIsrcEndsTheWaitAtOnce() {
+        val net = LyricsHttp { url, _, _ -> if (url == AppleTtml.ttmlUrl("JPR652100061")) javaClass.classLoader!!.getResourceAsStream("apple-ttml/ja-word.ttml")!!.readBytes().toString(Charsets.UTF_8) else null }
+        val pick = SyncPick(listOf(AppleTtml(net), Slow("lrclib", 4000, synced("LRCLIB"))), Executors.newFixedThreadPool(2))
+        val t0 = System.currentTimeMillis()
+        val r = pick.find(LyricsQuery("Someone", "夜空", "", 225_000, key = "spotify:q2", isrc = "JPR652100061"), false, null, "spotify:q2")!!
+        assertEquals(AppleTtml.NAME, r.source)
+        assertTrue("not waited for LRCLIB: " + (System.currentTimeMillis() - t0) + " ms", System.currentTimeMillis() - t0 < 2000)
+        assertEquals(LyricsTrail.What.CUT, LyricsTrail.of("spotify:q2")!!.first { it.source == "lrclib" }.what)
+    }
+
+    @Test fun q2AfterTheFirstFittingAnswerTheOthersGetAGraceOnly() {
+        val io = Executors.newFixedThreadPool(3)
+        val pick = SyncPick(listOf(Slow("a", 0, synced("A")), Slow("b", 150, synced("B", word = true)), Slow("c", 3000, synced("C", word = true))), io,
+            waitMs = 5000, graceMs = 500)
+        val t0 = System.currentTimeMillis()
+        val r = pick.find(LyricsQuery("Vaundy", "花占い", "", 207_000), false)!!
+        val took = System.currentTimeMillis() - t0
+        assertEquals("a better answer inside the grace still wins", "B", r.source)
+        assertTrue("the slow one is not waited for: $took ms", took < 1500)
+    }
+
+    @Test fun q2NeverLongerThanTheLimit() {
+        val pick = SyncPick(listOf(Slow("a", 3000, synced("A"))), Executors.newFixedThreadPool(1), waitMs = 300, graceMs = 100)
+        val t0 = System.currentTimeMillis()
+        assertEquals(null, pick.find(LyricsQuery("A", "B", "", 207_000), false))
+        assertTrue(System.currentTimeMillis() - t0 < 1500)
+    }
+
+    private val n1 = Track(TrackId.of(Source.SPOTIFY, "next1"), "Next", "Vaundy", durationMs = 200_000)
+    private val n2 = Track(TrackId.of(Source.SPOTIFY, "next2"), "After", "Vaundy", durationMs = 200_000)
+    private fun waitFound(store: LyricsStore, id: TrackId, ms: Long = 3000): Boolean {
+        val until = System.currentTimeMillis() + ms
+        while (store.lyrics.value[id] !is LyricsFor.Found && System.currentTimeMillis() < until) Thread.sleep(5)
+        return store.lyrics.value[id] is LyricsFor.Found
+    }
+
+    @Test fun q3ThePlayingSongNeverWaitsBehindTheSongsAhead() {
+        val dir = Files.createTempDirectory("lyr_q3").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        val ahead = Executors.newSingleThreadExecutor()
+        val gate = java.util.concurrent.CountDownLatch(1)
+        // (the thread for the songs ahead is busy with a slow lookup)
+        ahead.execute { gate.await() }
+        val store = LyricsStore(dir, io, { q, _ -> lyr(q.title) }, aheadIo = ahead)
+        store.follow(state(listOf(n1)))
+        assertTrue("the playing song is found while the songs ahead wait", waitFound(store, t.id))
+        assertTrue(store.lyrics.value[n1.id] is LyricsFor.Looking)
+        // the song ahead plays now before its lookup started: started at once on the playing song's thread
+        store.follow(PlayerState().withTrack(n1, PlayerState().palette, upNext = emptyList()))
+        assertTrue(waitFound(store, n1.id))
+        gate.countDown()
+        drain(ahead); drain(io)
+        io.shutdown(); ahead.shutdown(); dir.deleteRecursively()
+    }
+
+    @Test fun q3ASongSkippedPastStopsAfterItsSyncedLyricsAndIsLookedUpAgainLater() {
+        val dir = Files.createTempDirectory("lyr_q3b").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        val picked = java.util.concurrent.CountDownLatch(1)
+        val skipped = java.util.concurrent.CountDownLatch(1)
+        var filled = 0
+        lateinit var store: LyricsStore
+        store = LyricsStore(dir, io, { q, key ->
+            val synced = lyr(AppleTtml.NAME)
+            store.early(key, synced)
+            if (q.title == t.title) { picked.countDown(); skipped.await() }
+            if (store.stopped(key)) synced else { filled++; synced.copy(source = "yure.me · " + AppleTtml.NAME) }
+        })
+        store.follow(state())
+        picked.await()
+        store.follow(PlayerState().withTrack(n2, PlayerState().palette, upNext = emptyList()))
+        skipped.countDown()
+        drain(io)
+        assertEquals("only the song now playing went on to its translation", 1, filled)
+        // the song plays again: what was found shows at once and it is looked up again to the end
+        var asked = 0
+        val again = LyricsStore(dir, io, { _, _ -> asked++; lyr("yure.me · " + AppleTtml.NAME) })
+        again.follow(state())
+        drain(io)
+        assertEquals(1, asked)
+        assertEquals("yure.me · " + AppleTtml.NAME, (again.lyrics.value[t.id] as LyricsFor.Found).lyrics.source)
+        io.shutdown(); dir.deleteRecursively()
+    }
+
+    @Test fun q5TwoSongsAheadAreLookedUp() {
+        val dir = Files.createTempDirectory("lyr_q5").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        val asked = java.util.Collections.synchronizedList(ArrayList<String>())
+        val n3 = Track(TrackId.of(Source.SPOTIFY, "next3"), "Third", "Vaundy", durationMs = 200_000)
+        val store = LyricsStore(dir, io, { q, _ -> asked += q.title; lyr(q.title) })
+        store.follow(state(listOf(n1, n2, n3)))
+        drain(io)
+        assertEquals(listOf(t.title, n1.title, n2.title), asked.toList())
+        io.shutdown(); dir.deleteRecursively()
+    }
+
+    @Test fun q4AFillSourcesPagesAreFetchedThreeAtATimeAndReadInOrder() {
+        val net = LyricsHttp { url, _, timeout -> assertEquals(4000, timeout); Thread.sleep(300); "body of $url" }
+        val urls = (1..5).map { "https://example.tistory.com/$it" }
+        val t0 = System.currentTimeMillis()
+        val got = Pages.inOrder(net, urls.asSequence()).take(3).toList()
+        val took = System.currentTimeMillis() - t0
+        assertEquals("read in their rank order", urls.take(3), got.map { it.first })
+        assertEquals("body of " + urls[2], got[2].second)
+        assertTrue("three pages in about one page's time: $took ms", took < 800)
+    }
+
+    @Test fun q6TheSourceSheetAndTheSelfTestHaveTheTimes() {
+        val pick = SyncPick(listOf(Slow("a", 120, synced("A")), Slow("b", 0, null)), Executors.newFixedThreadPool(2), waitMs = 2000, graceMs = 300)
+        pick.find(LyricsQuery("Vaundy", "花占い", "", 207_000, key = "spotify:q6"), false, null, "spotify:q6")
+        val steps = LyricsTrail.of("spotify:q6")!!
+        assertTrue(steps.toString(), steps.first { it.source == "a" }.ms >= 100)
+        assertTrue(steps.toString(), steps.first { it.source == "b" }.ms >= 0)
+        // (a lookup's first lyrics and its end)
+        val dir = Files.createTempDirectory("lyr_q6").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        lateinit var store: LyricsStore
+        store = LyricsStore(dir, io, { _, key -> store.early(key, lyr("A")); Thread.sleep(50); lyr("A").copy(lines = listOf(Line(1000, 3000, "line", trans = "줄"))) })
+        store.follow(state())
+        drain(io)
+        val line = LyricsStore.Times.text().lines().last()
+        assertTrue(line, line.startsWith(t.title + ": first ") && line.endsWith("(translation)"))
+        io.shutdown(); dir.deleteRecursively()
+    }
+}

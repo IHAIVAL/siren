@@ -64,6 +64,8 @@ fun PregenGroup(m: BrowseModel) {
         })
         // (user 2026-12-02, "싱크가사 못찾은놈, 정확한 번역 매치 못찾은 애들 모아서 알려줘")
         GroupRow(stringResource(R.string.pregen_gaps), BIcon.LYRICS, gaps, { m.open(Route.Settings("pregen_gaps")) })
+        // (2.0.0 b68 item 31, user "미리만든 가사 미러 캔버스 조회 가능하게": per song, what was made and a look at it)
+        GroupRow(stringResource(R.string.pregen_made), BIcon.LIST, onClick = { m.open(Route.Settings("pregen_made")) })
         GroupRow(stringResource(R.string.pregen_clear), BIcon.CLOSE, mb(bytes), {
             Pregen.clearMirrors(ctx)
             tick++
@@ -101,12 +103,15 @@ private fun state(c: Context): String {
         if (Pregen.running && cur != null) s += "\n" + c.getString(R.string.pregen_notify_title, minOf(Pregen.position + 1, Pregen.total), Pregen.total) +
             "\n" + c.getString(R.string.pregen_now, cur)
         if (!Pregen.running && Pregen.stopped == Pregen.STOP_NETWORK) s += "\n" + c.getString(R.string.pregen_wait_wifi)
+        if (!Pregen.running && Pregen.stopped == Pregen.STOP_BUSY) s += "\n" + c.getString(R.string.pregen_busy)
+        if (!Pregen.running && Pregen.stopped == Pregen.STOP_MORE) s += "\n" + c.getString(R.string.pregen_more)
         return s
     }
     when (Pregen.stopped) {
         Pregen.STOP_LOGIN -> return c.getString(R.string.pregen_need_login)
         Pregen.STOP_NETWORK -> return c.getString(R.string.pregen_wait_wifi)
         Pregen.STOP_LIST -> return c.getString(R.string.pregen_no_list)
+        Pregen.STOP_BUSY -> return c.getString(R.string.pregen_busy)
     }
     val last = Pregen.lastRun(c)
     return if (last > 0) c.getString(R.string.pregen_last, DateUtils.getRelativeTimeSpanString(last)) else c.getString(R.string.pregen_never)

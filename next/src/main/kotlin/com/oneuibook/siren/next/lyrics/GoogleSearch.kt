@@ -43,13 +43,15 @@ object GoogleSearch {
     /** The result links for [q], in Google's order; null when Google could not be read. */
     fun search(q: String): List<String>? {
         if (broken || "robolectric" == Build.FINGERPRINT || Looper.myLooper() == Looper.getMainLooper()) return null
+        // (2.0.1 b69 P2: not while a song starts in the in-app player; the lyrics probe "웹 조회" holds it all)
+        if (!com.oneuibook.siren.next.playback.HeavyPages.awaitOpen()) return null
         val a = hostRef?.get()?.takeIf { !it.isFinishing && !it.isDestroyed } ?: return null
         synchronized(lock) {
             val f = CompletableFuture<List<String>?>()
             val holder = arrayOfNulls<WebView>(1)
-            main.post { holder[0] = open(a, SEARCH + URLEncoder.encode(q, "UTF-8"), f) }
+            main.post { holder[0] = open(a, SEARCH + URLEncoder.encode(q, "UTF-8"), f)?.also { com.oneuibook.siren.next.ci.WebPages.opened(com.oneuibook.siren.next.ci.WebPages.GOOGLE) } }
             val out = runCatching { f.get(TIMEOUT_MS, TimeUnit.MILLISECONDS) }.getOrNull()
-            main.post { holder[0]?.let { w -> runCatching { (w.parent as? ViewGroup)?.removeView(w); w.stopLoading(); w.destroy() } } }
+            main.post { holder[0]?.let { w -> com.oneuibook.siren.next.ci.WebPages.closed(com.oneuibook.siren.next.ci.WebPages.GOOGLE); runCatching { (w.parent as? ViewGroup)?.removeView(w); w.stopLoading(); w.destroy() } } }
             return out
         }
     }

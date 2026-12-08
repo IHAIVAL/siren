@@ -84,6 +84,9 @@ class BrowseShotTest {
             Triple("lyrics_settings", 0.1f) { back(); open(Route.Settings("lyrics")) },
             Triple("scrobble", 0.1f) { back(); open(Route.Settings("scrobble")) },
             Triple("storage", 0.1f) { back(); open(Route.Settings("storage")) },
+            // (2.0.0 b68 item 10: Spotify account with the stats group. Item 31's list of what was made ahead is not here:
+            // like the gaps page it loads off the main thread, which Robolectric does not finish after the first page)
+            Triple("spotify_account", 0.1f) { back(); open(Route.Settings("account")) },
             Triple("recap_local", 0.12f) { back(); back(); open(Route.Recap(true)) },
         )
         val missing = ArrayList<String>()

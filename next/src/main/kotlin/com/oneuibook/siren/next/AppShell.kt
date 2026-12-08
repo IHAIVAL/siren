@@ -91,6 +91,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val accentKey by m.app.accentKey.collectAsState()
     val dark = m.app.dark(androidx.compose.foundation.isSystemInDarkTheme()).also { theme.length }
     val look = com.oneuibook.siren.next.browse.Look(dark, m.app.accent(activity, dark, accentKey, m.coverAccent))
+    // (2.0.1 S3: the bars' icons follow the app's theme, not the system's; the player and the artist page say over it)
+    androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ui.StatusInk.theme = !dark }
+    com.oneuibook.siren.next.ui.StatusInk.Apply(activity.window)
 
     // the plateau's heart follows the liked songs the pages know; the playing cover's colour is the "album" accent
     val tid = s.track?.id
@@ -141,6 +144,15 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         // (the display the player was opened on: the cover screen's or the inner one's)
         LaunchedEffect(Unit) {
             androidx.compose.runtime.snapshotFlow { motion.open.targetValue > 0f }.collect { on -> if (on) last.openedOn = displayState.value }
+        }
+        // (2.0.0 item 25 O2: the player opened or expanded while a song plays on another device asks Spotify once where
+        // it plays; another device may have taken it without a word to this one)
+        LaunchedEffect(Unit) {
+            var was = false to false
+            androidx.compose.runtime.snapshotFlow { (motion.open.targetValue >= 1f) to (motion.expand.targetValue >= 1f) }.collect { now ->
+                if ((now.first && !was.first) || (now.second && !was.second)) app.spotify.onPlayerShown()
+                was = now
+            }
         }
         LaunchedEffect(displayNow, kind.split) {
             repeat(FOLD_SETTLE_FRAMES) { androidx.compose.runtime.withFrameNanos { } }

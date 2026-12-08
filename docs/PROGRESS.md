@@ -4651,3 +4651,184 @@ Apple Music 홈을 Spotify 홈의 구역 배치로(H0–H4, 자세한 페이지 
 - 넓은 화면: 최신 발매와 인기곡 카드가 한 LazyRow로 같이 옆으로 넘어가고 카드마다 페이지 여백에 멈춤(멈춘 첫 모습은 예전과 같은 자리).
 - 테스트: `ArtistReleasesTest`(새, 60개 목록에서 앨범 4개 모두, 웹 2페이지만 묻고 API 안 물음, 종류별 답에 다른 종류 없음, 실제 웹 답으로 싱글/EP 14개, API 대체, 한 번만 비우기), `ArtistPageWideTest`에 줄 10개·">" 하나·격자 15개·이름 300px/사진 90px 확인 추가.
 - 실기기 확인 필요: Vaundy 앨범 줄에 strobo/replica, 싱글 및 EP ">" → 격자, 스크롤 때 사진이 뒤처지는 느낌, 폴드 울트라 안쪽에서 최신 발매+인기곡 한 줄 넘김.
+
+### 2.0.0 b68 라운드 묶음 나: 가사 찾기 (8번 L1–L6, 12번 M1–M5, 18번 Q1–Q6) (12-08, Opus 스레드 "Fix 2.0.0 lyrics lookup feedback", 브랜치 `claude/project-thread-w9z5c4`, 7higg8 @ 4150621e 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.0-fix-list.md` 묶음 나, `2.0.0-apple-ttml-not-picked.md`, `2.0.0-items-12-18.md`. APK 없음.
+
+- **새 호스트(사용자 승인 12-07 23:58 KST "ㅇㅇ")**: `api.deezer.com`(가사 쪽). 공개 검색이라 키·로그인 없음, 보내는 것은 제목과 가수뿐. TrackBpm이 이미 같은 호스트를 씀.
+- L1 `lyrics/IsrcFind.kt`: 손에 ISRC가 없으면(보관된 `/tracks`, Apple 페이지 값) 곡별 보관(`files/lyrics_isrc.json`) → Deezer `search?q=가수 제목`. 가수 일치 + 길이 2초 안이면 제목 표기가 달라도(로마자) 받음, live/karaoke/cover 제외, 검색 결과에 isrc가 없으면 `/track/{id}`. "맞는 것 없음"은 3일 보관, 요청 실패는 보관 안 함. Spotify 개발자 API는 묻지 않음.
+- L2 검색: 검색 답의 길이는 10초 안이면 후보, 받은 파일의 `body dur`가 곡과 3초 안이어야 채택(파일에 길이가 없으면 검색 길이 3초). 제목이 로마자이고 곡 제목은 아닐 때 가수가 맞으면 후보(파일 길이 필수). 파일은 최대 2개 읽음.
+- L3 "없음" 기록: `LyricsHttp.answer`(상태 코드)를 새로 둠. 404/410만 "없음". ISRC 파일 없음 7일(`apple_ttml:isrc:{ISRC}`, ISRC가 바뀌면 다시 물음), 검색 없음 1일(`apple_ttml:search`), 시간 초과·연결 실패는 기록 안 함. ISRC 확인이 검색 기록보다 먼저.
+- L4 늦은 ISRC: ISRC를 모를 때 찾은 가사는 저장 파일에 `ni` 표시. 다음 재생 때 ISRC가 생겼으면(보관·Deezer) 뒤에서 한 번 다시 찾아 파일만 바꿈, 화면은 그 곡이 다시 시작될 때부터. 직접 연결한 곡은 안 건드림.
+- L5 2.0.0이 쓴 옛 "없음"(`apple_ttml` 키)은 첫 조회 때 한 번 지움.
+- L6 자가 진단 `apple ttml:` 줄 끝에 `isrc from kept/saved/deezer/none (이유)`, `dropped "제목" version|length Ns|title|artist|file length Ns`.
+- M1 `Pairs.lay`: 단어 싱크 가사는 줄·글자·단어 시각을 그대로 두고 페이지의 번역·발음만 얹음(`Pairs.overlay`: 정렬로 찾은 페이지 줄이 시작하는 싱크 줄에, 여러 줄이면 이어 붙임). 줄 싱크만 있는 가사는 예전처럼 `retime`. yure.me, 웹, 나무위키, Bugs 채움, 손 연결(나무위키) 모두 같은 함수.
+- M2 `retime`: 싱크 줄 안에서 시작하는 페이지 줄의 시각은 그 줄의 구간(끝 시각이 있으면 거기, 없으면 다음 줄까지의 85 %, 짧은 쪽) 안에서 글자 비율로. 85 %는 분석 기본값(`Pairs.SPAN_SHARE`).
+- M3 가사 출처 창: Apple 가사일 때 "Apple 번역: 영어"(파일이 가진 번역 언어, 없으면 "없음"). 이번 실행에서 읽은 곡만. 문자열 `strings_lyrics_201.xml`(영·한·일).
+- M4 `LyricsStore.RULES` 1 → 2. 페이지로 채운 저장 가사(page 있음 또는 출처에 " · ")는 한 번 다시 맞춤. 손 연결 가사는 그대로.
+- Q1 싱크 가사가 정해지면 바로 화면에(`LyricsStore.early`, 디스크엔 안 씀), 번역·발음은 채움이 끝나면 얹음. M1 덕분에 단어 싱크 가사는 줄이 안 바뀜.
+- Q2 `SyncPick`: 다 기다리지 않음. ISRC로 읽은 Apple 단어 싱크(길이가 크게 다르지 않을 때)는 바로 결정, 그 밖에는 길이가 맞는 싱크 답이 처음 온 뒤 1.5초, 전체 9초 → 6초. 못 기다린 출처는 취소, 출처 창에 "기다리지 않음". 싱크 스레드 4 → 10(출처 5 × 조회 2).
+- Q3 지금 곡 먼저: 미리 찾기는 자기 스레드(`aheadIo`). 미리 찾던 곡이 재생되면 시작 안 된 조회를 지금 곡 스레드로 옮김. 넘긴 곡은 싱크 고른 뒤·채움 출처 사이·기계 번역 전에 멈추고 찾은 것은 `part` 표시로 저장(다음 재생 때 바로 보이고 끝까지 다시 찾음).
+- Q4 채움(Tistory·웹·yure.me) 페이지를 3개씩 같이 받고 순위대로 읽음, 페이지 한도 7초 → 4초(`Pages`).
+- Q5 미리 찾기 다음 1곡 → 2곡(`LyricsStore.AHEAD`).
+- Q6 출처 창 자세히 보기의 출처마다 걸린 시간, 자가 진단 "now playing" 자세히에 최근 10곡 "first / all" 시간.
+- 기본값(분석이 고른 값, 사용자 답 없음): M2 85 %, Q2 1.5초·6초, Q4 4초·3개, Q5 2곡, L1 Deezer 없음 3일.
+- 테스트: `AppleTtmlTest` +11(L1 4, L2 2, L3 2, L5, L6, M3), 새 `LyricsLookupTest`(L4 2, M1, M2, M4, Q1, Q2 3, Q3 2, Q4, Q5, Q6). 기존 테스트는 고치지 않음.
+- 확인 못 한 것(클라우드에서 lrc.red·Deezer가 막힘): Deezer 검색이 한국·중국 곡에서도 잘 맞는지, 실제 404/200 모양, 融解sink 페이지 줄바꿈.
+- [실기기] 花占い·しわあわせ가 새로 깐 뒤 Apple Music 가사로 뜨는지(자가 진단 `isrc from deezer`), 融解sink 싱크가 노래와 맞는지·출처 창 "Apple 번역" 줄, 곡 넘길 때 싱크 가사가 먼저 뜨고 번역이 나중에 붙는지, 출처 창 시간·자가 진단 "lyrics lookup times".
+
+### 2.0.0 b68 묶음 마: 가수 페이지 빨리 뜨기 R1–R6 + 28번 (12-08, Opus 스레드 "Speed up the artist page", 브랜치 `claude/project-thread-3143np`, 7higg8 @ 4150621e 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.0-items-12-18.md` 17번. 커밋 하나에 하나씩.
+- R4 사진 크기: 확인해 보니 넓은 사진은 1280px로 받는데, 머리 높이에 맞춰 잘리므로 폰에서도 화면보다 크게(16:9면 약 2200px) 그려집니다. 더 작게 받으면 흐려질 뿐이라 그대로 둡니다. 둥근 사진(최대 280dp)과 로고(최대 420dp)만 화면 밀도에 맞춰 요청(`ArtistArt.Px.of`, 지금보다 커지지는 않음). 크기는 느린 원인이 아닙니다.
+- R3 나란히: 같은 이름의 가수가 한 명뿐이면 곡 200개 조회와 페이지 HTML을 동시에(두 명 이상이면 예전처럼 차례로, 다른 가수 페이지는 읽지 않음). 사진과 로고도 동시에.
+- R2 단계마다: Spotify 사진 → Apple 페이지를 읽은 순간 색과 모양(넓은/둥근) 저장해 그림(Apple 사진이 올 때까지 Spotify 사진을 밑에) → 사진 → 로고. Apple을 물어본 것으로 치는 `appleAt`은 사진이 왔을 때만 적으므로, 사진 전에 멈추면 다음에 다시 묻습니다.
+- R1 먼저 시작: Spotify 목록 셋을 다 기다리지 않고, 아는 제목(재생 중인 곡과 앨범 R5, 저장된 답, 먼저 온 목록)이 하나라도 있으면 Apple을 바로 묻습니다. 그때 Apple의 "이 가수 없음"은 저장하지 않고, 목록과 가수 이름이 다 오면 한 번 더 묻습니다(제목이 적거나 이름이 다른 곳에서 온 것이라 틀릴 수 있어서).
+- R5 미리 받기 (`keep/ArtistSoon.kt`, `SirenApp` 한 줄): 곡이 바뀌면 이 곡과 다음 곡의 첫 가수 기록을 기한이 됐을 때 받아 둡니다. Apple 페이지와 사진만, Spotify API는 쓰지 않음(저장된 답만). Canvas와 같은 네트워크 규칙, Apple 모양 설정이 켜져 있을 때. 한 가수는 30분에 한 번, 한 명씩 1초 간격. 여기서도 "없음"은 저장하지 않습니다.
+- R6 자가 진단: `artist art:` 항목의 상세에 "last artist times:"(누가, 페이지 연 뒤 몇 ms에 물었는지, search/songs/page 걸린 시간, 색·사진·로고가 그려진 시각), Vaundy 실시간 확인 줄에도 단계별 시간.
+- 28번(사용자 02:30 KST "최신발매랑 인기곡 위아래 폭은 맞춰야지. 간격도 좀 더 붙여"): 넓은 화면 가수 페이지의 최신 발매 표지를 옆 인기 곡 카드 높이와 같게(위아래 끝 맞춤), 카드와의 간격은 카드끼리 간격과 같은 12dp. 카드는 남은 폭을 씁니다.
+- 테스트: `ArtistArtTest`(R3, R4), 새 `keep/ArtistFetchTest`(R1, R2, R6), 새 `keep/ArtistSoonTest`(R5), `ArtistPageWideTest`(28번 위아래 끝과 간격).
+- 기기 확인: 처음 여는 가수에서 색이 먼저, 사진·로고가 뒤따라 오는지; 자가 진단 "last artist times"로 어느 단계가 긴지. Apple 호스트는 클라우드에서 막혀 실제 응답 시간은 보지 못했습니다.
+
+### 2.0.0 묶음 다+라: 첫 Spotify 연동 부하(9번 F1–F7) + Spotify 청취 통계(10번 T1–T3) (12-08, Opus 스레드 "Ease first Spotify sync and add stats", 브랜치 `claude/project-thread-c8pxt2`, 7higg8 @ 4150621e 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.0-first-sync-load.md`, `2.0.0-spotify-listening-stats.md`. 기본값은 분석 문서 것 그대로(200곡, Canvas 100곡, 30초).
+
+- F3 `spotify/LikedList.kt`(새): 좋아요 목록을 읽는 곳 하나. ✓(`LikedSongs`)와 미리 준비(`Pregen`)가 같은 인스턴스(`app.browse.liked.list`)와 같은 파일(`files/pregen/liked_list.json`, 예전 Pregen 파일 그대로)을 씀. 첫 장은 웹 플레이어(또는 신선한 보관 답) 먼저, 아니면 개발자 API. 첫 장의 개수·최신 곡이 보관 목록과 같고 7일 안이면 보관 목록(그 한 장만 물음). 아니면 웹 플레이어 장은 1.5초 간격, 개발자 API만 되는 장은 앞 개발자 API 장에서 30초 뒤. 429 중이면 아무것도 안 물음, 도중에 끊기면 읽은 장 + 예전 목록 나머지(안 좋아요로 치지 않음). ✓는 장마다 채워짐. 읽기는 전용 스레드 `siren-liked`(30초 간격이 browse 스레드를 막지 않게). 예전 LikedSongs의 "같으면 첫 장만" 규칙은 보관 목록 기준으로 바뀜(최초 한 번은 다시 전체를 읽을 수 있음).
+- F4 처음 연동(LikedSongs에 읽은 적 없음): 첫 장의 ✓ 바로, 나머지는 1분(`FIRST_REST_MS`) 뒤.
+- F1 미리 준비 작업 조건에 기기 쉬는 중(`setRequiresDeviceIdle`) 추가(예전 작업은 조건이 없으면 다시 등록). 백그라운드 실행은 Siren이 화면에 오거나 재생하면 하던 곡까지만 하고 멈춤(`STOP_BUSY`, 설정에 "앱을 쓰는 동안 멈췄어요"). 가수 미리 받기(ArtistAhead)도 같이 멈춤. "지금 실행"은 그대로(화면에 있으면 한 곡씩).
+- F2 백그라운드 실행은 할 일이 있는 곡 중 최신 200곡(`RUN_SONGS`)만, 나머지는 다음 실행(`STOP_MORE`, JOB_SOON은 다시 잡힘). Canvas는 실행당 100곡(`CANVAS_PER_RUN`, 지금 실행에도 적용). "지금 실행"은 곡 수 제한 없음.
+- F5는 이미 코드에 있음(문서와 다름): 12-07 15:45 사용자 요청으로 Spotify 연동 뒤 웹 플레이어 로그인 카드(`WebGate`)가 필수. 손대지 않음.
+- F6 자가 진단 spotify 묶음에 "liked list and songs made ahead"(웹/개발자 API 장 수, 전체 읽기·끊긴 횟수, 429 수, Pregen 상태와 마지막 실행: 백그라운드/수동, 고른 곡 수, Canvas 수, 만든 MB, 걸린 초, 멈춘 이유). 프레임 보고서 머리에 `pregenNow`, `jankyWhilePregen`, 느린 프레임 줄 끝에 `| pregen running`.
+- T1 "Spotify 청취 통계 열기": 설정 > Spotify 계정 > Spotify 청취 통계, Spotify 리캡 화면 hero 카드 아래. 청취 통계로 바로 가는 링크는 확인 못 해서 Spotify 앱을 열고 "프로필 사진 › 청취 통계" 안내 토스트, 앱이 없으면 Spotify 도움말 페이지.
+- T3 리캡 저장 한도 600/500 → 6000/5000(곡·달 칸).
+- T2 `browse/SpotifyHistory.kt`(새): ZIP 또는 JSON 여러 개를 골라 기기 안에서만 읽음(`android.util.JsonReader`, 라이브러리 추가 없음). 확장 스트리밍 기록(`ts`, `ms_played`, `spotify_track_uri`, `master_metadata_*`), 계정 데이터의 짧은 기록(`endTime`, `msPlayed`, `artistName`, `trackName`; 이름으로 다른 파일의 id를 찾고, 없으면 `spotifyname:` id), 영상 기록·팟캐스트는 뺌. 30초 이상이 재생 1회(Spotify의 스트림 기준, 제 기본값), 들은 시간은 모든 재생. `RecapStore`가 `recap_spotify.json`에 곡·달 단위로 보관, 다시 가져오면 바꿈. Siren이 센 것과 같은 곡·달은 큰 쪽만(두 번 세지 않음). 리캡에 세 번째 칸 "청취 기록"(가져온 뒤에만): 이번 달/올해/전체 + 지난 해마다. 곡 정보 창 통계에도 들어감. 설정에 요청 페이지(spotify.com/account/privacy), 가져오기, 지우기, 설명.
+- F7 같은 가져오기에서 `YourLibrary.json`의 `tracks[].uri`로 좋아요 ✓를 바로 채움(목록 읽기는 그대로 뒤에서). 플레이리스트 파일은 안 씀(Spotify 플레이리스트 id가 없어 맞출 수 없음).
+- 테스트: `LikedListTest`(새, 5), `SpotifyStatsTest`(새, 2), `SpotifyHistoryTest`(새, 5), `PregenTest`에 F1·F2(+F6 줄) 2개, `BrowseDataTest`에 F4 1개와 기존 좋아요 목록 테스트에 보관 파일·30초 간격 확인, `RecapTest`의 600/500 테스트를 새 한도로(파일을 미리 채워 확인).
+- 실기기 확인 필요: 새로 연동한 뒤 버벅임/429가 줄었는지(자가 진단 "liked list and songs made ahead"의 개발자 API 장 수), 앱을 쓰는 중 미리 준비 알림이 안 뜨는지, 밤새 충전 중에 미리 준비가 이어지는지, 실제 Spotify ZIP으로 가져오기(필드 이름이 문서와 맞는지), Spotify 청취 통계 열기.
+- 31번(사용자 12-08 "미리만든 가사 미러 캔버스 조회 가능하게"): 설정 > 저장공간 > 좋아요한 곡 미리 준비 > "미리 만든 것 보기"(`settings/PregenMadePage.kt`, route `pregen_made`). 곡마다 가사/미러/Canvas ✓(만듦)·✗(못 찾음)·…(아직), 100곡씩 더 보기. 곡을 누르면 아래에 보관된 가사 글, 미러 시트 그림, Canvas 클립(반복, 소리 없음). `Pregen.made()`, `TrackArtStore.aheadFile()`, `CanvasStore.aheadFile()` 추가. 테스트: `PregenTest`에 `made()` 확인, `BrowseShotTest`에 Spotify 계정 설정 화면(통계 묶음) 추가. 이 목록 화면은 파일을 백그라운드에서 읽어 Robolectric에서 끝나지 않으므로(못 찾은 곡 화면과 같음) 화면 테스트에 넣지 않음. 기기 확인 필요.
+- 전체 테스트(31번 전, `:next:testDebugUnitTest` + behaviour): 675개 실패 0, 건너뜀 13. 31번 뒤 PregenTest, BrowseShotTest 통과.
+
+### 2.0.0 묶음 사: 커넥트와 바깥 조작 (12-08, Opus 스레드 "Fix Spotify Connect device handling", 브랜치 `claude/project-thread-6uaux0`, 7higg8 @ 4150621e 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.0-items-23-25.md`(23~25), `2.0.0-items-19-22.md`(20). 커넥트는 에뮬레이터에서 볼 수 없어(가짜 재생기) 테스트와 코드로만 확인했고, 아래 [실기기] 항목은 확인 전입니다.
+
+- 23 (사용자 "커넥트로 타 기기에 보내놓고 … 다른 앨범, 플리 등을 틀면 조작 기기로 사운드 나옴"): `SpotifyPlayback.startPlay`가 다른 기기가 재생 중(앱이 아는 상태, Spotify 곡)이면 `playThere`로: 그 기기 `device_id`로 보내고 이 휴대폰 재생기는 깨우지 않음. 마지막 `/me/player` 답이 10초보다 오래됐으면 한 번 물어서, 지금 재생 중인 기기(바뀌었으면 바뀐 기기, 25번)로 보내고, 아무 데서도 재생 중이 아니면 예전처럼 이 휴대폰(b27 보호). 대체 목록·한 곡 재시도도 같은 기기로. 404이거나 1.5초·4초에 그 기기에서 재생 중이 아니면 "〈기기〉에 연결할 수 없어요"(Siren 기기면 30번 문구), 옮기지 않음. 판단: 계획 A2의 "아니면 이 휴대폰" 중 "다른 기기가 재생 중"인 경우는 그 기기로 보냄(묻지 않고 옮기지 않는다는 규칙 쪽).
+- 25 (기기 세 대, A에 B가 남음): 출력 선택 창의 기기 목록 답에서 활성 기기가 앱이 아는 것과 다르면 바로 출력 표시를 고치고 `/me/player` 한 번(`onDeviceList`; 넘기는 중, 다른 출처 재생 중에는 안 함). 플레이어를 열거나 펼칠 때 다른 기기 재생 중이면 `/me/player` 한 번(`onPlayerShown`, 4초 제한, `AppShell`의 snapshotFlow). 확인 간격은 그대로(사용자 12-07). 탐색 뒤 1.5초 확인(계획 O2 일부)과 30초 간격(O3)은 넣지 않음. O4(웹 플레이어 기기 알림)는 안 봄.
+- 24 (PC로 넘기다 "사용 불가"): E2 넘기기 확인 1.5/4/8/15초(8초→15초), 실패로 친 뒤 30초에 한 번 더 보고 그 기기면 조용히 받아들임. E3 앱이 혼자 보낸 명령(반복 다시 넣기)의 401/403은 알림 없이 상태만 다시 읽음, Spotify의 "이미 그 상태"(ALREADY_PAUSED 등)도 알림 없음, 넘기는 중엔 반복 다시 넣기 안 함. E4 `PlayReasons`: 조작할 수 없는 기기("Restriction violated" 포함), 프리미엄, 요청 많음, 재생 중인 기기 없음, 재생할 수 없는 목록, 넘길 곡 없음, 로그인 풀림을 세 언어 문구로, 모르는 이유는 예전처럼 코드. 넘기기 실패도 이유를 알면 덧붙임. "사용 불가"가 어느 화면의 글인지는 여전히 모름: 다음에 뜨면 스크린샷 + 자가 진단 한 번.
+- 30 (사용자 "커넥트 화면 꺼진 기기로는 안보내짐"): 받는 쪽 Siren의 재생기 페이지가 창과 함께 멈춰 있었음. Siren이 맨 위에 있는 채 화면이 꺼지면(`onStop` 때 `isInteractive == false`) 다시 화면에 올 때까지 페이지를 깨워 둠(`SpotifyWebDevice.onScreenOff`, C1 keep-alive와 같은 길). 다른 앱 뒤로 간 Siren은 시스템이 프로세스를 얼릴 수 있어 그대로(상주 알림을 띄우는 포그라운드 서비스가 필요, 배터리·알림 문제라 사용자 결정 필요). 대신 Siren 기기로 넘기기·재생이 안 되면 "〈기기〉이(가) 응답하지 않아요. 그 기기의 Siren이 다른 앱 뒤에서 쉬고 있을 수 있어요. 그 기기에서 Siren을 열어 주세요".
+- 20 (굿락 리모컨, 알림창 ⏸는 됨): 0.20.0의 `MediaButtons` 받개를 Next에 옮김(`playback/MediaButtons.kt`, 매니페스트 `MEDIA_BUTTON`, exported). 곡이 있을 때만 알림창과 같은 길(`PlayRouter`), 없으면 무시(재생 이어 하기 없음). Media3의 `MediaButtonReceiver`는 Android 8+에서 ▶ 외 키를 버려서 쓰지 않음. Media3는 이 받개를 세션의 미디어 버튼 받개로 시스템에 알림. G2(토글 대신 명시적 재생/일시정지)는 알림창이 되므로 넣지 않음.
+- 26 (태블릿에서 "이 휴대폰", 폴드가 PC 아이콘): `output/DeviceForm`: 경첩 센서 또는 Galaxy Z Fold(SM-F9…) = 폴더블, 화면 짧은 변 600dp 이상 = 태블릿, 그 밖 = 휴대폰. 출력 목록 첫 줄과 플래토·재생 중 띠의 이름이 태블릿이면 "이 태블릿"(아이콘도). Spotify는 웹 재생기(Siren 포함)를 모두 "Computer"로 알려 줘서, 이름이 Siren으로 시작하는 기기는 이름으로 모양을 정함(Fold/폴드 = 폴더블, Tab/탭/Pad/패드 = 태블릿, 그 밖 = 휴대폰). 다른 기기는 Spotify의 종류 그대로.
+- 기록(자가 진단용, 이름 없이 종류와 id 앞 4글자): `playback/EventLogs` 커넥트 최근 10건(넘기기와 답, 바뀐 `/me/player` 답, 다른 기기로 보낸 재생, 띄운 알림), 미디어 키 최근 10건(받개로 온 키, 세션 명령과 보낸 앱, 연결된 앱). 자가 진단 "playback" 항목 줄 두 개는 따로 커밋(자가 진단 스레드 뒤에 합칠 것).
+- 테스트: `SpotifyPlaybackTest` 새 8개(item23 셋, item25 둘, item24 셋 + 기록), `PlayReasonsTest`, `MediaButtonsTest`(받개 등록, 키 대응, 곡 없으면 무시), `WebPlaybackTest.item30…`, `DeviceFormTest`. 바뀐 규칙에 맞춰 고친 테스트: `connectN3TransferIsConfirmed`의 실패 시점 8초 → 15초(E2), 30초 늦은 도착 확인 추가.
+- [실기기] 체크리스트:
+  1. 23: 폴드 울트라에서 PC(또는 태블릿)로 넘겨 재생 → 플레이어 닫고 다른 앨범·플레이리스트·이어서 재생 목록의 곡 누르기 → 소리가 PC에서 나고 출력 표시 그대로.
+  2. 23: PC를 끈 뒤 앨범 누르기 → "〈PC〉에 연결할 수 없어요", 휴대폰에서 소리 안 남.
+  3. 25: 기기 세 대(A→B, 그 뒤 C에서 C로) → A에서 출력 선택 창을 열면 바로 C로 바뀜 / 플레이어를 펼치면 몇 초 안에 C.
+  4. 24: PC 스포티파이로 넘기기(PC 앱을 한동안 쉬게 둔 뒤) → 15초 안에 넘어가면 아무 알림 없음; 알림이 뜨면 그 화면 스크린샷 + 자가 진단.
+  5. 30: 다른 폴드/태블릿에서 Siren을 연 채 화면 끄기 → 이쪽에서 그 기기로 넘기기 → 소리 남. Siren을 다른 앱 뒤로 보낸 뒤 화면 끄기 → 넘기기가 안 되면 "그 기기에서 Siren을 열어 주세요" 문구.
+  6. 20: 굿락 원핸드 오퍼레이션+ 리모컨으로 ⏸ ▶ ⏭ → 되는지, 안 되면 바로 자가 진단(미디어 키 줄에 무엇이 왔는지).
+  7. 26: 탭 S10+ 출력 선택 창 첫 줄 "이 태블릿" + 태블릿 아이콘, "Siren Next (… Fold6)" 줄은 폴드 아이콘, ROG Ally는 PC 아이콘.
+
+### 2.0.1 테스트 빌드: 2.0.0 b68 라운드 여섯 묶음 합침 (12-08, Opus 스레드 "Build 2.0.1 test from six fix bundles", 브랜치 `claude/project-thread-dn31kd`, 7higg8 @ 4150621e 위)
+
+합친 차례(하나씩): 나 가사 찾기 `w9z5c4` @ 1728caa8 → 마 가수 페이지 `3143np` @ c26cd0a3 → 다+라 첫 연동·청취 통계 `c8pxt2` @ 5b43a5b5 → 사 커넥트 `6uaux0` @ 224302cf(자가 진단 커밋 b2b77d1f 빼고) → 가 플레이어 화면 `uzmhht` @ 8615260e → 바 자가 진단 `sr0760` @ fc25b17e → 사의 b2b77d1f.
+- 충돌: `docs/PROGRESS.md`(각 묶음 절 모두 둠), `ci/FrameStats.kt`(다+라의 `pregenNow`/`jankyWhilePregen`와 가의 `pageLines()` 둘 다). `SirenApp.kt`, `selftest/SelfTest.kt`는 자동으로 합쳐짐(가의 "apple motion" 줄, 사의 커넥트·미디어 키 줄, 바의 자동 순회 모두 있음).
+- `next/VERSION` 2.0.0 → 2.0.1. 30번(다른 앱 뒤에 있는 Siren으로 커넥트 받기)은 사용자 답을 기다리는 중이라 들어가지 않음.
+- 가 묶음의 실기기 확인(가 스레드 메모): 가사창 조작부 3초 뒤 숨김, 가사 화면 띠 20dp만 남김, 클립 넘김 뒤 예전 클립이 안 돌아오는지, 꾹 눌러 뒤집을 때 미러가 안 끼는지, 저절로 넘어갈 때 번지며 바뀜, 태블릿 핸들 1/3·2/3, 가사창 프레임(자가 진단 "lyrics page" 줄), 자가 진단 "apple motion:" 줄.
+
+### 2.0.1 b69 라운드 묶음 가: 가사 화면 속도, 앱 안 플레이어 (2, 3, 8번) (12-08, Opus 스레드 "Fix lyrics page jank and playback loop", 브랜치 `claude/project-thread-srowps`, 7higg8 @ fb2b4bef 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.1-fix-list.md`(묶음 가), `2.0.1-items-2-3.md`, `2.0.1-items-4-8.md`(8번). `PlayerScreen.kt`는 건드리지 않음(묶음 나).
+- L1 (2번): 번역 줄은 자기 줄이 노래되는 동안만 시계를 읽음. 타임라인이 줄의 첫 음절 시작~끝 음절 끝에 `LinePlaybackState.captionSung`을 켜고 끔(`captionWindows`), `captionK`가 그때만 시계를 읽음. 검사 `CaptionClockTest`: 번역 달린 줄 6개가 보일 때 프레임당 시계를 읽는 자막 수, 고치기 전 7.0 → 고친 뒤 2 이하(노래되는 줄의 번역 줄 + 발음 줄). 그림 테스트처럼 따로 JVM에서 돎(`behaviourDebugUnitTest`).
+- L2 (2번, 8번 T2): 켜진 부분을 레이어 없이. 글줄마다 그 줄만 잘라 켜진 색 → 흐린 색 가로 그라데이션으로 한 번 그림(14dp 경계 그대로). 흐린 글 + 레이어 + DstIn 마스크가 없어짐. 검사 `CaptionLitTest`(saveLayer 0번, 앞 글자 밝음, 뒤 글자 흐림, 측정 스위치 "번역 채움"이면 안 켜짐), `LyricsShotTest`의 번역 따라 켜지기 검사 그대로 통과.
+- T1 (8번): 측정 스위치를 `ci/LyricsProbe`가 Compose 상태로 들고, 켜져 있으면 가사 화면 오른쪽 위에 "측정 중: 번역 채움 끔"(작게), 프레임 보고를 공유하면 "없음"으로. `LyricsHooks.probe`도 Compose 상태라 화면에 있는 줄도 바로 따름.
+- L4 (2번): (a) 프레임 보고·자가 진단에 "lyrics drawing:" 줄(그린 번역 줄 수와 그중 시계 읽은 수, 지금 줄 레이어 수, 줄 래스터 수와 MB), 화면별 줄에 "late with a hidden web page", 최악 프레임에 "web: …". 숨은 웹페이지는 `ci/WebPages`(구글 검색, YouTube, open.spotify, Apple Music)가 셈. (b) 설정 > 디버그 "가사창 자동 측정": 가사 화면이 보이는 동안만 시간을 세어 없음 / 번역 고정 / 위아래 페이드 레이어 / 줄 레이어 / 글로우 / 새 웹 조회를 5초씩 두 바퀴(60초), 끝나면 "없음". 10분 지나면 끝난 것과 같이 꺼짐. 계획의 "플래토와 띠 숨김", "무대 정지"는 `PlayerScreen.kt` 일이라 넣지 않음(8개 → 6개, 90초 → 60초). (c) 자동 측정이 가사 화면에서 시작할 때 `ProfilingManager` 스택 표본 10초(API 35+, 매개변수 없이 요청하고 10초 뒤 취소). 결과는 "그리기 스레드 표본" 줄, 누르면 zip으로 공유. 시스템이 거절하면 이유 코드가 그 줄에.
+- P1-3 (3번): 플레이어 페이지에 재생/일시정지를 명시(`pause()` / `resume()`, 페이드는 원래도 명시). SDK `togglePlay()`는 이제 안 보냄(페이드 0일 때, 다른 재생 엔진에 양보할 때, 한 곡 반복 안전망에서 보내던 것). 검사 `PlayScriptTest`.
+- P1 (3번): 자가 진단 "in-app player" 줄(`spotify/InAppTrace`): 페이지 심장박동(0.25초 틱, 10초마다 가장 긴 멈춤, 1초 넘는 멈춤 수), 페이지 상태 40개, 페이지에 보낸 명령 40개와 보낸 곳(호출 스택의 첫 바깥 함수), `/me/player` 답 20개와 처리(merged / ignored 이유), 각 줄에 그때 살아 있던 숨은 웹페이지, 다른 Siren 앱 설치 여부(매니페스트 `<queries>`에 두 패키지), 같은 Spotify 계정의 다른 Siren 재생기(기기 목록에서 이름이 Siren으로 시작하는 다른 id, 종류와 id 앞 4글자만). 멈춤이 있거나 다른 Siren이 재생 중이면 WARN. 같은 폰에서 다른 앱이 "살아 있는지"는 권한 없이 알 수 없어서 기기 목록으로 대신함.
+- P2 (3번): `playback/HeavyPages`: 앱 안 플레이어에서 곡이 시작(새 곡, 또는 멈췄다 다시 재생)한 뒤 5초 동안 새 숨은 웹페이지를 미룸. 구글 검색·YouTube 읽기는 작업 스레드에서 최대 6초 기다림, open.spotify는 미리 띄우기를 남은 시간 뒤로 미루고 질문이 기다리는 시작은 같은 대기. 일반 요청은 그대로. 자가 진단 줄에 기다린 횟수.
+- 새 테스트: `CaptionClockTest`, `CaptionLitTest`, `LyricsFramesTest` 1개 추가, `WebPagesTest`, `LyricsAutoTest`, `PlayScriptTest`, `InAppTraceTest`, `HeavyPagesTest`. 기존 테스트는 바꾸지 않음.
+- [실기기] 체크리스트:
+  1. 폴드 울트라 커버·메인에서 가사 화면 1분 → 프레임 보고 공유: "lyrics page" 늦은 프레임(목표 5 % 이하, L6), "lyrics drawing" 줄.
+  2. 설정 > 디버그 > 가사창 자동 측정 누르고 가사 화면 60초 → 프레임 보고 공유(측정별 줄), "그리기 스레드 표본" 줄이 saved면 눌러 zip 공유.
+  3. 번역 있는 곡에서 가사 화면의 번역이 원문 따라 켜지는지(8번), 측정 스위치를 켜면 오른쪽 위 표시, 보고 공유 뒤 꺼지는지.
+  4. 노래가 같은 자리로 돌아가며 재생/멈춤을 반복하면 그 자리에서 자가 진단 전송("in-app player" 줄). 다른 Siren 앱을 강제 중지하면 멈추는지.
+  5. 곡을 넘긴 직후 5초 동안 끊김이 줄었는지(가사 찾기는 조금 늦게 뜰 수 있음).
+
+### 2.0.1 b69 묶음 나: Canvas 무대와 곡 전환 (12-08, Opus 스레드 "Fix 2.0.1 Canvas and player screen", 브랜치 `claude/project-thread-dqv6sj`, 7higg8 @ fb2b4bef 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.1-fix-list.md`, `2.0.1-item-1-canvas-flip.md`, `2.0.1-items-4-8.md`. 분석 스레드의 기본값 그대로.
+- 7 (자동전환 1초 튐): D8 디졸브마다 자기 진행값(`Dissolve.k`), 곡이 바뀐 프레임은 0이라 새 커버가 한 프레임 먼저 보이지 않음. D9 그림마다 노이즈의 9분위를 CPU에서 같은 식으로 구해(`Dissolve.knots`) 셰이더에서 고르게 펴고, 문턱은 고르게 퍼진 값의 t만큼 지우는 값(`Dissolve.threshold`) → 진행 25/50/75 %에서 지운 넓이 25/50/75 %(±8, 테스트에서 최대 1 %p 차이). 길이 1.4초, 얼룩 크기 그대로. 진행 = 곡선(D5)을 거친 값.
+- 4 (상단바): `ui/StatusInk` 한 곳에서 플레이어(창 위 전체를 덮을 때) > 페이지(아티스트 사진, C3) > 앱 테마(S3, 시스템 테마 아님) 순으로 아이콘 색을 정함. 영상이 상단바 밑에 보이거나 가사 화면이면 흰색, ⋮도 영상 위면 흰색. S2 영상 맨 위 검정 28 %→0 베일(상단바 + 16dp, ⋮가 영상 위면 ⋮ 아래 끝까지). 플래토는 라이트 모양 그대로.
+- 5 (영상 폭): `CanvasFit.box(minW)`, `plateauFloor` = 영상 칸 안에 선 플래토의 폭. 폴드 울트라 메인 490 → 543dp, 위 맞춤, 아래만 잘림.
+- 6 + L3: 2단에서 영상이 보이면 무대의 녹는 띠가 영상 칸 끝에서 끝남(`CanvasSeam`), 그 너머(녹는 띠 폭)는 가사 칸 배경(커버 색)만, 영상 칸 오른쪽의 앰비언트 띠 없음. L3 `meltRight`가 무대를 프레임당 한 번만 그림(층 하나).
+- 1 (꾹 눌러 뒤집기): `ui/FlipFrame`에서 그 프레임의 뒤집기 값으로 계산. R1 영상 그림이 돌 때는 `clipAwayK`를 쓰지 않음 → 판이 사라지는 프레임에 영상이 그대로 보임. R2/R3 판 밖(구역 아래)의 영상과 앰비언트, 판 뒤 바닥의 앰비언트가 1 − 뒤집기로 같이 바뀜(400 ms), 돌던 그림에도 부드러운 가장자리(`CanvasEdges`). R4 그림을 파일 크기로 읽고(`TextureView.getBitmap(w, h)`) 보통 필터. R5 1° 아래면 판 대신 진짜 영상, 재생 이어감.
+- 음질 줄(코디네이터 요청): 라이트 플래토에서 무지개 50 % 섞기(분홍 바탕 최악 대비 2.26 → 3.66), 기본 글자는 아티스트 줄만큼(70 %).
+- 자가 진단 줄(묶음 가 합친 뒤 합칠 것, 커밋 둘): D11 "last dissolve: first frame covered …, wiped at 25 / 50 / 75 % = …", R6 "flip: face = …, frames …, cover frames …, one-frame jumps …".
+- [실기기] 체크리스트:
+  1. 자동으로 두 곡 이상 넘어가게 두기 → 새 커버 번쩍임 없음, 얼룩이 1.4초 동안 고르게 번짐. 자가 진단 "last dissolve" 줄.
+  2. 어두운 Canvas와 밝은 Canvas(라이트 테마): 상단바 아이콘·⋮ 흰색으로 보임, 영상 꺼지면 원래대로. 설정의 테마를 시스템과 다르게 두고 상단바·내비게이션 바 아이콘.
+  3. 폴드 울트라 메인 전체 화면: 영상 좌우 끝 = 플래토 좌우 끝.
+  4. 2단 가사(세로·가로) Canvas: 경계 띠 바깥쪽이 움직이지 않는 가사 색.
+  5. Canvas 꾹 눌러 넘기기·되돌리기: 커버 번쩍임 없음, 주변 색이 한 번에 안 바뀜, 판 아래 끊긴 선 없음, 그림 선명. 자가 진단 "flip:" 줄.
+  6. 라이트 테마 분홍 플래토에서 음질 줄(무지개 켜고 끄고).
+
+### 2.0.2 테스트 빌드: 2.0.1 b69 라운드 두 묶음 합침 (12-08, Opus 스레드 "Build 2.0.2 test from two fix bundles", 브랜치 `claude/project-thread-6gy6jr`, 7higg8 @ fb2b4bef 위)
+
+합친 차례: 가 가사 화면 속도·앱 안 플레이어 `srowps` @ a3c15ed1(빨리 감기) → 나 Canvas·플레이어 화면 `dqv6sj` @ 514b2a10(병합) → 나의 자가 진단 커밋 4fd58810(D11), e5a70e1f(R6)을 체리픽.
+- 충돌: `docs/PROGRESS.md`만(두 묶음 절 모두 둠). `SelfTest.kt`, `FrameStats.kt`는 자동으로 합쳐짐.
+- `next/VERSION` 2.0.1 → 2.0.2. 로컬 `:next:testDebugUnitTest` 817개 실패 0(13개 건너뜀), 동작 검사 실패 0.
+
+### 2.0.3 테스트 빌드: 2.0.2 b70 라운드 (Canvas 폭·전환, 가사 이동 뒤 버벅임) (12-08, Opus 스레드 "Fix 2.0.2 Canvas and lyrics stutter, build 2.0.3", 브랜치 `claude/project-thread-l8uu6r`, 7higg8 @ 486ce1ce 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.2-item-canvas-width-transition.md`, `2.0.2-rt-sample.md` 8절 (Fable 분석).
+
+Canvas (1번):
+- C1 `ClipBands.SYMMETRY` 0.02 → 0.15 (위아래 띠 차이 높이의 15 %까지, ドライフラワー 25.7 % / 17.9 %). 나머지 엄격한 규칙 그대로.
+- C2 기록에 판정 규칙 버전(`bv`, `ClipBands.RULES` = 2)을 적고, 옛 규칙으로 판정한 영상은 한 번 다시 판정.
+- C3 (사용자 카드 14:27 "플래토 위에 전부 보임") 메인 화면에서 플래토가 영상 칸에 있으면 검은 띠 영상의 그림은 맨 위에 붙이고, 아래 끝이 플래토 위쪽을 넘지 않는 가장 큰 크기. C4 플래토 폭보다 좁지 않음 (분석 기본값). C5 무대 폭보다 넓지 않음. 옆 흐림은 (그림 − 플래토)/2로 좁혀 선명한 부분이 플래토 폭이 되게 함 (최소 12dp).
+- G1 보통 영상은 선명한 부분(상자 − 양옆 흐림)이 플래토 폭 이상: 폴드 울트라 메인 543 → 약 618dp.
+- K1/K2 가사·대기열/정보·분할↔전체·태블릿 둘째 칸이 움직이는 동안 영상 자리는 양 끝의 멈춘 자리를 같은 진행 값으로 곧게 섞은 값 (`ClipPlace`). 완충 구간과 플래토 바닥은 멈춘 상태와 손잡이 끌기 때만.
+- 흐림 폭 상수(EDGE, OPEN_EDGE)는 `CanvasFit.SOFT`, `OPEN_SOFT` 하나로 옮기고, 자리 계산이 흐림 폭까지 정함 (`Placed.soft`, `Placed.foot`).
+- 테스트: `B203CanvasTest` (위 규칙, 가사 열고 닫을 때 폭 되돌아가는 프레임 0), `ClipBandsTest.unequalBandsWithinFifteenPercentAreBanded`, `CanvasStoreTest.aClipJudgedUnderOlderRulesIsJudgedOnceAgain`.
+- 바꾼 기존 테스트: `ClipBandsTest.lopsidedBandsAreNotBanded` (20/10 → 30/10, 규칙이 15 %로 바뀌어서), `B68LayoutTest.standingClipAtLeastThePlateauWide` (가장자리 대신 선명한 부분이 플래토와 맞음).
+
+가사 이동 뒤 버벅임 (2번, R1–R4):
+- R1 줄 그림 캐시가 미리 준비 범위(지금 줄 −1 ~ +6)를 버리지 않고, 예산을 범위 × 1.5로 늘림 (`RasterCachePolicy`, 테스트 `RasterCachePolicyTest`).
+- R2 b 글자 조각 여백: 빛나는 묶음만 32px, 나머지 4px. R2 a (알파 1바이트 마스크)는 하지 않음: 하드웨어 `drawVertices` + ALPHA_8 셰이더의 색이 기기에서만 확인되고, 틀리면 가사가 안 보임. 기기 확인 뒤 다음 빌드 후보.
+- R3 줄 그림을 화면에 내는 것은 12ms 안에 두 번이면 다음 프레임으로 미룸 (이동 직후 한 프레임에 한 줄씩).
+- R4 프레임 기록·자가진단에 "lyrics rasters: 초당 줄 수, 그려지기 전에 버린 수, 흐린 배경 만든 횟수"와 "after lyrics seeks: 이동 뒤 1초의 프레임, 늦은 수, 50ms 넘은 수, 최악".
+- M1 `Stage.poured`의 캐시 키를 표지 자리 − 판 자리로 (플래토가 움직여도 다시 흐리지 않음). 테스트 `StagePouredTest`. M2(공유)는 하지 않음.
+
+### 2.5.0 조각: Canvas 앰비언트 강도·색 응답 속도, 플레이어 ⋮ "Canvas 잠시 끄기" (12-08, Opus 스레드 "Add Canvas ambient and off options", 브랜치 `claude/project-thread-3949l5`, 7higg8 @ 8ee9be05 위)
+
+사용자 12-08: "캔버스 주변 앰비언트 강도/응답속도 조절 옵션 추가", "플레이어에서 캔버스 끄기 삼점매뉴 안에(일시적)".
+- 설정 > Spotify의 Canvas 묶음 바로 아래 새 묶음 "영상 주변 앰비언트"(`CanvasAmbientGroup`, Canvas가 꺼져 있으면 숨김). 기존 Canvas 묶음과 `Looks.kt`는 건드리지 않음(릴리스 스레드의 위치 슬라이더와 충돌 피함).
+  - 앰비언트 강도 0–200 %(10 % 단위, 기본 100 % = 전과 같음): 영상에서 먼 곳의 밝기(`Ambient.FAR` × 강도). 영상 가장자리는 어느 값에서도 영상 자체 밝기(`NEAR`)라 경계에 계단 없음. 값을 바꾸면 다음 틱에 바로 다시 그림.
+  - 색 응답 속도 5단계(아주 느리게 3초 / 느리게 1.5초 / 차분하게 0.8초 / 보통 0.4초 = 기본, 전의 `GLOW_FADE_MS` / 빠르게 0.2초): 새 색이 번지는 시간. 한 색이 다 들어온 뒤 다음 프레임 색을 읽으므로 느릴수록 색이 덜 자주 바뀜. 프레임은 여전히 0.5초마다 읽어 두므로 "빠르게"는 바뀔 때 더 또렷해지는 정도.
+  - 저장: `canvas_glow_pct`, `canvas_glow_follow` (`CanvasLook`, 앱 시작 때 `MainActivity`에서 읽음).
+- 플레이어 ⋮: Canvas 설정이 꺼짐이 아니면 모든 곡에 "Canvas 잠시 끄기" → 누르면 플레이어의 모든 곡이 커버로(보이던 영상은 마지막 그림이 커버로 페이드, b67 N1 경로), 같은 자리에 "Canvas 다시 켜기". 저장하지 않으므로 앱 프로세스가 새로 뜨면 다시 켜짐. 끈 동안 곡별 "커버 보기/영상 보기"는 숨김. 영상 받기·아티스트 화면 영상은 그대로(플레이어만).
+- 테스트: `CanvasLookTest`(기본값 = 전 동작, 저장·읽기, 범위, ⋮ 제목·토글, 저장 안 됨), `AmbientStrengthTest`(100 % = 전 그림과 픽셀 같음, 가장자리 같음, 먼 곳만 바뀜).
+- 하지 않은 것: 자가 진단 줄에 두 값 기록(`SelfTest.kt`를 다른 스레드도 고칠 수 있어 뺌, 필요하면 한 줄 추가 제안). [실기기] 확인: 강도·속도 슬라이더가 영상 주변 빛에 보이는지, ⋮ 끄기/켜기가 커버↔영상으로 부드럽게 바뀌는지, 앱 재시작 뒤 다시 켜져 있는지.
+
+### 2.5.0: 2.0.3 b71 라운드 1~3번 + 배포 (12-08, Opus 스레드 "Fix last Canvas items and release 2.5.0", 브랜치 `claude/project-thread-07br2t`, 7higg8 @ 8ee9be05 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.3-round.md` (Fable 분석). 사용자: "그거만 가볍게 수정하고 2.5로 바로 배포가자".
+
+블랙바 (2번 "블랙바 반대로 자르고 있는데?", D1–D4):
+- 원인: 반대로 자른 게 아니라 띠 판정이 기기에서 프레임을 한 장도 못 읽음. 202×360을 요청하고 정확히 그 크기만 받았는데 Android는 비율을 지켜 202×359를 줌. 2.0.1 자가 진단의 판정 3곡 모두 "0 frames".
+- D1 첫 프레임의 크기를 그대로 씀 (`ClipBands.Sizer`), 다른 크기는 세어서 뺌. D2 프레임 0장·못 읽음은 판정이 아님: 기록에 안 적고 다음 실행에 다시 (최대 `CanvasStore.READ_TRIES` = 3, 기록 키 `bx`). 규칙 버전 `RULES` 3: 보관 중인 영상 모두 한 번 다시 판정. D3 자가 진단 `canvas bands UNREAD`, 판정 줄 끝에 요청·받은 크기와 읽은 장수. D4 경계 규칙 3 완화: 밝은 프레임의 60 % 이상이 가장 얕은 경계에서 1줄 안이면 통과 (자르는 줄은 여전히 모든 프레임에서 검은 줄뿐).
+- 위쪽 띠 하나만 있는 영상은 이번에도 자르지 않음 (계획에 없음).
+
+세로 위치 (3번, V1–V5):
+- `CanvasFit.shift`: 그림이 화면 꼭대기와 플래토 위쪽 사이 빈 공간의 설정값 자리에 섬. 공간보다 큰 그림은 맨 위 (띠 있는 영상은 위 띠가 화면 위로). 보통의 9:16 영상은 그대로.
+- 설정 > 재생 > "영상 세로 위치" 두 줄: 커버 화면·폰 기본 50 % (`POS_COVER`, HERO 그림 186 → 104dp), 메인 화면 기본 0 % (`POS_MAIN`, 2.0.3 그대로). 5 % 단위. 자가 진단 `canvas place:`.
+
+가운데 블러 반반 (1번, S1–S4):
+- 영상 그림은 2.0.1처럼 열 가장자리 C에서 끝남. 그 아래에 C ± 녹는 폭(22dp) 띠 하나(`CanvasSeamBand`)로 영상 앰비언트를 그려 C−폭 100 %, C 50 %, C+폭 0 % (smoothstep). 띠 색은 2초에 걸쳐 따라감 (`ClipShow.seamGlow`, `SEAM_FADE_MS`).
+
+같이 들어간 것: 스레드 "Add Canvas ambient and off options" (`claude/project-thread-3949l5` @ 7727f7a7, 앰비언트 강도·색 응답 속도 설정, ⋮ Canvas 잠시 끄기) 병합, 충돌 없음.
+
+테스트: `B250CanvasTest` (세로 위치, 반반 띠), `ClipBandsTest.framesARowShortOfTheSizeAskedAreRead`, `noFrameReadIsNoVerdict`, `anEdgeHeldInMostFramesIsBanded`, `CanvasStoreTest.aClipWithNoFrameReadIsJudgedAgainOnLaterRuns`.
+바꾼 기존 테스트 (의도한 동작 변경): `CanvasFitTest.bandedClipsShowTheirPictureOnTheMainScreens`의 커버 화면 단언 (0 %에서 그림이 맨 위, 위 띠는 화면 위로), `CanvasStoreTest.bandsAreJudgedOnceAndKept`의 "could not read" (판정으로 안 적고 unread 목록에).

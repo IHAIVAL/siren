@@ -26,6 +26,7 @@ import com.mocharealm.accompanist.lyrics.ui.internal.effects.rememberLineVariant
 import com.mocharealm.accompanist.lyrics.ui.internal.diagnostics.traceLyrics
 import com.mocharealm.accompanist.lyrics.ui.internal.diagnostics.lyricsTraceEnabled
 import com.mocharealm.accompanist.lyrics.ui.internal.diagnostics.setLyricsTraceCounter
+import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
 import com.mocharealm.accompanist.lyrics.ui.internal.playback.LyricsPlaybackState
 import com.mocharealm.accompanist.lyrics.ui.preparation.LineVariantBinding
 import com.mocharealm.accompanist.lyrics.ui.preparation.PreparedLine
@@ -308,7 +309,7 @@ private fun PreparedLineContent(
                 ) {
                     // (Siren, 0.0.8 b49 feedback 1: while its line is sung the caption lights from the left with it, as
                     // the app's preview caption does; before and after, as published)
-                    drawCaption(layout, activeColor, captionProgress(prepared.source, currentTimeProvider()), lit = false)
+                    drawCaption(layout, activeColor, captionK(playback, prepared, currentTimeProvider), lit = false)
                 }
             }
         }
@@ -322,7 +323,7 @@ private fun PreparedLineContent(
                 ) {
                     // (Siren, 0.0.12 feedback A: the app puts its translation caption in this row (LyricsView), so the
                     // sung-words lighting has to be here too; 0.0.10 lit only the translation row, which the app hides)
-                    drawCaption(layout, activeColor, captionProgress(prepared.source, currentTimeProvider()), lit = true)
+                    drawCaption(layout, activeColor, captionK(playback, prepared, currentTimeProvider), lit = true)
                 }
             }
         }
@@ -352,17 +353,22 @@ private fun BandText(
     blending: Boolean,
 ) {
     val density = LocalDensity.current
+    // (Siren, 2.0.1 b69 L4 (a): the line layers on screen, for the frame report)
+    DisposableEffect(Unit) { LyricsHooks.lineLayers++; onDispose { LyricsHooks.lineLayers-- } }
+    // (Siren, 2.0.1 L4 b: a measurement may draw the bands without their layers, or without glow)
+    val ownLayer = LyricsHooks.probe != LyricsHooks.PROBE_NO_LINE_LAYERS
     Box(
         Modifier.fillMaxWidth()
             .height(with(density) { height.toDp() })
-            .graphicsLayer()
+            .then(if (ownLayer) Modifier.graphicsLayer() else Modifier)
             .drawWithCache {
+                val glow = LyricsHooks.probe != LyricsHooks.PROBE_NO_GLOW
                 val alignedGlows =
-                    alignedLayers?.takeIf { showAligned && it.hasGlow }?.let {
+                    alignedLayers?.takeIf { glow && showAligned && it.hasGlow }?.let {
                         traceLyrics("Lyrics.layerCache") { RowGlowLayers(this, it) }
                     }
                 val compactGlows =
-                    compactLayers?.takeIf { showCompact && it.hasGlow }?.let {
+                    compactLayers?.takeIf { glow && showCompact && it.hasGlow }?.let {
                         traceLyrics("Lyrics.layerCache") { RowGlowLayers(this, it) }
                     }
                 onDrawBehind {
@@ -468,6 +474,18 @@ private fun rowTime(env: BandRenderEnv, row: PreparedRow): Int {
 private fun BandRenderEnv.blend(blending: Boolean, reveal: Float, aligned: Boolean): UnitBlend? =
     if (!blending || binding == null) null else UnitBlend(binding, reveal, aligned)
 
+/**
+ * (Siren, 2.0.1 b69 item 2 L1) The caption's lit share for this frame. The clock is read only while [line] is sung
+ * ([LinePlaybackState.captionSung], set by the timeline at the line's start and end), so the other captions on screen
+ * are not drawn again every frame; they stay dim (0) as [captionProgress] says outside the line's time.
+ */
+internal fun captionK(playback: LyricsPlaybackState, line: PreparedLine, now: () -> Int): Float {
+    LyricsHooks.captionDraws++
+    if (!playback.line(line).captionSung.value || LyricsHooks.probe == LyricsHooks.PROBE_CAPTION_FROZEN) return 0f
+    LyricsHooks.captionClockReads++
+    return captionProgress(line.source, now())
+}
+
 /** (Siren) How much of [line] is sung at [t], by its letters (0 outside the line's time): the app's LyricsAcc.progress. */
 internal fun captionProgress(line: KaraokeLine, t: Int): Float {
     val ys = line.syllables
@@ -483,8 +501,8 @@ internal fun captionProgress(line: KaraokeLine, t: Int): Float {
 }
 
 /**
- * (Siren) One caption row (translation or phonetic): while its line is sung ([k] > 0) a dim caption with the sung part
- * lit over it; otherwise the whole caption dim, or fully lit when [lit] (the phonetic row as published).
+ * (Siren) One caption row (translation or phonetic): while its line is sung ([k] > 0) the sung part lit and the rest dim;
+ * otherwise the whole caption dim, or fully lit when [lit] (the phonetic row as published).
  */
 internal fun DrawScope.drawCaption(
     layout: androidx.compose.ui.text.TextLayoutResult,
@@ -496,36 +514,40 @@ internal fun DrawScope.drawCaption(
         drawText(layout, activeColor)
         return
     }
-    drawText(layout, activeColor.copy(alpha = activeColor.alpha * FocusedRowUnlitAlpha))
-    if (k > 0f) drawCaptionLit(layout, activeColor, k)
+    val dim = activeColor.copy(alpha = activeColor.alpha * FocusedRowUnlitAlpha)
+    // (Siren, b68 K2: a device measures the lines without the caption's lit part)
+    if (k <= 0f || LyricsHooks.probe == LyricsHooks.PROBE_NO_CAPTION_FILL) drawText(layout, dim)
+    else drawCaptionLit(layout, activeColor, dim, k)
 }
 
-/** (Siren) The caption's sung part, [k] of its letters, drawn in [color] over the dim caption, a 14dp soft edge after it. */
-private fun DrawScope.drawCaptionLit(layout: androidx.compose.ui.text.TextLayoutResult, color: Color, k: Float) {
+/**
+ * (Siren) The caption with [k] of its letters lit in [color] and the rest [dim], a 14dp soft edge between them. 2.0.1 b69
+ * item 2 L2: each text line is drawn once with a horizontal gradient from lit to dim at its edge (clipped to the line);
+ * the dim caption, a layer of the caption's size and the lit text masked in it are gone.
+ */
+private fun DrawScope.drawCaptionLit(layout: androidx.compose.ui.text.TextLayoutResult, color: Color, dim: Color, k: Float) {
     val n = layout.layoutInput.text.length
     if (n == 0) return
     val lit = k.coerceIn(0f, 1f) * n
     val edge = 14.dp.toPx()
-    drawIntoCanvas { c ->
-        c.saveLayer(Rect(Offset.Zero, size), Paint())
-        drawText(layout, color)
-        for (i in 0 until layout.lineCount) {
-            val from = layout.getLineStart(i)
-            val to = layout.getLineEnd(i, visibleEnd = true)
-            if (lit >= to) continue
-            val x = if (lit <= from) layout.getLineLeft(i) - edge else {
-                val ch = lit.toInt().coerceIn(from, to - 1)
-                val a = layout.getHorizontalPosition(ch, true)
-                val b = if (ch + 1 < to) layout.getHorizontalPosition(ch + 1, true) else layout.getLineRight(i)
-                a + (b - a) * (lit - ch)
-            }
-            drawRect(
-                Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = x - edge / 2f, endX = x + edge / 2f),
-                topLeft = Offset(0f, layout.getLineTop(i)),
-                size = Size(size.width, layout.getLineBottom(i) - layout.getLineTop(i)),
-                blendMode = BlendMode.DstIn,
-            )
+    for (i in 0 until layout.lineCount) {
+        val from = layout.getLineStart(i)
+        val to = layout.getLineEnd(i, visibleEnd = true)
+        val x = captionEdgeX(layout, i, from, to, lit, edge)
+        clipRect(top = layout.getLineTop(i), bottom = layout.getLineBottom(i), left = -size.width, right = size.width * 2f) {
+            drawText(layout, Brush.horizontalGradient(0f to color, 1f to dim, startX = x - edge / 2f, endX = x + edge / 2f))
         }
-        c.restore()
+    }
+}
+
+/** (Siren) Where the lit part of text line [i] ends ([lit] letters of the caption lit): past its right edge when all of it is. */
+internal fun captionEdgeX(layout: androidx.compose.ui.text.TextLayoutResult, i: Int, from: Int, to: Int, lit: Float, edge: Float): Float = when {
+    lit >= to -> layout.getLineRight(i) + edge
+    lit <= from -> layout.getLineLeft(i) - edge
+    else -> {
+        val ch = lit.toInt().coerceIn(from, to - 1)
+        val a = layout.getHorizontalPosition(ch, true)
+        val b = if (ch + 1 < to) layout.getHorizontalPosition(ch + 1, true) else layout.getLineRight(i)
+        a + (b - a) * (lit - ch)
     }
 }

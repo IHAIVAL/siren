@@ -117,6 +117,8 @@ fun Plateau(
     formTo: PlateauRows.Form = form,
     formK: Float = 0f,
     fold: Float = 0f,
+    /** 1: the small plateau (no title rows; PlayerLayout.plateauCompact, the tablet's panes). */
+    compact: Float = 0f,
     /** The cover, tiny and blurred ([washOf]): the folded card's face, old FoldBar. */
     foldWash: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** A tap on the folded card (0.0.7 feedback 16: it closes the lyrics, back to the player). */
@@ -129,7 +131,7 @@ fun Plateau(
     // music bar on a phone on its side, white on its dark face in either theme (old FoldBar)
     val fk = fold.coerceIn(0f, 1f)
     val fg = androidx.compose.ui.graphics.lerp(if (dark) Color.White else Color(INK), Color.White, fk)
-    val rows = PlateauRows.of(box.w, sheet, form, formTo, formK, fold)
+    val rows = PlateauRows.of(box.w, sheet, form, formTo, formK, fold, compact)
     val playing = s.playback.playing
     // (0.0.15 frame report A, "plateau.face" redrawn and the plateau composed again every frame: the clock is read only
     // where it is drawn, the bar every frame in a layer of its own, the face's glow at about 30 frames a second in its
@@ -151,6 +153,7 @@ fun Plateau(
     // (read while drawing only)
     val frac = { scrub ?: if (dur > 0) (s.playback.positionAt(now).toFloat() / dur).coerceIn(0f, 1f) else 0f }
     val glowClock = remember { GlowClock() }
+    val densityNow = density()
     val foldNow = androidx.compose.runtime.rememberUpdatedState(fk)
     val foldTap = androidx.compose.runtime.rememberUpdatedState(onFoldTap)
 
@@ -188,6 +191,22 @@ fun Plateau(
           }
         }
         val bar = rows[Part.BAR]
+        // (b68 item 4, user "그걸로 하고": the wave kept low under the artist's name only, WaveLift)
+        val artistItem = rows[Part.ARTIST]
+        val artistText = s.track?.artist.orEmpty()
+        val nameMeasurer = rememberTextMeasurer()
+        val nameLayout = remember(artistText, artistItem.sp, artistItem.box.w) {
+            if (artistText.isEmpty() || artistItem.sp <= 0f) null
+            else nameMeasurer.measure(artistText, TextStyle(fontSize = artistItem.sp.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxOf(1, (artistItem.box.w * densityNow).toInt())))
+        }
+        val nameLift = nameLayout?.takeIf { artistItem.alpha > 0.01f }?.let { tl ->
+            val d = densityNow
+            val textW = if (tl.hasVisualOverflow) artistItem.box.w else minOf(artistItem.box.w, tl.size.width / d)
+            val h = tl.size.height / d
+            val base = tl.firstBaseline / d
+            WaveLift.of(artistItem.box, textW, h, base, bar.box, d)
+        }
         Canvas(Modifier.place(bar.box).ciMark("seek").graphicsLayer { alpha = bar.alpha }
             .pointerInput(dur) {
                 if (dur <= 0) return@pointerInput
@@ -201,7 +220,7 @@ fun Plateau(
                     onDragCancel = { scrub = null },
                 ) { ch, _ -> scrub = (ch.position.x / size.width).coerceIn(0f, 1f) }
             }) {
-            seekBar(frac(), rows.wave * waveK * (if (scrub != null) 0f else 1f), now, scrub != null)
+            seekBar(frac(), rows.wave * waveK * (if (scrub != null) 0f else 1f), now, scrub != null, nameLift)
         }
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
         Label(s.track?.title.orEmpty(), rows[Part.TITLE], fg, shadow, bold = true, mark = "title")
@@ -217,7 +236,9 @@ fun Plateau(
         // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
         val total = com.oneuibook.siren.next.settings.Looks.showTotal && fk <= 0.5f
         Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
-        FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f, onClick = actions::quality,
+        // (2.0.1: on the light plateau the quality line is as dark as the artist line, it was as faint as the times)
+        val qualityInk = if (dark) small else fg.copy(alpha = maxOf(small.alpha, 0.7f))
+        FitLabel(Quality.line(s), rows[Part.QUALITY], qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
             look = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk))
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.appLiked == true, s.track?.liked == true, fg, actions)
@@ -312,7 +333,7 @@ private val ACCENT = Color(0xFFE92D44)
  * while playing ([wave] 0 = flat: compact plateau, raised block, scrubbing), the thumb a white disc with an accent core
  * and soft rings. The line runs through the middle of this canvas; the waves rise above it.
  */
-private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolean) {
+private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolean, lift: WaveLift? = null) {
     val y = size.height / 2
     val span = size.width
     val len = span * frac.coerceIn(0f, 1f)
@@ -324,7 +345,7 @@ private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolea
         val cols = listOf(light.copy(alpha = 112 / 255f), Color.White.copy(alpha = 144 / 255f), ACCENT.copy(alpha = 144 / 255f))
         for (layer in 0 until 3) {
             val amp = min(23f.dp.toPx() * (1 - layer * .14f) * wave, len * 0.5f)
-            drawPath(wavePath(len, y, amp, phase, layer), cols[layer])
+            drawPath(wavePath(len, y, amp, phase, layer, lift), cols[layer])
         }
     }
     if (len > 0f) {
@@ -348,22 +369,92 @@ internal fun waveHeight(t: Double, phase: Double, layer: Int): Pair<Float, Float
     return (env * env * level).toFloat() to slope.toFloat()
 }
 
-private fun wavePath(length: Float, base: Float, amp: Float, phase: Double, layer: Int): Path {
-    val out = Path()
+/**
+ * b68 item 4 (user 12-07 23:18 KST "그걸로 하고": the wave kept low only where the artist's name is): over the name's
+ * drawn width ([x0]..[x1], px from the bar's left) the wave rises at most [cap] px above the line (to 2dp under the
+ * letters' foot); over [fade] px on either side it goes back to its own height, without a step (smoothstep). One rule for
+ * every card (W3): where the cap is above the wave's own height (the bar far from the artist's line) nothing changes.
+ */
+internal class WaveLift(val x0: Float, val x1: Float, val cap: Float, val fade: Float) {
+    /** The share of [amp] the wave may rise to at [x]. */
+    fun k(x: Float, amp: Float): Float {
+        if (amp <= 0f || amp <= cap) return 1f
+        val low = (cap / amp).coerceIn(0f, 1f)
+        val d = if (x < x0) x0 - x else if (x > x1) x - x1 else 0f
+        if (d >= fade) return 1f
+        val e = d / fade
+        return low + (1f - low) * e * e * (3f - 2f * e)
+    }
+
+    companion object {
+        /** Under the letters' foot, dp. */
+        const val GAP_DP = 2f
+        /** The way back to the wave's own height on either side of the name, dp. */
+        const val FADE_DP = 20f
+
+        /**
+         * From the artist's box ([artist], dp in the card), the name's drawn width [textW], its line's height [lineH] and
+         * baseline [baseline] (dp, the line centred up and down in its box as [Label] lays it) and the bar's box [bar] (its
+         * line through the middle): the lift in the bar canvas's px, or null when the name is not over the bar. The letters'
+         * foot = the baseline + half the descent (most letters end at the baseline; g, y, p half way down).
+         */
+        fun of(artist: com.oneuibook.siren.next.layout.Box, textW: Float, lineH: Float, baseline: Float,
+               bar: com.oneuibook.siren.next.layout.Box, density: Float): WaveLift? {
+            if (textW <= 0f) return null
+            val top = artist.cy - lineH / 2f
+            val foot = top + baseline + (lineH - baseline) * 0.5f
+            val line = bar.cy
+            val capDp = line - foot - GAP_DP
+            val l = artist.l - bar.l
+            val r = l + textW
+            if (r <= 0f || l >= bar.w) return null
+            return WaveLift(l * density, r * density, maxOf(0f, capDp) * density, FADE_DP * density)
+        }
+    }
+}
+
+/** The wave layer's points: x, y and the two control points' y of the curve that ends there (index 0 = the start). */
+internal fun wavePoints(length: Float, base: Float, amp: Float, phase: Double, layer: Int, lift: WaveLift? = null): FloatArray {
     val samples = max(16, min(64, (length / 40f).toInt() + 1))
     val step = 1f / samples
-    var prevSlope = waveHeight(0.0, phase, layer).second
+    val out = FloatArray((samples + 1) * 4)
+    val h = max(0.5f, length * step / 8f)
+    fun kAt(x: Float) = lift?.k(x, amp) ?: 1f
+    fun dkAt(x: Float) = if (lift == null) 0f else (lift.k(x + h, amp) - lift.k(x - h, amp)) / (2f * h)
+    val (lv0, s0) = waveHeight(0.0, phase, layer)
+    var prevSlope = kAt(0f) * s0 + lv0 * dkAt(0f) * length
     var px = 0f
     var py = base
-    out.moveTo(px, py)
+    var pk = kAt(0f)
+    out[0] = 0f; out[1] = base; out[2] = base; out[3] = base
     for (i in 1..samples) {
         val t = i * step
         val (lv, slope) = waveHeight(t.toDouble(), phase, layer)
         val nx = length * t
-        val ny = base - amp * lv
-        out.cubicTo(px + length * step / 3f, (py - amp * prevSlope * step / 3f).coerceIn(base - amp, base),
-            nx - length * step / 3f, (ny + amp * slope * step / 3f).coerceIn(base - amp, base), nx, ny)
-        px = nx; py = ny; prevSlope = slope
+        val k = kAt(nx)
+        // (the slope of amp · k(x) · level(t): k's own slope too, so the curve bends smoothly into the low part)
+        val sl = k * slope + lv * dkAt(nx) * length
+        val ny = base - amp * k * lv
+        val ceil = base - amp * max(pk, k)
+        out[i * 4] = nx
+        out[i * 4 + 1] = ny
+        out[i * 4 + 2] = (py - amp * prevSlope * step / 3f).coerceIn(ceil, base)
+        out[i * 4 + 3] = (ny + amp * sl * step / 3f).coerceIn(ceil, base)
+        px = nx; py = ny; prevSlope = sl; pk = k
+    }
+    return out
+}
+
+private fun wavePath(length: Float, base: Float, amp: Float, phase: Double, layer: Int, lift: WaveLift? = null): Path {
+    val pts = wavePoints(length, base, amp, phase, layer, lift)
+    val out = Path()
+    val n = pts.size / 4
+    out.moveTo(0f, base)
+    for (i in 1 until n) {
+        val px = pts[(i - 1) * 4]
+        val nx = pts[i * 4]
+        val third = (nx - px) / 3f
+        out.cubicTo(px + third, pts[i * 4 + 2], nx - third, pts[i * 4 + 3], nx, pts[i * 4 + 1])
     }
     out.close()
     return out

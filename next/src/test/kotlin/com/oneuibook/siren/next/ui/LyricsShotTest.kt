@@ -31,6 +31,9 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class LyricsShotTest {
+    /** Where the synced page's letters start in a page 24dp in: the library's 16dp inside it. */
+    private val SYNCED_START = 24f + 16f
+
     @Before fun pace() = Frames.pace()
 
     private val song = Lyrics(listOf(
@@ -94,6 +97,9 @@ class LyricsShotTest {
         // the sung line (the second, half sung) is bright around the anchor; the lines are dimmed elsewhere
         assertTrue(bright(b, (24 * d).toInt(), (200 * d).toInt(), (387 * d).toInt(), (260 * d).toInt()) > 200)
         assertTrue(bright(b, 0, (600 * d).toInt(), b.width, b.height) < 50)
+        // (b68 item 15: the synced lines' letters start 16dp inside the page, the library's own inset)
+        val xs = leftmost(b, 0, b.height, min = 100) / d
+        assertTrue("synced letters at ${xs}dp", kotlin.math.abs(xs - SYNCED_START) < 3f)
         // (0.0.12 feedback A, "전체 가사 번역 단어 추종 여전히 안 됨": 0.0.10 lit the library's translation row, which the
         // app hides; its caption is in the phonetic row) a fifth of the second line is sung, and so is the start of its
         // translation under it: its first letters bright, its last ones drawn dim, not yet lit
@@ -135,6 +141,30 @@ class LyricsShotTest {
         whiteCoverPreview(pre)
         blackClipPreview(pre)
         lineChangeKeepsTheTop(pre)
+    }
+
+    private fun leftmost(b: Bitmap, y0: Int, y1: Int, min: Int = 150): Int {
+        for (x in 0 until b.width) for (y in y0.coerceAtLeast(0) until y1.coerceAtMost(b.height)) {
+            val c = b.getPixel(x, y)
+            if ((c shr 16 and 255) > min && (c shr 8 and 255) > min && (c and 255) > min) return x
+        }
+        return -1
+    }
+
+    /**
+     * b68 item 15 (user "가사 중침 조건: 싱크 없음", 폴드 울트라 main screen: unsynced letters 8dp from the window's middle):
+     * in the same box the plain list's letters start where the synced page's do, the library's 16dp in.
+     */
+    @Test
+    fun unsyncedLinesStartWhereSyncedOnesDo() {
+        val plain = Lyrics(listOf(Line(-1, -1, "Lonely line without timing"), Line(-1, -1, "Second plain line")), synced = false)
+        val (u, d) = shot("lyrics_page_unsynced", 411, 400, drawn = { bright(it, 0, 0, it.width, it.height, min = 150) > 0 }) {
+            LyricsPage(LyricsTimeline.shown(plain, sing = false, preview = false), { 0L }, {},
+                Modifier.padding(horizontal = 24.dp).size(363.dp, 400.dp))
+        }
+        val xu = leftmost(u, 0, u.height) / d
+        // (the synced page's letters: SYNCED_START, measured in pageAndPreview)
+        assertTrue("plain list's first letter at ${xu}dp, the synced page's at ${SYNCED_START}dp (24 + 16 in)", kotlin.math.abs(xu - SYNCED_START) < 3f)
     }
 
     /** b65 G3: over a black clip frame the same white lines read as they are (the glyphs bright at their edges). */

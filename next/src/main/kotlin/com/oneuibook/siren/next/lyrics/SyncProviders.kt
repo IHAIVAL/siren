@@ -8,9 +8,19 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.Base64
 
-/** A lyrics GET: the body for HTTP 200, else null (tests give a fake). Only https. */
+/**
+ * A lyrics GET: the body for HTTP 200, else null (tests give a fake). Only https. A request that got no answer (time out,
+ * no connection) throws.
+ */
 fun interface LyricsHttp {
     fun get(url: String, headers: Map<String, String>, timeoutMs: Int): String?
+
+    /**
+     * The answer with its status (2.0.0 b68 L3: only a real "not there" is remembered). The default (a fake) says 200 with
+     * a body, else 404; [URL] gives the server's own status.
+     */
+    fun answer(url: String, headers: Map<String, String>, timeoutMs: Int): HttpAnswer =
+        get(url, headers, timeoutMs).let { HttpAnswer(if (it != null) 200 else 404, it) }
 
     companion object {
         /** Hosts whose cookies are kept (Bugs answers its first request with 429 and a cookie, old LyricsNet). */
@@ -18,31 +28,41 @@ fun interface LyricsHttp {
         private val cookies = java.util.concurrent.ConcurrentHashMap<String, String>()
 
         /** The app's own name as User-Agent (honest, as the old app), redirects followed within https. */
-        val URL = LyricsHttp { url, headers, timeout ->
-            require(url.startsWith("https://")) { "lyrics requests are https only" }
-            val h = URL(url).openConnection() as HttpURLConnection
-            val host = h.url.host
-            try {
-                h.instanceFollowRedirects = true
-                h.connectTimeout = 4500
-                h.readTimeout = timeout
-                h.setRequestProperty("User-Agent", "SirenNext/" + BuildConfig.VERSION_NAME + " (Android)")
-                headers.forEach { (k, v) -> h.setRequestProperty(k, v) }
-                if (host in COOKIE_HOSTS) cookies[host]?.let { h.setRequestProperty("Cookie", it) }
-                val code = h.responseCode
-                if (host in COOKIE_HOSTS) h.headerFields["Set-Cookie"]?.mapNotNull { it.substringBefore(';').takeIf { c -> '=' in c } }
-                    ?.takeIf { it.isNotEmpty() }?.let { set ->
-                        val all = LinkedHashMap<String, String>()
-                        (cookies[host]?.split("; ").orEmpty() + set).forEach { c -> all[c.substringBefore('=')] = c }
-                        cookies[host] = all.values.joinToString("; ")
-                    }
-                if (code != 200 || !h.url.protocol.equals("https", true)) null
-                else h.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            } finally {
-                h.disconnect()
+        val URL: LyricsHttp = object : LyricsHttp {
+            override fun get(url: String, headers: Map<String, String>, timeoutMs: Int): String? = answer(url, headers, timeoutMs).body
+
+            override fun answer(url: String, headers: Map<String, String>, timeoutMs: Int): HttpAnswer {
+                require(url.startsWith("https://")) { "lyrics requests are https only" }
+                val h = URL(url).openConnection() as HttpURLConnection
+                val host = h.url.host
+                try {
+                    h.instanceFollowRedirects = true
+                    h.connectTimeout = 4500
+                    h.readTimeout = timeoutMs
+                    h.setRequestProperty("User-Agent", "SirenNext/" + BuildConfig.VERSION_NAME + " (Android)")
+                    headers.forEach { (k, v) -> h.setRequestProperty(k, v) }
+                    if (host in COOKIE_HOSTS) cookies[host]?.let { h.setRequestProperty("Cookie", it) }
+                    val code = h.responseCode
+                    if (host in COOKIE_HOSTS) h.headerFields["Set-Cookie"]?.mapNotNull { it.substringBefore(';').takeIf { c -> '=' in c } }
+                        ?.takeIf { it.isNotEmpty() }?.let { set ->
+                            val all = LinkedHashMap<String, String>()
+                            (cookies[host]?.split("; ").orEmpty() + set).forEach { c -> all[c.substringBefore('=')] = c }
+                            cookies[host] = all.values.joinToString("; ")
+                        }
+                    if (!h.url.protocol.equals("https", true)) return HttpAnswer(-1, null)
+                    return HttpAnswer(code, if (code != 200) null else h.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                } finally {
+                    h.disconnect()
+                }
             }
         }
     }
+}
+
+/** An HTTP answer: [code] the status (−1: not over https), [body] for 200 only. */
+data class HttpAnswer(val code: Int, val body: String?) {
+    /** The server said the thing is not there (404, 410), as opposed to failing to answer. */
+    val notThere: Boolean get() = code == 404 || code == 410
 }
 
 /**
@@ -65,6 +85,8 @@ interface SyncProvider {
     fun candidates(keyword: String, q: LyricsQuery? = null): List<LyricsCand> = emptyList()
     /** One candidate's lyrics. */
     fun load(c: LyricsCand, wantKorean: Boolean): Lyrics? = null
+    /** [l], its answer for [q], is surely this recording's: nothing else is waited for (2.0.0 b68 Q2). */
+    fun decisive(q: LyricsQuery, l: Lyrics): Boolean = false
 }
 
 /**

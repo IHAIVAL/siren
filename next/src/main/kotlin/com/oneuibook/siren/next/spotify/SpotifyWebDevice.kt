@@ -88,7 +88,23 @@ object SpotifyWebDevice : InAppDevice {
     var playingHere: () -> Boolean = { false }
     @Volatile private var preserveUntil = Long.MIN_VALUE / 2
     /** C1: the page is kept awake (a song plays here, or one was asked for in the last 15 s). */
-    internal fun holds(): Boolean = playingHere() || android.os.SystemClock.elapsedRealtime() < preserveUntil
+    internal fun holds(): Boolean = playingHere() || screenOffOnTop || android.os.SystemClock.elapsedRealtime() < preserveUntil
+
+    /**
+     * 2.0.0 item 30 (user "커넥트 화면 꺼진 기기로는 안보내짐"): the screen went off with Siren on top. The page was paused
+     * with the window, and a transfer from another device found no one answering. It now stays awake until Siren comes
+     * on screen again (or another app's): the process is not frozen then, only its window is hidden. In the background
+     * behind another app Android may freeze the process; that is not changed here.
+     */
+    @Volatile private var screenOffOnTop = false
+
+    /** The activity stopped ([screenOff]: because the screen went off) or started again (false). Main thread. */
+    fun onScreenOff(screenOff: Boolean) {
+        screenOffOnTop = screenOff
+        if (!screenOff) return
+        (web as? KeepAliveWebView)?.keepVisible()
+        web?.let { runCatching { it.onResume(); it.resumeTimers() } }
+    }
 
     /**
      * C1 (Prism SpotifyWeb.wakeForBackground): a play is coming; for 15 s the page is kept awake even in the background,
@@ -109,6 +125,8 @@ object SpotifyWebDevice : InAppDevice {
         override fun onVisibilityChanged(changedView: android.view.View, visibility: Int) =
             super.onVisibilityChanged(changedView, if (holds()) android.view.View.VISIBLE else visibility)
         override fun onPause() { if (!holds()) super.onPause() }
+        /** The window was already hidden when [holds] began: the page is told it is visible again. */
+        fun keepVisible() = super.onWindowVisibilityChanged(android.view.View.VISIBLE)
     }
 
     override fun wake() {
@@ -298,15 +316,27 @@ object SpotifyWebDevice : InAppDevice {
         activity.findViewById<ViewGroup>(android.R.id.content).addView(w, 0, FrameLayout.LayoutParams(1, 1))
     }
 
-    private fun js(s: String) { web?.evaluateJavascript(s, null) }
-
-    fun togglePlay() = js("window.sirenPlayer && window.sirenPlayer.togglePlay()")
-    /** Play / pause with a fade of [fadeMs] (0: the SDK's own toggle). */
-    override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) {
-        if (fadeMs <= 0) { togglePlay(); return }
-        fadeInPending = false
-        js("window.sirenSoft && window.sirenSoft($wasPlaying, $fadeMs)")
+    private fun js(s: String) {
+        val w = web ?: return
+        // (2.0.1 b69 P1: every command the page is sent, and by whom, for the self test)
+        InAppTrace.command(s)
+        w.evaluateJavascript(s, null)
     }
+
+    /**
+     * Pause when [wasPlaying], else play, with a fade of [fadeMs] (0: at once). 2.0.1 b69 item 3 P1-3 ("3초쯤에서 돌아"):
+     * the page is told which one, never to toggle, so a page whose state differs from the app's does not do the
+     * opposite (the SDK's togglePlay() was sent when there was no fade).
+     */
+    override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) {
+        if (fadeMs > 0) fadeInPending = false
+        js(playScript(wasPlaying, fadeMs))
+    }
+
+    /** The page's script for [togglePlay]: an explicit pause() or resume(), or the soft fade that ends in one. */
+    internal fun playScript(wasPlaying: Boolean, fadeMs: Int): String =
+        if (fadeMs > 0) "window.sirenSoft && window.sirenSoft($wasPlaying, $fadeMs)"
+        else "window.sirenPlayer && window.sirenPlayer." + (if (wasPlaying) "pause()" else "resume()")
     override fun next() = js("window.sirenPlayer && window.sirenPlayer.nextTrack()")
     override fun previous() = js("window.sirenPlayer && window.sirenPlayer.previousTrack()")
     override fun seek(ms: Long) = js("window.sirenPlayer && window.sirenPlayer.seek(${ms.coerceAtLeast(0)})")
@@ -413,6 +443,8 @@ object SpotifyWebDevice : InAppDevice {
         @JavascriptInterface fun onState(n: String?, json: String) {
             if (!ok(n)) return
             val s = SdkState.parse(json) ?: return
+            InAppTrace.state(s.paused, s.positionMs, s.trackId)
+            com.oneuibook.siren.next.playback.HeavyPages.onInApp(s.trackId, s.paused)
             if (com.oneuibook.siren.next.ci.Ci.on) {
                 com.oneuibook.siren.next.ci.CiSpotify.heard(s.paused, s.positionMs, s.trackId)
                 com.oneuibook.siren.next.ci.Ci.note("sdk paused=${s.paused} pos=${s.positionMs}")
@@ -426,7 +458,14 @@ object SpotifyWebDevice : InAppDevice {
 
         @JavascriptInterface fun onNoState(n: String?) {
             if (!ok(n)) return
+            com.oneuibook.siren.next.playback.HeavyPages.onInAppGone()
             main.post { listener?.onNoState() }
+        }
+
+        /** (2.0.1 b69 P1) The page's heartbeat: its longest stand-still in the last 10 s. */
+        @JavascriptInterface fun beat(n: String?, maxGapMs: Int) {
+            if (!ok(n)) return
+            InAppTrace.beat(maxGapMs)
         }
 
         @JavascriptInterface fun faded(n: String?, tag: String?, ms: Int, steps: Int) {
@@ -470,6 +509,10 @@ window.onSpotifyWebPlaybackSDKReady = function() {
   });
   player.connect();
 };
+// (2.0.1 b69 P1: a tick every 250 ms; every 10 s the longest wait between two ticks, to see the page stand still)
+(function(){ var last = performance.now(), max = 0, t0 = last;
+  setInterval(function() { var n = performance.now(); max = Math.max(max, n - last); last = n;
+    if (n - t0 >= 10000) { try { Siren.beat(__N, Math.round(max)); } catch (e) {} max = 0; t0 = n; } }, 250); })();
 window.sirenVol = 1; window.sirenMul = 1;
 window.sirenApply = function() { var p = window.sirenPlayer; if (!p) return; try { p.setVolume(Math.max(0.0001, window.sirenVol * window.sirenMul)); } catch (e) {} };
 window.sirenSetMul = function(m) { window.sirenMul = m; window.sirenApply(); };

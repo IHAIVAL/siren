@@ -15,7 +15,14 @@ import java.util.concurrent.Executor
  * A song's Canvas clip on disk, its sound track taken off, [w] × [h] its picture's size (S7). (Its preview luminance,
  * V8, is gone: the preview is white with its shadow over everything, user 12-07, 0.0.15 b65 G3.)
  */
-open class Clip(val file: File, val w: Int, val h: Int) {
+open class Clip(
+    val file: File, val w: Int, val h: Int,
+    /** 2.0.0 b68 item 1: black bands baked into the file above and below its picture (rows at [w] × [h]); null: none. */
+    val cut: ClipBands.Cut? = null,
+) {
+    /** The picture's own height without its baked bands. */
+    val picH: Int get() = h - (cut?.let { it.top + it.bottom } ?: 0)
+
     /**
      * b67 N2/N3: the clip's first picture as a still beside it (`<key>.jpg`), shown the moment its song comes (a skip, a
      * pull), before its player has opened. Null: none made (yet).
@@ -48,6 +55,8 @@ class CanvasStore(
     private val metered: () -> Boolean,
     private val fetch: (String, File, Long) -> Fetched = ::download,
     private val strip: (File, File) -> IntArray? = { a, b -> ClipStrip.videoOnly(a, b) },
+    /** 2.0.0 b68 B1: judges a clip's baked black bands (strict, [ClipBands]); null: could not read it. */
+    private val judge: (File) -> ClipBands.Verdict? = { f -> ClipBands.of(f) },
     /** b67 N2/N3: writes the clip's first picture as a JPEG still; false when it could not. */
     private val firstPicture: (File, File) -> Boolean = { a, b -> ClipStrip.firstPicture(a, b) },
     private val clock: () -> Long = System::currentTimeMillis,
@@ -70,7 +79,19 @@ class CanvasStore(
     enum class Fetched { OK, TOO_BIG, FAILED }
 
     /** O4: one song's line in the record. */
-    data class Rec(val has: Boolean, val w: Int = 0, val h: Int = 0, val at: Long = 0L)
+    data class Rec(
+        val has: Boolean, val w: Int = 0, val h: Int = 0, val at: Long = 0L,
+        /** b68 B1: the band rows cut at the file's size (-1: not judged yet; 0 / 0: none), and the verdict's words. */
+        val bt: Int = -1, val bb: Int = -1, val note: String? = null,
+        /** 2.0.3 C2: the [ClipBands.RULES] it was judged under (1: before the version was written down). */
+        val rules: Int = ClipBands.RULES,
+        /** 2.5.0 D2: times its frames could not be read (no verdict); judged again on a later run up to [READ_TRIES]. */
+        val tries: Int = 0,
+    ) {
+        /** Judged under the rules in force: an older verdict is judged once again. */
+        val judged: Boolean get() = bt >= 0 && bb >= 0 && rules >= ClipBands.RULES
+        val cut: ClipBands.Cut? get() = if (bt > 0 && bb > 0) ClipBands.Cut(bt, bb) else null
+    }
 
     private val record = CanvasRecord(recordFile ?: File(dir, "record.json"))
 
@@ -89,6 +110,8 @@ class CanvasStore(
     private val pending = HashSet<TrackId>()
     /** Clips whose still is being made (or could not be). */
     private val stilling = HashSet<File>()
+    /** Clips whose bands are being judged (or could not be). */
+    private val judging = HashSet<String>()
 
     /** The still for the clip [f] beside it; nothing on failure. */
     private fun makeStill(f: File) {
@@ -109,6 +132,21 @@ class CanvasStore(
         // (b67 N2/N3: a clip kept from before stills were made gets its still, once, off this thread)
         val noStill = synchronized(this) { want.mapNotNull { made.value[it] }.filter { it.still == null && stilling.add(it.file) } }
         if (noStill.isNotEmpty()) io.execute { for (c in noStill) runCatching { makeStill(c.file) } }
+        // (b68 B1: a clip kept from before bands were judged is judged once, off this thread, and shown again with them)
+        val unjudged = synchronized(this) {
+            want.filter { id -> made.value[id] != null && record.get(id.local)?.let { !it.judged && it.tries < READ_TRIES } == true && judging.add(id.local) }
+        }
+        if (unjudged.isNotEmpty()) io.execute {
+            for (id in unjudged) runCatching {
+                val c = made.value[id] ?: return@runCatching
+                val r = record.get(id.local) ?: return@runCatching
+                val j = bandsOf(c.file, c.h)
+                // (2.5.0 D2: no frame read is no verdict: written down as not judged, tried again next run)
+                record.put(id.local, if (j.third) r.copy(bt = j.first?.top ?: 0, bb = j.first?.bottom ?: 0, note = j.second, rules = ClipBands.RULES, tries = 0)
+                    else r.copy(bt = -1, bb = -1, note = j.second, tries = r.tries + 1))
+                if (j.first != c.cut) publish(id, Clip(c.file, c.w, c.h, j.first))
+            }
+        }
         val todo = synchronized(this) { want.filter { it !in made.value && it !in pending && clock() >= (later[it] ?: 0L) }.onEach { pending += it } }
         if (todo.isEmpty()) { trimMemory(want); return }
         io.execute {
@@ -125,7 +163,17 @@ class CanvasStore(
         val r = record.get(key) ?: return null
         if (!r.has || r.w <= 0 || r.h <= 0) return null
         val f = fileOf(key) ?: return null
-        return Clip(f, r.w, r.h)
+        return Clip(f, r.w, r.h, r.cut)
+    }
+
+    /**
+     * b68 B1: [f]'s bands at its [fileH] rows, the verdict's words, and whether it is a verdict at all (2.5.0 D2: not when
+     * the file or no frame of it could be read; never cut then).
+     */
+    private fun bandsOf(f: File, fileH: Int): Triple<ClipBands.Cut?, String, Boolean> {
+        val v = runCatching { judge(f) }.getOrNull() ?: return Triple(null, "could not read" + (ClipBands.lastRead?.let { " [$it]" } ?: ""), false)
+        if (v.unread) return Triple(null, v.line(), false)
+        return Triple(v.cut(fileH), v.line(), true)
     }
 
     private fun fileOf(key: String): File? =
@@ -169,8 +217,10 @@ class CanvasStore(
         if (!out.renameTo(f)) { out.delete(); return null }
         f.setLastModified(clock())
         makeStill(f)
-        record.put(key, Rec(true, size[0], size[1], clock()))
-        return Clip(f, size[0], size[1])
+        val (cut, note, judged) = bandsOf(f, size[1])
+        record.put(key, if (judged) Rec(true, size[0], size[1], clock(), cut?.top ?: 0, cut?.bottom ?: 0, note)
+            else Rec(true, size[0], size[1], clock(), -1, -1, note, tries = 1).also { synchronized(this) { judging.add(key) } })
+        return Clip(f, size[0], size[1], cut)
     }
 
     private fun retry(id: TrackId) = synchronized(this) { later[id] = clock() + RETRY_MS }
@@ -183,11 +233,27 @@ class CanvasStore(
     /** Songs in the record with a clip / written down as none. */
     fun counts(): Pair<Int, Int> = record.counts()
 
+    /** b68 B1 (self test): the judged clips, song id → (banded, the verdict's words). */
+    fun bands(): Map<String, Pair<Boolean, String>> = record.judged()
+
+    /** 2.5.0 D3 (self test): clips whose frames could not be read for their bands, song id → (tries, the words). */
+    fun unread(): Map<String, Pair<Int, String>> = record.unread()
+
     private fun publish(id: TrackId, c: Clip) = made.update { it + (id to c) }
 
     /** Only the songs still followed stay published once there are more than a few (the files stay on disk). */
     private fun trimMemory(want: List<TrackId>) {
-        made.update { m -> if (m.size <= MEMORY) m else m.filterKeys { it in want } }
+        val b = back
+        made.update { m -> if (m.size <= MEMORY) m else m.filterKeys { it in want || it == b } }
+    }
+
+    /** b68 J4: the song before the playing one, kept with the next ones (its clip from the record, never asked for). */
+    @Volatile private var back: TrackId? = null
+
+    fun keepBack(id: TrackId?) {
+        back = id
+        if (id == null || mode() == Mode.OFF || id.source != Source.SPOTIFY || id in made.value) return
+        known(id.local)?.let { publish(id, it) }
     }
 
     /** S4: past [MAX_TOTAL] the cache's clips longest unused go (never the liked songs' folder). */
@@ -242,6 +308,9 @@ class CanvasStore(
     /** The folder is full (O3): the Canvas step stops. */
     fun aheadFull(): Boolean = aheadBytes() >= LIKED_CAP
 
+    /** The liked song [key]'s clip kept ahead, when there is one (Settings' list of what was made ahead, item 31). */
+    fun aheadFile(key: String): File? = likedDir?.let { File(it, "$key.mp4") }?.takeIf { it.isFile && it.length() > 0L }
+
     /** A song no longer liked: its clip leaves the data folder (the record keeps its size: it may be fetched again). */
     fun dropAhead(key: String) {
         if (!ID.matches(key)) return
@@ -272,6 +341,8 @@ class CanvasStore(
         const val LIKED_CAP = 1024L * 1024 * 1024
         const val NONE_MS = 7L * 24 * 3600 * 1000
         const val RETRY_MS = 10L * 60 * 1000
+        /** 2.5.0 D2: how many runs may try to read a clip's frames for its bands before it is left unjudged. */
+        const val READ_TRIES = 3
         const val MEMORY = 8
         val DEFAULT = Mode.WIFI
         const val PREF = "canvas_mode"
@@ -325,6 +396,12 @@ class CanvasRecord(private val file: File) {
 
     @Synchronized fun counts(): Pair<Int, Int> = all().values.count { it.has } to all().values.count { !it.has }
 
+    @Synchronized fun unread(): Map<String, Pair<Int, String>> =
+        all().filter { it.value.has && !it.value.judged && it.value.tries > 0 }.mapValues { (_, r) -> r.tries to (r.note ?: "") }
+
+    @Synchronized fun judged(): Map<String, Pair<Boolean, String>> =
+        all().filter { it.value.has && it.value.judged }.mapValues { (_, r) -> (r.cut != null) to (r.note ?: "") }
+
     private fun all(): HashMap<String, CanvasStore.Rec> = map ?: load().also { map = it }
 
     private fun load(): HashMap<String, CanvasStore.Rec> {
@@ -334,7 +411,8 @@ class CanvasRecord(private val file: File) {
             for (k in o.keys()) {
                 val e = o.getJSONObject(k)
                 // (an older record's "l", the preview luminance, is left unread: b65 G3)
-                out[k] = CanvasStore.Rec(e.optBoolean("c"), e.optInt("w"), e.optInt("h"), e.optLong("t"))
+                out[k] = CanvasStore.Rec(e.optBoolean("c"), e.optInt("w"), e.optInt("h"), e.optLong("t"),
+                    e.optInt("bt", -1), e.optInt("bb", -1), e.optString("bn").takeIf { it.isNotEmpty() }, e.optInt("bv", 1), e.optInt("bx", 0))
             }
         }
         return out
@@ -345,6 +423,8 @@ class CanvasRecord(private val file: File) {
         for ((k, r) in all()) {
             val e = org.json.JSONObject().put("c", r.has).put("t", r.at)
             if (r.has) e.put("w", r.w).put("h", r.h)
+            if (r.has && r.judged) { e.put("bt", r.bt).put("bb", r.bb).put("bv", r.rules); r.note?.let { e.put("bn", it) } }
+            else if (r.has && r.tries > 0) { e.put("bx", r.tries); r.note?.let { e.put("bn", it) } }
             o.put(k, e)
         }
         runCatching {

@@ -244,8 +244,11 @@ class Stage(private val changed: () -> Unit) {
      */
     private fun poured(c: Canvas, src: Bitmap, k: Float) {
         if (k <= 0.01f || src.isRecycled || pourArt.width() < 2f || rect.width() < 2f || rect.height() < 2f) return
-        val key = intArrayOf(System.identityHashCode(src), pourArt.left.roundToInt(), pourArt.top.roundToInt(), pourArt.width().roundToInt(),
-            pourArt.height().roundToInt(), rect.width().roundToInt(), rect.height().roundToInt()).contentHashCode()
+        // (2.0.3 M1: the cover's place against the pane's, never either alone: the plateau's ground is drawn in the
+        // plateau's own coordinates, so as the plateau moved (the lyrics page's controls dipping 12dp) both moved alike
+        // and the same picture was blurred again on the main thread every frame, RenderThread sample 2.0.2)
+        val key = intArrayOf(System.identityHashCode(src), (pourArt.left - rect.left).roundToInt(), (pourArt.top - rect.top).roundToInt(),
+            pourArt.width().roundToInt(), pourArt.height().roundToInt(), rect.width().roundToInt(), rect.height().roundToInt()).contentHashCode()
         if (pouredBmp == null || pouredFor !== src || pouredKey != key) {
             val sc = POURED_W / rect.width()
             val pw = POURED_W
@@ -266,6 +269,7 @@ class Stage(private val changed: () -> Unit) {
             Blur.dither(px, pw)
             b.setPixels(px, 0, pw, 0, 0, pw, ph)
             pouredBmp = b; pouredFor = src; pouredKey = key
+            pouredMade.incrementAndGet()
         }
         pouredPaint.alpha = (255f * (k * POURED_A).coerceIn(0f, 1f)).roundToInt()
         c.drawBitmap(pouredBmp!!, null, rect, pouredPaint)
@@ -401,6 +405,8 @@ class Stage(private val changed: () -> Unit) {
     }
 
     companion object {
+        /** (2.0.3 M3) Poured cover pages blurred since the frame report last read it. */
+        @JvmField val pouredMade = java.util.concurrent.atomic.AtomicInteger()
         private const val BLACK = 0xFF000000.toInt()
         /** Old BED_DARK: the darkening over the blurred cover the album side lies on; the bed's fade under the region. */
         private const val BED_DARK = 0xB8141416.toInt()

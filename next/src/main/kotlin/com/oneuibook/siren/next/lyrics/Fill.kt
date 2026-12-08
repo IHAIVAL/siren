@@ -24,12 +24,14 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
      * [ids]: Settings > Lyrics' switched-on fill sources in the user's order (null: all, the built-in order). [loose]: the
      * lyrics of another version of the song ([Loose]), asked when nothing had lyrics, right after Namuwiki (old order:
      * "if (r == null) r = LyricsSearch.loose(…)" in Namuwiki's turn), or after the last source when Namuwiki is off.
+     * [stop]: true once the song is no longer wanted (Q3): no further source is asked.
      */
-    fun run(q: LyricsQuery, start: Lyrics?, wantKo: Boolean, key: String, ids: List<String>? = null, loose: ((LyricsQuery) -> Lyrics?)? = null): Lyrics? {
+    fun run(q: LyricsQuery, start: Lyrics?, wantKo: Boolean, key: String, ids: List<String>? = null, loose: ((LyricsQuery) -> Lyrics?)? = null,
+            stop: () -> Boolean = { false }): Lyrics? {
         var r = start
         var looseDone = loose == null
         fun tryLoose() {
-            if (looseDone) return
+            if (looseDone || stop()) return
             looseDone = true
             if (r != null) return
             val got = runCatching { loose!!(q) }.getOrNull()
@@ -43,6 +45,8 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
         var base = r
         var best: Lyrics? = null; var bestShare = -1f; var bestId: String? = null
         for (s in sources) {
+            // (2.0.0 b68 Q3: the song was skipped past: no further source; what was found is kept)
+            if (stop()) break
             val cur = r
             if (cur == null) {
                 ask(s, q, null, wantKo, key)?.let { got -> r = got; base = got; LyricsTrail.add(key, used(s, got, null)) }
@@ -54,7 +58,7 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
             val got = ask(s, q, base, wantKo, key) ?: continue
             val sh = share(got)
             if (sh >= ENOUGH) { r = got; LyricsTrail.add(key, used(s, got, base)); best = null; break }
-            LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.OTHER, LyricsTrail.site(got.page.takeIf { it != base?.page })))
+            LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.OTHER, LyricsTrail.site(got.page.takeIf { it != base?.page }), lastMs.get() ?: -1L))
             if (sh > bestShare) { best = got; bestShare = sh; bestId = s.id }
         }
         // none covered enough: the one that covered the most (over what the lyrics had of their own)
@@ -64,14 +68,20 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
     }
 
     private fun used(s: FillSource, got: Lyrics, base: Lyrics?) =
-        LyricsTrail.Step(s.id, LyricsTrail.What.USED, LyricsTrail.site(got.page.takeIf { it != base?.page }))
+        LyricsTrail.Step(s.id, LyricsTrail.What.USED, LyricsTrail.site(got.page.takeIf { it != base?.page }), lastMs.get() ?: -1L)
+
+    /** How long this thread's last [ask] took (Q6: the source sheet's times; two lookups run at once, Q3). */
+    private val lastMs = ThreadLocal<Long>()
 
     /** One source's turn: its lyrics, or null (remembered as a miss, or skipped as one). */
     private fun ask(s: FillSource, q: LyricsQuery, r: Lyrics?, wantKo: Boolean, key: String): Lyrics? {
         val what = s.id + if (r == null) ":plain" else ":ko"
         if (misses?.isMiss(key, what) == true) { LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.SKIPPED)); return null }
+        val t0 = System.currentTimeMillis()
         val got = runCatching { s.fill(q, r, wantKo) }.getOrNull()
-        if (got == null) { misses?.miss(key, what); LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.NONE)); return null }
+        val ms = System.currentTimeMillis() - t0
+        lastMs.set(ms)
+        if (got == null) { misses?.miss(key, what); LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.NONE, ms = ms)); return null }
         return got
     }
 
@@ -110,7 +120,10 @@ class Misses(private val file: File?, private val ttlMs: Long = 3L * 24 * 3600 *
         map = m
     }
 
-    @Synchronized fun isMiss(key: String, what: String): Boolean = loaded()["$key\u0001$what"]?.let { now() - it < ttlMs } == true
+    @Synchronized fun isMiss(key: String, what: String): Boolean = isMiss(key, what, ttlMs)
+
+    /** As [isMiss] with a shorter time of its own ([ttl] ≤ the file's [ttlMs], 2.0.0 b68 L3). */
+    @Synchronized fun isMiss(key: String, what: String, ttl: Long): Boolean = loaded()["$key\u0001$what"]?.let { now() - it < minOf(ttl, ttlMs) } == true
 
     @Synchronized fun miss(key: String, what: String) {
         val m = loaded()
@@ -119,15 +132,23 @@ class Misses(private val file: File?, private val ttlMs: Long = 3L * 24 * 3600 *
         runCatching { file?.parentFile?.mkdirs(); file?.writeText(JSONObject(m as Map<*, *>).toString()) }
     }
 
+    /** Every song's misses of [what] exactly go (a rule that wrote them changed, 2.0.0 b68 L5). */
+    @Synchronized fun dropWhat(what: String) {
+        if (loaded().keys.removeAll { it.substringAfter('\u0001') == what }) runCatching { file?.writeText(JSONObject(loaded() as Map<*, *>).toString()) }
+    }
+
     /** Forgets a song's misses (the user asks for its lyrics again). */
     @Synchronized fun forget(key: String) {
         if (loaded().keys.removeAll { it.startsWith("$key\u0001") }) runCatching { file?.writeText(JSONObject(loaded() as Map<*, *>).toString()) }
     }
 }
 
-/** A page's lines on lyrics: retimed onto synced ones (the page's other text left out), else matched line by line. */
+/**
+ * A page's lines on lyrics: laid on synced ones ([Pairs.lay]: word-synced keep their lines, line-synced take the page's,
+ * the page's other text left out), else matched line by line.
+ */
 internal fun onLyrics(base: Lyrics, pairs: List<PageLine>, source: String, keepMissing: Pairs.Keep): Lyrics? {
-    if (base.synced) Pairs.retime(base, pairs, wantKo = true, keepMissing = keepMissing)?.let { r ->
+    if (base.synced) Pairs.lay(base, pairs, wantKo = true, keepMissing = keepMissing)?.let { r ->
         if (r.lines.any { !it.trans.isNullOrEmpty() }) return r.copy(source = join(source, base.source))
     }
     return enough(base, pairs)?.copy(source = join(source, base.source))
@@ -144,6 +165,36 @@ internal fun enough(base: Lyrics, pairs: List<PageLine>): Lyrics? {
 }
 
 internal fun join(a: String, b: String) = if (b.isEmpty()) a else "$a · $b"
+
+/**
+ * A source's pages read in their rank order, [AT_ONCE] fetched together (2.0.0 b68 Q4, "가사 매칭속도도 좀": one after
+ * another, up to 7 s each, before), each within [TIMEOUT_MS]. The first page that fits is taken; at most [AT_ONCE] − 1
+ * more were asked for.
+ */
+internal object Pages {
+    const val AT_ONCE = 3
+    const val TIMEOUT_MS = 4000
+    private val pool = java.util.concurrent.Executors.newFixedThreadPool(6) { r -> Thread(r, "lyrics-page").apply { isDaemon = true } }
+
+    /** (url, its body or null) in [urls]' order. */
+    fun inOrder(http: LyricsHttp, urls: Sequence<String>): Sequence<Pair<String, String?>> = sequence {
+        val it = urls.iterator()
+        val q = ArrayDeque<Pair<String, java.util.concurrent.Future<String?>>>()
+        fun more() {
+            while (q.size < AT_ONCE && it.hasNext()) {
+                val u = it.next()
+                q.addLast(u to pool.submit(java.util.concurrent.Callable { runCatching { http.get(u, emptyMap(), TIMEOUT_MS) }.getOrNull() }))
+            }
+        }
+        more()
+        while (q.isNotEmpty()) {
+            val (u, f) = q.removeFirst()
+            val body = runCatching { f.get() }.getOrNull()
+            more()
+            yield(u to body)
+        }
+    }
+}
 
 /**
  * One song's web search, asked once for both of [WebFill]'s turns (the Tistory posts first, the other pages after
@@ -180,8 +231,8 @@ class WebFill(private val http: LyricsHttp, private val found: Found, private va
 
     override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
         val names = Namuwiki.artistAliases(q.primary).map { LyricsText.norm(it) }.filter { it.length >= 2 }
-        for (url in urls(q)) {
-            val html = runCatching { http.get(url, emptyMap(), 7000) }.getOrNull() ?: continue
+        for ((url, got) in Pages.inOrder(http, urls(q))) {
+            val html = got ?: continue
             val pairs = WebPage.pagePairs(html)
             if (base != null) {
                 if (pairs.size < 3) continue
@@ -225,8 +276,8 @@ class YureFill(private val http: LyricsHttp, private val found: Found, private v
 
     override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
         val names = Namuwiki.artistAliases(q.primary).map { LyricsText.norm(it) }.filter { it.length >= 2 }
-        for (url in urls(q, base)) {
-            val html = runCatching { http.get(url, emptyMap(), 7000) }.getOrNull() ?: continue
+        for ((url, got) in Pages.inOrder(http, urls(q, base))) {
+            val html = got ?: continue
             val pairs = WebPage.pagePairs(html)
             if (base != null) {
                 if (pairs.size < 3) continue
@@ -262,7 +313,7 @@ class NamuFill(private val namu: Namuwiki) : FillSource {
         val m = namu.find(q, resolveAlt = { LyricsTitle.resolve(q) }) ?: return null
         if (m.pairs.size >= 3) {
             if (base != null && base.synced && base.lines.isNotEmpty()) {
-                Pairs.retime(base, m.pairs, wantKo)?.let { return it.copy(source = join("Namuwiki", base.source)) }
+                Pairs.lay(base, m.pairs, wantKo)?.let { return it.copy(source = join("Namuwiki", base.source)) }
                 val need = maxOf(2, minOf(base.lines.size, m.pairs.size) / 4)
                 val (r, n) = Pairs.apply(base, m.pairs)
                 if (n >= need) return r.copy(source = join("Namuwiki", base.source))

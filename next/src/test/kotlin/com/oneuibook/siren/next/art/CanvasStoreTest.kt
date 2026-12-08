@@ -32,9 +32,13 @@ class CanvasStoreTest {
         var bytes = 1000
         var fetchResult = CanvasStore.Fetched.OK
         var stills = 0
+        /** b68 B1: the verdict the band judge gives (null: could not read), and how often it was asked. */
+        var verdict: ClipBands.Verdict? = ClipBands.Verdict(0, 0, 100, 32, 0, "none")
+        var judged = 0
         val store = CanvasStore(dir, { it.run() }, { u -> asked += u; answers(u) }, { mode }, { metered },
             fetch = { u, f, _ -> fetched += u; if (fetchResult == CanvasStore.Fetched.OK) f.writeBytes(ByteArray(bytes)); fetchResult },
             strip = { s, d -> s.copyTo(d, true); intArrayOf(720, 1280) },
+            judge = { judged++; verdict },
             firstPicture = { _, d -> stills++; d.writeBytes(byteArrayOf(1, 2, 3)); true }, clock = { now },
             likedDir = File(data, CanvasStore.LIKED_DIR), recordFile = File(data, CanvasStore.RECORD))
     }
@@ -59,6 +63,113 @@ class CanvasStoreTest {
         r2.store.follow(state(a))
         assertTrue(r2.asked.isEmpty())
         assertEquals(1280, r2.store.ready.value[id(a)]!!.h)
+    }
+
+    /** b68 item 1 B1: a clip's bands are judged once at download, kept in the record, and judged once for an older clip. */
+    @Test fun bandsAreJudgedOnceAndKept() {
+        val r = Rig()
+        r.answers = { CanvasStore.Answer(clipUrl) }
+        r.verdict = ClipBands.Verdict(20, 20, 100, 32, 0, null)
+        r.store.follow(state(a))
+        assertEquals(1, r.judged)
+        val clip = r.store.ready.value[id(a)]!!
+        assertEquals(ClipBands.Cut(256, 256), clip.cut)
+        assertEquals(1280 - 512, clip.picH)
+        assertEquals(true, r.store.bands()[a]?.first)
+        // (a new run: the record has them, nothing judged again)
+        val r2 = Rig(r.data).also { it.answers = { error("asked") } }
+        clip.file.copyTo(File(r2.dir, clip.file.name))
+        r2.store.follow(state(a))
+        assertEquals(0, r2.judged)
+        assertEquals(ClipBands.Cut(256, 256), r2.store.ready.value[id(a)]!!.cut)
+        // (a clip not judged, or judged unreadable: never cut)
+        val r3 = Rig()
+        r3.answers = { CanvasStore.Answer(clipUrl) }
+        r3.verdict = null
+        r3.store.follow(state(b))
+        assertNull(r3.store.ready.value[id(b)]!!.cut)
+        // (2.5.0 D2: unreadable is no verdict, listed apart and judged again on a later run)
+        assertNull(r3.store.bands()[b])
+        assertEquals(1, r3.store.unread()[b]?.first)
+    }
+
+    /**
+     * 2.5.0 D2 (HERO: every clip written down as "none: no frames" and never looked at again): a clip whose frames could
+     * not be read is not written down as judged; each new run tries again, up to READ_TRIES runs.
+     */
+    @Test fun aClipWithNoFrameReadIsJudgedAgainOnLaterRuns() {
+        val r = Rig()
+        r.answers = { CanvasStore.Answer(clipUrl) }
+        r.verdict = ClipBands.Verdict(0, 0, 360, 0, 0, "no frames")
+        r.store.follow(state(a))
+        assertEquals(1, r.judged)
+        assertNull(r.store.ready.value[id(a)]!!.cut)
+        assertNull(r.store.bands()[a])
+        // (the same run does not ask again)
+        r.store.follow(state(a))
+        assertEquals(1, r.judged)
+        var data = r.data; var dir = r.dir
+        for (run in 2..CanvasStore.READ_TRIES) {
+            val n = Rig(data)
+            File(dir, "$a.mp4").copyTo(File(n.dir, "$a.mp4"))
+            n.verdict = ClipBands.Verdict(0, 0, 360, 0, 0, "no frames")
+            n.store.follow(state(a))
+            assertEquals("run $run tries again", 1, n.judged)
+            data = n.data; dir = n.dir
+        }
+        // (past READ_TRIES: left unjudged, not tried again)
+        val last = Rig(data)
+        File(dir, "$a.mp4").copyTo(File(last.dir, "$a.mp4"))
+        last.store.follow(state(a))
+        assertEquals(0, last.judged)
+        // (a run that reads it: banded and kept)
+        val ok = Rig()
+        ok.answers = { CanvasStore.Answer(clipUrl) }
+        ok.verdict = ClipBands.Verdict(0, 0, 360, 0, 0, "no frames")
+        ok.store.follow(state(b))
+        val ok2 = Rig(ok.data)
+        File(ok.dir, "$b.mp4").copyTo(File(ok2.dir, "$b.mp4"))
+        ok2.verdict = ClipBands.Verdict(20, 20, 100, 32, 0, null)
+        ok2.store.follow(state(b))
+        assertEquals(ClipBands.Cut(256, 256), ok2.store.ready.value[id(b)]!!.cut)
+        assertEquals(true, ok2.store.bands()[b]?.first)
+    }
+
+    @Test fun aClipKeptFromBeforeIsJudgedOnce() {
+        val r = Rig()
+        // (a record from 2.0.0: a clip, its size, no bands)
+        File(r.data, CanvasStore.RECORD).apply { parentFile?.mkdirs() }
+            .writeText("""{"$a":{"c":true,"w":720,"h":1280,"t":${r.now}}}""")
+        File(r.dir, "$a.mp4").writeBytes(ByteArray(10))
+        File(r.dir, "$a.jpg").writeBytes(ByteArray(10))
+        r.verdict = ClipBands.Verdict(20, 20, 100, 32, 0, null)
+        r.store.follow(state(a))
+        assertEquals(1, r.judged)
+        assertEquals(ClipBands.Cut(256, 256), r.store.ready.value[id(a)]!!.cut)
+        r.store.follow(state(a))
+        assertEquals("once", 1, r.judged)
+        assertTrue(r.asked.isEmpty())
+    }
+
+    /** 2.0.3 C2: a clip judged under the 2 % rule ("not symmetric") is judged once again under the rules in force. */
+    @Test fun aClipJudgedUnderOlderRulesIsJudgedOnceAgain() {
+        val r = Rig()
+        File(r.data, CanvasStore.RECORD).apply { parentFile?.mkdirs() }
+            .writeText("""{"$a":{"c":true,"w":720,"h":1280,"t":${r.now},"bt":0,"bb":0,"bn":"none: not symmetric"}}""")
+        File(r.dir, "$a.mp4").writeBytes(ByteArray(10))
+        File(r.dir, "$a.jpg").writeBytes(ByteArray(10))
+        r.verdict = ClipBands.Verdict(26, 18, 100, 32, 0, null)
+        r.store.follow(state(a))
+        assertEquals(1, r.judged)
+        assertEquals(ClipBands.Cut(26 * 1280 / 100, 18 * 1280 / 100), r.store.ready.value[id(a)]!!.cut)
+        r.store.follow(state(a))
+        assertEquals("once", 1, r.judged)
+        // (a new run: written down under the new rules, not judged again)
+        val r2 = Rig(r.data)
+        File(r.dir, "$a.mp4").copyTo(File(r2.dir, "$a.mp4"))
+        r2.store.follow(state(a))
+        assertEquals(0, r2.judged)
+        assertEquals(ClipBands.Cut(332, 230), r2.store.ready.value[id(a)]!!.cut)
     }
 
     @Test fun otherHostsAreRefused() {
@@ -273,7 +384,8 @@ class CanvasStoreTest {
         r.answers = { u -> CanvasStore.Answer(if (u.endsWith(a)) clipUrl else null) }
         r.store.follow(state(a, b))
         val rec = CanvasRecord(File(r.data, CanvasStore.RECORD))
-        assertEquals(CanvasStore.Rec(true, 720, 1280, r.now), rec.get(a))
+        // (b68 B1: the bands judged with it, none here)
+        assertEquals(CanvasStore.Rec(true, 720, 1280, r.now, 0, 0, "none (32 frames)"), rec.get(a))
         assertEquals(false, rec.get(b)!!.has)
         val r2 = Rig(r.data).also { it.answers = { error("asked") } }
         File(r.dir, "$a.mp4").copyTo(File(r2.dir, "$a.mp4"))

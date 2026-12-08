@@ -647,15 +647,27 @@ class SpotifyPlaybackTest {
         assertTrue("confirmed: no 8 s check: $sent", sent.none { it.startsWith("GET /me/player") })
         assertTrue(problems.isEmpty())
 
-        // never moves: after 8 s the real device is shown and the user told
+        // never moves: after 15 s (item 24 E2, was 8 s) the real device is shown and the user told
         where = "PC"
+        val asked = clock
         pb.transfer(Device("TV", "Living room TV", "TV"))
         runTimers(clock + 4000)
         assertEquals("Living room TV", store.value.output.name)
-        runTimers(clock + 4000)
+        runTimers(asked + 8000)
+        assertEquals("still waited for at 8 s", "Living room TV", store.value.output.name)
+        assertTrue(problems.isEmpty())
+        runTimers(asked + SpotifyPlayback.TRANSFER_CONFIRM_MS)
         assertEquals("Desk PC", store.value.output.name)
         assertEquals(listOf(SpotifyPlayback.TRANSFER_FAILED), problems.map { it.code })
         assertEquals("Living room TV", problems[0].detail)
+        // E2: it arrived late after all: looked for once more at 30 s and simply taken
+        where = "TV"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "TV", "Living room TV")) }
+        runTimers(asked + SpotifyPlayback.TRANSFER_LATE_MS)
+        assertEquals("Living room TV", store.value.output.name)
+        assertEquals(1, problems.size)
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", where, if (where == "PC") "Desk PC" else "Tab")) }
+        where = "PC"; clock += 5000; pb.refresh(force = true)
 
         // refused at once: said, no recovery (no device list, no play)
         problems.clear(); sent.clear()
@@ -697,5 +709,183 @@ class SpotifyPlaybackTest {
         pos = 27_000
         pb.refresh(force = true)
         assertEquals("a real jump is taken", 27_000L, store.value.playback.positionAt(clock))
+    }
+
+    /**
+     * 2.0.0 item 23 (user "커넥트로 타 기기에 보내놓고 … 다른 앨범, 플리 등을 틀면 조작 기기로 사운드 나옴"): a song or album
+     * picked while another device plays goes to that device; this phone's player is not woken and the output stays.
+     */
+    @Test fun item23NewPlayFollowsTheDeviceShown() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TV", "Living room TV")) }
+        pb.refresh(force = true)
+        sent.clear(); dev.calls.clear()
+        pb.playContext("spotify:album:AL", null)
+        assertTrue("the answer was fresh: not asked again: $sent", sent.none { it.startsWith("GET /me/player") })
+        val play = sent.first { it.startsWith("PUT /me/player/play") }
+        assertTrue(play, play.startsWith("PUT /me/player/play?device_id=TV"))
+        assertTrue("this phone's player left alone: ${dev.calls}", dev.calls.isEmpty())
+        assertEquals("Living room TV", store.value.output.name)
+        assertFalse(pb.inAppActive)
+        // found there at 1.5 s: one check, nothing said
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        sent.clear()
+        routes["GET /me/player?"] = { HttpResponse(200, player("T2", "TV", "Living room TV")) }
+        runTimers(clock + SpotifyPlayback.REMOTE_LAST_CHECK_MS + 10)
+        assertEquals(sent.toString(), 1, sent.count { it.startsWith("GET /me/player") })
+        assertTrue(problems.toString(), problems.isEmpty())
+        assertEquals("T2", store.value.track?.id?.local)
+
+        // the same from a queue row or a shared playlist (playUris)
+        sent.clear()
+        pb.playUris(listOf("spotify:track:A", "spotify:track:B"), 1)
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player/play?device_id=TV") && it.contains("\"position\":1") })
+        assertTrue(dev.calls.isEmpty())
+    }
+
+    /** Item 23 A2: an answer older than 10 s is checked first; nothing playing there any more → this phone (b27 kept). */
+    @Test fun item23StaleRemoteIsCheckedFirst() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TV", "TV")) }
+        pb.refresh(force = true)
+        clock += SpotifyPlayback.REMOTE_FRESH_MS + 1
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TV", "TV", playing = false)) }
+        sent.clear()
+        pb.playUris(listOf("spotify:track:A"), 0)
+        assertEquals(1, sent.count { it.startsWith("GET /me/player") })
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player/play?device_id=PHONE") })
+        assertTrue(dev.calls.toString(), "wake" in dev.calls)
+
+        // another device took over meanwhile (item 25): the play goes there and the output says so
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TV", "TV")) }
+        clock += 5000; pb.refresh(force = true)
+        clock += SpotifyPlayback.REMOTE_FRESH_MS + 1
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "PC", "Desk PC")) }
+        sent.clear(); dev.calls.clear()
+        pb.playUris(listOf("spotify:track:A"), 0)
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player/play?device_id=PC") })
+        assertEquals("Desk PC", store.value.output.name)
+        assertTrue(dev.calls.isEmpty())
+    }
+
+    /** Item 23 A3: the device shown is gone (404) or never shows the play: said, never moved to this phone. */
+    @Test fun item23RemoteThatDoesNotPlayIsSaidNotMoved() {
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TV", "Living room TV")) }
+        pb.refresh(force = true)
+        routes["PUT /me/player/play"] = { HttpResponse(404, notFound) }
+        routes["GET /me/player/devices"] = { HttpResponse(200, twoOthers) }
+        sent.clear()
+        pb.playContext("spotify:playlist:P", "spotify:track:B", listOf("spotify:track:A", "spotify:track:B"), 1)
+        runTimers(clock + 10_000)
+        assertEquals(listOf(SpotifyPlayback.REMOTE_GONE), problems.map { it.code })
+        assertEquals("Living room TV", problems[0].detail)
+        assertTrue(sent.toString(), sent.none { it.contains("PHONE") || it.startsWith("PUT /me/player ") })
+        assertTrue(dev.calls.toString(), dev.calls.isEmpty())
+
+        // Spotify took it but the TV never shows it by 4 s
+        problems.clear()
+        routes["PUT /me/player/play"] = { HttpResponse(204, "") }
+        clock += 5000; pb.refresh(force = true)
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TV", "Living room TV", playing = false)) }
+        sent.clear()
+        pb.playUris(listOf("spotify:track:A"), 0)
+        runTimers(clock + SpotifyPlayback.REMOTE_LAST_CHECK_MS + 10)
+        assertEquals(listOf(SpotifyPlayback.REMOTE_GONE), problems.map { it.code })
+        assertEquals(2, sent.count { it.startsWith("GET /me/player") })
+        assertFalse("the real state is shown", store.value.playback.playing)
+        assertTrue(sent.toString(), sent.none { it.contains("PHONE") })
+    }
+
+    /**
+     * 2.0.0 item 25 (user: three devices; A sent it to B, then C took it; A still showed B): the output picker's device
+     * list names the active device: taken at once and `/me/player` asked once. Opening the player while a song plays
+     * elsewhere asks once (4 s limit); nothing is asked while this phone's player plays.
+     */
+    @Test fun item25AnotherDeviceThatTookOverIsNamed() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "B", "Tab B")) }
+        pb.refresh(force = true)
+        assertEquals("Tab B", store.value.output.name)
+        clock += 30_000
+        routes["GET /me/player/devices"] = { HttpResponse(200, """{"devices":[{"id":"B","name":"Tab B","type":"Tablet"},{"id":"C","name":"Desk PC","type":"Computer","is_active":true}]}""") }
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "C", "Desk PC")) }
+        sent.clear()
+        var listed: List<Device>? = null
+        pb.devices({ listed = it }, {})
+        assertEquals("Desk PC", store.value.output.name)
+        assertTrue(store.value.output.remote)
+        assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
+        assertTrue(listed.toString(), listed.orEmpty().any { it.id == "C" })
+        // the same list again: nothing more asked
+        sent.clear(); clock += 5000
+        pb.devices({}, {})
+        assertEquals(0, sent.count { it.startsWith("GET /me/player?") })
+
+        // the player opened: once, then the 4 s limit
+        sent.clear(); clock += 5000
+        pb.onPlayerShown(); pb.onPlayerShown()
+        assertEquals(1, sent.count { it.startsWith("GET /me/player?") })
+
+        // while a transfer the user picked is on its way the list does not overrule it
+        pb.transfer(Device("B", "Tab B", "Tablet"))
+        pb.devices({}, {})
+        assertEquals("Tab B", store.value.output.name)
+    }
+
+    @Test fun item25NothingAskedWhileThisPhonePlays() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(sdk("T1", 10_000))
+        sent.clear()
+        pb.onPlayerShown()
+        assertTrue(sent.toString(), sent.isEmpty())
+    }
+
+    /**
+     * 2.0.0 item 24 E3 (user "PC 스포티파이는 연결이 되서 넘겨주다가 갑자기 사용불가라 나옴"): the app's own follow-up
+     * (the repeat put back) refused by a device just taken over says nothing; a pause of a song already paused neither.
+     * The user's own refused command is still said.
+     */
+    @Test fun item24TheAppsOwnRefusedCommandsSayNothing() {
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        prefs.edit().putString("repeat", "track").apply()
+        routes["PUT /me/player/repeat"] = { HttpResponse(403, """{"error":{"status":403,"message":"Player command failed: Restriction violated","reason":"UNKNOWN"}}""") }
+        pb.applyApi(org.json.JSONObject(player("T1", "PC", "Desk PC", repeat = "off")), clock)
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player/repeat") })
+        assertTrue(problems.toString(), problems.isEmpty())
+        routes["PUT /me/player/pause"] = { HttpResponse(403, """{"error":{"status":403,"message":"Player command failed: Already paused","reason":"ALREADY_PAUSED"}}""") }
+        pb.toggle()
+        assertTrue(problems.toString(), problems.isEmpty())
+        pb.cycleRepeat()
+        assertEquals(listOf(403), problems.map { it.code })
+        assertEquals("Player command failed: Restriction violated", problems[0].message)
+    }
+
+    /** Item 24 E3: no repeat fix is sent while a transfer the user picked is on its way. */
+    @Test fun item24NoRepeatFixDuringATransfer() {
+        prefs.edit().putString("repeat", "track").apply()
+        pb.transfer(Device("PC", "Desk PC", "Computer"))
+        sent.clear()
+        pb.onSdkState(SdkState(false, 1000, 200000, false, 0, "", "T1", "spotify:track:T1", "S", "Al", "", listOf("A"), emptyList(), emptyList()))
+        assertTrue(sent.toString(), sent.none { it.startsWith("PUT /me/player/repeat") })
+    }
+
+    /** Item 24 E1: the Connect log keeps transfers, their answers, changed `/me/player` answers and notes, without names. */
+    @Test fun item24ConnectEventsAreLoggedWithoutNames() {
+        val log = com.oneuibook.siren.next.playback.EventLogs.connect
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TVTV1234", "Living room TV")) }
+        pb.refresh(force = true)
+        clock += 5000; pb.refresh(force = true)
+        pb.transfer(Device("PC12345", "Desk PC", "Computer"))
+        val lines = log.lines()
+        assertTrue(lines.toString(), lines.any { it.endsWith("answer Tablet/TVTV playing=true") })
+        assertEquals("an unchanged answer is logged once", 1, lines.count { it.endsWith("answer Tablet/TVTV playing=true") })
+        assertTrue(lines.toString(), lines.any { it.endsWith("transfer to Computer/PC12 play=true") })
+        assertTrue(lines.toString(), lines.any { it.endsWith("transfer answer ok") })
+        assertTrue("no names: $lines", lines.none { it.contains("Living") || it.contains("Desk") })
     }
 }

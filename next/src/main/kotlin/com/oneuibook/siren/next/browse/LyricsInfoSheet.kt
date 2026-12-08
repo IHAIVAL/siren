@@ -73,6 +73,11 @@ fun LyricsInfoSheet(app: SirenApp, t: Track) {
         val lines = listOfNotNull(
             stringResource(R.string.lyrics_info_lyrics, named(info?.lyrics) ?: none),
             stringResource(R.string.lyrics_info_trans, named(info?.translation) ?: none),
+            // (2.0.0 b68 M3: the languages Apple's own file has; only Korean is shown, so "영어" says why another's is)
+            shown?.takeIf { it.source.contains(com.oneuibook.siren.next.lyrics.AppleTtml.NAME) }
+                ?.let { com.oneuibook.siren.next.lyrics.AppleTtml.transLangs(t.id.value) }
+                ?.let { l -> if (l.isEmpty()) stringResource(R.string.lyrics_info_apple_trans_none)
+                    else stringResource(R.string.lyrics_info_apple_trans, com.oneuibook.siren.next.lyrics.AppleTtml.langNames(l)) },
             info?.linked?.let { stringResource(R.string.lyrics_info_pinned, it) },
             // (a lyric video read for this song: how far it is, or what the last look at it came to)
             (if (percent >= 0) stringResource(R.string.lyrics_video_progress, percent) else videoNote)?.let { stringResource(R.string.lyrics_info_video_ocr, it) },
@@ -106,12 +111,14 @@ fun LyricsInfoSheet(app: SirenApp, t: Track) {
 private fun stepText(st: com.oneuibook.siren.next.lyrics.LyricsTrail.Step): String {
     val what = stringResource(when (st.what) {
         What.USED -> R.string.lyrics_trail_used; What.OTHER -> R.string.lyrics_trail_other; What.NONE -> R.string.lyrics_trail_none
-        What.TIMEOUT -> R.string.lyrics_trail_timeout; What.SKIPPED -> R.string.lyrics_trail_skipped
+        What.TIMEOUT -> R.string.lyrics_trail_timeout; What.SKIPPED -> R.string.lyrics_trail_skipped; What.CUT -> R.string.lyrics_trail_cut
     })
     val detail = when (st.detail) {
         null -> null
         "word" -> stringResource(R.string.lyrics_trail_word); "line" -> stringResource(R.string.lyrics_trail_line); "plain" -> stringResource(R.string.lyrics_trail_plain)
         else -> st.detail
     }
-    return com.oneuibook.siren.next.settings.providerName(st.source) + ": " + what + (detail?.let { " · $it" } ?: "")
+    // (2.0.0 b68 Q6: how long each source took)
+    val took = if (st.ms >= 0) stringResource(R.string.lyrics_trail_secs, String.format(java.util.Locale.ROOT, "%.1f", st.ms / 1000f)) else null
+    return com.oneuibook.siren.next.settings.providerName(st.source) + ": " + what + (detail?.let { " · $it" } ?: "") + (took?.let { " · $it" } ?: "")
 }

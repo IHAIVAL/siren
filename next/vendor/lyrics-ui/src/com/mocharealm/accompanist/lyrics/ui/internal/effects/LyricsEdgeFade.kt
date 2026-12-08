@@ -2,6 +2,7 @@ package com.mocharealm.accompanist.lyrics.ui.internal.effects
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -9,6 +10,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.drawscope.clipRect
+import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
 import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.LyricsFade
 
 internal fun Modifier.lyricsViewportEffects(
@@ -16,15 +19,37 @@ internal fun Modifier.lyricsViewportEffects(
     bottom: LyricsFade,
     anchor: Dp,
     blendMode: BlendMode,
+    footEdge: (() -> Dp)? = null,
+    footFade: Dp = 0.dp,
 ): Modifier {
-    val hasFade = top.hasLength(anchor) || bottom.hasLength(anchor)
+    // (Siren, b68 K2: a device measures the lines without this layer)
+    if (LyricsHooks.probe == LyricsHooks.PROBE_NO_FADE) return if (footEdge == null) this else lyricsFoot(footEdge, 0.dp)
+    val hasFade = top.hasLength(anchor) || bottom.hasLength(anchor) || footEdge != null
     if (!hasFade && blendMode == BlendMode.SrcOver) return this
 
     val layer = graphicsLayer {
         compositingStrategy = CompositingStrategy.Offscreen
         this.blendMode = blendMode
     }
-    return if (hasFade) layer.lyricsEdgeFade(top, bottom, anchor) else layer
+    val faded = if (hasFade) layer.lyricsEdgeFade(top, bottom, anchor) else layer
+    return if (footEdge == null) faded else faded.lyricsFoot(footEdge, footFade)
+}
+
+/**
+ * (Siren, b68 item 13 K3) The lines end at [edge] (from the view's top; the app's floating controls are under it),
+ * fading out over [fade] above it, inside the viewport's own layer: the app drew this with a second whole-view layer
+ * of its own on every frame. Nothing is drawn under the edge.
+ */
+internal fun Modifier.lyricsFoot(edge: () -> Dp, fade: Dp) = drawWithContent {
+    val e = edge().toPx().coerceIn(0f, size.height)
+    if (e >= size.height) { drawContent(); return@drawWithContent }
+    clipRect(bottom = e) { this@drawWithContent.drawContent() }
+    val f = fade.toPx()
+    if (f > 0f) drawRect(
+        Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = e - f, endY = e),
+        topLeft = androidx.compose.ui.geometry.Offset(0f, e - f), size = androidx.compose.ui.geometry.Size(size.width, f),
+        blendMode = BlendMode.DstIn,
+    )
 }
 
 private fun LyricsFade.hasLength(anchor: Dp) = when (this) {

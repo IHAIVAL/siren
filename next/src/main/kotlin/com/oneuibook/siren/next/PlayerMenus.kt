@@ -7,6 +7,7 @@ import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.browse.ItemMenu
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.output.DeviceForm
 import com.oneuibook.siren.next.output.LocalRoutes
 import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.settings.SystemEq
@@ -75,6 +76,8 @@ class PlayerMenus(
         val a = host.anchor("device")
         app.routes.read()
         val spotify = app.store.value.track?.id?.source != Source.LOCAL
+        // (item 26: this device's own row says what it is: "이 태블릿" on a tablet, with its icon)
+        val form = DeviceForm.of(activity)
         val build = { connect: List<com.oneuibook.siren.next.spotify.Device>?, limited: Boolean ->
             val s = app.store.value
             val local = app.routes.now.value
@@ -84,14 +87,14 @@ class PlayerMenus(
                 is Outputs.Row.Local -> {
                     val route = r.route
                     val name = when {
-                        route == null -> str(R.string.this_phone)
+                        route == null -> str(DeviceForm.labelRes(form))
                         route.name.isNotEmpty() -> route.name
                         route.kind == OutputDevice.Kind.USB -> str(R.string.output_usb)
                         else -> str(R.string.output_wired)
                     }
-                    e += MenuEntry(name, glyph = if (route == null) Glyph.DEVICE_PHONE else Outputs.routeGlyph(route), checked = r.current, checkable = true) { pick(r) }
+                    e += MenuEntry(name, glyph = if (route == null) DeviceForm.glyph(form) else Outputs.routeGlyph(route), checked = r.current, checkable = true) { pick(r) }
                 }
-                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type), checked = r.current, checkable = true,
+                is Outputs.Row.Connect -> e += MenuEntry(r.device.name, glyph = Outputs.connectGlyph(r.device.type, r.device.name), checked = r.current, checkable = true,
                     dim = r.device.restricted) { pick(r) }
                 is Outputs.Row.ConnectNote -> e += MenuEntry(str(if (r.limited) R.string.output_limit else R.string.output_no_devices))
                 Outputs.Row.FindBluetooth -> e += MenuEntry(str(R.string.output_find_bt), glyph = Glyph.BLUETOOTH) { pick(r) }
@@ -155,12 +158,14 @@ class PlayerMenus(
         if (item != null && ItemMenu.webUrl(uri) != null) e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(activity, item)) menu.say(R.string.action_failed) }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
         // (Canvas, T3: on every screen, only for a song with a clip; the two-column player has no tap for it)
-        if (app.canvas.ready.value[t.id] != null && com.oneuibook.siren.next.settings.Looks.canvas != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF) {
+        if (app.canvas.ready.value[t.id] != null && com.oneuibook.siren.next.settings.CanvasLook.clipsOn()) {
             val covered = t.id in app.canvas.covers.value
             e += MenuEntry(str(if (covered) R.string.canvas_show_clip else R.string.canvas_show_cover), if (covered) BIcon.VIDEO else BIcon.ALBUM) {
                 app.canvas.showCover(t.id, !covered)
             }
         }
+        // (user 12-08 "플레이어에서 캔버스 끄기 삼점매뉴 안에(일시적)": every song, this run of the app only; back on from here)
+        canvasForNow()?.let { e += it }
         e += MenuEntry(str(R.string.queue_save), BIcon.PLAYLIST_GO) {
             val s = app.store.value
             val uris = (listOfNotNull(s.track?.takeIf { it.id.source == Source.SPOTIFY }?.let { "spotify:track:" + it.id.local }) +
@@ -176,6 +181,16 @@ class PlayerMenus(
         }
         if (SystemEq.available(activity)) e += MenuEntry(str(R.string.eq_title), BIcon.WAVE) { leave(); SystemEq.open(activity) }
         host.sheet(t.title, t.artist, t.artUrl, e)
+    }
+
+    /**
+     * The ⋮ row that turns Canvas off for now, or back on ([com.oneuibook.siren.next.settings.CanvasLook.offForNow]);
+     * none while Canvas is off in Settings.
+     */
+    private fun canvasForNow(): MenuEntry? {
+        val look = com.oneuibook.siren.next.settings.CanvasLook
+        val title = look.menuTitle() ?: return null
+        return MenuEntry(str(title), if (look.offForNow) BIcon.VIDEO else BIcon.CLOSE) { look.toggleForNow() }
     }
 
     /** The sleep timer's choices (old GlassMenu.sleepEntries): off while it runs, the minutes, the end of this song. */

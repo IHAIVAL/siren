@@ -5,6 +5,7 @@
     <!-- N2 test screen (DevShell.kt), removed with N8 -->
     <!-- player (N4) -->
     <string name="this_phone">This phone</string>
+    <string name="this_tablet">This tablet</string>
     <string name="a11y_play">Play</string>
     <string name="a11y_pause">Pause</string>
     <string name="a11y_next">Next</string>
@@ -44,6 +45,16 @@
     <string name="play_remote_gone">Can\'t reach %1$s</string>
     <string name="play_starting">Starting the player…</string>
     <string name="play_transfer_failed">Couldn\'t move playback to %1$s</string>
+    <string name="play_failed_why">Play request failed: %1$s</string>
+    <string name="play_transfer_failed_why">Couldn\'t move playback to %1$s: %2$s</string>
+    <string name="play_siren_asleep">%1$s didn\'t answer: Siren there may be resting behind other apps. Open Siren on that device</string>
+    <string name="why_not_controllable">this device can\'t be controlled from here</string>
+    <string name="why_premium">Spotify Premium is needed</string>
+    <string name="why_rate_limited">too many requests, try again in a moment</string>
+    <string name="why_no_device">no device is playing</string>
+    <string name="why_cant_play_this">this can\'t be played right now</string>
+    <string name="why_no_more_songs">there is no song to skip to</string>
+    <string name="why_signed_out">signed out of Spotify, please sign in again</string>
     <string name="play_no_sound_unknown">no reason given</string>
     <string name="relogin_streaming">To play inside the app, tap Reconnect in Settings › Account.</string>
     <string name="lyrics_hook">Link lyrics yourself</string>
@@ -107,7 +118,7 @@
     <string name="selftest_notice_budget80" formatted="false">80% of this month\'s summary budget used</string>
     <string name="selftest_notice_budget">summary budget used up, sent without a summary</string>
     <string name="selftest_notice_credit">API credit ran out, sent without a summary</string>
-    <string name="selftest_note">Checks in one go what only this phone can show (about half a minute): the phone and window, the player as it is drawn now with a picture of the screen, the cover and mirror, what plays and where, the Spotify sign-in and its answers, the playing song\'s lyrics and every lyric provider. Playback is not touched. Open the player on the screen you want checked before you run it. At the end it asks you to turn the phone, and on a foldable to fold and unfold it; each step can be skipped.</string>
+    <string name="selftest_note">Checks in one go what only this phone can show (about half a minute): the phone and window, the player as it is drawn now with a picture of the screen, the cover and mirror, what plays and where, the Spotify sign-in and its answers, the playing song\'s lyrics and every lyric provider. Playback is not touched. With a song playing it moves the player by itself (about 20 seconds): it shuts it, opens it from the music bar, shows the cover, the lyrics, the queue and the song info, takes pictures, and puts it back as it was. At the end it asks you to turn the phone, and on a foldable to fold and unfold it; each step can be skipped.</string>
     <string name="selftest_no_relay">This build cannot send reports. Copy the text instead</string>
     <string name="lyrics_hook_video">Read the Korean lines in a lyric video</string>
     <string name="lyrics_hook_video_sub">Copy a YouTube link first to read that video; otherwise one is searched for</string>

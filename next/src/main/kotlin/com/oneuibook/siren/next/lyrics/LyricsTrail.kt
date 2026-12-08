@@ -16,10 +16,19 @@ object LyricsTrail {
         TIMEOUT,
         /** It found nothing for this song lately and was not asked ([Misses]). */
         SKIPPED,
+        /** Not waited for: another source's answer settled it first (2.0.0 b68 Q2). */
+        CUT,
     }
 
-    /** [source]: the provider's id (as in Settings > Lyrics); [detail]: "word" / "line" / "plain" sync, or a web page's site. */
-    data class Step(val source: String, val what: What, val detail: String? = null)
+    /**
+     * [source]: the provider's id (as in Settings > Lyrics); [detail]: "word" / "line" / "plain" sync, or a web page's
+     * site; [ms]: how long it took (2.0.0 b68 Q6; −1 unknown).
+     */
+    data class Step(val source: String, val what: What, val detail: String? = null, val ms: Long = -1) {
+        // (the time is not part of what a source answered: two answers alike are the same step whatever they took)
+        override fun equals(other: Any?): Boolean = other is Step && other.source == source && other.what == what && other.detail == detail
+        override fun hashCode(): Int = (source.hashCode() * 31 + what.hashCode()) * 31 + (detail?.hashCode() ?: 0)
+    }
 
     private val kept = object : LinkedHashMap<String, MutableList<Step>>(KEEP, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, MutableList<Step>>) = size > KEEP

@@ -85,7 +85,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "account" -> R.string.set_spotify_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; else -> R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -108,6 +108,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "tour" -> TourPage(m)
                     "feedback" -> FeedbackPage()
                     "pregen_gaps" -> PregenGapsPage()
+                    "pregen_made" -> PregenMadePage()
                     else -> Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -152,7 +153,36 @@ private fun Main(m: BrowseModel) {
             val name = stringResource(R.string.frame_report)
             GroupRow(name, BIcon.WAVE, com.oneuibook.siren.next.ci.FrameStats.summaryLine(), {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, com.oneuibook.siren.next.ci.FrameStats.report(true))
+                // (2.0.1 b69 item 8 T1: the measurement is over once its report is shared: the switch back to nothing)
+                com.oneuibook.siren.next.ci.LyricsProbe.autoStop()
+                com.oneuibook.siren.next.ci.LyricsProbe.reset()
+                com.oneuibook.siren.next.ci.LyricsProbe.autoDone.value = false
                 runCatching { ctx.startActivity(Intent.createChooser(send, name)) }
+            })
+            // (2.0.0 b68 item 13 K2: one suspect of the lyrics page's slow frames off at a time, for a measurement on the
+            // device; its frames get their own line in the record, the self test and the report. 2.0.1 T1: held in
+            // LyricsProbe, so the lyrics page shows it while it is on)
+            val probe = com.oneuibook.siren.next.ci.LyricsProbe.state.intValue
+            GroupRow(stringResource(R.string.lyrics_probe), BIcon.WAVE, probeLabel(probe), {
+                com.oneuibook.siren.next.ci.LyricsProbe.set((probe + 1) % com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBES)
+            })
+            // (2.0.1 b69 item 2 L4 b/c: every probe in turn on the lyrics page, twice, then back to nothing; a RenderThread
+            // sample as it starts. The frame report then holds one line per probe from the same minute)
+            val auto = com.oneuibook.siren.next.ci.LyricsProbe
+            val ms = auto.autoMs.intValue
+            val total = (auto.TOTAL_MS / 1000).toInt()
+            GroupRow(stringResource(R.string.lyrics_auto), BIcon.WAVE, when {
+                ms >= 0 -> stringResource(R.string.lyrics_auto_running, ms / 1000, total)
+                auto.autoDone.value -> stringResource(R.string.lyrics_auto_done)
+                else -> stringResource(R.string.lyrics_auto_idle, total)
+            }, { if (ms < 0) auto.autoStart(ctx) })
+            val sample = auto.sampleState.value
+            GroupRow(stringResource(R.string.render_sample), BIcon.WAVE, sample, {
+                val z = auto.sampleZip(ctx) ?: return@GroupRow
+                val send = Intent(Intent.ACTION_SEND).setType("application/zip")
+                    .putExtra(Intent.EXTRA_STREAM, com.oneuibook.siren.next.ShareProvider.uriFor(ctx, z.name))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                runCatching { ctx.startActivity(Intent.createChooser(send, null)) }
             })
             // (speed plan S1: the release-style test build logs the main thread's messages only when asked)
             if (!BuildConfig.DEBUG) {
@@ -161,6 +191,18 @@ private fun Main(m: BrowseModel) {
             }
         }
     }
+}
+
+/** (b68 K2, 2.0.1 T1) What the lyrics measurement switch [p] turns off, as Settings and the lyrics page name it. */
+@Composable
+internal fun probeLabel(p: Int): String = when (p) {
+    1 -> stringResource(R.string.lyrics_probe_fade)
+    2 -> stringResource(R.string.lyrics_probe_caption)
+    3 -> stringResource(R.string.lyrics_probe_frozen)
+    4 -> stringResource(R.string.lyrics_probe_line_layers)
+    5 -> stringResource(R.string.lyrics_probe_glow)
+    6 -> stringResource(R.string.lyrics_probe_web)
+    else -> stringResource(R.string.lyrics_probe_none)
 }
 
 /** Spotify account: who is signed in and the plan, sign in again (for in-app playback), sign out; the developer app. */
@@ -185,6 +227,8 @@ private fun Account(m: BrowseModel, a: BrowseActions) {
     if (signed && profile?.product?.let { it != "premium" && it.isNotEmpty() } == true) Caption(stringResource(R.string.free_note))
     // (old AccountPage, user 2026-12-02: the app's likes and playlist songs go to Spotify, gathered and sent together)
     m.sync?.let { sync -> SyncGroup(m, sync) }
+    // (2.0.0 item 10: Spotify's own listening stats)
+    SpotifyStatsGroup(m)
     if (auth != null) {
         var editing by remember { mutableStateOf(false) }
         var id by remember { mutableStateOf(auth.clientId) }
@@ -482,6 +526,7 @@ private fun Playback(m: BrowseModel) {
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
     }
     CanvasGroup(m)
+    CanvasAmbientGroup(m)
     Group(null) {
         GroupRow(stringResource(R.string.open_spotify_app), BIcon.LINK, onClick = {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")).setPackage("com.spotify.music")) }
@@ -608,6 +653,19 @@ private fun CanvasGroup(m: BrowseModel) {
         })
     }
     Caption(stringResource(R.string.canvas_note))
+    // (2.5.0 V1/V2: where the clip's picture stands above the plateau, the cover screen / phone and the main screen apart)
+    Group(stringResource(R.string.canvas_pos)) {
+        for (main in listOf(false, true)) {
+            if (main) GroupSeparator()
+            var pc by remember { mutableIntStateOf(if (main) Looks.canvasPosMain else Looks.canvasPosCover) }
+            GroupRow(stringResource(if (main) R.string.canvas_pos_main else R.string.canvas_pos_cover), BIcon.VIDEO, "$pc %")
+            OneUiSlider(pc / 100f, 20, Modifier.padding(horizontal = 4.dp)) { t ->
+                pc = Math.round(t * 20) * 5
+                Looks.setCanvasPos(m.prefs, main, pc)
+            }
+        }
+    }
+    Caption(stringResource(R.string.canvas_pos_note))
 }
 
 private fun sizeText(b: Long) = if (b < 1024 * 1024) "%d KB".format(b / 1024) else "%.1f MB".format(b / (1024.0 * 1024.0))

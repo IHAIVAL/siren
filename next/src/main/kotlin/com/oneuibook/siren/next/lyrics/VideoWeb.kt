@@ -57,13 +57,14 @@ object VideoWeb {
              f: (Long, VideoOcr.Gray) -> Unit): Int {
         if ("robolectric" == Build.FINGERPRINT || Looper.myLooper() == Looper.getMainLooper()) return -1
         if (!Regex("[A-Za-z0-9_-]{3,20}").matches(videoId)) return -1
+        if (!com.oneuibook.siren.next.playback.HeavyPages.awaitOpen()) { log.append("watching: held (no new web page now)\n"); return -1 }
         val a = host() ?: run { log.append("watching: the app has no window open\n"); return -1 }
         synchronized(lock) {
             val q = LinkedBlockingQueue<Any>()
             val backlog = AtomicInteger()
             val stop = java.util.concurrent.atomic.AtomicBoolean()
             val holder = arrayOfNulls<WebView>(1)
-            VideoOcr.MAIN.post { holder[0] = open(a, videoId, stepMs, q, backlog, stop) }
+            VideoOcr.MAIN.post { holder[0] = open(a, videoId, stepMs, q, backlog, stop)?.also { com.oneuibook.siren.next.ci.WebPages.opened(com.oneuibook.siren.next.ci.WebPages.YOUTUBE) } }
             var frames = 0
             try {
                 while (true) {
@@ -80,6 +81,7 @@ object VideoWeb {
                 stop.set(true)
                 VideoOcr.MAIN.post {
                     holder[0]?.let { w ->
+                        com.oneuibook.siren.next.ci.WebPages.closed(com.oneuibook.siren.next.ci.WebPages.YOUTUBE)
                         try { (w.parent as? android.view.ViewGroup)?.removeView(w); w.stopLoading(); w.destroy() } catch (_: Throwable) {}
                     }
                 }

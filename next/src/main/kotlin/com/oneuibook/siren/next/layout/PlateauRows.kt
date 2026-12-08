@@ -48,10 +48,15 @@ object PlateauRows {
      * on the cover screen, 44 on the wide cards; ⏮ ⏭ 36; shuffle / repeat 23; ＋ ♡ ⋮ 24). An [Item]'s sp holds its glyph's
      * size. Ally QA 12-06: Next sized them by their boxes, ⏯ a fifth bigger than old on the phone.
      */
-    const val PLAY_DP = 48f
-    const val PLAY_COVER_DP = 42f
-    const val PLAY_WIDE_DP = 44f
-    const val SKIP_DP = 36f
+    /**
+     * 2.0.0 b68 item 29 (user "플래토 재생 다음 이전 버튼만 조금 더 키우기"): ⏯ ⏮ ⏭ a seventh bigger on every form (full
+     * card, small plateau, raised block, folded bar); shuffle / repeat and ＋ ♡ ⋮ keep their sizes, the touch boxes too.
+     */
+    const val TRANSPORT_UP = 1.15f
+    const val PLAY_DP = 48f * TRANSPORT_UP
+    const val PLAY_COVER_DP = 42f * TRANSPORT_UP
+    const val PLAY_WIDE_DP = 44f * TRANSPORT_UP
+    const val SKIP_DP = 36f * TRANSPORT_UP
     const val SIDE_DP = 23f
     const val ACTION_DP = 24f
     /** Shuffle / repeat when on: white and slightly larger (§3.1). */
@@ -67,10 +72,12 @@ object PlateauRows {
      * then [sheet] as above. (b67, user "축소 플래토 안하기로 했잖아": the lyrics page has the whole card too; its
      * compact form is gone)
      */
-    fun of(w: Float, sheet: Float, form: Form = Form(), to: Form = form, k: Float = 0f, fold: Float = 0f): Rows {
+    fun of(w: Float, sheet: Float, form: Form = Form(), to: Form = form, k: Float = 0f, fold: Float = 0f, compact: Float = 0f): Rows {
         val s = sheet.coerceIn(0f, 1f)
+        val c = compact.coerceIn(0f, 1f)
         val f = if (to == form || k <= 0f) classic(w, form) else if (k >= 1f) classic(w, to) else mix(classic(w, form), classic(w, to), k)
-        val a = mix(f, folded(w), fold.coerceIn(0f, 1f))
+        val cf = if (c <= 0f) f else if (to == form || k <= 0f) compactForm(w, form) else if (k >= 1f) compactForm(w, to) else mix(compactForm(w, form), compactForm(w, to), k)
+        val a = mix(mix(f, cf, c), folded(w), fold.coerceIn(0f, 1f))
         return mix(a, mini(w, form), s)
     }
 
@@ -111,9 +118,23 @@ object PlateauRows {
     const val FOLD_H = 53.7f
     /** Old FoldBar: the remaining time's room on the artist's line, and ⏯'s glyph (21dp paused, 22 playing). */
     const val FOLD_TIME_W = 58f
-    const val FOLD_PLAY_DP = 21.5f
+    const val FOLD_PLAY_DP = 21.5f * TRANSPORT_UP
 
-    fun height(sheet: Float, form: Form = Form()): Float = lerp(form.h, MINI_H, sheet)
+    fun height(sheet: Float, form: Form = Form(), compact: Float = 0f): Float = lerp(lerp(form.h, compactH(form), compact), MINI_H, sheet)
+
+    /**
+     * The small plateau's height for the card [f] (old miniTop..miniBottom): from 24dp above the bar's line down to the
+     * card's foot, the card's lower part without its title rows. (2.0.0 b68 item 22, user "축소 플래토 꺼내쓰자": back for
+     * the tablet's panes, where the whole card and the strip under it left the cover no room; the lyrics page keeps the
+     * whole card, b67)
+     */
+    fun compactH(f: Form): Float = f.h - barLine(f) + MINI_PLATE_TOP
+
+    /** Old MINI_PLATE_TOP_DP: the small plateau's top above its bar's line. */
+    const val MINI_PLATE_TOP = 24f
+
+    /** The full card's bar line from its top, for [f]. */
+    private fun barLine(f: Form): Float = classic(320f, f)[Part.BAR].box.cy
 
     /** A part going away is gone in the first [FADE] of the movement, one coming in shows in the last [FADE]. */
     const val FADE = 0.4f
@@ -303,8 +324,11 @@ object PlateauRows {
      * 12dp above seekY (33.1dp tall), the wide card its foot 10dp under seekY.
      */
     const val BLEED_LINE = 14.1f
-    /** The phone-on-its-side card's room between the times row and the transport, over 0.20.0's (0.0.7 feedback 15). */
-    const val PHONE_SIDE_ROOM = 8f
+    /**
+     * The phone-on-its-side card's room between the times row and the transport, over 0.20.0's (0.0.7 feedback 15); 4dp
+     * more with ⏯'s bigger glyph (b68 item 29), so its top stays 2dp under the times there.
+     */
+    const val PHONE_SIDE_ROOM = 12f
     const val WIDE_LINE = 3f
 
     /** A text part's size from its row's height (the compact and raised forms; the full card names its sizes). */
@@ -319,6 +343,37 @@ object PlateauRows {
         Part.ACTIONS -> ACTION_DP
         else -> 0f
     }
+
+    /**
+     * The small plateau for the card [f] (old oneLookRows / miniPlate; restored in 2.0.0 b68 for the tablet's panes): the
+     * card's own height from 24dp over its bar's line ([compactH]), the card's own five buttons (same sizes and places
+     * across), the bar flat, the quality at the left and the output at the right of one label row; the rows evenly spaced
+     * with the same room above the bar's line, between the rows and under the play glyph (plan, user 12-05).
+     */
+    private fun compactForm(w: Float, f: Form = Form()): Rows {
+        val full = classic(w, f)
+        val h = compactH(f)
+        val glyph = full[Part.PLAY].sp
+        val room = ((h - LABEL_ROW - glyph) / 4f).coerceAtLeast(4f)
+        val line = room
+        val labelCy = line + room + LABEL_ROW / 2f
+        val buttonsCy = labelCy + LABEL_ROW / 2f + room + glyph / 2f
+        val up = full[Part.BAR].box.cy - line
+        return Builder(w).run {
+            for (p in listOf(Part.TITLE, Part.ARTIST, Part.ACTIONS, Part.LYRIC)) hidden(p, full[p].box.offset(0f, -up))
+            bar(line, l = full[Part.BAR].box.l)
+            times(labelCy, 0f, 1f, quality = Box(PAD, labelCy - LABEL_ROW / 2f, w / 2, labelCy + LABEL_ROW / 2f))
+            put(Part.DEVICE, Box(w / 2, labelCy - LABEL_ROW / 2f, w - PAD, labelCy + LABEL_ROW / 2f))
+            for (p in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT)) {
+                val b = full[p].box
+                put(p, b.offset(0f, buttonsCy - b.cy), sp = full[p].sp)
+            }
+            rows(h, 0f)
+        }
+    }
+
+    /** The small plateau's label row (quality, output). */
+    private const val LABEL_ROW = 20f
 
     /**
      * The raised block (sheet up), as the old phone's (user 12-05 screenshot, "이거에 배경만 넣어"), now on the plateau's
