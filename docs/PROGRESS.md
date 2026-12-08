@@ -4779,3 +4779,24 @@ Apple Music 홈을 Spotify 홈의 구역 배치로(H0–H4, 자세한 페이지 
 합친 차례: 가 가사 화면 속도·앱 안 플레이어 `srowps` @ a3c15ed1(빨리 감기) → 나 Canvas·플레이어 화면 `dqv6sj` @ 514b2a10(병합) → 나의 자가 진단 커밋 4fd58810(D11), e5a70e1f(R6)을 체리픽.
 - 충돌: `docs/PROGRESS.md`만(두 묶음 절 모두 둠). `SelfTest.kt`, `FrameStats.kt`는 자동으로 합쳐짐.
 - `next/VERSION` 2.0.1 → 2.0.2. 로컬 `:next:testDebugUnitTest` 817개 실패 0(13개 건너뜀), 동작 검사 실패 0.
+
+### 2.0.3 테스트 빌드: 2.0.2 b70 라운드 (Canvas 폭·전환, 가사 이동 뒤 버벅임) (12-08, Opus 스레드 "Fix 2.0.2 Canvas and lyrics stutter, build 2.0.3", 브랜치 `claude/project-thread-l8uu6r`, 7higg8 @ 486ce1ce 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.2-item-canvas-width-transition.md`, `2.0.2-rt-sample.md` 8절 (Fable 분석).
+
+Canvas (1번):
+- C1 `ClipBands.SYMMETRY` 0.02 → 0.15 (위아래 띠 차이 높이의 15 %까지, ドライフラワー 25.7 % / 17.9 %). 나머지 엄격한 규칙 그대로.
+- C2 기록에 판정 규칙 버전(`bv`, `ClipBands.RULES` = 2)을 적고, 옛 규칙으로 판정한 영상은 한 번 다시 판정.
+- C3 (사용자 카드 14:27 "플래토 위에 전부 보임") 메인 화면에서 플래토가 영상 칸에 있으면 검은 띠 영상의 그림은 맨 위에 붙이고, 아래 끝이 플래토 위쪽을 넘지 않는 가장 큰 크기. C4 플래토 폭보다 좁지 않음 (분석 기본값). C5 무대 폭보다 넓지 않음. 옆 흐림은 (그림 − 플래토)/2로 좁혀 선명한 부분이 플래토 폭이 되게 함 (최소 12dp).
+- G1 보통 영상은 선명한 부분(상자 − 양옆 흐림)이 플래토 폭 이상: 폴드 울트라 메인 543 → 약 618dp.
+- K1/K2 가사·대기열/정보·분할↔전체·태블릿 둘째 칸이 움직이는 동안 영상 자리는 양 끝의 멈춘 자리를 같은 진행 값으로 곧게 섞은 값 (`ClipPlace`). 완충 구간과 플래토 바닥은 멈춘 상태와 손잡이 끌기 때만.
+- 흐림 폭 상수(EDGE, OPEN_EDGE)는 `CanvasFit.SOFT`, `OPEN_SOFT` 하나로 옮기고, 자리 계산이 흐림 폭까지 정함 (`Placed.soft`, `Placed.foot`).
+- 테스트: `B203CanvasTest` (위 규칙, 가사 열고 닫을 때 폭 되돌아가는 프레임 0), `ClipBandsTest.unequalBandsWithinFifteenPercentAreBanded`, `CanvasStoreTest.aClipJudgedUnderOlderRulesIsJudgedOnceAgain`.
+- 바꾼 기존 테스트: `ClipBandsTest.lopsidedBandsAreNotBanded` (20/10 → 30/10, 규칙이 15 %로 바뀌어서), `B68LayoutTest.standingClipAtLeastThePlateauWide` (가장자리 대신 선명한 부분이 플래토와 맞음).
+
+가사 이동 뒤 버벅임 (2번, R1–R4):
+- R1 줄 그림 캐시가 미리 준비 범위(지금 줄 −1 ~ +6)를 버리지 않고, 예산을 범위 × 1.5로 늘림 (`RasterCachePolicy`, 테스트 `RasterCachePolicyTest`).
+- R2 b 글자 조각 여백: 빛나는 묶음만 32px, 나머지 4px. R2 a (알파 1바이트 마스크)는 하지 않음: 하드웨어 `drawVertices` + ALPHA_8 셰이더의 색이 기기에서만 확인되고, 틀리면 가사가 안 보임. 기기 확인 뒤 다음 빌드 후보.
+- R3 줄 그림을 화면에 내는 것은 12ms 안에 두 번이면 다음 프레임으로 미룸 (이동 직후 한 프레임에 한 줄씩).
+- R4 프레임 기록·자가진단에 "lyrics rasters: 초당 줄 수, 그려지기 전에 버린 수, 흐린 배경 만든 횟수"와 "after lyrics seeks: 이동 뒤 1초의 프레임, 늦은 수, 50ms 넘은 수, 최악".
+- M1 `Stage.poured`의 캐시 키를 표지 자리 − 판 자리로 (플래토가 움직여도 다시 흐리지 않음). 테스트 `StagePouredTest`. M2(공유)는 하지 않음.
