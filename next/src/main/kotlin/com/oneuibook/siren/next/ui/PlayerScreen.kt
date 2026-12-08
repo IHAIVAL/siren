@@ -609,6 +609,16 @@ fun PlayerScreen(
             val cropBands = com.oneuibook.siren.next.layout.CanvasFit.cropsBands(kind)
             fun placeClip(c: com.oneuibook.siren.next.art.Clip) =
                 com.oneuibook.siren.next.layout.CanvasFit.placed(clipBox, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands)
+            // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
+            // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
+            val clipFit = clipShow.face?.let { placeClip(it) }
+            val clipUnderBar = clipFit != null && clipK > 0.001f && clipFit.pic.t + lay.pane.t < win.insets.top
+            val fullTop = motion.open.value >= 0.5f && lay.pane.t <= 0.5f && lay.pane.l <= 0.5f && lay.pane.r >= win.w - 0.5f
+            val moreL = lay.more.offset(-o.l, -o.t)
+            val moreOverClip = clipFit != null && clipK >= 0.5f && moreL.cx in clipBox.l..clipBox.r && moreL.cy in clipBox.t..clipBox.b
+            val playerInk = StatusInk.playerSays(fullTop, clipUnderBar && clipK >= 0.5f, lay.lyricsAlpha >= 0.5f)
+            androidx.compose.runtime.SideEffect { StatusInk.player = playerInk }
+            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusInk.player = null } }
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
             Box(Modifier.fillMaxSize().hazeSource(stageBackdrop)) {
                 StageBack(shown.art, dark = themeDark)
@@ -650,6 +660,14 @@ fun PlayerScreen(
                     clipShow.face?.let { c -> val pc = placeClip(c)
                         CanvasClip(clipShow, pc.pic, { clipK }, stageBox, paneBox, file = pc.file,
                             openSeam = pc.cropped && pc.pic.b < lay.plateau.t - o.t - 1f) }
+                    // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)
+                    if (clipUnderBar) {
+                        val veilB = maxOf(win.insets.top - lay.pane.t + StatusInk.VEIL_BELOW, if (moreOverClip) moreL.b else 0f)
+                        Box(Modifier.placeTop(LBox(paneBox.l, 0f, paneBox.r, veilB)).drawBehind {
+                            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = StatusInk.VEIL * clipK.coerceIn(0f, 1f)), Color.Transparent)))
+                        })
+                    }
                     // (b68 D1–D7: the leaving stage over the new one, swept away by the noise mask, or faded)
                     dissolve?.let { dv ->
                         val coverPx = cv.w
@@ -970,7 +988,8 @@ fun PlayerScreen(
             if (lay.moreAlpha > 0.01f) Box(Modifier.at(moreTouch).ciMark("more").menuAnchor("more").graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
                 // (old applyInk: in the light theme ⋮ takes the plateau's dark ink with the card, white on the lyrics;
                 // diff item 7. It turns at once half way, never a grey ⋮ that reads as fading out: b27 L1)
-                val k = if (dark || lay.lyricsAlpha >= 0.5f) 0f else 1f
+                // (2.0.1 S1: white over a shown clip too)
+                val k = StatusInk.moreInk(dark, lay.lyricsAlpha >= 0.5f, moreOverClip)
                 GlyphIcon(Glyph.MORE_V, androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF1C1C1E), k),
                     Modifier.offset(x = (lay.more.cx - moreTouch.cx).dp).size((lay.more.w * 0.5f).dp))
             }

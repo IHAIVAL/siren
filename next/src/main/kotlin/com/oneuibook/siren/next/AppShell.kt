@@ -91,6 +91,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val accentKey by m.app.accentKey.collectAsState()
     val dark = m.app.dark(androidx.compose.foundation.isSystemInDarkTheme()).also { theme.length }
     val look = com.oneuibook.siren.next.browse.Look(dark, m.app.accent(activity, dark, accentKey, m.coverAccent))
+    // (2.0.1 S3: the bars' icons follow the app's theme, not the system's; the player and the artist page say over it)
+    androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ui.StatusInk.theme = !dark }
+    com.oneuibook.siren.next.ui.StatusInk.Apply(activity.window)
 
     // the plateau's heart follows the liked songs the pages know; the playing cover's colour is the "album" accent
     val tid = s.track?.id
