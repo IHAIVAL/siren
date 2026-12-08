@@ -83,8 +83,11 @@ class CanvasStore(
         val has: Boolean, val w: Int = 0, val h: Int = 0, val at: Long = 0L,
         /** b68 B1: the band rows cut at the file's size (-1: not judged yet; 0 / 0: none), and the verdict's words. */
         val bt: Int = -1, val bb: Int = -1, val note: String? = null,
+        /** 2.0.3 C2: the [ClipBands.RULES] it was judged under (1: before the version was written down). */
+        val rules: Int = ClipBands.RULES,
     ) {
-        val judged: Boolean get() = bt >= 0 && bb >= 0
+        /** Judged under the rules in force: an older verdict is judged once again. */
+        val judged: Boolean get() = bt >= 0 && bb >= 0 && rules >= ClipBands.RULES
         val cut: ClipBands.Cut? get() = if (bt > 0 && bb > 0) ClipBands.Cut(bt, bb) else null
     }
 
@@ -136,8 +139,8 @@ class CanvasStore(
                 val c = made.value[id] ?: return@runCatching
                 val r = record.get(id.local) ?: return@runCatching
                 val j = bandsOf(c.file, c.h)
-                record.put(id.local, r.copy(bt = j.first?.top ?: 0, bb = j.first?.bottom ?: 0, note = j.second))
-                if (j.first != null) publish(id, Clip(c.file, c.w, c.h, j.first))
+                record.put(id.local, r.copy(bt = j.first?.top ?: 0, bb = j.first?.bottom ?: 0, note = j.second, rules = ClipBands.RULES))
+                if (j.first != c.cut) publish(id, Clip(c.file, c.w, c.h, j.first))
             }
         }
         val todo = synchronized(this) { want.filter { it !in made.value && it !in pending && clock() >= (later[it] ?: 0L) }.onEach { pending += it } }
@@ -392,7 +395,7 @@ class CanvasRecord(private val file: File) {
                 val e = o.getJSONObject(k)
                 // (an older record's "l", the preview luminance, is left unread: b65 G3)
                 out[k] = CanvasStore.Rec(e.optBoolean("c"), e.optInt("w"), e.optInt("h"), e.optLong("t"),
-                    e.optInt("bt", -1), e.optInt("bb", -1), e.optString("bn").takeIf { it.isNotEmpty() })
+                    e.optInt("bt", -1), e.optInt("bb", -1), e.optString("bn").takeIf { it.isNotEmpty() }, e.optInt("bv", 1))
             }
         }
         return out
@@ -403,7 +406,7 @@ class CanvasRecord(private val file: File) {
         for ((k, r) in all()) {
             val e = org.json.JSONObject().put("c", r.has).put("t", r.at)
             if (r.has) e.put("w", r.w).put("h", r.h)
-            if (r.has && r.judged) { e.put("bt", r.bt).put("bb", r.bb); r.note?.let { e.put("bn", it) } }
+            if (r.has && r.judged) { e.put("bt", r.bt).put("bb", r.bb).put("bv", r.rules); r.note?.let { e.put("bn", it) } }
             o.put(k, e)
         }
         runCatching {

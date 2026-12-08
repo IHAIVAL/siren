@@ -7,7 +7,8 @@ package com.oneuibook.siren.next.art
  * worst a wrong verdict can do is cut rows that were black in every frame seen.
  *
  *  1. a band row is dark ([DARK] or under) in at least [DARK_SHARE] of its pixels, in every frame;
- *  2. a band at the top AND at the foot, their heights within [SYMMETRY] of the frame's height;
+ *  2. a band at the top AND at the foot, their heights within [SYMMETRY] of the frame's height (2.0.3: 15 %, the two
+ *     need not be equal; ドライフラワー's 25.7 % / 17.9 % was refused at 2 %, user "블랙바 있는 영상인데 왜 확대 안하지");
  *  3. the band's edge on the same row in every frame, within [WOBBLE] row (a dark scene moves it); a wholly dark frame
  *     (a loop's black seam) has no edge and is left out of the rules but the first;
  *  4. the picture's first row inside each edge clearly bright ([brightRow]) in at least half the frames that are not
@@ -22,7 +23,9 @@ object ClipBands {
     const val MAX_FRAMES = 120
     const val DARK = 16
     const val DARK_SHARE = 0.995f
-    const val SYMMETRY = 0.02f
+    const val SYMMETRY = 0.15f
+    /** The rules' version: a clip judged under older rules is judged once again (2.0.3 C2: SYMMETRY 0.02 → 0.15). */
+    const val RULES = 2
     const val WOBBLE = 1
     const val MIN_BAND = 0.03f
     const val MIN_PICTURE = 0.40f

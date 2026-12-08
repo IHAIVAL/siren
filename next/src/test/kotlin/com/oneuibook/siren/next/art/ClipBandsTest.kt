@@ -49,8 +49,21 @@ class ClipBandsTest {
     }
 
     @Test fun lopsidedBandsAreNotBanded() {
-        val v = ClipBands.judge(clip { frame(20, 10) }, w, h)
+        // (2.0.3 C1: the difference may reach 15 % of the height; 30 % against 10 % is past it)
+        val v = ClipBands.judge(clip { frame(30, 10) }, w, h)
         assertFalse(v.banded); assertEquals("not symmetric", v.failed)
+    }
+
+    /** 2.0.3 C1 (user "블랙바 있는 영상인데 왜 확대 안하지", ドライフラワー): bands of 25.7 % above and 17.9 % under are bands. */
+    @Test fun unequalBandsWithinFifteenPercentAreBanded() {
+        val v = ClipBands.judge(clip { frame(26, 18, pic = 60 + it * 3) }, w, h)
+        assertTrue(v.line(), v.banded)
+        assertEquals(26, v.top); assertEquals(18, v.bottom)
+        // (the limit itself: 15 rows apart of 100 still banded, 16 not)
+        assertTrue(ClipBands.judge(clip { frame(25, 10) }, w, h).banded)
+        assertEquals("not symmetric", ClipBands.judge(clip { frame(26, 10) }, w, h).failed)
+        // (one side only stays refused, whatever the limit)
+        assertEquals("one side only", ClipBands.judge(clip { frame(26, 0) }, w, h).failed)
     }
 
     @Test fun aSlowFadeToBlackIsNotBanded() {

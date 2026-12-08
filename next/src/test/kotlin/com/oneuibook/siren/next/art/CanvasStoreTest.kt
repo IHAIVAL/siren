@@ -107,6 +107,27 @@ class CanvasStoreTest {
         assertTrue(r.asked.isEmpty())
     }
 
+    /** 2.0.3 C2: a clip judged under the 2 % rule ("not symmetric") is judged once again under the rules in force. */
+    @Test fun aClipJudgedUnderOlderRulesIsJudgedOnceAgain() {
+        val r = Rig()
+        File(r.data, CanvasStore.RECORD).apply { parentFile?.mkdirs() }
+            .writeText("""{"$a":{"c":true,"w":720,"h":1280,"t":${r.now},"bt":0,"bb":0,"bn":"none: not symmetric"}}""")
+        File(r.dir, "$a.mp4").writeBytes(ByteArray(10))
+        File(r.dir, "$a.jpg").writeBytes(ByteArray(10))
+        r.verdict = ClipBands.Verdict(26, 18, 100, 32, 0, null)
+        r.store.follow(state(a))
+        assertEquals(1, r.judged)
+        assertEquals(ClipBands.Cut(26 * 1280 / 100, 18 * 1280 / 100), r.store.ready.value[id(a)]!!.cut)
+        r.store.follow(state(a))
+        assertEquals("once", 1, r.judged)
+        // (a new run: written down under the new rules, not judged again)
+        val r2 = Rig(r.data)
+        File(r.dir, "$a.mp4").copyTo(File(r2.dir, "$a.mp4"))
+        r2.store.follow(state(a))
+        assertEquals(0, r2.judged)
+        assertEquals(ClipBands.Cut(332, 230), r2.store.ready.value[id(a)]!!.cut)
+    }
+
     @Test fun otherHostsAreRefused() {
         assertTrue(CanvasStore.allowed(clipUrl))
         for (u in listOf("http://canvaz.scdn.co/x.mp4", "https://evil.example/x.mp4", "https://canvaz.scdn.co.evil.example/x.mp4",
