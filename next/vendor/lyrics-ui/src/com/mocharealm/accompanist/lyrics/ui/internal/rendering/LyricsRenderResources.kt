@@ -66,6 +66,10 @@ internal class LyricsRenderResources(
             rasterizationLock.withLock {
                 traceLyrics("Lyrics.rasterizeLine") {
                     prepareLineRaster(line, color, density, direction, displayUnitCache)
+                }.also {
+                    // (Siren, 2.0.1 b69 L4 (a): how many lines were rasterized and how big, for the frame report)
+                    com.mocharealm.accompanist.lyrics.ui.LyricsHooks.rasterized.incrementAndGet()
+                    com.mocharealm.accompanist.lyrics.ui.LyricsHooks.rasterBytes.addAndGet(it.byteCount)
                 }
             }
         }

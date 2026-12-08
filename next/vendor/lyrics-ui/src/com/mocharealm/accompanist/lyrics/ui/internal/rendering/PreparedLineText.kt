@@ -353,6 +353,8 @@ private fun BandText(
     blending: Boolean,
 ) {
     val density = LocalDensity.current
+    // (Siren, 2.0.1 b69 L4 (a): the line layers on screen, for the frame report)
+    DisposableEffect(Unit) { LyricsHooks.lineLayers++; onDispose { LyricsHooks.lineLayers-- } }
     Box(
         Modifier.fillMaxWidth()
             .height(with(density) { height.toDp() })

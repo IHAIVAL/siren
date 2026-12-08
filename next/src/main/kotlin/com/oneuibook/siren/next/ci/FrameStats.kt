@@ -72,7 +72,8 @@ object FrameStats {
     private val longMsgs = HashMap<String, LongArray>()
     /**
      * (2.0.0 b68 item 13 K1/K4) Frames per screen that is set with [page]: [frames, late, total ns, UI-thread ns,
-     * RenderThread sync + issue ns, GPU ns]. The lyrics page's line in the self test is read from here.
+     * RenderThread sync + issue ns, GPU ns, (2.0.1 L4 a) late frames while a hidden web page was alive]. The lyrics
+     * page's line in the self test is read from here.
      */
     private val pages = LinkedHashMap<String, LongArray>()
     @Volatile private var pageNow: String? = null
@@ -191,10 +192,12 @@ object FrameStats {
         val uiEnd = vsync + p[1] + p[2] + p[3] + p[4] + 1_000_000L
         val isJank = total > deadline + 500_000L || gpu > deadline
         val pg = pageNow
+        // (2.0.1 b69 L4 a: a hidden web page alive at this frame, which may share the RenderThread)
+        val web = if (isJank) WebPages.names() else ""
         synchronized(lock) {
             if (pg != null) {
-                val a = pages.getOrPut(pg) { LongArray(6) }
-                a[0]++; if (isJank) a[1]++
+                val a = pages.getOrPut(pg) { LongArray(7) }
+                a[0]++; if (isJank) a[1]++; if (web.isNotEmpty()) a[6]++
                 a[2] += total; a[3] += p[1] + p[2] + p[3] + p[4]; a[4] += p[5] + p[6]; a[5] += gpu
             }
             frames++
@@ -244,6 +247,7 @@ object FrameStats {
                 for ((name, d) in inFrame) sb.append(" [").append(name).append(' ').append(ms(d)).append(']')
                 sb.append(msgs)
                 if (com.oneuibook.siren.next.pregen.Pregen.running) sb.append(" | pregen running")
+                if (web.isNotEmpty()) sb.append(" | web: ").append(web)
                 worst.add(Worst(total, sb.toString()))
                 worst.sortByDescending { it.total }
                 while (worst.size > 15) worst.removeAt(worst.size - 1)
@@ -284,9 +288,24 @@ object FrameStats {
             if (a[0] == 0L) continue
             sb.append(name).append(": ").append(a[0]).append(" frames, mean ").append(ms(a[2] / a[0]))
                 .append(" ms (ui ").append(ms(a[3] / a[0])).append(", render ").append(ms(a[4] / a[0])).append(", gpu ").append(ms(a[5] / a[0]))
-                .append(String.format(Locale.US, "), late %.1f %%", 100.0 * a[1] / a[0])).append('\n')
+                .append(String.format(Locale.US, "), late %.1f %%", 100.0 * a[1] / a[0]))
+            if (a[6] > 0) sb.append(", late with a hidden web page ").append(a[6])
+            sb.append('\n')
         }
         sb.toString()
+    }
+
+    /**
+     * 2.0.1 b69 item 2 L4 (a): what the lyrics library drew since the last report: caption rows drawn and those that read
+     * the clock (drawn again every frame), line layers on screen now, lines rasterized and their pages' size. [reset]
+     * starts the counts over.
+     */
+    @JvmStatic fun lyricsLine(reset: Boolean = false): String {
+        val h = com.mocharealm.accompanist.lyrics.ui.LyricsHooks
+        val s = String.format(Locale.US, "lyrics drawing: captions drawn %d (reading the clock %d), line layers now %d, lines rasterized %d (%.1f MB)",
+            h.captionDraws, h.captionClockReads, h.lineLayers, h.rasterized.get(), h.rasterBytes.get() / 1e6)
+        if (reset) { h.captionDraws = 0; h.captionClockReads = 0; h.rasterized.set(0); h.rasterBytes.set(0) }
+        return s
     }
 
     private fun ms(ns: Long): String = String.format(Locale.US, "%.1f", ns / 1e6)
@@ -331,6 +350,7 @@ object FrameStats {
         }
         val sec = sections.entries.filter { it.value[1] > 0 }.sortedByDescending { it.value[3] }.take(10)
         sb.append(pageLines())
+        sb.append(lyricsLine()).append('\n')
         if (sec.isNotEmpty()) {
             sb.append("sections (avg ms, max ms, ms in slow frames):\n")
             for ((name, a) in sec) sb.append("  ").append(name).append(": ").append(ms(a[0] / a[1])).append(", ").append(ms(a[2]))
@@ -360,6 +380,7 @@ object FrameStats {
             .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms")
             .append(" pregenNow=").append(com.oneuibook.siren.next.pregen.Pregen.running).append(" jankyWhilePregen=").append(jankyPregen).append('\n')
         sb.append(pageLines())
+        sb.append(lyricsLine(reset)).append('\n')
         sb.append("total ms histogram:")
         var lo = 0L
         for (b in buckets.indices) {

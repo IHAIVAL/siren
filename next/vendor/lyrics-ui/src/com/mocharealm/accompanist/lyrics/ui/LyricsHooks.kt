@@ -27,4 +27,11 @@ object LyricsHooks {
      * rest only when something else changes. Main thread.
      */
     @JvmField var captionClockReads: Long = 0
+
+    /** (2.0.1 b69 item 2 L4 (a)) Line bands with their own graphics layer on screen now. Main thread. */
+    @JvmField var lineLayers: Int = 0
+
+    /** (L4 (a)) Lines rasterized (their glyph pages made) since the app last read it, and those pages' bytes. */
+    @JvmField val rasterized = java.util.concurrent.atomic.AtomicLong()
+    @JvmField val rasterBytes = java.util.concurrent.atomic.AtomicLong()
 }

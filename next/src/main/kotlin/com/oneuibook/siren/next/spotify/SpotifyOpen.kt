@@ -584,6 +584,7 @@ object SpotifyOpen : WebCatalog {
         val c = appContext ?: run { settle(false); return }
         val w = try { WebView(c) } catch (e: Throwable) { broken = "webview"; settle(false); return }
         web = w
+        com.oneuibook.siren.next.ci.WebPages.opened(com.oneuibook.siren.next.ci.WebPages.OPEN_SPOTIFY)
         ready = false
         nonce = newNonce()
         val s = w.settings
@@ -719,6 +720,7 @@ object SpotifyOpen : WebCatalog {
     private fun stop() {
         val w = web ?: return
         web = null
+        com.oneuibook.siren.next.ci.WebPages.closed(com.oneuibook.siren.next.ci.WebPages.OPEN_SPOTIFY)
         ready = false
         nonce = newNonce()
         try { w.stopLoading(); w.removeJavascriptInterface("SirenOpen"); w.destroy() } catch (_: Exception) {}

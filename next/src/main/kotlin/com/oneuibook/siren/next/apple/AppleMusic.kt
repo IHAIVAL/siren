@@ -239,6 +239,7 @@ object AppleMusic : ApplePage {
         ctx = c
         val w = try { WebView(c) } catch (e: Throwable) { set { it.copy(problem = "webview") }; return }
         web = w
+        com.oneuibook.siren.next.ci.WebPages.opened(com.oneuibook.siren.next.ci.WebPages.APPLE)
         configure(w)
         w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean {
@@ -299,6 +300,7 @@ object AppleMusic : ApplePage {
         (w.parent as? ViewGroup)?.removeView(w)
         w.destroy()
         web = null
+        com.oneuibook.siren.next.ci.WebPages.closed(com.oneuibook.siren.next.ci.WebPages.APPLE)
         ctx = null
         set { Status() }
         calls.clear()

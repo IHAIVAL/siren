@@ -47,9 +47,9 @@ object GoogleSearch {
         synchronized(lock) {
             val f = CompletableFuture<List<String>?>()
             val holder = arrayOfNulls<WebView>(1)
-            main.post { holder[0] = open(a, SEARCH + URLEncoder.encode(q, "UTF-8"), f) }
+            main.post { holder[0] = open(a, SEARCH + URLEncoder.encode(q, "UTF-8"), f)?.also { com.oneuibook.siren.next.ci.WebPages.opened(com.oneuibook.siren.next.ci.WebPages.GOOGLE) } }
             val out = runCatching { f.get(TIMEOUT_MS, TimeUnit.MILLISECONDS) }.getOrNull()
-            main.post { holder[0]?.let { w -> runCatching { (w.parent as? ViewGroup)?.removeView(w); w.stopLoading(); w.destroy() } } }
+            main.post { holder[0]?.let { w -> com.oneuibook.siren.next.ci.WebPages.closed(com.oneuibook.siren.next.ci.WebPages.GOOGLE); runCatching { (w.parent as? ViewGroup)?.removeView(w); w.stopLoading(); w.destroy() } } }
             return out
         }
     }
