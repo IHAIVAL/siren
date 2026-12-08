@@ -562,3 +562,18 @@ const val EDGE = 0.06f
 const val OPEN_EDGE = 0.12f
 /** Smoothstep over the band, top (nothing of the glow) to foot (the glow whole). */
 private val SOFT_STOPS = (0..8).map { i -> val x = i / 8f; x to x * x * (3f - 2f * x) }
+
+/**
+ * 2.0.1 b69 item 6 W1–W3 (user "가운데 구분줄 영상에 맞춘 블러로 움직이니까 정신 없음. 캔버스일땐 가사색블러로"): on two
+ * columns the band between the stage and the lyrics held the clip's glow, which moved with every picture. With a clip
+ * shown the stage now melts out at the clip column's own edge (the same width and curve), so the clip itself fades over
+ * the lyrics pane's colours (the cover's, still) and the band's outer half past the column is those colours alone; no
+ * glow past the column and no glow band at the clip's right edge. The glow below and at the window's side stays.
+ */
+object CanvasSeam {
+    /** Where the stage's melt ends (dp): the stage's right [stageR] with no clip, the column's ([stageR] − [melt]) with one shown [k]. */
+    fun meltRight(stageR: Float, melt: Float, k: Float): Float = stageR - melt * k.coerceIn(0f, 1f)
+
+    /** The box the clip's soft glow bands are judged in: the stage, its right edge the clip column's (no band there). */
+    fun bandStage(stage: LBox, column: LBox): LBox = LBox(stage.l, stage.t, minOf(stage.r, column.r), stage.b)
+}

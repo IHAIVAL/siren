@@ -618,6 +618,12 @@ fun PlayerScreen(
             val fullTop = motion.open.value >= 0.5f && lay.pane.t <= 0.5f && lay.pane.l <= 0.5f && lay.pane.r >= win.w - 0.5f
             val moreL = lay.more.offset(-o.l, -o.t)
             val moreOverClip = clipFit != null && clipK >= 0.5f && moreL.cx in clipBox.l..clipBox.r && moreL.cy in clipBox.t..clipBox.b
+            // (2.0.1 b69 item 6, user "캔버스일땐 가사색블러로": on two columns a shown clip melts out at its own column's edge,
+            // the band past it the lyrics pane's still colours; no clip glow past the column, no glow band at its right edge)
+            val twoColClip = st != null && lay.clipStage != null && lay.stageMelt > 0.5f
+            fun meltAt(k: Float) = CanvasSeam.meltRight(st?.r ?: o.w, lay.stageMelt, if (twoColClip) k else 0f)
+            val stageMeltR = meltAt(clipK)
+            val clipEdgeStage = if (twoColClip) CanvasSeam.bandStage(stageBox, clipBox) else stageBox
             val playerInk = StatusInk.playerSays(fullTop, clipUnderBar && clipK >= 0.5f, lay.lyricsAlpha >= 0.5f)
             androidx.compose.runtime.SideEffect { StatusInk.player = playerInk }
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusInk.player = null } }
@@ -641,7 +647,7 @@ fun PlayerScreen(
                     val top = if (turning) regB.dp.toPx() else 0f
                     if (st == null) clipRect(top = top) { this@drawWithContent.drawContent() }
                     else clipRect(st.l.dp.toPx() - sw.dp.toPx(), maxOf(st.t.dp.toPx(), top), st.r.dp.toPx() - sw.dp.toPx(), st.b.dp.toPx()) {
-                        meltRight(st.r.dp.toPx() - sw.dp.toPx(), lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
+                        meltRight(stageMeltR.dp.toPx() - sw.dp.toPx(), lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
                     }
                 }) {
                     CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
@@ -660,7 +666,7 @@ fun PlayerScreen(
                     clipShow.face?.let { c -> val pc = placeClip(c); CanvasAmbient(clipShow, paneBox, pc.pic, { clipK }, crop = pc) }
                     // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band)
                     clipShow.face?.let { c -> val pc = placeClip(c)
-                        CanvasClip(clipShow, pc.pic, { clipK }, stageBox, paneBox, file = pc.file,
+                        CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file,
                             openSeam = pc.cropped && pc.pic.b < lay.plateau.t - o.t - 1f) }
                     // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)
                     if (clipUnderBar) {
@@ -722,7 +728,8 @@ fun PlayerScreen(
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, (regB / 2f / o.h).coerceIn(0f, 1f))
                     }.drawWithContent {
                         clipRect(st?.l?.dp?.toPx() ?: 0f, 0f, st?.r?.dp?.toPx() ?: size.width, regB.dp.toPx()) {
-                            meltRight(st?.r?.dp?.toPx() ?: size.width, lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
+                            // (2.0.1 W2: a turning clip picture melts where the clip did)
+                            meltRight(meltAt(if (flipFace != null && clipShow.face != null) 1f else 0f).dp.toPx(), lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
                         }
                     }) {
                         val fc = clipShow.face
