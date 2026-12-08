@@ -522,8 +522,8 @@ fun CanvasAmbient(show: ClipShow, stage: LBox, fit: LBox, k: () -> Float, owns: 
 fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, pane: LBox? = null,
                /** The whole file's box: past [fit] above and below when its baked bands are cut away (b68 B2'). */
                file: LBox = fit,
-               /** The picture's foot in the open, not behind the plateau: the wider soft band there (b68 B3). */
-               openSeam: Boolean = false) {
+               /** The side and foot soft bands' widths (dp, [com.oneuibook.siren.next.layout.CanvasFit.Placed]). */
+               soft: Float = com.oneuibook.siren.next.layout.CanvasFit.SOFT * minOf(fit.w, fit.h), foot: Float = soft) {
     if (show.face == null) return
     val cropped = file.t < fit.t - 0.01f || file.b > fit.b + 0.01f
     // (b68 B2': the file laid round its picture, the bands outside the picture's box and clipped off)
@@ -563,10 +563,10 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
       }
     }
     // (0.0.16 C3, user "canvas와 테두리 앰비언트 사이 전환이 부드럽게": where the clip's edge meets the glow, the glow is
-    // laid over the clip's last [EDGE] of its short side, from nothing to whole, so neither sharpness nor light steps there.
+    // laid over the clip's last [com.oneuibook.siren.next.layout.CanvasFit.SOFT] of its short side, from nothing to whole, so neither sharpness nor light steps there.
     // An edge at the stage's own edge has no seam and no band; redrawn only when the glow changes, never per clip frame.
     // b68 C3: the sides too, where a clip stands whole in the middle of a wide stage with its glow either side)
-    if (stage != null && pane != null) CanvasEdges(show, fit, k, stage, pane, openSeam)
+    if (stage != null && pane != null) CanvasEdges(show, fit, k, stage, pane, soft, foot)
 }
 
 /**
@@ -574,10 +574,8 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
  * (2.0.1 R3), so the slab has the edges the clip has standing.
  */
 @Composable
-fun CanvasEdges(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox, pane: LBox, openSeam: Boolean = false) {
+fun CanvasEdges(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox, pane: LBox, band: Float, foot: Float) {
     if (show.face == null) return
-    val band = EDGE * minOf(fit.w, fit.h)
-    val foot = (if (openSeam) OPEN_EDGE else EDGE) * minOf(fit.w, fit.h)
     if (fit.b < stage.b - 0.5f) SoftBand(show, LBox(fit.l, fit.b - foot, fit.r, fit.b), pane, k, Side.FOOT)
     if (fit.l > stage.l + 0.5f) SoftBand(show, LBox(fit.l, fit.t, fit.l + band, minOf(fit.b, stage.b)), pane, k, Side.LEFT)
     if (fit.r < stage.r - 0.5f) SoftBand(show, LBox(fit.r - band, fit.t, fit.r, minOf(fit.b, stage.b)), pane, k, Side.RIGHT)
@@ -602,10 +600,6 @@ private fun SoftBand(show: ClipShow, at: LBox, pane: LBox, k: () -> Float, side:
     }
 }
 
-/** The soft band's share of the clip's short side (0.0.16 C3). */
-const val EDGE = 0.06f
-/** b68 B3: the foot's soft band where it is in the open, above the plateau (a banded clip's picture on a main screen). */
-const val OPEN_EDGE = 0.12f
 /** Smoothstep over the band, top (nothing of the glow) to foot (the glow whole). */
 private val SOFT_STOPS = (0..8).map { i -> val x = i / 8f; x to x * x * (3f - 2f * x) }
 

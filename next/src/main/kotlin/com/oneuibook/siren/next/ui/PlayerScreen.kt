@@ -618,10 +618,14 @@ fun PlayerScreen(
             // (b68 item 1 B2': on the main screens a clip with baked black bands shows its picture alone, fitted as its
             // picture; the cover screen and phones keep the whole file)
             val cropBands = com.oneuibook.siren.next.layout.CanvasFit.cropsBands(kind)
-            // (2.0.1 b69 item 5 F1, user "영상 조금 더 넓혀": a clip standing in a wide stage is at least the plateau's width)
-            val clipFloor = com.oneuibook.siren.next.layout.CanvasFit.plateauFloor(clipBox, lay.plateau.offset(-o.l, -o.t))
+            // (2.0.3 K1: the clip stands where it rests; while the form changes, its places at either end mixed by the one
+            // progress, each end's column and plateau laid out at rest (this frame's own layout where it is at rest))
+            val clipRests = com.oneuibook.siren.next.layout.ClipPlace.restsOf(motion.progress, lay) { q ->
+                Layout.compute(win, q, share, spot = Dock.spot(win, barFolded()), paneTwo = paneTwo) }
+            // (2.0.1 b69 item 5 F1 / 2.0.3 G1, C3: the plateau in the clip's column sets its least width and a banded
+            // picture's foot, CanvasFit.placed)
             fun placeClip(c: com.oneuibook.siren.next.art.Clip) =
-                com.oneuibook.siren.next.layout.CanvasFit.placed(clipBox, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands, clipFloor)
+                com.oneuibook.siren.next.layout.ClipPlace.place(clipRests, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands)
             // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
             // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
             val clipFit = clipShow.face?.let { placeClip(it) }
@@ -675,10 +679,9 @@ fun PlayerScreen(
                         }
                     }
                     clipShow.face?.let { c -> val pc = placeClip(c); CanvasAmbient(clipShow, paneBox, pc.pic, { clipK }, crop = pc) }
-                    // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band)
+                    // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band, CanvasFit.placed)
                     clipShow.face?.let { c -> val pc = placeClip(c)
-                        CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file,
-                            openSeam = pc.cropped && pc.pic.b < lay.plateau.t - o.t - 1f) }
+                        CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot) }
                     // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)
                     if (clipUnderBar) {
                         val veilB = maxOf(win.insets.top - lay.pane.t + StatusInk.VEIL_BELOW, if (moreOverClip) moreL.b else 0f)
@@ -763,8 +766,7 @@ fun PlayerScreen(
                                 }
                             }
                             // (2.0.1 R3: the picture's soft edges turn with it, as the clip has them standing)
-                            CanvasEdges(clipShow, pc.pic, { 1f }, clipEdgeStage, paneBox,
-                                openSeam = pc.cropped && pc.pic.b < lay.plateau.t - o.t - 1f)
+                            CanvasEdges(clipShow, pc.pic, { 1f }, clipEdgeStage, paneBox, pc.soft, pc.foot)
                         } else CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                             phone = lay.sheetTravel > 1f, mirror = lay.mirror,
                             pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius)

@@ -57,28 +57,29 @@ class B68LayoutTest {
     }
 
     /**
-     * 2.0.1 b69 item 5 F4 (user "영상 조금 더 넓혀", 폴드 울트라 main): on the upright main screens a standing clip is as wide
-     * as the plateau under it (490 → 543dp on the 폴드 울트라), its edges on the plateau's (±1dp), from the stage's top.
+     * 2.0.1 b69 item 5 F4 (user "영상 조금 더 넓혀", 폴드 울트라 main), 2.0.3 G1 (user "여전히 플래토보다 좁은데. 더 넓히고"):
+     * on the upright main screens a standing clip's sharp part, inside its side soft bands, is as wide as the plateau under
+     * it (2.0.1 put the box's edges on the plateau's and the bands fell inside it), from the stage's top.
      */
     @Test fun standingClipAtLeastThePlateauWide() {
         for (win in upright) {
             val l = Layout.compute(win, Progress(open = 1f, expand = 1f))
             val col = l.clipStage ?: l.stage ?: continue
-            val floor = CanvasFit.plateauFloor(col, l.plateau)
-            assertTrue("$win: the plateau stands in the clip's column", floor > 0f)
+            assertNotNull("$win: the plateau stands in the clip's column", CanvasFit.plateauIn(col, l.plateau))
             for ((cw, ch) in listOf(1080 to 1920, 460 to 1000)) {
                 val plain = CanvasFit.box(col, cw, ch)
-                val f = CanvasFit.placed(col, cw, ch, 0, 0, crops = true, minW = floor).pic
+                val p = CanvasFit.placed(col, cw, ch, 0, 0, crops = true, plateau = l.plateau)
+                val f = p.pic
                 assertEquals("$win $cw×$ch from the top", col.t, f.t, 0.01f)
-                if (plain.w < l.plateau.w) {
-                    assertEquals("$win $cw×$ch left edge on the plateau's", l.plateau.l, f.l, 1f)
-                    assertEquals("$win $cw×$ch right edge on the plateau's", l.plateau.r, f.r, 1f)
+                if (plain.w < l.plateau.w + 2f * p.soft) {
+                    assertEquals("$win $cw×$ch sharp part's left on the plateau's", l.plateau.l, f.l + p.soft, 1f)
+                    assertEquals("$win $cw×$ch sharp part's right on the plateau's", l.plateau.r, f.r - p.soft, 1f)
                 } else assertEquals("$win $cw×$ch: wide enough already", plain.w, f.w, 0.01f)
                 assertTrue("$win $cw×$ch within its column", f.l >= col.l - 0.01f && f.r <= col.r + 0.01f)
             }
         }
         val ultra = Layout.compute(upright[1], Progress(open = 1f, expand = 1f))
-        val f = CanvasFit.box(ultra.clipStage ?: ultra.stage!!, 1080, 1920, minW = CanvasFit.plateauFloor(ultra.clipStage ?: ultra.stage!!, ultra.plateau))
-        assertTrue("폴드 울트라 main: wider than the old 490dp (${f.w})", f.w > 530f)
+        val f = CanvasFit.placed(ultra.clipStage ?: ultra.stage!!, 1080, 1920, 0, 0, crops = true, plateau = ultra.plateau).pic
+        assertTrue("폴드 울트라 main: wider than 2.0.2's 543dp (${f.w})", f.w > 600f)
     }
 }
