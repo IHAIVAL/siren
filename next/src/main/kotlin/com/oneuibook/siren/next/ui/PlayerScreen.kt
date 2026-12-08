@@ -606,6 +606,11 @@ fun PlayerScreen(
             val clipK = if (clipShow.face == null || clipPending) 0f else clipShow.k * clipHide
             // (the cover gives way to the clip, or on a landing frame to the incoming still, b68 J2)
             val faceK = if (pendingStill != null) clipHide else clipK
+            // (2.0.1 R6: each frame of a long-press turn, for the self test)
+            androidx.compose.runtime.SideEffect {
+                com.oneuibook.siren.next.ui.ClipTrace.flipFrame(flipFace != null, FlipFrame.region(fk, flipFace != null, clipAway), clipK,
+                    !FlipFrame.turning(fk) && moves.flipTo <= 0f)
+            }
             val paneBox = LBox(0f, 0f, o.w, o.h)
             val stageBox = st ?: LBox(0f, 0f, o.w, o.h)
             // (b68 V1: the clip's own column, the stage without the cover's melt)

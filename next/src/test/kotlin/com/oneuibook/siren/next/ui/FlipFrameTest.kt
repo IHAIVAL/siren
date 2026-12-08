@@ -50,4 +50,24 @@ class FlipFrameTest {
         assertEquals(0f, FlipFrame.clipK(0.2f, false, 1f), 0f)
         assertEquals(0f, FlipFrame.bedGlow(0.2f, false), 0f)
     }
+
+    /** R6: the self test's flip line counts no cover frame and no jump for a turn there and back over a clip. */
+    @Test fun selfTestLine() {
+        ClipTrace.clear()
+        ClipTrace.flip("clip picture")
+        val f = frames()
+        f.forEachIndexed { i, fk ->
+            val back = i >= 49
+            ClipTrace.flipFrame(true, FlipFrame.region(fk, true, 0f), FlipFrame.clipK(fk, true, 0f), back && !FlipFrame.turning(fk))
+        }
+        val line = ClipTrace.flipLine()!!
+        assertTrue(line, line.contains("cover frames 0, one-frame jumps 0") && !line.contains("not back"))
+        // (the old way: the clip snapped away a frame late, the cover showed whole on the frame after the slab went)
+        ClipTrace.flip("clip picture")
+        ClipTrace.flipFrame(true, FlipFrame.Region.CLIP, 1f, false)
+        ClipTrace.flipFrame(true, FlipFrame.Region.PICTURE, 0f, false)
+        ClipTrace.flipFrame(true, FlipFrame.Region.COVER, 0f, true)
+        assertTrue(ClipTrace.flipLine()!!, ClipTrace.flipLine()!!.contains("cover frames 1, one-frame jumps 1"))
+        ClipTrace.clear()
+    }
 }

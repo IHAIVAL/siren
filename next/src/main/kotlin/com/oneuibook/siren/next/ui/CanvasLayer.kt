@@ -421,7 +421,31 @@ object ClipTrace {
     @Volatile var lastFlip: String? = null
         private set
 
-    fun flip(face: String) { lastFlip = face }
+    @Synchronized fun flip(face: String) {
+        lastFlip = face
+        flipFrames = 0; flipCover = 0; flipJumps = 0; flipLastK = -1f; flipOpen = true
+    }
+
+    // (2.0.1 R6: the last long-press turn, there and back: frames drawn, frames that showed the cover with the clip's
+    // picture turning, and one-frame jumps of the clip round the slab)
+    private var flipFrames = 0
+    private var flipCover = 0
+    private var flipJumps = 0
+    private var flipLastK = -1f
+    private var flipOpen = false
+
+    /** One frame of the turn: [face] the clip's picture turns, what filled the cover's place, the clip's strength round it; [done] it is back flat. */
+    @Synchronized fun flipFrame(face: Boolean, region: FlipFrame.Region, clipK: Float, done: Boolean) {
+        if (!flipOpen) return
+        flipFrames++
+        if (face && region == FlipFrame.Region.COVER) flipCover++
+        if (flipLastK >= 0f && kotlin.math.abs(clipK - flipLastK) >= 0.25f) flipJumps++
+        flipLastK = clipK
+        if (done && flipFrames > 1) flipOpen = false
+    }
+
+    @Synchronized fun flipLine(): String? = if (lastFlip == null) null else
+        "flip: face = $lastFlip, frames $flipFrames, cover frames $flipCover, one-frame jumps $flipJumps" + (if (flipOpen) " (turned, not back yet)" else "")
 
     /** 2.0.1 D11: the last dissolve: how much the leaving stage covered on its first frame, the share wiped at 25 / 50 / 75 %. */
     @Volatile var lastDissolve: String? = null
