@@ -669,7 +669,7 @@ object SelfTest {
         com.oneuibook.siren.next.ui.ClipTrace.paths().takeIf { it.isNotEmpty() }?.let { ls ->
             sb.append("stage changes:\n"); ls.forEach { sb.append("  ").append(it).append('\n') }
         }
-        com.oneuibook.siren.next.ui.ClipTrace.lastFlip?.let { sb.append("flip: face = ").append(it).append('\n') }
+        com.oneuibook.siren.next.ui.ClipTrace.flipLine()?.let { sb.append(it).append('\n') }
         com.oneuibook.siren.next.ui.ClipTrace.lastDissolve?.let { sb.append("last ").append(it).append('\n') }
         com.oneuibook.siren.next.ui.ClipTrace.lines().takeIf { it.isNotEmpty() }?.let { ls ->
             sb.append("clip changes:\n"); ls.forEach { sb.append("  ").append(it).append('\n') }
