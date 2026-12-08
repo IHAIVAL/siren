@@ -247,20 +247,21 @@ class SpotifyPlayback(
 
     /** A `/me/player` answer asked at [requestedAt]. */
     fun applyApi(o: JSONObject, requestedAt: Long) {
-        if (yielded || requestedAt < lastCommand) return
+        if (yielded || requestedAt < lastCommand) { trace(SpotifyMapping.fromPlayer(o), if (yielded) "ignored (yielded)" else "ignored (older than a command)"); return }
         val snap = SpotifyMapping.fromPlayer(o)
         val moving = transferTo
         if (moving != null) {
             when {
                 snap?.device?.id == moving.id -> transferTo = null
                 // (Spotify still names the device left: not moved yet)
-                requestedAt < transferUntil -> return
+                requestedAt < transferUntil -> { trace(snap, "ignored (transfer)"); return }
                 else -> { transferTo = null; lateTransfer = moving; say(Problem(TRANSFER_FAILED, moving.name)) }
             }
         }
         com.oneuibook.siren.next.ci.Ci.note("api answer playing=${snap?.playing} device=${snap?.device?.id}")
         logAnswer(snap)
         if (snap == null) {
+            trace(null, "no session: paused")
             reportedDevice = null
             store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
             return
@@ -268,6 +269,7 @@ class SpotifyPlayback(
         val id = snap.track?.id?.local
         if (id != null && skipFrom != null) {
             if (id == skipFrom && clock() < skipUntil) {
+                trace(snap, "ignored (song skipped from)")
                 if (skipRecheck > 0) { skipRecheck--; later(SKIP_CHECK_MS) { refresh(force = true) } }
                 return
             }
@@ -276,7 +278,15 @@ class SpotifyPlayback(
         // (b67 C4: the answer stood where it says about half way between asking and hearing back)
         val heard = clock()
         val trip = heard - requestedAt
+        trace(snap, "merged")
         merge(snap, smooth = true, at = if (trip in 0L..TRIP_MAX_MS) requestedAt + trip / 2 else heard)
+    }
+
+    /** 2.0.1 b69 P1: a `/me/player` answer and what was done with it, for the self test's in-app player line. */
+    private fun trace(snap: SpotifySnapshot?, outcome: String) {
+        val d = snap?.device
+        val who = if (d == null) "no session" else if (d.id == device.deviceId) "this phone" else com.oneuibook.siren.next.playback.EventLogs.device(d.type, d.id)
+        InAppTrace.answer(who, snap?.playing, snap?.positionMs, outcome)
     }
 
     /** Item 24 E1: the last answer logged (device and play state); an answer that changed neither is not logged again. */

@@ -157,6 +157,7 @@ object SelfTest {
         Round(RunEnv(a)).full(app.store.value.track != null)
         phase = "playback"; notifyUi()
         playback(app)
+        inAppPlayer(app)
         phase = "spotify"; notifyUi()
         spotify(app)
         phase = "apple"; notifyUi()
@@ -556,6 +557,37 @@ object SelfTest {
         sb.append("\nmedia keys and session (last 10): ").append(logs.mediaKeys.lines().ifEmpty { listOf("none") }.joinToString(" | "))
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
     }
+
+    /**
+     * 2.0.1 b69 item 3 P1 ("버벅이면 3초쯤에서 돌아": back to the same spot, play and pause in turns): the in-app player's
+     * page heartbeat, its last states, every command the app sent it and by whom, Spotify's answers and what was done
+     * with them, the hidden web pages alive, and whether another Siren app is installed or has a player on this Spotify
+     * account (two apps on one account may pull the song back and forth). WARN on a page stall or another Siren player.
+     */
+    private fun inAppPlayer(app: SirenApp) {
+        val it = add("playback", "in-app player")
+        val tr = com.oneuibook.siren.next.spotify.InAppTrace
+        val sb = StringBuilder(tr.text())
+        sb.append("\nhidden web pages now: ").append(com.oneuibook.siren.next.ci.WebPages.names().ifEmpty { "none" })
+        val installed = OTHER_SIRENS.filter { p -> p != app.packageName && runCatching { app.packageManager.getPackageInfo(p, 0) }.isSuccess }
+        sb.append("\nother Siren apps installed: ").append(installed.ifEmpty { listOf("none") }.joinToString(", "))
+        var others = "not asked (not signed in)"
+        var otherActive = false
+        if (app.auth.loggedIn) others = try {
+            val mine = com.oneuibook.siren.next.spotify.SpotifyWebDevice.deviceId
+            val list = com.oneuibook.siren.next.spotify.SpotifyMapping.devices(app.api.call("GET", "/me/player/devices"))
+                .filter { d -> d.name.startsWith("Siren") && d.id != mine }
+            otherActive = list.any { d -> d.active }
+            // (types and the first letters of ids only: a Connect name carries the owner's name)
+            list.joinToString(", ") { d -> com.oneuibook.siren.next.playback.EventLogs.device(d.type, d.id) + if (d.active) " (playing)" else "" }.ifEmpty { "none" }
+        } catch (e: Exception) { "not read (" + e.javaClass.simpleName + ")" }
+        sb.append("\nother Siren players on this Spotify account: ").append(others)
+        val summary = "page worst stand-still " + tr.worstBeatMs + " ms, stalls " + tr.stalls + ", other Siren players: " + others
+        it.done(if (tr.stalls > 0 || otherActive) "WARN" else "INFO", summary, sb.toString())
+    }
+
+    /** The Siren apps that may sit on one phone: the released one and the test build (P1). */
+    internal val OTHER_SIRENS = listOf("io.github.ihaival.siren", "io.github.ihaival.siren.next")
 
     // ------------------------------------------------------------------ Spotify
 

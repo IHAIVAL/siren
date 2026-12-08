@@ -316,7 +316,12 @@ object SpotifyWebDevice : InAppDevice {
         activity.findViewById<ViewGroup>(android.R.id.content).addView(w, 0, FrameLayout.LayoutParams(1, 1))
     }
 
-    private fun js(s: String) { web?.evaluateJavascript(s, null) }
+    private fun js(s: String) {
+        val w = web ?: return
+        // (2.0.1 b69 P1: every command the page is sent, and by whom, for the self test)
+        InAppTrace.command(s)
+        w.evaluateJavascript(s, null)
+    }
 
     /**
      * Pause when [wasPlaying], else play, with a fade of [fadeMs] (0: at once). 2.0.1 b69 item 3 P1-3 ("3초쯤에서 돌아"):
@@ -438,6 +443,7 @@ object SpotifyWebDevice : InAppDevice {
         @JavascriptInterface fun onState(n: String?, json: String) {
             if (!ok(n)) return
             val s = SdkState.parse(json) ?: return
+            InAppTrace.state(s.paused, s.positionMs, s.trackId)
             if (com.oneuibook.siren.next.ci.Ci.on) {
                 com.oneuibook.siren.next.ci.CiSpotify.heard(s.paused, s.positionMs, s.trackId)
                 com.oneuibook.siren.next.ci.Ci.note("sdk paused=${s.paused} pos=${s.positionMs}")
@@ -452,6 +458,12 @@ object SpotifyWebDevice : InAppDevice {
         @JavascriptInterface fun onNoState(n: String?) {
             if (!ok(n)) return
             main.post { listener?.onNoState() }
+        }
+
+        /** (2.0.1 b69 P1) The page's heartbeat: its longest stand-still in the last 10 s. */
+        @JavascriptInterface fun beat(n: String?, maxGapMs: Int) {
+            if (!ok(n)) return
+            InAppTrace.beat(maxGapMs)
         }
 
         @JavascriptInterface fun faded(n: String?, tag: String?, ms: Int, steps: Int) {
@@ -495,6 +507,10 @@ window.onSpotifyWebPlaybackSDKReady = function() {
   });
   player.connect();
 };
+// (2.0.1 b69 P1: a tick every 250 ms; every 10 s the longest wait between two ticks, to see the page stand still)
+(function(){ var last = performance.now(), max = 0, t0 = last;
+  setInterval(function() { var n = performance.now(); max = Math.max(max, n - last); last = n;
+    if (n - t0 >= 10000) { try { Siren.beat(__N, Math.round(max)); } catch (e) {} max = 0; t0 = n; } }, 250); })();
 window.sirenVol = 1; window.sirenMul = 1;
 window.sirenApply = function() { var p = window.sirenPlayer; if (!p) return; try { p.setVolume(Math.max(0.0001, window.sirenVol * window.sirenMul)); } catch (e) {} };
 window.sirenSetMul = function(m) { window.sirenMul = m; window.sirenApply(); };
