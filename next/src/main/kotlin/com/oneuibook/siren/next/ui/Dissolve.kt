@@ -19,6 +19,9 @@ import com.oneuibook.siren.next.art.Art
 class Dissolve(
     val leaving: Art?, val picture: ImageBitmap?, val clip: com.oneuibook.siren.next.art.Clip?, val seed: Float, val masked: Boolean,
 ) {
+    /** 2.0.1 D8: this dissolve's own progress (0..1 straight, on the frame clock), 0 on the frame the song changes. */
+    val k = androidx.compose.animation.core.Animatable(0f)
+
     companion object {
         const val MS = 1400
         const val FADE_MS = 400

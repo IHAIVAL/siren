@@ -32,4 +32,13 @@ class DissolveTest {
         assertFalse("shut", Dissolve.wanted(false, true, true, true, false, true))
         assertFalse("animations off", Dissolve.wanted(false, true, true, true, true, false))
     }
+
+    /** 2.0.1 D8 (b69 item 7, "자동전환 1초 튐"): a new dissolve starts at 0, so the leaving stage covers all on the change. */
+    @Test fun aNewDissolveCoversAllOnItsFirstFrame() {
+        val old = Dissolve(null, null, null, 1f, true)
+        kotlinx.coroutines.runBlocking { old.k.snapTo(1f) }
+        val dv = Dissolve(null, null, null, 2f, true)
+        assertEquals(0f, dv.k.value, 0f)
+        for (i in 0..20) assertEquals(1f, Dissolve.alpha(i / 20f, Dissolve.curve(dv.k.value)), 1e-4f)
+    }
 }

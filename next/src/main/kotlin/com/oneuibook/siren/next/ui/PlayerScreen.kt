@@ -405,7 +405,6 @@ fun PlayerScreen(
         // (b68 D1–D7, user's card "저절로 넘어갈 때만": a change without a slide dissolves the leaving stage into the new
         // one; the pair is taken here, on the frame the song changes, and kept to the end)
         var dissolve by remember { mutableStateOf<Dissolve?>(null) }
-        val dissolveK = remember { androidx.compose.animation.core.Animatable(0f) }
         var seenShown by remember { mutableStateOf(ShownTrack.Shown(null, null)) }
         val animationsOn = remember { runCatching { android.provider.Settings.Global.getFloat(ctxP.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) > 0f }
         if (shownId != seenShown.track?.id) {
@@ -426,8 +425,9 @@ fun PlayerScreen(
         } else if (shown.art !== seenShown.art) seenShown = shown
         androidx.compose.runtime.LaunchedEffect(dissolve) {
             val dv = dissolve ?: return@LaunchedEffect
-            dissolveK.snapTo(0f)
-            dissolveK.animateTo(1f, androidx.compose.animation.core.tween(if (dv.masked) Dissolve.MS else Dissolve.FADE_MS, easing = androidx.compose.animation.core.LinearEasing))
+            // (2.0.1 D8: each dissolve has its own progress, 0 from the frame it is made; the one shared value stood at 1
+            // from the last dissolve for a frame and showed the new stage whole)
+            dv.k.animateTo(1f, androidx.compose.animation.core.tween(if (dv.masked) Dissolve.MS else Dissolve.FADE_MS, easing = androidx.compose.animation.core.LinearEasing))
             if (dissolve === dv) dissolve = null
         }
         val dissolveShader = remember { if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { android.graphics.RuntimeShader(Dissolve.AGSL) }.getOrNull() else null }
@@ -655,13 +655,13 @@ fun PlayerScreen(
                         val coverPx = cv.w
                         Box(Modifier.fillMaxSize().graphicsLayer {
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                            if (!dv.masked || dissolveShader == null) alpha = 1f - Dissolve.curve(dissolveK.value)
+                            if (!dv.masked || dissolveShader == null) alpha = 1f - Dissolve.curve(dv.k.value)
                         }.drawWithContent {
                             drawContent()
                             val sh = dissolveShader
                             if (dv.masked && sh != null && android.os.Build.VERSION.SDK_INT >= 33) {
                                 sh.setFloatUniform("size", coverPx.dp.toPx().coerceAtLeast(1f), size.height)
-                                sh.setFloatUniform("t", Dissolve.curve(dissolveK.value))
+                                sh.setFloatUniform("t", Dissolve.curve(dv.k.value))
                                 sh.setFloatUniform("seed", dv.seed)
                                 sh.setFloatUniform("cells", Dissolve.CELLS)
                                 sh.setFloatUniform("soft", Dissolve.SOFT)
