@@ -153,18 +153,16 @@ private fun Main(m: BrowseModel) {
             val name = stringResource(R.string.frame_report)
             GroupRow(name, BIcon.WAVE, com.oneuibook.siren.next.ci.FrameStats.summaryLine(), {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, com.oneuibook.siren.next.ci.FrameStats.report(true))
+                // (2.0.1 b69 item 8 T1: the measurement is over once its report is shared: the switch back to nothing)
+                com.oneuibook.siren.next.ci.LyricsProbe.reset()
                 runCatching { ctx.startActivity(Intent.createChooser(send, name)) }
             })
             // (2.0.0 b68 item 13 K2: one suspect of the lyrics page's slow frames off at a time, for a measurement on the
-            // device; its frames get their own line in the record, the self test and the report)
-            var probe by remember { mutableIntStateOf(com.mocharealm.accompanist.lyrics.ui.LyricsHooks.probe) }
-            GroupRow(stringResource(R.string.lyrics_probe), BIcon.WAVE, when (probe) {
-                1 -> stringResource(R.string.lyrics_probe_fade)
-                2 -> stringResource(R.string.lyrics_probe_caption)
-                else -> stringResource(R.string.lyrics_probe_none)
-            }, {
-                probe = (probe + 1) % 3
-                com.mocharealm.accompanist.lyrics.ui.LyricsHooks.probe = probe
+            // device; its frames get their own line in the record, the self test and the report. 2.0.1 T1: held in
+            // LyricsProbe, so the lyrics page shows it while it is on)
+            val probe = com.oneuibook.siren.next.ci.LyricsProbe.state.intValue
+            GroupRow(stringResource(R.string.lyrics_probe), BIcon.WAVE, probeLabel(probe), {
+                com.oneuibook.siren.next.ci.LyricsProbe.set((probe + 1) % 3)
             })
             // (speed plan S1: the release-style test build logs the main thread's messages only when asked)
             if (!BuildConfig.DEBUG) {
@@ -173,6 +171,14 @@ private fun Main(m: BrowseModel) {
             }
         }
     }
+}
+
+/** (b68 K2, 2.0.1 T1) What the lyrics measurement switch [p] turns off, as Settings and the lyrics page name it. */
+@Composable
+internal fun probeLabel(p: Int): String = when (p) {
+    1 -> stringResource(R.string.lyrics_probe_fade)
+    2 -> stringResource(R.string.lyrics_probe_caption)
+    else -> stringResource(R.string.lyrics_probe_none)
 }
 
 /** Spotify account: who is signed in and the plan, sign in again (for in-app playback), sign out; the developer app. */

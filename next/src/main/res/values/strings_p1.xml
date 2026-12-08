@@ -68,6 +68,7 @@
     <string name="lyrics_probe_none">Nothing</string>
     <string name="lyrics_probe_fade">Fade layer</string>
     <string name="lyrics_probe_caption">Translation fill</string>
+    <string name="lyrics_probe_on">Measuring: %1$s off</string>
     <string name="frame_report">Frame report</string>
     <string name="show_total">Show full length instead of time left</string>
     <string name="shelf_titles_below">Titles under the artwork</string>

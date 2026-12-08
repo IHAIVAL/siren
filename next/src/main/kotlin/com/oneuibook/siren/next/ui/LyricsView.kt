@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.Constraints
@@ -249,7 +250,7 @@ fun LyricsPage(
     KaraokeLyricsView(
         rememberLyricsLazyListState(), lyrics, clock(position),
         { line -> seek(line.start.toLong()) }, {},
-        modifier = modifier,
+        modifier = modifier.probeNote(),
         normalLineTextStyle = main,
         translationTextStyle = sub,
         phoneticTextStyle = sub.copy(fontWeight = FontWeight.SemiBold, textMotion = TextMotion.Static),
@@ -272,6 +273,24 @@ fun LyricsPage(
         footEdge = footEdge,
         footFade = com.oneuibook.siren.next.layout.Layout.LYRICS_FOOT_FADE.dp,
     )
+}
+
+/**
+ * 2.0.1 b69 item 8 T1: while a lyrics measurement switch is on (Settings > Debug, or the automatic measurement), the
+ * page says so in its top-right corner, small, over the lines ("측정 중: 번역 채움 끔"); nothing when it is off.
+ */
+@Composable
+private fun Modifier.probeNote(): Modifier {
+    val p = com.oneuibook.siren.next.ci.LyricsProbe.state.intValue
+    if (p == com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NONE) return this
+    val text = androidx.compose.ui.res.stringResource(com.oneuibook.siren.next.R.string.lyrics_probe_on, com.oneuibook.siren.next.settings.probeLabel(p))
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.7f))
+    return this.drawWithContent {
+        drawContent()
+        val t = measurer.measure(text, style)
+        drawText(t, topLeft = Offset(size.width - t.size.width - 8.dp.toPx(), 4.dp.toPx()))
+    }
 }
 
 /**

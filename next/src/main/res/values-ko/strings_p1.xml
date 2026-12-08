@@ -68,6 +68,7 @@
     <string name="lyrics_probe_none">없음</string>
     <string name="lyrics_probe_fade">위아래 페이드 레이어</string>
     <string name="lyrics_probe_caption">번역 채움</string>
+    <string name="lyrics_probe_on">측정 중: %1$s 끔</string>
     <string name="frame_report">프레임 기록</string>
     <string name="show_total">남은 시간 대신 곡 전체 길이 표시</string>
     <string name="shelf_titles_below">앨범아트 아래 제목</string>

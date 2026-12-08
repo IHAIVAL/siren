@@ -257,9 +257,16 @@ object FrameStats {
      */
     @JvmStatic fun page(name: String?) {
         if (!enabled) return
+        pageBase = name
         val p = com.mocharealm.accompanist.lyrics.ui.LyricsHooks.probe
         pageNow = if (name == null || p == 0) name else "$name (${probeName(p)} off)"
     }
+
+    /** The screen [page] named last, without the probe. */
+    @Volatile private var pageBase: String? = null
+
+    /** (2.0.1 b69 T1/L4) The lyrics probe changed while a screen is shown: its next frames go under the new name. */
+    @JvmStatic fun probeChanged() = page(pageBase)
 
     /** What [page] set last, with the probe (tests). */
     internal fun pageName(): String? = pageNow

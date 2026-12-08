@@ -50,4 +50,24 @@ class LyricsFramesTest {
             assertNull(FrameStats.pageName())
         } finally { FrameStats.enabled = was }
     }
+
+    /**
+     * 2.0.1 b69 item 8 T1 ("번역 단어추종 미작동": the switch was still on from a measurement): switched while the lyrics
+     * page is shown, its frames go under the new name at once; reset (the frame report shared) is nothing switched off.
+     */
+    @Test fun probeSwitchedOnThePageAndReset() {
+        val was = FrameStats.enabled
+        FrameStats.enabled = true
+        try {
+            FrameStats.page("lyrics page")
+            LyricsProbe.set(LyricsHooks.PROBE_NO_CAPTION_FILL)
+            assertEquals(LyricsHooks.PROBE_NO_CAPTION_FILL, LyricsHooks.probe)
+            assertEquals(LyricsHooks.PROBE_NO_CAPTION_FILL, LyricsProbe.state.intValue)
+            assertEquals("lyrics page (caption fill off)", FrameStats.pageName())
+            LyricsProbe.reset()
+            assertEquals(LyricsHooks.PROBE_NONE, LyricsHooks.probe)
+            assertEquals(LyricsHooks.PROBE_NONE, LyricsProbe.state.intValue)
+            assertEquals("lyrics page", FrameStats.pageName())
+        } finally { FrameStats.enabled = was; LyricsProbe.reset() }
+    }
 }
