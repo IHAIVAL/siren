@@ -1040,10 +1040,11 @@ fun PlayerScreen(
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.meltRight(right: Float, w: Float, block: () -> Unit) {
     if (w < 1f) { block(); return }
     val end = right - 1f
-    clipRect(right = end - w) { block() }
+    // (2.0.1 L3, b69 item 2: the stage drawn once a frame, in one layer whose band is melted; it was drawn twice, the
+    // part before the band and again in the band's own layer)
     drawIntoCanvas { c ->
-        c.saveLayer(androidx.compose.ui.geometry.Rect(end - w, 0f, right + 1f, size.height), androidx.compose.ui.graphics.Paint())
-        block()
+        c.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, right + 1f, size.height), androidx.compose.ui.graphics.Paint())
+        clipRect(right = right + 1f) { block() }
         drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*MELT_STOPS, startX = end - w, endX = end),
             topLeft = androidx.compose.ui.geometry.Offset(end - w, 0f), size = androidx.compose.ui.geometry.Size(w + 2f, size.height),
             blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
