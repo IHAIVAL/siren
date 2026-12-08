@@ -13,6 +13,7 @@ interface InAppDevice {
     val ready: Boolean
     val deviceId: String?
     val failed: Boolean
+    /** Pause when [wasPlaying], else play (never a toggle: 2.0.1 b69 P1-3), with a fade of [fadeMs] (0: at once). */
     fun togglePlay(wasPlaying: Boolean, fadeMs: Int)
     fun next()
     fun previous()

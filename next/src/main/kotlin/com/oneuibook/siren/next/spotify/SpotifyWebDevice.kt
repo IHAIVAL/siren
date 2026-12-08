@@ -318,13 +318,20 @@ object SpotifyWebDevice : InAppDevice {
 
     private fun js(s: String) { web?.evaluateJavascript(s, null) }
 
-    fun togglePlay() = js("window.sirenPlayer && window.sirenPlayer.togglePlay()")
-    /** Play / pause with a fade of [fadeMs] (0: the SDK's own toggle). */
+    /**
+     * Pause when [wasPlaying], else play, with a fade of [fadeMs] (0: at once). 2.0.1 b69 item 3 P1-3 ("3초쯤에서 돌아"):
+     * the page is told which one, never to toggle, so a page whose state differs from the app's does not do the
+     * opposite (the SDK's togglePlay() was sent when there was no fade).
+     */
     override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) {
-        if (fadeMs <= 0) { togglePlay(); return }
-        fadeInPending = false
-        js("window.sirenSoft && window.sirenSoft($wasPlaying, $fadeMs)")
+        if (fadeMs > 0) fadeInPending = false
+        js(playScript(wasPlaying, fadeMs))
     }
+
+    /** The page's script for [togglePlay]: an explicit pause() or resume(), or the soft fade that ends in one. */
+    internal fun playScript(wasPlaying: Boolean, fadeMs: Int): String =
+        if (fadeMs > 0) "window.sirenSoft && window.sirenSoft($wasPlaying, $fadeMs)"
+        else "window.sirenPlayer && window.sirenPlayer." + (if (wasPlaying) "pause()" else "resume()")
     override fun next() = js("window.sirenPlayer && window.sirenPlayer.nextTrack()")
     override fun previous() = js("window.sirenPlayer && window.sirenPlayer.previousTrack()")
     override fun seek(ms: Long) = js("window.sirenPlayer && window.sirenPlayer.seek(${ms.coerceAtLeast(0)})")
