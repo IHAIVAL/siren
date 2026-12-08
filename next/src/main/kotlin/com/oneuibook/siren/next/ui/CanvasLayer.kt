@@ -313,29 +313,36 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     private var cutB = 0f
 
     private var moved = false
+    /** The glow's strength the last glow was made with (settings, [com.oneuibook.siren.next.settings.CanvasLook]). */
+    private var strength = com.oneuibook.siren.next.settings.CanvasLook.strength
 
     private suspend fun tick() {
         val fs = frames ?: return
         if (stageW <= 0f || stageH <= 0f || fit.width() <= 0f || shown.targetValue <= 0f) return
         val at = (((player?.positionMs ?: 0L) / FRAME_EVERY_MS) % fs.size).toInt()
         val newFrame = at != frameAt
+        // (12-08 앰비언트 강도: a new strength is drawn at once, as a move is)
+        val st = com.oneuibook.siren.next.settings.CanvasLook.strength
+        if (st != strength) { strength = st; moved = true }
         if (!newFrame && !moved) return
         frameAt = at
         moved = false
         val sw = stageW; val sh = stageH; val l = fit.left; val t = fit.top; val r = fit.right; val b = fit.bottom
         val (px, fh) = picRows(fs[at], frameH, cutT, cutB)
-        val g = withContext(Dispatchers.Default) { Ambient.make(px, FRAME_W, fh, sw, sh, l, t, r, b) }
+        val g = withContext(Dispatchers.Default) { Ambient.make(px, FRAME_W, fh, sw, sh, l, t, r, b, st) }
         // (moved only: the same frame where the clip is now, at once, no fade)
         if (!newFrame) { if (glowIn >= 1f) { glowWas = g; glow = g }; follow(g, now = true); return }
         glowWas = glow ?: g
         glow = g
         follow(g)
         // (about 30 frames a second: the glow's fade asks for no more of the screen than that)
+        // (12-08 색 응답 속도: the fade's length is the user's; the next colour is read once this one is in)
+        val fade = com.oneuibook.siren.next.settings.CanvasLook.fadeMs
         val t0 = android.os.SystemClock.uptimeMillis()
         glowIn = 0f
         while (glowIn < 1f) {
             delay(GLOW_STEP_MS)
-            glowIn = ((android.os.SystemClock.uptimeMillis() - t0) / GLOW_FADE_MS.toFloat()).coerceIn(0f, 1f)
+            glowIn = ((android.os.SystemClock.uptimeMillis() - t0) / fade.toFloat()).coerceIn(0f, 1f)
         }
     }
 

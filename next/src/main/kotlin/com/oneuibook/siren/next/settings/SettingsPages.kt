@@ -526,6 +526,7 @@ private fun Playback(m: BrowseModel) {
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
     }
     CanvasGroup(m)
+    CanvasAmbientGroup(m)
     Group(null) {
         GroupRow(stringResource(R.string.open_spotify_app), BIcon.LINK, onClick = {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")).setPackage("com.spotify.music")) }
