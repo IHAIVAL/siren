@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Canvas ambient glow settings + the player's temporary Canvas off (12-08) -->
+    <string name="canvas_ambient">動画まわりのアンビエント</string>
+    <string name="canvas_ambient_strength">アンビエントの強さ</string>
+    <string name="canvas_ambient_speed">色の追従速度</string>
+    <string name="canvas_speed_slowest">とても遅く</string>
+    <string name="canvas_speed_slow">遅く</string>
+    <string name="canvas_speed_calm">穏やか</string>
+    <string name="canvas_speed_normal">標準</string>
+    <string name="canvas_speed_fast">速く</string>
+    <string name="canvas_speed_s">%1$s秒</string>
+    <string name="canvas_ambient_note">動画まわりの光は Canvas 動画の色に合わせて変わります。強さは動画から離れた部分の明るさ、追従速度は動画の色に合わせる速さです。</string>
+    <string name="canvas_off_now">Canvas を一時的にオフ</string>
+    <string name="canvas_on_again">Canvas をオンに戻す</string>
+</resources>

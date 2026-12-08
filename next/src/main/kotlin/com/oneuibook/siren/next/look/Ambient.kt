@@ -36,18 +36,25 @@ object Ambient {
         return max(1, ceil(sw / cell).toInt()) to max(1, ceil(sh / cell).toInt())
     }
 
-    /** Brightness at [d] (px) from the clip, whose long side is [clipLong]. */
-    fun light(d: Float, clipLong: Float): Float {
+    /** The most [strength] the settings give (12-08 앰비언트 강도, 200 %). */
+    const val STRENGTH_MAX = 2f
+
+    /**
+     * Brightness at [d] (px) from the clip, whose long side is [clipLong]. [strength] (12-08 앰비언트 강도) scales the far
+     * brightness only: at the edge it is always [NEAR], the clip's own light, so no step there; 1 = the built-in glow.
+     */
+    fun light(d: Float, clipLong: Float, strength: Float = 1f): Float {
         if (d <= 0f) return NEAR
+        val far = FAR * strength.coerceIn(0f, STRENGTH_MAX)
         val x = d / max(1f, clipLong * MID)
-        return FAR + (NEAR - FAR) / (1f + x * x)
+        return far + (NEAR - far) / (1f + x * x)
     }
 
     /**
      * The glow for a stage [sw] × [sh] (px) with the clip at [l],[t],[r],[b] in it (it may reach past the stage), from a
-     * [fw] × [fh] frame of the clip.
+     * [fw] × [fh] frame of the clip, [strength] strong away from it ([light]).
      */
-    fun make(frame: IntArray, fw: Int, fh: Int, sw: Float, sh: Float, l: Float, t: Float, r: Float, b: Float): Glow {
+    fun make(frame: IntArray, fw: Int, fh: Int, sw: Float, sh: Float, l: Float, t: Float, r: Float, b: Float, strength: Float = 1f): Glow {
         val (gw, gh) = grid(sw, sh)
         val cx = sw / gw; val cy = sh / gh
         val px = IntArray(gw * gh)
@@ -66,7 +73,7 @@ object Ambient {
             val mx = (x + 0.5f) * cx; val my = (y + 0.5f) * cy
             val dx = max(0f, max(l - mx, mx - r)); val dy = max(0f, max(t - my, my - b))
             val i = y * gw + x
-            px[i] = Pixels.scale(px[i], light(sqrt(dx * dx + dy * dy), long))
+            px[i] = Pixels.scale(px[i], light(sqrt(dx * dx + dy * dy), long, strength))
         }
         return Glow(px, gw, gh)
     }
