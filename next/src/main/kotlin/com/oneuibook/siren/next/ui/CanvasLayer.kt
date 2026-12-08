@@ -70,6 +70,44 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         private set
 
     /**
+     * 2.5.0 S4: the glow the two-column seam band shows ([CanvasSeam]), following [glow] slowly (over [SEAM_FADE_MS]) so the
+     * band by the lyrics never flickers with the clip (2.0.1 "정신 없음"); [seamWas] fades into it by [seamIn].
+     */
+    var seamGlow by mutableStateOf<Ambient.Glow?>(null)
+        private set
+    var seamWas by mutableStateOf<Ambient.Glow?>(null)
+        private set
+    var seamIn by mutableFloatStateOf(1f)
+        private set
+    private var seamJob: Job? = null
+    private var seamNext: Ambient.Glow? = null
+
+    /** 2.5.0 S4: the seam's glow moves on to [g]: at once when [now] (the clip's place moved) or none is there, else slowly. */
+    private fun follow(g: Ambient.Glow, now: Boolean = false) {
+        if (now || seamGlow == null) {
+            seamJob?.cancel(); seamJob = null; seamNext = null
+            seamWas = g; seamGlow = g; seamIn = 1f
+            return
+        }
+        if (seamJob?.isActive == true) { seamNext = g; return }
+        seamWas = seamGlow; seamGlow = g; seamIn = 0f
+        seamJob = scope.launch {
+            val t0 = android.os.SystemClock.uptimeMillis()
+            while (seamIn < 1f) {
+                delay(GLOW_STEP_MS)
+                seamIn = ((android.os.SystemClock.uptimeMillis() - t0) / SEAM_FADE_MS.toFloat()).coerceIn(0f, 1f)
+            }
+            seamJob = null
+            seamNext?.let { n -> seamNext = null; follow(n) }
+        }
+    }
+
+    private fun dropSeam() {
+        seamJob?.cancel(); seamJob = null; seamNext = null
+        seamGlow = null; seamWas = null; seamIn = 1f
+    }
+
+    /**
      * b67 N1 (user "넘길때 이건 어케 못하나벼": old clip → cover → new clip at every skip): the last picture of the clip
      * that was showing, held where it was while the next song's clip opens; [fresh] brings the new clip in over it once
      * its first picture is there. With no first picture in [HOLD_MS], or no clip for the new song, the held picture
@@ -216,6 +254,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         if (keepLook) return
         letGoHeld()
         glow = null; glowWas = null; glowIn = 1f
+        dropSeam()
         snapNow(shown, 0f)
     }
 
@@ -238,7 +277,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     private fun letGoHeld() {
         held = null; heldClip = null
         snapNow(fresh, 1f)
-        if (clip == null) { glow = null; glowWas = null; glowIn = 1f }
+        if (clip == null) { glow = null; glowWas = null; glowIn = 1f; dropSeam() }
     }
 
     /** Reads the clip's tiny frames once, off the main thread. */
@@ -287,9 +326,10 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         val (px, fh) = picRows(fs[at], frameH, cutT, cutB)
         val g = withContext(Dispatchers.Default) { Ambient.make(px, FRAME_W, fh, sw, sh, l, t, r, b) }
         // (moved only: the same frame where the clip is now, at once, no fade)
-        if (!newFrame) { if (glowIn >= 1f) { glowWas = g; glow = g }; return }
+        if (!newFrame) { if (glowIn >= 1f) { glowWas = g; glow = g }; follow(g, now = true); return }
         glowWas = glow ?: g
         glow = g
+        follow(g)
         // (about 30 frames a second: the glow's fade asks for no more of the screen than that)
         val t0 = android.os.SystemClock.uptimeMillis()
         glowIn = 0f
@@ -363,6 +403,8 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         /** b67 N4: one glow into the next over the one switch time (the lyrics pane beside the stage takes it too). */
         const val GLOW_FADE_MS = SWITCH_MS.toLong()
         const val GLOW_STEP_MS = 33L
+        /** 2.5.0 S4: the two-column seam band's glow follows the clip's over this long. */
+        const val SEAM_FADE_MS = 2000L
         /** How long the last clip's picture waits for the next one's first (b67 N1). */
         const val HOLD_MS = 600L
         /** How long the clip waits, paused, while the app is behind another one (b65 G4). */
@@ -616,4 +658,43 @@ object CanvasSeam {
 
     /** The box the clip's soft glow bands are judged in: the stage, its right edge the clip column's (no band there). */
     fun bandStage(stage: LBox, column: LBox): LBox = LBox(stage.l, stage.t, minOf(stage.r, column.r), stage.b)
+
+    /**
+     * 2.5.0 S1–S3 (user "분할 블러 가사만인것도 이상하네. 반반"): the seam band, [melt] each side of the clip [column]'s
+     * edge C. The clip itself still ends at C (2.0.1 W1); the clip's glow runs on over it, whole at C − [melt], half at C
+     * and gone at C + [melt] ([glowAt]), over the lyrics pane's colours: at C half the clip's colours, half the lyrics'.
+     */
+    fun band(column: LBox, melt: Float): LBox = LBox(column.r - melt, column.t, column.r + melt, column.b)
+
+    /** The seam glow's strength at [x] across a band from [l] to [r]: 1 at [l], 0.5 in its middle, 0 at [r] (smoothstep). */
+    fun glowAt(x: Float, l: Float, r: Float): Float {
+        if (r <= l) return 0f
+        val t = ((x - l) / (r - l)).coerceIn(0f, 1f)
+        return 1f - t * t * (3f - 2f * t)
+    }
+}
+
+/**
+ * 2.5.0 S3: the two-column seam band ([CanvasSeam.band]) at [band], under the stage's own layer: the clip's slow glow
+ * ([ClipShow.seamGlow]) laid out over [pane] as the stage's, faded from whole at its left to nothing at its right.
+ */
+@Composable
+fun CanvasSeamBand(show: ClipShow, band: LBox, pane: LBox, k: () -> Float) {
+    if (show.face == null || band.w <= 0.5f) return
+    val paneR = remember { android.graphics.RectF() }
+    Canvas(Modifier.placeTop(band).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
+        val a = k()
+        if (a <= 0.004f) return@Canvas
+        val g = show.seamGlow ?: return@Canvas
+        paneR.set((pane.l - band.l) * density, (pane.t - band.t) * density, (pane.r - band.l) * density, (pane.b - band.t) * density)
+        val was = show.seamWas
+        val t = show.seamIn
+        drawIntoCanvas { cv ->
+            val c = cv.nativeCanvas
+            if (was != null && was !== g && t < 1f) paintGlow(c, was, paneR, a)
+            paintGlow(c, g, paneR, a * (if (was != null && was !== g) t else 1f))
+        }
+        val stops = SOFT_STOPS.map { (x, s) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = 1f - s) }.toTypedArray()
+        drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*stops), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    }
 }

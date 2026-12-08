@@ -647,6 +647,10 @@ fun PlayerScreen(
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
             Box(Modifier.fillMaxSize().hazeSource(stageBackdrop)) {
                 StageBack(shown.art, dark = themeDark)
+                // (2.5.0 S1–S4, user "분할 블러 가사만인것도 이상하네. 반반": on two columns the clip's slow glow runs over its
+                // column's edge under the stage, half the clip's colours and half the lyrics' on the line, CanvasSeam.band)
+                if (twoColClip && clipShow.face != null)
+                    CanvasSeamBand(clipShow, CanvasSeam.band(clipBox, lay.stageMelt), paneBox, { clipK * lay.coverAlpha })
                 // (b68 N1, user "ㅇㅇ" to the lyrics pane on the cover's colours: the clip's glow stays in its own column, the
                 // stage below; the other column keeps the cover's background, whatever the clip shows. b65 G7's glow over the
                 // whole pane is gone)
