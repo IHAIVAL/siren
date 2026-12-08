@@ -749,8 +749,9 @@ fun PlayerScreen(
                             CanvasAmbient(clipShow, paneBox, pc.pic, { 1f }, owns = false)
                             Box(Modifier.placeTop(pc.pic).clipToBounds()) {
                                 androidx.compose.foundation.Canvas(Modifier.placeTop(pc.file.offset(-pc.pic.l, -pc.pic.t))) {
+                                    // (2.0.1 R4: read at the file's size, drawn with the medium filter)
                                     drawImage(face, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
-                                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+                                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
                                 }
                             }
                             // (2.0.1 R3: the picture's soft edges turn with it, as the clip has them standing)

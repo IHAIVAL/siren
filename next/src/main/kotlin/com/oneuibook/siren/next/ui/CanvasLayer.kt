@@ -220,8 +220,15 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     }
 
     /** The clip's picture now (b68 X1: the face the long press turns over), or null. */
-    fun snapshot(): androidx.compose.ui.graphics.ImageBitmap? = runCatching { grab() }.getOrNull()?.asImageBitmap()
+    fun snapshot(): androidx.compose.ui.graphics.ImageBitmap? = runCatching { sharp() ?: grab() }.getOrNull()?.asImageBitmap()
 
+    /** 2.0.1 R4: the view's picture read at the clip file's own size (it was read at the view's and drawn back soft). */
+    private fun sharp(): Bitmap? {
+        val v = view?.takeIf { it.isAvailable } ?: return null
+        val c = clip ?: return null
+        if (c.w <= 0 || c.h <= 0) return null
+        return v.getBitmap(c.w, c.h)
+    }
 
     /** Snaps [a] to [v] now, in this call (the snap does not wait when nothing else is moving it). */
     private fun snapNow(a: Animatable<Float, *>, v: Float) {
