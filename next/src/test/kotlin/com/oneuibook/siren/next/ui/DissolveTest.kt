@@ -83,4 +83,14 @@ class DissolveTest {
         var last = -1f
         for (i in 0..100) { val v = Dissolve.threshold(i / 100f); assertTrue(v >= last); last = v }
     }
+
+    /** D11: the self test's line: the leaving stage whole on the first frame, the wiped shares as the progress. */
+    @Test fun selfTestLine() {
+        val dv = Dissolve(null, null, null, 13f, true)
+        dv.knots(3.6f, 4.2f)
+        dv.firstK = 0f
+        val line = dv.line()
+        assertTrue(line, line.startsWith("dissolve: first frame covered 100 %"))
+        for (t in floatArrayOf(0.25f, 0.5f, 0.75f)) assertEquals(t, 1f - dv.leftAt(t), 0.08f)
+    }
 }

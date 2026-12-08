@@ -423,7 +423,13 @@ object ClipTrace {
 
     fun flip(face: String) { lastFlip = face }
 
-    @Synchronized fun clear() { changes.clear(); paths.clear(); drewEarly = null; lastFlip = null }
+    /** 2.0.1 D11: the last dissolve: how much the leaving stage covered on its first frame, the share wiped at 25 / 50 / 75 %. */
+    @Volatile var lastDissolve: String? = null
+        private set
+
+    fun dissolved(line: String) { lastDissolve = line }
+
+    @Synchronized fun clear() { changes.clear(); paths.clear(); drewEarly = null; lastFlip = null; lastDissolve = null }
 }
 
 @Composable
