@@ -607,8 +607,10 @@ fun PlayerScreen(
             // (b68 item 1 B2': on the main screens a clip with baked black bands shows its picture alone, fitted as its
             // picture; the cover screen and phones keep the whole file)
             val cropBands = com.oneuibook.siren.next.layout.CanvasFit.cropsBands(kind)
+            // (2.0.1 b69 item 5 F1, user "영상 조금 더 넓혀": a clip standing in a wide stage is at least the plateau's width)
+            val clipFloor = com.oneuibook.siren.next.layout.CanvasFit.plateauFloor(clipBox, lay.plateau.offset(-o.l, -o.t))
             fun placeClip(c: com.oneuibook.siren.next.art.Clip) =
-                com.oneuibook.siren.next.layout.CanvasFit.placed(clipBox, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands)
+                com.oneuibook.siren.next.layout.CanvasFit.placed(clipBox, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands, clipFloor)
             // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
             // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
             val clipFit = clipShow.face?.let { placeClip(it) }
