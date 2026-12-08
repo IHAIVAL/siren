@@ -660,9 +660,15 @@ fun PlayerScreen(
                             drawContent()
                             val sh = dissolveShader
                             if (dv.masked && sh != null && android.os.Build.VERSION.SDK_INT >= 33) {
-                                sh.setFloatUniform("size", coverPx.dp.toPx().coerceAtLeast(1f), size.height)
-                                sh.setFloatUniform("t", Dissolve.curve(dv.k.value))
+                                val cw = coverPx.dp.toPx().coerceAtLeast(1f)
+                                sh.setFloatUniform("size", cw, size.height)
+                                sh.setFloatUniform("th", Dissolve.threshold(Dissolve.curve(dv.k.value)))
                                 sh.setFloatUniform("seed", dv.seed)
+                                // (2.0.1 D9: this picture's own noise quantiles, so the wiped share follows the progress)
+                                val q = dv.knots(size.width / cw * Dissolve.CELLS, size.height / cw * Dissolve.CELLS)
+                                sh.setFloatUniform("qa", q[0], q[1], q[2], q[3])
+                                sh.setFloatUniform("qb", q[4], q[5], q[6], q[7])
+                                sh.setFloatUniform("q8", q[8])
                                 sh.setFloatUniform("cells", Dissolve.CELLS)
                                 sh.setFloatUniform("soft", Dissolve.SOFT)
                                 drawRect(androidx.compose.ui.graphics.ShaderBrush(sh), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)

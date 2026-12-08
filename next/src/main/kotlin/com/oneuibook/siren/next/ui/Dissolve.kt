@@ -22,6 +22,16 @@ class Dissolve(
     /** 2.0.1 D8: this dissolve's own progress (0..1 straight, on the frame clock), 0 on the frame the song changes. */
     val k = androidx.compose.animation.core.Animatable(0f)
 
+    private var knotsFor: Pair<Float, Float>? = null
+    private var knotsNow = FloatArray(0)
+
+    /** 2.0.1 D9: this picture's nine noise quantiles for a mask [wCells] by [hCells] cells, made once per size. */
+    fun knots(wCells: Float, hCells: Float): FloatArray {
+        val key = wCells to hCells
+        if (knotsFor != key) { knotsNow = knots(wCells, hCells, seed); knotsFor = key }
+        return knotsNow
+    }
+
     companion object {
         const val MS = 1400
         const val FADE_MS = 400
@@ -41,13 +51,16 @@ class Dissolve(
         fun wanted(slid: Boolean, hadSong: Boolean, leavingArt: Boolean, incomingArt: Boolean, open: Boolean, animations: Boolean): Boolean =
             !slid && hadSong && leavingArt && incomingArt && open && animations
 
-        /** The mask's shader (AGSL): alpha 1 where the leaving stage still shows at [t]. */
+        /** The mask's shader (AGSL): alpha 1 where the leaving stage still shows at threshold [th] (see [threshold]). */
         const val AGSL = """
             uniform float2 size;
-            uniform float t;
+            uniform float th;
             uniform float seed;
             uniform float cells;
             uniform float soft;
+            uniform float4 qa;
+            uniform float4 qb;
+            uniform float q8;
             float hash(float2 p) {
                 p = fract(p * float2(123.34, 456.21) + seed);
                 p += dot(p, p + 45.32);
@@ -63,21 +76,108 @@ class Dissolve(
                 float2 u = f * f * (3.0 - 2.0 * f);
                 return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
             }
+            float seg(float n, float lo, float hi, float base) {
+                return base + 0.125 * clamp((n - lo) / max(hi - lo, 1e-5), 0.0, 1.0);
+            }
+            float even(float n) {
+                if (n < qa.y) return seg(n, qa.x, qa.y, 0.0);
+                if (n < qa.z) return seg(n, qa.y, qa.z, 0.125);
+                if (n < qa.w) return seg(n, qa.z, qa.w, 0.25);
+                if (n < qb.x) return seg(n, qa.w, qb.x, 0.375);
+                if (n < qb.y) return seg(n, qb.x, qb.y, 0.5);
+                if (n < qb.z) return seg(n, qb.y, qb.z, 0.625);
+                if (n < qb.w) return seg(n, qb.z, qb.w, 0.75);
+                return seg(n, qb.w, q8, 0.875);
+            }
             half4 main(float2 xy) {
                 float2 p = xy / size.x * cells;
                 float n = (0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03 + 7.1) + 0.125 * vnoise(p * 4.01 + 3.3)) / 0.875;
-                float th = mix(-soft, 1.0 + soft, t);
-                float a = smoothstep(th - soft, th + soft, n);
+                float a = smoothstep(th - soft, th + soft, even(n));
                 return half4(0.0, 0.0, 0.0, a);
             }
         """
 
-        /** The mask's alpha at a noise value [n] and progress [t] (the shader's own sum, for the tests). */
-        fun alpha(n: Float, t: Float): Float {
-            val th = -SOFT + (1f + 2f * SOFT) * t
+        /** The mask's alpha at an evened noise value [u] (0..1, see [even]) and progress [t] (the shader's own sum, for the tests). */
+        fun alpha(u: Float, t: Float): Float {
+            val th = threshold(t)
             val lo = th - SOFT; val hi = th + SOFT
-            val x = ((n - lo) / (hi - lo)).coerceIn(0f, 1f)
+            val x = ((u - lo) / (hi - lo)).coerceIn(0f, 1f)
             return x * x * (3f - 2f * x)
+        }
+
+        // ---- 2.0.1 D9 (b69 item 7, "자동전환 1초 튐"): the blotches spread evenly in time. The three octaves' sum sits
+        // round 0.5 (nine tenths of it in 0.26..0.74), and with few cells across one picture's own spread differs again, so
+        // a straight threshold found almost nothing to wipe for the first and last 0.55 s and wiped it all in 0.2 s. Now
+        // the noise is first evened by this picture's own nine quantiles (made on the CPU from the same sums at the
+        // change), and the threshold is the one that wipes the share [t] of an even spread, soft edge and all. ----
+
+        /** The noise's octave sum at cell coordinates ([x], [y]) for [seed], in floats as the shader sums it. */
+        fun noise(x: Float, y: Float, seed: Float): Float =
+            (0.5f * vnoise(x, y, seed) + 0.25f * vnoise(x * 2.03f + 7.1f, y * 2.03f + 7.1f, seed) +
+                0.125f * vnoise(x * 4.01f + 3.3f, y * 4.01f + 3.3f, seed)) / 0.875f
+
+        private fun fract(v: Float) = v - kotlin.math.floor(v)
+        private fun hash(ix: Float, iy: Float, seed: Float): Float {
+            var px = fract(ix * 123.34f + seed); var py = fract(iy * 456.21f + seed)
+            val d = px * (px + 45.32f) + py * (py + 45.32f)
+            px += d; py += d
+            return fract(px * py)
+        }
+        private fun vnoise(x: Float, y: Float, seed: Float): Float {
+            val ix = kotlin.math.floor(x); val iy = kotlin.math.floor(y)
+            val fx = x - ix; val fy = y - iy
+            val a = hash(ix, iy, seed); val b = hash(ix + 1f, iy, seed)
+            val c = hash(ix, iy + 1f, seed); val d = hash(ix + 1f, iy + 1f, seed)
+            val ux = fx * fx * (3f - 2f * fx); val uy = fy * fy * (3f - 2f * fy)
+            val top = a + (b - a) * ux; val bot = c + (d - c) * ux
+            return top + (bot - top) * uy
+        }
+
+        /** The nine quantiles (0, 1/8 .. 1) of the noise over a picture [wCells] by [hCells] cells for [seed]. */
+        fun knots(wCells: Float, hCells: Float, seed: Float): FloatArray {
+            val nx = 64
+            val ny = (64f * hCells / wCells.coerceAtLeast(0.01f)).toInt().coerceIn(16, 160)
+            val v = FloatArray(nx * ny)
+            for (j in 0 until ny) for (i in 0 until nx)
+                v[j * nx + i] = noise((i + 0.5f) / nx * wCells, (j + 0.5f) / ny * hCells, seed)
+            v.sort()
+            return FloatArray(9) { q -> if (q == 0) 0f else if (q == 8) 1f else v[(q * v.size / 8).coerceAtMost(v.size - 1)] }
+        }
+
+        /** [n] evened by the picture's [k]nots: the share of the picture whose noise is below [n]. */
+        fun even(n: Float, k: FloatArray): Float {
+            for (q in 1..8) if (n < k[q] || q == 8) {
+                val lo = k[q - 1]; val hi = k[q]
+                return (q - 1) * 0.125f + 0.125f * ((n - lo) / (hi - lo).coerceAtLeast(1e-5f)).coerceIn(0f, 1f)
+            }
+            return 1f
+        }
+
+        private const val STEPS = 512
+        /** The share of an even spread wiped at threshold th, for th from -SOFT to 1 + SOFT. */
+        private val wiped: FloatArray by lazy {
+            FloatArray(STEPS + 1) { i ->
+                val th = -SOFT + (1f + 2f * SOFT) * i / STEPS
+                var sum = 0f
+                val m = 400
+                for (j in 0 until m) {
+                    val u = (j + 0.5f) / m
+                    val x = ((u - th + SOFT) / (2f * SOFT)).coerceIn(0f, 1f)
+                    sum += 1f - x * x * (3f - 2f * x)
+                }
+                sum / m
+            }
+        }
+
+        /** The threshold that wipes the share [t] of an even spread: -SOFT (nothing) at 0, 1 + SOFT (all) at 1. */
+        fun threshold(t: Float): Float {
+            if (t <= 0f) return -SOFT
+            if (t >= 1f) return 1f + SOFT
+            val w = wiped
+            var lo = 0; var hi = STEPS
+            while (hi - lo > 1) { val mid = (lo + hi) / 2; if (w[mid] < t) lo = mid else hi = mid }
+            val f = ((t - w[lo]) / (w[hi] - w[lo]).coerceAtLeast(1e-6f)).coerceIn(0f, 1f)
+            return -SOFT + (1f + 2f * SOFT) * (lo + f) / STEPS
         }
     }
 }
