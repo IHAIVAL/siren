@@ -736,6 +736,14 @@ object SelfTest {
         for ((k, v) in judged.entries.sortedByDescending { it.value.first }.take(BAND_LINES)) {
             sb.append("  ").append(names[k] ?: k).append(": ").append(v.second).append('\n')
         }
+        // (2.5.0 D3: clips whose frames could not be read are no verdict; listed with how they were read)
+        val unread = store.unread()
+        if (unread.isNotEmpty()) {
+            sb.append("canvas bands UNREAD: ").append(unread.size).append(" clips (judged again next run)\n")
+            for ((k, v) in unread.entries.take(BAND_LINES)) sb.append("  ").append(names[k] ?: k).append(": try ").append(v.first).append(", ").append(v.second).append('\n')
+        }
+        val L = com.oneuibook.siren.next.settings.Looks
+        sb.append("canvas place: cover ").append(L.canvasPosCover).append(" %, main ").append(L.canvasPosMain).append(" %\n")
     }
 
     /** The judged clips listed in the self test's `canvas:` line (banded ones first). */

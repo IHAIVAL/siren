@@ -624,8 +624,10 @@ fun PlayerScreen(
                 Layout.compute(win, q, share, spot = Dock.spot(win, barFolded()), paneTwo = paneTwo) }
             // (2.0.1 b69 item 5 F1 / 2.0.3 G1, C3: the plateau in the clip's column sets its least width and a banded
             // picture's foot, CanvasFit.placed)
+            // (2.5.0 V1/V2: the picture's place above the plateau, the user's setting for this kind of window)
+            val clipPos = (if (cropBands) com.oneuibook.siren.next.settings.Looks.canvasPosMain else com.oneuibook.siren.next.settings.Looks.canvasPosCover) / 100f
             fun placeClip(c: com.oneuibook.siren.next.art.Clip) =
-                com.oneuibook.siren.next.layout.ClipPlace.place(clipRests, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands)
+                com.oneuibook.siren.next.layout.ClipPlace.place(clipRests, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands, clipPos)
             // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
             // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
             val clipFit = clipShow.face?.let { placeClip(it) }

@@ -11,4 +11,8 @@
     <string name="canvas_show_clip">Show video</string>
     <string name="canvas_liked_clear">Clear liked songs\' Canvas videos</string>
     <string name="canvas_liked_note">Liked songs\' Canvas videos are also downloaded by this run on Wi-Fi, up to 1 GB.</string>
+    <string name="canvas_pos">Video position</string>
+    <string name="canvas_pos_cover">Cover screen and phone</string>
+    <string name="canvas_pos_main">Main screen</string>
+    <string name="canvas_pos_note">Where the video stands in the space above the player controls: 0 % at the top, 100 % right on the controls. Only a video shorter than that space moves.</string>
 </resources>

@@ -92,20 +92,31 @@ object CanvasFit {
      *    behind it); C5 never wider than the stage (a wide one fills the width, above the plateau). Its side soft bands
      *    narrow (to [MIN_SOFT] at least) so the sharp part keeps the plateau's width where it can.
      */
-    fun placed(stage: Box, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean, plateau: Box? = null): Placed {
+    fun placed(stage: Box, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean, plateau: Box? = null,
+               /** 2.5.0 V1: where the picture stands in the open space above the plateau, 0 = top … 1 = on the plateau ([shift]). */
+               pos: Float = 0f): Placed {
         val plate = plateauIn(stage, plateau)
         val ph = h - cutTop - cutBottom
-        if (!crops || cutTop <= 0 || cutBottom <= 0 || ph <= 0 || w <= 0 || h <= 0) {
+        val cut = cutTop > 0 && cutBottom > 0 && ph > 0 && w > 0 && h > 0
+        if (!crops || !cut) {
             val floor = if (plate != null && w > 0 && h > 0) sharpFloor(plate.w, w.toFloat() / h) else 0f
             val b = box(stage, w, h, minW = floor)
-            return Placed(b, b)
+            // (2.0.0: these windows show the whole file, bands and all; the picture inside it is what is placed)
+            val s = if (w > 0) b.w / w else 0f
+            val top = if (cut) cutTop * s else 0f
+            val bottom = if (cut) cutBottom * s else 0f
+            val dy = shift(stage, plate, b.t + top, b.h - top - bottom, pos)
+            if (kotlin.math.abs(dy) < 0.01f) return Placed(b, b)
+            val f = b.offset(0f, dy)
+            return Placed(f, f)
         }
         val ar = w.toFloat() / ph
-        val pic = if (plate == null) box(stage, w, ph, banded = true) else {
+        val pic0 = if (plate == null) box(stage, w, ph, banded = true) else {
             val above = (plate.t - stage.t) * ar
             val pw = minOf(stage.w, maxOf(above, plate.w))
             Box.ltwh(stage.l + (stage.w - pw) / 2f, stage.t, pw, pw / ar)
         }
+        val pic = pic0.offset(0f, shift(stage, plate, pic0.t, pic0.h, pos))
         val s = pic.w / w
         val file = Box(pic.l, pic.t - cutTop * s, pic.r, pic.b + cutBottom * s)
         val short = minOf(pic.w, pic.h)
@@ -113,6 +124,23 @@ object CanvasFit {
         // (b68 B3: a picture's foot in the open, above the plateau or short of the stage's foot, gets the wider soft band)
         val open = if (plate != null) pic.b <= plate.t + 1f else pic.b < stage.b - 1f
         return Placed(pic, file, soft, (if (open) OPEN_SOFT else SOFT) * short)
+    }
+
+    /** 2.5.0 V2: the setting's defaults, the cover screen and phones (whole file) and the main screens (picture alone). */
+    const val POS_COVER = 0.5f
+    const val POS_MAIN = 0f
+
+    /**
+     * 2.5.0 V1 (user "커버에서도 조금은 위로 올려야겠다. 위치 배분이 이상해" / "이 위치배분 문제를 앱내 설정값으로"): how far
+     * (dp, + down) a picture now at [picT], [picH] high moves so it stands at [pos] of the open space between the stage's
+     * top and the plateau's top (the stage's foot without one): 0 at the top, 1 on the plateau. A picture taller than that
+     * space stands at its top (a banded one's top band goes above the stage; an ordinary clip filling it is not moved).
+     * Vaundy HERO on the 폴드 울트라 cover screen: its picture 186 → 104dp at 50 %, as much dark above it as below.
+     */
+    fun shift(stage: Box, plate: Box?, picT: Float, picH: Float, pos: Float): Float {
+        val openB = plate?.t ?: stage.b
+        val free = openB - stage.t - picH
+        return stage.t + pos.coerceIn(0f, 1f) * maxOf(0f, free) - picT
     }
 
     /** 2.0.3 K1: [a] and [b] mixed straight by [k], every edge and band alike. */
@@ -164,8 +192,8 @@ object ClipPlace {
     }
 
     /** A clip [w] × [h] (its band rows cut where the window [crops] them) placed at each rest and mixed. */
-    fun place(rests: List<Rest>, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean): CanvasFit.Placed =
-        mix(rests.map { r -> CanvasFit.placed(r.col, w, h, cutTop, cutBottom, crops, r.plateau) to r.weight })
+    fun place(rests: List<Rest>, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean, pos: Float = 0f): CanvasFit.Placed =
+        mix(rests.map { r -> CanvasFit.placed(r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos) to r.weight })
 
     /** [parts] mixed by their weights. */
     fun mix(parts: List<Pair<CanvasFit.Placed, Float>>): CanvasFit.Placed {

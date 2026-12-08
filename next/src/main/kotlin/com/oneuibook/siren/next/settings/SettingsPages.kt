@@ -652,6 +652,19 @@ private fun CanvasGroup(m: BrowseModel) {
         })
     }
     Caption(stringResource(R.string.canvas_note))
+    // (2.5.0 V1/V2: where the clip's picture stands above the plateau, the cover screen / phone and the main screen apart)
+    Group(stringResource(R.string.canvas_pos)) {
+        for (main in listOf(false, true)) {
+            if (main) GroupSeparator()
+            var pc by remember { mutableIntStateOf(if (main) Looks.canvasPosMain else Looks.canvasPosCover) }
+            GroupRow(stringResource(if (main) R.string.canvas_pos_main else R.string.canvas_pos_cover), BIcon.VIDEO, "$pc %")
+            OneUiSlider(pc / 100f, 20, Modifier.padding(horizontal = 4.dp)) { t ->
+                pc = Math.round(t * 20) * 5
+                Looks.setCanvasPos(m.prefs, main, pc)
+            }
+        }
+    }
+    Caption(stringResource(R.string.canvas_pos_note))
 }
 
 private fun sizeText(b: Long) = if (b < 1024 * 1024) "%d KB".format(b / 1024) else "%.1f MB".format(b / (1024.0 * 1024.0))

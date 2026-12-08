@@ -150,9 +150,12 @@ class CanvasFitTest {
         assertEquals(-511f * s, p.file.t, 0.01f)
         assertEquals(p.pic.b + 512f * s, p.file.b, 0.01f)
         assertEquals(p.pic.w, p.file.w, 0.01f)
-        // (the cover screen: the whole file as before)
+        // (the cover screen: the whole file, bands and all; 2.5.0 V1: its picture at the top of the open space at 0 %,
+        // the top band above the screen, CanvasFit.shift)
         val cover = Box(0f, 0f, 391f, 960f)
-        assertEquals(CanvasFit.Placed(CanvasFit.box(cover, 1080, 2340), CanvasFit.box(cover, 1080, 2340)),
+        val whole = CanvasFit.box(cover, 1080, 2340)
+        val cs = whole.w / 1080f
+        assertEquals(CanvasFit.Placed(whole.offset(0f, -511f * cs), whole.offset(0f, -511f * cs)),
             CanvasFit.placed(cover, 1080, 2340, 511, 512, crops = false))
         // (no bands: the same box whatever the window)
         assertEquals(CanvasFit.box(main, 720, 1280), CanvasFit.placed(main, 720, 1280, 0, 0, crops = true).pic)

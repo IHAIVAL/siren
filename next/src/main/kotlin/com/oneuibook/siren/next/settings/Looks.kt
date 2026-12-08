@@ -42,7 +42,26 @@ object Looks {
         canvas = m
     }
 
+    /**
+     * 2.5.0 V1/V2 (user "이 위치배분 문제를 앱내 설정값으로"): where a Canvas clip's picture stands in the open space above
+     * the plateau, % from the top: the cover screen and phones, and the main screens (CanvasFit.shift).
+     */
+    const val CANVAS_POS_COVER = "canvas_pos_cover"
+    const val CANVAS_POS_MAIN = "canvas_pos_main"
+    var canvasPosCover by mutableStateOf(Math.round(com.oneuibook.siren.next.layout.CanvasFit.POS_COVER * 100))
+        private set
+    var canvasPosMain by mutableStateOf(Math.round(com.oneuibook.siren.next.layout.CanvasFit.POS_MAIN * 100))
+        private set
+
+    fun setCanvasPos(p: SharedPreferences, main: Boolean, percent: Int) {
+        val v = percent.coerceIn(0, 100)
+        p.edit().putInt(if (main) CANVAS_POS_MAIN else CANVAS_POS_COVER, v).apply()
+        if (main) canvasPosMain = v else canvasPosCover = v
+    }
+
     fun load(p: SharedPreferences) {
+        canvasPosCover = p.getInt(CANVAS_POS_COVER, Math.round(com.oneuibook.siren.next.layout.CanvasFit.POS_COVER * 100)).coerceIn(0, 100)
+        canvasPosMain = p.getInt(CANVAS_POS_MAIN, Math.round(com.oneuibook.siren.next.layout.CanvasFit.POS_MAIN * 100)).coerceIn(0, 100)
         canvas = com.oneuibook.siren.next.art.CanvasStore.Mode.of(p.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null))
         showTotal = p.getBoolean(SHOW_TOTAL, false)
         rainbow = p.getBoolean(RAINBOW, false)
