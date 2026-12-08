@@ -4737,3 +4737,21 @@ Apple Music 홈을 Spotify 홈의 구역 배치로(H0–H4, 자세한 페이지 
 - 충돌: `docs/PROGRESS.md`(각 묶음 절 모두 둠), `ci/FrameStats.kt`(다+라의 `pregenNow`/`jankyWhilePregen`와 가의 `pageLines()` 둘 다). `SirenApp.kt`, `selftest/SelfTest.kt`는 자동으로 합쳐짐(가의 "apple motion" 줄, 사의 커넥트·미디어 키 줄, 바의 자동 순회 모두 있음).
 - `next/VERSION` 2.0.0 → 2.0.1. 30번(다른 앱 뒤에 있는 Siren으로 커넥트 받기)은 사용자 답을 기다리는 중이라 들어가지 않음.
 - 가 묶음의 실기기 확인(가 스레드 메모): 가사창 조작부 3초 뒤 숨김, 가사 화면 띠 20dp만 남김, 클립 넘김 뒤 예전 클립이 안 돌아오는지, 꾹 눌러 뒤집을 때 미러가 안 끼는지, 저절로 넘어갈 때 번지며 바뀜, 태블릿 핸들 1/3·2/3, 가사창 프레임(자가 진단 "lyrics page" 줄), 자가 진단 "apple motion:" 줄.
+
+### 2.0.1 b69 라운드 묶음 가: 가사 화면 속도, 앱 안 플레이어 (2, 3, 8번) (12-08, Opus 스레드 "Fix lyrics page jank and playback loop", 브랜치 `claude/project-thread-srowps`, 7higg8 @ fb2b4bef 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.1-fix-list.md`(묶음 가), `2.0.1-items-2-3.md`, `2.0.1-items-4-8.md`(8번). `PlayerScreen.kt`는 건드리지 않음(묶음 나).
+- L1 (2번): 번역 줄은 자기 줄이 노래되는 동안만 시계를 읽음. 타임라인이 줄의 첫 음절 시작~끝 음절 끝에 `LinePlaybackState.captionSung`을 켜고 끔(`captionWindows`), `captionK`가 그때만 시계를 읽음. 검사 `CaptionClockTest`: 번역 달린 줄 6개가 보일 때 프레임당 시계를 읽는 자막 수, 고치기 전 7.0 → 고친 뒤 2 이하(노래되는 줄의 번역 줄 + 발음 줄). 그림 테스트처럼 따로 JVM에서 돎(`behaviourDebugUnitTest`).
+- L2 (2번, 8번 T2): 켜진 부분을 레이어 없이. 글줄마다 그 줄만 잘라 켜진 색 → 흐린 색 가로 그라데이션으로 한 번 그림(14dp 경계 그대로). 흐린 글 + 레이어 + DstIn 마스크가 없어짐. 검사 `CaptionLitTest`(saveLayer 0번, 앞 글자 밝음, 뒤 글자 흐림, 측정 스위치 "번역 채움"이면 안 켜짐), `LyricsShotTest`의 번역 따라 켜지기 검사 그대로 통과.
+- T1 (8번): 측정 스위치를 `ci/LyricsProbe`가 Compose 상태로 들고, 켜져 있으면 가사 화면 오른쪽 위에 "측정 중: 번역 채움 끔"(작게), 프레임 보고를 공유하면 "없음"으로. `LyricsHooks.probe`도 Compose 상태라 화면에 있는 줄도 바로 따름.
+- L4 (2번): (a) 프레임 보고·자가 진단에 "lyrics drawing:" 줄(그린 번역 줄 수와 그중 시계 읽은 수, 지금 줄 레이어 수, 줄 래스터 수와 MB), 화면별 줄에 "late with a hidden web page", 최악 프레임에 "web: …". 숨은 웹페이지는 `ci/WebPages`(구글 검색, YouTube, open.spotify, Apple Music)가 셈. (b) 설정 > 디버그 "가사창 자동 측정": 가사 화면이 보이는 동안만 시간을 세어 없음 / 번역 고정 / 위아래 페이드 레이어 / 줄 레이어 / 글로우 / 새 웹 조회를 5초씩 두 바퀴(60초), 끝나면 "없음". 10분 지나면 끝난 것과 같이 꺼짐. 계획의 "플래토와 띠 숨김", "무대 정지"는 `PlayerScreen.kt` 일이라 넣지 않음(8개 → 6개, 90초 → 60초). (c) 자동 측정이 가사 화면에서 시작할 때 `ProfilingManager` 스택 표본 10초(API 35+, 매개변수 없이 요청하고 10초 뒤 취소). 결과는 "그리기 스레드 표본" 줄, 누르면 zip으로 공유. 시스템이 거절하면 이유 코드가 그 줄에.
+- P1-3 (3번): 플레이어 페이지에 재생/일시정지를 명시(`pause()` / `resume()`, 페이드는 원래도 명시). SDK `togglePlay()`는 이제 안 보냄(페이드 0일 때, 다른 재생 엔진에 양보할 때, 한 곡 반복 안전망에서 보내던 것). 검사 `PlayScriptTest`.
+- P1 (3번): 자가 진단 "in-app player" 줄(`spotify/InAppTrace`): 페이지 심장박동(0.25초 틱, 10초마다 가장 긴 멈춤, 1초 넘는 멈춤 수), 페이지 상태 40개, 페이지에 보낸 명령 40개와 보낸 곳(호출 스택의 첫 바깥 함수), `/me/player` 답 20개와 처리(merged / ignored 이유), 각 줄에 그때 살아 있던 숨은 웹페이지, 다른 Siren 앱 설치 여부(매니페스트 `<queries>`에 두 패키지), 같은 Spotify 계정의 다른 Siren 재생기(기기 목록에서 이름이 Siren으로 시작하는 다른 id, 종류와 id 앞 4글자만). 멈춤이 있거나 다른 Siren이 재생 중이면 WARN. 같은 폰에서 다른 앱이 "살아 있는지"는 권한 없이 알 수 없어서 기기 목록으로 대신함.
+- P2 (3번): `playback/HeavyPages`: 앱 안 플레이어에서 곡이 시작(새 곡, 또는 멈췄다 다시 재생)한 뒤 5초 동안 새 숨은 웹페이지를 미룸. 구글 검색·YouTube 읽기는 작업 스레드에서 최대 6초 기다림, open.spotify는 미리 띄우기를 남은 시간 뒤로 미루고 질문이 기다리는 시작은 같은 대기. 일반 요청은 그대로. 자가 진단 줄에 기다린 횟수.
+- 새 테스트: `CaptionClockTest`, `CaptionLitTest`, `LyricsFramesTest` 1개 추가, `WebPagesTest`, `LyricsAutoTest`, `PlayScriptTest`, `InAppTraceTest`, `HeavyPagesTest`. 기존 테스트는 바꾸지 않음.
+- [실기기] 체크리스트:
+  1. 폴드 울트라 커버·메인에서 가사 화면 1분 → 프레임 보고 공유: "lyrics page" 늦은 프레임(목표 5 % 이하, L6), "lyrics drawing" 줄.
+  2. 설정 > 디버그 > 가사창 자동 측정 누르고 가사 화면 60초 → 프레임 보고 공유(측정별 줄), "그리기 스레드 표본" 줄이 saved면 눌러 zip 공유.
+  3. 번역 있는 곡에서 가사 화면의 번역이 원문 따라 켜지는지(8번), 측정 스위치를 켜면 오른쪽 위 표시, 보고 공유 뒤 꺼지는지.
+  4. 노래가 같은 자리로 돌아가며 재생/멈춤을 반복하면 그 자리에서 자가 진단 전송("in-app player" 줄). 다른 Siren 앱을 강제 중지하면 멈추는지.
+  5. 곡을 넘긴 직후 5초 동안 끊김이 줄었는지(가사 찾기는 조금 늦게 뜰 수 있음).
