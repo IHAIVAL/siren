@@ -405,7 +405,6 @@ fun PlayerScreen(
         // (b68 D1–D7, user's card "저절로 넘어갈 때만": a change without a slide dissolves the leaving stage into the new
         // one; the pair is taken here, on the frame the song changes, and kept to the end)
         var dissolve by remember { mutableStateOf<Dissolve?>(null) }
-        val dissolveK = remember { androidx.compose.animation.core.Animatable(0f) }
         var seenShown by remember { mutableStateOf(ShownTrack.Shown(null, null)) }
         val animationsOn = remember { runCatching { android.provider.Settings.Global.getFloat(ctxP.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) > 0f }
         if (shownId != seenShown.track?.id) {
@@ -426,8 +425,9 @@ fun PlayerScreen(
         } else if (shown.art !== seenShown.art) seenShown = shown
         androidx.compose.runtime.LaunchedEffect(dissolve) {
             val dv = dissolve ?: return@LaunchedEffect
-            dissolveK.snapTo(0f)
-            dissolveK.animateTo(1f, androidx.compose.animation.core.tween(if (dv.masked) Dissolve.MS else Dissolve.FADE_MS, easing = androidx.compose.animation.core.LinearEasing))
+            // (2.0.1 D8: each dissolve has its own progress, 0 from the frame it is made; the one shared value stood at 1
+            // from the last dissolve for a frame and showed the new stage whole)
+            dv.k.animateTo(1f, androidx.compose.animation.core.tween(if (dv.masked) Dissolve.MS else Dissolve.FADE_MS, easing = androidx.compose.animation.core.LinearEasing))
             if (dissolve === dv) dissolve = null
         }
         val dissolveShader = remember { if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { android.graphics.RuntimeShader(Dissolve.AGSL) }.getOrNull() else null }
@@ -435,7 +435,7 @@ fun PlayerScreen(
             // (b65 G4: behind another app only, the clip waits paused, so it is there at once on the way back)
             // (b68 X2: paused while the album side shows, so it goes on from the picture that turned)
             // (b68 D6: under a dissolve the leaving clip is its picture in the dissolve, so nothing of it is held here)
-            clipShow.set(shownClip, clipActive, playingNow && moves.flipTo <= 0f && moves.flip.value <= 0.001f, clipCovered, away = clipOpen && !front, slid = slidIn || dissolve != null)
+            clipShow.set(shownClip, clipActive, playingNow && moves.flipTo <= 0f && !FlipFrame.turning(moves.flip.value), clipCovered, away = clipOpen && !front, slid = slidIn || dissolve != null)
         }
         // (b68 J2: the frame a slid-in song lands on, before the clip has changed (that is after the frame): what came in
         // is drawn, its clip's first picture or its cover, never the old clip for that frame)
@@ -447,13 +447,17 @@ fun PlayerScreen(
         // it away, the clip rises with the cover; X1 the clip's picture at the long press is what turns over, and X3 the
         // clip is back the moment that picture has turned back in, paused there while the album side showed; X4 with no
         // picture, the old way: to the cover and its mirror, then the turn)
+        // (2.0.1 b69 item 1 R1–R5: with the picture turning, nothing is taken away by an effect a frame late; the frame
+        // works it out from the turn itself, FlipFrame)
         val clipAwayK = remember { androidx.compose.animation.core.Animatable(0f) }
-        val clipAwayNow = if (flipFace != null) moves.flip.value > 0.001f else moves.flip.value > 0.001f || moves.flipTo > 0f
-        androidx.compose.runtime.LaunchedEffect(clipAwayNow) {
-            if (flipFace != null) clipAwayK.snapTo(if (clipAwayNow) 1f else 0f)
+        val faceTurn = flipFace != null
+        val clipAwayNow = !faceTurn && (FlipFrame.turning(moves.flip.value) || moves.flipTo > 0f)
+        androidx.compose.runtime.LaunchedEffect(clipAwayNow, faceTurn) {
+            if (faceTurn) clipAwayK.snapTo(0f)
             else clipAwayK.animateTo(if (clipAwayNow) 1f else 0f, androidx.compose.animation.core.tween(ClipShow.SWITCH_MS, easing = PlayerMotion.EASE))
-            if (!clipAwayNow && moves.flipTo <= 0f) flipFace = null
         }
+        val turnDone = !FlipFrame.turning(moves.flip.value) && moves.flipTo <= 0f
+        androidx.compose.runtime.LaunchedEffect(turnDone) { if (turnDone) flipFace = null }
         // (b67, user "빼지 뭐": a tap on the clip does nothing; the small plateau of b65 G5 is gone. The cover and the clip
         // are chosen in ⋮ only)
         val clipTap by androidx.compose.runtime.rememberUpdatedState(clipShow.clip != null && shownId != null && !clipCovered)
@@ -595,8 +599,8 @@ fun PlayerScreen(
             // song's slide; there the cover's own transition shows as it is, one implementation each, 4.1)
             // (b65 G2: a turn and a held press take the clip away over the one switch time, never at once; on a pull it
             // slides with the stage as the cover does)
-            val clipAway = clipAwayK.value
-            val clipHide = (1f - lay.pour).coerceIn(0f, 1f) * (1f - lay.wash).coerceIn(0f, 1f) * (1f - clipAway)
+            val clipAway = if (flipFace != null) 0f else clipAwayK.value
+            val clipHide = (1f - lay.pour).coerceIn(0f, 1f) * (1f - lay.wash).coerceIn(0f, 1f) * FlipFrame.clipK(fk, flipFace != null, clipAway)
             val clipK = if (clipShow.face == null || clipPending) 0f else clipShow.k * clipHide
             // (the cover gives way to the clip, or on a landing frame to the incoming still, b68 J2)
             val faceK = if (pendingStill != null) clipHide else clipK
@@ -607,8 +611,26 @@ fun PlayerScreen(
             // (b68 item 1 B2': on the main screens a clip with baked black bands shows its picture alone, fitted as its
             // picture; the cover screen and phones keep the whole file)
             val cropBands = com.oneuibook.siren.next.layout.CanvasFit.cropsBands(kind)
+            // (2.0.1 b69 item 5 F1, user "영상 조금 더 넓혀": a clip standing in a wide stage is at least the plateau's width)
+            val clipFloor = com.oneuibook.siren.next.layout.CanvasFit.plateauFloor(clipBox, lay.plateau.offset(-o.l, -o.t))
             fun placeClip(c: com.oneuibook.siren.next.art.Clip) =
-                com.oneuibook.siren.next.layout.CanvasFit.placed(clipBox, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands)
+                com.oneuibook.siren.next.layout.CanvasFit.placed(clipBox, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands, clipFloor)
+            // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
+            // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
+            val clipFit = clipShow.face?.let { placeClip(it) }
+            val clipUnderBar = clipFit != null && clipK > 0.001f && clipFit.pic.t + lay.pane.t < win.insets.top
+            val fullTop = motion.open.value >= 0.5f && lay.pane.t <= 0.5f && lay.pane.l <= 0.5f && lay.pane.r >= win.w - 0.5f
+            val moreL = lay.more.offset(-o.l, -o.t)
+            val moreOverClip = clipFit != null && clipK >= 0.5f && moreL.cx in clipBox.l..clipBox.r && moreL.cy in clipBox.t..clipBox.b
+            // (2.0.1 b69 item 6, user "캔버스일땐 가사색블러로": on two columns a shown clip melts out at its own column's edge,
+            // the band past it the lyrics pane's still colours; no clip glow past the column, no glow band at its right edge)
+            val twoColClip = st != null && lay.clipStage != null && lay.stageMelt > 0.5f
+            fun meltAt(k: Float) = CanvasSeam.meltRight(st?.r ?: o.w, lay.stageMelt, if (twoColClip) k else 0f)
+            val stageMeltR = meltAt(clipK)
+            val clipEdgeStage = if (twoColClip) CanvasSeam.bandStage(stageBox, clipBox) else stageBox
+            val playerInk = StatusInk.playerSays(fullTop, clipUnderBar && clipK >= 0.5f, lay.lyricsAlpha >= 0.5f)
+            androidx.compose.runtime.SideEffect { StatusInk.player = playerInk }
+            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusInk.player = null } }
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
             Box(Modifier.fillMaxSize().hazeSource(stageBackdrop)) {
                 StageBack(shown.art, dark = themeDark)
@@ -617,7 +639,7 @@ fun PlayerScreen(
                 // whole pane is gone)
                 // (old draw: under the region the front stays as it is; in it the front turns away over the bed for the
                 // first half of the turn, and the album side turns in for the second)
-                val turning = fk > 0.001f
+                val turning = FlipFrame.turning(fk)
                 val regB = flipBox.b - o.t
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = lay.coverAlpha
@@ -629,7 +651,7 @@ fun PlayerScreen(
                     val top = if (turning) regB.dp.toPx() else 0f
                     if (st == null) clipRect(top = top) { this@drawWithContent.drawContent() }
                     else clipRect(st.l.dp.toPx() - sw.dp.toPx(), maxOf(st.t.dp.toPx(), top), st.r.dp.toPx() - sw.dp.toPx(), st.b.dp.toPx()) {
-                        meltRight(st.r.dp.toPx() - sw.dp.toPx(), lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
+                        meltRight(stageMeltR.dp.toPx() - sw.dp.toPx(), lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
                     }
                 }) {
                     CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
@@ -648,21 +670,35 @@ fun PlayerScreen(
                     clipShow.face?.let { c -> val pc = placeClip(c); CanvasAmbient(clipShow, paneBox, pc.pic, { clipK }, crop = pc) }
                     // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band)
                     clipShow.face?.let { c -> val pc = placeClip(c)
-                        CanvasClip(clipShow, pc.pic, { clipK }, stageBox, paneBox, file = pc.file,
+                        CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file,
                             openSeam = pc.cropped && pc.pic.b < lay.plateau.t - o.t - 1f) }
+                    // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)
+                    if (clipUnderBar) {
+                        val veilB = maxOf(win.insets.top - lay.pane.t + StatusInk.VEIL_BELOW, if (moreOverClip) moreL.b else 0f)
+                        Box(Modifier.placeTop(LBox(paneBox.l, 0f, paneBox.r, veilB)).drawBehind {
+                            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = StatusInk.VEIL * clipK.coerceIn(0f, 1f)), Color.Transparent)))
+                        })
+                    }
                     // (b68 D1–D7: the leaving stage over the new one, swept away by the noise mask, or faded)
                     dissolve?.let { dv ->
                         val coverPx = cv.w
                         Box(Modifier.fillMaxSize().graphicsLayer {
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                            if (!dv.masked || dissolveShader == null) alpha = 1f - Dissolve.curve(dissolveK.value)
+                            if (!dv.masked || dissolveShader == null) alpha = 1f - Dissolve.curve(dv.k.value)
                         }.drawWithContent {
                             drawContent()
                             val sh = dissolveShader
                             if (dv.masked && sh != null && android.os.Build.VERSION.SDK_INT >= 33) {
-                                sh.setFloatUniform("size", coverPx.dp.toPx().coerceAtLeast(1f), size.height)
-                                sh.setFloatUniform("t", Dissolve.curve(dissolveK.value))
+                                val cw = coverPx.dp.toPx().coerceAtLeast(1f)
+                                sh.setFloatUniform("size", cw, size.height)
+                                sh.setFloatUniform("th", Dissolve.threshold(Dissolve.curve(dv.k.value)))
                                 sh.setFloatUniform("seed", dv.seed)
+                                // (2.0.1 D9: this picture's own noise quantiles, so the wiped share follows the progress)
+                                val q = dv.knots(size.width / cw * Dissolve.CELLS, size.height / cw * Dissolve.CELLS)
+                                sh.setFloatUniform("qa", q[0], q[1], q[2], q[3])
+                                sh.setFloatUniform("qb", q[4], q[5], q[6], q[7])
+                                sh.setFloatUniform("q8", q[8])
                                 sh.setFloatUniform("cells", Dissolve.CELLS)
                                 sh.setFloatUniform("soft", Dissolve.SOFT)
                                 drawRect(androidx.compose.ui.graphics.ShaderBrush(sh), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
@@ -688,6 +724,11 @@ fun PlayerScreen(
                 if (turning) {
                     FlipBed(shown.art, LBox(0f, 0f, o.w, regB), fk)
                     val face = flipFace
+                    // (2.0.1 R2: behind the slab the clip's glow crosses to the cover's bed with the turn, never in one frame)
+                    val bedFit = clipShow.face?.takeIf { face != null }?.let { placeClip(it) }
+                    if (bedFit != null) Box(Modifier.fillMaxSize().drawWithContent { clipRect(bottom = regB.dp.toPx()) { this@drawWithContent.drawContent() } }) {
+                        CanvasAmbient(clipShow, paneBox, bedFit.pic, { FlipFrame.bedGlow(fk, true) * clipShow.k }, owns = false)
+                    }
                     if (fk < 0.5f) Box(Modifier.fillMaxSize().graphicsLayer {
                         alpha = lay.coverAlpha
                         rotationY = fk * 180f
@@ -696,7 +737,8 @@ fun PlayerScreen(
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, (regB / 2f / o.h).coerceIn(0f, 1f))
                     }.drawWithContent {
                         clipRect(st?.l?.dp?.toPx() ?: 0f, 0f, st?.r?.dp?.toPx() ?: size.width, regB.dp.toPx()) {
-                            meltRight(st?.r?.dp?.toPx() ?: size.width, lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
+                            // (2.0.1 W2: a turning clip picture melts where the clip did)
+                            meltRight(meltAt(if (flipFace != null && clipShow.face != null) 1f else 0f).dp.toPx(), lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
                         }
                     }) {
                         val fc = clipShow.face
@@ -707,10 +749,14 @@ fun PlayerScreen(
                             CanvasAmbient(clipShow, paneBox, pc.pic, { 1f }, owns = false)
                             Box(Modifier.placeTop(pc.pic).clipToBounds()) {
                                 androidx.compose.foundation.Canvas(Modifier.placeTop(pc.file.offset(-pc.pic.l, -pc.pic.t))) {
+                                    // (2.0.1 R4: read at the file's size, drawn with the medium filter)
                                     drawImage(face, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
-                                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+                                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
                                 }
                             }
+                            // (2.0.1 R3: the picture's soft edges turn with it, as the clip has them standing)
+                            CanvasEdges(clipShow, pc.pic, { 1f }, clipEdgeStage, paneBox,
+                                openSeam = pc.cropped && pc.pic.b < lay.plateau.t - o.t - 1f)
                         } else CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                             phone = lay.sheetTravel > 1f, mirror = lay.mirror,
                             pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius)
@@ -964,7 +1010,8 @@ fun PlayerScreen(
             if (lay.moreAlpha > 0.01f) Box(Modifier.at(moreTouch).ciMark("more").menuAnchor("more").graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
                 // (old applyInk: in the light theme ⋮ takes the plateau's dark ink with the card, white on the lyrics;
                 // diff item 7. It turns at once half way, never a grey ⋮ that reads as fading out: b27 L1)
-                val k = if (dark || lay.lyricsAlpha >= 0.5f) 0f else 1f
+                // (2.0.1 S1: white over a shown clip too)
+                val k = StatusInk.moreInk(dark, lay.lyricsAlpha >= 0.5f, moreOverClip)
                 GlyphIcon(Glyph.MORE_V, androidx.compose.ui.graphics.lerp(Color.White, Color(0xFF1C1C1E), k),
                     Modifier.offset(x = (lay.more.cx - moreTouch.cx).dp).size((lay.more.w * 0.5f).dp))
             }
@@ -1013,10 +1060,11 @@ fun PlayerScreen(
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.meltRight(right: Float, w: Float, block: () -> Unit) {
     if (w < 1f) { block(); return }
     val end = right - 1f
-    clipRect(right = end - w) { block() }
+    // (2.0.1 L3, b69 item 2: the stage drawn once a frame, in one layer whose band is melted; it was drawn twice, the
+    // part before the band and again in the band's own layer)
     drawIntoCanvas { c ->
-        c.saveLayer(androidx.compose.ui.geometry.Rect(end - w, 0f, right + 1f, size.height), androidx.compose.ui.graphics.Paint())
-        block()
+        c.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, right + 1f, size.height), androidx.compose.ui.graphics.Paint())
+        clipRect(right = right + 1f) { block() }
         drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*MELT_STOPS, startX = end - w, endX = end),
             topLeft = androidx.compose.ui.geometry.Offset(end - w, 0f), size = androidx.compose.ui.geometry.Size(w + 2f, size.height),
             blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)

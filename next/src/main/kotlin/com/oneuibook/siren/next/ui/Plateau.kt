@@ -236,7 +236,9 @@ fun Plateau(
         // (Settings > 재생 > 남은 시간 대신 전체 길이, old showTotal; the folded card keeps the time left, as old FoldBar)
         val total = com.oneuibook.siren.next.settings.Looks.showTotal && fk <= 0.5f
         Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
-        FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f - compact, onClick = actions::quality,
+        // (2.0.1: on the light plateau the quality line is as dark as the artist line, it was as faint as the times)
+        val qualityInk = if (dark) small else fg.copy(alpha = maxOf(small.alpha, 0.7f))
+        FitLabel(Quality.line(s), rows[Part.QUALITY], qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
             look = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk))
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.appLiked == true, s.track?.liked == true, fg, actions)

@@ -220,7 +220,15 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     }
 
     /** The clip's picture now (b68 X1: the face the long press turns over), or null. */
-    fun snapshot(): androidx.compose.ui.graphics.ImageBitmap? = runCatching { grab() }.getOrNull()?.asImageBitmap()
+    fun snapshot(): androidx.compose.ui.graphics.ImageBitmap? = runCatching { sharp() ?: grab() }.getOrNull()?.asImageBitmap()
+
+    /** 2.0.1 R4: the view's picture read at the clip file's own size (it was read at the view's and drawn back soft). */
+    private fun sharp(): Bitmap? {
+        val v = view?.takeIf { it.isAvailable } ?: return null
+        val c = clip ?: return null
+        if (c.w <= 0 || c.h <= 0) return null
+        return v.getBitmap(c.w, c.h)
+    }
 
     /** Snaps [a] to [v] now, in this call (the snap does not wait when nothing else is moving it). */
     private fun snapNow(a: Animatable<Float, *>, v: Float) {
@@ -528,13 +536,21 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
     // laid over the clip's last [EDGE] of its short side, from nothing to whole, so neither sharpness nor light steps there.
     // An edge at the stage's own edge has no seam and no band; redrawn only when the glow changes, never per clip frame.
     // b68 C3: the sides too, where a clip stands whole in the middle of a wide stage with its glow either side)
-    if (stage != null && pane != null) {
-        val band = EDGE * minOf(fit.w, fit.h)
-        val foot = (if (openSeam) OPEN_EDGE else EDGE) * minOf(fit.w, fit.h)
-        if (fit.b < stage.b - 0.5f) SoftBand(show, LBox(fit.l, fit.b - foot, fit.r, fit.b), pane, k, Side.FOOT)
-        if (fit.l > stage.l + 0.5f) SoftBand(show, LBox(fit.l, fit.t, fit.l + band, minOf(fit.b, stage.b)), pane, k, Side.LEFT)
-        if (fit.r < stage.r - 0.5f) SoftBand(show, LBox(fit.r - band, fit.t, fit.r, minOf(fit.b, stage.b)), pane, k, Side.RIGHT)
-    }
+    if (stage != null && pane != null) CanvasEdges(show, fit, k, stage, pane, openSeam)
+}
+
+/**
+ * The clip's soft bands where it meets its glow (0.0.16 C3, b68 B3 / C3), [fit] in [stage]; also over its turning picture
+ * (2.0.1 R3), so the slab has the edges the clip has standing.
+ */
+@Composable
+fun CanvasEdges(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox, pane: LBox, openSeam: Boolean = false) {
+    if (show.face == null) return
+    val band = EDGE * minOf(fit.w, fit.h)
+    val foot = (if (openSeam) OPEN_EDGE else EDGE) * minOf(fit.w, fit.h)
+    if (fit.b < stage.b - 0.5f) SoftBand(show, LBox(fit.l, fit.b - foot, fit.r, fit.b), pane, k, Side.FOOT)
+    if (fit.l > stage.l + 0.5f) SoftBand(show, LBox(fit.l, fit.t, fit.l + band, minOf(fit.b, stage.b)), pane, k, Side.LEFT)
+    if (fit.r < stage.r - 0.5f) SoftBand(show, LBox(fit.r - band, fit.t, fit.r, minOf(fit.b, stage.b)), pane, k, Side.RIGHT)
 }
 
 /** Which edge of the clip a soft band is on: the glow is whole at that edge. */
@@ -562,3 +578,18 @@ const val EDGE = 0.06f
 const val OPEN_EDGE = 0.12f
 /** Smoothstep over the band, top (nothing of the glow) to foot (the glow whole). */
 private val SOFT_STOPS = (0..8).map { i -> val x = i / 8f; x to x * x * (3f - 2f * x) }
+
+/**
+ * 2.0.1 b69 item 6 W1–W3 (user "가운데 구분줄 영상에 맞춘 블러로 움직이니까 정신 없음. 캔버스일땐 가사색블러로"): on two
+ * columns the band between the stage and the lyrics held the clip's glow, which moved with every picture. With a clip
+ * shown the stage now melts out at the clip column's own edge (the same width and curve), so the clip itself fades over
+ * the lyrics pane's colours (the cover's, still) and the band's outer half past the column is those colours alone; no
+ * glow past the column and no glow band at the clip's right edge. The glow below and at the window's side stays.
+ */
+object CanvasSeam {
+    /** Where the stage's melt ends (dp): the stage's right [stageR] with no clip, the column's ([stageR] − [melt]) with one shown [k]. */
+    fun meltRight(stageR: Float, melt: Float, k: Float): Float = stageR - melt * k.coerceIn(0f, 1f)
+
+    /** The box the clip's soft glow bands are judged in: the stage, its right edge the clip column's (no band there). */
+    fun bandStage(stage: LBox, column: LBox): LBox = LBox(stage.l, stage.t, minOf(stage.r, column.r), stage.b)
+}
