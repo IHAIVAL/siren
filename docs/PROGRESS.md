@@ -4811,3 +4811,24 @@ Canvas (1번):
 - 플레이어 ⋮: Canvas 설정이 꺼짐이 아니면 모든 곡에 "Canvas 잠시 끄기" → 누르면 플레이어의 모든 곡이 커버로(보이던 영상은 마지막 그림이 커버로 페이드, b67 N1 경로), 같은 자리에 "Canvas 다시 켜기". 저장하지 않으므로 앱 프로세스가 새로 뜨면 다시 켜짐. 끈 동안 곡별 "커버 보기/영상 보기"는 숨김. 영상 받기·아티스트 화면 영상은 그대로(플레이어만).
 - 테스트: `CanvasLookTest`(기본값 = 전 동작, 저장·읽기, 범위, ⋮ 제목·토글, 저장 안 됨), `AmbientStrengthTest`(100 % = 전 그림과 픽셀 같음, 가장자리 같음, 먼 곳만 바뀜).
 - 하지 않은 것: 자가 진단 줄에 두 값 기록(`SelfTest.kt`를 다른 스레드도 고칠 수 있어 뺌, 필요하면 한 줄 추가 제안). [실기기] 확인: 강도·속도 슬라이더가 영상 주변 빛에 보이는지, ⋮ 끄기/켜기가 커버↔영상으로 부드럽게 바뀌는지, 앱 재시작 뒤 다시 켜져 있는지.
+
+### 2.5.0: 2.0.3 b71 라운드 1~3번 + 배포 (12-08, Opus 스레드 "Fix last Canvas items and release 2.5.0", 브랜치 `claude/project-thread-07br2t`, 7higg8 @ 8ee9be05 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.0.3-round.md` (Fable 분석). 사용자: "그거만 가볍게 수정하고 2.5로 바로 배포가자".
+
+블랙바 (2번 "블랙바 반대로 자르고 있는데?", D1–D4):
+- 원인: 반대로 자른 게 아니라 띠 판정이 기기에서 프레임을 한 장도 못 읽음. 202×360을 요청하고 정확히 그 크기만 받았는데 Android는 비율을 지켜 202×359를 줌. 2.0.1 자가 진단의 판정 3곡 모두 "0 frames".
+- D1 첫 프레임의 크기를 그대로 씀 (`ClipBands.Sizer`), 다른 크기는 세어서 뺌. D2 프레임 0장·못 읽음은 판정이 아님: 기록에 안 적고 다음 실행에 다시 (최대 `CanvasStore.READ_TRIES` = 3, 기록 키 `bx`). 규칙 버전 `RULES` 3: 보관 중인 영상 모두 한 번 다시 판정. D3 자가 진단 `canvas bands UNREAD`, 판정 줄 끝에 요청·받은 크기와 읽은 장수. D4 경계 규칙 3 완화: 밝은 프레임의 60 % 이상이 가장 얕은 경계에서 1줄 안이면 통과 (자르는 줄은 여전히 모든 프레임에서 검은 줄뿐).
+- 위쪽 띠 하나만 있는 영상은 이번에도 자르지 않음 (계획에 없음).
+
+세로 위치 (3번, V1–V5):
+- `CanvasFit.shift`: 그림이 화면 꼭대기와 플래토 위쪽 사이 빈 공간의 설정값 자리에 섬. 공간보다 큰 그림은 맨 위 (띠 있는 영상은 위 띠가 화면 위로). 보통의 9:16 영상은 그대로.
+- 설정 > 재생 > "영상 세로 위치" 두 줄: 커버 화면·폰 기본 50 % (`POS_COVER`, HERO 그림 186 → 104dp), 메인 화면 기본 0 % (`POS_MAIN`, 2.0.3 그대로). 5 % 단위. 자가 진단 `canvas place:`.
+
+가운데 블러 반반 (1번, S1–S4):
+- 영상 그림은 2.0.1처럼 열 가장자리 C에서 끝남. 그 아래에 C ± 녹는 폭(22dp) 띠 하나(`CanvasSeamBand`)로 영상 앰비언트를 그려 C−폭 100 %, C 50 %, C+폭 0 % (smoothstep). 띠 색은 2초에 걸쳐 따라감 (`ClipShow.seamGlow`, `SEAM_FADE_MS`).
+
+같이 들어간 것: 스레드 "Add Canvas ambient and off options" (`claude/project-thread-3949l5` @ 7727f7a7, 앰비언트 강도·색 응답 속도 설정, ⋮ Canvas 잠시 끄기) 병합, 충돌 없음.
+
+테스트: `B250CanvasTest` (세로 위치, 반반 띠), `ClipBandsTest.framesARowShortOfTheSizeAskedAreRead`, `noFrameReadIsNoVerdict`, `anEdgeHeldInMostFramesIsBanded`, `CanvasStoreTest.aClipWithNoFrameReadIsJudgedAgainOnLaterRuns`.
+바꾼 기존 테스트 (의도한 동작 변경): `CanvasFitTest.bandedClipsShowTheirPictureOnTheMainScreens`의 커버 화면 단언 (0 %에서 그림이 맨 위, 위 띠는 화면 위로), `CanvasStoreTest.bandsAreJudgedOnceAndKept`의 "could not read" (판정으로 안 적고 unread 목록에).
