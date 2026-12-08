@@ -4773,3 +4773,9 @@ Apple Music 홈을 Spotify 홈의 구역 배치로(H0–H4, 자세한 페이지 
   4. 2단 가사(세로·가로) Canvas: 경계 띠 바깥쪽이 움직이지 않는 가사 색.
   5. Canvas 꾹 눌러 넘기기·되돌리기: 커버 번쩍임 없음, 주변 색이 한 번에 안 바뀜, 판 아래 끊긴 선 없음, 그림 선명. 자가 진단 "flip:" 줄.
   6. 라이트 테마 분홍 플래토에서 음질 줄(무지개 켜고 끄고).
+
+### 2.0.2 테스트 빌드: 2.0.1 b69 라운드 두 묶음 합침 (12-08, Opus 스레드 "Build 2.0.2 test from two fix bundles", 브랜치 `claude/project-thread-6gy6jr`, 7higg8 @ fb2b4bef 위)
+
+합친 차례: 가 가사 화면 속도·앱 안 플레이어 `srowps` @ a3c15ed1(빨리 감기) → 나 Canvas·플레이어 화면 `dqv6sj` @ 514b2a10(병합) → 나의 자가 진단 커밋 4fd58810(D11), e5a70e1f(R6)을 체리픽.
+- 충돌: `docs/PROGRESS.md`만(두 묶음 절 모두 둠). `SelfTest.kt`, `FrameStats.kt`는 자동으로 합쳐짐.
+- `next/VERSION` 2.0.1 → 2.0.2. 로컬 `:next:testDebugUnitTest` 817개 실패 0(13개 건너뜀), 동작 검사 실패 0.
