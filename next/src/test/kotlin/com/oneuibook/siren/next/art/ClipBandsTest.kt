@@ -104,4 +104,40 @@ class ClipBandsTest {
         val v = ClipBands.judge(clip { frame(17, 17) }, w, h)
         assertEquals(ClipBands.Cut(223, 223), v.cut(1317))
     }
+
+    /**
+     * 2.5.0 D1 (user "블랙바 반대로 자르고 있는데?", HERO: no clip was ever judged banded, every report "0 frames"): Android
+     * gives 202 × 359 for 202 × 360 asked; that size is the frames' size from then on, any other is left out.
+     */
+    @Test fun framesARowShortOfTheSizeAskedAreRead() {
+        val s = ClipBands.Sizer()
+        assertTrue("the first frame's own size", s.take(202, 359))
+        assertEquals(202, s.w); assertEquals(359, s.h)
+        assertTrue(s.take(202, 359))
+        assertFalse("another size left out", s.take(202, 360))
+        assertFalse(ClipBands.Sizer().take(0, 0))
+        // (and those frames judged at their own size: HERO's 22 % bands)
+        val hh = 359
+        val frames = clip { IntArray(w * hh) { i -> val y = i / w; if (y < 79 || y >= hh - 79) 4 else 60 + it * 3 } }
+        assertTrue(ClipBands.judge(frames, w, hh).banded)
+    }
+
+    /** 2.5.0 D2: no frame read is no verdict (judged again later), never "no bands". */
+    @Test fun noFrameReadIsNoVerdict() {
+        val v = ClipBands.judge(emptyList(), w, h)
+        assertTrue(v.unread); assertFalse(v.banded)
+        assertFalse(ClipBands.judge(clip { frame(20, 20) }, w, h).unread)
+    }
+
+    /**
+     * 2.5.0 D4: a black-and-white clip whose dark scenes reach the bands now and then (HERO) is banded when most lit frames
+     * keep the edge; only the rows dark in every frame are cut.
+     */
+    @Test fun anEdgeHeldInMostFramesIsBanded() {
+        val v = ClipBands.judge(clip { i -> if (i % 4 == 0) frame(24, 23, pic = 90) else frame(22, 22, pic = 90) }, w, h)
+        assertTrue(v.line(), v.banded)
+        assertEquals(22, v.top); assertEquals(22, v.bottom)
+        // (an edge held in under 60 % of them stays refused)
+        assertEquals("edge moves", ClipBands.judge(clip { i -> if (i % 2 == 0) frame(24, 24) else frame(22, 22) }, w, h).failed)
+    }
 }

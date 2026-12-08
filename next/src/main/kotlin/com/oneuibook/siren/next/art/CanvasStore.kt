@@ -85,6 +85,8 @@ class CanvasStore(
         val bt: Int = -1, val bb: Int = -1, val note: String? = null,
         /** 2.0.3 C2: the [ClipBands.RULES] it was judged under (1: before the version was written down). */
         val rules: Int = ClipBands.RULES,
+        /** 2.5.0 D2: times its frames could not be read (no verdict); judged again on a later run up to [READ_TRIES]. */
+        val tries: Int = 0,
     ) {
         /** Judged under the rules in force: an older verdict is judged once again. */
         val judged: Boolean get() = bt >= 0 && bb >= 0 && rules >= ClipBands.RULES
@@ -132,14 +134,16 @@ class CanvasStore(
         if (noStill.isNotEmpty()) io.execute { for (c in noStill) runCatching { makeStill(c.file) } }
         // (b68 B1: a clip kept from before bands were judged is judged once, off this thread, and shown again with them)
         val unjudged = synchronized(this) {
-            want.filter { id -> made.value[id] != null && record.get(id.local)?.judged == false && judging.add(id.local) }
+            want.filter { id -> made.value[id] != null && record.get(id.local)?.let { !it.judged && it.tries < READ_TRIES } == true && judging.add(id.local) }
         }
         if (unjudged.isNotEmpty()) io.execute {
             for (id in unjudged) runCatching {
                 val c = made.value[id] ?: return@runCatching
                 val r = record.get(id.local) ?: return@runCatching
                 val j = bandsOf(c.file, c.h)
-                record.put(id.local, r.copy(bt = j.first?.top ?: 0, bb = j.first?.bottom ?: 0, note = j.second, rules = ClipBands.RULES))
+                // (2.5.0 D2: no frame read is no verdict: written down as not judged, tried again next run)
+                record.put(id.local, if (j.third) r.copy(bt = j.first?.top ?: 0, bb = j.first?.bottom ?: 0, note = j.second, rules = ClipBands.RULES, tries = 0)
+                    else r.copy(bt = -1, bb = -1, note = j.second, tries = r.tries + 1))
                 if (j.first != c.cut) publish(id, Clip(c.file, c.w, c.h, j.first))
             }
         }
@@ -162,10 +166,14 @@ class CanvasStore(
         return Clip(f, r.w, r.h, r.cut)
     }
 
-    /** b68 B1: [f]'s bands at its [fileH] rows, and the verdict's words ("?" when it could not be read: never cut). */
-    private fun bandsOf(f: File, fileH: Int): Pair<ClipBands.Cut?, String> {
-        val v = runCatching { judge(f) }.getOrNull() ?: return null to "could not read"
-        return v.cut(fileH) to v.line()
+    /**
+     * b68 B1: [f]'s bands at its [fileH] rows, the verdict's words, and whether it is a verdict at all (2.5.0 D2: not when
+     * the file or no frame of it could be read; never cut then).
+     */
+    private fun bandsOf(f: File, fileH: Int): Triple<ClipBands.Cut?, String, Boolean> {
+        val v = runCatching { judge(f) }.getOrNull() ?: return Triple(null, "could not read" + (ClipBands.lastRead?.let { " [$it]" } ?: ""), false)
+        if (v.unread) return Triple(null, v.line(), false)
+        return Triple(v.cut(fileH), v.line(), true)
     }
 
     private fun fileOf(key: String): File? =
@@ -209,8 +217,9 @@ class CanvasStore(
         if (!out.renameTo(f)) { out.delete(); return null }
         f.setLastModified(clock())
         makeStill(f)
-        val (cut, note) = bandsOf(f, size[1])
-        record.put(key, Rec(true, size[0], size[1], clock(), cut?.top ?: 0, cut?.bottom ?: 0, note))
+        val (cut, note, judged) = bandsOf(f, size[1])
+        record.put(key, if (judged) Rec(true, size[0], size[1], clock(), cut?.top ?: 0, cut?.bottom ?: 0, note)
+            else Rec(true, size[0], size[1], clock(), -1, -1, note, tries = 1).also { synchronized(this) { judging.add(key) } })
         return Clip(f, size[0], size[1], cut)
     }
 
@@ -226,6 +235,9 @@ class CanvasStore(
 
     /** b68 B1 (self test): the judged clips, song id → (banded, the verdict's words). */
     fun bands(): Map<String, Pair<Boolean, String>> = record.judged()
+
+    /** 2.5.0 D3 (self test): clips whose frames could not be read for their bands, song id → (tries, the words). */
+    fun unread(): Map<String, Pair<Int, String>> = record.unread()
 
     private fun publish(id: TrackId, c: Clip) = made.update { it + (id to c) }
 
@@ -329,6 +341,8 @@ class CanvasStore(
         const val LIKED_CAP = 1024L * 1024 * 1024
         const val NONE_MS = 7L * 24 * 3600 * 1000
         const val RETRY_MS = 10L * 60 * 1000
+        /** 2.5.0 D2: how many runs may try to read a clip's frames for its bands before it is left unjudged. */
+        const val READ_TRIES = 3
         const val MEMORY = 8
         val DEFAULT = Mode.WIFI
         const val PREF = "canvas_mode"
@@ -382,6 +396,9 @@ class CanvasRecord(private val file: File) {
 
     @Synchronized fun counts(): Pair<Int, Int> = all().values.count { it.has } to all().values.count { !it.has }
 
+    @Synchronized fun unread(): Map<String, Pair<Int, String>> =
+        all().filter { it.value.has && !it.value.judged && it.value.tries > 0 }.mapValues { (_, r) -> r.tries to (r.note ?: "") }
+
     @Synchronized fun judged(): Map<String, Pair<Boolean, String>> =
         all().filter { it.value.has && it.value.judged }.mapValues { (_, r) -> (r.cut != null) to (r.note ?: "") }
 
@@ -395,7 +412,7 @@ class CanvasRecord(private val file: File) {
                 val e = o.getJSONObject(k)
                 // (an older record's "l", the preview luminance, is left unread: b65 G3)
                 out[k] = CanvasStore.Rec(e.optBoolean("c"), e.optInt("w"), e.optInt("h"), e.optLong("t"),
-                    e.optInt("bt", -1), e.optInt("bb", -1), e.optString("bn").takeIf { it.isNotEmpty() }, e.optInt("bv", 1))
+                    e.optInt("bt", -1), e.optInt("bb", -1), e.optString("bn").takeIf { it.isNotEmpty() }, e.optInt("bv", 1), e.optInt("bx", 0))
             }
         }
         return out
@@ -407,6 +424,7 @@ class CanvasRecord(private val file: File) {
             val e = org.json.JSONObject().put("c", r.has).put("t", r.at)
             if (r.has) e.put("w", r.w).put("h", r.h)
             if (r.has && r.judged) { e.put("bt", r.bt).put("bb", r.bb).put("bv", r.rules); r.note?.let { e.put("bn", it) } }
+            else if (r.has && r.tries > 0) { e.put("bx", r.tries); r.note?.let { e.put("bn", it) } }
             o.put(k, e)
         }
         runCatching {

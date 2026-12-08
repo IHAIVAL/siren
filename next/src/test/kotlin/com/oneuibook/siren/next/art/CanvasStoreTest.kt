@@ -88,7 +88,51 @@ class CanvasStoreTest {
         r3.verdict = null
         r3.store.follow(state(b))
         assertNull(r3.store.ready.value[id(b)]!!.cut)
-        assertEquals(false to "could not read", r3.store.bands()[b])
+        // (2.5.0 D2: unreadable is no verdict, listed apart and judged again on a later run)
+        assertNull(r3.store.bands()[b])
+        assertEquals(1, r3.store.unread()[b]?.first)
+    }
+
+    /**
+     * 2.5.0 D2 (HERO: every clip written down as "none: no frames" and never looked at again): a clip whose frames could
+     * not be read is not written down as judged; each new run tries again, up to READ_TRIES runs.
+     */
+    @Test fun aClipWithNoFrameReadIsJudgedAgainOnLaterRuns() {
+        val r = Rig()
+        r.answers = { CanvasStore.Answer(clipUrl) }
+        r.verdict = ClipBands.Verdict(0, 0, 360, 0, 0, "no frames")
+        r.store.follow(state(a))
+        assertEquals(1, r.judged)
+        assertNull(r.store.ready.value[id(a)]!!.cut)
+        assertNull(r.store.bands()[a])
+        // (the same run does not ask again)
+        r.store.follow(state(a))
+        assertEquals(1, r.judged)
+        var data = r.data; var dir = r.dir
+        for (run in 2..CanvasStore.READ_TRIES) {
+            val n = Rig(data)
+            File(dir, "$a.mp4").copyTo(File(n.dir, "$a.mp4"))
+            n.verdict = ClipBands.Verdict(0, 0, 360, 0, 0, "no frames")
+            n.store.follow(state(a))
+            assertEquals("run $run tries again", 1, n.judged)
+            data = n.data; dir = n.dir
+        }
+        // (past READ_TRIES: left unjudged, not tried again)
+        val last = Rig(data)
+        File(dir, "$a.mp4").copyTo(File(last.dir, "$a.mp4"))
+        last.store.follow(state(a))
+        assertEquals(0, last.judged)
+        // (a run that reads it: banded and kept)
+        val ok = Rig()
+        ok.answers = { CanvasStore.Answer(clipUrl) }
+        ok.verdict = ClipBands.Verdict(0, 0, 360, 0, 0, "no frames")
+        ok.store.follow(state(b))
+        val ok2 = Rig(ok.data)
+        File(ok.dir, "$b.mp4").copyTo(File(ok2.dir, "$b.mp4"))
+        ok2.verdict = ClipBands.Verdict(20, 20, 100, 32, 0, null)
+        ok2.store.follow(state(b))
+        assertEquals(ClipBands.Cut(256, 256), ok2.store.ready.value[id(b)]!!.cut)
+        assertEquals(true, ok2.store.bands()[b]?.first)
     }
 
     @Test fun aClipKeptFromBeforeIsJudgedOnce() {
