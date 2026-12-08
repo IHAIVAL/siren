@@ -382,7 +382,7 @@ fun PlayerScreen(
         val lifeState = life.lifecycle.currentStateAsState().value
         val ctxP = androidx.compose.ui.platform.LocalContext.current
         val power = remember { ctxP.getSystemService(android.os.PowerManager::class.java) }
-        val shownClip = shownId?.let { clips[it] }?.takeIf { com.oneuibook.siren.next.settings.Looks.canvas != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF }
+        val shownClip = shownId?.let { clips[it] }?.takeIf { com.oneuibook.siren.next.settings.CanvasLook.clipsOn() }
         // (b65 user "폰 가로만!!": no clip on the phone on its side; the 폴드 울트라 and the tablet on theirs keep it)
         val clipOpen = motion.open.value > 0.001f && power?.isPowerSaveMode != true && kind != WindowKind.PHONE_SIDE
         val front = lifeState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
@@ -390,7 +390,8 @@ fun PlayerScreen(
         val clipCovered = shownId != null && shownId in coverPicked
         val playingNow = s.playback.playing
         // (b67 N2/N3: the stills of the shown song's clip and its neighbours', read while the player is open)
-        val clipsOn = com.oneuibook.siren.next.settings.Looks.canvas != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF
+        // (12-08: also off while the ⋮ "Canvas 잠시 끄기" stands)
+        val clipsOn = com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
         // (b68 J4: the song a slide brings in keeps its still while the slide stands, and the stills stay read while the
         // player is shut, so it opens again on the clip's first picture, not on the cover)
         val nearClips = if (!clipsOn) emptyList() else
