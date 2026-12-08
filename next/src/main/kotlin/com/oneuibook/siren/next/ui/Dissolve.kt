@@ -25,6 +25,27 @@ class Dissolve(
     private var knotsFor: Pair<Float, Float>? = null
     private var knotsNow = FloatArray(0)
 
+    /** 2.0.1 D11: the progress on the first frame the dissolve was drawn (-1 before it). */
+    var firstK = -1f
+
+    /** D11, for the self test: the share still leaving at progress [t] (0..1 after the curve) by the mask's own sums. */
+    fun leftAt(t: Float): Float {
+        if (!masked) return 1f - t
+        val (wc, hc) = knotsFor ?: (CELLS to CELLS)
+        val k = knots(wc, hc)
+        val nx = 48; val ny = (48 * hc / wc).toInt().coerceIn(12, 120)
+        var sum = 0f
+        for (j in 0 until ny) for (i in 0 until nx) sum += alpha(even(noise((i + 0.37f) / nx * wc, (j + 0.61f) / ny * hc, seed), k), t)
+        return sum / (nx * ny)
+    }
+
+    /** D11: the self test's line for this dissolve. */
+    fun line(): String {
+        val f = if (firstK < 0f) "never drawn" else "%.0f %%".format(java.util.Locale.US, 100f * leftAt(curve(firstK)))
+        val w = listOf(0.25f, 0.5f, 0.75f).joinToString(" / ") { "%.0f".format(java.util.Locale.US, 100f * (1f - leftAt(it))) }
+        return (if (masked) "dissolve" else "cross-fade") + ": first frame covered $f, wiped at 25 / 50 / 75 % = $w %"
+    }
+
     /** 2.0.1 D9: this picture's nine noise quantiles for a mask [wCells] by [hCells] cells, made once per size. */
     fun knots(wCells: Float, hCells: Float): FloatArray {
         val key = wCells to hCells

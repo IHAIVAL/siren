@@ -428,6 +428,8 @@ fun PlayerScreen(
             // (2.0.1 D8: each dissolve has its own progress, 0 from the frame it is made; the one shared value stood at 1
             // from the last dissolve for a frame and showed the new stage whole)
             dv.k.animateTo(1f, androidx.compose.animation.core.tween(if (dv.masked) Dissolve.MS else Dissolve.FADE_MS, easing = androidx.compose.animation.core.LinearEasing))
+            // (2.0.1 D11: what the dissolve did, for the self test)
+            com.oneuibook.siren.next.ui.ClipTrace.dissolved(dv.line())
             if (dissolve === dv) dissolve = null
         }
         val dissolveShader = remember { if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { android.graphics.RuntimeShader(Dissolve.AGSL) }.getOrNull() else null }
@@ -687,6 +689,7 @@ fun PlayerScreen(
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                             if (!dv.masked || dissolveShader == null) alpha = 1f - Dissolve.curve(dv.k.value)
                         }.drawWithContent {
+                            if (dv.firstK < 0f) dv.firstK = dv.k.value
                             drawContent()
                             val sh = dissolveShader
                             if (dv.masked && sh != null && android.os.Build.VERSION.SDK_INT >= 33) {
