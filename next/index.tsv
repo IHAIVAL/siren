@@ -58,3 +58,4 @@
 69	2.0.1	fb2b4be	2026-12-07T19:25:33Z	siren-2.0.1-b69-fb2b4be.apk	2.0.1: VERSION 2.0.1 + PROGRESS (six 2.0.0 b68 bundles merged)
 70	2.0.2	486ce1c	2026-12-08T04:07:29Z	siren-2.0.2-b70-486ce1c.apk	2.0.2: VERSION 2.0.2 + PROGRESS (two 2.0.1 b69 bundles merged)
 71	2.0.3	8ee9be0	2026-12-08T06:59:00Z	siren-2.0.3-b71-8ee9be0.apk	2.0.3: VERSION 2.0.3 + PROGRESS
+73	2.5.0	3d19d8c	2026-12-08T09:36:57Z	siren-2.5.0-b73-3d19d8c.apk	2.5.0: behaviour check CV12 follows the Canvas position setting on the phone (cover 50 %), was the file from the stage's top
