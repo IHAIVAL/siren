@@ -222,6 +222,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     /** The clip's picture now (b68 X1: the face the long press turns over), or null. */
     fun snapshot(): androidx.compose.ui.graphics.ImageBitmap? = runCatching { grab() }.getOrNull()?.asImageBitmap()
 
+
     /** Snaps [a] to [v] now, in this call (the snap does not wait when nothing else is moving it). */
     private fun snapNow(a: Animatable<Float, *>, v: Float) {
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { a.snapTo(v) }
@@ -528,13 +529,21 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
     // laid over the clip's last [EDGE] of its short side, from nothing to whole, so neither sharpness nor light steps there.
     // An edge at the stage's own edge has no seam and no band; redrawn only when the glow changes, never per clip frame.
     // b68 C3: the sides too, where a clip stands whole in the middle of a wide stage with its glow either side)
-    if (stage != null && pane != null) {
-        val band = EDGE * minOf(fit.w, fit.h)
-        val foot = (if (openSeam) OPEN_EDGE else EDGE) * minOf(fit.w, fit.h)
-        if (fit.b < stage.b - 0.5f) SoftBand(show, LBox(fit.l, fit.b - foot, fit.r, fit.b), pane, k, Side.FOOT)
-        if (fit.l > stage.l + 0.5f) SoftBand(show, LBox(fit.l, fit.t, fit.l + band, minOf(fit.b, stage.b)), pane, k, Side.LEFT)
-        if (fit.r < stage.r - 0.5f) SoftBand(show, LBox(fit.r - band, fit.t, fit.r, minOf(fit.b, stage.b)), pane, k, Side.RIGHT)
-    }
+    if (stage != null && pane != null) CanvasEdges(show, fit, k, stage, pane, openSeam)
+}
+
+/**
+ * The clip's soft bands where it meets its glow (0.0.16 C3, b68 B3 / C3), [fit] in [stage]; also over its turning picture
+ * (2.0.1 R3), so the slab has the edges the clip has standing.
+ */
+@Composable
+fun CanvasEdges(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox, pane: LBox, openSeam: Boolean = false) {
+    if (show.face == null) return
+    val band = EDGE * minOf(fit.w, fit.h)
+    val foot = (if (openSeam) OPEN_EDGE else EDGE) * minOf(fit.w, fit.h)
+    if (fit.b < stage.b - 0.5f) SoftBand(show, LBox(fit.l, fit.b - foot, fit.r, fit.b), pane, k, Side.FOOT)
+    if (fit.l > stage.l + 0.5f) SoftBand(show, LBox(fit.l, fit.t, fit.l + band, minOf(fit.b, stage.b)), pane, k, Side.LEFT)
+    if (fit.r < stage.r - 0.5f) SoftBand(show, LBox(fit.r - band, fit.t, fit.r, minOf(fit.b, stage.b)), pane, k, Side.RIGHT)
 }
 
 /** Which edge of the clip a soft band is on: the glow is whole at that edge. */

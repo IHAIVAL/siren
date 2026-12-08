@@ -435,7 +435,7 @@ fun PlayerScreen(
             // (b65 G4: behind another app only, the clip waits paused, so it is there at once on the way back)
             // (b68 X2: paused while the album side shows, so it goes on from the picture that turned)
             // (b68 D6: under a dissolve the leaving clip is its picture in the dissolve, so nothing of it is held here)
-            clipShow.set(shownClip, clipActive, playingNow && moves.flipTo <= 0f && moves.flip.value <= 0.001f, clipCovered, away = clipOpen && !front, slid = slidIn || dissolve != null)
+            clipShow.set(shownClip, clipActive, playingNow && moves.flipTo <= 0f && !FlipFrame.turning(moves.flip.value), clipCovered, away = clipOpen && !front, slid = slidIn || dissolve != null)
         }
         // (b68 J2: the frame a slid-in song lands on, before the clip has changed (that is after the frame): what came in
         // is drawn, its clip's first picture or its cover, never the old clip for that frame)
@@ -447,13 +447,17 @@ fun PlayerScreen(
         // it away, the clip rises with the cover; X1 the clip's picture at the long press is what turns over, and X3 the
         // clip is back the moment that picture has turned back in, paused there while the album side showed; X4 with no
         // picture, the old way: to the cover and its mirror, then the turn)
+        // (2.0.1 b69 item 1 R1–R5: with the picture turning, nothing is taken away by an effect a frame late; the frame
+        // works it out from the turn itself, FlipFrame)
         val clipAwayK = remember { androidx.compose.animation.core.Animatable(0f) }
-        val clipAwayNow = if (flipFace != null) moves.flip.value > 0.001f else moves.flip.value > 0.001f || moves.flipTo > 0f
-        androidx.compose.runtime.LaunchedEffect(clipAwayNow) {
-            if (flipFace != null) clipAwayK.snapTo(if (clipAwayNow) 1f else 0f)
+        val faceTurn = flipFace != null
+        val clipAwayNow = !faceTurn && (FlipFrame.turning(moves.flip.value) || moves.flipTo > 0f)
+        androidx.compose.runtime.LaunchedEffect(clipAwayNow, faceTurn) {
+            if (faceTurn) clipAwayK.snapTo(0f)
             else clipAwayK.animateTo(if (clipAwayNow) 1f else 0f, androidx.compose.animation.core.tween(ClipShow.SWITCH_MS, easing = PlayerMotion.EASE))
-            if (!clipAwayNow && moves.flipTo <= 0f) flipFace = null
         }
+        val turnDone = !FlipFrame.turning(moves.flip.value) && moves.flipTo <= 0f
+        androidx.compose.runtime.LaunchedEffect(turnDone) { if (turnDone) flipFace = null }
         // (b67, user "빼지 뭐": a tap on the clip does nothing; the small plateau of b65 G5 is gone. The cover and the clip
         // are chosen in ⋮ only)
         val clipTap by androidx.compose.runtime.rememberUpdatedState(clipShow.clip != null && shownId != null && !clipCovered)
@@ -595,8 +599,8 @@ fun PlayerScreen(
             // song's slide; there the cover's own transition shows as it is, one implementation each, 4.1)
             // (b65 G2: a turn and a held press take the clip away over the one switch time, never at once; on a pull it
             // slides with the stage as the cover does)
-            val clipAway = clipAwayK.value
-            val clipHide = (1f - lay.pour).coerceIn(0f, 1f) * (1f - lay.wash).coerceIn(0f, 1f) * (1f - clipAway)
+            val clipAway = if (flipFace != null) 0f else clipAwayK.value
+            val clipHide = (1f - lay.pour).coerceIn(0f, 1f) * (1f - lay.wash).coerceIn(0f, 1f) * FlipFrame.clipK(fk, flipFace != null, clipAway)
             val clipK = if (clipShow.face == null || clipPending) 0f else clipShow.k * clipHide
             // (the cover gives way to the clip, or on a landing frame to the incoming still, b68 J2)
             val faceK = if (pendingStill != null) clipHide else clipK
@@ -635,7 +639,7 @@ fun PlayerScreen(
                 // whole pane is gone)
                 // (old draw: under the region the front stays as it is; in it the front turns away over the bed for the
                 // first half of the turn, and the album side turns in for the second)
-                val turning = fk > 0.001f
+                val turning = FlipFrame.turning(fk)
                 val regB = flipBox.b - o.t
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = lay.coverAlpha
@@ -720,6 +724,11 @@ fun PlayerScreen(
                 if (turning) {
                     FlipBed(shown.art, LBox(0f, 0f, o.w, regB), fk)
                     val face = flipFace
+                    // (2.0.1 R2: behind the slab the clip's glow crosses to the cover's bed with the turn, never in one frame)
+                    val bedFit = clipShow.face?.takeIf { face != null }?.let { placeClip(it) }
+                    if (bedFit != null) Box(Modifier.fillMaxSize().drawWithContent { clipRect(bottom = regB.dp.toPx()) { this@drawWithContent.drawContent() } }) {
+                        CanvasAmbient(clipShow, paneBox, bedFit.pic, { FlipFrame.bedGlow(fk, true) * clipShow.k }, owns = false)
+                    }
                     if (fk < 0.5f) Box(Modifier.fillMaxSize().graphicsLayer {
                         alpha = lay.coverAlpha
                         rotationY = fk * 180f
@@ -744,6 +753,9 @@ fun PlayerScreen(
                                         filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
                                 }
                             }
+                            // (2.0.1 R3: the picture's soft edges turn with it, as the clip has them standing)
+                            CanvasEdges(clipShow, pc.pic, { 1f }, clipEdgeStage, paneBox,
+                                openSeam = pc.cropped && pc.pic.b < lay.plateau.t - o.t - 1f)
                         } else CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                             phone = lay.sheetTravel > 1f, mirror = lay.mirror,
                             pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius)
