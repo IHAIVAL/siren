@@ -444,6 +444,7 @@ object SpotifyWebDevice : InAppDevice {
             if (!ok(n)) return
             val s = SdkState.parse(json) ?: return
             InAppTrace.state(s.paused, s.positionMs, s.trackId)
+            com.oneuibook.siren.next.playback.HeavyPages.onInApp(s.trackId, s.paused)
             if (com.oneuibook.siren.next.ci.Ci.on) {
                 com.oneuibook.siren.next.ci.CiSpotify.heard(s.paused, s.positionMs, s.trackId)
                 com.oneuibook.siren.next.ci.Ci.note("sdk paused=${s.paused} pos=${s.positionMs}")
@@ -457,6 +458,7 @@ object SpotifyWebDevice : InAppDevice {
 
         @JavascriptInterface fun onNoState(n: String?) {
             if (!ok(n)) return
+            com.oneuibook.siren.next.playback.HeavyPages.onInAppGone()
             main.post { listener?.onNoState() }
         }
 

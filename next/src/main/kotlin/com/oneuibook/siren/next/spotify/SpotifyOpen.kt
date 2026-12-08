@@ -210,6 +210,9 @@ object SpotifyOpen : WebCatalog {
     /** Starts the page in the background (for a later question), unless it is up, starting or failed lately. */
     private fun warm() {
         if (web != null || broken != null || System.currentTimeMillis() < failedUntil || !enabled()) return
+        // (2.0.1 b69 P2: not while a song starts in the in-app player: tried again when it has played 5 s)
+        val hold = com.oneuibook.siren.next.playback.HeavyPages.holdLeft()
+        if (hold > 0) { MAIN.postDelayed({ warm() }, hold + 50); return }
         MAIN.post { if (web == null) start() }
     }
 
@@ -562,6 +565,8 @@ object SpotifyOpen : WebCatalog {
     private fun awaitReady(ms: Long): Boolean {
         if (ready && web != null) return true
         if (broken != null || System.currentTimeMillis() < failedUntil) return false
+        // (2.0.1 b69 P2: a page not started yet waits out a song starting in the in-app player)
+        if (web == null) com.oneuibook.siren.next.playback.HeavyPages.awaitOpen()
         val f = CompletableFuture<Boolean>()
         synchronized(readyWait) { readyWait.add(f) }
         MAIN.post { if (web == null) start() else checkReady(0) }

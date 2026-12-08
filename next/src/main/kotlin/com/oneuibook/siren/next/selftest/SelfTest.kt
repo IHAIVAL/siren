@@ -569,6 +569,7 @@ object SelfTest {
         val tr = com.oneuibook.siren.next.spotify.InAppTrace
         val sb = StringBuilder(tr.text())
         sb.append("\nhidden web pages now: ").append(com.oneuibook.siren.next.ci.WebPages.names().ifEmpty { "none" })
+            .append("\n").append(com.oneuibook.siren.next.playback.HeavyPages.line())
         val installed = OTHER_SIRENS.filter { p -> p != app.packageName && runCatching { app.packageManager.getPackageInfo(p, 0) }.isSuccess }
         sb.append("\nother Siren apps installed: ").append(installed.ifEmpty { listOf("none") }.joinToString(", "))
         var others = "not asked (not signed in)"
