@@ -355,17 +355,20 @@ private fun BandText(
     val density = LocalDensity.current
     // (Siren, 2.0.1 b69 L4 (a): the line layers on screen, for the frame report)
     DisposableEffect(Unit) { LyricsHooks.lineLayers++; onDispose { LyricsHooks.lineLayers-- } }
+    // (Siren, 2.0.1 L4 b: a measurement may draw the bands without their layers, or without glow)
+    val ownLayer = LyricsHooks.probe != LyricsHooks.PROBE_NO_LINE_LAYERS
     Box(
         Modifier.fillMaxWidth()
             .height(with(density) { height.toDp() })
-            .graphicsLayer()
+            .then(if (ownLayer) Modifier.graphicsLayer() else Modifier)
             .drawWithCache {
+                val glow = LyricsHooks.probe != LyricsHooks.PROBE_NO_GLOW
                 val alignedGlows =
-                    alignedLayers?.takeIf { showAligned && it.hasGlow }?.let {
+                    alignedLayers?.takeIf { glow && showAligned && it.hasGlow }?.let {
                         traceLyrics("Lyrics.layerCache") { RowGlowLayers(this, it) }
                     }
                 val compactGlows =
-                    compactLayers?.takeIf { showCompact && it.hasGlow }?.let {
+                    compactLayers?.takeIf { glow && showCompact && it.hasGlow }?.let {
                         traceLyrics("Lyrics.layerCache") { RowGlowLayers(this, it) }
                     }
                 onDrawBehind {
@@ -478,7 +481,7 @@ private fun BandRenderEnv.blend(blending: Boolean, reveal: Float, aligned: Boole
  */
 internal fun captionK(playback: LyricsPlaybackState, line: PreparedLine, now: () -> Int): Float {
     LyricsHooks.captionDraws++
-    if (!playback.line(line).captionSung.value) return 0f
+    if (!playback.line(line).captionSung.value || LyricsHooks.probe == LyricsHooks.PROBE_CAPTION_FROZEN) return 0f
     LyricsHooks.captionClockReads++
     return captionProgress(line.source, now())
 }

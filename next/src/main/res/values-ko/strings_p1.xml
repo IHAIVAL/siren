@@ -69,6 +69,15 @@
     <string name="lyrics_probe_fade">위아래 페이드 레이어</string>
     <string name="lyrics_probe_caption">번역 채움</string>
     <string name="lyrics_probe_on">측정 중: %1$s 끔</string>
+    <string name="lyrics_probe_frozen">번역 고정</string>
+    <string name="lyrics_probe_line_layers">줄 레이어</string>
+    <string name="lyrics_probe_glow">글로우</string>
+    <string name="lyrics_probe_web">새 웹 조회</string>
+    <string name="lyrics_auto">가사창 자동 측정</string>
+    <string name="lyrics_auto_idle">누른 뒤 가사 화면을 %1$d초 열어 두기</string>
+    <string name="lyrics_auto_running">가사 화면 %1$d / %2$d초</string>
+    <string name="lyrics_auto_done">끝남: 프레임 보고를 공유하세요</string>
+    <string name="render_sample">그리기 스레드 표본</string>
     <string name="frame_report">프레임 기록</string>
     <string name="show_total">남은 시간 대신 곡 전체 길이 표시</string>
     <string name="shelf_titles_below">앨범아트 아래 제목</string>

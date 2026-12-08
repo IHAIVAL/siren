@@ -69,6 +69,15 @@
     <string name="lyrics_probe_fade">Fade layer</string>
     <string name="lyrics_probe_caption">Translation fill</string>
     <string name="lyrics_probe_on">Measuring: %1$s off</string>
+    <string name="lyrics_probe_frozen">Translation fixed</string>
+    <string name="lyrics_probe_line_layers">Line layers</string>
+    <string name="lyrics_probe_glow">Glow</string>
+    <string name="lyrics_probe_web">New web pages</string>
+    <string name="lyrics_auto">Lyrics page auto measurement</string>
+    <string name="lyrics_auto_idle">Tap, then keep the lyrics page open for %1$d s</string>
+    <string name="lyrics_auto_running">%1$d / %2$d s on the lyrics page</string>
+    <string name="lyrics_auto_done">Done: share the frame report</string>
+    <string name="render_sample">RenderThread sample</string>
     <string name="frame_report">Frame report</string>
     <string name="show_total">Show full length instead of time left</string>
     <string name="shelf_titles_below">Titles under the artwork</string>

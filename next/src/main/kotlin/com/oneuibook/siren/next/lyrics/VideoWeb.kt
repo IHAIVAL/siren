@@ -57,6 +57,7 @@ object VideoWeb {
              f: (Long, VideoOcr.Gray) -> Unit): Int {
         if ("robolectric" == Build.FINGERPRINT || Looper.myLooper() == Looper.getMainLooper()) return -1
         if (!Regex("[A-Za-z0-9_-]{3,20}").matches(videoId)) return -1
+        if (!com.oneuibook.siren.next.playback.HeavyPages.mayOpen()) { log.append("watching: held (no new web page now)\n"); return -1 }
         val a = host() ?: run { log.append("watching: the app has no window open\n"); return -1 }
         synchronized(lock) {
             val q = LinkedBlockingQueue<Any>()

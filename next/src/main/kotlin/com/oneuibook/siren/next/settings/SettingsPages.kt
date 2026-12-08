@@ -154,7 +154,9 @@ private fun Main(m: BrowseModel) {
             GroupRow(name, BIcon.WAVE, com.oneuibook.siren.next.ci.FrameStats.summaryLine(), {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, com.oneuibook.siren.next.ci.FrameStats.report(true))
                 // (2.0.1 b69 item 8 T1: the measurement is over once its report is shared: the switch back to nothing)
+                com.oneuibook.siren.next.ci.LyricsProbe.autoStop()
                 com.oneuibook.siren.next.ci.LyricsProbe.reset()
+                com.oneuibook.siren.next.ci.LyricsProbe.autoDone.value = false
                 runCatching { ctx.startActivity(Intent.createChooser(send, name)) }
             })
             // (2.0.0 b68 item 13 K2: one suspect of the lyrics page's slow frames off at a time, for a measurement on the
@@ -162,7 +164,25 @@ private fun Main(m: BrowseModel) {
             // LyricsProbe, so the lyrics page shows it while it is on)
             val probe = com.oneuibook.siren.next.ci.LyricsProbe.state.intValue
             GroupRow(stringResource(R.string.lyrics_probe), BIcon.WAVE, probeLabel(probe), {
-                com.oneuibook.siren.next.ci.LyricsProbe.set((probe + 1) % 3)
+                com.oneuibook.siren.next.ci.LyricsProbe.set((probe + 1) % com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBES)
+            })
+            // (2.0.1 b69 item 2 L4 b/c: every probe in turn on the lyrics page, twice, then back to nothing; a RenderThread
+            // sample as it starts. The frame report then holds one line per probe from the same minute)
+            val auto = com.oneuibook.siren.next.ci.LyricsProbe
+            val ms = auto.autoMs.intValue
+            val total = (auto.TOTAL_MS / 1000).toInt()
+            GroupRow(stringResource(R.string.lyrics_auto), BIcon.WAVE, when {
+                ms >= 0 -> stringResource(R.string.lyrics_auto_running, ms / 1000, total)
+                auto.autoDone.value -> stringResource(R.string.lyrics_auto_done)
+                else -> stringResource(R.string.lyrics_auto_idle, total)
+            }, { if (ms < 0) auto.autoStart(ctx) })
+            val sample = auto.sampleState.value
+            GroupRow(stringResource(R.string.render_sample), BIcon.WAVE, sample, {
+                val z = auto.sampleZip(ctx) ?: return@GroupRow
+                val send = Intent(Intent.ACTION_SEND).setType("application/zip")
+                    .putExtra(Intent.EXTRA_STREAM, com.oneuibook.siren.next.ShareProvider.uriFor(ctx, z.name))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                runCatching { ctx.startActivity(Intent.createChooser(send, null)) }
             })
             // (speed plan S1: the release-style test build logs the main thread's messages only when asked)
             if (!BuildConfig.DEBUG) {
@@ -178,6 +198,10 @@ private fun Main(m: BrowseModel) {
 internal fun probeLabel(p: Int): String = when (p) {
     1 -> stringResource(R.string.lyrics_probe_fade)
     2 -> stringResource(R.string.lyrics_probe_caption)
+    3 -> stringResource(R.string.lyrics_probe_frozen)
+    4 -> stringResource(R.string.lyrics_probe_line_layers)
+    5 -> stringResource(R.string.lyrics_probe_glow)
+    6 -> stringResource(R.string.lyrics_probe_web)
     else -> stringResource(R.string.lyrics_probe_none)
 }
 

@@ -12,10 +12,24 @@ object LyricsHooks {
     const val PROBE_NO_FADE = 1
     /** The sung line's translation caption drawn without its own layer (no lit part). */
     const val PROBE_NO_CAPTION_FILL = 2
+    /** (2.0.1 b69 L4 b) The captions never read the clock: all drawn dim, nothing lit ("번역 고정"). */
+    const val PROBE_CAPTION_FROZEN = 3
+    /** (L4 b) The line bands drawn without a graphics layer each. */
+    const val PROBE_NO_LINE_LAYERS = 4
+    /** (L4 b) The lines' glow off. */
+    const val PROBE_NO_GLOW = 5
+    /** (L4 b) Switched by the app: no new hidden web page (lyrics search, video) while it is on. */
+    const val PROBE_WEB_HOLD = 6
+    /** How many probes there are, [PROBE_NONE] included. */
+    const val PROBES = 7
 
     @JvmField @Volatile var begin: ((String) -> Long)? = null
     @JvmField @Volatile var end: ((String, Long) -> Unit)? = null
-    @JvmField @Volatile var probe: Int = PROBE_NONE
+    /** (2.0.1 L4 b: Compose state, so lines already on screen follow a switch made while they are shown) */
+    private val probeState = androidx.compose.runtime.mutableIntStateOf(PROBE_NONE)
+    var probe: Int
+        get() = probeState.intValue
+        set(v) { probeState.intValue = v }
 
     /**
      * (2.0.1 b69 item 2 L1/L4) Caption rows (translation or pronunciation) drawn since the app last read it: with the

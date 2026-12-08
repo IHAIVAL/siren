@@ -269,6 +269,9 @@ object FrameStats {
     /** The screen [page] named last, without the probe. */
     @Volatile private var pageBase: String? = null
 
+    /** The screen shown now as [page] named it (no probe in it), e.g. "lyrics page"; null: none named. */
+    @JvmStatic fun pageBaseName(): String? = pageBase
+
     /** (2.0.1 b69 T1/L4) The lyrics probe changed while a screen is shown: its next frames go under the new name. */
     @JvmStatic fun probeChanged() = page(pageBase)
 
@@ -278,6 +281,10 @@ object FrameStats {
     @JvmStatic fun probeName(p: Int): String = when (p) {
         com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NO_FADE -> "fade layer"
         com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NO_CAPTION_FILL -> "caption fill"
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_CAPTION_FROZEN -> "caption clock"
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NO_LINE_LAYERS -> "line layers"
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_NO_GLOW -> "glow"
+        com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBE_WEB_HOLD -> "new web pages"
         else -> "none"
     }
 
@@ -351,6 +358,7 @@ object FrameStats {
         val sec = sections.entries.filter { it.value[1] > 0 }.sortedByDescending { it.value[3] }.take(10)
         sb.append(pageLines())
         sb.append(lyricsLine()).append('\n')
+        sb.append(LyricsProbe.line()).append('\n')
         if (sec.isNotEmpty()) {
             sb.append("sections (avg ms, max ms, ms in slow frames):\n")
             for ((name, a) in sec) sb.append("  ").append(name).append(": ").append(ms(a[0] / a[1])).append(", ").append(ms(a[2]))
@@ -381,6 +389,7 @@ object FrameStats {
             .append(" pregenNow=").append(com.oneuibook.siren.next.pregen.Pregen.running).append(" jankyWhilePregen=").append(jankyPregen).append('\n')
         sb.append(pageLines())
         sb.append(lyricsLine(reset)).append('\n')
+        sb.append(LyricsProbe.line()).append('\n')
         sb.append("total ms histogram:")
         var lo = 0L
         for (b in buckets.indices) {
