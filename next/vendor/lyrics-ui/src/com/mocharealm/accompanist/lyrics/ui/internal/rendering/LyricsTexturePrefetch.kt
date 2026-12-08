@@ -39,6 +39,8 @@ internal fun LyricsTexturePrefetch(
                 }
             }
             .collectLatest { visible ->
+                // (Siren 2.0.3 R1: the window is kept whole in the cache before any of it is made)
+                resources.warm(visible)
                 val pages = linkedSetOf<ImageBitmap>()
                 for (line in visible) {
                     pages.addAll(resources.prepareRaster(line).pages)

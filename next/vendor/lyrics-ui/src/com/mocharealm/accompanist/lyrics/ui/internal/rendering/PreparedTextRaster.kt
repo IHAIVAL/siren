@@ -55,12 +55,16 @@ internal class PreparedRowLayers(
         runs = Array(row.runs.size) { runIndex ->
             val run = row.runs[runIndex]
             val builtin = DefaultLyricsProfiles.any { it === run.profile }
-            fun text(unit: ProfileTextUnit): TextLayer {
+            fun text(unit: ProfileTextUnit, pad: Int): TextLayer {
                 val target = if (builtin) atlas(unit.layout) else coloredAtlas()
-                return target.text(run.profile, unit, color, cacheable = builtin)
+                return target.text(run.profile, unit, color, cacheable = builtin, padding = pad)
             }
             Array(run.groups.size) { groupIndex ->
                 val group = run.groups[groupIndex]
+                // (Siren 2.0.3 R2 b: the glow's blur needs room round a tile; a tile without glow only the sampler's
+                // texel. 2.0.2 padded every tile by 32 px a side, most of a line raster's ~2.4 MB)
+                val pad = if (group.effects.glow) GLOW_PADDING else PLAIN_PADDING
+                fun text(unit: ProfileTextUnit) = text(unit, pad)
                 val combined = group.staticText?.let { text(it) }
                 GroupLayers(
                     combined?.let { GlyphQuad(it, group.staticPosition, group = group, animated = row.animated) },
@@ -232,7 +236,13 @@ private data class DefaultTextRasterKey(
     val right: Float,
     val sourceRange: TextRange?,
     val bakedColor: Color?,
+    /** (Siren 2.0.3) a glow tile and a plain one of the same text are different tiles */
+    val padding: Int,
 )
+
+/** (Siren 2.0.3 R2 b) Room round a tile whose group glows (the blur reaches past the glyphs), and round any other. */
+internal const val GLOW_PADDING = 32
+internal const val PLAIN_PADDING = 4
 
 private data class PhoneticRasterKey(val layout: TextLayoutInput, val bakedColor: Color?)
 
@@ -275,17 +285,18 @@ private class TextAtlas(
         text: ProfileTextUnit,
         color: Color,
         cacheable: Boolean,
+        padding: Int = GLOW_PADDING,
     ): TextLayer {
         val bakedColor = color.takeUnless { tintable }
         val drawColor = bakedColor ?: Color.White
         val height = ceil(text.height).toInt()
-        if (!cacheable) return add(text.width, height, 32) {
+        if (!cacheable) return add(text.width, height, padding) {
             with(profile) { draw(text, drawColor, Shadow.None) }
         }
         val key = DefaultTextRasterKey(
-            profile, text.layout.layoutInput, text.left, text.right, text.sourceRange, bakedColor,
+            profile, text.layout.layoutInput, text.left, text.right, text.sourceRange, bakedColor, padding,
         )
-        return cached(key, text.width, height, 32) {
+        return cached(key, text.width, height, padding) {
             with(profile) { draw(text, drawColor, Shadow.None) }
         }
     }

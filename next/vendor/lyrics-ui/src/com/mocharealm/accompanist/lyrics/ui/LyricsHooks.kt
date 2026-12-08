@@ -48,4 +48,6 @@ object LyricsHooks {
     /** (L4 (a)) Lines rasterized (their glyph pages made) since the app last read it, and those pages' bytes. */
     @JvmField val rasterized = java.util.concurrent.atomic.AtomicLong()
     @JvmField val rasterBytes = java.util.concurrent.atomic.AtomicLong()
+    /** (Siren 2.0.3 R4) Line rasters evicted before they were ever drawn (made for nothing). */
+    @JvmField val evictedUnused = java.util.concurrent.atomic.AtomicLong()
 }

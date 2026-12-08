@@ -249,7 +249,7 @@ fun LyricsPage(
     val seek by rememberUpdatedState(onSeek)
     KaraokeLyricsView(
         rememberLyricsLazyListState(), lyrics, clock(position),
-        { line -> seek(line.start.toLong()) }, {},
+        { line -> com.oneuibook.siren.next.ci.FrameStats.seeked(); seek(line.start.toLong()) }, {},
         modifier = modifier.probeNote(),
         normalLineTextStyle = main,
         translationTextStyle = sub,

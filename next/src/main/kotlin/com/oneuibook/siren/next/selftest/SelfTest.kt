@@ -360,7 +360,7 @@ object SelfTest {
         val it = add("device", "lyrics page frames")
         val fs = com.oneuibook.siren.next.ci.FrameStats
         // (2.0.1 b69 L4: what the lyrics library drew, and the automatic measurement and RenderThread sample)
-        val lines = (fs.pageLines() + fs.lyricsLine() + "\n" + com.oneuibook.siren.next.ci.LyricsProbe.line()).trim()
+        val lines = (fs.pageLines() + fs.lyricsLine() + "\n" + fs.rasterLine() + "\n" + com.oneuibook.siren.next.ci.LyricsProbe.line()).trim()
         val page = lines.lineSequence().firstOrNull { l -> l.startsWith("lyrics page:") }
         val late = page?.substringAfterLast("late ")?.substringBefore(" %")?.toDoubleOrNull()
         when {

@@ -201,6 +201,7 @@ object FrameStats {
                 a[2] += total; a[3] += p[1] + p[2] + p[3] + p[4]; a[4] += p[5] + p[6]; a[5] += gpu
             }
             frames++
+            countAfterSeek(intended, total, isJank)
             dropped += drop
             deadlineSum += deadline
             val totalMs = total / 1_000_000L
@@ -311,8 +312,58 @@ object FrameStats {
         val h = com.mocharealm.accompanist.lyrics.ui.LyricsHooks
         val s = String.format(Locale.US, "lyrics drawing: captions drawn %d (reading the clock %d), line layers now %d, lines rasterized %d (%.1f MB)",
             h.captionDraws, h.captionClockReads, h.lineLayers, h.rasterized.get(), h.rasterBytes.get() / 1e6)
-        if (reset) { h.captionDraws = 0; h.captionClockReads = 0; h.rasterized.set(0); h.rasterBytes.set(0) }
+        if (reset) {
+            h.captionDraws = 0; h.captionClockReads = 0; h.rasterized.set(0); h.rasterBytes.set(0); h.evictedUnused.set(0)
+            com.oneuibook.siren.next.look.Stage.pouredMade.set(0)
+            rasterSince = SystemClock.elapsedRealtime()
+            synchronized(lock) { seeks = 0; seekFrames = 0; seekLate = 0; seekOver50 = 0; seekWorst = 0L }
+        }
         return s
+    }
+
+    /**
+     * 2.0.3 R4: lines rasterized a second and those evicted before they were drawn (since the last reset), and the frames
+     * in the second after each lyrics seek.
+     */
+    @JvmStatic fun rasterLine(): String {
+        val h = com.mocharealm.accompanist.lyrics.ui.LyricsHooks
+        val secs = ((SystemClock.elapsedRealtime() - rasterSince) / 1000.0).coerceAtLeast(1.0)
+        return String.format(Locale.US, "lyrics rasters: %.2f lines / s, evicted before drawn %d; poured backgrounds blurred %d\n",
+            h.rasterized.get() / secs, h.evictedUnused.get(), com.oneuibook.siren.next.look.Stage.pouredMade.get()) + seekLine()
+    }
+
+    // ---- (2.0.3 R4, user "가사 끌어내려서 타임스탬프 이동 직후 버벅임") the frames in the second after a lyrics seek ----
+    @Volatile private var rasterSince = SystemClock.elapsedRealtime()
+    /** System.nanoTime of the last seek from a lyric line (0: none yet). */
+    @Volatile private var seekAt = 0L
+    private var seeks = 0
+    private var seekFrames = 0
+    private var seekLate = 0
+    private var seekOver50 = 0
+    private var seekWorst = 0L
+    private const val AFTER_SEEK_NS = 1_000_000_000L
+
+    /** A lyric line was tapped to seek: the frames of the next second are counted apart. */
+    @JvmStatic fun seeked() {
+        seekAt = System.nanoTime()
+        synchronized(lock) { seeks++ }
+    }
+
+    /** Counts a frame that began [intended] (System.nanoTime) and took [total] ns, if it is within a second of a seek. Under [lock]. */
+    internal fun countAfterSeek(intended: Long, total: Long, late: Boolean) {
+        val at = seekAt
+        if (at == 0L || intended < at || intended - at > AFTER_SEEK_NS) return
+        seekFrames++
+        if (late) seekLate++
+        if (total > 50_000_000L) seekOver50++
+        if (total > seekWorst) seekWorst = total
+    }
+
+    /** "after lyrics seeks: 3 seeks, 180 frames in the second after, late 4, over 50 ms 0, worst 31.2 ms" (target: none over 50 ms). */
+    @JvmStatic fun seekLine(): String = synchronized(lock) {
+        if (seeks == 0) "after lyrics seeks: none" else String.format(Locale.US,
+            "after lyrics seeks: %d seeks, %d frames in the second after, late %d, over 50 ms %d, worst %s ms",
+            seeks, seekFrames, seekLate, seekOver50, ms(seekWorst))
     }
 
     private fun ms(ns: Long): String = String.format(Locale.US, "%.1f", ns / 1e6)
@@ -357,7 +408,7 @@ object FrameStats {
         }
         val sec = sections.entries.filter { it.value[1] > 0 }.sortedByDescending { it.value[3] }.take(10)
         sb.append(pageLines())
-        sb.append(lyricsLine()).append('\n')
+        sb.append(lyricsLine()).append('\n').append(rasterLine()).append('\n')
         sb.append(LyricsProbe.line()).append('\n')
         if (sec.isNotEmpty()) {
             sb.append("sections (avg ms, max ms, ms in slow frames):\n")
@@ -388,7 +439,7 @@ object FrameStats {
             .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms")
             .append(" pregenNow=").append(com.oneuibook.siren.next.pregen.Pregen.running).append(" jankyWhilePregen=").append(jankyPregen).append('\n')
         sb.append(pageLines())
-        sb.append(lyricsLine(reset)).append('\n')
+        sb.append(rasterLine()).append('\n').append(lyricsLine(reset)).append('\n')
         sb.append(LyricsProbe.line()).append('\n')
         sb.append("total ms histogram:")
         var lo = 0L
