@@ -59,6 +59,11 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
     private val showingLines: List<List<PreparedLine>>
     private var previousRows: List<PreparedRow> = emptyList()
     private val cursor: BoundaryCursor
+    // (Siren, 2.0.1 b69 item 2 L1) the lines being sung between caption boundaries, for [LinePlaybackState.captionSung]
+    private val captionBoundaries: IntArray
+    private val captionLines: List<List<PreparedLine>>
+    private val captionCursor: BoundaryCursor
+    private var sungCaptions: List<PreparedLine> = emptyList()
     private var previousTime = Int.MIN_VALUE
     private var initialized = false
     val focus = mutableStateOf(FocusState(0, emptyList(), null, false))
@@ -216,6 +221,10 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
         hidingLines = orderedEvents.map { it.value.hidingLines }
         showingLines = orderedEvents.map { it.value.showingLines }
         cursor = BoundaryCursor(boundaries)
+        val sung = captionWindows(prepared.allLines)
+        captionBoundaries = sung.first
+        captionLines = sung.second
+        captionCursor = BoundaryCursor(captionBoundaries)
     }
 
     fun update(time: Int) {
@@ -247,6 +256,12 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
             focus.value = focusStates[index]
         }
         for (index in previousRows.indices) state.row(previousRows[index]).time.intValue = time
+        if (captionCursor.advance(time)) {
+            val now = captionLines.getOrNull(captionCursor.index) ?: emptyList()
+            for (line in sungCaptions) if (line !in now) state.line(line).captionSung.value = false
+            for (line in now) state.line(line).captionSung.value = true
+            sungCaptions = now
+        }
         previousTime = time
         initialized = true
     }
@@ -257,4 +272,19 @@ internal class LyricsPlaybackTimeline(lyrics: SyncedLyrics, prepared: PreparedLy
             time >= row.end -> Int.MAX_VALUE
             else -> time
         }
+}
+
+/**
+ * (Siren, 2.0.1 b69 item 2 L1) Boundaries where a line starts or stops being sung (its first syllable's start, its last
+ * one's end + 1: [com.mocharealm.accompanist.lyrics.ui.internal.rendering.captionProgress] is 0 outside that), and for
+ * each interval from a boundary to the next the lines sung in it. Before the first boundary none is.
+ */
+internal fun captionWindows(lines: List<PreparedLine>): Pair<IntArray, List<List<PreparedLine>>> {
+    val windows = lines.mapNotNull { line ->
+        val ys = line.source.syllables
+        if (ys.isEmpty()) null else Triple(line, ys.first().start, (ys.last().end.toLong() + 1).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+    }.filter { it.third > it.second }
+    val times = (windows.map { it.second } + windows.map { it.third }).distinct().sorted().toIntArray()
+    val sets = times.map { t -> windows.filter { t >= it.second && t < it.third }.map { it.first } }
+    return times to sets
 }

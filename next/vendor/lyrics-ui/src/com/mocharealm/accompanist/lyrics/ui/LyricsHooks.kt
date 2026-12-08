@@ -16,4 +16,15 @@ object LyricsHooks {
     @JvmField @Volatile var begin: ((String) -> Long)? = null
     @JvmField @Volatile var end: ((String, Long) -> Unit)? = null
     @JvmField @Volatile var probe: Int = PROBE_NONE
+
+    /**
+     * (2.0.1 b69 item 2 L1/L4) Caption rows (translation or pronunciation) drawn since the app last read it: with the
+     * clock read only for the sung line, a frame draws about as many as lines are sung. Main thread.
+     */
+    @JvmField var captionDraws: Long = 0
+    /**
+     * (2.0.1 b69 item 2 L1) Of [captionDraws], those that read the clock: each one is drawn again at the next frame, the
+     * rest only when something else changes. Main thread.
+     */
+    @JvmField var captionClockReads: Long = 0
 }

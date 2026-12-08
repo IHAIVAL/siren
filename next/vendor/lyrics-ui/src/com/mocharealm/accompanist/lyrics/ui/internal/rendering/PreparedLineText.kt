@@ -26,6 +26,7 @@ import com.mocharealm.accompanist.lyrics.ui.internal.effects.rememberLineVariant
 import com.mocharealm.accompanist.lyrics.ui.internal.diagnostics.traceLyrics
 import com.mocharealm.accompanist.lyrics.ui.internal.diagnostics.lyricsTraceEnabled
 import com.mocharealm.accompanist.lyrics.ui.internal.diagnostics.setLyricsTraceCounter
+import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
 import com.mocharealm.accompanist.lyrics.ui.internal.playback.LyricsPlaybackState
 import com.mocharealm.accompanist.lyrics.ui.preparation.LineVariantBinding
 import com.mocharealm.accompanist.lyrics.ui.preparation.PreparedLine
@@ -308,7 +309,7 @@ private fun PreparedLineContent(
                 ) {
                     // (Siren, 0.0.8 b49 feedback 1: while its line is sung the caption lights from the left with it, as
                     // the app's preview caption does; before and after, as published)
-                    drawCaption(layout, activeColor, captionProgress(prepared.source, currentTimeProvider()), lit = false)
+                    drawCaption(layout, activeColor, captionK(playback, prepared, currentTimeProvider), lit = false)
                 }
             }
         }
@@ -322,7 +323,7 @@ private fun PreparedLineContent(
                 ) {
                     // (Siren, 0.0.12 feedback A: the app puts its translation caption in this row (LyricsView), so the
                     // sung-words lighting has to be here too; 0.0.10 lit only the translation row, which the app hides)
-                    drawCaption(layout, activeColor, captionProgress(prepared.source, currentTimeProvider()), lit = true)
+                    drawCaption(layout, activeColor, captionK(playback, prepared, currentTimeProvider), lit = true)
                 }
             }
         }
@@ -467,6 +468,18 @@ private fun rowTime(env: BandRenderEnv, row: PreparedRow): Int {
 
 private fun BandRenderEnv.blend(blending: Boolean, reveal: Float, aligned: Boolean): UnitBlend? =
     if (!blending || binding == null) null else UnitBlend(binding, reveal, aligned)
+
+/**
+ * (Siren, 2.0.1 b69 item 2 L1) The caption's lit share for this frame. The clock is read only while [line] is sung
+ * ([LinePlaybackState.captionSung], set by the timeline at the line's start and end), so the other captions on screen
+ * are not drawn again every frame; they stay dim (0) as [captionProgress] says outside the line's time.
+ */
+internal fun captionK(playback: LyricsPlaybackState, line: PreparedLine, now: () -> Int): Float {
+    LyricsHooks.captionDraws++
+    if (!playback.line(line).captionSung.value) return 0f
+    LyricsHooks.captionClockReads++
+    return captionProgress(line.source, now())
+}
 
 /** (Siren) How much of [line] is sung at [t], by its letters (0 outside the line's time): the app's LyricsAcc.progress. */
 internal fun captionProgress(line: KaraokeLine, t: Int): Float {
