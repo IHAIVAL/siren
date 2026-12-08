@@ -1,0 +1,89 @@
+package com.oneuibook.siren.next.ui
+
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.RectF
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
+import org.robolectric.RuntimeEnvironment
+import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
+import com.mocharealm.accompanist.lyrics.ui.internal.rendering.drawCaption
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * 2.0.1 b69 item 2 L2 (and item 8 T2): the sung line's caption is lit without a layer of its own: no saveLayer while it
+ * is drawn, its first letters as bright as the line, its last ones dim, as with the layer it had before.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35])
+class CaptionLitTest {
+    @After fun reset() { LyricsHooks.probe = LyricsHooks.PROBE_NONE }
+
+    private class Counting(b: Bitmap) : android.graphics.Canvas(b) {
+        var layers = 0
+        override fun saveLayer(bounds: RectF?, paint: Paint?): Int { layers++; return super.saveLayer(bounds, paint) }
+        override fun saveLayer(left: Float, top: Float, right: Float, bottom: Float, paint: Paint?): Int { layers++; return super.saveLayer(left, top, right, bottom, paint) }
+        @Suppress("DEPRECATION") override fun saveLayer(bounds: RectF?, paint: Paint?, saveFlags: Int): Int { layers++; return super.saveLayer(bounds, paint, saveFlags) }
+        @Suppress("DEPRECATION") override fun saveLayer(left: Float, top: Float, right: Float, bottom: Float, paint: Paint?, saveFlags: Int): Int { layers++; return super.saveLayer(left, top, right, bottom, paint, saveFlags) }
+        override fun saveLayerAlpha(bounds: RectF?, alpha: Int): Int { layers++; return super.saveLayerAlpha(bounds, alpha) }
+        override fun saveLayerAlpha(left: Float, top: Float, right: Float, bottom: Float, alpha: Int): Int { layers++; return super.saveLayerAlpha(left, top, right, bottom, alpha) }
+    }
+
+    private fun bright(b: Bitmap, x0: Int, x1: Int, min: Int): Int {
+        var n = 0
+        for (y in 0 until b.height) for (x in x0.coerceAtLeast(0) until x1.coerceAtMost(b.width)) {
+            val c = b.getPixel(x, y)
+            if ((c shr 16 and 255) > min && (c shr 8 and 255) > min && (c and 255) > min) n++
+        }
+        return n
+    }
+
+    /** The caption "가나다라마바사아자차" drawn white on black with [k] of it sung: the picture and the layers opened. */
+    private fun draw(k: Float): Pair<Bitmap, Int> {
+        val ctx = RuntimeEnvironment.getApplication()
+        val density = Density(2f)
+        val measurer = TextMeasurer(createFontFamilyResolver(ctx), density, LayoutDirection.Ltr)
+        val layout = measurer.measure("가나다라마바사아자차", TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold), constraints = Constraints(maxWidth = 2000))
+        val w = layout.size.width + 20; val h = layout.size.height
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLACK) }
+        val c = Counting(bmp)
+        CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), Size(w.toFloat(), h.toFloat())) {
+            drawCaption(layout, Color.White, k, lit = true)
+        }
+        return bmp to c.layers
+    }
+
+    @Test fun sungPartLitWithoutALayer() {
+        val (half, layers) = draw(0.3f)
+        assertEquals("layers opened for the lit caption", 0, layers)
+        val w = half.width
+        assertTrue("the first letters lit", bright(half, 0, w / 5, 200) > 20)
+        assertTrue("the last letters not lit", bright(half, w * 3 / 5, w, 200) == 0)
+        assertTrue("the last letters drawn dim", bright(half, w * 3 / 5, w, 25) > 20)
+        // (all of it sung: lit to the end; none: the phonetic row as published, all lit)
+        val (all, _) = draw(1f)
+        assertTrue("all lit", bright(all, w * 3 / 5, w, 200) > 20)
+        // (b68 K2 probe: the lit part not drawn, the caption dim)
+        LyricsHooks.probe = LyricsHooks.PROBE_NO_CAPTION_FILL
+        val (probe, _) = draw(0.3f)
+        assertTrue("probe: nothing lit", bright(probe, 0, w, 200) == 0)
+        assertTrue("probe: drawn dim", bright(probe, 0, w / 5, 25) > 20)
+    }
+}
