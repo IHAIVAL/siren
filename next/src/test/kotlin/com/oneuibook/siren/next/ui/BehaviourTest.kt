@@ -2199,7 +2199,7 @@ abstract class BehaviourRig {
         }
         // (b68 item 1 B2', user "커버는 자르지 않고 메인은 … 이쁘게": a clip with baked black bands shows its picture alone
         // on the main screens, its file reaching past the picture's top, clipped; the cover screen and phones keep the
-        // whole file from the stage's top)
+        // whole file, 2.5.0: its picture placed by the setting, CV12)
         fun clipView(): android.view.TextureView? {
             fun find(v: android.view.View): android.view.TextureView? = when (v) {
                 is android.view.TextureView -> v
@@ -2234,8 +2234,13 @@ abstract class BehaviourRig {
         val pv = clipView()
         val pTop = pv?.let { viewTop(it) }
         val pStage = lay().let { it.clipStage ?: it.stage ?: it.pane }
-        check("CV12", "폰 / 커버 화면: 띠가 있어도 파일 통째로, 무대 맨 위부터", pv != null && pTop != null && kotlin.math.abs(pTop - pStage.t) < 1f,
-            "kind=${kind()} view=${pv?.width}x${pv?.height} top=$pTop stage=$pStage")
+        // (2.5.0 V1/V2, user "커버에서도 조금은 위로 … 앱내 설정값으로": the whole file still, its picture at the setting's
+        // share of the open space above the plateau, 50 % by default; was: the file from the stage's top)
+        val pPos = com.oneuibook.siren.next.settings.Looks.canvasPosCover / 100f
+        val pWant = com.oneuibook.siren.next.layout.CanvasFit.placed(pStage, 720, 1280, 22 * 1280 / 100, 22 * 1280 / 100, false, lay().plateau, pPos).file
+        check("CV12", "폰 / 커버 화면: 띠가 있어도 파일 통째로, 그림은 플래토 위 빈 공간의 설정 자리 (기본 50 %)",
+            pv != null && pTop != null && kotlin.math.abs(pTop - pWant.t) < 1f && kotlin.math.abs(pv.height / d - pWant.h) < 2f && pPos == 0.5f,
+            "kind=${kind()} view=${pv?.width}x${pv?.height} top=$pTop want=$pWant pos=$pPos stage=$pStage")
         at(0f)
         app.canvas = keepStore
         app.clips = keepClips
