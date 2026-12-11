@@ -242,7 +242,8 @@ class SirenApp : Application() {
         library.onArt = { key, picture -> main.post { local.artChanged(key, picture) } }
         local.onArtChanged = { art.remake(it) }
         // (the songs are read at start when the permission is there; the last on-device queue comes back, paused)
-        if (!ci) library.load { main.post { local.restore() } }
+        // (then the shared playlist's queue it played from, user "이어가": ▶ goes on with it)
+        if (!ci) library.load { main.post { local.restore(); restoreMixed(prefs) } }
         sessionPlayer = StorePlayer({ store.value }, play)
         // (covers are read on their own two threads, the mirrors made one at a time on another)
         art = if (ci) TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), Executors.newFixedThreadPool(2), fetch = com.oneuibook.siren.next.ci.CiSpotify::image)
@@ -520,6 +521,15 @@ class SirenApp : Application() {
                     yes = getString(if (same.local) R.string.upl_ask_yes_local else R.string.upl_ask_yes_spotify),
                     no = getString(R.string.upl_ask_no), answer = answer))
             }
+            override fun keep(saved: com.oneuibook.siren.next.playlist.MixedQueue.Saved?) {
+                val k = com.oneuibook.siren.next.playlist.MixedQueue.PREF_SAVED
+                prefs.edit().apply { if (saved == null) remove(k) else putString(k, saved.encode()) }.apply()
+            }
+            override fun showPaused(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) {
+                val t = e.toTrack() ?: return
+                store.update { if (it.track != null) it else it.copy(track = t, playback = com.oneuibook.siren.next.state.Playback(
+                    reportedAtMs = SystemClock.elapsedRealtime(), durationMs = t.durationMs)) }
+            }
             override fun say(res: Int) = this@SirenApp.say(getString(res))
             override fun position() = store.value.playback.positionAt(SystemClock.elapsedRealtime())
             override fun seek(ms: Long) = play.seek(ms)
@@ -540,6 +550,19 @@ class SirenApp : Application() {
                     override fun onAvailable(network: android.net.Network) { main.post { likes.onNetworkBack(); sync.onNetworkBack() } }
                 })
         }
+    }
+
+    /**
+     * The shared playlist's queue as it was when the app last closed (user "이어가"), back without playing: not over
+     * something already playing, and forgotten when its playlist or its song is gone.
+     */
+    private fun restoreMixed(prefs: android.content.SharedPreferences) {
+        val k = com.oneuibook.siren.next.playlist.MixedQueue.PREF_SAVED
+        val saved = com.oneuibook.siren.next.playlist.MixedQueue.Saved.decode(prefs.getString(k, null)) ?: return
+        val s = store.value
+        if (s.playback.playing || mixed.isActive) return
+        val pl = browse.playlists?.get(saved.playlistId)
+        if (pl == null || !mixed.restore(saved, pl, s.track?.id)) prefs.edit().remove(k).apply()
     }
 
     /**

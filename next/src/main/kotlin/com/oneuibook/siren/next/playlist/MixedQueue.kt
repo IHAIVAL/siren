@@ -40,6 +40,10 @@ class MixedQueue(
          * 확인 후 재생"); [answer] on the main thread, true to play it. Without a way to ask, it plays as before.
          */
         fun confirm(e: Entry, same: Entry, answer: (Boolean) -> Unit) = answer(true)
+        /** The queue to keep for the next start of the app ([Saved.encode]), or null when it is off (user "이어가"). */
+        fun keep(saved: Saved?) {}
+        /** After a restart, with nothing in the player: [e] shown paused, so ▶ is there to go on with it. */
+        fun showPaused(e: Entry) {}
         fun say(res: Int)
         fun position(): Long
         fun seek(ms: Long)
@@ -50,7 +54,30 @@ class MixedQueue(
         fun changed()
     }
 
+    /**
+     * What is kept across a restart: the playlist, its songs as they were (their uris, to see whether it was edited
+     * since), the queue's order as places in that list, where it is, and shuffle.
+     */
+    data class Saved(val playlistId: String, val uris: List<String>, val slots: List<Int>, val index: Int, val shuffle: Boolean) {
+        /** Lines: a version, the id, shuffle, the index, the places, then one uri a line. */
+        fun encode(): String = (listOf("1", playlistId, if (shuffle) "1" else "0", index.toString(), slots.joinToString(",")) + uris).joinToString("\n")
+
+        companion object {
+            fun decode(text: String?): Saved? {
+                val l = text?.split("\n") ?: return null
+                if (l.size < 6 || l[0] != "1" || l[1].isEmpty()) return null
+                val slots = if (l[4].isEmpty()) emptyList() else l[4].split(",").map { it.toIntOrNull() ?: return null }
+                val uris = l.drop(5)
+                val index = l[3].toIntOrNull() ?: return null
+                if (slots.isEmpty() || index !in slots.indices || slots.any { it !in uris.indices }) return null
+                return Saved(l[1], uris, slots, index, l[2] == "1")
+            }
+        }
+    }
+
     companion object {
+        /** The app's settings key of the kept queue ([Saved.encode]). */
+        const val PREF_SAVED = "mixed_queue"
         /** A Spotify song's first states are not read (old: 1.5 s). */
         const val START_GRACE_MS = 1500L
         /** How many of the songs after this one the player state lists (old queue panel: 500). */
@@ -81,6 +108,9 @@ class MixedQueue(
     private var spotifyExpected = ""
     private var spotifySawPlaying = false
     private var lastPos = 0L
+    /** Brought back after a restart and not played yet: ▶ plays the song it was on ([resume]). */
+    var waiting = false
+        private set
 
     val isActive: Boolean get() = active && queue.isNotEmpty()
     fun fullQueue(): List<Entry> = ArrayList(queue)
@@ -96,7 +126,8 @@ class MixedQueue(
         standIn = null
         spotifyExpected = ""
         spotifySawPlaying = false
-        if (was) backend.changed()
+        waiting = false
+        if (was) { backend.keep(null); backend.changed() }
     }
 
     /** Plays [pl] from its [start]-th song; [shuffle]: the rest in a random order (old play: Player.shuffle = shuffle). */
@@ -131,7 +162,46 @@ class MixedQueue(
         shuffle = on
         if (on) shuffleRest()
         else { queue.clear(); queue.addAll(original); slots.clear(); slots.addAll(original.indices); index = cur.coerceIn(0, queue.size - 1) }
+        kept()
         backend.changed()
+    }
+
+    private fun kept() = backend.keep(Saved(playlistId, original.map { it.uri }, ArrayList(slots), index, shuffle))
+
+    /**
+     * After a restart (user "이어가"): the queue kept in [saved] is back on [pl], nothing played. When the playlist was
+     * edited since, it goes on from the same song in the list as it is now. [playerOn]: the song the player shows (a file
+     * the phone's player brought back paused): when it is this queue's song ▶ just goes on with it, else ▶ plays it
+     * here ([resume]). False (nothing back) for another playlist, an empty one, or the song gone from it.
+     */
+    fun restore(saved: Saved, pl: UnifiedPlaylists.Playlist, playerOn: TrackId?): Boolean {
+        if (isActive || pl.id != saved.playlistId || pl.tracks.isEmpty()) return false
+        val same = pl.tracks.map { it.uri } == saved.uris
+        val at = if (same) -1 else pl.tracks.indexOfFirst { it.uri == saved.uris[saved.slots[saved.index]] }
+        if (!same && at < 0) return false
+        active = true
+        playlistId = pl.id; name = pl.name; art = pl.coverArt().ifEmpty { null }
+        original.clear(); original.addAll(pl.tracks)
+        slots.clear(); slots.addAll(if (same) saved.slots else pl.tracks.indices.toList())
+        queue.clear(); for (i in slots) queue.add(original[i])
+        index = if (same) saved.index else at
+        shuffle = saved.shuffle
+        if (!same && shuffle) shuffleRest()
+        standIn = null
+        val cur = queue[index]
+        waiting = cur.trackId() != playerOn
+        if (waiting && playerOn == null) backend.showPaused(cur)
+        if (!cur.local) { spotifyStart = clock(); spotifyExpected = cur.id; spotifySawPlaying = false; lastPos = 0L }
+        kept()
+        backend.changed()
+        return true
+    }
+
+    /** ▶ after a restart: the song the queue was on plays (from its start); false when there is nothing to resume. */
+    fun resume(): Boolean {
+        if (!waiting || !isActive) return false
+        playCurrent()
+        return true
     }
 
     fun toggleShuffle() = setShuffle(!shuffle)
@@ -203,9 +273,11 @@ class MixedQueue(
     }
 
     private fun playCurrent() {
+        waiting = false
         if (!isActive || index !in queue.indices) return
         playGen++
         standIn = null
+        kept()
         val e = queue[index]
         dispatching = true
         try {

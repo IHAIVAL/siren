@@ -51,6 +51,11 @@ class MixedQueueTest {
         var asked = 0
         var holdAsk = false
         override fun confirm(e: Entry, same: Entry, answer: (Boolean) -> Unit) { asked++; if (holdAsk) asks += answer else answer(true) }
+        /** The queue last kept for the next start, and the songs shown paused after one. */
+        var kept: MixedQueue.Saved? = null
+        val shown = ArrayList<Entry>()
+        override fun keep(saved: MixedQueue.Saved?) { kept = saved }
+        override fun showPaused(e: Entry) { shown += e }
     }
 
     private var now = 10_000L
@@ -342,5 +347,73 @@ class MixedQueueTest {
         q.jumpTo(0)
         assertEquals("the same ISRC is not asked", asked, b.asked)
         assertEquals("local:77@upl:p1/Mix", b.log.last())
+    }
+
+    @Test fun theKeptQueueReadsBackAndBadTextIsNothing() {
+        val a = MixedQueue.Saved("p1", listOf("spotify:track:a", "content://media/2", "spotify:track:a"), listOf(2, 0, 1), 1, true)
+        assertEquals(a, MixedQueue.Saved.decode(a.encode()))
+        assertNull(MixedQueue.Saved.decode(null))
+        assertNull(MixedQueue.Saved.decode(""))
+        assertNull(MixedQueue.Saved.decode("2\np1\n0\n0\n0\nspotify:track:a"))
+        assertNull("an index past the queue", MixedQueue.Saved.decode("1\np1\n0\n3\n0\nspotify:track:a"))
+        assertNull("a place past the list", MixedQueue.Saved.decode("1\np1\n0\n0\n4\nspotify:track:a"))
+    }
+
+    @Test fun theQueueIsKeptAtEverySongAndForgottenWhenItStops() {
+        q.play(pl, 1, false)
+        assertEquals(MixedQueue.Saved("p1", pl.tracks.map { it.uri }, listOf(0, 1, 2), 1, false), b.kept)
+        q.next()
+        assertEquals(2, b.kept!!.index)
+        q.setShuffle(true)
+        assertTrue(b.kept!!.shuffle)
+        q.clearActive()
+        assertNull(b.kept)
+    }
+
+    @Test fun afterARestartTheSameOrderComesBackAndPlaysOnlyOnPlay() {
+        val big = pl.copy(tracks = (1..12).map { Entry(UnifiedPlaylists.SRC_SPOTIFY, "t$it", "spotify:track:t$it", "T$it", "A") } + l2)
+        q.play(big, 3, true)
+        q.next(); q.next()
+        val order = q.fullQueue()
+        val saved = MixedQueue.Saved.decode(b.kept!!.encode())!!
+
+        val b2 = Fake()
+        val q2 = MixedQueue(b2, { now }, { Random(99) })
+        assertTrue(q2.restore(saved, big, null))
+        assertTrue(q2.isActive)
+        assertEquals(order, q2.fullQueue())
+        assertEquals(2, q2.index)
+        assertTrue(q2.shuffle)
+        assertTrue("nothing plays at start", b2.log.isEmpty())
+        assertEquals(listOf(order[2]), b2.shown)
+        assertTrue(q2.waiting)
+        assertTrue(q2.resume())
+        assertEquals(order[2].uri, b2.log.single())
+        assertFalse("once only", q2.resume())
+        q2.setShuffle(false)
+        assertEquals(big.tracks, q2.fullQueue())
+    }
+
+    @Test fun aFileThePhoneBroughtBackGoesOnInPlaceAndAnEditedListFromTheSameSong() {
+        q.play(pl, 1, false)
+        val saved = b.kept!!
+        val b2 = Fake()
+        val q2 = MixedQueue(b2, { now }, { Random(1) })
+        assertTrue(q2.restore(saved, pl, l2.trackId()))
+        assertFalse("the phone's player has the song: ▶ is its own", q2.waiting)
+        assertFalse(q2.resume())
+        assertTrue(b2.shown.isEmpty())
+        assertTrue(q2.playing(l2.trackId()))
+
+        val extra = Entry(UnifiedPlaylists.SRC_SPOTIFY, "new", "spotify:track:new", "New", "N")
+        val q3 = MixedQueue(Fake(), { now }, { Random(1) })
+        assertTrue(q3.restore(saved, pl.copy(tracks = listOf(extra, s1, l2, s3)), null))
+        assertEquals(2, q3.index)
+        assertEquals(l2, q3.fullQueue()[q3.index])
+
+        val q4 = MixedQueue(Fake(), { now }, { Random(1) })
+        assertFalse("the song is gone from the list", q4.restore(saved, pl.copy(tracks = listOf(s1, s3)), null))
+        assertFalse(q4.isActive)
+        assertFalse("another playlist", q4.restore(saved, pl.copy(id = "p2"), null))
     }
 }
