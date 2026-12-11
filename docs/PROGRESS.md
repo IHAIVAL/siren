@@ -4832,3 +4832,14 @@ Canvas (1번):
 
 테스트: `B250CanvasTest` (세로 위치, 반반 띠), `ClipBandsTest.framesARowShortOfTheSizeAskedAreRead`, `noFrameReadIsNoVerdict`, `anEdgeHeldInMostFramesIsBanded`, `CanvasStoreTest.aClipWithNoFrameReadIsJudgedAgainOnLaterRuns`.
 바꾼 기존 테스트 (의도한 동작 변경): `CanvasFitTest.bandedClipsShowTheirPictureOnTheMainScreens`의 커버 화면 단언 (0 %에서 그림이 맨 위, 위 띠는 화면 위로), `CanvasStoreTest.bandsAreJudgedOnceAndKept`의 "could not read" (판정으로 안 적고 unread 목록에).
+
+### 2.5.0: YTM 카탈로그 실험 어댑터 (12-11, 스레드 "Prism에서 빠진 YouTube Music 기능 중 되살릴 수 있는 부분 복구", 브랜치 `claude/siren-next-ytm-restore`, next-v2.5.0 @ 6a6f10c8 위)
+
+사용자 12-11: "prism에서 제거한 유튜브 뮤작 복구".
+- 언제·왜 빠졌나: Prism 업스트림은 지금도 YTM이 있음. 지운 것은 Siren M1(11-29, bdbbfa2f 등). 이유는 PLAN.md 8절 "Apple Music을 보류해, 세 번째 소스의 본보기로 남겨 둘 이유가 없어졌습니다"와 프록시 우회(YtmVpn) 제거.
+- 되살린 것: `next/.../ytm/` 패키지만. 앱 어디에도 연결하지 않음(로드맵 5.2 "실험 어댑터에 격리").
+  - `YtmCatalog`: 로그인 없는 InnerTube `search`·`browse`만(검색, 홈·차트, 앨범·플레이리스트·아티스트 상세, 아티스트 id 찾기). 옛 `YouTubeMusic.java`의 파싱 규칙을 Kotlin으로 옮김. 쿠키·Authorization 헤더 없음, `player`·`next` 등 다른 주소는 거절(`isAllowedUrl`), 계정 화면 id(FEmusic_liked 등)는 묻지 않음.
+  - `YtmMatch`: 곡·영상을 Spotify/Apple/로컬의 같은 곡으로 넘기는 규칙(`track:"T" artist:"A"`, 영상 제목의 MV·Official 꼬리 정리, 길이 차 15초 안). 재생은 기존 경로가 함.
+- 되살리지 않은 것: 숨은 WebView 재생·백그라운드 가시성 속임(Premium 우회), 스트림/player 주소, 쿠키·SAPISIDHASH·로그인 WebView·보관함·좋아요·Recap, 광고 차단, YtmVpn.
+- 위험: InnerTube는 지원 계약 없는 내부 API라 예고 없이 깨질 수 있음(P4 보고서 참고).
+- 테스트: `YtmCatalogTest`(11), `YtmMatchTest`(4), 응답 견본 `next/src/test/resources/ytm/`. 이 환경은 Google Maven이 막혀 Gradle 대신 임시 JVM 프로젝트(android-json, Robolectric 러너 자리표시, `UnifiedPlaylists.sameSong` 원문 복사)에서 15개 통과. 실제 응답은 이 환경에서 music.youtube.com이 막혀 확인 못 함.
