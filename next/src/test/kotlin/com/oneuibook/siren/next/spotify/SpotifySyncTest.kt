@@ -114,6 +114,57 @@ class SpotifySyncTest {
         assertEquals("PUT /me/tracks?ids=a", api.calls[1])
     }
 
+    // P0 bug A (roadmap 10 P0): /me/library refused used to drop the batch's episodes unsent
+    @Test fun episodesGoToTheOldEpisodesEndpointWhenLibraryIsRefused() {
+        sync.liked("spotify:episode:e1", true)
+        sync.liked(track("a"), true)
+        api.fail = { _, p -> if (p.startsWith("/me/library")) 404 else 0 }
+        val r = sync.flush()
+        assertEquals(listOf("PUT /me/tracks?ids=a", "PUT /me/episodes?ids=e1"), api.calls.drop(1))
+        assertEquals(2, r.sent)
+        assertEquals(0, r.left)
+        assertEquals("", r.error)
+    }
+
+    @Test fun anEpisodeTheOldEndpointsRefuseStaysWaiting() {
+        sync.liked("spotify:episode:e1", true)
+        sync.liked(track("a"), true)
+        sync.liked(track("b"), false)
+        api.fail = { _, p -> if (p.startsWith("/me/library") || p.startsWith("/me/episodes")) 404 else 0 }
+        val r = sync.flush()
+        // the song went, the episode waits for next time (asked once, not again in the same send), the take-back still went
+        assertEquals(listOf("PUT /me/library?uris=spotify%3Aepisode%3Ae1%2Cspotify%3Atrack%3Aa", "PUT /me/tracks?ids=a",
+            "PUT /me/episodes?ids=e1", "DELETE /me/library?uris=spotify%3Atrack%3Ab", "DELETE /me/tracks?ids=b"), api.calls)
+        assertEquals(2, r.sent)
+        assertEquals(1, r.left)
+        assertEquals("404", r.error)
+        assertEquals(listOf("spotify:episode:e1"), sync.snapshot().likeAdd)
+        // a later send with the library endpoint working sends it
+        api.fail = { _, _ -> 0 }; api.clear()
+        val r2 = sync.flush()
+        assertEquals(1, r2.sent)
+        assertEquals(0, r2.left)
+        assertEquals(listOf("PUT /me/library?uris=spotify%3Aepisode%3Ae1"), api.calls)
+    }
+
+    @Test fun aBatchNoOldEndpointTakesKeepsEverythingAsBefore() {
+        sync.liked("spotify:episode:e1", true)
+        api.fail = { _, p -> if (p.startsWith("/me/library")) 404 else if (p.startsWith("/me/episodes")) 500 else 0 }
+        val r = sync.flush()
+        assertEquals(0, r.sent)
+        assertEquals(1, r.left)
+        assertEquals("500", r.error)
+    }
+
+    @Test fun aWaitOnTheOldEndpointStopsTheSend() {
+        sync.liked("spotify:episode:e1", true)
+        sync.liked(track("a"), true)
+        api.fail = { _, p -> if (p.startsWith("/me/library")) 404 else if (p.startsWith("/me/tracks")) 429 else 0 }
+        val r = sync.flush()
+        assertEquals("429", r.error)
+        assertEquals(2, r.left)
+    }
+
     @Test fun spotifyWaitKeepsEverything() {
         sync.liked(track("a"), true)
         sync.addToSpotifyPlaylist("PL1", listOf(track("b")))

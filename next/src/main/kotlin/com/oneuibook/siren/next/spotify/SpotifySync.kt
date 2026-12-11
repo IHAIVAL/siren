@@ -46,6 +46,8 @@ class SpotifySync(
         const val PLAYLIST_BATCH = 100
         const val FILE = "spotify_sync_v1.json"
         private const val SP = "sp:"
+        /** The per-kind like endpoints from before `/me/library` (2026), by uri prefix. */
+        private val OLD_LIBRARY = listOf("spotify:track:" to "/me/tracks", "spotify:episode:" to "/me/episodes")
 
         /** A Spotify song or episode: what can go in Liked Songs and in a Spotify playlist (a file on the phone cannot). */
         fun sendable(uri: String?): Boolean = uri != null && (uri.startsWith("spotify:track:") || uri.startsWith("spotify:episode:"))
@@ -266,15 +268,36 @@ class SpotifySync(
         else -> null
     }
 
-    /** Likes or takes back [uris] (≤ 40): the 2026 library endpoint, the old saved-tracks one if that is refused. */
-    private fun library(method: String, uris: List<String>) {
+    /** What one like request did: the songs Spotify took, and why the others were not taken ("" when all were). */
+    private class Sent(val uris: List<String>, val error: String)
+
+    /**
+     * Likes or takes back [uris] (≤ 40): the 2026 library endpoint; if that is refused, the older per-kind ones, songs
+     * (`/me/tracks`) and podcast episodes (`/me/episodes`). What those older ones do not take stays waiting (before, an
+     * episode in a refused batch was dropped without being sent).
+     */
+    private fun library(method: String, uris: List<String>): Sent {
         try {
             api.call(method, "/me/library?uris=" + enc(uris.joinToString(",")), null)
+            return Sent(uris, "")
         } catch (e: Exception) {
             stopFor(e)?.let { throw it }
-            val ids = uris.filter { it.startsWith("spotify:track:") }.map { it.removePrefix("spotify:track:") }
-            if (ids.isEmpty()) throw e
-            api.call(method, "/me/tracks?ids=" + enc(ids.joinToString(",")), null)
+            val sent = ArrayList<String>()
+            var failed: Exception = e
+            for ((prefix, path) in OLD_LIBRARY) {
+                val part = uris.filter { it.startsWith(prefix) }
+                if (part.isEmpty()) continue
+                try {
+                    api.call(method, "$path?ids=" + enc(part.joinToString(",") { it.removePrefix(prefix) }), null)
+                    sent += part
+                } catch (e2: Exception) {
+                    stopFor(e2)?.let { throw it }
+                    failed = e2
+                }
+            }
+            if (sent.isEmpty()) throw failed
+            val why = if (sent.size == uris.size) "" else "" + (code(failed).takeIf { it > 0 } ?: failed.javaClass.simpleName)
+            return Sent(sent, why)
         }
     }
 
@@ -300,17 +323,23 @@ class SpotifySync(
         try {
             // likes, then take-backs
             for (add in booleanArrayOf(true, false)) {
+                // (songs the older endpoints did not take: kept for next time, not asked again in this send)
+                val held = HashSet<String>()
                 while (true) {
-                    val part = synchronized(lock) { (if (add) loadLocked().likeAdd else loadLocked().likeDel).take(LIKE_BATCH) }
+                    val part = synchronized(lock) {
+                        (if (add) loadLocked().likeAdd else loadLocked().likeDel).filter { it !in held }.take(LIKE_BATCH)
+                    }
                     if (part.isEmpty()) break
-                    library(if (add) "PUT" else "DELETE", part)
+                    val r = library(if (add) "PUT" else "DELETE", part)
                     synchronized(lock) {
                         val s = loadLocked()
-                        (if (add) s.likeAdd else s.likeDel).removeAll(part.toSet())
-                        s.sent += part.size; s.lastSent = now()
+                        (if (add) s.likeAdd else s.likeDel).removeAll(r.uris.toSet())
+                        s.sent += r.uris.size; s.lastSent = now()
                         saveLocked(s)
                     }
-                    sent += part.size
+                    sent += r.uris.size
+                    held += part - r.uris.toSet()
+                    if (r.error.isNotEmpty() && error.isEmpty()) error = r.error
                 }
             }
             // playlists
