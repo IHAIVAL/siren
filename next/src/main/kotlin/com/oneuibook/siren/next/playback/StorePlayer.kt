@@ -33,7 +33,10 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
 
     /**
      * 2.5.2 B-3: the lyric line being sung, when Settings > Lyrics puts it on the lock screen ([LockLyrics]); null: none.
-     * It goes in as the display title only: title, artist and album stay the song's.
+     * It takes the artist's place as "♪ line" (the second row of the lock screen's media controls, user 12-11 with a
+     * Samsung photo); the title and album stay the song's. Everything that reads this session (the notification,
+     * Bluetooth, watches, other apps' scrobblers) sees the line as the artist while it is on, which the setting says.
+     * Siren's own scrobbling and recap read the store, not the session.
      */
     @Volatile var lyricLine: () -> String? = { null }
 
@@ -55,10 +58,11 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
             .setShuffleModeEnabled(s.shuffle)
             .setRepeatMode(when (s.repeat) { RepeatMode.OFF -> Player.REPEAT_MODE_OFF; RepeatMode.ALL -> Player.REPEAT_MODE_ALL; RepeatMode.ONE -> Player.REPEAT_MODE_ONE })
         if (t == null) return b.setPlaybackState(Player.STATE_IDLE).build()
-        val meta = MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album)
+        val line = lyricLine()
+        val meta = MediaMetadata.Builder().setTitle(t.title).setArtist(if (line != null) LockLyrics.MARK + line else t.artist).setAlbumTitle(t.album)
             // (an on-device key carries its song after "#song=": the picture's own address is what comes before)
             .apply { t.artUrl?.let { setArtworkUri(Uri.parse(it.substringBefore("#song="))) } }
-            .apply { lyricLine()?.let { setDisplayTitle(it) } }.build()
+            .build()
         val item = MediaItemData.Builder(t.id.value)
             .setMediaItem(MediaItem.Builder().setMediaId(t.id.value).setMediaMetadata(meta).build())
             .setDurationUs(if (t.durationMs > 0) t.durationMs * 1000 else androidx.media3.common.C.TIME_UNSET)

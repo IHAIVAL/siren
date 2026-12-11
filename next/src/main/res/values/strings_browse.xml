@@ -231,7 +231,7 @@
     <string name="lyrics_ko_trans">Show Korean subtitle track</string>
     <string name="lyrics_ko_trans_note">Displays native Korean subtitle tracks embedded in lyric sources under non-Korean lyrics (no machine translation).</string>
     <string name="lyrics_lock_screen">Lyrics on the lock screen</string>
-    <string name="lyrics_lock_screen_note">Shows the synced line being sung in place of the song\'s title in the lock screen\'s media controls. Whether it shows depends on the phone. Bluetooth and scrobblers still get the song\'s own title.</string>
+    <string name="lyrics_lock_screen_note">Shows the synced line being sung as “♪ line” under the song\'s title in the lock screen\'s media controls (where the artist usually is). While it is on, other apps that read the now playing info (watches, cars, other scrobbling apps) see the line as the artist. Siren\'s own scrobbling is not affected.</string>
     <string name="lyrics_clear_cache">Clear lyrics cache</string>
     <string name="lyrics_order_drag">Drag to move %1$s</string>
     <string name="lyrics_priority_note">Drag a source by its handle to change the order within its group.</string>

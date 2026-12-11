@@ -9,10 +9,12 @@ import com.oneuibook.siren.next.state.TrackId
  * 2.5.2 B-3: the lyric line being sung, for the media session's standard metadata (the system's media controls on
  * the lock screen read it from there), when the user turns it on in Settings > Lyrics. Off by default.
  *
- * Only the standard path: the line goes in as the session's display title ([StorePlayer.lyricLine]); the song's own
- * title, artist and album stay as they are, so Bluetooth, cars and scrobblers keep reading the song. Whether a lock
- * screen shows the display title is the phone's choice (AOSP's media controls prefer it; Samsung's lock screen is not
- * verified). No vendor lyric interface (ColorOS / OPlus live lyrics, or any other) and no lock screen of Siren's own.
+ * Only the standard path: the line goes in as the session's artist, "♪ line" ([StorePlayer.lyricLine]), under the
+ * song's own title (b79 put it in the display title, which Samsung's lock screen showed in the title's place; the
+ * user wants the title kept and the line on the second row, 12-11). The display subtitle is not used: AOSP's media
+ * controls read only the artist for that row. While it is on, whatever reads the session (the notification, Bluetooth,
+ * watches, other apps' scrobblers) gets the line as the artist; Siren's own scrobbling reads the store. No vendor lyric
+ * interface (ColorOS / OPlus live lyrics, or any other) and no lock screen of Siren's own.
  *
  * With no line (lyrics still looked up, none found, not synced, borrowed timing, before the first line or in a long
  * instrumental gap) nothing is set and the session shows the song's title. A new song drops the old line at once.
@@ -60,6 +62,8 @@ class LockLyrics(
 
     companion object {
         const val PREF = "lock_screen_lyrics"
+        /** Put before the line in the artist's place, so it reads as lyrics. */
+        const val MARK = "♪ "
         /** How often the line is looked at while a song plays (a line lasts seconds; the session is told only of changes). */
         const val TICK_MS = 300L
         /** Past a line's own end by this much, it is an instrumental gap: nothing shown. */
