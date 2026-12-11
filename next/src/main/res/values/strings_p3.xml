@@ -18,6 +18,11 @@
     <string name="upl_fallback_local_name">Playing a song with the same name from your device music. It may be another version</string>
     <string name="upl_fallback_spotify_name">Playing a song with the same name from Spotify. It may be another version</string>
     <string name="upl_not_found">This song wasn\'t found in any source</string>
+    <string name="upl_ask_title">This song only shares its name</string>
+    <string name="upl_ask_subtitle">%1$s · %2$s. It may be another version</string>
+    <string name="upl_ask_yes_local">Play the phone\'s song</string>
+    <string name="upl_ask_yes_spotify">Play the Spotify song</string>
+    <string name="upl_ask_no">Don\'t play</string>
     <string name="upl_delete">Delete shared playlist</string>
     <string name="upl_empty">Create a shared playlist to mix Spotify and on-device songs together.</string>
     <string name="like_queued">Spotify\'s request limit is used up. The like is kept and sent once it lifts.</string>

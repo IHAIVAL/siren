@@ -241,7 +241,7 @@ fun Plateau(
         FitLabel(Quality.line(s), rows[Part.QUALITY], qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
             look = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk))
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
-        Actions(rows[Part.ACTIONS], s.track?.appLiked == true, s.track?.liked == true, fg, actions)
+        Actions(rows[Part.ACTIONS], if (s.track?.id?.source == com.oneuibook.siren.next.state.Source.APPLE) s.track?.liked == true else s.track?.appLiked == true, fg, actions)
         val on = fg
         val off = fg.copy(alpha = 0.38f)
         Button(rows[Part.SHUFFLE], Glyph.SHUFFLE, if (s.shuffle) on else off, if (s.shuffle) PlateauRows.ON_SCALE else 1f, R.string.a11y_shuffle, actions::shuffle)
@@ -565,14 +565,15 @@ private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, sha
 }
 
 @Composable
-private fun Actions(item: PlateauRows.Item, appLiked: Boolean, liked: Boolean, fg: Color, a: PlateauActions) {
+private fun Actions(item: PlateauRows.Item, liked: Boolean, fg: Color, a: PlateauActions) {
     if (item.alpha <= 0.01f) return
     val b = item.box
     val z = b.h
     // (old plateau: ＋ alone; the box holds as many buttons as fit, ＋ first)
     val list = listOf(
-        // (old plusTap / likeChanged: ＋ likes in the app at once and turns into the accent ✓; ♡ is Spotify's like)
-        Triple(if (appLiked) Glyph.CHECK else Glyph.PLUS, R.string.a11y_add, a::add),
+        // (user 12-11 "♡ 좋아요, ＋ 플리 추가": ＋ adds to a playlist; ♡ is the one like, the app's own, sent to Spotify
+        // with the others; an Apple Music song's ♡ is its love)
+        Triple(Glyph.PLUS, R.string.a11y_add, a::add),
         Triple(if (liked) Glyph.HEART_FILL else Glyph.HEART, R.string.a11y_like, a::like),
         Triple(Glyph.MORE_V, R.string.a11y_more, a::more),
     ).take(kotlin.math.round(b.w / z).toInt().coerceIn(1, 3))

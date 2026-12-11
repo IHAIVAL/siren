@@ -127,20 +127,25 @@ class PlayerMenus(
         }
     }
 
+    private fun entryOf(t: com.oneuibook.siren.next.state.Track) = if (t.id.source == Source.LOCAL) app.library.byId()[t.id.value]?.let {
+        com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it)) }
+        else com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromTrack(t)
+
     /**
-     * ＋ (old plusTap, PORT_PLAN 3.1): the song is liked in the app at once, any source, no Spotify call (＋ turns into
-     * the accent ✓; [com.oneuibook.siren.next.spotify.SpotifySync] sends it later, in batches), then the shared playlists
-     * rise as a sheet whose first row takes the like back.
+     * ♡ (user 12-11 "♡ 좋아요, ＋ 플리 추가": one like): the song is liked or unliked in the app at once, any source, no
+     * Spotify call; [com.oneuibook.siren.next.spotify.SpotifySync] sends it later, in batches (PORT_PLAN 3.1's like).
      */
+    fun like() {
+        val t = app.store.value.track ?: return
+        app.playlists.toggleLiked(entryOf(t) ?: return)
+    }
+
+    /** ＋ (user 12-11): only the shared playlists, as a sheet; the like is ♡'s now. */
     fun plus() {
         val t = app.store.value.track ?: return
-        val e = (if (t.id.source == Source.LOCAL) app.library.byId()[t.id.value]?.let {
-            com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it)) }
-            else com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromTrack(t)) ?: return
-        val pl = app.playlists
-        if (!pl.isLiked(t.id)) pl.toggleLiked(e)
+        val e = entryOf(t) ?: return
         val menu = app.browse.menu
-        menu.unlike = { if (pl.isLiked(t.id)) pl.toggleLiked(e) }
+        menu.unlike = null
         menu.sharing = com.oneuibook.siren.next.browse.SharePick(listOf(e.toItem()), t.title, t.artUrl)
     }
 

@@ -54,4 +54,24 @@ class UnifiedPlaylistsRestartTest {
         val t = listOf(sp("1"), file("7"), sp("2"), file("8"))
         assertEquals(setOf(1, 3), UnifiedPlaylists.unplayable(t, false, true, setOf("7", "8"), emptySet()))
     }
+
+    @Test fun spotifysLikesAreTakenInOnceAfterTheAppsOwnAndNotSentBack() {
+        val sent = ArrayList<Pair<String, Boolean>>()
+        val a = UnifiedPlaylists(dir, { "Liked" })
+        a.sync = object : UnifiedPlaylists.Sync {
+            override fun liked(uri: String, on: Boolean) { sent += uri to on }
+            override fun added(playlistId: String, uris: List<String>) {}
+            override fun deleted(playlistId: String) {}
+        }
+        a.toggleLiked(file("7"))
+        a.toggleLiked(sp("2"))
+        sent.clear()
+        assertEquals(2, a.importLiked(listOf(sp("1"), sp("2"), sp("3"), sp("1"))))
+        assertEquals(listOf("spotify:track:2", "content://media/external/audio/media/7", "spotify:track:1", "spotify:track:3"),
+            a.get(UnifiedPlaylists.LIKED_ID)!!.tracks.map { it.uri })
+        assertTrue("nothing goes to Spotify", sent.isEmpty())
+        assertEquals(0, a.importLiked(listOf(sp("1"), sp("3"))))
+        val b = UnifiedPlaylists(dir, { "Liked" })
+        assertTrue(b.isLiked(sp("3").trackId()))
+    }
 }

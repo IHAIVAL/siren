@@ -93,6 +93,16 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
      * the tabs ([OverBars]). b57 QA: drawn inside the page they sat under them, the form's fields and Create hidden.
      */
     val portal = androidx.compose.runtime.mutableStateMapOf<String, @Composable () -> Unit>()
+    /**
+     * A question before a song plays in another's place when only the name matched (roadmap P3, user "이름만 같은 곡은
+     * 확인 후 재생"): [Ask.answer] once, false when the sheet is closed without a pick.
+     */
+    class Ask(val title: String, val subtitle: String, val art: String?, val yes: String, val no: String, val answer: (Boolean) -> Unit)
+    var asking by mutableStateOf<Ask?>(null)
+        private set
+    /** Opens [a]; one already open is answered no first (its song is no longer the one playing). */
+    fun ask(a: Ask) { answer(false); asking = a }
+    fun answer(yes: Boolean) { val a = asking ?: return; asking = null; a.answer(yes) }
     /** A short message at the bottom (old Player.toast); [noticeKey] changes for the same text twice. */
     var notice by mutableStateOf<Int?>(null)
         private set
@@ -273,8 +283,19 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
     }
     menu.picking?.let { song -> PlaylistPicker(m, song) }
     menu.sharing?.let { pick -> SharedPicker(m, pick) }
+    menu.asking?.let { a -> StandInAsk(menu, a) }
     menu.savingQueue?.let { (name0, uris) -> QueueSaver(menu, name0, uris) }
     Notice(menu)
+}
+
+/** "이름만 같은 곡이에요": play the stand-in, or not; closing it (scrim, drag, Back) is a no. */
+@Composable
+private fun StandInAsk(menu: ItemMenu, a: ItemMenu.Ask) {
+    var yes by remember(a) { mutableStateOf(false) }
+    Sheet(key = "ask:" + a.hashCode(), title = a.title, subtitle = a.subtitle, art = a.art, onClose = { if (menu.asking === a) menu.answer(yes) }) { dismiss ->
+        SheetRow(a.yes, BIcon.PLAY_SMALL) { yes = true; dismiss() }
+        SheetRow(a.no, BIcon.CLOSE) { dismiss() }
+    }
 }
 
 @Composable

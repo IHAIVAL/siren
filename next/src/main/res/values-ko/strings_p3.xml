@@ -18,6 +18,11 @@
     <string name="upl_fallback_local_name">이름이 같은 기기 음악으로 재생해요. 다른 버전일 수 있어요</string>
     <string name="upl_fallback_spotify_name">이름이 같은 Spotify 곡으로 재생해요. 다른 버전일 수 있어요</string>
     <string name="upl_not_found">이 곡을 어느 소스에서도 찾지 못했어요</string>
+    <string name="upl_ask_title">이름만 같은 곡이에요</string>
+    <string name="upl_ask_subtitle">%1$s · %2$s. 다른 버전일 수 있어요</string>
+    <string name="upl_ask_yes_local">기기 음악으로 재생</string>
+    <string name="upl_ask_yes_spotify">Spotify 곡으로 재생</string>
+    <string name="upl_ask_no">재생하지 않기</string>
     <string name="upl_delete">공용 플레이리스트 삭제</string>
     <string name="upl_empty">Spotify 곡과 기기 음악을 함께 묶는 공용 플레이리스트를 만들어 보세요.</string>
     <string name="like_queued">Spotify 요청 한도를 다 썼어요. 좋아요는 저장해 두고 한도가 풀리면 보낼게요.</string>

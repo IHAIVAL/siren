@@ -22,7 +22,11 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
     var mixed: com.oneuibook.siren.next.playlist.MixedQueue? = null
     private val mixedOn: com.oneuibook.siren.next.playlist.MixedQueue? get() = mixed?.takeIf { it.isActive }
 
-    override fun toggle() = when { local.owns -> local.toggle(); appleOwns -> apple!!.toggle(); else -> spotify.toggle() }
+    override fun toggle() {
+        // (after a restart the shared playlist's queue is back, its song not loaded yet: ▶ plays it, user "이어가")
+        if (mixed?.resume() == true) return
+        when { local.owns -> local.toggle(); appleOwns -> apple!!.toggle(); else -> spotify.toggle() }
+    }
     override fun next() { val q = mixedOn; when { q != null -> q.next(); local.owns -> local.next(); appleOwns -> apple!!.next(); else -> spotify.next() } }
     override fun previous() { val q = mixedOn; when { q != null -> q.prev(); local.owns -> local.previous(); appleOwns -> apple!!.previous(); else -> spotify.previous() } }
     override fun seek(ms: Long) = when { local.owns -> local.seek(ms); appleOwns -> apple!!.seek(ms); else -> spotify.seek(ms) }

@@ -74,8 +74,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val liked by m.liked.ids.collectAsState()
     // the one menu host (old GlassMenu): popovers and sheets over everything, closed first by Back
     val menus = remember { MenuHost() }
-    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null || app.editing != null || app.sharing != null }
-    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.sharing = null; m.menu.unlike = null; m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null; app.editing = null; app.sharing = null }
+    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.asking != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null || app.editing != null || app.sharing != null }
+    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.sharing = null; m.menu.unlike = null; m.menu.answer(false); m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null; app.editing = null; app.sharing = null }
     // the app tour on the first launch, once (old MainActivity: TourPage.shouldAutoShow)
     LaunchedEffect(Unit) { if (com.oneuibook.siren.next.settings.Tour.shouldAutoShow(m.prefs)) m.open(com.oneuibook.siren.next.browse.Route.Settings("tour")) }
     var split by remember { mutableStateOf(false) }
@@ -102,7 +102,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         val t = app.store.value.track ?: return@LaunchedEffect
         if (t.id.source == Source.SPOTIFY) { val on = t.id.local in liked; if (on != t.liked) app.store.update { it.copy(track = it.track?.copy(liked = on)) } }
     }
-    // ＋'s ✓ follows the app's own likes (PORT_PLAN 3.1, old likeChanged)
+    // ♡ follows the app's own likes (PORT_PLAN 3.1, old likeChanged; user 12-11: ♡ is the one like)
     val appLiked by app.playlists.likedIds.collectAsState()
     LaunchedEffect(tid, appLiked) {
         val t = app.store.value.track ?: return@LaunchedEffect
@@ -190,9 +190,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                     val t = app.store.value.track ?: return
                     // (Apple Music: the song's "love" rating, old AppleMusic.toggleLove)
                     if (t.id.source == Source.APPLE) { app.apple.toggleLove(); return }
-                    if (t.id.source != Source.SPOTIFY) return
-                    m.liked.set(t.id.local, !t.liked)
-                    app.store.update { it.copy(track = it.track?.copy(liked = !t.liked)) }
+                    pm.like()
                 }
                 override fun add() = pm.plus()
                 override fun more() = pm.more(itemOf(app.store.value))
