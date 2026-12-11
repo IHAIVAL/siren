@@ -125,6 +125,12 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
         return
     }
     val localName = stringResource(R.string.source_local)
+    // (roadmap P3, user 12-11 "흐리게 표시": files gone from the phone, or all of them without the music permission)
+    val lib = m.local?.state?.collectAsState()?.value
+    val gone = remember(p, lib) {
+        if (lib == null) emptySet() else UnifiedPlaylists.unplayable(p.tracks, lib.permitted, lib.loaded,
+            lib.songs.mapTo(HashSet()) { it.id.toString() }, lib.songs.mapTo(HashSet()) { it.uri })
+    }
     fun play(i: Int, shuffle: Boolean = false) {
         if (p.tracks.isEmpty()) m.menu.say(R.string.empty) else a.playShared(p.id, i, shuffle)
     }
@@ -159,7 +165,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
         else {
             itemsIndexed(p.tracks, key = { i, e -> "$i:${e.uri}" }) { i, e ->
                 val it = e.toItem()
-                SharedRow(it, e.local, it.id in checks, { play(i) }) { rowMenu = i }
+                SharedRow(it, e.local, it.id in checks, i in gone, { play(i) }) { rowMenu = i }
             }
             item(key = "count") { Caption(ctx.getString(R.string.n_tracks, p.tracks.size)) }
         }
@@ -197,14 +203,15 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
 
 /** A song of a shared playlist: picture, title and artist, the ✓, its source's badge, ⋯ (old trackRow + sourceBadgeView). */
 @Composable
-private fun SharedRow(it: BrowseItem, local: Boolean, liked: Boolean, onClick: () -> Unit, onMore: () -> Unit) {
+private fun SharedRow(it: BrowseItem, local: Boolean, liked: Boolean, gone: Boolean, onClick: () -> Unit, onMore: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = onMore).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
         Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp)) {
-            BasicText(it.title, style = Type.rowTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // (a file that can't be played now: both lines in the faint colour, the row otherwise as it is)
+            BasicText(it.title, style = Type.rowTitle.copy(color = if (gone) look.text3 else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = if (gone) look.text3 else look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
         // (old sourceBadgeView: the source's colour at 22 % (14 % light) inside, 36 % on the rim, its icon at 12.5dp)

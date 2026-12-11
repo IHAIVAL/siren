@@ -1,0 +1,57 @@
+package com.oneuibook.siren.next.playlist
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.io.File
+
+/** Shared playlists across a restart, and which files can't play now (roadmap P3). */
+@RunWith(RobolectricTestRunner::class)
+class UnifiedPlaylistsRestartTest {
+    private lateinit var dir: File
+
+    private fun sp(id: String, isrc: String = "", ms: Long = 0) =
+        UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_SPOTIFY, id, "spotify:track:$id", "T$id", "A", isrc = isrc, durationMs = ms)
+    private fun file(id: String) = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_LOCAL, id, "content://media/external/audio/media/$id", "F$id", "B")
+
+    @Before fun setUp() {
+        dir = File(RuntimeEnvironment.getApplication().filesDir, "upl_restart").also { it.deleteRecursively(); it.mkdirs() }
+    }
+
+    @Test fun orderDuplicatesAndBothSourcesSurviveARestart() {
+        val a = UnifiedPlaylists(dir, { "Liked" })
+        val p = a.create("Mix", "")!!
+        val songs = listOf(sp("1", "KRA400000001", 200_000), file("7"), sp("2"), sp("1", "KRA400000001", 200_000), file("7"))
+        assertEquals(5, a.addEntries(p.id, songs))
+        // (the app is closed and opened again: a new store on the same folder)
+        val b = UnifiedPlaylists(dir, { "Liked" })
+        assertEquals(songs, b.get(p.id)!!.tracks)
+    }
+
+    @Test fun movesAndRemovalsSurviveARestartAndTheSecondCopyStays() {
+        val a = UnifiedPlaylists(dir, { "Liked" })
+        val p = a.create("Mix", "")!!
+        a.addEntries(p.id, listOf(sp("1"), sp("2"), sp("1"), file("7")))
+        assertTrue(a.moveTrack(p.id, 3, 0))
+        assertTrue("the first copy of 1 goes", a.removeTrack(p.id, 1))
+        val b = UnifiedPlaylists(dir, { "Liked" })
+        assertEquals(listOf(file("7"), sp("2"), sp("1")), b.get(p.id)!!.tracks)
+    }
+
+    @Test fun aGoneFileIsUnplayableAndOnlyOnceTheLibraryIsRead() {
+        val t = listOf(sp("1"), file("7"), file("8"), file("9"))
+        val ids = setOf("7")
+        val uris = setOf("content://media/external/audio/media/9")
+        assertEquals("still reading: nothing dims", emptySet<Int>(), UnifiedPlaylists.unplayable(t, true, false, emptySet(), emptySet()))
+        assertEquals("8 is gone; 9 is found by its uri", setOf(2), UnifiedPlaylists.unplayable(t, true, true, ids, uris))
+    }
+
+    @Test fun withoutTheMusicPermissionEveryFileIsUnplayableAndSpotifySongsAreNot() {
+        val t = listOf(sp("1"), file("7"), sp("2"), file("8"))
+        assertEquals(setOf(1, 3), UnifiedPlaylists.unplayable(t, false, true, setOf("7", "8"), emptySet()))
+    }
+}
