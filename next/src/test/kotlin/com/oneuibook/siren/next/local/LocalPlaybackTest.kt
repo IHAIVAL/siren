@@ -31,6 +31,8 @@ class LocalPlaybackTest {
     private var tookOver = 0
     private var failed = 0
     private var broken = false
+    /** 2.5.2 B-5: files answer their prepare only when the test says ([FakeVoice.ready]). */
+    private var slowOpen = false
 
     private inner class FakeVoice(val song: LocalSong) : Voice {
         var at = 0L
@@ -39,9 +41,12 @@ class LocalPlaybackTest {
         var vol = 1f
         var completed: () -> Unit = {}
         var failed: () -> Unit = {}
+        /** 2.5.2 B-5: with [slowOpen] on, the file answers only when the test calls this. */
+        var ready: () -> Unit = {}
         override fun prepare(seekTo: Long, play: Boolean, prepared: () -> Unit, completed: () -> Unit, failed: () -> Unit) {
             // (as MediaPlayer: the voice handed over with follow() starts by itself when this one ends)
-            at = seekTo; this.completed = { (followed as? FakeVoice)?.on = true; completed() }; this.failed = failed; prepared()
+            at = seekTo; this.completed = { (followed as? FakeVoice)?.on = true; completed() }; this.failed = failed
+            if (slowOpen) ready = prepared else prepared()
         }
         override fun start() { on = true }
         override fun pause() { on = false }
@@ -383,7 +388,8 @@ class LocalPlaybackTest {
         assertTrue(b.on); assertTrue(a.on)
         assertEquals(0f, b.vol, 0.05f)
         runTimers(clock + 2500)
-        assertEquals(0.5f, b.vol, 0.08f); assertEquals(0.5f, a.vol, 0.08f)
+        // (2.5.2 B-5: equal power, about 0.71 each in the middle, not 0.5 + 0.5)
+        assertEquals(0.707f, b.vol, 0.08f); assertEquals(0.707f, a.vol, 0.08f)
         runTimers(clock + 2600)
         assertTrue("faded out and let go", a.gone)
         assertEquals(1f, b.vol, 0f)
@@ -448,5 +454,120 @@ class LocalPlaybackTest {
         p.soundChanged()
         assertEquals(0.5f, v.vol, 0.001f); assertEquals(0.5f, v.volR, 0.001f)
         ReplayGain.clearForTest()
+    }
+
+    // ---------------------------------------------------------------- 2.5.2 B-5: crossfade exceptions
+
+    /** Song 1 near its end with a 6 s crossfade on; returns the player and the first song's voice. */
+    private fun nearTheEnd(): Pair<LocalPlayback, FakeVoice> {
+        prefs.edit().putInt(LocalSound.PREF_XFADE, 6).commit()
+        val p = soundPlayer()
+        p.play(songs(3), 0)
+        val a = voices[0]
+        a.at = 175_000
+        return p to a
+    }
+
+    @Test fun anIncomingSongThatFailsToOpenGivesTheOldSongBackAndItEndsTheNormalWay() {
+        val (p, a) = nearTheEnd()
+        p.onFailed = { failed++ }
+        slowOpen = true
+        runTimers(clock + 250)
+        assertEquals("Song 2", store.value.track?.title)
+        val b = voices[1]
+        b.failed()
+        assertEquals("back to the song that still sounds", "Song 1", store.value.track?.title)
+        assertEquals(175_000L, store.value.playback.positionMs)
+        assertTrue(store.value.playback.playing)
+        assertFalse(a.gone); assertTrue(a.on); assertTrue(b.gone)
+        assertEquals(1f, a.vol, 0f)
+        assertEquals(1, failed)
+        // no second try every tick: the song ends the normal way
+        runTimers(clock + 1000)
+        assertEquals(2, voices.size)
+        slowOpen = false
+        a.completed()
+        assertEquals("Song 2", store.value.track?.title)
+        assertEquals(3, voices.size)
+    }
+
+    @Test fun aNextSongThatCannotBeOpenedIsNotTriedEveryTick() {
+        prefs.edit().putInt(LocalSound.PREF_XFADE, 6).commit()
+        var refuse = false
+        val p = LocalPlayback(store, library, prefs, open = { if (refuse) null else FakeVoice(it).also(voices::add) }, focus = focus,
+            clock = { clock }, random = { Random(7) }, sound = LocalSound(prefs), later = { ms, f -> timers += (clock + ms) to f })
+        p.play(songs(3), 0)
+        voices[0].at = 175_000
+        refuse = true
+        runTimers(clock + 2000)
+        assertEquals("Song 1", store.value.track?.title)
+        assertTrue(store.value.playback.playing)
+        assertEquals(1, voices.size)
+    }
+
+    @Test fun aPauseBeforeTheIncomingSongAnswersPausesTheSongThatSounds() {
+        val (p, a) = nearTheEnd()
+        slowOpen = true
+        runTimers(clock + 250)
+        val b = voices[1]
+        p.toggle()
+        assertEquals("Song 1", store.value.track?.title)
+        assertFalse(store.value.playback.playing)
+        assertFalse(a.on); assertFalse(a.gone)
+        assertTrue(b.gone)
+        // the late answer of the dropped song starts nothing
+        b.ready()
+        assertFalse(b.on)
+        assertFalse(store.value.playback.playing)
+        // ▶ goes on with Song 1, which then ends the normal way
+        slowOpen = false
+        p.toggle()
+        assertTrue(a.on)
+        assertEquals("Song 1", store.value.track?.title)
+    }
+
+    @Test fun aPauseInTheMiddleOfTheCrossfadeKeepsTheNewSong() {
+        val (p, a) = nearTheEnd()
+        runTimers(clock + 250)
+        val b = voices[1]
+        runTimers(clock + 2000)
+        p.toggle()
+        assertTrue("the old song is let go", a.gone)
+        assertFalse(b.on)
+        assertEquals("Song 2", store.value.track?.title)
+        assertFalse(store.value.playback.playing)
+        p.toggle()
+        assertTrue(b.on)
+        assertEquals(1f, b.vol, 0f)
+    }
+
+    @Test fun focusLossBeforeTheIncomingSongAnswersAlsoGoesBack() {
+        val (p, a) = nearTheEnd()
+        slowOpen = true
+        runTimers(clock + 250)
+        p.pauseNow()
+        assertEquals("Song 1", store.value.track?.title)
+        assertFalse(a.on); assertFalse(a.gone)
+        assertTrue(voices[1].gone)
+    }
+
+    @Test fun aNewListDuringTheCrossfadeLetsBothSongsGo() {
+        val (p, a) = nearTheEnd()
+        slowOpen = true
+        runTimers(clock + 250)
+        val b = voices[1]
+        slowOpen = false
+        p.play(songs(4), 3)
+        assertTrue(a.gone); assertTrue(b.gone)
+        assertEquals("Song 4", store.value.track?.title)
+    }
+
+    @Test fun noCrossfadeAtTheEndOfTheQueue() {
+        prefs.edit().putInt(LocalSound.PREF_XFADE, 6).commit()
+        val p = soundPlayer()
+        p.play(songs(2), 1)
+        voices[0].at = 175_000
+        runTimers(clock + 1000)
+        assertEquals(1, voices.size)
     }
 }

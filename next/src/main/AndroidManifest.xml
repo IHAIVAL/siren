@@ -101,6 +101,23 @@
             </intent-filter>
         </receiver>
 
+        <!-- 2.5.2 B-4: the home screen media widget (the launcher asks it to draw: exported, as every widget provider) -->
+        <receiver
+            android:name=".widget.NowPlayingWidget"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/now_playing_widget_info" />
+        </receiver>
+        <!-- its buttons: only the widget's own immutable PendingIntents reach this (not exported) -->
+        <receiver
+            android:name=".widget.WidgetActions"
+            android:exported="false" />
+
         <!-- P5 (old PregenJob): liked songs' lyrics and mirrors made ahead, on Wi-Fi, battery not low (Settings > Storage) -->
         <service
             android:name=".pregen.PregenJob"

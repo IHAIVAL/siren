@@ -31,6 +31,12 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
     /** Who sent the command being handled (the session sets it: the controller's package), for the self-test (item 20 G3). */
     @Volatile var sender: () -> String? = { null }
 
+    /**
+     * 2.5.2 B-3: the lyric line being sung, when Settings > Lyrics puts it on the lock screen ([LockLyrics]); null: none.
+     * It goes in as the display title only: title, artist and album stay the song's.
+     */
+    @Volatile var lyricLine: () -> String? = { null }
+
     private fun log(what: String) = EventLogs.mediaKeys.add("session " + what + " from " + (sender() ?: "?"))
 
     fun changed() = invalidateState()
@@ -51,7 +57,8 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
         if (t == null) return b.setPlaybackState(Player.STATE_IDLE).build()
         val meta = MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album)
             // (an on-device key carries its song after "#song=": the picture's own address is what comes before)
-            .apply { t.artUrl?.let { setArtworkUri(Uri.parse(it.substringBefore("#song="))) } }.build()
+            .apply { t.artUrl?.let { setArtworkUri(Uri.parse(it.substringBefore("#song="))) } }
+            .apply { lyricLine()?.let { setDisplayTitle(it) } }.build()
         val item = MediaItemData.Builder(t.id.value)
             .setMediaItem(MediaItem.Builder().setMediaId(t.id.value).setMediaMetadata(meta).build())
             .setDurationUs(if (t.durationMs > 0) t.durationMs * 1000 else androidx.media3.common.C.TIME_UNSET)

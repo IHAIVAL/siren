@@ -63,5 +63,13 @@ class LocalSound(
             val x = k.coerceIn(0f, 1f)
             return x * x * (3f - 2f * x)
         }
+
+        /**
+         * 2.5.2 B-5: the crossfade's two levels, equal power (sin / cos of a quarter turn): in² + out² = 1 all the way,
+         * so the middle of the fade is not a dip (the smoothstep pair above gives 0.5 + 0.5 there, about 3 dB down).
+         * The pause / play fades keep [fadeCurve].
+         */
+        fun xfadeIn(k: Float): Float = kotlin.math.sin(k.coerceIn(0f, 1f) * (Math.PI / 2).toFloat())
+        fun xfadeOut(k: Float): Float = if (k >= 1f) 0f else kotlin.math.cos(k.coerceIn(0f, 1f) * (Math.PI / 2).toFloat())
     }
 }

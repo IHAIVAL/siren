@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Siren 再生中</string>
+    <string name="widget_description">Siren で再生中の曲と、再生・一時停止・スキップ</string>
+    <string name="widget_nothing_playing">再生中の曲はありません</string>
+    <string name="widget_open_app">タップして Siren を開く</string>
+    <string name="widget_play">再生</string>
+    <string name="widget_pause">一時停止</string>
+    <string name="widget_previous">前の曲</string>
+    <string name="widget_next">次の曲</string>
+</resources>

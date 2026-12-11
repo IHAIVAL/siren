@@ -97,6 +97,17 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
         }
     }
     Caption(stringResource(R.string.lyrics_ko_trans_note))
+    // (2.5.2 B-3) the line being sung on the lock screen, through the standard media session (off by default)
+    Group(null) {
+        val pref = com.oneuibook.siren.next.playback.LockLyrics.PREF
+        var lock by remember { mutableStateOf(m.prefs.getBoolean(pref, false)) }
+        Toggle(BIcon.LYRICS, stringResource(R.string.lyrics_lock_screen), lock) {
+            lock = it
+            m.prefs.edit().putBoolean(pref, it).apply()
+            (ctx.applicationContext as? com.oneuibook.siren.next.SirenApp)?.lockLyrics?.follow()
+        }
+    }
+    Caption(stringResource(R.string.lyrics_lock_screen_note))
     // (user 12-01 "끌어서 재배치", 12-02 "두 묶음으로": two groups, synced lyrics first, then the sources that fill in)
     Group(stringResource(R.string.lyrics_group_sync)) { ProviderOrder(lp, true) { a.lyricsChanged(true) } }
     Group(stringResource(R.string.lyrics_group_fill)) { ProviderOrder(lp, false) { a.lyricsChanged(true) } }

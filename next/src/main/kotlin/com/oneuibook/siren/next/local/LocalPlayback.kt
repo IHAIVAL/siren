@@ -97,6 +97,12 @@ class LocalPlayback(
     private var fadeStart = 0L
     private var fadeLen = 0
     private var fadeGen = 0
+    /** 2.5.2 B-5: the incoming song of the running crossfade answered (prepared) and sounds. */
+    private var xfReady = false
+    /** The song the running crossfade started from, to go back to when the incoming one can't start. */
+    private var xfFrom: LocalSong? = null
+    /** No crossfade out of this voice any more (its next song failed to open): it ends the normal way. */
+    private var noFadeFrom: Voice? = null
     /** The next song, prepared and handed to the voice to follow without a gap (null: none). */
     private var nextVoice: Voice? = null
     private var nextIdx = -1
@@ -303,6 +309,7 @@ class LocalPlayback(
 
     /** Pauses the on-device song at once (headphones removed, a call came in). */
     fun pauseNow() {
+        abortCrossfade()
         endFade()
         pausing = false
         runCatching { voice?.takeIf { it.playing }?.pause() }
@@ -335,6 +342,8 @@ class LocalPlayback(
     }
 
     fun toggle() {
+        // (2.5.2 B-5: a pause while the incoming song is still opening pauses the song that is sounding)
+        if (store.value.playback.playing) abortCrossfade()
         val v = voice
         if (v == null) { if (queue.isNotEmpty()) start(store.value.playback.positionAt(clock())); return }
         runCatching {
@@ -417,6 +426,7 @@ class LocalPlayback(
     private fun release() {
         endFade()
         dropNext()
+        noFadeFrom = null
         pausing = false
         runCatching { voice?.release() }
         voice = null
@@ -529,7 +539,7 @@ class LocalPlayback(
     /** Crossfade: near the end of the playing song, the next one starts (old crossfadeTick). */
     fun crossfadeTick() {
         val v = voice ?: return
-        if (fading != null || pausing || !owns) return
+        if (fading != null || pausing || !owns || v === noFadeFrom) return
         val xf = sound.crossfadeMs()
         if (xf <= 0) return
         runCatching {
@@ -547,9 +557,12 @@ class LocalPlayback(
 
     private fun beginCrossfade(ni: Int, len: Int) {
         val t = queue[ni]
-        val n = open(t) ?: return
+        // (2.5.2 B-5: a next song that can't be opened is not tried again every tick; this song ends the normal way)
+        val n = open(t) ?: run { noFadeFrom = voice; return }
         dropNext()
         val old = voice ?: return
+        xfFrom = queue.getOrNull(index)
+        xfReady = false
         fading = old
         fadingUri = queue.getOrNull(index)?.uri
         fadingBase = mixK
@@ -567,6 +580,7 @@ class LocalPlayback(
             prepared = {
                 if (voice === n) {
                     ready = true
+                    xfReady = true
                     fadeStart = clock()
                     n.start()
                     sync()
@@ -575,18 +589,53 @@ class LocalPlayback(
                 }
             },
             completed = { ended(n) },
-            failed = { failedVoice(n, ready) })
+            // (2.5.2 B-5: the incoming song failing before it sounds: back to the song that still plays)
+            failed = { if (!ready && voice === n && fading != null && abortCrossfade()) onFailed() else failedVoice(n, ready) })
+    }
+
+    /**
+     * 2.5.2 B-5: a crossfade whose incoming song has not started yet (it failed to open, or a pause came first) is undone:
+     * the song that still sounds is the playing one again, at its own level and place, named again in the store (the
+     * session and the lock screen follow it), and it ends the normal way. False when there is nothing to undo.
+     */
+    private fun abortCrossfade(): Boolean {
+        val old = fading ?: return false
+        if (xfReady) return false
+        val from = xfFrom
+        val back = if (from == null) -1 else queue.indexOf(from)
+        val n = voice
+        fadeGen++
+        fading = null
+        fadingUri = null
+        xfFrom = null
+        if (back < 0) {
+            // (the queue changed under the fade and the old song is not in it any more: it stops, the new one stays)
+            runCatching { old.release() }
+            return false
+        }
+        voice = old
+        index = back
+        mixK = fadingBase
+        noFadeFrom = old
+        runCatching { n?.release() }
+        val at = runCatching { old.position }.getOrDefault(0L)
+        announce(queue[index], at, playing = runCatching { old.playing }.getOrDefault(false))
+        apply()
+        watch(++generation, old, -1L, 0)
+        sync()
+        return true
     }
 
     private fun fadeStep(gen: Int) {
         val f = fading ?: return
         if (gen != fadeGen) return
         val k = if (fadeLen <= 0) 1f else (clock() - fadeStart) / fadeLen.toFloat()
-        val inK = LocalSound.fadeCurve(k)
+        // (2.5.2 B-5: equal power, sin / cos, so the sum of the two songs' power stays level through the middle)
+        val inK = LocalSound.xfadeIn(k)
         mixK = inK
         apply()
         val g = sound.gains(fadingUri)
-        val out = (1f - inK) * fadingBase * level
+        val out = LocalSound.xfadeOut(k) * fadingBase * level
         runCatching { f.setVolume(g[0] * out, g[1] * out) }
         if (k >= 1f) { endFade(); return }
         later(FADE_STEP_MS) { fadeStep(gen) }
@@ -598,6 +647,8 @@ class LocalPlayback(
         val f = fading ?: return
         fading = null
         fadingUri = null
+        xfFrom = null
+        xfReady = false
         runCatching { f.release() }
         if (!pausing && mixK < 1f) { mixK = 1f; apply() }
     }

@@ -230,6 +230,8 @@
     <string name="lyrics_note">Spotify Web APIには歌詞機能がありません。オンにすると、歌詞を探すために曲名・アーティスト・アルバム・長さがLRCLIB（lrclib.net）に送信されます。</string>
     <string name="lyrics_ko_trans">韓国語訳字幕を表示</string>
     <string name="lyrics_ko_trans_note">機械翻訳は使わず、歌詞ソース自体に韓国語訳トラックが含まれている場合のみ原詞の下に表示します。</string>
+    <string name="lyrics_lock_screen">ロック画面に歌詞を表示</string>
+    <string name="lyrics_lock_screen_note">同期歌詞の今歌われている行を、ロック画面のメディアコントロールの曲名の位置に表示します。表示されるかは端末によります。Bluetoothやスクロブルには元の曲名がそのまま送られます。</string>
     <string name="lyrics_clear_cache">歌詞キャッシュを消去</string>
     <string name="lyrics_order_drag">%1$sをドラッグして移動</string>
     <string name="lyrics_priority_note">ハンドルをドラッグして、グループ内の順番を変えます。</string>

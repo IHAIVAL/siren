@@ -52,10 +52,49 @@ class ApplePlayback(
     /** What to play as a whole instead of a list of songs: MusicKit's "playlist", "album" or "station" and its id. */
     data class Collection(val kind: String, val id: String)
 
+    // ------------------------------------------------------------------ 2.5.2 B-2: requests in order, the page's phases
+
+    /**
+     * Each play asked of the page gets the next number: an answer, a wait for the page or a report that belongs to an
+     * older one is not allowed to change what the newer one shows (two songs picked quickly, the first queue answering
+     * last).
+     */
+    private var playGen = 0
+    /** A queue was handed to the page and it has not answered yet: its reports may still be of the song before. */
+    private var pending = false
+    /** The song the pending queue starts with (Apple id), or null for an album / playlist / station handed over whole. */
+    private var expectedId: String? = null
+    /** The page's renderer went away while Apple had the player: the next ▶ hands the queue to the new page. */
+    private var requeue = false
+    private var requeueAtMs = 0L
+    private var context: PlayContext? = null
+    /** When the page was last told to stop sounding because Apple does not have the player ([onState]). */
+    private var lastHush = Long.MIN_VALUE / 2
+
+    /** Where Apple Music stands, for the self test and the screens (2.5.2 B-2: started, signed in and playable told apart). */
+    enum class Phase {
+        /** No page (never started, or its renderer went away). */
+        NO_PAGE,
+        /** The page is loading; its MusicKit has not answered. */
+        LOADING,
+        /** MusicKit is up, nobody signed in. */
+        SIGNED_OUT,
+        /** Signed in: the library can be read, a queue can be handed over. */
+        READY,
+        /** A queue is being handed over and the page has not answered. */
+        QUEUEING,
+        /** The page took the queue: play / pause / skip reach a song. */
+        PLAYABLE,
+    }
+
+    fun phase(pageStarted: Boolean): Phase = phaseOf(pageStarted, page.kitUp, page.authorized, owner, pending, requeue)
+
     /** Another source starts (Spotify, on-device): Apple stops and lets go of the player. */
     fun yieldToOther() {
         if (!owner) return
         owner = false
+        pending = false
+        requeue = false
         page.command("pause", null, null)
     }
 
@@ -63,18 +102,25 @@ class ApplePlayback(
      * Plays [tracks] from [start] (Apple ids in their track ids), or a whole album / playlist / station when
      * [collection] is set; [context]: what the player says it plays from.
      */
-    fun play(tracks: List<Track>, start: Int, collection: Collection?, context: PlayContext) {
+    fun play(tracks: List<Track>, start: Int, collection: Collection?, context: PlayContext) = play(tracks, start, collection, context, 0L)
+
+    private fun play(tracks: List<Track>, start: Int, collection: Collection?, context: PlayContext, fromMs: Long) {
         if (tracks.isEmpty() && collection == null) return
         val i = start.coerceIn(0, maxOf(0, tracks.size - 1))
         // the other sources stop first
         onTakeOver()
         owner = true
+        requeue = false
+        this.context = context
+        val gen = ++playGen
+        pending = true
         queue.clear(); queue.addAll(tracks); index = i
         val now = clock()
         val first = tracks.getOrNull(i)
+        expectedId = if (collection == null) first?.let(::idOf) else null
         store.update { st ->
             val s = if (first != null) st.withTrack(first, st.palette, upNext()) else st
-            s.copy(playback = Playback(playing = true, positionMs = 0, reportedAtMs = now, durationMs = first?.durationMs ?: s.playback.durationMs),
+            s.copy(playback = Playback(playing = true, positionMs = fromMs, reportedAtMs = now, durationMs = first?.durationMs ?: s.playback.durationMs),
                 context = context, output = OutputDevice.THIS_PHONE)
         }
         if (first != null) loveLater(first)
@@ -83,11 +129,21 @@ class ApplePlayback(
         else q.put("songs", JSONArray().apply { for (t in tracks) put(idOf(t)) })
         q.put("startWith", i)
         page.whenReady {
+            // (a newer play, or another source, came while the page was starting: this one is not sent at all)
+            if (gen != playGen || !owner) return@whenReady
             page.command("queue", q) { _, err ->
+                // an answer to a queue that is no longer the latest changes nothing
+                if (gen != playGen) return@command
+                pending = false
                 if (err != null) {
                     val t = clock()
                     store.update { if (owns) it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(t), reportedAtMs = t)) else it }
                     onFailed(page.authorized, note("queue", err))
+                } else if (!owner) {
+                    // (another source started while the page was taking the queue: MusicKit starts it anyway)
+                    page.command("pause", null, null)
+                } else if (fromMs > 0) {
+                    page.command("seek", fromMs, null)
                 }
             }
         }
@@ -96,9 +152,58 @@ class ApplePlayback(
     fun toggle() {
         val st = store.value
         val was = st.playback.playing
+        // the page went away under the song: the new page gets the queue again, from where it was
+        if (!was && requeue && owner && queue.isNotEmpty()) {
+            val ctx = context ?: st.context
+            play(ArrayList(queue), index.coerceAtLeast(0), null, ctx, requeueAtMs)
+            return
+        }
         val now = clock()
         store.update { it.copy(playback = it.playback.copy(playing = !was, positionMs = it.playback.positionAt(now), reportedAtMs = now)) }
-        page.command(if (was) "pause" else "play", null, null)
+        if (was) { page.command("pause", null, null); return }
+        val gen = ++toggleGen
+        val send = {
+            page.command("play", null) { _, err ->
+                // (only the latest ▶ may put the player back to paused; "noweb": no page at all)
+                if (err != null && gen == toggleGen && owns && store.value.playback.playing) {
+                    val t = clock()
+                    store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(t), reportedAtMs = t)) }
+                    onFailed(page.authorized, note("play", err))
+                }
+            }
+        }
+        // before MusicKit answers, ▶ waits for it instead of reaching nothing
+        if (page.kitUp) send() else page.whenReady { if (gen == toggleGen && owner && store.value.playback.playing) send() }
+    }
+
+    private var toggleGen = 0
+
+    /**
+     * The page's sign-in went away while Apple had the player (it expired, or Apple signed out): shown paused, and the
+     * failure says to sign in again (the sign-in card is the way back; nothing is retried by itself).
+     */
+    fun onAuthLost() {
+        if (!owner) return
+        val now = clock()
+        if (owns) store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(now), reportedAtMs = now)) }
+        pending = false
+        onFailed(false, note("auth", "lost"))
+    }
+
+    /**
+     * The page's renderer went away (it crashed or the system ended it; [AppleMusic] has already let the page go): shown
+     * paused where it was, and the next ▶ hands the same queue to the page that comes back. Nothing restarts the sound
+     * by itself.
+     */
+    fun onPageGone() {
+        pending = false
+        if (!owner) return
+        val now = clock()
+        val at = store.value.playback.positionAt(now)
+        if (owns) store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = at, reportedAtMs = now)) }
+        requeue = queue.isNotEmpty()
+        requeueAtMs = if (owns) at else 0L
+        onFailed(page.authorized, note("page", "gone"))
     }
 
     fun next() { zero(); page.command("next", null, null) }
@@ -207,7 +312,21 @@ class ApplePlayback(
     /** The page's MusicKit reported (playing, position, shuffle, repeat, the song, the queue when it changed). */
     fun onState(o: JSONObject) {
         statesSeen++
-        if (!owner) return
+        if (!owner) {
+            // (the page sounds while another source has the player: it is told to stop, at most every few seconds)
+            val now = clock()
+            if (o.optBoolean("playing") && now - lastHush >= HUSH_MS) { lastHush = now; page.command("pause", null, null) }
+            return
+        }
+        if (requeue) return
+        if (pending) {
+            // a report that comes while the new queue is being handed over is of the queue before, unless it already
+            // names the song the new one starts with (an album or playlist handed over whole: wait for the answer)
+            val id = o.optJSONObject("item")?.optString("id").orEmpty()
+            val exp = expectedId
+            if (exp == null || id != exp) return
+            pending = false
+        }
         val it = o.optJSONObject("item")
         val now = clock()
         val before = store.value
@@ -256,6 +375,8 @@ class ApplePlayback(
      * [message] is MusicKit's mediaPlaybackError text or code, kept so the toast and the self test can name it.
      */
     fun onError(message: String) {
+        // (an error of the song before, reported while another one is being handed over, is not this one's)
+        if (pending && owner) { note("play", message); return }
         if (owns) {
             val now = clock()
             store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(now), reportedAtMs = now)) }
@@ -271,6 +392,18 @@ class ApplePlayback(
         const val CODE_MAX = 60
         /** A reported position this far from where the player thinks it is gets written (old: 1500 ms). */
         const val DRIFT_MS = 1500L
+        /** The page sounding while another source plays is told to pause at most this often (2.5.2 B-2). */
+        const val HUSH_MS = 3000L
+
+        /** [Phase] from what is known of the page and the player (pure, for tests). */
+        fun phaseOf(pageStarted: Boolean, kitUp: Boolean, authorized: Boolean, owner: Boolean, pending: Boolean, requeue: Boolean): Phase = when {
+            !pageStarted || requeue -> Phase.NO_PAGE
+            !kitUp -> Phase.LOADING
+            !authorized -> Phase.SIGNED_OUT
+            owner && pending -> Phase.QUEUEING
+            owner -> Phase.PLAYABLE
+            else -> Phase.READY
+        }
 
         /** "apple:songs:123" → "123" (old idOf). */
         fun idOf(t: Track): String = t.id.local.substringAfterLast(':')

@@ -101,6 +101,9 @@ class SirenApp : Application() {
         internal set
     lateinit var play: com.oneuibook.siren.next.playback.PlayRouter
         internal set
+    /** 2.5.2 B-3: the lyric line for the lock screen (off unless Settings > Lyrics turns it on). */
+    lateinit var lockLyrics: com.oneuibook.siren.next.playback.LockLyrics
+        private set
     /** Shared playlists and the app's own likes (＋), PORT_PLAN 3.1–3.2. */
     lateinit var playlists: com.oneuibook.siren.next.playlist.UnifiedPlaylists
         internal set
@@ -227,6 +230,8 @@ class SirenApp : Application() {
         am.listener = object : com.oneuibook.siren.next.apple.AppleMusic.Listener {
             override fun onState(o: org.json.JSONObject) = apple.onState(o)
             override fun onError(message: String) = apple.onError(message)
+            override fun onAuthLost() = apple.onAuthLost()
+            override fun onPageGone() = apple.onPageGone()
         }
         local.onTakeOver = { spotify.yieldToOther(); apple.yieldToOther() }
         play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify, apple)
@@ -427,11 +432,19 @@ class SirenApp : Application() {
                 browse.onState(s)
             }
         }
+        // (2.5.2 B-3) the lyric line on the lock screen (standard session metadata), when Settings > Lyrics turns it on
+        lockLyrics = com.oneuibook.siren.next.playback.LockLyrics(prefs, { store.value }, { id -> lyrics.lyrics.value[id] },
+            { id -> lyricOffsets.shiftOf(id) }, SystemClock::elapsedRealtime, { ms, f -> main.postDelayed(f, ms) }, { sessionPlayer.changed() })
+        sessionPlayer.lyricLine = { lockLyrics.line }
+        scope.launch { store.state.collect { lockLyrics.follow() } }
+        scope.launch { lyrics.lyrics.collect { lockLyrics.follow() } }
         // Settings > Lyrics changed: look the lyrics up again
         scope.launch {
             var first = true
             browse.lyrics.version.collect { if (!first) lyrics.reset(store.value, clearDisk = false); first = false }
         }
+        // (2.5.2 B-4) the home screen widget follows the song, its cover and ▶/⏸
+        com.oneuibook.siren.next.widget.NowPlayingWidget.follow(this, scope, store.state, art.ready)
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
         scope.launch {
             combine(store.state, art.ready) { s, ready -> s.track?.let { t -> ready[t.id]?.palette } }.collect { p ->

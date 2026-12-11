@@ -89,6 +89,19 @@ class LocalSoundTest {
         assertTrue(LocalSound.fadeCurve(0.25f) < 0.25f)
     }
 
+    @Test fun crossfadeIsEqualPower() {
+        // (2.5.2 B-5) the two levels' power adds up to one all the way through
+        for (i in 0..20) {
+            val k = i / 20f
+            val inK = LocalSound.xfadeIn(k); val out = LocalSound.xfadeOut(k)
+            assertEquals(1f, inK * inK + out * out, 0.0001f)
+        }
+        assertEquals(0f, LocalSound.xfadeIn(0f), 0f); assertEquals(1f, LocalSound.xfadeOut(0f), 0f)
+        assertEquals(1f, LocalSound.xfadeIn(1f), 0.0001f); assertEquals(0f, LocalSound.xfadeOut(1f), 0f)
+        assertEquals(0.7071f, LocalSound.xfadeIn(0.5f), 0.001f)
+        assertEquals(1f, LocalSound.xfadeIn(3f), 0.0001f); assertEquals(0f, LocalSound.xfadeOut(-1f) - 1f, 0.0001f)
+    }
+
     @Test fun balanceLowersTheOtherSide() {
         assertArrayEquals(floatArrayOf(1f, 1f), LocalSound.channelGains(0), 0f)
         assertArrayEquals(floatArrayOf(0.8f, 1f), LocalSound.channelGains(20), 0.0001f)   // R 20 %

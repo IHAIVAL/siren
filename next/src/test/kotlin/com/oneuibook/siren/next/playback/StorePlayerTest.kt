@@ -46,6 +46,20 @@ class StorePlayerTest {
         assertEquals(RepeatMode.ONE, state.repeat)
     }
 
+    @Test fun theLockScreenLineIsTheDisplayTitleOnly() {
+        // (2.5.2 B-3) the lyric line goes in as the display title; the song's title, artist and album stay
+        val p = StorePlayer({ state }, controls)
+        assertEquals(null, p.mediaMetadata.displayTitle)
+        p.lyricLine = { "a sung line" }
+        p.changed(); ShadowLooper.idleMainLooper()
+        assertEquals("a sung line", p.mediaMetadata.displayTitle.toString())
+        assertEquals("Song", p.mediaMetadata.title.toString())
+        assertEquals("Artist", p.mediaMetadata.artist.toString())
+        p.lyricLine = { null }
+        p.changed(); ShadowLooper.idleMainLooper()
+        assertEquals(null, p.mediaMetadata.displayTitle)
+    }
+
     @Test fun nothingPlayingIsIdle() {
         state = PlayerState(output = OutputDevice.THIS_PHONE)
         assertTrue(StorePlayer({ state }, controls).playbackState == Player.STATE_IDLE)

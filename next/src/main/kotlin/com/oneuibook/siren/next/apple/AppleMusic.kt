@@ -72,6 +72,10 @@ object AppleMusic : ApplePage {
     interface Listener {
         fun onState(o: JSONObject)
         fun onError(message: String)
+        /** 2.5.2 B-2: the sign-in went away (expired, or signed out in the page) after it was there. */
+        fun onAuthLost() {}
+        /** 2.5.2 B-2: the page's renderer went away and the page was let go ([onRenderGone]). */
+        fun onPageGone() {}
     }
     var listener: Listener? = null
 
@@ -83,6 +87,8 @@ object AppleMusic : ApplePage {
 
     private val kitReady get() = _status.value.kit
     override val authorized get() = _status.value.auth
+    /** The page is there and its MusicKit answered (2.5.2 B-2: started, ready and signed in are told apart). */
+    override val kitUp: Boolean get() = web != null && kitReady
 
     @Volatile private var nonce = newNonce()
     private var seq = 0
@@ -255,6 +261,11 @@ object AppleMusic : ApplePage {
                 view.evaluateJavascript(NO_MEDIA_SESSION, null)
                 view.evaluateJavascript(JS.replace("__N__", nonce), null)
             }
+            // 2.5.2 B-2: without this the whole app is ended with the page's renderer (WebView's default)
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
+                onRenderGone(view, detail?.didCrash() == true)
+                return true
+            }
         }
         w.webChromeClient = Chrome()
         w.addJavascriptInterface(Bridge(), "SirenAM")
@@ -303,8 +314,56 @@ object AppleMusic : ApplePage {
         com.oneuibook.siren.next.ci.WebPages.closed(com.oneuibook.siren.next.ci.WebPages.APPLE)
         ctx = null
         set { Status() }
-        calls.clear()
+        failCalls("noweb")
     }
+
+    /** Every command still waiting for the page gets [err] (2.5.2 B-2: a caller never waits on a page that is gone). */
+    private fun failCalls(err: String) {
+        val l = ArrayList(calls.values)
+        calls.clear()
+        for (cb in l) cb(null, err)
+    }
+
+    // ------------------------------------------------------------------ 2.5.2 B-2: the renderer went away
+
+    /** When the page was brought back after its renderer went away (the last few), so a page that keeps dying stops. */
+    private val restarts = ArrayList<Long>()
+
+    /**
+     * The page's renderer crashed or the system ended it ([crashed] false: ended for memory). The page is let go at
+     * once (a WebView whose renderer is gone can't be used again), every waiting command is told "gone", the player is
+     * told ([Listener.onPageGone]) and the page comes back once while an activity is there, at most
+     * [RESTARTS_MAX] times in [RESTART_WINDOW_MS]; after that it waits for the next start of the app's screen.
+     */
+    private fun onRenderGone(view: WebView, crashed: Boolean) {
+        val w = web
+        if (w == null || view !== w) { (view.parent as? ViewGroup)?.removeView(view); try { view.destroy() } catch (_: Exception) {}; return }
+        try { signIn?.dismiss() } catch (_: Exception) {}
+        signIn = null
+        (w.parent as? ViewGroup)?.removeView(w)
+        try { w.destroy() } catch (_: Exception) {}
+        web = null
+        com.oneuibook.siren.next.ci.WebPages.closed(com.oneuibook.siren.next.ci.WebPages.APPLE)
+        val act = ctx?.baseContext as? Activity
+        ctx = null
+        set { Status(problem = if (crashed) "renderer_crash" else "renderer_gone", sf = it.sf) }
+        failCalls("gone")
+        listener?.onPageGone()
+        val now = android.os.SystemClock.elapsedRealtime()
+        restarts.removeAll { now - it > RESTART_WINDOW_MS }
+        val p = prefs
+        if (act != null && p != null && restartAllowed(restarts.size)) {
+            restarts.add(now)
+            main.postDelayed({ if (web == null && !act.isFinishing && !act.isDestroyed) start(act, p) }, RESTART_DELAY_MS)
+        }
+    }
+
+    /** Whether the page may be brought back by itself once more (pure, for tests). */
+    fun restartAllowed(recentRestarts: Int): Boolean = recentRestarts < RESTARTS_MAX
+
+    const val RESTARTS_MAX = 2
+    const val RESTART_WINDOW_MS = 5 * 60_000L
+    const val RESTART_DELAY_MS = 1500L
 
     /**
      * Whether the page asked for the EME (Widevine) permission and what Siren answered, for the self test's playback
@@ -336,6 +395,13 @@ object AppleMusic : ApplePage {
             child.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest?): Boolean =
                     req == null || !shouldAllowNavigation(req.url)
+                // (the sign-in window's page shares the renderer: it goes with it, the app stays)
+                override fun onRenderProcessGone(v: WebView, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
+                    (v.parent as? ViewGroup)?.removeView(v)
+                    try { v.destroy() } catch (_: Exception) {}
+                    if (popup === v) popup = null
+                    return true
+                }
             }
             child.webChromeClient = object : WebChromeClient() {
                 override fun onCloseWindow(window: WebView) {
@@ -474,7 +540,7 @@ object AppleMusic : ApplePage {
         if (now) {
             rememberSigned(true)
             if (!was) persist()
-        }
+        } else if (was) listener?.onAuthLost()
     }
 
     // ------------------------------------------------------------------ ISRC (0.0.17 T1)
