@@ -2,7 +2,7 @@ package com.oneuibook.siren.next.ytm
 
 /**
  * Where a YouTube Music search result is played (the search page's YouTube Music chip): the same song on this phone,
- * else on Spotify, found with [YtmMatch]. YouTube Music itself is never played: no stream, no player request, no
+ * else on Spotify, found with [YtmMatch] (Spotify: the strict search, then looser ones, [YtmMatch.spotifyQueries]). YouTube Music itself is never played: no stream, no player request, no
  * cookie or sign-in, no hidden WebView (CLAUDE.md "하지 않는 것", roadmap 5.2). When no source has the song, [Result.Missing]
  * says why, and the search page shows that under the row.
  *
@@ -45,11 +45,22 @@ object YtmHandoff {
     ): Result {
         val w = YtmMatch.wanted(item) ?: return Result.Missing(Miss.NOT_A_SONG)
         if (local != null) {
-            YtmMatch.pick(w, local, { it.title }, { it.artist }, { it.durationMs }, sameSong)?.let { return Result.Local(it.id) }
+            YtmMatch.pickAllowingNamedApart(w, local, { it.title }, { it.artist }, { it.durationMs }, sameSong)
+                ?.let { return Result.Local(it.id) }
         }
         if (!spotifySignedIn) return Result.Missing(Miss.SIGNED_OUT)
-        val found = try { spotify(YtmMatch.spotifyQuery(w)) } catch (e: Exception) { return Result.Missing(Miss.SPOTIFY_FAILED) }
-        val hit = YtmMatch.pick(w, found, { it.title }, { it.artist }, { it.durationMs }, sameSong)
-        return if (hit != null) Result.Spotify(hit.id) else Result.Missing(Miss.NOT_FOUND)
+        // strict first, then looser texts for an artist Spotify names otherwise (아이유 / IU): at most three searches
+        for (q in YtmMatch.spotifyQueries(w)) {
+            val found = try {
+                spotify(q)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e // the row's job was cancelled (the page left): not Spotify's failure
+            } catch (e: Exception) {
+                return Result.Missing(Miss.SPOTIFY_FAILED)
+            }
+            YtmMatch.pickAllowingNamedApart(w, found, { it.title }, { it.artist }, { it.durationMs }, sameSong)
+                ?.let { return Result.Spotify(it.id) }
+        }
+        return Result.Missing(Miss.NOT_FOUND)
     }
 }

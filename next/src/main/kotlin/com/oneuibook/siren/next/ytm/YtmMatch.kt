@@ -66,6 +66,16 @@ object YtmMatch {
     /** Spotify's search text for the song (the same form as SirenApp.findOnSpotify without an ISRC). */
     fun spotifyQuery(w: Wanted): String = "track:\"" + w.title + "\" artist:\"" + firstArtist(w.artist) + "\""
 
+    /**
+     * Spotify's search texts, tried in order until one finds the song: the strict form, then "title artist", then the
+     * title alone. The looser two are for an artist Spotify names otherwise (아이유 / IU), whose song the strict
+     * form misses; a song found by them is taken only as [acceptsNamedApart] allows.
+     */
+    fun spotifyQueries(w: Wanted): List<String> {
+        val loose = (w.title + " " + firstArtist(w.artist)).trim()
+        return listOf(spotifyQuery(w), loose, w.title.trim()).distinct()
+    }
+
     /** Apple Music's catalogue search term. */
     fun appleTerm(w: Wanted): String = (w.title + " " + firstArtist(w.artist)).trim()
 
@@ -81,6 +91,34 @@ object YtmMatch {
         if (w.durationMs > 0 && durationMs > 0 && kotlin.math.abs(w.durationMs - durationMs) > LENGTH_SLACK_MS) return false
         return true
     }
+
+    /** Same title and lengths this close: the same song though the artists are named apart (아이유 / IU). */
+    const val NAMED_APART_SLACK_MS = 3_000L
+
+    /**
+     * Whether a candidate whose artist does not match is still this song: the same title as [sameSong] compares titles,
+     * and both lengths known and within [NAMED_APART_SLACK_MS]. An unknown length is not taken on the title alone.
+     */
+    fun acceptsNamedApart(
+        w: Wanted, title: String, durationMs: Long,
+        sameSong: (String?, String?, String?, String?) -> Boolean,
+    ): Boolean {
+        // the same placeholder artist on both sides: sameSong then compares the titles only, as it normalises them
+        if (!sameSong(w.title, TITLE_ONLY, title, TITLE_ONLY)) return false
+        return w.durationMs > 0 && durationMs > 0 && kotlin.math.abs(w.durationMs - durationMs) <= NAMED_APART_SLACK_MS
+    }
+
+    private const val TITLE_ONLY = "a"
+
+    /**
+     * [pick], else the first candidate that [acceptsNamedApart]: a song with the same title and nearly the same length
+     * whose artist another source spells otherwise. Null when neither: the caller then says it was not found.
+     */
+    fun <T> pickAllowingNamedApart(
+        w: Wanted, candidates: List<T>, title: (T) -> String, artist: (T) -> String, durationMs: (T) -> Long,
+        sameSong: (String?, String?, String?, String?) -> Boolean,
+    ): T? = pick(w, candidates, title, artist, durationMs, sameSong)
+        ?: candidates.firstOrNull { acceptsNamedApart(w, title(it), durationMs(it), sameSong) }
 
     /** The first candidate that [accepts] (each as title, artist, length), or null: the caller then says it was not found. */
     fun <T> pick(

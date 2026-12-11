@@ -60,7 +60,15 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
     var got by remember(q) { mutableStateOf<YtmLoad>(YtmLoad.Loading) }
     LaunchedEffect(q, again) {
         got = YtmLoad.Loading
-        got = withContext(Dispatchers.IO) { runCatching { YtmLoad.Ok(ytmRows(catalog.search(q))) }.getOrElse { YtmLoad.Failed } }
+        got = withContext(Dispatchers.IO) {
+            try {
+                YtmLoad.Ok(ytmRows(catalog.search(q)))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e // the term changed or the page left: not a failed search, so no "search failed" line
+            } catch (e: Exception) {
+                YtmLoad.Failed
+            }
+        }
     }
     val rows = remember(q) { mutableStateMapOf<String, YtmRowState>() }
     val scope = rememberCoroutineScope()
