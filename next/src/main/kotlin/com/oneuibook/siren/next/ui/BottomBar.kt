@@ -27,7 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
-import com.oneuibook.siren.next.look.glass
+import com.oneuibook.siren.next.look.frosted
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.GenericShape
@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -81,9 +80,9 @@ import kotlin.math.abs
  *  - a phone-bar window at least 700dp wide: one row, the tabs centred in the left half, the music bar in the right;
  *  - a tablet-sized window (wide, ≥ 840dp): the tablet row (66dp) of tabs with search at its end, in the pages' area.
  * The pill: the bar's frost (barTint), a 1dp rim, the chosen tab under a soft accent capsule with its glyph and label in
- * the accent. The music bar: the frost with the cover's middle band blurred over it (0.62) under a dark film, the
- * plateau's light rim, the played part filling the bar in a light accent wash, the cover, title 14sp, artist 12sp, the
- * time left on the artist's line, ⏯; a tap or a drag up opens the player, a swipe sideways skips.
+ * the accent. The music bar (2.5.1 design C): the pill's own frosted glass ([frosted]), the played part filling the bar
+ * in a light accent wash, the cover, title 14sp, artist 12sp in the pill's ink, the time left on the artist's line, ⏯;
+ * a tap or a drag up opens the player, a swipe sideways skips.
  */
 object Dock {
     const val ROW_MIN_W = 700f
@@ -200,14 +199,7 @@ object Dock {
 }
 
 private val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-private const val MINI_WASH_A = 0.62f
-private const val MINI_RIM = 0x5CFFFFFF
 
-/** The old Ui.barTint at the default glass level (over the blurred pages). */
-private fun barTint(dark: Boolean) = com.oneuibook.siren.next.look.Glass.barTint(dark)
-/** Old Dock: the tab pill's blur (Ui.barBlur at the default level) and the music bar's (MINI_BLUR_DP). */
-private const val BAR_BLUR_DP = 6f
-private const val MINI_BLUR_DP = 24f
 private fun ink(dark: Boolean) = Color(if (dark) 0xFFFCFCFF else 0xFF010102)
 private fun ink2(dark: Boolean) = Color(if (dark) 0xFF99999E else 0xFF77777A)
 
@@ -262,7 +254,6 @@ fun BottomBar(
     val icons = slots.map { k -> if (k == "search") BIcon.SEARCH else NavTabs.icon(k, m.source) }
     val t = s.track
     val art = t?.let { ready[it.id]?.cover }
-    val wash = remember(art) { art?.let { washOf(it) } }
     val artImg = remember(art) { art?.asImageBitmap() }
     var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     LaunchedEffect(s.playback.playing) { while (s.playback.playing) { withFrameMillis { }; now = android.os.SystemClock.elapsedRealtime(); kotlinx.coroutines.delay(250) } }
@@ -347,13 +338,12 @@ fun BottomBar(
         }
     Box(modifier.fillMaxSize()) {
         // the glass of the music bar and of the tab pill, under what the canvas draws on them
-        // (old drawMini, user 12-03 "하단 재생바 ... 블러 적용": glass like the plateau, what is behind blurred, 24dp)
+        // (old drawMini, user 12-03 "하단 재생바 ... 블러 적용"; 2.5.1 design C: both are the one shared glass, [frosted])
         val glow = if (t != null) s.palette.glow.take(2) else null
         g.mini?.let { mini ->
             if (miniShow > 0.01f && t != null) Box(Modifier.offset(mini.l.dp, mini.t.dp).requiredSize(mini.w.coerceAtLeast(0f).dp, mini.h.coerceAtLeast(0f).dp)
                 .graphicsLayer { alpha = if (miniCovered()) 0f else 1f }
-                .glass(backdrop, RoundedCornerShape(minOf(mini.h / 2f, Dock.CARD_R).dp), barTint(dark), dark, blurDp = MINI_BLUR_DP,
-                    alpha = { miniShow }, wash = glow))
+                .frosted(backdrop, RoundedCornerShape(minOf(mini.h / 2f, Dock.CARD_R).dp), dark, alpha = { miniShow }, wash = glow))
         }
         // (old drawBar: the pill and the folded first tab are one glass surface, frosted over the pages)
         val faces = listOfNotNull(g.pill, g.foldTab)
@@ -366,7 +356,7 @@ fun BottomBar(
             }
         }
         Box(Modifier.offset(all.l.dp, all.t.dp).requiredSize(all.w.coerceAtLeast(0f).dp, all.h.coerceAtLeast(0f).dp)
-            .glass(backdrop, barShape, barTint(dark), dark, blurDp = BAR_BLUR_DP, wash = glow))
+            .frosted(backdrop, barShape, dark, wash = glow))
         Canvas(Modifier.fillMaxSize()) {
             Dock.drawn = g
             val dp = density
@@ -379,23 +369,15 @@ fun BottomBar(
                 val mr = cardR(mini)
                 val miniPath = Path().apply { addRoundRect(RoundRect(o.x, o.y, o.x + sz.width, o.y + sz.height, CornerRadius(mr))) }
                 clipPath(miniPath) {
-                    val onArt = wash != null
-                    if (wash != null) {
-                        val ww = wash.width
-                        val wh = wash.height
-                        val bandH = maxOf(1, Math.round(ww * mini.h / maxOf(1f, mini.w)))
-                        val y0 = maxOf(0, (wh - bandH) / 2)
-                        drawImage(wash, IntOffset(0, y0), IntSize(ww, minOf(bandH, wh - y0)), IntOffset(o.x.toInt(), o.y.toInt()),
-                            IntSize(sz.width.toInt(), sz.height.toInt()), alpha = miniShow * MINI_WASH_A)
-                        drawRect(Color(0xFF101012), o, sz, alpha = 0.3f * miniShow)
-                    }
+                    // (2.5.1 A-3, design C: the music bar is the pill's frosted glass with nothing laid over it, so the
+                    // cover's blurred band and its dark film are gone, and its ink is the pill's, in the theme's colours)
                     // the played part fills the bar from its left end (old ProgressLine)
                     if (dur > 0) {
                         val frac = (pos.toFloat() / dur).coerceIn(0f, 1f)
                         drawRect(accent.copy(alpha = miniShow * (if (dark) 0.22f else 0.18f)), o, Size(sz.width * frac, sz.height))
                     }
-                    val fg = if (onArt) Color.White else ink(dark)
-                    val fg2 = if (onArt) Color(0xB3FFFFFF) else ink2(dark)
+                    val fg = ink(dark)
+                    val fg2 = ink2(dark)
                     val tab = g.tablet
                     val ab = Dock.art(mini, tab)
                     val artS = ab.w
@@ -418,7 +400,7 @@ fun BottomBar(
                         if (timed) text(measurer, com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::clock), playCx - 20f - 6f, mini.cy + 13.5f, timeW, if (tab) 13f else 12.5f, fg2.copy(alpha = miniShow), end = true)
                     }
                 }
-                drawRoundRect(Color(MINI_RIM), Offset(o.x + 0.5f * dp, o.y + 0.5f * dp), Size(sz.width - dp, sz.height - dp), CornerRadius(mr), style = Stroke(dp), alpha = miniShow)
+                // (no rim of its own: its edge is the glass's, as the pill's; design C keeps the bottom bar's border)
             }
             // the tab pill (and, folded, the first tab's button)
             val pill = g.pill
@@ -499,7 +481,7 @@ internal fun DrawScope.text(
     drawText(l, topLeft = Offset(left, baseline * density - l.firstBaseline))
 }
 
-/** The song's cover, tiny and blurred: the music bar's background (old Dock.washOf: 32px, box blur w/6). */
+/** The song's cover, tiny and blurred (old Dock.washOf: 32px, box blur w/6): the folded player card's face. */
 internal fun washOf(b: Bitmap): ImageBitmap? = try {
     val small = Bitmap.createScaledBitmap(b, 32, maxOf(1, 32 * b.height / maxOf(1, b.width)), true)
     val w = small.width

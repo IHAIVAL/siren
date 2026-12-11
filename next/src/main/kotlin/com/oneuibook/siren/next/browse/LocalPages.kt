@@ -138,7 +138,8 @@ object LocalPages {
             item(key = "albumsHead") { SectionTitle(stringResource(R.string.lib_albums)) }
             item(key = "albums") {
                 val sq = win.squareDp.dp
-                Rail(albums.take(40), sq, key = { it.uri }) { _, it -> SquareCard(it, sq) { m.openItem(it, a) } }
+                // (2.5.1 A-4: the local albums row is one of the three rows whose covers move)
+                Rail(albums.take(40), sq, key = { it.uri }, scaled = true) { _, it -> SquareCard(it, sq) { m.openItem(it, a) } }
             }
             item(key = "songsHead") { SectionTitle(stringResource(R.string.all_songs)) }
             item(key = "songs") { TrackColumns(songs.take(30), { false }) { i -> a.playLocal(songs.map { it.id }, i) } }

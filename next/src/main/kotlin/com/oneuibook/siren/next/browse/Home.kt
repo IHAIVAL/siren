@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.browse
 
+import com.oneuibook.siren.next.look.frosted
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import androidx.compose.ui.platform.testTag
 import android.content.SharedPreferences
@@ -230,8 +231,8 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
                 when (key) {
                     "recent" -> RecentGrid(m, num, refresh)
                     "foryou" -> HeardRow(m, a, num, refresh, liked)
-                    "artists" -> ApiRail(m, a, num, stringResource(R.string.home_artists), "/me/top/artists?limit=15&time_range=medium_term", sq, refresh)
-                    "playlists" -> ApiRail(m, a, num, stringResource(R.string.home_playlists), "/me/playlists?limit=50", sq, refresh)
+                    "artists" -> ApiRail(m, a, num, stringResource(R.string.home_artists), "/me/top/artists?limit=15&time_range=medium_term", sq, refresh, scale = false)
+                    "playlists" -> ApiRail(m, a, num, stringResource(R.string.home_playlists), "/me/playlists?limit=50", sq, refresh, scale = true)
                     "charts" -> Charts(m, num, sq)
                 }
             }
@@ -300,7 +301,7 @@ private fun homeSpecs(m: BrowseModel, ctx: android.content.Context): List<Any> {
 
 /** A row of covers that loads when it comes near the screen; empty or failed, it is gone. */
 @Composable
-fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: androidx.compose.ui.unit.Dp, refresh: Int, liked: Set<String>, salt: Int = 0) {
+fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: androidx.compose.ui.unit.Dp, refresh: Int, liked: Set<String>, salt: Int = 0, scale: Boolean = !s.tracks) {
     val got = rememberLoaded(m.spotify, s.key to (refresh to salt)) { s.load(salt) }
     val (title, items) = when (got) {
         is Loaded.Ok -> got.value
@@ -311,14 +312,15 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
     if (items != null && items.isEmpty()) return
     Column {
         SectionTitle(title ?: s.title, number)
-        if (items == null) Rail(List(6) { it }, size) { _, _ -> CoverCard(null, size, null) }
+        if (items == null) Rail(List(6) { it }, size, scaled = scale) { _, _ -> CoverCard(null, size, null) }
         else {
             // (speed plan S0-3: the start-up time to the first home row)
             val fresh = (got as? Loaded.Ok)?.fresh == true
             LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
             // (API diet A3: the liked row is the liked list: learned, not asked)
             if (s.tracks) LaunchedEffect(items) { if (s.key == "liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
-            Rail(items, size, key = { it.uri }) { i, it ->
+            // (2.5.1 A-4: only rows of album and playlist covers move; songs, artists and mixed rows stay flat)
+            Rail(items, size, key = { it.uri }, scaled = scale && RailScale.holdsCovers(items)) { i, it ->
                 CoverCard(it, size, if (s.tracks) ({ a.playUris(items.map { x -> x.uri }, i) }) else ({ m.openItem(it, a) }))
             }
         }
@@ -327,8 +329,8 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
 
 /** A row read straight from one API list (top artists, the user's playlists). */
 @Composable
-private fun ApiRail(m: BrowseModel, a: BrowseActions, number: Int, title: String, path: String, size: androidx.compose.ui.unit.Dp, refresh: Int) {
-    ShelfRow(m, a, Shelf(path, title, false) { null to Items.of(m.spotify.page(path)) }, number, size, refresh, emptySet())
+private fun ApiRail(m: BrowseModel, a: BrowseActions, number: Int, title: String, path: String, size: androidx.compose.ui.unit.Dp, refresh: Int, scale: Boolean) {
+    ShelfRow(m, a, Shelf(path, title, false) { null to Items.of(m.spotify.page(path)) }, number, size, refresh, emptySet(), scale = scale)
 }
 
 /** Recently played places in a grid of small tiles: two across a phone page, four on a wide one (user 12-01). */
@@ -443,7 +445,10 @@ object RecentTiles {
 private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier: Modifier, onClick: () -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(10.dp)
-    Row(modifier.height(h).pressable(Press.BUTTON, onClick).background(look.chip, shape).then(Modifier), verticalAlignment = Alignment.CenterVertically) {
+    // (2.5.1 A-2, design C: on home the tile is the bottom bar's frosted glass, same corners and size; elsewhere as it was)
+    val back = LocalCardBack.current
+    val face = if (back != null) Modifier.frosted(back, shape, look.dark, shadow = 0f) else Modifier.background(look.chip, shape)
+    Row(modifier.height(h).pressable(Press.BUTTON, onClick).then(face), verticalAlignment = Alignment.CenterVertically) {
         val glyph = when { it.type == "liked" -> BIcon.HEART; it.isArtist -> BIcon.ARTIST; else -> BIcon.NOTE }
         Box(Modifier.size(h).background(Color.Transparent, shape)) {
             Art(it.image, Modifier.size(h), if (it.isArtist) CircleShape else RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp), px = 160, glyph = glyph)

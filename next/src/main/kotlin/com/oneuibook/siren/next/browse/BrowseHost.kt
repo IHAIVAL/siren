@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import com.oneuibook.siren.next.R
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -43,6 +44,8 @@ fun BrowseHost(
     cover: List<Int> = emptyList(),
     /** false: the shell draws [ItemSheets] itself, over the player too (the plateau's ＋ and ⋮). */
     sheets: Boolean = true,
+    /** true while the pages are out of sight under something opaque (the full player): home's glow stops breathing. */
+    paused: () -> Boolean = { false },
 ) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { if (Images.dir == null) Images.dir = File(ctx.cacheDir, "browse_img") }
@@ -56,6 +59,10 @@ fun BrowseHost(
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
     CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu) {
         val stack = m.stack()
+        // (2.5.1 A-1: home's glow brightens and dims slowly while home's own page is showing and the wash is on)
+        val homeShown = m.tab == Tab.HOME && stack.isEmpty() && wash.any { it.alpha > 0f }
+        val shown by rememberUpdatedState(homeShown)
+        val breath = rememberWashBreath { shown && !paused() }
         BackHandler(enabled = stack.isNotEmpty() || m.accountOpen || m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.asking != null || m.tab == Tab.SEARCH) {
             when {
                 m.menu.asking != null -> m.menu.answer(false)
@@ -86,7 +93,8 @@ fun BrowseHost(
             }, label = "pages") { (tab, depth, route) ->
                 // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
                 val washed = tab == Tab.EXPLORE || (tab == Tab.HOME && route == null)
-                holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) wash else null) {
+                holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) wash else null, LocalWashBreath provides if (tab == Tab.HOME && route == null) breath else null,
+                    LocalCardGlass provides (tab == Tab.HOME && route == null)) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
                     // (Apple Music: its library and lists from its web player, old ApplePages.home / libraryPage)

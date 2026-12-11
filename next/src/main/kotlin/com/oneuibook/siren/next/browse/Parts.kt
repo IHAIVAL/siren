@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.browse
 
+import android.provider.Settings
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -47,6 +49,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -66,6 +70,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.look.frosted
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -174,16 +179,44 @@ fun LoadFailed(f: Loaded.Failed, retry: () -> Unit) {
 
 internal const val TAG_RETRY = "load_retry"
 
-/** A horizontal row of cards: page margin 20dp at the start, the gap after each card (old Widgets.rail, gap = spacing + 4). */
+/**
+ * A horizontal row of cards: page margin 20dp at the start, the gap after each card (old Widgets.rail, gap = spacing + 4).
+ * [scaled] (2.5.1 A-4, only the rails that ask for it): each card is drawn smaller the further it sits from the rail's
+ * middle ([RailScale]), read in the draw phase as the rail scrolls, so scrolling neither recomposes nor re-lays it out;
+ * places, gaps, touch areas and sizes for layout stay as they are, and with the system's animations off nothing changes.
+ */
 @Composable
-fun <T> Rail(items: List<T>, cardDp: Dp, gapDp: Int = 8, key: ((T) -> Any)? = null, card: @Composable (Int, T) -> Unit) {
+fun <T> Rail(items: List<T>, cardDp: Dp, gapDp: Int = 8, key: ((T) -> Any)? = null, scaled: Boolean = false, card: @Composable (Int, T) -> Unit) {
     val gap = (gapDp + 4).dp
+    val state = rememberLazyListState()
+    val moving = scaled && rememberAnimationsOn()
     LazyRow(
+        state = state,
         contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = max(4, PAGE_MARGIN - gapDp - 4).dp),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
-        itemsIndexed(items, key = key?.let { k -> { _, it -> k(it) } }) { i, it -> Box(Modifier.width(cardDp)) { card(i, it) } }
+        itemsIndexed(items, key = key?.let { k -> { _, it -> k(it) } }) { i, it ->
+            Box(Modifier.width(cardDp).then(if (moving) Modifier.railScale(state, i) else Modifier)) { card(i, it) }
+        }
     }
+}
+
+/** The card at [index] of the rail scrolled by [state], scaled for its place ([RailScale]); read as the layer is drawn. */
+private fun Modifier.railScale(state: LazyListState, index: Int): Modifier = graphicsLayer {
+    val info = state.layoutInfo
+    val start = info.viewportStartOffset.toFloat()
+    val end = info.viewportEndOffset.toFloat()
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index }
+    val s = RailScale.of(if (item == null) end else item.offset + item.size / 2f, (start + end) / 2f, (end - start) / 2f, true)
+    scaleX = s
+    scaleY = s
+}
+
+/** Whether the system's animations are on (animator duration scale above 0, as PlayerScreen reads it), read once. */
+@Composable
+internal fun rememberAnimationsOn(): Boolean {
+    val ctx = LocalContext.current
+    return remember(ctx) { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
 }
 
 /** Cover with its title and second line on it over a dark fade (user 12-01 "앨범안에 글자넣어"); artists: [ArtistCard]. */
@@ -276,6 +309,7 @@ fun RowSeparator(start: Dp = 74.dp, end: Dp = 14.dp) {
 @Composable
 fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: (Int) -> Unit) {
     val look = LocalLook.current
+    val back = LocalCardBack.current
     val cols = items.chunked(3)
     val win = rememberWin()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -300,7 +334,11 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
                         sheet.forEachIndexed { k, col ->
                             val ci = si * per + k
                             val shape = RoundedCornerShape(22.dp)
-                            Column(Modifier.width(colW.dp).testTag(TAG_TRACK_COL).background(look.card, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
+                            // (2.5.1 A-2, design C: on home the card is the bottom bar's frosted glass, its rim the glass's;
+                            // same corners and size; elsewhere as it was)
+                            val face = if (back != null) Modifier.frosted(back, shape, look.dark, shadow = 0f)
+                                else Modifier.background(look.card, shape).border(0.6.dp, if (look.dark) Color(0x18FFFFFF) else Color(0x0E000000), shape)
+                            Column(Modifier.width(colW.dp).testTag(TAG_TRACK_COL).then(face)
                                 .padding(vertical = 4.dp)) {
                                 col.forEachIndexed { r, it ->
                                     if (r > 0) RowSeparator()

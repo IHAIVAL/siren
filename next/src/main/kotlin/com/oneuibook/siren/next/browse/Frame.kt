@@ -43,6 +43,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -103,9 +108,15 @@ fun PageFrame(
     // (the split's opening: the background's glows and the account picture go to where the narrower page has them)
     val move = LocalSplitMove.current
     var pageW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }.then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg)).albumWash(LocalWash.current, look.dark) { full ->
-        move?.let { it.at(full / dens.density, full, it.toW * dens.density) } ?: full
-    }) {
+    // (2.5.1 A-2, design C: on home the page's background, its wash, is what the cards' frosted glass blurs, kept as a
+    // source of its own under the list; elsewhere there is none and the cards stay as they were)
+    val cardBack = if (LocalCardGlass.current) rememberHazeState() else null
+    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }) {
+        Box(Modifier.matchParentSize().then(if (cardBack != null) Modifier.hazeSource(cardBack) else Modifier)
+            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg)).albumWash(LocalWash.current, look.dark, LocalWashBreath.current) { full ->
+            move?.let { it.at(full / dens.density, full, it.toW * dens.density) } ?: full
+        })
+        CompositionLocalProvider(LocalCardBack provides cardBack) {
         LazyColumn(Modifier.fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
             contentPadding = PaddingValues(top = if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp, bottom = padding.calculateBottomPadding() + 24.dp)) {
@@ -118,6 +129,7 @@ fun PageFrame(
                 Spacer(Modifier.height(10.dp))
             }
             content()
+        }
         }
         // header bar
         Box(Modifier.fillMaxWidth().height(top + 60.dp).graphicsLayer { alpha = washA }
@@ -138,6 +150,12 @@ fun PageFrame(
 }
 
 internal const val TAG_AVATAR = "page_avatar"
+
+/** True on the pages whose cards are frosted glass (2.5.1 design C: home's own page, whichever source it shows). */
+val LocalCardGlass = staticCompositionLocalOf { false }
+
+/** What a card on such a page frosts: the page's background ([PageFrame]); null: the card is drawn as it always was. */
+val LocalCardBack = staticCompositionLocalOf<HazeState?> { null }
 
 /**
  * Pull to refresh (old Page.Scroll): past 14dp of pull at the top the list follows at 0.55 of the finger (at most 104dp)

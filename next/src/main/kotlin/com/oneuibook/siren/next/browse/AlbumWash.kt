@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.hypot
 import kotlin.math.pow
 
@@ -84,6 +85,38 @@ object AlbumWash {
 /** The wash colours for the pages under it (null: no wash on these pages). */
 val LocalWash = staticCompositionLocalOf<List<Color>?> { null }
 
+/** Home's glow breath, how bright its glows are now ([WashBreath]); null: the glows hold still (every other page). */
+val LocalWashBreath = staticCompositionLocalOf<(() -> Float)?> { null }
+
+/**
+ * Home's glow breath (2.5.1 A-1): [WashBreath] played while [active] (home showing, the wash on, the pages not under the
+ * full player), read back by the wash as it draws. It runs on the frame clock, which stops while the app is out of sight,
+ * and writes a new value only when the glows would draw visibly differently ([WashBreath.worthDrawing]), at most every
+ * [WashBreath.TICK_MS]; paused, it holds where it was and goes on from there. With the system's animations off it is still.
+ */
+@Composable
+fun rememberWashBreath(active: () -> Boolean): () -> Float {
+    val on = rememberAnimationsOn()
+    val level = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    val now by androidx.compose.runtime.rememberUpdatedState(active)
+    if (on) androidx.compose.runtime.LaunchedEffect(Unit) {
+        var played = 0L
+        androidx.compose.runtime.snapshotFlow { now() }.collectLatest { go ->
+            if (!go) return@collectLatest
+            var last = androidx.compose.runtime.withFrameMillis { it }
+            while (true) {
+                val t = androidx.compose.runtime.withFrameMillis { it }
+                played += (t - last).coerceIn(0L, WashBreath.MAX_GAP_MS)
+                last = t
+                val next = WashBreath.at(played)
+                if (WashBreath.worthDrawing(level.floatValue, next)) level.floatValue = next
+                kotlinx.coroutines.delay(WashBreath.TICK_MS)
+            }
+        }
+    }
+    return androidx.compose.runtime.remember(level) { { level.floatValue } }
+}
+
 /**
  * The wash of a page with a cover of its own (an album, a playlist, an artist), in that cover's colours, whichever tab
  * it was opened from (0.0.7 feedback 9, "앨범커버 글로우 실종"; new against 0.20.0, which washed only Home, Explore and
@@ -119,13 +152,15 @@ fun rememberWash(cols: List<Int>, dark: Boolean): List<Color> {
     return target.mapIndexed { i, c -> animateColorAsState(c, tween(AlbumWash.FADE_MS, easing = ease), label = "wash$i").value }
 }
 
-fun Modifier.albumWash(cols: List<Color>?, dark: Boolean, width: (Float) -> Float = { it }): Modifier = if (cols == null || cols.all { it.alpha == 0f }) this else drawBehind {
+fun Modifier.albumWash(cols: List<Color>?, dark: Boolean, breath: (() -> Float)? = null, width: (Float) -> Float = { it }): Modifier = if (cols == null || cols.all { it.alpha == 0f }) this else drawBehind {
     // ([width]: the page's width the glows are laid out for, px, of its own; the split's opening narrows it on the way)
     val w = width(size.width); val h = size.height
     val first = cols.firstOrNull { it.alpha > 0f } ?: return@drawBehind
     drawRect(first.copy(alpha = (if (dark) AlbumWash.BASE_DARK else AlbumWash.BASE_LIGHT) * first.alpha))
     val diag = hypot(w, h)
-    val a = if (dark) AlbumWash.ALPHA_DARK else AlbumWash.ALPHA_LIGHT
+    // ([breath], 2.5.1 A-1: home's three glows, not the colour cast under them, brighten and dim slowly; read here, as the
+    // page is drawn, so the breath redraws the wash and recomposes nothing)
+    val a = (if (dark) AlbumWash.ALPHA_DARK else AlbumWash.ALPHA_LIGHT) * (breath?.invoke() ?: 1f)
     drawRect(AlbumWash.glow(cols[0], a, Offset(w * 0.10f, 0f), diag * 0.95f))
     drawRect(AlbumWash.glow(cols[1], a, Offset(w * 0.95f, h), diag * 0.90f))
     drawRect(AlbumWash.glow(cols[2], a * 0.75f, Offset(w, h * 0.42f), diag * 0.55f))

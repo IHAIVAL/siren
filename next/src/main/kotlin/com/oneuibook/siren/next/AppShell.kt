@@ -297,7 +297,9 @@ private fun Pages(
         androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h),
             com.oneuibook.siren.next.browse.LocalSplitMove provides move) {
             BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
-                padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false)
+                padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false,
+                // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
+                paused = { !kind.split && barCovered() })
         }
         BottomBar(app, m, w, h, folded && collapses, foot, tablet, openPlayer, Modifier.fillMaxSize(), showMusic = music, windowW = win.w,
             onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop, miniCovered = barCovered)

@@ -104,6 +104,19 @@ fun Modifier.glass(
         }
 }
 
+/**
+ * The one frosted material (2.5.1 design C, user's spec 12-11): the bottom bar's glass as it already was, shared as is by
+ * the tab pill, the music bar and home's cards, so none of them sets a blur, saturation, tint or rim of its own: the
+ * bars' tint ([Glass.barTint]) over the blur at [Glass.MIN_BLUR] (22dp) with the colours lifted ([Glass.SATURATION]),
+ * the light theme's hairline, the same in both themes by the same rule. [alpha], [moving], [wash] and [shadow] are where
+ * the surface is and how it shows, not the material.
+ */
+@Composable
+fun Modifier.frosted(
+    back: HazeState?, shape: Shape, dark: Boolean,
+    alpha: () -> Float = { 1f }, moving: Boolean = true, wash: List<Int>? = null, shadow: Float = 0.16f,
+): Modifier = glass(back, shape, Glass.barTint(dark), dark, Glass.MIN_BLUR, alpha, moving, wash, shadow = shadow)
+
 private fun Outline.path(): Path = when (this) {
     is Outline.Generic -> path
     is Outline.Rounded -> Path().apply { addRoundRect(roundRect) }
