@@ -4832,3 +4832,21 @@ Canvas (1번):
 
 테스트: `B250CanvasTest` (세로 위치, 반반 띠), `ClipBandsTest.framesARowShortOfTheSizeAskedAreRead`, `noFrameReadIsNoVerdict`, `anEdgeHeldInMostFramesIsBanded`, `CanvasStoreTest.aClipWithNoFrameReadIsJudgedAgainOnLaterRuns`.
 바꾼 기존 테스트 (의도한 동작 변경): `CanvasFitTest.bandedClipsShowTheirPictureOnTheMainScreens`의 커버 화면 단언 (0 %에서 그림이 맨 위, 위 띠는 화면 위로), `CanvasStoreTest.bandsAreJudgedOnceAndKept`의 "could not read" (판정으로 안 적고 unread 목록에).
+
+### 2.5.0 로드맵 P0 버그 2건 + P2 좋아요 동기화 가시성 (12-11, 스레드 "Siren Next 로드맵 버그 수정과 P1~P4 진행", 브랜치 `claude/siren-next-p0-fixes` → `claude/siren-next-p2-like-sync`, `claude/siren-next-p0-stability` @ 9a754e6f 위)
+
+로드맵 문서: `siren-next-2.5.0-integrated-analysis-and-roadmap-ko.md` (사용자 업로드). P1 검색·P4 YTM 조사는 다른 스레드. PR·병합 없음(사용자 12-11 "쭈우우욱 실행", 브랜치 push까지).
+
+버그 2건 (P0 점검에서 나온 후보):
+- A `SpotifySync.library`: `/me/library`가 거절되면 옛 `/me/tracks`·`/me/episodes`로 종류별로 보냄. 옛 엔드포인트가 받지 않은 곡은 지우지 않고 다음 전송까지 남김(전에는 에피소드가 묶음째 사라짐).
+- B `MixedQueue`: 셔플을 끌 때 지금 곡의 원래 자리(`slots`)로 돌아감(같은 곡이 두 번 든 목록에서 첫 자리로 가던 문제).
+
+P2:
+- `SpotifySync.likeState(uri)`: APP_ONLY(휴대폰 파일 또는 보내기 꺼짐) / WAITING(보낼 좋아요·취소가 남음, 첫 backfill 전 포함) / SENT. Siren 내부 좋아요(`UnifiedPlaylists.LIKED_ID`)가 기준이고 Spotify 상태는 표시만.
+- 다시 보내기: `SpotifySync.onNetworkBack`(마지막 전송이 네트워크·서버 오류로 멈췄을 때만; 429·로그인 권한은 그대로), `LikeQueue.onNetworkBack`(♡ 대기분, 전에는 다음 앱 시작이나 다음 ♡까지 기다림). `SirenApp.wireShared`가 기본 네트워크 콜백으로 부름.
+- 설정 > Spotify로 보내기 > 지금 보내기 줄: 대기 개수 뒤에 마지막 전송 시각, 또는 곡이 남았을 때 지난번 실패 이유. 안내문에 네트워크 복구 시 재전송 한 문장.
+- ＋ 시트 부제목: "Siren에 저장됨 · Spotify 대기 중/동기화 완료/앱에만 보관" (사용자 12-11 선택 1번).
+
+테스트(Gradle 아님, 이 세션의 Maven+Robolectric 임시 환경, `SpotifySyncTest`·`LikeQueueTest`·`MixedQueueTest`만): 68개 통과. 새 테스트 20개(버그 7, P2 13). Compose·`SirenApp` 변경은 여기서 컴파일 못 함 → 로컬 `:next:testDebugUnitTest :next:assembleFast` 필요.
+[실기기]: 비행기 모드로 ＋·♡ 후 다시 켜면 전송되는지, 설정 줄 문구, ＋ 시트 부제목, 에피소드 좋아요, 중복 곡 셔플 끄기.
+결정 남음: ♡(Spotify 좋아요)와 ＋(Siren 좋아요)는 따로 저장되고 서로 덮어쓰지 않음(P0 테스트 `theAppLikeAndSpotifysHeartAreKeptApart`). 하나로 합칠지는 사용자 결정.
