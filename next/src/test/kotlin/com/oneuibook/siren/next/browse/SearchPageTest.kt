@@ -67,7 +67,11 @@ class SearchPageTest {
         val f = Fixtures("search_sources")
         library(f)
         val m = f.model
-        // (Spotify fails for this term: no fixture answers it, 404; Apple Music was never used here, so not asked)
+        // (Spotify fails for this term with a server error; Apple Music was never used here, so not asked. Not a 404:
+        // SpotifyApi keeps a refused (403/404) browse path from being asked again for a week, so the later answer
+        // below would never be asked for; integration 12-11, the test's first CI run)
+        f.answers[SearchState.PATH + SpotifyBrowse.enc("Vaundy")] =
+            { com.oneuibook.siren.next.spotify.HttpResponse(500, """{"error":{"status":500,"message":"server error"}}""") }
         val played = ArrayList<String>()
         m.pickSource(Source.SPOTIFY)
         m.search.pick(SearchScope.ALL)
