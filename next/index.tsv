@@ -60,3 +60,4 @@
 71	2.0.3	8ee9be0	2026-12-08T06:59:00Z	siren-2.0.3-b71-8ee9be0.apk	2.0.3: VERSION 2.0.3 + PROGRESS
 73	2.5.0	3d19d8c	2026-12-08T09:36:57Z	siren-2.5.0-b73-3d19d8c.apk	2.5.0: behaviour check CV12 follows the Canvas position setting on the phone (cover 50 %), was the file from the stage's top
 76	2.5.0	cd8634c	2026-12-11T05:25:29Z	siren-2.5.0-b76-cd8634c.apk	2.5.0: behaviour check CV12 follows the Canvas position setting on the phone (cover 50 %), was the file from the stage's top
+77	2.5.0	0a6c23c	2026-12-11T06:01:08Z	siren-2.5.0-b77-0a6c23c.apk	Merge branch 'claude/siren-next-p3-hybrid' (790ff359: stand-in sheet, shared queue resume, ♡/＋ split) into claude/siren-next-integration
