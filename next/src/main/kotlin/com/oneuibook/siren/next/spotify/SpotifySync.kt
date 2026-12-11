@@ -140,6 +140,39 @@ class SpotifySync(
 
     fun pending(): Int = synchronized(lock) { loadLocked().pending() }
 
+    /** Where the app's like (＋) of a song stands with Spotify (roadmap P2: kept in the app vs. sent). */
+    enum class LikeSync {
+        /** Kept in the app only: a file on the phone, or sending is switched off. */
+        APP_ONLY,
+        /** Kept in the app, waiting for the next send (a like or a take-back). */
+        WAITING,
+        /** Kept in the app and nothing about it waits: Spotify has it as the app does. */
+        SENT,
+    }
+
+    /** [LikeSync] for [uri]; the app's own like is kept either way (the store is the app's, not Spotify's). */
+    fun likeState(uri: String?): LikeSync {
+        if (!sendable(uri) || !enabled()) return LikeSync.APP_ONLY
+        return synchronized(lock) {
+            val s = loadLocked()
+            if (uri in s.likeAdd || uri in s.likeDel || !s.backfilled) LikeSync.WAITING else LikeSync.SENT
+        }
+    }
+
+    /**
+     * The last send stopped on its own (no network, a server error: not Spotify's wait, a sign-in, or nothing wrong):
+     * true when what waits should go again once the phone is back online.
+     */
+    fun failedSoft(): Boolean = synchronized(lock) {
+        val s = loadLocked()
+        s.pending() > 0 && s.lastError.isNotEmpty() && s.lastError != "429" && s.lastError != "scope"
+    }
+
+    /** The phone is online again: a send that stopped for the network (or a server error) goes again now. */
+    fun onNetworkBack() {
+        if (enabled() && failedSoft()) flushAsync(null)
+    }
+
     fun resetForTest() { synchronized(lock) { cache = null } }
 
     private inline fun edit(f: (State) -> Unit) {

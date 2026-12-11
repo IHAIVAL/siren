@@ -133,4 +133,36 @@ class LikeQueueTest {
             assertTrue(q.all().isEmpty())
         }
     }
+
+    @Test fun backOnlineSendsWhatWaitedAfterNoNetworkOrAServerError() {
+        for (fail in listOf<() -> Unit>({ down = java.io.IOException("offline") }, { refuse = { 503 } })) {
+            prefs.edit().clear().commit(); timers.clear(); sent.clear(); down = null; refuse = { null }
+            val q = make()
+            fail()
+            q.add("a", true, say = false)
+            fire()
+            assertTrue(sent.isEmpty())
+            down = null; refuse = { null }
+            q.onNetworkBack()
+            assertEquals("one try, 2 s on", listOf(LikeQueue.AFTER_MS), timers.map { it.first })
+            fire()
+            assertEquals(listOf("a" to true), sent)
+            assertTrue(q.all().isEmpty())
+        }
+    }
+
+    @Test fun backOnlineWithNothingWaitingSetsNoTimer() {
+        make().onNetworkBack()
+        assertTrue(timers.isEmpty())
+    }
+
+    @Test fun backOnlineDuringSpotifysWaitAddsNoSecondTry() {
+        val q = make()
+        wait = 30_000L
+        q.add("a", false, say = false)
+        assertEquals(listOf(30_000L + LikeQueue.AFTER_MS), timers.map { it.first })
+        q.onNetworkBack()
+        assertEquals("still the one try after the wait", 1, timers.size)
+        assertTrue(sent.isEmpty())
+    }
 }

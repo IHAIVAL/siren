@@ -59,6 +59,12 @@ class LikeQueue(
         later(waitMs() + AFTER_MS) { synchronized(lock) { scheduled = false }; flush() }
     }
 
+    /**
+     * The phone is online again: what still waits (kept after no network or a server error, which before waited for the
+     * next start or the next like) is sent now, or after Spotify's wait.
+     */
+    fun onNetworkBack() = schedule()
+
     /** Sends what waits now (off the main thread); stops at Spotify's wait and tries again after it. */
     fun flush() {
         if (limited()) { schedule(); return }

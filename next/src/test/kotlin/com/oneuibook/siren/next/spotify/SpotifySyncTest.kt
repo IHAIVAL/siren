@@ -417,4 +417,120 @@ class SpotifySyncTest {
         assertEquals(listOf(track("x")), sync.snapshot().likeAdd)
         assertEquals(false, hearts.pending("x"))
     }
+
+    // ------------------------------------------------------------------ roadmap P2: like sync status
+
+    @Test fun quickTogglesLeaveOneChangeAndOneRequest() {
+        val s = held()
+        for (i in 0 until 7) { s.liked(track("a"), true); s.liked(track("a"), false) }
+        s.liked(track("a"), true)
+        assertEquals(listOf(track("a")), s.snapshot().likeAdd)
+        assertTrue(s.snapshot().likeDel.isEmpty())
+        assertEquals(1, s.pending())
+        s.flush()
+        assertEquals(listOf("PUT"), api.calls.map { it.substringBefore(' ') })
+        assertEquals(listOf(track("a")), sentUris(api.calls[0]))
+    }
+
+    @Test fun aSentLikeTakenBackAndGivenAgainGoesOnceAsALike() {
+        val s = held()
+        s.liked(track("a"), true)
+        s.flush()
+        api.clear()
+        s.liked(track("a"), false)
+        assertEquals(listOf(track("a")), s.snapshot().likeDel)
+        s.liked(track("a"), true)
+        assertTrue("the take-back is cancelled", s.snapshot().likeDel.isEmpty())
+        s.flush()
+        assertEquals(1, api.calls.size)
+        assertTrue(api.calls[0].startsWith("PUT /me/library"))
+    }
+
+    @Test fun theSameSongLikedTwiceIsWrittenDownOnce() {
+        val s = held()
+        s.liked(track("a"), true)
+        s.liked(track("a"), true)
+        assertEquals(listOf(track("a")), s.snapshot().likeAdd)
+    }
+
+    @Test fun likeStateTellsAppOnlyWaitingAndSent() {
+        val s = held()
+        s.backfill(false)
+        assertEquals(SpotifySync.LikeSync.APP_ONLY, s.likeState("content://media/external/audio/media/5"))
+        assertEquals(SpotifySync.LikeSync.APP_ONLY, s.likeState(null))
+        s.liked(track("a"), true)
+        assertEquals(SpotifySync.LikeSync.WAITING, s.likeState(track("a")))
+        s.flush()
+        assertEquals(SpotifySync.LikeSync.SENT, s.likeState(track("a")))
+        s.liked(track("a"), false)
+        assertEquals("a take-back waits too", SpotifySync.LikeSync.WAITING, s.likeState(track("a")))
+        prefs.edit().putBoolean(SpotifySync.PREF, false).commit()
+        assertEquals("switched off: the app's like only", SpotifySync.LikeSync.APP_ONLY, s.likeState(track("a")))
+    }
+
+    @Test fun likeStateWaitsUntilTheFirstBackfill() {
+        val s = held()
+        assertEquals(SpotifySync.LikeSync.WAITING, s.likeState(track("old")))
+        s.backfill(false)
+        assertEquals(SpotifySync.LikeSync.SENT, s.likeState(track("old")))
+    }
+
+    @Test fun backOnlineSendsAgainAfterNoNetwork() {
+        var offline = true
+        val calls = ArrayList<String>()
+        val s = SpotifySync(dir, prefs, pls, SpotifySync.Api { m, p, _ ->
+            calls += "$m $p"; if (offline) throw java.io.IOException("offline"); JSONObject() })
+        s.liked(track("a"), true)
+        assertEquals("IOException", s.flush().error)
+        assertTrue(s.failedSoft())
+        offline = false
+        s.onNetworkBack()
+        assertEquals(0, s.pending())
+        assertEquals("", s.snapshot().lastError)
+        assertFalse(s.failedSoft())
+        assertTrue(s.snapshot().lastSent > 0)
+    }
+
+    @Test fun backOnlineSendsAgainAfterAServerError() {
+        api.fail = { _, _ -> 503 }
+        sync.liked(track("a"), true)
+        assertEquals("503", sync.flush().error)
+        api.fail = { _, _ -> 0 }
+        sync.onNetworkBack()
+        assertEquals(0, sync.pending())
+    }
+
+    @Test fun backOnlineLeavesSpotifysWaitAndSignInAlone() {
+        for (code in listOf(429, 401, 403)) {
+            val d = fresh("net$code")
+            val a = FakeApi { _, _ -> code }
+            val s = SpotifySync(d, prefs, pls, a)
+            s.liked(track("a"), true)
+            s.flush()
+            assertFalse(s.failedSoft())
+            a.clear()
+            s.onNetworkBack()
+            assertTrue("$code: nothing is asked again", a.calls.isEmpty())
+            assertEquals(1, s.pending())
+        }
+    }
+
+    @Test fun backOnlineWithNothingWrongSendsNothingEarly() {
+        sync.liked(track("a"), true)
+        api.clear()
+        sync.onNetworkBack()
+        assertTrue("a batch still waits for 20 or an hour", api.calls.isEmpty())
+        assertEquals(1, sync.pending())
+    }
+
+    @Test fun backOnlineSendsNothingWhenSignedOut() {
+        val s = SpotifySync(dir, prefs, pls, SpotifySync.Api { _, _, _ -> throw java.io.IOException("offline") })
+        s.liked(track("a"), true)
+        s.flush()
+        api.clear()
+        val out = SpotifySync(dir, prefs, pls, api, canSend = { false })
+        out.onNetworkBack()
+        assertTrue(api.calls.isEmpty())
+        assertEquals(1, out.pending())
+    }
 }
