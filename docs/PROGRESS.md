@@ -4850,3 +4850,15 @@ P2:
 테스트(Gradle 아님, 이 세션의 Maven+Robolectric 임시 환경, `SpotifySyncTest`·`LikeQueueTest`·`MixedQueueTest`만): 68개 통과. 새 테스트 20개(버그 7, P2 13). Compose·`SirenApp` 변경은 여기서 컴파일 못 함 → 로컬 `:next:testDebugUnitTest :next:assembleFast` 필요.
 [실기기]: 비행기 모드로 ＋·♡ 후 다시 켜면 전송되는지, 설정 줄 문구, ＋ 시트 부제목, 에피소드 좋아요, 중복 곡 셔플 끄기.
 결정 남음: ♡(Spotify 좋아요)와 ＋(Siren 좋아요)는 따로 저장되고 서로 덮어쓰지 않음(P0 테스트 `theAppLikeAndSpotifysHeartAreKeptApart`). 하나로 합칠지는 사용자 결정.
+
+### 2.5.0 로드맵 P3 Hybrid Playlist 보강 (12-11, 같은 스레드, 브랜치 `claude/siren-next-p3-hybrid`, `claude/siren-next-p2-like-sync` 위)
+
+- 대체 곡 정확도: `UnifiedPlaylists.match/best`(ISRC 일치 → 같은 녹음, 아니면 제목·첫 아티스트가 같고 길이를 둘 다 알면 15초 이내). Spotify 검색 결과 10개를 다 읽고 ISRC 일치를 이름 일치보다 먼저 고름(전에는 둘 중 처음 걸린 것). 기기 음악 대체도 같은 규칙.
+- 안내 문구: ISRC 일치는 기존 "같은 곡으로 재생해요", 이름만 맞으면 "이름이 같은 … 곡으로 재생해요. 다른 버전일 수 있어요"(새 문자열 2개, en/ko/ja). 바꾼 기존 테스트: `MixedQueueTest.aFileGoneIsPlayedFromSpotifyAndSignedOutFromThePhone`의 문구 기대값(공통 ISRC가 없는 데이터라 이름 일치 문구, 의도한 변경).
+- 재생할 수 없는 파일: `UnifiedPlaylists.unplayable`(휴대폰에서 지워짐, 또는 음악 권한이 없어 파일 전부). 통합 플레이리스트 행의 제목·아티스트만 옅은 색(`look.text3`), 배지·배치 그대로(사용자 12-11 "흐리게 표시").
+- 이미 있던 것 확인: 소스 배지(`SharedRow`), Spotify 플레이리스트로 보낼 때 휴대폰 파일 안내(`sync_local_only`, `sync_skipped_files`), 늦게 온 대체 곡 응답 무시(`playGen`, P0 테스트).
+- 재시작: 플레이리스트 순서·중복·이동·삭제는 유지(새 테스트). 재생 중이던 통합 대기열의 현재 곡은 저장하지 않아 재시작하면 처음부터임(새 저장 형식이 필요해 손대지 않음, 사용자 결정 사항).
+- 하지 않은 것: 이름만 맞는 대체 곡 재생 전 확인 창(새 UI라 보류, 지금은 문구로만 구분).
+
+테스트(같은 임시 환경): 79개 통과(`MixedQueueTest` 19, `UnifiedMatchTest` 6, `UnifiedPlaylistsRestartTest` 4, `LikeQueueTest` 11, `SpotifySyncTest` 39). Compose·`SirenApp` 변경은 컴파일 확인 못 함.
+[실기기]: 휴대폰에서 지운 파일이 든 통합 플레이리스트가 흐리게 보이는지, 음악 권한을 끈 뒤 모든 파일이 흐려지는지, 로그아웃 상태에서 Spotify 곡 → 기기 곡 대체 문구, 지운 파일 → Spotify 대체 문구(ISRC 있는 곡과 없는 곡).
