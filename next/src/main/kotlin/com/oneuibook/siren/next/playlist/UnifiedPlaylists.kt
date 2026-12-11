@@ -134,6 +134,8 @@ class UnifiedPlaylists(
         const val SRC_LOCAL = "local"
         const val FILE_NAME = "unified_playlists_v1.json"
         const val LIKED_ID = "upl_liked"
+        /** Set once Spotify's own liked songs were taken into the app's likes ([importLiked]). */
+        const val PREF_LIKES_TAKEN = "likes_taken_from_spotify"
         /** The playing place's uri of a shared playlist (old "upl:<id>"). */
         const val URI_PREFIX = "upl:"
 
@@ -321,6 +323,23 @@ class UnifiedPlaylists(
         }
         sent.forEach { (u, on) -> sync?.liked(u, on) }
         return now
+    }
+
+    /**
+     * Spotify's own liked songs taken into the app's likes once (user 12-11: ♡ is the one like, the app's), after the
+     * app's own and in Spotify's order; songs already liked here are left as they are. Nothing goes to Spotify (they
+     * are liked there already). How many were added.
+     */
+    fun importLiked(es: List<Entry>): Int = synchronized(lock) {
+        val l = loaded()
+        val p = l.firstOrNull { it.id == LIKED_ID }
+        val have = p?.tracks?.mapNotNull { it.trackId() }?.toMutableSet() ?: mutableSetOf()
+        val add = es.filter { it.uri.isNotEmpty() && it.trackId()?.let(have::add) == true }
+        if (add.isEmpty()) return 0
+        val base = p ?: Playlist(LIKED_ID, likedName()).also { l.add(0, it) }
+        replace(l, base.copy(tracks = base.tracks + add))
+        save(l)
+        add.size
     }
 
     fun addEntry(id: String, e: Entry?): Boolean = e != null && addEntries(id, listOf(e)) > 0

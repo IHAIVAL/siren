@@ -90,6 +90,9 @@ class LikedSongs(
         slow.execute { list.forget() }
     }
 
+    /** The liked list read whole (or the kept whole list taken): its tracks, newest first; on the reading thread. */
+    @Volatile var onWhole: ((List<JSONObject>) -> Unit)? = null
+
     /** Songs read from the liked list are liked. */
     fun learn(likedIds: Collection<String>) {
         if (likedIds.isEmpty() || likedIds.all { it in _ids.value }) return
@@ -126,6 +129,7 @@ class LikedSongs(
                 if (!r.unchanged || firstTime) _ids.value = withWaiting(r.ids().toSet(), _ids.value)
                 listAt = now(); listTotal = r.total; listHead = r.head
                 save()
+                onWhole?.let { f -> runCatching { f(r.tracks) } }
             }
             // stopped short: what was read is liked (learned page by page); nothing is taken as unliked from a part
             else -> learn(r.ids())

@@ -478,6 +478,18 @@ class SirenApp : Application() {
             io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) },
             tell = { h -> say(if (h != null) getString(R.string.like_queued_hours, h.toInt()) else getString(R.string.like_queued)) })
         browse.liked.waiting = likes
+        // (user 12-11 "♡ 좋아요, ＋ 플리 추가": the songs already liked on Spotify become the app's likes once, from the
+        // liked list the ✓ read anyway: no request of its own)
+        browse.liked.onWhole = { tracks ->
+            if (!prefs.getBoolean(com.oneuibook.siren.next.playlist.UnifiedPlaylists.PREF_LIKES_TAKEN, false)) {
+                pl.importLiked(tracks.mapNotNull { o ->
+                    val x = com.oneuibook.siren.next.browse.Items.item(o) ?: return@mapNotNull null
+                    com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(x)
+                        ?.copy(isrc = o.optJSONObject("external_ids")?.optString("isrc").orEmpty())
+                })
+                prefs.edit().putBoolean(com.oneuibook.siren.next.playlist.UnifiedPlaylists.PREF_LIKES_TAKEN, true).apply()
+            }
+        }
         mixed = com.oneuibook.siren.next.playlist.MixedQueue(object : com.oneuibook.siren.next.playlist.MixedQueue.Backend {
             private fun song(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) =
                 library.byId()["local:" + e.id] ?: library.songs.firstOrNull { it.uri == e.uri }
