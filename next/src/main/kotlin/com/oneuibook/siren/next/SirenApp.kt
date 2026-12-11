@@ -525,6 +525,13 @@ class SirenApp : Application() {
         play.mixed = mixed
         local.ended = { mixed.playing(store.value.track?.id) && mixed.onEnded() }
         if (!ci) likes.schedule()
+        // back online (roadmap P2): what stopped for no network or a server error goes again now, not at the next start
+        if (!ci) runCatching {
+            getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
+                object : android.net.ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: android.net.Network) { main.post { likes.onNetworkBack(); sync.onNetworkBack() } }
+                })
+        }
     }
 
     /**
