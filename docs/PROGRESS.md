@@ -4905,6 +4905,8 @@ P2:
   - CV12: 태그 next-v2.5.0부터 있던 실패(앱은 커버 화면 Canvas 위치 설정을 따르는데 점검은 무대 맨 위를 기대). `claude/project-thread-7higg8`의 3d19d8cb(점검 기대값을 설정값 위치·높이로 바꾼 커밋)를 cherry-pick. 앱 코드 변경 없음.
 - YTM 복구 스레드 검토 반영: Spotify를 `track:"제목" artist:"이름"` → "제목 이름" → "제목" 순으로 최대 3번 찾고, 아티스트 표기가 달라도(아이유 / IU) 제목이 같고 길이 차가 3초 안이면 같은 곡(`YtmMatch.spotifyQueries`, `acceptsNamedApart`, `pickAllowingNamedApart`). 길이를 모르면 제목만으로는 받지 않음. 내 기기 곡에도 같은 허용. 검색·핸드오프에서 코루틴 취소는 다시 던져 검색어를 빨리 바꿀 때 "검색 실패"가 깜빡이지 않게. `YtmHandoffTest` 7개 추가(임시 환경 40개 통과).
 [실기기]: 한국 가수 곡(예: YouTube Music의 아이유 곡이 Spotify에 IU로 올라 있는 경우)을 Spotify에서 찾아 재생하는지, 검색어를 빠르게 바꿀 때 "검색 실패"가 안 보이는지.
+- P3 브랜치 결정 3건(790ff359까지: c03f637c, bb097847, 64f54745, 790ff359)을 다시 merge. 코드 충돌 없음(SirenApp·BrowseHost는 P3만 바꿈, P1·YTM 칩은 안 건드림). `BehaviourTest`는 CV12(위 cherry-pick)와 M4(P3 의도적 변경)가 다른 곳이라 자동 병합. 이 파일만 겹쳐 둘 다 남김.
+- CI 최종: run 48719866079(0a6c23c) 재실행에서 단위 테스트 936개·behaviour 828개 모두 통과, APK `siren-2.5.0-b77-0a6c23c.apk`(u1-shots/next). 첫 시도에서 `PregenTest.aBackgroundRunStopsWhenSirenIsInUse`가 1번 실패(19곡 뒤 멈춤, 기대 ≤ 3+WORKERS): 기준 태그 이후 Pregen 코드·테스트 변경 없음, 앞 두 실행은 통과, 여러 작업 스레드가 `busy`를 늦게 보는 타이밍 문제로 보임 → 실패 작업만 재실행해 통과. 테스트는 그대로 둠(따로 고칠 후보).
 
 ### 2.5.0 로드맵 결정 3건 반영 (12-11, 같은 스레드, 브랜치 `claude/siren-next-p3-hybrid`)
 
