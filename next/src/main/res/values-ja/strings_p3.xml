@@ -37,6 +37,9 @@
     <string name="sync_err_wait">Spotifyの待機要請</string>
     <string name="sync_err_login">再ログインが必要</string>
     <string name="sync_err_code">Spotifyの応答 %1$s</string>
+    <string name="like_state_waiting">Sirenに保存済み · Spotifyへ送信待ち</string>
+    <string name="like_state_sent">Sirenに保存済み · Spotifyと同期済み</string>
+    <string name="like_state_app">Sirenに保存済み · アプリ内のみ</string>
     <string name="sync_note">アプリでいいねした曲はSpotifyの「お気に入りの曲」へ、アプリのプレイリストに入れた曲は同じ名前のSpotifyプレイリストへ送ります(初回に作成し、入っている曲もまとめて送ります)。1曲ずつではなく%1$d件たまるとまとめて送り、1時間以上待った曲はアプリを開くか閉じるときに送ります。端末の音楽ファイルはアプリにだけ残ります。ここでいいねを取り消すとSpotifyでも取り消されます。ネットワークやSpotifyのサーバーの問題で送れなかった曲は、接続が戻ると送り直します。「今すぐ送る」ですぐ送ることもできます。</string>
     <string name="sync_spotify_playlist">%1$s  · Spotify</string>
     <string name="sync_queued">%1$d曲を次にまとめてSpotifyプレイリストへ入れます。</string>

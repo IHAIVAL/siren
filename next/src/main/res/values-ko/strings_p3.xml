@@ -37,6 +37,9 @@
     <string name="sync_err_wait">Spotify 요청 한도</string>
     <string name="sync_err_login">다시 로그인 필요</string>
     <string name="sync_err_code">Spotify 응답 %1$s</string>
+    <string name="like_state_waiting">Siren에 저장됨 · Spotify 대기 중</string>
+    <string name="like_state_sent">Siren에 저장됨 · Spotify 동기화 완료</string>
+    <string name="like_state_app">Siren에 저장됨 · 앱에만 보관</string>
     <string name="sync_note">앱에서 좋아요한 곡은 Spotify의 좋아요 표시한 곡으로, 앱 플레이리스트에 넣은 곡은 같은 이름의 Spotify 플레이리스트로 가요(처음 보낼 때 만들고, 이미 들어 있던 곡도 함께 보내요). 하나씩 보내지 않고 %1$d개가 모이면 한 번에 보내고, 1시간 넘게 기다린 곡은 앱을 열거나 닫을 때 보내요. 휴대폰의 음악 파일은 앱에만 남아요. 여기서 좋아요를 취소하면 Spotify에서도 취소돼요. 네트워크나 Spotify 서버 문제로 못 보낸 곡은 연결이 돌아오면 다시 보내고, ‘지금 보내기’로 바로 보낼 수도 있어요.</string>
     <string name="sync_spotify_playlist">%1$s  · Spotify</string>
     <string name="sync_queued">%1$d곡을 다음에 모아서 Spotify 플레이리스트에 넣을게요.</string>

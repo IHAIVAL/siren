@@ -271,7 +271,14 @@ fun SharedPicker(m: BrowseModel, pick: SharePick) {
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     fun into(id: String) { if (pls.addEntries(id, es) > 0) menu.say(R.string.upl_added) else menu.say(R.string.action_failed) }
-    Sheet(key = "upl_pick:" + pick.hashCode(), title = stringResource(R.string.upl_add_track), subtitle = pick.subtitle, art = pick.art,
+    // (the player's ＋, roadmap P2: the like is kept in the app; whether it has gone to Spotify yet, after the song's name)
+    val likeLine = if (menu.unlike == null || es.size != 1) null else when (sync?.likeState(es[0].uri)) {
+        com.oneuibook.siren.next.spotify.SpotifySync.LikeSync.WAITING -> stringResource(R.string.like_state_waiting)
+        com.oneuibook.siren.next.spotify.SpotifySync.LikeSync.SENT -> stringResource(R.string.like_state_sent)
+        else -> stringResource(R.string.like_state_app)
+    }
+    Sheet(key = "upl_pick:" + pick.hashCode(), title = stringResource(R.string.upl_add_track),
+        subtitle = if (likeLine != null) pick.subtitle + " · " + likeLine else pick.subtitle, art = pick.art,
         onClose = { menu.sharing = null; menu.unlike = null }) { dismiss ->
         menu.unlike?.let { un -> SheetRow(stringResource(R.string.unlike), BIcon.HEART) { dismiss(); un() } }
         if (!naming) SheetRow("+ " + stringResource(R.string.upl_create), BIcon.PLUS) { naming = true }
