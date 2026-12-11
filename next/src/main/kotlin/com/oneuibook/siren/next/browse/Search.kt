@@ -188,7 +188,7 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                     Source.LOCAL -> if (m.local == null) Caption(ctx.getString(R.string.no_results)) else LocalPages.SearchResults(m, a, shownQ, rows)
                     Source.APPLE -> ApplePages.SearchResults(m, a, shownQ, rows)
                     Source.SPOTIFY -> SpotifySearch(m, a, shownQ, s.run, liked)
-                    Source.YTM -> {}
+                    Source.YTM -> YtmSearchResults(m, a, shownQ, rows)
                 }
             }
         }
@@ -223,7 +223,7 @@ private fun SpotifySearch(m: BrowseModel, a: BrowseActions, q: String, run: Int,
     }
 }
 
-/** The search's source chips: all, then each source that has a search (roadmap P1). */
+/** The search's source chips: all, then each source that has a search (roadmap P1; YouTube Music last, integration 12-11). */
 @Composable
 private fun ScopeChips(on: SearchScope, pick: (SearchScope) -> Unit) {
     LazyRow(Modifier.testTag(TAG_SCOPES).padding(top = 6.dp, bottom = 2.dp), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
@@ -239,6 +239,7 @@ private fun scopeName(s: SearchScope): Int = when (s) {
     SearchScope.LOCAL -> R.string.nav_source_local
     SearchScope.SPOTIFY -> R.string.nav_source_spotify
     SearchScope.APPLE -> R.string.nav_source_apple
+    SearchScope.YTM -> R.string.nav_source_ytm
 }
 
 /** In all: whose results follow (the source's mark and name, small, as a group's label). */

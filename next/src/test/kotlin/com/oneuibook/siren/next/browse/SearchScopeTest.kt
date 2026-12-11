@@ -28,16 +28,22 @@ class SearchScopeTest {
         assertEquals(listOf(Source.LOCAL), SearchPlan.sections(SearchScope.LOCAL, every))
     }
 
-    @Test fun noYouTubeMusicChipUntilItHasASearch() {
-        assertEquals(listOf(SearchScope.ALL, SearchScope.LOCAL, SearchScope.SPOTIFY, SearchScope.APPLE), SearchScope.entries.toList())
-        assertTrue(SearchScope.entries.none { it.source == Source.YTM })
+    // (integration 12-11: was noYouTubeMusicChipUntilItHasASearch; YouTube Music now has a signed-out search, so its
+    // chip comes last, and "all" still never asks it)
+    @Test fun youTubeMusicChipIsLastAndNeverPartOfAll() {
+        assertEquals(listOf(SearchScope.ALL, SearchScope.LOCAL, SearchScope.SPOTIFY, SearchScope.APPLE, SearchScope.YTM), SearchScope.entries.toList())
+        assertEquals(Source.YTM, SearchScope.YTM.source)
+        assertTrue(SearchPlan.sections(SearchScope.ALL, every).none { it == Source.YTM })
+        assertEquals("picked: asked even with nothing signed in", listOf(Source.YTM), SearchPlan.sections(SearchScope.YTM, SearchAvail(false, false, false)))
+        assertFalse("no Spotify genre tiles under it", SearchPlan.genres(SearchScope.YTM))
+        assertEquals(Int.MAX_VALUE, SearchPlan.rows(SearchScope.YTM))
     }
 
     @Test fun beforeAChipIsPickedSearchFollowsTheBrowseSourceAsBefore() {
         assertEquals(SearchScope.SPOTIFY, SearchScope.effective(null, Source.SPOTIFY))
         assertEquals(SearchScope.LOCAL, SearchScope.effective(null, Source.LOCAL))
         assertEquals(SearchScope.APPLE, SearchScope.effective(null, Source.APPLE))
-        assertEquals("YouTube Music can't be searched: all", SearchScope.ALL, SearchScope.effective(null, Source.YTM))
+        assertEquals("the account popup's YouTube Music: all, as 2.5.0 (its chip is picked on its own)", SearchScope.ALL, SearchScope.effective(null, Source.YTM))
     }
 
     @Test fun aPickedChipStaysWhateverTheBrowseSource() {
@@ -48,7 +54,7 @@ class SearchScopeTest {
     @Test fun keptKeysReadBack() {
         for (s in SearchScope.entries) assertEquals(s, SearchScope.of(s.key))
         assertNull(SearchScope.of(null))
-        assertNull("an unknown key (a later build's) is no pick", SearchScope.of("ytm"))
+        assertNull("an unknown key (a later build's) is no pick", SearchScope.of("tidal"))
     }
 
     @Test fun eachSearchTermScopeAndSourceIsItsOwnLoad() {

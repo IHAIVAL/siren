@@ -273,4 +273,11 @@
     <!-- 2.5.0 roadmap P1: the search page's source chips -->
     <string name="search_all">All</string>
     <string name="search_no_source">Nothing can be searched yet. Connect Spotify or Apple Music, or allow music on this device.</string>
+    <string name="ytm_search_note">Tap a song to play the same song from this device or Spotify.</string>
+    <string name="ytm_finding">Looking for it on this device and Spotify…</string>
+    <string name="ytm_miss_not_found">The same song isn\'t on this device or Spotify.</string>
+    <string name="ytm_miss_signed_out">It isn\'t on this device. Sign in to Spotify to look there too.</string>
+    <string name="ytm_miss_failed">It isn\'t on this device, and the Spotify search failed. Tap to try again.</string>
+    <string name="ytm_miss_not_song">There\'s no song name here to look for.</string>
+    <string name="ytm_search_failed">Couldn\'t search YouTube Music.</string>
 </resources>

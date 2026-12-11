@@ -1,0 +1,122 @@
+package com.oneuibook.siren.next.browse
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.spotify.SpotifyBrowse
+import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.ytm.YtmCatalog
+import com.oneuibook.siren.next.ytm.YtmHandoff
+import com.oneuibook.siren.next.ytm.YtmItem
+import com.oneuibook.siren.next.ytm.YtmSearch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/*
+ * The search page's YouTube Music chip (integration 12-11): YouTube Music's songs and videos for the term, read signed
+ * out ([YtmCatalog]: search and browse requests only). A tapped row plays the same song from this phone or Spotify
+ * ([YtmHandoff]); when neither has it, the row says why. Nothing here plays, streams or signs in to YouTube.
+ */
+
+/** The row type of a YouTube Music song in the search list (no song menu: it is not a Spotify or phone song). */
+const val YTM_ROW = "ytm_track"
+const val TAG_YTM_NOTE = "ytm_note"
+
+private sealed interface YtmLoad {
+    data object Loading : YtmLoad
+    data class Ok(val songs: List<YtmItem>) : YtmLoad
+    data object Failed : YtmLoad
+}
+
+/** What a tapped row is doing: being looked for, or why nothing played. */
+private sealed interface YtmRowState {
+    data object Finding : YtmRowState
+    data class Missing(val why: YtmHandoff.Miss) : YtmRowState
+}
+
+/** The songs to list: the top result when it is a song or video, then songs, then videos, each once. */
+internal fun ytmRows(r: YtmSearch): List<YtmItem> =
+    (listOfNotNull(r.top?.takeIf { it.playable }) + r.songs + r.videos).distinctBy { it.id }
+
+@Composable
+internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: Int) {
+    val ctx = LocalContext.current
+    val catalog = remember { YtmCatalog(UrlHttp) }
+    var again by remember { mutableStateOf(0) }
+    var got by remember(q) { mutableStateOf<YtmLoad>(YtmLoad.Loading) }
+    LaunchedEffect(q, again) {
+        got = YtmLoad.Loading
+        got = withContext(Dispatchers.IO) { runCatching { YtmLoad.Ok(ytmRows(catalog.search(q))) }.getOrElse { YtmLoad.Failed } }
+    }
+    val rows = remember(q) { mutableStateMapOf<String, YtmRowState>() }
+    val scope = rememberCoroutineScope()
+    when (val g = got) {
+        YtmLoad.Loading -> Spinner(160)
+        YtmLoad.Failed -> Box(Modifier.pressable(Press.ROW, { again++ })) {
+            Caption(ctx.getString(R.string.ytm_search_failed) + " · " + ctx.getString(R.string.retry))
+        }
+        is YtmLoad.Ok -> {
+            if (g.songs.isEmpty()) { Caption(ctx.getString(R.string.no_results)); return }
+            Column {
+                SectionTitle(ctx.getString(R.string.songs))
+                Box(Modifier.testTag(TAG_YTM_NOTE)) { Caption(ctx.getString(R.string.ytm_search_note)) }
+                g.songs.take(minOf(max, 30)).forEach { s ->
+                    val row = BrowseItem(YTM_ROW, s.id, "ytm:" + s.id, s.title, s.subtitle.ifEmpty { s.artist }, s.thumb.ifEmpty { null },
+                        durationMs = s.durationMs, artistName = s.artist)
+                    TrackRow(row, false, {
+                        if (rows[s.id] == YtmRowState.Finding) return@TrackRow
+                        rows[s.id] = YtmRowState.Finding
+                        val signedIn = m.loggedIn()
+                        val local = m.local?.state?.value?.takeIf { it.permitted && it.loaded }?.songs
+                            ?.map { YtmHandoff.Candidate(it.trackId.value, it.title, it.artist, it.durationMs) }
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) {
+                                YtmHandoff.find(s, local, signedIn, { text -> spotifyTracks(m, text) }, { t1, a1, t2, a2 -> UnifiedPlaylists.sameSong(t1, a1, t2, a2) })
+                            }
+                            when (r) {
+                                is YtmHandoff.Result.Local -> { rows.remove(s.id); a.playLocal(listOf(r.id), 0) }
+                                is YtmHandoff.Result.Spotify -> { rows.remove(s.id); a.playUris(listOf(r.uri), 0) }
+                                is YtmHandoff.Result.Missing -> rows[s.id] = YtmRowState.Missing(r.why)
+                            }
+                        }
+                    })
+                    when (val st = rows[s.id]) {
+                        YtmRowState.Finding -> Caption(ctx.getString(R.string.ytm_finding))
+                        is YtmRowState.Missing -> Caption(ctx.getString(missText(st.why)))
+                        null -> {}
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Spotify's tracks for a search text (the same request as a shared playlist's stand-in, SirenApp.findOnSpotify). */
+private fun spotifyTracks(m: BrowseModel, text: String): List<YtmHandoff.Candidate> {
+    val a = m.spotify.get("/search?type=track&limit=10&q=" + SpotifyBrowse.enc(text)).optJSONObject("tracks")?.optJSONArray("items")
+        ?: return emptyList()
+    return (0 until a.length()).mapNotNull { i ->
+        Items.item(a.optJSONObject(i))?.let { YtmHandoff.Candidate(it.uri, it.title, it.subtitle, it.durationMs) }
+    }
+}
+
+private fun missText(why: YtmHandoff.Miss): Int = when (why) {
+    YtmHandoff.Miss.NOT_A_SONG -> R.string.ytm_miss_not_song
+    YtmHandoff.Miss.NOT_FOUND -> R.string.ytm_miss_not_found
+    YtmHandoff.Miss.SIGNED_OUT -> R.string.ytm_miss_signed_out
+    YtmHandoff.Miss.SPOTIFY_FAILED -> R.string.ytm_miss_failed
+}

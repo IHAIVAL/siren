@@ -273,4 +273,11 @@
     <!-- 2.5.0 roadmap P1: the search page's source chips -->
     <string name="search_all">전체</string>
     <string name="search_no_source">아직 검색할 수 있는 곳이 없어요. Spotify나 Apple Music을 연결하거나 내 기기 음악을 허용해 주세요.</string>
+    <string name="ytm_search_note">누르면 내 기기나 Spotify에서 같은 곡을 찾아 재생해요.</string>
+    <string name="ytm_finding">내 기기와 Spotify에서 찾는 중…</string>
+    <string name="ytm_miss_not_found">내 기기와 Spotify에서 같은 곡을 찾지 못했어요.</string>
+    <string name="ytm_miss_signed_out">내 기기에 없어요. Spotify에 로그인하면 거기서도 찾아요.</string>
+    <string name="ytm_miss_failed">내 기기에 없고 Spotify 검색이 실패했어요. 다시 눌러 보세요.</string>
+    <string name="ytm_miss_not_song">찾을 곡 이름이 없어요.</string>
+    <string name="ytm_search_failed">YouTube Music을 검색하지 못했어요.</string>
 </resources>

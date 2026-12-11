@@ -5,10 +5,13 @@ import com.oneuibook.siren.next.state.Source
 /**
  * Where a search looks (2.5.0 roadmap 2.5 / P1): every source that can answer, or one of them. It is picked with the
  * chips on the search page and kept apart from [BrowseModel.source], the account popup's choice that decides the other
- * pages; what a result plays with is its own source's, not this. YouTube Music has no music search yet, so no chip.
+ * pages; what a result plays with is its own source's, not this. YouTube Music (last, integration 12-11) is searched
+ * signed out and only when its chip is picked, not in [ALL]: its songs are played from the phone or Spotify
+ * ([com.oneuibook.siren.next.ytm.YtmHandoff]), never from YouTube.
  */
 enum class SearchScope(val key: String, val source: Source?) {
-    ALL("all", null), LOCAL("local", Source.LOCAL), SPOTIFY("spotify", Source.SPOTIFY), APPLE("apple", Source.APPLE);
+    ALL("all", null), LOCAL("local", Source.LOCAL), SPOTIFY("spotify", Source.SPOTIFY), APPLE("apple", Source.APPLE),
+    YTM("ytm", Source.YTM);
 
     companion object {
         /** Kept across starts under this key (absent: none picked yet). */
@@ -16,7 +19,10 @@ enum class SearchScope(val key: String, val source: Source?) {
 
         fun of(key: String?): SearchScope? = entries.firstOrNull { it.key == key }
 
-        /** Before one is picked: the browse source's, as 2.5.0 searched; YouTube Music can't be searched yet, so all. */
+        /**
+         * Before one is picked: the browse source's, as 2.5.0 searched. The account popup's YouTube Music stays on all
+         * (2.5.0 behaviour kept): its chip is a pick of its own, so a search never goes to YouTube Music unasked.
+         */
         fun following(browse: Source): SearchScope = when (browse) {
             Source.LOCAL -> LOCAL
             Source.SPOTIFY -> SPOTIFY
@@ -40,9 +46,9 @@ object SearchPlan {
     const val ALL_ROWS = 5
 
     /**
-     * The sources asked, in the chips' order (the account popup's: 내 기기 음악, Spotify, Apple Music). All: only the
-     * ones that can answer, each on its own, at the same time. One picked: that one, even when it can't answer, so the
-     * page says why (sign in, allow).
+     * The sources asked, in the chips' order (the account popup's: 내 기기 음악, Spotify, Apple Music, YouTube Music).
+     * All: only the ones that can answer, each on its own, at the same time (never YouTube Music). One picked: that one,
+     * even when it can't answer, so the page says why (sign in, allow).
      */
     fun sections(scope: SearchScope, avail: SearchAvail): List<Source> = when (scope) {
         SearchScope.ALL -> listOfNotNull(Source.LOCAL.takeIf { avail.local }, Source.SPOTIFY.takeIf { avail.spotify },
