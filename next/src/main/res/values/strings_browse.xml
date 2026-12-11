@@ -270,4 +270,7 @@
     <string name="set_unfold_player">When unfolded, the player opens</string>
     <string name="unfold_split">Beside the pages (split view)</string>
     <string name="unfold_full">Full screen</string>
+    <!-- 2.5.0 roadmap P1: the search page's source chips -->
+    <string name="search_all">All</string>
+    <string name="search_no_source">Nothing can be searched yet. Connect Spotify or Apple Music, or allow music on this device.</string>
 </resources>

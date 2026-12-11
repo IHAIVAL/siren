@@ -419,7 +419,7 @@ object ApplePages {
 
     /** Search results for the Apple source (old search): songs, then albums and playlists. */
     @Composable
-    fun SearchResults(m: BrowseModel, a: BrowseActions, q: String) {
+    fun SearchResults(m: BrowseModel, a: BrowseActions, q: String, max: Int = Int.MAX_VALUE) {
         val st by AppleMusic.status.collectAsState()
         LaunchedEffect(Unit) { a.startApple() }
         val got = rememberApi("/v1/catalog/{{storefrontId}}/search?types=songs,albums,playlists&limit=20&term=" + java.net.URLEncoder.encode(q, "UTF-8").replace("+", "%20"), st.ready)
@@ -427,13 +427,16 @@ object ApplePages {
             when {
                 blockedText(st) != null -> Caption(stringResource(blockedText(st)!!))
                 got == null -> Spinner(160)
+                // (a failed search said "no results" before: it says it failed, roadmap P1)
+                got.value == null && got.err != null -> Caption(stringResource(if (got.err == "timeout") R.string.load_failed else R.string.apple_load_failed))
                 else -> {
                     val res = got.value?.optJSONObject("results")
+                    // (beside the other sources' results only the first few of each)
                     val songs = entries(res?.optJSONObject("songs")?.optJSONArray("data"))
-                    val albums = entries(res?.optJSONObject("albums")?.optJSONArray("data"))
-                    val lists = entries(res?.optJSONObject("playlists")?.optJSONArray("data"))
+                    val albums = entries(res?.optJSONObject("albums")?.optJSONArray("data")).take(max)
+                    val lists = entries(res?.optJSONObject("playlists")?.optJSONArray("data")).take(max)
                     if (songs.isEmpty() && albums.isEmpty() && lists.isEmpty()) Caption(stringResource(R.string.no_results))
-                    if (songs.isNotEmpty()) { SectionTitle(stringResource(R.string.songs)); songs.forEach { Row(m, a, it, songs, null, null) } }
+                    if (songs.isNotEmpty()) { SectionTitle(stringResource(R.string.songs)); songs.take(max).forEach { Row(m, a, it, songs, null, null) } }
                     if (albums.isNotEmpty()) { SectionTitle(stringResource(R.string.lib_albums)); albums.forEach { Row(m, a, it, albums, null, null) } }
                     if (lists.isNotEmpty()) { SectionTitle(stringResource(R.string.lib_playlists)); lists.forEach { Row(m, a, it, lists, null, null) } }
                 }

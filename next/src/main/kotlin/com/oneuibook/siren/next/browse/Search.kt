@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.state.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -71,6 +73,22 @@ class SearchState(private val prefs: SharedPreferences) {
     /** Bumped for each search to run (typing pause or Enter). */
     var run by mutableStateOf(0)
         private set
+
+    /**
+     * The source chip picked on the search page (null: none yet, so the browse source's: [SearchScope.following]); kept
+     * across starts. Apart from [BrowseModel.source] (roadmap P1).
+     */
+    var picked by mutableStateOf(SearchScope.of(prefs.getString(SearchScope.PREF, null)))
+        private set
+
+    /** Where searches look while [browse] is the browse source. */
+    fun scope(browse: Source): SearchScope = SearchScope.effective(picked, browse)
+
+    /** A source chip tapped: searches look there from now on (what was searched is searched there at once). */
+    fun pick(s: SearchScope) {
+        picked = s
+        prefs.edit().putString(SearchScope.PREF, s.key).apply()
+    }
 
     fun type(q: String) { text = q; committed = null }
     fun submit(q: String = text) {
@@ -144,38 +162,97 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         if (q.isEmpty()) { shownQ = ""; return@LaunchedEffect }
         if (s.committed == q) shownQ = q
     }
+    val scope = s.scope(m.source)
     PageFrame(stringResource(R.string.search), padding) {
+        // (roadmap P1: where to search, apart from the browse source; the field is the bottom bar's)
+        item(key = "scopes") { ScopeChips(scope) { s.pick(it) } }
         if (suggestions.isNotEmpty()) item(key = "sug") {
             LazyRow(Modifier.padding(top = 10.dp, bottom = 4.dp), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(suggestions) { t -> SuggestChip(t) { s.submit(t) } }
             }
         }
-        // (내 기기 음악: the songs on this device, old localSearch; no genre grid, its tiles are Spotify searches)
-        val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
-        if (shownQ.isEmpty()) { browse(m, s, genres = !local && m.source != com.oneuibook.siren.next.state.Source.APPLE); return@PageFrame }
-        if (local) { item(key = "local:$shownQ") { LocalPages.SearchResults(m, a, shownQ) }; return@PageFrame }
-        if (m.source == com.oneuibook.siren.next.state.Source.APPLE) { item(key = "apple:$shownQ") { ApplePages.SearchResults(m, a, shownQ) }; return@PageFrame }
-        item(key = "res:$shownQ:${s.run}") {
-            val got = rememberLoaded(m.spotify, shownQ to s.run) {
-                val o = m.spotify.get(SearchState.PATH + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(shownQ))
-                fun sub(k: String) = Items.of(o.optJSONObject(k)?.optJSONArray("items"))
-                Results(sub("tracks"), sub("artists"), sub("albums"), sub("playlists"), sub("shows"), sub("episodes"), sub("audiobooks"))
-            }
-            when (got) {
-                Loaded.Loading -> Spinner(160)
-                is Loaded.Failed -> {
-                    val wait = m.spotify.browseWaitMs()
-                    Caption(when {
-                        !m.loggedIn() -> ctx.getString(R.string.login_needed)
-                        got.code == 429 && wait > 0 -> ctx.getString(R.string.search_rate_limited, ((wait + 999) / 1000).toInt())
-                        else -> ctx.getString(R.string.load_failed) + if (got.code > 0) " (${got.code})" else ""
-                    })
-                    if (got.code == 429 && wait > 0) LaunchedEffect(Unit) { delay(wait + 500); s.submit(shownQ) }
+        // (no genre grid where Spotify isn't searched: its tiles are Spotify searches)
+        if (shownQ.isEmpty()) { browse(m, s, genres = SearchPlan.genres(scope)); return@PageFrame }
+        val avail = SearchAvail(local = m.local?.let { it.state.value.permitted } == true, spotify = m.loggedIn(),
+            apple = m.source == Source.APPLE || com.oneuibook.siren.next.apple.AppleMusic.used(m.prefs))
+        val sections = SearchPlan.sections(scope, avail)
+        if (sections.isEmpty()) { item(key = "search:none") { Caption(ctx.getString(R.string.search_no_source)) }; return@PageFrame }
+        val rows = SearchPlan.rows(scope)
+        // (each source loads on its own, all at once; one that fails says so in its place and the others' results stay.
+        // Its key holds the term, the search and the scope: what a former search still loads is dropped with it)
+        for (src in sections) item(key = SearchPlan.key(scope, src, shownQ, s.run)) {
+            Column {
+                if (scope == SearchScope.ALL) SourceHead(src)
+                when (src) {
+                    Source.LOCAL -> if (m.local == null) Caption(ctx.getString(R.string.no_results)) else LocalPages.SearchResults(m, a, shownQ, rows)
+                    Source.APPLE -> ApplePages.SearchResults(m, a, shownQ, rows)
+                    Source.SPOTIFY -> SpotifySearch(m, a, shownQ, s.run, liked)
+                    Source.YTM -> {}
                 }
-                is Loaded.Ok -> SearchResults(m, a, got.value, liked)
             }
         }
+    }
+}
+
+/** Spotify's answer for [q] (all kinds in one search, C6); a failure says why in its place. */
+@Composable
+private fun SpotifySearch(m: BrowseModel, a: BrowseActions, q: String, run: Int, liked: Set<String>) {
+    val ctx = LocalContext.current
+    // (asked again when Spotify's wait ends: here only, the other sources' results stay as they are)
+    var again by remember { mutableStateOf(0) }
+    val got = rememberLoaded(m.spotify, Triple(q, run, again)) {
+        val o = m.spotify.get(SearchState.PATH + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(q))
+        fun sub(k: String) = Items.of(o.optJSONObject(k)?.optJSONArray("items"))
+        Results(sub("tracks"), sub("artists"), sub("albums"), sub("playlists"), sub("shows"), sub("episodes"), sub("audiobooks"))
+    }
+    when (got) {
+        Loaded.Loading -> Spinner(160)
+        is Loaded.Failed -> {
+            val wait = m.spotify.browseWaitMs()
+            Caption(when (SearchPlan.problem(got.code, got.reason, m.loggedIn())) {
+                SearchProblem.SIGN_IN -> ctx.getString(R.string.login_needed)
+                SearchProblem.BUDGET -> ctx.getString(R.string.load_budget)
+                SearchProblem.WAIT -> if (wait > 0) ctx.getString(R.string.search_rate_limited, ((wait + 999) / 1000).toInt())
+                    else ctx.getString(R.string.load_failed) + " (${got.code})"
+                SearchProblem.FAILED -> ctx.getString(R.string.load_failed) + if (got.code > 0) " (${got.code})" else ""
+            })
+            if (got.code == 429 && got.reason != "budget" && wait > 0) LaunchedEffect(Unit) { delay(wait + 500); again++ }
+        }
+        is Loaded.Ok -> SearchResults(m, a, got.value, liked)
+    }
+}
+
+/** The search's source chips: all, then each source that has a search (roadmap P1). */
+@Composable
+private fun ScopeChips(on: SearchScope, pick: (SearchScope) -> Unit) {
+    LazyRow(Modifier.testTag(TAG_SCOPES).padding(top = 6.dp, bottom = 2.dp), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(SearchScope.entries.toList()) { sc -> Chip(stringResource(scopeName(sc)), sc == on) { pick(sc) } }
+    }
+}
+
+const val TAG_SCOPES = "search_scopes"
+
+private fun scopeName(s: SearchScope): Int = when (s) {
+    SearchScope.ALL -> R.string.search_all
+    SearchScope.LOCAL -> R.string.nav_source_local
+    SearchScope.SPOTIFY -> R.string.nav_source_spotify
+    SearchScope.APPLE -> R.string.nav_source_apple
+}
+
+/** In all: whose results follow (the source's mark and name, small, as a group's label). */
+@Composable
+private fun SourceHead(src: Source) {
+    val look = LocalLook.current
+    val (icon, name) = when (src) {
+        Source.SPOTIFY -> BIcon.SPOTIFY to R.string.nav_source_spotify
+        Source.APPLE -> BIcon.SOURCE_APPLE to R.string.nav_source_apple
+        else -> BIcon.NOTE to R.string.source_local
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 26.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, look.text2, Modifier.size(16.dp), size = 14f)
+        BasicText(stringResource(name), Modifier.padding(start = 6.dp), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
     }
 }
 

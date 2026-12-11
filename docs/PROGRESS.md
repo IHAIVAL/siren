@@ -4862,3 +4862,16 @@ P2:
 
 테스트(같은 임시 환경): 79개 통과(`MixedQueueTest` 19, `UnifiedMatchTest` 6, `UnifiedPlaylistsRestartTest` 4, `LikeQueueTest` 11, `SpotifySyncTest` 39). Compose·`SirenApp` 변경은 컴파일 확인 못 함.
 [실기기]: 휴대폰에서 지운 파일이 든 통합 플레이리스트가 흐리게 보이는지, 음악 권한을 끈 뒤 모든 파일이 흐려지는지, 로그아웃 상태에서 Spotify 곡 → 기기 곡 대체 문구, 지운 파일 → Spotify 대체 문구(ISRC 있는 곡과 없는 곡).
+
+### 2.5.0 로드맵 P1: 검색 소스 선택과 통합 검색 (12-11, Opus 스레드 "Siren Next P1 검색 소스 선택과 통합 검색", 브랜치 `claude/siren-next-p1-search`, `claude/siren-next-p0-stability` @ 9a754e6 위)
+
+기준: 로드맵 2.5, 10장 P1, 11장 검색. 사용자: "쭈우우욱 실행", "진도, 병렬 작업" (버그 2건·P2·P3, P4는 다른 스레드).
+
+- 조사: 검색 결과가 둘러보기 소스(`BrowseModel.source`, 계정 팝업 토글)에 묶여 있었음. Spotify는 `SearchState.PATH` 한 번, Apple Music은 `ApplePages.SearchResults`, 내 기기는 `LocalPages.SearchResults`. 결과 행은 이미 각자 소스로 재생(`playUris` / `playApple` / `playLocal`).
+- `browse/SearchScope.kt`: `SearchScope`(전체·내 기기·Spotify·Apple Music, YTM 없음), `SearchPlan`(물을 소스, 줄 수, 장르 칸, 결과 키, Spotify 실패 이유). 순수 Kotlin.
+- `SearchState.picked`: 검색 페이지의 칩으로 고른 소스, prefs `search_source`. 고르기 전에는 둘러보기 소스를 따름(2.5.0 동작 그대로, YTM이면 전체). 고른 뒤에는 둘러보기 소스와 무관.
+- 검색 페이지 맨 위에 기존 `Chip`으로 소스 칩 줄. 전체: 쓸 수 있는 소스(내 기기 권한 있음, Spotify 로그인, Apple Music을 쓴 적 있음 또는 지금 소스)마다 따로 항목, 각자 동시에 로드, 실패는 그 자리에만. 소스 이름 작은 머리글. 전체에서는 소스마다 처음 5줄(재생은 찾은 전체 목록에서).
+- 오래된 결과: 항목 키에 검색어·검색 번호(`run`)·칩·소스가 들어가 새 검색이나 칩 변경 때 이전 로드가 같이 버려짐. 입력 중 자동 검색은 C6대로 없음(Enter·추천어만), 추천어는 그대로 120ms 대기.
+- 오류: Spotify는 로그인(로그아웃·401) / 대기(429) / 하루 한도(budget) / 그 밖(연결 포함)을 나눠 표시, 429 재시도는 Spotify 항목만 다시 로드(전에는 검색 전체 다시 제출). Apple 검색 실패가 "결과 없음"으로 보이던 것을 실패 문구로.
+- 문자열: `search_all`, `search_no_source` (en/ko/ja).
+- 테스트: `SearchScopeTest`(JVM), `SearchPageTest`(Robolectric Compose, `behaviourDebugUnitTest` 쪽 JVM에 추가).

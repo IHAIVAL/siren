@@ -270,4 +270,7 @@
     <string name="set_unfold_player">開いたときのプレーヤー</string>
     <string name="unfold_split">スプリットビュー</string>
     <string name="unfold_full">全画面</string>
+    <!-- 2.5.0 roadmap P1: the search page's source chips -->
+    <string name="search_all">すべて</string>
+    <string name="search_no_source">まだ検索できるソースがありません。Spotify か Apple Music に接続するか、このデバイスの音楽を許可してください。</string>
 </resources>

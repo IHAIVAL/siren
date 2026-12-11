@@ -270,4 +270,7 @@
     <string name="set_unfold_player">펼쳤을 때 플레이어</string>
     <string name="unfold_split">스플릿뷰</string>
     <string name="unfold_full">전체화면</string>
+    <!-- 2.5.0 roadmap P1: the search page's source chips -->
+    <string name="search_all">전체</string>
+    <string name="search_no_source">아직 검색할 수 있는 곳이 없어요. Spotify나 Apple Music을 연결하거나 내 기기 음악을 허용해 주세요.</string>
 </resources>

@@ -1,0 +1,72 @@
+package com.oneuibook.siren.next.browse
+
+import com.oneuibook.siren.next.state.Source
+
+/**
+ * Where a search looks (2.5.0 roadmap 2.5 / P1): every source that can answer, or one of them. It is picked with the
+ * chips on the search page and kept apart from [BrowseModel.source], the account popup's choice that decides the other
+ * pages; what a result plays with is its own source's, not this. YouTube Music has no music search yet, so no chip.
+ */
+enum class SearchScope(val key: String, val source: Source?) {
+    ALL("all", null), LOCAL("local", Source.LOCAL), SPOTIFY("spotify", Source.SPOTIFY), APPLE("apple", Source.APPLE);
+
+    companion object {
+        /** Kept across starts under this key (absent: none picked yet). */
+        const val PREF = "search_source"
+
+        fun of(key: String?): SearchScope? = entries.firstOrNull { it.key == key }
+
+        /** Before one is picked: the browse source's, as 2.5.0 searched; YouTube Music can't be searched yet, so all. */
+        fun following(browse: Source): SearchScope = when (browse) {
+            Source.LOCAL -> LOCAL
+            Source.SPOTIFY -> SPOTIFY
+            Source.APPLE -> APPLE
+            Source.YTM -> ALL
+        }
+
+        fun effective(picked: SearchScope?, browse: Source): SearchScope = picked ?: following(browse)
+    }
+}
+
+/** Which sources can answer a search now: songs on this device may be read, Spotify signed in, Apple Music used here. */
+data class SearchAvail(val local: Boolean, val spotify: Boolean, val apple: Boolean)
+
+/** Why a source's search gave nothing: each source says its own, the others' results stay. */
+enum class SearchProblem { SIGN_IN, WAIT, BUDGET, FAILED }
+
+/** What the search page asks and shows for a scope (no drawing here). */
+object SearchPlan {
+    /** Rows a source shows beside the others in [SearchScope.ALL] (alone it shows all it has). */
+    const val ALL_ROWS = 5
+
+    /**
+     * The sources asked, in the chips' order (the account popup's: 내 기기 음악, Spotify, Apple Music). All: only the
+     * ones that can answer, each on its own, at the same time. One picked: that one, even when it can't answer, so the
+     * page says why (sign in, allow).
+     */
+    fun sections(scope: SearchScope, avail: SearchAvail): List<Source> = when (scope) {
+        SearchScope.ALL -> listOfNotNull(Source.LOCAL.takeIf { avail.local }, Source.SPOTIFY.takeIf { avail.spotify },
+            Source.APPLE.takeIf { avail.apple })
+        else -> listOf(scope.source!!)
+    }
+
+    /** Rows each source shows. */
+    fun rows(scope: SearchScope): Int = if (scope == SearchScope.ALL) ALL_ROWS else Int.MAX_VALUE
+
+    /** The genre grid under an empty field: its tiles are Spotify searches, so only where Spotify is searched. */
+    fun genres(scope: SearchScope): Boolean = scope == SearchScope.ALL || scope == SearchScope.SPOTIFY
+
+    /**
+     * One source's results for one search: a new term, a new search ([run]) or another scope is another key, so what
+     * was still loading for the last one is dropped with it and a late answer can't show under the new term.
+     */
+    fun key(scope: SearchScope, source: Source, q: String, run: Int): String = "search:${scope.key}:${source.prefix}:$run:$q"
+
+    /** A failed Spotify search: signed out (or its sign-in no longer taken), asked to wait, the day's budget, or other. */
+    fun problem(code: Int, reason: String, loggedIn: Boolean): SearchProblem = when {
+        !loggedIn || code == 401 -> SearchProblem.SIGN_IN
+        code == 429 && reason == "budget" -> SearchProblem.BUDGET
+        code == 429 -> SearchProblem.WAIT
+        else -> SearchProblem.FAILED
+    }
+}
