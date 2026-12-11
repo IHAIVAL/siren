@@ -18,6 +18,11 @@
     <string name="upl_fallback_local_name">名前が同じデバイスの曲を再生します。別バージョンの可能性があります</string>
     <string name="upl_fallback_spotify_name">名前が同じSpotifyの曲を再生します。別バージョンの可能性があります</string>
     <string name="upl_not_found">この曲はどのソースにも見つかりませんでした</string>
+    <string name="upl_ask_title">曲名だけが一致する曲です</string>
+    <string name="upl_ask_subtitle">%1$s · %2$s。別のバージョンかもしれません</string>
+    <string name="upl_ask_yes_local">端末の曲で再生</string>
+    <string name="upl_ask_yes_spotify">Spotifyの曲で再生</string>
+    <string name="upl_ask_no">再生しない</string>
     <string name="upl_delete">共有プレイリストを削除</string>
     <string name="upl_empty">Spotifyと端末の曲をまとめる共有プレイリストを作成しましょう。</string>
     <string name="like_queued">Spotify のリクエスト上限に達しました。いいねは保存し、上限が解除されたら送信します。</string>

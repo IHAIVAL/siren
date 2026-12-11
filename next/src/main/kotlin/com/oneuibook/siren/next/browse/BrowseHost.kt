@@ -56,8 +56,9 @@ fun BrowseHost(
     val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
     CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu) {
         val stack = m.stack()
-        BackHandler(enabled = stack.isNotEmpty() || m.accountOpen || m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.tab == Tab.SEARCH) {
+        BackHandler(enabled = stack.isNotEmpty() || m.accountOpen || m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.asking != null || m.tab == Tab.SEARCH) {
             when {
+                m.menu.asking != null -> m.menu.answer(false)
                 m.menu.sharing != null -> { m.menu.sharing = null; m.menu.unlike = null }
                 m.menu.picking != null -> m.menu.picking = null
                 m.menu.item != null -> m.menu.close()

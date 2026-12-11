@@ -46,6 +46,11 @@ class MixedQueueTest {
         override fun repeat() = rep
         override fun stopped() { stops++ }
         override fun changed() { changes++ }
+        /** Name-only stand-ins asked about; with [holdAsk] the answer waits here, else it is yes at once. */
+        val asks = ArrayList<(Boolean) -> Unit>()
+        var asked = 0
+        var holdAsk = false
+        override fun confirm(e: Entry, same: Entry, answer: (Boolean) -> Unit) { asked++; if (holdAsk) asks += answer else answer(true) }
     }
 
     private var now = 10_000L
@@ -307,5 +312,35 @@ class MixedQueueTest {
         b.localSame = l2.copy(id = "99", isrc = "USX9P1234567")
         q.jumpTo(0)
         assertEquals("another ISRC: a name match", R.string.upl_fallback_local_name, b.said.last())
+    }
+
+    @Test fun aNameOnlyStandInPlaysOnlyAfterYesAndALateAnswerIsDropped() {
+        b.holdAsk = true
+        b.gone = setOf("22")
+        b.spotifySame = s3.copy(id = "sp2", uri = "spotify:track:sp2")
+        q.play(pl, 1, false)
+        assertEquals(1, b.asked)
+        assertFalse("nothing plays before the answer", "spotify:track:sp2" in b.log)
+        b.asks.removeAt(0)(true)
+        assertEquals("spotify:track:sp2", b.log.last())
+        assertEquals(R.string.upl_fallback_spotify_name, b.said.last())
+
+        val n = b.log.size
+        q.jumpTo(1)
+        b.asks.removeAt(0)(false)
+        assertEquals("no: nothing plays", n, b.log.size)
+
+        q.jumpTo(1)
+        q.jumpTo(2)
+        assertEquals("spotify:track:sp3", b.log.last())
+        b.asks.removeAt(0)(true)
+        assertEquals("a yes after moving on does nothing", "spotify:track:sp3", b.log.last())
+
+        b.signedIn = false
+        b.localSame = Entry(UnifiedPlaylists.SRC_LOCAL, "77", "content://media/77", "One", "A", isrc = "x1")
+        val asked = b.asked
+        q.jumpTo(0)
+        assertEquals("the same ISRC is not asked", asked, b.asked)
+        assertEquals("local:77@upl:p1/Mix", b.log.last())
     }
 }

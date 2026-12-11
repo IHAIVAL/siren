@@ -511,6 +511,15 @@ class SirenApp : Application() {
                     main.post { done(found) }
                 }
             }
+            // (roadmap P3, user "이름만 같은 곡은 확인 후 재생"): a sheet over the player, yes plays the stand-in
+            override fun confirm(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, same: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, answer: (Boolean) -> Unit) {
+                browse.menu.ask(com.oneuibook.siren.next.browse.ItemMenu.Ask(
+                    title = getString(R.string.upl_ask_title),
+                    subtitle = getString(R.string.upl_ask_subtitle, same.title, same.artist),
+                    art = same.art.ifEmpty { e.art }.ifEmpty { null },
+                    yes = getString(if (same.local) R.string.upl_ask_yes_local else R.string.upl_ask_yes_spotify),
+                    no = getString(R.string.upl_ask_no), answer = answer))
+            }
             override fun say(res: Int) = this@SirenApp.say(getString(res))
             override fun position() = store.value.playback.positionAt(SystemClock.elapsedRealtime())
             override fun seek(ms: Long) = play.seek(ms)

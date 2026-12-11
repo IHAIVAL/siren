@@ -35,6 +35,11 @@ class MixedQueue(
         fun findLocal(e: Entry): Entry?
         /** The same song on Spotify, or null; [done] on the main thread. */
         fun findOnSpotify(e: Entry, done: (Entry?) -> Unit)
+        /**
+         * Only the name matched (no same ISRC): asks before [same] plays in [e]'s place (roadmap P3, user "이름만 같은 곡은
+         * 확인 후 재생"); [answer] on the main thread, true to play it. Without a way to ask, it plays as before.
+         */
+        fun confirm(e: Entry, same: Entry, answer: (Boolean) -> Unit) = answer(true)
         fun say(res: Int)
         fun position(): Long
         fun seek(ms: Long)
@@ -215,8 +220,15 @@ class MixedQueue(
                 if (!backend.loggedIn()) {
                     // (signed out: the same song among the device's music, when it is there)
                     val same = backend.findLocal(e)
-                    if (same != null) { backend.say(sayFor(e, same, R.string.upl_fallback_local, R.string.upl_fallback_local_name)); standIn = same; playLocal(same); return }
-                    backend.say(R.string.login_needed)
+                    if (same == null) { backend.say(R.string.login_needed); return }
+                    val gen = playGen
+                    askThen(e, same, gen) {
+                        backend.say(sayFor(e, same, R.string.upl_fallback_local, R.string.upl_fallback_local_name))
+                        standIn = same
+                        dispatching = true
+                        try { playLocal(same) } finally { dispatching = false }
+                        backend.changed()
+                    }
                     return
                 }
                 playSpotify(e)
@@ -245,12 +257,23 @@ class MixedQueue(
         backend.findOnSpotify(e) { same ->
             if (gen != playGen || !isActive) return@findOnSpotify
             if (same == null) { backend.say(R.string.upl_not_found); return@findOnSpotify }
-            backend.say(sayFor(e, same, R.string.upl_fallback_spotify, R.string.upl_fallback_spotify_name))
-            standIn = same
-            dispatching = true
-            try { playSpotify(same) } finally { dispatching = false }
-            backend.changed()
+            askThen(e, same, gen) {
+                backend.say(sayFor(e, same, R.string.upl_fallback_spotify, R.string.upl_fallback_spotify_name))
+                standIn = same
+                dispatching = true
+                try { playSpotify(same) } finally { dispatching = false }
+                backend.changed()
+            }
         }
+    }
+
+    /**
+     * [play] at once for the same ISRC; for a name match only after the user says yes, and only while the queue is
+     * still on that song (a skip or a new list meanwhile: the late answer does nothing). No: nothing plays.
+     */
+    private fun askThen(e: Entry, same: Entry, gen: Int, play: () -> Unit) {
+        if (UnifiedPlaylists.match(e, same) == UnifiedPlaylists.Match.ISRC) { play(); return }
+        backend.confirm(e, same) { yes -> if (yes && gen == playGen && isActive) play() }
     }
 
     /** What is said when [same] plays in [e]'s place: [exact] for the same ISRC, [byName] when only the name matched (roadmap P3). */
