@@ -215,7 +215,7 @@ object LocalPages {
      * at most 100 rows; a tap plays from all of them.
      */
     @Composable
-    fun SearchResults(m: BrowseModel, a: BrowseActions, q: String) {
+    fun SearchResults(m: BrowseModel, a: BrowseActions, q: String, max: Int = 100) {
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
         LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
@@ -224,7 +224,8 @@ object LocalPages {
         if (found.isEmpty()) { Caption(stringResource(R.string.no_results)); return }
         Column {
             SectionTitle(stringResource(R.string.songs))
-            found.take(100).forEachIndexed { i, t -> TrackRow(t, t.id in checks, { a.playLocal(found.map { it.id }, i) }) }
+            // (beside the other sources' results only the first few; a song plays on in all that was found)
+            found.take(minOf(max, 100)).forEachIndexed { i, t -> TrackRow(t, t.id in checks, { a.playLocal(found.map { it.id }, i) }) }
         }
     }
 
