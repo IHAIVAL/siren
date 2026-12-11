@@ -604,10 +604,23 @@ private fun SyncGroup(m: BrowseModel, sync: com.oneuibook.siren.next.spotify.Spo
             if (it) sync.backfillAsync(); tick++
         }
         if (on) {
-            val waiting = remember(tick) { sync.pending() }
+            val snap = remember(tick) { sync.snapshot() }
+            val waiting = snap.pending()
+            val count = if (waiting > 0) stringResource(R.string.sync_waiting, waiting) else stringResource(R.string.sync_nothing)
+            // (roadmap P2: when it last went, or why the last send stopped while songs still wait)
+            val last = when {
+                waiting > 0 && snap.lastError.isNotEmpty() -> stringResource(R.string.sync_last_failed, when {
+                    snap.lastError == "429" -> stringResource(R.string.sync_err_wait)
+                    snap.lastError == "scope" -> stringResource(R.string.sync_err_login)
+                    snap.lastError.all { it.isDigit() } -> stringResource(R.string.sync_err_code, snap.lastError)
+                    else -> stringResource(R.string.sync_err_network)
+                })
+                snap.lastSent > 0 -> stringResource(R.string.sync_last_sent,
+                    android.text.format.DateUtils.getRelativeTimeSpanString(snap.lastSent).toString())
+                else -> null
+            }
             GroupSeparator()
-            GroupRow(stringResource(R.string.sync_now), BIcon.LINK,
-                if (waiting > 0) stringResource(R.string.sync_waiting, waiting) else stringResource(R.string.sync_nothing), {
+            GroupRow(stringResource(R.string.sync_now), BIcon.LINK, if (last != null) "$count · $last" else count, {
                     sync.flushAsync { r ->
                         val msg = when (r.error) {
                             "login" -> ctx.getString(R.string.login_needed)

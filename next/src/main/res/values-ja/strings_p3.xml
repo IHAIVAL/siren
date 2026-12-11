@@ -31,7 +31,13 @@
     <string name="sync_wait_min">%1$d分</string>
     <string name="sync_wait_hours">%1$d時間</string>
     <string name="sync_busy">送信中です</string>
-    <string name="sync_note">アプリでいいねした曲はSpotifyの「お気に入りの曲」へ、アプリのプレイリストに入れた曲は同じ名前のSpotifyプレイリストへ送ります(初回に作成し、入っている曲もまとめて送ります)。1曲ずつではなく%1$d件たまるとまとめて送り、1時間以上待った曲はアプリを開くか閉じるときに送ります。端末の音楽ファイルはアプリにだけ残ります。ここでいいねを取り消すとSpotifyでも取り消されます。</string>
+    <string name="sync_last_sent">最終送信 %1$s</string>
+    <string name="sync_last_failed">前回の送信は失敗(%1$s)</string>
+    <string name="sync_err_network">ネットワーク</string>
+    <string name="sync_err_wait">Spotifyの待機要請</string>
+    <string name="sync_err_login">再ログインが必要</string>
+    <string name="sync_err_code">Spotifyの応答 %1$s</string>
+    <string name="sync_note">アプリでいいねした曲はSpotifyの「お気に入りの曲」へ、アプリのプレイリストに入れた曲は同じ名前のSpotifyプレイリストへ送ります(初回に作成し、入っている曲もまとめて送ります)。1曲ずつではなく%1$d件たまるとまとめて送り、1時間以上待った曲はアプリを開くか閉じるときに送ります。端末の音楽ファイルはアプリにだけ残ります。ここでいいねを取り消すとSpotifyでも取り消されます。ネットワークやSpotifyのサーバーの問題で送れなかった曲は、接続が戻ると送り直します。「今すぐ送る」ですぐ送ることもできます。</string>
     <string name="sync_spotify_playlist">%1$s  · Spotify</string>
     <string name="sync_queued">%1$d曲を次にまとめてSpotifyプレイリストへ入れます。</string>
     <string name="sync_skipped_files">端末の音楽ファイル%1$d曲はアプリにだけ残ります。</string>

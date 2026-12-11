@@ -31,7 +31,13 @@
     <string name="sync_wait_min">%1$d min</string>
     <string name="sync_wait_hours">%1$d h</string>
     <string name="sync_busy">Already sending</string>
-    <string name="sync_note">Songs you like in the app go to your Liked Songs on Spotify, and songs you put in an app playlist go to a Spotify playlist of the same name (made the first time, with the songs already in it). Nothing is sent one by one: once %1$d changes have gathered they go together, and anything that waited an hour goes when the app opens or closes. Music files on this phone stay in the app. Taking a like back here takes it back on Spotify too.</string>
+    <string name="sync_last_sent">Last sent %1$s</string>
+    <string name="sync_last_failed">Last send stopped (%1$s)</string>
+    <string name="sync_err_network">network</string>
+    <string name="sync_err_wait">Spotify asked to wait</string>
+    <string name="sync_err_login">sign in again</string>
+    <string name="sync_err_code">Spotify answered %1$s</string>
+    <string name="sync_note">Songs you like in the app go to your Liked Songs on Spotify, and songs you put in an app playlist go to a Spotify playlist of the same name (made the first time, with the songs already in it). Nothing is sent one by one: once %1$d changes have gathered they go together, and anything that waited an hour goes when the app opens or closes. Music files on this phone stay in the app. Taking a like back here takes it back on Spotify too. What could not go because of the network or a Spotify server error goes again once the phone is back online, and Send now sends it at once.</string>
     <string name="sync_spotify_playlist">%1$s  · Spotify</string>
     <string name="sync_queued">%1$d will go to the Spotify playlist with the next batch.</string>
     <string name="sync_skipped_files">%1$d music files on this phone stay in the app.</string>
