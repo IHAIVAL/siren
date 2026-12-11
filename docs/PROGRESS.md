@@ -4862,3 +4862,14 @@ P2:
 
 테스트(같은 임시 환경): 79개 통과(`MixedQueueTest` 19, `UnifiedMatchTest` 6, `UnifiedPlaylistsRestartTest` 4, `LikeQueueTest` 11, `SpotifySyncTest` 39). Compose·`SirenApp` 변경은 컴파일 확인 못 함.
 [실기기]: 휴대폰에서 지운 파일이 든 통합 플레이리스트가 흐리게 보이는지, 음악 권한을 끈 뒤 모든 파일이 흐려지는지, 로그아웃 상태에서 Spotify 곡 → 기기 곡 대체 문구, 지운 파일 → Spotify 대체 문구(ISRC 있는 곡과 없는 곡).
+
+### 2.5.0 로드맵 결정 3건 반영 (12-11, 같은 스레드, 브랜치 `claude/siren-next-p3-hybrid`)
+
+사용자 답 "1. ㅇㅇ 2. 이어가 3. ㅇㅇ", ♡/＋ 나누는 방식은 "♡ 좋아요, ＋ 플리 추가".
+
+- 이름만 같은 대체 곡(c03f637c): ISRC가 같으면 바로 재생, 이름만 맞으면 시트("이름만 같은 곡이에요", 곡명 · 아티스트, "… 곡으로 재생" / "재생하지 않기")를 띄우고 예일 때만 재생. 닫기·뒤로가기는 아니오. 답을 기다리는 동안 다른 곡으로 넘어갔으면 늦은 예는 무시(`playGen`). `MixedQueue.Backend.confirm`(기본값: 예), `ItemMenu.Ask/asking`, 새 문자열 5개(en/ko/ja).
+- 통합 대기열 이어가기(bb097847): 새 저장 항목 `mixed_queue`(설정, 한 줄 형식: 버전·플레이리스트 id·셔플·위치·순서·곡 uri). 곡이 바뀔 때마다 저장, 다른 걸 재생하면 지움. 앱 시작 때 기기 음악을 읽은 뒤 재생하지 않고 되살림: 기기 곡이면 기존 로컬 복원이 보여 준 곡을 ▶로 이어서(위치 포함), Spotify 곡이면 그 곡을 일시정지 상태로 보여 주고 ▶에 처음부터 재생. 플레이리스트가 그사이 바뀌었으면 같은 곡부터 지금 순서로, 곡이 빠졌거나 플레이리스트가 없으면 버림. `PlayRouter.toggle`이 먼저 `mixed.resume()`.
+- ♡/＋ 나누기(64f54745): ♡ = 앱 좋아요(모든 소스, Apple Music은 기존 love 그대로), Spotify에는 `SpotifySync`가 모아서 보냄. ＋ = 공용 플레이리스트 시트만(좋아요 안 함, ＋ 아이콘은 늘 ＋). ♡ 채움은 앱 좋아요 기준. Spotify에 이미 있던 좋아요는 ✓용으로 원래 읽던 좋아요 목록을 다 읽은 뒤 한 번만 앱 좋아요 뒤에 붙임(요청 추가 없음, Spotify로 다시 보내지 않음, 설정 `likes_taken_from_spotify`). `SpotifySync`·`LikeQueue` 클래스는 그대로(남은 ♡ 대기분은 LikeQueue가 계속 보냄). ＋ 시트 부제목의 동기화 상태는 이제 앱에서 좋아요한 곡이면 표시. 바꾼 기존 검사: `BehaviourTest` M4(＋가 좋아요하던 동작 → ＋는 시트만, ♡가 좋아요/취소, 의도한 변경).
+
+테스트(같은 임시 환경): 85개 통과(`MixedQueueTest` 24, `UnifiedMatchTest` 6, `UnifiedPlaylistsRestartTest` 5, `LikeQueueTest` 11, `SpotifySyncTest` 39). Compose·`SirenApp`·`PlayRouter`·`LikedSongs`·`BehaviourTest` 변경은 여기서 컴파일·실행 못 함.
+[실기기]: 이름만 같은 대체 곡 시트(예/아니오/뒤로가기), 통합 플레이리스트 재생 중 앱 종료 → 다시 열기 → ▶(기기 곡·Spotify 곡 각각, 셔플 켠 상태), ♡로 Spotify 곡·기기 곡 좋아요/취소와 1시간 안에 Spotify 반영, 처음 실행 뒤 Spotify 좋아요가 앱 좋아요로 들어오는지, 플래토 버튼이 하나만 들어가는 좁은 화면에서 ♡가 안 보이는지(＋가 먼저 들어감), 가사 화면 머리의 ＋가 시트만 여는지.
