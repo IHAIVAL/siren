@@ -4900,3 +4900,8 @@ P2:
 - 바꾼 기존 테스트(의도한 동작 변경): `SearchScopeTest.noYouTubeMusicChipUntilItHasASearch` → `youTubeMusicChipIsLastAndNeverPartOfAll`(칩 순서에 YTM 추가, 전체에 없음, 장르 칸 없음), `keptKeysReadBack`의 모르는 키 예시 "ytm" → "tidal". 새 테스트 `YtmHandoffTest` 8개.
 - 테스트(Gradle 아님, 이 세션의 Maven Central 전용 JVM 임시 환경): `SearchScopeTest` 10, `YtmHandoffTest` 8, `YtmMatchTest` 4, `YtmCatalogTest` 11, 모두 통과. Compose(`YtmSearch.kt`, `Search.kt`)와 Robolectric 테스트는 여기서 못 돌림(Google Maven 차단) → CI `next.yml` 수동 실행 또는 로컬 `:next:testDebugUnitTest :next:assembleFast`.
 [실기기]: YouTube Music 칩 검색 결과가 뜨는지, 내 기기에 있는 곡을 누르면 기기 곡 재생, 없는 곡은 Spotify 재생, 로그아웃 상태에서 없는 곡의 안내 문구, MV 영상 행을 누를 때 곡 이름으로 찾는지.
+- CI(`next.yml` 수동 실행, 워크플로 변경 없음): 1차(run 48711668411)는 컴파일·`assembleFast` 성공, 테스트는 Maven Central 429로 한 번 재실행. 재실행에서 단위 테스트 923개 중 P1의 `SearchPageTest.chipsPickWhereSearch…` 1개와 behaviour CV12가 실패.
+  - `SearchPageTest`: Spotify 실패를 404로 흉내 냈는데, `SpotifyApi`는 403/404 받은 경로를 7일 동안 다시 묻지 않아 뒤의 정답 픽스처가 불리지 않음. 같은 단언 그대로 500으로 흉내 내게 바꿈. 2차(run 48715930896)에서 단위 테스트 923개 모두 통과.
+  - CV12: 태그 next-v2.5.0부터 있던 실패(앱은 커버 화면 Canvas 위치 설정을 따르는데 점검은 무대 맨 위를 기대). `claude/project-thread-7higg8`의 3d19d8cb(점검 기대값을 설정값 위치·높이로 바꾼 커밋)를 cherry-pick. 앱 코드 변경 없음.
+- YTM 복구 스레드 검토 반영: Spotify를 `track:"제목" artist:"이름"` → "제목 이름" → "제목" 순으로 최대 3번 찾고, 아티스트 표기가 달라도(아이유 / IU) 제목이 같고 길이 차가 3초 안이면 같은 곡(`YtmMatch.spotifyQueries`, `acceptsNamedApart`, `pickAllowingNamedApart`). 길이를 모르면 제목만으로는 받지 않음. 내 기기 곡에도 같은 허용. 검색·핸드오프에서 코루틴 취소는 다시 던져 검색어를 빨리 바꿀 때 "검색 실패"가 깜빡이지 않게. `YtmHandoffTest` 7개 추가(임시 환경 40개 통과).
+[실기기]: 한국 가수 곡(예: YouTube Music의 아이유 곡이 Spotify에 IU로 올라 있는 경우)을 Spotify에서 찾아 재생하는지, 검색어를 빠르게 바꿀 때 "검색 실패"가 안 보이는지.
