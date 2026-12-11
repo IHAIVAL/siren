@@ -147,7 +147,8 @@ class MixedQueueTest {
         b.spotifySame = s3.copy(id = "sp2", uri = "spotify:track:sp2")
         q.play(pl, 1, false)
         assertEquals("spotify:track:sp2", b.log.last())
-        assertEquals(R.string.upl_fallback_spotify, b.said.last())
+        // (no ISRC on either: a name match, said as one; roadmap P3)
+        assertEquals(R.string.upl_fallback_spotify_name, b.said.last())
         assertTrue("the player is on the stand-in", q.playing(b.spotifySame!!.trackId()))
 
         b.spotifySame = null
@@ -158,7 +159,7 @@ class MixedQueueTest {
         b.localSame = l2.copy(id = "99")
         q.jumpTo(0)
         assertEquals("local:99@upl:p1/Mix", b.log.last())
-        assertEquals(R.string.upl_fallback_local, b.said.last())
+        assertEquals(R.string.upl_fallback_local_name, b.said.last())
         b.localSame = null
         q.jumpTo(2)
         assertEquals(R.string.login_needed, b.said.last())
@@ -290,5 +291,21 @@ class MixedQueueTest {
         q.jumpTo(other)
         q.setShuffle(false)
         assertEquals(3, q.index)
+    }
+
+    // ------------------------------------------------------------------ roadmap P3: how sure a stand-in is
+
+    @Test fun aStandInWithTheSameIsrcIsSaidAsTheSameSong() {
+        val gone = l2.copy(isrc = "KRA401234567")
+        b.gone = setOf(gone.id)
+        b.spotifySame = s3.copy(id = "sp2", uri = "spotify:track:sp2", isrc = "kra401234567")
+        q.play(pl.copy(tracks = listOf(s1, gone, s3)), 1, false)
+        assertEquals("spotify:track:sp2", b.log.last())
+        assertEquals(R.string.upl_fallback_spotify, b.said.last())
+
+        b.signedIn = false
+        b.localSame = l2.copy(id = "99", isrc = "USX9P1234567")
+        q.jumpTo(0)
+        assertEquals("another ISRC: a name match", R.string.upl_fallback_local_name, b.said.last())
     }
 }

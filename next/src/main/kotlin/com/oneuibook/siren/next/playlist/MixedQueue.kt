@@ -215,7 +215,7 @@ class MixedQueue(
                 if (!backend.loggedIn()) {
                     // (signed out: the same song among the device's music, when it is there)
                     val same = backend.findLocal(e)
-                    if (same != null) { backend.say(R.string.upl_fallback_local); standIn = same; playLocal(same); return }
+                    if (same != null) { backend.say(sayFor(e, same, R.string.upl_fallback_local, R.string.upl_fallback_local_name)); standIn = same; playLocal(same); return }
                     backend.say(R.string.login_needed)
                     return
                 }
@@ -245,13 +245,17 @@ class MixedQueue(
         backend.findOnSpotify(e) { same ->
             if (gen != playGen || !isActive) return@findOnSpotify
             if (same == null) { backend.say(R.string.upl_not_found); return@findOnSpotify }
-            backend.say(R.string.upl_fallback_spotify)
+            backend.say(sayFor(e, same, R.string.upl_fallback_spotify, R.string.upl_fallback_spotify_name))
             standIn = same
             dispatching = true
             try { playSpotify(same) } finally { dispatching = false }
             backend.changed()
         }
     }
+
+    /** What is said when [same] plays in [e]'s place: [exact] for the same ISRC, [byName] when only the name matched (roadmap P3). */
+    private fun sayFor(e: Entry, same: Entry, exact: Int, byName: Int) =
+        if (UnifiedPlaylists.match(e, same) == UnifiedPlaylists.Match.ISRC) exact else byName
 
     /** The song the player should be showing now: the listed one, or the one playing in its place. */
     private fun playingNow(): Entry? = standIn ?: queue.getOrNull(index)

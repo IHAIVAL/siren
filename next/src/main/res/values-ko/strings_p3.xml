@@ -15,6 +15,8 @@
     <string name="upl_add_all">공용 플레이리스트에 모두 추가</string>
     <string name="upl_fallback_local">기기 음악의 같은 곡으로 재생해요</string>
     <string name="upl_fallback_spotify">Spotify의 같은 곡으로 재생해요</string>
+    <string name="upl_fallback_local_name">이름이 같은 기기 음악으로 재생해요. 다른 버전일 수 있어요</string>
+    <string name="upl_fallback_spotify_name">이름이 같은 Spotify 곡으로 재생해요. 다른 버전일 수 있어요</string>
     <string name="upl_not_found">이 곡을 어느 소스에서도 찾지 못했어요</string>
     <string name="upl_delete">공용 플레이리스트 삭제</string>
     <string name="upl_empty">Spotify 곡과 기기 음악을 함께 묶는 공용 플레이리스트를 만들어 보세요.</string>

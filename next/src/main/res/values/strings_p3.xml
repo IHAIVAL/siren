@@ -15,6 +15,8 @@
     <string name="upl_add_all">Add all to a shared playlist</string>
     <string name="upl_fallback_local">Playing the same song from your device music</string>
     <string name="upl_fallback_spotify">Playing the same song from Spotify</string>
+    <string name="upl_fallback_local_name">Playing a song with the same name from your device music. It may be another version</string>
+    <string name="upl_fallback_spotify_name">Playing a song with the same name from Spotify. It may be another version</string>
     <string name="upl_not_found">This song wasn\'t found in any source</string>
     <string name="upl_delete">Delete shared playlist</string>
     <string name="upl_empty">Create a shared playlist to mix Spotify and on-device songs together.</string>

@@ -35,6 +35,9 @@ class UnifiedPlaylists(
         fun deleted(playlistId: String)
     }
 
+    /** How sure a song from another source is the same recording (roadmap P3): by ISRC, by name only, or not. */
+    enum class Match { NONE, NAME, ISRC }
+
     /** One song of a shared playlist (old Entry; the JSON names are the old ones). */
     data class Entry(
         val source: String = SRC_SPOTIFY,
@@ -159,6 +162,24 @@ class UnifiedPlaylists(
             if (a1.isEmpty() || a2.isEmpty()) return false
             return a1 == a2 || a1.contains(a2) || a2.contains(a1) || norm(artist1).contains(a2) || norm(artist2).contains(a1)
         }
+
+        /** A same-name song this much longer or shorter is taken as another version (a live take, an edit, a remix). */
+        const val NAME_GAP_MS = 15_000L
+
+        /**
+         * [found] against [want]: the same ISRC is the same recording; otherwise the same title and first artist, and,
+         * when both lengths are known, no more than [NAME_GAP_MS] apart.
+         */
+        fun match(want: Entry, found: Entry): Match {
+            if (want.isrc.isNotEmpty() && want.isrc.equals(found.isrc, ignoreCase = true)) return Match.ISRC
+            if (!sameSong(want.title, want.artist, found.title, found.artist)) return Match.NONE
+            if (want.durationMs > 0 && found.durationMs > 0 && Math.abs(want.durationMs - found.durationMs) > NAME_GAP_MS) return Match.NONE
+            return Match.NAME
+        }
+
+        /** The best stand-in for [want] among [found], in their order: the first ISRC match, else the first name match. */
+        fun best(want: Entry, found: List<Entry>): Entry? =
+            found.firstOrNull { match(want, it) == Match.ISRC } ?: found.firstOrNull { match(want, it) == Match.NAME }
     }
 
     private val lock = Any()

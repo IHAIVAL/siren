@@ -487,9 +487,10 @@ class SirenApp : Application() {
             }
             override fun playSpotify(uri: String) = play.playUris(listOf(uri), 0)
             override fun loggedIn() = auth.loggedIn
-            override fun findLocal(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) = library.songs.firstOrNull {
-                com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSong(e.title, e.artist, it.title, it.artist)
-            }?.let { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it)) }
+            // (roadmap P3: an ISRC match first, a name match only when the lengths are close)
+            override fun findLocal(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) = com.oneuibook.siren.next.playlist.UnifiedPlaylists.best(e,
+                library.songs.filter { com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSong(e.title, e.artist, it.title, it.artist) }
+                    .mapNotNull { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it)) })
             override fun findOnSpotify(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, done: (com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry?) -> Unit) {
                 io.execute {
                     val found = if (!auth.loggedIn) null else runCatching {
@@ -497,17 +498,15 @@ class SirenApp : Application() {
                             else "track:\"" + e.title + "\" artist:\"" + e.artist.split(Regex("\\s*[,&;/]\\s*"))[0] + "\""
                         val a = browse.spotify.get("/search?type=track&limit=10&q=" + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(q))
                             .optJSONObject("tracks")?.optJSONArray("items")
-                        var hit: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry? = null
+                        // (roadmap P3: every result read, an ISRC match before a name match, and a name match only when the lengths are close)
+                        val found = ArrayList<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>()
                         if (a != null) for (i in 0 until a.length()) {
                             val o = a.optJSONObject(i) ?: continue
                             val x = com.oneuibook.siren.next.browse.Items.item(o) ?: continue
                             val isrc = o.optJSONObject("external_ids")?.optString("isrc").orEmpty()
-                            if ((e.isrc.isNotEmpty() && e.isrc.equals(isrc, true)) ||
-                                com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSong(e.title, e.artist, x.title, x.subtitle)) {
-                                hit = com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(x)?.copy(isrc = isrc); break
-                            }
+                            com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(x)?.copy(isrc = isrc)?.let { found += it }
                         }
-                        hit
+                        com.oneuibook.siren.next.playlist.UnifiedPlaylists.best(e, found)
                     }.getOrNull()
                     main.post { done(found) }
                 }
