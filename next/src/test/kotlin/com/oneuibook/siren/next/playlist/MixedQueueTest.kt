@@ -37,7 +37,9 @@ class MixedQueueTest {
         override fun playSpotify(uri: String) { router?.invoke(); log += uri }
         override fun loggedIn() = signedIn
         override fun findLocal(e: Entry) = localSame
-        override fun findOnSpotify(e: Entry, done: (Entry?) -> Unit) = done(spotifySame)
+        /** When set, Spotify's answer to a search waits here until the test runs it. */
+        var held: ArrayList<() -> Unit>? = null
+        override fun findOnSpotify(e: Entry, done: (Entry?) -> Unit) { val answer = spotifySame; held?.add { done(answer) } ?: done(answer) }
         override fun say(res: Int) { said += res }
         override fun position() = pos
         override fun seek(ms: Long) { log += "seek:$ms" }
@@ -189,5 +191,72 @@ class MixedQueueTest {
         q.clearActive()
         assertEquals(s, q.overlay(s))
         assertNull(q.overlay(PlayerState()).track)
+    }
+
+    // ------------------------------------------------------------------ 2.5.0 P0: handing over between sources (roadmap 10 P0)
+
+    @Test fun spotifyThenAFileThenSpotifyHandOverAtEachEnd() {
+        q.play(pl, 0, false)
+        now += 2_000
+        q.onSpotifyState("sp1", false, 10_000, 200_000, runNow)
+        q.onSpotifyState("sp1", true, 0, 200_000, runNow)
+        assertEquals("local:22@upl:p1/Mix", b.log.last())
+        // Spotify's last word on the song before, while the file plays, is left alone
+        q.onSpotifyState("sp1", true, 0, 200_000, runNow)
+        assertEquals(1, q.index)
+        assertTrue(q.onEnded())
+        assertEquals("spotify:track:sp3", b.log.last())
+        // the song before, still reported once Spotify starts this one, is not this song's end
+        now += 2_000
+        q.onSpotifyState("sp1", true, 0, 200_000, runNow)
+        assertEquals(2, q.index)
+        assertEquals(3, b.log.size)
+    }
+
+    @Test fun anEndSeenBeforeTheUserSkippedDoesNotSkipAgain() {
+        val later = ArrayList<() -> Unit>()
+        q.play(pl, 0, false)
+        now += 2_000
+        q.onSpotifyState("sp1", false, 10_000, 200_000) { later += it }
+        q.onSpotifyState("sp1", true, 199_500, 200_000) { later += it }
+        assertEquals(1, later.size)
+        q.next()
+        later.single()()
+        assertEquals(1, q.index)
+        assertEquals("local:22@upl:p1/Mix", b.log.last())
+    }
+
+    @Test fun spotifysLateAnswerForAGoneFileIsDroppedAfterAJump() {
+        b.gone = setOf("22")
+        b.held = ArrayList()
+        b.spotifySame = s3.copy(id = "sp2", uri = "spotify:track:sp2")
+        q.play(pl, 1, false)
+        q.jumpTo(2)
+        b.held!!.forEach { it() }
+        assertEquals("spotify:track:sp3", b.log.last())
+        assertFalse(b.log.contains("spotify:track:sp2"))
+        assertTrue(b.said.isEmpty())
+        assertTrue(q.playing(s3.trackId()))
+    }
+
+    @Test fun prevAtTheFirstSongGoesToTheLast() {
+        q.play(pl, 0, false)
+        b.pos = 0
+        q.prev()
+        assertEquals(2, q.index)
+        assertEquals("spotify:track:sp3", b.log.last())
+    }
+
+    @Test fun nextAndPrevFollowTheShuffledOrderAndItsEndStops() {
+        val big = pl.copy(tracks = (1..6).map { Entry(UnifiedPlaylists.SRC_SPOTIFY, "t$it", "spotify:track:t$it", "T$it", "A") })
+        q.play(big, 2, true)
+        val order = q.fullQueue().map { it.uri }
+        q.next(); q.next()
+        assertEquals(order.take(3), b.log)
+        q.prev()
+        assertEquals(order[1], b.log.last())
+        q.jumpTo(order.size - 1)
+        assertTrue(q.onEnded())
+        assertEquals("repeat off: the shuffled list's end stops", 1, b.stops)
     }
 }

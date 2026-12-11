@@ -17,13 +17,15 @@ class LikeQueueTest {
     private var wait = 0L
     private val sent = ArrayList<Pair<String, Boolean>>()
     private var refuse: ((String) -> Int?) = { null }
+    /** No network: every send throws this. */
+    private var down: Exception? = null
     private val timers = ArrayList<Pair<Long, () -> Unit>>()
     private val told = ArrayList<Long?>()
     private var sentSome = 0
 
     private fun make() = LikeQueue(
         prefs,
-        send = { id, on -> refuse(id)?.let { throw ApiError(it, "no") }; sent += id to on },
+        send = { id, on -> down?.let { throw it }; refuse(id)?.let { throw ApiError(it, "no") }; sent += id to on },
         waitMs = { wait },
         io = { it() },
         later = { ms, f -> timers += ms to f },
@@ -95,5 +97,40 @@ class LikeQueueTest {
         q.flush()
         assertEquals(listOf("b" to true), sent)
         assertEquals(mapOf("a" to true), q.all())
+    }
+
+    // ------------------------------------------------------------------ 2.5.0 P0: when a kept like is tried again (roadmap 10 P0)
+
+    @Test fun aTimerThatFiresWhileStillLimitedWaitsAgainWithoutSending() {
+        wait = 30_000
+        val q = make()
+        q.add("a", true, say = false)
+        wait = 5_000   // (the limit moved, or the timer was early)
+        fire()
+        assertTrue(sent.isEmpty())
+        assertEquals(listOf(5_000L + LikeQueue.AFTER_MS), timers.map { it.first })
+        wait = 0
+        fire()
+        assertEquals(listOf("a" to true), sent)
+        assertTrue(q.all().isEmpty())
+    }
+
+    @Test fun noNetworkOrAServerErrorKeepsTheLikeUntilTheNextStart() {
+        for (fail in listOf<() -> Unit>({ down = java.io.IOException("offline") }, { refuse = { 503 } }, { refuse = { 401 } })) {
+            prefs.edit().clear().commit(); timers.clear(); sent.clear(); down = null; refuse = { null }
+            val q = make()
+            fail()
+            q.add("a", true, say = false)
+            fire()
+            assertTrue(sent.isEmpty())
+            assertEquals("kept", mapOf("a" to true), q.all())
+            assertTrue("no new try is set: only 429 sets one", timers.isEmpty())
+            // the network comes back: nothing tries again until the app starts (schedule at start) or ♡ is pressed again
+            down = null; refuse = { null }
+            make().schedule()
+            fire()
+            assertEquals(listOf("a" to true), sent)
+            assertTrue(q.all().isEmpty())
+        }
     }
 }

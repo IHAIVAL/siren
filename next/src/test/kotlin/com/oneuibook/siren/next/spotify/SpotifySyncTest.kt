@@ -214,4 +214,156 @@ class SpotifySyncTest {
         assertEquals("spotify:album:al", e.albumUri)
         assertEquals("spotify:artist:ar", e.artistUri)
     }
+
+    // ------------------------------------------------------------------ 2.5.0 P0: batches, failures, restart (roadmap 10 P0)
+
+    /** A sync that only sends when flush() is called (nothing goes on the 20th change). */
+    private fun held(a: SpotifySync.Api = api, d: File = dir) = SpotifySync(d, prefs, pls, a, canSend = { false })
+
+    /** A folder of its own, so each case of a loop starts with nothing waiting. */
+    private fun fresh(name: String) = File(dir, name).also { it.mkdirs() }
+
+    private fun sentUris(call: String) = java.net.URLDecoder.decode(call.substringAfter("uris="), "UTF-8").split(",")
+
+    @Test fun theTwentiethChangeSendsAtOnceAndNotBefore() {
+        for (i in 0 until SpotifySync.THRESHOLD - 1) sync.liked(track("t$i"), true)
+        assertTrue(api.calls.isEmpty())
+        sync.liked(track("t19"), true)
+        assertEquals(1, api.calls.size)
+        assertEquals(SpotifySync.THRESHOLD, sentUris(api.calls[0]).size)
+        assertEquals(0, sync.pending())
+    }
+
+    @Test fun takeBacksGoFortyARequestToo() {
+        val s = held()
+        for (i in 0 until 45) s.liked(track("t$i"), false)
+        val r = s.flush()
+        assertEquals(45, r.sent)
+        assertEquals(2, api.calls.size)
+        assertTrue(api.calls.all { it.startsWith("DELETE /me/library?uris=") })
+        assertEquals(listOf(40, 5), api.calls.map { sentUris(it).size })
+    }
+
+    @Test fun aSignInWithoutLibraryRightsStopsAndKeepsEverything() {
+        for (code in listOf(401, 403)) {
+            val s = held(d = fresh("c$code"))
+            s.liked(track("a"), true)
+            s.addToSpotifyPlaylist("PL1", listOf(track("b")))
+            api.clear()
+            api.fail = { _, _ -> code }
+            val r = s.flush()
+            assertEquals("scope", r.error)
+            assertEquals("stopped at the first request ($code)", 1, api.calls.size)
+            assertEquals(2, r.left)
+        }
+    }
+
+    @Test fun aServerErrorOnLikesKeepsThemAndTheRestForNextTime() {
+        val s = held()
+        s.liked(track("a"), true)
+        s.addToSpotifyPlaylist("PL1", listOf(track("b")))
+        api.fail = { _, _ -> 503 }
+        val r = s.flush()
+        assertEquals("503", r.error)
+        assertEquals("the library, then the old saved-tracks endpoint; the playlist waits",
+            listOf("PUT /me/library?uris=spotify%3Atrack%3Aa", "PUT /me/tracks?ids=a"), api.calls)
+        assertEquals(2, r.left)
+        api.fail = { _, _ -> 0 }
+        api.clear()
+        val again = s.flush()
+        assertEquals(2, again.sent)
+        assertEquals(0, again.left)
+        assertEquals("", again.error)
+    }
+
+    @Test fun noNetworkKeepsEverything() {
+        val calls = ArrayList<String>()
+        val s = held(SpotifySync.Api { m, p, _ -> calls += "$m $p"; throw java.io.IOException("offline") })
+        s.liked(track("a"), true)
+        s.liked(track("b"), false)
+        s.addToSpotifyPlaylist("PL1", listOf(track("c")))
+        val r = s.flush()
+        assertEquals(0, r.sent)
+        assertEquals(3, r.left)
+        assertEquals("IOException", r.error)
+        assertEquals(listOf(track("a")), s.snapshot().likeAdd)
+        assertEquals(listOf(track("b")), s.snapshot().likeDel)
+    }
+
+    @Test fun aWaitPartWayKeepsWhatIsLeftAndARestartSendsOnlyThat() {
+        val s = held()
+        for (i in 0 until 45) s.liked(track("t$i"), true)
+        api.fail = { _, _ -> if (api.calls.size >= 2) 429 else 0 }
+        val r = s.flush()
+        assertEquals("429", r.error)
+        assertEquals(40, r.sent)
+        assertEquals(5, r.left)
+        // the app is closed and opened again
+        make()
+        val s2 = held()
+        assertEquals(5, s2.pending())
+        val r2 = s2.flush()
+        assertEquals(1, api.calls.size)
+        assertEquals((40 until 45).map { track("t$it") }, sentUris(api.calls[0]))
+        assertEquals(0, r2.left)
+    }
+
+    @Test fun oneFailingPlaylistDoesNotHoldBackTheOthers() {
+        val s = held()
+        s.addToSpotifyPlaylist("PL1", listOf(track("a")))
+        s.addToSpotifyPlaylist("PL2", listOf(track("b")))
+        api.fail = { _, p -> if (p.startsWith("/playlists/PL1")) 500 else 0 }
+        val r = s.flush()
+        assertEquals(listOf("POST /playlists/PL1/items", "POST /playlists/PL1/tracks", "POST /playlists/PL2/items"), api.calls)
+        assertEquals(1, r.sent)
+        assertEquals(1, r.left)
+        assertEquals("500", r.error)
+    }
+
+    @Test fun aSpotifyPlaylistDeletedOnSpotifyIsDropped() {
+        val s = held()
+        s.addToSpotifyPlaylist("PL1", listOf(track("a")))
+        api.fail = { _, _ -> 404 }
+        val r = s.flush()
+        assertEquals("404", r.error)
+        assertEquals(0, r.left)
+    }
+
+    @Test fun changesWaitingAnHourGoWhenTheAppOpensOrCloses() {
+        var t = 1_000_000L
+        val s = SpotifySync(dir, prefs, pls, api, now = { t })
+        s.liked(track("a"), true)
+        t += SpotifySync.MAX_AGE_MS - 1
+        s.onAppEvent()
+        assertTrue("under an hour: still waiting", api.calls.isEmpty())
+        t += 1
+        s.onAppEvent()
+        assertEquals(listOf("PUT /me/library?uris=spotify%3Atrack%3Aa"), api.calls)
+        assertEquals(0, s.pending())
+    }
+
+    @Test fun signedOutOrWaitingSaysWhyAndSendsNothing() {
+        for ((limited, why) in listOf(true to "429", false to "login")) {
+            val s = SpotifySync(fresh(why), prefs, pls, api, canSend = { false }, limited = { limited })
+            s.liked(track("a"), true)
+            var r: SpotifySync.Result? = null
+            s.flushAsync { r = it }
+            assertEquals(why, r!!.error)
+            assertEquals(0, r!!.sent)
+            assertEquals(1, r!!.left)
+            assertTrue(api.calls.isEmpty())
+        }
+    }
+
+    @Test fun theAppLikeAndSpotifysHeartAreKeptApart() {
+        // ＋ (the app's like, sent in batches) and ♡ (Spotify's own like, LikeQueue) do not touch each other:
+        // ♡ taken off for a song the app likes leaves the app's like and its send as they are.
+        val e = entry(track("x"))
+        pls.toggleLiked(e)
+        val hearts = LikeQueue(prefs, send = { _, _ -> }, waitMs = { 60_000L }, io = { it() }, later = { _, _ -> })
+        hearts.add("x", false, say = false)
+        assertTrue(pls.isLiked(e.trackId()!!))
+        assertEquals(listOf(track("x")), sync.snapshot().likeAdd)
+        assertEquals(false, hearts.pending("x"))
+    }
 }
