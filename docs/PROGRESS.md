@@ -4886,3 +4886,17 @@ P2:
 - 되살리지 않은 것: 숨은 WebView 재생·백그라운드 가시성 속임(Premium 우회), 스트림/player 주소, 쿠키·SAPISIDHASH·로그인 WebView·보관함·좋아요·Recap, 광고 차단, YtmVpn.
 - 위험: InnerTube는 지원 계약 없는 내부 API라 예고 없이 깨질 수 있음(P4 보고서 참고).
 - 테스트: `YtmCatalogTest`(11), `YtmMatchTest`(4), 응답 견본 `next/src/test/resources/ytm/`. 이 환경은 Google Maven이 막혀 Gradle 대신 임시 JVM 프로젝트(android-json, Robolectric 러너 자리표시, `UnifiedPlaylists.sameSong` 원문 복사)에서 15개 통과. 실제 응답은 이 환경에서 music.youtube.com이 막혀 확인 못 함.
+
+### 2.5.0 로드맵 통합 브랜치 + YouTube Music 검색 칩 (12-11, 스레드 "Siren Next 로드맵 브랜치를 하나로 합쳐 빌드", 브랜치 `claude/siren-next-integration`)
+
+사용자 12-11: "지금 논의한 기능들 실제 빌드에 반영". PR·main 병합·버전 코드·태그·서명은 건드리지 않음.
+
+- 합친 브랜치(next-v2.5.0 @ 6a6f10c8 위): `claude/siren-next-p3-hybrid`(P0 테스트, 버그 A·B, P2, P3를 이미 포함)에서 시작해 `claude/siren-next-p1-search`, `claude/siren-next-ytm-restore`, `claude/siren-next-p4-ytm-research`를 merge. 코드 충돌 없음, 이 파일의 기록 세 개만 겹쳐 모두 남김(P2·P3 → P1 → YTM 어댑터 순).
+- YouTube Music 칩: `SearchScope.YTM`(칩 맨 끝, 키 "ytm"). 고르면 `YtmCatalog.search`(로그인 없는 InnerTube search만)의 곡·영상을 보여 줌. 전체(ALL)에는 넣지 않음(실험 어댑터라 다른 소스 결과를 늦추지 않게, 묻지 않은 YouTube 요청도 없게).
+- 누르면 `ytm/YtmHandoff`: 내 기기 음악(권한·로드된 경우) → Spotify(로그인 시, `track:"제목" artist:"첫 아티스트"` 10개) 순으로 `YtmMatch.pick`(UnifiedPlaylists.sameSong + 길이 15초). 찾으면 `playLocal` / `playUris`, 못 찾으면 행 아래에 이유: 같은 곡 없음 / 내 기기에 없고 Spotify 로그아웃 / Spotify 검색 실패 / 곡 이름 없음. Apple Music은 묻지 않음(WebView 검색을 새로 띄우지 않으려고).
+- 넣지 않은 것: 스트림·player 요청, 쿠키·로그인 토큰, 숨은 WebView 재생, 프록시(CLAUDE.md, 로드맵 5.2). YTM 앨범·아티스트·플레이리스트는 목록에 안 보임(상세 화면 연결은 별도 작업).
+- 계정 팝업 YTM 토글은 그대로. 칩을 고르기 전 둘러보기 소스가 YTM이면 검색은 여전히 "전체"(2.5.0 동작, `SearchScope.following`). 칩으로 YouTube Music을 따로 골라야 YTM 검색.
+- 문자열 7개(en/ko/ja): `ytm_search_note`, `ytm_finding`, `ytm_miss_*` 4개, `ytm_search_failed`.
+- 바꾼 기존 테스트(의도한 동작 변경): `SearchScopeTest.noYouTubeMusicChipUntilItHasASearch` → `youTubeMusicChipIsLastAndNeverPartOfAll`(칩 순서에 YTM 추가, 전체에 없음, 장르 칸 없음), `keptKeysReadBack`의 모르는 키 예시 "ytm" → "tidal". 새 테스트 `YtmHandoffTest` 8개.
+- 테스트(Gradle 아님, 이 세션의 Maven Central 전용 JVM 임시 환경): `SearchScopeTest` 10, `YtmHandoffTest` 8, `YtmMatchTest` 4, `YtmCatalogTest` 11, 모두 통과. Compose(`YtmSearch.kt`, `Search.kt`)와 Robolectric 테스트는 여기서 못 돌림(Google Maven 차단) → CI `next.yml` 수동 실행 또는 로컬 `:next:testDebugUnitTest :next:assembleFast`.
+[실기기]: YouTube Music 칩 검색 결과가 뜨는지, 내 기기에 있는 곡을 누르면 기기 곡 재생, 없는 곡은 Spotify 재생, 로그아웃 상태에서 없는 곡의 안내 문구, MV 영상 행을 누를 때 곡 이름으로 찾는지.
