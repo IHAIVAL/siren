@@ -259,4 +259,36 @@ class MixedQueueTest {
         assertTrue(q.onEnded())
         assertEquals("repeat off: the shuffled list's end stops", 1, b.stops)
     }
+
+    // P0 bug B (roadmap 10 P0): with a song listed twice, shuffle off went back to its first place
+    @Test fun shuffleOffKeepsTheSecondPlaceOfASongListedTwice() {
+        val twice = UnifiedPlaylists.Playlist("p2", "Twice", tracks = listOf(s1, l2, s3, s1))
+        q.play(twice, 3, true)
+        q.setShuffle(false)
+        assertEquals(3, q.index)
+        assertTrue(q.onEnded())
+        assertEquals("the list ends there (repeat off), it does not go on from the first place", 1, b.stops)
+    }
+
+    @Test fun shuffleOnAndOffAgainKeepsTheSamePlace() {
+        val twice = UnifiedPlaylists.Playlist("p2", "Twice", tracks = listOf(s1, l2, s1, s3))
+        q.play(twice, 2, false)
+        q.setShuffle(true)
+        assertEquals(0, q.index)
+        q.setShuffle(false)
+        assertEquals(2, q.index)
+        q.next()
+        assertEquals("spotify:track:sp3", b.log.last())
+    }
+
+    @Test fun shuffleOffAfterMovingOnFindsThatSongsOwnPlace() {
+        val twice = UnifiedPlaylists.Playlist("p2", "Twice", tracks = listOf(s1, l2, s3, s1))
+        q.play(twice, 0, true)
+        val order = q.fullQueue()
+        // move to the other s1 in the shuffled order
+        val other = (1 until order.size).first { order[it] == s1 }
+        q.jumpTo(other)
+        q.setShuffle(false)
+        assertEquals(3, q.index)
+    }
 }

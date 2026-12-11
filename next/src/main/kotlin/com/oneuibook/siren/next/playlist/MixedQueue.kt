@@ -63,6 +63,8 @@ class MixedQueue(
     private var art: String? = null
     private val queue = ArrayList<Entry>()
     private val original = ArrayList<Entry>()
+    /** Each queued song's place in [original] (the same song can be listed twice: shuffle off goes back to this one). */
+    private val slots = ArrayList<Int>()
     var index = 0
         private set
     var shuffle = false
@@ -84,7 +86,7 @@ class MixedQueue(
         val was = active
         active = false
         playlistId = ""; name = ""; art = null
-        queue.clear(); original.clear()
+        queue.clear(); original.clear(); slots.clear()
         index = 0
         standIn = null
         spotifyExpected = ""
@@ -99,6 +101,7 @@ class MixedQueue(
         playlistId = pl.id; name = pl.name; art = pl.coverArt().ifEmpty { null }
         original.clear(); original.addAll(pl.tracks)
         queue.clear(); queue.addAll(pl.tracks)
+        slots.clear(); slots.addAll(pl.tracks.indices)
         index = start.coerceIn(0, queue.size - 1)
         this.shuffle = shuffle
         if (shuffle) shuffleRest()
@@ -107,20 +110,22 @@ class MixedQueue(
 
     private fun shuffleRest() {
         if (queue.isEmpty()) return
-        val cur = queue[index]
-        val rest = ArrayList(queue)
+        // (the songs and their places move together)
+        val cur = slots[index]
+        val rest = ArrayList(slots)
         rest.removeAt(index)
         rest.shuffle(random())
-        queue.clear(); queue.add(cur); queue.addAll(rest)
+        slots.clear(); slots.add(cur); slots.addAll(rest)
+        queue.clear(); for (i in slots) queue.add(original[i])
         index = 0
     }
 
     fun setShuffle(on: Boolean) {
         if (!isActive) return
-        val cur = queue[index]
+        val cur = slots[index]
         shuffle = on
         if (on) shuffleRest()
-        else { queue.clear(); queue.addAll(original); index = queue.indexOf(cur).coerceAtLeast(0) }
+        else { queue.clear(); queue.addAll(original); slots.clear(); slots.addAll(original.indices); index = cur.coerceIn(0, queue.size - 1) }
         backend.changed()
     }
 
