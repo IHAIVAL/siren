@@ -11,7 +11,8 @@ import com.oneuibook.siren.next.state.TrackId
  *
  * Only the standard path: the line goes in as the session's artist, "♪ line" ([StorePlayer.lyricLine]), under the
  * song's own title (b79 put it in the display title, which Samsung's lock screen showed in the title's place; the
- * user wants the title kept and the line on the second row, 12-11). The display subtitle is not used: AOSP's media
+ * user wants the title kept and the line on the second row, 12-11); the title row then shows "title · artist" as the
+ * display title, so the artist is still seen ([titleWithArtist]). The display subtitle is not used: AOSP's media
  * controls read only the artist for that row. While it is on, whatever reads the session (the notification, Bluetooth,
  * watches, other apps' scrobblers) gets the line as the artist; Siren's own scrobbling reads the store. No vendor lyric
  * interface (ColorOS / OPlus live lyrics, or any other) and no lock screen of Siren's own.
@@ -70,6 +71,10 @@ class LockLyrics(
         const val GAP_MS = 4000L
         /** A line is cut to this many characters (a lock screen shows one or two rows). */
         const val MAX_CHARS = 120
+
+        /** The title row while the line has the artist's place: "title · artist" (the title alone with no artist). */
+        fun titleWithArtist(title: String, artist: String): String =
+            if (artist.isBlank()) title else "$title · $artist"
 
         /** The line for [l] at [posMs] (the lyrics' own time, the song's offset taken off), or null. Pure, for tests. */
         fun lineFor(l: LyricsFor?, posMs: Long): String? {

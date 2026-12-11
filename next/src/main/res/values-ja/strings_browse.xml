@@ -231,7 +231,7 @@
     <string name="lyrics_ko_trans">韓国語訳字幕を表示</string>
     <string name="lyrics_ko_trans_note">機械翻訳は使わず、歌詞ソース自体に韓国語訳トラックが含まれている場合のみ原詞の下に表示します。</string>
     <string name="lyrics_lock_screen">ロック画面に歌詞を表示</string>
-    <string name="lyrics_lock_screen_note">同期歌詞の今歌われている行を、ロック画面のメディアコントロールで曲名の下（通常はアーティストの位置）に「♪ 歌詞」として表示します。オンの間、再生情報を読む他のアプリ（ウォッチ、車、他のスクロブルアプリ）には歌詞がアーティストとして見えます。Siren自体のスクロブルには影響しません。</string>
+    <string name="lyrics_lock_screen_note">同期歌詞の今歌われている行を、ロック画面のメディアコントロールで曲名の下（通常はアーティストの位置）に「♪ 歌詞」として表示し、アーティストは曲名の横に「曲名 · アーティスト」として併記します。オンの間、再生情報を読む他のアプリ（ウォッチ、車、他のスクロブルアプリ）には歌詞がアーティストとして見えます。Siren自体のスクロブルには影響しません。</string>
     <string name="lyrics_clear_cache">歌詞キャッシュを消去</string>
     <string name="lyrics_order_drag">%1$sをドラッグして移動</string>
     <string name="lyrics_priority_note">ハンドルをドラッグして、グループ内の順番を変えます。</string>

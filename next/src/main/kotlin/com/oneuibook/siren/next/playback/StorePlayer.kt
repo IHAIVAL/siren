@@ -34,7 +34,7 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
     /**
      * 2.5.2 B-3: the lyric line being sung, when Settings > Lyrics puts it on the lock screen ([LockLyrics]); null: none.
      * It takes the artist's place as "♪ line" (the second row of the lock screen's media controls, user 12-11 with a
-     * Samsung photo); the title and album stay the song's. Everything that reads this session (the notification,
+     * Samsung photo), and the title row shows "title · artist" as the display title; the title and album stay the song's. Everything that reads this session (the notification,
      * Bluetooth, watches, other apps' scrobblers) sees the line as the artist while it is on, which the setting says.
      * Siren's own scrobbling and recap read the store, not the session.
      */
@@ -62,6 +62,9 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
         val meta = MediaMetadata.Builder().setTitle(t.title).setArtist(if (line != null) LockLyrics.MARK + line else t.artist).setAlbumTitle(t.album)
             // (an on-device key carries its song after "#song=": the picture's own address is what comes before)
             .apply { t.artUrl?.let { setArtworkUri(Uri.parse(it.substringBefore("#song="))) } }
+            // (the artist moved off its row: the title row shows "title · artist", user 12-11 "아티스트를 제목에 병기";
+            // as the display title, which Samsung's lock screen shows in the title's place, so the title itself stays)
+            .apply { if (line != null) setDisplayTitle(LockLyrics.titleWithArtist(t.title, t.artist)) }
             .build()
         val item = MediaItemData.Builder(t.id.value)
             .setMediaItem(MediaItem.Builder().setMediaId(t.id.value).setMediaMetadata(meta).build())

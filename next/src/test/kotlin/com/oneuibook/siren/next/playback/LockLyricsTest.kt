@@ -112,6 +112,11 @@ class LockLyricsTest {
         assertTrue(!ll.on)
     }
 
+    @Test fun theTitleRowCarriesTheArtist() {
+        assertEquals("ユリイカ · サカナクション", LockLyrics.titleWithArtist("ユリイカ", "サカナクション"))
+        assertEquals("no artist: the title alone", "Song", LockLyrics.titleWithArtist("Song", " "))
+    }
+
     @Test fun oneTickAtATime() {
         repeat(5) { ll.follow() }
         assertEquals(1, pending.size)

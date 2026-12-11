@@ -47,7 +47,7 @@ class StorePlayerTest {
     }
 
     @Test fun theLockScreenLineTakesTheArtistRowUnderTheTitle() {
-        // (2.5.2 B-3) "♪ line" in the artist's place; the title and album stay the song's, no display title
+        // (2.5.2 B-3) "♪ line" in the artist's place, "title · artist" as the display title; title and album stay
         val p = StorePlayer({ state }, controls)
         assertEquals("Artist", p.mediaMetadata.artist.toString())
         p.lyricLine = { "a sung line" }
@@ -55,10 +55,11 @@ class StorePlayerTest {
         assertEquals("♪ a sung line", p.mediaMetadata.artist.toString())
         assertEquals("Song", p.mediaMetadata.title.toString())
         assertEquals("Album", p.mediaMetadata.albumTitle.toString())
-        assertEquals(null, p.mediaMetadata.displayTitle)
+        assertEquals("Song · Artist", p.mediaMetadata.displayTitle.toString())
         p.lyricLine = { null }
         p.changed(); ShadowLooper.idleMainLooper()
         assertEquals("the song's artist comes back", "Artist", p.mediaMetadata.artist.toString())
+        assertEquals("no display title without a line", null, p.mediaMetadata.displayTitle)
     }
 
     @Test fun nothingPlayingIsIdle() {
