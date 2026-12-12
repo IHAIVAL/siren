@@ -4950,3 +4950,13 @@ P2:
 - 5 + 7 (9d1ec250): 앨범면의 앨범 이름 → 앨범 페이지, 아티스트 이름 → 아티스트 페이지. 플레이어에서 앨범으로 가는 길은 커버 주소를 넘기고, 앨범 페이지는 없으면 곡들의 그림을 씀.
 - 테스트: 로컬 `:next:testDebugUnitTest` 단위 1020개 통과, behaviour 전부 통과(새 검사 B83-1, B83-5, B83-6, B83-6b, B83-13, B83-13b).
 [실기기]: 계획 문서 끝의 기기 확인 목록.
+
+### b84 피드백 → 2.6.0에 합침 (12-12, 같은 스레드, 브랜치 `claude/project-thread-ys1lez`)
+
+2.6.0 태그 전에 들어온 b84 기기 피드백 세 가지를 같은 버전에 넣음(코디네이터 요청).
+
+- 태블릿 (f4b7cc69): "1:1:1 사라짐, 전체화면 2분할시엔 4:6으로". `PlayerLayout.TABLET_ONE_PANE` 1/3 → 0.4(패널 하나 = 커버 4 : 패널 6), 패널 둘은 그대로 1/3씩. 12-12 "계속 1:2 연속성으로"(72a9cef8)를 사용자가 다시 바꾼 것. 바뀐 기존 테스트(의도): `LayoutTest.tabletSidePanels`(560dp 칸, 반쯤 열린 상태는 4:6과 1/3 사이).
+- Canvas (8d12b905): "캔버스 이정도면 좌우 블러넣지 말고 위아래를 잘라". 플래토가 없는 칸(펼친 화면의 커버 칸)에서 세로로 긴 영상이 칸 너비의 `CanvasFit.COLUMN_FILL_AT` 0.75 이상이면 칸 너비로 채우고 위아래를 가운데 기준으로 자름. 플래토 위·한 칸 화면은 그대로 0.92(FILL_AT). 0.75는 내가 정한 값(사용자 스크린샷 ~0.78). 테스트 `CanvasFitTest.aColumnCropsTopAndFootInsteadOfBlurredSides`.
+- 시스템 출력 창 (ece228ef): "이 그지같은건 왜 자꾸 뜨는데?". 원인: b83 12번의 대비책이 웹 소스(Spotify/Apple 앱 안 플레이어) 경로 전환을 Android가 막거나 2초 뒤에도 안 바뀌면 시스템 전환 창을 열었음(자가 진단 15:33 "to speaker: not moved, switcher"). 이제 Siren은 시스템 창을 열지 않음: 이미 나오는 곳은 아무 일 없음, 폰 음악은 조용히 전환, 웹 소스는 시스템 경로 전환을 시도하고 막히면 짧은 안내(`output_cannot_switch`, en/ko/ja). 소리 메뉴 "출력 기기 바꾸기"도 Siren 선택 창. `LocalRoutes.showSystemSwitcher` 삭제, `Outputs.Step.SystemSwitcher` → `SystemRoute`. 테스트 `LocalRoutesTest.aRefusedSwitchNeverOpensTheSystemSheet`.
+- 자가 진단 12-12 15:33(reports/20261212-153111_next-2.6.0_SM-F956N_up8x): 실패 0, 경고 5(앱 안 플레이어 심박 1초 끊김, Canvas "답 있음·영상 없음", ⏭ 다른 곡, 번역 0줄, 가사 영상 없음). 새 실패 없음.
+- 릴리스 노트(074b8674)에 세 가지 반영.
