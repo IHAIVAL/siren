@@ -253,7 +253,10 @@ class ArtistPageTest {
         m.open(Route.Detail(al))
         settle(12)
         val b4 = shot("wash_kept")
-        val c = b4.getPixel((20 * d).toInt(), (200 * d).toInt())
+        // (b83 album page design: the page's colour is the kept one; the cover now runs across the page's top, so the
+        // colour is read just under it, beside the title, instead of at 200dp, which is inside the cover now)
+        val hero = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_ALBUM_HERO }?.boundsInRoot
+        val c = b4.getPixel((20 * d).toInt(), ((hero?.bottom ?: (200 * d)) + 30 * d).toInt().coerceAtMost(b4.height - 1))
         check("A6 wash", (c shr 8 and 255) > (c shr 16 and 255) + 20 && (c shr 8 and 255) > (c and 255) + 20, "kept green wash on the first frame: #" + Integer.toHexString(c))
 
         // (A8) no moving photo where Apple has none

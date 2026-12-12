@@ -573,14 +573,20 @@ abstract class BehaviourRig {
         val al = Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/al_t1")().body))).first()
         m.select(Tab.HOME); m.open(Route.Detail(al)); settle(1500)
         f.sent.clear()
-        var at = textAt("Shooting Star")?.takeIf { it.second < h - 120f }
         val px = (lay().pages?.w ?: w) / 2f
+        // (the list is moved once first, which also folds the bottom bar away: on a tall narrow screen the row sits
+        // under the open bar before it)
+        val clear = h - 120f
+        drag(px, h * 0.7f, px, h * 0.3f); settle(600)
+        var at = textAt("Shooting Star")?.takeIf { it.second < clear }
         var tries = 0
-        while (at == null && tries++ < 4) { drag(px, h * 0.7f, px, h * 0.3f); at = textAt("Shooting Star")?.takeIf { it.second < h - 120f } }
+        // (b83 album page: the cover runs across the top, so the row is further down, kept clear of the bottom bar; the list is let come to rest
+        // before the row is read, so the tap lands where the row is)
+        while (at == null && tries++ < 4) { drag(px, h * 0.7f, px, h * 0.3f); settle(600); at = textAt("Shooting Star")?.takeIf { it.second < clear } }
         if (at == null) { check("B4", "목록에서 곡 누르면 재생", false, "song row not on screen: ${allTexts()}"); m.back(); settle(400); unfoldBar(); return }
         tap(at.first, at.second)
         val sent = f.sent.filter { it.startsWith("PUT /me/player/play") }
-        check("B4", "목록에서 곡 누르면 재생 요청", sent.isNotEmpty(), sent.joinToString().take(120))
+        check("B4", "목록에서 곡 누르면 재생 요청", sent.isNotEmpty(), sent.joinToString().take(120) + " at=$at tries=$tries clear=$clear")
         m.back(); settle(400)
         unfoldBar()
     }
@@ -1302,17 +1308,27 @@ abstract class BehaviourRig {
             val dw = listOf(16, 8, 0).sumOf { k -> kotlin.math.abs((plain shr k and 255) - (washed shr k and 255)) } / 3f
             check("W1", "서재에서 연 앨범 페이지에 그 앨범 커버 색 배경 글로우", dw > 6f, "plain=${Integer.toHexString(plain)} page=${Integer.toHexString(washed)} diff=$dw")
             // (the album's artist line under its title: across the head, its text in the middle)
-            fun headX() = nodes().filter { n -> texts(n).any { it == al.subtitle } && n.boundsInRoot.width > 0f }
-                .map { it.boundsInRoot }.filter { it.left / d < 30f && it.width / d > 150f }.minByOrNull { it.top }?.let { it.center.x / d } ?: -1f
+            // (b83 album page design: a page 600dp wide or more has the cover on the left and the names on its right, a
+            // narrower one the names centred under the cover, and, as the artist page (12-2 rule 1), the page takes the
+            // arrangement of the width it is going to the moment the player starts to open: the head is measured from
+            // there, its artist line's middle, in either arrangement)
+            // (b83 album page: measured at the cover, which leads the head on both the narrow and the wide head)
+            fun headX() = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == com.oneuibook.siren.next.browse.TAG_ALBUM_HERO }
+                ?.boundsInRoot?.takeIf { it.width > 0f }?.let { it.center.x / d } ?: -1f
+            at(0.03f); root(act.window.decorView)?.measureAndLayoutForTest()
             val x0 = headX()
+            val diag0 = nodes().mapNotNull { n -> n.config.getOrNull(SemanticsProperties.TestTag)?.takeIf { it.startsWith("album") }?.let { "$it@${n.boundsInRoot}" } }.joinToString()
             at(0.5f); root(act.window.decorView)?.measureAndLayoutForTest()
             val xm = headX()
             at(1f); settle(500)
             val x1 = headX()
             val mid = (x0 + x1) / 2f
+            // (a head that goes with the player: smoothly, half way at half way; one that stays (both widths wide, the
+            // tablet): where it was all the way, no jump)
+            val moves = x0 - x1 > 40f
             check("S14", "스플릿: 플레이어가 열리는 동안 앨범 페이지 머리(커버·제목·버튼)가 같이 반쪽 자리로 감 (다 열린 뒤 튐 없음)",
-                x0 > 0f && x1 > 0f && x0 - x1 > 40f && kotlin.math.abs(xm - mid) <= (x0 - x1) * 0.2f,
-                "title x full=$x0 half way=$xm open=$x1")
+                x0 > 0f && x1 > 0f && (if (moves) kotlin.math.abs(xm - mid) <= (x0 - x1) * 0.2f else kotlin.math.abs(x1 - x0) <= 2f && kotlin.math.abs(xm - x0) <= 2f),
+                "title x full=$x0 half way=$xm open=$x1 " + (if (x0 < 0f) diag0.take(300) else ""))
             m.back(); m.select(Tab.HOME); settle(800)
         }
         handleToFull("S2")
@@ -1807,6 +1823,29 @@ abstract class BehaviourRig {
                 val album = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_BACK_ALBUM }?.boundsInRoot
                 if (album == null) check("B83-5", "앨범면 앨범 이름", false, "not found")
                 else {
+                    // (b83 items 7 + 8, user 12-12 "움직이는 커버 여기서도" / "앨범 설명": the album page asks for its moving
+                    // cover and its editor's notes; made-up stores stand in for Apple)
+                    val keepMotion = app.motion; val keepNotes = app.notes; val keepFollow = app.followAlbumPage
+                    val mdir = File(app.cacheDir, "beh_album_motion").apply { deleteRecursively(); mkdirs() }
+                    val pm = com.oneuibook.siren.next.art.MotionStore(mdir, { it.run() },
+                        albumOf = { com.oneuibook.siren.next.art.MotionStore.Look(null) },
+                        squareOf = { com.oneuibook.siren.next.art.MotionStore.Look("https://mvod.itunes.apple.com/a/P.m3u8") },
+                        fileOf = { com.oneuibook.siren.next.art.AppleMotion.OneFile("https://mvod.itunes.apple.com/a/c.mp4", 1080, 1080) to "" },
+                        asking = { true }, canvasSaid = { null },
+                        fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
+                        strip = { a, b -> a.copyTo(b, true); intArrayOf(1080, 1080) }, firstPicture = { _, _ -> false },
+                        recordFile = File(mdir, "record.json"))
+                    val pn = com.oneuibook.siren.next.art.AlbumNotes(File(mdir, "notes.json"), { it.run() }, albumOf = { k, f -> pm.appleAlbum(k, f) },
+                        read = { Triple(com.oneuibook.siren.next.art.AppleMotion.Notes("Made-up short line.", "Made-up long text.", "editorialNotes"), "", false) })
+                    val asked = ArrayList<String>()
+                    app.motion = pm; app.notes = pn
+                    app.followAlbumPage = { uri, artist, _, cover ->
+                        asked += "$uri|$artist|$cover"
+                        val key = com.oneuibook.siren.next.art.MotionStore.pageKey(uri)
+                        val find = { com.oneuibook.siren.next.art.MotionStore.Look("1649434996") }
+                        if (cover) pm.followPage(key, find)
+                        pn.follow(key, find)
+                    }
                     tap(album.center.x / d, album.center.y / d)
                     settle(900)
                     val route = app.browse.stack().lastOrNull()
@@ -1814,6 +1853,25 @@ abstract class BehaviourRig {
                     check("B83-5", "앨범면 앨범 이름 누르면 그 앨범 페이지로 (커버 그림 함께), 플레이어 내려감",
                         item?.type == "album" && item.image != null && (if (kind().split) motion.expand.value <= 0.01f else motion.open.value <= 0.01f),
                         "route=$route open=${motion.open.value}")
+                    settle(600)
+                    fun box(tag: String) = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }?.boundsInRoot
+                    val mv = box("album_motion")
+                    check("B83-7", "앨범 페이지: 같은 앨범의 움직이는 커버가 커버 자리에 (정사각)",
+                        asked.any { it.endsWith("|true") && it.startsWith(item?.uri ?: "-") } && mv != null && mv.width > 100f &&
+                            kotlin.math.abs(mv.width - mv.height) < 2f,
+                        "asked=$asked motion=$mv")
+                    val nb = box("album_notes")
+                    var whole = false
+                    if (nb != null) {
+                        // (the notes may sit under the bars on a short window now the cover runs across the top: their
+                        // own click, not a touch at where they are)
+                        nodes().filter { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null && it.boundsInRoot.contains(nb.center) }
+                            .minByOrNull { it.boundsInRoot.width * it.boundsInRoot.height }?.config?.get(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke()
+                        settle(900)
+                        whole = box("album_notes_full") != null
+                    }
+                    check("B83-8", "앨범 페이지: Apple Music 앨범 소개 두 줄 + 더 보기, 누르면 전체", nb != null && whole, "notes=$nb whole=$whole")
+                    app.motion = keepMotion; app.notes = keepNotes; app.followAlbumPage = keepFollow
                     if (route != null) app.browse.back()
                 }
             }

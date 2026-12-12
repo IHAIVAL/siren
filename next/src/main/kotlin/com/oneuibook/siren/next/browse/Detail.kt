@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -56,7 +58,10 @@ object DetailLoad {
         val first = Items.of((o.optJSONObject("tracks") ?: o.optJSONObject("items"))?.optJSONArray("items"))
         val all = if (first.isEmpty()) Items.of(s.page("/albums/${it.id}/tracks?limit=50")) else first
         val img = Items.image(o, 300) ?: it.image
-        return all.map { t -> t.copy(image = t.image ?: img, albumUri = t.albumUri.ifEmpty { it.uri }, albumName = t.albumName.ifEmpty { o.optString("name") }) }
+        // (b83 album page: the year and genre line under the names reads them from the songs)
+        val genres = o.optJSONArray("genres")?.let { g -> (0 until g.length()).mapNotNull { g.optString(it).ifEmpty { null } } }.orEmpty()
+        return all.map { t -> t.copy(image = t.image ?: img, albumUri = t.albumUri.ifEmpty { it.uri }, albumName = t.albumName.ifEmpty { o.optString("name") },
+            releaseDate = t.releaseDate.ifEmpty { o.optString("release_date") }, genres = t.genres.ifEmpty { genres }) }
     }
 
     /** Mine, or one I edit with others; unknown (no saved profile) counts as readable. */
@@ -111,15 +116,26 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         if (shuffle) a.playUris(uris.shuffled(), 0) else a.playContext(item.uri, uris.getOrNull(i), uris, i)
     }
     var pageMenu by remember { mutableStateOf(false) }
-    PageFrame(item.title, padding, onBack = { m.back() }) {
+    // (b83 item 7, user 12-12 "움직이는 커버 여기서도 보여야하는데": Apple Music's moving cover of the same album, matched by
+    // the artist and the album's name both the same)
+    val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
+    val albumArtist = item.artistName.ifEmpty { tracks.firstOrNull()?.artistName.orEmpty() }
+    if (app != null && DetailLoad.isAlbum(item) && albumArtist.isNotEmpty()) LaunchedEffect(item.uri, albumArtist) { app.followAlbumPage(item.uri, albumArtist, item.title, true) }
+    val motionPages = app?.let { a0 -> if (DetailLoad.isAlbum(item)) a0.motion.pages.collectAsState().value else null }
+    val motionClip = motionPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
+    val notesPages = app?.let { a0 -> if (DetailLoad.isAlbum(item)) a0.notes.ready.collectAsState().value else null }
+    val albumNotes = notesPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
+    var notesOpen by remember { mutableStateOf(false) }
+    if (DetailLoad.isAlbum(item)) AlbumBody(m, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
+        { i, sh -> play(i, sh) }, if (m.playlists != null && tracks.any { it.isTrack }) ({ pageMenu = true }) else null, { attempt++ })
+    else PageFrame(item.title, padding, onBack = { m.back() }) {
         item(key = "head") {
             BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current)) {
                 val s = min(250.dp, maxWidth - 120.dp)
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     // (b83 item 7, user 12-12 Mercury: an album opened from where no picture came along showed the grey
                     // note; its songs carry the album's picture once loaded)
-                    Art(item.bigImage ?: item.image ?: tracks.firstNotNullOfOrNull { it.image }.takeIf { item.type == "album" }, Modifier.padding(top = 8.dp).size(s).shadow(10.dp, RoundedCornerShape(12.dp)),
-                        RoundedCornerShape(12.dp), px = 640)
+                    Art(item.bigImage ?: item.image, Modifier.padding(top = 8.dp).size(s).shadow(10.dp, RoundedCornerShape(12.dp)), RoundedCornerShape(12.dp), px = 640)
                     BasicText(item.title, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp),
                         style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = look.text, textAlign = TextAlign.Center), maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
@@ -155,6 +171,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             }
         }
     }
+    if (notesOpen && albumNotes != null) AlbumNotesView.Whole(m, item.uri, item.title, item.image, albumNotes) { notesOpen = false }
     if (pageMenu) OverBars(m, "detail_menu") { Sheet(key = "detail_menu:" + item.uri, title = item.title, subtitle = item.subtitle, art = item.image, onClose = { pageMenu = false }) { dismiss ->
         SheetRow(stringResource(R.string.upl_add_all), BIcon.LIST) {
             dismiss()
@@ -167,4 +184,65 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             m.menu.sharing = SharePick(songs, item.title, item.image)
         }
     } }
+}
+
+/**
+ * An album's page in Apple Music's arrangement (b83, user 12-12 "앨범창 디자인", [AlbumHead]): the page in the cover's
+ * colour; narrow, the cover across the top with the round back, share and ⋮ over it; wide, the cover left and the names,
+ * notes and buttons right. Then the songs with thin lines, then their count and length.
+ */
+@Composable
+private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>,
+                      liked: Set<String>, albumArtist: String, clip: com.oneuibook.siren.next.art.Clip?, notes: com.oneuibook.siren.next.art.AppleMotion.Notes?,
+                      onNotes: () -> Unit, play: (Int, Boolean) -> Unit, onAdd: (() -> Unit)?, retry: () -> Unit) {
+    val base = LocalLook.current
+    val ctx = LocalContext.current
+    val cover = item.bigImage ?: item.image ?: tracks.firstNotNullOfOrNull { it.image }
+    val bg = AlbumHead.coverColour(cover)
+    val look = if (bg != null) ArtistLook.of(base, bg, 0, 0) else base
+    val move = LocalSplitMove.current
+    val first = tracks.firstOrNull { it.artistName == albumArtist && it.artistUri.isNotEmpty() }
+    val onArtist: (() -> Unit)? = first?.let { t -> { m.open(Route.Artist(BrowseItem("artist", t.artistUri.substringAfterLast(':'), t.artistUri, albumArtist))) } }
+    val meta = AlbumHead.meta(tracks.firstOrNull()?.genres?.firstOrNull(), item.releaseDate.ifEmpty { tracks.firstOrNull()?.releaseDate.orEmpty() })
+    val menu = LocalItemMenu.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // (the width the page settles at: while the player opens beside it the head is laid out once for the end,
+        // so the wide head's cover doesn't change size, and the narrow/wide choice doesn't flip, half way)
+        val settleW = artistPageW(maxWidth.value, move)
+        val wide = settleW >= ARTIST_WIDE_MIN
+        val pageW = settleW.dp
+        androidx.compose.runtime.CompositionLocalProvider(LocalLook provides look, LocalWash provides null) {
+            PageFrame(item.title, padding, onBack = { m.back() }, fullBleed = !wide, roundBar = true,
+                backdrop = if (bg != null) ArtistLook.backdrop(look.bg) else null,
+                avatar = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        RoundBarButton(BIcon.LINK, ctx.getString(R.string.share)) { ItemMenu.share(ctx, item) }
+                        if (menu != null) RoundBarButton(BIcon.MORE_V, "more") { menu(item) }
+                    }
+                }) {
+                item(key = "head") {
+                    Box(Modifier.fillMaxWidth().splitWidth(move)) {
+                        if (wide) AlbumHead.Wide(cover, clip, item.title, albumArtist.ifEmpty { item.subtitle }, meta, notes, pageW, onNotes, onArtist,
+                            { play(0, false) }, { play(0, true) }, onAdd)
+                        else AlbumHead.Narrow(cover, clip, item.title, albumArtist.ifEmpty { item.subtitle }, meta, notes, onNotes, onArtist,
+                            { play(0, false) }, { play(0, true) }, onAdd)
+                    }
+                }
+                when (got) {
+                    Loaded.Loading -> item { Spinner(140) }
+                    is Loaded.Failed -> item { LoadFailed(got) { retry() } }
+                    is Loaded.Ok -> {
+                        if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
+                        itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
+                            AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, albumArtist, wide) { play(i, false) }
+                        }
+                        if (tracks.isNotEmpty()) item {
+                            val mins = tracks.sumOf { it.durationMs } / 60000
+                            Caption(ctx.getString(R.string.n_tracks, tracks.size) + " · " + ctx.getString(R.string.n_minutes, mins))
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

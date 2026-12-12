@@ -5006,3 +5006,15 @@ P2:
 - 정하지 않은 것: 자르기 위치는 가운데 고정(사용자가 영역을 옮기는 편집기는 없음). 설정 백업에는 공용 플리 자체가 들어가지 않으므로 사진 파일도 없음.
 - 테스트: 로컬 `:next:testDebugUnitTest` 단위 전부 통과(새 `UnifiedPlaylistsCoverTest` 10, `CoverImageTest` 5, `SharedCoverSheetTest` 1), behaviour 전부 통과.
 [실기기]: 공용 플리 ⋯ > 커버 변경 > 사진 고르기 → 목록·상세·⋯ 시트 커버가 바뀌는지, 곡 커버 고르기, 기본으로 되돌리기, 플리 삭제.
+
+### b83 묶음 나 7·8 + 앨범 페이지 디자인 (12-12, 브랜치 `claude/project-thread-u8qc78`, 2.6.0 `787a6569` 위)
+
+계획: `/mnt/project-files/next-009-feedback/b83-round.md` 7(앨범 페이지 움직이는 커버, 정사각만), 8(Apple Music 앨범 소개). 사용자 12-12 "움직이는 커버 안옴. 앨범창 디자인"(Apple Music 폰·폴드 울트라 앨범 페이지 스크린샷).
+
+- 7 (16f3f6c8, 2afb0b2d): `MotionStore.followPage`/`pages` — 앨범 페이지 키(`page:` + 앨범 uri)로 Apple 앨범을 찾아 곡과 같은 파일(앨범당 하나)을 씀. Spotify 앨범은 아티스트 + 앨범 이름이 같을 때만, Apple 카탈로그 앨범은 id. 설정(Canvas 끔·Wi-Fi만·"Apple Music 움직이는 커버")을 그대로 따름. 플레이어가 페이지를 덮으면 멈춤(`LocalPagesCovered`).
+- 8 (6b376d4b, 2afb0b2d, 8a8ce538): `AppleMotion.pageNotes` — 공개 앨범 페이지(`?l=` 기기 언어)에서 `editorialNotes`{short, standard}(Apple Music API의 문서화된 이름), 없으면 `modalPresentationDescriptor.paragraphText`(웹 페이지 이름, 실제 페이지로 확인 못 함), 그래도 없으면 Apple 페이지의 MusicKit `albums/{id}`. 웹 플레이어 토큰은 쓰지 않음. `AlbumNotes`가 Apple 앨범당 보관(30일, 없음 7일, 오류는 10분 뒤 재시도). 앨범 찾기는 움직이는 커버 기록과 공유(`MotionStore.appleAlbum`, 한 번에 하나). 두 줄 + "더 보기" → 전체는 시트("Apple Music 앨범 소개"). Apple 앨범 목록 페이지에도 노트만. 자가 진단 `apple notes:` 줄은 키 이름과 글자 수만(본문 없음).
+- 원인 수정 (bdb78459, 사용자 "움직이는 커버 안옴" Mercury): Spotify 곡의 아티스트 줄은 모든 아티스트("Imagine Dragons, JID, Arcane, League of Legends")라 Apple 앨범 아티스트와 같지 않았음. 검색은 첫 아티스트로, 비교는 전체가 같거나 첫 이름이 같으면(`AppleMotion.sameArtist`).
+- 앨범 페이지 디자인 (사용자 "앨범창 디자인"): `AlbumHead` — 페이지를 커버 색으로(`ArtistLook` 규칙). 좁은 페이지: 커버를 위 가장자리까지 가득(움직이는 커버 그 위), 둥근 뒤로·공유·⋮, 가운데 제목·아티스트·장르·연도, 셔플 · 짧은 재생 · ＋(공용 플레이리스트에 모두 추가, 예전 ⋯), 노트, 얇은 선, 곡 줄 사이 얇은 선(앨범 아티스트와 다른 곡만 아티스트 표시). 넓은 페이지(600dp부터, 아티스트 페이지와 같은 규칙): 커버 왼쪽, 제목·아티스트·장르 연도·노트·버튼 오른쪽, 곡 줄에 아티스트 칸과 길이. 재생·셔플이 화면 폭 전체로 늘어나던 것 없어짐. 플레이리스트·쇼 페이지는 그대로. "디스크 1" 머리는 곡에 디스크 번호가 없어 넣지 않음.
+- 테스트: MotionStoreTest(+2), AppleMotionTest(+6), AlbumNotesTest(3), BehaviourTest B83-7·B83-8, AlbumPageTest/AlbumPageWideTest(그림: `build/outputs/ui-screens/album_*.png`, behaviour JVM).
+- 새 배치에 맞춰 측정 위치만 옮긴 기존 검사(같은 의도): ArtistPageTest A6(커버 아래 페이지 색), BehaviourTest S14(머리 위치를 커버에서; 머리는 플레이어가 열리는 동안 끝 폭으로 한 번만 배치 — 넓은 머리 커버 크기가 끝에서 바뀌던 것 수정), B4(목록을 한 번 내린 뒤 누름: 폴드 커버 화면에서 곡 줄이 펼친 하단바 밑에 있었음), B83-8(노트 클릭 동작). 전체 unit + behaviour 통과.
+[실기기]: Mercury 플레이어와 앨범 페이지에 움직이는 커버, 노트가 뜨는지(안 뜨면 자가 진단 `apple notes:`·`apple motion:` 줄), 앨범 페이지 폰·폴드 울트라 펼침 모습, 플레이어를 열면 앨범 페이지 영상이 멈추는지.

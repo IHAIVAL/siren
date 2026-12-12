@@ -39,6 +39,19 @@ class AppleMotionTest {
         assertTrue(asked.all { it.contains("country=kr") })
     }
 
+    /** b83 (user 12-12 Mercury "움직이는 커버 안옴"): a Spotify song's artist line holds all its artists. */
+    @Test fun aSongWithSeveralArtistsFindsTheAlbumByTheFirst() {
+        net(mapOf("https://itunes.apple.com/search" to """{"resultCount":2,"results":[
+            {"artistName":"Imagine Dragons","collectionName":"Mercury - Acts 1 & 2","collectionId":1630230209},
+            {"artistName":"JID","collectionName":"Mercury - Acts 1 & 2","collectionId":9}]}"""))
+        assertEquals("1630230209", AppleMotion.album("Imagine Dragons, JID, Arcane, League of Legends", "Mercury - Acts 1 & 2", "kr").first)
+        assertTrue(asked.last().contains("term=Imagine+Dragons+Mercury"))
+        assertTrue(AppleMotion.sameArtist("Imagine Dragons & JID", "Imagine Dragons, JID"))
+        assertTrue(AppleMotion.sameArtist("Tyler, The Creator", "Tyler, The Creator"))
+        assertFalse(AppleMotion.sameArtist("JID", "Imagine Dragons, JID"))
+        assertFalse(AppleMotion.sameArtist("", "Imagine Dragons"))
+    }
+
     private val page = """<html><script type="application/json" id="serialized-server-data">
         [{"data":{"sections":[{"items":[{"editorialVideo":{"motionDetailSquare":{"video":"https://mvod.itunes.apple.com/itunes-assets/a/P.m3u8?x=1"},
         "motionDetailTall":{"video":"https://mvod.itunes.apple.com/itunes-assets/b/T.m3u8"},
@@ -151,5 +164,51 @@ clip.mp4"""
         assertTrue(AppleMotion.albumLook("아이유", "꽃갈피", "kr").third)
         net(mapOf("https://itunes.apple.com/search" to search))
         assertFalse(AppleMotion.albumLook("아이유", "꽃갈피 2", "kr").third)
+    }
+
+    // ---- b83 item 8: editor's notes (made-up sentences, never Apple's text) ----
+
+    @Test fun notesArePlainText() {
+        assertEquals("A record of \"firsts\" & more.\nSecond part.", AppleMotion.plain("<p>A <i>record</i> of &quot;firsts&quot; &amp; more.</p><p>Second   part.</p>"))
+        assertEquals("one\ntwo", AppleMotion.plain("one<br />two"))
+        assertEquals("가나 'x'", AppleMotion.plain("가나 &#39;x&#x27;"))
+    }
+
+    @Test fun notesFromTheApiNameAnywhereOnThePage() {
+        val html = """<html><script id="serialized-server-data">[{"data":{"sections":[{"items":[{"title":"A","editorialNotes":{"short":"Short made-up line.","standard":"<p>Long made-up text.</p>"}}]}]}}]</script></html>"""
+        val n = AppleMotion.notesOnPage(html)!!
+        assertEquals("Short made-up line.", n.short); assertEquals("Long made-up text.", n.full); assertEquals("editorialNotes", n.key)
+        assertEquals("Short made-up line.", n.lead)
+        // (only a long one: the two lines show it)
+        val l = AppleMotion.notesOnPage("""<script id="serialized-server-data">{"editorialNotes":{"standard":"Only long."}}</script>""")!!
+        assertEquals("", l.short); assertEquals("Only long.", l.lead)
+        // (the web page's modal name)
+        val m = AppleMotion.notesOnPage("""<script id="serialized-server-data">[{"modalPresentationDescriptor":{"headerTitle":"x","paragraphText":"Made-up modal text."}}]</script>""")!!
+        assertEquals("Made-up modal text.", m.full); assertEquals("modalPresentationDescriptor.paragraphText", m.key)
+        // (none, or empty ones)
+        assertEquals(null, AppleMotion.notesOnPage("""<script id="serialized-server-data">[{"editorialNotes":{"short":""}}]</script>"""))
+        assertEquals(null, AppleMotion.notesOnPage("<html>no data</html>"))
+    }
+
+    @Test fun theProbeTellsKeysAndLengthsOnly() {
+        val html = """<script id="serialized-server-data">[{"description":"Made-up words here","editorialNotes":{"short":"s","standard":"t"}}]</script>"""
+        val keys = AppleMotion.noteKeys(html)
+        assertTrue(keys.contains("description(18)"))
+        assertTrue(keys.any { it.startsWith("editorialNotes{") })
+        assertFalse(keys.any { it.contains("Made-up") })
+        net(mapOf("https://music.apple.com/kr/album/13?l=ko" to html))
+        val line = AppleMotion.notesProbe("13", "KR", "ko")
+        assertTrue(line, line.contains("notes from editorialNotes (short 1, whole 1 chars)"))
+        assertFalse(line.contains("Made-up"))
+    }
+
+    @Test fun pageNotesInTheDevicesLanguage() {
+        net(mapOf("https://music.apple.com/jp/album/13?l=ja" to """<script id="serialized-server-data">[{"editorialNotes":{"standard":"作り話の文。"}}]</script>"""))
+        assertEquals("作り話の文。", AppleMotion.pageNotes("13", "JP", "ja").first!!.full)
+        val none = AppleMotion.pageNotes("14", "JP", "ja")
+        assertEquals(null, none.first); assertFalse(none.third)
+        AppleMotion.net = AppleMotion.Net { _, _ -> null }
+        assertTrue(AppleMotion.pageNotes("13", "JP", "ja").third)
+        assertEquals("en-US", AppleMotion.pageLang("de"))
     }
 }

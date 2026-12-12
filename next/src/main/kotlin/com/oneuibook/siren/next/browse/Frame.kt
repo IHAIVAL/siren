@@ -85,6 +85,8 @@ fun PageFrame(
     titleExtra: (@Composable () -> Unit)? = null,
     /** The page's own background in place of the theme's flat one (the artist page's colour, ARTIST_PAGE_PLAN C2). */
     backdrop: Brush? = null,
+    /** b83 album page (Apple Music's): the back button on a round tint of its own, as [RoundBarButton]s beside it. */
+    roundBar: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     val look = LocalLook.current
@@ -143,7 +145,8 @@ fun PageFrame(
         Box(Modifier.fillMaxWidth().height(top + 60.dp).graphicsLayer { alpha = washA }
             .background(Brush.verticalGradient(listOf(look.bg.copy(alpha = 0.95f), look.bg.copy(alpha = 0f)))))
         Row(Modifier.fillMaxWidth().padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack).semantics { contentDescription = "back" },
+            if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack).semantics { contentDescription = "back" }
+                .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),
                 contentAlignment = Alignment.Center) { Icon(BIcon.BACK, look.text, Modifier.size(24.dp)) }
             Box(Modifier.weight(1f).padding(start = if (onBack != null) 6.dp else 22.dp, end = 12.dp).graphicsLayer { alpha = titleA }) {
                 BasicText(title, style = Type.barTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -158,6 +161,18 @@ fun PageFrame(
 }
 
 internal const val TAG_AVATAR = "page_avatar"
+
+/** The round tint under a bar button over a picture (b83 album page): dark on a dark page, light on a light one. */
+internal fun roundTint(look: Look): Color = if (look.dark) Color.Black.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.5f)
+
+/** A bar button on its round tint (the album page's share and ⋮, beside the round back). */
+@Composable
+internal fun RoundBarButton(icon: BIcon, label: String, onClick: () -> Unit) {
+    val look = LocalLook.current
+    Box(Modifier.size(44.dp).pressable(Press.ICON, onClick, label).background(roundTint(look), SquircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, look.text, Modifier.size(22.dp))
+    }
+}
 
 /** True on the pages whose cards are frosted glass (2.5.1 design C: home's own page, whichever source it shows). */
 val LocalCardGlass = staticCompositionLocalOf { false }
