@@ -91,6 +91,14 @@ class SearchPeekPageTest {
             n!!.config[SemanticsActions.OnClick].action!!.invoke()
             settle()
         }
+        // the first row with [t] down the page (the innermost clickable one): on CI YouTube Music answers for real, and
+        // its row of the same name is smaller than this device's, so the smallest one isn't always the top one
+        fun tapTop(t: String) {
+            val hits = nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null && t in textsOf(it) }
+            val n = hits.first { h -> hits.none { it !== h && it in all(h) } }
+            n.config[SemanticsActions.OnClick].action!!.invoke()
+            settle()
+        }
         settle()
 
         // one Latin letter: the typed term as a suggestion row, nothing asked
@@ -132,7 +140,7 @@ class SearchPeekPageTest {
         assertFalse("not the songs that don't match", "Solo" in texts())
         settle()
         assertFalse("a source that had no answer says nothing in the preview: ${texts()}", texts().any { it.startsWith(f.ctx.getString(R.string.load_failed)) })
-        tap("踊り子")
+        tapTop("踊り子")
         assertEquals("local:1", played.last())
     }
 }
