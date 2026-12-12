@@ -69,6 +69,27 @@ class PairsOverlayTest {
         assertEquals("지나가는 날들에는 둔감한 너에게", o.lines.last().trans)
     }
 
+    /**
+     * b84 (user 12-12 "이건 번역출처에서 사비는 번역 안해서 이런건데, 수정안내" → option 1, Vaundy 花占い on yure.me): the page
+     * translates the chorus once; its repeats (line-synced lyrics) take that translation, the same text whatever the
+     * spaces and marks.
+     */
+    @Test fun anUntranslatedChorusRepeatTakesTheFirstOnesTranslation() {
+        val page = listOf(
+            PageLine("花占いで決めた", "꽃점으로 정했어"),
+            PageLine("何年経っても妄想が", "몇 년이 지나도 망상이"),
+            PageLine("止まらないのは", "멈추지 않는 건"),
+            PageLine("君のせいだ", "너 때문이야"),
+        )
+        val r = Lyrics(listOf(
+            Line(1_000, 0, "花占いで決めた"), Line(4_000, 0, "何年経っても妄想が"), Line(7_000, 0, "止まらないのは"),
+            Line(10_000, 0, "君のせいだ"), Line(13_000, 0, "知らない言葉"), Line(16_000, 0, "何年経っても、妄想が！"),
+        ), synced = true)
+        val o = Pairs.lay(r, page, wantKo = true, keepMissing = Pairs.Keep.ALL)!!
+        val last = o.lines.last { it.text.startsWith("何年") && it.startMs >= 16_000 }
+        assertEquals("몇 년이 지나도 망상이", last.trans)
+    }
+
     /** b84 (Vaundy replica): a synced line the page line only touches does not show its translation again. */
     @Test fun aLineThePageLineOnlyTouchesKeepsItsOwn() {
         val p = listOf(
