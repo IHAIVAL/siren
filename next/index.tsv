@@ -72,3 +72,4 @@
 90	2.7.0	4a7f43e	2026-12-12T11:24:44Z	siren-2.7.0-b90-4a7f43e.apk	2.7.0: SearchPeekPageTest taps 踊り子 under this device's label
 91	2.8.0	4b205d1	2026-12-12T12:14:18Z	siren-2.8.0-b91-4b205d1.apk	2.8.0: VERSION and PROGRESS for the YouTube Music main-mode test build
 92	2.8.0	d1d9689	2026-12-12T13:59:43Z	siren-2.8.0-b92-d1d9689.apk	2.8.0: first-run guide by main service, Settings > 계정 cards (C), 폴백 모드
+97	2.8.0	a6bf83d	2026-12-12T15:45:29Z	siren-2.8.0-b97-a6bf83d.apk	2.8.0: DesignCGlassTest allows home's recent-tile plate (intended change)
