@@ -29,7 +29,7 @@
     <string name="tour_next">다음</string>
     <string name="tour_done">시작하기</string>
     <string name="tour_1_t">Siren에 오신 걸 환영해요</string>
-    <string name="tour_1_b">폴드와 태블릿에 맞춘 음악 앱이에요. 내 기기 음악과 Spotify를 한 앱에서 들을 수 있어요. 주요 기능을 1분 안에 보여 드릴게요. 옆으로 밀어도 넘어가요.</string>
+    <string name="tour_1_b">폴드와 태블릿에 맞춘 음악 앱이에요. 기본은 내 기기 음악이에요. 휴대폰에 있는 음악은 로그인 없이 바로 들을 수 있어요. 주요 기능을 1분 안에 보여 드리고, 마지막에 메인 재생 서비스를 골라요. 옆으로 밀어도 넘어가요.</string>
     <string name="tour_2_t">플레이어</string>
     <string name="tour_2_b">아래 음악 바를 누르면 플레이어가 열려요. 앨범 아래 카드에 제목, ＋, 좋아요, ⋮ 메뉴, 재생 바, 음질 배지가 어느 화면에서나 같은 자리에 있어요.\n• ＋: 좋아요하고 플레이리스트에 넣기\n• 음질 배지: 누르면 소리 설정</string>
     <string name="tour_3_t">가사</string>
@@ -89,4 +89,22 @@
     <string name="merge_discs">여러 디스크 앨범 하나로 묶기</string>
     <string name="merge_discs_note">“제목 Disc 1”, “제목 CD2”, “제목 (디스크 3)”처럼 디스크 번호가 붙은 앨범을 “제목” 하나로 묶고, 안의 곡은 디스크 순서대로 보여줘요.</string>
     <string name="badge_rainbow">음질 표시 무지개색</string>
+    <string name="tour_main_t">메인 재생 고르기</string>
+    <string name="tour_main_b">홈, 탐색, 보관함, 검색을 어느 서비스 기준으로 보여 줄지 골라요. 나중에 설정 &gt; 계정에서 카드를 눌러 바꿀 수 있어요. 내 기기 음악은 어느 쪽에서든 함께 쓸 수 있어요.</string>
+    <string name="tour_main_spotify">내 Spotify 계정 (처음 한 번 개발자 앱 연결)</string>
+    <string name="tour_main_ytm">로그인하지 않아도 들을 수 있어요</string>
+    <string name="tour_fb_t">폴백 모드</string>
+    <string name="tour_fb_b">Spotify에서 재생할 수 없을 때(무료 계정, 요청 한도 초과, 재생할 기기 없음 등) 같은 곡을 YouTube Music에서 찾아 이어서 재생해요. 설정 &gt; 계정의 Spotify 카드에서 끄고 켤 수 있어요.</string>
+    <string name="tour_ytm_t">YouTube Music 로그인</string>
+    <string name="tour_ytm_b">로그인하면 YouTube Music의 보관함, 맞춤 홈, 좋아요가 Siren에 이어져요. 로그인하지 않아도 검색하고 재생할 수 있어요. 나중에 설정 &gt; 계정에서 해도 돼요.</string>
+    <string name="tour_ytm_in">%s 계정으로 로그인돼 있어요.</string>
+    <string name="fallback_mode">폴백 모드</string>
+    <string name="fallback_mode_note">재생할 수 없으면 YouTube Music으로</string>
+    <string name="fallback_looking">Spotify에서 재생할 수 없어 YouTube Music에서 같은 곡을 찾고 있어요</string>
+    <string name="fallback_none">YouTube Music에서도 이 곡을 찾지 못했어요</string>
+    <string name="acc_main">메인 재생</string>
+    <string name="acc_main_tag">메인</string>
+    <string name="acc_manage">계정 관리</string>
+    <string name="acc_note">카드를 누르면 그 서비스가 메인 재생이 됩니다. 홈, 탐색, 보관함, 검색이 메인 재생으로 고른 서비스 기준으로 바뀝니다. 내 기기 음악은 어느 쪽에서든 함께 쓸 수 있어요.</string>
+    <string name="acc_main_value">메인 재생: %s</string>
 </resources>

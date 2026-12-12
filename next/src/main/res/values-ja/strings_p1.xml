@@ -29,7 +29,7 @@
     <string name="tour_next">次へ</string>
     <string name="tour_done">始める</string>
     <string name="tour_1_t">Sirenへようこそ</string>
-    <string name="tour_1_b">フォルダブルとタブレットに合わせた音楽アプリです。端末の音楽とSpotifyをひとつのアプリで聴けます。主な機能を1分で紹介します。横にスワイプしても進めます。</string>
+    <string name="tour_1_b">フォルダブルとタブレットに合わせた音楽アプリです。基本は端末の音楽です。この端末の曲はログインなしですぐに聴けます。主な機能を1分で紹介し、最後にメインのサービスを選びます。横にスワイプしても進めます。</string>
     <string name="tour_2_t">プレーヤー</string>
     <string name="tour_2_b">下の音楽バーをタップするとプレーヤーが開きます。ジャケットの下のカードに、タイトル、＋、いいね、⋮メニュー、シークバー、音質バッジがどの画面でも同じ場所にあります。\n• ＋: いいねしてプレイリストに追加\n• 音質バッジ: タップでサウンド設定</string>
     <string name="tour_3_t">歌詞</string>
@@ -89,4 +89,22 @@
     <string name="merge_discs">複数ディスクのアルバムをまとめる</string>
     <string name="merge_discs_note">「タイトル Disc 1」「タイトル CD2」「タイトル (ディスク 3)」のようにディスク番号の付いたアルバムを「タイトル」1つにまとめ、曲はディスク順に表示します。</string>
     <string name="badge_rainbow">音質表示を虹色に</string>
+    <string name="tour_main_t">メインのサービスを選ぶ</string>
+    <string name="tour_main_b">ホーム、探索、ライブラリ、検索は選んだサービスに合わせて表示されます。あとで 設定 &gt; アカウント のカードをタップして変えられます。端末の音楽はどちらでも一緒に使えます。</string>
+    <string name="tour_main_spotify">自分のSpotifyアカウント(最初に一度、開発者アプリを接続)</string>
+    <string name="tour_main_ytm">ログインしなくても聴けます</string>
+    <string name="tour_fb_t">フォールバックモード</string>
+    <string name="tour_fb_b">Spotifyで再生できないとき(無料アカウント、リクエスト上限、再生できるデバイスがないなど)、同じ曲をYouTube Musicで探して再生します。設定 &gt; アカウント のSpotifyカードでオン・オフできます。</string>
+    <string name="tour_ytm_t">YouTube Musicにログイン</string>
+    <string name="tour_ytm_b">ログインするとYouTube Musicのライブラリ、おすすめのホーム、高評価がSirenに引き継がれます。ログインしなくても検索して再生できます。あとで 設定 &gt; アカウント からでも大丈夫です。</string>
+    <string name="tour_ytm_in">%s でログインしています。</string>
+    <string name="fallback_mode">フォールバックモード</string>
+    <string name="fallback_mode_note">再生できないときはYouTube Musicで</string>
+    <string name="fallback_looking">Spotifyで再生できないため、YouTube Musicで同じ曲を探しています</string>
+    <string name="fallback_none">YouTube Musicでもこの曲が見つかりませんでした</string>
+    <string name="acc_main">メインのサービス</string>
+    <string name="acc_main_tag">メイン</string>
+    <string name="acc_manage">アカウント管理</string>
+    <string name="acc_note">カードをタップするとそのサービスがメインになります。ホーム、探索、ライブラリ、検索はメインに選んだサービスに合わせて変わります。端末の音楽はどちらでも一緒に使えます。</string>
+    <string name="acc_main_value">メイン: %s</string>
 </resources>

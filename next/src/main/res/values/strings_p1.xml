@@ -29,7 +29,7 @@
     <string name="tour_next">Next</string>
     <string name="tour_done">Get started</string>
     <string name="tour_1_t">Welcome to Siren</string>
-    <string name="tour_1_b">A music app made for foldables and tablets. Your on-device music and Spotify in one app. Here are the main features in under a minute; you can also swipe sideways.</string>
+    <string name="tour_1_b">A music app made for foldables and tablets. Your on-device music is the base: songs on this phone play right away, no sign-in. Here are the main features in under a minute, then you pick your main service. You can also swipe sideways.</string>
     <string name="tour_2_t">The player</string>
     <string name="tour_2_b">Tap the music bar at the bottom to open the player. The card under the cover keeps the title, ＋, like, ⋮ menu, seek bar and quality badge in the same place on every screen.\n• ＋: like it and add it to a playlist\n• Quality badge: tap for sound settings</string>
     <string name="tour_3_t">Lyrics</string>
@@ -89,4 +89,22 @@
     <string name="merge_discs">Combine multi-disc albums</string>
     <string name="merge_discs_note">Albums named like “Title Disc 1”, “Title CD2” or “Title (Disc 3)” are shown as one album “Title”, with each disc in order.</string>
     <string name="badge_rainbow">Rainbow quality text</string>
+    <string name="tour_main_t">Pick your main service</string>
+    <string name="tour_main_b">Home, Explore, Library and Search follow the service you pick. You can change it later by tapping a card in Settings &gt; Account. Your on-device music works with either.</string>
+    <string name="tour_main_spotify">Your Spotify account (connect a developer app once)</string>
+    <string name="tour_main_ytm">Plays without signing in</string>
+    <string name="tour_fb_t">Fallback mode</string>
+    <string name="tour_fb_b">When Spotify can\'t play a song (a free account, the request limit, no device to play on), Siren finds the same song on YouTube Music and plays it there. Turn it on or off in the Spotify card of Settings &gt; Account.</string>
+    <string name="tour_ytm_t">Sign in to YouTube Music</string>
+    <string name="tour_ytm_b">Sign in to bring your YouTube Music library, personal home and likes into Siren. Without signing in you can still search and play. You can also do it later in Settings &gt; Account.</string>
+    <string name="tour_ytm_in">Signed in as %s.</string>
+    <string name="fallback_mode">Fallback mode</string>
+    <string name="fallback_mode_note">YouTube Music when Spotify can\'t play</string>
+    <string name="fallback_looking">Spotify can\'t play this, looking for the same song on YouTube Music</string>
+    <string name="fallback_none">This song wasn\'t found on YouTube Music either</string>
+    <string name="acc_main">Main service</string>
+    <string name="acc_main_tag">Main</string>
+    <string name="acc_manage">Manage account</string>
+    <string name="acc_note">Tap a card to make that service your main one. Home, Explore, Library and Search follow it. Your on-device music works with either.</string>
+    <string name="acc_main_value">Main: %s</string>
 </resources>

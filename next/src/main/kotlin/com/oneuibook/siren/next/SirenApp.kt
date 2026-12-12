@@ -135,6 +135,23 @@ class SirenApp : Application() {
     internal var noSession = false
 
     /** A short note on screen, from any thread. */
+    /** 폴백 모드: [uris] from [index] looked up on YouTube Music and played there (YtmFallback). */
+    private fun playFallback(uris: List<String>, index: Int) {
+        val wants = com.oneuibook.siren.next.ytm.YtmFallback.wants(uris, index)
+        if (wants.isEmpty()) { say(getString(R.string.fallback_none)); return }
+        say(getString(R.string.fallback_looking))
+        io.execute {
+            val found = com.oneuibook.siren.next.ytm.YtmFallback.resolve(wants) { q ->
+                val r = com.oneuibook.siren.next.ytm.Ytm.catalog.search(q)
+                listOfNotNull(r.top) + r.songs + r.videos
+            }
+            main.post {
+                if (found.isEmpty()) say(getString(R.string.fallback_none))
+                else play.playLocal(found.map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it) }, 0, null, "YouTube Music")
+            }
+        }
+    }
+
     private fun say(text: String) { main.post { android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() } }
 
     /**
@@ -214,7 +231,13 @@ class SirenApp : Application() {
             override fun onError(kind: String, message: String) = say(getString(R.string.play_device_error, message.ifBlank { kind }))
         }
         // a play the user asked for that went nowhere says why on screen (b25 failed silently)
-        spotify.onProblem = { p ->
+        spotify.onProblem = onProblem@{ p ->
+            // (폴백 모드: a play just asked that Spotify couldn't start plays from YouTube Music instead of saying why)
+            if (com.oneuibook.siren.next.ytm.YtmFallback.on(prefs) && ::play.isInitialized &&
+                com.oneuibook.siren.next.ytm.YtmFallback.answers(p.code, SpotifyPlayback.STARTING, intArrayOf(SpotifyPlayback.REMOTE_GONE, SpotifyPlayback.TRANSFER_FAILED))) {
+                val asked = play.takeAsked(SystemClock.elapsedRealtime())
+                if (asked != null) { playFallback(asked.first, asked.second); return@onProblem }
+            }
             // (2.0.0 item 30: another phone's or tablet's Siren that did not answer is said as such, with what to do)
             val sirenThere = (p.code == SpotifyPlayback.TRANSFER_FAILED || p.code == SpotifyPlayback.REMOTE_GONE) &&
                 com.oneuibook.siren.next.spotify.DeviceNames.isSirenName(p.detail)
@@ -264,6 +287,11 @@ class SirenApp : Application() {
         sleep.onHoldNext = { local.queueChanged() }
         local.onTakeOver = { spotify.yieldToOther() }
         play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify)
+        // (폴백 모드: an account that can't play through Spotify goes to YouTube Music at once)
+        play.fallback = { uris, i ->
+            val product = if (::browse.isInitialized) browse.profile.value?.product else null
+            if (com.oneuibook.siren.next.ytm.YtmFallback.on(prefs) && com.oneuibook.siren.next.ytm.YtmFallback.cantPlay(product)) { playFallback(uris, i); true } else false
+        }
         // (old PlaybackGuard, PORT_PLAN P1: unplugged headphones pause Spotify in Siren's own player too)
         runCatching {
             registerReceiver(object : android.content.BroadcastReceiver() {

@@ -36,13 +36,39 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
     /** The sleep timer's fade: the level of this phone's own sound. */
     fun setLevel(k: Float, web: (Float) -> Unit) { if (local.owns) local.setLevel(k) else web(k) }
 
+    /**
+     * 폴백 모드 ([com.oneuibook.siren.next.ytm.YtmFallback]): asked before Spotify is, with the songs and the tapped one;
+     * true when it took the play (an account that can't play through Spotify).
+     */
+    var fallback: ((uris: List<String>, index: Int) -> Boolean)? = null
+
+    /** The last Spotify play asked (its songs, the tapped one, when): a play problem right after it goes to the fallback. */
+    var lastAsked: Triple<List<String>, Int, Long>? = null
+        private set
+
+    /** [lastAsked] if it was asked within [withinMs] of [now], then forgotten (one problem, one fallback). */
+    fun takeAsked(now: Long, withinMs: Long = 20_000L): Pair<List<String>, Int>? {
+        val a = lastAsked ?: return null
+        lastAsked = null
+        return if (now - a.third <= withinMs) a.first to a.second else null
+    }
+
+    private fun asked(uris: List<String>, index: Int): Boolean {
+        if (uris.isEmpty()) { lastAsked = null; return false }
+        lastAsked = Triple(uris, index, android.os.SystemClock.elapsedRealtime())
+        return fallback?.invoke(uris, index) == true
+    }
+
     fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {
+        val at = fallbackUris.indexOf(offsetUri).takeIf { it >= 0 } ?: fallbackIndex
+        if (asked(fallbackUris, at)) return
         mixed?.clearActive()
         local.stopForOther()
         spotify.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
     }
 
     fun playUris(uris: List<String>, index: Int) {
+        if (asked(uris, index)) return
         mixed?.clearActive()
         local.stopForOther()
         spotify.playUris(uris, index)

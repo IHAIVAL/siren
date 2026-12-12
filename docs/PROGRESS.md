@@ -5100,3 +5100,12 @@ P2:
 2. 햅틱(`ui/Haptics.kt`, 의미별 한 곳): 재생/일시정지(플레이트와 하단 바), 곡 넘기기(버튼·커버 스와이프·하단 바 스와이프), 좋아요(＋), 하단 바 탭 바꿈, 분할 핸들 자리잡기(태블릿 3분할선, 전체 ↔ 분할). 시스템 짧은 클릭(`performHapticFeedback`, 전역 설정 무시 플래그 없음 → 휴대폰 "터치 진동" 끄면 안 남). 미디어 키·원격 조작에는 없음. 검사 BehaviourTest P5H.
 3. 스켈레톤 로딩(`browse/Skeleton.kt`): 페이지 스피너를 실제 줄과 같은 패딩·그림 크기·글자 스타일의 회색 자리로 바꿈(곡 줄, 라이브러리 카드, 목록 줄, 앨범 곡 줄, 발매 레일, 홈 최근 타일). 빛 지나감 1.4 s는 그리기에서만 읽어 재구성 없음, 시스템 애니메이션 끄면 멈춤. 시트 안 56dp 스피너(ItemSheet, 공용 플레이리스트)는 그대로. 검사 `SkeletonTest`(진짜 줄과 높이 같음, 밝게·어둡게).
 4. 곡 바뀐 뒤 앞 곡 준비 늦추기(`playback/SongStages.kt`): 확인해 보니 Next는 곡이 바뀌면 지금 곡·앞 곡 그림/미러, 앞 곡 가사, 아티스트 페이지를 한꺼번에 요청했음(나눠 하는 것 없음). 이제 지금 곡과 바로 다음 곡은 즉시, 그다음 곡들의 커버·미러는 0.6 s 뒤, 앞 곡 가사 찾기와 아티스트 페이지는 1.25 s 뒤. 앱 시작 첫 곡은 기다리지 않음. 큐는 열려 있을 때만 그려지고 큐 데이터는 늦추지 않으므로(다음 곡 표시가 늦지 않게) 세 번째 단계는 없음. 검사 `SongStagesTest`, `LyricsStoreEarlyTest`.
+
+### 2.8.0: 첫 실행 안내, 설정 > 계정 C안, 폴백 모드 (12-12)
+
+사용자 12-12 "내기기 음악은 기본 기능이니 첫 창에 소개하고 / 로그인 스텝에서 메인 재생 고르게 한뒤 / 스포티파이면 폴백모드 안내 후 유튜브 로그인 / 유튜브는 그냥 그대로 진행"(+ "ㅇㅇ"), 계정 탭은 카드로 C안(그림 /mnt/project-files/account-tab/C_phone_states.jpg).
+- 폴백 모드(`ytm/YtmFallback.kt`, 새 기능): Spotify 곡을 YouTube Music에서 같은 곡으로 찾아 재생(YtmStream, 로그아웃). 무료 계정(product가 premium이 아님)은 처음부터, 그 밖엔 방금 누른 재생이 Spotify에서 실패하면(STARTING·다른 기기 사라짐/전달 실패 제외) 그 자리에서. 곡 이름은 목록 행에서(`BrowseItem` init → `saw`), 누른 곡부터 8곡을 제목+첫 아티스트로 검색, 같은 곡(UnifiedPlaylists.sameSong, 15초 이내) > 길이 비슷한 곡 > 첫 곡. 기본 켬(`ytm_fallback`).
+- 설정 > 계정(`settings/Accounts.kt`): 루트는 "계정 · 메인 재생: …" 한 줄 → 카드 두 장. 카드를 누르면 메인(= 둘러보기 소스, BrowseModel.pickSource). 폴백 스위치는 Spotify가 메인일 때 Spotify 카드 안. "계정 관리"는 기존 Spotify / YouTube Music 페이지.
+- 첫 실행 안내(`settings/Tour.kt`): 1장 = 내 기기 음악, 기능 카드 6장, 그다음 메인 재생 고르기 → (Spotify) 폴백 모드 → YouTube Music 로그인. 끝: Spotify 메인 + Client ID 없음이면 Spotify 설정 안내로. `tour_seen_v2`라 업데이트한 사람에게도 한 번 다시 뜸.
+- 테스트: YtmFallbackTest 5, TourTest 2개 추가, BrowseShotTest에 accounts·tour 화면.
+[실기기]: 무료 계정 / 한도 초과 때 Spotify 곡 → YouTube Music으로 재생, 폴백 끄면 기존 안내 / 계정 카드 눌러 메인 바꾸면 홈·탐색·보관함·검색이 따라감 / 첫 실행 안내 두 갈래.

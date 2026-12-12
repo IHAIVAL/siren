@@ -82,7 +82,7 @@ import java.io.File
 fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: PaddingValues, root: Boolean = false) {
     val ctx = LocalContext.current
     val title = stringResource(when (page) {
-        "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
+        "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
         "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; else -> R.string.tab_settings
@@ -91,6 +91,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         item(key = page) {
             Column(Modifier.fillMaxWidth()) {
                 when (page) {
+                    "accounts" -> AccountsPage(m)
                     "account" -> Account(m, a)
                     "ytm_account" -> YtmAccount(a)
                     "general" -> General()
@@ -106,7 +107,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "about" -> About(m)
                     "selftest" -> SelfTestSettings(m)
                     "guide" -> SetupGuidePage(m, a)
-                    "tour" -> TourPage(m)
+                    "tour" -> TourPage(m, a)
                     "feedback" -> FeedbackPage()
                     "pregen_gaps" -> PregenGapsPage()
                     "pregen_made" -> PregenMadePage()
@@ -122,11 +123,10 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
 private fun Main(m: BrowseModel) {
     val profile by m.profile.collectAsState()
     fun go(p: String) = m.open(Route.Settings(p))
-    Group(stringResource(R.string.set_account)) {
-        val who = if (m.loggedIn()) profile?.name?.ifEmpty { null } ?: stringResource(R.string.connected) else stringResource(R.string.not_connected)
-        GroupRow("Spotify", BIcon.PROFILE, who, { go("account") })
-        val ytm by com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState()
-        GroupRow("YouTube Music", BIcon.PROFILE, ytm?.let { it.name.ifEmpty { null } ?: stringResource(R.string.connected) } ?: stringResource(R.string.not_connected), { go("ytm_account") })
+    // (2.8.0, user's pick C: one 계정 page with a card per service; the value is the main one)
+    Group(null) {
+        val main = if (Accounts.main(m) == com.oneuibook.siren.next.state.Source.YTM) "YouTube Music" else "Spotify"
+        GroupRow(stringResource(R.string.set_account), BIcon.PROFILE, stringResource(R.string.acc_main_value, main), { go("accounts") })
     }
     Group(stringResource(R.string.set_application)) {
         GroupRow(stringResource(R.string.set_general), BIcon.SETTINGS, onClick = { go("general") })

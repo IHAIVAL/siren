@@ -87,6 +87,9 @@ class BrowseShotTest {
             // (2.0.0 b68 item 10: Spotify account with the stats group. Item 31's list of what was made ahead is not here:
             // like the gaps page it loads off the main thread, which Robolectric does not finish after the first page)
             Triple("spotify_account", 0.1f) { back(); open(Route.Settings("account")) },
+            // (2.8.0: the 계정 page, a card per service, and the first-run guide's first card)
+            Triple("accounts", 0.1f) { back(); open(Route.Settings("accounts")) },
+            Triple("tour", 0.1f) { back(); open(Route.Settings("tour")) },
             Triple("recap_local", 0.12f) { back(); back(); open(Route.Recap(true)) },
         )
         val missing = ArrayList<String>()
