@@ -5026,3 +5026,14 @@ P2:
 - 웹 번역의 맨 주석 표시(`*`, `※`, `†`, `(주1)`, `¹`) 제거(11a26761, 168e1ebc; 사용자 風神 "여기도 주석 딸려옴"). 라틴 단어 안의 별표(f*ck)는 그대로.
 - SharedCoverSheetTest: 전체 실행에서 1개 실패(혼자 돌리면 통과) → 다른 페이지 테스트처럼 behaviour JVM에서 실행(59e1abc7).
 - 노트: docs/release-notes/next-v2.7.0.md(2.6.1 내용 포함).
+
+### YouTube Music 메인 소스 모드 — 핵심 (12-12, 스레드 "Build full YouTube Music mode", 브랜치 `claude/project-thread-n5aif5`, `claude/siren-next-2.7.0` 26298e95 위)
+
+사용자 12-12 "그거 해달라고 3만년 말하는데": 소스 토글에서 YouTube Music을 고르면 YTM 클라이언트가 됨. 사용자 "작업 병렬 스레드화" → 핵심(이 스레드) + 홈·탐색(c1hw1a) + 앨범·플레이리스트·아티스트 페이지(qehpi8) + 라디오·대기열 복원·좋아요(mhsswv). 계획 `docs/YTM_MODE.md`.
+
+- ce83d373 K1: 클라이언트 하나 `Ytm.catalog`(`YtmCatalog` + `auth` 훅), `YtmAuth`(쿠키는 `SecureVault` `ytm_cookie`, SAPISIDHASH 헤더), `YtmLibrary`(좋아요 곡·플레이리스트·앨범·아티스트, 계정 이름·사진, 플레이리스트에 추가·새로 만들기), `Ytm.item`/`Ytm.ytmItem`(BrowseItem 타입 ysong/yvideo/yalbum/yartist/yplaylist, uri `ytm:<id>`). 허용 목록: search, browse, next, music/get_queue, like/like, like/removelike, browse/edit_playlist, playlist/create, account/account_menu. `player`는 여전히 없음(스트림은 `YtmStream`, 로그아웃 상태). `YtmParse.continuation`이 새 형식(`continuationCommand.token`)도 읽음.
+- 6f3e08ed K2+K3: `YtmLogin`(Google 로그인 페이지를 전체 화면 WebView로, https Google/YouTube만, UA의 "; wv" 제거, 로그아웃 때 Google/YouTube 쿠키만 지움), 계정 카드·홈 아바타(이름·사진), 설정 > 계정 > YouTube Music(로그인·로그아웃), `openItem` YTM 분기, 보관함 탭과 목록 탭(좋아요 곡·플레이리스트·앨범·아티스트)이 소스 YTM일 때 계정 보관함을 같은 행으로(`YtmLibraryPages`).
+- 바꾼 기존 테스트(의도): `YtmCatalogTest`가 `next`를 막힌 요청으로 검사 → 이제 허용, `player`는 그대로 막힘. 새 `YtmAccountTest` 6개.
+- 테스트: 로컬 `:next:testDebugUnitTest` 1043개 통과.
+- 새 라이브러리 없음. GPL 코드 복사 없음.
+[실기기]: 계정 팝업 YouTube Music 카드 → Google 로그인 → 창이 닫히고 이름·사진 / 앱 재시작 후 로그인 유지 / 보관함 4목록이 YouTube Music 앱과 같은지 / 곡 재생·화면 끄고 계속 재생 / 설정에서 로그아웃 후 Spotify 로그인 그대로인지 / Google이 WebView 로그인을 막는지(막으면 알려 주기).
