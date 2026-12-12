@@ -5109,3 +5109,9 @@ P2:
 - 첫 실행 안내(`settings/Tour.kt`): 1장 = 내 기기 음악, 기능 카드 6장, 그다음 메인 재생 고르기 → (Spotify) 폴백 모드 → YouTube Music 로그인. 끝: Spotify 메인 + Client ID 없음이면 Spotify 설정 안내로. `tour_seen_v2`라 업데이트한 사람에게도 한 번 다시 뜸.
 - 테스트: YtmFallbackTest 5, TourTest 2개 추가, BrowseShotTest에 accounts·tour 화면.
 [실기기]: 무료 계정 / 한도 초과 때 Spotify 곡 → YouTube Music으로 재생, 폴백 끄면 기존 안내 / 계정 카드 눌러 메인 바꾸면 홈·탐색·보관함·검색이 따라감 / 첫 실행 안내 두 갈래.
+
+### b92 YouTube Music "재생을 시작하지 못했어요" (12-12 23:32 KST)
+
+- 원인(자가 진단 12-12 17:29 KST, 2.6.1): 사용자 폰에서 ANDROID_VR 두 버전 모두 `LOGIN_REQUIRED` "로그인하여 봇이 아님을 확인하세요". 앱의 YouTube Music 로그인은 목록 읽기에만 쓰이고 재생 요청(`YtmStream`, 로그아웃)에는 안 쓰임.
+- 수정(사용자 카드 23:39 KST "봇 확인 우회를 직접 승인"): 재생 요청에 익명 방문자 ID(`youtubei/v1/visitor_id`, 6시간 보관, 로그인 요구 시 한 번 새로 받음)와 클라이언트 번호 헤더, 세 번째 클라이언트 IOS 20.10.4(폰에서 답을 준 클라이언트). 클라우드에서 같은 영상이 방문자 ID 없이 LOGIN_REQUIRED, 있으면 OK(VR, IOS)인 것을 확인. 자가 진단 "youtube music"에 "last song that did not start"(클라이언트별 답, 주소 없음).
+- Prism 검토 스레드 제안(조정자 전달): Prism은 우회하지 않고, 스트림 중간·끝이 실제로 받아지는지 확인한 뒤 3번 연속 거절이면 15분 동안 로그인한 공식 웹 플레이어로 재생. 이번 수정에는 넣지 않았고, 기기에서 이 수정이 막히면 다음 단계로 제안.
