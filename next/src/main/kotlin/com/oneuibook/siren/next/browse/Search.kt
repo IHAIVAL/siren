@@ -2,7 +2,6 @@ package com.oneuibook.siren.next.browse
 
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -62,8 +60,10 @@ import java.util.Locale
 
 /**
  * What the search field holds (the field itself is in the bottom bar, the shell's): [text] as typed, [committed] once
- * Enter or a pick sent it. Typing shows suggestions after 120ms; results only for Enter or a picked suggestion
- * (API_MIN_PLAN C6: 0.20.0 searched at every 420 ms pause, 2–4 Spotify searches per search typed).
+ * Enter or a pick sent it. Typing shows suggestions after 120ms and a light preview of the top results ([SearchPeek],
+ * b83 round item 2: one search per source after a 400 ms pause, whose answer the search sent with Enter uses again);
+ * the full results only for Enter or a picked suggestion (API_MIN_PLAN C6: 0.20.0 searched in full at every 420 ms
+ * pause, 2–4 Spotify searches per search typed).
  */
 class SearchState(private val prefs: SharedPreferences) {
     var text by mutableStateOf("")
@@ -98,6 +98,9 @@ class SearchState(private val prefs: SharedPreferences) {
         pushHistory(text)
         run++
     }
+
+    /** A result of the preview was picked: [q] goes to the recent searches, as a search sent would. */
+    fun keep(q: String) { q.trim().takeIf { it.isNotEmpty() }?.let(::pushHistory) }
 
     fun history(): List<String> = prefs.getString("search_history", "").orEmpty().split("\n").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     fun clearHistory() { prefs.edit().remove("search_history").apply(); run++ }
@@ -156,6 +159,7 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         val remote = withContext(Dispatchers.IO) { SearchState.suggest(q) }
         suggestions = (instant + remote).distinct().take(7)
     }
+    val typing = q.isNotEmpty() && s.committed != q
     var shownQ by remember { mutableStateOf("") }
     // (while a new term is typed, the last results stay)
     LaunchedEffect(q, s.run) {
@@ -166,17 +170,13 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     PageFrame(stringResource(R.string.search), padding) {
         // (roadmap P1: where to search, apart from the browse source; the field is the bottom bar's)
         item(key = "scopes") { ScopeChips(scope) { s.pick(it) } }
-        if (suggestions.isNotEmpty()) item(key = "sug") {
-            LazyRow(Modifier.padding(top = 10.dp, bottom = 4.dp), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(suggestions) { t -> SuggestChip(t) { s.submit(t) } }
-            }
-        }
-        // (no genre grid where Spotify isn't searched: its tiles are Spotify searches)
-        if (shownQ.isEmpty()) { browse(m, s, genres = SearchPlan.genres(scope)); return@PageFrame }
         val avail = SearchAvail(local = m.local?.let { it.state.value.permitted } == true, spotify = m.loggedIn(),
             apple = m.source == Source.APPLE || com.oneuibook.siren.next.apple.AppleMusic.used(m.prefs))
         val sections = SearchPlan.sections(scope, avail)
+        // (b83 round item 2: while a term is typed, the suggestions as rows and the top results, Apple Music's way)
+        if (typing) { peek(m, a, s, q, scope, sections, suggestions); return@PageFrame }
+        // (no genre grid where Spotify isn't searched: its tiles are Spotify searches)
+        if (shownQ.isEmpty()) { browse(m, s, genres = SearchPlan.genres(scope)); return@PageFrame }
         if (sections.isEmpty()) { item(key = "search:none") { Caption(ctx.getString(R.string.search_no_source)) }; return@PageFrame }
         val rows = SearchPlan.rows(scope)
         // (each source loads on its own, all at once; one that fails says so in its place and the others' results stay.
@@ -244,7 +244,7 @@ private fun scopeName(s: SearchScope): Int = when (s) {
 
 /** In all: whose results follow (the source's mark and name, small, as a group's label). */
 @Composable
-private fun SourceHead(src: Source) {
+internal fun SourceHead(src: Source) {
     val look = LocalLook.current
     val (icon, name) = when (src) {
         Source.SPOTIFY -> BIcon.SPOTIFY to R.string.nav_source_spotify
@@ -301,18 +301,6 @@ fun SquareCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () ->
             Icon(BIcon.HEADPHONES, look.text2, Modifier.size(12.dp), size = 10f)
             BasicText(ctx.getString(R.string.n_tracks, it.count), Modifier.padding(start = 3.dp), style = Type.cardSub.copy(color = look.text2))
         }
-    }
-}
-
-@Composable
-private fun SuggestChip(t: String, onClick: () -> Unit) {
-    val look = LocalLook.current
-    Row(Modifier.pressable(Press.BUTTON, onClick).background(look.chip, SquircleShape)
-        .border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape).padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(BIcon.SEARCH, look.text2, Modifier.size(16.dp), size = 13f)
-        BasicText(t, Modifier.padding(start = 6.dp).widthIn(max = 220.dp), style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = look.text),
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

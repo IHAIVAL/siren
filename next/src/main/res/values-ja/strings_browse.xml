@@ -77,6 +77,10 @@
     <string name="search">検索</string>
     <string name="search_hint">曲、アーティスト、アルバム</string>
     <string name="search_recent">最近の検索</string>
+    <!-- b83 round item 2: what a row of the live preview is, before its artist ("Song · SZA") -->
+    <string name="search_kind_song">曲</string>
+    <string name="search_kind_album">アルバム</string>
+    <string name="search_kind_playlist">プレイリスト</string>
     <string name="search_clear">消去</string>
     <string name="search_suggestions">検索候補</string>
     <string name="search_rate_limited">Spotifyから少し待つよう求められました。%1$d秒後にもう一度検索します。</string>
