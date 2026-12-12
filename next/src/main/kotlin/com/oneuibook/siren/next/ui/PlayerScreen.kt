@@ -314,6 +314,7 @@ fun PlayerScreen(
         val playerDrag = downSeen.pointerInput(kind) {
             var target: androidx.compose.animation.core.Animatable<Float, *>? = null
             var onStrip = false
+            var onCard = false
             var sign = 1f
             // (the finger's own travel: this box moves with the player under it, so its local positions hardly
             // change and gave no speed; a flick down did not close the player, b25 behaviour check P2)
@@ -330,6 +331,8 @@ fun PlayerScreen(
                     val l = layNow
                     onStrip = l.stripAlpha > 0.5f && l.strip.offset(-l.content.l, -l.content.t).let { b ->
                         downAt[0] / density in b.l..b.r && downAt[1] / density in b.t..b.b }
+                    onCard = l.plateau.offset(-l.content.l, -l.content.t).let { b ->
+                        downAt[0] / density in b.l..b.r && downAt[1] / density in b.t..b.b }
                 },
                 onDragEnd = {
                     val t = target ?: return@detectVerticalDragGestures
@@ -344,7 +347,9 @@ fun PlayerScreen(
             ) { ch, dy ->
                 travel += dy
                 drag.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(0f, travel))
-                if (target == null) {
+                // (once a swipe opened the song info or the queue by itself, the rest of that drag is not taken up as
+                // the sheet's own drag: it caught the sheet a little way up and a slow let-go sent it back down)
+                if (target == null && !infoDone) {
                     val p = motion.progress
                     val sheetSpan = layNow.sheetTravel.takeIf { it > 1f }?.let { it * density } ?: size.height.toFloat()
                     target = when {
@@ -359,7 +364,11 @@ fun PlayerScreen(
                 }
                 val t = target
                 if (t == null) {
-                    if (!infoDone && !swipeUp() && motion.open.value >= 0.95f && travel < -INFO_SWIPE_DP * density) {
+                    // (user 12-12, 폴드 울트라 split with the lyrics open: "스와이프 제스처(곡정보, 재생중) 안먹음": with the
+                    // lyrics open on one column too, a swipe up of 72dp that began on the plateau opens the song info, on
+                    // the strip the queue; a swipe on the lyrics themselves stays theirs)
+                    val overLyrics = motion.progress.lyrics >= 0.999f && motion.progress.sheet <= 0.001f && (onStrip || onCard)
+                    if (!infoDone && (!swipeUp() || overLyrics) && motion.open.value >= 0.95f && travel < -INFO_SWIPE_DP * density) {
                         infoDone = true
                         if (onStrip) motion.queueBySwipe() else motion.openInfo()
                     }

@@ -816,14 +816,15 @@ abstract class BehaviourRig {
                                 lo.lyricsSp == com.oneuibook.siren.next.layout.LyricsLook.bigSp(w / 2f - 16f) && (w / 2f - 16f >= 400f || lo.lyricsSp <= 22.5f))),
                         "plateau.h=${lo.plateau.h} want=$want aa=$aa2 right=$right paneR=${lo.pane.r} inset=$inset sp=${lo.lyricsSp}")
                     // SP1 (2.0.0 b68 item 2 P5, user "재생중이 낮아져서 핸들이랑 사각형 위쪽만 보이게"): the strip's top peeks
-                    // STRIP_PEEK over its old foot, the plateau 8dp over it; a tap on that top raises the queue
+                    // STRIP_PEEK over its old foot, the plateau STRIP_DOCK_GAP over it (8dp until user 12-12 "플래토 아래 여백
+                    // 좀 좁지 않나"); a tap on that top raises the queue
                     val ls = lay().strip
                     val peek = lo.pane.b - ls.t
                     tap(ls.cx, ls.t + 8f)
                     settle(900)
                     val up = motion.sheet.value
                     check("SP1", "가사 화면: 재생 중 줄은 윗부분 20dp만 보이고, 그걸 누르면 대기열",
-                        up >= 0.99f && !motion.info && ls.t - lo.plateau.b in 7.5f..8.5f && ls.b > lo.pane.b - 1f,
+                        up >= 0.99f && !motion.info && ls.t - lo.plateau.b in (com.oneuibook.siren.next.layout.Classic.STRIP_DOCK_GAP - 0.5f)..(com.oneuibook.siren.next.layout.Classic.STRIP_DOCK_GAP + 0.5f) && ls.b > lo.pane.b - 1f,
                         "sheet=$up info=${motion.info} strip=$ls plateau=${lo.plateau} peek=$peek")
                     back(); settle(900)
                 }
@@ -1179,6 +1180,24 @@ abstract class BehaviourRig {
                 check("I9", "재생 중 줄을 위로 쓸면 다음 재생만 올라옴 (곡 정보 아님)", motion.sheet.value >= 0.99f && !motion.info,
                     "sheet=${motion.sheet.value} info=${motion.info} strip=$st1")
                 at(1f)
+                // I11 (user 12-12, 폴드 울트라 split with the lyrics open: "스와이프 제스처(곡정보, 재생중) 안먹음"): with the
+                // lyrics open, a swipe up that begins on the plateau opens the song info, on the strip the queue
+                if (k.split) {
+                    at(1f, 0f, lyrics = 1f)
+                    val pl2 = lay().plateau
+                    drag(pl2.cx, pl2.t + 12f, pl2.cx, pl2.t + 12f - 120f, steps = 30, settleMs = 1200)
+                    check("I11", "가사 열린 상태: 플래토를 위로 쓸면 곡 정보", motion.sheet.value >= 0.99f && motion.info,
+                        "sheet=${motion.sheet.value} info=${motion.info} card=$pl2 lyrics=${motion.lyrics.value}")
+                    at(1f, 0f, lyrics = 1f)
+                    val st2 = lay().strip
+                    if (lay().stripAlpha > 0.5f) {
+                        val y = minOf(st2.cy, lay().pane.b - 6f)
+                        drag(st2.cx, y, st2.cx, y - 120f, steps = 30, settleMs = 1200)
+                        check("I12", "가사 열린 상태: 재생 중 줄을 위로 쓸면 다음 재생", motion.sheet.value >= 0.99f && !motion.info,
+                            "sheet=${motion.sheet.value} info=${motion.info} strip=$st2")
+                    }
+                    at(1f)
+                }
             }
             val c = lay().cover
             drag(c.cx, c.cy + 60f, c.cx, c.cy + 60f - h * 0.4f)
