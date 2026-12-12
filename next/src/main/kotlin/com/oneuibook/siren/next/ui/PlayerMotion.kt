@@ -111,7 +111,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         // (the song info has no button: a swipe up asks for it again while it is up, and nothing changes)
         if (p == Panel.INFO && (f == p || second == p)) return true
         if (p == f) {
-            // the first closes: the second moves over into its place, the cover's column back to TABLET_ONE_PANE (5 : 5)
+            // the first closes: the second moves over into its place, the cover's column back to TABLET_ONE_PANE (4 : 6)
             val q = second ?: return false
             second = null
             scope.launch {

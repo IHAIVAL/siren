@@ -243,19 +243,19 @@ class LayoutTest {
         val win = WindowSpec(1400f, 876f, density = 2f)
         fun at(lyrics: Float, sheet: Float = 0f, pane2: Float = 0f) = Layout.compute(win, Progress(open = 1f, expand = 1f, lyrics = lyrics, sheet = sheet, pane2 = pane2))
         val none = at(0f)
-        // (2.5.0 round T3–T5, user 12-12 "계속 1:2 연속성으로": the cover's column a third in every state; at rest the block
-        // keeps a half's width, centred in the other two thirds)
+        // (the cover's column TABLET_ONE_PANE at rest too, 4 : 6 since b84 (user 12-12); the block keeps a half's width,
+        // centred in the rest)
         val col = 1400f * Layout.TABLET_ONE_PANE
         assertTrue("no pane: a third and two thirds ${none.cover} ${none.plateau}", near(none.cover.l, 0f) && near(none.cover.w, col) &&
             near(none.plateau.cx, (col + 1400f) / 2f) && near(none.plateau.w, 700f - 2f * Classic.TWO_COL_M))
         val one = at(1f)
         // (2.0.0 b68 Z1–Z3, user "탭 3분할, 플래토 삐져나옴": the card 8dp in from the column's sides, the strip under it
         // with its sides, the cover over them never covered. User "축소 플래토 꺼내쓰자": the card the small plateau (147dp,
-        // no title rows) to make the room. 2.5.0 round T3–T5: the column stays a third, as at rest and with two panes
-        // (was 4 : 6, 560dp), the cover its width, as with two panes)
-        assertEquals("one pane: the column stays a third", 1400f / 3f, col, 1e-3f)
-        assertTrue("cover the third column's width, over the card: ${one.cover}", near(one.cover.l, 0f) && near(one.cover.r, col, 0.1f) &&
-            near(one.cover.t, 82f, 0.6f))
+        // no title rows) to make the room. b84 (user 12-12 "전체화면 2분할시엔 4:6으로"): the column 4 : 6 at rest and with
+        // one pane, 560dp (a third in b83–b84); the cover as big as the room over the card lets it, centred in its column)
+        assertEquals("one pane: the column 4 : 6", 560f, col, 1e-3f)
+        assertTrue("cover in the column, centred, over the card: ${one.cover}", near(one.cover.cx, col / 2f) && one.cover.l >= -0.01f &&
+            one.cover.r <= col + 0.01f && one.cover.w >= col * 0.9f)
         assertTrue("the small card 8dp in from the column's sides: ${one.plateau}",
             near(one.plateau.l, 8f) && near(one.plateau.r, col - 8f) && near(one.plateau.b, 792f) &&
             near(one.plateau.h, PlateauRows.compactH(one.form)) && near(one.plateauCompact, 1f))
@@ -290,9 +290,9 @@ class LayoutTest {
         assertTrue("1:1:1 second, from the lyrics' top ${two.pane2}", near(two.pane2.l, 1400f * 2f / 3f + 16f, 0.1f) && near(two.pane2.t, 4f) && near(two.pane2.r, 1384f, 0.1f) && near(two.pane2.b, 856f))
         assertTrue("beside the queue the second starts where it does", near(at(0f, sheet = 1f, pane2 = 1f).pane2.t, 30f))
         assertEquals("the second shown", 1f, two.pane2Alpha, 0f)
-        // half way in: the cover's column stays a third (T3–T5), the first pane ending 32dp before the second begins
+        // half way in: the cover's column on its way from 4 : 6 to a third (b84), the first pane ending 32dp before the second begins
         val mid = at(1f, pane2 = 0.5f)
-        assertTrue("half way ${mid.cover} ${mid.pane2}", near(mid.cover.r, one.cover.r, 0.1f) && mid.pane2.l > 1400f * 2f / 3f && mid.pane2.l < 1400f
+        assertTrue("half way ${mid.cover} ${mid.pane2}", mid.cover.r < one.cover.r - 1f && mid.cover.r > two.cover.r + 1f && mid.pane2.l > 1400f * 2f / 3f && mid.pane2.l < 1400f
             && near(mid.pane2.l - (mid.lyrics.r + LyricsLook.BIG_PAD), 32f, 0.1f))
         // beside the pages there is no second pane
         assertEquals(0f, Layout.compute(win, Progress(open = 1f, expand = 0.5f, lyrics = 1f, pane2 = 1f)).pane2Alpha, 0f)

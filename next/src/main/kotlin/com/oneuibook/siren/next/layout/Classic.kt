@@ -298,7 +298,7 @@ object Classic {
         // (2.0.0 b68 V3, user "침범시발 침범": 8dp from the middle and 8dp from the window's edge, as the card under the cover
         // with the lyrics open; it began right on the middle line, 0 / 16, over the cover's melt and the clip's edge)
         // (2.5.0 round Q1: TWO_COL_M from the middle and from the edge, the same as the card under the cover)
-        // (T3–T5: right of a third-wide cover the block keeps the width it has right of a half, centred in its column)
+        // (T3–T5, b84: right of the tablet's narrower cover column (4 : 6) the block keeps the width it has right of a half, centred in its column)
         val colW = W - col - 2f * TWO_COL_M
         val rw = min(colW, W - half - 2f * TWO_COL_M)
         val l = col + TWO_COL_M + (colW - rw) / 2f
