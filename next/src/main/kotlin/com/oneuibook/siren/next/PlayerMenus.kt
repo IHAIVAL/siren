@@ -193,6 +193,9 @@ class PlayerMenus(
             sleepMenu(host.anchor("more"))
         }
         if (SystemEq.available(activity)) e += MenuEntry(str(R.string.eq_title), BIcon.WAVE) { leave(); SystemEq.open(activity) }
+        // (2.5.0 round S1: the bars hidden and the screen kept on while the player is open; off when it is left)
+        val standby = com.oneuibook.siren.next.ui.Standby
+        e += MenuEntry(str(R.string.standby_mode), BIcon.EXPAND, checked = standby.on, checkable = true) { standby.on = !standby.on }
         host.sheet(t.title, t.artist, t.artUrl, e)
     }
 

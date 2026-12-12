@@ -30,4 +30,5 @@
     <string name="go_current_playlist">再生中のプレイリストを開く</string>
     <string name="go_current_album">再生中のアルバムを開く</string>
     <string name="queue_autoplay">自動再生</string>
+    <string name="standby_mode">スタンバイモード</string>
 </resources>

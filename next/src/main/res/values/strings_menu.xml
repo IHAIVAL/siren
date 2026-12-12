@@ -30,4 +30,5 @@
     <string name="go_current_playlist">Go to current playlist</string>
     <string name="go_current_album">Go to current album</string>
     <string name="queue_autoplay">Autoplay</string>
+    <string name="standby_mode">Standby mode</string>
 </resources>

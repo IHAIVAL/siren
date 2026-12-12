@@ -94,6 +94,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     // (2.0.1 S3: the bars' icons follow the app's theme, not the system's; the player and the artist page say over it)
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ui.StatusInk.theme = !dark }
     com.oneuibook.siren.next.ui.StatusInk.Apply(activity.window)
+    // (2.5.0 round S1: ⋮ 스탠바이 모드, on while the player is open)
+    val playerOpen by remember { androidx.compose.runtime.derivedStateOf { motion.open.targetValue >= 0.5f } }
+    com.oneuibook.siren.next.ui.Standby.Apply(activity.window, playerOpen)
 
     // the plateau's heart follows the liked songs the pages know; the playing cover's colour is the "album" accent
     val tid = s.track?.id
