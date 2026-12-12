@@ -86,6 +86,8 @@ class SpotifyPlayback(
          * resting PC app; 15 s, asked at 1.5, 4, 8 and 15 s.
          */
         const val TRANSFER_CONFIRM_MS = 15_000L
+        /** b83 item 10: after a playing transfer is found there not playing yet, asked again this long after (at most 3). */
+        val WAKE_CHECKS_MS = longArrayOf(2_000L, 5_000L, 10_000L)
         /** Item 24 E2: a transfer said to have failed is looked for once more this long after it was asked; there: taken silently. */
         const val TRANSFER_LATE_MS = 30_000L
         /**
@@ -252,12 +254,21 @@ class SpotifyPlayback(
         val moving = transferTo
         if (moving != null) {
             when {
-                snap?.device?.id == moving.id -> transferTo = null
+                snap?.device?.id == moving.id -> {
+                    transferTo = null
+                    // (b83 item 10: a playing transfer found there but "not playing" yet, its player about to start:
+                    // asked again at 2, 5 and 10 s until it says playing, not left paused till the 90 s check)
+                    if (transferPlay && !snap.playing) {
+                        waking = moving
+                        for (ms in WAKE_CHECKS_MS) later(ms) { if (waking === moving) refresh(force = true) }
+                    }
+                }
                 // (Spotify still names the device left: not moved yet)
                 requestedAt < transferUntil -> { trace(snap, "ignored (transfer)"); return }
                 else -> { transferTo = null; lateTransfer = moving; say(Problem(TRANSFER_FAILED, moving.name)) }
             }
         }
+        waking?.let { w -> if (snap?.device?.id != w.id || snap.playing) waking = null }
         com.oneuibook.siren.next.ci.Ci.note("api answer playing=${snap?.playing} device=${snap?.device?.id}")
         logAnswer(snap)
         if (snap == null) {
@@ -868,11 +879,18 @@ class SpotifyPlayback(
      */
     @Volatile var sentAway: Boolean = false
 
+    /** b83 item 10: the last transfer was sent playing. */
+    @Volatile private var transferPlay = false
+    /** b83 item 10: the device a playing transfer reached that said "not playing" yet: asked again at [WAKE_CHECKS_MS]. */
+    @Volatile private var waking: Device? = null
+
     fun transfer(d: Device) {
         sentAway = d.id != device.deviceId
         yielded = false
         lateTransfer = null
         val playing = store.value.playback.playing
+        transferPlay = playing
+        waking = null
         reportedDevice = d
         transferTo = d
         transferUntil = clock() + TRANSFER_CONFIRM_MS

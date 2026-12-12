@@ -899,4 +899,26 @@ class SpotifyPlaybackTest {
         pb.transfer(Device("PHONE", "Phone", "Smartphone"))
         assertFalse(pb.sentAway)
     }
+
+    /** b83 item 10: a playing transfer found on the device but "not playing" yet is asked again until it plays. */
+    @Test fun aPlayingTransferFoundPausedIsAskedAgain() {
+        var playing = true
+        var where = "PHONE"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", where, if (where == "TAB") "Tab" else "Phone", playing = playing)) }
+        pb.refresh(force = true)
+        assertTrue(store.value.playback.playing)
+        where = "TAB"; playing = false
+        pb.transfer(Device("TAB", "Tab", "Tablet"))
+        runTimers(clock + 1500)
+        assertEquals("Tab", store.value.output.name)
+        sent.clear()
+        runTimers(clock + 2000)
+        assertEquals(1, sent.count { it.startsWith("GET /me/player") })
+        playing = true
+        runTimers(clock + 3000)
+        assertTrue(store.value.playback.playing)
+        sent.clear()
+        runTimers(clock + 20_000)
+        assertEquals("playing: no more extra checks: $sent", 0, sent.count { it.startsWith("GET /me/player") && !it.contains("devices") })
+    }
 }
