@@ -24,6 +24,8 @@ object AppleMotion {
     const val MAX_HTML = 3 * 1024 * 1024
     const val MAX_JSON = 1024 * 1024
     const val MAX_LIST = 256 * 1024
+    /** The widest variant a cover takes (2.5.2 M3). */
+    const val MAX_W = 1080
     private const val UA = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
     class Got(val code: Int, val body: ByteArray?, val location: String? = null, val tooBig: Boolean = false)
@@ -73,25 +75,29 @@ object AppleMotion {
         return o to g
     }
 
-    private fun cc(country: String) = country.lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } } ?: "us"
+    fun cc(country: String) = country.lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } } ?: "us"
 
     /** The Apple album id: an Apple song's by its id, any other by the album search (artist and album both the same). */
-    fun album(appleSongId: String?, artist: String, album: String, country: String): Pair<String, String> {
+    fun album(appleSongId: String?, artist: String, album: String, country: String): Pair<String, String> =
+        albumLook(appleSongId, artist, album, country).let { it.first to it.second }
+
+    /** [album], and whether a miss is worth asking again (no answer or a fault, not "no such album"). */
+    fun albumLook(appleSongId: String?, artist: String, album: String, country: String): Triple<String, String, Boolean> {
         val c = cc(country)
         if (!appleSongId.isNullOrEmpty() && appleSongId.all { it.isDigit() }) {
             val (o, g) = json("https://itunes.apple.com/lookup?id=$appleSongId&country=$c")
             val id = o?.optJSONArray("results")?.optJSONObject(0)?.optLong("collectionId", 0L) ?: 0L
-            return if (id > 0) id.toString() to "" else "" to "lookup" + (g?.let { " HTTP ${it.code}" } ?: " no answer")
+            return if (id > 0) Triple(id.toString(), "", false) else Triple("", "lookup" + (g?.let { " HTTP ${it.code}" } ?: " no answer"), o == null)
         }
         val a = norm(artist); val b = norm(album)
-        if (a.isEmpty() || b.isEmpty()) return "" to "no artist or album name"
+        if (a.isEmpty() || b.isEmpty()) return Triple("", "no artist or album name", false)
         val (o, g) = json("https://itunes.apple.com/search?term=${enc("$artist $album")}&entity=album&limit=10&country=$c")
-        val rs = o?.optJSONArray("results") ?: return "" to "search" + (g?.let { " HTTP ${it.code}" } ?: " no answer")
+        val rs = o?.optJSONArray("results") ?: return Triple("", "search" + (g?.let { " HTTP ${it.code}" } ?: " no answer"), true)
         for (i in 0 until rs.length()) {
             val r = rs.optJSONObject(i) ?: continue
-            if (norm(r.optString("artistName")) == a && norm(r.optString("collectionName")) == b) return r.optLong("collectionId").toString() to ""
+            if (norm(r.optString("artistName")) == a && norm(r.optString("collectionName")) == b) return Triple(r.optLong("collectionId").toString(), "", false)
         }
-        return "" to "no album with the same artist and name (${rs.length()} results)"
+        return Triple("", "no album with the same artist and name (${rs.length()} results)", false)
     }
 
     private val SERVER_DATA = Regex("<script[^>]*\\bid=\"serialized-server-data\"[^>]*>(.*?)</script>", RegexOption.DOT_MATCHES_ALL)
@@ -133,22 +139,31 @@ object AppleMotion {
     private fun attr(line: String, name: String): String =
         Regex("$name=(\"[^\"]*\"|[^,]*)").find(line)?.groupValues?.get(1)?.trim('"').orEmpty()
 
+    /** A master playlist's variants: resolution, codecs, address (resolved). */
+    private fun variants(m: List<String>, master: String): List<Triple<String, String, String>> {
+        val base = URI(master)
+        val vars = ArrayList<Triple<String, String, String>>()
+        for (i in m.indices) if (m[i].startsWith("#EXT-X-STREAM-INF")) {
+            val u = m.getOrNull(i + 1)?.takeIf { !it.startsWith("#") } ?: continue
+            vars.add(Triple(attr(m[i], "RESOLUTION"), attr(m[i], "CODECS"), base.resolve(u).toString()))
+        }
+        return vars
+    }
+
+    private fun widthOf(r: String) = r.substringBefore('x').toIntOrNull() ?: 0
+
+    /** The variant a cover uses: H.264, at most [MAX_W] wide, the largest such; else the first. */
+    private fun pick(vars: List<Triple<String, String, String>>): Triple<String, String, String>? =
+        vars.filter { it.second.startsWith("avc1") && widthOf(it.first) in 1..MAX_W }.maxByOrNull { widthOf(it.first) } ?: vars.firstOrNull()
+
     /**
      * The master playlist's variants and the one a cover would use (H.264, at most 1080 wide, the largest such; else
      * the first), looked into: one file in byte ranges or pieces, its length, and the bytes when the ranges say.
      */
     fun shape(master: String): Pair<Shape?, String> {
         val m = list(master) ?: return null to "master playlist not read"
-        val base = URI(master)
-        val vars = ArrayList<Triple<String, String, String>>()   // resolution, codecs, address
-        for (i in m.indices) if (m[i].startsWith("#EXT-X-STREAM-INF")) {
-            val u = m.getOrNull(i + 1)?.takeIf { !it.startsWith("#") } ?: continue
-            vars.add(Triple(attr(m[i], "RESOLUTION"), attr(m[i], "CODECS"), base.resolve(u).toString()))
-        }
-        val media = if (vars.isEmpty()) master else {
-            fun w(r: String) = r.substringBefore('x').toIntOrNull() ?: 0
-            (vars.filter { it.second.startsWith("avc1") && w(it.first) in 1..1080 }.maxByOrNull { w(it.first) } ?: vars.first()).third
-        }
+        val vars = variants(m, master)
+        val media = if (vars.isEmpty()) master else pick(vars)!!.third
         val picked = vars.firstOrNull { it.third == media }?.let { "${it.first} ${it.second.substringBefore('.')}" }.orEmpty()
         val p = if (media == master) m else list(media) ?: return Shape(vars.map { "${it.first} ${it.second}" }, picked, 0, false, 0, 0.0, "") to "variant not read"
         var secs = 0.0; var pieces = 0; var bytes = 0L; var ranges = 0
@@ -161,6 +176,78 @@ object AppleMotion {
         }
         val ext = files.firstOrNull()?.substringAfterLast('.', "")?.take(5).orEmpty()
         return Shape(vars.map { "${it.first} ${it.second}" }, picked, pieces, files.size == 1 && ranges > 0, if (ranges > 0) bytes else 0L, secs, ext) to ""
+    }
+
+    /** The moving cover's file: one .mp4 the picked variant plays in byte ranges (2.5.2 M3), its picture's size. */
+    data class OneFile(val url: String, val w: Int, val h: Int)
+
+    /**
+     * 2.5.2 M3: the one file the cover's variant ([pick], H.264, at most 1080 wide) plays from, when its playlist is byte
+     * ranges of one .mp4 on Apple's video hosts (the 12-08 self test: Midnights 1080 × 1080, one file, 10 MB); else
+     * null and why (pieces are not taken this round).
+     */
+    fun oneFile(master: String): Pair<OneFile?, String> {
+        val m = list(master) ?: return null to "master playlist not read"
+        val vars = variants(m, master)
+        val v = pick(vars)
+        val media = v?.third ?: master
+        if (v != null && !v.second.startsWith("avc1")) return null to "no H.264 variant"
+        val p = if (media == master) m else list(media) ?: return null to "variant not read"
+        val files = LinkedHashSet<String>()
+        var ranges = 0
+        for (l in p) when {
+            l.startsWith("#EXT-X-BYTERANGE:") -> ranges++
+            l.startsWith("#EXT-X-MAP:") -> attr(l, "URI").takeIf { it.isNotEmpty() }?.let { files.add(it.substringBefore('?')) }
+            !l.startsWith("#") -> files.add(l.substringBefore('?'))
+        }
+        if (files.size != 1 || ranges == 0) return null to (if (files.isEmpty()) "empty playlist" else "${files.size} pieces")
+        val url = runCatching { URI(media).resolve(files.first()).toString() }.getOrNull() ?: return null to "bad address"
+        if (!videoAllowed(url)) return null to "host " + (host(url) ?: "?")
+        val res = v?.first.orEmpty()
+        return OneFile(url, widthOf(res), res.substringAfter('x', "").toIntOrNull() ?: 0) to ""
+    }
+
+    /** The square moving cover among [motions] (motionDetailSquare); a tall one alone is not used this round (M4). */
+    fun square(motions: List<Motion>): Motion? = motions.firstOrNull { it.key.contains("square", ignoreCase = true) }
+
+    /** The moving covers in an Apple Music API answer (`albums/{id}?extend=editorialVideo`, the page's MusicKit, M1). */
+    fun motionsIn(o: JSONObject): List<Motion> {
+        val keys = LinkedHashSet<String>(); val out = ArrayList<Motion>()
+        walk(o, "", keys, out)
+        return out.distinctBy { it.url }
+    }
+
+    /** The album id in an Apple Music API answer for songs by ISRC (`songs?filter[isrc]=…&include=albums`), or "". */
+    fun albumOfIsrcAnswer(o: JSONObject): String {
+        val songs = o.optJSONArray("data") ?: return ""
+        for (i in 0 until songs.length()) {
+            val id = songs.optJSONObject(i)?.optJSONObject("relationships")?.optJSONObject("albums")?.optJSONArray("data")
+                ?.optJSONObject(0)?.optString("id").orEmpty()
+            if (id.isNotEmpty() && id.all { it.isDigit() }) return id
+        }
+        return ""
+    }
+
+    /**
+     * 2.5.2 M1: the square moving cover's master playlist for album [id] from its public page (no sign-in, no token), or
+     * null; the second string says why not, and whether it is worth asking again ([retry]: no answer, a fault).
+     */
+    fun pageSquare(id: String, country: String): Triple<String?, String, Boolean> {
+        var url = "https://music.apple.com/${cc(country)}/album/$id"
+        var g = runCatching { net.get(url, MAX_HTML) }.getOrNull()
+        if (g != null && g.code in 300..399) {
+            val next = g.location?.let { l -> runCatching { URI(url).resolve(l).toString() }.getOrNull() }
+            if (next == null || !pageAllowed(next)) return Triple(null, "redirect not followed", false)
+            url = next
+            g = runCatching { net.get(url, MAX_HTML) }.getOrNull()
+        }
+        if (g == null) return Triple(null, "page: no answer", true)
+        val body = g.body
+        if (g.tooBig) return Triple(null, "page too big", false)
+        if (g.code != 200 || body == null) return Triple(null, "page HTTP ${g.code}", g.code >= 500 || g.code == 429)
+        val (motions, _) = parsePage(String(body, Charsets.UTF_8))
+        val sq = square(motions) ?: return Triple(null, if (motions.isEmpty()) "none on the page" else "no square one on the page", false)
+        return Triple(sq.url, "", false)
     }
 
     /** M0 for one song: the album, its page, the moving covers there, the first one's playlist. */

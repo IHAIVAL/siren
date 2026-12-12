@@ -107,4 +107,61 @@ clip.mp4"""
         assertFalse(AppleMotion.videoAllowed("https://apple.com.evil.net/a.m3u8"))
         assertFalse(AppleMotion.videoAllowed("https://music.apple.com/a.m3u8"))
     }
+
+    // ---- 2.5.2 M1 / M3 ----
+
+    private val master = """#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=720x720,CODECS="avc1.640020"
+v720.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1080x1080,CODECS="avc1.640028"
+v1080.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=2048x2048,CODECS="avc1.640033"
+v2048.m3u8"""
+    private val oneMedia = """#EXTM3U
+#EXT-X-MAP:URI="clip.mp4",BYTERANGE="800@0"
+#EXTINF:6.0,
+#EXT-X-BYTERANGE:500000@800
+clip.mp4"""
+
+    @Test fun oneFileIsThe1080H264VariantsFile() {
+        net(mapOf("https://mvod.itunes.apple.com/itunes-assets/a/P.m3u8" to master,
+            "https://mvod.itunes.apple.com/itunes-assets/a/v1080.m3u8" to oneMedia))
+        val (f, why) = AppleMotion.oneFile("https://mvod.itunes.apple.com/itunes-assets/a/P.m3u8?x=1")
+        assertEquals(why, "https://mvod.itunes.apple.com/itunes-assets/a/clip.mp4", f!!.url)
+        assertEquals(1080, f.w); assertEquals(1080, f.h)
+    }
+
+    @Test fun piecesAreNotTakenThisRound() {
+        net(mapOf("https://mvod.itunes.apple.com/itunes-assets/a/P.m3u8" to master,
+            "https://mvod.itunes.apple.com/itunes-assets/a/v1080.m3u8" to "#EXTM3U\n#EXTINF:6.0,\ns1.ts\n#EXTINF:6.0,\ns2.ts"))
+        val (f, why) = AppleMotion.oneFile("https://mvod.itunes.apple.com/itunes-assets/a/P.m3u8")
+        assertEquals(null, f)
+        assertEquals("2 pieces", why)
+    }
+
+    @Test fun pageSquareTakesTheSquareOneOnly() {
+        net(mapOf("https://music.apple.com/kr/album/13" to page))
+        assertEquals("https://mvod.itunes.apple.com/itunes-assets/a/P.m3u8?x=1", AppleMotion.pageSquare("13", "KR").first)
+        // (a tall one alone is not used this round)
+        net(mapOf("https://music.apple.com/us/album/14" to """<script id="serialized-server-data">[{"editorialVideo":{"motionDetailTall":{"video":"https://mvod.itunes.apple.com/t/T.m3u8"}}}]</script>"""))
+        val t = AppleMotion.pageSquare("14", "us")
+        assertEquals(null, t.first); assertFalse(t.third)
+        // (no answer: asked again later, not written down as none)
+        AppleMotion.net = AppleMotion.Net { _, _ -> null }
+        assertTrue(AppleMotion.pageSquare("15", "us").third)
+    }
+
+    @Test fun musicKitAnswersAreRead() {
+        val album = org.json.JSONObject("""{"data":[{"id":"13","attributes":{"editorialVideo":{"motionDetailSquare":{"video":"https://mvod.itunes.apple.com/s/S.m3u8"}}}}]}""")
+        assertEquals("https://mvod.itunes.apple.com/s/S.m3u8", AppleMotion.square(AppleMotion.motionsIn(album))!!.url)
+        val songs = org.json.JSONObject("""{"data":[{"id":"9","relationships":{"albums":{"data":[{"id":"1649434996","type":"albums"}]}}}]}""")
+        assertEquals("1649434996", AppleMotion.albumOfIsrcAnswer(songs))
+    }
+
+    @Test fun aSearchWithNoAnswerIsAskedAgain() {
+        AppleMotion.net = AppleMotion.Net { _, _ -> null }
+        assertTrue(AppleMotion.albumLook(null, "아이유", "꽃갈피", "kr").third)
+        net(mapOf("https://itunes.apple.com/search" to search))
+        assertFalse(AppleMotion.albumLook(null, "아이유", "꽃갈피 2", "kr").third)
+    }
 }

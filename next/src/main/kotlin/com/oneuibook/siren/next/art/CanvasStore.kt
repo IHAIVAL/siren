@@ -19,6 +19,11 @@ open class Clip(
     val file: File, val w: Int, val h: Int,
     /** 2.0.0 b68 item 1: black bands baked into the file above and below its picture (rows at [w] × [h]); null: none. */
     val cut: ClipBands.Cut? = null,
+    /**
+     * 2.5.2 M4: an Apple Music moving cover (MotionStore), shown in the cover's own place and shape: no glow round it,
+     * the cover's mirror stays.
+     */
+    val onCover: Boolean = false,
 ) {
     /** The picture's own height without its baked bands. */
     val picH: Int get() = h - (cut?.let { it.top + it.bottom } ?: 0)
