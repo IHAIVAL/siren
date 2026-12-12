@@ -87,4 +87,47 @@ class YtmRangeTest {
         r.close()
         try { r.read(0, ByteArray(10), 0, 10); fail() } catch (e: IOException) {}
     }
+
+    // ---- mid-song: the address asked again whenever it is refused, before it expires, and a gap in the network
+
+    @Test fun aRefusalLongAfterTheLastAskIsAskedAgain() {
+        var t = 1_000_000L
+        var refuse = true
+        val f = Fetch(file) { if (refuse) 403 else null }
+        var refreshes = 0
+        val r = YtmRange(audio(), f::get, { refreshes++; refuse = false; audio() }, now, chunk = 100, now = { t }, pause = {})
+        r.read(0, ByteArray(10), 0, 10)
+        assertEquals(1, refreshes)
+        // (hours later, paused: the new address is refused too, and asked for once more)
+        t += 6 * 3600_000L
+        refuse = true
+        r.read(2000, ByteArray(10), 0, 10)
+        assertEquals(2, refreshes)
+    }
+
+    @Test fun anAddressAboutToExpireIsAskedForBeforeUse() {
+        var t = 1_000_000L
+        val f = Fetch(file)
+        var refreshes = 0
+        val soon = audio("https://old.googlevideo.com/v?x").copy(expiresAtMs = t + 30_000)
+        val r = YtmRange(soon, f::get, { refreshes++; audio("https://new.googlevideo.com/v?x") }, now, chunk = 1000, now = { t }, pause = {})
+        r.read(0, ByteArray(10), 0, 10)
+        assertEquals(1, refreshes)
+        assertTrue(f.asked.all { it.first.contains("new") })
+    }
+
+    @Test fun aRangeIsFetchedOnceMoreBeforeThePlayerHearsOfAFailure() {
+        var calls = 0
+        // (the network gone through one round of tries, back for the second)
+        val r = YtmRange(audio(), { _, _, from, to -> calls++; if (calls <= YtmRange.TRIES) throw IOException("network") else file.copyOfRange(from.toInt(), to.toInt() + 1) },
+            { null }, now, chunk = 1000, pause = {})
+        assertEquals(10, r.read(0, ByteArray(10), 0, 10))
+    }
+
+    @Test fun aRefusalIsNotTriedASecondRound() {
+        val f = Fetch(file) { 403 }
+        val r = YtmRange(audio(), f::get, { null }, now, chunk = 1000, pause = {})
+        try { r.read(0, ByteArray(10), 0, 10); fail() } catch (e: YtmFetchError) {}
+        assertEquals(1, f.asked.size)
+    }
 }

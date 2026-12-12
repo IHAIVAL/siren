@@ -5071,3 +5071,17 @@ P2:
 - 테스트: `YtmPagesTest` 9개(앨범 머리·번호·id, 다시 열기, 아티스트 노래 선반·사진·소개, 앨범/싱글 최신순·비슷한 아티스트, 모든 노래 목록 한 번만, VL id, 연도·종류·카드 아티스트·그림 크기, 공유 주소, 소개 글), `AlbumPageTest`/`AlbumPageWideTest`에 YTM 앨범 그림 2개(`album_ytm_narrow.png`, `album_ytm_wide.png`: 같은 머리, 헤더의 아티스트, 재생 → YTM 곡 4개·앨범 uri). 픽스처는 InnerTube 모양으로 손으로 씀: 클라우드에서 `www.youtube.com/youtubei/v1`(WEB_REMIX)은 답하지만 이 지역에는 노래·앨범이 없음(동영상·재생목록만), `music.youtube.com`은 막힘.
 - 범위 밖(제안): 긴 플레이리스트 다음 페이지(지금 첫 답의 곡만, 보통 100곡), 아티스트 전체 디스코그래피 페이지(지금 선반의 카드만), YTM 아티스트 구독, 동영상 선반.
 [실기기]: 검색 YouTube Music 칩 → 아티스트(예: Vaundy) 페이지에 사진·인기곡·앨범·싱글·비슷한 아티스트가 나오는지 / 앨범을 열면 커버·제목·아티스트·연도·곡 번호 / 재생·셔플·곡 탭이 YTM으로 재생되고 재생 중 표시에 앨범 이름 / 플레이리스트 페이지 / 플레이어에서 아티스트 이름 탭, 커버 뒷면의 앨범·아티스트 탭이 YTM 페이지로 / 공유가 music.youtube.com 주소.
+
+### YouTube Music 메인 소스 모드 — 재생 연결 (12-12, 스레드 "Add YouTube Music radio and queue restore", 브랜치 `claude/project-thread-mhsswv`, `claude/project-thread-n5aif5` @ 7eda60f2 위)
+
+범위: 목록 끝 자동 재생·곡 라디오, 재시작 후 YTM 대기열 복원, YTM 곡 ＋/좋아요, 화면 꺼짐 재생·스트림 주소 재해석. 요청은 모두 `Ytm.catalog` 하나로(핵심 스레드 요청).
+
+- `ytm/YtmRadio.kt`: InnerTube `next`(`playlistId` = `RDAMVM` + 곡 id, 이어서는 `Ytm.catalog.more("next", token)`). 행은 제목·아티스트(채널 이름의 " - 주제/Topic" 뗌)·앨범 링크·길이·사진. 재생 불가 행·자동 믹스 미리보기는 뺌. 응답 모양은 12-12 www.youtube.com으로 확인(music.youtube.com은 클라우드에서 막힘), 픽스처 `next_radio.json`/`next_more.json`.
+- `LocalPlayback`: `radio` 훅. YTM 목록의 마지막 곡이 시작되면 바로 다음 곡들을 물어 대기열 뒤에 붙임(대기열에 미리 보임, 이미 있는 곡 빼고 25곡까지). 붙은 곡이 재생되면 `ContextKind.AUTOPLAY`("다음 자동 재생"). 조건: 대기열 ∞(pref `autoplay`) 켜짐, 반복 꺼짐, 공용 플레이리스트 재생 중 아님(`foreign`), 파일 곡 아님. 답이 오기 전에 목록이 끝나면 멈춰 있다가 답이 오면 첫 곡 재생. 새 목록을 틀면 늦은 답은 버림.
+- 곡 라디오: 플레이어 ⋮ "곡 라디오로 이동"(YTM 곡일 때, 기존 문자열 `radio_song`) → 지금 곡은 계속 재생, 뒤가 라디오로 바뀜, 이름 `ytm_radio_name`("%s 라디오", en/ko/ja), 장소 키 `ytmradio:<id>`(PLAYLIST). 끝 2곡 전에 다음 페이지. `PlayRouter.playYtmRadio`.
+- 대기열 복원: 저장 id에 YTM 곡은 `y:<videoId>`, 곡 정보(제목·아티스트·앨범·길이·사진·자동 재생 여부)는 pref `lq_ytm`(JSON). 재시작 때 파일 곡과 함께 같은 순서로, 일시정지 상태·위치 그대로. ▶이면 스트림을 새로 열어 그 위치부터.
+- ＋/좋아요: `UnifiedPlaylists.Entry`에 `SRC_YTM`(uri `ytm:<id>`, `phone` = 파일 또는 YTM). 공용 플레이리스트·앱 좋아요에 YTM 곡이 들어가고 재시작 뒤에도 남음(예전에 지워진 YTM 소스 항목도 영상 id가 온전하면 다시 살림). 공용 플레이리스트 재생 중 YTM 곡은 `MixedQueue` → `Backend.playYtm`(이 폰 플레이어). `YtmLikes`: 앱 좋아요가 YTM 곡이면 YTM 로그인 상태에서만 `like/like`·`like/removelike`(못 보낸 것은 pref에 두었다가 다음에), 로그아웃이면 앱 좋아요만. Spotify 일괄 전송은 그대로(YTM uri는 원래 안 보냄).
+- 화면 꺼짐·주소 만료: `YtmRange` 앞당겨 받기 4조각(약 2분)·보관 8조각(4 MB), 만료 1분 전이면 미리 새 주소, 403/404/410이면 다시(마지막 요청 1분 넘었으면 여러 번, 같은 itag로: `YtmStream.resolve(itag=)`), 네트워크 오류는 0.4 s·0.8 s 쉬고 다시, 읽을 때 실패한 조각은 한 번 더(거절·짧은 응답 제외). `LocalVoice.openYtm`은 재생 중 Wi-Fi 잠금(gapless로 넘어간 곡도). 곡 중간에 스트림이 끊기면 그 위치에서 한 번 다시 열기(두 번째면 파일처럼 다음 곡).
+- 계정 헤더는 `player` 요청에 안 보냄(그대로).
+- 새 라이브러리 없음. GPL 코드 복사 없음.
+[실기기]: YTM 앨범/검색 목록 끝까지 듣기 → "다음 자동 재생"으로 이어지는지 / 곡 ⋮ "곡 라디오로 이동" / YTM 곡 재생 중 앱 강제 종료 → 다시 열면 같은 곡·위치에서 일시정지 / 화면 끄고 30분 이상 재생(Wi-Fi·LTE) / 일시정지 6시간 뒤 ▶ / YTM 로그인 상태에서 ＋ → YouTube Music 앱 좋아요에 보이는지 / 공용 플레이리스트에 YTM 곡 넣고 재생.

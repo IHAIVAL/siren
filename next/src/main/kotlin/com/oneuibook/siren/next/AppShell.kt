@@ -342,7 +342,7 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
         app.play.playLocal(list, at, sourceKey, sourceTitle, shuffle)
     }
     override fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {
-        val list = songs.filter { it.playable }.map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it.id, it.title, it.artist.ifEmpty { it.subtitle }, it.album, it.durationMs, it.thumb, it.albumId, it.artistId) }
+        val list = songs.filter { it.playable }.map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it) }
         if (list.isEmpty()) return
         val at = list.indexOfFirst { it.ytm == songs.getOrNull(index)?.id }.coerceAtLeast(0)
         app.play.playLocal(list, at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")

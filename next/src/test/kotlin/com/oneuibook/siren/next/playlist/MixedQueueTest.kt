@@ -35,6 +35,7 @@ class MixedQueueTest {
         override fun localPlayable(e: Entry) = e.id !in gone
         override fun playLocal(e: Entry, sourceUri: String, title: String) { router?.invoke(); log += "local:${e.id}@$sourceUri/$title" }
         override fun playSpotify(uri: String) { router?.invoke(); log += uri }
+        override fun playYtm(e: Entry, sourceUri: String, title: String) { router?.invoke(); log += "ytm:${e.id}@$sourceUri" }
         override fun loggedIn() = signedIn
         override fun findLocal(e: Entry) = localSame
         /** When set, Spotify's answer to a search waits here until the test runs it. */
@@ -71,6 +72,19 @@ class MixedQueueTest {
         assertEquals(listOf("spotify:track:sp1", "local:22@upl:p1/Mix", "spotify:track:sp3"), b.log)
         q.next()   // (⏭ at the end goes round, as old next did)
         assertEquals("spotify:track:sp1", b.log.last())
+    }
+
+    @Test fun aYouTubeMusicSongPlaysOnThePhoneAndSpotifysStateIsNotItsEnd() {
+        val y = Entry(UnifiedPlaylists.SRC_YTM, "ABCDEFGHIJ1", "ytm:ABCDEFGHIJ1", "Y", "D")
+        q.play(UnifiedPlaylists.Playlist("p2", "Mix", tracks = listOf(y, s3)), 0, false)
+        assertEquals(listOf("ytm:ABCDEFGHIJ1@upl:p2"), b.log)
+        // (a signed-out Spotify doesn't matter to it)
+        b.signedIn = false
+        now += 10_000
+        q.onSpotifyState("sp3", true, 0L, 180_000L, runNow)
+        assertEquals(1, b.log.size)
+        assertTrue(q.onEnded())
+        assertEquals(R.string.login_needed, b.said.lastOrNull())
     }
 
     @Test fun prevPastThreeSecondsGoesBackToTheStart() {

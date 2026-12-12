@@ -12,6 +12,8 @@
 | 페이지 | 앨범·플레이리스트·아티스트 페이지 | (페이지 스레드) |
 | 재생 연결 | 목록 끝 라디오(`next`), 재시작 후 대기열 복원, ♡(YTM 좋아요)·＋ | mhsswv |
 
+재생 연결(mhsswv): `YtmRadio`(`next` → `Ytm.catalog`), `LocalPlayback.radio`(목록 끝 자동 재생, `playRadio`), 대기열 저장 `y:<id>` + `lq_ytm`, `UnifiedPlaylists.Entry.SRC_YTM`, `YtmLikes`(로그인 때만 YTM 좋아요). 자세한 것은 PROGRESS "재생 연결".
+
 재생은 지금 그대로: `YtmStream`(ANDROID_VR player 요청, 로그아웃, 메모리 버퍼만, 파일 저장 없음, DRM 없음) → `LocalPlayback`.
 Siren 자체 플레이어라 Premium 없이 백그라운드 재생이 된다(한국 공식 앱은 Premium 필요).
 

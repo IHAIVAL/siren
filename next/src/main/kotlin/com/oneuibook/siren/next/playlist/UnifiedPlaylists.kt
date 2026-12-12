@@ -2,6 +2,9 @@ package com.oneuibook.siren.next.playlist
 
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.browse.YTM_ROW
+import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmStream
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
@@ -41,7 +44,7 @@ class UnifiedPlaylists(
     /** One song of a shared playlist (old Entry; the JSON names are the old ones). */
     data class Entry(
         val source: String = SRC_SPOTIFY,
-        /** The source's own id: the Spotify track id, or MediaStore's number for a file on the phone. */
+        /** The source's own id: the Spotify track id, MediaStore's number for a file on the phone, a YouTube Music video id. */
         val id: String = "",
         val uri: String = "",
         val title: String = "",
@@ -55,9 +58,15 @@ class UnifiedPlaylists(
         val durationMs: Long = 0,
     ) {
         val local: Boolean get() = source == SRC_LOCAL
+        /** A YouTube Music song (user 12-12): this phone's player plays it from its stream. */
+        val ytm: Boolean get() = source == SRC_YTM
+        /** Played by this phone's own player (a file or a YouTube Music song), not by Spotify. */
+        val phone: Boolean get() = local || ytm
 
         /** The player's id of this song. */
-        fun trackId(): TrackId? = runCatching { TrackId.of(if (local) Source.LOCAL else Source.SPOTIFY, id.ifEmpty { uri.substringAfterLast(':') }) }.getOrNull()
+        fun trackId(): TrackId? = runCatching {
+            TrackId.of(if (local) Source.LOCAL else if (ytm) Source.YTM else Source.SPOTIFY, id.ifEmpty { uri.substringAfterLast(':') })
+        }.getOrNull()
 
         /** The player's track (old toTrack: 3:30 when the length is unknown). */
         fun toTrack(): Track? = trackId()?.let { Track(it, title, artist, album, if (durationMs > 0) durationMs else 210_000L, art.ifEmpty { null }) }
@@ -65,6 +74,7 @@ class UnifiedPlaylists(
         /** A song row's item (old toItem: "ltrack" for a file on the phone). */
         fun toItem(): BrowseItem = if (local) BrowseItem(LocalLibrary.TYPE_TRACK, "local:$id", uri, title, artist, art.ifEmpty { null },
             durationMs = durationMs, albumUri = albumUri, albumName = album, artistUri = artistUri, artistName = artist)
+        else if (ytm) BrowseItem(Ytm.TYPE_SONG, id, uri, title, artist, art.ifEmpty { null }, durationMs = durationMs, albumName = album, artistName = artist)
         else BrowseItem("track", id, uri, title, artist, art.ifEmpty { null }, durationMs = durationMs, albumUri = albumUri, albumName = album,
             artistUri = artistUri, artistName = artist)
 
@@ -78,15 +88,21 @@ class UnifiedPlaylists(
                     o.optString("artist", ""), o.optString("album", ""), o.optString("art", ""), o.optString("artistUri", ""),
                     o.optString("albumUri", ""), o.optString("isrc", ""), o.optLong("durationMs", 0L))
                 if (e.uri.isEmpty()) return null
-                // saved songs of the removed YouTube Music source can no longer play: leave them out
-                if (e.source == "ytm" || e.uri.startsWith("ytm:")) return null
+                // (YouTube Music songs play again since 12-12, from their streams: kept when their video id is whole)
+                if (e.source == SRC_YTM || e.uri.startsWith(YTM_URI)) {
+                    val v = e.id.ifEmpty { e.uri.removePrefix(YTM_URI) }
+                    return if (YtmStream.isVideoId(v)) e.copy(source = SRC_YTM, id = v, uri = YTM_URI + v) else null
+                }
                 return e
             }
 
-            /** A song row's item (old fromItem): a Spotify song or a file on the phone; null for anything else. */
+            /** A song row's item (old fromItem): a Spotify song, a file on the phone or a YouTube Music song; else null. */
             fun fromItem(it: BrowseItem?): Entry? {
                 if (it == null || it.uri.isEmpty()) return null
                 return when {
+                    it.type == YTM_ROW || Ytm.isYtmSong(it) || (it.uri.startsWith(YTM_URI) && !Ytm.isYtm(it)) -> it.uri.removePrefix(YTM_URI).takeIf { v -> YtmStream.isVideoId(v) }?.let { v ->
+                        Entry(SRC_YTM, v, YTM_URI + v, it.title, it.artistName.ifEmpty { it.subtitle }, it.albumName, it.image.orEmpty(), durationMs = it.durationMs)
+                    }
                     it.type == LocalLibrary.TYPE_TRACK -> Entry(SRC_LOCAL, it.id.removePrefix("local:"), it.uri, it.title, it.subtitle, it.albumName,
                         it.image.orEmpty(), it.artistUri, it.albumUri, "", it.durationMs)
                     it.isTrack || it.type == "episode" -> Entry(SRC_SPOTIFY, it.id, it.uri, it.title, it.subtitle, it.albumName, it.image.orEmpty(),
@@ -98,6 +114,7 @@ class UnifiedPlaylists(
             /** The player's song (old fromTrack); [uri]: a file's content uri (the player's id holds only its number). */
             fun fromTrack(t: Track?, uri: String? = null): Entry? {
                 if (t == null) return null
+                if (t.id.source == Source.YTM) return Entry(SRC_YTM, t.id.local, YTM_URI + t.id.local, t.title, t.artist, t.album, t.artUrl.orEmpty(), durationMs = t.durationMs)
                 val local = t.id.source == Source.LOCAL
                 if (!local && t.id.source != Source.SPOTIFY) return null
                 val u = uri ?: if (local) return null else "spotify:track:" + t.id.local
@@ -141,6 +158,9 @@ class UnifiedPlaylists(
     companion object {
         const val SRC_SPOTIFY = "spotify"
         const val SRC_LOCAL = "local"
+        const val SRC_YTM = "ytm"
+        /** A YouTube Music song's uri: this and its video id (as its player id "ytm:<id>"). */
+        const val YTM_URI = "ytm:"
         const val FILE_NAME = "unified_playlists_v1.json"
         const val LIKED_ID = "upl_liked"
         /** Set once Spotify's own liked songs were taken into the app's likes ([importLiked]). */

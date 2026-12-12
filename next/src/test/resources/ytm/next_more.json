@@ -1,0 +1,166 @@
+{
+ "continuationContents": {
+  "playlistPanelContinuation": {
+   "contents": [
+    {
+     "playlistPanelVideoRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "Madonna - Material Girl (Official Video) [HD]"
+        }
+       ]
+      },
+      "longBylineText": {
+       "runs": [
+        {
+         "text": "Madonna",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UC81VD6eeuLLSfyY_D-N8sVw",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "조회수 2.3억회"
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "좋아요 203만개"
+        }
+       ]
+      },
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://i.ytimg.com/vi/6p-lDYPR2P8/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3nithbQSUAWnNVWJavUwm8JUbKwvA",
+         "width": 400,
+         "height": 225
+        },
+        {
+         "url": "https://i.ytimg.com/vi/6p-lDYPR2P8/hq720.jpg?sqp=-oaymwEKCKAGEMIDIABIWg&rs=AMzJL3mEoOVDrLkmhZZcJDOIaB2red9F3Q",
+         "width": 800,
+         "height": 450
+        },
+        {
+         "url": "https://i.ytimg.com/vi/6p-lDYPR2P8/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3mrgAjdqRTUCbBiIQwkAQGUnzT2bw",
+         "width": 853,
+         "height": 479
+        }
+       ]
+      },
+      "lengthText": {
+       "runs": [
+        {
+         "text": "4:46"
+        }
+       ],
+       "accessibility": {
+        "accessibilityData": {
+         "label": "4분 46초"
+        }
+       }
+      },
+      "videoId": "6p-lDYPR2P8",
+      "navigationEndpoint": {
+       "watchEndpoint": {
+        "videoId": "6p-lDYPR2P8",
+        "playlistId": "RDAMVMdQw4w9WgXcQ"
+       }
+      }
+     }
+    },
+    {
+     "playlistPanelVideoRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "Michael Sembello - Maniac (From \"Flashdance\") (Official Audio)"
+        }
+       ]
+      },
+      "longBylineText": {
+       "runs": [
+        {
+         "text": "Iconic Movie Soundtracks",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UCMXdNf2gVY4RrEGunUYKJxw",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "조회수 282만회"
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "좋아요 2.1만개"
+        }
+       ]
+      },
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://i.ytimg.com/vi/wh4ktk93lEQ/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3m7c0KBGHp5tufnhhpNinEoLqf6gQ",
+         "width": 400,
+         "height": 225
+        },
+        {
+         "url": "https://i.ytimg.com/vi/wh4ktk93lEQ/hq720.jpg?sqp=-oaymwEKCKAGEMIDIABIWg&rs=AMzJL3nXLnhOvl9h0zG8Gkn09g-XPFZqaw",
+         "width": 800,
+         "height": 450
+        },
+        {
+         "url": "https://i.ytimg.com/vi/wh4ktk93lEQ/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3mlzWMGupHso-5EpNtOUxgtmGvN5A",
+         "width": 853,
+         "height": 479
+        }
+       ]
+      },
+      "lengthText": {
+       "runs": [
+        {
+         "text": "4:05"
+        }
+       ],
+       "accessibility": {
+        "accessibilityData": {
+         "label": "4분 5초"
+        }
+       }
+      },
+      "videoId": "wh4ktk93lEQ",
+      "navigationEndpoint": {
+       "watchEndpoint": {
+        "videoId": "wh4ktk93lEQ",
+        "playlistId": "RDAMVMdQw4w9WgXcQ"
+       }
+      }
+     }
+    }
+   ],
+   "playlistId": "RDAMVMdQw4w9WgXcQ",
+   "continuations": []
+  }
+ }
+}

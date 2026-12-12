@@ -28,6 +28,14 @@ class LocalVoice private constructor(
     private var ready = false
     private var gone = false
     private var data: android.media.MediaDataSource? = null
+    private var followedBy: LocalVoice? = null
+    /** A stream's Wi-Fi lock (null for a file). */
+    private var wifi: android.net.wifi.WifiManager.WifiLock? = null
+
+    private fun keepWifi(on: Boolean) {
+        val w = wifi ?: return
+        runCatching { if (on && !gone) { if (!w.isHeld) w.acquire() } else if (w.isHeld) w.release() }
+    }
 
     override fun prepare(seekTo: Long, play: Boolean, prepared: () -> Unit, completed: () -> Unit, failed: () -> Unit) {
         mp.setOnPreparedListener { p ->
@@ -36,7 +44,8 @@ class LocalVoice private constructor(
             if (seekTo > 0) runCatching { p.seekTo(seekTo.toInt()) }
             prepared()
         }
-        mp.setOnCompletionListener { if (!gone) completed() }
+        // (a song handed over gaplessly starts by itself: its stream keeps Wi-Fi from here)
+        mp.setOnCompletionListener { keepWifi(false); followedBy?.keepWifi(true); if (!gone) completed() }
         mp.setOnErrorListener { _, _, _ -> if (!gone) failed(); true }
         val src = source
         if (src == null) { runCatching { mp.prepareAsync() }.onFailure { failed() }; return }
@@ -50,20 +59,21 @@ class LocalVoice private constructor(
         }
     }
 
-    override fun start() { if (ready && !gone) runCatching { mp.start() } }
-    override fun pause() { if (ready && !gone) runCatching { mp.pause() } }
+    override fun start() { if (ready && !gone) { runCatching { mp.start() }; keepWifi(true) } }
+    override fun pause() { if (ready && !gone) runCatching { mp.pause() }; keepWifi(false) }
     override fun seekTo(ms: Long) { if (ready && !gone) runCatching { mp.seekTo(ms.toInt()) } }
     override fun setVolume(left: Float, right: Float) { if (!gone) runCatching { mp.setVolume(left, right) } }
     override fun follow(next: Voice?): Boolean {
         if (gone || !ready) return false
         val n = (next as? LocalVoice)?.mp
-        return runCatching { mp.setNextMediaPlayer(n) }.isSuccess
+        return runCatching { mp.setNextMediaPlayer(n) }.isSuccess.also { if (it) followedBy = next as? LocalVoice }
     }
     override val position: Long get() = if (ready && !gone) runCatching { mp.currentPosition.toLong() }.getOrDefault(0L) else 0L
     override val duration: Long get() = if (ready && !gone) runCatching { mp.duration.toLong().coerceAtLeast(0L) }.getOrDefault(0L) else 0L
     override val playing: Boolean get() = ready && !gone && runCatching { mp.isPlaying }.getOrDefault(false)
     override fun release() {
         gone = true
+        keepWifi(false)
         synchronized(live) { live.remove(this) }
         runCatching { mp.release() }
         runCatching { data?.close() }
@@ -117,11 +127,21 @@ class LocalVoice private constructor(
             return LocalVoice(mp) { done ->
                 io.execute {
                     val a = runCatching { yt.resolve(videoId) }.getOrNull()
-                    done(a?.let { com.oneuibook.siren.next.ytm.YtmSource(com.oneuibook.siren.next.ytm.YtmRange(it,
-                        com.oneuibook.siren.next.ytm.YtmRange::httpsFetch, { yt.resolve(videoId, fresh = true) }, FETCH)) })
+                    done(a?.let { first -> com.oneuibook.siren.next.ytm.YtmSource(com.oneuibook.siren.next.ytm.YtmRange(first,
+                        com.oneuibook.siren.next.ytm.YtmRange::httpsFetch, { yt.resolve(videoId, fresh = true, itag = first.itag) }, FETCH)) })
                 }
-            }.also { v -> synchronized(live) { live.add(v) } }
+            }.also { v -> v.wifi = wifiLock(c); synchronized(live) { live.add(v) } }
         }
+
+        /**
+         * A stream's song keeps Wi-Fi awake while it plays (the screen off: the radio would otherwise doze between
+         * ranges); a file needs none. Released on pause, at the end and on release.
+         */
+        @Suppress("DEPRECATION")
+        private fun wifiLock(c: Context): android.net.wifi.WifiManager.WifiLock? = runCatching {
+            (c.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager)
+                .createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "siren:ytm").apply { setReferenceCounted(false) }
+        }.getOrNull()
 
         private var sessionId = 0
 

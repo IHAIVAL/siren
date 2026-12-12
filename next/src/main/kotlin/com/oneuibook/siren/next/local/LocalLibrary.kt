@@ -49,6 +49,10 @@ data class LocalSong(
         fun ofYtm(videoId: String, title: String, artist: String, album: String, durationMs: Long, art: String,
                   albumId: String = "", artistId: String = ""): LocalSong =
             LocalSong(0, "ytm:$videoId", title, artist, album, 0, durationMs, 0, 0, 0, "", null, art, videoId, albumId, artistId)
+
+        /** A YouTube Music row's song (search, pages, up-next), with its album and artist pages. */
+        fun ofYtm(it: com.oneuibook.siren.next.ytm.YtmItem): LocalSong =
+            ofYtm(it.id, it.title, it.artist.ifEmpty { it.subtitle }, it.album, it.durationMs, it.thumb, it.albumId, it.artistId)
     }
 }
 

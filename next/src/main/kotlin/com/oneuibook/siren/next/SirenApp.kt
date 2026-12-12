@@ -125,6 +125,9 @@ class SirenApp : Application() {
     /** The app's likes and playlist adds, sent to Spotify in batches (PORT_PLAN 3.3). */
     lateinit var sync: com.oneuibook.siren.next.spotify.SpotifySync
         internal set
+    /** YouTube Music likes, given to the account when signed in (the app's own like stays either way). */
+    lateinit var ytmLikes: com.oneuibook.siren.next.ytm.YtmLikes
+        internal set
     val io = Executors.newFixedThreadPool(4)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: ListenableFuture<MediaController>? = null
@@ -232,6 +235,15 @@ class SirenApp : Application() {
             },
             later = { ms, f -> main.postDelayed(f, ms) })
         local.onFailed = { say(getString(R.string.playback_failed)) }
+        // (YouTube Music's up-next after a list of its songs, and a song's radio, user 12-12; signed in: the account's own)
+        val ytmRadio by lazy { com.oneuibook.siren.next.ytm.YtmRadio(com.oneuibook.siren.next.ytm.Ytm.catalog) }
+        local.radio = { seed, cont, done ->
+            io.execute {
+                val page = if (ci) null else runCatching { if (cont != null) ytmRadio.more(cont) else ytmRadio.start(seed.ytm!!) }.getOrNull()
+                val songs = page?.songs.orEmpty().map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it) }
+                main.post { done(songs, page?.continuation) }
+            }
+        }
         local.endOfSong = { sleep.consumeEndOfSong() }
         local.holdsNext = { sleep.endOfSong }
         sleep.onHoldNext = { local.queueChanged() }
@@ -532,7 +544,22 @@ class SirenApp : Application() {
         sync = com.oneuibook.siren.next.spotify.SpotifySync(filesDir, prefs, pl, { m, p, b -> browse.spotify.change(m, p, b) },
             canSend = { !ci && auth.loggedIn && api.browseWaitMs() <= 0 }, limited = { api.browseWaitMs() > 0 },
             userId = { browse.profile.value?.id }, io = { io.execute(it) }, main = { main.post(it) })
-        pl.sync = sync
+        ytmLikes = com.oneuibook.siren.next.ytm.YtmLikes({ com.oneuibook.siren.next.ytm.Ytm.catalog }, prefs, { io.execute(it) },
+            signedIn = { !ci && com.oneuibook.siren.next.ytm.YtmAuth.signedIn })
+        // (a YouTube Music song's like goes to YouTube Music when signed in; everything else to Spotify's batches as before)
+        pl.sync = object : com.oneuibook.siren.next.playlist.UnifiedPlaylists.Sync {
+            override fun liked(uri: String, on: Boolean) {
+                if (uri.startsWith(com.oneuibook.siren.next.playlist.UnifiedPlaylists.YTM_URI)) ytmLikes.liked(uri.removePrefix(com.oneuibook.siren.next.playlist.UnifiedPlaylists.YTM_URI), on)
+                else sync.liked(uri, on)
+            }
+            override fun added(playlistId: String, uris: List<String>) {
+                val yt = com.oneuibook.siren.next.playlist.UnifiedPlaylists.YTM_URI
+                if (playlistId == com.oneuibook.siren.next.playlist.UnifiedPlaylists.LIKED_ID) uris.filter { it.startsWith(yt) }.forEach { ytmLikes.liked(it.removePrefix(yt), true) }
+                sync.added(playlistId, uris)
+            }
+            override fun deleted(playlistId: String) = sync.deleted(playlistId)
+        }
+        ytmLikes.flush()
         browse.playlists = pl
         browse.sync = sync
         // the ♡'s likes kept while Spotify asks to wait (old Player.queueLike), sent once it lifts
@@ -562,6 +589,8 @@ class SirenApp : Application() {
                 play.playLocal(listOf(one), 0, sourceUri, title)
             }
             override fun playSpotify(uri: String) = play.playUris(listOf(uri), 0)
+            override fun playYtm(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, sourceUri: String, title: String) =
+                play.playLocal(listOf(com.oneuibook.siren.next.local.LocalSong.ofYtm(e.id, e.title, e.artist, e.album, e.durationMs, e.art)), 0, sourceUri, title)
             override fun loggedIn() = auth.loggedIn
             // (roadmap P3: an ISRC match first, a name match only when the lengths are close)
             override fun findLocal(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) = com.oneuibook.siren.next.playlist.UnifiedPlaylists.best(e,
@@ -617,6 +646,7 @@ class SirenApp : Application() {
         }, SystemClock::elapsedRealtime)
         play.mixed = mixed
         local.ended = { mixed.playing(store.value.track?.id) && mixed.onEnded() }
+        local.foreign = { mixed.isActive }
         if (!ci) likes.schedule()
         // back online (roadmap P2): what stopped for no network or a server error goes again now, not at the next start
         if (!ci) runCatching {
