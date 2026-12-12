@@ -69,6 +69,8 @@ class LocalPlayback(
     var onTakeOver: () -> Unit = {}
     /** A file could not be opened or played (old toast R.string.playback_failed). */
     var onFailed: () -> Unit = {}
+    /** A YouTube Music stream broke again where it was: held there, paused (the app says so). */
+    var onStreamHeld: () -> Unit = {}
     /** The sleep timer waits for the end of this song: true once, and it is over (old SleepTimer.consumeEndOfSong). */
     var endOfSong: () -> Boolean = { false }
     /** A shared playlist's queue takes the end of its song (old UnifiedPlaylist.onBackendTrackEnded): true when it did. */
@@ -171,6 +173,28 @@ class LocalPlayback(
         index = idx.coerceIn(0, list.size - 1)
         if (store.value.shuffle) shuffleRest()
         start(0)
+    }
+
+    /** The list playing now, as a token for [append] (a new list changes it). */
+    fun listToken(): Int = listGen
+
+    /**
+     * [songs] after the list's last song, while the list of [token] still plays (폴백 모드's songs looked up after the first
+     * ones, user 12-12 "플리를 풀백될 노래로 재생시 다음 재생에 플리 로딩 안됨"). False when another list plays now.
+     */
+    fun append(songs: List<LocalSong>, token: Int): Boolean {
+        if (token != listGen) return false
+        val have = queue.mapNotNullTo(HashSet()) { it.ytm }
+        val add = songs.filter { s -> s.ytm == null || have.add(s.ytm) }
+        if (add.isEmpty()) return true
+        queue.addAll(add)
+        original.addAll(add)
+        if (owns) {
+            store.update { it.copy(upNext = upNext()) }
+            saveState(true)
+            queueChanged()
+        }
+        return true
     }
 
     /**
@@ -346,9 +370,22 @@ class LocalPlayback(
         }
     }
 
-    /** A voice's file ended: the playing one goes on; the one fading out under a crossfade is let go. */
+    /**
+     * A voice's file ended: the playing one goes on; the one fading out under a crossfade is let go. A YouTube Music
+     * stream that says it ended well before its end (user 12-12 recording: dragged to 45 %, it showed 0:00 and the next
+     * song came) broke instead: it is handled as a break, never as the end of the song.
+     */
     private fun ended(v: Voice) {
-        if (voice === v) onComplete() else if (fading === v) endFade()
+        if (voice === v) {
+            if (queue.getOrNull(index)?.ytm != null && endedEarly(v)) { failedVoice(v, true); return }
+            onComplete()
+        } else if (fading === v) endFade()
+    }
+
+    /** True when [v] stopped more than [EARLY_END_MS] before its own length (the song's when it doesn't say one). */
+    private fun endedEarly(v: Voice): Boolean {
+        val len = runCatching { v.duration }.getOrDefault(0L).takeIf { it > 0 } ?: (store.value.track?.durationMs ?: 0L)
+        return len > 0 && store.value.playback.positionAt(clock()) < len - EARLY_END_MS
     }
 
     private fun failedVoice(v: Voice, ready: Boolean) {
@@ -363,6 +400,15 @@ class LocalPlayback(
                     val wasPlaying = store.value.playback.playing
                     com.oneuibook.siren.next.ytm.YtmStream.forget(cur.ytm)
                     start(at, play = wasPlaying)
+                    return
+                }
+                // (user 12-12 "스크롤 만지니 다음곡..?": a stream that breaks again at its place is held there, paused,
+                // never skipped: ▶ opens it there once more)
+                if (cur?.ytm != null && (ready || streamRetry == cur.ytm)) {
+                    val at = store.value.playback.positionAt(clock())
+                    release()
+                    holdAt(at)
+                    onStreamHeld()
                     return
                 }
                 onFailed()
@@ -429,6 +475,15 @@ class LocalPlayback(
             }
             else -> stopHere()
         }
+    }
+
+    /** Paused at [at] with no voice: ▶ opens the song there again (a YouTube Music stream that broke twice). */
+    private fun holdAt(at: Long) {
+        generation++
+        val now = clock()
+        streamRetry = null
+        store.update { if (owns) it.copy(playback = it.playback.copy(playing = false, positionMs = at, reportedAtMs = now)) else it }
+        saveState(false)
     }
 
     private fun stopHere() {
@@ -901,6 +956,8 @@ class LocalPlayback(
         const val WATCH_MS = 1000L
         /** Within this of the song's length counts as its end. */
         const val END_SLACK_MS = 1500L
+        /** A stream's end this long before its length is a break, not the end (YouTube Music). */
+        const val EARLY_END_MS = 10_000L
         /** Looks at one place, still "playing", before the song counts as over. */
         const val STUCK_TICKS = 3
         /** Songs failing one after another: stop after this many. */

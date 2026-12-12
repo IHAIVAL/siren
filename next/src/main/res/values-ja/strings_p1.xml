@@ -107,4 +107,6 @@
     <string name="acc_manage">アカウント管理</string>
     <string name="acc_note">カードをタップするとそのサービスがメインになります。ホーム、探索、ライブラリ、検索はメインに選んだサービスに合わせて変わります。端末の音楽はどちらでも一緒に使えます。</string>
     <string name="acc_main_value">メイン: %s</string>
+    <string name="playing_from_fallback">YouTube Music（フォールバック）</string>
+    <string name="stream_held">ストリームが途切れたため、ここで一時停止しました。▶でここから再生します。</string>
 </resources>

@@ -135,22 +135,68 @@ class SirenApp : Application() {
     internal var noSession = false
 
     /** A short note on screen, from any thread. */
+    /** 폴백 모드's watch over Spotify's songs on this phone. */
+    private val fallbackWatch = com.oneuibook.siren.next.ytm.FallbackWatch()
+
+    /** 폴백 모드 on with an account that can't play through Spotify at all: every play goes to YouTube Music. */
+    private fun fallbackAlways(): Boolean {
+        val product = if (::browse.isInitialized) browse.profile.value?.product else null
+        return com.oneuibook.siren.next.ytm.YtmFallback.on(getSharedPreferences("siren", Context.MODE_PRIVATE)) &&
+            com.oneuibook.siren.next.ytm.YtmFallback.cantPlay(product)
+    }
+
+    /** Spotify's [tracks] (the player's own songs) from YouTube Music, the first one first. */
+    private fun playFallbackTracks(tracks: List<com.oneuibook.siren.next.state.Track>) {
+        val spot = tracks.filter { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }
+        spot.forEach { com.oneuibook.siren.next.ytm.YtmFallback.saw("spotify:track:" + it.id.local, it.title, it.artist, it.durationMs) }
+        // (one problem, one fallback: a late problem of the play asked before doesn't start another)
+        play.takeAsked(SystemClock.elapsedRealtime())
+        playFallback(spot.map { "spotify:track:" + it.id.local }, 0)
+    }
+
     /** 폴백 모드: [uris] from [index] looked up on YouTube Music and played there (YtmFallback). */
     private fun playFallback(uris: List<String>, index: Int) {
-        val wants = com.oneuibook.siren.next.ytm.YtmFallback.wants(uris, index)
-        if (wants.isEmpty()) { say(getString(R.string.fallback_none)); return }
+        val fb = com.oneuibook.siren.next.ytm.YtmFallback
+        val all = fb.wants(uris, index, fb.LIST_MAX)
+        if (all.isEmpty()) { say(getString(R.string.fallback_none)); return }
         say(getString(R.string.fallback_looking))
+        val gen = ++fallbackGen
+        fun look(w: List<com.oneuibook.siren.next.ytm.YtmFallback.Want>) = fb.resolve(w) { q ->
+            val r = com.oneuibook.siren.next.ytm.Ytm.catalog.search(q)
+            listOfNotNull(r.top) + r.songs + r.videos
+        }
         io.execute {
-            val found = com.oneuibook.siren.next.ytm.YtmFallback.resolve(wants) { q ->
-                val r = com.oneuibook.siren.next.ytm.Ytm.catalog.search(q)
-                listOfNotNull(r.top) + r.songs + r.videos
-            }
+            val found = look(all.take(fb.AHEAD))
             main.post {
-                if (found.isEmpty()) say(getString(R.string.fallback_none))
-                else play.playLocal(found.map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it) }, 0, null, "YouTube Music")
+                if (gen != fallbackGen) return@post
+                if (found.isEmpty()) { say(getString(R.string.fallback_none)); return@post }
+                fb.standIns = found.map { it.id }.toSet()
+                play.playLocal(found.map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it) }, 0, null, "YouTube Music")
+                val token = local.listToken()
+                // (the rest of the list follows while the first ones play: ⏭ keeps going through it)
+                val rest = all.drop(fb.AHEAD)
+                // (its own thread: the lookups take a while and the shared workers stay free)
+                if (rest.isNotEmpty()) Thread {
+                    for (batch in rest.chunked(fb.AHEAD)) {
+                        if (gen != fallbackGen) return@Thread
+                        val more = look(batch)
+                        val kept = java.util.concurrent.CountDownLatch(1)
+                        var goOn = true
+                        main.post {
+                            goOn = gen == fallbackGen && local.append(more.map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it) }, token)
+                            if (goOn) fb.standIns = fb.standIns + more.map { it.id }
+                            kept.countDown()
+                        }
+                        kept.await()
+                        if (!goOn) return@Thread
+                    }
+                }.apply { isDaemon = true }.start()
             }
         }
     }
+
+    /** One fallback at a time: a newer one stops the older one's lookups. */
+    @Volatile private var fallbackGen = 0
 
     private fun say(text: String) { main.post { android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() } }
 
@@ -235,8 +281,13 @@ class SirenApp : Application() {
             // (폴백 모드: a play just asked that Spotify couldn't start plays from YouTube Music instead of saying why)
             if (com.oneuibook.siren.next.ytm.YtmFallback.on(prefs) && ::play.isInitialized &&
                 com.oneuibook.siren.next.ytm.YtmFallback.answers(p.code, SpotifyPlayback.STARTING, intArrayOf(SpotifyPlayback.REMOTE_GONE, SpotifyPlayback.TRANSFER_FAILED))) {
+                val askedAt = play.lastAsked?.third ?: Long.MAX_VALUE
                 val asked = play.takeAsked(SystemClock.elapsedRealtime())
-                if (asked != null) { playFallback(asked.first, asked.second); return@onProblem }
+                // (b97 recording: a late problem of the play asked before stopped a song that played fine on Spotify: a
+                // song that started after the ask and plays is left playing)
+                val playsFine = spotify.heardFrom > askedAt && store.value.track?.takeIf { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }
+                    ?.let { spotify.heardMs(it.id.local) >= com.oneuibook.siren.next.ytm.FallbackWatch.PLAYED_MS } == true
+                if (asked != null && !playsFine) { playFallback(asked.first, asked.second); return@onProblem }
             }
             // (2.0.0 item 30: another phone's or tablet's Siren that did not answer is said as such, with what to do)
             val sirenThere = (p.code == SpotifyPlayback.TRANSFER_FAILED || p.code == SpotifyPlayback.REMOTE_GONE) &&
@@ -273,6 +324,7 @@ class SirenApp : Application() {
             },
             later = { ms, f -> main.postDelayed(f, ms) })
         local.onFailed = { say(getString(R.string.playback_failed)) }
+        local.onStreamHeld = { say(getString(R.string.stream_held)) }
         // (YouTube Music's up-next after a list of its songs, and a song's radio, user 12-12; signed in: the account's own)
         val ytmRadio by lazy { com.oneuibook.siren.next.ytm.YtmRadio(com.oneuibook.siren.next.ytm.Ytm.catalog) }
         local.radio = { seed, cont, done ->
@@ -289,9 +341,23 @@ class SirenApp : Application() {
         play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify)
         // (폴백 모드: an account that can't play through Spotify goes to YouTube Music at once)
         play.fallback = { uris, i ->
-            val product = if (::browse.isInitialized) browse.profile.value?.product else null
-            if (com.oneuibook.siren.next.ytm.YtmFallback.on(prefs) && com.oneuibook.siren.next.ytm.YtmFallback.cantPlay(product)) { playFallback(uris, i); true } else false
+            if (fallbackAlways()) { playFallback(uris, i); true } else false
         }
+        // (user 12-12 "넘기기 했을때 폴백이 안되고 걍 건너뛰어버림": ⏭ goes through 폴백 모드 too, and a song Spotify passes
+        // over or can't start here plays from YouTube Music with the ones after it)
+        play.skipFallback = {
+            val after = store.value.upNext
+            if (fallbackAlways() && after.isNotEmpty()) { playFallbackTracks(after); true } else false
+        }
+        play.moved = { fallbackWatch.moved() }
+        fun watchFallback() {
+            val s = store.value
+            val here = spotify.inAppActive && !play.localOwns
+            val list = fallbackWatch.feed(s, here, s.track?.id?.local?.let { spotify.heardMs(it) } ?: 0L, SystemClock.elapsedRealtime())
+            if (list != null && com.oneuibook.siren.next.ytm.YtmFallback.on(prefs)) playFallbackTracks(list)
+        }
+        scope.launch { store.state.collect { watchFallback() } }
+        scope.launch { while (true) { kotlinx.coroutines.delay(1000); watchFallback() } }
         // (old PlaybackGuard, PORT_PLAN P1: unplugged headphones pause Spotify in Siren's own player too)
         runCatching {
             registerReceiver(object : android.content.BroadcastReceiver() {

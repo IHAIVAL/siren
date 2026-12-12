@@ -116,16 +116,26 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
             }
         }
 
-        /** The quality line (§3.1: codec + BPM), each step with the tempo after it when known. */
-        fun line(s: PlayerState): List<String> {
+        /**
+         * The quality line (§3.1: codec + BPM), each step with the tempo after it when known. With [where] (the song's
+         * playback source, user 12-12 "현재 재생중인 곡 재생소스 확인법 필요함") every step starts with it, the tempo goes
+         * first when room runs out, and the shortest step is the source with the codec: the source always shows.
+         */
+        fun line(s: PlayerState, where: String? = null): List<String> {
             val q = of(s)?.steps() ?: emptyList()
             val bpm = s.bpm?.let { "${kotlin.math.round(it).toInt()} BPM" }
-            return when {
+            val plain = when {
                 bpm == null -> q
                 q.isEmpty() -> listOf(bpm)
                 else -> q.map { "$it · $bpm" } + q.last()
             }
+            if (where.isNullOrEmpty()) return plain
+            if (q.isEmpty()) return listOfNotNull(bpm?.let { "$where · $it" }, where)
+            return (listOfNotNull(bpm?.let { "${q.first()} · $it" }) + q).map { "$where · $it" }
         }
+
+        /** Where the song in [s] plays from, for [line]: null when nothing plays or a remote device plays it. */
+        fun source(s: PlayerState): Source? = s.track?.id?.source?.takeIf { !s.output.remote || it == Source.SPOTIFY }
     }
 }
 

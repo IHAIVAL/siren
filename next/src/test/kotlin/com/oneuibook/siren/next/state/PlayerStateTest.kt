@@ -60,4 +60,21 @@ class PlayerStateTest {
         assertEquals(null, Quality.of(sib.copy(output = OutputDevice("tv", "Living room TV", OutputDevice.Kind.CONNECT))))
         assertEquals(Quality.SPOTIFY_WEB, Quality.of(sib.copy(output = OutputDevice.THIS_PHONE)))
     }
+
+    /** User 12-12 "현재 재생중인 곡 재생소스 확인법 필요함": the quality line starts with where the song plays from, and keeps it when short. */
+    @Test fun theQualityLineSaysWhereTheSongPlaysFrom() {
+        val ytm = PlayerState(track = Track(TrackId("ytm:abcdefghijk"), "怪獣の花唄", "Vaundy"), fileQuality = Quality("AAC", 130, 0, 44.1f), bpm = 140f)
+        assertEquals(Source.YTM, Quality.source(ytm))
+        val l = Quality.line(ytm, "YouTube Music")
+        assertEquals("YouTube Music · AAC 130kbps 44.1kHz · 140 BPM", l.first())
+        assertEquals("YouTube Music · AAC", l.last())
+        assertTrue(l.all { it.startsWith("YouTube Music · ") })
+        // (without a name the line is as before)
+        assertEquals(Quality.line(ytm), Quality.line(ytm, null))
+        assertEquals("AAC 130kbps 44.1kHz · 140 BPM", Quality.line(ytm).first())
+        // (a song on another device: no source named, its quality is unknown)
+        val tv = PlayerState(track = Track(TrackId("ytm:abcdefghijk"), "t", "a"), output = OutputDevice("tv", "TV", OutputDevice.Kind.CONNECT))
+        assertEquals(null, Quality.source(tv))
+        assertEquals(listOf("Spotify"), Quality.line(PlayerState(track = Track(TrackId("spotify:x"), "t", "a"), output = OutputDevice("tv", "TV", OutputDevice.Kind.CONNECT)), "Spotify"))
+    }
 }

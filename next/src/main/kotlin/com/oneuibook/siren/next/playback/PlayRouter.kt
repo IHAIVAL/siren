@@ -24,8 +24,17 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
         if (mixed?.resume() == true) return
         when { local.owns -> local.toggle(); else -> spotify.toggle() }
     }
-    override fun next() { val q = mixedOn; when { q != null -> q.next(); local.owns -> local.next(); else -> spotify.next() } }
-    override fun previous() { val q = mixedOn; when { q != null -> q.prev(); local.owns -> local.previous(); else -> spotify.previous() } }
+    override fun next() {
+        val q = mixedOn
+        when {
+            q != null -> q.next()
+            local.owns -> local.next()
+            // (폴백 모드 with an account that can't play through Spotify: the songs after this one from YouTube Music)
+            skipFallback?.invoke() == true -> {}
+            else -> { moved(); spotify.next() }
+        }
+    }
+    override fun previous() { val q = mixedOn; when { q != null -> q.prev(); local.owns -> local.previous(); else -> { moved(); spotify.previous() } } }
     override fun seek(ms: Long) = when { local.owns -> local.seek(ms); else -> spotify.seek(ms) }
     override fun toggleShuffle() { val q = mixedOn; when { q != null -> q.toggleShuffle(); local.owns -> local.toggleShuffle(); else -> spotify.toggleShuffle() } }
     override fun cycleRepeat() { repeat() }
@@ -42,6 +51,12 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
      */
     var fallback: ((uris: List<String>, index: Int) -> Boolean)? = null
 
+    /** ⏭ on Spotify, asked first: true when 폴백 모드 took it (an account that can't play through Spotify). */
+    var skipFallback: (() -> Boolean)? = null
+
+    /** The user moved Spotify to another song (⏭ ⏮, a tapped song): 폴백 모드's watch leaves that change alone. */
+    var moved: () -> Unit = {}
+
     /** The last Spotify play asked (its songs, the tapped one, when): a play problem right after it goes to the fallback. */
     var lastAsked: Triple<List<String>, Int, Long>? = null
         private set
@@ -54,6 +69,7 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
     }
 
     private fun asked(uris: List<String>, index: Int): Boolean {
+        moved()
         if (uris.isEmpty()) { lastAsked = null; return false }
         lastAsked = Triple(uris, index, android.os.SystemClock.elapsedRealtime())
         return fallback?.invoke(uris, index) == true

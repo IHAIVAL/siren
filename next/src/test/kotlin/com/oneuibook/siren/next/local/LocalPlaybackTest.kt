@@ -30,6 +30,7 @@ class LocalPlaybackTest {
     private var abandoned = 0
     private var tookOver = 0
     private var failed = 0
+    private var held = 0
     private var broken = false
     /** 2.5.2 B-5: files answer their prepare only when the test says ([FakeVoice.ready]). */
     private var slowOpen = false
@@ -67,6 +68,9 @@ class LocalPlaybackTest {
         override fun abandon() { abandoned++ }
     }
 
+    /** The stream played to its length, then ended (a YouTube Music stream that ends early broke instead, user 12-12). */
+    private fun FakeVoice.playedOut() { at = dur; p.sync(); completed() }
+
     private fun songs(n: Int = 4) = (1..n).map {
         LocalSong(it.toLong(), "content://media/external/audio/media/$it", "Song $it", "Artist", "Album", 7L, 180_000L, 100L - it, 0, it, "lalbum:7", art = "content://media/external/audio/albums/7")
     }
@@ -84,6 +88,7 @@ class LocalPlaybackTest {
         clock = { clock }, random = { Random(7) }, later = { _, f -> ticks.add(f) }).also {
         it.onTakeOver = { tookOver++ }
         it.onFailed = { failed++ }
+        it.onStreamHeld = { held++ }
     }
 
     /** The voice of the song the player shows (with gapless on, the next song's voice is opened ahead too). */
@@ -246,7 +251,7 @@ class LocalPlaybackTest {
         library.load()
         p = player()
         p.play(ytmSongs(2), 1)
-        voices.last { it.song.ytm == "video000002" && !it.gone }.completed()
+        voices.last { it.song.ytm == "video000002" && !it.gone }.playedOut()
         assertEquals("Ytm 2", store.value.track?.title)
         assertFalse(store.value.playback.playing)
     }
@@ -273,7 +278,7 @@ class LocalPlaybackTest {
         assertEquals("Mix", store.value.context.name)
         assertEquals(ContextKind.NONE, store.value.context.kind)
         // (an autoplay song plays as "다음 자동 재생")
-        voices.last { it.song.ytm == "video000002" && !it.gone }.completed()
+        voices.last { it.song.ytm == "video000002" && !it.gone }.playedOut()
         assertEquals("Radio 1", store.value.track?.title)
         assertEquals(ContextKind.AUTOPLAY, store.value.context.kind)
         assertTrue(store.value.playback.playing)
@@ -282,7 +287,7 @@ class LocalPlaybackTest {
     @Test fun theListEndingBeforeTheAnswerPlaysItWhenItComes() {
         withRadio()
         p.play(ytmSongs(1), 0)
-        voices.last { !it.gone }.completed()
+        voices.last { !it.gone }.playedOut()
         assertFalse(store.value.playback.playing)
         radioAsks.last().third(radioSongs(1, 2), "")
         assertEquals("Radio 1", store.value.track?.title)
@@ -363,17 +368,68 @@ class LocalPlaybackTest {
 
     @Test fun aBrokenStreamIsOpenedAgainOnceAtItsPlace() {
         p.play(ytmSongs(2), 0)
-        clock += 30_000; p.sync()
         val first = ytmNow
+        clock += 30_000; first.at = 30_000; p.sync()
         first.failed()
         val again = ytmNow
         assertTrue(first.gone)
         assertEquals("video000001", again.song.ytm)
         assertEquals("Ytm 1", store.value.track?.title)
         assertEquals(0, failed)
-        // (a second break: as a file's, the next song)
+        // (a second break: held at its place, paused; never the next song, user 12-12 "스크롤 만지니 다음곡..?". Was: the
+        // next song, as a file's)
+        assertEquals(30_000L, again.at)
+        clock += 5_000; again.at = 35_000; p.sync()
         again.failed()
-        assertEquals(1, failed)
+        assertEquals(0, failed)
+        assertEquals(1, held)
+        assertEquals("Ytm 1", store.value.track?.title)
+        assertFalse(store.value.playback.playing)
+        assertEquals(35_000L, store.value.playback.positionMs)
+        // ▶ opens it there once more
+        p.toggle()
+        val third = ytmNow
+        assertTrue(third.on)
+        assertEquals(35_000L, third.at)
+    }
+
+    /** User 12-12 "플리를 풀백될 노래로 재생시 다음 재생에 플리 로딩 안됨": the list's later songs join the playing one. */
+    @Test fun songsLookedUpLaterJoinTheListStillPlaying() {
+        p.play(ytmSongs(2), 0, null, "YouTube Music")
+        val token = p.listToken()
+        val more = (3..4).map { LocalSong.ofYtm("video00000$it", "Ytm $it", "Singer", "", 0L, "") }
+        assertTrue(p.append(more, token))
+        assertEquals(listOf("Ytm 2", "Ytm 3", "Ytm 4"), store.value.upNext.map { it.title })
+        p.next(); p.next(); p.next()
+        assertEquals("Ytm 4", store.value.track?.title)
+        // (another list now: nothing more is added to it)
+        p.play(songs(2), 0)
+        assertFalse(p.append(more, token))
+        assertEquals(listOf("Song 2"), store.value.upNext.map { it.title })
+    }
+
+    /** User 12-12 recording: 怪獣の花唄 (YouTube Music) dragged to 45 %, it showed 0:00 and the next song came. */
+    @Test fun aStreamThatEndsRightAfterASeekIsNotTheEndOfTheSong() {
+        p.play(ytmSongs(2), 0)
+        val first = ytmNow
+        p.seek(81_000)
+        first.completed()
+        assertEquals("opened again at its place", "Ytm 1", store.value.track?.title)
+        val again = ytmNow
+        assertTrue(first.gone)
+        assertEquals(81_000L, again.at)
+        assertTrue(store.value.playback.playing)
+        // (it ends early once more: held there, paused, not skipped)
+        again.completed()
+        assertEquals("Ytm 1", store.value.track?.title)
+        assertFalse(store.value.playback.playing)
+        assertEquals(81_000L, store.value.playback.positionMs)
+        assertEquals(1, held)
+        assertEquals(0, failed)
+        // (a real end still goes on: the song played to its length)
+        p.toggle()
+        ytmNow.at = 179_500; clock += 1; p.sync()
+        ytmNow.completed()
         assertEquals("Ytm 2", store.value.track?.title)
     }
 

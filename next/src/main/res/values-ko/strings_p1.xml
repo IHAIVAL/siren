@@ -107,4 +107,6 @@
     <string name="acc_manage">계정 관리</string>
     <string name="acc_note">카드를 누르면 그 서비스가 메인 재생이 됩니다. 홈, 탐색, 보관함, 검색이 메인 재생으로 고른 서비스 기준으로 바뀝니다. 내 기기 음악은 어느 쪽에서든 함께 쓸 수 있어요.</string>
     <string name="acc_main_value">메인 재생: %s</string>
+    <string name="playing_from_fallback">YouTube Music (폴백)</string>
+    <string name="stream_held">스트림이 끊겨서 이 자리에 멈췄어요. ▶를 누르면 여기서 이어서 재생해요.</string>
 </resources>

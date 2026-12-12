@@ -57,4 +57,25 @@ class YtmFallbackTest {
         val got = YtmFallback.resolve(wants) { q -> if (q.startsWith("B")) emptyList() else listOf(song(q.take(1), q.take(1), "X")) }
         assertEquals("a song not found is left out", listOf("A", "C"), got.map { it.id })
     }
+
+    /** User 12-12 "풀백되는 노래 가끔 딴거 나옴": Coda's BLOODY STREAM played as a stranger's cover video. */
+    @Test fun aStrangersVideoOrAnotherSongIsNeverTaken() {
+        val w = YtmFallback.Want("spotify:track:b", "BLOODY STREAM", "Coda", 262_000)
+        val cover = song("cover", "Coda - Bloody Stream Acoustic Cover", "Agunkinz", 267_000, YtmKind.VIDEO)
+        val other = song("other", "Sono Chi no Sadame", "Hiroaki Tommy Tominaga", 262_500)
+        assertNull("a cover by someone else, a song of the same length by another artist: none", YtmFallback.pick(w, listOf(cover, other)))
+        val right = song("right", "BLOODY STREAM", "Coda", 263_000)
+        assertEquals("right", YtmFallback.pick(w, listOf(cover, other, right))?.id)
+        // (a name written in another script: the same artist at the same length)
+        val jp = YtmFallback.Want("spotify:track:j", "死ぬか生きるか", "千葉雄喜", 165_000)
+        assertEquals("romaji", YtmFallback.pick(jp, listOf(song("romaji", "Shinuka Ikiruka", "千葉雄喜", 166_000)))?.id)
+        assertNull("the same artist, another length: another song", YtmFallback.pick(jp, listOf(song("x", "Shinuka Ikiruka", "千葉雄喜", 200_000))))
+    }
+
+    @Test fun theWholeListIsLookedUpNotOnlyTheFirstSongs() {
+        val uris = (1..30).map { "spotify:track:whole$it" }
+        uris.forEachIndexed { i, u -> YtmFallback.saw(u, "Song $i", "X", 0) }
+        assertEquals(YtmFallback.AHEAD, YtmFallback.wants(uris, 2).size)
+        assertEquals(28, YtmFallback.wants(uris, 2, YtmFallback.LIST_MAX).size)
+    }
 }

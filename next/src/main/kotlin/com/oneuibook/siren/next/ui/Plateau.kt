@@ -251,7 +251,7 @@ fun Plateau(
             if (artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityItem.copy(alpha = 0f)
             else qualityItem.copy(box = LBox(l, artistItem.box.t, artistItem.box.r, artistItem.box.b))
         }
-        FitLabel(Quality.line(s), qualityShown, if (qualityOnArtist) fg.copy(alpha = 0.5f) else qualityInk, shadow,
+        FitLabel(Quality.line(s, playingFrom(s)), qualityShown, if (qualityOnArtist) fg.copy(alpha = 0.5f) else qualityInk, shadow,
             center = if (qualityOnArtist) 0f else 1f - compact, onClick = actions::quality,
             look = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk))
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
@@ -516,6 +516,20 @@ internal const val TAG_PILL = "lyric_pill"
 internal val FaceTop = androidx.compose.ui.semantics.SemanticsPropertyKey<Float>("FaceTop")
 
 /** The quality line: the longest of its texts that fits; centred on the full plateau, left on the compact one. */
+/**
+ * The name of where the song plays from, at the head of the quality line (user 12-12 "현재 재생중인 곡 재생소스 확인법
+ * 필요함"): Spotify, YouTube Music (a fallback's stand-in says so), this device. Null on a remote device's song.
+ */
+@Composable
+internal fun playingFrom(s: com.oneuibook.siren.next.state.PlayerState): String? = when (Quality.source(s)) {
+    com.oneuibook.siren.next.state.Source.SPOTIFY -> stringResource(R.string.nav_source_spotify)
+    com.oneuibook.siren.next.state.Source.YTM ->
+        if (com.oneuibook.siren.next.ytm.YtmFallback.isStandIn(s.track?.id?.local.orEmpty())) stringResource(R.string.playing_from_fallback)
+        else stringResource(R.string.nav_source_ytm)
+    com.oneuibook.siren.next.state.Source.LOCAL -> stringResource(R.string.nav_source_local)
+    null -> null
+}
+
 @Composable
 private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, shadow: Shadow, center: Float, onClick: () -> Unit,
                      look: QualityLine = QualityLine()) {

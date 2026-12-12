@@ -39,7 +39,18 @@ class PlayerMenus(
         val now = app.routes.now.value.current
         val e = ArrayList<MenuEntry>()
         val q = Quality.of(s)
-        e += MenuEntry(if (q != null) str(R.string.snd_song_fmt, q.steps().first() + " · " + str(R.string.snd_song_web)) else str(R.string.snd_song_unknown), BIcon.WAVE)
+        // (user 12-12 "재생소스 확인법": the song's source first; "web player quality" only for Spotify's, whose figures are its web player's)
+        val src = Quality.source(s)
+        val from = when (src) {
+            com.oneuibook.siren.next.state.Source.SPOTIFY -> str(R.string.nav_source_spotify)
+            com.oneuibook.siren.next.state.Source.YTM -> if (com.oneuibook.siren.next.ytm.YtmFallback.isStandIn(s.track?.id?.local.orEmpty()))
+                str(R.string.playing_from_fallback) else str(R.string.nav_source_ytm)
+            com.oneuibook.siren.next.state.Source.LOCAL -> str(R.string.nav_source_local)
+            null -> null
+        }
+        val figures = q?.steps()?.first()?.let { if (src == com.oneuibook.siren.next.state.Source.SPOTIFY) it + " · " + str(R.string.snd_song_web) else it }
+        val songLine = listOfNotNull(from, figures).joinToString(" · ")
+        e += MenuEntry(if (songLine.isNotEmpty()) str(R.string.snd_song_fmt, songLine) else str(R.string.snd_song_unknown), BIcon.WAVE)
         val kind = when (now?.kind) {
             OutputDevice.Kind.BLUETOOTH -> str(R.string.snd_kind_bt)
             OutputDevice.Kind.USB -> str(R.string.snd_kind_usb)

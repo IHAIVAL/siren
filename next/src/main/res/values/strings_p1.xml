@@ -107,4 +107,6 @@
     <string name="acc_manage">Manage account</string>
     <string name="acc_note">Tap a card to make that service your main one. Home, Explore, Library and Search follow it. Your on-device music works with either.</string>
     <string name="acc_main_value">Main: %s</string>
+    <string name="playing_from_fallback">YouTube Music (fallback)</string>
+    <string name="stream_held">The stream broke here, so the song paused. Press ▶ to go on from here.</string>
 </resources>

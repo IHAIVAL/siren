@@ -153,6 +153,16 @@ class SpotifyPlayback(
     private var skipUntil = 0L
     private var repeatFixTrack: String? = null
     private var repeatFixes = 0
+    /** The song the in-app device last named and the furthest place it reported in it (폴백 모드's watch). */
+    @Volatile private var heard: Pair<String, Long> = "" to 0L
+
+    /** When the in-app device first named the song it names now (clock ms). */
+    @Volatile var heardFrom = Long.MIN_VALUE / 2
+        private set
+
+    /** How far the in-app device itself said song [trackId] got (0: not reported). */
+    fun heardMs(trackId: String): Long = heard.takeIf { it.first == trackId }?.second ?: 0L
+
     /** When the in-app device last said it plays; and which play the "no sound" check belongs to. */
     @Volatile private var soundAt = Long.MIN_VALUE / 2
     @Volatile private var playSeq = 0
@@ -357,6 +367,8 @@ class SpotifyPlayback(
         val mine = device.deviceId ?: return
         endFadeIn(s)
         if (!s.paused) soundAt = clock()
+        if (heard.first != s.trackId) heardFrom = clock()
+        heard = if (heard.first == s.trackId) s.trackId to maxOf(heard.second, s.positionMs) else s.trackId to s.positionMs
         if (yielded) return
         if (transferTo?.id == mine) transferTo = null
         if (reportedDevice != null && reportedDevice!!.id != mine) {
