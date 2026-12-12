@@ -857,6 +857,65 @@ abstract class BehaviourRig {
             lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE, was.first); lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, was.second)
             at(1f, 1f)
         }
+        if (kind() == WindowKind.FOLD_SPLIT) run {
+            // LT1 (b87, user 12-12 "업데이트하고 전환시 가사 리프레시?", recording: after split ↔ full with the lyrics open
+            // the column went empty and the lines came back one by one ~0.4 s after the move): frame by frame through the
+            // move and 0.8 s after it, both ways, the lyrics column keeps its lines drawn (the size still changes at rest,
+            // L12: the cover screen's size in the split, the main screen's in the full window)
+            val lp = app.browse.lyrics
+            val was = lp.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE) to lp.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE)
+            lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE, 22f); lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, 30f)
+            // the lyric letters in [box]: 4dp cells whose brightest and darkest pixels are [INK_EDGE] apart (letters dim over
+            // a light background still count; the blurred background alone has no such edge)
+            fun ink(b: Bitmap, box: LBox): Int {
+                val x0 = (box.l * d).toInt().coerceIn(0, b.width - 1); val x1 = (box.r * d).toInt().coerceIn(x0 + 1, b.width)
+                val y0 = (box.t * d).toInt().coerceIn(0, b.height - 1); val y1 = (box.b * d).toInt().coerceIn(y0 + 1, b.height)
+                val px = IntArray((x1 - x0) * (y1 - y0)); b.getPixels(px, 0, x1 - x0, x0, y0, x1 - x0, y1 - y0)
+                val cell = (4f * d).toInt().coerceAtLeast(2); var n = 0
+                var cy = 0
+                while (cy < y1 - y0) {
+                    var cx = 0
+                    while (cx < x1 - x0) {
+                        var hi = 0; var lo = 255
+                        for (yy in cy until minOf(cy + cell, y1 - y0)) for (xx in cx until minOf(cx + cell, x1 - x0)) {
+                            val c = px[yy * (x1 - x0) + xx]; val v = ((c shr 16 and 255) + (c shr 8 and 255) + (c and 255)) / 3
+                            if (v > hi) hi = v; if (v < lo) lo = v
+                        }
+                        if (hi - lo >= INK_EDGE) n++
+                        cx += cell
+                    }
+                    cy += cell
+                }
+                return n
+            }
+            fun rested(): Int { var m = 0; repeat(12) { Thread.sleep(40); settle(200); m = maxOf(m, ink(shot(), lay().lyrics)) }; return m }
+            for ((from, to) in listOf(0f to 1f, 1f to 0f)) {
+                app.store.update { it.copy(playback = it.playback.copy(positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
+                at(1f, from, 1f)
+                val before = rested()
+                motion.run(motion.expand, to)
+                val seen = ArrayList<Pair<Float, Int>>()
+                var after = 0
+                for (i in 0 until 120) {
+                    Thread.sleep(6); Frames.run(16)
+                    val b = shot()
+                    seen += motion.expand.value to ink(b, lay().lyrics)
+                    if (System.getenv("LT1_DUMP") != null) File(File("build/outputs/ui-screens/lt1").apply { mkdirs() }, "${w.toInt()}_${if (to > from) "full" else "split"}_${"%03d".format(i)}.png").outputStream().use {
+                        Bitmap.createScaledBitmap(b, b.width / 3, b.height / 3, true).compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                    if (motion.expand.value == to && after++ >= 50) break
+                }
+                val rest = rested()
+                val low = seen.minByOrNull { it.second }
+                val floor = minOf(before, rest) / 2
+                check("LT1", "가사 열고 스플릿 ↔ 전체화면: 이동 중과 끝난 뒤 가사 줄이 사라졌다 다시 그려지지 않음 (${if (to > from) "전체로" else "스플릿으로"})",
+                    before > 20 && rest > 20 && low != null && low.second >= floor,
+                    "before=$before rest=$rest low=${low?.second}@e=${low?.first} frames=${seen.size} ink=" + seen.joinToString(" ") { it.second.toString() })
+            }
+            lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.COVER_PAGE, was.first); lp.setSp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.MAIN_PAGE, was.second)
+            app.store.update { it.copy(playback = it.playback.copy(positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime())) }
+            at(1f, 1f)
+        }
         run {
             // P10, S12 (b32 item 2, user 12-06 two recordings: pulling the music bar up, the pages narrowed with the pane on
             // every frame (the recent tiles resizing, a black gap beside the pages) and the bar just vanished; "재생바 →
@@ -2514,3 +2573,5 @@ class BehaviourTest : BehaviourRig() {
 
 /** Brightest-less-darkest level within 12dp by which drawn lyric text stands out from the blurred background behind it. */
 private const val LINES_SHOW = 60
+/** (LT1) Brightest-less-darkest level within a 4dp cell that a lyric letter's edge reaches, dim lines included. */
+private const val INK_EDGE = 28
