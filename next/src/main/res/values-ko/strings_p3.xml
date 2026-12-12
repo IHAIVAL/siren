@@ -24,6 +24,10 @@
     <string name="upl_ask_yes_spotify">Spotify 곡으로 재생</string>
     <string name="upl_ask_no">재생하지 않기</string>
     <string name="upl_delete">공용 플레이리스트 삭제</string>
+    <string name="upl_cover_photo">사진에서 고르기</string>
+    <string name="upl_cover_songs">곡 커버에서 고르기</string>
+    <string name="upl_cover_auto">기본 커버로 되돌리기</string>
+    <string name="upl_cover_done">커버를 바꿨어요</string>
     <string name="upl_empty">Spotify 곡과 기기 음악을 함께 묶는 공용 플레이리스트를 만들어 보세요.</string>
     <string name="like_queued">Spotify 요청 한도를 다 썼어요. 좋아요는 저장해 두고 한도가 풀리면 보낼게요.</string>
     <string name="like_queued_hours">Spotify 요청 한도를 다 썼어요. 좋아요는 저장해 두고 약 %1$d시간 뒤 한도가 풀리면 보낼게요.</string>

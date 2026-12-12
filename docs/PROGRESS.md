@@ -4995,3 +4995,14 @@ P2:
 - 새 라이브러리 없음(ExoPlayer·추출 라이브러리 안 씀). 클라우드에서 확인한 것: `www.youtube.com/youtubei/v1/player`가 ANDROID_VR 두 버전 모두 오디오 형식 4개를 평문 주소로 줌(12-12). googlevideo.com은 클라우드에서 막혀 있어 실제 바이트와 재생은 기기에서만 확인됩니다.
 - 이번 범위 밖(제안만): 앱을 다시 켰을 때 YTM 대기열 복원(지금은 로컬 곡만 복원), 목록 끝의 YTM 자동 재생(라디오), YTM 앨범·플레이리스트 페이지(앱에 화면이 없음), YTM 곡의 ＋/공용 플레이리스트(`Entry.fromTrack`이 YTM을 받지 않아 ＋는 아무것도 안 함), `VideoOcr`의 player 요청과 클라이언트 목록을 `YtmStream`과 하나로 합치기.
 - [실기기] 확인 목록: 자가 진단 "youtube music" 두 줄이 PASS인지 / 검색 YouTube Music 칩에서 곡을 누르면 몇 초 안에 소리가 나는지 / 탐색(앞뒤로 이동) / 다음 곡 / 화면 끄고 5분 이상 재생 / 음질 줄(AAC 130kbps 등) / 출력 전환(버즈 ↔ 휴대폰) / 알림·잠금화면 컨트롤.
+
+### b83 묶음 나 9: 공용 플레이리스트 커버 편집 (12-12, 스레드 "Add cover editing to shared playlists", 브랜치 `claude/project-thread-8jcan7`, `claude/project-thread-ys1lez` @ 787a6569(2.6.0) 위)
+
+계획: `/mnt/project-files/next-009-feedback/b83-round.md` 9번. 사용자 12-12 "공용플리 커버 편집기능 추가", 다른 기능 스레드와 동시에.
+
+- 830bd3d5: `UnifiedPlaylists.Playlist.cover`(JSON `cover`). 비면 첫 곡 그림(예전 그대로). 사진은 `files/covers/<id>.jpg`(폰 앨범 커버와 같은 폴더, LocalArt가 읽는 유일한 `file://` 폴더라 허용 범위를 넓히지 않음), 키는 `file://…?v=<시각>`이라 바꿀 때마다 메모리 캐시가 새로 읽음. 곡 그림은 이 플리 곡들의 그림만 고를 수 있음. 기본으로 되돌리기·곡 그림 고르기·플리 삭제 때 사진 파일도 지움. 다시 시작했을 때 파일이 없으면 첫 곡 그림. 커버를 읽는 곳은 모두 `coverArt()` 하나(목록 줄, 상세 헤더, ⋯ 시트, 추가 시트, 공용 플리 재생 컨텍스트).
+- 6f901ea9: `playlist/CoverImage.kt`: 시스템 사진 선택기 결과를 줄여 읽고(짧은 변 1024 이상 유지) 가운데 정사각형, 1024px 이하 JPEG 90, 임시 파일 뒤 교체. 권한·라이브러리 추가 없음.
+- b1862c19: 상세 페이지 ⋯ > "커버 변경" 시트: 사진에서 고르기 / 곡 커버에서 고르기(가로 줄, 고른 것은 테두리) / 기본 커버로 되돌리기(고른 게 있을 때만). 문자열 en/ko/ja.
+- 정하지 않은 것: 자르기 위치는 가운데 고정(사용자가 영역을 옮기는 편집기는 없음). 설정 백업에는 공용 플리 자체가 들어가지 않으므로 사진 파일도 없음.
+- 테스트: 로컬 `:next:testDebugUnitTest` 단위 전부 통과(새 `UnifiedPlaylistsCoverTest` 10, `CoverImageTest` 5, `SharedCoverSheetTest` 1), behaviour 전부 통과.
+[실기기]: 공용 플리 ⋯ > 커버 변경 > 사진 고르기 → 목록·상세·⋯ 시트 커버가 바뀌는지, 곡 커버 고르기, 기본으로 되돌리기, 플리 삭제.
