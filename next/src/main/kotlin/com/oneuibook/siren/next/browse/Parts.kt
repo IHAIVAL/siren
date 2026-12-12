@@ -278,16 +278,28 @@ fun TrackRow(
     val look = LocalLook.current
     val menu = LocalItemMenu.current
     val more = onMore ?: if ((it.isTrack || it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) && menu != null) ({ menu(it) }) else null
+    // (12-12 item 2, upstream Prism A1B8: the player's song wears four bars in place of its number, or over its picture,
+    // moving while it plays, still while paused; its title in the accent)
+    val now = LocalNowPlaying.current
+    val active = now?.matches(it) == true
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {
-            BasicText(lead, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text2))
+            if (active) PlayingBars(now!!.playing, look.accent, Modifier.size(26.dp, 44.dp))
+            else BasicText(lead, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text2))
         }
         if (number > 0) Box(Modifier.size(28.dp, 46.dp), contentAlignment = Alignment.Center) {
-            BasicText("$number", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
-        } else Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
+            if (active) PlayingBars(now!!.playing, look.accent, Modifier.size(28.dp, 46.dp))
+            else BasicText("$number", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
+        } else Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+            Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
+            if (active && lead == null) {
+                Box(Modifier.size(46.dp).background(Color(0x73000000), RoundedCornerShape(13.dp)))
+                PlayingBars(now!!.playing, Color.White, Modifier.size(46.dp))
+            }
+        }
         Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp)) {
-            BasicText(it.title, style = Type.rowTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(it.title, style = Type.rowTitle.copy(color = if (active) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // (user 12-03 "좋아요 한 노래는 탐색창에서도 보이게": the plateau's ✓ in every song list)

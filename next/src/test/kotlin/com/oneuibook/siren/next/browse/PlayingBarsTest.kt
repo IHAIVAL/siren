@@ -1,0 +1,97 @@
+package com.oneuibook.siren.next.browse
+
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+
+/**
+ * 12-12 item 2 (upstream Prism A1B8): the player's song wears four bars in its row — in a list, numbered or with its
+ * picture, and on an album page — moving while it plays, at rest while paused; no other row does.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-mdpi")
+class PlayingBarsTest {
+    private fun song(i: Int) = BrowseItem("track", "t$i", "spotify:track:t$i", "Song $i", "Artist")
+
+    @Test fun theRowIsThePlayersSongBySourceAndId() {
+        val sp = NowPlaying("spotify:t1", true)
+        assertTrue(sp.matches(song(1)))
+        assertFalse(sp.matches(song(2)))
+        assertFalse("another source's id that happens to be the same", sp.matches(BrowseItem("ysong", "t1", "ytm:t1", "x")))
+        val ytm = NowPlaying("ytm:dQw4w9WgXcQ", false)
+        assertTrue("a YouTube Music row", ytm.matches(BrowseItem("ysong", "dQw4w9WgXcQ", "ytm:dQw4w9WgXcQ", "x")))
+        assertTrue("a YouTube Music song kept on the phone's list", ytm.matches(BrowseItem("ltrack", "ytm:dQw4w9WgXcQ", "ytm:dQw4w9WgXcQ", "x")))
+        val local = NowPlaying("local:42", true)
+        assertTrue(local.matches(BrowseItem("ltrack", "local:42", "content://media/external/audio/media/42", "x")))
+        assertFalse(local.matches(BrowseItem("ltrack", "local:43", "content://media/external/audio/media/43", "x")))
+        assertFalse(NowPlaying("", true).matches(BrowseItem("track", "", "", "x")))
+    }
+
+    @Test fun barsMoveWhilePlayingAndRestWhilePaused() {
+        assertArrayEquals(IDLE, FloatArray(4) { height(it, 1.0, false) }, 0f)
+        assertArrayEquals("paused: the same at any time", IDLE, FloatArray(4) { height(it, 7.3, false) }, 0f)
+        val a = FloatArray(4) { height(it, 1.0, true) }
+        val b = FloatArray(4) { height(it, 1.2, true) }
+        assertFalse("playing: they move", a.contentEquals(b))
+        for (t in 0..200) for (i in 0..3) assertTrue(height(i, t / 37.0, true) in 0f..1f)
+    }
+
+    private fun root(v: View): RootForTest? {
+        if (v is RootForTest) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+
+    @Test fun onlyThePlayersSongsRowWearsTheBars() {
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        var now by mutableStateOf<NowPlaying?>(null)
+        act.setContent {
+            CompositionLocalProvider(LocalLook provides Look(dark = false), LocalNowPlaying provides now) {
+                Column(Modifier.width(411.dp)) {
+                    TrackRow(song(1), false, {})
+                    TrackRow(song(2), false, {}, number = 2)
+                    TrackRow(song(3), false, {}, lead = "3")
+                    AlbumHead.Song(song(4), 4, false, "Artist", false) {}
+                }
+            }
+        }
+        fun bars(): Int {
+            ShadowLooper.idleMainLooper()
+            val r = root(act.window.decorView)!!
+            r.measureAndLayoutForTest()
+            return all(r.semanticsOwner.unmergedRootSemanticsNode).count { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_PLAYING_BARS }
+        }
+        assertEquals("nothing playing: no bars", 0, bars())
+        for (i in 1..4) {
+            now = NowPlaying("spotify:t$i", false)
+            assertEquals("song $i paused", 1, bars())
+        }
+        now = NowPlaying("spotify:t9", false)
+        assertEquals("a song not in the list", 0, bars())
+    }
+}

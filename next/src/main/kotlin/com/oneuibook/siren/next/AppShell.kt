@@ -308,7 +308,9 @@ private fun Pages(
         val backdrop = rememberHazeState()
         // (the pages size their cards for the app's window, as the shell measured it)
         androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h),
-            com.oneuibook.siren.next.browse.LocalSplitMove provides move) {
+            com.oneuibook.siren.next.browse.LocalSplitMove provides move,
+            // (12-12 item 2: the song rows' playing mark)
+            com.oneuibook.siren.next.browse.LocalNowPlaying provides s.track?.let { t -> com.oneuibook.siren.next.browse.NowPlaying(t.id.value, s.playback.playing) }) {
             BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
                 padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
