@@ -311,12 +311,12 @@ fun LyricsSourceLine(text: String, top: Boolean, onTap: () -> Unit) {
  * library draws a caption at full strength from the line's first moment. A line taller than the room grows upward,
  * never smaller (0.0.7 feedback 2, "작아지는 문제"); with [fit] (the raised block's line, at the window's top) it is
  * drawn smaller instead, all of it. [captions] false: the original line only (0.0.7 feedback 4). A break shows the
- * library's breathing dots.
+ * library's breathing dots. [onTop] hears where the drawn line starts, px from the box's top (b83 item 6).
  */
 @Composable
 fun LyricsPreview(
     lines: List<Shown>, position: () -> Long, modifier: Modifier = Modifier, style: LyricsStyle = LyricsStyle.DEFAULT,
-    fit: Boolean = false, captions: Boolean = true,
+    fit: Boolean = false, captions: Boolean = true, onTop: ((Float) -> Unit)? = null,
 ) {
     val now = clock(position)
     val lyrics = remember(lines) { LyricsAcc.convert(lines.map { it.copy(caption = null) }) }
@@ -331,7 +331,7 @@ fun LyricsPreview(
     SlotFade(slot.key(), modifier) { key, fade ->
         // (old 12-03 22:24: the library keeps 16dp each side of a line; the line is laid out 32dp wider than the box and
         // 16dp to its left, so its text starts at the box's edge, under the plateau's title)
-        Fitted(Modifier.fillMaxSize(), fit, shadow = true, alpha = fade) {
+        Fitted(Modifier.fillMaxSize(), fit, shadow = true, alpha = fade, onTop = onTop) {
             if (key <= -2) {
                 val b = slot as? Slot.Break
                 if (b != null) KaraokeBreathingDots(
@@ -441,7 +441,8 @@ private const val FIT_MIN = 0.5f
  * top; with [fit], it is drawn smaller about its text's bottom left instead.
  */
 @Composable
-private fun Fitted(modifier: Modifier, fit: Boolean, shadow: Boolean = false, alpha: () -> Float = { 1f }, content: @Composable () -> Unit) {
+private fun Fitted(modifier: Modifier, fit: Boolean, shadow: Boolean = false, alpha: () -> Float = { 1f }, onTop: ((Float) -> Unit)? = null,
+                   content: @Composable () -> Unit) {
     Layout(content, modifier) { ms, c ->
         val inset = LINE_INSET.dp.roundToPx()
         val w = c.maxWidth + 2 * inset
@@ -449,6 +450,8 @@ private fun Fitted(modifier: Modifier, fit: Boolean, shadow: Boolean = false, al
         layout(c.maxWidth, c.maxHeight) {
             if (p == null) return@layout
             val k = if (fit && p.height > c.maxHeight && p.height > 0) max(FIT_MIN, c.maxHeight.toFloat() / p.height) else 1f
+            // (b83 item 6: where the line's drawing starts, px from the box's top, over it when negative)
+            onTop?.invoke(c.maxHeight - p.height * k)
             p.placeWithLayer(-inset, c.maxHeight - p.height) {
                 scaleX = k; scaleY = k
                 // (the whole line's layer, overflow above the box included: the shadow never cuts the line, b65 G9)

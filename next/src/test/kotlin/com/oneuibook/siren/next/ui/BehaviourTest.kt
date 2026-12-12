@@ -1779,6 +1779,28 @@ abstract class BehaviourRig {
                 settle(600)
                 check("G2", "앨범 그림 누르면 다시 커버", textIn(name, LBox(l.pane.l, l.pane.t, l.pane.r, maxOf(c.b, l.preview.b))) == null, allTexts())
             }
+            run {
+                // b83 items 6, 6b and 5 (user 12-12, album side of Mercury with the plateau up): the album's songs end 8dp
+                // over the preview's drawn line; the queue coming turns the cover back (nothing of the album side through
+                // the sheet)
+                fun tags() = nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+                val drv = com.oneuibook.siren.next.selftest.SelfTest.drive as? PlayerDrive
+                at(1f)
+                settle(400)
+                // (the cover where it is now)
+                val cc = lay().cover
+                hold(cc.cx, cc.t + cc.h * 0.4f)
+                settle(1500)
+                val flipped = TAG_BACK_THUMB in tags()
+                val (end, top) = drv?.albumEnd?.invoke() ?: (Float.NaN to Float.NaN)
+                val pre = lay().preview
+                val clear = pre.h <= 1f || (!end.isNaN() && !top.isNaN() && end <= top - 7.5f)
+                check("B83-6", "앨범면: 곡 목록이 미리보기 가사 줄 8dp 위에서 끝남", flipped && clear, "flipped=$flipped end=$end top=$top preview=$pre")
+                at(1f, sheet = 1f)
+                settle(800)
+                check("B83-6b", "앨범면에서 다음 곡 목록 열면 커버로 돌아가고 앨범면이 비치지 않음",
+                    TAG_BACK_THUMB !in tags(), "tags=${tags().filter { it.startsWith("back") }}")
+            }
             at(1f)
             val pl = lay().plateau
             val who = textIn("IVE", pl)

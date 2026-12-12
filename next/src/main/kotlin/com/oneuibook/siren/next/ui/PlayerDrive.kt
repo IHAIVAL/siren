@@ -16,6 +16,8 @@ class PlayerDrive(private val motion: PlayerMotion) : Drive {
     @Volatile var pane: () -> Box? = { null }
     /** The Canvas clip on the stage now, as one line; set by the screen. */
     @Volatile var clipNow: () -> String? = { null }
+    /** b83 item 6: the album side's songs' end and the preview's drawn top, dp in the window (tests). */
+    @Volatile var albumEnd: () -> Pair<Float, Float> = { Float.NaN to Float.NaN }
 
     override fun state(): DriveState {
         val m = motion

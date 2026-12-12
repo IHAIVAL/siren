@@ -207,6 +207,8 @@ fun PlayerScreen(
     // (b83 item 13: the lyrics of the song shown, while there are no lines: still looked for, or none found; else null)
     val waiting: LyricsFor? = if (words != null) null
         else s.track?.takeIf { shown.track?.id == it.id }?.let { found[it.id] }?.takeIf { it == LyricsFor.Looking || it == LyricsFor.None }
+    // (b83 item 6: where the preview's line starts being drawn, px from its box's top; the album side ends over it)
+    val previewTop = remember { androidx.compose.runtime.mutableFloatStateOf(Float.NaN) }
     val pos = { s.playback.positionAt(android.os.SystemClock.elapsedRealtime()) }
     // (b67 C2: the lyrics read the app's one lyric clock, which eases to each report instead of jumping; the bar keeps [pos])
     val lyricNow = { app.lyricClock.at(s.playback, s.track?.id, android.os.SystemClock.elapsedRealtime()) }
@@ -489,6 +491,11 @@ fun PlayerScreen(
         // (the window's width now: a turn keeps the kind on the unfolded 폴드 울트라, so the gesture's own copy would be stale)
         val winW by androidx.compose.runtime.rememberUpdatedState(win.w)
         androidx.compose.runtime.LaunchedEffect(shownId) { moves.shown(shownId); moves.flipBackNow(); com.oneuibook.siren.next.playback.SkipTrace.shown(shownId) }
+        // (b83 item 6b, user 12-12: the queue opened over the album side showed it through the sheet, and the lyrics' preview
+        // over its header. The queue, the song info or the lyrics coming turn the cover back at once; the side is not drawn
+        // and takes no touch while they are there)
+        val awayFromCover = motion.sheet.targetValue > 0f || motion.lyrics.targetValue > 0f
+        androidx.compose.runtime.LaunchedEffect(awayFromCover) { if (awayFromCover) moves.flipBackNow() }
         androidx.compose.runtime.LaunchedEffect(s.track?.id) { com.oneuibook.siren.next.playback.SkipTrace.state(s.track?.id) }
         val pageable = { motion.open.value >= 0.95f && motion.progress.lyrics <= 0.001f && motion.progress.sheet <= 0.001f && swipeUp() &&
             moves.flip.value <= 0.001f && moves.flipTo <= 0f }
@@ -523,6 +530,14 @@ fun PlayerScreen(
         // flipRect = max(nowLineTapTop − 4dp, cover's foot), nowLineTapTop 48dp over the line's foot. Under it everything
         // stays: the line itself and the mirror. Ally QA 12-06: Next turned the whole stage and hid the line)
         fun region(l: PlayerLayout) = maxOf(if (l.preview.h > 1f) l.preview.b - 52f else 0f, l.cover.b)
+        // (b83 item 6: the album side's songs end BACK_CLEAR over the preview's drawn line: where it starts as it last
+        // reported, else one line over the box's foot)
+        fun albumEnd(l: PlayerLayout): Float {
+            if (l.preview.h <= 1f || words == null || l.previewPill) return region(l)
+            val t = previewTop.floatValue
+            val top = if (t.isNaN()) l.preview.b - 22f * 1.3f else l.preview.t + t / d.density
+            return minOf(region(l), top - BACK_CLEAR)
+        }
         val coverMoves = Modifier.pointerInput(kind) {
             val vt = VelocityTracker()
             var on = false
@@ -592,6 +607,7 @@ fun PlayerScreen(
         }
         // (the self test's control set and the emulator script's reset between its sections, one set: 2.0.0 b68 S1)
         val drive = remember(motion) { PlayerDrive(motion) }
+        drive.albumEnd = { albumEnd(layShown) to (layShown.preview.t + previewTop.floatValue / d.density) }
         drive.split = kind.split
         drive.pane = { layShown.pane }
         drive.clipNow = { clipShow.clip?.let { c -> "clip ${c.w}x${c.h}, shown ${"%.2f".format(java.util.Locale.US, clipShow.k)}" + (if (clipCovered) ", cover chosen" else "") } }
@@ -841,10 +857,22 @@ fun PlayerScreen(
             // (old setTopInset: 24dp under the status bar, 52 in the pane beside the pages. Ally QA 12-06: Next's back
             // began 12dp higher, so the same tap fell on another row)
             val backTop = if (kind.split && motion.expand.value < 0.5f) 52f else 24f
-            if (fk >= 0.5f) AlbumBack(app, s.track, if (o.t <= 0.5f) win.insets.top + backTop else backTop,
+            if (fk >= 0.5f && !awayFromCover) AlbumBack(app, s.track, if (o.t <= 0.5f) win.insets.top + backTop else backTop,
                 Modifier.at(flipBox).graphicsLayer {
                     rotationY = (fk - 1f) * 180f
                     cameraDistance = 12f * size.width / (density * 160f)
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                }.drawWithContent {
+                    // (b83 item 6, user 12-12: the album's songs ran on under the preview's line, drawn over the 10th row.
+                    // They end BACK_CLEAR over where the line's drawing starts, the last BACK_FADE fading out)
+                    val end = (albumEnd(layNow) - flipBox.t).dp.toPx()
+                    if (end >= size.height) { drawContent(); return@drawWithContent }
+                    clipRect(0f, 0f, size.width, end) {
+                        this@drawWithContent.drawContent()
+                        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent,
+                            startY = end - BACK_FADE.dp.toPx(), endY = end), size = androidx.compose.ui.geometry.Size(size.width, end),
+                            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                    }
                 }, back = { moves.toggleFlip() }, leave = { moves.flipBackNow(); leave(motion, kind) })
             Box(Modifier.at(lay.cover).ciMark("cover"))
             for (g in lay.ghosts) when (g.part) {
@@ -900,7 +928,7 @@ fun PlayerScreen(
                     }.tap { motion.toggleLyrics() }
                     // (b83 item 1: a phone on its side shows the raised block's one-line pill over the full card instead)
                     if (lay.previewPill) LyricPill(pre, lpos, at, PILL_STYLE, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open))
-                    else LyricsPreview(pre, lpos, at, previewStyle)
+                    else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it })
                 }
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
@@ -1214,6 +1242,9 @@ private const val CHIP_R = CHIP_H * 0.32f
 private const val START_NOW_MS = 4500L
 /** The raised block's line without its translation: this much larger than before (0.0.7 feedback 4; it took 15.3sp + a 12sp caption). */
 private const val RAISED_LINE_K = 1.35f
+/** The album side's songs end this far over the preview's drawn line, fading out over the last [BACK_FADE] (b83 item 6). */
+private const val BACK_CLEAR = 8f
+private const val BACK_FADE = 24f
 /** The lyrics page's word while there are no lines (b83 item 13). */
 private const val WAIT_SP = 20f
 internal const val TAG_PAGE_WAIT = "lyrics_wait"
