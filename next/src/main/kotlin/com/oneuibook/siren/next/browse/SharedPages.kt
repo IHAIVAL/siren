@@ -155,7 +155,9 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
     }
     PageFrame(p.name, padding, onBack = { m.back() }) {
         item(key = "head") {
-            BoxWithConstraints(Modifier.fillMaxWidth().testTag(SharedPages.TAG_DETAIL)) {
+            // (b97, user 12-13 "공용플리에 이 개좆같은 애니메이션 남아있네": laid out for the width the page has on the split's
+            // way, as the other pages' heads; it kept the whole window's width and jumped to the half's when the player was there)
+            BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current).testTag(SharedPages.TAG_DETAIL)) {
                 val s = min(228.dp, maxWidth - 120.dp)
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Art(p.coverArt().ifEmpty { null }, Modifier.padding(top = 8.dp).size(s).shadow(10.dp, RoundedCornerShape(14.dp)),
