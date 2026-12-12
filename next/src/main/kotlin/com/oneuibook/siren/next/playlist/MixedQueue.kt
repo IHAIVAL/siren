@@ -111,6 +111,8 @@ class MixedQueue(
     /** Brought back after a restart and not played yet: ▶ plays the song it was on ([resume]). */
     var waiting = false
         private set
+    /** The song the player showed when the queue came back ([restore]); another song after it is the outside's. */
+    private var restoredOn: TrackId? = null
 
     val isActive: Boolean get() = active && queue.isNotEmpty()
     fun fullQueue(): List<Entry> = ArrayList(queue)
@@ -190,11 +192,24 @@ class MixedQueue(
         standIn = null
         val cur = queue[index]
         waiting = cur.trackId() != playerOn
+        restoredOn = playerOn
         if (waiting && playerOn == null) backend.showPaused(cur)
         if (!cur.local) { spotifyStart = clock(); spotifyExpected = cur.id; spotifySawPlaying = false; lastPos = 0L }
         kept()
         backend.changed()
         return true
+    }
+
+    /**
+     * The player's song and whether it plays, on every change (2.5.2 review R3): while the queue waits after a restart,
+     * another song playing, or another song than the one shown at the restore (a Connect device's state, a play started
+     * outside the router), means the queue is not the one going on: it is put away, so ⏸ / ▶ is that song's and never
+     * starts the shared playlist on this phone (no playback moved unless asked).
+     */
+    fun follow(id: TrackId?, playing: Boolean) {
+        if (!waiting || !isActive || id == null) return
+        val cur = queue.getOrNull(index)?.trackId() ?: return
+        if (id != cur && (playing || id != restoredOn)) clearActive()
     }
 
     /** ▶ after a restart: the song the queue was on plays (from its start); false when there is nothing to resume. */

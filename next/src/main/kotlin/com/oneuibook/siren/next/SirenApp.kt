@@ -422,6 +422,7 @@ class SirenApp : Application() {
                 lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })
                 // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
                 val src = s.track?.id?.source
+                mixed.follow(s.track?.id, s.playback.playing)
                 if (mixed.isActive) mixed.overlay(s).let { o -> if (o !== s) store.update { mixed.overlay(it) } }
                 // (an on-device or Apple Music song's queue is its player's own)
                 else if (src != com.oneuibook.siren.next.state.Source.LOCAL && src != com.oneuibook.siren.next.state.Source.APPLE) upNext.follow(s)

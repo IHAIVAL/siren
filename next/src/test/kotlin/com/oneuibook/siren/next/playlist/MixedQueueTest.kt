@@ -416,4 +416,36 @@ class MixedQueueTest {
         assertFalse(q4.isActive)
         assertFalse("another playlist", q4.restore(saved, pl.copy(id = "p2"), null))
     }
+
+    /**
+     * 2.5.2 review R3: the queue brought back after a restart waits for ▶; another song playing (a Connect device's
+     * state, a play from outside the router) or another song shown puts it away, so ⏸ / ▶ never starts it on the phone.
+     */
+    @Test fun aWaitingQueueIsPutAwayWhenAnotherSongPlaysAndPlayThenDoesNotStartIt() {
+        q.play(pl, 0, false)
+        val saved = b.kept!!
+        val b2 = Fake()
+        val q2 = MixedQueue(b2, { now }, { Random(1) })
+        assertTrue(q2.restore(saved, pl, null))
+        q2.follow(s1.trackId(), false)
+        assertTrue("its own song shown paused: still waits", q2.waiting && q2.isActive)
+        val other = Entry(UnifiedPlaylists.SRC_SPOTIFY, "x", "spotify:track:x", "Other", "O").trackId()
+        q2.follow(other, true)
+        assertFalse("another song plays: put away", q2.isActive)
+        assertFalse(q2.waiting)
+        assertFalse("▶ / ⏸ is that song's", q2.resume())
+        assertTrue(b2.log.isEmpty())
+        assertNull("forgotten for the next start", b2.kept)
+
+        val b3 = Fake()
+        val q3 = MixedQueue(b3, { now }, { Random(1) })
+        assertTrue(q3.restore(saved, pl, other))
+        q3.follow(other, false)
+        assertTrue("the paused song it came back over: ▶ still plays the queue", q3.waiting)
+        val third = Entry(UnifiedPlaylists.SRC_SPOTIFY, "y", "spotify:track:y", "Third", "O").trackId()
+        q3.follow(third, false)
+        assertFalse("another song shown paused (a Connect device's): put away", q3.isActive)
+        assertFalse(q3.resume())
+        assertTrue(b3.log.isEmpty())
+    }
 }
