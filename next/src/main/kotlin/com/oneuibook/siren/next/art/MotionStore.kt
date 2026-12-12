@@ -145,7 +145,7 @@ class MotionStore(
      */
     fun appleAlbum(key: String, find: () -> Look): Look { synchronized(albumLock) {
         val s = record.song(key)
-        if (s != null && (s.album.isNotEmpty() || fresh(s.at))) return Look(s.album.ifEmpty { null }, "written down as none")
+        if (s != null && (s.album.isNotEmpty() || (fresh(s.at) && s.v >= MotionRecord.LOOK_V))) return Look(s.album.ifEmpty { null }, "written down as none")
         val a = find()
         if (a.value.isNullOrEmpty()) { if (!a.retry) record.putSong(key, MotionRecord.Song("", clock())); return a }
         record.putSong(key, MotionRecord.Song(a.value, clock()))
@@ -249,7 +249,13 @@ class MotionStore(
 
 /** The moving covers' record: song → its Apple album ("" none), album → its cover or none. One JSON file. */
 class MotionRecord(private val file: File) {
-    data class Song(val album: String, val at: Long)
+    companion object {
+        /** The album search's version: 2 = b92's words-only searches (a "none" from the first search is asked again once). */
+        const val LOOK_V = 2
+    }
+
+    /** [v]: the album search a "none" was written by ([LOOK_V]); one from an older search is asked again. */
+    data class Song(val album: String, val at: Long, val v: Int = LOOK_V)
     data class Album(val has: Boolean, val w: Int = 0, val h: Int = 0, val at: Long = 0L, val note: String? = null)
 
     private var songs: HashMap<String, Song>? = null
@@ -267,7 +273,7 @@ class MotionRecord(private val file: File) {
         val ss = HashMap<String, Song>(); val aa = HashMap<String, Album>()
         runCatching {
             val o = JSONObject(file.readText())
-            o.optJSONObject("s")?.let { s -> for (k in s.keys()) s.optJSONObject(k)?.let { e -> ss[k] = Song(e.optString("a"), e.optLong("t")) } }
+            o.optJSONObject("s")?.let { s -> for (k in s.keys()) s.optJSONObject(k)?.let { e -> ss[k] = Song(e.optString("a"), e.optLong("t"), e.optInt("v", 1)) } }
             o.optJSONObject("a")?.let { a -> for (k in a.keys()) a.optJSONObject(k)?.let { e ->
                 aa[k] = Album(e.optBoolean("c"), e.optInt("w"), e.optInt("h"), e.optLong("t"), e.optString("n").takeIf { it.isNotEmpty() }) } }
         }
@@ -275,7 +281,7 @@ class MotionRecord(private val file: File) {
     }
 
     private fun save() {
-        val s = JSONObject(); for ((k, v) in songs!!) s.put(k, JSONObject().put("a", v.album).put("t", v.at))
+        val s = JSONObject(); for ((k, v) in songs!!) s.put(k, JSONObject().put("a", v.album).put("t", v.at).put("v", v.v))
         val a = JSONObject(); for ((k, v) in albums!!) a.put(k, JSONObject().put("c", v.has).put("w", v.w).put("h", v.h).put("t", v.at).also { e -> v.note?.let { e.put("n", it) } })
         runCatching {
             file.parentFile?.mkdirs()
