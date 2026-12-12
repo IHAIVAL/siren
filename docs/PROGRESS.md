@@ -5037,3 +5037,13 @@ P2:
 - 테스트: 로컬 `:next:testDebugUnitTest` 1043개 통과.
 - 새 라이브러리 없음. GPL 코드 복사 없음.
 [실기기]: 계정 팝업 YouTube Music 카드 → Google 로그인 → 창이 닫히고 이름·사진 / 앱 재시작 후 로그인 유지 / 보관함 4목록이 YouTube Music 앱과 같은지 / 곡 재생·화면 끄고 계속 재생 / 설정에서 로그아웃 후 Spotify 로그인 그대로인지 / Google이 WebView 로그인을 막는지(막으면 알려 주기).
+
+### YouTube Music 홈·탐색 (12-12, 스레드 "Build YouTube Music home and explore", 브랜치 `claude/project-thread-c1hw1a`, `claude/project-thread-n5aif5` @ 7eda60f2 위)
+
+- 소스가 YouTube Music이면 홈·탐색 탭이 YTM 자체 화면(`browse/YtmHome.kt`)을 보입니다. 갈림은 BrowseHost 한 줄(`ytm && YtmHome.root(tab)`), 무드·장르·칩 상세는 `Route.Listing` kind `ytmfeed:<browseId>|<params>`.
+- 홈: 홈 칩(무드 필터: FEmusic_home + params, 팟캐스트 칩 제외) → 선반들. 빠른 선곡처럼 곡이 목록 행으로 오는 선반은 TrackColumns, 나머지(믹스·앨범·플레이리스트·아티스트·뮤비)는 홈의 Rail+CoverCard. 끝에 닿으면 continuation 다음 페이지. 곡 탭 = 그 선반의 곡들로 `a.playYtm`, 앨범/플레이리스트/아티스트 탭 = `m.openItem(Ytm.item(y), a)`(코어 스레드의 페이지 라우트).
+- 탐색: 분위기·장르 그룹(FEmusic_moods_and_genres; 응답이 없으면 홈 칩으로 대신) = GradientTile, 그다음 탐색 선반(최신·인기·새 뮤직 비디오)과 차트(FEmusic_charts, formData = 폰 국가) 선반을 탐색의 번호 제목 + SmallCard로. ExploreTitle/SmallCard는 Explore.kt에서 internal로 꺼내 같이 씀(한 구현).
+- 데이터: `ytm/YtmFeed.kt` — YtmFeedParse(선반 종류: carousel / immersive / musicShelf / grid 버튼 / continuationItem, 팟캐스트·tastebuilder·카드 선반 제외), YtmFeeds(home / more / explore / page, 모두 `Ytm.catalog.call("browse")`·`more("browse")`만 씀), YtmKeep(cache/ytm_keep, 계정별 키, 로그아웃 시 `YtmAuth.signOut`이 비움). 홈이 얇으면(음악 선반 3개 미만: 로그아웃 새 방문자) 최신 음악·차트 선반으로 채움.
+- 공용 변경: `BrowseItem.isArtist`가 `yartist`도 포함(YTM 아티스트도 둥글게, 아티스트 페이지로). YTM 레일은 커버 확대 없음(확대 레일은 사용자가 정한 세 개뿐, HomeMotionTest).
+- 실제 응답 확인(12-12, 클라우드 = 미국 IP, 로그아웃): 홈 = 팟캐스트 선반 + 취향 카드 + 무드 칩뿐, FEmusic_moods_and_genres 404, FEmusic_new_releases_albums 404, 차트 KR = 동영상 차트·인기 아티스트. 픽스처 feed_home_signedout / feed_explore / feed_charts는 그 응답을 줄인 것, 로그인 홈·무드 페이지 픽스처는 같은 모양으로 만든 것.
+- 테스트: YtmFeedTest 14개 추가, 전체 `:next:testDebugUnitTest` 통과. [실기기] 확인 필요: 한국 로그아웃 홈에 선반이 얼마나 오는지, 로그인 홈(빠른 선곡·믹스), 칩 전환, 무드 타일 → 상세, 홈 끝 스크롤 다음 페이지, 곡 탭 재생, 앨범·아티스트 탭 → 페이지.
