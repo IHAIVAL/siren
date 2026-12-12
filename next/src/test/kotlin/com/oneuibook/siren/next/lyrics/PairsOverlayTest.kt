@@ -170,4 +170,81 @@ class PairsOverlayTest {
         val one = listOf(PageLine("ねえ きこえる", "있잖아 들려?"), PageLine("あいずを おくるよ", "신호를 보낼게"), PageLine("Hello", "안녕"))
         assertEquals("one Korean line: nothing to turn", one, Pairs.ordered(one))
     }
+
+    /** Vaundy 風神 as the b87 screenshots show it: Apple's word-synced lines, one short line each where the page has its own. */
+    private val fujin = listOf(
+        "誰よりも", "「救いたい」と悲劇を気取ってた", "面倒よりも", "それが砕いても、煮込んでも", "食べれない故に",
+        "ぬくい痛みに", "報われていたい", "はず…", "ジリジリ", "頬つたって痛いよ", "芽吹いた", "ヒラヒラ", "喉元つたって",
+        "でもね", "トクトク", "あたたかいね", "それが", "大脳の意思では",
+    )
+
+    private fun fujinApple() = Lyrics(fujin.mapIndexed { i, t -> line(i * 3_000L, i * 3_000L + 2_000, t) }, synced = true)
+
+    /** A blog post in the usual way: each line, its sound, its meaning (the translations the screenshots show, the rest likely). */
+    private fun fujinPage(orig: List<String> = fujin) = "<html><body><h2>Vaundy - 風神 가사 번역</h2>" + orig.zip(listOf(
+        "다레요리모" to "누구보다도", "스쿠이타이토 히게키오 키돗테타" to "\"구하고 싶다\"며 비극을 연기했어",
+        "멘도-요리모" to "번거롭다기 보단", "소레가 쿠다이테모 니콘데모" to "그것이 부숴도, 끓여도", "타베레나이 유에니" to "먹을 수 없었기 때문에",
+        "누쿠이 이타미니" to "따스한 아픔에", "무쿠와레테 이타이" to "보답 받고 싶었을-", "하즈" to "-거야...",
+        "지리지리" to "찌릿찌릿", "호오 츠탓테 이타이요" to "뺨을 따라 아파", "메부이타" to "싹이 텄어", "히라히라" to "나풀 나풀",
+        "노도모토 츠탓테" to "목까지 타고", "데모네" to "하지만", "토쿠토쿠" to "콩닥콩닥", "아타타카이네" to "따뜻하네",
+        "소레가" to "그것이", "다이노-노 이시데와" to "대뇌의 생각엔",
+    )) { o, (pr, ko) -> "<p>$o</p><p>$pr</p><p>$ko</p>" }.joinToString("") + "<div>Share · 3</div></body></html>"
+
+    /**
+     * b87 (user 12-12 "누락", Vaundy 風神, Apple's lines with pepperminto.tistory.com's translation): 誰よりも, ジリジリ, トクトク
+     * and 喉元つたって showed no translation while their neighbours had one. The page reader dropped those lines: a short
+     * translation made only of syllables Japanese also gives (누구보다도, 찌릿찌릿, 콩닥콩닥, 목까지 타고) was taken for the
+     * line's pronunciation. Now the line's own kana tell which Hangul line is the sound, and every Apple line has its
+     * translation.
+     */
+    @Test fun fujinShortLinesKeepTheirTranslation() {
+        val pairs = WebPage.pagePairs(fujinPage())
+        assertEquals("every line of the page read", fujin, pairs.map { it.orig })
+        assertEquals(PageLine("誰よりも", "누구보다도", "다레요리모"), pairs[0])
+        val o = Pairs.lay(fujinApple(), pairs, wantKo = true)!!
+        assertEquals("Apple's lines stay as they are", fujin, o.lines.map { it.text })
+        assertEquals(listOf("누구보다도", "\"구하고 싶다\"며 비극을 연기했어", "번거롭다기 보단", "그것이 부숴도, 끓여도", "먹을 수 없었기 때문에",
+            "따스한 아픔에", "보답 받고 싶었을-", "-거야...", "찌릿찌릿", "뺨을 따라 아파", "싹이 텄어", "나풀 나풀", "목까지 타고",
+            "하지만", "콩닥콩닥", "따뜻하네", "그것이", "대뇌의 생각엔"), o.lines.map { it.trans })
+    }
+
+    /** b87: a page of the lines' sounds only still gives nothing (the sound is never shown as a translation). */
+    @Test fun aPageOfSoundsOnlyStillGivesNothing() {
+        val sounds = "<html><body>" + listOf("誰よりも" to "다레요리모", "ジリジリ" to "지리지리", "トクトク" to "토쿠토쿠", "あたたかいね" to "아타타카이네",
+            "でもね" to "데모네").joinToString("") { (o, pr) -> "<p>$o</p><p>$pr</p>" } + "</body></html>"
+        assertTrue(WebPage.pagePairs(sounds).isEmpty())
+    }
+
+    /**
+     * b87: the page writes a line otherwise than Apple ("じりじり" for "ジリジリ", "ドクドク" for "トクトク"): katakana are read
+     * as hiragana, and a page line still not found between two found ones goes on the bare Apple line between them.
+     */
+    @Test fun fujinLinesWrittenOtherwiseStillTakeTheirTranslation() {
+        val orig = fujin.map { when (it) { "ジリジリ" -> "じりじり"; "トクトク" -> "ドクドク"; else -> it } }
+        val o = Pairs.lay(fujinApple(), WebPage.pagePairs(fujinPage(orig)), wantKo = true)!!
+        assertEquals(fujin, o.lines.map { it.text })
+        assertEquals("찌릿찌릿", o.lines[8].trans)
+        assertEquals("콩닥콩닥", o.lines[14].trans)
+        assertTrue("no line left bare", o.lines.all { !it.trans.isNullOrEmpty() })
+    }
+
+    /** b87: a bare synced line is only filled when as many page lines are missing there (never a guess between two). */
+    @Test fun aMissingPageLineNeedsItsOwnBareLine() {
+        val r = Lyrics(listOf(
+            line(0, 2_000, "君が好きだと叫びたい"),
+            line(2_000, 3_000, "ララ"),
+            line(3_000, 4_000, "ルル"),
+            line(5_200, 7_000, "夜を越えて会いに行く"),
+            line(7_200, 9_000, "すぎてく日々には鈍感な君へ"),
+        ), synced = true)
+        val page = listOf(
+            PageLine("君が好きだと叫びたい", "너를 좋아한다고 외치고 싶어"),
+            PageLine("ナナ", "나나"),
+            PageLine("夜を越えて会いに行く", "밤을 넘어 만나러 가"),
+            PageLine("すぎてく日々には鈍感な君へ", "지나가는 날들에는 둔감한 너에게"),
+        )
+        val o = Pairs.overlay(r, page, wantKo = true)!!
+        assertNull(o.lines[1].trans)
+        assertNull(o.lines[2].trans)
+    }
 }

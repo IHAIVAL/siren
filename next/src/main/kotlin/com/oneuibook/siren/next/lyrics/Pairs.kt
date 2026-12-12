@@ -8,7 +8,13 @@ data class PageLine(val orig: String, val ko: String?, val pron: String? = null)
 
 /** Putting a page's lines on synced lyrics: by their text, whatever the line breaks (old namuRetime / applyNamuwikiPairs). */
 object Pairs {
-    private fun norm(s: String) = LyricsText.norm(s)
+    /**
+     * A line's letters for finding it in the other text: [LyricsText.norm], katakana read as hiragana (b87, user 12-12
+     * 風神: a page may write Apple's "ジリジリ" as "じりじり"). One letter for one, so the places stay.
+     */
+    private fun norm(s: String) = LyricsText.norm(s).let { t ->
+        if (t.none { it in 'ァ'..'ヶ' }) t else String(CharArray(t.length) { i -> t[i].let { c -> if (c in 'ァ'..'ヶ') c - 0x60 else c } })
+    }
 
     /** Diagnostics only (a networked probe on CI): each step of [retime] described, or null (always null in the app). */
     @Volatile var trace: ((String) -> Unit)? = null
@@ -236,8 +242,15 @@ object Pairs {
     /** How far apart the two lines' likeness to the sound must be for a line to tell ([ordered]). */
     private const val ORDER_MARGIN = 0.2f
 
+    /**
+     * How [orig]'s kana sound in Hangul ([Romaji.kanaToHangul], kanji left out), or null when fewer than 2 syllables
+     * tell (a line in kanji, a line in Latin letters).
+     */
+    internal fun kanaSound(orig: String): String? =
+        Romaji.kanaToHangul(orig.filterNot { Romaji.isHan(it) })?.takeIf { s -> s.count { it in '가'..'힣' } >= 2 }
+
     /** The share of [sound]'s Hangul syllables found in [line] (each used once). */
-    private fun soundsLike(sound: String, line: String): Float {
+    internal fun soundsLike(sound: String, line: String): Float {
         val want = sound.filter { it in '가'..'힣' }
         if (want.isEmpty()) return 0f
         val have = HashMap<Char, Int>()
@@ -316,6 +329,23 @@ object Pairs {
                 (k0 until k1).all { r.lines[it + 1].startMs - endOf(r.lines[it]) <= MERGE_GAP_MS }
             if (ok) for (k in k0 + 1..k1) mergeTo[k] = k0
             else for (k in k0 + 1..k1) if (!starts[k] && borrowed[k] == null) borrowed[k] = pairs[j]
+        }
+        // (b87, user 12-12 風神: "ジリジリ", "トクトク" bare between translated neighbours) page lines not found between two
+        // found ones (written otherwise: "ドクドク", another kanji) go, in order, on the synced lines between them that
+        // nothing reached, when there are as many of each ([BETWEEN_RUN] at most)
+        var j0 = 0
+        while (j0 < pairs.size) {
+            if (at[j0] >= 0) { j0++; continue }
+            var e = j0
+            while (e < pairs.size && at[e] < 0) e++
+            if (j0 > 0 && e < pairs.size) {
+                val miss = (j0 until e).filter { !pairs[it].ko.isNullOrEmpty() || !pairs[it].pron.isNullOrEmpty() }
+                val free = (last[j0 - 1] + 1 until first[e]).filter { k ->
+                    !starts[k] && mergeTo[k] < 0 && borrowed[k] == null && !r.lines[k].credit && hasLetters(r.lines[k].text)
+                }
+                if (miss.size == free.size && miss.size in 1..BETWEEN_RUN) for (x in miss.indices) borrowed[free[x]] = pairs[miss[x]]
+            }
+            j0 = e
         }
         val lines = ArrayList<Line>(ns)
         for (k in 0 until ns) {
