@@ -67,7 +67,7 @@ class SearchPageTest {
         val f = Fixtures("search_sources")
         library(f)
         val m = f.model
-        // (Spotify fails for this term with a server error; Apple Music was never used here, so not asked. Not a 404:
+        // (Spotify fails for this term with a server error. Not a 404:
         // SpotifyApi keeps a refused (403/404) browse path from being asked again for a week, so the later answer
         // below would never be asked for; integration 12-11, the test's first CI run)
         f.answers[SearchState.PATH + SpotifyBrowse.enc("Vaundy")] =
@@ -127,10 +127,10 @@ class SearchPageTest {
         assertNull(m.search.picked)
         m.pickSource(Source.LOCAL)
         assertEquals("as 2.5.0: the browse source's", SearchScope.LOCAL, m.search.scope(m.source))
-        m.search.pick(SearchScope.APPLE)
-        assertEquals(SearchScope.APPLE, m.search.scope(Source.LOCAL))
-        assertEquals("kept across starts", SearchScope.APPLE, SearchState(f.prefs).picked)
+        m.search.pick(SearchScope.YTM)
+        assertEquals(SearchScope.YTM, m.search.scope(Source.LOCAL))
+        assertEquals("kept across starts", SearchScope.YTM, SearchState(f.prefs).picked)
         m.pickSource(Source.SPOTIFY)
-        assertEquals("the browse source changes nothing once picked", SearchScope.APPLE, m.search.scope(m.source))
+        assertEquals("the browse source changes nothing once picked", SearchScope.YTM, m.search.scope(m.source))
     }
 }

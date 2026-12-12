@@ -25,8 +25,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.apple.AppleMusic
-import com.oneuibook.siren.next.apple.ApplePlayback
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
@@ -36,10 +34,7 @@ import com.oneuibook.siren.next.ytm.YtmCatalog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import kotlin.coroutines.resume
 
 /*
  * The search page while a term is typed and not yet sent (b83 round item 2, like Apple Music): suggested terms as rows,
@@ -65,7 +60,6 @@ internal fun LazyListScope.peek(m: BrowseModel, a: BrowseActions, s: SearchState
         when (src) {
             Source.LOCAL -> PeekLocal(m, a, s, q, shape, head)
             Source.SPOTIFY -> PeekSpotify(m, a, s, q, shape, head)
-            Source.APPLE -> PeekApple(m, a, s, q, shape, head)
             Source.YTM -> PeekYtm(s, q, shape)
         }
     }
@@ -169,37 +163,6 @@ private fun PeekSpotify(m: BrowseModel, a: BrowseActions, s: SearchState, q: Str
                 r.isTrack -> PeekSong(r, r.id in liked) { s.keep(q); a.playUris(got.tracks.map { it.uri }, got.tracks.indexOf(r)) }
                 r.isArtist -> PeekRow(r.copy(subtitle = ""), artist) { s.keep(q); m.openItem(r, a) }
                 else -> PeekRow(r, if (r.type == "album") album else song) { s.keep(q); m.openItem(r, a) }
-            }
-        }
-    }
-}
-
-/** Apple Music's, once its page is ready (the address its search with Enter asks: kept in [SearchPeek.apple]). */
-@Composable
-private fun PeekApple(m: BrowseModel, a: BrowseActions, s: SearchState, q: String, shape: SearchPeek.Shape, head: Boolean) {
-    val st by AppleMusic.status.collectAsState()
-    LaunchedEffect(Unit) { a.startApple() }
-    val got = rememberPeek(q, st.ready) { t ->
-        val path = ApplePages.searchPath(t)
-        SearchPeek.apple.get(path) ?: suspendCancellableCoroutine<JSONObject?> { c -> AppleMusic.api(path) { o, _ -> if (c.isActive) c.resume(o) } }
-            ?.also { SearchPeek.apple.put(path, it) }
-    } ?: return
-    val res = got.optJSONObject("results")
-    val songs = ApplePages.entries(res?.optJSONObject("songs")?.optJSONArray("data"))
-    val albums = ApplePages.entries(res?.optJSONObject("albums")?.optJSONArray("data")) +
-        ApplePages.entries(res?.optJSONObject("playlists")?.optJSONArray("data"))
-    val rows = SearchPeek.order(q, songs, albums, emptyList(), shape) { it.item.title }
-    if (rows.isEmpty()) return
-    val tracks = songs.mapNotNull { it.track }
-    Column {
-        if (head) SourceHead(Source.APPLE)
-        rows.forEach { e ->
-            val t = e.track
-            if (t != null) PeekSong(e.item, false) { s.keep(q); a.playApple(tracks, tracks.indexOf(t), null, ApplePages.contextOf(null, null, tracks)) }
-            else PeekRow(e.item, stringResource(if (e.kind == "playlist") R.string.search_kind_playlist else R.string.search_kind_album)) {
-                val path = e.listPath ?: return@PeekRow
-                s.keep(q)
-                m.open(Route.Listing(e.item.title, ApplePages.kind(path, ApplePlayback.Collection(e.kind!!, e.item.id))))
             }
         }
     }

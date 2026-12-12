@@ -16,7 +16,7 @@ import java.util.concurrent.Executor
  * Scrobbling to Last.fm and ListenBrainz (old Scrobbler, F1 user 12-01).
  *
  * A song counts once it has played for half its length or 4 minutes (songs over 30 s only), the services' own rule;
- * "now playing" goes out when a song starts. The device's songs (and Apple Music's, YouTube Music's) count once a service
+ * "now playing" goes out when a song starts. The device's songs (and YouTube Music's) count once a service
  * is connected; Spotify songs only with "Include Spotify songs" (off by default: Spotify can scrobble to Last.fm by
  * itself, and both would count the song twice).
  *

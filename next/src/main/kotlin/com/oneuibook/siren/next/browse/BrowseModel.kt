@@ -44,11 +44,6 @@ interface BrowseActions {
     fun playShared(id: String, index: Int, shuffle: Boolean) {}
     /** Sign-in for a source other than Spotify (N11, N12). */
     fun signIn(source: Source) {}
-    /** Apple Music songs from [index], or the whole [collection] (PORT_PLAN P6, old AppleMusic.play). */
-    fun playApple(tracks: List<com.oneuibook.siren.next.state.Track>, index: Int, collection: com.oneuibook.siren.next.apple.ApplePlayback.Collection?,
-                  context: com.oneuibook.siren.next.state.PlayContext) {}
-    /** Apple Music's page is wanted (its pages are shown): it starts, if it hasn't (old `if (AppleMusic.web == null) start`). */
-    fun startApple() {}
     /** Spotify was signed out in Settings: the shell lets go of what was playing. */
     fun loggedOut() {}
     /** Settings > Lyrics changed ([com.oneuibook.siren.next.settings.LyricsPrefs]); [clearCache]: drop the kept lyrics too. */
@@ -185,8 +180,11 @@ class BrowseModel(
     /** The profile the account card and the home avatar show for [s] (only Spotify's until the other sources arrive). */
     fun profileFor(s: Source): Profile? = if (s == Source.SPOTIFY) profile.value else null
 
-    /** The account popup's sources, in the toggle's order (user 12-05: 내 기기 음악 / Spotify / Apple Music / YouTube Music). */
-    val sources = listOf(Source.LOCAL, Source.SPOTIFY, Source.APPLE, Source.YTM)
+    /**
+     * The account popup's sources, in the toggle's order (user 12-05: 내 기기 음악 / Spotify / Apple Music / YouTube Music;
+     * Apple Music went with its playback, user 12-12 "애플뮤직의 재생 클라이언트 기능을 제거").
+     */
+    val sources = listOf(Source.LOCAL, Source.SPOTIFY, Source.YTM)
 
     var tab by mutableStateOf(Tab.HOME)
     /** Bumped by pull to refresh: the pages load again from Spotify. */
@@ -266,7 +264,9 @@ class BrowseModel(
 
     fun seen(): List<SeenPlace> = seenList ?: runCatching {
         val a = JSONArray(prefs.getString("home_seen", "[]"))
+        // (an Apple Music place kept before its source went, 12-12, is left out: no page opens it any more)
         (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.takeIf { it.length() == 3 }?.let { SeenPlace(it.optString(0), it.optString(1), it.optString(2).ifEmpty { null }) } }
+            .filter { placeKept(it.uri) }
     }.getOrDefault(emptyList()).also { seenList = it }
 
     /**
@@ -291,12 +291,10 @@ class BrowseModel(
 
     /**
      * A place a recent tile can be made of: Spotify's (album, playlist, artist, liked songs), an on-device album or artist
-     * (0.0.17 recent-local L1, as 0.20.0's RecentSeen.note: "lalbum…", "lartist:") or an Apple Music album or playlist
-     * (0.0.17 Apple home H4, "apple:album:<id>" / "apple:playlist:<id>").
+     * (0.0.17 recent-local L1, as 0.20.0's RecentSeen.note: "lalbum…", "lartist:").
      */
     private fun placeKept(uri: String): Boolean = uri == "liked" || uri.endsWith(":collection") || uri.startsWith("spotify:playlist:") ||
-        uri.startsWith("spotify:album:") || uri.startsWith("spotify:artist:") || isLocalPlace(uri) ||
-        uri.startsWith("apple:album:") || uri.startsWith("apple:playlist:")
+        uri.startsWith("spotify:album:") || uri.startsWith("spotify:artist:") || isLocalPlace(uri)
 
     /**
      * An on-device place seen playing as a recent tile (0.0.17 recent-local L3–L4): the album or artist of 내 기기 음악,
@@ -345,7 +343,7 @@ class BrowseModel(
         val t = s.track
         val uri = s.context.uri
         if (t != null && s.playback.playing && !uri.isNullOrEmpty()) {
-            val name = s.context.name.ifEmpty { if (uri.startsWith("spotify:album:") || uri.startsWith("lalbum") || uri.startsWith("apple:album:")) t.album else "" }
+            val name = s.context.name.ifEmpty { if (uri.startsWith("spotify:album:") || uri.startsWith("lalbum")) t.album else "" }
             notePlaying(uri, name, s.context.artUrl ?: t.artUrl)
             lastLooseLocal = null
         } else if (t != null && s.playback.playing && t.id.source == Source.LOCAL) looseLocalAlbum(t)
@@ -420,7 +418,6 @@ class BrowseModel(
         /** Places seen playing that are kept: the sources' homes each take theirs from one list (0.0.17 L1, H4). */
         const val SEEN_KEEP = 16
         fun isLocalPlace(uri: String): Boolean = uri.startsWith("lalbum") || uri.startsWith(com.oneuibook.siren.next.local.LocalSong.ARTIST_PREFIX)
-        fun isApplePlace(uri: String): Boolean = uri.startsWith("apple:")
         /** Spotify's history asked again after a play and this long (R3). */
         const val HISTORY_AGAIN_MS = 30L * 60_000
         fun profileOf(o: JSONObject) = Profile(o.optString("display_name").ifEmpty { o.optString("id") }, Items.image(o, 160),

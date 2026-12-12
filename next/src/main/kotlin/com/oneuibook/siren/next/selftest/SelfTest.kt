@@ -161,9 +161,6 @@ object SelfTest {
         phase = "spotify"; notifyUi()
         spotify(app)
         phase = "apple"; notifyUi()
-        apple(a)
-        applePlayback(app)
-        com.oneuibook.siren.next.browse.ApplePages.selfTest(com.oneuibook.siren.next.apple.AppleMusic.used(prefs(app))).let { (s, l, d) -> add("apple", "home: answer shapes (keys and counts)").done(s, l, d) }
         artistArt(app)
         appleMotion(app, now)
         phase = "lyrics"; notifyUi()
@@ -796,7 +793,7 @@ object SelfTest {
 
     // ------------------------------------------------------------------ lyrics
 
-    // ------------------------------------------------------------------ Apple Music (old SelfTest.apple, PORT_PLAN P6)
+    // ------------------------------------------------------------------ Apple Music's public pages (no sign-in)
 
     /**
      * ARTIST_PAGE_PLAN R1: Apple Music's public artist page read live for one artist (Vaundy, the user's example), and
@@ -834,9 +831,9 @@ object SelfTest {
         val am = com.oneuibook.siren.next.art.AppleMotion
         val country = runCatching { app.browse.spotify.let { s -> s.fromSaved { s.get("/me") } }.optString("country") }.getOrNull().orEmpty()
         val mine = now?.let { t ->
-            am.look(if (t.id.source == com.oneuibook.siren.next.state.Source.APPLE) t.id.local else null, t.artist, t.album, country)
+            am.look(t.artist, t.album, country)
         }
-        val known = am.look(null, "Taylor Swift", "Midnights", "us")
+        val known = am.look("Taylor Swift", "Midnights", "us")
         val sb = StringBuilder()
         sb.append("song playing: ").append(now?.let { t -> "${t.artist} — ${t.album} (${t.id.source})" } ?: "none").append('\n')
         sb.append("  ").append(mine?.line() ?: "apple motion: no song").append('\n')
@@ -856,76 +853,6 @@ object SelfTest {
         val line = (mine ?: known).line() + "; kept $with"
         it.done(if (known.found || mine?.found == true) "INFO" else "WARN", line, sb.toString(), SystemClock.elapsedRealtime() - t0)
     }
-
-    private fun apple(a: Activity) {
-        val it = add("apple", "web player, sign-in kept")
-        val am = com.oneuibook.siren.next.apple.AppleMusic
-        val p = prefs(a)
-        if (!am.used(p)) { it.done("SKIP", "Apple Music was never used on this phone"); return }
-        val t0 = SystemClock.elapsedRealtime()
-        if (am.web == null) onMain { am.start(a, p) }
-        var waited = 0L
-        while (waited < 45_000 && !am.status.value.kit && am.status.value.problem == null) { Thread.sleep(500); waited += 500 }
-        var w2 = 0L
-        while (w2 < 15_000 && am.status.value.restoring) { Thread.sleep(500); w2 += 500 }
-        val ms = SystemClock.elapsedRealtime() - t0
-        val st = am.status.value
-        val signedBefore = p.getBoolean("apple_signed_in", false)
-        val cookies = try { android.webkit.CookieManager.getInstance().getCookie("https://music.apple.com") } catch (e: Throwable) { null }
-        val names = cookies?.split(';')?.map { c -> c.substringBefore('=').trim() }?.filter { n -> n.isNotEmpty() } ?: emptyList()
-        val sb = StringBuilder()
-        sb.append("MusicKit ready: ").append(st.kit).append(", problem: ").append(st.problem).append('\n')
-        sb.append("signed in now: ").append(st.auth).append(", signed in before: ").append(signedBefore).append(", restoring: ").append(st.restoring).append('\n')
-        sb.append("cookies (names only): ").append(names.joinToString(", ").ifEmpty { "none" }).append('\n')
-        sb.append("media-user-token cookie: ").append(names.contains("media-user-token")).append('\n')
-        sb.append("Widevine: ").append(widevine())
-        when {
-            !st.kit -> it.done("FAIL", "page did not come up (" + (st.problem ?: "timeout") + ")", sb.toString(), ms)
-            signedBefore && !st.auth -> it.done("FAIL", "signed in before, but not now (sign-in not kept)", sb.toString(), ms)
-            !st.auth -> it.done("WARN", "page up, not signed in", sb.toString(), ms)
-            else -> it.done("PASS", "page up and signed in", sb.toString(), ms)
-        }
-    }
-
-    /**
-     * b65 G10, the plan's `apple:` playback line: a play that fails said only "Apple Music에서 재생하지 못했습니다",
-     * so this line carries what was dropped. MusicKit ready and signed in, MusicKit's storefront, the last failures the
-     * page reported with their kind ([com.oneuibook.siren.next.apple.ApplePlayback.Problem]: queue / play, and the code
-     * "timeout", "nokit" and such), whether the page ever asked for the EME (Widevine) permission and what it got, and
-     * whether any playback state ever arrived. A page error is a code or a message; no token or cookie goes in it, and
-     * [scrub] runs over the whole report as it does for the line above (Widevine's own level is on that line).
-     */
-    private fun applePlayback(app: SirenApp) {
-        val it = add("apple", "playback: last errors")
-        val am = com.oneuibook.siren.next.apple.AppleMusic
-        if (!am.used(prefs(app))) { it.done("SKIP", "Apple Music was never used on this phone"); return }
-        val p = runCatching { app.apple }.getOrNull()
-        val st = am.status.value
-        val problems = p?.problems() ?: emptyList()
-        val states = p?.statesSeen ?: 0
-        val now = SystemClock.elapsedRealtime()
-        val sb = StringBuilder()
-        sb.append("MusicKit ready: ").append(st.kit).append(", authorized: ").append(st.auth)
-            .append(", storefront: ").append(st.sf.ifEmpty { "not said yet" }).append(", problem: ").append(st.problem).append('\n')
-        sb.append("Apple owns the player: ").append(p?.owns ?: false).append(", playback state from the page: ")
-            .append(if (states > 0) "$states times" else "never arrived").append('\n')
-        sb.append("EME (Widevine) permission: ").append(am.mediaPermission ?: "never asked").append('\n')
-        sb.append("last errors (newest first): ").append(p?.problemLine() ?: "no playback yet").append('\n')
-        for (q in problems.asReversed()) sb.append("  ").append(q.kind).append(" · ").append(q.code.ifEmpty { "(no text)" })
-            .append(" · ").append((now - q.atMs) / 1000).append(" s ago\n")
-        val last = problems.lastOrNull()
-        when {
-            last != null -> it.done("FAIL", "last error " + last.label + " (" + problems.size + " kept)", sb.toString())
-            states > 0 -> it.done("PASS", "no error, " + states + " state reports", sb.toString())
-            else -> it.done("INFO", "nothing played through Apple since the app started", sb.toString())
-        }
-    }
-
-    private fun widevine(): String = try {
-        val uuid = java.util.UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L)
-        if (!android.media.MediaDrm.isCryptoSchemeSupported(uuid)) "not supported"
-        else android.media.MediaDrm(uuid).let { d -> try { "security level " + d.getPropertyString("securityLevel") } finally { d.close() } }
-    } catch (e: Throwable) { "? (" + e.javaClass.simpleName + ")" }
 
     private fun lyricsNow(app: SirenApp, now: Track?) {
         val it = add("lyrics", "now playing: what was found")

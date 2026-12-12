@@ -13,11 +13,4 @@ class UnplugTest {
         assertFalse("Connect device: not ours", PlayRouter.unplugPausesSpotify(on = true, localOwns = false, inApp = false, playing = true))
         assertFalse("already paused", PlayRouter.unplugPausesSpotify(on = true, localOwns = false, inApp = true, playing = false))
     }
-
-    @Test fun pausesAppleMusicThatPlays() {
-        assertTrue(PlayRouter.unplugPausesApple(on = true, appleOwns = true, playing = true))
-        assertFalse("switch off", PlayRouter.unplugPausesApple(on = false, appleOwns = true, playing = true))
-        assertFalse("another source plays", PlayRouter.unplugPausesApple(on = true, appleOwns = false, playing = true))
-        assertFalse("already paused", PlayRouter.unplugPausesApple(on = true, appleOwns = true, playing = false))
-    }
 }

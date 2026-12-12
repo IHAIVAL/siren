@@ -308,7 +308,7 @@ class CanvasStoreTest {
     @Test fun onlySpotifySongs() {
         val r = Rig()
         r.answers = { CanvasStore.Answer(clipUrl) }
-        r.store.follow(PlayerState(track = Track(TrackId("local:content://media/1"), "t", "a"), upNext = listOf(Track(TrackId("apple:123"), "t", "a"))))
+        r.store.follow(PlayerState(track = Track(TrackId("local:content://media/1"), "t", "a"), upNext = listOf(Track(TrackId("ytm:123"), "t", "a"))))
         assertTrue(r.asked.isEmpty())
     }
 

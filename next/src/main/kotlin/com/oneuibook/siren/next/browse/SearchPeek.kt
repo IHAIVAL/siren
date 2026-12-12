@@ -6,8 +6,8 @@ package com.oneuibook.siren.next.browse
  *
  * Asking is kept light (API diet): this device's songs at once; the other sources once, [WAIT_MS] after the last key,
  * only from [asks]; a newer term drops what an older one still waits for. Spotify is asked with the same address as
- * the search sent with Enter ([SearchState.PATH]), so its kept answer serves that search too; Apple Music's and YouTube
- * Music's answers are kept here ([apple], [ytm]) for the same reason.
+ * the search sent with Enter ([SearchState.PATH]), so its kept answer serves that search too; YouTube
+ * Music's answers are kept here ([ytm]) for the same reason.
  */
 object SearchPeek {
     /** After the last key, how long the page waits before asking a source over the network. */
@@ -70,9 +70,6 @@ object SearchPeek {
             while (kept.size > max) kept.remove(kept.keys.first())
         }
     }
-
-    /** Apple Music's search answers by address. */
-    val apple = Memo<org.json.JSONObject>()
 
     /** YouTube Music's search answers by term. */
     val ytm = Memo<com.oneuibook.siren.next.ytm.YtmSearch>()

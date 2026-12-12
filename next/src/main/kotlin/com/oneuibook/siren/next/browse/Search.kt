@@ -170,8 +170,7 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
     PageFrame(stringResource(R.string.search), padding) {
         // (roadmap P1: where to search, apart from the browse source; the field is the bottom bar's)
         item(key = "scopes") { ScopeChips(scope) { s.pick(it) } }
-        val avail = SearchAvail(local = m.local?.let { it.state.value.permitted } == true, spotify = m.loggedIn(),
-            apple = m.source == Source.APPLE || com.oneuibook.siren.next.apple.AppleMusic.used(m.prefs))
+        val avail = SearchAvail(local = m.local?.let { it.state.value.permitted } == true, spotify = m.loggedIn())
         val sections = SearchPlan.sections(scope, avail)
         // (b83 round item 2: while a term is typed, the suggestions as rows and the top results, Apple Music's way)
         if (typing) { peek(m, a, s, q, scope, sections, suggestions); return@PageFrame }
@@ -186,7 +185,6 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                 if (scope == SearchScope.ALL) SourceHead(src)
                 when (src) {
                     Source.LOCAL -> if (m.local == null) Caption(ctx.getString(R.string.no_results)) else LocalPages.SearchResults(m, a, shownQ, rows)
-                    Source.APPLE -> ApplePages.SearchResults(m, a, shownQ, rows)
                     Source.SPOTIFY -> SpotifySearch(m, a, shownQ, s.run, liked)
                     Source.YTM -> YtmSearchResults(m, a, shownQ, rows)
                 }
@@ -238,7 +236,6 @@ private fun scopeName(s: SearchScope): Int = when (s) {
     SearchScope.ALL -> R.string.search_all
     SearchScope.LOCAL -> R.string.nav_source_local
     SearchScope.SPOTIFY -> R.string.nav_source_spotify
-    SearchScope.APPLE -> R.string.nav_source_apple
     SearchScope.YTM -> R.string.nav_source_ytm
 }
 
@@ -248,7 +245,6 @@ internal fun SourceHead(src: Source) {
     val look = LocalLook.current
     val (icon, name) = when (src) {
         Source.SPOTIFY -> BIcon.SPOTIFY to R.string.nav_source_spotify
-        Source.APPLE -> BIcon.SOURCE_APPLE to R.string.nav_source_apple
         else -> BIcon.NOTE to R.string.source_local
     }
     Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 26.dp), verticalAlignment = Alignment.CenterVertically) {

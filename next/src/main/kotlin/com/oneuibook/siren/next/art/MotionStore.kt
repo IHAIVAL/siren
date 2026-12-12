@@ -64,7 +64,7 @@ class MotionStore(
     private val pending = HashSet<TrackId>()
     private val later = HashMap<TrackId, Long>()
 
-    private fun takes(t: Track) = t.id.source == Source.APPLE || t.id.source == Source.SPOTIFY
+    private fun takes(t: Track) = t.id.source == Source.SPOTIFY
 
     /** The current song and the next two: kept ones shown at once, the rest looked up off this thread. */
     fun follow(s: PlayerState) {
@@ -75,7 +75,7 @@ class MotionStore(
         val todo = synchronized(this) {
             want.filter { t ->
                 t.id !in made.value && t.id !in pending && clock() >= (later[t.id] ?: 0L) &&
-                    (t.id.source != Source.SPOTIFY || first() || canvasSaid(t.id) == false)
+                    (first() || canvasSaid(t.id) == false)
             }.onEach { pending += it.id }
         }
         if (todo.isEmpty()) { trimMemory(want.map { it.id }); return }

@@ -115,9 +115,6 @@ class SirenApp : Application() {
     /** The app's likes and playlist adds, sent to Spotify in batches (PORT_PLAN 3.3). */
     lateinit var sync: com.oneuibook.siren.next.spotify.SpotifySync
         internal set
-    /** Apple Music's playback through its web player page (PORT_PLAN P6; the page is [com.oneuibook.siren.next.apple.AppleMusic]). */
-    lateinit var apple: com.oneuibook.siren.next.apple.ApplePlayback
-        internal set
     val io = Executors.newFixedThreadPool(4)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: ListenableFuture<MediaController>? = null
@@ -216,27 +213,8 @@ class SirenApp : Application() {
         local.endOfSong = { sleep.consumeEndOfSong() }
         local.holdsNext = { sleep.endOfSong }
         sleep.onHoldNext = { local.queueChanged() }
-        // Apple Music (old AppleMusic): its own page plays; starting it stops the others, and theirs stops it
-        val am = com.oneuibook.siren.next.apple.AppleMusic
-        apple = com.oneuibook.siren.next.apple.ApplePlayback(store, am, SystemClock::elapsedRealtime) { ms, f -> main.postDelayed(f, ms) }
-        apple.onTakeOver = { local.stopForOther(); spotify.yieldToOther() }
-        // (b65 G10: the cause was unknown because every error string was dropped; a test build puts the code in the toast)
-        apple.onFailed = { signed, code ->
-            say(when {
-                !signed -> getString(R.string.apple_signin_needed)
-                code.isNotBlank() && BuildConfig.BUILD_TYPE != "release" -> getString(R.string.apple_play_failed_code, code)
-                else -> getString(R.string.apple_play_failed)
-            })
-        }
-        apple.onLoveFailed = { say(getString(R.string.action_failed)) }
-        am.listener = object : com.oneuibook.siren.next.apple.AppleMusic.Listener {
-            override fun onState(o: org.json.JSONObject) = apple.onState(o)
-            override fun onError(message: String) = apple.onError(message)
-            override fun onAuthLost() = apple.onAuthLost()
-            override fun onPageGone() = apple.onPageGone()
-        }
-        local.onTakeOver = { spotify.yieldToOther(); apple.yieldToOther() }
-        play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify, apple)
+        local.onTakeOver = { spotify.yieldToOther() }
+        play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify)
         // (old PlaybackGuard, PORT_PLAN P1: unplugged headphones pause Spotify in Siren's own player too)
         runCatching {
             registerReceiver(object : android.content.BroadcastReceiver() {
@@ -299,56 +277,36 @@ class SirenApp : Application() {
         // wants them; providers in the user's order, switched-off ones skipped
         val korean = java.util.Locale.getDefault().language == "ko"
         // (0.0.17 T1: Apple Music's TTML by the song's ISRC, only from what is already at hand: a kept Spotify /tracks/{id}
-        // answer (the song info panel's), the Apple Music page's own value; nothing is asked of Spotify for it)
+        // answer (the song info panel's); nothing is asked of Spotify for it)
         val isrcOf: (String) -> String? = { key ->
             runCatching {
                 val id = com.oneuibook.siren.next.state.TrackId(key)
                 when (id.source) {
                     com.oneuibook.siren.next.state.Source.SPOTIFY -> browse.spotify.saved("/tracks/${id.local}")?.optJSONObject("external_ids")?.optString("isrc")
-                    com.oneuibook.siren.next.state.Source.APPLE -> com.oneuibook.siren.next.apple.AppleMusic.isrcOf(id.local)
                     else -> null
                 }
             }.getOrNull()?.trim()?.ifEmpty { null }
         }
-        // (2.5.2 M1–M6, user 12-12 "ㅇㅇ 다 추가해": Apple Music's moving covers. No web player token anywhere: the public album
-        // page first, then the Apple Music page's own MusicKit (only when it is up); a Spotify song's album by its ISRC
-        // through that MusicKit, else the iTunes search with the artist and the album name both the same)
+        // (2.5.2 M1–M6, user 12-12 "ㅇㅇ 다 추가해": Apple Music's moving covers, with no sign-in and no token: the album by
+        // the iTunes search with the artist and the album name both the same, then its public album page. The signed-in
+        // web player's MusicKit route went with Apple Music playback, user 12-12 "애플뮤직의 재생 클라이언트 기능을 제거")
         run {
             val am = com.oneuibook.siren.next.art.AppleMotion
             val noNet = ci || android.os.Build.FINGERPRINT == "robolectric"
             val country = {
                 runCatching { browse.spotify.saved("/me")?.optString("country") }.getOrNull()?.takeIf { it.length == 2 }
-                    ?: com.oneuibook.siren.next.apple.AppleMusic.status.value.sf.takeIf { it.length == 2 }
                     ?: java.util.Locale.getDefault().country
-            }
-            val kit: (String) -> org.json.JSONObject? = { path ->
-                val apple = com.oneuibook.siren.next.apple.AppleMusic
-                if (apple.web == null || !apple.status.value.kit) null else {
-                    val latch = java.util.concurrent.CountDownLatch(1)
-                    var got: org.json.JSONObject? = null
-                    main.post { apple.api(path) { o, _ -> got = o; latch.countDown() } }
-                    latch.await(30, java.util.concurrent.TimeUnit.SECONDS)
-                    got
-                }
             }
             val canvasMode = { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) }
             val shows = { !noNet && prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.APPLE_MOTION, true) && canvasMode() != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF }
             motion = com.oneuibook.siren.next.art.MotionStore(java.io.File(cacheDir, com.oneuibook.siren.next.art.MotionStore.DIR), Executors.newSingleThreadExecutor(),
                 albumOf = { t ->
-                    val isrc = if (t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY) isrcOf(t.id.value) else null
-                    val byIsrc = isrc?.takeIf { it.all { c -> c.isLetterOrDigit() } }
-                        ?.let { kit("/v1/catalog/{{storefrontId}}/songs?filter[isrc]=$it&include=albums") }?.let { am.albumOfIsrcAnswer(it) }.orEmpty()
-                    if (byIsrc.isNotEmpty()) com.oneuibook.siren.next.art.MotionStore.Look(byIsrc) else {
-                        val (id, why, retry) = am.albumLook(if (t.id.source == com.oneuibook.siren.next.state.Source.APPLE) t.id.local else null, t.artist, t.album, country())
-                        com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry)
-                    }
+                    val (id, why, retry) = am.albumLook(t.artist, t.album, country())
+                    com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry)
                 },
                 squareOf = { album ->
                     val (url, why, retry) = am.pageSquare(album, country())
-                    if (url != null) com.oneuibook.siren.next.art.MotionStore.Look(url)
-                    else kit("/v1/catalog/{{storefrontId}}/albums/$album?extend=editorialVideo")?.let { o -> am.square(am.motionsIn(o))?.url }
-                        ?.let { com.oneuibook.siren.next.art.MotionStore.Look(it) }
-                        ?: com.oneuibook.siren.next.art.MotionStore.Look(null, why, retry)
+                    com.oneuibook.siren.next.art.MotionStore.Look(url, why, retry)
                 },
                 asking = { shows() && !(canvasMode() == com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI && (cm == null || cm.isActiveNetworkMetered)) },
                 shows = shows,
@@ -475,8 +433,8 @@ class SirenApp : Application() {
                 val src = s.track?.id?.source
                 mixed.follow(s.track?.id, s.playback.playing)
                 if (mixed.isActive) mixed.overlay(s).let { o -> if (o !== s) store.update { mixed.overlay(it) } }
-                // (an on-device or Apple Music song's queue is its player's own)
-                else if (src != com.oneuibook.siren.next.state.Source.LOCAL && src != com.oneuibook.siren.next.state.Source.APPLE) upNext.follow(s)
+                // (an on-device song's queue is its player's own)
+                else if (src != com.oneuibook.siren.next.state.Source.LOCAL) upNext.follow(s)
                 // listening recap and scrobbling count a song once per start (browse thread, N10)
                 com.oneuibook.siren.next.browse.RecapStore.onState(this@SirenApp, s.track, s.playback.playing)
                 browse.scrobbler.onState(s.track, s.playback.playing)
@@ -650,7 +608,6 @@ class SirenApp : Application() {
     fun playFromQueue(i: Int) {
         if (mixed.isActive) { mixed.jumpTo(mixed.index + 1 + i); return }
         if (local.owns) { local.jumpUpNext(i); return }
-        if (play.appleOwns) { apple.jumpUpNext(i); return }
         val s = store.value
         val spot = s.upNext.filter { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }
         val t = s.upNext.getOrNull(i)?.takeIf { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY } ?: return

@@ -244,12 +244,11 @@ fun Avatar(profile: Profile?, source: Source, size: Dp = 46.dp, onClick: () -> U
     }
 }
 
-/** The small round service mark (Spotify / Apple Music / YouTube Music / this device's music). */
+/** The small round service mark (Spotify / YouTube Music / this device's music). */
 @Composable
 fun SourceBadge(source: Source, modifier: Modifier) {
     val (bg, icon) = when (source) {
         Source.SPOTIFY -> Color(0xFF1ED760) to BIcon.SPOTIFY
-        Source.APPLE -> Color(0xFFFA2D48) to BIcon.SOURCE_APPLE
         Source.YTM -> Color(0xFFFF0033) to BIcon.PLAY_SMALL
         Source.LOCAL -> Color(0xFF8E8E93) to BIcon.PRISM
     }

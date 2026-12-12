@@ -59,7 +59,7 @@ class NavTabs(private val prefs: SharedPreferences) {
         fun icon(kind: String, source: Source): BIcon = when (kind) {
             HOME -> BIcon.HOME; EXPLORE -> BIcon.EXPLORE; LIBRARY -> BIcon.LIBRARY; SONGS -> BIcon.NOTE; PLAYLISTS -> BIcon.QUEUE
             ALBUMS -> BIcon.ALBUM; ARTISTS -> BIcon.ARTIST; SHARED -> BIcon.LIST; RECAP -> BIcon.RECAP; SETTINGS -> BIcon.SETTINGS
-            SOURCE -> when (source) { Source.LOCAL -> BIcon.PRISM; Source.APPLE -> BIcon.SOURCE_APPLE; Source.YTM -> BIcon.PLAY_SMALL; Source.SPOTIFY -> BIcon.SPOTIFY }
+            SOURCE -> when (source) { Source.LOCAL -> BIcon.PRISM; Source.YTM -> BIcon.PLAY_SMALL; Source.SPOTIFY -> BIcon.SPOTIFY }
             else -> BIcon.HOME
         }
 
@@ -69,7 +69,7 @@ class NavTabs(private val prefs: SharedPreferences) {
             PLAYLISTS -> R.string.lib_playlists; ALBUMS -> R.string.lib_albums; ARTISTS -> R.string.lib_artists
             SHARED -> R.string.nav_shared; RECAP -> R.string.recap_title; SETTINGS -> R.string.tab_settings
             SOURCE -> when (source) {
-                Source.LOCAL -> R.string.nav_source_local; Source.APPLE -> R.string.nav_source_apple
+                Source.LOCAL -> R.string.nav_source_local
                 Source.YTM -> R.string.nav_source_ytm; Source.SPOTIFY -> R.string.nav_source_spotify
             }
             else -> R.string.tab_home
