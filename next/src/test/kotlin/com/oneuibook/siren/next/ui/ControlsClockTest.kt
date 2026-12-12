@@ -81,4 +81,16 @@ class ControlsClockTest {
         assertTrue(c.shown(t0 + 9600))
         assertFalse(c.shown(t0 + 9700))
     }
+
+    @Test fun aMenuFromTheLyricsButtonsKeepsThemAway() {
+        // (2.5.0 round LB1: Aa / Sing / queue tapped while the controls were gone: the menu holds, nothing comes back)
+        val c = ControlsClock()
+        c.opened(t0)
+        assertFalse(c.shown(t0 + 8000))
+        c.hold(true, t0 + 8000, show = false)
+        assertFalse(c.shown(t0 + 8000))
+        assertNull(c.hideAt(t0 + 30_000))
+        c.hold(false, t0 + 30_000)
+        assertFalse(c.shown(t0 + 30_000))
+    }
 }

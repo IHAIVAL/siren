@@ -561,13 +561,18 @@ object Layout {
         // queue · Aa · Sing: their foot 10dp over the small plateau, their right end max(12, the lines' left inset + 1)
         // in from the pane's edge (old drawSing0: t = viewport foot − 2 − h, viewport foot = miniTop − 8; r = w − max(12, pad + 1))
         val chipsR = pane.r - maxOf(12f, (if (likeFull) win.w / 2f + LyricsLook.FULL_CHIP_IN else pane.l + LyricsLook.CHIP_PAD) - pane.l + 1f) + CHIP_END
-        val chips = Box(pane.l + FLOAT, plateau.t - 8f - CHIPS_H, chipsR, plateau.t - 8f)
+        // (2.5.0 round LB1, user 12-09: with the controls gone the buttons stay, down at the pane's foot; was: they left
+        // with the plateau)
+        val chipsUp = Box(pane.l + FLOAT, plateauLy.t - 8f - CHIPS_H, chipsR, plateauLy.t - 8f)
+        val chipsDown = Box(pane.l + FLOAT, bottom - CHIPS_H, chipsR, bottom)
+        val chips = lerp(chipsUp, chipsDown, hide)
         // (b42, user "가사 aa버튼 있는 열까지?": the lines show down to the buttons' own foot, 8dp over the small plateau,
         // the buttons floating over them at the right; they ended above the buttons' row)
         // (plan C4: laid out down to the foot whatever the controls do, so the lines are never laid out again; drawn down
         // to 8dp over the small plateau while it shows, to the foot once it has gone, lyricsFoot)
         val lyricsBox = Box(textL, thumb.b + 14f, textR, bottom)
-        val lyricsFoot = lerp(plateauLy.t - 8f, bottom, hide)
+        // (LB1: with the controls gone the lines end over the buttons' row, at the foot)
+        val lyricsFoot = lerp(plateauLy.t - 8f, chipsDown.t - 4f, hide)
         // the sung line where the old viewport (to 8dp over the small plateau) had it, 22 % down (30 % big; on the
         // unfolded screen 30 % of the window under the status bar)
         val anchorY = if (likeFull) win.insets.top + LyricsLook.BIG_ANCHOR * (win.h - win.insets.top - win.insets.bottom)
@@ -592,7 +597,7 @@ object Layout {
             lyricsSp = if (likeFull) LyricsLook.bigSp(win.w / 2f - 16f) else LyricsLook.SP,
             lyricsAnchor = anchorY - lyricsBox.t, coverRadius = THUMB_R * l,
             chips = chips, mini = mini, sheetPanel = sheetPanel, sheetTravel = stripLy.t - stripUp.t,
-            header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l) * (1f - hide),
+            header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
             // (P3–P4: what is inside the strip fades with the lyrics, its glass and handle stay and leave with the plateau
             // when the controls hide; the queue's head shows them again)
             strip = strip, stripAlpha = 1f - hide, stripContent = 1f - l * (1f - s), stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,

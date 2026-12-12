@@ -21,11 +21,14 @@ class ControlsClock(private val hideMs: Long = HIDE_MS) {
     /** The last finger lifted: the time from [t]. */
     fun touchUp(t: Long) { down = false; from = t }
 
-    /** Something that keeps them (paused, a menu, TalkBack, no lyrics) on or off at [t]. */
-    fun hold(on: Boolean, t: Long) {
+    /**
+     * Something that keeps them (paused, a menu, TalkBack, no lyrics) on or off at [t]. [show] false (2.5.0 round LB1: a
+     * menu opened from the lyrics' own buttons while the controls were gone): kept as they are, not brought back.
+     */
+    fun hold(on: Boolean, t: Long, show: Boolean = true) {
         if (on == held) return
         held = on
-        if (on) shown = true else from = t
+        if (on) { if (show) shown = true } else from = t
     }
 
     /** Shown at [t]. */

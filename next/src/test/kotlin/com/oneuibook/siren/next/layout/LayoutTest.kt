@@ -406,8 +406,11 @@ class LayoutTest {
                 if (oneColumn) {
                     val bottom = shown.pane.b - win.insets.bottom - Layout.FLOAT
                     assertEquals("$tag plateau gone", 0f, gone.plateauAlpha, 0f)
-                    assertEquals("$tag chips gone", 0f, gone.chipsAlpha, 0f)
-                    assertEquals("$tag lines to the foot", bottom, gone.lyricsFoot!!, 0.01f)
+                    // (2.5.0 round LB1: queue · Aa · Sing stay, down at the foot; the lines end over them)
+                    assertEquals("$tag chips stay", 1f, gone.chipsAlpha, 1e-4f)
+                    assertEquals("$tag chips at the foot", bottom, gone.chips.b, 0.01f)
+                    assertEquals("$tag chips' size kept", shown.chips.h, gone.chips.h, 0.01f)
+                    assertEquals("$tag lines over the chips", gone.chips.t - 4f, gone.lyricsFoot!!, 0.01f)
                     assertEquals("$tag laid out to the foot", bottom, gone.lyrics.b, 0.01f)
                     assertTrue("$tag shown: lines end over the small plateau ${shown.lyricsFoot} ${shown.plateau}", shown.lyricsFoot!! <= shown.plateau.t - 7.99f)
                     assertEquals("$tag the plateau drops 12dp as it goes", shown.plateau.t + Layout.CONTROLS_DROP, gone.plateau.t, 0.01f)

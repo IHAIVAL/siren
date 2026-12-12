@@ -228,7 +228,10 @@ fun PlayerScreen(
         if (lyricsOpen) { controlsClock.opened(clockNow()); motion.controls.snapTo(1f) }
         controlsTick++
     }
-    androidx.compose.runtime.LaunchedEffect(motion, controlsHeld) { controlsClock.hold(controlsHeld, clockNow()); controlsTick++ }
+    // (2.5.0 round LB1, user 12-09: the lyrics' buttons stay at the foot when the controls go, and a touch on them, or a
+    // menu they open, does not bring the plateau back; chipsQuiet: the last touch was on them while the controls were gone)
+    var chipsQuiet by remember(motion) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(motion, controlsHeld) { controlsClock.hold(controlsHeld, clockNow(), show = !chipsQuiet); controlsTick++ }
     androidx.compose.runtime.LaunchedEffect(motion, controlsTick) {
         if (!lyricsOpenNow) return@LaunchedEffect
         while (true) {
@@ -245,10 +248,18 @@ fun PlayerScreen(
     // (B3: every touch on the open lyrics page, seen first. Ally QA b65, 3/3: a tap with the controls gone brought them
     // back AND seeked to the line under the finger; now such a tap only brings them back: its lift is taken here, before
     // the lines see it. A drag still scrolls the lines, and with the controls shown a tap on a line seeks as before.)
+    val layWatch = androidx.compose.runtime.rememberUpdatedState(lay)
     val controlsWatch = Modifier.pointerInput(motion) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-            val on = lyricsOpenNow
+            val hidden0 = lyricsOpenNow && motion.controls.value < 0.5f
+            // (LB1: on the buttons' row the touch is theirs alone; with the controls gone they stay gone)
+            val lw = layWatch.value
+            val x = down.position.x / density / maxOf(0.01f, lw.scale) + lw.content.l
+            val y = down.position.y / density / maxOf(0.01f, lw.scale) + lw.content.t
+            val onChips = lw.chipsAlpha > 0.01f && x >= lw.chips.l && x <= lw.chips.r && y >= lw.chips.t && y <= lw.chips.b
+            chipsQuiet = onChips && hidden0
+            val on = lyricsOpenNow && !onChips
             val hidden = on && motion.controls.value < 0.5f
             var moved = false
             if (on) { controlsClock.touchDown(clockNow()); controlsTick++ }
@@ -923,7 +934,8 @@ fun PlayerScreen(
                 val dur = s.track?.durationMs ?: 0L
                 val nowChip = words != null && words.synced && words.srcDurationMs > 0 && dur > 0 && kotlin.math.abs(words.srcDurationMs - dur) > START_NOW_MS && off == 0L && marked < 0
                 val ctx = androidx.compose.ui.platform.LocalContext.current
-                Chips(Modifier.at(lay.chips).graphicsLayer { alpha = chipsA }.then(if (controlsAway) Swallow else Modifier), words?.hasPron == true, s.singOn, nowChip, startHere, motion, app) {
+                // (LB1: the buttons stay and take their touches with the controls gone; only the plateau swallows then)
+                Chips(Modifier.at(lay.chips).graphicsLayer { alpha = chipsA }, words?.hasPron == true, s.singOn, nowChip, startHere, motion, app) {
                     menus?.pop(aaEntries(ctx, app, s.track?.id, words, startHere, pageSize) { leave(motion, kind) },
                         heading = ctx.getString(R.string.set_lyrics), anchor = menus.anchor("chip_Aa"))
                 }

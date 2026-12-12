@@ -980,9 +980,22 @@ abstract class BehaviourRig {
                 check("L13", "두 칸 가사: 3초 지나도 플래토·Aa 그대로", shownAa && !goneAa && face && motion.controls.value >= 0f,
                     "aa=$shownAa/${!goneAa} face=$face kind=${kind()}")
             } else {
-                check("L13", "가사 화면: 3초 뒤 작은 플래토·Aa·Sing 줄이 사라지고 가사가 아래까지",
-                    shownAa && goneAa && !face && motion.controls.value <= 0.001f && foot != null && kotlin.math.abs(foot - bottom) < 0.5f,
-                    "aa=$shownAa→${!goneAa} face=$face controls=${motion.controls.value} foot=$foot bottom=$bottom")
+                // (2.5.0 round LB1, user 12-09: queue · Aa · Sing stay, moved down to the foot; the lines end over them)
+                val chipsDown = lay().chips
+                check("L13", "가사 화면: 3초 뒤 작은 플래토가 사라지고 Aa·Sing 줄은 맨 아래로, 가사는 그 위까지",
+                    shownAa && !goneAa && !face && motion.controls.value <= 0.001f && foot != null && kotlin.math.abs(chipsDown.b - bottom) < 0.5f &&
+                        kotlin.math.abs(foot - (chipsDown.t - 4f)) < 0.5f,
+                    "aa=$shownAa→${!goneAa} face=$face controls=${motion.controls.value} foot=$foot chips=$chipsDown bottom=$bottom")
+                // a tap on Aa with the controls gone: its menu opens, the plateau stays away
+                val aa = textAt("Aa")
+                if (aa != null) {
+                    tap(aa.first, aa.second)
+                    val menu = app.getString(com.oneuibook.siren.next.R.string.lyrics_sync_offset).let { off -> nodes().any { n -> texts(n).any { it.startsWith(off) } } }
+                    check("L13", "가사 화면: 컨트롤이 숨은 상태에서 Aa를 누르면 메뉴만 열리고 플래토는 돌아오지 않음",
+                        menu && motion.controls.value <= 0.001f && TAG_FACE !in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) },
+                        "menu=$menu controls=${motion.controls.value}")
+                    if (menu) back()
+                }
                 // a tap where ⏯ was: nothing under it takes it, the controls come back
                 val wasPlaying = app.store.value.playback.playing
                 tap(pl0.cx, pl0.cy)
