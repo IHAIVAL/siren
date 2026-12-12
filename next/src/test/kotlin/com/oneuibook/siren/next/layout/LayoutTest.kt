@@ -609,18 +609,17 @@ class LayoutTest {
     }
 
     /**
-     * 2.5.0 round Q2 (user 12-09, a bar phone on its side with the lyrics): the folded card in the left half and the strip
-     * in the right, the same width, the same margin from the window's edge and from its middle; the first line under the
-     * list / Aa / Sing row.
+     * 2.5.0 round Q2 (user 12-09, a bar phone on its side with the lyrics): the strip in the right half, the same margin
+     * from the window's edge and from its middle; the first line under the list / Aa / Sing row. User 12-12 "하단바는 앨범
+     * 크기만!": the folded card is the cover's width, under it (was: the strip's width, in the left half).
      */
     @Test fun phoneOnItsSideLyricsBarsMatch() {
         for (win in listOf(WindowSpec(891f, 411f, Insets(24f, 0f)), WindowSpec(800f, 360f))) {
             val l = Layout.compute(win, Progress(open = 1f, lyrics = 1f))
             val mid = win.w / 2f
             val m = Classic.TWO_COL_M
-            assertTrue("$win card ${l.plateau}", near(l.plateau.l, m) && near(l.plateau.r, mid - m))
+            assertTrue("$win card ${l.plateau} under the cover ${l.cover}", near(l.plateau.l, maxOf(l.cover.l, m)) && near(l.plateau.r, l.cover.r))
             assertTrue("$win strip ${l.strip}", near(l.strip.l, mid + m) && near(l.strip.r, win.w - m))
-            assertEquals("$win same width", l.plateau.w, l.strip.w, 0.01f)
             assertTrue("$win the lines under the buttons ${l.lyrics} ${l.chips}", l.lyrics.t >= l.chips.b - Layout.CHIP_FOOT - 0.5f)
         }
     }

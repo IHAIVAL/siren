@@ -726,7 +726,10 @@ object Layout {
             val mid = pane.l + pane.w / 2f
             val m2 = Classic.TWO_COL_M
             strip = Box(mid + m2, r.strip.t, pane.r - m2, r.strip.b)
-            card = Box(pane.l + m2, r.strip.t, mid - m2, r.strip.t + PlateauRows.FOLD_H)
+            // (user 12-12 "하단바는 앨범 크기만!": the folded card as wide as the cover over it, under it; it ran from the
+            // window's edge to the middle, wider than the cover on both sides. Q2's same width as the strip is undone)
+            // (at least TWO_COL_M from the window's edge where the cover reaches it)
+            card = Box(maxOf(cover.l, pane.l + m2), r.strip.t, cover.r, r.strip.t + PlateauRows.FOLD_H)
             // (old paneInset on a phone's side: the panel 16dp outside the strip's edges, which stand in the right column
             // (at most PHONE_STRIP_MAX wide); tied to the window's right edge it came 14dp further right than old on
             // 폴드 울트라's cover screen, and Aa / Sing with it: Ally QA 12-06)
