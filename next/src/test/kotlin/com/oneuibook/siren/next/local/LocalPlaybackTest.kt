@@ -251,6 +251,132 @@ class LocalPlaybackTest {
         assertFalse(store.value.playback.playing)
     }
 
+    // ---- YouTube Music up-next, a song's radio, the queue kept with its songs (user 12-12)
+
+    /** The radio requests asked (seed's video id, the token), each answered when the test says. */
+    private val radioAsks = ArrayList<Triple<String, String?, (List<LocalSong>, String?) -> Unit>>()
+    /** The voice of the YouTube Music song the player shows (with gapless on, the next song's is opened ahead too). */
+    private val ytmNow: FakeVoice get() = voices.last { !it.gone && store.value.track?.id?.value == "ytm:" + it.song.ytm }
+    private fun withRadio() { p.radio = { seed, cont, done -> radioAsks += Triple(seed.ytm!!, cont, done) } }
+    private fun radioSongs(from: Int, n: Int) = (from until from + n).map { LocalSong.ofYtm("radio00000$it".take(11).padEnd(11, '0'), "Radio $it", "Band", "", 200_000L, "") }
+
+    @Test fun aYouTubeMusicListRunsOnIntoItsUpNext() {
+        withRadio()
+        p.play(ytmSongs(2), 0, null, "Mix")
+        assertTrue("not asked before the last song", radioAsks.isEmpty())
+        p.next()
+        // (the last song started: its up-next asked at once, shown in the queue before it plays)
+        assertEquals("video000002", radioAsks.single().first)
+        assertNull(radioAsks.single().second)
+        radioAsks.single().third(radioSongs(1, 3) + ytmSongs(1), "tok1")
+        assertEquals(listOf("Radio 1", "Radio 2", "Radio 3"), store.value.upNext.map { it.title })
+        assertEquals("Mix", store.value.context.name)
+        assertEquals(ContextKind.NONE, store.value.context.kind)
+        // (an autoplay song plays as "다음 자동 재생")
+        voices.last { it.song.ytm == "video000002" && !it.gone }.completed()
+        assertEquals("Radio 1", store.value.track?.title)
+        assertEquals(ContextKind.AUTOPLAY, store.value.context.kind)
+        assertTrue(store.value.playback.playing)
+    }
+
+    @Test fun theListEndingBeforeTheAnswerPlaysItWhenItComes() {
+        withRadio()
+        p.play(ytmSongs(1), 0)
+        voices.last { !it.gone }.completed()
+        assertFalse(store.value.playback.playing)
+        radioAsks.last().third(radioSongs(1, 2), "")
+        assertEquals("Radio 1", store.value.track?.title)
+        assertTrue(store.value.playback.playing)
+    }
+
+    @Test fun noUpNextWithAutoplayOffRepeatOrASharedPlaylist() {
+        withRadio()
+        prefs.edit().putBoolean(LocalPlayback.PREF_AUTOPLAY, false).commit()
+        p.play(ytmSongs(1), 0)
+        assertTrue(radioAsks.isEmpty())
+        prefs.edit().putBoolean(LocalPlayback.PREF_AUTOPLAY, true).commit()
+        p.cycleRepeat()
+        p.play(ytmSongs(1), 0)
+        assertTrue(radioAsks.isEmpty())
+        p.cycleRepeat(); p.cycleRepeat()
+        p.foreign = { true }
+        p.play(ytmSongs(1), 0)
+        assertTrue(radioAsks.isEmpty())
+        // (the phone's files never ask YouTube Music)
+        p.foreign = { false }
+        p.play(songs(1), 0)
+        assertTrue(radioAsks.isEmpty())
+    }
+
+    @Test fun aLateAnswerForAnOldListIsDropped() {
+        withRadio()
+        p.play(ytmSongs(1), 0)
+        p.play(songs(2), 0)
+        radioAsks.single().third(radioSongs(1, 2), "")
+        assertEquals(listOf("Song 2"), store.value.upNext.map { it.title })
+    }
+
+    @Test fun aSongsRadioKeepsThePlayingSongAndGoesOnPageByPage() {
+        withRadio()
+        p.play(ytmSongs(2), 0, null, "Mix")
+        val playing = ytmNow
+        p.playRadio(ytmSongs(1)[0], "Ytm 1 라디오")
+        // (the song plays on, its radio takes the place of what came after it)
+        assertFalse(playing.gone)
+        assertEquals("Ytm 1", store.value.track?.title)
+        assertEquals(ContextKind.PLAYLIST, store.value.context.kind)
+        assertEquals("Ytm 1 라디오", store.value.context.name)
+        assertTrue(store.value.upNext.isEmpty())
+        radioAsks.last().third(radioSongs(1, 4), "tok1")
+        assertEquals(4, store.value.upNext.size)
+        // (a radio's songs are its own, not autoplay's; near the end, its next page)
+        p.jumpUpNext(1)
+        assertEquals(ContextKind.PLAYLIST, store.value.context.kind)
+        assertEquals("tok1", radioAsks.last().second)
+        assertEquals(2, radioAsks.size)
+    }
+
+    @Test fun aYouTubeMusicQueueComesBackAfterAStart() {
+        withRadio()
+        library.load()
+        p.play(ytmSongs(2), 1, null, "Mix")
+        radioAsks.last().third(radioSongs(1, 2), "")
+        p.next()
+        ytmNow.at = 42_000; p.sync(); p.saveState(true)
+        val store2 = PlayerStore()
+        val p2 = LocalPlayback(store2, library, prefs, open = { FakeVoice(it).also(voices::add) }, focus = focus, clock = { clock })
+        p2.restore()
+        assertEquals("Radio 1", store2.value.track?.title)
+        assertEquals(Source.YTM, store2.value.track?.id?.source)
+        assertEquals(200_000L, store2.value.track?.durationMs)
+        assertEquals(42_000L, store2.value.playback.positionMs)
+        assertFalse(store2.value.playback.playing)
+        assertEquals(ContextKind.AUTOPLAY, store2.value.context.kind)
+        assertEquals(listOf("Radio 2"), store2.value.upNext.map { it.title })
+        assertEquals(listOf("Ytm 1", "Ytm 2", "Radio 1", "Radio 2"), p2.fullQueue().map { it.title })
+        // ▶ opens its stream again at its place
+        p2.toggle()
+        val back = voices.last { it.song.ytm == "radio000001" && !it.gone }
+        assertTrue(back.on)
+        assertEquals(42_000L, back.at)
+    }
+
+    @Test fun aBrokenStreamIsOpenedAgainOnceAtItsPlace() {
+        p.play(ytmSongs(2), 0)
+        clock += 30_000; p.sync()
+        val first = ytmNow
+        first.failed()
+        val again = ytmNow
+        assertTrue(first.gone)
+        assertEquals("video000001", again.song.ytm)
+        assertEquals("Ytm 1", store.value.track?.title)
+        assertEquals(0, failed)
+        // (a second break: as a file's, the next song)
+        again.failed()
+        assertEquals(1, failed)
+        assertEquals("Ytm 2", store.value.track?.title)
+    }
+
     @Test fun theQueueComesBackPausedAfterAStart() {
         val all = songs()
         library = LocalLibrary(app, Executor { it.run() }, prefs, rows = {

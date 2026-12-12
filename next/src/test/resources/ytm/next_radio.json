@@ -1,0 +1,365 @@
+{
+ "contents": {
+  "singleColumnMusicWatchNextResultsRenderer": {
+   "tabbedRenderer": {
+    "watchNextTabbedResultsRenderer": {
+     "tabs": [
+      {
+       "tabRenderer": {
+        "content": {
+         "musicQueueRenderer": {
+          "content": {
+           "playlistPanelRenderer": {
+            "contents": [
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Never Gonna Give You Up"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Rick Astley - 주제",
+                  "navigationEndpoint": {
+                   "browseEndpoint": {
+                    "browseId": "UCwZEU0wAwIyZb4x5G_KJp2w",
+                    "browseEndpointContextSupportedConfigs": {
+                     "browseEndpointContextMusicConfig": {
+                      "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "조회수 1.4억회"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "좋아요 134만개"
+                 }
+                ]
+               },
+               "thumbnail": {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/lYBUbBu4W08/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3lQ288RnK0hq21fkvbCtMoBRBEGAA",
+                  "width": 400,
+                  "height": 225
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/lYBUbBu4W08/hq720.jpg?sqp=-oaymwEKCKAGEMIDIABIWg&rs=AMzJL3kbDaPREi2lILNxmlbqEkWXW0KvyA",
+                  "width": 800,
+                  "height": 450
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/lYBUbBu4W08/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3mW5zA4jtQKo8WAunDja_qNIRd2Pg",
+                  "width": 853,
+                  "height": 479
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:34"
+                 }
+                ],
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "3분 34초"
+                 }
+                }
+               },
+               "videoId": "lYBUbBu4W08",
+               "navigationEndpoint": {
+                "watchEndpoint": {
+                 "videoId": "lYBUbBu4W08",
+                 "playlistId": "RDAMVMlYBUbBu4W08"
+                }
+               }
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Taylor Swift - Patient Zero (Official Music Video)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Taylor Swift",
+                  "navigationEndpoint": {
+                   "browseEndpoint": {
+                    "browseId": "UCqECaJ8Gagnn7YCbPEzWH6g",
+                    "browseEndpointContextSupportedConfigs": {
+                     "browseEndpointContextMusicConfig": {
+                      "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "조회수 3514만회"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "좋아요 51만개"
+                 }
+                ]
+               },
+               "thumbnail": {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/mw3kSNIxjqo/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3nIyNVUqQyYV00cbKW8QH2n9GL6HQ",
+                  "width": 400,
+                  "height": 225
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/mw3kSNIxjqo/hq720.jpg?sqp=-oaymwEKCKAGEMIDIABIWg&rs=AMzJL3nTKuktBWCLN_c9OcoSepSvj85MRg",
+                  "width": 800,
+                  "height": 450
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/mw3kSNIxjqo/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3llMQtSozF3L69U3MVAOOltoZWpQw",
+                  "width": 853,
+                  "height": 479
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "5:13"
+                 }
+                ],
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "5분 13초"
+                 }
+                }
+               },
+               "videoId": "mw3kSNIxjqo",
+               "navigationEndpoint": {
+                "watchEndpoint": {
+                 "videoId": "mw3kSNIxjqo",
+                 "playlistId": "RDAMVMlYBUbBu4W08"
+                }
+               }
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "title": {
+                "runs": [
+                 {
+                  "text": "Taylor Swift - I Knew It, I Knew You (from Toy Story 5)"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "Taylor Swift",
+                  "navigationEndpoint": {
+                   "browseEndpoint": {
+                    "browseId": "UCqECaJ8Gagnn7YCbPEzWH6g",
+                    "browseEndpointContextSupportedConfigs": {
+                     "browseEndpointContextMusicConfig": {
+                      "pageType": "MUSIC_PAGE_TYPE_USER_CHANNEL"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "조회수 3754만회"
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "좋아요 35만개"
+                 }
+                ]
+               },
+               "thumbnail": {
+                "thumbnails": [
+                 {
+                  "url": "https://i.ytimg.com/vi/hDU4GB1PTxc/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3kkHMukxeKTw31lMg7y-D-UBcN9fQ",
+                  "width": 400,
+                  "height": 225
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/hDU4GB1PTxc/hq720.jpg?sqp=-oaymwEKCKAGEMIDIABIWg&rs=AMzJL3mM1nmvfnwZ-7p1_T6MD4sT7V2t5g",
+                  "width": 800,
+                  "height": 450
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/hDU4GB1PTxc/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3kBsNeBNnHqNNllaOlh40cTnxkn8w",
+                  "width": 853,
+                  "height": 479
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "3:04"
+                 }
+                ],
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "3분 4초"
+                 }
+                }
+               },
+               "videoId": "hDU4GB1PTxc",
+               "navigationEndpoint": {
+                "watchEndpoint": {
+                 "videoId": "hDU4GB1PTxc",
+                 "playlistId": "RDAMVMlYBUbBu4W08"
+                }
+               }
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "videoId": "ABCDEFGHIJ1",
+               "title": {
+                "runs": [
+                 {
+                  "text": "夜に駆ける"
+                 }
+                ]
+               },
+               "longBylineText": {
+                "runs": [
+                 {
+                  "text": "YOASOBI",
+                  "navigationEndpoint": {
+                   "browseEndpoint": {
+                    "browseId": "UCvpredjG93ifbCP1Y77JyFA",
+                    "browseEndpointContextSupportedConfigs": {
+                     "browseEndpointContextMusicConfig": {
+                      "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "THE BOOK",
+                  "navigationEndpoint": {
+                   "browseEndpoint": {
+                    "browseId": "MPREb_album1",
+                    "browseEndpointContextSupportedConfigs": {
+                     "browseEndpointContextMusicConfig": {
+                      "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 {
+                  "text": " • "
+                 },
+                 {
+                  "text": "2021"
+                 }
+                ]
+               },
+               "thumbnail": {
+                "thumbnails": [
+                 {
+                  "url": "https://lh3.googleusercontent.com/abc=w60-h60-l90-rj",
+                  "width": 60,
+                  "height": 60
+                 },
+                 {
+                  "url": "https://lh3.googleusercontent.com/abc=w120-h120-l90-rj",
+                  "width": 120,
+                  "height": 120
+                 }
+                ]
+               },
+               "lengthText": {
+                "runs": [
+                 {
+                  "text": "4:21"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "playlistPanelVideoRenderer": {
+               "videoId": "ABCDEFGHIJ2",
+               "title": {
+                "runs": [
+                 {
+                  "text": "Gone"
+                 }
+                ]
+               },
+               "unplayableText": {
+                "runs": [
+                 {
+                  "text": "이용할 수 없음"
+                 }
+                ]
+               }
+              }
+             },
+             {
+              "automixPreviewVideoRenderer": {
+               "content": {}
+              }
+             }
+            ],
+            "playlistId": "RDAMVMlYBUbBu4W08",
+            "continuations": [
+             {
+              "nextRadioContinuationData": {
+               "continuation": "CBcSOBILRkZhbUVxMVBpbFEiEVJEQU1WTWxZQlViQnU0VzA4OBbQAQH6ARAzRjM0MkVCRTg0MkYyQTM0GAo%3D",
+               "clickTrackingParams": "CBsQxyAiEwiAnoisvM2YAxWOmAoIHfCvIZTKAQQ1JoNJ"
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

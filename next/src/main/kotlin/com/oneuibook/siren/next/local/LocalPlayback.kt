@@ -75,6 +75,14 @@ class LocalPlayback(
     var ended: () -> Boolean = { false }
     /** The sleep timer stops at this song's end: nothing is started early (old SleepTimer.holdsNext). */
     var holdsNext: () -> Boolean = { false }
+    /**
+     * YouTube Music's up-next (InnerTube `next`, [com.oneuibook.siren.next.ytm.YtmRadio]): the songs after [seed]'s radio,
+     * or the page after [continuation]; [done] on the main thread with the songs (empty: none) and the next page's token.
+     * Null: no YouTube Music up-next (tests, and the app before it is set).
+     */
+    var radio: ((seed: LocalSong, continuation: String?, done: (List<LocalSong>, String?) -> Unit) -> Unit)? = null
+    /** Another queue plays its songs through this player one at a time (a shared playlist): nothing is added here. */
+    var foreign: () -> Boolean = { false }
 
     private val queue = ArrayList<LocalSong>()
     private val original = ArrayList<LocalSong>()
@@ -82,6 +90,16 @@ class LocalPlayback(
     private var voice: Voice? = null
     private var source: PlayContext = PlayContext(ContextKind.NONE)
     private var lastSave = Long.MIN_VALUE / 2
+    // ---- YouTube Music up-next (user 12-12 "YTM 라디오 / 리스트 끝나면 이어서")
+    /** The YouTube Music songs added by autoplay after the list ran out (their video ids): they play "다음 자동 재생". */
+    private val autoIds = HashSet<String>()
+    /** The next page of the radio playing (null: none yet, the next one starts from the last song's radio). */
+    private var radioCont: String? = null
+    /** A new list (play, restore) makes the answers asked for the one before stale. */
+    private var listGen = 0
+    private var radioAsking = false
+    /** The list ran out while its up-next was still being asked for: the first song of the answer plays. */
+    private var playOnRadio = false
     // ---- the sound (old LocalMusic F1)
     /** Siren's own level over the song's gains (0..1): the sleep timer's fade. */
     private var level = 1f
@@ -132,16 +150,93 @@ class LocalPlayback(
     fun play(list: List<LocalSong>, idx: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) {
         if (list.isEmpty()) return
         if (shuffle && !store.value.shuffle) store.update { it.copy(shuffle = true) }
-        source = when {
-            sourceKey == null -> PlayContext(ContextKind.NONE, sourceTitle ?: "", count = list.size)
-            LocalLibrary.isAlbumKey(sourceKey) -> PlayContext(ContextKind.ALBUM, sourceTitle ?: "", list.firstOrNull()?.art?.ifEmpty { null }, sourceKey, list.size)
-            else -> PlayContext(ContextKind.ARTIST, sourceTitle ?: "", list.firstOrNull()?.art?.ifEmpty { null }, sourceKey, list.size)
-        }
+        source = contextOf(sourceKey, sourceTitle ?: "", list.firstOrNull()?.art, list.size)
+        newList()
         original.clear(); original.addAll(list)
         queue.clear(); queue.addAll(list)
         index = idx.coerceIn(0, list.size - 1)
         if (store.value.shuffle) shuffleRest()
         start(0)
+    }
+
+    /**
+     * A song's radio from YouTube Music (user 12-12 "곡에서 라디오 시작"): [seed] plays, its radio's songs follow, page by
+     * page as they run out, under [name] ("<song> 라디오").
+     */
+    fun playRadio(seed: LocalSong, name: String) {
+        val id = seed.ytm ?: return
+        val cur = queue.getOrNull(index)
+        if (!owns || cur?.ytm != id || voice == null) { play(listOf(seed), 0, RADIO_PREFIX + id, name); return }
+        // (the song playing: it plays on, the radio takes the place of what came after it)
+        source = contextOf(RADIO_PREFIX + id, name, cur.art, 0)
+        newList()
+        dropNext()
+        queue.clear(); queue.add(cur)
+        original.clear(); original.add(cur)
+        index = 0
+        store.update { it.copy(context = contextNow(), upNext = upNext()) }
+        saveState(true)
+        maybeExtend()
+    }
+
+    /** Where a list plays from, by its key: an album, an artist, a song's radio, or nothing named. */
+    private fun contextOf(key: String?, title: String, art: String?, count: Int): PlayContext = when {
+        key == null -> PlayContext(ContextKind.NONE, title, count = count)
+        LocalLibrary.isAlbumKey(key) -> PlayContext(ContextKind.ALBUM, title, art?.ifEmpty { null }, key, count)
+        key.startsWith(RADIO_PREFIX) -> PlayContext(ContextKind.PLAYLIST, title, art?.ifEmpty { null }, key)
+        else -> PlayContext(ContextKind.ARTIST, title, art?.ifEmpty { null }, key, count)
+    }
+
+    private fun newList() {
+        listGen++
+        autoIds.clear()
+        radioCont = null
+        radioAsking = false
+        playOnRadio = false
+    }
+
+    private val isRadio: Boolean get() = source.uri?.startsWith(RADIO_PREFIX) == true
+
+    /** Where the playing song plays from: an autoplay song "다음 자동 재생", else the list's own place. */
+    private fun contextNow(): PlayContext {
+        val y = queue.getOrNull(index)?.ytm
+        return if (y != null && y in autoIds) PlayContext(ContextKind.AUTOPLAY, source.name) else source
+    }
+
+    /**
+     * YouTube Music up-next: once the list's last YouTube Music song plays (with autoplay on, the queue's ∞, and no
+     * repeat), or a song's radio comes near its end, the next songs are asked for and added after it, so the queue shows
+     * them before they play. Not for a shared playlist's songs (its own queue goes on) or a phone's file.
+     */
+    private fun maybeExtend() {
+        val r = radio ?: return
+        val cur = queue.getOrNull(index) ?: return
+        if (cur.ytm == null || radioAsking || foreign()) return
+        if (queue.size - 1 - index > (if (isRadio) RADIO_AHEAD else 0)) return
+        if (!isRadio && (!prefs.getBoolean(PREF_AUTOPLAY, true) || wantedRepeat != RepeatMode.OFF)) return
+        radioAsking = true
+        val gen = listGen
+        val seed = queue.last()
+        r(seed, radioCont) { songs, cont ->
+            if (gen != listGen) return@r
+            radioAsking = false
+            radioCont = cont?.ifEmpty { null }
+            val have = queue.mapNotNullTo(HashSet()) { it.ytm }
+            val add = songs.filter { s -> s.ytm != null && have.add(s.ytm) }.take(RADIO_TAKE)
+            val wait = playOnRadio
+            playOnRadio = false
+            if (add.isEmpty()) return@r
+            if (!isRadio) add.forEach { s -> s.ytm?.let(autoIds::add) }
+            val end = queue.size
+            queue.addAll(add)
+            original.addAll(add)
+            if (wait && owns && index == end - 1) { index = end; start(0); return@r }
+            if (owns) {
+                store.update { it.copy(upNext = upNext()) }
+                saveState(true)
+                queueChanged()
+            }
+        }
     }
 
     private fun shuffleRest() {
@@ -208,6 +303,8 @@ class LocalPlayback(
 
     private var generation = 0
     private var failedInRow = 0
+    /** The YouTube Music song opened again after its stream broke (once a song). */
+    private var streamRetry: String? = null
 
     /**
      * Watches the playing song once a second (0.0.9 emulator QA: Song 03 reached its end and stayed "playing" at it for
@@ -243,6 +340,17 @@ class LocalPlayback(
     private fun failedVoice(v: Voice, ready: Boolean) {
         when {
             voice === v -> {
+                // (a YouTube Music stream that breaks mid-song, the network gone longer than its retries or its address
+                // refused: opened once more at its place, a fresh address asked; a second break goes on as a file's)
+                val cur = queue.getOrNull(index)
+                if (ready && cur?.ytm != null && streamRetry != cur.ytm) {
+                    streamRetry = cur.ytm
+                    val at = store.value.playback.positionAt(clock())
+                    val wasPlaying = store.value.playback.playing
+                    com.oneuibook.siren.next.ytm.YtmStream.forget(cur.ytm)
+                    start(at, play = wasPlaying)
+                    return
+                }
                 onFailed()
                 // (0.0.9 QA: a file that breaks while it plays left the player "playing" at its end; MediaPlayer
                 // sends no completion after an error. It goes on to the next song, unless songs keep failing.)
@@ -259,12 +367,13 @@ class LocalPlayback(
     private fun announce(t: LocalSong, at: Long, playing: Boolean) {
         val track = t.track()
         val now = clock()
+        if (store.value.track?.id != track.id) streamRetry = null
         active = true
         store.update { st ->
             val changed = st.track?.id != track.id
             (if (changed) st.withTrack(track, st.palette, upNext()) else st.copy(track = track, upNext = upNext())).copy(
                 playback = Playback(playing = playing, positionMs = at, reportedAtMs = now, durationMs = track.durationMs, seekMark = st.playback.seekMark),
-                repeat = wantedRepeat, context = source, output = OutputDevice.THIS_PHONE,
+                repeat = wantedRepeat, context = contextNow(), output = OutputDevice.THIS_PHONE,
                 fileQuality = if (changed) null else st.fileQuality,
             )
         }
@@ -274,6 +383,7 @@ class LocalPlayback(
         nextIndex().takeIf { it >= 0 }?.let { sound.prefetch(queue[it].uri, null) }
         if (playing) ensureTicker()
         saveState(true)
+        maybeExtend()
     }
 
     private fun onComplete() {
@@ -288,8 +398,14 @@ class LocalPlayback(
             wantedRepeat == RepeatMode.ONE -> start(0)
             index + 1 < queue.size -> { index++; start(0) }
             wantedRepeat == RepeatMode.ALL -> { index = 0; start(0) }
+            // (YouTube Music: its up-next, asked when this last song started; still on its way: it plays when it comes)
+            queue.getOrNull(index)?.ytm != null && radio != null && !foreign() && (isRadio || prefs.getBoolean(PREF_AUTOPLAY, true)) -> {
+                stopHere()
+                playOnRadio = true
+                maybeExtend()
+            }
             // (the phone's library follows the phone's songs only, not a YouTube Music list)
-            queue.getOrNull(index)?.ytm == null && prefs.getBoolean("autoplay", true) && library.songs.size > 1 -> {
+            queue.getOrNull(index)?.ytm == null && prefs.getBoolean(PREF_AUTOPLAY, true) && library.songs.size > 1 -> {
                 // autoplay: keep going with the rest of the library instead of stopping
                 val rest = ArrayList(library.songs)
                 rest.shuffle(random())
@@ -349,6 +465,7 @@ class LocalPlayback(
     }
 
     fun toggle() {
+        playOnRadio = false
         // (2.5.2 B-5: a pause while the incoming song is still opening pauses the song that is sounding)
         if (store.value.playback.playing) abortCrossfade()
         val v = voice
@@ -372,6 +489,7 @@ class LocalPlayback(
 
     fun next() {
         if (queue.isEmpty()) return
+        playOnRadio = false
         index = (index + 1) % queue.size
         start(0)
     }
@@ -733,6 +851,8 @@ class LocalPlayback(
             val from = maxOf(0, index - LQ_MAX / 4)
             e.putString(LQ_IDS, idList(queue, from)).putInt(LQ_INDEX, index - from)
                 .putString(LQ_ORIG, if (store.value.shuffle) idList(original, 0) else "")
+                // (YouTube Music songs have no file to find again: what the player shows of them is kept with the ids)
+                .putString(LQ_YTM, ytmList(queue.drop(from).take(LQ_MAX) + (if (store.value.shuffle) original.take(LQ_MAX) else emptyList()), autoIds))
                 .putBoolean(LQ_SHUFFLE, store.value.shuffle)
                 .putString(LQ_SRC, source.uri).putString(LQ_SRC_TITLE, source.name)
         }
@@ -744,21 +864,20 @@ class LocalPlayback(
         if (store.value.track != null || store.value.playback.playing || queue.isNotEmpty()) return
         if (!prefs.getBoolean(LQ_ACTIVE, false)) return
         val byId = library.songs.associateBy { it.id }
-        val q = fromIds(prefs.getString(LQ_IDS, ""), byId)
+        val ytm = ytmOf(prefs.getString(LQ_YTM, null))
+        val q = fromIds(prefs.getString(LQ_IDS, ""), byId, ytm)
         if (q.isEmpty()) return
         val i = prefs.getInt(LQ_INDEX, 0).coerceIn(0, q.size - 1)
+        newList()
         queue.addAll(q)
-        original.addAll(fromIds(prefs.getString(LQ_ORIG, ""), byId).ifEmpty { q })
+        original.addAll(fromIds(prefs.getString(LQ_ORIG, ""), byId, ytm).ifEmpty { q })
+        ytm.values.filter { it.second }.forEach { autoIds.add(it.first.ytm!!) }
         index = i
         val t = q[i]
         val pos = maxOf(0L, prefs.getLong(LQ_POS, 0L))
         val key = prefs.getString(LQ_SRC, null)
         val title = prefs.getString(LQ_SRC_TITLE, null) ?: ""
-        source = when {
-            key == null -> PlayContext(ContextKind.NONE, title, count = q.size)
-            LocalLibrary.isAlbumKey(key) -> PlayContext(ContextKind.ALBUM, title, t.art.ifEmpty { null }, key, q.size)
-            else -> PlayContext(ContextKind.ARTIST, title, t.art.ifEmpty { null }, key, q.size)
-        }
+        source = contextOf(key, title, t.art, q.size)
         store.update { it.copy(shuffle = prefs.getBoolean(LQ_SHUFFLE, false)) }
         announce(t, if (t.durationMs > 0 && pos >= t.durationMs - 1000) 0 else pos, playing = false)
     }
@@ -780,6 +899,18 @@ class LocalPlayback(
         const val PREF_RESUME = "resume_after_focus"
         const val LQ_IDS = "lq_ids"; const val LQ_ORIG = "lq_orig"; const val LQ_INDEX = "lq_index"; const val LQ_POS = "lq_pos"
         const val LQ_ACTIVE = "lq_active"; const val LQ_SRC = "lq_src"; const val LQ_SRC_TITLE = "lq_src_title"; const val LQ_SHUFFLE = "lq_shuffle"
+        /** The kept queue's YouTube Music songs (their names, lengths and pictures), and which of them autoplay added. */
+        const val LQ_YTM = "lq_ytm"
+        /** The queue's ∞ (old pref "autoplay"): the phone's library after its files, YouTube Music's up-next after its songs. */
+        const val PREF_AUTOPLAY = "autoplay"
+        /** A song's radio's place key: this and the seed's video id. */
+        const val RADIO_PREFIX = "ytmradio:"
+        /** A radio asks for its next page this many songs before its end. */
+        const val RADIO_AHEAD = 2
+        /** Songs added from one up-next answer at most. */
+        const val RADIO_TAKE = 25
+        /** A YouTube Music song's token in the kept ids (MediaStore numbers stand alone). */
+        private const val YTM_TOKEN = "y:"
         /** At most this many songs of the queue are kept (around the playing one). */
         const val LQ_MAX = 2000
 
@@ -788,12 +919,46 @@ class LocalPlayback(
         const val LOSS = -1
         const val LOSS_TRANSIENT = -2
 
-        /** The ids (MediaStore numbers) of [l] from [from] on, at most [LQ_MAX], comma-separated. */
-        fun idList(l: List<LocalSong>, from: Int): String = l.drop(maxOf(0, from)).take(LQ_MAX).joinToString(",") { it.id.toString() }
+        /**
+         * The ids of [l] from [from] on, at most [LQ_MAX], comma-separated: a file's MediaStore number, a YouTube Music
+         * song's "y:" + its video id.
+         */
+        fun idList(l: List<LocalSong>, from: Int): String = l.drop(maxOf(0, from)).take(LQ_MAX).joinToString(",") { s ->
+            s.ytm?.let { YTM_TOKEN + it } ?: s.id.toString()
+        }
 
-        /** The songs of [ids] found in [byId], in order; songs no longer there are left out. */
-        fun fromIds(ids: String?, byId: Map<Long, LocalSong>): List<LocalSong> =
-            if (ids.isNullOrEmpty()) emptyList() else ids.split(",").mapNotNull { it.trim().toLongOrNull()?.let(byId::get) }
+        /** The songs of [ids] found in [byId] (files) and [ytm] (YouTube Music songs), in order; the rest are left out. */
+        fun fromIds(ids: String?, byId: Map<Long, LocalSong>, ytm: Map<String, Pair<LocalSong, Boolean>> = emptyMap()): List<LocalSong> =
+            if (ids.isNullOrEmpty()) emptyList() else ids.split(",").mapNotNull { raw ->
+                val t = raw.trim()
+                if (t.startsWith(YTM_TOKEN)) ytm[t.removePrefix(YTM_TOKEN)]?.first else t.toLongOrNull()?.let(byId::get)
+            }
+
+        /** The YouTube Music songs of [l], once each, as kept ([auto]: the video ids autoplay added). */
+        fun ytmList(l: List<LocalSong>, auto: Set<String>): String {
+            val a = org.json.JSONArray()
+            val seen = HashSet<String>()
+            for (s in l) {
+                val v = s.ytm ?: continue
+                if (!seen.add(v)) continue
+                a.put(org.json.JSONObject().put("v", v).put("t", s.title).put("a", s.artist).put("al", s.album)
+                    .put("d", s.durationMs).put("art", s.art).put("auto", v in auto))
+            }
+            return a.toString()
+        }
+
+        /** [ytmList]'s songs back, by video id, each with whether autoplay added it. */
+        fun ytmOf(text: String?): Map<String, Pair<LocalSong, Boolean>> {
+            val a = runCatching { org.json.JSONArray(text ?: return emptyMap()) }.getOrNull() ?: return emptyMap()
+            val out = HashMap<String, Pair<LocalSong, Boolean>>()
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                val v = o.optString("v", "")
+                if (!com.oneuibook.siren.next.ytm.YtmStream.isVideoId(v)) continue
+                out[v] = LocalSong.ofYtm(v, o.optString("t", ""), o.optString("a", ""), o.optString("al", ""), o.optLong("d", 0L), o.optString("art", "")) to o.optBoolean("auto", false)
+            }
+            return out
+        }
 
         /** The decision for a focus change, apart from doing it. "pause", "resume" or null. */
         fun focusAction(change: Int, playing: Boolean, pausedByFocus: Boolean, resumeOn: Boolean): String? = when (change) {

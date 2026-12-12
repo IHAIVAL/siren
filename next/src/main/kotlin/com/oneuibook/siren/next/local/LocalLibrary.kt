@@ -45,6 +45,10 @@ data class LocalSong(
         /** A YouTube Music song to play from its stream ([ytm]). */
         fun ofYtm(videoId: String, title: String, artist: String, album: String, durationMs: Long, art: String): LocalSong =
             LocalSong(0, "ytm:$videoId", title, artist, album, 0, durationMs, 0, 0, 0, "", null, art, videoId)
+
+        /** A YouTube Music row's song (search, pages, up-next). */
+        fun ofYtm(it: com.oneuibook.siren.next.ytm.YtmItem): LocalSong =
+            ofYtm(it.id, it.title, it.artist.ifEmpty { it.subtitle }, it.album, it.durationMs, it.thumb)
     }
 }
 

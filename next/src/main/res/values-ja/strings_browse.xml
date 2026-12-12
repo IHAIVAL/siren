@@ -100,6 +100,7 @@
     <string name="go_album">アルバムへ移動</string>
     <string name="go_artist">アーティストへ移動</string>
     <string name="radio_song">曲のラジオへ移動</string>
+    <string name="ytm_radio_name">%1$s ラジオ</string>
     <string name="radio_making">ラジオを作成中…</string>
     <string name="radio_failed">ラジオを作成できませんでした</string>
     <string name="radio_title">%1$s ラジオ</string>

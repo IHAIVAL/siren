@@ -169,6 +169,12 @@ class PlayerMenus(
             leave()
             menu.radio(item) { p -> if (p != null) app.main.post { app.play.playContext(p.uri, null, emptyList(), 0) } }
         }
+        // (a YouTube Music song: its radio from YouTube Music, user 12-12; the song plays on and its radio follows)
+        if (t.id.source == Source.YTM) e += MenuEntry(str(R.string.radio_song), BIcon.INFINITY) {
+            leave()
+            app.play.playYtmRadio(com.oneuibook.siren.next.local.LocalSong.ofYtm(t.id.local, t.title, t.artist, t.album, t.durationMs, t.artUrl.orEmpty()),
+                str(R.string.ytm_radio_name, t.title))
+        }
         if (item != null && ItemMenu.webUrl(uri) != null) e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(activity, item)) menu.say(R.string.action_failed) }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
         // (Canvas, T3: on every screen, only for a song with a clip; the two-column player has no tap for it)

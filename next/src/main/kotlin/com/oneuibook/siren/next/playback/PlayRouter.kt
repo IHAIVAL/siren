@@ -54,6 +54,12 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
         local.play(list, index, sourceKey, sourceTitle, shuffle)
     }
 
+    /** A YouTube Music song's radio (user 12-12): [seed] plays, its radio follows, named [name]. */
+    fun playYtmRadio(seed: LocalSong, name: String) {
+        mixed?.clearActive()
+        local.playRadio(seed, name)
+    }
+
     /**
      * Headphones unplugged (or a Bluetooth headset gone) while Spotify plays in Siren's own player (this device): pause,
      * as for on-device songs (old PlaybackGuard: Settings > 재생 > 이어폰을 빼면 일시정지). Spotify on another device or in
