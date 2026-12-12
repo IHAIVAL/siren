@@ -54,6 +54,22 @@ object LyricsTrail {
 
     fun of(key: String): List<Step>? = synchronized(kept) { kept[key]?.toList() }
 
+    /**
+     * Per source of [ids], over the songs kept (b84, user 12-12 "싱크 출처 제거해도 되는걸 찾아"): how often its answer
+     * was shown, how often it answered but another's was better, found nothing, or was not waited for. One line each,
+     * for the self-test.
+     */
+    fun tally(ids: List<String>): String = synchronized(kept) {
+        val songs = kept.values.filter { l -> l.any { it.source in ids } }
+        if (songs.isEmpty()) return ""
+        ids.joinToString("\n") { id ->
+            val st = songs.map { l -> l.lastOrNull { it.source == id }?.what }
+            fun n(w: What) = st.count { it == w }
+            "$id: shown ${n(What.USED)}, answered ${n(What.USED) + n(What.OTHER)}, nothing ${n(What.NONE)}, " +
+                "not waited for ${n(What.CUT) + n(What.TIMEOUT)}, skipped ${n(What.SKIPPED)} (of ${songs.size} songs)"
+        }
+    }
+
     /** A synced provider's answer in a word: word sync, line sync, or plain lyrics. */
     fun syncKind(l: Lyrics): String = when { l.wordSynced -> "word"; l.synced -> "line"; else -> "plain" }
 

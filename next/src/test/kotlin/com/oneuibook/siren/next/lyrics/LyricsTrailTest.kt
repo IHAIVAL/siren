@@ -4,6 +4,7 @@ import com.oneuibook.siren.next.lyrics.LyricsTrail.Step
 import com.oneuibook.siren.next.lyrics.LyricsTrail.What
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,5 +55,19 @@ class LyricsTrailTest {
         assertEquals(l, LyricsJson.from(JSONObject(LyricsJson.to(l).toString())))
         assertEquals("someone.tistory.com", LyricsTrail.site(l.page))
         assertEquals(null, LyricsTrail.site(null))
+    }
+
+    /** b84 (user 12-12 "싱크 출처 제거해도 되는걸 찾아"): each synced source's tally over the songs kept, for the self-test. */
+    @Test fun eachSyncedSourcesTally() {
+        LyricsTrail.begin("tally:1"); LyricsTrail.begin("tally:2")
+        LyricsTrail.add("tally:1", LyricsTrail.Step("t_apple", LyricsTrail.What.USED, "word"))
+        LyricsTrail.add("tally:1", LyricsTrail.Step("t_qq", LyricsTrail.What.NONE))
+        LyricsTrail.add("tally:2", LyricsTrail.Step("t_apple", LyricsTrail.What.NONE))
+        LyricsTrail.add("tally:2", LyricsTrail.Step("t_netease", LyricsTrail.What.USED, "line"))
+        LyricsTrail.add("tally:2", LyricsTrail.Step("t_qq", LyricsTrail.What.CUT))
+        val t = LyricsTrail.tally(listOf("t_apple", "t_netease", "t_qq")).lines()
+        assertTrue(t[0], t[0].startsWith("t_apple: shown 1, answered 1, nothing 1, not waited for 0"))
+        assertTrue(t[1], t[1].startsWith("t_netease: shown 1, answered 1, nothing 0"))
+        assertTrue(t[2], t[2].startsWith("t_qq: shown 0, answered 0, nothing 1, not waited for 1"))
     }
 }
