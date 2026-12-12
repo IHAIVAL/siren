@@ -539,10 +539,16 @@ fun PlayerScreen(
                 when { art == null -> "none"; art.whole -> "whole"; art.sheet != null -> "quick mirror"; else -> "cover only" }, false)
             val go = { x: Int -> com.oneuibook.siren.next.playback.SkipTrace.asked(); if (x > 0) actions.next() else actions.previous() }
             val restarts = d < 0 && sNow.playback.positionAt(android.os.SystemClock.elapsedRealtime()) > 3000
-            val slide = !restarts && pageable() && has(d) && neighbor(d) != null &&
+            // (2.8.0 ArtChange: with the buttons on another style than the slide, no slide: the song is asked for at once
+            // and the change takes that style wherever the player is)
+            val slideChosen = com.oneuibook.siren.next.settings.Looks.artChangeButton == ArtChange.Style.SLIDE
+            val slide = slideChosen && !restarts && pageable() && has(d) && neighbor(d) != null &&
                 moves.byButton(d, layNow.content.w, neighbor, go, shownNow)
             press.slide = slide
-            if (!slide) go(d)
+            if (!slide) {
+                if (!restarts) artPress.pressed(d, android.os.SystemClock.elapsedRealtime())
+                go(d)
+            }
         }
         val hapticView = androidx.compose.ui.platform.LocalView.current
         val slideActions = remember(actions) {
