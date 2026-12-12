@@ -235,6 +235,22 @@ object DeviceNames {
     /** Siren's own in-app Connect device ("Siren", "Siren Next (…)"): never renamed. */
     fun isSirenName(name: String?): Boolean = name?.trim()?.startsWith("Siren", ignoreCase = true) == true
 
+    /** The release app ("Siren") or the test build beside it ("Siren Next", package ….next) by its application id. */
+    fun sirenPrefix(appId: String): String = if (appId.endsWith(".next")) "Siren Next" else "Siren"
+
+    /**
+     * The other Siren app on this same phone (b84: the release app and the test build side by side): a Siren device that
+     * is not this app's own ([ownId]) with the same phone name in brackets as this app's ([ownName], "Siren Next (Galaxy
+     * Z Fold6)" ↔ "Siren (Galaxy Z Fold6)"; until both are 2.6.1 they may even be called the same). Another phone's or
+     * tablet's Siren has its own name.
+     */
+    fun isSibling(id: String, name: String, ownId: String?, ownName: String?): Boolean {
+        if (ownName.isNullOrEmpty() || id == ownId || !isSirenName(name) || !isSirenName(ownName)) return false
+        fun phone(n: String) = n.trim().substringAfter('(', "").substringBeforeLast(')').trim()
+        val a = phone(name); val b = phone(ownName)
+        return a.isNotEmpty() && a == b
+    }
+
     /** [rawName] with a known model code replaced by its official name; "" for an empty or "unknown" name. */
     fun resolve(rawName: String?, manufacturer: String = "", ko: Boolean = korean()): String {
         if (rawName == null) return ""

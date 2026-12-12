@@ -101,8 +101,10 @@ object SpotifyMapping {
      * The Connect list without the official Spotify app on phones and tablets (user 12-03): a phone or tablet that is not
      * a Siren player is left out unless it is the one playing, so where the sound is stays visible.
      */
-    fun visibleDevices(all: List<Device>): List<Device> = all.filter { d ->
+    fun visibleDevices(all: List<Device>, ownId: String? = null, ownName: String? = null): List<Device> = all.filter { d ->
         val handheld = d.type.equals("Smartphone", true) || d.type.equals("Tablet", true)
+        // (b84: the other Siren app on this phone is not a place to send music to; shown only while it is the one playing)
+        if (DeviceNames.isSibling(d.id, d.name, ownId, ownName)) return@filter d.active
         !handheld || d.name.startsWith("Siren") || d.active
     }
 

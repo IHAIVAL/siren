@@ -61,6 +61,12 @@ class SpotifyPlayback(
     private val session: AppSession = AppSession.NONE,
 ) {
     companion object {
+        /** [targetDeviceId]'s rule: [reported] unless it is this phone's other Siren app and nothing plays, then [own]. */
+        fun target(reported: Device?, own: String?, playing: Boolean, ownName: String): String? {
+            val r = reported ?: return own
+            if (own != null && !playing && DeviceNames.isSibling(r.id, r.name, own, ownName)) return own
+            return r.id
+        }
         const val REFRESH_MIN_MS = 4000L
         const val SKIP_GUARD_MS = 4000L
         /** C11: after ⏭/⏮ on another device, `/me/player` once this much later. */
@@ -207,8 +213,16 @@ class SpotifyPlayback(
         store.update { it.copy(playback = it.playback.copy(playing = session.playing, positionMs = if (pos >= 0) pos else it.playback.positionAt(now), reportedAtMs = now)) }
     }
 
-    /** Where a command goes: the device Spotify reports; the in-app one only when none is known. */
-    fun targetDeviceId(): String? = reportedDevice?.id ?: device.deviceId?.takeIf { device.ready }
+    /**
+     * Where a command goes: the device Spotify reports; the in-app one only when none is known, or when the one reported is
+     * the other Siren app on this phone and it is not playing (b84, user 12-12 "테스트앱 쓸때 자꾸 본앱 잡혀서": a play in
+     * one app went to the other's player, called the same, last active on Spotify). While that one plays, it is where the
+     * sound is: commands go to it, nothing is moved.
+     */
+    fun targetDeviceId(): String? = target(reportedDevice, device.deviceId?.takeIf { device.ready }, store.value.playback.playing, ownName())
+
+    /** This app's own Connect name (the in-app player's), "" before its page is made. */
+    private fun ownName(): String = (device as? SpotifyWebDevice)?.connectName ?: ""
 
     // ---- state in ----
 
@@ -823,7 +837,7 @@ class SpotifyPlayback(
         try {
             val all = SpotifyMapping.devices(api.call("GET", "/me/player/devices"))
             onDeviceList(all)
-            done(SpotifyMapping.visibleDevices(all))
+            done(SpotifyMapping.visibleDevices(all, device.deviceId, ownName()))
         } catch (e: ApiError) {
             failed(e)
         }

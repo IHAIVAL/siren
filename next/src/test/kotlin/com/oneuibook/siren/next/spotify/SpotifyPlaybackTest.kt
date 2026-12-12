@@ -91,6 +91,28 @@ class SpotifyPlaybackTest {
            "item":{"id":"$track","name":"Song $track","duration_ms":200000,"artists":[{"name":"A"}],"album":{"name":"Al","images":[]}},
            "device":{"id":"$deviceId","name":"$deviceName","type":"Tablet","is_active":true}}"""
 
+    /**
+     * b84 (user 12-12 "테스트앱 쓸때 자꾸 본앱 잡혀서 불편함 / 커넥트"): the other Siren app on this phone (release ↔ test
+     * build, the same phone name) is not where this app's play goes while it is not playing; while it plays, commands go
+     * to it (nothing moved). It is left out of the picker unless it is the one playing.
+     */
+    @Test fun theOtherSirenOnThisPhoneIsNotTheTarget() {
+        val me = "Siren Next (Galaxy Z Fold6)"
+        val rel = Device("rel", "Siren (Galaxy Z Fold6)", "Smartphone", active = true)
+        assertEquals("mine", SpotifyPlayback.target(rel, "mine", playing = false, ownName = me))
+        assertEquals("while it plays, it is where the sound is", "rel", SpotifyPlayback.target(rel, "mine", playing = true, ownName = me))
+        // (2.6.0's release app called itself the same as the test build)
+        assertEquals("mine", SpotifyPlayback.target(rel.copy(name = me), "mine", playing = false, ownName = me))
+        // another tablet's Siren stays the target; no own player ready: the one reported
+        assertEquals("tab", SpotifyPlayback.target(Device("tab", "Siren Next (Galaxy Tab S10+)", "Tablet", active = true), "mine", false, me))
+        assertEquals("rel", SpotifyPlayback.target(rel, null, false, me))
+        val list = listOf(Device("rel", "Siren (Galaxy Z Fold6)", "Smartphone"), Device("tab", "Siren (Galaxy Tab S10+)", "Tablet"), Device("mine", "Siren Next (Galaxy Z Fold6)", "Smartphone"))
+        assertEquals(listOf("tab", "mine"), SpotifyMapping.visibleDevices(list, "mine", "Siren Next (Galaxy Z Fold6)").map { it.id })
+        assertEquals(listOf("rel", "tab", "mine"), SpotifyMapping.visibleDevices(list.map { if (it.id == "rel") it.copy(active = true) else it }, "mine", "Siren Next (Galaxy Z Fold6)").map { it.id })
+        assertEquals("Siren", DeviceNames.sirenPrefix("io.github.ihaival.siren"))
+        assertEquals("Siren Next", DeviceNames.sirenPrefix("io.github.ihaival.siren.next"))
+    }
+
     @Test fun commandsGoToTheReportedDeviceNeverOurOwn() {
         // phone ↔ tablet bug (12-03): the session plays on the tablet; this phone's in-app device is ready
         dev.ready = true; dev.deviceId = "PHONE"

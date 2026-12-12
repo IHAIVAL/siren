@@ -43,8 +43,14 @@ object SpotifyWebDevice : InAppDevice {
         fun onError(kind: String, message: String) {}
     }
 
-    /** The Connect name's prefix while Siren Next sits beside Siren (N14 makes it "Siren" again). */
-    const val NAME_PREFIX = "Siren Next"
+    /**
+     * The Connect name's prefix: "Siren" for the release app, "Siren Next" for the test build beside it (b84, user 12-12
+     * "테스트앱 쓸때 자꾸 본앱 잡혀서 불편함 / 커넥트": both called themselves "Siren Next (Galaxy Z Fold6)").
+     */
+    val NAME_PREFIX: String = DeviceNames.sirenPrefix(com.oneuibook.siren.next.BuildConfig.APPLICATION_ID)
+
+    /** The name this app's in-app player has on Spotify Connect (set as the page is made; "" before). */
+    @Volatile var connectName: String = ""
     private const val SDK_URL = "https://sdk.scdn.co/spotify-player.js"
     private const val SDK_TTL_MS = 24L * 60 * 60 * 1000
     private const val SWITCH_FADE_MS = 110
@@ -415,7 +421,7 @@ object SpotifyWebDevice : InAppDevice {
         val label = DeviceNames.localDeviceName(c).ifEmpty { null }
             ?: runCatching { Settings.Global.getString(c.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
             ?: android.os.Build.MODEL
-        return WebPlaybackGuard.deviceName(label, NAME_PREFIX)
+        return WebPlaybackGuard.deviceName(label, NAME_PREFIX).also { connectName = it }
     }
 
     private fun html(name: String) = PAGE.replace("__NAME__", WebPlaybackGuard.jsSafe(name)).replace("__NONCE__", nonce)
