@@ -281,4 +281,9 @@
     <string name="ytm_miss_failed">It isn\'t on this device, and the Spotify search failed. Tap to try again.</string>
     <string name="ytm_miss_not_song">There\'s no song name here to look for.</string>
     <string name="ytm_search_failed">Couldn\'t search YouTube Music.</string>
+    <string name="set_ytm_account">YouTube Music account</string>
+    <string name="ytm_account_note">Siren keeps only YouTube\'s sign-in cookie, encrypted on this phone. Songs play in Siren\'s own player, also in the background. Signing out leaves Spotify signed in.</string>
+    <string name="ytm_library_signin">Sign in to YouTube Music to see your library.</string>
+    <string name="ytm_library_empty">Nothing here yet.</string>
+    <string name="ytm_library_failed">Couldn\'t load your YouTube Music library.</string>
 </resources>

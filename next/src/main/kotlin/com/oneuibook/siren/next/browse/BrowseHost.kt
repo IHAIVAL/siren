@@ -97,16 +97,19 @@ fun BrowseHost(
                     LocalCardGlass provides (tab == Tab.HOME && route == null)) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
+                    // (YouTube Music, docs/YTM_MODE.md: the library and its list tabs read the signed-in account)
+                    val ytm = m.source == com.oneuibook.siren.next.state.Source.YTM
+                    fun lib(kind: String) = YtmLibraryPages.kindFor(m.source, kind)
                     if (route == null && local && LocalPages.root(tab) != null) LocalPages.Root(m, a, tab, padding)
                     else if (route == null) when (tab) {
                         Tab.HOME -> HomePage(m, a, padding, m.refresh)
                         Tab.EXPLORE -> ExplorePage(m, a, padding, m.refresh)
-                        Tab.LIBRARY -> LibraryPage(m, a, padding, m.refresh)
+                        Tab.LIBRARY -> if (ytm) YtmLibraryRoot(m, a, padding) else LibraryPage(m, a, padding, m.refresh)
                         Tab.SEARCH -> SearchPage(m, a, padding)
-                        Tab.SONGS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_liked), "liked"), padding, root = true)
-                        Tab.PLAYLISTS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_playlists), "playlists"), padding, root = true)
-                        Tab.ALBUMS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_albums), "albums"), padding, root = true)
-                        Tab.ARTISTS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_artists), "artists"), padding, root = true)
+                        Tab.SONGS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_liked), lib("liked")), padding, root = true)
+                        Tab.PLAYLISTS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_playlists), lib("playlists")), padding, root = true)
+                        Tab.ALBUMS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_albums), lib("albums")), padding, root = true)
+                        Tab.ARTISTS -> ListingPage(m, a, Route.Listing(stringResource(R.string.lib_artists), lib("artists")), padding, root = true)
                         Tab.SHARED -> SharedListPage(m, a, padding, root = true)
                         Tab.RECAP -> RecapPage(m, a, Route.Recap(m.source != com.oneuibook.siren.next.state.Source.SPOTIFY), padding, root = true)
                         Tab.SETTINGS -> com.oneuibook.siren.next.settings.SettingsPage(m, a, "main", padding, root = true)

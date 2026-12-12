@@ -281,4 +281,9 @@
     <string name="ytm_miss_failed">내 기기에 없고 Spotify 검색이 실패했어요. 다시 눌러 보세요.</string>
     <string name="ytm_miss_not_song">찾을 곡 이름이 없어요.</string>
     <string name="ytm_search_failed">YouTube Music을 검색하지 못했어요.</string>
+    <string name="set_ytm_account">YouTube Music 계정</string>
+    <string name="ytm_account_note">Siren은 YouTube 로그인 쿠키만 이 휴대폰에 암호화해 보관해요. 곡은 Siren 자체 플레이어로 재생되고 백그라운드에서도 계속 나와요. 로그아웃해도 Spotify 로그인은 그대로예요.</string>
+    <string name="ytm_library_signin">YouTube Music에 로그인하면 보관함이 보여요.</string>
+    <string name="ytm_library_empty">아직 아무것도 없어요.</string>
+    <string name="ytm_library_failed">YouTube Music 보관함을 불러오지 못했어요.</string>
 </resources>

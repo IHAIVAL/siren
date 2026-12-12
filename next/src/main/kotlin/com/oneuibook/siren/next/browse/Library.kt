@@ -110,6 +110,8 @@ object Listings {
 /** A library list or chart: play / shuffle for songs, rows of songs or entities, the next page when near the end. */
 @Composable
 fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues, root: Boolean = false) {
+    // (YouTube Music's library lists, docs/YTM_MODE.md K3)
+    if (YtmLibraryPages.isYtmKind(r.kind)) { YtmListingPage(m, a, r, padding, root); return }
     val ctx = LocalContext.current
     val liked by m.checks.collectAsState()
     val title = r.title.ifEmpty { if (r.kind == "liked") ctx.getString(R.string.lib_liked) else "" }

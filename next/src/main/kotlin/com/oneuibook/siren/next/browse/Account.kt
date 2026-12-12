@@ -67,7 +67,8 @@ import kotlin.math.abs
 @Composable
 fun AccountButton(m: BrowseModel) {
     val profile by m.profile.collectAsState()
-    Avatar(if (m.source == Source.SPOTIFY) profile else null, m.source) { m.accountOpen = true }
+    val ytm by com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState()
+    Avatar(when (m.source) { Source.SPOTIFY -> profile; Source.YTM -> ytm?.let { Profile(it.name, it.photo.ifEmpty { null }) }; else -> null }, m.source) { m.accountOpen = true }
 }
 
 /** The popup's sizes (old SourceToggle / AccountPanel, user 12-03 approved mock-up v4; one card since 12-05). */
@@ -200,12 +201,14 @@ private fun ProfileCard(m: BrowseModel, a: BrowseActions, close: (() -> Unit) ->
     val dens = LocalDensity.current
     val s = m.source
     val i = m.sources.indexOf(s)
-    val signedIn = s == Source.SPOTIFY && m.loggedIn()
+    val ytm by com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState()
+    val signedIn = (s == Source.SPOTIFY && m.loggedIn()) || (s == Source.YTM && ytm != null)
+    val image = if (s == Source.YTM) ytm?.photo?.ifEmpty { null } else profile?.image
     val local = stringResource(R.string.source_local)
     val localState = m.local?.state?.collectAsState()?.value
     val (title, sub) = when (s) {
         Source.SPOTIFY -> if (signedIn) (profile?.name?.ifEmpty { null } ?: stringResource(R.string.connected)) to "Spotify" else stringResource(R.string.connect_spotify) to null
-        Source.YTM -> stringResource(R.string.ytm_signin) to null
+        Source.YTM -> if (signedIn) (ytm?.name?.ifEmpty { null } ?: stringResource(R.string.connected)) to "YouTube Music" else stringResource(R.string.ytm_signin) to null
         // (the songs on this device, or the way to the permission: old account card of 내 기기 음악)
         Source.LOCAL -> local to (localState?.let { if (!it.permitted) stringResource(R.string.allow) else if (it.loaded) stringResource(R.string.n_tracks, it.songs.size) else null })
     }
@@ -232,6 +235,7 @@ private fun ProfileCard(m: BrowseModel, a: BrowseActions, close: (() -> Unit) ->
             when {
                 s == Source.SPOTIFY && signedIn -> close { m.open(Route.Settings("account")) }
                 s == Source.SPOTIFY -> close { a.login() }
+                s == Source.YTM && signedIn -> close { m.open(Route.Settings("ytm_account")) }
                 s == Source.LOCAL -> if (localState?.permitted == false) close { a.askLocalPermission() }
                 else -> close { a.signIn(s) }
             }
@@ -240,7 +244,7 @@ private fun ProfileCard(m: BrowseModel, a: BrowseActions, close: (() -> Unit) ->
             horizontalAlignment = Alignment.CenterHorizontally) {
             val av = AccountSizes.AVATAR_DP.dp
             Box(Modifier.padding(top = 14.dp).size(av)) {
-                if (signedIn && profile?.image != null) Art(profile?.image, Modifier.fillMaxSize(), CircleShape, px = 160, glyph = BIcon.PROFILE)
+                if (signedIn && image != null) Art(image, Modifier.fillMaxSize(), CircleShape, px = 160, glyph = BIcon.PROFILE)
                 else Box(Modifier.fillMaxSize().background(if (look.dark) Color(0xFF2C2C30) else Color(0xFFE9E7EB), CircleShape), contentAlignment = Alignment.Center) {
                     Icon(icon(s), Color(0xFF8E8C94), Modifier.size(26.dp))
                 }
