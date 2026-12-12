@@ -15,4 +15,6 @@
     <string name="canvas_pos_cover">カバー画面・スマホ</string>
     <string name="canvas_pos_main">メイン画面</string>
     <string name="canvas_pos_note">操作パネルの上の空いた所で動画が立つ位置です。0 % は一番上、100 % は操作パネルのすぐ上。動画がその空間より短いときだけ動きます。</string>
+    <string name="apple_motion">Apple Music の動くジャケット</string>
+    <string name="apple_motion_note">Canvas がない曲は、アルバムに動くジャケットがあれば Apple Music のものをジャケットの位置に音なしで流します。サインインせずに Apple の公開アルバムページから探し、上の Canvas の設定（オフ、Wi-Fi のみ）に従います。</string>
 </resources>

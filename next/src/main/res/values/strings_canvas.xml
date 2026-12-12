@@ -15,4 +15,6 @@
     <string name="canvas_pos_cover">Cover screen and phone</string>
     <string name="canvas_pos_main">Main screen</string>
     <string name="canvas_pos_note">Where the video stands in the space above the player controls: 0 % at the top, 100 % right on the controls. Only a video shorter than that space moves.</string>
+    <string name="apple_motion">Apple Music moving covers</string>
+    <string name="apple_motion_note">Where a song has no Canvas, its album\'s moving cover from Apple Music plays silently on the cover, when the album has one. Found from Apple\'s public album page without signing in; follows the Canvas setting above (off, Wi-Fi only).</string>
 </resources>

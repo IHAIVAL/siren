@@ -2280,6 +2280,44 @@ abstract class BehaviourRig {
         check("CV12", "메인 (펼친 화면): 검은 띠가 박힌 영상은 그림만, 파일은 위아래로 넘쳐 잘림",
             bv != null && bTop != null && bTop < bStage.t - 20f && kotlin.math.abs(bv.height / d - bv.width / d * 1280f / 720f) < 2f,
             "kind=${kind()} view=${bv?.width}x${bv?.height} top=$bTop stage=$bStage")
+        // (2.5.2 M4/M5, user 12-12 "움직이는 커버" / card 12-08 "Canvas 먼저, 없으면 애플": a song Canvas says has none gets
+        // its album's Apple Music moving cover, on the cover itself (same place and size), the cover's mirror round it as
+        // without a clip, no glow)
+        val bandStore = app.canvas
+        val keepMotion = app.motion
+        app.canvas = com.oneuibook.siren.next.art.CanvasStore(File(app.cacheDir, "beh_canvas_none").apply { deleteRecursively(); mkdirs() }, { it.run() },
+            { com.oneuibook.siren.next.art.CanvasStore.Answer(null) }, { com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS }, { false })
+        app.motion = com.oneuibook.siren.next.art.MotionStore(File(app.cacheDir, "beh_motion").apply { deleteRecursively(); mkdirs() }, { it.run() },
+            albumOf = { com.oneuibook.siren.next.art.MotionStore.Look("1649434996") },
+            squareOf = { com.oneuibook.siren.next.art.MotionStore.Look("https://mvod.itunes.apple.com/a/P.m3u8") },
+            fileOf = { com.oneuibook.siren.next.art.AppleMotion.OneFile("https://mvod.itunes.apple.com/a/c.mp4", 1080, 1080) to "" },
+            asking = { true }, canvasSaid = { app.canvas.said(it.local) },
+            fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
+            strip = { a, b -> a.copyTo(b, true); intArrayOf(1080, 1080) }, firstPicture = { _, _ -> false },
+            recordFile = File(app.cacheDir, "beh_motion/record.json"))
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.OFF)
+        settle(700)
+        val mOff = shot()
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS)
+        app.canvas.follow(app.store.value)
+        app.motion.follow(app.store.value)
+        settle(1500)
+        val ml = lay()
+        val mc = ml.cover
+        val mv = clipView()
+        val mTop = mv?.let { viewTop(it) }
+        val mStage = ml.clipStage ?: ml.stage ?: ml.pane
+        val mSide = if (mc.l - mStage.l > 24f) LBox(mStage.l + 2f, mc.t + 12f, mc.l - 6f, mc.b - 12f) else LBox(mc.l + 12f, mc.b + 6f, mc.r - 12f, minOf(mc.b + 60f, ml.plateau.t - 4f))
+        val mOn = shot()
+        check("CV13", "Canvas 없는 곡: Apple 움직이는 커버가 커버 자리 그대로 (같은 위치·크기), 둘레는 커버 거울 그대로 (앰비언트 없음)",
+            app.canvas.said(track.id.local) == false && app.motion.ready.value[track.id]?.onCover == true && mv != null && mTop != null &&
+                kotlin.math.abs(mTop - mc.t) < 1.5f && kotlin.math.abs(mv.width / d - mc.w) < 2f && kotlin.math.abs(mv.height / d - mc.h) < 2f &&
+                diff(mOff, mOn, mSide) < 4f,
+            "kind=${kind()} cover=$mc view=${mv?.width}x${mv?.height} top=$mTop said=${app.canvas.said(track.id.local)} side=$mSide diff=${diff(mOff, mOn, mSide)}")
+        app.motion = keepMotion
+        app.canvas = bandStore
+        app.canvas.follow(app.store.value)
+        settle(600)
         at(1f)
         display = phoneDisplay
         at(0f)

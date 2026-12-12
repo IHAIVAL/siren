@@ -56,6 +56,8 @@ class SirenApp : Application() {
         private set
     /** Spotify Canvas, the songs' looping clips (docs/CANVAS_PLAN.md), asked and kept with the art. */
     lateinit var canvas: com.oneuibook.siren.next.art.CanvasStore
+    /** 2.5.2 M1–M6: Apple Music's moving covers, where a song has no Canvas. */
+    lateinit var motion: com.oneuibook.siren.next.art.MotionStore
         internal set // tests put in one over a made-up Spotify
     /** How the clips are played (tests: a player that needs no surface and a made-up frame). */
     var clips: com.oneuibook.siren.next.playback.ClipPlayers = com.oneuibook.siren.next.playback.MediaClips
@@ -307,6 +309,52 @@ class SirenApp : Application() {
                 }
             }.getOrNull()?.trim()?.ifEmpty { null }
         }
+        // (2.5.2 M1–M6, user 12-12 "ㅇㅇ 다 추가해": Apple Music's moving covers. No web player token anywhere: the public album
+        // page first, then the Apple Music page's own MusicKit (only when it is up); a Spotify song's album by its ISRC
+        // through that MusicKit, else the iTunes search with the artist and the album name both the same)
+        run {
+            val am = com.oneuibook.siren.next.art.AppleMotion
+            val noNet = ci || android.os.Build.FINGERPRINT == "robolectric"
+            val country = {
+                runCatching { browse.spotify.saved("/me")?.optString("country") }.getOrNull()?.takeIf { it.length == 2 }
+                    ?: com.oneuibook.siren.next.apple.AppleMusic.status.value.sf.takeIf { it.length == 2 }
+                    ?: java.util.Locale.getDefault().country
+            }
+            val kit: (String) -> org.json.JSONObject? = { path ->
+                val apple = com.oneuibook.siren.next.apple.AppleMusic
+                if (apple.web == null || !apple.status.value.kit) null else {
+                    val latch = java.util.concurrent.CountDownLatch(1)
+                    var got: org.json.JSONObject? = null
+                    main.post { apple.api(path) { o, _ -> got = o; latch.countDown() } }
+                    latch.await(30, java.util.concurrent.TimeUnit.SECONDS)
+                    got
+                }
+            }
+            val canvasMode = { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) }
+            val shows = { !noNet && prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.APPLE_MOTION, true) && canvasMode() != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF }
+            motion = com.oneuibook.siren.next.art.MotionStore(java.io.File(cacheDir, com.oneuibook.siren.next.art.MotionStore.DIR), Executors.newSingleThreadExecutor(),
+                albumOf = { t ->
+                    val isrc = if (t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY) isrcOf(t.id.value) else null
+                    val byIsrc = isrc?.takeIf { it.all { c -> c.isLetterOrDigit() } }
+                        ?.let { kit("/v1/catalog/{{storefrontId}}/songs?filter[isrc]=$it&include=albums") }?.let { am.albumOfIsrcAnswer(it) }.orEmpty()
+                    if (byIsrc.isNotEmpty()) com.oneuibook.siren.next.art.MotionStore.Look(byIsrc) else {
+                        val (id, why, retry) = am.albumLook(if (t.id.source == com.oneuibook.siren.next.state.Source.APPLE) t.id.local else null, t.artist, t.album, country())
+                        com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry)
+                    }
+                },
+                squareOf = { album ->
+                    val (url, why, retry) = am.pageSquare(album, country())
+                    if (url != null) com.oneuibook.siren.next.art.MotionStore.Look(url)
+                    else kit("/v1/catalog/{{storefrontId}}/albums/$album?extend=editorialVideo")?.let { o -> am.square(am.motionsIn(o))?.url }
+                        ?.let { com.oneuibook.siren.next.art.MotionStore.Look(it) }
+                        ?: com.oneuibook.siren.next.art.MotionStore.Look(null, why, retry)
+                },
+                asking = { shows() && !(canvasMode() == com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI && (cm == null || cm.isActiveNetworkMetered)) },
+                shows = shows,
+                canvasSaid = { id -> canvas.said(id.local) },
+                recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.MotionStore.RECORD))
+            canvas.onAsked = { main.post { motion.follow(store.value) } }
+        }
         val ttmlMisses = com.oneuibook.siren.next.lyrics.Misses(java.io.File(cacheDir, "lyrics_ttml_miss.json"), com.oneuibook.siren.next.lyrics.AppleTtml.MISS_TTL_MS)
         // (2.0.0 b68 L1: an ISRC not at hand from Deezer's public search, kept per song in files/)
         val isrcFind = com.oneuibook.siren.next.lyrics.IsrcFind(LyricsHttp.URL, java.io.File(filesDir, com.oneuibook.siren.next.lyrics.IsrcFind.FILE))
@@ -416,6 +464,7 @@ class SirenApp : Application() {
                 gate(s)
                 art.follow(s)
                 canvas.follow(s)
+                motion.follow(s)
                 // (2.0.0 b68 item 17 R5) the playing and next song's artist page made ready
                 com.oneuibook.siren.next.keep.ArtistSoon.follow(this@SirenApp, s)
                 lyrics.follow(s)

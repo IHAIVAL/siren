@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -580,13 +581,16 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
                /** The side and foot soft bands' widths (dp, [com.oneuibook.siren.next.layout.CanvasFit.Placed]). */
                soft: Float = com.oneuibook.siren.next.layout.CanvasFit.SOFT * minOf(fit.w, fit.h), foot: Float = soft,
                /** 2.5.0 round CA1: false on the phone-shaped windows: no glow, the clip's edges fade into what is under it. */
-               glow: Boolean = true) {
+               glow: Boolean = true,
+               /** 2.5.2 M4: a moving cover's corner radius (dp; 0 square corners), clipped to it with no soft edges; -1: a clip. */
+               round: Float = -1f) {
     if (show.face == null) return
-    val cropped = file.t < fit.t - 0.01f || file.b > fit.b + 0.01f
+    val cropped = file.t < fit.t - 0.01f || file.b > fit.b + 0.01f || round >= 0f
     // (b68 B2': the file laid round its picture, the bands outside the picture's box and clipped off)
     val inner = LBox(0f, file.t - fit.t, fit.w, file.t - fit.t + file.h)
-    val fading = !glow && stage != null
-    fun Modifier.clipped() = (if (cropped) this.clipToBounds() else this).then(if (fading) Modifier.fadeEdges(fit, stage!!, soft, foot) else Modifier)
+    val fading = !glow && stage != null && round < 0f
+    fun Modifier.clipped() = (if (round > 0f) this.clip(androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(round))) else if (cropped) this.clipToBounds() else this)
+        .then(if (fading) Modifier.fadeEdges(fit, stage!!, soft, foot) else Modifier)
     // (b67 N1: the last clip's picture, held under the next one until that one is whole)
     show.held?.let { pic ->
         Box(Modifier.placeTop(fit).clipped().graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
@@ -624,7 +628,7 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
     // laid over the clip's last [com.oneuibook.siren.next.layout.CanvasFit.SOFT] of its short side, from nothing to whole, so neither sharpness nor light steps there.
     // An edge at the stage's own edge has no seam and no band; redrawn only when the glow changes, never per clip frame.
     // b68 C3: the sides too, where a clip stands whole in the middle of a wide stage with its glow either side)
-    if (glow && stage != null && pane != null) CanvasEdges(show, fit, k, stage, pane, soft, foot)
+    if (glow && round < 0f && stage != null && pane != null) CanvasEdges(show, fit, k, stage, pane, soft, foot)
 }
 
 /**

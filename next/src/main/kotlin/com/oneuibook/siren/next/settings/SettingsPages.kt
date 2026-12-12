@@ -650,7 +650,7 @@ private fun CanvasGroup(m: BrowseModel) {
     val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
     var mode by remember { mutableStateOf(Looks.canvas) }
     var bytes by remember { mutableStateOf(-1L) }
-    androidx.compose.runtime.LaunchedEffect(bytes) { if (bytes < 0) bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { app?.canvas?.bytes() }.getOrNull() ?: 0L } }
+    androidx.compose.runtime.LaunchedEffect(bytes) { if (bytes < 0) bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { (app?.canvas?.bytes() ?: 0L) + (app?.motion?.bytes() ?: 0L) }.getOrNull() ?: 0L } }
     val cleared = stringResource(R.string.cleared)
     Group(stringResource(R.string.canvas_setting)) {
         listOf(com.oneuibook.siren.next.art.CanvasStore.Mode.OFF to R.string.canvas_off, com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI to R.string.canvas_wifi,
@@ -661,11 +661,16 @@ private fun CanvasGroup(m: BrowseModel) {
         GroupSeparator()
         GroupRow(stringResource(R.string.canvas_saved), BIcon.VIDEO, if (bytes < 0) "…" else sizeText(bytes), {
             app?.canvas?.clear()
+            app?.motion?.clear()
             bytes = -1L
             Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
         })
     }
     Caption(stringResource(R.string.canvas_note))
+    // (2.5.2 M1–M6: Apple Music's moving album covers where a song has no Canvas, under Canvas's own off / Wi-Fi rule)
+    var appleMotion by remember { mutableStateOf(Looks.appleMotion) }
+    Group(null) { Toggle(BIcon.VIDEO, stringResource(R.string.apple_motion), appleMotion) { appleMotion = it; Looks.set(m.prefs, Looks.APPLE_MOTION, it) } }
+    Caption(stringResource(R.string.apple_motion_note))
     // (2.5.0 V1/V2: where the clip's picture stands above the plateau, the cover screen / phone and the main screen apart)
     Group(stringResource(R.string.canvas_pos)) {
         for (main in listOf(false, true)) {

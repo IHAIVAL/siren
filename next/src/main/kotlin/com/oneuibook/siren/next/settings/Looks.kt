@@ -16,6 +16,8 @@ object Looks {
     const val TITLES_BELOW = "shelf_titles_below"
     /** The artist page's photo, logo and colours from Apple Music's public page (ARTIST_PAGE_PLAN §3; off: Spotify's photo). */
     const val APPLE_ARTIST = "artist_apple_look"
+    /** 2.5.2 M1–M6: Apple Music's moving album covers where a song has no Canvas (with Canvas's own off / Wi-Fi rule). */
+    const val APPLE_MOTION = "apple_motion"
 
     var showTotal by mutableStateOf(false)
         private set
@@ -24,6 +26,8 @@ object Looks {
     var titlesBelow by mutableStateOf(true)
         private set
     var appleArtist by mutableStateOf(true)
+        private set
+    var appleMotion by mutableStateOf(true)
         private set
 
     /**
@@ -67,10 +71,11 @@ object Looks {
         rainbow = p.getBoolean(RAINBOW, false)
         titlesBelow = p.getBoolean(TITLES_BELOW, true)
         appleArtist = p.getBoolean(APPLE_ARTIST, true)
+        appleMotion = p.getBoolean(APPLE_MOTION, true)
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on }
     }
 }

@@ -127,6 +127,15 @@ class CanvasStore(
     /** Songs that could not be asked now (no answer, a network fault): not asked again before this. */
     private val later = HashMap<TrackId, Long>()
 
+    /**
+     * 2.5.2 M5: Canvas's word on the Spotify song [key]: true a clip, false none (written down lately), null not known
+     * yet. Apple's moving cover is looked up only after a false.
+     */
+    fun said(key: String): Boolean? = record.get(key)?.let { r -> if (r.has) true else if (clock() - r.at < NONE_MS) false else null }
+
+    /** 2.5.2 M5: called after a round of asking, off the main thread (the moving covers follow what Canvas said). */
+    @Volatile var onAsked: (() -> Unit)? = null
+
     /** The current song and the next two, the Spotify ones (G3: asked in one go, so the page is woken once a change). */
     fun follow(s: PlayerState) {
         if (mode() == Mode.OFF) return
@@ -160,6 +169,7 @@ class CanvasStore(
                 synchronized(this) { pending -= id }
             }
             trimMemory(want)
+            onAsked?.let { runCatching { it() } }
         }
     }
 

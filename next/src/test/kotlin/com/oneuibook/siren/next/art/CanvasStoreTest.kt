@@ -394,4 +394,20 @@ class CanvasStoreTest {
         assertEquals(720, c.w); assertEquals(1280, c.h)
         assertTrue(r2.asked.isEmpty())
     }
+
+    /** 2.5.2 M5: Canvas's word on a song, for Apple's moving covers (asked only after "none"). */
+    @Test fun saidTellsClipNoneOrNotYet() {
+        val r = Rig()
+        assertNull(r.store.said(a))
+        var asked = 0
+        r.store.onAsked = { asked++ }
+        r.answers = { u -> if (u.endsWith(a)) CanvasStore.Answer(clipUrl) else CanvasStore.Answer(null) }
+        r.store.follow(state(a, b))
+        assertEquals(true, r.store.said(a))
+        assertEquals(false, r.store.said(b))
+        assertEquals(1, asked)
+        // (an old "none" is not a word any more: asked again first)
+        r.now += CanvasStore.NONE_MS + 1
+        assertNull(r.store.said(b))
+    }
 }

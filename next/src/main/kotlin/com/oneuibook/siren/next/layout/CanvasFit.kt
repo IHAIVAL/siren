@@ -167,6 +167,12 @@ object CanvasFit {
         return stage.t + pos.coerceIn(0f, 1f) * maxOf(0f, free) - picT
     }
 
+    /**
+     * 2.5.2 M4: an Apple Music moving cover (square, the album's own cover moving) stands exactly on the [cover]: no soft
+     * bands, nothing cut, the cover's mirror round it.
+     */
+    fun onCover(cover: Box): Placed = Placed(cover, cover, 0f, 0f)
+
     /** 2.0.3 K1: [a] and [b] mixed straight by [k], every edge and band alike. */
     fun blend(a: Placed, b: Placed, k: Float): Placed =
         Placed(lerp(a.pic, b.pic, k), lerp(a.file, b.file, k), lerp(a.soft, b.soft, k), lerp(a.foot, b.foot, k))

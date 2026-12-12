@@ -843,7 +843,15 @@ object SelfTest {
         mine?.shape?.variants?.take(8)?.forEach { v -> sb.append("  variant ").append(v).append('\n') }
         sb.append("known album (Taylor Swift — Midnights, us):\n  ").append(known.line()).append('\n')
         known.shape?.variants?.take(8)?.forEach { v -> sb.append("  variant ").append(v).append('\n') }
-        val line = (mine ?: known).line()
+        // (2.5.2 M1–M6: what the moving covers' store kept, and whether the song playing has one now)
+        val (with, none) = runCatching { app.motion.counts() }.getOrDefault(0 to 0)
+        val shownNow = now?.let { t -> app.motion.ready.value[t.id] != null }
+        val canvasNow = now?.takeIf { t -> t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }?.let { t -> app.canvas.said(t.id.local) }
+        sb.append("store: $with albums with a moving cover, $none without; setting ").append(if (com.oneuibook.siren.next.settings.Looks.appleMotion) "on" else "off")
+            .append("; song playing: ").append(when (shownNow) { null -> "none"; true -> "moving cover kept"; false -> "no moving cover" })
+            .append(if (canvasNow != null) ", Canvas said " + (if (canvasNow) "clip" else "none") else "")
+            .append("; last skip: ").append(app.motion.lastSkip ?: "-").append('\n')
+        val line = (mine ?: known).line() + "; kept $with"
         it.done(if (known.found || mine?.found == true) "INFO" else "WARN", line, sb.toString(), SystemClock.elapsedRealtime() - t0)
     }
 

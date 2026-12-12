@@ -384,7 +384,10 @@ fun PlayerScreen(
         val shownNow by androidx.compose.runtime.rememberUpdatedState(shownId)
         // Spotify Canvas (docs/CANVAS_PLAN.md 4): the shown song's clip in its cover's place, played while the player is
         // open, the app in front and the phone not saving power (P3, P4); off in Settings: none
-        val clips by app.canvas.ready.collectAsState()
+        val canvasClips by app.canvas.ready.collectAsState()
+        // (2.5.2 M5, user's card 12-08 "Canvas 먼저, 없으면 애플": Apple Music's moving cover where a song has no Canvas)
+        val motionClips by app.motion.ready.collectAsState()
+        val clips = remember(canvasClips, motionClips) { if (motionClips.isEmpty()) canvasClips else motionClips + canvasClips }
         val coverPicked by app.canvas.covers.collectAsState()
         val clipShow = rememberClipShow(app.clips)
         // (b68 X1: the clip's picture taken at the long press, the face that turns over; null: the cover turns)
@@ -409,7 +412,7 @@ fun PlayerScreen(
             (listOfNotNull(shownId, before?.id, moves.incoming?.id) + s.upNext.take(2).map { it.id }).distinct().mapNotNull { clips[it] }
         // (b68 J4: the song before is made ready as the next ones are: its art, its mirror and its clip)
         androidx.compose.runtime.LaunchedEffect(before?.id) {
-            before?.let { b -> app.art.want(b); app.canvas.keepBack(b.id) } ?: app.canvas.keepBack(null)
+            before?.let { b -> app.art.want(b); app.canvas.keepBack(b.id); app.motion.keepBack(b.id) } ?: app.canvas.keepBack(null)
         }
         androidx.compose.runtime.LaunchedEffect(nearClips.map { it.file }) { clipShow.prime(nearClips) }
         // (b68 J1: the song came by a slide, its face already in its place: see ClipShow.set)
@@ -632,7 +635,10 @@ fun PlayerScreen(
             val cropBands = com.oneuibook.siren.next.layout.CanvasFit.cropsBands(kind)
             // (2.5.0 round CA1: on the phone-shaped windows no live glow: the cover's mirror stays under and round the
             // clip, the clip's edges fade into it, the plateau is on the cover's colours)
-            val glowLive = com.oneuibook.siren.next.layout.CanvasFit.liveGlow(kind)
+            // (2.5.2 M4: an Apple moving cover is the cover itself moving: in its place and shape, the cover's mirror and
+            // colours round it, no glow)
+            val onCover = clipShow.face?.onCover == true
+            val glowLive = com.oneuibook.siren.next.layout.CanvasFit.liveGlow(kind) && !onCover
             // (2.0.3 K1: the clip stands where it rests; while the form changes, its places at either end mixed by the one
             // progress, each end's column and plateau laid out at rest (this frame's own layout where it is at rest))
             val clipRests = com.oneuibook.siren.next.layout.ClipPlace.restsOf(motion.progress, lay) { q ->
@@ -642,18 +648,19 @@ fun PlayerScreen(
             // (2.5.0 V1/V2: the picture's place above the plateau, the user's setting for this kind of window)
             val clipPos = (if (cropBands) com.oneuibook.siren.next.settings.Looks.canvasPosMain else com.oneuibook.siren.next.settings.Looks.canvasPosCover) / 100f
             fun placeClip(c: com.oneuibook.siren.next.art.Clip) =
-                com.oneuibook.siren.next.layout.ClipPlace.place(clipRests, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands, clipPos,
+                if (c.onCover) com.oneuibook.siren.next.layout.CanvasFit.onCover(cv)
+                else com.oneuibook.siren.next.layout.ClipPlace.place(clipRests, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands, clipPos,
                     com.oneuibook.siren.next.layout.CanvasFit.splitZoom(kind))
             // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
             // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
             val clipFit = clipShow.face?.let { placeClip(it) }
-            val clipUnderBar = clipFit != null && clipK > 0.001f && clipFit.pic.t + lay.pane.t < win.insets.top
+            val clipUnderBar = clipFit != null && !onCover && clipK > 0.001f && clipFit.pic.t + lay.pane.t < win.insets.top
             val fullTop = motion.open.value >= 0.5f && lay.pane.t <= 0.5f && lay.pane.l <= 0.5f && lay.pane.r >= win.w - 0.5f
             val moreL = lay.more.offset(-o.l, -o.t)
             val moreOverClip = clipFit != null && clipK >= 0.5f && moreL.cx in clipBox.l..clipBox.r && moreL.cy in clipBox.t..clipBox.b
             // (2.0.1 b69 item 6, user "캔버스일땐 가사색블러로": on two columns a shown clip melts out at its own column's edge,
             // the band past it the lyrics pane's still colours; no clip glow past the column, no glow band at its right edge)
-            val twoColClip = st != null && lay.clipStage != null && lay.stageMelt > 0.5f
+            val twoColClip = st != null && lay.clipStage != null && lay.stageMelt > 0.5f && !onCover
             fun meltAt(k: Float) = CanvasSeam.meltRight(st?.r ?: o.w, lay.stageMelt, if (twoColClip) k else 0f)
             val stageMeltR = meltAt(clipK)
             val clipEdgeStage = if (twoColClip) CanvasSeam.bandStage(stageBox, clipBox) else stageBox
@@ -703,7 +710,8 @@ fun PlayerScreen(
                     clipShow.face?.let { c -> val pc = placeClip(c); CanvasAmbient(clipShow, paneBox, pc.pic, { if (glowLive) clipK else 0f }, crop = pc) }
                     // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band, CanvasFit.placed)
                     clipShow.face?.let { c -> val pc = placeClip(c)
-                        CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot, glow = glowLive) }
+                        CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot, glow = glowLive,
+                            round = if (c.onCover) lay.coverRadius else -1f) }
                     // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)
                     if (clipUnderBar) {
                         val veilB = maxOf(win.insets.top - lay.pane.t + StatusInk.VEIL_BELOW, if (moreOverClip) moreL.b else 0f)
