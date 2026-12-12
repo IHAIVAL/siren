@@ -263,13 +263,16 @@ object Classic {
         // (0.0.7 feedback 15: the card PlateauRows.PHONE_SIDE_ROOM taller for the room over its transport)
         if (phoneSide) cardH -= PHONE_SIDE_CARD_CUT - PlateauRows.PHONE_SIDE_ROOM
         val half = W / 2f
+        // (2.5.0 round T3–T5, user 12-12 "계속 1:2 연속성으로": the tablet's full window gives the cover a third, [coverShare],
+        // the column it keeps with a pane open and beside the pages; elsewhere half)
+        val col = if (!phoneSide && coverShare > 0f) W * coverShare else half
         // the cover: as tall as the window lets it be in the left half
         val coverH: Float
         val coverW: Float
         if (phoneSide) {
             coverH = min(H, W * (if (coverShare > 0f) coverShare else 0.5f)); coverW = coverH
         } else {
-            coverW = half; coverH = half
+            coverW = col; coverH = col
         }
         // (the 와이드 폴드 cover screen on its side, user 12-05: a 40 % cover column, the cover centred in it; the block in the
         // other 60 %)
@@ -295,8 +298,10 @@ object Classic {
         // (2.0.0 b68 V3, user "침범시발 침범": 8dp from the middle and 8dp from the window's edge, as the card under the cover
         // with the lyrics open; it began right on the middle line, 0 / 16, over the cover's melt and the clip's edge)
         // (2.5.0 round Q1: TWO_COL_M from the middle and from the edge, the same as the card under the cover)
-        val rw = min(W - half - 2f * TWO_COL_M, W)
-        val l = half + TWO_COL_M
+        // (T3–T5: right of a third-wide cover the block keeps the width it has right of a half, centred in its column)
+        val colW = W - col - 2f * TWO_COL_M
+        val rw = min(colW, W - half - 2f * TWO_COL_M)
+        val l = col + TWO_COL_M + (colW - rw) / 2f
         val blockH = room + 12f + cardH + STRIP_DOCK_GAP + stripH
         val bb0 = bottomY
         val bt0 = bb0 - blockH

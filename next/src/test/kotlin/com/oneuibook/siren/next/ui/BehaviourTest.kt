@@ -1179,7 +1179,7 @@ abstract class BehaviourRig {
         settle(1200)
         var l = lay()
         keep("1_lyrics")
-        check("T1", "태블릿 전체 화면: 가사는 옆 패널 (커버 5 : 패널 5, 2.5.0 T4·5)",
+        check("T1", "태블릿 전체 화면: 가사는 옆 패널 (커버 1 : 패널 2, 2.5.0 T3–T5)",
             motion.lyrics.value >= 0.99f && motion.second == null && colAt(l, w * ONE) && l.lyrics.l >= w * ONE + 16f + BIG - 0.5f
                 && kotlin.math.abs(l.lyrics.r - (w - 16f - BIG)) < 1f && TAG_PAGE in tags(),
             "lyrics=${motion.lyrics.value} second=${motion.second} cover=${l.cover} stage=${l.stage} melt=${l.stageMelt} lines=${l.lyrics}")
@@ -1211,7 +1211,7 @@ abstract class BehaviourRig {
         settle(1400)
         l = lay()
         keep("1_queue")
-        check("T5", "첫 패널(가사)을 닫으면 둘째(대기열)가 그 자리로, 다시 5 : 5",
+        check("T5", "첫 패널(가사)을 닫으면 둘째(대기열)가 그 자리로, 다시 1 : 2",
             motion.second == null && motion.lyrics.value <= 0.01f && motion.sheet.value >= 0.99f && !motion.info && colAt(l, w * ONE)
                 && TAG_PAGE !in tags() && pane2At() == null && textIn(cont, l.sheetPanel) != null,
             "second=${motion.second} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} cover=${l.cover} ${allTexts()}")

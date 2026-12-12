@@ -241,16 +241,19 @@ class LayoutTest {
         val win = WindowSpec(1400f, 876f, density = 2f)
         fun at(lyrics: Float, sheet: Float = 0f, pane2: Float = 0f) = Layout.compute(win, Progress(open = 1f, expand = 1f, lyrics = lyrics, sheet = sheet, pane2 = pane2))
         val none = at(0f)
-        assertTrue("no pane: half and half ${none.cover}", near(none.cover.w, 700f) && near(none.plateau.l, 700f + Classic.TWO_COL_M))
+        // (2.5.0 round T3–T5, user 12-12 "계속 1:2 연속성으로": the cover's column a third in every state; at rest the block
+        // keeps a half's width, centred in the other two thirds)
+        val col = 1400f * Layout.TABLET_ONE_PANE
+        assertTrue("no pane: a third and two thirds ${none.cover} ${none.plateau}", near(none.cover.l, 0f) && near(none.cover.w, col) &&
+            near(none.plateau.cx, (col + 1400f) / 2f) && near(none.plateau.w, 700f - 2f * Classic.TWO_COL_M))
         val one = at(1f)
         // (2.0.0 b68 Z1–Z3, user "탭 3분할, 플래토 삐져나옴": the card 8dp in from the column's sides, the strip under it
         // with its sides, the cover over them never covered. User "축소 플래토 꺼내쓰자": the card the small plateau (147dp,
-        // no title rows) to make the room. 2.5.0 round T4·5: the column stays half, as at rest (was 4 : 6, 560dp), so the
-        // cover is as big as the room over the card lets it, centred in its column, the mirror at its sides)
-        val col = 1400f * Layout.TABLET_ONE_PANE
-        assertEquals("one pane: the column stays half", 700f, col, 0f)
-        assertTrue("cover in the half column, centred, over the card: ${one.cover}", near(one.cover.cx, col / 2f) && one.cover.l >= -0.01f && one.cover.r <= col + 0.01f &&
-            near(one.cover.t, 0f) && near(one.cover.w, 631f))
+        // no title rows) to make the room. 2.5.0 round T3–T5: the column stays a third, as at rest and with two panes
+        // (was 4 : 6, 560dp), the cover its width, as with two panes)
+        assertEquals("one pane: the column stays a third", 1400f / 3f, col, 1e-3f)
+        assertTrue("cover the third column's width, over the card: ${one.cover}", near(one.cover.l, 0f) && near(one.cover.r, col, 0.1f) &&
+            near(one.cover.t, 82f, 0.6f))
         assertTrue("the small card 8dp in from the column's sides: ${one.plateau}",
             near(one.plateau.l, 8f) && near(one.plateau.r, col - 8f) && near(one.plateau.b, 792f) &&
             near(one.plateau.h, PlateauRows.compactH(one.form)) && near(one.plateauCompact, 1f))
@@ -259,7 +262,7 @@ class LayoutTest {
         // (old drawLandBleed + edgeFade: the mirror runs on a twentieth of the column's width past its right edge and melts
         // out there; Ally QA 12-06: Next cut it off at the edge, and on a phone's side ran it over the whole right column)
         assertTrue("the cover's melt ${one.stage} ${one.stageMelt}", near(one.stage!!.r, col * 1.05f) && near(one.stageMelt, col * 0.05f))
-        assertTrue("the cover's melt at rest ${none.stage} ${none.stageMelt}", near(none.stage!!.r, 735f) && near(none.stageMelt, 35f))
+        assertTrue("the cover's melt at rest ${none.stage} ${none.stageMelt}", near(none.stage!!.r, col * 1.05f) && near(none.stageMelt, col * 0.05f))
         val side = Layout.compute(WindowSpec(891f, 411f), Progress(open = 1f, lyrics = 1f))
         assertTrue("a phone on its side ${side.stage} ${side.stageMelt}", near(side.stage!!.r, 411f * 1.05f) && near(side.stageMelt, 411f * 0.05f))
         assertTrue("the strip under the card, its sides the card's: ${one.strip}", near(one.strip.l, one.plateau.l) && near(one.strip.r, one.plateau.r) && near(one.strip.t, 800f) && near(one.strip.b, 856f))
@@ -285,9 +288,9 @@ class LayoutTest {
         assertTrue("1:1:1 second, from the lyrics' top ${two.pane2}", near(two.pane2.l, 1400f * 2f / 3f + 16f, 0.1f) && near(two.pane2.t, 4f) && near(two.pane2.r, 1384f, 0.1f) && near(two.pane2.b, 856f))
         assertTrue("beside the queue the second starts where it does", near(at(0f, sheet = 1f, pane2 = 1f).pane2.t, 30f))
         assertEquals("the second shown", 1f, two.pane2Alpha, 0f)
-        // half way in: the cover's column between half and a third, the first pane ending 32dp before the second begins
+        // half way in: the cover's column stays a third (T3–T5), the first pane ending 32dp before the second begins
         val mid = at(1f, pane2 = 0.5f)
-        assertTrue("half way ${mid.cover} ${mid.pane2}", mid.cover.r < one.cover.r - 5f && mid.cover.r > 1400f / 3f + 5f && mid.pane2.l > 1400f * 2f / 3f && mid.pane2.l < 1400f
+        assertTrue("half way ${mid.cover} ${mid.pane2}", near(mid.cover.r, one.cover.r, 0.1f) && mid.pane2.l > 1400f * 2f / 3f && mid.pane2.l < 1400f
             && near(mid.pane2.l - (mid.lyrics.r + LyricsLook.BIG_PAD), 32f, 0.1f))
         // beside the pages there is no second pane
         assertEquals(0f, Layout.compute(win, Progress(open = 1f, expand = 0.5f, lyrics = 1f, pane2 = 1f)).pane2Alpha, 0f)
@@ -322,7 +325,8 @@ class LayoutTest {
         val (third, twoThirds) = SplitShare.snaps(WindowKind.TABLET_SPLIT, win.w)
         val wide = Layout.compute(win, Progress(open = 1f, lyrics = 1f), share = twoThirds)
         val pane = wide.pane
-        val col = pane.l + pane.w * Layout.TABLET_ONE_PANE
+        // (T1: the pane beside the pages in halves, each a third of the window)
+        val col = pane.l + pane.w / 2f
         assertTrue("the lines in the right 6 ${wide.lyrics} $pane", wide.lyrics.l >= col - 0.5f)
         assertTrue("the cover in the left 4 ${wide.cover}", wide.cover.l >= pane.l - 0.5f && wide.cover.r <= col + 0.5f)
         assertTrue("the plateau in the left 4 ${wide.plateau}", wide.plateau.l >= pane.l - 0.5f && wide.plateau.r <= col + 0.5f)

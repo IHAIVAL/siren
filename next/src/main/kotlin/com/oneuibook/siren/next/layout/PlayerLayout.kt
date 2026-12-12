@@ -268,11 +268,13 @@ object Layout {
     /** Shut, the player is this far under the window's foot. */
     const val RISE_GAP = 8f
     /**
-     * The tablet with one pane open: the cover's column, and the panes' margins. Half, as at rest (2.5.0 round T3–T5,
-     * user 12-08 "1:1:1이 아님" / "가사 띄우면 비율이 바뀜": the cover's column no longer moves when a pane opens, and
-     * beside the pages that is a third each, 1:1:1. Was old TABLET_ONE_PANE_STAGE 0.4, the user's 12-03 "4 : 6").
+     * The tablet's cover column on its full window, at rest and with one pane open, and the panes' margins. A third (2.5.0
+     * round T3–T5, user 12-08 "1:1:1이 아님" / "가사 띄우면 비율이 바뀜", 12-12 "계속 1:2 연속성으로"): the cover's
+     * column is a third of the window in every state, beside the pages (pages 1 : cover 1 : block 1), whole (cover 1 :
+     * block 2), with one pane (1 : 2) and with two (1 : 1 : 1). Was old TABLET_ONE_PANE_STAGE 0.4, the user's 12-03 "4 : 6",
+     * then 0.5 in b82.
      */
-    const val TABLET_ONE_PANE = 0.5f
+    const val TABLET_ONE_PANE = 1f / 3f
     const val TABLET_PANE_IN = 16f
     /** The queue beside the cover starts this far under the status bar (old panelRect.top). */
     const val LIST_TOP = 30f
@@ -501,7 +503,8 @@ object Layout {
     fun rest(kind: WindowKind, pane: Box, win: WindowSpec, inSplit: Boolean): Classic.Rest {
         val top = if (pane.t <= 0.5f) win.insets.top else 0f
         val r0 = Classic.rest(pane.w, pane.h, top, win.insets.bottom, win.insets.gesture, inSplit, win.density,
-            screenW = win.w, screenH = win.h, coverShare = if (kind == WindowKind.SHORT_SIDE && !inSplit) SHORT_SIDE_COVER else 0f)
+            screenW = win.w, screenH = win.h, coverShare = if (kind == WindowKind.SHORT_SIDE && !inSplit) SHORT_SIDE_COVER
+                else if (kind == WindowKind.TABLET_SPLIT && !inSplit) TABLET_ONE_PANE else 0f)
         var r = r0.copy(cover = r0.cover.offset(pane.l, pane.t), card = r0.card.offset(pane.l, pane.t), strip = r0.strip.offset(pane.l, pane.t),
             preview = r0.preview.offset(pane.l, pane.t), more = r0.more.offset(pane.l, pane.t))
         // the 와이드 폴드 cover screen upright (user 12-05): the cover shrinks just enough that the plateau no longer covers
@@ -659,7 +662,7 @@ object Layout {
             lyricsBox = Box(left.r, lyricsTop, pane.r, pane.b - win.insets.bottom - 20f)
         } else if (r.form == Classic.Form.TWO_COL) {
             // (old stageShare: half and half; on the tablet's full window, old tabletFull, user 12-03 16:35 "두개 띄워서
-            // 1:1:1": a third each with two panes open; with one, TABLET_ONE_PANE (5 : 5 since the 2.5.0 round T4·5))
+            // 1:1:1": a third each with two panes open; with one, TABLET_ONE_PANE (a third since the 2.5.0 round T3–T5))
             val half = pane.w * if (tablet) lerp(TABLET_ONE_PANE, 1f / 3f, p.pane2) else 0.5f
             val stripB = pane.b - win.insets.bottom - 20f
             if (tablet) {

@@ -43,9 +43,11 @@ class B68LayoutTest {
         for (win in twoCol) {
             val l = Layout.compute(win, Progress(open = 1f, expand = 1f))
             if (l.form.kind != Classic.Form.TWO_COL) continue
-            val mid = l.pane.l + l.pane.w / 2f
-            assertEquals("$win plateau from the middle", mid + Classic.TWO_COL_M, l.plateau.l, 0.5f)
-            assertEquals("$win plateau from the edge", l.pane.r - Classic.TWO_COL_M, l.plateau.r, 0.5f)
+            // (the cover's column: half; the tablet's full window a third, 2.5.0 round T3–T5, its block a half's width
+            // centred in the rest)
+            val colR = l.pane.l + l.pane.w * (if (WindowKind.of(win) == WindowKind.TABLET_SPLIT) Layout.TABLET_ONE_PANE else 0.5f)
+            assertEquals("$win plateau centred right of the column", (colR + l.pane.r) / 2f, l.plateau.cx, 0.5f)
+            assertEquals("$win plateau a half's width", l.pane.w / 2f - 2f * Classic.TWO_COL_M, l.plateau.w, 0.5f)
             assertEquals("$win strip as the plateau", l.plateau.l, l.strip.l, 0.5f)
             assertEquals("$win strip as the plateau", l.plateau.r, l.strip.r, 0.5f)
             val col = l.clipStage!!
