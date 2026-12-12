@@ -65,6 +65,10 @@ data class YtmDetail(
     val artistId: String = "",
     val tracks: List<YtmItem> = emptyList(),
     val shelves: Map<String, List<YtmItem>> = emptyMap(),
+    /** The album's or artist's own name (the header's strapline), "" when none (YTM pages, 12-12). */
+    val artist: String = "",
+    /** An artist page: the playlist of all its songs (its songs shelf's own link), "" when none (YTM pages, 12-12). */
+    val moreSongs: String = "",
 )
 
 /** A YouTube Music request that failed: [code] is the HTTP status, or -1 when there was no answer. */
@@ -463,6 +467,20 @@ object YtmParse {
         val tracks = ArrayList<YtmItem>()
         val shelves = LinkedHashMap<String, MutableList<YtmItem>>()
         val raw = LinkedHashMap<String, MutableList<YtmItem>>()
+        var moreSongs = ""
+        if (kind == YtmKind.ARTIST) {
+            // (YTM pages 12-12) an artist's songs are its list shelf, not the first shelf that can play (its videos'
+            // carousel comes first in the answer); the shelf's title links to the playlist of all of them
+            val lists = ArrayList<JSONObject>()
+            collect(res, "musicShelfRenderer", lists)
+            lists.firstOrNull()?.let { shelf ->
+                val songs = ArrayList<YtmItem>()
+                items(shelf, songs, 25)
+                for (s in songs) if (s.playable) { val d = decorate(s); if (tracks.none { it.id == d.id }) tracks += d }
+                moreSongs = (firstRunNav(shelf.optJSONObject("title"))?.optJSONObject("browseEndpoint")
+                    ?: shelf.optJSONObject("bottomEndpoint")?.optJSONObject("browseEndpoint"))?.optString("browseId", "").orEmpty()
+            }
+        }
         shelves(res, raw)
         for ((name, list) in raw) {
             val songsIn = list.filter { it.playable }
@@ -472,6 +490,7 @@ object YtmParse {
                 for (c in cards) if (have.none { it.id == c.id }) have += c
             }
             if (songsIn.isNotEmpty()) {
+                if (kind == YtmKind.ARTIST && songsIn.all { s -> tracks.any { it.id == s.id } }) continue
                 if (tracks.isEmpty() || kind != YtmKind.ARTIST) {
                     for (s in songsIn) { val d = decorate(s); if (tracks.none { it.id == d.id }) tracks += d }
                 } else {
@@ -484,7 +503,8 @@ object YtmParse {
             items(res, all, 100)
             for (s in all) if (s.playable) { val d = decorate(s); if (tracks.none { it.id == d.id }) tracks += d }
         }
-        return YtmDetail(browseId, kind, title, subtitle, meta, image, artistId, tracks, shelves)
+        return YtmDetail(browseId, kind, title, subtitle, meta, image, artistId, tracks, shelves,
+            artist = headerArtist.takeIf { it != "YouTube Music" }.orEmpty(), moreSongs = moreSongs)
     }
 
     /** Old extractAnyItemsRecursive: every list row and card under [node], up to [limit], each id once. */
