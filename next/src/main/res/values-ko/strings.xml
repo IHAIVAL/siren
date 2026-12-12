@@ -133,4 +133,5 @@
     <string name="lyrics_video_ocr">가사 영상 속 번역 읽기 (Wi-Fi)</string>
     <string name="lyrics_video_ocr_charging">가사 영상 자동 읽기는 충전 중일 때만</string>
     <string name="lyrics_info_video_ocr">가사 영상 속 한글(OCR): %1$s</string>
+    <string name="lyrics_pill_open">가사 보기</string>
 </resources>

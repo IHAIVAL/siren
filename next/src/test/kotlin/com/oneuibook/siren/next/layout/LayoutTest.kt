@@ -122,8 +122,10 @@ class LayoutTest {
         for ((name, win) in devices) for (e in floatArrayOf(0f, 1f)) {
             val o = Layout.compute(win, Progress(open = 1f, expand = e))
             val at = "$name expand=$e"
-            // (old phoneSide: under the status bar on a short window it keeps at least 24dp)
-            val least = if (o.form.kind == Classic.Form.PHONE_SIDE) 24f else 22f * 1.3f * 2f
+            // (b83 item 1: a phone on its side shows the raised block's one-line pill over the full card instead)
+            val side = o.form.kind == Classic.Form.PHONE_SIDE
+            assertEquals("$at the pill only on a phone on its side", side, o.previewPill)
+            val least = if (side) Layout.PILL_MIN else 22f * 1.3f * 2f
             assertTrue("$at preview at least two lines: ${o.preview}", o.preview.h >= least - 0.01f)
             val gap = o.plateau.t - o.preview.b
             assertTrue("$at preview just above the plateau ($gap)", gap in 3.9f..23.1f)
@@ -584,23 +586,25 @@ class LayoutTest {
     }
 
     /**
-     * 2.5.0 round P1–P2 (user 12-08, a phone and the 폴드 울트라 cover screen on their side: "공간이 없는데 미리보기가 위로
-     * 넘어감", "바형 폰 가로는 플래토 축소 버전"): at rest the small plateau, its foot where the card's is; the preview over
-     * it never above the status bar + 4dp, drawn to fit, and left out when not one line fits.
+     * b83 item 1 (user's card 12-12 "미리보기 빼고 전체 플래토", replacing 2.5.0 round P1–P2's small plateau): a phone and
+     * the 폴드 울트라 cover screen on their side rest on the ordinary full card, and no lyrics preview is drawn there.
      */
-    @Test fun phoneOnItsSideRestsWithTheSmallPlateau() {
+    @Test fun phoneOnItsSideRestsOnTheFullCardWithThePill() {
         for (win in listOf(WindowSpec(891f, 411f, Insets(24f, 0f)), WindowSpec(960f, 391f, Insets(24f, 0f)), WindowSpec(800f, 360f, Insets(24f, 0f)), WindowSpec(800f, 360f))) {
             val l = Layout.compute(win, Progress(open = 1f))
             assertEquals("$win", Classic.Form.PHONE_SIDE, l.form.kind)
-            assertEquals("$win small plateau", 1f, l.plateauCompact, 0f)
-            assertEquals("$win its height", PlateauRows.compactH(l.form), l.plateau.h, 0.01f)
-            assertEquals("$win its foot 8dp over the strip", l.strip.t - Classic.STRIP_DOCK_GAP, l.plateau.b, 0.01f)
-            assertTrue("$win preview fitted", l.previewFit)
-            assertTrue("$win preview ${l.preview} under the status bar", l.preview.h <= 0.01f || l.preview.t >= win.insets.top + 4f - 0.01f)
-            assertTrue("$win preview ${l.preview} one line at least, or none", l.preview.h <= 0.01f || l.preview.h >= Layout.PREVIEW_LINE - 0.01f)
-            assertTrue("$win preview over the card", l.preview.b <= l.plateau.t)
-            val big = Classic.rest(win.w, win.h, win.insets.top, win.insets.bottom, win.insets.gesture, false, win.density)
-            assertTrue("$win more room than the full card left (${big.preview.h})", l.preview.h <= 0.01f || l.preview.h >= minOf(big.preview.h, Classic.lineRoom()) - 0.01f)
+            assertEquals("$win full card", 0f, l.plateauCompact, 0f)
+            val r = Classic.rest(win.w, win.h, win.insets.top, win.insets.bottom, win.insets.gesture, false, win.density)
+            assertEquals("$win the card where it rested before P2", r.card, l.plateau)
+            assertEquals("$win the strip where it rested before P2", r.strip, l.strip)
+            // (the user's card 12-12: no preview, the raised block's one-line pill MINI_LINE_GAP over the card instead,
+            // left out where it would reach over the status bar + 4dp)
+            assertTrue("$win the pill", l.previewPill)
+            assertEquals("$win the pill's foot", l.plateau.t - PlateauRows.MINI_LINE_GAP, l.preview.b, 0.01f)
+            val room = l.plateau.t - PlateauRows.MINI_LINE_GAP - (win.insets.top + 4f)
+            val h = if (room < Layout.PILL_MIN) 0f else minOf(PlateauRows.MINI_PILL_H, room)
+            assertEquals("$win the pill one line tall, shorter under the status bar", h, l.preview.h, 0.01f)
+            assertTrue("$win the pill clear of the status bar", l.preview.h == 0f || l.preview.t >= win.insets.top + 4f - 0.01f)
         }
     }
 

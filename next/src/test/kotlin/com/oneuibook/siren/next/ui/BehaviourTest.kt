@@ -2229,6 +2229,17 @@ abstract class BehaviourRig {
         check("CV9", "두 단: 커버 탭은 그대로 가사 열기, 영상 전환 아님", motion.lyrics.targetValue > 0.5f && track.id !in app.canvas.covers.value,
             "lyrics=${motion.lyrics.targetValue}")
         check("CV10", "폰 가로: 영상 없음 (b65 사용자 \"폰 가로만!!\")", clips.live == 0 && !green(shot(), sc.cx, sc.cy), "live=${clips.live}")
+        // (b83 item 1, the user's card 12-12 "미리보기 빼고 전체 플래토" and "그건 괜찮고": a phone on its side rests on the
+        // full card with no preview; the raised block's one-line pill stands over it, and a tap on it opens the lyrics)
+        at(1f)
+        settle(600)
+        val pill = lay().preview
+        val pillShown = lay().previewPill && pill.h > 20f && TAG_PREVIEW in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+        val fullCard = lay().plateauCompact == 0f
+        tap(pill.cx, pill.cy)
+        settle(600)
+        check("B83-1", "폰 가로: 전체 플래토 위 한 줄 가사, 누르면 가사 열기", pillShown && fullCard && motion.lyrics.targetValue > 0.5f,
+            "pill=$pill shown=$pillShown full=$fullCard lyrics=${motion.lyrics.targetValue}")
         // (b68 N1 / N6 / V1, user "ㅇㅇ" to the lyrics pane on the cover's colours, "침범시발 침범": two columns on a wide
         // window on its side: the clip and its glow stay in the left column, past its melt nothing of them; the right
         // column, the lyrics open or not, is the cover's background and the plateau card there too)

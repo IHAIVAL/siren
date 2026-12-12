@@ -43,10 +43,10 @@ data class PlayerLayout(
     /** The plateau's opacity: below 1 only on the one-column lyrics page while its controls leave (Progress.controls). */
     val plateauAlpha: Float = 1f,
     /**
-     * The preview's lines are drawn smaller to stay inside [preview] instead of reaching over its top (2.5.0 round P1:
-     * a phone on its side, where over the box is the status bar).
+     * [preview] is the one-line lyric pill instead of the preview (b83 item 1, user 12-12 "그건 괜찮고"): a phone on its
+     * side, where the full card leaves no room for the preview; the raised block's line, a tap opening the lyrics.
      */
-    val previewFit: Boolean = false,
+    val previewPill: Boolean = false,
     /** 1: the card folded to one row beside the strip (old two-column lyrics on a phone on its side: title, artist, time, ⏯). */
     val plateauFold: Float = 0f,
     /**
@@ -241,8 +241,8 @@ object Layout {
     const val PREVIEW_MAX = 132f
     /** ... and at least this tall wherever it is shown (two lines). */
     const val PREVIEW_MIN = 72f
-    /** One preview line (22sp at 1.3): a phone on its side shows none in less room (P1). */
-    const val PREVIEW_LINE = 22f * 1.3f
+    /** A phone on its side's lyric pill is left out in less room than this (old phoneSide's preview kept 24dp). */
+    const val PILL_MIN = 24f
     /** The right column's plateau and preview keep this from the column's edges (old LAND_COL_MARGIN_DP). */
     const val COL_MARGIN = 32f
     /** Side panels' and the split's right pane's inner margins (small, user 12-03). */
@@ -358,7 +358,7 @@ object Layout {
             stripWide = lerp(a.stripWide, b.stripWide, e),
             more = lerp(a.more, b.more, e),
             moreAlpha = lerp(a.moreAlpha, b.moreAlpha, e),
-            preview = lerp(a.preview, b.preview, e), previewFit = if (e >= 0.5f) b.previewFit else a.previewFit,
+            preview = lerp(a.preview, b.preview, e), previewPill = if (e >= 0.5f) b.previewPill else a.previewPill,
             lyrics = lerp(a.lyrics, b.lyrics, e),
             lyricsAlpha = lerp(a.lyricsAlpha, b.lyricsAlpha, e),
             lyricsFoot = if (a.lyricsFoot == null && b.lyricsFoot == null) null
@@ -749,17 +749,19 @@ object Layout {
             else panelTop + (panel.b - panelTop) * LyricsLook.BIG_ANCHOR
         val fold = if (r.form == Classic.Form.PHONE_SIDE) l else 0f
         val form = PlateauRows.Form.of(r)
-        // (2.5.0 round P1–P2, user 12-08 "공간이 없는데 미리보기가 위로 넘어감" / "바형 폰 가로는 플래토 축소 버전": a phone
-        // on its side (and the 와이드 폴드 cover screen on its side) rests with the small plateau (bar, quality + output,
-        // the five buttons), its foot where the card's is; the room it gives goes to the preview, which never reaches
-        // over the status bar + 4dp and is left out when not one line fits. The song's name is the strip's)
-        val small = r.form == Classic.Form.PHONE_SIDE
-        val restCard = if (small) Box(r.card.l, r.card.b - PlateauRows.compactH(form), r.card.r, r.card.b) else r.card
-        val restPreview = if (!small) r.preview else {
-            val pb = restCard.t - 4f
-            val pt = maxOf(pb - Classic.lineRoom(), top + 4f)
-            if (pb - pt < PREVIEW_LINE) Box(r.preview.l, pb, r.preview.r, pb) else Box(r.preview.l, pt, r.preview.r, pb)
-        }
+        // (b83 item 1, user's card 12-12 "미리보기 빼고 전체 플래토": a phone on its side (and the 와이드 폴드 cover screen on
+        // its side) rests on the ordinary full card, as before 2.5.0 round P2, and draws no lyrics preview: the room above
+        // the card was too small for it. P2's small plateau there is gone)
+        val side = r.form == Classic.Form.PHONE_SIDE
+        val restCard = r.card
+        // (the user's card said lyrics need a sign there, "이럼 가사가 있다는걸 알려줄 방법이 필요해": the raised block's
+        // one-line pill, MINI_LINE_GAP over the card, never over the status bar + 4dp: shorter there (its line drawn
+        // smaller, as the raised block's), left out under PILL_MIN (폴드 울트라's cover screen on its side has 31dp)
+        val pillB = r.card.t - PlateauRows.MINI_LINE_GAP
+        val pillT = maxOf(pillB - PlateauRows.MINI_PILL_H, top + 4f)
+        val restPreview = if (!side) r.preview
+            else if (pillB - pillT < PILL_MIN) Box(r.preview.l, pillB, r.preview.r, pillB)
+            else Box(r.preview.l, pillT, r.preview.r, pillB)
         val coverNow = lerp(r.cover, cover, l)
         // (old landStage, outBleed: the whole cover up to its right edge; past it its mirror for a twentieth of its width,
         // melting out over the right column, which is the background alone from there. Ally QA 12-06, a phone on its side
@@ -779,11 +781,11 @@ object Layout {
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
             cover = coverNow, sheet = sheetOf(coverNow),
-            plateau = lerp(restCard, card, l), plateauFold = fold, plateauCompact = if (tablet) l else if (small) 1f else 0f,
+            plateau = lerp(restCard, card, l), plateauFold = fold, plateauCompact = if (tablet) l else 0f,
             form = if (l >= 1f) formTo else form, formTo = formTo, formK = if (l >= 1f) 0f else l,
             // (b30, user "가사창 계속 재생창 위 버튼 전부 겹쳐짐": the queue opened from the lyrics takes their place in the right
             // column, as old setPanel(2) did; the lyrics and their buttons go while it comes, and come back as it goes)
-            preview = restPreview, previewFit = small, lyrics = text, lyricsAlpha = p.lyrics * (1f - p.sheet),
+            preview = restPreview, previewPill = side, lyrics = text, lyricsAlpha = p.lyrics * (1f - p.sheet),
             // (old setBig: the pane's own width on the tablet)
             lyricsSp = LyricsLook.bigSp(if (unfolded) win.w / 2f - 16f else if (tablet) panel.w else panel.w + 2f * PANEL_IN),
             lyricsAnchor = (anchorY - text.t).coerceIn(0f, text.h),

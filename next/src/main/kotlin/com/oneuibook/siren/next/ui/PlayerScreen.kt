@@ -885,12 +885,16 @@ fun PlayerScreen(
                 // (old lyricsFade: the preview lifts and fades in the first third, the page comes in only once the cover
                 // has mostly gone, rising into its lines; nothing of one shows behind the other)
                 val out = LyricsIn.previewOut(maxOf(lay.lyricsAlpha, motion.progress.lyrics))
-                if (lay.preview.h > 1f && out < 1f)
-                    LyricsPreview(pre, lpos, Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
+                if (lay.preview.h > 1f && out < 1f) {
+                    val at = Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
                         alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
                         // (b65 G9: the fade without a layer of its own, which cut the line that reaches above the box)
                         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-                    }.tap { motion.toggleLyrics() }, previewStyle, fit = lay.previewFit)
+                    }.tap { motion.toggleLyrics() }
+                    // (b83 item 1: a phone on its side shows the raised block's one-line pill over the full card instead)
+                    if (lay.previewPill) LyricPill(pre, lpos, at, PILL_STYLE, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open))
+                    else LyricsPreview(pre, lpos, at, previewStyle)
+                }
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
                 val inK = LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)
@@ -1173,6 +1177,8 @@ private const val CHIP_R = CHIP_H * 0.32f
 private const val START_NOW_MS = 4500L
 /** The raised block's line without its translation: this much larger than before (0.0.7 feedback 4; it took 15.3sp + a 12sp caption). */
 private const val RAISED_LINE_K = 1.35f
+/** The phone-on-its-side pill's line: the raised block's (its row's text size at [RAISED_LINE_K]). */
+private val PILL_STYLE = (com.oneuibook.siren.next.layout.PlateauRows.MINI_PILL_H * com.oneuibook.siren.next.layout.PlateauRows.LYRIC_SP).let { sp -> LyricsStyle(sp * RAISED_LINE_K, sp * 0.8f) }
 /** The player out of the way of a page that opens (old leaveForPage / close()). */
 private fun leave(motion: PlayerMotion, kind: WindowKind) {
     motion.run(motion.sheet, 0f)

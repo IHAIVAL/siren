@@ -363,6 +363,40 @@ fun LyricsPreview(
     }
 }
 
+/**
+ * The one-line lyric pill on a phone on its side (b83 item 1, user 12-12 "그건 괜찮고"): the raised block's line (the
+ * sung line only, drawn smaller to stay in its box), "♪" before the first line and after a line ends, [note] ("가사
+ * 보기") for lyrics without times.
+ */
+@Composable
+fun LyricPill(lines: List<Shown>, position: () -> Long, modifier: Modifier, style: LyricsStyle, note: String) {
+    val timed = remember(lines) { lines.any { !it.credit && it.startMs >= 0 } }
+    if (!timed) { LyricsWord(note, modifier, style); return }
+    val now = clock(position)
+    val quiet by remember(lines) { derivedStateOf { LyricsTimeline.slot(lines, now().toLong()) == Slot.Quiet } }
+    Box(modifier) {
+        LyricsPreview(lines, position, Modifier.fillMaxSize(), style, fit = true, captions = false)
+        if (quiet) LyricsWord(PILL_NOTE, Modifier.fillMaxSize(), style)
+    }
+}
+
+/**
+ * A word in the lyrics' place, dim, on one line (b83 items 1 and 13: "♪", "가사 보기", "가사 찾는 중"): at the box's
+ * foot and its text edge as a preview line, or in its middle with [center].
+ */
+@Composable
+fun LyricsWord(text: String, modifier: Modifier, style: LyricsStyle, center: Boolean = false) {
+    Box(modifier, contentAlignment = if (center) androidx.compose.ui.Alignment.Center else androidx.compose.ui.Alignment.BottomStart) {
+        BasicText(text, style = styles(style).first.copy(color = Color.White.copy(alpha = WORD_DIM),
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), blurRadius = 12f)),
+            maxLines = if (center) 3 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+internal const val PILL_NOTE = "♪"
+/** The words in the lyrics' place are at this strength. */
+private const val WORD_DIM = 0.55f
+
 /** A caption not yet reached by the line's fill (old PlayerLineAcc's unsung look). */
 private const val CAPTION_DIM = 0.4f
 private const val CAPTION_EDGE = 14f
