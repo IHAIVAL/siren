@@ -54,12 +54,13 @@ internal fun MachineTranslateSettings(m: BrowseModel, a: BrowseActions) {
     var editing by remember { mutableStateOf<String?>(null) }
     val device = stringResource(R.string.mt_engine_device)
     val off = stringResource(R.string.mt_engine_off)
+    val gweb = stringResource(R.string.mt_engine_gweb)
     androidx.compose.runtime.key(tick) {
         val eng = MT.engine(p)
         Group(stringResource(R.string.mt_group)) {
-            GroupRow(stringResource(R.string.mt_engine), BIcon.GLOBE, MT.engineName(eng, device, off), onClick = { picking = !picking })
+            GroupRow(stringResource(R.string.mt_engine), BIcon.GLOBE, MT.engineName(eng, device, off, gweb), onClick = { picking = !picking })
             if (picking) for (e in MT.ENGINES) {
-                GroupRow(MT.engineName(e, device, off), if (e == eng) BIcon.CHECK else null, onClick = {
+                GroupRow(MT.engineName(e, device, off, gweb), if (e == eng) BIcon.CHECK else null, onClick = {
                     picking = false
                     if (e != eng) { p.edit().putString(MT.PREF_ENGINE, e).apply(); a.lyricsChanged(true) }
                     tick++
@@ -94,6 +95,7 @@ internal fun MachineTranslateSettings(m: BrowseModel, a: BrowseActions) {
             }
         }
         if (eng == MT.DEVICE && !remember { MT.deviceAvailable(ctx) }) Caption(stringResource(R.string.mt_device_unavailable))
+        if (eng == MT.GWEB) Caption(stringResource(R.string.mt_gweb_note))
         Caption(stringResource(R.string.mt_note))
     }
 }

@@ -67,6 +67,8 @@ class LyricsStore(
         /** When the lookup started and when its first lyrics showed (Q6), −1 not yet. */
         @Volatile var t0 = -1L
         @Volatile var firstAt = -1L
+        /** The lookup's answer is shown: what comes [early] after that is too late (under the job's lock). */
+        var done = false
         var run: Runnable? = null
     }
 
@@ -199,7 +201,7 @@ class LyricsStore(
         // (Q6: how long the song waited for its first lyrics and for the rest, for the self-test)
         if (cached == null) Times.add(t.title, if (job.firstAt >= 0) job.firstAt - job.t0 else -1, now() - job.t0, (got as? LyricsFor.Found)?.lyrics?.hasTrans == true, job.cut)
         synchronized(asked) { if (t.id !in asked) return }
-        put(t.id, got)
+        synchronized(job) { job.done = true; put(t.id, got) }
         if (got is LyricsFor.Found && !job.cut) runCatching { onFound(t, got.lyrics) }
     }
 
@@ -218,6 +220,23 @@ class LyricsStore(
         synchronized(asked) { if (id !in asked) return }
         known.update { m -> if (m[id] is LyricsFor.Looking) m + (id to LyricsFor.Found(l)) else m }
         jobs[id]?.let { j -> if (j.firstAt < 0) j.firstAt = now() }
+    }
+
+    /**
+     * The early lyrics with more laid on them (the keyless machine translation, BitChord study 12-12): replaces what
+     * [early] showed while the lookup still runs; never what the lookup ended with, so the web translation that comes
+     * after wins. Any thread.
+     */
+    fun earlyMore(key: String, l: Lyrics) {
+        if (l.lines.isEmpty()) return
+        val id = runCatching { TrackId(key) }.getOrNull() ?: return
+        synchronized(asked) { if (id !in asked) return }
+        val j = jobs[id] ?: return
+        synchronized(j) {
+            if (j.done || j.stopped) return
+            known.update { m -> if (m[id] is LyricsFor.Looking || m[id] is LyricsFor.Found) m + (id to LyricsFor.Found(l)) else m }
+        }
+        if (j.firstAt < 0) j.firstAt = now()
     }
 
     /** L4: a marked song whose ISRC is known now is looked up again and kept on disk; what shows stays until it starts again. */
