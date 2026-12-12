@@ -25,5 +25,11 @@ object EventLogs {
     /** Media keys sent to the app's receiver, session commands and who sent them, controllers that connected. */
     val mediaKeys = RingLog()
 
+    /**
+     * 2.5.0 round L1 (a friend's web sign-in failing): the sign-in window's steps, hosts only (never a path, a query or
+     * anything typed): pages started, navigations the allow-list refused, HTTP errors and load errors.
+     */
+    val signIn = RingLog(30)
+
     fun device(type: String?, id: String?): String = (type?.ifEmpty { null } ?: "?") + "/" + (id?.take(4) ?: "-")
 }

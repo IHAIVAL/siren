@@ -605,6 +605,8 @@ object SelfTest {
         sb.append("web player fallback: ").append(if (SpotifyOpen.enabled()) "on" else "off").append(", usable ").append(SpotifyOpen.usable())
             .append(", signed in ").append(SpotifyOpen.signedIn()).append(", answers this run ").append(app.browse.spotify.webAnswers.get())
             .append(" (failed ").append(app.browse.spotify.webFailed.get()).append(')')
+        // (2.5.0 round L1: the web sign-in window's last steps, hosts only)
+        sb.append("\nweb sign-in (last 30): ").append(com.oneuibook.siren.next.playback.EventLogs.signIn.lines().ifEmpty { listOf("not opened this run") }.joinToString(" | "))
         when {
             id.isEmpty() -> st.done("FAIL", "no Client ID", sb.toString())
             !app.auth.loggedIn -> st.done("FAIL", "not signed in", sb.toString())

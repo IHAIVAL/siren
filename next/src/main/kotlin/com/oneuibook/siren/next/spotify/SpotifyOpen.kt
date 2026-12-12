@@ -458,6 +458,21 @@ object SpotifyOpen : WebCatalog {
     private var signInDialog: Dialog? = null
 
     /**
+     * 2.5.0 round L1: the sign-in buttons of other providers (Google, Facebook, Apple, …) lead off Spotify's own pages,
+     * which the sign-in window refuses (the allow-list stays as it is); such a refusal says to sign in with e-mail and
+     * password instead.
+     */
+    @JvmStatic fun socialProvider(u: Uri?): Boolean {
+        val h = u?.host?.lowercase() ?: return false
+        fun under(d: String) = h == d || h.endsWith(".$d")
+        return under("google.com") || under("facebook.com") || under("apple.com") || under("naver.com") ||
+            under("kakao.com") || under("line.me")
+    }
+
+    /** L1: a host for the trace, never more of the address. */
+    private fun hostOf(u: Uri?): String = u?.host?.lowercase() ?: "?"
+
+    /**
      * Spotify's sign-in page, full screen; it closes itself once open.spotify.com has the session, and [done] runs. Nothing
      * from the page is passed to the app (no bridge here): the session stays in the WebView's cookies.
      */
@@ -495,11 +510,33 @@ object SpotifyOpen : WebCatalog {
                 done?.run()
             }
         }
+        // (L1: the window's steps, hosts only, for the self-test)
+        val trace = com.oneuibook.siren.next.playback.EventLogs.signIn
+        trace.add("opened")
+        var hinted = false
         w.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean =
-                req == null || !allowedInSignIn(req.url)
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean {
+                if (req == null) return true
+                if (allowedInSignIn(req.url)) return false
+                trace.add("refused " + hostOf(req.url) + if (req.isForMainFrame) "" else " (frame)")
+                if (socialProvider(req.url) && !hinted) {
+                    hinted = true
+                    android.widget.Toast.makeText(a, com.oneuibook.siren.next.R.string.signin_social_blocked, android.widget.Toast.LENGTH_LONG).show()
+                }
+                return true
+            }
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                trace.add("page " + hostOf(runCatching { Uri.parse(url ?: "") }.getOrNull()))
+            }
             override fun onPageFinished(view: WebView, url: String?) { check(url) }
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) { check(url) }
+            override fun onReceivedHttpError(view: WebView, req: WebResourceRequest?, res: android.webkit.WebResourceResponse?) {
+                val code = res?.statusCode ?: return
+                if (code >= 400) trace.add("http $code " + hostOf(req?.url) + if (req?.isForMainFrame == true) " (page)" else "")
+            }
+            override fun onReceivedError(view: WebView, req: WebResourceRequest?, err: android.webkit.WebResourceError?) {
+                if (req?.isForMainFrame == true) trace.add("error " + (err?.errorCode ?: 0) + " " + hostOf(req.url))
+            }
         }
         val frame = FrameLayout(a)
         frame.setBackgroundColor(Color.BLACK)
@@ -519,6 +556,7 @@ object SpotifyOpen : WebCatalog {
         frame.addView(close, lp)
         d.setContentView(frame)
         d.setOnDismissListener {
+            trace.add(if (finished) "signed in" else "closed")
             signInDialog = null
             try { w.stopLoading(); w.destroy() } catch (_: Exception) {}
             if (!finished) done?.run()
