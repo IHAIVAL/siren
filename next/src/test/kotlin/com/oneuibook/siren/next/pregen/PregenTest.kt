@@ -241,11 +241,15 @@ class PregenTest {
      * songs it is on, and says why; one asked for in Settings goes on. The job waits for the device to be idle.
      */
     @Test fun aBackgroundRunStopsWhenSirenIsInUse() {
-        var busy = false
+        // Siren comes into use at the third song looked up, whichever it is. (It was the song "x3": on a loaded CI machine
+        // the worker given x3 could start late while the other three ran on through x12, b103 twice. An AtomicBoolean,
+        // since the workers read it on their own threads. The bound below is unchanged.)
+        val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+        val seen = java.util.concurrent.atomic.AtomicInteger(0)
         val env = object : Fake(tmp(), (1..40).map { "x$it" }) {
-            override fun busy() = busy
+            override fun busy() = busy.get()
             override fun lyrics(t: Track): LyricsFor? {
-                if (t.id.local == "x3") busy = true
+                if (seen.incrementAndGet() >= 3) busy.set(true)
                 return super.lyrics(t)
             }
         }
