@@ -955,6 +955,10 @@ object SelfTest {
             }
             it.done(p.status, p.summary, p.detail.ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
         }
+        // (b92: why the last YouTube Music song did not start, each client's answer; no address)
+        val miss = com.oneuibook.siren.next.ytm.YtmStream.lastMiss
+        add("youtube music", "last song that did not start").done(if (miss == null) "PASS" else "WARN",
+            if (miss == null) "none since the app started" else miss.lineSequence().first(), miss)
     }
 
     // ------------------------------------------------------------------ lyric video reading (0.0.15 OCR O3)
