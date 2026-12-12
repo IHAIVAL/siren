@@ -49,25 +49,32 @@ class IsrcFind(private val http: LyricsHttp, private val file: File?, private va
         }
     }
 
-    /** What is kept for the song [key]: its ISRC, "" for Deezer's recent "nothing fits", null for nothing kept. Never asks. */
+    /**
+     * What is kept for the song [key]: its ISRC, [NONE] for Deezer's recent "nothing fits", null for nothing kept. Never
+     * asks. (b84: the "" a search by title alone kept before is not taken: such a song is searched again.)
+     */
     @Synchronized fun saved(key: String): String? {
         val s = loaded()[key] ?: return null
-        if (s.isrc.isEmpty() && clock() - s.at > NONE_TTL_MS) return null
+        if (s.isrc.isEmpty()) return null
+        if (s.isrc == NONE && clock() - s.at > NONE_TTL_MS) return null
         return s.isrc
     }
 
     /** The song's ISRC: kept, else Deezer's search (this asks the network: a worker thread). */
     fun find(q: LyricsQuery): Got {
         val key = q.key
-        if (key.isNotEmpty()) saved(key)?.let { return if (it.isEmpty()) Got(null, From.NONE, "deezer: nothing fits (kept)") else Got(it, From.SAVED) }
+        if (key.isNotEmpty()) saved(key)?.let { return if (it == NONE) Got(null, From.NONE, "deezer: nothing fits (kept)") else Got(it, From.SAVED) }
         val a = q.primary
         val t = q.clean
         if (a.isEmpty() || t.isEmpty()) return Got(null, From.NONE, "no title or artist")
-        val body = runCatching { get("$API/search?limit=$LIMIT&q=" + enc("$a $t")) }.getOrNull()
-        val o = body?.let { runCatching { JSONObject(it) }.getOrNull() }
-        if (o == null || o.has("error")) return Got(null, From.NONE, "deezer: no answer")
-        val h = pick(o, q) ?: run {
-            if (key.isNotEmpty()) save(key, "")
+        fun ask(query: String): JSONObject? = runCatching { get("$API/search?limit=$LIMIT&q=" + enc(query)) }.getOrNull()
+            ?.let { runCatching { JSONObject(it) }.getOrNull() }?.takeIf { !it.has("error") }
+        val o = ask("$a $t") ?: return Got(null, From.NONE, "deezer: no answer")
+        // (b84, user 12-12 "곡코드로 찾는다메", 세계의 비밀 / 융해싱크 / 주름맞추기: Spotify gives some Japanese songs Korean or
+        // romanized titles, so the search by title finds nothing; then the artist's recordings of this length, whatever
+        // the title: Deezer's own artist and length filter)
+        val h = pick(o, q) ?: (if (q.durationMs > 0) ask(byLength(a, q.durationMs))?.let { byLengthPick(it, q) } else null) ?: run {
+            if (key.isNotEmpty()) save(key, NONE)
             return Got(null, From.NONE, "deezer: no artist + length match")
         }
         val isrc = AppleTtml.isrc(h.isrc) ?: runCatching { get("$API/track/${h.id}") }.getOrNull()
@@ -98,6 +105,15 @@ class IsrcFind(private val http: LyricsHttp, private val file: File?, private va
 
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
+        /** What is kept for "Deezer answered, nothing fits". */
+        const val NONE = "-"
+
+        /** Deezer's search for [artist]'s recordings within [LENGTH_MS] of [durationMs] (its `artist:` and `dur_min`/`dur_max` filters, seconds). */
+        fun byLength(artist: String, durationMs: Long): String {
+            val lo = maxOf(0L, (durationMs - LENGTH_MS) / 1000); val hi = (durationMs + LENGTH_MS + 999) / 1000
+            return "artist:\"" + artist.replace("\"", "") + "\" dur_min:" + lo + " dur_max:" + hi
+        }
+
         /** https, [HOST] exactly, no user part, the default port. */
         fun allowed(url: String?): Boolean {
             val u = runCatching { java.net.URI(url ?: return false) }.getOrNull() ?: return false
@@ -112,6 +128,21 @@ class IsrcFind(private val http: LyricsHttp, private val file: File?, private va
                     (x.optJSONArray("contributors")?.let { c -> (0 until c.length()).mapNotNull { c.optJSONObject(it)?.optString("name") } } ?: emptyList())
                 Hit(x.optLong("id"), x.optString("title"), artists.distinct().joinToString(", "), x.optLong("duration") * 1000, x.optString("isrc").ifEmpty { null })
             }
+        }
+
+        /**
+         * From the artist-and-length search (b84): the one recording whose length is nearest the track's; none when two
+         * are about as near (within a second of each other: which is this song can't be told without the title).
+         */
+        fun byLengthPick(o: JSONObject, q: LyricsQuery): Hit? {
+            val c = hits(o).filter { h ->
+                h.artist.split(", ").any { LyricsText.sameArtist(q.primary, it) } && !LyricsText.versionMismatch(q.title, h.title) &&
+                    h.durationMs > 0 && kotlin.math.abs(h.durationMs - q.durationMs) <= LENGTH_MS
+            }.sortedBy { kotlin.math.abs(it.durationMs - q.durationMs) }
+            if (c.isEmpty()) return null
+            if (c.size > 1 && c.drop(1).any { it.isrc != c[0].isrc || it.id != c[0].id } &&
+                kotlin.math.abs(c[1].durationMs - q.durationMs) - kotlin.math.abs(c[0].durationMs - q.durationMs) < 1000) return null
+            return c[0]
         }
 
         /**

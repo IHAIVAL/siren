@@ -271,6 +271,27 @@ class AppleTtmlTest {
         assertEquals(IsrcFind.From.DEEZER, g.from)
     }
 
+    /**
+     * b84 (user 12-12 "곡코드로 찾는다메", 세계의 비밀 / 융해싱크 / 주름맞추기 on a Korean Spotify): the title Spotify gives
+     * finds nothing, so the artist's recordings of this length are searched, whatever their title. An old "nothing fits"
+     * kept by the title search alone is asked again.
+     */
+    @Test fun aTitleSpotifyWritesOtherwiseIsFoundByTheArtistAndTheLength() {
+        val f = java.io.File.createTempFile("isrc", ".json").also { it.delete() }
+        f.writeText(JSONObject().put("spotify:yuu", JSONArray().put("").put(System.currentTimeMillis())).toString())
+        val byLen = "https://api.deezer.com/search?limit=15&q=" + enc(IsrcFind.byLength("Vaundy", 215_000))
+        assertEquals("artist:\"Vaundy\" dur_min:213 dur_max:217", IsrcFind.byLength("Vaundy", 215_000))
+        val net = Net(mapOf(
+            deezerUrl("Vaundy", "융해싱크") to deezer(),
+            byLen to deezer(dz(5, "踊り子", "Vaundy", 214, "JPR652100099"), dz(6, "融解sink", "Vaundy", 215, "JPR652100050"))))
+        val g = IsrcFind(net, f).find(LyricsQuery("Vaundy", "융해싱크", "", 215_000, key = "spotify:yuu"))
+        assertEquals("the nearest length (214 s is a second further off)", "JPR652100050", g.isrc)
+        assertEquals(listOf(deezerUrl("Vaundy", "융해싱크"), byLen), net.asked)
+        // two about as near: which is this song can't be told, none taken
+        val two = JSONObject(deezer(dz(5, "踊り子", "Vaundy", 215, "JPR652100099"), dz(6, "融解sink", "Vaundy", 215, "JPR652100050")))
+        assertNull(IsrcFind.byLengthPick(two, LyricsQuery("Vaundy", "융해싱크", "", 215_000)))
+    }
+
     @Test fun l2RomanizedTitleWithArtistAndTheFilesOwnLength() {
         // (しわあわせ on 12-07: the search by its title found only another singer's cover; the original is indexed as
         // "Shiwaawase" / VAUNDY, the search answer says 278 s, the file 4:33.5, the track is 273 s)
