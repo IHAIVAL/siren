@@ -134,4 +134,6 @@
     <string name="lyrics_video_ocr_charging">가사 영상 자동 읽기는 충전 중일 때만</string>
     <string name="lyrics_info_video_ocr">가사 영상 속 한글(OCR): %1$s</string>
     <string name="lyrics_pill_open">가사 보기</string>
+    <string name="lyrics_looking">가사 찾는 중…</string>
+    <string name="lyrics_not_found">가사를 찾지 못했어요</string>
 </resources>

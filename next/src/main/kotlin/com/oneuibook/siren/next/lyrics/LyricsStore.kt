@@ -204,6 +204,8 @@ class LyricsStore(
     }
 
     private fun put(id: TrackId, v: LyricsFor) = known.update { it + (id to v) }
+    /** Tests only: what the screen is shown for [id], as a lookup would leave it. */
+    internal fun testShow(id: TrackId, v: LyricsFor) = put(id, v)
 
     /**
      * The synced lyrics picked for the song [key] while their translation is still looked for (2.0.0 b68 Q1, "가사

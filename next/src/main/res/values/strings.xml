@@ -134,4 +134,6 @@
     <string name="lyrics_video_ocr_charging">Read lyric videos by themselves only while charging</string>
     <string name="lyrics_info_video_ocr">Lyric video (on-screen Korean): %1$s</string>
     <string name="lyrics_pill_open">Lyrics</string>
+    <string name="lyrics_looking">Finding lyrics…</string>
+    <string name="lyrics_not_found">Couldn\'t find lyrics</string>
 </resources>

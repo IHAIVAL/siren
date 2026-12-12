@@ -204,6 +204,9 @@ fun PlayerScreen(
     val words = remember(raw, marked, s.track?.durationMs, s.bpm) {
         com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L, marked, borrowNote, s.bpm ?: 0f)
     }
+    // (b83 item 13: the lyrics of the song shown, while there are no lines: still looked for, or none found; else null)
+    val waiting: LyricsFor? = if (words != null) null
+        else s.track?.takeIf { shown.track?.id == it.id }?.let { found[it.id] }?.takeIf { it == LyricsFor.Looking || it == LyricsFor.None }
     val pos = { s.playback.positionAt(android.os.SystemClock.elapsedRealtime()) }
     // (b67 C2: the lyrics read the app's one lyric clock, which eases to each report instead of jumping; the bar keeps [pos])
     val lyricNow = { app.lyricClock.at(s.playback, s.track?.id, android.os.SystemClock.elapsedRealtime()) }
@@ -930,6 +933,36 @@ fun PlayerScreen(
                     LyricsPage(page, lpos, { app.play.seek(it + off) }, Modifier.at(text).ciMark("pane2").testTag(TAG_PANE2).graphicsLayer { alpha = a2 },
                         anchor = (b.h * LyricsLook.BIG_ANCHOR - Layout.CHIPS_H).coerceAtLeast(0f).dp, style = style2, header = header, footer = footer)
                 }
+            } else if (waiting != null) {
+                // (b83 item 13, user 12-12 "가사 아직 로딩 안될땐 눌러도 가사창으로 이동이 안됨": with no lines yet the
+                // preview's place was empty, nothing to tap. While they are looked for it says so there, dim, and a tap
+                // opens the page; the page opens in every state, saying what there is: still looking (the lines come in
+                // as they are found), or none found, with the way to link lyrics yourself)
+                val out = LyricsIn.previewOut(maxOf(lay.lyricsAlpha, motion.progress.lyrics))
+                if (waiting == LyricsFor.Looking && lay.preview.h > 1f && out < 1f)
+                    LyricsWord(androidx.compose.ui.res.stringResource(R.string.lyrics_looking),
+                        Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
+                            alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
+                        }.tap { motion.toggleLyrics() }, if (lay.previewPill) PILL_STYLE else previewStyle)
+                val inK = LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)
+                if (inK > 0.004f && lay.lyrics.h > 1f) {
+                    val box = lay.lyrics.let { b -> LBox(b.l, b.t, b.r, minOf(b.b, lay.lyricsFoot ?: b.b)) }
+                    androidx.compose.foundation.layout.Column(Modifier.at(box).ciMark("lyrics").testTag(TAG_PAGE_WAIT).graphicsLayer {
+                        alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
+                    }, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                        val none = waiting == LyricsFor.None
+                        LyricsWord(androidx.compose.ui.res.stringResource(if (none) R.string.lyrics_not_found else R.string.lyrics_looking),
+                            Modifier, LyricsStyle.ofSp(WAIT_SP), center = true)
+                        if (none) s.track?.let { t ->
+                            androidx.compose.foundation.text.BasicText(androidx.compose.ui.res.stringResource(R.string.lyrics_hook),
+                                Modifier.padding(top = 18.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.14f)).testTag(TAG_LINK_LYRICS)
+                                    .tap { app.linking = t }.padding(horizontal = 18.dp, vertical = 10.dp),
+                                style = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = Color.White))
+                        }
+                    }
+                }
             }
             // (old startHere: the first sung line to this moment, a little before for the reaction; another version's lyrics
             // keep that start, this recording's own get the shift that puts their first sung line here)
@@ -1177,6 +1210,10 @@ private const val CHIP_R = CHIP_H * 0.32f
 private const val START_NOW_MS = 4500L
 /** The raised block's line without its translation: this much larger than before (0.0.7 feedback 4; it took 15.3sp + a 12sp caption). */
 private const val RAISED_LINE_K = 1.35f
+/** The lyrics page's word while there are no lines (b83 item 13). */
+private const val WAIT_SP = 20f
+internal const val TAG_PAGE_WAIT = "lyrics_wait"
+internal const val TAG_LINK_LYRICS = "lyrics_link"
 /** The phone-on-its-side pill's line: the raised block's (its row's text size at [RAISED_LINE_K]). */
 private val PILL_STYLE = (com.oneuibook.siren.next.layout.PlateauRows.MINI_PILL_H * com.oneuibook.siren.next.layout.PlateauRows.LYRIC_SP).let { sp -> LyricsStyle(sp * RAISED_LINE_K, sp * 0.8f) }
 /** The player out of the way of a page that opens (old leaveForPage / close()). */

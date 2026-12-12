@@ -928,6 +928,34 @@ abstract class BehaviourRig {
             at(1f, if (kind().split) 1f else 0f)
         }
         run {
+            // B83-13 (b83 item 13, user 12-12 "가사 아직 로딩 안될땐 눌러도 가사창으로 이동이 안됨"): while the lyrics are
+            // looked for the preview's place says so and a tap opens the page, which says so too; the lines come in when
+            // found, the page staying; none found, the page says so and offers linking lyrics yourself.
+            val kept = app.lyrics.lyrics.value[track.id]
+            at(1f, if (kind().split) 1f else 0f, 0f)
+            app.lyrics.testShow(track.id, LyricsFor.Looking)
+            settle(600)
+            fun tags() = nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+            val pre = lay().preview
+            val word = pre.h > 1f && TAG_PREVIEW in tags()
+            tap(pre.cx, pre.b - 10f)
+            settle(800)
+            val opened = motion.lyrics.targetValue > 0.5f && TAG_PAGE_WAIT in tags()
+            if (kept != null) app.lyrics.testShow(track.id, kept)
+            settle(1200)
+            val lines = motion.lyrics.targetValue > 0.5f && TAG_PAGE in tags() && TAG_PAGE_WAIT !in tags()
+            check("B83-13", "가사 찾는 중: 미리보기 자리를 누르면 가사창이 열리고, 찾으면 그대로 줄이 들어옴",
+                word && opened && lines && kept is LyricsFor.Found, "preview=$pre word=$word opened=$opened lines=$lines kept=${kept?.javaClass?.simpleName}")
+            app.lyrics.testShow(track.id, LyricsFor.None)
+            settle(600)
+            val none = TAG_PAGE_WAIT in tags() && TAG_LINK_LYRICS in tags()
+            if (kept != null) app.lyrics.testShow(track.id, kept)
+            settle(600)
+            check("B83-13b", "가사 없음: 가사창에 '찾지 못했어요'와 직접 연결 버튼", none, "none=$none")
+            at(1f, if (kind().split) 1f else 0f, 0f)
+            settle(400)
+        }
+        run {
             // L8, L9 (b32 item 13, user "가사 애니메이션 직접 판거 너무 이상한데 걍 외부 라이브러리 써": the lines are the
             // Accompanist library's; it lays them out off the main thread, so the check waits for them): the page shows
             // its lines and a tap on one seeks to it; the preview over the plateau shows the sung line.
