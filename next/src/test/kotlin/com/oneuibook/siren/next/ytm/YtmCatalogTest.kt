@@ -144,7 +144,9 @@ class YtmCatalogTest {
         }
         assertTrue(YtmCatalog.isAllowedUrl("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false"))
         assertFalse("stream URLs are never asked for", YtmCatalog.isAllowedUrl("https://music.youtube.com/youtubei/v1/player?prettyPrint=false"))
-        assertFalse(YtmCatalog.isAllowedUrl("https://music.youtube.com/youtubei/v1/next"))
+        // (YTM mode, docs/YTM_MODE.md: the up-next list is asked now; `player` still never is)
+        assertTrue(YtmCatalog.isAllowedUrl("https://music.youtube.com/youtubei/v1/next?prettyPrint=false"))
+        assertFalse(YtmCatalog.isAllowedUrl("https://music.youtube.com/youtubei/v1/get_watch?prettyPrint=false"))
         assertFalse(YtmCatalog.isAllowedUrl("https://www.youtube.com/youtubei/v1/search"))
         assertFalse(YtmCatalog.isAllowedUrl("https://music.youtube.com.evil.example/youtubei/v1/search"))
     }
