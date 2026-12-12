@@ -371,6 +371,34 @@ class BrowseDataTest {
     }
 
     /**
+     * 2.5.2 review R2 (one ✓): a like taken back in the app (＋'s sheet) leaves the ✓ at once, and a read of the list
+     * before the take-back has gone to Spotify does not bring it back.
+     */
+    @Test fun aTakeBackLeavesTheTickAtOnceAndAReadBeforeItIsSentDoesNotUndoIt() {
+        val f = Fixtures("like6")
+        val all = listOf("s1", "s2", "s3")
+        f.ok(LikedSongs.FIRST, likedPage(all, 0))
+        val file = java.io.File(f.dir, "liked_list.json")
+        val l = LikedSongs(f.spotify, f.now, f.prefs, file, sleep = {}) { f.clock }
+        l.check(listOf("s1"))
+        assertEquals(all.toSet(), l.ids.value)
+        val waiting = mutableMapOf("s2" to false)
+        l.held = { waiting[it] }
+        l.drop("s2")
+        assertFalse("gone at once", l.isLiked("s2"))
+        f.clock += LikedSongs.LIST_MS + 1
+        f.ok(LikedSongs.FIRST, likedPage(listOf("s1", "s2", "s3", "s4"), 0))
+        l.check(listOf("s1"))
+        assertFalse("Spotify still lists it, the take-back waits: not back", l.isLiked("s2"))
+        assertTrue(l.isLiked("s4"))
+        waiting.clear()
+        f.clock += LikedSongs.LIST_MS + 1
+        f.ok(LikedSongs.FIRST, likedPage(listOf("s1", "s3", "s4"), 0))
+        l.check(listOf("s1"))
+        assertFalse(l.isLiked("s2"))
+    }
+
+    /**
      * 2.0.0 item 9, F4 (first connect used up the API): just connected, the first page's ✓ come at once and the rest of
      * the list is asked a minute later; the next day's check does not wait.
      */

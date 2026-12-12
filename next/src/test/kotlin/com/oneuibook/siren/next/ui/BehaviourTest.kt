@@ -2010,26 +2010,32 @@ abstract class BehaviourRig {
         val plus = textAt(str("a11y_add"))
         if (plus == null) check("M4", "플래토 ＋ 보임", false, allTexts())
         else {
-            val was = app.playlists.isLiked(app.store.value.track?.id)
+            // (2.5.2 review R2: the ✓ is the one value the lists read, Spotify's likes and the app's; a song Spotify has
+            // liked already shows it before any tap)
+            val was = app.store.value.track?.appLiked == true
             tap(plus.first, plus.second)
-            // (user 12-11 "♡ 좋아요, ＋ 플리 추가": ＋ only opens the one sheet with app and Spotify playlists; the like is ♡'s,
-            // the app's own, sent to Spotify in batches by SpotifySync)
+            // (user card 12-12 "＋를 예전처럼 되돌리기", as 2.5.0 / P3 / Q3 12-06: an app like at once (sent to Spotify in
+            // batches by SpotifySync), ＋ turns into the ✓, then the one sheet with app and Spotify playlists)
+            settle(300)
             val pick = textAt("+ " + str("upl_create"))
             val appLiked = app.playlists.isLiked(app.store.value.track?.id)
-            check("M4", "＋ 누르면 플레이리스트 시트만, 좋아요는 그대로", appLiked == was && pick != null,
-                "was=$was appLiked=$appLiked pick=$pick")
-            back()
-            check("M4", "뒤로가기: 시트만 닫힘", textAt("+ " + str("upl_create")) == null && motion.open.targetValue >= 1f, "open=${motion.open.targetValue}")
-            settle(300)
-            textAt(str("a11y_like"))?.let { heart ->
-                tap(heart.first, heart.second)
-                settle(300)
-                val on = app.playlists.isLiked(app.store.value.track?.id)
-                tap(heart.first, heart.second)
+            val ticked = app.store.value.track?.appLiked == true
+            check("M4", "＋ 누르면 바로 좋아요(✓), 이어서 플레이리스트 시트", (was || appLiked) && ticked && pick != null,
+                "was=$was appLiked=$appLiked ticked=$ticked pick=$pick")
+            // the sheet's first row takes the like back, and the ✓ goes at once
+            val un = textAt(str("unlike"))
+            check("M4", "시트 첫 줄 '좋아요 취소' 보임", un != null, allTexts())
+            if (un != null) {
+                tap(un.first, un.second)
                 settle(300)
                 val off = app.playlists.isLiked(app.store.value.track?.id)
-                check("M4", "♡ 누르면 앱 좋아요, 다시 누르면 취소", on == !was && off == was, "was=$was on=$on off=$off")
+                val tickOff = app.store.value.track?.appLiked == true
+                check("M4", "첫 줄로 좋아요 취소, ✓도 바로 ＋로", !off && !tickOff, "appLiked=$off ticked=$tickOff")
+                tap(plus.first, plus.second)
+                settle(300)
             }
+            back()
+            check("M4", "뒤로가기: 시트만 닫힘", textAt("+ " + str("upl_create")) == null && motion.open.targetValue >= 1f, "open=${motion.open.targetValue}")
         }
     }
 

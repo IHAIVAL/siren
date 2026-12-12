@@ -137,6 +137,6 @@ class DeviceShotTest {
 
 object NoActions : PlateauActions {
     override fun toggle() {}; override fun next() {}; override fun previous() {}; override fun seek(ms: Long) {}
-    override fun shuffle() {}; override fun repeat() {}; override fun like() {}; override fun add() {}; override fun more() {}
+    override fun shuffle() {}; override fun repeat() {}; override fun add() {}; override fun more() {}
     override fun output() {}
 }

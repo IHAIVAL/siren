@@ -159,6 +159,12 @@ class SpotifySync(
         }
     }
 
+    /** The app's like of [uri] still waiting to go: true a like, false a take-back, null nothing waits (R2). */
+    fun pendingLike(uri: String): Boolean? = synchronized(lock) {
+        val s = loadLocked()
+        when (uri) { in s.likeAdd -> true; in s.likeDel -> false; else -> null }
+    }
+
     /**
      * The last send stopped on its own (no network, a server error: not Spotify's wait, a sign-in, or nothing wrong):
      * true when what waits should go again once the phone is back online.

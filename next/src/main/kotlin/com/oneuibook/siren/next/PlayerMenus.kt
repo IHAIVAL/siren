@@ -132,21 +132,29 @@ class PlayerMenus(
         else com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromTrack(t)
 
     /**
-     * ♡ (user 12-11 "♡ 좋아요, ＋ 플리 추가": one like): the song is liked or unliked in the app at once, any source, no
-     * Spotify call; [com.oneuibook.siren.next.spotify.SpotifySync] sends it later, in batches (PORT_PLAN 3.1's like).
+     * ＋ (old plusTap, PORT_PLAN 3.1; user card 12-12 "＋를 예전처럼 되돌리기", as in 2.5.0): the song is liked in the app at
+     * once, any source, no Spotify call (＋ turns into the accent ✓; [com.oneuibook.siren.next.spotify.SpotifySync] sends it
+     * later, in batches), then the shared playlists rise as a sheet whose first row takes the like back.
      */
-    fun like() {
-        val t = app.store.value.track ?: return
-        app.playlists.toggleLiked(entryOf(t) ?: return)
-    }
-
-    /** ＋ (user 12-11): only the shared playlists, as a sheet; the like is ♡'s now. */
     fun plus() {
         val t = app.store.value.track ?: return
         val e = entryOf(t) ?: return
+        val pl = app.playlists
+        if (!t.appLiked) pl.toggleLiked(e)
         val menu = app.browse.menu
-        menu.unlike = null
+        menu.unlike = { unlike(t, e) }
         menu.sharing = com.oneuibook.siren.next.browse.SharePick(listOf(e.toItem()), t.title, t.artUrl)
+    }
+
+    /**
+     * The sheet's first row: the ✓ goes at once, in the player and in every list (R2: one value). A song only Spotify had
+     * liked is taken into the app's likes first, so its take-back goes to Spotify with the others.
+     */
+    private fun unlike(t: com.oneuibook.siren.next.state.Track, e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) {
+        val pl = app.playlists
+        if (!pl.isLiked(t.id)) pl.importLiked(listOf(e))
+        if (pl.isLiked(t.id)) pl.toggleLiked(e)
+        if (t.id.source == Source.SPOTIFY) app.browse.liked.drop(t.id.local)
     }
 
     /** ⋮ (old moreMenu): the song's actions as a sheet with the song on top. */

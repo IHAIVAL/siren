@@ -102,11 +102,12 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         val t = app.store.value.track ?: return@LaunchedEffect
         if (t.id.source == Source.SPOTIFY) { val on = t.id.local in liked; if (on != t.liked) app.store.update { it.copy(track = it.track?.copy(liked = on)) } }
     }
-    // ♡ follows the app's own likes (PORT_PLAN 3.1, old likeChanged; user 12-11: ♡ is the one like)
-    val appLiked by app.playlists.likedIds.collectAsState()
-    LaunchedEffect(tid, appLiked) {
+    // ＋'s ✓ (PORT_PLAN 3.1, old likeChanged; user card 12-12: ＋ likes again): the same one value the ✓ in every song
+    // list reads (R2: Spotify's likes and the app's), so the two never disagree
+    val checks by m.checks.collectAsState()
+    LaunchedEffect(tid, checks) {
         val t = app.store.value.track ?: return@LaunchedEffect
-        val on = t.id in appLiked
+        val on = (if (t.id.source == Source.SPOTIFY) t.id.local else t.id.value) in checks
         if (on != t.appLiked) app.store.update { it.copy(track = it.track?.copy(appLiked = on)) }
     }
     LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
@@ -185,12 +186,6 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                         com.oneuibook.siren.next.state.RepeatMode.ALL -> R.string.repeat_all
                         else -> R.string.repeat_off
                     }, android.widget.Toast.LENGTH_SHORT).show()
-                }
-                override fun like() {
-                    val t = app.store.value.track ?: return
-                    // (Apple Music: the song's "love" rating, old AppleMusic.toggleLove)
-                    if (t.id.source == Source.APPLE) { app.apple.toggleLove(); return }
-                    pm.like()
                 }
                 override fun add() = pm.plus()
                 override fun more() = pm.more(itemOf(app.store.value))

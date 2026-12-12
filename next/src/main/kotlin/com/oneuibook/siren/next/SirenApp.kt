@@ -491,6 +491,7 @@ class SirenApp : Application() {
             io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) },
             tell = { h -> say(if (h != null) getString(R.string.like_queued_hours, h.toInt()) else getString(R.string.like_queued)) })
         browse.liked.waiting = likes
+        browse.liked.held = { id -> sync.pendingLike("spotify:track:$id") }
         // (user 12-11 "♡ 좋아요, ＋ 플리 추가": the songs already liked on Spotify become the app's likes once, from the
         // liked list the ✓ read anyway: no request of its own)
         browse.liked.onWhole = { tracks ->

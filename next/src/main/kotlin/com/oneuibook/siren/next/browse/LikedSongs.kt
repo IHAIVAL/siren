@@ -93,6 +93,22 @@ class LikedSongs(
     /** The liked list read whole (or the kept whole list taken): its tracks, newest first; on the reading thread. */
     @Volatile var onWhole: ((List<JSONObject>) -> Unit)? = null
 
+    /**
+     * The app took a like back (＋'s sheet, R2): the ✓ goes at once, not at the next read of the list; the take-back
+     * itself goes to Spotify with the app's other likes ([held] keeps it off until then).
+     */
+    fun drop(id: String) {
+        if (id !in _ids.value) return
+        _ids.value = _ids.value - id
+        io.execute { save() }
+    }
+
+    /**
+     * The app's own likes still waiting to go to Spotify, by track id (true like, false take-back), or null: a read of
+     * the list does not undo them before they are sent (R2). The app sets it.
+     */
+    @Volatile var held: ((String) -> Boolean?)? = null
+
     /** Songs read from the liked list are liked. */
     fun learn(likedIds: Collection<String>) {
         if (likedIds.isEmpty() || likedIds.all { it in _ids.value }) return
@@ -179,9 +195,11 @@ class LikedSongs(
 
     /** The list read, with the likes still waiting to go to Spotify counted as done (old checkLiked: pendingLike first). */
     private fun withWaiting(read: Set<String>, shown: Set<String>): Set<String> {
-        val q = waiting ?: return read
+        val q = waiting
+        val h = held
+        if (q == null && h == null) return read
         var out: Set<String> = read
-        for (id in shown + read) q.pending(id)?.let { out = if (it) out + id else out - id }
+        for (id in shown + read) (q?.pending(id) ?: h?.invoke(id))?.let { out = if (it) out + id else out - id }
         return out
     }
 }
