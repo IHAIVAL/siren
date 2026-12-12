@@ -214,4 +214,37 @@ class PairsOverlayTest {
             "でもね" to "데모네").joinToString("") { (o, pr) -> "<p>$o</p><p>$pr</p>" } + "</body></html>"
         assertTrue(WebPage.pagePairs(sounds).isEmpty())
     }
+
+    /**
+     * b87: the page writes a line otherwise than Apple ("じりじり" for "ジリジリ", "ドクドク" for "トクトク"): katakana are read
+     * as hiragana, and a page line still not found between two found ones goes on the bare Apple line between them.
+     */
+    @Test fun fujinLinesWrittenOtherwiseStillTakeTheirTranslation() {
+        val orig = fujin.map { when (it) { "ジリジリ" -> "じりじり"; "トクトク" -> "ドクドク"; else -> it } }
+        val o = Pairs.lay(fujinApple(), WebPage.pagePairs(fujinPage(orig)), wantKo = true)!!
+        assertEquals(fujin, o.lines.map { it.text })
+        assertEquals("찌릿찌릿", o.lines[8].trans)
+        assertEquals("콩닥콩닥", o.lines[14].trans)
+        assertTrue("no line left bare", o.lines.all { !it.trans.isNullOrEmpty() })
+    }
+
+    /** b87: a bare synced line is only filled when as many page lines are missing there (never a guess between two). */
+    @Test fun aMissingPageLineNeedsItsOwnBareLine() {
+        val r = Lyrics(listOf(
+            line(0, 2_000, "君が好きだと叫びたい"),
+            line(2_000, 3_000, "ララ"),
+            line(3_000, 4_000, "ルル"),
+            line(5_200, 7_000, "夜を越えて会いに行く"),
+            line(7_200, 9_000, "すぎてく日々には鈍感な君へ"),
+        ), synced = true)
+        val page = listOf(
+            PageLine("君が好きだと叫びたい", "너를 좋아한다고 외치고 싶어"),
+            PageLine("ナナ", "나나"),
+            PageLine("夜を越えて会いに行く", "밤을 넘어 만나러 가"),
+            PageLine("すぎてく日々には鈍感な君へ", "지나가는 날들에는 둔감한 너에게"),
+        )
+        val o = Pairs.overlay(r, page, wantKo = true)!!
+        assertNull(o.lines[1].trans)
+        assertNull(o.lines[2].trans)
+    }
 }

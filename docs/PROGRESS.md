@@ -5024,5 +5024,7 @@ P2:
 사용자 12-12 "버전 꼬였네" → "ㅇㅇ": 2.6.1은 따로 내지 않고 2.7.0 하나로. 병합 순서(조정자): 검색 미리보기 c5h8e9 @ c44f6eab, Apple Music 재생 제거 jjrwae @ 261f998d, YTM 직접 스트림 0tpi08 @ 14fd0bd6, 공용 플리 커버 8jcan7 @ 89470b1b, 앨범 페이지 u8qc78 @ f64fc592.
 - 충돌 정리: 검색 미리보기의 Apple 줄(PeekApple, SearchPeek.apple)은 Apple 재생과 함께 지움. YTM 쪽 AppShell의 playApple/signIn/startApple, 대기열 규칙의 Source.APPLE 지움. 앨범 페이지: ApplePages 삭제 유지, `AppleMotion.album(artist, album, country)`(Apple 곡 id 경로 없음) + 첫 아티스트 검색·sameArtist 유지, 앨범 소개는 공개 페이지만(MusicKit 대체 경로와 `notesIn`·그 테스트 삭제), 자가 진단은 apple notes 줄만 남기고 웹 플레이어 줄 없음, MotionStoreTest 새 앨범 페이지 테스트는 Canvas 없는 Spotify 곡으로.
 - 웹 번역의 맨 주석 표시(`*`, `※`, `†`, `(주1)`, `¹`) 제거(11a26761, 168e1ebc; 사용자 風神 "여기도 주석 딸려옴"). 라틴 단어 안의 별표(f*ck)는 그대로.
+- 風神 번역 누락(사용자 12-12 "누락", Apple TTML + pepperminto.tistory.com): 誰よりも·ジリジリ·トクトク·喉元つたって만 번역 없음. 원인은 Pairs.overlay가 아니라 웹 페이지 읽기(WebPage.extractPairs): 누구보다도·찌릿찌릿·콩닥콩닥처럼 일본어에도 있는 음절로만 된 짧은 번역을 koreanScore < 0.12로 발음 줄로 보고 그 줄을 통째로 버림. 이제 원문 가나의 한글 소리(Pairs.kanaSound, 60% 이상 겹치면 발음 줄, SOUND_SHARE 내 숫자)로 먼저 판단하고, 가나가 2음절 미만이면 예전 규칙. 報われていたい / はず…는 페이지 자체가 "보답 받고 싶었을-" / "-거야..."로 나눠 둬서 문제없었음.
+- 같은 김에 overlay: 맞출 때 가타카나를 히라가나로 읽고(ジリジリ ↔ じりじり), 찾은 두 페이지 줄 사이에서 못 찾은 페이지 줄은 그 사이 번역 없는 Apple 줄에 순서대로(개수가 같을 때만, 2줄까지). 여러 Apple 줄이 한 페이지 줄이면 기존 TR1(한 줄로 합침, 안 되면 각 줄에 번역) 그대로. 테스트: PairsOverlayTest 風神 3개 + 빈 줄 추측 금지 1개.
 - SharedCoverSheetTest: 전체 실행에서 1개 실패(혼자 돌리면 통과) → 다른 페이지 테스트처럼 behaviour JVM에서 실행(59e1abc7).
 - 노트: docs/release-notes/next-v2.7.0.md(2.6.1 내용 포함).
