@@ -144,7 +144,7 @@ dependencies {
 // picture test (ui/LyricsShotTest, and ui/CaptionClockTest): the lyrics library lays its lines out off the main thread and shows them on a later
 // frame, which never comes after another UI test.
 tasks.withType<Test>().configureEach {
-    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); isFailOnNoMatchingTests = false }
+    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); excludeTestsMatching("*.AlbumPageTest"); excludeTestsMatching("*.AlbumPageWideTest"); isFailOnNoMatchingTests = false }
 }
 afterEvaluate {
     val unit = tasks.named<Test>("testDebugUnitTest")
@@ -153,7 +153,7 @@ afterEvaluate {
         group = "verification"
         testClassesDirs = files(provider { unit.get().testClassesDirs })
         classpath = files(provider { unit.get().classpath })
-        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest") }
+        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest"); includeTestsMatching("*.AlbumPageTest"); includeTestsMatching("*.AlbumPageWideTest") }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)
