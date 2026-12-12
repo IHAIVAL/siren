@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.ui.ArtChange
 
 /**
  * Settings switches the player and the pages read while they draw (PORT_PLAN P1), under the old app's keys so a settings
@@ -67,7 +68,26 @@ object Looks {
         if (main) canvasPosMain = v else canvasPosCover = v
     }
 
+    /**
+     * 2.8.0 (user's cards 12-13 02:39 KST "둘을 따로 설정"): the cover's change when the song changes by itself, and when
+     * the player's ⏭ ⏮ change it (ui/ArtChange). Defaults as before: the dissolve, and the slide.
+     */
+    const val ART_CHANGE_AUTO = "art_change_auto"
+    const val ART_CHANGE_BUTTON = "art_change_button"
+    var artChangeAuto by mutableStateOf(ArtChange.AUTO_DEFAULT)
+        private set
+    var artChangeButton by mutableStateOf(ArtChange.BUTTON_DEFAULT)
+        private set
+
+    fun setArtChange(p: SharedPreferences, button: Boolean, style: ArtChange.Style) {
+        val v = if (button) ArtChange.Style.of(style.key, ArtChange.BUTTON_DEFAULT, ArtChange.BUTTON) else ArtChange.Style.of(style.key, ArtChange.AUTO_DEFAULT, ArtChange.AUTO)
+        p.edit().putString(if (button) ART_CHANGE_BUTTON else ART_CHANGE_AUTO, v.key).apply()
+        if (button) artChangeButton = v else artChangeAuto = v
+    }
+
     fun load(p: SharedPreferences) {
+        artChangeAuto = ArtChange.Style.of(p.getString(ART_CHANGE_AUTO, null), ArtChange.AUTO_DEFAULT, ArtChange.AUTO)
+        artChangeButton = ArtChange.Style.of(p.getString(ART_CHANGE_BUTTON, null), ArtChange.BUTTON_DEFAULT, ArtChange.BUTTON)
         canvasPosCover = p.getInt(CANVAS_POS_COVER, Math.round(com.oneuibook.siren.next.layout.CanvasFit.POS_COVER * 100)).coerceIn(0, 100)
         canvasPosMain = p.getInt(CANVAS_POS_MAIN, Math.round(com.oneuibook.siren.next.layout.CanvasFit.POS_MAIN * 100)).coerceIn(0, 100)
         canvas = com.oneuibook.siren.next.art.CanvasStore.Mode.of(p.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null))
