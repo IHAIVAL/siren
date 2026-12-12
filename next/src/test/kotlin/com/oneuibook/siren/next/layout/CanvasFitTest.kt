@@ -186,6 +186,9 @@ class CanvasFitTest {
         // (a clip far narrower than the column stands whole)
         val narrow = CanvasFit.placed(Box(0f, 0f, 700f, 707f), 460, 1000, 0, 0, crops = true)
         assertEquals(707f, narrow.pic.h, 0.01f)
+        // (b84, user "이거 왜 축소되는거지?": one column of two with the plateau in it (lyrics open) frames the clip as without it)
+        val c2 = Box(0f, 0f, 436f, 750f); val p2 = Box(16f, 476f, 420f, 706f)
+        assertEquals(CanvasFit.placed(c2, 330, 720, 0, 0, true).pic, CanvasFit.placed(c2, 330, 720, 0, 0, true, p2, inColumn = true).pic)
     }
 
     @Test fun noLiveGlowOnThePhoneShapedWindows() {

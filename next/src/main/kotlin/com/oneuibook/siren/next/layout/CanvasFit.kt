@@ -127,13 +127,17 @@ object CanvasFit {
                /** 2.5.0 V1: where the picture stands in the open space above the plateau, 0 = top … 1 = on the plateau ([shift]). */
                pos: Float = 0f,
                /** 2.5.0 round item 1: the share of a banded picture's width it may lose each side to reach the plateau ([SPLIT_ZOOM]). */
-               zoom: Float = 0f): Placed {
+               zoom: Float = 0f,
+               /** b84: [stage] is one column of two (the plateau may come into it with the lyrics). */
+               inColumn: Boolean = false): Placed {
         val plate = plateauIn(stage, plateau)
         val ph = h - cutTop - cutBottom
         val cut = cutTop > 0 && cutBottom > 0 && ph > 0 && w > 0 && h > 0
         if (!crops || !cut) {
             val floor = if (plate != null && w > 0 && h > 0) sharpFloor(plate.w, w.toFloat() / h) else 0f
-            val column = plate == null && !cut
+            // (b84, user 12-12 "이거 왜 축소되는거지?", HERO on the 폴드 울트라 main: with the plateau in the clip's column
+            // (lyrics open) a narrow clip stood 404dp wide at the top, without it 436dp centred; now the same either way)
+            val column = !cut && (plate == null || inColumn)
             val b = box(stage, w, h, minW = floor, centre = column, fillAt = if (column) COLUMN_FILL_AT else FILL_AT)
             // (b84: filled and centred, it loses its top and foot alike; the position setting has no room to move it)
             if (b.t < stage.t - 0.01f) return Placed(b, b)
@@ -226,21 +230,24 @@ object ClipPlace {
     /** One resting end: the clip's column and the plateau (the content's coordinates) and its weight. */
     class Rest(val col: Box, val plateau: Box, val weight: Float,
                /** The split pane beside the pages (not the full window it expands to): [CanvasFit.splitZoom] applies. */
-               val split: Boolean = false)
+               val split: Boolean = false,
+               /** One column of two ([CanvasFit.placed]'s inColumn). */
+               val inColumn: Boolean = false)
 
     /** The resting ends round [p]: [now] where it is at rest, else each laid out by [layout]. */
     fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout,
                 layout: (com.oneuibook.siren.next.state.Progress) -> PlayerLayout): List<Rest> = rests(p).map { (q, wt) ->
         val r = if (q == p) now else layout(q)
         val o = r.content
-        Rest((r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h), r.plateau.offset(-o.l, -o.t), wt, split = q.expand < 0.5f)
+        val col = (r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h)
+        Rest(col, r.plateau.offset(-o.l, -o.t), wt, split = q.expand < 0.5f, inColumn = col.w < o.w - 1f)
     }
 
     /** A clip [w] × [h] (its band rows cut where the window [crops] them) placed at each rest and mixed. */
     fun place(rests: List<Rest>, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean, pos: Float = 0f,
               /** [CanvasFit.splitZoom] of the window, used at its split ends. */
               zoom: Float = 0f): CanvasFit.Placed =
-        mix(rests.map { r -> CanvasFit.placed(r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos, if (r.split) zoom else 0f) to r.weight })
+        mix(rests.map { r -> CanvasFit.placed(r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos, if (r.split) zoom else 0f, r.inColumn) to r.weight })
 
     /** [parts] mixed by their weights. */
     fun mix(parts: List<Pair<CanvasFit.Placed, Float>>): CanvasFit.Placed {
