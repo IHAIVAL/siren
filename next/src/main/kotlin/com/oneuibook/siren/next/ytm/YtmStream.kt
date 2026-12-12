@@ -1,0 +1,224 @@
+package com.oneuibook.siren.next.ytm
+
+import com.oneuibook.siren.next.spotify.Http
+import com.oneuibook.siren.next.spotify.UrlHttp
+import com.oneuibook.siren.next.state.Quality
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+
+/*
+ * A YouTube Music song's audio, played straight from YouTube (user 12-12 13:28 KST "직접받기 bichird 참고"; CLAUDE.md's
+ * exception to "스트리밍 음원 추출"). The approach, not the code, follows BitChord (GPL-3.0, nothing copied): ask the
+ * player API as a native app client that answers with plain addresses, fetch the bytes dressed as that same client, and
+ * fetch them in small ranges ([YtmRange]).
+ *
+ * The limits: play only (nothing is written to a file; the bytes live in the player's memory buffer), signed out (no
+ * cookie, no account, nobody's token), DRM-protected formats skipped, no proxy or VPN, and no signature deciphering: a
+ * format whose address needs it is passed over. Addresses are never logged or put in a report.
+ */
+
+/** One audio-only format of a video, as a player answer gave it. [url] is never written to a log or a report. */
+data class YtmAudio(
+    val videoId: String,
+    val url: String,
+    val itag: Int,
+    val mime: String,
+    val kbps: Int,
+    val bytes: Long,
+    val khz: Float,
+    val durationMs: Long,
+    /** The client that asked ("ANDROID_VR 1.65.10"), and the User-Agent the bytes must be fetched with. */
+    val client: String,
+    val ua: String,
+    /** When YouTube stops serving [url] (wall clock ms). */
+    val expiresAtMs: Long,
+    /** When it was asked for (wall clock ms). */
+    val askedAtMs: Long = 0,
+) {
+    val codec: String get() = when {
+        mime.contains("mp4a.40.2") -> "AAC"
+        mime.contains("mp4a") -> "HE-AAC"
+        mime.contains("opus") -> "Opus"
+        else -> mime.substringAfter('/').substringBefore(';').uppercase()
+    }
+
+    fun quality(): Quality = Quality(codec, kbps, 0, khz)
+
+    /** "itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, ANDROID_VR 1.65.10": no address. */
+    fun describe(): String = "itag $itag $codec ${kbps}kbps ${Quality.khzText(khz)}, $bytes bytes, $client"
+}
+
+/** The player API, asked signed out, and the audio picked from its answer. Network calls block: a worker thread. */
+object YtmStream {
+    const val YT = "https://www.youtube.com"
+    const val PLAYER_URL = "$YT/youtubei/v1/player?prettyPrint=false"
+
+    /** A video id: 11 of A–Z a–z 0–9 _ -. */
+    private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+
+    /** A cached address is used up to this long before YouTube's expiry. */
+    const val EXPIRY_MARGIN_MS = 10 * 60_000L
+
+    /** A native client and its User-Agent (the bytes are refused or crawl when the fetch is dressed otherwise). */
+    class Client(val name: String, val version: String, val ua: String, val extra: Map<String, Any>) {
+        val label: String get() = "$name $version"
+    }
+
+    private val VR_EXTRA = mapOf("deviceMake" to "Oculus", "deviceModel" to "Quest 3", "androidSdkVersion" to 32, "osName" to "Android", "osVersion" to "12L")
+
+    /**
+     * The clients asked, in turn, until one gives a playable audio format. Both answered with plain addresses for every
+     * audio format when checked from the cloud on 12-12 (the bytes themselves only on a phone: the self test's probe).
+     */
+    val CLIENTS = listOf(
+        Client("ANDROID_VR", "1.65.10", "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip", VR_EXTRA),
+        Client("ANDROID_VR", "1.43.32", "com.google.android.apps.youtube.vr.oculus/1.43.32 (Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1; Cronet/107.0.5284.2)", VR_EXTRA),
+    )
+
+    /** The network seam (tests answer from fixtures) and the wall clock. */
+    @Volatile var http: Http = UrlHttp
+    @Volatile var clock: () -> Long = System::currentTimeMillis
+
+    private val cache = ConcurrentHashMap<String, YtmAudio>()
+
+    fun isVideoId(id: String): Boolean = VIDEO_ID.matches(id)
+
+    /** Only https addresses on YouTube's media hosts are fetched. */
+    fun isAllowedMediaUrl(url: String): Boolean {
+        val u = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+        val host = u.host?.lowercase() ?: return false
+        return u.scheme == "https" && host.endsWith(".googlevideo.com")
+    }
+
+    /** One client's answer: its HTTP code (-1: none), playability, and the audio it offers, best first. */
+    class Answer(val client: String, val http: Int, val status: String, val reason: String, val audio: List<YtmAudio>, val error: String? = null) {
+        /** "ANDROID_VR 1.65.10: HTTP 200 OK, 4 audio formats (best itag 140 AAC 130kbps …)": no address. */
+        fun line(): String = client + ": " + when {
+            error != null -> "no answer ($error)"
+            http != 200 -> "HTTP $http"
+            else -> "HTTP 200 " + status.ifEmpty { "?" } + (if (reason.isNotEmpty()) " (" + reason.take(80) + ")" else "") +
+                ", " + audio.size + " audio formats" + (audio.firstOrNull()?.let { " (best " + it.describe() + ")" } ?: "")
+        }
+    }
+
+    /** [videoId]'s answer from [c]. */
+    fun ask(videoId: String, c: Client): Answer {
+        require(isVideoId(videoId)) { "not a video id" }
+        val client = JSONObject().put("clientName", c.name).put("clientVersion", c.version).put("hl", "ko").put("gl", "KR")
+        for ((k, v) in c.extra) client.put(k, v)
+        val body = JSONObject().put("context", JSONObject().put("client", client)).put("videoId", videoId)
+            .put("contentCheckOk", true).put("racyCheckOk", true)
+        // (no Cookie, Authorization or X-Goog-AuthUser: signed out, always)
+        val headers = linkedMapOf("Content-Type" to "application/json", "User-Agent" to c.ua, "Origin" to YT)
+        val r = try {
+            http.request("POST", PLAYER_URL, headers, body.toString())
+        } catch (e: Exception) {
+            return Answer(c.label, -1, "", "", emptyList(), e.javaClass.simpleName)
+        }
+        if (r.code != 200) return Answer(c.label, r.code, "", "", emptyList())
+        val p = try { JSONObject(r.body) } catch (e: Exception) { return Answer(c.label, 200, "", "", emptyList(), "not JSON") }
+        val ps = p.optJSONObject("playabilityStatus")
+        val status = ps?.optString("status", "") ?: ""
+        val audio = if (status == "OK") pick(p, videoId, c, clock()) else emptyList()
+        return Answer(c.label, 200, status, ps?.optString("reason", "") ?: "", audio)
+    }
+
+    /**
+     * The answer's audio-only formats that can be played as they are, best first: AAC-LC (every phone decodes it in
+     * hardware; the plan's "AAC 우선"), then Opus, then HE-AAC, each by bitrate. Passed over: a format without a plain
+     * address (a signature to decipher), with DRM, a dynamic-range-compressed copy, and a dubbed (non-default) track.
+     */
+    fun pick(player: JSONObject, videoId: String, c: Client, now: Long): List<YtmAudio> {
+        val sd = player.optJSONObject("streamingData") ?: return emptyList()
+        val arr = sd.optJSONArray("adaptiveFormats") ?: return emptyList()
+        val expires = now + (sd.optString("expiresInSeconds", "").toLongOrNull() ?: 21_540L) * 1000L
+        val lengthMs = (player.optJSONObject("videoDetails")?.optString("lengthSeconds")?.toLongOrNull() ?: 0L) * 1000L
+        val out = ArrayList<YtmAudio>()
+        for (i in 0 until arr.length()) {
+            val f = arr.optJSONObject(i) ?: continue
+            val mime = f.optString("mimeType", "")
+            val url = f.optString("url", "")
+            if (!mime.startsWith("audio/") || url.isEmpty() || !isAllowedMediaUrl(url)) continue
+            if (f.has("drmFamilies") || f.optString("drmFamily").isNotEmpty()) continue
+            if (f.optBoolean("isDrc", false)) continue
+            f.optJSONObject("audioTrack")?.let { t -> if (t.has("audioIsDefault") && !t.optBoolean("audioIsDefault")) continue }
+            val bytes = f.optString("contentLength", "").toLongOrNull() ?: 0L
+            if (bytes <= 0L) continue
+            val dur = f.optString("approxDurationMs", "").toLongOrNull() ?: lengthMs
+            val bps = if (f.has("averageBitrate")) f.optInt("averageBitrate") else f.optInt("bitrate")
+            val khz = (f.optString("audioSampleRate", "").toIntOrNull() ?: 0) / 1000f
+            out.add(YtmAudio(videoId, url, f.optInt("itag"), mime, (bps + 500) / 1000, bytes, khz, dur, c.label, c.ua, expires))
+        }
+        fun rank(a: YtmAudio) = when {
+            a.mime.contains("mp4a.40.2") -> 0
+            a.mime.contains("opus") -> 1
+            else -> 2
+        }
+        return out.sortedWith(compareBy<YtmAudio> { rank(it) }.thenByDescending { it.kbps })
+    }
+
+    /**
+     * The audio to play for [videoId]: the remembered one while its address is good for [EXPIRY_MARGIN_MS] more, else
+     * each client in turn ([fresh]: ask again, the address was refused). Null when no client gave a playable format.
+     */
+    fun resolve(videoId: String, fresh: Boolean = false): YtmAudio? {
+        if (!isVideoId(videoId)) return null
+        // (the player and the quality line ask at once when a song starts: one asks, the other takes its answer)
+        val asked = clock()
+        synchronized(locks.computeIfAbsent(videoId) { Any() }) {
+            cache[videoId]?.let { if ((!fresh || it.askedAtMs >= asked) && it.expiresAtMs - EXPIRY_MARGIN_MS > clock()) return it }
+            return ask(videoId)
+        }
+    }
+
+    private val locks = ConcurrentHashMap<String, Any>()
+
+    private fun ask(videoId: String): YtmAudio? {
+        for (c in CLIENTS) {
+            val a = ask(videoId, c).audio.firstOrNull()?.copy(askedAtMs = clock()) ?: continue
+            cache[videoId] = a
+            return a
+        }
+        cache.remove(videoId)
+        return null
+    }
+
+    /** The remembered audio of [videoId], if any (the quality line reads it without asking again). */
+    fun known(videoId: String): YtmAudio? = cache[videoId]
+
+    /** What the self test reports for one video (plan Y0): a status, a line, and the steps. No address in any of them. */
+    class Probe(val status: String, val summary: String, val detail: String)
+
+    /** Videos the self test asks about when no YouTube Music song is playing: a music video and a plain upload. */
+    val PROBE_VIDEOS = listOf("dQw4w9WgXcQ", "jNQXAC9IVRw")
+
+    /**
+     * Plan Y0, the device probe: every client's answer for [videoId], then the first 64 KB of the best format's bytes,
+     * fetched as a play would (the same User-Agent, one range). Nothing is played or kept. Network.
+     */
+    fun probe(videoId: String, fetch: (String, String, Long, Long) -> ByteArray = YtmRange::httpsFetch): Probe {
+        if (!isVideoId(videoId)) return Probe("SKIP", "not a video id", "")
+        val answers = CLIENTS.map { ask(videoId, it) }
+        val lines = StringBuilder(answers.joinToString("\n") { it.line() })
+        val best = answers.firstNotNullOfOrNull { it.audio.firstOrNull() }
+            ?: return Probe("FAIL", "no client gave a playable audio format", lines.toString())
+        val t0 = System.nanoTime()
+        return try {
+            val n = fetch(best.url, best.ua, 0, minOf(best.bytes, PROBE_BYTES) - 1).size
+            val ms = (System.nanoTime() - t0) / 1_000_000
+            lines.append("\nfirst range: ").append(n).append(" bytes in ").append(ms).append(" ms")
+            Probe(if (n > 0) "PASS" else "FAIL", best.describe() + ", first range " + n + " bytes", lines.toString())
+        } catch (e: YtmFetchError) {
+            lines.append("\nfirst range: HTTP ").append(e.code)
+            Probe("FAIL", "the bytes were refused (HTTP " + e.code + ")", lines.toString())
+        } catch (e: Exception) {
+            lines.append("\nfirst range: ").append(e.javaClass.simpleName)
+            Probe("FAIL", "no bytes (" + e.javaClass.simpleName + ")", lines.toString())
+        }
+    }
+
+    private const val PROBE_BYTES = 65_536L
+
+    /** Forgets every remembered address (tests). */
+    fun forget() = cache.clear()
+}

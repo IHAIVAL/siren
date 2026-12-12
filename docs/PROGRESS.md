@@ -4973,3 +4973,13 @@ P2:
 - 테스트: 34d576d4에서 전체(단위 + behaviour) 통과, 그 뒤 lyrics·spotify·selftest 테스트 통과.
 - HERO 프레이밍(5fb65658): 두 칸 화면 한 칸(436×750)에서 좁은 영상이 가사 열면 플래토 바닥 기준 404dp 위 정렬, 닫으면 436dp 가운데였음 → 칸 안 Rest(inColumn)는 플래토가 있어도 칸 너비 채우기 규칙을 씀. 한 칸(세로 전체) 화면은 그대로.
 - 앰비언트(b4cc1224): 모든 화면에서 실시간 빛 제거. 처음 읽은 프레임들을 평균 한 장으로 만들어 블러 하나. 속도 설정 줄과 문자열 삭제(CanvasLook.follow 값은 첫 페이드 시간에 남음). 폰 모양 창(liveGlow false)은 원래대로 커버 색.
+
+### YouTube Music 직접 스트림 재생 (12-12, 브랜치 `claude/project-thread-0tpi08`, `ys1lez` 787a6569 2.6.0에서 시작)
+
+- 사용자 결정 (12-12 13:28 KST, 조정자 질문 "직접 받기 vs 숨은 공식 웹 플레이어"에 "직접받기 bichird 참고"): YouTube Music 곡은 스트림을 직접 받아 재생합니다. `CLAUDE.md` "하지 않는 것"의 "스트리밍 음원 추출"과 12-04 계획(숨은 공식 웹 플레이어), 12-11 `YtmHandoff`("player 요청 없음")를 이 기능에 한해 뒤집는 결정이며, `CLAUDE.md`에 예외로 적었습니다.
+- 지킬 선: 재생만(파일 저장 없음, 메모리 재생 버퍼뿐), DRM 형식 건너뜀, 로그아웃 상태(쿠키·토큰 없음), 프록시·VPN 없음, GPL 코드 복사 없음(BitChord의 접근 방식만 참고: 클라이언트별 player 요청, 클라이언트와 같은 User-Agent로 미디어 요청, 작은 범위 단위로 받기).
+- 계획: `/mnt/project-files/next-009-feedback/b83-round.md` 3번(Y0 탐침 → Y1 `YtmStream` → Y2 재생 → Y3 연결).
+- 커밋: `a185e32d` Y1 `YtmStream`(로그아웃 상태 `player` 요청, ANDROID_VR 1.65.10 → 1.43.32 순, 오디오 고르기 AAC-LC → Opus → HE-AAC, DRM·서명 필요·DRC·더빙 트랙 제외, 주소는 만료 10분 전까지 기억) + `YtmRange`(512 KB 범위로 받기, 2개 앞서 받기, 메모리에 6개까지, 403/404/410이면 주소를 한 번 다시 받음, `*.googlevideo.com` https만), `3f699875` Y0 자가 진단 "youtube music" 칸(클라이언트별 형식 줄, 첫 64 KB를 재생과 같은 방식으로 받아 봄, 주소는 적지 않음), `b618f4f6` Y2 내 기기 음악 플레이어(`LocalPlayback` + MediaPlayer, `MediaDataSource`)가 YTM 곡을 재생(`LocalSong.ytm`, 트랙 id `ytm:<videoId>`, 같은 대기열·세션·출력 선택·음질 줄; `Source.phonePlayer`), `8245d1b9` Y3 검색의 YouTube Music 칩: 누르면 YTM에서 바로 재생, 목록의 다음 곡들이 대기열; 스트림이 없으면 기존 `YtmHandoff`(내 기기 → Spotify)로 대체.
+- 새 라이브러리 없음(ExoPlayer·추출 라이브러리 안 씀). 클라우드에서 확인한 것: `www.youtube.com/youtubei/v1/player`가 ANDROID_VR 두 버전 모두 오디오 형식 4개를 평문 주소로 줌(12-12). googlevideo.com은 클라우드에서 막혀 있어 실제 바이트와 재생은 기기에서만 확인됩니다.
+- 이번 범위 밖(제안만): 앱을 다시 켰을 때 YTM 대기열 복원(지금은 로컬 곡만 복원), 목록 끝의 YTM 자동 재생(라디오), YTM 앨범·플레이리스트 페이지(앱에 화면이 없음), YTM 곡의 ＋/공용 플레이리스트(`Entry.fromTrack`이 YTM을 받지 않아 ＋는 아무것도 안 함), `VideoOcr`의 player 요청과 클라이언트 목록을 `YtmStream`과 하나로 합치기.
+- [실기기] 확인 목록: 자가 진단 "youtube music" 두 줄이 PASS인지 / 검색 YouTube Music 칩에서 곡을 누르면 몇 초 안에 소리가 나는지 / 탐색(앞뒤로 이동) / 다음 곡 / 화면 끄고 5분 이상 재생 / 음질 줄(AAC 130kbps 등) / 출력 전환(버즈 ↔ 휴대폰) / 알림·잠금화면 컨트롤.

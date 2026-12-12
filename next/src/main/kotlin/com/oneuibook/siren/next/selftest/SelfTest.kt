@@ -166,6 +166,8 @@ object SelfTest {
         com.oneuibook.siren.next.browse.ApplePages.selfTest(com.oneuibook.siren.next.apple.AppleMusic.used(prefs(app))).let { (s, l, d) -> add("apple", "home: answer shapes (keys and counts)").done(s, l, d) }
         artistArt(app)
         appleMotion(app, now)
+        phase = "youtube music"; notifyUi()
+        ytmStream(now)
         phase = "lyrics"; notifyUi()
         lyricsNow(app, now)
         providers(app, now)
@@ -980,6 +982,26 @@ object SelfTest {
         val r = try { com.oneuibook.siren.next.lyrics.AppleTtml.probe(com.oneuibook.siren.next.lyrics.LyricsHttp.URL) } catch (e: Throwable) { "stopped: " + e.javaClass.simpleName }
         val ok = r.lines().count { l -> " 200, " in l }
         it.done(if (ok == 2) "PASS" else "WARN", "$ok of 2 hosts answered", r, SystemClock.elapsedRealtime() - t0)
+    }
+
+    // ------------------------------------------------------------------ YouTube Music stream (12-12, plan Y0)
+
+    /**
+     * YouTube Music direct stream (user 12-12 "직접받기"), plan Y0: for the playing YouTube Music song, else two fixed
+     * videos, each client's player answer (formats, no address) and the first 64 KB fetched as a play would. Nothing
+     * is played or kept.
+     */
+    private fun ytmStream(now: Track?) {
+        val playing = now?.id?.takeIf { it.source == com.oneuibook.siren.next.state.Source.YTM }?.value?.substringAfter(':')
+        val videos = listOfNotNull(playing) + com.oneuibook.siren.next.ytm.YtmStream.PROBE_VIDEOS.filter { it != playing }
+        for (v in videos.take(2)) {
+            val it = add("youtube music", "stream: video $v" + if (v == playing) " (playing)" else "")
+            val t0 = SystemClock.elapsedRealtime()
+            val p = try { com.oneuibook.siren.next.ytm.YtmStream.probe(v) } catch (e: Throwable) {
+                com.oneuibook.siren.next.ytm.YtmStream.Probe("FAIL", "stopped: " + e.javaClass.simpleName, "")
+            }
+            it.done(p.status, p.summary, p.detail.ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
+        }
     }
 
     // ------------------------------------------------------------------ lyric video reading (0.0.15 OCR O3)

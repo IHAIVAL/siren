@@ -117,8 +117,8 @@ class LocalPlayback(
     var active = false
         private set
 
-    /** The song the player shows is the on-device player's. */
-    val owns: Boolean get() = active && store.value.track?.id?.source == Source.LOCAL
+    /** The song the player shows is the on-device player's (a song file, or a YouTube Music song from its stream). */
+    val owns: Boolean get() = active && store.value.track?.id?.source?.phonePlayer == true
 
     val wantedRepeat: RepeatMode get() = SpotifyMapping.repeatOf(prefs.getString("repeat", "off"))
 
@@ -288,7 +288,8 @@ class LocalPlayback(
             wantedRepeat == RepeatMode.ONE -> start(0)
             index + 1 < queue.size -> { index++; start(0) }
             wantedRepeat == RepeatMode.ALL -> { index = 0; start(0) }
-            prefs.getBoolean("autoplay", true) && library.songs.size > 1 -> {
+            // (the phone's library follows the phone's songs only, not a YouTube Music list)
+            queue.getOrNull(index)?.ytm == null && prefs.getBoolean("autoplay", true) && library.songs.size > 1 -> {
                 // autoplay: keep going with the rest of the library instead of stopping
                 val rest = ArrayList(library.songs)
                 rest.shuffle(random())
@@ -337,6 +338,12 @@ class LocalPlayback(
             if (v == null) st.copy(playback = st.playback.copy(reportedAtMs = now, positionMs = st.playback.positionAt(now)))
             else st.copy(playback = st.playback.copy(playing = runCatching { v.playing }.getOrDefault(false) && !pausing,
                 positionMs = runCatching { v.position }.getOrDefault(st.playback.positionMs), reportedAtMs = now))
+        }
+        // (a YouTube Music row may not say its length: the stream's own, once the player knows it)
+        val t = store.value.track
+        if (v != null && t != null && t.durationMs <= 0L) {
+            val d = runCatching { v.duration }.getOrDefault(0L)
+            if (d > 0L) store.update { st -> st.track?.takeIf { it.id == t.id }?.let { tr -> st.copy(track = tr.copy(durationMs = d), playback = st.playback.copy(durationMs = d)) } ?: st }
         }
         if (!store.value.playback.playing || now - lastSave > 3000) saveState(false)
     }

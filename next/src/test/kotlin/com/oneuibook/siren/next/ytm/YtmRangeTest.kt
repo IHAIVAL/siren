@@ -1,0 +1,90 @@
+package com.oneuibook.siren.next.ytm
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.IOException
+import java.util.concurrent.Executor
+
+/** A YouTube stream read in small ranges, kept in memory only, its address asked again once when refused. */
+class YtmRangeTest {
+    private val file = ByteArray(2500) { (it % 251).toByte() }
+    private fun audio(url: String = "https://a.googlevideo.com/v?x") =
+        YtmAudio("abcdefghijk", url, 140, "audio/mp4; codecs=\"mp4a.40.2\"", 130, file.size.toLong(), 44.1f, 1000, "ANDROID_VR 1.65.10", "UA-1", Long.MAX_VALUE)
+
+    private val now = Executor { it.run() }
+
+    private class Fetch(val file: ByteArray, val refuse: (String) -> Int? = { null }) {
+        val asked = ArrayList<Triple<String, Long, Long>>()
+        val uas = ArrayList<String>()
+        fun get(url: String, ua: String, from: Long, to: Long): ByteArray {
+            asked += Triple(url, from, to)
+            uas += ua
+            refuse(url)?.let { throw YtmFetchError(it) }
+            return file.copyOfRange(from.toInt(), to.toInt() + 1)
+        }
+    }
+
+    private fun readAll(r: YtmRange): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(700)
+        var pos = 0L
+        while (true) {
+            val n = r.read(pos, buf, 0, buf.size)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            pos += n
+        }
+        return out.toByteArray()
+    }
+
+    @Test fun theWholeFileComesInRangesWithTheClientsAgent() {
+        val f = Fetch(file)
+        val r = YtmRange(audio(), f::get, { null }, now, chunk = 1000)
+        assertArrayEquals(file, readAll(r))
+        assertEquals(listOf(0L to 999L, 1000L to 1999L, 2000L to 2499L), f.asked.map { it.second to it.third }.distinct())
+        assertTrue(f.uas.all { it == "UA-1" })
+        assertEquals(-1, r.read(2500, ByteArray(10), 0, 10))
+    }
+
+    @Test fun rangesAreFetchedOnceAndAhead() {
+        val f = Fetch(file)
+        val r = YtmRange(audio(), f::get, { null }, now, chunk = 1000)
+        r.read(10, ByteArray(10), 0, 10)
+        assertEquals("the one asked and two ahead", 3, f.asked.size)
+        r.read(1500, ByteArray(10), 0, 10)
+        assertEquals("already here: not fetched again", 3, f.asked.size)
+    }
+
+    @Test fun aRefusedAddressIsAskedForAgainOnce() {
+        val f = Fetch(file) { url -> if (url.contains("old")) 403 else null }
+        var refreshes = 0
+        val r = YtmRange(audio("https://old.googlevideo.com/v?x"), f::get, { refreshes++; audio("https://new.googlevideo.com/v?x") }, now, chunk = 1000)
+        assertArrayEquals(file, readAll(r))
+        assertEquals(1, refreshes)
+        assertEquals("https://new.googlevideo.com/v?x", r.audio.url)
+    }
+
+    @Test fun aSecondRefusalFailsTheRead() {
+        val f = Fetch(file) { 403 }
+        var refreshes = 0
+        val r = YtmRange(audio(), f::get, { refreshes++; audio() }, now, chunk = 1000)
+        try { r.read(0, ByteArray(10), 0, 10); fail() } catch (e: IOException) {}
+        assertEquals(1, refreshes)
+    }
+
+    @Test fun aShortAnswerIsRetriedThenFails() {
+        var calls = 0
+        val r = YtmRange(audio(), { _, _, _, _ -> calls++; ByteArray(3) }, { null }, now, chunk = 1000)
+        try { r.read(0, ByteArray(10), 0, 10); fail() } catch (e: IOException) {}
+        assertEquals(YtmRange.TRIES, calls)
+    }
+
+    @Test fun nothingIsReadOnceClosed() {
+        val r = YtmRange(audio(), Fetch(file)::get, { null }, now, chunk = 1000)
+        r.close()
+        try { r.read(0, ByteArray(10), 0, 10); fail() } catch (e: IOException) {}
+    }
+}

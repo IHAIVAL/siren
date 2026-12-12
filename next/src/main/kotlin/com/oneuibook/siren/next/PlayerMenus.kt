@@ -75,7 +75,7 @@ class PlayerMenus(
     fun output() {
         val a = host.anchor("device")
         app.routes.read()
-        val spotify = app.store.value.track?.id?.source != Source.LOCAL
+        val spotify = app.store.value.track?.id?.source?.phonePlayer != true
         // (item 26: this device's own row says what it is: "이 태블릿" on a tablet, with its icon)
         val form = DeviceForm.of(activity)
         val build = { connect: List<com.oneuibook.siren.next.spotify.Device>?, limited: Boolean ->
@@ -118,7 +118,7 @@ class PlayerMenus(
 
     private fun pick(row: Outputs.Row) {
         val s = app.store.value
-        for (step in Outputs.pick(row, s.output, app.routes.now.value.current, s.track?.id?.source == Source.LOCAL)) when (step) {
+        for (step in Outputs.pick(row, s.output, app.routes.now.value.current, s.track?.id?.source?.phonePlayer == true)) when (step) {
             Outputs.Step.TakeHere -> app.spotify.takeHere()
             is Outputs.Step.Transfer -> app.spotify.transfer(step.device)
             is Outputs.Step.SystemRoute -> app.routes.switchTo(activity, step.route)
