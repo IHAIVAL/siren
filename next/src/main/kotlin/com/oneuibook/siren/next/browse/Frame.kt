@@ -112,10 +112,18 @@ fun PageFrame(
     // source of its own under the list; elsewhere there is none and the cards stay as they were)
     val cardBack = if (LocalCardGlass.current) rememberHazeState() else null
     Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }) {
+        val breath = LocalWashBreath.current
+        val washWidth: (Float) -> Float = { full -> move?.let { it.at(full / dens.density, full, it.toW * dens.density) } ?: full }
+        // (2.5.2 R4: the glass cards blur a wash that holds still, at the breath's middle; the breathing wash is drawn over
+        // it as a layer of its own, outside what the cards blur, so the breath no longer blurs every card again a dozen
+        // times a second. Was: the one breathing wash was the cards' source)
+        val apart = cardBack != null && breath != null
         Box(Modifier.matchParentSize().then(if (cardBack != null) Modifier.hazeSource(cardBack) else Modifier)
-            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg)).albumWash(LocalWash.current, look.dark, LocalWashBreath.current) { full ->
-            move?.let { it.at(full / dens.density, full, it.toW * dens.density) } ?: full
-        })
+            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+            .albumWash(LocalWash.current, look.dark, if (apart) WashBreath.STILL_FN else breath, washWidth))
+        if (apart) Box(Modifier.matchParentSize()
+            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+            .albumWash(LocalWash.current, look.dark, breath, washWidth))
         CompositionLocalProvider(LocalCardBack provides cardBack) {
         LazyColumn(Modifier.fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,

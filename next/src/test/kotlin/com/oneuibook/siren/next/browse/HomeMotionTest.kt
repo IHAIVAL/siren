@@ -30,6 +30,13 @@ class HomeMotionTest {
         }
     }
 
+    @Test fun theCardsBlurTheBreathsMiddle() {
+        // (2.5.2 R4: the still wash under the glass cards stands halfway between the breath's ends)
+        val mid = (WashBreath.at(0) + WashBreath.at(WashBreath.PERIOD_MS / 2)) / 2f
+        assertEquals(mid, WashBreath.STILL, 1e-4f)
+        assertEquals(WashBreath.STILL, WashBreath.STILL_FN(), 0f)
+    }
+
     @Test fun onlyAVisibleChangeIsDrawn() {
         assertFalse(WashBreath.worthDrawing(1f, 1f - WashBreath.STEP / 2))
         assertTrue(WashBreath.worthDrawing(1f, 1f - WashBreath.STEP))

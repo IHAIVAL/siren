@@ -20,6 +20,9 @@ object WashBreath {
     /** Longest gap counted between two looks (ms): after a pause the breath goes on where it was, it does not jump. */
     const val MAX_GAP_MS = 100L
     const val TICK_MS = 40L
+    /** 2.5.2 R4: the breath's middle, the still wash the glass cards blur under the breathing one. */
+    const val STILL = 1f - DEPTH / 2f
+    val STILL_FN: () -> Float = { STILL }
 
     /** The glows' strength [ms] into the breathing: 1 at 0, 1 − [DEPTH] halfway through a breath, 1 again at its end. */
     fun at(ms: Long): Float {
