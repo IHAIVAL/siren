@@ -69,3 +69,4 @@
 83	2.5.0	b742a78	2026-12-12T04:16:21Z	siren-2.5.0-b83-b742a78.apk	2.5.2 round: progress notes for tablet 1:2 and Apple Music moving covers
 84	2.6.0	787a656	2026-12-12T05:53:13Z	siren-2.6.0-b84-787a656.apk	2.6.0: VERSION and release notes
 87	2.6.1	a6c1e85	2026-12-12T07:51:43Z	siren-2.6.1-b87-a6c1e85.apk	b84: FillTest no longer depends on which page's request starts first
+90	2.7.0	4a7f43e	2026-12-12T11:24:44Z	siren-2.7.0-b90-4a7f43e.apk	2.7.0: SearchPeekPageTest taps 踊り子 under this device's label
