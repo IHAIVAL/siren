@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- YouTube Music home and explore (12-12) -->
+    <string name="ytm_home_all">전체</string>
+    <string name="ytm_moods">분위기 및 장르</string>
+    <string name="ytm_feed_empty">YouTube Music이 아직 여기에 보여 줄 음악이 없어요.</string>
+</resources>

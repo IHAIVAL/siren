@@ -101,6 +101,8 @@ fun BrowseHost(
                     val ytm = m.source == com.oneuibook.siren.next.state.Source.YTM
                     fun lib(kind: String) = YtmLibraryPages.kindFor(m.source, kind)
                     if (route == null && local && LocalPages.root(tab) != null) LocalPages.Root(m, a, tab, padding)
+                    // (YouTube Music: its own home feed and explore page, user 12-12 "유튜브 뮤직 메인 소스")
+                    else if (route == null && ytm && YtmHome.root(tab) != null) YtmHome.Root(m, a, tab, padding)
                     else if (route == null) when (tab) {
                         Tab.HOME -> HomePage(m, a, padding, m.refresh)
                         Tab.EXPLORE -> ExplorePage(m, a, padding, m.refresh)
@@ -137,6 +139,7 @@ private fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingVal
         is Route.Artist -> ArtistPage(m, a, r.item, padding)
         is Route.Listing -> when {
             r.kind.startsWith(LocalPages.KIND) -> LocalPages.Listing(m, a, r, padding, root = false)
+            r.kind.startsWith(YtmHome.KIND) -> YtmHome.Listing(m, a, r, padding)
             else -> ListingPage(m, a, r, padding)
         }
         is Route.Releases -> ReleasesPage(m, a, r, padding)
