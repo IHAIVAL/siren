@@ -128,7 +128,8 @@ class LocalVoice private constructor(
                 io.execute {
                     val a = runCatching { yt.resolve(videoId) }.getOrNull()
                     done(a?.let { first -> com.oneuibook.siren.next.ytm.YtmSource(com.oneuibook.siren.next.ytm.YtmRange(first,
-                        com.oneuibook.siren.next.ytm.YtmRange::httpsFetch, { yt.resolve(videoId, fresh = true, itag = first.itag) }, FETCH)) })
+                        com.oneuibook.siren.next.ytm.YtmRange::httpsFetch, { yt.resolve(videoId, fresh = true, itag = first.itag) }, FETCH,
+                        broke = { au, at, e, again -> yt.noteBreak(au, at, e, again) })) })
                 }
             }.also { v -> v.wifi = wifiLock(c); synchronized(live) { live.add(v) } }
         }

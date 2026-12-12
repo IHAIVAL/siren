@@ -5117,6 +5117,13 @@ P2:
 - 수정(사용자 카드 23:39 KST "봇 확인 우회를 직접 승인"): 재생 요청에 익명 방문자 ID(`youtubei/v1/visitor_id`, 6시간 보관, 로그인 요구 시 한 번 새로 받음)와 클라이언트 번호 헤더, 세 번째 클라이언트 IOS 20.10.4(폰에서 답을 준 클라이언트). 클라우드에서 같은 영상이 방문자 ID 없이 LOGIN_REQUIRED, 있으면 OK(VR, IOS)인 것을 확인. 자가 진단 "youtube music"에 "last song that did not start"(클라이언트별 답, 주소 없음).
 - Prism 검토 스레드 제안(조정자 전달): Prism은 우회하지 않고, 스트림 중간·끝이 실제로 받아지는지 확인한 뒤 3번 연속 거절이면 15분 동안 로그인한 공식 웹 플레이어로 재생. 이번 수정에는 넣지 않았고, 기기에서 이 수정이 막히면 다음 단계로 제안.
 
+### b97 YouTube Music 1분쯤에서 끊김 + 로그인 계정 재생(InnerTubeX) (12-13 KST)
+
+- 사용자 "유튜브 뮤직 1분 넘어가면 끊기는거였네"(녹화: 怪獣の花唄 AAC 130kbps가 0:59에 다음 곡으로, "재생을 시작하지 못했어요"). 130kbps에서 1MB ≈ 1분. BitChord가 측정한 "일부 클라이언트 주소는 처음 1MiB만 주고 그 뒤 403"과 같음(방식만 참고). 수정 `e0f6ed42`: 재생 전에 1MiB 지점부터 512KB 한 구간을 받아 보고(`YtmStream.reaches`), 거절한 클라이언트는 그 곡에서 20분 건너뛰고 30분 동안 맨 뒤로. 재생 중 끊기면(`YtmRange` broke → `YtmStream.noteBreak`) 위치·HTTP 코드·초·재요청 여부를 남기고 그 클라이언트를 건너뜀. 자가 진단: 클라이언트별 첫 구간 + 1MB 이후 구간, "what the playing song is", "last stream that broke while playing".
+- 사용자 "유튜브를 가져온건지 유튜브 뮤직이 맞는지": 목록은 music.youtube.com(WEB_REMIX), 소리는 그 영상 ID를 www.youtube.com 재생 요청으로. 목록의 "노래"에 영상(OMV/UGC)도 섞여 있었음. `307d22d1`: 행의 `musicVideoType`을 `YtmItem.videoType`으로 보관, 자가 진단에 표시. 검색에서 노래/영상 나누기는 미결정.
+- 사용자 "국내는 무료 없다니까?", "bitchord 구현법을 참고해 걍 안되는건 전부" → 카드(12-13 02:12 KST) "InnerTubeX 라이브러리 추가". `MetrolistGroup/innertubex` v0.7.0(JitPack, **GPL-3.0**: 이 라이브러리가 든 Siren Next APK는 GPL-3.0 저작물. 저장소는 공개라 소스는 열려 있음; LICENSE 문구는 사용자 확인 뒤 정리) + Ktor 3.5.2(android 엔진, content-negotiation, kotlinx-json). `ytm/YtmItx.kt`: 로그인 쿠키(`YtmAuth.playerCookie`, 사용자 본인 것)로 InnerTubeX 추출, 로그인이면 Premium 힌트 + `AudioQuality.HIGH`(Opus 774 ≈ 256kbps), HLS·SABR 제외, 결과를 `YtmAudio`로(쿠키·Authorization 헤더는 미디어 요청에 안 붙임), 1MB 확인 동일, 실패하면 기존 로그아웃 클라이언트. `ytm/YtmBotGuard.kt`: PO 토큰을 숨은 WebView에서 YouTube BotGuard로(att/get → 인터프리터(InnerTubeX가 믿는 호스트만) → 실행 → GenerateIT → 민터, 방문자 ID용 1개 + 곡마다 1개, 브리지 호출은 페이지 nonce 확인). 플레이어 암호 해제 표는 zemer-cipher 공개 표(raw.githubusercontent)와 cacheDir 캐시. 자가 진단 "signed-in player (InnerTubeX)"(클라이언트·형식·로그인 여부, PO 토큰 수·마지막 오류).
+- 클라우드에서 jitpack.io·www.google.com·googlevideo.com이 막혀 있어 InnerTubeX는 같은 태그를 소스에서 빌드해 mavenLocal(`-PGROUP=com.github.MetrolistGroup.innertubex`)로 컴파일·테스트. CI는 JitPack에서 받음. BotGuard·서명 해제·Premium 음질은 기기에서만 확인 가능.
+
 ### b92 앨범 페이지: 열림 애니메이션 + 움직이는 커버 (12-12, 브랜치 `claude/project-thread-u8qc78`, 2.8.0 `da8cd836` 위)
 
 사용자 12-12 23:24 KST(폴드 울트라 녹화) "앨범 펼쳐지는 애니메이션 고장났다. 움직이는 커버 아직도 안오는듯?"

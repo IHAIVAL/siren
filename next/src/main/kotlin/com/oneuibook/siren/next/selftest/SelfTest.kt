@@ -955,6 +955,25 @@ object SelfTest {
             }
             it.done(p.status, p.summary, p.detail.ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
         }
+        // (b97 "유튜브를 가져온건지 유튜브 뮤직이 맞는지": what YouTube Music says the playing song is)
+        if (playing != null) {
+            val type = com.oneuibook.siren.next.ytm.YtmStream.typeOf(playing)
+            add("youtube music", "what the playing song is").done(when (type) {
+                "MUSIC_VIDEO_TYPE_ATV" -> "PASS"
+                "" -> "SKIP"
+                else -> "WARN"
+            }, com.oneuibook.siren.next.ytm.YtmStream.typeWords(type), type.ifEmpty { null })
+        }
+        // (user card 12-13 "InnerTubeX 라이브러리 추가": the signed-in player's last answer and the PO-token page)
+        add("youtube music", "signed-in player (InnerTubeX)").done(
+            when { !com.oneuibook.siren.next.ytm.YtmAuth.signedIn -> "WARN"; com.oneuibook.siren.next.ytm.YtmItx.lastLine?.contains("(signed in)") == true -> "PASS"; else -> "SKIP" },
+            (if (com.oneuibook.siren.next.ytm.YtmAuth.signedIn) "signed in" else "signed out: 128 kbps only") + "; last: " +
+                (com.oneuibook.siren.next.ytm.YtmItx.lastLine ?: "no song asked yet"),
+            "PO tokens: " + com.oneuibook.siren.next.ytm.YtmItx.guardLine())
+        // (b97 "1분 넘어가면 끊기는": the last stream that broke while playing, where and how; no address)
+        val broke = com.oneuibook.siren.next.ytm.YtmStream.lastBreak
+        add("youtube music", "last stream that broke while playing").done(if (broke == null) "PASS" else "WARN",
+            broke ?: "none since the app started", broke)
         // (b92: why the last YouTube Music song did not start, each client's answer; no address)
         val miss = com.oneuibook.siren.next.ytm.YtmStream.lastMiss
         add("youtube music", "last song that did not start").done(if (miss == null) "PASS" else "WARN",

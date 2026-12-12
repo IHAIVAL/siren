@@ -238,6 +238,8 @@ class SirenApp : Application() {
         store = PlayerStore()
         lyricOffsets = com.oneuibook.siren.next.lyrics.LyricOffsets(prefs)
         com.oneuibook.siren.next.ytm.YtmAuth.init(prefs)
+        // (YouTube Music through InnerTubeX, signed in: built on the first song that asks)
+        com.oneuibook.siren.next.ytm.YtmItx.init(this)
         // (YTM mode: a kept account whose name and picture were never read gets them once, in the background)
         if (com.oneuibook.siren.next.ytm.YtmAuth.account.value?.name?.isEmpty() == true)
             Thread { runCatching { com.oneuibook.siren.next.ytm.Ytm.library.account() } }.start()

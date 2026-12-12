@@ -59,8 +59,23 @@ class YtmStreamTest {
 
     private var now = 1_000_000L
 
-    @Before fun setUp() { YtmStream.forget(); YtmStream.clock = { now } }
-    @After fun tearDown() { YtmStream.forget(); YtmStream.http = com.oneuibook.siren.next.spotify.UrlHttp; YtmStream.clock = System::currentTimeMillis }
+    /** The media fetches the 1 MB check made: (User-Agent, from, to). */
+    private val fetched = ArrayList<Triple<String, Long, Long>>()
+    /** Which fetches are refused (null: the bytes come). */
+    private var refuse: (ua: String, from: Long) -> Int? = { _, _ -> null }
+
+    @Before fun setUp() {
+        YtmStream.forget(); YtmStream.clock = { now }; YtmStream.useItx = false
+        YtmStream.fetch = { _, ua, from, to ->
+            fetched += Triple(ua, from, to)
+            refuse(ua, from)?.let { throw YtmFetchError(it) }
+            ByteArray((to - from + 1).toInt())
+        }
+    }
+    @After fun tearDown() {
+        YtmStream.forget(); YtmStream.http = com.oneuibook.siren.next.spotify.UrlHttp; YtmStream.clock = System::currentTimeMillis
+        YtmStream.fetch = YtmRange::httpsFetch; YtmStream.useItx = true
+    }
 
     @Test fun aacFirstThenOpusThenHeAac() {
         val a = YtmStream.pick(answer(formats = full), vid, YtmStream.CLIENTS[0], now)
@@ -215,21 +230,106 @@ class YtmStreamTest {
         assertFalse(line.contains("googlevideo"))
     }
 
-    @Test fun theProbeFetchesOneRangeAndReportsNoAddress() {
+    @Test fun theProbeFetchesTheFirstRangeAndOnePastTheFirstMegabyteAndReportsNoAddress() {
         YtmStream.http = FakeHttp { HttpResponse(200, answer(formats = full).toString()) }
-        var asked: Pair<Long, Long>? = null
-        var ua = ""
-        val p = YtmStream.probe(vid) { _, agent, from, to -> asked = from to to; ua = agent; ByteArray((to - from + 1).toInt()) }
+        val asked = ArrayList<Pair<Long, Long>>()
+        val uas = ArrayList<String>()
+        val p = YtmStream.probe(vid) { _, agent, from, to -> asked += from to to; uas += agent; ByteArray((to - from + 1).toInt()) }
         assertEquals("PASS", p.status)
-        assertEquals(0L to 65_535L, asked)
-        assertEquals(YtmStream.CLIENTS[0].ua, ua)
+        assertEquals(0L to 65_535L, asked[0])
+        assertEquals(YtmStream.AUTH_BOUNDARY to YtmStream.AUTH_BOUNDARY + YtmRange.CHUNK - 1, asked[1])
+        assertEquals(YtmStream.CLIENTS[0].ua, uas[0])
+        assertEquals("each client's best format, two ranges each", 2 * YtmStream.CLIENTS.size, asked.size)
         assertFalse(p.summary.contains("googlevideo") || p.detail.contains("googlevideo"))
         assertTrue(p.detail, p.detail.contains("first range: 65536 bytes"))
+        assertTrue(p.detail, p.detail.contains("past 1 MB: OK"))
         val refused = YtmStream.probe(vid) { _, _, _, _ -> throw YtmFetchError(403) }
         assertEquals("FAIL", refused.status)
-        assertTrue(refused.summary.contains("403"))
+        assertTrue(refused.detail, refused.detail.contains("first range: HTTP 403"))
+        // (b97: the first megabyte comes, nothing after it: the minute-long song)
+        val capped = YtmStream.probe(vid) { _, _, from, to -> if (from >= YtmStream.AUTH_BOUNDARY) throw YtmFetchError(403); ByteArray((to - from + 1).toInt()) }
+        assertEquals("FAIL", capped.status)
+        assertTrue(capped.summary, capped.summary.startsWith("only the first megabyte comes"))
+        assertTrue(capped.detail, capped.detail.contains("past 1 MB: HTTP 403"))
         YtmStream.http = FakeHttp { HttpResponse(200, answer("LOGIN_REQUIRED", emptyList()).toString()) }
         assertEquals("FAIL", YtmStream.probe(vid) { _, _, _, _ -> fail(); ByteArray(0) }.status)
+    }
+
+    @Test fun anAddressWhoseBytesStopAtTheFirstMegabyteIsPassedOverForTheNextClient() {
+        // (b97 "1분 넘어가면 끊기는": the first client's bytes stop at 1 MB, the second's go on)
+        val http = FakeHttp { HttpResponse(200, answer(formats = full).toString()) }
+        YtmStream.http = http
+        refuse = { ua, from -> if (ua == YtmStream.CLIENTS[0].ua && from >= YtmStream.AUTH_BOUNDARY) 403 else null }
+        val a = YtmStream.resolve(vid)!!
+        assertEquals(YtmStream.CLIENTS[1].label, a.client)
+        assertEquals("one full-size range from the first megabyte on",
+            Triple(YtmStream.CLIENTS[0].ua, YtmStream.AUTH_BOUNDARY, YtmStream.AUTH_BOUNDARY + YtmRange.CHUNK - 1), fetched[0])
+        // (asked again for the same song: the refused client is not asked at all)
+        now += 1_000
+        val before = http.calls.size
+        assertEquals(YtmStream.CLIENTS[1].label, YtmStream.resolve(vid, fresh = true)!!.client)
+        assertTrue(http.calls.drop(before).none { it.body.getJSONObject("context").getJSONObject("client").getString("clientVersion") == YtmStream.CLIENTS[0].version })
+        // (another song: the refused client is asked last for a while)
+        val other = "abcdefghijz"
+        val b2 = http.calls.size
+        YtmStream.resolve(other)
+        assertEquals(YtmStream.CLIENTS[1].version, http.calls[b2].body.getJSONObject("context").getJSONObject("client").getString("clientVersion"))
+        // (every client capped: nothing to play, and why is kept)
+        refuse = { _, from -> if (from >= YtmStream.AUTH_BOUNDARY) 403 else null }
+        assertNull(YtmStream.resolve("abcdefghijy"))
+        val miss = YtmStream.lastMiss!!
+        assertTrue(miss, miss.contains("bytes past the first megabyte refused (HTTP 403 at 1024 KB)"))
+        assertFalse(miss.contains("googlevideo"))
+    }
+
+    @Test fun aShortFileIsCheckedFromItsStartAndANetworkFailureTellsNothing() {
+        val short = listOf(format(140, "audio/mp4; codecs=\"mp4a.40.2\"", 130) { put("contentLength", "300000") })
+        YtmStream.http = FakeHttp { HttpResponse(200, answer(formats = short).toString()) }
+        assertNotNull(YtmStream.resolve(vid))
+        assertEquals(0L to 299_999L, fetched[0].second to fetched[0].third)
+        YtmStream.forget(); fetched.clear()
+        YtmStream.fetch = { _, _, _, _ -> throw java.io.IOException("network") }
+        assertNotNull("a check the network failed is no refusal: the address is tried", YtmStream.resolve(vid))
+    }
+
+    @Test fun aStreamThatBreaksWhilePlayingIsKeptAndItsClientPassedOver() {
+        YtmStream.http = FakeHttp { HttpResponse(200, answer(formats = full).toString()) }
+        val a = YtmStream.resolve(vid)!!
+        assertEquals(YtmStream.CLIENTS[0].label, a.client)
+        now += 62_000
+        YtmStream.noteBreak(a, 1_048_576, YtmFetchError(403), true)
+        val line = YtmStream.lastBreak!!
+        assertTrue(line, line.startsWith("video $vid, ANDROID_VR 1.65.10, itag 140: HTTP 403 at 1024 KB of 3368 KB (30%), 62s after"))
+        assertTrue(line, line.endsWith("address asked again: yes"))
+        assertFalse(line.contains("googlevideo"))
+        assertNull("forgotten: the reopen asks again", YtmStream.known(vid))
+        assertEquals(YtmStream.CLIENTS[1].label, YtmStream.resolve(vid)!!.client)
+        // (a network that went away says nothing about the client)
+        val b = YtmStream.resolve("abcdefghijz")!!
+        YtmStream.noteBreak(b, 0, java.io.IOException("timed out"), false)
+        assertTrue(YtmStream.lastBreak!!.contains("timed out at 0 KB"))
+    }
+
+    @Test fun whatYouTubeMusicSaysASongIsIsKept() {
+        YtmStream.noteType(vid, "MUSIC_VIDEO_TYPE_UGC")
+        YtmStream.noteType("../player", "MUSIC_VIDEO_TYPE_ATV")
+        assertEquals("MUSIC_VIDEO_TYPE_UGC", YtmStream.typeOf(vid))
+        assertEquals("", YtmStream.typeOf("../player"))
+        assertEquals("user upload (YouTube video)", YtmStream.typeWords(YtmStream.typeOf(vid)))
+        assertEquals("YouTube Music song (official audio)", YtmStream.typeWords("MUSIC_VIDEO_TYPE_ATV"))
+        assertEquals("official music video", YtmStream.typeWords("MUSIC_VIDEO_TYPE_OMV"))
+        // (a row's play button carries it)
+        val row = JSONObject().put("musicResponsiveListItemRenderer", JSONObject()
+            .put("flexColumns", JSONArray().put(JSONObject().put("musicResponsiveListItemFlexColumnRenderer", JSONObject()
+                .put("text", JSONObject().put("runs", JSONArray().put(JSONObject().put("text", "怪獣の花唄")))))))
+            .put("playlistItemData", JSONObject().put("videoId", vid))
+            .put("overlay", JSONObject().put("musicItemThumbnailOverlayRenderer", JSONObject().put("content", JSONObject()
+                .put("musicPlayButtonRenderer", JSONObject().put("playNavigationEndpoint", JSONObject().put("watchEndpoint", JSONObject()
+                    .put("videoId", vid).put("watchEndpointMusicSupportedConfigs", JSONObject().put("watchEndpointMusicConfig",
+                        JSONObject().put("musicVideoType", "MUSIC_VIDEO_TYPE_ATV"))))))))))
+        val out = ArrayList<YtmItem>()
+        YtmParse.items(row, out, 5)
+        assertEquals("MUSIC_VIDEO_TYPE_ATV", out.single().videoType)
     }
 
     @Test fun onlyYouTubeMediaHostsOverHttps() {

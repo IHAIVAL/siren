@@ -19,6 +19,7 @@ Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-bas
 - DRM 우회, 스트리밍 음원 추출·저장, 프록시·VPN 지역 제한 우회.
   - 예외(사용자 결정 2026-12-12 13:28 KST "직접받기 bichird 참고"): Siren Next의 YouTube Music 곡은 YouTube에서 오디오 스트림 주소를 직접 받아 재생합니다(`next/…/ytm/YtmStream.kt`). 재생만 하고 파일로 저장하지 않으며(메모리 재생 버퍼뿐), 암호화(DRM) 형식은 건너뛰고, 로그아웃 상태로만(쿠키·남의 토큰 없음), 프록시·VPN 없이. BitChord·Echo 등 GPL 앱의 코드는 복사하지 않습니다(방식만 참고).
     - 추가 승인(사용자 카드 2026-12-12 23:39 KST "봇 확인 우회를 직접 승인"): 재생 요청에 익명 방문자 ID(visitorData)를 붙이고 iOS 클라이언트를 예비로 씁니다. 계정·쿠키는 여전히 쓰지 않습니다.
+    - 변경(사용자 2026-12-13 "국내는 무료 없다니까?", "bitchord 구현법을 참고해 걍 안되는건 전부", 카드 02:12 KST "InnerTubeX 라이브러리 추가"): 재생 요청은 먼저 사용자 본인의 YouTube Music 로그인 쿠키로 InnerTubeX(`MetrolistGroup/innertubex`, GPL-3.0)를 통해 보내고(Premium 음질), PO 토큰은 숨은 WebView에서 YouTube BotGuard로 만듭니다(`ytm/YtmBotGuard.kt`). 쿠키는 미디어 요청·로그·리포트에 넣지 않습니다. 실패하면 로그아웃 클라이언트로. 이 라이브러리 때문에 Siren Next APK는 GPL-3.0 저작물입니다.
 - 남의 토큰 사용(Apple Music 웹 플레이어, Cider 서버 등).
 - 원본 저장소 `Bundelldebug/prism-music-android`에 push 또는 PR.
 
@@ -41,7 +42,7 @@ Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-bas
 - Java에서 부를 Kotlin API는 `object` + `@JvmStatic`.
 - Java→Kotlin 대량 변환 금지. 필요하면 동작 변경 없는 별도 커밋 + 테스트 통과 확인.
 - 기존 멤버 이름을 바꾸기 전에 테스트에서 그 이름을 검색합니다. `PrismUiTest`가 `getDeclaredField/Method`로 이름 리플렉션을 40군데에서 하므로, 이름이 바뀌면 컴파일은 되고 실행 때 깨집니다.
-- 앱에 들어가는 라이브러리는 Kotlin 표준 라이브러리 외에는 추가 전에 이유를 알리고 승인받습니다(원본은 외부 라이브러리 0개). 테스트 전용(`testImplementation`)은 JUnit 4, Robolectric.
+- 앱에 들어가는 라이브러리는 Kotlin 표준 라이브러리 외에는 추가 전에 이유를 알리고 승인받습니다(원본은 외부 라이브러리 0개). 승인된 것: Siren Next의 InnerTubeX(GPL-3.0)와 Ktor(사용자 카드 2026-12-13). 테스트 전용(`testImplementation`)은 JUnit 4, Robolectric.
 - Jetpack Compose는 1차에 넣지 않습니다.
 - 문자열은 영어(`values`), 한국어(`values-ko`), 일본어(`values-ja`) 세 파일에 모두 넣습니다.
 

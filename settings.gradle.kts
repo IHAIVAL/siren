@@ -11,6 +11,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // InnerTubeX only (Siren Next's YouTube Music playback, user card 12-13): JitPack builds it from its GitHub tag.
+        // A local build of the same tag (mavenLocal, same coordinates) is taken first where JitPack cannot be reached.
+        mavenLocal { content { includeGroup("com.github.MetrolistGroup.innertubex") } }
+        maven("https://jitpack.io") { content { includeGroup("com.github.MetrolistGroup.innertubex") } }
     }
 }
 
