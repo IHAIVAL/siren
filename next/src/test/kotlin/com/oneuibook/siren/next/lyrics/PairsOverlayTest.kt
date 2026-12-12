@@ -247,4 +247,25 @@ class PairsOverlayTest {
         assertNull(o.lines[1].trans)
         assertNull(o.lines[2].trans)
     }
+
+    /**
+     * b92 (user 12-12 "맨막줄 잘림", 風神): the last line "はず…だから" had no translation. The blog's own Korean text right
+     * after it (공감, 구독하기, 출처 …) made three Hangul lines in a row, and the reader dropped such a line whole.
+     */
+    @Test fun fujinLastLineKeepsItsTranslationBeforeThePagesOwnText() {
+        val end = listOf("誰よりも", "「救いたい」と悲劇を気取ってた", "ぬくい痛みに", "救われていた", "はず…だから")
+        val ko = listOf("누구보다도", "\"구하고 싶다\"며 비극을 연기했어", "따스한 아픔에", "구원받고 있었을-", "-거야... 그러니까")
+        val pr = listOf("다레요리모", "스쿠이타이토 히게키오 키돗테타", "누쿠이 이타미니", "스쿠와레테이타", "하즈 다카라")
+        val apple = Lyrics(end.mapIndexed { i, t -> line(i * 3_000L, i * 3_000L + 2_000, t) }, synced = true)
+        val foot = "<p>공감</p><p>구독하기</p><p>저작자표시</p><p>출처: 직접 번역</p><p>#Vaundy #풍신</p></body></html>"
+        val withSound = "<html><body>" + end.indices.joinToString("") { "<p>${end[it]}</p><p>${pr[it]}</p><p>${ko[it]}</p>" } + foot
+        val meaningOnly = "<html><body>" + end.indices.joinToString("") { "<p>${end[it]}</p><p>${ko[it]}</p>" } + foot
+        for (page in listOf(withSound, meaningOnly)) {
+            val pairs = WebPage.pagePairs(page)
+            assertEquals(end, pairs.map { it.orig })
+            assertEquals("-거야... 그러니까", pairs.last().ko)
+            val o = Pairs.lay(apple, pairs, wantKo = true)!!
+            assertEquals(ko, o.lines.map { it.trans })
+        }
+    }
 }
