@@ -38,7 +38,17 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
             LyricsTrail.add(key, LyricsTrail.Step(LOOSE, if (got == null) LyricsTrail.What.NONE else LyricsTrail.What.USED, got?.let { LyricsTrail.syncKind(it) }))
             r = got
         }
-        val sources = if (ids == null) sources else ids.mapNotNull { id -> sources.firstOrNull { it.id == id } }
+        // (b84, user 12-12 "가사 출처우선도 재조정", "걍 웹 최상단. 근데 읽기쉬운 순으로"): the web's pages (yure.me, Tistory,
+        // the other blogs) are one turn, at the first of them in the order: the search's top pages, the easiest to read
+        // taken ([WebTop])
+        val order = ids ?: sources.map { it.id }
+        val kinds = order.filter { it in WebTop.KINDS }.toSet()
+        val top = sources.firstOrNull { it is WebTop } as WebTop?
+        var webDone = false
+        val sources = order.mapNotNull { id ->
+            if (id in WebTop.KINDS && top != null) { if (webDone) null else { webDone = true; top.only(kinds) } }
+            else sources.firstOrNull { it.id == id && it !is WebTop }
+        }
         // (user 12-07, "출처 우선에 yure.me도 추가", "가중치는 성능 먹으니 단순하게"): the sources in their fixed order, and
         // the FIRST whose Korean lines cover [ENOUGH] of the lines is taken; one that covers less is kept only as the best
         // so far, and the next source is asked on the lyrics as they were (no scoring, no reading of several at once)
@@ -105,7 +115,7 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
         fun default(http: LyricsHttp, missFile: File): Fill {
             val web = WebSearch(http, GoogleSearch::search)
             val found = Found(web)
-            return Fill(listOf(YureFill(http, found, web), WebFill(http, found, WebFill.TISTORY), NamuFill(Namuwiki(http, web)), WebFill(http, found, WebFill.OTHERS),
+            return Fill(listOf(WebTop(http, found, web), NamuFill(Namuwiki(http, web)),
                 BugsFill(Bugs(http)), YouTubeFill(YouTube(http)), GeniusFill(Genius(http))), Misses(missFile))
         }
     }
@@ -302,6 +312,75 @@ class YureFill(private val http: LyricsHttp, private val found: Found, private v
         if (!foreign) return@sequence
         val more = runCatching { web.webSearch("site:yure.me ${q.primary} ${q.alt ?: q.clean}", null) }.getOrNull().orEmpty()
         for (u in more.map { it.url }.filter(::yure).mapNotNull { WebPage.pageUrl(it) }.take(2)) if (seen.add(u)) yield(u)
+    }
+}
+
+/**
+ * The web's pages as one turn (b84, user 12-12 "가사 출처우선도 재조정", "걍 웹 최상단. 근데 읽기쉬운 순으로"; it was
+ * yure.me → Tistory → Namuwiki → the other blogs, each a turn of its own): the song's web search's top pages of the kinds
+ * switched on ([kinds]: yure.me, Tistory, the other pages), in the search's order, at most [PAGES] read. For Korean lines
+ * on lyrics the easiest page to read is taken: the one whose Korean lines cover the most of the lyrics' lines ([Fill.share]);
+ * one that covers [CLEAN] of them ends the reading, and of two about as good ([TIE]) the higher in the search wins. With
+ * no lyrics yet, the first page that is this song's lyrics. A Japanese or English song with no yure.me page among them
+ * asks for one ("site:yure.me") as before.
+ */
+class WebTop(private val http: LyricsHttp, private val found: Found, private val web: WebSearch, private val kinds: Set<String> = KINDS) : FillSource {
+    override val id = ID
+
+    /** This source with only [k] of the page kinds (Settings > Lyrics' switched-on ones). */
+    fun only(k: Set<String>) = if (k == kinds) this else WebTop(http, found, web, k)
+
+    companion object {
+        const val ID = "web"
+        val KINDS = setOf(YureFill.ID, WebFill.TISTORY, WebFill.OTHERS)
+        const val PAGES = 6
+        const val CLEAN = 0.95f
+        const val TIE = 0.05f
+        fun kind(url: String) = if (YureFill.yure(url)) YureFill.ID else if (WebFill.tistory(url)) WebFill.TISTORY else WebFill.OTHERS
+        private fun label(kind: String) = when (kind) { YureFill.ID -> YureFill.LABEL; WebFill.TISTORY -> "Tistory"; else -> "Web" }
+    }
+
+    override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
+        if (kinds.isEmpty()) return null
+        val names = Namuwiki.artistAliases(q.primary).map { LyricsText.norm(it) }.filter { it.length >= 2 }
+        var best: Lyrics? = null; var bestShare = -1f
+        for ((url, got) in Pages.inOrder(http, urls(q, base))) {
+            val html = got ?: continue
+            val pairs = WebPage.pagePairs(html)
+            val k = kind(url)
+            if (base != null) {
+                if (pairs.size < 3) continue
+                val keep = if (k == YureFill.ID) Pairs.Keep.BETWEEN else Pairs.Keep.BETWEEN_LYRIC
+                val r = onLyrics(base, pairs, label(k), keepMissing = keep)?.copy(page = url) ?: continue
+                val sh = Fill.share(r)
+                if (sh > bestShare + TIE) { best = r; bestShare = sh }
+                if (sh >= CLEAN) break
+            } else {
+                val page = LyricsText.norm(html)
+                val titled = listOfNotNull(q.clean, q.alt).any { val n = LyricsText.norm(it); n.length >= 2 && page.contains(n) }
+                if (!titled || names.none { page.contains(it) } || pairs.size < 6) continue
+                return Pairs.plain(if (wantKo) pairs else pairs.map { it.copy(ko = null) }, label(k)).copy(page = url)
+            }
+        }
+        return best
+    }
+
+    /** The search's pages of the kinds switched on, in its order; then (a romaji artist) those found with the name in Hangul; then yure.me's own search. */
+    private fun urls(q: LyricsQuery, base: Lyrics?): Sequence<String> = sequence {
+        val seen = HashSet<String>()
+        var n = 0
+        for (artist in listOfNotNull(q.primary, Namuwiki.artistReading(q.primary))) {
+            val links = found.links("$artist ${q.alt ?: q.clean} 가사 번역") ?: continue
+            for (u in links.mapNotNull { WebPage.pageUrl(it.url) }.distinct().filter { kind(it) in kinds }) {
+                if (n >= PAGES) return@sequence
+                if (seen.add(u)) { n++; yield(u) }
+            }
+        }
+        if (YureFill.ID !in kinds || seen.any { YureFill.yure(it) }) return@sequence
+        val foreign = if (base != null) LyricsText.needsKorean(base) && !base.hasTrans else !LyricsText.hasHangul(q.title + q.artist)
+        if (!foreign) return@sequence
+        val more = runCatching { web.webSearch("site:yure.me ${q.primary} ${q.alt ?: q.clean}", null) }.getOrNull().orEmpty()
+        for (u in more.map { it.url }.filter(YureFill::yure).mapNotNull { WebPage.pageUrl(it) }.take(2)) if (seen.add(u)) yield(u)
     }
 }
 

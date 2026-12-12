@@ -127,10 +127,41 @@ class FillTest {
         assertEquals(listOf("https://m.blog.naver.com/someone/1", "https://example.com/yoasobi"), fetched.filter { !it.contains("tistory") }.take(2))
         assertTrue("no Tistory post read twice", fetched.none { it.contains("tistory") })
         assertEquals("each query searched once for both turns", searches.distinct(), searches)
-        assertEquals(listOf("yure", "tistory", "namu", "web"), Fill.default(http, java.io.File.createTempFile("miss", ".json")).let { f ->
+        // (b84, user 12-12 "걍 웹 최상단. 근데 읽기쉬운 순으로": changed on purpose, the web's pages are one turn, first)
+        assertEquals(listOf("web", "namu", "bugs", "youtube"), Fill.default(http, java.io.File.createTempFile("miss", ".json")).let { f ->
             val l = Fill::class.java.getDeclaredField("sources").apply { isAccessible = true }.get(f) as List<*>
             l.map { (it as FillSource).id }.take(4)
         })
+    }
+
+    /**
+     * b84 (user 12-12 "가사 출처우선도 재조정", "걍 웹 최상단. 근데 읽기쉬운 순으로"): the search's top pages of any kind
+     * are read in its order and the one whose Korean lines cover the most is taken; a page that covers nearly all ends
+     * the reading.
+     */
+    @Test
+    fun theWebsTopPagesTheEasiestToReadTaken() {
+        val half = """<html><body>
+            <p>夜に駆ける 君の声</p><p>요루니 카케루 키미노 코에</p><p>밤을 달리는 너의 목소리</p>
+            <p>さよなら だけど</p><p>사요나라 다케도</p><p>안녕 하지만</p>
+            <p>二人だけの空</p><p>후타리다케노 소라</p><p>둘만의 하늘</p></body></html>"""
+        val fetched = ArrayList<String>()
+        val http = LyricsHttp { url, _, _ -> fetched += url; when {
+            url.contains("naver") -> half
+            url.contains("tistory") -> blog
+            else -> null
+        } }
+        val web = WebSearch(http) { listOf("https://m.blog.naver.com/someone/1", "https://lyric.tistory.com/12", "https://example.com/yoasobi", "https://other.tistory.com/3") }
+        val q = LyricsQuery("YOASOBI", "夜に駆ける", "", 180_000)
+        val r = WebTop(http, Found(web), web).fill(q, synced, true)!!
+        assertEquals("the Tistory post covers every line, the blog above it only some", "https://lyric.tistory.com/12", r.page)
+        assertTrue(r.lines.all { !it.trans.isNullOrEmpty() })
+        assertTrue("read in the search's order", fetched.indexOf("https://m.blog.naver.com/someone/1") < fetched.indexOf("https://lyric.tistory.com/12"))
+        // switched off in Settings: Tistory's pages are not read
+        fetched.clear()
+        val noTistory = WebTop(http, Found(web), web).only(setOf("yure", "web")).fill(q, synced, true)!!
+        assertTrue(fetched.none { it.contains("tistory") })
+        assertEquals("https://m.blog.naver.com/someone/1", noTistory.page)
     }
 
     private class Src(override val id: String, val give: (Lyrics?) -> Lyrics?) : FillSource {
