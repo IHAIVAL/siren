@@ -405,17 +405,22 @@ object PlateauRows {
         // content sat 8.5dp lower than the old one)
         put(Part.LYRIC, Box(PAD, MINI_PILL_TOP, w - PAD, MINI_PILL_TOP + MINI_PILL_H))
         val row = MINI_ROW
-        val half = (34f + 26f) * MINI_TITLE_SCALE / 2
-        // (old: the title's room ends 24 + 3 × 44dp from the window's right edge, and the title is never wider than its
-        // own row (the window less 92dp) at this scale; Ally QA 12-06: Next's ended 8dp sooner on a phone, 27dp later on
-        // 와이드 폴드 unfolded)
+        // (b83 item 1, user 12-12 "제목 텍스트 좀 키워주기" / "시간 없애고 음질은 아티스트 옆으로": the title at the full
+        // card's 34dp row (was 0.8 of it), the artist's 21dp row under it, the two centred on the buttons' row; no times
+        // row; the quality right after the artist's name on its row (Plateau draws it there, dimmer, shortened first);
+        // the bar's line 130dp down, 14 over the block's foot. Was: 0.8, the times and the quality 14dp under the bar)
+        val half = (MINI_TITLE_H + MINI_ARTIST_H) / 2
+        // (the title's room ends at ⏮ ⏯ ⏭'s 3 × 44dp; ＋ is not in the raised block)
         val right = minOf(w - PAD - 3 * 44f, PAD + (w - 76f) * MINI_TITLE_SCALE)
-        put(Part.TITLE, Box(PAD, row - half, right, row - half + 34f * MINI_TITLE_SCALE))
-        put(Part.ARTIST, Box(PAD, row - half + 34f * MINI_TITLE_SCALE, right, row + half))
+        put(Part.TITLE, Box(PAD, row - half, right, row - half + MINI_TITLE_H))
+        val artist = Box(PAD, row - half + MINI_TITLE_H, right, row + half)
+        put(Part.ARTIST, artist)
+        put(Part.QUALITY, artist, sp = artist.h * LABEL_SP)
         actions(row, 40f, 0f)
-        val line = row + 38f
+        val line = MINI_LINE
         bar(line)
-        times(line + 14f, 1f, 1f)   // the quality between the times too (user 12-05)
+        hidden(Part.ELAPSED, Box(PAD, line + 4f, PAD + 64f, line + 24f))
+        hidden(Part.REMAIN, Box(w - PAD - 64f, line + 4f, w - PAD, line + 24f))
         hidden(Part.DEVICE, Box(w / 2, line + 4f, w - PAD, line + 24f))
         fun at(p: Part, cx: Float, size: Float, glyph: Float) = put(p, Box.square(cx - size / 2, row - size / 2, size), sp = glyph)
         // (old: ⏯ comes to 68dp × 0.62 (the cover screen 64), ⏮ ⏭ shrink by the same share of their own size, the
@@ -435,6 +440,13 @@ object PlateauRows {
         rows(MINI_H, 0f, MINI_FACE)
     }
 
+    /** b83 item 1: the quality stands on the artist's row (the raised block): its box is the artist's. */
+    fun qualityOnArtist(artist: Box, quality: Box): Boolean =
+        kotlin.math.abs(artist.t - quality.t) < 1f && kotlin.math.abs(artist.l - quality.l) < 1f && kotlin.math.abs(artist.b - quality.b) < 1f
+    /** b83 item 1: the gap after the artist's name and the least room the quality is drawn in (dp). */
+    const val QUALITY_GAP = 8f
+    const val QUALITY_MIN = 36f
+
     /** The raised block starts this far under the status bar; the sheet's head (the strip) [SHEET_TOP] under it (old sheetTop). */
     const val MINI_TOP = 4f
     const val SHEET_TOP = 156f
@@ -448,6 +460,11 @@ object PlateauRows {
     const val MINI_FACE = 53f - MINI_TOP
     const val MINI_LINE_GAP = 12f
     const val MINI_PILL_TOP = MINI_FACE - MINI_LINE_GAP - MINI_PILL_H
-    const val MINI_TITLE_SCALE = 0.8f
+    /** b83 item 1: the title at the full card's size in the raised block (was 0.8). */
+    const val MINI_TITLE_SCALE = 1f
+    const val MINI_TITLE_H = 34f
+    const val MINI_ARTIST_H = 21f
+    /** b83 item 1: the raised block's bar line (its times row is gone). */
+    const val MINI_LINE = 130f
     const val MINI_TRANSPORT_SCALE = 0.62f
 }

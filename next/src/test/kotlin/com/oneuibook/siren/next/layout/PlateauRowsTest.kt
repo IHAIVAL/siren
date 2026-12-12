@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.layout
 import com.oneuibook.siren.next.layout.PlateauRows.Part
 import com.oneuibook.siren.next.state.Progress
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -134,29 +135,35 @@ class PlateauRowsTest {
         assertEquals(53f - PlateauRows.MINI_LINE_GAP, top + r[Part.LYRIC].box.b, 0.01f)
         assertEquals(12f, PlateauRows.MINI_LINE_GAP, 0f)
         assertEquals(82f, top + r[Part.PLAY].box.cy, 0.01f)
-        assertEquals(120f, top + r[Part.BAR].box.cy, 0.01f)
-        assertEquals(134f, top + r[Part.ELAPSED].box.cy, 0.01f)
+        // (b83 item 1, user 12-12 "시간 없애고": no times row; the bar's line 130dp down the block, 14 over its foot)
+        assertEquals(PlateauRows.MINI_LINE, r[Part.BAR].box.cy, 0.01f)
+        assertEquals(14f, r.height - r[Part.BAR].box.cy, 0.01f)
         assertTrue(top + r.height <= PlateauRows.SHEET_TOP)
         // (the title's room: from 24dp to 24 + 3 × 44dp short of the window's right edge, old availVisW)
         assertEquals(395f + 16f - 156f, 8f + r[Part.TITLE].box.r, 0.01f)
-        // (a wide window: no wider than the title's own row at 0.8; 와이드 폴드 unfolded, 704dp: old 513.6dp)
-        assertEquals(24f + (704f - 92f) * 0.8f, 8f + PlateauRows.of(704f - 16f, 1f)[Part.TITLE].box.r, 0.01f)
+        // (b83 item 1: the title at its full size, its room up to the small transport on a wide window too)
+        assertEquals(704f - 16f - 16f - 3 * 44f, PlateauRows.of(704f - 16f, 1f)[Part.TITLE].box.r, 0.01f)
+        assertEquals(34f, r[Part.TITLE].box.h, 0.01f)
+        assertEquals(1f, PlateauRows.MINI_TITLE_SCALE, 0f)
         // (⏯ comes to 68dp × 0.62, ⏮ ⏭ shrink by the same share of their own 72dp: old transportScale)
         assertEquals(68f * 0.62f, r[Part.PLAY].box.w, 0.01f)
         assertEquals(72f * 68f * 0.62f / 88f, r[Part.PREV].box.w, 0.01f)
         // (the glyphs shrink with their buttons: 48 and 36dp by 68 × 0.62 / 88)
         assertEquals(48f * 1.15f * 68f * 0.62f / 88f, r[Part.PLAY].sp, 0.01f)
         assertEquals(36f * 1.15f * 68f * 0.62f / 88f, r[Part.PREV].sp, 0.01f)
-        for (p in listOf(Part.LYRIC, Part.TITLE, Part.ARTIST, Part.BAR, Part.ELAPSED, Part.QUALITY, Part.REMAIN, Part.PREV, Part.PLAY, Part.NEXT))
+        for (p in listOf(Part.LYRIC, Part.TITLE, Part.ARTIST, Part.BAR, Part.QUALITY, Part.PREV, Part.PLAY, Part.NEXT))
             assertEquals(p.name, 1f, r[p].alpha, 0f)
-        for (p in listOf(Part.SHUFFLE, Part.REPEAT, Part.ACTIONS, Part.DEVICE)) assertEquals(p.name, 0f, r[p].alpha, 0f)
-        // top to bottom: lyric pill, title row with the small transport at its right, bar, times
+        for (p in listOf(Part.SHUFFLE, Part.REPEAT, Part.ACTIONS, Part.DEVICE, Part.ELAPSED, Part.REMAIN)) assertEquals(p.name, 0f, r[p].alpha, 0f)
+        // (the quality on the artist's row, after the name: Plateau places it from the name's end)
+        assertTrue(PlateauRows.qualityOnArtist(r[Part.ARTIST].box, r[Part.QUALITY].box))
+        assertFalse(PlateauRows.qualityOnArtist(PlateauRows.of(395f, 0f)[Part.ARTIST].box, PlateauRows.of(395f, 0f)[Part.QUALITY].box))
+        // top to bottom: lyric pill, title row with the small transport at its right, artist + quality, bar
         assertTrue(r[Part.LYRIC].box.b <= r[Part.TITLE].box.t)
-        assertEquals(r[Part.TITLE].box.t, r[Part.PLAY].box.cy - (34f + 26f) * PlateauRows.MINI_TITLE_SCALE / 2, 0.01f)
+        assertEquals(r[Part.TITLE].box.t, r[Part.PLAY].box.cy - (34f + 21f) / 2, 0.01f)
         assertTrue(r[Part.TITLE].box.r <= r[Part.PREV].box.l)
         assertTrue(r[Part.ARTIST].box.b <= r[Part.BAR].box.cy)
         assertTrue(r[Part.BAR].box.cy < r[Part.ELAPSED].box.t)
-        assertEquals(r[Part.ELAPSED].box.cy, r[Part.QUALITY].box.cy, 0.01f)
+        assertEquals(r[Part.ARTIST].box.cy, r[Part.QUALITY].box.cy, 0.01f)
         assertEquals(395f - 38f, r[Part.NEXT].box.cx, 0.01f)
         assertTrue(r[Part.PREV].box.r <= r[Part.PLAY].box.l && r[Part.PLAY].box.r <= r[Part.NEXT].box.l)
     }

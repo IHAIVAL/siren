@@ -226,7 +226,15 @@ fun Plateau(
         val oneLine = rows[Part.TITLE].alpha > 0.01f && rows[Part.ARTIST].alpha <= 0.01f
         val titleText = s.track?.let { t -> if (oneLine && t.artist.isNotEmpty()) t.title + " · " + t.artist else t.title }.orEmpty()
         Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title")
-        Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], fg.copy(alpha = 0.7f), shadow, mark = "artist", onTap = actions::artist)
+        // (b83 item 1: the raised block has the quality on the artist's row, right after the name, dimmer; the name keeps
+        // its room and the quality is shortened first, or left out when under QUALITY_MIN dp is left)
+        val qualityItem = rows[Part.QUALITY]
+        val qualityOnArtist = PlateauRows.qualityOnArtist(artistItem.box, qualityItem.box)
+        val artistShown = if (!qualityOnArtist || nameLayout == null) artistItem else {
+            val textW = if (nameLayout.hasVisualOverflow) artistItem.box.w else minOf(artistItem.box.w, nameLayout.size.width / densityNow)
+            artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
+        }
+        Label(s.track?.artist.orEmpty(), artistShown, fg.copy(alpha = 0.7f), shadow, mark = "artist", onTap = actions::artist)
         rows[Part.LYRIC].let { li ->
             if (lyric != null && li.alpha > 0.01f) lyric(Modifier.place(li.box).ciMark("lyric_pill").testTag(TAG_PILL).graphicsLayer { alpha = li.alpha }, li.sp)
         }
@@ -240,7 +248,13 @@ fun Plateau(
         Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
         // (2.0.1: on the light plateau the quality line is as dark as the artist line, it was as faint as the times)
         val qualityInk = if (dark) small else fg.copy(alpha = maxOf(small.alpha, 0.7f))
-        FitLabel(Quality.line(s), rows[Part.QUALITY], qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
+        val qualityShown = if (!qualityOnArtist) qualityItem else {
+            val l = artistShown.box.r + PlateauRows.QUALITY_GAP
+            if (artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityItem.copy(alpha = 0f)
+            else qualityItem.copy(box = LBox(l, artistItem.box.t, artistItem.box.r, artistItem.box.b))
+        }
+        FitLabel(Quality.line(s), qualityShown, if (qualityOnArtist) fg.copy(alpha = 0.5f) else qualityInk, shadow,
+            center = if (qualityOnArtist) 0f else 1f - compact, onClick = actions::quality,
             look = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk))
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.appLiked == true, fg, actions)
