@@ -50,6 +50,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.playlist.CoverImage
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.spotify.SpotifySync
 
 /**
@@ -63,12 +64,21 @@ object SharedPages {
     const val TAG_COVER_SONG = "shared_cover_song"
     /** Old UnifiedPlaylist.COLOR_SPOTIFY. */
     val SPOTIFY_GREEN = Color(0xFF1DB954)
+    val YTM_RED = Color(0xFFFF0033)
 
-    /** "Spotify 3 · 이 기기 4" (old detail line), or null when empty. */
+    /** The badge an entry wears: where it plays from (a YouTube Music entry is not Spotify's, b97). */
+    fun badgeOf(e: UnifiedPlaylists.Entry): Source = when {
+        e.ytm -> Source.YTM
+        e.local -> Source.LOCAL
+        else -> Source.SPOTIFY
+    }
+
+    /** "Spotify 3 · YouTube Music 1 · 이 기기 4" (old detail line), or null when empty. */
     fun counts(p: UnifiedPlaylists.Playlist, localName: String): String? {
         val lo = p.tracks.count { it.local }
-        val sp = p.tracks.size - lo
-        val l = buildList { if (sp > 0) add("Spotify $sp"); if (lo > 0) add("$localName $lo") }
+        val yt = p.tracks.count { it.ytm }
+        val sp = p.tracks.size - lo - yt
+        val l = buildList { if (sp > 0) add("Spotify $sp"); if (yt > 0) add("YouTube Music $yt"); if (lo > 0) add("$localName $lo") }
         return l.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 
@@ -184,7 +194,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
         else {
             itemsIndexed(p.tracks, key = { i, e -> "$i:${e.uri}" }) { i, e ->
                 val it = e.toItem()
-                SharedRow(it, e.local, it.id in checks, i in gone, { play(i) }) { rowMenu = i }
+                SharedRow(it, SharedPages.badgeOf(e), it.id in checks, i in gone, { play(i) }) { rowMenu = i }
             }
             item(key = "count") { Caption(ctx.getString(R.string.n_tracks, p.tracks.size)) }
         }
@@ -262,7 +272,7 @@ internal fun CoverSheet(m: BrowseModel, p: UnifiedPlaylists.Playlist, pickPhoto:
 
 /** A song of a shared playlist: picture, title and artist, the ✓, its source's badge, ⋯ (old trackRow + sourceBadgeView). */
 @Composable
-private fun SharedRow(it: BrowseItem, local: Boolean, liked: Boolean, gone: Boolean, onClick: () -> Unit, onMore: () -> Unit) {
+private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boolean, onClick: () -> Unit, onMore: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = onMore).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -274,10 +284,11 @@ private fun SharedRow(it: BrowseItem, local: Boolean, liked: Boolean, gone: Bool
         }
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
         // (old sourceBadgeView: the source's colour at 22 % (14 % light) inside, 36 % on the rim, its icon at 12.5dp)
-        val col = if (local) look.accent else SharedPages.SPOTIFY_GREEN
+        // (b97, user 12-12 "위에건 유튜브 뮤직인데 스포티 로고로 뜸": each entry's own source; YouTube Music's red play mark)
+        val col = when (badge) { Source.LOCAL -> look.accent; Source.YTM -> SharedPages.YTM_RED; else -> SharedPages.SPOTIFY_GREEN }
         Box(Modifier.padding(start = 4.dp, end = 2.dp).size(24.dp).background(col.copy(alpha = if (look.dark) 0.22f else 0.14f), CircleShape)
             .border(0.75.dp, col.copy(alpha = 0.36f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(if (local) BIcon.NOTE else BIcon.SPOTIFY, col, Modifier.size(15.dp), size = 12.5f)
+            Icon(when (badge) { Source.LOCAL -> BIcon.NOTE; Source.YTM -> BIcon.PLAY_SMALL; else -> BIcon.SPOTIFY }, col, Modifier.size(15.dp), size = 12.5f)
         }
         Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore), size = 18f)
     }
