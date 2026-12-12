@@ -74,11 +74,14 @@ class LyricsStore(
 
     private val jobs = java.util.concurrent.ConcurrentHashMap<TrackId, Job>()
 
-    /** Looks up the current track and the next [AHEAD] ones; forgets the rest. */
-    fun follow(s: PlayerState) {
+    /**
+     * Looks up the current track and the next [AHEAD] ones; forgets the rest. [ahead] false: the songs ahead are kept but
+     * not asked yet (just after a song change, playback/SongStages).
+     */
+    fun follow(s: PlayerState, ahead: Boolean = true) {
         // (2.0.0 b68 Q5: two songs ahead, was one; only the lyrics sources are asked, never Spotify)
-        val ahead = s.upNext.take(AHEAD)
-        val want = listOfNotNull(s.track) + ahead
+        val next = s.upNext.take(AHEAD)
+        val want = listOfNotNull(s.track) + next
         val ids = want.map { it.id }.toSet()
         synchronized(asked) { asked.retainAll(ids) }
         // (Q3: a song skipped past is looked up no further: what it found so far is kept, the rest is left out)
@@ -87,7 +90,7 @@ class LyricsStore(
         // the lookup thread puts what it found; a plain read-then-write here threw arriving lyrics away for good)
         known.update { m -> m.filterKeys { it in ids } }
         s.track?.let { ask(it, now = true) }
-        ahead.forEach { ask(it, now = false) }
+        if (ahead) next.forEach { ask(it, now = false) }
     }
 
     /**

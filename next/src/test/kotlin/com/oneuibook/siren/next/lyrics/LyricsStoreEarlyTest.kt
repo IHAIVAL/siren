@@ -49,4 +49,26 @@ class LyricsStoreEarlyTest {
         assertEquals("too late: the lookup's answer stays", human, (store.lyrics.value[t.id] as LyricsFor.Found).lyrics)
         io.shutdown()
     }
+
+    @Test
+    fun songsAheadWaitUntilAskedAndAreNotForgotten() {
+        val io = Executors.newSingleThreadExecutor()
+        val asked = java.util.Collections.synchronizedList(ArrayList<String>())
+        val now = Track(TrackId.of(Source.SPOTIFY, "1"), "Now", "A", durationMs = 180_000)
+        val next = Track(TrackId.of(Source.SPOTIFY, "2"), "Next", "A", durationMs = 180_000)
+        val s = PlayerState().withTrack(now, PlayerState().palette, upNext = listOf(next))
+        val store = LyricsStore(Files.createTempDirectory("lyr_ahead").toFile(), io, { q, _ ->
+            asked += q.title; Lyrics(listOf(Line(1000, 3000, q.title)), true, "x", 180_000)
+        }, aheadIo = io)
+        store.follow(s, ahead = false)
+        io.submit {}.get()
+        assertEquals(listOf("Now"), asked.toList())
+        store.follow(s)
+        io.submit {}.get()
+        assertEquals(listOf("Now", "Next"), asked.toList())
+        store.follow(s, ahead = false)
+        io.submit {}.get()
+        assertEquals("what was found ahead stays", true, store.lyrics.value[next.id] is LyricsFor.Found)
+        io.shutdown()
+    }
 }

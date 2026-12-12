@@ -469,6 +469,16 @@ class SirenApp : Application() {
             readHead = { u -> com.oneuibook.siren.next.playback.TrackBpm.head { contentResolver.openInputStream(android.net.Uri.parse(u)) } },
             isrcOf = { id -> runCatching { browse.spotify.saved("/tracks/$id")?.optJSONObject("external_ids")?.optString("isrc") }.getOrNull()?.trim()?.ifEmpty { null } })
         var tempoFor: com.oneuibook.siren.next.state.TrackId? = null
+        // (BitChord study 12-12: the songs ahead get their art and lyrics a moment after a song change, not during its slide)
+        val stages = com.oneuibook.siren.next.playback.SongStages(SystemClock::elapsedRealtime) { ms, f -> main.postDelayed(f, ms) }
+        fun followAhead(s: com.oneuibook.siren.next.state.PlayerState) {
+            val SS = com.oneuibook.siren.next.playback.SongStages
+            art.follow(if (stages.due(SS.ART_AHEAD_MS)) s else s.copy(upNext = s.upNext.take(SS.ART_AT_ONCE)))
+            val lyricsAhead = stages.due(SS.LYRICS_AHEAD_MS)
+            // (2.0.0 b68 item 17 R5) the playing and next song's artist page made ready
+            if (lyricsAhead) com.oneuibook.siren.next.keep.ArtistSoon.follow(this@SirenApp, s)
+            lyrics.follow(s, ahead = lyricsAhead)
+        }
         scope.launch {
             store.state.collect { s ->
                 val t = s.track
@@ -478,12 +488,10 @@ class SirenApp : Application() {
                 }
                 sessionPlayer.changed()
                 gate(s)
-                art.follow(s)
+                stages.follow(s.track?.id) { followAhead(store.value) }
+                followAhead(s)
                 canvas.follow(s)
                 motion.follow(s)
-                // (2.0.0 b68 item 17 R5) the playing and next song's artist page made ready
-                com.oneuibook.siren.next.keep.ArtistSoon.follow(this@SirenApp, s)
-                lyrics.follow(s)
                 lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })
                 // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
                 val src = s.track?.id?.source
