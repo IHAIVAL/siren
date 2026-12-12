@@ -5109,3 +5109,17 @@ P2:
 - 첫 실행 안내(`settings/Tour.kt`): 1장 = 내 기기 음악, 기능 카드 6장, 그다음 메인 재생 고르기 → (Spotify) 폴백 모드 → YouTube Music 로그인. 끝: Spotify 메인 + Client ID 없음이면 Spotify 설정 안내로. `tour_seen_v2`라 업데이트한 사람에게도 한 번 다시 뜸.
 - 테스트: YtmFallbackTest 5, TourTest 2개 추가, BrowseShotTest에 accounts·tour 화면.
 [실기기]: 무료 계정 / 한도 초과 때 Spotify 곡 → YouTube Music으로 재생, 폴백 끄면 기존 안내 / 계정 카드 눌러 메인 바꾸면 홈·탐색·보관함·검색이 따라감 / 첫 실행 안내 두 갈래.
+
+### 원본 Prism 새 기능 네 가지 (12-12, 스레드 "Port four Prism features to Siren Next", 브랜치 `claude/project-thread-rkhbo8`, `claude/siren-next-2.8.0` b93c53a4 위)
+
+사용자 12-12 "프리즘도 재탐구 · 신기능도", 검토 카드에서 "추천 4개(1~4번)". 원본 `Bundelldebug/prism-music-android` 2787891(9.5 B1A7)에서 MIT로 옮김(LICENSE의 원본 저작권 줄 유지). 새 라이브러리 없음, 문자열은 `strings_prism.xml` 세 언어.
+
+1. 가사 출처(`lyrics/MoreSync.kt`, `ytm/YtmLyrics.kt`): LyricsPlus(`/v2/lyrics/get`, 미러 6곳 동시 요청, 마지막에 답한 곳 먼저), BetterLyrics(`lyrics-api.boidu.dev/getLyrics`, Apple TTML), BL Portato(`/qq/getLyrics`, QQ 카라오케), Unison(`unison.boidu.dev/lyrics`), YouTube Music 곡 자체 가사 탭(`next` → `MPLY…` browse, `timedLyricsData`는 LRC로, 없으면 일반 가사; `ytm:` 곡만). 싱크 순서: apple_ttml 다음에 다섯, 그 뒤 NetEase·LRCLIB·QQ·Kugou. 예전에 저장한 순서는 apple_ttml 바로 뒤에 끼움, 모두 기본 켜짐. 길이를 안 주는 답은 요청한 길이로 봄(서버가 길이로 맞춤). 조회 스레드 10 → 20.
+   - **규칙 예외(보고)**: 다섯 중 넷은 lrc.red와 같은 비공식 커뮤니티 서버입니다. 토큰·계정 없이 제목·아티스트·앨범·길이만 보내고, 허용 호스트(`MoreSync.HOSTS`)·https만, 실패는 조용히 넘어갑니다. 사용자가 고른 기능이라 lrc.red 때와 같은 예외로 적습니다.
+2. 재생 중 표시(`browse/PlayingBars.kt`): 지금 곡의 줄(목록 `TrackRow`, 앨범 페이지 `AlbumHead.Song`)에 막대 4개. 번호 자리(또는 사진 위, 어두운 판)에, 제목은 강조색. 재생 중에만 움직이고 일시정지면 멈춘 높이. 원본 RowWaveView와 같은 크기·주파수.
+3. YTM 아티스트 구독·싫어요: 로그인했을 때만 YTM 아티스트 머리의 팔로우 자리가 "구독/구독 중"(`subscription/subscribe|unsubscribe`, 실패하면 되돌림). 플레이어 ⋮에 YTM 곡이면 "싫어요": 로그인 상태면 YTM에 `like/dislike`, 어느 쪽이든 다음 곡으로. 세 엔드포인트는 로그인 전용 목록에.
+4. 기본 음악 앱(`DefaultApp.kt`, 매니페스트): APP_MUSIC, MUSIC_PLAYER, `audio/*`·Ogg 파일 열기(라이브러리에 있으면 그 곡, 없으면 태그나 파일 이름으로 한 곡 만들어 내 기기 음악으로 재생, 플레이어 열림), MEDIA_PLAY_FROM_SEARCH(검색 탭을 열고 말한 것을 검색, 원본처럼 자동 재생은 안 함).
+- 덤: 탐색 화면 이미지 다운로드 12MB 상한(`Images.capped`).
+- 테스트: 새 `MoreSyncTest`, `PlayingBarsTest`, `YtmSubscribeTest`, `DefaultAppTest`, `ImagesCapTest`. `SettingsTest`의 싱크 순서 목록 4곳에 새 id 다섯을 넣음(기본 순서가 바뀐 것, 약화 아님).
+- 안 한 것(사용자 선택 밖): 리캡 스토리, Spotify 지역 언어, TIDAL, YTM 다운로드, Override.
+- [실기기] 일본·한국 곡에서 새 출처가 가사 출처 줄에 뜨는지(설정 > 가사 목록 순서), YTM 곡 가사 탭, 재생 중 막대(목록·앨범·검색), YTM 아티스트 구독 버튼(로그인 상태), ⋮ 싫어요 후 다음 곡, 내 파일 앱에서 mp3 열기 → Siren 선택 → 재생, 설정 > 애플리케이션 > 기본 앱에서 음악 앱으로 보이는지, Bixby/어시스턴트 "Siren에서 … 틀어줘".
