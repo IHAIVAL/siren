@@ -122,5 +122,12 @@ class YtmAccountTest {
         assertFalse(YtmLogin.isAllowed("http://accounts.google.com/"))
         assertFalse(YtmLogin.isAllowed("https://evil.example/?u=youtube.com"))
         assertFalse(YtmLogin.isAllowed("https://youtube.com.evil.example/"))
+        // (b92: the chooser landed on m.youtube.com, not music.youtube.com: the cookie is read on any youtube.com page)
+        assertTrue(YtmLogin.onYouTube("https://m.youtube.com/"))
+        assertTrue(YtmLogin.onYouTube("https://www.youtube.com/?app=m"))
+        assertTrue(YtmLogin.onYouTube("https://music.youtube.com/"))
+        assertFalse(YtmLogin.onYouTube("https://accounts.google.com/ServiceLogin"))
+        assertFalse(YtmLogin.onYouTube("http://m.youtube.com/"))
+        assertFalse(YtmLogin.onYouTube("https://youtube.com.evil.example/"))
     }
 }

@@ -35,6 +35,17 @@ object YtmLogin {
             h.endsWith(".gstatic.com") || h.endsWith(".googleusercontent.com") || Regex("^accounts\\.google\\.[a-z.]+$").matches(h)
     }
 
+    /**
+     * A page of YouTube after the sign-in: its cookie may be read there. b92 (user's recording 12-12 23:17 KST): with an
+     * account already on the phone Google's chooser dropped the "next" and landed on m.youtube.com, where the old check
+     * (music.youtube.com only) never ran, and the window stayed on YouTube's home with nothing to do but close it.
+     * The SAPISID cookie is set on .youtube.com, so it is read the same from any youtube.com page.
+     */
+    fun onYouTube(url: String?): Boolean {
+        val h = runCatching { Uri.parse(url ?: return false) }.getOrNull()?.takeIf { it.scheme == "https" }?.host?.lowercase() ?: return false
+        return h == "youtube.com" || h.endsWith(".youtube.com")
+    }
+
     /** Opens the sign-in window; [done] gets true once an account was kept. */
     @SuppressLint("SetJavaScriptEnabled")
     fun open(a: Activity, done: (Boolean) -> Unit = {}) {
@@ -54,19 +65,26 @@ object YtmLogin {
         // (Google refuses sign-in in a page that says it is a WebView: the "; wv" mark is taken out of the user agent)
         web.settings.userAgentString = web.settings.userAgentString.replace("; wv", "")
         var kept = false
+        var sentToMusic = false
         fun check(url: String?) {
-            if (kept || url == null || !url.startsWith(YtmCatalog.ORIGIN)) return
-            val c = cookies.getCookie(YtmCatalog.ORIGIN) ?: return
-            if (YtmAuth.save(c)) {
+            if (kept || !onYouTube(url)) return
+            val c = cookies.getCookie(YtmCatalog.ORIGIN)
+            if (c != null && YtmAuth.save(c)) {
                 kept = true
                 cookies.flush()
                 runCatching { d.dismiss() }
+            } else if (!url!!.startsWith(YtmCatalog.ORIGIN) && !url.contains("/signin") && !sentToMusic) {
+                // (YouTube's own page with no account cookie yet: once, on to YouTube Music, whose page sets it)
+                sentToMusic = true
+                web.loadUrl(YtmCatalog.ORIGIN + "/")
             }
         }
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                 !isAllowed(request.url.toString())
             override fun onPageFinished(view: WebView, url: String?) = check(url)
+            // (YouTube's pages move on without loading a new page: each step is looked at too)
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) = check(url)
         }
         frame.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         // (the same close pill as the other sign-in windows: 15 sp semibold white on dark grey, bottom end)
