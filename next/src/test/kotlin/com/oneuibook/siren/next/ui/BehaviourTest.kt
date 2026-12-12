@@ -1352,9 +1352,12 @@ abstract class BehaviourRig {
                 motion.toggleLyrics()
                 settle(1200)
                 val wl = lay()
+                // (12-12 "계속 1:2 연속성": the 2/3 pane is cut in half, so each of the three is about a third of the window,
+                // the pages' third less the handle's few dp)
+                val half = wl.pane.l + wl.pane.w / 2f
                 check("S7b", "태블릿 1/3에서 가사 열면 플레이어가 2/3로 넓어지고 페이지 | 커버 | 가사 1:1:1",
-                    kotlin.math.abs(share() - snaps[1]) < 1e-3f && wl.lyrics.l >= wl.pane.l + wl.pane.w * com.oneuibook.siren.next.layout.Layout.TABLET_ONE_PANE - 0.5f && wl.cover.r <= wl.pane.l + wl.pane.w * com.oneuibook.siren.next.layout.Layout.TABLET_ONE_PANE + 0.5f &&
-                        wl.plateau.r <= wl.pane.l + wl.pane.w * com.oneuibook.siren.next.layout.Layout.TABLET_ONE_PANE + 0.5f, "share ${share()} pane=${wl.pane} cover=${wl.cover} lyrics=${wl.lyrics} plateau=${wl.plateau}")
+                    kotlin.math.abs(share() - snaps[1]) < 1e-3f && wl.lyrics.l >= half - 0.5f && wl.cover.r <= half + 0.5f &&
+                        kotlin.math.abs(wl.pane.l - w / 3f) < 4f && wl.plateau.r <= half + 0.5f, "share ${share()} pane=${wl.pane} cover=${wl.cover} lyrics=${wl.lyrics} plateau=${wl.plateau}")
                 motion.toggleLyrics()
                 settle(1500)
                 check("S7b", "가사 닫으면 플레이어 1/3로 돌아감", kotlin.math.abs(share() - snaps[0]) < 1e-3f, "share ${share()}")
