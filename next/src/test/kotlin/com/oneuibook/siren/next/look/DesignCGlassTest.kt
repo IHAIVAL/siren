@@ -23,11 +23,18 @@ class DesignCGlassTest {
     }
 
     @Test fun barsAndHomeCardsUseItAndNothingOfTheirOwn() {
-        val uses = mapOf("ui/BottomBar.kt" to 2, "browse/Home.kt" to 1, "browse/Parts.kt" to 1)
+        // (2.8.0, on purpose: home's recently played tiles leave the shared material for a lighter neutral plate of their
+        // own, user 12-12 "최근 재생 너무 눈에 안띈다 / 유리판은 좋은데 거기도 커버빛은 별로야"; that one glass, and only it, is
+        // allowed in Home.kt, at the shared least blur)
+        val uses = mapOf("ui/BottomBar.kt" to 2, "browse/Home.kt" to 0, "browse/Parts.kt" to 1)
         for ((path, n) in uses) {
             val s = src(path)
             assertEquals(path, n, Regex("""\.frosted\(""").findAll(s).count())
-            assertFalse("$path draws a glass of its own", s.contains(".glass("))
+            val own = Regex("""\.glass\(""").findAll(s).count()
+            if (path == "browse/Home.kt") {
+                assertEquals("home's one glass: the recent tiles' plate", 1, own)
+                assertTrue(s.contains(".glass(back, shape, RecentTiles.plate(look.dark), look.dark, com.oneuibook.siren.next.look.Glass.MIN_BLUR,"))
+            } else assertFalse("$path draws a glass of its own", own > 0)
             assertFalse("$path sets a blur of its own", Regex("""blurDp\s*=|BLUR_DP""").containsMatchIn(s))
         }
         val bar = src("ui/BottomBar.kt")
