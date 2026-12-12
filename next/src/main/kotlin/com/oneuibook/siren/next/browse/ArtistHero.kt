@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
@@ -252,7 +253,7 @@ private fun KeptImage(f: File, modifier: Modifier, scale: ContentScale, align: A
  * colour, then its preview, then the photo and logo from their files, A5); without a record, Spotify's photo.
  */
 @Composable
-fun ArtistHero(title: String, spotImage: String?, shown: ArtistLook.Shown?, follow: Follow, scrolledPast: Boolean,
+fun ArtistHero(title: String, spotImage: String?, shown: ArtistLook.Shown?, follow: Follow?, scrolledPast: Boolean,
                onPlay: () -> Unit, onShuffle: () -> Unit, scrolled: () -> Float = { 0f }) {
     val look = LocalLook.current
     val move = LocalSplitMove.current
@@ -357,7 +358,7 @@ private fun LogoOrName(title: String, shown: ArtistLook.Shown?, pageW: androidx.
 
 /** The head's one centred row (A3): shuffle · play · follow, the same in both head shapes. */
 @Composable
-private fun ArtistButtons(follow: Follow, onPlay: () -> Unit, onShuffle: () -> Unit) {
+private fun ArtistButtons(follow: Follow?, onPlay: () -> Unit, onShuffle: () -> Unit) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically) {
@@ -367,7 +368,9 @@ private fun ArtistButtons(follow: Follow, onPlay: () -> Unit, onShuffle: () -> U
         val on = if (ArtistLook.contrast(0xFFFFFFFF.toInt(), look.accent.toArgb()) >= ArtistLook.contrast(0xFF000000.toInt(), look.accent.toArgb())) Color.White else Color.Black
         Box(Modifier.size(72.dp).testTag(TAG_ARTIST_PLAY).shadow(6.dp, CircleShape).pressable(Press.ICON, onPlay, stringResource(R.string.play)).background(look.accent, CircleShape),
             contentAlignment = Alignment.Center) { Icon(BIcon.PLAY_SMALL, on, Modifier.size(30.dp)) }
-        Box(Modifier.size(48.dp).testTag(TAG_ARTIST_FOLLOW).pressable(Press.ICON, { follow.toggle() }, stringResource(if (follow.on) R.string.following else R.string.follow))
+        // (null: no follow for this artist's source, YouTube Music's; the place stays so play stays in the middle)
+        if (follow == null) Spacer(Modifier.size(48.dp))
+        else Box(Modifier.size(48.dp).testTag(TAG_ARTIST_FOLLOW).pressable(Press.ICON, { follow.toggle() }, stringResource(if (follow.on) R.string.following else R.string.follow))
             .background(soft, CircleShape), contentAlignment = Alignment.Center) {
             Icon(if (follow.on) BIcon.HEART_FILL else BIcon.HEART, if (follow.on) look.accent else look.text, Modifier.size(22.dp))
         }

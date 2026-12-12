@@ -1,0 +1,15 @@
+{"header":{"musicDetailHeaderRenderer":{"title":{"runs":[{"text":"Vaundy 노래"}]},"subtitle":{"runs":[{"text":"재생목록"},{"text":" • "},{"text":"YouTube Music"}]}}},
+ "contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[
+  {"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"KAIJU00001"},"flexColumns":[
+    {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"怪獣の花唄"}]}}},
+    {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Vaundy"}]}}}],
+   "fixedColumns":[{"musicResponsiveListItemFixedColumnRenderer":{"text":{"runs":[{"text":"3:45"}]}}}]}},
+  {"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"ODORIKO001"},"flexColumns":[
+    {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"踊り子"}]}}},
+    {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Vaundy"}]}}}],
+   "fixedColumns":[{"musicResponsiveListItemFixedColumnRenderer":{"text":{"runs":[{"text":"3:22"}]}}}]}},
+  {"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"TOKYOFLASH"},"flexColumns":[
+    {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"東京フラッシュ"}]}}},
+    {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Vaundy"}]}}}],
+   "fixedColumns":[{"musicResponsiveListItemFixedColumnRenderer":{"text":{"runs":[{"text":"4:01"}]}}}]}}
+ ]}}]}}}}]}}}

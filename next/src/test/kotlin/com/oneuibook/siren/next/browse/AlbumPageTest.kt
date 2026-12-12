@@ -38,15 +38,21 @@ import kotlin.math.abs
  * and 셔플 ran across the whole width).
  */
 abstract class AlbumPageShot {
+    /** What a YouTube Music page asked to play: the songs' ids, the index, the place. */
+    private var ytmPlayed: Triple<List<String>, Int, String?>? = null
     private val actions = object : BrowseActions {
         override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {}
         override fun playUris(uris: List<String>, index: Int) {}
+        override fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {
+            ytmPlayed = Triple(songs.map { it.id }, index, placeUri)
+        }
         override fun openPlayer() {}
         override fun login() {}
     }
     private val originalFetch = Images.fetch
+    private val originalYtm = YtmPages.catalog
 
-    @After fun back() { Images.fetch = originalFetch; ColourKeep.use(null) }
+    @After fun back() { Images.fetch = originalFetch; ColourKeep.use(null); YtmPages.catalog = originalYtm; YtmPages.clear() }
 
     private fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
@@ -56,7 +62,28 @@ abstract class AlbumPageShot {
 
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
 
-    protected fun run(name: String, wide: Boolean) {
+    /** A YouTube Music album in InnerTube's shape: the same songs as the Spotify one above (IVE, a guest on the second). */
+    private fun ytmAlbum(): String {
+        fun row(id: String, title: String, artist: String, len: String) = """{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"$id"},
+            "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$title"}]}}},
+            {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$artist"}]}}}],
+            "fixedColumns":[{"musicResponsiveListItemFixedColumnRenderer":{"text":{"runs":[{"text":"$len"}]}}}]}}"""
+        return """{"contents":{"twoColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[
+            {"musicResponsiveHeaderRenderer":{"title":{"runs":[{"text":"Album Supernova Love"}]},
+             "subtitle":{"runs":[{"text":"앨범"},{"text":" • "},{"text":"2024"}]},
+             "straplineTextOne":{"runs":[{"text":"IVE","navigationEndpoint":{"browseEndpoint":{"browseId":"UCIVE"}}}]},
+             "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://lh3.googleusercontent.com/SUPERNOVA=w226-h226","width":226}]}}}}}]}}}}],
+            "secondaryContents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"contents":[
+            ${row("ytm_t1", "Supernova Love", "", "3:01")},${row("ytm_t2", "Guest Song", "Someone", "2:58")},
+            ${row("ytm_t3", "Third", "", "3:10")},${row("ytm_t4", "Fourth", "", "3:20")}]}}]}}}}}"""
+    }
+
+    protected fun run(name: String, wide: Boolean, ytm: Boolean = false) {
+        ytmPlayed = null
+        if (ytm) YtmPages.catalog = { com.oneuibook.siren.next.ytm.YtmCatalog(object : com.oneuibook.siren.next.spotify.Http {
+            override fun request(method: String, url: String, headers: Map<String, String>, body: String?) =
+                com.oneuibook.siren.next.spotify.HttpResponse(200, ytmAlbum())
+        }, "ko", "KR") }
         val f = Fixtures("album_$name")
         f.library()
         Images.fetch = Fixtures::fakeImage
@@ -75,7 +102,11 @@ abstract class AlbumPageShot {
         fun tag(t: String) = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == t }?.boundsInRoot
         fun text(s: String) = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == s } == true }?.boundsInRoot
         m.select(Tab.HOME)
-        m.open(Route.Detail(BrowseItem("album", "al_t1", "spotify:album:al_t1", "Album Supernova Love", "IVE", "https://i.scdn.co/image/al_t1")))
+        if (ytm) {
+            // (YTM mode: the same album page, read from YouTube Music; the card that opened it had only the title)
+            m.open(Route.Detail(com.oneuibook.siren.next.ytm.Ytm.item(com.oneuibook.siren.next.ytm.YtmItem(
+                com.oneuibook.siren.next.ytm.YtmKind.ALBUM, "MPREb_SUPERNOVA", "Album Supernova Love"))))
+        } else m.open(Route.Detail(BrowseItem("album", "al_t1", "spotify:album:al_t1", "Album Supernova Love", "IVE", "https://i.scdn.co/image/al_t1")))
         settle(160)
         val v = act.window.decorView
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
@@ -100,6 +131,15 @@ abstract class AlbumPageShot {
         // (the page in the cover's colour: the area right under the names is not the theme's own black)
         val px = b.getPixel(v.width / 2, minOf(v.height - 1, ((play?.bottom ?: 0f) + 40f).toInt()))
         check("cover colour", (px and 0xFFFFFF) != 0x010102 && (px and 0xFFFFFF) != 0, "pixel ${Integer.toHexString(px)}")
+        if (ytm) {
+            // (play: the album's songs from YouTube Music, from the first, the album named as the place)
+            check("artist from the header", text("IVE") != null, "no album artist")
+            val tap = root(act.window.decorView)!!.semanticsOwner.unmergedRootSemanticsNode.let { r -> all(r) }
+                .firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_ALBUM_PLAY }
+            tap?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke()
+            settle(4)
+            check("play", ytmPlayed == Triple(listOf("ytm_t1", "ytm_t2", "ytm_t3", "ytm_t4"), 0, "ytm:MPREb_SUPERNOVA"), "played $ytmPlayed")
+        }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 }
@@ -109,6 +149,7 @@ abstract class AlbumPageShot {
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-night-xxhdpi")
 class AlbumPageTest : AlbumPageShot() {
     @Test fun narrowAlbumPage() = run("narrow", wide = false)
+    @Test fun narrowYtmAlbumPage() = run("ytm_narrow", wide = false, ytm = true)
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -116,4 +157,5 @@ class AlbumPageTest : AlbumPageShot() {
 @Config(sdk = [35], qualifiers = "w900dp-h1000dp-night-xxhdpi")
 class AlbumPageWideTest : AlbumPageShot() {
     @Test fun wideAlbumPage() = run("wide", wide = true)
+    @Test fun wideYtmAlbumPage() = run("ytm_wide", wide = true, ytm = true)
 }
