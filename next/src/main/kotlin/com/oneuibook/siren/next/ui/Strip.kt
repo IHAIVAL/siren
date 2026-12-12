@@ -50,6 +50,12 @@ import com.oneuibook.siren.next.ci.ciMark
  *    its icon at the right end (folded away when both do not fit, the playlist first).
  * [sheet] brightens the grabber as the queue sheet comes up. A tap on the text opens the queue, on the icon the outputs.
  */
+/**
+ * 2.5.0 round BB1 (user 12-09, 폴드 울트라 split: the "33" after the playlist's name squeezed the song's title): the count
+ * of songs goes up to the strip's top line when the name [nameW] and the count [countW] (its gap included) don't fit [textW].
+ */
+internal fun countOnTop(nameW: Float, countW: Float, textW: Float, hasCount: Boolean): Boolean = hasCount && nameW + countW > textW
+
 @Composable
 fun NowStrip(
     box: LBox,
@@ -135,13 +141,20 @@ fun NowStrip(
             Column(Modifier.offset(textL.dp, 0.dp).requiredSize(textW.dp, box.h.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
                 // (old fromLabel: brighter when it names the output too, and a tap on it then opens the outputs)
                 val names = !oneLine && output.name.isNotEmpty()
-                BasicText(if (names) "$from · ${output.name}" else from,
-                    Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = if (names) onOutput else onTap),
-                    style = if (names) labelStyle.copy(color = ink.copy(alpha = 0.8f)) else labelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // (2.5.0 round BB1, user 12-09 "33이 제목을 밀어냄": when the name and the count don't fit the row, the count
+                // goes up to the top line, after the playlist and the output)
+                val countUp = countOnTop(nameM.size.width / dpx, countW, textW, countText.isNotEmpty())
+                val topStyle = if (names) labelStyle.copy(color = ink.copy(alpha = 0.8f)) else labelStyle
+                androidx.compose.foundation.layout.Row {
+                    BasicText(if (names) "$from · ${output.name}" else from,
+                        Modifier.weight(1f, fill = false).clickable(remember { MutableInteractionSource() }, null, onClick = if (names) onOutput else onTap),
+                        style = topStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (countUp) BasicText(" · $countText", style = topStyle, maxLines = 1)
+                }
                 // (old fromCount: the number of songs after the name, on its baseline, 8dp on)
                 androidx.compose.foundation.layout.Row(Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onTap)) {
                     BasicText(name, Modifier.weight(1f, fill = false).alignByBaseline(), style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (countText.isNotEmpty()) BasicText(countText, Modifier.padding(start = 8.dp).alignByBaseline(), style = countStyle, maxLines = 1)
+                    if (countText.isNotEmpty() && !countUp) BasicText(countText, Modifier.padding(start = 8.dp).alignByBaseline(), style = countStyle, maxLines = 1)
                 }
             }
         } else {
