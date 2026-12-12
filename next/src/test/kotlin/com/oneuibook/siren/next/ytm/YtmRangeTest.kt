@@ -130,4 +130,20 @@ class YtmRangeTest {
         try { r.read(0, ByteArray(10), 0, 10); fail() } catch (e: YtmFetchError) {}
         assertEquals(1, f.asked.size)
     }
+
+    @Test fun aStreamThatGivesUpSaysWhereBeforeThePlayerHears() {
+        // (b97: refused past the first range, asked again, refused again: told with the place and that it was asked again)
+        val f = Fetch(file) { 403 }
+        var told: Triple<Long, Int?, Boolean>? = null
+        val r = YtmRange(audio(), { u, ua, from, to -> if (from == 0L) file.copyOfRange(0, 1000) else f.get(u, ua, from, to) },
+            { audio() }, now, chunk = 1000, pause = {}, broke = { _, at, e, again -> told = Triple(at, (e as? YtmFetchError)?.code, again) })
+        r.read(0, ByteArray(10), 0, 10)
+        try { r.read(1000, ByteArray(10), 0, 10); fail() } catch (e: IOException) { }
+        assertEquals(Triple(1000L, 403, true), told)
+        // (closed by the player: nothing broke)
+        told = null
+        r.close()
+        try { r.read(0, ByteArray(10), 0, 10); fail() } catch (e: IOException) { }
+        assertEquals(null, told)
+    }
 }

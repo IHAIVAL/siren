@@ -114,6 +114,46 @@ object YtmStream {
     /** The network seam (tests answer from fixtures) and the wall clock. */
     @Volatile var http: Http = UrlHttp
     @Volatile var clock: () -> Long = System::currentTimeMillis
+    /** The media fetch the 1 MB check ([reaches]) and the probe use (tests fake it). */
+    @Volatile var fetch: (url: String, ua: String, from: Long, to: Long) -> ByteArray = YtmRange::httpsFetch
+
+    /**
+     * b97 (user 12-13 "유튜브 뮤직 1분 넘어가면 끊기는거였네"): some clients' addresses serve the first megabyte and refuse
+     * every range after it (BitChord's measured "CDN 403 after 1 MiB"; at ~130 kbps that is the minute the song stopped
+     * at). So, as BitChord does (its approach, no code), an address is trusted only after one full-size range from past
+     * that point came back; a client refused there, or later while playing ([noteBreak]), is passed over for that song.
+     */
+    const val AUTH_BOUNDARY = 1024L * 1024
+
+    /** A client refused for a song is passed over for it this long ("$videoId|$client" → until). */
+    const val REFUSED_MS = 20 * 60_000L
+
+    /** A client refused for any song is asked after the others this long (client → until). */
+    const val DEMOTED_MS = 30 * 60_000L
+
+    private val refused = ConcurrentHashMap<String, Long>()
+    private val demoted = ConcurrentHashMap<String, Long>()
+
+    /** The last stream that broke while playing: where, how, which client. No address. */
+    @Volatile var lastBreak: String? = null
+        private set
+
+    private val types = ConcurrentHashMap<String, String>()
+
+    /** What YouTube Music said [videoId] is ([YtmItem.videoType]), noted when it is queued. */
+    fun noteType(videoId: String, type: String) { if (type.isNotEmpty() && isVideoId(videoId)) types[videoId] = type }
+
+    /** [videoId]'s type as noted, "" when unknown. */
+    fun typeOf(videoId: String): String = types[videoId].orEmpty()
+
+    /** A type in words: "song (official audio)", "official music video", "upload", or the raw value. */
+    fun typeWords(type: String): String = when (type) {
+        "MUSIC_VIDEO_TYPE_ATV" -> "YouTube Music song (official audio)"
+        "MUSIC_VIDEO_TYPE_OMV" -> "official music video"
+        "MUSIC_VIDEO_TYPE_UGC" -> "user upload (YouTube video)"
+        "" -> "unknown (YouTube Music did not say)"
+        else -> type.removePrefix("MUSIC_VIDEO_TYPE_").lowercase()
+    }
 
     private val cache = ConcurrentHashMap<String, YtmAudio>()
 
@@ -213,11 +253,50 @@ object YtmStream {
 
     private val locks = ConcurrentHashMap<String, Any>()
 
+    /** [CLIENTS], those refused for some song lately asked last. */
+    private fun order(): List<Client> {
+        val now = clock()
+        demoted.entries.removeIf { it.value <= now }
+        return CLIENTS.sortedBy { if (demoted.containsKey(it.label)) 1 else 0 }
+    }
+
+    private fun isRefused(videoId: String, c: String): Boolean {
+        val until = refused["$videoId|$c"] ?: return false
+        if (until > clock()) return true
+        refused.remove("$videoId|$c")
+        return false
+    }
+
+    private fun refuse(videoId: String, c: String) {
+        val now = clock()
+        refused["$videoId|$c"] = now + REFUSED_MS
+        demoted[c] = now + DEMOTED_MS
+    }
+
+    /**
+     * Whether [a]'s bytes past [AUTH_BOUNDARY] come: one range as large as a play fetches ([YtmRange.CHUNK]) from there
+     * (from the start when the file is shorter). Null: they came, or the network failed (nothing learnt, the address is
+     * tried). Else why not ("HTTP 403 at 1024 KB").
+     */
+    fun reaches(a: YtmAudio): String? {
+        val from = if (a.bytes > AUTH_BOUNDARY + YtmRange.CHUNK) AUTH_BOUNDARY else 0L
+        val to = minOf(a.bytes, from + YtmRange.CHUNK) - 1
+        return try {
+            val n = fetch(a.url, a.ua, from, to).size
+            if (n.toLong() == to - from + 1) null else "short range at ${from / 1024} KB ($n of ${to - from + 1} bytes)"
+        } catch (e: YtmFetchError) {
+            if (e.code in YtmRange.REFUSED) "HTTP ${e.code} at ${from / 1024} KB" else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private fun ask(videoId: String, itag: Int = 0): YtmAudio? {
         var vd = visitorData()
         var renewed = false
         val lines = ArrayList<String>()
-        for (c in CLIENTS) {
+        for (c in order()) {
+            if (isRefused(videoId, c.label)) { lines.add(c.label + ": passed over (its bytes were refused for this song)"); continue }
             var answer = ask(videoId, c, vd)
             // (asked to sign in: the visitor id kept may be the one refused; a new one, once, then the same client again)
             if (answer.status == "LOGIN_REQUIRED" && !renewed) {
@@ -227,12 +306,34 @@ object YtmStream {
             lines.add(answer.line())
             val offered = answer.audio
             val a = ((if (itag != 0) offered.firstOrNull { it.itag == itag } else null) ?: offered.firstOrNull())?.copy(askedAtMs = clock()) ?: continue
+            // (b97: the first megabyte only is no address to play: the next client)
+            val why = reaches(a)
+            if (why != null) {
+                refuse(videoId, c.label)
+                lines.add(c.label + ": bytes past the first megabyte refused (" + why + ")")
+                continue
+            }
             cache[videoId] = a
             return a
         }
         cache.remove(videoId)
         lastMiss = "video $videoId, visitor id " + (if (vd != null) "sent" else "none") + "\n" + lines.joinToString("\n")
         return null
+    }
+
+    /**
+     * A playing stream broke ([YtmRange] gave up on the range at byte [at]): kept for the self test, and a client whose
+     * bytes were refused there is passed over for the song, so the reopen asks another. No address.
+     */
+    fun noteBreak(a: YtmAudio, at: Long, e: Throwable, refreshed: Boolean) {
+        val code = (e as? YtmFetchError)?.code
+        val pct = if (a.bytes > 0) at * 100 / a.bytes else 0
+        val secs = if (a.askedAtMs > 0) (clock() - a.askedAtMs) / 1000 else -1
+        lastBreak = "video ${a.videoId}, ${a.client}, itag ${a.itag}: " + (if (code != null) "HTTP $code" else (e.message ?: e.javaClass.simpleName)) +
+            " at ${at / 1024} KB of ${a.bytes / 1024} KB ($pct%), " + (if (secs >= 0) "${secs}s after the address was asked" else "") +
+            ", address asked again: " + (if (refreshed) "yes" else "no")
+        if (code != null && code in YtmRange.REFUSED) refuse(a.videoId, a.client)
+        cache.remove(a.videoId)
     }
 
     /** The remembered audio of [videoId], if any (the quality line reads it without asking again). */
@@ -245,35 +346,52 @@ object YtmStream {
     val PROBE_VIDEOS = listOf("dQw4w9WgXcQ", "jNQXAC9IVRw")
 
     /**
-     * Plan Y0, the device probe: every client's answer for [videoId], then the first 64 KB of the best format's bytes,
-     * fetched as a play would (the same User-Agent, one range). Nothing is played or kept. Network.
+     * Plan Y0, the device probe: every client's answer for [videoId], then for each client that offered audio the first
+     * 64 KB and one full-size range past the first megabyte ([reaches], b97), fetched as a play would (the same
+     * User-Agent). Nothing is played or kept. Network.
      */
-    fun probe(videoId: String, fetch: (String, String, Long, Long) -> ByteArray = YtmRange::httpsFetch): Probe {
+    fun probe(videoId: String, fetch: (String, String, Long, Long) -> ByteArray = this.fetch): Probe {
         if (!isVideoId(videoId)) return Probe("SKIP", "not a video id", "")
         val vd = visitorData()
         val answers = CLIENTS.map { ask(videoId, it, vd) }
         val lines = StringBuilder("visitor id: " + (if (vd != null) "yes" else "none") + "\n" + answers.joinToString("\n") { it.line() })
-        val best = answers.firstNotNullOfOrNull { it.audio.firstOrNull() }
-            ?: return Probe("FAIL", "no client gave a playable audio format", lines.toString())
-        val t0 = System.nanoTime()
-        return try {
-            val n = fetch(best.url, best.ua, 0, minOf(best.bytes, PROBE_BYTES) - 1).size
-            val ms = (System.nanoTime() - t0) / 1_000_000
-            lines.append("\nfirst range: ").append(n).append(" bytes in ").append(ms).append(" ms")
-            Probe(if (n > 0) "PASS" else "FAIL", best.describe() + ", first range " + n + " bytes", lines.toString())
-        } catch (e: YtmFetchError) {
-            lines.append("\nfirst range: HTTP ").append(e.code)
-            Probe("FAIL", "the bytes were refused (HTTP " + e.code + ")", lines.toString())
-        } catch (e: Exception) {
-            lines.append("\nfirst range: ").append(e.javaClass.simpleName)
-            Probe("FAIL", "no bytes (" + e.javaClass.simpleName + ")", lines.toString())
+        val offered = answers.mapNotNull { it.audio.firstOrNull() }
+        if (offered.isEmpty()) return Probe("FAIL", "no client gave a playable audio format", lines.toString())
+        var good: YtmAudio? = null
+        var firstGood: YtmAudio? = null
+        for (a in offered) {
+            val t0 = System.nanoTime()
+            val first = try {
+                val n = fetch(a.url, a.ua, 0, minOf(a.bytes, PROBE_BYTES) - 1).size
+                if (n > 0) "$n bytes in ${(System.nanoTime() - t0) / 1_000_000} ms" else null
+            } catch (e: YtmFetchError) { lines.append("\n").append(a.client).append(" first range: HTTP ").append(e.code); continue
+            } catch (e: Exception) { lines.append("\n").append(a.client).append(" first range: ").append(e.javaClass.simpleName); continue }
+            if (first == null) { lines.append("\n").append(a.client).append(" first range: no bytes"); continue }
+            if (firstGood == null) firstGood = a
+            val past = try {
+                val from = if (a.bytes > AUTH_BOUNDARY + YtmRange.CHUNK) AUTH_BOUNDARY else 0L
+                val to = minOf(a.bytes, from + YtmRange.CHUNK) - 1
+                val n = fetch(a.url, a.ua, from, to).size
+                if (n.toLong() == to - from + 1) null else "short ($n bytes)"
+            } catch (e: YtmFetchError) { "HTTP " + e.code } catch (e: Exception) { e.javaClass.simpleName }
+            lines.append("\n").append(a.client).append(" first range: ").append(first)
+                .append("; past 1 MB: ").append(past ?: "OK")
+            if (past == null && good == null) good = a
+        }
+        return when {
+            good != null -> Probe("PASS", good.describe() + ", bytes past 1 MB come", lines.toString())
+            firstGood != null -> Probe("FAIL", "only the first megabyte comes (every client refused past it): the song stops after ~1 minute", lines.toString())
+            else -> Probe("FAIL", "the bytes were refused", lines.toString())
         }
     }
 
     private const val PROBE_BYTES = 65_536L
 
     /** Forgets every remembered address (tests). */
-    fun forget() { cache.clear(); visitor = null; visitorAt = 0L; lastMiss = null }
+    fun forget() {
+        cache.clear(); visitor = null; visitorAt = 0L; lastMiss = null; lastBreak = null
+        refused.clear(); demoted.clear(); types.clear()
+    }
 
     /** Forgets [videoId]'s address: the next play asks for a new one (its stream broke mid-song). */
     fun forget(videoId: String) { cache.remove(videoId) }

@@ -51,8 +51,11 @@ data class LocalSong(
             LocalSong(0, "ytm:$videoId", title, artist, album, 0, durationMs, 0, 0, 0, "", null, art, videoId, albumId, artistId)
 
         /** A YouTube Music row's song (search, pages, up-next), with its album and artist pages. */
-        fun ofYtm(it: com.oneuibook.siren.next.ytm.YtmItem): LocalSong =
-            ofYtm(it.id, it.title, it.artist.ifEmpty { it.subtitle }, it.album, it.durationMs, it.thumb, it.albumId, it.artistId)
+        fun ofYtm(it: com.oneuibook.siren.next.ytm.YtmItem): LocalSong {
+            // (b97: what YouTube Music says the row is, for the self test: a song's audio, a music video or an upload)
+            com.oneuibook.siren.next.ytm.YtmStream.noteType(it.id, it.videoType)
+            return ofYtm(it.id, it.title, it.artist.ifEmpty { it.subtitle }, it.album, it.durationMs, it.thumb, it.albumId, it.artistId)
+        }
     }
 }
 

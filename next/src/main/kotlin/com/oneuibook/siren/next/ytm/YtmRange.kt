@@ -30,6 +30,11 @@ class YtmRange(
     /** The wall clock (an address's expiry, the gap between two asks), and a wait between tries. */
     private val now: () -> Long = System::currentTimeMillis,
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
+    /**
+     * b97: the stream gave up (the range at byte `at` could not be had; `refreshed`: its address had been asked for
+     * again): told before the player hears of it, so the reason is kept ([YtmStream.noteBreak]).
+     */
+    private val broke: (audio: YtmAudio, at: Long, e: Throwable, refreshed: Boolean) -> Unit = { _, _, _, _ -> },
 ) {
     @Volatile var audio: YtmAudio = audio
         private set
@@ -61,7 +66,14 @@ class YtmRange(
      * The [i]-th range, waited for. A range fetched ahead that failed (the network gone for a while with the screen
      * off) is fetched once more now, before the player is told: the song goes on where it was.
      */
-    private fun take(i: Long): ByteArray {
+    private fun take(i: Long): ByteArray = try {
+        takeOnce(i)
+    } catch (e: IOException) {
+        if (!closed && e.message != "closed") runCatching { broke(audio, i * chunk, e, refreshedAt != 0L) }
+        throw e
+    }
+
+    private fun takeOnce(i: Long): ByteArray {
         var last: IOException? = null
         repeat(ROUNDS) {
             if (closed) throw IOException("closed")

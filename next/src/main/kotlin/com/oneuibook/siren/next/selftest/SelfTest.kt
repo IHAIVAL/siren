@@ -955,6 +955,19 @@ object SelfTest {
             }
             it.done(p.status, p.summary, p.detail.ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
         }
+        // (b97 "유튜브를 가져온건지 유튜브 뮤직이 맞는지": what YouTube Music says the playing song is)
+        if (playing != null) {
+            val type = com.oneuibook.siren.next.ytm.YtmStream.typeOf(playing)
+            add("youtube music", "what the playing song is").done(when (type) {
+                "MUSIC_VIDEO_TYPE_ATV" -> "PASS"
+                "" -> "SKIP"
+                else -> "WARN"
+            }, com.oneuibook.siren.next.ytm.YtmStream.typeWords(type), type.ifEmpty { null })
+        }
+        // (b97 "1분 넘어가면 끊기는": the last stream that broke while playing, where and how; no address)
+        val broke = com.oneuibook.siren.next.ytm.YtmStream.lastBreak
+        add("youtube music", "last stream that broke while playing").done(if (broke == null) "PASS" else "WARN",
+            broke ?: "none since the app started", broke)
         // (b92: why the last YouTube Music song did not start, each client's answer; no address)
         val miss = com.oneuibook.siren.next.ytm.YtmStream.lastMiss
         add("youtube music", "last song that did not start").done(if (miss == null) "PASS" else "WARN",
