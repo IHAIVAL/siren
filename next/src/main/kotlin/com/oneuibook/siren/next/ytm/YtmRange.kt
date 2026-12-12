@@ -27,11 +27,15 @@ class YtmRange(
     private val refresh: () -> YtmAudio?,
     private val ahead: Executor,
     private val chunk: Int = CHUNK,
+    /** The wall clock (an address's expiry, the gap between two asks), and a wait between tries. */
+    private val now: () -> Long = System::currentTimeMillis,
+    private val pause: (Long) -> Unit = { Thread.sleep(it) },
 ) {
     @Volatile var audio: YtmAudio = audio
         private set
     val size: Long get() = audio.bytes
-    @Volatile private var refreshed = false
+    /** When the address was last asked for again (0: never): a refusal soon after that one fails the song. */
+    @Volatile private var refreshedAt = 0L
     @Volatile private var closed = false
 
     private val chunks = object : LinkedHashMap<Long, CompletableFuture<ByteArray>>(16, 0.75f, true) {
@@ -53,17 +57,30 @@ class YtmRange(
         return n
     }
 
+    /**
+     * The [i]-th range, waited for. A range fetched ahead that failed (the network gone for a while with the screen
+     * off) is fetched once more now, before the player is told: the song goes on where it was.
+     */
     private fun take(i: Long): ByteArray {
-        val f = chunkAt(i)
-        return try {
-            f.get(WAIT_S, TimeUnit.SECONDS)
-        } catch (e: ExecutionException) {
-            synchronized(chunks) { if (chunks[i] === f) chunks.remove(i) }
-            throw (e.cause as? IOException) ?: IOException(e.cause)
-        } catch (e: TimeoutException) {
-            synchronized(chunks) { if (chunks[i] === f) chunks.remove(i) }
-            throw IOException("timed out")
+        var last: IOException? = null
+        repeat(ROUNDS) {
+            if (closed) throw IOException("closed")
+            val f = chunkAt(i)
+            try {
+                return f.get(WAIT_S, TimeUnit.SECONDS)
+            } catch (e: ExecutionException) {
+                synchronized(chunks) { if (chunks[i] === f) chunks.remove(i) }
+                val c = e.cause
+                // (refused, or answered wrong: no second round; only a network that was gone gets one)
+                if (c is YtmFetchError || c?.message?.let { m -> m == "the stream changed" || m == "closed" || m.startsWith("short range") } == true)
+                    throw (c as? IOException) ?: IOException(c)
+                last = (c as? IOException) ?: IOException(c)
+            } catch (e: TimeoutException) {
+                synchronized(chunks) { if (chunks[i] === f) chunks.remove(i) }
+                last = IOException("timed out")
+            }
         }
+        throw last ?: IOException("no bytes")
     }
 
     private fun chunkAt(i: Long): CompletableFuture<ByteArray> = synchronized(chunks) {
@@ -79,25 +96,37 @@ class YtmRange(
         var tries = 0
         while (true) {
             if (closed) throw IOException("closed")
+            // (an address about to expire, the song paused for hours or long: asked for again before it is refused)
+            if (audio.expiresAtMs - now() < EARLY_MS && now() - refreshedAt > REFRESH_GAP_MS) refresh(audio)
             val a = audio
             try {
                 val b = fetch(a.url, a.ua, from, to)
                 if (b.size.toLong() != to - from + 1) throw IOException("short range: ${b.size} of ${to - from + 1}")
                 return b
             } catch (e: YtmFetchError) {
-                // (the address expired or was refused: asked for again once, then the song fails)
-                if (e.code in REFUSED && !refreshed) {
-                    refreshed = true
-                    val fresh = refresh() ?: throw e
-                    if (fresh.bytes != a.bytes) throw IOException("the stream changed")
-                    audio = fresh
+                // (the address expired or was refused: asked for again, mid-song too; refused again right after: the song fails)
+                if (e.code in REFUSED && (refreshedAt == 0L || now() - refreshedAt > REFRESH_GAP_MS)) {
+                    if (!refresh(a)) throw e
                     continue
                 }
                 throw e
             } catch (e: IOException) {
+                if (e.message == "the stream changed") throw e
                 if (++tries >= TRIES) throw e
+                pause(BACKOFF_MS * tries)
             }
         }
+    }
+
+    /** A new address for the same stream; false when none came. Throws when YouTube now serves another file. */
+    private fun refresh(was: YtmAudio): Boolean = synchronized(this) {
+        // (another range's fetch asked already: its answer is taken)
+        if (audio !== was) return true
+        refreshedAt = maxOf(1L, now())
+        val fresh = refresh() ?: return false
+        if (fresh.bytes != was.bytes) throw IOException("the stream changed")
+        audio = fresh
+        true
     }
 
     fun close() {
@@ -108,12 +137,23 @@ class YtmRange(
     companion object {
         /** 512 KB a range: what googlevideo serves the VR client reliably (BitChord's measured figure). */
         const val CHUNK = 512 * 1024
-        /** Ranges fetched ahead of the one playing (at 128 kbps one range is ~32 s). */
-        const val AHEAD = 2
-        /** Ranges kept in memory (3 MB at most). */
-        const val KEEP = 6
+        /**
+         * Ranges fetched ahead of the one playing (at 128 kbps one range is ~32 s: two minutes ahead, so a network gap
+         * with the screen off is not heard).
+         */
+        const val AHEAD = 4
+        /** Ranges kept in memory (4 MB at most). */
+        const val KEEP = 8
         const val TRIES = 3
+        /** Wait before the next try of a range: this, then twice this. */
+        const val BACKOFF_MS = 400L
+        /** A range a read waits for is fetched again this many times over before the player hears of the failure. */
+        const val ROUNDS = 2
         const val WAIT_S = 30L
+        /** An address within this of its expiry is asked for again before use. */
+        const val EARLY_MS = 60_000L
+        /** Two asks for an address at least this far apart: a refusal right after a fresh one fails the song. */
+        const val REFRESH_GAP_MS = 60_000L
         val REFUSED = setOf(403, 404, 410)
 
         /** The app's fetch: https on YouTube's media hosts only, no redirects, the client's User-Agent. */

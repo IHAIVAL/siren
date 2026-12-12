@@ -160,22 +160,24 @@ object YtmStream {
     /**
      * The audio to play for [videoId]: the remembered one while its address is good for [EXPIRY_MARGIN_MS] more, else
      * each client in turn ([fresh]: ask again, the address was refused). Null when no client gave a playable format.
+     * [itag]: the format a playing song already reads (a new address for the same bytes mid-song), when offered.
      */
-    fun resolve(videoId: String, fresh: Boolean = false): YtmAudio? {
+    fun resolve(videoId: String, fresh: Boolean = false, itag: Int = 0): YtmAudio? {
         if (!isVideoId(videoId)) return null
         // (the player and the quality line ask at once when a song starts: one asks, the other takes its answer)
         val asked = clock()
         synchronized(locks.computeIfAbsent(videoId) { Any() }) {
-            cache[videoId]?.let { if ((!fresh || it.askedAtMs >= asked) && it.expiresAtMs - EXPIRY_MARGIN_MS > clock()) return it }
-            return ask(videoId)
+            cache[videoId]?.let { if ((!fresh || it.askedAtMs >= asked) && it.expiresAtMs - EXPIRY_MARGIN_MS > clock() && (itag == 0 || it.itag == itag)) return it }
+            return ask(videoId, itag)
         }
     }
 
     private val locks = ConcurrentHashMap<String, Any>()
 
-    private fun ask(videoId: String): YtmAudio? {
+    private fun ask(videoId: String, itag: Int = 0): YtmAudio? {
         for (c in CLIENTS) {
-            val a = ask(videoId, c).audio.firstOrNull()?.copy(askedAtMs = clock()) ?: continue
+            val offered = ask(videoId, c).audio
+            val a = ((if (itag != 0) offered.firstOrNull { it.itag == itag } else null) ?: offered.firstOrNull())?.copy(askedAtMs = clock()) ?: continue
             cache[videoId] = a
             return a
         }
@@ -221,4 +223,7 @@ object YtmStream {
 
     /** Forgets every remembered address (tests). */
     fun forget() = cache.clear()
+
+    /** Forgets [videoId]'s address: the next play asks for a new one (its stream broke mid-song). */
+    fun forget(videoId: String) { cache.remove(videoId) }
 }

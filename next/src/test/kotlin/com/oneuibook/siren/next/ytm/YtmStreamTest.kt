@@ -127,6 +127,19 @@ class YtmStreamTest {
         assertEquals("asked again when refused", 3, http.calls.size)
     }
 
+    @Test fun aNewAddressMidSongIsForTheSameFormat() {
+        // (the song reads Opus 251; a fresh answer would pick AAC 140 first: the same itag is kept, the bytes line up)
+        val http = FakeHttp { HttpResponse(200, answer(formats = full).toString()) }
+        YtmStream.http = http
+        now += 1_000
+        val a = YtmStream.resolve(vid, fresh = true, itag = 251)!!
+        assertEquals(251, a.itag)
+        assertEquals("Opus", a.codec)
+        // (not offered any more: the best one, the stream then checks the length)
+        YtmStream.forget(vid)
+        assertEquals(140, YtmStream.resolve(vid, fresh = true, itag = 999)!!.itag)
+    }
+
     @Test fun nothingPlayableIsNull() {
         YtmStream.http = FakeHttp { HttpResponse(200, answer("UNPLAYABLE", emptyList()).toString()) }
         assertNull(YtmStream.resolve(vid))
