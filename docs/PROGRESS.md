@@ -4950,3 +4950,15 @@ P2:
 - 5 + 7 (9d1ec250): 앨범면의 앨범 이름 → 앨범 페이지, 아티스트 이름 → 아티스트 페이지. 플레이어에서 앨범으로 가는 길은 커버 주소를 넘기고, 앨범 페이지는 없으면 곡들의 그림을 씀.
 - 테스트: 로컬 `:next:testDebugUnitTest` 단위 1020개 통과, behaviour 전부 통과(새 검사 B83-1, B83-5, B83-6, B83-6b, B83-13, B83-13b).
 [실기기]: 계획 문서 끝의 기기 확인 목록.
+
+### 애플뮤직 재생 클라이언트 제거 (12-12, Opus 스레드 "Remove Apple Music playback", 브랜치 `claude/project-thread-jjrwae`, `claude/project-thread-ys1lez` @ 787a6569 위)
+
+사용자 12-12 "애플뮤직의 재생 클라이언트 기능을 제거".
+
+- 지움 (eabb2e0c): 숨은 웹 플레이어 페이지(`AppleMusic`, 로그인·쿠키), `ApplePlayback`과 `PlayRouter`의 애플 분기, 애플 홈·보관함·목록·검색(`ApplePages`, `AppleKeep`), 계정 팝업 소스 토글·프로필 카드의 Apple Music, 검색 칩, 내비 소스 아이콘, 소스 배지, 자가 진단의 애플 웹 플레이어·재생 줄, `Source.APPLE`.
+- 남김(로그인 없음): ISRC로 찾는 TTML 가사, 움직이는 커버(이제 iTunes 앨범 검색 + 공개 앨범 페이지만. 로그인한 MusicKit 경로는 페이지와 함께 사라짐: Spotify 곡을 ISRC로 앨범에 잇던 길이 없어져 아티스트·앨범 이름이 다르면 못 찾을 수 있음), 아티스트 페이지의 애플 사진·로고.
+- 저장된 값: 예전 소스 "apple" → Spotify로 열림, 예전 검색 칩 "apple" → 고른 것 없음, 최근 재생의 애플 장소는 읽을 때 빠짐, "apple:" id는 TrackId가 아님(읽는 곳은 이미 모르는 접두어를 건너뜀). 공용 플레이리스트는 원래 로컬·Spotify 곡만 받아 애플 곡이 없음.
+- 문자열 (a90dca1e): 애플 재생에만 쓰던 17개와 `strings_apple_home.xml`을 영·한·일에서 지움. 검색 빈 화면 문구에서 Apple Music 연결 안내 뺌.
+- 기능과 함께 지운 테스트: AppleMusicTest(22), ApplePlaybackOrderTest(14), AppleHomeTest(7), UnplugTest.pausesAppleMusicThatPlays, AppleMotionTest.appleSongUsesItsOwnAlbum, AppleMotionTest.musicKitAnswersAreRead. 다른 소스로 옮긴 테스트: SearchScopeTest, SearchPageTest, SettingsTest, BrowseDataTest, MotionStoreTest, CanvasStoreTest, ScrobblerTest, RecentLocalTest. 새 테스트: BrowseDataTest.appleMusicKeptFromBeforeIsLeftOut.
+- 테스트: 로컬 `:next:testDebugUnitTest` 단위 976개 통과(첫 실행 실패 2개 = "apple:" id를 쓰던 CanvasStoreTest·ScrobblerTest, 내 변경, 고친 뒤 통과), `behaviourDebugUnitTest` 7개 묶음 전부 통과.
+[실기기]: 애플뮤직을 쓰던 폰에서 업데이트 후 앱이 열리는지, 계정 팝업 소스가 내 기기 음악 / Spotify / YouTube Music 셋인지, 검색 칩에 Apple Music이 없는지, 홈 최근 재생에 애플 타일이 없는지, 가사(Apple TTML)와 움직이는 커버가 그대로 나오는지.
