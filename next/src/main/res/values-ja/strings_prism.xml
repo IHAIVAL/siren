@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="lyr_src_ytm">YouTube Music (曲そのものの歌詞)</string>
+    <string name="ytm_subscribe">登録</string>
+    <string name="ytm_subscribed">登録済み</string>
+    <string name="ytm_subscribed_toast">YouTube Music でチャンネル登録しました</string>
+    <string name="ytm_unsubscribed_toast">YouTube Music の登録を解除しました</string>
+    <string name="ytm_dislike">低評価</string>
+    <string name="ytm_disliked_skip">低評価にして次の曲へ移ります</string>
 </resources>

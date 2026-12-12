@@ -36,6 +36,9 @@ object YtmPages {
         val related: List<BrowseItem> = emptyList(),
         val about: String = "",
         val moreSongs: String = "",
+        /** An artist's channel and whether the account subscribes to it (null: no subscribe button), 12-12 item 3. */
+        val channelId: String = "",
+        val subscribed: Boolean? = null,
     )
 
     /** The pages read this run, newest last (a page opened again shows at once and is read again behind it). */
@@ -70,6 +73,15 @@ object YtmPages {
         val songs = d.tracks.filter { it.playable }.take(max).map { song(it) }
         synchronized(kept) { kept[key] = Page(BrowseItem(Ytm.TYPE_PLAYLIST, browseId, "ytm:$browseId", d.title), songs) }
         return songs
+    }
+
+    /**
+     * Subscribes to [page]'s artist ([on]) or ends it, on the signed-in account (blocking: a worker thread); the kept page
+     * says so after. Throws [YtmError].
+     */
+    fun subscribe(key: String, page: Page, on: Boolean, catalog: YtmCatalog = this.catalog()) {
+        catalog.subscribe(page.channelId, on)
+        synchronized(kept) { kept[key]?.let { kept[key] = it.copy(subscribed = on) } }
     }
 
     /** A playlist is browsed as "VL" + its id (cards give "VLPL…", songs' links "PL…" / "OLAK5uy_…"). */
@@ -118,7 +130,7 @@ object YtmPages {
             }
         }
         val songs = d.tracks.filter { it.playable }.map { song(it) }
-        return Page(head, songs, Items.newestFirst(releases), related, d.meta, d.moreSongs)
+        return Page(head, songs, Items.newestFirst(releases), related, d.meta, d.moreSongs, d.channelId, d.subscribed)
     }
 
     /** An album card on an artist page as a release (its year, album or single). */

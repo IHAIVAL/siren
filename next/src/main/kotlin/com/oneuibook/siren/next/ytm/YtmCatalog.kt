@@ -69,6 +69,10 @@ data class YtmDetail(
     val artist: String = "",
     /** An artist page: the playlist of all its songs (its songs shelf's own link), "" when none (YTM pages, 12-12). */
     val moreSongs: String = "",
+    /** The channel its subscribe button names, "" when the page has none (upstream Prism B1A2, 12-12 item 3). */
+    val channelId: String = "",
+    /** Whether the signed-in account subscribes to [channelId]; null when the page has no subscribe button. */
+    val subscribed: Boolean? = null,
 )
 
 /** A YouTube Music request that failed: [code] is the HTTP status, or -1 when there was no answer. */
@@ -107,10 +111,11 @@ class YtmCatalog(
          * The only requests this makes: search and browse, and for a signed-in account (YTM mode) the up-next list,
          * likes and playlist edits. Never `player` (stream URLs are [YtmStream]'s own, signed out).
          */
-        private val ENDPOINTS = setOf("search", "browse", "next", "music/get_queue", "like/like", "like/removelike",
-            "browse/edit_playlist", "playlist/create", "account/account_menu")
+        private val ENDPOINTS = setOf("search", "browse", "next", "music/get_queue", "like/like", "like/removelike", "like/dislike",
+            "browse/edit_playlist", "playlist/create", "account/account_menu", "subscription/subscribe", "subscription/unsubscribe")
         /** Of [ENDPOINTS], the ones that only make sense signed in (they change the account or read it). */
-        val ACCOUNT_ENDPOINTS = setOf("like/like", "like/removelike", "browse/edit_playlist", "playlist/create", "account/account_menu")
+        val ACCOUNT_ENDPOINTS = setOf("like/like", "like/removelike", "like/dislike", "browse/edit_playlist", "playlist/create", "account/account_menu",
+            "subscription/subscribe", "subscription/unsubscribe")
 
         fun isAllowedUrl(url: String): Boolean {
             if (!url.startsWith(API_BASE)) return false
@@ -262,6 +267,24 @@ class YtmCatalog(
             }
         }
         return d
+    }
+
+    /**
+     * Subscribes the signed-in account to the channel [channelId] ([on]) or ends it (upstream Prism B1A2,
+     * subscription/subscribe|unsubscribe; 12-12 item 3). Throws [YtmError] (401 signed out, without a request).
+     */
+    fun subscribe(channelId: String, on: Boolean) {
+        require(channelId.isNotEmpty())
+        call(if (on) "subscription/subscribe" else "subscription/unsubscribe", JSONObject().put("channelIds", JSONArray().put(channelId)))
+    }
+
+    /**
+     * Gives the song [videoId] the signed-in account's dislike (upstream Prism B1A1 rate "dislike"; 12-12 item 3: the
+     * player then skips it). Throws [YtmError] (401 signed out, without a request).
+     */
+    fun dislike(videoId: String) {
+        require(YtmStream.isVideoId(videoId))
+        call("like/dislike", JSONObject().put("target", JSONObject().put("videoId", videoId)))
     }
 
     /** An artist's public channel id by name (old resolveArtistBrowseId), "" when none. */
@@ -503,8 +526,17 @@ object YtmParse {
             items(res, all, 100)
             for (s in all) if (s.playable) { val d = decorate(s); if (tracks.none { it.id == d.id }) tracks += d }
         }
+        // (12-12 item 3, upstream Prism B1A2: an artist's or channel's subscribe button, and whether it is on)
+        var channelId = ""
+        var subscribed: Boolean? = null
+        val subs = ArrayList<JSONObject>()
+        collect(res, "subscribeButtonRenderer", subs)
+        subs.firstOrNull()?.let { sb ->
+            val cid = sb.optString("channelId", "").ifEmpty { if (browseId.startsWith("UC")) browseId else "" }
+            if (cid.isNotEmpty()) { channelId = cid; subscribed = sb.optBoolean("subscribed", false) }
+        }
         return YtmDetail(browseId, kind, title, subtitle, meta, image, artistId, tracks, shelves,
-            artist = headerArtist.takeIf { it != "YouTube Music" }.orEmpty(), moreSongs = moreSongs)
+            artist = headerArtist.takeIf { it != "YouTube Music" }.orEmpty(), moreSongs = moreSongs, channelId = channelId, subscribed = subscribed)
     }
 
     /** Old extractAnyItemsRecursive: every list row and card under [node], up to [limit], each id once. */
