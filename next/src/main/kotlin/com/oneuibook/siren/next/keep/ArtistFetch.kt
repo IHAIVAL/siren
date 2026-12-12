@@ -133,8 +133,8 @@ object ArtistFetch {
                 val hf = hp?.let { ArtistArt.async { ArtistArt.picture(it.url) } }
                 val lf = lp?.let { ArtistArt.async { ArtistArt.picture(it.url) } }
                 // (R2) the page's colours and shape at once; the photo kept so far stays until the new one is in
-                r = r.copy(found = true, appleId = f.appleId, page = f.page, bg = f.bg, key = f.key, text1 = f.text1, motion = f.motion,
-                    shape = if (f.wide) ArtistKeep.SHAPE_WIDE else ArtistKeep.SHAPE_ROUND)
+                r = r.copy(found = true, appleId = f.appleId, page = f.page, bg = f.bg, key = f.key, text1 = f.text1, motion = f.motion, motionAspect = f.motionAspect,
+                    pageRead = ArtistKeep.PAGE_READ, shape = if (f.wide) ArtistKeep.SHAPE_WIDE else ArtistKeep.SHAPE_ROUND)
                 save(); saved = true
                 times.mark("colours drawn")
                 val h = with(ArtistArt) { hf?.answer() }

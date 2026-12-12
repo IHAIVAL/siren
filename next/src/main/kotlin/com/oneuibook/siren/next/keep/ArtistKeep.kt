@@ -35,6 +35,8 @@ class ArtistKeep(
         val thumb: String = "", val motion: String = "", val heroUrl: String = "", val logoUrl: String = "",
         val spotUrl: String = "", val spotBg: Int = 0, val spotKey: Int = 0, val spotThumb: String = "",
         val shape: Int = SHAPE_UNKNOWN,
+        /** The moving photo's width over its height. [pageRead]: how the page was read ([PAGE_READ]; older: read again). */
+        val motionAspect: Float = 1f, val pageRead: Int = 0,
     ) {
         /** The photo goes across the page (every record but a round one, Spotify's photo included). */
         val wide get() = shape != SHAPE_ROUND
@@ -43,6 +45,7 @@ class ArtistKeep(
             .put("aa", appleAt).put("af", found).put("ai", appleId).put("ap", page)
             .put("bg", bg).put("k", key).put("t1", text1).put("hw", heroW).put("hh", heroH).put("lw", logoW).put("lh", logoH)
             .put("th", thumb).put("mv", motion).put("hu", heroUrl).put("lu", logoUrl).put("su", spotUrl).put("sb", spotBg).put("sk", spotKey).put("st", spotThumb)
+            .put("ma", motionAspect.toDouble()).put("pr", pageRead)
 
         companion object {
             fun of(o: JSONObject) = Rec(
@@ -51,6 +54,7 @@ class ArtistKeep(
                 o.optInt("bg"), o.optInt("k"), o.optInt("t1"), o.optInt("hw"), o.optInt("hh"), o.optInt("lw"), o.optInt("lh"),
                 o.optString("th"), o.optString("mv"), o.optString("hu"), o.optString("lu"), o.optString("su"), o.optInt("sb"), o.optInt("sk"), o.optString("st"),
                 o.optInt("sh", SHAPE_UNKNOWN),
+                o.optDouble("ma", 1.0).toFloat(), o.optInt("pr", 0),
             )
         }
     }
@@ -67,6 +71,8 @@ class ArtistKeep(
         const val SEEN_MAX = 200
         /** The head's shape (G12 12-1): not in the record yet, the photo across the page, the round photo. */
         const val SHAPE_UNKNOWN = 0
+        /** 2 = b92: every video key of the head read for the moving photo (a page read before is read again once). */
+        const val PAGE_READ = 2
         const val SHAPE_WIDE = 1
         const val SHAPE_ROUND = 2
         const val HERO = "hero.jpg"
@@ -138,7 +144,7 @@ class ArtistKeep(
      * drawn the wrong way for [FOUND_MS] (G12 12-1).
      */
     fun due(r: Rec?, t: Long = now()): Boolean = r == null || r.appleAt == 0L ||
-        (r.found && r.shape == SHAPE_UNKNOWN) || t - r.appleAt > (if (r.found) FOUND_MS else NONE_MS)
+        (r.found && (r.shape == SHAPE_UNKNOWN || r.pageRead < PAGE_READ)) || t - r.appleAt > (if (r.found) FOUND_MS else NONE_MS)
 
     /**
      * Keeps [r] and the files given (null: the kept one stays; an empty array: taken away), as "mine" when the artist is

@@ -123,7 +123,8 @@ object ArtistLook {
      * the blurred backdrop.
      */
     data class Shown(val bg: Int, val key: Int, val text1: Int, val thumb: String, val hero: File?, val logo: File?,
-                     val logoW: Int, val logoH: Int, val apple: Boolean, val motion: String = "", val wide: Boolean = true)
+                     val logoW: Int, val logoH: Int, val apple: Boolean, val motion: String = "", val wide: Boolean = true,
+                     val motionAspect: Float = 1f)
 
     fun shown(keep: ArtistKeep, r: ArtistKeep.Rec?, apple: Boolean): Shown? {
         if (r == null) return null
@@ -134,7 +135,7 @@ object ArtistLook {
             val hero = keep.file(r.id, ArtistKeep.HERO)
             val thumb = if (hero != null) r.thumb.ifEmpty { r.spotThumb } else r.spotThumb.ifEmpty { r.thumb }
             return Shown(r.bg, r.key, r.text1, thumb, hero ?: keep.file(r.id, ArtistKeep.SPOT), logo,
-                if (logo != null) r.logoW else 0, if (logo != null) r.logoH else 0, true, r.motion, r.wide)
+                if (logo != null) r.logoW else 0, if (logo != null) r.logoH else 0, true, r.motion, r.wide, r.motionAspect)
         }
         // (12-1: Spotify's photo has no padded band, so it keeps the full-width shape)
         if (r.spotBg == 0) return null
@@ -294,8 +295,10 @@ private fun WideHead(title: String, spotImage: String?, shown: ArtistLook.Shown?
             // (A8) the moving photo over it, online only, never kept; square, cut like the photo (from its top)
             val motion = shown?.motion.orEmpty()
             if (motion.isNotEmpty() && ArtistMotion.wanted(LocalContext.current)) {
-                val side = max(pageW.value, h.value).dp
-                Box(Modifier.align(Alignment.TopCenter).wrapContentSize(Alignment.TopCenter, unbounded = true).requiredSize(side)) {
+                // (a square one cut like the photo; a wide one (b92) as wide as it takes to cover the head, its own shape)
+                val ar = shown?.motionAspect?.takeIf { it > 0f } ?: 1f
+                val mw = if (ar == 1f) max(pageW.value, h.value) else max(pageW.value, h.value * ar)
+                Box(Modifier.align(Alignment.TopCenter).wrapContentSize(Alignment.TopCenter, unbounded = true).requiredSize(mw.dp, (mw / ar).dp)) {
                     ArtistMotion.Layer(motion, Modifier.matchParentSize())
                 }
             }

@@ -66,6 +66,23 @@ class ArtistArtTest {
         assertFalse(asked.any { it.contains("uo=4") })
     }
 
+    /** b92 (user 12-12, Imagine Dragons stood still): any video key of the head, the square first, else a wide one with its shape. */
+    @Test fun theMovingPhotoIsReadFromAnyVideoKeyOfTheHead() {
+        val wideOnly = org.json.JSONObject("""{"artistLogo":null,"videoArtwork":null,"wideVideoArtwork":{"dictionary":{
+            "motionArtistWide16x9":{"video":"https://mvod.itunes.apple.com/itunes-assets/HLSMusic/id/W.m3u8"},
+            "motionArtistFullscreen16x9":{"video":"https://mvod.itunes.apple.com/itunes-assets/HLSMusic/id/F.m3u8"}}}}""")
+        val (url, ar, keys) = ArtistArt.pickMotion(wideOnly)
+        assertEquals("https://mvod.itunes.apple.com/itunes-assets/HLSMusic/id/W.m3u8", url)
+        assertEquals(16f / 9f, ar, 0.001f)
+        assertTrue(keys.contains("videoArtwork=null")); assertTrue(keys.contains("wideVideoArtwork.motionArtistWide16x9"))
+        val both = org.json.JSONObject("""{"videoArtwork":{"motionArtistSquare1x1":{"video":"https://mvod.itunes.apple.com/a/S.m3u8"}},
+            "wideVideoArtwork":{"motionArtistWide16x9":{"video":"https://mvod.itunes.apple.com/a/W.m3u8"}}}""")
+        assertEquals("https://mvod.itunes.apple.com/a/S.m3u8" to 1f, ArtistArt.pickMotion(both).let { it.first to it.second })
+        // (only Apple's hosts)
+        val evil = org.json.JSONObject("""{"videoArtwork":{"motionArtistSquare1x1":{"video":"https://evil.example.com/S.m3u8"}}}""")
+        assertEquals("", ArtistArt.pickMotion(evil).first)
+    }
+
     @Test fun aSameNamedArtistWithoutTheseSongsIsTurnedAway() {
         vaundy()
         // Spotify's songs are the other VAUNDY's: Vaundy (1487570516) is not taken, its page never read
