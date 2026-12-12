@@ -108,13 +108,22 @@ class UnifiedPlaylists(
         }
     }
 
-    /** One shared playlist (old Playlist). */
-    data class Playlist(val id: String, val name: String, val desc: String = "", val tracks: List<Entry> = emptyList()) {
-        /** The first song's picture (old coverArt). */
-        fun coverArt(): String = tracks.firstOrNull { it.art.isNotEmpty() }?.art.orEmpty()
+    /**
+     * One shared playlist (old Playlist). [cover]: the picture the user chose (b83 item 9): a photo kept in
+     * [coverFile] as a picture key ("file://…?v=…", read by LocalArt), or one of its songs' pictures; "" = the first
+     * song's, as before.
+     */
+    data class Playlist(val id: String, val name: String, val desc: String = "", val tracks: List<Entry> = emptyList(), val cover: String = "") {
+        /** The playlist's picture, the one place every list row, page, sheet and the player read it from (old coverArt). */
+        fun coverArt(): String = cover.ifEmpty { autoCover() }
+        /** The first song's picture: the cover when none was chosen. */
+        fun autoCover(): String = tracks.firstOrNull { it.art.isNotEmpty() }?.art.orEmpty()
+        /** The songs' pictures, each once, in order: what the cover can be chosen from. */
+        fun songCovers(): List<String> = tracks.map { it.art }.filter { it.isNotEmpty() }.distinct()
         val liked: Boolean get() = id == LIKED_ID
 
-        fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("desc", desc).put("tracks", JSONArray().also { a -> tracks.forEach { a.put(it.toJson()) } })
+        fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("desc", desc).put("cover", cover)
+            .put("tracks", JSONArray().also { a -> tracks.forEach { a.put(it.toJson()) } })
 
         companion object {
             fun fromJson(o: JSONObject?): Playlist? {
@@ -124,7 +133,7 @@ class UnifiedPlaylists(
                 val a = o.optJSONArray("tracks")
                 val l = ArrayList<Entry>()
                 if (a != null) for (i in 0 until a.length()) Entry.fromJson(a.optJSONObject(i))?.let { l += it }
-                return Playlist(id, name, o.optString("desc", ""), l)
+                return Playlist(id, name, o.optString("desc", ""), l, o.optString("cover", ""))
             }
         }
     }
@@ -138,6 +147,9 @@ class UnifiedPlaylists(
         const val PREF_LIKES_TAKEN = "likes_taken_from_spotify"
         /** The playing place's uri of a shared playlist (old "upl:<id>"). */
         const val URI_PREFIX = "upl:"
+        /** The folder of the chosen photos: the one LocalArt reads "file://" keys from (with the phone albums' own covers). */
+        const val COVER_DIR = "covers"
+        private const val FILE_KEY = "file://"
 
         /** Title or artist without brackets, "feat." parts, " - Remastered" tails, case, spaces and punctuation. */
         fun norm(s: String?): String {
@@ -212,7 +224,7 @@ class UnifiedPlaylists(
             val f = file()
             if (f.isFile && f.length() in 1..(2L * 1024 * 1024)) {
                 val a = JSONArray(f.readText(StandardCharsets.UTF_8))
-                for (i in 0 until a.length()) Playlist.fromJson(a.optJSONObject(i))?.let { l += it }
+                for (i in 0 until a.length()) Playlist.fromJson(a.optJSONObject(i))?.let { l += it.copy(cover = checkedCover(it)) }
             }
         }
         cache = l
@@ -273,10 +285,55 @@ class UnifiedPlaylists(
             if (i < 0) return false
             l.removeAt(i)
             save(l)
+            runCatching { coverFile(id).delete() }
             true
         }
         if (gone) sync?.deleted(id)
         return gone
+    }
+
+    // ---- the chosen cover (b83 item 9)
+
+    /** Where [id]'s chosen photo is kept: `covers/<id>.jpg` (ids start "upl_", so no phone album's cover is named so). */
+    fun coverFile(id: String): File = File(File(dir, COVER_DIR), "$id.jpg")
+
+    /**
+     * A stored [Playlist.cover] as it can be shown: a photo's key points at this folder's [coverFile] again (the files
+     * folder may have moved) and is dropped when the file is gone; anything else as it is.
+     */
+    private fun checkedCover(p: Playlist): String {
+        // (a phone album's own cover chosen from the songs is a "file://" key too, but of another file)
+        if (!p.cover.startsWith(FILE_KEY) || !p.cover.substringBefore('?').endsWith("/$COVER_DIR/${p.id}.jpg")) return p.cover
+        val f = coverFile(p.id)
+        if (!f.isFile) return ""
+        return FILE_KEY + f.absolutePath + "?v=" + p.cover.substringAfterLast("?v=", "0")
+    }
+
+    /**
+     * [id]'s cover is one of its songs' pictures ([art] among [Playlist.songCovers]), or the first song's again ([art]
+     * ""); a photo chosen before is deleted. False for anything else.
+     */
+    fun setCover(id: String, art: String): Boolean = synchronized(lock) {
+        val l = loaded()
+        val p = l.firstOrNull { it.id == id } ?: return false
+        if (art.isNotEmpty() && art !in p.songCovers()) return false
+        runCatching { coverFile(id).delete() }
+        if (p.cover != art) { replace(l, p.copy(cover = art)); save(l) }
+        true
+    }
+
+    /**
+     * [id]'s cover is the photo just written to [coverFile]. The key changes with every photo ([stamp]), so no picture
+     * kept in memory under the last one is shown. False when the file isn't there.
+     */
+    fun coverFromFile(id: String, stamp: Long = System.currentTimeMillis()): Boolean = synchronized(lock) {
+        val l = loaded()
+        val p = l.firstOrNull { it.id == id } ?: return false
+        val f = coverFile(id)
+        if (!f.isFile || f.length() == 0L) return false
+        replace(l, p.copy(cover = FILE_KEY + f.absolutePath + "?v=" + stamp))
+        save(l)
+        true
     }
 
     // ---- likes kept in the app
