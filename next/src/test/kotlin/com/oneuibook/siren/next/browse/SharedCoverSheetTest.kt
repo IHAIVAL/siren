@@ -4,9 +4,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -59,12 +56,10 @@ class SharedCoverSheetTest {
         pls.addEntries(id, listOf(sp("1", "https://i.scdn.co/image/a"), sp("2", "https://i.scdn.co/image/b"), sp("3", "https://i.scdn.co/image/a")))
         var photos = 0
         var closed = 0
-        var shown by mutableIntStateOf(0)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        act.setContent {
-            val p = pls.get(id)!!
-            androidx.compose.runtime.key(shown) { CoverSheet(f.model, p, { photos++ }) { closed++ } }
-        }
+        // (shown afresh after a change, as the page does: under Robolectric a later frame may never come after other UI tests)
+        fun show() { val p = pls.get(id)!!; act.setContent { CoverSheet(f.model, p, { photos++ }) { closed++ } } }
+        show()
         fun nodes(): List<SemanticsNode> {
             repeat(20) { Thread.sleep(10); ShadowLooper.idleMainLooper(30, java.util.concurrent.TimeUnit.MILLISECONDS) }
             val r = root(act.window.decorView)!!
@@ -88,7 +83,7 @@ class SharedCoverSheetTest {
         assertEquals("https://i.scdn.co/image/b", pls.get(id)!!.coverArt())
         assertEquals(R.string.upl_cover_done, f.model.menu.notice)
 
-        shown++
+        show()
         assertTrue("chosen: the way back is there", str(R.string.upl_cover_auto) in texts())
         tapText(str(R.string.upl_cover_auto))
         assertEquals("", pls.get(id)!!.cover)
