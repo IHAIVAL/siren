@@ -257,7 +257,7 @@ class LayoutTest {
         assertTrue("cover in the column, centred, over the card: ${one.cover}", near(one.cover.cx, col / 2f) && one.cover.l >= -0.01f &&
             one.cover.r <= col + 0.01f && one.cover.w >= col * 0.9f)
         assertTrue("the small card 8dp in from the column's sides: ${one.plateau}",
-            near(one.plateau.l, 8f) && near(one.plateau.r, col - 8f) && near(one.plateau.b, 792f) &&
+            near(one.plateau.l, 8f) && near(one.plateau.r, col - 8f) && near(one.plateau.b, 800f - Classic.STRIP_DOCK_GAP) &&
             near(one.plateau.h, PlateauRows.compactH(one.form)) && near(one.plateauCompact, 1f))
         assertEquals("no small card without panes", 0f, none.plateauCompact, 0f)
         assertTrue("the cover clear of the card", one.cover.b <= one.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
@@ -281,8 +281,8 @@ class LayoutTest {
         assertEquals("⋮ further down: 8dp under the status bar", 8f, Layout.infoTop(0f, queue.sheetPanel, queue.more.offset(0f, 100f)), 0.1f)
         val two = at(1f, pane2 = 1f)
         // (a third: the cover the column's width, half the room over it above; the small card 8dp in)
-        assertTrue("1:1:1 cover ${two.cover}", near(two.cover.l, 0f) && near(two.cover.r, 1400f / 3f, 0.1f) && near(two.cover.t, 82f, 0.6f) && near(two.plateau.l, 8f) &&
-            near(two.plateau.r, 1400f / 3f - 8f, 0.1f) && near(two.plateau.t, 645f, 0.6f) && two.cover.b <= two.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
+        assertTrue("1:1:1 cover ${two.cover}", near(two.cover.l, 0f) && near(two.cover.r, 1400f / 3f, 0.1f) && near(two.cover.t, 82f - (Classic.STRIP_DOCK_GAP - 8f) / 2f, 0.6f) && near(two.plateau.l, 8f) &&
+            near(two.plateau.r, 1400f / 3f - 8f, 0.1f) && near(two.plateau.t, 645f - (Classic.STRIP_DOCK_GAP - 8f), 0.6f) && two.cover.b <= two.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
         assertTrue("1:1:1 strip under the card ${two.strip}", near(two.strip.l, two.plateau.l) && near(two.strip.r, two.plateau.r))
         // (b68 Z4: the first pane's buttons end at that pane's edge, clear of the second pane, where the queue's are)
         assertTrue("1:1:1 the first pane's buttons in their pane ${two.chips} ${two.pane2}", two.chips.r <= two.pane2.l)

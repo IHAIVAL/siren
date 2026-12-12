@@ -77,7 +77,11 @@ object Classic {
     const val SHORT_CARD_CUT = 30f
     const val PHONE_SIDE_CARD_CUT = 16f
     const val TITLE_TO_SEEK = 82f
-    const val STRIP_DOCK_GAP = 8f
+    /**
+     * The card's foot over the 재생 중 strip (b67, user "…재생중바-플래토 사이 간격은 줄여": 14 → 8; user 12-12 "플래토 아래
+     * 여백 좀 좁지 않나": 8 → 12, between the two).
+     */
+    const val STRIP_DOCK_GAP = 12f
     const val LAND_COL_MARGIN = 32f
     const val LAND_BLEED_SHARE = 0.05f
     /**

@@ -51,7 +51,12 @@ class ClassicTest {
         val oldStrip0 = d["view:wideStrip"] ?: d["view:actionPill"]
         val oldGap = if (oldStrip0 != null) oldStrip0.t - d.getValue("view:infoCard").b else Classic.STRIP_DOCK_GAP
         // (two columns centre their block in the window: it comes down half the strip's way)
-        val lift = if (form == Classic.Form.TWO_COL) stripDown / 2f else stripDown + maxOf(0f, oldGap - Classic.STRIP_DOCK_GAP)
+        // (user 12-12 "플래토 아래 여백 좀 좁지 않나": the gap 8 → STRIP_DOCK_GAP; the card that much higher, half of it
+        // where the block is centred)
+        val gapMore = Classic.STRIP_DOCK_GAP - 8f
+        val lift = if (form == Classic.Form.TWO_COL) (stripDown - gapMore) / 2f else stripDown + maxOf(0f, oldGap - 8f) - gapMore
+        // (the cover of two columns sits in its own column, not on the card: it keeps the strip's half way down)
+        val coverLift = if (form == Classic.Form.TWO_COL) stripDown / 2f else lift
         // (b67, the user's word 12-07 "플래토 상하 좀 더 줄이지? 아티스트 탭 뒤로 재생바 물결 지나가게 하고 여타 여백좀
         // 줄이면", a fifth place, the phone-shaped cards: the buttons [ft] lower (less foot), the bar and times with them,
         // the title [ft] lower and the card's top [trim] lower in all (less room over the title); the cover has that much
@@ -75,9 +80,9 @@ class ClassicTest {
             val size = oldArt.b - oldArt.t + lift + trim
             val mid = (oldArt.l + oldArt.r) / 2f
             near("cover", rest.cover, R(mid - size / 2f, oldArt.t, mid + size / 2f, oldArt.t + size))
-        } else if ((down > 0f || lift > 0f || trim > 0f) && form != Classic.Form.V4 && oldArt != null) {
+        } else if ((down > 0f || coverLift > 0f || trim > 0f) && form != Classic.Form.V4 && oldArt != null) {
             val c = rest.cover
-            val most = maxOf(0f, down) + lift + trim
+            val most = maxOf(0f, down) + coverLift + trim
             assertEquals("$shot cover: Next $c vs old $oldArt, at most $most lower", true, abs(c.l + pane.l - oldArt.l) <= 1.2f && abs(c.w - (oldArt.r - oldArt.l)) <= 1.2f &&
                 abs(c.h - (oldArt.b - oldArt.t)) <= 1.2f && c.t + pane.t >= oldArt.t - 1.2f && c.t + pane.t <= oldArt.t + most + 1.2f)
         } else if (form == Classic.Form.V4 && oldArt != null) {
@@ -96,7 +101,7 @@ class ClassicTest {
         near("plateau", rest.card, if (form == Classic.Form.TWO_COL && oldCard != null)
             oldCard.copy(l = pane.l + (pane.r - pane.l) / 2f + Classic.TWO_COL_M, r = pane.r - Classic.TWO_COL_M) else oldCard?.copy(t = oldCard.t + down + trim)?.let { if (fitTo != null) it.copy(l = fitTo.l, r = fitTo.r) else it })
         val oldStrip = (d["view:wideStrip"] ?: d["view:actionPill"]?.let { R(pane.l + Classic.PLATEAU_FLOAT, it.t, pane.r - Classic.PLATEAU_FLOAT, it.t + rest.strip.h) })
-            ?.let { val k = if (form == Classic.Form.TWO_COL) lift else stripDown; it.copy(t = it.t + k, b = it.b + k) }
+            ?.let { val k = if (form == Classic.Form.TWO_COL) (stripDown + gapMore) / 2f else stripDown; it.copy(t = it.t + k, b = it.b + k) }
         near("strip", rest.strip, if (form == Classic.Form.TWO_COL && oldStrip != null) oldStrip.copy(l = pane.l + (pane.r - pane.l) / 2f + Classic.TWO_COL_M, r = pane.r - Classic.TWO_COL_M)
             else if (fitTo != null) oldStrip?.copy(l = fitTo.l, r = fitTo.r) else oldStrip)
         near("more", rest.more.let { Box(it.l + pane.l, it.t, it.r + pane.l, it.b).offset(-pane.l, 0f) }, d["view:more"]?.let { R(it.l, it.t, it.r, it.b) })
