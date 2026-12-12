@@ -32,4 +32,13 @@ class AmbientStrengthTest {
         // (inside the clip the same at every strength)
         assertEquals(at(make(0.3f), 400f), at(make(1.8f), 400f))
     }
+
+    /** b84 (user 12-12 "평균값 블러 하나만"): the clip's frames become one, each pixel their average; the glow no longer follows the clip. */
+    @Test fun theFramesAveragedIntoOne() {
+        val red = IntArray(4) { 0xFFFF0000.toInt() }
+        val blue = IntArray(4) { 0xFF0000FF.toInt() }
+        val avg = Ambient.average(listOf(red, blue))!!
+        assertEquals(0xFF7F007F.toInt(), avg[0])
+        assertEquals(null, Ambient.average(emptyList()))
+    }
 }

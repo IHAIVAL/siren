@@ -3,14 +3,7 @@
     <!-- Canvas ambient glow settings + the player's temporary Canvas off (12-08) -->
     <string name="canvas_ambient">Glow around the video</string>
     <string name="canvas_ambient_strength">Glow strength</string>
-    <string name="canvas_ambient_speed">Colour response</string>
-    <string name="canvas_speed_slowest">Slowest</string>
-    <string name="canvas_speed_slow">Slow</string>
-    <string name="canvas_speed_calm">Calm</string>
-    <string name="canvas_speed_normal">Normal</string>
-    <string name="canvas_speed_fast">Fast</string>
-    <string name="canvas_speed_s">%1$s s</string>
-    <string name="canvas_ambient_note">The glow takes its colours from the Canvas video. Strength sets how bright it stays away from the video; response sets how quickly it follows the video\'s colours.</string>
+    <string name="canvas_ambient_note">The glow is one still blur of the Canvas video\'s average colours. Strength sets how bright it stays away from the video.</string>
     <string name="canvas_off_now">Turn off Canvas for now</string>
     <string name="canvas_on_again">Turn Canvas back on</string>
 </resources>

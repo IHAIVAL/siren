@@ -30,6 +30,24 @@ object Ambient {
 
     class Glow(val px: IntArray, val w: Int, val h: Int)
 
+    /**
+     * The clip's frames as one (b84, user 12-12 "앰비언트 모든 화면에서 실시간 제거하고 걍 평균값 블러 하나만 띄우기"):
+     * each pixel the average of that pixel over all [frames], so the glow is made once per clip and stays, never
+     * following the clip's moving colours. Null when there are none.
+     */
+    fun average(frames: List<IntArray>): IntArray? {
+        val n = frames.size
+        if (n == 0) return null
+        val len = frames.minOf { it.size }
+        val out = IntArray(len)
+        for (i in 0 until len) {
+            var a = 0L; var r = 0L; var g = 0L; var b = 0L
+            for (f in frames) { val c = f[i]; a += (c ushr 24) and 0xFF; r += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF }
+            out[i] = ((a / n).toInt() shl 24) or ((r / n).toInt() shl 16) or ((g / n).toInt() shl 8) or (b / n).toInt()
+        }
+        return out
+    }
+
     /** The grid's size for a [sw] × [sh] stage. */
     fun grid(sw: Float, sh: Float): Pair<Int, Int> {
         val cell = max(sw, sh) / CELLS

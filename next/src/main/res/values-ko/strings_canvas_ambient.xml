@@ -3,14 +3,7 @@
     <!-- Canvas ambient glow settings + the player's temporary Canvas off (12-08) -->
     <string name="canvas_ambient">영상 주변 앰비언트</string>
     <string name="canvas_ambient_strength">앰비언트 강도</string>
-    <string name="canvas_ambient_speed">색 응답 속도</string>
-    <string name="canvas_speed_slowest">아주 느리게</string>
-    <string name="canvas_speed_slow">느리게</string>
-    <string name="canvas_speed_calm">차분하게</string>
-    <string name="canvas_speed_normal">보통</string>
-    <string name="canvas_speed_fast">빠르게</string>
-    <string name="canvas_speed_s">%1$s초</string>
-    <string name="canvas_ambient_note">영상 주변 빛은 Canvas 영상의 색을 따라가요. 강도는 영상에서 먼 곳의 밝기, 응답 속도는 영상의 색을 따라가는 빠르기예요.</string>
+    <string name="canvas_ambient_note">영상 주변 빛은 Canvas 영상의 평균 색으로 만든 블러 하나예요. 강도는 영상에서 먼 곳의 밝기예요.</string>
     <string name="canvas_off_now">Canvas 잠시 끄기</string>
     <string name="canvas_on_again">Canvas 다시 켜기</string>
 </resources>
