@@ -134,6 +134,14 @@ dependencies {
     // Lyric videos' burned-in Korean lines read on the phone (lyrics/VideoOcr.kt: PaddleOCR models run by ONNX Runtime,
     // as 0.20.0; user 12-06 approved it for Next). Version as the old app's (1.32.0).
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    // YouTube Music played from the signed-in account (Premium audio), as BitChord does: InnerTubeX's client catalogue,
+    // player cipher (QuickJS) and PO-token contracts. User card 12-13 02:12 KST "InnerTubeX 라이브러리 추가"; GPL-3.0
+    // (MetrolistGroup/innertubex, tag v0.7.0, JitPack): the APK that carries it is a GPL-3.0 work. Its HTTP client is
+    // Ktor's (the version it is built with, 3.5.2), on the platform's own connection (no OkHttp).
+    implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.7.0")
+    implementation("io.ktor:ktor-client-android:3.5.2")
+    implementation("io.ktor:ktor-client-content-negotiation:3.5.2")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
