@@ -155,7 +155,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             }
         }
         when (got) {
-            Loaded.Loading -> item { Spinner(140) }
+            Loaded.Loading -> item { Skeleton.TrackRows(DETAIL_STANDINS, numbered = DetailLoad.isAlbum(item) || item.type == "audiobook") }
             is Loaded.Failed -> item {
                 // (API diet A6: Spotify's wait says how long and asks again itself; anything else can be tried again)
                 LoadFailed(got) { attempt++ }
@@ -229,7 +229,7 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
                     }
                 }
                 when (got) {
-                    Loaded.Loading -> item { Spinner(140) }
+                    Loaded.Loading -> item { Skeleton.AlbumRows(DETAIL_STANDINS, wide) }
                     is Loaded.Failed -> item { LoadFailed(got) { retry() } }
                     is Loaded.Ok -> {
                         if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
@@ -246,3 +246,6 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
         }
     }
 }
+
+/** How many song rows stand in while a list or an album loads: about a screen of them. */
+internal const val DETAIL_STANDINS = 10

@@ -239,7 +239,7 @@ object LocalPages {
             !st.permitted -> item(key = "local_perm") {
                 MessageCard(BIcon.NOTE, stringResource(R.string.local_permission), stringResource(R.string.allow), a::askLocalPermission)
             }
-            !st.loaded -> item(key = "local_wait") { Spinner(200) }
+            !st.loaded -> item(key = "local_wait") { Skeleton.TrackRows(DETAIL_STANDINS) }
             st.songs.isEmpty() -> item(key = "local_none") { MessageCard(BIcon.NOTE, stringResource(R.string.local_empty)) }
             else -> return false
         }

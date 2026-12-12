@@ -69,7 +69,7 @@ fun LibraryPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refres
             var attempt by remember { mutableStateOf(0) }
             val got = rememberLoaded(m.spotify, Triple("lib_saved", refresh, attempt)) { Items.of(m.spotify.page("/me/tracks?limit=20")) }
             when (got) {
-                Loaded.Loading -> Spinner(120)
+                Loaded.Loading -> Skeleton.TrackCard(5)
                 is Loaded.Failed -> LoadFailed(got) { attempt++ }
                 is Loaded.Ok -> {
                     val l = got.value
@@ -161,7 +161,7 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
             else EntityRow(it) { m.openItem(it, a) }
         }
         val f = failed
-        if (loading) item { Spinner(90) }
+        if (loading) item { if (tracks) Skeleton.TrackRows(if (all.isEmpty()) DETAIL_STANDINS else 3) else Skeleton.EntityRows(if (all.isEmpty()) DETAIL_STANDINS else 3, r.kind == "artists") }
         else if (f != null && r.kind == "episodes" && (f.code == 401 || f.code == 403) && all.isEmpty()) item { Caption(stringResource(R.string.lib_episodes_scope)) }
         else if (f != null) item { LoadFailed(f) { attempt++ } }
         else if (all.isEmpty()) item { Caption(stringResource(R.string.empty)) }

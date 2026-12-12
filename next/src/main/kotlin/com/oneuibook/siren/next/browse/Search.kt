@@ -205,7 +205,7 @@ private fun SpotifySearch(m: BrowseModel, a: BrowseActions, q: String, run: Int,
         Results(sub("tracks"), sub("artists"), sub("albums"), sub("playlists"), sub("shows"), sub("episodes"), sub("audiobooks"))
     }
     when (got) {
-        Loaded.Loading -> Spinner(160)
+        Loaded.Loading -> Skeleton.TrackRows(8)
         is Loaded.Failed -> {
             val wait = m.spotify.browseWaitMs()
             Caption(when (SearchPlan.problem(got.code, got.reason, m.loggedIn())) {
