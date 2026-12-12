@@ -80,6 +80,12 @@ class MainActivity : ComponentActivity() {
         if (!com.oneuibook.siren.next.ci.Ci.on) app.sync.onAppEvent()
     }
 
+    /** b83 item 12: back from the system's output switcher (or any window over the app): the output is read again. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) runCatching { app.routes.recheck() }
+    }
+
     override fun onPause() {
         com.oneuibook.siren.next.apple.AppleMusic.persist()   // (the Apple sign-in's cookies on disk before the app can be closed)
         super.onPause()

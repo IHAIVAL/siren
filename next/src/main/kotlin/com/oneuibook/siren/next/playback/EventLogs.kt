@@ -31,5 +31,8 @@ object EventLogs {
      */
     val signIn = RingLog(30)
 
+    /** b83 item 12: output picks on this phone and what came of them, by kind only (never a Bluetooth device's name). */
+    val output = RingLog()
+
     fun device(type: String?, id: String?): String = (type?.ifEmpty { null } ?: "?") + "/" + (id?.take(4) ?: "-")
 }

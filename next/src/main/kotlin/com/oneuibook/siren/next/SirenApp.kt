@@ -268,6 +268,7 @@ class SirenApp : Application() {
             recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.RECORD))
         com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
+        routes.localSong = { store.value.track?.id?.source == com.oneuibook.siren.next.state.Source.LOCAL }
         // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
         browse = com.oneuibook.siren.next.browse.BrowseModel(
             com.oneuibook.siren.next.spotify.SpotifyBrowse(api, java.io.File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,

@@ -45,9 +45,20 @@ class LocalVoice private constructor(private val mp: MediaPlayer) : Voice {
     override val position: Long get() = if (ready && !gone) runCatching { mp.currentPosition.toLong() }.getOrDefault(0L) else 0L
     override val duration: Long get() = if (ready && !gone) runCatching { mp.duration.toLong().coerceAtLeast(0L) }.getOrDefault(0L) else 0L
     override val playing: Boolean get() = ready && !gone && runCatching { mp.isPlaying }.getOrDefault(false)
-    override fun release() { gone = true; runCatching { mp.release() } }
+    override fun release() { gone = true; synchronized(live) { live.remove(this) }; runCatching { mp.release() } }
 
     companion object {
+        /** b83 item 12: the players alive, so a picked output reaches the one playing at once. */
+        private val live = HashSet<LocalVoice>()
+        @Volatile private var preferred: android.media.AudioDeviceInfo? = null
+
+        /** b83 item 12: every on-device player, and the ones opened later, plays to [d] (null: where the system says). */
+        fun prefer(d: android.media.AudioDeviceInfo?) {
+            preferred = d
+            val now = synchronized(live) { live.toList() }
+            for (v in now) runCatching { v.mp.setPreferredDevice(d) }
+        }
+
         /** Opens [t]'s file; null when it cannot be opened (deleted, unreadable). */
         fun open(c: Context, t: LocalSong): Voice? {
             val mp = MediaPlayer()
@@ -58,7 +69,8 @@ class LocalVoice private constructor(private val mp: MediaPlayer) : Voice {
                 mp.setWakeMode(c.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
                 mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 mp.setDataSource(c.applicationContext, Uri.parse(t.uri))
-                LocalVoice(mp)
+                preferred?.let { d -> runCatching { mp.setPreferredDevice(d) } }
+                LocalVoice(mp).also { v -> synchronized(live) { live.add(v) } }
             } catch (e: Exception) {
                 runCatching { mp.release() }
                 null

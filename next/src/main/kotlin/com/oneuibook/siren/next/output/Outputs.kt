@@ -29,8 +29,13 @@ object Outputs {
         /** Moves Spotify playback to this app's own device (the sound then goes where the phone's route is). */
         data object TakeHere : Step
         data class Transfer(val device: Device) : Step
-        /** The system's output switcher (Android 14+), Bluetooth settings before that. */
-        data object SystemSwitcher : Step
+        /**
+         * The phone's sound to [route] (null: its speaker) for a WebView source: the platform's system route transfer
+         * first where it is taken, else the system's output switcher (Android 14+), Bluetooth settings before that.
+         */
+        data class SystemSwitcher(val route: Route? = null) : Step
+        /** b83 item 12: an on-device song's own player sent to [route] (null: the speaker), no system window. */
+        data class Prefer(val route: Route?) : Step
         data object BluetoothSettings : Step
         /** N4: a device Spotify lists as not controllable here (`is_restricted`): said, nothing sent. */
         data object Restricted : Step
@@ -75,16 +80,19 @@ object Outputs {
     /**
      * What a pick does. Old rule kept: playback moves between devices only when the user picks one. A local row while a
      * Connect device plays brings the sound back here; then, if another local route than the system's was picked, the
-     * system switcher opens to move it (an app cannot route the WebView's sound itself).
+     * system switcher opens to move it (an app cannot route the WebView's sound itself; b83 item 12: an on-device song's
+     * own player is sent there directly, [Step.Prefer]).
      */
-    fun pick(row: Row, output: OutputDevice, systemRoute: Route?): List<Step> = when (row) {
+    fun pick(row: Row, output: OutputDevice, systemRoute: Route?,
+             /** b83 item 12: an on-device song plays: its player is sent to the route itself. */
+             localSong: Boolean = false): List<Step> = when (row) {
         is Row.Local -> {
             val steps = ArrayList<Step>()
             if (output.remote) steps += Step.TakeHere
             val onSpeaker = systemRoute == null || systemRoute.kind == OutputDevice.Kind.THIS_PHONE
             val wantSpeaker = row.route == null
             val already = if (wantSpeaker) onSpeaker else same(row.route!!, systemRoute)
-            if (!already) steps += Step.SystemSwitcher
+            if (!already) steps += if (localSong) Step.Prefer(row.route) else Step.SystemSwitcher(row.route)
             steps
         }
         is Row.Connect -> when {

@@ -45,14 +45,21 @@ class OutputsTest {
     @Test fun picks() {
         // here on the buds: the buds again → nothing; the speaker → the system switcher
         assertEquals(emptyList<Step>(), Outputs.pick(Row.Local(buds, true), OutputDevice.THIS_PHONE, buds))
-        assertEquals(listOf(Step.SystemSwitcher), Outputs.pick(Row.Local(null, false), OutputDevice.THIS_PHONE, buds))
+        assertEquals(listOf(Step.SystemSwitcher(null)), Outputs.pick(Row.Local(null, false), OutputDevice.THIS_PHONE, buds))
         // on the TV: this phone → back here (the phone's route already the speaker)
         assertEquals(listOf(Step.TakeHere), Outputs.pick(Row.Local(null, false), connectTv, speaker))
         // on the TV: the buds while the phone's route is the speaker → back here, then the switcher
-        assertEquals(listOf(Step.TakeHere, Step.SystemSwitcher), Outputs.pick(Row.Local(buds, false), connectTv, speaker))
+        assertEquals(listOf(Step.TakeHere, Step.SystemSwitcher(buds)), Outputs.pick(Row.Local(buds, false), connectTv, speaker))
         assertEquals(listOf(Step.Transfer(tv)), Outputs.pick(Row.Connect(tv, false), OutputDevice.THIS_PHONE, speaker))
         assertEquals(emptyList<Step>(), Outputs.pick(Row.Connect(tv, true), connectTv, speaker))
         assertEquals(listOf(Step.BluetoothSettings), Outputs.pick(Row.FindBluetooth, OutputDevice.THIS_PHONE, speaker))
+    }
+
+    /** b83 item 12: an on-device song's player is sent to the output itself, no system window. */
+    @Test fun anOnDeviceSongIsSentDirectly() {
+        assertEquals(listOf(Step.Prefer(null)), Outputs.pick(Row.Local(null, false), OutputDevice.THIS_PHONE, buds, localSong = true))
+        assertEquals(listOf(Step.Prefer(buds)), Outputs.pick(Row.Local(buds, false), OutputDevice.THIS_PHONE, speaker, localSong = true))
+        assertEquals(emptyList<Step>(), Outputs.pick(Row.Local(buds, true), OutputDevice.THIS_PHONE, buds, localSong = true))
     }
 
     @Test fun labelFollowsWhereTheSoundIs() {

@@ -555,6 +555,7 @@ object SelfTest {
         val logs = com.oneuibook.siren.next.playback.EventLogs
         sb.append("\nConnect (last 10): ").append(logs.connect.lines().ifEmpty { listOf("none") }.joinToString(" | "))
         sb.append("\nmedia keys and session (last 10): ").append(logs.mediaKeys.lines().ifEmpty { listOf("none") }.joinToString(" | "))
+        sb.append("\noutput picks (last 10): ").append(logs.output.lines().ifEmpty { listOf("none") }.joinToString(" | "))
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
     }
 

@@ -1,0 +1,45 @@
+package com.oneuibook.siren.next.output
+
+import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import org.robolectric.RuntimeEnvironment
+import com.oneuibook.siren.next.state.OutputDevice
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.AudioDeviceInfoBuilder
+
+/** b83 item 12: an on-device song sent to an output shows it as the output; let go when that output goes. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class LocalRoutesTest {
+    private val c: Context = RuntimeEnvironment.getApplication()
+    private val am = c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val speaker = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER).build()
+    private val buds = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP).build()
+
+    @Test fun anOnDeviceSongFollowsThePick() {
+        shadowOf(am).setOutputDevices(listOf(speaker, buds))
+        val r = LocalRoutes(c)
+        var local = true
+        r.localSong = { local }
+        r.read()
+        val budsRoute = r.now.value.routes.first { it.kind == OutputDevice.Kind.BLUETOOTH }
+        r.prefer(budsRoute)
+        assertEquals(budsRoute.id, r.now.value.current?.id)
+        // (another source plays: the label is the system's again)
+        local = false
+        r.read()
+        assertEquals(budsRoute.id, r.preferredId)
+        local = true
+        // (the output goes: let go; Robolectric's built devices all have id 0, so every output goes here)
+        shadowOf(am).setOutputDevices(emptyList())
+        r.read()
+        assertNull(r.preferredId)
+    }
+}
