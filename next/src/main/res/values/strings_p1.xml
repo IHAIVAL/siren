@@ -109,4 +109,17 @@
     <string name="acc_main_value">Main: %s</string>
     <string name="playing_from_fallback">YouTube Music (fallback)</string>
     <string name="stream_held">The stream broke here, so the song paused. Press ▶ to go on from here.</string>
+    <!-- 2.8.0 cover change styles (ui/ArtChange) -->
+    <string name="art_change">Song change animation</string>
+    <string name="art_change_auto">When a song moves on by itself</string>
+    <string name="art_change_button">When you skip with the buttons</string>
+    <string name="art_change_slide">Slide</string>
+    <string name="art_change_blotch">Blotch</string>
+    <string name="art_change_fade">Cross-fade</string>
+    <string name="art_change_push">Push</string>
+    <string name="art_change_zoom">Zoom</string>
+    <string name="art_change_iris">Circle</string>
+    <string name="art_change_wipe">Wipe</string>
+    <string name="art_change_none">None</string>
+    <string name="art_change_note">Swiping the cover always slides it aside. Where the cover cannot slide (lyrics or queue open, two columns), Slide uses the style chosen for songs that move on by themselves.</string>
 </resources>

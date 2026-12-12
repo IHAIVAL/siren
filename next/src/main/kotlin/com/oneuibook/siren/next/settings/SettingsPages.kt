@@ -85,7 +85,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; else -> R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -111,6 +111,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "feedback" -> FeedbackPage()
                     "pregen_gaps" -> PregenGapsPage()
                     "pregen_made" -> PregenMadePage()
+                    "art_change" -> ArtChangePage(m)
                     else -> Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -550,6 +551,10 @@ private fun Playback(m: BrowseModel) {
     Group(stringResource(R.string.set_player_screen)) {
         var total by remember { mutableStateOf(Looks.showTotal) }
         Toggle(BIcon.CLOCK, stringResource(R.string.show_total), total) { total = it; Looks.set(m.prefs, Looks.SHOW_TOTAL, it) }
+        // (2.8.0, user's cards 12-13 02:39 KST: the cover's change on a song change, by itself and by ⏭ ⏮)
+        GroupRow(stringResource(R.string.art_change), BIcon.ALBUM,
+            stringResource(artChangeName(Looks.artChangeAuto)) + " · " + stringResource(artChangeName(Looks.artChangeButton)),
+            { m.open(Route.Settings("art_change")) })
         if (act != null && SystemEq.available(ctx))
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
     }
@@ -560,6 +565,37 @@ private fun Playback(m: BrowseModel) {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")).setPackage("com.spotify.music")) }
         })
     }
+}
+
+/** A cover change style's name in the settings (ui/ArtChange). */
+private fun artChangeName(style: com.oneuibook.siren.next.ui.ArtChange.Style): Int = when (style) {
+    com.oneuibook.siren.next.ui.ArtChange.Style.SLIDE -> R.string.art_change_slide
+    com.oneuibook.siren.next.ui.ArtChange.Style.BLOTCH -> R.string.art_change_blotch
+    com.oneuibook.siren.next.ui.ArtChange.Style.FADE -> R.string.art_change_fade
+    com.oneuibook.siren.next.ui.ArtChange.Style.PUSH -> R.string.art_change_push
+    com.oneuibook.siren.next.ui.ArtChange.Style.ZOOM -> R.string.art_change_zoom
+    com.oneuibook.siren.next.ui.ArtChange.Style.IRIS -> R.string.art_change_iris
+    com.oneuibook.siren.next.ui.ArtChange.Style.WIPE -> R.string.art_change_wipe
+    com.oneuibook.siren.next.ui.ArtChange.Style.NONE -> R.string.art_change_none
+}
+
+/**
+ * 2.8.0 (plan §5): 곡 전환 애니메이션, two groups of choices as the Canvas group: the change that comes by itself, and
+ * the one the player's ⏭ ⏮ make; a swipe always slides.
+ */
+@Composable
+private fun ArtChangePage(m: BrowseModel) {
+    for (button in listOf(false, true)) {
+        val choices = if (button) com.oneuibook.siren.next.ui.ArtChange.BUTTON else com.oneuibook.siren.next.ui.ArtChange.AUTO
+        var cur by remember { mutableStateOf(if (button) Looks.artChangeButton else Looks.artChangeAuto) }
+        Group(stringResource(if (button) R.string.art_change_button else R.string.art_change_auto)) {
+            choices.forEachIndexed { i, st ->
+                if (i > 0) GroupSeparator()
+                Option(stringResource(artChangeName(st)), cur == st) { cur = st; Looks.setArtChange(m.prefs, button, st) }
+            }
+        }
+    }
+    Caption(stringResource(R.string.art_change_note))
 }
 
 @Composable
