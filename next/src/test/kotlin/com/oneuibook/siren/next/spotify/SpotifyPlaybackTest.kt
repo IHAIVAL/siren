@@ -888,4 +888,15 @@ class SpotifyPlaybackTest {
         assertTrue(lines.toString(), lines.any { it.endsWith("transfer answer ok") })
         assertTrue("no names: $lines", lines.none { it.contains("Living") || it.contains("Desk") })
     }
+
+    /** b83 item 11: only a transfer or a play sent from here marks the session's "sent away" (finding one playing does not). */
+    @Test fun sentAwayOnlyWhenThisPhoneSentIt() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab")), clock)
+        assertFalse(pb.sentAway)
+        pb.transfer(Device("TAB", "Tab", "Tablet"))
+        assertTrue(pb.sentAway)
+        pb.transfer(Device("PHONE", "Phone", "Smartphone"))
+        assertFalse(pb.sentAway)
+    }
 }

@@ -508,7 +508,7 @@ class SirenApp : Application() {
      * C1, [com.oneuibook.siren.next.playback.SessionGate]; a local one, so the volume keys stay the phone's).
      */
     private fun gate(s: PlayerState) {
-        val here = com.oneuibook.siren.next.playback.SessionGate.wanted(s, noSession)
+        val here = com.oneuibook.siren.next.playback.SessionGate.wanted(s, noSession, ::spotify.isInitialized && spotify.sentAway)
         if (here && controller == null) {
             controller = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         } else if (!here && controller != null) {

@@ -634,6 +634,7 @@ class SpotifyPlayback(
      * plays now (the one shown, or one that took over meanwhile, item 25), and to this phone only when nothing plays.
      */
     private fun playThere(seq: Int, remote: Device, body: String, fallback: String?, single: String?) {
+        if (remote.id != device.deviceId) sentAway = true
         val fresh = clock() - answeredAt <= REMOTE_FRESH_MS
         optimistic { it.copy(playback = it.playback.copy(playing = true, positionMs = 0, reportedAtMs = clock()).seeked()) }
         io {
@@ -861,7 +862,14 @@ class SpotifyPlayback(
      * with "〈이름〉(으)로 옮기지 못했어요". A refused transfer says the same and runs no recovery (Next's 404 recovery could
      * start the song elsewhere).
      */
+    /**
+     * b83 item 11: this run of the app sent the playback to another device (a transfer or a play there), so its media
+     * session follows that device's songs (SessionGate); false when it only found another device playing.
+     */
+    @Volatile var sentAway: Boolean = false
+
     fun transfer(d: Device) {
+        sentAway = d.id != device.deviceId
         yielded = false
         lateTransfer = null
         val playing = store.value.playback.playing

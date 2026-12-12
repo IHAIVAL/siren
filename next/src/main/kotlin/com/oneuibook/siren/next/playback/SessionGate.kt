@@ -12,6 +12,15 @@ import com.oneuibook.siren.next.state.PlayerState
  * card the system kept was never brought up to date.
  */
 object SessionGate {
-    /** A session for [s]: whenever a song is there, unless sessions are [off] (the tests). */
-    fun wanted(s: PlayerState, off: Boolean): Boolean = s.track != null && !off
+    /**
+     * A session for [s]: whenever a song is there, unless sessions are [off] (the tests) — but while a remote Connect
+     * device plays, only when this phone sent it there ([sentFromHere], this run of the app).
+     *
+     * b83 item 11 (user 12-12: the phone playing, opening Siren on the tablet took the Buds to the tablet and no sound
+     * came): an app that only found another device playing put up a playing local session and its notification, and
+     * the Buds' auto switch followed "the device playing media". Such an app now holds none, as up to 2.5.0; C1's case,
+     * the phone that sent the playback away keeping its card in step, stays.
+     */
+    fun wanted(s: PlayerState, off: Boolean, sentFromHere: Boolean = false): Boolean =
+        s.track != null && !off && (!s.output.remote || sentFromHere)
 }
