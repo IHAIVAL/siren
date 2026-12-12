@@ -106,7 +106,7 @@ object YtmRadioParse {
         val artist = cleanArtist(first.toString().trim().ifEmpty { artists.joinToString(", ") }.ifEmpty { YtmParse.subtitleArtist(sub) })
         val dur = YtmParse.duration(YtmParse.text(r.optJSONObject("lengthText")))
         val thumb = thumb(r.optJSONObject("thumbnail")?.optJSONArray("thumbnails"), vid)
-        return YtmItem(YtmKind.SONG, vid, title, sub, artist, album, albumId, artistId, thumb, dur)
+        return YtmItem(YtmKind.SONG, vid, title, sub, artist, album, albumId, artistId, thumb, dur, YtmParse.videoTypeIn(r.optJSONObject("navigationEndpoint")))
     }
 
     /** A channel name as YouTube Music writes an artist: without " - Topic" (주제 / トピック). */

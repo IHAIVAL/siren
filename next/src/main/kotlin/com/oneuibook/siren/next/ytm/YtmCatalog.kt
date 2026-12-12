@@ -38,6 +38,12 @@ data class YtmItem(
     val thumb: String = "",
     /** 0 when YouTube Music did not say (the old app guessed 3:30; this leaves it unknown). */
     val durationMs: Long = 0,
+    /**
+     * Songs and videos: what YouTube Music says the video is ("MUSIC_VIDEO_TYPE_ATV" a song's official audio,
+     * "…_OMV" an official music video, "…_UGC" a user's upload), "" when it did not say. b97 (user 12-13 "유튜브를
+     * 가져온건지 유튜브 뮤직이 맞는지"): kept so the self test can tell which one played.
+     */
+    val videoType: String = "",
 ) {
     val playable: Boolean get() = kind == YtmKind.SONG || kind == YtmKind.VIDEO
 }
@@ -388,7 +394,7 @@ object YtmParse {
             if (vid.isNotEmpty()) {
                 val l = Links()
                 l.read(card.optJSONObject("subtitle")); l.read(card.optJSONObject("menu"))
-                return l.apply(song(vid, title, subtitleArtist(sub), sub, thumb, duration(sub)))
+                return l.apply(song(vid, title, subtitleArtist(sub), sub, thumb, duration(sub), videoTypeIn(onTap)))
             }
         }
         return null
@@ -586,7 +592,7 @@ object YtmParse {
         if (dur <= 0) dur = duration(text(rli.optJSONArray("fixedColumns")))
         val l = Links()
         l.read(cols); l.read(rli.optJSONObject("menu"))
-        return l.apply(song(vid, title, subtitleArtist(sub), sub, bestThumb(rli, vid), dur))
+        return l.apply(song(vid, title, subtitleArtist(sub), sub, bestThumb(rli, vid), dur, videoTypeIn(rli)))
     }
 
     /** A card (old parseTwoRowItemAny): its browse link first, so an album card with a play button opens the album. */
@@ -606,15 +612,16 @@ object YtmParse {
         if (vid.isNotEmpty() && title.isNotEmpty()) {
             val l = Links()
             l.read(two.optJSONObject("subtitle")); l.read(two.optJSONObject("menu"))
-            return l.apply(song(vid, title, subtitleArtist(sub), sub, bestThumb(two, vid), 0))
+            return l.apply(song(vid, title, subtitleArtist(sub), sub, bestThumb(two, vid), 0, videoTypeIn(two)))
         }
         val bid = browseIdIn(two)
         if (bid.isEmpty() || isPodcast("", bid) || title.isEmpty()) return null
         return browseItem(bid, "", title, sub, bestThumb(two, ""))
     }
 
-    private fun song(vid: String, title: String, artist: String, sub: String, thumb: String, dur: Long) = YtmItem(
-        YtmKind.SONG, vid, title, sub, artist, thumb = thumb.ifEmpty { "https://i.ytimg.com/vi/$vid/hqdefault.jpg" }, durationMs = dur)
+    private fun song(vid: String, title: String, artist: String, sub: String, thumb: String, dur: Long, type: String = "") = YtmItem(
+        YtmKind.SONG, vid, title, sub, artist, thumb = thumb.ifEmpty { "https://i.ytimg.com/vi/$vid/hqdefault.jpg" }, durationMs = dur,
+        videoType = type)
 
     private fun browseItem(bid: String, pageType: String, title: String, sub: String, thumb: String) =
         YtmItem(kindOf(bid, pageType), bid, title, sub, thumb = thumb)
@@ -713,6 +720,19 @@ object YtmParse {
                 for (k in node.keys()) { if (k == "menu") continue; val f = browseIdIn(node.opt(k)); if (f.isNotEmpty()) return f }
             }
             is JSONArray -> for (i in 0 until node.length()) { val f = browseIdIn(node.opt(i)); if (f.isNotEmpty()) return f }
+        }
+        return ""
+    }
+
+    /** The first "musicVideoType" under [node] (a row's play endpoint carries it), "" when none. */
+    fun videoTypeIn(node: Any?): String {
+        when (node) {
+            is JSONObject -> {
+                val v = node.optString("musicVideoType", "")
+                if (v.isNotEmpty()) return v
+                for (k in node.keys()) { val f = videoTypeIn(node.opt(k)); if (f.isNotEmpty()) return f }
+            }
+            is JSONArray -> for (i in 0 until node.length()) { val f = videoTypeIn(node.opt(i)); if (f.isNotEmpty()) return f }
         }
         return ""
     }
