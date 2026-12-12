@@ -9,6 +9,9 @@ package com.oneuibook.siren.next.state
 enum class Source(val prefix: String) {
     SPOTIFY("spotify"), APPLE("apple"), YTM("ytm"), LOCAL("local");
 
+    /** Played by this phone's own player (a song file; a YouTube Music song from its stream, user 12-12). */
+    val phonePlayer: Boolean get() = this == LOCAL || this == YTM
+
     companion object {
         fun ofPrefix(p: String): Source? = entries.firstOrNull { it.prefix == p }
     }
@@ -104,7 +107,7 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
             if (s.output.remote) return if (t.id.source == Source.SPOTIFY && com.oneuibook.siren.next.spotify.DeviceNames.isSirenName(s.output.name)) SPOTIFY_WEB else null
             return when (t.id.source) {
                 Source.SPOTIFY -> SPOTIFY_WEB
-                Source.LOCAL -> s.fileQuality
+                Source.LOCAL, Source.YTM -> s.fileQuality
                 else -> null   // (Apple Music comes with its source, N11)
             }
         }

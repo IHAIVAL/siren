@@ -210,6 +210,47 @@ class LocalPlaybackTest {
         assertEquals("Song 3", store.value.track?.title)
     }
 
+    /** YouTube Music songs from their streams (user 12-12 "직접받기"): the same player, their own ids and queue. */
+    private fun ytmSongs(n: Int = 2) = (1..n).map { LocalSong.ofYtm("video00000$it", "Ytm $it", "Singer", "", 0L, "https://i.ytimg.com/vi/video00000$it/hqdefault.jpg") }
+
+    @Test fun aYouTubeMusicSongPlaysOnThePhonesPlayer() {
+        p.play(ytmSongs(), 0, null, "YouTube Music")
+        val s = store.value
+        assertEquals("ytm:video000001", s.track?.id?.value)
+        assertEquals(Source.YTM, s.track?.id?.source)
+        assertTrue(p.owns)
+        assertTrue(s.playback.playing)
+        assertEquals("YouTube Music", s.context.name)
+        assertEquals(listOf("Ytm 2"), s.upNext.map { it.title })
+        val v = voices.first { !it.gone }
+        assertEquals("ytm:video000001", v.song.uri)
+        assertEquals("video000001", v.song.ytm)
+    }
+
+    @Test fun aYouTubeMusicSongTakesItsLengthFromTheStream() {
+        // (the row said no length; the voice knows it once prepared: 180 s)
+        p.play(ytmSongs(1), 0)
+        assertEquals(180_000L, store.value.track?.durationMs)
+        assertEquals(180_000L, store.value.playback.durationMs)
+        // (a length the row gave stays)
+        p.play(listOf(LocalSong.ofYtm("video000009", "Ytm 9", "Singer", "", 213_000L, "")), 0)
+        p.sync()
+        assertEquals(213_000L, store.value.track?.durationMs)
+    }
+
+    @Test fun aYouTubeMusicListDoesNotRunOnIntoThePhonesLibrary() {
+        val all = songs()
+        library = LocalLibrary(app, Executor { it.run() }, prefs, rows = {
+            MatrixCursor(LocalLibrary.COLUMNS).apply { all.forEach { addRow(arrayOf<Any?>(it.id, it.title, it.artist, it.album, it.albumId, it.durationMs, it.added, it.trackNo, null)) } }
+        }, permitted = { true })
+        library.load()
+        p = player()
+        p.play(ytmSongs(2), 1)
+        voices.last { it.song.ytm == "video000002" && !it.gone }.completed()
+        assertEquals("Ytm 2", store.value.track?.title)
+        assertFalse(store.value.playback.playing)
+    }
+
     @Test fun theQueueComesBackPausedAfterAStart() {
         val all = songs()
         library = LocalLibrary(app, Executor { it.run() }, prefs, rows = {

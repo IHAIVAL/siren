@@ -99,7 +99,7 @@ private fun SignalPath(spec: AudioInfo.OutputSpec) {
     val look = LocalLook.current
     val app = ctx.applicationContext as? SirenApp
     val st = app?.store?.state?.collectAsState()?.value
-    val local = st?.track?.id?.source == Source.LOCAL
+    val local = st?.track?.id?.source?.phonePlayer == true
     val src = when {
         st?.track == null -> stringResource(R.string.this_device)
         local -> Quality.of(st)?.steps()?.first() ?: stringResource(R.string.source_local)

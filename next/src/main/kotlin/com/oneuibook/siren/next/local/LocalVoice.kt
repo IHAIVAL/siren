@@ -17,9 +17,17 @@ import android.provider.OpenableColumns
 import com.oneuibook.siren.next.state.Quality
 
 /** A song file played by android.media.MediaPlayer (old LocalMusic.start: media usage, a wake lock while it plays). */
-class LocalVoice private constructor(private val mp: MediaPlayer) : Voice {
+class LocalVoice private constructor(
+    private val mp: MediaPlayer,
+    /**
+     * A stream's data source made off the main thread before the player prepares (a YouTube Music song: its address
+     * asked for first); it hands null when there is none. Null for a file, set at once.
+     */
+    private val source: ((done: (android.media.MediaDataSource?) -> Unit) -> Unit)? = null,
+) : Voice {
     private var ready = false
     private var gone = false
+    private var data: android.media.MediaDataSource? = null
 
     override fun prepare(seekTo: Long, play: Boolean, prepared: () -> Unit, completed: () -> Unit, failed: () -> Unit) {
         mp.setOnPreparedListener { p ->
@@ -30,7 +38,16 @@ class LocalVoice private constructor(private val mp: MediaPlayer) : Voice {
         }
         mp.setOnCompletionListener { if (!gone) completed() }
         mp.setOnErrorListener { _, _, _ -> if (!gone) failed(); true }
-        runCatching { mp.prepareAsync() }.onFailure { failed() }
+        val src = source
+        if (src == null) { runCatching { mp.prepareAsync() }.onFailure { failed() }; return }
+        src { ds ->
+            MAIN.post {
+                if (gone) { runCatching { ds?.close() }; return@post }
+                if (ds == null) { failed(); return@post }
+                data = ds
+                runCatching { mp.setDataSource(ds); mp.prepareAsync() }.onFailure { failed() }
+            }
+        }
     }
 
     override fun start() { if (ready && !gone) runCatching { mp.start() } }
@@ -45,9 +62,17 @@ class LocalVoice private constructor(private val mp: MediaPlayer) : Voice {
     override val position: Long get() = if (ready && !gone) runCatching { mp.currentPosition.toLong() }.getOrDefault(0L) else 0L
     override val duration: Long get() = if (ready && !gone) runCatching { mp.duration.toLong().coerceAtLeast(0L) }.getOrDefault(0L) else 0L
     override val playing: Boolean get() = ready && !gone && runCatching { mp.isPlaying }.getOrDefault(false)
-    override fun release() { gone = true; synchronized(live) { live.remove(this) }; runCatching { mp.release() } }
+    override fun release() {
+        gone = true
+        synchronized(live) { live.remove(this) }
+        runCatching { mp.release() }
+        runCatching { data?.close() }
+    }
 
     companion object {
+        private val MAIN = android.os.Handler(android.os.Looper.getMainLooper())
+        /** The stream's range fetches (a few at once: the one playing and the ones ahead). */
+        private val FETCH = java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread(r, "siren-ytm-range").apply { isDaemon = true } }
         /** b83 item 12: the players alive, so a picked output reaches the one playing at once. */
         private val live = HashSet<LocalVoice>()
         @Volatile private var preferred: android.media.AudioDeviceInfo? = null
@@ -75,6 +100,27 @@ class LocalVoice private constructor(private val mp: MediaPlayer) : Voice {
                 runCatching { mp.release() }
                 null
             }
+        }
+
+        /**
+         * A YouTube Music song (user 12-12 "직접받기"): the same player and settings as a file, fed from YouTube's stream
+         * in small ranges held in memory ([com.oneuibook.siren.next.ytm.YtmRange]); the address is asked for on [io]
+         * first (remembered while good, [com.oneuibook.siren.next.ytm.YtmStream.resolve]). Nothing is written to a file.
+         */
+        fun openYtm(c: Context, videoId: String, io: java.util.concurrent.Executor): Voice {
+            val mp = MediaPlayer()
+            runCatching { mp.audioSessionId = session(c) }
+            mp.setWakeMode(c.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+            mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            preferred?.let { d -> runCatching { mp.setPreferredDevice(d) } }
+            val yt = com.oneuibook.siren.next.ytm.YtmStream
+            return LocalVoice(mp) { done ->
+                io.execute {
+                    val a = runCatching { yt.resolve(videoId) }.getOrNull()
+                    done(a?.let { com.oneuibook.siren.next.ytm.YtmSource(com.oneuibook.siren.next.ytm.YtmRange(it,
+                        com.oneuibook.siren.next.ytm.YtmRange::httpsFetch, { yt.resolve(videoId, fresh = true) }, FETCH)) })
+                }
+            }.also { v -> synchronized(live) { live.add(v) } }
         }
 
         private var sessionId = 0
