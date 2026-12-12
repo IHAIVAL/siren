@@ -319,7 +319,7 @@ fun ShelfRow(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: andr
             LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
             // (API diet A3: the liked row is the liked list: learned, not asked)
             if (s.tracks) LaunchedEffect(items) { if (s.key == "liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
-            // (2.5.1 A-4, widths since 2.8.x: only rows of album and playlist covers move; songs, artists and mixed rows stay flat)
+            // (2.5.1 A-4, Cider fold since 2.8.x: only rows of album and playlist covers move; songs, artists and mixed rows stay flat)
             Rail(items, size, key = { it.uri }, scaled = scale && RailWidth.holdsCovers(items)) { i, it ->
                 CoverCard(it, size, if (s.tracks) ({ a.playUris(items.map { x -> x.uri }, i) }) else ({ m.openItem(it, a) }))
             }

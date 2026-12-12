@@ -10,8 +10,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.overscroll
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.horizontalScrollAxisRange
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -26,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -43,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.node.invalidateMeasurement
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -182,106 +184,81 @@ internal const val TAG_RETRY = "load_retry"
 
 /**
  * A horizontal row of cards: page margin 20dp at the start, the gap after each card (old Widgets.rail, gap = spacing + 4).
- * [scaled] (only the rails that ask for it: Spotify home's album and playlist rows, the device's albums; 2.8.x, user
- * 12-12 "Cider 스타일 앨범 가변 폭", in place of 2.5.1 A-4's drawn-smaller scale): the cards are laid out narrower the
- * further they sit from the rail's middle ([RailWidth], [RailGeometry]): [cardDp] wide in the middle, [RailWidth.MIN] of
- * it at the sides, cover and titles laid out at that width, following the finger and the fling frame by frame. The
- * list scrolls over even slots as wide as the narrowest card, so its scrolling and flinging are those of a plain row;
- * only each card's own measure and place are redone as it scrolls (no recomposition, the list itself is not re-laid
- * out). With the system's animations off the row stays flat, as before.
+ * [scaled] (only the rails that ask for it: Spotify home's album and playlist rows, the device's albums), with the
+ * system's animations on: the cards fold in at the rail's right edge as Cider's shelves do (user 12-13, measured from
+ * the user's Cider recording, [RailGeometry]): every card [cardDp] wide, except near the right edge, where a card is
+ * laid out narrower the closer its left edge comes to it, at its full height (the cover cropped, not squeezed), and the
+ * cards after it close up behind it with the same gap. See [FoldingRail].
  */
 @Composable
 fun <T> Rail(items: List<T>, cardDp: Dp, gapDp: Int = 8, key: ((T) -> Any)? = null, scaled: Boolean = false, card: @Composable (Int, T) -> Unit) {
     val gap = (gapDp + 4).dp
     val endPad = max(4, PAGE_MARGIN - gapDp - 4).dp
-    val state = rememberLazyListState()
-    val moving = scaled && rememberAnimationsOn()
-    // (the rail's width in px, set as the row is measured, before its cards are: read by each card's measure)
-    val viewport = remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    val d = LocalDensity.current
-    val spec = remember(d, cardDp, gapDp, moving, items.size) {
-        val full = with(d) { cardDp.roundToPx() }
-        RailSpec(items.size, RailWidth.slotPx(full), full, with(d) { gap.roundToPx() }, with(d) { PAGE_MARGIN.dp.roundToPx() }, with(d) { endPad.roundToPx() })
-    }
+    if (scaled && rememberAnimationsOn()) { FoldingRail(items, cardDp, gap, endPad, key, card); return }
     LazyRow(
-        modifier = if (moving) Modifier.fillMaxWidth().layout { m, c ->
-            if (c.hasBoundedWidth) viewport.intValue = c.maxWidth
-            val p = m.measure(c)
-            layout(p.width, p.height) { p.place(0, 0) }
-        } else Modifier,
-        state = state,
         contentPadding = PaddingValues(start = PAGE_MARGIN.dp, end = endPad),
         horizontalArrangement = Arrangement.spacedBy(gap),
     ) {
         itemsIndexed(items, key = key?.let { k -> { _, it -> k(it) } }) { i, it ->
-            Box(if (moving) Modifier.railWidth(state, i, spec, viewport) else Modifier.width(cardDp)) { card(i, it) }
+            Box(Modifier.width(cardDp)) { card(i, it) }
         }
     }
 }
 
-/** A moving rail's sizes in px that do not change as it scrolls (see [RailGeometry]). */
-internal class RailSpec(val count: Int, val slot: Int, val full: Int, val gap: Int, val start: Int, val end: Int) {
-    fun at(viewport: Int) = RailGeometry(count, slot, full, gap, start, end, viewport)
-}
+/** A folding rail's scroll range, set as it is measured (its width is known only then), read as a drag or fling scrolls it. */
+private class RailRange { var max = 0f }
 
 /**
- * The card at [index] of the moving rail scrolled by [state]: its slot is [RailSpec.slot] wide (what the list lays out
- * and scrolls over); the card in it is measured [RailGeometry.width] wide and placed [RailGeometry.shift] from it,
- * standing in the middle of a height that is the full card's, so the row's height never changes. The scroll position
- * is read in the measure and in the place, so scrolling re-measures and re-places only the cards on screen.
+ * The folding rail: one layout that reads the scroll position once per frame and from it works out every card's left
+ * edge and width together ([RailGeometry.layout]), then measures each card at that width and places it there. Width and
+ * place always come from the same scroll value in the same pass, so no card can be measured for one frame and placed
+ * for another (2.8.x's first try measured in the cards' own nodes from the list's state and let cards overlap by a
+ * frame's scrolling in a fast fling on the device, user 12-13 recording). Only the cards on screen are composed. The
+ * scrolling (drag, fling, overscroll) is the platform's: Modifier.scrollable with the default fling, as LazyRow's.
  */
-private fun Modifier.railWidth(state: LazyListState, index: Int, spec: RailSpec, viewport: androidx.compose.runtime.MutableIntState): Modifier =
-    this then RailWidthElement(state, index, spec, viewport)
-
-private class RailWidthElement(val state: LazyListState, val index: Int, val spec: RailSpec, val viewport: androidx.compose.runtime.MutableIntState) :
-    androidx.compose.ui.node.ModifierNodeElement<RailWidthNode>() {
-    override fun create() = RailWidthNode(state, index, spec, viewport)
-    override fun update(node: RailWidthNode) {
-        val changed = node.state !== state || node.index != index || node.spec !== spec || node.viewport !== viewport
-        node.state = state; node.index = index; node.spec = spec; node.viewport = viewport
-        if (changed) node.invalidateMeasurement()
+@Composable
+private fun <T> FoldingRail(items: List<T>, cardDp: Dp, gap: Dp, endPad: Dp, key: ((T) -> Any)?, card: @Composable (Int, T) -> Unit) {
+    val scroll = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val range = remember { RailRange() }
+    val scrollState = androidx.compose.foundation.gestures.rememberScrollableState { delta ->
+        val was = scroll.floatValue
+        val now = (was + delta).coerceIn(0f, range.max)
+        scroll.floatValue = now
+        now - was
     }
-    override fun equals(other: Any?) = other is RailWidthElement && other.state === state && other.index == index && other.spec === spec && other.viewport === viewport
-    override fun hashCode() = ((state.hashCode() * 31 + index) * 31 + spec.hashCode()) * 31 + viewport.hashCode()
-}
-
-private class RailWidthNode(var state: LazyListState, var index: Int, var spec: RailSpec, var viewport: androidx.compose.runtime.MutableIntState) :
-    Modifier.Node(), androidx.compose.ui.node.LayoutModifierNode {
-    /** The scroll and rail width this card was last measured at. */
-    private var measuredScroll = Float.NaN
-    private var measuredViewport = -1
-
-    private fun scroll(pitch: Int) = (state.firstVisibleItemIndex.toLong() * pitch + state.firstVisibleItemScrollOffset).toFloat()
-
-    override fun androidx.compose.ui.layout.MeasureScope.measure(measurable: androidx.compose.ui.layout.Measurable, constraints: androidx.compose.ui.unit.Constraints): androidx.compose.ui.layout.MeasureResult {
-        val vp = viewport.intValue
-        val g = spec.at(vp)
-        val scroll = scroll(g.pitch)
-        measuredScroll = scroll
-        measuredViewport = vp
-        val peak = g.peak(scroll)
-        val slotLeft = g.slotLeft(index, scroll)
-        val left = slotLeft + g.shiftAt(index, scroll, peak)
-        // (both edges rounded from the exact ones, so neighbours keep the gap to the px)
-        val w = ((left + g.widthAt(index, scroll, peak)).roundToInt() - left.roundToInt()).coerceIn(1, spec.full)
-        val p = measurable.measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = constraints.maxHeight))
-        // (the cards' covers are square: the card [full] wide is as much taller as it is wider)
-        val h = p.height + (spec.full - w)
-        return layout(spec.slot, h) {
-            // (a card the list measured ahead, prefetched off screen, keeps that measure until it is measured again:
-            // read the scroll as it is placed too, and have it measured again when the rail has moved since)
-            if (viewport.intValue != measuredViewport || scroll(g.pitch) != measuredScroll) invalidateMeasurement()
-            // The card's move from its slot is set on its layer, worked out as the layer is drawn, always from the
-            // scroll of now: placed by layout from an older scroll, a card coming in overlapped its neighbour for a
-            // frame (RailWidthDragTest). Hit tests and semantics follow the layer's move.
-            p.placeWithLayer(0, (h - p.height) / 2) {
-                val vpNow = viewport.intValue
-                val gNow = if (vpNow == measuredViewport) g else spec.at(vpNow)
-                val now = scroll(gNow.pitch)
-                val slotNow = gNow.slotLeft(index, now)
-                translationX = ((slotNow + gNow.shiftAt(index, now, gNow.peak(now))).roundToInt() - slotNow.roundToInt()).toFloat()
+    val overscroll = androidx.compose.foundation.rememberOverscrollEffect()
+    val slots = remember { androidx.compose.ui.layout.SubcomposeLayoutState(androidx.compose.ui.layout.SubcomposeSlotReusePolicy(4)) }
+    val latest = androidx.compose.runtime.rememberUpdatedState(items)
+    val latestCard = androidx.compose.runtime.rememberUpdatedState(card)
+    androidx.compose.ui.layout.SubcomposeLayout(slots,
+        Modifier.fillMaxWidth()
+            .semantics { horizontalScrollAxisRange = androidx.compose.ui.semantics.ScrollAxisRange({ scroll.floatValue }, { range.max }) }
+            .clipToBounds()
+            .overscroll(overscroll)
+            // (as horizontalScroll does left to right: a finger moving left scrolls on)
+            .scrollable(scrollState, Orientation.Horizontal, overscrollEffect = overscroll, reverseDirection = true)
+    ) { c ->
+        val list = latest.value
+        val full = cardDp.roundToPx()
+        val g = RailGeometry(list.size, full, gap.roundToPx(), PAGE_MARGIN.dp.roundToPx(), endPad.roundToPx(),
+            if (c.hasBoundedWidth) c.maxWidth else full)
+        range.max = g.maxScroll.toFloat()
+        val s = scroll.floatValue.coerceIn(0f, range.max)
+        val cards = g.layout(s)
+        val placed = ArrayList<Pair<Int, androidx.compose.ui.layout.Placeable>>(cards.size)
+        var h = 0
+        for (k in cards.indices) {
+            val (i, left, w) = cards[k]
+            val item = list[i]
+            val id: Any = key?.invoke(item) ?: i
+            val m = subcompose(id) { Box(propagateMinConstraints = true) { latestCard.value(i, item) } }
+            for (one in m) {
+                val p = one.measure(androidx.compose.ui.unit.Constraints.fixedWidth(w).copy(maxHeight = c.maxHeight))
+                h = maxOf(h, p.height)
+                placed += left to p
             }
         }
+        layout(g.viewport, h) { for ((left, p) in placed) p.place(left, 0) }
     }
 }
 
@@ -298,11 +275,11 @@ fun CoverCard(it: BrowseItem?, sizeDp: Dp, onClick: (() -> Unit)?) {
     val look = LocalLook.current
     if (it != null && it.isArtist) { ArtistCard(it, sizeDp, onClick); return }
     val shape = RoundedCornerShape(16.dp)
-    if (it == null) { Box(Modifier.width(sizeDp).aspectRatio(1f).background(look.chip, shape)); return }
+    if (it == null) { Box(Modifier.size(sizeDp).background(look.chip, shape)); return }
     val small = sizeDp < 130.dp
     val shadow = Shadow(Color(0x66000000), Offset(0f, 1.5f), 9f)
     val menu = LocalItemMenu.current
-    Box(Modifier.width(sizeDp).aspectRatio(1f).pressable(Press.BUTTON, onClick, onLong = if (it.isTrack && menu != null) ({ menu(it) }) else null).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
+    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, onClick, onLong = if (it.isTrack && menu != null) ({ menu(it) }) else null).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
         Art(it.image, Modifier.matchParentSize(), shape)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x00000000), 0.333f to Color(0x00000000),
             0.667f to Color(0x59000000), 1f to Color(0xD9000000)), shape).border(0.7.dp, look.coverRim, shape))
@@ -602,5 +579,3 @@ fun ShowAll(text: String, onClick: () -> Unit) {
     BasicText(text, Modifier.fillMaxWidth().pressable(Press.ROW, onClick).padding(horizontal = 22.dp, vertical = 12.dp),
         style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
 }
-
-

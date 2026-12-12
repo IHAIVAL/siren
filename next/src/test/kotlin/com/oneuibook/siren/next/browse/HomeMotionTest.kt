@@ -43,24 +43,23 @@ class HomeMotionTest {
         assertTrue(WashBreath.worthDrawing(0.9f, 0.95f))
     }
 
-    // (2.8.x: RailScale's drawn-smaller scale became RailWidth's laid-out width; the same checks on the new function,
-    // the halfway value now the smoothstep's, RailGeometryTest and RailWidthTest cover the laid-out rail)
-    @Test fun railCardIsFullInTheMiddleAndSmallestAtTheEnds() {
-        assertEquals(1f, RailWidth.grow(500f, 500f, 500f), e)
-        assertEquals(0f, RailWidth.grow(0f, 500f, 500f), e)
-        assertEquals(0f, RailWidth.grow(1000f, 500f, 500f), e)
-        assertEquals("past the end it stays at the end's size", 0f, RailWidth.grow(1400f, 500f, 500f), e)
-        assertEquals("halfway (smoothstep)", 0.5f, RailWidth.grow(250f, 500f, 500f), e)
-        assertEquals("both sides alike", RailWidth.grow(300f, 500f, 500f), RailWidth.grow(700f, 500f, 500f), e)
-        assertEquals("calm in the middle: a tenth of the way out loses under 3 %", true, RailWidth.grow(450f, 500f, 500f) > 0.97f)
+    // (2.8.x: RailScale's drawn-smaller scale became the Cider fold at the right edge, user 12-13; RailGeometryTest and
+    // RailWidthTest cover the laid-out rail)
+    @Test fun aCardFoldsAsCidersDoNearTheRightEdge() {
+        // the widths measured in the user's Cider recording: 227 px cards in a 1080 px window, left edge → width
+        val measured = listOf(760f to 225f, 770f to 220f, 790f to 207f, 847f to 173f, 960f to 103f)
+        for ((left, w) in measured) assertEquals("left edge at $left", w, 227f * RailWidth.share(1080f - left, 227f), 4f)
+        assertEquals("full width from 1.42 cards out", 1f, RailWidth.share(1.42f * 227f, 227f), e)
+        assertEquals(1f, RailWidth.share(900f, 227f), e)
+        assertEquals("at the edge", RailWidth.AT_EDGE, RailWidth.share(0f, 227f), e)
+        assertEquals("past the edge it goes on down, never below 0", 0f, RailWidth.share(-500f, 227f), e)
+        var last = 2f
+        for (x in 0..400) { val v = RailWidth.share(400f - x, 227f); assertTrue("narrower the closer to the edge", v <= last + 1e-6f); last = v }
     }
 
     @Test fun railWidthWithNoWidthStaysSafe() {
-        val v = RailWidth.grow(10f, 0f, 0f)
-        assertTrue("an empty rail gives a finite size: $v", v.isFinite() && v in 0f..1f)
-        assertEquals("the narrowest card", 339, RailWidth.slotPx(394))
-        assertTrue(RailWidth.slotPx(0) >= 1)
-        assertEquals(RailWidth.MIN, RailWidth.slotPx(1000) / 1000f, 1e-3f)
+        val v = RailWidth.share(10f, 0f)
+        assertTrue("a card of no width gives a finite share: $v", v.isFinite() && v in 0f..1f)
     }
 
     @Test fun onlyAlbumAndPlaylistRowsScale() {

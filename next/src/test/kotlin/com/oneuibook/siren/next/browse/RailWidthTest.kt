@@ -32,10 +32,11 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 
 /**
- * 2.8.x (user 12-12 "Cider 스타일 앨범 가변 폭"): the moving rails laid out on a real Compose screen and driven by
- * touches: the card in the middle is the widest and full size, the side ones narrower, covers square at their width,
- * the gap kept, the widths following the finger frame by frame and the fling after it, the row's height still, and a
- * tap on a card (a narrowed one too) opens that card. Both cards the moving rails use: Spotify home's [CoverCard] and
+ * 2.8.x, Cider fold (user 12-13, from the user's Cider recording; 12-13 device recording: cards overlapping and doubled
+ * in a fast fling): the folding rails laid out on a real Compose screen and driven by touches: full-size cards, the
+ * ones at the right edge folded narrower at full height, the gap kept in every frame of a slow drag, a fast drag and the
+ * fling after it (no card ever over another), widths following the finger frame by frame, the row's height still, and
+ * a tap on a card (a folded one too) opens that card. Both cards the folding rails use: Spotify home's [CoverCard] and
  * the device's albums' [SquareCard]. With the system's animations off the row stays flat.
  */
 /** The moving rail on a real Compose screen and the checks every frame of it must pass (used by the tests below). */
@@ -44,7 +45,6 @@ internal class RailRig {
     val cardDp = 150f
     val d = 2f // xhdpi
     val full = cardDp * d
-    val slot = RailWidth.slotPx(Math.round(full)).toFloat()
     val gap = 12f * d // Rail's default gap: 8 + 4 dp
 
     private fun root(v: View): RootForTest? {
@@ -104,16 +104,21 @@ internal class RailRig {
         return m.filterValues { it.right > rail.left && it.left < rail.right } to rail
     }
 
-    /** What every frame must show: one card full width in the middle, widths in range, the gap kept, the row's height. */
+    /**
+     * What every frame must show: widths in range, the gap kept between every two neighbours (so none overlaps another),
+     * full width left of the fold and only narrower to the right, every card at the same height, the row's height.
+     */
     private fun checkFrame(cards: Map<String, Rect>, rail: Rect, railH: Float, where: String) {
         val row = cards.values.sortedBy { it.left }
         assertTrue("$where: cards on screen ${row.size}", row.size >= 2)
-        for (r in row) assertTrue("$where: width ${r.width} in ${slot - 1}..${full + 1}", r.width >= slot - 1.5f && r.width <= full + 1.5f)
-        for (i in 0 until row.size - 1) assertEquals("$where: gap", gap, row[i + 1].left - row[i].right, 1.5f)
-        val mid = (rail.left + rail.right) / 2f
-        val widest = row.maxBy { it.width }
-        val nearest = row.minBy { abs((it.left + it.right) / 2f - mid) }
-        assertEquals("$where: the card nearest the middle is the widest", nearest.width, widest.width, 1.5f)
+        for (r in row) assertTrue("$where: width ${r.width} in 1..${full + 1}", r.width >= 1f && r.width <= full + 1.5f)
+        for (i in 0 until row.size - 1) {
+            assertEquals("$where: gap (no overlap) between ${row[i]} and ${row[i + 1]}", gap, row[i + 1].left - row[i].right, 1.5f)
+            assertTrue("$where: narrower or the same to the right", row[i + 1].width <= row[i].width + 1.5f)
+        }
+        val foldAt = rail.right - RailWidth.START * full
+        for (r in row) if (r.left < foldAt - 1f) assertEquals("$where: full width left of the fold ($r)", full, r.width, 1.5f)
+        for (r in row) assertEquals("$where: every card at the same height", row[0].height, r.height, 1.5f)
         assertEquals("$where: the row keeps its height", railH, rail.height, 0.5f)
     }
 
@@ -139,7 +144,7 @@ internal class RailRig {
         checkFrame(start, rail, railH, "at rest")
         // at the start the first card keeps to the page margin
         assertEquals(PAGE_MARGIN * d, start.getValue("Album 1").left, 1.5f)
-        if (!local) for (r in start.values) assertEquals("covers stay square", r.width, r.height, 1.5f)
+        if (!local) for (r in start.values) assertEquals("covers keep their full height", full, r.height, 1.5f)
 
         // a slow drag, finger moving 12 px a frame: each card's width moves a little each frame, never jumps
         val y = rail.center.y
@@ -164,8 +169,13 @@ internal class RailRig {
             last = now
         }
         assertTrue("widths changed while dragging ($changed)", changed > 30)
-        // the fling: fast moves and a lift; the cards keep moving and changing width after the finger is gone
-        repeat(4) { Frames.run(16); x -= 70f; v.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, t, x, y)) }
+        // the fling: fast moves (the 12-13 device recording: 100+ px a frame) and a lift, every frame checked; the cards
+        // keep moving and changing width after the finger is gone
+        repeat(4) {
+            Frames.run(8); x -= 110f; v.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, t, x, y))
+            val (now, r) = s.cards(local)
+            checkFrame(now, r, railH, "fast drag $it")
+        }
         v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, x, y))
         var flingFrames = 0
         var flingChanged = 0
@@ -206,10 +216,10 @@ internal class RailRig {
         val (a, r) = s.cards(false)
         checkFrame(a, r, r.height, "wide at rest")
         assertTrue("more cards on the wide screen (${a.size})", a.size >= cardsAtLeast)
-        // narrowest at the sides: the card at the rail's edge is (all but) the narrowest card
+        // the card at the rail's right edge folded narrower, the others full
         val edge = a.values.maxBy { it.right }
-        assertTrue("the edge card at its narrowest (${edge.width} vs $slot)", edge.width <= slot + 0.1f * (full - slot) + 1f)
-        assertTrue("the middle card near full size", a.values.maxOf { it.width } >= slot + 0.5f * (full - slot))
+        assertTrue("the edge card folded (${edge.width} vs $full)", edge.width < 0.8f * full)
+        assertEquals("the first card full", full, a.values.minBy { it.left }.width, 1.5f)
     }
 
     fun flatWithAnimationsOff() {
@@ -230,8 +240,9 @@ internal class RailRig {
         val (cards, rail) = s.cards(local)
         checkFrame(cards, rail, rail.height, "at rest")
         assertEquals("the first card on the page margin", PAGE_MARGIN * d, cards.getValue("Album 1").left, 1.5f)
-        if (!local) for (r in cards.values) assertEquals("covers stay square", r.width, r.height, 1.5f)
-        assertTrue("a narrower card beside the widest", cards.values.minOf { it.width } < cards.values.maxOf { it.width } - 4f)
+        if (!local) for (r in cards.values) assertEquals("covers keep their full height", full, r.height, 1.5f)
+        val edge = cards.values.maxBy { it.right }
+        assertTrue("the card at the right edge folded narrower (${edge.width})", edge.width < 0.8f * full)
     }
 }
 
@@ -271,7 +282,7 @@ class RailWidthTest {
 class RailWidthDragTest {
     @Before fun pace() = Frames.pace()
 
-    @Test fun spotifyHomeCardsWidenInTheMiddleFollowTheFingerAndTheFlingAndStillOpen() = RailRig().driveDragAndFling(local = false)
+    @Test fun spotifyHomeCardsFoldAtTheEdgeFollowTheFingerAndTheFlingWithoutOverlapAndStillOpen() = RailRig().driveDragAndFling(local = false)
 }
 
 /** The device's albums row driven by a finger, as [RailWidthDragTest] (a JVM of its own too). */
@@ -281,5 +292,5 @@ class RailWidthDragTest {
 class RailWidthLocalDragTest {
     @Before fun pace() = Frames.pace()
 
-    @Test fun localAlbumCardsWidenInTheMiddleFollowTheFingerAndTheFlingAndStillOpen() = RailRig().driveDragAndFling(local = true)
+    @Test fun localAlbumCardsFoldAtTheEdgeFollowTheFingerAndTheFlingWithoutOverlapAndStillOpen() = RailRig().driveDragAndFling(local = true)
 }

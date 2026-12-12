@@ -138,7 +138,7 @@ object LocalPages {
             item(key = "albumsHead") { SectionTitle(stringResource(R.string.lib_albums)) }
             item(key = "albums") {
                 val sq = win.squareDp.dp
-                // (2.5.1 A-4, widths since 2.8.x: the local albums row is one of the three rows whose cards change width as it scrolls)
+                // (2.5.1 A-4, Cider fold since 2.8.x: the local albums row is one of the three rows whose cards fold in at the right edge)
                 Rail(albums.take(40), sq, key = { it.uri }, scaled = true) { _, it -> SquareCard(it, sq) { m.openItem(it, a) } }
             }
             item(key = "songsHead") { SectionTitle(stringResource(R.string.all_songs)) }
