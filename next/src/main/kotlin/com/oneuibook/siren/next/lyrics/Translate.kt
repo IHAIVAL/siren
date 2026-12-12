@@ -34,11 +34,15 @@ fun interface LineTranslator {
  *             translation service, and for which languages, depends on the phone; nothing leaves the device.
  *  • deepl / google / papago — the official APIs with the user's own key (in [SecureVault], sent only to that service,
  *             fixed https hosts).
+ *  • gweb   — Google's keyless web translation (translate.googleapis.com, the one the browser add-on uses; no key, no
+ *             token, unofficial, so it may stop answering). Free, so it is also laid on the synced lyrics at once while the
+ *             human translation is still looked for, which then replaces it ([quickFirst], BitChord study 12-12).
  */
 object MachineTranslate {
     const val PREF_ENGINE = "lyr_mt_engine"
     const val OFF = "off"; const val DEVICE = "device"; const val DEEPL = "deepl"; const val GOOGLE = "google"; const val PAPAGO = "papago"
-    val ENGINES = listOf(OFF, DEVICE, DEEPL, GOOGLE, PAPAGO)
+    const val GWEB = "gweb"
+    val ENGINES = listOf(OFF, GWEB, DEVICE, DEEPL, GOOGLE, PAPAGO)
     const val KEY_DEEPL = "mt_deepl_key"; const val KEY_GOOGLE = "mt_google_key"
     const val KEY_PAPAGO_ID = "mt_papago_id"; const val KEY_PAPAGO_SECRET = "mt_papago_secret"
     val KEYS = listOf(KEY_DEEPL, KEY_GOOGLE, KEY_PAPAGO_ID, KEY_PAPAGO_SECRET)
@@ -47,14 +51,31 @@ object MachineTranslate {
     private const val DEEPL_PRO = "https://api.deepl.com/v2/translate"
     private const val GOOGLE_URL = "https://translation.googleapis.com/language/translate/v2"
     private const val PAPAGO_URL = "https://papago.apigw.ntruss.com/nmt/v1/translation"
+    private const val GWEB_URL = "https://translate.googleapis.com/translate_a/single"
+    /** The only hosts the engines talk to (https only). */
+    val HOSTS = setOf("api-free.deepl.com", "api.deepl.com", "translation.googleapis.com", "papago.apigw.ntruss.com", "translate.googleapis.com")
+    /** gweb: characters per call, calls at once, and the time the whole answer may take. */
+    const val GWEB_BATCH = 3500
+    const val GWEB_PARALLEL = 2
+    const val GWEB_LIMIT_MS = 12_000L
 
     fun engine(p: SharedPreferences): String = p.getString(PREF_ENGINE, OFF)?.takeIf { it in ENGINES } ?: OFF
     fun enabled(p: SharedPreferences) = engine(p) != OFF
 
-    /** The engine's name (also what the lyrics' source sheet says). [deviceName]: the on-device one in the app's language. */
-    fun engineName(e: String, deviceName: String, offName: String = ""): String = when (e) {
-        DEVICE -> deviceName; DEEPL -> "DeepL"; GOOGLE -> "Google Cloud Translation"; PAPAGO -> "Papago (NAVER Cloud)"; else -> offName
+    /**
+     * The engine's name (also what the lyrics' source sheet says). [deviceName]: the on-device one in the app's language;
+     * [gwebName]: the keyless Google one ("Google 번역 (키 없음)" in the settings list, "Google 기계 번역" in the sheet).
+     */
+    fun engineName(e: String, deviceName: String, offName: String = "", gwebName: String = "Google"): String = when (e) {
+        DEVICE -> deviceName; DEEPL -> "DeepL"; GOOGLE -> "Google Cloud Translation"; PAPAGO -> "Papago (NAVER Cloud)"; GWEB -> gwebName; else -> offName
     }
+
+    /**
+     * The engine is laid on the synced lyrics as soon as they show, before the web translation is looked for (which
+     * replaces its lines when it comes). Only the keyless one: the others would spend the user's own quota on lines the
+     * web may translate anyway.
+     */
+    fun quickFirst(e: String) = e == GWEB
 
     /** "ko" / "en" / "ja": the app's language (other languages: English). */
     fun targetLang(lang: String): String = if (lang == "ko" || lang == "ja") lang else "en"
@@ -196,8 +217,88 @@ object MachineTranslate {
         DEEPL -> byLine(src, guessLang(all), target) { t, f, to -> deepl(p, t, f, to) }
         GOOGLE -> byLine(src, guessLang(all), target) { t, f, to -> google(p, t, f, to) }
         PAPAGO -> papago(p, src, target)
+        GWEB -> gweb(src, target) { q -> gwebCall(q, target) }
         else -> null
     }
+
+    // ---- gweb: the keyless Google web translation (pure parts for tests) ---------------------------------------
+
+    /** The marker after line [i] of a batch: U+E000, the index in 4 digits, U+E001 (private-use, left alone by the engine). */
+    fun gwebMarker(i: Int): String = "\uE000" + String.format(Locale.ROOT, "%04d", i) + "\uE001"
+
+    /** A batch's text: every line followed by a newline, its marker and a newline (the last one too, so every line ends). */
+    fun gwebText(lines: List<String>): String {
+        val sb = StringBuilder()
+        for ((i, l) in lines.withIndex()) sb.append(l.replace('\n', ' ')).append('\n').append(gwebMarker(i)).append('\n')
+        return sb.toString()
+    }
+
+    /** Lines split into batches of at most [GWEB_BATCH] characters of [gwebText] each (a longer line goes alone). */
+    fun gwebBatches(lines: List<String>, max: Int = GWEB_BATCH): List<List<String>> {
+        val out = ArrayList<List<String>>()
+        var cur = ArrayList<String>()
+        var len = 0
+        for (l in lines) {
+            val n = l.length + 8
+            if (cur.isNotEmpty() && len + n > max) { out += cur; cur = ArrayList(); len = 0 }
+            cur += l; len += n
+        }
+        if (cur.isNotEmpty()) out += cur
+        return out
+    }
+
+    private val MARK = Regex("\\s*\uE000\\s*\\d{4}\\s*[\uE000\uE001]\\s*")
+
+    /**
+     * The engine's answer (root[0][i][0] joined) split back into [count] lines on the markers (the closing one may come
+     * back as U+E000 too); null when it is not an answer or the line count differs (nothing is laid on wrong lines).
+     */
+    fun gwebSplit(body: String, count: Int): List<String>? {
+        val text = runCatching {
+            val segs = org.json.JSONArray(body).getJSONArray(0)
+            val sb = StringBuilder()
+            for (i in 0 until segs.length()) { val s = segs.optJSONArray(i) ?: continue; if (!s.isNull(0)) sb.append(s.optString(0)) }
+            sb.toString()
+        }.getOrNull() ?: return null
+        val parts = MARK.split(text).toMutableList()
+        // (every line ends with a marker: what follows the last one is empty)
+        if (parts.isNotEmpty() && parts.last().isBlank()) parts.removeAt(parts.size - 1)
+        if (parts.size != count) return null
+        return parts.map { it.trim() }
+    }
+
+    /**
+     * [src] into [target] by the keyless engine: lines already in [target] are not sent (null for them); the rest in
+     * batches, [GWEB_PARALLEL] at once, all within [GWEB_LIMIT_MS]. [call]: a batch's text → the engine's answer body. A
+     * batch that failed leaves only its own lines null; null when nothing came back.
+     */
+    fun gweb(src: List<String>, target: String, call: (String) -> String?): List<String?>? {
+        val out = arrayOfNulls<String>(src.size)
+        val idx = src.indices.filter { src[it].isNotBlank() && !alreadyIn(src[it], target) }
+        if (idx.isEmpty()) return null
+        val batches = gwebBatches(idx.map { src[it] })
+        val deadline = System.currentTimeMillis() + GWEB_LIMIT_MS
+        val futures = batches.map { b -> gwebPool.submit<List<String>?> { call(gwebText(b))?.let { gwebSplit(it, b.size) } } }
+        var start = 0
+        var any = false
+        for ((k, f) in futures.withIndex()) {
+            val got = try { f.get(maxOf(1L, deadline - System.currentTimeMillis()), TimeUnit.MILLISECONDS) } catch (_: Exception) { f.cancel(true); null }
+            if (got != null) for (j in got.indices) { out[idx[start + j]] = got[j].ifEmpty { null }; any = true }
+            start += batches[k].size
+        }
+        return if (any) out.toList() else null
+    }
+
+    private val gwebPool by lazy {
+        java.util.concurrent.Executors.newFixedThreadPool(GWEB_PARALLEL) { r -> Thread(r, "mt-gweb").apply { isDaemon = true } }
+    }
+
+    /** One batch to the keyless engine: a form POST, no key, no cookie. */
+    private fun gwebCall(q: String, target: String): String? = runCatching {
+        fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+        val form = "client=dict-chrome-ex&sl=auto&tl=${enc(target)}&dt=t&q=${enc(q)}"
+        post(GWEB_URL, "application/x-www-form-urlencoded; charset=UTF-8", form, connectMs = 5000, readMs = GWEB_LIMIT_MS.toInt())
+    }.getOrNull()
 
     fun deviceAvailable(c: Context): Boolean = try {
         val tm = c.getSystemService(TranslationManager::class.java)
@@ -320,12 +421,15 @@ object MachineTranslate {
         return out
     }
 
-    private fun post(url: String, type: String, body: String, vararg headers: Pair<String, String>): String {
-        require(url.startsWith("https://"))
+    /** The engines' only way out: https to one of [HOSTS], no redirects. */
+    fun allowed(url: String): Boolean = url.startsWith("https://") && runCatching { URL(url).host in HOSTS }.getOrDefault(false)
+
+    private fun post(url: String, type: String, body: String, vararg headers: Pair<String, String>, connectMs: Int = 6000, readMs: Int = 15000): String {
+        require(allowed(url))
         val h = URL(url).openConnection() as HttpURLConnection
         h.instanceFollowRedirects = false
-        h.connectTimeout = 6000
-        h.readTimeout = 15000
+        h.connectTimeout = connectMs
+        h.readTimeout = readMs
         h.doOutput = true
         h.requestMethod = "POST"
         h.setRequestProperty("Content-Type", type)

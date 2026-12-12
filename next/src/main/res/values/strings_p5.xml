@@ -12,5 +12,8 @@
     <string name="mt_key_help_google">Your own Google Cloud Translation API key. Stored encrypted and sent only to Google.</string>
     <string name="mt_key_help_papago">From NAVER Cloud Platform (Papago Translation). Stored encrypted and sent only to NAVER Cloud.</string>
     <string name="mt_device_unavailable">This phone has no on-device translation service, so nothing will be translated. Choose another engine.</string>
+    <string name="mt_engine_gweb">Google Translate (no key)</string>
+    <string name="mt_by_gweb">Google machine translation</string>
+    <string name="mt_gweb_note">Uses Google\'s web translation with no key. The lyrics text is sent to Google. It shows right away and is replaced by a human translation from the web when one is found. Unofficial, so it may stop working at any time.</string>
     <string name="mt_note">Off by default. When on, lyrics lines whose source has no translation of their own are machine-translated into the app\'s language and shown under each line. On-device translation keeps everything on the phone; DeepL, Google and Papago send the lyrics text to that service with your own key.</string>
 </resources>

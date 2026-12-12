@@ -148,8 +148,23 @@ class SirenApp : Application() {
         if (e == mt.OFF || r.transBy != null) return null
         val target = mt.targetLang(java.util.Locale.getDefault().language)
         if (mt.allTranslated(r, target)) return null
-        val name = mt.engineName(e, getString(R.string.mt_engine_device))
+        val name = mt.engineName(e, getString(R.string.mt_engine_device), gwebName = getString(R.string.mt_by_gweb))
         return mt.fill(r, e, target, name) { src, all -> mt.ask(this, prefs, e, src, all, target) }
+    }
+
+    /** The keyless machine translation laid on the synced lyrics at once (its own thread, so the lookup goes on). */
+    private val quickIo by lazy { Executors.newSingleThreadExecutor() }
+
+    /**
+     * BitChord study 12-12 (user: add, off by default): with the keyless engine chosen, the synced lyrics shown early get
+     * its lines at once ("Google 기계 번역" in the source sheet); the web translation looked for after them replaces
+     * them when it comes (the lookup goes on from the untranslated lyrics). Null when there is nothing to do.
+     */
+    private fun quickMachine(s: com.oneuibook.siren.next.lyrics.Lyrics, key: String): java.util.concurrent.Future<*>? {
+        val mt = com.oneuibook.siren.next.lyrics.MachineTranslate
+        if (!mt.quickFirst(mt.engine(getSharedPreferences("siren", Context.MODE_PRIVATE))) || s.transBy != null) return null
+        if (mt.allTranslated(s, mt.targetLang(java.util.Locale.getDefault().language))) return null
+        return quickIo.submit { machineTranslate(s)?.let { if (!lyrics.stopped(key)) lyrics.earlyMore(key, it) } }
     }
 
     override fun onCreate() {
@@ -393,9 +408,15 @@ class SirenApp : Application() {
             val synced = pick.find(q, wantKo, sync, key)?.also { lyrics.early(key, it) }
             // (Q3: a song skipped past goes no further than what it has)
             if (lyrics.stopped(key)) return@LyricsStore synced
+            val quick = synced?.let { quickMachine(it, key) }
             fill.run(q, synced, wantKo, key, lp.asked(sync = false), loose = { lq -> loose.find(lq, wantKo, sync) }, stop = { lyrics.stopped(key) })
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
-                ?.let { r -> if (lyrics.stopped(key)) r else machineTranslate(r) ?: r }
+                ?.let { r ->
+                    if (lyrics.stopped(key)) return@let r
+                    // (the quick lines are kept by the engine's memory: waited for, so they are not asked twice)
+                    quick?.let { f -> runCatching { f.get(com.oneuibook.siren.next.lyrics.MachineTranslate.GWEB_LIMIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) } }
+                    machineTranslate(r) ?: r
+                }
         }, pinned = { id -> pins.shown(id.value) }, forget = { fill.forget(it); ttmlMisses.forget(it) }, pinnedTrack = { t -> lyricsLink.shown(t) },
             // (2.0.0 b68 Q3: the songs ahead on a thread of their own, so the playing song's lookup comes first)
             aheadIo = Executors.newSingleThreadExecutor(),
@@ -464,6 +485,16 @@ class SirenApp : Application() {
             readHead = { u -> com.oneuibook.siren.next.playback.TrackBpm.head { contentResolver.openInputStream(android.net.Uri.parse(u)) } },
             isrcOf = { id -> runCatching { browse.spotify.saved("/tracks/$id")?.optJSONObject("external_ids")?.optString("isrc") }.getOrNull()?.trim()?.ifEmpty { null } })
         var tempoFor: com.oneuibook.siren.next.state.TrackId? = null
+        // (BitChord study 12-12: the songs ahead get their art and lyrics a moment after a song change, not during its slide)
+        val stages = com.oneuibook.siren.next.playback.SongStages(SystemClock::elapsedRealtime) { ms, f -> main.postDelayed(f, ms) }
+        fun followAhead(s: com.oneuibook.siren.next.state.PlayerState) {
+            val SS = com.oneuibook.siren.next.playback.SongStages
+            art.follow(if (stages.due(SS.ART_AHEAD_MS)) s else s.copy(upNext = s.upNext.take(SS.ART_AT_ONCE)))
+            val lyricsAhead = stages.due(SS.LYRICS_AHEAD_MS)
+            // (2.0.0 b68 item 17 R5) the playing and next song's artist page made ready
+            if (lyricsAhead) com.oneuibook.siren.next.keep.ArtistSoon.follow(this@SirenApp, s)
+            lyrics.follow(s, ahead = lyricsAhead)
+        }
         scope.launch {
             store.state.collect { s ->
                 val t = s.track
@@ -473,12 +504,10 @@ class SirenApp : Application() {
                 }
                 sessionPlayer.changed()
                 gate(s)
-                art.follow(s)
+                stages.follow(s.track?.id) { followAhead(store.value) }
+                followAhead(s)
                 canvas.follow(s)
                 motion.follow(s)
-                // (2.0.0 b68 item 17 R5) the playing and next song's artist page made ready
-                com.oneuibook.siren.next.keep.ArtistSoon.follow(this@SirenApp, s)
-                lyrics.follow(s)
                 lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })
                 // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
                 val src = s.track?.id?.source

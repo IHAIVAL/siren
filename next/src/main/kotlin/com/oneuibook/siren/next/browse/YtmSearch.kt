@@ -79,7 +79,7 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
     val rows = remember(q) { mutableStateMapOf<String, YtmRowState>() }
     val scope = rememberCoroutineScope()
     when (val g = got) {
-        YtmLoad.Loading -> Spinner(160)
+        YtmLoad.Loading -> Skeleton.TrackRows(8)
         YtmLoad.Failed -> Box(Modifier.pressable(Press.ROW, { again++ })) {
             Caption(ctx.getString(R.string.ytm_search_failed) + " · " + ctx.getString(R.string.retry))
         }

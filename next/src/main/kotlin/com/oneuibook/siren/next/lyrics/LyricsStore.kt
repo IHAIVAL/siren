@@ -67,16 +67,21 @@ class LyricsStore(
         /** When the lookup started and when its first lyrics showed (Q6), −1 not yet. */
         @Volatile var t0 = -1L
         @Volatile var firstAt = -1L
+        /** The lookup's answer is shown: what comes [early] after that is too late (under the job's lock). */
+        var done = false
         var run: Runnable? = null
     }
 
     private val jobs = java.util.concurrent.ConcurrentHashMap<TrackId, Job>()
 
-    /** Looks up the current track and the next [AHEAD] ones; forgets the rest. */
-    fun follow(s: PlayerState) {
+    /**
+     * Looks up the current track and the next [AHEAD] ones; forgets the rest. [ahead] false: the songs ahead are kept but
+     * not asked yet (just after a song change, playback/SongStages).
+     */
+    fun follow(s: PlayerState, ahead: Boolean = true) {
         // (2.0.0 b68 Q5: two songs ahead, was one; only the lyrics sources are asked, never Spotify)
-        val ahead = s.upNext.take(AHEAD)
-        val want = listOfNotNull(s.track) + ahead
+        val next = s.upNext.take(AHEAD)
+        val want = listOfNotNull(s.track) + next
         val ids = want.map { it.id }.toSet()
         synchronized(asked) { asked.retainAll(ids) }
         // (Q3: a song skipped past is looked up no further: what it found so far is kept, the rest is left out)
@@ -85,7 +90,7 @@ class LyricsStore(
         // the lookup thread puts what it found; a plain read-then-write here threw arriving lyrics away for good)
         known.update { m -> m.filterKeys { it in ids } }
         s.track?.let { ask(it, now = true) }
-        ahead.forEach { ask(it, now = false) }
+        if (ahead) next.forEach { ask(it, now = false) }
     }
 
     /**
@@ -199,7 +204,7 @@ class LyricsStore(
         // (Q6: how long the song waited for its first lyrics and for the rest, for the self-test)
         if (cached == null) Times.add(t.title, if (job.firstAt >= 0) job.firstAt - job.t0 else -1, now() - job.t0, (got as? LyricsFor.Found)?.lyrics?.hasTrans == true, job.cut)
         synchronized(asked) { if (t.id !in asked) return }
-        put(t.id, got)
+        synchronized(job) { job.done = true; put(t.id, got) }
         if (got is LyricsFor.Found && !job.cut) runCatching { onFound(t, got.lyrics) }
     }
 
@@ -218,6 +223,23 @@ class LyricsStore(
         synchronized(asked) { if (id !in asked) return }
         known.update { m -> if (m[id] is LyricsFor.Looking) m + (id to LyricsFor.Found(l)) else m }
         jobs[id]?.let { j -> if (j.firstAt < 0) j.firstAt = now() }
+    }
+
+    /**
+     * The early lyrics with more laid on them (the keyless machine translation, BitChord study 12-12): replaces what
+     * [early] showed while the lookup still runs; never what the lookup ended with, so the web translation that comes
+     * after wins. Any thread.
+     */
+    fun earlyMore(key: String, l: Lyrics) {
+        if (l.lines.isEmpty()) return
+        val id = runCatching { TrackId(key) }.getOrNull() ?: return
+        synchronized(asked) { if (id !in asked) return }
+        val j = jobs[id] ?: return
+        synchronized(j) {
+            if (j.done || j.stopped) return
+            known.update { m -> if (m[id] is LyricsFor.Looking || m[id] is LyricsFor.Found) m + (id to LyricsFor.Found(l)) else m }
+        }
+        if (j.firstAt < 0) j.firstAt = now()
     }
 
     /** L4: a marked song whose ISRC is known now is looked up again and kept on disk; what shows stays until it starts again. */

@@ -158,7 +158,7 @@ private fun SpotifyRecap(m: BrowseModel, a: BrowseActions, period: Int) {
             runCatching { RecapSpotify.official(m.spotify.page("/me/playlists?limit=50")) }.getOrDefault(emptyList()))
     }
     when (got) {
-        Loaded.Loading -> Spinner(180)
+        Loaded.Loading -> Skeleton.TrackRows(8)
         is Loaded.Failed -> LoadFailed(got) { attempt++ }
         is Loaded.Ok -> Column {
             val (tracks, artists, pls) = got.value
@@ -202,7 +202,7 @@ private fun HistoryRecap(m: BrowseModel, a: BrowseActions, ymPrefix: String?, in
     val ctx = LocalContext.current
     var s by remember { mutableStateOf<RecapStore.Summary?>(null) }
     LaunchedEffect(ymPrefix, m.refresh) { s = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RecapStore.history(ctx, ymPrefix) } }
-    val got = s ?: run { Spinner(180); return }
+    val got = s ?: run { Skeleton.TrackRows(8); return }
     Column {
         if (got.totalPlays == 0) MessageCard(BIcon.RECAP, stringResource(R.string.recap_empty))
         else SummaryRecap(m, a, got, stringResource(R.string.stats_history))

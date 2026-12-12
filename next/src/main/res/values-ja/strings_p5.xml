@@ -12,5 +12,8 @@
     <string name="mt_key_help_google">ご自身の Google Cloud Translation API キーを入力してください。暗号化して保存し、Google にだけ送信します。</string>
     <string name="mt_key_help_papago">NAVER Cloud Platform（Papago Translation）で発行した値を入力してください。暗号化して保存し、NAVER Cloud にだけ送信します。</string>
     <string name="mt_device_unavailable">この端末には端末内翻訳サービスがないため翻訳されません。別のエンジンを選んでください。</string>
+    <string name="mt_engine_gweb">Google 翻訳（キーなし）</string>
+    <string name="mt_by_gweb">Google 機械翻訳</string>
+    <string name="mt_gweb_note">キーなしで Google のウェブ翻訳を使います。歌詞の文を Google に送信します。すぐに表示し、ウェブで人による翻訳が見つかればそれに置き換えます。非公式の方法のため、いつでも使えなくなる可能性があります。</string>
     <string name="mt_note">初期設定はオフです。オンにすると、ソースに独自の翻訳がない歌詞だけをアプリの言語に機械翻訳して各行の下に表示します。端末内翻訳は端末の外に送信しません。DeepL・Google・Papago はご自身のキーで歌詞の文をそのサービスに送信します。</string>
 </resources>

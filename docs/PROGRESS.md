@@ -5092,3 +5092,11 @@ P2:
 - 충돌(코드): `LocalSong.ofYtm(YtmItem)`(mhsswv)이 페이지 스레드의 albumId·artistId도 넘김. `AppShell.playYtm`은 페이지의 placeUri/placeTitle 서명을 유지. `LocalPlayback.contextOf`(mhsswv)의 마지막 갈래가 `placeKind`(페이지: 기기 앨범 / ytm 앨범·플레이리스트·아티스트)를 씀, 라디오 키는 그대로 PLAYLIST.
 - 전체 테스트 1111개 실패 0, behaviour FAIL 0. VERSION 2.8.0(2.7.0은 따로 태그; 이 브랜치는 그 다음).
 [실기기]: Google WebView 로그인 / KR 로그아웃·로그인 홈 / 아티스트·앨범 열기와 재생 / 자동 재생 라디오 / 대기열 복원 / 화면 꺼짐 30분 / ♡ → YTM.
+
+### BitChord에서 가져온 네 가지 (12-12, 스레드 "Add BitChord-inspired touches to Siren Next", 브랜치 `claude/project-thread-ir1cdv`, 2.7.0 `4a7f43e5`에서)
+
+사용자 12-12 "ㄱㄱ"(BitChord 분석 결과 적용). BitChord는 GPL-3.0이라 코드는 보지 않고 분석 메모의 방식·수치만 참고해 새로 씀.
+1. 키 없는 Google 기계 번역 엔진 `gweb`(설정 > 가사 > 번역 엔진 "Google 번역 (키 없음)", 기본 꺼짐): `translate.googleapis.com/translate_a/single`에 폼 POST(client=dict-chrome-ex, sl=auto, tl=앱 언어 ko/ja/en, dt=t), 줄마다 뒤에 `\n` + U+E000 + 4자리 번호 + U+E001 + `\n`. 한 번에 3,500자, 두 묶음씩 동시에, 전체 12 s. 답은 root[0][i][0]을 이어 표시에서 나눔(닫는 표시가 U+E000으로 와도 받음), 줄 수가 다르면 그 묶음 전체를 버림. 이미 앱 언어인 줄은 보내지 않음. 엔진 호스트 허용 목록(`MachineTranslate.HOSTS`, https만, 리디렉션 없음). 동기 가사가 먼저 보인 직후 기계 번역 줄을 얹어 보여주고(`LyricsStore.earlyMore`, 출처 시트 "Google 기계 번역"), 웹 번역 찾기는 번역 없는 가사로 계속해 끝나면 사람 번역이 그 줄을 대신함(끝난 뒤 늦게 온 기계 번역은 덮지 않음). `TransMemory`는 엔진별 키. 키 쓰는 엔진(DeepL 등)은 할당량 때문에 먼저 보여주기를 하지 않음.
+2. 햅틱(`ui/Haptics.kt`, 의미별 한 곳): 재생/일시정지(플레이트와 하단 바), 곡 넘기기(버튼·커버 스와이프·하단 바 스와이프), 좋아요(＋), 하단 바 탭 바꿈, 분할 핸들 자리잡기(태블릿 3분할선, 전체 ↔ 분할). 시스템 짧은 클릭(`performHapticFeedback`, 전역 설정 무시 플래그 없음 → 휴대폰 "터치 진동" 끄면 안 남). 미디어 키·원격 조작에는 없음. 검사 BehaviourTest P5H.
+3. 스켈레톤 로딩(`browse/Skeleton.kt`): 페이지 스피너를 실제 줄과 같은 패딩·그림 크기·글자 스타일의 회색 자리로 바꿈(곡 줄, 라이브러리 카드, 목록 줄, 앨범 곡 줄, 발매 레일, 홈 최근 타일). 빛 지나감 1.4 s는 그리기에서만 읽어 재구성 없음, 시스템 애니메이션 끄면 멈춤. 시트 안 56dp 스피너(ItemSheet, 공용 플레이리스트)는 그대로. 검사 `SkeletonTest`(진짜 줄과 높이 같음, 밝게·어둡게).
+4. 곡 바뀐 뒤 앞 곡 준비 늦추기(`playback/SongStages.kt`): 확인해 보니 Next는 곡이 바뀌면 지금 곡·앞 곡 그림/미러, 앞 곡 가사, 아티스트 페이지를 한꺼번에 요청했음(나눠 하는 것 없음). 이제 지금 곡과 바로 다음 곡은 즉시, 그다음 곡들의 커버·미러는 0.6 s 뒤, 앞 곡 가사 찾기와 아티스트 페이지는 1.25 s 뒤. 앱 시작 첫 곡은 기다리지 않음. 큐는 열려 있을 때만 그려지고 큐 데이터는 늦추지 않으므로(다음 곡 표시가 늦지 않게) 세 번째 단계는 없음. 검사 `SongStagesTest`, `LyricsStoreEarlyTest`.

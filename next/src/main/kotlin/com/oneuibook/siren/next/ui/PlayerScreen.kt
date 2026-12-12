@@ -519,6 +519,7 @@ fun PlayerScreen(
             press.slide = slide
             if (!slide) go(d)
         }
+        val hapticView = androidx.compose.ui.platform.LocalView.current
         val slideActions = remember(actions) {
             object : PlateauActions by actions {
                 override fun next() = skipNow(1)
@@ -552,7 +553,7 @@ fun PlayerScreen(
                 },
                 onDragEnd = {
                     if (on) moves.release(vt.calculateVelocity().x / density, layNow.content.w, has,
-                        { d -> if (d > 0) actions.next() else actions.previous() }, shownNow)
+                        { d -> Haptics.play(hapticView, Haptics.Kind.SKIP); if (d > 0) actions.next() else actions.previous() }, shownNow)
                     on = false
                 },
             ) { ch, dx ->
@@ -1159,7 +1160,7 @@ fun PlayerScreen(
                     // (b68 item 27: let go beside the pages, it glides to a third line)
                     val now = SplitShare.resolve(kind, win.w, picked)
                     val to = if (motion.expand.value <= 0f && motion.expand.targetValue <= 0f) SplitShare.snap(kind, win.w, now, vx) else null
-                    if (to != null) glideShare(to) else shareTarget = now
+                    if (to != null) { Haptics.play(hapticView, Haptics.Kind.SNAP); glideShare(to) } else shareTarget = now
                     shareGlide.autoWide = false
                 },
             ) { v -> picked = v; prefs.edit().putFloat(shareKey, v).apply() }
@@ -1434,6 +1435,7 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
     val grab by androidx.compose.runtime.rememberUpdatedState(onGrab)
     val drop by androidx.compose.runtime.rememberUpdatedState(onDrop)
     val release by androidx.compose.runtime.rememberUpdatedState(onRelease)
+    val view = androidx.compose.ui.platform.LocalView.current
     val v = remember { VelocityTracker() }
     // the grip swells under a finger and settles back (old SplitHandle.press, "클로드 안드앱 핸들 움직임")
     var held by remember { mutableStateOf(false) }
@@ -1459,7 +1461,8 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
                 onDragEnd = {
                     drop()
                     val vx = v.calculateVelocity().x / density
-                    if (motion.expand.value > 0f) motion.release(motion.expand, -vx / win.w)
+                    // (BitChord study 12-12: a short haptic as the handle settles into the full window or back)
+                    if (motion.expand.value > 0f) { Haptics.play(view, Haptics.Kind.SNAP); motion.release(motion.expand, -vx / win.w) }
                     release(vx)
                     v.resetTracking()
                 },

@@ -12,5 +12,8 @@
     <string name="mt_key_help_google">본인 Google Cloud Translation API 키를 넣어 주세요. 암호화해 저장하고 Google에만 보내요.</string>
     <string name="mt_key_help_papago">네이버 클라우드 플랫폼(Papago Translation)에서 발급받은 값을 넣어 주세요. 암호화해 저장하고 네이버 클라우드에만 보내요.</string>
     <string name="mt_device_unavailable">이 휴대폰에는 기기 내 번역 서비스가 없어 번역되지 않아요. 다른 엔진을 골라 주세요.</string>
+    <string name="mt_engine_gweb">Google 번역 (키 없음)</string>
+    <string name="mt_by_gweb">Google 기계 번역</string>
+    <string name="mt_gweb_note">키 없이 Google 웹 번역을 써요. 가사 문장을 Google에 보내요. 바로 보여주고, 웹에서 사람이 한 번역을 찾으면 그걸로 바꿔요. 비공식 방식이라 언제든 멈출 수 있어요.</string>
     <string name="mt_note">기본은 꺼짐이에요. 켜면 가사 소스에 자체 번역이 없는 가사만 앱 언어로 기계 번역해 각 줄 아래에 보여줘요. 기기 내 번역은 휴대폰 밖으로 보내지 않고, DeepL·Google·파파고는 본인 키로 가사 문장을 그 서비스에 보내요.</string>
 </resources>

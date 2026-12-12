@@ -350,7 +350,7 @@ private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
     if (got is Loaded.Failed || tiles?.isEmpty() == true) return
     Column {
         SectionTitle(stringResource(R.string.home_recent), number)
-        if (tiles == null) { Spinner(120); return@Column }
+        if (tiles == null) { Skeleton.RecentTiles(RECENT_STANDINS); return@Column }
         val fresh = (got as? Loaded.Ok)?.fresh == true
         LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
         RecentTileGrid(tiles) { t -> m.openItem(t, null) }
@@ -374,6 +374,18 @@ internal fun rememberLocalRead(m: BrowseModel): Boolean {
 /** The recent places' tiles laid out as the home's grid (two across a phone page, four on a wide one); any source's. */
 @Composable
 internal fun RecentTileGrid(tiles: List<BrowseItem>, open: (BrowseItem) -> Unit) {
+    RecentTilesLayout(tiles.size, { i -> tiles[i].uri.ifEmpty { tiles[i].type + tiles[i].id } }) { i, h ->
+        val t = tiles[i]
+        RecentTile(t, h, Modifier.testTag(TAG_RECENT)) { open(t) }
+    }
+}
+
+/**
+ * The recently-played grid's own layout (columns by width, moving with the split's way), for [count] tiles drawn by
+ * [tile] (index, tile height): the real tiles and their loading stand-ins ([Skeleton.RecentTiles]) are laid alike.
+ */
+@Composable
+internal fun RecentTilesLayout(count: Int, key: (Int) -> Any, tile: @Composable (Int, androidx.compose.ui.unit.Dp) -> Unit) {
     val win = rememberWin()
     run {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PAGE_MARGIN.dp)) {
@@ -387,11 +399,7 @@ internal fun RecentTileGrid(tiles: List<BrowseItem>, open: (BrowseItem) -> Unit)
             val move = LocalSplitMove.current
             val to = move?.takeIf { maxWidth.value > it.toW - PAGE_MARGIN * 2 + 1f }?.let { RecentTiles.grid(it.toW - PAGE_MARGIN * 2, win.w) }
             androidx.compose.ui.layout.Layout({
-                tiles.forEach { t ->
-                    androidx.compose.runtime.key(t.uri.ifEmpty { t.type + t.id }) {
-                        RecentTile(t, h.dp, Modifier.testTag(TAG_RECENT)) { open(t) }
-                    }
-                }
+                for (i in 0 until count) androidx.compose.runtime.key(key(i)) { tile(i, h.dp) }
             }) { ms, c ->
                 val k = if (to != null && move != null) move.k().coerceIn(0f, 1f) else 0f
                 val th = h.dp.roundToPx(); val gapY = RecentTiles.GAP.dp.roundToPx()
@@ -413,6 +421,8 @@ internal fun RecentTileGrid(tiles: List<BrowseItem>, open: (BrowseItem) -> Unit)
 }
 
 internal const val TAG_RECENT = "recent_tile"
+/** How many tiles stand in while the recently-played row loads (its usual count, HomeRows.recentPlaces asks 8). */
+internal const val RECENT_STANDINS = 8
 
 /** The recent tiles' grid (two across a phone page, four on a wide one: user 12-01). */
 object RecentTiles {

@@ -281,7 +281,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         val releases = (rel as? Loaded.Ok)?.value
         if (wideLayout) {
             // (12-2) the newest release and the popular songs side by side under the head, Apple's own arrangement
-            if (topL.isEmpty() && releases == null) item(key = "wideTop") { Spinner(120) }
+            if (topL.isEmpty() && releases == null) item(key = "wideTop") { Skeleton.TrackRows(5) }
             else item(key = "wideTop") {
                 ArtistWideTop(releases?.firstOrNull(), topL, { t -> t.id in liked }, { r -> m.openItem(r, a) }, { i -> play(i) })
             }
@@ -295,7 +295,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         } else {
         if (top !is Loaded.Ok || topL.isNotEmpty()) item(key = "topHead") { SectionTitle(ctx.getString(R.string.popular_songs)) }
         when (if (topL.isNotEmpty()) Loaded.Ok(topL, true) else top) {
-            Loaded.Loading -> item { Spinner(120) }
+            Loaded.Loading -> item { Skeleton.TrackRows(5) }
             is Loaded.Failed -> {}
             is Loaded.Ok -> {
                 val shown = if (allTop) topL else topL.take(5)
@@ -316,7 +316,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         // (12-2: the wide arrangement has the releases in rails of their own above, with no chip row)
         if (!wideLayout) item(key = "discog") {
             when {
-                rel is Loaded.Loading -> Spinner(64)
+                rel is Loaded.Loading -> Skeleton.ReleaseRail(rememberWin().squareDp.dp)
                 releases.isNullOrEmpty() -> {}
                 else -> Discography(m, a, releases, filter) { filter = it }
             }
