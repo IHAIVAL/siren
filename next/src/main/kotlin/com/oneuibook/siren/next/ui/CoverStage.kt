@@ -99,14 +99,19 @@ fun StageGround(art: Art?, pane: Box, cover: Box, phone: Boolean, mirror: Float,
  * background spans the whole player, b30 "5대5").
  */
 @Composable
-fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize(), dark: Boolean = true) {
+fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize(), dark: Boolean = true,
+              /** b84 T1: the poured cover, as the cover's layer over this has it, while that layer fades. */
+              pour: Float = 0f, pourAt: Box? = null) {
     var tick by remember { mutableIntStateOf(0) }
     val stage = remember { Stage { tick++ } }
     val pane = remember { RectF() }
+    val pourBox = remember { RectF() }
     Canvas(modifier) {
         tick
         val a = art ?: return@Canvas
+        val d = density
         pane.set(0f, 0f, size.width, size.height)
-        drawIntoCanvas { stage.drawBack(it.nativeCanvas, a.cover, pane, density, dark = dark) }
+        val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
+        drawIntoCanvas { stage.drawBack(it.nativeCanvas, a.cover, pane, d, dark = dark, pour = if (at == null) 0f else pour, pourAt = at) }
     }
 }

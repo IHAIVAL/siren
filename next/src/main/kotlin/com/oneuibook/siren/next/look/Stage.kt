@@ -204,8 +204,11 @@ class Stage(private val changed: () -> Unit) {
     }
 
     /** The background only (old drawImmersiveBack), for the page behind a pane that has no cover of its own. */
-    fun drawBack(c: Canvas, cover: Bitmap, pane: RectF, density: Float, k: Float = 1f, dark: Boolean = true) {
-        rect.set(pane); this.density = density; this.pour = 0f
+    fun drawBack(c: Canvas, cover: Bitmap, pane: RectF, density: Float, k: Float = 1f, dark: Boolean = true,
+                 /** The poured cover with it (b84 T1: under a cover layer that is fading, the same as that layer's). */
+                 pour: Float = 0f, pourAt: RectF? = null) {
+        rect.set(pane); this.density = density; this.pour = pour
+        if (pourAt != null) pourArt.set(pourAt)
         val clip = c.save()
         c.clipRect(rect)
         try { back(c, cover, k, dark) } finally { c.restoreToCount(clip) }

@@ -400,11 +400,20 @@ object Layout {
         val coverBox = if (sliding) lerp(lerp(lerp(a.cover, b.cover, e), b.cover, leaving), lerp(slideFrom, b.cover, e), leaving)
             else lerp(lerp(a.cover, b.cover, e), b.cover, leaving)
         // at the end the real header/chips of the full layout take over (ghosts are drawn, never touched)
+        // (b84 T1 + T2, user 12-12 "미러-아래미러가 들어갈때 혼자 흐려짐", "들어가기 마지막 단계와 들어간 후 흐림 레벨이
+        // 다름"): leaving the lyrics page the cover, its mirror and the poured cover move on one curve [unit]: the mirror is
+        // the big cover's own all the way (no schedule of its own) and the poured cover is 1 − unit, drawn under the
+        // cover's layer too, so nothing jumps where the movement starts or ends)
+        val unit = if (sliding) (e / 0.5f).coerceIn(0f, 1f) else fadeIn(e)
+        if (leaving > 0f) out = out.copy(
+            mirror = lerp(out.mirror, b.mirror, leaving),
+            pour = lerp(out.pour, lerp(a.pour, b.pour, unit), leaving),
+        )
         if (e >= 1f) out = out.copy(header = b.header, headerAlpha = b.headerAlpha, chipsAlpha = b.chipsAlpha)
         else out = out.copy(
             cover = coverBox,
             sheet = sheetOf(coverBox),
-            coverAlpha = 1f - leaving + leaving * (if (sliding) (e / 0.5f).coerceIn(0f, 1f) else fadeIn(e)),
+            coverAlpha = 1f - leaving + leaving * unit,
             header = a.header,
             headerAlpha = a.headerAlpha * fadeOut(e),
             chips = a.chips,

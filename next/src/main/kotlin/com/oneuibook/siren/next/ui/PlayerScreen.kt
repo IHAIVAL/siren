@@ -692,7 +692,10 @@ fun PlayerScreen(
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { StatusInk.player = null } }
             // (the background, the cover and its mirror are recorded: the strip's glass blurs them, old bgNode)
             Box(Modifier.fillMaxSize().hazeSource(stageBackdrop)) {
-                StageBack(shown.art, dark = themeDark)
+                // (b84 T1: while the cover's layer fades its poured cover is under it too, so the lyrics page's blur
+                // neither drops out at the movement's start nor jumps in at its end)
+                val pourUnder = lay.coverAlpha < 0.999f && lay.pour > 0.004f
+                StageBack(shown.art, dark = themeDark, pour = if (pourUnder) lay.pour else 0f, pourAt = if (pourUnder) lay.pourAt.offset(-o.l, -o.t) else null)
                 // (2.5.0 S1–S4, user "분할 블러 가사만인것도 이상하네. 반반": on two columns the clip's slow glow runs over its
                 // column's edge under the stage, half the clip's colours and half the lyrics' on the line, CanvasSeam.band)
                 if (twoColClip && glowLive && clipShow.face != null)
