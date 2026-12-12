@@ -170,7 +170,7 @@ enum class RepeatMode { OFF, ALL, ONE }
 data class OutputDevice(val id: String, val name: String, val kind: Kind, val type: String = "") {
     enum class Kind { THIS_PHONE, BLUETOOTH, WIRED, USB, CONNECT }
 
-    /** A remote Connect device plays: no media session of our own (volume keys go to the phone's own volume). */
+    /** A remote Connect device plays (the session stays, a local one: the volume keys are the phone's own, 2.5.0 round C1). */
     val remote: Boolean get() = kind == Kind.CONNECT
 
     companion object {

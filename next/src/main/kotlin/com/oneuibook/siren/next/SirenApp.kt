@@ -455,11 +455,11 @@ class SirenApp : Application() {
     }
 
     /**
-     * Sound on this phone: a session (notification, lock screen). A remote Connect device: none
-     * (old rule: no session then, so the volume keys stay the phone's).
+     * A song there: a session (notification, lock screen), whatever plays it, a remote Connect device too (2.5.0 round
+     * C1, [com.oneuibook.siren.next.playback.SessionGate]; a local one, so the volume keys stay the phone's).
      */
     private fun gate(s: PlayerState) {
-        val here = s.output.kind != OutputDevice.Kind.CONNECT && s.track != null && !noSession
+        val here = com.oneuibook.siren.next.playback.SessionGate.wanted(s, noSession)
         if (here && controller == null) {
             controller = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         } else if (!here && controller != null) {

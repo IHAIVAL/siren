@@ -46,7 +46,7 @@ class PlayerShotTest {
     }
 
     private fun shot(name: String, wDp: Float, hDp: Float, lyrics: Float, expand: Float = 0f): Bitmap {
-        val app = RuntimeEnvironment.getApplication() as SirenApp
+        val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true } // (2.5.0 round C1: a Connect device keeps the session now; Robolectric has no service to bind)
         app.store.update {
             it.copy(track = Track(TrackId("spotify:abc"), "Shooting Star", "Some Artist", durationMs = 214_000),
                 playback = Playback(playing = false, positionMs = 61_000, durationMs = 214_000),

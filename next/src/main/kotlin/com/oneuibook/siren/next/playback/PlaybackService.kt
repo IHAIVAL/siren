@@ -8,8 +8,8 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 
 /**
- * The media session and its notification (Media3), for sound this phone makes. While a remote Connect device plays
- * there is no session (the old rule: volume keys then stay the phone's own), see [SessionGate].
+ * The media session and its notification (Media3), for the song playing here or on a remote Connect device (2.5.0
+ * round C1; a local session, the volume keys the phone's own), see [SessionGate].
  */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null

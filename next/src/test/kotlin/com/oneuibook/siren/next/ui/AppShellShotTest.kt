@@ -59,7 +59,7 @@ class AppShellShotTest {
 
     @Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
     @Test fun phone() {
-        val app = RuntimeEnvironment.getApplication() as SirenApp
+        val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true } // (2.5.0 round C1: a Connect device keeps the session now; Robolectric has no service to bind)
         playing(app)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent { AppShell(app) }
@@ -69,7 +69,7 @@ class AppShellShotTest {
 
     @Config(sdk = [35], qualifiers = "w411dp-h300dp-xhdpi")
     @Test fun barFolded() {
-        val app = RuntimeEnvironment.getApplication() as SirenApp
+        val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true } // (2.5.0 round C1: a Connect device keeps the session now; Robolectric has no service to bind)
         playing(app)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
@@ -93,7 +93,7 @@ class AppShellShotTest {
 
     @Config(sdk = [35], qualifiers = "w823dp-h707dp-xhdpi")
     @Test fun foldUltraSplit() {
-        val app = RuntimeEnvironment.getApplication() as SirenApp
+        val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true } // (2.5.0 round C1: a Connect device keeps the session now; Robolectric has no service to bind)
         playing(app)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent { AppShell(app) }

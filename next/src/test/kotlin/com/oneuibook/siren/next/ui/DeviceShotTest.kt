@@ -71,7 +71,7 @@ class DeviceShotTest {
     }
 
     private fun prepare(): SirenApp {
-        val app = RuntimeEnvironment.getApplication() as SirenApp
+        val app = (RuntimeEnvironment.getApplication() as SirenApp).also { it.noSession = true } // (2.5.0 round C1: a Connect device keeps the session now; Robolectric has no service to bind)
         val bytes = cover()
         val dir = File(app.cacheDir, "n7").apply { deleteRecursively(); mkdirs() }
         app.art = TrackArtStore(File(dir, "art").apply { mkdirs() }, Executors.newSingleThreadExecutor()) { bytes }
