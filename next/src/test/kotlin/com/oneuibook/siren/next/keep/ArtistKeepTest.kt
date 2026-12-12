@@ -88,13 +88,18 @@ class ArtistKeepTest {
     @Test fun notOnAppleIsAskedAgainAfter14DaysFoundAfter30() {
         val k = keep("due")
         val none = ArtistKeep.Rec("a", "A", appleAt = clock, found = false)
-        val found = none.copy(found = true, shape = ArtistKeep.SHAPE_WIDE)
+        val found = none.copy(found = true, shape = ArtistKeep.SHAPE_WIDE, pageRead = ArtistKeep.PAGE_READ)
         assertTrue(k.due(null)); assertTrue(k.due(none.copy(appleAt = 0)))
         assertFalse(k.due(none, clock + 13 * ArtistKeep.DAY))
         assertTrue(k.due(none, clock + 15 * ArtistKeep.DAY))
         assertFalse(k.due(found, clock + 29 * ArtistKeep.DAY))
         assertTrue(k.due(found, clock + 31 * ArtistKeep.DAY))
         assertFalse(k.due(found.copy(shape = ArtistKeep.SHAPE_ROUND), clock + 29 * ArtistKeep.DAY))
+        // (b92) a page read before every video key was read: read again at once, for the moving photo
+        assertTrue(k.due(found.copy(pageRead = 0), clock + 1))
+        assertFalse(k.due(none.copy(pageRead = 0), clock + 1))
+        // the aspect and how the page was read are kept
+        k.put(found.copy(motionAspect = 16f / 9f)); assertEquals(16f / 9f, k.get("a")!!.motionAspect, 0.001f); assertEquals(ArtistKeep.PAGE_READ, k.get("a")!!.pageRead)
         // (G12 12-1) a record found before the shape was kept has none: asked again at once, not in 30 days
         val old = found.copy(shape = ArtistKeep.SHAPE_UNKNOWN)
         assertTrue("a found record without the shape is due", k.due(old, clock + 1))

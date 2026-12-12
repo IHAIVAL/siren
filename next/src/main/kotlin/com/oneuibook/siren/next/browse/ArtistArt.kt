@@ -92,6 +92,10 @@ object ArtistArt {
     data class Found(
         val appleId: String, val page: String, val hero: Pic?, val logo: Pic?,
         val bg: Int, val text1: Int, val key: Int, val motion: String, val wide: Boolean = true,
+        /** The moving photo's width over its height (1: square), from its key's "16x9"-like name. */
+        val motionAspect: Float = 1f,
+        /** The head's video keys as the page has them ("videoArtwork.motionArtistSquare1x1", "wideVideoArtwork=null"), for the self-test line. */
+        val videoKeys: List<String> = emptyList(),
     )
 
     /** How a look-up went (the self-test's `artist art:` line): what was found, or at which step it stopped and why. */
@@ -99,7 +103,8 @@ object ArtistArt {
         /** True when Apple answered and none of its artists is this one (asked again after 14 days); false: it could not tell. */
         val none get() = found == null && stage == "match"
         fun line(): String = if (found != null) "found ${found.appleId} " + (if (found.wide) "wide" else "circle") +
-            (if (found.logo != null) " with logo" else " no logo") + (if (found.motion.isNotEmpty()) ", motion" else "")
+            (if (found.logo != null) " with logo" else " no logo") + (if (found.motion.isNotEmpty()) ", motion" else ", no motion") +
+            (if (found.videoKeys.isNotEmpty()) " (video: " + found.videoKeys.take(6).joinToString(", ") + ")" else "")
             else "$stage" + (if (code != 0) " HTTP $code" else "") + (if (host.isNotEmpty()) " $host" else "") + (if (note.isNotEmpty()) ": $note" else "")
     }
 
@@ -217,8 +222,7 @@ object ArtistArt {
         val art = dict(head.optJSONObject("artwork")) ?: dict(head.optJSONObject("colorBackdropArtwork"))
         val round = dict(head.optJSONObject("circleArtwork")) ?: art
         val logo = dict(head.optJSONObject("artistLogo"))
-        val video = head.optJSONObject("videoArtwork")?.let { dict(it) ?: it }?.optJSONObject("motionArtistSquare1x1")
-        val motion = video?.optString("video").orEmpty().takeIf { host(it)?.endsWith(".apple.com") == true }.orEmpty()
+        val (motion, aspect, videoKeys) = pickMotion(head)
         // the colours come with the photo; a page with only a round photo gives them on that one
         val paint = art ?: round
         val bg = colour(paint?.opt("bgColor"))
@@ -231,7 +235,40 @@ object ArtistArt {
             key = colour(head.opt("keyColor")).takeIf { it != 0 } ?: colour((head.opt("keyColor") as? JSONObject)?.opt("hex")),
             motion = motion,
             wide = wide,
+            motionAspect = aspect,
+            videoKeys = videoKeys,
         )
+    }
+
+    /**
+     * The head's moving photo: every Apple HLS address under a key of the head with "video" in its name
+     * (`videoArtwork`, `wideVideoArtwork`, …), the square one first, then a wide one (b92, user 12-12: Imagine Dragons'
+     * page moves in Apple Music and BitChord and stood still here; only `videoArtwork.motionArtistSquare1x1` was read).
+     * (address, width over height, the keys seen).
+     */
+    fun pickMotion(head: JSONObject): Triple<String, Float, List<String>> {
+        val seen = ArrayList<String>(); val found = ArrayList<Pair<String, String>>()
+        for (k in head.keys()) {
+            if (!k.contains("video", ignoreCase = true)) continue
+            val v = head.optJSONObject(k)?.let { dict(it) ?: it }
+            if (v == null) { seen += "$k=null"; continue }
+            v.optString("video").takeIf { it.isNotEmpty() }?.let { seen += k; found += k to it }
+            for (c in v.keys()) {
+                val url = v.optJSONObject(c)?.optString("video").orEmpty()
+                if (url.isEmpty()) continue
+                seen += "$k.$c"; found += c to url
+            }
+        }
+        fun rank(k: String) = when {
+            k.contains("1x1") || k.contains("square", ignoreCase = true) -> 0
+            k.contains("wide", ignoreCase = true) -> 1
+            else -> 2
+        }
+        val pick = found.filter { host(it.second)?.endsWith(".apple.com") == true && it.second.contains(".m3u8") }.minByOrNull { rank(it.first) }
+            ?: return Triple("", 1f, seen)
+        val m = Regex("(\\d+)x(\\d+)").find(pick.first)
+        val aspect = m?.let { r -> r.groupValues[1].toFloat() / r.groupValues[2].toFloat().coerceAtLeast(1f) }?.takeIf { it in 0.3f..4f } ?: 1f
+        return Triple(pick.second, aspect, seen)
     }
 
     // ---- the look-up ----

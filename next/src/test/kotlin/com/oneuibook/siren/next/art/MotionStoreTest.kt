@@ -103,6 +103,18 @@ class MotionStoreTest {
         assertTrue(r2.store.ready.value[nc("2").id]!!.onCover)
     }
 
+    /** b92 ("움직이는 커버 아직도 안오는듯"): a "none" the first album search wrote down is asked again once, by today's search. */
+    @Test fun aNoneFromTheOldSearchIsAskedAgainOnce() {
+        val r = Rig()
+        File(r.data, MotionStore.RECORD).also { it.parentFile?.mkdirs() }.writeText("""{"s":{"page:spotify:album:M":{"a":"","t":${r.now}}},"a":{}}""")
+        var asked = 0
+        val found = r.store.appleAlbum("page:spotify:album:M") { asked++; MotionStore.Look(null, "no album") }
+        assertEquals(null, found.value); assertEquals(1, asked)
+        // (written down again by today's search: not asked again within the week)
+        r.store.appleAlbum("page:spotify:album:M") { asked++; MotionStore.Look("9") }
+        assertEquals(1, asked)
+    }
+
     @Test fun noneIsWrittenDownAFaultIsAskedAgain() {
         val r = Rig()
         r.square = { MotionStore.Look(null, "none on the page") }

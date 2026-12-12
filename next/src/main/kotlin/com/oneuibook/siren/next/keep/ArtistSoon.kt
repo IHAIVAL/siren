@@ -49,12 +49,16 @@ object ArtistSoon {
      * Called on every player change (cheap when the songs are the same): hints handed over; the artists due asked,
      * when [allowed]. [ask] makes one artist's record (the app's: [ArtistFetch.refresh] with the kept titles and photo).
      */
-    fun follow(s: PlayerState, allowed: () -> Boolean, due: (String) -> Boolean, ask: (Want) -> Unit, now: () -> Long = System::currentTimeMillis) {
+    fun follow(s: PlayerState, allowed: () -> Boolean, due: (String) -> Boolean, ask: (Want) -> Unit, now: () -> Long = System::currentTimeMillis,
+               warm: (Want) -> Unit = {}) {
         val want = wanted(s)
         val key = want.joinToString(",") { it.id }
         synchronized(this) { if (key == lastKey) return; lastKey = key }
         for (w in want) ArtistFetch.hint(w.id, w.titles)
-        if (off || want.isEmpty() || !allowed()) return
+        if (off) return
+        // (b92 "빗코드는 아티스트 폰트 바로바로 뜨는데": the kept logo and photo read into memory now, so the page draws them at once)
+        for (w in want) runCatching { warm(w) }
+        if (want.isEmpty() || !allowed()) return
         val todo = synchronized(this) {
             val t = now()
             want.filter { w -> t - (asked[w.id] ?: Long.MIN_VALUE / 2) >= AGAIN_MS }.onEach { asked[it.id] = t }
@@ -65,6 +69,7 @@ object ArtistSoon {
                 if (!runCatching { due(w.id) }.getOrDefault(false)) continue
                 if (i > 0) runCatching { Thread.sleep(ArtistAhead.GAP_MS) }
                 runCatching { ask(w) }
+                runCatching { warm(w) }
             }
         })
     }
@@ -92,6 +97,13 @@ object ArtistSoon {
                 // (asked with a song or two: Apple's "not this artist" is left for the page to say, R1)
                 ArtistFetch.refresh(keep, w.id, name, titles, saved?.let { it.bigImage ?: it.image }, country, apple = true,
                     px = ArtistArt.Px.of(app.resources.displayMetrics.density), final = false, who = "playing song")
+            },
+            warm = { w ->
+                if (com.oneuibook.siren.next.settings.Looks.appleArtist) {
+                    val kp = com.oneuibook.siren.next.browse.KeptPics
+                    kp.warm(keep.file(w.id, ArtistKeep.LOGO), kp.LOGO_SIDE, fast = true)
+                    kp.warm(keep.file(w.id, ArtistKeep.HERO), kp.HERO_SIDE)
+                }
             })
     }
 }

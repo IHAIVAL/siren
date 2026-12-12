@@ -52,6 +52,27 @@ class AppleMotionTest {
         assertFalse(AppleMotion.sameArtist("", "Imagine Dragons"))
     }
 
+    /**
+     * b92 (user 12-12 "움직이는 커버 아직도 안오는듯", Mercury - Acts 1 & 2): the search's words only, no "-" or "&"; when
+     * the first search has no such album, the album's name alone, then its name without the edition, in turn.
+     */
+    @Test fun theSearchTriesWordsOnlyThenTheNameAloneThenWithoutTheEdition() {
+        assertEquals(listOf("Imagine Dragons Mercury Acts 1 2", "Mercury Acts 1 2", "Imagine Dragons Mercury"),
+            AppleMotion.searchTerms("Imagine Dragons, JID", "Mercury - Acts 1 & 2"))
+        assertEquals("꽃갈피 둘", AppleMotion.words("「꽃갈피」 둘!"))
+        net(mapOf("https://itunes.apple.com/search?term=Imagine+Dragons+Mercury+Acts" to """{"resultCount":0,"results":[]}""",
+            "https://itunes.apple.com/search?term=Mercury+Acts" to """{"resultCount":1,"results":[
+                {"artistName":"Imagine Dragons","collectionName":"Mercury – Acts 1 & 2","collectionId":1630230209}]}"""))
+        assertEquals("1630230209", AppleMotion.album("Imagine Dragons, JID, Arcane, League of Legends", "Mercury - Acts 1 & 2", "kr").first)
+        assertEquals(2, asked.size)
+        assertTrue(asked.none { it.contains("%26") || it.contains("-") && it.substringAfter("term=").substringBefore("&").contains("-") })
+        // (none of the three: no such album, and three searches, no more)
+        asked.clear(); net(mapOf("https://itunes.apple.com/search" to """{"resultCount":1,"results":[
+            {"artistName":"Imagine Dragons","collectionName":"Mercury - Act 1","collectionId":5}]}"""))
+        assertEquals("", AppleMotion.album("Imagine Dragons", "Mercury - Acts 1 & 2", "kr").first)
+        assertEquals(3, asked.size)
+    }
+
     private val page = """<html><script type="application/json" id="serialized-server-data">
         [{"data":{"sections":[{"items":[{"editorialVideo":{"motionDetailSquare":{"video":"https://mvod.itunes.apple.com/itunes-assets/a/P.m3u8?x=1"},
         "motionDetailTall":{"video":"https://mvod.itunes.apple.com/itunes-assets/b/T.m3u8"},

@@ -123,7 +123,8 @@ object ArtistLook {
      * the blurred backdrop.
      */
     data class Shown(val bg: Int, val key: Int, val text1: Int, val thumb: String, val hero: File?, val logo: File?,
-                     val logoW: Int, val logoH: Int, val apple: Boolean, val motion: String = "", val wide: Boolean = true)
+                     val logoW: Int, val logoH: Int, val apple: Boolean, val motion: String = "", val wide: Boolean = true,
+                     val motionAspect: Float = 1f)
 
     fun shown(keep: ArtistKeep, r: ArtistKeep.Rec?, apple: Boolean): Shown? {
         if (r == null) return null
@@ -134,7 +135,7 @@ object ArtistLook {
             val hero = keep.file(r.id, ArtistKeep.HERO)
             val thumb = if (hero != null) r.thumb.ifEmpty { r.spotThumb } else r.spotThumb.ifEmpty { r.thumb }
             return Shown(r.bg, r.key, r.text1, thumb, hero ?: keep.file(r.id, ArtistKeep.SPOT), logo,
-                if (logo != null) r.logoW else 0, if (logo != null) r.logoH else 0, true, r.motion, r.wide)
+                if (logo != null) r.logoW else 0, if (logo != null) r.logoH else 0, true, r.motion, r.wide, r.motionAspect)
         }
         // (12-1: Spotify's photo has no padded band, so it keeps the full-width shape)
         if (r.spotBg == 0) return null
@@ -204,15 +205,18 @@ object KeptPics {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-kept-pics").apply { isDaemon = true } }
+    /** The logos' own thread: a small file, never queued behind a big photo's decoding (b92 "폰트 한박자 느리지"). */
+    private val fastIo = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-kept-logos").apply { isDaemon = true } }
     private val main = Handler(Looper.getMainLooper())
 
     private fun key(f: File) = f.path + "#" + f.lastModified() + "#" + f.length()
 
     fun cached(f: File): ImageBitmap? = mem.get(key(f))
 
-    fun load(f: File, maxSide: Int, done: (ImageBitmap?) -> Unit) {
+    fun load(f: File, maxSide: Int, fast: Boolean = false, done: (ImageBitmap?) -> Unit) {
         mem.get(key(f))?.let { done(it); return }
-        io.execute {
+        (if (fast) fastIo else io).execute {
+            mem.get(key(f))?.let { b -> main.post { done(b) }; return@execute }
             val b = runCatching {
                 val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(f.path, o)
@@ -224,17 +228,30 @@ object KeptPics {
             main.post { done(b) }
         }
     }
+
+    /** Read ahead into memory (the playing song's artist, b92): the page then draws its logo and photo at once. */
+    fun warm(f: File?, maxSide: Int, fast: Boolean = false) {
+        if (f == null || mem.get(key(f)) != null) return
+        load(f, maxSide, fast) {}
+    }
+
+    /** The sizes the head reads them at (the same picture is one entry whatever size asked). */
+    const val LOGO_SIDE = 840
+    const val HERO_SIDE = 1280
 }
 
-/** A kept picture: at once when it is in memory, else faded in over 150 ms once read (plan K1). */
+/**
+ * A kept picture: at once when it is in memory, else faded in over 150 ms once read (plan K1). [fast] (the logo, b92
+ * "아티스트 폰트 한박자 느리지"): read on its own thread, never behind the photo, and drawn at once, no fade.
+ */
 @Composable
-private fun KeptImage(f: File, modifier: Modifier, scale: ContentScale, align: Alignment, maxSide: Int) {
+private fun KeptImage(f: File, modifier: Modifier, scale: ContentScale, align: Alignment, maxSide: Int, fast: Boolean = false) {
     val first = remember(f.path) { KeptPics.cached(f) }
     var img by remember(f.path) { mutableStateOf(first) }
-    val a = remember(f.path) { Animatable(if (first != null) 1f else 0f) }
+    val a = remember(f.path) { Animatable(if (first != null || fast) 1f else 0f) }
     if (img == null) DisposableEffect(f.path) {
         var live = true
-        KeptPics.load(f, maxSide) { if (live) img = it }
+        KeptPics.load(f, maxSide, fast) { if (live) img = it }
         onDispose { live = false }
     }
     LaunchedEffect(img) { if (img != null && a.value < 1f) a.animateTo(1f, tween(150)) }
@@ -289,13 +306,15 @@ private fun WideHead(title: String, spotImage: String?, shown: ArtistLook.Shown?
         Box(Modifier.matchParentSize().graphicsLayer { translationY = scrolled().coerceAtLeast(0f) * PHOTO_LAG }.testTag(TAG_ARTIST_PHOTO_LAYER)) {
             val hero = shown?.hero
             if (thumb != null) Image(thumb.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-            if (hero != null) KeptImage(hero, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter, 1280)
+            if (hero != null) KeptImage(hero, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter, KeptPics.HERO_SIDE)
             else if (thumb == null) Art(spotImage, Modifier.matchParentSize(), RectangleShape, px = 640, glyph = BIcon.ARTIST)
             // (A8) the moving photo over it, online only, never kept; square, cut like the photo (from its top)
             val motion = shown?.motion.orEmpty()
             if (motion.isNotEmpty() && ArtistMotion.wanted(LocalContext.current)) {
-                val side = max(pageW.value, h.value).dp
-                Box(Modifier.align(Alignment.TopCenter).wrapContentSize(Alignment.TopCenter, unbounded = true).requiredSize(side)) {
+                // (a square one cut like the photo; a wide one (b92) as wide as it takes to cover the head, its own shape)
+                val ar = shown?.motionAspect?.takeIf { it > 0f } ?: 1f
+                val mw = if (ar == 1f) max(pageW.value, h.value) else max(pageW.value, h.value * ar)
+                Box(Modifier.align(Alignment.TopCenter).wrapContentSize(Alignment.TopCenter, unbounded = true).requiredSize(mw.dp, (mw / ar).dp)) {
                     ArtistMotion.Layer(motion, Modifier.matchParentSize())
                 }
             }
@@ -348,7 +367,7 @@ private fun LogoOrName(title: String, shown: ArtistLook.Shown?, pageW: androidx.
         var lh = w / ratio
         if (lh > 120.dp) { lh = 120.dp; w = lh * ratio }
         Box(modifier.padding(bottom = bottom).size(w, lh).testTag(TAG_ARTIST_LOGO)) {
-            KeptImage(logo, Modifier.matchParentSize(), ContentScale.Fit, Alignment.Center, 840)
+            KeptImage(logo, Modifier.matchParentSize(), ContentScale.Fit, Alignment.Center, KeptPics.LOGO_SIDE, fast = true)
         }
     } else BasicText(title, modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp,
         bottom = if (bottom > 2.dp) bottom - 2.dp else bottom).testTag(TAG_ARTIST_NAME),

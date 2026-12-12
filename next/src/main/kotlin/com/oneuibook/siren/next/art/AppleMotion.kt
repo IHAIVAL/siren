@@ -102,14 +102,39 @@ object AppleMotion {
         val b = norm(album)
         if (norm(artist).isEmpty() || b.isEmpty()) return Triple("", "no artist or album name", false)
         // (b83, user 12-12 Mercury "움직이는 커버 안옴": a Spotify song's artist line is all its artists, "Imagine Dragons,
-        // JID, Arcane, League of Legends"; the search goes by the first, as the album's own artist)
-        val (o, g) = json("https://itunes.apple.com/search?term=${enc(firstArtist(artist) + " " + album)}&entity=album&limit=10&country=$c")
-        val rs = o?.optJSONArray("results") ?: return Triple("", "search" + (g?.let { " HTTP ${it.code}" } ?: " no answer"), true)
+        // JID, Arcane, League of Legends"; the search goes by the first, as the album's own artist. b92, user 12-12
+        // "움직이는 커버 아직도 안오는듯", Mercury - Acts 1 & 2 again: the words only, without "-" and "&", then the album's
+        // name alone, then the name without its " - edition"; the same album by artist and whole name in every one)
+        var seen = 0
+        for (term in searchTerms(artist, album)) {
+            val (o, g) = json("https://itunes.apple.com/search?term=${enc(term)}&entity=album&limit=25&country=$c")
+            val rs = o?.optJSONArray("results") ?: return Triple("", "search" + (g?.let { " HTTP ${it.code}" } ?: " no answer"), true)
+            seen += rs.length()
+            pickAlbum(rs, artist, b)?.let { return Triple(it, "", false) }
+        }
+        return Triple("", "no album with the same artist and name ($seen results)", false)
+    }
+
+    /** The searches for an album, in turn, each once: artist + name, the name alone, artist + the name without its edition. */
+    fun searchTerms(artist: String, album: String): List<String> {
+        val a = words(firstArtist(artist))
+        val n = words(album)
+        val bare = words(album.substringBefore(" - ").substringBefore(" – "))
+        return listOf("$a $n", n, "$a $bare").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    }
+
+    /** Letters and digits of any script, one space between (no "&", "-" or brackets in the search). */
+    fun words(s: String): String = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC)
+        .map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+
+    /** The search answer's album by the same artist ([sameArtist]) and the same whole name ([norm] of it equal to [name]). */
+    fun pickAlbum(rs: org.json.JSONArray, artist: String, name: String): String? {
         for (i in 0 until rs.length()) {
             val r = rs.optJSONObject(i) ?: continue
-            if (sameArtist(r.optString("artistName"), artist) && norm(r.optString("collectionName")) == b) return Triple(r.optLong("collectionId").toString(), "", false)
+            if (sameArtist(r.optString("artistName"), artist) && norm(r.optString("collectionName")) == name)
+                return r.optLong("collectionId").takeIf { it > 0 }?.toString()
         }
-        return Triple("", "no album with the same artist and name (${rs.length()} results)", false)
+        return null
     }
 
     private val SERVER_DATA = Regex("<script[^>]*\\bid=\"serialized-server-data\"[^>]*>(.*?)</script>", RegexOption.DOT_MATCHES_ALL)
