@@ -276,11 +276,11 @@ private fun SearchResults(m: BrowseModel, a: BrowseActions, r: Results, liked: S
 }
 
 @Composable
-private fun ResultRail(title: String, l: List<BrowseItem>, m: BrowseModel, a: BrowseActions) {
+internal fun ResultRail(title: String, l: List<BrowseItem>, m: BrowseModel, a: BrowseActions) {
     if (l.isEmpty()) return
     SectionTitle(title)
     Rail(l, 120.dp, 10, key = { it.uri }) { _, it ->
-        if (it.isArtist) ArtistCard(it, 120.dp) { m.openItem(it, a) } else SquareCard(it, 120.dp) { m.openItem(it, a) }
+        if (it.isArtist || it.type == com.oneuibook.siren.next.ytm.Ytm.TYPE_ARTIST) ArtistCard(it, 120.dp) { m.openItem(it, a) } else SquareCard(it, 120.dp) { m.openItem(it, a) }
     }
 }
 

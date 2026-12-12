@@ -18,7 +18,7 @@ import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.spotify.UrlHttp
-import com.oneuibook.siren.next.ytm.YtmCatalog
+import com.oneuibook.siren.next.ytm.Ytm
 import com.oneuibook.siren.next.ytm.YtmHandoff
 import com.oneuibook.siren.next.ytm.YtmItem
 import com.oneuibook.siren.next.ytm.YtmSearch
@@ -41,7 +41,7 @@ const val TAG_YTM_NOTE = "ytm_note"
 
 private sealed interface YtmLoad {
     data object Loading : YtmLoad
-    data class Ok(val songs: List<YtmItem>) : YtmLoad
+    data class Ok(val songs: List<YtmItem>, val all: YtmSearch = YtmSearch()) : YtmLoad
     data object Failed : YtmLoad
 }
 
@@ -59,7 +59,7 @@ internal fun ytmRows(r: YtmSearch): List<YtmItem> =
 @Composable
 internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: Int) {
     val ctx = LocalContext.current
-    val catalog = remember { YtmCatalog(UrlHttp) }
+    val catalog = Ytm.catalog
     var again by remember { mutableStateOf(0) }
     var got by remember(q) { mutableStateOf<YtmLoad>(YtmLoad.Loading) }
     LaunchedEffect(q, again) {
@@ -67,7 +67,8 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
         got = withContext(Dispatchers.IO) {
             try {
                 // (the live preview's answer for this term, when it has one: not asked twice, b83 round item 2)
-                YtmLoad.Ok(ytmRows(SearchPeek.ytm.get(q) ?: catalog.search(q).also { SearchPeek.ytm.put(q, it) }))
+                val r = SearchPeek.ytm.get(q) ?: catalog.search(q).also { SearchPeek.ytm.put(q, it) }
+                YtmLoad.Ok(ytmRows(r), r)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // the term changed or the page left: not a failed search, so no "search failed" line
             } catch (e: Exception) {
@@ -83,9 +84,13 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
             Caption(ctx.getString(R.string.ytm_search_failed) + " · " + ctx.getString(R.string.retry))
         }
         is YtmLoad.Ok -> {
-            if (g.songs.isEmpty()) { Caption(ctx.getString(R.string.no_results)); return }
+            if (g.songs.isEmpty() && g.all.artists.isEmpty() && g.all.albums.isEmpty() && g.all.playlists.isEmpty()) { Caption(ctx.getString(R.string.no_results)); return }
             Column {
-                SectionTitle(ctx.getString(R.string.songs))
+                // (YTM pages: the term's artists, albums and playlists open their YouTube Music pages, as Spotify's do)
+                ResultRail(ctx.getString(R.string.artists), g.all.artists.map { YtmPages.related(it) }, m, a)
+                ResultRail(ctx.getString(R.string.albums), g.all.albums.map { YtmPages.release(it, false).copy(subtitle = it.subtitle) }, m, a)
+                ResultRail(ctx.getString(R.string.playlists), g.all.playlists.map { Ytm.item(it) }, m, a)
+                if (g.songs.isNotEmpty()) SectionTitle(ctx.getString(R.string.songs))
                 Box(Modifier.testTag(TAG_YTM_NOTE)) { Caption(ctx.getString(R.string.ytm_search_note)) }
                 val shown = g.songs.take(minOf(max, 30))
                 shown.forEachIndexed { i, s ->
