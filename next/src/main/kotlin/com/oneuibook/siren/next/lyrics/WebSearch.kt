@@ -365,11 +365,13 @@ object WebPage {
             } else i++
         }
         if (units.isEmpty()) return emptyList()
-        // the lyrics: the largest run of units with at most 2 other lines between them
+        // the lyrics: the largest run of units with at most 2 other lines between them; a lyric line the page leaves
+        // untranslated (b84, Vaundy replica: "Hey Space Oddity." … "“That's a replica.”", six English lines) is not one
+        fun gap(k: Int) = (units[k - 1].end + 1 until units[k].at).count { !isForeignLyric(lines[it]) }
         var best = 0 to 0
         var s = 0
         for (k in 1..units.size) {
-            if (k == units.size || units[k].at - units[k - 1].end > 3) {
+            if (k == units.size || gap(k) > 2) {
                 if (k - s > best.second - best.first) best = s to k
                 s = k
             }

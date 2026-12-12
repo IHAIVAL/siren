@@ -30,6 +30,29 @@ class FillTest {
         <div>Share · 3</div></body></html>
     """.trimIndent()
 
+    /**
+     * b84 (user 12-12 "레플리카는 앞에 안붙고 뒤만 붙음", Vaundy replica on yure.me): lines the page leaves untranslated
+     * (English) don't cut the lyrics in two, so the first part is read too; a footnote's line and marks are left out.
+     */
+    @Test fun untranslatedLinesDontCutThePage() {
+        val page = """
+            <html><body><h1>모방과 진실의 경계에서</h1>
+            <p>描き溜めた</p><p>에가키타메타</p><p>그려 모아뒀어</p><p>but something refused</p>
+            <p>これは前にも使った言葉</p><p>코레와 마에니모 츠캇타 코토바</p><p>이건 예전에도 썼던 말</p>
+            <p>嘘を綴った言葉だらけ</p><p>우소오 츠즛타 코토바다라케</p><p>거짓을 엮어낸 말투성이야[1]</p>
+            <p>Hey Space Oddity.</p><p>Hey answer me.</p><p>Why ignore me.</p><p>Oh… Look at that.</p><p>What a terrible news</p><p>“That's a replica.”</p>
+            <p>けれども</p><p>케레도모</p><p>그렇지만</p>
+            <p>「嘘じゃない」と言う</p><p>“우소쟈나이” 토 이우</p><p>‘거짓이 아니야’라고 말해</p>
+            <p>僕もそう</p><p>보쿠모 소-</p><p>나도 그래</p>
+            <p>「嘘じゃない」と思う</p><p>“우소쟈나이” 토 오모우</p><p>‘거짓이 아니야’라고 생각해</p>
+            <div>[1] 거짓말로 가득하다는 뜻</div></body></html>
+        """.trimIndent()
+        val pairs = WebPage.pagePairs(page)
+        assertEquals(listOf("描き溜めた", "これは前にも使った言葉", "嘘を綴った言葉だらけ", "けれども", "「嘘じゃない」と言う", "僕もそう", "「嘘じゃない」と思う"), pairs.map { it.orig })
+        assertEquals("그려 모아뒀어", pairs[0].ko)
+        assertEquals("거짓을 엮어낸 말투성이야", pairs[2].ko)
+    }
+
     @Test
     fun blogLinesFoundWhateverTheLineBreaks() {
         val pairs = WebPage.pagePairs(blog)
