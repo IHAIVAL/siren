@@ -359,11 +359,24 @@ object PlateauRows {
         val labelCy = line + room + LABEL_ROW / 2f
         val buttonsCy = labelCy + LABEL_ROW / 2f + room + glyph / 2f
         val up = full[Part.BAR].box.cy - line
+        // (2.5.0 round P2: the phone on its side rests on this small plateau, with no card of its own above it, so its
+        // label row also has the song, "title · artist", at its left and ＋ at its right; quality and output between)
+        val side = f.kind == Classic.Form.PHONE_SIDE
+        val lt = labelCy - LABEL_ROW / 2f
+        val lb = labelCy + LABEL_ROW / 2f
         return Builder(w).run {
             for (p in listOf(Part.TITLE, Part.ARTIST, Part.ACTIONS, Part.LYRIC)) hidden(p, full[p].box.offset(0f, -up))
             bar(line, l = full[Part.BAR].box.l)
-            times(labelCy, 0f, 1f, quality = Box(PAD, labelCy - LABEL_ROW / 2f, w / 2, labelCy + LABEL_ROW / 2f))
-            put(Part.DEVICE, Box(w / 2, labelCy - LABEL_ROW / 2f, w - PAD, labelCy + LABEL_ROW / 2f))
+            if (side) {
+                val plusL = w - ACTIONS_IN - SIDE_PLUS
+                put(Part.TITLE, Box(PAD, lt, w * SIDE_TITLE, lb), sp = SIDE_TITLE_SP)
+                times(labelCy, 0f, 1f, quality = Box(w * SIDE_TITLE + 8f, lt, w * SIDE_QUALITY, lb))
+                put(Part.DEVICE, Box(w * SIDE_QUALITY, lt, plusL - 4f, lb))
+                actions(labelCy, SIDE_PLUS)
+            } else {
+                times(labelCy, 0f, 1f, quality = Box(PAD, lt, w / 2, lb))
+                put(Part.DEVICE, Box(w / 2, lt, w - PAD, lb))
+            }
             for (p in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT)) {
                 val b = full[p].box
                 put(p, b.offset(0f, buttonsCy - b.cy), sp = full[p].sp)
@@ -374,6 +387,11 @@ object PlateauRows {
 
     /** The small plateau's label row (quality, output). */
     private const val LABEL_ROW = 20f
+    /** P2: on the phone on its side, the song's line ends at this share of the row, the quality at the next; ＋'s box. */
+    const val SIDE_TITLE = 0.44f
+    const val SIDE_QUALITY = 0.70f
+    const val SIDE_PLUS = 36f
+    const val SIDE_TITLE_SP = 13.5f
 
     /**
      * The raised block (sheet up), as the old phone's (user 12-05 screenshot, "이거에 배경만 넣어"), now on the plateau's

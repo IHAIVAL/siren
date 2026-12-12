@@ -222,7 +222,10 @@ fun Plateau(
             seekBar(frac(), rows.wave * waveK * (if (scrub != null) 0f else 1f), now, scrub != null, nameLift)
         }
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
-        Label(s.track?.title.orEmpty(), rows[Part.TITLE], fg, shadow, bold = true, mark = "title")
+        // (2.5.0 round P2: the phone on its side's small plateau has the song as one line, "title · artist")
+        val oneLine = rows[Part.TITLE].alpha > 0.01f && rows[Part.ARTIST].alpha <= 0.01f
+        val titleText = s.track?.let { t -> if (oneLine && t.artist.isNotEmpty()) t.title + " · " + t.artist else t.title }.orEmpty()
+        Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title")
         Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], fg.copy(alpha = 0.7f), shadow, mark = "artist", onTap = actions::artist)
         rows[Part.LYRIC].let { li ->
             if (lyric != null && li.alpha > 0.01f) lyric(Modifier.place(li.box).ciMark("lyric_pill").testTag(TAG_PILL).graphicsLayer { alpha = li.alpha }, li.sp)
