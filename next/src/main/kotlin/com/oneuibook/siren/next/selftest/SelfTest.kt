@@ -903,7 +903,7 @@ object SelfTest {
                 // (2.0.0 b68 Q6: the last lookups' times, first lyrics shown and all done)
                 com.oneuibook.siren.next.lyrics.LyricsStore.Times.text().takeIf { t -> t.isNotEmpty() }?.let { t -> sb.append("\nlyrics lookup times:\n").append(t) }
                 // (b84: which synced sources' lyrics were shown over the last songs, to tell which could go)
-                com.oneuibook.siren.next.lyrics.LyricsTrail.tally(listOf(com.oneuibook.siren.next.lyrics.AppleTtml.ID, "netease", "lrclib", "qq", "kugou"))
+                com.oneuibook.siren.next.lyrics.LyricsTrail.tally(com.oneuibook.siren.next.settings.LyricsPrefs.SYNC)
                     .takeIf { t -> t.isNotEmpty() }?.let { t -> sb.append("\nsynced sources over the last songs:\n").append(t) }
                 val needs = LyricsText.needsKorean(r) && tr == 0
                 it.done(if (needs) "WARN" else "PASS", r.source + ": " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + tr + " translated" +
