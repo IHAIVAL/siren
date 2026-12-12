@@ -5026,3 +5026,11 @@ P2:
 - 웹 번역의 맨 주석 표시(`*`, `※`, `†`, `(주1)`, `¹`) 제거(11a26761, 168e1ebc; 사용자 風神 "여기도 주석 딸려옴"). 라틴 단어 안의 별표(f*ck)는 그대로.
 - SharedCoverSheetTest: 전체 실행에서 1개 실패(혼자 돌리면 통과) → 다른 페이지 테스트처럼 behaviour JVM에서 실행(59e1abc7).
 - 노트: docs/release-notes/next-v2.7.0.md(2.6.1 내용 포함).
+
+### 잠금 화면 가사: 줄마다 앨범아트가 다시 그려짐 (12-12, 브랜치 `claude/project-thread-iyle9j`, 2.7.0 `26298e95`에서)
+
+사용자 12-12 17:34 KST(2.6.1): "가사 바뀔때마다 앨범아트가 다시 로딩됨".
+- 앱 쪽 확인: `StorePlayer`는 줄이 바뀌어도 같은 그림 주소(`artworkUri`, `#song=` 앞)와 같은 곡 id를 보냄 → 곡 바뀜 없음. Media3 1.11.1 `MediaSessionLegacyStub.updateMetadataIfChanged`는 세션의 `CacheBitmapLoader`에서 같은 주소에 같은(이미 끝난) 결과를 받아 같은 Bitmap을 바로 붙임(그림 없는 중간 단계 없음). 알림 큰 아이콘도 같은 캐시.
+- 원인(시스템): AOSP SystemUI `MediaControlPanel.bindPlayer`가 `bindSongMetadata`(제목·아티스트·explicit 셋)가 바뀌면 `isSongUpdated = true`로 보고 `bindArtworkAndColors(updateBackground = true)` → 같은 그림이라도 333 ms 크로스페이드로 다시 그림(android14/15/16-release, main 모두 같음). 가사를 아티스트 자리에 넣는 한 줄마다 "새 곡"으로 취급됨. 삼성 One UI 잠금화면 코드는 볼 수 없어 같은 방식으로 추정.
+- 앱에서 막을 방법 없음(제목·아티스트 말고 카드에 보이는 글자 칸이 없음). 대안(제안만): 가사를 미디어 카드가 아닌 별도 조용한 알림으로.
+- 테스트: `StorePlayerTest.aNewLyricLineKeepsTheSameArtAndTheSameSong`(줄 바뀜·빈 줄·기기 음악 키에서 그림 주소·곡 id 같음, 곡 바뀜 이벤트 없음).
