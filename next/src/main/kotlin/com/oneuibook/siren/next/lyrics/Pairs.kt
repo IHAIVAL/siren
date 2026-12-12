@@ -29,11 +29,9 @@ object Pairs {
     /** [s] without its footnote marks. */
     fun noFootnotes(s: String): String {
         if (s.none { it in MARKS }) return s
-        val t = STARS.replace(FOOTNOTE.replace(s, "")) { m ->
-            val before = m.range.first - 1; val after = m.range.last + 1
-            val latin = { i: Int -> i in m.input.indices && m.input[i] in 'A'..'Z' || i in m.input.indices && m.input[i] in 'a'..'z' }
-            if (latin(before) && latin(after)) m.value else ""
-        }
+        val u = FOOTNOTE.replace(s, "")
+        fun latin(i: Int) = i in u.indices && (u[i] in 'A'..'Z' || u[i] in 'a'..'z')
+        val t = STARS.replace(u) { m -> if (latin(m.range.first - 1) && latin(m.range.last + 1)) m.value else "" }
         return t.replace(Regex(" {2,}"), " ").trim()
     }
 
