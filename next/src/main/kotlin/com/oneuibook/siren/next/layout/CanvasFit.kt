@@ -54,6 +54,27 @@ object CanvasFit {
         else -> false
     }
 
+    /**
+     * 2.5.0 round CA1 (user 12-09, the bar-shaped windows): where the clip's live glow is drawn round it — not on the
+     * phone-shaped windows (a phone, the cover screen, and the same on their sides), where under and beside the clip is
+     * the cover's own blurred mirror and the plateau is on the cover's colours, as without a clip.
+     */
+    fun liveGlow(kind: WindowKind): Boolean = when (kind) {
+        WindowKind.PHONE, WindowKind.SHORT_COVER, WindowKind.PHONE_SIDE, WindowKind.SHORT_SIDE -> false
+        else -> true
+    }
+
+    /**
+     * 2.5.0 round item 1 (user 12-09 "커버 스플릿에서도 자르기보단, 좌우 조금 확대해주는게 낫지 않나"): on the split
+     * pane beside the pages a banded clip's picture grows past the pane's width until its foot meets the plateau's top,
+     * its sides cut by at most this share of its width each (whichever comes first).
+     */
+    const val SPLIT_ZOOM = 0.12f
+
+    /** [SPLIT_ZOOM] on the windows with a split pane (its split end only, [ClipPlace.Rest.split]), else 0. */
+    fun splitZoom(kind: WindowKind): Float =
+        if (kind == WindowKind.FOLD_SPLIT || kind == WindowKind.TABLET_SPLIT) SPLIT_ZOOM else 0f
+
     /** The soft band's share of the clip's short side where it meets its glow (0.0.16 C3). */
     const val SOFT = 0.06f
     /** b68 B3: the foot's soft band where it is in the open, above the plateau (a banded clip's picture on a main screen). */
@@ -94,7 +115,9 @@ object CanvasFit {
      */
     fun placed(stage: Box, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean, plateau: Box? = null,
                /** 2.5.0 V1: where the picture stands in the open space above the plateau, 0 = top … 1 = on the plateau ([shift]). */
-               pos: Float = 0f): Placed {
+               pos: Float = 0f,
+               /** 2.5.0 round item 1: the share of a banded picture's width it may lose each side to reach the plateau ([SPLIT_ZOOM]). */
+               zoom: Float = 0f): Placed {
         val plate = plateauIn(stage, plateau)
         val ph = h - cutTop - cutBottom
         val cut = cutTop > 0 && cutBottom > 0 && ph > 0 && w > 0 && h > 0
@@ -113,7 +136,8 @@ object CanvasFit {
         val ar = w.toFloat() / ph
         val pic0 = if (plate == null) box(stage, w, ph, banded = true) else {
             val above = (plate.t - stage.t) * ar
-            val pw = minOf(stage.w, maxOf(above, plate.w))
+            val pw0 = minOf(stage.w, maxOf(above, plate.w))
+            val pw = if (zoom > 0f) maxOf(pw0, minOf(above, stage.w / (1f - 2f * zoom))) else pw0
             Box.ltwh(stage.l + (stage.w - pw) / 2f, stage.t, pw, pw / ar)
         }
         val pic = pic0.offset(0f, shift(stage, plate, pic0.t, pic0.h, pos))
@@ -181,19 +205,23 @@ object ClipPlace {
     }
 
     /** One resting end: the clip's column and the plateau (the content's coordinates) and its weight. */
-    class Rest(val col: Box, val plateau: Box, val weight: Float)
+    class Rest(val col: Box, val plateau: Box, val weight: Float,
+               /** The split pane beside the pages (not the full window it expands to): [CanvasFit.splitZoom] applies. */
+               val split: Boolean = false)
 
     /** The resting ends round [p]: [now] where it is at rest, else each laid out by [layout]. */
     fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout,
                 layout: (com.oneuibook.siren.next.state.Progress) -> PlayerLayout): List<Rest> = rests(p).map { (q, wt) ->
         val r = if (q == p) now else layout(q)
         val o = r.content
-        Rest((r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h), r.plateau.offset(-o.l, -o.t), wt)
+        Rest((r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h), r.plateau.offset(-o.l, -o.t), wt, split = q.expand < 0.5f)
     }
 
     /** A clip [w] × [h] (its band rows cut where the window [crops] them) placed at each rest and mixed. */
-    fun place(rests: List<Rest>, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean, pos: Float = 0f): CanvasFit.Placed =
-        mix(rests.map { r -> CanvasFit.placed(r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos) to r.weight })
+    fun place(rests: List<Rest>, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean, pos: Float = 0f,
+              /** [CanvasFit.splitZoom] of the window, used at its split ends. */
+              zoom: Float = 0f): CanvasFit.Placed =
+        mix(rests.map { r -> CanvasFit.placed(r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos, if (r.split) zoom else 0f) to r.weight })
 
     /** [parts] mixed by their weights. */
     fun mix(parts: List<Pair<CanvasFit.Placed, Float>>): CanvasFit.Placed {

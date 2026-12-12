@@ -630,6 +630,9 @@ fun PlayerScreen(
             // (b68 item 1 B2': on the main screens a clip with baked black bands shows its picture alone, fitted as its
             // picture; the cover screen and phones keep the whole file)
             val cropBands = com.oneuibook.siren.next.layout.CanvasFit.cropsBands(kind)
+            // (2.5.0 round CA1: on the phone-shaped windows no live glow: the cover's mirror stays under and round the
+            // clip, the clip's edges fade into it, the plateau is on the cover's colours)
+            val glowLive = com.oneuibook.siren.next.layout.CanvasFit.liveGlow(kind)
             // (2.0.3 K1: the clip stands where it rests; while the form changes, its places at either end mixed by the one
             // progress, each end's column and plateau laid out at rest (this frame's own layout where it is at rest))
             val clipRests = com.oneuibook.siren.next.layout.ClipPlace.restsOf(motion.progress, lay) { q ->
@@ -639,7 +642,8 @@ fun PlayerScreen(
             // (2.5.0 V1/V2: the picture's place above the plateau, the user's setting for this kind of window)
             val clipPos = (if (cropBands) com.oneuibook.siren.next.settings.Looks.canvasPosMain else com.oneuibook.siren.next.settings.Looks.canvasPosCover) / 100f
             fun placeClip(c: com.oneuibook.siren.next.art.Clip) =
-                com.oneuibook.siren.next.layout.ClipPlace.place(clipRests, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands, clipPos)
+                com.oneuibook.siren.next.layout.ClipPlace.place(clipRests, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands, clipPos,
+                    com.oneuibook.siren.next.layout.CanvasFit.splitZoom(kind))
             // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
             // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
             val clipFit = clipShow.face?.let { placeClip(it) }
@@ -661,7 +665,7 @@ fun PlayerScreen(
                 StageBack(shown.art, dark = themeDark)
                 // (2.5.0 S1–S4, user "분할 블러 가사만인것도 이상하네. 반반": on two columns the clip's slow glow runs over its
                 // column's edge under the stage, half the clip's colours and half the lyrics' on the line, CanvasSeam.band)
-                if (twoColClip && clipShow.face != null)
+                if (twoColClip && glowLive && clipShow.face != null)
                     CanvasSeamBand(clipShow, CanvasSeam.band(clipBox, lay.stageMelt), paneBox, { clipK * lay.coverAlpha })
                 // (b68 N1, user "ㅇㅇ" to the lyrics pane on the cover's colours: the clip's glow stays in its own column, the
                 // stage below; the other column keeps the cover's background, whatever the clip shows. b65 G7's glow over the
@@ -684,7 +688,7 @@ fun PlayerScreen(
                     }
                 }) {
                     CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
-                        phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - faceK),
+                        phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - if (glowLive) faceK else 0f),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius,
                         coverK = 1f - faceK)
                     if (pendingStill != null && shownClip != null) {
@@ -696,10 +700,10 @@ fun PlayerScreen(
                             }
                         }
                     }
-                    clipShow.face?.let { c -> val pc = placeClip(c); CanvasAmbient(clipShow, paneBox, pc.pic, { clipK }, crop = pc) }
+                    clipShow.face?.let { c -> val pc = placeClip(c); CanvasAmbient(clipShow, paneBox, pc.pic, { if (glowLive) clipK else 0f }, crop = pc) }
                     // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band, CanvasFit.placed)
                     clipShow.face?.let { c -> val pc = placeClip(c)
-                        CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot) }
+                        CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot, glow = glowLive) }
                     // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)
                     if (clipUnderBar) {
                         val veilB = maxOf(win.insets.top - lay.pane.t + StatusInk.VEIL_BELOW, if (moreOverClip) moreL.b else 0f)
@@ -755,7 +759,7 @@ fun PlayerScreen(
                     val face = flipFace
                     // (2.0.1 R2: behind the slab the clip's glow crosses to the cover's bed with the turn, never in one frame)
                     val bedFit = clipShow.face?.takeIf { face != null }?.let { placeClip(it) }
-                    if (bedFit != null) Box(Modifier.fillMaxSize().drawWithContent { clipRect(bottom = regB.dp.toPx()) { this@drawWithContent.drawContent() } }) {
+                    if (bedFit != null && glowLive) Box(Modifier.fillMaxSize().drawWithContent { clipRect(bottom = regB.dp.toPx()) { this@drawWithContent.drawContent() } }) {
                         CanvasAmbient(clipShow, paneBox, bedFit.pic, { FlipFrame.bedGlow(fk, true) * clipShow.k }, owns = false)
                     }
                     if (fk < 0.5f) Box(Modifier.fillMaxSize().graphicsLayer {
@@ -775,8 +779,8 @@ fun PlayerScreen(
                             // (b68 X1: the clip's picture and its glow, as they stood, turning)
                             val pc = placeClip(fc)
                             StageBack(shown.art, dark = themeDark)
-                            CanvasAmbient(clipShow, paneBox, pc.pic, { 1f }, owns = false)
-                            Box(Modifier.placeTop(pc.pic).clipToBounds()) {
+                            if (glowLive) CanvasAmbient(clipShow, paneBox, pc.pic, { 1f }, owns = false)
+                            Box(Modifier.placeTop(pc.pic).clipToBounds().then(if (glowLive) Modifier else Modifier.fadeEdges(pc.pic, clipEdgeStage, pc.soft, pc.foot))) {
                                 androidx.compose.foundation.Canvas(Modifier.placeTop(pc.file.offset(-pc.pic.l, -pc.pic.t))) {
                                     // (2.0.1 R4: read at the file's size, drawn with the medium filter)
                                     drawImage(face, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
@@ -784,7 +788,7 @@ fun PlayerScreen(
                                 }
                             }
                             // (2.0.1 R3: the picture's soft edges turn with it, as the clip has them standing)
-                            CanvasEdges(clipShow, pc.pic, { 1f }, clipEdgeStage, paneBox, pc.soft, pc.foot)
+                            if (glowLive) CanvasEdges(clipShow, pc.pic, { 1f }, clipEdgeStage, paneBox, pc.soft, pc.foot)
                         } else CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                             phone = lay.sheetTravel > 1f, mirror = lay.mirror,
                             pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius)
@@ -1000,6 +1004,9 @@ fun PlayerScreen(
             // (old drawPlateauLyricsBg: the card's ground is the player's background and, on one column, the mirror, at the
             // card's place, never the cover: where the card reaches over the cover it does not show through)
             val pl = lay.plateau
+            // (a clip showing: the card's ground is its glow where the mirror was, as much as the card lies over the clip's
+            // column, b68 N5; 2.5.0 round CA1: none on the phone-shaped windows, the mirror and the cover's colours stay)
+            val cardK = if (glowLive) clipK * cardOverClip(pl, lay.clipStage) else 0f
             val foldWash = remember(shown.art) { shown.art?.cover?.let { washOf(it) } }
             // (plan B3: the lyrics page's small plateau fades and drops as it leaves, takes no touch once half gone, and is
             // not drawn at all once gone, its seek bar's wave stopped)
@@ -1014,12 +1021,11 @@ fun PlayerScreen(
                 // under the cover is the lyrics' way back to the player)
                 onFoldTap = { if (motion.lyrics.targetValue > 0.5f) motion.toggleLyrics() }) {
                 StageGround(shown.art, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
-                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - clipK * cardOverClip(pl, lay.clipStage)), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t))
+                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t))
                 // (a clip showing: the card's ground is its glow where the mirror was; the clip's foot behind the card
                 // does not show through, as the cover's does not, 4.1)
                 // (b68 N5: only as much as the card lies over the clip's column; a card in the other column, on two columns,
                 // is on the cover's colours, as the background there)
-                val cardK = clipK * cardOverClip(pl, lay.clipStage)
                 if (cardK > 0.004f) {
                     val gr = remember { android.graphics.RectF() }
                     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {

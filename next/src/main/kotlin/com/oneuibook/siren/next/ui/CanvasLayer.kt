@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.asImageBitmap
@@ -483,8 +484,13 @@ object ClipTrace {
     private var flipLastK = -1f
     private var flipOpen = false
 
+    /** How strongly the player last drew the clip (0 none, 1 whole), for the self test and the behaviour checks (2.5.0 round CA1). */
+    @Volatile var shownK = 0f
+        private set
+
     /** One frame of the turn: [face] the clip's picture turns, what filled the cover's place, the clip's strength round it; [done] it is back flat. */
     @Synchronized fun flipFrame(face: Boolean, region: FlipFrame.Region, clipK: Float, done: Boolean) {
+        shownK = clipK
         if (!flipOpen) return
         flipFrames++
         if (face && region == FlipFrame.Region.COVER) flipCover++
@@ -572,12 +578,15 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
                /** The whole file's box: past [fit] above and below when its baked bands are cut away (b68 B2'). */
                file: LBox = fit,
                /** The side and foot soft bands' widths (dp, [com.oneuibook.siren.next.layout.CanvasFit.Placed]). */
-               soft: Float = com.oneuibook.siren.next.layout.CanvasFit.SOFT * minOf(fit.w, fit.h), foot: Float = soft) {
+               soft: Float = com.oneuibook.siren.next.layout.CanvasFit.SOFT * minOf(fit.w, fit.h), foot: Float = soft,
+               /** 2.5.0 round CA1: false on the phone-shaped windows: no glow, the clip's edges fade into what is under it. */
+               glow: Boolean = true) {
     if (show.face == null) return
     val cropped = file.t < fit.t - 0.01f || file.b > fit.b + 0.01f
     // (b68 B2': the file laid round its picture, the bands outside the picture's box and clipped off)
     val inner = LBox(0f, file.t - fit.t, fit.w, file.t - fit.t + file.h)
-    fun Modifier.clipped() = if (cropped) this.clipToBounds() else this
+    val fading = !glow && stage != null
+    fun Modifier.clipped() = (if (cropped) this.clipToBounds() else this).then(if (fading) Modifier.fadeEdges(fit, stage!!, soft, foot) else Modifier)
     // (b67 N1: the last clip's picture, held under the next one until that one is whole)
     show.held?.let { pic ->
         Box(Modifier.placeTop(fit).clipped().graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
@@ -615,7 +624,35 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
     // laid over the clip's last [com.oneuibook.siren.next.layout.CanvasFit.SOFT] of its short side, from nothing to whole, so neither sharpness nor light steps there.
     // An edge at the stage's own edge has no seam and no band; redrawn only when the glow changes, never per clip frame.
     // b68 C3: the sides too, where a clip stands whole in the middle of a wide stage with its glow either side)
-    if (stage != null && pane != null) CanvasEdges(show, fit, k, stage, pane, soft, foot)
+    if (glow && stage != null && pane != null) CanvasEdges(show, fit, k, stage, pane, soft, foot)
+}
+
+/**
+ * 2.5.0 round CA1: with no glow (the phone-shaped windows), the clip's own edges at [fit] (dp, in [stage]) fade out over the
+ * same soft bands the glow had ([band] at the sides, [foot] at the foot), so it melts into the cover's mirror under it. An
+ * edge at the stage's own edge has no band.
+ */
+internal fun Modifier.fadeEdges(fit: LBox, stage: LBox, band: Float, foot: Float): Modifier {
+    val footOn = fit.b < stage.b - 0.5f
+    val leftOn = fit.l > stage.l + 0.5f
+    val rightOn = fit.r < stage.r - 0.5f
+    if (!footOn && !leftOn && !rightOn) return this
+    return this.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val keep = SOFT_STOPS.map { (x, a) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = 1f - a) }.toTypedArray()
+        val fromLeft = SOFT_STOPS.map { (x, a) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = a) }.toTypedArray()
+        val dst = androidx.compose.ui.graphics.BlendMode.DstIn
+        if (footOn) {
+            val f = foot * density
+            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*keep, startY = size.height - f, endY = size.height),
+                topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - f), size = androidx.compose.ui.geometry.Size(size.width, f), blendMode = dst)
+        }
+        val b = band * density
+        if (leftOn) drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*fromLeft, startX = 0f, endX = b),
+            size = androidx.compose.ui.geometry.Size(b, size.height), blendMode = dst)
+        if (rightOn) drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*keep, startX = size.width - b, endX = size.width),
+            topLeft = androidx.compose.ui.geometry.Offset(size.width - b, 0f), size = androidx.compose.ui.geometry.Size(b, size.height), blendMode = dst)
+    }
 }
 
 /**

@@ -2114,13 +2114,24 @@ abstract class BehaviourRig {
         val l = lay()
         val c = l.cover
         val before = shot()
+        // (2.5.0 round CA1: a phone draws no glow round the clip, and the clip itself is blank here, its mirror round it;
+        // the clip is seen by its view and the strength the player draws it at)
+        fun clipView0(): android.view.TextureView? {
+            fun find(v: android.view.View): android.view.TextureView? = when (v) {
+                is android.view.TextureView -> v
+                is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+                else -> null
+            }
+            return find(act.window.decorView)
+        }
+        @Suppress("UNUSED_PARAMETER") fun clipOn(b: Bitmap) = clipView0() != null && com.oneuibook.siren.next.ui.ClipTrace.shownK >= 0.99f
         com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS)
         app.canvas.follow(app.store.value)
         settle(1500)
         var b = shot()
-        check("CV1", "영상 있는 곡: 커버 자리에 영상(초록 앰비언트), 커버 숨김",
-            app.canvas.ready.value[track.id] != null && green(b, c.cx, c.cy) && !green(before, c.cx, c.cy) && clips.live == 1,
-            "clip=${app.canvas.ready.value[track.id] != null} live=${clips.live} cover=$c")
+        check("CV1", "영상 있는 곡: 커버 자리에 영상, 커버 숨김 (폰: 둘레 앰비언트 없음)",
+            app.canvas.ready.value[track.id] != null && clipOn(b) && !green(b, c.cx, c.cy) && clips.live == 1,
+            "clip=${app.canvas.ready.value[track.id] != null} live=${clips.live} cover=$c k=${com.oneuibook.siren.next.ui.ClipTrace.shownK} view=${clipView0() != null}")
         // (V5: the setting off with the clip on disk: the player as it was, pixel for pixel)
         com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.OFF)
         settle(600)
@@ -2134,15 +2145,19 @@ abstract class BehaviourRig {
         val readOn = clips.framesAsked
         val under = l.plateau
         b = shot()
-        check("CV1b", "플래토 아래·옆도 영상 색(앰비언트), 거울 아님", green(b, under.l + 4f, under.b + 6f) || green(b, 6f, l.pane.b - 8f),
-            "plateau=$under")
+        // (2.5.0 round CA1, was b65 "플래토 아래·옆도 영상 색": on a phone the cover's mirror stays beside the plateau, as
+        // with Canvas off)
+        val side = LBox(0f, under.t, maxOf(1f, under.l - 1f), under.b)
+        check("CV1b", "폰: 플래토 아래·옆은 영상 색이 아니라 커버 거울 그대로 (CA1)",
+            !green(b, under.l + 4f, under.b + 6f) && !green(b, 6f, l.pane.b - 8f) && diff(off, b, side) < 4f,
+            "plateau=$under side diff=${diff(off, b, side)}")
         // (b67, user "빼지 뭐": the small plateau is gone; a tap on the clip changes nothing, the clip staying)
         tap(c.cx, c.t + c.h * 0.3f)
         settle(700)
         b = shot()
         check("CV2", "영상 탭 → 아무 변화 없음: 플래토 그대로, 영상 그대로, 가사 안 열림 (b67 축소 삭제)",
             near(lay().plateau.t, l.plateau.t, 0.5f) && near(lay().plateau.b, l.plateau.b, 0.5f) && motion.lyrics.targetValue <= 0f &&
-                green(b, c.cx, c.cy) && track.id !in app.canvas.covers.value,
+                clipOn(b) && track.id !in app.canvas.covers.value,
             "plateau ${l.plateau} → ${lay().plateau} lyrics=${motion.lyrics.targetValue}")
         // (b68 item 19 X2, user "canvas 꾹 눌러서 앨범으로 전환될때 미러가 떴다 돌아가는거야": the finger held on the clip
         // lifts it with the cover; the clip stays, no mirror before the long press counts)
@@ -2154,7 +2169,7 @@ abstract class BehaviourRig {
             val held = shot()
             act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t0, c.cx, c.t + c.h * 0.3f))
             settle(700)
-            check("CV2b", "꾹 누르는 동안: 영상이 커버와 같이 떠오르고 그대로 (미러로 안 바뀜)", green(held, c.cx, c.cy), "")
+            check("CV2b", "꾹 누르는 동안: 영상이 커버와 같이 떠오르고 그대로 (미러로 안 바뀜)", clipOn(held), "k=${com.oneuibook.siren.next.ui.ClipTrace.shownK}")
             // (the long press turns it over; the clip waits paused, and is there again as the face turns back)
             hold(c.cx, c.t + c.h * 0.3f, 700)
             settle(600)
@@ -2163,7 +2178,7 @@ abstract class BehaviourRig {
             thumb?.let { tap(it.center.x / d, it.center.y / d) }
             settle(900)
             check("CV2c", "뒤집으면 영상은 멈춰 기다리고, 되돌리면 그 자리에서 다시 영상", thumb != null && paused &&
-                green(shot(), c.cx, c.cy) && clips.playing, "back=$thumb paused=$paused playing=${clips.playing}")
+                clipOn(shot()) && clips.playing, "back=$thumb paused=$paused playing=${clips.playing}")
         }
         check("CV3b", "영상 프레임은 파일에서 한 번만 읽음 (화면에서 읽지 않음, 끊김 B)", clips.framesAsked == readOn, "asked=${clips.framesAsked} at on=$readOn")
         // (P2: paused with the song)
@@ -2177,7 +2192,7 @@ abstract class BehaviourRig {
         at(1f, lyrics = 1f)
         settle(400)
         val ly = lay()
-        check("CV5", "가사 화면에서는 영상 대신 지금의 커버 전환 그대로", !green(shot(), ly.cover.cx, ly.cover.cy) && !green(shot(), w / 2f, h * 0.5f))
+        check("CV5", "가사 화면에서는 영상 대신 지금의 커버 전환 그대로", !green(shot(), ly.cover.cx, ly.cover.cy) && !green(shot(), w / 2f, h * 0.5f) && com.oneuibook.siren.next.ui.ClipTrace.shownK <= 0.01f, "k=${com.oneuibook.siren.next.ui.ClipTrace.shownK}")
         at(1f)
         // (T3: ⋮ has "커버 보기")
         val more = lay().more
@@ -2186,7 +2201,7 @@ abstract class BehaviourRig {
             val row = textAt(str("canvas_show_cover"))
             if (row != null) tap(row.first, row.second) else back()
             settle(500)
-            check("CV6", "⋮ 메뉴 '커버 보기' → 커버", row != null && track.id in app.canvas.covers.value && !green(shot(), c.cx, c.cy), allTexts())
+            check("CV6", "⋮ 메뉴 '커버 보기' → 커버", row != null && track.id in app.canvas.covers.value && com.oneuibook.siren.next.ui.ClipTrace.shownK <= 0.01f, allTexts())
             app.canvas.showCover(track.id, false)
             settle(500)
         }
@@ -2196,7 +2211,7 @@ abstract class BehaviourRig {
         check("CV7", "플레이어 닫히면 영상 재생기 놓아줌", clips.live == 0, "live=${clips.live}")
         at(1f)
         settle(600)
-        check("CV8", "다시 열면 파일에서 다시 틀어 영상", clips.live == 1 && green(shot(), lay().cover.cx, lay().cover.cy), "live=${clips.live}")
+        check("CV8", "다시 열면 파일에서 다시 틀어 영상", clips.live == 1 && clipOn(shot()), "live=${clips.live}")
         // (T2: two columns, a tap on the cover opens the lyrics as before)
         resize(891f, 411f)
         at(1f)

@@ -163,4 +163,32 @@ class CanvasFitTest {
         for (k in WindowKind.entries) assertEquals(k.name, k in setOf(WindowKind.UPRIGHT_SINGLE, WindowKind.WIDE_SINGLE, WindowKind.WIDE_SIDE,
             WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT), CanvasFit.cropsBands(k))
     }
+
+    @Test fun noLiveGlowOnThePhoneShapedWindows() {
+        // (2.5.0 round CA1: a phone and the cover screens, upright or on their sides, keep the cover's mirror round a clip)
+        val phoneShaped = setOf(WindowKind.PHONE, WindowKind.SHORT_COVER, WindowKind.PHONE_SIDE, WindowKind.SHORT_SIDE)
+        for (k in WindowKind.entries) assertEquals(k.name, k !in phoneShaped, CanvasFit.liveGlow(k))
+    }
+
+    @Test fun theSplitPaneZoomsABandedPictureToThePlateau() {
+        // (2.5.0 round item 1: a square picture in a 375dp split pane: grown until its foot meets the plateau, its sides
+        // cut by at most 12 % each; without the zoom, as wide as the pane)
+        val stage = Box(0f, 0f, 375f, 800f)
+        val low = Box(8f, 560f, 367f, 760f)
+        val flat = CanvasFit.placed(stage, 720, 1280, 280, 280, crops = true, plateau = low)
+        assertEquals(375f, flat.pic.w, 0.5f)
+        val far = CanvasFit.placed(stage, 720, 1280, 280, 280, crops = true, plateau = low, zoom = CanvasFit.SPLIT_ZOOM)
+        assertEquals("12 % a side at most", 375f / (1f - 2f * CanvasFit.SPLIT_ZOOM), far.pic.w, 0.5f)
+        assertEquals("centred", stage.cx, far.pic.cx, 0.5f)
+        assertTrue("foot above the plateau", far.pic.b <= low.t + 0.5f)
+        val near = Box(8f, 420f, 367f, 620f)
+        val met = CanvasFit.placed(stage, 720, 1280, 280, 280, crops = true, plateau = near, zoom = CanvasFit.SPLIT_ZOOM)
+        assertEquals("grown until its foot meets the plateau", near.t, met.pic.b, 0.5f)
+        assertTrue("less than 12 % a side there", (met.pic.w - stage.w) / 2f / met.pic.w < CanvasFit.SPLIT_ZOOM)
+        // (a clip without bands, and the windows with no split pane: as they were)
+        assertEquals(CanvasFit.placed(stage, 720, 1280, 0, 0, crops = true, plateau = low),
+            CanvasFit.placed(stage, 720, 1280, 0, 0, crops = true, plateau = low, zoom = CanvasFit.SPLIT_ZOOM))
+        for (k in WindowKind.entries) assertEquals(k.name,
+            if (k == WindowKind.FOLD_SPLIT || k == WindowKind.TABLET_SPLIT) CanvasFit.SPLIT_ZOOM else 0f, CanvasFit.splitZoom(k), 0f)
+    }
 }
