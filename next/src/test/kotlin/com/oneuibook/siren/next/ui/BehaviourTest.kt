@@ -761,12 +761,12 @@ abstract class BehaviourRig {
             if (ly.lyrics.l >= ly.cover.r - 1f && ly.more.w > 1f) {
                 val c = ly.chips; val m = ly.more
                 // (Ally QA 12-06: the drawn buttons, not their row's box, on ⋮'s middle (they were 3dp under it); the lines
-                // from just under them, on a short window (a phone on its side) from 23dp over ⋮'s middle beside them)
+                // from just under them; 2.5.0 round Q2: on a short window (a phone on its side) too, not beside them)
                 val aaNow = textAt("Aa")
-                val short = ly.pane.h < Layout.SHORT_WINDOW
-                val from = if (short) minOf(m.cy - 23f, ly.pane.t + spec().insets.top + 30f) else m.cy + 17f
+                val short = ly.pane.h < 480f
+                val from = m.cy + 17f
                 // (0.0.8 b49 feedback 6: the row ends 8dp left of ⋮'s drawn dots; it ended at the panel's pad, ~45dp off)
-                check("L4", "가로 가사: Aa·Sing이 ⋮ 줄 가운데에, ⋮ 점 8dp 앞에서 끝나고 가사는 그 아래부터 (폰 가로는 버튼 옆까지)",
+                check("L4", "가로 가사: Aa·Sing이 ⋮ 줄 가운데에, ⋮ 점 8dp 앞에서 끝나고 가사는 그 아래부터 (폰 가로도)",
                     kotlin.math.abs((c.r - Layout.CHIP_END) - (Layout.dotsLeft(m) - Layout.DOTS_GAP)) < 0.5f && aaNow != null && kotlin.math.abs(aaNow.second - m.cy) < 1f && kotlin.math.abs(ly.lyrics.t - from) < 1f,
                     "chips=$c Aa=$aaNow more=$m lyrics=${ly.lyrics} short=$short")
             }
@@ -1153,6 +1153,8 @@ abstract class BehaviourRig {
         val cont = act.getString(com.oneuibook.siren.next.R.string.continue_playing)
         // (0.0.7 feedback 14: the lines LyricsLook.BIG_PAD in from the panel, their text 24dp; were 26, 0.20.0's)
         val BIG = com.oneuibook.siren.next.layout.LyricsLook.BIG_PAD
+        // (2.5.0 round T4·5: one pane open, the cover's column stays where it is at rest, half)
+        val ONE = com.oneuibook.siren.next.layout.Layout.TABLET_ONE_PANE
         at(1f, expand = 1f)
         settle(900)
         val pv = lay().preview
@@ -1160,8 +1162,8 @@ abstract class BehaviourRig {
         settle(1200)
         var l = lay()
         keep("1_lyrics")
-        check("T1", "태블릿 전체 화면: 가사는 옆 패널 (커버 4 : 패널 6)",
-            motion.lyrics.value >= 0.99f && motion.second == null && kotlin.math.abs(l.cover.r - w * 0.4f) < 1f && l.lyrics.l >= w * 0.4f + 16f + BIG - 0.5f
+        check("T1", "태블릿 전체 화면: 가사는 옆 패널 (커버 5 : 패널 5, 2.5.0 T4·5)",
+            motion.lyrics.value >= 0.99f && motion.second == null && kotlin.math.abs(l.cover.r - w * ONE) < 1f && l.lyrics.l >= w * ONE + 16f + BIG - 0.5f
                 && kotlin.math.abs(l.lyrics.r - (w - 16f - BIG)) < 1f && TAG_PAGE in tags(),
             "lyrics=${motion.lyrics.value} second=${motion.second} cover=${l.cover} lines=${l.lyrics}")
         tap(l.strip.l + 70f, l.strip.cy)
@@ -1192,8 +1194,8 @@ abstract class BehaviourRig {
         settle(1400)
         l = lay()
         keep("1_queue")
-        check("T5", "첫 패널(가사)을 닫으면 둘째(대기열)가 그 자리로, 다시 4 : 6",
-            motion.second == null && motion.lyrics.value <= 0.01f && motion.sheet.value >= 0.99f && !motion.info && kotlin.math.abs(l.cover.r - w * 0.4f) < 1f
+        check("T5", "첫 패널(가사)을 닫으면 둘째(대기열)가 그 자리로, 다시 5 : 5",
+            motion.second == null && motion.lyrics.value <= 0.01f && motion.sheet.value >= 0.99f && !motion.info && kotlin.math.abs(l.cover.r - w * ONE) < 1f
                 && TAG_PAGE !in tags() && pane2At() == null && textIn(cont, l.sheetPanel) != null,
             "second=${motion.second} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} cover=${l.cover} ${allTexts()}")
         val pq = l.plateau
@@ -1203,7 +1205,7 @@ abstract class BehaviourRig {
         back()
         settle(1200)
         l = lay()
-        check("T6", "뒤로가기는 둘째 패널부터 닫고 첫 패널은 남음", two && motion.second == null && motion.sheet.value >= 0.99f && !motion.info && kotlin.math.abs(l.cover.r - w * 0.4f) < 1f,
+        check("T6", "뒤로가기는 둘째 패널부터 닫고 첫 패널은 남음", two && motion.second == null && motion.sheet.value >= 0.99f && !motion.info && kotlin.math.abs(l.cover.r - w * ONE) < 1f,
             "two=$two second=${motion.second} sheet=${motion.sheet.value} info=${motion.info} cover=${l.cover}")
         drag(pq.cx, pq.t + 20f, pq.cx, pq.t + 20f - 100f, steps = 30, settleMs = 1400)
         val again = motion.second == Panel.INFO
@@ -1329,13 +1331,13 @@ abstract class BehaviourRig {
                 settle(700)
                 check("S7", "태블릿: 반대로 끌면 플레이어 1/3에 붙음", kotlin.math.abs(share() - snaps[0]) < 1e-3f, "share ${share()}")
                 // (item 27, user "탭 플레이어가 1/3인데 가사 누르면 자동으로 2/3 연장되면서 가사 나오게"; item 21: there the
-                // lyrics open beside the cover, its 4 : 6)
+                // lyrics open beside the cover; 2.5.0 round T3: half and half, so 1:1:1 with the pages)
                 motion.toggleLyrics()
                 settle(1200)
                 val wl = lay()
-                check("S7b", "태블릿 1/3에서 가사 열면 플레이어가 2/3로 넓어지고 커버 | 가사 4:6",
-                    kotlin.math.abs(share() - snaps[1]) < 1e-3f && wl.lyrics.l >= wl.pane.l + wl.pane.w * 0.4f - 0.5f && wl.cover.r <= wl.pane.l + wl.pane.w * 0.4f + 0.5f &&
-                        wl.plateau.r <= wl.pane.l + wl.pane.w * 0.4f + 0.5f, "share ${share()} pane=${wl.pane} cover=${wl.cover} lyrics=${wl.lyrics} plateau=${wl.plateau}")
+                check("S7b", "태블릿 1/3에서 가사 열면 플레이어가 2/3로 넓어지고 페이지 | 커버 | 가사 1:1:1",
+                    kotlin.math.abs(share() - snaps[1]) < 1e-3f && wl.lyrics.l >= wl.pane.l + wl.pane.w * com.oneuibook.siren.next.layout.Layout.TABLET_ONE_PANE - 0.5f && wl.cover.r <= wl.pane.l + wl.pane.w * com.oneuibook.siren.next.layout.Layout.TABLET_ONE_PANE + 0.5f &&
+                        wl.plateau.r <= wl.pane.l + wl.pane.w * com.oneuibook.siren.next.layout.Layout.TABLET_ONE_PANE + 0.5f, "share ${share()} pane=${wl.pane} cover=${wl.cover} lyrics=${wl.lyrics} plateau=${wl.plateau}")
                 motion.toggleLyrics()
                 settle(1500)
                 check("S7b", "가사 닫으면 플레이어 1/3로 돌아감", kotlin.math.abs(share() - snaps[0]) < 1e-3f, "share ${share()}")

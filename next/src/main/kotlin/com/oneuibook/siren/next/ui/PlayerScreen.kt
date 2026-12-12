@@ -867,7 +867,7 @@ fun PlayerScreen(
                         alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
                         // (b65 G9: the fade without a layer of its own, which cut the line that reaches above the box)
                         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-                    }.tap { motion.toggleLyrics() }, previewStyle)
+                    }.tap { motion.toggleLyrics() }, previewStyle, fit = lay.previewFit)
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
                 val inK = LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)

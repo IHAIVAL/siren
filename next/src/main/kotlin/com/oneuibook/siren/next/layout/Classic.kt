@@ -80,6 +80,13 @@ object Classic {
     const val STRIP_DOCK_GAP = 8f
     const val LAND_COL_MARGIN = 32f
     const val LAND_BLEED_SHARE = 0.05f
+    /**
+     * Two columns on an unfolded screen (2.5.0 round Q1, user 12-09 "ㅇㅇ"): the card and the strip stand this far from
+     * the window's edge and from its middle, in both columns, at rest and with the lyrics open; and the cover's melt
+     * past the middle is at most [TWO_COL_MELT], so it ends before the card (it was 5 % of the cover, ~22dp, under it).
+     */
+    const val TWO_COL_M = 16f
+    const val TWO_COL_MELT = 12f
     const val LAND_FOLD_MAX_H = 480f
     /** The card under the cover is never narrower than this (old STAGE_CARD_MIN_W). */
     const val STAGE_CARD_MIN_W = 280f
@@ -232,6 +239,12 @@ object Classic {
     /** The v4 card's contents at this scale (old v4Scale). */
     const val V4_SCALE = 0.92f
 
+    /**
+     * The two-column rest of a [w] × [h] pane whatever its shape (2.5.0 round T1: a tablet's pane beside the pages, near
+     * square, laid out as the unfolded screen on its side).
+     */
+    fun twoColRest(w: Float, h: Float, top: Float, nav: Float, fontScale: Float = 1f): Rest = twoCol(w, h, top, nav, fontScale, 0f)
+
     /** wideSlots, two columns on its side (landStage): landB, or phoneSide for a phone-sized window. */
     private fun twoCol(W: Float, H: Float, s: Float, nav: Float, fs: Float, coverShare: Float): Rest {
         val phoneSide = H < LAND_FOLD_MAX_H
@@ -281,8 +294,9 @@ object Classic {
         // right of the cover's melt; the mirror stays in the left half, PlayerLayout.stage)
         // (2.0.0 b68 V3, user "침범시발 침범": 8dp from the middle and 8dp from the window's edge, as the card under the cover
         // with the lyrics open; it began right on the middle line, 0 / 16, over the cover's melt and the clip's edge)
-        val rw = min(W - half - 2f * PLATEAU_FLOAT, W)
-        val l = half + PLATEAU_FLOAT
+        // (2.5.0 round Q1: TWO_COL_M from the middle and from the edge, the same as the card under the cover)
+        val rw = min(W - half - 2f * TWO_COL_M, W)
+        val l = half + TWO_COL_M
         val blockH = room + 12f + cardH + STRIP_DOCK_GAP + stripH
         val bb0 = bottomY
         val bt0 = bb0 - blockH

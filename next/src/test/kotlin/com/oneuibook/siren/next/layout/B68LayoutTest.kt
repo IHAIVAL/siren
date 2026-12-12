@@ -35,16 +35,17 @@ class B68LayoutTest {
     }
 
     /**
-     * V3: on two columns the plateau and the 재생 중 strip stand 8dp from the middle and 8dp from the window's edge (they
-     * began on the middle line, 0 / 16), and at rest no clip lies under them.
+     * V3: on two columns the plateau and the 재생 중 strip stand the same from the middle and from the window's edge (they
+     * began on the middle line, 0 / 16; 8 / 8 in 2.0.0; Classic.TWO_COL_M since the 2.5.0 round Q1), and at rest no clip
+     * lies under them.
      */
-    @Test fun twoColumnCardEightFromEitherSide() {
+    @Test fun twoColumnCardSameFromEitherSide() {
         for (win in twoCol) {
             val l = Layout.compute(win, Progress(open = 1f, expand = 1f))
             if (l.form.kind != Classic.Form.TWO_COL) continue
             val mid = l.pane.l + l.pane.w / 2f
-            assertEquals("$win plateau from the middle", mid + Classic.PLATEAU_FLOAT, l.plateau.l, 0.5f)
-            assertEquals("$win plateau from the edge", l.pane.r - Classic.PLATEAU_FLOAT, l.plateau.r, 0.5f)
+            assertEquals("$win plateau from the middle", mid + Classic.TWO_COL_M, l.plateau.l, 0.5f)
+            assertEquals("$win plateau from the edge", l.pane.r - Classic.TWO_COL_M, l.plateau.r, 0.5f)
             assertEquals("$win strip as the plateau", l.plateau.l, l.strip.l, 0.5f)
             assertEquals("$win strip as the plateau", l.plateau.r, l.strip.r, 0.5f)
             val col = l.clipStage!!
