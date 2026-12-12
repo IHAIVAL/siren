@@ -29,7 +29,9 @@ interface BrowseActions {
     /** On-device songs ([ids]: their track ids) from the [index]-th; [sourceKey]: the album or artist they play from. */
     fun playLocal(ids: List<String>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) {}
     /** YouTube Music songs played from their streams by this phone's player (user 12-12 "직접받기"), from the [index]-th. */
-    fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int) {}
+    fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int) = playYtm(songs, index, null, null)
+    /** [playYtm] from a page: [placeUri] / [placeTitle] the album, playlist or artist it plays from ("ytm:" + browse id). */
+    fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {}
     /** The permission to read the device's music files (the system asks). */
     fun askLocalPermission() {}
     fun openPlayer()
@@ -233,6 +235,14 @@ class BrowseModel(
         if (t == tab) { stacks.getValue(t).clear(); return }
         if (t == Tab.SEARCH) beforeSearch = tab
         tab = t
+    }
+
+    /**
+     * A YouTube Music album, playlist or artist from a shelf opens its page (agreed with the home thread 12-12; the same
+     * route as [openItem]); a song or video does nothing here: its list plays it ([BrowseActions.playYtm]).
+     */
+    fun openYtm(it: com.oneuibook.siren.next.ytm.YtmItem) {
+        if (!it.playable && it.id.isNotEmpty()) openItem(com.oneuibook.siren.next.ytm.Ytm.item(it), null)
     }
 
     /** A song, an album, playlist or artist from a list: a song plays, the others open their page (old openItem). */

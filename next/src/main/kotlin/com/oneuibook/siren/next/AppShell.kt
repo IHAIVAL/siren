@@ -196,6 +196,14 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                 override fun quality() = pm.sound()
                 override fun artist() {
                     // (old goArtist + leaveForPage: the artist's page; the player makes room for it)
+                    val y = app.store.value.track?.takeIf { it.id.source == Source.YTM && it.artistId.isNotEmpty() }
+                    if (y != null) {
+                        // (YTM mode: a YouTube Music song's artist is its YouTube Music page)
+                        motion.run(motion.sheet, 0f)
+                        if (kindNow.value.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
+                        m.openYtm(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ARTIST, y.artistId, y.artist.substringBefore(", ")))
+                        return
+                    }
                     val t = app.store.value.track?.takeIf { it.id.source == Source.SPOTIFY } ?: return
                     app.io.execute {
                         // (API diet A8: the player already knows the artist; asked only when it doesn't)
@@ -333,11 +341,11 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
         val at = list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0)
         app.play.playLocal(list, at, sourceKey, sourceTitle, shuffle)
     }
-    override fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int) {
-        val list = songs.filter { it.playable }.map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it.id, it.title, it.artist.ifEmpty { it.subtitle }, it.album, it.durationMs, it.thumb) }
+    override fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {
+        val list = songs.filter { it.playable }.map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it.id, it.title, it.artist.ifEmpty { it.subtitle }, it.album, it.durationMs, it.thumb, it.albumId, it.artistId) }
         if (list.isEmpty()) return
         val at = list.indexOfFirst { it.ytm == songs.getOrNull(index)?.id }.coerceAtLeast(0)
-        app.play.playLocal(list, at, null, "YouTube Music")
+        app.play.playLocal(list, at, placeUri, if (placeUri != null) placeTitle else "YouTube Music")
     }
     // (YTM mode: Google's sign-in page; once kept, the account's name and picture are read in the background)
     override fun signIn(source: Source) {

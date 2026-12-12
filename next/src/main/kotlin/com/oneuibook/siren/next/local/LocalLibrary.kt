@@ -32,19 +32,23 @@ data class LocalSong(
      * Null for a song file. Its [id] is 0, its [uri] "ytm:" + the id (no file, no tags).
      */
     val ytm: String? = null,
+    /** A YouTube Music song's album (browse id) and first artist (channel id), "" unknown: the player's album and artist taps. */
+    val ytmAlbum: String = "",
+    val ytmArtist: String = "",
 ) {
     val trackId: TrackId get() = if (ytm != null) TrackId("ytm:$ytm") else TrackId("local:$id")
     val artistKey: String get() = ARTIST_PREFIX + artist
 
     /** The player's track for it. */
-    fun track(): Track = Track(trackId, title, artist, albumGroup ?: album, durationMs, art.ifEmpty { null })
+    fun track(): Track = Track(trackId, title, artist, albumGroup ?: album, durationMs, art.ifEmpty { null }, albumId = ytmAlbum, artistId = ytmArtist)
 
     companion object {
         const val ARTIST_PREFIX = "lartist:"
 
         /** A YouTube Music song to play from its stream ([ytm]). */
-        fun ofYtm(videoId: String, title: String, artist: String, album: String, durationMs: Long, art: String): LocalSong =
-            LocalSong(0, "ytm:$videoId", title, artist, album, 0, durationMs, 0, 0, 0, "", null, art, videoId)
+        fun ofYtm(videoId: String, title: String, artist: String, album: String, durationMs: Long, art: String,
+                  albumId: String = "", artistId: String = ""): LocalSong =
+            LocalSong(0, "ytm:$videoId", title, artist, album, 0, durationMs, 0, 0, 0, "", null, art, videoId, albumId, artistId)
     }
 }
 

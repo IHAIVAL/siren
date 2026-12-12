@@ -222,7 +222,8 @@ private suspend fun load(app: SirenApp, ctx: android.content.Context, t: Track):
     val knownAlbum = if (spot) t.albumId.ifEmpty { null }?.let { get("/albums/$it") } else null
     val tr = if (!spot) null else SongInfoLoad.fromAlbum(knownAlbum, t.id.local)?.takeIf { t.artistId.isNotEmpty() } ?: get("/tracks/${t.id.local}")
     val artists = tr?.optJSONArray("artists")
-    val artistId = t.artistId.ifEmpty { null } ?: artists?.optJSONObject(0)?.optString("id")?.ifEmpty { null }
+    // (a YouTube Music song's artist id is YouTube's channel: never asked of Spotify)
+    val artistId = t.artistId.takeIf { spot && it.isNotEmpty() } ?: artists?.optJSONObject(0)?.optString("id")?.ifEmpty { null }
     val albumId = tr?.optJSONObject("album")?.optString("id")?.ifEmpty { null }
     val artist = async { artistId?.let { get("/artists/$it") } }
     val more = async { artistId?.let { get("/artists/$it/albums?include_groups=album,single&limit=10") } }

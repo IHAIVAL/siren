@@ -129,13 +129,26 @@ class LocalPlayback(
      * [list] from its [idx]-th song; [sourceKey] / [sourceTitle]: the album or artist it is played from; [shuffle]: with
      * shuffle switched on (a list page's shuffle button, old LocalListPage: shuffle on and a random first song).
      */
+    /**
+     * What a place the songs play from is: an on-device album, a YouTube Music album or playlist (YTM pages 12-12,
+     * "ytm:" + its browse id), else an artist.
+     */
+    private fun placeKind(key: String): ContextKind = when {
+        LocalLibrary.isAlbumKey(key) -> ContextKind.ALBUM
+        key.startsWith("ytm:") -> when (com.oneuibook.siren.next.ytm.YtmParse.kindOf(key.removePrefix("ytm:"), "")) {
+            com.oneuibook.siren.next.ytm.YtmKind.ALBUM -> ContextKind.ALBUM
+            com.oneuibook.siren.next.ytm.YtmKind.ARTIST -> ContextKind.ARTIST
+            else -> ContextKind.PLAYLIST
+        }
+        else -> ContextKind.ARTIST
+    }
+
     fun play(list: List<LocalSong>, idx: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) {
         if (list.isEmpty()) return
         if (shuffle && !store.value.shuffle) store.update { it.copy(shuffle = true) }
         source = when {
             sourceKey == null -> PlayContext(ContextKind.NONE, sourceTitle ?: "", count = list.size)
-            LocalLibrary.isAlbumKey(sourceKey) -> PlayContext(ContextKind.ALBUM, sourceTitle ?: "", list.firstOrNull()?.art?.ifEmpty { null }, sourceKey, list.size)
-            else -> PlayContext(ContextKind.ARTIST, sourceTitle ?: "", list.firstOrNull()?.art?.ifEmpty { null }, sourceKey, list.size)
+            else -> PlayContext(placeKind(sourceKey), sourceTitle ?: "", list.firstOrNull()?.art?.ifEmpty { null }, sourceKey, list.size)
         }
         original.clear(); original.addAll(list)
         queue.clear(); queue.addAll(list)
@@ -756,8 +769,7 @@ class LocalPlayback(
         val title = prefs.getString(LQ_SRC_TITLE, null) ?: ""
         source = when {
             key == null -> PlayContext(ContextKind.NONE, title, count = q.size)
-            LocalLibrary.isAlbumKey(key) -> PlayContext(ContextKind.ALBUM, title, t.art.ifEmpty { null }, key, q.size)
-            else -> PlayContext(ContextKind.ARTIST, title, t.art.ifEmpty { null }, key, q.size)
+            else -> PlayContext(placeKind(key), title, t.art.ifEmpty { null }, key, q.size)
         }
         store.update { it.copy(shuffle = prefs.getBoolean(LQ_SHUFFLE, false)) }
         announce(t, if (t.durationMs > 0 && pos >= t.durationMs - 1000) 0 else pos, playing = false)
