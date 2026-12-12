@@ -35,7 +35,9 @@ class WaveLiftTest {
         lift!!
         val foot = artist.cy - lineH / 2f + baseline + (lineH - baseline) / 2f
         val line = bar.cy
-        assertTrue("the bar runs close under the name on the phone card (b67): cap ${lift.cap / d}dp", lift.cap < maxAmp)
+        // (2.5.2 PG1, user 12-12 "재생바와 아티스트 사이 간격 복구": the bar is 72dp under the title again, so on the phone
+        // card the wave's whole height stays clear of the name; was b67's closer bar, cap < maxAmp)
+        assertTrue("the wave is never held down under the name on the phone card: cap ${lift.cap / d}dp", lift.cap >= maxAmp)
         val base = line * d
         for (layer in 0 until 3) for (ph in 0 until 12) {
             val amp = maxAmp * (1 - layer * .14f)

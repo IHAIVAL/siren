@@ -1168,6 +1168,10 @@ abstract class BehaviourRig {
         val BIG = com.oneuibook.siren.next.layout.LyricsLook.BIG_PAD
         // (2.5.0 round T4·5: one pane open, the cover's column stays where it is at rest, half)
         val ONE = com.oneuibook.siren.next.layout.Layout.TABLET_ONE_PANE
+        // (the cover's column ends at [x] (the stage less its melt) and the cover stands in its middle: at half the
+        // window the column is wider than the cover the height allows)
+        fun colAt(l: com.oneuibook.siren.next.layout.PlayerLayout, x: Float) = l.stage != null &&
+            kotlin.math.abs(l.stage!!.r - l.stageMelt - x) < 1f && kotlin.math.abs(l.cover.cx - x / 2f) < 1f
         at(1f, expand = 1f)
         settle(900)
         val pv = lay().preview
@@ -1176,9 +1180,9 @@ abstract class BehaviourRig {
         var l = lay()
         keep("1_lyrics")
         check("T1", "태블릿 전체 화면: 가사는 옆 패널 (커버 5 : 패널 5, 2.5.0 T4·5)",
-            motion.lyrics.value >= 0.99f && motion.second == null && kotlin.math.abs(l.cover.r - w * ONE) < 1f && l.lyrics.l >= w * ONE + 16f + BIG - 0.5f
+            motion.lyrics.value >= 0.99f && motion.second == null && colAt(l, w * ONE) && l.lyrics.l >= w * ONE + 16f + BIG - 0.5f
                 && kotlin.math.abs(l.lyrics.r - (w - 16f - BIG)) < 1f && TAG_PAGE in tags(),
-            "lyrics=${motion.lyrics.value} second=${motion.second} cover=${l.cover} lines=${l.lyrics}")
+            "lyrics=${motion.lyrics.value} second=${motion.second} cover=${l.cover} stage=${l.stage} melt=${l.stageMelt} lines=${l.lyrics}")
         tap(l.strip.l + 70f, l.strip.cy)
         settle(1400)
         l = lay()
@@ -1208,7 +1212,7 @@ abstract class BehaviourRig {
         l = lay()
         keep("1_queue")
         check("T5", "첫 패널(가사)을 닫으면 둘째(대기열)가 그 자리로, 다시 5 : 5",
-            motion.second == null && motion.lyrics.value <= 0.01f && motion.sheet.value >= 0.99f && !motion.info && kotlin.math.abs(l.cover.r - w * ONE) < 1f
+            motion.second == null && motion.lyrics.value <= 0.01f && motion.sheet.value >= 0.99f && !motion.info && colAt(l, w * ONE)
                 && TAG_PAGE !in tags() && pane2At() == null && textIn(cont, l.sheetPanel) != null,
             "second=${motion.second} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} cover=${l.cover} ${allTexts()}")
         val pq = l.plateau
@@ -1218,7 +1222,7 @@ abstract class BehaviourRig {
         back()
         settle(1200)
         l = lay()
-        check("T6", "뒤로가기는 둘째 패널부터 닫고 첫 패널은 남음", two && motion.second == null && motion.sheet.value >= 0.99f && !motion.info && kotlin.math.abs(l.cover.r - w * ONE) < 1f,
+        check("T6", "뒤로가기는 둘째 패널부터 닫고 첫 패널은 남음", two && motion.second == null && motion.sheet.value >= 0.99f && !motion.info && colAt(l, w * ONE),
             "two=$two second=${motion.second} sheet=${motion.sheet.value} info=${motion.info} cover=${l.cover}")
         drag(pq.cx, pq.t + 20f, pq.cx, pq.t + 20f - 100f, steps = 30, settleMs = 1400)
         val again = motion.second == Panel.INFO
