@@ -4918,3 +4918,17 @@ P2:
 
 테스트(같은 임시 환경): 85개 통과(`MixedQueueTest` 24, `UnifiedMatchTest` 6, `UnifiedPlaylistsRestartTest` 5, `LikeQueueTest` 11, `SpotifySyncTest` 39). Compose·`SirenApp`·`PlayRouter`·`LikedSongs`·`BehaviourTest` 변경은 여기서 컴파일·실행 못 함.
 [실기기]: 이름만 같은 대체 곡 시트(예/아니오/뒤로가기), 통합 플레이리스트 재생 중 앱 종료 → 다시 열기 → ▶(기기 곡·Spotify 곡 각각, 셔플 켠 상태), ♡로 Spotify 곡·기기 곡 좋아요/취소와 1시간 안에 Spotify 반영, 처음 실행 뒤 Spotify 좋아요가 앱 좋아요로 들어오는지, 플래토 버튼이 하나만 들어가는 좁은 화면에서 ♡가 안 보이는지(＋가 먼저 들어감), 가사 화면 머리의 ＋가 시트만 여는지.
+
+### 2.5.2 리뷰 수정 + 2.5.0 보류 항목 (12-12, 스레드 "Fix 2.5.2 review and held items", 브랜치 `claude/project-thread-ys1lez`, `claude/siren-next-2.5.2` @ bb84ca5b 위)
+
+계획: `/mnt/project-files/next-009-feedback/2.5.2-review-and-fix-plan.md`. 사용자 결정(12-12 10:44 카드): "＋를 예전처럼 되돌리기". VERSION·태그·PR·main 병합은 건드리지 않음.
+
+- R1+R2 (7a62a1f6): ＋ = 바로 좋아요(✓) + 플레이리스트 시트, 시트 첫 줄 "좋아요 취소". ✓는 목록과 같은 한 값(`BrowseModel.checks`). 취소하면 Spotify 좋아요(`LikedSongs.drop`)도 즉시 내림. 계획과 다른 점: `LikedSongs.set`/`LikeQueue`는 남김(예전에 쌓인 좋아요를 보내는 경로, 테스트 있음).
+- R3 (cf7552d1): 복원된 공유 플레이리스트 대기열(`MixedQueue.follow`)은 다른 곡이 재생되면 치움 → ⏸/▶가 폰 재생을 시작하지 않음.
+- PG1 (38eb2649): 재생바를 제목 72dp 아래로(`BLEED_SEEK_UP` 삭제).
+- 레이아웃 (d57d50ff): T1 태블릿 분할 칸 두 열, T3/T4·5 `TABLET_ONE_PANE` 0.5(12-03 "4:6"을 뒤집음), Q1 두 열 여백 16dp 하나·멜트 12dp, Q2, P1/P2 폰 가로 작은 플래토 + 미리보기 상태바 아래로 제한. 448f004c: 폰 가로 작은 플래토에 "제목 · 아티스트"와 ＋(계획의 미정 항목, 분석 기본안).
+- TR1+TR2 (82cb60c7), BB1 (0d2e3e36), LB1 (48fc832d): 가사 버튼 줄은 컨트롤이 숨어도 맨 아래에 남고, 그 줄의 터치·메뉴는 플래토를 부르지 않음.
+- CA1 + 1번 (4faadebb): 폰 모양 창(PHONE, SHORT_COVER, 그 가로)은 Canvas 실시간 앰비언트 없음(커버 미러, 클립 가장자리 페이드, 플래토 커버 색). 분할 칸(FOLD_SPLIT, TABLET_SPLIT)은 띠 있는 그림을 플래토에 닿을 때까지 키움(한쪽 최대 12 %).
+- S1 (3f4509e0) ⋮ "스탠바이 모드", C1 (0ce69b3a) 커넥트 중에도 세션 유지(로컬 유형), L1 (e50d3984) 로그인 창 단계 기록(호스트만) + 다른 로그인 제공자 안내(허용 목록 그대로), R4 (44d61d94) 홈 카드는 멈춘 워시를 블러, 숨쉬는 워시는 그 위 별도 층. 하단바는 여전히 페이지 전체를 블러하므로 숨쉬기 때 다시 그려짐(기기 측정 필요).
+- 테스트: 로컬 `:next:testDebugUnitTest`(단위 + behaviour) 1011개 통과, 13 skip. 바꾼 기존 테스트(의도한 동작 변경): BehaviourTest M4·L13·CV1–CV8·T1/T5/T6, LayoutTest(태블릿·두 열·가사 칩), ClassicTest, B68LayoutTest, PlateauRowsTest, LyricsLookupTest m1, WaveLiftTest(PG1로 물결이 이름 아래에서 눌리지 않음). 연결 세션이 생겨 Robolectric 바인드가 없는 샷 테스트 4개에 `noSession = true`.
+[실기기]: 계획 "마. 기기 확인 목록" 전부.
