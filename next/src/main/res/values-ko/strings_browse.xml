@@ -110,7 +110,6 @@
     <string name="ptr_release">놓으면 새로고침</string>
     <string name="ptr_refreshing">새로고침 중…</string>
     <string name="source_local">내 기기 음악</string>
-    <string name="apple_signin">Apple Music 로그인</string>
     <string name="connected">연결됨</string>
     <string name="sleep_timer">슬립 타이머</string>
     <string name="upd_check">업데이트 확인</string>
@@ -126,7 +125,6 @@
     <string name="nav_shared">공용</string>
     <string name="recap_title">리캡</string>
     <string name="nav_source_local">내 기기</string>
-    <string name="nav_source_apple">Apple Music</string>
     <string name="nav_source_spotify">Spotify</string>
     <string name="nav_source_switch">로컬·스트리밍 전환</string>
     <string name="nav_bar">하단바</string>
@@ -274,7 +272,7 @@
     <string name="unfold_full">전체화면</string>
     <!-- 2.5.0 roadmap P1: the search page's source chips -->
     <string name="search_all">전체</string>
-    <string name="search_no_source">아직 검색할 수 있는 곳이 없어요. Spotify나 Apple Music을 연결하거나 내 기기 음악을 허용해 주세요.</string>
+    <string name="search_no_source">아직 검색할 수 있는 곳이 없어요. Spotify를 연결하거나 내 기기 음악을 허용해 주세요.</string>
     <string name="ytm_search_note">누르면 내 기기나 Spotify에서 같은 곡을 찾아 재생해요.</string>
     <string name="ytm_finding">내 기기와 Spotify에서 찾는 중…</string>
     <string name="ytm_miss_not_found">내 기기와 Spotify에서 같은 곡을 찾지 못했어요.</string>

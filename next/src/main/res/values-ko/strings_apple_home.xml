@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 0.0.17 Apple Music home in the Spotify home's sections -->
-<resources>
-    <string name="apple_charts">인기 차트</string>
-    <string name="apple_my_artists">내 아티스트</string>
-    <string name="apple_heavy">많이 듣는 음악</string>
-</resources>

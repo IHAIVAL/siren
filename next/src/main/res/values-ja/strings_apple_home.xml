@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 0.0.17 Apple Music home in the Spotify home's sections -->
-<resources>
-    <string name="apple_charts">トップチャート</string>
-    <string name="apple_my_artists">マイアーティスト</string>
-    <string name="apple_heavy">ヘビーローテーション</string>
-</resources>
