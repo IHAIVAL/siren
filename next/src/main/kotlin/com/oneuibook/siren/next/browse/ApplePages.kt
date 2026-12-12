@@ -411,10 +411,18 @@ object ApplePages {
         LaunchedEffect(Unit) { a.startApple() }
         val (path, coll) = parse(r.kind)
         val got = rememberKept(path, st.ready, 0)
+        // (b83 item 8: an Apple album's editor's notes over its songs; the catalog's albums only, a library one has no id there)
+        val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp
+        val albumUri = coll?.takeIf { it.kind == "album" && it.id.isNotEmpty() && it.id.all { c -> c.isDigit() } }?.let { "apple:album:${it.id}" }
+        if (app != null && albumUri != null) LaunchedEffect(albumUri) { app.followAlbumPage(albumUri, "", r.title, false) }
+        val notesNow = if (app != null && albumUri != null) app.notes.ready.collectAsState().value[com.oneuibook.siren.next.art.MotionStore.pageKey(albumUri)] else null
+        var notesOpen by remember { mutableStateOf(false) }
         PageFrame(r.title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
             if (blocked(st, a)) return@PageFrame
+            if (notesNow != null) item(key = "album_notes") { AlbumNotesView.Lines(notesNow) { notesOpen = true } }
             rows(m, a, "list", path, got, coll, r.title)
         }
+        if (notesOpen && notesNow != null && albumUri != null) AlbumNotesView.Whole(m, albumUri, r.title, null, notesNow) { notesOpen = false }
     }
 
     /** Search results for the Apple source (old search): songs, then albums and playlists. */

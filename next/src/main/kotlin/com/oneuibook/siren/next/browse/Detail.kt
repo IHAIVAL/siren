@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -111,6 +112,16 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         if (shuffle) a.playUris(uris.shuffled(), 0) else a.playContext(item.uri, uris.getOrNull(i), uris, i)
     }
     var pageMenu by remember { mutableStateOf(false) }
+    // (b83 item 7, user 12-12 "움직이는 커버 여기서도 보여야하는데": Apple Music's moving cover of the same album, matched by
+    // the artist and the album's name both the same)
+    val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
+    val albumArtist = item.artistName.ifEmpty { tracks.firstOrNull()?.artistName.orEmpty() }
+    if (app != null && DetailLoad.isAlbum(item) && albumArtist.isNotEmpty()) LaunchedEffect(item.uri, albumArtist) { app.followAlbumPage(item.uri, albumArtist, item.title, true) }
+    val motionPages = app?.let { a0 -> if (DetailLoad.isAlbum(item)) a0.motion.pages.collectAsState().value else null }
+    val motionClip = motionPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
+    val notesPages = app?.let { a0 -> if (DetailLoad.isAlbum(item)) a0.notes.ready.collectAsState().value else null }
+    val albumNotes = notesPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
+    var notesOpen by remember { mutableStateOf(false) }
     PageFrame(item.title, padding, onBack = { m.back() }) {
         item(key = "head") {
             BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current)) {
@@ -118,8 +129,12 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     // (b83 item 7, user 12-12 Mercury: an album opened from where no picture came along showed the grey
                     // note; its songs carry the album's picture once loaded)
-                    Art(item.bigImage ?: item.image ?: tracks.firstNotNullOfOrNull { it.image }.takeIf { item.type == "album" }, Modifier.padding(top = 8.dp).size(s).shadow(10.dp, RoundedCornerShape(12.dp)),
-                        RoundedCornerShape(12.dp), px = 640)
+                    Box(Modifier.padding(top = 8.dp).size(s)) {
+                        Art(item.bigImage ?: item.image ?: tracks.firstNotNullOfOrNull { it.image }.takeIf { item.type == "album" }, Modifier.matchParentSize().shadow(10.dp, RoundedCornerShape(12.dp)),
+                            RoundedCornerShape(12.dp), px = 640)
+                        // (b83 item 7: the album's square moving cover in the cover's place, as on the player)
+                        motionClip?.let { AlbumMotion.Layer(it, Modifier.matchParentSize().clip(RoundedCornerShape(12.dp))) }
+                    }
                     BasicText(item.title, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp),
                         style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = look.text, textAlign = TextAlign.Center), maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
@@ -135,6 +150,8 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
                             Icon(BIcon.MORE, look.text2, Modifier.size(48.dp).pressable(Press.ICON, { pageMenu = true }), size = 18f)
                         }
                     }
+                    // (b83 item 8: Apple Music's editor's notes, two lines and "더 보기" for the whole, as in Apple's album page)
+                    albumNotes?.let { n -> AlbumNotesView.Lines(n) { notesOpen = true } }
                 }
             }
         }
@@ -155,6 +172,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             }
         }
     }
+    if (notesOpen && albumNotes != null) AlbumNotesView.Whole(m, item.uri, item.title, item.image, albumNotes) { notesOpen = false }
     if (pageMenu) OverBars(m, "detail_menu") { Sheet(key = "detail_menu:" + item.uri, title = item.title, subtitle = item.subtitle, art = item.image, onClose = { pageMenu = false }) { dismiss ->
         SheetRow(stringResource(R.string.upl_add_all), BIcon.LIST) {
             dismiss()

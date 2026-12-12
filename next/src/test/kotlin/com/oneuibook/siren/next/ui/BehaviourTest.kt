@@ -1807,6 +1807,29 @@ abstract class BehaviourRig {
                 val album = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_BACK_ALBUM }?.boundsInRoot
                 if (album == null) check("B83-5", "앨범면 앨범 이름", false, "not found")
                 else {
+                    // (b83 items 7 + 8, user 12-12 "움직이는 커버 여기서도" / "앨범 설명": the album page asks for its moving
+                    // cover and its editor's notes; made-up stores stand in for Apple)
+                    val keepMotion = app.motion; val keepNotes = app.notes; val keepFollow = app.followAlbumPage
+                    val mdir = File(app.cacheDir, "beh_album_motion").apply { deleteRecursively(); mkdirs() }
+                    val pm = com.oneuibook.siren.next.art.MotionStore(mdir, { it.run() },
+                        albumOf = { com.oneuibook.siren.next.art.MotionStore.Look(null) },
+                        squareOf = { com.oneuibook.siren.next.art.MotionStore.Look("https://mvod.itunes.apple.com/a/P.m3u8") },
+                        fileOf = { com.oneuibook.siren.next.art.AppleMotion.OneFile("https://mvod.itunes.apple.com/a/c.mp4", 1080, 1080) to "" },
+                        asking = { true }, canvasSaid = { null },
+                        fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
+                        strip = { a, b -> a.copyTo(b, true); intArrayOf(1080, 1080) }, firstPicture = { _, _ -> false },
+                        recordFile = File(mdir, "record.json"))
+                    val pn = com.oneuibook.siren.next.art.AlbumNotes(File(mdir, "notes.json"), { it.run() }, albumOf = { k, f -> pm.appleAlbum(k, f) },
+                        read = { Triple(com.oneuibook.siren.next.art.AppleMotion.Notes("Made-up short line.", "Made-up long text.", "editorialNotes"), "", false) })
+                    val asked = ArrayList<String>()
+                    app.motion = pm; app.notes = pn
+                    app.followAlbumPage = { uri, artist, _, cover ->
+                        asked += "$uri|$artist|$cover"
+                        val key = com.oneuibook.siren.next.art.MotionStore.pageKey(uri)
+                        val find = { com.oneuibook.siren.next.art.MotionStore.Look("1649434996") }
+                        if (cover) pm.followPage(key, find)
+                        pn.follow(key, find)
+                    }
                     tap(album.center.x / d, album.center.y / d)
                     settle(900)
                     val route = app.browse.stack().lastOrNull()
@@ -1814,6 +1837,22 @@ abstract class BehaviourRig {
                     check("B83-5", "앨범면 앨범 이름 누르면 그 앨범 페이지로 (커버 그림 함께), 플레이어 내려감",
                         item?.type == "album" && item.image != null && (if (kind().split) motion.expand.value <= 0.01f else motion.open.value <= 0.01f),
                         "route=$route open=${motion.open.value}")
+                    settle(600)
+                    fun box(tag: String) = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }?.boundsInRoot
+                    val mv = box("album_motion")
+                    check("B83-7", "앨범 페이지: 같은 앨범의 움직이는 커버가 커버 자리에 (정사각)",
+                        asked.any { it.endsWith("|true") && it.startsWith(item?.uri ?: "-") } && mv != null && mv.width > 100f &&
+                            kotlin.math.abs(mv.width - mv.height) < 2f,
+                        "asked=$asked motion=$mv")
+                    val nb = box("album_notes")
+                    var whole = false
+                    if (nb != null) {
+                        tap(nb.center.x / d, nb.center.y / d)
+                        settle(900)
+                        whole = box("album_notes_full") != null
+                    }
+                    check("B83-8", "앨범 페이지: Apple Music 앨범 소개 두 줄 + 더 보기, 누르면 전체", nb != null && whole, "notes=$nb whole=$whole")
+                    app.motion = keepMotion; app.notes = keepNotes; app.followAlbumPage = keepFollow
                     if (route != null) app.browse.back()
                 }
             }
