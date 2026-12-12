@@ -5018,3 +5018,11 @@ P2:
 - 테스트: MotionStoreTest(+2), AppleMotionTest(+6), AlbumNotesTest(3), BehaviourTest B83-7·B83-8, AlbumPageTest/AlbumPageWideTest(그림: `build/outputs/ui-screens/album_*.png`, behaviour JVM).
 - 새 배치에 맞춰 측정 위치만 옮긴 기존 검사(같은 의도): ArtistPageTest A6(커버 아래 페이지 색), BehaviourTest S14(머리 위치를 커버에서; 머리는 플레이어가 열리는 동안 끝 폭으로 한 번만 배치 — 넓은 머리 커버 크기가 끝에서 바뀌던 것 수정), B4(목록을 한 번 내린 뒤 누름: 폴드 커버 화면에서 곡 줄이 펼친 하단바 밑에 있었음), B83-8(노트 클릭 동작). 전체 unit + behaviour 통과.
 [실기기]: Mercury 플레이어와 앨범 페이지에 움직이는 커버, 노트가 뜨는지(안 뜨면 자가 진단 `apple notes:`·`apple motion:` 줄), 앨범 페이지 폰·폴드 울트라 펼침 모습, 플레이어를 열면 앨범 페이지 영상이 멈추는지.
+
+### 2.7.0 통합 (12-12, 브랜치 `claude/siren-next-2.7.0`, 2.6.1 `a6c1e859`에서)
+
+사용자 12-12 "버전 꼬였네" → "ㅇㅇ": 2.6.1은 따로 내지 않고 2.7.0 하나로. 병합 순서(조정자): 검색 미리보기 c5h8e9 @ c44f6eab, Apple Music 재생 제거 jjrwae @ 261f998d, YTM 직접 스트림 0tpi08 @ 14fd0bd6, 공용 플리 커버 8jcan7 @ 89470b1b, 앨범 페이지 u8qc78 @ f64fc592.
+- 충돌 정리: 검색 미리보기의 Apple 줄(PeekApple, SearchPeek.apple)은 Apple 재생과 함께 지움. YTM 쪽 AppShell의 playApple/signIn/startApple, 대기열 규칙의 Source.APPLE 지움. 앨범 페이지: ApplePages 삭제 유지, `AppleMotion.album(artist, album, country)`(Apple 곡 id 경로 없음) + 첫 아티스트 검색·sameArtist 유지, 앨범 소개는 공개 페이지만(MusicKit 대체 경로와 `notesIn`·그 테스트 삭제), 자가 진단은 apple notes 줄만 남기고 웹 플레이어 줄 없음, MotionStoreTest 새 앨범 페이지 테스트는 Canvas 없는 Spotify 곡으로.
+- 웹 번역의 맨 주석 표시(`*`, `※`, `†`, `(주1)`, `¹`) 제거(11a26761, 168e1ebc; 사용자 風神 "여기도 주석 딸려옴"). 라틴 단어 안의 별표(f*ck)는 그대로.
+- SharedCoverSheetTest: 전체 실행에서 1개 실패(혼자 돌리면 통과) → 다른 페이지 테스트처럼 behaviour JVM에서 실행(59e1abc7).
+- 노트: docs/release-notes/next-v2.7.0.md(2.6.1 내용 포함).
