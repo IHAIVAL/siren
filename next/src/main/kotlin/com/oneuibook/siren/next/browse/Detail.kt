@@ -231,7 +231,15 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
         val wideFull = fullW >= ARTIST_WIDE_MIN
         val wideTo = move?.let { it.toW >= ARTIST_WIDE_MIN } ?: wideFull
         val morph = move != null && wideFull && !wideTo
-        val wideW = (if (morph) fullW else settleW).dp
+        // (the wide form's cover side: the window's while it runs into the narrow form; with both ends wide (the tablet), from
+        // the window's to the page's beside the player with the move, so the cover's size never steps)
+        val wideSide: () -> Float = remember(move, morph, fullW) {
+            val atFull = AlbumHead.wideSide(fullW)
+            if (move == null || morph) ({ atFull }) else {
+                val atTo = AlbumHead.wideSide(minOf(fullW, move.toW))
+                ({ atFull + (atTo - atFull) * move.k().coerceIn(0f, 1f) })
+            }
+        }
         val wideness: () -> Float = remember(move, morph, wideFull) {
             if (morph) ({ 1f - move!!.k().coerceIn(0f, 1f) }) else if (wideFull) ({ 1f }) else ({ 0f })
         }
@@ -247,7 +255,7 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
                 }) {
                 item(key = "head") {
                     Box(Modifier.fillMaxWidth().splitWidth(move)) {
-                        AlbumHead.Head(cover, clip, item.title, albumArtist.ifEmpty { item.subtitle }, meta, notes, wideW, if (morph) move!!.toW.dp else null, wideness, onNotes, onArtist,
+                        AlbumHead.Head(cover, clip, item.title, albumArtist.ifEmpty { item.subtitle }, meta, notes, wideSide, if (morph) move!!.toW.dp else null, wideness, onNotes, onArtist,
                             { play(0, false) }, { play(0, true) }, onAdd)
                     }
                 }

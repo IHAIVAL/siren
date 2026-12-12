@@ -1423,6 +1423,37 @@ abstract class BehaviourRig {
                 "title x full=$x0 half way=$xm open=$x1 " + (if (x0 < 0f) diag0.take(300) else ""))
             check("S14b", "스플릿: 앨범 커버가 움직이는 동안 양 끝보다 커지지 않음 (한쪽으로만 줄거나 늚)",
                 w0 > 0f && w1 > 0f && wm <= maxOf(w0, w1) + 1f && wm >= minOf(w0, w1) - 1f, "cover w full=$w0 half way=$wm open=$w1")
+            // (b97, user 12-13 recording "이갓더 장난치냐": frame by frame over the whole move, the start's first hundredths
+            // included (where the head used to swap to the narrow form at the window's whole width): the cover's size only
+            // ever goes one way, no frame jumps, and it never runs past the page's height)
+            val ks = listOf(0f, 0.005f, 0.01f, 0.015f, 0.02f, 0.025f, 0.03f, 0.05f, 0.075f) + (2..20).map { it / 20f }
+            val ws = ks.map { k -> at(k); root(act.window.decorView)?.measureAndLayoutForTest(); heroW() }
+            val up = ws.last() >= ws.first()
+            val oneWay = ws.zipWithNext().all { (a, b) -> if (up) b >= a - 1f else b <= a + 1f }
+            val step = ws.zipWithNext().maxOf { (a, b) -> kotlin.math.abs(b - a) }
+            val most = ws.maxOrNull() ?: -1f
+            check("S14c", "스플릿: 열고 닫는 동안 프레임마다 앨범 커버 크기가 한쪽으로만 변하고 튀지 않음 (창 폭만 한 커버 없음)",
+                ws.all { it > 0f } && oneWay && step <= kotlin.math.abs(ws.last() - ws.first()) * 0.2f + 2f && most <= maxOf(ws.first(), ws.last()) + 1f && most < h * 0.75f,
+                "cover w by k: " + ks.zip(ws).joinToString(" ") { (k, v) -> "$k:${v.toInt()}" })
+            at(1f); settle(300)
+            // (b97, the same on a shared playlist's page: its head goes with the page, half way at half way, no jump)
+            val pl = m.playlists?.create("S14d", null)
+            if (pl == null) check("S14d", "스플릿: 열고 닫는 동안 공용 플레이리스트 머리가 페이지와 같이 움직임 (튐 없음)", false, "no shared playlists in this app")
+            else run {
+                m.back(); m.open(Route.Shared(pl.id)); settle(1500)
+                fun shared() = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == com.oneuibook.siren.next.browse.SharedPages.TAG_DETAIL }
+                    ?.boundsInRoot?.takeIf { it.width > 0f }?.let { it.center.x / d } ?: -1f
+                val sk = listOf(0f, 0.01f, 0.03f) + (1..10).map { it / 10f }
+                val sx = sk.map { k -> at(k); root(act.window.decorView)?.measureAndLayoutForTest(); shared() }
+                val far = kotlin.math.abs(sx.first() - sx.last())
+                val sStep = sx.zipWithNext().maxOf { (a, b) -> kotlin.math.abs(b - a) }
+                val sMid = sx[sk.indexOf(0.5f)]
+                check("S14d", "스플릿: 열고 닫는 동안 공용 플레이리스트 머리가 페이지와 같이 움직임 (튐 없음)",
+                    sx.all { it > 0f } && sStep <= far * 0.2f + 2f && kotlin.math.abs(sMid - (sx.first() + sx.last()) / 2f) <= far * 0.2f + 2f,
+                    "head x by k: " + sk.zip(sx).joinToString(" ") { (k, v) -> "$k:${v.toInt()}" })
+                at(1f); settle(300)
+                m.playlists?.delete(pl.id)
+            }
             m.back(); m.select(Tab.HOME); settle(800)
         }
         handleToFull("S2")

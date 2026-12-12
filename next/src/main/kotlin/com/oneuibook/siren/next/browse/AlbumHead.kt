@@ -89,6 +89,9 @@ object AlbumHead {
         return col
     }
 
+    /** The wide form's cover side for a page [pageW] dp wide: 40 % of it, at most 380 dp. */
+    fun wideSide(pageW: Float): Float = minOf(pageW * 0.4f, 380f)
+
     /** The second text on the cover's colour: the main text, fainter (Siren's fixed greys read badly on a colour). */
     fun soft(look: Look): Color = look.text.copy(alpha = 0.62f)
 
@@ -102,12 +105,12 @@ object AlbumHead {
      * into the other with the move (b92, user 12-12 "앨범 펼쳐지는 애니메이션 고장났다": the narrow head was kept to the
      * end, its edge-to-edge cover grew as wide as the window, then the wide head took its place). Narrow: the cover across
      * the top edge to edge, the names centred under it, then shuffle · play · ＋, then the notes. Wide: the cover on the
-     * left, [wideW] (the page's width in its wide form) giving its size, the names, notes and buttons on its right. The
+     * left, [wideSide] (its side in the wide form, dp, read while laying out; [wideSide] of the page's width), the names, notes and buttons on its right. The
      * narrow form is laid out for [narrowW] (the page's width beside the player; null: the page's own), so the cover only
      * ever grows or shrinks one way on the move.
      */
     @Composable
-    fun Head(cover: String?, clip: Clip?, title: String, artist: String, meta: String, notes: AppleMotion.Notes?, wideW: Dp, narrowW: Dp?,
+    fun Head(cover: String?, clip: Clip?, title: String, artist: String, meta: String, notes: AppleMotion.Notes?, wideSide: () -> Float, narrowW: Dp?,
              wideness: () -> Float, onNotes: () -> Unit, onArtist: (() -> Unit)?, onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?) {
         val look = LocalLook.current
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -140,7 +143,7 @@ object AlbumHead {
             val W = c.maxWidth.toFloat()
             val N = narrowW?.toPx()?.coerceAtMost(W) ?: W
             val dp = density
-            val side = minOf(wideW.toPx() * 0.4f, 380f * dp)
+            val side = wideSide() * dp
             val wideX = 32f * dp + side + 32f * dp
             val topW = top.toPx() + 72f * dp
             val textW = mix(N - 48f * dp, W - wideX - 32f * dp).roundToInt().coerceAtLeast(1)
