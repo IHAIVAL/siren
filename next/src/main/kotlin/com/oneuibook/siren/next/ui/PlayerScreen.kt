@@ -440,30 +440,46 @@ fun PlayerScreen(
         var dissolve by remember { mutableStateOf<Dissolve?>(null) }
         var seenShown by remember { mutableStateOf(ShownTrack.Shown(null, null)) }
         val animationsOn = remember { runCatching { android.provider.Settings.Global.getFloat(ctxP.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) > 0f }
+        // (2.8.0 ArtChange: the song before the shown one, as it stood when that one came: a change to it goes back)
+        var seenBefore by remember { mutableStateOf<TrackId?>(null) }
+        // (2.8.0: the last ⏭ ⏮ press that did not slide, the cause of the next change; ArtChange.Press)
+        val artPress = remember { ArtChange.Press() }
         if (shownId != seenShown.track?.id) {
             val prev = seenShown
             val go = Dissolve.wanted(slidIn, prev.track != null && shownId != null, prev.art != null, shown.art != null, motion.open.value >= 0.95f, animationsOn)
-            val masked = android.os.Build.VERSION.SDK_INT >= 33 && power?.isPowerSaveMode != true
+            // (2.8.0 plan §3: the buttons' setting for a press, the auto setting for every other change; one rule for low spec)
+            val pressDir = artPress.take(android.os.SystemClock.elapsedRealtime())
+            val style = ArtChange.pick(com.oneuibook.siren.next.settings.Looks.artChangeAuto, com.oneuibook.siren.next.settings.Looks.artChangeButton,
+                byButton = pressDir != null, canSlide = slidIn)
+            val run = ArtChange.effective(style, android.os.Build.VERSION.SDK_INT, power?.isPowerSaveMode == true)
+            val masked = run.style == ArtChange.Style.BLOTCH
+            val dir = pressDir ?: if (shownId != null && shownId == seenBefore) -1 else 1
             val oldClip = clipShow.clip?.takeIf { clipShow.k > 0.5f }
-            dissolve = if (go) Dissolve(prev.art, oldClip?.let { clipShow.snapshot() }, oldClip, kotlin.random.Random.nextFloat() * 97f, masked) else null
+            dissolve = if (go && run.style != ArtChange.Style.NONE)
+                Dissolve(prev.art, oldClip?.let { clipShow.snapshot() }, oldClip, kotlin.random.Random.nextFloat() * 97f, masked, run.style, dir, run.ms) else null
+            ArtChange.runningMs = dissolve?.ms ?: 0
             com.oneuibook.siren.next.ui.ClipTrace.path(shownId?.local, when {
                 slidIn -> "slide"
-                go -> if (masked) "dissolve" else "cross-fade"
+                go && run.style == ArtChange.Style.NONE -> "plain (none chosen)"
+                go -> when (run.style) { ArtChange.Style.BLOTCH -> "dissolve"; ArtChange.Style.FADE -> if (style == ArtChange.Style.FADE) "fade" else "cross-fade"; else -> run.style.key } +
+                    (if (pressDir != null) " (button)" else "")
                 prev.track == null -> "plain (first song)"
                 motion.open.value < 0.95f -> "plain (player shut)"
                 !animationsOn -> "plain (animations off)"
                 else -> "plain (no art)"
             })
             seenShown = shown
+            seenBefore = before?.id
         } else if (shown.art !== seenShown.art) seenShown = shown
         androidx.compose.runtime.LaunchedEffect(dissolve) {
             val dv = dissolve ?: return@LaunchedEffect
             // (2.0.1 D8: each dissolve has its own progress, 0 from the frame it is made; the one shared value stood at 1
             // from the last dissolve for a frame and showed the new stage whole)
-            dv.k.animateTo(1f, androidx.compose.animation.core.tween(if (dv.masked) Dissolve.MS else Dissolve.FADE_MS, easing = androidx.compose.animation.core.LinearEasing))
+            // (2.8.0: the length is the style's, ArtChange)
+            dv.k.animateTo(1f, androidx.compose.animation.core.tween(dv.ms, easing = androidx.compose.animation.core.LinearEasing))
             // (2.0.1 D11: what the dissolve did, for the self test)
             com.oneuibook.siren.next.ui.ClipTrace.dissolved(dv.line())
-            if (dissolve === dv) dissolve = null
+            if (dissolve === dv) { dissolve = null; ArtChange.runningMs = 0 }
         }
         val dissolveShader = remember { if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { android.graphics.RuntimeShader(Dissolve.AGSL) }.getOrNull() else null }
         androidx.compose.runtime.SideEffect {

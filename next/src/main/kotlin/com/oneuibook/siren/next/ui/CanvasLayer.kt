@@ -448,7 +448,10 @@ object ClipTrace {
 
     @Synchronized fun drewOnChange(what: String) { drewEarly = what }
 
-    /** b68 D7: how the stage changed for each song: "slide", "dissolve", "cross-fade", or "plain (why)". */
+    /**
+     * b68 D7: how the stage changed for each song: "slide", "dissolve", "cross-fade", or "plain (why)"; 2.8.0 also the
+     * chosen style's key (fade, push, zoom, iris, wipe), " (button)" after a ⏭ ⏮ press's.
+     */
     private val paths = ArrayDeque<String>()
 
     @Synchronized fun path(song: String?, p: String) {
