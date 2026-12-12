@@ -5,9 +5,13 @@ package com.oneuibook.siren.next.state
  * changes it only through new values; animations change [Progress] only.
  */
 
-/** Where a track comes from: the prefix of its [TrackId] (§2.5). Adding a source never touches the player. */
+/**
+ * Where a track comes from: the prefix of its [TrackId] (§2.5). Adding a source never touches the player. Apple Music
+ * ("apple") is gone with its playback (user 12-12): an "apple:" id kept from before is not a [TrackId] any more, and
+ * what reads one kept from before ([ofPrefix] null) leaves it out.
+ */
 enum class Source(val prefix: String) {
-    SPOTIFY("spotify"), APPLE("apple"), YTM("ytm"), LOCAL("local");
+    SPOTIFY("spotify"), YTM("ytm"), LOCAL("local");
 
     companion object {
         fun ofPrefix(p: String): Source? = entries.firstOrNull { it.prefix == p }

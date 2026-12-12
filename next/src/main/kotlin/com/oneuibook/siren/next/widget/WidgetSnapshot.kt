@@ -10,7 +10,7 @@ import com.oneuibook.siren.next.state.PlayerState
  * title, artist and album, and whether a cover file was written for that song.
  */
 data class WidgetSnapshot(
-    /** The song's id ("local:12", "spotify:…", "apple:songs:…"); "" with no song. */
+    /** The song's id ("local:12", "spotify:…"); "" with no song. */
     val key: String = "",
     val title: String = "",
     val artist: String = "",

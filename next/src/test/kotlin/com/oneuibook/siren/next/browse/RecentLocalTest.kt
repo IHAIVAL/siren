@@ -91,9 +91,12 @@ class RecentLocalTest {
     @Test fun applePlacesStayOffTheSpotifyHome() {
         val f = Fixtures("recent_apple")
         f.library()
+        // (Apple Music playback removed 12-12: an Apple place is no longer kept, and one kept from before is left out)
         f.model.notePlaying("apple:album:l.A1", "strobo", null)
-        assertEquals("apple:album:l.A1", f.model.seen().first().uri)
-        val l = HomeRows.recentPlaces(f.spotify, f.spotify.page(HomeRows.RECENT), f.model.seen(), 8, "Liked")
+        assertTrue(f.model.seen().none { it.uri.startsWith("apple:") })
+        f.prefs.edit().putString("home_seen", "[[\"apple:album:l.A1\",\"strobo\",\"\"]]").apply()
+        val again = BrowseModel(f.spotify, f.prefs, { true }, f.now)
+        val l = HomeRows.recentPlaces(f.spotify, f.spotify.page(HomeRows.RECENT), again.seen(), 8, "Liked")
         assertFalse(l.any { it.uri.startsWith("apple:") || it.id == "l.A1" })
         assertTrue("and Spotify was not asked for it", f.sent.none { it.contains("l.A1") })
     }

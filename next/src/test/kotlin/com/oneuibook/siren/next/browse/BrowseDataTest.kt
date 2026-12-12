@@ -257,11 +257,23 @@ class BrowseDataTest {
     @Test fun chosenSourceIsKeptAndOnlySpotifyHasAProfileYet() {
         val f = Fixtures("src")
         assertEquals(com.oneuibook.siren.next.state.Source.SPOTIFY, f.model.source)
-        f.model.pickSource(com.oneuibook.siren.next.state.Source.APPLE)
+        f.model.pickSource(com.oneuibook.siren.next.state.Source.YTM)
         val again = BrowseModel(f.spotify, f.prefs, { true }, f.now)
-        assertEquals(com.oneuibook.siren.next.state.Source.APPLE, again.source)
-        assertEquals(null, again.profileFor(com.oneuibook.siren.next.state.Source.APPLE))
-        assertEquals(listOf("local", "spotify", "apple", "ytm"), again.sources.map { it.prefix })
+        assertEquals(com.oneuibook.siren.next.state.Source.YTM, again.source)
+        assertEquals(null, again.profileFor(com.oneuibook.siren.next.state.Source.YTM))
+        assertEquals(listOf("local", "spotify", "ytm"), again.sources.map { it.prefix })
+    }
+
+    /** Apple Music playback removed (user 12-12): its source kept from before opens Spotify; its places drop from 최근 재생. */
+    @Test fun appleMusicKeptFromBeforeIsLeftOut() {
+        val f = Fixtures("src-apple")
+        f.prefs.edit().putString("source", "apple")
+            .putString("home_seen", "[[\"apple:album:1440\",\"A\",\"\"],[\"spotify:album:al_t1\",\"B\",\"\"],[\"apple:playlist:pl.x\",\"C\",\"\"]]").apply()
+        val again = BrowseModel(f.spotify, f.prefs, { true }, f.now)
+        assertEquals(com.oneuibook.siren.next.state.Source.SPOTIFY, again.source)
+        assertEquals(listOf("spotify:album:al_t1"), again.seen().map { it.uri })
+        assertEquals(null, com.oneuibook.siren.next.state.Source.ofPrefix("apple"))
+        assertTrue(runCatching { com.oneuibook.siren.next.state.TrackId("apple:songs:1") }.isFailure)
     }
 
     @Test fun wrappedSeasonIsDecemberAndTheFirstWeekOfJanuary() {

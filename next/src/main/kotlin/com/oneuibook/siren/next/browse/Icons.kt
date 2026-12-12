@@ -18,7 +18,7 @@ import kotlin.math.PI
  * The browse pages' icons: Siren's own hand-drawn 24x24 icons (old Icons.java, no third-party assets), drawn the same way.
  * The player's glyphs stay in ui/Glyphs.kt.
  */
-enum class BIcon { HOME, EXPLORE, LIBRARY, SETTINGS, SEARCH, QUEUE, PROFILE, PLAY, PLAY_SMALL, PAUSE, MORE, MORE_V, LYRICS, SHUFFLE, LIST, CHEVRON, BACK, CHECK, REPEAT, REPEAT_ONE, DEVICE, SOURCE_APPLE, NOTE, CLOCK, HEART, HEART_FILL, GLOBE, APPEARANCE, CONTENT, WAVE, DOWNLOAD, STORAGE, INFO, LOGOUT, ALBUM, ARTIST, CLOSE, PLUS, HEADPHONES, KEY, LINK, EXPAND, COLLAPSE, CHEVRON_UP, INFINITY, DRAG, VIDEO, RECAP, SLIDERS, PLAYLIST_GO, SPOTIFY, PRISM, SIDEBAR }
+enum class BIcon { HOME, EXPLORE, LIBRARY, SETTINGS, SEARCH, QUEUE, PROFILE, PLAY, PLAY_SMALL, PAUSE, MORE, MORE_V, LYRICS, SHUFFLE, LIST, CHEVRON, BACK, CHECK, REPEAT, REPEAT_ONE, DEVICE, NOTE, CLOCK, HEART, HEART_FILL, GLOBE, APPEARANCE, CONTENT, WAVE, DOWNLOAD, STORAGE, INFO, LOGOUT, ALBUM, ARTIST, CLOSE, PLUS, HEADPHONES, KEY, LINK, EXPAND, COLLAPSE, CHEVRON_UP, INFINITY, DRAG, VIDEO, RECAP, SLIDERS, PLAYLIST_GO, SPOTIFY, PRISM, SIDEBAR }
 
 /** [icon] drawn [size] wide in the middle of [modifier]'s box (size 0: the box's short side). */
 @Composable
@@ -256,7 +256,7 @@ internal object BIcons {
                 fill();
                 c.drawCircle(12f, 6.8f, 1.3f, P);
             }
-            BIcon.SOURCE_APPLE, BIcon.NOTE -> {
+            BIcon.NOTE -> {
                 stroke(2.6f);
                 c.drawLine(14.6f, 3.6f, 14.6f, 16.4f, P);
                 c.drawLine(14.6f, 3.6f, 19.4f, 5.6f, P);

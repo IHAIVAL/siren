@@ -14,8 +14,8 @@ import java.text.Normalizer
  * whether Apple's PUBLIC album page (no sign-in, no token: no web player token is read from anywhere) carries a moving
  * cover's address, and what that address gives (one file or pieces, sizes, codecs). Nothing is shown or kept.
  *
- * The album: an Apple Music song's own album by the iTunes look-up of its id; any other song's by the iTunes album
- * search, taken only when the artist and the album's name are both the same (a deluxe or remaster is another album).
+ * The album: by the iTunes album search, taken only when the artist and the album's name are both the same (a deluxe
+ * or remaster is another album).
  * Only these hosts are asked, over https, with size limits: itunes.apple.com, music.apple.com, and for the playlists
  * Apple's own video hosts (*.apple.com). Blocking, off the main thread. [net] is the network seam (tests).
  */
@@ -77,18 +77,13 @@ object AppleMotion {
 
     fun cc(country: String) = country.lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } } ?: "us"
 
-    /** The Apple album id: an Apple song's by its id, any other by the album search (artist and album both the same). */
-    fun album(appleSongId: String?, artist: String, album: String, country: String): Pair<String, String> =
-        albumLook(appleSongId, artist, album, country).let { it.first to it.second }
+    /** The Apple album id by the album search (artist and album both the same). */
+    fun album(artist: String, album: String, country: String): Pair<String, String> =
+        albumLook(artist, album, country).let { it.first to it.second }
 
     /** [album], and whether a miss is worth asking again (no answer or a fault, not "no such album"). */
-    fun albumLook(appleSongId: String?, artist: String, album: String, country: String): Triple<String, String, Boolean> {
+    fun albumLook(artist: String, album: String, country: String): Triple<String, String, Boolean> {
         val c = cc(country)
-        if (!appleSongId.isNullOrEmpty() && appleSongId.all { it.isDigit() }) {
-            val (o, g) = json("https://itunes.apple.com/lookup?id=$appleSongId&country=$c")
-            val id = o?.optJSONArray("results")?.optJSONObject(0)?.optLong("collectionId", 0L) ?: 0L
-            return if (id > 0) Triple(id.toString(), "", false) else Triple("", "lookup" + (g?.let { " HTTP ${it.code}" } ?: " no answer"), o == null)
-        }
         val a = norm(artist); val b = norm(album)
         if (a.isEmpty() || b.isEmpty()) return Triple("", "no artist or album name", false)
         val (o, g) = json("https://itunes.apple.com/search?term=${enc("$artist $album")}&entity=album&limit=10&country=$c")
@@ -210,24 +205,6 @@ object AppleMotion {
     /** The square moving cover among [motions] (motionDetailSquare); a tall one alone is not used this round (M4). */
     fun square(motions: List<Motion>): Motion? = motions.firstOrNull { it.key.contains("square", ignoreCase = true) }
 
-    /** The moving covers in an Apple Music API answer (`albums/{id}?extend=editorialVideo`, the page's MusicKit, M1). */
-    fun motionsIn(o: JSONObject): List<Motion> {
-        val keys = LinkedHashSet<String>(); val out = ArrayList<Motion>()
-        walk(o, "", keys, out)
-        return out.distinctBy { it.url }
-    }
-
-    /** The album id in an Apple Music API answer for songs by ISRC (`songs?filter[isrc]=…&include=albums`), or "". */
-    fun albumOfIsrcAnswer(o: JSONObject): String {
-        val songs = o.optJSONArray("data") ?: return ""
-        for (i in 0 until songs.length()) {
-            val id = songs.optJSONObject(i)?.optJSONObject("relationships")?.optJSONObject("albums")?.optJSONArray("data")
-                ?.optJSONObject(0)?.optString("id").orEmpty()
-            if (id.isNotEmpty() && id.all { it.isDigit() }) return id
-        }
-        return ""
-    }
-
     /**
      * 2.5.2 M1: the square moving cover's master playlist for album [id] from its public page (no sign-in, no token), or
      * null; the second string says why not, and whether it is worth asking again ([retry]: no answer, a fault).
@@ -251,8 +228,8 @@ object AppleMotion {
     }
 
     /** M0 for one song: the album, its page, the moving covers there, the first one's playlist. */
-    fun look(appleSongId: String?, artist: String, album: String, country: String): Outcome {
-        val (id, why) = album(appleSongId, artist, album, country)
+    fun look(artist: String, album: String, country: String): Outcome {
+        val (id, why) = album(artist, album, country)
         if (id.isEmpty()) return Outcome("", "album", why)
         var url = "https://music.apple.com/${cc(country)}/album/$id"
         var g = runCatching { net.get(url, MAX_HTML) }.getOrNull()
