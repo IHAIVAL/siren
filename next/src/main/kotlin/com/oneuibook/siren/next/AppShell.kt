@@ -115,6 +115,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     }
     LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
     LaunchedEffect(Unit) { Updater.autoCheck(activity, m.prefs) { com.oneuibook.siren.next.settings.offer(activity, it) } }
+    // (12-12 item 4: a file opened from another app plays, and the player opens for it)
+    val fileOpened by DefaultApp.openPlayer.collectAsState()
+    LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); motion.run(motion.open, 1f) } }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalMenus provides menus, com.oneuibook.siren.next.browse.LocalLook provides look) {
     BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus)) {
