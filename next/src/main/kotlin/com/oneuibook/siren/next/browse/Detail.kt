@@ -222,13 +222,21 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
     val meta = AlbumHead.meta(tracks.firstOrNull()?.genres?.firstOrNull(), item.releaseDate.ifEmpty { tracks.firstOrNull()?.releaseDate.orEmpty() })
     val menu = LocalItemMenu.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // (the width the page settles at: while the player opens beside it the head is laid out once for the end,
-        // so the wide head's cover doesn't change size, and the narrow/wide choice doesn't flip, half way)
-        val settleW = artistPageW(maxWidth.value, move)
+        // (the width the page settles at: the songs' rows are laid out once for the end; the head goes from the one form
+        // into the other with the split's move when the page is wide in the whole window and narrow beside the player,
+        // b92 "앨범 펼쳐지는 애니메이션 고장났다", else it keeps the form of both ends, its cover's size from the end's width)
+        val fullW = maxWidth.value
+        val settleW = artistPageW(fullW, move)
         val wide = settleW >= ARTIST_WIDE_MIN
-        val pageW = settleW.dp
+        val wideFull = fullW >= ARTIST_WIDE_MIN
+        val wideTo = move?.let { it.toW >= ARTIST_WIDE_MIN } ?: wideFull
+        val morph = move != null && wideFull && !wideTo
+        val wideW = (if (morph) fullW else settleW).dp
+        val wideness: () -> Float = remember(move, morph, wideFull) {
+            if (morph) ({ 1f - move!!.k().coerceIn(0f, 1f) }) else if (wideFull) ({ 1f }) else ({ 0f })
+        }
         androidx.compose.runtime.CompositionLocalProvider(LocalLook provides look, LocalWash provides null) {
-            PageFrame(item.title, padding, onBack = { m.back() }, fullBleed = !wide, roundBar = true,
+            PageFrame(item.title, padding, onBack = { m.back() }, fullBleed = true, roundBar = true,
                 backdrop = if (bg != null) ArtistLook.backdrop(look.bg) else null,
                 avatar = {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -239,9 +247,7 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
                 }) {
                 item(key = "head") {
                     Box(Modifier.fillMaxWidth().splitWidth(move)) {
-                        if (wide) AlbumHead.Wide(cover, clip, item.title, albumArtist.ifEmpty { item.subtitle }, meta, notes, pageW, onNotes, onArtist,
-                            { play(0, false) }, { play(0, true) }, onAdd)
-                        else AlbumHead.Narrow(cover, clip, item.title, albumArtist.ifEmpty { item.subtitle }, meta, notes, onNotes, onArtist,
+                        AlbumHead.Head(cover, clip, item.title, albumArtist.ifEmpty { item.subtitle }, meta, notes, wideW, if (morph) move!!.toW.dp else null, wideness, onNotes, onArtist,
                             { play(0, false) }, { play(0, true) }, onAdd)
                     }
                 }

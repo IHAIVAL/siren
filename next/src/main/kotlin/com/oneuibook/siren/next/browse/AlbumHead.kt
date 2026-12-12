@@ -1,6 +1,13 @@
 package com.oneuibook.siren.next.browse
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,64 +96,105 @@ object AlbumHead {
     fun meta(genre: String?, releaseDate: String): String =
         listOfNotNull(genre?.takeIf { it.isNotBlank() }, releaseDate.take(4).takeIf { it.length == 4 && it.all { c -> c.isDigit() } }).joinToString(" · ")
 
+    /**
+     * The head, the narrow and the wide one in one ([wideness] 0 narrow, 1 wide, read while laying out and drawing): on
+     * the split's way open or shut a page that is wide in the whole window and narrow beside the player runs from the one
+     * into the other with the move (b92, user 12-12 "앨범 펼쳐지는 애니메이션 고장났다": the narrow head was kept to the
+     * end, its edge-to-edge cover grew as wide as the window, then the wide head took its place). Narrow: the cover across
+     * the top edge to edge, the names centred under it, then shuffle · play · ＋, then the notes. Wide: the cover on the
+     * left, [wideW] (the page's width in its wide form) giving its size, the names, notes and buttons on its right. The
+     * narrow form is laid out for [narrowW] (the page's width beside the player; null: the page's own), so the cover only
+     * ever grows or shrinks one way on the move.
+     */
     @Composable
-    fun Narrow(cover: String?, clip: Clip?, title: String, artist: String, meta: String, notes: AppleMotion.Notes?,
-               onNotes: () -> Unit, onArtist: (() -> Unit)?, onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?) {
+    fun Head(cover: String?, clip: Clip?, title: String, artist: String, meta: String, notes: AppleMotion.Notes?, wideW: Dp, narrowW: Dp?,
+             wideness: () -> Float, onNotes: () -> Unit, onArtist: (() -> Unit)?, onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?) {
         val look = LocalLook.current
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth().aspectRatio(1f).testTag(TAG_ALBUM_HERO)) {
+        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val f = { wideness().coerceIn(0f, 1f) }
+        // (the lines of the names from centred under each other to under the first one's start)
+        val lines = remember(wideness) { object : Alignment.Horizontal {
+            override fun align(size: Int, space: Int, layoutDirection: LayoutDirection): Int = ((space - size) / 2f * (1f - f())).roundToInt()
+        } }
+        val centred by remember(wideness) { derivedStateOf { f() < 0.5f } }
+        Layout(content = {
+            Box(Modifier.testTag(TAG_ALBUM_HERO).graphicsLayer {
+                val w = f()
+                shape = RoundedCornerShape((14f * w).dp)
+                this.clip = true
+                shadowElevation = 12.dp.toPx() * w
+            }) {
                 Art(cover, Modifier.matchParentSize().testTag(TAG_ALBUM_COVER), RectangleShape, px = 1000)
                 clip?.let { AlbumMotion.Layer(it, Modifier.matchParentSize()) }
-                // (the cover's lowest quarter into the page's colour, no line between them)
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.75f to look.bg.copy(alpha = 0f), 1f to look.bg)))
+                // (narrow: the cover's lowest quarter into the page's colour, no line between them)
+                Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - f() }
+                    .background(Brush.verticalGradient(0f to look.bg.copy(alpha = 0f), 0.75f to look.bg.copy(alpha = 0f), 1f to look.bg)))
             }
-            Names(title, artist, meta, onArtist, TextAlign.Center, Modifier.padding(start = 24.dp, end = 24.dp, top = 6.dp))
-            Buttons(onPlay, onShuffle, onAdd, Modifier.padding(top = 16.dp, bottom = 10.dp), Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally), centred = true)
-            notes?.let { AlbumNotesView.Lines(it, onNotes) }
-            Line(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 6.dp))
+            Names(title, artist, meta, onArtist, if (centred) TextAlign.Center else TextAlign.Start, lines)
+            Buttons(onPlay, onShuffle, onAdd)
+            if (notes != null) AlbumNotesView.Lines(notes, onNotes)
+            Line(Modifier)
+        }) { ms, c ->
+            val w = f()
+            fun mix(a: Float, b: Float) = a + (b - a) * w
+            val W = c.maxWidth.toFloat()
+            val N = narrowW?.toPx()?.coerceAtMost(W) ?: W
+            val dp = density
+            val side = minOf(wideW.toPx() * 0.4f, 380f * dp)
+            val wideX = 32f * dp + side + 32f * dp
+            val topW = top.toPx() + 72f * dp
+            val textW = mix(N - 48f * dp, W - wideX - 32f * dp).roundToInt().coerceAtLeast(1)
+            val names = ms[0 + 1].measure(Constraints(maxWidth = textW))
+            val buttons = ms[2].measure(Constraints(maxWidth = W.roundToInt()))
+            val note = if (notes != null) ms[3].measure(Constraints.fixedWidth(mix(N, W - 12f * dp - wideX).roundToInt().coerceAtLeast(1))) else null
+            val lineH = (0.7f * dp).roundToInt().coerceAtLeast(1)
+            val line = ms.last().measure(Constraints.fixed(mix(N - 40f * dp, W - 64f * dp).roundToInt().coerceAtLeast(1), lineH))
+            val noteH = note?.height?.toFloat() ?: 0f
+            // narrow
+            val nNamesY = N + 6f * dp
+            val nButtonsY = nNamesY + names.height + 16f * dp
+            val nNotesY = nButtonsY + buttons.height + 10f * dp
+            val nLineY = nNotesY + noteH + 4f * dp
+            // wide
+            val block = names.height + (if (note != null) 14f * dp + noteH else 0f) + 18f * dp + buttons.height
+            val row = maxOf(side, block)
+            val wCoverY = topW + (row - side) / 2f
+            val wNamesY = topW + (row - block) / 2f
+            val wNotesY = wNamesY + names.height + 14f * dp
+            val wButtonsY = wNamesY + names.height + (if (note != null) 14f * dp + noteH else 0f) + 18f * dp
+            val wLineY = topW + row + 26f * dp
+            val size = mix(N, side).roundToInt().coerceAtLeast(1)
+            val hero = ms[0].measure(Constraints.fixed(size, size))
+            val h = mix(nLineY + lineH + 6f * dp, wLineY + lineH + 6f * dp).roundToInt()
+            layout(c.maxWidth, h) {
+                hero.place(mix(0f, 32f * dp).roundToInt(), mix(0f, wCoverY).roundToInt())
+                names.place(mix((N - names.width) / 2f, wideX).roundToInt(), mix(nNamesY, wNamesY).roundToInt())
+                buttons.place(mix((N - buttons.width) / 2f, wideX).roundToInt(), mix(nButtonsY, wButtonsY).roundToInt())
+                note?.place(mix(0f, wideX - 20f * dp).roundToInt(), mix(nNotesY, wNotesY).roundToInt())
+                line.place(mix(20f * dp, 32f * dp).roundToInt(), mix(nLineY, wLineY).roundToInt())
+            }
         }
     }
 
     @Composable
-    fun Wide(cover: String?, clip: Clip?, title: String, artist: String, meta: String, notes: AppleMotion.Notes?, pageW: Dp,
-             onNotes: () -> Unit, onArtist: (() -> Unit)?, onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?) {
-        val side = min(pageW * 0.4f, 380.dp)
-        val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
-        Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(side).shadow(12.dp, shape).clip(shape).testTag(TAG_ALBUM_HERO)) {
-                    Art(cover, Modifier.matchParentSize().testTag(TAG_ALBUM_COVER), shape, px = 1000)
-                    clip?.let { AlbumMotion.Layer(it, Modifier.matchParentSize()) }
-                }
-                Column(Modifier.weight(1f).padding(start = 32.dp)) {
-                    Names(title, artist, meta, onArtist, TextAlign.Start, Modifier)
-                    notes?.let { Box(Modifier.padding(top = 14.dp).offset(x = (-20).dp)) { AlbumNotesView.Lines(it, onNotes) } }
-                    Buttons(onPlay, onShuffle, onAdd, Modifier.padding(top = 18.dp), Arrangement.spacedBy(18.dp, Alignment.Start), centred = false)
-                }
-            }
-            Line(Modifier.padding(start = 32.dp, end = 32.dp, top = 26.dp, bottom = 6.dp))
-        }
-    }
-
-    @Composable
-    private fun Names(title: String, artist: String, meta: String, onArtist: (() -> Unit)?, align: TextAlign, modifier: Modifier) {
+    private fun Names(title: String, artist: String, meta: String, onArtist: (() -> Unit)?, align: TextAlign, lines: Alignment.Horizontal) {
         val look = LocalLook.current
-        Column(modifier.fillMaxWidth()) {
-            BasicText(title, Modifier.fillMaxWidth(), style = TextStyle(fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, color = look.text, textAlign = align),
+        Column(horizontalAlignment = lines) {
+            BasicText(title, style = TextStyle(fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, color = look.text, textAlign = align),
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (artist.isNotEmpty()) BasicText(artist, Modifier.fillMaxWidth().padding(top = 2.dp).then(if (onArtist != null) Modifier.pressable(Press.ROW, onArtist) else Modifier),
+            if (artist.isNotEmpty()) BasicText(artist, Modifier.padding(top = 2.dp).then(if (onArtist != null) Modifier.pressable(Press.ROW, onArtist) else Modifier),
                 style = TextStyle(fontSize = 21.sp, lineHeight = 26.sp, color = look.text, textAlign = align), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (meta.isNotEmpty()) BasicText(meta, Modifier.fillMaxWidth().padding(top = 4.dp),
+            if (meta.isNotEmpty()) BasicText(meta, Modifier.padding(top = 4.dp),
                 style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = soft(look), textAlign = align), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 
     /** Shuffle · play · ＋ (the ＋ puts the songs in a shared playlist, the page's old ⋯), squircles like the artist page's. */
     @Composable
-    private fun Buttons(onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?, modifier: Modifier, arrangement: Arrangement.Horizontal, centred: Boolean) {
+    private fun Buttons(onPlay: () -> Unit, onShuffle: () -> Unit, onAdd: (() -> Unit)?) {
         val look = LocalLook.current
         val round = look.text.copy(alpha = 0.14f)
-        Row(modifier.fillMaxWidth(), horizontalArrangement = arrangement, verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(52.dp).testTag(TAG_ALBUM_SHUFFLE).pressable(Press.ICON, onShuffle, stringResource(R.string.shuffle)).background(round, SquircleShape),
                 contentAlignment = Alignment.Center) { Icon(BIcon.SHUFFLE, look.text, Modifier.size(22.dp)) }
             val on = if (ArtistLook.contrast(0xFFFFFFFF.toInt(), look.accent.toArgbInt()) >= ArtistLook.contrast(0xFF000000.toInt(), look.accent.toArgbInt())) Color.White else Color.Black
@@ -157,8 +205,8 @@ object AlbumHead {
             }
             if (onAdd != null) Box(Modifier.size(52.dp).testTag(TAG_ALBUM_ADD).pressable(Press.ICON, onAdd, stringResource(R.string.upl_add_all)).background(round, SquircleShape),
                 contentAlignment = Alignment.Center) { Icon(BIcon.PLUS, look.text, Modifier.size(22.dp)) }
-            // (no ＋ here: its place kept, so play stays in the middle of a centred row)
-            else if (centred) Spacer(Modifier.size(52.dp))
+            // (no ＋ here: its place kept, so play stays in the middle of the narrow head's centred row)
+            else Spacer(Modifier.size(52.dp))
         }
     }
 

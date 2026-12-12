@@ -1380,23 +1380,30 @@ abstract class BehaviourRig {
             // narrower one the names centred under the cover, and, as the artist page (12-2 rule 1), the page takes the
             // arrangement of the width it is going to the moment the player starts to open: the head is measured from
             // there, its artist line's middle, in either arrangement)
-            // (b83 album page: measured at the cover, which leads the head on both the narrow and the wide head)
-            fun headX() = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == com.oneuibook.siren.next.browse.TAG_ALBUM_HERO }
-                ?.boundsInRoot?.takeIf { it.width > 0f }?.let { it.center.x / d } ?: -1f
+            // (b83 album page: measured at the cover, which leads the head on both the narrow and the wide head. b92, user
+            // 12-12 "앨범 펼쳐지는 애니메이션 고장났다": a page wide in the whole window and narrow beside the player runs from
+            // the one form into the other with the move, its cover only growing or shrinking one way: never larger half
+            // way than at both ends (the narrow form's edge-to-edge cover grew as wide as the window), and no jump at the end)
+            fun hero() = nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == com.oneuibook.siren.next.browse.TAG_ALBUM_HERO }
+                ?.boundsInRoot?.takeIf { it.width > 0f }
+            fun headX() = hero()?.let { it.center.x / d } ?: -1f
+            fun heroW() = hero()?.let { it.width / d } ?: -1f
             at(0.03f); root(act.window.decorView)?.measureAndLayoutForTest()
-            val x0 = headX()
+            val x0 = headX(); val w0 = heroW()
             val diag0 = nodes().mapNotNull { n -> n.config.getOrNull(SemanticsProperties.TestTag)?.takeIf { it.startsWith("album") }?.let { "$it@${n.boundsInRoot}" } }.joinToString()
             at(0.5f); root(act.window.decorView)?.measureAndLayoutForTest()
-            val xm = headX()
+            val xm = headX(); val wm = heroW()
             at(1f); settle(500)
-            val x1 = headX()
+            val x1 = headX(); val w1 = heroW()
             val mid = (x0 + x1) / 2f
-            // (a head that goes with the player: smoothly, half way at half way; one that stays (both widths wide, the
-            // tablet): where it was all the way, no jump)
-            val moves = x0 - x1 > 40f
+            // (a head that goes with the player: smoothly, half way at half way (within 2dp for a small move); one that
+            // stays (both widths wide, the tablet): where it was all the way, no jump)
+            val moves = kotlin.math.abs(x0 - x1) > 2f
             check("S14", "스플릿: 플레이어가 열리는 동안 앨범 페이지 머리(커버·제목·버튼)가 같이 반쪽 자리로 감 (다 열린 뒤 튐 없음)",
-                x0 > 0f && x1 > 0f && (if (moves) kotlin.math.abs(xm - mid) <= (x0 - x1) * 0.2f else kotlin.math.abs(x1 - x0) <= 2f && kotlin.math.abs(xm - x0) <= 2f),
+                x0 > 0f && x1 > 0f && (if (moves) kotlin.math.abs(xm - mid) <= maxOf(kotlin.math.abs(x0 - x1) * 0.2f, 2f) else kotlin.math.abs(xm - x0) <= 2f),
                 "title x full=$x0 half way=$xm open=$x1 " + (if (x0 < 0f) diag0.take(300) else ""))
+            check("S14b", "스플릿: 앨범 커버가 움직이는 동안 양 끝보다 커지지 않음 (한쪽으로만 줄거나 늚)",
+                w0 > 0f && w1 > 0f && wm <= maxOf(w0, w1) + 1f && wm >= minOf(w0, w1) - 1f, "cover w full=$w0 half way=$wm open=$w1")
             m.back(); m.select(Tab.HOME); settle(800)
         }
         handleToFull("S2")
