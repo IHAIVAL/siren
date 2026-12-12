@@ -30,6 +30,8 @@ class MixedQueue(
         fun playLocal(e: Entry, sourceUri: String, title: String)
         /** Plays the Spotify song [uri] alone. */
         fun playSpotify(uri: String)
+        /** A YouTube Music song of the playlist on this phone's player (user 12-12). */
+        fun playYtm(e: Entry, sourceUri: String, title: String) {}
         fun loggedIn(): Boolean
         /** The same song among the phone's music, or null. */
         fun findLocal(e: Entry): Entry?
@@ -194,7 +196,7 @@ class MixedQueue(
         waiting = cur.trackId() != playerOn
         restoredOn = playerOn
         if (waiting && playerOn == null) backend.showPaused(cur)
-        if (!cur.local) { spotifyStart = clock(); spotifyExpected = cur.id; spotifySawPlaying = false; lastPos = 0L }
+        if (!cur.phone) { spotifyStart = clock(); spotifyExpected = cur.id; spotifySawPlaying = false; lastPos = 0L }
         kept()
         backend.changed()
         return true
@@ -269,7 +271,7 @@ class MixedQueue(
     fun onSpotifyState(trackId: String, paused: Boolean, posMs: Long, durMs: Long, later: (() -> Unit) -> Unit) {
         if (!isActive || index !in queue.indices) return
         val cur = standIn ?: queue[index]
-        if (cur.local) return
+        if (cur.phone) return
         if (clock() - spotifyStart < START_GRACE_MS) return
         if (backend.repeat() == RepeatMode.ONE) { lastPos = posMs; return }
         val mine = spotifyExpected.isEmpty() || spotifyExpected == trackId
@@ -296,7 +298,12 @@ class MixedQueue(
         val e = queue[index]
         dispatching = true
         try {
-            if (e.local) {
+            if (e.ytm) {
+                // (a YouTube Music song: this phone's player, from its stream; nothing stands in for it)
+                spotifyExpected = ""
+                spotifySawPlaying = false
+                backend.playYtm(e, sourceUri, name)
+            } else if (e.local) {
                 if (!backend.localPlayable(e)) {
                     // (the file is gone or can't be read: the same song on Spotify, when there is one)
                     playOnSpotifyInstead(e, playGen)
