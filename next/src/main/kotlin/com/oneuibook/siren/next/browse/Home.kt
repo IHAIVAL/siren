@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.browse
 
-import com.oneuibook.siren.next.look.frosted
+import com.oneuibook.siren.next.look.glass
+import androidx.compose.foundation.border
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import androidx.compose.ui.platform.testTag
 import android.content.SharedPreferences
@@ -426,6 +427,11 @@ internal const val RECENT_STANDINS = 8
 
 /** The recent tiles' grid (two across a phone page, four on a wide one: user 12-01). */
 object RecentTiles {
+    /** The home tile's plate (2.8.0): a neutral grey over the blur, lighter than the home's wash; no cover colour of its own. */
+    fun plate(dark: Boolean): Color = if (dark) Color(0xA6545459) else Color(0xD1FFFFFF)
+    /** Its thin rim. */
+    fun rim(dark: Boolean): Color = if (dark) Color(0x33FFFFFF) else Color(0x1A000000)
+
     const val GAP = 8f
     data class Grid(val cols: Int, val tile: Float, val gap: Float)
 
@@ -454,9 +460,13 @@ object RecentTiles {
 private fun RecentTile(it: BrowseItem, h: androidx.compose.ui.unit.Dp, modifier: Modifier, onClick: () -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(10.dp)
-    // (2.5.1 A-2, design C: on home the tile is the bottom bar's frosted glass, same corners and size; elsewhere as it was)
+    // (2.5.1 A-2, design C: on home the tile is frosted glass; elsewhere as it was. 2.8.0, user 12-12 "최근 재생 너무 눈에 안띈다 /
+    // 유리판은 좋은데 거기도 커버빛은 별로야": a lighter plate of its own, a neutral grey over the blur so the cover's colours
+    // behind barely tint it, and a thin rim, so it stands off the home's cover-coloured wash)
     val back = LocalCardBack.current
-    val face = if (back != null) Modifier.frosted(back, shape, look.dark, shadow = 0f) else Modifier.background(look.chip, shape)
+    val face = if (back != null) Modifier.glass(back, shape, RecentTiles.plate(look.dark), look.dark, com.oneuibook.siren.next.look.Glass.MIN_BLUR,
+        rawTint = true, shadow = 0f).border(0.7.dp, RecentTiles.rim(look.dark), shape)
+    else Modifier.background(look.chip, shape)
     Row(modifier.height(h).pressable(Press.BUTTON, onClick).then(face), verticalAlignment = Alignment.CenterVertically) {
         val glyph = when { it.type == "liked" -> BIcon.HEART; it.isArtist -> BIcon.ARTIST; else -> BIcon.NOTE }
         Box(Modifier.size(h).background(Color.Transparent, shape)) {
