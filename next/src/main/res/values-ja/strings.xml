@@ -136,4 +136,5 @@
     <string name="lyrics_pill_open">歌詞を見る</string>
     <string name="lyrics_looking">歌詞を探しています…</string>
     <string name="lyrics_not_found">歌詞が見つかりませんでした</string>
+    <string name="motion_over_canvas">Canvasより動くカバーを優先</string>
 </resources>

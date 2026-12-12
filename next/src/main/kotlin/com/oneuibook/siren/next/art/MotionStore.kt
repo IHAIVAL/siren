@@ -42,6 +42,8 @@ class MotionStore(
     private val shows: () -> Boolean = asking,
     /** Canvas's word on a Spotify song: true a clip, false none, null not known yet. */
     private val canvasSaid: (TrackId) -> Boolean?,
+    /** b83 item 4 (a switch for testing): asked without waiting for Canvas's word, and shown over a Canvas. */
+    private val first: () -> Boolean = { false },
     private val fetch: (String, File, Long) -> CanvasStore.Fetched = CanvasStore::download,
     private val strip: (File, File) -> IntArray? = { a, b -> ClipStrip.videoOnly(a, b) },
     private val firstPicture: (File, File) -> Boolean = { a, b -> ClipStrip.firstPicture(a, b) },
@@ -73,7 +75,7 @@ class MotionStore(
         val todo = synchronized(this) {
             want.filter { t ->
                 t.id !in made.value && t.id !in pending && clock() >= (later[t.id] ?: 0L) &&
-                    (t.id.source != Source.SPOTIFY || canvasSaid(t.id) == false)
+                    (t.id.source != Source.SPOTIFY || first() || canvasSaid(t.id) == false)
             }.onEach { pending += it.id }
         }
         if (todo.isEmpty()) { trimMemory(want.map { it.id }); return }

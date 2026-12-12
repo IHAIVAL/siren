@@ -353,6 +353,7 @@ class SirenApp : Application() {
                 asking = { shows() && !(canvasMode() == com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI && (cm == null || cm.isActiveNetworkMetered)) },
                 shows = shows,
                 canvasSaid = { id -> canvas.said(id.local) },
+                first = { prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.MOTION_FIRST, false) },
                 recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.MotionStore.RECORD))
             canvas.onAsked = { main.post { motion.follow(store.value) } }
         }

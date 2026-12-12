@@ -149,6 +149,11 @@ private fun Main(m: BrowseModel) {
     Group(stringResource(R.string.debug_group)) {
         val ctx = LocalContext.current
         GroupRow(stringResource(R.string.selftest_title), BIcon.CHECK, com.oneuibook.siren.next.selftest.SelfTest.summaryLine(ctx), { go("selftest") })
+        // (b83 item 4, user 12-12: for testing, Apple's moving cover where a Canvas exists too)
+        var motionFirst by remember { mutableStateOf(Looks.motionFirst) }
+        Toggle(BIcon.VIDEO, stringResource(R.string.motion_over_canvas), motionFirst) {
+            motionFirst = it; Looks.set(m.prefs, Looks.MOTION_FIRST, it)
+        }
         if (com.oneuibook.siren.next.ci.FrameStats.enabled) {
             val name = stringResource(R.string.frame_report)
             GroupRow(name, BIcon.WAVE, com.oneuibook.siren.next.ci.FrameStats.summaryLine(), {

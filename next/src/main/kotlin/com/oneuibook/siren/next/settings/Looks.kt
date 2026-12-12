@@ -18,6 +18,8 @@ object Looks {
     const val APPLE_ARTIST = "artist_apple_look"
     /** 2.5.2 M1–M6: Apple Music's moving album covers where a song has no Canvas (with Canvas's own off / Wi-Fi rule). */
     const val APPLE_MOTION = "apple_motion"
+    /** b83 item 4 (Settings > 디버그, for testing): the moving cover asked for and shown even where a Canvas exists. */
+    const val MOTION_FIRST = "motion_over_canvas"
 
     var showTotal by mutableStateOf(false)
         private set
@@ -28,6 +30,8 @@ object Looks {
     var appleArtist by mutableStateOf(true)
         private set
     var appleMotion by mutableStateOf(true)
+        private set
+    var motionFirst by mutableStateOf(false)
         private set
 
     /**
@@ -72,10 +76,11 @@ object Looks {
         titlesBelow = p.getBoolean(TITLES_BELOW, true)
         appleArtist = p.getBoolean(APPLE_ARTIST, true)
         appleMotion = p.getBoolean(APPLE_MOTION, true)
+        motionFirst = p.getBoolean(MOTION_FIRST, false)
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on }
     }
 }

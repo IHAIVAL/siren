@@ -136,4 +136,5 @@
     <string name="lyrics_pill_open">가사 보기</string>
     <string name="lyrics_looking">가사 찾는 중…</string>
     <string name="lyrics_not_found">가사를 찾지 못했어요</string>
+    <string name="motion_over_canvas">Canvas 대신 움직이는 커버 우선</string>
 </resources>

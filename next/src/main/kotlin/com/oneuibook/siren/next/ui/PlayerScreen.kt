@@ -390,7 +390,11 @@ fun PlayerScreen(
         val canvasClips by app.canvas.ready.collectAsState()
         // (2.5.2 M5, user's card 12-08 "Canvas 먼저, 없으면 애플": Apple Music's moving cover where a song has no Canvas)
         val motionClips by app.motion.ready.collectAsState()
-        val clips = remember(canvasClips, motionClips) { if (motionClips.isEmpty()) canvasClips else motionClips + canvasClips }
+        // (b83 item 4: with Settings > 디버그 "Canvas 대신 움직이는 커버 우선" on, the moving cover wins where both are kept)
+        val motionFirst = com.oneuibook.siren.next.settings.Looks.motionFirst
+        val clips = remember(canvasClips, motionClips, motionFirst) {
+            if (motionClips.isEmpty()) canvasClips else if (motionFirst) canvasClips + motionClips else motionClips + canvasClips
+        }
         val coverPicked by app.canvas.covers.collectAsState()
         val clipShow = rememberClipShow(app.clips)
         // (b68 X1: the clip's picture taken at the long press, the face that turns over; null: the cover turns)

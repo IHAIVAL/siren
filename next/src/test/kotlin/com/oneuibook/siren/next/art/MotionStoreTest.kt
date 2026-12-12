@@ -24,6 +24,7 @@ class MotionStoreTest {
         val dir: File = Files.createTempDirectory("motion").toFile()
         var now = 1_000_000_000L
         var asking = true
+        var first = false
         val canvas = HashMap<TrackId, Boolean?>()
         val albumsAsked = ArrayList<String>()
         val squaresAsked = ArrayList<String>()
@@ -37,6 +38,7 @@ class MotionStoreTest {
             fileOf = { _ -> AppleMotion.OneFile("https://mvod.itunes.apple.com/a/clip.mp4", 1080, 1080) to "" },
             asking = { asking },
             canvasSaid = { canvas[it] },
+            first = { first },
             fetch = { u, f, _ -> fetched += u; if (fetchResult == CanvasStore.Fetched.OK) f.writeBytes(ByteArray(100)); fetchResult },
             strip = { s, d -> s.copyTo(d, true); intArrayOf(1080, 1080) },
             firstPicture = { _, d -> d.writeBytes(byteArrayOf(1)); true },
@@ -68,6 +70,17 @@ class MotionStoreTest {
         assertNull(r.store.ready.value[s.id])
         // (Canvas said none: Apple's cover)
         r.canvas[s.id] = false
+        r.store.follow(state(s))
+        assertEquals(listOf(s.id.value), r.albumsAsked)
+        assertTrue(r.store.ready.value[s.id]!!.onCover)
+    }
+
+    /** b83 item 4: Settings > 디버그 "Canvas 대신 움직이는 커버 우선" asks without waiting for Canvas, a clip or not. */
+    @Test fun theDebugSwitchAsksOverCanvas() {
+        val r = Rig()
+        r.first = true
+        val s = sp("4uLU6hMCjMI75M1A2tKUQC")
+        r.canvas[s.id] = true
         r.store.follow(state(s))
         assertEquals(listOf(s.id.value), r.albumsAsked)
         assertTrue(r.store.ready.value[s.id]!!.onCover)
