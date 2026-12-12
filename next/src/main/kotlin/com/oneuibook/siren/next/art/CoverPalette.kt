@@ -44,6 +44,29 @@ object CoverPalette {
         }
     }
 
+    /**
+     * A clip's colours from its frames averaged into one still ([px], [w] × [h], rows [top] until [bottom]: its baked bands
+     * left out), as [corners] takes a cover's: each quarter's mean, a little more colour, brightness 0.28–0.72. User
+     * 12-12 "이제 어디든 앰비언트 실시간이 없으니 커버도 걍 평균값 벹어": while a Canvas plays, the plateau and the bar take
+     * the clip's colours, not the cover's (Imagine Dragons' Wrecked: a white and orange clip on a red glow).
+     */
+    fun ofFrame(px: IntArray, w: Int, h: Int, top: Int = 0, bottom: Int = h): Palette? {
+        val t = top.coerceIn(0, h); val b = bottom.coerceIn(t, h)
+        if (w < 2 || b - t < 2 || px.size < w * h) return null
+        val midX = w / 2; val midY = t + (b - t) / 2
+        val q = IntArray(4) { i ->
+            val x0 = if (i % 2 == 0) 0 else midX; val x1 = if (i % 2 == 0) midX else w
+            val y0 = if (i / 2 == 0) t else midY; val y1 = if (i / 2 == 0) midY else b
+            var r = 0L; var g = 0L; var bl = 0L; var n = 0
+            for (y in y0 until y1) for (x in x0 until x1) { val c = px[y * w + x]; r += Pixels.r(c); g += Pixels.g(c); bl += Pixels.b(c); n++ }
+            val hsv = hsv(Pixels.argb((r / n).toInt(), (g / n).toInt(), (bl / n).toInt()))
+            hsv[1] = minOf(1f, hsv[1] * 1.15f + 0.05f)
+            hsv[2] = hsv[2].coerceIn(0.28f, 0.72f)
+            color(hsv)
+        }
+        return pick(q)
+    }
+
     private fun soften(h: FloatArray) = color(floatArrayOf(h[0], minOf(0.75f, h[1]), h[2].coerceIn(0.35f, 0.85f)))
 
     fun pick(pal: IntArray): Palette {

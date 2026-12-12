@@ -292,6 +292,13 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
             // (b84, user 12-12 "앰비언트 모든 화면에서 실시간 제거하고 걍 평균값 블러 하나만 띄우기": the frames averaged into one,
             // so the glow is made once for the clip and only moves with it, never with its colours)
             frames = got?.let { Ambient.average(it) }?.let { listOf(it) }; frameH = fh; frameAt = -1
+            // (user 12-12 "커버도 걍 평균값 벹어": the plateau and the bar take that still's colours too, its bands left out)
+            if (!c.onCover) frames?.firstOrNull()?.let { avg ->
+                val cut = c.cut
+                val top = cut?.let { (it.top * fh / c.h.toFloat()).toInt() } ?: 0
+                val bottom = cut?.let { fh - (it.bottom * fh / c.h.toFloat()).toInt() } ?: fh
+                com.oneuibook.siren.next.art.CoverPalette.ofFrame(avg, FRAME_W, fh, top, bottom)?.let { com.oneuibook.siren.next.art.ClipColors.put(c.file, it) }
+            }
             // (the glow follows the clip's own place in its loop, and the clip's place on the stage as it moves, 0.0.16
             // C2: never a glow made for where the clip was, stretched over where it is)
             while (true) {

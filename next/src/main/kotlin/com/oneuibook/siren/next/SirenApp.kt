@@ -632,7 +632,10 @@ class SirenApp : Application() {
         com.oneuibook.siren.next.widget.NowPlayingWidget.follow(this, scope, store.state, art.ready)
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
         scope.launch {
-            combine(store.state, art.ready) { s, ready -> s.track?.let { t -> ready[t.id]?.palette } }.collect { p ->
+            // (user 12-12 "커버도 걍 평균값 벹어": while the song's Canvas plays, its averaged still's colours)
+            combine(store.state, art.ready, canvas.ready, com.oneuibook.siren.next.art.ClipColors.ready) { s, ready, clips, read ->
+                s.track?.let { t -> com.oneuibook.siren.next.art.ClipColors.forTrack(clips[t.id], com.oneuibook.siren.next.settings.CanvasLook.clipsOn(), read, ready[t.id]?.palette) }
+            }.collect { p ->
                 if (p != null && p != store.value.palette) store.update { it.copy(palette = p) }
             }
         }
