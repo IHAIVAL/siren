@@ -141,10 +141,10 @@ object Classic {
         // against 23 under them. The buttons and the card's foot stay; title, bar and times come down 14dp)
         val timesY = ctrlY - (if (c) 62f else if (side) 47f else BLEED_TIMES_UP)
         val seekY = timesY - 28f
-        // (b67, user "플래토 상하 좀 더 줄이지? 아티스트 탭 뒤로 재생바 물결 지나가게 하고 여타 여백좀 줄이면": the bar
-        // BLEED_SEEK_UP nearer the title, its wave running behind the artist's line; less room over the title and
-        // under the buttons. One rule for every phone-shaped card)
-        val titleY = seekY - 72f + BLEED_SEEK_UP
+        // (b67, user "… 여타 여백좀 줄이면": less room over the title and under the buttons, one rule for every
+        // phone-shaped card. The bar 72dp under the title's top, as 0.20.0: user 12-12 "재생바와 아티스트 사이 간격 복구"
+        // took back b67's 20dp lift that ran the wave behind the artist's line)
+        val titleY = seekY - 72f
         val padTop = bleedPad(side)
         val dotsY0 = titleY - 22f
         val limit = dotsY0 - (if (c) 40f else 64f)
@@ -221,8 +221,6 @@ object Classic {
         return Rest(Form.V4, cover, card, strip, preview, more, 0f, false)
     }
 
-    /** b67: the phone-shaped card's bar this much nearer its title than 0.20.0's (its wave behind the artist's line). */
-    const val BLEED_SEEK_UP = 20f
     /** b67: the phone-shaped card's room over its title (0.20.0: 20, beside the pages 11). */
     fun bleedPad(side: Boolean) = if (side) 8f else 14f
     /** b67: the phone-shaped card's foot under the transport's middle (0.20.0: 40, beside the pages 32). */

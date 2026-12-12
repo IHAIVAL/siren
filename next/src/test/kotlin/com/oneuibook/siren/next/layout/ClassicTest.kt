@@ -54,14 +54,13 @@ class ClassicTest {
         val lift = if (form == Classic.Form.TWO_COL) stripDown / 2f else stripDown + maxOf(0f, oldGap - Classic.STRIP_DOCK_GAP)
         // (b67, the user's word 12-07 "플래토 상하 좀 더 줄이지? 아티스트 탭 뒤로 재생바 물결 지나가게 하고 여타 여백좀
         // 줄이면", a fifth place, the phone-shaped cards: the buttons [ft] lower (less foot), the bar and times with them,
-        // the title [ft] + BLEED_SEEK_UP lower (the bar's wave behind the artist's line) and the card's top [trim] lower
-        // in all (less room over the title); the cover has that much more room)
+        // the title [ft] lower and the card's top [trim] lower in all (less room over the title); the cover has that much
+        // more room. User 12-12 "재생바와 아티스트 사이 간격 복구": the bar 72dp under the title again, as 0.20.0)
         val bleed = form == Classic.Form.BLEED || form == Classic.Form.BLEED_SIDE
         val bs = form == Classic.Form.BLEED_SIDE
         // (the short-cover card's buttons stood stripH − 110dp under the strip's top; now the one rule)
         val ft = if (!bleed) 0f else if (rest.shortCover) 68f - rest.strip.h else (if (bs) 32f else 40f) - Classic.bleedFoot(bs)
-        val su = if (bleed) Classic.BLEED_SEEK_UP else 0f
-        val trim = if (bleed) ft + su + (if (bs) 11f else 20f) - Classic.bleedPad(bs) else 0f
+        val trim = if (bleed) ft + (if (bs) 11f else 20f) - Classic.bleedPad(bs) else 0f
         val oldArt = d["rect:art"]
         // (b42, the user's word 12-06 "와이드 폴드 내부(4:3 에뮬레이팅)인데 커버 왜 꽉 차지..?", a third place: the wide upright
         // window too short for the whole cover over the card. The cover ends at the card's top, whole and centred; the
@@ -111,7 +110,7 @@ class ClassicTest {
         assertEquals("$shot card height", card.b - card.t, rows.height, 1.2f)
         val buttons = setOf("view:shuffleBtn", "view:prev", "view:play", "view:next", "view:repeatBtn")
         val upper = setOf("view:title", "view:artist", "view:plus", "view:heart", "view:more")
-        fun old(view: String): R? = d[view]?.let { val k = if (view in buttons) lift + ft else if (view in upper) down + lift + ft + su else down + lift + ft
+        fun old(view: String): R? = d[view]?.let { val k = if (view in buttons) lift + ft else if (view in upper) down + lift + ft else down + lift + ft
             it.copy(t = it.t + k, b = it.b + k) }
         fun row(part: PlateauRows.Part, view: String, tol: Float = 1.5f, height: Boolean = true) {
             val r = old(view) ?: return

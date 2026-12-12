@@ -236,8 +236,8 @@ object PlateauRows {
             val tr = w - 8f - plus - 4.2f
             put(Part.TITLE, Box(16f, title, tr, title + 33.9f), sp = 24f)
             put(Part.ARTIST, Box(16f, title + 33.9f, tr, title + 59.8f), sp = 16.5f)
-            // (b67: the bar Classic.BLEED_SEEK_UP nearer the title, its wave behind the artist's line)
-            val seek = title + 72f - Classic.BLEED_SEEK_UP
+            // (the bar 72dp under the title's top, as 0.20.0; user 12-12 "재생바와 아티스트 사이 간격 복구")
+            val seek = title + 72f
             // (the old bar's line runs near its view's foot, h − 7dp, the view starting 12dp above seekY: seekY + 14.1;
             // b30 compare: Next's line was 14dp too high)
             bar(seek + BLEED_LINE, l = 16f)
