@@ -1379,7 +1379,9 @@ private fun Queue(
             if (type != null) Row(
                 Modifier.background(Color(0x2EFFFFFF), RoundedCornerShape(50)).ciMark("queue_go").tap {
                     leave()
-                    app.browse.open(com.oneuibook.siren.next.browse.Route.Detail(com.oneuibook.siren.next.browse.BrowseItem(type, p[2], fromUri, from)))
+                    // (b83 item 7: the playing song's album takes its cover along; the page drew the grey note until it had one)
+                    val art = app.store.value.track?.takeIf { type == "album" && it.albumId == p[2] }?.artUrl
+                    app.browse.open(com.oneuibook.siren.next.browse.Route.Detail(com.oneuibook.siren.next.browse.BrowseItem(type, p[2], fromUri, from, image = art)))
                 }.padding(start = 11.dp, top = 6.dp, end = 12.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

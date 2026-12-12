@@ -116,7 +116,9 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current)) {
                 val s = min(250.dp, maxWidth - 120.dp)
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Art(item.bigImage ?: item.image, Modifier.padding(top = 8.dp).size(s).shadow(10.dp, RoundedCornerShape(12.dp)),
+                    // (b83 item 7, user 12-12 Mercury: an album opened from where no picture came along showed the grey
+                    // note; its songs carry the album's picture once loaded)
+                    Art(item.bigImage ?: item.image ?: tracks.firstNotNullOfOrNull { it.image }.takeIf { item.type == "album" }, Modifier.padding(top = 8.dp).size(s).shadow(10.dp, RoundedCornerShape(12.dp)),
                         RoundedCornerShape(12.dp), px = 640)
                     BasicText(item.title, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp),
                         style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = look.text, textAlign = TextAlign.Center), maxLines = 2,

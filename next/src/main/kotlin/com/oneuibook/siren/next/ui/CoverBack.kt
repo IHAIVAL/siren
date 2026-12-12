@@ -316,8 +316,14 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
         Row(Modifier.fillMaxWidth().tap(back).padding(start = 24.dp, end = 14.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             com.oneuibook.siren.next.browse.Art(a?.image ?: track?.artUrl, Modifier.size(64.dp).ciMark("back_thumb").testTag(TAG_BACK_THUMB).tap(back), RoundedCornerShape(8.dp), px = 192)
             Column(Modifier.weight(1f).padding(start = 14.dp, end = 6.dp)) {
-                BasicText(a?.name ?: track?.album.orEmpty(), style = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                BasicText(a?.artist ?: track?.artist.orEmpty(), style = TextStyle(color = Color(0xB3FFFFFF), fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // (b83 item 5, user 12-12 "앨범면에서 앨범이름을": the album's name opens its page, the artist's theirs; the
+                // thumbnail and the rest still turn the cover back)
+                val toAlbum: (() -> Unit)? = a?.takeIf { it.local == null }?.let { al -> { leave(); app.browse.open(Route.Detail(albumItem(al))) } }
+                val toArtist: (() -> Unit)? = a?.takeIf { it.local == null }?.artistUri?.let { u -> { leave(); app.browse.open(Route.Artist(BrowseItem("artist", u.substringAfterLast(':'), u, a.artist))) } }
+                BasicText(a?.name ?: track?.album.orEmpty(), Modifier.testTag(TAG_BACK_ALBUM).tap(toAlbum ?: back),
+                    style = TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                BasicText(a?.artist ?: track?.artist.orEmpty(), Modifier.testTag(TAG_BACK_ARTIST).tap(toArtist ?: back),
+                    style = TextStyle(color = Color(0xB3FFFFFF), fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!a?.meta.isNullOrEmpty()) BasicText(a!!.meta, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (a != null && a.local == null) {
@@ -333,7 +339,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
                 }
                 Box(Modifier.size(40.dp).tap {
                     val e = ArrayList<MenuEntry>()
-                    e += MenuEntry(ctx.getString(R.string.go_album), BIcon.ALBUM) { leave(); app.browse.open(Route.Detail(BrowseItem("album", a.uri.substringAfterLast(':'), a.uri, a.name))) }
+                    e += MenuEntry(ctx.getString(R.string.go_album), BIcon.ALBUM) { leave(); app.browse.open(Route.Detail(albumItem(a))) }
                     a.artistUri?.let { u -> e += MenuEntry(ctx.getString(R.string.go_artist), BIcon.ARTIST) { leave(); app.browse.open(Route.Artist(BrowseItem("artist", u.substringAfterLast(':'), u, a.artist))) } }
                     e += MenuEntry(ctx.getString(R.string.open_in_spotify), BIcon.LINK) { ItemMenu.openInSpotify(ctx, a.uri) }
                     if (ItemMenu.webUrl(a.uri) != null) e += MenuEntry(ctx.getString(R.string.share), BIcon.LINK) {
@@ -376,6 +382,9 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
     }
 }
 
+/** The album's page, its cover along (b83 item 7: the page drew the grey note until it had one). */
+private fun albumItem(a: BackAlbum) = BrowseItem("album", a.uri.substringAfterLast(':'), a.uri, a.name, a.artist, image = a.image)
+
 /** The album as the context from that song, with a window of its songs if Spotify refuses the context (old playSpotify). */
 private fun playAlbum(app: SirenApp, a: BackAlbum, idx: Int) {
     a.local?.let { l -> app.play.playLocal(l, idx, a.uri, a.name); return }
@@ -402,3 +411,5 @@ private const val ACCENT = 0xFFE92D44
 
 /** The album side's small picture (tests find it). */
 const val TAG_BACK_THUMB = "back_thumb"
+const val TAG_BACK_ALBUM = "back_album"
+const val TAG_BACK_ARTIST = "back_artist"

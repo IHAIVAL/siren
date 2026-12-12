@@ -1782,7 +1782,7 @@ abstract class BehaviourRig {
             run {
                 // b83 items 6, 6b and 5 (user 12-12, album side of Mercury with the plateau up): the album's songs end 8dp
                 // over the preview's drawn line; the queue coming turns the cover back (nothing of the album side through
-                // the sheet)
+                // the sheet); the album's name opens the album's page, its cover along (item 7)
                 fun tags() = nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
                 val drv = com.oneuibook.siren.next.selftest.SelfTest.drive as? PlayerDrive
                 at(1f)
@@ -1800,6 +1800,22 @@ abstract class BehaviourRig {
                 settle(800)
                 check("B83-6b", "앨범면에서 다음 곡 목록 열면 커버로 돌아가고 앨범면이 비치지 않음",
                     TAG_BACK_THUMB !in tags(), "tags=${tags().filter { it.startsWith("back") }}")
+                at(1f)
+                settle(600)
+                hold(cc.cx, cc.t + cc.h * 0.4f)
+                settle(1500)
+                val album = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_BACK_ALBUM }?.boundsInRoot
+                if (album == null) check("B83-5", "앨범면 앨범 이름", false, "not found")
+                else {
+                    tap(album.center.x / d, album.center.y / d)
+                    settle(900)
+                    val route = app.browse.stack().lastOrNull()
+                    val item = (route as? com.oneuibook.siren.next.browse.Route.Detail)?.item
+                    check("B83-5", "앨범면 앨범 이름 누르면 그 앨범 페이지로 (커버 그림 함께), 플레이어 내려감",
+                        item?.type == "album" && item.image != null && (if (kind().split) motion.expand.value <= 0.01f else motion.open.value <= 0.01f),
+                        "route=$route open=${motion.open.value}")
+                    if (route != null) app.browse.back()
+                }
             }
             at(1f)
             val pl = lay().plateau
