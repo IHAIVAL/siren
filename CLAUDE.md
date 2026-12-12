@@ -17,6 +17,7 @@ Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-bas
 - 1차에서 화면 디자인, 레이아웃, 애니메이션 변경. 기능에 필요한 설정 항목만 기존 스타일로 추가합니다. 예외: `docs/UI_DIRECTIVE_U1.md`에 적힌 항목.
 - Cider의 코드·아이콘·이미지·오디오 프리셋 사용, Cider APK 디컴파일 참고.
 - DRM 우회, 스트리밍 음원 추출·저장, 프록시·VPN 지역 제한 우회.
+  - 예외(사용자 결정 2026-12-12 13:28 KST "직접받기 bichird 참고"): Siren Next의 YouTube Music 곡은 YouTube에서 오디오 스트림 주소를 직접 받아 재생합니다(`next/…/ytm/YtmStream.kt`). 재생만 하고 파일로 저장하지 않으며(메모리 재생 버퍼뿐), 암호화(DRM) 형식은 건너뛰고, 로그아웃 상태로만(쿠키·남의 토큰 없음), 프록시·VPN 없이. BitChord·Echo 등 GPL 앱의 코드는 복사하지 않습니다(방식만 참고).
 - 남의 토큰 사용(Apple Music 웹 플레이어, Cider 서버 등).
 - 원본 저장소 `Bundelldebug/prism-music-android`에 push 또는 PR.
 

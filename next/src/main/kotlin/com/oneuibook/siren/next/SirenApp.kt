@@ -203,8 +203,16 @@ class SirenApp : Application() {
         library = com.oneuibook.siren.next.local.LocalLibrary(this, io, prefs)
         val focus = com.oneuibook.siren.next.local.LocalFocus(this, { local.onFocusChange(it) }, { local.onNoisy() })
         local = com.oneuibook.siren.next.local.LocalPlayback(store, library, prefs,
-            open = { com.oneuibook.siren.next.local.LocalVoice.open(this, it) }, focus = focus, clock = SystemClock::elapsedRealtime,
-            quality = { t, done -> io.execute { val q = com.oneuibook.siren.next.local.LocalQuality.read(this, t.uri); main.post { done(q) } } },
+            open = { t -> t.ytm?.let { com.oneuibook.siren.next.local.LocalVoice.openYtm(this, it, io) } ?: com.oneuibook.siren.next.local.LocalVoice.open(this, t) },
+            focus = focus, clock = SystemClock::elapsedRealtime,
+            quality = { t, done ->
+                io.execute {
+                    // (a YouTube Music song: the format its stream plays, the address asked once for both)
+                    val y = t.ytm
+                    val q = if (y != null) com.oneuibook.siren.next.ytm.YtmStream.resolve(y)?.quality() else com.oneuibook.siren.next.local.LocalQuality.read(this, t.uri)
+                    main.post { done(q) }
+                }
+            },
             sound = com.oneuibook.siren.next.local.LocalSound(prefs) { uri, done ->
                 com.oneuibook.siren.next.local.ReplayGain.load(this, uri, io, { f -> main.post(f) }, done)
             },
@@ -246,7 +254,7 @@ class SirenApp : Application() {
             recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.RECORD))
         com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
-        routes.localSong = { store.value.track?.id?.source == com.oneuibook.siren.next.state.Source.LOCAL }
+        routes.localSong = { store.value.track?.id?.source?.phonePlayer == true }
         // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
         browse = com.oneuibook.siren.next.browse.BrowseModel(
             com.oneuibook.siren.next.spotify.SpotifyBrowse(api, java.io.File(cacheDir, "browse")), prefs, { auth.loggedIn }, io, auth,
@@ -433,8 +441,8 @@ class SirenApp : Application() {
                 val src = s.track?.id?.source
                 mixed.follow(s.track?.id, s.playback.playing)
                 if (mixed.isActive) mixed.overlay(s).let { o -> if (o !== s) store.update { mixed.overlay(it) } }
-                // (an on-device song's queue is its player's own)
-                else if (src != com.oneuibook.siren.next.state.Source.LOCAL) upNext.follow(s)
+                // (an on-device or YouTube Music song's queue is its player's own)
+                else if (src != com.oneuibook.siren.next.state.Source.LOCAL && src != com.oneuibook.siren.next.state.Source.YTM) upNext.follow(s)
                 // listening recap and scrobbling count a song once per start (browse thread, N10)
                 com.oneuibook.siren.next.browse.RecapStore.onState(this@SirenApp, s.track, s.playback.playing)
                 browse.scrobbler.onState(s.track, s.playback.playing)

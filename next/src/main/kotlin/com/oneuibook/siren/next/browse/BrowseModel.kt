@@ -28,6 +28,8 @@ interface BrowseActions {
     fun playUris(uris: List<String>, index: Int)
     /** On-device songs ([ids]: their track ids) from the [index]-th; [sourceKey]: the album or artist they play from. */
     fun playLocal(ids: List<String>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) {}
+    /** YouTube Music songs played from their streams by this phone's player (user 12-12 "직접받기"), from the [index]-th. */
+    fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int) {}
     /** The permission to read the device's music files (the system asks). */
     fun askLocalPermission() {}
     fun openPlayer()

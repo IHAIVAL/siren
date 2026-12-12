@@ -6,8 +6,8 @@ import com.oneuibook.siren.next.state.Source
  * Where a search looks (2.5.0 roadmap 2.5 / P1): every source that can answer, or one of them. It is picked with the
  * chips on the search page and kept apart from [BrowseModel.source], the account popup's choice that decides the other
  * pages; what a result plays with is its own source's, not this. YouTube Music (last, integration 12-11) is searched
- * signed out and only when its chip is picked, not in [ALL]: its songs are played from the phone or Spotify
- * ([com.oneuibook.siren.next.ytm.YtmHandoff]), never from YouTube.
+ * signed out and only when its chip is picked, not in [ALL]: its songs play from YouTube's stream (user 12-12), else
+ * from the phone or Spotify ([com.oneuibook.siren.next.ytm.YtmHandoff]).
  */
 enum class SearchScope(val key: String, val source: Source?) {
     ALL("all", null), LOCAL("local", Source.LOCAL), SPOTIFY("spotify", Source.SPOTIFY),

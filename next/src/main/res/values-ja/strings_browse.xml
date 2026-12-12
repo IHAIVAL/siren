@@ -277,7 +277,8 @@
     <!-- 2.5.0 roadmap P1: the search page's source chips -->
     <string name="search_all">すべて</string>
     <string name="search_no_source">まだ検索できるソースがありません。Spotify に接続するか、このデバイスの音楽を許可してください。</string>
-    <string name="ytm_search_note">曲をタップすると、このデバイスか Spotify の同じ曲を再生します。</string>
+    <string name="ytm_search_note">曲をタップすると YouTube Music から再生します。YouTube で再生できないときは、このデバイスか Spotify の同じ曲を再生します。</string>
+    <string name="ytm_opening">YouTube Music で開いています…</string>
     <string name="ytm_finding">このデバイスと Spotify で探しています…</string>
     <string name="ytm_miss_not_found">このデバイスにも Spotify にも同じ曲が見つかりませんでした。</string>
     <string name="ytm_miss_signed_out">このデバイスにはありません。Spotify にログインすると、そちらも探します。</string>

@@ -12,8 +12,9 @@ import java.util.Locale
  * (top result, songs, videos, artists, albums, playlists), Home / charts shelves, and album / playlist / artist pages,
  * with the old parsing rules. What did not come back, on purpose (CLAUDE.md "하지 않는 것", roadmap 5.2): the hidden
  * WebView player and anything that reads a stream (no `player` request at all), cookies and SAPISIDHASH, the sign-in
- * WebView, the library / likes / Recap reads that need an account, the ad blocker and YtmVpn. A YouTube Music song is
- * played by handing it to the same song on Spotify, Apple Music or the phone ([YtmMatch]).
+ * WebView, the library / likes / Recap reads that need an account, the ad blocker and YtmVpn. Since 12-12 (user "직접받기")
+ * a YouTube Music song plays from its stream ([YtmStream], its own player request, not this class's); this catalogue
+ * still asks search and browse only.
  *
  * An experimental adapter (roadmap 5.2): YouTube Music has no public API, so this speaks the web app's own InnerTube
  * requests, which carry no support promise and can change or stop without notice. Nothing in the app calls it yet; the
