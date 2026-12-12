@@ -272,7 +272,9 @@ object WebPage {
         }
     }
 
-    private fun textLines(lines: List<String>) = lines.filter { !NOT_TEXT.containsMatchIn(it) }
+    /** The page's text lines; a footnote's own line ("[6] …") left out and footnote marks ("속[6]") taken off (b84). */
+    private fun textLines(lines: List<String>) = lines.filter { !NOT_TEXT.containsMatchIn(it) && !Pairs.FOOTNOTE_LINE.containsMatchIn(it) }
+        .map { Pairs.noFootnotes(it) }.filter { it.isNotEmpty() }
 
     /**
      * (original, Korean, pronunciation?) lines on any page: its text (furigana left out; a line's parts side by side in

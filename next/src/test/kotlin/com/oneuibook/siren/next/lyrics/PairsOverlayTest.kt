@@ -53,6 +53,51 @@ class PairsOverlayTest {
         assertEquals("밤을 넘어 만나러 가", o.lines[3].trans)
     }
 
+    /** b84 (user 12-12 "괴꽃 막줄은 아직도 번역 안붙음"): the last line, bare on the page's reading, takes the same line's translation. */
+    @Test fun theLastRepeatTakesTheSameLinesTranslation() {
+        val r = Lyrics(listOf(
+            line(0, 2_000, "君が好きだと叫びたい"),
+            line(2_000, 5_000, "思い出すのは君の歌"),
+            line(5_200, 7_000, "夜を越えて会いに行く"),
+            line(7_200, 10_000, "すぎてく日々には鈍感な君へ"),
+            line(10_200, 12_000, "落ちてく過去は鮮明で"),
+            line(12_200, 15_000, "すぎてく日々には鈍感な君へ"),
+        ), synced = true)
+        val o = Pairs.lay(r, page, wantKo = true)!!
+        assertEquals("지나가는 날들에는 둔감한 너에게", o.lines[3].trans)
+        assertNull("no page line for it", o.lines[4].trans)
+        assertEquals("지나가는 날들에는 둔감한 너에게", o.lines.last().trans)
+    }
+
+    /** b84 (Vaundy replica): a synced line the page line only touches does not show its translation again. */
+    @Test fun aLineThePageLineOnlyTouchesKeepsItsOwn() {
+        val p = listOf(
+            PageLine("けれども", "그렇지만"),
+            PageLine("「嘘じゃない」と言う", "‘거짓이 아니야’라고 말해"),
+            PageLine("彼の目に宿る I はtrue", "그의 눈에 깃든 I는 true"),
+            PageLine("僕もそう", "나도 그래"),
+        )
+        val r = Lyrics(listOf(
+            line(0, 1_000, "けれども"),
+            line(1_000, 3_000, "「嘘じゃない」と言う"),
+            line(3_000, 5_000, "彼の目に宿る I は"),
+            line(5_000, 7_500, "true “That's the replica.”"),
+            line(7_600, 9_000, "僕もそう"),
+        ), synced = true)
+        val o = Pairs.overlay(r, p, wantKo = true)!!
+        assertEquals(o.lines.joinToString("\n") { it.text + " / " + it.trans }, 5, o.lines.size)
+        assertEquals("그의 눈에 깃든 I는 true", o.lines[2].trans)
+        assertNull(o.lines[3].trans)
+    }
+
+    /** b84 (user 12-12 "주석도 텍스트로 가져오네", 怪獣の花唄 "분명 이젠 네 꿈 속[6]"): footnote marks are taken off. */
+    @Test fun footnoteMarksAreTakenOff() {
+        val o = Pairs.ordered(listOf(PageLine("きっともう君の夢の中", "분명 이젠 네 꿈 속[6]"), PageLine("もっと騒げ怪獣の歌", "좀 더 떠들어[7] 괴수의 노래", "못토[주 2] 사와게")))
+        assertEquals("분명 이젠 네 꿈 속", o[0].ko)
+        assertEquals("좀 더 떠들어 괴수의 노래", o[1].ko)
+        assertEquals("못토 사와게", o[1].pron)
+    }
+
     @Test fun aSyncedLineNoPageLineReachesKeepsItsOwn() {
         val r = Lyrics(listOf(
             line(0, 2_000, "君が好きだと叫びたい"),

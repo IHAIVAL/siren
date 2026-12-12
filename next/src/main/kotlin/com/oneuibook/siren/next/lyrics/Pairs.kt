@@ -15,6 +15,14 @@ object Pairs {
 
     fun hasLetters(s: String) = s.count { it.isLetter() } >= 2
 
+    /** A footnote mark in a line ("속[6]", "[주 3]", "[*]"; b84, user 12-12 "주석도 텍스트로 가져오네"). */
+    private val FOOTNOTE = Regex("\\s*\\[(?:[0-9]{1,3}|주\\s*[0-9]{1,3}|\\*{1,3}|[a-z])\\]")
+    /** A footnote's own line at a page's foot ("[6] 夢の中: …"). */
+    val FOOTNOTE_LINE = Regex("^\\s*\\[(?:[0-9]{1,3}|주\\s*[0-9]{1,3}|\\*{1,3})\\]")
+
+    /** [s] without its footnote marks. */
+    fun noFootnotes(s: String): String = if ('[' !in s) s else FOOTNOTE.replace(s, "").trim()
+
     /** A heading in a lyrics article (작사, 번역, 출처 …), not a lyric. */
     fun isMetaLine(s: String): Boolean {
         val t = s.trim()
@@ -177,7 +185,11 @@ object Pairs {
      * that tell say the second is the sound, the two change places on the whole page. Pages with one Korean line, or
      * where the lines don't tell, stay as they are.
      */
-    fun ordered(pairs: List<PageLine>): List<PageLine> {
+    fun ordered(pairs0: List<PageLine>): List<PageLine> {
+        val pairs = pairs0.map { p ->
+            if ('[' !in p.orig && p.ko?.contains('[') != true && p.pron?.contains('[') != true) p
+            else PageLine(noFootnotes(p.orig), p.ko?.let(::noFootnotes), p.pron?.let(::noFootnotes))
+        }
         var keep = 0; var swap = 0
         for (p in pairs) {
             val a = p.pron ?: continue
