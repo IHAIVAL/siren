@@ -1,7 +1,9 @@
 package com.oneuibook.siren.next.lyrics
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -117,6 +119,23 @@ class PairsOverlayTest {
         assertEquals("분명 이젠 네 꿈 속", o[0].ko)
         assertEquals("좀 더 떠들어 괴수의 노래", o[1].ko)
         assertEquals("못토 사와게", o[1].pron)
+    }
+
+    /** b87 (user 12-12 風神 "여기도 주석 딸려옴"): a bare mark from any web page goes too; a star inside a Latin word stays. */
+    @Test fun bareFootnoteMarksAreTakenOffToo() {
+        assertEquals("가만히 지켜보는게 좋은 판단이라네", Pairs.noFootnotes("가만히 지켜보는게 좋은 판단*이라네"))
+        assertEquals("하지만 심장이 말하길", Pairs.noFootnotes("하지만 심장이 말하길※"))
+        assertEquals("바람에 휘감겨", Pairs.noFootnotes("바람에 휘감겨(주1)"))
+        assertEquals("싹이 났다면 양분이라네", Pairs.noFootnotes("싹이 났다면** 양분이라네"))
+        assertEquals("꿈 속", Pairs.noFootnotes("꿈 속¹"))
+        assertEquals("what the f*ck", Pairs.noFootnotes("what the f*ck"))
+        assertEquals("s**t happens", Pairs.noFootnotes("s**t happens"))
+        val o = Pairs.ordered(listOf(PageLine("静観がキメの一手なんだって", "가만히 지켜보는게 좋은 판단*이라네", "세이칸가 키메노 잇테난닷테")))
+        assertEquals("가만히 지켜보는게 좋은 판단이라네", o[0].ko)
+        // (a page's own footnote line at its foot is not a lyric)
+        assertTrue(Pairs.FOOTNOTE_LINE.containsMatchIn("* 판단: 원문은 '결정적인 한 수'"))
+        assertTrue(Pairs.FOOTNOTE_LINE.containsMatchIn("※ 의역"))
+        assertFalse(Pairs.FOOTNOTE_LINE.containsMatchIn("静観がキメの一手なんだって"))
     }
 
     @Test fun aSyncedLineNoPageLineReachesKeepsItsOwn() {

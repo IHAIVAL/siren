@@ -15,13 +15,27 @@ object Pairs {
 
     fun hasLetters(s: String) = s.count { it.isLetter() } >= 2
 
-    /** A footnote mark in a line ("속[6]", "[주 3]", "[*]"; b84, user 12-12 "주석도 텍스트로 가져오네"). */
-    private val FOOTNOTE = Regex("\\s*\\[(?:[0-9]{1,3}|주\\s*[0-9]{1,3}|\\*{1,3}|[a-z])\\]")
-    /** A footnote's own line at a page's foot ("[6] 夢の中: …"). */
-    val FOOTNOTE_LINE = Regex("^\\s*\\[(?:[0-9]{1,3}|주\\s*[0-9]{1,3}|\\*{1,3})\\]")
+    /**
+     * A footnote mark in a line ("속[6]", "[주 3]", "[*]", "(주1)"; b84, user 12-12 "주석도 텍스트로 가져오네"), and on any
+     * web page a bare one ("판단*이라네", "※", "†", "¹"; b87, user 12-12 風神 "여기도 주석 딸려옴"). A star between two
+     * Latin letters ("f*ck") is part of the word and stays.
+     */
+    private val FOOTNOTE = Regex("\\s*\\[(?:[0-9]{1,3}|주\\s*[0-9]{1,3}|\\*{1,3}|[a-z])\\]|\\s*\\(주\\s*[0-9]{1,3}\\)|[¹²³⁴⁵⁶⁷⁸⁹⁰]+")
+    private val STARS = Regex("[*＊※†‡]+")
+    private val MARKS = charArrayOf('[', '(', '*', '＊', '※', '†', '‡', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹', '⁰')
+    /** A footnote's own line at a page's foot ("[6] 夢の中: …", "* 판단: …", "※ 의역"). */
+    val FOOTNOTE_LINE = Regex("^\\s*(?:\\[(?:[0-9]{1,3}|주\\s*[0-9]{1,3}|\\*{1,3})\\]|\\(주\\s*[0-9]{1,3}\\)|[*＊※†‡]{1,3}\\s)")
 
     /** [s] without its footnote marks. */
-    fun noFootnotes(s: String): String = if ('[' !in s) s else FOOTNOTE.replace(s, "").trim()
+    fun noFootnotes(s: String): String {
+        if (s.none { it in MARKS }) return s
+        val t = STARS.replace(FOOTNOTE.replace(s, "")) { m ->
+            val before = m.range.first - 1; val after = m.range.last + 1
+            val latin = { i: Int -> i in m.input.indices && m.input[i] in 'A'..'Z' || i in m.input.indices && m.input[i] in 'a'..'z' }
+            if (latin(before) && latin(after)) m.value else ""
+        }
+        return t.replace(Regex(" {2,}"), " ").trim()
+    }
 
     /** A heading in a lyrics article (작사, 번역, 출처 …), not a lyric. */
     fun isMetaLine(s: String): Boolean {
@@ -206,7 +220,7 @@ object Pairs {
      */
     fun ordered(pairs0: List<PageLine>): List<PageLine> {
         val pairs = pairs0.map { p ->
-            if ('[' !in p.orig && p.ko?.contains('[') != true && p.pron?.contains('[') != true) p
+            if (noFootnotes(p.orig) == p.orig && p.ko?.let { noFootnotes(it) == it } != false && p.pron?.let { noFootnotes(it) == it } != false) p
             else PageLine(noFootnotes(p.orig), p.ko?.let(::noFootnotes), p.pron?.let(::noFootnotes))
         }
         var keep = 0; var swap = 0
