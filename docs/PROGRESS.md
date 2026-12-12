@@ -4960,3 +4960,14 @@ P2:
 - 시스템 출력 창 (ece228ef): "이 그지같은건 왜 자꾸 뜨는데?". 원인: b83 12번의 대비책이 웹 소스(Spotify/Apple 앱 안 플레이어) 경로 전환을 Android가 막거나 2초 뒤에도 안 바뀌면 시스템 전환 창을 열었음(자가 진단 15:33 "to speaker: not moved, switcher"). 이제 Siren은 시스템 창을 열지 않음: 이미 나오는 곳은 아무 일 없음, 폰 음악은 조용히 전환, 웹 소스는 시스템 경로 전환을 시도하고 막히면 짧은 안내(`output_cannot_switch`, en/ko/ja). 소리 메뉴 "출력 기기 바꾸기"도 Siren 선택 창. `LocalRoutes.showSystemSwitcher` 삭제, `Outputs.Step.SystemSwitcher` → `SystemRoute`. 테스트 `LocalRoutesTest.aRefusedSwitchNeverOpensTheSystemSheet`.
 - 자가 진단 12-12 15:33(reports/20261212-153111_next-2.6.0_SM-F956N_up8x): 실패 0, 경고 5(앱 안 플레이어 심박 1초 끊김, Canvas "답 있음·영상 없음", ⏭ 다른 곡, 번역 0줄, 가사 영상 없음). 새 실패 없음.
 - 릴리스 노트(074b8674)에 세 가지 반영.
+
+### 2.6.1 (12-12, 같은 스레드): 2.6.0은 787a6569로 게시됨(사용자 "이미게시했어. 2.6.1로 가")
+
+위 b84 세 가지에 더해:
+- 번역: 주석 표시 지움(09b2cf52), 번역 없는 영어 줄이 페이지를 자르지 않음(9f543633, yure.me replica), 같은 원문 줄 번역 반복 + 페이지 줄이 살짝 걸친 줄에는 안 붙임(78b7358f), 花占い 사비 테스트(a5bc9edd).
+- Apple TTML: Spotify가 일본 곡 제목을 한국어·로마자로 줘서 Deezer 제목 검색이 빗나감 → 아티스트 + 길이 검색(aa168684). Spotify API로 ISRC를 묻지 않는 규칙은 그대로.
+- 전환 T1 + T2(dd979d1e, Fable 계획 b84-transitions.md). T3, T4, T6은 다음 빌드, T5는 사용자 확인 필요, T7 재현 못 함.
+- 웹 번역 한 차례(WebTop, 4aef592c): 검색 상위 6쪽, 한국어 줄이 가장 많이 덮는 쪽.
+- 한 폰의 정식 앱 ↔ 테스트 앱 Connect(2d83c036): 이름 "Siren (…)" / "Siren Next (…)", 같은 폰의 다른 Siren은 재생 중이 아니면 대상이 아님.
+- 자가 진단 싱크 출처 집계(d90ecfe9). 출처 삭제는 사용자 결정 대기.
+- 테스트: 34d576d4에서 전체(단위 + behaviour) 통과, 그 뒤 lyrics·spotify·selftest 테스트 통과.
