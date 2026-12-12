@@ -109,4 +109,17 @@
     <string name="acc_main_value">메인 재생: %s</string>
     <string name="playing_from_fallback">YouTube Music (폴백)</string>
     <string name="stream_held">스트림이 끊겨서 이 자리에 멈췄어요. ▶를 누르면 여기서 이어서 재생해요.</string>
+    <!-- 2.8.0 cover change styles (ui/ArtChange) -->
+    <string name="art_change">곡 전환 애니메이션</string>
+    <string name="art_change_auto">저절로 넘어갈 때</string>
+    <string name="art_change_button">버튼으로 넘길 때</string>
+    <string name="art_change_slide">밀기</string>
+    <string name="art_change_blotch">얼룩 번짐</string>
+    <string name="art_change_fade">겹쳐 바뀜</string>
+    <string name="art_change_push">밀어내기</string>
+    <string name="art_change_zoom">줌</string>
+    <string name="art_change_iris">원형 퍼짐</string>
+    <string name="art_change_wipe">쓸어 넘김</string>
+    <string name="art_change_none">없음</string>
+    <string name="art_change_note">스와이프로 넘길 때는 항상 옆으로 밉니다. 밀 수 없는 화면(가사·대기열을 연 채, 두 칸)에서 밀기는 저절로 넘어갈 때의 종류를 씁니다.</string>
 </resources>

@@ -440,30 +440,46 @@ fun PlayerScreen(
         var dissolve by remember { mutableStateOf<Dissolve?>(null) }
         var seenShown by remember { mutableStateOf(ShownTrack.Shown(null, null)) }
         val animationsOn = remember { runCatching { android.provider.Settings.Global.getFloat(ctxP.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) > 0f }
+        // (2.8.0 ArtChange: the song before the shown one, as it stood when that one came: a change to it goes back)
+        var seenBefore by remember { mutableStateOf<TrackId?>(null) }
+        // (2.8.0: the last ⏭ ⏮ press that did not slide, the cause of the next change; ArtChange.Press)
+        val artPress = remember { ArtChange.Press() }
         if (shownId != seenShown.track?.id) {
             val prev = seenShown
             val go = Dissolve.wanted(slidIn, prev.track != null && shownId != null, prev.art != null, shown.art != null, motion.open.value >= 0.95f, animationsOn)
-            val masked = android.os.Build.VERSION.SDK_INT >= 33 && power?.isPowerSaveMode != true
+            // (2.8.0 plan §3: the buttons' setting for a press, the auto setting for every other change; one rule for low spec)
+            val pressDir = artPress.take(android.os.SystemClock.elapsedRealtime())
+            val style = ArtChange.pick(com.oneuibook.siren.next.settings.Looks.artChangeAuto, com.oneuibook.siren.next.settings.Looks.artChangeButton,
+                byButton = pressDir != null, canSlide = slidIn)
+            val run = ArtChange.effective(style, android.os.Build.VERSION.SDK_INT, power?.isPowerSaveMode == true)
+            val masked = run.style == ArtChange.Style.BLOTCH
+            val dir = pressDir ?: if (shownId != null && shownId == seenBefore) -1 else 1
             val oldClip = clipShow.clip?.takeIf { clipShow.k > 0.5f }
-            dissolve = if (go) Dissolve(prev.art, oldClip?.let { clipShow.snapshot() }, oldClip, kotlin.random.Random.nextFloat() * 97f, masked) else null
+            dissolve = if (go && run.style != ArtChange.Style.NONE)
+                Dissolve(prev.art, oldClip?.let { clipShow.snapshot() }, oldClip, kotlin.random.Random.nextFloat() * 97f, masked, run.style, dir, run.ms) else null
+            ArtChange.runningMs = dissolve?.ms ?: 0
             com.oneuibook.siren.next.ui.ClipTrace.path(shownId?.local, when {
                 slidIn -> "slide"
-                go -> if (masked) "dissolve" else "cross-fade"
+                go && run.style == ArtChange.Style.NONE -> "plain (none chosen)"
+                go -> when (run.style) { ArtChange.Style.BLOTCH -> "dissolve"; ArtChange.Style.FADE -> if (style == ArtChange.Style.FADE) "fade" else "cross-fade"; else -> run.style.key } +
+                    (if (pressDir != null) " (button)" else "")
                 prev.track == null -> "plain (first song)"
                 motion.open.value < 0.95f -> "plain (player shut)"
                 !animationsOn -> "plain (animations off)"
                 else -> "plain (no art)"
             })
             seenShown = shown
+            seenBefore = before?.id
         } else if (shown.art !== seenShown.art) seenShown = shown
         androidx.compose.runtime.LaunchedEffect(dissolve) {
             val dv = dissolve ?: return@LaunchedEffect
             // (2.0.1 D8: each dissolve has its own progress, 0 from the frame it is made; the one shared value stood at 1
             // from the last dissolve for a frame and showed the new stage whole)
-            dv.k.animateTo(1f, androidx.compose.animation.core.tween(if (dv.masked) Dissolve.MS else Dissolve.FADE_MS, easing = androidx.compose.animation.core.LinearEasing))
+            // (2.8.0: the length is the style's, ArtChange)
+            dv.k.animateTo(1f, androidx.compose.animation.core.tween(dv.ms, easing = androidx.compose.animation.core.LinearEasing))
             // (2.0.1 D11: what the dissolve did, for the self test)
             com.oneuibook.siren.next.ui.ClipTrace.dissolved(dv.line())
-            if (dissolve === dv) dissolve = null
+            if (dissolve === dv) { dissolve = null; ArtChange.runningMs = 0 }
         }
         val dissolveShader = remember { if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { android.graphics.RuntimeShader(Dissolve.AGSL) }.getOrNull() else null }
         androidx.compose.runtime.SideEffect {
@@ -523,10 +539,16 @@ fun PlayerScreen(
                 when { art == null -> "none"; art.whole -> "whole"; art.sheet != null -> "quick mirror"; else -> "cover only" }, false)
             val go = { x: Int -> com.oneuibook.siren.next.playback.SkipTrace.asked(); if (x > 0) actions.next() else actions.previous() }
             val restarts = d < 0 && sNow.playback.positionAt(android.os.SystemClock.elapsedRealtime()) > 3000
-            val slide = !restarts && pageable() && has(d) && neighbor(d) != null &&
+            // (2.8.0 ArtChange: with the buttons on another style than the slide, no slide: the song is asked for at once
+            // and the change takes that style wherever the player is)
+            val slideChosen = com.oneuibook.siren.next.settings.Looks.artChangeButton == ArtChange.Style.SLIDE
+            val slide = slideChosen && !restarts && pageable() && has(d) && neighbor(d) != null &&
                 moves.byButton(d, layNow.content.w, neighbor, go, shownNow)
             press.slide = slide
-            if (!slide) go(d)
+            if (!slide) {
+                if (!restarts) artPress.pressed(d, android.os.SystemClock.elapsedRealtime())
+                go(d)
+            }
         }
         val hapticView = androidx.compose.ui.platform.LocalView.current
         val slideActions = remember(actions) {
@@ -717,17 +739,31 @@ fun PlayerScreen(
                 // first half of the turn, and the album side turns in for the second)
                 val turning = FlipFrame.turning(fk)
                 val regB = flipBox.b - o.t
+                // (2.8.0 ArtChange: the new stage's own move while a change runs: push's way in, zoom's settling; as one
+                // layer with its mirror, its clip and the leaving face on it)
+                val change = dissolve
+                fun changeT() = change?.k?.value ?: 1f
+                fun stageDxDp() = change?.let { ArtChange.stageDx(it.style, changeT(), it.dir) * stageBox.w } ?: 0f
+                fun stageZoom() = change?.let { ArtChange.stageScale(it.style, changeT()) } ?: 1f
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = lay.coverAlpha
-                    translationX = sw.dp.toPx()
-                    val lk = 1f + CoverMoves.LIFT_GROW * moves.lift.value
+                    translationX = (sw + stageDxDp()).dp.toPx()
+                    val lk = (1f + CoverMoves.LIFT_GROW * moves.lift.value) * stageZoom()
                     scaleX = lk; scaleY = lk
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin((cv.cx / o.w).coerceIn(0f, 1f), (cv.cy / o.h).coerceIn(0f, 1f))
                 }.drawWithContent {
                     val top = if (turning) regB.dp.toPx() else 0f
                     if (st == null) clipRect(top = top) { this@drawWithContent.drawContent() }
-                    else clipRect(st.l.dp.toPx() - sw.dp.toPx(), maxOf(st.t.dp.toPx(), top), st.r.dp.toPx() - sw.dp.toPx(), st.b.dp.toPx()) {
-                        meltRight(stageMeltR.dp.toPx() - sw.dp.toPx(), lay.stageMelt.dp.toPx()) { this@drawWithContent.drawContent() }
+                    else {
+                        // (the stage's edges stay where they are on the screen: the layer's move and the change's zoom
+                        // taken back out of them; with neither it is the old `- sw`)
+                        val tx = (sw + stageDxDp()).dp.toPx(); val z = stageZoom()
+                        val ox = cv.cx.dp.toPx(); val oy = cv.cy.dp.toPx()
+                        fun lx(x: Float) = ox + (x - tx - ox) / z
+                        fun ly(y: Float) = oy + (y - oy) / z
+                        clipRect(lx(st.l.dp.toPx()), maxOf(ly(st.t.dp.toPx()), ly(top)), lx(st.r.dp.toPx()), ly(st.b.dp.toPx())) {
+                            meltRight(lx(stageMeltR.dp.toPx()), lay.stageMelt.dp.toPx() / z) { this@drawWithContent.drawContent() }
+                        }
                     }
                 }) {
                     CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
@@ -757,14 +793,46 @@ fun PlayerScreen(
                         })
                     }
                     // (b68 D1–D7: the leaving stage over the new one, swept away by the noise mask, or faded)
+                    // (2.8.0 ArtChange: the other styles fade, push, grow, or wipe this same face with a gradient mask;
+                    // it stays one piece with its background and mirror, and keeps to its own stage's box)
                     dissolve?.let { dv ->
                         val coverPx = cv.w
                         Box(Modifier.fillMaxSize().graphicsLayer {
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                            if (!dv.masked || dissolveShader == null) alpha = 1f - Dissolve.curve(dv.k.value)
+                            val t = dv.k.value
+                            alpha = if (dv.masked && dissolveShader == null) 1f - Dissolve.curve(t) else ArtChange.leavingAlpha(dv.style, t)
+                            // (the parent layer carries the new stage's move and zoom: this face's own is taken relative to it)
+                            val z = ArtChange.stageScale(dv.style, t)
+                            val sc = ArtChange.leavingScale(dv.style, t) / z
+                            scaleX = sc; scaleY = sc
+                            val parentScale = (1f + CoverMoves.LIFT_GROW * moves.lift.value) * z
+                            translationX = ((ArtChange.leavingDx(dv.style, t, dv.dir) - ArtChange.stageDx(dv.style, t, dv.dir)) * stageBox.w).dp.toPx() / parentScale
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin((cv.cx / o.w).coerceIn(0f, 1f), (cv.cy / o.h).coerceIn(0f, 1f))
                         }.drawWithContent {
                             if (dv.firstK < 0f) dv.firstK = dv.k.value
-                            drawContent()
+                            clipRect(stageBox.l.dp.toPx(), stageBox.t.dp.toPx(), stageBox.r.dp.toPx(), stageBox.b.dp.toPx()) { this@drawWithContent.drawContent() }
+                            val t = dv.k.value
+                            if (dv.style == ArtChange.Style.IRIS) {
+                                val c = androidx.compose.ui.geometry.Offset(cv.cx.dp.toPx(), cv.cy.dp.toPx())
+                                val far = listOf(stageBox.l to stageBox.t, stageBox.r to stageBox.t, stageBox.l to stageBox.b, stageBox.r to stageBox.b)
+                                    .maxOf { (x, y) -> kotlin.math.hypot(x.dp.toPx() - c.x, y.dp.toPx() - c.y) }
+                                val edge = ArtChange.irisEdge(t, far)
+                                val outer = edge + ArtChange.IRIS_SOFT * far
+                                if (outer > 0.5f) {
+                                    val stops = if (edge >= 0f) arrayOf(0f to Color.Transparent, edge / outer to Color.Transparent, 1f to Color.Black)
+                                        else arrayOf(0f to Color.Black.copy(alpha = (-edge / (outer - edge)).coerceIn(0f, 1f)), 1f to Color.Black)
+                                    drawRect(androidx.compose.ui.graphics.Brush.radialGradient(*stops, center = c, radius = outer),
+                                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                                }
+                            } else if (dv.style == ArtChange.Style.WIPE) {
+                                val l = stageBox.l.dp.toPx(); val w = stageBox.w.dp.toPx()
+                                val e = ArtChange.wipeEdge(t)
+                                val (xa, xb) = if (dv.dir < 0) (l + (1f - e) * w) to (l + (1f - e - ArtChange.WIPE_SOFT) * w)
+                                    else (l + e * w) to (l + (e + ArtChange.WIPE_SOFT) * w)
+                                drawRect(androidx.compose.ui.graphics.Brush.linearGradient(0f to Color.Black, 1f to Color.Transparent,
+                                    start = androidx.compose.ui.geometry.Offset(xa, 0f), end = androidx.compose.ui.geometry.Offset(xb, 0f)),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                            }
                             val sh = dissolveShader
                             if (dv.masked && sh != null && android.os.Build.VERSION.SDK_INT >= 33) {
                                 val cw = coverPx.dp.toPx().coerceAtLeast(1f)

@@ -109,4 +109,17 @@
     <string name="acc_main_value">メイン: %s</string>
     <string name="playing_from_fallback">YouTube Music（フォールバック）</string>
     <string name="stream_held">ストリームが途切れたため、ここで一時停止しました。▶でここから再生します。</string>
+    <!-- 2.8.0 cover change styles (ui/ArtChange) -->
+    <string name="art_change">曲切り替えのアニメーション</string>
+    <string name="art_change_auto">自動で次へ進むとき</string>
+    <string name="art_change_button">ボタンで送るとき</string>
+    <string name="art_change_slide">スライド</string>
+    <string name="art_change_blotch">にじみ</string>
+    <string name="art_change_fade">クロスフェード</string>
+    <string name="art_change_push">押し出し</string>
+    <string name="art_change_zoom">ズーム</string>
+    <string name="art_change_iris">円形に広がる</string>
+    <string name="art_change_wipe">ワイプ</string>
+    <string name="art_change_none">なし</string>
+    <string name="art_change_note">スワイプで送るときは常に横へスライドします。スライドできない画面（歌詞・キューを開いているとき、2列表示）では、スライドは自動で進むときの種類を使います。</string>
 </resources>

@@ -18,6 +18,13 @@ import com.oneuibook.siren.next.art.Art
  */
 class Dissolve(
     val leaving: Art?, val picture: ImageBitmap?, val clip: com.oneuibook.siren.next.art.Clip?, val seed: Float, val masked: Boolean,
+    /**
+     * 2.8.0 (ArtChange): the style this change runs (the noise mask is [ArtChange.Style.BLOTCH]'s alone, [masked]), the
+     * way the song went (+1 the next, −1 the one before: push and wipe go that way) and its length.
+     */
+    val style: ArtChange.Style = if (masked) ArtChange.Style.BLOTCH else ArtChange.Style.FADE,
+    val dir: Int = 1,
+    val ms: Int = if (masked) MS else FADE_MS,
 ) {
     /** 2.0.1 D8: this dissolve's own progress (0..1 straight, on the frame clock), 0 on the frame the song changes. */
     val k = androidx.compose.animation.core.Animatable(0f)
@@ -43,6 +50,9 @@ class Dissolve(
     fun line(): String {
         val f = if (firstK < 0f) "never drawn" else "%.0f %%".format(java.util.Locale.US, 100f * leftAt(curve(firstK)))
         val w = listOf(0.25f, 0.5f, 0.75f).joinToString(" / ") { "%.0f".format(java.util.Locale.US, 100f * (1f - leftAt(it))) }
+        if (style != ArtChange.Style.BLOTCH && style != ArtChange.Style.FADE)
+            return "${style.key} ${if (dir < 0) "back" else "on"} $ms ms: first frame at " +
+                (if (firstK < 0f) "never drawn" else "%.0f %%".format(java.util.Locale.US, 100f * firstK))
         return (if (masked) "dissolve" else "cross-fade") + ": first frame covered $f, wiped at 25 / 50 / 75 % = $w %"
     }
 

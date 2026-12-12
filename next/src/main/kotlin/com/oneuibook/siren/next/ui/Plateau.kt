@@ -145,7 +145,10 @@ fun Plateau(
         }
     }
     val waveK by animateFloatAsState(if (playing) 1f else 0f, tween(260), label = "wave")
-    val corners = s.palette.corners.map { animateColorAsState(Color(it), tween(PAL_BLEND_MS, easing = PlayerMotion.EASE), label = "glow").value }
+    // (2.8.0 plan §4: while a cover change runs, the glow's colours cross over in its time, in step with the stage;
+    // else its own PAL_BLEND_MS)
+    val blendMs = ArtChange.blendMs(PAL_BLEND_MS)
+    val corners = s.palette.corners.map { animateColorAsState(Color(it), tween(blendMs, easing = PlayerMotion.EASE), label = "glow").value }
     val dur = s.track?.durationMs ?: 0L
     var scrub by remember { mutableStateOf<Float?>(null) }
     val pos by remember(s.playback) { derivedStateOf { s.playback.positionAt(now) / 1000L * 1000L } }
