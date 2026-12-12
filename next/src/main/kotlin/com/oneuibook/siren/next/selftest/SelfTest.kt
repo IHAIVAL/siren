@@ -860,7 +860,7 @@ object SelfTest {
         // (2.5.2 M1–M6: what the moving covers' store kept, and whether the song playing has one now)
         val (with, none) = runCatching { app.motion.counts() }.getOrDefault(0 to 0)
         val shownNow = now?.let { t -> app.motion.ready.value[t.id] != null }
-        val canvasNow = now?.takeIf { t -> t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }?.let { t -> app.canvas.said(t.id.local) }
+        val canvasNow = now?.let { t -> app.canvas.saidFor(t.id) }
         sb.append("store: $with albums with a moving cover, $none without; setting ").append(if (com.oneuibook.siren.next.settings.Looks.appleMotion) "on" else "off")
             .append("; over Canvas (debug switch) ").append(if (com.oneuibook.siren.next.settings.Looks.motionFirst) "on" else "off")
             .append("; song playing: ").append(when (shownNow) { null -> "none"; true -> "moving cover kept"; false -> "no moving cover" })

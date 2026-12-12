@@ -64,7 +64,8 @@ class MotionStore(
     private val pending = HashSet<TrackId>()
     private val later = HashMap<TrackId, Long>()
 
-    private fun takes(t: Track) = t.id.source == Source.SPOTIFY
+    /** Spotify songs, and (b97, user 12-12 "유튜브 뮤직모드에서 … 움직이는 머시깽이도 안뜨고") YouTube Music songs with an album name. */
+    private fun takes(t: Track) = t.id.source == Source.SPOTIFY || (t.id.source == Source.YTM && t.album.isNotBlank())
 
     /** The current song and the next two: kept ones shown at once, the rest looked up off this thread. */
     fun follow(s: PlayerState) {

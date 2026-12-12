@@ -320,7 +320,10 @@ class SirenApp : Application() {
             mode = { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) },
             metered = { cm == null || cm.isActiveNetworkMetered },
             likedDir = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.LIKED_DIR),
-            recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.RECORD))
+            recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.RECORD),
+            // (b97, user 12-12 "유튜브 뮤직모드에서 canvas 왜 안떠?": a YouTube Music song's Canvas is its Spotify twin's,
+            // found by title, artist and length with Spotify's search (the web player's, as the hand-off's), never the dev API)
+            spotifyOf = if (ci) null else { t -> ytmSpotifyId(t) })
         com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
         routes.localSong = { store.value.track?.id?.source?.phonePlayer == true }
@@ -399,7 +402,7 @@ class SirenApp : Application() {
                 },
                 asking = { shows() && !(canvasMode() == com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI && (cm == null || cm.isActiveNetworkMetered)) },
                 shows = shows,
-                canvasSaid = { id -> canvas.said(id.local) },
+                canvasSaid = { id -> canvas.saidFor(id) },
                 first = { prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.MOTION_FIRST, false) },
                 recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.MotionStore.RECORD))
             canvas.onAsked = { main.post { motion.follow(store.value) } }
@@ -725,6 +728,27 @@ class SirenApp : Application() {
                     override fun onAvailable(network: android.net.Network) { main.post { likes.onNetworkBack(); sync.onNetworkBack() } }
                 })
         }
+    }
+
+    /**
+     * b97: a YouTube Music song's Spotify track id for its Canvas: the hand-off's searches ([com.oneuibook.siren.next.ytm.YtmMatch.spotifyQueries])
+     * and its match (title, artist, length; a name written otherwise when the lengths agree). "" none; null not asked
+     * (signed out, the search failed). Blocking.
+     */
+    private fun ytmSpotifyId(t: com.oneuibook.siren.next.state.Track): String? {
+        if (!auth.loggedIn) return null
+        val ym = com.oneuibook.siren.next.ytm.YtmMatch
+        val w = com.oneuibook.siren.next.ytm.YtmMatch.Wanted(t.title, t.artist, t.durationMs, t.id.local)
+        for (q in ym.spotifyQueries(w)) {
+            val a = runCatching {
+                browse.spotify.get("/search?type=track&limit=10&q=" + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(q)).optJSONObject("tracks")?.optJSONArray("items")
+            }.getOrElse { return null } ?: continue
+            val found = (0 until a.length()).mapNotNull { i -> com.oneuibook.siren.next.browse.Items.item(a.optJSONObject(i)) }
+            ym.pickAllowingNamedApart(w, found, { it.title }, { it.subtitle }, { it.durationMs }) { t1, a1, t2, a2 ->
+                com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSong(t1, a1, t2, a2)
+            }?.let { return it.uri.removePrefix("spotify:track:") }
+        }
+        return ""
     }
 
     /**
