@@ -339,6 +339,13 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
         val at = list.indexOfFirst { it.ytm == songs.getOrNull(index)?.id }.coerceAtLeast(0)
         app.play.playLocal(list, at, null, "YouTube Music")
     }
+    // (YTM mode: Google's sign-in page; once kept, the account's name and picture are read in the background)
+    override fun signIn(source: Source) {
+        if (source != Source.YTM) return
+        com.oneuibook.siren.next.ytm.YtmLogin.open(activity) { ok ->
+            if (ok) Thread { runCatching { com.oneuibook.siren.next.ytm.Ytm.library.account() } }.start()
+        }
+    }
     override fun askLocalPermission() {
         val p = mutableListOf(com.oneuibook.siren.next.local.LocalLibrary.permission())
         runCatching { activity.requestPermissions(p.toTypedArray(), MainActivity.REQ_LOCAL) }

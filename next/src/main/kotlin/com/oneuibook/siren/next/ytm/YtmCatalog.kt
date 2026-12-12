@@ -78,6 +78,11 @@ class YtmCatalog(
     private val http: Http,
     hl: String = Locale.getDefault().language,
     gl: String = Locale.getDefault().country,
+    /**
+     * The signed-in account's headers (Cookie, Authorization SAPISIDHASH, X-Goog-AuthUser; [YtmAuth.headers]), asked
+     * on every request; null or an answer of null = signed out. YTM mode (docs/YTM_MODE.md, user 12-12).
+     */
+    private val auth: (() -> Map<String, String>?)? = null,
 ) {
     private val hl = hl.ifEmpty { "ko" }
     private val gl = gl.ifEmpty { "KR" }
@@ -94,8 +99,14 @@ class YtmCatalog(
         /** The Artists filter (old resolveArtistBrowseId). */
         const val PARAMS_ARTISTS = "EgWKAQIgAWoKEAMQBBAJEAoQBQ=="
 
-        /** The only requests this makes: search and browse. Never `player` (stream URLs) or anything else. */
-        private val ENDPOINTS = setOf("search", "browse")
+        /**
+         * The only requests this makes: search and browse, and for a signed-in account (YTM mode) the up-next list,
+         * likes and playlist edits. Never `player` (stream URLs are [YtmStream]'s own, signed out).
+         */
+        private val ENDPOINTS = setOf("search", "browse", "next", "music/get_queue", "like/like", "like/removelike",
+            "browse/edit_playlist", "playlist/create", "account/account_menu")
+        /** Of [ENDPOINTS], the ones that only make sense signed in (they change the account or read it). */
+        val ACCOUNT_ENDPOINTS = setOf("like/like", "like/removelike", "browse/edit_playlist", "playlist/create", "account/account_menu")
 
         fun isAllowedUrl(url: String): Boolean {
             if (!url.startsWith(API_BASE)) return false
@@ -116,14 +127,38 @@ class YtmCatalog(
     private fun context(): JSONObject = JSONObject().put("client", JSONObject()
         .put("clientName", CLIENT_NAME).put("clientVersion", CLIENT_VERSION).put("hl", hl).put("gl", gl))
 
-    /** The request's headers: no Cookie, Authorization or X-Goog-AuthUser, ever (old postJson with sendAuth false). */
+    /**
+     * The request's headers. Signed out (no [auth], or it answers null): no Cookie, Authorization or X-Goog-AuthUser
+     * (old postJson with sendAuth false). Signed in: the account's headers on top.
+     */
     internal fun headers(): Map<String, String> = linkedMapOf(
         "Content-Type" to "application/json; charset=UTF-8",
         "Origin" to ORIGIN,
         "Referer" to "$ORIGIN/",
         "X-YouTube-Client-Name" to CLIENT_ID,
         "X-YouTube-Client-Version" to CLIENT_VERSION,
-    )
+    ).also { h -> account()?.let { h.putAll(it) } }
+
+    private fun account(): Map<String, String>? = auth?.invoke()?.takeIf { it.isNotEmpty() }
+
+    /** A signed-in account is behind the requests (library, likes, personal home). */
+    val signedIn: Boolean get() = account() != null
+
+    /**
+     * One InnerTube call ([endpoint] from [ENDPOINTS]), for the YTM-mode readers outside this file (library, up next,
+     * home feed). [body] gets the client context; [query] is added to the URL as is ("&ctoken=…"). Throws [YtmError];
+     * an account endpoint while signed out is a [YtmError] 401 without a request.
+     */
+    fun call(endpoint: String, body: JSONObject, query: String = ""): JSONObject {
+        if (endpoint in ACCOUNT_ENDPOINTS && !signedIn) throw YtmError(401, "signed out")
+        return post(endpoint, body, query)
+    }
+
+    /** The next page of a list or a feed: [token] from [YtmParse.continuation]. */
+    fun more(endpoint: String, token: String): JSONObject {
+        val enc = java.net.URLEncoder.encode(token, "UTF-8")
+        return post(endpoint, JSONObject().put("continuation", token), "&ctoken=$enc&continuation=$enc&type=next")
+    }
 
     private fun post(endpoint: String, body: JSONObject, query: String = ""): JSONObject {
         val url = API_BASE + endpoint + "?prettyPrint=false" + query
@@ -206,7 +241,7 @@ class YtmCatalog(
      * channel) gets them from a search for the artist's name, as before.
      */
     fun detail(browseId: String, kind: YtmKind? = null, fallbackTitle: String = ""): YtmDetail {
-        require(browseId.isNotEmpty() && !needsAccount(browseId)) { "not a public page: $browseId" }
+        require(browseId.isNotEmpty() && (signedIn || !needsAccount(browseId))) { "not a public page: $browseId" }
         val k = kind ?: YtmParse.kindOf(browseId, "")
         val id = if (k == YtmKind.ARTIST) YtmParse.normalizeArtistId(browseId) else browseId
         var d = YtmParse.parseDetail(browse(id), id, k, fallbackTitle)
@@ -365,6 +400,8 @@ object YtmParse {
         when (node) {
             is JSONObject -> {
                 node.optJSONObject("nextContinuationData")?.optString("continuation", "")?.let { if (it.isNotEmpty()) return it }
+                // (the newer form: continuationItemRenderer > continuationEndpoint > continuationCommand.token)
+                node.optJSONObject("continuationCommand")?.optString("token", "")?.let { if (it.isNotEmpty()) return it }
                 for (k in node.keys()) {
                     if (k == "header" || k == "menu") continue
                     val f = continuation(node.opt(k))

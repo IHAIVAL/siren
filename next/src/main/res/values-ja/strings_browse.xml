@@ -285,4 +285,9 @@
     <string name="ytm_miss_failed">このデバイスにはなく、Spotify の検索に失敗しました。もう一度タップしてください。</string>
     <string name="ytm_miss_not_song">探す曲名がありません。</string>
     <string name="ytm_search_failed">YouTube Music を検索できませんでした。</string>
+    <string name="set_ytm_account">YouTube Musicアカウント</string>
+    <string name="ytm_account_note">SirenはYouTubeのログインCookieだけをこの端末に暗号化して保存します。曲はSiren自身のプレーヤーで再生され、バックグラウンドでも続きます。ログアウトしてもSpotifyのログインはそのままです。</string>
+    <string name="ytm_library_signin">YouTube Musicにログインするとライブラリが表示されます。</string>
+    <string name="ytm_library_empty">まだ何もありません。</string>
+    <string name="ytm_library_failed">YouTube Musicのライブラリを読み込めませんでした。</string>
 </resources>

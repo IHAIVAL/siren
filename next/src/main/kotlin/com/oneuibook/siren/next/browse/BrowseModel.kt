@@ -180,7 +180,11 @@ class BrowseModel(
     }
 
     /** The profile the account card and the home avatar show for [s] (only Spotify's until the other sources arrive). */
-    fun profileFor(s: Source): Profile? = if (s == Source.SPOTIFY) profile.value else null
+    fun profileFor(s: Source): Profile? = when (s) {
+        Source.SPOTIFY -> profile.value
+        Source.YTM -> com.oneuibook.siren.next.ytm.YtmAuth.account.value?.let { Profile(it.name, it.photo.ifEmpty { null }) }
+        else -> null
+    }
 
     /**
      * The account popup's sources, in the toggle's order (user 12-05: 내 기기 음악 / Spotify / Apple Music / YouTube Music;
@@ -236,6 +240,10 @@ class BrowseModel(
         when {
             // (on-device music, old m.openItem: a song plays alone, an album or an artist opens its list)
             it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK -> a?.playLocal(listOf(it.id), 0)
+            // (YouTube Music, docs/YTM_MODE.md: a song plays from its stream, an album or playlist opens its page)
+            com.oneuibook.siren.next.ytm.Ytm.isYtmSong(it) -> a?.playYtm(listOf(com.oneuibook.siren.next.ytm.Ytm.ytmItem(it)), 0)
+            it.type == com.oneuibook.siren.next.ytm.Ytm.TYPE_ARTIST -> open(Route.Artist(it))
+            com.oneuibook.siren.next.ytm.Ytm.isYtm(it) -> open(Route.Detail(it))
             com.oneuibook.siren.next.local.LocalLibrary.isLocal(it) -> open(Route.Detail(it))
             it.type == "liked" -> open(Route.Listing(LIKED_TITLE, "liked"))
             it.isTrack || it.type == "episode" || it.type == "chapter" -> a?.playUris(listOf(it.uri), 0)

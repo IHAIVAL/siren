@@ -1,0 +1,88 @@
+package com.oneuibook.siren.next.ytm
+
+import android.content.SharedPreferences
+import com.oneuibook.siren.next.SecureVault
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.security.MessageDigest
+
+/**
+ * The signed-in YouTube Music account (YTM mode, docs/YTM_MODE.md, user 12-12 "유튜브 뮤직 메인 소스").
+ *
+ * Sign-in is YouTube's own page in a WebView ([YtmLogin]); what is kept is the music.youtube.com cookie, encrypted with
+ * [SecureVault] (CLAUDE.md "비밀값"), never in plain prefs or logs. Requests to InnerTube carry it with a SAPISIDHASH
+ * Authorization made from its SAPISID, the way the web app signs its own requests. Only [YtmCatalog] (search, browse,
+ * next, likes, playlist edits) sends these headers; [YtmStream]'s player request stays signed out.
+ */
+object YtmAuth {
+    const val KEY_COOKIE = "ytm_cookie"
+    /** The account's name and picture, kept plain (not secret) so the account card shows them at once. */
+    const val PREF_NAME = "ytm_account_name"
+    const val PREF_PHOTO = "ytm_account_photo"
+
+    data class Account(val name: String, val photo: String)
+
+    @Volatile private var prefs: SharedPreferences? = null
+    @Volatile private var cookie: String? = null
+    private val _account = MutableStateFlow<Account?>(null)
+    /** Null while signed out; the name may be "" until [YtmLibrary.account] has been read. */
+    val account: StateFlow<Account?> = _account
+
+    /** Called once by the app with its "siren" prefs. */
+    @JvmStatic
+    fun init(p: SharedPreferences) {
+        prefs = p
+        cookie = SecureVault.get(p, KEY_COOKIE)?.takeIf { sapisid(it) != null }
+        _account.value = if (cookie == null) null else Account(p.getString(PREF_NAME, "") ?: "", p.getString(PREF_PHOTO, "") ?: "")
+    }
+
+    val signedIn: Boolean get() = cookie != null
+
+    /** Keeps a signed-in cookie; false (nothing kept) when it has no SAPISID or the vault could not encrypt. */
+    fun save(c: String): Boolean {
+        val clean = c.trim()
+        if (sapisid(clean) == null) return false
+        val p = prefs ?: return false
+        if (!SecureVault.put(p, KEY_COOKIE, clean)) return false
+        cookie = clean
+        _account.value = Account(p.getString(PREF_NAME, "") ?: "", p.getString(PREF_PHOTO, "") ?: "")
+        return true
+    }
+
+    fun setProfile(name: String, photo: String) {
+        if (cookie == null) return
+        prefs?.edit()?.putString(PREF_NAME, name)?.putString(PREF_PHOTO, photo)?.apply()
+        _account.value = Account(name, photo)
+    }
+
+    fun signOut() {
+        prefs?.let { SecureVault.remove(it, KEY_COOKIE); it.edit().remove(PREF_NAME).remove(PREF_PHOTO).apply() }
+        cookie = null
+        _account.value = null
+    }
+
+    /** The headers for [YtmCatalog]'s `auth`, null while signed out. */
+    @JvmStatic
+    fun headers(): Map<String, String>? = headersFor(cookie ?: return null, System.currentTimeMillis() / 1000)
+
+    fun headersFor(cookie: String, nowSec: Long, origin: String = YtmCatalog.ORIGIN): Map<String, String>? {
+        val sid = sapisid(cookie) ?: return null
+        return linkedMapOf(
+            "Cookie" to cookie,
+            "Authorization" to "SAPISIDHASH ${nowSec}_${sapisidHash(sid, nowSec, origin)}",
+            "X-Goog-AuthUser" to "0",
+            "X-Origin" to origin,
+        )
+    }
+
+    /** SHA-1 hex of "<time> <SAPISID> <origin>". */
+    fun sapisidHash(sapisid: String, nowSec: Long, origin: String): String =
+        MessageDigest.getInstance("SHA-1").digest("$nowSec $sapisid $origin".toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /** The cookie's SAPISID (or __Secure-3PAPISID), null when it is not a signed-in cookie. */
+    fun sapisid(cookie: String): String? {
+        val parts = cookie.split(';').map { it.trim() }
+        fun v(name: String) = parts.firstOrNull { it.startsWith("$name=") }?.substringAfter('=')?.takeIf { it.isNotEmpty() }
+        return v("SAPISID") ?: v("__Secure-3PAPISID")
+    }
+}

@@ -156,6 +156,10 @@ class SirenApp : Application() {
         val prefs = getSharedPreferences("siren", Context.MODE_PRIVATE)
         store = PlayerStore()
         lyricOffsets = com.oneuibook.siren.next.lyrics.LyricOffsets(prefs)
+        com.oneuibook.siren.next.ytm.YtmAuth.init(prefs)
+        // (YTM mode: a kept account whose name and picture were never read gets them once, in the background)
+        if (com.oneuibook.siren.next.ytm.YtmAuth.account.value?.name?.isEmpty() == true)
+            Thread { runCatching { com.oneuibook.siren.next.ytm.Ytm.library.account() } }.start()
         // (the emulator checks' build talks to a made-up Spotify, see ci/Ci.kt)
         val ci = com.oneuibook.siren.next.ci.Ci.on
         val http = if (ci) com.oneuibook.siren.next.ci.CiSpotify.http else com.oneuibook.siren.next.spotify.UrlHttp
