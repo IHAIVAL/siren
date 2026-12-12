@@ -5158,3 +5158,18 @@ P2:
 - YouTube Music 곡: Canvas는 같은 곡의 Spotify 곡으로(제목·아티스트·길이, 웹 플레이어 검색 `/search`, 손넘김과 같은 `YtmMatch` 검색어와 판정, 한 실행에 한 번) 받아서 YTM 곡에 보여줌. 짝이 없으면 Canvas 없음으로 보고 Apple 움직이는 커버를 찾음(앨범 이름이 있는 곡만). 로그아웃이거나 검색 실패면 10분 뒤 다시.
 - 테스트: AppleWebTest 8(토큰은 웹 플레이어 것만·카탈로그 호스트에만, 만료 토큰 안 씀, 401 한 번 다시, 실패 뒤 쉼, 앨범 영상·노트·Apple 영상 호스트만, 검색, 아티스트 영상, 카탈로그 호스트는 영상 호스트 아님), MotionStoreTest +2, ArtistArtTest +1, CanvasStoreTest +1.
 [실기기]: 자가 진단 `apple motion:` 줄에 "web player token: token read"와 영상 키가 나오는지 / Mercury·Midnights 플레이어와 앨범 페이지에 움직이는 커버 / Imagine Dragons 아티스트 머리가 움직이는지 / YouTube Music 곡에 Canvas.
+### 곡 전환 커버 애니메이션 종류 (12-13, 스레드 "Build cover transition styles", 브랜치 `claude/project-thread-s3io4l`, `claude/siren-next-2.8.0` 8d81255f에서 시작, 49dfb5c2 위로 rebase)
+
+계획: `/mnt/project-files/cover-transitions/COVER_TRANSITIONS_PLAN.md`(Fable, 확정). 사용자 카드 12-13 02:39 KST "6종 모두 넣기", "둘을 따로 설정". 새 라이브러리 없음.
+
+- `ui/ArtChange.kt`: 종류 `blotch`(얼룩 번짐, 기존 1400) `fade`(겹쳐 바뀜 600) `push`(밀어내기 320) `zoom`(줌 520, 두 면 모두 1.00 이상) `iris`(원형 퍼짐 700, 띠 12 %) `wipe`(쓸어 넘김 600, 띠 18 %) `none`, 버튼 전용 `slide`. 숫자는 출발값. 낮은 사양 규칙 하나: 절전이거나 blotch인데 Android 12 이하 → fade 400. `pick`은 계획 3장 표 그대로.
+- 설정 `Looks.artChangeAuto`(`art_change_auto`, 기본 blotch), `artChangeButton`(`art_change_button`, 기본 slide). 모르는 값은 기본값. 설정 백업은 prefs 전체를 다루므로 두 키도 들어감(비밀값 패턴에 걸리지 않음).
+- 곡이 바뀐 프레임(PlayerScreen): 3초 안의 ⏭ ⏮ 누름(밀지 않은 것만, ⏮가 처음으로 돌리기만 할 때는 적지 않음)이 있으면 버튼 설정, 아니면 저절로 설정. 방향은 누른 쪽, 아니면 새 곡이 바로 전 곡일 때만 이전. `none`이면 `Dissolve`를 만들지 않음. 길이는 종류의 ms. 자가 진단 `canvas:` 경로 줄에 `dissolve`/`cross-fade`/`fade`/`push`/`zoom`/`iris`/`wipe`(+ ` (button)`) 또는 `plain (none chosen)`.
+- 버튼 설정이 `slide`가 아니면 한 칸에서도 밀지 않고 곡을 바로 요청 → 그 종류.
+- 그림: 나가는 면(배경+커버+미러, 클립이면 마지막 장) 한 장을 오프스크린 레이어로 두고 종류별 alpha·scale·translationX와 마스크(iris = 방사형, wipe = 선형, `BlendMode.DstIn`, 셰이더 없음). 새 무대 레이어에는 push의 들어옴과 zoom의 줄어듦을 더하고, 두 칸의 잘림과 녹는 경계는 그 이동·배율을 되돌려 화면에서 제자리. 나가는 면은 부모 레이어에 대한 상대 변환이라 화면에서는 계획의 값 그대로. 나가는 면은 자기 무대 칸으로 잘림(push에서 오른쪽 칸 배경이 새 무대를 덮지 않게).
+- 플래토 색: 전환이 도는 동안 그 종류의 ms로 섞음(`ArtChange.blendMs`), 없을 때 400 그대로.
+- 설정 > 재생 > 재생 화면 > "곡 전환 애니메이션"(값: 두 이름) → 하위 페이지 묶음 둘, `Option` 줄 7개씩, 아래 설명. 문자열 `strings_p1.xml` 세 언어.
+- 테스트: 새 `ArtChangeTest`(12개: 시작 전부 덮음/끝 전부 걷힘/되돌아가지 않음, 새 무대 끝 제자리, zoom ≥ 1, push 정확히 한 폭 두 방향, wipe·iris 방향, 낮은 사양, `pick` 네 줄, 기본값 = 지금과 같음, 모르는 키, 버튼 누름 한 번·3초). `DissolveTest`는 그대로(자가 진단 줄 형식 유지).
+- **확인만 한 것(계획 4장, 고치지 않음)**: 두 칸에서 오른쪽 칸(가사·대기열 뒤) 배경은 무대 밖의 `StageBack(shown.art)`라 곡이 바뀐 프레임에 바로 바뀜. 왼쪽 무대만 전환 진행도를 따름. 이건 2.8.0 이전 얼룩 번짐 때부터 같음. 플래토 안쪽 바탕(`StageGround`)도 전환을 따르지 않음.
+- 제안(넣지 않음): 버튼 = 밀기일 때 두 칸·가사 화면에서도 push로 밀기(지금 동작이 바뀜), 설정 화면 안 미리보기.
+- [실기기] 계획 8장: 기본값 그대로(버튼 = 밀기, 곡 끝 = 얼룩 번짐), 저절로 설정 7가지를 곡 끝 가까이로 넘겨 확인(커버·미러·배경 함께, 플래토 색 같은 속도), 버튼 설정을 한 칸·가사 열림·두 칸에서 ⏭ ⏮, Canvas 곡에서 곡으로, 폴드 울트라 메인·커버 화면, 와이드 폴드, 폰, 자가 진단 `canvas:` 줄.
