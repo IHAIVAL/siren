@@ -174,7 +174,26 @@ object Pairs {
      * lyrics take the page's lines ([retime]). Null as they return null.
      */
     fun lay(r: Lyrics, pairs: List<PageLine>, wantKo: Boolean, keepMissing: Keep = Keep.ALL): Lyrics? = ordered(pairs).let { p ->
-        if (r.wordSynced) overlay(r, p, wantKo) else retime(r, p, wantKo, keepMissing)
+        (if (r.wordSynced) overlay(r, p, wantKo) else retime(r, p, wantKo, keepMissing))?.let(::repeats)
+    }
+
+    /**
+     * A sung line the page gave nothing for takes what the same line has elsewhere in the song (b84, user 12-12 "괴꽃 막줄은
+     * 아직도 번역 안붙음": the last "すぎてく日々には鈍感な君へ" bare while the same words earlier had theirs). Only lines
+     * with the very same text ([norm], at least 4 letters).
+     */
+    fun repeats(r: Lyrics): Lyrics {
+        val known = HashMap<String, Line>()
+        for (l in r.lines) if (!l.trans.isNullOrEmpty()) norm(l.text).takeIf { it.length >= 4 }?.let { known.putIfAbsent(it, l) }
+        if (known.isEmpty()) return r
+        var changed = false
+        val lines = r.lines.map { l ->
+            if (!l.trans.isNullOrEmpty() || l.credit) return@map l
+            val k = known[norm(l.text)] ?: return@map l
+            changed = true
+            l.copy(trans = k.trans, pron = l.pron ?: k.pron)
+        }
+        return if (changed) r.copy(lines = lines) else r
     }
 
     /**
@@ -251,10 +270,25 @@ object Pairs {
         val first = IntArray(pairs.size) { -1 }
         val last = IntArray(pairs.size) { -1 }
         val starts = BooleanArray(ns)
+        // (b84, replica: "彼の目に宿る I はtrue" showed again on "true “That's the replica.”") a later synced line counts as
+        // the page line's only when what is left of the page line's letters after the lines before fills half of it (the
+        // alignment's end may reach far into a line for a few letters)
+        fun reach(j: Int, k: Int, z: Int): Int {
+            var rem = norms[j].length - (start[k + 1] - at[j])
+            var e = k
+            for (x in k + 1..z) {
+                val len = start[x + 1] - start[x]
+                if (len == 0) { e = x; continue }
+                if (minOf(rem, len) * 2 < len) break
+                e = x; rem -= len
+            }
+            return e
+        }
         for (j in pairs.indices) {
             if (at[j] < 0) continue
             val k = lineOf(at[j])
-            first[j] = k; last[j] = maxOf(k, lineOf(maxOf(at[j], endAt[j] - 1)))
+            val z = maxOf(k, lineOf(maxOf(at[j], endAt[j] - 1)))
+            first[j] = k; last[j] = if (z > k) reach(j, k, z) else z
             starts[k] = true
             pairs[j].ko?.takeIf { it.isNotEmpty() }?.let { (ko[k] ?: ArrayList<String>().also { l -> ko[k] = l }) += it }
             (pron[k] ?: ArrayList<String?>().also { l -> pron[k] = l }) += pairs[j].pron
@@ -447,7 +481,7 @@ object Pairs {
             // the page's own pronunciation over the app's (user 12-01)
             l.copy(trans = tr.ifEmpty { l.trans }, pron = if (allPron) part.joinToString(" ") { it.pron!! } else l.pron)
         }
-        return r.copy(lines = lines) to matched
+        return repeats(r.copy(lines = lines)) to matched
     }
 
     fun similarity(a: String, b: String): Float {
