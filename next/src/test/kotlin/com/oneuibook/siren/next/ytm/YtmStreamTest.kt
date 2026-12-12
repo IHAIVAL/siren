@@ -65,7 +65,7 @@ class YtmStreamTest {
     private var refuse: (ua: String, from: Long) -> Int? = { _, _ -> null }
 
     @Before fun setUp() {
-        YtmStream.forget(); YtmStream.clock = { now }
+        YtmStream.forget(); YtmStream.clock = { now }; YtmStream.useItx = false
         YtmStream.fetch = { _, ua, from, to ->
             fetched += Triple(ua, from, to)
             refuse(ua, from)?.let { throw YtmFetchError(it) }
@@ -74,7 +74,7 @@ class YtmStreamTest {
     }
     @After fun tearDown() {
         YtmStream.forget(); YtmStream.http = com.oneuibook.siren.next.spotify.UrlHttp; YtmStream.clock = System::currentTimeMillis
-        YtmStream.fetch = YtmRange::httpsFetch
+        YtmStream.fetch = YtmRange::httpsFetch; YtmStream.useItx = true
     }
 
     @Test fun aacFirstThenOpusThenHeAac() {

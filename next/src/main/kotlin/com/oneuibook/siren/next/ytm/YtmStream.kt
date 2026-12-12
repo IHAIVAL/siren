@@ -34,6 +34,8 @@ data class YtmAudio(
     val expiresAtMs: Long,
     /** When it was asked for (wall clock ms). */
     val askedAtMs: Long = 0,
+    /** Other headers the bytes must be fetched with (an InnerTubeX answer's; never a cookie). */
+    val headers: Map<String, String> = emptyMap(),
 ) {
     val codec: String get() = when {
         mime.contains("mp4a.40.2") -> "AAC"
@@ -291,10 +293,48 @@ object YtmStream {
         }
     }
 
+    /** Whether InnerTubeX is asked first (tests of the signed-out clients turn it off). */
+    @Volatile var useItx = true
+
+    /** The extra headers of each address handed out ([YtmAudio.headers]), so the range fetch wears them. */
+    private val minted = ConcurrentHashMap<String, Map<String, String>>()
+
+    /** [url]'s extra headers ([YtmRange.httpsFetch]); empty for the signed-out clients' addresses. */
+    fun headersFor(url: String): Map<String, String> = minted[url].orEmpty()
+
+    private fun remember(a: YtmAudio) {
+        if (a.headers.isEmpty()) return
+        if (minted.size >= 64) minted.clear()
+        minted[a.url] = a.headers
+    }
+
+    /**
+     * InnerTubeX first ([YtmItx], signed in when the user is: user card 12-13 "InnerTubeX 라이브러리 추가"), its answer
+     * checked past the first megabyte like any other; then the signed-out clients. Null when it is not set up (tests),
+     * gave nothing, or not the format a playing song reads ([itag]).
+     */
+    private fun askItx(videoId: String, itag: Int, vd: String?, lines: MutableList<String>): YtmAudio? {
+        if (!useItx || !YtmItx.ready) return null
+        val skip = refused.keys.filter { it.startsWith("$videoId|" + YtmItx.ITX_PREFIX) && isRefused(videoId, it.substringAfter('|')) }
+            .mapNotNull { YtmItx.profileOf(it.substringAfter('|')) }.toSet()
+        val a = YtmItx.resolve(videoId, skip, if (YtmAuth.signedIn) null else vd)?.copy(askedAtMs = clock())
+        if (a == null) { lines.add("InnerTubeX: " + (YtmItx.lastLine ?: "nothing")); return null }
+        if (itag != 0 && a.itag != itag) { lines.add(a.client + ": another format (itag ${a.itag}) than the one playing ($itag)"); return null }
+        remember(a)
+        val why = reaches(a)
+        if (why != null) {
+            refuse(videoId, a.client)
+            lines.add(a.client + ": bytes past the first megabyte refused (" + why + ")")
+            return null
+        }
+        return a
+    }
+
     private fun ask(videoId: String, itag: Int = 0): YtmAudio? {
         var vd = visitorData()
         var renewed = false
         val lines = ArrayList<String>()
+        askItx(videoId, itag, vd, lines)?.let { cache[videoId] = it; return it }
         for (c in order()) {
             if (isRefused(videoId, c.label)) { lines.add(c.label + ": passed over (its bytes were refused for this song)"); continue }
             var answer = ask(videoId, c, vd)
@@ -389,7 +429,7 @@ object YtmStream {
 
     /** Forgets every remembered address (tests). */
     fun forget() {
-        cache.clear(); visitor = null; visitorAt = 0L; lastMiss = null; lastBreak = null
+        cache.clear(); visitor = null; visitorAt = 0L; lastMiss = null; lastBreak = null; minted.clear()
         refused.clear(); demoted.clear(); types.clear()
     }
 

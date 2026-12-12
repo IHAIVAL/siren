@@ -175,6 +175,8 @@ class YtmRange(
             try {
                 con.instanceFollowRedirects = false
                 con.connectTimeout = 10_000; con.readTimeout = 20_000
+                // (an InnerTubeX address's own headers: Origin, Referer and the like; never a cookie)
+                for ((k, v) in YtmStream.headersFor(url)) if (!k.equals("User-Agent", true)) con.setRequestProperty(k, v)
                 con.setRequestProperty("User-Agent", ua)
                 val code = con.responseCode
                 if (code !in 200..206) throw YtmFetchError(code)

@@ -38,6 +38,12 @@ object YtmAuth {
 
     val signedIn: Boolean get() = cookie != null
 
+    /**
+     * The signed-in cookie for YouTube Music's own player request ([YtmItx]; user card 12-13 "InnerTubeX 라이브러리
+     * 추가", user "국내는 무료 없다니까?": the user's Premium account plays its songs). Null signed out. Never logged.
+     */
+    fun playerCookie(): String? = cookie
+
     /** Keeps a signed-in cookie; false (nothing kept) when it has no SAPISID or the vault could not encrypt. */
     fun save(c: String): Boolean {
         val clean = c.trim()
