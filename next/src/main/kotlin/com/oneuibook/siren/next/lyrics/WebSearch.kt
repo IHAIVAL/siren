@@ -355,13 +355,19 @@ object WebPage {
      * pronunciation of Japanese lines gives nothing.
      */
     fun extractPairs(lines: List<String>): List<PageLine> {
+        // (b92, user 12-12 風神 "맨막줄 잘림": the last line "はず…だから" lost its translation: the page's own Korean text
+        // right after it ("출처 …", "#태그", "공감") made three Hangul lines in a row, and such a line was dropped whole. A
+        // heading or tag line ends a line's Korean lines; with three in a row, the page's usual one or two are the line's)
+        fun korean(at: Int) = at < lines.size && LyricsText.hasHangul(lines[at]) && !Pairs.isMetaLine(lines[at]) && !lines[at].trimStart().startsWith("#")
+        fun hangulAfter(i: Int): Int { var h = 0; while (h < 3 && korean(i + 1 + h)) h++; return h }
+        val usual = (lines.indices).filter { isForeignLyric(lines[it]) }.map(::hangulAfter).filter { it == 1 || it == 2 }
+            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: 2
         val units = ArrayList<Chunk>()
         var i = 0
         while (i < lines.size) {
             val l = lines[i]
             if (!isForeignLyric(l)) { i++; continue }
-            var h = 0
-            while (h < 3 && i + 1 + h < lines.size && LyricsText.hasHangul(lines[i + 1 + h])) h++
+            val h = hangulAfter(i).let { if (it == 3) usual else it }
             if (h == 1 || h == 2) {
                 units.add(Chunk(i, i + h, l, lines.subList(i + 1, i + 1 + h).map { it.removeSurrounding("(", ")").trim() }))
                 i += 1 + h
