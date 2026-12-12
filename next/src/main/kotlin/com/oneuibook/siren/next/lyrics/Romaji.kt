@@ -9,7 +9,7 @@ package com.oneuibook.siren.next.lyrics
  */
 object Romaji {
     private fun isKana(ch: Char) = ch in 'ぁ'..'ゖ' || ch in 'ァ'..'ヺ' || ch == 'ー' || ch == 'ゝ' || ch == 'ゞ'
-    private fun isHan(ch: Char) = ch in '一'..'鿿' || ch in '㐀'..'䶿' || ch == '々'
+    fun isHan(ch: Char) = ch in '一'..'鿿' || ch in '㐀'..'䶿' || ch == '々'
 
     fun hasKana(s: String?): Boolean = s != null && s.any { isKana(it) && it != 'ー' }
 

@@ -165,14 +165,53 @@ object Pairs {
      * words and times, and only the page's translations and pronunciations are laid on them ([overlay]); line-synced
      * lyrics take the page's lines ([retime]). Null as they return null.
      */
-    fun lay(r: Lyrics, pairs: List<PageLine>, wantKo: Boolean, keepMissing: Keep = Keep.ALL): Lyrics? =
-        if (r.wordSynced) overlay(r, pairs, wantKo) else retime(r, pairs, wantKo, keepMissing)
+    fun lay(r: Lyrics, pairs: List<PageLine>, wantKo: Boolean, keepMissing: Keep = Keep.ALL): Lyrics? = ordered(pairs).let { p ->
+        if (r.wordSynced) overlay(r, p, wantKo) else retime(r, p, wantKo, keepMissing)
+    }
+
+    /**
+     * A page's two Korean lines the right way round (2.5.0 round TR2, user 12-09, You & 合図: the site writes what it
+     * means first and how it sounds second, so Siren showed the sound as the translation and the other way round). The
+     * pages are read "first how it sounds, then what it means" ([fromSequential], Namuwiki's rows); here each line whose
+     * original has kana is read in Hangul ([Romaji.kanaToHangul], kanji left out) and set beside both: when most lines
+     * that tell say the second is the sound, the two change places on the whole page. Pages with one Korean line, or
+     * where the lines don't tell, stay as they are.
+     */
+    fun ordered(pairs: List<PageLine>): List<PageLine> {
+        var keep = 0; var swap = 0
+        for (p in pairs) {
+            val a = p.pron ?: continue
+            val b = p.ko ?: continue
+            val sound = Romaji.kanaToHangul(p.orig.filterNot { Romaji.isHan(it) }) ?: continue
+            val sa = soundsLike(sound, a); val sb = soundsLike(sound, b)
+            if (sa - sb >= ORDER_MARGIN) keep++ else if (sb - sa >= ORDER_MARGIN) swap++
+        }
+        if (swap < 2 || swap <= keep) return pairs
+        return pairs.map { if (it.pron != null && it.ko != null) it.copy(ko = it.pron, pron = it.ko) else it }
+    }
+
+    /** How far apart the two lines' likeness to the sound must be for a line to tell ([ordered]). */
+    private const val ORDER_MARGIN = 0.2f
+
+    /** The share of [sound]'s Hangul syllables found in [line] (each used once). */
+    private fun soundsLike(sound: String, line: String): Float {
+        val want = sound.filter { it in '가'..'힣' }
+        if (want.isEmpty()) return 0f
+        val have = HashMap<Char, Int>()
+        for (c in line) if (c in '가'..'힣') have[c] = (have[c] ?: 0) + 1
+        var hit = 0
+        for (c in want) { val n = have[c] ?: 0; if (n > 0) { hit++; have[c] = n - 1 } }
+        return hit.toFloat() / want.length
+    }
 
     /**
      * The page's translations and pronunciations on the synced lines, whatever the line breaks, the lines left as they
      * are (M1): each page line found in the synced text ([align], as [retime]) goes on the synced line it starts in;
-     * several page lines in one synced line are joined; a page line over several synced lines goes on the first. Synced
-     * lines no page line starts in keep their own. Null when too little of the page is found (as [retime]).
+     * several page lines in one synced line are joined. A page line over several synced lines (2.5.0 round TR1, 怪獣の花唄:
+     * "思い出すのは" + "君の歌" one line on the page, "君の歌" shown with no translation) makes them one shown line when
+     * it can ([MERGE_MAX] lines at most, [MERGE_GAP_MS] apart at most, [MERGE_CHARS] in all, no other page line starting
+     * in them); otherwise each of them shows its translation. Synced lines no page line reaches keep their own. Null when
+     * too little of the page is found (as [retime]).
      */
     fun overlay(r: Lyrics, pairs: List<PageLine>, wantKo: Boolean): Lyrics? {
         if (!r.synced || r.lines.isEmpty() || pairs.size < 3) return null
@@ -196,20 +235,66 @@ object Pairs {
         if (foundLines < 3 || !pageEnough && covered.count { it } * 10 < s.length * 6) return null
         val ko = arrayOfNulls<MutableList<String>>(ns)
         val pron = arrayOfNulls<MutableList<String?>>(ns)
+        fun lineOf(c: Int): Int { var k = 0; while (k + 1 < ns && start[k + 1] <= c) k++; return k }
+        val first = IntArray(pairs.size) { -1 }
+        val last = IntArray(pairs.size) { -1 }
+        val starts = BooleanArray(ns)
         for (j in pairs.indices) {
             if (at[j] < 0) continue
-            var k = 0
-            while (k + 1 < ns && start[k + 1] <= at[j]) k++
+            val k = lineOf(at[j])
+            first[j] = k; last[j] = maxOf(k, lineOf(maxOf(at[j], endAt[j] - 1)))
+            starts[k] = true
             pairs[j].ko?.takeIf { it.isNotEmpty() }?.let { (ko[k] ?: ArrayList<String>().also { l -> ko[k] = l }) += it }
             (pron[k] ?: ArrayList<String?>().also { l -> pron[k] = l }) += pairs[j].pron
         }
-        val lines = r.lines.mapIndexed { k, l ->
-            val tr = ko[k]?.joinToString(" ")
-            val pr = pron[k]?.takeIf { p -> p.all { !it.isNullOrEmpty() } }?.joinToString(" ")
-            if (tr == null && pr == null) l
-            else l.copy(trans = if (wantKo && tr != null) tr else l.trans, pron = pr ?: l.pron)
+        // (TR1) the synced lines a page line runs over after its first: one shown line with the first, or its translation
+        val mergeTo = IntArray(ns) { -1 }
+        val borrowed = arrayOfNulls<PageLine>(ns)
+        for (j in pairs.indices) {
+            val k0 = first[j]; val k1 = last[j]
+            if (k0 < 0 || k1 <= k0) continue
+            val ok = k1 - k0 + 1 <= MERGE_MAX && start[k1 + 1] - start[k0] <= MERGE_CHARS &&
+                (k0 + 1..k1).none { starts[it] || mergeTo[it] >= 0 } && mergeTo[k0] < 0 &&
+                (k0 until k1).all { r.lines[it + 1].startMs - endOf(r.lines[it]) <= MERGE_GAP_MS }
+            if (ok) for (k in k0 + 1..k1) mergeTo[k] = k0
+            else for (k in k0 + 1..k1) if (!starts[k] && borrowed[k] == null) borrowed[k] = pairs[j]
+        }
+        val lines = ArrayList<Line>(ns)
+        for (k in 0 until ns) {
+            if (mergeTo[k] >= 0) continue
+            var l = r.lines[k]
+            val tail = (k + 1 until ns).takeWhile { mergeTo[it] == k }
+            if (tail.isNotEmpty()) l = joined(listOf(l) + tail.map { r.lines[it] })
+            val tr = ko[k]?.joinToString(" ") ?: borrowed[k]?.ko?.takeIf { it.isNotEmpty() }
+            val pr = (pron[k]?.takeIf { p -> p.all { !it.isNullOrEmpty() } }?.joinToString(" ")) ?: borrowed[k]?.pron?.takeIf { it.isNotEmpty() }
+            lines += if (tr == null && pr == null) l
+                else l.copy(trans = if (wantKo && tr != null) tr else l.trans, pron = pr ?: l.pron)
         }
         return r.copy(lines = lines)
+    }
+
+    /** At most this many synced lines become one shown line under one page line (TR1, my numbers). */
+    const val MERGE_MAX = 3
+    /** ... sung at most this far apart, ms ... */
+    const val MERGE_GAP_MS = 1_500L
+    /** ... and at most this many letters in all (without spaces and marks). */
+    const val MERGE_CHARS = 40
+
+    /** Where a synced line's singing ends: its own end, its last word's, or its start. */
+    private fun endOf(l: Line): Long = if (l.explicitEnd) l.endMs else l.words?.lastOrNull()?.endMs ?: l.startMs
+
+    /** Synced lines as one (TR1): the first's start, the texts and words in a row with a space between, the last's end. */
+    private fun joined(ls: List<Line>): Line {
+        val a = ls.first(); val z = ls.last()
+        val words = if (ls.all { !it.words.isNullOrEmpty() }) ls.flatMapIndexed { i, l ->
+            val w = l.words!!
+            if (i == ls.size - 1) w else w.dropLast(1) + w.last().let { it.copy(text = it.text.trimEnd() + " ") }
+        } else null
+        val end = if (z.explicitEnd) z.endMs else 0L
+        return a.copy(endMs = end, text = ls.joinToString(" ") { it.text.trim() }, words = words,
+            trans = ls.mapNotNull { it.trans?.takeIf { t -> t.isNotBlank() } }.joinToString(" ").ifEmpty { null },
+            pron = ls.mapNotNull { it.pron?.takeIf { t -> t.isNotBlank() } }.joinToString(" ").ifEmpty { null },
+            explicitEnd = z.explicitEnd)
     }
 
     /** What [retime] does with a page's lines not found in the synced text. */
@@ -315,8 +400,9 @@ object Pairs {
     }
 
     /** The page's translations put on the synced lines they match (a line may be two or three page lines in a row). */
-    fun apply(r: Lyrics, pairs: List<PageLine>): Pair<Lyrics, Int> {
-        if (pairs.isEmpty()) return r to 0
+    fun apply(r: Lyrics, pairs0: List<PageLine>): Pair<Lyrics, Int> {
+        if (pairs0.isEmpty()) return r to 0
+        val pairs = ordered(pairs0)
         val normPairs = pairs.map { norm(it.orig) }
         var matched = 0
         var cursor = 0

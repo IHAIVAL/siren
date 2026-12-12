@@ -75,11 +75,14 @@ class LyricsLookupTest {
         val page = listOf(PageLine("hello world", "안녕 세상"), PageLine("again", "다시"), PageLine("next line here we go", "다음 줄 간다"),
             PageLine("last one now", "마지막"))
         val r = onLyrics(base, page, YureFill.LABEL, Pairs.Keep.BETWEEN)!!
-        assertEquals("the lines stay", base.lines.map { it.text }, r.lines.map { it.text })
-        assertEquals("their starts stay", base.lines.map { it.startMs }, r.lines.map { it.startMs })
-        assertEquals("their ends stay", base.lines.map { it.endMs }, r.lines.map { it.endMs })
-        assertEquals("their word timing stays", base.lines.map { it.words }, r.lines.map { it.words })
-        assertEquals(listOf("안녕 세상 다시", "다음 줄 간다", null, "마지막"), r.lines.map { it.trans })
+        // (2.5.0 round TR1, 怪獣の花唄: the page line over the 2nd and 3rd synced lines makes them one shown line, so the
+        // 3rd is no longer left without its translation; the words and their times are the synced ones, in a row)
+        assertEquals("the lines stay, the two under one page line as one", listOf("hello world again", "next line here we go", "last one now"), r.lines.map { it.text })
+        assertEquals("their starts stay", listOf(1000L, 6000L, 13000L), r.lines.map { it.startMs })
+        assertEquals("their ends stay", listOf(4000L, 11000L, 15000L), r.lines.map { it.endMs })
+        assertEquals("their word timing stays", base.lines.flatMap { l -> l.words!!.map { it.startMs to it.durMs } }, r.lines.flatMap { l -> l.words!!.map { it.startMs to it.durMs } })
+        assertEquals("next line here we go", r.lines[1].words!!.joinToString("") { it.text })
+        assertEquals(listOf("안녕 세상 다시", "다음 줄 간다", "마지막"), r.lines.map { it.trans })
         assertEquals("yure.me · " + AppleTtml.NAME, r.source)
     }
 

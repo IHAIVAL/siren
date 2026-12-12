@@ -293,9 +293,10 @@ class LyricsStore(
         /**
          * The rule a page's lines were laid on synced lyrics with; kept lyrics from a page under an older one are looked
          * up again. 1: 0.0.17, the lines a page has between found ones are kept (Pairs.Keep.BETWEEN). 2: 2.0.0 b68 M1/M2,
-         * word-synced lyrics keep their lines (Pairs.lay), page lines timed inside their line's span.
+         * word-synced lyrics keep their lines (Pairs.lay), page lines timed inside their line's span. 3: the 2.5.0 round,
+         * a page line over several synced lines (TR1) and the page's two Korean lines the right way round (TR2).
          */
-        const val RULES = 2
+        const val RULES = 3
     }
 }
 
