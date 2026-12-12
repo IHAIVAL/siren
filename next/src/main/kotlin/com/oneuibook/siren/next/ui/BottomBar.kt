@@ -268,6 +268,8 @@ fun BottomBar(
     val bandNow = rememberUpdatedState(band)
     val dragNow = rememberUpdatedState(onOpenDrag)
     val releaseNow = rememberUpdatedState(onOpenRelease)
+    val view = androidx.compose.ui.platform.LocalView.current
+    val selectedNow = rememberUpdatedState(selected)
     val touch = Modifier.offset(0.dp, band.dp).fillMaxWidth().height((heightDp - band).coerceAtLeast(0f).dp)
     val touchIn = touch
         .pointerInput(g, slots, playing, band) {
@@ -277,7 +279,7 @@ fun BottomBar(
                 val ft = g.foldTab
                 when {
                     mini != null && miniShow > 0.5f && x in mini.l..mini.r && y in mini.t..mini.b ->
-                        if (x >= mini.r - 14f - 40f) app.play.toggle() else onOpenPlayer()
+                        if (x >= mini.r - 14f - 40f) { Haptics.play(view, Haptics.Kind.PLAY); app.play.toggle() } else onOpenPlayer()
                     ft != null && collapse > 0.5f && x in ft.l..ft.r && y in ft.t..ft.b -> m.go(first)
                     x in g.pill.l..g.pill.r && y in g.pill.t..g.pill.b -> {
                         if (searchNow.value > 0.5f) {
@@ -287,6 +289,7 @@ fun BottomBar(
                         else if (collapse > 0.5f) m.select(Tab.SEARCH)
                         else {
                             val i = ((x - g.pill.l - 5f) / ((g.pill.w - 10f) / slots.size)).toInt().coerceIn(0, slots.size - 1)
+                            if (i != selectedNow.value) Haptics.play(view, Haptics.Kind.TAB)
                             if (slots[i] == "search") m.select(Tab.SEARCH) else m.go(slots[i])
                         }
                     }
@@ -324,7 +327,7 @@ fun BottomBar(
                 if (!onMini()) return@detectDragGestures
                 val dx = total.x / density; val dy = total.y / density
                 when {
-                    abs(dx) > 60f && abs(dx) > abs(dy) -> if (dx < 0) app.play.next() else app.play.previous()
+                    abs(dx) > 60f && abs(dx) > abs(dy) -> { Haptics.play(view, Haptics.Kind.SKIP); if (dx < 0) app.play.next() else app.play.previous() }
                     dy < -24f -> onOpenPlayer()
                 }
             }) { ch, d ->

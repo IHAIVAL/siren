@@ -638,7 +638,16 @@ abstract class BehaviourRig {
         val was = app.store.value.playback.playing
         val play = textAt(app.getString(if (was) com.oneuibook.siren.next.R.string.a11y_pause else com.oneuibook.siren.next.R.string.a11y_play))
         if (play == null) check("P5", "⏯ 버튼", false, "button not found")
-        else { f.sent.clear(); tap(play.first, play.second); check("P5", "⏯ 누르면 일시정지/재생", app.store.value.playback.playing != was, f.sent.joinToString().take(100)) }
+        else {
+            f.sent.clear()
+            val felt = java.util.Collections.synchronizedList(ArrayList<Haptics.Kind>())
+            Haptics.trace = { felt += it }
+            tap(play.first, play.second)
+            Haptics.trace = null
+            check("P5", "⏯ 누르면 일시정지/재생", app.store.value.playback.playing != was, f.sent.joinToString().take(100))
+            // (BitChord study 12-12: a short haptic for the press, by its meaning)
+            check("P5H", "⏯ 누르면 짧은 햅틱 (재생/일시정지)", felt.toList() == listOf(Haptics.Kind.PLAY), "haptics=$felt")
+        }
         // P9 (Ally QA 12-06): repeat names the mode it went to in a short toast, as old repeatBtn did (Next showed none)
         textAt(app.getString(com.oneuibook.siren.next.R.string.a11y_repeat))?.let { rp ->
             val before = app.store.value.repeat

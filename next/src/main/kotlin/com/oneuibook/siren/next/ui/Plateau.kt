@@ -602,8 +602,12 @@ private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float,
     val desc = stringResource(label)
     val mark = when (g) { Glyph.PLAY, Glyph.PAUSE -> "play"; Glyph.NEXT -> "next"; Glyph.PREV -> "prev"; Glyph.SHUFFLE -> "shuffle"
         Glyph.REPEAT, Glyph.REPEAT_ONE -> "repeat"; Glyph.PLUS, Glyph.CHECK -> "plus"; Glyph.HEART, Glyph.HEART_FILL -> "like"; Glyph.MORE_V -> "more_p"; else -> "" }
+    // (BitChord study 12-12: a short haptic by meaning for play/pause, skip and a like)
+    val haptic = when (g) { Glyph.PLAY, Glyph.PAUSE -> Haptics.Kind.PLAY; Glyph.NEXT, Glyph.PREV -> Haptics.Kind.SKIP
+        Glyph.PLUS, Glyph.HEART -> Haptics.Kind.LIKE; else -> null }
+    val view = androidx.compose.ui.platform.LocalView.current
     Box(Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark).menuAnchor(mark)).graphicsLayer { alpha = item.alpha }
-        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
+        .clickable(remember { MutableInteractionSource() }, null, onClick = { haptic?.let { Haptics.play(view, it) }; onClick() })
         .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
         // (the glyph at its own size, old IconView.sizeDp, not its box's share)
         GlyphIcon(g, color, Modifier.requiredSize((item.sp * glyph).dp))
