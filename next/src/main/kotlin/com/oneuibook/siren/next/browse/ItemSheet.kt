@@ -217,7 +217,7 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
         }
 
         fun share(c: Context, it: BrowseItem): Boolean {
-            val url = webUrl(it.uri) ?: return false
+            val url = webUrl(it.uri) ?: YtmPages.webUrl(it) ?: return false
             val text = listOf(it.title, it.subtitle).filter { s -> s.isNotBlank() }.joinToString(" · ")
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, if (text.isEmpty()) url else "$text\n$url")
             return runCatching { c.startActivity(Intent.createChooser(send, c.getString(R.string.share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess

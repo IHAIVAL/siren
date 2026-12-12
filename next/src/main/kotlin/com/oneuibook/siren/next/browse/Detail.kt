@@ -102,16 +102,27 @@ object DetailLoad {
 
 /** Album / playlist / show page: cover, title, its line in the accent, play and shuffle, the songs, count and length. */
 @Composable
-fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues) {
+fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: PaddingValues) {
     val look = LocalLook.current
     val ctx = LocalContext.current
     val liked by m.checks.collectAsState()
     var attempt by remember { mutableStateOf(0) }
-    val got = rememberLoaded(m.spotify, item.uri to attempt) { DetailLoad.tracks(m.spotify, item) }
+    // (YTM mode, docs/YTM_MODE.md: a YouTube Music album or playlist is this same page, read from YouTube Music; its
+    // header fills in what the card that opened it didn't have)
+    val ytm = com.oneuibook.siren.next.ytm.Ytm.isYtm(opened)
+    val ytmPage = if (ytm) rememberYtmPage(opened, attempt) else null
+    val got = ytmPage?.map { it.songs } ?: rememberLoaded(m.spotify, opened.uri to attempt) { DetailLoad.tracks(m.spotify, opened) }
+    val item = (ytmPage as? Loaded.Ok)?.value?.head ?: opened
     val tracks = (got as? Loaded.Ok)?.value.orEmpty()
-    if (tracks.isNotEmpty()) LaunchedEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
+    if (tracks.isNotEmpty() && !ytm) LaunchedEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
     fun play(i: Int, shuffle: Boolean = false) {
         if (tracks.isEmpty()) return
+        if (ytm) {
+            // (the page's songs from YouTube Music's stream, the rest of the page as the queue)
+            val songs = tracks.map { com.oneuibook.siren.next.ytm.Ytm.ytmItem(it) }
+            if (shuffle) a.playYtm(songs.shuffled(), 0, item.uri, item.title) else a.playYtm(songs, i, item.uri, item.title)
+            return
+        }
         val uris = tracks.map { it.uri }
         if (shuffle) a.playUris(uris.shuffled(), 0) else a.playContext(item.uri, uris.getOrNull(i), uris, i)
     }
@@ -120,13 +131,14 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     // the artist and the album's name both the same)
     val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
     val albumArtist = item.artistName.ifEmpty { tracks.firstOrNull()?.artistName.orEmpty() }
-    if (app != null && DetailLoad.isAlbum(item) && albumArtist.isNotEmpty()) LaunchedEffect(item.uri, albumArtist) { app.followAlbumPage(item.uri, albumArtist, item.title, true) }
-    val motionPages = app?.let { a0 -> if (DetailLoad.isAlbum(item)) a0.motion.pages.collectAsState().value else null }
+    val isAlbum = DetailLoad.isAlbum(item) || item.type == com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM
+    if (app != null && isAlbum && albumArtist.isNotEmpty()) LaunchedEffect(item.uri, albumArtist) { app.followAlbumPage(item.uri, albumArtist, item.title, true) }
+    val motionPages = app?.let { a0 -> if (isAlbum) a0.motion.pages.collectAsState().value else null }
     val motionClip = motionPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
-    val notesPages = app?.let { a0 -> if (DetailLoad.isAlbum(item)) a0.notes.ready.collectAsState().value else null }
+    val notesPages = app?.let { a0 -> if (isAlbum) a0.notes.ready.collectAsState().value else null }
     val albumNotes = notesPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
     var notesOpen by remember { mutableStateOf(false) }
-    if (DetailLoad.isAlbum(item)) AlbumBody(m, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
+    if (isAlbum) AlbumBody(m, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
         { i, sh -> play(i, sh) }, if (m.playlists != null && tracks.any { it.isTrack }) ({ pageMenu = true }) else null, { attempt++ })
     else PageFrame(item.title, padding, onBack = { m.back() }) {
         item(key = "head") {
@@ -202,7 +214,11 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
     val look = if (bg != null) ArtistLook.of(base, bg, 0, 0) else base
     val move = LocalSplitMove.current
     val first = tracks.firstOrNull { it.artistName == albumArtist && it.artistUri.isNotEmpty() }
-    val onArtist: (() -> Unit)? = first?.let { t -> { m.open(Route.Artist(BrowseItem("artist", t.artistUri.substringAfterLast(':'), t.artistUri, albumArtist))) } }
+    val ytm = com.oneuibook.siren.next.ytm.Ytm.isYtm(item)
+    // (a YouTube Music album's artist is its header's channel: that artist's YouTube Music page)
+    val onArtist: (() -> Unit)? = if (ytm) item.artistUri.ifEmpty { null }?.let { id ->
+        { m.openYtm(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ARTIST, id, albumArtist)) }
+    } else first?.let { t -> { m.open(Route.Artist(BrowseItem("artist", t.artistUri.substringAfterLast(':'), t.artistUri, albumArtist))) } }
     val meta = AlbumHead.meta(tracks.firstOrNull()?.genres?.firstOrNull(), item.releaseDate.ifEmpty { tracks.firstOrNull()?.releaseDate.orEmpty() })
     val menu = LocalItemMenu.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -217,7 +233,8 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
                 avatar = {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         RoundBarButton(BIcon.LINK, ctx.getString(R.string.share)) { ItemMenu.share(ctx, item) }
-                        if (menu != null) RoundBarButton(BIcon.MORE_V, "more") { menu(item) }
+                        // (the item menu is Spotify's: save, open in Spotify; a YouTube Music album has none of those)
+                        if (menu != null && !ytm) RoundBarButton(BIcon.MORE_V, "more") { menu(item) }
                     }
                 }) {
                 item(key = "head") {

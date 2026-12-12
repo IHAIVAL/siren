@@ -183,19 +183,33 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     val base = LocalLook.current
     val ctx = LocalContext.current
     val liked by m.checks.collectAsState()
-    val info = rememberLoaded(m.spotify, "artist:" + item.id) { Items.item(m.spotify.get("/artists/${item.id}")) ?: item }
+    // (YTM mode, docs/YTM_MODE.md: a YouTube Music artist is this same page, read from YouTube Music in one answer —
+    // its songs, albums and singles, "fans also like" and description — then its all-songs list behind it)
+    val ytm = com.oneuibook.siren.next.ytm.Ytm.isYtm(item)
+    val yp = if (ytm) rememberYtmPage(item) else null
+    val ypage = (yp as? Loaded.Ok)?.value
+    val ytmMore = if (ytm) rememberYtmMore(ypage?.moreSongs.orEmpty()) else emptyList()
+    val info = yp?.map { it.head } ?: rememberLoaded(m.spotify, "artist:" + item.id) { Items.item(m.spotify.get("/artists/${item.id}")) ?: item }
     val artist = (info as? Loaded.Ok)?.value ?: item
-    val top = rememberLoaded(m.spotify, "top:" + item.id) { ArtistLoad.top(m.spotify, item) }
-    val rel = rememberLoaded(m.spotify, "rel:" + item.id) { ArtistLoad.releases(m.spotify, item) }
+    val top = yp?.map { it.songs } ?: rememberLoaded(m.spotify, "top:" + item.id) { ArtistLoad.top(m.spotify, item) }
+    val rel = yp?.map { it.releases } ?: rememberLoaded(m.spotify, "rel:" + item.id) { ArtistLoad.releases(m.spotify, item) }
     // (old: the search's songs show first, the web player's real ones replace them with "Fans also like" and "About")
-    val ov = rememberLoaded(m.spotify, "ov:" + item.id) { ArtistLoad.overview(m.spotify, item) }
+    val ov = yp?.map { p -> JSONObject().also { o -> YtmPages.aboutJson(p.about)?.let { o.put("about", it) } } }
+        ?: rememberLoaded(m.spotify, "ov:" + item.id) { ArtistLoad.overview(m.spotify, item) }
     val ovJ = (ov as? Loaded.Ok)?.value
-    val topL = Items.tracksOf(ovJ?.optJSONArray("tracks"), 10).ifEmpty { (top as? Loaded.Ok)?.value.orEmpty() }
-    if (topL.isNotEmpty()) LaunchedEffect(topL) { m.liked.check(topL.map { it.id }) }
+    val topL = (if (ytm) ytmMore else Items.tracksOf(ovJ?.optJSONArray("tracks"), 10)).ifEmpty { (top as? Loaded.Ok)?.value.orEmpty() }
+    if (topL.isNotEmpty() && !ytm) LaunchedEffect(topL) { m.liked.check(topL.map { it.id }) }
     var allTop by rememberSaveable(item.id) { mutableStateOf(false) }
     var filter by rememberSaveable(item.id) { mutableIntStateOf(0) }
-    val follow = rememberFollow(m, item.id)
+    // (following is Spotify's; a YouTube Music artist has no follow button here)
+    val follow = if (ytm) null else rememberFollow(m, item.id)
     fun play(i: Int, shuffle: Boolean = false) {
+        if (ytm) {
+            val songs = topL.map { com.oneuibook.siren.next.ytm.Ytm.ytmItem(it) }
+            if (songs.isEmpty()) return
+            if (shuffle) a.playYtm(songs.shuffled(), 0, item.uri, artist.title) else a.playYtm(songs, i, item.uri, artist.title)
+            return
+        }
         val uris = topL.map { it.uri }
         if (shuffle) { if (uris.isNotEmpty()) a.playUris(uris.shuffled(), 0) }
         else a.playContext(item.uri, uris.getOrNull(i), uris, i)
@@ -223,7 +237,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             apple && (keep.due(r) || (r?.found == true && keep.file(item.id, com.oneuibook.siren.next.keep.ArtistKeep.HERO) == null))
         val spotNew = spotImage != null && rec?.spotUrl != spotImage
         if (!spotNew && !appleDue(rec)) return@LaunchedEffect
-        val (country, before) = withContext(Dispatchers.IO) {
+        val (country, before) = if (ytm) "" to com.oneuibook.siren.next.keep.ArtistFetch.hints(item.id) else withContext(Dispatchers.IO) {
             runCatching { m.spotify.fromSaved { m.spotify.get("/me") }.optString("country") }.getOrNull().orEmpty() to
                 (com.oneuibook.siren.next.keep.ArtistFetch.hints(item.id) +
                     runCatching { com.oneuibook.siren.next.keep.ArtistAhead.keptTitles(m.spotify, item.id) }.getOrDefault(emptyList()))
@@ -290,7 +304,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
             }
         }
         }
-        val related = Items.of(ovJ?.optJSONArray("artists")).filter { it.isArtist }
+        val related = ypage?.related ?: Items.of(ovJ?.optJSONArray("artists")).filter { it.isArtist }
         if (related.isNotEmpty()) item(key = "related") {
             val size = rememberWin().squareDp.dp
             Column {

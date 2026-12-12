@@ -5058,3 +5058,16 @@ P2:
 - 공용 변경: `BrowseItem.isArtist`가 `yartist`도 포함(YTM 아티스트도 둥글게, 아티스트 페이지로). YTM 레일은 커버 확대 없음(확대 레일은 사용자가 정한 세 개뿐, HomeMotionTest).
 - 실제 응답 확인(12-12, 클라우드 = 미국 IP, 로그아웃): 홈 = 팟캐스트 선반 + 취향 카드 + 무드 칩뿐, FEmusic_moods_and_genres 404, FEmusic_new_releases_albums 404, 차트 KR = 동영상 차트·인기 아티스트. 픽스처 feed_home_signedout / feed_explore / feed_charts는 그 응답을 줄인 것, 로그인 홈·무드 페이지 픽스처는 같은 모양으로 만든 것.
 - 테스트: YtmFeedTest 14개 추가, 전체 `:next:testDebugUnitTest` 통과. [실기기] 확인 필요: 한국 로그아웃 홈에 선반이 얼마나 오는지, 로그인 홈(빠른 선곡·믹스), 칩 전환, 무드 타일 → 상세, 홈 끝 스크롤 다음 페이지, 곡 탭 재생, 앨범·아티스트 탭 → 페이지.
+
+### YouTube Music 모드 — 앨범·플레이리스트·아티스트 페이지 (12-12, 스레드 "Build YouTube Music album and artist pages", 브랜치 `claude/project-thread-qehpi8`, `claude/project-thread-n5aif5` 7eda60f2 위)
+
+`docs/YTM_MODE.md` "페이지" 몫. 클라이언트는 핵심 스레드의 `Ytm.catalog` 하나(browse만), 항목은 `Ytm.item`(`yalbum`·`yplaylist`·`yartist`, 곡 `ysong`/`yvideo`, uri `ytm:<id>`).
+
+- 페이지는 새로 그리지 않고 기존 것을 씀(요소마다 구현 하나): YTM 앨범 = Spotify 앨범과 같은 `DetailPage` → `AlbumBody`/`AlbumHead`(2.7.0 Apple 스타일), YTM 플레이리스트 = 같은 목록 페이지, YTM 아티스트 = 같은 `ArtistPage`(헤더 사진·Apple 사진/로고 흐름 그대로, 인기곡, 최신 발매, 앨범·싱글 레일, 디스코그래피, 비슷한 아티스트, 소개). 데이터만 `YtmPages`(`browse/YtmPages.kt`)가 InnerTube browse 답에서 채움.
+- 앨범: 헤더의 제목·아티스트(strapline)·연도·커버(1080px로), 곡에 번호·앨범·아티스트 id. 플레이리스트는 `VL` + id로 읽음. 아티스트: 곡은 "노래" 목록 선반에서(답에서 먼저 오는 동영상 캐러셀이 아님, `YtmParse.parseDetail` 수정), 그 선반 제목의 "모든 노래" 재생목록을 뒤에서 20곡까지 읽어 인기곡으로, 싱글 선반("싱글"/Singles/EP)이나 카드 종류로 앨범/싱글 구분, 최신순, "팬들이 좋아할 만한" 아티스트, 설명을 소개 카드로. 팔로우(구독)는 Spotify 것이라 YTM 아티스트에는 버튼 자리만 비움. ⋮(Spotify 항목 메뉴)·＋는 YTM 페이지에 없음(＋는 재생 연결 스레드 몫). 공유는 music.youtube.com 주소.
+- 재생: 재생·셔플·행 탭 → `a.playYtm(곡들, i, 페이지 uri, 제목)` → `LocalPlayback`이 YTM 앨범/플레이리스트/아티스트를 재생 출처(ContextKind)로 표시. 곡에 앨범·아티스트 id를 실어(`LocalSong.ytmAlbum`/`ytmArtist` → `Track.albumId`/`artistId`) 플레이어의 아티스트 탭(플래토)과 커버 뒷면 앨범(이름·아티스트 탭, 곡 탭 재생)이 YTM 페이지로. 곡 정보는 YTM 아티스트 id를 Spotify에 묻지 않음.
+- 검색의 YouTube Music 칩: 아티스트·앨범·플레이리스트 줄을 곡 위에(누르면 위 페이지). 홈 스레드와 정한 진입점 `BrowseModel.openYtm(YtmItem)`(= `openItem(Ytm.item(it))`).
+- 읽은 페이지는 이번 실행 동안 메모리에 40개(다시 열면 바로 그리고 뒤에서 다시 읽음). 메인 스레드에서 묻지 않음(`rememberLoaded`의 첫 값은 메인 스레드에서 load를 부르므로 YTM에는 쓰지 않고 `rememberYtmPage`).
+- 테스트: `YtmPagesTest` 9개(앨범 머리·번호·id, 다시 열기, 아티스트 노래 선반·사진·소개, 앨범/싱글 최신순·비슷한 아티스트, 모든 노래 목록 한 번만, VL id, 연도·종류·카드 아티스트·그림 크기, 공유 주소, 소개 글), `AlbumPageTest`/`AlbumPageWideTest`에 YTM 앨범 그림 2개(`album_ytm_narrow.png`, `album_ytm_wide.png`: 같은 머리, 헤더의 아티스트, 재생 → YTM 곡 4개·앨범 uri). 픽스처는 InnerTube 모양으로 손으로 씀: 클라우드에서 `www.youtube.com/youtubei/v1`(WEB_REMIX)은 답하지만 이 지역에는 노래·앨범이 없음(동영상·재생목록만), `music.youtube.com`은 막힘.
+- 범위 밖(제안): 긴 플레이리스트 다음 페이지(지금 첫 답의 곡만, 보통 100곡), 아티스트 전체 디스코그래피 페이지(지금 선반의 카드만), YTM 아티스트 구독, 동영상 선반.
+[실기기]: 검색 YouTube Music 칩 → 아티스트(예: Vaundy) 페이지에 사진·인기곡·앨범·싱글·비슷한 아티스트가 나오는지 / 앨범을 열면 커버·제목·아티스트·연도·곡 번호 / 재생·셔플·곡 탭이 YTM으로 재생되고 재생 중 표시에 앨범 이름 / 플레이리스트 페이지 / 플레이어에서 아티스트 이름 탭, 커버 뒷면의 앨범·아티스트 탭이 YTM 페이지로 / 공유가 music.youtube.com 주소.
