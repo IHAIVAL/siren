@@ -114,7 +114,7 @@ class FillTest {
     @Test
     fun tistoryPostsFirstThenTheOtherPages() {
         val searches = ArrayList<String>()
-        val fetched = ArrayList<String>()
+        val fetched = java.util.Collections.synchronizedList(ArrayList<String>())
         val http = LyricsHttp { url, _, _ -> fetched += url; if (url.contains("tistory")) blog else null }
         val web = WebSearch(http) { searches += it; listOf("https://m.blog.naver.com/someone/1", "https://lyric.tistory.com/12", "https://example.com/yoasobi") }
         val found = Found(web)
@@ -124,7 +124,9 @@ class FillTest {
         assertNotNull(t); assertTrue(t!!.source.startsWith("Tistory"))
         fetched.clear()
         assertNull(WebFill(http, found, WebFill.OTHERS).fill(q, synced, true))
-        assertEquals(listOf("https://m.blog.naver.com/someone/1", "https://example.com/yoasobi"), fetched.filter { !it.contains("tistory") }.take(2))
+        // pages are fetched three at once (2.0.1 Q4), so the order the requests start in is not fixed; the order they are
+        // used in is Pages.inOrder's
+        assertEquals(setOf("https://m.blog.naver.com/someone/1", "https://example.com/yoasobi"), fetched.filter { !it.contains("tistory") }.toSet())
         assertTrue("no Tistory post read twice", fetched.none { it.contains("tistory") })
         assertEquals("each query searched once for both turns", searches.distinct(), searches)
         // (b84, user 12-12 "걍 웹 최상단. 근데 읽기쉬운 순으로": changed on purpose, the web's pages are one turn, first)
@@ -145,22 +147,25 @@ class FillTest {
             <p>夜に駆ける 君の声</p><p>요루니 카케루 키미노 코에</p><p>밤을 달리는 너의 목소리</p>
             <p>さよなら だけど</p><p>사요나라 다케도</p><p>안녕 하지만</p>
             <p>二人だけの空</p><p>후타리다케노 소라</p><p>둘만의 하늘</p></body></html>"""
-        val fetched = ArrayList<String>()
-        val http = LyricsHttp { url, _, _ -> fetched += url; when {
+        // pages are read three at once: each call gets its own list, so a page still being read when the first call
+        // stops can't land in the second call's list
+        fun reader(into: MutableList<String>) = LyricsHttp { url, _, _ -> into += url; when {
             url.contains("naver") -> half
             url.contains("tistory") -> blog
             else -> null
         } }
+        val fetched = java.util.Collections.synchronizedList(ArrayList<String>())
+        val http = reader(fetched)
         val web = WebSearch(http) { listOf("https://m.blog.naver.com/someone/1", "https://lyric.tistory.com/12", "https://example.com/yoasobi", "https://other.tistory.com/3") }
         val q = LyricsQuery("YOASOBI", "夜に駆ける", "", 180_000)
         val r = WebTop(http, Found(web), web).fill(q, synced, true)!!
         assertEquals("the Tistory post covers every line, the blog above it only some", "https://lyric.tistory.com/12", r.page)
         assertTrue(r.lines.all { !it.trans.isNullOrEmpty() })
-        assertTrue("read in the search's order", fetched.indexOf("https://m.blog.naver.com/someone/1") < fetched.indexOf("https://lyric.tistory.com/12"))
+        assertTrue("the page above it was read too", "https://m.blog.naver.com/someone/1" in fetched)
         // switched off in Settings: Tistory's pages are not read
-        fetched.clear()
-        val noTistory = WebTop(http, Found(web), web).only(setOf("yure", "web")).fill(q, synced, true)!!
-        assertTrue(fetched.none { it.contains("tistory") })
+        val fetched2 = java.util.Collections.synchronizedList(ArrayList<String>())
+        val noTistory = WebTop(reader(fetched2), Found(web), web).only(setOf("yure", "web")).fill(q, synced, true)!!
+        assertTrue(fetched2.none { it.contains("tistory") })
         assertEquals("https://m.blog.naver.com/someone/1", noTistory.page)
     }
 
