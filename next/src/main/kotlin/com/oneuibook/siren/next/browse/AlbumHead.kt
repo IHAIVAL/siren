@@ -229,11 +229,15 @@ object AlbumHead {
         Column(Modifier.fillMaxWidth().testTag(TAG_ALBUM_ROW)) {
             Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (wide) 28.dp else 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
+                // (12-12 item 2: the player's song's number becomes the playing bars, its title in the accent)
+                val now = LocalNowPlaying.current
+                val active = now?.matches(t) == true
                 Box(Modifier.width(34.dp), contentAlignment = Alignment.CenterStart) {
-                    BasicText("$n", style = TextStyle(fontSize = 16.sp, color = soft(look)))
+                    if (active) PlayingBars(now!!.playing, look.accent, Modifier.size(18.dp, 22.dp))
+                    else BasicText("$n", style = TextStyle(fontSize = 16.sp, color = soft(look)))
                 }
                 Column(Modifier.weight(if (wide) 0.55f else 1f).padding(end = 8.dp)) {
-                    BasicText(t.title, style = TextStyle(fontSize = 17.sp, color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(t.title, style = TextStyle(fontSize = 17.sp, color = if (active) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!wide && !own) BasicText(t.subtitle, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 14.sp, color = soft(look)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (wide) {

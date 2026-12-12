@@ -115,16 +115,21 @@ class SyncPick(
     companion object {
         /**
          * The source order (user 12-02, "NetEase 먼저"): NetEase, LRCLIB, QQ Music, Kugou; Apple Music's TTML before them
-         * (0.0.17 T4: picked by ISRC it is this very recording). [isrcOf], [misses], [isrcs]: see [AppleTtml].
+         * (0.0.17 T4: picked by ISRC it is this very recording), then upstream Prism's (12-12): LyricsPlus, BetterLyrics,
+         * Portato, Unison, a YouTube Music song's own tab. [isrcOf], [misses], [isrcs]: see [AppleTtml]; [ytmLyrics]: [YtmLyricsSource].
          */
-        fun default(http: LyricsHttp, io: ExecutorService, isrcOf: (String) -> String? = { null }, misses: Misses? = null, isrcs: IsrcFind? = null) =
-            SyncPick(listOf(AppleTtml(http, isrcOf, misses, isrcs = isrcs), NetEase(http), Lrclib(http), QqMusic(http), Kugou(http)), io)
+        fun default(http: LyricsHttp, io: ExecutorService, isrcOf: (String) -> String? = { null }, misses: Misses? = null, isrcs: IsrcFind? = null,
+                    ytmLyrics: (String) -> String? = { null }) =
+            SyncPick(listOf(AppleTtml(http, isrcOf, misses, isrcs = isrcs),
+                // (12-12, upstream Prism's sources: word-sync backups after Apple's TTML, [MoreSync])
+                LyricsPlus(http, isrcOf), BetterLyrics(http, portato = false), BetterLyrics(http, portato = true), Unison(http), YtmLyricsSource(ytmLyrics),
+                NetEase(http), Lrclib(http), QqMusic(http), Kugou(http)), io)
 
         /** The longest wait for the providers (Q2, my default; was 9 s). */
         const val WAIT_MS = 6000L
         /** How much longer the others are waited for once a synced answer of the right length came (Q2, my default). */
         const val GRACE_MS = 1500L
-        /** Threads a lookup wants: one per provider (Q2), two lookups at once (Q3: the playing song's and one ahead). */
-        const val THREADS = 10
+        /** Threads a lookup wants: one per provider (Q2, ten since 12-12), two lookups at once (Q3: the playing song's and one ahead). */
+        const val THREADS = 20
     }
 }

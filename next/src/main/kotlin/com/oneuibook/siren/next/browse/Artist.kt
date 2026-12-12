@@ -201,8 +201,9 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
     if (topL.isNotEmpty() && !ytm) LaunchedEffect(topL) { m.liked.check(topL.map { it.id }) }
     var allTop by rememberSaveable(item.id) { mutableStateOf(false) }
     var filter by rememberSaveable(item.id) { mutableIntStateOf(0) }
-    // (following is Spotify's; a YouTube Music artist has no follow button here)
-    val follow = if (ytm) null else rememberFollow(m, item.id)
+    // (following is Spotify's; a YouTube Music artist's is its channel's subscribe button, signed in only: 12-12 item 3,
+    // upstream Prism B1A2)
+    val follow = if (ytm) rememberSubscribe(m, item.uri, ypage) else rememberFollow(m, item.id)
     fun play(i: Int, shuffle: Boolean = false) {
         if (ytm) {
             val songs = topL.map { com.oneuibook.siren.next.ytm.Ytm.ytmItem(it) }
@@ -544,7 +545,34 @@ fun ReleaseCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () -
     }
 }
 
-class Follow(val on: Boolean, val toggle: () -> Unit)
+class Follow(val on: Boolean, @androidx.annotation.StringRes val label: Int = R.string.follow,
+             @androidx.annotation.StringRes val labelOn: Int = R.string.following, val toggle: () -> Unit)
+
+/**
+ * A YouTube Music artist's subscribe button (12-12 item 3, upstream Prism B1A2): null while the page is read, when it
+ * has none, or signed out. It turns at once and turns back if YouTube Music refuses.
+ */
+@Composable
+internal fun rememberSubscribe(m: BrowseModel, key: String, page: YtmPages.Page?): Follow? {
+    val known = page?.subscribed
+    var on by remember(key, known) { mutableStateOf(known == true) }
+    var busy by remember(key) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    if (page == null || known == null || page.channelId.isEmpty() || !com.oneuibook.siren.next.ytm.Ytm.catalog.signedIn) return null
+    return Follow(on, R.string.ytm_subscribe, R.string.ytm_subscribed) {
+        if (!busy) {
+            busy = true
+            val want = !on
+            on = want
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { runCatching { YtmPages.subscribe(key, page, want) }.isSuccess }
+                if (!ok) on = !want
+                m.menu.say(if (!ok) R.string.action_failed else if (want) R.string.ytm_subscribed_toast else R.string.ytm_unsubscribed_toast)
+                busy = false
+            }
+        }
+    }
+}
 
 /** Whether the user follows the artist (from the kept list of followed artists, C2), and the switch. */
 @Composable

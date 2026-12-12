@@ -96,13 +96,30 @@ object Images {
 
     private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
+    /** The largest picture fetched (upstream Prism A1B8 Img: 12 MB); a bigger answer is dropped, not kept. */
+    const val MAX_BYTES = 12 * 1024 * 1024
+
     private fun download(url: String): ByteArray? = runCatching {
         val c = URL(url).openConnection() as HttpURLConnection
         c.instanceFollowRedirects = false
         c.connectTimeout = 8000
         c.readTimeout = 15000
-        try { if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null } finally { c.disconnect() }
+        try {
+            if (c.responseCode != 200 || c.contentLengthLong > MAX_BYTES) null else c.inputStream.use { capped(it) }
+        } finally { c.disconnect() }
     }.getOrNull()
+
+    /** [input] read whole, or null once it passes [max] bytes (a server that sends no length or a wrong one). */
+    fun capped(input: java.io.InputStream, max: Int = MAX_BYTES): ByteArray? {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) return out.toByteArray()
+            if (out.size() + n > max) return null
+            out.write(buf, 0, n)
+        }
+    }
 }
 
 /**

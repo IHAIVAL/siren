@@ -175,6 +175,15 @@ class PlayerMenus(
             app.play.playYtmRadio(com.oneuibook.siren.next.local.LocalSong.ofYtm(t.id.local, t.title, t.artist, t.album, t.durationMs, t.artUrl.orEmpty()),
                 str(R.string.ytm_radio_name, t.title))
         }
+        // (12-12 item 3, upstream Prism B1A1: "싫어요" on a YouTube Music song is YouTube Music's own dislike when signed in,
+        // and the song is skipped either way)
+        if (t.id.source == Source.YTM && com.oneuibook.siren.next.ytm.YtmStream.isVideoId(t.id.local)) e += MenuEntry(str(R.string.ytm_dislike), BIcon.CLOSE) {
+            val vid = t.id.local
+            val catalog = com.oneuibook.siren.next.ytm.Ytm.catalog
+            if (catalog.signedIn) app.io.execute { runCatching { catalog.dislike(vid) } }
+            menu.say(R.string.ytm_disliked_skip)
+            app.play.next()
+        }
         if (item != null && ItemMenu.webUrl(uri) != null) e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(activity, item)) menu.say(R.string.action_failed) }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
         // (Canvas, T3: on every screen, only for a song with a clip; the two-column player has no tap for it)

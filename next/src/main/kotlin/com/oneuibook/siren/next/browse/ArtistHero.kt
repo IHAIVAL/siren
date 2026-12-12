@@ -389,7 +389,7 @@ private fun ArtistButtons(follow: Follow?, onPlay: () -> Unit, onShuffle: () -> 
             contentAlignment = Alignment.Center) { Icon(BIcon.PLAY_SMALL, on, Modifier.size(30.dp)) }
         // (null: no follow for this artist's source, YouTube Music's; the place stays so play stays in the middle)
         if (follow == null) Spacer(Modifier.size(48.dp))
-        else Box(Modifier.size(48.dp).testTag(TAG_ARTIST_FOLLOW).pressable(Press.ICON, { follow.toggle() }, stringResource(if (follow.on) R.string.following else R.string.follow))
+        else Box(Modifier.size(48.dp).testTag(TAG_ARTIST_FOLLOW).pressable(Press.ICON, { follow.toggle() }, stringResource(if (follow.on) follow.labelOn else follow.label))
             .background(soft, CircleShape), contentAlignment = Alignment.Center) {
             Icon(if (follow.on) BIcon.HEART_FILL else BIcon.HEART, if (follow.on) look.accent else look.text, Modifier.size(22.dp))
         }

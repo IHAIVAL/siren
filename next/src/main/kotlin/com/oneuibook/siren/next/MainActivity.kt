@@ -140,6 +140,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(i: Intent?) {
+        // (12-12 item 4, Siren as the phone's music app: an audio file opened from another app plays here; a voice
+        // "play …" opens the search with what was said)
+        if (i != null && !com.oneuibook.siren.next.ci.Ci.on) when (val ask = DefaultApp.ask(i.action, i.data, i.getStringExtra(android.app.SearchManager.QUERY))) {
+            is DefaultApp.Ask.PlayFile -> { setIntent(Intent(this, MainActivity::class.java)); DefaultApp.playFile(app, ask.uri); return }
+            is DefaultApp.Ask.Search -> {
+                setIntent(Intent(this, MainActivity::class.java))
+                if (ask.query.isNotEmpty()) app.browse.run { select(com.oneuibook.siren.next.browse.Tab.SEARCH); search.submit(ask.query) }
+                return
+            }
+            null -> {}
+        }
         val uri = i?.data ?: return
         if (!app.auth.isRedirect(uri)) return
         setIntent(Intent(this, MainActivity::class.java))

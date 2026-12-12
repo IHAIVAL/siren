@@ -115,6 +115,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     }
     LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
     LaunchedEffect(Unit) { Updater.autoCheck(activity, m.prefs) { com.oneuibook.siren.next.settings.offer(activity, it) } }
+    // (12-12 item 4: a file opened from another app plays, and the player opens for it)
+    val fileOpened by DefaultApp.openPlayer.collectAsState()
+    LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); motion.run(motion.open, 1f) } }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalMenus provides menus, com.oneuibook.siren.next.browse.LocalLook provides look) {
     BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus)) {
@@ -308,7 +311,9 @@ private fun Pages(
         val backdrop = rememberHazeState()
         // (the pages size their cards for the app's window, as the shell measured it)
         androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h),
-            com.oneuibook.siren.next.browse.LocalSplitMove provides move) {
+            com.oneuibook.siren.next.browse.LocalSplitMove provides move,
+            // (12-12 item 2: the song rows' playing mark)
+            com.oneuibook.siren.next.browse.LocalNowPlaying provides s.track?.let { t -> com.oneuibook.siren.next.browse.NowPlaying(t.id.value, s.playback.playing) }) {
             BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
                 padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
