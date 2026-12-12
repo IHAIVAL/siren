@@ -343,6 +343,9 @@ object WebPage {
         return if (n == 0) 0.0 else ko.toDouble() / n
     }
 
+    /** A Hangul line with this share of its original line's kana sound in it is that line's pronunciation (b87, my number). */
+    const val SOUND_SHARE = 0.6f
+
     private class Chunk(val at: Int, val end: Int, val orig: String, val ko: List<String>)
 
     /**
@@ -383,16 +386,24 @@ object WebPage {
         for (u in block) if (u.ko.size == 2) vote += if (koreanScore(u.ko[1]) >= koreanScore(u.ko[0])) 1 else -1
         val transSecond = vote >= 0
         val out = ArrayList<PageLine>()
+        // (b87, user 12-12 Vaundy 風神: 誰よりも, ジリジリ, トクトク bare between translated lines) whether a Hangul line is
+        // the line's sound is read against the line's own kana first: a short Korean word such as 누구보다도, 찌릿찌릿,
+        // 콩닥콩닥 has only syllables Japanese also gives, so the syllable rule ([koreanScore]) took it for a pronunciation
+        // and the line was dropped. The syllable rule stays for lines whose kana don't tell (kanji, too few kana)
         for (u in block) {
+            val sound = if (japanese) Pairs.kanaSound(u.orig) else null
+            fun isSound(h: String) = Pairs.soundsLike(sound!!, h) >= SOUND_SHARE
             if (u.ko.size == 2) {
-                val tr = if (transSecond) u.ko[1] else u.ko[0]
-                val pr = if (transSecond) u.ko[0] else u.ko[1]
-                if (japanese && koreanScore(tr) < 0.12 && LyricsText.norm(tr).length >= 4) continue
+                var tr = if (transSecond) u.ko[1] else u.ko[0]
+                var pr = if (transSecond) u.ko[0] else u.ko[1]
+                if (sound != null) {
+                    if (isSound(tr)) { if (isSound(pr)) continue; val t = tr; tr = pr; pr = t }
+                } else if (japanese && koreanScore(tr) < 0.12 && LyricsText.norm(tr).length >= 4) continue
                 out.add(PageLine(u.orig, tr, pr))
             } else {
                 val tr = u.ko[0]
                 // a Japanese line's only Hangul line may be its pronunciation, not a translation
-                if (japanese && koreanScore(tr) < 0.12) continue
+                if (if (sound != null) isSound(tr) else japanese && koreanScore(tr) < 0.12) continue
                 out.add(PageLine(u.orig, tr))
             }
         }

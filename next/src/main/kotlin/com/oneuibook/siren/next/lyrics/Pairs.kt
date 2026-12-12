@@ -236,8 +236,15 @@ object Pairs {
     /** How far apart the two lines' likeness to the sound must be for a line to tell ([ordered]). */
     private const val ORDER_MARGIN = 0.2f
 
+    /**
+     * How [orig]'s kana sound in Hangul ([Romaji.kanaToHangul], kanji left out), or null when fewer than 2 syllables
+     * tell (a line in kanji, a line in Latin letters).
+     */
+    internal fun kanaSound(orig: String): String? =
+        Romaji.kanaToHangul(orig.filterNot { Romaji.isHan(it) })?.takeIf { s -> s.count { it in '가'..'힣' } >= 2 }
+
     /** The share of [sound]'s Hangul syllables found in [line] (each used once). */
-    private fun soundsLike(sound: String, line: String): Float {
+    internal fun soundsLike(sound: String, line: String): Float {
         val want = sound.filter { it in '가'..'힣' }
         if (want.isEmpty()) return 0f
         val have = HashMap<Char, Int>()
