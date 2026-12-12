@@ -91,10 +91,13 @@ class SearchPeekPageTest {
             n!!.config[SemanticsActions.OnClick].action!!.invoke()
             settle()
         }
-        // the first row with [t] down the page (the innermost clickable one): on CI YouTube Music answers for real, and
-        // its row of the same name is smaller than this device's, so the smallest one isn't always the top one
-        fun tapTop(t: String) {
-            val hits = nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null && t in textsOf(it) }
+        // the first row with [t] under the source label [head], down the page: on CI Google's suggestions answer for
+        // real, and a suggestion of the same name sits above the sources (a suggestion searches, it doesn't play)
+        fun tapUnder(head: String, t: String) {
+            val ns = nodes()
+            val from = ns.indexOfFirst { head in it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { x -> x.text } }
+            assertTrue("no \"$head\" on the page", from >= 0)
+            val hits = ns.drop(from + 1).filter { it.config.getOrNull(SemanticsActions.OnClick) != null && t in textsOf(it) }
             val n = hits.first { h -> hits.none { it !== h && it in all(h) } }
             n.config[SemanticsActions.OnClick].action!!.invoke()
             settle()
@@ -140,7 +143,7 @@ class SearchPeekPageTest {
         assertFalse("not the songs that don't match", "Solo" in texts())
         settle()
         assertFalse("a source that had no answer says nothing in the preview: ${texts()}", texts().any { it.startsWith(f.ctx.getString(R.string.load_failed)) })
-        tapTop("踊り子")
+        tapUnder(f.ctx.getString(R.string.source_local), "踊り子")
         assertEquals("local:1", played.last())
     }
 }
