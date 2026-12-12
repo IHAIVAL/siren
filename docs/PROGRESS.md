@@ -5085,3 +5085,10 @@ P2:
 - 계정 헤더는 `player` 요청에 안 보냄(그대로).
 - 새 라이브러리 없음. GPL 코드 복사 없음.
 [실기기]: YTM 앨범/검색 목록 끝까지 듣기 → "다음 자동 재생"으로 이어지는지 / 곡 ⋮ "곡 라디오로 이동" / YTM 곡 재생 중 앱 강제 종료 → 다시 열면 같은 곡·위치에서 일시정지 / 화면 끄고 30분 이상 재생(Wi-Fi·LTE) / 일시정지 6시간 뒤 ▶ / YTM 로그인 상태에서 ＋ → YouTube Music 앱 좋아요에 보이는지 / 공용 플레이리스트에 YTM 곡 넣고 재생.
+
+### 2.8.0 테스트 빌드: YouTube Music 메인 모드 (12-12, 브랜치 `claude/siren-next-2.8.0`, 2.7.0 `4a7f43e5` 위)
+
+코디네이터 요청 순서로 합침: n5aif5 @7eda60f2(핵심), c1hw1a @781a2ad1(홈·탐색), qehpi8 @bf45894e(앨범·아티스트 페이지), mhsswv @c8a93510(라디오·대기열 복원·좋아요).
+- 충돌(코드): `LocalSong.ofYtm(YtmItem)`(mhsswv)이 페이지 스레드의 albumId·artistId도 넘김. `AppShell.playYtm`은 페이지의 placeUri/placeTitle 서명을 유지. `LocalPlayback.contextOf`(mhsswv)의 마지막 갈래가 `placeKind`(페이지: 기기 앨범 / ytm 앨범·플레이리스트·아티스트)를 씀, 라디오 키는 그대로 PLAYLIST.
+- 전체 테스트 1111개 실패 0, behaviour FAIL 0. VERSION 2.8.0(2.7.0은 따로 태그; 이 브랜치는 그 다음).
+[실기기]: Google WebView 로그인 / KR 로그아웃·로그인 홈 / 아티스트·앨범 열기와 재생 / 자동 재생 라디오 / 대기열 복원 / 화면 꺼짐 30분 / ♡ → YTM.
