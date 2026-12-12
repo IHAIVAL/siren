@@ -62,7 +62,8 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
         got = YtmLoad.Loading
         got = withContext(Dispatchers.IO) {
             try {
-                YtmLoad.Ok(ytmRows(catalog.search(q)))
+                // (the live preview's answer for this term, when it has one: not asked twice, b83 round item 2)
+                YtmLoad.Ok(ytmRows(SearchPeek.ytm.get(q) ?: catalog.search(q).also { SearchPeek.ytm.put(q, it) }))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // the term changed or the page left: not a failed search, so no "search failed" line
             } catch (e: Exception) {

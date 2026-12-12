@@ -417,12 +417,20 @@ object ApplePages {
         }
     }
 
+    /** What a search for [q] asks (the search page's results and its live preview). */
+    fun searchPath(q: String): String =
+        "/v1/catalog/{{storefrontId}}/search?types=songs,albums,playlists&limit=20&term=" + java.net.URLEncoder.encode(q, "UTF-8").replace("+", "%20")
+
     /** Search results for the Apple source (old search): songs, then albums and playlists. */
     @Composable
     fun SearchResults(m: BrowseModel, a: BrowseActions, q: String, max: Int = Int.MAX_VALUE) {
         val st by AppleMusic.status.collectAsState()
         LaunchedEffect(Unit) { a.startApple() }
-        val got = rememberApi("/v1/catalog/{{storefrontId}}/search?types=songs,albums,playlists&limit=20&term=" + java.net.URLEncoder.encode(q, "UTF-8").replace("+", "%20"), st.ready)
+        val path = searchPath(q)
+        // (the live preview's answer for this term, when it has one: not asked twice, b83 round item 2)
+        val kept = remember(path) { SearchPeek.apple.get(path) }
+        val asked = rememberApi(path, st.ready && kept == null)
+        val got = kept?.let { Answer(it, null) } ?: asked
         Column {
             when {
                 blockedText(st) != null -> Caption(stringResource(blockedText(st)!!))
