@@ -24,6 +24,10 @@
     <string name="upl_ask_yes_spotify">Play the Spotify song</string>
     <string name="upl_ask_no">Don\'t play</string>
     <string name="upl_delete">Delete shared playlist</string>
+    <string name="upl_cover_photo">Choose a photo</string>
+    <string name="upl_cover_songs">From the songs\' covers</string>
+    <string name="upl_cover_auto">Back to the automatic cover</string>
+    <string name="upl_cover_done">Cover changed</string>
     <string name="upl_empty">Create a shared playlist to mix Spotify and on-device songs together.</string>
     <string name="like_queued">Spotify\'s request limit is used up. The like is kept and sent once it lifts.</string>
     <string name="like_queued_hours">Spotify\'s request limit is used up. The like is kept and sent in about %1$d h, when it lifts.</string>

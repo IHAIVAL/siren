@@ -24,6 +24,10 @@
     <string name="upl_ask_yes_spotify">Spotifyの曲で再生</string>
     <string name="upl_ask_no">再生しない</string>
     <string name="upl_delete">共有プレイリストを削除</string>
+    <string name="upl_cover_photo">写真から選ぶ</string>
+    <string name="upl_cover_songs">曲のカバーから選ぶ</string>
+    <string name="upl_cover_auto">自動のカバーに戻す</string>
+    <string name="upl_cover_done">カバーを変更しました</string>
     <string name="upl_empty">Spotifyと端末の曲をまとめる共有プレイリストを作成しましょう。</string>
     <string name="like_queued">Spotify のリクエスト上限に達しました。いいねは保存し、上限が解除されたら送信します。</string>
     <string name="like_queued_hours">Spotify のリクエスト上限に達しました。いいねは保存し、約%1$d時間後に上限が解除されたら送信します。</string>
