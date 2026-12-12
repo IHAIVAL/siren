@@ -1,0 +1,10 @@
+{"contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[
+ {"gridRenderer":{"header":{"gridHeaderRenderer":{"title":{"runs":[{"text":"분위기 및 상황"}]}}},"items":[
+   {"musicNavigationButtonRenderer":{"buttonText":{"runs":[{"text":"집중"}]},"solid":{"leftStripeColor":4282664004},
+     "clickCommand":{"browseEndpoint":{"browseId":"FEmusic_moods_and_genres_category","params":"MOOD_FOCUS"}}}},
+   {"musicNavigationButtonRenderer":{"buttonText":{"runs":[{"text":"운동"}]},"solid":{"leftStripeColor":4294901760},
+     "clickCommand":{"browseEndpoint":{"browseId":"FEmusic_moods_and_genres_category","params":"MOOD_WORKOUT"}}}}]}},
+ {"gridRenderer":{"header":{"gridHeaderRenderer":{"title":{"runs":[{"text":"장르"}]}}},"items":[
+   {"musicNavigationButtonRenderer":{"buttonText":{"runs":[{"text":"K-Pop"}]},
+     "clickCommand":{"browseEndpoint":{"browseId":"FEmusic_moods_and_genres_category","params":"GENRE_KPOP"}}}}]}}
+]}}}}]}}}

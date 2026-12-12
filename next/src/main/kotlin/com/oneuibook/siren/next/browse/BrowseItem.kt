@@ -34,7 +34,8 @@ data class BrowseItem(
     val artistName: String = "",
 ) {
     val isTrack get() = type == "track"
-    val isArtist get() = type == "artist"
+    /** An artist: Spotify's, or YouTube Music's ([com.oneuibook.siren.next.ytm.Ytm.TYPE_ARTIST]): drawn round, opens the artist page. */
+    val isArtist get() = type == "artist" || type == com.oneuibook.siren.next.ytm.Ytm.TYPE_ARTIST
 }
 
 object Items {

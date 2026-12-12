@@ -152,19 +152,13 @@ internal fun RefreshChip(onClick: () -> Unit) {
 /** One explore shelf: small bold title with its number, then cover cards with one-line titles under them. */
 @Composable
 private fun ExploreShelf(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int, size: Dp, refresh: Int, salt: Int, liked: Set<String>) {
-    val look = LocalLook.current
     val got = rememberLoaded(m.spotify, s.key to (refresh to salt)) { s.load(salt) }
     if (got is Loaded.Failed && (got.code != 429 || got.reason == "budget")) return
     val (title, items) = (got as? Loaded.Ok)?.value ?: (null to null)
     if (items != null && items.isEmpty()) return
     if (s.tracks && items != null) LaunchedEffect(items) { if (s.key == "e_liked") m.liked.learn(items.map { it.id }) else m.liked.check(items.map { it.id }) }
     Column {
-        val head: AnnotatedString = buildAnnotatedString {
-            withStyle(SpanStyle(color = look.text2)) { append("$number  ") }
-            append(title ?: s.title)
-        }
-        BasicText(head, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 7.dp),
-            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = look.text, letterSpacing = (-0.01).em), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ExploreTitle(title ?: s.title, number)
         if (items == null) Rail(List(8) { it }, size, ExploreRows.GAP_DP) { _, _ -> SmallCard(null, size, false, null) }
         else Rail(items, size, ExploreRows.GAP_DP, key = { it.uri }) { i, it ->
             // (Settings > 화면 > 제목을 아트 아래에 off, old ShelfMotion: the album and playlist shelves show their titles on
@@ -175,9 +169,21 @@ private fun ExploreShelf(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int
     }
 }
 
+/** An explore shelf's small bold title led by its number (also YouTube Music's explore, [YtmHome]). */
+@Composable
+internal fun ExploreTitle(title: String, number: Int) {
+    val look = LocalLook.current
+    val head: AnnotatedString = buildAnnotatedString {
+        withStyle(SpanStyle(color = look.text2)) { append("$number  ") }
+        append(title)
+    }
+    BasicText(head, Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 7.dp),
+        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = look.text, letterSpacing = (-0.01).em), maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
 /** Explore's card: cover (round for artists), one-line title, one-line second line (old shelfCard). */
 @Composable
-private fun SmallCard(it: BrowseItem?, size: Dp, liked: Boolean, onClick: (() -> Unit)?) {
+internal fun SmallCard(it: BrowseItem?, size: Dp, liked: Boolean, onClick: (() -> Unit)?) {
     val look = LocalLook.current
     val circle = it?.isArtist == true
     val menu = LocalItemMenu.current

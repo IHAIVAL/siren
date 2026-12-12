@@ -1,0 +1,252 @@
+package com.oneuibook.siren.next.browse
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.ytm.Ytm
+import com.oneuibook.siren.next.ytm.YtmAuth
+import com.oneuibook.siren.next.ytm.YtmFeed
+import com.oneuibook.siren.next.ytm.YtmFeeds
+import com.oneuibook.siren.next.ytm.YtmItem
+import com.oneuibook.siren.next.ytm.YtmKeep
+import com.oneuibook.siren.next.ytm.YtmLink
+import com.oneuibook.siren.next.ytm.YtmShelf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/*
+ * The Home and Explore tabs when the source is YouTube Music (user 12-12 "유튜브 뮤직 메인 소스"): YouTube Music's own
+ * home feed (its mood chips over it; quick picks as song columns; mixes, albums and playlists as cover rows) and its
+ * explore page (moods & genres as tiles, new releases, music videos, the charts), in the parts the Spotify home and
+ * explore already draw (SectionTitle + Rail of CoverCards / TrackColumns; explore's numbered small cards). A song plays
+ * from YouTube Music ([BrowseActions.playYtm], the shelf's songs after it); an album, playlist or artist opens its page
+ * (BrowseModel.openItem on [Ytm.item]); a mood, genre or chip opens its shelves here ([Listing]). Signed out it is YouTube Music's public page;
+ * signed in, the account's.
+ */
+object YtmHome {
+    /** [Route.Listing] kinds of a YouTube Music feed page: "ytmfeed:" + browse id + "|" + params. */
+    const val KIND = "ytmfeed:"
+
+    fun kind(l: YtmLink): String = KIND + l.browseId + "|" + l.params
+    fun linkOf(kind: String, title: String): YtmLink {
+        val rest = kind.removePrefix(KIND)
+        return YtmLink(title, rest.substringBefore('|'), rest.substringAfter('|', ""))
+    }
+
+    /** The first page a tab has in YouTube Music; null: the tab is not YouTube Music's own (library: the YTM mode's). */
+    fun root(tab: Tab): String? = when (tab) {
+        Tab.HOME -> "home"
+        Tab.EXPLORE -> "explore"
+        else -> null
+    }
+
+    /** The app's one catalogue (signed in when the YouTube Music mode has an account, docs/YTM_MODE.md). */
+    private val catalog get() = Ytm.catalog
+    /** Whose feeds are kept: "" signed out, else the account's name (kept feeds never cross accounts). */
+    private fun account(): String = if (YtmAuth.signedIn) "in:" + YtmAuth.account.value?.name.orEmpty() else ""
+
+    @Composable
+    fun Root(m: BrowseModel, a: BrowseActions, tab: Tab, padding: PaddingValues) {
+        when (root(tab)) {
+            "home" -> Home(m, a, padding)
+            "explore" -> Explore(m, a, padding)
+        }
+    }
+
+    // ---- home
+
+    @Composable
+    private fun Home(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
+        val win = rememberWin()
+        var chip by rememberSaveable { mutableStateOf<String?>(null) }
+        var chips by remember { mutableStateOf(emptyList<YtmLink>()) }
+        var again by remember { mutableIntStateOf(0) }
+        val picked = chips.firstOrNull { it.params == chip }
+        val st = rememberFeed("home|${chip.orEmpty()}|${account()}", again) { YtmFeeds.home(catalog, picked) }
+        val base = st.feed
+        // (home's chips come with the unfiltered page; a chip's page keeps them as they were)
+        LaunchedEffect(base) { if (base != null && base.chips.isNotEmpty() && chip == null) chips = base.chips }
+        var tail by remember(base) { mutableStateOf<YtmFeed?>(null) }
+        val shown = base?.let { b -> tail?.let { b.plus(it) } ?: b }
+        PageFrame(stringResource(R.string.tab_home), padding, avatar = { AccountButton(m) }, onRefresh = { again++ }) {
+            if (chips.isNotEmpty()) item(key = "chips") {
+                LazyRow(Modifier.testTag(TAG_YTM_CHIPS).padding(top = 6.dp, bottom = 2.dp), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { Chip(stringResource(R.string.ytm_home_all), chip == null) { chip = null } }
+                    items(chips, key = { it.params }) { c -> Chip(c.title, c.params == chip) { chip = if (c.params == chip) null else c.params } }
+                }
+            }
+            if (shown == null) {
+                item(key = "state") { if (st.failed) LoadFailed(Loaded.Failed(0, "")) { again++ } else Spinner(160) }
+                return@PageFrame
+            }
+            if (shown.shelves.isEmpty()) { item(key = "empty") { Caption(LocalContext.current.getString(R.string.ytm_feed_empty)) }; return@PageFrame }
+            val sq = win.squareDp.dp
+            shown.shelves.forEachIndexed { i, s -> item(key = "s$i:${s.title}") { ShelfRow(m, a, s, i + 1, sq) } }
+            val cont = shown.continuation
+            if (cont.isNotEmpty()) item(key = "more:$cont") {
+                // (the feed's next page when its end comes into view, as YouTube Music's own home scrolls on)
+                LaunchedEffect(cont) {
+                    val next = withContext(Dispatchers.IO) { runCatching { YtmFeeds.more(catalog, cont) }.getOrNull() } ?: return@LaunchedEffect
+                    tail = tail?.plus(next) ?: next
+                }
+                Spinner(80)
+            }
+        }
+    }
+
+    /** A home shelf: songs in card columns (quick picks), anything else as a row of covers (artists round). */
+    @Composable
+    private fun ShelfRow(m: BrowseModel, a: BrowseActions, s: YtmShelf, number: Int, size: Dp) {
+        Column {
+            SectionTitle(s.title, number)
+            if (s.rows) {
+                val songs = s.playable
+                TrackColumns(songs.map(Ytm::item), { false }) { i -> a.playYtm(songs, i) }
+            } else {
+                val cards = s.items.map(Ytm::item)
+                // (flat: the rails that scale are only the three the user asked for, HomeMotionTest)
+                Rail(cards, size, key = { it.uri }) { i, it ->
+                    CoverCard(it, size) { tap(m, a, s, s.items[i]) }
+                }
+            }
+        }
+    }
+
+    // ---- explore
+
+    @Composable
+    private fun Explore(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
+        val win = rememberWin()
+        val ctx = LocalContext.current
+        var again by remember { mutableIntStateOf(0) }
+        val st = rememberFeed("explore|${account()}", again) { YtmFeeds.explore(catalog) }
+        PageFrame(stringResource(R.string.tab_explore), padding, avatar = { AccountButton(m) }, onRefresh = { again++ }) {
+            val f = st.feed
+            if (f == null) {
+                item(key = "state") { if (st.failed) LoadFailed(Loaded.Failed(0, "")) { again++ } else Spinner(160) }
+                return@PageFrame
+            }
+            if (f.isEmpty) { item(key = "empty") { Caption(ctx.getString(R.string.ytm_feed_empty)) }; return@PageFrame }
+            val size = ExploreRows.shelfDp(win.w).dp
+            var n = 0
+            // moods & genres: their own groups when YouTube Music answers them, else home's mood chips
+            val groups = f.groups.ifEmpty { if (f.chips.isNotEmpty()) listOf(ctx.getString(R.string.ytm_moods) to f.chips) else emptyList() }
+            groups.forEachIndexed { gi, (title, links) ->
+                val num = ++n
+                item(key = "g$gi:$title") {
+                    Column(Modifier.testTag(TAG_YTM_MOODS)) {
+                        ExploreTitle(title.ifEmpty { ctx.getString(R.string.ytm_moods) }, num)
+                        Rail(links, size, ExploreRows.GAP_DP, key = { it.browseId + it.params }) { i, l ->
+                            val (c1, c2) = tileColors(l.color, i)
+                            GradientTile(l.title, c1, c2, size) { m.open(Route.Listing(l.title, kind(l))) }
+                        }
+                    }
+                }
+            }
+            f.shelves.forEachIndexed { i, s ->
+                val num = ++n
+                item(key = "s$i:${s.title}") {
+                    Column {
+                        ExploreTitle(s.title, num)
+                        val cards = s.items.map(Ytm::item)
+                        Rail(cards, size, ExploreRows.GAP_DP, key = { it.uri }) { k, it ->
+                            if (!s.items[k].playable && !com.oneuibook.siren.next.settings.Looks.titlesBelow) CoverCard(it, size) { tap(m, a, s, s.items[k]) }
+                            else SmallCard(it, size, false) { tap(m, a, s, s.items[k]) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** A mood or genre tile's two colours: YouTube Music's stripe colour and a darker one, else the charts' tile colours. */
+    private fun tileColors(argb: Long, i: Int): Pair<Color, Color> {
+        if (argb != 0L) {
+            val c = Color((argb or 0xFF000000L).toInt())
+            return c to Color(c.red * 0.45f, c.green * 0.45f, c.blue * 0.45f)
+        }
+        val p = listOf(Color(0xFF32D74B) to Color(0xFF8BE36A), Color(0xFF5E3BEE) to Color(0xFF2E2A8F), Color(0xFFFF375F) to Color(0xFFFF8A65),
+            Color(0xFF0A84FF) to Color(0xFF64D2FF), Color(0xFFFF9F0A) to Color(0xFFFFD60A))
+        return p[i % p.size]
+    }
+
+    // ---- a mood, genre or chip's page
+
+    @Composable
+    fun Listing(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues) {
+        val win = rememberWin()
+        val link = remember(r) { linkOf(r.kind, r.title) }
+        var again by remember { mutableIntStateOf(0) }
+        val st = rememberFeed("page|${r.kind}|${account()}", again) { YtmFeeds.page(catalog, link) }
+        PageFrame(r.title, padding, onBack = { m.back() }) {
+            val f = st.feed
+            if (f == null) {
+                item(key = "state") { if (st.failed) LoadFailed(Loaded.Failed(0, "")) { again++ } else Spinner(160) }
+                return@PageFrame
+            }
+            if (f.shelves.isEmpty()) { item(key = "empty") { Caption(LocalContext.current.getString(R.string.ytm_feed_empty)) }; return@PageFrame }
+            val sq = win.squareDp.dp
+            f.shelves.forEachIndexed { i, s -> item(key = "s$i:${s.title}") { ShelfRow(m, a, s, 0, sq) } }
+        }
+    }
+
+    // ---- items
+
+    /** A tapped card: a song or video plays with the shelf's songs after it; an album, playlist or artist opens its page. */
+    private fun tap(m: BrowseModel, a: BrowseActions, s: YtmShelf, it: YtmItem) {
+        if (it.playable) {
+            val songs = s.playable
+            a.playYtm(songs, songs.indexOfFirst { x -> x.id == it.id }.coerceAtLeast(0))
+        } else m.openItem(Ytm.item(it), a)
+    }
+
+    // ---- loading
+
+    /** A feed being read: [feed] what is shown (kept or fresh), [failed] nothing could be read. */
+    private class FeedState(val feed: YtmFeed?, val failed: Boolean)
+
+    /** [load] read off the main thread: what was kept first (memory at once, the disk a frame later), then fresh. */
+    @Composable
+    private fun rememberFeed(key: String, again: Int, load: () -> YtmFeed): FeedState {
+        YtmKeep.use(LocalContext.current.cacheDir)
+        var feed by remember(key) { mutableStateOf(YtmKeep.memory(key)) }
+        var failed by remember(key) { mutableStateOf(false) }
+        LaunchedEffect(key) {
+            if (feed == null) withContext(Dispatchers.IO) { YtmKeep.saved(key) }?.let { if (feed == null) feed = it }
+        }
+        LaunchedEffect(key, again) {
+            failed = false
+            val got = withContext(Dispatchers.IO) { runCatching { load() } }
+            got.getOrNull()?.let { f ->
+                feed = f
+                withContext(Dispatchers.IO) { YtmKeep.put(key, f) }
+            }
+            if (got.isFailure && got.exceptionOrNull() is kotlinx.coroutines.CancellationException) throw got.exceptionOrNull()!!
+            if (got.isFailure && feed == null) failed = true
+        }
+        return FeedState(feed, failed)
+    }
+}
+
+const val TAG_YTM_CHIPS = "ytm_home_chips"
+const val TAG_YTM_MOODS = "ytm_explore_moods"

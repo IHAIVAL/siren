@@ -59,6 +59,8 @@ object YtmAuth {
         prefs?.let { SecureVault.remove(it, KEY_COOKIE); it.edit().remove(PREF_NAME).remove(PREF_PHOTO).apply() }
         cookie = null
         _account.value = null
+        // (the account's home and explore feeds kept for the next visit go with it)
+        YtmKeep.clear()
     }
 
     /** The headers for [YtmCatalog]'s `auth`, null while signed out. */
