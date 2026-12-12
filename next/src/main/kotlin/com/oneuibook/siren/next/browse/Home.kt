@@ -148,7 +148,6 @@ object HomeRows {
         for (e in seen) {
             if (out.size >= max) break
             val isLiked = e.uri == "liked" || e.uri.endsWith(":collection")
-            if (BrowseModel.isApplePlace(e.uri)) continue
             if (!done.add(if (isLiked) "liked" else e.uri)) continue
             val x = if (isLiked) liked else if (BrowseModel.isLocalPlace(e.uri)) local(e) ?: continue else {
                 val p = e.uri.split(":")

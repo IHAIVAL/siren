@@ -48,11 +48,11 @@ class SettingsTest {
     @Test fun sourceSwitchGoesToTheDeviceAndBackToTheLastStream() {
         val f = Fixtures("nav2")
         val m = f.model
-        m.pickSource(Source.APPLE)
+        m.pickSource(Source.YTM)
         m.go(NavTabs.SOURCE)
         assertEquals(Source.LOCAL, m.source)
         m.go(NavTabs.SOURCE)
-        assertEquals(Source.APPLE, m.source)
+        assertEquals(Source.YTM, m.source)
         m.go(NavTabs.SONGS)
         assertEquals(Tab.SONGS, m.tab)
     }

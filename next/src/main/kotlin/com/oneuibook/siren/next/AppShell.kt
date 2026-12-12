@@ -332,12 +332,6 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
         val at = list.indexOfFirst { it.ytm == songs.getOrNull(index)?.id }.coerceAtLeast(0)
         app.play.playLocal(list, at, null, "YouTube Music")
     }
-    override fun playApple(tracks: List<com.oneuibook.siren.next.state.Track>, index: Int, collection: com.oneuibook.siren.next.apple.ApplePlayback.Collection?,
-                           context: com.oneuibook.siren.next.state.PlayContext) = app.play.playApple(tracks, index, collection, context)
-    override fun signIn(source: Source) {
-        if (source == Source.APPLE) com.oneuibook.siren.next.apple.AppleMusic.signIn(activity, app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE))
-    }
-    override fun startApple() = com.oneuibook.siren.next.apple.AppleMusic.start(activity, app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE))
     override fun askLocalPermission() {
         val p = mutableListOf(com.oneuibook.siren.next.local.LocalLibrary.permission())
         runCatching { activity.requestPermissions(p.toTypedArray(), MainActivity.REQ_LOCAL) }

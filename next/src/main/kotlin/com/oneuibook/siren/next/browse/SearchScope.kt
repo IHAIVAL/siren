@@ -10,7 +10,7 @@ import com.oneuibook.siren.next.state.Source
  * from the phone or Spotify ([com.oneuibook.siren.next.ytm.YtmHandoff]).
  */
 enum class SearchScope(val key: String, val source: Source?) {
-    ALL("all", null), LOCAL("local", Source.LOCAL), SPOTIFY("spotify", Source.SPOTIFY), APPLE("apple", Source.APPLE),
+    ALL("all", null), LOCAL("local", Source.LOCAL), SPOTIFY("spotify", Source.SPOTIFY),
     YTM("ytm", Source.YTM);
 
     companion object {
@@ -26,7 +26,6 @@ enum class SearchScope(val key: String, val source: Source?) {
         fun following(browse: Source): SearchScope = when (browse) {
             Source.LOCAL -> LOCAL
             Source.SPOTIFY -> SPOTIFY
-            Source.APPLE -> APPLE
             Source.YTM -> ALL
         }
 
@@ -34,8 +33,8 @@ enum class SearchScope(val key: String, val source: Source?) {
     }
 }
 
-/** Which sources can answer a search now: songs on this device may be read, Spotify signed in, Apple Music used here. */
-data class SearchAvail(val local: Boolean, val spotify: Boolean, val apple: Boolean)
+/** Which sources can answer a search now: songs on this device may be read, Spotify signed in. */
+data class SearchAvail(val local: Boolean, val spotify: Boolean)
 
 /** Why a source's search gave nothing: each source says its own, the others' results stay. */
 enum class SearchProblem { SIGN_IN, WAIT, BUDGET, FAILED }
@@ -46,13 +45,12 @@ object SearchPlan {
     const val ALL_ROWS = 5
 
     /**
-     * The sources asked, in the chips' order (the account popup's: 내 기기 음악, Spotify, Apple Music, YouTube Music).
+     * The sources asked, in the chips' order (the account popup's: 내 기기 음악, Spotify, YouTube Music).
      * All: only the ones that can answer, each on its own, at the same time (never YouTube Music). One picked: that one,
      * even when it can't answer, so the page says why (sign in, allow).
      */
     fun sections(scope: SearchScope, avail: SearchAvail): List<Source> = when (scope) {
-        SearchScope.ALL -> listOfNotNull(Source.LOCAL.takeIf { avail.local }, Source.SPOTIFY.takeIf { avail.spotify },
-            Source.APPLE.takeIf { avail.apple })
+        SearchScope.ALL -> listOfNotNull(Source.LOCAL.takeIf { avail.local }, Source.SPOTIFY.takeIf { avail.spotify })
         else -> listOf(scope.source!!)
     }
 

@@ -97,10 +97,7 @@ fun BrowseHost(
                     LocalCardGlass provides (tab == Tab.HOME && route == null)) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
-                    // (Apple Music: its library and lists from its web player, old ApplePages.home / libraryPage)
-                    val apple = m.source == com.oneuibook.siren.next.state.Source.APPLE
                     if (route == null && local && LocalPages.root(tab) != null) LocalPages.Root(m, a, tab, padding)
-                    else if (route == null && apple && ApplePages.root(tab) != null) ApplePages.Root(m, a, tab, padding)
                     else if (route == null) when (tab) {
                         Tab.HOME -> HomePage(m, a, padding, m.refresh)
                         Tab.EXPLORE -> ExplorePage(m, a, padding, m.refresh)
@@ -137,7 +134,6 @@ private fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingVal
         is Route.Artist -> ArtistPage(m, a, r.item, padding)
         is Route.Listing -> when {
             r.kind.startsWith(LocalPages.KIND) -> LocalPages.Listing(m, a, r, padding, root = false)
-            r.kind.startsWith(ApplePages.KIND) -> ApplePages.Listing(m, a, r, padding, root = false)
             else -> ListingPage(m, a, r, padding)
         }
         is Route.Releases -> ReleasesPage(m, a, r, padding)

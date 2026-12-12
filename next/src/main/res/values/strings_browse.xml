@@ -110,7 +110,6 @@
     <string name="ptr_release">Release to refresh</string>
     <string name="ptr_refreshing">Refreshing…</string>
     <string name="source_local">On this device</string>
-    <string name="apple_signin">Sign in to Apple Music</string>
     <string name="connected">Connected</string>
     <string name="sleep_timer">Sleep timer</string>
     <string name="upd_check">Check for updates</string>
@@ -126,7 +125,6 @@
     <string name="nav_shared">Shared</string>
     <string name="recap_title">Recap</string>
     <string name="nav_source_local">Device</string>
-    <string name="nav_source_apple">Apple Music</string>
     <string name="nav_source_spotify">Spotify</string>
     <string name="nav_source_switch">Source switch</string>
     <string name="nav_bar">Bottom bar</string>
@@ -274,7 +272,7 @@
     <string name="unfold_full">Full screen</string>
     <!-- 2.5.0 roadmap P1: the search page's source chips -->
     <string name="search_all">All</string>
-    <string name="search_no_source">Nothing can be searched yet. Connect Spotify or Apple Music, or allow music on this device.</string>
+    <string name="search_no_source">Nothing can be searched yet. Connect Spotify, or allow music on this device.</string>
     <string name="ytm_search_note">Tap a song to play it from YouTube Music. When YouTube won\'t play it, the same song from this device or Spotify plays.</string>
     <string name="ytm_opening">Opening it on YouTube Music…</string>
     <string name="ytm_finding">Looking for it on this device and Spotify…</string>

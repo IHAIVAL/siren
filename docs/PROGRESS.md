@@ -4983,3 +4983,15 @@ P2:
 - 새 라이브러리 없음(ExoPlayer·추출 라이브러리 안 씀). 클라우드에서 확인한 것: `www.youtube.com/youtubei/v1/player`가 ANDROID_VR 두 버전 모두 오디오 형식 4개를 평문 주소로 줌(12-12). googlevideo.com은 클라우드에서 막혀 있어 실제 바이트와 재생은 기기에서만 확인됩니다.
 - 이번 범위 밖(제안만): 앱을 다시 켰을 때 YTM 대기열 복원(지금은 로컬 곡만 복원), 목록 끝의 YTM 자동 재생(라디오), YTM 앨범·플레이리스트 페이지(앱에 화면이 없음), YTM 곡의 ＋/공용 플레이리스트(`Entry.fromTrack`이 YTM을 받지 않아 ＋는 아무것도 안 함), `VideoOcr`의 player 요청과 클라이언트 목록을 `YtmStream`과 하나로 합치기.
 - [실기기] 확인 목록: 자가 진단 "youtube music" 두 줄이 PASS인지 / 검색 YouTube Music 칩에서 곡을 누르면 몇 초 안에 소리가 나는지 / 탐색(앞뒤로 이동) / 다음 곡 / 화면 끄고 5분 이상 재생 / 음질 줄(AAC 130kbps 등) / 출력 전환(버즈 ↔ 휴대폰) / 알림·잠금화면 컨트롤.
+
+### 애플뮤직 재생 클라이언트 제거 (12-12, Opus 스레드 "Remove Apple Music playback", 브랜치 `claude/project-thread-jjrwae`, `claude/project-thread-ys1lez` @ 787a6569 위)
+
+사용자 12-12 "애플뮤직의 재생 클라이언트 기능을 제거".
+
+- 지움 (eabb2e0c): 숨은 웹 플레이어 페이지(`AppleMusic`, 로그인·쿠키), `ApplePlayback`과 `PlayRouter`의 애플 분기, 애플 홈·보관함·목록·검색(`ApplePages`, `AppleKeep`), 계정 팝업 소스 토글·프로필 카드의 Apple Music, 검색 칩, 내비 소스 아이콘, 소스 배지, 자가 진단의 애플 웹 플레이어·재생 줄, `Source.APPLE`.
+- 남김(로그인 없음): ISRC로 찾는 TTML 가사, 움직이는 커버(이제 iTunes 앨범 검색 + 공개 앨범 페이지만. 로그인한 MusicKit 경로는 페이지와 함께 사라짐: Spotify 곡을 ISRC로 앨범에 잇던 길이 없어져 아티스트·앨범 이름이 다르면 못 찾을 수 있음), 아티스트 페이지의 애플 사진·로고.
+- 저장된 값: 예전 소스 "apple" → Spotify로 열림, 예전 검색 칩 "apple" → 고른 것 없음, 최근 재생의 애플 장소는 읽을 때 빠짐, "apple:" id는 TrackId가 아님(읽는 곳은 이미 모르는 접두어를 건너뜀). 공용 플레이리스트는 원래 로컬·Spotify 곡만 받아 애플 곡이 없음.
+- 문자열 (a90dca1e): 애플 재생에만 쓰던 17개와 `strings_apple_home.xml`을 영·한·일에서 지움. 검색 빈 화면 문구에서 Apple Music 연결 안내 뺌.
+- 기능과 함께 지운 테스트: AppleMusicTest(22), ApplePlaybackOrderTest(14), AppleHomeTest(7), UnplugTest.pausesAppleMusicThatPlays, AppleMotionTest.appleSongUsesItsOwnAlbum, AppleMotionTest.musicKitAnswersAreRead. 다른 소스로 옮긴 테스트: SearchScopeTest, SearchPageTest, SettingsTest, BrowseDataTest, MotionStoreTest, CanvasStoreTest, ScrobblerTest, RecentLocalTest. 새 테스트: BrowseDataTest.appleMusicKeptFromBeforeIsLeftOut.
+- 테스트: 로컬 `:next:testDebugUnitTest` 단위 976개 통과(첫 실행 실패 2개 = "apple:" id를 쓰던 CanvasStoreTest·ScrobblerTest, 내 변경, 고친 뒤 통과), `behaviourDebugUnitTest` 7개 묶음 전부 통과.
+[실기기]: 애플뮤직을 쓰던 폰에서 업데이트 후 앱이 열리는지, 계정 팝업 소스가 내 기기 음악 / Spotify / YouTube Music 셋인지, 검색 칩에 Apple Music이 없는지, 홈 최근 재생에 애플 타일이 없는지, 가사(Apple TTML)와 움직이는 커버가 그대로 나오는지.

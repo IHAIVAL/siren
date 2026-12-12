@@ -85,11 +85,11 @@ object AccountSizes {
 }
 
 private fun names(s: Source, local: String) = when (s) {
-    Source.LOCAL -> local; Source.SPOTIFY -> "Spotify"; Source.APPLE -> "Apple Music"; Source.YTM -> "YouTube Music"
+    Source.LOCAL -> local; Source.SPOTIFY -> "Spotify"; Source.YTM -> "YouTube Music"
 }
 
 private fun icon(s: Source) = when (s) {
-    Source.LOCAL -> BIcon.PRISM; Source.SPOTIFY -> BIcon.SPOTIFY; Source.APPLE -> BIcon.SOURCE_APPLE; Source.YTM -> BIcon.PLAY_SMALL
+    Source.LOCAL -> BIcon.PRISM; Source.SPOTIFY -> BIcon.SPOTIFY; Source.YTM -> BIcon.PLAY_SMALL
 }
 
 /**
@@ -203,12 +203,8 @@ private fun ProfileCard(m: BrowseModel, a: BrowseActions, close: (() -> Unit) ->
     val signedIn = s == Source.SPOTIFY && m.loggedIn()
     val local = stringResource(R.string.source_local)
     val localState = m.local?.state?.collectAsState()?.value
-    val appleIn = com.oneuibook.siren.next.apple.AppleMusic.status.collectAsState().value.auth
-    val ctx = androidx.compose.ui.platform.LocalContext.current
     val (title, sub) = when (s) {
         Source.SPOTIFY -> if (signedIn) (profile?.name?.ifEmpty { null } ?: stringResource(R.string.connected)) to "Spotify" else stringResource(R.string.connect_spotify) to null
-        // (old AccountPanel: signed in, "Apple Music" and "connected")
-        Source.APPLE -> if (appleIn) "Apple Music" to stringResource(R.string.connected) else stringResource(R.string.apple_signin) to null
         Source.YTM -> stringResource(R.string.ytm_signin) to null
         // (the songs on this device, or the way to the permission: old account card of 내 기기 음악)
         Source.LOCAL -> local to (localState?.let { if (!it.permitted) stringResource(R.string.allow) else if (it.loaded) stringResource(R.string.n_tracks, it.songs.size) else null })
@@ -237,14 +233,6 @@ private fun ProfileCard(m: BrowseModel, a: BrowseActions, close: (() -> Unit) ->
                 s == Source.SPOTIFY && signedIn -> close { m.open(Route.Settings("account")) }
                 s == Source.SPOTIFY -> close { a.login() }
                 s == Source.LOCAL -> if (localState?.permitted == false) close { a.askLocalPermission() }
-                // (signed in: old appleAccountMenu, one entry "Apple Music 로그아웃"; here a small dialog with it)
-                s == Source.APPLE && appleIn -> close {
-                    (ctx as? android.app.Activity)?.let { act ->
-                        android.app.AlertDialog.Builder(act).setTitle("Apple Music")
-                            .setPositiveButton(R.string.apple_signout) { _, _ -> com.oneuibook.siren.next.apple.AppleMusic.signOut() }
-                            .setNegativeButton(R.string.cancel, null).show()
-                    }
-                }
                 else -> close { a.signIn(s) }
             }
         }), contentAlignment = Alignment.TopCenter) {

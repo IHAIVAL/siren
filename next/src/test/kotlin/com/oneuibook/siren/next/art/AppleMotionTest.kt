@@ -34,14 +34,9 @@ class AppleMotionTest {
 
     @Test fun albumNeedsTheSameArtistAndName() {
         net(mapOf("https://itunes.apple.com/search" to search))
-        assertEquals("13", AppleMotion.album(null, "아이유", "꽃갈피", "KR").first)
-        assertEquals("", AppleMotion.album(null, "아이유", "꽃갈피 2", "KR").first)
+        assertEquals("13", AppleMotion.album("아이유", "꽃갈피", "KR").first)
+        assertEquals("", AppleMotion.album("아이유", "꽃갈피 2", "KR").first)
         assertTrue(asked.all { it.contains("country=kr") })
-    }
-
-    @Test fun appleSongUsesItsOwnAlbum() {
-        net(mapOf("https://itunes.apple.com/lookup?id=123" to """{"results":[{"collectionId":456}]}"""))
-        assertEquals("456", AppleMotion.album("123", "x", "y", "jp").first)
     }
 
     private val page = """<html><script type="application/json" id="serialized-server-data">
@@ -79,7 +74,7 @@ clip.mp4"""
             "https://mvod.itunes.apple.com/itunes-assets/a/P.m3u8" to master,
             "https://mvod.itunes.apple.com/itunes-assets/a/v1080.m3u8" to media,
         ))
-        val o = AppleMotion.look(null, "아이유", "꽃갈피", "")
+        val o = AppleMotion.look("아이유", "꽃갈피", "")
         assertTrue(o.line(), o.found)
         val s = o.shape!!
         assertEquals(3, s.variants.size)
@@ -96,7 +91,7 @@ clip.mp4"""
     @Test fun noVideoSaysWhichKeysThereWere() {
         net(mapOf("https://itunes.apple.com/search" to search,
             "https://music.apple.com/us/album/13" to """<script id="serialized-server-data">[{"editorialVideo":{}}]</script>"""))
-        val o = AppleMotion.look(null, "아이유", "꽃갈피", "us")
+        val o = AppleMotion.look("아이유", "꽃갈피", "us")
         assertFalse(o.found)
         assertEquals("apple motion: album 13, none: no video address on the album page (keys: editorialVideo)", o.line())
     }
@@ -151,17 +146,10 @@ clip.mp4"""
         assertTrue(AppleMotion.pageSquare("15", "us").third)
     }
 
-    @Test fun musicKitAnswersAreRead() {
-        val album = org.json.JSONObject("""{"data":[{"id":"13","attributes":{"editorialVideo":{"motionDetailSquare":{"video":"https://mvod.itunes.apple.com/s/S.m3u8"}}}}]}""")
-        assertEquals("https://mvod.itunes.apple.com/s/S.m3u8", AppleMotion.square(AppleMotion.motionsIn(album))!!.url)
-        val songs = org.json.JSONObject("""{"data":[{"id":"9","relationships":{"albums":{"data":[{"id":"1649434996","type":"albums"}]}}}]}""")
-        assertEquals("1649434996", AppleMotion.albumOfIsrcAnswer(songs))
-    }
-
     @Test fun aSearchWithNoAnswerIsAskedAgain() {
         AppleMotion.net = AppleMotion.Net { _, _ -> null }
-        assertTrue(AppleMotion.albumLook(null, "아이유", "꽃갈피", "kr").third)
+        assertTrue(AppleMotion.albumLook("아이유", "꽃갈피", "kr").third)
         net(mapOf("https://itunes.apple.com/search" to search))
-        assertFalse(AppleMotion.albumLook(null, "아이유", "꽃갈피 2", "kr").third)
+        assertFalse(AppleMotion.albumLook("아이유", "꽃갈피 2", "kr").third)
     }
 }

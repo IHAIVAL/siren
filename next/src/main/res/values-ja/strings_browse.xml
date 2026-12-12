@@ -110,7 +110,6 @@
     <string name="ptr_release">離して更新</string>
     <string name="ptr_refreshing">更新中…</string>
     <string name="source_local">このデバイスの音楽</string>
-    <string name="apple_signin">Apple Musicにサインイン</string>
     <string name="connected">連携済み</string>
     <string name="sleep_timer">スリープタイマー</string>
     <string name="upd_check">アップデートを確認</string>
@@ -126,7 +125,6 @@
     <string name="nav_shared">共有</string>
     <string name="recap_title">リキャップ</string>
     <string name="nav_source_local">デバイス</string>
-    <string name="nav_source_apple">Apple Music</string>
     <string name="nav_source_spotify">Spotify</string>
     <string name="nav_source_switch">ソース切替</string>
     <string name="nav_bar">下部バー</string>
@@ -274,7 +272,7 @@
     <string name="unfold_full">全画面</string>
     <!-- 2.5.0 roadmap P1: the search page's source chips -->
     <string name="search_all">すべて</string>
-    <string name="search_no_source">まだ検索できるソースがありません。Spotify か Apple Music に接続するか、このデバイスの音楽を許可してください。</string>
+    <string name="search_no_source">まだ検索できるソースがありません。Spotify に接続するか、このデバイスの音楽を許可してください。</string>
     <string name="ytm_search_note">曲をタップすると YouTube Music から再生します。YouTube で再生できないときは、このデバイスか Spotify の同じ曲を再生します。</string>
     <string name="ytm_opening">YouTube Music で開いています…</string>
     <string name="ytm_finding">このデバイスと Spotify で探しています…</string>
