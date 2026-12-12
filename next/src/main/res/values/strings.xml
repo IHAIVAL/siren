@@ -137,4 +137,5 @@
     <string name="lyrics_looking">Finding lyrics…</string>
     <string name="lyrics_not_found">Couldn\'t find lyrics</string>
     <string name="motion_over_canvas">Moving cover over Canvas</string>
+    <string name="output_cannot_switch">Siren can\'t move this sound there. Switch it in your phone\'s Bluetooth settings.</string>
 </resources>

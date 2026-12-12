@@ -60,7 +60,7 @@ class PlayerMenus(
         // (Spotify's web player is never hi-res: old tier "none")
         e += MenuEntry(str(R.string.hires_none), BIcon.WAVE)
         if (SystemEq.available(activity)) e += MenuEntry(str(R.string.eq_title), BIcon.SLIDERS) { SystemEq.open(activity) }
-        e += MenuEntry(str(R.string.snd_switch_output), glyph = now?.let { Outputs.routeGlyph(it) } ?: Glyph.DEVICE_PHONE) { LocalRoutes.showSystemSwitcher(activity) }
+        e += MenuEntry(str(R.string.snd_switch_output), glyph = now?.let { Outputs.routeGlyph(it) } ?: Glyph.DEVICE_PHONE) { output() }
         e += MenuEntry(str(R.string.snd_system), BIcon.SETTINGS) {
             runCatching { activity.startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)) }
         }
@@ -121,7 +121,7 @@ class PlayerMenus(
         for (step in Outputs.pick(row, s.output, app.routes.now.value.current, s.track?.id?.source == Source.LOCAL)) when (step) {
             Outputs.Step.TakeHere -> app.spotify.takeHere()
             is Outputs.Step.Transfer -> app.spotify.transfer(step.device)
-            is Outputs.Step.SystemSwitcher -> app.routes.switchTo(activity, step.route)
+            is Outputs.Step.SystemRoute -> app.routes.switchTo(activity, step.route)
             is Outputs.Step.Prefer -> app.routes.prefer(step.route)
             Outputs.Step.BluetoothSettings -> LocalRoutes.bluetoothSettings(activity)
             Outputs.Step.Restricted -> android.widget.Toast.makeText(activity, R.string.output_restricted, android.widget.Toast.LENGTH_SHORT).show()

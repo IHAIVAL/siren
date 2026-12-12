@@ -42,4 +42,20 @@ class LocalRoutesTest {
         r.read()
         assertNull(r.preferredId)
     }
+
+    /**
+     * b84 (user 12-12 "이 그지같은건왜 자꾸 뜨는데?"): a WebView source's sound that the system won't move is never handed to
+     * the system's output sheet (nor Bluetooth settings); Siren says it can't, in a short message.
+     */
+    @Test fun aRefusedSwitchNeverOpensTheSystemSheet() {
+        shadowOf(am).setOutputDevices(listOf(speaker, buds))
+        val r = LocalRoutes(c)
+        r.read()
+        val budsRoute = r.now.value.routes.first { it.kind == OutputDevice.Kind.BLUETOOTH }
+        val act = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        r.switchTo(act, budsRoute)
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LocalRoutes.VERIFY_MS + 500))
+        assertNull("no system sheet or settings page", shadowOf(act).nextStartedActivity)
+        assertEquals(c.getString(com.oneuibook.siren.next.R.string.output_cannot_switch), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+    }
 }

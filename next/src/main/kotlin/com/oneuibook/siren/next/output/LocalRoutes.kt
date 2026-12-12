@@ -78,10 +78,16 @@ class LocalRoutes(context: Context) {
     /**
      * b83 item 12: a WebView source's sound to [route] (null: the speaker). Android 14+: the platform's system route
      * transfer first ([MediaRouter2.transferTo]; whether an ordinary app is let do it was not confirmed, so it is only
-     * tried); if it is refused or the output has not changed [VERIFY_MS] later, the system's output switcher, as before.
+     * tried); if it is refused or the output has not changed [VERIFY_MS] later, a short word that Siren cannot move it
+     * there (b84: never the system's output sheet).
      */
     fun switchTo(a: Activity, route: Outputs.Route?) {
         val want = kindName(route)
+        // (b84, user 12-12 "이 그지같은건왜 자꾸 뜨는데?": Siren never opens the system's output sheet itself. A route the
+        // system moves this app's sound to is taken silently; one it refuses gets a short word of ours instead)
+        val refused = {
+            if (!a.isFinishing) android.widget.Toast.makeText(a, com.oneuibook.siren.next.R.string.output_cannot_switch, android.widget.Toast.LENGTH_LONG).show()
+        }
         if (Build.VERSION.SDK_INT >= 34) {
             val tried = runCatching { SystemTransfer.tryTo(a, route) }.getOrElse { e -> "refused (" + e.javaClass.simpleName + ")" }
             com.oneuibook.siren.next.playback.EventLogs.output.add("to $want: system route $tried")
@@ -92,13 +98,13 @@ class LocalRoutes(context: Context) {
                     val moved = if (route == null) now == null || now.kind == OutputDevice.Kind.THIS_PHONE else now?.id == route.id ||
                         (now != null && now.kind == route.kind && now.name.equals(route.name, true))
                     SystemTransfer.done()
-                    com.oneuibook.siren.next.playback.EventLogs.output.add("to $want: " + if (moved) "moved" else "not moved, switcher")
-                    if (!moved && !a.isFinishing) showSystemSwitcher(a)
+                    com.oneuibook.siren.next.playback.EventLogs.output.add("to $want: " + if (moved) "moved" else "not moved, told")
+                    if (!moved) refused()
                 }, VERIFY_MS)
                 return
             }
-        } else com.oneuibook.siren.next.playback.EventLogs.output.add("to $want: switcher (Android ${Build.VERSION.SDK_INT})")
-        showSystemSwitcher(a)
+        } else com.oneuibook.siren.next.playback.EventLogs.output.add("to $want: not possible here (Android ${Build.VERSION.SDK_INT}), told")
+        refused()
     }
 
     /** The current output, for the self test (kind only). */
@@ -140,16 +146,6 @@ class LocalRoutes(context: Context) {
             AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_LINE_ANALOG -> OutputDevice.Kind.WIRED
             AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY -> OutputDevice.Kind.USB
             else -> null
-        }
-
-        /**
-         * The system's output switcher (MediaRouter2.showSystemOutputSwitcher, added in API 34, checked against the SDK's
-         * api-versions 12-05): the only way to move another app's or a WebView's sound. Before Android 14, or when it
-         * is refused, Bluetooth settings.
-         */
-        fun showSystemSwitcher(a: Activity) {
-            if (Build.VERSION.SDK_INT >= 34 && runCatching { MediaRouter2.getInstance(a).showSystemOutputSwitcher() }.getOrDefault(false)) return
-            bluetoothSettings(a)
         }
 
         fun bluetoothSettings(a: Activity) {

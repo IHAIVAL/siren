@@ -137,4 +137,5 @@
     <string name="lyrics_looking">歌詞を探しています…</string>
     <string name="lyrics_not_found">歌詞が見つかりませんでした</string>
     <string name="motion_over_canvas">Canvasより動くカバーを優先</string>
+    <string name="output_cannot_switch">Sirenからはこの音をそこへ切り替えられません。端末のBluetooth設定で切り替えてください。</string>
 </resources>

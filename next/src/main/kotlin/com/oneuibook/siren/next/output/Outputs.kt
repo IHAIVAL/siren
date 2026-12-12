@@ -31,9 +31,9 @@ object Outputs {
         data class Transfer(val device: Device) : Step
         /**
          * The phone's sound to [route] (null: its speaker) for a WebView source: the platform's system route transfer
-         * first where it is taken, else the system's output switcher (Android 14+), Bluetooth settings before that.
+         * where it is taken, else a short word that Siren cannot (b84: never the system's output sheet).
          */
-        data class SystemSwitcher(val route: Route? = null) : Step
+        data class SystemRoute(val route: Route? = null) : Step
         /** b83 item 12: an on-device song's own player sent to [route] (null: the speaker), no system window. */
         data class Prefer(val route: Route?) : Step
         data object BluetoothSettings : Step
@@ -92,7 +92,7 @@ object Outputs {
             val onSpeaker = systemRoute == null || systemRoute.kind == OutputDevice.Kind.THIS_PHONE
             val wantSpeaker = row.route == null
             val already = if (wantSpeaker) onSpeaker else same(row.route!!, systemRoute)
-            if (!already) steps += if (localSong) Step.Prefer(row.route) else Step.SystemSwitcher(row.route)
+            if (!already) steps += if (localSong) Step.Prefer(row.route) else Step.SystemRoute(row.route)
             steps
         }
         is Row.Connect -> when {
