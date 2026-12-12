@@ -22,14 +22,17 @@ import com.oneuibook.siren.next.ytm.YtmCatalog
 import com.oneuibook.siren.next.ytm.YtmHandoff
 import com.oneuibook.siren.next.ytm.YtmItem
 import com.oneuibook.siren.next.ytm.YtmSearch
+import com.oneuibook.siren.next.ytm.YtmStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /*
  * The search page's YouTube Music chip (integration 12-11): YouTube Music's songs and videos for the term, read signed
- * out ([YtmCatalog]: search and browse requests only). A tapped row plays the same song from this phone or Spotify
- * ([YtmHandoff]); when neither has it, the row says why. Nothing here plays, streams or signs in to YouTube.
+ * out ([YtmCatalog]). A tapped row plays from YouTube Music itself (user 12-12 "직접받기": its stream, by this phone's
+ * player, the list's songs after it as the queue, [com.oneuibook.siren.next.ytm.YtmStream]); when YouTube gives no
+ * playable stream for it, the same song from this phone or Spotify plays instead ([YtmHandoff]), and when neither has
+ * it the row says why. Nothing signs in to YouTube.
  */
 
 /** The row type of a YouTube Music song in the search list (no song menu: it is not a Spotify or phone song). */
@@ -44,6 +47,7 @@ private sealed interface YtmLoad {
 
 /** What a tapped row is doing: being looked for, or why nothing played. */
 private sealed interface YtmRowState {
+    data object Opening : YtmRowState
     data object Finding : YtmRowState
     data class Missing(val why: YtmHandoff.Miss) : YtmRowState
 }
@@ -82,16 +86,21 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
             Column {
                 SectionTitle(ctx.getString(R.string.songs))
                 Box(Modifier.testTag(TAG_YTM_NOTE)) { Caption(ctx.getString(R.string.ytm_search_note)) }
-                g.songs.take(minOf(max, 30)).forEach { s ->
+                val shown = g.songs.take(minOf(max, 30))
+                shown.forEachIndexed { i, s ->
                     val row = BrowseItem(YTM_ROW, s.id, "ytm:" + s.id, s.title, s.subtitle.ifEmpty { s.artist }, s.thumb.ifEmpty { null },
                         durationMs = s.durationMs, artistName = s.artist)
                     TrackRow(row, false, {
-                        if (rows[s.id] == YtmRowState.Finding) return@TrackRow
-                        rows[s.id] = YtmRowState.Finding
+                        if (rows[s.id] == YtmRowState.Finding || rows[s.id] == YtmRowState.Opening) return@TrackRow
+                        rows[s.id] = YtmRowState.Opening
                         val signedIn = m.loggedIn()
                         val local = m.local?.state?.value?.takeIf { it.permitted && it.loaded }?.songs
                             ?.map { YtmHandoff.Candidate(it.trackId.value, it.title, it.artist, it.durationMs) }
                         scope.launch {
+                            // (the address asked once here; the player takes the remembered one)
+                            val direct = withContext(Dispatchers.IO) { runCatching { YtmStream.resolve(s.id) }.getOrNull() }
+                            if (direct != null) { rows.remove(s.id); a.playYtm(shown, i); return@launch }
+                            rows[s.id] = YtmRowState.Finding
                             val r = withContext(Dispatchers.IO) {
                                 YtmHandoff.find(s, local, signedIn, { text -> spotifyTracks(m, text) }, { t1, a1, t2, a2 -> UnifiedPlaylists.sameSong(t1, a1, t2, a2) })
                             }
@@ -103,6 +112,7 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
                         }
                     })
                     when (val st = rows[s.id]) {
+                        YtmRowState.Opening -> Caption(ctx.getString(R.string.ytm_opening))
                         YtmRowState.Finding -> Caption(ctx.getString(R.string.ytm_finding))
                         is YtmRowState.Missing -> Caption(ctx.getString(missText(st.why)))
                         null -> {}

@@ -326,6 +326,12 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
         val at = list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0)
         app.play.playLocal(list, at, sourceKey, sourceTitle, shuffle)
     }
+    override fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int) {
+        val list = songs.filter { it.playable }.map { com.oneuibook.siren.next.local.LocalSong.ofYtm(it.id, it.title, it.artist.ifEmpty { it.subtitle }, it.album, it.durationMs, it.thumb) }
+        if (list.isEmpty()) return
+        val at = list.indexOfFirst { it.ytm == songs.getOrNull(index)?.id }.coerceAtLeast(0)
+        app.play.playLocal(list, at, null, "YouTube Music")
+    }
     override fun playApple(tracks: List<com.oneuibook.siren.next.state.Track>, index: Int, collection: com.oneuibook.siren.next.apple.ApplePlayback.Collection?,
                            context: com.oneuibook.siren.next.state.PlayContext) = app.play.playApple(tracks, index, collection, context)
     override fun signIn(source: Source) {
