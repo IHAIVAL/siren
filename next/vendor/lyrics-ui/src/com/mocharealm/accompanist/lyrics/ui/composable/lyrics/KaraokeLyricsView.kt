@@ -124,6 +124,12 @@ fun KaraokeLyricsView(
             is LyricsAnchor.Fraction -> maxHeight * anchor.fraction
         }
         val width = with(density) { (maxWidth - 32.dp).toPx() }.coerceAtLeast(1f)
+        // (Siren 2.7.0: a scene replacing the one on screen (another size or width, same lyrics) first makes the rasters
+        // of the lines from the first one shown down to the view's foot, as the texture warm-up would, so the lines
+        // change in one frame instead of going blank and coming back one a frame)
+        val viewPx = with(density) { (maxHeight + keepAliveZone).toPx() }
+        val gapPx = with(density) { itemSpacing.toPx() }
+        val phoneticNow by rememberUpdatedState(showPhonetic)
         val scene = rememberLyricsScene(
             LyricsLayoutRequest(
                 lyrics, profiles, measurer, normalLineTextStyle, accompanimentLineTextStyle,
@@ -131,6 +137,7 @@ fun KaraokeLyricsView(
             ),
             textColor,
             timeProvider,
+            warmUp = { next -> warmShownLines(next, listState.firstVisibleItemIndex, viewPx, gapPx, phoneticNow) },
         ) ?: return@BoxWithConstraints
         val timeline = scene.timeline
         // A single main-vocal row, excluding phonetics, translation and nested vocals.
@@ -343,4 +350,32 @@ private fun OutsideItem(above: Boolean, gap: androidx.compose.ui.unit.Dp, conten
             layout(c.maxWidth, 0) { p.place(0, if (above) -p.height - g else g) }
         }
     ) { androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp)) { content() } }
+}
+
+/**
+ * (Siren 2.7.0) Makes the rasters of [next]'s lines that the view will show: from item [first] (the first one shown now;
+ * the same lyrics keep their items) until their heights pass [viewPx], each with its leading and trailing vocals that
+ * show, in the form the page draws ([phonetic]), and the two above it (smaller lines fit more over the sung one). Kept as the texture warm-up's window, so none goes before it is drawn.
+ */
+internal suspend fun warmShownLines(
+    next: com.mocharealm.accompanist.lyrics.ui.internal.scene.LyricsScene, first: Int, viewPx: Float, gapPx: Float, phonetic: Boolean,
+) {
+    val lines = next.items.lines
+    if (lines.isEmpty()) return
+    val out = ArrayList<com.mocharealm.accompanist.lyrics.ui.preparation.PreparedLine>()
+    fun add(line: com.mocharealm.accompanist.lyrics.ui.preparation.PreparedLine) {
+        if (!next.timeline.state.line(line).visible.value) return
+        line.before.forEach { add(it) }
+        out += line.variant(phonetic)
+        line.after.forEach { add(it) }
+    }
+    // (two lines over the first shown: smaller lines let more of them in above the sung one)
+    var i = (first - 2).coerceIn(0, lines.lastIndex)
+    var h = 0f
+    while (i <= lines.lastIndex && h < viewPx) {
+        lines[i]?.let { add(it); h += it.height + gapPx }
+        i++
+    }
+    next.resources.warm(out)
+    for (line in out) next.resources.prepareRaster(line)
 }

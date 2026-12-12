@@ -24,3 +24,8 @@ Changes made here (Siren, 12-06):
   caption's lit-part layer). `KaraokeLyricsView` takes an optional `footEdge` / `footFade`: the lines end there, faded,
   inside the viewport's one layer (`internal/effects/LyricsEdgeFade.kt` `lyricsFoot`), where the app had drawn a second
   whole-view layer for it. Unset, all is as published.
+- 2.7.0 (user 12-12 "업데이트하고 전환시 가사 리프레시?"): `internal/scene/RememberLyricsScene.kt` keeps the scene on screen
+  while the same lyrics are prepared again (another line size or width: the 폴드 split ↔ full window), where it had
+  returned null and the page drew nothing until the new geometry was ready, then its lines came back one a frame.
+  `KaraokeLyricsView` passes `warmUp` (`warmShownLines`): the replacement's rasters for the lines it will show are made
+  first, so the scenes change in one frame. Other lyrics (another song) start empty, as published.
