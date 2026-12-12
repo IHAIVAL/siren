@@ -39,6 +39,19 @@ class AppleMotionTest {
         assertTrue(asked.all { it.contains("country=kr") })
     }
 
+    /** b83 (user 12-12 Mercury "움직이는 커버 안옴"): a Spotify song's artist line holds all its artists. */
+    @Test fun aSongWithSeveralArtistsFindsTheAlbumByTheFirst() {
+        net(mapOf("https://itunes.apple.com/search" to """{"resultCount":2,"results":[
+            {"artistName":"Imagine Dragons","collectionName":"Mercury - Acts 1 & 2","collectionId":1630230209},
+            {"artistName":"JID","collectionName":"Mercury - Acts 1 & 2","collectionId":9}]}"""))
+        assertEquals("1630230209", AppleMotion.album(null, "Imagine Dragons, JID, Arcane, League of Legends", "Mercury - Acts 1 & 2", "kr").first)
+        assertTrue(asked.last().contains("term=Imagine+Dragons+Mercury"))
+        assertTrue(AppleMotion.sameArtist("Imagine Dragons & JID", "Imagine Dragons, JID"))
+        assertTrue(AppleMotion.sameArtist("Tyler, The Creator", "Tyler, The Creator"))
+        assertFalse(AppleMotion.sameArtist("JID", "Imagine Dragons, JID"))
+        assertFalse(AppleMotion.sameArtist("", "Imagine Dragons"))
+    }
+
     @Test fun appleSongUsesItsOwnAlbum() {
         net(mapOf("https://itunes.apple.com/lookup?id=123" to """{"results":[{"collectionId":456}]}"""))
         assertEquals("456", AppleMotion.album("123", "x", "y", "jp").first)

@@ -77,6 +77,21 @@ object AppleMotion {
 
     fun cc(country: String) = country.lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } } ?: "us"
 
+    /** The first of a song's artists as Spotify lists them ("A, B, C"). */
+    fun firstArtist(s: String): String = s.split(", ").first().trim()
+
+    /**
+     * Apple's album artist ([apple], "A & B" for two) and a song's or album's artists ([mine], Spotify's "A, B, C"): the
+     * same when the whole names are the same, or the first names are ([norm] both: any script, no marks).
+     */
+    fun sameArtist(apple: String, mine: String): Boolean {
+        val a = norm(apple); val m = norm(mine)
+        if (a.isEmpty() || m.isEmpty()) return false
+        if (a == m) return true
+        val fm = norm(firstArtist(mine)); val fa = norm(apple.split(" & ", ", ").first())
+        return fm.isNotEmpty() && fm == fa
+    }
+
     /** The Apple album id: an Apple song's by its id, any other by the album search (artist and album both the same). */
     fun album(appleSongId: String?, artist: String, album: String, country: String): Pair<String, String> =
         albumLook(appleSongId, artist, album, country).let { it.first to it.second }
@@ -89,13 +104,15 @@ object AppleMotion {
             val id = o?.optJSONArray("results")?.optJSONObject(0)?.optLong("collectionId", 0L) ?: 0L
             return if (id > 0) Triple(id.toString(), "", false) else Triple("", "lookup" + (g?.let { " HTTP ${it.code}" } ?: " no answer"), o == null)
         }
-        val a = norm(artist); val b = norm(album)
-        if (a.isEmpty() || b.isEmpty()) return Triple("", "no artist or album name", false)
-        val (o, g) = json("https://itunes.apple.com/search?term=${enc("$artist $album")}&entity=album&limit=10&country=$c")
+        val b = norm(album)
+        if (norm(artist).isEmpty() || b.isEmpty()) return Triple("", "no artist or album name", false)
+        // (b83, user 12-12 Mercury "움직이는 커버 안옴": a Spotify song's artist line is all its artists, "Imagine Dragons,
+        // JID, Arcane, League of Legends"; the search goes by the first, as the album's own artist)
+        val (o, g) = json("https://itunes.apple.com/search?term=${enc(firstArtist(artist) + " " + album)}&entity=album&limit=10&country=$c")
         val rs = o?.optJSONArray("results") ?: return Triple("", "search" + (g?.let { " HTTP ${it.code}" } ?: " no answer"), true)
         for (i in 0 until rs.length()) {
             val r = rs.optJSONObject(i) ?: continue
-            if (norm(r.optString("artistName")) == a && norm(r.optString("collectionName")) == b) return Triple(r.optLong("collectionId").toString(), "", false)
+            if (sameArtist(r.optString("artistName"), artist) && norm(r.optString("collectionName")) == b) return Triple(r.optLong("collectionId").toString(), "", false)
         }
         return Triple("", "no album with the same artist and name (${rs.length()} results)", false)
     }
