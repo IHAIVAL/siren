@@ -1,0 +1,285 @@
+package com.oneuibook.siren.next.browse
+
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.ui.Frames
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
+
+/**
+ * 2.8.x (user 12-12 "Cider 스타일 앨범 가변 폭"): the moving rails laid out on a real Compose screen and driven by
+ * touches: the card in the middle is the widest and full size, the side ones narrower, covers square at their width,
+ * the gap kept, the widths following the finger frame by frame and the fling after it, the row's height still, and a
+ * tap on a card (a narrowed one too) opens that card. Both cards the moving rails use: Spotify home's [CoverCard] and
+ * the device's albums' [SquareCard]. With the system's animations off the row stays flat.
+ */
+/** The moving rail on a real Compose screen and the checks every frame of it must pass (used by the tests below). */
+internal class RailRig {
+
+    val cardDp = 150f
+    val d = 2f // xhdpi
+    val full = cardDp * d
+    val slot = RailWidth.slotPx(Math.round(full)).toFloat()
+    val gap = 12f * d // Rail's default gap: 8 + 4 dp
+
+    private fun root(v: View): RootForTest? {
+        if (v is RootForTest) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    /** The node's whole box, not cut by the row's edges (boundsInRoot is). */
+    private fun SemanticsNode.box() = Rect(positionInRoot, androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()))
+
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+
+    class Screen(val act: ComponentActivity, val rootT: RootForTest, val opened: MutableList<String>)
+
+    private fun show(local: Boolean): Screen {
+        val items = (1..30).map { i ->
+            if (local) BrowseItem(LocalLibrary.TYPE_ALBUM, "a$i", "local:album:a$i", "Album $i", "Artist $i")
+            else BrowseItem("album", "a$i", "spotify:album:a$i", "Album $i", "Artist $i")
+        }
+        assertTrue(RailWidth.holdsCovers(items))
+        val opened = ArrayList<String>()
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act.setContent {
+            Column(Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().testTag("rail")) {
+                    Rail(items, cardDp.dp, key = { it.uri }, scaled = true) { _, it ->
+                        if (local) SquareCard(it, cardDp.dp) { opened += it.uri } else CoverCard(it, cardDp.dp) { opened += it.uri }
+                    }
+                }
+            }
+        }
+        Frames.run(200)
+        return Screen(act, root(act.window.decorView)!!, opened)
+    }
+
+    /** The cards on screen by title, with their covers' boxes; and the row's box. */
+    private fun Screen.cards(local: Boolean): Pair<Map<String, Rect>, Rect> {
+        Frames.run(0)
+        rootT.measureAndLayoutForTest()
+        // (only cards the list places: one it has let go of, kept for reuse, is not drawn)
+        val nodes = all(rootT.semanticsOwner.unmergedRootSemanticsNode).filter { it.layoutInfo.isPlaced }
+        val rail = nodes.first { it.config.getOrNull(SemanticsProperties.TestTag) == "rail" }.boundsInRoot
+        val m = HashMap<String, Rect>()
+        if (local) {
+            // the device's albums: the card is the clickable column, its title text the first line under the cover
+            for (n in nodes) {
+                val text = n.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text ?: continue
+                if (!text.startsWith("Album ")) continue
+                val card = generateSequence(n.parent) { it.parent }.first { it.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
+                m[text] = card.box()
+            }
+        } else for (n in nodes) {
+            val cd = n.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() ?: continue
+            if (cd.startsWith("Album ")) m[cd.substringBefore(',')] = n.box()
+        }
+        return m.filterValues { it.right > rail.left && it.left < rail.right } to rail
+    }
+
+    /** What every frame must show: one card full width in the middle, widths in range, the gap kept, the row's height. */
+    private fun checkFrame(cards: Map<String, Rect>, rail: Rect, railH: Float, where: String) {
+        val row = cards.values.sortedBy { it.left }
+        assertTrue("$where: cards on screen ${row.size}", row.size >= 2)
+        for (r in row) assertTrue("$where: width ${r.width} in ${slot - 1}..${full + 1}", r.width >= slot - 1.5f && r.width <= full + 1.5f)
+        for (i in 0 until row.size - 1) assertEquals("$where: gap", gap, row[i + 1].left - row[i].right, 1.5f)
+        val mid = (rail.left + rail.right) / 2f
+        val widest = row.maxBy { it.width }
+        val nearest = row.minBy { abs((it.left + it.right) / 2f - mid) }
+        assertEquals("$where: the card nearest the middle is the widest", nearest.width, widest.width, 1.5f)
+        assertEquals("$where: the row keeps its height", railH, rail.height, 0.5f)
+    }
+
+    private var ox = 0f
+    private var oy = 0f
+    private fun ev(action: Int, down: Long, x: Float, y: Float): MotionEvent =
+        MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x + ox, y + oy, 0).also { it.source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+
+    /** The window's view that takes touches, with the compose root's place in it (root coordinates + [ox], [oy]). */
+    private fun Screen.finger(): View {
+        val cv = rootT as View
+        val at = IntArray(2)
+        cv.getLocationInWindow(at)
+        ox = at[0].toFloat(); oy = at[1].toFloat()
+        return act.window.decorView
+    }
+
+    fun driveDragAndFling(local: Boolean) {
+        val s = show(local)
+        val v = s.finger()
+        val (start, rail) = s.cards(local)
+        val railH = rail.height
+        checkFrame(start, rail, railH, "at rest")
+        // at the start the first card keeps to the page margin
+        assertEquals(PAGE_MARGIN * d, start.getValue("Album 1").left, 1.5f)
+        if (!local) for (r in start.values) assertEquals("covers stay square", r.width, r.height, 1.5f)
+
+        // a slow drag, finger moving 12 px a frame: each card's width moves a little each frame, never jumps
+        val y = rail.center.y
+        val t = SystemClock.uptimeMillis()
+        var x = 700f
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t, x, y))
+        var last = start
+        var changed = 0
+        for (step in 1..60) {
+            Frames.run(16)
+            x -= 12f
+            v.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, t, x, y))
+            val (now, r) = s.cards(local)
+            checkFrame(now, r, railH, "drag step $step")
+            for ((k, b) in now) {
+                val a = last[k] ?: continue
+                val dw = b.width - a.width
+                assertTrue("drag step $step: $k width step $dw", abs(dw) <= 12f)
+                assertTrue("drag step $step: $k moves with the finger (${b.left - a.left})", b.left - a.left <= 0.5f && b.left - a.left > -30f)
+                if (abs(dw) >= 0.5f) changed++
+            }
+            last = now
+        }
+        assertTrue("widths changed while dragging ($changed)", changed > 30)
+        // the fling: fast moves and a lift; the cards keep moving and changing width after the finger is gone
+        repeat(4) { Frames.run(16); x -= 70f; v.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, t, x, y)) }
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, x, y))
+        var flingFrames = 0
+        var flingChanged = 0
+        last = s.cards(local).first
+        for (f in 1..40) {
+            Frames.run(16)
+            val (now, r) = s.cards(local)
+            checkFrame(now, r, railH, "fling frame $f")
+            if (now.keys.any { k -> last[k]?.let { a -> abs(now.getValue(k).left - a.left) > 0.5f } == true }) flingFrames++
+            for ((k, b) in now) { val a = last[k] ?: continue; if (abs(b.width - a.width) >= 0.5f) flingChanged++ }
+            last = now
+        }
+        assertTrue("the list kept moving after the lift ($flingFrames frames)", flingFrames >= 5)
+        assertTrue("widths changed during the fling ($flingChanged)", flingChanged >= 5)
+
+        // settled: a tap on the middle card and on a narrowed side card opens each
+        Frames.run(1500)
+        val (rest, r) = s.cards(local)
+        checkFrame(rest, r, railH, "settled")
+        val mid = (r.left + r.right) / 2f
+        val middle = rest.entries.minBy { abs(it.value.center.x - mid) }
+        val side = rest.entries.filter { it.value.left >= r.left && it.value.right <= r.right }.minBy { it.value.width }
+        assertTrue("a side card is narrower (${side.value.width} < ${middle.value.width})", side.value.width < middle.value.width - 4f)
+        for (e in listOf(middle, side)) {
+            val before = s.opened.size
+            val tt = SystemClock.uptimeMillis()
+            v.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, tt, e.value.center.x, e.value.center.y))
+            Frames.run(48)
+            v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, tt, e.value.center.x, e.value.center.y))
+            Frames.run(100)
+            assertEquals("a tap on ${e.key} opens it once", before + 1, s.opened.size)
+            assertTrue("…and opens ${e.key}: ${s.opened.last()}", s.opened.last().endsWith(":" + e.key.removePrefix("Album ").let { "a$it" }))
+        }
+    }
+
+    fun wideAtRest(cardsAtLeast: Int) {
+        val s = show(false)
+        val (a, r) = s.cards(false)
+        checkFrame(a, r, r.height, "wide at rest")
+        assertTrue("more cards on the wide screen (${a.size})", a.size >= cardsAtLeast)
+        // narrowest at the sides: the card at the rail's edge is (all but) the narrowest card
+        val edge = a.values.maxBy { it.right }
+        assertTrue("the edge card at its narrowest (${edge.width} vs $slot)", edge.width <= slot + 0.1f * (full - slot) + 1f)
+        assertTrue("the middle card near full size", a.values.maxOf { it.width } >= slot + 0.5f * (full - slot))
+    }
+
+    fun flatWithAnimationsOff() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        try {
+            val s = show(false)
+            val (cards, _) = s.cards(false)
+            assertTrue(cards.isNotEmpty())
+            for ((k, r) in cards) assertEquals("$k at its own size", full, r.width, 1f)
+        } finally {
+            Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }
+    }
+
+    fun phoneAtRest(local: Boolean) {
+        val s = show(local)
+        val (cards, rail) = s.cards(local)
+        checkFrame(cards, rail, rail.height, "at rest")
+        assertEquals("the first card on the page margin", PAGE_MARGIN * d, cards.getValue("Album 1").left, 1.5f)
+        if (!local) for (r in cards.values) assertEquals("covers stay square", r.width, r.height, 1.5f)
+        assertTrue("a narrower card beside the widest", cards.values.minOf { it.width } < cards.values.maxOf { it.width } - 4f)
+    }
+}
+
+/**
+ * The rail at rest on a phone, a 폴드 울트라 inner screen and a tablet's width, both card kinds, and flat with the
+ * system's animations off. (Driving it by touch needs a JVM of its own: [RailWidthDragTest].)
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
+class RailWidthTest {
+    @Before fun pace() = Frames.pace()
+
+    @Test fun spotifyHomeCardsAtRest() = RailRig().phoneAtRest(local = false)
+
+    @Test fun localAlbumCardsAtRest() = RailRig().phoneAtRest(local = true)
+
+    /** A 폴드 울트라 inner screen's width. */
+    @Config(sdk = [35], qualifiers = "w904dp-h1000dp-xhdpi")
+    @Test fun foldInnerWidthKeepsTheRules() = RailRig().wideAtRest(5)
+
+    /** A tablet on its side. */
+    @Config(sdk = [35], qualifiers = "w1280dp-h800dp-xhdpi")
+    @Test fun tabletWidthKeepsTheRules() = RailRig().wideAtRest(7)
+
+    @Test fun withAnimationsOffTheRowStaysFlat() = RailRig().flatWithAnimationsOff()
+}
+
+/**
+ * Spotify home's album row driven by a finger: a slow drag, a fling, then taps. Runs in a JVM of its own (the
+ * behaviour test task): Compose under Robolectric keeps the frame clock of the first activity a JVM shows, and a drag
+ * moves nothing after another UI test.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
+class RailWidthDragTest {
+    @Before fun pace() = Frames.pace()
+
+    @Test fun spotifyHomeCardsWidenInTheMiddleFollowTheFingerAndTheFlingAndStillOpen() = RailRig().driveDragAndFling(local = false)
+}
+
+/** The device's albums row driven by a finger, as [RailWidthDragTest] (a JVM of its own too). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
+class RailWidthLocalDragTest {
+    @Before fun pace() = Frames.pace()
+
+    @Test fun localAlbumCardsWidenInTheMiddleFollowTheFingerAndTheFlingAndStillOpen() = RailRig().driveDragAndFling(local = true)
+}

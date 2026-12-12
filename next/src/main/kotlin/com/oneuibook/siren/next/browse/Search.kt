@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.browse
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -290,7 +291,8 @@ fun SquareCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () ->
     val look = LocalLook.current
     val ctx = LocalContext.current
     Column(Modifier.width(size).pressable(Press.ROW, onClick)) {
-        Art(it.image, Modifier.size(size), RoundedCornerShape(20.dp), rim = true)
+        // (square at the card's width: [size], or narrower in a moving rail, Rail scaled)
+        Art(it.image, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(20.dp), rim = true)
         BasicText(it.title, Modifier.fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (it.subtitle.isNotEmpty()) BasicText(it.subtitle, Modifier.padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (it.count >= 0) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -8,7 +8,7 @@ import org.junit.Test
 import java.io.File
 import kotlin.math.abs
 
-/** 2.5.1 A-1 (home's glow breath) and A-4 (the scale of the three cover rails). */
+/** 2.5.1 A-1 (home's glow breath) and A-4 (the three cover rails that move; widths since 2.8.x). */
 class HomeMotionTest {
     private val e = 1e-4f
 
@@ -43,31 +43,36 @@ class HomeMotionTest {
         assertTrue(WashBreath.worthDrawing(0.9f, 0.95f))
     }
 
+    // (2.8.x: RailScale's drawn-smaller scale became RailWidth's laid-out width; the same checks on the new function,
+    // the halfway value now the smoothstep's, RailGeometryTest and RailWidthTest cover the laid-out rail)
     @Test fun railCardIsFullInTheMiddleAndSmallestAtTheEnds() {
-        assertEquals(1f, RailScale.of(500f, 500f, 500f, true), e)
-        assertEquals(RailScale.MIN, RailScale.of(0f, 500f, 500f, true), e)
-        assertEquals(RailScale.MIN, RailScale.of(1000f, 500f, 500f, true), e)
-        assertEquals("past the end it stays at the end's size", RailScale.MIN, RailScale.of(1400f, 500f, 500f, true), e)
-        assertEquals("halfway", 1f + (RailScale.MIN - 1f) / 2, RailScale.of(250f, 500f, 500f, true), e)
-        assertEquals("both sides alike", RailScale.of(300f, 500f, 500f, true), RailScale.of(700f, 500f, 500f, true), e)
+        assertEquals(1f, RailWidth.grow(500f, 500f, 500f), e)
+        assertEquals(0f, RailWidth.grow(0f, 500f, 500f), e)
+        assertEquals(0f, RailWidth.grow(1000f, 500f, 500f), e)
+        assertEquals("past the end it stays at the end's size", 0f, RailWidth.grow(1400f, 500f, 500f), e)
+        assertEquals("halfway (smoothstep)", 0.5f, RailWidth.grow(250f, 500f, 500f), e)
+        assertEquals("both sides alike", RailWidth.grow(300f, 500f, 500f), RailWidth.grow(700f, 500f, 500f), e)
+        assertEquals("calm in the middle: a tenth of the way out loses under 3 %", true, RailWidth.grow(450f, 500f, 500f) > 0.97f)
     }
 
-    @Test fun railScaleOffOrWithNoWidthStaysSafe() {
-        assertEquals(1f, RailScale.of(0f, 500f, 500f, false), e)
-        val v = RailScale.of(10f, 0f, 0f, true)
-        assertTrue("an empty rail gives a finite size: $v", v.isFinite() && v in RailScale.MIN..1f)
+    @Test fun railWidthWithNoWidthStaysSafe() {
+        val v = RailWidth.grow(10f, 0f, 0f)
+        assertTrue("an empty rail gives a finite size: $v", v.isFinite() && v in 0f..1f)
+        assertEquals("the narrowest card", 339, RailWidth.slotPx(394))
+        assertTrue(RailWidth.slotPx(0) >= 1)
+        assertEquals(RailWidth.MIN, RailWidth.slotPx(1000) / 1000f, 1e-3f)
     }
 
     @Test fun onlyAlbumAndPlaylistRowsScale() {
         fun item(type: String) = BrowseItem(type, "x", "$type:x", "Name")
-        assertTrue(RailScale.holdsCovers(listOf(item("album"), item("album"))))
-        assertTrue(RailScale.holdsCovers(listOf(item("playlist"))))
-        assertTrue(RailScale.holdsCovers(listOf(item(LocalLibrary.TYPE_ALBUM))))
-        assertFalse("songs", RailScale.holdsCovers(listOf(item("track"))))
-        assertFalse("artists", RailScale.holdsCovers(listOf(item("artist"))))
-        assertFalse("the device's artists", RailScale.holdsCovers(listOf(item(LocalLibrary.TYPE_ARTIST))))
-        assertFalse("a mixed row", RailScale.holdsCovers(listOf(item("album"), item("artist"))))
-        assertFalse("nothing", RailScale.holdsCovers(emptyList()))
+        assertTrue(RailWidth.holdsCovers(listOf(item("album"), item("album"))))
+        assertTrue(RailWidth.holdsCovers(listOf(item("playlist"))))
+        assertTrue(RailWidth.holdsCovers(listOf(item(LocalLibrary.TYPE_ALBUM))))
+        assertFalse("songs", RailWidth.holdsCovers(listOf(item("track"))))
+        assertFalse("artists", RailWidth.holdsCovers(listOf(item("artist"))))
+        assertFalse("the device's artists", RailWidth.holdsCovers(listOf(item(LocalLibrary.TYPE_ARTIST))))
+        assertFalse("a mixed row", RailWidth.holdsCovers(listOf(item("album"), item("artist"))))
+        assertFalse("nothing", RailWidth.holdsCovers(emptyList()))
     }
 
     /** The rails that scale are the three asked for and no others: Spotify home's album and playlist rows, local albums. */
