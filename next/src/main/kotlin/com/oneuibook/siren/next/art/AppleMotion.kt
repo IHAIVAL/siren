@@ -77,6 +77,21 @@ object AppleMotion {
 
     fun cc(country: String) = country.lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } } ?: "us"
 
+    /** The first of a song's artists as Spotify lists them ("A, B, C"). */
+    fun firstArtist(s: String): String = s.split(", ").first().trim()
+
+    /**
+     * Apple's album artist ([apple], "A & B" for two) and a song's or album's artists ([mine], Spotify's "A, B, C"): the
+     * same when the whole names are the same, or the first names are ([norm] both: any script, no marks).
+     */
+    fun sameArtist(apple: String, mine: String): Boolean {
+        val a = norm(apple); val m = norm(mine)
+        if (a.isEmpty() || m.isEmpty()) return false
+        if (a == m) return true
+        val fm = norm(firstArtist(mine)); val fa = norm(apple.split(" & ", ", ").first())
+        return fm.isNotEmpty() && fm == fa
+    }
+
     /** The Apple album id by the album search (artist and album both the same). */
     fun album(artist: String, album: String, country: String): Pair<String, String> =
         albumLook(artist, album, country).let { it.first to it.second }
@@ -84,13 +99,15 @@ object AppleMotion {
     /** [album], and whether a miss is worth asking again (no answer or a fault, not "no such album"). */
     fun albumLook(artist: String, album: String, country: String): Triple<String, String, Boolean> {
         val c = cc(country)
-        val a = norm(artist); val b = norm(album)
-        if (a.isEmpty() || b.isEmpty()) return Triple("", "no artist or album name", false)
-        val (o, g) = json("https://itunes.apple.com/search?term=${enc("$artist $album")}&entity=album&limit=10&country=$c")
+        val b = norm(album)
+        if (norm(artist).isEmpty() || b.isEmpty()) return Triple("", "no artist or album name", false)
+        // (b83, user 12-12 Mercury "움직이는 커버 안옴": a Spotify song's artist line is all its artists, "Imagine Dragons,
+        // JID, Arcane, League of Legends"; the search goes by the first, as the album's own artist)
+        val (o, g) = json("https://itunes.apple.com/search?term=${enc(firstArtist(artist) + " " + album)}&entity=album&limit=10&country=$c")
         val rs = o?.optJSONArray("results") ?: return Triple("", "search" + (g?.let { " HTTP ${it.code}" } ?: " no answer"), true)
         for (i in 0 until rs.length()) {
             val r = rs.optJSONObject(i) ?: continue
-            if (norm(r.optString("artistName")) == a && norm(r.optString("collectionName")) == b) return Triple(r.optLong("collectionId").toString(), "", false)
+            if (sameArtist(r.optString("artistName"), artist) && norm(r.optString("collectionName")) == b) return Triple(r.optLong("collectionId").toString(), "", false)
         }
         return Triple("", "no album with the same artist and name (${rs.length()} results)", false)
     }
@@ -210,7 +227,16 @@ object AppleMotion {
      * null; the second string says why not, and whether it is worth asking again ([retry]: no answer, a fault).
      */
     fun pageSquare(id: String, country: String): Triple<String?, String, Boolean> {
-        var url = "https://music.apple.com/${cc(country)}/album/$id"
+        val (html, why, retry) = pageHtml("https://music.apple.com/${cc(country)}/album/$id")
+        if (html == null) return Triple(null, why, retry)
+        val (motions, _) = parsePage(html)
+        val sq = square(motions) ?: return Triple(null, if (motions.isEmpty()) "none on the page" else "no square one on the page", false)
+        return Triple(sq.url, "", false)
+    }
+
+    /** A public album page's text (one redirect within [PAGE_HOSTS] followed), or null, why, and whether to ask again. */
+    private fun pageHtml(first: String): Triple<String?, String, Boolean> {
+        var url = first
         var g = runCatching { net.get(url, MAX_HTML) }.getOrNull()
         if (g != null && g.code in 300..399) {
             val next = g.location?.let { l -> runCatching { URI(url).resolve(l).toString() }.getOrNull() }
@@ -222,9 +248,124 @@ object AppleMotion {
         val body = g.body
         if (g.tooBig) return Triple(null, "page too big", false)
         if (g.code != 200 || body == null) return Triple(null, "page HTTP ${g.code}", g.code >= 500 || g.code == 429)
-        val (motions, _) = parsePage(String(body, Charsets.UTF_8))
-        val sq = square(motions) ?: return Triple(null, if (motions.isEmpty()) "none on the page" else "no square one on the page", false)
-        return Triple(sq.url, "", false)
+        return Triple(String(body, Charsets.UTF_8), "", false)
+    }
+
+    // ---- b83 item 8: the album's editor's notes ----
+
+    /** An album's editor's notes as plain text: the short one (may be empty) and the whole one; [key] says where they were. */
+    data class Notes(val short: String, val full: String, val key: String) {
+        /** The two lines under the buttons: the short one when there is one, else the whole one. */
+        val lead: String get() = short.ifEmpty { full }
+    }
+
+    private val TAG = Regex("<[^>]*>")
+    private val ENTITY = Regex("&(#x?[0-9a-fA-F]+|[a-zA-Z]+);")
+
+    /** Apple's notes markup (`<i>`, `<b>`, `<br />`, entities) as plain text, paragraphs kept, other white space one space. */
+    fun plain(s: String): String {
+        val breaks = s.replace(Regex("(?i)<br\\s*/?>|</p>\\s*<p>"), "\n").replace(Regex("(?i)</?p>"), "\n")
+        val text = ENTITY.replace(TAG.replace(breaks, "")) { m ->
+            val e = m.groupValues[1]
+            when {
+                e.startsWith("#x") || e.startsWith("#X") -> e.drop(2).toIntOrNull(16)?.let { String(Character.toChars(it)) } ?: m.value
+                e.startsWith("#") -> e.drop(1).toIntOrNull()?.let { String(Character.toChars(it)) } ?: m.value
+                else -> when (e) { "amp" -> "&"; "lt" -> "<"; "gt" -> ">"; "quot" -> "\""; "apos" -> "'"; "nbsp" -> " "; else -> m.value }
+            }
+        }
+        return text.split('\n').map { it.replace(Regex("\\s+"), " ").trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+    }
+
+    /** An `editorialNotes` object ({short, standard}) as [Notes], or null when it has no text. */
+    private fun notesOf(o: JSONObject?, key: String): Notes? {
+        if (o == null) return null
+        val full = plain(o.optString("standard"))
+        val short = plain(o.optString("short"))
+        if (full.isEmpty() && short.isEmpty()) return null
+        return Notes(if (full.isEmpty()) "" else short, full.ifEmpty { short }, key)
+    }
+
+    /**
+     * The notes in a page's data or an API answer: the Apple Music API's `editorialNotes` ({short, standard}, its
+     * documented name) wherever it stands; else a description modal's `paragraphText` (the web page's own name for the
+     * shown notes, not verified on a real page: the self test's `apple notes:` line says which one was read).
+     */
+    private fun findNotes(v: Any?, depth: Int = 0): Notes? {
+        if (depth > 40) return null
+        when (v) {
+            is JSONObject -> {
+                notesOf(v.optJSONObject("editorialNotes"), "editorialNotes")?.let { return it }
+                for (k in v.keys()) findNotes(v.opt(k), depth + 1)?.let { return it }
+            }
+            is JSONArray -> for (i in 0 until v.length()) findNotes(v.opt(i), depth + 1)?.let { return it }
+        }
+        return null
+    }
+
+    private fun findParagraph(v: Any?, depth: Int = 0): Notes? {
+        if (depth > 40) return null
+        when (v) {
+            is JSONObject -> {
+                v.optJSONObject("modalPresentationDescriptor")?.optString("paragraphText")?.let(::plain)?.takeIf { it.isNotEmpty() }
+                    ?.let { return Notes("", it, "modalPresentationDescriptor.paragraphText") }
+                for (k in v.keys()) findParagraph(v.opt(k), depth + 1)?.let { return it }
+            }
+            is JSONArray -> for (i in 0 until v.length()) findParagraph(v.opt(i), depth + 1)?.let { return it }
+        }
+        return null
+    }
+
+    private fun serverData(html: String): Any? = SERVER_DATA.find(html)?.groupValues?.get(1)?.trim()
+        ?.let { runCatching { if (it.startsWith("[")) JSONArray(it) else JSONObject(it) }.getOrNull() }
+
+    /** The album page's notes, or null (none on it, or none under a name known here). */
+    fun notesOnPage(html: String): Notes? = serverData(html)?.let { findNotes(it) ?: findParagraph(it) }
+
+    /**
+     * The self test's probe: the page data's keys whose names speak of notes or a description, each with the length of
+     * its text (never the text). What Apple calls the notes on its public page is not known from here.
+     */
+    fun noteKeys(html: String): List<String> {
+        val out = LinkedHashSet<String>()
+        fun walk(v: Any?, depth: Int) {
+            if (depth > 40 || out.size >= 12) return
+            when (v) {
+                is JSONObject -> for (k in v.keys()) {
+                    val x = v.opt(k)
+                    val l = k.lowercase()
+                    if (l.contains("note") || l.contains("descri") || l.contains("paragraph") || l == "tagline")
+                        out.add(k + when (x) { is String -> "(${x.length})"; is JSONObject -> "{" + x.keys().asSequence().take(6).joinToString(",") + "}"; else -> "" })
+                    walk(x, depth + 1)
+                }
+                is JSONArray -> for (i in 0 until v.length()) walk(v.opt(i), depth + 1)
+            }
+        }
+        walk(serverData(html), 0)
+        return out.toList()
+    }
+
+    /** The store page's language for [lang] (the device's): Apple's `l` value. */
+    fun pageLang(lang: String): String = when (lang.lowercase()) { "ko" -> "ko"; "ja" -> "ja"; else -> "en-US" }
+
+    /**
+     * b83 item 8: album [id]'s notes from its public page in the device's language (no sign-in, no token), or null;
+     * why not, and whether it is worth asking again. The page's [html] goes back too, for the self test's probe.
+     */
+    fun pageNotes(id: String, country: String, lang: String): Triple<Notes?, String, Boolean> {
+        val (html, why, retry) = pageHtml("https://music.apple.com/${cc(country)}/album/$id?l=${pageLang(lang)}")
+        if (html == null) return Triple(null, why, retry)
+        val n = notesOnPage(html) ?: return Triple(null, "none on the page", false)
+        return Triple(n, "", false)
+    }
+
+    /** The self test's look at one album page: what was read, and the keys that might hold notes (lengths only). */
+    fun notesProbe(id: String, country: String, lang: String): String {
+        val (html, why, _) = pageHtml("https://music.apple.com/${cc(country)}/album/$id?l=${pageLang(lang)}")
+        if (html == null) return "album $id: $why"
+        val n = notesOnPage(html)
+        val keys = noteKeys(html)
+        return "album $id: " + (if (n != null) "notes from ${n.key} (short ${n.short.length}, whole ${n.full.length} chars)" else "no notes read") +
+            "; keys: " + (if (keys.isEmpty()) "none" else keys.joinToString(", "))
     }
 
     /** M0 for one song: the album, its page, the moving covers there, the first one's playlist. */

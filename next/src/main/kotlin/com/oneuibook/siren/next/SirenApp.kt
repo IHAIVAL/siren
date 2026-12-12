@@ -59,6 +59,16 @@ class SirenApp : Application() {
     /** 2.5.2 M1–M6: Apple Music's moving covers, where a song has no Canvas. */
     lateinit var motion: com.oneuibook.siren.next.art.MotionStore
         internal set // tests put in one over a made-up Spotify
+    /**
+     * b83 item 7: an album page's square moving cover asked for ([com.oneuibook.siren.next.art.MotionStore.followPage]):
+     * the album's uri ("spotify:album:…" / "apple:album:…"), its artist and its name; b83 item 8, its editor's notes
+     * too ([notes]). [cover] false: the page shows no cover (Apple's album list), its notes only.
+     */
+    var followAlbumPage: (uri: String, artist: String, name: String, cover: Boolean) -> Unit = { _, _, _, _ -> }
+        internal set
+    /** b83 item 8: Apple Music's editor's notes on album pages (Spotify albums too, by the same Apple album). */
+    lateinit var notes: com.oneuibook.siren.next.art.AlbumNotes
+        internal set // tests put in one that reads made-up notes
     /** How the clips are played (tests: a player that needs no surface and a made-up frame). */
     var clips: com.oneuibook.siren.next.playback.ClipPlayers = com.oneuibook.siren.next.playback.MediaClips
         internal set
@@ -326,6 +336,23 @@ class SirenApp : Application() {
                 first = { prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.MOTION_FIRST, false) },
                 recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.MotionStore.RECORD))
             canvas.onAsked = { main.post { motion.follow(store.value) } }
+            // (b83 item 8: the notes from the album's public page in the device's language; never a web player token. The
+            // Apple Music page's own MusicKit went with Apple Music playback)
+            notes = com.oneuibook.siren.next.art.AlbumNotes(java.io.File(filesDir, com.oneuibook.siren.next.art.AlbumNotes.FILE), Executors.newSingleThreadExecutor(),
+                albumOf = { key, find -> motion.appleAlbum(key, find) },
+                read = { id -> am.pageNotes(id, country(), java.util.Locale.getDefault().language) },
+                asking = { !noNet })
+            followAlbumPage = { uri, artist, name, cover ->
+                val appleId = uri.removePrefix("apple:album:").takeIf { uri.startsWith("apple:album:") && it.isNotEmpty() && it.all { c -> c.isDigit() } }
+                val find = {
+                    if (appleId != null) com.oneuibook.siren.next.art.MotionStore.Look(appleId) else {
+                        val (id, why, retry) = am.albumLook(artist, name, country())
+                        com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry)
+                    }
+                }
+                val key = com.oneuibook.siren.next.art.MotionStore.pageKey(uri)
+                if (appleId != null || uri.startsWith("spotify:album:")) { if (cover) motion.followPage(key, find); notes.follow(key, find) }
+            }
         }
         val ttmlMisses = com.oneuibook.siren.next.lyrics.Misses(java.io.File(cacheDir, "lyrics_ttml_miss.json"), com.oneuibook.siren.next.lyrics.AppleTtml.MISS_TTL_MS)
         // (2.0.0 b68 L1: an ISRC not at hand from Deezer's public search, kept per song in files/)
@@ -446,8 +473,7 @@ class SirenApp : Application() {
                 mixed.follow(s.track?.id, s.playback.playing)
                 if (mixed.isActive) mixed.overlay(s).let { o -> if (o !== s) store.update { mixed.overlay(it) } }
                 // (an on-device or YouTube Music song's queue is its player's own)
-                else if (src != com.oneuibook.siren.next.state.Source.LOCAL &&
-                    src != com.oneuibook.siren.next.state.Source.YTM) upNext.follow(s)
+                else if (src != com.oneuibook.siren.next.state.Source.LOCAL && src != com.oneuibook.siren.next.state.Source.YTM) upNext.follow(s)
                 // listening recap and scrobbling count a song once per start (browse thread, N10)
                 com.oneuibook.siren.next.browse.RecapStore.onState(this@SirenApp, s.track, s.playback.playing)
                 browse.scrobbler.onState(s.track, s.playback.playing)

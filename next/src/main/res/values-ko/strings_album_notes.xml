@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_notes_more">더 보기</string>
+    <string name="album_notes_source">Apple Music 앨범 소개</string>
+</resources>

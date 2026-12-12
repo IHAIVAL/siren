@@ -231,7 +231,14 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             val barFolded = remember { mutableStateOf(false) }
             PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }) { mod, besideW ->
                 val move = remember(besideW, motion) { if (besideW > 0f) com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW) else null }
-                Pages(app, mod, win, kind, actions, beside, barFolded, { motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE }, lift, letGo, move) { motion.run(motion.open, 1f) }
+                // (b83 item 7: an album page's moving cover stops under the player: a phone's player over the pages, the
+                // split's player at full screen)
+                val covered = remember(besideW, motion) {
+                    if (besideW > 0f) ({ motion.expand.value >= 1f }) else ({ motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE })
+                }
+                androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalPagesCovered provides covered) {
+                    Pages(app, mod, win, kind, actions, beside, barFolded, { motion.open.value >= com.oneuibook.siren.next.layout.Layout.GROW_OPAQUE }, lift, letGo, move) { motion.run(motion.open, 1f) }
+                }
             }
         }
         // the song sheets over everything, the player included, and the menu over them

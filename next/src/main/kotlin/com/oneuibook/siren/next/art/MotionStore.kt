@@ -88,6 +88,35 @@ class MotionStore(
         }
     }
 
+    private val pageMade = MutableStateFlow<Map<String, Clip>>(emptyMap())
+    /** b83 item 7: the album pages' moving covers, by [pageKey]. */
+    val pages: StateFlow<Map<String, Clip>> = pageMade
+    private val pagePending = HashSet<String>()
+    private val pageLater = HashMap<String, Long>()
+
+    /**
+     * b83 item 7 (user 12-12 "움직이는 커버 여기서도 보여야하는데"): an album page's square moving cover, the same file a
+     * song of that album shows on the player (kept per Apple album). [find] gives the Apple album: an Apple album page's
+     * own id, a Spotify one's by the iTunes album search with the artist and the album name both the same. The same
+     * settings rule it ([shows], [asking]); Canvas has no say here (an album has no Canvas).
+     */
+    fun followPage(key: String, find: () -> Look) {
+        if (!shows() || key in pageMade.value) return
+        record.song(key)?.album?.takeIf { it.isNotEmpty() }?.let { a -> clipOf(a)?.let { c -> publishPage(key, c); return } }
+        if (!asking()) return
+        val go = synchronized(this) {
+            (key !in pagePending && clock() >= (pageLater[key] ?: 0L)).also { if (it) pagePending += key }
+        }
+        if (!go) return
+        io.execute {
+            runCatching { take(key, find, { synchronized(this) { pageLater[key] = clock() + RETRY_MS } }) { publishPage(key, it) } }
+                .onFailure { synchronized(this) { pageLater[key] = clock() + RETRY_MS }; lastSkip = "error: ${it.javaClass.simpleName}" }
+            synchronized(this) { pagePending -= key }
+        }
+    }
+
+    private fun publishPage(key: String, c: Clip) = pageMade.update { m -> (if (m.size >= MEMORY) m.entries.drop(1).associate { it.key to it.value } else m) + (key to c) }
+
     /** The song before the playing one: its kept cover only, never asked for (as CanvasStore.keepBack). */
     fun keepBack(id: TrackId?) {
         if (id == null || !shows() || id in made.value) return
@@ -108,57 +137,65 @@ class MotionStore(
 
     private fun fresh(at: Long) = clock() - at < NONE_MS
 
-    private fun take(t: Track) {
-        val id = t.id
-        // (the song's album, written down: "" for none)
-        val s = record.song(id.value)
-        val album = if (s != null && (s.album.isNotEmpty() || fresh(s.at))) s.album else {
-            val a = albumOf(t)
-            if (a.value.isNullOrEmpty()) {
-                lastSkip = "album: " + a.why
-                if (a.retry) retry(id) else record.putSong(id.value, MotionRecord.Song("", clock()))
-                return
-            }
-            record.putSong(id.value, MotionRecord.Song(a.value, clock()))
-            a.value
-        }
-        if (album.isEmpty()) return
-        clipOf(album)?.let { c -> c.file.setLastModified(clock()); publish(id, c); return }
+    private fun take(t: Track) = take(t.id.value, { albumOf(t) }, { retry(t.id) }) { publish(t.id, it) }
+
+    /**
+     * The Apple album written down for [key] (a song's id, or [pageKey]'s album page), else looked up with [find] and
+     * written down ("" for none; a fault not). Blocking: off the main thread. Shared by the album page's editor's notes.
+     */
+    fun appleAlbum(key: String, find: () -> Look): Look { synchronized(albumLock) {
+        val s = record.song(key)
+        if (s != null && (s.album.isNotEmpty() || fresh(s.at))) return Look(s.album.ifEmpty { null }, "written down as none")
+        val a = find()
+        if (a.value.isNullOrEmpty()) { if (!a.retry) record.putSong(key, MotionRecord.Song("", clock())); return a }
+        record.putSong(key, MotionRecord.Song(a.value, clock()))
+        return a
+    } }
+
+    /** One album look at a time: the album page's cover and notes ask for the same album at the same moment. */
+    private val albumLock = Any()
+
+    /** One look: [key]'s album, its kept cover, else its square cover asked for, fetched and kept; [out] gets the clip. */
+    private fun take(key: String, find: () -> Look, again: () -> Unit, out: (Clip) -> Unit) {
+        val a = appleAlbum(key, find)
+        val album = a.value
+        if (album.isNullOrEmpty()) { lastSkip = "album: " + a.why; if (a.retry) again(); return }
+        clipOf(album)?.let { c -> c.file.setLastModified(clock()); out(c); return }
         val r = record.album(album)
         if (r != null && !r.has && fresh(r.at)) return
         val master = squareOf(album)
         val url = master.value
         if (url.isNullOrEmpty()) {
             lastSkip = "album $album: " + master.why
-            if (master.retry) retry(id) else none(album, master.why)
+            if (master.retry) again() else none(album, master.why)
             return
         }
         val (one, why) = fileOf(url)
-        if (one == null) { lastSkip = "album $album: $why"; if (why.contains("not read")) retry(id) else none(album, why); return }
+        if (one == null) { lastSkip = "album $album: $why"; if (why.contains("not read")) again() else none(album, why); return }
         if (!AppleMotion.videoAllowed(one.url)) { lastSkip = "album $album: host"; none(album, "host"); return }
         dir.mkdirs()
         val raw = File(dir, "$album.part")
         when (fetch(one.url, raw, MAX_BYTES)) {
             CanvasStore.Fetched.TOO_BIG -> { raw.delete(); lastSkip = "album $album: too big"; none(album, "too big"); return }
-            CanvasStore.Fetched.FAILED -> { raw.delete(); lastSkip = "album $album: download failed"; retry(id); return }
+            CanvasStore.Fetched.FAILED -> { raw.delete(); lastSkip = "album $album: download failed"; again(); return }
             CanvasStore.Fetched.OK -> {}
         }
-        val out = File(dir, "$album.strip")
-        val size = runCatching { strip(raw, out) }.getOrNull()
+        val bare = File(dir, "$album.strip")
+        val size = runCatching { strip(raw, bare) }.getOrNull()
         raw.delete()
-        if (size == null || size.size < 2 || size[0] <= 0 || size[1] <= 0 || !out.isFile) {
-            out.delete(); lastSkip = "album $album: strip failed"; none(album, "strip failed"); return
+        if (size == null || size.size < 2 || size[0] <= 0 || size[1] <= 0 || !bare.isFile) {
+            bare.delete(); lastSkip = "album $album: strip failed"; none(album, "strip failed"); return
         }
         val f = File(dir, "$album.mp4")
         f.delete()
-        if (!out.renameTo(f)) { out.delete(); retry(id); return }
+        if (!bare.renameTo(f)) { bare.delete(); again(); return }
         f.setLastModified(clock())
         val still = File(dir, "$album.jpg.part")
         if (runCatching { firstPicture(f, still) }.getOrDefault(false) && still.length() > 0L) still.renameTo(File(dir, "$album.jpg")) else still.delete()
         record.putAlbum(album, MotionRecord.Album(true, size[0], size[1], clock()))
         lastSkip = null
         trimDisk()
-        publish(id, Clip(f, size[0], size[1], onCover = true))
+        out(Clip(f, size[0], size[1], onCover = true))
     }
 
     private fun none(album: String, why: String) = record.putAlbum(album, MotionRecord.Album(false, at = clock(), note = why))
@@ -190,8 +227,9 @@ class MotionStore(
     fun clear() {
         dir.listFiles()?.forEach { it.delete() }
         record.retain { false }
-        synchronized(this) { later.clear() }
+        synchronized(this) { later.clear(); pageLater.clear() }
         made.value = emptyMap()
+        pageMade.value = emptyMap()
     }
 
     companion object {
@@ -203,6 +241,9 @@ class MotionStore(
         const val MEMORY = 8
         const val DIR = "apple_motion"
         const val RECORD = "keep/apple_motion.json"
+
+        /** An album page's key in the record: "page:" + the album's uri ("spotify:album:…", "apple:album:…"). */
+        fun pageKey(albumUri: String) = "page:$albumUri"
     }
 }
 

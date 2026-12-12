@@ -1,0 +1,76 @@
+package com.oneuibook.siren.next.browse
+
+/**
+ * What the search page shows while a term is typed and not yet sent (b83 round item 2, "결과 미리보기", like Apple
+ * Music): a few suggested terms, then the picked scope's top results with their covers. No drawing here.
+ *
+ * Asking is kept light (API diet): this device's songs at once; the other sources once, [WAIT_MS] after the last key,
+ * only from [asks]; a newer term drops what an older one still waits for. Spotify is asked with the same address as
+ * the search sent with Enter ([SearchState.PATH]), so its kept answer serves that search too; YouTube
+ * Music's answers are kept here ([ytm]) for the same reason.
+ */
+object SearchPeek {
+    /** After the last key, how long the page waits before asking a source over the network. */
+    const val WAIT_MS = 400L
+
+    /** Suggested terms over the results (the typed term itself first). */
+    const val SUGGESTIONS = 3
+
+    /**
+     * Whether [q] is long enough to ask a source over the network: two letters, or one Hangul syllable, kana or CJK
+     * ideograph (a lone Korean consonant still being composed is not asked).
+     */
+    fun asks(q: String): Boolean {
+        val t = q.trim()
+        return t.length >= 2 || t.any(::wide)
+    }
+
+    private fun wide(c: Char): Boolean = when (Character.UnicodeBlock.of(c)) {
+        Character.UnicodeBlock.HANGUL_SYLLABLES, Character.UnicodeBlock.HIRAGANA, Character.UnicodeBlock.KATAKANA,
+        Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS, Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A -> true
+        else -> false
+    }
+
+    /** The suggestion rows: the typed term, then the first other suggestions (once each, case ignored). */
+    fun suggestions(q: String, found: List<String>): List<String> =
+        (listOf(q.trim()) + found.map { it.trim() }).filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.take(SUGGESTIONS)
+
+    /** How many of each kind a source shows. */
+    data class Shape(val songs: Int, val albums: Int, val artists: Int)
+
+    /** One source: an album, four songs and an artist; in all, two songs and an album from each source. */
+    fun shape(scope: SearchScope): Shape = if (scope == SearchScope.ALL) Shape(2, 1, 0) else Shape(4, 1, 1)
+
+    /**
+     * The rows in the order shown: an artist or album named exactly as typed first (the top hit, as Apple Music puts
+     * it), then the songs, the album, the artist.
+     */
+    fun <T> order(q: String, songs: List<T>, albums: List<T>, artists: List<T>, shape: Shape, name: (T) -> String): List<T> {
+        val s = songs.take(shape.songs)
+        val al = albums.take(shape.albums)
+        val ar = artists.take(shape.artists)
+        val term = q.trim()
+        val top = (ar + al).firstOrNull { name(it).trim().equals(term, ignoreCase = true) }
+        return listOfNotNull(top) + (s + al + ar).filter { it !== top }
+    }
+
+    /** Answers kept for a while by their address or term, the newest [max]. */
+    class Memo<T>(private val max: Int = 16, private val keepMs: Long = 10 * 60_000L, private val now: () -> Long = System::currentTimeMillis) {
+        private val kept = LinkedHashMap<String, Pair<Long, T>>()
+
+        @Synchronized fun get(key: String): T? {
+            val e = kept[key] ?: return null
+            if (now() - e.first > keepMs) { kept.remove(key); return null }
+            return e.second
+        }
+
+        @Synchronized fun put(key: String, value: T) {
+            kept.remove(key)
+            kept[key] = now() to value
+            while (kept.size > max) kept.remove(kept.keys.first())
+        }
+    }
+
+    /** YouTube Music's search answers by term. */
+    val ytm = Memo<com.oneuibook.siren.next.ytm.YtmSearch>()
+}

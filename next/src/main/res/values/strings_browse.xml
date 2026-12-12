@@ -77,6 +77,10 @@
     <string name="search">Search</string>
     <string name="search_hint">Songs, artists, albums</string>
     <string name="search_recent">Recent searches</string>
+    <!-- b83 round item 2: what a row of the live preview is, before its artist ("Song · SZA") -->
+    <string name="search_kind_song">Song</string>
+    <string name="search_kind_album">Album</string>
+    <string name="search_kind_playlist">Playlist</string>
     <string name="search_clear">Clear</string>
     <string name="search_suggestions">Suggested searches</string>
     <string name="search_rate_limited">Spotify asked the app to wait. Searching again in %1$d s.</string>

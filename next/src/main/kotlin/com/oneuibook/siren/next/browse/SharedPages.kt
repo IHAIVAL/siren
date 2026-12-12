@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,8 +43,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.playlist.CoverImage
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.spotify.SpotifySync
 
@@ -54,6 +60,7 @@ import com.oneuibook.siren.next.spotify.SpotifySync
 object SharedPages {
     const val TAG_LIST = "shared_list"
     const val TAG_DETAIL = "shared_detail"
+    const val TAG_COVER_SONG = "shared_cover_song"
     /** Old UnifiedPlaylist.COLOR_SPOTIFY. */
     val SPOTIFY_GREEN = Color(0xFF1DB954)
 
@@ -120,6 +127,18 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
     var menuOpen by remember { mutableStateOf(false) }
     var rowMenu by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf(false) }
+    var covering by remember { mutableStateOf(false) }
+    // (b83 item 9: the system's photo picker, no permission; here and not in the sheet, which is gone when the photo comes)
+    val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            val cr = ctx.applicationContext.contentResolver
+            CoverImage.io.execute {
+                val ok = CoverImage.make(cr, uri, pls.coverFile(id)) && pls.coverFromFile(id)
+                main.post { m.menu.say(if (ok) R.string.upl_cover_done else R.string.action_failed) }
+            }
+        }
+    }
     if (p == null) {
         PageFrame(stringResource(R.string.upl_title), padding, onBack = { m.back() }) { item { Caption(stringResource(R.string.empty)) } }
         return
@@ -177,6 +196,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
             SheetRow(stringResource(R.string.shuffle), BIcon.SHUFFLE) { dismiss(); play((Math.random() * p.tracks.size).toInt(), true) }
         }
         SheetRow(stringResource(R.string.pl_edit), BIcon.APPEARANCE) { dismiss(); editing = true }
+        SheetRow(stringResource(R.string.cover_set), BIcon.ALBUM) { dismiss(); covering = true }
         SheetRow(stringResource(R.string.upl_delete), BIcon.CLOSE) { dismiss(); pls.delete(p.id); m.back() }
     } }
     rowMenu?.let { i ->
@@ -199,6 +219,45 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
         } }
     }
     if (editing) OverBars(m, "upl_form:" + p.id) { PlaylistForm(m, p) { editing = false } }
+    if (covering) OverBars(m, "upl_cover:" + p.id) {
+        CoverSheet(m, p, { runCatching { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; Unit }) { covering = false }
+    }
+}
+
+/**
+ * The cover of [p] (b83 item 9): a photo ([pickPhoto]: the system picker, its centre square kept), one of its songs'
+ * pictures (the chosen one ringed), or back to the first song's when one was chosen.
+ */
+@Composable
+internal fun CoverSheet(m: BrowseModel, p: UnifiedPlaylists.Playlist, pickPhoto: () -> Unit, close: () -> Unit) {
+    val pls = m.playlists ?: return
+    val look = LocalLook.current
+    val covers = remember(p) { p.songCovers() }
+    Sheet(key = "upl_cover:" + p.id, title = stringResource(R.string.cover_set), subtitle = p.name, art = p.coverArt().ifEmpty { null }, onClose = close) { dismiss ->
+        SheetRow(stringResource(R.string.upl_cover_photo), BIcon.PLUS) { dismiss(); pickPhoto() }
+        if (covers.isNotEmpty()) {
+            BasicText(stringResource(R.string.upl_cover_songs), Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 8.dp),
+                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text2))
+            LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(covers, key = { it }) { url ->
+                    val on = url == p.cover
+                    val shape = RoundedCornerShape(13.dp)
+                    Box(Modifier.size(76.dp).testTag(SharedPages.TAG_COVER_SONG)
+                        .then(if (on) Modifier.border(2.dp, look.accent, shape) else Modifier).padding(if (on) 4.dp else 0.dp)
+                        .pressable(Press.BUTTON, {
+                            dismiss()
+                            if (pls.setCover(p.id, url)) m.menu.say(R.string.upl_cover_done) else m.menu.say(R.string.action_failed)
+                        })) {
+                        Art(url, Modifier.matchParentSize(), RoundedCornerShape(if (on) 10.dp else 13.dp), px = 160)
+                    }
+                }
+            }
+        }
+        if (p.cover.isNotEmpty()) SheetRow(stringResource(R.string.upl_cover_auto), BIcon.BACK) {
+            dismiss()
+            if (pls.setCover(p.id, "")) m.menu.say(R.string.upl_cover_done)
+        }
+    }
 }
 
 /** A song of a shared playlist: picture, title and artist, the ✓, its source's badge, ⋯ (old trackRow + sourceBadgeView). */

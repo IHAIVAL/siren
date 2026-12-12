@@ -77,6 +77,10 @@
     <string name="search">검색</string>
     <string name="search_hint">노래, 아티스트, 앨범</string>
     <string name="search_recent">최근 검색어</string>
+    <!-- b83 round item 2: what a row of the live preview is, before its artist ("Song · SZA") -->
+    <string name="search_kind_song">노래</string>
+    <string name="search_kind_album">앨범</string>
+    <string name="search_kind_playlist">플레이리스트</string>
     <string name="search_clear">지우기</string>
     <string name="search_suggestions">추천 검색어</string>
     <string name="search_rate_limited">Spotify가 잠시 기다려 달라고 했어요. %1$d초 뒤에 다시 검색해요.</string>

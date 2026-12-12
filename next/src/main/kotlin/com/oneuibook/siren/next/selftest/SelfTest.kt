@@ -163,6 +163,7 @@ object SelfTest {
         phase = "apple"; notifyUi()
         artistArt(app)
         appleMotion(app, now)
+        appleNotes(app, now)
         phase = "youtube music"; notifyUi()
         ytmStream(now)
         phase = "lyrics"; notifyUi()
@@ -854,6 +855,31 @@ object SelfTest {
             .append("; last skip: ").append(app.motion.lastSkip ?: "-").append('\n')
         val line = (mine ?: known).line() + "; kept $with"
         it.done(if (known.found || mine?.found == true) "INFO" else "WARN", line, sb.toString(), SystemClock.elapsedRealtime() - t0)
+    }
+
+    /**
+     * b83 item 8, the album pages' editor's notes: what Apple's public album page calls them is not known from the
+     * cloud, so this line says which key the notes were read from, and the page data's keys that speak of notes or a
+     * description, with lengths only (never the text), for the song playing's album and one album known to have notes.
+     */
+    private fun appleNotes(app: SirenApp, now: Track?) {
+        val it = add("apple", "apple notes: album editor's notes on the public album page (no sign-in)")
+        val t0 = SystemClock.elapsedRealtime()
+        val am = com.oneuibook.siren.next.art.AppleMotion
+        val lang = java.util.Locale.getDefault().language
+        val country = runCatching { app.browse.spotify.let { s -> s.fromSaved { s.get("/me") } }.optString("country") }.getOrNull().orEmpty()
+        val mineId = now?.let { t -> am.album(t.artist, t.album, country).first }
+        val mine = mineId?.takeIf { id -> id.isNotEmpty() }?.let { id -> am.notesProbe(id, country, lang) }
+        val knownId = am.album("Taylor Swift", "Midnights", "us").first
+        val known = if (knownId.isEmpty()) "known album not found" else am.notesProbe(knownId, "us", lang)
+        val (with, none) = runCatching { app.notes.counts() }.getOrDefault(0 to 0)
+        val sb = StringBuilder()
+        sb.append("song playing's album: ").append(mine ?: if (now == null) "no song" else "no Apple album with the same artist and name").append('\n')
+        sb.append("known album (Taylor Swift — Midnights, us): ").append(known).append('\n')
+        sb.append("store: $with albums with notes, $none without; language ").append(am.pageLang(lang))
+            .append("; last skip: ").append(app.notes.lastSkip ?: "-").append('\n')
+        val found = listOfNotNull(mine, known).any { l -> l.contains("notes from") }
+        it.done(if (found) "INFO" else "WARN", "apple notes: " + (mine ?: known) + "; kept $with", sb.toString(), SystemClock.elapsedRealtime() - t0)
     }
 
     private fun lyricsNow(app: SirenApp, now: Track?) {

@@ -4974,16 +4974,6 @@ P2:
 - HERO 프레이밍(5fb65658): 두 칸 화면 한 칸(436×750)에서 좁은 영상이 가사 열면 플래토 바닥 기준 404dp 위 정렬, 닫으면 436dp 가운데였음 → 칸 안 Rest(inColumn)는 플래토가 있어도 칸 너비 채우기 규칙을 씀. 한 칸(세로 전체) 화면은 그대로.
 - 앰비언트(b4cc1224): 모든 화면에서 실시간 빛 제거. 처음 읽은 프레임들을 평균 한 장으로 만들어 블러 하나. 속도 설정 줄과 문자열 삭제(CanvasLook.follow 값은 첫 페이드 시간에 남음). 폰 모양 창(liveGlow false)은 원래대로 커버 색.
 
-### YouTube Music 직접 스트림 재생 (12-12, 브랜치 `claude/project-thread-0tpi08`, `ys1lez` 787a6569 2.6.0에서 시작)
-
-- 사용자 결정 (12-12 13:28 KST, 조정자 질문 "직접 받기 vs 숨은 공식 웹 플레이어"에 "직접받기 bichird 참고"): YouTube Music 곡은 스트림을 직접 받아 재생합니다. `CLAUDE.md` "하지 않는 것"의 "스트리밍 음원 추출"과 12-04 계획(숨은 공식 웹 플레이어), 12-11 `YtmHandoff`("player 요청 없음")를 이 기능에 한해 뒤집는 결정이며, `CLAUDE.md`에 예외로 적었습니다.
-- 지킬 선: 재생만(파일 저장 없음, 메모리 재생 버퍼뿐), DRM 형식 건너뜀, 로그아웃 상태(쿠키·토큰 없음), 프록시·VPN 없음, GPL 코드 복사 없음(BitChord의 접근 방식만 참고: 클라이언트별 player 요청, 클라이언트와 같은 User-Agent로 미디어 요청, 작은 범위 단위로 받기).
-- 계획: `/mnt/project-files/next-009-feedback/b83-round.md` 3번(Y0 탐침 → Y1 `YtmStream` → Y2 재생 → Y3 연결).
-- 커밋: `a185e32d` Y1 `YtmStream`(로그아웃 상태 `player` 요청, ANDROID_VR 1.65.10 → 1.43.32 순, 오디오 고르기 AAC-LC → Opus → HE-AAC, DRM·서명 필요·DRC·더빙 트랙 제외, 주소는 만료 10분 전까지 기억) + `YtmRange`(512 KB 범위로 받기, 2개 앞서 받기, 메모리에 6개까지, 403/404/410이면 주소를 한 번 다시 받음, `*.googlevideo.com` https만), `3f699875` Y0 자가 진단 "youtube music" 칸(클라이언트별 형식 줄, 첫 64 KB를 재생과 같은 방식으로 받아 봄, 주소는 적지 않음), `b618f4f6` Y2 내 기기 음악 플레이어(`LocalPlayback` + MediaPlayer, `MediaDataSource`)가 YTM 곡을 재생(`LocalSong.ytm`, 트랙 id `ytm:<videoId>`, 같은 대기열·세션·출력 선택·음질 줄; `Source.phonePlayer`), `8245d1b9` Y3 검색의 YouTube Music 칩: 누르면 YTM에서 바로 재생, 목록의 다음 곡들이 대기열; 스트림이 없으면 기존 `YtmHandoff`(내 기기 → Spotify)로 대체.
-- 새 라이브러리 없음(ExoPlayer·추출 라이브러리 안 씀). 클라우드에서 확인한 것: `www.youtube.com/youtubei/v1/player`가 ANDROID_VR 두 버전 모두 오디오 형식 4개를 평문 주소로 줌(12-12). googlevideo.com은 클라우드에서 막혀 있어 실제 바이트와 재생은 기기에서만 확인됩니다.
-- 이번 범위 밖(제안만): 앱을 다시 켰을 때 YTM 대기열 복원(지금은 로컬 곡만 복원), 목록 끝의 YTM 자동 재생(라디오), YTM 앨범·플레이리스트 페이지(앱에 화면이 없음), YTM 곡의 ＋/공용 플레이리스트(`Entry.fromTrack`이 YTM을 받지 않아 ＋는 아무것도 안 함), `VideoOcr`의 player 요청과 클라이언트 목록을 `YtmStream`과 하나로 합치기.
-- [실기기] 확인 목록: 자가 진단 "youtube music" 두 줄이 PASS인지 / 검색 YouTube Music 칩에서 곡을 누르면 몇 초 안에 소리가 나는지 / 탐색(앞뒤로 이동) / 다음 곡 / 화면 끄고 5분 이상 재생 / 음질 줄(AAC 130kbps 등) / 출력 전환(버즈 ↔ 휴대폰) / 알림·잠금화면 컨트롤.
-
 ### 애플뮤직 재생 클라이언트 제거 (12-12, Opus 스레드 "Remove Apple Music playback", 브랜치 `claude/project-thread-jjrwae`, `claude/project-thread-ys1lez` @ 787a6569 위)
 
 사용자 12-12 "애플뮤직의 재생 클라이언트 기능을 제거".
@@ -4995,3 +4985,44 @@ P2:
 - 기능과 함께 지운 테스트: AppleMusicTest(22), ApplePlaybackOrderTest(14), AppleHomeTest(7), UnplugTest.pausesAppleMusicThatPlays, AppleMotionTest.appleSongUsesItsOwnAlbum, AppleMotionTest.musicKitAnswersAreRead. 다른 소스로 옮긴 테스트: SearchScopeTest, SearchPageTest, SettingsTest, BrowseDataTest, MotionStoreTest, CanvasStoreTest, ScrobblerTest, RecentLocalTest. 새 테스트: BrowseDataTest.appleMusicKeptFromBeforeIsLeftOut.
 - 테스트: 로컬 `:next:testDebugUnitTest` 단위 976개 통과(첫 실행 실패 2개 = "apple:" id를 쓰던 CanvasStoreTest·ScrobblerTest, 내 변경, 고친 뒤 통과), `behaviourDebugUnitTest` 7개 묶음 전부 통과.
 [실기기]: 애플뮤직을 쓰던 폰에서 업데이트 후 앱이 열리는지, 계정 팝업 소스가 내 기기 음악 / Spotify / YouTube Music 셋인지, 검색 칩에 Apple Music이 없는지, 홈 최근 재생에 애플 타일이 없는지, 가사(Apple TTML)와 움직이는 커버가 그대로 나오는지.
+
+### YouTube Music 직접 스트림 재생 (12-12, 브랜치 `claude/project-thread-0tpi08`, `ys1lez` 787a6569 2.6.0에서 시작)
+
+- 사용자 결정 (12-12 13:28 KST, 조정자 질문 "직접 받기 vs 숨은 공식 웹 플레이어"에 "직접받기 bichird 참고"): YouTube Music 곡은 스트림을 직접 받아 재생합니다. `CLAUDE.md` "하지 않는 것"의 "스트리밍 음원 추출"과 12-04 계획(숨은 공식 웹 플레이어), 12-11 `YtmHandoff`("player 요청 없음")를 이 기능에 한해 뒤집는 결정이며, `CLAUDE.md`에 예외로 적었습니다.
+- 지킬 선: 재생만(파일 저장 없음, 메모리 재생 버퍼뿐), DRM 형식 건너뜀, 로그아웃 상태(쿠키·토큰 없음), 프록시·VPN 없음, GPL 코드 복사 없음(BitChord의 접근 방식만 참고: 클라이언트별 player 요청, 클라이언트와 같은 User-Agent로 미디어 요청, 작은 범위 단위로 받기).
+- 계획: `/mnt/project-files/next-009-feedback/b83-round.md` 3번(Y0 탐침 → Y1 `YtmStream` → Y2 재생 → Y3 연결).
+- 커밋: `a185e32d` Y1 `YtmStream`(로그아웃 상태 `player` 요청, ANDROID_VR 1.65.10 → 1.43.32 순, 오디오 고르기 AAC-LC → Opus → HE-AAC, DRM·서명 필요·DRC·더빙 트랙 제외, 주소는 만료 10분 전까지 기억) + `YtmRange`(512 KB 범위로 받기, 2개 앞서 받기, 메모리에 6개까지, 403/404/410이면 주소를 한 번 다시 받음, `*.googlevideo.com` https만), `3f699875` Y0 자가 진단 "youtube music" 칸(클라이언트별 형식 줄, 첫 64 KB를 재생과 같은 방식으로 받아 봄, 주소는 적지 않음), `b618f4f6` Y2 내 기기 음악 플레이어(`LocalPlayback` + MediaPlayer, `MediaDataSource`)가 YTM 곡을 재생(`LocalSong.ytm`, 트랙 id `ytm:<videoId>`, 같은 대기열·세션·출력 선택·음질 줄; `Source.phonePlayer`), `8245d1b9` Y3 검색의 YouTube Music 칩: 누르면 YTM에서 바로 재생, 목록의 다음 곡들이 대기열; 스트림이 없으면 기존 `YtmHandoff`(내 기기 → Spotify)로 대체.
+- 새 라이브러리 없음(ExoPlayer·추출 라이브러리 안 씀). 클라우드에서 확인한 것: `www.youtube.com/youtubei/v1/player`가 ANDROID_VR 두 버전 모두 오디오 형식 4개를 평문 주소로 줌(12-12). googlevideo.com은 클라우드에서 막혀 있어 실제 바이트와 재생은 기기에서만 확인됩니다.
+- 이번 범위 밖(제안만): 앱을 다시 켰을 때 YTM 대기열 복원(지금은 로컬 곡만 복원), 목록 끝의 YTM 자동 재생(라디오), YTM 앨범·플레이리스트 페이지(앱에 화면이 없음), YTM 곡의 ＋/공용 플레이리스트(`Entry.fromTrack`이 YTM을 받지 않아 ＋는 아무것도 안 함), `VideoOcr`의 player 요청과 클라이언트 목록을 `YtmStream`과 하나로 합치기.
+- [실기기] 확인 목록: 자가 진단 "youtube music" 두 줄이 PASS인지 / 검색 YouTube Music 칩에서 곡을 누르면 몇 초 안에 소리가 나는지 / 탐색(앞뒤로 이동) / 다음 곡 / 화면 끄고 5분 이상 재생 / 음질 줄(AAC 130kbps 등) / 출력 전환(버즈 ↔ 휴대폰) / 알림·잠금화면 컨트롤.
+
+### b83 묶음 나 9: 공용 플레이리스트 커버 편집 (12-12, 스레드 "Add cover editing to shared playlists", 브랜치 `claude/project-thread-8jcan7`, `claude/project-thread-ys1lez` @ 787a6569(2.6.0) 위)
+
+계획: `/mnt/project-files/next-009-feedback/b83-round.md` 9번. 사용자 12-12 "공용플리 커버 편집기능 추가", 다른 기능 스레드와 동시에.
+
+- 830bd3d5: `UnifiedPlaylists.Playlist.cover`(JSON `cover`). 비면 첫 곡 그림(예전 그대로). 사진은 `files/covers/<id>.jpg`(폰 앨범 커버와 같은 폴더, LocalArt가 읽는 유일한 `file://` 폴더라 허용 범위를 넓히지 않음), 키는 `file://…?v=<시각>`이라 바꿀 때마다 메모리 캐시가 새로 읽음. 곡 그림은 이 플리 곡들의 그림만 고를 수 있음. 기본으로 되돌리기·곡 그림 고르기·플리 삭제 때 사진 파일도 지움. 다시 시작했을 때 파일이 없으면 첫 곡 그림. 커버를 읽는 곳은 모두 `coverArt()` 하나(목록 줄, 상세 헤더, ⋯ 시트, 추가 시트, 공용 플리 재생 컨텍스트).
+- 6f901ea9: `playlist/CoverImage.kt`: 시스템 사진 선택기 결과를 줄여 읽고(짧은 변 1024 이상 유지) 가운데 정사각형, 1024px 이하 JPEG 90, 임시 파일 뒤 교체. 권한·라이브러리 추가 없음.
+- b1862c19: 상세 페이지 ⋯ > "커버 변경" 시트: 사진에서 고르기 / 곡 커버에서 고르기(가로 줄, 고른 것은 테두리) / 기본 커버로 되돌리기(고른 게 있을 때만). 문자열 en/ko/ja.
+- 정하지 않은 것: 자르기 위치는 가운데 고정(사용자가 영역을 옮기는 편집기는 없음). 설정 백업에는 공용 플리 자체가 들어가지 않으므로 사진 파일도 없음.
+- 테스트: 로컬 `:next:testDebugUnitTest` 단위 전부 통과(새 `UnifiedPlaylistsCoverTest` 10, `CoverImageTest` 5, `SharedCoverSheetTest` 1), behaviour 전부 통과.
+[실기기]: 공용 플리 ⋯ > 커버 변경 > 사진 고르기 → 목록·상세·⋯ 시트 커버가 바뀌는지, 곡 커버 고르기, 기본으로 되돌리기, 플리 삭제.
+
+### b83 묶음 나 7·8 + 앨범 페이지 디자인 (12-12, 브랜치 `claude/project-thread-u8qc78`, 2.6.0 `787a6569` 위)
+
+계획: `/mnt/project-files/next-009-feedback/b83-round.md` 7(앨범 페이지 움직이는 커버, 정사각만), 8(Apple Music 앨범 소개). 사용자 12-12 "움직이는 커버 안옴. 앨범창 디자인"(Apple Music 폰·폴드 울트라 앨범 페이지 스크린샷).
+
+- 7 (16f3f6c8, 2afb0b2d): `MotionStore.followPage`/`pages` — 앨범 페이지 키(`page:` + 앨범 uri)로 Apple 앨범을 찾아 곡과 같은 파일(앨범당 하나)을 씀. Spotify 앨범은 아티스트 + 앨범 이름이 같을 때만, Apple 카탈로그 앨범은 id. 설정(Canvas 끔·Wi-Fi만·"Apple Music 움직이는 커버")을 그대로 따름. 플레이어가 페이지를 덮으면 멈춤(`LocalPagesCovered`).
+- 8 (6b376d4b, 2afb0b2d, 8a8ce538): `AppleMotion.pageNotes` — 공개 앨범 페이지(`?l=` 기기 언어)에서 `editorialNotes`{short, standard}(Apple Music API의 문서화된 이름), 없으면 `modalPresentationDescriptor.paragraphText`(웹 페이지 이름, 실제 페이지로 확인 못 함), 그래도 없으면 Apple 페이지의 MusicKit `albums/{id}`. 웹 플레이어 토큰은 쓰지 않음. `AlbumNotes`가 Apple 앨범당 보관(30일, 없음 7일, 오류는 10분 뒤 재시도). 앨범 찾기는 움직이는 커버 기록과 공유(`MotionStore.appleAlbum`, 한 번에 하나). 두 줄 + "더 보기" → 전체는 시트("Apple Music 앨범 소개"). Apple 앨범 목록 페이지에도 노트만. 자가 진단 `apple notes:` 줄은 키 이름과 글자 수만(본문 없음).
+- 원인 수정 (bdb78459, 사용자 "움직이는 커버 안옴" Mercury): Spotify 곡의 아티스트 줄은 모든 아티스트("Imagine Dragons, JID, Arcane, League of Legends")라 Apple 앨범 아티스트와 같지 않았음. 검색은 첫 아티스트로, 비교는 전체가 같거나 첫 이름이 같으면(`AppleMotion.sameArtist`).
+- 앨범 페이지 디자인 (사용자 "앨범창 디자인"): `AlbumHead` — 페이지를 커버 색으로(`ArtistLook` 규칙). 좁은 페이지: 커버를 위 가장자리까지 가득(움직이는 커버 그 위), 둥근 뒤로·공유·⋮, 가운데 제목·아티스트·장르·연도, 셔플 · 짧은 재생 · ＋(공용 플레이리스트에 모두 추가, 예전 ⋯), 노트, 얇은 선, 곡 줄 사이 얇은 선(앨범 아티스트와 다른 곡만 아티스트 표시). 넓은 페이지(600dp부터, 아티스트 페이지와 같은 규칙): 커버 왼쪽, 제목·아티스트·장르 연도·노트·버튼 오른쪽, 곡 줄에 아티스트 칸과 길이. 재생·셔플이 화면 폭 전체로 늘어나던 것 없어짐. 플레이리스트·쇼 페이지는 그대로. "디스크 1" 머리는 곡에 디스크 번호가 없어 넣지 않음.
+- 테스트: MotionStoreTest(+2), AppleMotionTest(+6), AlbumNotesTest(3), BehaviourTest B83-7·B83-8, AlbumPageTest/AlbumPageWideTest(그림: `build/outputs/ui-screens/album_*.png`, behaviour JVM).
+- 새 배치에 맞춰 측정 위치만 옮긴 기존 검사(같은 의도): ArtistPageTest A6(커버 아래 페이지 색), BehaviourTest S14(머리 위치를 커버에서; 머리는 플레이어가 열리는 동안 끝 폭으로 한 번만 배치 — 넓은 머리 커버 크기가 끝에서 바뀌던 것 수정), B4(목록을 한 번 내린 뒤 누름: 폴드 커버 화면에서 곡 줄이 펼친 하단바 밑에 있었음), B83-8(노트 클릭 동작). 전체 unit + behaviour 통과.
+[실기기]: Mercury 플레이어와 앨범 페이지에 움직이는 커버, 노트가 뜨는지(안 뜨면 자가 진단 `apple notes:`·`apple motion:` 줄), 앨범 페이지 폰·폴드 울트라 펼침 모습, 플레이어를 열면 앨범 페이지 영상이 멈추는지.
+
+### 2.7.0 통합 (12-12, 브랜치 `claude/siren-next-2.7.0`, 2.6.1 `a6c1e859`에서)
+
+사용자 12-12 "버전 꼬였네" → "ㅇㅇ": 2.6.1은 따로 내지 않고 2.7.0 하나로. 병합 순서(조정자): 검색 미리보기 c5h8e9 @ c44f6eab, Apple Music 재생 제거 jjrwae @ 261f998d, YTM 직접 스트림 0tpi08 @ 14fd0bd6, 공용 플리 커버 8jcan7 @ 89470b1b, 앨범 페이지 u8qc78 @ f64fc592.
+- 충돌 정리: 검색 미리보기의 Apple 줄(PeekApple, SearchPeek.apple)은 Apple 재생과 함께 지움. YTM 쪽 AppShell의 playApple/signIn/startApple, 대기열 규칙의 Source.APPLE 지움. 앨범 페이지: ApplePages 삭제 유지, `AppleMotion.album(artist, album, country)`(Apple 곡 id 경로 없음) + 첫 아티스트 검색·sameArtist 유지, 앨범 소개는 공개 페이지만(MusicKit 대체 경로와 `notesIn`·그 테스트 삭제), 자가 진단은 apple notes 줄만 남기고 웹 플레이어 줄 없음, MotionStoreTest 새 앨범 페이지 테스트는 Canvas 없는 Spotify 곡으로.
+- 웹 번역의 맨 주석 표시(`*`, `※`, `†`, `(주1)`, `¹`) 제거(11a26761, 168e1ebc; 사용자 風神 "여기도 주석 딸려옴"). 라틴 단어 안의 별표(f*ck)는 그대로.
+- SharedCoverSheetTest: 전체 실행에서 1개 실패(혼자 돌리면 통과) → 다른 페이지 테스트처럼 behaviour JVM에서 실행(59e1abc7).
+- 노트: docs/release-notes/next-v2.7.0.md(2.6.1 내용 포함).

@@ -1,7 +1,7 @@
 package com.oneuibook.siren.next.ytm
 
 import android.content.Context
-import androidx.test.core.app.ApplicationProvider
+import org.robolectric.RuntimeEnvironment
 import com.oneuibook.siren.next.spotify.Http
 import com.oneuibook.siren.next.spotify.HttpResponse
 import org.json.JSONArray
@@ -45,7 +45,7 @@ class YtmAccountTest {
     }
 
     @Test fun aCookieIsKeptEncryptedAndSigningOutDropsIt() {
-        val p = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("ytmtest", Context.MODE_PRIVATE)
+        val p = RuntimeEnvironment.getApplication().getSharedPreferences("ytmtest", Context.MODE_PRIVATE)
         YtmAuth.init(p)
         assertFalse(YtmAuth.signedIn)
         assertFalse("a signed-out cookie is not kept", YtmAuth.save("PREF=1"))

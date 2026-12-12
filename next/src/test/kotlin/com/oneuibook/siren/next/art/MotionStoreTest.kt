@@ -141,6 +141,45 @@ class MotionStoreTest {
         assertTrue(r.albumsAsked.isEmpty())
     }
 
+    /** b83 item 7: an album page gets the same kept file as its songs, looked up once, under the same settings. */
+    @Test fun anAlbumPageSharesItsSongsFile() {
+        val r = Rig()
+        r.store.follow(state(nc("111")))
+        val key = MotionStore.pageKey("spotify:album:5")
+        var found = 0
+        r.store.followPage(key) { found++; MotionStore.Look("1649434996") }
+        val c = r.store.pages.value[key]!!
+        assertEquals("1649434996.mp4", c.file.name)
+        assertEquals(1, r.fetched.size)
+        // (written down: a page opened again is not looked up again)
+        r.store.followPage(key) { found++; MotionStore.Look("1649434996") }
+        assertEquals(1, found)
+    }
+
+    @Test fun anAlbumPageWithNoMatchIsWrittenDownAndTheSettingRulesIt() {
+        val r = Rig()
+        val key = MotionStore.pageKey("spotify:album:6")
+        var asked = 0
+        r.store.followPage(key) { asked++; MotionStore.Look(null, "no album with the same artist and name") }
+        r.store.followPage(key) { asked++; MotionStore.Look(null) }
+        assertEquals(1, asked)
+        assertNull(r.store.pages.value[key])
+        val off = Rig()
+        off.asking = false
+        off.store.followPage(key) { asked++; MotionStore.Look("1") }
+        assertEquals(1, asked)
+        // (a fault is asked again only after a while)
+        val f = Rig()
+        var tries = 0
+        f.store.followPage(key) { tries++; MotionStore.Look(null, "no answer", retry = true) }
+        f.store.followPage(key) { tries++; MotionStore.Look(null, "no answer", retry = true) }
+        assertEquals(1, tries)
+        f.now += MotionStore.RETRY_MS + 1
+        f.store.followPage(key) { tries++; MotionStore.Look("1649434996") }
+        assertEquals(2, tries)
+        assertTrue(f.store.pages.value[key]!!.onCover)
+    }
+
     private companion object {
         const val NO_CANVAS = "nocanvas"
     }
