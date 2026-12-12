@@ -42,10 +42,16 @@ class YtmStreamTest {
     )
 
     private class Call(val url: String, val headers: Map<String, String>, val body: JSONObject)
+    /** Player requests in [calls]; visitor id requests apart in [visits], answered with "VD1", "VD2", … */
     private class FakeHttp(val answer: (Call) -> HttpResponse) : Http {
         val calls = ArrayList<Call>()
+        val visits = ArrayList<Call>()
         override fun request(method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse {
             val c = Call(url, headers, JSONObject(body ?: "{}"))
+            if (url == YtmStream.VISITOR_URL) {
+                visits += c
+                return HttpResponse(200, JSONObject().put("responseContext", JSONObject().put("visitorData", "VD" + visits.size)).toString())
+            }
             calls += c
             return answer(c)
         }
@@ -99,10 +105,64 @@ class YtmStreamTest {
         assertEquals(vid, c.body.getString("videoId"))
     }
 
+    @Test fun anAnonymousVisitorIdGoesWithThePlayerRequest() {
+        // (b92: without it YouTube asked the user's phone to sign in; user approved sending it, card 12-12 23:39 KST)
+        val http = FakeHttp { HttpResponse(200, answer(formats = full).toString()) }
+        YtmStream.http = http
+        YtmStream.resolve(vid)
+        val v = http.visits.single()
+        val vkeys = v.headers.keys.map { it.lowercase() }
+        assertFalse("no cookie", "cookie" in vkeys)
+        assertFalse("no token", "authorization" in vkeys)
+        val c = http.calls.single()
+        assertEquals("VD1", c.body.getJSONObject("context").getJSONObject("client").getString("visitorData"))
+        assertEquals("VD1", c.headers["X-Goog-Visitor-Id"])
+        assertEquals("28", c.headers["X-YouTube-Client-Name"])
+        // (kept: the next song asks with the same one)
+        YtmStream.resolve("abcdefghijz")
+        assertEquals(1, http.visits.size)
+        now += YtmStream.VISITOR_MS
+        YtmStream.resolve("abcdefghijy")
+        assertEquals("a new one after it ages", 2, http.visits.size)
+    }
+
+    @Test fun askedToSignInANewVisitorIdIsTriedOnce() {
+        val http = FakeHttp { c ->
+            val vd = c.body.getJSONObject("context").getJSONObject("client").optString("visitorData")
+            if (vd == "VD1") HttpResponse(200, answer("LOGIN_REQUIRED", emptyList()).toString())
+            else HttpResponse(200, answer(formats = full).toString())
+        }
+        YtmStream.http = http
+        val a = YtmStream.resolve(vid)!!
+        assertEquals(YtmStream.CLIENTS[0].label, a.client)
+        assertEquals(2, http.visits.size)
+        assertEquals(2, http.calls.size)
+    }
+
+    @Test fun theIosClientIsTheLastOneAskedAndWhyNothingPlayedIsKept() {
+        val http = FakeHttp { c ->
+            val name = c.body.getJSONObject("context").getJSONObject("client").getString("clientName")
+            if (name == "IOS") HttpResponse(200, answer(formats = full).toString())
+            else HttpResponse(200, answer("LOGIN_REQUIRED", emptyList()).toString())
+        }
+        YtmStream.http = http
+        val a = YtmStream.resolve(vid)!!
+        assertEquals("IOS 20.10.4", a.client)
+        assertEquals(YtmStream.CLIENTS[2].ua, a.ua)
+        assertNull(YtmStream.lastMiss)
+        YtmStream.http = FakeHttp { HttpResponse(200, answer("LOGIN_REQUIRED", emptyList()).toString()) }
+        assertNull(YtmStream.resolve("abcdefghijz"))
+        val miss = YtmStream.lastMiss!!
+        assertTrue(miss, miss.startsWith("video abcdefghijz, visitor id sent"))
+        assertEquals(1 + YtmStream.CLIENTS.size, miss.lines().size)
+        assertTrue(miss.contains("LOGIN_REQUIRED"))
+        assertFalse(miss.contains("googlevideo"))
+    }
+
     @Test fun theNextClientIsAskedWhenTheFirstGivesNothing() {
         val http = FakeHttp { c ->
             val v = c.body.getJSONObject("context").getJSONObject("client").getString("clientVersion")
-            if (v == YtmStream.CLIENTS[0].version) HttpResponse(200, answer("LOGIN_REQUIRED", emptyList()).toString())
+            if (v == YtmStream.CLIENTS[0].version) HttpResponse(200, answer("UNPLAYABLE", emptyList()).toString())
             else HttpResponse(200, answer(formats = full).toString())
         }
         YtmStream.http = http
