@@ -51,4 +51,13 @@ class PlayerStateTest {
         assertTrue(OutputDevice("d", "TV", OutputDevice.Kind.CONNECT).remote)
         assertFalse(OutputDevice.THIS_PHONE.remote)
     }
+
+    /** b83 item 10: another Siren plays through the same web player, so its quality is known; any other remote one is not. */
+    @Test fun qualityOnAnotherSirenOnly() {
+        val song = Track(TrackId("spotify:track:x"), "S", "A")
+        val sib = PlayerState(track = song, output = OutputDevice("t", "Siren Next (Tab S10+)", OutputDevice.Kind.CONNECT))
+        assertEquals(Quality.SPOTIFY_WEB, Quality.of(sib))
+        assertEquals(null, Quality.of(sib.copy(output = OutputDevice("tv", "Living room TV", OutputDevice.Kind.CONNECT))))
+        assertEquals(Quality.SPOTIFY_WEB, Quality.of(sib.copy(output = OutputDevice.THIS_PHONE)))
+    }
 }

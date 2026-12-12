@@ -100,7 +100,8 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
         /** The quality of what [s] plays, or null when it cannot be known. */
         fun of(s: PlayerState): Quality? {
             val t = s.track ?: return null
-            if (s.output.remote) return null
+            // (a remote device is unknown, b83 item 10: but another Siren plays through the same web player)
+            if (s.output.remote) return if (t.id.source == Source.SPOTIFY && com.oneuibook.siren.next.spotify.DeviceNames.isSirenName(s.output.name)) SPOTIFY_WEB else null
             return when (t.id.source) {
                 Source.SPOTIFY -> SPOTIFY_WEB
                 Source.LOCAL -> s.fileQuality
