@@ -376,14 +376,26 @@ class SirenApp : Application() {
             }
             val canvasMode = { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) }
             val shows = { !noNet && prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.APPLE_MOTION, true) && canvasMode() != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF }
+            // (b97, user 12-12 "bitchord 구현법을 참고해 걍 안되는건 전부" and "항상" to the card: Apple's catalog with the
+            // web player's anonymous token always first (art/AppleWeb.kt, CLAUDE.md's exception), the public page after it)
+            val web = com.oneuibook.siren.next.art.AppleWeb
+            val findAlbum = { artist: String, name: String ->
+                val (id, why, retry) = am.albumLook(artist, name, country())
+                if (id.isNotEmpty() || noNet) com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry) else {
+                    val (wid, wwhy, wretry) = web.searchAlbum(artist, name, country())
+                    com.oneuibook.siren.next.art.MotionStore.Look(wid.ifEmpty { null }, "$why; $wwhy", retry || wretry)
+                }
+            }
+            if (!noNet) com.oneuibook.siren.next.browse.ArtistArt.webMotion = { id, cc -> web.artistMotion(id, cc) }
             motion = com.oneuibook.siren.next.art.MotionStore(java.io.File(cacheDir, com.oneuibook.siren.next.art.MotionStore.DIR), Executors.newSingleThreadExecutor(),
-                albumOf = { t ->
-                    val (id, why, retry) = am.albumLook(t.artist, t.album, country())
-                    com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry)
-                },
+                albumOf = { t -> findAlbum(t.artist, t.album) },
                 squareOf = { album ->
-                    val (url, why, retry) = am.pageSquare(album, country())
-                    com.oneuibook.siren.next.art.MotionStore.Look(url, why, retry)
+                    val (wurl, wwhy, wretry) = if (noNet) Triple(null, "", false) else web.albumSquare(album, country(), java.util.Locale.getDefault().language)
+                    if (wurl != null) com.oneuibook.siren.next.art.MotionStore.Look(wurl) else {
+                        val (url, why, retry) = am.pageSquare(album, country())
+                        // (a fault on the web side asks again later even when the page says none)
+                        com.oneuibook.siren.next.art.MotionStore.Look(url, "$wwhy; page: $why", retry || (url == null && wretry))
+                    }
                 },
                 asking = { shows() && !(canvasMode() == com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI && (cm == null || cm.isActiveNetworkMetered)) },
                 shows = shows,
@@ -395,15 +407,16 @@ class SirenApp : Application() {
             // Apple Music page's own MusicKit went with Apple Music playback)
             notes = com.oneuibook.siren.next.art.AlbumNotes(java.io.File(filesDir, com.oneuibook.siren.next.art.AlbumNotes.FILE), Executors.newSingleThreadExecutor(),
                 albumOf = { key, find -> motion.appleAlbum(key, find) },
-                read = { id -> am.pageNotes(id, country(), java.util.Locale.getDefault().language) },
+                read = { id ->
+                    val lang = java.util.Locale.getDefault().language
+                    val w = if (noNet) null else web.album(id, country(), lang).first?.notes
+                    if (w != null) Triple(w, "", false) else am.pageNotes(id, country(), lang)
+                },
                 asking = { !noNet })
             followAlbumPage = { uri, artist, name, cover ->
                 val appleId = uri.removePrefix("apple:album:").takeIf { uri.startsWith("apple:album:") && it.isNotEmpty() && it.all { c -> c.isDigit() } }
                 val find = {
-                    if (appleId != null) com.oneuibook.siren.next.art.MotionStore.Look(appleId) else {
-                        val (id, why, retry) = am.albumLook(artist, name, country())
-                        com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry)
-                    }
+                    if (appleId != null) com.oneuibook.siren.next.art.MotionStore.Look(appleId) else findAlbum(artist, name)
                 }
                 val key = com.oneuibook.siren.next.art.MotionStore.pageKey(uri)
                 if (appleId != null || uri.startsWith("spotify:album:")) { if (cover) motion.followPage(key, find); notes.follow(key, find) }

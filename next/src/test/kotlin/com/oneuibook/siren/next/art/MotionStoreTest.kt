@@ -115,6 +115,19 @@ class MotionStoreTest {
         assertEquals(1, asked)
     }
 
+    @Test fun anAlbumsNoneFromBeforeTheWebTokenIsAskedAgainOnce() {
+        // (b97: an album written down as none by the public page alone, v 2, is asked again with the catalog once)
+        val r = Rig()
+        File(r.data, MotionStore.RECORD).also { it.parentFile?.mkdirs() }.writeText(
+            """{"s":{"${nc("1").id.value}":{"a":"77","t":${r.now},"v":2}},"a":{"77":{"c":false,"t":${r.now},"n":"none on the page","v":2}}}""")
+        r.square = { MotionStore.Look(null, "web: no editorialVideo; page: none on the page") }
+        r.store.follow(state(nc("1")))
+        assertEquals(listOf("77"), r.squaresAsked)
+        // (written down again now: not asked again within the week)
+        r.store.follow(state(nc("1")))
+        assertEquals(listOf("77"), r.squaresAsked)
+    }
+
     @Test fun noneIsWrittenDownAFaultIsAskedAgain() {
         val r = Rig()
         r.square = { MotionStore.Look(null, "none on the page") }

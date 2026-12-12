@@ -63,7 +63,7 @@ object AppleMotion {
 
     fun pageAllowed(url: String): Boolean = host(url) in PAGE_HOSTS
     /** Apple's video hosts (the playlist and its pieces), e.g. mvod.itunes.apple.com. */
-    fun videoAllowed(url: String): Boolean = host(url)?.let { it.endsWith(".apple.com") && it !in PAGE_HOSTS } == true
+    fun videoAllowed(url: String): Boolean = host(url)?.let { it.endsWith(".apple.com") && it !in PAGE_HOSTS && it != AppleWeb.API_HOST } == true
 
     fun norm(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFKC).lowercase().filter { it.isLetterOrDigit() }
 

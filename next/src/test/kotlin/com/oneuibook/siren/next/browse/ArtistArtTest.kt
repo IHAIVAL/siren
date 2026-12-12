@@ -36,7 +36,7 @@ class ArtistArtTest {
         }
     }
 
-    @After fun back() { ArtistArt.net = original }
+    @After fun back() { ArtistArt.net = original; ArtistArt.webMotion = null }
 
     private fun vaundy() {
         pages["https://itunes.apple.com/search?term=Vaundy&entity=musicArtist&limit=5&country=kr"] = { ArtistArt.Got(200, res("search_vaundy.json")) }
@@ -64,6 +64,20 @@ class ArtistArtTest {
         // only Apple's hosts; the page without its tracking query
         assertTrue(asked.all { it.startsWith("https://itunes.apple.com/") || it.startsWith("https://music.apple.com/") })
         assertFalse(asked.any { it.contains("uo=4") })
+    }
+
+    /** b97 (user "항상"): the catalog's moving photo (web player token) over the page's; the page's stays when the catalog has none. */
+    @Test fun theCatalogsMovingPhotoComesFirst() {
+        vaundy()
+        val ids = ArrayList<String>()
+        ArtistArt.webMotion = { id, cc -> ids += "$id/$cc"; Triple("https://mvod.itunes.apple.com/web/wide.m3u8", 16f / 9f, listOf("editorialVideo.motionArtistWide16x9")) }
+        val f = ArtistArt.find("Vaundy", "KR", listOf("怪獣の花唄 (Live)")).found!!
+        assertEquals(listOf("1487570516/kr"), ids)
+        assertEquals("https://mvod.itunes.apple.com/web/wide.m3u8", f.motion)
+        assertEquals(16f / 9f, f.motionAspect, 0.001f)
+        assertTrue(f.videoKeys.contains("web editorialVideo.motionArtistWide16x9"))
+        ArtistArt.webMotion = { _, _ -> Triple("", 1f, listOf("web editorialVideo=none")) }
+        assertEquals("https://mvod.itunes.apple.com/itunes-assets/HLSMusic/vaundy/P1.m3u8", ArtistArt.find("Vaundy", "KR", listOf("怪獣の花唄 (Live)")).found!!.motion)
     }
 
     /** b92 (user 12-12, Imagine Dragons stood still): any video key of the head, the square first, else a wide one with its shape. */

@@ -19,6 +19,10 @@ Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-bas
 - DRM 우회, 스트리밍 음원 추출·저장, 프록시·VPN 지역 제한 우회.
   - 예외(사용자 결정 2026-12-12 13:28 KST "직접받기 bichird 참고"): Siren Next의 YouTube Music 곡은 YouTube에서 오디오 스트림 주소를 직접 받아 재생합니다(`next/…/ytm/YtmStream.kt`). 재생만 하고 파일로 저장하지 않으며(메모리 재생 버퍼뿐), 암호화(DRM) 형식은 건너뛰고, 로그아웃 상태로만(쿠키·남의 토큰 없음), 프록시·VPN 없이. BitChord·Echo 등 GPL 앱의 코드는 복사하지 않습니다(방식만 참고).
 - 남의 토큰 사용(Apple Music 웹 플레이어, Cider 서버 등).
+  - 예외(사용자 결정 2026-12-12 "bitchord 구현법을 참고해 걍 안되는건 전부", 토큰 카드에 "항상"): Siren Next는 Apple Music
+    웹 플레이어(music.apple.com) 스크립트에 들어 있는 익명 토큰(발급자 AMPWebPlay)으로 Apple 카탈로그(`amp-api.music.apple.com`)에서
+    움직이는 커버·앨범 설명·아티스트 영상만 읽습니다(`next/…/art/AppleWeb.kt`). 토큰은 메모리에만 두고(파일·로그·자가진단에 없음)
+    카탈로그 호스트에만 보내며, 로그인·사용자 토큰·재생에는 쓰지 않습니다. BitChord 코드는 복사하지 않습니다(방식만 참고).
 - 원본 저장소 `Bundelldebug/prism-music-android`에 push 또는 PR.
 
 ## 비밀값

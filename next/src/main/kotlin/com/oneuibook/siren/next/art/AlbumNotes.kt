@@ -11,7 +11,7 @@ import java.util.concurrent.Executor
  * b83 item 8 (user 12-12 "앨범 설명은 애플뮤직 전용?" → "ㅇㅇ", Apple Music's album page in the recording): Apple Music's
  * editor's notes on an album page, Spotify albums too. The Apple album is the one the moving covers use ([albumOf]:
  * kept in their record; a Spotify album only when the artist and the album name are both the same), the notes come
- * from its public page ([read]); never a web player token (the Apple Music page's own MusicKit went with Apple playback).
+ * from Apple's catalog with the web player's anonymous token first, then its public page ([read]; b97, user "항상").
  *
  * Kept per Apple album in one JSON file ([file]): the notes for [KEEP_MS], "none" for [NONE_MS]; a fault is asked
  * again after [RETRY_MS]. The text is never logged or sent with the self test.
@@ -37,7 +37,7 @@ class AlbumNotes(
     private val pending = HashSet<String>()
     private val later = HashMap<String, Long>()
 
-    private class Kept(val notes: AppleMotion.Notes?, val at: Long)
+    private class Kept(val notes: AppleMotion.Notes?, val at: Long, val v: Int = NONE_V)
     private var kept: HashMap<String, Kept>? = null
 
     /** An album page opened: its notes shown when kept, else looked up off this thread. */
@@ -58,7 +58,7 @@ class AlbumNotes(
         val album = a.value
         if (album.isNullOrEmpty()) { lastSkip = "album: " + a.why; if (a.retry) again(key); return }
         val k = kept(album)
-        if (k != null && clock() - k.at < (if (k.notes == null) NONE_MS else KEEP_MS)) {
+        if (k != null && (k.notes != null || k.v >= NONE_V) && clock() - k.at < (if (k.notes == null) NONE_MS else KEEP_MS)) {
             k.notes?.let { n -> publish(key, n) } ?: run { lastSkip = "album $album: none" }
             return
         }
@@ -89,7 +89,7 @@ class AlbumNotes(
             val o = JSONObject(file.readText())
             for (id in o.keys()) o.optJSONObject(id)?.let { e ->
                 val full = e.optString("f")
-                m[id] = Kept(if (full.isEmpty()) null else AppleMotion.Notes(e.optString("s"), full, e.optString("k")), e.optLong("t"))
+                m[id] = Kept(if (full.isEmpty()) null else AppleMotion.Notes(e.optString("s"), full, e.optString("k")), e.optLong("t"), e.optInt("v", 1))
             }
         }
         kept = m
@@ -97,7 +97,7 @@ class AlbumNotes(
 
     private fun save() {
         val o = JSONObject()
-        for ((id, k) in kept!!) o.put(id, JSONObject().put("t", k.at).also { e -> k.notes?.let { e.put("s", it.short).put("f", it.full).put("k", it.key) } })
+        for ((id, k) in kept!!) o.put(id, JSONObject().put("t", k.at).put("v", k.v).also { e -> k.notes?.let { e.put("s", it.short).put("f", it.full).put("k", it.key) } })
         runCatching {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, file.name + ".tmp")
@@ -112,5 +112,7 @@ class AlbumNotes(
         const val NONE_MS = 7L * 24 * 3600 * 1000
         const val RETRY_MS = 10L * 60 * 1000
         const val MEMORY = 16
+        /** 2 = b97's catalog read with the web player's token: a "none" written before it is asked again once. */
+        const val NONE_V = 2
     }
 }

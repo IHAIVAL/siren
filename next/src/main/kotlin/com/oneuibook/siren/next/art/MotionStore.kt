@@ -20,8 +20,8 @@ import java.util.concurrent.Executor
  *    ([canvasSaid] false); an Apple Music song at once. Other sources are left out.
  *  - M2 the album: [albumOf] (an Apple song's own album; a Spotify one by its ISRC through the Apple page's own MusicKit
  *    when both are at hand, else the iTunes album search with the artist and the album name both the same).
- *  - M1 its square cover's master playlist: [squareOf] (the public album page first, then the page's own MusicKit). No
- *    web player token is read from anywhere.
+ *  - M1 its square cover's master playlist: [squareOf] (b97, user "항상": Apple's catalog with the web player's anonymous
+ *    token first, [AppleWeb]; then the public album page).
  *  - M3 the H.264 variant at most 1080 wide, when it is one file ([fileOf]), from Apple's video hosts only, no redirect,
  *    at most [MAX_BYTES]; its sound track taken off and its first picture kept, as a Canvas clip. Kept per Apple album
  *    (one file for all its songs) in [dir]; past [MAX_TOTAL] the ones longest unused go. A song or album with none is
@@ -162,7 +162,7 @@ class MotionStore(
         if (album.isNullOrEmpty()) { lastSkip = "album: " + a.why; if (a.retry) again(); return }
         clipOf(album)?.let { c -> c.file.setLastModified(clock()); out(c); return }
         val r = record.album(album)
-        if (r != null && !r.has && fresh(r.at)) return
+        if (r != null && !r.has && fresh(r.at) && r.v >= MotionRecord.LOOK_V) return
         val master = squareOf(album)
         val url = master.value
         if (url.isNullOrEmpty()) {
@@ -250,13 +250,16 @@ class MotionStore(
 /** The moving covers' record: song → its Apple album ("" none), album → its cover or none. One JSON file. */
 class MotionRecord(private val file: File) {
     companion object {
-        /** The album search's version: 2 = b92's words-only searches (a "none" from the first search is asked again once). */
-        const val LOOK_V = 2
+        /**
+         * The look's version: 2 = b92's words-only searches; 3 = b97's catalog with the web player's token. A "none"
+         * (song or album) written by an older look is asked again once.
+         */
+        const val LOOK_V = 3
     }
 
     /** [v]: the album search a "none" was written by ([LOOK_V]); one from an older search is asked again. */
     data class Song(val album: String, val at: Long, val v: Int = LOOK_V)
-    data class Album(val has: Boolean, val w: Int = 0, val h: Int = 0, val at: Long = 0L, val note: String? = null)
+    data class Album(val has: Boolean, val w: Int = 0, val h: Int = 0, val at: Long = 0L, val note: String? = null, val v: Int = LOOK_V)
 
     private var songs: HashMap<String, Song>? = null
     private var albums: HashMap<String, Album>? = null
@@ -275,14 +278,14 @@ class MotionRecord(private val file: File) {
             val o = JSONObject(file.readText())
             o.optJSONObject("s")?.let { s -> for (k in s.keys()) s.optJSONObject(k)?.let { e -> ss[k] = Song(e.optString("a"), e.optLong("t"), e.optInt("v", 1)) } }
             o.optJSONObject("a")?.let { a -> for (k in a.keys()) a.optJSONObject(k)?.let { e ->
-                aa[k] = Album(e.optBoolean("c"), e.optInt("w"), e.optInt("h"), e.optLong("t"), e.optString("n").takeIf { it.isNotEmpty() }) } }
+                aa[k] = Album(e.optBoolean("c"), e.optInt("w"), e.optInt("h"), e.optLong("t"), e.optString("n").takeIf { it.isNotEmpty() }, e.optInt("v", 1)) } }
         }
         songs = ss; albums = aa
     }
 
     private fun save() {
         val s = JSONObject(); for ((k, v) in songs!!) s.put(k, JSONObject().put("a", v.album).put("t", v.at).put("v", v.v))
-        val a = JSONObject(); for ((k, v) in albums!!) a.put(k, JSONObject().put("c", v.has).put("w", v.w).put("h", v.h).put("t", v.at).also { e -> v.note?.let { e.put("n", it) } })
+        val a = JSONObject(); for ((k, v) in albums!!) a.put(k, JSONObject().put("c", v.has).put("w", v.w).put("h", v.h).put("t", v.at).put("v", v.v).also { e -> v.note?.let { e.put("n", it) } })
         runCatching {
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, file.name + ".tmp")

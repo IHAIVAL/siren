@@ -308,10 +308,26 @@ object ArtistArt {
                 val (l, lg) = times.time("songs") { json("https://itunes.apple.com/lookup?id=$id&entity=song&limit=200&country=$c") }
                 if (l == null) { early?.cancel(true); last = Outcome(null, "lookup", lg?.code ?: 0, "itunes.apple.com"); continue }
                 if (titles(l).none { it in mine }) { early?.cancel(true); continue }
-                return early?.answer() ?: times.time("page") { page(id, at, px) }
+                return web(early?.answer() ?: times.time("page") { page(id, at, px) }, c, times)
             }
         }
         return if (answered && (last == null || last.stage == "search")) Outcome(null, "match", note = "no artist with these songs") else last ?: Outcome(null, "match")
+    }
+
+    /**
+     * b97 (user 12-12 "항상", the web player's token): the artist's moving photo from Apple's catalog
+     * ([com.oneuibook.siren.next.art.AppleWeb.artistMotion]), asked for every artist found; the public page's own one
+     * stays when the catalog gives none. Null (tests, CI): the page's alone.
+     */
+    @Volatile var webMotion: ((id: String, country: String) -> Triple<String, Float, List<String>>?)? = null
+
+    private fun web(o: Outcome, country: String, times: Times): Outcome {
+        val f = o.found ?: return o
+        val w = webMotion ?: return o
+        val m = runCatching { times.time("web motion") { w(f.appleId, country) } }.getOrNull() ?: return o
+        val keys = f.videoKeys + m.third.map { "web $it" }
+        return if (m.first.isNotEmpty()) o.copy(found = f.copy(motion = m.first, motionAspect = m.second, videoKeys = keys))
+        else o.copy(found = f.copy(videoKeys = keys))
     }
 
     /** L3: the artist's page read (one redirect within music.apple.com followed). */

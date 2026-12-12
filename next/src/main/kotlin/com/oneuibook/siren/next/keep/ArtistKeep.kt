@@ -71,8 +71,11 @@ class ArtistKeep(
         const val SEEN_MAX = 200
         /** The head's shape (G12 12-1): not in the record yet, the photo across the page, the round photo. */
         const val SHAPE_UNKNOWN = 0
-        /** 2 = b92: every video key of the head read for the moving photo (a page read before is read again once). */
-        const val PAGE_READ = 2
+        /**
+         * 2 = b92: every video key of the head read for the moving photo; 3 = b97: the moving photo from Apple's catalog
+         * with the web player's token too. A page read before is read again once.
+         */
+        const val PAGE_READ = 3
         const val SHAPE_WIDE = 1
         const val SHAPE_ROUND = 2
         const val HERO = "hero.jpg"
