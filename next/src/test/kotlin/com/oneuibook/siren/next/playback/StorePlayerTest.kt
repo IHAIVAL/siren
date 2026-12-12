@@ -62,6 +62,38 @@ class StorePlayerTest {
         assertEquals("no display title without a line", null, p.mediaMetadata.displayTitle)
     }
 
+    @Test fun aNewLyricLineKeepsTheSameArtAndTheSameSong() {
+        // (2.7.0, user 12-12 "가사 바뀔때마다 앨범아트가 다시 로딩됨") only the text may change per line: the art's
+        // address (what Media3's bitmap cache keys on, so the same bitmap is handed out) and the song's id stay, and no
+        // song change is reported. The lock screen's own re-draw on a text change is the system's (AOSP
+        // MediaControlPanel.bindSongMetadata → bindArtworkAndColors), not something this player sends.
+        state = state.copy(track = state.track!!.copy(artUrl = "https://i.scdn.co/image/abc"))
+        val p = StorePlayer({ state }, controls)
+        val transitions = mutableListOf<Int>()
+        p.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) { transitions += reason }
+        })
+        val art = p.mediaMetadata.artworkUri
+        val id = p.currentMediaItem!!.mediaId
+        assertEquals("https://i.scdn.co/image/abc", art.toString())
+        for (line in listOf("first line", "second line", null, "third line")) {
+            p.lyricLine = { line }
+            p.changed(); ShadowLooper.idleMainLooper()
+            assertEquals("same art address for line $line", art, p.mediaMetadata.artworkUri)
+            assertEquals(null, p.mediaMetadata.artworkData)
+            assertEquals(id, p.currentMediaItem!!.mediaId)
+        }
+        assertEquals("no song change for a new line", emptyList<Int>(), transitions)
+        // (an on-device song's key: the picture's own address, the same on every line)
+        state = state.copy(track = state.track!!.copy(id = TrackId("local:7"), artUrl = "content://media/external/audio/albumart/3#song=7"))
+        p.changed(); ShadowLooper.idleMainLooper()
+        val localArt = p.mediaMetadata.artworkUri
+        p.lyricLine = { "a line" }
+        p.changed(); ShadowLooper.idleMainLooper()
+        assertEquals("content://media/external/audio/albumart/3", localArt.toString())
+        assertEquals(localArt, p.mediaMetadata.artworkUri)
+    }
+
     @Test fun nothingPlayingIsIdle() {
         state = PlayerState(output = OutputDevice.THIS_PHONE)
         assertTrue(StorePlayer({ state }, controls).playbackState == Player.STATE_IDLE)
