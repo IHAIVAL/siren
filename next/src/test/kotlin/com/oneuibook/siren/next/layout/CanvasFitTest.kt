@@ -158,10 +158,34 @@ class CanvasFitTest {
         assertEquals(CanvasFit.Placed(whole.offset(0f, -511f * cs), whole.offset(0f, -511f * cs)),
             CanvasFit.placed(cover, 1080, 2340, 511, 512, crops = false))
         // (no bands: the same box whatever the window)
-        assertEquals(CanvasFit.box(main, 720, 1280), CanvasFit.placed(main, 720, 1280, 0, 0, crops = true).pic)
+        assertEquals(CanvasFit.placed(main, 720, 1280, 0, 0, crops = false).pic, CanvasFit.placed(main, 720, 1280, 0, 0, crops = true).pic)
         assertFalse(CanvasFit.placed(main, 720, 1280, 0, 0, crops = true).cropped)
         for (k in WindowKind.entries) assertEquals(k.name, k in setOf(WindowKind.UPRIGHT_SINGLE, WindowKind.WIDE_SINGLE, WindowKind.WIDE_SIDE,
             WindowKind.FOLD_SPLIT, WindowKind.TABLET_SPLIT), CanvasFit.cropsBands(k))
+    }
+
+    /**
+     * b84 (user 12-12, 폴드 울트라 main on its side, a tall clip 0.78 of its column with blurred sides: "캔버스 이정도면
+     * 좌우 블러넣지말고 위아래를 잘라"): in the cover's column of two (no plateau under the clip) a clip from 0.75 of the
+     * column's width fills it, losing its top and its foot alike; narrower ones and stages with the plateau as before.
+     */
+    @Test fun aColumnCropsTopAndFootInsteadOfBlurredSides() {
+        val col = Box(0f, 0f, 411f, 707f)
+        for ((cw, ch) in listOf(460 to 1000, 1080 to 1920)) {
+            val tallW = col.h * cw / ch
+            assertTrue("$cw×$ch over the line: ${tallW / col.w}", tallW / col.w >= CanvasFit.COLUMN_FILL_AT)
+            val p = CanvasFit.placed(col, cw, ch, 0, 0, crops = true)
+            assertEquals("$cw×$ch as wide", col.w, p.pic.w, 0.01f)
+            assertEquals("$cw×$ch centred: as much cut at the top as at the foot", col.t - p.pic.t, p.pic.b - col.b, 0.01f)
+            assertTrue("$cw×$ch cut", p.pic.t < col.t)
+        }
+        // (with the plateau under it, the one-column rule: whole, from the top)
+        val plate = Box(20f, 500f, 391f, 690f)
+        val withPlate = CanvasFit.placed(col, 460, 1000, 0, 0, crops = true, plateau = plate)
+        assertEquals(col.t, withPlate.pic.t, 0.01f)
+        // (a clip far narrower than the column stands whole)
+        val narrow = CanvasFit.placed(Box(0f, 0f, 700f, 707f), 460, 1000, 0, 0, crops = true)
+        assertEquals(707f, narrow.pic.h, 0.01f)
     }
 
     @Test fun noLiveGlowOnThePhoneShapedWindows() {

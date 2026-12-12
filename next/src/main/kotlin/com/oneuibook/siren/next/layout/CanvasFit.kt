@@ -11,7 +11,10 @@ package com.oneuibook.siren.next.layout
  *  - F2 a wider one: as tall as the stage, in its middle, never cropped; the sides are the clip's own ambient glow.
  *  - F3 when that leaves only thin sides (the clip at least [FILL_AT] of the stage's width) it fills the width and loses
  *    a little of its foot instead (폴드 울트라 on its side: 3.4 %). Between [FILL_AT] − [RAMP] and [FILL_AT] the width
- *    moves on from one to the other, so a stage that grows or shrinks never makes the clip jump.
+ *    moves on from one to the other, so a stage that grows or shrinks never makes the clip jump. b84 (user 12-12,
+ *    폴드 울트라 main on its side, a tall clip 0.78 of its column with blurred sides: "캔버스 이정도면 좌우 블러넣지말고
+ *    위아래를 잘라"): on a stage with no plateau under the clip (the cover's column of two) from [COLUMN_FILL_AT], and the
+ *    clip then loses as much of its top as of its foot ([box] centre).
  *  - C4 a clip with black bands baked in ([banded], judged on its picture only, 2.0.0 b68 item 1): the same, but it fills
  *    the width from [BANDED_FILL_AT] (HERO's 0.82 picture on the 폴드 울트라 main screen: 715 of 750dp → 750).
  * The box may reach past the stage's foot; it is placed from the stage's top (b68 C2: never centred up and down), so
@@ -22,18 +25,24 @@ package com.oneuibook.siren.next.layout
  */
 object CanvasFit {
     const val FILL_AT = 0.92f
+    /**
+     * b84 (user 12-12 "캔버스 이정도면 좌우 블러넣지말고 위아래를 잘라"): [FILL_AT] on a stage with no plateau under the clip
+     * (the cover's column of two: 폴드 울트라 main on its side, the tablet's full window), the clip then centred.
+     */
+    const val COLUMN_FILL_AT = 0.75f
     const val BANDED_FILL_AT = 0.90f
     /** (wide enough that the lyrics opening on the 폴드 split, the stage shrinking 3.4dp a step, moves the clip on, B65LayoutTest) */
     const val RAMP = 0.12f
 
-    fun box(stage: Box, clipW: Int, clipH: Int, banded: Boolean = false, minW: Float = 0f): Box {
+    fun box(stage: Box, clipW: Int, clipH: Int, banded: Boolean = false, minW: Float = 0f, centre: Boolean = false,
+            fillAt: Float = FILL_AT): Box {
         if (clipW <= 0 || clipH <= 0 || stage.w <= 0f || stage.h <= 0f) return stage
         val ar = clipW.toFloat() / clipH
         val wideH = stage.w / ar
         // F1: the width reaches first
         if (wideH <= stage.h) return Box.ltwh(stage.l, stage.t, stage.w, wideH)
         val tallW = stage.h * ar
-        val at = if (banded) BANDED_FILL_AT else FILL_AT
+        val at = if (banded) BANDED_FILL_AT else fillAt
         // (the sides left, both together, against the ones shown: none up to (1 − at) of the stage, all of them from
         // RAMP more, straight between, so the clip's width never moves faster than the stage's own)
         val gap = stage.w - tallW
@@ -41,7 +50,8 @@ object CanvasFit {
         val g1 = (1f - at + RAMP) * stage.w
         val shown = if (gap <= g0) 0f else if (gap >= g1) gap else g1 * (gap - g0) / (g1 - g0)
         val w = maxOf(stage.w - shown, minOf(minW, stage.w))
-        return Box.ltwh(stage.l + (stage.w - w) / 2f, stage.t, w, w / ar)
+        val h = w / ar
+        return Box.ltwh(stage.l + (stage.w - w) / 2f, if (centre && h > stage.h) stage.t - (h - stage.h) / 2f else stage.t, w, h)
     }
 
     /**
@@ -123,7 +133,10 @@ object CanvasFit {
         val cut = cutTop > 0 && cutBottom > 0 && ph > 0 && w > 0 && h > 0
         if (!crops || !cut) {
             val floor = if (plate != null && w > 0 && h > 0) sharpFloor(plate.w, w.toFloat() / h) else 0f
-            val b = box(stage, w, h, minW = floor)
+            val column = plate == null && !cut
+            val b = box(stage, w, h, minW = floor, centre = column, fillAt = if (column) COLUMN_FILL_AT else FILL_AT)
+            // (b84: filled and centred, it loses its top and foot alike; the position setting has no room to move it)
+            if (b.t < stage.t - 0.01f) return Placed(b, b)
             // (2.0.0: these windows show the whole file, bands and all; the picture inside it is what is placed)
             val s = if (w > 0) b.w / w else 0f
             val top = if (cut) cutTop * s else 0f
