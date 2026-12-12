@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.art
 
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,6 +70,12 @@ class CanvasStore(
     val likedDir: File? = null,
     /** O4: the record (filesDir/keep/canvas.json); null: [dir]/record.json. */
     recordFile: File? = null,
+    /**
+     * b97 (user 12-12 "유튜브 뮤직모드에서 canvas 왜 안떠?"): a YouTube Music song's Spotify track id, by title, artist and
+     * length through Spotify's search (blocking, off the main thread): the id, "" when Spotify has no such song, null
+     * when it could not be asked now. Null: YouTube Music songs get no Canvas.
+     */
+    private val spotifyOf: ((Track) -> String?)? = null,
 ) {
     enum class Mode(val key: String) {
         OFF("off"), WIFI("wifi"), ALWAYS("always");
@@ -133,6 +140,25 @@ class CanvasStore(
      */
     fun said(key: String): Boolean? = record.get(key)?.let { r -> if (r.has) true else if (clock() - r.at < NONE_MS) false else null }
 
+    /** b97: YouTube Music songs → their Spotify track id ("" none), found this run. */
+    private val matched = java.util.concurrent.ConcurrentHashMap<TrackId, String>()
+
+    /** The Spotify track id whose Canvas [id] shows: a Spotify song's own, a YouTube Music song's match; null unknown. */
+    fun keyOf(id: TrackId): String? = when (id.source) {
+        Source.SPOTIFY -> id.local.takeIf { ID.matches(it) }
+        Source.YTM -> matched[id]?.takeIf { it.isNotEmpty() }
+        else -> null
+    }
+
+    /** [said] for any song: a YouTube Music song with no Spotify match has none; one not matched yet is not known. */
+    fun saidFor(id: TrackId): Boolean? = when (id.source) {
+        Source.SPOTIFY -> said(id.local)
+        Source.YTM -> matched[id]?.let { k -> if (k.isEmpty()) false else said(k) }
+        else -> null
+    }
+
+    private fun takes(t: Track) = (t.id.source == Source.SPOTIFY && ID.matches(t.id.local)) || (t.id.source == Source.YTM && spotifyOf != null)
+
     /** 2.5.2 M5: called after a round of asking, off the main thread (the moving covers follow what Canvas said). */
     @Volatile var onAsked: (() -> Unit)? = null
 
@@ -140,33 +166,37 @@ class CanvasStore(
     fun follow(s: PlayerState) {
         if (mode() == Mode.OFF) return
         // (this song and the next two: clips are downloads, the art's fourth song is not asked for)
-        val want = s.prebuild.take(3).filter { it.id.source == Source.SPOTIFY && ID.matches(it.id.local) }.map { it.id }
+        val tracks = s.prebuild.take(3).filter { takes(it) }
+        val want = tracks.map { it.id }
         // (O4: a clip the record knows is shown from its file at once, on this thread)
-        for (id in want) if (id !in made.value) known(id.local)?.let { publish(id, it) }
+        for (id in want) if (id !in made.value) keyOf(id)?.let { k -> known(k)?.let { publish(id, it) } }
         // (b67 N2/N3: a clip kept from before stills were made gets its still, once, off this thread)
         val noStill = synchronized(this) { want.mapNotNull { made.value[it] }.filter { it.still == null && stilling.add(it.file) } }
         if (noStill.isNotEmpty()) io.execute { for (c in noStill) runCatching { makeStill(c.file) } }
         // (b68 B1: a clip kept from before bands were judged is judged once, off this thread, and shown again with them)
         val unjudged = synchronized(this) {
-            want.filter { id -> made.value[id] != null && record.get(id.local)?.let { !it.judged && it.tries < READ_TRIES } == true && judging.add(id.local) }
+            want.filter { id -> made.value[id] != null && keyOf(id)?.let { k -> record.get(k)?.let { !it.judged && it.tries < READ_TRIES } == true && judging.add(k) } == true }
         }
         if (unjudged.isNotEmpty()) io.execute {
             for (id in unjudged) runCatching {
                 val c = made.value[id] ?: return@runCatching
-                val r = record.get(id.local) ?: return@runCatching
+                val k = keyOf(id) ?: return@runCatching
+                val r = record.get(k) ?: return@runCatching
                 val j = bandsOf(c.file, c.h)
                 // (2.5.0 D2: no frame read is no verdict: written down as not judged, tried again next run)
-                record.put(id.local, if (j.third) r.copy(bt = j.first?.top ?: 0, bb = j.first?.bottom ?: 0, note = j.second, rules = ClipBands.RULES, tries = 0)
+                record.put(k, if (j.third) r.copy(bt = j.first?.top ?: 0, bb = j.first?.bottom ?: 0, note = j.second, rules = ClipBands.RULES, tries = 0)
                     else r.copy(bt = -1, bb = -1, note = j.second, tries = r.tries + 1))
                 if (j.first != c.cut) publish(id, Clip(c.file, c.w, c.h, j.first))
             }
         }
-        val todo = synchronized(this) { want.filter { it !in made.value && it !in pending && clock() >= (later[it] ?: 0L) }.onEach { pending += it } }
+        val todo = synchronized(this) {
+            tracks.filter { t -> t.id !in made.value && t.id !in pending && clock() >= (later[t.id] ?: 0L) && matched[t.id] != "" }.onEach { pending += it.id }
+        }
         if (todo.isEmpty()) { trimMemory(want); return }
         io.execute {
-            for (id in todo) {
-                runCatching { take(id) }
-                synchronized(this) { pending -= id }
+            for (t in todo) {
+                runCatching { take(t) }
+                synchronized(this) { pending -= t.id }
             }
             trimMemory(want)
             onAsked?.let { runCatching { it() } }
@@ -195,8 +225,14 @@ class CanvasStore(
         likedDir?.let { File(it, "$key.mp4") }?.takeIf { it.isFile && it.length() > 0L }
             ?: File(dir, "$key.mp4").takeIf { it.isFile && it.length() > 0L }
 
-    private fun take(id: TrackId) {
-        val key = id.local
+    private fun take(t: Track) {
+        val id = t.id
+        val key = keyOf(id) ?: run {
+            // (b97: a YouTube Music song's Spotify match, asked once a run; a fault asked again after a while)
+            val k = runCatching { spotifyOf?.invoke(t) }.getOrNull() ?: run { lastSkip = "no Spotify match asked"; retry(id); return }
+            matched[id] = k.takeIf { ID.matches(it) }.orEmpty()
+            keyOf(id) ?: run { lastSkip = "no Spotify song for this YouTube Music song"; return }
+        }
         known(key)?.let { c -> if (c.file.parentFile == dir) c.file.setLastModified(clock()); publish(id, c); return }
         val r = record.get(key)
         if (r != null && !r.has && clock() - r.at < NONE_MS) return
@@ -267,8 +303,8 @@ class CanvasStore(
 
     fun keepBack(id: TrackId?) {
         back = id
-        if (id == null || mode() == Mode.OFF || id.source != Source.SPOTIFY || id in made.value) return
-        known(id.local)?.let { publish(id, it) }
+        if (id == null || mode() == Mode.OFF || id in made.value) return
+        keyOf(id)?.let { k -> known(k)?.let { publish(id, it) } }
     }
 
     /** S4: past [MAX_TOTAL] the cache's clips longest unused go (never the liked songs' folder). */

@@ -388,7 +388,10 @@ class SirenApp : Application() {
             mode = { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) },
             metered = { cm == null || cm.isActiveNetworkMetered },
             likedDir = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.LIKED_DIR),
-            recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.RECORD))
+            recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.CanvasStore.RECORD),
+            // (b97, user 12-12 "유튜브 뮤직모드에서 canvas 왜 안떠?": a YouTube Music song's Canvas is its Spotify twin's,
+            // found by title, artist and length with Spotify's search (the web player's, as the hand-off's), never the dev API)
+            spotifyOf = if (ci) null else { t -> ytmSpotifyId(t) })
         com.oneuibook.siren.next.browse.Images.local = { key, px -> com.oneuibook.siren.next.local.LocalArt.load(this, key, px) }
         routes = LocalRoutes(this)
         routes.localSong = { store.value.track?.id?.source?.phonePlayer == true }
@@ -444,18 +447,30 @@ class SirenApp : Application() {
             }
             val canvasMode = { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) }
             val shows = { !noNet && prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.APPLE_MOTION, true) && canvasMode() != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF }
+            // (b97, user 12-12 "bitchord 구현법을 참고해 걍 안되는건 전부" and "항상" to the card: Apple's catalog with the
+            // web player's anonymous token always first (art/AppleWeb.kt, CLAUDE.md's exception), the public page after it)
+            val web = com.oneuibook.siren.next.art.AppleWeb
+            val findAlbum = { artist: String, name: String ->
+                val (id, why, retry) = am.albumLook(artist, name, country())
+                if (id.isNotEmpty() || noNet) com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry) else {
+                    val (wid, wwhy, wretry) = web.searchAlbum(artist, name, country())
+                    com.oneuibook.siren.next.art.MotionStore.Look(wid.ifEmpty { null }, "$why; $wwhy", retry || wretry)
+                }
+            }
+            if (!noNet) com.oneuibook.siren.next.browse.ArtistArt.webMotion = { id, cc -> web.artistMotion(id, cc) }
             motion = com.oneuibook.siren.next.art.MotionStore(java.io.File(cacheDir, com.oneuibook.siren.next.art.MotionStore.DIR), Executors.newSingleThreadExecutor(),
-                albumOf = { t ->
-                    val (id, why, retry) = am.albumLook(t.artist, t.album, country())
-                    com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry)
-                },
+                albumOf = { t -> findAlbum(t.artist, t.album) },
                 squareOf = { album ->
-                    val (url, why, retry) = am.pageSquare(album, country())
-                    com.oneuibook.siren.next.art.MotionStore.Look(url, why, retry)
+                    val (wurl, wwhy, wretry) = if (noNet) Triple(null, "", false) else web.albumSquare(album, country(), java.util.Locale.getDefault().language)
+                    if (wurl != null) com.oneuibook.siren.next.art.MotionStore.Look(wurl) else {
+                        val (url, why, retry) = am.pageSquare(album, country())
+                        // (a fault on the web side asks again later even when the page says none)
+                        com.oneuibook.siren.next.art.MotionStore.Look(url, "$wwhy; page: $why", retry || (url == null && wretry))
+                    }
                 },
                 asking = { shows() && !(canvasMode() == com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI && (cm == null || cm.isActiveNetworkMetered)) },
                 shows = shows,
-                canvasSaid = { id -> canvas.said(id.local) },
+                canvasSaid = { id -> canvas.saidFor(id) },
                 first = { prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.MOTION_FIRST, false) },
                 recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.MotionStore.RECORD))
             canvas.onAsked = { main.post { motion.follow(store.value) } }
@@ -463,15 +478,16 @@ class SirenApp : Application() {
             // Apple Music page's own MusicKit went with Apple Music playback)
             notes = com.oneuibook.siren.next.art.AlbumNotes(java.io.File(filesDir, com.oneuibook.siren.next.art.AlbumNotes.FILE), Executors.newSingleThreadExecutor(),
                 albumOf = { key, find -> motion.appleAlbum(key, find) },
-                read = { id -> am.pageNotes(id, country(), java.util.Locale.getDefault().language) },
+                read = { id ->
+                    val lang = java.util.Locale.getDefault().language
+                    val w = if (noNet) null else web.album(id, country(), lang).first?.notes
+                    if (w != null) Triple(w, "", false) else am.pageNotes(id, country(), lang)
+                },
                 asking = { !noNet })
             followAlbumPage = { uri, artist, name, cover ->
                 val appleId = uri.removePrefix("apple:album:").takeIf { uri.startsWith("apple:album:") && it.isNotEmpty() && it.all { c -> c.isDigit() } }
                 val find = {
-                    if (appleId != null) com.oneuibook.siren.next.art.MotionStore.Look(appleId) else {
-                        val (id, why, retry) = am.albumLook(artist, name, country())
-                        com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry)
-                    }
+                    if (appleId != null) com.oneuibook.siren.next.art.MotionStore.Look(appleId) else findAlbum(artist, name)
                 }
                 val key = com.oneuibook.siren.next.art.MotionStore.pageKey(uri)
                 if (appleId != null || uri.startsWith("spotify:album:")) { if (cover) motion.followPage(key, find); notes.follow(key, find) }
@@ -784,6 +800,27 @@ class SirenApp : Application() {
                     override fun onAvailable(network: android.net.Network) { main.post { likes.onNetworkBack(); sync.onNetworkBack() } }
                 })
         }
+    }
+
+    /**
+     * b97: a YouTube Music song's Spotify track id for its Canvas: the hand-off's searches ([com.oneuibook.siren.next.ytm.YtmMatch.spotifyQueries])
+     * and its match (title, artist, length; a name written otherwise when the lengths agree). "" none; null not asked
+     * (signed out, the search failed). Blocking.
+     */
+    private fun ytmSpotifyId(t: com.oneuibook.siren.next.state.Track): String? {
+        if (!auth.loggedIn) return null
+        val ym = com.oneuibook.siren.next.ytm.YtmMatch
+        val w = com.oneuibook.siren.next.ytm.YtmMatch.Wanted(t.title, t.artist, t.durationMs, t.id.local)
+        for (q in ym.spotifyQueries(w)) {
+            val a = runCatching {
+                browse.spotify.get("/search?type=track&limit=10&q=" + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(q)).optJSONObject("tracks")?.optJSONArray("items")
+            }.getOrElse { return null } ?: continue
+            val found = (0 until a.length()).mapNotNull { i -> com.oneuibook.siren.next.browse.Items.item(a.optJSONObject(i)) }
+            ym.pickAllowingNamedApart(w, found, { it.title }, { it.subtitle }, { it.durationMs }) { t1, a1, t2, a2 ->
+                com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSong(t1, a1, t2, a2)
+            }?.let { return it.uri.removePrefix("spotify:track:") }
+        }
+        return ""
     }
 
     /**

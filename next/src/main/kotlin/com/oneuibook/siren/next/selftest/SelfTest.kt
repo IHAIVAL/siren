@@ -844,17 +844,31 @@ object SelfTest {
         mine?.shape?.variants?.take(8)?.forEach { v -> sb.append("  variant ").append(v).append('\n') }
         sb.append("known album (Taylor Swift — Midnights, us):\n  ").append(known.line()).append('\n')
         known.shape?.variants?.take(8)?.forEach { v -> sb.append("  variant ").append(v).append('\n') }
+        // (b97: Apple's catalog with the web player's anonymous token, which the app now asks first; the token never shown)
+        val web = com.oneuibook.siren.next.art.AppleWeb
+        fun webLine(id: String, cc: String): String {
+            if (id.isEmpty()) return "web: no album id"
+            val (al, why, _) = web.album(id, cc)
+            return if (al == null) "web: $why" else "web: " + (if (al.motions.isEmpty()) "no video" else al.motions.joinToString(", ") { m -> m.key }) +
+                (if (al.notes != null) ", notes (${al.notes.full.length} chars)" else ", no notes")
+        }
+        val webKnown = webLine(known.album, "us")
+        val webMine = mine?.album?.let { id -> webLine(id, country) }
+        sb.append("web player token: ").append(web.state()).append('\n')
+        sb.append("  song playing: ").append(webMine ?: "-").append('\n')
+        sb.append("  known album: ").append(webKnown).append('\n')
         // (2.5.2 M1–M6: what the moving covers' store kept, and whether the song playing has one now)
         val (with, none) = runCatching { app.motion.counts() }.getOrDefault(0 to 0)
         val shownNow = now?.let { t -> app.motion.ready.value[t.id] != null }
-        val canvasNow = now?.takeIf { t -> t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }?.let { t -> app.canvas.said(t.id.local) }
+        val canvasNow = now?.let { t -> app.canvas.saidFor(t.id) }
         sb.append("store: $with albums with a moving cover, $none without; setting ").append(if (com.oneuibook.siren.next.settings.Looks.appleMotion) "on" else "off")
             .append("; over Canvas (debug switch) ").append(if (com.oneuibook.siren.next.settings.Looks.motionFirst) "on" else "off")
             .append("; song playing: ").append(when (shownNow) { null -> "none"; true -> "moving cover kept"; false -> "no moving cover" })
             .append(if (canvasNow != null) ", Canvas said " + (if (canvasNow) "clip" else "none") else "")
             .append("; last skip: ").append(app.motion.lastSkip ?: "-").append('\n')
-        val line = (mine ?: known).line() + "; kept $with"
-        it.done(if (known.found || mine?.found == true) "INFO" else "WARN", line, sb.toString(), SystemClock.elapsedRealtime() - t0)
+        val line = (mine ?: known).line() + "; " + (webMine ?: webKnown) + "; kept $with"
+        val webFound = (webMine ?: webKnown).let { l -> l.startsWith("web: motion") }
+        it.done(if (known.found || mine?.found == true || webFound) "INFO" else "WARN", line, sb.toString(), SystemClock.elapsedRealtime() - t0)
     }
 
     /**

@@ -115,6 +115,31 @@ class MotionStoreTest {
         assertEquals(1, asked)
     }
 
+    /** b97: a YouTube Music song with its album's name gets the moving cover after Canvas's none; without the name, not looked up. */
+    @Test fun aYouTubeMusicSongIsLookedUpToo() {
+        val r = Rig()
+        val y = Track(TrackId.of(Source.YTM, NO_CANVAS + "y"), "Anti-Hero", "Taylor Swift", "Midnights")
+        r.store.follow(state(y))
+        assertEquals(listOf(y.id.value), r.albumsAsked)
+        assertTrue(r.store.ready.value[y.id] != null)
+        val bare = Rig()
+        bare.store.follow(state(y.copy(id = TrackId.of(Source.YTM, NO_CANVAS + "v"), album = "")))
+        assertTrue(bare.albumsAsked.isEmpty())
+    }
+
+    @Test fun anAlbumsNoneFromBeforeTheWebTokenIsAskedAgainOnce() {
+        // (b97: an album written down as none by the public page alone, v 2, is asked again with the catalog once)
+        val r = Rig()
+        File(r.data, MotionStore.RECORD).also { it.parentFile?.mkdirs() }.writeText(
+            """{"s":{"${nc("1").id.value}":{"a":"77","t":${r.now},"v":2}},"a":{"77":{"c":false,"t":${r.now},"n":"none on the page","v":2}}}""")
+        r.square = { MotionStore.Look(null, "web: no editorialVideo; page: none on the page") }
+        r.store.follow(state(nc("1")))
+        assertEquals(listOf("77"), r.squaresAsked)
+        // (written down again now: not asked again within the week)
+        r.store.follow(state(nc("1")))
+        assertEquals(listOf("77"), r.squaresAsked)
+    }
+
     @Test fun noneIsWrittenDownAFaultIsAskedAgain() {
         val r = Rig()
         r.square = { MotionStore.Look(null, "none on the page") }

@@ -21,6 +21,10 @@ Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-bas
     - 추가 승인(사용자 카드 2026-12-12 23:39 KST "봇 확인 우회를 직접 승인"): 재생 요청에 익명 방문자 ID(visitorData)를 붙이고 iOS 클라이언트를 예비로 씁니다. 계정·쿠키는 여전히 쓰지 않습니다.
     - 변경(사용자 2026-12-13 "국내는 무료 없다니까?", "bitchord 구현법을 참고해 걍 안되는건 전부", 카드 02:12 KST "InnerTubeX 라이브러리 추가"): 재생 요청은 먼저 사용자 본인의 YouTube Music 로그인 쿠키로 InnerTubeX(`MetrolistGroup/innertubex`, GPL-3.0)를 통해 보내고(Premium 음질), PO 토큰은 숨은 WebView에서 YouTube BotGuard로 만듭니다(`ytm/YtmBotGuard.kt`). 쿠키는 미디어 요청·로그·리포트에 넣지 않습니다. 실패하면 로그아웃 클라이언트로. 이 라이브러리 때문에 Siren Next APK는 GPL-3.0 저작물입니다.
 - 남의 토큰 사용(Apple Music 웹 플레이어, Cider 서버 등).
+  - 예외(사용자 결정 2026-12-12 "bitchord 구현법을 참고해 걍 안되는건 전부", 토큰 카드에 "항상"): Siren Next는 Apple Music
+    웹 플레이어(music.apple.com) 스크립트에 들어 있는 익명 토큰(발급자 AMPWebPlay)으로 Apple 카탈로그(`amp-api.music.apple.com`)에서
+    움직이는 커버·앨범 설명·아티스트 영상만 읽습니다(`next/…/art/AppleWeb.kt`). 토큰은 메모리에만 두고(파일·로그·자가진단에 없음)
+    카탈로그 호스트에만 보내며, 로그인·사용자 토큰·재생에는 쓰지 않습니다. BitChord 코드는 복사하지 않습니다(방식만 참고).
 - 원본 저장소 `Bundelldebug/prism-music-android`에 push 또는 PR.
 
 ## 비밀값

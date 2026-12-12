@@ -5149,3 +5149,12 @@ P2:
 - 전체 테스트(클라우드, 12-12): 단위 1142개 중 실패 1 + 동작 테스트 15개 모두 통과. 남은 실패 `DesignCGlassTest.barsAndHomeCardsUseItAndNothingOfTheirOwn`(Home.kt의 `.frosted(` 1개 기대, 0개)는 기준 커밋 b93c53a4 "home's recently played tiles on a lighter plate"부터 있던 실패로 이 작업과 무관(그 커밋이 최근 재생 타일을 유리에서 회색 판으로 바꿈). 테스트를 새 디자인에 맞출지는 그 스레드 몫.
 - 안 한 것(사용자 선택 밖): 리캡 스토리, Spotify 지역 언어, TIDAL, YTM 다운로드, Override.
 - [실기기] 일본·한국 곡에서 새 출처가 가사 출처 줄에 뜨는지(설정 > 가사 목록 순서), YTM 곡 가사 탭, 재생 중 막대(목록·앨범·검색), YTM 아티스트 구독 버튼(로그인 상태), ⋮ 싫어요 후 다음 곡, 내 파일 앱에서 mp3 열기 → Siren 선택 → 재생, 설정 > 애플리케이션 > 기본 앱에서 음악 앱으로 보이는지, Bixby/어시스턴트 "Siren에서 … 틀어줘".
+
+### b97: 앨범·공용플리 펼침 프레임 검사, Apple 웹 플레이어 토큰, YouTube Music 곡의 Canvas (12-12, 같은 브랜치)
+
+사용자 12-12 "이갓더 장난치냐"(b97 녹화), "공용플리에 이 … 애니메이션 남아있네", "bitchord 구현법을 참고해 걍 안되는건 전부", "움직이는 커버는 그냥 아직도 작동을 처 안해", 토큰 카드에 "항상", "유튜브 뮤직모드에서 canvas 왜 안떠? 움직이는 머시깽이도 안뜨고".
+- 앨범 머리: 태블릿에서 넓은 커버 크기가 창 폭 기준 → 반 페이지 기준으로 움직임 첫 프레임에 8dp 튀던 것, 움직임과 함께 이어서 바뀌게. 공용 플레이리스트 머리는 `splitWidth`가 없어 움직이는 동안 창 폭 가운데에 있다가 끝에 튐 → 페이지 폭을 따라감. 검사 BehaviourTest S14c(앨범 커버 크기 29단계에서 한 방향·양 끝 넘지 않음), S14d(공용플리 머리 가운데가 움직임과 같이, 반쯤에서 반쯤).
+- Apple 웹 플레이어 익명 토큰(`art/AppleWeb.kt`, CLAUDE.md 예외 추가): music.apple.com/{cc}/browse의 /assets 스크립트(index 먼저)에서 발급자 AMPWebPlay인 JWT를 찾아 메모리에만 둠. `amp-api.music.apple.com`에만 보냄(Origin music.apple.com). 401/403이면 한 번 다시 읽음, 실패하면 30분 쉼. 쓰는 곳: 앨범 `extend=editorialVideo`의 정사각 움직이는 커버(motionDetailSquare 등)와 editorialNotes, 앨범 검색(iTunes 검색이 못 찾을 때), 아티스트 `extend=editorialVideo`(아티스트 머리 영상). 순서는 늘 토큰 경로 먼저, 공개 페이지는 그다음. 예전 경로가 적은 "없음"(곡·앨범·노트, 아티스트 페이지)은 한 번 다시 물음(`MotionRecord.LOOK_V` 3, `AlbumNotes.NONE_V` 2, `ArtistKeep.PAGE_READ` 3). 자가 진단 `apple motion:` 줄에 토큰 상태(읽었는지, 남은 분; 토큰 자체는 없음)와 카탈로그가 준 영상 키·노트 길이. BitChord 코드는 보지 않음.
+- YouTube Music 곡: Canvas는 같은 곡의 Spotify 곡으로(제목·아티스트·길이, 웹 플레이어 검색 `/search`, 손넘김과 같은 `YtmMatch` 검색어와 판정, 한 실행에 한 번) 받아서 YTM 곡에 보여줌. 짝이 없으면 Canvas 없음으로 보고 Apple 움직이는 커버를 찾음(앨범 이름이 있는 곡만). 로그아웃이거나 검색 실패면 10분 뒤 다시.
+- 테스트: AppleWebTest 8(토큰은 웹 플레이어 것만·카탈로그 호스트에만, 만료 토큰 안 씀, 401 한 번 다시, 실패 뒤 쉼, 앨범 영상·노트·Apple 영상 호스트만, 검색, 아티스트 영상, 카탈로그 호스트는 영상 호스트 아님), MotionStoreTest +2, ArtistArtTest +1, CanvasStoreTest +1.
+[실기기]: 자가 진단 `apple motion:` 줄에 "web player token: token read"와 영상 키가 나오는지 / Mercury·Midnights 플레이어와 앨범 페이지에 움직이는 커버 / Imagine Dragons 아티스트 머리가 움직이는지 / YouTube Music 곡에 Canvas.

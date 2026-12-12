@@ -40,13 +40,48 @@ class CanvasStoreTest {
             strip = { s, d -> s.copyTo(d, true); intArrayOf(720, 1280) },
             judge = { judged++; verdict },
             firstPicture = { _, d -> stills++; d.writeBytes(byteArrayOf(1, 2, 3)); true }, clock = { now },
-            likedDir = File(data, CanvasStore.LIKED_DIR), recordFile = File(data, CanvasStore.RECORD))
+            likedDir = File(data, CanvasStore.LIKED_DIR), recordFile = File(data, CanvasStore.RECORD),
+            spotifyOf = { t -> matches += t.id.value; ytm(t) })
+        /** b97: a YouTube Music song's Spotify match ("" none, null not asked now), and the songs matched. */
+        var ytm: (Track) -> String? = { null }
+        val matches = ArrayList<String>()
     }
 
     private fun state(vararg ids: String) = PlayerState(track = Track(TrackId.of(com.oneuibook.siren.next.state.Source.SPOTIFY, ids[0]), "t", "a"),
         upNext = ids.drop(1).map { Track(TrackId.of(com.oneuibook.siren.next.state.Source.SPOTIFY, it), "t", "a") })
 
     private fun id(s: String) = TrackId("spotify:$s")
+
+    /** b97 (user 12-12 "유튜브 뮤직모드에서 canvas 왜 안떠?"): a YouTube Music song shows its Spotify twin's Canvas. */
+    @Test fun aYouTubeMusicSongGetsItsSpotifyTwinsClip() {
+        val r = Rig()
+        r.answers = { CanvasStore.Answer(clipUrl) }
+        r.ytm = { a }
+        val y = Track(TrackId.of(com.oneuibook.siren.next.state.Source.YTM, "dQw4w9WgXcQ"), "Love wins all", "IU", "Love wins all", 271_000)
+        r.store.follow(PlayerState(track = y))
+        assertEquals(listOf("spotify:track:$a"), r.asked)
+        val clip = r.store.ready.value[y.id]!!
+        assertEquals("$a.mp4", clip.file.name)
+        assertEquals(true, r.store.saidFor(y.id))
+        // (matched once a run; the Spotify song itself shows the same file, not asked again)
+        r.store.follow(PlayerState(track = y))
+        r.store.follow(state(a))
+        assertEquals(1, r.matches.size); assertEquals(1, r.asked.size)
+        assertEquals(clip.file, r.store.ready.value[id(a)]!!.file)
+        // (no Spotify twin: none, so Apple's moving cover may come; not matched again this run)
+        val n = Rig().also { it.ytm = { "" } }
+        val z = y.copy(id = TrackId.of(com.oneuibook.siren.next.state.Source.YTM, "zzzzzzzzzzz"))
+        n.store.follow(PlayerState(track = z)); n.store.follow(PlayerState(track = z))
+        assertEquals(1, n.matches.size); assertTrue(n.asked.isEmpty())
+        assertEquals(false, n.store.saidFor(z.id))
+        // (the search failed: not known, asked again after a while)
+        val f = Rig().also { it.ytm = { null } }
+        f.store.follow(PlayerState(track = z)); f.store.follow(PlayerState(track = z))
+        assertEquals(1, f.matches.size); assertNull(f.store.saidFor(z.id))
+        f.now += CanvasStore.RETRY_MS + 1
+        f.store.follow(PlayerState(track = z))
+        assertEquals(2, f.matches.size)
+    }
 
     @Test fun clipIsKeptWithItsSizeAndNeverFetchedAgain() {
         val r = Rig()
