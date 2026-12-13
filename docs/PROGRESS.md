@@ -5190,6 +5190,7 @@ P2:
 - `ytm/ListFallback.kt`(새, 순수 클래스): Spotify에 재생을 청한 목록과 순서를 가짐. Spotify가 못 트는 곡을 순서로 판단 — 누른 곡 대신 목록의 다른 곡이 시작됨 / ⏭ ⏮ 또는 곡 끝 뒤에 다음 곡보다 멀리 감(사이 곡 전부) / 띄웠다가 한 번도 안 틀고 스스로 넘어감 / 처음에서 8초 멈춤 / 방금 청한 재생을 거절(`refused`). 그 한 곡만 YouTube Music(`Act.StandIn`), 끝나거나 ⏭면 목록의 다음 곡을 Spotify에(`Act.Spotify`), 이미 못 트는 걸로 아는 곡이면 바로 YouTube Music. ⏮도 같은 식. 곡 하나의 거절은 다음 곡과 무관(연달아 두 곡이 없어도 셋째는 Spotify에 물음). 요청 한도(429)·Premium 없음·플레이어 없음은 10분 동안 Spotify에 안 물음(`YtmFallback.wholesale`). 스탠드인 뒤 Spotify가 예전 곡을 멈춘 채 먼저 보여 주는 건 답으로 안 침. 재생 버튼(곡을 안 고른 재생) + 셔플은 어느 곡으로 시작해도 정상.
 - 누른 곡이 YouTube Music에도 없으면 다른 곡을 틀지 않고 "‘곡명’: YouTube Music에도 정식 음원이 없어요"(검색 자체 실패는 `fallback_failed`). 넘기다 만난 곡이면 그 방향으로 계속.
 - 스탠드인이 재생되는 동안 플레이어 상태에 그 플레이리스트(이름·그림)와 플리의 다음 곡들을 얹음(`SirenApp.standInOverlay`, 공용 플레이리스트의 `overlay`와 같은 방식). 이어서 재생의 줄을 누르면 그 곡이 Spotify(또는 YouTube Music)로.
+- 공용 플레이리스트 안의 Spotify 곡이 스탠드인이 되면 재생 위치와 다음 곡은 그 공용 플레이리스트 것(`MixedQueue.place`), 끝나면 그 대기열의 다음 곡.
 - 곡 찾기(`YtmFallback.pick`/`lookup`): 노래 검색 먼저, 없을 때만 그냥 검색. UGC·팟캐스트는 절대 안 씀, 제목에 cover/live/remix/slowed/inst/ver. 등(원곡 제목에 없는 것)이 있으면 안 씀, ATV 먼저. ① 제목·가수 같고 길이 15초 이내 ② 길이 3초 이내 + (제목 같고 가수가 다른 문자) 또는 (가수 같고 제목이 다른 문자) — 千葉雄喜 / Yuki Chiba ③ 같은 가수의 영상 제목에 곡명이 들어 있고 15초 이내(공식 MV). 찾은 곡과 "없음"(10분)을 기억.
 - 곡 이름은 목록 행에서 그림·앨범까지 기억(`BrowseItem` → `YtmFallback.saw`), 재생 중인 곡과 다음 곡도.
 - 자가 진단 `youtube music` > "fallback mode: last stand-ins": 최근 24줄(무슨 곡을 찾았고 YouTube Music이 뭘 줬는지, 어느 곡이 왜 스탠드인이 됐는지, Spotify 거절 코드). 계정 정보 없음.
@@ -5206,3 +5207,4 @@ P2:
 - 한국에서 YouTube Music이 BLOODY STREAM 등에 뭘 주는지는 모름(프로브는 미국 러너). 자가 진단 줄로 확인 가능.
 
 [실기기] JOJO 플리에서: ① Theme of Stone Ocean 재생 중 ⏭ → il vento d'oro가 YouTube Music으로(품질 줄에 스탠드인 표시), 끝나면 BLOODY STREAM, 그다음 Heaven's falling down은 Spotify ② BLOODY STREAM을 직접 누름 → 그 곡 또는 "정식 음원이 없어요"만, 다른 곡 안 나옴 ③ 스탠드인 재생 중 이어서 재생이 그 플리의 다음 곡들, 재생 중 띠에 플리 이름 ④ ⏮로 되돌아가기 ⑤ 실패하면 자가 진단 보내기.
+- 전체 테스트(클라우드, 12-13, 549e7b24+b6479863): 단위 1221개 + 동작 테스트 17개(검사 959) 모두 통과. 그 뒤 고친 것(공용 플레이리스트 자리)은 폴백·MixedQueue 테스트 54개로 확인, 전체는 CI에서.
