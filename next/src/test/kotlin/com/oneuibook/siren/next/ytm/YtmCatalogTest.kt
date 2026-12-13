@@ -56,6 +56,27 @@ class YtmCatalogTest {
         assertEquals(listOf("VLPLabc123"), r.playlists.map { it.id })
     }
 
+    /** User 12-13 "영상으로 올라오는 라이브 버전도 추가 가능하게": the Videos filter's rows, uploads included, as videos, each once. */
+    @Test fun videoSearchAsksTheVideosFilterAndKeepsEachVideoOnce() {
+        fun row(id: String, title: String, type: String) = """{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"$id"},
+            "overlay":{"musicItemThumbnailOverlayRenderer":{"content":{"musicPlayButtonRenderer":{"playNavigationEndpoint":{"watchEndpoint":{"videoId":"$id",
+            "watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"musicVideoType":"$type"}}}}}}}},
+            "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$title"}]}}},
+            {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"동영상 • IVE • 1.2M views • 3:10"}]}}}]}}"""
+        val body = """{"contents":{"tabbedSearchResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[
+            {"musicShelfRenderer":{"title":{"runs":[{"text":"동영상"}]},"contents":[
+            ${row("LIVEUGC0001", "LOVE DIVE (Live)", "MUSIC_VIDEO_TYPE_UGC")},${row("MVVID123456", "LOVE DIVE MV", "MUSIC_VIDEO_TYPE_OMV")},
+            ${row("LIVEUGC0001", "LOVE DIVE (Live)", "MUSIC_VIDEO_TYPE_UGC")}]}}]}}}}]}}}"""
+        val http = FakeHttp { HttpResponse(200, body) }
+        val got = YtmCatalog(http, "ko", "KR").searchVideos("LOVE DIVE live")
+        assertEquals(1, http.calls.size)
+        assertEquals(YtmCatalog.PARAMS_VIDEOS, http.calls[0].body.optString("params"))
+        assertEquals(listOf("LIVEUGC0001", "MVVID123456"), got.map { it.id })
+        assertTrue(got.all { it.kind == YtmKind.VIDEO })
+        assertTrue("nothing asked for an empty term", YtmCatalog(http, "ko", "KR").searchVideos("  ").isEmpty())
+        assertEquals(1, http.calls.size)
+    }
+
     @Test fun aSongRowKeepsItsArtistAlbumAndLength() {
         val r = YtmCatalog(searchHttp(), "ko", "KR").search("IVE")
         val s = r.songs.first { it.id == "Y8JFxS1HlDo" }
