@@ -225,10 +225,10 @@ private fun SpotifySearch(m: BrowseModel, a: BrowseActions, q: String, run: Int,
 /** The search's source chips: all, then each source that has a search (roadmap P1; YouTube Music last, integration 12-11). */
 @Composable
 private fun ScopeChips(on: SearchScope, pick: (SearchScope) -> Unit) {
-    LazyRow(Modifier.testTag(TAG_SCOPES).padding(top = 6.dp, bottom = 2.dp), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(SearchScope.entries.toList()) { sc -> Chip(stringResource(scopeName(sc)), sc == on) { pick(sc) } }
-    }
+    // (b105 item 9, card option A: one segmented track, the picked one's capsule sliding to the next; was a row of chips)
+    val all = SearchScope.entries.toList()
+    SegmentedPicker(all.map { stringResource(scopeName(it)) }, all.indexOf(on),
+        Modifier.testTag(TAG_SCOPES).padding(start = PAGE_MARGIN.dp, end = PAGE_MARGIN.dp, top = 6.dp, bottom = 2.dp).fillMaxWidth()) { pick(all[it]) }
 }
 
 const val TAG_SCOPES = "search_scopes"
