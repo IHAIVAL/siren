@@ -410,8 +410,14 @@ object CardLook {
     private val PARTS = intArrayOf(R.id.widget_card_lyric_list, R.id.widget_card_queue_part, R.id.widget_card_empty)
 
     /**
-     * One of a frame's children shown, the others gone. Only visibilities: the frames animate a child's coming and
-     * going themselves (user 12-13 "전환 애니메이션도"), and a visibility set again to what it is does nothing.
+     * One of [kids] shown, the others hidden. Only visibilities: each kid sits alone in a frame that animates its coming
+     * and going (user 12-13 "전환 애니메이션도"), and a visibility set again to what it is does nothing.
+     * Hidden as INVISIBLE, NEVER GONE: to the frame's transition a child going to or from GONE is a change of layout,
+     * and it then animates the place and scroll of every view above the card as well, up to the launcher's page: each
+     * tap of an end button slid the whole home page aside and back (2.8.7, user 12-14 recording, "버튼 누르면 홈 페이지를
+     * 밀어내잖아"). Alone in its frame, because one frame's transition ends its other children's fades as soon as one
+     * comes while another goes: the cover popped in under the lyrics still fading out, and went at once before the list
+     * faded in (the same recording; widget_now_playing_card.xml).
      *
      * EVERYTHING a card's views say must be safe to say again. A launcher is not handed a small update alone: the
      * system adds it to the card's last whole drawing and hands over all of it, so whatever that drawing told the
@@ -421,7 +427,7 @@ object CardLook {
      * kept drawing by drawing the card again without it ([NowPlayingWidget]'s settle).
      */
     private fun show(v: RemoteViews, kids: IntArray, index: Int) =
-        kids.forEachIndexed { i, id -> v.setViewVisibility(id, if (i == index) View.VISIBLE else View.GONE) }
+        kids.forEachIndexed { i, id -> v.setViewVisibility(id, if (i == index) View.VISIBLE else View.INVISIBLE) }
 
     /**
      * The card for [w] at [positionMs] ([nowMs]: the elapsed-realtime clock now; the time left runs down by itself while

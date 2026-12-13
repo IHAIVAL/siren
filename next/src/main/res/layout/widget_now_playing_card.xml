@@ -5,7 +5,8 @@
      the panel, the song in a small row over one of widget_card_parts' children: the lyrics (a list the user scrolls,
      following the song), the songs that come next under their label, or a note when there is nothing to show.
      One layout for all faces, so the launcher keeps the views and a face can fade in after the other has faded out
-     (the two frames animate their children's visibility) instead of the card being built again.
+     (each face and each part sits alone in a frame of its own that animates its visibility) instead of the card being
+     built again.
      RemoteViews: only the views a widget may use; the cover, the backdrop and the glyphs are bitmaps the app draws. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
@@ -39,237 +40,280 @@
         android:paddingEnd="12dp"
         android:paddingBottom="8dp">
 
-        <!-- A plain frame that animates its children's coming and going by itself (animateLayoutChanges), NOT a
+        <!-- Plain frames that animate a face's coming and going by themselves (animateLayoutChanges), NOT a
              flipper: a launcher is handed the card's whole last drawing again on every small update (the played part,
              once a second), and a flipper told again to show the face it shows runs that face's coming in again
-             (2.8.6, user 12-13 "야 그냥 자꾸 깜빡인다고"). A visibility set again to what it is does nothing. -->
+             (2.8.6, user 12-13 "야 그냥 자꾸 깜빡인다고"). A visibility set again to what it is does nothing.
+             ONE FACE PER ANIMATING FRAME (widget_card_open_frame, widget_card_panel_frame; the same for the panel's
+             parts): a frame's transition cuts its other child's running fade short whenever one child comes as another
+             goes (Android's LayoutTransition: a child coming ends the fade-outs, a child going ends the fade-ins), so
+             with both faces in one frame the cover popped in at once under the lyrics still fading out over it, and
+             went at once leaving the card empty before the list faded in (2.8.7, user 12-14 01:13 KST recording,
+             "이건 또 새로운 지랄이군"). Alone in its frame, each face fades by itself: out, then the other in.
+             A hidden face or part is INVISIBLE, never GONE (here and in CardLook.show): coming from or going to GONE
+             is a change of layout to the transition, which then animates the place and scroll of every view above the
+             card too, the launcher's page with it: each button tap slid the home page aside and back (the same
+             recording, "버튼 누르면 홈 페이지를 밀어내잖아"). The faces fill the same frame, so nothing needs the room. -->
         <FrameLayout
             android:id="@+id/widget_card_faces"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:animateLayoutChanges="true">
+            android:layout_weight="1">
 
-            <LinearLayout
-                android:id="@+id/widget_card_open"
+            <FrameLayout
+                android:id="@+id/widget_card_open_frame"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:paddingTop="20dp"
-                android:paddingBottom="12dp">
-
-                <ImageView
-                    android:id="@+id/widget_card_art"
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitCenter" />
-
-                <TextView
-                    android:id="@+id/widget_card_title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:ellipsize="end"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:text="@string/widget_nothing_playing"
-                    android:textColor="@color/widget_card_text"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
-
-                <!-- (user 12-13 "위젯에서도 지금 재생소스 보이게": the plateau's round source mark before the artist.
-                     User 21:14 KST "시간 아티스트 줄로": the time left at the right end of the artist's line, as on the
-                     app's bottom bar; the artist stays in the middle, kept clear of it by the same room on both sides) -->
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:orientation="horizontal"
-                        android:paddingStart="50dp"
-                        android:paddingEnd="50dp">
-
-                        <ImageView
-                            android:id="@+id/widget_card_from"
-                            android:layout_width="15dp"
-                            android:layout_height="15dp"
-                            android:layout_marginEnd="6dp"
-                            android:scaleType="fitCenter"
-                            android:visibility="gone" />
-
-                        <TextView
-                            android:id="@+id/widget_card_artist"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="@string/widget_open_app"
-                            android:textColor="@color/widget_card_text_dim"
-                            android:textSize="15sp" />
-                    </LinearLayout>
-
-                    <Chronometer
-                        android:id="@+id/widget_card_left"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="end|center_vertical"
-                        android:layout_marginEnd="4dp"
-                        android:countDown="true"
-                        android:fontFeatureSettings="tnum"
-                        android:textColor="@color/widget_card_text_dim"
-                        android:textSize="13sp" />
-                </FrameLayout>
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/widget_card_panel"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:paddingTop="14dp"
-                android:visibility="gone">
+                android:animateLayoutChanges="true">
 
                 <LinearLayout
-                    android:id="@+id/widget_card_small"
+                    android:id="@+id/widget_card_open"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="4dp"
-                    android:paddingEnd="4dp">
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:paddingTop="20dp"
+                    android:paddingBottom="12dp">
 
                     <ImageView
-                        android:id="@+id/widget_card_small_art"
-                        android:layout_width="42dp"
-                        android:layout_height="42dp"
+                        android:id="@+id/widget_card_art"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
                         android:importantForAccessibility="no"
                         android:scaleType="fitCenter" />
 
-                    <LinearLayout
-                        android:layout_width="0dp"
+                    <TextView
+                        android:id="@+id/widget_card_title"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:layout_marginTop="20dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:text="@string/widget_nothing_playing"
+                        android:textColor="@color/widget_card_text"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
 
-                        <TextView
-                            android:id="@+id/widget_card_small_title"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:textColor="@color/widget_card_text"
-                            android:textSize="16sp"
-                            android:textStyle="bold" />
+                    <!-- (user 12-13 "위젯에서도 지금 재생소스 보이게": the plateau's round source mark before the artist.
+                         User 21:14 KST "시간 아티스트 줄로": the time left at the right end of the artist's line, as on the
+                         app's bottom bar; the artist stays in the middle, kept clear of it by the same room on both sides) -->
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp">
 
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
+                            android:gravity="center"
+                            android:orientation="horizontal"
+                            android:paddingStart="50dp"
+                            android:paddingEnd="50dp">
 
                             <ImageView
-                                android:id="@+id/widget_card_small_from"
-                                android:layout_width="13dp"
-                                android:layout_height="13dp"
-                                android:layout_marginEnd="5dp"
+                                android:id="@+id/widget_card_from"
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
+                                android:layout_marginEnd="6dp"
                                 android:scaleType="fitCenter"
                                 android:visibility="gone" />
 
                             <TextView
-                                android:id="@+id/widget_card_small_artist"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:ellipsize="end"
-                                android:maxLines="1"
-                                android:textColor="@color/widget_card_text_dim"
-                                android:textSize="13.5sp" />
-
-                            <!-- the time left, at the end of the artist's line here too -->
-                            <Chronometer
-                                android:id="@+id/widget_card_small_left"
+                                android:id="@+id/widget_card_artist"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
-                                android:countDown="true"
-                                android:fontFeatureSettings="tnum"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="@string/widget_open_app"
                                 android:textColor="@color/widget_card_text_dim"
-                                android:textSize="12.5sp" />
+                                android:textSize="15sp" />
                         </LinearLayout>
-                    </LinearLayout>
+
+                        <Chronometer
+                            android:id="@+id/widget_card_left"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="end|center_vertical"
+                            android:layout_marginEnd="4dp"
+                            android:countDown="true"
+                            android:fontFeatureSettings="tnum"
+                            android:textColor="@color/widget_card_text_dim"
+                            android:textSize="13sp" />
+                    </FrameLayout>
                 </LinearLayout>
+            </FrameLayout>
 
-                <FrameLayout
-                    android:id="@+id/widget_card_parts"
+            <FrameLayout
+                android:id="@+id/widget_card_panel_frame"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:animateLayoutChanges="true">
+
+                <LinearLayout
+                    android:id="@+id/widget_card_panel"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginBottom="6dp"
-                    android:layout_weight="1"
-                    android:animateLayoutChanges="true">
-
-                    <ListView
-                        android:id="@+id/widget_card_lyric_list"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:divider="@null"
-                        android:dividerHeight="0dp"
-                        android:fadingEdgeLength="22dp"
-                        android:listSelector="@android:color/transparent"
-                        android:requiresFadingEdge="vertical"
-                        android:scrollbars="none" />
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:paddingTop="14dp"
+                    android:visibility="invisible">
 
                     <LinearLayout
-                        android:id="@+id/widget_card_queue_part"
+                        android:id="@+id/widget_card_small"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:visibility="gone">
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp">
 
-                        <TextView
-                            android:id="@+id/widget_card_label"
-                            android:layout_width="match_parent"
+                        <ImageView
+                            android:id="@+id/widget_card_small_art"
+                            android:layout_width="42dp"
+                            android:layout_height="42dp"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:layout_marginBottom="4dp"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:paddingStart="6dp"
-                            android:paddingEnd="6dp"
-                            android:textColor="@color/widget_card_text_faint"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-
-                        <ListView
-                            android:id="@+id/widget_card_list"
-                            android:layout_width="match_parent"
-                            android:layout_height="0dp"
+                            android:layout_marginStart="10dp"
                             android:layout_weight="1"
-                            android:divider="@null"
-                            android:dividerHeight="0dp"
-                            android:fadingEdgeLength="14dp"
-                            android:listSelector="@android:color/transparent"
-                            android:requiresFadingEdge="vertical"
-                            android:scrollbars="none" />
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/widget_card_small_title"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:textColor="@color/widget_card_text"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <ImageView
+                                    android:id="@+id/widget_card_small_from"
+                                    android:layout_width="13dp"
+                                    android:layout_height="13dp"
+                                    android:layout_marginEnd="5dp"
+                                    android:scaleType="fitCenter"
+                                    android:visibility="gone" />
+
+                                <TextView
+                                    android:id="@+id/widget_card_small_artist"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:textColor="@color/widget_card_text_dim"
+                                    android:textSize="13.5sp" />
+
+                                <!-- the time left, at the end of the artist's line here too -->
+                                <Chronometer
+                                    android:id="@+id/widget_card_small_left"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="8dp"
+                                    android:countDown="true"
+                                    android:fontFeatureSettings="tnum"
+                                    android:textColor="@color/widget_card_text_dim"
+                                    android:textSize="12.5sp" />
+                            </LinearLayout>
+                        </LinearLayout>
                     </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/widget_card_empty"
+                    <FrameLayout
+                        android:id="@+id/widget_card_parts"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:gravity="center"
-                        android:textColor="@color/widget_card_text_faint"
-                        android:textSize="14sp"
-                        android:visibility="gone" />
-                </FrameLayout>
-            </LinearLayout>
+                        android:layout_height="0dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="6dp"
+                        android:layout_weight="1">
+
+                        <FrameLayout
+                            android:id="@+id/widget_card_lyric_frame"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:animateLayoutChanges="true">
+
+                            <ListView
+                                android:id="@+id/widget_card_lyric_list"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:divider="@null"
+                                android:dividerHeight="0dp"
+                                android:fadingEdgeLength="22dp"
+                                android:listSelector="@android:color/transparent"
+                                android:requiresFadingEdge="vertical"
+                                android:scrollbars="none" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/widget_card_queue_frame"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:animateLayoutChanges="true">
+
+                            <LinearLayout
+                                android:id="@+id/widget_card_queue_part"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:orientation="vertical"
+                                android:visibility="invisible">
+
+                                <TextView
+                                    android:id="@+id/widget_card_label"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:layout_marginBottom="4dp"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:paddingStart="6dp"
+                                    android:paddingEnd="6dp"
+                                    android:textColor="@color/widget_card_text_faint"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+
+                                <ListView
+                                    android:id="@+id/widget_card_list"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="0dp"
+                                    android:layout_weight="1"
+                                    android:divider="@null"
+                                    android:dividerHeight="0dp"
+                                    android:fadingEdgeLength="14dp"
+                                    android:listSelector="@android:color/transparent"
+                                    android:requiresFadingEdge="vertical"
+                                    android:scrollbars="none" />
+                            </LinearLayout>
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:id="@+id/widget_card_empty_frame"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:animateLayoutChanges="true">
+
+                            <TextView
+                                android:id="@+id/widget_card_empty"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:textColor="@color/widget_card_text_faint"
+                                android:textSize="14sp"
+                                android:visibility="invisible" />
+                        </FrameLayout>
+                    </FrameLayout>
+                </LinearLayout>
+            </FrameLayout>
         </FrameLayout>
 
         <include layout="@layout/widget_card_controls" />

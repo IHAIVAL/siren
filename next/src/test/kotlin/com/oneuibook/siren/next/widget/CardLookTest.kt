@@ -139,9 +139,9 @@ class CardLookTest {
         assertEquals("제목", v.findViewById<TextView>(R.id.widget_card_small_title).text.toString())
         assertEquals("가수", v.findViewById<TextView>(R.id.widget_card_small_artist).text.toString())
         assertNotNull(v.findViewById<ImageView>(R.id.widget_card_small_art).drawable)
-        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_panel)); assertEquals(View.GONE, vis(v, R.id.widget_card_open))
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_panel)); assertEquals(View.INVISIBLE, vis(v, R.id.widget_card_open))
         assertEquals(View.VISIBLE, vis(v, R.id.widget_card_lyric_list))
-        assertEquals(View.GONE, vis(v, R.id.widget_card_queue_part)); assertEquals(View.GONE, vis(v, R.id.widget_card_empty))
+        assertEquals(View.INVISIBLE, vis(v, R.id.widget_card_queue_part)); assertEquals(View.INVISIBLE, vis(v, R.id.widget_card_empty))
         assertEquals("the lines already sung are there too", 3, lyricList(v).adapter.count)
         assertEquals("첫 줄\nfirst", lyricRow(v, 0).toString())
         assertEquals("the one sung now is the large one", CardLyricSize.DEFAULT, sizes(lyricRow(v, 1))[0].first)
@@ -167,7 +167,7 @@ class CardLookTest {
         val none = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Lyrics(emptyList(), -1, false, note = "없음")))
         assertEquals(View.VISIBLE, vis(none, R.id.widget_card_empty))
         assertEquals("없음", none.findViewById<TextView>(R.id.widget_card_empty).text.toString())
-        assertEquals(View.GONE, vis(none, R.id.widget_card_lyric_list)); assertEquals(View.GONE, vis(none, R.id.widget_card_queue_part))
+        assertEquals(View.INVISIBLE, vis(none, R.id.widget_card_lyric_list)); assertEquals(View.INVISIBLE, vis(none, R.id.widget_card_queue_part))
     }
 
     // (the list can only be told "bring this row into view": the row asked for is some lines after the sung one)
@@ -217,23 +217,24 @@ class CardLookTest {
         assertEquals(CardLook.Shown(CardLook.FACE_PANEL, CardLook.PART_NOTE), CardLook.shown(CardLook.Body.Lyrics(emptyList(), -1, false, note = "없음")))
         fun card(b: CardLook.Body, scrollTo: Int = -1) = CardLook.views(c, song, art(), 0, song.durationMs, 0, null, b, scrollTo)
         val v = under(card(cover))
-        val faces = v.findViewById<android.view.ViewGroup>(R.id.widget_card_faces)
-        val parts = v.findViewById<android.view.ViewGroup>(R.id.widget_card_parts)
-        // the frames animate a child's coming and going themselves, from its visibility alone; no flipper to be told
-        assertNotNull(faces.layoutTransition); assertNotNull(parts.layoutTransition)
-        assertTrue(faces !is android.widget.ViewAnimator && parts !is android.widget.ViewAnimator)
-        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_open)); assertEquals(View.GONE, vis(v, R.id.widget_card_panel))
+        // the frames animate a face's coming and going themselves, from its visibility alone; no flipper to be told
+        for (id in FACES_AND_PARTS) {
+            val frame = v.findViewById<View>(id).parent as android.view.ViewGroup
+            assertNotNull(frame.layoutTransition)
+            assertTrue(frame !is android.widget.ViewAnimator)
+        }
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_open)); assertEquals(View.INVISIBLE, vis(v, R.id.widget_card_panel))
         // the lyrics button: the panel in place of the cover, the lyrics already in it
         card(lyr).reapply(c, v)
-        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_panel)); assertEquals(View.GONE, vis(v, R.id.widget_card_open))
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_panel)); assertEquals(View.INVISIBLE, vis(v, R.id.widget_card_open))
         assertEquals(View.VISIBLE, vis(v, R.id.widget_card_lyric_list)); assertEquals(3, lyricList(v).adapter.count)
         // lyrics to the songs that come next: the panel stays, the list in place of the lyrics
         card(queue).reapply(c, v)
         assertEquals(View.VISIBLE, vis(v, R.id.widget_card_panel))
-        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_queue_part)); assertEquals(View.GONE, vis(v, R.id.widget_card_lyric_list))
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_queue_part)); assertEquals(View.INVISIBLE, vis(v, R.id.widget_card_lyric_list))
         // back to the cover
         card(cover).reapply(c, v)
-        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_open)); assertEquals(View.GONE, vis(v, R.id.widget_card_panel))
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_open)); assertEquals(View.INVISIBLE, vis(v, R.id.widget_card_panel))
         // a card the launcher builds anew is simply what it is
         val fresh = under(card(queue))
         assertEquals(View.VISIBLE, vis(fresh, R.id.widget_card_panel)); assertEquals(View.VISIBLE, vis(fresh, R.id.widget_card_queue_part))
@@ -249,11 +250,9 @@ class CardLookTest {
             val again = under(card(b))
             handed.reapply(c, again); handed.reapply(c, again)
             val to = CardLook.shown(b)
-            assertEquals(if (to.face == CardLook.FACE_COVER) View.VISIBLE else View.GONE, vis(again, R.id.widget_card_open))
-            assertEquals(if (to.face == CardLook.FACE_PANEL) View.VISIBLE else View.GONE, vis(again, R.id.widget_card_panel))
-            for (g in intArrayOf(R.id.widget_card_faces, R.id.widget_card_parts)) again.findViewById<android.view.ViewGroup>(g).let { f ->
-                for (k in 0 until f.childCount) assertNull(f.getChildAt(k).animation)
-            }
+            assertEquals(if (to.face == CardLook.FACE_COVER) View.VISIBLE else View.INVISIBLE, vis(again, R.id.widget_card_open))
+            assertEquals(if (to.face == CardLook.FACE_PANEL) View.VISIBLE else View.INVISIBLE, vis(again, R.id.widget_card_panel))
+            for (id in FACES_AND_PARTS) assertNull(again.findViewById<View>(id).animation)
             assertEquals(500, again.findViewById<android.widget.ProgressBar>(R.id.widget_card_played).progress)
         }
         assertEquals(emptyList<String>(), told(handedWith(CardLook.bar(c, song, art(), null), CardLook.playedStep(c, false, 500))).filter { it in doing })
@@ -264,7 +263,7 @@ class CardLookTest {
         act.setContentView(host)
         val live = card(cover).apply(act, host).also { host.addView(it) }
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
-        val frame = live.findViewById<android.view.ViewGroup>(R.id.widget_card_faces)
+        val frame = live.findViewById<View>(R.id.widget_card_panel).parent as android.view.ViewGroup
         val toLyrics = handedWith(card(lyr), CardLook.playedStep(c, true, 100))
         toLyrics.reapply(act, live)
         assertTrue("the lyrics face comes in by the frame's transition", frame.layoutTransition.isRunning)
@@ -285,16 +284,89 @@ class CardLookTest {
         assertTrue(NowPlayingWidget.SETTLE_MS in 300..1500)
     }
 
+    private val FACES_AND_PARTS = intArrayOf(R.id.widget_card_open, R.id.widget_card_panel,
+        R.id.widget_card_lyric_list, R.id.widget_card_queue_part, R.id.widget_card_empty)
+
+    /** One of a frame transition's own maps, read by name (LayoutTransition keeps them private). */
+    private fun animations(t: android.animation.LayoutTransition, name: String): Map<*, *> =
+        android.animation.LayoutTransition::class.java.getDeclaredField(name).apply { isAccessible = true }.get(t) as Map<*, *>
+    /** The size-and-place animations a frame's transition has set up, on the frame's children and on every view above it. */
+    private fun layoutMoves(t: android.animation.LayoutTransition): Int =
+        listOf("pendingAnimations", "currentChangingAnimations", "layoutChangeListenerMap").sumOf { animations(t, it).size }
+
+    // (2.8.7, user 12-14 01:13 KST, a recording of the card on the home screen, "이건 또 새로운 지랄이군" / "버튼 누르면
+    // 홈 페이지를 밀어내잖아": each tap of an end button slid the whole home page aside and back for about a second. A face
+    // hidden as GONE is a change of layout to its frame's transition, which then animates the place and scroll of every
+    // view ABOVE the card too, up to the launcher's own page. Hidden as INVISIBLE, only the face's own fade runs.
+    // The same recording: lyrics to cover, the cover popped in at once and the lyrics went on fading out OVER it; cover
+    // to the list, the cover went at once and the card stood empty until the list faded in. Both faces were in one
+    // animating frame, and its transition cuts the other child's fade short as soon as one comes while another goes.)
+    @Test fun aTurnFadesOnlyTheFacesOneAfterTheOtherAndMovesNothingAroundTheCard() {
+        val cover = CardLook.Body.Cover
+        val lyr = CardLook.Body.Lyrics(lines, 0, true)
+        val queue = CardLook.Body.Queue("계속 재생", listOf(CardLook.QueueRow("곡", "가수")), "없음")
+        val note = CardLook.Body.Lyrics(emptyList(), -1, false, note = "없음")
+        fun card(b: CardLook.Body) = CardLook.views(c, song, art(), 0, song.durationMs, 0, null, b)
+        // the face (or, inside the panel, the part) that goes, and the one that comes
+        val turns = listOf(
+            Triple(cover, lyr, R.id.widget_card_open to R.id.widget_card_panel),
+            Triple(lyr, cover, R.id.widget_card_panel to R.id.widget_card_open),
+            Triple(cover, queue, R.id.widget_card_open to R.id.widget_card_panel),
+            Triple(queue, cover, R.id.widget_card_panel to R.id.widget_card_open),
+            Triple(lyr, queue, R.id.widget_card_lyric_list to R.id.widget_card_queue_part),
+            Triple(queue, lyr, R.id.widget_card_queue_part to R.id.widget_card_lyric_list),
+            Triple(lyr, note, R.id.widget_card_lyric_list to R.id.widget_card_empty))
+        // each face and each part is alone in the frame that fades it, and a hidden one keeps its place (never GONE,
+        // in the layout as drawn first too)
+        for (b in listOf(cover, lyr, queue, note)) under(card(b)).let { v -> for (id in FACES_AND_PARTS) {
+            val view = v.findViewById<View>(id)
+            assertEquals(1, (view.parent as android.view.ViewGroup).childCount)
+            assertTrue("$b: ${c.resources.getResourceEntryName(id)}", view.visibility != View.GONE)
+        } }
+        val act = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        for ((from, to, ids) in turns) {
+            val (goes, comes) = ids
+            // the card on a page, as on the launcher's home screen
+            val page = FrameLayout(act)
+            val host = android.appwidget.AppWidgetHostView(act)
+            act.setContentView(page); page.addView(host)
+            val live = card(from).apply(act, host).also { host.addView(it) }
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+            val old = live.findViewById<View>(goes); val new = live.findViewById<View>(comes)
+            val frames = listOf(old.parent, new.parent).map { (it as android.view.ViewGroup).layoutTransition }
+            assertEquals(View.VISIBLE, old.visibility); assertEquals(View.INVISIBLE, new.visibility)
+            card(to).reapply(act, live)
+            val turn = "${from::class.simpleName} → ${to::class.simpleName}"
+            assertEquals(View.INVISIBLE, old.visibility); assertEquals(View.VISIBLE, new.visibility)
+            assertEquals("$turn: nothing but the fades, nothing moved above the card", 0, frames.sumOf { layoutMoves(it) })
+            // the old face fades out (its fade is not cut short: the card is not left empty), and the new one does not
+            // pop in over it: its fade is still to come, waiting until the old one has gone
+            val (goesBy, comesBy) = frames
+            assertTrue("$turn: the old face fades out", old in animations(goesBy, "currentDisappearingAnimations"))
+            assertTrue("$turn: the new face fades in", new in animations(comesBy, "currentAppearingAnimations"))
+            assertEquals("$turn: the new face does not pop in", 0f, new.alpha, 0f)
+            assertTrue("$turn: and only once the old one is out",
+                comesBy.getStartDelay(android.animation.LayoutTransition.APPEARING) >= goesBy.getDuration(android.animation.LayoutTransition.DISAPPEARING))
+            // (the fades' frames are not stepped through here: Robolectric ends a layout transition's animators on
+            // their first frame, so the alphas in between cannot be read)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+            assertEquals(1f, new.alpha, 0f)
+            assertTrue(frames.none { it.isRunning })
+            assertEquals(0, page.scrollX); assertEquals(0, host.left)
+        }
+    }
+
+
     @Test fun theQueueFaceListsTheSongsThatComeNextUnderItsLabel() {
         val rows = (1..40).map { CardLook.QueueRow("곡 $it", "가수 $it") }
         val v = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Queue("계속 재생 · 플리", rows, "없음")))
         assertEquals("계속 재생 · 플리", v.findViewById<TextView>(R.id.widget_card_label).text.toString())
         val list = v.findViewById<android.widget.ListView>(R.id.widget_card_list)
-        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_queue_part)); assertEquals(View.GONE, vis(v, R.id.widget_card_lyric_list))
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_queue_part)); assertEquals(View.INVISIBLE, vis(v, R.id.widget_card_lyric_list))
         assertEquals("no more rows than a widget should carry", CardLook.QUEUE_ROWS, list.adapter.count)
         val empty = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Queue("계속 재생", emptyList(), "없음")))
         assertEquals("없음", empty.findViewById<TextView>(R.id.widget_card_empty).text.toString())
-        assertEquals(View.GONE, vis(empty, R.id.widget_card_queue_part)); assertEquals(View.VISIBLE, vis(empty, R.id.widget_card_empty))
+        assertEquals(View.INVISIBLE, vis(empty, R.id.widget_card_queue_part)); assertEquals(View.VISIBLE, vis(empty, R.id.widget_card_empty))
     }
 
     @Test fun theBarHasTheCardsLookAndThePlayersGlyphs() {
