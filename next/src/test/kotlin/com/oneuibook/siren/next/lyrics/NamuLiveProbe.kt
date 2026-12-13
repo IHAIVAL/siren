@@ -89,6 +89,14 @@ class NamuLiveProbe {
         val log = StringBuilder()
         val m = namu.document(doc, artist, log)
         log.lines().filter { it.isNotBlank() }.forEach { out("namu log: ${mask(it)}") }
+        if (m == null) {
+            // (the runner gets 403 from namu.wiki: the synced lyrics the app would lay a page on, as the stand-in asks)
+            for (qq in listOf(q, q.copy(durationMs = 0))) {
+                val base = pick.find(qq, true, null)
+                out("--- the app's pick, asked length ${qq.durationMs}ms: ${base?.source} lines=${base?.lines?.size} synced=${base?.synced} length=${base?.srcDurationMs}")
+                base?.lines?.forEachIndexed { i, l -> out("S$i ${l.startMs} ${mask(l.text)} tr=${!l.trans.isNullOrBlank()}") }
+            }
+        }
         if (m == null) { out("namuwiki: no article (or bot check); without the artist check: ${namu.document(doc, null)?.let { "pairs=${it.pairs.size} plain=${it.plain.size}" } ?: "none"}"); return }
         out("namuwiki: pairs=${m.pairs.size} plain=${m.plain.size}")
         m.pairs.forEachIndexed { i, p -> out("P$i ${mask(p.orig)} | ko=${mask(p.ko)} | pron=${p.pron != null}") }
