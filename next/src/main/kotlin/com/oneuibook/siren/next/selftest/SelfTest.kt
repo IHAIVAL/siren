@@ -992,6 +992,11 @@ object SelfTest {
         val miss = com.oneuibook.siren.next.ytm.YtmStream.lastMiss
         add("youtube music", "last song that did not start").done(if (miss == null) "PASS" else "WARN",
             if (miss == null) "none since the app started" else miss.lineSequence().first(), miss)
+        // (b104, user 12-13 "풀백 안하고 스킵됨", "곡 누르면 정식곡 안나오고 다른거 나옴": what 폴백 모드 did lately: which song of
+        // the list Spotify did not play, what YouTube Music's search answered for it and which row was taken)
+        val fb = com.oneuibook.siren.next.ytm.YtmFallback.log.lines()
+        add("youtube music", "fallback mode: last stand-ins").done("PASS",
+            if (fb.isEmpty()) "none since the app started" else fb.size.toString() + " events", fb.joinToString("\n").ifEmpty { null })
     }
 
     // ------------------------------------------------------------------ lyric video reading (0.0.15 OCR O3)
