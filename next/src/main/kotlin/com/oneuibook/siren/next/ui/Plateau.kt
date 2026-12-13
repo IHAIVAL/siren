@@ -33,6 +33,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -51,6 +52,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +70,7 @@ import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.layout.PlateauRows.Part
+import com.oneuibook.siren.next.layout.TitleFlow
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
@@ -227,7 +233,7 @@ fun Plateau(
         }
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
         val titleText = s.track?.title.orEmpty()
-        Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title")
+        Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title", flow = true)
         // (b83 item 1: the raised block has the quality on the artist's row, right after the name, dimmer; the name keeps
         // its room and the quality is shortened first, or left out when under QUALITY_MIN dp is left)
         val qualityItem = rows[Part.QUALITY]
@@ -492,19 +498,76 @@ private fun density(): Float = androidx.compose.ui.platform.LocalDensity.current
 
 @Composable
 private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Shadow, bold: Boolean = false, align: TextAlign = TextAlign.Start, mark: String = "",
-                  weight: FontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, onTap: (() -> Unit)? = null) {
+                  weight: FontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, onTap: (() -> Unit)? = null,
+                  /** A line too long for its row flows ([TitleFlow]: the title); else it ends in "…". */
+                  flow: Boolean = false) {
     if (item.alpha <= 0.01f || text.isEmpty()) return
     // (old Ui.text: no font padding, the line centred up and down in its row. Compose trims a set line height off a single
     // line and leaves it at the row's top, which sat the title 3dp and the times 1dp higher than the old player and the
     // times above the quality between them: the line is laid at its own height and centred. Ally QA 12-06)
-    BasicText(
-        text, Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).graphicsLayer { alpha = item.alpha }
-            .then(if (onTap != null && item.alpha > 0.5f) Modifier.tap(onTap) else Modifier)
-            .wrapContentHeight(Alignment.CenterVertically, unbounded = true),
-        style = TextStyle(color = color, fontSize = item.sp.sp, fontWeight = weight, shadow = shadow, textAlign = align),
-        maxLines = 1, overflow = TextOverflow.Ellipsis,
-    )
+    val at = Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).graphicsLayer { alpha = item.alpha }
+        .then(if (onTap != null && item.alpha > 0.5f) Modifier.tap(onTap) else Modifier)
+        .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
+    val style = TextStyle(color = color, fontSize = item.sp.sp, fontWeight = weight, shadow = shadow, textAlign = align)
+    if (flow) {
+        // (user 12-13 "제목 길때 스크롤이 없네": the line's whole width against its row's; one that fits is drawn as before)
+        val d = density()
+        val measurer = rememberTextMeasurer()
+        val textW = remember(text, item.sp, weight) {
+            measurer.measure(text, TextStyle(fontSize = item.sp.sp, fontWeight = weight), maxLines = 1, softWrap = false).size.width / d
+        }
+        if (TitleFlow.flows(textW, item.box.w)) {
+            // (frames are asked only while the title moves; its rest is one timer on the main looper)
+            var since by remember(text) { mutableLongStateOf(0L) }
+            LaunchedEffect(text, textW, item.box.w) {
+                val pass = TitleFlow.passMs(textW)
+                while (TitleFlow.testMs < 0L) {
+                    since = 0L
+                    rest(TitleFlow.HOLD_MS)
+                    val t0 = withFrameMillis { it } - TitleFlow.HOLD_MS
+                    while (true) { val t = withFrameMillis { it } - t0; if (t >= pass) break; since = t }
+                }
+            }
+            BasicText(text, at.flowing(textW, item.box.w) { if (TitleFlow.testMs >= 0L) TitleFlow.testMs else since },
+                style = style.copy(textAlign = TextAlign.Start), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+            return
+        }
+    }
+    BasicText(text, at, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
+
+/** Waits [ms] on the main looper's own clock (the phone's uptime; a test's clock in a test). */
+private suspend fun rest(ms: Long) = kotlinx.coroutines.suspendCancellableCoroutine<Unit> { c ->
+    val h = android.os.Handler(android.os.Looper.getMainLooper())
+    val r = Runnable { if (c.isActive) c.resumeWith(Result.success(Unit)) }
+    h.postDelayed(r, ms)
+    c.invokeOnCancellation { h.removeCallbacks(r) }
+}
+
+/**
+ * A line [textW] dp wide flowing in its row [rowW] dp wide ([TitleFlow]): laid at its whole width, drawn [ms] into its
+ * flow with its next copy behind it, and faded where it runs out of the row (the left end only once it has left it).
+ */
+private fun Modifier.flowing(textW: Float, rowW: Float, ms: () -> Long): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        val d = density
+        val shift = TitleFlow.shift(ms(), textW, rowW) * d
+        val next = (textW + TitleFlow.GAP) * d
+        val content = this
+        clipRect {
+            translate(left = -shift) { content.drawContent() }
+            if (shift > 0f && next - shift < size.width) translate(left = next - shift) { content.drawContent() }
+        }
+        val fade = (TitleFlow.FADE * d / size.width).coerceIn(0f, 0.5f)
+        val left = 1f - (shift / (TitleFlow.FADE * d)).coerceIn(0f, 1f)
+        drawRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = left), fade to Color.Black, 1f - fade to Color.Black, 1f to Color.Transparent),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    }
+    .layout { m, c ->
+        val p = m.measure(c.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity))
+        layout(c.constrainWidth(p.width), p.height) { p.place(0, 0) }
+    }
 
 /** The card's face: the box from [top] dp down, its corners [r] dp. */
 private class FaceShape(val top: Float, val r: Float) : androidx.compose.ui.graphics.Shape {
