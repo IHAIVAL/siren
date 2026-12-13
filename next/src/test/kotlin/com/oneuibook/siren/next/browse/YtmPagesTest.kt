@@ -139,7 +139,9 @@ class YtmPagesTest {
         assertFalse(YtmPages.isSinglesShelf("앨범"))
         assertEquals("https://lh3.googleusercontent.com/x=w1080-h1080-l90-rj", YtmPages.bigThumb("https://lh3.googleusercontent.com/x=w60-h60-l90-rj"))
         assertEquals("https://yt3.googleusercontent.com/y=s1080", YtmPages.bigThumb("https://yt3.googleusercontent.com/y=s192"))
-        assertEquals("a video's still stays", "https://i.ytimg.com/vi/a/hqdefault.jpg", YtmPages.bigThumb("https://i.ytimg.com/vi/a/hqdefault.jpg"))
+        assertEquals("not a video's address: as it is", "https://i.ytimg.com/vi/a/hqdefault.jpg", YtmPages.bigThumb("https://i.ytimg.com/vi/a/hqdefault.jpg"))
+        // (b106, user 12-13 "썸네일로 만든 앨범커버 화질은 이게 최선이야?": a video's picture is asked at its largest)
+        assertEquals("https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg", YtmPages.bigThumb("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=x"))
     }
 
     @Test fun sharedLinksAreYouTubeMusicPages() {

@@ -163,11 +163,12 @@ object YtmPages {
 
     /**
      * A picture as large as a page head draws it: YouTube Music's googleusercontent pictures take their size in the
-     * address ("=w120-h120…", "=s192"); a video's i.ytimg still is kept as it is.
+     * address ("=w120-h120…", "=s192"); a video's i.ytimg still is asked at its largest (b106; [Images] asks the next
+     * one down where a video has none that large).
      */
     fun bigThumb(u: String, px: Int = 1080): String? {
         if (u.isEmpty()) return null
-        if (!u.contains("googleusercontent.com") && !u.contains("ggpht.com")) return u
+        if (!u.contains("googleusercontent.com") && !u.contains("ggpht.com")) return com.oneuibook.siren.next.ytm.YtmArt.big(u)
         val sized = Regex("=w\\d+-h\\d+").replace(u, "=w$px-h$px")
         return if (sized != u) sized else Regex("=s\\d+").replace(u, "=s$px")
     }

@@ -150,15 +150,23 @@ class TrackArtStore(
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
         var sample = 1
         while (maxOf(opts.outWidth, opts.outHeight) / (sample * 2) >= MAX_COVER_PX) sample *= 2
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        // (a YouTube video's picture is 16:9, or 4:3 with black bars: the cover is its middle square, b106)
+        if (com.oneuibook.siren.next.ytm.YtmArt.videoId(url) == null || (b.width == b.height)) return b
+        val (x, y, side) = com.oneuibook.siren.next.ytm.YtmArt.square(b.width, b.height)
+        return runCatching { Bitmap.createBitmap(b, x, y, side, side) }.getOrDefault(b)
     }
 
     private fun cached(url: String): ByteArray? {
         if (!url.startsWith("https://")) return null
         val dir = File(cacheDir, "covers").apply { mkdirs() }
-        val f = File(dir, sha1(url))
+        // (b106, user 12-13 "썸네일로 만든 앨범커버 화질은 이게 최선이야?": a YouTube Music song's cover is asked as large as
+        // YouTube has it, the smaller ones only where that one is not there; kept under the largest's name, so a
+        // smaller copy kept before is not taken for it)
+        val asks = com.oneuibook.siren.next.ytm.YtmArt.best(url)
+        val f = File(dir, sha1(asks.first()))
         if (f.isFile && f.length() > 0) return f.readBytes()
-        val b = fetch(url) ?: return null
+        val b = asks.firstNotNullOfOrNull { fetch(it) } ?: return null
         runCatching { val tmp = File(dir, f.name + ".tmp"); tmp.writeBytes(b); tmp.renameTo(f) }
         return b
     }
@@ -166,7 +174,9 @@ class TrackArtStore(
     // ---- the mirror sheets on disk ----
 
     private fun sheetDir() = File(cacheDir, SHEET_DIR)
-    private fun sheetFile(url: String) = File(sheetDir(), sha1(url) + ".png")
+    /** A sheet's name: of the cover as it is asked now ([cached]), so one made from a smaller YouTube picture is not taken for it. */
+    private fun sheetKey(url: String) = sha1(com.oneuibook.siren.next.ytm.YtmArt.best(url).first())
+    private fun sheetFile(url: String) = File(sheetDir(), sheetKey(url) + ".png")
 
     /**
      * Mirror sheets made ahead for the liked songs (pregen/Pregen, old MirrorDisk.likedDir): read like the ones in the
@@ -174,7 +184,7 @@ class TrackArtStore(
      */
     @Volatile var likedDir: File? = null
 
-    private fun likedFile(url: String) = likedDir?.let { File(it, sha1(url) + ".png") }
+    private fun likedFile(url: String) = likedDir?.let { File(it, sheetKey(url) + ".png") }
 
     private fun loadSheet(url: String): com.oneuibook.siren.next.look.MirrorCanvas.Sheet? {
         val f = sheetFile(url).takeIf { it.isFile && it.length() > 0L } ?: likedFile(url) ?: return null

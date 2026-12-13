@@ -80,7 +80,8 @@ object Images {
         val d = dir
         val f = d?.let { File(it, sha1(url)) }
         if (f != null && f.isFile && f.length() > 0) return f.readBytes()
-        val b = fetch(url) ?: return null
+        // (a YouTube video's largest picture is not there for every video: the next one down then, b106)
+        val b = com.oneuibook.siren.next.ytm.YtmArt.steps(url).firstNotNullOfOrNull { fetch(it) } ?: return null
         if (f != null) runCatching { d.mkdirs(); val t = File(d, f.name + ".tmp"); t.writeBytes(b); t.renameTo(f) }
         return b
     }
