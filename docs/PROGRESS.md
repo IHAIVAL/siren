@@ -5259,3 +5259,63 @@ P2:
 - 재생처 로고(사용자 "글자로 하지 말고 걍 로고로"): 품질 줄 앞의 "Spotify · "를 소스 동그라미 로고로(`SourceMark`, 계정 팝업 `SourceBadge`와 같은 색·글리프). 글자 높이 정도(sp×1.1dp), 5dp 띄우고 글자와 함께 가운데 정렬. 이름은 TalkBack 설명으로만(폴백이면 "YouTube Music (폴백)"). `Quality.line(s, name)` 함수와 그 테스트는 그대로 둠.
 - 앨범 곡 줄(사용자 "앨범아트 전환은 좋아졌는데 곡 줄바꿈이 튐", 13:17 녹화 프레임으로 확인: 스플릿↔전체 전환에서 곡 줄이 반쪽 모양인 채로 넓은 폭에 매 프레임 다시 배치되다 끝에 한 줄짜리 넓은 모양으로 한 번에 바뀜): `AlbumRowMorph`. 두 모양을 각자 끝 폭(반쪽 = `toW`, 넓은 쪽 = 페이지 폭)에 한 번만 배치하고 전환 동안 머리와 같은 `wideness`로 교차 페이드, 줄 높이도 사이 값. 멈춰 있을 땐 한 모양만 그림. `AlbumHead.Song`은 손대지 않음(폴백 표시와 충돌 방지). 코디네이터는 "곡이 바뀔 때 제목"으로 전달했지만 녹화는 스플릿 전환의 곡 목록이라 그쪽으로 고침.
 - 테스트: `RailTextTest`(접힌 카드 글자 폭·높이 = 온전한 카드), `B105PolishTest`(칸 폭 카드 크기, 전환 중 계단 없음, 세그먼트 폭·캡슐 위치·화면 배치·선택, 검색 페이지가 세그먼트 사용, 품질 줄 로고, 곡 줄 교차 페이드). 기기 확인 전.
+
+### 2.8.3: b106 제보 — 폴백이 다른 곡을 틂, YouTube Music 검색의 곡이 레일 아래, 폴백 중 재생 표시·가사·재생목록 이름 (12-13, 스레드 "Fix fallback and b105 feedback", 브랜치 `claude/project-thread-lrksn9`, b106 e5972685 위)
+
+제보(12-13 15:46~16:02 KST, b106, 자가 진단 `reports/20261213-155009_next-2.8.2_SM-F956N_wqna`):
+"블러디 스트림 대체곡인데 왜 죠죠 그 피의 운명이 나오는거야", "검색하면 나오는구만", "풀백 재생중에 현재 재생중 표기 안해줌",
+"유튜브 풀백에 대해서 번역 가사가 안붙는 경향이 있음", "풀백에서 재생목록 이름 안뜨는 문제",
+"그럼 지금 사이렌 구현은 유튜브 무직 로그인이 필수가 아니야?" → (필수로 하자는 제안에) "ㅇㅇ".
+("번역가사 붙이면 싱크 날아가는 경우도 있음"과 "나무위키 가사 있는데 못불러옴"은 가사 스레드 몫.)
+
+자가 진단과 코드로 확인한 것:
+
+- **다른 곡이 나온 까닭** = `YtmFallback.pick`의 "같은 아티스트 + 3초 안 + 제목이 다른 문자"(일본어 제목의 로마자 표기를
+  받으려던 규칙). 한국 YouTube Music의 곡 검색 답에는 Coda의 'BLOODY STREAM' 줄이 없고 같은 가수·비슷한 길이의
+  'JoJo Sonochino Kioku…'가 있어 그 규칙에 걸렸다(b106 코드에서 테스트로 재현). 곡 검색에서 맞았으니 앨범 길은 가 보지도 않았다.
+  기록에 같은 종류가 더 있었다: 가라오케('原曲歌手:…', 歌っちゃ王), 'Giorno Ver.' 자리에 'Diavolo Ver.',
+  'EDM ARRANGE VER.' 자리에 원곡.
+- **검색에 곡이 없어 보인 까닭** = 답에는 곡이 20줄 왔는데(로그인 상태) `browse/YtmSearch.kt`가 아티스트·앨범·재생목록
+  레일 셋을 먼저 그리고 곡을 그 아래에 그렸다. 로그아웃 상태의 한국 답에는 곡 줄이 정말 없다(곡 필터 0줄).
+  앞서 말한 세 추정(방문자 ID, 로그아웃이라서, 줄 읽는 순서)은 틀렸거나 일부였다. 화면 배치를 안 봤다.
+- **재생목록 이름** = Spotify는 재생 위치를 이름 없이 주고 이름은 그 곡이 재생되는 동안 `UpNext`가 묻는다.
+  `startStandIn`은 위치를 아예 모를 때만 이름을 물어서, 주소만 아는 위치는 이름 없이 남았다(코드로 확인. 기기에서
+  Spotify 요청 실패로 빈 것일 가능성은 남음).
+- 스크린샷의 'BLOODY STREAM ～mito remix ver.～'(5:10)는 플리의 곡 그대로다(기록: want '… - 〜mito remix ver.〜' 309s).
+- 움직이는 커버: "web player token: token read"(2.8.2의 고침이 기기에서 됨).
+
+바꾼 것:
+
+- `YtmFallback.pick`: 다른 문자 제목은 **같은 앨범일 때 하나뿐이면**만. 다른 문자 아티스트는 같은 앨범이거나 후보의
+  아티스트가 하나일 때만. 제목에 든 버전 표시(Giorno Ver., EDM ARRANGE VER., remix…)가 찾은 줄에 없으면 버림
+  (`lacksVersion`; 'Single Version' 같은 뜻 없는 표시는 봐줌). 버전 낱말에 mix, orgel, music box, lofi, arrange, edit, demo,
+  표시에 原曲歌手·オルゴール·ガイド·インスト·リミックス·アレンジ. 마지막 규칙(영상)은 같은 아티스트 + 제목 낱말이 통째로 든 줄만.
+  근거가 없으면 안 틀고 "재생 불가"다.
+- `YtmFallback.albumTracks`가 연 앨범과 읽은 줄을 기록(자가 진단 "fallback mode: last stand-ins"), 기록 24줄 → 60줄.
+- 자가 진단 "search answer"가 첫 앨범 페이지의 줄 모양도 적음(로그인 상태의 앨범 줄에 길이가 0으로 읽히는 까닭을 보려고).
+- `YtmSearch.kt`: 곡이 맨 위, 레일은 그 아래. 로그아웃이고 곡이 없으면 "설정 > 계정에서 로그인" 한 줄(세 언어).
+- 폴백 곡이 재생 중이면 그 곡이 대신하는 목록의 줄에 재생 표시(`NowPlaying.standsFor`, `YtmFallback.stoodFor`).
+- 폴백 곡의 가사는 목록의 원래 곡 이름·앨범·길이로 찾고 그 곡의 것으로 저장·연결(`LyricsStore.asks`). 길이 없이 온
+  폴백 곡은 목록 곡의 길이를 씀.
+- `StandInPlace`(ListFallback.kt): 이름 없는 위치는 항상 이름을 물음.
+- **폴백 모드는 YouTube Music 로그인이 필수**(사용자 결정 12-13 16:05 KST): `YtmFallback.on` = 스위치(`chosen`) + 로그인.
+  로그아웃 상태에서 설정 > 계정의 스위치를 켜면 로그인 창이 뜨고(`YtmFallback.turn`) 로그인할 때까지 꺼진 채로 보임.
+  로그아웃하면 `YtmAuth.signOut` → `YtmFallback.signedOut` → 안내 한 줄, 새 대역은 찾지도 시작하지도 않음(재생 중이던
+  대역은 끝까지). 다시 로그인하면 스위치가 켜져 있던 대로 돌아옴. 첫 실행 안내의 폴백 단계와 로그인 단계에 한 줄씩.
+  Premium이 아닌 계정 + 로그아웃이면 폴백이 없으니 Spotify 곡은 재생되지 않음(로그인 안내가 스위치 아래에 보임).
+
+일부러 바꾼 테스트: `YtmFallbackTest.theSameSongIsTakenOverAVideoOrAnotherVersion`의 '夜に駆ける → Racing into the Night
+(같은 가수, 길이 같음)'는 이제 null(같은 앨범이 아님: 실제로 다른 녹음), `aStrangersVideoOrAnotherSongIsNeverTaken`의 로마자
+경우는 양쪽에 같은 앨범을 준 것으로. 새 테스트: `anotherSongOfTheArtistsAtTheSameLengthIsNotTheSong`(b106 기록의 줄 그대로),
+`YtmSearchOrderTest`, `PlayingBarsTest`의 대역 경우, `LyricsLookupTest.aStandInsLyricsAreAskedForAndKeptAsTheListsSong`,
+`ListFallbackTest.aPlaceKnownWithoutItsNameStillHasItsNameAsked`, `TourTest.fallbackModeNeedsYouTubeMusicsSignIn`.
+
+확인 안 된 것([실기기]):
+
+- [ ] JOJO 플리의 BLOODY STREAM: 진짜 곡이 나오거나 "재생 불가". 다른 곡은 안 나옴. (한국 답에서 앨범 길이 Coda의 싱글을
+      찾는지는 기기에서만 알 수 있음. 못 찾으면 자가 진단의 "album pages for 'BLOODY STREAM'" 줄이 까닭을 말함)
+- [ ] YouTube Music 검색(로그인): 곡이 맨 위
+- [ ] 폴백 곡 재생 중: 목록 줄의 재생 표시, "재생 중" 줄의 재생목록 이름
+- [ ] chase(batta) 폴백: 번역 가사가 붙는지 (이 변경으로 고쳐진다는 확인은 없음)
+- [ ] 로그아웃 상태에서 폴백 스위치 켜기 → 로그인 창, 로그인 뒤 켜짐. 로그아웃 → 안내가 뜨고 폴백이 멈춤
+- 앱 배선(`SirenApp.startStandIn`, `lyrics.asks`, 설정의 스위치 줄)은 자동 테스트가 없음.
