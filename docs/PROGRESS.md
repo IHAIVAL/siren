@@ -5419,3 +5419,20 @@ P2:
 - 곡 고르기 중의 YouTube Music 결과: 전체 탭의 "동영상" 묶음은 그리지 않고 아래의 `PickVideos`(체크 가능, 20줄)가 대신한다.
   동영상 탭의 줄(`YtmVideoRow`)은 곡 고르기 중이면 체크 줄로 그린다. 종류 탭을 골랐을 때는 `PickVideos`를 덧붙이지 않는다.
 - `next/build.gradle.kts`의 따로 도는 테스트 목록에 `SongPickPageTest`와 `YtmSearchOrderTest` 둘 다.
+
+### 2.8.3 추가: Spotify 모드에서 공용 플리의 YouTube Music 곡이 안 보임 (12-13 17:36 KST 제보)
+
+제보: "풀백모드 개선-spotify모드에서 spotify만 띄우지 말고 유튜브도 같이 띄우게", "이런 이야기야"(화면 둘: YouTube Music 모드의 공용 플리
+'괴' = "Spotify 3 · YouTube Music 5", Spotify 모드의 '괴' = IHAIVAL의 Spotify 재생목록 "3곡 · 11분").
+
+까닭(화면과 코드): Spotify 모드에서 연 것은 공용 플리가 아니라 `SpotifySync`가 만든 **Spotify 쪽 사본**이다. 사본에는 Spotify 곡만
+들어가므로(`sendable`) YouTube Music 곡이 없다. 사본은 "곡 추가" 대상 목록에서만 빼고 있었고(`linkedSpotifyIds`), 여는 길은 그대로였다.
+
+바꾼 것: `SpotifySync.appPlaylistOf(spotifyId)`, `SharedPages.sharedOf`, `BrowseHost.Page`의 `Route.Detail`에서 사본이면
+`SharedDetailPage`(공용 플리 화면: 모든 곡과 소스 배지, 재생은 `playShared`로 목록 순서대로)를 그림. 어디서 열든(보관함, 홈, 검색,
+"재생 중" 줄) 같은 길. 공용 플리가 지워졌으면 사본은 다시 보통 Spotify 재생목록.
+
+테스트: `SharedCopyPageTest`(따로 도는 묶음), `SpotifySyncTest`의 `appPlaylistOf`.
+
+확인 안 된 것([실기기]): Spotify 모드에서 '괴'를 열면 8곡이 배지와 함께 보이고 순서대로 재생되는지. 보관함 목록의 사본 줄 자체(커버,
+곡 수)는 그대로 Spotify 것. 페이지를 열지 않고 사본을 바로 재생하는 길(있다면)은 Spotify 3곡만 재생.

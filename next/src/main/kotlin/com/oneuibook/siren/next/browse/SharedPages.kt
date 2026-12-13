@@ -83,6 +83,17 @@ object SharedPages {
         return l.takeIf { it.isNotEmpty() }?.joinToString(" · ")
     }
 
+    /**
+     * The shared playlist a page's item stands for: Spotify's copy of one holds its Spotify songs only, so opened it
+     * left the others out (user 12-13 "spotify모드에서 spotify만 띄우지 말고 유튜브도 같이 띄우게": 괴, Spotify 3 + YouTube
+     * Music 5, showed "3곡" under Spotify). The shared playlist's own page shows in its place, every song with its
+     * source's badge, played in the list's order. Null: not a copy, or the shared playlist is gone.
+     */
+    fun sharedOf(it: BrowseItem, copyOf: (String) -> String?, exists: (String) -> Boolean): String? {
+        if (it.type != "playlist" || !it.uri.startsWith("spotify:playlist:")) return null
+        return copyOf(it.id)?.takeIf(exists)
+    }
+
     /** Rows the picker lists from `/me/playlists`: mine or collaborative, not the copies made of the app's (old showAddToPlaylist). */
     fun spotifyTargets(raw: org.json.JSONArray?, me: String, linked: Set<String>): List<Pair<String, String>> {
         val out = ArrayList<Pair<String, String>>()

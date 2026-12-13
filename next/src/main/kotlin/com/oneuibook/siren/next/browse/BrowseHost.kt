@@ -149,10 +149,17 @@ private fun washOn(m: BrowseModel) = m.prefs.getBoolean(AlbumWash.PREF, true)
 internal data class Shown(val tab: Tab, val depth: Int, val route: Route?)
 
 @Composable
-private fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingValues) {
+internal fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingValues) {
     when (r) {
-        is Route.Detail -> PageWash(r.item.bigImage ?: r.item.image, washOn(m)) {
-            if (com.oneuibook.siren.next.local.LocalLibrary.isLocal(r.item)) LocalListPage(m, a, r.item, padding) else DetailPage(m, a, r.item, padding)
+        is Route.Detail -> {
+            // (Spotify's copy of a shared playlist opens the shared playlist itself, [SharedPages.sharedOf])
+            val shared = androidx.compose.runtime.remember(r.item.uri) {
+                SharedPages.sharedOf(r.item, { id -> m.sync?.appPlaylistOf(id) }, { id -> m.playlists?.get(id) != null })
+            }
+            if (shared != null) SharedDetailPage(m, a, shared, padding)
+            else PageWash(r.item.bigImage ?: r.item.image, washOn(m)) {
+                if (com.oneuibook.siren.next.local.LocalLibrary.isLocal(r.item)) LocalListPage(m, a, r.item, padding) else DetailPage(m, a, r.item, padding)
+            }
         }
         // (the artist page has its own colour instead of the wash, ARTIST_PAGE_PLAN C2)
         is Route.Artist -> ArtistPage(m, a, r.item, padding)
