@@ -194,6 +194,8 @@ data class SeenPlace(val uri: String, val title: String, val image: String?)
 fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: Int) {
     val look = LocalLook.current
     val win = rememberWin()
+    // (b105 item 7: the rails' cards for the page's width, smaller in the split's half page)
+    val railSq = rememberRailDp()
     val ctx = LocalContext.current
     val profile by m.profile.collectAsState()
     val liked by m.checks.collectAsState()
@@ -217,7 +219,7 @@ fun HomePage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: 
         val order = prefs.order()
         var n = 0
         var userIdx = 0
-        val sq = win.squareDp.dp
+        val sq = railSq
         for (spec in homeSpecs(m, ctx)) {
             if (spec is Shelf) {
                 val num = ++n

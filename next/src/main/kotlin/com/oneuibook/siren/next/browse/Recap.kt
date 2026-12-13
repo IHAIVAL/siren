@@ -170,7 +170,7 @@ private fun SpotifyRecap(m: BrowseModel, a: BrowseActions, period: Int) {
             Group(null) { GroupRow(stringResource(R.string.stats_open), BIcon.RECAP, stringResource(R.string.stats_open_path), { SpotifyStats.open(ctx) }) }
             if (pls.isNotEmpty()) {
                 SectionTitle(stringResource(R.string.recap_official_playlists))
-                val sq = rememberWin().squareDp.dp
+                val sq = rememberRailDp()
                 Rail(pls, sq, 10, key = { it.uri }) { _, p -> CoverCard(p, sq) { m.openItem(p, a) } }
             }
             if (artists.isNotEmpty()) {
@@ -237,7 +237,7 @@ private fun SummaryRecap(m: BrowseModel, a: BrowseActions, s: RecapStore.Summary
         }
         if (s.topAlbums.isNotEmpty()) {
             SectionTitle(stringResource(R.string.recap_top_albums))
-            val sq = rememberWin().squareDp.dp
+            val sq = rememberRailDp()
             val albums = s.topAlbums.take(10).map { e -> BrowseItem("album", e.album, "", e.name, e.artist + " · " + ctx.getString(R.string.recap_plays, e.plays), e.art.ifEmpty { null }) }
             Rail(albums, sq, 10, key = { it.title }) { _, x -> CoverCard(x, sq) { find(x.title) } }
         }
