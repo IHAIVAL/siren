@@ -5568,3 +5568,21 @@ P2:
   - 7번(공용 플레이리스트의 YouTube Music 사본): 사용자 카드 12-13 21:16 KST "나중에, 기본 꺼짐"(U7).
   - 8번(Apple Music 재생 되돌리기): 사용자 카드 12-13 21:17 KST "로드맵 밖으로 둠".
   - 9~11번(통합 홈 구성, 한 소스 목록도 앱 대기열로, 버전·기본 모드)은 해당 단계에서 물음. 코드 시작(U0)은 사용자 말이 있어야 함.
+
+### Siren 링크: 내 Siren끼리 넘기기와 기기 간 동기화, 계획 (12-14, 같은 계획 스레드, 브랜치 `claude/project-thread-olvq0a`. 기준 코드 lrksn9 6930edee = 2.8.7. 코드는 고치지 않음)
+
+사용자 12-14 00:14~00:16 KST: "PC는 몰라도 사이렌 앱끼리는 이거 소통 되야하지 않나. 유튜브 뮤직도 커넥트로...", "일단 지금거에 바로 반영",
+"로컬곡도", "그리고 공용플리를 공유할 방법", "공유랄까 동시에 쓰기?", "아니 내 사이렌끼리...멀티 디바이스 앱이세요".
+
+- 문서: `docs/SIREN_LINK_PLAN.md`. 통합 모드 질문 4번의 "건너뛰기"는 Siren이 아닌 Connect 기기에만 남김(`docs/UNIFIED_MODE_PLAN.md` 고침).
+- 읽은 뜻: (1) 내 Siren끼리는 Spotify 곡뿐 아니라 YouTube Music 곡·공용 플레이리스트·기기 곡도 다른 Siren으로 넘어가야 함, 통합 모드 단계를
+  기다리지 않고 지금 앱에. (2) "공용플리 공유"는 여러 사람의 공동 편집이 아니라 한 사람의 여러 기기가 같은 내용을 갖는 것(사용자가 직접 바로잡음).
+- 방식: 지금 있는 Cloudflare 중계(`relay/`)에 WebSocket 방(Durable Object `LinkRoom`)을 더하고, 연결 코드 한 번으로 기기를 묶음. 내용은 기기끼리만
+  풀리게 암호화(AES-256-GCM, 키는 `SecureVault`). 같은 Wi-Fi 직접 연결은 `targetSdk 37`의 로컬 네트워크 권한(Android 17)과 "밖에 있는 기기" 때문에 뒤로.
+- 조사(12-14 공식 문서): Android 로컬 네트워크 권한은 targetSdk 37부터 강제. Cloudflare Durable Object 무료 한도 하루 요청 100,000(WebSocket
+  메시지 20:1)·13,000 GB-s·저장 5 GB, Hibernation 중에는 시간 안 셈. Ktor의 Android 엔진은 WebSocket을 지원하지 않음 → 라이브러리를 늘리지 않고
+  `link/WsClient.kt`를 직접 씀(막히면 Ktor 모듈 추가를 사용자에게 물음).
+- 단계: L1 방(중계 + 앱 `link/` + 설정 "내 Siren 기기") → L2 넘기기·리모컨(`LinkSession`, `PlayRouter` 세 번째 길, `OutputDevice.Kind.SIREN`) ∥
+  L3 기기 간 동기화(`Entry.rid`, `PlaylistMerge`) → L4 기기 곡 파일 보내기. 폴백 모드와 YouTube Music 재생 길은 부르기만 하고 고치지 않음.
+- 살아 있는 중계에 방 기능을 배포하는 일은 L1 코드 스레드가 배포 전에 사용자에게 물음.
+- 질문(하나씩): 1번 기기끼리 무엇까지 맞출지(공용 플레이리스트 + 앱 좋아요는 정해짐. 가사 연결·싱크 보정, 커버 사진, 설정). 답은 이 항목 아래에 적는다.
