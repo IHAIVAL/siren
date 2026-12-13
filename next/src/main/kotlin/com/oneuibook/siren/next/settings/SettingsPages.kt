@@ -153,11 +153,6 @@ private fun Main(m: BrowseModel) {
     Group(stringResource(R.string.debug_group)) {
         val ctx = LocalContext.current
         GroupRow(stringResource(R.string.selftest_title), BIcon.CHECK, com.oneuibook.siren.next.selftest.SelfTest.summaryLine(ctx), { go("selftest") })
-        // (b83 item 4, user 12-12: for testing, Apple's moving cover where a Canvas exists too)
-        var motionFirst by remember { mutableStateOf(Looks.motionFirst) }
-        Toggle(BIcon.VIDEO, stringResource(R.string.motion_over_canvas), motionFirst) {
-            motionFirst = it; Looks.set(m.prefs, Looks.MOTION_FIRST, it)
-        }
         if (com.oneuibook.siren.next.ci.FrameStats.enabled) {
             val name = stringResource(R.string.frame_report)
             GroupRow(name, BIcon.WAVE, com.oneuibook.siren.next.ci.FrameStats.summaryLine(), {
@@ -755,7 +750,14 @@ private fun CanvasGroup(m: BrowseModel) {
     Caption(stringResource(R.string.canvas_note))
     // (2.5.2 M1–M6: Apple Music's moving album covers where a song has no Canvas, under Canvas's own off / Wi-Fi rule)
     var appleMotion by remember { mutableStateOf(Looks.appleMotion) }
-    Group(null) { Toggle(BIcon.VIDEO, stringResource(R.string.apple_motion), appleMotion) { appleMotion = it; Looks.set(m.prefs, Looks.APPLE_MOTION, it) } }
+    // (b83 item 4, user 12-12: Apple's moving cover where a Canvas exists too; user 12-13 "위치는 캔버스 설정 안으로
+    // 옮기고": here beside the moving covers' own switch, out of the main page's test group)
+    var motionFirst by remember { mutableStateOf(Looks.motionFirst) }
+    Group(null) {
+        Toggle(BIcon.VIDEO, stringResource(R.string.apple_motion), appleMotion) { appleMotion = it; Looks.set(m.prefs, Looks.APPLE_MOTION, it) }
+        GroupSeparator()
+        Toggle(BIcon.VIDEO, stringResource(R.string.motion_over_canvas), motionFirst) { motionFirst = it; Looks.set(m.prefs, Looks.MOTION_FIRST, it) }
+    }
     Caption(stringResource(R.string.apple_motion_note))
     // (2.5.0 V1/V2: where the clip's picture stands above the plateau, the cover screen / phone and the main screen apart)
     Group(stringResource(R.string.canvas_pos)) {

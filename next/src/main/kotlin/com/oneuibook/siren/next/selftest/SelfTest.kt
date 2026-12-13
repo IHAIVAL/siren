@@ -867,7 +867,7 @@ object SelfTest {
         val shownNow = now?.let { t -> app.motion.ready.value[t.id] != null }
         val canvasNow = now?.let { t -> app.canvas.saidFor(t.id) }
         sb.append("store: $with albums with a moving cover, $none without; setting ").append(if (com.oneuibook.siren.next.settings.Looks.appleMotion) "on" else "off")
-            .append("; over Canvas (debug switch) ").append(if (com.oneuibook.siren.next.settings.Looks.motionFirst) "on" else "off")
+            .append("; over Canvas (setting) ").append(if (com.oneuibook.siren.next.settings.Looks.motionFirst) "on" else "off")
             .append("; song playing: ").append(when (shownNow) { null -> "none"; true -> "moving cover kept"; false -> "no moving cover" })
             .append(if (canvasNow != null) ", Canvas said " + (if (canvasNow) "clip" else "none") else "")
             .append("; last skip: ").append(app.motion.lastSkip ?: "-").append('\n')

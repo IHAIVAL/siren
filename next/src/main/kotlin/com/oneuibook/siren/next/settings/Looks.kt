@@ -19,7 +19,7 @@ object Looks {
     const val APPLE_ARTIST = "artist_apple_look"
     /** 2.5.2 M1–M6: Apple Music's moving album covers where a song has no Canvas (with Canvas's own off / Wi-Fi rule). */
     const val APPLE_MOTION = "apple_motion"
-    /** b83 item 4 (Settings > 디버그, for testing): the moving cover asked for and shown even where a Canvas exists. */
+    /** b83 item 4 (Settings > 콘텐츠 > Canvas since 2.8.7; was the main page's test group): the moving cover asked for and shown even where a Canvas exists. */
     const val MOTION_FIRST = "motion_over_canvas"
 
     var showTotal by mutableStateOf(false)
