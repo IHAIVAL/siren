@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The card widget's own dark surface (under the dimmed cover, and alone when a song has no cover); the launcher's
+     own widget corner (Android 12+ = minSdk). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/widget_card_base" />
+    <corners android:radius="@android:dimen/system_app_widget_background_radius" />
+</shape>

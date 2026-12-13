@@ -140,6 +140,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(i: Intent?) {
+        // (the card widget, user 12-13: its cover, lyrics and 이어서 재생 buttons open the player there)
+        com.oneuibook.siren.next.widget.WidgetOpen.target(i?.action)?.let {
+            setIntent(Intent(this, MainActivity::class.java))
+            com.oneuibook.siren.next.widget.WidgetOpen.ask(it)
+            return
+        }
         // (12-12 item 4, Siren as the phone's music app: an audio file opened from another app plays here; a voice
         // "play …" opens the search with what was said)
         if (i != null && !com.oneuibook.siren.next.ci.Ci.on) when (val ask = DefaultApp.ask(i.action, i.data, i.getStringExtra(android.app.SearchManager.QUERY))) {

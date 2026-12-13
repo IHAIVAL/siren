@@ -18,13 +18,25 @@ data class WidgetSnapshot(
     val playing: Boolean = false,
     /** The cover file ([NowPlayingWidget.coverFile]) holds this song's cover ("" none). */
     val artKey: String = "",
+    /** The song's length; 0 unknown (the card widget's right-hand time). */
+    val durationMs: Long = 0,
+    /** Where the song was at [atMs] (the card widget's left-hand time, which runs on by itself while it plays). */
+    val positionMs: Long = 0,
+    /** The elapsed-realtime clock when [positionMs] was right. Not kept across the end of the process (0 then). */
+    val atMs: Long = 0,
 ) {
     val hasSong: Boolean get() = key.isNotEmpty()
     val hasArt: Boolean get() = hasSong && artKey == key
 
+    /** Where the song is at [nowMs] (the same clock as [atMs]): run on from [positionMs] while it plays. */
+    fun positionAt(nowMs: Long): Long {
+        val p = if (playing && atMs > 0) positionMs + (nowMs - atMs).coerceAtLeast(0) else positionMs
+        return if (durationMs > 0) p.coerceIn(0, durationMs) else p.coerceAtLeast(0)
+    }
+
     fun write(p: SharedPreferences) {
         p.edit().putString(P_KEY, key).putString(P_TITLE, title).putString(P_ARTIST, artist).putString(P_ALBUM, album)
-            .putBoolean(P_PLAYING, playing).putString(P_ART, artKey).apply()
+            .putBoolean(P_PLAYING, playing).putString(P_ART, artKey).putLong(P_DURATION, durationMs).putLong(P_POSITION, positionMs).apply()
     }
 
     companion object {
@@ -35,20 +47,35 @@ data class WidgetSnapshot(
         private const val P_ALBUM = "album"
         private const val P_PLAYING = "playing"
         private const val P_ART = "art"
+        private const val P_DURATION = "duration"
+        private const val P_POSITION = "position"
+        /**
+         * The widget's own clock is left alone while the player's reports stay this close to it (each report moves the
+         * player's position a little; a seek, ⏸ or a new song is more than this and is taken at once).
+         */
+        const val DRIFT_MS = 1500L
 
         fun read(p: SharedPreferences): WidgetSnapshot = WidgetSnapshot(
             p.getString(P_KEY, "") ?: "", p.getString(P_TITLE, "") ?: "", p.getString(P_ARTIST, "") ?: "",
-            p.getString(P_ALBUM, "") ?: "", p.getBoolean(P_PLAYING, false), p.getString(P_ART, "") ?: "")
+            p.getString(P_ALBUM, "") ?: "", p.getBoolean(P_PLAYING, false), p.getString(P_ART, "") ?: "",
+            p.getLong(P_DURATION, 0), p.getLong(P_POSITION, 0))
 
         /**
          * What the widget shows for [s], with [kept] the snapshot written before. With no song in the player (the
          * process just started and nothing is loaded yet), the kept song stays, shown paused; a song keeps the cover
-         * written for it until a new one is ready. Pure, for tests.
+         * written for it until a new one is ready. The place in the song is taken from the player only when it is not
+         * where the widget's own clock already has it ([DRIFT_MS]), so the player's steady reports change nothing here.
+         * Pure, for tests.
          */
         fun of(s: PlayerState, kept: WidgetSnapshot): WidgetSnapshot {
-            val t = s.track ?: return kept.copy(playing = false)
+            val t = s.track ?: return kept.copy(playing = false, atMs = 0)
             val key = t.id.value
-            return WidgetSnapshot(key, t.title, t.artist, t.album, s.playback.playing, if (kept.artKey == key) key else "")
+            val b = s.playback
+            val dur = if (b.durationMs > 0) b.durationMs else t.durationMs
+            val w = WidgetSnapshot(key, t.title, t.artist, t.album, b.playing, if (kept.artKey == key) key else "", dur, b.positionMs, b.reportedAtMs)
+            val steady = kept.key == key && kept.playing == b.playing && kept.durationMs == dur && kept.atMs > 0 &&
+                kotlin.math.abs(kept.positionAt(b.reportedAtMs) - b.positionMs) < DRIFT_MS
+            return if (steady) w.copy(positionMs = kept.positionMs, atMs = kept.atMs) else w
         }
 
         /** The snapshot once [key]'s cover was written to the cover file. */
