@@ -308,6 +308,8 @@ class SirenApp : Application() {
         val shared = if (::mixed.isInitialized && mixed.isActive) mixed.place() else null
         standInAfter = shared?.second ?: lf.after(act.index).mapNotNull { u ->
             fb.wanted(u)?.let { com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId.of(com.oneuibook.siren.next.state.Source.SPOTIFY, u.removePrefix("spotify:track:")),
+        // (the list's row of the song it plays for wears the playing mark, b106)
+        fb.stoodFor(song.trackId.value, lf.uris[act.index])
                 it.title, it.artist, it.album, it.durationMs, it.art, albumId = it.albumId) }
         }
         val ctxUri = lf.contextUri

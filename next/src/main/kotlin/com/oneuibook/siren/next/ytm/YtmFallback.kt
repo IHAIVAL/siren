@@ -119,6 +119,23 @@ object YtmFallback {
      * The row of [found] that is [w], or null when none surely is. User 12-12 "풀백되는 노래 가끔 딴거 나옴" (a stranger's
      * cover video "Coda - Bloody Stream A…" played for Coda's BLOODY STREAM) and 12-13 "곡 누르면 정식곡 안나오고 다른거
      * 나옴". What YouTube Music's search really answers (CI probe 12-13): every row comes as a "song", uploads by anyone
+    /** The stand-in playing: the player's id of it, and the list song (its Spotify uri) it plays for. */
+    @Volatile private var standingFor: Pair<String, String>? = null
+    fun stoodFor(playerKey: String, uri: String) { standingFor = playerKey to uri }
+    /** The list song [playerKey] (the player's song) stands in for, when it is the stand-in. */
+    fun standsFor(playerKey: String): String? = standingFor?.takeIf { it.first == playerKey }?.second
+
+    /**
+     * The list's song the player's song [playerKey] ("ytm:" + video id) has stood in for, or null: its names and length
+     * are what its lyrics are looked up with (b106).
+     */
+    fun listSong(playerKey: String): Want? {
+        val vid = playerKey.removePrefix("ytm:")
+        if (vid == playerKey || vid !in standIns) return null
+        standingFor?.takeIf { it.first == playerKey }?.let { return wanted(it.second) }
+        return hits.entries.firstOrNull { it.value.id == vid }?.let { wanted(it.key) }
+    }
+
      * included ("SPIN (Cover)", "SPIN - Kroi (slowed + reverb)"), told apart only by its video type. So:
      * - an upload by a user ([upload]) is never taken, nor a row whose title names another version ([otherVersion]:
      *   cover, live, remix, slowed, karaoke, …) that the wanted title does not;

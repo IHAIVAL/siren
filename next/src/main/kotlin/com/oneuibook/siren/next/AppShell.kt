@@ -315,7 +315,7 @@ private fun Pages(
             // (b105 item 7: the rails size their cards for the pages' own width)
             com.oneuibook.siren.next.browse.LocalPageW provides w,
             // (12-12 item 2: the song rows' playing mark)
-            com.oneuibook.siren.next.browse.LocalNowPlaying provides s.track?.let { t -> com.oneuibook.siren.next.browse.NowPlaying(t.id.value, s.playback.playing) }) {
+            com.oneuibook.siren.next.browse.LocalNowPlaying provides s.track?.let { t -> com.oneuibook.siren.next.browse.NowPlaying(t.id.value, s.playback.playing, com.oneuibook.siren.next.ytm.YtmFallback.standsFor(t.id.value)) }) {
             BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
                 padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)

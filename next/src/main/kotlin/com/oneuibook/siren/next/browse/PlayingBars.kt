@@ -21,11 +21,18 @@ import kotlin.math.sin
  * playing mark (upstream Prism 9.5 A1B8 "playing row indicator", MIT; user 12-12 item 2). The shell provides it; null
  * outside it (tests, sheets): no row is marked.
  */
-data class NowPlaying(val key: String, val playing: Boolean) {
+data class NowPlaying(val key: String, val playing: Boolean,
+                      /**
+                       * 폴백 모드's stand-in playing: the list song (its Spotify uri) the player's YouTube Music song plays
+                       * for. b106, user 12-13 "풀백 재생중에 현재 재생중 표기 안해줌": the list's row is that Spotify song's and
+                       * the player's id is YouTube Music's, so no row wore the mark.
+                       */
+                      val standsFor: String? = null) {
     /** [it] is the player's song: a Spotify row by its uri, an on-device or YouTube Music row by its id or uri. */
     fun matches(it: BrowseItem): Boolean {
         if (key.isEmpty()) return false
         if (it.id == key || it.uri == key) return true
+        if (standsFor != null && it.uri == standsFor) return true
         return key.startsWith(SPOTIFY) && it.uri == "spotify:track:" + key.removePrefix(SPOTIFY)
     }
 

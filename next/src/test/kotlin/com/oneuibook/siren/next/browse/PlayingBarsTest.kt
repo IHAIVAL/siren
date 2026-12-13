@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,6 +45,14 @@ class PlayingBarsTest {
         val ytm = NowPlaying("ytm:dQw4w9WgXcQ", false)
         assertTrue("a YouTube Music row", ytm.matches(BrowseItem("ysong", "dQw4w9WgXcQ", "ytm:dQw4w9WgXcQ", "x")))
         assertTrue("a YouTube Music song kept on the phone's list", ytm.matches(BrowseItem("ltrack", "ytm:dQw4w9WgXcQ", "ytm:dQw4w9WgXcQ", "x")))
+        // (b106, user 12-13 "풀백 재생중에 현재 재생중 표기 안해줌": 폴백 모드's stand-in is a YouTube Music song; the
+        // list's row of the Spotify song it plays for wears the mark)
+        val stand = NowPlaying("ytm:uz9NT98_ulk", true, standsFor = song(1).uri)
+        assertTrue(stand.matches(song(1)))
+        assertFalse(stand.matches(song(2)))
+        com.oneuibook.siren.next.ytm.YtmFallback.stoodFor("ytm:uz9NT98_ulk", song(1).uri)
+        assertEquals(song(1).uri, com.oneuibook.siren.next.ytm.YtmFallback.standsFor("ytm:uz9NT98_ulk"))
+        assertNull("another song playing: no row for the old stand-in", com.oneuibook.siren.next.ytm.YtmFallback.standsFor("ytm:other"))
         val local = NowPlaying("local:42", true)
         assertTrue(local.matches(BrowseItem("ltrack", "local:42", "content://media/external/audio/media/42", "x")))
         assertFalse(local.matches(BrowseItem("ltrack", "local:43", "content://media/external/audio/media/43", "x")))
