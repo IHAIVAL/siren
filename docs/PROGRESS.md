@@ -5174,3 +5174,35 @@ P2:
 - **확인만 한 것(계획 4장, 고치지 않음)**: 두 칸에서 오른쪽 칸(가사·대기열 뒤) 배경은 무대 밖의 `StageBack(shown.art)`라 곡이 바뀐 프레임에 바로 바뀜. 왼쪽 무대만 전환 진행도를 따름. 이건 2.8.0 이전 얼룩 번짐 때부터 같음. 플래토 안쪽 바탕(`StageGround`)도 전환을 따르지 않음.
 - 제안(넣지 않음): 버튼 = 밀기일 때 두 칸·가사 화면에서도 push로 밀기(지금 동작이 바뀜), 설정 화면 안 미리보기.
 - [실기기] 계획 8장: 기본값 그대로(버튼 = 밀기, 곡 끝 = 얼룩 번짐), 저절로 설정 7가지를 곡 끝 가까이로 넘겨 확인(커버·미러·배경 함께, 플래토 색 같은 속도), 버튼 설정을 한 칸·가사 열림·두 칸에서 ⏭ ⏮, Canvas 곡에서 곡으로, 폴드 울트라 메인·커버 화면, 와이드 폴드, 폰, 자가 진단 `canvas:` 줄.
+
+### 2.8.1: 폴백 모드 다시 짬 — 못 트는 그 한 곡만 YouTube Music, 나머지는 플리 그대로 (12-13, 스레드 "Fix fallback and YTM playback bugs", 브랜치 `claude/project-thread-lrksn9`, `claude/siren-next-2.8.0` 48714c78 위)
+
+사용자 12-13 b104(녹화 2개): "풀백 안하고 스킵됨", "곡 누르면 정식곡 안나오고 다른거 나옴"/"같은곡같냐", "플리에서 풀백곡 누르면 다음재생이 플리가 아님". 12-12에도 같은 종류("넘기기 했을때 폴백이 안되고 걍 건너뛰어버림", "풀백되는 노래 가끔 딴거 나옴")를 받았고 b102의 `FallbackWatch`가 막지 못함.
+
+원인(b104 코드와 녹화 정지 화면 대조):
+- 스킵: `FallbackWatch`는 Spotify가 못 트는 곡을 잠깐이라도 띄워야 알아챔. 녹화에선 ⏭ 뒤 Spotify가 il vento d'oro·BLOODY STREAM을 띄우지도 않고 Heaven's falling down으로 갔고, ⏭는 "사용자가 옮긴 것"이라 아무것도 안 함.
+- 다른 곡: `YtmFallback.resolve`가 확실히 못 찾은 곡을 조용히 빼고(`filterNotNull`) 그다음 찾아진 곡을 누른 곡 자리에서 틂.
+- 플리 아님: 폴백이 걸리면 찾아진 곡만 모은 "YouTube Music" 목록으로 바꿔 틂(`play.playLocal(found, …)`).
+
+실제 YouTube Music 검색 답(CI 프로브 `ytm-probe.yml` + `FallbackLiveProbe`, 클라우드 세션은 노래 줄을 못 받아 GitHub 러너에서): 모든 줄이 "노래"로 오고 아무나 올린 것(커버, slowed + reverb)도 섞임. 구분은 영상 종류뿐(ATV = 음원, OMV = 공식 MV, UGC = 사용자 업로드). 그냥 검색의 노래 줄은 길이가 없고, 노래 필터(`PARAMS_SONGS`) 검색은 "가수 • 앨범 • 4:22"로 길이가 옴. 같은 길이 함정도 있음(Heaven's falling down의 Instrumental·English Ver. 둘 다 216초).
+
+바꾼 것:
+- `ytm/ListFallback.kt`(새, 순수 클래스): Spotify에 재생을 청한 목록과 순서를 가짐. Spotify가 못 트는 곡을 순서로 판단 — 누른 곡 대신 목록의 다른 곡이 시작됨 / ⏭ ⏮ 또는 곡 끝 뒤에 다음 곡보다 멀리 감(사이 곡 전부) / 띄웠다가 한 번도 안 틀고 스스로 넘어감 / 처음에서 8초 멈춤 / 방금 청한 재생을 거절(`refused`). 그 한 곡만 YouTube Music(`Act.StandIn`), 끝나거나 ⏭면 목록의 다음 곡을 Spotify에(`Act.Spotify`), 이미 못 트는 걸로 아는 곡이면 바로 YouTube Music. ⏮도 같은 식. 곡 하나의 거절은 다음 곡과 무관(연달아 두 곡이 없어도 셋째는 Spotify에 물음). 요청 한도(429)·Premium 없음·플레이어 없음은 10분 동안 Spotify에 안 물음(`YtmFallback.wholesale`). 스탠드인 뒤 Spotify가 예전 곡을 멈춘 채 먼저 보여 주는 건 답으로 안 침. 재생 버튼(곡을 안 고른 재생) + 셔플은 어느 곡으로 시작해도 정상.
+- 누른 곡이 YouTube Music에도 없으면 다른 곡을 틀지 않고 "‘곡명’: YouTube Music에도 정식 음원이 없어요"(검색 자체 실패는 `fallback_failed`). 넘기다 만난 곡이면 그 방향으로 계속.
+- 스탠드인이 재생되는 동안 플레이어 상태에 그 플레이리스트(이름·그림)와 플리의 다음 곡들을 얹음(`SirenApp.standInOverlay`, 공용 플레이리스트의 `overlay`와 같은 방식). 이어서 재생의 줄을 누르면 그 곡이 Spotify(또는 YouTube Music)로.
+- 곡 찾기(`YtmFallback.pick`/`lookup`): 노래 검색 먼저, 없을 때만 그냥 검색. UGC·팟캐스트는 절대 안 씀, 제목에 cover/live/remix/slowed/inst/ver. 등(원곡 제목에 없는 것)이 있으면 안 씀, ATV 먼저. ① 제목·가수 같고 길이 15초 이내 ② 길이 3초 이내 + (제목 같고 가수가 다른 문자) 또는 (가수 같고 제목이 다른 문자) — 千葉雄喜 / Yuki Chiba ③ 같은 가수의 영상 제목에 곡명이 들어 있고 15초 이내(공식 MV). 찾은 곡과 "없음"(10분)을 기억.
+- 곡 이름은 목록 행에서 그림·앨범까지 기억(`BrowseItem` → `YtmFallback.saw`), 재생 중인 곡과 다음 곡도.
+- 자가 진단 `youtube music` > "fallback mode: last stand-ins": 최근 24줄(무슨 곡을 찾았고 YouTube Music이 뭘 줬는지, 어느 곡이 왜 스탠드인이 됐는지, Spotify 거절 코드). 계정 정보 없음.
+- `PlayRouter`: `listAsked`(목록 재생을 청할 때), `moved(dir)`, `standIn`(⏭ ⏮가 스탠드인 중이면 목록 기준). 예전 `fallback`/`skipFallback`/`takeAsked` 삭제.
+
+지운 것과 테스트(보고): `FallbackWatch`, `YtmFallback.resolve`/`wants`/`AHEAD`/`LIST_MAX`, `LocalPlayback.append`/`listToken`(예전 폴백 전용). 테스트: `FallbackWatchTest` 삭제(4개 경우는 `ListFallbackTest`로 옮김), `YtmFallbackTest`에서 지운 목록 찾기 검사 3개(`theSongsToFindAreTheShownOnesFromTheTappedOn`, `theFoundSongsKeepTheListsOrder`, `theWholeListIsLookedUpNotOnlyTheFirstSongs`), `LocalPlaybackTest.songsLookedUpLaterJoinTheListStillPlaying`(지운 `append`의 검사). 새 테스트: `ListFallbackTest` 19(녹화 두 개의 순서 그대로 포함), `YtmFallbackTest` +5.
+
+한계(알고 둔 것):
+- 판단은 Spotify가 이 휴대폰의 앱 안 플레이어에서 재생할 때만. 다른 기기(Connect) 재생은 건드리지 않음.
+- Spotify 셔플이 켜져 있으면 순서로는 판단 못 함(누른 곡·띄우고 안 튼 곡·거절만). 스탠드인 뒤에는 목록 순서의 다음 곡으로 이어감.
+- 플레이리스트 페이지가 읽은 곡까지만 목록으로 앎(아주 긴 플리의 뒤쪽은 Spotify가 알려 주는 다음 곡으로 이어 붙임).
+- 플리 페이지의 "재생 중" 막대는 스탠드인 곡 줄에 안 뜸(곡 id가 YouTube Music 것).
+- 앱 연결부(`SirenApp.goList`/`standIn`)는 자동 테스트가 없음(가짜 Spotify 플레이어가 필요). 판단·곡 찾기는 테스트로, 연결은 실기기와 자가 진단 줄로 확인.
+- 한국에서 YouTube Music이 BLOODY STREAM 등에 뭘 주는지는 모름(프로브는 미국 러너). 자가 진단 줄로 확인 가능.
+
+[실기기] JOJO 플리에서: ① Theme of Stone Ocean 재생 중 ⏭ → il vento d'oro가 YouTube Music으로(품질 줄에 스탠드인 표시), 끝나면 BLOODY STREAM, 그다음 Heaven's falling down은 Spotify ② BLOODY STREAM을 직접 누름 → 그 곡 또는 "정식 음원이 없어요"만, 다른 곡 안 나옴 ③ 스탠드인 재생 중 이어서 재생이 그 플리의 다음 곡들, 재생 중 띠에 플리 이름 ④ ⏮로 되돌아가기 ⑤ 실패하면 자가 진단 보내기.
