@@ -36,7 +36,7 @@ jobs:
               }
           }
           G
-      - run: chmod +x gradlew && SIREN_LIVE=1 ./gradlew --no-daemon :next:testDebugUnitTest --tests '*FallbackLiveProbe.missed' -x behaviourDebugUnitTest || true
+      - run: chmod +x gradlew && SIREN_LIVE=1 ./gradlew --no-daemon :next:testDebugUnitTest --tests '*FallbackLiveProbe' -x behaviourDebugUnitTest || true
       - if: always()
         run: |
           python3 - <<'PY'

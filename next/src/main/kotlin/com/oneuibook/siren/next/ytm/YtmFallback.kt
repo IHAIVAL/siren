@@ -164,6 +164,7 @@ object YtmFallback {
      * 1. the same title and artist, lengths within 15 s when both known;
      * 2. the same title within [CLOSE_MS], when the artist is written in another script (千葉雄喜 / Yuki Chiba); or the
      *    same artist and the same album within [CLOSE_MS] with the title in another script, when one row only is so;
+     *    or a title that is the other's reading (2b, below);
      * 3. a video by the same artist whose title holds the song's as whole words, lengths within 15 s (an official
      *    music video).
      *
@@ -172,6 +173,16 @@ object YtmFallback {
      * length, the title in another script" for the same song with no word that the titles were one: any other song of
      * the artist's, or of a group the artist sings in, of that length. Now the album has to be the same too; a song
      * not surely found is not played.
+     *
+     * 2.8.5, user 12-13 on b108 "없는건 아닌데 못잡네" (ジョジョ〜その血の運命 and 裏切り者のレクイエム - Giorno Ver. marked 재생
+     * 불가; YouTube has both). The live probe's rows for the two (run 49096664320): the songs are the first row of
+     * their searches, as 'JOJO SONO CHINO SADAME' by '富永TOMMY弘明' and 'Uragirimonono Requiem Giorno Ver.' by
+     * '菅野祐悟', a second later each: the title in Latin letters and the artist in kanji, the other way round from
+     * Spotify's list, so neither name was the same and no rule took them. Rule 2b: a title that is the other's reading
+     * ([KanaReading]: its hiragana and its Latin words in place, no room left over), within [CLOSE_MS], by the same
+     * artist or by one artist written in the other script; of several, the row of the song's album, else none unless
+     * they are one song. ジョジョ その血の記憶 ("JoJo Sonochino Kioku～end of THE WORLD～", four artists) does not read as
+     * その血の運命, and no Japanese title reads as BLOODY STREAM.
      */
     fun pick(w: Want, found: List<YtmItem>): YtmItem? {
         val rows = found.filter { it.playable && !upload(it) && !otherVersion(w.title, it.title) && !lacksVersion(w.title, it.title) }.distinctBy { it.id }
@@ -204,6 +215,10 @@ object YtmFallback {
             ?: songs.filter { close(it) && sameTitle(it) && otherScript(w.artist, artistOf(it)) }
                 .let { c -> c.firstOrNull { sameAlbum(it) } ?: c.takeIf { it.distinctBy { y -> artistNames(artistOf(y)) }.size == 1 }?.first() }
             ?: songs.filter { close(it) && sameArtist(it) && sameAlbum(it) && otherScript(w.title, it.title) }.singleOrNull()
+            // (the title's reading, by the same artist or by one artist under the other script's name)
+            ?: songs.filter { close(it) && KanaReading.same(w.title, it.title) && (sameArtist(it) ||
+                (otherScript(w.artist, artistOf(it)) && wantArtists.size == artistNames(artistOf(it)).size)) }
+                .let { c -> c.firstOrNull { sameAlbum(it) } ?: c.takeIf { it.distinctBy { y -> UnifiedPlaylists.norm(y.title) to artistNames(artistOf(y)) }.size == 1 }?.first() }
             ?: rows.firstOrNull { near(it) && sameArtist(it) && holdsTitle(it) }
     }
 
@@ -311,7 +326,8 @@ object YtmFallback {
             val fromAlbums = try { albums(w) } catch (e: Exception) { failed = failed ?: e; emptyList() }
             if (fromAlbums.isNotEmpty()) { via = " (from its album's page)"; y = pick(w, fromAlbums); rows = rows + fromAlbums }
         }
-        fun line(r: YtmItem) = "${r.videoType.removePrefix("MUSIC_VIDEO_TYPE_").ifEmpty { r.kind.name }} '${r.title.take(40)}' by '${r.artist.take(24)}' ${r.durationMs / 1000}s"
+        fun line(r: YtmItem) = "${r.videoType.removePrefix("MUSIC_VIDEO_TYPE_").ifEmpty { r.kind.name }} '${r.title.take(40)}' by '${r.artist.take(24)}' ${r.durationMs / 1000}s" +
+            if (r.album.isNotEmpty()) " on '${r.album.take(28)}'" else ""
         // (no row at all is not "YouTube Music has no such song": the search came back empty or without songs; asked again next time)
         if (y == null && (rows.isEmpty() || failed != null)) {
             // (an answer that came, without one row, is not asked again for a minute; a request that failed is, next time)
@@ -319,8 +335,9 @@ object YtmFallback {
             log.add("search gave no song rows for '${w.title}' / '${w.artist}'" + (failed?.let { ": ${it.javaClass.simpleName} ${it.message.orEmpty().take(60)}" } ?: ""))
             return Found.Failed
         }
-        log.add("want '${w.title}' / '${w.artist}' ${w.durationMs / 1000}s: " +
-            (if (y != null) "took " + line(y) + via else "none of ${rows.size} rows [" + rows.take(4).joinToString("; ") { line(it) } + "]"))
+        // (b108, user 12-13 "없는건 아닌데 못잡네": a song not taken shows more of what was answered, and its own album)
+        log.add("want '${w.title}' / '${w.artist}' ${w.durationMs / 1000}s" + (if (w.album.isNotEmpty()) " on '${w.album.take(28)}'" else "") + ": " +
+            (if (y != null) "took " + line(y) + via else "none of ${rows.size} rows [" + rows.distinctBy { it.id }.take(NONE_ROWS).joinToString("; ") { line(it) } + "]"))
         if (y == null) { misses[w.uri] = now; bump(); return Found.None }
         hits[w.uri] = y
         bump()
@@ -364,6 +381,9 @@ object YtmFallback {
         log.add("album pages for '${w.title}': ${seen.size} albums answered, opened " + opened.joinToString(" | ").ifEmpty { "none" })
         return out
     }
+
+    /** A song not taken: this many of the answered rows go to the log. */
+    const val NONE_ROWS = 8
 
     /** At most this many album pages are opened for one song. */
     const val MAX_ALBUMS = 3

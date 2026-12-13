@@ -68,11 +68,15 @@ class YtmFallbackTest {
         // (a title written in another script: the same artist at the same length is not enough (b106, below); the same
         // album as well is)
         val jp = YtmFallback.Want("spotify:track:j", "死ぬか生きるか", "千葉雄喜", 165_000, album = "億万長者")
-        assertNull("no word that the titles are one", YtmFallback.pick(jp, listOf(song("romaji", "Shinuka Ikiruka", "千葉雄喜", 166_000))))
+        // (2.8.5: the title's reading is a word that the titles are one, the album or not; a title that is not its reading is not)
+        assertEquals("romaji", YtmFallback.pick(jp, listOf(song("romaji", "Shinuka Ikiruka", "千葉雄喜", 166_000)))?.id)
+        assertNull("no word that the titles are one", YtmFallback.pick(jp, listOf(song("tomo", "Team Tomodachi", "千葉雄喜", 166_000))))
         assertEquals("romaji", YtmFallback.pick(jp, listOf(song("romaji", "Shinuka Ikiruka", "千葉雄喜", 166_000).copy(album = "億万長者")))?.id)
         assertNull("the same artist, another length: another song", YtmFallback.pick(jp, listOf(song("x", "Shinuka Ikiruka", "千葉雄喜", 200_000).copy(album = "億万長者"))))
-        assertNull("two of the album at that length: which one is not known", YtmFallback.pick(jp, listOf(
-            song("a", "Shinuka Ikiruka", "千葉雄喜", 166_000).copy(album = "億万長者"), song("b", "Team Tomodachi", "千葉雄喜", 164_000).copy(album = "億万長者"))))
+        assertNull("two of the album at that length, neither the title's reading: which one is not known", YtmFallback.pick(jp, listOf(
+            song("a", "Dareda", "千葉雄喜", 166_000).copy(album = "億万長者"), song("b", "Team Tomodachi", "千葉雄喜", 164_000).copy(album = "億万長者"))))
+        assertEquals("the one that is the title's reading", "a", YtmFallback.pick(jp, listOf(
+            song("a", "Shinuka Ikiruka", "千葉雄喜", 166_000).copy(album = "億万長者"), song("b", "Team Tomodachi", "千葉雄喜", 164_000).copy(album = "億万長者")))?.id)
     }
 
     /**
@@ -114,6 +118,75 @@ class YtmFallbackTest {
         val spin = YtmFallback.Want("spotify:track:sp", "SPIN", "Kroi", 200_000)
         assertNull(YtmFallback.pick(spin, listOf(row("OMV", "v1", "Kroi - Spinning Around [Official Video]", "Kroi", 201_000))))
         assertEquals("v2", YtmFallback.pick(spin, listOf(row("OMV", "v2", "Kroi - SPIN [Official Video]", "Kroi", 201_000)))?.id)
+    }
+
+    /**
+     * User 12-13 on b108, a playlist with both greyed and YouTube's own search showing each: "없는건 아닌데 못잡네". The
+     * rows are the live probe's (run 49096664320), in the order they came: the song first, its title in Latin letters
+     * and its artist in kanji, the other way round from Spotify's list.
+     */
+    @Test fun aSongListedUnderItsReadingAndItsArtistsOtherNameIsFound() {
+        val sadame = YtmFallback.Want("spotify:track:sd", "ジョジョ〜その血の運命", "Hiroaki Tommy Tominaga", 262_000)
+        val anthology = "JOJO'S BIZARRE ADVENTURE -The anthology songs 1"
+        val rows = listOf(
+            row("ATV", "_N_Uqd7JBcM", "JOJO SONO CHINO SADAME", "富永TOMMY弘明", 263_000).copy(album = "JOJO SONO CHINO SADAME"),
+            row("ATV", "T9kx9-mNKVU", "ジョジョ〜その血の運命〜 Archetype Mix Ver.", "HIROAKI TOMMY TOMINAGA", 267_000).copy(album = anthology),
+            row("ATV", "xP6iYISIocw", "ジョジョ その血の記憶〜END OF THE WORLD〜", "JO☆STARS ～TOMMY,Coda,JIN～", 264_000),
+            row("ATV", "qpwjDV9IIl0", "JOJO SONO CHINO SADAME(instrumental)", "富永TOMMY弘明", 263_000).copy(album = "JOJO SONO CHINO SADAME"),
+            row("ATV", "tSLRBe_F9qU", "JoJo Sonochino Kioku～end of THE WORLD～", "JO☆STARS, 富永TOMMY弘明, Coda 및 橋本仁", 264_000),
+            row("ATV", "yUmBqqeIKYM", "Fire of Soul", "富永TOMMY弘明", 270_000).copy(album = anthology),
+            row("ATV", "uz9NT98_ulk", "BLOODY STREAM", "Coda", 262_000).copy(album = "BLOODY STREAM"),
+            row("ATV", "zyoozNqEGEY", "ジョジョ～その血の運命～(カラオケ)[原曲歌手:富永TOMMY弘明]", "歌っちゃ王", 263_000),
+            row("ATV", "FV9v6gpY6S4", "ジョジョ～その血の運命～ +3Key(原曲歌手:富永TOMMY弘明)", "歌っちゃ王", 263_000),
+            row("ATV", "DYbbwephdns", "JOJO SONO CHINO SADAME -Archetype Mix Ver.", "富永TOMMY弘明", 267_000).copy(album = anthology),
+            row("ATV", "UMZmG7VEGbY", "ジョジョ～その血の運命～ (Cover) - Jojo Sono Chino Sadame (Cover)", "Norton Beat", 244_000))
+        assertEquals("_N_Uqd7JBcM", YtmFallback.pick(sadame, rows)?.id)
+        // (without it none of the rest is the song: not その血の記憶 a second on, by four artists, whose title is not its reading)
+        assertNull(YtmFallback.pick(sadame, rows.drop(1)))
+        assertNull("その血の記憶 alone, under its Latin name", YtmFallback.pick(sadame, listOf(rows[4])))
+        assertNull("nor by one artist: the title is still not その血の運命's reading", YtmFallback.pick(sadame, listOf(rows[4].copy(artist = "富永TOMMY弘明", subtitle = "富永TOMMY弘明"))))
+        // (BLOODY STREAM is still not その血の記憶, under either of its names: b106's wrong song)
+        val bloody = YtmFallback.Want("spotify:track:bs", "BLOODY STREAM", "Coda", 262_000, album = "BLOODY STREAM")
+        assertNull(YtmFallback.pick(bloody, listOf(rows[2], rows[4], rows[0])))
+
+        val giorno = YtmFallback.Want("spotify:track:gv", "裏切り者のレクイエム - Giorno Ver.", "Yugo Kanno", 219_000)
+        val finare = "JOJO'S BIZARRE ADVENTURE -Golden Wind O.S.T vol.3 Finare"
+        val g = listOf(
+            row("ATV", "AMC6BpF1sxE", "Uragirimonono Requiem Giorno Ver.", "菅野祐悟", 220_000).copy(album = finare),
+            row("ATV", "zbqSjq15Tbo", "Uragirimonono Requiem Diavolo Ver.", "菅野祐悟", 225_000).copy(album = finare),
+            row("ATV", "x06wB8UDxMI", "裏切り者のレクイエム", "ハセガワダイスケ", 211_000),
+            row("ATV", "z2HYlFfWFJk", "裏切り者のレクイエム", "Ichigon", 234_000),
+            row("ATV", "tdVbx2tHo0s", "Uragirimonono Requiem - English Ver.-", "ハセガワダイスケ", 212_000),
+            row("ATV", "YSohCHJWwg0", "Traitor's Requiem (From \"JoJo's Bizarre Adventure: Golden Wind\") (Spanish Cover)", "Tricker", 218_000),
+            row("ATV", "eeZDGb8mDFs", "incontrollabile", "菅野祐悟", 131_000).copy(album = finare))
+        assertEquals("AMC6BpF1sxE", YtmFallback.pick(giorno, g)?.id)
+        assertNull("the Diavolo Ver. is not the Giorno Ver., at whatever length", YtmFallback.pick(giorno, listOf(g[1].copy(durationMs = 220_000)) + g.drop(2)))
+        assertNull("its length unknown: not sure enough", YtmFallback.pick(giorno, listOf(g[0].copy(durationMs = 0))))
+        assertNull("another length: another recording", YtmFallback.pick(giorno, listOf(g[0].copy(durationMs = 231_000))))
+        // (two artists with that reading at that length: which is the cover is not known; the song's album settles it)
+        val twin = g[0].copy(id = "twin", artist = "誰か", subtitle = "誰か", album = "")
+        assertNull(YtmFallback.pick(giorno, listOf(g[0], twin)))
+        assertEquals("AMC6BpF1sxE", YtmFallback.pick(giorno.copy(album = finare), listOf(twin, g[0]))?.id)
+        // (a Latin name that is another artist's, not the same one's other spelling, is never taken)
+        assertNull(YtmFallback.pick(giorno, listOf(g[0].copy(artist = "Someone Else", subtitle = "Someone Else"))))
+    }
+
+    @Test fun aLatinTitleIsAJapaneseOnesReadingOnlyWhenItsKanaAndWordsStandInIt() {
+        assertTrue(KanaReading.same("ジョジョ〜その血の運命", "JOJO SONO CHINO SADAME"))
+        assertTrue("either way round", KanaReading.same("JOJO SONO CHINO SADAME", "ジョジョ〜その血の運命"))
+        assertTrue(KanaReading.same("裏切り者のレクイエム - Giorno Ver.", "Uragirimonono Requiem Giorno Ver."))
+        assertTrue(KanaReading.same("夜に駆ける", "Yoru ni Kakeru"))
+        assertTrue(KanaReading.same("死ぬか生きるか", "Shinukaikiruka"))
+        assertTrue("a small っ, a long う", KanaReading.same("ずっと真夜中でいいのに。", "Zutto Mayonaka de Iinoni"))
+        assertTrue(KanaReading.same("シャルル", "Charles").not())
+        assertFalse("too long after its の", KanaReading.same("ジョジョ〜その血の運命", "JoJo Sonochino Kioku～end of THE WORLD～"))
+        assertFalse("the other version's word", KanaReading.same("裏切り者のレクイエム - Giorno Ver.", "Uragirimonono Requiem Diavolo Ver."))
+        assertFalse(KanaReading.same("夜に駆ける", "Racing into the Night"))
+        assertFalse("END OF THE WORLD is not in BLOODY STREAM", KanaReading.same("ジョジョ その血の記憶〜END OF THE WORLD〜", "BLOODY STREAM"))
+        assertFalse("kanji alone: nothing to check", KanaReading.same("運命", "Sadame"))
+        assertFalse("both Japanese", KanaReading.same("夜に駆ける", "夜に駆ける"))
+        assertFalse("both Latin", KanaReading.same("Sono Chi no Sadame", "BLOODY STREAM"))
+        assertFalse("Hangul is not read", KanaReading.same("밤을 달리다", "Yoru ni Kakeru"))
     }
 
     private fun row(type: String, id: String, title: String, artist: String, ms: Long) =
