@@ -838,6 +838,8 @@ class SirenApp : Application() {
         fun followAhead(s: com.oneuibook.siren.next.state.PlayerState) {
             val SS = com.oneuibook.siren.next.playback.SongStages
             art.follow(if (stages.due(SS.ART_AHEAD_MS)) s else s.copy(upNext = s.upNext.take(SS.ART_AT_ONCE)))
+            // (2.8.7, user 12-13 "계속 재생중에 있는거정도는 좋아요 아니어도 미러 미리 처리해": the songs after those, onto the disk)
+            if (stages.due(SS.ART_AHEAD_MS)) art.followFar(s.upNext.drop(s.prebuild.size - (if (s.track != null) 1 else 0)))
             val lyricsAhead = stages.due(SS.LYRICS_AHEAD_MS)
             // (2.0.0 b68 item 17 R5) the playing and next song's artist page made ready
             if (lyricsAhead) com.oneuibook.siren.next.keep.ArtistSoon.follow(this@SirenApp, s)
@@ -852,9 +854,9 @@ class SirenApp : Application() {
                 }
                 sessionPlayer.changed()
                 gate(s)
+                if (::away.isInitialized) away.changed()
                 stages.follow(s.track?.id) { followAhead(store.value) }
                 followAhead(s)
-                if (::away.isInitialized) away.changed()
                 canvas.follow(s)
                 motion.follow(s)
                 lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })

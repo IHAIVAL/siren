@@ -184,4 +184,67 @@ class MirrorDiskTest {
         assertFalse("the dropped song keeps its quick mirror only", store.ready.value.getValue(t("3").id).whole)
         assertNotNull(store.ready.value.getValue(t("3").id).sheet)
     }
+
+    /**
+     * 2.8.7 (user 12-13 "계속 재생중에 있는거정도는 좋아요 아니어도 미러 미리 처리해"): the songs of 이어서 재생 after the
+     * ones made ready get their whole sheet onto the disk, nearest first, none of them liked; nothing of them in
+     * memory; one already there is not made again; a list that changed drops what is no longer ahead; and when one of
+     * them comes near, its cover comes out whole at once, read not made.
+     */
+    @Test fun theSongsFurtherAheadGetTheirSheetOntoTheDisk() {
+        val dir = java.nio.file.Files.createTempDirectory("art").toFile()
+        val bytes = cover()
+        val asked = ArrayList<String>()
+        var full = 0
+        val queued = ArrayList<Runnable>()
+        val held = object : AbstractExecutorService() {
+            override fun execute(command: Runnable) { queued += command }
+            override fun shutdown() {}
+            override fun shutdownNow() = mutableListOf<Runnable>()
+            override fun isShutdown() = false
+            override fun isTerminated() = false
+            override fun awaitTermination(timeout: Long, unit: TimeUnit) = true
+        }
+        val store = TrackArtStore(dir, direct, build = { c, cell -> if (cell == MirrorCanvas.CELL) full++; MirrorCanvas.build(c, cell) }) { url -> asked += url; bytes }
+        store.farIo = held
+        store.farGapMs = 0
+        val sheets = File(dir, TrackArtStore.SHEET_DIR)
+        fun onDisk() = sheets.listFiles()?.count { it.name.endsWith(".png") } ?: 0
+
+        val ahead = (4..30).map { t("$it") }
+        store.followFar(ahead)
+        assertEquals("one run for the whole list", 1, queued.size)
+        // (the list changes before the run: the songs skipped past are not made)
+        store.followFar(ahead.drop(2))
+        assertEquals("still the one run", 1, queued.size)
+        queued.removeAt(0).run()
+        assertEquals("the nearest " + TrackArtStore.FAR_MAX + ", no more", TrackArtStore.FAR_MAX, onDisk())
+        assertEquals(TrackArtStore.FAR_MAX, full)
+        assertEquals(TrackArtStore.FAR_MAX, store.farMade)
+        assertEquals("nearest first", "https://i.scdn.co/image/6", asked.first())
+        assertFalse("a song skipped past was not asked for", asked.any { it.endsWith("/4") || it.endsWith("/5") })
+        assertTrue(store.hasSheet(t("6").artUrl!!) && store.hasSheet(t("25").artUrl!!))
+        assertFalse("past the " + TrackArtStore.FAR_MAX, store.hasSheet(t("26").artUrl!!))
+        assertTrue("nothing of them in memory", store.ready.value.isEmpty())
+        assertTrue("no half-written file left", sheets.listFiles()!!.none { it.name.endsWith(".tmp") })
+
+        // the same list again: nothing; the list one song on: only the one new song is made
+        store.followFar(ahead.drop(2))
+        assertTrue(queued.isEmpty())
+        store.followFar(ahead.drop(3))
+        queued.removeAt(0).run()
+        assertEquals("one more made, the rest found on the disk", TrackArtStore.FAR_MAX + 1, full)
+
+        // one of them comes near: whole at once, read from the disk
+        store.follow(PlayerState(track = t("7")))
+        assertTrue(store.ready.value.getValue(t("7").id).whole)
+        assertEquals("not made again", TrackArtStore.FAR_MAX + 1, full)
+
+        // a song without a cover, or a cover that does not come: passed over, the next ones still made
+        val other = TrackArtStore(java.nio.file.Files.createTempDirectory("art").toFile(), direct) { url -> if (url.endsWith("/2")) null else bytes }
+        other.farIo = direct; other.farGapMs = 0
+        other.followFar(listOf(Track(TrackId("spotify:1"), "T1", "A"), t("2"), t("3")))
+        assertFalse(other.hasSheet(t("2").artUrl!!))
+        assertTrue(other.hasSheet(t("3").artUrl!!))
+    }
 }

@@ -218,19 +218,78 @@ class TrackArtStore(
         return com.oneuibook.siren.next.look.MirrorCanvas.Sheet(bmp, cell, margin)
     }
 
-    private fun writeSheet(f: File, sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet): Boolean {
+    private fun writeSheet(f: File, sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet, tmpEnd: String = ".tmp"): Boolean {
         f.parentFile?.mkdirs()
-        val tmp = File(f.parentFile, f.name + ".tmp")
+        val tmp = File(f.parentFile, f.name + tmpEnd)
         val ok = tmp.outputStream().use { sheet.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         if (!ok || !tmp.renameTo(f)) { tmp.delete(); return false }
         return true
     }
 
-    private fun saveSheet(url: String, sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet) {
+    private fun saveSheet(url: String, sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet, tmpEnd: String = ".tmp") {
         val dir = sheetDir().apply { mkdirs() }
-        if (!writeSheet(sheetFile(url), sheet)) return
+        if (!writeSheet(sheetFile(url), sheet, tmpEnd)) return
         val all = dir.listFiles { x -> x.name.endsWith(".png") } ?: return
         if (all.size > MAX_SHEETS) for (old in all.sortedBy { it.lastModified() }.take(all.size - MAX_SHEETS)) old.delete()
+    }
+
+    // ---- the songs further ahead in 이어서 재생: their sheets onto the disk ----
+
+    /**
+     * Where the sheets of the songs further ahead are made: a thread of this store's own at the lowest priority, so
+     * neither a cover's download nor a sheet there ever stands before the playing songs' own; the tests set theirs.
+     */
+    @Volatile var farIo: ExecutorService? = null
+    private val farThread: ExecutorService by lazy {
+        farIo ?: java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "siren-art-far").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } }
+    }
+    /** The rest between two of them (ms), so a row of them never takes a core for seconds on end. */
+    @Volatile var farGapMs = FAR_GAP_MS
+    private val farWanted = ArrayDeque<String>()
+    private var farAsked: List<String> = emptyList()
+    private var farBusy = false
+    /** How many sheets were made for songs further ahead since the app started (the self test). */
+    @Volatile var farMade = 0
+        private set
+
+    /**
+     * 2.8.7 (user 12-13 "계속 재생중에 있는거정도는 좋아요 아니어도 미러 미리 처리해"): the songs of 이어서 재생 after the ones
+     * [follow] makes ready ([tracks], at most [FAR_MAX]) get their cover read and their mirror sheet made onto the disk,
+     * one at a time, nearest first, whether liked or not; nothing of them is kept in memory, so when one comes near,
+     * [follow] finds its sheet on the disk and the cover comes with its whole mirror at once. A list that changed takes
+     * the place of the one before (songs skipped past are not made).
+     */
+    fun followFar(tracks: List<Track>) {
+        val urls = tracks.asSequence().mapNotNull { it.artUrl }.distinct().take(FAR_MAX).toList()
+        synchronized(this) {
+            if (urls == farAsked) return
+            farAsked = urls
+            farWanted.clear(); farWanted += urls
+            if (farBusy || urls.isEmpty()) return
+            farBusy = true
+        }
+        farThread.execute { farRun() }
+    }
+
+    /** Whether [url]'s whole sheet is on the disk (the cache's or the liked songs'). */
+    fun hasSheet(url: String): Boolean =
+        sheetFile(url).let { it.isFile && it.length() > 0L } || likedFile(url)?.let { it.isFile && it.length() > 0L } == true
+
+    private fun farRun() {
+        while (true) {
+            val url = synchronized(this) { farWanted.removeFirstOrNull().also { if (it == null) farBusy = false } } ?: return
+            val made = runCatching {
+                if (hasSheet(url)) return@runCatching false
+                val pic = if (com.oneuibook.siren.next.local.LocalArt.isLocal(url)) Picture(local?.invoke(url) ?: return@runCatching false, null)
+                    else decode(url) ?: return@runCatching false
+                val sheet = sheetOf(pic.cover, pic.wide, com.oneuibook.siren.next.look.MirrorCanvas.CELL)
+                // (the song came near meanwhile and its own sheet was written: that one stays)
+                if (hasSheet(url)) return@runCatching false
+                saveSheet(url, sheet, ".far.tmp")
+                true
+            }.getOrDefault(false)
+            if (made) { farMade++; val gap = farGapMs; if (gap > 0) runCatching { Thread.sleep(gap) } }
+        }
     }
 
     // ---- made ahead (pregen/Pregen) ----
@@ -270,6 +329,9 @@ class TrackArtStore(
         /** The mirror sheets' folder (its name changes with the recipe) and how many are kept (old MirrorDisk: 240 files, two a song). */
         const val SHEET_DIR = "mirrors_n1"
         const val MAX_SHEETS = 120
+        /** How many songs further ahead get their sheet made onto the disk ([followFar]), and the rest between two (ms). */
+        const val FAR_MAX = 20
+        const val FAR_GAP_MS = 250L
         /** Added to a video's address for its sheet's name ([sheetKey]). */
         private const val WIDE_MARK = "#sides"
 

@@ -518,8 +518,11 @@ object SelfTest {
         val a = app.art.ready.value[now.id]
         val kept = File(app.cacheDir, com.oneuibook.siren.next.art.TrackArtStore.SHEET_DIR).listFiles()?.size ?: 0
         val next = app.store.value.upNext.take(2).count { app.art.ready.value[it.id]?.whole == true }
+        val far = app.store.value.upNext.drop(3).take(com.oneuibook.siren.next.art.TrackArtStore.FAR_MAX).mapNotNull { t -> t.artUrl }.distinct()
         val detail = "cover address: " + (if (now.artUrl == null) "none" else "yes") + "\ncover: " + (a?.cover?.let { c -> c.width.toString() + "x" + c.height } ?: "not loaded") +
-            "\nmirror: " + (if (a?.whole == true) "built" else "not built") + "\nnext two songs' mirrors built: " + next + "\nmirrors kept on the phone: " + kept
+            "\nmirror: " + (if (a?.whole == true) "built" else "not built") + "\nnext two songs' mirrors built: " + next + "\nmirrors kept on the phone: " + kept +
+            // (2.8.7: the songs further ahead in 이어서 재생, their sheets made onto the disk whether liked or not)
+            "\nfurther ahead: " + far.count { u -> app.art.hasSheet(u) } + " of " + far.size + " songs' mirrors on the phone, " + app.art.farMade + " made since the app started"
         when {
             now.artUrl == null -> it.done("INFO", "the song has no cover", detail)
             a == null -> it.done("WARN", "cover not loaded", detail)
