@@ -115,4 +115,59 @@ class MirrorTest {
         assertTrue("mirror under the cover on one column", differs > 4)
         for (x in listOf(20, 100, 180)) assertEquals("two columns: background alone at $x", back.getPixel(x, W + 6), wide.getPixel(x, W + 6))
     }
+
+    /**
+     * 2.8.5, user 12-13 (폴드 울트라, a YouTube Music video: the singer stood turned over on both sides of the cover)
+     * "미러 예외: 동영상 / 좌우를 그냥 원본 이미지 쓰자": beside a video's cover is the picture's own left and right, as
+     * they are; the mirror starts at the picture's edge. Above and below are as for any cover.
+     */
+    @Test fun aVideosSheetHasThePicturesOwnSidesBesideTheCover() {
+        // a 16:9 picture: its left band red, its right band blue, the middle square (the cover) grey with a green right edge
+        val w = 320; val h = 180; val x0 = (w - h) / 2
+        val pic = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        for (y in 0 until h) for (x in 0 until w) pic.setPixel(x, y, when {
+            x < x0 -> Color.rgb(220, 20, 20)
+            x >= x0 + h -> Color.rgb(20, 20, 220)
+            x >= x0 + h - 30 -> Color.rgb(20, 220, 20)
+            else -> Color.rgb(120, 120, 120)
+        })
+        val sh = MirrorCanvas.buildWide(pic)
+        val c = sh.cell; val m = sh.margin; val b = sh.bitmap
+        assertEquals("the same sheet as a cover's", c + 2 * m, b.width)
+        fun px(x: Int, y: Int) = b.getPixel(x, y)
+        val beside = MirrorCanvas.beside(w, h)
+        assertEquals(70f / 180f, beside, 1e-4f)
+        val o = (beside * c).toInt()
+        // the cover cell is the picture's middle square
+        assertEquals(120f, Color.red(px(m + c / 2, m + c / 2)).toFloat(), 4f)
+        assertEquals("the cover's own right edge", 220f, Color.green(px(m + c - 8, m + c / 2)).toFloat(), 6f)
+        // right of the cover: the picture's right band (blue), not the cover's green edge turned over
+        for (dx in listOf(3, o / 2, o - 4)) {
+            val p = px(m + c + dx, m + c / 2)
+            assertEquals("the picture's own right, $dx px out", 220f, Color.blue(p).toFloat(), 6f)
+            assertEquals("not the cover turned over, $dx px out", 20f, Color.green(p).toFloat(), 6f)
+            assertEquals("as it is: not darkened, $dx px out", 20f, Color.red(p).toFloat(), 6f)
+        }
+        // left of the cover: the picture's left band (red), whole
+        for (dx in listOf(3, o / 2, o - 4)) assertEquals("the picture's own left, $dx px out", 220f, Color.red(px(m - 1 - dx, m + c / 2)).toFloat(), 6f)
+        // past the picture's edge the mirror: the picture turned over at its own edge (blue again), getting darker
+        val past = px(m + c + o + o / 2, m + c / 2)
+        assertTrue("the picture's edge turned over", Color.blue(past) > Color.red(past) + 60 && Color.blue(past) > Color.green(past) + 60)
+        assertTrue("darkened from the picture's edge on", Color.blue(px(m + c + o + c / 2, m + c / 2)) < 200)
+        // above the cover nothing changes: the cover turned over, blurred and darkened by its distance from the cover
+        assertEquals(MirrorCanvas.at(0.5f, -0.3f), MirrorCanvas.at(0.5f, -0.3f, beside))
+        assertEquals("no blur beside the cover, on the picture", 0f, MirrorCanvas.at(1f + beside * 0.9f, 0.5f, beside).blur, 1e-5f)
+        assertEquals("the mirror's rule from the picture's edge", MirrorCanvas.at(1.2f, 0.5f).blur, MirrorCanvas.at(1.2f + beside, 0.5f, beside).blur, 1e-5f)
+        // the sheet still ends at its rim
+        assertTrue(Color.alpha(px(b.width - 1, m + c / 2)) < 8)
+        assertEquals(MirrorCanvas.at(2.2f, 0.5f).alpha, MirrorCanvas.at(2.2f, 0.5f, beside).alpha, 1e-6f)
+    }
+
+    @Test fun aSquarePictureGetsACoversSheetEitherWay() {
+        val cov = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 64) for (x in 0 until 64) cov.setPixel(x, y, Color.rgb(if (x < 32) 200 else 40, if (y < 32) 200 else 40, 120))
+        val a = MirrorCanvas.build(cov, MirrorCanvas.QUICK_CELL); val b = MirrorCanvas.buildWide(cov, MirrorCanvas.QUICK_CELL)
+        assertTrue(a.bitmap.sameAs(b.bitmap))
+        assertEquals(0f, MirrorCanvas.beside(64, 64), 0f)
+    }
 }

@@ -6,6 +6,7 @@ import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -134,5 +135,39 @@ class ArtTest {
         store.follow(PlayerState(track = song))
         assertEquals(listOf("https://lh3.googleusercontent.com/cover=w1200-h1200-l90-rj"), asked)
         assertEquals(1200, store.ready.value[song.id]?.cover?.width)
+    }
+
+    /**
+     * 2.8.5, user 12-13 "미러 예외: 동영상 / 좌우를 그냥 원본 이미지 쓰자": a video's mirror sheet is made from its whole
+     * picture (the 16:9 band, without a 4:3 picture's black bars), a song's from its cover as before; and a video's
+     * sheet kept by an older build (the cover turned over on its sides) is not taken for it.
+     */
+    @Test fun aVideosMirrorSheetIsMadeFromItsWholePicture() {
+        val v = "https://i.ytimg.com/vi/dQw4w9WgXcQ"
+        val dir = java.nio.file.Files.createTempDirectory("art_ytm_wide").toFile()
+        val video = Track(TrackId("ytm:dQw4w9WgXcQ"), "Video", "Uploader", artUrl = "$v/hqdefault.jpg")
+        val song = Track(TrackId("ytm:abcdefghijk"), "Song", "Singer", artUrl = "https://lh3.googleusercontent.com/cover=w544-h544-l90-rj")
+        val covers = mutableListOf<Pair<Int, Int>>(); val wides = mutableListOf<Pair<Int, Int>>()
+        fun store() = TrackArtStore(dir, direct,
+            build = { c, cell -> covers += c.width to c.height; com.oneuibook.siren.next.look.MirrorCanvas.build(c, cell) },
+            buildWide = { p, cell -> wides += p.width to p.height; com.oneuibook.siren.next.look.MirrorCanvas.buildWide(p, cell) },
+        ) { if (it.contains("ytimg")) (if (it.endsWith("/sddefault.jpg")) png(640, 480) else null) else png(600, 600) }
+        val first = store()
+        first.follow(PlayerState(track = video))
+        // (the 4:3 picture's 16:9 band, 640×360, for the quick sheet and the full one; the cover is its middle square)
+        assertEquals(listOf(640 to 360, 640 to 360), wides)
+        assertEquals(emptyList<Pair<Int, Int>>(), covers)
+        assertEquals(360 to 360, first.ready.value[video.id]?.cover?.let { it.width to it.height })
+        assertTrue("whole", first.ready.value[video.id]?.whole == true)
+        first.follow(PlayerState(track = song))
+        assertEquals("a song's sheet from its cover", listOf(600 to 600, 600 to 600), covers)
+        assertEquals(2, wides.size)
+        // (kept on disk: the next start makes neither again)
+        store().also { it.follow(PlayerState(track = video)); assertTrue(it.ready.value[video.id]?.whole == true) }
+        assertEquals(2, wides.size)
+        // a sheet an older build kept for this video under the picture's plain name is not this one
+        val old = java.io.File(java.io.File(dir, TrackArtStore.SHEET_DIR), java.security.MessageDigest.getInstance("SHA-1")
+            .digest("$v/maxresdefault.jpg".toByteArray()).joinToString("") { "%02x".format(it) } + ".png")
+        assertFalse("the video's sheet has a name of its own", old.exists())
     }
 }

@@ -49,6 +49,11 @@ class TrackArtStore(
      */
     private val quick: ExecutorService = io,
     private val build: (Bitmap, Int) -> com.oneuibook.siren.next.look.MirrorCanvas.Sheet = com.oneuibook.siren.next.look.MirrorCanvas::build,
+    /**
+     * The sheet of a video's picture (2.8.5, user 12-13 "미러 예외: 동영상 / 좌우를 그냥 원본 이미지 쓰자"): the picture's own
+     * left and right beside the cover instead of the cover turned over.
+     */
+    private val buildWide: (Bitmap, Int) -> com.oneuibook.siren.next.look.MirrorCanvas.Sheet = com.oneuibook.siren.next.look.MirrorCanvas::buildWide,
     private val fetch: (String) -> ByteArray? = ::download,
 ) {
     private val made = MutableStateFlow<Map<TrackId, Art>>(emptyMap())
@@ -90,18 +95,22 @@ class TrackArtStore(
         if (memory.get(t.id)?.whole == true) return
         if (!pending.add(t.id)) { if (urgent) bump(t.id); return }
         quick.execute {
-            val first = runCatching { first(url) }.getOrNull()
-            if (first == null) { synchronized(this) { pending.remove(t.id) }; return@execute }
+            val read = runCatching { first(url) }.getOrNull()
+            if (read == null) { synchronized(this) { pending.remove(t.id) }; return@execute }
+            val first = read.art
             if (first.whole) { publish(t.id, first); synchronized(this) { pending.remove(t.id) }; return@execute }
             // (G11: the cover goes out with a mirror of its own from the first moment)
-            val fast = runCatching { build(first.cover, com.oneuibook.siren.next.look.MirrorCanvas.QUICK_CELL) }.getOrNull()
+            val fast = runCatching { sheetOf(first.cover, read.wide, com.oneuibook.siren.next.look.MirrorCanvas.QUICK_CELL) }.getOrNull()
             publish(t.id, Art(first.cover, first.palette, fast, whole = false))
-            queueSheet(Job(t.id, url, first.cover, first.palette), urgent)
+            queueSheet(Job(t.id, url, first.cover, first.palette, read.wide), urgent)
         }
     }
 
-    /** A song's full sheet still to be made. */
-    private class Job(val id: TrackId, val url: String, val cover: Bitmap, val palette: Palette)
+    /** A song's full sheet still to be made ([wide]: the video's picture its cover was cut from). */
+    private class Job(val id: TrackId, val url: String, val cover: Bitmap, val palette: Palette, val wide: Bitmap?)
+
+    /** The mirror sheet of [cover]; of a video's cover, with its picture [wide], the one with the picture's own sides. */
+    private fun sheetOf(cover: Bitmap, wide: Bitmap?, cell: Int) = if (wide != null) buildWide(wide, cell) else build(cover, cell)
 
     /** The full sheets' queue (the head first) and the songs still worth one. */
     private val jobs = ArrayDeque<Job>()
@@ -123,7 +132,7 @@ class TrackArtStore(
         val job = synchronized(this) { jobs.removeFirstOrNull() } ?: return
         // (a song no longer the playing one or ahead of it: its sheet is not made, so ⏭ after ⏭ never waits behind it)
         if (synchronized(this) { job.id !in needed }) { synchronized(this) { pending.remove(job.id) }; return }
-        val sheet = runCatching { build(job.cover, com.oneuibook.siren.next.look.MirrorCanvas.CELL) }.getOrNull()
+        val sheet = runCatching { sheetOf(job.cover, job.wide, com.oneuibook.siren.next.look.MirrorCanvas.CELL) }.getOrNull()
         if (sheet != null) publish(job.id, Art(job.cover, job.palette, sheet))
         synchronized(this) { pending.remove(job.id) }
         // (written after the songs waiting for their art: the file is for the next time)
@@ -134,17 +143,21 @@ class TrackArtStore(
     private fun publish(id: TrackId, art: Art) { memory.put(id, art); made.update { it + (id to art) } }
 
     /** The cover and its colours, with the mirror sheet where the disk has it. */
-    private fun first(url: String): Art? {
-        val cover = if (com.oneuibook.siren.next.local.LocalArt.isLocal(url)) local?.invoke(url) ?: return null else decode(url) ?: return null
-        val palette = CoverPalette.pick(CoverPalette.corners(cover))
+    private fun first(url: String): Read? {
+        val pic = if (com.oneuibook.siren.next.local.LocalArt.isLocal(url)) Picture(local?.invoke(url) ?: return null, null) else decode(url) ?: return null
+        val palette = CoverPalette.pick(CoverPalette.corners(pic.cover))
         val sheet = runCatching { loadSheet(url) }.getOrNull()
-        return Art(cover, palette, sheet, whole = sheet != null)
+        return Read(Art(pic.cover, palette, sheet, whole = sheet != null), pic.wide.takeIf { sheet == null })
     }
+
+    /** A cover as it was read; [wide]: the video's picture it is the middle square of (its 16:9 band), else null. */
+    private class Picture(val cover: Bitmap, val wide: Bitmap?)
+    private class Read(val art: Art, val wide: Bitmap?)
 
     /** For the tests: how many full sheets are waiting, and in what order. */
     internal fun waiting(): List<TrackId> = synchronized(this) { jobs.map { it.id } }
 
-    private fun decode(url: String): Bitmap? {
+    private fun decode(url: String): Picture? {
         val bytes = cached(url) ?: return null
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
@@ -152,9 +165,12 @@ class TrackArtStore(
         while (maxOf(opts.outWidth, opts.outHeight) / (sample * 2) >= MAX_COVER_PX) sample *= 2
         val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         // (a YouTube video's picture is 16:9, or 4:3 with black bars: the cover is its middle square, b106)
-        if (com.oneuibook.siren.next.ytm.YtmArt.videoId(url) == null || (b.width == b.height)) return b
+        if (com.oneuibook.siren.next.ytm.YtmArt.videoId(url) == null || (b.width == b.height)) return Picture(b, null)
         val (x, y, side) = com.oneuibook.siren.next.ytm.YtmArt.square(b.width, b.height)
-        return runCatching { Bitmap.createBitmap(b, x, y, side, side) }.getOrDefault(b)
+        val cover = runCatching { Bitmap.createBitmap(b, x, y, side, side) }.getOrNull() ?: return Picture(b, null)
+        // (the picture's band the cover is the middle of, for the mirror sheet's sides: without a 4:3 picture's black bars)
+        val wide = if (b.width > side) runCatching { Bitmap.createBitmap(b, 0, y, b.width, side) }.getOrNull() else null
+        return Picture(cover, wide)
     }
 
     private fun cached(url: String): ByteArray? {
@@ -174,8 +190,12 @@ class TrackArtStore(
     // ---- the mirror sheets on disk ----
 
     private fun sheetDir() = File(cacheDir, SHEET_DIR)
-    /** A sheet's name: of the cover as it is asked now ([cached]), so one made from a smaller YouTube picture is not taken for it. */
-    private fun sheetKey(url: String) = sha1(com.oneuibook.siren.next.ytm.YtmArt.best(url).first())
+    /**
+     * A sheet's name: of the cover as it is asked now ([cached]), so one made from a smaller YouTube picture is not taken
+     * for it; a video's has a name of its own, so one made before 2.8.5 (the cover turned over on its sides) is not either.
+     */
+    private fun sheetKey(url: String) = sha1(com.oneuibook.siren.next.ytm.YtmArt.best(url).first() +
+        if (com.oneuibook.siren.next.ytm.YtmArt.videoId(url) != null) WIDE_MARK else "")
     private fun sheetFile(url: String) = File(sheetDir(), sheetKey(url) + ".png")
 
     /**
@@ -226,8 +246,8 @@ class TrackArtStore(
         val c = sheetFile(url)
         if (c.isFile && c.length() > 0L && runCatching { f.parentFile?.mkdirs(); c.copyTo(f, overwrite = true) }.isSuccess) return true
         if (!url.startsWith("https://")) return false
-        val cover = decode(url) ?: return false
-        val sheet = runCatching { build(cover, com.oneuibook.siren.next.look.MirrorCanvas.CELL) }.getOrNull() ?: return false
+        val pic = decode(url) ?: return false
+        val sheet = runCatching { sheetOf(pic.cover, pic.wide, com.oneuibook.siren.next.look.MirrorCanvas.CELL) }.getOrNull() ?: return false
         return writeSheet(f, sheet)
     }
 
@@ -250,6 +270,8 @@ class TrackArtStore(
         /** The mirror sheets' folder (its name changes with the recipe) and how many are kept (old MirrorDisk: 240 files, two a song). */
         const val SHEET_DIR = "mirrors_n1"
         const val MAX_SHEETS = 120
+        /** Added to a video's address for its sheet's name ([sheetKey]). */
+        private const val WIDE_MARK = "#sides"
 
         private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
