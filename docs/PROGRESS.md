@@ -5573,7 +5573,7 @@ P2:
 - [ ] 설정 > 가사 > 홈 화면 위젯 크기를 바꾸면 위젯 가사가 바로 바뀜
 - [ ] 채움이 곡 진행에 맞게 차고(1초 단위), 탐색·일시정지·곡 변경에 맞춰짐. 화면을 껐다 켜도 맞음
 - [ ] 소스 마크: Spotify 곡, YouTube Music 곡, 내 기기 곡, 폴백 대역
-- [ ] 남은 시간이 버튼 줄 아래 오른쪽에 "-01:16"처럼 보이고 1초씩 줄어듦. 일시정지에서 멈추고, 탐색·곡 변경에 맞춰짐
+- [ ] 남은 시간이 아티스트 줄 오른쪽 끝에 "-01:16"처럼 보이고(커버 면, 가사·목록 면의 작은 곡 줄) 1초씩 줄어듦. 일시정지에서 멈추고, 탐색·곡 변경에 맞춰짐
 
 #### 남은 시간만 (사용자 12-13 21:08 KST "그냥 남은 시간만 어디 한쪽에 표기하는게")
 
@@ -5582,6 +5582,13 @@ P2:
 - 형식을 기준 시각보다 먼저 넣음: `Chronometer`는 기준 시각을 받을 때 글자를 쓰고 형식을 받을 때는 안 써서, `RemoteViews.setChronometer`(기준 → 형식 순)로는 레이아웃에서 막 만든 멈춘 카드에 "-"가 빠졌음(테스트로 잡음).
 - 없앤 것: `CardLook.time()`과 그 테스트 `theTimesAreWrittenAsTheRunningOneIs`(지운 기능의 테스트), 두 시간 줄. `theTimesAreTogetherUnderThePlayButton` → `onlyTheTimeLeftIsWrittenAtTheRightCountingDown`.
 - 여기서 확인한 것: 임시 프로젝트 Robolectric(CardLookTest 20, WidgetSnapshotTest 7 통과)과 렌더 그림. 실제 런처에서 거꾸로 세는 모습은 [실기기].
+
+#### 남은 시간을 아티스트 줄로 (사용자 12-13 21:14 KST "시간 아티스트 줄로")
+
+- 버튼 줄 아래에 있던 남은 시간을 아티스트 줄 오른쪽 끝으로 옮김(앱 하단바와 같은 자리). 커버 면: 아티스트는 그대로 카드 가운데, 줄 양쪽에 같은 여백(50dp)을 두어 시간과 겹치지 않음(`widget_card_left`). 가사·목록 면: 작은 곡 줄의 아티스트 뒤(`widget_card_small_left`). 두 곳 모두 같은 거꾸로 세는 `Chronometer`(`CardLook.left`).
+- 버튼 줄 아래 시간 줄이 없어져 커버와 가사·목록 자리가 18dp쯤 늘어남(`PANEL_CHROME_DP` 148 → 130).
+- 글자는 "-01:16"(런처의 `Chronometer`가 쓰는 모양이라 앱 하단바의 "-1:16"과 달리 분이 두 자리). 설정의 "전체 길이 표시" 스위치는 따르지 않음(사용자가 남은 시간만이라고 함).
+- 테스트: `onlyTheTimeLeftIsWrittenAtTheRightCountingDown` → `onlyTheTimeLeftIsWrittenAtTheEndOfTheArtistsLineCountingDown`. 임시 프로젝트에서 CardLookTest 20, WidgetSnapshotTest 7 통과.
 - [ ] 오래 켜 둬도 배터리·런처 버벅임 없음(1초마다 부분 갱신)
 
 ### 2.8.6: 앨범 강조색을 테마에 맞춤, 긴 제목이 흐름, 카드 위젯 2차 (12-13, `claude/project-thread-lrksn9`)

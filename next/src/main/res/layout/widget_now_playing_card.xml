@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The card widget (user 12-13, from the user's own picture): the dimmed cover behind everything, then one of its
-     faces, then the buttons and times (widget_card_controls), the same under every face.
+     faces, then the buttons (widget_card_controls), the same under every face.
      The faces are the children of widget_card_faces: the cover with the title and artist (the user's picture), and
      the panel, the song in a small row over one of widget_card_parts' children: the lyrics (a list the user scrolls,
      following the song), the songs that come next under their label, or a note when there is nothing to show.
@@ -76,32 +76,52 @@
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
-                <!-- (user 12-13 "위젯에서도 지금 재생소스 보이게": the plateau's round source mark before the artist) -->
-                <LinearLayout
+                <!-- (user 12-13 "위젯에서도 지금 재생소스 보이게": the plateau's round source mark before the artist.
+                     User 21:14 KST "시간 아티스트 줄로": the time left at the right end of the artist's line, as on the
+                     app's bottom bar; the artist stays in the middle, kept clear of it by the same room on both sides) -->
+                <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:gravity="center"
-                    android:orientation="horizontal">
+                    android:layout_marginTop="2dp">
 
-                    <ImageView
-                        android:id="@+id/widget_card_from"
-                        android:layout_width="15dp"
-                        android:layout_height="15dp"
-                        android:layout_marginEnd="6dp"
-                        android:scaleType="fitCenter"
-                        android:visibility="gone" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:paddingStart="50dp"
+                        android:paddingEnd="50dp">
 
-                    <TextView
-                        android:id="@+id/widget_card_artist"
+                        <ImageView
+                            android:id="@+id/widget_card_from"
+                            android:layout_width="15dp"
+                            android:layout_height="15dp"
+                            android:layout_marginEnd="6dp"
+                            android:scaleType="fitCenter"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/widget_card_artist"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="@string/widget_open_app"
+                            android:textColor="@color/widget_card_text_dim"
+                            android:textSize="15sp" />
+                    </LinearLayout>
+
+                    <Chronometer
+                        android:id="@+id/widget_card_left"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:text="@string/widget_open_app"
+                        android:layout_gravity="end|center_vertical"
+                        android:layout_marginEnd="4dp"
+                        android:countDown="true"
+                        android:fontFeatureSettings="tnum"
                         android:textColor="@color/widget_card_text_dim"
-                        android:textSize="15sp" />
-                </LinearLayout>
+                        android:textSize="13sp" />
+                </FrameLayout>
             </LinearLayout>
 
             <LinearLayout
@@ -168,6 +188,17 @@
                                 android:maxLines="1"
                                 android:textColor="@color/widget_card_text_dim"
                                 android:textSize="13.5sp" />
+
+                            <!-- the time left, at the end of the artist's line here too -->
+                            <Chronometer
+                                android:id="@+id/widget_card_small_left"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:countDown="true"
+                                android:fontFeatureSettings="tnum"
+                                android:textColor="@color/widget_card_text_dim"
+                                android:textSize="12.5sp" />
                         </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>

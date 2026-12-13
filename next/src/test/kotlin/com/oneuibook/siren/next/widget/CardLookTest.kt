@@ -13,6 +13,7 @@ import com.oneuibook.siren.next.ui.Glyph
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,7 +48,8 @@ class CardLookTest {
         val v = shown(WidgetSnapshot(), null)
         assertEquals(c.getString(R.string.widget_nothing_playing), v.findViewById<TextView>(R.id.widget_card_title).text.toString())
         assertEquals(c.getString(R.string.widget_open_app), v.findViewById<TextView>(R.id.widget_card_artist).text.toString())
-        assertEquals(View.INVISIBLE, v.findViewById<View>(R.id.widget_card_left).visibility)
+        assertEquals(View.GONE, v.findViewById<View>(R.id.widget_card_left).visibility)
+        assertEquals(View.GONE, v.findViewById<View>(R.id.widget_card_small_left).visibility)
     }
 
     @Test fun theCoverIsSmallWithRoundCornersAndTheBackdropIsTheDimmedCover() {
@@ -145,7 +147,7 @@ class CardLookTest {
         assertEquals("the one sung now is the large one", CardLyricSize.DEFAULT, sizes(lyricRow(v, 1))[0].first)
         assertEquals(CardLook.part(CardLyricSize.DEFAULT, CardLook.LYRIC_NEXT), sizes(lyricRow(v, 0))[0].first)
         assertTrue("a line that does not fit fades out at the foot", lyricList(v).isVerticalFadingEdgeEnabled)
-        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_left))
+        assertEquals("the time left is in the small song row here", View.VISIBLE, vis(v, R.id.widget_card_small_left))
         for (id in intArrayOf(R.id.widget_card_lyrics, R.id.widget_card_prev, R.id.widget_card_toggle, R.id.widget_card_next, R.id.widget_card_queue))
             assertNotNull(v.findViewById<ImageView>(id).drawable)
         // the next line: the same list, the large line another one
@@ -382,22 +384,36 @@ class CardLookTest {
         try { w.write(p); assertEquals(w.tint, WidgetSnapshot.read(p).tint) } finally { p.edit().clear().commit() }
     }
 
-    // (user 12-13 "남은 시간 지금 재생시간 위치 좀 어색한데", then "그냥 남은 시간만 어디 한쪽에 표기하는게")
-    @Test fun onlyTheTimeLeftIsWrittenAtTheRightCountingDown() {
+    // (user 12-13 "남은 시간 지금 재생시간 위치 좀 어색한데", "그냥 남은 시간만 어디 한쪽에 표기하는게", then "시간 아티스트 줄로")
+    @Test fun onlyTheTimeLeftIsWrittenAtTheEndOfTheArtistsLineCountingDown() {
         val now = android.os.SystemClock.elapsedRealtime()
-        fun left(w: WidgetSnapshot, pos: Long, dur: Long = w.durationMs) =
-            CardLook.views(c, w, art(), pos, dur, now, null).apply(c, FrameLayout(c)).findViewById<Chronometer>(R.id.widget_card_left)
-        val t = left(song, 47_000)
-        assertTrue(t.isCountDown); assertEquals("it ends when the song does", now + 76_000, t.base)
-        assertEquals(CardLook.LEFT_FORMAT, t.format)
-        assertTrue("at the right", ((t.layoutParams as android.widget.LinearLayout.LayoutParams).gravity and android.view.Gravity.END) == android.view.Gravity.END)
+        fun card(w: WidgetSnapshot, pos: Long, dur: Long = w.durationMs) = CardLook.views(c, w, art(), pos, dur, now, null).apply(c, FrameLayout(c))
+        fun left(w: WidgetSnapshot, pos: Long, dur: Long = w.durationMs) = card(w, pos, dur).findViewById<Chronometer>(R.id.widget_card_left)
+        val v = card(song, 47_000)
+        for (id in intArrayOf(R.id.widget_card_left, R.id.widget_card_small_left)) {
+            val t = v.findViewById<Chronometer>(id)
+            assertTrue(t.isCountDown); assertEquals("it ends when the song does", now + 76_000, t.base)
+            assertEquals(CardLook.LEFT_FORMAT, t.format); assertEquals("-01:16", t.text.toString())
+        }
+        // on the cover face: the artist's line, at its right end, the artist still in the middle of the card
+        val t = v.findViewById<Chronometer>(R.id.widget_card_left)
+        val line = t.parent as android.view.ViewGroup
+        val artist = v.findViewById<View>(R.id.widget_card_artist).parent as View
+        assertSame("the artist's line", line, artist.parent)
+        assertEquals(android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL, (t.layoutParams as FrameLayout.LayoutParams).gravity)
+        assertEquals("the same room on both sides of the artist", artist.paddingStart, artist.paddingEnd)
+        assertTrue(artist.paddingEnd > 0)
+        // in the small song row: after the artist, on its line
+        val small = v.findViewById<Chronometer>(R.id.widget_card_small_left)
+        val row = small.parent as android.view.ViewGroup
+        assertSame(row, v.findViewById<View>(R.id.widget_card_small_artist).parent)
+        assertSame("last on the line", small, row.getChildAt(row.childCount - 1))
         assertEquals("a paused card fresh from its layout says it the same way", "-01:16", left(song.copy(playing = false), 47_000).text.toString())
         assertEquals("past the end: none left", now, left(song, 500_000).base)
-        assertEquals("no length known: nothing written", View.INVISIBLE, left(song, 10_000, 0).visibility)
+        assertEquals("no length known: nothing written", View.GONE, left(song, 10_000, 0).visibility)
         // nothing else names a time: the song's place is the surface's fill
-        val v = shown(song, art(), 47_000)
         fun texts(x: View): List<String> = if (x is android.view.ViewGroup) (0 until x.childCount).flatMap { texts(x.getChildAt(it)) } else listOfNotNull((x as? TextView)?.text?.toString())
-        assertEquals(1, texts(v).count { Regex("-?\\d{1,2}:\\d{2}").matches(it) })
+        assertEquals("one on each face", 2, texts(v).count { Regex("-?\\d{1,2}:\\d{2}").matches(it) })
     }
 
     @Test fun theFacesSayWhatTheAppHas() {

@@ -23,8 +23,8 @@ import com.oneuibook.siren.next.ui.Glyphs
 /**
  * How the card widget looks (user 12-13, from the user's own picture: "이거 베이스에 버튼 다 사이렌걸로 바꾸고 다음재생,
  * 가사버튼 추가"): the dimmed cover behind everything, the cover, title and artist in the middle, the player's own
- * glyphs in one row (lyrics, ⏮ ▶/⏸ ⏭, 이어서 재생; no circle behind ▶, as on the plateau) and, under them at the
- * right, the time left (the place in the song is the surface's fill). Everything a RemoteViews cannot draw itself (the glyphs, the cover's corners, the backdrop) is a bitmap
+ * glyphs in one row (lyrics, ⏮ ▶/⏸ ⏭, 이어서 재생; no circle behind ▶, as on the plateau), and the time left at the
+ * end of the artist's line (the place in the song is the surface's fill). Everything a RemoteViews cannot draw itself (the glyphs, the cover's corners, the backdrop) is a bitmap
  * made here, from the same [Glyphs] the player draws. No player, no app state: values in, views out.
  *
  * The two buttons at the ends turn the card itself (user 12-13 18:04 KST "위젯에서 가사랑 재생중이 나오는거야": they do
@@ -66,7 +66,7 @@ object CardLook {
      * What of the card's height is not the lyrics, dp (the small song row and the buttons with their gaps), and a
      * line's height for its size: how many lines the lyrics have room for is worked out from these ([ahead]).
      */
-    const val PANEL_CHROME_DP = 148
+    const val PANEL_CHROME_DP = 130
     const val LINE_HEIGHT = 1.33f
     /** The cover on the card, at most this many pixels a side; its corners as a share of its side. */
     const val COVER_PX = 256
@@ -289,6 +289,21 @@ object CardLook {
     const val LEFT_FORMAT = "-%s"
 
     /**
+     * The time left on [id] (user 12-13 "그냥 남은 시간만 어디 한쪽에 표기하는게", "시간 아티스트 줄로"): it ends at [endAt]
+     * (elapsedRealtime) and counts down by itself while the song plays; none with no song or no length.
+     */
+    private fun left(v: RemoteViews, id: Int, w: WidgetSnapshot, durationMs: Long, endAt: Long) {
+        val timed = w.hasSong && durationMs > 0
+        v.setViewVisibility(id, if (timed) View.VISIBLE else View.GONE)
+        v.setChronometerCountDown(id, true)
+        // The format goes in BEFORE the base: a Chronometer writes its text when the base is set, not when the format
+        // is (RemoteViews.setChronometer sets the base first, so a paused card fresh from its layout had no "-").
+        v.setString(id, "setFormat", LEFT_FORMAT)
+        v.setLong(id, "setBase", endAt)
+        v.setBoolean(id, "setStarted", timed && w.playing)
+    }
+
+    /**
      * One line of the lyrics as its row shows it: the line and its Korean line under it, large and white when it is
      * the one sung now, smaller and dim otherwise. Spans a RemoteViews can carry.
      */
@@ -441,15 +456,10 @@ object CardLook {
         v.setImageViewBitmap(R.id.widget_card_next, glyph(Glyph.NEXT, (SKIP_DP * d).toInt(), INK))
         v.setImageViewBitmap(R.id.widget_card_queue, side(body is Body.Queue, Glyph.LIST))
         v.setContentDescription(R.id.widget_card_toggle, c.getString(if (w.playing) R.string.widget_pause else R.string.widget_play))
-        // (the time left, counting down by itself while the song plays; none with no song or no length)
-        val timed = w.hasSong && durationMs > 0
-        v.setViewVisibility(R.id.widget_card_left, if (timed) View.VISIBLE else View.INVISIBLE)
-        v.setChronometerCountDown(R.id.widget_card_left, true)
-        // The format goes in BEFORE the base: a Chronometer writes its text when the base is set, not when the format
-        // is (RemoteViews.setChronometer sets the base first, so a paused card fresh from its layout had no "-").
-        v.setString(R.id.widget_card_left, "setFormat", LEFT_FORMAT)
-        v.setLong(R.id.widget_card_left, "setBase", nowMs + (durationMs - positionMs.coerceIn(0, durationMs.coerceAtLeast(0))).coerceAtLeast(0))
-        v.setBoolean(R.id.widget_card_left, "setStarted", timed && w.playing)
+        // (the time left at the end of the artist's line, on the cover face and in the small song row)
+        val endAt = nowMs + (durationMs - positionMs.coerceIn(0, durationMs.coerceAtLeast(0))).coerceAtLeast(0)
+        left(v, R.id.widget_card_left, w, durationMs, endAt)
+        left(v, R.id.widget_card_small_left, w, durationMs, endAt)
         // (where it plays from: the plateau's round mark before the artist, under the cover and in the small song row)
         from(v, c, R.id.widget_card_from, w, FROM_DP)
         from(v, c, R.id.widget_card_small_from, w, FROM_SMALL_DP)

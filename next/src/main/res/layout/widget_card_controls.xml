@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The card widget's lower part, the same on its cover, lyrics and queue faces: the player's five glyphs (lyrics,
-     ⏮ ▶/⏸ ⏭, 계속 재생) and the time left under them. -->
+     ⏮ ▶/⏸ ⏭, 계속 재생). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -57,17 +57,4 @@
             android:contentDescription="@string/widget_queue"
             android:scaleType="center" />
     </LinearLayout>
-
-    <!-- (user 12-13 "남은 시간 지금 재생시간 위치 좀 어색한데", then 21:08 KST "그냥 남은 시간만 어디 한쪽에 표기하는게":
-         the place in the song is the surface's fill; only the time left is written, at the right, counting down) -->
-    <Chronometer
-        android:id="@+id/widget_card_left"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:layout_marginTop="2dp"
-        android:layout_marginEnd="8dp"
-        android:countDown="true"
-        android:textColor="@color/widget_card_text_dim"
-        android:textSize="12sp" />
 </LinearLayout>
