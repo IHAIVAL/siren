@@ -5237,3 +5237,16 @@ P2:
 [실기기] ① JOJO 플리 목록에서 il vento d'oro·BLOODY STREAM 줄에 YouTube Music 로고 또는 "재생 불가" ② 그 앞 곡에서 ⏭ → Spotify의 다른 곡이 들리지 않고 바로 그 곡 ③ 앞 곡이 끝날 때도 같음 ④ YouTube Music 검색에 노래가 나오는지, 안 나오면 자가 진단 ⑤ 움직이는 커버(Canvas 없는 곡) ⑥ 폰·커버 화면이 아닌 폰 모양 창에서 Canvas 둘레 색 ⑦ NEO JAPAN ディストピア 줄.
 - 실제 답으로 확인(GitHub 러너, 미국, `FallbackLiveProbe.rowsAndAlbumRoute`, 실행 49068369324): 새 순서로 읽은 검색 줄이 노래는 노래로, 앨범 줄(`row browse ALBUM`)은 앨범으로 나옴. 앨범 길만으로 BLOODY STREAM(Coda 싱글 페이지 → 262초 ATV), il vento d'oro(Golden Wind O.S.T vol.1 페이지), 夜に駆ける(THE BOOK 페이지)를 모두 찾음. 한국 휴대폰의 답은 여전히 못 봄.
 - 전체 테스트(클라우드, 12-13): 단위 1238개 통과, 동작 테스트 17개 중 `BehaviourTest` CV1·CV1b만 실패(위의 뒤집은 규칙) → 고친 뒤 통과.
+
+### 2.8.2: 설정 가사 출처 목록, 가사 화면에서 위로 쓸 때 겹침, NEO JAPAN 잘림 기록 (12-13, 스레드 "Fix missing lyrics lines and source list", 브랜치 `claude/project-thread-7wl1xi`, lrksn9 3840eeec 위)
+
+사용자 12-13: "가사 출처 다시 정리했을텐데 여기 안바뀜"(설정 > 가사 화면), "가사화면에서 스크롤 업 했을때 겹침"(폰, 화면 2장), NEO JAPAN "여기 누락"(1:56 화면에서 목록이 ディストピア에서 끝나고 바로 출처 줄).
+
+원인과 바꾼 것:
+- 출처 목록(73876b4e): b84부터 yure.me·티스토리·다른 블로그는 `Fill`이 한 차례(`WebTop`, 셋 중 첫 자리)로 묻는데, 설정 목록은 셋을 따로 보여 줌. 이제 한 줄 "웹 (yure.me·티스토리·블로그)", 스위치 하나(`LyricsPrefs.WEB_ROW`, `rows`/`rowOn`/`setRow`/`setRowOrder`). 저장은 예전처럼 세 id라 이전 순서·스위치 그대로. 셋 중 하나만 꺼져 있었으면 줄은 켜짐으로 보이고, 줄을 끄고 켜면 셋 다 바뀜.
+- 겹침(b1a16d2a): 가사 화면에서 위로 쓸면 작은 플래토가 맨 위(머리줄 자리)로 가는데, 머리줄(작은 커버, 제목, ＋)은 그대로 그려짐(⋮만 사라졌음). 이제 시트가 오르는 만큼 머리줄(`headerAlpha`)과 작은 커버(`PlayerLayout.thumbK` → `CoverStage` `coverK`)가 사라짐. 배경·미러·플레이어 쪽 시트의 큰 커버는 그대로.
+- NEO JAPAN 잘림(06a86cbf, 고친 것 아님): NetEase·blog.naver.com이 클라우드에서 막혀 데이터를 못 봄. `Pairs.retime`은 페이지에 없는 싱크 줄을 남기므로(30% 미만 덮인 줄), 코드로는 NetEase 답 자체가 거기서 끝났을 가능성이 큼(추정). 자가 진단 "lyrics: now playing"에 ① 보이는 가사의 마지막 3줄과 시간 ② 이번 실행의 페이지-싱크 맞춤 최근 4번(`Pairs.Log`: 싱크 줄 수와 마지막 줄, 페이지 줄 수·찾은 수, 뺀 페이지 줄, 결과 끝)을 적음. 저장된 가사면 맞춤이 안 돌아 "none"이라 적고 "가사 출처 > 다시 찾기 뒤 다시"를 안내.
+
+테스트(새로, 지우거나 약화한 것 없음): `SettingsTest.theWebPagesAreOneRowInTheSettingsList`, `LayoutTest.sheetFromTheLyricsLeavesNothingUnderTheRaisedBlock`(모든 기기의 한 칸 가사 화면, 시트 0~1 21단계: 작은 플래토 상자가 머리줄·작은 커버에 닿으면 둘 다 0.25 이하, 다 올라가면 0), `FillTest.eachRetimeIsDescribedForTheSelfTest`.
+
+[실기기] ① 설정 > 가사 > 번역·발음 채우기에 "웹 (yure.me·티스토리·블로그)" 한 줄 ② 폰 가사 화면에서 위로 쓸 때 머리줄·작은 커버가 작은 플래토 밑에 안 보임 ③ NEO JAPAN을 가사 출처 > 다시 찾기 후 1:56 지나서 자가 진단 보내기(잘림 원인 확인용).
