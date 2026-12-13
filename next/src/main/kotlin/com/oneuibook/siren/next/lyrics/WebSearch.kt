@@ -396,25 +396,38 @@ object WebPage {
         // the line's sound is read against the line's own kana first: a short Korean word such as 누구보다도, 찌릿찌릿,
         // 콩닥콩닥 has only syllables Japanese also gives, so the syllable rule ([koreanScore]) took it for a pronunciation
         // and the line was dropped. The syllable rule stays for lines whose kana don't tell (kanji, too few kana)
+        // (2.8.2, user 12-13 on b105, Vaundy NEO JAPAN "여기 누락": ディストピア stood bare between translated lines. A line
+        // written in katakana alone is a loanword, and its Korean is the same word, 디스토피아: the translation is the
+        // sound, so sounding like the line does not make it a pronunciation to drop: where the line has both Korean
+        // lines, and where it has one on a page whose other one-line lines are translations, not sounds)
+        val ones = block.filter { it.ko.size == 1 && !isLoanword(it.orig) }.mapNotNull { u -> (if (japanese) Pairs.kanaSound(u.orig) else null)?.let { Pairs.soundsLike(it, u.ko[0]) >= SOUND_SHARE } }
+        val onesTranslate = ones.count { !it } > ones.count { it }
         for (u in block) {
             val sound = if (japanese) Pairs.kanaSound(u.orig) else null
             fun isSound(h: String) = Pairs.soundsLike(sound!!, h) >= SOUND_SHARE
+            val loan = isLoanword(u.orig)
             if (u.ko.size == 2) {
                 var tr = if (transSecond) u.ko[1] else u.ko[0]
                 var pr = if (transSecond) u.ko[0] else u.ko[1]
                 if (sound != null) {
-                    if (isSound(tr)) { if (isSound(pr)) continue; val t = tr; tr = pr; pr = t }
+                    if (isSound(tr)) { if (isSound(pr)) { if (!loan) continue } else { val t = tr; tr = pr; pr = t } }
                 } else if (japanese && koreanScore(tr) < 0.12 && LyricsText.norm(tr).length >= 4) continue
                 out.add(PageLine(u.orig, tr, pr))
             } else {
                 val tr = u.ko[0]
                 // a Japanese line's only Hangul line may be its pronunciation, not a translation
-                if (if (sound != null) isSound(tr) else japanese && koreanScore(tr) < 0.12) continue
+                if (if (sound != null) isSound(tr) && !(loan && onesTranslate) else japanese && koreanScore(tr) < 0.12) continue
                 out.add(PageLine(u.orig, tr))
             }
         }
         // a page of pronunciation lines only: nothing
         return if (out.size * 2 < block.size) emptyList() else out
+    }
+
+    /** A line written in katakana alone (two or more; spaces, marks and digits aside): a loanword, whose Korean is its sound. */
+    internal fun isLoanword(line: String): Boolean {
+        val letters = line.filter { it.isLetter() || it == 'ー' }
+        return letters.length >= 2 && letters.all { it in '\u30A0'..'\u30FF' }
     }
 
 }

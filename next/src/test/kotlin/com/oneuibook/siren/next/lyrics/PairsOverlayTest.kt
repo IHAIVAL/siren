@@ -208,6 +208,29 @@ class PairsOverlayTest {
             "하지만", "콩닥콩닥", "따뜻하네", "그것이", "대뇌의 생각엔"), o.lines.map { it.trans })
     }
 
+    /**
+     * 2.8.2 (user 12-13 on b105, Vaundy NEO JAPAN, screenshots "여기 누락"): ディストピア stood bare between translated
+     * lines. Its translation, 디스토피아, is the same word as its sound, so the page reader had dropped it as the line's
+     * pronunciation. A line in katakana alone keeps it: on a page of translations, and where a page gives both lines.
+     */
+    @Test fun aLoanwordLineKeepsItsTranslation() {
+        val neo = listOf("僕らは集うNEO JAPAN" to "우리들은 Neo Japan에 모여", "言いがかりも" to "누명을 써도", "ここなら大丈夫さ" to "여기라면 괜찮아",
+            "ディストピア" to "디스토피아", "否 気づかぬが 仏、みな身につけるわ" to "아니, 모르고 있는 게 지복, 다들 몸에 익힐거야", "自動で" to "자동으로",
+            "気にせず無能へ" to "신경쓰지말고 무능하게")
+        val page = "<html><body>" + neo.joinToString("") { (o, ko) -> "<p>$o</p><p>$ko</p>" } + "</body></html>"
+        val pairs = WebPage.pagePairs(page)
+        assertEquals(neo.map { it.first }, pairs.map { it.orig })
+        assertEquals(PageLine("ディストピア", "디스토피아"), pairs[3])
+        // (a page that gives each line its sound and its meaning: the loanword's two lines are the same word)
+        val both = "<html><body>" + listOf(Triple("言いがかりも", "이이가카리모", "누명을 써도"), Triple("ここなら大丈夫さ", "코코나라 다이죠-부사", "여기라면 괜찮아"),
+            Triple("ディストピア", "디스토피아", "디스토피아"), Triple("自動で", "지도-데", "자동으로"), Triple("気にせず無能へ", "키니세즈 무노-에", "신경쓰지말고 무능하게"))
+            .joinToString("") { (o, pr, ko) -> "<p>$o</p><p>$pr</p><p>$ko</p>" } + "</body></html>"
+        val p2 = WebPage.pagePairs(both)
+        assertEquals("the loanword's line is not left out", 5, p2.size)
+        assertEquals("디스토피아", p2[2].ko)
+        assertTrue(WebPage.isLoanword("ディストピア") && WebPage.isLoanword("ネオ・ジャパン!") && !WebPage.isLoanword("ジリジリと") && !WebPage.isLoanword("NEO JAPAN") && !WebPage.isLoanword("ア"))
+    }
+
     /** b87: a page of the lines' sounds only still gives nothing (the sound is never shown as a translation). */
     @Test fun aPageOfSoundsOnlyStillGivesNothing() {
         val sounds = "<html><body>" + listOf("誰よりも" to "다레요리모", "ジリジリ" to "지리지리", "トクトク" to "토쿠토쿠", "あたたかいね" to "아타타카이네",
