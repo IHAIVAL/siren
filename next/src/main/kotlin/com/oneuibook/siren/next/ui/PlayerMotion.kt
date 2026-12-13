@@ -46,15 +46,31 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     fun drag(a: Animatable<Float, *>, delta: Float) = scope.launch { a.snapTo((a.value + delta).coerceIn(0f, 1f)) }
 
     /** The finger let go at [velocity] (progress units a second): to the end it was flung to, else the nearer one. */
-    fun release(a: Animatable<Float, *>, velocity: Float) = run(a, Settle.target(a.value, velocity))
+    fun release(a: Animatable<Float, *>, velocity: Float): kotlinx.coroutines.Job {
+        val to = Settle.target(a.value, velocity)
+        // (the song info or the queue pulled up by hand and let go on its way up is opened as a tap opens it)
+        if (a === sheet && to >= 1f) grow()
+        return run(a, to)
+    }
 
     fun toggleLyrics() {
         if (pick(Panel.LYRICS)) return
         // (b32, user "가사 안눌림": beside the cover the queue has the lyrics' place, so its lyrics button gives the place
         // back, old setPanel(1): the lyrics are there under the queue as it goes)
         if (onePane && sheet.targetValue > 0f) { scope.launch { lyrics.snapTo(1f) }; run(sheet, 0f); return }
-        runLyrics(if (lyrics.targetValue > 0.5f) 0f else 1f)
+        val to = if (lyrics.targetValue > 0.5f) 0f else 1f
+        if (to == 1f) grow()
+        runLyrics(to)
     }
+
+    /**
+     * Settings > 화면 (user 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로"): the player beside the
+     * pages takes the whole window as its lyrics, song info or queue is opened; the screen sets it (the split, the
+     * setting on). Closing them leaves the player as wide as it is.
+     */
+    var growForPanel = false
+
+    private fun grow() { if (growForPanel && expand.targetValue < 0.5f) run(expand, 1f) }
 
     /** The lyrics' run time for a whole way (old: 520 ms on the wide full window, 380 elsewhere); the screen sets it. */
     var lyricsMs = LyricsIn.MS
@@ -147,6 +163,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         // (old setPanel(2): the queue asked for as the first while it is the second moves over)
         if (second == Panel.QUEUE) dropSecond()
         info = false
+        grow()
         val up = run(sheet, 1f)
         if (onePane && lyrics.targetValue > 0f) scope.launch { up.join(); if (sheet.value > 0.99f && !info) lyrics.snapTo(0f) }
     }
@@ -180,6 +197,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
         if (pick(Panel.INFO)) return
         if (!info) infoOverQueue = sheet.targetValue > 0.5f
         info = true
+        grow()
         run(sheet, 1f)
     }
 

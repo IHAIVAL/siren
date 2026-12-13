@@ -75,4 +75,37 @@ class PlayerDriveTest {
         d.reset(false)
         assertFalse(d.state().isOpen)
     }
+
+    /**
+     * 2.8.7 (user 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로"): with the setting on, the player
+     * beside the pages takes the whole window as its lyrics, queue or song info opens, by a tap or a pull let go on its
+     * way up; closing them leaves it wide; with the setting off nothing grows.
+     */
+    @Test fun thePlayerBesideThePagesGrowsAsAPanelOpensOnlyWhenAskedTo() {
+        val ways = listOf<Pair<String, (PlayerMotion) -> Unit>>(
+            "lyrics" to { it.toggleLyrics() },
+            "queue" to { it.toggleSheet() },
+            "queue, the strip beside its text" to { it.sheetUpOrDown() },
+            "queue, the lyrics' button" to { it.openQueue() },
+            "song info" to { it.openInfo() },
+            "pulled up and let go" to { it.drag(it.sheet, 0.6f); it.release(it.sheet, 0f) },
+        )
+        for (onePane in listOf(false, true)) for ((name, open) in ways) {
+            val off = motion(onePane); off.run(off.open, 1f)
+            open(off)
+            assertEquals("$name ($onePane): the setting off, the split stays", 0f, off.expand.value, 0f)
+            val on = motion(onePane); on.growForPanel = true; on.run(on.open, 1f)
+            open(on)
+            assertEquals("$name ($onePane): the whole window", 1f, on.expand.value, 0f)
+            assertTrue("$name ($onePane): and the panel is open", on.lyrics.value == 1f || on.sheet.value == 1f)
+        }
+        val m = motion(true); m.growForPanel = true; m.run(m.open, 1f)
+        m.toggleLyrics(); m.toggleLyrics()
+        assertEquals("the lyrics shut", 0f, m.lyrics.value, 0f)
+        assertEquals("shutting does not bring the split back", 1f, m.expand.value, 0f)
+        m.run(m.expand, 0f)
+        m.drag(m.sheet, 0.2f); m.release(m.sheet, 0f)
+        assertEquals("a pull let go on its way back down opens nothing", 0f, m.sheet.value, 0f)
+        assertEquals("and grows nothing", 0f, m.expand.value, 0f)
+    }
 }

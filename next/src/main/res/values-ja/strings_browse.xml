@@ -298,4 +298,6 @@
     <string name="ytm_library_signin">YouTube Musicにログインするとライブラリが表示されます。</string>
     <string name="ytm_library_empty">まだ何もありません。</string>
     <string name="ytm_library_failed">YouTube Musicのライブラリを読み込めませんでした。</string>
+    <string name="panel_expand">歌詞・曲情報・次に再生を開くと全画面に</string>
+    <string name="panel_expand_note">スプリットビューで歌詞、曲情報、次に再生を開くと、プレーヤーが全画面に広がります。</string>
 </resources>

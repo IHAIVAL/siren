@@ -375,6 +375,10 @@ private fun Appearance(m: BrowseModel) {
             Option(stringResource(name), unfold == k) { unfold = k; m.prefs.edit().putString(com.oneuibook.siren.next.UNFOLD_PLAYER, k).apply() }
         }
     }
+    // (user 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로": off as it was)
+    var panelExpand by remember { mutableStateOf(Looks.panelExpand) }
+    Group(null) { Toggle(BIcon.SIDEBAR, stringResource(R.string.panel_expand), panelExpand) { panelExpand = it; Looks.set(m.prefs, Looks.PANEL_EXPAND, it) } }
+    Caption(stringResource(R.string.panel_expand_note))
     // accent: seven colours, the phone's, a custom one, the playing cover's (5 to a row)
     Group(stringResource(R.string.set_accent)) {
         Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

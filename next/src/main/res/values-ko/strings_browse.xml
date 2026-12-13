@@ -298,4 +298,6 @@
     <string name="ytm_library_signin">YouTube Music에 로그인하면 보관함이 보여요.</string>
     <string name="ytm_library_empty">아직 아무것도 없어요.</string>
     <string name="ytm_library_failed">YouTube Music 보관함을 불러오지 못했어요.</string>
+    <string name="panel_expand">가사·곡 정보·다음 재생을 열 때 전체화면으로</string>
+    <string name="panel_expand_note">스플릿뷰에서 가사, 곡 정보, 다음 재생을 열면 플레이어가 전체화면으로 넓어져요.</string>
 </resources>

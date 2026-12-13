@@ -21,6 +21,8 @@ object Looks {
     const val APPLE_MOTION = "apple_motion"
     /** b83 item 4 (Settings > 콘텐츠 > Canvas since 2.8.7; was the main page's test group): the moving cover asked for and shown even where a Canvas exists. */
     const val MOTION_FIRST = "motion_over_canvas"
+    /** User 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로": the split player takes the whole window when one of them is opened. */
+    const val PANEL_EXPAND = "panel_expand"
 
     var showTotal by mutableStateOf(false)
         private set
@@ -33,6 +35,8 @@ object Looks {
     var appleMotion by mutableStateOf(true)
         private set
     var motionFirst by mutableStateOf(false)
+        private set
+    var panelExpand by mutableStateOf(false)
         private set
 
     /**
@@ -107,10 +111,11 @@ object Looks {
         appleArtist = p.getBoolean(APPLE_ARTIST, true)
         appleMotion = p.getBoolean(APPLE_MOTION, true)
         motionFirst = p.getBoolean(MOTION_FIRST, false)
+        panelExpand = p.getBoolean(PANEL_EXPAND, false)
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on }
     }
 }

@@ -191,6 +191,8 @@ fun PlayerScreen(
     }
     // (no sheet's way in the layout: the queue and the song info are panes beside the cover, one at a time, old `wide`)
     motion.onePane = lay.sheetTravel <= 1f
+    // (the self test's own run keeps the split it is measuring: its steps are not a finger's wish to see more)
+    motion.growForPanel = kind.split && com.oneuibook.siren.next.settings.Looks.panelExpand && !com.oneuibook.siren.next.selftest.SelfTest.running
     // (old tabletFull: the tablet on its side with the player on the whole window; there a second pane opens beside the
     // first. Leaving it, or the first pane closing by itself, takes the second along: old dropPane2Now / setPanel(0))
     val panes = kind == WindowKind.TABLET_SPLIT && motion.expand.value >= 0.999f && motion.open.value >= 0.95f
