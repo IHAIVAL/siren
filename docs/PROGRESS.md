@@ -5319,3 +5319,56 @@ P2:
 - [ ] chase(batta) 폴백: 번역 가사가 붙는지 (이 변경으로 고쳐진다는 확인은 없음)
 - [ ] 로그아웃 상태에서 폴백 스위치 켜기 → 로그인 창, 로그인 뒤 켜짐. 로그아웃 → 안내가 뜨고 폴백이 멈춤
 - 앱 배선(`SirenApp.startStandIn`, `lyrics.asks`, 설정의 스위치 줄)은 자동 테스트가 없음.
+
+#### 2.8.3 추가: YouTube Music 검색 구성, 곡 줄의 ⋮ 메뉴, 커버 화질 (12-13 16:22~16:30 KST 제보)
+
+제보: "똑같은 괴꽃 검색시 뜨는 정보 차이."(Siren 검색 화면 + YouTube 앱 화면), "빗코드 검색결과도 참고"(BitChord의 Videos 탭),
+"유튭뮤 검색 결과에도 삼점메뉴 넣기"(검색 줄과 YouTube Music 재생목록 페이지의 줄), "썸네일로 만든 앨범커버 화질은 이게 최선이야?".
+
+확인한 것:
+
+- 사용자 화면(16:21)의 "노래" 목록에는 팬이 올린 가사 영상·라이브 영상·커버가 위에 있고 노래(常熱 등)는 그 아래였다.
+  로그인 상태의 한국 답은 선반 없는 한 목록으로 오고(자가 진단 15:50 "shelves [], 25 rows") 줄마다 종류는 `videoType`
+  (ATV = 음원, OMV = 공식 영상, UGC = 올린 영상)로만 구분된다. 앱은 그 줄을 전부 SONG으로 읽어 한 목록에 그렸다.
+- BitChord의 방식(코드 복사 없음, `/home/user/ref/BitChord` 읽기만): 종류마다 필터 하나를 붙인 검색 요청(전체/노래/동영상/앨범/
+  아티스트/재생목록), 전체 탭은 종류별로 묶음.
+- 커버: 곡의 커버(googleusercontent)는 주소에 크기가 들어 있고 544×544로 받고 있었다. 영상 줄의 그림(i.ytimg.com)은 줄에 실린
+  것 그대로나 480×360(4:3, 위아래 검은 띠)이었다.
+
+바꾼 것:
+
+- `YtmItem.isVideo` / `official`. `browse/YtmSearch.kt`: 답의 줄을 **노래**(`ytmSongs`)와 **동영상**(`ytmVideos`, 공식 영상 먼저)으로
+  나눠 노래를 위에, 동영상은 제 제목 아래 따로. 동영상 줄(`YtmVideoRow`)은 16:9 그림(mqdefault), 제목, "올린 이 • 조회수"
+  (`ytmVideoLine`: 앞의 "동영상" 낱말과 길이를 뺌), 끝에 길이(`ytmLength`), ⋮. YouTube Music만 검색할 때(검색 범위 = YouTube Music)
+  위에 **전체 / 노래 / 동영상 / 앨범 / 아티스트** 탭(`YtmTab`, `SegmentedPicker`; 탭마다 `YtmCatalog.searchList(q, params)` 한 번,
+  `PARAMS_VIDEOS`, `PARAMS_ALBUMS` 새로). 전체 탭은 노래 8줄 + 동영상 5줄에 "모두 보기"가 그 탭으로. 다른 소스와 함께 볼 때는
+  탭 없이 노래 5줄 + 동영상 3줄.
+- `YtmCatalog.searchOnce`: 곡 필터의 줄을 먼저(YouTube Music이 곡에 매긴 순서), 그다음 일반 답의 줄. 같은 곡이 양쪽에 있으면 자리는
+  그대로 두고 빈 칸(앨범, 길이 등)만 다른 쪽 줄에서 채움(`SearchBuilder.filled`).
+- ⋮ 메뉴: `ItemMenu.isYtmSong`(검색 줄 `YTM_ROW`, 페이지 줄 ysong/yvideo). `TrackRow`와 앨범 페이지의 `Song` 줄에 ⋮, `ItemSheets`에
+  YouTube Music 곡의 메뉴: 재생, **다음에 재생**(`LocalPlayback.playNext`: 재생 중인 곡 바로 뒤. 폰 플레이어가 재생 중일 때만 되고
+  Spotify가 재생 중이면 "지금은 넣을 수 없어요" 안내), 공용 플레이리스트에 추가, 앨범으로 이동, 아티스트로 이동, 곡 라디오, 공유.
+  Spotify 대기열·Spotify 재생목록 추가·"Spotify에서 열기"는 넣지 않음(Spotify 곡만 받음).
+- 커버: `ytm/YtmArt.kt`(주소만 다루는 순수 함수). 플레이어 커버(`TrackArtStore.cached`)는 곡이면 1200×1200, 영상이면
+  maxresdefault(1280×720) → hq720 → (줄에 실린 것) → sddefault → hqdefault 순서로 받아지는 첫 번째. 영상 그림은 가운데 정사각형으로
+  자름(4:3이면 검은 띠 없는 16:9 띠의 높이, `YtmArt.square`). 디스크에는 가장 큰 주소의 이름으로 저장해 전에 받은 작은 것을 쓰지 않고,
+  거울 시트도 같은 이름을 씀(`sheetKey`). 페이지 머리 그림(`YtmPages.bigThumb`)도 영상이면 가장 큰 것부터(`Images.bytes`가 없으면
+  아래로). `Track.artUrl` 자체는 그대로(잠금 화면·알림은 그 주소를 그대로 씀).
+
+일부러 바꾼 테스트: `YtmCatalogTest.searchKeepsSongsVideosAndCardsApartAndSkipsPodcasts`의 곡 순서
+(`6ZUIwj3FgUY, Y8JFxS1HlDo, KkW4bJ9C0eA` → `Y8JFxS1HlDo, KkW4bJ9C0eA, 6ZUIwj3FgUY`: 곡 필터의 줄이 먼저), `YtmPagesTest`의 bigThumb
+(영상 그림은 이제 가장 큰 것을 물음. 영상 주소가 아닌 것은 그대로라는 줄은 남김). 새 테스트: `YtmArtTest`, `ArtTest`의 YouTube 커버 둘,
+`YtmSearchOrderTest`의 다섯(사용자 화면의 줄 그대로), `YtmSongMenuTest`, `LocalPlaybackTest`의 다음에 재생 둘, `FallbackLiveProbe.kindFilters`.
+
+테스트를 쓰다 알게 된 것: Robolectric에서 화면을 띄운 채 테스트가 끝나기 직전에 전역 상태(`ytmTab`)를 바꾸면, 메인 루퍼에 남은
+한 단계가 버려져 그 JVM의 뒤 테스트들이 전부 "불러오는 중"에 멈춘다(앱의 문제가 아님). 화면을 내린 뒤 상태를 되돌리고 루퍼를 비운다.
+
+확인 안 된 것([실기기]):
+
+- [ ] YouTube Music 검색(로그인): 노래가 위, 동영상은 따로 16:9 줄, 공식 영상이 먼저
+- [ ] 검색 범위를 YouTube Music으로: 전체/노래/동영상/앨범/아티스트 탭이 각각 줄을 보여 줌
+- [ ] 검색 줄과 YouTube Music 재생목록·앨범 페이지의 줄에 ⋮, 메뉴의 각 항목(특히 "다음에 재생")
+- [ ] YouTube Music 곡·영상의 플레이어 커버가 선명하고 영상 커버에 검은 띠가 없음
+- 인증 표시와 올린 날짜는 넣지 않음: 사용자 화면의 YouTube Music 줄에는 "올린 이 • 조회수"만 있고 날짜가 없다. 인증 표시가 답에
+  오는지는 확인하지 않았다.
+- 앱 배선(`AppShell.ytmNext/ytmRadio`, `PlayRouter.playNext`)은 자동 테스트가 없음.
