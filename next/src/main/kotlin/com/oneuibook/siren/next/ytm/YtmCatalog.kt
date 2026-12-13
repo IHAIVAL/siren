@@ -264,6 +264,18 @@ class YtmCatalog(
             val list = ArrayList<JSONObject>()
             YtmParse.rowsOf(res, list)
             for (r in list.take(rows)) sb.append("  ").append(YtmParse.rowShape(r)).append('\n')
+            // (b106's report: songs read off an album's page came without their lengths when signed in; the first
+            // album's page, its rows as they came with their fixed columns, where the length is)
+            if (params == null) list.firstNotNullOfOrNull { r -> YtmParse.listItem(r)?.takeIf { it.kind == YtmKind.ALBUM } }?.let { al ->
+                val page = try { browse(al.id) } catch (e: YtmError) { sb.append("album page '").append(al.title.take(28)).append("': failed, ").append(e.message).append('\n'); null }
+                if (page != null) {
+                    val tr = ArrayList<JSONObject>()
+                    YtmParse.rowsOf(page, tr)
+                    sb.append("album page '").append(al.title.take(28)).append("': ").append(tr.size).append(" rows\n")
+                    for (r in tr.take(3)) sb.append("  ").append(YtmParse.rowShape(r)).append(", fixed ").append(r.optJSONArray("fixedColumns")?.toString()?.take(220) ?: "none")
+                        .append(", read as ").append(YtmParse.listItem(r)?.let { "${it.durationMs / 1000}s by '${it.artist.take(20)}'" } ?: "-").append('\n')
+                }
+            }
         }
         return sb.toString().trimEnd()
     }
