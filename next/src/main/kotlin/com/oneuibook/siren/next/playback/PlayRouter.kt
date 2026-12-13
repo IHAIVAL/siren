@@ -28,13 +28,21 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
         val q = mixedOn
         when {
             q != null -> q.next()
+            // (폴백 모드: a song standing in for a Spotify list's song: the list's next song, not the stand-in's own list)
+            standIn?.next() == true -> {}
             local.owns -> local.next()
-            // (폴백 모드 with an account that can't play through Spotify: the songs after this one from YouTube Music)
-            skipFallback?.invoke() == true -> {}
-            else -> { moved(); spotify.next() }
+            else -> { moved(1); spotify.next() }
         }
     }
-    override fun previous() { val q = mixedOn; when { q != null -> q.prev(); local.owns -> local.previous(); else -> { moved(); spotify.previous() } } }
+    override fun previous() {
+        val q = mixedOn
+        when {
+            q != null -> q.prev()
+            standIn?.previous() == true -> {}
+            local.owns -> local.previous()
+            else -> { moved(-1); spotify.previous() }
+        }
+    }
     override fun seek(ms: Long) = when { local.owns -> local.seek(ms); else -> spotify.seek(ms) }
     override fun toggleShuffle() { val q = mixedOn; when { q != null -> q.toggleShuffle(); local.owns -> local.toggleShuffle(); else -> spotify.toggleShuffle() } }
     override fun cycleRepeat() { repeat() }
@@ -45,46 +53,40 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
     /** The sleep timer's fade: the level of this phone's own sound. */
     fun setLevel(k: Float, web: (Float) -> Unit) { if (local.owns) local.setLevel(k) else web(k) }
 
+    /** 폴백 모드's stand-in for a song of a Spotify list ([com.oneuibook.siren.next.ytm.ListFallback]), while one plays. */
+    interface StandIn {
+        /** ⏭ / ⏮ while the stand-in plays: true when the list took it. */
+        fun next(): Boolean
+        fun previous(): Boolean
+        /** Another play took the player: the list is not followed any more. */
+        fun clear()
+    }
+    var standIn: StandIn? = null
+    /** The stand-in itself is being started: that play does not put the list away. */
+    var standingIn = false
+
     /**
-     * 폴백 모드 ([com.oneuibook.siren.next.ytm.YtmFallback]): asked before Spotify is, with the songs and the tapped one;
-     * true when it took the play (an account that can't play through Spotify).
+     * A Spotify list is asked for ([com.oneuibook.siren.next.ytm.ListFallback] keeps it): its place (a playlist or album
+     * uri, or null), its songs and the tapped one (exact false: none was tapped, the list's own play button). True when
+     * 폴백 모드 took the play (nothing plays through Spotify now).
      */
-    var fallback: ((uris: List<String>, index: Int) -> Boolean)? = null
+    var listAsked: ((contextUri: String?, uris: List<String>, index: Int, exact: Boolean) -> Boolean)? = null
 
-    /** ⏭ on Spotify, asked first: true when 폴백 모드 took it (an account that can't play through Spotify). */
-    var skipFallback: (() -> Boolean)? = null
+    /** The user moved Spotify to another song: ⏭ (1) or ⏮ (-1). */
+    var moved: (dir: Int) -> Unit = {}
 
-    /** The user moved Spotify to another song (⏭ ⏮, a tapped song): 폴백 모드's watch leaves that change alone. */
-    var moved: () -> Unit = {}
-
-    /** The last Spotify play asked (its songs, the tapped one, when): a play problem right after it goes to the fallback. */
-    var lastAsked: Triple<List<String>, Int, Long>? = null
-        private set
-
-    /** [lastAsked] if it was asked within [withinMs] of [now], then forgotten (one problem, one fallback). */
-    fun takeAsked(now: Long, withinMs: Long = 20_000L): Pair<List<String>, Int>? {
-        val a = lastAsked ?: return null
-        lastAsked = null
-        return if (now - a.third <= withinMs) a.first to a.second else null
-    }
-
-    private fun asked(uris: List<String>, index: Int): Boolean {
-        moved()
-        if (uris.isEmpty()) { lastAsked = null; return false }
-        lastAsked = Triple(uris, index, android.os.SystemClock.elapsedRealtime())
-        return fallback?.invoke(uris, index) == true
-    }
+    private fun asked(contextUri: String?, uris: List<String>, index: Int, exact: Boolean = true): Boolean = listAsked?.invoke(contextUri, uris, index, exact) == true
 
     fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {
         val at = fallbackUris.indexOf(offsetUri).takeIf { it >= 0 } ?: fallbackIndex
-        if (asked(fallbackUris, at)) return
+        if (asked(contextUri, fallbackUris, at, offsetUri != null)) return
         mixed?.clearActive()
         local.stopForOther()
         spotify.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
     }
 
     fun playUris(uris: List<String>, index: Int) {
-        if (asked(uris, index)) return
+        if (asked(null, uris, index)) return
         mixed?.clearActive()
         local.stopForOther()
         spotify.playUris(uris, index)
@@ -92,13 +94,15 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
 
     /** On-device songs from the [index]-th; [sourceKey] / [sourceTitle]: the album or artist they are played from. */
     fun playLocal(list: List<LocalSong>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) {
-        mixed?.clearActive()
+        // (폴백 모드's own stand-in leaves the list it stands in, and a shared playlist's queue, as they are)
+        if (!standingIn) { mixed?.clearActive(); standIn?.clear() }
         local.play(list, index, sourceKey, sourceTitle, shuffle)
     }
 
     /** A YouTube Music song's radio (user 12-12): [seed] plays, its radio follows, named [name]. */
     fun playYtmRadio(seed: LocalSong, name: String) {
         mixed?.clearActive()
+        standIn?.clear()
         local.playRadio(seed, name)
     }
 

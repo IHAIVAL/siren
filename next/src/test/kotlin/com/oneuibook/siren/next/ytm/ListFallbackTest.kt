@@ -1,0 +1,354 @@
+package com.oneuibook.siren.next.ytm
+
+import com.oneuibook.siren.next.ytm.ListFallback.Act
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 폴백 모드 inside a Spotify list. The list is the playlist of the user's recordings (12-12 and 12-13, "JOJO's Bizarre
+ * Adventure"): SPIN, 死ぬか生きるか, Dance with STEEL BALL RUN, Theme of Stone Ocean, il vento d'oro, BLOODY STREAM,
+ * Heaven's falling down, STONE OCEAN, Distant Dreamer.
+ */
+class ListFallbackTest {
+    private val titles = listOf("SPIN", "死ぬか生きるか", "Dance with STEEL BALL RUN", "Theme of Stone Ocean", "il vento d'oro", "BLOODY STREAM",
+        "Heaven's falling down", "STONE OCEAN", "Distant Dreamer")
+    private val uris = titles.indices.map { "spotify:track:jojo$it" }
+    private val ctx = "spotify:playlist:jojo"
+    private var now = 0L
+    private val names: (String) -> YtmFallback.Want? = { u -> uris.indexOf(u).takeIf { it >= 0 }?.let { YtmFallback.Want(u, titles[it], "Artist $it", DUR) } }
+    private fun list() = ListFallback({ now }, names)
+
+    /** Spotify names the [i]-th song on this phone. */
+    private fun ListFallback.on(i: Int, heard: Long = 0, pos: Long = heard, playing: Boolean = true, shuffle: Boolean = false) =
+        this@ListFallbackTest.uris.let { all -> spotify(all[i], titles[i], "Artist $i", playing, pos, DUR, heard, shuffle, false, ctx, all.drop(i + 1)) }
+
+    /** The [i]-th song plays on Spotify for a while. */
+    private fun ListFallback.plays(i: Int) { assertNull(on(i)); now += 2000; assertNull(on(i, heard = 2000)); now += 28_000; assertNull(on(i, heard = 30_000)) }
+
+    /**
+     * User 12-13 "풀백 안하고 스킵됨" (recording 09:48): Theme of Stone Ocean played, ⏭, and Spotify showed Heaven's falling
+     * down at once: il vento d'oro and BLOODY STREAM were never shown, and neither went to YouTube Music.
+     */
+    @Test fun aSkipThatLandsPastSongsPlaysTheFirstOfThemFromYouTubeMusicAndGoesOnInOrder() {
+        val lf = list()
+        lf.asked(ctx, uris, 3)
+        lf.plays(3)
+        lf.moved(1)
+        now += 600
+        assertEquals("il vento d'oro stands in; Spotify, on another song by itself, lets go", Act.StandIn(4, 1, parked = true), lf.on(6))
+        lf.standingIn(4)
+        assertEquals(4, lf.standIn)
+        // (its end, or ⏭: BLOODY STREAM was passed over too, so it stands in without asking Spotify again)
+        assertEquals(Act.StandIn(5, 1), lf.from(4, 1, repeatAll = false))
+        lf.standingIn(5)
+        // (then the list is Spotify's again, from the song it had gone to)
+        assertEquals(Act.Spotify(6, 1), lf.from(5, 1, repeatAll = false))
+        assertTrue(lf.cant(uris[4]) && lf.cant(uris[5]))
+        assertFalse(lf.cant(uris[6]))
+    }
+
+    /** The same at a song's own end: the next song is passed over and the one after it starts. */
+    @Test fun aSongsEndThatLandsPastTheNextSongPlaysItFromYouTubeMusic() {
+        val lf = list()
+        lf.asked(ctx, uris, 3)
+        lf.plays(3)
+        now += DUR - 32_000
+        assertNull(lf.on(3, heard = DUR - 2000))
+        now += 2500
+        assertEquals(Act.StandIn(4, 1, parked = true), lf.on(6))
+    }
+
+    /** The recording's second half: ⏮ from Heaven's falling down landed on Theme of Stone Ocean. */
+    @Test fun aSkipBackThatLandsPastSongsPlaysTheOneBeforeAndGoesOnBackwards() {
+        val lf = list()
+        lf.asked(ctx, uris, 6)
+        assertNull(lf.on(6)); now += 2000; assertNull(lf.on(6, heard = 2000))
+        lf.moved(-1)
+        now += 600
+        assertEquals("BLOODY STREAM, the song before", Act.StandIn(5, -1, parked = true), lf.on(3))
+        lf.standingIn(5)
+        assertEquals("⏮ again: il vento d'oro, known not to play", Act.StandIn(4, -1), lf.from(5, -1, repeatAll = false))
+        assertEquals("⏭ instead: Heaven's falling down on Spotify", Act.Spotify(6, 1), lf.from(5, 1, repeatAll = false))
+        lf.standingIn(4)
+        assertEquals(Act.Spotify(3, -1), lf.from(4, -1, repeatAll = false))
+    }
+
+    /**
+     * User 12-13 "곡 누르면 정식곡 안나오고 다른거 나옴" (recording 09:50: BLOODY STREAM tapped, "JoJo Sonochino Kioku"
+     * played): the tapped song is the one that stands in, never a later one; when YouTube Music has it neither, nothing
+     * else plays in its place.
+     */
+    @Test fun aTappedSongSpotifyRefusesIsTheOneLookedUpAndNothingElsePlaysInItsPlace() {
+        val lf = list()
+        lf.asked(ctx, uris, 2)
+        lf.plays(2)
+        lf.asked(ctx, uris, 5)
+        now += 800
+        val act = lf.refused()
+        assertEquals(Act.StandIn(5, 0, parked = false), act)
+        assertNull("one problem, one stand-in", lf.refused())
+        assertNull("not on YouTube Music either: things stay as they are", lf.notFound(act!!, repeatAll = false))
+        // (found: its end goes on with the list's next song, on Spotify)
+        lf.standingIn(5)
+        assertEquals(Act.Spotify(6, 1), lf.from(5, 1, repeatAll = false))
+    }
+
+    /** Spotify may also start another song of the list instead of the tapped one, without a word. */
+    @Test fun aTappedSongSpotifyAnswersWithAnotherSongStandsIn() {
+        val lf = list()
+        lf.asked(ctx, uris, 2)
+        lf.plays(2)
+        lf.asked(ctx, uris, 4)
+        now += 300
+        assertNull("the song before the tap still shows: nothing yet", lf.on(2, heard = 30_000))
+        now += 700
+        val act = lf.on(6)
+        assertEquals(Act.StandIn(4, 0, parked = true), act)
+        assertTrue("the one between was passed over too", lf.cant(uris[5]))
+        // (on neither: the list goes on as Spotify itself did, through the other passed-over song)
+        assertEquals(Act.StandIn(5, 1), lf.notFound(act!!, repeatAll = false))
+    }
+
+    /** A late problem of a play whose song already plays starts nothing (b97). */
+    @Test fun aProblemAfterTheAskedSongPlaysIsNotARefusal() {
+        val lf = list()
+        lf.asked(ctx, uris, 3)
+        lf.plays(3)
+        assertNull(lf.refused())
+        // (nor one that comes long after the ask)
+        lf.asked(ctx, uris, 5)
+        now += ListFallback.ASK_MS + 1
+        assertNull(lf.refused())
+    }
+
+    /**
+     * User 12-13 "플리에서 풀백곡 누르면 다음재생이 플리가 아님": the list and its place stay; the songs after the stand-in are
+     * the playlist's own.
+     */
+    @Test fun whileAStandInPlaysTheListIsStillThePlaylist() {
+        val lf = list()
+        lf.asked(ctx, uris, 5)
+        lf.refused()
+        lf.standingIn(5)
+        assertEquals(ctx, lf.contextUri)
+        assertEquals(uris.drop(6), lf.after(5))
+        // (a row of 이어서 재생 tapped: that song, from Spotify)
+        assertEquals(Act.Spotify(7, 1), lf.at(7, 1))
+        // (the list's end: over with repeat off, back to its first song with repeat all)
+        assertNull(lf.from(uris.size - 1, 1, repeatAll = false))
+        assertEquals(Act.Spotify(0, 1), lf.from(uris.size - 1, 1, repeatAll = true))
+        assertNull("⏮ at the first song", lf.from(0, -1, repeatAll = true))
+    }
+
+    /**
+     * User 12-12 "넘기기 했을때 폴백이 안되고 걍 건너뛰어버림" (recording: ⏭ from SPIN onto 死ぬか生きるか; Spotify showed it at
+     * 0:00 for ~3 s and passed over it by itself): that song stands in, and only that one.
+     */
+    @Test fun aSongSpotifyShowsAndLeavesWithoutPlayingStandsIn() {
+        val lf = list()
+        lf.asked(ctx, uris, 0)
+        lf.plays(0)
+        lf.moved(1)
+        now += 500
+        assertNull(lf.on(1))
+        now += 1000
+        assertNull(lf.on(1))
+        now += 2000
+        assertEquals(Act.StandIn(1, 1, parked = true), lf.on(2))
+        lf.standingIn(1)
+        assertEquals("the song Spotify went on to is asked of Spotify after it", Act.Spotify(2, 1), lf.from(1, 1, repeatAll = false))
+    }
+
+    @Test fun theUsersOwnSkipsAndSongsThatPlayedAreLeftAlone() {
+        val lf = list()
+        lf.asked(ctx, uris, 1)
+        assertNull(lf.on(1))
+        // ⏭ twice, quickly: both changes are the user's, each onto the next song
+        lf.moved(1); now += 300; assertNull(lf.on(2))
+        lf.moved(1); now += 300; assertNull(lf.on(3))
+        // a song that played goes on to the next at its end
+        now += 1000; assertNull(lf.on(3, heard = 1500))
+        now += DUR; assertNull(lf.on(3, heard = DUR - 500))
+        now += 1000; assertNull(lf.on(4))
+        // paused at its start: never a stand-in, however long
+        val p = list()
+        p.asked(ctx, uris, 1)
+        assertNull(p.on(1, playing = false))
+        now += 60_000
+        assertNull(p.on(1, playing = false))
+        now += 1000
+        assertNull(p.on(2))
+    }
+
+    /** A jump the app did not make (another device's remote, the Spotify app) is not a song passed over. */
+    @Test fun aJumpFromOutsideIsNotAPassedOverSong() {
+        val lf = list()
+        lf.asked(ctx, uris, 2)
+        lf.plays(2)
+        now += 5000
+        assertNull(lf.on(7))
+        // (a ⏭ long ago does not make a later jump its own)
+        lf.plays(7)
+        lf.moved(1)
+        now += ListFallback.MOVE_MS + 1
+        assertNull(lf.on(3))
+    }
+
+    @Test fun aSongStuckAtItsStartWhilePlayingStandsIn() {
+        val lf = list()
+        lf.asked(ctx, uris, 1)
+        assertNull(lf.on(1))
+        now += ListFallback.STALL_MS - 1
+        assertNull(lf.on(1))
+        now += 1
+        assertEquals(Act.StandIn(1, 1, parked = true), lf.on(1))
+        now += 5000
+        assertNull("once", lf.on(1))
+    }
+
+    /** With shuffle on the order is Spotify's own: only what the order does not need is read. */
+    @Test fun withShuffleOnOnlyTheTappedSongAndASongLeftUnplayedAreRead() {
+        val lf = list()
+        lf.asked(ctx, uris, 3)
+        lf.plays(3)
+        lf.moved(1)
+        now += 500
+        assertNull(lf.on(7, shuffle = true))
+        lf.asked(ctx, uris, 5)
+        now += 800
+        assertEquals(Act.StandIn(5, 0, parked = true), lf.on(1, shuffle = true))
+    }
+
+    /** Spotify plays a song under another id where it has two of it: the same song by its name, no stand-in. */
+    @Test fun theSameSongUnderAnotherIdIsTheSongAskedFor() {
+        val lf = list()
+        lf.asked(ctx, uris, 5)
+        now += 800
+        assertNull(lf.spotify("spotify:track:relinked", "BLOODY STREAM", "Artist 5", true, 0, DUR, 0, false, false, ctx))
+        now += 2000
+        assertNull(lf.spotify("spotify:track:relinked", "BLOODY STREAM", "Artist 5", true, 2000, DUR, 2000, false, false, ctx))
+        // (and the list goes on from its place)
+        now += DUR - 4000
+        lf.spotify("spotify:track:relinked", "BLOODY STREAM", "Artist 5", true, DUR - 1000, DUR, DUR - 1000, false, false, ctx)
+        now += 1500
+        assertEquals("the next song passed over is still seen", Act.StandIn(6, 1, parked = true), lf.on(8))
+    }
+
+    /** A list the app did not start (Spotify's own, another app's): the song left unplayed, then Spotify's own next songs. */
+    @Test fun aSongOfNoKnownListStandsInWithSpotifysOwnNextSongsAfterIt() {
+        val lf = list()
+        lf.plays(0)
+        lf.moved(1)
+        now += 500
+        assertNull(lf.on(1))
+        now += 3000
+        assertEquals(Act.StandIn(0, 1, parked = true), lf.on(2))
+        assertEquals(ctx, lf.contextUri)
+        assertEquals(listOf(uris[1], uris[2]) + uris.drop(3), lf.uris)
+        lf.standingIn(0)
+        assertEquals(Act.Spotify(1, 1), lf.from(0, 1, repeatAll = false))
+    }
+
+    /** The list's own play button with shuffle on: Spotify starts with any song, and none was passed over. */
+    @Test fun aShuffledListStartedWithNoSongNamedStartsAnywhere() {
+        val lf = list()
+        lf.asked(ctx, uris, 0, exact = false)
+        now += 700
+        assertNull(lf.on(6, shuffle = true))
+        // (a named song is the first one played even with shuffle on)
+        lf.asked(ctx, uris, 4)
+        now += 700
+        assertEquals(Act.StandIn(4, 0, parked = true), lf.on(2, shuffle = true))
+    }
+
+    /**
+     * After a stand-in the list is Spotify's again: the song Spotify was left on, paused, shows first. That is not its
+     * answer to the ask; the song it then starts is.
+     */
+    @Test fun theSongSpotifyWasLeftOnIsNotItsAnswerToTheNextAsk() {
+        val lf = list()
+        lf.asked(ctx, uris, 2)
+        lf.plays(2)
+        lf.asked(ctx, uris, 4)
+        now += 500
+        assertEquals(Act.StandIn(4, 0), lf.refused())
+        lf.standingIn(4)
+        now += 200_000
+        assertEquals(Act.Spotify(5, 1), lf.from(4, 1, repeatAll = false))
+        lf.asked(ctx, uris, 5, 1)
+        now += 150
+        assertNull("the old song, paused where it was left", lf.on(2, heard = 30_000, playing = false))
+        now += 600
+        assertEquals("then Spotify starts the one after the song asked: that one stands in", Act.StandIn(5, 1, parked = true), lf.on(6))
+        // (and when it starts the song asked, nothing is done)
+        lf.standingIn(5)
+        lf.asked(ctx, uris, 6, 1)
+        now += 150
+        assertNull(lf.on(2, heard = 30_000, playing = false))
+        now += 600
+        assertNull(lf.on(6))
+        now += 2000
+        assertNull(lf.on(6, heard = 2000))
+    }
+
+    /**
+     * Two songs in a row that Spotify has not here (the user's playlist: il vento d'oro, BLOODY STREAM) are two songs:
+     * the one after them is asked of Spotify as ever.
+     */
+    @Test fun twoSongsRefusedInARowSayNothingOfTheNext() {
+        val lf = list()
+        lf.asked(ctx, uris, 4)
+        assertEquals(Act.StandIn(4, 0), lf.refused())
+        lf.standingIn(4)
+        assertEquals(Act.Spotify(5, 1), lf.from(4, 1, repeatAll = false))
+        lf.asked(ctx, uris, 5, 1)
+        assertEquals(Act.StandIn(5, 1), lf.refused())
+        assertFalse(lf.down)
+        lf.standingIn(5)
+        assertEquals(Act.Spotify(6, 1), lf.from(5, 1, repeatAll = false))
+        // (and both are remembered: ⏮ from the second goes to the first without asking Spotify)
+        assertEquals(Act.StandIn(4, -1), lf.from(5, -1, repeatAll = false))
+    }
+
+    /** A refusal that is not the song's (the request limit, no Premium, no player): no more asks for a while; a song that plays ends that. */
+    @Test fun aRefusalOfEverythingAndSpotifyIsNotAskedForAWhile() {
+        val lf = list()
+        lf.asked(ctx, uris, 0)
+        assertEquals(Act.StandIn(0, 0), lf.refused(wholesale = true))
+        assertTrue(lf.down)
+        lf.standingIn(0)
+        assertEquals(Act.StandIn(1, 1), lf.from(0, 1, repeatAll = false))
+        // (it was not about the song)
+        assertFalse(lf.cant(uris[0]))
+        now += ListFallback.DOWN_MS + 1
+        assertFalse(lf.down)
+        assertEquals(Act.Spotify(1, 1), lf.from(0, 1, repeatAll = false))
+        // (a song that plays on Spotify ends it at once)
+        lf.asked(ctx, uris, 1, 1)
+        assertEquals(Act.StandIn(1, 1), lf.refused(wholesale = true))
+        assertTrue(lf.down)
+        lf.asked(ctx, uris, 2)
+        lf.plays(2)
+        assertFalse(lf.down)
+        // an account that can't play through Spotify: always
+        assertEquals(Act.StandIn(3, 1), lf.from(2, 1, repeatAll = false, always = true))
+    }
+
+    /** Spotify on another device, or another source playing: nothing is read from the song changes there. */
+    @Test fun anotherDeviceOrAnotherSourceIsNotWatched() {
+        val lf = list()
+        lf.asked(ctx, uris, 1)
+        assertNull(lf.on(1))
+        lf.away()
+        now += 60_000
+        assertNull(lf.on(3))
+        lf.clear()
+        assertTrue(lf.uris.isEmpty())
+        assertNull(lf.from(0, 1, repeatAll = true))
+    }
+
+    private companion object { const val DUR = 200_000L }
+}

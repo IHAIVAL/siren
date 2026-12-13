@@ -393,21 +393,6 @@ class LocalPlaybackTest {
         assertEquals(35_000L, third.at)
     }
 
-    /** User 12-12 "플리를 풀백될 노래로 재생시 다음 재생에 플리 로딩 안됨": the list's later songs join the playing one. */
-    @Test fun songsLookedUpLaterJoinTheListStillPlaying() {
-        p.play(ytmSongs(2), 0, null, "YouTube Music")
-        val token = p.listToken()
-        val more = (3..4).map { LocalSong.ofYtm("video00000$it", "Ytm $it", "Singer", "", 0L, "") }
-        assertTrue(p.append(more, token))
-        assertEquals(listOf("Ytm 2", "Ytm 3", "Ytm 4"), store.value.upNext.map { it.title })
-        p.next(); p.next(); p.next()
-        assertEquals("Ytm 4", store.value.track?.title)
-        // (another list now: nothing more is added to it)
-        p.play(songs(2), 0)
-        assertFalse(p.append(more, token))
-        assertEquals(listOf("Song 2"), store.value.upNext.map { it.title })
-    }
-
     /** User 12-12 recording: 怪獣の花唄 (YouTube Music) dragged to 45 %, it showed 0:00 and the next song came. */
     @Test fun aStreamThatEndsRightAfterASeekIsNotTheEndOfTheSong() {
         p.play(ytmSongs(2), 0)

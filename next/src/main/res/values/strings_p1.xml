@@ -100,8 +100,9 @@
     <string name="tour_ytm_in">Signed in as %s.</string>
     <string name="fallback_mode">Fallback mode</string>
     <string name="fallback_mode_note">YouTube Music when Spotify can\'t play</string>
-    <string name="fallback_looking">Spotify can\'t play this, looking for the same song on YouTube Music</string>
-    <string name="fallback_none">This song wasn\'t found on YouTube Music either</string>
+    <string name="fallback_looking">“%1$s” can\'t play on Spotify here, looking for it on YouTube Music</string>
+    <string name="fallback_none">“%1$s” has no official version on YouTube Music either</string>
+    <string name="fallback_failed">Couldn\'t search YouTube Music for “%1$s”</string>
     <string name="acc_main">Main service</string>
     <string name="acc_main_tag">Main</string>
     <string name="acc_manage">Manage account</string>

@@ -100,8 +100,9 @@
     <string name="tour_ytm_in">%s でログインしています。</string>
     <string name="fallback_mode">フォールバックモード</string>
     <string name="fallback_mode_note">再生できないときはYouTube Musicで</string>
-    <string name="fallback_looking">Spotifyで再生できないため、YouTube Musicで同じ曲を探しています</string>
-    <string name="fallback_none">YouTube Musicでもこの曲が見つかりませんでした</string>
+    <string name="fallback_looking">「%1$s」はSpotifyで再生できないため、YouTube Musicで探しています</string>
+    <string name="fallback_none">「%1$s」はYouTube Musicにも公式音源がありません</string>
+    <string name="fallback_failed">「%1$s」をYouTube Musicで検索できませんでした</string>
     <string name="acc_main">メインのサービス</string>
     <string name="acc_main_tag">メイン</string>
     <string name="acc_manage">アカウント管理</string>

@@ -34,7 +34,10 @@ data class BrowseItem(
     val artistName: String = "",
 ) {
     // (폴백 모드: a Spotify song's name, for playing it from YouTube Music when Spotify can't; YtmFallback.saw)
-    init { if (type == "track") com.oneuibook.siren.next.ytm.YtmFallback.saw(uri, title, artistName.ifEmpty { subtitle }, durationMs) }
+    init {
+        if (type == "track") com.oneuibook.siren.next.ytm.YtmFallback.saw(uri, title, artistName.ifEmpty { subtitle }, durationMs, image, albumName,
+            albumUri.substringAfter("spotify:album:", ""))
+    }
 
     val isTrack get() = type == "track"
     /** An artist: Spotify's, or YouTube Music's ([com.oneuibook.siren.next.ytm.Ytm.TYPE_ARTIST]): drawn round, opens the artist page. */

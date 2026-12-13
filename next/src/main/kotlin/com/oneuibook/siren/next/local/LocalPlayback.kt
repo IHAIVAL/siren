@@ -175,28 +175,6 @@ class LocalPlayback(
         start(0)
     }
 
-    /** The list playing now, as a token for [append] (a new list changes it). */
-    fun listToken(): Int = listGen
-
-    /**
-     * [songs] after the list's last song, while the list of [token] still plays (폴백 모드's songs looked up after the first
-     * ones, user 12-12 "플리를 풀백될 노래로 재생시 다음 재생에 플리 로딩 안됨"). False when another list plays now.
-     */
-    fun append(songs: List<LocalSong>, token: Int): Boolean {
-        if (token != listGen) return false
-        val have = queue.mapNotNullTo(HashSet()) { it.ytm }
-        val add = songs.filter { s -> s.ytm == null || have.add(s.ytm) }
-        if (add.isEmpty()) return true
-        queue.addAll(add)
-        original.addAll(add)
-        if (owns) {
-            store.update { it.copy(upNext = upNext()) }
-            saveState(true)
-            queueChanged()
-        }
-        return true
-    }
-
     /**
      * A song's radio from YouTube Music (user 12-12 "곡에서 라디오 시작"): [seed] plays, its radio's songs follow, page by
      * page as they run out, under [name] ("<song> 라디오").
