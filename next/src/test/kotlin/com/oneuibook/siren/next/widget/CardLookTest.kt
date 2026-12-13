@@ -85,4 +85,125 @@ class CardLookTest {
         assertEquals(WidgetOpen.Target.QUEUE, WidgetOpen.target(WidgetOpen.ACTION_QUEUE))
         assertNull(WidgetOpen.target(android.content.Intent.ACTION_MAIN)); assertNull(WidgetOpen.target(null))
     }
+
+    // ---- the lyrics and queue faces (user 12-13 18:04 KST: the two end buttons turn the card, they do not open the app)
+
+    private val lines = listOf(CardLook.LyricLine("첫 줄", "first"), CardLook.LyricLine("둘째 줄"), CardLook.LyricLine("셋째 줄", "third"))
+    private fun under(rv: android.widget.RemoteViews): View = android.appwidget.AppWidgetHostView(c).let { rv.apply(c, it) }
+
+    @Test fun theLyricsFaceStartsAtTheLineSungNowLargeAndWhiteWithTheNextOnesDim() {
+        val t = CardLook.lyricText(lines, 1) as android.text.Spanned
+        assertTrue("from the line sung now on", t.toString().startsWith("둘째 줄") && t.toString().contains("셋째 줄") && t.toString().contains("third"))
+        assertTrue("the lines already sung are gone", !t.toString().contains("첫 줄"))
+        fun ink(at: Int) = t.getSpans(at, at + 1, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor
+        fun dp(at: Int) = t.getSpans(at, at + 1, android.text.style.AbsoluteSizeSpan::class.java).single().size
+        assertEquals(CardLook.INK, ink(0)); assertEquals(CardLook.LYRIC_NOW_DP, dp(0))
+        val next = t.toString().indexOf("셋째 줄")
+        assertEquals(CardLook.INK_LYRIC_NEXT, ink(next)); assertEquals(CardLook.LYRIC_NEXT_DP, dp(next))
+        // before the first line nothing is the sung one
+        val before = CardLook.lyricText(lines, -1) as android.text.Spanned
+        assertTrue(before.toString().startsWith("첫 줄"))
+        assertEquals(CardLook.INK_LYRIC_NEXT, before.getSpans(0, 1, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor)
+    }
+
+    @Test fun theLyricsFaceShowsTheSongSmallTheLinesAndTheSameButtons() {
+        val v = under(CardLook.views(c, song, art(), 47_000, song.durationMs, 0, null, CardLook.Body.Lyrics(lines, 0, true, flip = 1)))
+        assertEquals("제목", v.findViewById<TextView>(R.id.widget_card_title).text.toString())
+        val flip = v.findViewById<android.widget.ViewFlipper>(R.id.widget_card_lyric_flip)
+        assertEquals(View.VISIBLE, flip.visibility); assertEquals(1, flip.displayedChild)
+        assertTrue(v.findViewById<TextView>(R.id.widget_card_lyric_b).text.toString().startsWith("첫 줄"))
+        assertEquals(View.GONE, v.findViewById<View>(R.id.widget_card_list).visibility)
+        assertEquals(View.GONE, v.findViewById<View>(R.id.widget_card_empty).visibility)
+        assertEquals("02:03", v.findViewById<TextView>(R.id.widget_card_total).text.toString())
+        for (id in intArrayOf(R.id.widget_card_lyrics, R.id.widget_card_prev, R.id.widget_card_toggle, R.id.widget_card_next, R.id.widget_card_queue))
+            assertNotNull(v.findViewById<ImageView>(id).drawable)
+        // the next line: only the other text view is filled and shown
+        val step = CardLook.lyricStep(c, CardLook.Body.Lyrics(lines, 1, true, flip = 0))
+        step.reapply(c, v)
+        assertEquals(0, flip.displayedChild)
+        assertTrue(v.findViewById<TextView>(R.id.widget_card_lyric_a).text.toString().startsWith("둘째 줄"))
+    }
+
+    @Test fun lyricsWithNoTimingAreAListAndNoLyricsAreSaid() {
+        val plain = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Lyrics(lines, -1, false)))
+        val list = plain.findViewById<android.widget.ListView>(R.id.widget_card_list)
+        assertEquals(View.VISIBLE, list.visibility); assertEquals(3, list.adapter.count)
+        assertEquals(View.GONE, plain.findViewById<View>(R.id.widget_card_lyric_flip).visibility)
+        val none = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Lyrics(emptyList(), -1, false, note = "없음")))
+        assertEquals(View.VISIBLE, none.findViewById<View>(R.id.widget_card_empty).visibility)
+        assertEquals("없음", none.findViewById<TextView>(R.id.widget_card_empty).text.toString())
+        assertEquals(View.GONE, none.findViewById<View>(R.id.widget_card_list).visibility)
+    }
+
+    @Test fun theQueueFaceListsTheSongsThatComeNextUnderItsLabel() {
+        val rows = (1..40).map { CardLook.QueueRow("곡 $it", "가수 $it") }
+        val v = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Queue("계속 재생 · 플리", rows, "없음")))
+        assertEquals("계속 재생 · 플리", v.findViewById<TextView>(R.id.widget_card_label).text.toString())
+        val list = v.findViewById<android.widget.ListView>(R.id.widget_card_list)
+        assertEquals(View.VISIBLE, list.visibility)
+        assertEquals("no more rows than a widget should carry", CardLook.QUEUE_ROWS, list.adapter.count)
+        val empty = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Queue("계속 재생", emptyList(), "없음")))
+        assertEquals("없음", empty.findViewById<TextView>(R.id.widget_card_empty).text.toString())
+        assertEquals(View.GONE, empty.findViewById<View>(R.id.widget_card_list).visibility)
+    }
+
+    @Test fun theBarHasTheCardsLookAndThePlayersGlyphs() {
+        val v = CardLook.bar(c, song, art(), null).apply(c, FrameLayout(c))
+        assertEquals("제목", v.findViewById<TextView>(R.id.widget_title).text.toString())
+        assertEquals("가수", v.findViewById<TextView>(R.id.widget_artist).text.toString())
+        for (id in intArrayOf(R.id.widget_prev, R.id.widget_toggle, R.id.widget_next, R.id.widget_art, R.id.widget_back))
+            assertNotNull(v.findViewById<ImageView>(id).drawable)
+        assertNull("no circle behind ▶", v.findViewById<View>(R.id.widget_toggle).background.let { if (it is android.graphics.drawable.ColorDrawable && it.color == 0) null else it })
+        assertEquals(c.getString(R.string.widget_pause), v.findViewById<View>(R.id.widget_toggle).contentDescription.toString())
+        val none = CardLook.bar(c, WidgetSnapshot(), null, null).apply(c, FrameLayout(c))
+        assertEquals(c.getString(R.string.widget_nothing_playing), none.findViewById<TextView>(R.id.widget_title).text.toString())
+    }
+
+    // ---- which face, and what it shows from the app's own lyrics and queue
+
+    @Test fun anEndButtonTurnsTheCardToItsFaceAndBackAndTheFaceIsKept() {
+        assertEquals(CardMode.LYRICS, CardMode.pressed(CardMode.COVER, CardMode.LYRICS))
+        assertEquals(CardMode.COVER, CardMode.pressed(CardMode.LYRICS, CardMode.LYRICS))
+        assertEquals(CardMode.QUEUE, CardMode.pressed(CardMode.LYRICS, CardMode.QUEUE))
+        assertEquals(CardMode.COVER, CardMode.pressed(CardMode.QUEUE, CardMode.QUEUE))
+        val p = c.getSharedPreferences(WidgetSnapshot.PREFS, Context.MODE_PRIVATE)
+        p.edit().clear().commit()
+        assertEquals(CardMode.COVER, CardMode.read(p))
+        CardMode.write(p, CardMode.QUEUE)
+        assertEquals(CardMode.QUEUE, CardMode.read(p))
+    }
+
+    private fun lyr(synced: Boolean) = com.oneuibook.siren.next.lyrics.Lyrics(listOf(
+        com.oneuibook.siren.next.lyrics.Line(if (synced) 0 else -1, text = "作詞: 누군가"),
+        com.oneuibook.siren.next.lyrics.Line(if (synced) 10_000 else -1, text = "하나", trans = "one"),
+        com.oneuibook.siren.next.lyrics.Line(if (synced) 15_000 else -1, text = " "),
+        com.oneuibook.siren.next.lyrics.Line(if (synced) 20_000 else -1, text = "둘")), synced)
+
+    @Test fun theCardsLinesDropCreditAndBlankLinesAndFollowTheSong() {
+        val a = CardLines.of(lyr(true), 5_000)
+        assertEquals(listOf(CardLook.LyricLine("하나", "one"), CardLook.LyricLine("둘")), a.lines)
+        assertEquals("before the first sung line", -1, a.at)
+        assertEquals(0, CardLines.of(lyr(true), 12_000).at)
+        assertEquals("a blank line between two keeps the one before it", 0, CardLines.of(lyr(true), 16_000).at)
+        assertEquals(1, CardLines.of(lyr(true), 25_000).at)
+        val plain = CardLines.of(lyr(false), 25_000)
+        assertEquals(-1, plain.at); assertTrue(!plain.synced); assertEquals(2, plain.lines.size)
+    }
+
+    @Test fun theFacesSayWhatTheAppHas() {
+        val found = com.oneuibook.siren.next.lyrics.LyricsFor.Found(lyr(true))
+        fun live(l: com.oneuibook.siren.next.lyrics.LyricsFor?, next: List<com.oneuibook.siren.next.state.Track> = emptyList(), from: String = "") = CardLive(l, 12_000, next, from, 1)
+        assertEquals(CardLook.Body.Cover, NowPlayingCard.body(c, CardMode.COVER, song, live(found)))
+        assertEquals(CardLook.Body.Lyrics(listOf(CardLook.LyricLine("하나", "one"), CardLook.LyricLine("둘")), 0, true, 1), NowPlayingCard.body(c, CardMode.LYRICS, song, live(found)))
+        fun note(l: com.oneuibook.siren.next.lyrics.LyricsFor?, w: WidgetSnapshot = song) = (NowPlayingCard.body(c, CardMode.LYRICS, w, l?.let { live(it) }) as CardLook.Body.Lyrics).note
+        assertEquals(c.getString(R.string.lyrics_looking), note(com.oneuibook.siren.next.lyrics.LyricsFor.Looking))
+        assertEquals("the launcher's own draw as the app starts", c.getString(R.string.lyrics_looking), note(null))
+        assertEquals(c.getString(R.string.lyrics_not_found), note(com.oneuibook.siren.next.lyrics.LyricsFor.None))
+        assertEquals(c.getString(R.string.widget_nothing_playing), note(found, WidgetSnapshot()))
+        val t = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId("local:2"), "다음 곡", "다음 가수")
+        val q = NowPlayingCard.body(c, CardMode.QUEUE, song, live(null, listOf(t), "플리")) as CardLook.Body.Queue
+        assertEquals(c.getString(R.string.continue_playing) + " · 플리", q.label)
+        assertEquals(listOf(CardLook.QueueRow("다음 곡", "다음 가수")), q.rows)
+        assertEquals(c.getString(R.string.continue_playing), (NowPlayingCard.body(c, CardMode.QUEUE, song, null) as CardLook.Body.Queue).label)
+    }
 }

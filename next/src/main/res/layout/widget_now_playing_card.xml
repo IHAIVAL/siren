@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The card widget (user 12-13, from the user's own picture): the dimmed cover behind everything, the cover, the
-     title and artist, the player's own five buttons (lyrics, ⏮ ▶/⏸ ⏭, 이어서 재생) and the times in the lower corners.
+     title and artist, then the buttons and times (widget_card_controls). The lyrics and 계속 재생 buttons turn the card
+     to its other faces (widget_now_playing_card_panel).
      RemoteViews: only the views a widget may use; the cover, the backdrop and the glyphs are bitmaps the app draws. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
@@ -59,79 +60,10 @@
             android:textColor="@color/widget_card_text_dim"
             android:textSize="13.5sp" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="18dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageButton
-                android:id="@+id/widget_card_lyrics"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/widget_lyrics"
-                android:scaleType="center" />
-
-            <ImageButton
-                android:id="@+id/widget_card_prev"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/widget_previous"
-                android:scaleType="center" />
-
-            <ImageButton
-                android:id="@+id/widget_card_toggle"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/widget_play"
-                android:scaleType="center" />
-
-            <ImageButton
-                android:id="@+id/widget_card_next"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/widget_next"
-                android:scaleType="center" />
-
-            <ImageButton
-                android:id="@+id/widget_card_queue"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/widget_queue"
-                android:scaleType="center" />
-        </LinearLayout>
-
-        <FrameLayout
+        <include
+            layout="@layout/widget_card_controls"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp">
-
-            <Chronometer
-                android:id="@+id/widget_card_elapsed"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="start"
-                android:textColor="@color/widget_card_text"
-                android:textSize="11sp" />
-
-            <TextView
-                android:id="@+id/widget_card_total"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end"
-                android:textColor="@color/widget_card_text"
-                android:textSize="11sp" />
-        </FrameLayout>
+            android:layout_marginTop="18dp" />
     </LinearLayout>
 </FrameLayout>

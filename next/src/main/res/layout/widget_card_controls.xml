@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The card widget's lower part, the same on its cover, lyrics and queue faces: the player's five glyphs (lyrics,
+     ⏮ ▶/⏸ ⏭, 계속 재생) and the times in the corners. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/widget_card_lyrics"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/widget_lyrics"
+            android:scaleType="center" />
+
+        <ImageButton
+            android:id="@+id/widget_card_prev"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/widget_previous"
+            android:scaleType="center" />
+
+        <ImageButton
+            android:id="@+id/widget_card_toggle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/widget_play"
+            android:scaleType="center" />
+
+        <ImageButton
+            android:id="@+id/widget_card_next"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/widget_next"
+            android:scaleType="center" />
+
+        <ImageButton
+            android:id="@+id/widget_card_queue"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/widget_queue"
+            android:scaleType="center" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp">
+
+        <Chronometer
+            android:id="@+id/widget_card_elapsed"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="start"
+            android:textColor="@color/widget_card_text"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/widget_card_total"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:textColor="@color/widget_card_text"
+            android:textSize="11sp" />
+    </FrameLayout>
+</LinearLayout>
