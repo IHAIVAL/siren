@@ -31,10 +31,45 @@ class NamuLiveProbe {
 
     @Test fun probe() {
         assumeTrue(System.getenv("SIREN_LIVE") == "1")
-        for ((title, doc) in listOf("花占い" to "花占い", "CHAINSAW BLOOD" to "CHAINSAW BLOOD")) {
+        // (b106, user 12-13: batta "chase" (JoJo part 4), a fallback stand-in from YouTube Music with no length: the
+        // in-app browser's "이 가사 연결" on its Namuwiki article said "가사를 불러오지 못했어요", and a translation laid on
+        // it lost the timing)
+        out("===== chase (structure)")
+        runCatching { structure("chase") }.onFailure { out("error: ${it.javaClass.simpleName}: ${it.message?.let(::mask)}") }
+        for ((title, doc) in listOf("chase" to "chase")) {
             out("===== $title")
-            runCatching { one("Vaundy", title, doc) }.onFailure { out("error: ${it.javaClass.simpleName}: ${it.message?.let(::mask)}") }
+            runCatching { one("batta", title, doc) }.onFailure { out("error: ${it.javaClass.simpleName}: ${it.message?.let(::mask)}") }
         }
+    }
+
+    /** The article's shape: its headings, foldouts and table rows, what the parse took (no words). */
+    private fun structure(doc: String) {
+        val html = LyricsHttp.URL.get("https://namu.wiki/w/" + URLEncoder.encode(doc, "UTF-8").replace("+", "%20"), emptyMap(), 10000)
+        if (html == null) { out("no page"); return }
+        out("page ${html.length} chars, challenge=${Namuwiki.isChallenge(html)}, title=${mask(Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1))}")
+        val body = Regex("(?is)<(?:script|style|noscript)\\b[^>]*>.*?</(?:script|style|noscript)>").replace(html, "")
+        Regex("(?is)<h([1-6])\\b[^>]*>(.*?)</h\\1>").findAll(body).forEach { h ->
+            out("H${h.groupValues[1]} @${h.range.first} ${Html.decode(Html.TAG.replace(h.groupValues[2], " ")).replace(Regex("\\s+"), " ").trim().let { t -> if (LyricsText.hasHangul(t) && t.length < 30) t else mask(t) }}")
+        }
+        Regex("(?is)<summary\\b[^>]*>(.*?)</summary>").findAll(body).forEach { out("summary @${it.range.first} ${Html.decode(Html.TAG.replace(it.groupValues[1], " ")).trim().take(30)}") }
+        Regex("(?is)<dt\\b[^>]*>(.*?)</dt>").findAll(body).forEach { out("dt @${it.range.first} ${Html.decode(Html.TAG.replace(it.groupValues[1], " ")).trim().take(30)}") }
+        out("details=${Regex("(?i)<details").findAll(body).count()} tr=${Regex("(?i)<tr\\b").findAll(body).count()} td=${Regex("(?i)<td\\b").findAll(body).count()} 가사 at ${Regex("가사").findAll(body).map { it.range.first }.take(20).toList()}")
+        // the rows around the first 가사 mention: cell count, colour, bold, text shape
+        val first = body.indexOf("가사")
+        if (first >= 0) {
+            var n = 0
+            for (tr in Regex("(?is)<tr\\b[^>]*>(.*?)</tr>").findAll(body.substring(first))) {
+                val cells = Regex("(?is)<td\\b[^>]*>(.*?)</td>").findAll(tr.groupValues[1]).map { it.groupValues[0] }.toList()
+                out("TR$n cells=${cells.size} " + cells.joinToString(" || ") { c ->
+                    val head = c.substringBefore('>')
+                    val txt = Html.decode(Html.TAG.replace(Regex("(?is)<(?:rt|rp)\\b[^>]*>.*?</(?:rt|rp)>").replace(c, ""), " ")).replace(Regex("\\s+"), " ").trim()
+                    "bg=${Regex("(?i)background(?:-color)?\\s*:").containsMatchIn(head)} strong=${"<strong" in c} br=${Regex("(?i)<br").findAll(c).count()} ${mask(txt.take(60))}"
+                })
+                if (++n >= 40) break
+            }
+        }
+        val m = Namuwiki.parse(html, "chase")
+        out("parse: pairs=${m.pairs.size} plain=${m.plain.size}")
     }
 
     private fun one(artist: String, title: String, doc: String) {
@@ -51,15 +86,15 @@ class NamuLiveProbe {
         val log = StringBuilder()
         val m = namu.document(doc, artist, log)
         log.lines().filter { it.isNotBlank() }.forEach { out("namu log: ${mask(it)}") }
-        if (m == null) { out("namuwiki: no article (or bot check)"); return }
+        if (m == null) { out("namuwiki: no article (or bot check); without the artist check: ${namu.document(doc, null)?.let { "pairs=${it.pairs.size} plain=${it.plain.size}" } ?: "none"}"); return }
         out("namuwiki: pairs=${m.pairs.size} plain=${m.plain.size}")
         m.pairs.forEachIndexed { i, p -> out("P$i ${mask(p.orig)} | ko=${mask(p.ko)} | pron=${p.pron != null}") }
         // (the user's phone showed "Namuwiki · LRCLIB": LRCLIB's lines first, then whatever the app picks)
-        for (ids in listOf(listOf("lrclib"), null)) {
-            out("--- synced from ${ids ?: "the app's pick"}")
-            val base = pick.find(q, true, ids)
+        for ((qq, ids) in listOf(q to listOf("lrclib"), q to null, q.copy(durationMs = 0) to null)) {
+            out("--- synced from ${ids ?: "the app's pick"}, asked length ${qq.durationMs}ms")
+            val base = pick.find(qq, true, ids)
             if (base == null) { out("no synced lyrics"); continue }
-            align(q, base, m, namu)
+            align(qq, base, m, namu)
         }
     }
 
@@ -73,6 +108,9 @@ class NamuLiveProbe {
         val (ap, n) = Pairs.apply(base, m.pairs)
         out("apply: matched=$n of ${base.lines.size}")
         ap.lines.forEachIndexed { i, l -> out("A$i ${mask(l.text)} tr=${!l.trans.isNullOrBlank()}") }
+        val laid = Pairs.lay(base.copy(lines = base.lines.map { it.copy(trans = null, pron = null) }), m.pairs, true)
+        out("lay (the link's merge): ${if (laid == null) "NULL" else "lines=${laid.lines.size} synced=${laid.synced} translated=${laid.lines.count { !it.trans.isNullOrBlank() }} timed=${laid.lines.count { it.startMs >= 0 }}"}")
+        laid?.lines?.forEachIndexed { i, l -> out("L$i ${l.startMs} ${mask(l.text)} tr=${!l.trans.isNullOrBlank()}") }
         val filled = NamuFill(namu).fill(q, base, true)
         out("NamuFill: ${filled?.source} lines=${filled?.lines?.size} translated=${filled?.lines?.count { !it.trans.isNullOrBlank() }}")
     }

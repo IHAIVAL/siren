@@ -4,7 +4,7 @@ name: namu-probe
 # namu.wiki). Words are masked in the output (NamuLiveProbe).
 on:
   push:
-    branches: [claude/project-thread-0l4fh7]
+    branches: [claude/project-thread-0l4fh7, claude/project-thread-7wl1xi]
     paths: ['.github/workflows/namu-probe.yml', 'next/src/test/kotlin/com/oneuibook/siren/next/lyrics/NamuLiveProbe.kt']
   workflow_dispatch:
 permissions:
