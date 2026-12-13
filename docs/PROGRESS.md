@@ -5208,3 +5208,32 @@ P2:
 
 [실기기] JOJO 플리에서: ① Theme of Stone Ocean 재생 중 ⏭ → il vento d'oro가 YouTube Music으로(품질 줄에 스탠드인 표시), 끝나면 BLOODY STREAM, 그다음 Heaven's falling down은 Spotify ② BLOODY STREAM을 직접 누름 → 그 곡 또는 "정식 음원이 없어요"만, 다른 곡 안 나옴 ③ 스탠드인 재생 중 이어서 재생이 그 플리의 다음 곡들, 재생 중 띠에 플리 이름 ④ ⏮로 되돌아가기 ⑤ 실패하면 자가 진단 보내기.
 - 전체 테스트(클라우드, 12-13, 549e7b24+b6479863): 단위 1221개 + 동작 테스트 17개(검사 959) 모두 통과. 그 뒤 고친 것(공용 플레이리스트 자리)은 폴백·MixedQueue 테스트 54개로 확인, 전체는 CI에서.
+
+### 2.8.2: b105 제보 — 폴백은 미리 찾아 두고 바로, 목록에 미리 표기, YouTube Music 검색, 움직이는 커버, Canvas 평균색, 가사 한 줄 (12-13, 스레드 "Fix fallback and b105 feedback", 브랜치 `claude/project-thread-lrksn9`, 2.8.1 c7ca6a48 위)
+
+사용자 12-13 b105(녹화 1, 화면 3, 자가 진단 `20261213-123314_next-2.8.1_SM-F956N_ibu5`): "당연히 있는 노래를 못찾고 있음", "넘겨놓고 찾는건 어색", "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴"(로그인해도 같음), "움직이는 커버는 아직도 작동을 안해", "앰비언트 캔버스 평균값 안들어감"(폰 모양 창), "여기 누락"(NEO JAPAN ディストピア 줄), "재생 안되는 곡좀 미리 표기", "풀백 작동도 미리 표기", "ytm 수정은 빗코드 보라고". 설정 > 가사 목록, 레일 글자·스플릿 뷰 카드 크기, 검색 필터, 재생처 로고는 다른 스레드가 이 브랜치 위에서 작업("작업 멀티스레딩").
+
+원인과 바꾼 것:
+- 넘겨놓고 찾음(c5e95509): 2.8.1은 Spotify가 그 곡을 지나친 뒤에야 YouTube Music에서 찾기 시작했고, 그동안 Spotify의 다음 곡이 들림. 이제 ① 목록이 이미 "재생 불가"라고 알려 주는 곡(Spotify 응답의 `is_playable=false` → `BrowseItem.playable`)과 한 번 못 튼 곡(`YtmFallback.noteCant`)은 차례가 오기 전에 찾아 둠(`ListFallback.ahead` 다음 2곡, `SirenApp.lookAhead`) ② 그런 곡으로 넘어갈 때는 Spotify에 묻지 않고 바로 YouTube Music(`PlayRouter.beforeMove`), 곡 끝에서는 끝나기 1.5초 전에 넘겨받음(`HANDOVER_MS`) ③ 그래도 찾는 동안이면 Spotify를 멈추고 "찾는 중"을 보임(`showLooking`/`endLooking`), 못 찾으면 그 방향의 다음 곡 ④ 양쪽 다 없는 걸로 아는 곡은 Spotify가 지나치듯 지나감.
+- 있는 노래를 못 찾음(c5e95509, f217cb78): 사용자의 휴대폰에서는 YouTube Music 검색 답에 노래 줄이 없음(아래 "모르는 것"). 검색에 노래 줄이 하나도 없으면 "그 곡이 없다"로 적지 않고(60초 뒤 다시), 답에 있는 그 가수의 앨범 페이지(최대 3개)를 열어 곡 목록에서 찾음(`YtmFallback.lookup(…, albums)`, 자가 진단 줄에 "(from its album's page)"). 로그인하면 "없음" 기억을 지움(`forgetMisses`).
+- YouTube Music 검색(f217cb78): 빗코드(`InnertubeParser.parseSearchPage`, 방식만 참고) 순서로 줄을 읽음 — 줄 자체가 여는 페이지(`navigationEndpoint.browseEndpoint`)가 있으면 앨범·가수·플리, 없으면 줄이 이름 붙인 곡(`playlistItemData.videoId`, 없으면 재생 버튼의 `watchEndpoint`), 그다음에야 제목 글자의 링크. 예전에는 제목 글자가 앨범으로 이어지는 노래 줄을 앨범으로 읽을 수 있었음. 답에 노래가 없으면 그 답의 앨범들의 곡을 노래 자리에 보임. 로그인 상태가 바뀌면 다시 검색. 자가 진단 `youtube music` > "search answer: rows as they came": 고정 검색어(`BLOODY STREAM Coda`)의 줄 모양(계정 있음/없음 둘 다), 검색어·계정 정보 없음.
+- 움직이는 커버(852f9041): 자가 진단에 "web player token: no token (browse page: HTTP 301)", "album: written down as none". Apple이 웹 플레이어 페이지를 옮겼는데 따라가지 않아 토큰이 없었고, 토큰 없음이 "이 앨범엔 없음"으로 적혀 다시 묻지 않았음. 이제 같은 호스트 안의 이동은 따라감(`AppleWeb.MAX_HOPS = 2`), 토큰 없음은 고장(다시 시도), 예전 기록은 다시 물음(`MotionRecord.LOOK_V = 4`). 계정 나라 스토어에 앨범이 없으면 미국, 일본 스토어 순으로(`AppleMotion.stores`), 앱과 자가 진단이 같은 나라·순서를 씀(`SirenApp.appleCountry`).
+- Canvas 평균색(5df70bed): 폰 모양 창에서는 일부러 꺼 두었던 것(`CanvasFit.liveGlow`)을 지움. 모든 창에서 Canvas 둘레에 평균색.
+- 가사 한 줄(4191552c): 가타카나뿐인 외래어 줄(ディストピア)의 번역(디스토피아)을 "발음"으로 보고 버렸음. 외래어 줄은 번역이 곧 발음이므로 둠(`WebPage.isLoanword`).
+- 미리 표기(e7dadfc4): 플레이리스트·앨범 페이지·이어서 재생의 줄에, 폴백으로 나올 곡은 YouTube Music 로고(`TAG_AHEAD_YTM`), 양쪽 다 없는 곡은 흐리게 + "재생 불가"(`TAG_AHEAD_CANT`), 아직 찾는 중인 곡은 흐리게만(`YtmFallback.ahead`, `browse/Parts.kt aheadOf`/`AheadMark`). 찾기는 한 번에 한 곡씩, 기다리는 건 6곡까지(`lookForMark`).
+
+테스트 변경(보고):
+- 지움: `CanvasFitTest.noLiveGlowOnThePhoneShapedWindows`(사용자 요청으로 뒤집은 동작).
+- 바꿈: `BehaviourTest` CV1·CV1b(폰). 12-09 CA1("폰은 Canvas 둘레에 앰비언트 없이 거울만")을 확인하던 두 줄을, 이번 요청(폰 화면 캡처 "여기 앰비언트 캔버스 평균값 안들어감")대로 "폰도 영상 평균색"을 확인하게 뒤집음. CA1은 이로써 폐기.
+- 바꿈: `YtmFallbackTest`의 "양쪽 다 없음" 경우 — 줄이 하나도 없는 답은 이제 "없음"이 아니라서, 다른 곡의 줄만 온 답으로.
+- 새로: `ListFallbackTest` +4, `YtmFallbackTest` +3, `YtmCatalogTest` +4, `BrowseDataTest` +1, `AheadMarkTest` 2, `AppleMotionTest` +2, `AppleWebTest` +1, `PairsOverlayTest` +1.
+
+모르는 것(고쳤다고 하지 않음):
+- 사용자의 휴대폰에서 YouTube Music 검색에 노래가 왜 안 오는지. 두 번 틀리게 짐작해 보고함(방문자 ID·`gl` 없음 → 클라우드에서 같은 답이라 되돌림 / 로그아웃 → 사용자 "로그인해도 똑같단다"). 줄 읽는 순서는 세 번째 가설일 뿐. 자가 진단 "search answer: rows as they came" 줄이 실제 답을 보여 줌. 앨범 페이지 길은 원인과 무관하게 동작.
+- NEO JAPAN 1:56 화면에서 ディストピア 뒤 줄이 통째로 없는 것. `Pairs.overlay`는 줄을 지우지 않으므로 `retime`(줄 싱크 + 블로그 글) 또는 NetEase 답 쪽. 클라우드에서 blog.naver.com·NetEase가 막혀 재현 못 함.
+- Apple 호스트는 클라우드에서 막혀 옮겨진 페이지의 토큰 위치를 못 봄. Canvas가 있는 곡은 Canvas가 먼저(이전 결정).
+- 앱 연결부(`lookAhead`, 넘겨받기, `beforeMove`, `lookForMark`)는 자동 테스트 없음.
+
+[실기기] ① JOJO 플리 목록에서 il vento d'oro·BLOODY STREAM 줄에 YouTube Music 로고 또는 "재생 불가" ② 그 앞 곡에서 ⏭ → Spotify의 다른 곡이 들리지 않고 바로 그 곡 ③ 앞 곡이 끝날 때도 같음 ④ YouTube Music 검색에 노래가 나오는지, 안 나오면 자가 진단 ⑤ 움직이는 커버(Canvas 없는 곡) ⑥ 폰·커버 화면이 아닌 폰 모양 창에서 Canvas 둘레 색 ⑦ NEO JAPAN ディストピア 줄.
+- 실제 답으로 확인(GitHub 러너, 미국, `FallbackLiveProbe.rowsAndAlbumRoute`, 실행 49068369324): 새 순서로 읽은 검색 줄이 노래는 노래로, 앨범 줄(`row browse ALBUM`)은 앨범으로 나옴. 앨범 길만으로 BLOODY STREAM(Coda 싱글 페이지 → 262초 ATV), il vento d'oro(Golden Wind O.S.T vol.1 페이지), 夜に駆ける(THE BOOK 페이지)를 모두 찾음. 한국 휴대폰의 답은 여전히 못 봄.
+- 전체 테스트(클라우드, 12-13): 단위 1238개 통과, 동작 테스트 17개 중 `BehaviourTest` CV1·CV1b만 실패(위의 뒤집은 규칙) → 고친 뒤 통과.
