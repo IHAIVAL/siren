@@ -64,6 +64,24 @@ object LyricsBrowser {
         return null
     }
 
+    /** The most of a page's HTML that is read for its lyrics (a Namuwiki article is about 1 MB). */
+    const val PAGE_MAX = 4_000_000
+
+    /** The page on screen's HTML, as the browser has it now, or null. Main thread. */
+    private suspend fun pageHtml(w: WebView): String? = kotlinx.coroutines.withTimeoutOrNull(3000) {
+        kotlinx.coroutines.suspendCancellableCoroutine { k ->
+            try {
+                w.evaluateJavascript("(function(){var d=document.documentElement;return d?d.outerHTML:''})()") { v -> if (k.isActive) k.resume(decodeJsString(v)) {} }
+            } catch (e: Throwable) { if (k.isActive) k.resume(null) {} }
+        }
+    }
+
+    /** evaluateJavascript's answer (a JSON string, or "null") as text; null when empty or too long. */
+    fun decodeJsString(v: String?): String? {
+        if (v.isNullOrEmpty() || v == "null" || v.length > PAGE_MAX) return null
+        return runCatching { org.json.JSONArray("[$v]").getString(0) }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+
     fun activity(c: Context): Activity? {
         var x: Context? = c
         while (x is ContextWrapper) { if (x is Activity) return x; x = x.baseContext }
@@ -75,7 +93,7 @@ object LyricsBrowser {
      * thread); [done]: its lyrics are the song's now; [reading]: a video's picture is being read for it. False when the device has no WebView to show.
      */
     @SuppressLint("SetJavaScriptEnabled")
-    fun open(a: Activity, words: String, accent: Int, link: (String) -> LyricsLink.Outcome, done: () -> Unit, reading: () -> Unit = {}): Boolean {
+    fun open(a: Activity, words: String, accent: Int, link: (String, String?) -> LyricsLink.Outcome, done: () -> Unit, reading: () -> Unit = {}): Boolean {
         val w = try { WebView(a) } catch (e: Throwable) { return false }
         val d = Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -157,7 +175,10 @@ object LyricsBrowser {
             linking = true
             status.setText(R.string.lyrics_hook_loading)
             scope.launch {
-                val out = withContext(Dispatchers.IO) { runCatching { link(url) }.getOrDefault(LyricsLink.Outcome.NOTHING) }
+                // (b106, user 12-13 "나무위키 가사 있는데 못불러옴": the page as it is on screen, used when the app's own
+                // request for the address gives nothing; read once, no bridge to the page)
+                val html = pageHtml(w)
+                val out = withContext(Dispatchers.IO) { runCatching { link(url, html) }.getOrDefault(LyricsLink.Outcome.NOTHING) }
                 linking = false
                 when (out) {
                     LyricsLink.Outcome.OK -> { done(); try { d.dismiss() } catch (_: Exception) {} }
@@ -166,6 +187,7 @@ object LyricsBrowser {
                     LyricsLink.Outcome.UNSUPPORTED -> status.setText(R.string.lyrics_hook_unsupported)
                     LyricsLink.Outcome.NOTHING -> status.setText(R.string.lyrics_hook_failed)
                     LyricsLink.Outcome.HAS_TRANS -> status.setText(R.string.lyrics_video_has_trans)
+                    LyricsLink.Outcome.NO_FIT -> status.setText(R.string.lyrics_hook_no_fit)
                 }
             }
         }

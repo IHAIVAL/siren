@@ -242,6 +242,7 @@
     <string name="lyrics_group_sync">싱크 가사</string>
     <string name="lyrics_group_fill">번역·발음 채우기</string>
     <string name="lyr_src_web_pages">웹 (yure.me·티스토리·블로그)</string>
+    <string name="lyrics_hook_no_fit">이 페이지 가사가 지금 싱크 가사와 줄이 맞지 않아 붙이지 않았어요 (싱크는 그대로예요)</string>
     <string name="lyr_src_web">다른 블로그·웹</string>
     <string name="lyr_src_namu">나무위키</string>
     <string name="lyr_src_bugs">벅스</string>

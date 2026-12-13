@@ -117,7 +117,8 @@ class LyricsLink(
      * HAS_TRANS: a lyric video was asked for, but these lyrics have their own translation (it would not be put on). (0.0.15
      * OCR O2: no longer answered: a video asked for by hand is read over a translation too, which it replaces.)
      */
-    enum class Outcome { OK, UNSUPPORTED, NOTHING, READING, HAS_TRANS }
+    /** [NO_FIT]: the page was read, but its lines don't fit the synced lyrics shown, which are kept (b106). */
+    enum class Outcome { OK, UNSUPPORTED, NOTHING, READING, HAS_TRANS, NO_FIT }
 
     /**
      * 0.0.15 OCR O1: what a lyric video read by hand would go on, said before it is read ([videoOn]): OK; NO_SYNC no
@@ -188,8 +189,32 @@ class LyricsLink(
         val s = input.trim()
         if (s.isEmpty()) return Outcome.NOTHING
         if (s.startsWith("http://", true) || s.startsWith("https://", true)) return linkUrl(t, s, base)
-        val m = namu.document(s, null) ?: return Outcome.NOTHING
-        return if (link(t, base, m, LyricsPins.Fill(NAMU, s, "Namuwiki"))) Outcome.OK else Outcome.NOTHING
+        val log = HandTrace.start(t, "Namuwiki article")
+        val m = namu.document(s, null, log)
+        if (m == null) return HandTrace.end(log, Outcome.NOTHING, "the article gave no lyrics")
+        return HandTrace.end(log, link(t, base, m, LyricsPins.Fill(NAMU, s, "Namuwiki"), log))
+    }
+
+    /**
+     * The last link by hand in this run, step by step, for the self test (b106, user 12-13: batta "chase"'s Namuwiki
+     * page was open with its lyrics, the link said it could not load them; a translation laid on it lost the timing):
+     * where the page came from, what it gave, what it was laid on and how that went. Memory only, no lyrics.
+     */
+    object HandTrace {
+        @Volatile var last: String = ""
+            private set
+
+        fun start(t: Track, what: String): StringBuilder = StringBuilder().append(what).append(" for ").append(t.id.value)
+            .append(" (").append(t.durationMs / 1000).append(" s)\n")
+
+        fun end(log: StringBuilder, out: Outcome, why: String? = null): Outcome {
+            why?.let { log.append(it).append('\n') }
+            log.append("outcome: ").append(out.name)
+            last = log.toString()
+            return out
+        }
+
+        fun clear() { last = "" }
     }
 
     /**
@@ -197,10 +222,14 @@ class LyricsLink(
      * translation (user 12-01: "나무위키 아닌 블로그, 웹에서도"); [Outcome.UNSUPPORTED] for an address that can't be read
      * (not https, a search or video site).
      */
-    fun linkUrl(t: Track, url: String, base: Lyrics?): Outcome {
+    fun linkUrl(t: Track, url: String, base: Lyrics?, pageHtml: String? = null): Outcome {
         namuDocOf(url)?.let { doc ->
-            val m = namu.document(doc, null) ?: return Outcome.NOTHING
-            return if (link(t, base, m, LyricsPins.Fill(NAMU, doc, "Namuwiki"))) Outcome.OK else Outcome.NOTHING
+            val log = HandTrace.start(t, "Namuwiki page" + if (pageHtml != null) " (open in the browser)" else "")
+            // (b106: the page the browser shows when the app's own request for it gives nothing)
+            val m = namu.document(doc, null, log)
+                ?: pageHtml?.let { h -> log.append("read from the page on screen\n"); namu.fromHtml(h, doc, null, log) }
+                ?: return HandTrace.end(log, Outcome.NOTHING, "the page gave no lyrics")
+            return HandTrace.end(log, link(t, base, m, LyricsPins.Fill(NAMU, doc, "Namuwiki"), log))
         }
         YouTube.videoIdOf(url)?.let { video ->
             // a YouTube video: its own captions
@@ -220,15 +249,17 @@ class LyricsLink(
         if (isGenius(url)) {
             val clean = url.trim().substringBefore('#')
             val m = geniusMatch(clean, base) ?: return Outcome.NOTHING
-            return if (link(t, base, m, LyricsPins.Fill(GENIUS, clean, "Genius"))) Outcome.OK else Outcome.NOTHING
+            return link(t, base, m, LyricsPins.Fill(GENIUS, clean, "Genius"))
         }
         val page = WebPage.pageUrl(url) ?: return Outcome.UNSUPPORTED
-        val m = webMatch(page) ?: return Outcome.NOTHING
-        return if (link(t, base, m, LyricsPins.Fill(WEB, page, "Web"))) Outcome.OK else Outcome.NOTHING
+        val log = HandTrace.start(t, "web page" + if (pageHtml != null) " (open in the browser)" else "")
+        val m = webMatch(page, log) ?: pageHtml?.let { h -> log.append("read from the page on screen\n"); webMatchOf(h, log) }
+            ?: return HandTrace.end(log, Outcome.NOTHING, "the page gave no lyrics")
+        return HandTrace.end(log, link(t, base, m, LyricsPins.Fill(WEB, page, "Web"), log))
     }
 
     fun linkText(t: Track, text: String, base: Lyrics?): Outcome =
-        if (link(t, base, parsePasted(text), LyricsPins.Fill(PASTE, "", pastedLabel(), text))) Outcome.OK else Outcome.NOTHING
+        link(t, base, parsePasted(text), LyricsPins.Fill(PASTE, "", pastedLabel(), text))
 
     /**
      * (user 12-02, "둘 다 설정 가능하게") synced lyrics picked by hand: the page or text filled in on the song's lyrics
@@ -294,28 +325,43 @@ class LyricsLink(
      * are the ones picked by hand when there are; else [base] (what the song shows); else, when that is not synced or the
      * lines don't match it (user 12-02, "가끔 싱크용 가사를 못물어 오던데"), the providers' lyrics looked up now.
      */
-    private fun link(t: Track, base: Lyrics?, m: Namuwiki.Match, fill: LyricsPins.Fill): Boolean {
-        if (!m.hasLyrics) return false
+    private fun link(t: Track, base: Lyrics?, m: Namuwiki.Match, fill: LyricsPins.Fill, log: StringBuilder? = null): Outcome {
+        if (!m.hasLyrics) return Outcome.NOTHING
+        log?.append("page lines: ${m.pairs.size} translated, ${m.plain.size} plain\n")
         val pin = pins.read(key(t))
         val sync = syncOf(pin)
         var r: Lyrics? = null
         var on: Lyrics? = null
-        if (sync != null) { r = merge(m, sync.second, fill.label); on = sync.second }
+        fun tried(what: String, l: Lyrics, got: Lyrics?) {
+            val b = log ?: return
+            b.append(what).append(": ").append(l.source.ifEmpty { "?" }).append(", ").append(l.lines.size).append(" lines → ")
+            b.append(if (got == null) "the page's lines don't match them" else "laid on, ${got.lines.count { !it.trans.isNullOrEmpty() }} translated").append('\n')
+        }
+        if (sync != null) { r = merge(m, sync.second, fill.label); on = sync.second; tried("synced lyrics picked by hand", sync.second, r) }
         else {
             val shown = base?.takeIf { it.synced && pin == null }
-            if (shown != null) { r = merge(m, shown, fill.label); on = shown }
+            if (shown != null) { r = merge(m, shown, fill.label); on = shown; tried("the lyrics shown", shown, r) }
             if (r == null) {
                 val looked = runCatching { auto(query(t)) }.getOrNull() ?: base?.takeIf { it.synced }
-                if (looked != null && looked.synced) { r = merge(m, looked, fill.label); on = looked }
+                if (looked != null && looked.synced) { r = merge(m, looked, fill.label); on = looked; tried("synced lyrics looked up now", looked, r) }
+                else log?.append("no synced lyrics to lay them on\n")
             }
         }
         val onSynced = r != null
-        if (!onSynced && sync != null) return false   // (the synced lyrics picked by hand stay; these lines aren't theirs)
-        val out = r ?: unsynced(m, fill.label) ?: return false
-        if (out.lines.isEmpty()) return false
+        // (the synced lyrics picked by hand stay; these lines aren't theirs)
+        if (!onSynced && sync != null) { log?.append("refused: they would replace the synced lyrics picked by hand\n"); return Outcome.NO_FIT }
+        // (b106, user 12-13 "번역가사 붙이면 싱크 날아가는 경우도 있음", batta "chase": the page's lines did not fit the
+        // synced lyrics shown and replaced them without timing. The synced lyrics shown stay and it is said; lines
+        // without timing are kept only for a song that shows none)
+        if (!onSynced && base != null && base.synced && base.lines.isNotEmpty()) {
+            log?.append("refused: they would replace the synced lyrics shown with lines without timing\n"); return Outcome.NO_FIT
+        }
+        val out = r ?: unsynced(m, fill.label) ?: return Outcome.NOTHING
+        if (out.lines.isEmpty()) return Outcome.NOTHING
+        if (!onSynced) log?.append("saved without timing (the page's own lines)\n")
         val dur = if (onSynced) on!!.srcDurationMs else 0L
-        return save(t, LyricsPins.Entry(fill.provider, fill.id, t.title, t.artist, dur, out.copy(srcDurationMs = dur),
-            if (onSynced) sync?.first else null, if (onSynced) sync?.second else null, fill))
+        return if (save(t, LyricsPins.Entry(fill.provider, fill.id, t.title, t.artist, dur, out.copy(srcDurationMs = dur),
+            if (onSynced) sync?.first else null, if (onSynced) sync?.second else null, fill))) Outcome.OK else Outcome.NOTHING
     }
 
     private fun unsynced(m: Namuwiki.Match, label: String): Lyrics? = when {
@@ -342,7 +388,7 @@ class LyricsLink(
             return
         }
         val m = fill?.let { refetch(it, null) }
-        if (fill == null || m == null || !link(t, null, m, fill)) changed(t)
+        if (fill == null || m == null || link(t, null, m, fill) != Outcome.OK) changed(t)
     }
 
     /** "Translation and pronunciation: automatic": the synced lyrics picked stay, as they were loaded. */
@@ -476,9 +522,15 @@ class LyricsLink(
     }
 
     /** The lyric lines on one page the user chose (old LyricsWeb.pageMatch); null when it has none that look like a song. */
-    private fun webMatch(page: String): Namuwiki.Match? {
-        val html = runCatching { http.get(page, emptyMap(), 7000) }.getOrNull() ?: return null
+    private fun webMatch(page: String, log: StringBuilder? = null): Namuwiki.Match? {
+        val a = runCatching { http.answer(page, emptyMap(), 7000) }.getOrNull()
+        val html = a?.body ?: run { log?.append("HTTP ${a?.code ?: "failed"}\n"); return null }
+        return webMatchOf(html, log)
+    }
+
+    private fun webMatchOf(html: String, log: StringBuilder? = null): Namuwiki.Match? {
         val pairs = WebPage.pagePairs(html)
+        log?.append("${html.length} chars, ${pairs.size} line pairs\n")
         if (pairs.size < 3) return null
         return Namuwiki.Match(pairs, pairs.map { it.orig })
     }
