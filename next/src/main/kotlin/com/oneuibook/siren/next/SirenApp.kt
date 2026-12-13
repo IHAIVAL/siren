@@ -563,32 +563,23 @@ class SirenApp : Application() {
         run {
             val am = com.oneuibook.siren.next.art.AppleMotion
             val noNet = ci || android.os.Build.FINGERPRINT == "robolectric"
-            val country = {
-                runCatching { browse.spotify.saved("/me")?.optString("country") }.getOrNull()?.takeIf { it.length == 2 }
-                    ?: java.util.Locale.getDefault().country
-            }
+            val country = { appleCountry() }
             val canvasMode = { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) }
             val shows = { !noNet && prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.APPLE_MOTION, true) && canvasMode() != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF }
             // (b97, user 12-12 "bitchord 구현법을 참고해 걍 안되는건 전부" and "항상" to the card: Apple's catalog with the
             // web player's anonymous token always first (art/AppleWeb.kt, CLAUDE.md's exception), the public page after it)
             val web = com.oneuibook.siren.next.art.AppleWeb
             val findAlbum = { artist: String, name: String ->
-                val (id, why, retry) = am.albumLook(artist, name, country())
-                if (id.isNotEmpty() || noNet) com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry) else {
-                    val (wid, wwhy, wretry) = web.searchAlbum(artist, name, country())
-                    com.oneuibook.siren.next.art.MotionStore.Look(wid.ifEmpty { null }, "$why; $wwhy", retry || wretry)
-                }
+                val (id, why, retry) = am.albumAnywhere(artist, name, country(), if (noNet) null else { a, n, c -> web.searchAlbum(a, n, c) })
+                com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry)
             }
             if (!noNet) com.oneuibook.siren.next.browse.ArtistArt.webMotion = { id, cc -> web.artistMotion(id, cc) }
             motion = com.oneuibook.siren.next.art.MotionStore(java.io.File(cacheDir, com.oneuibook.siren.next.art.MotionStore.DIR), Executors.newSingleThreadExecutor(),
                 albumOf = { t -> findAlbum(t.artist, t.album) },
                 squareOf = { album ->
-                    val (wurl, wwhy, wretry) = if (noNet) Triple(null, "", false) else web.albumSquare(album, country(), java.util.Locale.getDefault().language)
-                    if (wurl != null) com.oneuibook.siren.next.art.MotionStore.Look(wurl) else {
-                        val (url, why, retry) = am.pageSquare(album, country())
-                        // (a fault on the web side asks again later even when the page says none)
-                        com.oneuibook.siren.next.art.MotionStore.Look(url, "$wwhy; page: $why", retry || (url == null && wretry))
-                    }
+                    val lang = java.util.Locale.getDefault().language
+                    val (url, why, retry) = am.squareAnywhere(album, country(), if (noNet) null else { id, c -> web.albumSquare(id, c, lang) })
+                    com.oneuibook.siren.next.art.MotionStore.Look(url, why, retry)
                 },
                 asking = { shows() && !(canvasMode() == com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI && (cm == null || cm.isActiveNetworkMetered)) },
                 shows = shows,
@@ -1012,3 +1003,11 @@ class SirenApp : Application() {
             null -> null
         }
 }
+    /**
+     * The store Apple's albums are looked for in first: the Spotify account's country as last read, else the phone's.
+     * One place for the app and the self test (2.8.2: the self test read it another way and could find a cover in a
+     * store the app did not ask).
+     */
+    fun appleCountry(): String = runCatching { browse.spotify.saved("/me")?.optString("country") }.getOrNull()?.takeIf { it.length == 2 }
+        ?: java.util.Locale.getDefault().country
+

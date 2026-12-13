@@ -34,6 +34,8 @@ object AppleWeb {
     const val ALBUM_MS = 10L * 60 * 1000
     /** Scripts read at most when looking for the token. */
     const val MAX_SCRIPTS = 4
+    /** Redirects followed within the web player's host for one page. */
+    const val MAX_HOPS = 2
     private const val UA = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
     fun interface Net { fun get(url: String, max: Int, headers: Map<String, String>): AppleMotion.Got? }
@@ -89,8 +91,21 @@ object AppleWeb {
     fun scripts(html: String): List<String> = SCRIPT.findAll(html).map { it.groupValues[1] }.distinct()
         .sortedBy { if (it.substringAfterLast('/').startsWith("index")) 0 else 1 }.toList()
 
+    /**
+     * A page or script of the web player's as text. 2.8.2 (self test 12-13: "browse page: HTTP 301", so no token and
+     * no moving cover by this way): a redirect is followed while it stays on [WEB_HOST], twice at most.
+     */
     private fun text(url: String, max: Int): Pair<String?, String> {
-        val g = runCatching { net.get(url, max, mapOf("User-Agent" to UA)) }.getOrNull() ?: return null to "no answer"
+        var at = url
+        var g = runCatching { net.get(at, max, mapOf("User-Agent" to UA)) }.getOrNull() ?: return null to "no answer"
+        var hops = 0
+        while (g.code in 300..399 && hops < MAX_HOPS) {
+            val next = g.location?.let { l -> runCatching { URI(at).resolve(l).toString() }.getOrNull() }
+            if (next == null || !webAllowed(next)) return null to "HTTP ${g.code} to another host"
+            at = next
+            hops++
+            g = runCatching { net.get(at, max, mapOf("User-Agent" to UA)) }.getOrNull() ?: return null to "no answer"
+        }
         if (g.tooBig) return null to "too big"
         if (g.code != 200 || g.body == null) return null to "HTTP ${g.code}"
         return String(g.body, Charsets.UTF_8) to ""
@@ -143,13 +158,15 @@ object AppleWeb {
     fun api(path: String, cc: String): Answer {
         val url = "https://$API_HOST$path"
         if (!apiAllowed(url)) return Answer(null, "host")
-        var jwt = token(cc) ?: return Answer(null, "token: " + (lastFault ?: "waiting"), false)
+        // (2.8.2: no token is a fault of the way there, not "no such album": asked again later, never written down as none.
+        // b105's self test: the web player's page had moved, no token was read, and albums were written down as none for a week)
+        var jwt = token(cc) ?: return Answer(null, "token: " + (lastFault ?: "waiting"), true)
         for (i in 0..1) {
             val g = runCatching {
                 net.get(url, MAX_JSON, mapOf("Authorization" to "Bearer $jwt", "Origin" to "https://$WEB_HOST",
                     "Referer" to "https://$WEB_HOST/", "User-Agent" to UA, "Accept" to "application/json"))
             }.getOrNull() ?: return Answer(null, "api: no answer", true)
-            if ((g.code == 401 || g.code == 403) && i == 0) { jwt = token(cc, fresh = true) ?: return Answer(null, "token: " + (lastFault ?: "refused"), false); continue }
+            if ((g.code == 401 || g.code == 403) && i == 0) { jwt = token(cc, fresh = true) ?: return Answer(null, "token: " + (lastFault ?: "refused"), true); continue }
             if (g.code == 404) return Answer(null, "api HTTP 404")
             if (g.code != 200 || g.body == null) return Answer(null, "api HTTP ${g.code}", g.code >= 500 || g.code == 429)
             val o = runCatching { JSONObject(String(g.body, Charsets.UTF_8)) }.getOrNull() ?: return Answer(null, "api: not JSON")

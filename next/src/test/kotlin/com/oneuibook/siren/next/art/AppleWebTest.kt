@@ -84,6 +84,35 @@ class AppleWebTest {
         assertFalse(AppleWeb.state().contains(good))
     }
 
+    /**
+     * 2.8.2 (self test 12-13 on b105: "web player token: no token (browse page: HTTP 301)"): the web player's page had
+     * moved; it is followed while it stays on music.apple.com, never to another host, and not for ever.
+     */
+    @Test fun theWebPlayersPageIsFollowedWhereItMovedOnItsOwnHostOnly() {
+        answers = { url ->
+            when {
+                url == "https://music.apple.com/kr/browse" -> AppleMotion.Got(301, null, "/kr/new")
+                url == "https://music.apple.com/kr/new" -> ok(browse)
+                url == "https://music.apple.com/assets/index~9f8e7d.js" -> ok(script)
+                url.startsWith("https://amp-api.music.apple.com/") -> ok(albumAnswer)
+                else -> AppleMotion.Got(404, null)
+            }
+        }
+        assertEquals("https://mvod.itunes.apple.com/itunes-assets/sq/P2.m3u8", AppleWeb.albumSquare("1649434004", "KR").first)
+        assertEquals(listOf("https://music.apple.com/kr/browse", "https://music.apple.com/kr/new"), asked.take(2).map { it.url })
+        // (to another host: not followed, no token)
+        AppleWeb.reset(); asked.clear()
+        answers = { url -> if (url.endsWith("/browse")) AppleMotion.Got(302, null, "https://evil.example.com/browse") else ok(script) }
+        assertNull(AppleWeb.albumSquare("1", "us").first)
+        assertEquals(listOf("https://music.apple.com/us/browse"), asked.map { it.url })
+        assertTrue(AppleWeb.state(), AppleWeb.state().contains("to another host"))
+        // (a page that keeps moving: two hops, then given up)
+        AppleWeb.reset(); asked.clear()
+        answers = { AppleMotion.Got(301, null, "/us/again") }
+        assertNull(AppleWeb.albumSquare("1", "us").first)
+        assertEquals(1 + AppleWeb.MAX_HOPS, asked.size)
+    }
+
     @Test fun theTokenIsKeptAndAnExpiredOneIsNotTaken() {
         web { ok(albumAnswer) }
         AppleWeb.albumSquare("1", "us"); AppleWeb.albumSquare("2", "us")

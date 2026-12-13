@@ -252,10 +252,11 @@ class MotionStore(
 class MotionRecord(private val file: File) {
     companion object {
         /**
-         * The look's version: 2 = b92's words-only searches; 3 = b97's catalog with the web player's token. A "none"
-         * (song or album) written by an older look is asked again once.
+         * The look's version: 2 = b92's words-only searches; 3 = b97's catalog with the web player's token; 4 = 2.8.2's
+         * other stores and the web player's page followed to where it moved. A "none" (song or album) written by an
+         * older look is asked again once.
          */
-        const val LOOK_V = 3
+        const val LOOK_V = 4
     }
 
     /** [v]: the album search a "none" was written by ([LOOK_V]); one from an older search is asked again. */

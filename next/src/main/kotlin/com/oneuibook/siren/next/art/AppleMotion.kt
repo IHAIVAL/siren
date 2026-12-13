@@ -115,6 +115,59 @@ object AppleMotion {
         return Triple("", "no album with the same artist and name ($seen results)", false)
     }
 
+    /**
+     * The stores an album is looked for in, in turn: the account's own, then the US and the Japanese one. 2.8.2, user
+     * 12-13 on b105 "음직이는 머시기 아직도 안됨": the self test of that hour found Mercury - Acts 1 & 2's moving cover by
+     * the US store while the app, asking the account's store only, had written the album down as not there. An album's
+     * id is the same in every store; which albums a store has, and under which spelling, is not.
+     */
+    fun stores(country: String): List<String> = listOf(cc(country), "us", "jp").distinct()
+
+    /**
+     * [albumLook] in each of [stores] until one has the album, then [web] (the catalog search with the web player's
+     * token, null: not asked) in the first two. (id, why, retry): why names every store asked.
+     */
+    fun albumAnywhere(artist: String, album: String, country: String, web: ((String, String, String) -> Triple<String, String, Boolean>)? = null): Triple<String, String, Boolean> {
+        val whys = ArrayList<String>()
+        var retry = false
+        for (c in stores(country)) {
+            val (id, why, r) = albumLook(artist, album, c)
+            if (id.isNotEmpty()) return Triple(id, "", false)
+            whys += "$c: $why"; retry = retry || r
+        }
+        if (web != null) for (c in stores(country).take(2)) {
+            val (id, why, r) = web(artist, album, c)
+            if (id.isNotEmpty()) return Triple(id, "", false)
+            whys += "$c $why"; retry = retry || r
+        }
+        return Triple("", whys.joinToString("; "), retry)
+    }
+
+    /**
+     * Album [id]'s square moving cover, from the first of [stores] that has the album: [web] (the catalog with the web
+     * player's token, null: not asked) and then its public page. A store whose page shows the album without a moving
+     * cover ends the look (the cover is the album's, not the store's); one that does not have the album goes on to the next.
+     */
+    fun squareAnywhere(id: String, country: String, web: ((String, String) -> Triple<String?, String, Boolean>)? = null): Triple<String?, String, Boolean> {
+        val whys = ArrayList<String>()
+        var retry = false
+        for (c in stores(country)) {
+            if (web != null) {
+                val (url, why, r) = web(id, c)
+                if (url != null) return Triple(url, "", false)
+                whys += "$c $why"; retry = retry || r
+            }
+            val (url, why, r) = pageSquare(id, c)
+            if (url != null) return Triple(url, "", false)
+            whys += "$c page: $why"; retry = retry || r
+            if (why == NONE_ON_PAGE || why == NO_SQUARE_ON_PAGE) break
+        }
+        return Triple(null, whys.joinToString("; "), retry)
+    }
+
+    const val NONE_ON_PAGE = "none on the page"
+    const val NO_SQUARE_ON_PAGE = "no square one on the page"
+
     /** The searches for an album, in turn, each once: artist + name, the name alone, artist + the name without its edition. */
     fun searchTerms(artist: String, album: String): List<String> {
         val a = words(firstArtist(artist))
@@ -255,7 +308,7 @@ object AppleMotion {
         val (html, why, retry) = pageHtml("https://music.apple.com/${cc(country)}/album/$id")
         if (html == null) return Triple(null, why, retry)
         val (motions, _) = parsePage(html)
-        val sq = square(motions) ?: return Triple(null, if (motions.isEmpty()) "none on the page" else "no square one on the page", false)
+        val sq = square(motions) ?: return Triple(null, if (motions.isEmpty()) NONE_ON_PAGE else NO_SQUARE_ON_PAGE, false)
         return Triple(sq.url, "", false)
     }
 

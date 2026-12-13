@@ -180,6 +180,56 @@ clip.mp4"""
         assertTrue(AppleMotion.pageSquare("15", "us").third)
     }
 
+    /**
+     * 2.8.2, user 12-13 on b105 "음직이는 머시기 아직도 안됨" (self test 12:33: the account's store had no such album and
+     * it was written down as none, while the US store's page had Mercury - Acts 1 & 2's moving cover): the album is
+     * looked for in the account's store, then the US and the Japanese one; and its cover on the first store's page
+     * that has the album.
+     */
+    @Test fun anAlbumTheAccountsStoreLacksIsFoundInTheNextStore() {
+        assertEquals(listOf("kr", "us", "jp"), AppleMotion.stores("KR"))
+        assertEquals(listOf("us", "jp"), AppleMotion.stores("US"))
+        assertEquals(listOf("us", "jp"), AppleMotion.stores(""))
+        val mercury = """{"resultCount":1,"results":[{"artistName":"Imagine Dragons","collectionName":"Mercury - Acts 1 & 2","collectionId":1617908569}]}"""
+        AppleMotion.net = AppleMotion.Net { url, _ ->
+            asked.add(url)
+            when {
+                url.startsWith("https://itunes.apple.com/search") && url.endsWith("country=us") -> AppleMotion.Got(200, mercury.toByteArray())
+                url.startsWith("https://itunes.apple.com/search") -> AppleMotion.Got(200, """{"resultCount":0,"results":[]}""".toByteArray())
+                url == "https://music.apple.com/us/album/1617908569" -> AppleMotion.Got(200, page.toByteArray())
+                else -> AppleMotion.Got(404, null)
+            }
+        }
+        val (id, why, _) = AppleMotion.albumAnywhere("Imagine Dragons, JID, Arcane, League of Legends", "Mercury - Acts 1 & 2", "KR")
+        assertEquals(why, "1617908569", id)
+        assertTrue("the account's store first", asked.first().endsWith("country=kr"))
+        assertTrue("Japan's is not asked once the US one has it", asked.none { it.endsWith("country=jp") })
+        // (its page: the account's store answers 404 for the album, the US store's has the cover)
+        asked.clear()
+        val webAsked = ArrayList<String>()
+        val (url, _, _) = AppleMotion.squareAnywhere("1617908569", "KR") { _, c -> webAsked += c; Triple(null, "web: token: browse page: HTTP 301", false) }
+        assertEquals("https://mvod.itunes.apple.com/itunes-assets/a/P.m3u8?x=1", url)
+        assertEquals(listOf("https://music.apple.com/kr/album/1617908569", "https://music.apple.com/us/album/1617908569"), asked)
+        assertEquals(listOf("kr", "us"), webAsked)
+        // (nowhere: every store is named in why, and the catalog's search is asked in the first two)
+        val webStores = ArrayList<String>()
+        val none = AppleMotion.albumAnywhere("Nobody", "Nothing", "KR") { _, _, c -> webStores += c; Triple("", "web: no album with the same artist and name (0 results)", false) }
+        assertEquals("", none.first)
+        assertTrue(none.second, none.second.startsWith("kr: no album") && none.second.contains("us: no album") && none.second.contains("jp: no album"))
+        assertEquals(listOf("kr", "us"), webStores)
+        assertFalse(none.third)
+    }
+
+    /** A store whose page shows the album without a moving cover ends the look: the other stores are not asked for the same album. */
+    @Test fun anAlbumWithoutAMovingCoverIsNotAskedOfEveryStore() {
+        net(mapOf("https://music.apple.com/kr/album/20" to """<script id="serialized-server-data">[{"x":1}]</script>"""))
+        val (url, why, retry) = AppleMotion.squareAnywhere("20", "KR")
+        assertEquals(null, url)
+        assertEquals("kr page: none on the page", why)
+        assertFalse(retry)
+        assertEquals(listOf("https://music.apple.com/kr/album/20"), asked)
+    }
+
     @Test fun aSearchWithNoAnswerIsAskedAgain() {
         AppleMotion.net = AppleMotion.Net { _, _ -> null }
         assertTrue(AppleMotion.albumLook("아이유", "꽃갈피", "kr").third)

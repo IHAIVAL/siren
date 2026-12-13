@@ -832,13 +832,18 @@ object SelfTest {
         if (!com.oneuibook.siren.next.settings.Looks.appleArtist) { it.done("SKIP", "Apple artist pictures switched off in settings"); return }
         val t0 = SystemClock.elapsedRealtime()
         val am = com.oneuibook.siren.next.art.AppleMotion
-        val country = runCatching { app.browse.spotify.let { s -> s.fromSaved { s.get("/me") } }.optString("country") }.getOrNull().orEmpty()
+        // (2.8.2: the app's own country and its own turn of stores, so this row finds a cover only where the app does)
+        val country = app.appleCountry()
+        var mineStore = am.cc(country)
         val mine = now?.let { t ->
-            am.look(t.artist, t.album, country)
+            var last: com.oneuibook.siren.next.art.AppleMotion.Outcome? = null
+            for (c in am.stores(country)) { last = am.look(t.artist, t.album, c); mineStore = c; if (last.found || last.stage == "none") break }
+            last
         }
         val known = am.look("Taylor Swift", "Midnights", "us")
         val sb = StringBuilder()
-        sb.append("song playing: ").append(now?.let { t -> "${t.artist} — ${t.album} (${t.id.source})" } ?: "none").append('\n')
+        sb.append("song playing: ").append(now?.let { t -> "${t.artist} — ${t.album} (${t.id.source})" } ?: "none")
+            .append("; stores in turn ").append(am.stores(country).joinToString(", ")).append(if (mine != null) "; answer from $mineStore" else "").append('\n')
         sb.append("  ").append(mine?.line() ?: "apple motion: no song").append('\n')
         mine?.motions?.forEach { m -> sb.append("  ").append(m.key).append(": ").append(m.url.substringBefore('?').take(120)).append('\n') }
         mine?.shape?.variants?.take(8)?.forEach { v -> sb.append("  variant ").append(v).append('\n') }
@@ -853,7 +858,7 @@ object SelfTest {
                 (if (al.notes != null) ", notes (${al.notes.full.length} chars)" else ", no notes")
         }
         val webKnown = webLine(known.album, "us")
-        val webMine = mine?.album?.let { id -> webLine(id, country) }
+        val webMine = mine?.album?.let { id -> webLine(id, mineStore) }
         sb.append("web player token: ").append(web.state()).append('\n')
         sb.append("  song playing: ").append(webMine ?: "-").append('\n')
         sb.append("  known album: ").append(webKnown).append('\n')
