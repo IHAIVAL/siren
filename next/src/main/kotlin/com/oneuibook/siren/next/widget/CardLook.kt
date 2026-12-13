@@ -15,6 +15,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.toArgb
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.Glyphs
@@ -65,7 +66,7 @@ object CardLook {
      * What of the card's height is not the lyrics, dp (the small song row and the buttons with their gaps), and a
      * line's height for its size: how many lines the lyrics have room for is worked out from these ([ahead]).
      */
-    const val PANEL_CHROME_DP = 146
+    const val PANEL_CHROME_DP = 148
     const val LINE_HEIGHT = 1.33f
     /** The cover on the card, at most this many pixels a side; its corners as a share of its side. */
     const val COVER_PX = 256
@@ -175,7 +176,7 @@ object CardLook {
      * The bar widget (4 x 1) in the card's look (user card 12-13 "같은 모양으로 바꾸기"): the same surface, dimmed
      * cover and glyphs; the cover, title and artist, then ⏮ ▶/⏸ ⏭. [taps]: open, previous, toggle and next are used.
      */
-    fun bar(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?): RemoteViews {
+    fun bar(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs): RemoteViews {
         val d = c.resources.displayMetrics.density
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing)
         if (w.hasSong) {
@@ -193,6 +194,9 @@ object CardLook {
             v.setImageViewResource(R.id.widget_back, android.R.color.transparent)
         }
         v.setImageViewBitmap(R.id.widget_prev, glyph(Glyph.PREV, (BAR_SKIP_DP * d).toInt(), INK))
+        // (where it plays from: the round mark before the artist; nothing when it is not known)
+        from(v, c, R.id.widget_from, w, FROM_SMALL_DP)
+        played(v, R.id.widget_played, w, positionMs, w.durationMs)
         v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, (BAR_TOGGLE_DP * d).toInt(), INK))
         v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, (BAR_SKIP_DP * d).toInt(), INK))
         v.setContentDescription(R.id.widget_toggle, c.getString(if (w.playing) R.string.widget_pause else R.string.widget_play))
@@ -203,6 +207,82 @@ object CardLook {
             taps.next?.let { v.setOnClickPendingIntent(R.id.widget_next, it) }
         }
         return v
+    }
+
+    /** The source's round mark before the artist, dp: under the cover, and in the small song row and on the bar. */
+    const val FROM_DP = 15
+    const val FROM_SMALL_DP = 13
+
+    /**
+     * The played part (user 12-13 "내가 준 레퍼런스 위젯은 우리 하단바 동작처럼 앨범색 채우기로 재생 시간 보여줌"): the
+     * widget's surface fills from its left end in the cover's colour as the song goes, as the app's music bar does.
+     * [PLAYED_MAX]: the fill's steps; [PLAYED_SHOW]: how much of the colour shows over the dark surface.
+     */
+    const val PLAYED_MAX = 1000
+    const val PLAYED_SHOW = 0.30f
+
+    /** How far the song is, of [PLAYED_MAX] (0 with no length). */
+    fun played(positionMs: Long, durationMs: Long): Int =
+        if (durationMs <= 0) 0 else (positionMs.coerceIn(0, durationMs) * PLAYED_MAX / durationMs).toInt()
+
+    /**
+     * The fill's colour for the cover's [tint] (0: none known, a plain light wash): the cover's hue, never too dark to
+     * be seen on the card's dark surface nor a glare, let through at [PLAYED_SHOW].
+     */
+    fun playedInk(tint: Int): Int {
+        val a = (PLAYED_SHOW * 255).toInt()
+        if (tint == 0) return android.graphics.Color.argb(a / 2, 255, 255, 255)
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(tint, hsv)
+        hsv[1] = hsv[1].coerceAtMost(0.80f); hsv[2] = hsv[2].coerceIn(0.62f, 0.90f)
+        return android.graphics.Color.HSVToColor(a, hsv)
+    }
+
+    private fun played(v: RemoteViews, id: Int, w: WidgetSnapshot, positionMs: Long, durationMs: Long) {
+        v.setProgressBar(id, PLAYED_MAX, if (w.hasSong) played(positionMs, durationMs) else 0, false)
+        v.setColorStateList(id, "setProgressTintList", android.content.res.ColorStateList.valueOf(playedInk(w.tint)))
+    }
+
+    /**
+     * Only the played part, for a widget that shows the song already ([card]: the card, else the bar): sent as the
+     * song goes ([per]: of [PLAYED_MAX]).
+     */
+    fun playedStep(c: Context, card: Boolean, per: Int): RemoteViews =
+        RemoteViews(c.packageName, if (card) R.layout.widget_now_playing_card else R.layout.widget_now_playing).apply {
+            setProgressBar(if (card) R.id.widget_card_played else R.id.widget_played, PLAYED_MAX, per.coerceIn(0, PLAYED_MAX), false)
+        }
+
+    private fun from(v: RemoteViews, c: Context, id: Int, w: WidgetSnapshot, dp: Int) {
+        val mark = if (w.hasSong) fromMark(w.from, (dp * c.resources.displayMetrics.density).toInt()) else null
+        v.setViewVisibility(id, if (mark != null) View.VISIBLE else View.GONE)
+        if (mark != null) {
+            v.setImageViewBitmap(id, mark)
+            v.setContentDescription(id, fromName(c, w.from))
+        }
+    }
+
+    /**
+     * Where the song plays from ([WidgetSnapshot.from]) as the plateau's quality line marks it: the service's colour
+     * with its glyph ([com.oneuibook.siren.next.browse.SourceMark], one look for the app). Null when it is not known.
+     */
+    fun fromMark(from: String, px: Int): Bitmap? {
+        val src = com.oneuibook.siren.next.state.Source.ofPrefix(if (from == WidgetSnapshot.FROM_FALLBACK) com.oneuibook.siren.next.state.Source.YTM.prefix else from) ?: return null
+        val m = com.oneuibook.siren.next.browse.SourceMark.of(src)
+        val side = maxOf(1, px)
+        val b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(b)
+        cv.drawCircle(side / 2f, side / 2f, side / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = m.bg.toArgb() })
+        com.oneuibook.siren.next.browse.BIcons.draw(cv, m.icon, side / 2f, side / 2f, side * com.oneuibook.siren.next.browse.SourceMark.GLYPH, m.ink.toArgb())
+        return b
+    }
+
+    /** The source's name as the app says it elsewhere (the navigation's source names, the plateau's fallback words); "" not known. */
+    fun fromName(c: Context, from: String): String = when (from) {
+        com.oneuibook.siren.next.state.Source.SPOTIFY.prefix -> c.getString(R.string.nav_source_spotify)
+        com.oneuibook.siren.next.state.Source.YTM.prefix -> c.getString(R.string.nav_source_ytm)
+        WidgetSnapshot.FROM_FALLBACK -> c.getString(R.string.playing_from_fallback)
+        com.oneuibook.siren.next.state.Source.LOCAL.prefix -> c.getString(R.string.nav_source_local)
+        else -> ""
     }
 
     /** "02:03", "1:02:03": as the elapsed time beside it is written. */
@@ -364,7 +444,13 @@ object CardLook {
         // (no song: no times at all)
         v.setViewVisibility(R.id.widget_card_elapsed, if (w.hasSong) View.VISIBLE else View.INVISIBLE)
         v.setChronometer(R.id.widget_card_elapsed, nowMs - positionMs.coerceAtLeast(0), null, w.hasSong && w.playing)
-        v.setTextViewText(R.id.widget_card_total, if (w.hasSong && durationMs > 0) time(durationMs) else "")
+        val timed = w.hasSong && durationMs > 0
+        v.setTextViewText(R.id.widget_card_total, if (timed) time(durationMs) else "")
+        v.setViewVisibility(R.id.widget_card_time_sep, if (timed) View.VISIBLE else View.GONE)
+        // (where it plays from: the plateau's round mark before the artist, under the cover and in the small song row)
+        from(v, c, R.id.widget_card_from, w, FROM_DP)
+        from(v, c, R.id.widget_card_small_from, w, FROM_SMALL_DP)
+        played(v, R.id.widget_card_played, w, positionMs, durationMs)
         if (taps != null) {
             taps.open?.let { v.setOnClickPendingIntent(R.id.widget_card_open, it) }
             taps.lyrics?.let { v.setOnClickPendingIntent(R.id.widget_card_lyrics, it) }

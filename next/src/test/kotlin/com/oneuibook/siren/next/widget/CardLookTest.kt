@@ -320,6 +320,86 @@ class CardLookTest {
         assertEquals(null, NowPlayingWidget.cardLyrics(s, null, shownAs))
     }
 
+    // (user 12-13 "위젯에서도 지금 재생소스 보이게")
+    @Test fun theWidgetsShowWhereTheSongPlaysFrom() {
+        fun state(id: String, remote: Boolean = false) = com.oneuibook.siren.next.state.PlayerState(
+            track = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId(id), "제목", "가수"),
+            output = if (remote) com.oneuibook.siren.next.state.OutputDevice("x", "거실", com.oneuibook.siren.next.state.OutputDevice.Kind.CONNECT) else com.oneuibook.siren.next.state.OutputDevice.THIS_PHONE)
+        fun from(id: String, remote: Boolean = false, standIn: (String) -> Boolean = { false }) = WidgetSnapshot.of(state(id, remote), WidgetSnapshot(), standIn).from
+        assertEquals("spotify", from("spotify:1")); assertEquals("ytm", from("ytm:abc")); assertEquals("local", from("local:7"))
+        assertEquals("a fallback's stand-in says so", WidgetSnapshot.FROM_FALLBACK, from("ytm:abc") { it == "abc" })
+        assertEquals("a Spotify song is not asked", "spotify", from("spotify:1") { true })
+        assertEquals("another device's Spotify song is Spotify's", "spotify", from("spotify:1", remote = true))
+        // kept with the song, so the launcher's own draw has it
+        val p = NowPlayingWidget.prefs(c)
+        try { song.copy(from = "ytm").write(p); assertEquals("ytm", WidgetSnapshot.read(p).from) } finally { p.edit().clear().commit() }
+        // the names are the app's own
+        assertEquals(c.getString(R.string.nav_source_spotify), CardLook.fromName(c, "spotify"))
+        assertEquals(c.getString(R.string.playing_from_fallback), CardLook.fromName(c, WidgetSnapshot.FROM_FALLBACK))
+        assertEquals(c.getString(R.string.nav_source_local), CardLook.fromName(c, "local")); assertEquals("", CardLook.fromName(c, ""))
+        // the mark is the plateau's: the service's colour, round, its glyph in the middle
+        val mark = CardLook.fromMark("spotify", 40)!!
+        assertEquals(0xFF1ED760.toInt(), mark.getPixel(20, 3)); assertEquals("round", 0, Color.alpha(mark.getPixel(1, 1)))
+        assertEquals(0xFFFF0033.toInt(), CardLook.fromMark(WidgetSnapshot.FROM_FALLBACK, 40)!!.getPixel(20, 3))
+        assertEquals(null, CardLook.fromMark("", 40))
+        // before the artist: under the cover and in the small song row, and on the bar; nothing when it is not known
+        for (body in listOf(CardLook.Body.Cover, CardLook.Body.Lyrics(lines, 0, true))) {
+            val v = under(CardLook.views(c, song.copy(from = "ytm"), art(), 0, song.durationMs, 0, null, body))
+            for (id in intArrayOf(R.id.widget_card_from, R.id.widget_card_small_from)) {
+                assertEquals(View.VISIBLE, vis(v, id)); assertNotNull(v.findViewById<ImageView>(id).drawable)
+                assertEquals(c.getString(R.string.nav_source_ytm), v.findViewById<View>(id).contentDescription.toString())
+            }
+        }
+        assertEquals(View.GONE, vis(shown(song, art()), R.id.widget_card_from)); assertEquals(View.GONE, vis(shown(song, art()), R.id.widget_card_small_from))
+        assertEquals("no song, no source", View.GONE, vis(shown(WidgetSnapshot(from = "spotify"), null), R.id.widget_card_from))
+        val bar = CardLook.bar(c, song.copy(from = "local"), art(), null).apply(c, FrameLayout(c))
+        assertEquals(View.VISIBLE, vis(bar, R.id.widget_from)); assertNotNull(bar.findViewById<ImageView>(R.id.widget_from).drawable)
+        assertEquals(c.getString(R.string.nav_source_local), bar.findViewById<View>(R.id.widget_from).contentDescription.toString())
+        assertEquals(View.GONE, vis(CardLook.bar(c, song, art(), null).apply(c, FrameLayout(c)), R.id.widget_from))
+    }
+
+    // (user 12-13 "내가 준 레퍼런스 위젯은 우리 하단바 동작처럼 앨범색 채우기로 재생 시간 보여줌")
+    @Test fun thePlayedPartFillsTheWidgetInTheCoversColour() {
+        assertEquals(0, CardLook.played(0, 200_000)); assertEquals(500, CardLook.played(100_000, 200_000))
+        assertEquals(CardLook.PLAYED_MAX, CardLook.played(300_000, 200_000)); assertEquals("no length, no fill", 0, CardLook.played(5_000, 0))
+        // the colour: the cover's hue, seen on the dark card (never darker than this), let through in part
+        val dark = CardLook.playedInk(0xFF101820.toInt())
+        val hsv = FloatArray(3); Color.colorToHSV(dark, hsv)
+        assertTrue("light enough ${hsv[2]}", hsv[2] >= 0.6f); assertEquals((CardLook.PLAYED_SHOW * 255).toInt(), Color.alpha(dark))
+        val red = FloatArray(3); Color.colorToHSV(CardLook.playedInk(0xFFE02020.toInt()), red)
+        assertTrue("the cover's hue ${red[0]}", red[0] < 10f || red[0] > 350f)
+        assertTrue("no colour known: a faint wash", Color.alpha(CardLook.playedInk(0)) in 1..80)
+        // on the card and the bar: as far as the song is, in that colour; nothing with no song
+        val w = song.copy(tint = 0xFFE02020.toInt())
+        val v = shown(w, art(), 61_500)
+        val fill = v.findViewById<android.widget.ProgressBar>(R.id.widget_card_played)
+        assertEquals(CardLook.PLAYED_MAX, fill.max); assertEquals(500, fill.progress)
+        assertEquals(CardLook.playedInk(w.tint), fill.progressTintList!!.defaultColor)
+        val bar = CardLook.bar(c, w, art(), null, 30_750).apply(c, FrameLayout(c))
+        assertEquals(250, bar.findViewById<android.widget.ProgressBar>(R.id.widget_played).progress)
+        assertEquals(0, shown(WidgetSnapshot(), null).findViewById<android.widget.ProgressBar>(R.id.widget_card_played).progress)
+        // as the song goes only the fill is sent
+        CardLook.playedStep(c, true, 700).reapply(c, v); assertEquals(700, fill.progress)
+        CardLook.playedStep(c, false, 300).reapply(c, bar); assertEquals(300, bar.findViewById<android.widget.ProgressBar>(R.id.widget_played).progress)
+        // the colour comes with the song and is kept with it
+        val s = com.oneuibook.siren.next.state.PlayerState(
+            track = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId("spotify:1"), "제목", "가수"),
+            palette = com.oneuibook.siren.next.state.Palette(0xFF000000.toInt(), listOf(0xFF336699.toInt(), 0xFF112233.toInt())))
+        assertEquals(0xFF336699.toInt(), WidgetSnapshot.of(s, WidgetSnapshot()).tint)
+        val p = NowPlayingWidget.prefs(c)
+        try { w.write(p); assertEquals(w.tint, WidgetSnapshot.read(p).tint) } finally { p.edit().clear().commit() }
+    }
+
+    // (user 12-13 "남은 시간 지금 재생시간 위치 좀 어색한데": together under ▶/⏸, not in the two corners)
+    @Test fun theTimesAreTogetherUnderThePlayButton() {
+        val v = shown(song, art(), 47_000)
+        val row = v.findViewById<View>(R.id.widget_card_elapsed).parent as android.widget.LinearLayout
+        assertTrue("one row for both", v.findViewById<View>(R.id.widget_card_total).parent === row)
+        assertEquals(android.view.Gravity.CENTER, row.gravity and android.view.Gravity.CENTER)
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_time_sep))
+        assertEquals("no song: no stray separator", View.GONE, vis(shown(WidgetSnapshot(), null), R.id.widget_card_time_sep))
+    }
+
     @Test fun theFacesSayWhatTheAppHas() {
         val found = com.oneuibook.siren.next.lyrics.LyricsFor.Found(lyr(true))
         fun live(l: com.oneuibook.siren.next.lyrics.LyricsFor?, next: List<com.oneuibook.siren.next.state.Track> = emptyList(), from: String = "") = CardLive(l, 12_000, next, from)

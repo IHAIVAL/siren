@@ -58,6 +58,8 @@ class NowPlayingWidget : AppWidgetProvider() {
         const val ACTION_ROW = "com.oneuibook.siren.next.widget.ROW"
         /** How often the lyrics face looks for the next line while a song plays (as the lock screen's line). */
         const val LYRIC_TICK_MS = 300L
+        /** How often the played part of the widgets is moved on while a song plays and the screen is on. */
+        const val PLAYED_TICK_MS = 1000L
         /** The cover kept for the widget, at most this many pixels a side (RemoteViews bitmaps are copied across processes). */
         const val COVER_PX = 256
         /** At most one redraw this often; the last state always gets drawn (B-4 throttle). */
@@ -71,7 +73,8 @@ class NowPlayingWidget : AppWidgetProvider() {
 
         /** The widget's views for [w] ([art] null: the default picture), in the card's look ([CardLook.bar]). */
         fun views(c: Context, w: WidgetSnapshot, art: Bitmap?): RemoteViews =
-            CardLook.bar(c, w, art, CardLook.Taps(open(c), null, action(c, ACTION_PREVIOUS, 3), action(c, ACTION_TOGGLE, 1), action(c, ACTION_NEXT, 2), null))
+            CardLook.bar(c, w, art, CardLook.Taps(open(c), null, action(c, ACTION_PREVIOUS, 3), action(c, ACTION_TOGGLE, 1), action(c, ACTION_NEXT, 2), null),
+                w.positionAt(android.os.SystemClock.elapsedRealtime()))
 
         /** An explicit, immutable intent to the app's own, not exported, receiver. */
         internal fun action(c: Context, what: String, code: Int): PendingIntent =
@@ -126,13 +129,17 @@ class NowPlayingWidget : AppWidgetProvider() {
                 var face: CardLook.Shown? = null
                 var lyricAt: Pair<String, Int>? = null
                 var tick: kotlinx.coroutines.Job? = null
+                // the played part, moved on by itself while the song plays (a widget has no progress that runs alone)
+                var playedTick: kotlinx.coroutines.Job? = null
+                var playedAt = -1
+                val power = app.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
                 fun lyricPos(s: PlayerState): Long = s.track?.let { s.playback.heardAt(android.os.SystemClock.elapsedRealtime()) - shiftOf(it.id) } ?: 0L
                 // the cover last written to the file, and the smaller copy of it the widget is given
                 var written: Bitmap? = null
                 var small: Bitmap? = null
                 combine(state, art, nudge, lyrics) { s, a, n, l ->
                     val mode = CardMode.read(prefs(app))
-                    Frame(WidgetSnapshot.of(s, kept), s.track?.id?.let { a[it]?.cover }, n, mode,
+                    Frame(WidgetSnapshot.of(s, kept) { com.oneuibook.siren.next.ytm.YtmFallback.isStandIn(it) }, s.track?.id?.let { a[it]?.cover }, n, mode,
                         if (mode == CardMode.LYRICS) s.track?.id?.let { l[it] } else null,
                         if (mode == CardMode.QUEUE) s.upNext.take(CardLook.QUEUE_ROWS) else emptyList(),
                         if (mode == CardMode.QUEUE) s.context.name else "")
@@ -147,6 +154,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                         if (ids.isEmpty() && cards.isEmpty()) {
                             // (no widget: only the words are kept, for a widget put on the home screen later)
                             tick?.cancel(); tick = null
+                            playedTick?.cancel(); playedTick = null
                             w.write(prefs(app)); kept = w; return@collect
                         }
                         val bmp = f.cover
@@ -183,6 +191,22 @@ class NowPlayingWidget : AppWidgetProvider() {
                             }
                             face = to; lyricAt = at
                         } else { face = null; lyricAt = null }
+                        // (the played part while the song plays: only its length is sent, once a second, screen on)
+                        playedAt = CardLook.played(w.positionAt(android.os.SystemClock.elapsedRealtime()), w.durationMs)
+                        if (!w.playing || w.durationMs <= 0) { playedTick?.cancel(); playedTick = null } else if (playedTick?.isActive != true) playedTick = scope.launch {
+                            while (true) {
+                                delay(PLAYED_TICK_MS)
+                                if (power?.isInteractive == false) continue
+                                val per = CardLook.played(kept.positionAt(android.os.SystemClock.elapsedRealtime()), kept.durationMs)
+                                if (per == playedAt) continue
+                                playedAt = per
+                                runCatching {
+                                    val m = AppWidgetManager.getInstance(app)
+                                    ids(app).takeIf { it.isNotEmpty() }?.let { m.partiallyUpdateAppWidget(it, CardLook.playedStep(app, false, per)) }
+                                    NowPlayingCard.ids(app).takeIf { it.isNotEmpty() }?.let { m.partiallyUpdateAppWidget(it, CardLook.playedStep(app, true, per)) }
+                                }
+                            }
+                        }
                         // (the lyrics face while the song plays: only the lines are sent again, as the next one comes)
                         if (!follows) { tick?.cancel(); tick = null } else if (tick?.isActive != true) tick = scope.launch {
                             while (true) {

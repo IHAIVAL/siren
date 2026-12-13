@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The card widget's lower part, the same on its cover, lyrics and queue faces: the player's five glyphs (lyrics,
-     ⏮ ▶/⏸ ⏭, 계속 재생) and the times in the corners. -->
+     ⏮ ▶/⏸ ⏭, 계속 재생) and the song's place and length under them. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -58,25 +58,35 @@
             android:scaleType="center" />
     </LinearLayout>
 
-    <FrameLayout
+    <!-- (user 12-13 "남은 시간 지금 재생시간 위치 좀 어색한데": they were in the card's two lower corners, away from
+         everything; now together under ▶/⏸, "00:47 / 02:03") -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp">
+        android:layout_marginTop="2dp"
+        android:gravity="center"
+        android:orientation="horizontal">
 
         <Chronometer
             android:id="@+id/widget_card_elapsed"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="start"
             android:textColor="@color/widget_card_text"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/widget_card_time_sep"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=" / "
+            android:textColor="@color/widget_card_text_faint"
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/widget_card_total"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:textColor="@color/widget_card_text"
-            android:textSize="11sp" />
-    </FrameLayout>
+            android:textColor="@color/widget_card_text_dim"
+            android:textSize="12sp" />
+    </LinearLayout>
 </LinearLayout>
