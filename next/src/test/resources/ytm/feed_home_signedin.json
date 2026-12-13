@@ -1,0 +1,32 @@
+{"contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{
+ "header":{"chipCloudRenderer":{"chips":[
+   {"chipCloudChipRenderer":{"text":{"runs":[{"text":"팟캐스트"}]},"navigationEndpoint":{"browseEndpoint":{"browseId":"FEmusic_home","params":"P_POD"}}}},
+   {"chipCloudChipRenderer":{"text":{"runs":[{"text":"운동"}]},"navigationEndpoint":{"browseEndpoint":{"browseId":"FEmusic_home","params":"P_WORKOUT"}}}},
+   {"chipCloudChipRenderer":{"text":{"runs":[{"text":"휴식"}]},"navigationEndpoint":{"browseEndpoint":{"browseId":"FEmusic_home","params":"P_RELAX"}}}}]}},
+ "contents":[
+  {"musicCarouselShelfRenderer":{"numItemsPerColumn":"4",
+    "header":{"musicCarouselShelfBasicHeaderRenderer":{"strapline":{"runs":[{"text":"이 노래로 뮤직 스테이션 시작하기"}]},"title":{"runs":[{"text":"빠른 선곡"}]}}},
+    "contents":[
+      {"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"QP_SONG_001"},
+        "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Supernova","navigationEndpoint":{"watchEndpoint":{"videoId":"QP_SONG_001"}}}]}}},
+          {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"aespa","navigationEndpoint":{"browseEndpoint":{"browseId":"UCaespa","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ARTIST"}}}}},{"text":" • "},{"text":"Armageddon","navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_ARMA","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}}}]}}}]}},
+      {"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"QP_SONG_002"},
+        "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Magnetic"}]}}},
+          {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"ILLIT"}]}}}]}}]}},
+  {"musicTastebuilderShelfRenderer":{"primaryText":{"runs":[{"text":"좋아하는 아티스트"}]}}},
+  {"musicCarouselShelfRenderer":{
+    "header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"나만의 믹스"}]},
+      "moreContentButton":{"buttonRenderer":{"text":{"runs":[{"text":"더보기"}]},"navigationEndpoint":{"browseEndpoint":{"browseId":"FEmusic_mixed_for_you"}}}}}},
+    "contents":[
+      {"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"믹스 1"}]},"subtitle":{"runs":[{"text":"aespa, ILLIT, NewJeans"}]},
+        "navigationEndpoint":{"browseEndpoint":{"browseId":"VLRDTMAK_MIX1","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_PLAYLIST"}}}}}}]}},
+  {"musicImmersiveCarouselShelfRenderer":{
+    "header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"추천 앨범"}]}}},
+    "contents":[
+      {"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"Armageddon"}]},"subtitle":{"runs":[{"text":"앨범 • aespa"}]},
+        "navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_ARMA","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}}}},
+      {"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"aespa"}]},"subtitle":{"runs":[{"text":"아티스트"}]},
+        "navigationEndpoint":{"browseEndpoint":{"browseId":"UCaespa","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ARTIST"}}}}}}]}}
+ ],
+ "continuations":[{"nextContinuationData":{"continuation":"CONT_H"}}]
+}}}}]}}}

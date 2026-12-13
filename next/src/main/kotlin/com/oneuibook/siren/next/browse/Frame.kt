@@ -1,0 +1,305 @@
+package com.oneuibook.siren.next.browse
+
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Velocity
+import com.oneuibook.siren.next.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.state.Source
+
+/**
+ * A browse page: its list under a header bar (status bar + 60dp). Tab pages put their big title at the left of the
+ * header's avatar row (user 12-01 "제목 글자들을 사용자 아이콘 열 좌측에 정렬"), scrolling with the list; pages opened from
+ * them show "‹ Title" in the bar (old Page + Header). Scrolled, the bar washes the page under it (old header's wash).
+ */
+@Composable
+fun PageFrame(
+    title: String,
+    padding: PaddingValues,
+    onBack: (() -> Unit)? = null,
+    avatar: (@Composable () -> Unit)? = null,
+    state: LazyListState = rememberLazyListState(),
+    /** The list starts at the very top, behind the bar (the artist page's photo). */
+    fullBleed: Boolean = false,
+    /** Pull down at the top to load again (old Page.onPullRefresh: home). */
+    onRefresh: (() -> Unit)? = null,
+    /** True while the last refresh is still loading: a pull then only springs back (no second round of requests). */
+    refreshBusy: () -> Boolean = { false },
+    /** In the big title's row, 12dp after the title (home's Wrapped pill); fades with the title. */
+    titleExtra: (@Composable () -> Unit)? = null,
+    /** The page's own background in place of the theme's flat one (the artist page's colour, ARTIST_PAGE_PLAN C2). */
+    backdrop: Brush? = null,
+    /** b83 album page (Apple Music's): the back button on a round tint of its own, as [RoundBarButton]s beside it. */
+    roundBar: Boolean = false,
+    content: LazyListScope.() -> Unit,
+) {
+    val look = LocalLook.current
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val dens = LocalDensity.current
+    val root = onBack == null
+    // big title out of view: the bar's small title shows (tab pages only; sub pages always show it)
+    val titleA by remember { derivedStateOf {
+        if (!root && !fullBleed) 1f else if (state.firstVisibleItemIndex > 0) 1f
+        else if (fullBleed) ((state.firstVisibleItemScrollOffset - with(dens) { 300.dp.toPx() }) / with(dens) { 40.dp.toPx() }).coerceIn(0f, 1f)
+        else ((state.firstVisibleItemScrollOffset - with(dens) { 22.dp.toPx() }) / with(dens) { 22.dp.toPx() }).coerceIn(0f, 1f)
+    } }
+    val washA by remember { derivedStateOf {
+        if (state.firstVisibleItemIndex > 0) 1f
+        else ((state.firstVisibleItemScrollOffset - if (fullBleed) with(dens) { 280.dp.toPx() } else 0f) / with(dens) { 20.dp.toPx() }).coerceIn(0f, 1f)
+    } }
+    val pull = remember { Pull() }
+    val scope = rememberCoroutineScope()
+    val busy by androidx.compose.runtime.rememberUpdatedState(refreshBusy)
+    val pullConn = remember(onRefresh) { onRefresh?.let { pull.connection(dens.density, scope, { busy() }, it) } }
+    // (the split's opening: the background's glows and the account picture go to where the narrower page has them)
+    val move = LocalSplitMove.current
+    var pageW by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // (2.5.1 A-2, design C: on home the page's background, its wash, is what the cards' frosted glass blurs, kept as a
+    // source of its own under the list; elsewhere there is none and the cards stay as they were)
+    val cardBack = if (LocalCardGlass.current) rememberHazeState() else null
+    Box(Modifier.fillMaxSize().onSizeChanged { pageW = it.width }) {
+        val breath = LocalWashBreath.current
+        val washWidth: (Float) -> Float = { full -> move?.let { it.at(full / dens.density, full, it.toW * dens.density) } ?: full }
+        // (2.5.2 R4: the glass cards blur a wash that holds still, at the breath's middle; the breathing wash is drawn over
+        // it as a layer of its own, outside what the cards blur, so the breath no longer blurs every card again a dozen
+        // times a second. Was: the one breathing wash was the cards' source)
+        val apart = cardBack != null && breath != null
+        Box(Modifier.matchParentSize().then(if (cardBack != null) Modifier.hazeSource(cardBack) else Modifier)
+            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+            .albumWash(LocalWash.current, look.dark, if (apart) WashBreath.STILL_FN else breath, washWidth))
+        if (apart) Box(Modifier.matchParentSize()
+            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+            .albumWash(LocalWash.current, look.dark, breath, washWidth))
+        CompositionLocalProvider(LocalCardBack provides cardBack) {
+        LazyColumn(Modifier.fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
+            .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
+            contentPadding = PaddingValues(top = if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp, bottom = padding.calculateBottomPadding() + 24.dp)) {
+            if (root) item(key = "bigTitle") {
+                Row(Modifier.fillMaxWidth().height(46.dp).padding(start = 24.dp, end = 84.dp).graphicsLayer { alpha = 1f - titleA },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(title, Modifier.weight(1f, fill = false), style = Type.bigTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (titleExtra != null) Box(Modifier.padding(start = 12.dp)) { titleExtra() }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            content()
+        }
+        }
+        // header bar: scrolled, the page's own background (its colour and its wash, the same glows in the same places) is
+        // laid again over the list from the top to the bar's foot and fades out under it ([PageBar]), so the rows go
+        // under the bar's title instead of through it (b106, user "플리 스크롤할때 위에 제목 겹쳐지네": the old wash was
+        // the theme's flat colour fading to nothing by the bar's foot, about half clear behind the title, and not the
+        // page's colour on a washed page)
+        Box(Modifier.matchParentSize().testTag(TAG_BAR_BACK)
+            .graphicsLayer { alpha = washA; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val solid = (top + PageBar.SOLID_DP.dp).toPx()
+                drawRect(Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = solid, endY = solid + PageBar.FADE_DP.dp.toPx()),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }
+            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+            .albumWash(LocalWash.current, look.dark, breath, washWidth))
+        Row(Modifier.fillMaxWidth().padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack).semantics { contentDescription = "back" }
+                .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),
+                contentAlignment = Alignment.Center) { Icon(BIcon.BACK, look.text, Modifier.size(24.dp)) }
+            Box(Modifier.weight(1f).padding(start = if (onBack != null) 6.dp else 22.dp, end = 12.dp).graphicsLayer { alpha = titleA }) {
+                BasicText(title, style = Type.barTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            // (at the page's right end; on the split's way open it goes with the player to where the narrower page has it)
+            if (avatar != null) Box(Modifier.graphicsLayer {
+                translationX = move?.let { it.at(pageW / density, 0f, it.toW * density - pageW) } ?: 0f
+            }.testTag(TAG_AVATAR).padding(end = 16.dp)) { avatar() }
+        }
+        if (onRefresh != null) PullBadge(pull, top)
+    }
+}
+
+internal const val TAG_AVATAR = "page_avatar"
+internal const val TAG_BAR_BACK = "page_bar_back"
+
+/** The header bar's backing over a scrolled list: the page's background, solid down to the bar's foot, then a fade. */
+internal object PageBar {
+    /** dp under the status bar that the backing covers solid: the bar's title row (14 + 46dp). */
+    const val SOLID_DP = 60f
+    /** dp of fade under it. */
+    const val FADE_DP = 18f
+}
+
+/** The round tint under a bar button over a picture (b83 album page): dark on a dark page, light on a light one. */
+internal fun roundTint(look: Look): Color = if (look.dark) Color.Black.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.5f)
+
+/** A bar button on its round tint (the album page's share and ⋮, beside the round back). */
+@Composable
+internal fun RoundBarButton(icon: BIcon, label: String, onClick: () -> Unit) {
+    val look = LocalLook.current
+    Box(Modifier.size(44.dp).pressable(Press.ICON, onClick, label).background(roundTint(look), SquircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, look.text, Modifier.size(22.dp))
+    }
+}
+
+/** True on the pages whose cards are frosted glass (2.5.1 design C: home's own page, whichever source it shows). */
+val LocalCardGlass = staticCompositionLocalOf { false }
+
+/** What a card on such a page frosts: the page's background ([PageFrame]); null: the card is drawn as it always was. */
+val LocalCardBack = staticCompositionLocalOf<HazeState?> { null }
+
+/**
+ * Pull to refresh (old Page.Scroll): past 14dp of pull at the top the list follows at 0.55 of the finger (at most 104dp)
+ * and a badge comes down; let go past 56dp and the page loads again while the list rests 36dp down for a moment.
+ * (Fable 0.0.13 b62 analysis, fix 2: the recording showed two refreshes within two seconds while scrolling up fast) Only
+ * a drag that began with the list already at the top pulls: one that scrolled the list up to the top and on does not.
+ * While the last refresh is still loading ([busy]) a pull springs back without asking again.
+ */
+internal class Pull {
+    var raw = 0f
+    /** The list moved under this drag: it did not begin at the top, so it does not pull. */
+    var moved = false
+    val shown = Animatable(0f)
+    var refreshing by mutableStateOf(false)
+
+    fun connection(density: Float, scope: CoroutineScope, busy: () -> Boolean, onRefresh: () -> Unit) = object : NestedScrollConnection {
+        fun dist() = minOf(104f * density, maxOf(0f, (raw - 14f * density) * 0.55f))
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (raw <= 0f || available.y >= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+            val used = maxOf(available.y, -raw)
+            raw += used
+            scope.launch { shown.snapTo(dist()) }
+            return Offset(0f, used)
+        }
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (source != NestedScrollSource.UserInput) return Offset.Zero
+            if (consumed.y != 0f && raw <= 0f) moved = true
+            if (available.y <= 0f || refreshing || moved) return Offset.Zero
+            raw += available.y
+            scope.launch { shown.snapTo(dist()) }
+            return Offset(0f, available.y)
+        }
+        override suspend fun onPreFling(available: Velocity): Velocity {
+            moved = false
+            if (raw <= 0f) return Velocity.Zero
+            val go = dist() >= 56f * density && !busy()
+            raw = 0f
+            if (go) {
+                refreshing = true
+                onRefresh()
+                shown.animateTo(36f * density, tween(180))
+                kotlinx.coroutines.delay(550)
+                refreshing = false
+            }
+            shown.animateTo(0f, tween(240))
+            return available
+        }
+    }
+}
+
+@Composable
+private fun PullBadge(p: Pull, top: Dp) {
+    val look = LocalLook.current
+    val dens = LocalDensity.current.density
+    val frac = (p.shown.value / (56f * dens)).coerceIn(0f, 1f)
+    if (frac <= 0.05f && !p.refreshing) return
+    val text = stringResource(when { p.refreshing -> R.string.ptr_refreshing; frac >= 1f -> R.string.ptr_release; else -> R.string.ptr_pull })
+    Box(Modifier.fillMaxWidth().padding(top = top + 56.dp), contentAlignment = Alignment.TopCenter) {
+        BasicText(text, Modifier.graphicsLayer { alpha = if (p.refreshing) 1f else frac; translationY = p.shown.value * 0.45f - 12f * dens * (1f - frac) }
+            .background(look.card, CircleShape).border(0.8.dp, look.accent.copy(alpha = 0.35f), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp),
+            style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+    }
+}
+
+/**
+ * The account button: the chosen source's profile picture with that source's small badge at its bottom right (user
+ * 12-05), no border (user 12-03). No picture: the profile glyph.
+ */
+@Composable
+fun Avatar(profile: Profile?, source: Source, size: Dp = 46.dp, onClick: () -> Unit) {
+    val look = LocalLook.current
+    Box(Modifier.size(size).pressable(Press.ICON, onClick).semantics { contentDescription = "account" }) {
+        if (profile?.image != null) Art(profile.image, Modifier.fillMaxSize(), CircleShape, px = 160, glyph = BIcon.PROFILE)
+        else Box(Modifier.fillMaxSize().background(look.chip, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(BIcon.PROFILE, look.text, Modifier.size(size * 0.56f))
+        }
+        SourceBadge(source, Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(size * 0.38f))
+    }
+}
+
+/** A service's round mark: its colour, its glyph and the glyph's ink ([SourceBadge], the plateau's quality line). */
+internal data class SourceMark(val bg: Color, val icon: BIcon, val ink: Color) {
+    companion object {
+        fun of(source: Source): SourceMark = when (source) {
+            Source.SPOTIFY -> SourceMark(Color(0xFF1ED760), BIcon.SPOTIFY, Color.Black)
+            Source.YTM -> SourceMark(Color(0xFFFF0033), BIcon.PLAY_SMALL, Color.White)
+            Source.LOCAL -> SourceMark(Color(0xFF8E8E93), BIcon.PRISM, Color.White)
+        }
+        /** The glyph's share of the mark's width. */
+        const val GLYPH = 0.72f
+    }
+}
+
+/** The small round service mark (Spotify / YouTube Music / this device's music). */
+@Composable
+fun SourceBadge(source: Source, modifier: Modifier) {
+    val (bg, icon) = SourceMark.of(source)
+    val look = LocalLook.current
+    Box(modifier.background(look.bg, CircleShape).padding(1.5.dp).background(bg, CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, SourceMark.of(source).ink, Modifier.fillMaxSize(SourceMark.GLYPH))
+    }
+}

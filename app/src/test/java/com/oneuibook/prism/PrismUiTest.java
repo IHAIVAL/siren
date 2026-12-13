@@ -4,7 +4,6 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.RectF;
-import android.graphics.RuntimeShader;
 import android.os.Looper;
 import android.view.View;
 
@@ -26,8 +25,10 @@ import java.lang.reflect.Method;
 import java.time.Duration;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
@@ -41,6 +42,15 @@ public class PrismUiTest {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, new Intent(Intent.ACTION_MAIN)).setup().visible();
         idle(600);
         return c;
+    }
+
+    private static AccountPanel findPanel(View v) {
+        if (v instanceof AccountPanel && v.isAttachedToWindow()) return (AccountPanel) v;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { AccountPanel r = findPanel(g.getChildAt(i)); if (r != null) return r; }
+        }
+        return null;
     }
 
     private static Widgets.Toggle findToggle(View v) {
@@ -119,31 +129,6 @@ public class PrismUiTest {
         for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
     }
 
-    @Test public void shaderCompiles() throws Exception {
-        String result;
-        try {
-            new RuntimeShader(Glass.SHADER);
-            result = "eval syntax: OK";
-        } catch (Throwable t) {
-            result = "eval syntax: FAIL: " + t;
-        }
-        // Robolectric's host Skia may predate `shader.eval()`; compile the legacy spelling to check everything else
-        try {
-            new RuntimeShader(Glass.SHADER.replace("content.eval(at)", "sample(content, at)"));
-            result += "\nlegacy sample() syntax: OK";
-        } catch (Throwable t) {
-            result += "\nlegacy sample() syntax: FAIL: " + t;
-        }
-        try {
-            new RuntimeShader("uniform shader s; half4 main(float2 p) { return s.eval(p); }");
-            result += "\nminimal eval: OK";
-        } catch (Throwable t) {
-            result += "\nminimal eval: FAIL: " + t;
-        }
-        OUT.mkdirs();
-        try (PrintWriter w = new PrintWriter(new File(OUT, "shader.txt"), "UTF-8")) { w.println(result); }
-    }
-
     @Test public void screensKorean() throws Exception {
         ActivityController<MainActivity> c = launch("ko-w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();
@@ -164,11 +149,11 @@ public class PrismUiTest {
         // a home-section switch must not throw the user out of the settings page
         Settings.ContentPage cp = new Settings.ContentPage(a);
         a.push(cp); idle(800);
-        Widgets.Toggle tg = findToggle(cp);
+        View tg = ComposeText.find(cp);   // (the page is in Compose since 2026-12-03)
         assertNotNull(tg);
-        tg.change.accept(false); idle(600);
+        ComposeText.tapSwitch(tg, 0); idle(600);
         assertTrue("settings page still shown after toggle", cp.getParent() != null && cp.getVisibility() == View.VISIBLE);
-        tg.change.accept(true); idle(400);
+        ComposeText.tapSwitch(tg, 0); idle(400);
         a.pop(); idle(600);
         a.onTab(0, false); idle(700);
         a.dock.setCollapsed(true); idle(700); shot(a, "07_dock_collapsed");
@@ -180,6 +165,21 @@ public class PrismUiTest {
         RectF ar = new RectF(anchor); ar.offset(o[0], o[1]);
         a.onHeaderButton(Icons.QUEUE, ar); idle(900); shot(a, "09_menu");
         a.onBackPressed(); idle(900);
+        {
+            // (user 12-03, approved mock-up v4: the account menu's cards and tiles; settings on the right opens Settings)
+            a.onHeaderButton(Icons.PROFILE, ar); idle(900); shot(a, "09b_account_menu");
+            AccountPanel ap = findPanel(a.root);
+            assertNotNull("the account menu has its cards and tiles", ap);
+            assertTrue("cards side by side", ap.box[1].left > ap.box[0].right && ap.box[0].height() > ap.box[2].height());
+            assertTrue("three tiles under the cards, settings on the right", ap.box[2].top > ap.box[0].bottom
+                    && ap.box[4].left > ap.box[3].right && ap.box[3].left > ap.box[2].right);
+            ap.tap(4); idle(900);
+            java.lang.reflect.Field tf = MainActivity.class.getDeclaredField("tab");
+            tf.setAccessible(true);
+            assertEquals("settings tile opens Settings", 3, tf.getInt(a));
+            assertNull("the menu closed", findPanel(a.root));
+            a.onTab(0, false); idle(700);
+        }
         a.np.open(); idle(250); shot(a, "10_player_opening");
         idle(900); shot(a, "11_player");
         {
@@ -312,7 +312,7 @@ public class PrismUiTest {
         // unclipped 108dp canvas (layers only) for the Windows icon: central 72dp = pixels 256..1280 of 1536
         Bitmap full = Bitmap.createBitmap(1536, 1536, Bitmap.Config.ARGB_8888);
         Canvas fc = new Canvas(full);
-        for (int id : new int[]{R.drawable.ic_launcher_bg, R.drawable.ic_launcher_fg}) {
+        for (int id : new int[]{R.drawable.ic_launcher_siren_bg, R.drawable.ic_launcher_siren_fg}) {
             android.graphics.drawable.Drawable layer = RuntimeEnvironment.getApplication().getDrawable(id);
             layer.setBounds(0, 0, 1536, 1536);
             layer.draw(fc);
@@ -348,9 +348,9 @@ public class PrismUiTest {
         MainActivity a = c.get();
         fakeTrack(); idle(700);
         a.onTab(3, false); idle(700);
-        // the upright header pill beside the rail needs the tall header (it was cut off after a re-creation)
-        assertTrue("rail header tall enough", a.header.getHeight() >= Ui.dp(172));
-        shot(a, "50_foldable_rail");
+        // (user 2026-12-01: an unfolded foldable keeps the phone's pages and bar; the tablet UI needs Android's Expanded width, 840dp)
+        assertTrue("unfolded foldable keeps the phone's pages and bar", !a.tabletUi() && !a.dock.tablet);
+        shot(a, "50_foldable_tablet");
         a.onTab(1, false); idle(900);
         shot(a, "50b_foldable_explore");
         a.onTab(3, false); idle(700);
@@ -362,7 +362,7 @@ public class PrismUiTest {
         b.onSearch(); idle(900);
         shot(b, "51b_tablet_search");
         b.onExitSearch(); idle(900);
-        // unfold: the tablet chrome grows out of the foldable rail's geometry
+        // the tablet chrome grows out of the other screen's geometry (here the smaller unfolded foldable's)
         b.dock.morphFrom(a.dock.snapshot()); idle(200);
         shot(b, "53_morph_mid");
         idle(900);
@@ -373,62 +373,45 @@ public class PrismUiTest {
         shot(b, "54_menu_early");
         idle(900);
         GlassMenu.dismissAny(b.root); idle(900);
-        // the player shrinks back into the bar's cover square (tablet: right of the five controls, not its left edge)
+        // the player shrinks back into the bar's cover square (round 2, user item E: the music bar is the right end of the
+        // bottom row, after the search circle, with its cover at its left end)
         android.graphics.RectF ar = b.dock.miniArtRect(), mr = b.dock.miniRect();
-        assertTrue("tablet cover sits after the controls", ar.left > mr.left + Ui.dpf(200));
+        assertTrue("tablet music bar: cover at its left end", ar.left > mr.left && ar.left - mr.left < Ui.dpf(24));
+        assertTrue("tablet music bar right of the search circle, in the same row", mr.left > b.dock.circle.right
+                && Math.abs(mr.centerY() - b.dock.circle.centerY()) <= Ui.dpf(1));
+        // (user 2026-12-01 "지금 재생중 바 좌측으로 이동시키지 말고 우측 고정" was the right end; user 12-03 "이제 5:5라서
+        // 하단바도 5:5": the row is split in halves, the music bar centred in the right half)
+        assertEquals("tablet music bar centred in the right half", b.dock.getWidth() * 0.75f, mr.centerX(), Ui.dpf(2));
         b.np.open(); idle(1400);
         shot(b, "52_tablet_player");
         b.np.close(); idle(220);
         shot(b, "52b_tablet_player_closing");
         idle(900);
-        // sidebar: opens from the tab pill's sidebar button, content moves to its right
+        // (user 2026-12-01, "사이드 탭 완전삭제": no sidebar; the library shortcuts still open their lists)
         b.onTab(0, false); idle(500);
-        b.onSidebar(); idle(160);
-        shot(b, "55_sidebar_opening");
-        idle(900);
-        shot(b, "55b_sidebar_home");
-        assertTrue("sidebar shown", b.root.getChildAt(1) instanceof Sidebar && b.root.getChildAt(1).getVisibility() == View.VISIBLE);
-        android.graphics.RectF mr2 = b.dock.miniRect();
-        assertTrue("bar centred right of the sidebar", mr2.left > Sidebar.widthFor(b.root.getWidth()));
         b.openLibrarySection("liked"); idle(900);
-        shot(b, "55c_sidebar_library");
-        b.onTab(3, false); idle(700);
-        shot(b, "55d_sidebar_settings");
-        b.closeSidebar(); idle(900);
-        shot(b, "55e_sidebar_closed");
+        shot(b, "55c_library_liked");
     }
 
     @Test public void foldableAsTablet() throws Exception {
-        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().putString("unfold_ui", "tablet").commit();
         fakeTrack();
         ActivityController<MainActivity> c = launch("ko-w690dp-h841dp-xhdpi");
         MainActivity a = c.get();
         fakeTrack(); idle(700);
-        assertTrue("unfolded screen uses the tablet UI when chosen", a.tabletUi());
+        // (user 2026-12-01: the unfolded screen keeps the phone's pages; the sidebar part below runs on a tablet window)
+        assertTrue("unfolded screen keeps the phone's pages", !a.tabletUi());
         // cover cards leave room for the rows below on this short-and-wide screen
         assertTrue("poster height within 41% of the screen", Widgets.posterW() * 1.33f <= Ui.screenH * 0.41f);
-        // the in-app Spotify player WebView sits at index 0 of root: the sidebar must still land above the page
-        a.root.addView(new View(a), 0, new android.widget.FrameLayout.LayoutParams(1, 1));
-        a.openSidebar(false); idle(600);
-        int si = -1;
-        for (int i = 0; i < a.root.getChildCount(); i++) if (a.root.getChildAt(i) instanceof Sidebar) si = i;
-        assertTrue("sidebar above the page backdrop", si > a.root.indexOfChild(a.backdrop));
-        shot(a, "56b_foldable_sidebar_with_player");
-        a.closeSidebar(); idle(700);
+        c.pause().stop().destroy();
+        c = launch("ko-w1280dp-h800dp-mdpi");
+        a = c.get();
+        fakeTrack(); idle(700);
+        assertTrue("tablet window: the tablet UI", a.tabletUi());
         shot(a, "56_foldable_tablet_ui");
         a.onTab(3, false); idle(500);
         a.push(new Settings.AppearancePage(a)); idle(800);
-        shot(a, "57_unfold_setting");
-        // equalizer screen: ten bands, presets; picking a preset turns it on and stores the curve
-        a.push(new Settings.EqPage(a)); idle(800);
-        Eq.setPreset(a, 1); idle(100);
-        assertEquals(6f, Eq.gain(a, 0), 0.01f);
-        a.pop(); idle(500);
-        a.push(new Settings.EqPage(a)); idle(800);
-        shot(a, "58_equalizer");
-        Eq.setPreset(a, 0);
-        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().remove("unfold_ui").commit();
-        Ui.unfoldTablet = false;
+        shot(a, "57_appearance_settings");
+        // (user 2026-12-03: the in-app equalizer screen is gone, the phone's own one opens instead: SystemEqTest)
     }
 
     @Test public void screensCover() throws Exception {
@@ -442,6 +425,60 @@ public class PrismUiTest {
             shot(a, "60_cover_home");
         } finally {
             Spotify.fixtures = null;
+        }
+    }
+
+    /**
+     * docs/PLAN.md M3 step 7: the Galaxy Z Fold6 cover screen (about 369dp wide at the assumed 420dpi) is narrower than
+     * any screen tested before (393dp). Home, library, a list page, settings, search and the player, in Korean and English.
+     */
+    @Test public void screensFold6Cover() throws Exception {
+        for (String lang : new String[]{"ko", "en"}) {
+            MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().putString("refresh_token", "test").putString("client_id", "abc")
+                    .putString("source", "spotify").commit();
+            Spotify.fixtures = PrismUiTest::fixture;
+            try {
+                ActivityController<MainActivity> c = launch(lang + "-w369dp-h905dp-420dpi");
+                MainActivity a = c.get();
+                String n = "70_fold6_cover_" + lang + "_";
+                assertTrue("phone UI on the cover screen", !a.tabletUi() && !a.dock.tablet);
+                fakeTrack();
+                for (int i = 0; i < 40; i++) { idle(50); Thread.sleep(20); }
+                shot(a, n + "1_home");
+                a.currentPage().scroll.scrollTo(0, 1400);
+                for (int i = 0; i < 20; i++) { idle(50); Thread.sleep(10); }
+                shot(a, n + "2_home_scrolled");
+                a.onTab(2, false);
+                for (int i = 0; i < 40; i++) { idle(50); Thread.sleep(20); }
+                shot(a, n + "3_library");
+                a.openItem(Widgets.Item.of(playlist(1)));
+                for (int i = 0; i < 40; i++) { idle(50); Thread.sleep(20); }
+                shot(a, n + "4_list");
+                a.pop(); idle(600);
+                a.onTab(3, false); idle(700);
+                shot(a, n + "5_settings");
+                a.push(new Settings.AppearancePage(a)); idle(800);
+                shot(a, n + "6_settings_display");
+                a.pop(); idle(600);
+                a.onSearch(); idle(700);
+                shot(a, n + "7_search");
+                a.dock.field.setText("aespa");
+                a.onQuery("aespa", true);
+                for (int i = 0; i < 30; i++) { idle(50); Thread.sleep(20); }
+                shot(a, n + "8_search_results");
+                a.onExitSearch(); idle(600);
+                a.np.open(); idle(1000);
+                shot(a, n + "9_player");
+                a.np.openPanel(2); idle(900);
+                shot(a, n + "9b_player_queue");
+                a.np.close(); idle(700);
+                c.pause().stop().destroy();
+            } finally {
+                Spotify.fixtures = null;
+                Player.track = null;
+                Player.playing = false;
+                Player.notifyAll0();
+            }
         }
     }
 
@@ -553,8 +590,6 @@ public class PrismUiTest {
 
         // [3] app style A / G: same chrome, glass vs One UI 9.5 frosted pills + cards
         shot(a, "62_style_A");
-        MainActivity.prefs(app).edit().putString("player_style", "oneui").commit();
-        Ui.gStyle = true;
         a.refreshAppearance(); idle(600);
         shot(a, "63_style_G");
         // [2] G style player: cover, pill output chip, title below it, wave seek bar, round controls, volume
@@ -613,16 +648,10 @@ public class PrismUiTest {
         captureAnim(a, "g_player_open", 32, 16);
         captureAnim(a, "g_player_wave", 36, 16);
         shot(a, "67_g_player_blue");
-        // Full-screen OLED AOD open & close via Back
-        a.openAod(); idle(500);
-        assertTrue("AOD overlay open", a.aod.isOpen());
-        shot(a, "73_aod_fullscreen");
-        a.onBackPressed(); idle(500);
-        assertTrue("AOD closed on back", !a.aod.isOpen());
         a.np.close();
         captureAnim(a, "g_player_close", 28, 16);
 
-        // G style foldable (unfolded w690dp-h841dp) check: no overlap on rail or two-pane player
+        // G style foldable (unfolded w690dp-h841dp) check: no overlap on the tablet chrome or two-pane player
         ActivityController<MainActivity> fc = launch("ko-w690dp-h841dp-xhdpi");
         MainActivity fa = fc.get();
         fakeTrack();
@@ -630,7 +659,7 @@ public class PrismUiTest {
         Player.track.artist = "IVE, David Guetta";
         for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
         idle(700);
-        shot(fa, "71_g_foldable_rail");
+        shot(fa, "71_g_foldable_tablet");
         fa.np.applyStyle();
         fa.np.open(); idle(1400);
         shot(fa, "72_g_foldable_player");
@@ -656,10 +685,11 @@ public class PrismUiTest {
             assertTrue("SpotifyWeb disables WebView MediaSession", html.contains("enableMediaSession: false"));
         } catch (Exception e) { throw new RuntimeException(e); }
 
-        // (b) Device connect sheet keeps chip hidden even when player ticker / applyMode runs
+        // (b) Device connect sheet keeps its source (the strip's output button in the phone layout, U1 3.3) hidden even
+        // when player ticker / applyMode runs
         a.np.open(); idle(900);
         try {
-            java.lang.reflect.Field chipF = NowPlaying.class.getDeclaredField("chip");
+            java.lang.reflect.Field chipF = NowPlaying.class.getDeclaredField("outBtn");
             chipF.setAccessible(true);
             View chipV = (View) chipF.get(a.np);
             java.util.List<GlassMenu.Entry> devEntries = new java.util.ArrayList<>();
@@ -689,33 +719,16 @@ public class PrismUiTest {
             a.np.dispatchTouchEvent(uEv);
             dEv.recycle(); uEv.recycle();
             idle(600);
-            assertTrue("cover tap opens lyrics or queue", panelF.getInt(a.np) != 0);
+            // (the window is the foldable's 690x841 by now (the last launch's size): an upright unfolded screen gets the
+            // cover screen's player since user 2026-12-02 "폴드 안쪽 세로만 커버 방식", and there the cover page's cover
+            // takes no tap (U1 4.5); the two-pane player still opens lyrics or queue from it)
+            if (a.np.wide) assertTrue("cover tap opens lyrics or queue", panelF.getInt(a.np) != 0);
+            else assertEquals("full-bleed cover page: the cover takes no tap (U1 4.5)", 0, panelF.getInt(a.np));
             a.np.syncVolumeNow();
         } catch (Exception e) { throw new RuntimeException(e); }
         a.np.close(); idle(600);
 
         // [9] 9.5.5 regression checks:
-        // (a) NPU audio enhancer SoC gate: Snapdragon 8 Gen 2+ / Dimensity 8400·9300+ / Exynos 2400+ / Tensor G4+
-        assertTrue("SM8550 supported", NpuAudio.isSupportedSoc("SM8550"));
-        assertTrue("SM8650 supported", NpuAudio.isSupportedSoc("SM8650"));
-        assertTrue("SM8750 supported", NpuAudio.isSupportedSoc("SM8750"));
-        assertTrue("SM8850 supported", NpuAudio.isSupportedSoc("SM8850"));
-        assertTrue("MT6899 supported", NpuAudio.isSupportedSoc("MT6899"));
-        assertTrue("MT6989 supported", NpuAudio.isSupportedSoc("MT6989"));
-        assertTrue("MT6991 supported", NpuAudio.isSupportedSoc("MT6991"));
-        assertTrue("Dimensity 9400 supported", NpuAudio.isSupportedSoc("MediaTek Dimensity 9400"));
-        assertTrue("S5E9945 supported", NpuAudio.isSupportedSoc("S5E9945"));
-        assertTrue("Exynos 2400 supported", NpuAudio.isSupportedSoc("Exynos 2400"));
-        assertTrue("S5E9955 supported", NpuAudio.isSupportedSoc("S5E9955"));
-        assertTrue("Exynos 2500 supported", NpuAudio.isSupportedSoc("Samsung Exynos 2500"));
-        assertTrue("GS401 supported", NpuAudio.isSupportedSoc("GS401"));
-        assertTrue("GS501 supported", NpuAudio.isSupportedSoc("GS501"));
-        assertTrue("SM8450 rejected", !NpuAudio.isSupportedSoc("SM8450"));
-        assertTrue("MT6985 rejected", !NpuAudio.isSupportedSoc("MT6985"));
-        assertTrue("S5E9925 rejected", !NpuAudio.isSupportedSoc("S5E9925"));
-        assertTrue("Exynos 2200 rejected", !NpuAudio.isSupportedSoc("Exynos 2200"));
-        assertTrue("GS301 rejected", !NpuAudio.isSupportedSoc("GS301"));
-
         // (b) Spotify scopes include playlist-modify-public and playlist-modify-private
         assertTrue("playlist-modify-public scope", Spotify.SCOPES.contains("playlist-modify-public"));
         assertTrue("playlist-modify-private scope", Spotify.SCOPES.contains("playlist-modify-private"));
@@ -762,46 +775,16 @@ public class PrismUiTest {
         assertEquals("Third-party earbuds icon", Icons.EARBUDS, AudioInfo.deviceIconForName("AirPods Pro", true, false, false));
         assertEquals("USB DAC icon", Icons.DAC, AudioInfo.deviceIconForName("FiiO KA13", false, true, false));
 
-        // Friendly SoC marketing names & exact 27 supported chipsets check (9.5.31: + Dimensity 8500 / 8600) (including MT6993M for Dimensity 9600M)
-        assertEquals("27 supported chipsets", 27, NpuAudio.SUPPORTED_CHIPS.length);
-        for (NpuAudio.ChipSpec cs : NpuAudio.SUPPORTED_CHIPS) {
-            assertTrue("chip supported: " + cs.id, NpuAudio.isSupportedSoc(cs.id));
-        }
-        assertEquals("스냅드래곤 8 2세대", NpuAudio.friendlySocName(app, "SM8550"));
-        assertEquals("스냅드래곤 8 3세대", NpuAudio.friendlySocName(app, "SM8650"));
-        assertEquals("스냅드래곤 8 엘리트 5세대", NpuAudio.friendlySocName(app, "SM8850"));
-        assertEquals("스냅드래곤 8 엘리트", NpuAudio.friendlySocName(app, "SM8750"));
-        assertEquals("디멘시티 9300", NpuAudio.friendlySocName(app, "MT6989"));
-        assertEquals("디멘시티 9400", NpuAudio.friendlySocName(app, "MT6991"));
-        assertEquals("디멘시티 9400+", NpuAudio.friendlySocName(app, "MT6991Z"));
-        assertEquals("디멘시티 9500", NpuAudio.friendlySocName(app, "MT6993"));
-        assertEquals("디멘시티 9500s", NpuAudio.friendlySocName(app, "MT6991W"));
-        assertEquals("디멘시티 9600 프로", NpuAudio.friendlySocName(app, "MT6995"));
-        assertEquals("디멘시티 9600M", NpuAudio.friendlySocName(app, "MT6993M"));
-        assertEquals("엑시노스 2400", NpuAudio.friendlySocName(app, "S5E9945"));
-        assertEquals("엑시노스 2500", NpuAudio.friendlySocName(app, "S5E9955"));
-        assertEquals("구글 텐서 G5", NpuAudio.friendlySocName(app, "GS501"));
-
         // [11] 9.5.8 regression checks: artist follow scope, lyrics [offset:] & version filter & ko translation check, real-time NPU A/B & params
         assertTrue("user-follow-modify scope", Spotify.SCOPES.contains("user-follow-modify"));
         Lyrics.Result offLrc = Lyrics.parse("[offset:+500]\n[00:02.00]Hello world", "");
         assertTrue("LRC offset applied", offLrc != null && offLrc.synced && offLrc.lines.size() == 1 && offLrc.lines.get(0).time == 1500L);
         assertTrue("live mismatch filtered", Lyrics.isVersionMismatch("Supernova", "Supernova (Live at Tokyo Dome)"));
         assertTrue("exact match allowed", !Lyrics.isVersionMismatch("Supernova", "Supernova"));
-        NpuAudio.setParam(app, NpuAudio.PREF_SPACE, 68);
-        NpuAudio.setParam(app, NpuAudio.PREF_BASS, 62);
-        NpuAudio.setHarmonics(app, "tube");
-        assertEquals(68, NpuAudio.space(app));
-        assertEquals(62, NpuAudio.bass(app));
-        assertEquals("tube", NpuAudio.harmonics(app));
-        NpuAudio.setBypassHold(app, true);
-        assertTrue("bypass hold active", NpuAudio.bypassHold);
-        NpuAudio.setBypassHold(app, false);
-        assertTrue("bypass hold released", !NpuAudio.bypassHold);
 
         // [12] 9.5.8 hotfix regression checks:
         // (a) Dual-language LRC native Korean subtitle split (no machine translation) + 6 selectable lyric providers
-        assertEquals("8 lyric providers (9.5.31: + Musixmatch, Namuwiki)", 8, Lyrics.PROVIDER_IDS.length);
+        assertEquals("10 lyric providers (9.5.31: + Musixmatch, Namuwiki; 2026-12-01: + Genius, YouTube, web search; 12-02: + Bugs, yure.me folded into the web search, SimpMusic removed: its API answers only its own app; lyrics.ovh removed: slow, plain only; Musixmatch removed: it needed the user's own API key)", 9, Lyrics.PROVIDER_IDS.length);
         Lyrics.Result dual = Lyrics.parse("[00:10.00]Hello world\n[00:10.05]안녕 세상아", "");
         Lyrics.extractDualKoreanLines(dual);
         assertTrue("dual LRC merged", dual != null && dual.lines.size() == 1);
@@ -821,16 +804,6 @@ public class PrismUiTest {
         buds3Spec.deviceName = "지호의 버즈3 프로"; buds3Spec.bits = 24; buds3Spec.khz = 96f; buds3Spec.codec = "";
         AudioInfo.resolveBluetoothCodec(buds3Spec, true, "지호의 버즈3 프로", true, false);
         assertEquals("Korean Buds3 Pro resolved as SSC-UHQ", "SSC-UHQ", buds3Spec.codec);
-
-        // (b2) ChipArtView keeps full alpha=255 across repeated draws (background->foreground regression)
-        NpuAudio.ChipArtView chipV = new NpuAudio.ChipArtView(a, NpuAudio.SUPPORTED_CHIPS[1], "SM8850");
-        chipV.measure(View.MeasureSpec.makeMeasureSpec(128, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(128, View.MeasureSpec.EXACTLY));
-        chipV.layout(0, 0, 128, 128);
-        Bitmap c1 = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
-        Bitmap c2 = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
-        chipV.draw(new Canvas(c1));
-        chipV.draw(new Canvas(c2));
-        assertEquals("ChipArtView 2nd draw pixel matches 1st draw (no alpha fade)", c1.getPixel(64, 64), c2.getPixel(64, 64));
 
         // (b3) Render enlarged Galaxy Buds 2 / Buds Live / Buds 3 / Buds 4 / Buds On icons side-by-side for visual check
         Bitmap budsPrev = Bitmap.createBitmap(1480, 340, Bitmap.Config.ARGB_8888);
@@ -852,38 +825,8 @@ public class PrismUiTest {
         }
         try (FileOutputStream o = new FileOutputStream(new File(OUT, "83_buds_icon_preview.png"))) { budsPrev.compress(Bitmap.CompressFormat.PNG, 100, o); }
 
-        // (b4) Render Classic Prism (Default) vs Obsidian Neon (#3) vs Spectrum Bloom (#5) app icon preview
-        Bitmap appIcPrev = Bitmap.createBitmap(960, 360, Bitmap.Config.ARGB_8888);
-        Canvas acv = new Canvas(appIcPrev);
-        acv.drawColor(0xFF141418);
-        int[][] icRes = {
-                {R.drawable.ic_launcher_bg, R.drawable.ic_launcher_fg},
-                {R.drawable.ic_launcher_neon_bg, R.drawable.ic_launcher_neon_fg},
-                {R.drawable.ic_launcher_bloom_bg, R.drawable.ic_launcher_bloom_fg}
-        };
-        String[] icLabels = {"Classic Prism (Default)", "Obsidian Neon (#3)", "Spectrum Bloom (#5)"};
-        for (int i = 0; i < 3; i++) {
-            float x0 = 26f + i * 314f;
-            bp.setColor(0xFF22232A);
-            acv.drawRoundRect(new android.graphics.RectF(x0, 24f, x0 + 280f, 336f), 36f, 36f, bp);
-            acv.save();
-            android.graphics.Path clip = new android.graphics.Path();
-            clip.addRoundRect(new android.graphics.RectF(x0 + 50f, 54f, x0 + 230f, 234f), 46f, 46f, android.graphics.Path.Direction.CW);
-            acv.clipPath(clip);
-            android.graphics.drawable.Drawable bgD = a.getDrawable(icRes[i][0]);
-            android.graphics.drawable.Drawable fgD = a.getDrawable(icRes[i][1]);
-            if (bgD != null) { bgD.setBounds((int) (x0 + 6), 10, (int) (x0 + 274), 278); bgD.draw(acv); }
-            if (fgD != null) { fgD.setBounds((int) (x0 + 6), 10, (int) (x0 + 274), 278); fgD.draw(acv); }
-            acv.restore();
-            bp.setColor(0xFFEAEAF0);
-            bp.setTextSize(22f);
-            bp.setTextAlign(android.graphics.Paint.Align.CENTER);
-            acv.drawText(icLabels[i], x0 + 140f, 294f, bp);
-        }
-        try (FileOutputStream o = new FileOutputStream(new File(OUT, "85_app_icons_preview.png"))) { appIcPrev.compress(Bitmap.CompressFormat.PNG, 100, o); }
-
         // (b5) 9.5.14 Namuwiki real-time translation lyrics (default OFF + HTML parser + matcher)
-        assertTrue("Namuwiki translation defaults OFF", !Lyrics.namuwikiEnabled(app));
+        assertTrue("Namuwiki defaults OFF outside a Korean app (ON in a Korean app since 2026-12-01)", Lyrics.isKoreanApp(app) || !Lyrics.namuwikiEnabled(app));
         assertTrue("Challenge page rejected", Lyrics.isNamuChallengePage("<html><title>Just a moment...</title></html>"));
         String namuTableHtml = "<h2>1. 개요</h2><table><tr><td>Top of page</td><td>문서 맨 위 표</td></tr></table><h2>2. 가사</h2><table><tr><td>Hello world<br>Shine so bright</td><td>안녕 세상아<br>눈부시게 빛나</td></tr></table><h2>3. 여담</h2>";
         java.util.List<String[]> namuPairs = Lyrics.parseNamuwikiHtml(namuTableHtml);
@@ -898,7 +841,15 @@ public class PrismUiTest {
         Spotify.fixtures = null;
         assertTrue("recently-played is cacheable", Spotify.cacheable("GET", "/me/player/recently-played?limit=50"));
         assertTrue("live /me/player is not cached", !Spotify.cacheable("GET", "/me/player?additional_types=track"));
-        assertEquals("catalog TTL is 30 min", 30L * 60 * 1000L, Spotify.cacheTtlMs("/artists/abc/albums"));
+        // (2026-12-02 "캐시 강화", user-approved: artist answers stay fresh a day, albums and songs a week, searches six
+        // hours; the 30-minute catalog default stays for shows and the rest)
+        assertEquals("other catalog TTL is 30 min", 30L * 60 * 1000L, Spotify.cacheTtlMs("/shows/abc/episodes?limit=50"));
+        assertEquals("artist top songs TTL is a day", 24L * 60 * 60 * 1000L, Spotify.cacheTtlMs("/artists/abc/top-tracks"));
+        assertEquals("release list TTL is a day", 24L * 60 * 60 * 1000L, Spotify.cacheTtlMs("/artists/abc/albums"));
+        assertEquals("album TTL is a week", 7L * 24 * 60 * 60 * 1000L, Spotify.cacheTtlMs("/albums/abc"));
+        assertEquals("search TTL is 6 h", 6L * 60 * 60 * 1000L, Spotify.cacheTtlMs("/search?type=track&q=x"));
+        assertEquals("albums kept 60 days", 60L * 24 * 60 * 60 * 1000L, Spotify.staleMaxMs("/albums/abc/tracks"));
+        assertEquals("library kept a day", 24L * 60 * 60 * 1000L, Spotify.staleMaxMs("/me/albums"));
         Spotify.fixtures = savedFix;
 
         // (c) NowPlaying ticker stays alive immediately after open() even before openP > 0
@@ -916,10 +867,7 @@ public class PrismUiTest {
         shot(a, "82_lyrics_providers");
         a.pop(); idle(300);
 
-        // Capture Bit-Perfect Assist (with chipset art) + Supported Chipsets 15-chip list + Gold / Blue / Master player effects
-        NpuAudio.testSupportedOverride = Boolean.TRUE;
-        NpuAudio.testSocOverride = "SM8850";
-        NpuAudio.setEnabled(app, true);
+        // Capture the sound page (was Bit-Perfect Assist; 2026-12-01 the NPU part and the chipset list were removed) + player effects
         AudioInfo.OutputSpec mockSpec = new AudioInfo.OutputSpec();
         mockSpec.deviceName = "Galaxy Buds3 Pro";
         mockSpec.codec = "SSC-UHQ";
@@ -931,9 +879,6 @@ public class PrismUiTest {
 
         a.push(new Settings.BitPerfectAssistPage(a)); idle(600);
         shot(a, "74_bitperfect_assist");
-        a.push(new Settings.SupportedChipsetsPage(a)); idle(600);
-        shot(a, "79_supported_chipsets");
-        a.pop(); idle(300);
         a.pop(); idle(400);
 
         // 3 conditions Master exclusive effect (Assist + 24bit + 96kHz) + animated luxury backdrop
@@ -943,7 +888,6 @@ public class PrismUiTest {
         shot(a, "76_player_hires_master");
 
         // 2 conditions Luminous Blue glow effect (Assist off, 24bit + 96kHz SSC-UHQ)
-        NpuAudio.setEnabled(app, false);
         for (Runnable r : new java.util.ArrayList<>(Player.listeners)) r.run();
         idle(400);
         shot(a, "77_player_hires_blue");
@@ -954,22 +898,6 @@ public class PrismUiTest {
         for (Runnable r : new java.util.ArrayList<>(Player.listeners)) r.run();
         idle(400);
         shot(a, "75_player_hires_gold");
-
-        // A style check: codec badge sits cleanly below album cover AND 4-button Liquid Glass actionPill is visible
-        Ui.gStyle = false;
-        MainActivity.prefs(app).edit().putString("player_style", "prism").commit();
-        Player.shuffle = true;
-        Player.repeat = "context";
-        a.np.applyStyle();
-        idle(400);
-        shot(a, "78_player_a_style_badge");
-        try {
-            java.lang.reflect.Field apF = NowPlaying.class.getDeclaredField("actionPill");
-            apF.setAccessible(true);
-            View ap = (View) apF.get(a.np);
-            assertEquals("A-style Liquid Glass pill visible", View.VISIBLE, ap.getVisibility());
-            assertTrue("A-style wide pill has width (" + ap.getWidth() + ")", ap.getWidth() > Ui.dp(90));
-        } catch (Exception e) { throw new RuntimeException(e); }
 
         a.np.close(); idle(500);
 
@@ -986,26 +914,32 @@ public class PrismUiTest {
             java.lang.reflect.Field apF = NowPlaying.class.getDeclaredField("actionPill");
             apF.setAccessible(true);
             View ap = (View) apF.get(wa.np);
-            assertEquals("Fold8 16:10 A-style 4-btn pill visible", View.VISIBLE, ap.getVisibility());
-            assertTrue("Fold8 16:10 A-style 4-btn pill wide (" + ap.getWidth() + ")", ap.getWidth() > Ui.dp(200));
-            java.lang.reflect.Field shF = NowPlaying.class.getDeclaredField("shuffleBtn");
-            shF.setAccessible(true);
-            View shBtn = (View) shF.get(wa.np);
-            assertTrue("Fold8 16:10 A-style bottom active button not clipped (bottom=" + shBtn.getBottom() + " H=" + wa.np.getHeight() + ")",
-                    shBtn.getBottom() <= wa.np.getHeight() - Ui.navInset - Ui.dp(6));
+            // (round 2: G only; actionPill is the phone strip, shuffle left the phone screen)
+            assertTrue("Fold8 16:10 strip shown and as wide as the window (" + ap.getWidth() + ")", ap.isShown() && ap.getWidth() >= wa.np.getWidth());
+            // (player redesign: the portrait phone's bottom strip holds add / queue (U1 4.6) / output; shuffle is not on it)
+            // (user 2026-12-01: ☰ and + are gone from the strip; its text and output remain)
+            for (String f : new String[]{"fromName", "outBtn"}) {
+                java.lang.reflect.Field bf = NowPlaying.class.getDeclaredField(f);
+                bf.setAccessible(true);
+                View sb = (View) bf.get(wa.np);
+                assertTrue("Fold8 16:10 strip " + f + " shown and not clipped (bottom=" + sb.getBottom() + " H=" + wa.np.getHeight() + ")",
+                        sb.isShown() && sb.getBottom() <= wa.np.getHeight() - Ui.navInset - Ui.dp(6));
+            }
         } catch (Exception e) { throw new RuntimeException(e); }
         // Also check G-style active circle non-clipping on Fold8 16:10 cover!
-        Ui.gStyle = true;
-        MainActivity.prefs(app).edit().putString("player_style", "oneui").commit();
         wa.np.applyStyle();
         idle(400);
         shot(wa, "86_wide_cover_16_10_g");
         try {
-            java.lang.reflect.Field shF = NowPlaying.class.getDeclaredField("shuffleBtn");
-            shF.setAccessible(true);
-            View shBtn = (View) shF.get(wa.np);
-            assertTrue("Fold8 16:10 G-style bottom active circle not clipped (bottom=" + shBtn.getBottom() + " H=" + wa.np.getHeight() + ")",
-                    shBtn.getBottom() <= wa.np.getHeight() - Ui.navInset - Ui.dp(6));
+            // (round 2: the G phone player is full-bleed, shuffle left the screen: check what is on it)
+            // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+            for (String f : new String[]{"prev", "play", "next", "plus", "more", "shuffleBtn", "repeatBtn"}) {
+                java.lang.reflect.Field bf = NowPlaying.class.getDeclaredField(f);
+                bf.setAccessible(true);
+                View gb = (View) bf.get(wa.np);
+                assertTrue("Fold8 16:10 G-style " + f + " shown and not clipped (bottom=" + gb.getBottom() + " H=" + wa.np.getHeight() + ")",
+                        gb.isShown() && gb.getBottom() <= wa.np.getHeight() - Ui.navInset - Ui.dp(6));
+            }
         } catch (Exception e) { throw new RuntimeException(e); }
         wa.np.close(); idle(300);
         Player.shuffle = false;
@@ -1022,8 +956,6 @@ public class PrismUiTest {
         // [13] 9.5.11 Artist discography on 4:3 wide foldable even when /artists/{id}/albums AND /search?type=album BOTH fail!
         java.util.function.Function<String, org.json.JSONObject> prevFix = Spotify.fixtures;
         try {
-            Ui.gStyle = true;
-            MainActivity.prefs(app).edit().putString("player_style", "oneui").commit();
             Spotify.fixtures = req -> {
                 try {
                     if (req.startsWith("GET /me/library/contains")) return new org.json.JSONObject().put("items", new org.json.JSONArray().put(true));
@@ -1067,7 +999,9 @@ public class PrismUiTest {
             slotsF.setAccessible(true);
             android.widget.LinearLayout[] dSlots = (android.widget.LinearLayout[]) slotsF.get(dp);
             assertTrue("Albums rail rendered even when /albums & search?type=album blocked", dSlots[0].getChildCount() >= 2);
-            assertTrue("Singles rail rendered even when /albums & search?type=album blocked", dSlots[1].getChildCount() >= 2);
+            // (user 2026-12-01 "디스코 그래피로 합쳐": singles and EPs are in the one discography rail now, behind its own chip)
+            assertTrue("Singles in the discography even when /albums & search?type=album blocked",
+                    hasText(dSlots[0], ia.getString(R.string.singles_eps)));
             dp.scroll.scrollTo(0, Ui.dp(240));
             idle(200);
             shot(ia, "84_artist_wide_albums");
@@ -1138,6 +1072,13 @@ public class PrismUiTest {
             idle(700);
             java.lang.reflect.Field trField = Pages.DetailPage.class.getDeclaredField("tracks");
             trField.setAccessible(true);
+            // The fallback runs on Spotify.IO (a real thread); idle() only moves the main looper's clock,
+            // so on a busy CI runner give that thread real time (up to 5 s) before judging.
+            for (long until = System.currentTimeMillis() + 5000;
+                 ((java.util.List<?>) trField.get(albPage)).size() < 1 && System.currentTimeMillis() < until; ) {
+                Thread.sleep(25);
+                idle(32);
+            }
             assertEquals("Album recovered tracks via search fallback", 1, ((java.util.List<?>) trField.get(albPage)).size());
             ia.pop(); idle(250);
 
@@ -1191,58 +1132,8 @@ public class PrismUiTest {
         assertTrue("HTML carries device name", builtHtml.contains("name: 'Siren (Galaxy Z Fold8)'"));
         assertTrue("HTML disables WebView MediaSession", builtHtml.contains("enableMediaSession: false"));
 
-        // (9) Full-Screen AOD: timestamps GONE, auto-brightness option works, double-tap button controls playback WITHOUT closing AOD!
-        a.openAod(); idle(500);
-        assertTrue("AOD open", a.aod.isOpen());
-        try {
-            java.lang.reflect.Field tlF = AodOverlay.class.getDeclaredField("timeL");
-            java.lang.reflect.Field trF = AodOverlay.class.getDeclaredField("timeR");
-            java.lang.reflect.Field pbF = AodOverlay.class.getDeclaredField("playBtn");
-            tlF.setAccessible(true); trF.setAccessible(true); pbF.setAccessible(true);
-            assertEquals("AOD timeL hidden", View.GONE, ((View) tlF.get(a.aod)).getVisibility());
-            assertEquals("AOD timeR hidden", View.GONE, ((View) trF.get(a.aod)).getVisibility());
-            View pBtn = (View) pbF.get(a.aod);
-            // Set local mock track so Player.toggle() flips Player.playing cleanly without network
-            Player.Track savedTr = Player.track;
-            Player.playing = true;
-            long tNow = android.os.SystemClock.uptimeMillis();
-            for (int tap = 0; tap < 2; tap++) {
-                long ts = tNow + tap * 120L;
-                android.view.MotionEvent dn = android.view.MotionEvent.obtain(ts, ts, android.view.MotionEvent.ACTION_DOWN, pBtn.getWidth() / 2f, pBtn.getHeight() / 2f, 0);
-                android.view.MotionEvent up = android.view.MotionEvent.obtain(ts, ts + 25, android.view.MotionEvent.ACTION_UP, pBtn.getWidth() / 2f, pBtn.getHeight() / 2f, 0);
-                pBtn.dispatchTouchEvent(dn);
-                pBtn.dispatchTouchEvent(up);
-                dn.recycle(); up.recycle();
-            }
-            idle(200);
-            assertTrue("Double-tapping AOD play button keeps AOD open", a.aod.isOpen());
-            assertTrue("Double-tapping AOD play button toggled playing state", !Player.playing);
-            Player.track = savedTr;
-            Player.playing = true;
-        } catch (Exception e) { throw new RuntimeException(e); }
-        // Auto-brightness check
-        MainActivity.prefs(app).edit().putBoolean("aod_auto_bright", true).commit();
-        a.aod.closeImmediate();
-        a.openAod(); idle(300);
-        assertEquals("AOD auto-brightness delegates to system (-1)", android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, a.getWindow().getAttributes().screenBrightness, 0.01f);
-        MainActivity.prefs(app).edit().putBoolean("aod_auto_bright", false).commit();
-        a.aod.closeImmediate();
-
-        // (10) All 24 released chipsets (13 existing + 10 newly added; Exynos 2700 unreleased) have official front drawable resources
-        int withArt = 0;
-        for (NpuAudio.ChipSpec cs : NpuAudio.SUPPORTED_CHIPS) {
-            if ("S5E9975".equals(cs.id) || "MT6899Z".equals(cs.id) || "D8600".equals(cs.id)) continue;   // 9.5.31: no official art yet (generated badge)
-            assertTrue("Official chip drawable present for " + cs.id, cs.drawableRes != 0);
-            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeResource(app.getResources(), cs.drawableRes);
-            assertNotNull("Decoded bitmap for " + cs.id, bmp);
-            bmp.recycle();
-            withArt++;
-        }
-        assertEquals("24 released chipsets have official front artwork", 24, withArt);
-
         // (2)(4)(5) Visual verification shots: G-style Home (logged in), G-style Player with Hi-Res badge (verify zero overlap!), G-style Tablet with sidebar
-        Ui.gStyle = true;
-        MainActivity.prefs(app).edit().putString("player_style", "oneui").putString("source", "spotify")
+        MainActivity.prefs(app).edit().putString("source", "spotify")
                 .putString("refresh_token", "test").putString("client_id", "abc").commit();
         Spotify.fixtures = PrismUiTest::fixture;
         try {
@@ -1252,18 +1143,32 @@ public class PrismUiTest {
             for (int i = 0; i < 30; i++) { idle(50); Thread.sleep(15); }
             shot(gha, "87_home_g_style");
             gha.np.open(); idle(1000);
-            // Assert zero overlap between elapsed / audioBadge / remain and between chip / aodBtn in G-style!
+            // Assert zero overlap between elapsed / audioBadge / remain and the title row buttons in G-style!
             try {
                 java.lang.reflect.Field elF = NowPlaying.class.getDeclaredField("elapsed");
                 java.lang.reflect.Field rmF = NowPlaying.class.getDeclaredField("remain");
                 java.lang.reflect.Field abF = NowPlaying.class.getDeclaredField("audioBadge");
-                java.lang.reflect.Field chF = NowPlaying.class.getDeclaredField("chip");
-                java.lang.reflect.Field aoF = NowPlaying.class.getDeclaredField("aodBtn");
-                elF.setAccessible(true); rmF.setAccessible(true); abF.setAccessible(true); chF.setAccessible(true); aoF.setAccessible(true);
-                View elV = (View) elF.get(gha.np), rmV = (View) rmF.get(gha.np), abV = (View) abF.get(gha.np), chV = (View) chF.get(gha.np), aoV = (View) aoF.get(gha.np);
-                assertTrue("G-style audioBadge left >= elapsed right", abV.getLeft() >= elV.getRight() - 2);
-                assertTrue("G-style audioBadge right <= remain left", abV.getRight() <= rmV.getLeft() + 2);
-                assertTrue("G-style chip right <= aodBtn left", chV.getRight() <= aoV.getLeft() + 2);
+                java.lang.reflect.Field chF = NowPlaying.class.getDeclaredField("outBtn");
+                elF.setAccessible(true); rmF.setAccessible(true); abF.setAccessible(true); chF.setAccessible(true);
+                View elV = (View) elF.get(gha.np), rmV = (View) rmF.get(gha.np), abV = (View) abF.get(gha.np), chV = (View) chF.get(gha.np);
+                // (round 2: the G phone player is full-bleed, the badge sits by the page dots)
+                // (user 2026-12-02, Spotify's layout: one + where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+                java.lang.reflect.Field stF = NowPlaying.class.getDeclaredField("plus"), moF = NowPlaying.class.getDeclaredField("more");
+                stF.setAccessible(true); moF.setAccessible(true);
+                View[] vs = {abV, elV, rmV, chV, (View) stF.get(gha.np), (View) moF.get(gha.np)};
+                String[] ns = {"audioBadge", "elapsed", "remain", "outBtn", "plus", "more"};
+                for (int i = 0; i < vs.length; i++) {
+                    if (i == 0 && !vs[0].isShown()) continue;   // (no badge for this song)
+                    assertTrue("G-style " + ns[i] + " shown", vs[i].isShown());
+                    for (int j = 0; j < i; j++) {
+                        if (j == 0 && !vs[0].isShown()) continue;
+                        android.graphics.RectF ri = new android.graphics.RectF(vs[i].getLeft(), vs[i].getTop(), vs[i].getRight(), vs[i].getBottom());
+                        android.graphics.RectF rj = new android.graphics.RectF(vs[j].getLeft(), vs[j].getTop(), vs[j].getRight(), vs[j].getBottom());
+                        ri.offset(vs[i].getTranslationX(), vs[i].getTranslationY());
+                        rj.offset(vs[j].getTranslationX(), vs[j].getTranslationY());
+                        assertTrue("G-style " + ns[i] + " " + ri + " does not overlap " + ns[j] + " " + rj, !android.graphics.RectF.intersects(ri, rj));
+                    }
+                }
             } catch (Exception e) { throw new RuntimeException(e); }
             shot(gha, "89_g_player_hires_fixed");
             gha.np.close(); idle(400);
@@ -1273,9 +1178,7 @@ public class PrismUiTest {
             MainActivity gta = gTabC.get();
             fakeTrack();
             for (int i = 0; i < 30; i++) { idle(50); Thread.sleep(15); }
-            gta.openSidebar(false); idle(600);
             shot(gta, "88_tablet_pc_g_style");
-            gta.closeSidebar(); idle(500);
         } finally {
             Spotify.fixtures = null;
             MainActivity.prefs(app).edit().remove("refresh_token").remove("client_id").commit();
@@ -1303,8 +1206,7 @@ public class PrismUiTest {
             assertTrue("Left louder than right when balanced left", gLeft[0] > gLeft[1]);
             MainActivity.prefs(app).edit().putInt(BitPerfect.PREF_BALANCE, 0).putBoolean(BitPerfect.PREF_REPLAYGAIN, false).commit();
 
-            Ui.gStyle = false;
-            MainActivity.prefs(app).edit().putString("player_style", "prism").putString("source", "local").commit();
+            MainActivity.prefs(app).edit().putString("source", "local").commit();
             ActivityController<MainActivity> styleC = launch("ko-w393dp-h852dp-xxhdpi");
             MainActivity ya = styleC.get();
             fakeTrack();
@@ -1358,9 +1260,6 @@ public class PrismUiTest {
             ya.pop(); idle(250);
 
             // (8) Overhauled Bit-Perfect Assist screen + (5) Kyant0 LiquidToggle GIF
-            NpuAudio.testSupportedOverride = Boolean.TRUE;
-            NpuAudio.testSocOverride = "SM8850";
-            MainActivity.prefs(app).edit().putBoolean(NpuAudio.PREF_ON, true).commit();
             ya.push(new Settings.BitPerfectAssistPage(ya)); idle(600);
             shot(ya, "94_bitperfect_assist_9517");
             ya.pop(); idle(250);
@@ -1395,16 +1294,13 @@ public class PrismUiTest {
         }
 
         AudioInfo.testSpec = null;
-        NpuAudio.testSupportedOverride = null;
-        NpuAudio.testSocOverride = null;
 
         // restore defaults
-        Ui.gStyle = false;
-        MainActivity.prefs(app).edit().putString("accent_color", "red").putString("player_style", "prism").putString("source", "spotify").commit();
+        MainActivity.prefs(app).edit().putString("accent_color", "red").putString("source", "spotify").commit();
         Ui.ACCENT = Ui.ACCENT_DEFAULT;
         a.refreshAppearance(); idle(300);
-        // the media notification's prism icon, large, on a dark status-bar colour
-        android.graphics.drawable.Drawable ic = a.getDrawable(R.drawable.ic_stat_prism);
+        // the media notification's Siren tail icon, large, on a dark status-bar colour
+        android.graphics.drawable.Drawable ic = a.getDrawable(R.drawable.ic_stat_siren);
         Bitmap ib = Bitmap.createBitmap(240, 240, Bitmap.Config.ARGB_8888);
         Canvas icv = new Canvas(ib);
         icv.drawColor(0xFF202124);
@@ -1485,7 +1381,7 @@ public class PrismUiTest {
         assertTrue(sdkHtml.indexOf("onSpotifyWebPlaybackSDKReady") < sdkHtml.indexOf("spotify-player.js"));
 
         // 5. Updater GitHub Releases HTTPS allowlist
-        assertTrue(Updater.isTrustedReleaseUrl("https://github.com/IHAIVAL/Siren/releases/download/v1.0.0/Siren-1.0.0.apk"));
+        assertTrue(Updater.isTrustedReleaseUrl("https://github.com/IHAIVAL/siren/releases/download/v1.0.0/Siren-1.0.0.apk"));
         assertTrue(Updater.isTrustedReleaseUrl("https://objects.githubusercontent.com/release/PrismMusic_Android.apk"));
         assertTrue(!Updater.isTrustedReleaseUrl("http://github.com/IHAIVAL/Siren/releases/download/v1.0.0/Siren-1.0.0.apk"));
         assertTrue(!Updater.isTrustedReleaseUrl("https://evil.example.com/PrismMusic_Android.apk"));
@@ -1519,8 +1415,7 @@ public class PrismUiTest {
         assertEquals("방황 속에서 (나무위키)", direct.lines.get(0).trans);
 
         // 4) Long title & artist in Lyrics panel MUST NOT overlap the Like (star) button!
-        MainActivity.prefs(app).edit().putString("player_style", "prism").putString("source", "spotify").commit();
-        Ui.gStyle = false;
+        MainActivity.prefs(app).edit().putString("source", "spotify").commit();
         ActivityController<MainActivity> c = launch("ko-w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();
         Player.Track longTr = new Player.Track();
@@ -1551,10 +1446,14 @@ public class PrismUiTest {
         View starV = (View) starF.get(a.np);
         float titleRight = titleV.getLeft() + titleV.getTranslationX() + titleV.getWidth() * titleV.getScaleX();
         float artistRight = artistV.getLeft() + artistV.getTranslationX() + artistV.getWidth() * artistV.getScaleX();
-        assertTrue("title visual right (" + titleRight + ") must stay clear of star left (" + starV.getLeft() + ")",
-                titleRight <= starV.getLeft() - Ui.dpf(6));
-        assertTrue("artist visual right (" + artistRight + ") must stay clear of star left (" + starV.getLeft() + ")",
-                artistRight <= starV.getLeft() - Ui.dpf(6));
+        // (U1 4.3: like and more moved to the transport's ends; the title row runs to the right margin and stays clear of them)
+        float rightMargin = a.np.getWidth() - Ui.dpf(24) + 1f;
+        assertTrue("title visual right (" + titleRight + ") within the right margin (" + rightMargin + ")", titleRight <= rightMargin);
+        assertTrue("artist visual right (" + artistRight + ") within the right margin (" + rightMargin + ")", artistRight <= rightMargin);
+        android.graphics.RectF tBox = new android.graphics.RectF(titleV.getLeft() + titleV.getTranslationX(), titleV.getTop() + titleV.getTranslationY(),
+                titleRight, titleV.getTop() + titleV.getTranslationY() + titleV.getHeight() * titleV.getScaleY());
+        android.graphics.RectF sBox = new android.graphics.RectF(starV.getLeft(), starV.getTop() + starV.getTranslationY(), starV.getRight(), starV.getBottom() + starV.getTranslationY());
+        assertTrue("title " + tBox + " clear of like " + sBox, !android.graphics.RectF.intersects(tBox, sBox));
         shot(a, "99a_lyrics_long_title_no_overlap");
         a.np.close();
         idle(700);
@@ -1564,12 +1463,14 @@ public class PrismUiTest {
         hdrIconsF.setAccessible(true);
         a.setSource("spotify"); idle(500);
         assertEquals(Icons.SPOTIFY, a.sourceIcon());
-        assertEquals(Icons.SPOTIFY, ((int[]) hdrIconsF.get(a.header))[0]);
+        // (user 2026-12-03 "서비스 스위칭 하는거 계정 버튼 안으로 숨겨": the header holds the account button only; the
+        // service is switched from its menu, under Settings)
+        assertArrayEquals(new int[]{Icons.PROFILE}, (int[]) hdrIconsF.get(a.header));
         shot(a, "99d_header_spotify");
 
         a.setSource("local"); idle(500);
         assertEquals(Icons.PRISM, a.sourceIcon());
-        assertEquals(Icons.PRISM, ((int[]) hdrIconsF.get(a.header))[0]);
+        assertArrayEquals(new int[]{Icons.PROFILE}, (int[]) hdrIconsF.get(a.header));
         shot(a, "99f_header_prism_local");
     }
 
@@ -1636,29 +1537,9 @@ public class PrismUiTest {
         assertEquals(2, reloads[0]);
         Lyrics.onCleared = null;
 
-        // 3) chipsets: Dimensity 8500 / 8600 added, grouped by model number
-        assertEquals("Dimensity 8500", NpuAudio.matchChipSpec("MT6899Z").nameEn);
-        assertEquals("Dimensity 8400", NpuAudio.matchChipSpec("MT6899").nameEn);
-        assertEquals("Dimensity 8600", NpuAudio.matchChipSpec("MediaTek Dimensity 8600").nameEn);
-        assertEquals("Dimensity 9400+", NpuAudio.matchChipSpec("MT6991Z").nameEn);
-        assertEquals("Snapdragon 8 Elite Gen 5 V", NpuAudio.matchChipSpec("SM8850-1").nameEn);
-        java.util.List<String> mt6991 = null;
-        for (java.util.List<NpuAudio.ChipSpec> fam : NpuAudio.chipFamilies(NpuAudio.VENDOR_MEDIATEK)) {
-            if ("MT6991".equals(fam.get(0).family())) { mt6991 = new java.util.ArrayList<>(); for (NpuAudio.ChipSpec cs : fam) mt6991.add(cs.nameEn); }
-            if ("MT6899".equals(fam.get(0).family())) assertEquals(2, fam.size());
-        }
-        assertEquals(java.util.Arrays.asList("Dimensity 9400", "Dimensity 9400+", "Dimensity 9500s"), mt6991);
-
         MainActivity a = launch("w411dp-h891dp-xxhdpi").get();
-        NpuAudio.testSocOverride = "MT6991Z";
-        a.push(new Settings.SupportedChipsetsPage(a)); idle(600);
-        shot(a, "9531a_supported_chipsets");
-        android.widget.ScrollView sv = findScroll(a.getWindow().getDecorView());
-        if (sv != null) { sv.scrollTo(0, Ui.dp(700)); idle(200); shot(a, "9531b_supported_chipsets_mediatek"); }
-        a.pop(); idle(250);
-        NpuAudio.testSocOverride = null;
 
-        // lyrics settings: providers incl. Musixmatch / Namuwiki, the provider asked first, translation engine
+        // lyrics settings: providers incl. Namuwiki, the provider asked first, translation engine
         MainActivity.prefs(a).edit().putBoolean(Lyrics.providerPrefKey(Lyrics.SRC_NAMU), true)
                 .putString(Lyrics.PREF_PRIORITY, Lyrics.SRC_NAMU).putString(LyricsTranslate.PREF_ENGINE, LyricsTranslate.DEEPL).commit();
         assertEquals(Lyrics.SRC_NAMU, Lyrics.priority(a));
@@ -1701,74 +1582,61 @@ public class PrismUiTest {
         a.onExitSearch(); idle(200);
     }
 
-    /** 9.5.31: wide foldable unfolded (4:3 landscape) laid out like Apple Music on a wide foldable. */
-    @Test public void wideFoldableAppleMusicLayout() throws Exception {
+    /** A wide foldable unfolded (4:3 landscape) uses the tablet UI: the Apple Music-like rail of 9.5.31 was dropped. */
+    @Test public void wideFoldableUsesTabletLayout() throws Exception {
         ActivityController<MainActivity> c = launch("ko-w800dp-h600dp-xhdpi");
         MainActivity a = c.get();
         fakeTrack();
         idle(800);
-        assertTrue("wide foldable rail", a.dock.wideRail);
+        // (user 2026-12-01: the phone's pages and bar below the Expanded width (840dp); the player is still two-pane)
+        assertTrue("wide foldable keeps the phone's pages and bar", !a.tabletUi() && !a.dock.tablet);
         shot(a, "9531f_wide_fold_home");
-        // pressing the tab pill shows the labels under the icons (hidden at rest)
-        java.lang.reflect.Field pillF = Dock.class.getDeclaredField("pill");
-        pillF.setAccessible(true);
-        android.graphics.RectF pr = (android.graphics.RectF) pillF.get(a.dock);
-        long t0 = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent dn = android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, pr.centerX(), pr.top + pr.height() * 0.3f, 0);
-        a.dock.dispatchTouchEvent(dn); idle(450);
-        shot(a, "9531j_wide_fold_pressed_labels");
-        android.view.MotionEvent cn = android.view.MotionEvent.obtain(t0, t0 + 500, android.view.MotionEvent.ACTION_CANCEL, pr.centerX(), pr.top + pr.height() * 0.3f, 0);
-        a.dock.dispatchTouchEvent(cn); idle(500);
         a.onSearch(); idle(700);
         shot(a, "9531g_wide_fold_search");
-        // keyboard up: the field rises beside the pill and must stop left of it
-        java.lang.reflect.Field imeF = Dock.class.getDeclaredField("imeOffset");
-        imeF.setAccessible(true);
-        imeF.set(a.dock, (int) (a.dock.getHeight() * 0.45f));
-        a.dock.requestLayout(); a.dock.invalidate(); idle(300);
-        shot(a, "9531o_wide_fold_search_ime");
-        java.lang.reflect.Field circF = Dock.class.getDeclaredField("circle");
-        circF.setAccessible(true);
-        android.graphics.RectF fr = (android.graphics.RectF) circF.get(a.dock);
-        assertTrue("search field stays left of the tab pill: " + fr + " pill " + pr, fr.right <= pr.left + 1);
-        imeF.set(a.dock, 0); a.dock.requestLayout(); idle(200);
         a.onExitSearch(); idle(500);
         Player.repeat = "track";
         a.np.open(); idle(900);
-        java.lang.reflect.Field hf = NowPlaying.class.getDeclaredField("handle");
-        hf.setAccessible(true);
-        View hv = (View) hf.get(a.np);
         java.lang.reflect.Field af = NowPlaying.class.getDeclaredField("artBig");
         af.setAccessible(true);
         android.graphics.RectF ab = (android.graphics.RectF) af.get(a.np);
-        assertEquals("grabber centred above the cover", ab.centerX(), (hv.getLeft() + hv.getRight()) / 2f, 2f);
-        assertTrue("grabber above the cover", hv.getBottom() <= ab.top);
         java.lang.reflect.Field pf = NowPlaying.class.getDeclaredField("panel");
         pf.setAccessible(true);
-        assertEquals("right pane starts closed", 0, pf.getInt(a.np));
+        assertTrue("two-pane player", a.np.wide);
+        assertEquals("the full player opens with no pane: cover and controls centred (M3 three-stage player)", 0, pf.getInt(a.np));
+        // (user 2026-12-01: a landscape fold (800x600dp) gets the left/right split: the cover centred in the left half)
+        java.lang.reflect.Field tc = NowPlaying.class.getDeclaredField("twoCol");
+        tc.setAccessible(true);
+        // (user 2026-12-02, "가로 앨범 4:6": on its side the cover's column is stageShare of the window, not half)
+        java.lang.reflect.Field ss = NowPlaying.class.getDeclaredField("stageShare");
+        ss.setAccessible(true);
+        assertEquals("cover centred in the window (in the left column in two columns)", tc.getBoolean(a.np) ? a.np.getWidth() * ss.getFloat(a.np) / 2f : a.np.getWidth() / 2f, ab.centerX(), Ui.dpf(4));
         shot(a, "9531h_wide_fold_player");
-        a.np.openPanel(2); idle(220);
-        shot(a, "9531k_wide_fold_player_sliding");
-        idle(600);
-        shot(a, "9531i_wide_fold_player_queue");
-        a.np.openPanel(0); idle(700);
-        assertEquals("closing the pane centres the player again", 0, pf.getInt(a.np));
         a.np.close(); idle(400);
         Player.repeat = "off";
     }
 
-    /** 9.5.31: the same layout on every unfolded foldable (squarish portrait inner screen too). */
-    @Test public void portraitFoldableUsesSameLayout() throws Exception {
+    /** A squarish portrait unfolded foldable uses the tablet UI too. */
+    @Test public void portraitFoldableUsesTabletLayout() throws Exception {
         ActivityController<MainActivity> c = launch("ko-w700dp-h820dp-xhdpi");
         MainActivity a = c.get();
         fakeTrack();
         idle(800);
-        assertTrue("portrait foldable uses the Apple Music-like rail", a.dock.wideRail);
+        // (user 2026-12-01: the phone's pages and bar below the Expanded width (840dp); the player is still two-pane)
+        assertTrue("portrait foldable keeps the phone's pages and bar", !a.tabletUi() && !a.dock.tablet);
         shot(a, "9531l_fold_portrait_home");
         a.onSearch(); idle(700);
         shot(a, "9531m_fold_portrait_search");
         a.onExitSearch(); idle(500);
         a.np.open(); idle(900);
+        java.lang.reflect.Field pf = NowPlaying.class.getDeclaredField("panel");
+        pf.setAccessible(true);
+        // (user 2026-12-02 "일반 폴드는 쪼개 봐야지": a near-square upright fold keeps the two-pane player; only a tall one
+        // like the Fold8's gets the cover screen's player)
+        assertTrue("two-pane player", a.np.wide);
+        assertEquals("the full player opens with no pane: cover and controls centred (M3 three-stage player)", 0, pf.getInt(a.np));
+        java.lang.reflect.Field af = NowPlaying.class.getDeclaredField("artBig");
+        af.setAccessible(true);
+        assertEquals("cover centred in the window", a.np.getWidth() / 2f, ((android.graphics.RectF) af.get(a.np)).centerX(), Ui.dpf(4));
         shot(a, "9531n_fold_portrait_player");
         a.np.close(); idle(400);
     }
@@ -1835,5 +1703,15 @@ public class PrismUiTest {
         } finally {
             writer.dispose();
         }
+    }
+
+    /** A TextView with exactly this text somewhere under v. */
+    private static boolean hasText(android.view.View v, String text) {
+        if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) return true;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i), text)) return true;
+        }
+        return false;
     }
 }

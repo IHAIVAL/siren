@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spotify Canvas (docs/CANVAS_PLAN.md 5-6): the songs' looping clips in the cover's place -->
+<resources>
+    <string name="canvas_setting">Canvas videos</string>
+    <string name="canvas_off">Off</string>
+    <string name="canvas_wifi">Download on Wi-Fi only</string>
+    <string name="canvas_always">Always</string>
+    <string name="canvas_saved">Saved videos</string>
+    <string name="canvas_note">Spotify songs only. Videos play silently in place of the cover. Switch between the cover and the video in the ⋮ menu. Downloaded videos are kept and play without downloading again.</string>
+    <string name="canvas_show_cover">Show cover</string>
+    <string name="canvas_show_clip">Show video</string>
+    <string name="canvas_liked_clear">Clear liked songs\' Canvas videos</string>
+    <string name="canvas_liked_note">Liked songs\' Canvas videos are also downloaded by this run on Wi-Fi, up to 1 GB.</string>
+    <string name="canvas_pos">Video position</string>
+    <string name="canvas_pos_cover">Cover screen and phone</string>
+    <string name="canvas_pos_main">Main screen</string>
+    <string name="canvas_pos_note">Where the video stands in the space above the player controls: 0 % at the top, 100 % right on the controls. Only a video shorter than that space moves.</string>
+    <string name="apple_motion">Apple Music moving covers</string>
+    <string name="apple_motion_note">Where a song has no Canvas, its album\'s moving cover from Apple Music plays silently on the cover, when the album has one. Found from Apple\'s public album page without signing in; follows the Canvas setting above (off, Wi-Fi only).</string>
+</resources>

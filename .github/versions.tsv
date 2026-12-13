@@ -1,0 +1,12 @@
+# Siren version milestones (docs/VERSIONING.md). One line per minor version: minor, the debug-apk run number of its first
+# build, its name. A debug APK's version is <minor>.<run - first run + 1>, using the LAST line; start a new minor by adding
+# a line whose first run is the next run number (look it up in u1-shots builds/README.md).
+0.1	1	첫 빌드: 폴드·태블릿 플레이어 레이아웃(U1) 1차
+0.2	37	브랜치 통합: 아이콘(I1), 가사(L1), 탐색 화면, M3 기능을 한 빌드로
+0.3	48	끊김(버벅임) 개선과 플레이어 피드백 반영
+0.4	90	디자인 정렬(D) 시작, 가사 피드백, 플레이어 다듬기
+0.5	148	사운드 설정 정리, 웹 가사(나무위키) 출처
+0.6	163	16개 기능 추가: 수면 타이머, 크로스페이드, 스크로블, 팟캐스트 등
+0.7	182	Apple Music 비공식 연동
+0.8	200	D 빌드 중단, 유리 카드·반사 상시, 거울 배경
+0.9	252	영상 자막·블로그 가사, 분할 화면 다듬기, 버전 관리

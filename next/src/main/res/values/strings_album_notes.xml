@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- b83 item 8: Apple Music's editor's notes on album pages -->
+    <string name="album_notes_more">More</string>
+    <string name="album_notes_source">Notes from Apple Music</string>
+</resources>

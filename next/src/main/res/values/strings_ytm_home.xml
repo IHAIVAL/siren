@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- YouTube Music home and explore (12-12) -->
+    <string name="ytm_home_all">All</string>
+    <string name="ytm_moods">Moods &amp; genres</string>
+    <string name="ytm_feed_empty">YouTube Music has nothing to show here yet.</string>
+</resources>

@@ -1,0 +1,135 @@
+package com.oneuibook.siren.next.browse
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.lyrics.LyricsEdit
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.settings.providerName
+import com.oneuibook.siren.next.state.Track
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal const val TAG_EDIT_TEXT = "lyrics_edit_text"
+
+/**
+ * "가사 직접 입력·편집" (old LyricsEdit.show, a sheet as the link sheet): the text starts from the lyrics saved before, or
+ * from what is shown; a template (one provider's lyrics), a .lrc / .txt file or the lyrics shown now can be loaded; the
+ * line below the text says what would be saved. "이 곡에 저장" keeps them for the song over every source; "삭제" sends
+ * the song back to automatic.
+ */
+@Composable
+fun LyricsEditSheet(app: SirenApp, t: Track) {
+    val look = LocalLook.current
+    val ctx = LocalContext.current
+    val link = app.lyricsLink
+    val all by app.lyrics.lyrics.collectAsState()
+    val shown = (all[t.id] as? LyricsFor.Found)?.lyrics
+    var text by remember(t.id) { mutableStateOf<String?>(null) }
+    var saved by remember(t.id) { mutableStateOf(false) }
+    var status by remember(t.id) { mutableStateOf<String?>(null) }
+    var templates by remember(t.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // (old: the saved lyrics first, else what is shown)
+    LaunchedEffect(t.id) {
+        val mine = withContext(Dispatchers.IO) { link.local(t) }
+        saved = mine != null
+        if (text == null) text = LyricsEdit.toText(mine ?: shown)
+    }
+    fun checkLine(s: String?): String {
+        val c = LyricsEdit.check(s) ?: return ctx.getString(if (s.isNullOrBlank()) R.string.lyrics_edit_hint else R.string.lyrics_edit_empty)
+        val base = ctx.getString(if (c.first) R.string.lyrics_edit_check_synced else R.string.lyrics_edit_check_plain, c.second)
+        return if (c.third > 0) base + " · " + ctx.getString(R.string.lyrics_edit_check_trans, c.third) else base
+    }
+    fun put(s: String) { text = s; status = null }
+    val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val s = withContext(Dispatchers.IO) {
+                runCatching { ctx.contentResolver.openInputStream(uri)?.use { ins -> LyricsEdit.decode(ins.readBytes()) } }.getOrNull()
+            }
+            if (s.isNullOrBlank()) status = ctx.getString(R.string.action_failed) else put(s.trim())
+        }
+    }
+    Sheet(key = "lyrics_edit:" + t.id.value, title = stringResource(R.string.lyrics_edit), subtitle = listOf(t.title, t.artist).filter { it.isNotEmpty() }.joinToString(" · "),
+        art = t.artUrl, onClose = { app.editing = null }) { dismiss ->
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Pill(stringResource(R.string.lyrics_edit_template)) { templates = !templates }
+            Pill(stringResource(R.string.lyrics_edit_file)) { file.launch(arrayOf("*/*")) }
+            if (shown != null && shown.lines.isNotEmpty()) Pill(stringResource(R.string.lyrics_edit_current)) { put(LyricsEdit.toText(shown)) }
+        }
+        if (templates) for (id in LyricsEdit.TEMPLATES) {
+            val name = providerName(id)
+            SheetRow(name, BIcon.LYRICS) {
+                templates = false
+                status = ctx.getString(R.string.lyrics_edit_loading, name)
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { link.template(t, id) }
+                    if (r == null) status = ctx.getString(R.string.lyrics_edit_none, name)
+                    else { text = LyricsEdit.toText(r); status = ctx.getString(R.string.lyrics_edit_loaded, name, r.lines.size) }
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+            val v = text.orEmpty()
+            if (v.isEmpty()) BasicText(stringResource(R.string.lyrics_edit_hint), style = TextStyle(fontSize = 14.sp, color = look.text3))
+            BasicTextField(v, { put(it) }, Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 320.dp).testTag(TAG_EDIT_TEXT),
+                textStyle = TextStyle(fontSize = 14.sp, color = look.text), cursorBrush = SolidColor(look.accent))
+        }
+        BasicText(status ?: checkLine(text), Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = TextStyle(fontSize = 13.sp, color = look.text2))
+        SheetRow(stringResource(R.string.lyrics_edit_save), BIcon.DOWNLOAD) {
+            val raw = text.orEmpty()
+            if (LyricsEdit.parse(raw) == null) { status = ctx.getString(R.string.lyrics_edit_empty); return@SheetRow }
+            val label = ctx.getString(R.string.lyrics_local_label)
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { link.saveLocal(t, raw, label) }
+                app.browse.menu.say(if (ok) R.string.lyrics_edit_saved else R.string.action_failed)
+                if (ok) dismiss()
+            }
+        }
+        if (saved) SheetRow(stringResource(R.string.lyrics_edit_delete), BIcon.CLOSE) {
+            scope.launch {
+                withContext(Dispatchers.IO) { link.backToAutomatic(t) }
+                app.browse.menu.say(R.string.lyrics_edit_deleted)
+                dismiss()
+            }
+        }
+    }
+}
+
+@Composable
+private fun Pill(label: String, onClick: () -> Unit) {
+    val look = LocalLook.current
+    BasicText(label, Modifier.padding(4.dp).background(look.chip, RoundedCornerShape(16.dp)).pressable(Press.BUTTON, onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+}

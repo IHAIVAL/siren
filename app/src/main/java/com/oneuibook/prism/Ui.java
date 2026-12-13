@@ -27,13 +27,24 @@ final class Ui {
     static boolean glass = true;
     static int screenW, screenH;
     static int statusInset, navInset, imeInset;
+    /** The bottom system-gesture area (the gesture handle), which some devices report though the nav bar inset is 0. */
+    static int gestureInset;
+    /** The navigation bar has buttons (three-button or a taskbar), not the gesture handle: its strip is a tappable band. */
+    static boolean buttonNav;
+    /** The display cutout (punch hole) at the window's left / right edge: on its side a phone's camera sits there. */
+    static int cutL, cutR;
 
     static final int ACCENT_DEFAULT = 0xFFE92D44;
     static int ACCENT = ACCENT_DEFAULT;
-    static final String[] ACCENT_KEYS = {"red", "blue", "violet", "teal", "green", "orange", "pink", "dynamic"};
-    static final int[] ACCENT_COLORS = {0xFFE92D44, 0xFF387AFF, 0xFF7B61FF, 0xFF0FB59D, 0xFF28B457, 0xFFF26D21, 0xFFE84593, 0};
+    /** The accent choices; "custom" is the colour picked with the RGB sliders, "album" follows the playing cover ({@link AlbumAccent}). */
+    static final String[] ACCENT_KEYS = {"red", "blue", "violet", "teal", "green", "orange", "pink", "dynamic", "custom", "album"};
+    static final int[] ACCENT_COLORS = {0xFFE92D44, 0xFF387AFF, 0xFF7B61FF, 0xFF0FB59D, 0xFF28B457, 0xFFF26D21, 0xFFE84593, 0, 0, 0};
     static final int[] ACCENT_LABELS = {R.string.accent_red, R.string.accent_blue, R.string.accent_violet, R.string.accent_teal,
-            R.string.accent_green, R.string.accent_orange, R.string.accent_pink, R.string.accent_dynamic};
+            R.string.accent_green, R.string.accent_orange, R.string.accent_pink, R.string.accent_dynamic, R.string.accent_custom,
+            R.string.accent_album};
+    /** The colour picked with the RGB sliders (user 2026-12-01, "강조 색상도 rgb 셀렉터 추가"). */
+    static final String PREF_ACCENT_RGB = "accent_rgb";
+    static final int ACCENT_RGB_DEFAULT = 0xFF387AFF;
     static final TimeInterpolator EMPHASIZED = new PathInterpolator(0.2f, 0f, 0f, 1f);
     static final TimeInterpolator DECEL = new PathInterpolator(0.05f, 0.7f, 0.1f, 1f);
     static final TimeInterpolator STANDARD = new PathInterpolator(0.2f, 0f, 0f, 1f);
@@ -50,6 +61,8 @@ final class Ui {
     static String accentKey(SharedPreferences p) { return p.getString("accent_color", "red"); }
 
     static int resolveAccent(Context c, String key) {
+        if ("custom".equals(key)) return MainActivity.prefs(c).getInt(PREF_ACCENT_RGB, ACCENT_RGB_DEFAULT) | 0xFF000000;
+        if ("album".equals(key)) return AlbumAccent.getColor() != 0 ? AlbumAccent.getColor() : ACCENT_DEFAULT;
         if ("dynamic".equals(key)) {
             try {
                 int col = c.getColor(dark ? android.R.color.system_accent1_300 : android.R.color.system_accent1_600);
@@ -72,10 +85,10 @@ final class Ui {
         if ("dark".equals(theme)) dark = true;
         else if ("light".equals(theme)) dark = false;
         else dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        glass = p.getBoolean("glass", true);
-        glassT = readGlassT(p);
-        unfoldTablet = "tablet".equals(p.getString("unfold_ui", "fold"));
-        gStyle = "oneui".equals(p.getString("player_style", "prism"));
+        // (user 2026-12-01: the glass is always the frosted blur at the default level; the old "glass" / "glass_t"
+        // settings are gone and ignored)
+        glass = true;
+        glassT = 0.5f;
         ACCENT = resolveAccent(c, accentKey(p));
         Typeface base = Typeface.SANS_SERIF;
         regular = Typeface.create(base, 400, false);
@@ -91,36 +104,24 @@ final class Ui {
      * Galaxy Z Fold8 cover screen (16:10) and similar short-and-wide portrait phones: phone width class,
      * but much less height than a 19.5:9 phone, so cards are made shorter to keep content on screen.
      */
-    static boolean cover() {
-        float wd = screenW / density;
-        float ratio = screenH / (float) Math.max(1, screenW);
-        return wd < 600 && ratio > 1f && ratio <= 1.75f;
-    }
-
-    /** Wide foldable inner screen (4:3 aspect ratio, e.g. Galaxy Z Fold8 unfolded). */
-    static boolean wideInner() {
-        float wd = screenW / density, hd = screenH / density;
-        float minD = Math.min(wd, hd), maxD = Math.max(wd, hd);
-        return minD >= 600 && (maxD / Math.max(1f, minD)) <= 1.45f;
-    }
+    static boolean cover() { return ScreenClass.shortCover(screenW, screenH); }
     static float dpf(float v) { return v * density; }
     static float sp(float v) { return v * density * fontScale; }
 
     // ---- palette (G style matches One UI 8.5/9.x recording & reference APKs) ----
-    static int bg() { return dark ? (gStyle ? 0xFF010102 : 0xFF000000) : (gStyle ? 0xFFF2F2F5 : 0xFFFFFFFF); }
-    static int groupedBg() { return dark ? (gStyle ? 0xFF010102 : 0xFF000000) : (gStyle ? 0xFFF2F2F5 : 0xFFF2F2F7); }
-    static int card() { return dark ? (gStyle ? 0xFF17171A : 0xFF1C1C1E) : (gStyle ? 0xFFFFFFFF : 0xFFFFFFFF); }
-    static int text() { return dark ? (gStyle ? 0xFFFCFCFF : 0xFFFFFFFF) : (gStyle ? 0xFF010102 : 0xFF000000); }
-    static int text2() { return dark ? (gStyle ? 0xFF99999E : 0x99EBEBF5) : (gStyle ? 0xFF77777A : 0x993C3C43); }
+    static int bg() { return dark ? 0xFF010102 : 0xFFF2F2F5; }
+    static int groupedBg() { return dark ? 0xFF010102 : 0xFFF2F2F5; }
+    static int card() { return dark ? 0xFF17171A : 0xFFFFFFFF; }
+    static int text() { return dark ? 0xFFFCFCFF : 0xFF010102; }
+    static int text2() { return dark ? 0xFF99999E : 0xFF77777A; }
     static int text3() { return dark ? 0x66EBEBF5 : 0x4D3C3C43; }
-    static int chip() { return dark ? (gStyle ? 0xFF252528 : 0xFF1C1C1E) : (gStyle ? 0xFFE8E8ED : 0xFFF2F1F6); }
-    static int separator() { return dark ? (gStyle ? 0x1EFFFFFF : 0x33FFFFFF) : (gStyle ? 0x10000000 : 0x1F000000); }
+    static int chip() { return dark ? 0xFF252528 : 0xFFE8E8ED; }
+    static int separator() { return dark ? 0x1EFFFFFF : 0x10000000; }
     static int placeholder() { return dark ? 0xFF2C2C2E : 0xFFE9E9EE; }
     static int glassTint() { return dark ? 0x5C1C1C1E : 0x5CFAFAFC; }
     static int glassStroke() { return dark ? 0x33FFFFFF : 0x24000000; }
     static int gStroke() { return dark ? 0x1FFFFFFF : 0x12000000; }
-    static int gOutlineTop() { return dark ? 0x24FFFFFF : 0xB2FFFFFF; }
-    static float cardRadius() { return gStyle ? 26f : 16f; }
+    static float cardRadius() { return 26f; }
     /**
      * Glass level, one setting for every floating surface so the tab bar and the music bar always match.
      * "high" = high transparency (Prism's original look), "medium" = denser frost.
@@ -131,20 +132,15 @@ final class Ui {
      * 0 = opaque. Piecewise blend opaque → medium → high.
      */
     static float glassT = 0.5f;
-    /** Unfolded foldables: true = the tablet UI (top tabs, sidebar) instead of the foldable right-hand rail. */
-    static boolean unfoldTablet;
-    /**
-     * App style. A (false) = the glass look; G (true) = frosted translucent pills: same shapes and springy motion,
-     * no refraction / lens / rim. Stored as player_style ("prism" = A, "oneui" = G).
-     */
-    static boolean gStyle;
 
     /** G style fill: One UI 9.x basic_token_effect_blur_surface (#CCFCFCFF light / #CC3A3A3D dark), responsive to glassT. */
     static int gTint(int t) {
         int a = t >>> 24;
         if (a >= 242) return t;
         int rgb = (dark ? 0xFF3A3A3D : 0xFFFCFCFF) & 0xFFFFFF;
-        int minA = Math.round(lerp(dark ? 236f : 244f, dark ? 182f : 188f, glassT));
+        // (user 2026-12-02, approved, after Morphe's glass: about half the frost over the blur, not 82-85%, so the blurred
+        // colours show through; the saturation lift in Glass keeps them clear)
+        int minA = 0x80;
         int ga = Math.max(a, minA);
         return (ga << 24) | rgb;
     }
@@ -152,19 +148,13 @@ final class Ui {
         return glassT >= 0.5f ? mix(medium, high, (glassT - 0.5f) * 2f) : mix(opaque, medium, glassT * 2f);
     }
     static int barTint() {
-        return dark ? glassBlend(0xFF1C1C1E, 0xA61C1C1E, 0x521C1C1E) : glassBlend(0xFFFAFAFC, 0xA8FAFAFC, 0x40FFFFFF);
+        return dark ? glassBlend(0xFF1C1C1E, 0x801C1C1E, 0x521C1C1E) : glassBlend(0xFFFAFAFC, 0x80FAFAFC, 0x40FFFFFF);
     }
     static float barBlur() { return glassT >= 0.5f ? lerp(6f, 2f, (glassT - 0.5f) * 2f) : 6f; }
     static int menuTint() {
         return dark ? glassBlend(0xF51C1C1E, 0xB81C1C1E, 0x8C1C1C1E) : glassBlend(0xF5FAFAFC, 0xBDFAFAFC, 0x8CFAFAFC);
     }
-    static float readGlassT(SharedPreferences p) {
-        if (p.contains("glass_t")) return clamp(p.getFloat("glass_t", 0.5f), 0f, 1f);
-        String old = p.getString("glass_level", null);      // migrate the old two-level choice
-        return "high".equals(old) ? 1f : 0.5f;
-    }
-
-    static int pressed() { return dark ? (gStyle ? 0x33FFFFFF : 0x1FFFFFFF) : (gStyle ? 0x1A000000 : 0x0F000000); }
+    static int pressed() { return dark ? 0x33FFFFFF : 0x1A000000; }
 
     static int alpha(int color, float a) {
         return (Math.round(Color.alpha(color) * Math.max(0f, Math.min(1f, a))) << 24) | (color & 0xFFFFFF);
@@ -194,7 +184,39 @@ final class Ui {
         return t;
     }
 
+    /**
+     * The squircle rule (user 2026-12-01, "하단 바가 접었을땐 스퀘어클인데 메인에선 필이다. 모든 디자인요소 스퀘어클로 통일"):
+     * every element that was a pill (bars, chips, buttons, badges, the plateau's strip) takes the collapsed bottom bar's
+     * shape instead, a rounded rectangle whose corners are about a third of its height, at most {@link #SQUIRCLE_R_DP}.
+     * A square element (a round icon button) stays round.
+     */
+    static final float SQUIRCLE_R_DP = 20f, SQUIRCLE_K = 0.34f;
+
+    /** Corner radius of a {@code w} x {@code h} element under the squircle rule. */
+    static float shapeR(float w, float h) {
+        float m = Math.min(w, h);
+        if (m <= 0f) return 0f;
+        if (Math.abs(w - h) < m * 0.2f) return m / 2f;
+        return Math.min(dpf(SQUIRCLE_R_DP), m * SQUIRCLE_K);
+    }
+
+    /** A background in {@code color} that follows the squircle rule for whatever size it is given. */
+    static GradientDrawable squircle(int color) {
+        GradientDrawable g = new SquircleDrawable();
+        g.setColor(color);
+        return g;
+    }
+
+    static final class SquircleDrawable extends GradientDrawable {
+        @Override protected void onBoundsChange(android.graphics.Rect b) {
+            super.onBoundsChange(b);
+            setCornerRadius(shapeR(b.width(), b.height()));
+        }
+    }
+
     static GradientDrawable round(int color, float radiusDp) {
+        // (a radius meant as "fully round" (a pill) follows the squircle rule)
+        if (radiusDp >= 40f) return squircle(color);
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
         g.setCornerRadius(dpf(radiusDp));
@@ -202,32 +224,29 @@ final class Ui {
     }
 
     /** Press feedback: in G style uses One UI 9.x SESL Recoil (100ms linear press, 350ms cubic 0.22,0.25,0,1 release). */
+    /**
+     * Press scales, three steps by size (better-motion: the bigger the element, the less it shrinks): icon buttons,
+     * buttons / chips / tiles, and rows / large cards. Was nine values from 0.86 to 0.99.
+     */
+    static final float PRESS_ICON = 0.90f, PRESS_BUTTON = 0.96f, PRESS_ROW = 0.98f;
+
     static void press(View v, float scale) {
         v.setOnTouchListener((view, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     view.animate().scaleX(scale).scaleY(scale)
-                            .setDuration(gStyle ? 100 : 140)
-                            .setInterpolator(gStyle ? ONEUI_RECOIL_PRESS : STANDARD).start();
+                            .setDuration(100)
+                            .setInterpolator(ONEUI_RECOIL_PRESS).start();
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     view.animate().scaleX(1f).scaleY(1f)
-                            .setDuration(gStyle ? 350 : 420)
-                            .setInterpolator(gStyle ? ONEUI_RECOIL_RELEASE : new Overshoot(1.6f)).start();
+                            .setDuration(350)
+                            .setInterpolator(ONEUI_RECOIL_RELEASE).start();
                     break;
             }
             return false;
         });
-    }
-
-    static final class Overshoot implements TimeInterpolator {
-        final float tension;
-        Overshoot(float t) { tension = t; }
-        @Override public float getInterpolation(float t) {
-            t -= 1.0f;
-            return t * t * ((tension + 1) * t + tension) + 1.0f;
-        }
     }
 
     static ValueAnimator animate(float from, float to, long ms, TimeInterpolator in, ValueAnimator.AnimatorUpdateListener l) {
@@ -279,6 +298,12 @@ final class Ui {
         }
 
         void to(float t) {
+            // (animations turned off in the system settings: at the target at once, like the framework's animators)
+            if (!Motion.enabled()) {
+                snap(t);
+                if (onEnd != null) onEnd.run();
+                return;
+            }
             target = t;
             if (!running) {
                 running = true;
@@ -296,9 +321,12 @@ final class Ui {
         }
 
         @Override public void doFrame(long now) {
-            float dt = last == 0 ? 1f / 120f : Math.min((now - last) / 1e9f, 1f / 30f);
+            // (the time that really passed, up to a quarter second: capped at 1/30s a slow frame slowed the spring down
+            // with it, and on the CI emulator (about one frame a second) the queue sheet and the lyrics' line were caught
+            // halfway for many seconds, user 12-03 "곡정보. 대기열은 다 버그나있고"; small steps keep it stable)
+            float dt = last == 0 ? 1f / 120f : Math.min((now - last) / 1e9f, 0.25f);
             last = now;
-            int steps = 6;
+            int steps = Math.max(6, (int) Math.ceil(dt * 720f));
             float h = dt / steps;
             float w0 = (float) Math.sqrt(stiffness);
             float c = 2f * damping * w0;

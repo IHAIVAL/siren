@@ -1,0 +1,781 @@
+package com.oneuibook.siren.next.settings
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.LocaleList
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.BuildConfig
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.AccountButton
+import com.oneuibook.siren.next.browse.AlbumWash
+import com.oneuibook.siren.next.browse.BIcon
+import com.oneuibook.siren.next.browse.BrowseActions
+import com.oneuibook.siren.next.browse.BrowseModel
+import com.oneuibook.siren.next.browse.Caption
+import com.oneuibook.siren.next.browse.Group
+import com.oneuibook.siren.next.browse.GroupRow
+import com.oneuibook.siren.next.browse.GroupSeparator
+import com.oneuibook.siren.next.browse.HomePrefs
+import com.oneuibook.siren.next.browse.Icon
+import com.oneuibook.siren.next.browse.Images
+import com.oneuibook.siren.next.browse.LocalLook
+import com.oneuibook.siren.next.browse.NavTabs
+import com.oneuibook.siren.next.browse.PageFrame
+import com.oneuibook.siren.next.browse.Press
+import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.spotify.SpotifyAuth
+import com.oneuibook.siren.next.spotify.SpotifyOpen
+import java.io.File
+
+/**
+ * Settings in the old One UI look (groups of rows in rounded cards, coloured round icons, switches, captions): main,
+ * Spotify account, general (language), appearance (theme, accent, cover-colour wash), bottom bar, content (home rows and
+ * their order), playback (the phone's equalizer), storage, about (version, updates). [page] names the page; the main
+ * page opens the others on the same tab.
+ */
+@Composable
+fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: PaddingValues, root: Boolean = false) {
+    val ctx = LocalContext.current
+    val title = stringResource(when (page) {
+        "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
+        "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
+        "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; else -> R.string.tab_settings
+    })
+    PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
+        item(key = page) {
+            Column(Modifier.fillMaxWidth()) {
+                when (page) {
+                    "accounts" -> AccountsPage(m, a)
+                    "account" -> Account(m, a)
+                    "ytm_account" -> YtmAccount(a)
+                    "general" -> General()
+                    "appearance" -> Appearance(m)
+                    "navbar" -> NavBar(m)
+                    "content" -> Content(m)
+                    "playback" -> Playback(m)
+                    "sound" -> SoundSettings(m)
+                    "sound_dsp" -> SoundDspSettings(m)
+                    "storage" -> Storage(m, a)
+                    "lyrics" -> LyricsSettings(m, a)
+                    "scrobble" -> ScrobbleSettings(m)
+                    "about" -> About(m)
+                    "selftest" -> SelfTestSettings(m)
+                    "guide" -> SetupGuidePage(m, a)
+                    "tour" -> TourPage(m, a)
+                    "feedback" -> FeedbackPage()
+                    "pregen_gaps" -> PregenGapsPage()
+                    "pregen_made" -> PregenMadePage()
+                    "art_change" -> ArtChangePage(m)
+                    else -> Main(m)
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Main(m: BrowseModel) {
+    val profile by m.profile.collectAsState()
+    fun go(p: String) = m.open(Route.Settings(p))
+    // (2.8.0, user's pick C: one 계정 page with a card per service; the value is the main one)
+    Group(null) {
+        val main = if (Accounts.main(m) == com.oneuibook.siren.next.state.Source.YTM) "YouTube Music" else "Spotify"
+        GroupRow(stringResource(R.string.set_account), BIcon.PROFILE, stringResource(R.string.acc_main_value, main), { go("accounts") })
+    }
+    Group(stringResource(R.string.set_application)) {
+        GroupRow(stringResource(R.string.set_general), BIcon.SETTINGS, onClick = { go("general") })
+        GroupRow(stringResource(R.string.set_appearance), BIcon.APPEARANCE, onClick = { go("appearance") })
+        // (user 12-02: the bottom bar's places, their order, the source switch, folding and Search's side)
+        GroupRow(stringResource(R.string.nav_bar), BIcon.SIDEBAR, onClick = { go("navbar") })
+        GroupRow(stringResource(R.string.set_content), BIcon.CONTENT, onClick = { go("content") })
+        GroupRow(stringResource(R.string.set_playback), BIcon.WAVE, onClick = { go("playback") })
+        // (old SettingsMain, PORT_PLAN P2: the sound page, old BitPerfectAssistPage)
+        GroupRow(stringResource(R.string.sound_title), BIcon.HEADPHONES, onClick = { go("sound") })
+        GroupRow(stringResource(R.string.set_lyrics), BIcon.LYRICS, onClick = { go("lyrics") })
+        GroupRow(stringResource(R.string.set_storage), BIcon.STORAGE, onClick = { go("storage") })
+    }
+    Group(null) {
+        GroupRow(stringResource(R.string.set_about), BIcon.INFO, BuildConfig.VERSION_NAME, { go("about") })
+        // (old SettingsMain, PORT_PLAN P1: the app tour again)
+        GroupRow(stringResource(R.string.tour_title), BIcon.HOME, onClick = { go("tour") })
+        // (old SettingsMain, user 12-02 "테스터가 직접 불만 업로드 할수 있게": what they write and their screenshots, to GitHub)
+        GroupRow(stringResource(R.string.feedback_title), BIcon.NOTE, onClick = { go("feedback") })
+    }
+    // (old SettingsMain's debug group, PORT_PLAN P1: the self test, and in debug builds the frame report, old About's row:
+    // where frames dropped since the last report, shared as text, then a new recording starts)
+    Group(stringResource(R.string.debug_group)) {
+        val ctx = LocalContext.current
+        GroupRow(stringResource(R.string.selftest_title), BIcon.CHECK, com.oneuibook.siren.next.selftest.SelfTest.summaryLine(ctx), { go("selftest") })
+        if (com.oneuibook.siren.next.ci.FrameStats.enabled) {
+            val name = stringResource(R.string.frame_report)
+            GroupRow(name, BIcon.WAVE, com.oneuibook.siren.next.ci.FrameStats.summaryLine(), {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, com.oneuibook.siren.next.ci.FrameStats.report(true))
+                // (2.0.1 b69 item 8 T1: the measurement is over once its report is shared: the switch back to nothing)
+                com.oneuibook.siren.next.ci.LyricsProbe.autoStop()
+                com.oneuibook.siren.next.ci.LyricsProbe.reset()
+                com.oneuibook.siren.next.ci.LyricsProbe.autoDone.value = false
+                runCatching { ctx.startActivity(Intent.createChooser(send, name)) }
+            })
+            // (2.0.0 b68 item 13 K2: one suspect of the lyrics page's slow frames off at a time, for a measurement on the
+            // device; its frames get their own line in the record, the self test and the report. 2.0.1 T1: held in
+            // LyricsProbe, so the lyrics page shows it while it is on)
+            val probe = com.oneuibook.siren.next.ci.LyricsProbe.state.intValue
+            GroupRow(stringResource(R.string.lyrics_probe), BIcon.WAVE, probeLabel(probe), {
+                com.oneuibook.siren.next.ci.LyricsProbe.set((probe + 1) % com.mocharealm.accompanist.lyrics.ui.LyricsHooks.PROBES)
+            })
+            // (2.0.1 b69 item 2 L4 b/c: every probe in turn on the lyrics page, twice, then back to nothing; a RenderThread
+            // sample as it starts. The frame report then holds one line per probe from the same minute)
+            val auto = com.oneuibook.siren.next.ci.LyricsProbe
+            val ms = auto.autoMs.intValue
+            val total = (auto.TOTAL_MS / 1000).toInt()
+            GroupRow(stringResource(R.string.lyrics_auto), BIcon.WAVE, when {
+                ms >= 0 -> stringResource(R.string.lyrics_auto_running, ms / 1000, total)
+                auto.autoDone.value -> stringResource(R.string.lyrics_auto_done)
+                else -> stringResource(R.string.lyrics_auto_idle, total)
+            }, { if (ms < 0) auto.autoStart(ctx) })
+            val sample = auto.sampleState.value
+            GroupRow(stringResource(R.string.render_sample), BIcon.WAVE, sample, {
+                val z = auto.sampleZip(ctx) ?: return@GroupRow
+                val send = Intent(Intent.ACTION_SEND).setType("application/zip")
+                    .putExtra(Intent.EXTRA_STREAM, com.oneuibook.siren.next.ShareProvider.uriFor(ctx, z.name))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                runCatching { ctx.startActivity(Intent.createChooser(send, null)) }
+            })
+            // (speed plan S1: the release-style test build logs the main thread's messages only when asked)
+            if (!BuildConfig.DEBUG) {
+                var log by remember { mutableStateOf(com.oneuibook.siren.next.ci.FrameStats.messages) }
+                Toggle(BIcon.WAVE, stringResource(R.string.frame_messages), log) { log = it; com.oneuibook.siren.next.ci.FrameStats.setMessages(ctx, it) }
+            }
+        }
+    }
+}
+
+/** (b68 K2, 2.0.1 T1) What the lyrics measurement switch [p] turns off, as Settings and the lyrics page name it. */
+@Composable
+internal fun probeLabel(p: Int): String = when (p) {
+    1 -> stringResource(R.string.lyrics_probe_fade)
+    2 -> stringResource(R.string.lyrics_probe_caption)
+    3 -> stringResource(R.string.lyrics_probe_frozen)
+    4 -> stringResource(R.string.lyrics_probe_line_layers)
+    5 -> stringResource(R.string.lyrics_probe_glow)
+    6 -> stringResource(R.string.lyrics_probe_web)
+    else -> stringResource(R.string.lyrics_probe_none)
+}
+
+/** Spotify account: who is signed in and the plan, sign in again (for in-app playback), sign out; the developer app. */
+@Composable
+private fun Account(m: BrowseModel, a: BrowseActions) {
+    val ctx = LocalContext.current
+    val auth = m.auth
+    val profile by m.profile.collectAsState()
+    var tick by remember { mutableIntStateOf(0) }
+    val signed = tick >= 0 && m.loggedIn()
+    Group(stringResource(R.string.set_status)) {
+        if (signed) {
+            val plan = when (profile?.product) { "premium" -> "Premium"; null, "" -> ""; else -> "Free" }
+            GroupRow(profile?.name?.ifEmpty { null } ?: stringResource(R.string.connected), BIcon.PROFILE, plan.ifEmpty { null })
+            GroupRow(stringResource(R.string.reconnect), BIcon.LINK, if (auth?.hasScope("streaming") == false) stringResource(R.string.needed_for_inapp) else null, { a.login() })
+            GroupRow(stringResource(R.string.logout), BIcon.LOGOUT, onClick = { m.logout(a); tick++ })
+        } else {
+            GroupRow(stringResource(R.string.not_connected), BIcon.PROFILE)
+            GroupRow(stringResource(R.string.connect_spotify), BIcon.LINK, onClick = { a.login() })
+        }
+    }
+    if (signed && profile?.product?.let { it != "premium" && it.isNotEmpty() } == true) Caption(stringResource(R.string.free_note))
+    // (old AccountPage, user 2026-12-02: the app's likes and playlist songs go to Spotify, gathered and sent together)
+    m.sync?.let { sync -> SyncGroup(m, sync) }
+    // (2.0.0 item 10: Spotify's own listening stats)
+    SpotifyStatsGroup(m)
+    if (auth != null) {
+        var editing by remember { mutableStateOf(false) }
+        var id by remember { mutableStateOf(auth.clientId) }
+        Group(stringResource(R.string.set_developer)) {
+            if (!editing) GroupRow("Client ID", BIcon.KEY, if (auth.clientId.isEmpty()) stringResource(R.string.not_set) else mask(auth.clientId), { editing = true })
+            else Field(id, { id = it }, stringResource(R.string.save)) {
+                if (auth.switchClient(id)) m.logout(a)
+                editing = false; tick++
+            }
+            val copied = stringResource(R.string.copied)
+            GroupRow("Redirect URI", BIcon.LINK, SpotifyAuth.REDIRECT, {
+                ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Redirect URI", SpotifyAuth.REDIRECT))
+                Toast.makeText(ctx, copied, Toast.LENGTH_SHORT).show()
+            })
+            GroupRow(stringResource(R.string.open_dashboard), BIcon.GLOBE, onClick = {
+                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))) }
+            })
+            // (old AccountPage: the step-by-step first-time guide, PORT_PLAN P1)
+            GroupRow(stringResource(R.string.guide_open), BIcon.INFO, onClick = { m.open(Route.Settings("guide")) })
+        }
+        Caption(stringResource(R.string.setup_steps, SpotifyAuth.REDIRECT, ctx.packageName))
+    }
+    WebPlayerGroup(m)
+}
+
+/**
+ * YouTube Music's account (YTM mode, docs/YTM_MODE.md): who is signed in, sign in (Google's page in a window) or out.
+ * Signing out drops only YouTube's cookie; Spotify stays signed in.
+ */
+@Composable
+private fun YtmAccount(a: BrowseActions) {
+    val acc by com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState()
+    Group(stringResource(R.string.set_status)) {
+        val signed = acc
+        if (signed != null) {
+            GroupRow(signed.name.ifEmpty { null } ?: stringResource(R.string.connected), BIcon.PROFILE)
+            GroupRow(stringResource(R.string.logout), BIcon.LOGOUT, onClick = { com.oneuibook.siren.next.ytm.YtmLogin.signOut(); com.oneuibook.siren.next.browse.YtmLibraryPages.forget() })
+        } else {
+            GroupRow(stringResource(R.string.not_connected), BIcon.PROFILE)
+            GroupRow(stringResource(R.string.ytm_signin), BIcon.LINK, onClick = { a.signIn(com.oneuibook.siren.next.state.Source.YTM) })
+        }
+    }
+    Caption(stringResource(R.string.ytm_account_note))
+}
+
+/**
+ * The web-player fallback (old AccountPage, PORT_PLAN P6): the switch, and signing the web player in (the library and own
+ * playlists are read there too) or out. 0.20.0's "Spotify 앱 따라가기" row is not ported (user 12-06, Q1 "넣지 않음").
+ */
+@Composable
+private fun WebPlayerGroup(m: BrowseModel) {
+    val ctx = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    var on by remember { mutableStateOf(m.prefs.getBoolean(SpotifyOpen.PREF, true)) }
+    Group(null) {
+        Toggle(BIcon.GLOBE, stringResource(R.string.open_fallback), on) { on = it; m.prefs.edit().putBoolean(SpotifyOpen.PREF, it).apply() }
+        WebSignInRow(ctx, tick) { tick++ }
+    }
+    Caption(stringResource(R.string.open_fallback_note))
+}
+
+/** "웹 플레이어 로그인": signs in when signed out, asks before signing out (old AccountPage). */
+@Composable
+internal fun WebSignInRow(ctx: android.content.Context, tick: Int, changed: () -> Unit) {
+    val webIn = tick >= 0 && SpotifyOpen.signedIn()
+    GroupRow(stringResource(R.string.open_signin), BIcon.PROFILE, stringResource(if (webIn) R.string.open_signed_in else R.string.open_signed_out), {
+        val act = ctx as? Activity ?: return@GroupRow
+        if (SpotifyOpen.signedIn()) {
+            AlertDialog.Builder(act).setMessage(R.string.open_signout_confirm)
+                .setPositiveButton(R.string.logout) { _, _ -> SpotifyOpen.signOut(); changed() }
+                .setNegativeButton(R.string.cancel, null).show()
+        } else SpotifyOpen.signIn(act) { changed() }
+    })
+}
+
+private fun mask(id: String) = if (id.length <= 8) id else id.take(4) + "…" + id.takeLast(4)
+
+@Composable
+internal fun Field(value: String, onChange: (String) -> Unit, done: String, onDone: () -> Unit) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).background(look.chip, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+            BasicTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = look.text),
+                cursorBrush = SolidColor(look.accent))
+        }
+        BasicText(done, Modifier.padding(start = 8.dp).pressable(Press.BUTTON, onDone).padding(10.dp),
+            style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
+    }
+}
+
+/** Language: the system's or one of the app's three (the platform's per-app language, Android 13+). */
+@Composable
+private fun General() {
+    val ctx = LocalContext.current
+    if (Build.VERSION.SDK_INT < 33) return
+    val lm = ctx.getSystemService(android.app.LocaleManager::class.java) ?: return
+    val cur = lm.applicationLocales.takeIf { !it.isEmpty }?.get(0)?.language ?: "system"
+    val opts = listOf("system" to stringResource(R.string.lang_system), "ko" to "한국어", "en" to "English", "ja" to "日本語")
+    Group(stringResource(R.string.set_language)) {
+        opts.forEachIndexed { i, (code, name) ->
+            if (i > 0) GroupSeparator()
+            Option(name, code == cur) {
+                lm.applicationLocales = if (code == "system") LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(code)
+            }
+        }
+    }
+}
+
+/** A row with a check mark at the end when it is the chosen one. */
+@Composable
+fun Option(title: String, checked: Boolean, onClick: () -> Unit) {
+    val look = LocalLook.current
+    GroupRow(title, null, onClick = onClick) {
+        Box(Modifier.size(22.dp)) { if (checked) Icon(BIcon.CHECK, look.accent, Modifier.size(22.dp), size = 18f) }
+    }
+}
+
+/** A row with the switch. */
+@Composable
+fun Toggle(icon: BIcon, title: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    GroupRow(title, icon) { OneUiSwitch(on, onChange) }
+}
+
+@Composable
+private fun Appearance(m: BrowseModel) {
+    val ctx = LocalContext.current
+    val look = LocalLook.current
+    val theme by m.app.theme.collectAsState()
+    val key by m.app.accentKey.collectAsState()
+    val rgb by m.app.rgb.collectAsState()
+    val names = listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark).map { stringResource(it) }
+    Group(stringResource(R.string.set_theme)) {
+        AppPrefs.THEMES.forEachIndexed { i, t -> if (i > 0) GroupSeparator(); Option(names[i], t == theme) { m.app.setTheme(t) } }
+    }
+    // (b32, user "여기서 열면 스플릿뷰일지 전체화면일지 옵션 토글로 주자": a player opened on the cover screen, unfolded)
+    var unfold by remember { mutableStateOf(m.prefs.getString(com.oneuibook.siren.next.UNFOLD_PLAYER, com.oneuibook.siren.next.UNFOLD_SPLIT)) }
+    Group(stringResource(R.string.set_unfold_player)) {
+        listOf(com.oneuibook.siren.next.UNFOLD_SPLIT to R.string.unfold_split, com.oneuibook.siren.next.UNFOLD_FULL to R.string.unfold_full).forEachIndexed { i, (k, name) ->
+            if (i > 0) GroupSeparator()
+            Option(stringResource(name), unfold == k) { unfold = k; m.prefs.edit().putString(com.oneuibook.siren.next.UNFOLD_PLAYER, k).apply() }
+        }
+    }
+    // (user 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로": off as it was)
+    var panelExpand by remember { mutableStateOf(Looks.panelExpand) }
+    Group(null) { Toggle(BIcon.SIDEBAR, stringResource(R.string.panel_expand), panelExpand) { panelExpand = it; Looks.set(m.prefs, Looks.PANEL_EXPAND, it) } }
+    Caption(stringResource(R.string.panel_expand_note))
+    // accent: seven colours, the phone's, a custom one, the playing cover's (5 to a row)
+    Group(stringResource(R.string.set_accent)) {
+        Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppPrefs.KEYS.chunked(5).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { k ->
+                        val sel = k == key
+                        val col = m.app.accent(ctx, look.dark, k, m.coverAccent)
+                        Column(Modifier.weight(1f).pressable(Press.ICON, { m.app.setAccent(k) }).semantics { contentDescription = "accent:$k" }
+                            .padding(vertical = 4.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(44.dp).then(if (sel) Modifier.border(2.2.dp, col, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+                                val wheel = k == "album" && m.coverAccent == 0
+                                Box(Modifier.size(36.dp).background(if (wheel) Brush.sweepGradient(listOf(Color(0xFFE92D44), Color(0xFFF2C21F),
+                                    Color(0xFF28B457), Color(0xFF387AFF), Color(0xFF7B61FF), Color(0xFFE92D44))) else SolidColor(col), CircleShape), contentAlignment = Alignment.Center) {
+                                    val glyph = when { sel -> BIcon.CHECK; k == "album" -> BIcon.ALBUM; k == "custom" -> BIcon.SLIDERS; else -> null }
+                                    if (glyph != null) Icon(glyph, Color.White, Modifier.size(20.dp), size = 18f)
+                                }
+                            }
+                            BasicText(stringResource(AppPrefs.LABELS[AppPrefs.KEYS.indexOf(k)]), Modifier.padding(top = 4.dp),
+                                style = TextStyle(fontSize = 11.5.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (sel) look.text else look.text2, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            if (key == "custom") Rgb(rgb) { m.app.setRgb(it) }
+        }
+    }
+    Caption(stringResource(R.string.accent_note))
+    // (user 12-01: the cover-colour wash behind home and explore can be switched off)
+    var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
+    Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply() } }
+    Caption(stringResource(R.string.explore_wash_note))
+    // (old AppearancePage, user 12-02 shelf motion: off puts the titles on the covers of Explore's album and playlist shelves)
+    var below by remember { mutableStateOf(Looks.titlesBelow) }
+    Group(null) { Toggle(BIcon.ALBUM, stringResource(R.string.shelf_titles_below), below) { below = it; Looks.set(m.prefs, Looks.TITLES_BELOW, it) } }
+    Caption(stringResource(R.string.shelf_titles_below_note))
+    // (ARTIST_PAGE_PLAN §3: the artist page's photo, logo and colours from Apple Music's public page; off: Spotify's photo)
+    var appleArtist by remember { mutableStateOf(Looks.appleArtist) }
+    Group(null) { Toggle(BIcon.ARTIST, stringResource(R.string.artist_apple_look), appleArtist) { appleArtist = it; Looks.set(m.prefs, Looks.APPLE_ARTIST, it) } }
+    Caption(stringResource(R.string.artist_apple_look_note))
+}
+
+/** The custom accent (user 12-01 "강조 색상도 rgb 셀렉터 추가"): a swatch with its hex code over red, green and blue sliders. */
+@Composable
+private fun Rgb(c: Int, set: (Int) -> Unit) {
+    val look = LocalLook.current
+    var v by remember { mutableIntStateOf(c) }
+    Column(Modifier.padding(top = 14.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(28.dp).background(Color(v), CircleShape))
+            BasicText("#%06X".format(v and 0xFFFFFF), Modifier.padding(start = 12.dp), style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = look.text))
+        }
+        for ((shift, name) in listOf(16 to "R", 8 to "G", 0 to "B")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicText(name, Modifier.padding(start = 16.dp).size(16.dp), style = TextStyle(fontSize = 13.sp, color = look.text2))
+                OneUiSlider(((v shr shift) and 255) / 255f, 255, Modifier.weight(1f)) { x ->
+                    v = (v and (255 shl shift).inv()) or ((x * 255).toInt() shl shift) or 0xFF000000.toInt()
+                    set(v)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavBar(m: BrowseModel) {
+    val nav = m.nav
+    val places by nav.places.collectAsState()
+    val collapses by nav.collapses.collectAsState()
+    val left by nav.searchLeft.collectAsState()
+    var adding by remember { mutableStateOf(false) }
+    Group(stringResource(R.string.nav_behavior)) { Toggle(BIcon.CHEVRON_UP, stringResource(R.string.nav_collapse), collapses) { nav.setCollapses(it) } }
+    Caption(stringResource(R.string.nav_collapse_note))
+    Group(stringResource(R.string.nav_side)) {
+        Option(stringResource(R.string.nav_side_left), left) { nav.setSearchLeft(true) }
+        GroupSeparator()
+        Option(stringResource(R.string.nav_side_right), !left) { nav.setSearchLeft(false) }
+    }
+    Caption(stringResource(R.string.nav_side_note))
+    val up = stringResource(R.string.nav_move_up); val down = stringResource(R.string.nav_move_down); val remove = stringResource(R.string.nav_remove_tab)
+    Group(stringResource(R.string.nav_tabs)) {
+        places.forEachIndexed { i, k ->
+            GroupRow(stringResource(NavTabs.title(k, m.source)), NavTabs.icon(k, m.source)) {
+                MoveButton(true, i > 0, up) { nav.move(i, -1) }
+                MoveButton(false, i < places.size - 1, down) { nav.move(i, 1) }
+                val look = LocalLook.current
+                Box(Modifier.size(40.dp).semantics { contentDescription = remove }.pressable(Press.ICON, if (places.size > 1) ({ nav.remove(i) }) else null)) {
+                    Icon(BIcon.CLOSE, if (places.size > 1) look.accent else look.text3, Modifier.size(40.dp), size = 18f)
+                }
+            }
+        }
+    }
+    Group(null) {
+        if (places.size < NavTabs.MAX) {
+            GroupRow(stringResource(R.string.nav_add_tab), BIcon.PLUS, onClick = { adding = !adding })
+            if (adding) nav.addable().forEach { k ->
+                GroupRow(stringResource(NavTabs.title(k, m.source)), NavTabs.icon(k, m.source), onClick = { nav.add(k); adding = false })
+            }
+        }
+        GroupRow(stringResource(R.string.nav_reset), BIcon.REPEAT, onClick = { nav.reset() })
+    }
+    Caption(stringResource(R.string.nav_tabs_note, NavTabs.MAX))
+}
+
+@Composable
+private fun Content(m: BrowseModel) {
+    val hp = m.homePrefs
+    var version by remember { mutableIntStateOf(0) }
+    val titles = mapOf("recap" to R.string.home_recap, "recent" to R.string.home_recent, "today" to R.string.home_today,
+        "newforyou" to R.string.home_new_for_you, "playlists" to R.string.home_playlists, "foryou" to R.string.home_heard,
+        "liked" to R.string.lib_liked, "savedalbums" to R.string.exp_saved_albums, "artists" to R.string.home_artists,
+        "artistrecords" to R.string.home_artist_records_rows, "newalbums" to R.string.exp_new_albums, "charts" to R.string.home_charts)
+    fun icon(id: String) = when (id) {
+        "recap" -> BIcon.RECAP; "artists", "artistrecords" -> BIcon.ARTIST; "playlists" -> BIcon.LIST; "liked" -> BIcon.HEART
+        "savedalbums", "newalbums", "today", "newforyou" -> BIcon.ALBUM; "charts" -> BIcon.WAVE; else -> BIcon.CLOCK
+    }
+    // (user 12-01: every row the home shows)
+    Group(stringResource(R.string.set_home_sections)) {
+        HomePrefs.ROWS.forEach { id ->
+            var on by remember(version) { mutableStateOf(hp.on(id)) }
+            Toggle(icon(id), stringResource(titles.getValue(id)), on) { on = it; hp.set(id, it); m.refresh++ }
+        }
+    }
+    // (old ContentPage, 내 기기 음악: albums tagged "Name Disc 1", "Name Disc 2"… shown as one album; the library is read again)
+    Group(stringResource(R.string.source_local)) {
+        var merge by remember { mutableStateOf(m.prefs.getBoolean("merge_discs", true)) }
+        Toggle(BIcon.ALBUM, stringResource(R.string.merge_discs), merge) { merge = it; m.prefs.edit().putBoolean("merge_discs", it).apply(); m.local?.reload() }
+    }
+    Caption(stringResource(R.string.merge_discs_note))
+    val order = remember(version) { hp.order() }
+    val up = stringResource(R.string.nav_move_up); val down = stringResource(R.string.nav_move_down)
+    Group(stringResource(R.string.home_order)) {
+        order.forEachIndexed { i, key ->
+            if (i > 0) GroupSeparator()
+            GroupRow(stringResource(titles.getValue(key))) {
+                MoveButton(true, i > 0, up) { hp.setOrder(order.toMutableList().also { l -> l[i] = l[i - 1].also { l[i - 1] = l[i] } }); version++; m.refresh++ }
+                MoveButton(false, i < order.size - 1, down) { hp.setOrder(order.toMutableList().also { l -> l[i] = l[i + 1].also { l[i + 1] = l[i] } }); version++; m.refresh++ }
+            }
+        }
+    }
+    Group(null) { GroupRow(stringResource(R.string.home_order_reset), BIcon.REPEAT, onClick = { m.prefs.edit().remove("home_order").apply(); version++; m.refresh++ }) }
+}
+
+/** Playback: the phone's own equalizer (hidden when there is none), and the Spotify app. */
+@Composable
+private fun Playback(m: BrowseModel) {
+    val ctx = LocalContext.current
+    val act = ctx as? Activity
+    Group(null) {
+        GroupRow(stringResource(R.string.scrobble), BIcon.RECAP, m.scrobbler.connectedNames() ?: stringResource(R.string.eq_state_off),
+            { m.open(Route.Settings("scrobble")) })
+    }
+    // (old PlaybackPage's listening group, F1 user 12-01: unplugged headphones, calls and prompts)
+    Group(stringResource(R.string.grp_listening)) {
+        // (old listeningRows order: crossfade, gapless, the pause fade, ReplayGain, then unplug and calls; PORT_PLAN P2)
+        ListeningSoundRows(m)
+        val P = com.oneuibook.siren.next.local.LocalPlayback
+        var unplug by remember { mutableStateOf(m.prefs.getBoolean(P.PREF_UNPLUG, true)) }
+        Toggle(BIcon.HEADPHONES, stringResource(R.string.pause_on_unplug), unplug) { unplug = it; m.prefs.edit().putBoolean(P.PREF_UNPLUG, it).apply() }
+        var resume by remember { mutableStateOf(m.prefs.getBoolean(P.PREF_RESUME, true)) }
+        Toggle(BIcon.PLAY, stringResource(R.string.resume_after_focus), resume) { resume = it; m.prefs.edit().putBoolean(P.PREF_RESUME, it).apply() }
+    }
+    Caption(stringResource(R.string.listening_note))
+    Caption(stringResource(R.string.crossfade_note))
+    Caption(stringResource(R.string.rg_note))
+    // (old PlaybackPage's player-screen group: the full length switch, the phone's equalizer when there is one)
+    Group(stringResource(R.string.set_player_screen)) {
+        var total by remember { mutableStateOf(Looks.showTotal) }
+        Toggle(BIcon.CLOCK, stringResource(R.string.show_total), total) { total = it; Looks.set(m.prefs, Looks.SHOW_TOTAL, it) }
+        // (2.8.0, user's cards 12-13 02:39 KST: the cover's change on a song change, by itself and by ⏭ ⏮)
+        GroupRow(stringResource(R.string.art_change), BIcon.ALBUM,
+            stringResource(artChangeName(Looks.artChangeAuto)) + " · " + stringResource(artChangeName(Looks.artChangeButton)),
+            { m.open(Route.Settings("art_change")) })
+        if (act != null && SystemEq.available(ctx))
+            GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
+    }
+    CanvasGroup(m)
+    CanvasAmbientGroup(m)
+    Group(null) {
+        GroupRow(stringResource(R.string.open_spotify_app), BIcon.LINK, onClick = {
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")).setPackage("com.spotify.music")) }
+        })
+    }
+}
+
+/** A cover change style's name in the settings (ui/ArtChange). */
+private fun artChangeName(style: com.oneuibook.siren.next.ui.ArtChange.Style): Int = when (style) {
+    com.oneuibook.siren.next.ui.ArtChange.Style.SLIDE -> R.string.art_change_slide
+    com.oneuibook.siren.next.ui.ArtChange.Style.BLOTCH -> R.string.art_change_blotch
+    com.oneuibook.siren.next.ui.ArtChange.Style.FADE -> R.string.art_change_fade
+    com.oneuibook.siren.next.ui.ArtChange.Style.PUSH -> R.string.art_change_push
+    com.oneuibook.siren.next.ui.ArtChange.Style.ZOOM -> R.string.art_change_zoom
+    com.oneuibook.siren.next.ui.ArtChange.Style.IRIS -> R.string.art_change_iris
+    com.oneuibook.siren.next.ui.ArtChange.Style.WIPE -> R.string.art_change_wipe
+    com.oneuibook.siren.next.ui.ArtChange.Style.NONE -> R.string.art_change_none
+    com.oneuibook.siren.next.ui.ArtChange.Style.RANDOM -> R.string.art_change_random
+}
+
+/**
+ * 2.8.0 (plan §5): 곡 전환 애니메이션, two groups of choices as the Canvas group: the change that comes by itself, and
+ * the one the player's ⏭ ⏮ make; a swipe always slides.
+ */
+@Composable
+private fun ArtChangePage(m: BrowseModel) {
+    // (user 12-13 "애니메이션 데모 추가": a tap on a style plays it here on two sample covers; a tap on them plays it again)
+    var demoStyle by remember { mutableStateOf(Looks.artChangeAuto) }
+    var demoPlay by remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
+        com.oneuibook.siren.next.ui.ArtChangeDemoStage(demoStyle, Looks.artChangePool, demoPlay,
+            modifier = Modifier.pressable(com.oneuibook.siren.next.browse.Press.BUTTON, { demoPlay++ }))
+    }
+    Caption(stringResource(R.string.art_change_demo_hint))
+    for (button in listOf(false, true)) {
+        val choices = if (button) com.oneuibook.siren.next.ui.ArtChange.BUTTON else com.oneuibook.siren.next.ui.ArtChange.AUTO
+        var cur by remember { mutableStateOf(if (button) Looks.artChangeButton else Looks.artChangeAuto) }
+        Group(stringResource(if (button) R.string.art_change_button else R.string.art_change_auto)) {
+            choices.forEachIndexed { i, st ->
+                if (i > 0) GroupSeparator()
+                Option(stringResource(artChangeName(st)), cur == st) { cur = st; Looks.setArtChange(m.prefs, button, st); demoStyle = st; demoPlay++ }
+            }
+        }
+    }
+    // (user 12-13 "랜덤모드 추가(토글로 넣고 빼기)": random's pool, one switch per style, while either setting is on random;
+    // the last one in cannot be taken out)
+    if (Looks.artChangeAuto == com.oneuibook.siren.next.ui.ArtChange.Style.RANDOM || Looks.artChangeButton == com.oneuibook.siren.next.ui.ArtChange.Style.RANDOM) {
+        val pool = Looks.artChangePool
+        Group(stringResource(R.string.art_change_pool)) {
+            com.oneuibook.siren.next.ui.ArtChange.POOL.forEachIndexed { i, st ->
+                if (i > 0) GroupSeparator()
+                GroupRow(stringResource(artChangeName(st)), null, onClick = { demoStyle = st; demoPlay++ }) {
+                    OneUiSwitch(st in pool) { on -> Looks.setArtChangePool(m.prefs, st, on) }
+                }
+            }
+        }
+    }
+    Caption(stringResource(R.string.art_change_note))
+}
+
+@Composable
+private fun Storage(m: BrowseModel, a: BrowseActions) {
+    val ctx = LocalContext.current
+    val dir = Images.dir ?: File(ctx.cacheDir, "browse_img")
+    var size by remember { mutableStateOf(sizeOf(dir)) }
+    val cleared = stringResource(R.string.cleared)
+    Group(stringResource(R.string.image_cache)) {
+        GroupRow(stringResource(R.string.cache_size), BIcon.STORAGE, size)
+        GroupRow(stringResource(R.string.clear_cache), BIcon.CLOSE, onClick = {
+            dir.listFiles()?.forEach { it.delete() }
+            Images.clearMemory()
+            size = sizeOf(dir)
+            Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
+        })
+    }
+    // (old storage page: the liked songs made ready ahead, P5)
+    PregenGroup(m)
+    ArtistKeepGroup(m)
+    BackupGroup(m, a)
+}
+
+private fun sizeOf(d: File): String {
+    val b = d.listFiles()?.sumOf { it.length() } ?: 0L
+    return if (b < 1024 * 1024) "%d KB".format(b / 1024) else "%.1f MB".format(b / (1024.0 * 1024.0))
+}
+
+@Composable
+private fun About(m: BrowseModel) {
+    val ctx = LocalContext.current
+    val act = ctx as? Activity
+    Group(null) {
+        GroupRow(stringResource(R.string.version), BIcon.INFO, BuildConfig.VERSION_NAME)
+    }
+    val loading = stringResource(R.string.loading)
+    val failed = stringResource(R.string.upd_failed); val latest = stringResource(R.string.upd_latest)
+    Group(stringResource(R.string.upd_group)) {
+        var state by remember { mutableStateOf(BuildConfig.VERSION_NAME) }
+        GroupRow(stringResource(R.string.upd_check), BIcon.DOWNLOAD, state, {
+            state = loading
+            Updater.check { r, err ->
+                Updater.known = r
+                state = when { err != null -> failed; r == null -> latest; else -> ctx.getString(R.string.upd_available, r.version) }
+                if (r != null && act != null) offer(act, r)
+            }
+        })
+        var auto by remember { mutableStateOf(m.prefs.getBoolean(Updater.PREF_AUTO, true)) }
+        Toggle(BIcon.CLOCK, stringResource(R.string.upd_auto), auto) { auto = it; m.prefs.edit().putBoolean(Updater.PREF_AUTO, it).apply() }
+    }
+    Caption(stringResource(R.string.about_note))
+}
+
+/** The offer of a newer release: its notes, "update now" (download, check, install) or later. */
+fun offer(a: Activity, r: Updater.Release) {
+    AlertDialog.Builder(a).setTitle(a.getString(R.string.upd_available, r.version)).setMessage(r.notes.take(4000))
+        .setPositiveButton(R.string.upd_now) { _, _ -> Updater.install(a, r) }.setNegativeButton(R.string.upd_later, null).show()
+}
+
+/** "Spotify로 보내기" (old Settings sync group, PORT_PLAN 3.3): the switch, "지금 보내기" with how many wait, the note. */
+@Composable
+private fun SyncGroup(m: BrowseModel, sync: com.oneuibook.siren.next.spotify.SpotifySync) {
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(sync.enabled()) }
+    var tick by remember { mutableIntStateOf(0) }
+    Group(stringResource(R.string.sync_group)) {
+        Toggle(BIcon.HEART, stringResource(R.string.sync_toggle), on) {
+            on = it
+            m.prefs.edit().putBoolean(com.oneuibook.siren.next.spotify.SpotifySync.PREF, it).apply()
+            if (it) sync.backfillAsync(); tick++
+        }
+        if (on) {
+            val snap = remember(tick) { sync.snapshot() }
+            val waiting = snap.pending()
+            val count = if (waiting > 0) stringResource(R.string.sync_waiting, waiting) else stringResource(R.string.sync_nothing)
+            // (roadmap P2: when it last went, or why the last send stopped while songs still wait)
+            val last = when {
+                waiting > 0 && snap.lastError.isNotEmpty() -> stringResource(R.string.sync_last_failed, when {
+                    snap.lastError == "429" -> stringResource(R.string.sync_err_wait)
+                    snap.lastError == "scope" -> stringResource(R.string.sync_err_login)
+                    snap.lastError.all { it.isDigit() } -> stringResource(R.string.sync_err_code, snap.lastError)
+                    else -> stringResource(R.string.sync_err_network)
+                })
+                snap.lastSent > 0 -> stringResource(R.string.sync_last_sent,
+                    android.text.format.DateUtils.getRelativeTimeSpanString(snap.lastSent).toString())
+                else -> null
+            }
+            GroupSeparator()
+            GroupRow(stringResource(R.string.sync_now), BIcon.LINK, if (last != null) "$count · $last" else count, {
+                    sync.flushAsync { r ->
+                        val msg = when (r.error) {
+                            "login" -> ctx.getString(R.string.login_needed)
+                            "429" -> {
+                                // (how long Spotify's own Retry-After still holds: minutes, or hours past an hour)
+                                val min = maxOf(1L, (m.spotify.browseWaitMs() + 59_999) / 60_000)
+                                ctx.getString(R.string.sync_wait, if (min < 60) ctx.getString(R.string.sync_wait_min, min.toInt())
+                                    else ctx.getString(R.string.sync_wait_hours, Math.round(min / 60.0).toInt()))
+                            }
+                            "scope" -> ctx.getString(R.string.pl_relogin_scope)
+                            "busy" -> ctx.getString(R.string.sync_busy)
+                            else -> ctx.getString(R.string.sync_sent, r.sent, r.left)
+                        }
+                        Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+                        tick++
+                    }
+                })
+        }
+    }
+    Caption(stringResource(R.string.sync_note, com.oneuibook.siren.next.spotify.SpotifySync.THRESHOLD))
+}
+
+/** Spotify Canvas (docs/CANVAS_PLAN.md 6): off / Wi-Fi only / always, then the videos kept and their clearing. */
+@Composable
+private fun CanvasGroup(m: BrowseModel) {
+    val ctx = LocalContext.current
+    val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
+    var mode by remember { mutableStateOf(Looks.canvas) }
+    var bytes by remember { mutableStateOf(-1L) }
+    androidx.compose.runtime.LaunchedEffect(bytes) { if (bytes < 0) bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { (app?.canvas?.bytes() ?: 0L) + (app?.motion?.bytes() ?: 0L) }.getOrNull() ?: 0L } }
+    val cleared = stringResource(R.string.cleared)
+    Group(stringResource(R.string.canvas_setting)) {
+        listOf(com.oneuibook.siren.next.art.CanvasStore.Mode.OFF to R.string.canvas_off, com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI to R.string.canvas_wifi,
+            com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS to R.string.canvas_always).forEachIndexed { i, (k, name) ->
+            if (i > 0) GroupSeparator()
+            Option(stringResource(name), mode == k) { mode = k; Looks.setCanvas(m.prefs, k) }
+        }
+        GroupSeparator()
+        GroupRow(stringResource(R.string.canvas_saved), BIcon.VIDEO, if (bytes < 0) "…" else sizeText(bytes), {
+            app?.canvas?.clear()
+            app?.motion?.clear()
+            bytes = -1L
+            Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
+        })
+    }
+    Caption(stringResource(R.string.canvas_note))
+    // (2.5.2 M1–M6: Apple Music's moving album covers where a song has no Canvas, under Canvas's own off / Wi-Fi rule)
+    var appleMotion by remember { mutableStateOf(Looks.appleMotion) }
+    // (b83 item 4, user 12-12: Apple's moving cover where a Canvas exists too; user 12-13 "위치는 캔버스 설정 안으로
+    // 옮기고": here beside the moving covers' own switch, out of the main page's test group)
+    var motionFirst by remember { mutableStateOf(Looks.motionFirst) }
+    Group(null) {
+        Toggle(BIcon.VIDEO, stringResource(R.string.apple_motion), appleMotion) { appleMotion = it; Looks.set(m.prefs, Looks.APPLE_MOTION, it) }
+        GroupSeparator()
+        Toggle(BIcon.VIDEO, stringResource(R.string.motion_over_canvas), motionFirst) { motionFirst = it; Looks.set(m.prefs, Looks.MOTION_FIRST, it) }
+    }
+    Caption(stringResource(R.string.apple_motion_note))
+    // (2.5.0 V1/V2: where the clip's picture stands above the plateau, the cover screen / phone and the main screen apart)
+    Group(stringResource(R.string.canvas_pos)) {
+        for (main in listOf(false, true)) {
+            if (main) GroupSeparator()
+            var pc by remember { mutableIntStateOf(if (main) Looks.canvasPosMain else Looks.canvasPosCover) }
+            GroupRow(stringResource(if (main) R.string.canvas_pos_main else R.string.canvas_pos_cover), BIcon.VIDEO, "$pc %")
+            OneUiSlider(pc / 100f, 20, Modifier.padding(horizontal = 4.dp)) { t ->
+                pc = Math.round(t * 20) * 5
+                Looks.setCanvasPos(m.prefs, main, pc)
+            }
+        }
+    }
+    Caption(stringResource(R.string.canvas_pos_note))
+}
+
+private fun sizeText(b: Long) = if (b < 1024 * 1024) "%d KB".format(b / 1024) else "%.1f MB".format(b / (1024.0 * 1024.0))

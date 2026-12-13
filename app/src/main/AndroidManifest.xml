@@ -19,6 +19,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
         </intent>
+        <!-- the phone's equalizer (SoundAlive and the like), opened from Settings and the player's menus -->
+        <intent>
+            <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
+        </intent>
     </queries>
 
     <application
@@ -37,6 +41,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:windowSoftInputMode="adjustResize">
             <!-- Spotify OAuth (Authorization Code + PKCE) redirect -->
             <intent-filter>
@@ -45,55 +50,79 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="${redirectScheme}" android:host="callback" />
             </intent-filter>
+            <!-- Home screen entry: the one Siren icon (application icon @mipmap/ic_launcher) -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
         </activity>
 
-        <!-- Default Classic Prism launcher icon -->
-        <activity-alias
-            android:name=".LauncherClassic"
-            android:targetActivity=".MainActivity"
+        <!-- The Spotify app's media session as the player's state and remote (SpotifySession, user 2026-12-02);
+             the system binds it only once the user grants notification access. Notifications are not read. -->
+        <service
+            android:name=".SpotifySession$Listener"
             android:exported="true"
-            android:enabled="true"
-            android:icon="@mipmap/ic_launcher_classic"
-            android:roundIcon="@mipmap/ic_launcher_classic"
-            android:label="@string/app_name">
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
-        </activity-alias>
+        </service>
 
-        <!-- Option #3: Obsidian Neon Frame launcher icon -->
-        <activity-alias
-            android:name=".LauncherNeon"
-            android:targetActivity=".MainActivity"
-            android:exported="true"
-            android:enabled="false"
-            android:icon="@mipmap/ic_launcher_neon"
-            android:roundIcon="@mipmap/ic_launcher_neon"
-            android:label="@string/app_name">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <!-- Option #5: Omnidirectional Spectrum Bloom launcher icon -->
-        <activity-alias
-            android:name=".LauncherBloom"
-            android:targetActivity=".MainActivity"
-            android:exported="true"
-            android:enabled="false"
-            android:icon="@mipmap/ic_launcher_bloom"
-            android:roundIcon="@mipmap/ic_launcher_bloom"
-            android:label="@string/app_name">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
+        <!-- also a media browser (empty library), so music widgets list Siren among their players (user 12-03) -->
         <service
             android:name=".LocalMusic$PlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- liked songs' lyrics, mirrors and extended covers made ahead (Pregen) -->
+        <service
+            android:name=".PregenJob"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
+
+        <!-- media keys from other apps (music widgets such as KWGT list the apps that have this receiver) -->
+        <receiver
+            android:name=".MediaButtons"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
+        <!-- F1 / M5: home screen widget -->
+        <receiver
+            android:name=".NowPlayingWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_now_playing" />
+        </receiver>
+
+        <!-- F1: Quick Settings tile (play / pause); only the system can bind it -->
+        <service
+            android:name=".PlayTile"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_play"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- F1: the lyrics card picture, readable only by the app it is shared with (one-time grant) -->
+        <provider
+            android:name=".ShareProvider"
+            android:authorities="${applicationId}.share"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

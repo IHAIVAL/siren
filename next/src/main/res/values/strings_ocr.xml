@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.0.15 OCR O1/O3: the ends of a lyric video reading said apart, and the song's last reading in the link sheet -->
+<resources>
+    <string name="lyrics_video_few">Too few Korean lines could be read in the video</string>
+    <string name="lyrics_video_window">Keep the app open in front so the video can be watched</string>
+    <string name="lyrics_video_stopped">The reading stopped partway</string>
+    <string name="lyrics_video_wait_wifi">Reads on Wi-Fi</string>
+    <string name="lyrics_video_wait_charging">Reads while charging</string>
+    <string name="lyrics_video_miss_kept">No lyric video last time (looked for again in 14 days)</string>
+    <string name="lyrics_video_own">Lyrics you wrote yourself don\'t take a video\'s lines</string>
+    <string name="lyrics_video_last">Last reading (%1$s, %2$s): %3$s</string>
+    <string name="lyrics_video_by_hand">by hand</string>
+    <string name="lyrics_video_auto">automatic</string>
+</resources>

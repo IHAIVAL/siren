@@ -1,0 +1,338 @@
+package com.oneuibook.siren.next.browse
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Press.pressable
+import com.oneuibook.siren.next.spotify.ApiError
+import com.oneuibook.siren.next.spotify.SpotifyBrowse
+
+/** The songs of an album, playlist, show or audiobook (old DetailPage loaders). */
+object DetailLoad {
+    fun isAlbum(it: BrowseItem) = it.type == "album" || it.uri.startsWith("spotify:album:")
+    fun isShow(it: BrowseItem) = it.type == "show" || it.type == "audiobook"
+
+    fun tracks(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> = when {
+        isAlbum(it) -> album(s, it)
+        isShow(it) -> Items.of(s.page(if (it.type == "audiobook") "/audiobooks/${it.id}/chapters?limit=50" else "/shows/${it.id}/episodes?limit=50"))
+        else -> playlist(s, it)
+    }
+
+    /** An album's songs carry no pictures or album: they get the album's (so rows, the player and the ✓ have them). */
+    fun album(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> {
+        val o = s.get("/albums/${it.id}")
+        val first = Items.of((o.optJSONObject("tracks") ?: o.optJSONObject("items"))?.optJSONArray("items"))
+        val all = if (first.isEmpty()) Items.of(s.page("/albums/${it.id}/tracks?limit=50")) else first
+        val img = Items.image(o, 300) ?: it.image
+        // (b83 album page: the year and genre line under the names reads them from the songs)
+        val genres = o.optJSONArray("genres")?.let { g -> (0 until g.length()).mapNotNull { g.optString(it).ifEmpty { null } } }.orEmpty()
+        return all.map { t -> t.copy(image = t.image ?: img, albumUri = t.albumUri.ifEmpty { it.uri }, albumName = t.albumName.ifEmpty { o.optString("name") },
+            releaseDate = t.releaseDate.ifEmpty { o.optString("release_date") }, genres = t.genres.ifEmpty { genres }) }
+    }
+
+    /** Mine, or one I edit with others; unknown (no saved profile) counts as readable. */
+    fun readable(s: SpotifyBrowse, o: org.json.JSONObject): Boolean {
+        if (o.optBoolean("collaborative")) return true
+        val owner = o.optJSONObject("owner")?.optString("id").orEmpty()
+        val me = runCatching { s.fromSaved { s.get("/me") }.optString("id") }.getOrNull().orEmpty()
+        return owner.isEmpty() || me.isEmpty() || owner == me
+    }
+
+    /** "items" since 2026 ("tracks" before); the playlist's own page of entries when the object has none. */
+    fun playlist(s: SpotifyBrowse, it: BrowseItem): List<BrowseItem> {
+        val o = runCatching { s.get("/playlists/${it.id}") }.getOrNull()
+        val a = (o?.optJSONObject("items") ?: o?.optJSONObject("tracks"))?.optJSONArray("items")
+        // (0.0.14 b63, "Your Top Songs 2026" "아직 아무것도 없어요": an empty first page of a playlist that says it has
+        // songs, or of one that is not mine, is read again below, not shown as an empty playlist)
+        val total = (o?.optJSONObject("items") ?: o?.optJSONObject("tracks"))?.optInt("total", -1) ?: -1
+        if (a != null && (a.length() > 0 || (total == 0 && readable(s, o!!)))) return Items.of(a)
+        // (API diet A11, Feb 2026 development mode: a playlist's songs are read only for playlists I made or edit with
+        // others; someone else's is not asked of the developer API at all (old Spotify's 0-call filter). Spotify's web
+        // player reads them (PORT_PLAN P6); when it cannot, the page says so.)
+        if (o != null && !readable(s, o)) {
+            val web = s.web("/playlists/${it.id}/items?limit=50", true)?.optJSONArray("items")
+            if (web != null && web.length() > 0) return Items.of(web)
+            throw ApiError(403, "someone else's playlist", "not_own_playlist")
+        }
+        // (Feb 2026: at most 50 per page on /playlists/{id}/items)
+        val id = it.id
+        // (b63 self test: Spotify's own mixes, "Your Top Songs 2026", are refused by the developer API and come back empty
+        // from a web player not signed in: said so, with the web player's sign-in, never shown as an empty playlist)
+        return runCatching { Items.of(s.page("/playlists/$id/items?limit=50")) }.recoverCatching { Items.of(s.page("/playlists/$id/tracks?limit=50")) }
+            .getOrElse { e ->
+                if (o == null && e is ApiError && e.code in setOf(403, 404)) throw ApiError(403, "Spotify's own playlist", "not_own_playlist")
+                throw e
+            }
+    }
+}
+
+/** Album / playlist / show page: cover, title, its line in the accent, play and shuffle, the songs, count and length. */
+@Composable
+fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: PaddingValues) {
+    val look = LocalLook.current
+    val ctx = LocalContext.current
+    val liked by m.checks.collectAsState()
+    var attempt by remember { mutableStateOf(0) }
+    // (YTM mode, docs/YTM_MODE.md: a YouTube Music album or playlist is this same page, read from YouTube Music; its
+    // header fills in what the card that opened it didn't have)
+    val ytm = com.oneuibook.siren.next.ytm.Ytm.isYtm(opened)
+    val ytmPage = if (ytm) rememberYtmPage(opened, attempt) else null
+    val got = ytmPage?.map { it.songs } ?: rememberLoaded(m.spotify, opened.uri to attempt) { DetailLoad.tracks(m.spotify, opened) }
+    val item = (ytmPage as? Loaded.Ok)?.value?.head ?: opened
+    val tracks = (got as? Loaded.Ok)?.value.orEmpty()
+    if (tracks.isNotEmpty() && !ytm) LaunchedEffect(tracks) { m.liked.check(tracks.filter { it.isTrack }.map { it.id }) }
+    fun play(i: Int, shuffle: Boolean = false) {
+        if (tracks.isEmpty()) return
+        if (ytm) {
+            // (the page's songs from YouTube Music's stream, the rest of the page as the queue)
+            val songs = tracks.map { com.oneuibook.siren.next.ytm.Ytm.ytmItem(it) }
+            if (shuffle) a.playYtm(songs.shuffled(), 0, item.uri, item.title) else a.playYtm(songs, i, item.uri, item.title)
+            return
+        }
+        val uris = tracks.map { it.uri }
+        if (shuffle) a.playUris(uris.shuffled(), 0) else a.playContext(item.uri, uris.getOrNull(i), uris, i)
+    }
+    var pageMenu by remember { mutableStateOf(false) }
+    // (b83 item 7, user 12-12 "움직이는 커버 여기서도 보여야하는데": Apple Music's moving cover of the same album, matched by
+    // the artist and the album's name both the same)
+    val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
+    val albumArtist = item.artistName.ifEmpty { tracks.firstOrNull()?.artistName.orEmpty() }
+    val isAlbum = DetailLoad.isAlbum(item) || item.type == com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM
+    if (app != null && isAlbum && albumArtist.isNotEmpty()) LaunchedEffect(item.uri, albumArtist) { app.followAlbumPage(item.uri, albumArtist, item.title, true) }
+    val motionPages = app?.let { a0 -> if (isAlbum) a0.motion.pages.collectAsState().value else null }
+    val motionClip = motionPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
+    val notesPages = app?.let { a0 -> if (isAlbum) a0.notes.ready.collectAsState().value else null }
+    val albumNotes = notesPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
+    var notesOpen by remember { mutableStateOf(false) }
+    if (isAlbum) AlbumBody(m, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
+        { i, sh -> play(i, sh) }, if (m.playlists != null && tracks.any { it.isTrack }) ({ pageMenu = true }) else null, { attempt++ })
+    else PageFrame(item.title, padding, onBack = { m.back() }) {
+        item(key = "head") {
+            BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current)) {
+                val s = min(250.dp, maxWidth - 120.dp)
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // (b83 item 7, user 12-12 Mercury: an album opened from where no picture came along showed the grey
+                    // note; its songs carry the album's picture once loaded)
+                    Art(item.bigImage ?: item.image, Modifier.padding(top = 8.dp).size(s).shadow(10.dp, RoundedCornerShape(12.dp)), RoundedCornerShape(12.dp), px = 640)
+                    BasicText(item.title, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 20.dp),
+                        style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = look.text, textAlign = TextAlign.Center), maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
+                    BasicText(item.subtitle, Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp),
+                        style = TextStyle(fontSize = 18.sp, color = look.accent, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp)) {
+                        PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) { play(0) }
+                        Spacer(Modifier.width(12.dp))
+                        PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(48.dp)) { play(0, true) }
+                        // (old DetailPage menu's "공용 플레이리스트에 모두 추가", PORT_PLAN 3.2: the page's songs into a shared playlist)
+                        if (m.playlists != null && tracks.any { it.isTrack } && !DetailLoad.isShow(item)) {
+                            Spacer(Modifier.width(4.dp))
+                            Icon(BIcon.MORE, look.text2, Modifier.size(48.dp).pressable(Press.ICON, { pageMenu = true }), size = 18f)
+                        }
+                    }
+                }
+            }
+        }
+        when (got) {
+            Loaded.Loading -> item { Skeleton.TrackRows(DETAIL_STANDINS, numbered = DetailLoad.isAlbum(item) || item.type == "audiobook") }
+            is Loaded.Failed -> item {
+                // (API diet A6: Spotify's wait says how long and asks again itself; anything else can be tried again)
+                LoadFailed(got) { attempt++ }
+            }
+            is Loaded.Ok -> {
+                if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
+                val numbered = DetailLoad.isAlbum(item) || item.type == "audiobook"
+                itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t -> TrackRow(t, t.id in liked, { play(i) }, if (numbered) i + 1 else 0) }
+                if (tracks.isNotEmpty()) item {
+                    val mins = tracks.sumOf { it.durationMs } / 60000
+                    Caption(ctx.getString(if (DetailLoad.isShow(item)) R.string.n_episodes else R.string.n_tracks, tracks.size) + " · " + ctx.getString(R.string.n_minutes, mins))
+                }
+            }
+        }
+    }
+    if (notesOpen && albumNotes != null) AlbumNotesView.Whole(m, item.uri, item.title, item.image, albumNotes) { notesOpen = false }
+    if (pageMenu) OverBars(m, "detail_menu") { Sheet(key = "detail_menu:" + item.uri, title = item.title, subtitle = item.subtitle, art = item.image, onClose = { pageMenu = false }) { dismiss ->
+        SheetRow(stringResource(R.string.upl_add_all), BIcon.LIST) {
+            dismiss()
+            val album = DetailLoad.isAlbum(item)
+            // (an album's songs come without the album's picture and name)
+            val songs = tracks.filter { it.isTrack }.map { t ->
+                t.copy(image = t.image ?: item.image, albumName = t.albumName.ifEmpty { if (album) item.title else "" },
+                    albumUri = t.albumUri.ifEmpty { if (album) item.uri else "" })
+            }
+            m.menu.sharing = SharePick(songs, item.title, item.image)
+        }
+    } }
+}
+
+/**
+ * An album's page in Apple Music's arrangement (b83, user 12-12 "앨범창 디자인", [AlbumHead]): the page in the cover's
+ * colour; narrow, the cover across the top with the round back, share and ⋮ over it; wide, the cover left and the names,
+ * notes and buttons right. Then the songs with thin lines, then their count and length.
+ */
+@Composable
+private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>,
+                      liked: Set<String>, albumArtist: String, clip: com.oneuibook.siren.next.art.Clip?, notes: com.oneuibook.siren.next.art.AppleMotion.Notes?,
+                      onNotes: () -> Unit, play: (Int, Boolean) -> Unit, onAdd: (() -> Unit)?, retry: () -> Unit) {
+    val base = LocalLook.current
+    val ctx = LocalContext.current
+    val cover = item.bigImage ?: item.image ?: tracks.firstNotNullOfOrNull { it.image }
+    val bg = AlbumHead.coverColour(cover)
+    val look = if (bg != null) ArtistLook.of(base, bg, 0, 0) else base
+    val move = LocalSplitMove.current
+    val first = tracks.firstOrNull { it.artistName == albumArtist && it.artistUri.isNotEmpty() }
+    val ytm = com.oneuibook.siren.next.ytm.Ytm.isYtm(item)
+    // (a YouTube Music album's artist is its header's channel: that artist's YouTube Music page)
+    val onArtist: (() -> Unit)? = if (ytm) item.artistUri.ifEmpty { null }?.let { id ->
+        { m.openYtm(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ARTIST, id, albumArtist)) }
+    } else first?.let { t -> { m.open(Route.Artist(BrowseItem("artist", t.artistUri.substringAfterLast(':'), t.artistUri, albumArtist))) } }
+    val meta = AlbumHead.meta(tracks.firstOrNull()?.genres?.firstOrNull(), item.releaseDate.ifEmpty { tracks.firstOrNull()?.releaseDate.orEmpty() })
+    val menu = LocalItemMenu.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // (the width the page settles at: the songs' rows are laid out once for the end; the head goes from the one form
+        // into the other with the split's move when the page is wide in the whole window and narrow beside the player,
+        // b92 "앨범 펼쳐지는 애니메이션 고장났다", else it keeps the form of both ends, its cover's size from the end's width)
+        val fullW = maxWidth.value
+        val settleW = artistPageW(fullW, move)
+        val wide = settleW >= ARTIST_WIDE_MIN
+        val wideFull = fullW >= ARTIST_WIDE_MIN
+        val wideTo = move?.let { it.toW >= ARTIST_WIDE_MIN } ?: wideFull
+        val morph = move != null && wideFull && !wideTo
+        // (the wide form's cover side: the window's while it runs into the narrow form; with both ends wide (the tablet), from
+        // the window's to the page's beside the player with the move, so the cover's size never steps)
+        val wideSide: () -> Float = remember(move, morph, fullW) {
+            val atFull = AlbumHead.wideSide(fullW)
+            if (move == null || morph) ({ atFull }) else {
+                val atTo = AlbumHead.wideSide(minOf(fullW, move.toW))
+                ({ atFull + (atTo - atFull) * move.k().coerceIn(0f, 1f) })
+            }
+        }
+        val wideness: () -> Float = remember(move, morph, wideFull) {
+            if (morph) ({ 1f - move!!.k().coerceIn(0f, 1f) }) else if (wideFull) ({ 1f }) else ({ 0f })
+        }
+        androidx.compose.runtime.CompositionLocalProvider(LocalLook provides look, LocalWash provides null) {
+            PageFrame(item.title, padding, onBack = { m.back() }, fullBleed = true, roundBar = true,
+                backdrop = if (bg != null) ArtistLook.backdrop(look.bg) else null,
+                avatar = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        RoundBarButton(BIcon.LINK, ctx.getString(R.string.share)) { ItemMenu.share(ctx, item) }
+                        // (the item menu is Spotify's: save, open in Spotify; a YouTube Music album has none of those)
+                        if (menu != null && !ytm) RoundBarButton(BIcon.MORE_V, "more") { menu(item) }
+                    }
+                }) {
+                item(key = "head") {
+                    Box(Modifier.fillMaxWidth().splitWidth(move)) {
+                        AlbumHead.Head(cover, clip, item.title, albumArtist.ifEmpty { item.subtitle }, meta, notes, wideSide, if (morph) move!!.toW.dp else null, wideness, onNotes, onArtist,
+                            { play(0, false) }, { play(0, true) }, onAdd)
+                    }
+                }
+                when (got) {
+                    Loaded.Loading -> item { Skeleton.AlbumRows(DETAIL_STANDINS, wide) }
+                    is Loaded.Failed -> item { LoadFailed(got) { retry() } }
+                    is Loaded.Ok -> {
+                        if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
+                        itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
+                            // (b105 user "곡 줄바꿈이 튐": on the split's way the rows go from one form into the other with the head)
+                            AlbumRowMorph(if (morph) wideness else null, move?.toW, wide) { w ->
+                                AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, albumArtist, w) { play(i, false) }
+                            }
+                        }
+                        if (tracks.isNotEmpty()) item {
+                            val mins = tracks.sumOf { it.durationMs } / 60000
+                            Caption(ctx.getString(R.string.n_tracks, tracks.size) + " · " + ctx.getString(R.string.n_minutes, mins))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** How many song rows stand in while a list or an album loads: about a screen of them. */
+internal const val DETAIL_STANDINS = 10
+
+/**
+ * An album's song row on the split's way between the wide page (name, artists and length in columns, one line) and the
+ * half page beside the player (the artists under the name), [wideness] 1 … 0 as the head's (null: no such way here, the
+ * row is [wide]'s form). b105, user "곡 줄바꿈이 튐" (recording 13:17 KST 12-13): the rows kept the half page's form, laid
+ * out again for the page's whole width on every frame of the way (the names' "…" moving), then stepped into the wide
+ * form in one frame at the end. Now each form is laid out once for its own end's width (the half page's [toW], the whole
+ * page's), never re-wrapped; on the way the two cross-fade and the row's height goes from the one's to the other's.
+ * At rest only the one form is composed.
+ */
+@Composable
+internal fun AlbumRowMorph(wideness: (() -> Float)?, toW: Float?, wide: Boolean, row: @Composable (Boolean) -> Unit) {
+    if (wideness == null || toW == null) { row(wide); return }
+    val moving by remember(wideness) { androidx.compose.runtime.derivedStateOf { RowMorph.moving(wideness()) } }
+    val wideAtRest by remember(wideness) { androidx.compose.runtime.derivedStateOf { wideness() >= 0.5f } }
+    if (!moving) {
+        if (wideAtRest) row(true)
+        else Box(Modifier.layout { m, c -> RowMorph.narrow(this, m, c, toW) }) { row(false) }
+        return
+    }
+    androidx.compose.ui.layout.Layout({
+        Box(Modifier.graphicsLayer { alpha = 1f - wideness().coerceIn(0f, 1f) }) { row(false) }
+        Box(Modifier.graphicsLayer { alpha = wideness().coerceIn(0f, 1f) }) { row(true) }
+    }) { ms, c ->
+        val nw = (toW.dp.roundToPx()).coerceAtMost(if (c.hasBoundedWidth) c.maxWidth else Int.MAX_VALUE)
+        val n = ms[0].measure(c.copy(minWidth = nw, maxWidth = nw, minHeight = 0))
+        val w = ms[1].measure(c.copy(minHeight = 0))
+        val t = wideness().coerceIn(0f, 1f)
+        val h = RowMorph.height(n.height, w.height, t)
+        layout(if (c.hasBoundedWidth) c.maxWidth else maxOf(n.width, w.width), h) {
+            n.place(0, 0)
+            w.place(0, 0)
+        }
+    }
+}
+
+/** [AlbumRowMorph]'s numbers. */
+internal object RowMorph {
+    /** On the way (not at either end). */
+    fun moving(wideness: Float): Boolean = wideness > 0.001f && wideness < 0.999f
+
+    /** The row's height at [t] (0 the half page's form [narrow] tall, 1 the wide one's [wide] tall). */
+    fun height(narrow: Int, wide: Int, t: Float): Int = (narrow + (wide - narrow) * t.coerceIn(0f, 1f)).toInt()
+
+    /** The half page's form laid out at [toW] dp from the page's left, in a page that may still be wider. */
+    fun narrow(scope: androidx.compose.ui.layout.MeasureScope, m: androidx.compose.ui.layout.Measurable, c: androidx.compose.ui.unit.Constraints, toW: Float): androidx.compose.ui.layout.MeasureResult = with(scope) {
+        val px = toW.dp.roundToPx().coerceAtMost(if (c.hasBoundedWidth) c.maxWidth else Int.MAX_VALUE)
+        val p = m.measure(c.copy(minWidth = px, maxWidth = px))
+        layout(if (c.hasBoundedWidth) c.maxWidth else p.width, p.height) { p.place(0, 0) }
+    }
+}

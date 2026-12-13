@@ -79,25 +79,63 @@ final class LyricsTranslate {
         Map<String, String> todo = new LinkedHashMap<>();
         for (Lyrics.Line l : r.lines) {
             String t = l.text == null ? "" : l.text.trim();
+            // (user 2026-12-01: the lyrics site's own translation first; the engine only fills the lines without one)
+            if (l.trans != null && !l.trans.trim().isEmpty()) continue;
             if (t.length() < 2 || alreadyIn(t, target) || !hasLetters(t)) continue;
             todo.put(t, null);
         }
         if (todo.isEmpty()) return false;
-        List<String> src = new ArrayList<>(todo.keySet());
+        // lines this engine already translated (another song, or before a settings change emptied the lyrics cache)
+        List<String> src = new ArrayList<>();
+        for (String t : todo.keySet()) {
+            String kept = LyricsTransMemory.get(c, e, target, t);
+            if (kept != null) todo.put(t, kept); else src.add(t);
+        }
+        if (src.isEmpty()) return apply(c, r, e, todo);
         List<String> out;
         try {
             switch (e) {
-                case DEVICE: out = device(c, src, target); break;
-                case DEEPL: out = deepl(c, src, target); break;
-                case GOOGLE: out = google(c, src, target); break;
+                case DEVICE: {
+                    // L1-E1: each line in its own language (a Japanese song's English lines go as English)
+                    List<String> all = new ArrayList<>();
+                    for (Lyrics.Line l : r.lines) if (l.text != null) all.add(l.text);
+                    final Context ctx = c;
+                    out = LocalTranslate.byLine(src, guessLang(all), target, (texts, from, to) -> device(ctx, texts, from, to));
+                    break;
+                }
+                case DEEPL:
+                case GOOGLE: {
+                    // (user 2026-12-01: Google's translations were a mess) each group of lines in its own language, with
+                    // that language named (kanji-only lines were taken for Chinese), and the group as one text so the
+                    // engine sees the song around each line
+                    List<String> all = new ArrayList<>();
+                    for (Lyrics.Line l : r.lines) if (l.text != null) all.add(l.text);
+                    final Context ctx = c;
+                    final boolean g = GOOGLE.equals(e);
+                    out = LocalTranslate.byLine(src, guessLang(all), target,
+                            (texts, from, to) -> g ? google(ctx, texts, from, to) : deepl(ctx, texts, from, to));
+                    break;
+                }
                 case PAPAGO: out = papago(c, src, target); break;
                 default: return false;
             }
-        } catch (Throwable t) { return false; }
-        if (out == null || out.size() != src.size()) return false;
-        for (int i = 0; i < src.size(); i++) todo.put(src.get(i), out.get(i));
+        } catch (Throwable t) { return apply(c, r, e, todo); }   // (the kept lines still count)
+        if (out == null || out.size() != src.size()) return apply(c, r, e, todo);
+        Map<String, String> made = new LinkedHashMap<>();
+        for (int i = 0; i < src.size(); i++) {
+            String tr = out.get(i);
+            todo.put(src.get(i), tr);
+            if (tr != null && !tr.trim().isEmpty() && !tr.trim().equalsIgnoreCase(src.get(i))) made.put(src.get(i), tr.trim());
+        }
+        LyricsTransMemory.putAll(c, e, target, made);
+        return apply(c, r, e, todo);
+    }
+
+    /** Puts the translations in {@code todo} (text → translation, null = none) on the lines that have none yet. */
+    private static boolean apply(Context c, Lyrics.Result r, String e, Map<String, String> todo) {
         boolean any = false;
         for (Lyrics.Line l : r.lines) {
+            if (l.trans != null && !l.trans.trim().isEmpty()) continue;
             String t = l.text == null ? "" : l.text.trim();
             String tr = todo.get(t);
             if (tr != null && !tr.trim().isEmpty() && !tr.trim().equalsIgnoreCase(t)) { l.trans = tr.trim(); any = true; }
@@ -164,8 +202,7 @@ final class LyricsTranslate {
         } catch (Throwable t) { return false; }
     }
 
-    private static List<String> device(Context c, List<String> src, String target) throws Exception {
-        String source = guessLang(src);
+    private static List<String> device(Context c, List<String> src, String source, String target) throws Exception {
         if (source.equals(target)) return null;
         TranslationManager tm = c.getSystemService(TranslationManager.class);
         if (tm == null) return null;
@@ -202,14 +239,44 @@ final class LyricsTranslate {
         return v == null ? "" : v.trim();
     }
 
-    private static List<String> deepl(Context c, List<String> src, String target) throws Exception {
+    /**
+     * The lines as one newline-joined text (the engine then translates each line knowing the ones around it), split
+     * back into lines; null when the line count came back different (then they go one by one).
+     */
+    private static List<String> asOneText(List<String> src, java.util.function.Function<String, String> engine) {
+        if (src.size() < 2) return null;
+        StringBuilder sb = new StringBuilder();
+        for (String l : src) { if (sb.length() > 0) sb.append('\n'); sb.append(l.replace('\n', ' ')); }
+        if (sb.length() > 4800) return null;
+        String text = engine.apply(sb.toString());
+        if (text == null) return null;
+        String[] lines = text.split("\n", -1);
+        if (lines.length != src.size()) return null;
+        List<String> out = new ArrayList<>(lines.length);
+        for (String l : lines) out.add(l.trim());
+        return out;
+    }
+
+    private static List<String> deepl(Context c, List<String> src, String source, String target) throws Exception {
         String k = key(c, KEY_DEEPL);
         if (k.isEmpty()) return null;
         String host = k.endsWith(":fx") ? "https://api-free.deepl.com" : "https://api.deepl.com";
+        String from = source == null ? null : source.toUpperCase(Locale.ROOT);
+        List<String> joined = asOneText(src, text -> {
+            try {
+                JSONObject body = new JSONObject().put("text", new JSONArray().put(text)).put("target_lang", target.toUpperCase(Locale.ROOT))
+                        .put("split_sentences", "nonewlines");
+                if (from != null) body.put("source_lang", from);
+                JSONObject res = new JSONObject(post(host + "/v2/translate", "application/json", body.toString(), "Authorization", "DeepL-Auth-Key " + k, null, null));
+                return res.getJSONArray("translations").getJSONObject(0).optString("text");
+            } catch (Exception e) { return null; }
+        });
+        if (joined != null) return joined;
         List<String> out = new ArrayList<>();
         for (int i = 0; i < src.size(); i += 50) {
             List<String> part = src.subList(i, Math.min(src.size(), i + 50));
             JSONObject body = new JSONObject().put("text", new JSONArray(part)).put("target_lang", target.toUpperCase(Locale.ROOT));
+            if (from != null) body.put("source_lang", from);
             JSONObject res = new JSONObject(post(host + "/v2/translate", "application/json", body.toString(), "Authorization", "DeepL-Auth-Key " + k, null, null));
             JSONArray a = res.getJSONArray("translations");
             for (int j = 0; j < a.length(); j++) out.add(a.getJSONObject(j).optString("text"));
@@ -217,13 +284,23 @@ final class LyricsTranslate {
         return out;
     }
 
-    private static List<String> google(Context c, List<String> src, String target) throws Exception {
+    private static List<String> google(Context c, List<String> src, String source, String target) throws Exception {
         String k = key(c, KEY_GOOGLE);
         if (k.isEmpty()) return null;
+        List<String> joined = asOneText(src, text -> {
+            try {
+                JSONObject body = new JSONObject().put("q", new JSONArray().put(text)).put("target", target).put("format", "text");
+                if (source != null) body.put("source", source);
+                JSONObject res = new JSONObject(post("https://translation.googleapis.com/language/translate/v2", "application/json", body.toString(), "X-Goog-Api-Key", k, null, null));
+                return res.getJSONObject("data").getJSONArray("translations").getJSONObject(0).optString("translatedText");
+            } catch (Exception e) { return null; }
+        });
+        if (joined != null) return joined;
         List<String> out = new ArrayList<>();
         for (int i = 0; i < src.size(); i += 100) {
             List<String> part = src.subList(i, Math.min(src.size(), i + 100));
             JSONObject body = new JSONObject().put("q", new JSONArray(part)).put("target", target).put("format", "text");
+            if (source != null) body.put("source", source);
             // the key goes in a header, not the URL
             JSONObject res = new JSONObject(post("https://translation.googleapis.com/language/translate/v2", "application/json", body.toString(), "X-Goog-Api-Key", k, null, null));
             JSONArray a = res.getJSONObject("data").getJSONArray("translations");

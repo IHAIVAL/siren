@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- YouTube Music home and explore (12-12) -->
+    <string name="ytm_home_all">すべて</string>
+    <string name="ytm_moods">気分とジャンル</string>
+    <string name="ytm_feed_empty">YouTube Music にはまだここに表示する音楽がありません。</string>
+</resources>

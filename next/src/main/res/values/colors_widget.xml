@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widgets' colours (user 12-13): their own dark surface in both themes, as the player is. (2.5.2's bar followed
+     the phone's Material You colours; it has the card's look now.) -->
+<resources>
+    <color name="widget_card_base">#FF24272A</color>
+    <color name="widget_card_text">#FFFFFFFF</color>
+    <color name="widget_card_text_dim">#E6FFFFFF</color>
+    <color name="widget_card_text_faint">#99FFFFFF</color>
+</resources>

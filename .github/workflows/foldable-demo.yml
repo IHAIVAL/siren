@@ -1,0 +1,83 @@
+name: foldable-demo
+on:
+  push:
+    branches: [claude/project-thread-l8vqu0]
+    paths:
+      - 'demos/foldable/**'
+      - '.github/workflows/foldable-demo.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: demos/foldable
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      # One debug key for every CI build of the demo, so each new APK installs over the last one.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: foldable-demo-ci-debug-keystore-v1
+      - run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: foldable-gradle-${{ hashFiles('demos/foldable/**/*.gradle*', 'demos/foldable/gradle/wrapper/gradle-wrapper.properties') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" > /dev/null
+      - run: chmod +x gradlew && ./gradlew --no-daemon --continue assembleDebug testDebugUnitTest
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foldable-demo
+          path: |
+            demos/foldable/app/build/outputs/apk/debug/app-debug.apk
+            demos/foldable/app/build/test-results/testDebugUnitTest/*.xml
+          retention-days: 7
+      # APK and a test summary also go onto the u1-shots branch, where the session can fetch them with git.
+      - if: always()
+        working-directory: .
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          python3 - "$SHA" <<'PY'
+          import glob, sys, xml.etree.ElementTree as ET
+          tot = fail = 0
+          out = []
+          for f in sorted(glob.glob('demos/foldable/app/build/test-results/testDebugUnitTest/*.xml')):
+              r = ET.parse(f).getroot()
+              tot += int(r.get('tests', 0))
+              for tc in r.iter('testcase'):
+                  for k in ('failure', 'error'):
+                      e = tc.find(k)
+                      if e is not None:
+                          fail += 1
+                          out.append(f"### {tc.get('classname')}.{tc.get('name')}\n{(e.get('message') or '')[:600]}\n")
+          open('/tmp/summary.txt', 'w').write(f"{sys.argv[1]}: {tot} tests, {fail} failed\n\n" + '\n'.join(out))
+          PY
+          APK=demos/foldable/app/build/outputs/apk/debug/app-debug.apk
+          [ -f "$APK" ] && cp "$APK" /tmp/demo.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth=1 origin u1-shots
+          git checkout -q -B u1-shots FETCH_HEAD
+          mkdir -p apk tests
+          [ -f /tmp/demo.apk ] && cp /tmp/demo.apk "apk/foldable-demo-debug-ci-$SHA.apk" && git add -f "apk/foldable-demo-debug-ci-$SHA.apk"
+          cp /tmp/summary.txt "tests/foldable-summary-$SHA.txt"
+          git add -f "tests/foldable-summary-$SHA.txt"
+          git commit -q -m "Foldable demo: CI build for $SHA"
+          for i in 1 2 3; do git push -q origin u1-shots && break; git pull -q --rebase origin u1-shots; done

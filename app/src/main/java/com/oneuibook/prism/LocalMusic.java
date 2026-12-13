@@ -15,7 +15,6 @@ import android.content.pm.ServiceInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.MediaPlayer;
@@ -108,6 +107,7 @@ final class LocalMusic {
                 songs.addAll(l);
                 loaded = true;
                 loading = false;
+                restoreState();
                 List<Runnable> cbs = new ArrayList<>(afterLoad);
                 afterLoad.clear();
                 for (Runnable r : cbs) r.run();
@@ -323,8 +323,6 @@ final class LocalMusic {
     static final List<Player.Track> queue = new ArrayList<>();
     static final List<Player.Track> original = new ArrayList<>();
     static int index;
-    private static AudioManager am;
-    private static AudioFocusRequest focus;
     static MediaSession session;
 
     static void play(List<Player.Track> list, int idx) {
@@ -334,10 +332,13 @@ final class LocalMusic {
     static void play(List<Player.Track> list, int idx, String sourceUri, String sourceTitle) {
         if (list.isEmpty()) return;
         UnifiedPlaylist.clearActive();
+        boolean fromApple = AppleMusic.owns();
+        AppleMusic.yieldToOther();
         // switching from Spotify: pause it so two engines never play together
-        if (!Player.local() && Player.playing && Spotify.loggedIn()) Spotify.send("PUT", "/me/player/pause", null, null);
+        if (!fromApple && !Player.local() && Player.playing && Spotify.loggedIn()) Spotify.send("PUT", "/me/player/pause", null, null);
         Player.playingSourceUri = sourceUri;
         Player.playingSourceTitle = sourceTitle;
+        Player.playingSourceCount = list.size();
         Player.repeat = Spotify.prefs.getString("repeat", "off");
         original.clear();
         original.addAll(list);
@@ -364,6 +365,7 @@ final class LocalMusic {
         Player.Track cur = queue.get(index);
         if (on) shuffleRest();
         else { queue.clear(); queue.addAll(original); index = Math.max(0, queue.indexOf(cur)); }
+        queueChanged();
     }
 
     private static void start(long seekTo) {
@@ -372,16 +374,20 @@ final class LocalMusic {
         // bit-perfect / direct USB output must be set before the player opens its stream
         try { BitPerfect.prepare(app, Uri.parse(t.uri)); } catch (Exception ignored) {}
         mp = new MediaPlayer();
+        mixK = 1f;
         boolean bpBypass = BitPerfect.enabled(app) && BitPerfect.isActive();
+        if (!bpBypass) {
+            // (F1) one audio session for every on-device player: the effects stay on it, and the song fading in or
+            // following gaplessly plays through the same EQ as the one before
+            try { mp.setAudioSessionId(session()); } catch (Throwable ignored) {}
+        }
         if (bpBypass) {
-            // Attaching AudioEffect (EQ/NPU) forces AudioFlinger out of BIT_PERFECT / direct USB into 48kHz mixer!
-            try { Eq.release(); } catch (Throwable ignored) {}
-            try { NpuAudio.release(); } catch (Throwable ignored) {}
+            // Attaching an AudioEffect (EQ) forces AudioFlinger out of BIT_PERFECT / direct USB into 48kHz mixer!
+            try { Eq.release(app); } catch (Throwable ignored) {}
             try { mp.setPreferredDevice(BitPerfect.activeDevice); } catch (Throwable ignored) {}
         } else {
-            // 10-band equalizer & Bit-Perfect Assist ride on this player's audio session
+            // the phone's equalizer may attach to this player's audio session (user 2026-12-03: no in-app equalizer)
             try { Eq.attach(app, mp.getAudioSessionId()); } catch (Throwable ignored) {}
-            try { NpuAudio.attachLocalSession(app, mp.getAudioSessionId()); } catch (Throwable ignored) {}
             applyChannelBalance();
         }
         mp.setWakeMode(app, android.os.PowerManager.PARTIAL_WAKE_LOCK);
@@ -395,16 +401,36 @@ final class LocalMusic {
         }
         mp.setOnPreparedListener(p -> {
             if (seekTo > 0) p.seekTo((int) seekTo);
-            if (requestFocus()) p.start();
+            if (requestFocus()) {
+                // (F1) a song started from a pause fades in like a resume does
+                if (fadePause(app) && canBlend() && seekTo > 0) rampIn(p);
+                p.start();
+            }
             sync();
+            prepareNext();
         });
-        mp.setOnCompletionListener(p -> onComplete());
-        mp.setOnErrorListener((p, w, x) -> { Player.toast(R.string.playback_failed); return true; });
+        wire(mp);
         mp.prepareAsync();
+        announce(t, seekTo);
+        if (!bpBypass) applyChannelBalance();
+    }
+
+    /** Completion and error handling for the playing player. */
+    private static void wire(MediaPlayer p) {
+        p.setOnCompletionListener(x -> { if (x == mp) onComplete(); });
+        p.setOnErrorListener((x, w, e) -> { if (x == mp) Player.toast(R.string.playback_failed); return true; });
+    }
+
+    /** {@code t} is now the playing song: the shared state, Recap, track listeners, the notification. */
+    private static void announce(Player.Track t, long at) {
+        // ReplayGain (F1): the song's tags are read once; its level follows as soon as they are
+        if (BitPerfect.replayGain(app)) ReplayGain.load(app, t.uri, LocalMusic::applyChannelBalance);
+        int ni = nextIndex();
+        if (ni >= 0 && BitPerfect.replayGain(app)) ReplayGain.load(app, queue.get(ni).uri, null);
         boolean changed = Player.track == null || !t.id.equals(Player.track.id);
         Player.track = t;
         Player.playing = true;
-        Player.progress = seekTo;
+        Player.progress = at;
         Player.stamp = SystemClock.elapsedRealtime();
         Player.deviceName = app.getString(R.string.this_device);
         Player.liked = false;
@@ -414,16 +440,278 @@ final class LocalMusic {
         }
         Player.notifyAll0();
         PlaybackService.update(app);
+        FadeTicker.ensure();
+        saveState(true);
+    }
+
+    // ================================================================ crossfade, gapless, soft pause (F1)
+    static final String PREF_XFADE = "crossfade_s", PREF_GAPLESS = "gapless", PREF_FADE_PAUSE = "fade_pause";
+    static final int XFADE_MAX_S = 12;
+    /** How long the pause / resume fades take. */
+    static final int PAUSE_FADE_MS = 280;
+
+    static int crossfadeMs(Context c) { return Math.max(0, Math.min(XFADE_MAX_S, MainActivity.prefs(c).getInt(PREF_XFADE, 0))) * 1000; }
+    static boolean gapless(Context c) { return MainActivity.prefs(c).getBoolean(PREF_GAPLESS, true); }
+    static boolean fadePause(Context c) { return MainActivity.prefs(c).getBoolean(PREF_FADE_PAUSE, false); }
+
+    private static int sessionId;
+
+    /** The on-device players' shared audio session, 0 before the first song (the system equalizer's panel takes it). */
+    static int audioSession() { return sessionId; }
+
+    private static int session() {
+        if (sessionId == 0) {
+            AudioManager a = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+            sessionId = a.generateAudioSessionId();
+        }
+        return sessionId;
+    }
+
+    /** Two songs may overlap or follow without a gap: not with bit-perfect output (one stream, its own format each). */
+    static boolean canBlend() { return app != null && !BitPerfect.enabled(app); }
+
+    /** The playing player's own level in a crossfade or a soft pause (0..1), times the song's gains and {@link #level}. */
+    private static float mixK = 1f;
+    /** The song before, fading out under the new one (null: none). */
+    private static MediaPlayer fadingMp;
+    private static float fadingBase = 1f;
+    private static long fadeStart;
+    private static int fadeLen;
+    /** The next song, prepared and handed to the player to follow without a gap (null: none). */
+    private static MediaPlayer nextMp;
+    private static int nextIdx = -1;
+    private static boolean nextSet;
+    /** A soft pause is running: the player still plays while it fades, but it counts as paused. */
+    private static boolean pausing;
+
+    /**
+     * The song that follows the playing one by itself, or -1 when there's none to start early: the shared-playlist
+     * queue decides its own next song, repeat-one restarts the song, the sleep timer stops after this one, and the
+     * library autoplay at the end is picked when the queue runs out.
+     */
+    static int nextIndex() {
+        if (queue.isEmpty() || UnifiedPlaylist.isActive() || SleepTimer.holdsNext()) return -1;
+        if ("track".equals(Player.repeat)) return -1;
+        if (index + 1 < queue.size()) return index + 1;
+        if ("context".equals(Player.repeat)) return 0;
+        return -1;
+    }
+
+    /** Gapless: once a song plays, the next one is opened and handed over to start the moment this one ends. */
+    private static void prepareNext() {
+        dropNext();
+        if (mp == null || !canBlend() || !gapless(app) || crossfadeMs(app) > 0) return;
+        int ni = nextIndex();
+        if (ni < 0 || ni == index) return;
+        MediaPlayer n = open(queue.get(ni));
+        if (n == null) return;
+        nextMp = n;
+        nextIdx = ni;
+        n.setOnPreparedListener(p -> {
+            if (p != nextMp || mp == null) return;
+            try { mp.setNextMediaPlayer(p); nextSet = true; } catch (Exception ignored) { dropNext(); }
+        });
+        n.prepareAsync();
+    }
+
+    /** Forgets the prepared next song (the queue, the order or the repeat changed). */
+    static void dropNext() {
+        if (nextMp == null) return;
+        if (nextSet && mp != null) { try { mp.setNextMediaPlayer(null); } catch (Exception ignored) {} }
+        try { nextMp.release(); } catch (Exception ignored) {}
+        nextMp = null;
+        nextIdx = -1;
+        nextSet = false;
+    }
+
+    /** The queue or the repeat mode changed: the song prepared to follow may be the wrong one now. */
+    static void queueChanged() {
+        if (mp == null) return;
+        prepareNext();
+    }
+
+    /** A player for {@code t} on the shared session, its level set, not yet prepared (null: the file can't be opened). */
+    private static MediaPlayer open(Player.Track t) {
+        MediaPlayer p = new MediaPlayer();
+        try { p.setAudioSessionId(session()); } catch (Throwable ignored) {}
+        p.setWakeMode(app, android.os.PowerManager.PARTIAL_WAKE_LOCK);
+        p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+        float[] lr = gains(t);
+        try { p.setVolume(lr[0] * level, lr[1] * level); } catch (Throwable ignored) {}
+        try {
+            p.setDataSource(app, Uri.parse(t.uri));
+            return p;
+        } catch (Exception e) {
+            try { p.release(); } catch (Exception ignored) {}
+            return null;
+        }
+    }
+
+    /** The playing song ended and the prepared one already took over (gapless): make it the playing one. */
+    private static boolean adoptNext() {
+        if (nextMp == null || !nextSet || nextIdx < 0 || nextIdx >= queue.size() || nextIdx != nextIndex()) return false;
+        MediaPlayer old = mp;
+        mp = nextMp;
+        index = nextIdx;
+        nextMp = null;
+        nextIdx = -1;
+        nextSet = false;
+        mixK = 1f;
+        try { if (old != null) old.release(); } catch (Exception ignored) {}
+        wire(mp);
+        announce(queue.get(index), 0);
+        sync();
+        prepareNext();
+        return true;
+    }
+
+    /** Crossfade: called a few times a second while an on-device song plays; starts the next song near the end. */
+    static void crossfadeTick() {
+        if (mp == null || fadingMp != null || pausing || !canBlend() || !isLocal(Player.track)) return;
+        int xf = crossfadeMs(app);
+        if (xf <= 0) return;
+        try {
+            if (!mp.isPlaying()) return;
+            int dur = mp.getDuration(), pos = mp.getCurrentPosition();
+            // (short songs: at most a third of the song fades)
+            int len = Math.min(xf, dur / 3);
+            if (dur <= 0 || len < 1000 || dur - pos > len) return;
+            int ni = nextIndex();
+            if (ni < 0 || ni == index) return;
+            beginCrossfade(ni, Math.max(500, dur - pos));
+        } catch (IllegalStateException ignored) {}
+    }
+
+    private static void beginCrossfade(int ni, int len) {
+        Player.Track t = queue.get(ni);
+        MediaPlayer n = open(t);
+        if (n == null) return;
+        dropNext();
+        MediaPlayer old = mp;
+        fadingMp = old;
+        fadingTrack = Player.track;
+        fadingBase = mixK;
+        old.setOnCompletionListener(x -> { if (x == fadingMp) endFade(); });
+        old.setOnErrorListener((x, w, e) -> { if (x == fadingMp) endFade(); return true; });
+        mp = n;
+        index = ni;
+        mixK = 0f;
+        applyChannelBalance();
+        fadeStart = SystemClock.elapsedRealtime();
+        fadeLen = len;
+        n.setOnPreparedListener(p -> {
+            if (p != mp) return;
+            fadeStart = SystemClock.elapsedRealtime();
+            p.start();
+            sync();
+            Spotify.MAIN.post(FADE);
+        });
+        wire(n);
+        n.prepareAsync();
+        announce(t, 0);
+    }
+
+    /** The crossfade's level for the song coming in at {@code k} of the way (0..1); the old one gets 1 - this. */
+    static float fadeCurve(float k) {
+        k = Math.max(0f, Math.min(1f, k));
+        return k * k * (3f - 2f * k);
+    }
+
+    private static final Runnable FADE = new Runnable() {
+        @Override public void run() {
+            if (fadingMp == null) return;
+            float k = fadeLen <= 0 ? 1f : (SystemClock.elapsedRealtime() - fadeStart) / (float) fadeLen;
+            float in = fadeCurve(k);
+            mixK = in;
+            applyChannelBalance();
+            Player.Track was = fadingTrack;
+            float[] lr = gains(was);
+            float out = (1f - in) * fadingBase * level;
+            try { fadingMp.setVolume(lr[0] * out, lr[1] * out); } catch (Throwable ignored) {}
+            if (k >= 1f) { endFade(); return; }
+            Spotify.MAIN.postDelayed(this, 40);
+        }
+    };
+    private static Player.Track fadingTrack;
+
+    /** The old song is gone (faded out, ended, or the user moved on): release it, the new one at full level. */
+    private static void endFade() {
+        Spotify.MAIN.removeCallbacks(FADE);
+        if (fadingMp != null) { try { fadingMp.release(); } catch (Exception ignored) {} fadingMp = null; }
+        fadingTrack = null;
+        if (!pausing && mixK < 1f) { mixK = 1f; applyChannelBalance(); }
+    }
+
+    /** Soft resume: the player starts silent and comes up over {@link #PAUSE_FADE_MS}. */
+    private static void rampIn(MediaPlayer p) {
+        mixK = 0f;
+        applyChannelBalance();
+        final long t0 = SystemClock.elapsedRealtime();
+        Spotify.MAIN.post(new Runnable() {
+            @Override public void run() {
+                if (p != mp || pausing) return;
+                float k = (SystemClock.elapsedRealtime() - t0) / (float) PAUSE_FADE_MS;
+                mixK = fadeCurve(k);
+                applyChannelBalance();
+                if (k < 1f) Spotify.MAIN.postDelayed(this, 16);
+            }
+        });
+    }
+
+    /** Soft pause: down over {@link #PAUSE_FADE_MS}, then paused (it counts as paused at once). */
+    private static void rampOutAndPause() {
+        final MediaPlayer p = mp;
+        pausing = true;
+        final float from = mixK;
+        final long t0 = SystemClock.elapsedRealtime();
+        Spotify.MAIN.post(new Runnable() {
+            @Override public void run() {
+                if (p != mp || !pausing) return;
+                float k = (SystemClock.elapsedRealtime() - t0) / (float) PAUSE_FADE_MS;
+                mixK = from * (1f - fadeCurve(k));
+                applyChannelBalance();
+                if (k < 1f) { Spotify.MAIN.postDelayed(this, 16); return; }
+                pausing = false;
+                try { if (p.isPlaying()) p.pause(); } catch (IllegalStateException ignored) {}
+                mixK = 1f;
+                applyChannelBalance();
+                sync();
+            }
+        });
+    }
+
+    /** The song's gains: channel balance and its ReplayGain (bit-perfect output: untouched). */
+    static float[] gains(Player.Track t) {
+        float[] lr = BitPerfect.channelGains(app);
+        float rg = ReplayGain.factorFor(app, t == null ? null : t.uri);
+        lr[0] *= rg;
+        lr[1] *= rg;
+        return lr;
+    }
+
+    /** Siren's own level over the song's gains (0..1): the sleep timer's fade-out (F1). */
+    static float level = 1f;
+
+    static void setLevel(float k) {
+        level = Math.max(0f, Math.min(1f, k));
+        applyChannelBalance();
     }
 
     static void applyChannelBalance() {
         if (mp == null || app == null) return;
         if (BitPerfect.enabled(app) && BitPerfect.isActive()) return;
-        float[] lr = BitPerfect.channelGains(app);
-        try { mp.setVolume(lr[0], lr[1]); } catch (Throwable ignored) {}
+        float[] lr = gains(Player.track);
+        float k = level * mixK;
+        try { mp.setVolume(lr[0] * k, lr[1] * k); } catch (Throwable ignored) {}
     }
 
     private static void onComplete() {
+        // sleep timer set to "end of this song": stop here, nothing of the next song plays (F1)
+        if (SleepTimer.consumeEndOfSong()) { dropNext(); Player.playing = false; Player.progress = 0; sync(); return; }
+        // gapless: the next song is already playing
+        if (adoptNext()) return;
+        dropNext();
         if (UnifiedPlaylist.onBackendTrackEnded()) return;
         if ("track".equals(Player.repeat)) { start(0); return; }
         if (index + 1 < queue.size()) { index++; start(0); }
@@ -440,26 +728,26 @@ final class LocalMusic {
     }
 
     private static boolean requestFocus() {
-        if (am == null) am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
-        if (focus == null) {
-            focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                    .setOnAudioFocusChangeListener(ch -> {
-                        if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                            try { if (mp != null && mp.isPlaying()) mp.pause(); } catch (IllegalStateException ignored) {}
-                            sync();
-                        }
-                    }).build();
-        }
-        return am.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        return PlaybackGuard.requestFocus(app);
+    }
+
+    /** Pauses the on-device song at once (headphones removed, a call came in). */
+    static void pauseNow() {
+        endFade();
+        pausing = false;
+        try { if (mp != null && mp.isPlaying()) mp.pause(); } catch (IllegalStateException ignored) {}
+        if (mixK < 1f) { mixK = 1f; applyChannelBalance(); }
+        sync();
     }
 
     /** Copies MediaPlayer state into the shared Player fields and refreshes UI + notification. */
     /** Hand-off to Spotify: stop the device player completely and give up audio focus. */
     static void stopForOther() {
+        // Spotify plays now: the next start of the app shouldn't bring the on-device queue back over it (F1)
+        if (app != null && isLocal(Player.track)) MainActivity.prefs(app).edit().putBoolean(LQ_ACTIVE, false).apply();
         if (mp == null) return;
         release();
-        if (am != null && focus != null) am.abandonAudioFocusRequest(focus);
+        PlaybackGuard.abandonFocus();
         // Spotify plays through the normal mixer: give the USB output back
         try { BitPerfect.clear(app); } catch (Exception ignored) {}
     }
@@ -469,20 +757,108 @@ final class LocalMusic {
         if (!isLocal(Player.track)) return;
         if (mp != null) {
             try {
-                Player.playing = mp.isPlaying();
+                Player.playing = mp.isPlaying() && !pausing;
                 Player.progress = mp.getCurrentPosition();
             } catch (IllegalStateException ignored) {}
         }
         Player.stamp = SystemClock.elapsedRealtime();
         Player.notifyAll0();
         PlaybackService.update(app);
+        long now = SystemClock.elapsedRealtime();
+        if (!Player.playing || now - lastSave > 3000) saveState(false);
+    }
+
+    // ================================================================ queue kept across restarts (F1)
+    static final String LQ_IDS = "lq_ids", LQ_ORIG = "lq_orig", LQ_INDEX = "lq_index", LQ_POS = "lq_pos", LQ_ACTIVE = "lq_active",
+            LQ_SRC = "lq_src", LQ_SRC_TITLE = "lq_src_title", LQ_SHUFFLE = "lq_shuffle";
+    /** At most this many songs of the queue are kept (around the playing one). */
+    static final int LQ_MAX = 2000;
+    private static long lastSave;
+
+    /** The ids (MediaStore numbers) of {@code l} from {@code from} on, at most {@link #LQ_MAX}, comma-separated. */
+    static String idList(List<Player.Track> l, int from) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = Math.max(0, from), n = 0; i < l.size() && n < LQ_MAX; i++, n++) {
+            String id = l.get(i).id;
+            if (id == null || !id.startsWith("local:")) continue;
+            if (sb.length() > 0) sb.append(',');
+            sb.append(id, 6, id.length());
+        }
+        return sb.toString();
+    }
+
+    /** The songs of {@code ids} (from {@link #idList}) found in {@code byId}, in order; songs no longer there are left out. */
+    static List<Player.Track> fromIds(String ids, Map<String, Player.Track> byId) {
+        List<Player.Track> l = new ArrayList<>();
+        if (ids == null || ids.isEmpty()) return l;
+        for (String s : ids.split(",")) {
+            Player.Track t = byId.get("local:" + s.trim());
+            if (t != null) l.add(t);
+        }
+        return l;
+    }
+
+    /** Keeps the on-device queue and where it is, so the next start of the app picks up there (paused). */
+    static void saveState(boolean full) {
+        if (app == null || queue.isEmpty() || !isLocal(Player.track) || UnifiedPlaylist.isActive()) return;
+        lastSave = SystemClock.elapsedRealtime();
+        android.content.SharedPreferences.Editor e = MainActivity.prefs(app).edit();
+        e.putLong(LQ_POS, Player.position()).putBoolean(LQ_ACTIVE, true);
+        if (full) {
+            int from = Math.max(0, index - LQ_MAX / 4);
+            e.putString(LQ_IDS, idList(queue, from)).putInt(LQ_INDEX, index - from)
+                    .putString(LQ_ORIG, Player.shuffle ? idList(original, 0) : "")
+                    .putBoolean(LQ_SHUFFLE, Player.shuffle)
+                    .putString(LQ_SRC, Player.playingSourceUri).putString(LQ_SRC_TITLE, Player.playingSourceTitle);
+        }
+        e.apply();
+    }
+
+    /** After the library is read: nothing playing yet and the last thing played was on the device: bring it back, paused. */
+    private static void restoreState() {
+        if (app == null || Player.track != null || Player.playing || !queue.isEmpty()) return;
+        android.content.SharedPreferences p = MainActivity.prefs(app);
+        if (!p.getBoolean(LQ_ACTIVE, false)) return;
+        Map<String, Player.Track> byId = new java.util.HashMap<>();
+        for (Player.Track t : songs) byId.put(t.id, t);
+        List<Player.Track> q = fromIds(p.getString(LQ_IDS, ""), byId);
+        if (q.isEmpty()) return;
+        int i = Math.max(0, Math.min(p.getInt(LQ_INDEX, 0), q.size() - 1));
+        queue.addAll(q);
+        List<Player.Track> o = fromIds(p.getString(LQ_ORIG, ""), byId);
+        original.addAll(o.isEmpty() ? q : o);
+        index = i;
+        Player.Track t = q.get(i);
+        long pos = Math.max(0L, p.getLong(LQ_POS, 0L));
+        Player.track = t;
+        Player.playing = false;
+        Player.progress = t.duration > 0 && pos >= t.duration - 1000 ? 0 : pos;
+        Player.stamp = SystemClock.elapsedRealtime();
+        Player.shuffle = p.getBoolean(LQ_SHUFFLE, false);
+        Player.repeat = Spotify.prefs != null ? Spotify.prefs.getString("repeat", "off") : "off";
+        Player.deviceName = app.getString(R.string.this_device);
+        Player.playingSourceUri = p.getString(LQ_SRC, null);
+        Player.playingSourceTitle = p.getString(LQ_SRC_TITLE, null);
+        Player.playingSourceCount = q.size();
+        for (Runnable r : new ArrayList<>(Player.trackListeners)) r.run();
+        Player.notifyAll0();
     }
 
     static void toggle() {
         if (mp == null) { if (!queue.isEmpty()) start(Player.progress); return; }
         try {
-            if (mp.isPlaying()) mp.pause();
-            else if (requestFocus()) mp.start();
+            if (mp.isPlaying() && !pausing) {
+                endFade();
+                // (F1) soft pause: fades out, then pauses; it shows as paused at once
+                if (fadePause(app) && canBlend()) { rampOutAndPause(); sync(); return; }
+                mp.pause();
+            } else if (requestFocus()) {
+                boolean soft = pausing || (fadePause(app) && canBlend());
+                pausing = false;
+                if (soft) rampIn(mp);
+                if (!mp.isPlaying()) mp.start();
+                FadeTicker.ensure();
+            }
         } catch (IllegalStateException ignored) {}
         sync();
     }
@@ -496,11 +872,18 @@ final class LocalMusic {
     static void prev() {
         if (queue.isEmpty()) return;
         if (Player.position() > 3000) { seek(0); return; }
+        prevTrack();
+    }
+
+    /** The song before, wherever this one is playing (a swipe on the cover, U1 4.4). */
+    static void prevTrack() {
+        if (queue.isEmpty()) return;
         index = (index - 1 + queue.size()) % queue.size();
         start(0);
     }
 
     static void seek(long ms) {
+        endFade();
         try { if (mp != null) mp.seekTo((int) ms); } catch (IllegalStateException ignored) {}
         Player.progress = ms;
         sync();
@@ -547,16 +930,23 @@ final class LocalMusic {
     }
 
     private static void release() {
+        endFade();
+        dropNext();
+        pausing = false;
         if (mp != null) { try { mp.release(); } catch (Exception ignored) {} mp = null; }
     }
 
     // ================================================================ foreground service + media notification
-    public static final class PlaybackService extends Service {
+    /**
+     * (user 12-03, "여기 사이렌 없음": music widgets list the players that offer a media browser; the playback service
+     * is one, with an empty library, so Siren is listed and its session reached from them)
+     */
+    public static final class PlaybackService extends android.service.media.MediaBrowserService {
         static final String CH = "playback";
         static PlaybackService running;
 
         /** Spotify playing through Prism's own in-app device. */
-        static boolean inApp() { return SpotifyWeb.ready() && (SpotifyWeb.deviceId.equals(Player.deviceId) || Player.deviceId == null); }
+        static boolean inApp() { return AppleMusic.owns() || SpotifyWeb.ready() && (SpotifyWeb.deviceId.equals(Player.deviceId) || Player.deviceId == null); }
 
         private android.os.PowerManager.WakeLock wake;
 
@@ -564,7 +954,8 @@ final class LocalMusic {
             if (c == null || Player.track == null || !(isLocal(Player.track) || inApp())) return;
             Intent i = new Intent(c, PlaybackService.class);
             try {
-                if (running == null) c.startForegroundService(i); else running.post();
+                // (a widget may have bound it as a media browser without starting it: started here then)
+                if (running == null || !running.started) c.startForegroundService(i); else running.post();
             } catch (Exception ignored) {}
         }
 
@@ -576,6 +967,13 @@ final class LocalMusic {
         static void claimControl(Context c) {
             if (c == null || Player.track == null || !(isLocal(Player.track) || inApp())) return;
             update(c);
+            // (jank thread 2026-12-01: one re-assert per song / play state, or every few seconds, not one per player
+            // state: the session toggle and the notification took up to 50 ms of the main thread each time)
+            String sig = Player.track.id + "|" + Player.playing;
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (sig.equals(lastClaim) && now - lastClaimAt < 5000L) return;
+            lastClaim = sig;
+            lastClaimAt = now;
             Spotify.MAIN.postDelayed(() -> {
                 PlaybackService s = running;
                 if (s == null || session == null || Player.track == null) return;
@@ -588,6 +986,7 @@ final class LocalMusic {
                         session.setActive(false);
                         session.setActive(true);
                     }
+                    s.lastPosted = null;   // (after the toggle: the notification and metadata in full, as before)
                     s.post();
                 } catch (Throwable ignored) {}
             }, 260);
@@ -618,21 +1017,47 @@ final class LocalMusic {
                     post();
                 }            });
             session.setActive(true);
+            setSessionToken(session.getSessionToken());
+            PlaybackGuard.register(this);
+            Scrobbler.init(this);
+        }
+
+        /** Started (not only bound by a media browser client). */
+        boolean started;
+
+        @Override public BrowserRoot onGetRoot(String pkg, int uid, android.os.Bundle hints) { return new BrowserRoot("siren_root", null); }
+
+        @Override public void onLoadChildren(String parentId, Result<java.util.List<android.media.browse.MediaBrowser.MediaItem>> result) {
+            result.sendResult(new java.util.ArrayList<>());
         }
 
         @Override public int onStartCommand(Intent intent, int flags, int startId) {
+            started = true;
             String a = intent == null ? null : intent.getAction();
+            // (F1 / M5) a widget button with nothing loaded (the app's process was gone): a started foreground
+            // service must show a notification, so a short one, then stop; the widget shows the empty state
+            if (Player.track == null) {
+                Notification n = new Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_stat_siren)
+                        .setContentTitle(getString(R.string.widget_empty)).build();
+                try { startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); } catch (Exception ignored) {}
+                NowPlayingWidget.update(this);
+                stopNow();
+                return START_NOT_STICKY;
+            }
             if ("toggle".equals(a)) Player.toggle();
             else if ("next".equals(a)) Player.next();
             else if ("prev".equals(a)) Player.prev();
             else if (A_SHUFFLE.equals(a)) Player.toggleShuffle();
             else if (A_REPEAT.equals(a)) Player.cycleRepeat();
             else if ("dismiss".equals(a)) {
+                lastPosted = null;   // (swiped away: the next state puts it back, as before)
                 // paused notification swiped away with the app closed: release the player as well
                 if (!uiOpen() && !Player.playing) { shutDown(); return START_NOT_STICKY; }
                 return START_NOT_STICKY;
             }
             post();
+            // Spotify played on another device (a widget button): Siren's notification isn't for it
+            if (!(isLocal(Player.track) || inApp())) stopNow();
             return START_NOT_STICKY;
         }
 
@@ -652,7 +1077,13 @@ final class LocalMusic {
             return getString("track".equals(Player.repeat) ? R.string.repeat_one : "off".equals(Player.repeat) ? R.string.repeat_off : R.string.repeat_all);
         }
 
+        private static String lastClaim;
+        private static long lastClaimAt;
+        /** What the notification and the session's metadata last showed (null: post them again). */
+        private String lastPosted;
+
         void post() {
+            NowPlayingWidget.update(this);   // (M5: with the notification)
             Player.Track t = Player.track;
             if (t == null) return;
             Bitmap art = Img.cached(t.art);
@@ -663,24 +1094,22 @@ final class LocalMusic {
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
             if (!session.isActive()) session.setActive(true);
+            // (jank thread 2026-12-01: the metadata carries the cover bitmap and the notification is rebuilt: only when
+            // something they show changed; the position goes in the playback state every time)
+            String shown = t.id + "|" + t.name + "|" + t.artist + "|" + t.album + "|" + t.duration + "|" + System.identityHashCode(art)
+                    + "|" + Player.playing + "|" + shuffleIcon() + "|" + repeatIcon();
+            if (shown.equals(lastPosted)) { session.setPlaybackState(playbackState()); return; }
+            lastPosted = shown;
             session.setMetadata(new MediaMetadata.Builder()
                     .putString(MediaMetadata.METADATA_KEY_TITLE, t.name)
                     .putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist)
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, t.album)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, t.duration)
                     .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art).build());
-            session.setPlaybackState(new PlaybackState.Builder()
-                    .setActions(PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
-                            | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO)
-                    .setState(Player.playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, Player.position(), Player.playing ? 1f : 0f)
-                    // Android 13+ media controls (and One UI's Now Bar) place up to two custom actions beside
-                    // previous / play / next: shuffle on the left, repeat on the right
-                    .addCustomAction(new PlaybackState.CustomAction.Builder(A_SHUFFLE, shuffleLabel(), shuffleIcon()).build())
-                    .addCustomAction(new PlaybackState.CustomAction.Builder(A_REPEAT, repeatLabel(), repeatIcon()).build())
-                    .build());
+            session.setPlaybackState(playbackState());
             PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
             Notification n = new Notification.Builder(this, CH)
-                    .setSmallIcon(R.drawable.ic_stat_prism)
+                    .setSmallIcon(R.drawable.ic_stat_siren)
                     .setContentTitle(t.name)
                     .setContentText(t.artist)
                     .setLargeIcon(art)
@@ -698,6 +1127,19 @@ final class LocalMusic {
             if (Build.VERSION.SDK_INT >= 29) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             else startForeground(7, n);
             if (!Player.playing) stopForeground(STOP_FOREGROUND_DETACH);
+        }
+
+        /** Where the song is, whether it plays, and the actions offered (the shuffle and repeat buttons with their state). */
+        private PlaybackState playbackState() {
+            return new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
+                            | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO)
+                    .setState(Player.playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, Player.position(), Player.playing ? 1f : 0f)
+                    // Android 13+ media controls (and One UI's Now Bar) place up to two custom actions beside
+                    // previous / play / next: shuffle on the left, repeat on the right
+                    .addCustomAction(new PlaybackState.CustomAction.Builder(A_SHUFFLE, shuffleLabel(), shuffleIcon()).build())
+                    .addCustomAction(new PlaybackState.CustomAction.Builder(A_REPEAT, repeatLabel(), repeatIcon()).build())
+                    .build();
         }
 
         /** The WebView player needs the CPU kept awake while the screen is off. */
@@ -718,6 +1160,7 @@ final class LocalMusic {
             s.holdWake(false);
             try { if (session != null) session.setActive(false); } catch (Exception ignored) {}
             s.stopForeground(STOP_FOREGROUND_REMOVE);
+            s.started = false;
             s.stopSelf();
         }
 
@@ -737,16 +1180,17 @@ final class LocalMusic {
         static void shutDown() {
             try { if (isLocal(Player.track)) { stopForOther(); Player.playing = false; } } catch (Exception ignored) {}
             if (SpotifyWeb.web != null && !uiOpen()) SpotifyWeb.stop();
+            if (AppleMusic.getWeb() != null && !uiOpen()) AppleMusic.stop();
             stopNow();
         }
 
         @Override public void onDestroy() {
             holdWake(false);
+            PlaybackGuard.unregister(this);
             running = null;
             if (session != null) session.release();
             super.onDestroy();
         }
 
-        @Override public IBinder onBind(Intent intent) { return null; }
     }
 }

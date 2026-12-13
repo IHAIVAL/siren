@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="load_wait_min">Spotifyから%1$d分待つよう求められました。終わったらもう一度読み込みます。</string>
+    <string name="load_wait_s">Spotifyから%1$d秒待つよう求められました。終わったらもう一度読み込みます。</string>
+    <string name="load_budget">今日のSpotifyリクエスト上限に達しました。保存済みのものだけ表示します。</string>
+    <string name="playlist_not_readable">このプレイリストの曲はまだ表示できません。Spotifyがアプリに見せるのは、自分で作ったか共同編集しているプレイリストだけです。</string>
+</resources>

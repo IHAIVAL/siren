@@ -1,0 +1,117 @@
+package com.oneuibook.siren.next.playback
+
+import android.net.Uri
+import android.os.Looper
+import android.os.SystemClock
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.SimpleBasePlayer
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.RepeatMode
+
+/** What the media session (notification, lock screen, Bluetooth buttons) can ask the playing source to do. */
+interface PlayerControls {
+    fun toggle()
+    fun next()
+    fun previous()
+    fun seek(ms: Long)
+    fun toggleShuffle()
+    fun cycleRepeat()
+}
+
+/**
+ * The Media3 player the session shows: a view of [PlayerState] (the source plays the sound itself, e.g. the Web
+ * Playback page), commands handed to [PlayerControls]. [invalidateState] is called whenever the store changes.
+ */
+class StorePlayer(private val state: () -> PlayerState, private val controls: PlayerControls) : SimpleBasePlayer(Looper.getMainLooper()) {
+
+    /** Who sent the command being handled (the session sets it: the controller's package), for the self-test (item 20 G3). */
+    @Volatile var sender: () -> String? = { null }
+
+    /**
+     * 2.5.2 B-3: the lyric line being sung, when Settings > Lyrics puts it on the lock screen ([LockLyrics]); null: none.
+     * It takes the artist's place as "♪ line" (the second row of the lock screen's media controls, user 12-11 with a
+     * Samsung photo), and the title row shows "title · artist" as the display title; the title and album stay the song's. Everything that reads this session (the notification,
+     * Bluetooth, watches, other apps' scrobblers) sees the line as the artist while it is on, which the setting says.
+     * Siren's own scrobbling and recap read the store, not the session.
+     */
+    @Volatile var lyricLine: () -> String? = { null }
+
+    private fun log(what: String) = EventLogs.mediaKeys.add("session " + what + " from " + (sender() ?: "?"))
+
+    fun changed() = invalidateState()
+
+    override fun getState(): State {
+        val s = state()
+        val t = s.track
+        val commands = Player.Commands.Builder().addAll(
+            Player.COMMAND_PLAY_PAUSE, Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS,
+            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, Player.COMMAND_SET_SHUFFLE_MODE, Player.COMMAND_SET_REPEAT_MODE,
+            Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_METADATA, Player.COMMAND_GET_TIMELINE,
+        ).build()
+        val b = State.Builder()
+            .setAvailableCommands(commands)
+            .setPlayWhenReady(s.playback.playing, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)
+            .setShuffleModeEnabled(s.shuffle)
+            .setRepeatMode(when (s.repeat) { RepeatMode.OFF -> Player.REPEAT_MODE_OFF; RepeatMode.ALL -> Player.REPEAT_MODE_ALL; RepeatMode.ONE -> Player.REPEAT_MODE_ONE })
+        if (t == null) return b.setPlaybackState(Player.STATE_IDLE).build()
+        val line = lyricLine()
+        val meta = MediaMetadata.Builder().setTitle(t.title).setArtist(if (line != null) LockLyrics.MARK + line else t.artist).setAlbumTitle(t.album)
+            // (an on-device key carries its song after "#song=": the picture's own address is what comes before)
+            .apply { t.artUrl?.let { setArtworkUri(Uri.parse(it.substringBefore("#song="))) } }
+            // (the artist moved off its row: the title row shows "title · artist", user 12-11 "아티스트를 제목에 병기";
+            // as the display title, which Samsung's lock screen shows in the title's place, so the title itself stays)
+            .apply { if (line != null) setDisplayTitle(LockLyrics.titleWithArtist(t.title, t.artist)) }
+            .build()
+        val item = MediaItemData.Builder(t.id.value)
+            .setMediaItem(MediaItem.Builder().setMediaId(t.id.value).setMediaMetadata(meta).build())
+            .setDurationUs(if (t.durationMs > 0) t.durationMs * 1000 else androidx.media3.common.C.TIME_UNSET)
+            .setIsSeekable(true)
+            .build()
+        return b.setPlaylist(listOf(item))
+            .setCurrentMediaItemIndex(0)
+            .setPlaybackState(Player.STATE_READY)
+            .setContentPositionMs { s.playback.positionAt(SystemClock.elapsedRealtime()) }
+            .build()
+    }
+
+    private val done: ListenableFuture<*> = Futures.immediateVoidFuture()
+
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        log((if (playWhenReady) "play" else "pause") + if (playWhenReady == state().playback.playing) " (already so)" else "")
+        if (playWhenReady != state().playback.playing) controls.toggle()
+        return done
+    }
+
+    override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+        log(when (seekCommand) {
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> "next"
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> "previous"
+            else -> "seek"
+        })
+        when (seekCommand) {
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> controls.next()
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> controls.previous()
+            else -> controls.seek(positionMs.coerceAtLeast(0))
+        }
+        return done
+    }
+
+    override fun handleSetShuffleModeEnabled(shuffleModeEnabled: Boolean): ListenableFuture<*> {
+        if (shuffleModeEnabled != state().shuffle) controls.toggleShuffle()
+        return done
+    }
+
+    override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
+        val want = when (repeatMode) { Player.REPEAT_MODE_ALL -> RepeatMode.ALL; Player.REPEAT_MODE_ONE -> RepeatMode.ONE; else -> RepeatMode.OFF }
+        var guard = 0
+        // the source cycles off → all → one
+        while (guard++ < 3 && currentRepeat() != want) controls.cycleRepeat()
+        return done
+    }
+
+    private fun currentRepeat() = state().repeat
+}

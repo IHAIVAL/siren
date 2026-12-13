@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The played part of the song on the widgets (user 12-13 "앨범색 채우기로 재생 시간 보여줌", as the app's music bar
+     does): the surface fills from its left end; the colour is the cover's, put on as the progress tint. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <color android:color="@android:color/transparent" />
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <color android:color="#FFFFFFFF" />
+        </clip>
+    </item>
+</layer-list>

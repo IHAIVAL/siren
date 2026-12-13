@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Artist page (docs/ARTIST_PAGE_PLAN.md): Apple Music's public photo/logo/colours, artists kept as data. -->
+<resources>
+    <string name="artist_apple_look">Apple Music photo and logo on artist pages</string>
+    <string name="artist_apple_look_note">The artist\'s photo, logo and page colour come from Apple Music\'s public artist page (no sign-in). Off: Spotify\'s photo in the same layout.</string>
+    <string name="artist_keep_group">Artist pages</string>
+    <string name="artist_keep_on">Download artist pages ahead</string>
+    <string name="artist_keep_status">Kept</string>
+    <string name="artist_keep_count">%1$d of your artists ready, %2$s</string>
+    <string name="artist_keep_clear">Delete kept artist pages</string>
+    <string name="artist_keep_note">Your followed artists and the artists of your liked songs are kept on the phone with the liked-songs preparation, so their pages open at once, even offline. Other artists you open are kept for a while too.</string>
+    <string name="artist_latest">Latest Release</string>
+</resources>

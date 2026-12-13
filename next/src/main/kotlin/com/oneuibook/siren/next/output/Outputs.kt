@@ -1,0 +1,156 @@
+package com.oneuibook.siren.next.output
+
+import com.oneuibook.siren.next.spotify.Device
+import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.ui.Glyph
+import com.oneuibook.siren.next.ui.OutputLabel
+import java.util.Locale
+
+/**
+ * The output picker's model (§4), pure so it is tested without a phone: one list for every source, this phone and its
+ * local routes on top, the Connect devices under them, "Bluetooth 기기 찾기" last; and what a pick does.
+ */
+object Outputs {
+    /** A local route as the system lists it (AudioDeviceInfo, reduced). */
+    data class Route(val id: Int, val name: String, val kind: OutputDevice.Kind)
+
+    sealed interface Row {
+        /** [route] null: this phone's own speaker. */
+        data class Local(val route: Route?, val current: Boolean) : Row
+        data class Connect(val device: Device, val current: Boolean) : Row
+        data object ConnectHeader : Row
+        /** No Connect device to show, or the list could not be loaded ([limited]: Spotify's request limit). */
+        data class ConnectNote(val limited: Boolean) : Row
+        data object FindBluetooth : Row
+    }
+
+    /** What picking a row does, in order. */
+    sealed interface Step {
+        /** Moves Spotify playback to this app's own device (the sound then goes where the phone's route is). */
+        data object TakeHere : Step
+        data class Transfer(val device: Device) : Step
+        /**
+         * The phone's sound to [route] (null: its speaker) for a WebView source: the platform's system route transfer
+         * where it is taken, else a short word that Siren cannot (b84: never the system's output sheet).
+         */
+        data class SystemRoute(val route: Route? = null) : Step
+        /** b83 item 12: an on-device song's own player sent to [route] (null: the speaker), no system window. */
+        data class Prefer(val route: Route?) : Step
+        data object BluetoothSettings : Step
+        /** N4: a device Spotify lists as not controllable here (`is_restricted`): said, nothing sent. */
+        data object Restricted : Step
+    }
+
+    /** N4: while the list is open it is read once more this much later, so a device just switched on shows up. */
+    const val REFETCH_MS = 5000L
+
+    /**
+     * The list. [routes]: the phone's outputs (the speaker included or not; it is shown once, first); [systemRoute]: the
+     * one the system plays to now; [connect]: Spotify's devices (null while loading or not Spotify), [inAppId] this
+     * app's own Connect device (shown as this phone, never twice).
+     */
+    fun rows(
+        output: OutputDevice,
+        routes: List<Route>,
+        systemRoute: Route?,
+        connect: List<Device>?,
+        inAppId: String?,
+        connectLimited: Boolean = false,
+        spotify: Boolean = true,
+    ): List<Row> {
+        val here = !output.remote
+        val others = routes.filter { it.kind != OutputDevice.Kind.THIS_PHONE }
+            .distinctBy { it.kind to it.name.trim().lowercase(Locale.ROOT) }
+        val onSpeaker = systemRoute == null || systemRoute.kind == OutputDevice.Kind.THIS_PHONE
+        val out = ArrayList<Row>()
+        out += Row.Local(null, here && onSpeaker)
+        others.forEach { r -> out += Row.Local(r, here && !onSpeaker && same(r, systemRoute)) }
+        if (spotify) {
+            out += Row.ConnectHeader
+            val list = connect.orEmpty().filter { it.id != inAppId }
+            if (list.isEmpty()) out += Row.ConnectNote(connectLimited)
+            list.forEach { d -> out += Row.Connect(d, output.remote && d.id == output.id) }
+        }
+        out += Row.FindBluetooth
+        return out
+    }
+
+    private fun same(a: Route, b: Route?) = b != null && (a.id == b.id || (a.kind == b.kind && a.name.trim().equals(b.name.trim(), true)))
+
+    /**
+     * What a pick does. Old rule kept: playback moves between devices only when the user picks one. A local row while a
+     * Connect device plays brings the sound back here; then, if another local route than the system's was picked, the
+     * system switcher opens to move it (an app cannot route the WebView's sound itself; b83 item 12: an on-device song's
+     * own player is sent there directly, [Step.Prefer]).
+     */
+    fun pick(row: Row, output: OutputDevice, systemRoute: Route?,
+             /** b83 item 12: an on-device song plays: its player is sent to the route itself. */
+             localSong: Boolean = false): List<Step> = when (row) {
+        is Row.Local -> {
+            val steps = ArrayList<Step>()
+            if (output.remote) steps += Step.TakeHere
+            val onSpeaker = systemRoute == null || systemRoute.kind == OutputDevice.Kind.THIS_PHONE
+            val wantSpeaker = row.route == null
+            val already = if (wantSpeaker) onSpeaker else same(row.route!!, systemRoute)
+            if (!already) steps += if (localSong) Step.Prefer(row.route) else Step.SystemRoute(row.route)
+            steps
+        }
+        is Row.Connect -> when {
+            output.remote && row.device.id == output.id -> emptyList()
+            row.device.restricted -> listOf(Step.Restricted)
+            else -> listOf(Step.Transfer(row.device))
+        }
+        Row.FindBluetooth -> listOf(Step.BluetoothSettings)
+        Row.ConnectHeader, is Row.ConnectNote -> emptyList()
+    }
+
+    /** The label of where the sound is now (§4): the Connect device, else the system's local route, else this phone. */
+    fun label(output: OutputDevice, systemRoute: Route?, phone: Glyph = Glyph.DEVICE_PHONE): OutputLabel = when {
+        output.remote -> OutputLabel(output.name, connectGlyph(output.type, output.name))
+        systemRoute != null && systemRoute.kind != OutputDevice.Kind.THIS_PHONE -> OutputLabel(systemRoute.name, routeGlyph(systemRoute))
+        else -> OutputLabel("", phone)
+    }
+
+    /**
+     * A Connect device's icon by the type Spotify reports; another Siren (reported "Computer", as every web player) by
+     * the form its name says (item 26, [DeviceForm.ofSirenName]).
+     */
+    fun connectGlyph(type: String, name: String = ""): Glyph = DeviceForm.ofSirenName(name)?.let(DeviceForm::glyph) ?: when (type.lowercase(Locale.ROOT)) {
+        "smartphone" -> Glyph.DEVICE_PHONE
+        "tablet" -> Glyph.DEVICE_TABLET
+        "computer" -> Glyph.DEVICE_PC
+        else -> Glyph.SPEAKER
+    }
+
+    /** A local route's icon (old AudioInfo.deviceIcon): by the device's name first, then by how it is connected. */
+    fun routeGlyph(r: Route): Glyph = glyphForName(r.name, bt = r.kind == OutputDevice.Kind.BLUETOOTH, usb = r.kind == OutputDevice.Kind.USB,
+        wired = r.kind == OutputDevice.Kind.WIRED)
+
+    /**
+     * Old AudioInfo.deviceIconForName, the same names in the same order: the Galaxy Buds by model, over-ear headphones,
+     * other earbuds, then a USB DAC, wired headphones, any other Bluetooth as earbuds, else the phone (b32, user "버즈
+     * 표시 아이콘 .20이랑 다름": every Bluetooth route had the one generic pair).
+     */
+    fun glyphForName(name: String, bt: Boolean, usb: Boolean, wired: Boolean): Glyph {
+        val n = name.lowercase(Locale.US)
+        fun has(vararg keys: String) = keys.any { it in n }
+        return when {
+            has("buds on", "budson", "buds able", "budsable", "버즈 온", "버즈온", "버즈 에이블", "버즈에이블") -> Glyph.BUDS_ON
+            has("buds4", "buds 4", "버즈4", "버즈 4", "sm-r640", "sm-r540") -> Glyph.BUDS4
+            has("buds3", "buds 3", "버즈3", "버즈 3", "sm-r630", "sm-r530") -> Glyph.BUDS3
+            has("buds live", "budslive", "버즈 라이브", "버즈라이브", "sm-r180") -> Glyph.BUDS_LIVE
+            has("buds2", "buds 2", "버즈2", "버즈 2", "buds pro", "버즈 프로", "buds fe", "버즈 fe", "buds+", "buds plus", "버즈+",
+                "버즈 플러스", "buds core", "버즈 코어", "sm-r170", "sm-r175", "sm-r177", "sm-r190", "sm-r400", "sm-r510", "galaxy buds",
+                "갤럭시 버즈", "sm-r", "버즈") -> Glyph.BUDS2
+            has("headphone", "wh-1000", "wh-", "quietcomfort", "airpods max") || ("momentum" in n && "tw" !in n && "true wireless" !in n) ||
+                has("hd 6", "hd 8", "hd 5", "dt 7", "dt 9", "dt 19", "ath-", "bose nc", "bose 700", "marshall", "beats studio", "beats solo",
+                    "space one", "space q", "q30", "q45", "xm4", "xm5", "akg", "meze", "focal", "hifiman", "sundara", "헤드폰", "헤드셋") -> Glyph.HEADPHONES
+            has("airpods", "earbuds", "wf-", "freebuds", "pixel buds", "nothing ear", "ear (", "beats fit", "studio buds", "jabra", "linkbuds",
+                "az80", "az60", "tour pro", "liberty", "pods", "buds", "earphone", "iem", "tws", "이어폰", "이어버드") -> Glyph.EARBUDS
+            usb -> Glyph.DAC
+            wired -> Glyph.HEADPHONES
+            bt -> Glyph.EARBUDS
+            else -> Glyph.DEVICE_PHONE
+        }
+    }
+}

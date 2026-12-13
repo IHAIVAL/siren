@@ -1,0 +1,269 @@
+package com.oneuibook.prism
+
+import android.app.Activity
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.os.SystemClock
+import android.os.Trace
+import android.view.FrameMetrics
+import android.view.Window
+import java.util.Locale
+
+/**
+ * Debug builds only: where frames drop on the device, without a PC (jank thread, 2026-12-01).
+ *
+ * Three sources, matched by time (all System.nanoTime):
+ * - every frame's FrameMetrics (UI thread phases, RenderThread sync/issue, GPU time, the frame's deadline);
+ * - named sections around the heavy draw paths ([begin]/[end], also systrace sections for a system trace);
+ * - main-thread messages that ran long (Looper logging), the usual cause of a frame starting late.
+ *
+ * Settings > About > Frame report shares a text summary and starts a new recording. Release builds record nothing.
+ */
+object FrameStats {
+    @JvmField var enabled: Boolean = BuildConfig.DEBUG
+
+    // ---- sections (main thread only), a ring the frame listener reads back ----
+    private const val RING = 8192
+    private val secName = arrayOfNulls<String>(RING)
+    private val secStart = LongArray(RING)
+    private val secDur = LongArray(RING)
+    private var secHead = 0
+    private val lock = Any()
+
+    // ---- long main-thread messages ----
+    private const val MSG_RING = 256
+    private val msgName = arrayOfNulls<String>(MSG_RING)
+    private val msgEnd = LongArray(MSG_RING)
+    private val msgDur = LongArray(MSG_RING)
+    private var msgHead = 0
+    private const val LONG_MSG_NS = 8_000_000L
+
+    // ---- totals since the last report (guarded by lock) ----
+    private var since = SystemClock.elapsedRealtime()
+    private var frames = 0
+    private var janky = 0
+    private var dropped = 0
+    private var deadlineSum = 0L
+    private val buckets = longArrayOf(8, 12, 17, 25, 33, 50, 100, Long.MAX_VALUE)
+    private val hist = IntArray(buckets.size)
+    /** Sums over janky frames: delay, input, animation, layout, draw, sync, issue, swap, gpu, total. */
+    private val phase = LongArray(10)
+    private val phaseNames = arrayOf("delay", "input", "anim", "layout", "draw", "sync", "issue", "swap", "gpu", "total")
+    /** name -> [ns in all frames, calls, max ns, ns in janky frames, janky frames it was in] */
+    private val sections = HashMap<String, LongArray>()
+    /** what was being drawn in a janky frame (its section names) -> [frames, ns over the deadline] */
+    private val scenes = HashMap<String, LongArray>()
+    /** long messages -> [count, ns, max ns] */
+    private val longMsgs = HashMap<String, LongArray>()
+    private class Worst(val total: Long, val text: String)
+    private val worst = ArrayList<Worst>()
+
+    private var handler: Handler? = null
+    private var window: Window? = null
+    private val listener = Window.OnFrameMetricsAvailableListener { _, m, drop -> onFrame(m, drop) }
+    private var refreshHz = 0f
+
+    /** Records the frames of [a]'s window (an activity made again after a fold or rotation takes over). */
+    @JvmStatic fun install(a: Activity) {
+        if (!enabled || window === a.window || android.os.Build.FINGERPRINT == "robolectric") return
+        val h = handler ?: Handler(HandlerThread("frame-stats").also { it.start() }.looper).also { handler = it; logMessages() }
+        window?.let { w -> try { w.removeOnFrameMetricsAvailableListener(listener) } catch (_: Throwable) {} }
+        window = a.window
+        refreshHz = try { a.display?.refreshRate ?: 0f } catch (_: Throwable) { 0f }
+        a.window.addOnFrameMetricsAvailableListener(listener, h)
+    }
+
+    @JvmStatic fun uninstall(a: Activity) {
+        if (window !== a.window) return
+        try { a.window.removeOnFrameMetricsAvailableListener(listener) } catch (_: Throwable) {}
+        window = null
+    }
+
+    private fun logMessages() {
+        var startNs = 0L
+        Looper.getMainLooper().setMessageLogging { s ->
+            if (s.startsWith(">")) startNs = System.nanoTime()
+            else if (startNs != 0L) {
+                val now = System.nanoTime()
+                val d = now - startNs
+                startNs = 0L
+                // the frames themselves are measured by FrameMetrics
+                if (d >= LONG_MSG_NS && !s.contains("Choreographer\$FrameDisplayEventReceiver")) longMessage(s, now, d)
+            }
+        }
+    }
+
+    /** Starts a named section (a systrace section too); pass the result to [end]. 0 when off. */
+    @JvmStatic fun begin(name: String): Long {
+        if (!enabled) return 0L
+        Trace.beginSection(name)
+        return System.nanoTime()
+    }
+
+    @JvmStatic fun end(name: String, start: Long) {
+        if (start == 0L) return
+        val d = System.nanoTime() - start
+        Trace.endSection()
+        record(name, start, d)
+    }
+
+    private fun record(name: String, start: Long, d: Long) {
+        if (Looper.myLooper() !== Looper.getMainLooper()) return
+        synchronized(lock) {
+            val i = secHead
+            secName[i] = name
+            secStart[i] = start
+            secDur[i] = d
+            secHead = (i + 1) % RING
+            val a = sections.getOrPut(name) { LongArray(5) }
+            a[0] += d
+            a[1]++
+            if (d > a[2]) a[2] = d
+        }
+    }
+
+    /** A point in time worth seeing in the report (e.g. the player starting to move), shown as a section of 0ms. */
+    @JvmStatic fun mark(name: String) {
+        if (enabled) record(name, System.nanoTime(), 0L)
+    }
+
+    private fun longMessage(s: String, end: Long, d: Long) {
+        val name = normalize(s)
+        synchronized(lock) {
+            val i = msgHead
+            msgName[i] = name
+            msgEnd[i] = end
+            msgDur[i] = d
+            msgHead = (i + 1) % MSG_RING
+            val a = longMsgs.getOrPut(name) { LongArray(3) }
+            a[0]++
+            a[1] += d
+            if (d > a[2]) a[2] = d
+        }
+    }
+
+    /** "<<<<< Finished to Handler (android.os.Handler) {1a2b} com.x.Foo$1@3c4d: 0" -> "(android.os.Handler) com.x.Foo$1: 0" */
+    internal fun normalize(s: String): String {
+        var t = s.removePrefix("<<<<< Finished to ").removePrefix("Handler ")
+        t = t.replace(Regex("\\{[0-9a-f]+\\}"), "").replace(Regex("@[0-9a-f]+"), "")
+        return t.replace(Regex("\\s+"), " ").trim().take(140)
+    }
+
+    private fun onFrame(m: FrameMetrics, drop: Int) {
+        if (m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L) return
+        val total = m.getMetric(FrameMetrics.TOTAL_DURATION)
+        val gpu = m.getMetric(FrameMetrics.GPU_DURATION)
+        val deadline = m.getMetric(FrameMetrics.DEADLINE).takeIf { it > 0 } ?: 16_666_667L
+        val p = longArrayOf(
+            m.getMetric(FrameMetrics.UNKNOWN_DELAY_DURATION), m.getMetric(FrameMetrics.INPUT_HANDLING_DURATION),
+            m.getMetric(FrameMetrics.ANIMATION_DURATION), m.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION),
+            m.getMetric(FrameMetrics.DRAW_DURATION), m.getMetric(FrameMetrics.SYNC_DURATION),
+            m.getMetric(FrameMetrics.COMMAND_ISSUE_DURATION), m.getMetric(FrameMetrics.SWAP_BUFFERS_DURATION), gpu, total)
+        val intended = m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP)
+        val vsync = m.getMetric(FrameMetrics.VSYNC_TIMESTAMP)
+        // the UI thread's part of this frame, where its sections ran
+        val uiEnd = vsync + p[1] + p[2] + p[3] + p[4] + 1_000_000L
+        val isJank = total > deadline + 500_000L || gpu > deadline
+        synchronized(lock) {
+            frames++
+            dropped += drop
+            deadlineSum += deadline
+            val totalMs = total / 1_000_000L
+            for (b in buckets.indices) if (totalMs < buckets[b]) { hist[b]++; break }
+            if (!isJank) return
+            janky++
+            for (k in p.indices) phase[k] += p[k]
+            // sections of this frame, newest first, until before the frame's start
+            val inFrame = LinkedHashMap<String, Long>()
+            var n = 0
+            var i = (secHead - 1 + RING) % RING
+            while (n < RING) {
+                val name = secName[i] ?: break
+                val s = secStart[i]
+                if (s + secDur[i] < intended - 2_000_000L) break
+                if (s <= uiEnd) inFrame[name] = (inFrame[name] ?: 0L) + secDur[i]
+                i = (i - 1 + RING) % RING
+                n++
+            }
+            for ((name, d) in inFrame) {
+                val a = sections.getOrPut(name) { LongArray(5) }
+                a[3] += d
+                a[4]++
+            }
+            val scene = if (inFrame.isEmpty()) "(no section)" else inFrame.keys.sorted().joinToString("+")
+            val sc = scenes.getOrPut(scene) { LongArray(2) }
+            sc[0]++
+            sc[1] += total - deadline
+            // long messages that held the main thread just before this frame
+            val msgs = StringBuilder()
+            var j = (msgHead - 1 + MSG_RING) % MSG_RING
+            for (q in 0 until MSG_RING) {
+                val name = msgName[j] ?: break
+                if (msgEnd[j] < intended - 50_000_000L) break
+                if (msgEnd[j] <= vsync + 1_000_000L) msgs.append(" | msg ").append(ms(msgDur[j])).append(' ').append(name.take(70))
+                j = (j - 1 + MSG_RING) % MSG_RING
+            }
+            if (worst.size < 15 || total > worst.last().total) {
+                val sb = StringBuilder()
+                sb.append(ms(total)).append("ms/").append(ms(deadline))
+                for (k in 0 until 9) if (p[k] >= 500_000L) sb.append(' ').append(phaseNames[k]).append('=').append(ms(p[k]))
+                for ((name, d) in inFrame) sb.append(" [").append(name).append(' ').append(ms(d)).append(']')
+                sb.append(msgs)
+                worst.add(Worst(total, sb.toString()))
+                worst.sortByDescending { it.total }
+                while (worst.size > 15) worst.removeAt(worst.size - 1)
+            }
+        }
+    }
+
+    private fun ms(ns: Long): String = String.format(Locale.US, "%.1f", ns / 1e6)
+
+    @JvmStatic fun summaryLine(): String = synchronized(lock) {
+        if (frames == 0) "—" else String.format(Locale.US, "%d / %d (%.1f%%)", janky, frames, 100f * janky / frames)
+    }
+
+    /** The text report; [reset] starts a new recording. */
+    @JvmStatic fun report(reset: Boolean): String = synchronized(lock) {
+        val sb = StringBuilder()
+        val secs = (SystemClock.elapsedRealtime() - since) / 1000
+        sb.append("Siren frame report ").append(MainActivity.VERSION).append(' ').append(android.os.Build.MODEL)
+            .append(" refresh=").append(String.format(Locale.US, "%.0f", refreshHz)).append("Hz over ").append(secs).append("s\n")
+        if (frames > 0) sb.append("frames=").append(frames).append(" janky=").append(janky)
+            .append(String.format(Locale.US, " (%.1f%%)", 100f * janky / frames)).append(" listenerDropped=").append(dropped)
+            .append(" avgDeadline=").append(ms(deadlineSum / frames)).append("ms\n")
+        sb.append("total ms histogram:")
+        var lo = 0L
+        for (b in buckets.indices) {
+            sb.append(' ').append(lo).append(if (buckets[b] == Long.MAX_VALUE) "+" else "-${buckets[b]}").append('=').append(hist[b])
+            lo = buckets[b]
+        }
+        sb.append('\n')
+        if (janky > 0) {
+            sb.append("janky avg phases ms:")
+            for (k in phase.indices) sb.append(' ').append(phaseNames[k]).append('=').append(ms(phase[k] / janky))
+            sb.append('\n')
+        }
+        sb.append("sections (all: total ms, calls, avg, max | janky: ms, frames):\n")
+        for ((name, a) in sections.entries.sortedByDescending { it.value[3] }) {
+            sb.append("  ").append(name).append(": ").append(ms(a[0])).append(", ").append(a[1]).append(", ")
+                .append(ms(if (a[1] > 0) a[0] / a[1] else 0)).append(", ").append(ms(a[2]))
+                .append(" | ").append(ms(a[3])).append(", ").append(a[4]).append('\n')
+        }
+        sb.append("janky by scene (frames, ms over deadline):\n")
+        for ((name, a) in scenes.entries.sortedByDescending { it.value[1] }.take(12))
+            sb.append("  ").append(name).append(": ").append(a[0]).append(", ").append(ms(a[1])).append('\n')
+        sb.append("long main-thread messages (count, total ms, max ms):\n")
+        for ((name, a) in longMsgs.entries.sortedByDescending { it.value[1] }.take(15))
+            sb.append("  ").append(a[0]).append(", ").append(ms(a[1])).append(", ").append(ms(a[2])).append("  ").append(name).append('\n')
+        sb.append("worst frames:\n")
+        for (w in worst) sb.append("  ").append(w.text).append('\n')
+        if (reset) {
+            since = SystemClock.elapsedRealtime()
+            frames = 0; janky = 0; dropped = 0; deadlineSum = 0
+            hist.fill(0); phase.fill(0)
+            sections.clear(); scenes.clear(); longMsgs.clear(); worst.clear()
+        }
+        sb.toString()
+    }
+}

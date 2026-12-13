@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_size_cover_preview">カバー画面: プレビュー</string>
+    <string name="lyrics_size_cover_page">カバー画面: 歌詞画面</string>
+    <string name="lyrics_size_main_preview">メイン画面: プレビュー</string>
+    <string name="lyrics_size_main_page">メイン画面: 歌詞画面</string>
+    <string name="lyrics_size_preview">プレビュー</string>
+    <string name="lyrics_size_page">歌詞画面</string>
+    <string name="lyr_src_tistory">Tistory ブログ</string>
+    <string name="lyrics_info_details">詳細を見る</string>
+    <string name="lyrics_info_missed">結果なし: %1$s</string>
+    <string name="lyrics_info_open_page">ページを開く (%1$s)</string>
+    <string name="lyrics_trail_used">使用</string>
+    <string name="lyrics_trail_other">見つかったが未使用</string>
+    <string name="lyrics_trail_none">結果なし</string>
+    <string name="lyrics_trail_timeout">時間内に応答なし</string>
+    <string name="lyrics_trail_skipped">スキップ (最近結果なし)</string>
+    <string name="lyrics_trail_saved">保存済みの歌詞: 今回はソースに問い合わせていません (「もう一度探す」で問い合わせ)</string>
+    <string name="lyrics_trail_word">単語同期</string>
+    <string name="lyrics_trail_line">行同期</string>
+    <string name="lyrics_trail_plain">同期なし</string>
+    <string name="selftest_step_land">横向きにしてください（自動回転をオンに）</string>
+    <string name="selftest_step_port">縦向きにしてください</string>
+    <string name="selftest_step_unfold">開いてください</string>
+    <string name="selftest_step_fold">閉じてください（カバー画面で「上にスワイプして続ける」が出たらスワイプ）</string>
+    <string name="selftest_skip_step">スキップ</string>
+    <string name="selftest_sec_transitions">回転・折りたたみ</string>
+    <string name="lyrics_video_has_trans">この歌詞にはすでに翻訳があります。動画の行は翻訳のない同期歌詞にだけ付けます</string>
+</resources>

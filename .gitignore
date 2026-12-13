@@ -29,3 +29,4 @@ captures/
 # local machine values: never commit
 local.properties
 keystore.properties
+__pycache__/

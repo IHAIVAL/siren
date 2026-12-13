@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One line of the card widget's lyrics: the line and its Korean line under it, as long as they are (the sizes and
+     colours come with the text, CardLook.lyricLine; the gap between lines is this row's padding, set with them). -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_card_lyric_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:lineSpacingExtra="2dp"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp"
+    android:textColor="@color/widget_card_text" />

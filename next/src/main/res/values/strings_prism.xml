@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyr_src_ytm">YouTube Music (the song’s own lyrics)</string>
+    <string name="ytm_subscribe">Subscribe</string>
+    <string name="ytm_subscribed">Subscribed</string>
+    <string name="ytm_subscribed_toast">Subscribed on YouTube Music</string>
+    <string name="ytm_unsubscribed_toast">Unsubscribed on YouTube Music</string>
+    <string name="ytm_dislike">Dislike</string>
+    <string name="ytm_disliked_skip">Disliked. Skipping to the next song</string>
+</resources>

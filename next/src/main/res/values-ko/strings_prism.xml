@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyr_src_ytm">YouTube Music (곡 자체 가사)</string>
+    <string name="ytm_subscribe">구독</string>
+    <string name="ytm_subscribed">구독 중</string>
+    <string name="ytm_subscribed_toast">YouTube Music에서 구독했어요</string>
+    <string name="ytm_unsubscribed_toast">YouTube Music 구독을 취소했어요</string>
+    <string name="ytm_dislike">싫어요</string>
+    <string name="ytm_disliked_skip">싫어요를 표시하고 다음 곡으로 넘어가요</string>
+</resources>

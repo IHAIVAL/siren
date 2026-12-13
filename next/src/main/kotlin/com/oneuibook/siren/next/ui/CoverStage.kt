@@ -1,0 +1,117 @@
+package com.oneuibook.siren.next.ui
+
+import android.graphics.RectF
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import com.oneuibook.siren.next.art.Art
+import com.oneuibook.siren.next.layout.Box
+import com.oneuibook.siren.next.look.Stage
+
+/**
+ * The player's stage (look/Stage: album background, the track's mirror sheet, the cover) in the pane the
+ * canvas fills, the cover at [cover] (dp, in the pane's coordinates). [statusInset] (dp): the status bar over the pane's
+ * top. [phone]: a one-column player (old fullBleed). [mirror] fades the mirrors (the lyrics page keeps the cover alone).
+ * [wash]: the queue / info sheet up on the phone, the stage washed with the blurred cover (old drawSheetWash).
+ * [pour]: the phone's lyrics background, the cover page at [pourAt] blurred over the pane (old pourCover).
+ */
+@Composable
+fun CoverStage(
+    art: Art?, cover: Box, statusInset: Float, phone: Boolean,
+    modifier: Modifier = Modifier.fillMaxSize(), coverOnly: Boolean = false, mirror: Float = 1f,
+    pour: Float = 0f, pourAt: Box? = null, wash: Float = 0f,
+    /** The app's theme: the background is made for it (old fxState: Ui.dark). */
+    dark: Boolean = true,
+    /** The cover's corners, dp. */
+    radius: Float = 0f,
+    /** The cover's own strength: a Canvas clip over it takes its place (docs/CANVAS_PLAN.md 4.1); 1 without one. */
+    coverK: Float = 1f,
+) {
+    var tick by remember { mutableIntStateOf(0) }
+    val stage = remember { Stage { tick++ } }
+    val pane = remember { RectF() }
+    val box = remember { RectF() }
+    val pourBox = remember { RectF() }
+    Canvas(modifier) {
+        tick
+        val a = art ?: return@Canvas
+        val d = density
+        stage.coverRadius = radius * d
+        box.set(cover.l * d, cover.t * d, cover.r * d, cover.b * d)
+        drawIntoCanvas { cv ->
+            val c = cv.nativeCanvas
+            if (coverOnly) { stage.drawCover(c, a.cover, box, 1f); return@drawIntoCanvas }
+            pane.set(0f, 0f, size.width, size.height)
+            val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
+            stage.draw(c, a.cover, a.sheet, pane, box, d, statusInset * d, phone, mirrorK = mirror, pour = pour, pourAt = at, wash = wash, dark = dark, coverK = coverK)
+        }
+    }
+}
+
+/**
+ * What the cover turns over on (look/Stage.drawBed, old drawFlipBed): the cover's deep blur, darkened, over [region]
+ * (dp, in [modifier]'s box) and fading out under it as the turn [flip] comes in.
+ */
+@Composable
+fun FlipBed(art: Art?, region: com.oneuibook.siren.next.layout.Box, flip: Float, modifier: Modifier = Modifier.fillMaxSize()) {
+    val stage = remember { Stage { } }
+    val r = remember { RectF() }
+    Canvas(modifier) {
+        val a = art ?: return@Canvas
+        r.set(region.l * density, region.t * density, region.r * density, region.b * density)
+        drawIntoCanvas { stage.drawBed(it.nativeCanvas, a.cover, r, density, flip) }
+    }
+}
+
+/**
+ * The plateau's ground inside the card (look/Stage.drawGround): the player's background and, on one column, the mirror,
+ * as they lie at the card's place; [pane] and [cover] in dp from this canvas' corner.
+ */
+@Composable
+fun StageGround(art: Art?, pane: Box, cover: Box, phone: Boolean, mirror: Float, dark: Boolean, pour: Float = 0f, pourAt: Box? = null,
+                modifier: Modifier = Modifier.fillMaxSize()) {
+    var tick by remember { mutableIntStateOf(0) }
+    val stage = remember { Stage { tick++ } }
+    val paneR = remember { RectF() }
+    val box = remember { RectF() }
+    val pourBox = remember { RectF() }
+    Canvas(modifier) {
+        tick
+        val a = art ?: return@Canvas
+        val d = density
+        paneR.set(pane.l * d, pane.t * d, pane.r * d, pane.b * d)
+        box.set(cover.l * d, cover.t * d, cover.r * d, cover.b * d)
+        val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
+        drawIntoCanvas { stage.drawGround(it.nativeCanvas, a.cover, a.sheet, paneR, box, d, phone, mirror, dark, pour, at) }
+    }
+}
+
+/**
+ * The album background alone (look/Stage.drawBack, old drawImmersiveBack) over the whole of [modifier]'s box: the page
+ * under a two-column player, so the right half (lyrics, queue) sits on the same background as the left (old: the immersive
+ * background spans the whole player, b30 "5대5").
+ */
+@Composable
+fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize(), dark: Boolean = true,
+              /** b84 T1: the poured cover, as the cover's layer over this has it, while that layer fades. */
+              pour: Float = 0f, pourAt: Box? = null) {
+    var tick by remember { mutableIntStateOf(0) }
+    val stage = remember { Stage { tick++ } }
+    val pane = remember { RectF() }
+    val pourBox = remember { RectF() }
+    Canvas(modifier) {
+        tick
+        val a = art ?: return@Canvas
+        val d = density
+        pane.set(0f, 0f, size.width, size.height)
+        val at = pourAt?.let { pourBox.set(it.l * d, it.t * d, it.r * d, it.b * d); pourBox }
+        drawIntoCanvas { stage.drawBack(it.nativeCanvas, a.cover, pane, d, dark = dark, pour = if (at == null) 0f else pour, pourAt = at) }
+    }
+}

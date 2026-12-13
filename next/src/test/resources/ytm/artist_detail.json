@@ -1,0 +1,62 @@
+{"header":{"musicImmersiveHeaderRenderer":{
+  "title":{"runs":[{"text":"Vaundy"}]},
+  "description":{"runs":[{"text":"일본의 싱어송라이터. 2019년 데뷔."}]},
+  "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://yt3.googleusercontent.com/VAUNDY_PHOTO=w540-h225-p-l90-rj","width":540,"height":225}]}}},
+  "subscriptionButton":{"subscribeButtonRenderer":{"channelId":"UCVAUNDY","subscriberCountText":{"runs":[{"text":"261만"}]}}}
+ }},
+ "contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[
+  {"musicCarouselShelfRenderer":{
+    "header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"동영상"}]}}},
+    "contents":[{"musicTwoRowItemRenderer":{
+      "title":{"runs":[{"text":"怪獣の花唄 (MV)"}]},
+      "subtitle":{"runs":[{"text":"Vaundy"},{"text":" • "},{"text":"조회수 2.1억회"}]},
+      "navigationEndpoint":{"watchEndpoint":{"videoId":"UM9XNpgrqVk"}},
+      "thumbnailRenderer":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://i.ytimg.com/vi/UM9XNpgrqVk/hqdefault.jpg","width":400}]}}}}}]}},
+  {"musicShelfRenderer":{
+    "title":{"runs":[{"text":"노래","navigationEndpoint":{"browseEndpoint":{"browseId":"VLOLAK5uy_VAUNDYSONGS","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_PLAYLIST"}}}}}]},
+    "contents":[
+     {"musicResponsiveListItemRenderer":{
+       "playlistItemData":{"videoId":"KAIJU00001"},
+       "flexColumns":[
+        {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"怪獣の花唄","navigationEndpoint":{"watchEndpoint":{"videoId":"KAIJU00001"}}}]}}},
+        {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Vaundy","navigationEndpoint":{"browseEndpoint":{"browseId":"UCVAUNDY","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ARTIST"}}}}}]}}},
+        {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"재생 1.2억회"}]}}},
+        {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"strobo","navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_STROBO","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}}}]}}}],
+       "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://lh3.googleusercontent.com/STROBO_COVER=w60-h60-l90-rj","width":60}]}}}}},
+     {"musicResponsiveListItemRenderer":{
+       "playlistItemData":{"videoId":"ODORIKO001"},
+       "flexColumns":[
+        {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"踊り子","navigationEndpoint":{"watchEndpoint":{"videoId":"ODORIKO001"}}}]}}},
+        {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Vaundy"}]}}},
+        {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"재생 9800만회"}]}}},
+        {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"replica","navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_REPLICA","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}}}]}}}],
+       "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://lh3.googleusercontent.com/REPLICA_COVER=w60-h60-l90-rj","width":60}]}}}}}
+    ]}},
+  {"musicCarouselShelfRenderer":{
+    "header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"앨범"}]}}},
+    "contents":[
+     {"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"replica"}]},"subtitle":{"runs":[{"text":"앨범"},{"text":" • "},{"text":"2023"}]},
+      "navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_REPLICA","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}},
+      "thumbnailRenderer":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://lh3.googleusercontent.com/REPLICA_COVER=w226-h226-l90-rj","width":226}]}}}}},
+     {"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"strobo"}]},"subtitle":{"runs":[{"text":"앨범"},{"text":" • "},{"text":"2020"}]},
+      "navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_STROBO","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}},
+      "thumbnailRenderer":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://lh3.googleusercontent.com/STROBO_COVER=w226-h226-l90-rj","width":226}]}}}}}]}},
+  {"musicCarouselShelfRenderer":{
+    "header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"싱글"}]}}},
+    "contents":[
+     {"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"しわあわせ"}]},"subtitle":{"runs":[{"text":"2025"}]},
+      "navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_SHIWA","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}},
+      "thumbnailRenderer":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://lh3.googleusercontent.com/SHIWA_COVER=w226-h226-l90-rj","width":226}]}}}}}]}},
+  {"musicCarouselShelfRenderer":{
+    "header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Vaundy의 재생목록"}]}}},
+    "contents":[
+     {"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"Music Videos"}]},"subtitle":{"runs":[{"text":"재생목록"},{"text":" • "},{"text":"Vaundy"}]},
+      "navigationEndpoint":{"browseEndpoint":{"browseId":"VLPLVAUNDYMV","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_PLAYLIST"}}}},
+      "thumbnailRenderer":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://yt3.googleusercontent.com/MV_LIST=s192","width":192}]}}}}}]}},
+  {"musicCarouselShelfRenderer":{
+    "header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"팬들이 좋아할 만한 콘텐츠"}]}}},
+    "contents":[
+     {"musicTwoRowItemRenderer":{"title":{"runs":[{"text":"Yorushika"}]},"subtitle":{"runs":[{"text":"구독자 450만명"}]},
+      "navigationEndpoint":{"browseEndpoint":{"browseId":"UCYORUSHIKA","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ARTIST"}}}},
+      "thumbnailRenderer":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://yt3.googleusercontent.com/YORUSHIKA=w226-h226-p-l90-rj","width":226}]}}}}}]}}
+ ]}}}}]}}}

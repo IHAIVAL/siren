@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Canvas ambient glow settings + the player's temporary Canvas off (12-08) -->
+    <string name="canvas_ambient">動画まわりのアンビエント</string>
+    <string name="canvas_ambient_strength">アンビエントの強さ</string>
+    <string name="canvas_ambient_note">動画まわりの光は Canvas 動画の平均の色で作ったぼかし一枚です。強さは動画から離れた部分の明るさです。</string>
+    <string name="canvas_off_now">Canvas を一時的にオフ</string>
+    <string name="canvas_on_again">Canvas をオンに戻す</string>
+</resources>

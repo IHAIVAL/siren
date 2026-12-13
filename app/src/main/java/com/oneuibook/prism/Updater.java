@@ -21,7 +21,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * In-app updates from the project's GitHub releases: checks the latest release, offers it, downloads the APK with
+ * In-app updates from the project's GitHub releases: checks the latest release (an alpha build also looks at
+ * pre-releases), offers it, downloads the APK with
  * the system download manager and hands it to the package installer (the user confirms the install there; Android
  * asks once to allow installs from Prism). Releases are signed with the same key, so they install over this one.
  */
@@ -38,14 +39,18 @@ final class Updater {
 
     interface Cb { void done(Release newer, String error); }
 
+    /** A newer release the last check found (null: none known); the account menu's update tile shows a dot for it. */
+    static volatile Release known;
+
     /** Background check, at most once a day, only if the user leaves automatic checks on. */
     static void autoCheck(Activity a) {
         android.content.SharedPreferences p = MainActivity.prefs(a);
-        if (!p.getBoolean(PREF_AUTO, true) || "robolectric".equals(android.os.Build.FINGERPRINT)) return;
+        // (debug builds are signed with a CI debug key, so a release could never install over them: no daily offer)
+        if (BuildConfig.DEBUG || !p.getBoolean(PREF_AUTO, true) || "robolectric".equals(android.os.Build.FINGERPRINT)) return;
         long now = System.currentTimeMillis();
         if (now - p.getLong("update_last", 0) < DAY) return;
         p.edit().putLong("update_last", now).apply();
-        check((r, err) -> { if (r != null && !a.isFinishing() && !a.isDestroyed()) offer(a, r); });
+        check((r, err) -> { known = r; if (r != null && !a.isFinishing() && !a.isDestroyed()) offer(a, r); });
     }
 
     /** Fetches the latest release; calls back on the main thread with it if it is newer than this build. */
@@ -54,16 +59,21 @@ final class Updater {
             Release r = null;
             String err = null;
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL("https://api.github.com/repos/" + REPO + "/releases/latest").openConnection();
+                // a pre-release build (alpha channel, "0.1.0-alpha.2") also takes newer pre-releases; GitHub's
+                // releases/latest never returns one, so it reads the recent releases and picks the newest itself
+                boolean pre = isPrerelease(MainActivity.VERSION);
+                HttpURLConnection c = (HttpURLConnection) new URL("https://api.github.com/repos/" + REPO
+                        + (pre ? "/releases?per_page=30" : "/releases/latest")).openConnection();
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
                 c.setRequestProperty("Accept", "application/vnd.github+json");
                 c.setRequestProperty("User-Agent", "Siren-Android-Updater");
                 int code = c.getResponseCode();
                 if (code != 200) throw new Exception("HTTP " + code);
-                JSONObject o = new JSONObject(read(c.getInputStream()));
-                String tag = o.optString("tag_name").replaceFirst("^[vV]", "");
-                if (newer(tag, MainActivity.VERSION)) {
+                String body = read(c.getInputStream());
+                JSONObject o = pre ? pickRelease(new JSONArray(body)) : new JSONObject(body);
+                String tag = o == null ? "" : o.optString("tag_name").replaceFirst("^[vV]", "");
+                if (o != null && newer(tag, MainActivity.VERSION)) {
                     r = new Release();
                     r.version = displayVersion(tag);   // "9.5 A1A1" even when the tag is "v9.5-A1A1"
                     r.notes = o.optString("body");
@@ -216,12 +226,54 @@ final class Updater {
                 : v.trim().replaceFirst("^[vV]", "");
     }
 
-    /** a is newer than b: "9.5.31" > "9.5.30", "9.5 A1A1" > "9.5.31", "9.5 A1B1" > "9.5 A1A9". */
+    /** a is newer than b: "9.5.31" > "9.5.30", "9.5 A1A1" > "9.5.31", "9.5 A1B1" > "9.5 A1A9",
+     *  "0.1.0-alpha.2" > "0.1.0-alpha.1", "0.1.0" > "0.1.0-rc.1" (pre-release order as in SemVer 2.0). */
     static boolean newer(String a, String b) {
         long[] x = parseVersion(a), y = parseVersion(b);
         if (x == null || y == null) return false;
         for (int i = 0; i < 4; i++) if (x[i] != y[i]) return x[i] > y[i];
-        return false;
+        if (x[2] != 0) return false;
+        return comparePre(preRelease(a), preRelease(b)) > 0;
+    }
+
+    private static final Pattern PRE_VER = Pattern.compile("^[vV]?\\d+\\.\\d+(?:\\.\\d+)?-([0-9A-Za-z.\\-]+)(?:\\+.*)?$");
+
+    /** "alpha.2" for "0.1.0-alpha.2"; null for a full release ("0.1.0", "9.5 A1A1"). */
+    static String preRelease(String v) {
+        if (v == null || CODE_VER.matcher(v.trim()).matches()) return null;
+        Matcher m = PRE_VER.matcher(v.trim());
+        return m.matches() ? m.group(1) : null;
+    }
+
+    static boolean isPrerelease(String v) { return preRelease(v) != null; }
+
+    /** SemVer pre-release order: none (full release) is highest; dot parts compare numerically when both are numbers. */
+    static int comparePre(String a, String b) {
+        if (a == null || b == null) return a == null ? (b == null ? 0 : 1) : -1;
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < Math.min(x.length, y.length); i++) {
+            boolean nx = x[i].matches("\\d+"), ny = y[i].matches("\\d+");
+            int c;
+            if (nx && ny) c = new java.math.BigInteger(x[i]).compareTo(new java.math.BigInteger(y[i]));
+            else if (nx != ny) c = nx ? -1 : 1;
+            else c = x[i].compareTo(y[i]);
+            if (c != 0) return c;
+        }
+        return Integer.compare(x.length, y.length);
+    }
+
+    /** The newest published (not draft) release in a GitHub release list, pre-releases included; null if none. */
+    static JSONObject pickRelease(JSONArray list) {
+        JSONObject best = null;
+        String bestTag = null;
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o == null || o.optBoolean("draft")) continue;
+            String tag = o.optString("tag_name").replaceFirst("^[vV]", "");
+            if (parseVersion(tag) == null) continue;
+            if (best == null || newer(tag, bestTag)) { best = o; bestTag = tag; }
+        }
+        return best;
     }
 
     /** Converts GitHub release Markdown into clean, styled Android text without raw #, **, `, or [link](url) syntax. */
@@ -404,6 +456,8 @@ final class Updater {
     }
 
     private static long pending = -1;
+    /** The receiver waiting for the update download (one at a time). */
+    private static BroadcastReceiver downloadRx;
 
     /** Downloads the release APK, verifies package + signing certificate, then opens the system installer. */
     static void install(Activity a, Release r) {
@@ -439,6 +493,7 @@ final class Updater {
                 long id = i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
                 if (id != pending) return;
                 try { app.unregisterReceiver(this); } catch (Exception ignored) {}
+                if (downloadRx == this) downloadRx = null;
                 Uri apk = dm.getUriForDownloadedFile(id);
                 if (apk == null) { Toast.makeText(app, R.string.upd_failed, Toast.LENGTH_LONG).show(); return; }
                 if (!verifyDownloadedApk(app, apk, destFile)) {
@@ -452,6 +507,9 @@ final class Updater {
                 try { app.startActivity(in); } catch (Exception e) { Toast.makeText(app, R.string.upd_failed, Toast.LENGTH_LONG).show(); }
             }
         };
+        // (U1 9: a download started again replaces the receiver of the one before, which would otherwise stay registered)
+        if (downloadRx != null) { try { app.unregisterReceiver(downloadRx); } catch (Exception ignored) {} }
+        downloadRx = done;
         // the download manager is a system app, so its broadcast needs an exported receiver
         app.registerReceiver(done, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), Context.RECEIVER_EXPORTED);
     }

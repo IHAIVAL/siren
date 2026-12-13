@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Timing for transitions that grow the layout (fold -> unfold, and into BOOK / TABLETOP).
+  Read by FoldMotion.load(). Durations are in ms; the easing is FastOutSlowIn for every element.
+-->
+<FoldScene direction="expand">
+    <Transition duration="400" easing="fastOutSlowIn" />
+    <Element id="artwork" duration="400" />
+    <Element id="content" duration="350" />
+    <Element id="navigation" duration="350" />
+    <Element id="fade" duration="250" />
+</FoldScene>

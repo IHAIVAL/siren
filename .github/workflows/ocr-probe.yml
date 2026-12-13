@@ -1,0 +1,32 @@
+name: ocr-probe
+# burned-in lyric translations (thread "Extract burned-in video lyric translations", 2026-12-01): one run on CI, where
+# YouTube and Hugging Face can be reached, to pin the OCR models and check the steps the app takes
+on:
+  push:
+    branches: [claude/project-thread-rdht9u]
+    paths: ['.github/ocr/**', '.github/workflows/ocr-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg fonts-noto-cjk > /dev/null
+          pip install -q onnxruntime==1.32.0 numpy pillow scipy yt-dlp
+          SHA=$(git rev-parse --short HEAD)
+          python3 .github/ocr/probe.py "/tmp/ocr-out/$SHA" "$(cat .github/ocr/video.txt)" || true
+      - if: always()
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth=1 origin u1-shots
+          git checkout -q -B u1-shots FETCH_HEAD
+          mkdir -p ocr
+          cp -r "/tmp/ocr-out/$SHA" "ocr/$SHA" 2>/dev/null || { mkdir -p "ocr/$SHA"; echo "no output" > "ocr/$SHA/probe.txt"; }
+          git add -f ocr
+          git commit -q -m "OCR probe $SHA" || exit 0
+          for i in 1 2 3 4 5; do git push -q origin HEAD:u1-shots && break; git fetch -q origin u1-shots && git rebase -q FETCH_HEAD; done

@@ -1,0 +1,454 @@
+package com.oneuibook.siren.next.layout
+
+/**
+ * Where everything sits inside the plateau (§3.1), dp from the plateau's top-left. One function of the plateau's width
+ * and the two progress values that change its form, so every frame of a movement has an answer and nothing jumps:
+ *  - [compact] 0 → 1: full plateau → the lyrics page's compact plateau (no title; flat bar; quality left, output right;
+ *    the five buttons), rows evenly spaced with the same room above and below (user 12-05);
+ *  - [sheet] 0 → 1: → the block raised to the top while the queue / song info sheet is up (lyric pill; title with a
+ *    small ⏮ ⏯ ⏭ beside it; bar; times), the old phone's block on the plateau's background (user 12-05).
+ * An element a form does not show stays in a sensible place there with alpha 0, so it fades where it is.
+ *
+ * The full card is the old app's, per layout ([classic]); the compact and raised forms are the rewrite plan's (§3.1).
+ */
+object PlateauRows {
+    enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, LYRIC }
+
+    /** [sp]: the text size of a text part (0: none). */
+    data class Item(val box: Box, val alpha: Float, val sp: Float = 0f)
+
+    /**
+     * Which old card the full plateau is ([Classic.Rest]): its layout, its height, the rows cut on a short window on its
+     * side, and the short cover screen's smaller buttons.
+     */
+    data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false) {
+        companion object {
+            fun of(r: Classic.Rest) = Form(r.form, r.card.h, r.cardCut, r.shortCover)
+        }
+    }
+
+    /** The rows of one frame, plus how strongly the bar's wave shows (full plateau only, §3.1 "물결 없는 진행바"). */
+    /** [face]: where the card's background starts under the rows' top (the raised block's lyric line stands above it). */
+    data class Rows(val items: Map<Part, Item>, val height: Float, val wave: Float, val face: Float = 0f) {
+        operator fun get(p: Part): Item = items.getValue(p)
+    }
+
+    const val FULL_H = 222f
+    /** The raised block: from 4dp under the status bar to 8dp over the sheet's head (old sheetTop, 156dp under the bar). */
+    const val MINI_H = 144f
+
+    /** Content's side padding; the ＋ ♡ ⋮ group's distance from the right edge (its 40dp boxes have their own slack). */
+    const val PAD = 16f
+    const val ACTIONS_IN = 6f
+    /** The bar's touch band around its line. */
+    const val BAR_TOUCH = 16f
+
+    /**
+     * The buttons' glyphs, dp, whatever their touch boxes are (old Icons.IconView.sizeDp: ⏯ 48 on a phone-shaped card, 42
+     * on the cover screen, 44 on the wide cards; ⏮ ⏭ 36; shuffle / repeat 23; ＋ ♡ ⋮ 24). An [Item]'s sp holds its glyph's
+     * size. Ally QA 12-06: Next sized them by their boxes, ⏯ a fifth bigger than old on the phone.
+     */
+    /**
+     * 2.0.0 b68 item 29 (user "플래토 재생 다음 이전 버튼만 조금 더 키우기"): ⏯ ⏮ ⏭ a seventh bigger on every form (full
+     * card, small plateau, raised block, folded bar); shuffle / repeat and ＋ ♡ ⋮ keep their sizes, the touch boxes too.
+     */
+    const val TRANSPORT_UP = 1.15f
+    const val PLAY_DP = 48f * TRANSPORT_UP
+    const val PLAY_COVER_DP = 42f * TRANSPORT_UP
+    const val PLAY_WIDE_DP = 44f * TRANSPORT_UP
+    const val SKIP_DP = 36f * TRANSPORT_UP
+    const val SIDE_DP = 23f
+    const val ACTION_DP = 24f
+    /** Shuffle / repeat when on: white and slightly larger (§3.1). */
+    const val ON_SCALE = 1.12f
+    /** Text size over its row's height: title 22sp / 34dp, artist 16.5 / 26, the small labels 12.5 / 20, the lyric pill 15.3 / 37 (old 17sp line at 0.9). */
+    const val TITLE_SP = 22f / 34f
+    const val ARTIST_SP = 16.5f / 26f
+    const val LABEL_SP = 12.5f / 20f
+    const val LYRIC_SP = 15.3f / 37f
+
+    /**
+     * The rows of a plateau [w] wide: the full card [form] (moving to [to] by [k] while the player expands from a split),
+     * then [sheet] as above. (b67, user "축소 플래토 안하기로 했잖아": the lyrics page has the whole card too; its
+     * compact form is gone)
+     */
+    fun of(w: Float, sheet: Float, form: Form = Form(), to: Form = form, k: Float = 0f, fold: Float = 0f, compact: Float = 0f): Rows {
+        val s = sheet.coerceIn(0f, 1f)
+        val c = compact.coerceIn(0f, 1f)
+        val f = if (to == form || k <= 0f) classic(w, form) else if (k >= 1f) classic(w, to) else mix(classic(w, form), classic(w, to), k)
+        val cf = if (c <= 0f) f else if (to == form || k <= 0f) compactForm(w, form) else if (k >= 1f) compactForm(w, to) else mix(compactForm(w, form), compactForm(w, to), k)
+        val a = mix(mix(f, cf, c), folded(w), fold.coerceIn(0f, 1f))
+        return mix(a, mini(w, form), s)
+    }
+
+
+    /**
+     * The card folded to one row, old FoldBar (the music bar over the folded card on a phone on its side, two-column
+     * lyrics): title 14sp from 20dp in, its baseline 2.5dp over the middle; artist 12sp, baseline 13.5 under the middle; the
+     * remaining time 12.5sp on that line, ending 26dp before ⏯'s middle; ⏯ 21dp, its middle 34dp from the right; the text
+     * ends 4dp before ⏯'s 40dp box. No bar: the time played tints the face from the left. 53.7dp tall (the folded card).
+     */
+    private fun folded(w: Float): Rows = Builder(w).run {
+        val h = FOLD_H
+        val cy = h / 2f
+        val playCx = w - 14f - 20f
+        val textR = playCx - 20f - 4f
+        val timeR = playCx - 20f - 6f
+        // (a line's middle from its baseline: Roboto's ascent 0.928 and descent 0.244 of the size)
+        fun mid(baseline: Float, sp: Float) = baseline - 0.928f * sp + 1.172f * sp / 2f
+        val titleCy = mid(cy - 2.5f, 14f); val subCy = mid(cy + 13.5f, 12f); val timeCy = mid(cy + 13.5f, 12.5f)
+        put(Part.TITLE, Box(20f, titleCy - 10f, textR, titleCy + 10f), sp = 14f)
+        put(Part.ARTIST, Box(20f, subCy - 9f, textR - FOLD_TIME_W, subCy + 9f), sp = 12f)
+        put(Part.REMAIN, Box(timeR - FOLD_TIME_W, timeCy - 9f, timeR, timeCy + 9f), sp = 12.5f)
+        val right = timeR
+        hidden(Part.ELAPSED, Box(20f, timeCy - 9f, 64f, timeCy + 9f))
+        hidden(Part.QUALITY, Box(64f, timeCy - 9f, right - 46f, timeCy + 9f))
+        hidden(Part.DEVICE, Box(w / 2, timeCy - 9f, right, timeCy + 9f))
+        hidden(Part.ACTIONS, Box.square(right - 38f, h / 2 - 19f, 38f))
+        bar(h - 2f, 0f)
+        put(Part.PLAY, Box.square(playCx - 20f, cy - 20f, 40f), sp = FOLD_PLAY_DP)
+        hidden(Part.PREV, Box.square(playCx - 20f, cy - 20f, 40f))
+        hidden(Part.NEXT, Box.square(playCx - 20f, cy - 20f, 40f))
+        hidden(Part.SHUFFLE, Box.square(20f, h / 2 - 19f, 38f))
+        hidden(Part.REPEAT, Box.square(playCx - 20f, cy - 20f, 40f))
+        hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
+        rows(h, 0f)
+    }
+
+    const val FOLD_H = 53.7f
+    /** Old FoldBar: the remaining time's room on the artist's line, and ⏯'s glyph (21dp paused, 22 playing). */
+    const val FOLD_TIME_W = 58f
+    const val FOLD_PLAY_DP = 21.5f * TRANSPORT_UP
+
+    fun height(sheet: Float, form: Form = Form(), compact: Float = 0f): Float = lerp(lerp(form.h, compactH(form), compact), MINI_H, sheet)
+
+    /**
+     * The small plateau's height for the card [f] (old miniTop..miniBottom): from 24dp above the bar's line down to the
+     * card's foot, the card's lower part without its title rows. (2.0.0 b68 item 22, user "축소 플래토 꺼내쓰자": back for
+     * the tablet's panes, where the whole card and the strip under it left the cover no room; the lyrics page keeps the
+     * whole card, b67)
+     */
+    fun compactH(f: Form): Float = f.h - barLine(f) + MINI_PLATE_TOP
+
+    /** Old MINI_PLATE_TOP_DP: the small plateau's top above its bar's line. */
+    const val MINI_PLATE_TOP = 24f
+
+    /** The full card's bar line from its top, for [f]. */
+    private fun barLine(f: Form): Float = classic(320f, f)[Part.BAR].box.cy
+
+    /** A part going away is gone in the first [FADE] of the movement, one coming in shows in the last [FADE]. */
+    const val FADE = 0.4f
+
+    private fun mix(a: Rows, b: Rows, k: Float): Rows = if (k <= 0f) a else if (k >= 1f) b else Rows(
+        a.items.mapValues { (p, x) -> val y = b[p]; Item(lerp(x.box, y.box, k), fade(x.alpha, y.alpha, k), lerp(x.sp, y.sp, k)) },
+        lerp(a.height, b.height, k), lerp(a.wave, b.wave, k), lerp(a.face, b.face, k),
+    )
+
+    private fun fade(from: Float, to: Float, k: Float): Float = when {
+        to < from -> lerp(from, to, (k / FADE).coerceAtMost(1f))
+        to > from -> lerp(from, to, ((k - (1f - FADE)) / FADE).coerceAtLeast(0f))
+        else -> from
+    }
+
+    private class Builder(val w: Float) {
+        val m = LinkedHashMap<Part, Item>()
+        fun put(p: Part, b: Box, alpha: Float = 1f, sp: Float = defaultSp(p, b)) { m[p] = Item(b, alpha, sp) }
+        fun hidden(p: Part, b: Box) = put(p, b, 0f)
+
+        /**
+         * The five buttons evenly spaced on one row centred at [cy], shuffle and repeat at the content's ends: play [play]dp,
+         * ⏮⏭ [skip]dp, shuffle / repeat [side]dp boxes (a box never wider than the spacing, so none overlap).
+         */
+        fun transport(cy: Float, play: Float, skip: Float, side: Float) {
+            val left = PAD + side / 2
+            val step = (w - PAD - side / 2 - left) / 4
+            fun at(p: Part, i: Int, size: Float) { val z = minOf(size, step); put(p, Box.square(left + i * step - z / 2, cy - z / 2, z)) }
+            at(Part.SHUFFLE, 0, side); at(Part.PREV, 1, skip); at(Part.PLAY, 2, play); at(Part.NEXT, 3, skip); at(Part.REPEAT, 4, side)
+        }
+
+        fun bar(y: Float, alpha: Float = 1f, l: Float = PAD) = put(Part.BAR, Box(l, y - BAR_TOUCH, w - l, y + BAR_TOUCH), alpha)
+
+        /** ＋ alone (old plateau: ♡ and ⋮ are elsewhere, user 12-02), a [size] box at the top right, centred at [cy]. */
+        fun actions(cy: Float, size: Float, alpha: Float = 1f, right: Float = ACTIONS_IN) =
+            put(Part.ACTIONS, Box(w - right - size, cy - size / 2, w - right, cy + size / 2), alpha)
+
+        fun titleRight(size: Float) = w - ACTIONS_IN - size - 4f
+
+        fun times(cy: Float, alpha: Float, qualityAlpha: Float, quality: Box? = null) {
+            val h = 20f
+            val t = cy - h / 2
+            put(Part.ELAPSED, Box(PAD, t, PAD + 64f, t + h), alpha)
+            put(Part.REMAIN, Box(w - PAD - 64f, t, w - PAD, t + h), alpha)
+            put(Part.QUALITY, quality ?: Box(PAD + 64f, t, w - PAD - 64f, t + h), qualityAlpha)
+        }
+
+        /** The old card's times: 12sp in 16dp rows [inset] from the sides, the quality badge (22dp) between them (U1 3.3). */
+        fun times(cy: Float, inset: Float, alpha: Float, qualityAlpha: Float) {
+            put(Part.ELAPSED, Box(inset, cy - 8f, inset + 52.2f, cy + 8f), alpha, sp = 12f)
+            put(Part.REMAIN, Box(w - inset - 52.2f, cy - 8f, w - inset, cy + 8f), alpha, sp = 12f)
+            put(Part.QUALITY, Box(inset + 58f, cy - 11f, w - inset - 58f, cy + 11f), qualityAlpha, sp = 12f)
+        }
+
+        fun rows(h: Float, wave: Float, face: Float = 0f) = Rows(m, h, wave, face)
+    }
+
+    /**
+     * The full card as the old app laid it out (layoutBleed / layoutWide, values from its own layout dump, test resources
+     * ref_layout.tsv; PlateauRowsTest checks them):
+     *  - phone-shaped panes ([Classic.Form.BLEED], [Classic.Form.BLEED_SIDE]): title 24sp 20dp down (11 beside the
+     *    pages), artist 16.5sp, ＋ 48dp at the right; the bar 72dp under the title's top; the times 12sp under it with the
+     *    quality between them; shuffle · ⏮ · ⏯ · ⏭ · repeat (44 · 72 · 88 · 72 · 44, the cover screen 64 / 80, beside the
+     *    pages 72 / 72), ⏮ ⏭ spaced from ⏯ by min(108, a quarter of the pane), never into shuffle / repeat;
+     *  - wide panes ([Classic.Form.TWO_COL], [Classic.Form.PHONE_SIDE], [Classic.Form.V4] at 0.92): title 22sp 18dp down
+     *    (13 on v4), ＋ 38dp, the bar 86dp under the title (76 phone on its side, 72 v4), the buttons 40 · 54 · 66 evenly
+     *    stepped about the middle.
+     */
+    /**
+     * ⏯ and ⏮ ⏭ on a phone-shaped card [w] wide (old measureBleed / layoutBleed: play 88 (cover screen 80), prev / next
+     * 72 (64); a narrow pane takes them in so they keep 8dp beside shuffle / repeat and beside play: play down to 78 (72),
+     * prev / next down to 48; diff item 11). Beside the pages the same sizes, and play's box comes in to clear the times
+     * row above it (old `clear`: twice the way from the times' foot less 4dp to the row's middle, 72dp there; the glyph
+     * keeps its size). Ally QA 12-06, 폴드 울트라 unfolded: prev / next were 72dp where the old pane has 48.
+     */
+    private fun bleedSizes(w: Float, f: Form, ctrl: Float = bleedCtrl(f)): Pair<Float, Float> {
+        val W = w + 2f * Layout.FLOAT
+        var play = maxOf(if (f.cover) 72f else 78f, minOf(if (f.cover) 80f else 88f, 2f * (W / 2f - 24f - 112f)))
+        val skip = maxOf(48f, minOf(if (f.cover) 64f else 72f, W / 2f - 24f - 64f - play / 2f))
+        val clear = 2f * (ctrl - (BLEED_TIMES + 8f - 4f))
+        if (play > clear && clear >= PLAY_DP + 12f) play = clear
+        return play to skip
+    }
+
+    /** The transport's middle under the bar's top on a phone-shaped card (old ctrlY − seekY). */
+    private fun bleedCtrl(f: Form) = if (f.kind == Classic.Form.BLEED_SIDE) 75f else if (f.cover) 90f else Classic.BLEED_TIMES_UP + 28f
+
+    /** The times' middle under the bar's top there (16dp high). */
+    private const val BLEED_TIMES = 35f
+
+    private fun classic(w: Float, f: Form): Rows = Builder(w).run {
+        val k = f.kind
+        if (k == Classic.Form.BLEED || k == Classic.Form.BLEED_SIDE) {
+            val side = k == Classic.Form.BLEED_SIDE
+            val title = Classic.bleedPad(side)
+            val plus = 48f
+            val plusCy = title + 16.7f
+            actions(plusCy, plus, right = 8f)
+            val tr = w - 8f - plus - 4.2f
+            put(Part.TITLE, Box(16f, title, tr, title + 33.9f), sp = 24f)
+            put(Part.ARTIST, Box(16f, title + 33.9f, tr, title + 59.8f), sp = 16.5f)
+            // (the bar 72dp under the title's top, as 0.20.0; user 12-12 "재생바와 아티스트 사이 간격 복구")
+            val seek = title + 72f
+            // (the old bar's line runs near its view's foot, h − 7dp, the view starting 12dp above seekY: seekY + 14.1;
+            // b30 compare: Next's line was 14dp too high)
+            bar(seek + BLEED_LINE, l = 16f)
+            times(seek + BLEED_TIMES, 16f, 1f, 1f)
+            hidden(Part.DEVICE, Box(w / 2, seek + 25f, w - 16f, seek + 45f))
+            val ctrl = seek + bleedCtrl(f)
+            val W = w + 2f * Layout.FLOAT
+            val (play, p) = bleedSizes(w, f)
+            val sideB = 44.2f
+            val maxGap = W / 2f - p / 2f - 24f - sideB - 8f
+            val minGap = (p + play) / 2f + 8f
+            val gap = maxOf(minGap, minOf(minOf(108f, W / 4f), maxGap))
+            val cx = w / 2f
+            put(Part.SHUFFLE, Box.square(8f, ctrl - sideB / 2, sideB))
+            put(Part.PREV, Box.square(cx - gap - p / 2, ctrl - p / 2, p))
+            put(Part.PLAY, Box.square(cx - play / 2, ctrl - play / 2, play), sp = if (f.cover) PLAY_COVER_DP else PLAY_DP)
+            put(Part.NEXT, Box.square(cx + gap - p / 2, ctrl - p / 2, p))
+            put(Part.REPEAT, Box.square(w - 8f - sideB, ctrl - sideB / 2, sideB))
+            hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
+            return@run rows(f.h, 1f)
+        }
+        if (k == Classic.Form.STAGE) {
+            // (old layoutWide stage 3: title 14 down at 16sp, artist 24 under it at 14sp, ＋ 38 at 8 from the right, the
+            // bar at 90 (12 in), times 22 under it, the transport at 166, steps as the old card: (seek width − prev) / 4,
+            // never under (prev + play) / 2 + 4 nor over 84)
+            val ci = 12f
+            actions(6.8f + 19f, 38f, right = 8f)
+            val tr = w - 8f - 38f - 12.6f
+            put(Part.TITLE, Box(ci, 14f, tr, 38f), sp = 16f)
+            put(Part.ARTIST, Box(ci, 38f, tr, 58f), sp = 14f)
+            val seek = 90f
+            bar(seek + WIDE_LINE, l = ci)
+            times(seek + 22f, ci, 1f, 1f)
+            hidden(Part.DEVICE, Box(w / 2, seek + 12f, w - ci, seek + 32f))
+            val ctrl = 166f
+            val sideB = 40f; val prevB = 54.1f; val playB = 65.9f
+            val minStep = (prevB + playB) / 2f + 4f
+            val step = minOf(maxOf(84f, minStep), maxOf(minStep, (w - 2f * ci - prevB) / 4f))
+            val cx = w / 2f
+            put(Part.SHUFFLE, Box.square(cx - 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
+            put(Part.PREV, Box.square(cx - step - prevB / 2, ctrl - prevB / 2, prevB))
+            put(Part.PLAY, Box.square(cx - playB / 2, ctrl - playB / 2, playB), sp = PLAY_WIDE_DP)
+            put(Part.NEXT, Box.square(cx + step - prevB / 2, ctrl - prevB / 2, prevB))
+            put(Part.REPEAT, Box.square(cx + 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
+            hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
+            return@run rows(f.h, 1f)
+        }
+        val v4 = k == Classic.Form.V4
+        val sc = if (v4) Classic.V4_SCALE else 1f
+        val title = if (v4) 13.4f else 18f
+        val plus = 38f * sc
+        // (one card wherever it stands: 24dp inside, ＋ 20 from the right. The old card under its cover on two columns was
+        // 12 and 8, ref_layout *_lyrics; b42, user "이동하면서 내부 요소 정렬도 바뀜")
+        val ci = 24f
+        val pr = 20f
+        actions(title + (if (v4) 12.9f else 15f), plus, right = pr + 38f * (1f - sc))
+        val tr = w - pr - 38f - 11.8f
+        put(Part.TITLE, Box(ci, title, tr, title + 30.1f), sp = 22f * sc)
+        put(Part.ARTIST, Box(ci, title + 32f, tr, title + 56f), sp = 16.5f * sc)
+        val seek = title + (if (v4) 72f else if (k == Classic.Form.PHONE_SIDE) 76f else 86f)
+        bar(seek + WIDE_LINE, l = ci)
+        times(seek + 22f, ci, 1f, 1f)
+        hidden(Part.DEVICE, Box(w / 2, seek + 12f, w - ci, seek + 32f))
+        // (0.0.7 feedback 15, "커버 가로에서 음질표기 좀 너무 붙네": on a phone-sized window on its side the transport stood
+        // so high its glyphs met the times and quality row; it stands PHONE_SIDE_ROOM lower, the card as much taller)
+        val ctrl = seek + (if (v4) 68f else 82f - f.cut - (if (k == Classic.Form.PHONE_SIDE) 6f - PHONE_SIDE_ROOM else 0f))
+        val sideB = 40f * sc
+        val prevB = 54.1f * sc
+        val playB = 65.9f * sc
+        val minStep = maxOf(36f, (prevB + playB) / 2f + 2f)
+        val step = minOf(maxOf(84f, minStep), maxOf(minStep, (w - 2f * ci - prevB) / 4f))
+        val cx = w / 2f
+        put(Part.SHUFFLE, Box.square(cx - 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
+        put(Part.PREV, Box.square(cx - step - prevB / 2, ctrl - prevB / 2, prevB))
+        put(Part.PLAY, Box.square(cx - playB / 2, ctrl - playB / 2, playB), sp = PLAY_WIDE_DP)
+        put(Part.NEXT, Box.square(cx + step - prevB / 2, ctrl - prevB / 2, prevB))
+        put(Part.REPEAT, Box.square(cx + 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
+        hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
+        rows(f.h, 1f)
+    }
+
+    /**
+     * The old bar's line below seekY: its Seek view's line is 7dp over the view's foot; the full-bleed card puts the view
+     * 12dp above seekY (33.1dp tall), the wide card its foot 10dp under seekY.
+     */
+    const val BLEED_LINE = 14.1f
+    /**
+     * The phone-on-its-side card's room between the times row and the transport, over 0.20.0's (0.0.7 feedback 15); 4dp
+     * more with ⏯'s bigger glyph (b68 item 29), so its top stays 2dp under the times there.
+     */
+    const val PHONE_SIDE_ROOM = 12f
+    const val WIDE_LINE = 3f
+
+    /** A text part's size from its row's height (the compact and raised forms; the full card names its sizes). */
+    private fun defaultSp(p: Part, b: Box): Float = when (p) {
+        Part.TITLE -> b.h * TITLE_SP
+        Part.ARTIST -> b.h * ARTIST_SP
+        Part.ELAPSED, Part.REMAIN, Part.QUALITY, Part.DEVICE -> b.h * LABEL_SP
+        Part.LYRIC -> b.h * LYRIC_SP
+        Part.PLAY -> PLAY_DP
+        Part.PREV, Part.NEXT -> SKIP_DP
+        Part.SHUFFLE, Part.REPEAT -> SIDE_DP
+        Part.ACTIONS -> ACTION_DP
+        else -> 0f
+    }
+
+    /**
+     * The small plateau for the card [f] (old oneLookRows / miniPlate; restored in 2.0.0 b68 for the tablet's panes): the
+     * card's own height from 24dp over its bar's line ([compactH]), the card's own five buttons (same sizes and places
+     * across), the bar flat, the quality at the left and the output at the right of one label row; the rows evenly spaced
+     * with the same room above the bar's line, between the rows and under the play glyph (plan, user 12-05).
+     */
+    private fun compactForm(w: Float, f: Form = Form()): Rows {
+        val full = classic(w, f)
+        val h = compactH(f)
+        val glyph = full[Part.PLAY].sp
+        val room = ((h - LABEL_ROW - glyph) / 4f).coerceAtLeast(4f)
+        val line = room
+        val labelCy = line + room + LABEL_ROW / 2f
+        val buttonsCy = labelCy + LABEL_ROW / 2f + room + glyph / 2f
+        val up = full[Part.BAR].box.cy - line
+        val lt = labelCy - LABEL_ROW / 2f
+        val lb = labelCy + LABEL_ROW / 2f
+        return Builder(w).run {
+            for (p in listOf(Part.TITLE, Part.ARTIST, Part.ACTIONS, Part.LYRIC)) hidden(p, full[p].box.offset(0f, -up))
+            bar(line, l = full[Part.BAR].box.l)
+            times(labelCy, 0f, 1f, quality = Box(PAD, lt, w / 2, lb))
+            put(Part.DEVICE, Box(w / 2, lt, w - PAD, lb))
+            for (p in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT)) {
+                val b = full[p].box
+                put(p, b.offset(0f, buttonsCy - b.cy), sp = full[p].sp)
+            }
+            rows(h, 0f)
+        }
+    }
+
+    /** The small plateau's label row (quality, output). */
+    private const val LABEL_ROW = 20f
+
+    /**
+     * The raised block (sheet up), as the old phone's (user 12-05 screenshot, "이거에 배경만 넣어"), now on the plateau's
+     * background: the live lyric line as a pill centred on top; title / artist at 0.8 of their size on the left of one
+     * row, a small ⏮ ⏯ ⏭ (0.62 of their size) at its right; the flat progress bar; the times under it with the quality
+     * between them (user 12-05). Shuffle, repeat, ＋ ♡ ⋮ and the output fade where they go.
+     */
+    private fun mini(w: Float, f: Form): Rows = Builder(w).run {
+        // (old layoutMini under `top`: the line's pill ends 50dp down, the row's middle at 82, the bar's line 38 under it,
+        // the times 14 under the line, the sheet at 156; the block starts MINI_TOP under `top`. Ally QA 12-06: the block's
+        // content sat 8.5dp lower than the old one)
+        put(Part.LYRIC, Box(PAD, MINI_PILL_TOP, w - PAD, MINI_PILL_TOP + MINI_PILL_H))
+        val row = MINI_ROW
+        // (b83 item 1, user 12-12 "제목 텍스트 좀 키워주기" / "시간 없애고 음질은 아티스트 옆으로": the title at the full
+        // card's 34dp row (was 0.8 of it), the artist's 21dp row under it, the two centred on the buttons' row; no times
+        // row; the quality right after the artist's name on its row (Plateau draws it there, dimmer, shortened first);
+        // the bar's line 130dp down, 14 over the block's foot. Was: 0.8, the times and the quality 14dp under the bar)
+        val half = (MINI_TITLE_H + MINI_ARTIST_H) / 2
+        // (the title's room ends at ⏮ ⏯ ⏭'s 3 × 44dp; ＋ is not in the raised block)
+        val right = minOf(w - PAD - 3 * 44f, PAD + (w - 76f) * MINI_TITLE_SCALE)
+        put(Part.TITLE, Box(PAD, row - half, right, row - half + MINI_TITLE_H))
+        val artist = Box(PAD, row - half + MINI_TITLE_H, right, row + half)
+        put(Part.ARTIST, artist)
+        put(Part.QUALITY, artist, sp = artist.h * LABEL_SP)
+        actions(row, 40f, 0f)
+        val line = MINI_LINE
+        bar(line)
+        hidden(Part.ELAPSED, Box(PAD, line + 4f, PAD + 64f, line + 24f))
+        hidden(Part.REMAIN, Box(w - PAD - 64f, line + 4f, w - PAD, line + 24f))
+        hidden(Part.DEVICE, Box(w / 2, line + 4f, w - PAD, line + 24f))
+        fun at(p: Part, cx: Float, size: Float, glyph: Float) = put(p, Box.square(cx - size / 2, row - size / 2, size), sp = glyph)
+        // (old: ⏯ comes to 68dp × 0.62 (the cover screen 64), ⏮ ⏭ shrink by the same share of their own size, the
+        // glyphs with their buttons)
+        // (the old card's own sizes, its transport 94dp under the bar: the raised block is the old block whatever the
+        // full card's rows are now)
+        val (playFull, skipFull) = bleedSizes(w, f, if (f.kind == Classic.Form.BLEED_SIDE) 75f else if (f.cover) 90f else 94f)
+        val play = (if (f.cover) 64f else 68f) * MINI_TRANSPORT_SCALE
+        val ts = play / playFull
+        at(Part.NEXT, w - 38f, skipFull * ts, SKIP_DP * ts)
+        at(Part.PLAY, w - 82f, play, (if (f.cover) PLAY_COVER_DP else PLAY_DP) * ts)
+        at(Part.PREV, w - 126f, skipFull * ts, SKIP_DP * ts)
+        hidden(Part.SHUFFLE, Box.square(PAD + 4f, row - 24f, 48f))
+        hidden(Part.REPEAT, Box.square(w - PAD - 52f, row - 24f, 48f))
+        // (b32, user "곡 정보, 다음재생 띄울때 가사를 플래토 안에 놓지 말것(.20.0 참조)": the background from the title's row
+        // to the times, the lyric line above it on its own, as the old block's line stood on the cover)
+        rows(MINI_H, 0f, MINI_FACE)
+    }
+
+    /** b83 item 1: the quality stands on the artist's row (the raised block): its box is the artist's. */
+    fun qualityOnArtist(artist: Box, quality: Box): Boolean =
+        kotlin.math.abs(artist.t - quality.t) < 1f && kotlin.math.abs(artist.l - quality.l) < 1f && kotlin.math.abs(artist.b - quality.b) < 1f
+    /** b83 item 1: the gap after the artist's name and the least room the quality is drawn in (dp). */
+    const val QUALITY_GAP = 8f
+    const val QUALITY_MIN = 36f
+
+    /** The raised block starts this far under the status bar; the sheet's head (the strip) [SHEET_TOP] under it (old sheetTop). */
+    const val MINI_TOP = 4f
+    const val SHEET_TOP = 156f
+    /** The row's middle in the raised block (old cRowCy = top + 82). */
+    const val MINI_ROW = 82f - MINI_TOP
+    const val MINI_PILL_H = 37f
+    /**
+     * The raised block's background starts 53dp under the status bar (old: 3dp under the lyric line's pill, which ended
+     * 50dp down, cLineTop + 42); the line's own box ends [MINI_LINE_GAP] over it (b42, user "가사랑 플래토 너무 붙어있음").
+     */
+    const val MINI_FACE = 53f - MINI_TOP
+    const val MINI_LINE_GAP = 12f
+    const val MINI_PILL_TOP = MINI_FACE - MINI_LINE_GAP - MINI_PILL_H
+    /** b83 item 1: the title at the full card's size in the raised block (was 0.8). */
+    const val MINI_TITLE_SCALE = 1f
+    const val MINI_TITLE_H = 34f
+    const val MINI_ARTIST_H = 21f
+    /** b83 item 1: the raised block's bar line (its times row is gone). */
+    const val MINI_LINE = 130f
+    const val MINI_TRANSPORT_SCALE = 0.62f
+}

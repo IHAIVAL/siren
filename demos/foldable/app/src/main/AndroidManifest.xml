@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      resizeableActivity: split screen, pop-up windows and both screens of a foldable.
+      configChanges: only the size-related changes are handled in place, so a fold/unfold or rotation keeps the
+      composition and can be animated. Other changes (locale, dark mode, font scale, density...) still re-create the
+      activity; the ViewModels and saved state restore it.
+    -->
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:resizeableActivity="true"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.FoldableMusicPlayer">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:exported="true">
+            <layout
+                android:minWidth="280dp"
+                android:minHeight="280dp" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

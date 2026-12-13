@@ -1,0 +1,102 @@
+# Siren Next (docs/APP_REWRITE.md): unit tests (debug) + the test APK of the next/ module on every push of the rebuild
+# branch. The test APK is the release-style "fast" build (speed plan S1: R8, not debuggable, Siren Next's package).
+# The APK also goes onto branch u1-shots under next/ (artifact downloads are blocked for the sessions) with a row in
+# next/index.tsv. It signs with the same cached CI debug key as debug-apk.yml, so each build installs over the last.
+name: next
+on:
+  push:
+    branches: [claude/project-thread-l26hjx, claude/project-thread-7zg12p, claude/project-thread-7higg8]
+    paths: ['next/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: next-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: siren-ci-debug-keystore-v2
+      - run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-next-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" > /dev/null
+      - run: |
+          echo "VER=$(cat next/VERSION)" >> "$GITHUB_ENV"
+          echo "CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+      # the self-test relay's address and app key (relay/README.md, as debug-apk.yml); nothing when its secrets are not set
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SELFTEST_APP_KEY: ${{ secrets.SELFTEST_APP_KEY }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "no relay secrets: APK without the relay"; exit 0; }
+          SUB=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["subdomain"])') || { echo "::warning::relay address not found"; exit 0; }
+          KEY="$SELFTEST_APP_KEY"
+          [ -n "$KEY" ] || KEY=$(printf 'siren-selftest-v1:%s' "$CLOUDFLARE_ACCOUNT_ID" | sha256sum | cut -c1-40)
+          echo "::add-mask::$KEY"
+          echo "RELAY_URL=https://siren-selftest.$SUB.workers.dev" >> "$GITHUB_ENV"
+          echo "RELAY_KEY=$KEY" >> "$GITHUB_ENV"
+      - run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :next:assembleFast -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
+      - if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = 0; bad = []
+          for p in glob.glob('next/build/test-results/testDebugUnitTest/*.xml'):
+              r = ET.parse(p).getroot(); t += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors'))
+              for c in r.iter('testcase'):
+                  for e in list(c.findall('failure')) + list(c.findall('error')):
+                      bad.append(f"{c.get('classname')}.{c.get('name')}: {(e.get('message') or '')[:200]}")
+          print(f"::notice::next unit tests: {t} run, {f} failed")
+          for b in bad: print(f"::error::{b}")
+          # the behaviour checks that failed, by id and window (the test's own report names only its last line)
+          ok = 0
+          for p in glob.glob('next/build/outputs/behaviour/*.tsv'):
+              for line in open(p, encoding='utf-8'):
+                  c = line.rstrip('\n').split('\t')
+                  if 'PASS' in c: ok += 1
+                  elif 'FAIL' in c: print(f"::error::behaviour {' | '.join(c)[:600]}")
+          print(f"::notice::next behaviour checks: {ok} passed")
+          PY
+      - run: |
+          SHA=$(git rev-parse --short HEAD)
+          FILE="siren-$VER-b$CODE-$SHA.apk"
+          SUMMARY=$(git log -1 --no-merges --format=%s HEAD | tr '\t' ' ')
+          cp next/build/outputs/apk/fast/next-fast.apk /tmp/next.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout set --no-cone /next/index.tsv
+          for i in 1 2 3 4 5; do
+            git fetch -q --depth=1 --filter=blob:none origin u1-shots
+            git checkout -q -f -B u1-shots FETCH_HEAD
+            mkdir -p next
+            cp /tmp/next.apk "next/$FILE"
+            printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$CODE" "$VER" "$SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$FILE" "$SUMMARY" >> next/index.tsv
+            git add -f --sparse "next/$FILE" next/index.tsv
+            git commit -q -m "Siren Next: CI test APK $VER (build $CODE) for $SHA"
+            git push -q origin u1-shots && break
+            sleep $((i * 3))
+          done
+          echo "::notice::Siren Next $VER -> https://github.com/IHAIVAL/siren/raw/u1-shots/next/$FILE"

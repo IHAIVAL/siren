@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release (GitHub alpha) builds ship as "Siren" under io.github.ihaival.siren (user 12-06); debug test builds keep
+     main's "Siren Next" so both can sit on one phone. -->
+<resources>
+    <string name="app_name" translatable="false">Siren</string>
+</resources>

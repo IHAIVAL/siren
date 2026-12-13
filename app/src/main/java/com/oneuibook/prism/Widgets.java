@@ -16,6 +16,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
@@ -73,9 +74,32 @@ final class Widgets {
                     i.subtitle = "";
                     break;
                 case "track":
-                case "episode":
                     i.subtitle = Spotify.artists(o);
                     break;
+                case "episode":
+                case "chapter": {
+                    // podcast episode / audiobook chapter (F1 #25): the show's name, else its date
+                    JSONObject sh = o.optJSONObject("show");
+                    if (sh == null) sh = o.optJSONObject("audiobook");
+                    String a = Spotify.artists(o);
+                    i.subtitle = sh != null ? sh.optString("name") : !a.isEmpty() ? a : o.optString("release_date", "");
+                    break;
+                }
+                case "show":
+                    i.subtitle = o.optString("publisher", "");
+                    break;
+                case "audiobook": {
+                    JSONArray au = o.optJSONArray("authors");
+                    StringBuilder b = new StringBuilder();
+                    for (int k = 0; au != null && k < au.length(); k++) {
+                        String n = au.optJSONObject(k) == null ? "" : au.optJSONObject(k).optString("name");
+                        if (n.isEmpty()) continue;
+                        if (b.length() > 0) b.append(", ");
+                        b.append(n);
+                    }
+                    i.subtitle = b.length() > 0 ? b.toString() : o.optString("publisher", "");
+                    break;
+                }
             }
             return i;
         }
@@ -85,8 +109,8 @@ final class Widgets {
         TextView t = Ui.text(c, title, 20.5f, Ui.bold, Ui.text());
         t.setLetterSpacing(-0.022f);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        int side = Ui.dp(Ui.gStyle ? 22 : 18);
-        lp.setMargins(side, Ui.dp(Ui.gStyle ? 28 : 24), side, Ui.dp(Ui.gStyle ? 14 : 11));
+        int side = Ui.dp(22);
+        lp.setMargins(side, Ui.dp(28), side, Ui.dp(14));
         t.setLayoutParams(lp);
         return t;
     }
@@ -95,16 +119,16 @@ final class Widgets {
         TextView t = Ui.text(c, text, 13, Ui.regular, Ui.text2());
         t.setSingleLine(false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        int side = Ui.dp(Ui.gStyle ? 24 : 20);
-        lp.setMargins(side, Ui.dp(Ui.gStyle ? 8 : 4), side, Ui.dp(Ui.gStyle ? 12 : 8));
+        int side = Ui.dp(24);
+        lp.setMargins(side, Ui.dp(8), side, Ui.dp(12));
         t.setLayoutParams(lp);
         return t;
     }
 
     /** Horizontal rail: returns the inner LinearLayout (already wrapped in a scroller added to parent). */
     static LinearLayout rail(LinearLayout parent, int spacingDp) {
-        int gap = Ui.gStyle ? spacingDp + 4 : spacingDp;
-        int pad = Ui.gStyle ? 20 : 16;
+        int gap = spacingDp + 4;
+        int pad = 20;
         HorizontalScrollView hs = new HorizontalScrollView(parent.getContext());
         hs.setHorizontalScrollBarEnabled(false);
         hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -125,14 +149,15 @@ final class Widgets {
     }
 
     /** Card sizes: poster ~58% of the width, squares ~38%. */
-    /** Width pages can actually use: the screen minus the foldable's right-hand rail. */
-    static int contentW(MainActivity m) { return Ui.screenW - (m == null ? 0 : m.sideInset() + m.contentInsetPx()); }
+    /** Width pages can actually use: the screen minus the tablet sidebar's inset. */
+    static int contentW(MainActivity m) { return Ui.screenW - (m == null ? 0 : m.contentInsetPx()); }
 
     /** Never taller than ~40% of the screen: on short-and-wide screens (unfolded foldable, landscape tablet) the rows below stay in view. */
     static int posterW() {
         boolean desktopTablet = Ui.screenW / Ui.density >= 840f;
-        float ratioW = Ui.cover() ? 0.54f : (desktopTablet ? 0.34f : 0.585f);
-        int capW = desktopTablet ? Ui.dp(248) : Ui.dp(300);
+        // (user 2026-12-01, "홈화면 ... 조금 작게": about two and a half cards in view on a phone, was under two)
+        float ratioW = Ui.cover() ? 0.42f : (desktopTablet ? 0.27f : 0.46f);
+        int capW = desktopTablet ? Ui.dp(200) : Ui.dp(240);
         return Math.min((int) (Ui.screenH * 0.40f / 1.33f), Math.min(capW, (int) (Math.min(Ui.screenW, Ui.dp(760)) * ratioW)));
     }
     static int squareDp() {
@@ -142,10 +167,15 @@ final class Widgets {
         return (int) (Math.min(Ui.screenH * 0.25f, Math.min(Ui.dp(capDp), Math.min(Ui.screenW, Ui.dp(760)) * ratioW)) / Ui.density);
     }
 
+    /** Small song tiles on home (about three and a half across a phone page). */
+    static int smallSquareDp() {
+        return Math.max(96, Math.round(squareDp() * 0.72f));
+    }
+
     /** Tall poster card with cinematic multi-stop bottom gradient, translucent date pill, and crisp rim (home "greeting" row). */
     static View posterCard(Context c, Item it, View.OnClickListener click) {
         int w = posterW(), h = (int) (w * (Ui.cover() ? 1.08f : 1.30f));
-        float rad = Ui.gStyle ? 24f : 20f;
+        float rad = 24f;
         FrameLayout f = new FrameLayout(c);
         f.setElevation(Ui.dpf(Ui.dark ? 2f : 4f));
         f.setOutlineProvider(new android.view.ViewOutlineProvider() {
@@ -187,7 +217,7 @@ final class Widgets {
             capRow.setBackground(Ui.round(0x40000000, 100));
             Icons.IconView ic = new Icons.IconView(c, it.icon != 0 ? it.icon : Icons.CLOCK, 11, 0xE6FFFFFF);
             capRow.addView(ic, new LinearLayout.LayoutParams(Ui.dp(13), Ui.dp(13)));
-            TextView cap = Ui.text(c, it.caption, 11.5f, Ui.semibold, 0xEBFFFFFF);
+            TextView cap = Ui.text(c, it.caption, 12f, Ui.semibold, 0xEBFFFFFF);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             clp.leftMargin = Ui.dp(4);
             capRow.addView(cap, clp);
@@ -204,14 +234,75 @@ final class Widgets {
         f.addView(txt, new FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         f.setLayoutParams(new LinearLayout.LayoutParams(w, h));
         f.setOnClickListener(click);
-        Ui.press(f, Ui.gStyle ? 0.98f : 0.96f);
+        Ui.press(f, Ui.PRESS_ROW);
         return f;
     }
 
     /** Square artwork with subtle framed border & refined title / subtitle / count (playlist & album rails). */
+    /**
+     * A square cover with its title and second line on it, over a dark fade at its foot, and nothing under it (user
+     * 2026-12-01, home: "앨범아트로 ... 앨범안에 글자넣어 정보압축"). Artists keep their round picture with the name under
+     * it ({@link #squareCard}). {@code it == null}: an empty card of the same size, held while a row loads.
+     */
+    static View coverCard(Context c, Item it, int sizePx, View.OnClickListener click) {
+        if (it != null && ("artist".equals(it.type) || "lartist".equals(it.type)))
+            return squareCard(c, it, Math.round(sizePx / Ui.density), click);
+        final float rad = 16f;
+        FrameLayout f = new FrameLayout(c);
+        f.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Ui.dpf(rad));
+            }
+        });
+        f.setClipToOutline(true);
+        if (it == null) {
+            f.setBackground(Ui.round(Ui.chip(), rad));
+            f.addView(new View(c), new FrameLayout.LayoutParams(sizePx, sizePx));
+            return f;
+        }
+        Img.ArtView art = new Img.ArtView(c, rad);
+        art.setUrl(it.image);
+        f.addView(art, new FrameLayout.LayoutParams(sizePx, sizePx));
+        View shade = new View(c);
+        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x00000000, 0x00000000, 0x59000000, 0xD9000000}));
+        f.addView(shade, new FrameLayout.LayoutParams(sizePx, sizePx));
+        View border = new View(c);
+        GradientDrawable bd = Ui.round(0x00000000, rad);
+        bd.setStroke(Math.max(1, Ui.dp(0.7f)), Ui.dark ? 0x1EFFFFFF : 0x12000000);
+        border.setBackground(bd);
+        f.addView(border, new FrameLayout.LayoutParams(sizePx, sizePx));
+        boolean small = sizePx < Ui.dp(130);
+        LinearLayout txt = new LinearLayout(c);
+        txt.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(small ? 8 : 11);
+        txt.setPadding(pad, 0, pad, pad - Ui.dp(1));
+        TextView t = Ui.text(c, it.title, small ? 12f : 13.5f, Ui.bold, 0xFFFFFFFF);
+        t.setSingleLine(false);
+        t.setMaxLines(2);
+        t.setLetterSpacing(-0.01f);
+        t.setShadowLayer(Ui.dpf(3), 0, Ui.dpf(0.5f), 0x66000000);
+        txt.addView(t, MW);
+        String sub = it.subtitle == null ? "" : it.subtitle;
+        if (!sub.isEmpty()) {
+            TextView st = Ui.text(c, sub, 12f, Ui.medium, 0xCCFFFFFF);
+            st.setShadowLayer(Ui.dpf(3), 0, Ui.dpf(0.5f), 0x66000000);
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sl.topMargin = Ui.dp(2);
+            txt.addView(st, sl);
+        }
+        f.addView(txt, new FrameLayout.LayoutParams(sizePx, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        if (click != null) {
+            f.setOnClickListener(click);
+            Ui.press(f, Ui.PRESS_BUTTON);
+        }
+        f.setContentDescription(it.title + (sub.isEmpty() ? "" : ", " + sub));
+        return f;
+    }
+
     static View squareCard(Context c, Item it, int sizeDp, View.OnClickListener click) {
         int s = Ui.dp(sizeDp);
-        float rad = Ui.gStyle ? 20f : 13f;
+        float rad = 20f;
         LinearLayout v = new LinearLayout(c);
         v.setOrientation(LinearLayout.VERTICAL);
         FrameLayout frame = new FrameLayout(c);
@@ -235,7 +326,7 @@ final class Widgets {
         if (art.circle) t.setGravity(Gravity.CENTER);
         v.addView(t, lp);
         if (it.subtitle != null && it.subtitle.length() > 0) {
-            TextView st = Ui.text(c, it.subtitle, 11.5f, Ui.regular, Ui.text2());
+            TextView st = Ui.text(c, it.subtitle, 12f, Ui.regular, Ui.text2());
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(s, ViewGroup.LayoutParams.WRAP_CONTENT);
             sl.topMargin = Ui.dp(2);
             v.addView(st, sl);
@@ -244,7 +335,7 @@ final class Widgets {
             LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.addView(new Icons.IconView(c, Icons.HEADPHONES, 10, Ui.text2()), new LinearLayout.LayoutParams(Ui.dp(12), Ui.dp(12)));
-            TextView n = Ui.text(c, c.getString(R.string.n_tracks, it.count), 11, Ui.regular, Ui.text2());
+            TextView n = Ui.text(c, c.getString(R.string.n_tracks, it.count), 12, Ui.regular, Ui.text2());
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             nl.leftMargin = Ui.dp(3);
             row.addView(n, nl);
@@ -253,12 +344,40 @@ final class Widgets {
             v.addView(row, rl);
         }
         v.setOnClickListener(click);
-        Ui.press(v, Ui.gStyle ? 0.98f : 0.96f);
+        Ui.press(v, Ui.PRESS_ROW);
         return v;
     }
 
     static void addToRail(LinearLayout row, View card, int widthPx) {
         addToRail(row, card, widthPx, true);
+    }
+
+    /** A rail's cards made at once (more than fit on a tablet row), then this many a frame ({@link #addCardsGradually}). */
+    static final int RAIL_FIRST = 10, RAIL_STEP = 6;
+    private static final java.util.WeakHashMap<View, int[]> RAIL_GEN = new java.util.WeakHashMap<>();
+
+    /**
+     * Jank thread 2026-12-01 (frame reports: 30-80 ms on the main thread while a page's rows filled): {@code n} cards
+     * made by {@code card} go into {@code row}: as many as a screen width holds (at most {@link #RAIL_FIRST}) at once,
+     * the rest {@link #RAIL_STEP} a frame. Filling the row again stops what is left of the last fill.
+     */
+    static void addCardsGradually(LinearLayout row, int n, java.util.function.IntFunction<View> card, int widthPx, boolean animate) {
+        int[] gen = RAIL_GEN.get(row);
+        if (gen == null) { gen = new int[1]; RAIL_GEN.put(row, gen); }
+        final int[] g = gen;
+        final int my = ++g[0];
+        final int[] next = {0};
+        // (frame report 6: the cards a screen width holds, and one more, at once; never more than RAIL_FIRST)
+        final int first = Math.max(1, Math.min(RAIL_FIRST, Ui.screenW / Math.max(1, widthPx) + 2));
+        Runnable batch = new Runnable() {
+            @Override public void run() {
+                if (g[0] != my) return;
+                int end = Math.min(n, next[0] + (next[0] == 0 ? first : RAIL_STEP));
+                for (; next[0] < end; next[0]++) addToRail(row, card.apply(next[0]), widthPx, animate);
+                if (next[0] < n) row.postOnAnimation(this);
+            }
+        };
+        batch.run();
     }
 
     static void addToRail(LinearLayout row, View card, int widthPx, boolean animate) {
@@ -269,7 +388,7 @@ final class Widgets {
             card.setAlpha(0f);
             card.setTranslationY(Ui.dpf(18));
             card.animate().alpha(1f).translationY(0f).setStartDelay(i * 35L).setDuration(380)
-                    .setInterpolator(Ui.gStyle ? Ui.ONEUI_SINE_80 : Ui.EMPHASIZED)
+                    .setInterpolator(Ui.ONEUI_SINE_80)
                     .withEndAction(() -> { card.setAlpha(1f); card.setTranslationY(0f); }).start();
         }
     }
@@ -277,7 +396,7 @@ final class Widgets {
     /** Colourful gradient tile with subtle corner watermark & refined label (charts row). */
     static View gradientTile(Context c, String label, String caption, int c1, int c2, int sizeDp, View.OnClickListener click) {
         int s = Ui.dp(sizeDp);
-        float rad = Ui.gStyle ? 20f : 13f;
+        float rad = 20f;
         LinearLayout v = new LinearLayout(c);
         v.setOrientation(LinearLayout.VERTICAL);
         FrameLayout tile = new FrameLayout(c);
@@ -306,37 +425,57 @@ final class Widgets {
             v.addView(cap, lp);
         }
         v.setOnClickListener(click);
-        Ui.press(v, 0.96f);
+        Ui.press(v, Ui.PRESS_BUTTON);
         return v;
+    }
+
+    /** Whether the song of {@code it} is among the app's liked songs (the plateau's ✓). */
+    static boolean likedItem(Context c, Item it) {
+        if (c == null || it == null) return false;
+        Player.Track t = it.track;
+        if (t == null) {
+            boolean song = "track".equals(it.type) || (it.uri != null && it.uri.startsWith("spotify:track:"));
+            if (!song) return false;
+            t = new Player.Track();
+            t.uri = it.uri;
+            t.id = it.id;
+        }
+        try { return UnifiedPlaylist.isLiked(c, t); } catch (Throwable e) { return false; }
     }
 
     /** Track row: artwork, title, artist and a trailing "more" glyph. */
     static View trackRow(Context c, Item it, int index, View.OnClickListener click, View.OnClickListener more) {
         LinearLayout r = new LinearLayout(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        int hPad = Ui.dp(Ui.gStyle ? 20 : 16);
-        int vPad = Ui.dp(Ui.gStyle ? 10 : 7);
-        r.setPadding(hPad, vPad, Ui.dp(Ui.gStyle ? 10 : 6), vPad);
+        int hPad = Ui.dp(20);
+        int vPad = Ui.dp(10);
+        r.setPadding(hPad, vPad, Ui.dp(10), vPad);
         if (index > 0) {
             TextView n = Ui.text(c, String.valueOf(index), 14, Ui.semibold, Ui.text2());
             n.setGravity(Gravity.CENTER);
             r.addView(n, new LinearLayout.LayoutParams(Ui.dp(28), Ui.dp(46)));
         } else {
-            Img.ArtView art = new Img.ArtView(c, Ui.gStyle ? 13 : 8);
+            Img.ArtView art = new Img.ArtView(c, 13);
             art.setUrl(it.image);
             r.addView(art, new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46)));
         }
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(Ui.dp(Ui.gStyle ? 15 : 13), 0, Ui.dp(6), 0);
+        col.setPadding(Ui.dp(15), 0, Ui.dp(6), 0);
         TextView t = Ui.text(c, it.title, 15, Ui.medium, Ui.text());
         t.setLetterSpacing(-0.01f);
         col.addView(t, MW);
         TextView s = Ui.text(c, it.subtitle, 12.5f, Ui.regular, Ui.text2());
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sl.topMargin = Ui.dp(Ui.gStyle ? 3.5f : 2.5f);
+        sl.topMargin = Ui.dp(3.5f);
         col.addView(s, sl);
         r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // (user 12-03, "좋아요 한 노래는 탐색창에서도 보이게": a liked song shows the plateau's ✓ in lists too)
+        if (likedItem(c, it)) {
+            Icons.IconView lk = new Icons.IconView(c, Icons.CHECK, 16, Ui.ACCENT);
+            lk.setContentDescription(c.getString(R.string.local_liked));
+            r.addView(lk, new LinearLayout.LayoutParams(Ui.dp(24), Ui.dp(24)));
+        }
         if (more != null) {
             Icons.IconView m = new Icons.IconView(c, Icons.MORE, 18, Ui.text2());
             r.addView(m, new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40)));
@@ -346,28 +485,64 @@ final class Widgets {
         }
         r.setBackground(ripple());
         r.setOnClickListener(click);
-        if (Ui.gStyle) Ui.press(r, 0.99f);
+        Ui.press(r, Ui.PRESS_ROW);
+        return r;
+    }
+
+    /**
+     * A ranked artist row for Recap (from Prism 9.5 A1A4): rank (1–3 in the accent), round photo, name and line under it,
+     * chevron; the same paddings and type as {@link #trackRow}.
+     */
+    static View rankedArtistRow(Context c, Item it, int rank, View.OnClickListener click) {
+        LinearLayout r = new LinearLayout(c);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        int hPad = Ui.dp(20), vPad = Ui.dp(10);
+        r.setPadding(hPad, vPad, Ui.dp(14), vPad);
+        TextView n = Ui.text(c, String.valueOf(rank), 14, rank <= 3 ? Ui.bold : Ui.semibold, rank <= 3 ? Ui.ACCENT : Ui.text2());
+        n.setGravity(Gravity.CENTER);
+        r.addView(n, new LinearLayout.LayoutParams(Ui.dp(28), Ui.dp(46)));
+        Img.ArtView art = new Img.ArtView(c, 23);
+        art.circle = true;
+        art.placeholderIcon = Icons.ARTIST;
+        art.setUrl(it.image);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46));
+        alp.leftMargin = Ui.dp(6);
+        r.addView(art, alp);
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dp(15), 0, Ui.dp(6), 0);
+        TextView t = Ui.text(c, it.title, 15, Ui.medium, Ui.text());
+        t.setLetterSpacing(-0.01f);
+        col.addView(t, MW);
+        String sub = it.subtitle != null && !it.subtitle.isEmpty() ? it.subtitle : c.getString(R.string.artist);
+        TextView s = Ui.text(c, sub, 12.5f, Ui.regular, Ui.text2());
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sl.topMargin = Ui.dp(3.5f);
+        col.addView(s, sl);
+        r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        r.addView(new Icons.IconView(c, Icons.CHEVRON, 16, Ui.text3()), new LinearLayout.LayoutParams(Ui.dp(24), Ui.dp(24)));
+        r.setBackground(ripple());
+        r.setOnClickListener(click);
+        Ui.press(r, Ui.PRESS_ROW);
         return r;
     }
 
     /** Card-framed columns of three track rows ("made for you" list; denser PC-like columns on wide tablets). */
     static void trackColumns(LinearLayout parent, List<Item> items, java.util.function.Consumer<Integer> play) {
         LinearLayout row = rail(parent, 10);
-        boolean desktopTablet = Ui.screenW / Ui.density >= 840f;
-        int colW = desktopTablet ? Ui.dp(344) : Math.min((int) (Ui.screenW * 0.85f), Ui.dp(420));
+        HorizontalScrollView hs = (HorizontalScrollView) row.getParent();
+        int pw = parent.getWidth() > 0 ? parent.getWidth() : Ui.screenW;
         LinearLayout col = null;
         for (int i = 0; i < items.size(); i++) {
             if (i % 3 == 0) {
                 col = new LinearLayout(parent.getContext());
                 col.setOrientation(LinearLayout.VERTICAL);
                 col.setPadding(0, Ui.dp(4), 0, Ui.dp(4));
-                GradientDrawable bg = Ui.round(Ui.card(), Ui.gStyle ? 22f : 15f);
+                GradientDrawable bg = Ui.round(Ui.card(), 22f);
                 bg.setStroke(Math.max(1, Ui.dp(0.6f)), Ui.dark ? 0x18FFFFFF : 0x0E000000);
                 col.setBackground(bg);
                 col.setClipToOutline(true);
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(colW, ViewGroup.LayoutParams.WRAP_CONTENT);
-                clp.rightMargin = Ui.dp(10);
-                row.addView(col, clp);
+                row.addView(col, new LinearLayout.LayoutParams(Ui.dp(100), ViewGroup.LayoutParams.WRAP_CONTENT));
             }
             final int idx = i;
             if (i % 3 != 0) {
@@ -380,11 +555,127 @@ final class Widgets {
             }
             col.addView(trackRow(parent.getContext(), items.get(i), 0, v -> play.accept(idx), null), MW);
         }
+        // (user 2026-12-01: "페이지 표시 추가", then "스크롤 바 좌측에 붙이기 ... 최대 FIT ... 다음 페이지 힌트 안보여줘도
+        // 됨": the columns fill the page between its margins, as many as fit at about the folded page's width, nothing of
+        // the next page showing; they turn a page at a time, with dots at the left under them)
+        // (user 2026-12-01 "추천곡 스크롤바 추천곡 텍스트 아래 목록 위로 옮기기": the dots sit under the title, above the columns)
+        PageDots dots = new PageDots(parent.getContext(), 1);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(18));
+        dl.bottomMargin = Ui.dp(4);
+        parent.addView(dots, parent.indexOfChild(hs), dl);
+        final int[] perPage = {1};
+        Runnable fit = () -> {
+            int w = parent.getWidth() > 0 ? parent.getWidth() : pw;
+            int[] f = trackPaging(w, row.getChildCount());
+            perPage[0] = f[0];
+            boolean changed = false;
+            for (int i = 0; i < row.getChildCount(); i++) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) row.getChildAt(i).getLayoutParams();
+                // (inside a page the gap between columns; after its last column the margins on both sides of the page)
+                int rm = (i + 1) % f[0] == 0 ? w - f[0] * f[1] - (f[0] - 1) * Ui.dp(COL_GAP_DP) : Ui.dp(COL_GAP_DP);
+                if (lp.width != f[1] || lp.rightMargin != rm) { lp.width = f[1]; lp.rightMargin = rm; changed = true; }
+            }
+            dots.setCount(f[2]);
+            dots.setVisibility(f[2] > 1 ? View.VISIBLE : View.GONE);
+            if (changed) row.requestLayout();
+        };
+        fit.run();
+        // (in split screen and beside the player the page is narrower than the screen: the columns follow its own width)
+        parent.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l <= 0 || r - l == or - ol) return;
+            v.post(fit);
+        });
+        hs.setOnScrollChangeListener((v, x, y, ox, oy) -> dots.setPosition(hs.getWidth() > 0 ? x / (float) hs.getWidth() : 0f));
+        // (user 2026-12-01 "추천곡 2페이지 이상 안넘어가짐": a drag that starts on a song row gives ACTION_DOWN to that row,
+        // and the scroll view's listener first hears of it at the move it takes over, so the start is taken from the first
+        // event of each touch, whichever it is, not from ACTION_DOWN)
+        final float[] start = {0f};
+        final boolean[] touching = {false};
+        hs.setOnTouchListener((v, e) -> {
+            int a = e.getActionMasked();
+            if (!touching[0] || a == android.view.MotionEvent.ACTION_DOWN) { start[0] = hs.getScrollX(); touching[0] = true; }
+            if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+                touching[0] = false;
+                float step = hs.getWidth();
+                if (step > 0) {
+                    float moved = hs.getScrollX() - start[0];
+                    int from = Math.round(start[0] / step);
+                    int pages = (row.getChildCount() + perPage[0] - 1) / perPage[0];
+                    int to = Math.abs(moved) > step * 0.15f ? from + (moved > 0 ? 1 : -1) : from;
+                    to = Math.max(0, Math.min(pages - 1, to));
+                    final int target = Math.round(to * step);
+                    // (after the scroll view's own fling has started: this one replaces it)
+                    hs.post(() -> hs.smoothScrollTo(target, 0));
+                }
+            }
+            return false;
+        });
     }
+
+    static final int COL_GAP_DP = 10;
+    /** The page's side margin (the rail's left padding). */
+    static final int PAGE_MARGIN_DP = 20;
+
+    /**
+     * {@link #trackColumns} on a page {@code pagePx} wide with {@code cols} columns: {columns per page, column width,
+     * pages}. As many columns as fit at about the folded page's width, stretched to fill the page between its margins.
+     */
+    static int[] trackPaging(int pagePx, int cols) {
+        int avail = Math.max(Ui.dp(120), pagePx - Ui.dp(PAGE_MARGIN_DP * 2));
+        int base = Ui.dp(FOLDED_PAGE_DP - PAGE_MARGIN_DP * 2), gap = Ui.dp(COL_GAP_DP);
+        int n = Math.max(1, (avail + gap) / (base + gap));
+        int w = (avail - (n - 1) * gap) / n;
+        return new int[]{n, w, Math.max(1, (cols + n - 1) / n)};
+    }
+
+    /** One dot per page; the one in view is long and accent-coloured. Drawn from the page's left margin. */
+    static final class PageDots extends View {
+        private int count;
+        private float pos;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF r = new android.graphics.RectF();
+
+        PageDots(android.content.Context c, int count) {
+            super(c);
+            this.count = count;
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        void setCount(int n) {
+            if (n == count) return;
+            count = n;
+            pos = Math.max(0f, Math.min(count - 1, pos));
+            invalidate();
+        }
+
+        void setPosition(float p) {
+            p = Math.max(0f, Math.min(count - 1, p));
+            if (Math.abs(p - pos) < 0.001f) return;
+            pos = p;
+            invalidate();
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            if (count <= 1) return;
+            float d = Ui.dpf(6), gap = Ui.dpf(6), longW = Ui.dpf(16);
+            float x = Ui.dpf(PAGE_MARGIN_DP), cy = getHeight() / 2f;
+            for (int i = 0; i < count; i++) {
+                float k = Math.max(0f, 1f - Math.abs(pos - i));
+                float w = d + (longW - d) * k;
+                r.set(x, cy - d / 2f, x + w, cy + d / 2f);
+                paint.setColor(k > 0.5f ? Ui.ACCENT : (Ui.dark ? 0x40FFFFFF : 0x33000000));
+                c.drawRoundRect(r, d / 2f, d / 2f, paint);
+                x += w + gap;
+            }
+        }
+    }
+
+    /** The folded Fold's page width the columns are sized for. */
+    static final int FOLDED_PAGE_DP = 369;
 
     static GradientDrawable chipBg(int color) {
         GradientDrawable g = Ui.round(color, 100);
-        if (Ui.gStyle && color != Ui.ACCENT) g.setStroke(Math.max(1, Ui.dp(0.8f)), Ui.dark ? 0x29FFFFFF : 0x1A000000);
+        if (color != Ui.ACCENT) g.setStroke(Math.max(1, Ui.dp(0.8f)), Ui.dark ? 0x29FFFFFF : 0x1A000000);
         return g;
     }
 
@@ -411,7 +702,7 @@ final class Widgets {
                 lp.rightMargin = Ui.dp(8);
                 final int idx = i;
                 t.setOnClickListener(v -> { set(idx, true); pick.pick(idx); });
-                Ui.press(t, 0.94f);
+                Ui.press(t, Ui.PRESS_BUTTON);
                 row.addView(t, lp);
                 views.add(t);
             }
@@ -441,6 +732,185 @@ final class Widgets {
         }
     }
 
+    /**
+     * Equal-width segmented choice inside a settings card (e.g. Automatic / Always / Never): the labels side by side, one
+     * pill behind the selected one that slides over when another is chosen.
+     */
+    static final class Segmented extends FrameLayout {
+        final List<TextView> cells = new ArrayList<>();
+        private final View pill;
+        private final LinearLayout row;
+        int selected;
+        private android.animation.ValueAnimator slide;
+
+        Segmented(Context c, String[] labels, int selected, java.util.function.IntConsumer pick) {
+            super(c);
+            setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(10));
+            pill = new View(c);
+            // (Ui.chip() is the card colour itself in the dark Prism theme: a placeholder grey stays visible on both)
+            pill.setBackground(chipBg(Ui.placeholder()));
+            addView(pill, new LayoutParams(0, Ui.dp(48)));
+            row = new LinearLayout(c);
+            addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(48)));
+            for (int i = 0; i < labels.length; i++) {
+                TextView t = Ui.text(c, labels[i], 15, Ui.medium, Ui.text());
+                t.setGravity(Gravity.CENTER);
+                t.setSingleLine(true);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                t.setContentDescription(labels[i]);
+                final int idx = i;
+                t.setOnClickListener(v -> { if (idx == this.selected) return; set(idx, true); pick.accept(idx); });
+                Ui.press(t, Ui.PRESS_BUTTON);
+                row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                cells.add(t);
+            }
+            set(selected, false);
+        }
+
+        private float cellW() { return cells.isEmpty() ? 0 : (getWidth() - getPaddingLeft() - getPaddingRight()) / (float) cells.size(); }
+
+        void set(int i, boolean animate) {
+            selected = i;
+            for (int k = 0; k < cells.size(); k++) {
+                TextView t = cells.get(k);
+                t.setSelected(k == i);
+                t.setTypeface(k == i ? Ui.semibold : Ui.medium);
+            }
+            if (slide != null) slide.cancel();
+            float to = i * cellW();
+            if (animate && isAttachedToWindow() && getWidth() > 0) {
+                slide = Ui.animate(pill.getTranslationX(), to, 220, Ui.STANDARD, a -> pill.setTranslationX((float) a.getAnimatedValue()));
+            } else {
+                pill.setTranslationX(to);
+            }
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            int cw = Math.round(cellW());
+            pill.layout(getPaddingLeft(), getPaddingTop(), getPaddingLeft() + cw, getPaddingTop() + Ui.dp(48));
+            if (slide == null || !slide.isRunning()) pill.setTranslationX(selected * cellW());
+        }
+    }
+
+    /**
+     * Equal-width choice cards inside a settings card (e.g. where the player's controls sit): side by side, each a small
+     * card-coloured card with a picture drawn in code ({@link Preview}) over its label. The chosen one is outlined in the
+     * accent colour and its label is in the accent colour. TalkBack reads them as radio buttons.
+     */
+    static final class ChoiceCards extends LinearLayout {
+        /** Draws a choice's picture into {@code r} (the card's top, inset); {@code selected}: this card is the chosen one. */
+        interface Preview { void draw(Canvas c, RectF r, boolean selected, int accent); }
+
+        final List<ChoiceCard> cards = new ArrayList<>();
+        int selected;
+
+        ChoiceCards(Context c, String[] labels, Preview[] previews, int selected, java.util.function.IntConsumer onPick) {
+            this(c, labels, previews, selected, 72, onPick);
+        }
+
+        /** {@code previewDp}: the height of the cards' picture area (72dp for a wide, low picture). */
+        ChoiceCards(Context c, String[] labels, Preview[] previews, int selected, int previewDp, java.util.function.IntConsumer onPick) {
+            super(c);
+            setOrientation(HORIZONTAL);
+            setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(16));
+            for (int i = 0; i < labels.length; i++) {
+                ChoiceCard card = new ChoiceCard(c, labels[i], previews[i], previewDp);
+                final int idx = i;
+                card.setOnClickListener(v -> {
+                    if (idx == this.selected) return;
+                    setSelected(idx);
+                    onPick.accept(idx);
+                });
+                // (match parent: the row measures them again at the tallest one's height, so a label on two lines does
+                // not leave its card taller than the others)
+                LayoutParams lp = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+                if (i > 0) lp.leftMargin = Ui.dp(10);
+                addView(card, lp);
+                cards.add(card);
+            }
+            setSelected(selected);
+        }
+
+        /** Marks choice {@code i} as the chosen one (outline, label colour, checked state) and draws the cards again. */
+        void setSelected(int i) {
+            selected = i;
+            for (int k = 0; k < cards.size(); k++) cards.get(k).setOn(k == i);
+        }
+
+        @Override public CharSequence getAccessibilityClassName() { return android.widget.RadioGroup.class.getName(); }
+    }
+
+    /** One card of {@link ChoiceCards}: its picture on top, its label under it. */
+    static final class ChoiceCard extends LinearLayout {
+        final TextView label;
+        final View picture;
+        boolean on;
+        private final ChoiceCards.Preview preview;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF box = new RectF(), area = new RectF();
+
+        ChoiceCard(Context c, String text, ChoiceCards.Preview preview, int previewDp) {
+            super(c);
+            this.preview = preview;
+            setOrientation(VERTICAL);
+            setWillNotDraw(false);
+            setPadding(0, 0, 0, Ui.dp(12));
+            picture = new View(c) {
+                @Override protected void onDraw(Canvas cv) {
+                    float in = Ui.dpf(10);
+                    area.set(in, in, getWidth() - in, getHeight() - in);
+                    if (ChoiceCard.this.preview != null) ChoiceCard.this.preview.draw(cv, area, on, Ui.ACCENT);
+                }
+            };
+            picture.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            addView(picture, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(previewDp)));
+            label = Ui.text(c, text, 13, Ui.medium, Ui.text2());
+            label.setSingleLine(false);
+            label.setMaxLines(2);
+            label.setGravity(Gravity.CENTER);
+            label.setPadding(Ui.dp(6), 0, Ui.dp(6), 0);
+            label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            addView(label, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            setContentDescription(text);
+            setFocusable(true);
+            Ui.press(this, Ui.PRESS_BUTTON);
+        }
+
+        void setOn(boolean on) {
+            this.on = on;
+            setSelected(on);
+            label.setTextColor(on ? Ui.ACCENT : Ui.text2());
+            label.setTypeface(on ? Ui.semibold : Ui.medium);
+            invalidate();
+            picture.invalidate();
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            // a card-coloured card with a hairline edge; the chosen one outlined in the accent colour (drawn here, so it
+            // follows an accent change)
+            float sw = on ? Ui.dpf(2) : Math.max(1f, Ui.dpf(1));
+            float rad = Ui.dpf(18);
+            box.set(sw / 2f, sw / 2f, getWidth() - sw / 2f, getHeight() - sw / 2f);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Ui.card());
+            c.drawRoundRect(box, rad, rad, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            p.setColor(on ? Ui.ACCENT : (Ui.dark ? 0x26FFFFFF : 0x1A000000));
+            c.drawRoundRect(box, rad, rad, p);
+            p.setStyle(Paint.Style.FILL);
+        }
+
+        @Override public CharSequence getAccessibilityClassName() { return android.widget.RadioButton.class.getName(); }
+
+        @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            info.setCheckable(true);
+            info.setChecked(on);
+        }
+    }
+
     /** Grouped (inset) list section like the settings screen. */
     static final class Group extends LinearLayout {
         final LinearLayout card;
@@ -450,75 +920,91 @@ final class Widgets {
             super(c);
             setOrientation(VERTICAL);
             if (header != null) {
-                TextView h = Ui.text(c, header, Ui.gStyle ? 13.5f : 14f, Ui.gStyle ? Ui.semibold : Ui.regular, Ui.text2());
-                h.setPadding(Ui.dp(Ui.gStyle ? 28 : 33), Ui.dp(Ui.gStyle ? 26 : 24), Ui.dp(28), Ui.dp(Ui.gStyle ? 10 : 8));
+                TextView h = Ui.text(c, header, 13.5f, Ui.semibold, Ui.text2());
+                h.setPadding(Ui.dp(28), Ui.dp(26), Ui.dp(28), Ui.dp(10));
                 addView(h, MW);
             } else {
                 View sp = new View(c);
-                addView(sp, new LayoutParams(1, Ui.dp(Ui.gStyle ? 20 : 14)));
+                addView(sp, new LayoutParams(1, Ui.dp(20)));
             }
             card = new LinearLayout(c);
             card.setOrientation(VERTICAL);
-            if (Ui.gStyle) card.setPadding(0, Ui.dp(4), 0, Ui.dp(4));
+            card.setPadding(0, Ui.dp(4), 0, Ui.dp(4));
             GradientDrawable cardBg = Ui.round(Ui.card(), Ui.cardRadius());
             cardBg.setStroke(Math.max(1, Ui.dp(0.6f)), Ui.dark ? 0x18FFFFFF : 0x0E000000);
             card.setBackground(cardBg);
             card.setClipToOutline(true);
             LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = lp.rightMargin = Ui.dp(Ui.gStyle ? 18 : 16);
+            lp.leftMargin = lp.rightMargin = Ui.dp(18);
             addView(card, lp);
+        }
+
+        /** Adds a block of its own (not a row) to the card, with a separator above it like the rows. */
+        void addBlock(View v) {
+            if (rows++ > 0) {
+                View sep = new View(getContext());
+                sep.setBackgroundColor(Ui.separator());
+                LayoutParams sl = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(0.5f)));
+                sl.leftMargin = Ui.dp(22);
+                sl.rightMargin = Ui.dp(22);
+                card.addView(sep, sl);
+            }
+            card.addView(v, MW);
         }
 
         View row(int icon, int iconColor, String title, String value, boolean chevron, View.OnClickListener click) {
             Context c = getContext();
-            if (rows++ > 0) {
+            // One UI (user 2026-12-01 picked B): no line above a row with an icon (the coloured circles keep the rows
+            // apart); lists without icons keep their lines
+            if (rows++ > 0 && icon == 0) {
                 View sep = new View(c);
                 sep.setBackgroundColor(Ui.separator());
                 LayoutParams sl = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(0.5f)));
-                sl.leftMargin = icon != 0 ? Ui.dp(Ui.gStyle ? 68 : 52) : Ui.dp(Ui.gStyle ? 22 : 16);
-                if (Ui.gStyle) sl.rightMargin = Ui.dp(22);
+                sl.leftMargin = Ui.dp(22);
+                sl.rightMargin = Ui.dp(22);
                 card.addView(sep, sl);
             }
             LinearLayout r = new LinearLayout(c);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.setPadding(Ui.dp(Ui.gStyle ? 20 : 16), Ui.dp(Ui.gStyle ? 6 : 0), Ui.dp(Ui.gStyle ? 18 : 14), Ui.dp(Ui.gStyle ? 6 : 0));
-            r.setMinimumHeight(Ui.dp(Ui.gStyle ? 60 : 53));
+            r.setPadding(Ui.dp(20), Ui.dp(6), Ui.dp(18), Ui.dp(6));
+            r.setMinimumHeight(Ui.dp(60));
             if (icon != 0) {
-                if (Ui.gStyle) {
-                    FrameLayout badge = new FrameLayout(c);
-                    badge.setBackground(Ui.round(Ui.alpha(iconColor, Ui.dark ? 0.22f : 0.12f), 100));
-                    Icons.IconView iv = new Icons.IconView(c, icon, 18, iconColor);
-                    badge.addView(iv, new FrameLayout.LayoutParams(Ui.dp(20), Ui.dp(20), Gravity.CENTER));
-                    LayoutParams il = new LayoutParams(Ui.dp(34), Ui.dp(34));
-                    il.rightMargin = Ui.dp(12);
-                    r.addView(badge, il);
-                } else {
-                    Icons.IconView iv = new Icons.IconView(c, icon, 21, iconColor);
-                    LayoutParams il = new LayoutParams(Ui.dp(22), Ui.dp(22));
-                    il.rightMargin = Ui.dp(14);
-                    r.addView(iv, il);
+                // One UI (user 2026-12-01 picked B): a full circle in the item's own colour with a white icon
+                FrameLayout badge = new FrameLayout(c);
+                badge.setBackground(Ui.round(Icons.settingsColor(icon), 100));
+                Icons.IconView iv = new Icons.IconView(c, icon, 18, 0xFFFFFFFF);
+                badge.addView(iv, new FrameLayout.LayoutParams(Ui.dp(20), Ui.dp(20), Gravity.CENTER));
+                LayoutParams il = new LayoutParams(Ui.dp(34), Ui.dp(34));
+                il.rightMargin = Ui.dp(12);
+                r.addView(badge, il);
+            }
+            TextView t = Ui.text(c, title, 16.5f, Ui.medium, Ui.text());
+            if (value != null && click != null) {
+                // One UI (user 2026-12-01 picked B): the current value under the title in the accent colour, no chevron
+                LinearLayout col = new LinearLayout(c);
+                col.setOrientation(VERTICAL);
+                col.addView(t, MW);
+                TextView v = Ui.text(c, value, 14, Ui.regular, Ui.ACCENT);
+                v.setPadding(0, Ui.dp(2), 0, 0);
+                col.addView(v, MW);
+                r.addView(col, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                r.setTag(v);
+            } else {
+                r.addView(t, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                if (value != null) {   // (a slider's number stays at the right, where it is read while sliding)
+                    TextView v = Ui.text(c, value, 15, Ui.regular, Ui.text2());
+                    v.setMaxWidth(Ui.dp(180));
+                    LayoutParams vl = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    vl.leftMargin = Ui.dp(8);
+                    r.addView(v, vl);
+                    r.setTag(v);
                 }
             }
-            TextView t = Ui.text(c, title, Ui.gStyle ? 16.5f : 17f, Ui.gStyle ? Ui.medium : Ui.regular, Ui.text());
-            r.addView(t, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (value != null) {
-                TextView v = Ui.text(c, value, 15, Ui.regular, Ui.text2());
-                v.setMaxWidth(Ui.dp(180));
-                LayoutParams vl = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                vl.leftMargin = Ui.dp(8);
-                r.addView(v, vl);
-                r.setTag(v);
-            }
-            if (chevron) {
-                Icons.IconView ch = new Icons.IconView(c, Icons.CHEVRON, 15, Ui.text3());
-                LayoutParams cl = new LayoutParams(Ui.dp(18), Ui.dp(18));
-                cl.leftMargin = Ui.dp(6);
-                r.addView(ch, cl);
-            }
+            // (no chevron: One UI's lists have none; the parameter is kept for the callers)
             if (click != null) {
                 r.setBackground(ripple());
                 r.setOnClickListener(click);
-                if (Ui.gStyle) Ui.press(r, 0.99f);
+                Ui.press(r, Ui.PRESS_ROW);
             }
             card.addView(r, MW);
             return r;
@@ -539,59 +1025,21 @@ final class Widgets {
                 new android.graphics.drawable.ColorDrawable(0xFFFFFFFF));
     }
 
-    /** Records a view's own drawing so a glass thumb can refract it. */
-    private static final class Track {
-        final android.graphics.RenderNode node = new android.graphics.RenderNode("track");
-        android.graphics.RecordingCanvas begin(int w, int h) { node.setPosition(0, 0, w, h); return node.beginRecording(w, h); }
-        void end() { node.endRecording(); }
-    }
-
     /**
-     * Switch whose thumb turns into a glass lens while pressed/dragged
-     * magnifying and refracting the track beneath it, then settles back to a white knob.
-     */
-    /**
-     * One glass knob for switches and sliders, lift l 0 → 1: opaque white glass (the resting knob, same shape and
-     * shadow) → a clear magnifying lens. Every value blends; the glass is never faded in or out.
-     * Sized for a ~26–46dp knob: no dispersion (it showed as a coloured ring at this size), modest bend.
-     */
-    static void liftKnob(Glass.Surface g, RectF knob, float l, float magMax) {
-        float k = Ui.clamp(l, 0f, 1f);
-        g.shapes(knob, knob.height() / 2f, null, 0, null, 0);
-        g.alpha = 1f;
-        // G style: a plain white knob (no clearing lens); the size spring stays
-        g.tint = Ui.gStyle ? 0xFFFFFFFF : Ui.mix(0xFFFFFFFF, Ui.dark ? 0x26FFFFFF : 0x14FFFFFF, k);
-        g.refractDp = 2f + 6f * k;
-        g.edgeDp = 8f + 4f * k;
-        g.outerDp = 4f;
-        g.outerRefractDp = 1f + 1.5f * k;
-        g.chroma = 0f;
-        g.rim = 0.3f + 0.25f * k;
-        g.mag = 1f + magMax * l;
-        g.magX = knob.centerX();
-        g.magY = knob.centerY();
-        g.shadowAlpha = 0.16f + 0.06f * k;
-    }
-
-    /**
-     * Faithful port of Kyant0/AndroidLiquidGlass {@code LiquidToggle.kt}:
-     * - 64dp × 28dp capsule track (accent #34C759 light / #30D158 dark; track #787878@20% light / #787880@36% dark)
-     * - 40dp × 24dp horizontal capsule thumb (2dp padding, 20dp drag travel)
-     * - Damped drag physics (initialScale=1f, pressedScale=1.45f, critically damped non-bouncy settle) with velocity droplet stretch
-     * - Optical Liquid Glass thumb: opaque white at rest (alpha = 1 - progress) morphing into clear refractive lens
-     *   (refract 5dp, edge 10dp, chromatic aberration, ambient highlight, inner & outer shadow) over the live track.
+     * The One UI switch (user 2026-12-01, "원ui 실제 토글 사용", with a One UI 8 settings screenshot): a 32 × 20dp capsule
+     * track (accent when on; #636368 dark / #A3A3A7 light when off) and a plain 16dp light thumb 2dp inside it, no ring,
+     * no shadow. Sizes from SESL (`sesl_switch_track_*`, `sesl_switch_thumb_*`, tribalfs/sesl-androidx, values only) and
+     * matched to the screenshot (track 79 × 50px, thumb 40px at 2.5x). The view stays 64 × 36dp so it is easy to hit.
+     * (A capsule although other elements are squircles: the person asked for the real One UI switch.)
      */
     static final class Toggle extends View {
         boolean on;
         float pos;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final Paint rimP = new Paint(Paint.ANTI_ALIAS_FLAG);
         final RectF r = new RectF(), knob = new RectF();
         java.util.function.Consumer<Boolean> change;
         private final Ui.Spring press = new Ui.Spring(460f, 1.0f, 0.002f);
         private final Ui.Spring move = new Ui.Spring(380f, 1.0f, 0.002f);
-        private final Glass.Surface glass = new Glass.Surface();
-        private final Track track = new Track();
         private float downX;
         private boolean dragged;
 
@@ -603,16 +1051,6 @@ final class Widgets {
             press.snap(0f);
             press.onUpdate = this::invalidate;
             move.onUpdate = () -> { pos = move.value; invalidate(); };
-            rimP.setStyle(Paint.Style.STROKE);
-            glass.blur = true;
-            glass.blurDp = 8f;
-            glass.refractDp = 5f;
-            glass.edgeDp = 10f;
-            glass.chroma = 0.55f;
-            glass.rim = 0.52f;
-            glass.tint = 0xFFFFFFFF;
-            glass.shadowAlpha = 0.14f;
-            glass.strokeColor = 0x16000000;
         }
 
         @Override protected void onMeasure(int w, int h) { setMeasuredDimension(Ui.dp(64), Ui.dp(36)); }
@@ -624,7 +1062,7 @@ final class Widgets {
             invalidate();
         }
 
-        /** Test seam for capturing mid-press Liquid Glass refractive capsule frames in Robolectric. */
+        /** Test seam: a frame at thumb position {@code fraction} with the finger down by {@code pressProgress}. */
         void setPreviewState(float fraction, float pressProgress) {
             pos = Ui.clamp(fraction, 0f, 1f);
             move.snap(pos);
@@ -633,7 +1071,7 @@ final class Widgets {
         }
 
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
-            float dragWidth = Math.max(1f, Ui.dpf(20));
+            float dragWidth = Math.max(1f, travel());
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
@@ -662,96 +1100,41 @@ final class Widgets {
             return true;
         }
 
-        private void drawTrack(Canvas c) {
-            float trackH = Ui.dpf(28);
-            float top = (getHeight() - trackH) * 0.5f;
-            r.set(0f, top, getWidth(), top + trackH);
-            int off = Ui.dark ? 0x5C787880 : 0x33787878;
-            int onCol = Ui.gStyle ? Ui.ACCENT : (Ui.dark ? 0xFF30D158 : 0xFF34C759);
-            p.setColor(Ui.mix(off, onCol, Ui.clamp(pos, 0f, 1f)));
-            c.drawRoundRect(r, trackH * 0.5f, trackH * 0.5f, p);
-        }
+        static final float TRACK_W_DP = 32f, TRACK_H_DP = 20f, THUMB_DP = 16f, INSET_DP = 2f;
+
+        private float travel() { return Ui.dpf(TRACK_W_DP - THUMB_DP - INSET_DP * 2f); }
 
         @Override protected void onDraw(Canvas c) {
-            float pr = Ui.clamp(press.value, 0f, 1f);
-            float pad = Ui.dpf(2);
-            float baseW = Ui.dpf(40), baseH = Ui.dpf(24);
-            float dragW = Math.max(0f, getWidth() - baseW - pad * 2f);
-            float cx = pad + baseW * 0.5f + dragW * Ui.clamp(pos, 0f, 1f);
-            float cy = getHeight() * 0.5f;
-
-            // Kyant0 DampedDragAnimation pressScale (1.0 -> 1.45) + horizontal velocity droplet stretch
-            float sc = Ui.lerp(1f, 1.42f, pr);
-            float vel = Ui.clamp(move.velocity * 0.04f, -0.2f, 0.2f);
-            float sx = sc / (1f - Math.abs(vel) * 0.75f);
-            float sy = sc * (1f - Math.abs(vel) * 0.25f);
-            float kw = baseW * sx;
-            float kh = baseH * sy;
-            knob.set(cx - kw * 0.5f, cy - kh * 0.5f, cx + kw * 0.5f, cy + kh * 0.5f);
-
-            if (c.isHardwareAccelerated() && Glass.shadersOk && Ui.glass && !Ui.gStyle) {
-                android.graphics.RecordingCanvas rc = track.begin(getWidth(), getHeight());
-                try { drawTrack(rc); } finally { track.end(); }
-                c.drawRenderNode(track.node);
-
-                glass.shapes(knob, kh * 0.5f, null, 0, null, 0);
-                glass.alpha = 1f;
-                glass.blur = pr < 0.95f;
-                glass.blurDp = 8f * (1f - pr);
-                glass.refractDp = 5f * pr;
-                glass.edgeDp = 10f * Math.max(0.25f, pr);
-                glass.outerDp = 4f;
-                glass.outerRefractDp = 2.5f * pr;
-                glass.chroma = 0.55f * pr;
-                glass.rim = 0.24f + 0.42f * pr;
-                glass.mag = 1f + 0.14f * pr;
-                glass.magX = cx;
-                glass.magY = cy;
-                glass.tint = Ui.mix(0xFFFFFFFF, Ui.dark ? 0x1EFFFFFF : 0x14FFFFFF, pr);
-                glass.shadowAlpha = 0.12f + 0.06f * pr;
-                glass.extra = track.node;
-                glass.draw(c, this, null);
-                return;
-            }
-            drawTrack(c);
-            // Software / G-style fallback matching Kyant0 capsule geometry + translucent refractive preview when pressed
-            int fillCol = Ui.gStyle ? 0xFFFFFFFF : Ui.mix(0xFFFFFFFF, 0x55FFFFFF, pr);
-            p.setColor(fillCol);
-            p.setShadowLayer(Ui.dpf(3.5f), 0, Ui.dpf(1.2f), 0x24000000);
-            c.drawRoundRect(knob, kh * 0.5f, kh * 0.5f, p);
-            p.clearShadowLayer();
-            if (pr > 0.02f && !Ui.gStyle) {
-                rimP.setStrokeWidth(Ui.dpf(1.2f));
-                rimP.setColor(Ui.alpha(0xFFFFFFFF, 0.78f * pr));
-                c.drawRoundRect(knob, kh * 0.5f, kh * 0.5f, rimP);
-            }
+            float k = Ui.clamp(pos, 0f, 1f);
+            float tw = Ui.dpf(TRACK_W_DP), th = Ui.dpf(TRACK_H_DP);
+            float right = getWidth() - Ui.dpf(2), top = (getHeight() - th) / 2f;
+            r.set(right - tw, top, right, top + th);
+            int offTrack = Ui.dark ? 0xFF636368 : 0xFFA3A3A7;
+            p.setColor(Ui.mix(offTrack, Ui.ACCENT, k));
+            c.drawRoundRect(r, th / 2f, th / 2f, p);
+            float ts = Ui.dpf(THUMB_DP), in = Ui.dpf(INSET_DP);
+            float cx = r.left + in + ts / 2f + travel() * k, cy = r.centerY();
+            float fr = ts / 2f * (1f - 0.08f * Ui.clamp(press.value, 0f, 1f));   // a press dips the thumb a little
+            knob.set(cx - fr, cy - fr, cx + fr, cy + fr);
+            p.setColor(0xFFFCFCFF);
+            c.drawCircle(cx, cy, fr, p);
         }
     }
 
-    /** Slider with a white pill thumb that becomes a glass lens while dragging. */
+    /** One UI seek bar: the track and the white thumb (accent ring) grow a little while it is dragged. */
     static final class GlassSlider extends View {
         float value;
         int steps;
         java.util.function.Consumer<Float> change;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF(), knob = new RectF();
-        private final Ui.Spring lens = new Ui.Spring(520f, 0.72f, 0.002f);
-        private final Glass.Surface glass = new Glass.Surface();
-        private final Track track = new Track();
+        private final Ui.Spring drag = new Ui.Spring(520f, 0.72f, 0.002f);
 
         GlassSlider(Context c, float value, int steps) {
             super(c);
             this.value = value;
             this.steps = steps;
-            lens.onUpdate = this::invalidate;
-            glass.blur = false;
-            glass.refractDp = 10f;
-            glass.edgeDp = 12f;
-            glass.chroma = 0.7f;
-            glass.rim = 0.55f;
-            glass.tint = 0x10FFFFFF;
-            glass.shadowAlpha = 0.18f;
-            glass.strokeColor = 0x1A000000;
+            drag.onUpdate = this::invalidate;
         }
 
         @Override protected void onMeasure(int w, int h) {
@@ -761,12 +1144,14 @@ final class Widgets {
         private float pad() { return Ui.dpf(18); }
 
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            // (greyed out with its row: no taps, no drags)
+            if (!isEnabled()) return false;
             float v = Ui.clamp((e.getX() - pad()) / (getWidth() - pad() * 2), 0f, 1f);
             if (steps > 0) v = Math.round(v * steps) / (float) steps;
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     getParent().requestDisallowInterceptTouchEvent(true);
-                    lens.to(1f);
+                    drag.to(1f);
                     // fall through
                 case android.view.MotionEvent.ACTION_MOVE:
                     if (v != value) { value = v; if (change != null) change.accept(value); }
@@ -774,63 +1159,33 @@ final class Widgets {
                     return true;
                 case android.view.MotionEvent.ACTION_UP:
                 case android.view.MotionEvent.ACTION_CANCEL:
-                    lens.to(0f);
+                    drag.to(0f);
                     return true;
             }
             return true;
         }
 
-        private void drawTrack(Canvas c) {
-            float cy = getHeight() / 2f, x = pad() + (getWidth() - pad() * 2) * value;
-            float half = Ui.dpf(Ui.gStyle ? 3f : 2.5f);
-            r.set(pad(), cy - half, getWidth() - pad(), cy + half);
-            p.setColor(Ui.dark ? 0xFF3A3A3C : 0xFFE5E5EA);
-            c.drawRoundRect(r, r.height() / 2, r.height() / 2, p);
-            r.right = x;
-            p.setColor(Ui.ACCENT);
-            c.drawRoundRect(r, r.height() / 2, r.height() / 2, p);
-        }
-
         @Override protected void onDraw(Canvas c) {
-            float l = lens.value;
+            float l = drag.value;
             float cx = pad() + (getWidth() - pad() * 2) * value, cy = getHeight() / 2f;
-            if (Ui.gStyle) {
-                // One UI 9.x SESL expand seekbar: track expands 5dp -> 13dp while dragging, thumb 9dp -> 12dp with 2dp accent stroke
-                float half = Ui.dpf(Ui.lerp(2.5f, 6.5f, l));
-                r.set(pad(), cy - half, getWidth() - pad(), cy + half);
-                p.setColor(Ui.dark ? 0xFF3A3A3D : 0xFFE4E4E7);
-                c.drawRoundRect(r, half, half, p);
-                r.right = Math.max(pad() + half * 2f, cx);
-                p.setColor(Ui.ACCENT);
-                c.drawRoundRect(r, half, half, p);
-                float rad = Ui.lerp(Ui.dpf(9.5f), Ui.dpf(12.5f), l);
-                p.setColor(0xFFFFFFFF);
-                p.setShadowLayer(Ui.dpf(4), 0, Ui.dpf(1.5f), 0x33000000);
-                c.drawCircle(cx, cy, rad, p);
-                p.clearShadowLayer();
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(Ui.dpf(2f));
-                p.setColor(Ui.ACCENT);
-                c.drawCircle(cx, cy, rad - Ui.dpf(1f), p);
-                p.setStyle(Paint.Style.FILL);
-                return;
-            }
-            float w = Ui.lerp(Ui.dpf(30), Ui.dpf(46), l), h = Ui.lerp(Ui.dpf(20), Ui.dpf(32), l);
-            knob.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f);
-            if (c.isHardwareAccelerated() && Glass.shadersOk && Ui.glass) {
-                android.graphics.RecordingCanvas rc = track.begin(getWidth(), getHeight());
-                try { drawTrack(rc); } finally { track.end(); }
-                c.drawRenderNode(track.node);
-                liftKnob(glass, knob, l, 0.16f);
-                glass.extra = track.node;
-                glass.draw(c, this, null);
-                return;
-            }
-            drawTrack(c);
+            // One UI 9.x SESL expand seekbar: track expands 5dp -> 13dp while dragging, thumb 9dp -> 12dp with 2dp accent stroke
+            float half = Ui.dpf(Ui.lerp(2.5f, 6.5f, l));
+            r.set(pad(), cy - half, getWidth() - pad(), cy + half);
+            p.setColor(Ui.dark ? 0xFF3A3A3D : 0xFFE4E4E7);
+            c.drawRoundRect(r, half, half, p);
+            r.right = Math.max(pad() + half * 2f, cx);
+            p.setColor(Ui.ACCENT);
+            c.drawRoundRect(r, half, half, p);
+            float rad = Ui.lerp(Ui.dpf(9.5f), Ui.dpf(12.5f), l);
             p.setColor(0xFFFFFFFF);
-            p.setShadowLayer(Ui.dpf(3), 0, Ui.dpf(1), 0x33000000);
-            c.drawRoundRect(knob, h / 2, h / 2, p);
+            p.setShadowLayer(Ui.dpf(4), 0, Ui.dpf(1.5f), 0x33000000);
+            c.drawCircle(cx, cy, rad, p);
             p.clearShadowLayer();
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Ui.dpf(2f));
+            p.setColor(Ui.ACCENT);
+            c.drawCircle(cx, cy, rad - Ui.dpf(1f), p);
+            p.setStyle(Paint.Style.FILL);
         }
     }
     /** Accent arc spinner. */
@@ -868,7 +1223,7 @@ final class Widgets {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
         box.setPadding(Ui.dp(22), Ui.dp(26), Ui.dp(22), Ui.dp(24));
-        GradientDrawable boxBg = Ui.round(Ui.card(), Ui.gStyle ? 26 : 22);
+        GradientDrawable boxBg = Ui.round(Ui.card(), 26);
         boxBg.setStroke(Math.max(1, Ui.dp(0.75f)), Ui.dark ? 0x1AFFFFFF : 0x10000000);
         box.setBackground(boxBg);
         box.setElevation(Ui.dpf(1.5f));
@@ -893,7 +1248,7 @@ final class Widgets {
             bl.topMargin = Ui.dp(16);
             box.addView(b, bl);
             b.setOnClickListener(click);
-            Ui.press(b, 0.95f);
+            Ui.press(b, Ui.PRESS_BUTTON);
         }
         FrameLayout wrap = new FrameLayout(c);
         FrameLayout.LayoutParams wl = new FrameLayout.LayoutParams(Math.min(Ui.dp(300), Ui.screenW - Ui.dp(64)), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL);
