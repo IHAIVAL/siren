@@ -5319,3 +5319,13 @@ P2:
 - [ ] chase(batta) 폴백: 번역 가사가 붙는지 (이 변경으로 고쳐진다는 확인은 없음)
 - [ ] 로그아웃 상태에서 폴백 스위치 켜기 → 로그인 창, 로그인 뒤 켜짐. 로그아웃 → 안내가 뜨고 폴백이 멈춤
 - 앱 배선(`SirenApp.startStandIn`, `lyrics.asks`, 설정의 스위치 줄)은 자동 테스트가 없음.
+### 2.8.2: b106 chase(batta) — 나무위키 손 연결 실패, 번역 붙이면 싱크 사라짐 (12-13, 스레드 "Fix missing lyrics lines and source list", 브랜치 `claude/project-thread-7wl1xi`, lrksn9 e5972685 위)
+
+사용자 12-13: "나무위키 가사 있는데 못불러옴"(내장 브라우저에 chase 문서와 가사가 보이는데 '이 가사 연결'이 "가사를 불러오지 못했어요"), "번역가사 붙이면 싱크 날아가는 경우도 있음", "싱크도 chase였음 풀백"(폴백 YouTube Music 곡, 길이 0).
+
+- 조사(클라우드·CI): namu.wiki는 GitHub 러너에 403(12-06 실행도 문서 없음), 클라우드에선 닿지 않음 → 문서 모양은 못 봄. `NamuLiveProbe`(SIREN_LIVE=1, namu-probe.yml 푸시 트리거에 이 브랜치 추가): LRCLIB chase 대부분 145 s·37줄, 앱 싱크 선택은 길이 145 s → LyricsPlus 34줄, 길이 0 → Apple Music(lrc.red) 35줄 145.4 s 일본어. 길이 0은 싱크 선택을 틀리게 하지 않음.
+- 추정(기기 확인 전): ① 앱이 직접 보낸 나무위키 요청이 봇 확인에 막혀 빈손 → "불러오지 못했어요". ② 페이지 줄이 보이는 싱크 가사와 맞지 않으면 예전 `link()`가 싱크 없는 페이지 줄로 바꿔 저장 → "싱크 날아감".
+- 수정: 내장 브라우저 버튼이 화면 페이지 HTML(`evaluateJavascript` outerHTML, 최대 4 MB, 3 s)을 함께 넘기고, 앱 요청이 빈손이면 그걸 읽음(`Namuwiki.fromHtml`, `webMatchOf`). 화면이 봇 확인이면 읽지 않음(우회 아님: 사용자가 브라우저에서 직접 연 페이지). 보이는 싱크 가사가 있는데 줄이 안 맞으면 저장하지 않고 `Outcome.NO_FIT` "이 페이지 가사가 지금 싱크 가사와 줄이 맞지 않아 붙이지 않았어요 (싱크는 그대로예요)". 싱크 가사가 없는 곡은 예전처럼 페이지 줄 그대로.
+- 자가진단 "lyrics: now playing"에 "last link by hand (this run)": 출처, HTTP 코드, 페이지 줄 수, 무엇 위에 놓았고 결과, 거절 이유. `Pairs.Log`에 맞추지 못한 retime(찾은 줄·글자 비율)도 남김.
+- 테스트: LyricsLinkTest 3개 추가(화면 페이지로 연결, 안 맞으면 싱크 유지·NO_FIT, 브라우저 답 해독). `anotherSongsLinesDoNotReplaceTheSyncPickedByHand`의 기대값 NOTHING → NO_FIT(같은 거절, 이유를 말함).
+- 확인 필요(기기): chase에서 '이 가사 연결' → 결과 문구, 바로 자가진단 → "last link by hand"와 "page on synced lines" 줄. NO_FIT이 나오면 그 줄에 왜 안 맞았는지 숫자가 있음.
