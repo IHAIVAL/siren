@@ -62,6 +62,7 @@ object SharedPages {
     const val TAG_LIST = "shared_list"
     const val TAG_DETAIL = "shared_detail"
     const val TAG_COVER_SONG = "shared_cover_song"
+    const val TAG_ADD_SONGS = "shared_add_songs"
     /** Old UnifiedPlaylist.COLOR_SPOTIFY. */
     val SPOTIFY_GREEN = Color(0xFF1DB954)
     val YTM_RED = Color(0xFFFF0033)
@@ -192,6 +193,8 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
                 }
             }
         }
+        // (user 12-13 "공용플리 직접 곡추가 기능 => 바로 검색메뉴 호출해서 체크후 추가하기": search opens with check boxes)
+        item(key = "add_songs") { AddSongsRow { m.pickSongsFor(p) } }
         if (p.tracks.isEmpty()) item(key = "empty") { Caption(stringResource(R.string.upl_empty)) }
         else {
             itemsIndexed(p.tracks, key = { i, e -> "$i:${e.uri}" }) { i, e ->
@@ -207,6 +210,7 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
             SheetRow(stringResource(R.string.play), BIcon.PLAY_SMALL) { dismiss(); play(0) }
             SheetRow(stringResource(R.string.shuffle), BIcon.SHUFFLE) { dismiss(); play((Math.random() * p.tracks.size).toInt(), true) }
         }
+        SheetRow(stringResource(R.string.upl_pick_open), BIcon.PLUS) { dismiss(); m.pickSongsFor(p) }
         SheetRow(stringResource(R.string.pl_edit), BIcon.APPEARANCE) { dismiss(); editing = true }
         SheetRow(stringResource(R.string.cover_set), BIcon.ALBUM) { dismiss(); covering = true }
         SheetRow(stringResource(R.string.upl_delete), BIcon.CLOSE) { dismiss(); pls.delete(p.id); m.back() }
@@ -269,6 +273,19 @@ internal fun CoverSheet(m: BrowseModel, p: UnifiedPlaylists.Playlist, pickPhoto:
             dismiss()
             if (pls.setCover(p.id, "")) m.menu.say(R.string.upl_cover_done)
         }
+    }
+}
+
+/** The row before a shared playlist's songs that opens search to pick songs for it: a ＋ squircle where a picture is, in the accent. */
+@Composable
+private fun AddSongsRow(onClick: () -> Unit) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().testTag(SharedPages.TAG_ADD_SONGS).pressable(Press.ROW, onClick)
+        .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(46.dp).background(look.chip, SquircleShape), contentAlignment = Alignment.Center) {
+            Icon(BIcon.PLUS, look.accent, Modifier.size(22.dp), size = 18f)
+        }
+        BasicText(stringResource(R.string.upl_pick_open), Modifier.padding(start = 15.dp), style = Type.rowTitle.copy(color = look.accent))
     }
 }
 
