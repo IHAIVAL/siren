@@ -50,9 +50,9 @@ data class PlayerLayout(
     /** 1: the card folded to one row beside the strip (old two-column lyrics on a phone on its side: title, artist, time, ⏯). */
     val plateauFold: Float = 0f,
     /**
-     * 1: the small plateau, no title rows ([PlateauRows.compactH]): the tablet's panes (2.0.0 b68 item 22, user
-     * "축소 플래토 꺼내쓰자": the cover keeps its column's whole width, the card under it gives up its title rows instead),
-     * and a phone on its side (2.5.0 round P2).
+     * 1: the small plateau ([PlateauRows.COMPACT_H]): the tablet's lyrics page and panes (2.0.0 b68 item 22, user
+     * "축소 플래토 꺼내쓰자": the cover keeps its column's whole width, the card under it is the smaller one instead; 2.9.2:
+     * the raised block's look, title and artist, no output).
      */
     val plateauCompact: Float = 0f,
     /** How much the mirror shows (old: off on the lyrics page; kept beside the lyrics on two columns). */
@@ -694,7 +694,7 @@ object Layout {
                 val vis = half * Classic.LAND_BLEED_SHARE
                 val cardX = pane.l + FLOAT
                 val cardW = half - 2f * FLOAT
-                val cardH = PlateauRows.compactH(PlateauRows.Form.of(r))
+                val cardH = PlateauRows.COMPACT_H
                 strip = Box(cardX, stripB - r.strip.h, cardX + cardW, stripB)
                 card = Box(cardX, strip.t - Classic.STRIP_DOCK_GAP - cardH, cardX + cardW, strip.t - Classic.STRIP_DOCK_GAP)
                 val room = card.t - Classic.STAGE_CARD_GAP - top

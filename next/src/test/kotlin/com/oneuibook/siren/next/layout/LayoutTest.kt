@@ -250,15 +250,15 @@ class LayoutTest {
             near(none.plateau.cx, (col + 1400f) / 2f) && near(none.plateau.w, 700f - 2f * Classic.TWO_COL_M))
         val one = at(1f)
         // (2.0.0 b68 Z1–Z3, user "탭 3분할, 플래토 삐져나옴": the card 8dp in from the column's sides, the strip under it
-        // with its sides, the cover over them never covered. User "축소 플래토 꺼내쓰자": the card the small plateau (147dp,
-        // no title rows) to make the room. b84 (user 12-12 "전체화면 2분할시엔 4:6으로"): the column 4 : 6 at rest and with
+        // with its sides, the cover over them never covered. User "축소 플래토 꺼내쓰자": the card the small plateau (the raised
+        // block's look since 2.9.2) to make the room. b84 (user 12-12 "전체화면 2분할시엔 4:6으로"): the column 4 : 6 at rest and with
         // one pane, 560dp (a third in b83–b84); the cover as big as the room over the card lets it, centred in its column)
         assertEquals("one pane: the column 4 : 6", 560f, col, 1e-3f)
         assertTrue("cover in the column, centred, over the card: ${one.cover}", near(one.cover.cx, col / 2f) && one.cover.l >= -0.01f &&
             one.cover.r <= col + 0.01f && one.cover.w >= col * 0.9f)
         assertTrue("the small card 8dp in from the column's sides: ${one.plateau}",
             near(one.plateau.l, 8f) && near(one.plateau.r, col - 8f) && near(one.plateau.b, 800f - Classic.STRIP_DOCK_GAP) &&
-            near(one.plateau.h, PlateauRows.compactH(one.form)) && near(one.plateauCompact, 1f))
+            near(one.plateau.h, PlateauRows.COMPACT_H) && near(one.plateauCompact, 1f))
         assertEquals("no small card without panes", 0f, none.plateauCompact, 0f)
         assertTrue("the cover clear of the card", one.cover.b <= one.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
         // (old drawLandBleed + edgeFade: the mirror runs on a twentieth of the column's width past its right edge and melts
@@ -280,9 +280,10 @@ class LayoutTest {
         assertEquals("the song info under ⋮", 50f, Layout.infoTop(0f, queue.sheetPanel, queue.more), 0.1f)
         assertEquals("⋮ further down: 8dp under the status bar", 8f, Layout.infoTop(0f, queue.sheetPanel, queue.more.offset(0f, 100f)), 0.1f)
         val two = at(1f, pane2 = 1f)
-        // (a third: the cover the column's width, half the room over it above; the small card 8dp in)
-        assertTrue("1:1:1 cover ${two.cover}", near(two.cover.l, 0f) && near(two.cover.r, 1400f / 3f, 0.1f) && near(two.cover.t, 82f - (Classic.STRIP_DOCK_GAP - 8f) / 2f, 0.6f) && near(two.plateau.l, 8f) &&
-            near(two.plateau.r, 1400f / 3f - 8f, 0.1f) && near(two.plateau.t, 645f - (Classic.STRIP_DOCK_GAP - 8f), 0.6f) && two.cover.b <= two.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
+        // (a third: the cover the column's width, half the room over it above; the small card 8dp in. 2.9.2: the small card
+        // 147 → COMPACT_H dp tall, its top and the cover lower by the difference and half of it)
+        assertTrue("1:1:1 cover ${two.cover}", near(two.cover.l, 0f) && near(two.cover.r, 1400f / 3f, 0.1f) && near(two.cover.t, 82f - (Classic.STRIP_DOCK_GAP - 8f) / 2f + (147f - PlateauRows.COMPACT_H) / 2f, 0.6f) && near(two.plateau.l, 8f) &&
+            near(two.plateau.r, 1400f / 3f - 8f, 0.1f) && near(two.plateau.t, 645f - (Classic.STRIP_DOCK_GAP - 8f) + (147f - PlateauRows.COMPACT_H), 0.6f) && two.cover.b <= two.plateau.t - Classic.STAGE_CARD_GAP + 0.05f)
         assertTrue("1:1:1 strip under the card ${two.strip}", near(two.strip.l, two.plateau.l) && near(two.strip.r, two.plateau.r))
         // (b68 Z4: the first pane's buttons end at that pane's edge, clear of the second pane, where the queue's are)
         assertTrue("1:1:1 the first pane's buttons in their pane ${two.chips} ${two.pane2}", two.chips.r <= two.pane2.l)
