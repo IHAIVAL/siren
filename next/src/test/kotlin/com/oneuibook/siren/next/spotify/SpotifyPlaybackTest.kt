@@ -922,6 +922,23 @@ class SpotifyPlaybackTest {
         assertFalse(pb.sentAway)
     }
 
+    /**
+     * 2.8.7 (user 12-13 "커넥트로 타기기에 보낸 후 곡 넘어갔을때 상단바에서 안바뀌는게 그대로네"): with the app off screen the
+     * other device is asked on only when this phone sent the playback to it, by the rule the app on screen has.
+     */
+    @Test fun offScreenTheDeviceIsFollowedOnlyWhenThisPhoneSentThePlaybackThere() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab")), clock)
+        assertEquals("only found playing there: nothing is asked off screen", 0L, pb.awayPollMs())
+        pb.transfer(Device("TAB", "Tab", "Tablet"))
+        assertEquals("sent there: as on screen", pb.pollMs(), pb.awayPollMs())
+        assertEquals(SpotifyPlayback.POLL_MAX_MS, pb.awayPollMs())
+        clock += 180_000
+        assertEquals("15 s left: just after the song's end", 15_000L + SpotifyPlayback.POLL_END_MARGIN_MS, pb.awayPollMs())
+        pb.transfer(Device("PHONE", "Phone", "Smartphone"))
+        assertEquals("taken back to this phone: nothing", 0L, pb.awayPollMs())
+    }
+
     /** b83 item 10: a playing transfer found on the device but "not playing" yet is asked again until it plays. */
     @Test fun aPlayingTransferFoundPausedIsAskedAgain() {
         var playing = true

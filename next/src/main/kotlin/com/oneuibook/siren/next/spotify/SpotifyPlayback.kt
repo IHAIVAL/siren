@@ -211,6 +211,15 @@ class SpotifyPlayback(
     }
 
     /**
+     * [pollMs] for the app off screen ([AwayFollow], 2.8.7): only while another device plays what this phone sent to it
+     * ([sentAway]), the case the media session is kept for (SessionGate); 0 otherwise.
+     */
+    fun awayPollMs(): Long {
+        val st = store.value
+        return if (yielded || !sentAway || !st.output.remote || st.track == null) 0L else pollMs()
+    }
+
+    /**
      * The Spotify app's session changed: a new song is asked for once (its id, device and context); otherwise its play
      * state and position are taken as the shown song's, with no request.
      */

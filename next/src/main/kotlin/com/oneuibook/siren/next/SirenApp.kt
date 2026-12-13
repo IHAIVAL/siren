@@ -101,6 +101,9 @@ class SirenApp : Application() {
     val main = Handler(Looper.getMainLooper())
     /** An activity of the app is on screen (MainActivity onStart / onStop; speed plan S2: work made ahead slows down). */
     @Volatile var onScreen = false
+        set(v) { field = v; if (::away.isInitialized) away.app(v) }
+    /** 2.8.7: the other Connect device's songs followed with the app off screen, for the session's card ([com.oneuibook.siren.next.spotify.AwayFollow]). */
+    private lateinit var away: com.oneuibook.siren.next.spotify.AwayFollow
     /** Song tempos (old TrackBpm): the quality line's BPM; [com.oneuibook.siren.next.playback.TrackBpm.forVersion] for borrowed lyrics. */
     lateinit var tempo: com.oneuibook.siren.next.playback.TrackBpm
         private set
@@ -591,6 +594,16 @@ class SirenApp : Application() {
                 }
             }, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         }
+        // (2.8.7, user 12-13 "커넥트로 타기기에 보낸 후 곡 넘어갔을때 상단바에서 안바뀌는게 그대로네": the device the playback
+        // was sent to is asked on with the app off screen, while the phone's screen is on)
+        away = com.oneuibook.siren.next.spotify.AwayFollow({ if (ci) 0L else spotify.awayPollMs() }, { force -> spotify.refresh(force) },
+            { ms, r -> main.postDelayed(r, ms) }, { main.removeCallbacks(it) })
+        away.app(onScreen)
+        runCatching {
+            registerReceiver(object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context, i: android.content.Intent) { away.screen(i.action == android.content.Intent.ACTION_SCREEN_ON) }
+            }, android.content.IntentFilter().apply { addAction(android.content.Intent.ACTION_SCREEN_ON); addAction(android.content.Intent.ACTION_SCREEN_OFF) })
+        }
         library.onArt = { key, picture -> main.post { local.artChanged(key, picture) } }
         local.onArtChanged = { art.remake(it) }
         // (the songs are read at start when the permission is there; the last on-device queue comes back, paused)
@@ -841,6 +854,7 @@ class SirenApp : Application() {
                 gate(s)
                 stages.follow(s.track?.id) { followAhead(store.value) }
                 followAhead(s)
+                if (::away.isInitialized) away.changed()
                 canvas.follow(s)
                 motion.follow(s)
                 lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })
