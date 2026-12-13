@@ -4,8 +4,8 @@
      The faces are the children of widget_card_faces: the cover with the title and artist (the user's picture), and
      the panel, the song in a small row over one of widget_card_parts' children: the lyrics (a list the user scrolls,
      following the song), the songs that come next under their label, or a note when there is nothing to show.
-     One layout for all faces, so the launcher keeps the views and a face can come in over the other (the two
-     flippers' animations) instead of the card being built again.
+     One layout for all faces, so the launcher keeps the views and a face can fade in after the other has faded out
+     (the two frames animate their children's visibility) instead of the card being built again.
      RemoteViews: only the views a widget may use; the cover, the backdrop and the glyphs are bitmaps the app draws. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
@@ -39,13 +39,16 @@
         android:paddingEnd="12dp"
         android:paddingBottom="8dp">
 
-        <ViewFlipper
+        <!-- A plain frame that animates its children's coming and going by itself (animateLayoutChanges), NOT a
+             flipper: a launcher is handed the card's whole last drawing again on every small update (the played part,
+             once a second), and a flipper told again to show the face it shows runs that face's coming in again
+             (2.8.6, user 12-13 "야 그냥 자꾸 깜빡인다고"). A visibility set again to what it is does nothing. -->
+        <FrameLayout
             android:id="@+id/widget_card_faces"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:inAnimation="@anim/widget_face_in"
-            android:outAnimation="@anim/widget_face_out">
+            android:animateLayoutChanges="true">
 
             <LinearLayout
                 android:id="@+id/widget_card_open"
@@ -203,15 +206,14 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <ViewFlipper
+                <FrameLayout
                     android:id="@+id/widget_card_parts"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_marginTop="8dp"
                     android:layout_marginBottom="6dp"
                     android:layout_weight="1"
-                    android:inAnimation="@anim/widget_face_in"
-                    android:outAnimation="@anim/widget_face_out">
+                    android:animateLayoutChanges="true">
 
                     <ListView
                         android:id="@+id/widget_card_lyric_list"
@@ -266,9 +268,9 @@
                         android:textColor="@color/widget_card_text_faint"
                         android:textSize="14sp"
                         android:visibility="gone" />
-                </ViewFlipper>
+                </FrameLayout>
             </LinearLayout>
-        </ViewFlipper>
+        </FrameLayout>
 
         <include layout="@layout/widget_card_controls" />
     </LinearLayout>

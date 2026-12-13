@@ -60,6 +60,13 @@ class NowPlayingWidget : AppWidgetProvider() {
         const val LYRIC_TICK_MS = 300L
         /** How often the played part of the widgets is moved on while a song plays and the screen is on. */
         const val PLAYED_TICK_MS = 1000L
+        /**
+         * How long after the card's lyrics list was brought to a line the card is drawn again without that scroll
+         * (long enough for the list to get there). The launcher is handed the card's last whole drawing with every
+         * later small update ([CardLook.show]): with the scroll left in it, the list would be pulled back to that row
+         * every second, out of the user's hand.
+         */
+        const val SETTLE_MS = 700L
         /** The cover kept for the widget, at most this many pixels a side (RemoteViews bitmaps are copied across processes). */
         const val COVER_PX = 256
         /** At most one redraw this often; the last state always gets drawn (B-4 throttle). */
@@ -123,17 +130,35 @@ class NowPlayingWidget : AppWidgetProvider() {
                 var kept = WidgetSnapshot.read(prefs(app))
                 // (the card as the launcher's widget list shows it: once for each start of the app)
                 NowPlayingCard.preview(app, kept, withContext(Dispatchers.IO) { cover(app, kept) })
-                // the card: the face it was drawn with last (another one comes in over it), the lyric line its list was
-                // brought to last (the list is moved only for another line: in between it is the user's to scroll), and
-                // the look for the next line
+                // the card: the face it was drawn with last (lyrics that come up are brought to their line), the lyric
+                // line its list was brought to last (the list is moved only for another line: in between it is the
+                // user's to scroll), and the look for the next line
                 var face: CardLook.Shown? = null
                 var lyricAt: Pair<String, Int>? = null
                 var tick: kotlinx.coroutines.Job? = null
+                // what the cards were drawn from last, and the card drawn again from it without the list's scroll
+                // ([SETTLE_MS]) after each drawing that had one
+                var drawn: Frame? = null
+                var drawnCover: Bitmap? = null
+                var settle: kotlinx.coroutines.Job? = null
+                fun lyricPos(s: PlayerState): Long = s.track?.let { s.playback.heardAt(android.os.SystemClock.elapsedRealtime()) - shiftOf(it.id) } ?: 0L
+                fun cardBody(f: Frame, w: WidgetSnapshot) =
+                    NowPlayingCard.body(app, f.mode, w, CardLive(cardLyrics(state.value, f.lyr, shownAs), lyricPos(state.value), f.next, f.from))
+                fun settleSoon() {
+                    settle?.cancel()
+                    settle = scope.launch {
+                        delay(SETTLE_MS)
+                        val f = drawn ?: return@launch
+                        val body = cardBody(f, kept)
+                        for (id in NowPlayingCard.ids(app)) runCatching {
+                            AppWidgetManager.getInstance(app).updateAppWidget(id, NowPlayingCard.views(app, kept, drawnCover, body))
+                        }
+                    }
+                }
                 // the played part, moved on by itself while the song plays (a widget has no progress that runs alone)
                 var playedTick: kotlinx.coroutines.Job? = null
                 var playedAt = -1
                 val power = app.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
-                fun lyricPos(s: PlayerState): Long = s.track?.let { s.playback.heardAt(android.os.SystemClock.elapsedRealtime()) - shiftOf(it.id) } ?: 0L
                 // the cover last written to the file, and the smaller copy of it the widget is given
                 var written: Bitmap? = null
                 var small: Bitmap? = null
@@ -155,6 +180,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                             // (no widget: only the words are kept, for a widget put on the home screen later)
                             tick?.cancel(); tick = null
                             playedTick?.cancel(); playedTick = null
+                            settle?.cancel(); settle = null; drawn = null; drawnCover = null
                             w.write(prefs(app)); kept = w; return@collect
                         }
                         val bmp = f.cover
@@ -178,7 +204,8 @@ class NowPlayingWidget : AppWidgetProvider() {
                         // (the card widget, user 12-13: the same song, cover and ▶/⏸, with its own look)
                         var follows = false
                         if (cards.isNotEmpty()) {
-                            val body = NowPlayingCard.body(app, f.mode, w, CardLive(cardLyrics(state.value, f.lyr, shownAs), lyricPos(state.value), f.next, f.from))
+                            drawn = f; drawnCover = shown
+                            val body = cardBody(f, w)
                             val to = CardLook.shown(body)
                             val lines = body as? CardLook.Body.Lyrics
                             val at = lines?.takeIf { it.lines.isNotEmpty() }?.let { w.key to it.at }
@@ -187,10 +214,12 @@ class NowPlayingWidget : AppWidgetProvider() {
                             follows = lines != null && lines.synced && w.playing
                             for (id in cards) runCatching {
                                 val row = if (move && lines != null) CardLook.scrollTo(lines, NowPlayingCard.heightDp(app, id)) else -1
-                                AppWidgetManager.getInstance(app).updateAppWidget(id, NowPlayingCard.views(app, w, shown, body, face, row))
+                                AppWidgetManager.getInstance(app).updateAppWidget(id, NowPlayingCard.views(app, w, shown, body, row))
                             }
                             face = to; lyricAt = at
-                        } else { face = null; lyricAt = null }
+                            // (a drawing without a scroll takes the place of one with: a settle still waiting has nothing left to do)
+                            if (move) settleSoon() else { settle?.cancel(); settle = null }
+                        } else { face = null; lyricAt = null; settle?.cancel(); settle = null; drawn = null; drawnCover = null }
                         // (the played part while the song plays: only its length is sent, once a second, screen on)
                         playedAt = CardLook.played(w.positionAt(android.os.SystemClock.elapsedRealtime()), w.durationMs)
                         if (!w.playing || w.durationMs <= 0) { playedTick?.cancel(); playedTick = null } else if (playedTick?.isActive != true) playedTick = scope.launch {
@@ -223,6 +252,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                                     AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id,
                                         CardLook.lyricStep(app, step, CardLook.scrollTo(step, NowPlayingCard.heightDp(app, id))))
                                 }
+                                settleSoon()
                             }
                         }
                         delay(THROTTLE_MS)

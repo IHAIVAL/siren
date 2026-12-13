@@ -187,8 +187,27 @@ class CardLookTest {
         assertEquals(-1, CardLook.scrollTo(CardLook.Body.Lyrics(emptyList(), -1, false, note = "없음"), 400))
     }
 
-    // (user 12-13, a recording of the faces cutting over, "전환 애니메이션도")
-    @Test fun aFaceComesInOverTheOtherOnlyWhenTheCardShowedAnotherOne() {
+    /** What a card's views tell its views to DO or be, by the name of the view's method (a RemoteViews' reflection actions). */
+    private fun told(rv: android.widget.RemoteViews): List<String> {
+        val actions = android.widget.RemoteViews::class.java.getDeclaredField("mActions").apply { isAccessible = true }.get(rv) as? List<*>
+        // (the method's name is a field of the action, named differently from one Android to the next; an action that
+        // is not a method call by name is told by its class, as the flippers' next / previous are)
+        return actions.orEmpty().filterNotNull().map { a ->
+            generateSequence<Class<*>>(a.javaClass) { it.superclass }.firstNotNullOfOrNull { k ->
+                listOf("mMethodName", "methodName").firstNotNullOfOrNull { n -> runCatching { k.getDeclaredField(n).apply { isAccessible = true }.get(a) as? String }.getOrNull() }
+            } ?: a.javaClass.simpleName
+        }
+    }
+    /** [kept] as the launcher is handed it after the small update [step]: the system adds the step to the last whole drawing. */
+    private fun handedWith(kept: android.widget.RemoteViews, step: android.widget.RemoteViews): android.widget.RemoteViews =
+        kept.also { android.widget.RemoteViews::class.java.getMethod("mergeRemoteViews", android.widget.RemoteViews::class.java).invoke(it, step) }
+    private val doing = setOf("setDisplayedChild", "showNext", "showPrevious", "ViewContentNavigation", "smoothScrollToPosition", "smoothScrollByOffset")
+
+    // (user 12-13, a recording of the faces cutting over, "전환 애니메이션도"; then on 2.8.6 a recording of the card going
+    // and coming back every second, "야 그냥 자꾸 깜빡인다고": the card's flipper was told to turn to the new face, the
+    // launcher is handed the card's whole last drawing again with every played-part step, and a flipper told to show
+    // the face it shows runs that face's coming in again)
+    @Test fun aFaceFadesInByItselfAndACardHandedOverAgainDoesNothingAgain() {
         val cover = CardLook.Body.Cover
         val lyr = CardLook.Body.Lyrics(lines, 0, true)
         val queue = CardLook.Body.Queue("계속 재생", listOf(CardLook.QueueRow("곡", "가수")), "없음")
@@ -196,43 +215,74 @@ class CardLookTest {
         assertEquals(CardLook.Shown(CardLook.FACE_PANEL, CardLook.PART_LYRICS), CardLook.shown(lyr))
         assertEquals(CardLook.Shown(CardLook.FACE_PANEL, CardLook.PART_QUEUE), CardLook.shown(queue))
         assertEquals(CardLook.Shown(CardLook.FACE_PANEL, CardLook.PART_NOTE), CardLook.shown(CardLook.Body.Lyrics(emptyList(), -1, false, note = "없음")))
-        fun card(b: CardLook.Body, from: CardLook.Shown?) = CardLook.views(c, song, art(), 0, song.durationMs, 0, null, b, from)
-        val v = under(card(cover, null))
-        val faces = v.findViewById<android.widget.ViewFlipper>(R.id.widget_card_faces)
-        val parts = v.findViewById<android.widget.ViewFlipper>(R.id.widget_card_parts)
-        assertNotNull("the faces have their coming in and going out", faces.inAnimation); assertNotNull(faces.outAnimation)
-        assertNotNull(parts.inAnimation); assertNotNull(parts.outAnimation)
+        fun card(b: CardLook.Body, scrollTo: Int = -1) = CardLook.views(c, song, art(), 0, song.durationMs, 0, null, b, scrollTo)
+        val v = under(card(cover))
+        val faces = v.findViewById<android.view.ViewGroup>(R.id.widget_card_faces)
+        val parts = v.findViewById<android.view.ViewGroup>(R.id.widget_card_parts)
+        // the frames animate a child's coming and going themselves, from its visibility alone; no flipper to be told
+        assertNotNull(faces.layoutTransition); assertNotNull(parts.layoutTransition)
+        assertTrue(faces !is android.widget.ViewAnimator && parts !is android.widget.ViewAnimator)
         assertEquals(View.VISIBLE, vis(v, R.id.widget_card_open)); assertEquals(View.GONE, vis(v, R.id.widget_card_panel))
-        // (the test runtime's flipper does not animate: what is checked is that the flipper itself is told to turn,
-        // which on a device is its coming-in and going-out animation, and that otherwise it is left alone)
-        assertEquals(0, faces.displayedChild); assertEquals(0, parts.displayedChild)
-        // the lyrics button: the panel comes in over the cover, the lyrics already in it
-        card(lyr, CardLook.shown(cover)).reapply(c, v)
-        assertEquals("the faces' flipper turns to the panel", 1, faces.displayedChild)
-        assertEquals("inside the panel nothing turns", 0, parts.displayedChild)
+        // the lyrics button: the panel in place of the cover, the lyrics already in it
+        card(lyr).reapply(c, v)
         assertEquals(View.VISIBLE, vis(v, R.id.widget_card_panel)); assertEquals(View.GONE, vis(v, R.id.widget_card_open))
         assertEquals(View.VISIBLE, vis(v, R.id.widget_card_lyric_list)); assertEquals(3, lyricList(v).adapter.count)
-        // the same face drawn again (the song's place, ▶/⏸): the flipper is not told again (told the child it shows
-        // already, it would run that child's coming in once more: a blink). Seen by turning it away by hand first.
-        faces.displayedChild = 0
-        card(lyr, CardLook.shown(lyr)).reapply(c, v)
-        assertEquals("the flipper is left alone", 0, faces.displayedChild)
-        assertEquals("and the card is what it should be", View.VISIBLE, vis(v, R.id.widget_card_panel)); assertEquals(View.GONE, vis(v, R.id.widget_card_open))
-        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_lyric_list))
-        // lyrics to the songs that come next: the panel stays, the list comes in over the lyrics
-        card(queue, CardLook.shown(lyr)).reapply(c, v)
-        assertEquals("the faces' flipper is left alone", 0, faces.displayedChild)
-        assertEquals("the panel's flipper turns to the list", CardLook.PART_QUEUE, parts.displayedChild)
+        // lyrics to the songs that come next: the panel stays, the list in place of the lyrics
+        card(queue).reapply(c, v)
         assertEquals(View.VISIBLE, vis(v, R.id.widget_card_panel))
         assertEquals(View.VISIBLE, vis(v, R.id.widget_card_queue_part)); assertEquals(View.GONE, vis(v, R.id.widget_card_lyric_list))
         // back to the cover
-        faces.displayedChild = 1
-        card(cover, CardLook.shown(queue)).reapply(c, v)
-        assertEquals("the faces' flipper turns to the cover", 0, faces.displayedChild)
+        card(cover).reapply(c, v)
         assertEquals(View.VISIBLE, vis(v, R.id.widget_card_open)); assertEquals(View.GONE, vis(v, R.id.widget_card_panel))
-        // a card the launcher builds anew is simply what it is, whatever it showed before
-        val fresh = under(card(queue, null))
+        // a card the launcher builds anew is simply what it is
+        val fresh = under(card(queue))
         assertEquals(View.VISIBLE, vis(fresh, R.id.widget_card_panel)); assertEquals(View.VISIBLE, vis(fresh, R.id.widget_card_queue_part))
+
+        // Nothing a card's drawing says is something DONE: every face, and the bar, with the played part's step added
+        // as the launcher gets it, only sets what its views are.
+        for (b in listOf(cover, lyr, queue, CardLook.Body.Lyrics(emptyList(), -1, false, note = "없음"))) {
+            val handed = handedWith(card(b), CardLook.playedStep(c, true, 500))
+            val names = told(handed)
+            assertTrue("the names are read: $names", "setVisibility" in names || "setText" in names)
+            assertEquals("$b", emptyList<String>(), names.filter { it in doing })
+            // handed over twice more, the card stays as it is and nothing is set going on its faces
+            val again = under(card(b))
+            handed.reapply(c, again); handed.reapply(c, again)
+            val to = CardLook.shown(b)
+            assertEquals(if (to.face == CardLook.FACE_COVER) View.VISIBLE else View.GONE, vis(again, R.id.widget_card_open))
+            assertEquals(if (to.face == CardLook.FACE_PANEL) View.VISIBLE else View.GONE, vis(again, R.id.widget_card_panel))
+            for (g in intArrayOf(R.id.widget_card_faces, R.id.widget_card_parts)) again.findViewById<android.view.ViewGroup>(g).let { f ->
+                for (k in 0 until f.childCount) assertNull(f.getChildAt(k).animation)
+            }
+            assertEquals(500, again.findViewById<android.widget.ProgressBar>(R.id.widget_card_played).progress)
+        }
+        assertEquals(emptyList<String>(), told(handedWith(CardLook.bar(c, song, art(), null), CardLook.playedStep(c, false, 500))).filter { it in doing })
+        // On a card in a window: another face sets the frame's own transition going; the same card handed over
+        // again, as with every played-part step, sets nothing going.
+        val act = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val host = android.appwidget.AppWidgetHostView(act)
+        act.setContentView(host)
+        val live = card(cover).apply(act, host).also { host.addView(it) }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        val frame = live.findViewById<android.view.ViewGroup>(R.id.widget_card_faces)
+        val toLyrics = handedWith(card(lyr), CardLook.playedStep(c, true, 100))
+        toLyrics.reapply(act, live)
+        assertTrue("the lyrics face comes in by the frame's transition", frame.layoutTransition.isRunning)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
+        assertTrue("and it ends", !frame.layoutTransition.isRunning)
+        assertEquals(1f, live.findViewById<View>(R.id.widget_card_panel).alpha, 0f)
+        for (per in intArrayOf(200, 300)) {
+            handedWith(toLyrics, CardLook.playedStep(c, true, per)).reapply(act, live)
+            assertTrue("handed over again: nothing moves", !frame.layoutTransition.isRunning)
+            assertEquals(1f, live.findViewById<View>(R.id.widget_card_panel).alpha, 0f)
+        }
+        // The one thing done: the lyrics list brought to a line, only when asked for (the list's own step, and a card
+        // whose lyrics come up). The widget draws the card again without it soon after (NowPlayingWidget.SETTLE_MS),
+        // so it is not done again with every later step: the list stays where the user's finger left it.
+        assertEquals(listOf("smoothScrollToPosition"), told(card(lyr, 2)).filter { it in doing })
+        assertEquals(listOf("smoothScrollToPosition"), told(CardLook.lyricStep(c, lyr, 2)).filter { it in doing })
+        assertEquals(emptyList<String>(), told(CardLook.lyricStep(c, lyr, -1)).filter { it in doing })
+        assertTrue(NowPlayingWidget.SETTLE_MS in 300..1500)
     }
 
     @Test fun theQueueFaceListsTheSongsThatComeNextUnderItsLabel() {

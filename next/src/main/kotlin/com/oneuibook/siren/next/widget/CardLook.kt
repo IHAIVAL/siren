@@ -34,7 +34,7 @@ import com.oneuibook.siren.next.ui.Glyphs
  * (user 12-13 20:30–20:33 KST, on the 폴드 울트라: "가사크기 조절좀", a recording of the faces cutting over with "전환
  * 애니메이션도", "가사 띄웅때도 스크롤 되게") The lyrics are a list the user scrolls, all of the song's lines with the one
  * sung now large and white, and the list follows the song; every face is in ONE layout, so the launcher keeps the
- * views and a face comes in over the other ([Shown], [views]).
+ * views and a face fades in after the other ([Shown], [show]).
  */
 object CardLook {
     /** Glyph sizes, dp: ▶/⏸, ⏮ ⏭, and the two at the ends. */
@@ -115,8 +115,7 @@ object CardLook {
 
     /**
      * Which of the layout's children a body shows: [face] of widget_card_faces (the cover, the panel) and, on the
-     * panel, [part] of widget_card_parts (the lyrics, the songs that come next, a note). What a card showed before
-     * ([views]' from) decides whether the new one comes in over it or is simply there.
+     * panel, [part] of widget_card_parts (the lyrics, the songs that come next, a note).
      */
     data class Shown(val face: Int, val part: Int)
 
@@ -411,26 +410,30 @@ object CardLook {
     private val PARTS = intArrayOf(R.id.widget_card_lyric_list, R.id.widget_card_queue_part, R.id.widget_card_empty)
 
     /**
-     * One of a flipper's children shown. [turn]: it comes in over the one showing (the flipper's own animations);
-     * otherwise it is simply there. Only a change is animated: a flipper told to show the child it shows already
-     * runs that child's coming in again, so a card drawn again as it is (the song's place reported, ▶/⏸) would blink.
+     * One of a frame's children shown, the others gone. Only visibilities: the frames animate a child's coming and
+     * going themselves (user 12-13 "전환 애니메이션도"), and a visibility set again to what it is does nothing.
+     *
+     * EVERYTHING a card's views say must be safe to say again. A launcher is not handed a small update alone: the
+     * system adds it to the card's last whole drawing and hands over all of it, so whatever that drawing told the
+     * card to DO is done again on every played-part step, once a second. 2.8.6 told a flipper to turn to the new
+     * face; after one turn the card blinked every second (user 12-13, a recording, "야 그냥 자꾸 깜빡인다고").
+     * The one thing left that is done and not said, the lyrics list's scroll ([views]' scrollTo), is taken out of the
+     * kept drawing by drawing the card again without it ([NowPlayingWidget]'s settle).
      */
-    private fun show(v: RemoteViews, flipper: Int, kids: IntArray, index: Int, turn: Boolean) {
-        if (turn) v.setDisplayedChild(flipper, index)
-        else kids.forEachIndexed { i, id -> v.setViewVisibility(id, if (i == index) View.VISIBLE else View.GONE) }
-    }
+    private fun show(v: RemoteViews, kids: IntArray, index: Int) =
+        kids.forEachIndexed { i, id -> v.setViewVisibility(id, if (i == index) View.VISIBLE else View.GONE) }
 
     /**
      * The card for [w] at [positionMs] ([nowMs]: the elapsed-realtime clock now; the time left runs down by itself while
-     * it plays), showing [body] above its buttons. [art] null: no cover, the card's plain surface. [from]: what the
-     * card shows now, when known: another face or part comes in over it (user 12-13 "전환 애니메이션도"); null: drawn as
-     * it is. [scrollTo]: the row the lyrics are brought to (−1: left where the user has them).
+     * it plays), showing [body] above its buttons. [art] null: no cover, the card's plain surface. [scrollTo]: the
+     * row the lyrics are brought to (−1: left where the user has them); a card drawn with one is to be drawn again
+     * without it soon after, or the launcher brings the list back there on every later update ([show]).
      */
     fun views(c: Context, w: WidgetSnapshot, art: Bitmap?, positionMs: Long, durationMs: Long, nowMs: Long, taps: Taps?, body: Body = Body.Cover,
-              from: Shown? = null, scrollTo: Int = -1): RemoteViews {
+              scrollTo: Int = -1): RemoteViews {
         val d = c.resources.displayMetrics.density
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing_card)
-        // (what the new face shows first, then the face: it comes in with its words in place)
+        // (what the new face shows first, then the face: it fades in with its words in place)
         panel(c, v, body, taps, scrollTo)
         val title = if (w.hasSong) w.title else c.getString(R.string.widget_nothing_playing)
         val artist = if (w.hasSong) w.artist else c.getString(R.string.widget_open_app)
@@ -447,8 +450,8 @@ object CardLook {
             v.setImageViewResource(R.id.widget_card_back, android.R.color.transparent)
         }
         val to = shown(body)
-        if (to.face == FACE_PANEL) show(v, R.id.widget_card_parts, PARTS, to.part, from != null && from.face == FACE_PANEL && from.part != to.part)
-        show(v, R.id.widget_card_faces, FACES, to.face, from != null && from.face != to.face)
+        if (to.face == FACE_PANEL) show(v, PARTS, to.part)
+        show(v, FACES, to.face)
         fun side(on: Boolean, g: Glyph) = glyph(g, (SIDE_DP * d * (if (on) SIDE_ON_SCALE else 1f)).toInt(), if (on) INK else INK_SIDE)
         v.setImageViewBitmap(R.id.widget_card_lyrics, side(body is Body.Lyrics, Glyph.LYRICS))
         v.setImageViewBitmap(R.id.widget_card_prev, glyph(Glyph.PREV, (SKIP_DP * d).toInt(), INK))
