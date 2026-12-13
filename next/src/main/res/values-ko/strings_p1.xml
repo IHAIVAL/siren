@@ -102,7 +102,9 @@
     <string name="fallback_mode_note">재생할 수 없으면 YouTube Music으로</string>
     <string name="fallback_looking">‘%1$s’: Spotify에서 재생할 수 없어 YouTube Music에서 찾고 있어요</string>
     <string name="fallback_none">‘%1$s’: YouTube Music에도 정식 음원이 없어요</string>
-    <string name="fallback_failed">‘%1$s’: YouTube Music 검색에 실패했어요</string>
+    <string name="ahead_plays_ytm">YouTube Music에서 재생</string>
+    <string name="ahead_cant_play">재생 불가</string>
+    <string name="fallback_failed">‘%1$s’: YouTube Music 검색이 곡을 주지 않았어요</string>
     <string name="acc_main">메인 재생</string>
     <string name="acc_main_tag">메인</string>
     <string name="acc_manage">계정 관리</string>

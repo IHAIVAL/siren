@@ -21,6 +21,16 @@ import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 class ListFallback(
     private val clock: () -> Long,
     private val names: (String) -> YtmFallback.Want? = { YtmFallback.wanted(it) },
+    /**
+     * What an earlier YouTube Music lookup of a song came to: true found (it can start at once), false not there, null
+     * not looked up yet. 2.8.2, user 12-13 "넘겨놓고 찾는건 어색하잖아" (recording: Spotify had gone on to STONE OCEAN and
+     * played it while il vento d'oro was looked for, was not found, BLOODY STREAM was not found, and STONE OCEAN was
+     * then started again from 0): a song known not to be on YouTube Music either is passed as Spotify passes it, and
+     * one known to be there takes over from the song before it as that one ends ([spotify], [ahead]).
+     */
+    private val known: (String) -> Boolean? = { null },
+    /** A song Spotify was found not to play on this phone: its rows in the lists say so from then on. */
+    private val noted: (String) -> Unit = {},
 ) {
     sealed interface Act {
         /**
@@ -47,6 +57,8 @@ class ListFallback(
     private val refusedOnes = HashSet<String>()
     private var downAt = Long.MIN_VALUE / 2
 
+    private fun pass(uri: String) { passed += uri; noted(uri) }
+
     private var pending = -1
     private var pendingAt = 0L
     private var pendingDir = 0
@@ -66,7 +78,36 @@ class ListFallback(
     /** Spotify refused a play a moment ago for a reason that is not the song's: nothing plays there now (the request limit, no Premium, no device). */
     val down: Boolean get() = clock() - downAt <= DOWN_MS
 
-    fun cant(uri: String): Boolean = uri in passed || uri in refusedOnes
+    /** Spotify does not play [uri] here: it passed over it or refused it before, or the list itself says so. */
+    fun cant(uri: String): Boolean = uri in passed || uri in refusedOnes || names(uri)?.playable == false
+
+    /** The place of Spotify's song now in the list, or -1. */
+    val spotifyAt: Int get() = curAt
+
+    /**
+     * The songs after the [from]-th that Spotify can't play here and that were not looked up yet, the next [max] in a
+     * row: looked up while the song before them plays, so that their turn starts at once.
+     */
+    fun ahead(from: Int, max: Int = 2): List<String> {
+        val out = ArrayList<String>()
+        var i = from + 1
+        while (i in uris.indices && cant(uris[i]) && out.size < max) { if (known(uris[i]) == null) out += uris[i]; i++ }
+        return out
+    }
+
+    /**
+     * ⏭ (1) or ⏮ (-1) while Spotify plays the list's [spotifyAt]-th song: when the song that way is one Spotify can't
+     * play here, its stand-in (Spotify is not asked to move, so it does not go on to a song further on and play that
+     * first); the ones known not to be on YouTube Music either are passed. Null: Spotify moves by itself.
+     */
+    fun step(d: Int, shuffle: Boolean): Act.StandIn? {
+        if (d == 0 || shuffle || curAt !in uris.indices) return null
+        var i = curAt + d
+        while (i in uris.indices && cant(uris[i]) && known(uris[i]) == false) i += d
+        return if (i in uris.indices && cant(uris[i])) Act.StandIn(i, d, parked = true) else null
+    }
+
+    private var handed = false
 
     /**
      * Spotify is asked to play [uris] from the [index]-th ([contextUri]: the playlist or album, when it is one). [dir] 0:
@@ -120,10 +161,17 @@ class ListFallback(
             }
             if (!playing) { since = now; return null }
             curPlaying = true
+            // (the song is at its end and the list's next song is one Spotify can't play here whose stand-in is found
+            // already: it takes over now, before Spotify goes on to a song further on by itself)
+            if (curPlayed && !handed && !shuffle && !repeatOne && curDur > 0 && posMs >= curDur - HANDOVER_MS && curAt in uris.indices) {
+                var i = curAt + 1
+                while (i in uris.indices && cant(uris[i]) && known(uris[i]) == false) i++
+                if (i in uris.indices && cant(uris[i]) && known(uris[i]) == true) { handed = true; return Act.StandIn(i, 1, parked = true) }
+            }
             if (!curPlayed && !stalled && now - since >= STALL_MS) {
                 stalled = true
                 pending = -1
-                passed += uri
+                pass(uri)
                 return standInAt(placeOrAdopt(curAt, uri, null, context, upNext), 1)
             }
             return null
@@ -142,33 +190,47 @@ class ListFallback(
         val moved = if (dir != 0 && now - dirAt <= MOVE_MS) dir else 0
         dir = 0
         val at = locate(uri, title, artist, if (asked) p else leftAt + (if (moved < 0) -1 else 1))
-        cur = uri; curAt = at; curPos = posMs; curDur = durMs; since = now; stalled = false
+        cur = uri; curAt = at; curPos = posMs; curDur = durMs; since = now; stalled = false; handed = false
         curPlayed = heardMs >= PLAYED_MS; curPlaying = playing
         if (p >= 0) {
             pending = -1
             if (!asked || at < 0 || at == p || (shuffle && !pendingExact)) return null
             // (Spotify started another song of the list than the one asked for: that one, and any it went past after it)
-            if (at > p) for (i in p until at) passed += uris[i] else passed += uris[p]
-            return standInAt(p, pendingDir)
+            if (at > p) for (i in p until at) pass(uris[i]) else pass(uris[p])
+            return if (at > p) firstToFind(p, at, 1, pendingDir) else standInAt(p, pendingDir)
         }
         if (leftSkipped && moved == 0) {
-            passed += left
+            pass(left)
             return standInAt(placeOrAdopt(leftAt, left, uri, context, upNext), 1)
         }
         if (shuffle || repeatOne || at < 0 || leftAt < 0) return null
         val d = if (moved != 0) moved else if (leftEnded) 1 else 0
         if (d > 0 && at > leftAt + 1) {
-            for (i in leftAt + 1 until at) passed += uris[i]
-            return standInAt(leftAt + 1, 1)
+            for (i in leftAt + 1 until at) pass(uris[i])
+            return firstToFind(leftAt + 1, at, 1, 1)
         }
         if (d < 0 && at < leftAt - 1) {
-            for (i in at + 1 until leftAt) passed += uris[i]
-            return standInAt(leftAt - 1, -1)
+            for (i in at + 1 until leftAt) pass(uris[i])
+            return firstToFind(leftAt - 1, at, -1, -1)
         }
         return null
     }
 
-    private fun standInAt(index: Int, dir: Int): Act.StandIn? = if (index in uris.indices) Act.StandIn(index, dir, parked = true) else null
+    private fun standInAt(index: Int, dir: Int): Act.StandIn? =
+        if (index in uris.indices && known(uris[index]) != false) Act.StandIn(index, dir, parked = true) else null
+
+    /**
+     * Of the songs Spotify went past, from the [from]-th to before the [until]-th going [step]: the first that is not
+     * known to be missing from YouTube Music too. None: Spotify's own song plays on, as it does without 폴백 모드.
+     */
+    private fun firstToFind(from: Int, until: Int, step: Int, dir: Int): Act.StandIn? {
+        var i = from
+        while (i != until && i in uris.indices) {
+            if (known(uris[i]) != false) return Act.StandIn(i, dir, parked = true)
+            i += step
+        }
+        return null
+    }
 
     /**
      * The place of [uri] in the list; for a song of no list kept here (Spotify plays something the app did not start, or
@@ -203,7 +265,7 @@ class ListFallback(
         val p = pending
         if (p < 0 || clock() - pendingAt > ASK_MS) return null
         pending = -1
-        if (wholesale) downAt = clock() else refusedOnes += uris[p]
+        if (wholesale) downAt = clock() else { refusedOnes += uris[p]; noted(uris[p]) }
         return Act.StandIn(p, pendingDir)
     }
 
@@ -214,6 +276,8 @@ class ListFallback(
     fun from(index: Int, dir: Int, repeatAll: Boolean, always: Boolean = false): Act? {
         if (dir == 0 || uris.isEmpty()) return null
         var i = index + dir
+        // (a song on neither Spotify nor YouTube Music is passed without being asked for again)
+        while (i in uris.indices && (always || down || cant(uris[i])) && known(uris[i]) == false) i += dir
         if (i >= uris.size) { if (!repeatAll) return null; i = 0 }
         if (i < 0) return null
         return at(i, dir, always)
@@ -244,6 +308,8 @@ class ListFallback(
         const val STALL_MS = 8_000L
         /** Played: the player itself reported this much of it. */
         const val PLAYED_MS = 1_000L
+        /** A song this close to its end hands over to the next song's stand-in. */
+        const val HANDOVER_MS = 1_500L
         /** A song left within this much of its end ended by itself. */
         const val END_MS = 8_000L
         /** A song change this soon after ⏭ ⏮ is that skip's. */

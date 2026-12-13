@@ -135,14 +135,94 @@ class YtmFallbackTest {
         // (on neither: remembered for a while, then looked for again)
         val n = YtmFallback.Want("spotify:track:lk3", "Nowhere", "Nobody", 100_000)
         var asked = 0
-        assertEquals(YtmFallback.Found.None, YtmFallback.lookup(n, 0, { asked++; emptyList() }, { emptyList() }))
-        assertEquals(YtmFallback.Found.None, YtmFallback.lookup(n, YtmFallback.MISS_MS - 1, { asked++; emptyList() }, { emptyList() }))
+        // (2.8.2: "on neither" is an answer that has songs and not this one; an answer with no row at all is not one,
+        // see aSearchWithoutOneSongRowIsNotTheSongMissing)
+        assertEquals(YtmFallback.Found.None, YtmFallback.lookup(n, 0, { asked++; listOf(song) }, { emptyList() }))
+        assertEquals(false, YtmFallback.known(n.uri, 1))
+        assertEquals(YtmFallback.Found.None, YtmFallback.lookup(n, YtmFallback.MISS_MS - 1, { asked++; listOf(song) }, { emptyList() }))
         assertEquals(1, asked)
-        YtmFallback.lookup(n, YtmFallback.MISS_MS + 1, { asked++; emptyList() }, { emptyList() })
+        assertNull("looked for again after a while", YtmFallback.known(n.uri, YtmFallback.MISS_MS + 1))
+        YtmFallback.lookup(n, YtmFallback.MISS_MS + 1, { asked++; listOf(song) }, { emptyList() })
         assertEquals(2, asked)
+        assertEquals(true, YtmFallback.known(w.uri, 0))
+        assertNull(YtmFallback.known("spotify:track:never", 0))
         // (the search itself failed: said as such, and not remembered)
         val f = YtmFallback.Want("spotify:track:lk4", "Offline", "Nobody", 100_000)
         assertEquals(YtmFallback.Found.Failed, YtmFallback.lookup(f, 0, { throw java.io.IOException("no network") }, { throw java.io.IOException("no network") }))
         assertEquals("uz9NT98_ulk", (YtmFallback.lookup(f.copy(title = "BLOODY STREAM", artist = "Coda", durationMs = 262_000), 1, { listOf(song) }, { emptyList() }) as YtmFallback.Found.Song).item.id)
+    }
+    /**
+     * User 12-13 on b105 "당연히 있는 노래를 못찾고 있음" and "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴"
+     * (recording 12:39; the app was signed out of YouTube Music): the phone's search answered without one song row,
+     * while the BLOODY STREAM album was there and its page listed and played the song. The song is read from its
+     * album's page; and an answer with no row at all is "the search gave no songs", never "not on YouTube Music".
+     */
+    @Test fun aSearchWithoutOneSongRowIsNotTheSongMissing() {
+        YtmFallback.forgetLookups()
+        YtmFallback.logClock = { 0L }
+        val w = YtmFallback.Want("spotify:track:al1", "BLOODY STREAM", "Coda", 262_000, album = "BLOODY STREAM")
+        val track = YtmItem(YtmKind.SONG, "uz9NT98_ulk", "BLOODY STREAM", "Coda", "Coda", durationMs = 262_000)
+        var albums = 0
+        val got = YtmFallback.lookup(w, 0, { emptyList() }, { emptyList() }, { albums++; listOf(track, track.copy(id = "inst", title = "BLOODY STREAM (Instrumental)")) })
+        assertEquals("uz9NT98_ulk", (got as YtmFallback.Found.Song).item.id)
+        assertEquals(1, albums)
+        assertTrue(YtmFallback.log.lines(0).last().contains("from its album's page"))
+        assertEquals(true, YtmFallback.known(w.uri, 0))
+        assertEquals("uz9NT98_ulk", YtmFallback.hit(w.uri)?.id)
+        // (the songs search has it: no album page is opened)
+        val v = w.copy(uri = "spotify:track:al2")
+        YtmFallback.lookup(v, 0, { listOf(track) }, { emptyList() }, { albums++; emptyList() })
+        assertEquals(1, albums)
+        // (nothing anywhere: failed, said as such, asked again after a minute and not kept as missing for ten)
+        val n = w.copy(uri = "spotify:track:al3")
+        var asked = 0
+        assertEquals(YtmFallback.Found.Failed, YtmFallback.lookup(n, 0, { asked++; emptyList() }, { emptyList() }, { emptyList() }))
+        assertTrue(YtmFallback.log.lines(0).last().contains("search gave no song rows"))
+        assertEquals(false, YtmFallback.known(n.uri, 1000))
+        assertEquals(YtmFallback.Found.Failed, YtmFallback.lookup(n, YtmFallback.FAIL_MS - 1, { asked++; emptyList() }, { emptyList() }))
+        assertEquals("not asked again within the minute", 1, asked)
+        assertNull(YtmFallback.known(n.uri, YtmFallback.FAIL_MS + 1))
+        assertEquals("uz9NT98_ulk", (YtmFallback.lookup(n, YtmFallback.FAIL_MS + 1, { asked++; listOf(track) }, { emptyList() }) as YtmFallback.Found.Song).item.id)
+        // (signing in: what was not found is looked for again at once)
+        val m = w.copy(uri = "spotify:track:al4")
+        YtmFallback.lookup(m, 0, { emptyList() }, { emptyList() })
+        assertEquals(false, YtmFallback.known(m.uri, 1))
+        YtmFallback.forgetMisses()
+        assertNull(YtmFallback.known(m.uri, 1))
+        assertEquals("what was found stays", true, YtmFallback.known(w.uri, 1))
+    }
+
+    /** Which album pages are opened for a song: those by its artist or named as it or its album, never a stranger's, three at most. */
+    @Test fun albumPagesOpenedForASongAreItsArtistsOrItsOwn() {
+        val w = YtmFallback.Want("spotify:track:al5", "il vento d'oro", "Yugo Kanno", 296_000, album = "JoJo's Bizarre Adventure -Golden Wind O.S.T vol.1 Overture")
+        fun album(id: String, title: String, sub: String) = YtmItem(YtmKind.ALBUM, id, title, subtitle = sub)
+        val asked = ArrayList<String>()
+        val opened = ArrayList<String>()
+        val rows = YtmFallback.albumTracks(w, { q ->
+            asked += q
+            listOf(album("MPREb_cover", "Golden Wind Piano Covers", "앨범 • Some Pianist • 2020"),
+                album("MPREb_ost", "JoJo's Bizarre Adventure -Golden Wind O.S.T vol.1 Overture", "앨범 • Yugo Kanno • 2018"),
+                album("MPREb_single", "il vento d'oro", "싱글 • 菅野祐悟 • 2018"),
+                YtmItem(YtmKind.ARTIST, "UCkanno", "Yugo Kanno"))
+        }, { id -> opened += id; listOf(YtmItem(YtmKind.SONG, "song_$id", "il vento d'oro", "Yugo Kanno", "Yugo Kanno", durationMs = 296_000)) })
+        assertEquals("the song's words, then its album's", listOf("il vento d'oro Yugo Kanno", "JoJo's Bizarre Adventure -Golden Wind O.S.T vol.1 Overture Yugo Kanno"), asked)
+        assertEquals("the artist's own album of that name first, then the one named as the song; the stranger's never", listOf("MPREb_ost", "MPREb_single"), opened)
+        assertEquals(listOf("song_MPREb_ost", "song_MPREb_single"), rows.map { it.id })
+        assertNull("no album known, or it is the song's own name: one search only", YtmFallback.albumQuery(w.copy(album = "Il Vento d'Oro")))
+        assertNull(YtmFallback.albumQuery(w.copy(album = "")))
+    }
+
+    /** A list's row that says Spotify can't play the song is kept; a later row of the same song that says nothing (the player's own) leaves it. */
+    @Test fun aSongTheListSaysCantPlayStaysMarked() {
+        YtmFallback.saw("spotify:track:np1", "il vento d'oro", "Yugo Kanno", 296_000, playable = false)
+        assertTrue(YtmFallback.unplayable("spotify:track:np1"))
+        YtmFallback.saw("spotify:track:np1", "il vento d'oro", "Yugo Kanno", 296_000)
+        assertTrue(YtmFallback.unplayable("spotify:track:np1"))
+        YtmFallback.saw("spotify:track:np1", "il vento d'oro", "Yugo Kanno", 296_000, playable = true)
+        assertFalse(YtmFallback.unplayable("spotify:track:np1"))
+        assertFalse("a song never listed", YtmFallback.unplayable("spotify:track:np2"))
+        // (a row made from the list: its mark goes with its name)
+        BrowseItem("track", "np3", "spotify:track:np3", "BLOODY STREAM", "Coda", null, durationMs = 262_000, playable = false)
+        assertTrue(YtmFallback.unplayable("spotify:track:np3"))
     }
 }

@@ -22,6 +22,18 @@ class BrowseDataTest {
         assertEquals("spotify:album:al_t1", l[0].albumUri)
     }
 
+    /**
+     * 2.8.2 (user 12-13 "그럼 재생 안되는 곡좀 미리 표기해주라니까"): a song its list says can't play for this account
+     * ("is_playable": false, from the web player's playability or the Web API) keeps that; a row that doesn't say is null.
+     */
+    @Test fun aSongsRowKeepsWhetherItsListSaysItCanPlay() {
+        val no = Items.item(Fixtures.track("np1", "il vento d'oro", "Yugo Kanno").put("is_playable", false))
+        assertEquals(false, no?.playable)
+        assertEquals(true, Items.item(Fixtures.track("np2", "A", "B").put("is_playable", true))?.playable)
+        assertEquals(null, Items.item(Fixtures.track("np3", "A", "B"))?.playable)
+        assertEquals(true, com.oneuibook.siren.next.ytm.YtmFallback.unplayable("spotify:track:np1"))
+    }
+
     @Test fun savedAlbumsUnwrapAndPlaylistTotalsReadItems() {
         val l = Items.of(JSONArray().put(JSONObject().put("album", Fixtures.album("b1", "X", "Y"))))
         assertEquals("album", l[0].type)

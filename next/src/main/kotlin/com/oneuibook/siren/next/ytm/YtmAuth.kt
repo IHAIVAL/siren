@@ -52,6 +52,8 @@ object YtmAuth {
         if (!SecureVault.put(p, KEY_COOKIE, clean)) return false
         cookie = clean
         _account.value = Account(p.getString(PREF_NAME, "") ?: "", p.getString(PREF_PHOTO, "") ?: "")
+        // (the account's search has songs a signed-out one may not: 폴백 모드 looks again for what it did not find)
+        YtmFallback.forgetMisses()
         return true
     }
 

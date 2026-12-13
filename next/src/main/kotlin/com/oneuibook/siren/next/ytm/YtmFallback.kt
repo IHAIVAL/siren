@@ -42,7 +42,13 @@ object YtmFallback {
 
     data class Want(val uri: String, val title: String, val artist: String, val durationMs: Long,
                     /** The song's picture and album as its list showed them, for 이어서 재생 while a stand-in plays. */
-                    val art: String? = null, val album: String = "", val albumId: String = "")
+                    val art: String? = null, val album: String = "", val albumId: String = "",
+                    /**
+                     * False: the list itself says Spotify can't play this song for this account (the web player's
+                     * "playability", the Web API's is_playable). 2.8.2, user 12-13 "넘겨놓고 찾는건 어색하잖아": such a song
+                     * is never asked of Spotify, and is looked up before its turn.
+                     */
+                    val playable: Boolean = true)
 
     private const val KEEP = 4000
     private val names = object : LinkedHashMap<String, Want>(256, 0.75f, true) {
@@ -50,15 +56,59 @@ object YtmFallback {
     }
 
     /** A Spotify song row was made: its name is kept for a later fallback. */
-    fun saw(uri: String, title: String, artist: String, durationMs: Long, art: String? = null, album: String = "", albumId: String = "") {
+    fun saw(uri: String, title: String, artist: String, durationMs: Long, art: String? = null, album: String = "", albumId: String = "",
+            playable: Boolean? = null) {
         if (!uri.startsWith("spotify:track:") || title.isBlank()) return
         synchronized(names) {
             val old = names[uri]
-            // (a row with no picture, the player's own song, doesn't take the picture a list gave)
+            // (a row with no picture, the player's own song, doesn't take the picture a list gave; a row that does not
+            // say whether the song can play leaves what a list said)
             names[uri] = Want(uri, title, artist, if (durationMs > 0) durationMs else old?.durationMs ?: 0L,
-                art ?: old?.art, album.ifEmpty { old?.album.orEmpty() }, albumId.ifEmpty { old?.albumId.orEmpty() })
+                art ?: old?.art, album.ifEmpty { old?.album.orEmpty() }, albumId.ifEmpty { old?.albumId.orEmpty() },
+                playable ?: old?.playable ?: true)
         }
     }
+
+    /** Songs Spotify passed over or refused on this phone ([ListFallback]), while the app runs. */
+    private val cantHere: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** Spotify did not play [uri] on this phone. */
+    fun noteCant(uri: String) { if (cantHere.add(uri)) bump() }
+
+    /** Spotify can't play [uri]: its list said so for this account, or it was passed over on this phone. */
+    fun unplayable(uri: String): Boolean = wanted(uri)?.playable == false || uri in cantHere
+
+    /** Counts up whenever what is known of a song changes (found, not found, can't play): the rows showing it read again. */
+    val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private fun bump() { changes.value = changes.value + 1 }
+
+    /**
+     * What a list says of a Spotify song before it is played (2.8.2, user 12-13 "그럼 재생 안되는 곡좀 미리 표기해주라니까",
+     * "풀백 작동도 미리 표기"): it plays on Spotify; Spotify can't and YouTube Music has it (폴백 모드 will play it); Spotify
+     * can't and it is being looked for; Spotify can't and nothing else will play it (폴백 모드 off, or on YouTube Music
+     * neither).
+     */
+    enum class Ahead { PLAYS, STAND_IN, LOOKING, CANT }
+
+    fun ahead(uri: String, on: Boolean, now: Long): Ahead = when {
+        !unplayable(uri) -> Ahead.PLAYS
+        !on -> Ahead.CANT
+        else -> when (known(uri, now)) { true -> Ahead.STAND_IN; false -> Ahead.CANT; null -> Ahead.LOOKING }
+    }
+
+    /** Looks a listed song up in the background, set by the app: a row that shows a song Spotify can't play asks once. */
+    @Volatile var finder: ((Want) -> Unit)? = null
+
+    /** What an earlier lookup of [uri] came to: true found, false not on YouTube Music (for [MISS_MS]), null not looked up. */
+    fun known(uri: String, now: Long): Boolean? = when {
+        hits.containsKey(uri) -> true
+        misses[uri]?.let { now - it < MISS_MS } == true -> false
+        fails[uri]?.let { now - it < FAIL_MS } == true -> false
+        else -> null
+    }
+
+    /** The row found for [uri] by an earlier lookup. */
+    fun hit(uri: String): YtmItem? = hits[uri]
 
     fun wanted(uri: String): Want? = synchronized(names) { names[uri] }
 
@@ -150,6 +200,9 @@ object YtmFallback {
     private val misses = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** A song not found is looked for again after this long. */
     const val MISS_MS = 10 * 60_000L
+    /** Songs whose search came without one song row, and when: not asked again for [FAIL_MS]. */
+    private val fails = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    const val FAIL_MS = 60_000L
 
     /** The last lookups and what they came to, for the self test (song names; nothing of the account). */
     val log = com.oneuibook.siren.next.playback.RingLog(24) { logClock() }
@@ -162,30 +215,78 @@ object YtmFallback {
      * only when the songs alone don't have it. What was found is kept, so a song met again (⏮, a list played twice)
      * starts at once.
      */
-    fun lookup(w: Want, now: Long, songs: (String) -> List<YtmItem>, all: (String) -> List<YtmItem>): Found {
+    fun lookup(w: Want, now: Long, songs: (String) -> List<YtmItem>, all: (String) -> List<YtmItem>,
+               albums: (Want) -> List<YtmItem> = { emptyList() }): Found {
         hits[w.uri]?.let { return Found.Song(it) }
         misses[w.uri]?.let { if (now - it < MISS_MS) return Found.None }
+        fails[w.uri]?.let { if (now - it < FAIL_MS) return Found.Failed }
         val q = query(w)
         var failed: Exception? = null
         val first = try { songs(q) } catch (e: Exception) { failed = e; emptyList() }
         var rows = first
         var y = pick(w, rows)
+        var via = ""
         if (y == null) {
             rows = first + (try { all(q) } catch (e: Exception) { failed = failed ?: e; emptyList() })
             y = pick(w, rows)
         }
+        // (2.8.2, user 12-13 "당연히 있는 노래를 못찾고 있음": the phone's search answered without one song row while the
+        // song's album was there and its page listed the song: the song is read from its album's page)
+        if (y == null) {
+            val fromAlbums = try { albums(w) } catch (e: Exception) { failed = failed ?: e; emptyList() }
+            if (fromAlbums.isNotEmpty()) { via = " (from its album's page)"; y = pick(w, fromAlbums); rows = rows + fromAlbums }
+        }
         fun line(r: YtmItem) = "${r.videoType.removePrefix("MUSIC_VIDEO_TYPE_").ifEmpty { r.kind.name }} '${r.title.take(40)}' by '${r.artist.take(24)}' ${r.durationMs / 1000}s"
-        if (y == null && rows.isEmpty() && failed != null) {
-            log.add("search failed '${w.title}' / '${w.artist}': ${failed.javaClass.simpleName} ${failed.message.orEmpty().take(60)}")
+        // (no row at all is not "YouTube Music has no such song": the search came back empty or without songs; asked again next time)
+        if (y == null && (rows.isEmpty() || failed != null)) {
+            // (an answer that came, without one row, is not asked again for a minute; a request that failed is, next time)
+            if (failed == null) { fails[w.uri] = now; bump() }
+            log.add("search gave no song rows for '${w.title}' / '${w.artist}'" + (failed?.let { ": ${it.javaClass.simpleName} ${it.message.orEmpty().take(60)}" } ?: ""))
             return Found.Failed
         }
         log.add("want '${w.title}' / '${w.artist}' ${w.durationMs / 1000}s: " +
-            (if (y != null) "took " + line(y) else "none of ${rows.size} rows [" + rows.take(4).joinToString("; ") { line(it) } + "]"))
-        if (y == null) { misses[w.uri] = now; return Found.None }
+            (if (y != null) "took " + line(y) + via else "none of ${rows.size} rows [" + rows.take(4).joinToString("; ") { line(it) } + "]"))
+        if (y == null) { misses[w.uri] = now; bump(); return Found.None }
         hits[w.uri] = y
+        bump()
         return Found.Song(y)
     }
 
+    /** What to search YouTube Music's albums for: the song's album and its first artist, when the album is known and is not the song's own name. */
+    fun albumQuery(w: Want): String? = w.album.trim().takeIf { it.isNotEmpty() && UnifiedPlaylists.norm(it) != UnifiedPlaylists.norm(w.title) }
+        ?.let { (it + " " + w.artist.split(Regex("\\s*(,|&|·| feat\\.? )\\s*"))[0]).trim() }
+
+    /**
+     * [w]'s song rows read from album pages (blocking): the albums a search for the song ([query]) and for its album
+     * ([albumQuery]) answers ([albumsFor]), those by the song's artist or named as the song or its album, the likeliest
+     * [MAX_ALBUMS] of them opened ([tracks]: an album page's songs).
+     */
+    fun albumTracks(w: Want, albumsFor: (String) -> List<YtmItem>, tracks: (String) -> List<YtmItem>): List<YtmItem> {
+        val seen = LinkedHashMap<String, YtmItem>()
+        for (q in listOfNotNull(query(w), albumQuery(w)).distinct())
+            for (a in runCatching { albumsFor(q) }.getOrDefault(emptyList())) if (a.kind == YtmKind.ALBUM) seen.putIfAbsent(a.id, a)
+        val wantTitle = UnifiedPlaylists.norm(w.title)
+        val wantAlbum = UnifiedPlaylists.norm(w.album)
+        val artists = artistNames(w.artist)
+        fun score(a: YtmItem): Int {
+            val by = plain(a.artist + " " + a.subtitle)
+            val t = UnifiedPlaylists.norm(a.title)
+            val named = if (wantAlbum.isNotEmpty() && t == wantAlbum) 2 else if (t == wantTitle) 2 else if (wantTitle.length >= 3 && plain(a.title).contains(wantTitle)) 1 else 0
+            val artist = if (artists.any { it.length >= 2 && by.contains(it) }) 3 else 0
+            return named + artist
+        }
+        val out = ArrayList<YtmItem>()
+        for (a in seen.values.filter { score(it) >= 2 }.sortedByDescending { score(it) }.take(MAX_ALBUMS))
+            for (t in runCatching { tracks(a.id) }.getOrDefault(emptyList())) if (t.playable && out.none { it.id == t.id }) out += t
+        return out
+    }
+
+    /** At most this many album pages are opened for one song. */
+    const val MAX_ALBUMS = 3
+
+    /** The account behind the searches changed (signed in or out): what was not found is looked for again. */
+    fun forgetMisses() { misses.clear(); fails.clear(); bump() }
+
     /** Tests: nothing kept from the lookups before. */
-    internal fun forgetLookups() { hits.clear(); misses.clear() }
+    internal fun forgetLookups() { hits.clear(); misses.clear(); fails.clear(); cantHere.clear() }
 }

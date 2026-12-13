@@ -31,6 +31,7 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
             // (폴백 모드: a song standing in for a Spotify list's song: the list's next song, not the stand-in's own list)
             standIn?.next() == true -> {}
             local.owns -> local.next()
+            beforeMove(1) -> {}
             else -> { moved(1); spotify.next() }
         }
     }
@@ -40,6 +41,7 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
             q != null -> q.prev()
             standIn?.previous() == true -> {}
             local.owns -> local.previous()
+            beforeMove(-1) -> {}
             else -> { moved(-1); spotify.previous() }
         }
     }
@@ -71,6 +73,12 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
      * 폴백 모드 took the play (nothing plays through Spotify now).
      */
     var listAsked: ((contextUri: String?, uris: List<String>, index: Int, exact: Boolean) -> Boolean)? = null
+
+    /**
+     * ⏭ (1) or ⏮ (-1) while Spotify plays, before it is sent: true when 폴백 모드 took it (the song that way is one
+     * Spotify can't play here, so its stand-in starts and Spotify is not asked to move).
+     */
+    var beforeMove: (dir: Int) -> Boolean = { false }
 
     /** The user moved Spotify to another song: ⏭ (1) or ⏮ (-1). */
     var moved: (dir: Int) -> Unit = {}

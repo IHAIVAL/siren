@@ -102,7 +102,9 @@
     <string name="fallback_mode_note">再生できないときはYouTube Musicで</string>
     <string name="fallback_looking">「%1$s」はSpotifyで再生できないため、YouTube Musicで探しています</string>
     <string name="fallback_none">「%1$s」はYouTube Musicにも公式音源がありません</string>
-    <string name="fallback_failed">「%1$s」をYouTube Musicで検索できませんでした</string>
+    <string name="ahead_plays_ytm">YouTube Music で再生</string>
+    <string name="ahead_cant_play">再生不可</string>
+    <string name="fallback_failed">「%1$s」: YouTube Musicの検索が曲を返しませんでした</string>
     <string name="acc_main">メインのサービス</string>
     <string name="acc_main_tag">メイン</string>
     <string name="acc_manage">アカウント管理</string>

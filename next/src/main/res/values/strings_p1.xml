@@ -102,7 +102,9 @@
     <string name="fallback_mode_note">YouTube Music when Spotify can\'t play</string>
     <string name="fallback_looking">“%1$s” can\'t play on Spotify here, looking for it on YouTube Music</string>
     <string name="fallback_none">“%1$s” has no official version on YouTube Music either</string>
-    <string name="fallback_failed">Couldn\'t search YouTube Music for “%1$s”</string>
+    <string name="ahead_plays_ytm">Plays from YouTube Music</string>
+    <string name="ahead_cant_play">Can\'t play</string>
+    <string name="fallback_failed">YouTube Music\'s search gave no songs for “%1$s”</string>
     <string name="acc_main">Main service</string>
     <string name="acc_main_tag">Main</string>
     <string name="acc_manage">Manage account</string>

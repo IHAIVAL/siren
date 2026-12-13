@@ -135,7 +135,12 @@ class SirenApp : Application() {
     internal var noSession = false
 
     /** 폴백 모드 inside the Spotify list playing: which of its songs YouTube Music plays in Spotify's place. */
-    private val listFallback = com.oneuibook.siren.next.ytm.ListFallback(SystemClock::elapsedRealtime)
+    private val listFallback = com.oneuibook.siren.next.ytm.ListFallback(SystemClock::elapsedRealtime,
+        known = { com.oneuibook.siren.next.ytm.YtmFallback.known(it, SystemClock.elapsedRealtime()) },
+        noted = { com.oneuibook.siren.next.ytm.YtmFallback.noteCant(it) })
+    /** A stand-in is being looked up and its song is shown in the player meanwhile: the song shown before it, to put back. */
+    private var lookingBack: com.oneuibook.siren.next.state.PlayerState? = null
+    private var looking = false
     /** One stand-in at a time: a newer one, or another play, makes an older lookup's answer stale. */
     private var standInGen = 0
     /** While a stand-in plays: its id, where the list plays from and the list's songs after it ([standInOverlay]). */
@@ -159,7 +164,55 @@ class SirenApp : Application() {
     /** The list place of the stand-in playing now, or null. */
     private fun standInNow(): Int? = listFallback.standIn.takeIf { it >= 0 && standInId != null && store.value.track?.id == standInId && local.owns }
 
-    private fun forgetStandIn() { standInGen++; standInId = null; standInContext = null; standInAfter = emptyList() }
+    private fun forgetStandIn() { standInGen++; standInId = null; standInContext = null; standInAfter = emptyList(); looking = false; lookingBack = null }
+
+    /**
+     * 2.8.2 (user 12-13 "넘겨놓고 찾는건 어색하잖아"): while [w] is looked up, the player shows it, paused at 0, not the song
+     * Spotify went on to (which has let go). Spotify's own states are not read meanwhile ([looking]).
+     */
+    private fun showLooking(w: com.oneuibook.siren.next.ytm.YtmFallback.Want) {
+        val s = store.value
+        if (!looking) lookingBack = s
+        looking = true
+        val t = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId.of(com.oneuibook.siren.next.state.Source.SPOTIFY, w.uri.removePrefix("spotify:track:")),
+            w.title, w.artist, w.album, w.durationMs, w.art, albumId = w.albumId)
+        if (s.track?.id != t.id) store.update { it.withTrack(t, it.palette).let { n -> n.copy(playback = n.playback.copy(playing = false, positionMs = 0, reportedAtMs = SystemClock.elapsedRealtime())) } }
+    }
+
+    /** The lookup is over and nothing plays in its place: the song shown before it is back, paused. */
+    private fun endLooking(restore: Boolean) {
+        val back = lookingBack
+        looking = false; lookingBack = null
+        if (restore && back != null && !local.owns) back.track?.let { t ->
+            store.update { it.withTrack(t, back.palette, back.upNext).let { n -> n.copy(playback = back.playback.copy(playing = false, positionMs = back.playback.positionAt(SystemClock.elapsedRealtime()), reportedAtMs = SystemClock.elapsedRealtime())) } }
+        }
+    }
+
+    /** The songs after the list's [from]-th that Spotify can't play here are looked up now (and their streams asked for), before their turn. */
+    /**
+     * A list shows a song Spotify can't play: it is looked up on YouTube Music, so its row can say whether 폴백 모드
+     * will play it (2.8.2, user 12-13 "풀백 작동도 미리 표기"). One at a time, off the playing lookups' threads, a few
+     * waiting at most (the rows on screen; a long list's others ask when they are scrolled to).
+     */
+    private fun lookForMark(w: com.oneuibook.siren.next.ytm.YtmFallback.Want) {
+        if (!fallbackOn() || com.oneuibook.siren.next.ci.Ci.on || android.os.Build.FINGERPRINT == "robolectric") return
+        if (markWaiting.size >= 6 || !markWaiting.add(w.uri)) return
+        markIo.execute { try { lookUp(w) } catch (_: Exception) {} finally { markWaiting.remove(w.uri) } }
+    }
+    private val markIo by lazy { Executors.newSingleThreadExecutor() }
+    private val markWaiting: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    private fun lookAhead(from: Int) {
+        if (!fallbackOn() || com.oneuibook.siren.next.ci.Ci.on || android.os.Build.FINGERPRINT == "robolectric") return
+        val fb = com.oneuibook.siren.next.ytm.YtmFallback
+        for (u in listFallback.ahead(from)) fb.wanted(u)?.let { w ->
+            io.execute {
+                val f = lookUp(w)
+                fb.log.add("looked up ahead '${w.title.take(40)}': " + (if (f is com.oneuibook.siren.next.ytm.YtmFallback.Found.Song) "found" else if (f is com.oneuibook.siren.next.ytm.YtmFallback.Found.None) "not there" else "no answer"))
+                if (f is com.oneuibook.siren.next.ytm.YtmFallback.Found.Song) runCatching { com.oneuibook.siren.next.ytm.YtmStream.resolve(f.item.id) }
+            }
+        }
+    }
 
     /**
      * What [com.oneuibook.siren.next.ytm.ListFallback] says, done: a song of the list from YouTube Music, or the list from
@@ -176,6 +229,7 @@ class SirenApp : Application() {
                 val uri = uris.getOrNull(act.index) ?: return
                 com.oneuibook.siren.next.ytm.YtmFallback.log.add("list #${act.index} from Spotify again (dir ${act.dir})")
                 forgetStandIn()
+                lookAhead(act.index)
                 // (Spotify's own half of the router's play: the list kept stays, asked with the way it was moving)
                 lf.asked(ctx, uris, act.index, act.dir)
                 local.stopForOther()
@@ -195,11 +249,20 @@ class SirenApp : Application() {
         // (Spotify went on to another song by itself: it lets go at once, so that song is not heard while this one is looked up)
         if (act.parked && spotify.inAppActive && !local.owns) spotify.yieldToOther()
         // (on neither: the list goes on in the way it was moving; a tapped song leaves things as they are)
-        fun onward() { if (budget > 0) goList(lf.notFound(act, repeatAll(), fallbackAlways()), false, budget - 1) }
+        fun onward() {
+            val next = if (budget > 0) lf.notFound(act, repeatAll(), fallbackAlways()) else null
+            if (next == null) endLooking(restore = true)
+            goList(next, false, budget - 1)
+        }
         val w = fb.wanted(uri)
         // (an episode, the owner's own file: nothing to look for)
         if (w == null) { onward(); return }
-        if (fresh) say(getString(R.string.fallback_looking, w.title))
+        val already = fb.known(uri, SystemClock.elapsedRealtime())
+        // (not looked up yet: said, and the player shows the song being looked for instead of the one Spotify went on to)
+        if (already == null) {
+            if (fresh || act.parked) say(getString(R.string.fallback_looking, w.title))
+            if (act.parked && !local.owns) showLooking(w)
+        }
         io.execute {
             val found = lookUp(w)
             main.post {
@@ -207,7 +270,8 @@ class SirenApp : Application() {
                 when (found) {
                     is com.oneuibook.siren.next.ytm.YtmFallback.Found.Song -> startStandIn(act, found.item)
                     else -> {
-                        say(getString(if (found is com.oneuibook.siren.next.ytm.YtmFallback.Found.Failed) R.string.fallback_failed else R.string.fallback_none, w.title))
+                        // (said once: a song known to be on neither is passed quietly the next time round; a tapped one is always answered)
+                        if (already == null || act.dir == 0) say(getString(if (found is com.oneuibook.siren.next.ytm.YtmFallback.Found.Failed) R.string.fallback_failed else R.string.fallback_none, w.title))
                         onward()
                     }
                 }
@@ -218,14 +282,24 @@ class SirenApp : Application() {
     /** [w] on YouTube Music: the Songs search first, the plain search when that doesn't have it (a worker thread). */
     private fun lookUp(w: com.oneuibook.siren.next.ytm.YtmFallback.Want): com.oneuibook.siren.next.ytm.YtmFallback.Found {
         val c = com.oneuibook.siren.next.ytm.Ytm.catalog
-        return com.oneuibook.siren.next.ytm.YtmFallback.lookup(w, SystemClock.elapsedRealtime(),
-            songs = { q -> c.searchList(q, com.oneuibook.siren.next.ytm.YtmCatalog.PARAMS_SONGS) },
-            all = { q -> c.search(q).let { r -> listOfNotNull(r.top) + r.songs + r.videos } })
+        val fb = com.oneuibook.siren.next.ytm.YtmFallback
+        // (the plain search's answer is asked once: its songs first, its albums when it has no song for this)
+        val asked = HashMap<String, com.oneuibook.siren.next.ytm.YtmSearch>()
+        fun plain(q: String) = asked.getOrPut(q) { c.search(q) }
+        return synchronized(lookLock) {
+            fb.lookup(w, SystemClock.elapsedRealtime(),
+                songs = { q -> c.searchList(q, com.oneuibook.siren.next.ytm.YtmCatalog.PARAMS_SONGS) },
+                all = { q -> plain(q).let { r -> listOfNotNull(r.top) + r.songs + r.videos } },
+                albums = { want -> fb.albumTracks(want, { q -> plain(q).albums }, { id -> c.detail(id, com.oneuibook.siren.next.ytm.YtmKind.ALBUM).tracks }) })
+        }
     }
+    /** One lookup at a time: a song looked up ahead and then wanted at once is asked for once. */
+    private val lookLock = Any()
 
     private fun startStandIn(act: com.oneuibook.siren.next.ytm.ListFallback.Act.StandIn, item: com.oneuibook.siren.next.ytm.YtmItem) {
         val fb = com.oneuibook.siren.next.ytm.YtmFallback
         val lf = listFallback
+        looking = false; lookingBack = null
         fb.standIns = fb.standIns + item.id
         lf.standingIn(act.index)
         val song = com.oneuibook.siren.next.local.LocalSong.ofYtm(item)
@@ -259,6 +333,7 @@ class SirenApp : Application() {
         (lf.from(act.index, if (act.dir < 0) -1 else 1, repeatAll(), fallbackAlways()) as? com.oneuibook.siren.next.ytm.ListFallback.Act.StandIn)?.let { n ->
             fb.wanted(lf.uris[n.index])?.let { w -> io.execute { lookUp(w) } }
         }
+        lookAhead(act.index)
     }
 
     /**
@@ -328,6 +403,7 @@ class SirenApp : Application() {
         store = PlayerStore()
         lyricOffsets = com.oneuibook.siren.next.lyrics.LyricOffsets(prefs)
         com.oneuibook.siren.next.ytm.YtmAuth.init(prefs)
+        com.oneuibook.siren.next.ytm.YtmFallback.finder = { w -> lookForMark(w) }
         // (YouTube Music through InnerTubeX, signed in: built on the first song that asks)
         com.oneuibook.siren.next.ytm.YtmItx.init(this)
         // (YTM mode: a kept account whose name and picture were never read gets them once, in the background)
@@ -437,9 +513,17 @@ class SirenApp : Application() {
         play.listAsked = { ctx, uris, i, exact ->
             forgetStandIn()
             listFallback.asked(ctx, uris, i, 0, exact)
-            if (fallbackOn() && i in uris.indices && (fallbackAlways() || listFallback.down)) {
-                goList(com.oneuibook.siren.next.ytm.ListFallback.Act.StandIn(i, 0), fresh = false); true
-            } else false
+            // (2.8.2: a song the list itself says Spotify can't play, or that Spotify passed over before, is not asked of it)
+            if (fallbackOn() && i in uris.indices && (fallbackAlways() || listFallback.down || (exact && listFallback.cant(uris[i])))) {
+                goList(com.oneuibook.siren.next.ytm.ListFallback.Act.StandIn(i, 0), fresh = true); true
+            } else { lookAhead(i); false }
+        }
+        // (2.8.2: ⏭ / ⏮ onto a song Spotify can't play here: its stand-in at once, Spotify is not asked to move first)
+        play.beforeMove = { d ->
+            val act = if (!fallbackOn() || !spotify.inAppActive || (d < 0 && store.value.playback.positionAt(SystemClock.elapsedRealtime()) > 3000)) null
+                else listFallback.step(d, store.value.shuffle)
+            if (act != null) goList(act, fresh = true)
+            act != null
         }
         // (⏮ past 3 s only goes back to the song's start: not a move to another song)
         play.moved = { d -> if (d > 0 || store.value.playback.positionAt(SystemClock.elapsedRealtime()) <= 3000) listFallback.moved(d) }
@@ -465,12 +549,15 @@ class SirenApp : Application() {
             val s = store.value
             val t = s.track
             val here = spotify.inAppActive && !play.localOwns
+            // (a stand-in is being looked up: the song shown is the one looked for, not Spotify's)
+            if (looking) return
             if (t == null || t.id.source != com.oneuibook.siren.next.state.Source.SPOTIFY || !here) { listFallback.away(); return }
             val fb = com.oneuibook.siren.next.ytm.YtmFallback
             fun uriOf(x: com.oneuibook.siren.next.state.Track) = "spotify:track:" + x.id.local
             val next = s.upNext.filter { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }
             lastSpotifyContext = s.context
-            if (t.id != lastSawTrack) {
+            val changed = t.id != lastSawTrack
+            if (changed) {
                 lastSawTrack = t.id
                 (listOf(t) + next).forEach { fb.saw(uriOf(it), it.title, it.artist, it.durationMs, it.artUrl, it.album, it.albumId) }
             }
@@ -479,6 +566,7 @@ class SirenApp : Application() {
                 if (t.durationMs > 0) t.durationMs else s.playback.durationMs, spotify.heardMs(t.id.local), s.shuffle,
                 s.repeat == com.oneuibook.siren.next.state.RepeatMode.ONE, s.context.uri, next.map(::uriOf))
             if (act != null && fallbackOn()) goList(act, fresh = true)
+            else if (changed && listFallback.spotifyAt >= 0) lookAhead(listFallback.spotifyAt)
         }
         scope.launch { store.state.collect { watchFallback() } }
         scope.launch { while (true) { kotlinx.coroutines.delay(1000); watchFallback() } }
@@ -569,6 +657,7 @@ class SirenApp : Application() {
             // (b97, user 12-12 "bitchord 구현법을 참고해 걍 안되는건 전부" and "항상" to the card: Apple's catalog with the
             // web player's anonymous token always first (art/AppleWeb.kt, CLAUDE.md's exception), the public page after it)
             val web = com.oneuibook.siren.next.art.AppleWeb
+            // (2.8.2, user 12-13 "음직이는 머시기 아직도 안됨": the account's store, then the US and the Japanese one)
             val findAlbum = { artist: String, name: String ->
                 val (id, why, retry) = am.albumAnywhere(artist, name, country(), if (noNet) null else { a, n, c -> web.searchAlbum(a, n, c) })
                 com.oneuibook.siren.next.art.MotionStore.Look(id.ifEmpty { null }, why, retry)
@@ -953,6 +1042,14 @@ class SirenApp : Application() {
     }
 
     /**
+     * The store Apple's albums are looked for in first: the Spotify account's country as last read, else the phone's.
+     * One place for the app and the self test (2.8.2: the self test read it another way and could find a cover in a
+     * store the app did not ask).
+     */
+    fun appleCountry(): String = runCatching { browse.spotify.saved("/me")?.optString("country") }.getOrNull()?.takeIf { it.length == 2 }
+        ?: java.util.Locale.getDefault().country
+
+    /**
      * A row of 이어서 재생 tapped (old Player.playFromActiveQueue, diff item 29): that song plays, with the list after it
      * as the fallback, from the playlist / album it plays from when there is one, else as a plain list.
      */
@@ -1003,11 +1100,3 @@ class SirenApp : Application() {
             null -> null
         }
 }
-    /**
-     * The store Apple's albums are looked for in first: the Spotify account's country as last read, else the phone's.
-     * One place for the app and the self test (2.8.2: the self test read it another way and could find a cover in a
-     * store the app did not ask).
-     */
-    fun appleCountry(): String = runCatching { browse.spotify.saved("/me")?.optString("country") }.getOrNull()?.takeIf { it.length == 2 }
-        ?: java.util.Locale.getDefault().country
-

@@ -350,5 +350,86 @@ class ListFallbackTest {
         assertNull(lf.from(0, 1, repeatAll = true))
     }
 
+    // ---- 2.8.2 (b105): songs the list itself says can't play, looked up ahead ----
+
+    /** il vento d'oro and BLOODY STREAM as the user's playlist has them: marked unplayable by Spotify's own list. */
+    private val marked: (String) -> YtmFallback.Want? = { u -> names(u)?.let { w -> if (u == uris[4] || u == uris[5]) w.copy(playable = false) else w } }
+    private val found = HashMap<String, Boolean>()
+    private val noted = ArrayList<String>()
+    private fun markedList() = ListFallback({ now }, marked, known = { found[it] }, noted = { noted += it })
+
+    /**
+     * User 12-13 "넘겨놓고 찾는건 어색하잖아" (recording 12:39: ⏭ from Theme of Stone Ocean, Spotify went on to STONE OCEAN
+     * and played it while il vento d'oro was looked for). A song the list says can't play is never asked of Spotify:
+     * ⏭ onto it is its stand-in at once, and Spotify is not told to move.
+     */
+    @Test fun aSkipOntoASongTheListSaysCantPlayIsItsStandInWithoutAskingSpotify() {
+        val lf = markedList()
+        assertTrue(lf.cant(uris[4]) && lf.cant(uris[5]))
+        assertFalse(lf.cant(uris[3]))
+        lf.asked(ctx, uris, 3)
+        lf.plays(3)
+        assertEquals(Act.StandIn(4, 1, parked = true), lf.step(1, shuffle = false))
+        // (a song Spotify plays: it moves by itself)
+        lf.asked(ctx, uris, 2)
+        lf.plays(2)
+        assertNull(lf.step(1, shuffle = false))
+        assertNull("shuffle: the next song is Spotify's to pick", lf.also { it.asked(ctx, uris, 3); it.plays(3) }.step(1, shuffle = true))
+        // (⏮ from Heaven's falling down: BLOODY STREAM)
+        lf.asked(ctx, uris, 6)
+        lf.plays(6)
+        assertEquals(Act.StandIn(5, -1, parked = true), lf.step(-1, shuffle = false))
+        // (tapped: its stand-in, and the list's own play goes to YouTube Music for it)
+        assertEquals(Act.StandIn(4, 0), lf.at(4, 0))
+    }
+
+    /** The same recording's second half: both were on YouTube Music neither, and STONE OCEAN was started again from 0. */
+    @Test fun songsKnownToBeOnNeitherArePassedAsSpotifyPassesThem() {
+        val lf = markedList()
+        found[uris[4]] = false
+        lf.asked(ctx, uris, 3)
+        lf.plays(3)
+        assertEquals("il vento d'oro is on neither: BLOODY STREAM", Act.StandIn(5, 1, parked = true), lf.step(1, shuffle = false))
+        found[uris[5]] = false
+        assertNull("both on neither: Spotify moves by itself", lf.step(1, shuffle = false))
+        // (and when Spotify lands past them, nothing is looked for and its song plays on)
+        lf.moved(1)
+        now += 600
+        assertNull(lf.on(6))
+        // (after a stand-in, the list goes on past a song on neither)
+        found[uris[4]] = true
+        lf.standingIn(4)
+        assertEquals(Act.Spotify(6, 1), lf.from(4, 1, repeatAll = false))
+    }
+
+    /** A song found ahead of its turn takes over as the song before it ends: Spotify never goes on to a song further on. */
+    @Test fun aSongFoundAheadTakesOverAsTheSongBeforeItEnds() {
+        val lf = markedList()
+        lf.asked(ctx, uris, 3)
+        lf.plays(3)
+        assertEquals("looked up while the song before plays", listOf(uris[4], uris[5]), lf.ahead(3))
+        found[uris[4]] = true
+        assertEquals(listOf(uris[5]), lf.ahead(3))
+        assertTrue(lf.ahead(0).isEmpty())
+        now += DUR - 40_000
+        assertNull("not yet", lf.on(3, heard = DUR - 10_000))
+        now += 9000
+        assertEquals(Act.StandIn(4, 1, parked = true), lf.on(3, heard = DUR - 1000))
+        assertNull("said once", lf.on(3, heard = DUR - 500))
+    }
+
+    /** Not looked up yet at the song's end: Spotify goes on by itself, and the song it passed is found then, as before. */
+    @Test fun aSongNotLookedUpYetIsFoundWhenSpotifyPassesIt() {
+        val lf = markedList()
+        lf.asked(ctx, uris, 3)
+        lf.plays(3)
+        now += DUR - 31_000
+        assertNull(lf.on(3, heard = DUR - 1000))
+        now += 1500
+        assertEquals(Act.StandIn(4, 1, parked = true), lf.on(6))
+        // (the songs Spotify passed over are told, for the lists' rows: "재생 불가" or YouTube Music's logo)
+        assertEquals(listOf(uris[4], uris[5]), noted)
+    }
+
     private companion object { const val DUR = 200_000L }
 }

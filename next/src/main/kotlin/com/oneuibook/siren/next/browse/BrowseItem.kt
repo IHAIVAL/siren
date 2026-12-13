@@ -32,11 +32,16 @@ data class BrowseItem(
     /** First artist of a song or album (the song menu's "go to artist" and the radio's name). */
     val artistUri: String = "",
     val artistName: String = "",
+    /**
+     * A Spotify song: whether its list says it can play for this account (the web player's "playability", the Web
+     * API's is_playable); null when the list does not say. 2.8.2: 폴백 모드 looks a song that can't up before its turn.
+     */
+    val playable: Boolean? = null,
 ) {
     // (폴백 모드: a Spotify song's name, for playing it from YouTube Music when Spotify can't; YtmFallback.saw)
     init {
         if (type == "track") com.oneuibook.siren.next.ytm.YtmFallback.saw(uri, title, artistName.ifEmpty { subtitle }, durationMs, image, albumName,
-            albumUri.substringAfter("spotify:album:", ""))
+            albumUri.substringAfter("spotify:album:", ""), playable)
     }
 
     val isTrack get() = type == "track"
@@ -111,6 +116,7 @@ object Items {
             explicit = o.optBoolean("explicit"), trackNumber = o.optInt("track_number", 0), genres = genres,
             artistUri = o.optJSONArray("artists")?.optJSONObject(0)?.optString("uri") ?: "",
             artistName = o.optJSONArray("artists")?.optJSONObject(0)?.optString("name") ?: "",
+            playable = if (type == "track" && o.has("is_playable")) o.optBoolean("is_playable", true) else null,
         )
     }
 
