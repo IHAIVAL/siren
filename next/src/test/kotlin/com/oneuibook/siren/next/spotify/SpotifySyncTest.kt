@@ -7,6 +7,7 @@ import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -194,6 +195,10 @@ class SpotifySyncTest {
         assertFalse(JSONObject(api.bodies[0]!!).getBoolean("public"))
         assertEquals(2, JSONObject(api.bodies[1]!!).getJSONArray("uris").length())
         assertTrue(sync.linkedSpotifyIds().contains("SPNEW"))
+        // (user 12-13 "spotify모드에서 spotify만 띄우지 말고 유튜브도 같이 띄우게": the copy is known as this playlist's)
+        assertEquals(p.id, sync.appPlaylistOf("SPNEW"))
+        assertNull(sync.appPlaylistOf("PLOTHER"))
+        assertNull(sync.appPlaylistOf(""))
 
         pls.addEntry(p.id, entry(track("c")))
         api.clear()

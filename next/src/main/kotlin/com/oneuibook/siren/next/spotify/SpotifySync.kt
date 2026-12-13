@@ -239,6 +239,10 @@ class SpotifySync(
     /** The Spotify playlists made for app playlists (left out of the add list: they show as the app playlist). */
     fun linkedSpotifyIds(): Set<String> = synchronized(lock) { HashSet(loadLocked().links.values) }
 
+    /** The app playlist whose Spotify copy is the Spotify playlist [spotifyId]; null when it is no copy of one. */
+    fun appPlaylistOf(spotifyId: String): String? =
+        if (spotifyId.isEmpty()) null else synchronized(lock) { loadLocked().links.entries.firstOrNull { it.value == spotifyId }?.key }
+
     /**
      * Once (and again when the setting is switched back on): every Spotify song already liked in the app, and every app
      * playlist with a Spotify song that has no Spotify copy yet.
