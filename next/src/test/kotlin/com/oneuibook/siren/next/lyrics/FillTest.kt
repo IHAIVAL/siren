@@ -100,6 +100,33 @@ class FillTest {
         assertTrue(Pairs.retime(synced, long, wantKo = true, keepMissing = Pairs.Keep.BETWEEN)!!.lines.none { it.text == "力が伴う" })
     }
 
+    /**
+     * b105 (user 12-13 NEO JAPAN "여기 누락": the list ended at ディストピア, NetEase + a Naver blog, data the cloud can't
+     * reach): each page-on-synced pass is described for the self test: the synced lines' end, the page's, the page
+     * lines left out, the result's end.
+     */
+    @Test
+    fun eachRetimeIsDescribedForTheSelfTest() {
+        Pairs.Log.clear()
+        val page = listOf(
+            PageLine("오늘의 번역 노래입니다", "", null),
+            PageLine("夜に駆ける", "밤을 달리는"), PageLine("君の声", "너의 목소리"),
+            PageLine("さよなら だけど", "안녕 그렇지만"), PageLine("沈むように", "가라앉듯이"), PageLine("溶けてゆくように", "녹아가듯이"),
+            PageLine("Share this post", "공유하기"),
+        )
+        val r = Pairs.retime(synced, page, wantKo = true, keepMissing = Pairs.Keep.BETWEEN)!!
+        val log = Pairs.Log.text()
+        assertTrue(log, log.startsWith("retime "))
+        assertTrue("the synced lines' count: $log", log.contains("synced ${synced.lines.size} lines"))
+        assertTrue("the synced lyrics' last line: $log", log.contains(synced.lines.last().text.take(40)))
+        assertTrue("the page's count: $log", log.contains("page ${page.size} lines"))
+        assertTrue("the page lines left out, by number: $log", log.contains("page lines left out 2: #0 오늘의") && log.contains("#6 Share this post"))
+        assertTrue("the result's end: $log", log.contains("result ${r.lines.size} lines") && log.contains(r.lines.last().text.take(40)))
+        repeat(6) { Pairs.retime(synced, page, wantKo = true, keepMissing = Pairs.Keep.BETWEEN) }
+        assertEquals("only the last few kept", 4, Pairs.Log.text().lines().count { it.startsWith("retime ") })
+        Pairs.Log.clear()
+    }
+
     @Test
     fun anotherSongsPageIsNotUsed() {
         val other = (1..6).map { PageLine("Completely different line $it", "전혀 다른 줄 $it") }

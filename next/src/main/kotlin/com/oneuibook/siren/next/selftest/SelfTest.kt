@@ -915,6 +915,11 @@ object SelfTest {
                 sb.append("credit lines: ").append(r.lines.count { l -> l.credit }).append(", first sung line at ").append(r.firstStartMs).append(" ms, made for a ")
                     .append(r.srcDurationMs / 1000).append(" s recording (song ").append(now.durationMs / 1000).append(" s)\n")
                 sb.append("linked by hand: ").append(listOfNotNull(sync, fill).joinToString(" / ").ifEmpty { "no" })
+                // (b105, NEO JAPAN ended at ディストピア: where the shown lyrics end, and what the last page-on-synced
+                // passes in this run had and left out; none when the lyrics came from the saved copy)
+                sb.append("\nlast lines: ").append(r.lines.takeLast(3).joinToString(" | ") { l -> com.oneuibook.siren.next.lyrics.Pairs.Log.line(l) })
+                sb.append("\npage on synced lines (this run):\n").append(com.oneuibook.siren.next.lyrics.Pairs.Log.text().ifEmpty {
+                    "none (the lyrics came from the saved copy: lyrics source sheet > 다시 찾기, then run again)" })
                 // (the lyric video reading: what its last look at this song did in this run)
                 com.oneuibook.siren.next.lyrics.VideoOcr.diag(now.id.value)?.let { d -> sb.append("\nlyric video reading: ").append(d) }
                 // (0.0.17 T6, T9: Apple Music's TTML for this song: ISRC, host, answer, lines, word sync, time, its languages)

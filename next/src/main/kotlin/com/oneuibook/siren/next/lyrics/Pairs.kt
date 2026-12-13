@@ -19,6 +19,32 @@ object Pairs {
     /** Diagnostics only (a networked probe on CI): each step of [retime] described, or null (always null in the app). */
     @Volatile var trace: ((String) -> Unit)? = null
 
+    /**
+     * The last [retime]s in this run, one short text each, for the self test's lyrics row (b105, user 12-13 NEO JAPAN
+     * "여기 누락": the list ended at ディストピア, NetEase's lines with a Naver blog's translations; the cloud reaches
+     * neither, so one device report tells whether the synced source's own lines stop there or the page's lines were left
+     * out): the synced lines' count and their last ones, the page's, which page lines were left out, and the result's end.
+     */
+    object Log {
+        private const val KEEP = 4
+        private val q = ArrayDeque<String>()
+        @Synchronized fun add(s: String) { q.addLast(s); while (q.size > KEEP) q.removeFirst() }
+        @Synchronized fun text(): String = q.joinToString("\n")
+        @Synchronized fun clear() = q.clear()
+
+        internal fun line(l: Line) = "${l.startMs}ms ${l.text.take(40)}"
+        internal fun describe(r: Lyrics, pairs: List<PageLine>, found: Int, dropped: List<Int>, kept: Int, out: List<Line>): String = buildString {
+            append("retime ").append(r.source.ifEmpty { "?" }).append(": synced ").append(r.lines.size).append(" lines, last ")
+            append(r.lines.takeLast(3).joinToString(" | ") { line(it) }).append('\n')
+            append("  page ").append(pairs.size).append(" lines, found ").append(found).append(", last ")
+            append(pairs.takeLast(3).joinToString(" | ") { it.orig.take(40) }).append('\n')
+            append("  page lines left out ").append(dropped.size)
+            if (dropped.isNotEmpty()) append(": ").append(dropped.take(12).joinToString(" | ") { "#$it ${pairs[it].orig.take(30)}" })
+            append("\n  synced lines kept without page text ").append(kept).append("; result ").append(out.size).append(" lines, last ")
+            append(out.takeLast(3).joinToString(" | ") { line(it) })
+        }
+    }
+
     fun hasLetters(s: String) = s.count { it.isLetter() } >= 2
 
     /**
@@ -165,8 +191,9 @@ object Pairs {
             j = b
         }
         val out = ArrayList<Line>()
+        val dropped = ArrayList<Int>()
         for (q in 0 until np) {
-            if (at[q] < 0 && !keepAll && !between[q]) continue
+            if (at[q] < 0 && !keepAll && !between[q]) { dropped += q; continue }
             val pr = pairs[q]
             // a page line that is exactly one synced line keeps its word timing and end
             val same = if (at[q] >= 0) (0 until ns).firstOrNull { start[it] == at[q] && start[it + 1] - start[it] == len[q] }?.let { r.lines[it] } else null
@@ -182,6 +209,7 @@ object Pairs {
         if (rest.isNotEmpty()) out += if (wantKo) apply(r.copy(lines = rest), pairs).first.lines else rest
         out.sortBy { it.startMs }
         for (i in 1 until out.size) if (out[i].startMs <= out[i - 1].startMs) out[i] = out[i].copy(startMs = out[i - 1].startMs + 1)
+        runCatching { Log.add(Log.describe(r, pairs, foundLines, dropped, rest.size, out)) }
         return r.copy(lines = out)
     }
 
