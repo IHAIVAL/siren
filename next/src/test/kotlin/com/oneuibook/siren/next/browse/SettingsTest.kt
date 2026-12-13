@@ -66,7 +66,14 @@ class SettingsTest {
         assertTrue(b.dark(false))
         assertEquals(0xFF0FB59D.toInt(), argb(b.accent(f.ctx, true)))
         assertEquals(0xFF123456.toInt(), argb(b.accent(f.ctx, true, "custom")))
-        assertEquals("the cover's colour", 0xFF112233.toInt(), argb(b.accent(f.ctx, true, "album", 0xFF112233.toInt())))
+        // (2.8.6, user 12-13 "앨범 컬러 … 배경이랑 조합이 안좋은게 있음": the cover's colour fitted to the theme, AccentFitTest;
+        // was: the colour as it came)
+        assertEquals("the cover's colour, when the theme can carry it", 0xFF387AFF.toInt(), argb(b.accent(f.ctx, true, "album", 0xFF387AFF.toInt())))
+        assertEquals("a dark one made lighter for the dark theme", com.oneuibook.siren.next.settings.AccentFit.fit(0xFF112233.toInt(), true),
+            argb(b.accent(f.ctx, true, "album", 0xFF112233.toInt())))
+        assertTrue("and not left as it came", argb(b.accent(f.ctx, true, "album", 0xFF112233.toInt())) != 0xFF112233.toInt())
+        assertEquals("the same one is fine on the light theme", 0xFF112233.toInt(), argb(b.accent(f.ctx, false, "album", 0xFF112233.toInt())))
+        assertEquals("a colour the user typed is theirs", 0xFF123456.toInt(), argb(b.accent(f.ctx, false, "custom")))
         assertEquals("no cover yet", AppPrefs.ACCENT_DEFAULT, argb(b.accent(f.ctx, true, "album")))
         b.setAccent("nope"); assertEquals("teal", b.accentKey.value)
     }

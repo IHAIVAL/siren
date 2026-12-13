@@ -40,10 +40,13 @@ class AppPrefs(private val prefs: SharedPreferences) {
     /** Dark or not: the setting, else the system's. */
     fun dark(systemDark: Boolean) = when (theme.value) { "dark" -> true; "light" -> false; else -> systemDark }
 
-    /** The accent for [key]: [cover] is the playing cover's colour (0: none yet) for "album". */
+    /**
+     * The accent for [key]: [cover] is the playing cover's colour (0: none yet) for "album", made to fit the theme
+     * ([AccentFit]: the same hue, light enough on a dark page and dark enough on a light one).
+     */
     fun accent(c: Context, dark: Boolean, key: String = accentKey.value, cover: Int = 0): Color = Color(when (key) {
         "custom" -> rgb.value
-        "album" -> if (cover != 0) cover else ACCENT_DEFAULT
+        "album" -> if (cover != 0) AccentFit.fit(cover, dark) else ACCENT_DEFAULT
         "dynamic" -> runCatching { c.getColor(if (dark) android.R.color.system_accent1_300 else android.R.color.system_accent1_600) or 0xFF000000.toInt() }
             .getOrDefault(ACCENT_DEFAULT)
         else -> COLORS[KEYS.indexOf(key).coerceAtLeast(0)].takeIf { it != 0 } ?: ACCENT_DEFAULT
