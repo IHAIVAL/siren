@@ -302,7 +302,9 @@ class SirenApp : Application() {
         looking = false; lookingBack = null
         fb.standIns = fb.standIns + item.id
         lf.standingIn(act.index)
-        val song = com.oneuibook.siren.next.local.LocalSong.ofYtm(item)
+        // (a row read off an album's page signed in comes without its length, self test 12-13 "0s (from its album's
+        // page)": the list's song's length until the player knows the recording's)
+        val song = com.oneuibook.siren.next.local.LocalSong.ofYtm(if (item.durationMs > 0) item else item.copy(durationMs = fb.wanted(lf.uris[act.index])?.durationMs ?: 0L))
         standInId = song.trackId
         // (a shared playlist's Spotify song: the place and the next songs are that playlist's)
         val shared = if (::mixed.isInitialized && mixed.isActive) mixed.place() else null
@@ -753,6 +755,14 @@ class SirenApp : Application() {
             val lp = browse.lyrics
             if (!ci && r.synced && korean && lp.koTrans() && "youtube" in lp.asked(sync = false) && videoOcr.enabled(this)
                 && videoOcr.startsByItself(r, { videoOcr.reapplies(this, r, t.id.value) }, { pins.shown(t.id.value) != null })) videoOcr.request(this, t)
+        }
+        // (b106: 폴백 모드's stand-in is asked for as the list's song it plays for; the recording's own length when
+        // YouTube Music gave one)
+        lyrics.asks = { t ->
+            com.oneuibook.siren.next.ytm.YtmFallback.listSong(t.id.value)?.let { w ->
+                com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId.of(com.oneuibook.siren.next.state.Source.SPOTIFY, w.uri.removePrefix("spotify:track:")),
+                    w.title, w.artist, w.album, if (t.durationMs > 0) t.durationMs else w.durationMs, w.art ?: t.artUrl, albumId = w.albumId)
+            } ?: t
         }
         // (old Pregen: the liked songs' lyrics and mirrors made ahead in the background; the job set up, or taken away)
         if (!ci) runCatching { com.oneuibook.siren.next.pregen.Pregen.schedule(this) }

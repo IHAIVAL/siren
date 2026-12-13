@@ -277,4 +277,46 @@ class LyricsLookupTest {
         assertTrue(line, line.startsWith(t.title + ": first ") && line.endsWith("(translation)"))
         io.shutdown(); dir.deleteRecursively()
     }
+
+    /**
+     * b106, user 12-13 "유튜브 풀백에 대해서 번역 가사가 안붙는 경향이 있음": 폴백 모드's stand-in is a YouTube Music song under
+     * YouTube Music's names (a romanised tail on the title, the artist in another spelling, no length off an album's
+     * page). Its lyrics are the list's song's: asked for with that song's names, length and id, and kept under it, so
+     * what was looked up ahead for the list's song (its translation with it) shows for the stand-in.
+     */
+    @Test fun aStandInsLyricsAreAskedForAndKeptAsTheListsSong() {
+        val dir = Files.createTempDirectory("lyr_standin").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        val stand = Track(TrackId.of(Source.YTM, "R48VvxBN78Q"), "死ぬか生きるか - Shinukaikiruka", "Yuki Chiba", "Shinukaikiruka", durationMs = 0)
+        val list = Track(TrackId.of(Source.SPOTIFY, "shinu"), "死ぬか生きるか", "千葉雄喜", "億万長者", durationMs = 166_000)
+        val asked = ArrayList<LyricsQuery>()
+        val keys = ArrayList<String>()
+        val s = LyricsStore(dir, io, { q, key -> asked += q; keys += key; lyr("yure.me · QQ Music") })
+        s.asks = { if (it.id == stand.id) list else it }
+        s.follow(PlayerState().withTrack(stand, PlayerState().palette))
+        drain(io)
+        assertEquals(listOf("千葉雄喜", "死ぬか生きるか", "億万長者"), asked.single().let { listOf(it.artist, it.title, it.album) })
+        assertEquals(166_000L, asked.single().durationMs)
+        assertEquals("the list's song's id, by which its ISRC is known", list.id.value, asked.single().key)
+        assertEquals("the lookup runs under the playing track", stand.id.value, keys.single())
+        assertEquals("shown for the playing track", "yure.me · QQ Music", (s.lyrics.value[stand.id] as LyricsFor.Found).lyrics.source)
+        assertEquals("kept as the list's song's", "yure.me · QQ Music", s.kept(list.id)?.source)
+        // (the next start, Spotify playing the song itself this time: what was kept, no lookup; and the other way round)
+        var again = 0
+        val s2 = LyricsStore(dir, io, { _, _ -> again++; lyr("x") })
+        s2.asks = { if (it.id == stand.id) list else it }
+        s2.follow(PlayerState().withTrack(list, PlayerState().palette))
+        drain(io)
+        s2.follow(PlayerState().withTrack(stand, PlayerState().palette))
+        drain(io)
+        assertEquals(0, again)
+        assertEquals("yure.me · QQ Music", (s2.lyrics.value[stand.id] as LyricsFor.Found).lyrics.source)
+        // (any other song is asked for as itself)
+        val s3 = LyricsStore(Files.createTempDirectory("lyr_standin2").toFile(), io, { q, _ -> asked += q; lyr("x") })
+        s3.asks = { if (it.id == stand.id) list else it }
+        s3.follow(state())
+        drain(io)
+        assertEquals(t.id.value, asked.last().key)
+        io.shutdown(); dir.deleteRecursively()
+    }
 }

@@ -54,6 +54,22 @@ class LyricsStore(
     /** A song's lyrics were found or read from what was kept (the lookup's thread): more may be looked for ([VideoOcr]). */
     @Volatile var onFound: (Track, Lyrics) -> Unit = { _, _ -> }
 
+    /**
+     * The song whose lyrics [Track]'s are (b106, user 12-13 "유튜브 풀백에 대해서 번역 가사가 안붙는 경향이 있음"): 폴백 모드's
+     * stand-in is a YouTube Music song under YouTube Music's own names ("死ぬか生きるか - Shinukaikiruka" by "Yuki Chiba",
+     * no length off an album's page), and it plays for a list's song; that song's names, length and id are what the
+     * sources are asked with, and its lyrics on disk (looked up ahead, shown when Spotify played it, linked by hand) are
+     * the stand-in's. The same track for any other song. What the screens show stays under the playing track's own id.
+     */
+    @Volatile var asks: (Track) -> Track = { it }
+    private fun asked(t: Track): Track = runCatching { asks(t) }.getOrDefault(t)
+    private fun query(t: Track): LyricsQuery = asked(t).let { a -> LyricsQuery(a.artist, a.title, a.album, a.durationMs, a.id.value, LyricsTitle.known(a.id.value)) }
+    /** Where [t]'s lyrics are kept on disk: under the song they are asked as; remembered for [amend], [kept] and [searchAgain], which have the id alone. */
+    private val disks = java.util.concurrent.ConcurrentHashMap<TrackId, TrackId>()
+    private fun disk(t: Track): TrackId = asked(t).id.also { if (it != t.id) disks[t.id] = it }
+    private fun disk(id: TrackId): TrackId = disks[id] ?: id
+    private fun linked(t: Track): LyricsFor? = pinnedTrack(t) ?: asked(t).let { a -> if (a.id != t.id) pinnedTrack(a) else null }
+
     private val known = MutableStateFlow<Map<TrackId, LyricsFor>>(emptyMap())
     val lyrics: StateFlow<Map<TrackId, LyricsFor>> = known
     private val asked = HashSet<TrackId>()
@@ -133,7 +149,7 @@ class LyricsStore(
      * source is asked again. (The lookup's thread is one: the answer is gone before the song is read again.)
      */
     fun searchAgain(t: Track) {
-        io.execute { runCatching { file(t.id).delete() }; forget(t.id.value) }
+        io.execute { val d = disk(t); runCatching { file(d).delete() }; forget(t.id.value); if (d != t.id) forget(d.value) }
         again(t)
     }
 
@@ -150,7 +166,7 @@ class LyricsStore(
             m + (id to LyricsFor.Found(n))
         }
         val n = out ?: return false
-        io.execute { if (pinned(id) == null) write(id, LyricsFor.Found(n)) }
+        io.execute { if (pinned(id) == null && pinned(disk(id)) == null) write(disk(id), LyricsFor.Found(n)) }
         return true
     }
 
@@ -160,15 +176,15 @@ class LyricsStore(
      * failed (asked again on the next run). [onFound] is called as for a song that plays (its lyric video is asked for).
      */
     fun ahead(t: Track): LyricsFor? {
-        val got = pinnedTrack(t) ?: read(t.id)?.takeIf { !it.partial }?.v ?: runCatching {
-            find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value)
-        }.getOrElse { return null }.let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }.also { write(t.id, it) }
+        val got = linked(t) ?: read(disk(t))?.takeIf { !it.partial }?.v ?: runCatching {
+            find(query(t), t.id.value)
+        }.getOrElse { return null }.let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }.also { write(disk(t), it) }
         if (got is LyricsFor.Found) runCatching { onFound(t, got.lyrics) }
         return got
     }
 
     /** The lyrics kept for [id] on disk (or linked by hand), never looked up; null: none kept. */
-    fun kept(id: TrackId): Lyrics? = ((pinned(id) ?: read(id)?.v) as? LyricsFor.Found)?.lyrics
+    fun kept(id: TrackId): Lyrics? = ((pinned(id) ?: pinned(disk(id)) ?: read(disk(id))?.v) as? LyricsFor.Found)?.lyrics
 
     private fun ask(t: Track, now: Boolean) {
         val fresh = synchronized(asked) { asked.add(t.id) }
@@ -190,17 +206,17 @@ class LyricsStore(
 
     private fun look(t: Track, job: Job) {
         job.t0 = now()
-        val pin = pinnedTrack(t)
-        val kept = if (pin == null) read(t.id) else null
+        val pin = linked(t)
+        val kept = if (pin == null) read(disk(t)) else null
         // (Q3: what a lookup cut short had found shows at once while the song is looked up again)
         if (kept != null && kept.partial) (kept.v as? LyricsFor.Found)?.let { f -> early(t.id.value, f.lyrics) }
         val cached = pin ?: kept?.takeIf { !it.partial }?.v
         // (L4: found while the ISRC was unknown and it is known now: looked up once more for the song's next start,
         // never swapped while it plays; linked by hand: never)
         if (kept != null && !kept.partial && kept.noIsrc && kept.v is LyricsFor.Found) aheadIo.execute { relook(t) }
-        val got = cached ?: runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value) }.getOrNull()
+        val got = cached ?: runCatching { find(query(t), t.id.value) }.getOrNull()
             .let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }
-            .also { if (cached == null) { if (!job.cut) write(t.id, it) else if (it is LyricsFor.Found) write(t.id, it, partial = true) } }
+            .also { if (cached == null) { if (!job.cut) write(disk(t), it) else if (it is LyricsFor.Found) write(disk(t), it, partial = true) } }
         // (Q6: how long the song waited for its first lyrics and for the rest, for the self-test)
         if (cached == null) Times.add(t.title, if (job.firstAt >= 0) job.firstAt - job.t0 else -1, now() - job.t0, (got as? LyricsFor.Found)?.lyrics?.hasTrans == true, job.cut)
         synchronized(asked) { if (t.id !in asked) return }
@@ -245,8 +261,8 @@ class LyricsStore(
     /** L4: a marked song whose ISRC is known now is looked up again and kept on disk; what shows stays until it starts again. */
     private fun relook(t: Track) {
         if (!runCatching { lateIsrc(t) }.getOrDefault(false)) return
-        val r = runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs, t.id.value, LyricsTitle.known(t.id.value)), t.id.value) }.getOrNull()
-        if (r != null && r.lines.isNotEmpty() && pinnedTrack(t) == null) write(t.id, LyricsFor.Found(r))
+        val r = runCatching { find(query(t), t.id.value) }.getOrNull()
+        if (r != null && r.lines.isNotEmpty() && linked(t) == null) write(disk(t), LyricsFor.Found(r))
     }
 
     private fun file(id: TrackId): File {
