@@ -19,6 +19,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "siren"
-include(":app")
-// Siren Next, the rebuild (docs/APP_REWRITE.md); replaces :app at N14
+// Siren Next (docs/APP_REWRITE.md); the old :app module was removed after 2.8.7
 include(":next")
