@@ -43,4 +43,30 @@ class FallbackLiveProbe {
             }.onFailure { out("error: ${it.javaClass.simpleName}: ${it.message}") }
         }
     }
+    /**
+     * 2.8.2 (user 12-13: no songs in the phone's search; "당연히 있는 노래를 못찾고 있음"): the real rows as they came with
+     * what the app's reading makes of each ([YtmCatalog.probe], the self test's row), and the album route alone, as
+     * though the search had no song rows ([YtmFallback.albumTracks] then [YtmFallback.pick]). Song names only.
+     */
+    @Test fun rowsAndAlbumRoute() {
+        assumeTrue(System.getenv("SIREN_LIVE") == "1")
+        val catalog = YtmCatalog(UrlHttp, "ko", "KR")
+        out("##### rows as they came: BLOODY STREAM Coda")
+        runCatching { catalog.probe("BLOODY STREAM Coda", 8).lines().forEach { out("rows: $it") } }.onFailure { out("rows error: ${it.message}") }
+        out("last search: " + catalog.lastSearch)
+        val wants = listOf(
+            YtmFallback.Want("spotify:track:probe1", "BLOODY STREAM", "Coda", 262_000, album = "BLOODY STREAM"),
+            YtmFallback.Want("spotify:track:probe2", "il vento d'oro", "Yugo Kanno", 0),
+            YtmFallback.Want("spotify:track:probe3", "夜に駆ける", "YOASOBI", 261_000, album = "THE BOOK"),
+        )
+        for (w in wants) {
+            out("##### album route: ${w.title} / ${w.artist} (album '${w.album}')")
+            runCatching {
+                val tracks = YtmFallback.albumTracks(w, { q -> catalog.search(q).albums.also { a -> out("albums for '$q': " + a.take(5).joinToString("; ") { "'${it.title}' by '${it.artist}' sub '${it.subtitle}'" }) } },
+                    { id -> catalog.detail(id, YtmKind.ALBUM).tracks })
+                tracks.take(8).forEach { out("album song: " + row(it)) }
+                out("ALBUM PICK: " + (YtmFallback.pick(w, tracks)?.let(::row) ?: "none of ${tracks.size}"))
+            }.onFailure { out("error: ${it.javaClass.simpleName}: ${it.message}") }
+        }
+    }
 }
