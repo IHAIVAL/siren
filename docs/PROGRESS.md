@@ -5546,3 +5546,16 @@ P2:
 - [ ] 폴백으로 틀린 곡이 나오는 경우가 새로 생기지 않음
 - [ ] YouTube Music 곡을 눌러 소리가 나기까지가 b108보다 짧아졌는지(특히 앱을 켠 뒤 첫 곡), 재생 중 끊김이 새로 생기지 않는지
 - [ ] 자가진단에 "start times: last songs" 줄이 들어옴
+
+### 통합 모드 로드맵: 계획 (12-13, Fable 계획 스레드 "Plan unified all-sources mode", 브랜치 `claude/project-thread-olvq0a`, lrksn9 157756c6 = 2.8.5 위. 코드는 고치지 않음)
+
+사용자 12-13 20:41 KST: "모든 소스 통합모드 구현을 위한 로드맵 제작".
+
+- 문서: `docs/UNIFIED_MODE_PLAN.md`. 재생 소스는 Spotify, YouTube Music, 내 기기 음악 셋(Apple Music은 12-12에 재생을 뺌).
+- 조사 결과(코드): 소스끼리 만나는 곳은 공용 플레이리스트(`UnifiedPlaylists` + `MixedQueue`)와 폴백 모드(`YtmFallback` + `ListFallback`)뿐.
+  같은 곡 찾기 규칙이 네 벌(`UnifiedPlaylists.match`, `YtmMatch`, `YtmFallback.pick`, `SirenApp.ytmSpotifyId`)이고 찾은 짝은 저장되지
+  않음. 대기열 주인이 넷(Spotify, `LocalPlayback`, `MixedQueue`, `ListFallback`). "대기열에 추가"는 Spotify 곡만. 검색 "전체"에 YouTube
+  Music 없음. 홈·보관함은 소스마다 따로. YouTube Music 좋아요는 앱으로 가져오지 않음.
+- 단계: U0 같은 곡 한 벌(`SongMatch`, `SongLinks`) → U1 통합 검색 ∥ U2 재생 우선순위(`PlayResolver`) → U3a~c 통합 대기열(`MixedQueue`
+  넓히기, 묶어 넘기기, 편집) ∥ U4a~b 모드 스위치 + 통합 보관함 → U5 통합 홈·탐색 → U6 통합 아티스트·앨범 페이지 → U7 동기화 넓히기 → U8 마무리.
+- 열린 질문 11개(문서 7절), 사용자에게 하나씩 물음. 답은 이 항목 아래에 적는다.
