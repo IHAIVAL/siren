@@ -5691,3 +5691,49 @@ P2:
   움직임이 어색하지 않은지(넓어짐과 열림이 동시에 감), 닫은 뒤 좁아지지 않는 것이 맞는지. Canvas 설정 안의 스위치 자리. 위젯 깜빡임.
   커넥트: 다른 기기로 보낸 뒤 홈 화면이나 다른 앱에서 곡이 넘어갈 때 상단바·잠금화면·위젯의 곡이 몇 초 안에 따라오는지, 화면을 껐다 켰을
   때 바로 맞는지. 미러: 플리를 틀고 1분쯤 뒤 빠르게 여러 곡을 넘길 때 미러가 흐린 것에서 선명한 것으로 바뀌는 순간이 안 보이는지.
+
+### 2.9.0: Siren 링크 L1·L2 — 내 Siren끼리 재생 넘기기와 리모컨 (12-14, `claude/project-thread-cnjdz6`)
+
+사용자 12-14 00:14~00:16 KST: "PC는 몰라도 사이렌 앱끼리는 이거 소통 되야하지 않나. 유튜브 뮤직도 커넥트로...", "로컬곡도", "일단 지금거에
+바로 반영", "아니 내 사이렌끼리...멀티 디바이스 앱이세요". 계획: `docs/SIREN_LINK_PLAN.md`(브랜치 `claude/project-thread-olvq0a`,
+사본 `/mnt/project-files/unified-mode/SIREN_LINK_PLAN.md`). 기준: `claude/project-thread-lrksn9` 6930edee(2.8.7).
+
+**계획과 다른 점(사용자 결정)**: 계획은 Cloudflare 중계(`relay/`)에 방을 더하는 길이었으나 사용자가 "이걸 중계서버로 구현한다고?" 뒤
+코디네이터의 제안(넘기기 = 같은 Wi-Fi에서 기기끼리 직접, 동기화 = 사용자 본인 Google Drive 앱 폴더)에 "ㅇㅇ". 그래서 **중계 서버는
+건드리지 않았고** 서버 없이 같은 Wi-Fi에서만 됨. 밖의 폰과 집의 태블릿처럼 다른 네트워크면 안 보임.
+
+- **L1 묶기와 연결** (`link/`): 연결 코드 20자(헷갈리는 0·O·1·I 뺀 32글자, 100비트, `LinkCode`). 코드에서 HKDF-SHA256으로 그룹
+  표시(12자, Wi-Fi 서비스 이름에 들어감)와 AES-256 키를 만듦. 코드는 `SecureVault`에만(`link_code`), 자가진단·로그에 없음.
+  메시지는 전부 AES-256-GCM(메시지마다 무작위 nonce, 보낸 기기 id를 덧붙임 자료로, `LinkCrypto`), 1분 넘은 것과 이미 본 것은 버림.
+  찾기는 `NsdManager`(DNS-SD `_sirenlink._tcp`, 이름 `siren-<그룹>-<기기 id>`), 연결은 TCP(기기 id가 작은 쪽이 검), 프레임은 길이 4바이트
+  + 봉인한 내용, 1 MiB까지(`LinkNet`). 기기·종류·되틀기 처리는 전송과 무관한 `LinkHub`. 앱이 화면에 있거나 재생 중이거나 리모컨일 때만
+  켜져 있고 그 뒤 60초에 끔. 완전히 닫힌 Siren은 안 보임(계획과 같음).
+- **Android 17 로컬 네트워크 권한**: targetSdk 37이라 `ACCESS_LOCAL_NETWORK`(NEARBY_DEVICES 묶음)가 없으면 시스템이 같은 Wi-Fi 통신을
+  막음(developer.android.com "Local network permission" 12-14 확인). 매니페스트에 넣고 설정 화면에서 요청. Android 16 이하는 필요 없음.
+  같은 묶음의 Bluetooth 권한을 이미 줬으면 따로 묻지 않음(문서).
+- **설정 > 내 Siren 기기** (`settings/LinkSettings.kt`): 켜기, 권한, 연결 코드(만들기 / 다른 기기의 코드 입력 / 보기 / 새 코드), 이 기기 이름
+  (기본: 폰 이름), 이 Wi-Fi에서 찾은 기기(재생 중인 곡). 설정 첫 화면 계정 아래 줄. 문자열 3개 언어(`strings_link.xml`). 자가진단 "Siren link" 줄.
+- **L2 넘기기·리모컨**: 출력 기기 목록에 "내 Siren 기기" 머리글과 찾은 Siren 줄(`Outputs.Row.Siren`), 같은 기기의 Spotify Connect 줄은 숨김.
+  고르면: 여기에 곡이 있으면 넘김(`LinkSession`을 보내고 상대가 8초 안에 상태를 보내면 여기를 멈추고 리모컨이 됨, 아니면 "○○에서
+  시작하지 못했어요"), 여기에 곡이 없으면 붙기(리모컨만). 리모컨에서 "이 휴대폰" = 돌려받기. 다른 기기가 사라지면 마지막 상태로 멈춰
+  보이고 ▶를 누르면 여기서 이어 재생.
+  - 세션 만들기(`LinkSessions`): 공용 플레이리스트(`MixedQueue`의 큐 순서, 플레이리스트 id), 이 폰의 플레이어(기기 곡·YouTube Music,
+    라디오), Spotify(곡과 다음 곡들, 재생 위치 uri). 200곡까지(재생 곡 앞 20곡).
+  - 받는 쪽은 있는 입구만 부름: Spotify = `PlayRouter.playContext/playUris`(받는 기기의 폴백 모드가 그대로 일함), 기기 곡·YouTube Music =
+    `playLocal`/`playYtmRadio`, 공용 플레이리스트 = `MixedQueue.play`(임시 플레이리스트 `link.<id>`). 곡이 재생되면 위치·멈춤·반복을 맞춤.
+    폴백 모드와 YouTube Music 재생 길은 고치지 않음.
+  - 기기 곡("로컬곡도"): 받는 기기에 같은 파일(제목·아티스트 같고 길이 2초 안, `LinkMatch`)이 있으면 그것, 없으면 재생 곡과 그 뒤 10곡은
+    YouTube Music에서 같은 곡(폴백 모드의 찾기 `SirenApp.ytmSame`), 그 밖은 건너뜀. 보낸 기기에서 파일을 받아 가며 재생(L4)은 아직.
+  - 리모컨(`Link.Remote`): `PlayerStore.pin`이 다른 기기의 곡·대기열·위치·셔플·반복·출력을 모든 쓰기 위에 덮음(이 폰의 플레이어가 보고해도 안
+    보임, 화면 배치 값은 그대로). `PlayRouter`의 세 번째 길: ⏯ ⏭ ⏮ 탐색 셔플 반복은 명령으로, 새 재생(Spotify 목록, 기기 곡, 라디오,
+    공용 플레이리스트, 이어서 재생 줄 누르기)은 그 기기에서. 출력 표시는 그 기기 이름과 모양(`OutputDevice.Kind.SIREN`).
+- 테스트(새로): `LinkCodeTest` 4(고정값은 Python hmac으로 따로 계산해 맞춤), `LinkCryptoTest` 4, `LinkHubTest` 6(두 기기, 다른 코드의 기기,
+  되틀기, 끊김, 겹친 연결, 세션 왕복), `LinkSessionsTest` 8(세 주인, 자르기, 리모컨 보기, pin, 파일 찾기, 서비스 이름), `LinkRemoteTest` 2
+  (라우터 세 번째 길, 리모컨 표시), `OutputsTest` +3. 전체 단위 테스트 1,367개 통과(동작 테스트는 CI). 처음 한 번 `BrowseShotTest`가
+  실패: 설정 화면의 `return@key`가 잘못된 클래스를 만듦(내 변경, 고침).
+- 하지 않은 것: L3(동기화, Google Drive 앱 폴더로 바뀜), L4(파일 보내기), 리모컨의 좋아요·＋ 동작과 "넘겨받음" 알림(계획 질문 3, 빌드 뒤).
+  리모컨인 동안 이 폰의 `SpotifyPlayback` 폴링은 줄이지 않았음(화면에는 안 보임).
+- [실기기] 폴드 울트라와 탭 S10+를 같은 Wi-Fi에 두고: 한쪽에서 코드 만들기 → 다른 쪽에 입력 → 서로 "찾은 기기"에 뜨는지 / 출력 목록에 뜨고
+  Spotify 줄과 겹치지 않는지 / YouTube Music 곡 넘기기와 위치 이어짐 / Spotify 플레이리스트 넘기기 / 공용 플레이리스트 넘기기 / 기기 곡
+  넘기기(같은 파일이 있는 경우, 없는 경우) / 리모컨에서 ⏯ ⏭ 탐색·다른 곡 누르기·이어서 재생 줄 / 돌려받기 / 받는 기기 화면이 꺼진 채
+  재생 / Android 17 기기라면 권한 요청.
