@@ -33,6 +33,10 @@ interface BrowseActions {
     /** [playYtm] from a page: [placeUri] / [placeTitle] the album, playlist or artist it plays from ("ytm:" + browse id). */
     fun playYtm(songs: List<com.oneuibook.siren.next.ytm.YtmItem>, index: Int, placeUri: String?, placeTitle: String?) {}
     /** The permission to read the device's music files (the system asks). */
+    /** A YouTube Music song's menu (b106): right after the playing song, false when the phone's player isn't playing. */
+    fun ytmNext(song: com.oneuibook.siren.next.ytm.YtmItem): Boolean = false
+    /** A YouTube Music song's radio, named [name]: the song plays, its radio follows. */
+    fun ytmRadio(song: com.oneuibook.siren.next.ytm.YtmItem, name: String) {}
     fun askLocalPermission() {}
     fun openPlayer()
     /** Spotify sign-in (the shell opens the browser). */

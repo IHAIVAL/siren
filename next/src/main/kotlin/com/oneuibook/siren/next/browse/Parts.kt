@@ -428,7 +428,8 @@ fun TrackRow(
 ) {
     val look = LocalLook.current
     val menu = LocalItemMenu.current
-    val more = onMore ?: if ((it.isTrack || it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) && menu != null) ({ menu(it) }) else null
+    // (b106: a YouTube Music song's row has its menu too, wherever it is listed)
+    val more = onMore ?: if ((it.isTrack || it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK || ItemMenu.isYtmSong(it)) && menu != null) ({ menu(it) }) else null
     // (12-12 item 2, upstream Prism A1B8: the player's song wears four bars in place of its number, or over its picture,
     // moving while it plays, still while paused; its title in the accent)
     val now = LocalNowPlaying.current

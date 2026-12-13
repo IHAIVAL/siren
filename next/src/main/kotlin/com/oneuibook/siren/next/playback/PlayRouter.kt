@@ -107,6 +107,9 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
         local.play(list, index, sourceKey, sourceTitle, shuffle)
     }
 
+    /** A YouTube Music song right after the playing one; false when the phone's player is not the one playing. */
+    fun playNext(song: LocalSong): Boolean = local.playNext(song)
+
     /** A YouTube Music song's radio (user 12-12): [seed] plays, its radio follows, named [name]. */
     fun playYtmRadio(seed: LocalSong, name: String) {
         mixed?.clearActive()

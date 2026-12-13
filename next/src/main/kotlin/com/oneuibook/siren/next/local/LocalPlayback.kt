@@ -195,6 +195,22 @@ class LocalPlayback(
         maybeExtend()
     }
 
+    /**
+     * [song] goes right after the playing one (a YouTube Music row's "다음에 재생", user 12-13 "유튭뮤 검색 결과에도 삼점메뉴
+     * 넣기"). False, and nothing changed, when this player is not the one playing: Spotify's queue takes no such song.
+     */
+    fun playNext(song: LocalSong): Boolean {
+        val cur = queue.getOrNull(index) ?: return false
+        if (!owns) return false
+        dropNext()
+        queue.add(index + 1, song)
+        original.add((original.indexOf(cur) + 1).let { if (it <= 0) original.size else it }, song)
+        store.update { it.copy(upNext = upNext()) }
+        saveState(true)
+        queueChanged()
+        return true
+    }
+
     /** Where a list plays from, by its key: an album, an artist, a song's radio, or nothing named. */
     private fun contextOf(key: String?, title: String, art: String?, count: Int): PlayContext = when {
         key == null -> PlayContext(ContextKind.NONE, title, count = count)

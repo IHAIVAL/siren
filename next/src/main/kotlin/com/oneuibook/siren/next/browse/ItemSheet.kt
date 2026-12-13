@@ -179,6 +179,9 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
     companion object {
         private val ID = Regex("^[A-Za-z0-9]{10,40}$")
 
+        /** A YouTube Music song or video row (a search's, a page's): its menu is its own. */
+        fun isYtmSong(it: BrowseItem): Boolean = it.type == YTM_ROW || com.oneuibook.siren.next.ytm.Ytm.isYtmSong(it)
+
         /** Spotify's own "<artist> Radio" playlist among search results (exact name first, then a loose one). */
         fun pickArtistRadio(search: JSONObject?, artist: String): String? {
             val want = artist.trim().lowercase()
@@ -243,6 +246,8 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
         val open = stringResource(R.string.open_in_spotify); val share = stringResource(R.string.share)
         val radioTitle = stringResource(R.string.radio_title, it.artistName.ifEmpty { it.title })
         val addShared = stringResource(R.string.upl_add_track)
+        val ytmNext = stringResource(R.string.ytm_play_next)
+        val ytmRadio = stringResource(R.string.ytm_radio_name, it.title)
         val share1 = { menu.sharing = SharePick(listOf(it), it.title, it.image) }
         // (a song on this phone, old trackMenu's isLoc branch: play, into a shared playlist, its album, its artist)
         val e = if (it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK) buildList {
@@ -254,6 +259,21 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
             if (it.artistUri.isNotEmpty()) add(Entry(goAr, BIcon.ARTIST) {
                 m.open(Route.Detail(BrowseItem(com.oneuibook.siren.next.local.LocalLibrary.TYPE_ARTIST, it.artistUri, it.artistUri, it.artistName)))
             })
+        } else if (ItemMenu.isYtmSong(it)) buildList {
+            // (b106, user 12-13 "유튭뮤 검색 결과에도 삼점메뉴 넣기": a YouTube Music song's own menu. Not in it: Spotify's
+            // playlists and queue, which take Spotify's songs only)
+            val y = com.oneuibook.siren.next.ytm.Ytm.ytmItem(it)
+            add(Entry(play, BIcon.PLAY_SMALL) { a.playYtm(listOf(y), 0) })
+            add(Entry(ytmNext, BIcon.LIST) { menu.say(if (a.ytmNext(y)) R.string.ytm_next_added else R.string.ytm_next_cant) })
+            if (m.playlists != null) add(Entry(addShared, BIcon.QUEUE) { share1() })
+            if (it.albumUri.isNotEmpty()) add(Entry(goAl, BIcon.ALBUM) {
+                m.openYtm(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ALBUM, it.albumUri, it.albumName))
+            })
+            if (it.artistUri.isNotEmpty()) add(Entry(goAr, BIcon.ARTIST) {
+                m.openYtm(com.oneuibook.siren.next.ytm.YtmItem(com.oneuibook.siren.next.ytm.YtmKind.ARTIST, it.artistUri, it.artistName))
+            })
+            add(Entry(radio, BIcon.INFINITY) { a.ytmRadio(y, ytmRadio) })
+            add(Entry(share, BIcon.LINK) { if (!ItemMenu.share(ctx, it.copy(type = com.oneuibook.siren.next.ytm.Ytm.TYPE_SONG))) menu.say(R.string.action_failed) })
         } else buildList {
             add(Entry(play, BIcon.PLAY_SMALL) { a.playUris(listOf(it.uri), 0) })
             add(Entry(queue, BIcon.LIST) { menu.addToQueue(it) })

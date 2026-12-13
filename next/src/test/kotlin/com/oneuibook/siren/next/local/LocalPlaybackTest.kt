@@ -232,6 +232,24 @@ class LocalPlaybackTest {
         assertEquals("video000001", v.song.ytm)
     }
 
+    /** b106, user 12-13 "유튭뮤 검색 결과에도 삼점메뉴 넣기": the menu's "다음에 재생" puts the song after the playing one. */
+    @Test fun aSongPutNextPlaysRightAfterThePlayingOne() {
+        p.play(ytmSongs(3), 0, null, "YouTube Music")
+        assertTrue(p.playNext(LocalSong.ofYtm("video00000X", "Put next", "Singer", "", 0L, "")))
+        assertEquals(listOf("Put next", "Ytm 2", "Ytm 3"), store.value.upNext.map { it.title })
+        assertEquals("the playing song plays on", "ytm:video000001", store.value.track?.id?.value)
+        assertEquals(listOf("Ytm 1", "Put next", "Ytm 2", "Ytm 3"), p.fullQueue().map { it.title })
+        p.next()
+        assertEquals("ytm:video00000X", store.value.track?.id?.value)
+        assertEquals(listOf("Ytm 2", "Ytm 3"), store.value.upNext.map { it.title })
+    }
+
+    @Test fun nothingIsPutNextWhileThisPlayerPlaysNothing() {
+        assertFalse(p.playNext(LocalSong.ofYtm("video00000X", "Put next", "Singer", "", 0L, "")))
+        assertTrue(p.fullQueue().isEmpty())
+        assertTrue(store.value.upNext.isEmpty())
+    }
+
     @Test fun aYouTubeMusicSongTakesItsLengthFromTheStream() {
         // (the row said no length; the voice knows it once prepared: 180 s)
         p.play(ytmSongs(1), 0)
