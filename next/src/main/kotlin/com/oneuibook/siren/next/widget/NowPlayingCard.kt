@@ -78,9 +78,9 @@ class NowPlayingCard : AppWidgetProvider() {
         /**
          * The card for [w] now showing [body], with its buttons: the two at the ends turn the card, a song of the list
          * plays it, the cover (or the small song row) and the list's label open the app there. With no song the
-         * transport opens the app. [from], [scrollTo]: [CardLook.views].
+         * transport opens the app. [scrollTo]: [CardLook.views].
          */
-        fun views(c: Context, w: WidgetSnapshot, art: Bitmap?, body: CardLook.Body, from: CardLook.Shown? = null, scrollTo: Int = -1): RemoteViews {
+        fun views(c: Context, w: WidgetSnapshot, art: Bitmap?, body: CardLook.Body, scrollTo: Int = -1): RemoteViews {
             val now = SystemClock.elapsedRealtime()
             val app = open(c, WidgetOpen.ACTION_PLAYER, 10)
             val lyrics = NowPlayingWidget.action(c, NowPlayingWidget.ACTION_LYRICS, 6)
@@ -90,7 +90,7 @@ class NowPlayingCard : AppWidgetProvider() {
                 NowPlayingWidget.action(c, NowPlayingWidget.ACTION_TOGGLE, 1),
                 NowPlayingWidget.action(c, NowPlayingWidget.ACTION_NEXT, 2),
                 queue, open(c, WidgetOpen.ACTION_LYRICS, 11), open(c, WidgetOpen.ACTION_QUEUE, 12), row(c))
-            return CardLook.views(c, w, art, w.positionAt(now), w.durationMs, now, taps, body, from, scrollTo)
+            return CardLook.views(c, w, art, w.positionAt(now), w.durationMs, now, taps, body, scrollTo)
         }
 
         /**
