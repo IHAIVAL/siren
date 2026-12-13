@@ -35,6 +35,11 @@ class FallbackLiveProbe {
                 r.videos.take(4).forEach { out("video: " + row(it)) }
                 val found = listOfNotNull(r.top) + r.songs + r.videos
                 out("PICK: " + (YtmFallback.pick(w, found)?.let(::row) ?: "none"))
+                // (which Songs filter gives song rows with their lengths: the app's, and the one ytmusicapi sends)
+                for ((name, params) in listOf("app-filter" to YtmCatalog.PARAMS_SONGS, "std-filter" to "EgWKAQIIAWoMEA4QChADEAQQCRAF", "std-exact" to "EgWKAQIIAUICCAFqDBAOEAoQAxAEEAkQBQ%3D%3D")) {
+                    runCatching { catalog.searchList(YtmFallback.query(w), params).take(4).forEach { out("$name: " + row(it)) } }
+                        .onFailure { out("$name error: ${it.message}") }
+                }
             }.onFailure { out("error: ${it.javaClass.simpleName}: ${it.message}") }
         }
     }
