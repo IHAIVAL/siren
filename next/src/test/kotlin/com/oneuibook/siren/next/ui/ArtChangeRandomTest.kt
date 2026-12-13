@@ -85,6 +85,17 @@ class ArtChangeRandomTest {
         assertEquals(0, ArtChangeDemo.ms(Style.NONE))
         assertEquals(Style.FADE.ms, ArtChangeDemo.ms(Style.FADE))
     }
+}
+
+/**
+ * The demo on a real screen (user 12-13 "애니메이션 데모 추가"). Its animation runs on the frame clock, which under
+ * Robolectric moves only in the first activity a JVM shows: so this runs in the behaviour test's JVM of its own.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
+class ArtChangeDemoTest {
+    @Before fun pace() = Frames.pace()
 
     /** The demo on a real screen: a play swaps the sample covers over the style's length, the leaving one fading out. */
     @Test fun demoPlaysTheChange() {
