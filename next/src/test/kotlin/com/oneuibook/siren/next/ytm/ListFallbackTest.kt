@@ -431,5 +431,27 @@ class ListFallbackTest {
         assertEquals(listOf(uris[4], uris[5]), noted)
     }
 
+    /**
+     * User b106 "풀백에서 재생목록 이름 안뜨는 문제": Spotify's player gives the place it plays from without its name, so a
+     * stand-in that starts before the name was asked plays from a place known by its address alone. That place's name
+     * still has to be asked (it was only asked when the place was not known at all).
+     */
+    @Test fun aPlaceKnownWithoutItsNameStillHasItsNameAsked() {
+        val bare = com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.PLAYLIST, uri = ctx)
+        val named = bare.copy(name = "JOJO")
+        val other = com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.ALBUM, name = "Other", uri = "spotify:album:x")
+        StandInPlace.of(ctx, 9, listOf(bare, other)).let { assertEquals(bare, it); assertTrue(StandInPlace.nameless(it)) }
+        // (a named one, wherever the player has it, is the place)
+        StandInPlace.of(ctx, 9, listOf(bare, named)).let { assertEquals("JOJO", it.name); assertFalse(StandInPlace.nameless(it)) }
+        // (not known at all: made from the address, its name asked)
+        StandInPlace.of(ctx, 9, listOf(other)).let {
+            assertEquals(com.oneuibook.siren.next.state.ContextKind.PLAYLIST, it.kind); assertEquals(ctx, it.uri); assertEquals(9, it.count)
+            assertTrue(StandInPlace.nameless(it))
+        }
+        assertEquals(com.oneuibook.siren.next.state.ContextKind.ALBUM, StandInPlace.of("spotify:album:a", 3, emptyList()).kind)
+        // (songs played by themselves: no place, nothing to ask)
+        StandInPlace.of(null, 4, listOf(named)).let { assertEquals(com.oneuibook.siren.next.state.ContextKind.NONE, it.kind); assertFalse(StandInPlace.nameless(it)) }
+    }
+
     private companion object { const val DUR = 200_000L }
 }

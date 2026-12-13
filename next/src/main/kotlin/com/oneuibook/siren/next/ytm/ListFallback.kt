@@ -321,3 +321,22 @@ class ListFallback(
         const val UP_NEXT_MAX = 50
     }
 }
+
+/**
+ * Where a stand-in plays from: the list's playlist or album, as the "재생 중" strip names it (user b106 "풀백에서 재생목록 이름
+ * 안뜨는 문제"). Spotify's player gives the place without a name and the name is asked while its song plays, so a place
+ * known by its address alone is still [nameless] and its name has to be asked.
+ */
+object StandInPlace {
+    /** The place at [uri] out of the ones the player [known] (a named one first), else one made from the address. */
+    fun of(uri: String?, count: Int, known: List<com.oneuibook.siren.next.state.PlayContext>): com.oneuibook.siren.next.state.PlayContext {
+        if (uri == null) return com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.NONE, count = count)
+        val same = known.filter { it.uri == uri }
+        return same.firstOrNull { it.name.isNotEmpty() } ?: same.firstOrNull()
+            ?: com.oneuibook.siren.next.state.PlayContext(if (uri.contains(":album:")) com.oneuibook.siren.next.state.ContextKind.ALBUM
+                else com.oneuibook.siren.next.state.ContextKind.PLAYLIST, uri = uri, count = count)
+    }
+
+    /** A playlist or album whose name is not known yet. */
+    fun nameless(c: com.oneuibook.siren.next.state.PlayContext): Boolean = c.uri != null && c.name.isEmpty()
+}

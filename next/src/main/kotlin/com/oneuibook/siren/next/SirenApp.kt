@@ -315,21 +315,21 @@ class SirenApp : Application() {
                 it.title, it.artist, it.album, it.durationMs, it.art, albumId = it.albumId) }
         }
         val ctxUri = lf.contextUri
-        val known = listOfNotNull(store.value.context, lastSpotifyContext).firstOrNull { ctxUri != null && it.uri == ctxUri }
-        standInContext = shared?.first ?: known ?: if (ctxUri == null) com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.NONE, count = lf.uris.size)
-            else com.oneuibook.siren.next.state.PlayContext(if (ctxUri.contains(":album:")) com.oneuibook.siren.next.state.ContextKind.ALBUM
-                else com.oneuibook.siren.next.state.ContextKind.PLAYLIST, uri = ctxUri, count = lf.uris.size)
+        // (Spotify's place comes without its name, and the name is asked while its song plays: a stand-in that starts
+        // before that had none, user b106 "풀백에서 재생목록 이름 안뜨는 문제")
+        val place = com.oneuibook.siren.next.ytm.StandInPlace.of(ctxUri, lf.uris.size, listOfNotNull(store.value.context, lastSpotifyContext))
+        standInContext = shared?.first ?: place
         play.standingIn = true
         try { play.playLocal(listOf(song), 0, null, standInContext?.name?.ifEmpty { null } ?: "YouTube Music") } finally { play.standingIn = false }
         store.update { standInOverlay(it) }
         val gen = standInGen
         // (the playlist's or album's name and picture, when the player did not have them: read the way its page reads it)
-        if (shared == null && known == null && ctxUri != null && ::browse.isInitialized) io.execute {
+        if (shared == null && ctxUri != null && com.oneuibook.siren.next.ytm.StandInPlace.nameless(place) && ::browse.isInitialized) io.execute {
             val p = ctxUri.split(":")
             val it = runCatching { com.oneuibook.siren.next.browse.Items.item(browse.spotify.get(if (p[1] == "playlist") "/playlists/${p[2]}" else "/albums/${p[2]}")) }.getOrNull()
             if (it != null) main.post {
                 if (gen != standInGen) return@post
-                standInContext = standInContext?.copy(name = it.title, artUrl = it.image)
+                standInContext = standInContext?.copy(name = it.title, artUrl = standInContext?.artUrl ?: it.image)
                 store.update { s -> standInOverlay(s) }
             }
         }
