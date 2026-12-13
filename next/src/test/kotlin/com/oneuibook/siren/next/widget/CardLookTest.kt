@@ -122,6 +122,11 @@ class CardLookTest {
         step.reapply(c, v)
         assertEquals(0, flip.displayedChild)
         assertTrue(v.findViewById<TextView>(R.id.widget_card_lyric_a).text.toString().startsWith("둘째 줄"))
+        // a line that does not fit fades out at the foot instead of being cut through the middle
+        for (id in intArrayOf(R.id.widget_card_lyric_a, R.id.widget_card_lyric_b)) {
+            val t = v.findViewById<TextView>(id)
+            assertTrue(t.isVerticalFadingEdgeEnabled); assertTrue(t.verticalFadingEdgeLength > 0)
+        }
     }
 
     @Test fun lyricsWithNoTimingAreAListAndNoLyricsAreSaid() {

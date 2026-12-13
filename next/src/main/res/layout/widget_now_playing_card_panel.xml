@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The card widget's lyrics and queue faces (user 12-13 "위젯에서 가사랑 재생중이 나오는거야"): the song in a small
      row at the top, then the lyrics (the line sung now first, following the song) or the songs that come next, then the
-     same buttons and times as the cover face. -->
+     same buttons and times as the cover face. The lyric text fades out at the foot, so a line that does not fit is
+     never cut through the middle. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
@@ -101,14 +102,18 @@
                     android:id="@+id/widget_card_lyric_a"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:fadingEdgeLength="26dp"
                     android:lineSpacingExtra="2dp"
+                    android:requiresFadingEdge="vertical"
                     android:textColor="@color/widget_card_text" />
 
                 <TextView
                     android:id="@+id/widget_card_lyric_b"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:fadingEdgeLength="26dp"
                     android:lineSpacingExtra="2dp"
+                    android:requiresFadingEdge="vertical"
                     android:textColor="@color/widget_card_text" />
             </ViewFlipper>
 
