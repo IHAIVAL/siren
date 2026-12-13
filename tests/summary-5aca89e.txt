@@ -1,0 +1,16 @@
+5aca89e: 310 tests, 1 failed, 1 skipped
+
+### com.oneuibook.prism.ScreenChangeTest.mirrorCarriesAFramedCoverOn
+java.lang.AssertionError: the mirror carries the frame on: preview RectF(199.59998, 0.0, 1300.4, 1100.8): below differs by 27 (in ffc8d1dd, out ffb1bac4); 
+java.lang.AssertionError: the mirror carries the frame on: preview RectF(199.59998, 0.0, 1300.4, 1100.8): below differs by 27 (in ffc8d1dd, out ffb1bac4); 
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.mirrorCarriesAFramedCoverOn(ScreenChangeTest.java:963)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)

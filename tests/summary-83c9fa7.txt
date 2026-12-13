@@ -1,0 +1,46 @@
+83c9fa7: 268 tests, 3 failed, 1 skipped
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageCoverAndColourBackground
+java.lang.AssertionError: w707dp: no line where the cover meets its melt (x 927 of 927.5, y 1080: ff193c9e ff8a8e70 ff1b3e9a)
+java.lang.AssertionError: w707dp: no line where the cover meets its melt (x 927 of 927.5, y 1080: ff193c9e ff8a8e70 ff1b3e9a)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageCoverAndColourBackground(ScreenChangeTest.java:4018)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.tabletBottomRowHoldsTabsSearchAndMusicBar
+java.lang.AssertionError: 1000: the phone tab bar beside the panel (RectF(42.0, 1816.5, 640.5, 1989.75), panel at 850)
+java.lang.AssertionError: 1000: the phone tab bar beside the panel (RectF(42.0, 1816.5, 640.5, 1989.75), panel at 850)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.tabletBottomRowHoldsTabsSearchAndMusicBar(ScreenChangeTest.java:6957)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.sidePanelHasTheTopStackSmoothMirrorsAndLyricLine
+java.lang.AssertionError: side707: more 8dp from next
+java.lang.AssertionError: side707: more 8dp from next
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.assertBleedLayout(ScreenChangeTest.java:3174)
+	at com.oneuibook.prism.ScreenChangeTest.sidePanelHasTheTopStackSmoothMirrorsAndLyricLine(ScreenChangeTest.java:7900)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)

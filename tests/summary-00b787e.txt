@@ -1,0 +1,196 @@
+00b787e: 233 tests, 13 failed, 1 skipped
+
+### com.oneuibook.prism.ScreenChangeTest.lyricsUnfoldOutOfThePreviewLine
+java.lang.AssertionError: on the way: the shared line between its ends (shareK/sideK every 80ms: -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 ; sideK before 0.0, wide true, lineEntry true, panel 1, lyrics 1200px wide, loaded, 5 lines laid out)
+java.lang.AssertionError: on the way: the shared line between its ends (shareK/sideK every 80ms: -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 -1.0/1.0 ; sideK before 0.0, wide true, lineEntry true, panel 1, lyrics 1200px wide, loaded, 5 lines laid out)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.lyricsUnfoldOutOfThePreviewLine(ScreenChangeTest.java:976)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.reflectionIsSmooth
+java.lang.AssertionError: most of both edges looked at (202, 54 columns)
+java.lang.AssertionError: most of both edges looked at (202, 54 columns)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.reflectionIsSmooth(ScreenChangeTest.java:4657)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.bottomStripShowsWhereItPlaysFrom
+java.lang.AssertionError: strip: prev has a round background
+java.lang.AssertionError: strip: prev has a round background
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.assertBleedLayout(ScreenChangeTest.java:2930)
+	at com.oneuibook.prism.ScreenChangeTest.bottomStripShowsWhereItPlaysFrom(ScreenChangeTest.java:3082)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.threeStagePlayerOnTabletWindows
+java.lang.AssertionError: 1280: the right column centred in the right half expected:<1920.0> but was:<1984.0>
+java.lang.AssertionError: 1280: the right column centred in the right half expected:<1920.0> but was:<1984.0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:577)
+	at com.oneuibook.prism.ScreenChangeTest.threeStagePlayerOnTabletWindows(ScreenChangeTest.java:1488)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.phonePlayerCoverFillsTheTop
+java.lang.AssertionError: w369dp: prev has a round background
+java.lang.AssertionError: w369dp: prev has a round background
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.assertBleedLayout(ScreenChangeTest.java:2930)
+	at com.oneuibook.prism.ScreenChangeTest.phonePlayerCoverFillsTheTop(ScreenChangeTest.java:3010)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.lyricsPageGoesFullScreen
+java.lang.AssertionError: folded: shown 4.4 s after the last tap (began to fade at 4000 ms, wait 5000 ms, hand scroll until 0 now 16630) expected:<1.0> but was:<0.0>
+java.lang.AssertionError: folded: shown 4.4 s after the last tap (began to fade at 4000 ms, wait 5000 ms, hand scroll until 0 now 16630) expected:<1.0> but was:<0.0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:577)
+	at com.oneuibook.prism.ScreenChangeTest.lyricsPageGoesFullScreen(ScreenChangeTest.java:5167)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.reflectionIsSharpAtTheEdgeAndBlursWithoutSteps
+java.lang.AssertionError: (1) 2dp under the edge: 12.120954 vs the cover's last row 31.929302
+java.lang.AssertionError: (1) 2dp under the edge: 12.120954 vs the cover's last row 31.929302
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.reflectionIsSharpAtTheEdgeAndBlursWithoutSteps(ScreenChangeTest.java:4556)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageCoverAndColourBackground
+java.lang.AssertionError: w1280dp: not faded at 640,1438 (ff163ead, cover RectF(0.0, 160.0, 1280.0, 1440.0), card RectF(32.0, 1136.0, 1248.0, 1432.0))
+java.lang.AssertionError: w1280dp: not faded at 640,1438 (ff163ead, cover RectF(0.0, 160.0, 1280.0, 1440.0), card RectF(32.0, 1136.0, 1248.0, 1432.0))
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageCoverAndColourBackground(ScreenChangeTest.java:3823)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.rightColumnClearsTheSeam
+java.lang.AssertionError: w1400dp panel 1: the right column RectF(1570.0, 60.0, 2770.0, 1712.0) past the seam 1540.0
+java.lang.AssertionError: w1400dp panel 1: the right column RectF(1570.0, 60.0, 2770.0, 1712.0) past the seam 1540.0
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.rightColumnClearsTheSeam(ScreenChangeTest.java:892)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageShowsTheWholeCover
+java.lang.AssertionError: 707: the card and its shadow reach the window's dark bottom edge (1876.0 of 2160)
+java.lang.AssertionError: 707: the card and its shadow reach the window's dark bottom edge (1876.0 of 2160)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageShowsTheWholeCover(ScreenChangeTest.java:4944)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.gPhoneHasTheNewLayoutAndGLook
+java.lang.AssertionError: w369dp: prev has a round background
+java.lang.AssertionError: w369dp: prev has a round background
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.assertBleedLayout(ScreenChangeTest.java:2930)
+	at com.oneuibook.prism.ScreenChangeTest.gPhoneHasTheNewLayoutAndGLook(ScreenChangeTest.java:4722)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.sidePanelHasTheTopStackSmoothMirrorsAndLyricLine
+java.lang.AssertionError: side707: prev has a round background
+java.lang.AssertionError: side707: prev has a round background
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.assertBleedLayout(ScreenChangeTest.java:2930)
+	at com.oneuibook.prism.ScreenChangeTest.sidePanelHasTheTopStackSmoothMirrorsAndLyricLine(ScreenChangeTest.java:7597)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.topStackOrder
+java.lang.AssertionError: Never: the band is the wash (ff99565b vs ffa7474f)
+java.lang.AssertionError: Never: the band is the wash (ff99565b vs ffa7474f)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.topStackOrder(ScreenChangeTest.java:4841)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)

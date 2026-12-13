@@ -1,0 +1,16 @@
+3f6ad22: 344 tests, 1 failed, 1 skipped
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageShowsTheWholeCover
+java.lang.AssertionError: 1280x600: the cover runs on mirrored past its edge (ffd5d5d9 vs ffb7b7bb)
+java.lang.AssertionError: 1280x600: the cover runs on mirrored past its edge (ffd5d5d9 vs ffb7b7bb)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageShowsTheWholeCover(ScreenChangeTest.java:5643)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)

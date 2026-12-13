@@ -1,0 +1,200 @@
+repo monkt/paddleocr-onnx rev 7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65 license apache-2.0
+    .gitattributes 1519
+    README.md 12319
+    detection/v3/config.json 516
+    detection/v3/det.onnx 2429873
+    detection/v5/config.json 587
+    detection/v5/det.onnx 88030804
+    languages/arabic/config.json 1042
+    languages/arabic/dict.txt 405
+    languages/arabic/rec.onnx 8978664
+    languages/chinese/config.json 1145
+    languages/chinese/dict.txt 74012
+    languages/chinese/rec.onnx 84468836
+    languages/english/config.json 1038
+    languages/english/dict.txt 1416
+    languages/english/rec.onnx 7830888
+    languages/eslav/config.json 1106
+    languages/eslav/dict.txt 1663
+    languages/eslav/rec.onnx 7870092
+    languages/greek/config.json 1035
+    languages/greek/dict.txt 1103
+    languages/greek/rec.onnx 7791200
+    languages/hindi/config.json 1079
+    languages/hindi/dict.txt 508
+    languages/hindi/rec.onnx 8980224
+    languages/korean/config.json 1046
+    languages/korean/dict.txt 47451
+    languages/korean/rec.onnx 13401252
+    languages/latin/config.json 1555
+    languages/latin/dict.txt 1634
+    languages/latin/rec.onnx 7862832
+    languages/tamil/config.json 973
+    languages/tamil/dict.txt 352
+    languages/tamil/rec.onnx 8970084
+    languages/telugu/config.json 977
+    languages/telugu/dict.txt 429
+    languages/telugu/rec.onnx 8976064
+    languages/thai/config.json 1031
+    languages/thai/dict.txt 1767
+    languages/thai/rec.onnx 7873480
+    preprocessing/doc-orientation/PP-LCNet_x1_0_doc_ori.onnx 6784410
+    preprocessing/doc-orientation/config.json 886
+    preprocessing/doc-unwarping/UVDoc.onnx 31684112
+    preprocessing/doc-unwarping/config.json 823
+    preprocessing/textline-orientation/PP-LCNet_x1_0_textline_ori.onnx 6774157
+    preprocessing/textline-orientation/config.json 831
+repo ilaylow/PP_OCRv5_mobile_onnx rev f97b337b3ac256f9dffcac5fc53955082d919d58 license apache-2.0
+    .gitattributes 1519
+    README.md 1432
+    ppocrv5_det.onnx 4826518
+    ppocrv5_rec.onnx 16562373
+repo AIPLUX/paddleocr-ppocrv5-onnx error HTTP Error 401: Unauthorized
+repo marsena/paddleocr-onnx-models rev 06c3603ca8002e22e1f41d47c1aae0a251b4d940 license apache-2.0
+    .gitattributes 1519
+    PP-LCNet_x1_0_doc_ori_infer.onnx 6783057
+    PP-LCNet_x1_0_textline_ori_infer.onnx 6772806
+    PP-OCRv5_server_det_infer.onnx 88118768
+    PP-OCRv5_server_rec_infer.onnx 84505505
+    PP-OCRv5_server_rec_infer.yml 148345
+    README.md 5033
+    UVDoc_infer.onnx 31684150
+repo LunarOilRig/paddleocr-onnx rev e6fe11fd12923086bb6f7e7742891920ff77a208 license apache-2.0
+    .gitattributes 1519
+    LICENSE 11376
+    PP-OCRv5_mobile.zip 30198481
+    PP-OCRv5_mobile_det_onnx_infer.tar 4843520
+    PP-OCRv5_mobile_rec_onnx_infer.tar 16701440
+    PP-OCRv6_medium.zip 76630197
+    PP-OCRv6_medium_det_onnx_infer.tar 62044160
+    PP-OCRv6_medium_rec_onnx_infer.tar 76718080
+    PP-OCRv6_small.zip 21234592
+    PP-OCRv6_small_det_onnx_infer.tar 9891840
+    PP-OCRv6_small_rec_onnx_infer.tar 21319680
+    PP-OCRv6_tiny.zip 4490058
+    PP-OCRv6_tiny_det_onnx_infer.tar 1792000
+    PP-OCRv6_tiny_rec_onnx_infer.tar 4526080
+    README.md 1992
+    korean_PP-OCRv5_mobile_rec_onnx_infer.tar 13537280
+repo snowfluke/ppu-paddle-ocr-models rev 78aec410e0aa12b154f3383525c8c070a18a89fd license apache-2.0
+    .gitattributes 84
+    .gitignore 7
+    LICENSE 11357
+    README.md 19660
+    correction/PP-LCNet_x0_25_textline_ori.onnx 995895
+    correction/PP-LCNet_x1_0_doc_ori.onnx 6715311
+    correction/PP-LCNet_x1_0_textline_ori.onnx 6705060
+    correction/UVDoc.onnx 31597743
+    correction/UVDoc_grid.onnx 31587333
+    detection/PP-OCRv4_mobile_det_infer.onnx 4823375
+    detection/PP-OCRv4_server_det_infer.onnx 113244270
+    detection/PP-OCRv5_mobile_det_infer.onnx 4748769
+    detection/PP-OCRv5_mobile_det_infer.ort 4896928
+    detection/PP-OCRv5_server_det_infer.onnx 87764533
+    detection/PP-OCRv6_medium_det.onnx 62032837
+    detection/PP-OCRv6_small_det.onnx 9880512
+    detection/PP-OCRv6_tiny_det.onnx 1780590
+    detection/ort/PP-OCRv6_medium_det.ort 62160320
+    detection/ort/PP-OCRv6_small_det.ort 9982352
+    detection/ort/PP-OCRv6_tiny_det.ort 1882568
+    formula/LICENSE-pix2text-mfr 1067
+    formula/pix2text-mfr_decoder.onnx 30114937
+    formula/pix2text-mfr_encoder.onnx 87496990
+    formula/pix2text-mfr_tokenizer.json 39161
+    layout/PP-DocLayoutV2.onnx 213303073
+    layout/PP-DocLayoutV2_labels.txt 265
+    layout/PP-DocLayoutV3.onnx 129920689
+    layout/PP-DocLayoutV3_labels.txt 265
+    recognition/PP-OCRv3_mobile_rec_infer.onnx 10610177
+    recognition/PP-OCRv4_mobile_rec_infer.onnx 10867430
+    recognition/PP-OCRv4_server_rec_doc_infer.onnx 94743689
+    recognition/PP-OCRv4_server_rec_infer.onnx 90384785
+    recognition/PP-OCRv5_mobile_rec_infer.onnx 16559278
+    recognition/PP-OCRv5_server_rec_infer.onnx 84176681
+    recognition/PP-OCRv6_medium_rec.onnx 76554979
+    recognition/PP-OCRv6_small_rec.onnx 21159378
+    recognition/PP-OCRv6_tiny_rec.onnx 4462639
+    recognition/multi/arabic/v5/arabic_PP-OCRv5_mobile_rec_infer.onnx 8023442
+    recognition/multi/arabic/v5/ppocrv5_arabic_dict.txt 2370
+    recognition/multi/cyrillic/v5/cyrillic_PP-OCRv5_mobile_rec_infer.onnx 8073294
+    recognition/multi/cyrillic/v5/ppocrv5_cyrillic_dict.txt 2782
+    recognition/multi/devanagari/v5/devanagari_PP-OCRv5_mobile_rec_infer.onnx 7936806
+    recognition/multi/devanagari/v5/ppocrv5_devanagari_dict.txt 1944
+    recognition/multi/el/v5/el_PP-OCRv5_mobile_rec_infer.onnx 7833230
+    recognition/multi/el/v5/ppocrv5_el_dict.txt 1104
+    recognition/multi/en/v4/en_PP-OCRv4_mobile_rec_infer.onnx 7665841
+    recognition/multi/en/v4/en_dict.txt 191
+    recognition/multi/en/v5/en_PP-OCRv5_mobile_rec_infer.onnx 7855803
+    recognition/multi/en/v5/en_PP-OCRv5_mobile_rec_infer.ort 7962368
+    recognition/multi/en/v5/en_PP-OCRv5_mobile_rec_infer_int8.onnx 7000662
+    recognition/multi/en/v5/en_PP-OCRv5_mobile_rec_infer_int8.ort 7133720
+    recognition/multi/en/v5/ppocrv5_en_dict.txt 1417
+    recognition/multi/eslav/v5/eslav_PP-OCRv5_mobile_rec_infer.onnx 7912122
+    recognition/multi/eslav/v5/ppocrv5_eslav_dict.txt 1664
+    recognition/multi/japan/v3/japan_PP-OCRv3_mobile_rec_infer.onnx 10031937
+    recognition/multi/japan/v3/japan_dict.txt 17333
+    recognition/multi/korean/v5/korean_PP-OCRv5_mobile_rec_infer.onnx 13443278
+    recognition/multi/korean/v5/ppocrv5_korean_dict.txt 47452
+    recognition/multi/latin/v5/latin_PP-OCRv5_mobile_rec_infer.onnx 8066518
+    recognition/multi/latin/v5/ppocrv5_latin_dict.txt 2617
+    recognition/multi/ta/v5/ppocrv5_ta_dict.txt 1724
+    recognition/multi/ta/v5/ta_PP-OCRv5_mobile_rec_infer.onnx 7910186
+    recognition/multi/te/v5/ppocrv5_te_dict.txt 1832
+    recognition/multi/te/v5/te_PP-OCRv5_mobile_rec_infer.onnx 7923254
+    recognition/multi/th/v5/ppocrv5_th_dict.txt 1768
+    recognition/multi/th/v5/th_PP-OCRv5_mobile_rec_infer.onnx 7915510
+    recognition/ort/PP-OCRv6_medium_rec.ort 76691568
+    recognition/ort/PP-OCRv6_small_rec.ort 21290816
+    recognition/ort/PP-OCRv6_tiny_rec.ort 4530048
+    recognition/ppocrv3_dict.txt 26251
+    recognition/ppocrv4_dict.txt 26251
+    recognition/ppocrv4_doc_dict.txt 62347
+    recognition/ppocrv5_dict.txt 74014
+    recognition/ppocrv6_dict.txt 74948
+    recognition/ppocrv6_tiny_dict.txt 27157
+    table/PP-LCNet_x1_0_table_cls.onnx 6705061
+    table/RT-DETR-L_wired_table_cell_det.onnx 128823645
+    table/RT-DETR-L_wireless_table_cell_det.onnx 128823645
+    table/RT-DETR-L_wireless_table_cell_det_official.onnx 129353461
+    table/SLANeXt_wired.onnx 367743373
+    table/SLANet_plus.onnx 7758305
+    table/SLANet_plus_official.onnx 7782138
+chosen {"repo": "monkt/paddleocr-onnx", "rev": "7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65", "det": "detection/v3/det.onnx", "rec": "languages/korean/rec.onnx", "dict": "languages/korean/dict.txt"}
+file det https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/detection/v3/det.onnx 2429873 ee40e80071ba3a320d4efda75f3e22047a7d049e9bf7bcaaf9daea23fc21b935
+file rec https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/korean/rec.onnx 13401252 322f140154c820fcb83c3d24cfe42c9ec70dd1a1834163306a7338136e4f1eaa
+file dict https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/korean/dict.txt 47451 a88071c68c01707489baa79ebe0405b7beb5cca229f4fc94cc3ef992328802d7
+det in x ['DynamicDimension.0', 3, 'DynamicDimension.1', 'DynamicDimension.2'] tensor(float)
+det out fetch_name_0 ['DynamicDimension.3', 1, 'DynamicDimension.4', 'DynamicDimension.5'] tensor(float)
+rec in x ['DynamicDimension.0', 3, 48, 'DynamicDimension.1'] tensor(float)
+rec out fetch_name_0 ['DynamicDimension.2', 'DynamicDimension.3', 11947] tensor(float)
+dict lines 11945 first ['ᄀ', 'ᄁ', 'ᄂ', 'ᄃ', 'ᄄ', 'ᄅ', 'ᄆ', 'ᄇ', 'ᄈ', 'ᄉ', 'ᄊ', 'ᄋ', 'ᄌ', 'ᄍ', 'ᄎ', 'ᄏ', 'ᄐ', 'ᄑ', 'ᄒ', 'ᄓ']
+font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc
+  854x480 outline gray=False:  T (0.80) || 너의 목소리가 들려와 이 밤의 끝에서 (0.97)
+  854x480 outline gray=False: WTW (0.86) || 아무것도 모른 채로 웃고 있었지 (0.98)
+synth 854x480 outline gray=False: char accuracy 1.000 min 1.000, 0.222 s/frame
+  854x480 outline gray=True: @ T (0.60) || 너의 목소리가 들려와 이 밤의 끝에서 (1.00)
+  854x480 outline gray=True: WTW (0.73) || 아무것도 모른 채로 웃고 있었지 (0.97)
+synth 854x480 outline gray=True: char accuracy 1.000 min 1.000, 0.219 s/frame
+  854x480 plain gray=False:  (0.00) || 너의 목소리가 들려와 이 밤의 끝에서 (0.98)
+  854x480 plain gray=False: 51 (0.73) || 아무것도 모른 채로 웃고 있었지 (0.99)
+synth 854x480 plain gray=False: char accuracy 1.000 min 1.000, 0.211 s/frame
+  854x480 plain gray=True: D (0.32) || 너의 목소리가 들려와 이 밤의 끝에서 (0.95)
+  854x480 plain gray=True: 5U1T1 (0.69) || 아무것도 모른 채로 웃고 있었지 (0.99)
+synth 854x480 plain gray=True: char accuracy 1.000 min 1.000, 0.226 s/frame
+  640x360 outline gray=False: 0 T (0.59) || 너의 목소리가 들려와 이 밤의 끝에서 (0.98)
+  640x360 outline gray=False: WW (0.66) || 아무것도 모른 채로 웃고 있었지 (0.97)
+synth 640x360 outline gray=False: char accuracy 1.000 min 1.000, 0.196 s/frame
+  640x360 outline gray=True: 0 T (0.61) || 너의 목소리가 들려와 이 밤의 끝에서 (0.98)
+  640x360 outline gray=True: W (0.58) || 아무것도 모른 채로 웃고 있었지 (0.93)
+synth 640x360 outline gray=True: char accuracy 1.000 min 1.000, 0.208 s/frame
+  640x360 plain gray=False:  (0.00) || 너의 목소리가 들려와 이 밤의 끝에서 (0.99)
+  640x360 plain gray=False: 51 (0.82) || 아무것도 모른 채로 웃고 있었지 (0.98)
+synth 640x360 plain gray=False: char accuracy 1.000 min 1.000, 0.194 s/frame
+  640x360 plain gray=True:  (0.00) || 너의 목소리가 들려와 이 밤의 끝에서 (1.00)
+  640x360 plain gray=True: 5U1 (0.70) || 아무것도 모른 채로 웃고 있었지 (0.99)
+synth 640x360 plain gray=True: char accuracy 1.000 min 1.000, 0.194 s/frame
+client ANDROID_VR LOGIN_REQUIRED 로그인하여 봇이 아님을 확인하세요. | None | None None formats 0
+client ANDROID_VR_62 LOGIN_REQUIRED 로그인하여 봇이 아님을 확인하세요. | None | None None formats 0
+client IOS LOGIN_REQUIRED 로그인하여 봇이 아님을 확인하세요. | None | None None formats 0
+no stream from the player API; trying yt-dlp
+no video

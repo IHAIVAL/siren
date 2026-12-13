@@ -1,0 +1,31 @@
+715e352: 299 tests, 2 failed, 1 skipped
+
+### com.oneuibook.prism.ScreenChangeTest.sheetShowsSongInfoAndTheQueueButtonSwitches
+java.lang.AssertionError: nothing asked while rate limited [GET /artists/pb, EVENTS Prism Band, GET /artists/pb/albums?include_groups=album,single&limit=10, GET /tracks/s2, GET /albums/alb1, GET /me/top/tracks?limit=50&time_range=short_term, GET /me/top/tracks?limit=50&time_range=medium_term, GET /me/top/tracks?limit=50&time_range=long_term, GET /me/top/artists?limit=50&time_range=short_term, GET /me/top/artists?limit=50&time_range=medium_term, GET /me/top/artists?limit=50&time_range=long_term]
+java.lang.AssertionError: nothing asked while rate limited [GET /artists/pb, EVENTS Prism Band, GET /artists/pb/albums?include_groups=album,single&limit=10, GET /tracks/s2, GET /albums/alb1, GET /me/top/tracks?limit=50&time_range=short_term, GET /me/top/tracks?limit=50&time_range=medium_term, GET /me/top/tracks?limit=50&time_range=long_term, GET /me/top/artists?limit=50&time_range=short_term, GET /me/top/artists?limit=50&time_range=medium_term, GET /me/top/artists?limit=50&time_range=long_term]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.sheetShowsSongInfoAndTheQueueButtonSwitches(ScreenChangeTest.java:6043)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.SpotifyOpenMapTest.releasesPageNamesTheArtist
+java.lang.AssertionError: expected:<20> but was:<22>
+java.lang.AssertionError: expected:<20> but was:<22>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at org.junit.Assert.assertEquals(Assert.java:146)
+	at com.oneuibook.prism.SpotifyOpenMapTest.releasesPageNamesTheArtist(SpotifyOpenMapTest.kt:84)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)

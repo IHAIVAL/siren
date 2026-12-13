@@ -1,0 +1,61 @@
+c0304e7: 446 tests, 4 failed, 1 skipped
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageGapMeetsTheCoverWithoutASeam
+java.lang.AssertionError: largest step across the cover's right edge 36 at row 233 (ffdb3031 | ffd84141)
+java.lang.AssertionError: largest step across the cover's right edge 36 at row 233 (ffdb3031 | ffd84141)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageGapMeetsTheCoverWithoutASeam(ScreenChangeTest.java:8729)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageShowsTheWholeCover
+java.lang.AssertionError: 707: the right edge melts into the background (ffd4d4d8 vs ff9bb6c0)
+java.lang.AssertionError: 707: the right edge melts into the background (ffd4d4d8 vs ff9bb6c0)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageShowsTheWholeCover(ScreenChangeTest.java:6183)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.SettingsComposeTest.aboutInComposeShowsTheSameWordsAndLooksTheSame
+java.lang.IllegalStateException: ViewTreeLifecycleOwner not found from android.widget.FrameLayout{b0af57a V.E...... ......ID 0,0-1179,2556}
+java.lang.IllegalStateException: ViewTreeLifecycleOwner not found from android.widget.FrameLayout{b0af57a V.E...... ......ID 0,0-1179,2556}
+	at androidx.compose.ui.internal.InlineClassHelperKt.throwIllegalStateExceptionForNullCheck(InlineClassHelper.kt:32)
+	at androidx.compose.ui.platform.WindowRecomposer_androidKt.createLifecycleAwareWindowRecomposer(WindowRecomposer.android.kt:460)
+	at androidx.compose.ui.platform.WindowRecomposer_androidKt.createLifecycleAwareWindowRecomposer$default(WindowRecomposer.android.kt:317)
+	at androidx.compose.ui.platform.WindowRecomposerFactory$Companion.LifecycleAware$lambda$0(WindowRecomposer.android.kt:161)
+	at androidx.compose.ui.platform.WindowRecomposerPolicy.createAndInstallWindowRecomposer$androidx_compose_ui_ui(WindowRecomposer.android.kt:213)
+	at androidx.compose.ui.platform.WindowRecomposer_androidKt.getWindowRecomposer(WindowRecomposer.android.kt:293)
+	at androidx.compose.ui.platform.AbstractComposeView.resolveParentCompositionContext(ComposeView.android.kt:340)
+	at androidx.compose.ui.platform.AbstractComposeView.resolveComposeViewContext(ComposeView.android.kt:369)
+	at androidx.compose.ui.platform.AbstractComposeView.ensureCompositionCreated(ComposeView.android.kt:350)
+	at androidx.compose.ui.platform.AbstractComposeView.attachedToWindow(ComposeView.android.kt:484)
+	at androidx.compose.ui.platform.AbstractComposeView.onAttachedToWindow(ComposeView.android.kt:460)
+
+### com.oneuibook.prism.SirenForkTest.sourceMenuRecapAndSettingsHaveNoYtmText
+java.lang.IllegalStateException: ViewTreeLifecycleOwner not found from android.widget.FrameLayout{3ccacfb7 V.E...... ......ID 0,0-1179,2556}
+java.lang.IllegalStateException: ViewTreeLifecycleOwner not found from android.widget.FrameLayout{3ccacfb7 V.E...... ......ID 0,0-1179,2556}
+	at androidx.compose.ui.internal.InlineClassHelperKt.throwIllegalStateExceptionForNullCheck(InlineClassHelper.kt:32)
+	at androidx.compose.ui.platform.WindowRecomposer_androidKt.createLifecycleAwareWindowRecomposer(WindowRecomposer.android.kt:460)
+	at androidx.compose.ui.platform.WindowRecomposer_androidKt.createLifecycleAwareWindowRecomposer$default(WindowRecomposer.android.kt:317)
+	at androidx.compose.ui.platform.WindowRecomposerFactory$Companion.LifecycleAware$lambda$0(WindowRecomposer.android.kt:161)
+	at androidx.compose.ui.platform.WindowRecomposerPolicy.createAndInstallWindowRecomposer$androidx_compose_ui_ui(WindowRecomposer.android.kt:213)
+	at androidx.compose.ui.platform.WindowRecomposer_androidKt.getWindowRecomposer(WindowRecomposer.android.kt:293)
+	at androidx.compose.ui.platform.AbstractComposeView.resolveParentCompositionContext(ComposeView.android.kt:340)
+	at androidx.compose.ui.platform.AbstractComposeView.resolveComposeViewContext(ComposeView.android.kt:369)
+	at androidx.compose.ui.platform.AbstractComposeView.ensureCompositionCreated(ComposeView.android.kt:350)
+	at androidx.compose.ui.platform.AbstractComposeView.attachedToWindow(ComposeView.android.kt:484)
+	at androidx.compose.ui.platform.AbstractComposeView.onAttachedToWindow(ComposeView.android.kt:460)

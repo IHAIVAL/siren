@@ -1,0 +1,66 @@
+19ffc63: 488 tests, 4 failed, 1 skipped
+
+### com.oneuibook.prism.ScreenChangeTest.draggingTheSplitWiderWithLyricsShowsTheCoverComingOut
+java.lang.AssertionError: the cover is laid out in the full screen's left column RectF(0.0, 0.0, 0.0, 0.0)
+java.lang.AssertionError: the cover is laid out in the full screen's left column RectF(0.0, 0.0, 0.0, 0.0)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.draggingTheSplitWiderWithLyricsShowsTheCoverComingOut(ScreenChangeTest.java:10541)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.expandFromTheEdgeChangesNothingOnScreen
+java.lang.AssertionError: frame 0: the cover stays where it was (RectF(0.0, 0.0, 0.0, 0.0) -> RectF(384.375, 0.0, 1470.625, 1086.25))
+java.lang.AssertionError: frame 0: the cover stays where it was (RectF(0.0, 0.0, 0.0, 0.0) -> RectF(384.375, 0.0, 1470.625, 1086.25))
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.expandFromTheEdgeChangesNothingOnScreen(ScreenChangeTest.java:10495)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageGapMeetsTheCoverWithoutASeam
+java.lang.AssertionError: largest step across the cover's right edge 27 at row 233 (ffdb3031 | ffd93d3d); cover RectF(0.0, 64.0, 1136.0, 1200.0), columns 1132..1140
+ row 230: ffdc2626 ffdc2626 ffdc2626 ffdc2626 ffdb2726 ffda2828 ffda2928 ffd92929 ffd92a2a
+ row 231: ffdc2626 ffdc2626 ffdc2626 ffdc2626 ffdb2726 ffda2828 ffda2928 ffd92929 ffd92a2a
+ row 232: ffdc2626 ffdc2626 ffdc2626 ffdc2626 ffdb2726 ffda2828 ffda2928 ffd92929 ffd92a2a
+ row 233: ffdb3031 ffdb3031 ffdb3031 ffdb3031 ffda3c3b ffd93d3d ffd93d3d ffd93e3e ffd83e3e
+ row 234: ffd87d7f ffd87d7f ffd87d7f ffd87d7f ffd68485 ffd68587 ffd5858
+java.lang.AssertionError: largest step across the cover's right edge 27 at row 233 (ffdb3031 | ffd93d3d); cover RectF(0.0, 64.0, 1136.0, 1200.0), columns 1132..1140
+ row 230: ffdc2626 ffdc2626 ffdc2626 ffdc2626 ffdb2726 ffda2828 ffda2928 ffd92929 ffd92a2a
+ row 231: ffdc2626 ffdc2626 ffdc2626 ffdc2626 ffdb2726 ffda2828 ffda2928 ffd92929 ffd92a2a
+ row 232: ffdc2626 ffdc2626 ffdc2626 ffdc2626 ffdb2726 ffda2828 ffda2928 ffd92929 ffd92a2a
+ row 233: ffdb3031 ffdb3031 ffdb3031 ffdb3031 ffda3c3b ffd93d3d ffd93d3d ffd93e3e ffd83e3e
+ row 234: ffd87d7f ffd87d7f ffd87d7f ffd87d7f ffd68485 ffd68587 ffd58586 ffd68688 ffd48587
+ row 235: ffd4c9cc ffd4c9cc ffd4c9cc ffd4c9cc ffd3ced1 ffd2cdd1 ffd2cdd0 ffd2cdd1 ffd1ccd0
+ row 236: ffd4d4d8 ffd4d4d8 ffd4d4d8 ffd4d4d8 ffd3d4d7 ffd2d3d7 ffd2d3d6 ffd2d3d7 ffd1d2d6
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageGapMeetsTheCoverWithoutASeam(ScreenChangeTest.java:9504)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageShowsTheWholeCover
+java.lang.AssertionError: 707: the right edge melts into the background (ffd4d4d8 vs ff9bb6c0); land false, half 927.5, cover RectF(0.0, 84.0, 927.0, 1011.0), melt 0.0, stage ff8a6990, across from 921 by 2: ffd4d4d8 ffd4d4d8 ffd4d4d8 ffd3d3d7 ffd2d3d7 ffd1d2d6
+java.lang.AssertionError: 707: the right edge melts into the background (ffd4d4d8 vs ff9bb6c0); land false, half 927.5, cover RectF(0.0, 84.0, 927.0, 1011.0), melt 0.0, stage ff8a6990, across from 921 by 2: ffd4d4d8 ffd4d4d8 ffd4d4d8 ffd3d3d7 ffd2d3d7 ffd1d2d6
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageShowsTheWholeCover(ScreenChangeTest.java:6941)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)

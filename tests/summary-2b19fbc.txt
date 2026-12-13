@@ -1,0 +1,121 @@
+2b19fbc: 419 tests, 8 failed, 1 skipped
+
+### com.oneuibook.prism.ScreenChangeTest.lyricsPageGoesFullScreen
+java.lang.AssertionError: folded: still there after 4.4 s
+java.lang.AssertionError: folded: still there after 4.4 s
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.lyricsPageGoesFullScreen(ScreenChangeTest.java:6512)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageCoverAndColourBackground
+java.lang.AssertionError: w1280dp: not faded at 640,1 (fffde047, cover RectF(0.0, 0.0, 1024.0, 1024.0), card RectF(1139.0, 1292.0, 2495.0, 1432.0))
+java.lang.AssertionError: w1280dp: not faded at 640,1 (fffde047, cover RectF(0.0, 0.0, 1024.0, 1024.0), card RectF(1139.0, 1292.0, 2495.0, 1432.0))
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageCoverAndColourBackground(ScreenChangeTest.java:4668)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.tabletOnItsSideKeepsTheBigCoverWhateverTheMirrorSetting
+java.lang.AssertionError: lyrics: the card as wide as the cover (RectF(0.0, 70.0, 1120.0, 1190.0)) expected:<1144.0> but was:<1496.0>
+java.lang.AssertionError: lyrics: the card as wide as the cover (RectF(0.0, 70.0, 1120.0, 1190.0)) expected:<1144.0> but was:<1496.0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:577)
+	at com.oneuibook.prism.ScreenChangeTest.tabletOnItsSideKeepsTheBigCoverWhateverTheMirrorSetting(ScreenChangeTest.java:794)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.everyPanelOnEveryScreenUprightAndOnItsSide
+java.lang.AssertionError: every panel on every screen: phone queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); ultra_cover queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); 
+java.lang.AssertionError: every panel on every screen: phone queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); ultra_cover queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); 
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.sweepScreens(ScreenChangeTest.java:9974)
+	at com.oneuibook.prism.ScreenChangeTest.everyPanelOnEveryScreenUprightAndOnItsSide(ScreenChangeTest.java:9907)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.everyPanelOnTheFoldsUprightAndOnItsSide
+java.lang.AssertionError: every panel on every screen: ultra_main_split queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); ultra_main lyrics: the transport without the quality line; ultra_main sing: the transport without the quality line; ultra_main queue: the transport without the quality line; ultra_main info: the transport without the quality line; ultra_main_turned_split queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); ultra_main_turned lyrics: the transport without the qua
+java.lang.AssertionError: every panel on every screen: ultra_main_split queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); ultra_main lyrics: the transport without the quality line; ultra_main sing: the transport without the quality line; ultra_main queue: the transport without the quality line; ultra_main info: the transport without the quality line; ultra_main_turned_split queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); ultra_main_turned lyrics: the transport without the quality line; ultra_main_turned sing: the transport without the quality line; ultra_main_turned queue: the transport without the quality line; ultra_main_turned info: the transport without the quality line; wide_cover queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); 
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.sweepScreens(ScreenChangeTest.java:9974)
+	at com.oneuibook.prism.ScreenChangeTest.everyPanelOnTheFoldsUprightAndOnItsSide(ScreenChangeTest.java:9913)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageGapMeetsTheCoverWithoutASeam
+java.lang.AssertionError: largest step across the cover's right edge 36 at row 233 (ffdb3031 | ffd84141)
+java.lang.AssertionError: largest step across the cover's right edge 36 at row 233 (ffdb3031 | ffd84141)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageGapMeetsTheCoverWithoutASeam(ScreenChangeTest.java:8655)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageShowsTheWholeCover
+java.lang.AssertionError: 707: the right edge melts into the background (ffd4d4d8 vs ff9bb6c0)
+java.lang.AssertionError: 707: the right edge melts into the background (ffd4d4d8 vs ff9bb6c0)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageShowsTheWholeCover(ScreenChangeTest.java:6112)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.everyPanelOnWideFoldAndTabletUprightAndOnItsSide
+java.lang.AssertionError: every panel on every screen: wide_main_split queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); wide_main lyrics: the transport without the quality line; wide_main sing: the transport without the quality line; wide_main queue: the transport without the quality line; wide_main info: the transport without the quality line; wide_main_side_split queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); tablet queue: not shown (ScrollView:G SheetBody Content NowPlay
+java.lang.AssertionError: every panel on every screen: wide_main_split queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); wide_main lyrics: the transport without the quality line; wide_main sing: the transport without the quality line; wide_main queue: the transport without the quality line; wide_main info: the transport without the quality line; wide_main_side_split queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); tablet queue: not shown (ScrollView:G SheetBody Content NowPlaying FrameLayout FrameLayout LinearLayout DecorView); 
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.sweepScreens(ScreenChangeTest.java:9974)
+	at com.oneuibook.prism.ScreenChangeTest.everyPanelOnWideFoldAndTabletUprightAndOnItsSide(ScreenChangeTest.java:9919)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)

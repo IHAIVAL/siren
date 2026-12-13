@@ -1,0 +1,5 @@
+model lama_fp32 208044816 [('image', ['batch', 3, 512, 512], 'tensor(float)'), ('mask', ['batch', 1, 512, 512], 'tensor(float)')] [('output', ['batch', 3, 512, 512], 'tensor(float)')]
+model opencv_lama 92591623 [('image', ['batch', 3, 512, 512], 'tensor(float)'), ('mask', ['batch', 1, 512, 512], 'tensor(float)')] [('output', ['batch', 3, 512, 512], 'tensor(float)')]
+model migan failed HTTP Error 404: Not Found
+model lama_int8 61948558
+done

@@ -1,0 +1,32 @@
+REQ GET https://open.spotify.com/api/token?reason=init&productType=web-player&totp=…&totpServer=987836&totpVer=61 auth: false client-token: false 
+RES 200 https://open.spotify.com/api/token clientId,accessToken,accessTokenExpirationTimestampMs,isAnonymous,_notes anon=true clientId=d8a5ed…
+REQ POST https://clienttoken.spotify.com/v1/clienttoken auth: false client-token: false 
+RES 200 https://clienttoken.spotify.com/v1/clienttoken response_type,granted_token anon=undefined clientId=…
+REQ POST https://api-partner.spotify.com/pathfinder/v2/query auth: true client-token: true queryArtistOverview {"persistedQuery":{"version":1,"sha256Hash":"eafb1620d783ece118e72fbfede2b0064483e029d3c1aafafa1c2de0e25a89e7"}}
+REQ POST https://api-partner.spotify.com/pathfinder/v2/query auth: true client-token: true fetchPlaylistMetadata {"persistedQuery":{"version":1,"sha256Hash":"21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf"}}
+REQ POST https://api-partner.spotify.com/pathfinder/v2/query auth: true client-token: true fetchPlaylistMetadata {"persistedQuery":{"version":1,"sha256Hash":"21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf"}}
+REQ POST https://api-partner.spotify.com/pathfinder/v2/query auth: true client-token: true fetchPlaylistMetadata {"persistedQuery":{"version":1,"sha256Hash":"21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf"}}
+REQ POST https://api-partner.spotify.com/pathfinder/v2/query auth: true client-token: true fetchPlaylistMetadata {"persistedQuery":{"version":1,"sha256Hash":"21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf"}}
+hooked token present: true
+REQ GET https://api.spotify.com/v1/artists/4Z8W4fKeB5YxbusRsdQVPb auth: true client-token: false 
+API /artists/4Z8W4fKeB5YxbusRsdQVPb => 429 error error={"status":429,"message":"API rate limit exceeded"} retry-after=20
+REQ GET https://api.spotify.com/v1/artists/4Z8W4fKeB5YxbusRsdQVPb/albums?include_groups=album,single&limit=50 auth: true client-token: false 
+API /artists/4Z8W4fKeB5YxbusRsdQVPb/albums?include_groups=album,single&limit=50 => 429 error error={"status":429,"message":"API rate limit exceeded"} retry-after=20
+REQ GET https://api.spotify.com/v1/artists/4Z8W4fKeB5YxbusRsdQVPb/albums?include_groups=album,single,compilation,appears_on&limit=50&market=KR auth: true client-token: false 
+API /artists/4Z8W4fKeB5YxbusRsdQVPb/albums?include_groups=album,single,compilation,appears_on&limit=50&market=KR => 429 error error={"status":429,"message":"API rate limit exceeded"} retry-after=20
+REQ GET https://api.spotify.com/v1/artists/4Z8W4fKeB5YxbusRsdQVPb/top-tracks?market=KR auth: true client-token: false 
+API /artists/4Z8W4fKeB5YxbusRsdQVPb/top-tracks?market=KR => 429 error error={"status":429,"message":"API rate limit exceeded"} retry-after=20
+REQ GET https://api.spotify.com/v1/artists/4Z8W4fKeB5YxbusRsdQVPb/related-artists auth: true client-token: false 
+API /artists/4Z8W4fKeB5YxbusRsdQVPb/related-artists => 429 error error={"status":429,"message":"API rate limit exceeded"} retry-after=20
+REQ GET https://api.spotify.com/v1/search?q=vaundy&type=artist,album,track&limit=10 auth: true client-token: false 
+API /search?q=vaundy&type=artist,album,track&limit=10 => 429 error error={"status":429,"message":"API rate limit exceeded"} retry-after=20
+REQ GET https://api.spotify.com/v1/search?q=vaundy&type=artist,album,track&limit=10&market=KR auth: true client-token: false 
+API /search?q=vaundy&type=artist,album,track&limit=10&market=KR => 429 error error={"status":429,"message":"API rate limit exceeded"} retry-after=19
+REQ GET https://api.spotify.com/v1/browse/new-releases?limit=20 auth: true client-token: false 
+API /browse/new-releases?limit=20 => 429 error error={"status":429,"message":"API rate limit exceeded"} retry-after=19
+REQ GET https://api.spotify.com/v1/me auth: true client-token: false 
+API /me => 429 error error={"status":429,"message":"API rate limit exceeded"} retry-after=19
+pathfinder ops seen: ["queryArtistOverview {\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"eafb1620d783ece118e72fbfede2b0064483e029d3c1aafafa1c2de0e25a89e7\"}}","fetchPlaylistMetadata {\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf\"}}"]
+REQ GET https://open.spotify.com/api/token?reason=transport&productType=web-player&totp=…&totpServer=987836&totpVer=61 auth: false client-token: false 
+RES 200 https://open.spotify.com/api/token not json
+pathfinder ops on discography: []

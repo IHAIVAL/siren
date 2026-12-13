@@ -1,0 +1,36 @@
+fbe8dd3: 486 tests, 2 failed, 1 skipped
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageGapMeetsTheCoverWithoutASeam
+java.lang.AssertionError: largest step across the cover's right edge 36 at row 233 (ffdb3031 | ffd84141); cover RectF(0.0, 64.0, 1136.0, 1200.0), columns 1132..1140
+ row 230: ffdc2626 ffdc2626 ffdc2626 ffdc2626 ffda2928 ffd92e2e ffd93332 ffd93738 ffd83c3c
+ row 231: ffdc2626 ffdc2626 ffdc2626 ffdc2626 ffda2928 ffd92e2e ffd93333 ffd93738 ffd83c3c
+ row 232: ffdc2626 ffdc2626 ffdc2626 ffdc2626 ffda2928 ffd92e2e ffd93333 ffd93838 ffd83c3c
+ row 233: ffdb3031 ffdb3031 ffdb3031 ffdb3031 ffd93d3c ffd84141 ffd84445 ffd84949 ffd74c4d
+ row 234: ffd87d7f ffd87d7f ffd87d7f ffd87d7f ffd58384 ffd58486 ffd5848
+java.lang.AssertionError: largest step across the cover's right edge 36 at row 233 (ffdb3031 | ffd84141); cover RectF(0.0, 64.0, 1136.0, 1200.0), columns 1132..1140
+ row 230: ffdc2626 ffdc2626 ffdc2626 ffdc2626 ffda2928 ffd92e2e ffd93332 ffd93738 ffd83c3c
+ row 231: ffdc2626 ffdc2626 ffdc2626 ffdc2626 ffda2928 ffd92e2e ffd93333 ffd93738 ffd83c3c
+ row 232: ffdc2626 ffdc2626 ffdc2626 ffdc2626 ffda2928 ffd92e2e ffd93333 ffd93838 ffd83c3c
+ row 233: ffdb3031 ffdb3031 ffdb3031 ffdb3031 ffd93d3c ffd84141 ffd84445 ffd84949 ffd74c4d
+ row 234: ffd87d7f ffd87d7f ffd87d7f ffd87d7f ffd58384 ffd58486 ffd58485 ffd68487 ffd48385
+ row 235: ffd4c9cc ffd4c9cc ffd4c9cc ffd4c9cc ffd3cccf ffd2c6cb ffd2c4c6 ffd2bec3 ffd1bbbe
+ row 236: ffd4d4d8 ffd4d4d8 ffd4d4d8 ffd4d4d8 ffd3d2d4 ffd2ccd0 ffd2c9cb ffd2c3c8 ffd1bfc3
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageGapMeetsTheCoverWithoutASeam(ScreenChangeTest.java:9504)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageShowsTheWholeCover
+java.lang.AssertionError: 707: the right edge melts into the background (ffd4d4d8 vs ff9bb6c0); land false, half 927.5, cover RectF(0.0, 84.0, 927.0, 1011.0), melt 0.0, stage ff8a6990, across from 921 by 2: ffd4d4d8 ffd4d4d8 ffd4d4d8 ffd3d3d7 ffd2d3d7 ffd1d2d6
+java.lang.AssertionError: 707: the right edge melts into the background (ffd4d4d8 vs ff9bb6c0); land false, half 927.5, cover RectF(0.0, 84.0, 927.0, 1011.0), melt 0.0, stage ff8a6990, across from 921 by 2: ffd4d4d8 ffd4d4d8 ffd4d4d8 ffd3d3d7 ffd2d3d7 ffd1d2d6
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageShowsTheWholeCover(ScreenChangeTest.java:6941)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)

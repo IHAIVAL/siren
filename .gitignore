@@ -1,0 +1,31 @@
+# signing key and its outputs: never publish
+*.jks
+*.keystore
+*.apk
+*.idsig
+dist/
+# local toolchain location
+toolchain.path
+# generated test screenshots / caches
+tests/ui/output/
+tests/ui/.cache/
+# local work notes (contain local paths)
+*Readme.txt
+# never publish screen recordings or videos
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+Screen_Recording_*
+# Gradle / Android Studio
+.gradle/
+build/
+.kotlin/
+.idea/
+*.iml
+captures/
+.cxx/
+# local machine values: never commit
+local.properties
+keystore.properties

@@ -1,0 +1,29 @@
+got https://commons.wikimedia.org/wiki/Special:FilePath/Albert_Einstein_Head.jpg?width=700 272552
+got https://commons.wikimedia.org/wiki/Special:FilePath/Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg?width=700 517340
+got https://commons.wikimedia.org/wiki/Special:FilePath/Moraine_Lake_17092005.jpg?width=700 220725
+got https://commons.wikimedia.org/wiki/Special:FilePath/Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg?width=700 343179
+got https://commons.wikimedia.org/wiki/Special:FilePath/The_Great_Wave_off_Kanagawa.jpg?width=700 249976
+got https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx 208044816
+io /tmp/lama_fp32.onnx [('image', ['batch', 3, 512, 512], 'tensor(float)'), ('mask', ['batch', 1, 512, 512], 'tensor(float)')] [('output', ['batch', 3, 512, 512], 'tensor(float)')]
+lama fp16 failed [ONNXRuntimeError] : 1 : FAIL : Load model from /tmp/lama_fp16.onnx failed:Type Error: Type (tensor(float16)) of output arg (/generator/model/model.5/conv1/ffc/convg2g/fu/rttn/Cast_5_output_0) of node (/generator/model/model.5/conv1/ffc/convg2g/fu/rttn/Cast_5) does not match expected type (tensor(float)). home/runner/.local/lib/python3.14/site-packages/onnxruntime/capi/onnxruntime_inference_collection.py", line 753, in _create_inference_session
+    sess = C.InferenceSession(session_options, self._model_path, True, self._read_config_from_model)
+onnxruntime.capi.onnxruntime_pybind11_state.Fail: [ONNXRuntimeError] : 1 : FAIL : Load model from /tmp/lama_fp16.onnx failed:Type Error: Type (tensor(float16)) of output arg (/generator/model/model.5/conv1/ffc/convg2g/fu/rttn/Cast_5_output_0) of node (/generator/model/model.5/conv1/ffc/convg2g/fu/rttn/Cast_5) does not match expected type (tensor(float)).
+
+got https://huggingface.co/opencv/inpainting_lama/resolve/main/inpainting_lama_2025jan.onnx 92591623
+io /tmp/opencv_lama.onnx [('image', ['batch', 3, 512, 512], 'tensor(float)'), ('mask', ['batch', 1, 512, 512], 'tensor(float)')] [('output', ['batch', 3, 512, 512], 'tensor(float)')]
+got https://huggingface.co/andraniksargsyan/migan/resolve/main/migan_pipeline_v2.onnx 28079181
+io /tmp/migan.onnx [('image', ['batch_size', 3, 'height', 'width'], 'tensor(uint8)'), ('mask', ['batch_size', 1, 'height', 'width'], 'tensor(uint8)')] [('result', ['ScatterNDresult_dim_0', 3, 'ScatterNDresult_dim_2', 'ScatterNDresult_dim_3'], 'tensor(uint8)')]
+models {'LaMa fp32 (now)': (208044816, 'Apache-2.0'), 'OpenCV LaMa': (92591623, 'Apache-2.0'), 'MI-GAN': (28079181, 'MIT')}
+saved /tmp/fill-out/475abe9/spec_person.jpg (1040, 368)
+saved /tmp/fill-out/475abe9/long_person.jpg (816, 426)
+saved /tmp/fill-out/475abe9/spec_portrait.jpg (1040, 368)
+saved /tmp/fill-out/475abe9/long_portrait.jpg (816, 426)
+saved /tmp/fill-out/475abe9/spec_landscape.jpg (1040, 368)
+saved /tmp/fill-out/475abe9/long_landscape.jpg (816, 426)
+saved /tmp/fill-out/475abe9/spec_painting.jpg (1040, 368)
+saved /tmp/fill-out/475abe9/long_painting.jpg (816, 426)
+saved /tmp/fill-out/475abe9/spec_woodblock.jpg (1040, 368)
+saved /tmp/fill-out/475abe9/long_woodblock.jpg (816, 426)
+saved /tmp/fill-out/475abe9/spec_3x4.jpg (1040, 1840)
+saved /tmp/fill-out/475abe9/long_vs_mirror.jpg (816, 2130)
+done

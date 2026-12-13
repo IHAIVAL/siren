@@ -1,0 +1,84 @@
+1	0.0.1	06dde55	2026-12-05T01:14:10Z	siren-next-0.0.1-b1-06dde55.apk	N0: record N0 and the app name; swap stage tags old code and drops the fork link
+2	0.0.1	81ce321	2026-12-05T01:24:21Z	siren-next-0.0.1-b2-81ce321.apk	N1: record state model and layout rules
+3	0.0.1	41bbd0a	2026-12-05T01:28:59Z	siren-next-0.0.1-b3-41bbd0a.apk	N2: Spotify PKCE sign-in and Web API client (host allowlist, rate-limit waits)
+4	0.0.1	10b3153	2026-12-05T01:31:33Z	siren-next-0.0.1-b4-10b3153.apk	N2: in-app Connect device (Web Playback SDK, origin allowlist + bridge nonce)
+5	0.0.1	9e3964c	2026-12-05T01:34:21Z	siren-next-0.0.1-b5-9e3964c.apk	N2: Spotify playback controller with the Connect rules (store, routing, recovery)
+6	0.0.1	e01397e	2026-12-05T01:40:04Z	siren-next-0.0.1-b6-e01397e.apk	N2: test screen for sign-in and playback; record N2
+7	0.0.1	8e1e6ee	2026-12-05T01:48:03Z	siren-next-0.0.1-b7-8e1e6ee.apk	N3: draw the sheet as one unit with the layout's boxes; record N3
+8	0.0.1	d6ba6f7	2026-12-05T02:07:42Z	siren-next-0.0.1-b8-d6ba6f7.apk	N4: record N4
+9	0.0.1	f57bf2b	2026-12-05T02:12:47Z	siren-next-0.0.1-b9-f57bf2b.apk	N4: the raised block as the old phone's (lyric pill, title with a small transport, bar, times with the quality) on the plateau background
+10	0.0.1	bc177f4	2026-12-05T02:18:18Z	siren-next-0.0.1-b10-bc177f4.apk	N5: synced lyrics from LRCLIB, NetEase, QQ Music and Kugou at once, picked by length, word sync, first-line start, source order; kept on disk
+11	0.0.1	7b58b1c	2026-12-05T02:43:16Z	siren-next-0.0.1-b11-7b58b1c.apk	N5: one lyrics renderer for the page and the preview (sung line fills, others dimmed, spring chain at 0.9, break dots, preview never cut)
+12	0.0.1	6112f4b	2026-12-05T02:54:13Z	siren-next-0.0.1-b12-6112f4b.apk	N5: lyrics looked up for the current and next song, Sing toggle on the shown song only; dev player shows the preview and the page
+13	0.0.1	a044b74	2026-12-05T03:04:50Z	siren-next-0.0.1-b13-a044b74.apk	N5: Korean lines (and lyrics when none) from web search incl. Google's hidden page, Namuwiki, Bugs, YouTube captions and Genius, in the user's order
+14	0.0.1	dba8e42	2026-12-05T03:29:59Z	siren-next-0.0.1-b14-dba8e42.apk	N6: latest stable toolchain (Kotlin 2.5.0, AGP 9.5.3, Compose BOM 2026.12.00, next targetSdk 37)
+16	0.0.1	cb416bf	2026-12-05T04:15:06Z	siren-next-0.0.1-b16-cb416bf.apk	N7: every device checked in shots — cover fits above the compact plateau on two columns, mirror fades on the lyrics thumb and melts into the cover-colour background, tablet handle moves the split (remembered) before it expands
+18	0.0.1	07984ca	2026-12-05T04:29:36Z	siren-next-0.0.1-b18-07984ca.apk	N8: lyrics Aa menu (text size, start here, reset timing) and the start-now chip
+19	0.0.1	3a90293	2026-12-05T04:32:44Z	siren-next-0.0.1-b19-3a90293.apk	N8: settings row for following the Spotify app (notification access), replaces the test screen's prompt
+21	0.0.1	c4ca5e2	2026-12-05T05:42:06Z	siren-next-0.0.1-b21-c4ca5e2.apk	N8: Classic = old computeSlots rest positions, checked against 14 old windows
+22	0.0.1	658245d	2026-12-05T05:55:19Z	siren-next-0.0.1-b22-658245d.apk	N8: player placed by the old layout (Classic): window kinds, card rows, strip, more, two-column lyrics
+23	0.0.1	be08601	2026-12-05T06:21:58Z	siren-next-0.0.1-b23-be08601.apk	N8: ask /me/player just after the shown song's end, at most every 90 s (none while in-app plays)
+25	0.0.2	23823bb	2026-12-05T06:24:36Z	siren-next-0.0.2-b25-23823bb.apk	N8: tablet row shows the music bar in the right half (old Dock tablet row)
+26	0.0.3	3683e53	2026-12-05T07:18:21Z	siren-next-0.0.3-b26-3683e53.apk	N8: bottom bar takes touches only on its own band at the foot (b25: all page taps and scrolls were dead)
+27	0.0.3	127a53e	2026-12-05T07:56:56Z	siren-next-0.0.3-b27-127a53e.apk	N8: behaviour checklist (217 checks, 4 devices) and progress notes for b25 → 0.0.3
+28	0.0.3	5a79bbb	2026-12-05T10:12:30Z	siren-next-0.0.3-b28-5a79bbb.apk	N8: behaviour checks L1 (⋮ stays through lyrics and widening) and S9 (split rises with the finger from the music bar)
+29	0.0.3	d60ff04	2026-12-05T10:29:56Z	siren-next-0.0.3-b29-d60ff04.apk	N8: song info panel (old SongInfoPanel cards): swipe up / strip tap opens it, strip tap again switches to the queue
+30	0.0.4	cebf967	2026-12-05T10:35:41Z	siren-next-0.0.4-b30-cebf967.apk	N8: 0.0.4
+32	0.0.5	9a2e069	2026-12-06T00:46:54Z	siren-next-0.0.5-b32-9a2e069.apk	N8: Siren Next 0.0.5; the build workflow also runs on the comparison branch; progress log
+33	0.0.5	9241990	2026-12-06T03:19:43Z	siren-next-0.0.5-b33-9241990.apk	N8: the handle stops at the split
+34	0.0.5	8997d80	2026-12-06T03:38:23Z	siren-next-0.0.5-b34-8997d80.apk	N8: Settings > 화면 > 펼쳤을 때 플레이어 (split view / full screen)
+36	0.0.5	223868f	2026-12-06T04:41:36Z	siren-next-0.0.5-b36-223868f.apk	N8: the music bar grows into the player; pages keep their width meanwhile
+37	0.0.5	d4b1929	2026-12-06T04:52:34Z	siren-next-0.0.5-b37-d4b1929.apk	N8: frosted glass drawn by Haze 2.2.0 (b32 item 14)
+38	0.0.5	f892f97	2026-12-06T05:06:44Z	siren-next-0.0.5-b38-f892f97.apk	N8: link lyrics by hand from the Aa menu (b32 item 8)
+40	0.0.6	59b9a2b	2026-12-06T05:23:36Z	siren-next-0.0.6-b40-59b9a2b.apk	N8: the Next build names the behaviour checks that failed
+42	0.0.6	84abeaf	2026-12-06T06:11:08Z	siren-next-0.0.6-b42-84abeaf.apk	N8: lyrics that arrive during a state update are kept
+44	0.0.7	3a145b1	2026-12-06T08:11:06Z	siren-next-0.0.7-b44-3a145b1.apk	N8: Siren Next 0.0.7
+45	0.0.8	dd0b11f	2026-12-06T08:36:46Z	siren-next-0.0.8-b45-dd0b11f.apk	N8: Siren Next 0.0.8
+46	0.0.8	e724dcc	2026-12-06T08:43:08Z	siren-next-0.0.8-b46-e724dcc.apk	N8: the release shrink keeps ONNX Runtime's Java side
+47	0.0.8	cf61766	2026-12-06T08:48:23Z	siren-next-0.0.8-b47-cf61766.apk	N8: a song's cover does not wait for another song's mirror
+48	0.0.8	44f3c8a	2026-12-06T11:28:21Z	siren-next-0.0.8-b48-44f3c8a.apk	N8: PROGRESS: on-device music and the handoff of the 0.0.7 feedback list
+49	0.0.8	04e793b	2026-12-06T12:50:06Z	siren-next-0.0.8-b49-04e793b.apk	N8: PROGRESS: 0.0.8, the 0.0.7 feedback fixes; behaviour checks T1/T2 with the new lyric insets
+50	0.0.9	c417c2c	2026-12-06T14:46:51Z	siren-next-0.0.9-b50-c417c2c.apk	Docs: PROGRESS, P1 (0.0.9)
+51	0.0.9	13a354b	2026-12-06T15:32:39Z	siren-next-0.0.9-b51-13a354b.apk	N8: pages say how long Spotify asked to wait and load again after it, a retry button, someone else's playlist says why; songs carry album and artist ids so info, cover back and artist tap skip /tracks (API diet A6 A8 A11)
+52	0.0.10	76882cf	2026-12-06T16:22:37Z	siren-next-0.0.10-b52-76882cf.apk	0.0.10: version and PROGRESS
+53	0.0.11	d8b2e4e	2026-12-06T16:49:57Z	siren-next-0.0.11-b53-d8b2e4e.apk	0.0.11: version and PROGRESS (P2 + P6 + P3 merged)
+54	0.0.11	66235f3	2026-12-06T17:04:46Z	siren-next-0.0.11-b54-66235f3.apk	0.0.11: a step in the Aa menu updates its pair row too (b52 emulator QA)
+55	0.0.11	70854d3	2026-12-06T17:20:59Z	siren-next-0.0.11-b55-70854d3.apk	0.0.11: PROGRESS: P4 + P5 merged
+56	0.0.12	fd9fb6a	2026-12-06T17:47:05Z	siren-next-0.0.12-b56-fd9fb6a.apk	0.0.12: version and PROGRESS (0.0.11 + Connect fixes)
+57	0.0.12	43f24f8	2026-12-06T18:07:49Z	siren-next-0.0.12-b57-43f24f8.apk	0.0.12: sheets stand on the keyboard (b56 emulator QA)
+59	0.0.12	15196bf	2026-12-06T18:54:40Z	siren-next-0.0.12-b59-15196bf.apk	0.0.12: BehaviourTest G9 starts from a settled queue and a cover at rest
+61	0.0.13	1a888c3	2026-12-07T01:39:14Z	siren-next-0.0.13-b61-1a888c3.apk	0.0.13: CI timing: phone card width within a pixel, song info cards given time to load (P8)
+62	0.0.13	1a888c3	2026-12-07T02:06:16Z	siren-next-0.0.13-b62-1a888c3.apk	0.0.13: CI timing: phone card width within a pixel, song info cards given time to load (P8)
+63	0.0.14	3624c87	2026-12-07T05:34:29Z	siren-next-0.0.14-b63-3624c87.apk	0.0.14: version
+64	0.0.15	117bedc	2026-12-07T06:17:33Z	siren-next-0.0.15-b64-117bedc.apk	0.0.15: version and progress notes
+65	0.0.15	f60677c	2026-12-07T06:34:21Z	siren-next-0.0.15-b65-f60677c.apk	Merge remote-tracking branch 'origin/claude/project-thread-j14qum' into merge14
+66	0.0.16	91737f8	2026-12-07T07:22:05Z	siren-next-0.0.16-b66-91737f8.apk	0.0.16: VERSION + PROGRESS
+67	0.0.17	8437021	2026-12-07T11:16:43Z	siren-next-0.0.17-b67-8437021.apk	0.0.17: PROGRESS, G9 fade on the line's own layer
+68	2.0.0	4150621	2026-12-07T14:01:40Z	siren-2.0.0-b68-4150621.apk	Merge remote-tracking branch 'origin/claude/project-thread-nyddhx' into claude/project-thread-spg75h
+69	2.0.1	fb2b4be	2026-12-07T19:25:33Z	siren-2.0.1-b69-fb2b4be.apk	2.0.1: VERSION 2.0.1 + PROGRESS (six 2.0.0 b68 bundles merged)
+70	2.0.2	486ce1c	2026-12-08T04:07:29Z	siren-2.0.2-b70-486ce1c.apk	2.0.2: VERSION 2.0.2 + PROGRESS (two 2.0.1 b69 bundles merged)
+71	2.0.3	8ee9be0	2026-12-08T06:59:00Z	siren-2.0.3-b71-8ee9be0.apk	2.0.3: VERSION 2.0.3 + PROGRESS
+73	2.5.0	3d19d8c	2026-12-08T09:36:57Z	siren-2.5.0-b73-3d19d8c.apk	2.5.0: behaviour check CV12 follows the Canvas position setting on the phone (cover 50 %), was the file from the stage's top
+76	2.5.0	cd8634c	2026-12-11T05:25:29Z	siren-2.5.0-b76-cd8634c.apk	2.5.0: behaviour check CV12 follows the Canvas position setting on the phone (cover 50 %), was the file from the stage's top
+77	2.5.0	0a6c23c	2026-12-11T06:01:08Z	siren-2.5.0-b77-0a6c23c.apk	Merge branch 'claude/siren-next-p3-hybrid' (790ff359: stand-in sheet, shared queue resume, ♡/＋ split) into claude/siren-next-integration
+78	2.5.0	606185c	2026-12-11T06:47:20Z	siren-2.5.0-b78-606185c.apk	2.5.1: home glow breath, rail scale, design C frosted glass
+79	2.5.0	29475d4	2026-12-11T07:05:28Z	siren-2.5.0-b79-29475d4.apk	2.5.2: Apple Music page recovery, lock screen lyric line, now playing widget, equal-power crossfade
+80	2.5.0	4cb15f6	2026-12-11T07:39:06Z	siren-2.5.0-b80-4cb15f6.apk	2.5.2: lock screen lyric line on the artist row, under the song's title
+81	2.5.0	bb84ca5	2026-12-11T07:57:35Z	siren-2.5.0-b81-bb84ca5.apk	2.5.2: with the lock screen lyric line on, the title row shows "title · artist"
+82	2.5.0	44d61d9	2026-12-12T03:09:36Z	siren-2.5.0-b82-44d61d9.apk	2.5.2 R4: home's glass cards blur a still wash; the breathing one is drawn over it, outside their source
+83	2.5.0	b742a78	2026-12-12T04:16:21Z	siren-2.5.0-b83-b742a78.apk	2.5.2 round: progress notes for tablet 1:2 and Apple Music moving covers
+84	2.6.0	787a656	2026-12-12T05:53:13Z	siren-2.6.0-b84-787a656.apk	2.6.0: VERSION and release notes
+87	2.6.1	a6c1e85	2026-12-12T07:51:43Z	siren-2.6.1-b87-a6c1e85.apk	b84: FillTest no longer depends on which page's request starts first
+90	2.7.0	4a7f43e	2026-12-12T11:24:44Z	siren-2.7.0-b90-4a7f43e.apk	2.7.0: SearchPeekPageTest taps 踊り子 under this device's label
+91	2.8.0	4b205d1	2026-12-12T12:14:18Z	siren-2.8.0-b91-4b205d1.apk	2.8.0: VERSION and PROGRESS for the YouTube Music main-mode test build
+92	2.8.0	d1d9689	2026-12-12T13:59:43Z	siren-2.8.0-b92-d1d9689.apk	2.8.0: first-run guide by main service, Settings > 계정 cards (C), 폴백 모드
+97	2.8.0	a6bf83d	2026-12-12T15:45:29Z	siren-2.8.0-b97-a6bf83d.apk	2.8.0: DesignCGlassTest allows home's recent-tile plate (intended change)
+98	2.8.0	4dd82be	2026-12-12T17:01:46Z	siren-2.8.0-b98-4dd82be.apk	Merge commit '63a24068' into claude/siren-next-2.8.0
+102	2.8.0	49dfb5c	2026-12-12T18:26:29Z	siren-2.8.0-b102-49dfb5c.apk	Merge commit '0a4a97a6' into claude/siren-next-2.8.0
+104	2.8.0	48714c7	2026-12-12T19:41:02Z	siren-2.8.0-b104-48714c7.apk	2.8.0: PregenTest busy run no longer waits on one worker starting (CI flake b103)
+105	2.8.1	c7ca6a4	2026-12-13T02:52:27Z	siren-2.8.1-b105-c7ca6a4.apk	2.8.1: VERSION 2.8.1, PROGRESS test results
+106	2.8.2	e597268	2026-12-13T05:53:07Z	siren-2.8.2-b106-e597268.apk	2.8.2: merge the b105 polish items (rails, split cards, search segments, source mark, album rows) from claude/project-thread-dy671a
+108	2.8.3	bb22ecc	2026-12-13T09:22:50Z	siren-2.8.3-b108-bb22ecc.apk	2.8.3: Spotify's copy of a shared playlist opens the shared playlist's own page, its YouTube Music songs with the others (user 12-13: 괴 showed 3 of 8 songs under Spotify)
+109	2.8.4	a93408c	2026-12-13T10:04:49Z	siren-2.8.4-b109-a93408c.apk	2.8.4: merge the card widget (claude/project-thread-11kh9x) on top of the b106 polish items (claude/project-thread-dy671a); VERSION 2.8.4
+110	2.8.5	157756c	2026-12-13T11:04:58Z	siren-2.8.5-b110-157756c.apk	2.8.5: VERSION 2.8.5, PROGRESS
+112	2.8.6	4b75f92	2026-12-13T13:03:17Z	siren-2.8.6-b112-4b75f92.apk	2.8.6: the card widget's time left sits at the end of the artist's line (user: 시간 아티스트 줄로)
