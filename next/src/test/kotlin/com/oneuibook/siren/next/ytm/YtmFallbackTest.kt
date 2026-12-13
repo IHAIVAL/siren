@@ -49,8 +49,10 @@ class YtmFallbackTest {
         val mv = song("mv", "YOASOBI「夜に駆ける」 Official Music Video", "Ayase / YOASOBI", 270_000, YtmKind.VIDEO)
         val same = song("same", "夜に駆ける", "YOASOBI", 262_000)
         assertEquals("same", YtmFallback.pick(w, listOf(mv, live, same))?.id)
-        assertEquals("no same name: a song of about the length", "near",
-            YtmFallback.pick(w, listOf(live, song("near", "Racing into the Night", "YOASOBI", 258_000)))?.id)
+        // (b106: a song of about the length by the same artist under another name is not taken for it; "Racing into the
+        // Night" is the song's English take, another recording)
+        assertNull("no same name: a song of about the length is not it",
+            YtmFallback.pick(w, listOf(live, song("near", "Racing into the Night", "YOASOBI", 258_000))))
         assertEquals("only a video: the video", "mv", YtmFallback.pick(w, listOf(mv))?.id)
         assertNull(YtmFallback.pick(w, listOf(YtmItem(YtmKind.ALBUM, "a", "夜に駆ける"))))
     }
@@ -63,10 +65,55 @@ class YtmFallbackTest {
         assertNull("a cover by someone else, a song of the same length by another artist: none", YtmFallback.pick(w, listOf(cover, other)))
         val right = song("right", "BLOODY STREAM", "Coda", 263_000)
         assertEquals("right", YtmFallback.pick(w, listOf(cover, other, right))?.id)
-        // (a name written in another script: the same artist at the same length)
-        val jp = YtmFallback.Want("spotify:track:j", "死ぬか生きるか", "千葉雄喜", 165_000)
-        assertEquals("romaji", YtmFallback.pick(jp, listOf(song("romaji", "Shinuka Ikiruka", "千葉雄喜", 166_000)))?.id)
-        assertNull("the same artist, another length: another song", YtmFallback.pick(jp, listOf(song("x", "Shinuka Ikiruka", "千葉雄喜", 200_000))))
+        // (a title written in another script: the same artist at the same length is not enough (b106, below); the same
+        // album as well is)
+        val jp = YtmFallback.Want("spotify:track:j", "死ぬか生きるか", "千葉雄喜", 165_000, album = "億万長者")
+        assertNull("no word that the titles are one", YtmFallback.pick(jp, listOf(song("romaji", "Shinuka Ikiruka", "千葉雄喜", 166_000))))
+        assertEquals("romaji", YtmFallback.pick(jp, listOf(song("romaji", "Shinuka Ikiruka", "千葉雄喜", 166_000).copy(album = "億万長者")))?.id)
+        assertNull("the same artist, another length: another song", YtmFallback.pick(jp, listOf(song("x", "Shinuka Ikiruka", "千葉雄喜", 200_000).copy(album = "億万長者"))))
+        assertNull("two of the album at that length: which one is not known", YtmFallback.pick(jp, listOf(
+            song("a", "Shinuka Ikiruka", "千葉雄喜", 166_000).copy(album = "億万長者"), song("b", "Team Tomodachi", "千葉雄喜", 164_000).copy(album = "億万長者"))))
+    }
+
+    /**
+     * User 12-13 on b106 "블러디 스트림 대체곡인데 왜 죠죠 그 피의 운명이 나오는거야" (screenshot: the bar plays ジョジョ その血の記憶
+     * ～END OF THE WORLD by JO☆STARS ～TOMMY,Coda,JIN～ for Coda's BLOODY STREAM, 4:22 both): another song the artist
+     * sings in, of the same length, its title in another script, is not the song.
+     */
+    @Test fun anotherSongOfTheArtistsAtTheSameLengthIsNotTheSong() {
+        val w = YtmFallback.Want("spotify:track:bs", "BLOODY STREAM", "Coda", 262_000, album = "BLOODY STREAM")
+        val kioku = row("ATV", "kioku", "ジョジョ その血の記憶〜END OF THE WORLD", "JO☆STARS ～TOMMY,Coda,JIN～", 263_000).copy(album = "JoJo Sonochino Kioku～end of THE WORLD～")
+        val kioku2 = row("ATV", "kioku2", "JoJo Sonochino Kioku～end of THE WORLD～", "JO☆STARS, 富永TOMMY弘明, Coda 및 橋本仁", 263_000)
+        assertNull(YtmFallback.pick(w, listOf(kioku, kioku2)))
+        assertNull("nor without its album known", YtmFallback.pick(w.copy(album = ""), listOf(kioku.copy(album = ""))))
+        // (the song itself, when it is there, as before)
+        assertEquals("uz9NT98_ulk", YtmFallback.pick(w, listOf(kioku, row("ATV", "uz9NT98_ulk", "BLOODY STREAM", "Coda", 262_000)))?.id)
+        // (the other wrong picks of the same report's "fallback mode: last stand-ins" row, each as logged)
+        val sadame = YtmFallback.Want("spotify:track:sd", "ジョジョ〜その血の運命", "Hiroaki Tommy Tominaga", 262_000)
+        val karaoke = row("ATV", "kara", "ジョジョ～その血の運命～ (原曲歌手:富永TOMMY弘明)", "歌っちゃ王", 263_000)
+        assertNull("a karaoke label's take, its artist in another script", YtmFallback.pick(sadame, listOf(karaoke)))
+        assertEquals("tommy", YtmFallback.pick(sadame, listOf(karaoke, row("ATV", "tommy", "ジョジョ～その血の運命～", "富永TOMMY弘明", 263_000)))?.id)
+        assertNull("two artists under another script's names: which is the cover is not known", YtmFallback.pick(sadame, listOf(
+            row("ATV", "tommy", "ジョジョ～その血の運命～", "富永TOMMY弘明", 263_000), row("ATV", "x", "ジョジョ～その血の運命～", "道玄坂下り隊", 262_000))))
+        val giorno = YtmFallback.Want("spotify:track:gv", "裏切り者のレクイエム - Giorno Ver.", "Yugo Kanno", 219_000)
+        val diavolo = row("ATV", "dia", "裏切り者のレクイエム Diavolo Ver. - Uragirimonono Requiem Diavolo Ver.", "Yugo Kanno", 0)
+        assertNull("the Diavolo Ver. off the album's page (no length there) is not the Giorno Ver.", YtmFallback.pick(giorno, listOf(diavolo)))
+        assertEquals("gio", YtmFallback.pick(giorno, listOf(diavolo, row("ATV", "gio", "裏切り者のレクイエム Giorno Ver. - Uragirimonono Requiem Giorno Ver.", "Yugo Kanno", 0)))?.id)
+        val edm = YtmFallback.Want("spotify:track:edm", "CRAZY NOISY BIZARRE TOWN - EDM ARRANGE VER.", "THE DU", 187_000)
+        assertNull("the song without the version the list names", YtmFallback.pick(edm, listOf(row("ATV", "plain", "CRAZY NOISY BIZARRE TOWN", "THE DU", 187_000))))
+        assertEquals("edm", YtmFallback.pick(edm, listOf(row("ATV", "plain", "CRAZY NOISY BIZARRE TOWN", "THE DU", 187_000),
+            row("ATV", "edm", "CRAZY NOISY BIZARRE TOWN (EDM ARRANGE VER.)", "THE DU", 187_000)))?.id)
+        // (the right picks of that row stay: a version the list names, written without the dash; capitals; a plain "Single Version")
+        assertEquals("mito", YtmFallback.pick(YtmFallback.Want("u", "BLOODY STREAM - 〜mito remix ver.〜", "Coda", 309_000),
+            listOf(row("ATV", "mito", "BLOODY STREAM ～mito remix ver.～", "Coda", 310_000)))?.id)
+        assertEquals("dr", YtmFallback.pick(YtmFallback.Want("u", "STAND PROUD - Dramatic Ver.", "Jin Hashimoto", 309_000),
+            listOf(row("ATV", "dr", "STAND PROUD Dramatic Ver.", "JIN HASHIMOTO", 310_000)))?.id)
+        assertEquals("sv", YtmFallback.pick(YtmFallback.Want("u", "Great Days - Single Version", "Karen Aoki", 243_000),
+            listOf(row("ATV", "sv", "Great Days", "Karen Aoki 및 Daisuke Hasegawa", 0)))?.id)
+        // (a video's title holds the song's as whole words only)
+        val spin = YtmFallback.Want("spotify:track:sp", "SPIN", "Kroi", 200_000)
+        assertNull(YtmFallback.pick(spin, listOf(row("OMV", "v1", "Kroi - Spinning Around [Official Video]", "Kroi", 201_000))))
+        assertEquals("v2", YtmFallback.pick(spin, listOf(row("OMV", "v2", "Kroi - SPIN [Official Video]", "Kroi", 201_000)))?.id)
     }
 
     private fun row(type: String, id: String, title: String, artist: String, ms: Long) =
@@ -194,6 +241,7 @@ class YtmFallbackTest {
 
     /** Which album pages are opened for a song: those by its artist or named as it or its album, never a stranger's, three at most. */
     @Test fun albumPagesOpenedForASongAreItsArtistsOrItsOwn() {
+        YtmFallback.logClock = { 0L }
         val w = YtmFallback.Want("spotify:track:al5", "il vento d'oro", "Yugo Kanno", 296_000, album = "JoJo's Bizarre Adventure -Golden Wind O.S.T vol.1 Overture")
         fun album(id: String, title: String, sub: String) = YtmItem(YtmKind.ALBUM, id, title, subtitle = sub)
         val asked = ArrayList<String>()

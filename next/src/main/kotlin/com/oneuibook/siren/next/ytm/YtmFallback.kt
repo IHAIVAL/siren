@@ -119,6 +119,23 @@ object YtmFallback {
     /** Looks a listed song up in the background, set by the app: a row that shows a song Spotify can't play asks once. */
     @Volatile var finder: ((Want) -> Unit)? = null
 
+    /** The stand-in playing: the player's id of it, and the list song (its Spotify uri) it plays for. */
+    @Volatile private var standingFor: Pair<String, String>? = null
+    fun stoodFor(playerKey: String, uri: String) { standingFor = playerKey to uri }
+    /** The list song [playerKey] (the player's song) stands in for, when it is the stand-in. */
+    fun standsFor(playerKey: String): String? = standingFor?.takeIf { it.first == playerKey }?.second
+
+    /**
+     * The list's song the player's song [playerKey] ("ytm:" + video id) has stood in for, or null: its names and length
+     * are what its lyrics are looked up with (b106).
+     */
+    fun listSong(playerKey: String): Want? {
+        val vid = playerKey.removePrefix("ytm:")
+        if (vid == playerKey || vid !in standIns) return null
+        standingFor?.takeIf { it.first == playerKey }?.let { return wanted(it.second) }
+        return hits.entries.firstOrNull { it.value.id == vid }?.let { wanted(it.key) }
+    }
+
     /** What an earlier lookup of [uri] came to: true found, false not on YouTube Music (for [MISS_MS]), null not looked up. */
     fun known(uri: String, now: Long): Boolean? = when {
         hits.containsKey(uri) -> true
@@ -139,35 +156,25 @@ object YtmFallback {
      * The row of [found] that is [w], or null when none surely is. User 12-12 "풀백되는 노래 가끔 딴거 나옴" (a stranger's
      * cover video "Coda - Bloody Stream A…" played for Coda's BLOODY STREAM) and 12-13 "곡 누르면 정식곡 안나오고 다른거
      * 나옴". What YouTube Music's search really answers (CI probe 12-13): every row comes as a "song", uploads by anyone
-    /** The stand-in playing: the player's id of it, and the list song (its Spotify uri) it plays for. */
-    @Volatile private var standingFor: Pair<String, String>? = null
-    fun stoodFor(playerKey: String, uri: String) { standingFor = playerKey to uri }
-    /** The list song [playerKey] (the player's song) stands in for, when it is the stand-in. */
-    fun standsFor(playerKey: String): String? = standingFor?.takeIf { it.first == playerKey }?.second
-
-    /**
-     * The list's song the player's song [playerKey] ("ytm:" + video id) has stood in for, or null: its names and length
-     * are what its lyrics are looked up with (b106).
-     */
-    fun listSong(playerKey: String): Want? {
-        val vid = playerKey.removePrefix("ytm:")
-        if (vid == playerKey || vid !in standIns) return null
-        standingFor?.takeIf { it.first == playerKey }?.let { return wanted(it.second) }
-        return hits.entries.firstOrNull { it.value.id == vid }?.let { wanted(it.key) }
-    }
-
      * included ("SPIN (Cover)", "SPIN - Kroi (slowed + reverb)"), told apart only by its video type. So:
      * - an upload by a user ([upload]) is never taken, nor a row whose title names another version ([otherVersion]:
      *   cover, live, remix, slowed, karaoke, …) that the wanted title does not;
      * - a song's own audio comes before a music video;
      * and of what is left, in this order:
      * 1. the same title and artist, lengths within 15 s when both known;
-     * 2. the same title, or the same artist, within [CLOSE_MS], when the other of the two is written in another script
-     *    (千葉雄喜 / Yuki Chiba; 死ぬか生きるか / Shinuka Ikiruka);
-     * 3. a video by the same artist whose title holds the song's, lengths within 15 s (an official music video).
+     * 2. the same title within [CLOSE_MS], when the artist is written in another script (千葉雄喜 / Yuki Chiba); or the
+     *    same artist and the same album within [CLOSE_MS] with the title in another script, when one row only is so;
+     * 3. a video by the same artist whose title holds the song's as whole words, lengths within 15 s (an official
+     *    music video).
+     *
+     * 2.8.2, user 12-13 on b106 "블러디 스트림 대체곡인데 왜 죠죠 그 피의 운명이 나오는거야": Coda's BLOODY STREAM played as
+     * ジョジョ その血の記憶〜END OF THE WORLD by JO☆STARS ～TOMMY,Coda,JIN～. Rule 2 took "the same artist at the same
+     * length, the title in another script" for the same song with no word that the titles were one: any other song of
+     * the artist's, or of a group the artist sings in, of that length. Now the album has to be the same too; a song
+     * not surely found is not played.
      */
     fun pick(w: Want, found: List<YtmItem>): YtmItem? {
-        val rows = found.filter { it.playable && !upload(it) && !otherVersion(w.title, it.title) }.distinctBy { it.id }
+        val rows = found.filter { it.playable && !upload(it) && !otherVersion(w.title, it.title) && !lacksVersion(w.title, it.title) }.distinctBy { it.id }
             .sortedBy { if (it.videoType.endsWith("_ATV")) 0 else 1 }
         val songs = rows.filter { it.kind == YtmKind.SONG }
         fun artistOf(y: YtmItem) = y.artist.ifEmpty { y.subtitle }
@@ -181,15 +188,27 @@ object YtmFallback {
             return wantArtists.any { a -> theirs.any { b -> a == b || (a.length >= 3 && b.contains(a)) || (b.length >= 3 && a.contains(b)) } }
         }
         fun sameTitle(y: YtmItem) = wantTitle.isNotEmpty() && UnifiedPlaylists.norm(y.title) == wantTitle
+        val wantAlbum = UnifiedPlaylists.norm(w.album)
+        fun sameAlbum(y: YtmItem) = wantAlbum.isNotEmpty() && UnifiedPlaylists.norm(y.album) == wantAlbum
+        // (the title's words whole in a video's: "SPIN" is not in "Spinning Around")
+        val wantWords = words(w.title)
+        fun holdsTitle(y: YtmItem) = wantWords.isNotBlank() && words(y.title).contains(wantWords)
         // (the same name written in another script, never another name in the same one: "SPIN" by Kroi is not "Spin"
         // by Kurt Darren of the same length, nor is an artist's other song of the same length this one)
         fun otherScript(a: String, b: String) = latin(a) != latin(b)
         // (of several, the song's own audio first, then the nearest in length; a row of no known length after those)
         return songs.filter { near(it) && sameTitle(it) && sameArtist(it) }
             .minWithOrNull(compareBy({ if (it.videoType.endsWith("_ATV")) 0 else 1 }, { gap(it) ?: YtmMatch.LENGTH_SLACK_MS }))
-            ?: songs.firstOrNull { close(it) && ((sameTitle(it) && otherScript(w.artist, artistOf(it))) || (sameArtist(it) && otherScript(w.title, it.title))) }
-            ?: rows.firstOrNull { near(it) && sameArtist(it) && wantTitle.isNotEmpty() && plain(it.title).contains(wantTitle) }
+            // (the artist under another script's name: the row of the song's album, else the one artist so named; two
+            // artists with that title at that length, one is a cover and which is not known)
+            ?: songs.filter { close(it) && sameTitle(it) && otherScript(w.artist, artistOf(it)) }
+                .let { c -> c.firstOrNull { sameAlbum(it) } ?: c.takeIf { it.distinctBy { y -> artistNames(artistOf(y)) }.size == 1 }?.first() }
+            ?: songs.filter { close(it) && sameArtist(it) && sameAlbum(it) && otherScript(w.title, it.title) }.singleOrNull()
+            ?: rows.firstOrNull { near(it) && sameArtist(it) && holdsTitle(it) }
     }
+
+    /** A title as its words, a space each side of every one: lowercase, whatever is not a letter or digit a gap. */
+    private fun words(t: String): String = " " + t.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim() + " "
 
     /** Written in Latin letters only (no kana, kanji or Hangul). */
     private fun latin(s: String): Boolean = s.none { it.isLetter() && it.code > 0x24F }
@@ -200,13 +219,32 @@ object YtmFallback {
     /** A user's own upload (a lyric video, a cover, an edit), by what YouTube Music says the video is; a podcast's episode. */
     fun upload(y: YtmItem): Boolean = y.videoType.endsWith("_UGC") || y.videoType.contains("PODCAST")
 
-    private val VERSION_WORDS = Regex("\\b(cover(ed)?|remix(ed)?|live|slowed|reverb|sped ?up|nightcore|karaoke|instrumental|inst|acoustic|" +
-        "off ?vocal|tv ?size|8d|lyrics?|reaction|amv|mad|piano|guitar|drum|ver(sion)?)\\b", RegexOption.IGNORE_CASE)
-    private val VERSION_MARKS = listOf("커버", "라이브", "가사", "자막", "カバー", "ライブ", "歌ってみた", "弾いてみた", "叩いてみた", "カラオケ", "歌詞")
+    private val VERSION_WORDS = Regex("\\b(cover(ed)?|remix(ed)?|mix|live|slowed|reverb|sped ?up|nightcore|karaoke|instrumental|inst|acoustic|" +
+        "off ?vocal|tv ?size|8d|lyrics?|reaction|amv|mad|piano|guitar|drum|orgel|music ?box|lo-?fi|arrange(d|ment)?|edit|demo|ver(sion)?)\\b", RegexOption.IGNORE_CASE)
+    // (原曲歌手 "original singer: …": a karaoke label's take, b106's log: その血の運命 played as 歌っちゃ王's)
+    private val VERSION_MARKS = listOf("커버", "라이브", "가사", "자막", "カバー", "ライブ", "歌ってみた", "弾いてみた", "叩いてみた", "カラオケ", "歌詞",
+        "原曲歌手", "オルゴール", "ガイド", "インスト", "リミックス", "アレンジ")
 
     /** [found] names a version (a cover, a live take, a remix, …) that the [want]ed title does not. */
     fun otherVersion(want: String, found: String): Boolean =
         VERSION_WORDS.findAll(found).any { !want.contains(it.value, ignoreCase = true) } || VERSION_MARKS.any { found.contains(it) && !want.contains(it) }
+
+    /**
+     * The [want]ed title names a version of its own (after " - ", or in brackets: "- Giorno Ver.", "(EDM ARRANGE VER.)")
+     * and [found] does not hold every word of it. b106's log: 裏切り者のレクイエム - Giorno Ver. played as the Diavolo Ver.,
+     * CRAZY NOISY BIZARRE TOWN - EDM ARRANGE VER. as the song without it.
+     */
+    fun lacksVersion(want: String, found: String): Boolean {
+        val parts = ArrayList<String>()
+        want.indexOf(" - ").let { if (it > 0) parts += want.substring(it + 3) }
+        Regex("[(（\\[【]([^)）\\]】]*)[)）\\]】]").findAll(want).forEach { parts += it.groupValues[1] }
+        val have = words(found)
+        // ("- Single Version", "(Original Mix)", "- Album Ver.": the song as it is everywhere, nothing to hold)
+        return parts.filter { p -> VERSION_WORDS.containsMatchIn(p) || VERSION_MARKS.any { p.contains(it) } }
+            .map { p -> words(p).trim().split(' ').filter { it.isNotEmpty() } }.filter { ws -> ws.any { it !in PLAIN_VERSION } }
+            .any { ws -> ws.any { !have.contains(" $it ") } }
+    }
+    private val PLAIN_VERSION = setOf("single", "album", "original", "version", "ver", "mix", "the")
 
     /**
      * An artist line's names: each artist, and for "sana (sajou no hana)" both the name and the one in brackets
@@ -242,7 +280,7 @@ object YtmFallback {
     const val FAIL_MS = 60_000L
 
     /** The last lookups and what they came to, for the self test (song names; nothing of the account). */
-    val log = com.oneuibook.siren.next.playback.RingLog(24) { logClock() }
+    val log = com.oneuibook.siren.next.playback.RingLog(60) { logClock() }
     /** The log's clock (a test has no phone clock). */
     internal var logClock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
 
@@ -313,8 +351,17 @@ object YtmFallback {
             return named + artist
         }
         val out = ArrayList<YtmItem>()
-        for (a in seen.values.filter { score(it) >= 2 }.sortedByDescending { score(it) }.take(MAX_ALBUMS))
-            for (t in runCatching { tracks(a.id) }.getOrDefault(emptyList())) if (t.playable && out.none { it.id == t.id }) out += t
+        // (b106, user 12-13: the search showed Coda's BLOODY STREAM single and the song was still not found; which pages
+        // were opened and what each listed goes to the self test's row)
+        val opened = ArrayList<String>()
+        for (a in seen.values.filter { score(it) >= 2 }.sortedByDescending { score(it) }.take(MAX_ALBUMS)) {
+            val page = runCatching { tracks(a.id) }
+            val list = page.getOrDefault(emptyList())
+            opened += "'${a.title.take(36)}' " + (page.exceptionOrNull()?.let { "failed: ${it.javaClass.simpleName} ${it.message.orEmpty().take(50)}" }
+                ?: "${list.size} rows, ${list.count { it.playable }} to play [" + list.take(3).joinToString("; ") { "'${it.title.take(28)}' by '${it.artist.take(16)}' ${it.durationMs / 1000}s" } + "]")
+            for (t in list) if (t.playable && out.none { it.id == t.id }) out += t
+        }
+        log.add("album pages for '${w.title}': ${seen.size} albums answered, opened " + opened.joinToString(" | ").ifEmpty { "none" })
         return out
     }
 
