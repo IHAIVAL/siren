@@ -29,6 +29,15 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         /** On by default only in a Korean app (old koreanOnly): the Korean web, Namuwiki, YouTube captions, Genius. */
         val KOREAN_ONLY = setOf("yure", "tistory", "web", "namu", "youtube", "genius")
 
+        /**
+         * The web's pages as Settings > Lyrics shows them (b105, user 12-13 "가사 출처 다시 정리했을텐데 여기 안바뀜"):
+         * since b84 yure.me, Tistory and the other blogs are ONE turn, at the first of them in the order, reading the
+         * search's top pages ([com.oneuibook.siren.next.lyrics.WebTop]); so the list shows them as one row with one
+         * switch, [WEB_ROW], kept as the three ids underneath (orders and switches saved before stay as they were).
+         */
+        const val WEB_ROW = "web_pages"
+        val WEB_KINDS = listOf("yure", "tistory", "web")
+
         fun key(id: String) = "lyr_src_$id"
         /** A window that is the main screen's (an unfolded inner screen, a tablet), not a phone-sized cover screen's. */
         fun mainScreen(w: Float, h: Float) = minOf(w, h) >= 480f && maxOf(w, h) >= 600f
@@ -114,6 +123,29 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         val newer = com.oneuibook.siren.next.lyrics.MoreSync.IDS.filter { it !in kept }
         if (sync && kept.isNotEmpty() && newer.isNotEmpty()) kept.indexOf("apple_ttml").let { i -> kept = kept.take(i + 1) + newer + kept.drop(i + 1) }
         return kept + all.filter { it !in kept }
+    }
+
+    /** The rows of one group as the settings list shows them: the web's pages one row ([WEB_ROW]) where the first of them is. */
+    fun rows(sync: Boolean): List<String> {
+        val o = order(sync)
+        if (sync) return o
+        val at = o.indexOfFirst { it in WEB_KINDS }
+        return o.filterIndexed { i, id -> id !in WEB_KINDS || i == at }.map { if (it in WEB_KINDS) WEB_ROW else it }
+    }
+
+    /** A row's switch: the web row is on while any of its pages is. */
+    fun rowOn(id: String) = if (id == WEB_ROW) WEB_KINDS.any(::on) else on(id)
+
+    /** A row's switch set: the web row sets all its pages. */
+    fun setRow(id: String, on: Boolean) {
+        if (id != WEB_ROW) return set(id, on)
+        prefs.edit().apply { WEB_KINDS.forEach { putBoolean(key(it), on) } }.apply(); changed()
+    }
+
+    /** The rows' order kept: the web row stands for its pages, in the order they had among themselves. */
+    fun setRowOrder(sync: Boolean, rows: List<String>) {
+        val web = order(sync).filter { it in WEB_KINDS }
+        setOrder(sync, rows.flatMap { if (it == WEB_ROW) web else listOf(it) })
     }
 
     fun setOrder(sync: Boolean, ids: List<String>) {

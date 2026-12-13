@@ -109,6 +109,34 @@ class SettingsTest {
         assertEquals("a dragged order: Tistory just before the web, yure.me (12-07) on top", listOf("yure", "bugs", "tistory", "web", "namu", "youtube", "genius"), l.order(false))
     }
 
+    /** b105 (user 12-13 "가사 출처 다시 정리했을텐데 여기 안바뀜"): the web's pages are one turn since b84, so one row. */
+    @Test fun theWebPagesAreOneRowInTheSettingsList() {
+        val f = Fixtures("lyr4")
+        val l = com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { true }
+        assertEquals("the row stands for exactly the pages Fill reads as one turn", com.oneuibook.siren.next.lyrics.WebTop.KINDS, com.oneuibook.siren.next.settings.LyricsPrefs.WEB_KINDS.toSet())
+        assertEquals("the web on top, one row; no yure.me / Tistory / other blogs rows", listOf(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, "namu", "bugs", "youtube", "genius"), l.rows(false))
+        assertEquals("the synced group has no web row", l.order(true), l.rows(true))
+        // a dragged order with the pages apart: the row stands where the first of them is
+        f.prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_FILL, "bugs,yure,namu,tistory,web,youtube,genius").apply()
+        assertEquals(listOf("bugs", com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, "namu", "youtube", "genius"), l.rows(false))
+        // dragging the row puts its pages there together, in their own order
+        l.setRowOrder(false, listOf("namu", "bugs", "youtube", com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, "genius"))
+        assertEquals(listOf("namu", "bugs", "youtube", "yure", "tistory", "web", "genius"), l.order(false))
+        assertEquals(listOf("namu", "bugs", "youtube", com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, "genius"), l.rows(false))
+        // one switch for the three
+        assertTrue(l.rowOn(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW))
+        l.setRow(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, false)
+        assertFalse(l.rowOn(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW))
+        assertEquals("off: none of its pages asked", listOf("namu", "bugs", "youtube", "genius"), l.asked(false))
+        l.setRow(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, true)
+        assertEquals(listOf("namu", "bugs", "youtube", "yure", "tistory", "web", "genius"), l.asked(false))
+        // a page switched off before (one of three) still shows the row on, and the row turns all three on or off
+        l.set("tistory", false)
+        assertTrue(l.rowOn(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW))
+        l.setRow("bugs", false)
+        assertFalse("other rows keep their own switch", l.on("bugs"))
+    }
+
     @Test fun aSyncedOrderSavedBeforeAppleTtmlGetsItOnTop() {
         val f = Fixtures("lyr3")
         val l = com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { false }

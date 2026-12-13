@@ -57,7 +57,7 @@ fun providerName(id: String): String = when (id) {
     com.oneuibook.siren.next.lyrics.MoreSync.PORTATO -> "BetterLyrics Portato"; com.oneuibook.siren.next.lyrics.MoreSync.UNISON -> "Unison"
     com.oneuibook.siren.next.lyrics.MoreSync.YTM -> stringResource(R.string.lyr_src_ytm)
     "tistory" -> stringResource(R.string.lyr_src_tistory); "web" -> stringResource(R.string.lyr_src_web); "namu" -> stringResource(R.string.lyr_src_namu); "bugs" -> stringResource(R.string.lyr_src_bugs)
-    "youtube" -> "YouTube"; "genius" -> "Genius"; "yure" -> "yure.me"; com.oneuibook.siren.next.lyrics.Fill.LOOSE -> stringResource(R.string.lyr_src_loose); else -> id
+    "youtube" -> "YouTube"; "genius" -> "Genius"; "yure" -> "yure.me"; LyricsPrefs.WEB_ROW -> stringResource(R.string.lyr_src_web_pages); com.oneuibook.siren.next.lyrics.Fill.LOOSE -> stringResource(R.string.lyr_src_loose); else -> id
 }
 
 /**
@@ -148,7 +148,7 @@ private fun ProviderOrder(lp: LyricsPrefs, sync: Boolean, changed: () -> Unit) {
     val look = LocalLook.current
     val rowH = 58.dp
     val rowPx = with(LocalDensity.current) { rowH.toPx() }
-    val ids = remember { mutableStateListOf<String>().apply { addAll(lp.order(sync)) } }
+    val ids = remember { mutableStateListOf<String>().apply { addAll(lp.rows(sync)) } }
     var dragging by remember { mutableStateOf<String?>(null) }
     var from by remember { mutableIntStateOf(0) }
     var dy by remember { mutableFloatStateOf(0f) }
@@ -160,7 +160,7 @@ private fun ProviderOrder(lp: LyricsPrefs, sync: Boolean, changed: () -> Unit) {
                 val target = if (held) (from * rowPx + dy).coerceIn(0f, (ids.size - 1) * rowPx) else i * rowPx
                 val top by animateFloatAsState(target, tween(if (held) 0 else 160), label = "row")
                 val lift by animateFloatAsState(if (held) 1f else 0f, tween(180), label = "lift")
-                var on by remember { mutableStateOf(lp.on(id)) }
+                var on by remember { mutableStateOf(lp.rowOn(id)) }
                 val name = providerName(id)
                 val drag = stringResource(R.string.lyrics_order_drag, name)
                 Box(Modifier.fillMaxWidth().height(rowH).offset { IntOffset(0, top.roundToInt()) }
@@ -181,14 +181,14 @@ private fun ProviderOrder(lp: LyricsPrefs, sync: Boolean, changed: () -> Unit) {
                                 onDragEnd = {
                                     val moved = ids.indexOf(id) != from
                                     dragging = null
-                                    if (moved) { lp.setOrder(sync, ids.toList()); changed() }
+                                    if (moved) { lp.setRowOrder(sync, ids.toList()); changed() }
                                 },
                                 onDragCancel = { dragging = null },
                             )
                         }, contentAlignment = Alignment.Center) { Icon(BIcon.DRAG, look.text3, Modifier.size(22.dp), size = 20f) }
                         BasicText(name, Modifier.weight(1f), style = TextStyle(fontSize = 16.5.sp, fontWeight = FontWeight.Medium, color = look.text),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        OneUiSwitch(on) { on = it; lp.set(id, it); changed() }
+                        OneUiSwitch(on) { on = it; lp.setRow(id, it); changed() }
                     }
                 }
             }
