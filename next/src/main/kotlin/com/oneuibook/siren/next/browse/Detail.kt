@@ -22,6 +22,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -265,7 +267,10 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
                     is Loaded.Ok -> {
                         if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
                         itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
-                            AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, albumArtist, wide) { play(i, false) }
+                            // (b105 user "곡 줄바꿈이 튐": on the split's way the rows go from one form into the other with the head)
+                            AlbumRowMorph(if (morph) wideness else null, move?.toW, wide) { w ->
+                                AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, albumArtist, w) { play(i, false) }
+                            }
                         }
                         if (tracks.isNotEmpty()) item {
                             val mins = tracks.sumOf { it.durationMs } / 60000
@@ -280,3 +285,54 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
 
 /** How many song rows stand in while a list or an album loads: about a screen of them. */
 internal const val DETAIL_STANDINS = 10
+
+/**
+ * An album's song row on the split's way between the wide page (name, artists and length in columns, one line) and the
+ * half page beside the player (the artists under the name), [wideness] 1 … 0 as the head's (null: no such way here, the
+ * row is [wide]'s form). b105, user "곡 줄바꿈이 튐" (recording 13:17 KST 12-13): the rows kept the half page's form, laid
+ * out again for the page's whole width on every frame of the way (the names' "…" moving), then stepped into the wide
+ * form in one frame at the end. Now each form is laid out once for its own end's width (the half page's [toW], the whole
+ * page's), never re-wrapped; on the way the two cross-fade and the row's height goes from the one's to the other's.
+ * At rest only the one form is composed.
+ */
+@Composable
+internal fun AlbumRowMorph(wideness: (() -> Float)?, toW: Float?, wide: Boolean, row: @Composable (Boolean) -> Unit) {
+    if (wideness == null || toW == null) { row(wide); return }
+    val moving by remember(wideness) { androidx.compose.runtime.derivedStateOf { RowMorph.moving(wideness()) } }
+    val wideAtRest by remember(wideness) { androidx.compose.runtime.derivedStateOf { wideness() >= 0.5f } }
+    if (!moving) {
+        if (wideAtRest) row(true)
+        else Box(Modifier.layout { m, c -> RowMorph.narrow(this, m, c, toW) }) { row(false) }
+        return
+    }
+    androidx.compose.ui.layout.Layout({
+        Box(Modifier.graphicsLayer { alpha = 1f - wideness().coerceIn(0f, 1f) }) { row(false) }
+        Box(Modifier.graphicsLayer { alpha = wideness().coerceIn(0f, 1f) }) { row(true) }
+    }) { ms, c ->
+        val nw = (toW.dp.roundToPx()).coerceAtMost(if (c.hasBoundedWidth) c.maxWidth else Int.MAX_VALUE)
+        val n = ms[0].measure(c.copy(minWidth = nw, maxWidth = nw, minHeight = 0))
+        val w = ms[1].measure(c.copy(minHeight = 0))
+        val t = wideness().coerceIn(0f, 1f)
+        val h = RowMorph.height(n.height, w.height, t)
+        layout(if (c.hasBoundedWidth) c.maxWidth else maxOf(n.width, w.width), h) {
+            n.place(0, 0)
+            w.place(0, 0)
+        }
+    }
+}
+
+/** [AlbumRowMorph]'s numbers. */
+internal object RowMorph {
+    /** On the way (not at either end). */
+    fun moving(wideness: Float): Boolean = wideness > 0.001f && wideness < 0.999f
+
+    /** The row's height at [t] (0 the half page's form [narrow] tall, 1 the wide one's [wide] tall). */
+    fun height(narrow: Int, wide: Int, t: Float): Int = (narrow + (wide - narrow) * t.coerceIn(0f, 1f)).toInt()
+
+    /** The half page's form laid out at [toW] dp from the page's left, in a page that may still be wider. */
+    fun narrow(scope: androidx.compose.ui.layout.MeasureScope, m: androidx.compose.ui.layout.Measurable, c: androidx.compose.ui.unit.Constraints, toW: Float): androidx.compose.ui.layout.MeasureResult = with(scope) {
+        val px = toW.dp.roundToPx().coerceAtMost(if (c.hasBoundedWidth) c.maxWidth else Int.MAX_VALUE)
+        val p = m.measure(c.copy(minWidth = px, maxWidth = px))
+        layout(if (c.hasBoundedWidth) c.maxWidth else p.width, p.height) { p.place(0, 0) }
+    }
+}
