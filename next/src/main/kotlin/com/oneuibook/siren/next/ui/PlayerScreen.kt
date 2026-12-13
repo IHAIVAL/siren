@@ -416,9 +416,12 @@ fun PlayerScreen(
         val lifeState = life.lifecycle.currentStateAsState().value
         val ctxP = androidx.compose.ui.platform.LocalContext.current
         val power = remember { ctxP.getSystemService(android.os.PowerManager::class.java) }
-        val shownClip = shownId?.let { clips[it] }?.takeIf { com.oneuibook.siren.next.settings.CanvasLook.clipsOn() }
-        // (b65 user "폰 가로만!!": no clip on the phone on its side; the 폴드 울트라 and the tablet on theirs keep it)
-        val clipOpen = motion.open.value > 0.001f && power?.isPowerSaveMode != true && kind != WindowKind.PHONE_SIDE
+        // (b65 user "폰 가로만!!": no Canvas on a phone or cover screen on its side; the 폴드 울트라 and the tablet on theirs
+        // keep it. 2.9.1, user 12-14 "커버 가로화면에서는 애니메이션 커버 작동 안하네" and "ㅇㅇ" to "움직이는 커버만 가로에서도":
+        // the moving cover plays there, on the cover. Was: no clip at all on its side)
+        val clipsHere = if (kind == WindowKind.PHONE_SIDE) motionClips else clips
+        val shownClip = shownId?.let { clipsHere[it] }?.takeIf { com.oneuibook.siren.next.settings.CanvasLook.clipsOn() }
+        val clipOpen = motion.open.value > 0.001f && power?.isPowerSaveMode != true
         val front = lifeState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
         val clipActive = clipOpen && front
         val clipCovered = shownId != null && shownId in coverPicked
@@ -429,7 +432,7 @@ fun PlayerScreen(
         // (b68 J4: the song a slide brings in keeps its still while the slide stands, and the stills stay read while the
         // player is shut, so it opens again on the clip's first picture, not on the cover)
         val nearClips = if (!clipsOn) emptyList() else
-            (listOfNotNull(shownId, before?.id, moves.incoming?.id) + s.upNext.take(2).map { it.id }).distinct().mapNotNull { clips[it] }
+            (listOfNotNull(shownId, before?.id, moves.incoming?.id) + s.upNext.take(2).map { it.id }).distinct().mapNotNull { clipsHere[it] }
         // (b68 J4: the song before is made ready as the next ones are: its art, its mirror and its clip)
         androidx.compose.runtime.LaunchedEffect(before?.id) {
             before?.let { b -> app.art.want(b); app.canvas.keepBack(b.id); app.motion.keepBack(b.id) } ?: app.canvas.keepBack(null)
@@ -920,7 +923,7 @@ fun PlayerScreen(
                 val inArt = moves.incoming?.let { ready[it.id] }
                 val dx = sw + if (moves.dir > 0) o.w else -o.w
                 // (b67 N3: a song with a clip comes in as its clip's first picture, where its clip will play)
-                val inClip = moves.incoming?.id?.takeIf { clipActive && clipsOn && it !in coverPicked }?.let { clips[it] }
+                val inClip = moves.incoming?.id?.takeIf { clipActive && clipsOn && it !in coverPicked }?.let { clipsHere[it] }
                 val inStill = clipShow.still(inClip)
                 val inK = if (inStill != null) clipHide else 0f
                 Box(Modifier.fillMaxSize().graphicsLayer { translationX = dx.dp.toPx() }) {

@@ -2575,6 +2575,20 @@ abstract class BehaviourRig {
                 kotlin.math.abs(mTop - mc.t) < 1.5f && kotlin.math.abs(mv.width / d - mc.w) < 2f && kotlin.math.abs(mv.height / d - mc.h) < 2f &&
                 diff(mOff, mOn, mSide) < 4f,
             "kind=${kind()} cover=$mc view=${mv?.width}x${mv?.height} top=$mTop said=${app.canvas.said(track.id.local)} side=$mSide diff=${diff(mOff, mOn, mSide)}")
+        // (2.9.1, user 12-14 "커버 가로화면에서는 애니메이션 커버 작동 안하네" and "ㅇㅇ" to "움직이는 커버만 가로에서도": a phone or a
+        // cover screen on its side plays the moving cover on the cover; Canvas stays off there, CV10)
+        display = phoneDisplay
+        resize(891f, 411f)
+        at(1f)
+        settle(1500)
+        val sl = lay()
+        val scv = sl.cover
+        val sv = clipView()
+        val sTop = sv?.let { viewTop(it) }
+        check("CV14", "폰·커버 화면 가로: 움직이는 커버는 커버 자리에서 재생 (Canvas는 그대로 없음)",
+            kind() == com.oneuibook.siren.next.layout.WindowKind.PHONE_SIDE && sv != null && sTop != null &&
+                kotlin.math.abs(sTop - scv.t) < 1.5f && kotlin.math.abs(sv.width / d - scv.w) < 2f && kotlin.math.abs(sv.height / d - scv.h) < 2f,
+            "kind=${kind()} cover=$scv view=${sv?.width}x${sv?.height} top=$sTop")
         app.motion = keepMotion
         app.canvas = bandStore
         app.canvas.follow(app.store.value)
