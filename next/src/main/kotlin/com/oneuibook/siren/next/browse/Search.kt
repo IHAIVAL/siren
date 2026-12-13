@@ -187,7 +187,7 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                 when (src) {
                     Source.LOCAL -> if (m.local == null) Caption(ctx.getString(R.string.no_results)) else LocalPages.SearchResults(m, a, shownQ, rows)
                     Source.SPOTIFY -> SpotifySearch(m, a, shownQ, s.run, liked)
-                    Source.YTM -> YtmSearchResults(m, a, shownQ, rows)
+                    Source.YTM -> { YtmSearchResults(m, a, shownQ, rows); if (LocalSongPick.current != null) PickVideos(shownQ) }
                 }
             }
         }

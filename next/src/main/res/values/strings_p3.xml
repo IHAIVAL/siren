@@ -56,4 +56,12 @@
     <string name="sync_queued">%1$d will go to the Spotify playlist with the next batch.</string>
     <string name="sync_skipped_files">%1$d music files on this phone stay in the app.</string>
     <string name="sync_local_only">Music files on this phone cannot go to Spotify.</string>
+    <string name="upl_pick_open">Add songs</string>
+    <string name="upl_pick_title">Add to %1$s</string>
+    <string name="upl_pick_hint">Search and check songs</string>
+    <string name="upl_pick_count">%1$d selected</string>
+    <string name="upl_pick_add">Add</string>
+    <string name="upl_pick_done">Added %1$s songs</string>
+    <string name="upl_pick_already">Already in this playlist</string>
+    <string name="upl_pick_videos">Videos and live versions</string>
 </resources>
