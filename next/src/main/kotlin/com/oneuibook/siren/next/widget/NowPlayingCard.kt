@@ -50,9 +50,10 @@ class NowPlayingCard : AppWidgetProvider() {
             CardMode.COVER -> CardLook.Body.Cover
             CardMode.LYRICS -> {
                 val found = (live?.lyrics as? LyricsFor.Found)?.lyrics?.let { CardLines.of(it, live.lyricPosMs) }
+                val size = CardLyricSize.dp(c)
                 when {
                     !w.hasSong -> CardLook.Body.Lyrics(emptyList(), -1, false, note = c.getString(R.string.widget_nothing_playing))
-                    found != null && found.lines.isNotEmpty() -> CardLook.Body.Lyrics(found.lines, found.at, found.synced, live.flip)
+                    found != null && found.lines.isNotEmpty() -> CardLook.Body.Lyrics(found.lines, found.at, found.synced, live.flip, size = size)
                     found != null || live?.lyrics is LyricsFor.None -> CardLook.Body.Lyrics(emptyList(), -1, false, note = c.getString(R.string.lyrics_not_found))
                     else -> CardLook.Body.Lyrics(emptyList(), -1, false, note = c.getString(R.string.lyrics_looking))
                 }
@@ -111,6 +112,33 @@ class NowPlayingCard : AppWidgetProvider() {
             }
         }
     }
+}
+
+/**
+ * The size of the lyrics face's lines (user 12-13, a screenshot of the card on the 폴드 울트라's inner screen with
+ * "가사크기 조절좀"): the line sung now, in sp, set in Settings > Lyrics beside the app's own sizes; the other lines keep
+ * their part of it ([CardLook.LYRIC_NEXT] …). Kept with the card's face, so the launcher's own draw has it too.
+ */
+object CardLyricSize {
+    private const val PREF = "card_lyric_sp"
+    /** (it was a fixed 17, small on the card) */
+    const val DEFAULT = 20
+    const val MIN = 12
+    const val MAX = 32
+
+    fun read(p: SharedPreferences): Int = p.getInt(PREF, DEFAULT).coerceIn(MIN, MAX)
+
+    /** Sets it and draws the cards again. */
+    fun write(c: Context, sp: Int) {
+        NowPlayingWidget.prefs(c).edit().putInt(PREF, sp.coerceIn(MIN, MAX)).apply()
+        NowPlayingWidget.nudge()
+    }
+
+    /**
+     * The size as the text takes it: dp (the launcher turns it to pixels on the screen the card is on, a foldable has
+     * two), the phone's font size setting counted in here.
+     */
+    fun dp(c: Context): Int = Math.round(read(NowPlayingWidget.prefs(c)) * c.resources.configuration.fontScale)
 }
 
 /** The card's faces. The face is kept (one for all cards on the home screen) and outlives the process. */

@@ -174,7 +174,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                                 lyricAt = now.at; flip = 1 - flip
                                 val to = NowPlayingCard.ids(app)
                                 if (to.isNotEmpty()) runCatching {
-                                    AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(to, CardLook.lyricStep(app, CardLook.Body.Lyrics(now.lines, now.at, true, flip)))
+                                    AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(to, CardLook.lyricStep(app, CardLook.Body.Lyrics(now.lines, now.at, true, flip, size = CardLyricSize.dp(app))))
                                 }
                             }
                         }

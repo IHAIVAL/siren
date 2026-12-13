@@ -97,13 +97,38 @@ class CardLookTest {
         assertTrue("the lines already sung are gone", !t.toString().contains("첫 줄"))
         fun ink(at: Int) = t.getSpans(at, at + 1, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor
         fun dp(at: Int) = t.getSpans(at, at + 1, android.text.style.AbsoluteSizeSpan::class.java).single().size
-        assertEquals(CardLook.INK, ink(0)); assertEquals(CardLook.LYRIC_NOW_DP, dp(0))
+        assertEquals(CardLook.INK, ink(0)); assertEquals(CardLyricSize.DEFAULT, dp(0))
         val next = t.toString().indexOf("셋째 줄")
-        assertEquals(CardLook.INK_LYRIC_NEXT, ink(next)); assertEquals(CardLook.LYRIC_NEXT_DP, dp(next))
+        assertEquals(CardLook.INK_LYRIC_NEXT, ink(next)); assertEquals(CardLook.part(CardLyricSize.DEFAULT, CardLook.LYRIC_NEXT), dp(next))
         // before the first line nothing is the sung one
         val before = CardLook.lyricText(lines, -1) as android.text.Spanned
         assertTrue(before.toString().startsWith("첫 줄"))
         assertEquals(CardLook.INK_LYRIC_NEXT, before.getSpans(0, 1, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor)
+    }
+
+    // (user 12-13 "가사크기 조절좀": the lines were a fixed 17, small on the card)
+    @Test fun theLyricLinesAreTheSizeSetAndTheOtherLinesKeepTheirPartOfIt() {
+        fun sizes(t: CharSequence) = (t as android.text.Spanned).let { sp -> sp.getSpans(0, sp.length, android.text.style.AbsoluteSizeSpan::class.java).map { it.size to it.dip }.distinct() }
+        assertEquals("at 17 they are what they were", listOf(17, 13, 7, 14, 12).map { it to true }, sizes(CardLook.lyricText(lines, 0, 17)))
+        val big = sizes(CardLook.lyricText(lines, 0, 28)).map { it.first }
+        assertEquals(28, big[0]); assertTrue("every part grows with it", big.zip(listOf(17, 13, 7, 14, 12)).all { (n, o) -> n > o })
+        assertEquals("with no size given: the default", CardLyricSize.DEFAULT, sizes(CardLook.lyricText(lines, 0))[0].first)
+        // the size is kept with the card's face, within its ends, and the faces are built with it
+        val p = NowPlayingWidget.prefs(c)
+        assertEquals(CardLyricSize.DEFAULT, CardLyricSize.read(p))
+        try {
+            CardLyricSize.write(c, 26); assertEquals(26, CardLyricSize.read(p)); assertEquals(26, CardLyricSize.dp(c))
+            val found = com.oneuibook.siren.next.lyrics.LyricsFor.Found(lyr(true))
+            assertEquals(26, (NowPlayingCard.body(c, CardMode.LYRICS, song, CardLive(found, 12_000, emptyList(), "", 0)) as CardLook.Body.Lyrics).size)
+            CardLyricSize.write(c, 99); assertEquals(CardLyricSize.MAX, CardLyricSize.read(p))
+            CardLyricSize.write(c, 1); assertEquals(CardLyricSize.MIN, CardLyricSize.read(p))
+        } finally { p.edit().clear().commit() }
+        // on the card: the text shown carries the size, and lyrics with no timing have it in their rows
+        val v = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Lyrics(lines, 0, true, size = 24)))
+        assertEquals(24, sizes(v.findViewById<TextView>(R.id.widget_card_lyric_a).text)[0].first)
+        val step = CardLook.lyricStep(c, CardLook.Body.Lyrics(lines, 1, true, flip = 1, size = 24))
+        step.reapply(c, v)
+        assertEquals("the next line too", 24, sizes(v.findViewById<TextView>(R.id.widget_card_lyric_b).text)[0].first)
     }
 
     @Test fun theLyricsFaceShowsTheSongSmallTheLinesAndTheSameButtons() {

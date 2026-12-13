@@ -14,4 +14,5 @@
     <string name="widget_card_description">The cover, the song and the player\'s buttons, with lyrics and up next.</string>
     <string name="widget_lyrics">Lyrics</string>
     <string name="widget_queue">Up next</string>
+    <string name="lyrics_size_widget">Home screen widget</string>
 </resources>

@@ -39,12 +39,16 @@ object CardLook {
     /** The two at the ends: quieter than the transport; white and a little larger while their face shows (the plateau's on / off). */
     const val INK_SIDE = 0xB3FFFFFF.toInt()
     const val SIDE_ON_SCALE = 1.12f
-    /** The lyrics face, dp: the line sung now and its Korean line, the lines after it and theirs, the gap between lines. */
-    const val LYRIC_NOW_DP = 17
-    const val LYRIC_NOW_TRANS_DP = 13
-    const val LYRIC_NEXT_DP = 14
-    const val LYRIC_NEXT_TRANS_DP = 12
-    const val LYRIC_GAP_DP = 7
+    /**
+     * The lyrics face: the line sung now is the size set ([CardLyricSize], user 12-13 "가사크기 조절좀"; it was a fixed
+     * 17), and its Korean line, the lines after it and theirs, and the gap between lines are these parts of it (at 17:
+     * 13, 14, 12 and 7, as they were).
+     */
+    const val LYRIC_NOW_TRANS = 0.76f
+    const val LYRIC_NEXT = 0.82f
+    const val LYRIC_NEXT_TRANS = 0.70f
+    const val LYRIC_GAP = 0.41f
+    fun part(size: Int, of: Float) = Math.round(size * of)
     const val INK_LYRIC_TRANS = 0xD9FFFFFF.toInt()
     const val INK_LYRIC_NEXT = 0x8CFFFFFF.toInt()
     const val INK_LYRIC_NEXT_TRANS = 0x66FFFFFF
@@ -91,7 +95,8 @@ object CardLook {
          * naming which of the two text views shows them (the other one comes in over it at the next line); not
          * synced: all of [lines] in a list the user scrolls. [note]: said in their place when there are none.
          */
-        data class Lyrics(val lines: List<LyricLine>, val at: Int, val synced: Boolean, val flip: Int = 0, val note: String = "") : Body
+        data class Lyrics(val lines: List<LyricLine>, val at: Int, val synced: Boolean, val flip: Int = 0, val note: String = "",
+            val size: Int = CardLyricSize.DEFAULT) : Body
 
         /** The songs that come next under [label]; [note] when there are none. */
         data class Queue(val label: String, val rows: List<QueueRow>, val note: String) : Body
@@ -177,9 +182,9 @@ object CardLook {
     /**
      * The lyrics face's text: the line sung now ([at]) large and white with its Korean line under it, then the lines
      * after it, smaller and dim, each with its own. Before the first line ([at] −1) all are dim. Spans a RemoteViews
-     * can carry (size, colour, bold).
+     * can carry (size, colour, bold). [size]: the line sung now, in dp ([CardLyricSize.dp]).
      */
-    fun lyricText(lines: List<LyricLine>, at: Int): CharSequence {
+    fun lyricText(lines: List<LyricLine>, at: Int, size: Int = CardLyricSize.DEFAULT): CharSequence {
         val out = SpannableStringBuilder()
         fun put(t: String, dp: Int, ink: Int, bold: Boolean) {
             val from = out.length
@@ -192,11 +197,11 @@ object CardLook {
         for (i in first until minOf(lines.size, first + LYRIC_LINES)) {
             val l = lines[i]
             val now = i == at
-            if (out.isNotEmpty()) { out.append("\n"); put("\n", LYRIC_GAP_DP, 0, false) }
-            put(l.text, if (now) LYRIC_NOW_DP else LYRIC_NEXT_DP, if (now) INK else INK_LYRIC_NEXT, now)
+            if (out.isNotEmpty()) { out.append("\n"); put("\n", part(size, LYRIC_GAP), 0, false) }
+            put(l.text, if (now) size else part(size, LYRIC_NEXT), if (now) INK else INK_LYRIC_NEXT, now)
             if (!l.trans.isNullOrBlank()) {
                 out.append("\n")
-                put(l.trans, if (now) LYRIC_NOW_TRANS_DP else LYRIC_NEXT_TRANS_DP, if (now) INK_LYRIC_TRANS else INK_LYRIC_NEXT_TRANS, false)
+                put(l.trans, part(size, if (now) LYRIC_NOW_TRANS else LYRIC_NEXT_TRANS), if (now) INK_LYRIC_TRANS else INK_LYRIC_NEXT_TRANS, false)
             }
         }
         return out
@@ -210,7 +215,7 @@ object CardLook {
      */
     fun lyricStep(c: Context, b: Body.Lyrics): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing_card_panel)
-        v.setTextViewText(flipText(b.flip), lyricText(b.lines, b.at))
+        v.setTextViewText(flipText(b.flip), lyricText(b.lines, b.at, b.size))
         v.setDisplayedChild(R.id.widget_card_lyric_flip, b.flip % 2)
         return v
     }
@@ -232,14 +237,20 @@ object CardLook {
                 b.lines.isEmpty() -> note = b.note
                 b.synced -> {
                     text = true
-                    v.setTextViewText(flipText(b.flip), lyricText(b.lines, b.at))
+                    v.setTextViewText(flipText(b.flip), lyricText(b.lines, b.at, b.size))
                     v.setDisplayedChild(R.id.widget_card_lyric_flip, b.flip % 2)
                     taps?.lyricsOpen?.let { v.setOnClickPendingIntent(R.id.widget_card_lyric_flip, it) }
                 }
                 else -> {
                     list = true
                     val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
-                    b.lines.take(PLAIN_LINES).forEachIndexed { i, l -> items.addItem(i.toLong(), row(c, l.text, l.trans)) }
+                    // (lyrics with no timing: every line the size of a line not sung yet)
+                    b.lines.take(PLAIN_LINES).forEachIndexed { i, l ->
+                        val r = row(c, l.text, l.trans)
+                        r.setTextViewTextSize(R.id.widget_card_row_title, android.util.TypedValue.COMPLEX_UNIT_DIP, part(b.size, LYRIC_NEXT).toFloat())
+                        r.setTextViewTextSize(R.id.widget_card_row_sub, android.util.TypedValue.COMPLEX_UNIT_DIP, part(b.size, LYRIC_NEXT_TRANS).toFloat())
+                        items.addItem(i.toLong(), r)
+                    }
                     v.setRemoteAdapter(R.id.widget_card_list, items.build())
                 }
             }
