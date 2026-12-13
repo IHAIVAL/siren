@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -254,9 +255,12 @@ fun Plateau(
             if (artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityItem.copy(alpha = 0f)
             else qualityItem.copy(box = LBox(l, artistItem.box.t, artistItem.box.r, artistItem.box.b))
         }
-        FitLabel(Quality.line(s, playingFrom(s)), qualityShown, if (qualityOnArtist) fg.copy(alpha = 0.5f) else qualityInk, shadow,
+        // (b105 item 10, user "재생처 표시 글자로 하지 말고 걍 로고로 하면 되잖아": where the song plays from is the
+        // service's round mark at the line's head, its name only for TalkBack)
+        FitLabel(Quality.line(s), qualityShown, if (qualityOnArtist) fg.copy(alpha = 0.5f) else qualityInk, shadow,
             center = if (qualityOnArtist) 0f else 1f - compact, onClick = actions::quality,
-            look = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk))
+            look = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk),
+            logo = Quality.source(s), logoName = playingFrom(s))
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.appLiked == true, fg, actions)
         val on = fg
@@ -535,8 +539,8 @@ internal fun playingFrom(s: com.oneuibook.siren.next.state.PlayerState): String?
 
 @Composable
 private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, shadow: Shadow, center: Float, onClick: () -> Unit,
-                     look: QualityLine = QualityLine()) {
-    if (item.alpha <= 0.01f || steps.isEmpty()) return
+                     look: QualityLine = QualityLine(), logo: com.oneuibook.siren.next.state.Source? = null, logoName: String? = null) {
+    if (item.alpha <= 0.01f || (steps.isEmpty() && logo == null)) return
     val measurer = rememberTextMeasurer()
     val style = TextStyle(color = color, fontSize = item.sp.sp, shadow = shadow)
     // (old PlayerBadge: the rainbow and the shine move 20 frames a second while the line is drawn)
@@ -546,12 +550,28 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
         while (moving) { withFrameMillis { tick = it }; kotlinx.coroutines.delay(QualityLook.FRAME_MS) }
     }
     // (old audioBadge: a tap opens the sound popover from it, diff item 17)
+    val mark = logo?.let { com.oneuibook.siren.next.browse.SourceMark.of(it) }
     Canvas(Modifier.place(item.box).ciMark("quality").menuAnchor("quality").graphicsLayer { alpha = item.alpha }
-        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)) {
+        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
+        .then(if (logoName != null) Modifier.semantics { contentDescription = logoName } else Modifier)) {
         tick
-        val fit = steps.firstOrNull { measurer.measure(it, style).size.width <= size.width } ?: steps.last()
+        // (the mark as tall as the letters' line, a small gap, then the longest text that fits beside it; the two centred
+        // together. 2.8.0 had the source's name as the line's first words)
+        val d = if (mark == null) 0f else QualityLogo.size(item.sp) * density
+        val gap = if (mark == null || steps.isEmpty()) 0f else QualityLogo.GAP * density
+        val room = size.width - d - gap
+        val fit = steps.firstOrNull { measurer.measure(it, style).size.width <= room } ?: steps.lastOrNull() ?: ""
         val m = measurer.measure(fit, style, maxLines = 1)
-        val x = (size.width - m.size.width).coerceAtLeast(0f) / 2 * center
+        val textW = if (fit.isEmpty()) 0 else m.size.width
+        val x0 = (size.width - d - gap - textW).coerceAtLeast(0f) / 2 * center
+        if (mark != null) {
+            val cy = size.height / 2
+            drawCircle(mark.bg, d / 2, Offset(x0 + d / 2, cy))
+            drawIntoCanvas { com.oneuibook.siren.next.browse.BIcons.draw(it.nativeCanvas, mark.icon, x0 + d / 2, cy,
+                d * com.oneuibook.siren.next.browse.SourceMark.GLYPH, mark.ink.toArgb()) }
+        }
+        if (fit.isEmpty()) return@Canvas
+        val x = x0 + d + gap
         val at = Offset(x, (size.height - m.size.height) / 2)
         val w = size.width
         val base = look.base.toArgb()
@@ -574,6 +594,14 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
             else -> drawText(m, topLeft = at)
         }
     }
+}
+
+/** The source mark at the quality line's head (b105 item 10). */
+internal object QualityLogo {
+    /** Its width in dp for the line's letters at [sp]: about their line's height. */
+    fun size(sp: Float): Float = sp * 1.1f
+    /** dp between it and the words. */
+    const val GAP = 5f
 }
 
 /** How the quality line looks: the rainbow setting, a high-resolution file's shine, the letters' own colour, the ink (0 dark … 1 light plateau). */
