@@ -24,6 +24,14 @@ data class WidgetSnapshot(
     val positionMs: Long = 0,
     /** The elapsed-realtime clock when [positionMs] was right. Not kept across the end of the process (0 then). */
     val atMs: Long = 0,
+    /**
+     * Where the song plays from, as the plateau's quality line names it (user 12-13 "위젯에서도 지금 재생소스 보이게"):
+     * a [com.oneuibook.siren.next.state.Source]'s prefix, [FROM_FALLBACK] for a fallback's stand-in on YouTube Music,
+     * "" when it is not known (another device's song).
+     */
+    val from: String = "",
+    /** The cover's colour (the song's palette, its first glow), 0 not known: the played part fills the widget in it. */
+    val tint: Int = 0,
 ) {
     val hasSong: Boolean get() = key.isNotEmpty()
     val hasArt: Boolean get() = hasSong && artKey == key
@@ -36,7 +44,7 @@ data class WidgetSnapshot(
 
     fun write(p: SharedPreferences) {
         p.edit().putString(P_KEY, key).putString(P_TITLE, title).putString(P_ARTIST, artist).putString(P_ALBUM, album)
-            .putBoolean(P_PLAYING, playing).putString(P_ART, artKey).putLong(P_DURATION, durationMs).putLong(P_POSITION, positionMs).apply()
+            .putBoolean(P_PLAYING, playing).putString(P_ART, artKey).putLong(P_DURATION, durationMs).putLong(P_POSITION, positionMs).putString(P_FROM, from).putInt(P_TINT, tint).apply()
     }
 
     companion object {
@@ -49,6 +57,9 @@ data class WidgetSnapshot(
         private const val P_ART = "art"
         private const val P_DURATION = "duration"
         private const val P_POSITION = "position"
+        private const val P_FROM = "from"
+        private const val P_TINT = "tint"
+        const val FROM_FALLBACK = "ytm_fallback"
         /**
          * The widget's own clock is left alone while the player's reports stay this close to it (each report moves the
          * player's position a little; a seek, ⏸ or a new song is more than this and is taken at once).
@@ -58,21 +69,29 @@ data class WidgetSnapshot(
         fun read(p: SharedPreferences): WidgetSnapshot = WidgetSnapshot(
             p.getString(P_KEY, "") ?: "", p.getString(P_TITLE, "") ?: "", p.getString(P_ARTIST, "") ?: "",
             p.getString(P_ALBUM, "") ?: "", p.getBoolean(P_PLAYING, false), p.getString(P_ART, "") ?: "",
-            p.getLong(P_DURATION, 0), p.getLong(P_POSITION, 0))
+            p.getLong(P_DURATION, 0), p.getLong(P_POSITION, 0), from = p.getString(P_FROM, "") ?: "", tint = p.getInt(P_TINT, 0))
 
         /**
          * What the widget shows for [s], with [kept] the snapshot written before. With no song in the player (the
          * process just started and nothing is loaded yet), the kept song stays, shown paused; a song keeps the cover
          * written for it until a new one is ready. The place in the song is taken from the player only when it is not
          * where the widget's own clock already has it ([DRIFT_MS]), so the player's steady reports change nothing here.
-         * Pure, for tests.
+         * [standIn]: a YouTube Music song is a fallback's stand-in (its own id given). Pure, for tests.
          */
-        fun of(s: PlayerState, kept: WidgetSnapshot): WidgetSnapshot {
+        fun of(s: PlayerState, kept: WidgetSnapshot, standIn: (String) -> Boolean = { false }): WidgetSnapshot {
             val t = s.track ?: return kept.copy(playing = false, atMs = 0)
             val key = t.id.value
             val b = s.playback
             val dur = if (b.durationMs > 0) b.durationMs else t.durationMs
-            val w = WidgetSnapshot(key, t.title, t.artist, t.album, b.playing, if (kept.artKey == key) key else "", dur, b.positionMs, b.reportedAtMs)
+            // (the plateau's own rule for the source: Quality.source)
+            val src = com.oneuibook.siren.next.state.Quality.source(s)
+            val from = when {
+                src == null -> ""
+                src == com.oneuibook.siren.next.state.Source.YTM && standIn(t.id.local) -> FROM_FALLBACK
+                else -> src.prefix
+            }
+            val w = WidgetSnapshot(key, t.title, t.artist, t.album, b.playing, if (kept.artKey == key) key else "", dur, b.positionMs, b.reportedAtMs, from,
+                s.palette.glow.firstOrNull() ?: 0)
             val steady = kept.key == key && kept.playing == b.playing && kept.durationMs == dur && kept.atMs > 0 &&
                 kotlin.math.abs(kept.positionAt(b.reportedAtMs) - b.positionMs) < DRIFT_MS
             return if (steady) w.copy(positionMs = kept.positionMs, atMs = kept.atMs) else w

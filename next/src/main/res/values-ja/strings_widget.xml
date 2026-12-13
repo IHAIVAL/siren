@@ -12,4 +12,5 @@
     <string name="widget_card_description">カバーと曲の情報、プレーヤーのボタン、歌詞と次に再生</string>
     <string name="widget_lyrics">歌詞</string>
     <string name="widget_queue">次に再生</string>
+    <string name="lyrics_size_widget">ホーム画面ウィジェット</string>
 </resources>

@@ -871,7 +871,11 @@ class SirenApp : Application() {
             browse.lyrics.version.collect { if (!first) lyrics.reset(store.value, clearDisk = false); first = false }
         }
         // (2.5.2 B-4) the home screen widgets follow the song, its cover and ▶/⏸; the card (12-13) also its lyrics and 계속 재생
-        com.oneuibook.siren.next.widget.NowPlayingWidget.follow(this, scope, store.state, art.ready, lyrics.lyrics) { id -> lyricOffsets.shiftOf(id) }
+        // (the card's lyrics: the lines timed as the lyrics page times them, another version's moved to this recording;
+        // user 12-13 "위젯 가사 싱크 이상해")
+        com.oneuibook.siren.next.widget.NowPlayingWidget.follow(this, scope, store.state, art.ready, lyrics.lyrics,
+            { s, raw -> com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, s.track?.title, s.track?.durationMs ?: 0L,
+                lyricOffsets.startOf(s.track?.id), null, s.bpm ?: 0f) ?: raw }) { id -> lyricOffsets.shiftOf(id) }
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
         scope.launch {
             // (user 12-12 "커버도 걍 평균값 벹어": while the song's Canvas plays, its averaged still's colours)

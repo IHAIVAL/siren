@@ -15,6 +15,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.toArgb
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.ui.Glyph
 import com.oneuibook.siren.next.ui.Glyphs
@@ -27,8 +28,13 @@ import com.oneuibook.siren.next.ui.Glyphs
  * made here, from the same [Glyphs] the player draws. No player, no app state: values in, views out.
  *
  * The two buttons at the ends turn the card itself (user 12-13 18:04 KST "위젯에서 가사랑 재생중이 나오는거야": they do
- * not open the app): the cover's place shows the lyrics, the line sung now first ([Body.Lyrics]), or the songs that
- * come next ([Body.Queue]); the same button again turns it back to the cover.
+ * not open the app): the cover's place shows the lyrics ([Body.Lyrics]) or the songs that come next ([Body.Queue]);
+ * the same button again turns it back to the cover.
+ *
+ * (user 12-13 20:30–20:33 KST, on the 폴드 울트라: "가사크기 조절좀", a recording of the faces cutting over with "전환
+ * 애니메이션도", "가사 띄웅때도 스크롤 되게") The lyrics are a list the user scrolls, all of the song's lines with the one
+ * sung now large and white, and the list follows the song; every face is in ONE layout, so the launcher keeps the
+ * views and a face comes in over the other ([Shown], [views]).
  */
 object CardLook {
     /** Glyph sizes, dp: ▶/⏸, ⏮ ⏭, and the two at the ends. */
@@ -39,20 +45,29 @@ object CardLook {
     /** The two at the ends: quieter than the transport; white and a little larger while their face shows (the plateau's on / off). */
     const val INK_SIDE = 0xB3FFFFFF.toInt()
     const val SIDE_ON_SCALE = 1.12f
-    /** The lyrics face, dp: the line sung now and its Korean line, the lines after it and theirs, the gap between lines. */
-    const val LYRIC_NOW_DP = 17
-    const val LYRIC_NOW_TRANS_DP = 13
-    const val LYRIC_NEXT_DP = 14
-    const val LYRIC_NEXT_TRANS_DP = 12
-    const val LYRIC_GAP_DP = 7
+    /**
+     * The lyrics face: the line sung now is the size set ([CardLyricSize], user 12-13 "가사크기 조절좀"; it was a fixed
+     * 17), and its Korean line, the lines after it and theirs, and the gap between lines are these parts of it (at 17:
+     * 13, 14, 12 and 7, as they were).
+     */
+    const val LYRIC_NOW_TRANS = 0.76f
+    const val LYRIC_NEXT = 0.82f
+    const val LYRIC_NEXT_TRANS = 0.70f
+    const val LYRIC_GAP = 0.41f
+    fun part(size: Int, of: Float) = Math.round(size * of)
     const val INK_LYRIC_TRANS = 0xD9FFFFFF.toInt()
     const val INK_LYRIC_NEXT = 0x8CFFFFFF.toInt()
     const val INK_LYRIC_NEXT_TRANS = 0x66FFFFFF
-    /** How many lines the lyrics face is given from the one sung now (the view cuts what does not fit). */
-    const val LYRIC_LINES = 8
-    /** How many rows the list is given at most (songs that come next; lines of lyrics with no timing). */
+    /** How many rows a list is given at most: songs that come next, lines of lyrics. */
     const val QUEUE_ROWS = 30
-    const val PLAIN_LINES = 200
+    const val LYRIC_ROWS = 300
+    const val LYRIC_SIDE_DP = 6
+    /**
+     * What of the card's height is not the lyrics, dp (the small song row and the buttons with their gaps), and a
+     * line's height for its size: how many lines the lyrics have room for is worked out from these ([ahead]).
+     */
+    const val PANEL_CHROME_DP = 148
+    const val LINE_HEIGHT = 1.33f
     /** The cover on the card, at most this many pixels a side; its corners as a share of its side. */
     const val COVER_PX = 256
     const val COVER_CORNER = 0.055f
@@ -64,10 +79,10 @@ object CardLook {
     const val BASE = 0xFF24272A.toInt()
 
     /**
-     * What a tap does: each null leaves that part alone (a picture for the launcher's list has none). [open]: the cover
-     * or the small song row; [lyrics], [queue]: the two buttons (they turn the card); [lyricsOpen], [queueOpen]: the
-     * lyrics shown and the list's label (the app's own page of it); [row]: a song of the list, its place filled in
-     * ([EXTRA_ROW]).
+     * What a tap does: each null leaves that part alone (a picture for the launcher's list has none). [open]: the cover,
+     * or the small song row over the list; [lyrics], [queue]: the two buttons (they turn the card); [lyricsOpen],
+     * [queueOpen]: the small song row over the lyrics and the list's label (the app's own page of it; the lyric lines
+     * themselves take no tap, they are scrolled); [row]: a song of the list, its place filled in ([EXTRA_ROW]).
      */
     class Taps(val open: PendingIntent?, val lyrics: PendingIntent?, val previous: PendingIntent?, val toggle: PendingIntent?,
                val next: PendingIntent?, val queue: PendingIntent?, val lyricsOpen: PendingIntent? = null,
@@ -87,14 +102,34 @@ object CardLook {
         data object Cover : Body
 
         /**
-         * The lyrics. [synced]: [lines] from the one sung now ([at]; −1 before the first) follow the song, [flip]
-         * naming which of the two text views shows them (the other one comes in over it at the next line); not
-         * synced: all of [lines] in a list the user scrolls. [note]: said in their place when there are none.
+         * The lyrics: all of [lines] in a list the user scrolls. [synced]: the one sung now ([at]; −1 before the
+         * first) is large and white and the list follows it; not synced: [at] −1, all alike. [note]: said in their
+         * place when there are none. [size]: the line sung now, dp ([CardLyricSize.dp]).
          */
-        data class Lyrics(val lines: List<LyricLine>, val at: Int, val synced: Boolean, val flip: Int = 0, val note: String = "") : Body
+        data class Lyrics(val lines: List<LyricLine>, val at: Int, val synced: Boolean, val note: String = "",
+            val size: Int = CardLyricSize.DEFAULT) : Body
 
         /** The songs that come next under [label]; [note] when there are none. */
         data class Queue(val label: String, val rows: List<QueueRow>, val note: String) : Body
+    }
+
+    /**
+     * Which of the layout's children a body shows: [face] of widget_card_faces (the cover, the panel) and, on the
+     * panel, [part] of widget_card_parts (the lyrics, the songs that come next, a note). What a card showed before
+     * ([views]' from) decides whether the new one comes in over it or is simply there.
+     */
+    data class Shown(val face: Int, val part: Int)
+
+    const val FACE_COVER = 0
+    const val FACE_PANEL = 1
+    const val PART_LYRICS = 0
+    const val PART_QUEUE = 1
+    const val PART_NOTE = 2
+
+    fun shown(b: Body): Shown = when (b) {
+        Body.Cover -> Shown(FACE_COVER, -1)
+        is Body.Lyrics -> Shown(FACE_PANEL, if (b.lines.isEmpty()) PART_NOTE else PART_LYRICS)
+        is Body.Queue -> Shown(FACE_PANEL, if (b.rows.isEmpty()) PART_NOTE else PART_QUEUE)
     }
 
     /**
@@ -141,7 +176,7 @@ object CardLook {
      * The bar widget (4 x 1) in the card's look (user card 12-13 "같은 모양으로 바꾸기"): the same surface, dimmed
      * cover and glyphs; the cover, title and artist, then ⏮ ▶/⏸ ⏭. [taps]: open, previous, toggle and next are used.
      */
-    fun bar(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?): RemoteViews {
+    fun bar(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs): RemoteViews {
         val d = c.resources.displayMetrics.density
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing)
         if (w.hasSong) {
@@ -159,6 +194,9 @@ object CardLook {
             v.setImageViewResource(R.id.widget_back, android.R.color.transparent)
         }
         v.setImageViewBitmap(R.id.widget_prev, glyph(Glyph.PREV, (BAR_SKIP_DP * d).toInt(), INK))
+        // (where it plays from: the round mark before the artist; nothing when it is not known)
+        from(v, c, R.id.widget_from, w, FROM_SMALL_DP)
+        played(v, R.id.widget_played, w, positionMs, w.durationMs)
         v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, (BAR_TOGGLE_DP * d).toInt(), INK))
         v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, (BAR_SKIP_DP * d).toInt(), INK))
         v.setContentDescription(R.id.widget_toggle, c.getString(if (w.playing) R.string.widget_pause else R.string.widget_play))
@@ -171,15 +209,90 @@ object CardLook {
         return v
     }
 
+    /** The source's round mark before the artist, dp: under the cover, and in the small song row and on the bar. */
+    const val FROM_DP = 15
+    const val FROM_SMALL_DP = 13
+
+    /**
+     * The played part (user 12-13 "내가 준 레퍼런스 위젯은 우리 하단바 동작처럼 앨범색 채우기로 재생 시간 보여줌"): the
+     * widget's surface fills from its left end in the cover's colour as the song goes, as the app's music bar does.
+     * [PLAYED_MAX]: the fill's steps; [PLAYED_SHOW]: how much of the colour shows over the dark surface.
+     */
+    const val PLAYED_MAX = 1000
+    const val PLAYED_SHOW = 0.30f
+
+    /** How far the song is, of [PLAYED_MAX] (0 with no length). */
+    fun played(positionMs: Long, durationMs: Long): Int =
+        if (durationMs <= 0) 0 else (positionMs.coerceIn(0, durationMs) * PLAYED_MAX / durationMs).toInt()
+
+    /**
+     * The fill's colour for the cover's [tint] (0: none known, a plain light wash): the cover's hue, never too dark to
+     * be seen on the card's dark surface nor a glare, let through at [PLAYED_SHOW].
+     */
+    fun playedInk(tint: Int): Int {
+        val a = (PLAYED_SHOW * 255).toInt()
+        if (tint == 0) return android.graphics.Color.argb(a / 2, 255, 255, 255)
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(tint, hsv)
+        hsv[1] = hsv[1].coerceAtMost(0.80f); hsv[2] = hsv[2].coerceIn(0.62f, 0.90f)
+        return android.graphics.Color.HSVToColor(a, hsv)
+    }
+
+    private fun played(v: RemoteViews, id: Int, w: WidgetSnapshot, positionMs: Long, durationMs: Long) {
+        v.setProgressBar(id, PLAYED_MAX, if (w.hasSong) played(positionMs, durationMs) else 0, false)
+        v.setColorStateList(id, "setProgressTintList", android.content.res.ColorStateList.valueOf(playedInk(w.tint)))
+    }
+
+    /**
+     * Only the played part, for a widget that shows the song already ([card]: the card, else the bar): sent as the
+     * song goes ([per]: of [PLAYED_MAX]).
+     */
+    fun playedStep(c: Context, card: Boolean, per: Int): RemoteViews =
+        RemoteViews(c.packageName, if (card) R.layout.widget_now_playing_card else R.layout.widget_now_playing).apply {
+            setProgressBar(if (card) R.id.widget_card_played else R.id.widget_played, PLAYED_MAX, per.coerceIn(0, PLAYED_MAX), false)
+        }
+
+    private fun from(v: RemoteViews, c: Context, id: Int, w: WidgetSnapshot, dp: Int) {
+        val mark = if (w.hasSong) fromMark(w.from, (dp * c.resources.displayMetrics.density).toInt()) else null
+        v.setViewVisibility(id, if (mark != null) View.VISIBLE else View.GONE)
+        if (mark != null) {
+            v.setImageViewBitmap(id, mark)
+            v.setContentDescription(id, fromName(c, w.from))
+        }
+    }
+
+    /**
+     * Where the song plays from ([WidgetSnapshot.from]) as the plateau's quality line marks it: the service's colour
+     * with its glyph ([com.oneuibook.siren.next.browse.SourceMark], one look for the app). Null when it is not known.
+     */
+    fun fromMark(from: String, px: Int): Bitmap? {
+        val src = com.oneuibook.siren.next.state.Source.ofPrefix(if (from == WidgetSnapshot.FROM_FALLBACK) com.oneuibook.siren.next.state.Source.YTM.prefix else from) ?: return null
+        val m = com.oneuibook.siren.next.browse.SourceMark.of(src)
+        val side = maxOf(1, px)
+        val b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(b)
+        cv.drawCircle(side / 2f, side / 2f, side / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = m.bg.toArgb() })
+        com.oneuibook.siren.next.browse.BIcons.draw(cv, m.icon, side / 2f, side / 2f, side * com.oneuibook.siren.next.browse.SourceMark.GLYPH, m.ink.toArgb())
+        return b
+    }
+
+    /** The source's name as the app says it elsewhere (the navigation's source names, the plateau's fallback words); "" not known. */
+    fun fromName(c: Context, from: String): String = when (from) {
+        com.oneuibook.siren.next.state.Source.SPOTIFY.prefix -> c.getString(R.string.nav_source_spotify)
+        com.oneuibook.siren.next.state.Source.YTM.prefix -> c.getString(R.string.nav_source_ytm)
+        WidgetSnapshot.FROM_FALLBACK -> c.getString(R.string.playing_from_fallback)
+        com.oneuibook.siren.next.state.Source.LOCAL.prefix -> c.getString(R.string.nav_source_local)
+        else -> ""
+    }
+
     /** "02:03", "1:02:03": as the elapsed time beside it is written. */
     fun time(ms: Long): String = android.text.format.DateUtils.formatElapsedTime(ms.coerceAtLeast(0) / 1000)
 
     /**
-     * The lyrics face's text: the line sung now ([at]) large and white with its Korean line under it, then the lines
-     * after it, smaller and dim, each with its own. Before the first line ([at] −1) all are dim. Spans a RemoteViews
-     * can carry (size, colour, bold).
+     * One line of the lyrics as its row shows it: the line and its Korean line under it, large and white when it is
+     * the one sung now, smaller and dim otherwise. Spans a RemoteViews can carry.
      */
-    fun lyricText(lines: List<LyricLine>, at: Int): CharSequence {
+    fun lyricLine(l: LyricLine, now: Boolean, size: Int = CardLyricSize.DEFAULT): CharSequence {
         val out = SpannableStringBuilder()
         fun put(t: String, dp: Int, ink: Int, bold: Boolean) {
             val from = out.length
@@ -188,30 +301,57 @@ object CardLook {
             out.setSpan(ForegroundColorSpan(ink), from, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (bold) out.setSpan(StyleSpan(android.graphics.Typeface.BOLD), from, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        val first = at.coerceAtLeast(0)
-        for (i in first until minOf(lines.size, first + LYRIC_LINES)) {
-            val l = lines[i]
-            val now = i == at
-            if (out.isNotEmpty()) { out.append("\n"); put("\n", LYRIC_GAP_DP, 0, false) }
-            put(l.text, if (now) LYRIC_NOW_DP else LYRIC_NEXT_DP, if (now) INK else INK_LYRIC_NEXT, now)
-            if (!l.trans.isNullOrBlank()) {
-                out.append("\n")
-                put(l.trans, if (now) LYRIC_NOW_TRANS_DP else LYRIC_NEXT_TRANS_DP, if (now) INK_LYRIC_TRANS else INK_LYRIC_NEXT_TRANS, false)
-            }
+        put(l.text, if (now) size else part(size, LYRIC_NEXT), if (now) INK else INK_LYRIC_NEXT, now)
+        if (!l.trans.isNullOrBlank()) {
+            out.append("\n")
+            put(l.trans, part(size, if (now) LYRIC_NOW_TRANS else LYRIC_NEXT_TRANS), if (now) INK_LYRIC_TRANS else INK_LYRIC_NEXT_TRANS, false)
         }
         return out
     }
 
-    private fun flipText(flip: Int) = if (flip % 2 == 0) R.id.widget_card_lyric_a else R.id.widget_card_lyric_b
+    /**
+     * How many lines after the one sung now the list is asked to show. A widget's list can only be told "bring this
+     * row into view" (it stops as soon as the row is inside, at the foot when it came from below), so the row asked for
+     * is the one this many after the line sung now: the sung line then rests near the top, one line already sung over
+     * it when there is room for four or more. [heightDp]: the card's height (0: not known, room for four is taken);
+     * [trans]: the lines have Korean lines under them.
+     */
+    fun ahead(heightDp: Int, size: Int, trans: Boolean): Int {
+        val row = size * LINE_HEIGHT + (if (trans) part(size, LYRIC_NEXT_TRANS) * LINE_HEIGHT else 0f) + part(size, LYRIC_GAP)
+        val fit = if (heightDp <= 0) 4 else ((heightDp - PANEL_CHROME_DP) / row).toInt().coerceAtLeast(1)
+        return (fit - 1 - (if (fit >= 4) 1 else 0)).coerceAtLeast(0)
+    }
+
+    /** The row the lyrics list is brought to for [b] on a card [heightDp] high: see [ahead]; lyrics with no timing start at their top. */
+    fun scrollTo(b: Body.Lyrics, heightDp: Int): Int = when {
+        b.lines.isEmpty() -> -1
+        !b.synced || b.at < 0 -> 0
+        else -> (b.at + ahead(heightDp, b.size, b.lines.any { !it.trans.isNullOrBlank() })).coerceAtMost(minOf(b.lines.size, LYRIC_ROWS) - 1)
+    }
+
+    private fun lyricRows(c: Context, b: Body.Lyrics): RemoteViews.RemoteCollectionItems {
+        val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
+        // (the gap between lines grows with them: half of it over and under each)
+        val d = c.resources.displayMetrics.density
+        val side = (LYRIC_SIDE_DP * d).toInt()
+        val gap = (part(b.size, LYRIC_GAP) * d / 2f).toInt()
+        b.lines.take(LYRIC_ROWS).forEachIndexed { i, l ->
+            val r = RemoteViews(c.packageName, R.layout.widget_card_lyric_row)
+            r.setTextViewText(R.id.widget_card_lyric_row, lyricLine(l, b.synced && i == b.at, b.size))
+            r.setViewPadding(R.id.widget_card_lyric_row, side, gap, side, gap)
+            items.addItem(i.toLong(), r)
+        }
+        return items.build()
+    }
 
     /**
-     * Only the next line of the lyrics face, for a card that already shows it: the text goes into the view that is
-     * not showing and that one comes in ([Body.Lyrics.flip] is the new one). Nothing else is sent again.
+     * Only the lyrics of a card that already shows them, as the next line comes: the lines again (the one sung now is
+     * another) and the row to bring into view ([scrollTo]; −1: the list stays where it is). Nothing else is sent again.
      */
-    fun lyricStep(c: Context, b: Body.Lyrics): RemoteViews {
-        val v = RemoteViews(c.packageName, R.layout.widget_now_playing_card_panel)
-        v.setTextViewText(flipText(b.flip), lyricText(b.lines, b.at))
-        v.setDisplayedChild(R.id.widget_card_lyric_flip, b.flip % 2)
+    fun lyricStep(c: Context, b: Body.Lyrics, scrollTo: Int): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.widget_now_playing_card)
+        v.setRemoteAdapter(R.id.widget_card_lyric_list, lyricRows(c, b))
+        if (scrollTo >= 0) v.setScrollPosition(R.id.widget_card_lyric_list, scrollTo)
         return v
     }
 
@@ -223,30 +363,19 @@ object CardLook {
         return r
     }
 
-    /** What is above the buttons on the lyrics and queue faces. */
-    private fun panel(c: Context, v: RemoteViews, b: Body, taps: Taps?) {
-        var text = false; var list = false; var note = ""
-        var label = ""
+    /** What the panel shows over the buttons: the lyrics or the songs that come next, or a note in their place. */
+    private fun panel(c: Context, v: RemoteViews, b: Body, taps: Taps?, scrollTo: Int) {
         when (b) {
-            is Body.Lyrics -> when {
-                b.lines.isEmpty() -> note = b.note
-                b.synced -> {
-                    text = true
-                    v.setTextViewText(flipText(b.flip), lyricText(b.lines, b.at))
-                    v.setDisplayedChild(R.id.widget_card_lyric_flip, b.flip % 2)
-                    taps?.lyricsOpen?.let { v.setOnClickPendingIntent(R.id.widget_card_lyric_flip, it) }
+            is Body.Lyrics -> {
+                if (b.lines.isEmpty()) v.setTextViewText(R.id.widget_card_empty, b.note) else {
+                    v.setRemoteAdapter(R.id.widget_card_lyric_list, lyricRows(c, b))
+                    if (scrollTo >= 0) v.setScrollPosition(R.id.widget_card_lyric_list, scrollTo)
                 }
-                else -> {
-                    list = true
-                    val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
-                    b.lines.take(PLAIN_LINES).forEachIndexed { i, l -> items.addItem(i.toLong(), row(c, l.text, l.trans)) }
-                    v.setRemoteAdapter(R.id.widget_card_list, items.build())
-                }
+                (taps?.lyricsOpen ?: taps?.open)?.let { v.setOnClickPendingIntent(R.id.widget_card_small, it) }
             }
             is Body.Queue -> {
-                label = b.label
-                if (b.rows.isEmpty()) note = b.note else {
-                    list = true
+                v.setTextViewText(R.id.widget_card_label, b.label)
+                if (b.rows.isEmpty()) v.setTextViewText(R.id.widget_card_empty, b.note) else {
                     val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(1)
                     b.rows.take(QUEUE_ROWS).forEachIndexed { i, q ->
                         val r = row(c, q.title, q.artist)
@@ -256,40 +385,55 @@ object CardLook {
                     v.setRemoteAdapter(R.id.widget_card_list, items.build())
                     taps?.row?.let { v.setPendingIntentTemplate(R.id.widget_card_list, it) }
                 }
+                taps?.queueOpen?.let { v.setOnClickPendingIntent(R.id.widget_card_label, it) }
+                taps?.open?.let { v.setOnClickPendingIntent(R.id.widget_card_small, it) }
             }
             Body.Cover -> {}
         }
-        v.setViewVisibility(R.id.widget_card_lyric_flip, if (text) View.VISIBLE else View.GONE)
-        v.setViewVisibility(R.id.widget_card_list, if (list) View.VISIBLE else View.GONE)
-        v.setViewVisibility(R.id.widget_card_empty, if (!text && !list) View.VISIBLE else View.GONE)
-        v.setTextViewText(R.id.widget_card_empty, note)
-        v.setViewVisibility(R.id.widget_card_label, if (label.isEmpty()) View.GONE else View.VISIBLE)
-        v.setTextViewText(R.id.widget_card_label, label)
-        if (label.isNotEmpty()) taps?.queueOpen?.let { v.setOnClickPendingIntent(R.id.widget_card_label, it) }
+    }
+
+    private val FACES = intArrayOf(R.id.widget_card_open, R.id.widget_card_panel)
+    private val PARTS = intArrayOf(R.id.widget_card_lyric_list, R.id.widget_card_queue_part, R.id.widget_card_empty)
+
+    /**
+     * One of a flipper's children shown. [turn]: it comes in over the one showing (the flipper's own animations);
+     * otherwise it is simply there. Only a change is animated: a flipper told to show the child it shows already
+     * runs that child's coming in again, so a card drawn again as it is (the song's place reported, ▶/⏸) would blink.
+     */
+    private fun show(v: RemoteViews, flipper: Int, kids: IntArray, index: Int, turn: Boolean) {
+        if (turn) v.setDisplayedChild(flipper, index)
+        else kids.forEachIndexed { i, id -> v.setViewVisibility(id, if (i == index) View.VISIBLE else View.GONE) }
     }
 
     /**
      * The card for [w] at [positionMs] ([nowMs]: the elapsed-realtime clock now; the elapsed time runs by itself while
-     * it plays), showing [body] above its buttons. [art] null: no cover, the card's plain surface.
+     * it plays), showing [body] above its buttons. [art] null: no cover, the card's plain surface. [from]: what the
+     * card shows now, when known: another face or part comes in over it (user 12-13 "전환 애니메이션도"); null: drawn as
+     * it is. [scrollTo]: the row the lyrics are brought to (−1: left where the user has them).
      */
-    fun views(c: Context, w: WidgetSnapshot, art: Bitmap?, positionMs: Long, durationMs: Long, nowMs: Long, taps: Taps?, body: Body = Body.Cover): RemoteViews {
+    fun views(c: Context, w: WidgetSnapshot, art: Bitmap?, positionMs: Long, durationMs: Long, nowMs: Long, taps: Taps?, body: Body = Body.Cover,
+              from: Shown? = null, scrollTo: Int = -1): RemoteViews {
         val d = c.resources.displayMetrics.density
-        val v = RemoteViews(c.packageName, if (body is Body.Cover) R.layout.widget_now_playing_card else R.layout.widget_now_playing_card_panel)
-        if (body !is Body.Cover) panel(c, v, body, taps)
-        if (w.hasSong) {
-            v.setTextViewText(R.id.widget_card_title, w.title)
-            v.setTextViewText(R.id.widget_card_artist, w.artist)
-        } else {
-            v.setTextViewText(R.id.widget_card_title, c.getString(R.string.widget_nothing_playing))
-            v.setTextViewText(R.id.widget_card_artist, c.getString(R.string.widget_open_app))
-        }
+        val v = RemoteViews(c.packageName, R.layout.widget_now_playing_card)
+        // (what the new face shows first, then the face: it comes in with its words in place)
+        panel(c, v, body, taps, scrollTo)
+        val title = if (w.hasSong) w.title else c.getString(R.string.widget_nothing_playing)
+        val artist = if (w.hasSong) w.artist else c.getString(R.string.widget_open_app)
+        v.setTextViewText(R.id.widget_card_title, title); v.setTextViewText(R.id.widget_card_small_title, title)
+        v.setTextViewText(R.id.widget_card_artist, artist); v.setTextViewText(R.id.widget_card_small_artist, artist)
         if (art != null) {
-            v.setImageViewBitmap(R.id.widget_card_art, cover(art))
+            // (one bitmap for both covers: a RemoteViews carries the same bitmap once)
+            val cover = cover(art)
+            v.setImageViewBitmap(R.id.widget_card_art, cover); v.setImageViewBitmap(R.id.widget_card_small_art, cover)
             v.setImageViewBitmap(R.id.widget_card_back, backdrop(art))
         } else {
             v.setImageViewResource(R.id.widget_card_art, R.drawable.widget_card_art_default)
+            v.setImageViewResource(R.id.widget_card_small_art, R.drawable.widget_card_art_default)
             v.setImageViewResource(R.id.widget_card_back, android.R.color.transparent)
         }
+        val to = shown(body)
+        if (to.face == FACE_PANEL) show(v, R.id.widget_card_parts, PARTS, to.part, from != null && from.face == FACE_PANEL && from.part != to.part)
+        show(v, R.id.widget_card_faces, FACES, to.face, from != null && from.face != to.face)
         fun side(on: Boolean, g: Glyph) = glyph(g, (SIDE_DP * d * (if (on) SIDE_ON_SCALE else 1f)).toInt(), if (on) INK else INK_SIDE)
         v.setImageViewBitmap(R.id.widget_card_lyrics, side(body is Body.Lyrics, Glyph.LYRICS))
         v.setImageViewBitmap(R.id.widget_card_prev, glyph(Glyph.PREV, (SKIP_DP * d).toInt(), INK))
@@ -300,7 +444,13 @@ object CardLook {
         // (no song: no times at all)
         v.setViewVisibility(R.id.widget_card_elapsed, if (w.hasSong) View.VISIBLE else View.INVISIBLE)
         v.setChronometer(R.id.widget_card_elapsed, nowMs - positionMs.coerceAtLeast(0), null, w.hasSong && w.playing)
-        v.setTextViewText(R.id.widget_card_total, if (w.hasSong && durationMs > 0) time(durationMs) else "")
+        val timed = w.hasSong && durationMs > 0
+        v.setTextViewText(R.id.widget_card_total, if (timed) time(durationMs) else "")
+        v.setViewVisibility(R.id.widget_card_time_sep, if (timed) View.VISIBLE else View.GONE)
+        // (where it plays from: the plateau's round mark before the artist, under the cover and in the small song row)
+        from(v, c, R.id.widget_card_from, w, FROM_DP)
+        from(v, c, R.id.widget_card_small_from, w, FROM_SMALL_DP)
+        played(v, R.id.widget_card_played, w, positionMs, durationMs)
         if (taps != null) {
             taps.open?.let { v.setOnClickPendingIntent(R.id.widget_card_open, it) }
             taps.lyrics?.let { v.setOnClickPendingIntent(R.id.widget_card_lyrics, it) }

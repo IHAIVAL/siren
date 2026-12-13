@@ -12,4 +12,5 @@
     <string name="widget_card_description">커버와 곡 정보, 플레이어 버튼, 가사와 이어서 재생</string>
     <string name="widget_lyrics">가사</string>
     <string name="widget_queue">이어서 재생</string>
+    <string name="lyrics_size_widget">홈 화면 위젯</string>
 </resources>
