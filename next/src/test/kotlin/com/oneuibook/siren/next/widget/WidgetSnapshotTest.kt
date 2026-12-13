@@ -57,4 +57,49 @@ class WidgetSnapshotTest {
         w.write(p)
         assertEquals(w, WidgetSnapshot.read(p))
     }
+
+    // ---- the card widget's times (user 12-13)
+
+    private fun at(id: String, playing: Boolean, pos: Long, clock: Long) =
+        PlayerState(track = t(id), playback = Playback(playing = playing, positionMs = pos, reportedAtMs = clock, durationMs = 180_000))
+
+    @Test fun thePlaceRunsOnByItselfWhileItPlays() {
+        val w = WidgetSnapshot.of(at("1", true, 10_000, 1_000), WidgetSnapshot())
+        assertEquals(180_000, w.durationMs)
+        assertEquals(10_000, w.positionAt(1_000))
+        assertEquals(15_000, w.positionAt(6_000))
+        assertEquals("never past the song's end", 180_000, w.positionAt(999_000))
+        // paused: it stays
+        assertEquals(10_000, WidgetSnapshot.of(at("1", false, 10_000, 1_000), WidgetSnapshot()).positionAt(6_000))
+    }
+
+    @Test fun thePlayersSteadyReportsChangeNothing() {
+        val a = WidgetSnapshot.of(at("1", true, 10_000, 1_000), WidgetSnapshot())
+        // five seconds on, the player says 15.2 s: the widget's own clock already has it
+        assertEquals(a, WidgetSnapshot.of(at("1", true, 15_200, 6_000), a))
+        // a seek is taken at once
+        val b = WidgetSnapshot.of(at("1", true, 90_000, 6_000), a)
+        assertEquals(90_000, b.positionAt(6_000))
+        // ⏸ is taken at once, at the place the player names
+        val c = WidgetSnapshot.of(at("1", false, 15_200, 6_000), a)
+        assertFalse(c.playing); assertEquals(15_200, c.positionAt(60_000))
+        // paused, the same place again: nothing changes; another place (a seek while paused): taken
+        assertEquals(c, WidgetSnapshot.of(at("1", false, 15_200, 9_000), c))
+        assertEquals(40_000, WidgetSnapshot.of(at("1", false, 40_000, 9_000), c).positionAt(9_000))
+        // the next song starts from its own place
+        assertEquals(0, WidgetSnapshot.of(at("2", true, 0, 7_000), a).positionAt(7_000))
+    }
+
+    @Test fun theLengthAndThePlaceAreKeptAcrossTheEndOfTheProcessButNotTheClock() {
+        val p = (RuntimeEnvironment.getApplication() as Context).getSharedPreferences(WidgetSnapshot.PREFS, Context.MODE_PRIVATE)
+        p.edit().clear().commit()
+        WidgetSnapshot.of(at("1", true, 10_000, 1_000), WidgetSnapshot()).write(p)
+        val r = WidgetSnapshot.read(p)
+        assertEquals(180_000, r.durationMs); assertEquals(10_000, r.positionMs)
+        assertEquals("another start of the phone has another clock", 0, r.atMs)
+        assertEquals(10_000, r.positionAt(500_000))
+        // with nothing loaded the last song stays, paused where it was
+        val kept = WidgetSnapshot.of(st(null, false), WidgetSnapshot.of(at("1", true, 10_000, 1_000), WidgetSnapshot()))
+        assertFalse(kept.playing); assertEquals(10_000, kept.positionAt(500_000))
+    }
 }
