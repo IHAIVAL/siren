@@ -39,7 +39,9 @@ import com.oneuibook.siren.next.layout.Insets
 import com.oneuibook.siren.next.layout.WindowKind
 import com.oneuibook.siren.next.layout.WindowSpec
 import com.oneuibook.siren.next.settings.Updater
+import com.oneuibook.siren.next.state.Panel
 import com.oneuibook.siren.next.state.PlayerState
+import kotlinx.coroutines.flow.first
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.ui.Dock
 import com.oneuibook.siren.next.ui.BottomBar
@@ -118,6 +120,21 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     // (12-12 item 4: a file opened from another app plays, and the player opens for it)
     val fileOpened by DefaultApp.openPlayer.collectAsState()
     LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); motion.run(motion.open, 1f) } }
+    // (the card widget, user 12-13: a tap on its cover opens the player, its lyrics button the lyrics page, its 이어서 재생
+    // button the queue; a tap that started the app waits a moment for the last queue to come back)
+    val widgetAsk by com.oneuibook.siren.next.widget.WidgetOpen.asked.collectAsState()
+    LaunchedEffect(widgetAsk) {
+        val ask = widgetAsk ?: return@LaunchedEffect
+        com.oneuibook.siren.next.widget.WidgetOpen.taken()
+        if (app.store.value.track == null) kotlinx.coroutines.withTimeoutOrNull(com.oneuibook.siren.next.widget.WidgetOpen.WAIT_MS) { app.store.state.first { it.track != null } }
+        if (app.store.value.track == null) return@LaunchedEffect
+        motion.run(motion.open, 1f).join()
+        when (ask) {
+            com.oneuibook.siren.next.widget.WidgetOpen.Target.PLAYER -> {}
+            com.oneuibook.siren.next.widget.WidgetOpen.Target.LYRICS -> if (motion.second != Panel.LYRICS && !(motion.lyrics.targetValue > 0.5f && motion.sheet.targetValue < 0.5f)) motion.toggleLyrics()
+            com.oneuibook.siren.next.widget.WidgetOpen.Target.QUEUE -> motion.openQueue()
+        }
+    }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalMenus provides menus, com.oneuibook.siren.next.browse.LocalLook provides look) {
     BoxWithConstraints(Modifier.fillMaxSize().menuTouches(menus)) {

@@ -7,4 +7,8 @@
     <color name="widget_text_dim">@android:color/system_neutral2_600</color>
     <color name="widget_accent">@android:color/system_accent1_600</color>
     <color name="widget_on_accent">@android:color/system_accent1_0</color>
+    <!-- the card widget (user 12-13): its own dark surface in both themes, as the player is -->
+    <color name="widget_card_base">#FF24272A</color>
+    <color name="widget_card_text">#FFFFFFFF</color>
+    <color name="widget_card_text_dim">#E6FFFFFF</color>
 </resources>

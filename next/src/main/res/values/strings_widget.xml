@@ -9,4 +9,9 @@
     <string name="widget_pause">Pause</string>
     <string name="widget_previous">Previous song</string>
     <string name="widget_next">Next song</string>
+    <!-- the card widget (user 12-13) -->
+    <string name="widget_card_name">Siren player card</string>
+    <string name="widget_card_description">The cover, the song and the player\'s buttons, with lyrics and up next.</string>
+    <string name="widget_lyrics">Lyrics</string>
+    <string name="widget_queue">Up next</string>
 </resources>

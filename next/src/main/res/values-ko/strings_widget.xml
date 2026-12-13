@@ -8,4 +8,8 @@
     <string name="widget_pause">일시정지</string>
     <string name="widget_previous">이전 곡</string>
     <string name="widget_next">다음 곡</string>
+    <string name="widget_card_name">Siren 플레이어 카드</string>
+    <string name="widget_card_description">커버와 곡 정보, 플레이어 버튼, 가사와 이어서 재생</string>
+    <string name="widget_lyrics">가사</string>
+    <string name="widget_queue">이어서 재생</string>
 </resources>

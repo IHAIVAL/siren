@@ -41,7 +41,7 @@ class NowPlayingWidget : AppWidgetProvider() {
         val v = views(c, w, cover(c, w))
         for (id in ids) m.updateAppWidget(id, v)
         // (a widget just put on the home screen while the app runs: drawn again from the player itself)
-        nudge.value = nudge.value + 1
+        nudge()
     }
 
     companion object {
@@ -56,7 +56,7 @@ class NowPlayingWidget : AppWidgetProvider() {
         fun prefs(c: Context) = c.getSharedPreferences(WidgetSnapshot.PREFS, Context.MODE_PRIVATE)
         fun coverFile(c: Context) = File(File(c.filesDir, "widget").apply { mkdirs() }, "cover.png")
 
-        private fun cover(c: Context, w: WidgetSnapshot): Bitmap? =
+        internal fun cover(c: Context, w: WidgetSnapshot): Bitmap? =
             if (!w.hasArt) null else runCatching { BitmapFactory.decodeFile(coverFile(c).path) }.getOrNull()
 
         /** The widget's views for [w] ([art] null: the default picture). */
@@ -80,7 +80,7 @@ class NowPlayingWidget : AppWidgetProvider() {
         }
 
         /** An explicit, immutable intent to the app's own, not exported, receiver. */
-        private fun action(c: Context, what: String, code: Int): PendingIntent =
+        internal fun action(c: Context, what: String, code: Int): PendingIntent =
             PendingIntent.getBroadcast(c, code, Intent(what).setClass(c, WidgetActions::class.java).setPackage(c.packageName),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
@@ -99,6 +99,7 @@ class NowPlayingWidget : AppWidgetProvider() {
          */
         /** Asks a running app to draw the widget again ([NowPlayingWidget.onUpdate]). */
         private val nudge = kotlinx.coroutines.flow.MutableStateFlow(0)
+        internal fun nudge() { nudge.value = nudge.value + 1 }
 
         private class Frame(val snap: WidgetSnapshot, val cover: Bitmap?, val nudge: Int)
 
@@ -106,6 +107,8 @@ class NowPlayingWidget : AppWidgetProvider() {
             val app = c.applicationContext
             scope.launch {
                 var kept = WidgetSnapshot.read(prefs(app))
+                // (the card as the launcher's widget list shows it: once for each start of the app)
+                withContext(Dispatchers.IO) { NowPlayingCard.preview(app, kept) }
                 // the cover last written to the file, and the smaller copy of it the widget is given
                 var written: Bitmap? = null
                 var small: Bitmap? = null
@@ -115,7 +118,8 @@ class NowPlayingWidget : AppWidgetProvider() {
                     .collect { f ->
                         var w = f.snap
                         val ids = ids(app)
-                        if (ids.isEmpty()) {
+                        val cards = NowPlayingCard.ids(app)
+                        if (ids.isEmpty() && cards.isEmpty()) {
                             // (no widget: only the words are kept, for a widget put on the home screen later)
                             w.write(prefs(app)); kept = w; return@collect
                         }
@@ -136,7 +140,9 @@ class NowPlayingWidget : AppWidgetProvider() {
                             w.write(prefs(app))
                         }
                         kept = w
-                        runCatching { AppWidgetManager.getInstance(app).updateAppWidget(ids, views(app, w, shown)) }
+                        if (ids.isNotEmpty()) runCatching { AppWidgetManager.getInstance(app).updateAppWidget(ids, views(app, w, shown)) }
+                        // (the card widget, user 12-13: the same song, cover and ▶/⏸, with its own look)
+                        if (cards.isNotEmpty()) runCatching { AppWidgetManager.getInstance(app).updateAppWidget(cards, NowPlayingCard.views(app, w, shown)) }
                         delay(THROTTLE_MS)
                     }
             }
