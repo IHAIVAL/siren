@@ -46,6 +46,14 @@ data class YtmItem(
     val videoType: String = "",
 ) {
     val playable: Boolean get() = kind == YtmKind.SONG || kind == YtmKind.VIDEO
+    /**
+     * A video and not a song's own audio: a row of a videos' shelf, or one YouTube Music types as anything but a song's
+     * audio. b106 (user 12-13 "똑같은 괴꽃 검색시 뜨는 정보 차이"): the signed-in phone's search comes as one list without
+     * shelves (self test 15:50), uploads and music videos among the songs, told apart by the type alone.
+     */
+    val isVideo: Boolean get() = kind == YtmKind.VIDEO || (kind == YtmKind.SONG && videoType.isNotEmpty() && !videoType.endsWith("_ATV"))
+    /** A video the artist or the label put up (an official music video), not a listener's upload. */
+    val official: Boolean get() = videoType.endsWith("_OMV") || videoType.endsWith("_OFFICIAL_SOURCE_MUSIC")
 }
 
 /** A search's answer (old SearchBundle). */
@@ -118,6 +126,9 @@ class YtmCatalog(
         const val PARAMS_SONGS = "EgWKAQIIAWoMEAMQBBAJEAoQBRAV"
         /** The Artists filter (old resolveArtistBrowseId). */
         const val PARAMS_ARTISTS = "EgWKAQIgAWoKEAMQBBAJEAoQBQ=="
+        /** The Videos and the Albums filter (b106, the search page's kinds; the Artists filter's form with its own kind). */
+        const val PARAMS_VIDEOS = "EgWKAQIQAWoKEAMQBBAJEAoQBQ=="
+        const val PARAMS_ALBUMS = "EgWKAQIYAWoKEAMQBBAJEAoQBQ=="
 
         /**
          * The only requests this makes: search and browse, and for a signed-in account (YTM mode) the up-next list,
@@ -224,8 +235,10 @@ class YtmCatalog(
         val songs = try { search(q, PARAMS_SONGS) } catch (e: YtmError) { err = e; null }
         if (all == null && songs == null) throw err!!
         val b = YtmParse.SearchBuilder()
-        if (all != null) YtmParse.parseSearch(all, b, songsOnly = false)
+        // (b106: the Songs filter's rows first, in YouTube Music's own order for songs; the plain answer's rows, the top
+        // card's other songs among them, came before them and pushed the searched song down the list)
         if (songs != null) YtmParse.parseSearch(songs, b, songsOnly = true)
+        if (all != null) YtmParse.parseSearch(all, b, songsOnly = false)
         val r = b.build()
         val shape = "top " + (r.top?.kind?.name ?: "-") + ", songs ${r.songs.size}, videos ${r.videos.size}, artists ${r.artists.size}, albums ${r.albums.size}, " +
             "playlists ${r.playlists.size}; plain: " + (if (all == null) "failed" else YtmParse.shape(all)) + "; songs filter: " +
@@ -389,7 +402,10 @@ object YtmParse {
                 YtmKind.SONG, YtmKind.VIDEO -> if (asVideo) {
                     if (songs.none { s -> s.id == it.id } && videos.none { v -> v.id == it.id }) videos += it.copy(kind = YtmKind.VIDEO)
                 } else {
-                    if (songs.none { s -> s.id == it.id }) songs += it
+                    // (a song listed already keeps its place and takes what the other answer's row knows of it and it did
+                    // not: its album's page, its length)
+                    val at = songs.indexOfFirst { s -> s.id == it.id }
+                    if (at < 0) songs += it else songs[at] = filled(songs[at], it)
                     videos.removeAll { v -> v.id == it.id }
                 }
                 YtmKind.ARTIST -> if (artists.none { a -> a.id == it.id }) artists += it
@@ -397,6 +413,10 @@ object YtmParse {
                 YtmKind.PLAYLIST -> if (playlists.none { a -> a.id == it.id }) playlists += it
             }
         }
+
+        private fun filled(a: YtmItem, o: YtmItem) = a.copy(artist = a.artist.ifEmpty { o.artist }, album = a.album.ifEmpty { o.album },
+            albumId = a.albumId.ifEmpty { o.albumId }, artistId = a.artistId.ifEmpty { o.artistId }, thumb = a.thumb.ifEmpty { o.thumb },
+            durationMs = if (a.durationMs > 0) a.durationMs else o.durationMs, videoType = a.videoType.ifEmpty { o.videoType })
 
         /** No songs but videos: the videos stand in as the songs (old). */
         fun build(): YtmSearch {

@@ -45,8 +45,9 @@ class YtmCatalogTest {
         assertEquals("IVE", top!!.title)
         assertEquals(YtmKind.ARTIST, top.kind)
         assertEquals(listOf("UCIVEARTIST01"), r.artists.map { it.id })
-        // the top card's own song, the Songs shelf, then the Songs-filtered search; each video id once
-        assertEquals(listOf("6ZUIwj3FgUY", "Y8JFxS1HlDo", "KkW4bJ9C0eA"), r.songs.map { it.id })
+        // the Songs-filtered search's songs in its own order, then the top card's own song and the Songs shelf; each video
+        // id once (b106, user 12-13 "똑같은 괴꽃 검색시 뜨는 정보 차이": the plain answer's rows stood before the searched song)
+        assertEquals(listOf("Y8JFxS1HlDo", "KkW4bJ9C0eA", "6ZUIwj3FgUY"), r.songs.map { it.id })
         // the official audio upload is the song already listed: only the MV stays a video
         assertEquals(listOf("MVVID123456"), r.videos.map { it.id })
         assertTrue(r.videos.all { it.kind == YtmKind.VIDEO })

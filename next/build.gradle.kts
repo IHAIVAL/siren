@@ -150,9 +150,10 @@ dependencies {
 // animations to run; under Robolectric, Compose keeps the frame clock of the first activity a JVM shows, so after other
 // UI tests nothing would move. It runs in a JVM of its own, right after the other unit tests. So does the lyrics
 // picture test (ui/LyricsShotTest, and ui/CaptionClockTest): the lyrics library lays its lines out off the main thread and shows them on a later
-// frame, which never comes after another UI test.
+// frame, which never comes after another UI test. So do the pages that read their answer off the main thread and draw it
+// when it comes back (the page tests, browse/YtmSearchOrderTest): after another UI test the answer's step never runs.
 tasks.withType<Test>().configureEach {
-    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); excludeTestsMatching("*.AlbumPageTest"); excludeTestsMatching("*.AlbumPageWideTest"); excludeTestsMatching("*.SharedCoverSheetTest"); excludeTestsMatching("*.SearchPeekPageTest"); excludeTestsMatching("*.RailWidthDragTest"); excludeTestsMatching("*.RailWidthLocalDragTest"); isFailOnNoMatchingTests = false }
+    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); excludeTestsMatching("*.LyricsShotTest"); excludeTestsMatching("*.CaptionClockTest"); excludeTestsMatching("*.ListingRetryTest"); excludeTestsMatching("*.ArtistPageTest"); excludeTestsMatching("*.ArtistPageWideTest"); excludeTestsMatching("*.SearchPageTest"); excludeTestsMatching("*.AlbumPageTest"); excludeTestsMatching("*.AlbumPageWideTest"); excludeTestsMatching("*.SharedCoverSheetTest"); excludeTestsMatching("*.SearchPeekPageTest"); excludeTestsMatching("*.RailWidthDragTest"); excludeTestsMatching("*.RailWidthLocalDragTest"); excludeTestsMatching("*.YtmSearchOrderTest"); isFailOnNoMatchingTests = false }
 }
 afterEvaluate {
     val unit = tasks.named<Test>("testDebugUnitTest")
@@ -161,7 +162,7 @@ afterEvaluate {
         group = "verification"
         testClassesDirs = files(provider { unit.get().testClassesDirs })
         classpath = files(provider { unit.get().classpath })
-        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest"); includeTestsMatching("*.AlbumPageTest"); includeTestsMatching("*.AlbumPageWideTest"); includeTestsMatching("*.SharedCoverSheetTest"); includeTestsMatching("*.SearchPeekPageTest"); includeTestsMatching("*.RailWidthDragTest"); includeTestsMatching("*.RailWidthLocalDragTest") }
+        filter { includeTestsMatching("*.BehaviourTest"); includeTestsMatching("*.LyricsShotTest"); includeTestsMatching("*.CaptionClockTest"); includeTestsMatching("*.ListingRetryTest"); includeTestsMatching("*.ArtistPageTest"); includeTestsMatching("*.ArtistPageWideTest"); includeTestsMatching("*.SearchPageTest"); includeTestsMatching("*.AlbumPageTest"); includeTestsMatching("*.AlbumPageWideTest"); includeTestsMatching("*.SharedCoverSheetTest"); includeTestsMatching("*.SearchPeekPageTest"); includeTestsMatching("*.RailWidthDragTest"); includeTestsMatching("*.RailWidthLocalDragTest"); includeTestsMatching("*.YtmSearchOrderTest") }
         setForkEvery(1)
         testLogging { events("failed") }
         mustRunAfter(unit)

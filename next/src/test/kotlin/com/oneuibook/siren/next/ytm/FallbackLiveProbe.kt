@@ -69,4 +69,26 @@ class FallbackLiveProbe {
             }.onFailure { out("error: ${it.javaClass.simpleName}: ${it.message}") }
         }
     }
+
+    /**
+     * b106 (user 12-13 "빗코드 검색결과도 참고"): what YouTube Music answers for each kind's filter of the search page's
+     * tabs, as the app reads it, and the whole answer's songs and videos with their types. Song names only.
+     */
+    @Test fun kindFilters() {
+        assumeTrue(System.getenv("SIREN_LIVE") == "1")
+        val catalog = YtmCatalog(UrlHttp, "ko", "KR")
+        val q = "怪獣の花唄"
+        for ((name, params) in listOf("songs" to YtmCatalog.PARAMS_SONGS, "videos" to YtmCatalog.PARAMS_VIDEOS, "albums" to YtmCatalog.PARAMS_ALBUMS, "artists" to YtmCatalog.PARAMS_ARTISTS)) {
+            out("##### kind filter: $name")
+            runCatching { catalog.searchList(q, params).also { out("$name: ${it.size} rows, kinds ${it.groupingBy { r -> r.kind }.eachCount()}") }.take(6).forEach { out("$name: " + row(it) + " album '${it.album}' ${it.albumId} thumb ${it.thumb.take(60)}") } }
+                .onFailure { out("$name error: ${it.javaClass.simpleName}: ${it.message}") }
+        }
+        out("##### whole answer")
+        runCatching {
+            val r = catalog.search(q)
+            r.songs.take(8).forEach { out("all song: " + row(it)) }
+            r.videos.take(8).forEach { out("all video: " + row(it)) }
+            out("last search: " + catalog.lastSearch)
+        }.onFailure { out("all error: ${it.javaClass.simpleName}: ${it.message}") }
+    }
 }
