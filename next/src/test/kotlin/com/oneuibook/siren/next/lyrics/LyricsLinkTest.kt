@@ -132,8 +132,80 @@ class LyricsLinkTest {
         val (link, pins) = rig()
         link.linkCandidate(t, candB, null)
         val other = (1..5).joinToString("\n") { "completely different line number $it\n전혀 다른 줄 $it" }
-        assertEquals(LyricsLink.Outcome.NOTHING, link.linkText(t, other, shown(pins)))
+        // (b106: said as lines that don't fit, the synced lyrics picked by hand kept)
+        assertEquals(LyricsLink.Outcome.NO_FIT, link.linkText(t, other, shown(pins)))
         assertEquals("B", shown(pins)?.source)
+    }
+
+    private fun namuArticle(lines: List<String>, trans: List<String>) =
+        "<html><head><title>chase - 나무위키</title></head><body>작사 batta<h2>1. 개요</h2><p>batta의 노래</p>" +
+            "<h2>2. 가사</h2><details><summary>[ 가사 보기 ]</summary>" +
+            lines.indices.joinToString("") { lines[it] + "<br>발음 " + it + "<br>" + trans[it] + "<br>" } +
+            "</details><h2>3. 여담</h2></body></html>"
+
+    /**
+     * b106 (user 12-13 "나무위키 가사 있는데 못불러옴", batta "chase"): Siren's own browser showed the Namuwiki article
+     * with its lyrics and "이 가사 연결" said it could not load them; the app's own request for the article got nothing
+     * (namu.wiki refuses requests it takes for a bot). The page on screen is read then, and each step is kept for the
+     * self test.
+     */
+    @Test
+    fun theNamuwikiPageOnScreenIsReadWhenTheAppsOwnRequestGetsNothing() {
+        val (link, pins) = rig()
+        val url = "https://namu.wiki/w/chase(batta)"
+        LyricsLink.HandTrace.clear()
+        assertEquals("the app's own request gets nothing", LyricsLink.Outcome.NOTHING, link.linkAddress(t, url, synced("Auto")))
+        assertTrue(LyricsLink.HandTrace.last, LyricsLink.HandTrace.last.contains("HTTP 404"))
+        assertTrue(LyricsLink.HandTrace.last.endsWith("outcome: NOTHING"))
+        assertNull(pins.shown(t.id.value))
+        // the page on screen: laid on the synced lyrics shown, the timing kept
+        assertEquals(LyricsLink.Outcome.OK, link.linkUrl(t, url, synced("Auto"), namuArticle(jp, ko)))
+        val l = shown(pins)!!
+        assertTrue(l.synced)
+        assertEquals(10_000L, l.lines.first().startMs)
+        assertEquals(ko, l.lines.map { it.trans })
+        val trace = LyricsLink.HandTrace.last
+        assertTrue(trace, trace.contains("read from the page on screen"))
+        assertTrue(trace, trace.contains("4 translated lines"))
+        assertTrue(trace, trace.contains("the lyrics shown: Auto, 4 lines → laid on, 4 translated"))
+        assertTrue(trace, trace.endsWith("outcome: OK"))
+        // a bot check on screen is never read as lyrics
+        assertEquals(LyricsLink.Outcome.NOTHING, link.linkUrl(t, url, synced("Auto"), "<html><head><title>Just a moment...</title></head><body>x</body></html>"))
+        assertTrue(LyricsLink.HandTrace.last.contains("bot check"))
+    }
+
+    /**
+     * b106 (user 12-13 "번역가사 붙이면 싱크 날아가는 경우도 있음", chase again): a page whose lines don't fit the synced
+     * lyrics shown replaced them with its own lines without timing. Now the synced lyrics stay and it is said; a song
+     * that shows no synced lyrics still gets the page's lines as they are.
+     */
+    @Test
+    fun aPageThatDoesNotFitTheSyncedLyricsShownLeavesTheTimingAlone() {
+        val other = listOf("全然違う歌の一行目です", "知らない言葉が並ぶ二行目", "どこにもない三行目の歌詞", "最後に来る四行目の言葉")
+        val (link, pins) = rig(auto = null)
+        val url = "https://namu.wiki/w/chase(batta)"
+        assertEquals(LyricsLink.Outcome.NO_FIT, link.linkUrl(t, url, synced("Auto"), namuArticle(other, ko)))
+        assertNull("nothing saved over the synced lyrics", pins.shown(t.id.value))
+        val trace = LyricsLink.HandTrace.last
+        assertTrue(trace, trace.contains("the lyrics shown: Auto, 4 lines → the page's lines don't match them"))
+        assertTrue(trace, trace.contains("refused: they would replace the synced lyrics shown with lines without timing"))
+        assertTrue(trace, trace.endsWith("outcome: NO_FIT"))
+        // no synced lyrics shown: the page's lines, without timing
+        assertEquals(LyricsLink.Outcome.OK, link.linkUrl(t, url, Lyrics(jp.map { Line(-1, 0, it) }, false, "Plain", 0), namuArticle(other, ko)))
+        assertFalse(shown(pins)!!.synced)
+        assertEquals(other, shown(pins)!!.lines.map { it.text })
+        assertTrue(LyricsLink.HandTrace.last.contains("saved without timing"))
+    }
+
+    /** b106: the browser's page as evaluateJavascript gives it (a JSON string), read as the page's HTML. */
+    @Test
+    fun theBrowsersAnswerIsReadAsThePagesHtml() {
+        val d = com.oneuibook.siren.next.browse.LyricsBrowser::decodeJsString
+        assertEquals("<html><p class=\"a\">君の声\n</p></html>", d("\"<html><p class=\\\"a\\\">\\u541b\\u306e\\u58f0\\n</p></html>\""))
+        assertNull(d("null"))
+        assertNull(d(null))
+        assertNull(d("\"\""))
+        assertNull("too long", d("\"" + "a".repeat(com.oneuibook.siren.next.browse.LyricsBrowser.PAGE_MAX) + "\""))
     }
 
     @Test

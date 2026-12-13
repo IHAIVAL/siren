@@ -55,18 +55,32 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
 
     /** One article by its name; with [artist] the article must name the artist (one a web search found). */
     fun document(doc: String, artist: String?, log: StringBuilder? = null): Match? {
-        val html = get(doc.trim(), 7000) ?: return null
+        val html = get(doc.trim(), 7000, log) ?: return null
+        return fromHtml(html, doc, artist, log)
+    }
+
+    /**
+     * [doc]'s lyrics read from its page as it is at hand: fetched ([document]), or the page the user has open in Siren's
+     * own browser (b106, user 12-13 "나무위키 가사 있는데 못불러옴": the browser showed batta "chase"'s article with its
+     * lyrics, and "이 가사 연결" said it could not load them).
+     */
+    fun fromHtml(html: String, doc: String, artist: String? = null, log: StringBuilder? = null): Match? {
         if (isChallenge(html)) { log?.append("$doc: bot check\n"); return null }
         if (!artist.isNullOrEmpty()) {
             val lower = html.lowercase(Locale.ROOT)
-            if (artistAliases(artist).none { it.length >= 2 && lower.contains(it.lowercase(Locale.ROOT)) }) return null
+            if (artistAliases(artist).none { it.length >= 2 && lower.contains(it.lowercase(Locale.ROOT)) }) { log?.append("$doc: does not name the artist\n"); return null }
         }
-        return parse(html, LyricsText.cleanTitle(doc.replace(Regex("\\s*\\([^)]*\\)\\s*$"), "").trim())).takeIf { it.hasLyrics }
+        val m = parse(html, LyricsText.cleanTitle(doc.replace(Regex("\\s*\\([^)]*\\)\\s*$"), "").trim()))
+        log?.append("$doc: ${html.length} chars, ${m.pairs.size} translated lines, ${m.plain.size} plain lines\n")
+        return m.takeIf { it.hasLyrics }
     }
 
-    private fun get(doc: String, timeout: Int): String? = runCatching {
-        http.get("https://namu.wiki/w/" + URLEncoder.encode(doc, "UTF-8").replace("+", "%20"), emptyMap(), timeout)
-    }.getOrNull()?.takeIf { it.isNotEmpty() }
+    private fun get(doc: String, timeout: Int, log: StringBuilder? = null): String? {
+        val a = runCatching { http.answer("https://namu.wiki/w/" + URLEncoder.encode(doc, "UTF-8").replace("+", "%20"), emptyMap(), timeout) }.getOrNull()
+        val body = a?.body?.takeIf { it.isNotEmpty() }
+        if (body == null) log?.append("$doc: HTTP ${a?.code ?: "failed"}\n")
+        return body
+    }
 
     /** Article names a web search finds for the song, named after it (search order), at most three. */
     private fun namuDocs(web: WebSearch, artist: String, title: String, log: StringBuilder?): List<String> {

@@ -146,7 +146,12 @@ object Pairs {
         // enough, and the page's lines not found are left out, never sung)
         val syncedCovered = covered.count { it }
         val pageEnough = foundChars * 2 >= totalChars
-        if (foundLines < 3 || !pageEnough && syncedCovered * 10 < s.length * 6) return null
+        if (foundLines < 3 || !pageEnough && syncedCovered * 10 < s.length * 6) {
+            // (b106: a page that did not fit is told too, how far it got)
+            runCatching { Log.add("retime ${r.source.ifEmpty { "?" }}: synced ${r.lines.size} lines, page ${pairs.size} lines, found $foundLines" +
+                " (page chars $foundChars/$totalChars, synced chars covered $syncedCovered/${s.length}) → not laid on") }
+            return null
+        }
         val keepAll = keepMissing == Keep.ALL && pageEnough
         // (0.0.15 frame report 4, 裸の勇者 on yure.me: 「力が伴う」 is not in the synced text and was dropped. A line not
         // found between found ones, at most [BETWEEN_RUN] in a row, is the song's own; the head and the foot not found

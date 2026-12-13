@@ -918,6 +918,8 @@ object SelfTest {
                 // (b105, NEO JAPAN ended at ディストピア: where the shown lyrics end, and what the last page-on-synced
                 // passes in this run had and left out; none when the lyrics came from the saved copy)
                 sb.append("\nlast lines: ").append(r.lines.takeLast(3).joinToString(" | ") { l -> com.oneuibook.siren.next.lyrics.Pairs.Log.line(l) })
+                // (b106: the last link by hand in this run, step by step)
+                com.oneuibook.siren.next.lyrics.LyricsLink.HandTrace.last.takeIf { h -> h.isNotEmpty() }?.let { h -> sb.append("\nlast link by hand (this run):\n").append(h) }
                 sb.append("\npage on synced lines (this run):\n").append(com.oneuibook.siren.next.lyrics.Pairs.Log.text().ifEmpty {
                     "none (the lyrics came from the saved copy: lyrics source sheet > 다시 찾기, then run again)" })
                 // (the lyric video reading: what its last look at this song did in this run)

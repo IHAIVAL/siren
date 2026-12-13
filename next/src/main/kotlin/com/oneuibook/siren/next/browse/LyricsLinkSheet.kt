@@ -98,6 +98,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
                     LyricsLink.Outcome.UNSUPPORTED -> status = R.string.lyrics_hook_unsupported
                     LyricsLink.Outcome.NOTHING -> status = R.string.lyrics_hook_failed
                     LyricsLink.Outcome.HAS_TRANS -> status = R.string.lyrics_video_has_trans
+                    LyricsLink.Outcome.NO_FIT -> status = R.string.lyrics_hook_no_fit
                     LyricsLink.Outcome.READING -> { status = R.string.lyrics_video_reading; reading = true }
                 }
             }
@@ -129,7 +130,7 @@ fun LyricsLinkSheet(app: SirenApp, t: Track) {
         SheetRow(stringResource(R.string.lyrics_hook_browser), BIcon.GLOBE) {
             val a = LyricsBrowser.activity(ctx)
             val ok = a != null && LyricsBrowser.open(a, words.trim().ifEmpty { link.defaultQuery(t) }, accent,
-                link = { url -> link.linkUrl(t, url, shown) },
+                link = { url, html -> link.linkUrl(t, url, shown, html) },
                 done = { app.browse.menu.say(R.string.lyrics_hook_done); app.linking = null },
                 reading = { app.browse.menu.say(R.string.lyrics_video_reading) })
             if (!ok) status = R.string.lyrics_hook_failed
