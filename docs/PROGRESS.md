@@ -5776,3 +5776,19 @@ VERSION 2.9.0(새 기능). 연결 코드는 `SecureVault`에, 기능은 기본 �
 - [ ] 카드의 가사·목록 버튼을 눌러도 홈 페이지(다른 위젯, 검색창)가 움직이지 않음
 - [ ] 면이 바뀔 때 나가는 면이 흐려진 뒤 새 면이 나타남(겹치지 않고, 빈 카드가 오래 남지 않음): 커버 ↔ 가사, 커버 ↔ 목록, 가사 ↔ 목록
 - [ ] 2.8.7에서 고친 1초 깜빡임이 다시 생기지 않음
+
+### 2.9.2 축소 플래토 = 재생 중 블록 모양 (12-14, 카드 답 전에 미리 만듦)
+
+사용자 12-14 01:28 KST "태블릿 축소 플래토 정보 표시 잘못됨. 제목, 아티스트 보여줘야지 재생 기기는 중복중임", "축소 플래토 작업 전에
+시안 표시". 첫 시안들(제목·아티스트 한 줄 + 음질, 다른 스레드의 A/B)은 "아니 다 별론데... 원래 지금 재생중 올리면 나오는 축소
+꺼내봐"로 물림. 재생 중 블록(`PlateauRows.mini`) 모양 시안(실제 렌더)에 "더 고칠 게 있음" → "공간 여유가 있어서 조금 제목 폰트와 재생
+표시를 키워도 됨" → 제목 줄 34 → 44dp, ⏮⏯⏭ 0.62 → 0.9(간격도 같은 비율) 시안(/mnt/project-files/mockups/tablet-compact-plateau-raised-2.jpg)을
+카드로 물음.
+
+- 코드: `PlateauRows.compactForm` = `raised(w, f, big = true)`(재생 중 블록과 한 구현, `mini`도 `raised(big = false)`). 큰 쪽은 위의
+  가사 줄 없이 면이 맨 위, 제목 줄 `COMPACT_TITLE_H` 44, 버튼 `COMPACT_TRANSPORT_SCALE` 0.9, 줄 18dp 아래, 막대 20dp 아래, 높이
+  `COMPACT_H` = 115dp(예전 `compactH(form)` 147dp). 출력 기기, 셔플·반복, 시간 없음, 음질은 아티스트 뒤. 제목은 ⏮ 상자 4dp 앞에서 끝남.
+- 테스트: `PlateauRowsTest.compactIsTheRaisedBlockWithTitleAndArtistLarger`(예전 `compactRowsEvenAndSymmetric` 대체: 바뀐 동작),
+  `PlateauShotTest.theSmallPlateauDrawsTitleAndArtistNotTheOutput`(픽셀). 일부러 바꾼 기대값: `LayoutTest` 태블릿 카드 높이
+  `COMPACT_H`, 1:1:1에서 카드 위치(차이만큼 아래)와 커버 위치(차이의 반만큼 아래). 전체 단위 1,369 통과.
+- [실기기] 탭 S10+ 가로 가사 화면, 다음 재생·곡 정보 칸: 제목·아티스트·음질, 큰 ⏮⏯⏭, 기기 이름 없음, 커버와 겹치지 않음.
