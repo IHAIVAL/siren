@@ -5737,3 +5737,8 @@ P2:
   Spotify 줄과 겹치지 않는지 / YouTube Music 곡 넘기기와 위치 이어짐 / Spotify 플레이리스트 넘기기 / 공용 플레이리스트 넘기기 / 기기 곡
   넘기기(같은 파일이 있는 경우, 없는 경우) / 리모컨에서 ⏯ ⏭ 탐색·다른 곡 누르기·이어서 재생 줄 / 돌려받기 / 받는 기기 화면이 꺼진 채
   재생 / Android 17 기기라면 권한 요청.
+
+### 2.9.0 병합 메모 (12-14, `claude/project-thread-lrksn9`)
+
+2.8.7(next-v2.8.7, 6930edee, 12-13 23:48 KST 배포) 위에 `cnjdz6` @e739f91c(Siren 링크 L1+L2, 위 절)를 그대로 올림(fast-forward, 충돌 없음).
+VERSION 2.9.0(새 기능). 연결 코드는 `SecureVault`에, 기능은 기본 꺼짐. 새 권한 `ACCESS_LOCAL_NETWORK`.
