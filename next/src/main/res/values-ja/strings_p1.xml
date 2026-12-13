@@ -128,5 +128,7 @@
     <string name="art_change_iris">円形に広がる</string>
     <string name="art_change_wipe">ワイプ</string>
     <string name="art_change_none">なし</string>
+    <string name="art_change_random">ランダム</string>
+    <string name="art_change_pool">ランダムに入れる種類</string>
     <string name="art_change_note">スワイプで送るときは常に横へスライドします。スライドできない画面（歌詞・キューを開いているとき、2列表示）では、スライドは自動で進むときの種類を使います。</string>
 </resources>

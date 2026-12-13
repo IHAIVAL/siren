@@ -78,6 +78,15 @@ object Looks {
         private set
     var artChangeButton by mutableStateOf(ArtChange.BUTTON_DEFAULT)
         private set
+    /** Random's pool (user 12-13 "토글로 넣고 빼기"): the styles it takes from, all at first. */
+    const val ART_CHANGE_POOL = "art_change_pool"
+    var artChangePool by mutableStateOf(ArtChange.POOL.toSet())
+        private set
+
+    fun setArtChangePool(p: SharedPreferences, style: ArtChange.Style, on: Boolean) {
+        artChangePool = ArtChange.toggled(artChangePool, style, on)
+        p.edit().putString(ART_CHANGE_POOL, ArtChange.poolKeys(artChangePool)).apply()
+    }
 
     fun setArtChange(p: SharedPreferences, button: Boolean, style: ArtChange.Style) {
         val v = if (button) ArtChange.Style.of(style.key, ArtChange.BUTTON_DEFAULT, ArtChange.BUTTON) else ArtChange.Style.of(style.key, ArtChange.AUTO_DEFAULT, ArtChange.AUTO)
@@ -88,6 +97,7 @@ object Looks {
     fun load(p: SharedPreferences) {
         artChangeAuto = ArtChange.Style.of(p.getString(ART_CHANGE_AUTO, null), ArtChange.AUTO_DEFAULT, ArtChange.AUTO)
         artChangeButton = ArtChange.Style.of(p.getString(ART_CHANGE_BUTTON, null), ArtChange.BUTTON_DEFAULT, ArtChange.BUTTON)
+        artChangePool = ArtChange.poolOf(p.getString(ART_CHANGE_POOL, null))
         canvasPosCover = p.getInt(CANVAS_POS_COVER, Math.round(com.oneuibook.siren.next.layout.CanvasFit.POS_COVER * 100)).coerceIn(0, 100)
         canvasPosMain = p.getInt(CANVAS_POS_MAIN, Math.round(com.oneuibook.siren.next.layout.CanvasFit.POS_MAIN * 100)).coerceIn(0, 100)
         canvas = com.oneuibook.siren.next.art.CanvasStore.Mode.of(p.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null))

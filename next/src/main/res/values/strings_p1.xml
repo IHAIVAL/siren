@@ -128,5 +128,7 @@
     <string name="art_change_iris">Circle</string>
     <string name="art_change_wipe">Wipe</string>
     <string name="art_change_none">None</string>
+    <string name="art_change_random">Random</string>
+    <string name="art_change_pool">Styles random takes</string>
     <string name="art_change_note">Swiping the cover always slides it aside. Where the cover cannot slide (lyrics or queue open, two columns), Slide uses the style chosen for songs that move on by themselves.</string>
 </resources>

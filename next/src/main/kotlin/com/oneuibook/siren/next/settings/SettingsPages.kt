@@ -577,6 +577,7 @@ private fun artChangeName(style: com.oneuibook.siren.next.ui.ArtChange.Style): I
     com.oneuibook.siren.next.ui.ArtChange.Style.IRIS -> R.string.art_change_iris
     com.oneuibook.siren.next.ui.ArtChange.Style.WIPE -> R.string.art_change_wipe
     com.oneuibook.siren.next.ui.ArtChange.Style.NONE -> R.string.art_change_none
+    com.oneuibook.siren.next.ui.ArtChange.Style.RANDOM -> R.string.art_change_random
 }
 
 /**
@@ -592,6 +593,19 @@ private fun ArtChangePage(m: BrowseModel) {
             choices.forEachIndexed { i, st ->
                 if (i > 0) GroupSeparator()
                 Option(stringResource(artChangeName(st)), cur == st) { cur = st; Looks.setArtChange(m.prefs, button, st) }
+            }
+        }
+    }
+    // (user 12-13 "랜덤모드 추가(토글로 넣고 빼기)": random's pool, one switch per style, while either setting is on random;
+    // the last one in cannot be taken out)
+    if (Looks.artChangeAuto == com.oneuibook.siren.next.ui.ArtChange.Style.RANDOM || Looks.artChangeButton == com.oneuibook.siren.next.ui.ArtChange.Style.RANDOM) {
+        val pool = Looks.artChangePool
+        Group(stringResource(R.string.art_change_pool)) {
+            com.oneuibook.siren.next.ui.ArtChange.POOL.forEachIndexed { i, st ->
+                if (i > 0) GroupSeparator()
+                GroupRow(stringResource(artChangeName(st)), null) {
+                    OneUiSwitch(st in pool) { on -> Looks.setArtChangePool(m.prefs, st, on) }
+                }
             }
         }
     }

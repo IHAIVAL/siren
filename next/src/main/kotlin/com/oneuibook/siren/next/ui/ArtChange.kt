@@ -30,7 +30,13 @@ object ArtChange {
         /** 쓸어 넘김: a soft upright edge sweeps across. */
         WIPE("wipe", 600),
         /** 없음: at once. */
-        NONE("none", 0);
+        NONE("none", 0),
+        /**
+         * 랜덤 (user 12-13 "곡 전환 애니메이션 랜덤모드 추가(토글로 넣고 빼기)"): each change takes one style of the pool
+         * ([POOL], each put in or taken out with a toggle; all in at first), never the same one twice running when the
+         * pool has more. Resolved at the change by [resolve]: never run as itself.
+         */
+        RANDOM("random", 0);
 
         companion object {
             /** The style stored under [key]; one not known, or not offered in that setting, is [default]. */
@@ -40,11 +46,45 @@ object ArtChange {
     }
 
     /** The auto setting's choices (the button's slide is not one) and its default, the dissolve as before. */
-    val AUTO = listOf(Style.BLOTCH, Style.FADE, Style.PUSH, Style.ZOOM, Style.IRIS, Style.WIPE, Style.NONE)
+    val AUTO = listOf(Style.BLOTCH, Style.FADE, Style.PUSH, Style.ZOOM, Style.IRIS, Style.WIPE, Style.RANDOM, Style.NONE)
     val AUTO_DEFAULT = Style.BLOTCH
     /** The buttons' choices: the slide, then the others but push (the slide is that move already). Default: the slide. */
-    val BUTTON = listOf(Style.SLIDE, Style.BLOTCH, Style.FADE, Style.ZOOM, Style.IRIS, Style.WIPE, Style.NONE)
+    val BUTTON = listOf(Style.SLIDE, Style.BLOTCH, Style.FADE, Style.ZOOM, Style.IRIS, Style.WIPE, Style.RANDOM, Style.NONE)
     val BUTTON_DEFAULT = Style.SLIDE
+
+    /** The styles random can take, each with its toggle (one pool for both settings); all of them in at first. */
+    val POOL = listOf(Style.BLOTCH, Style.FADE, Style.PUSH, Style.ZOOM, Style.IRIS, Style.WIPE)
+
+    /** The pool stored as its styles' keys ("blotch,fade"); null or nothing known: all of [POOL]. */
+    fun poolOf(keys: String?): Set<Style> {
+        val got = keys?.split(',')?.mapNotNull { k -> POOL.firstOrNull { it.key == k.trim() } }?.toSet().orEmpty()
+        return got.ifEmpty { POOL.toSet() }
+    }
+
+    fun poolKeys(pool: Set<Style>): String = POOL.filter { it in pool }.joinToString(",") { it.key }
+
+    /**
+     * [pool] with [style] put in ([on]) or taken out; the last one stays in (random always has one to take).
+     */
+    fun toggled(pool: Set<Style>, style: Style, on: Boolean): Set<Style> {
+        if (style !in POOL) return pool
+        val next = if (on) pool + style else pool - style
+        return next.ifEmpty { pool }
+    }
+
+    /**
+     * The style a change runs: [style] itself, or for [Style.RANDOM] one of [pool] at random, not [last] (the one the
+     * last random change took) when the pool holds another.
+     */
+    fun resolve(style: Style, pool: Set<Style>, last: Style?, rnd: kotlin.random.Random = kotlin.random.Random): Style {
+        if (style != Style.RANDOM) return style
+        val all = POOL.filter { it in pool }.ifEmpty { POOL }
+        val fresh = all.filter { it != last }.ifEmpty { all }
+        return fresh[rnd.nextInt(fresh.size)]
+    }
+
+    /** What the last random change took (so the next one takes another). */
+    var lastRandom: Style? = null
 
     /** The low-power stand-in: a short cross-fade (b68 D3's [Dissolve.FADE_MS]). */
     const val LOW_MS = Dissolve.FADE_MS
@@ -64,7 +104,7 @@ object ArtChange {
      * before) → a 400 ms cross-fade. [Style.NONE] stays none; [Style.SLIDE] is never run here.
      */
     fun effective(style: Style, api: Int, powerSave: Boolean): Run = when {
-        style == Style.NONE || style == Style.SLIDE -> Run(Style.NONE, 0)
+        style == Style.NONE || style == Style.SLIDE || style == Style.RANDOM -> Run(Style.NONE, 0)
         powerSave || (style == Style.BLOTCH && api < 33) -> Run(Style.FADE, LOW_MS)
         else -> Run(style, style.ms)
     }
@@ -92,7 +132,7 @@ object ArtChange {
     /** The leaving face's opacity (the masked styles wipe it with their mask instead and keep it whole). */
     fun leavingAlpha(style: Style, t: Float): Float = when (style) {
         Style.FADE, Style.ZOOM -> 1f - ease(style, t)
-        Style.NONE, Style.SLIDE -> 0f
+        Style.NONE, Style.SLIDE, Style.RANDOM -> 0f
         else -> 1f
     }
 

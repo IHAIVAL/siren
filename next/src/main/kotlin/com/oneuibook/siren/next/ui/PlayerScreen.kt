@@ -449,8 +449,11 @@ fun PlayerScreen(
             val go = Dissolve.wanted(slidIn, prev.track != null && shownId != null, prev.art != null, shown.art != null, motion.open.value >= 0.95f, animationsOn)
             // (2.8.0 plan §3: the buttons' setting for a press, the auto setting for every other change; one rule for low spec)
             val pressDir = artPress.take(android.os.SystemClock.elapsedRealtime())
-            val style = ArtChange.pick(com.oneuibook.siren.next.settings.Looks.artChangeAuto, com.oneuibook.siren.next.settings.Looks.artChangeButton,
+            val picked = ArtChange.pick(com.oneuibook.siren.next.settings.Looks.artChangeAuto, com.oneuibook.siren.next.settings.Looks.artChangeButton,
                 byButton = pressDir != null, canSlide = slidIn)
+            // (12-13 "랜덤모드": random takes one style of its pool, another than last time's)
+            val style = ArtChange.resolve(picked, com.oneuibook.siren.next.settings.Looks.artChangePool, ArtChange.lastRandom)
+            if (picked == ArtChange.Style.RANDOM && go) ArtChange.lastRandom = style
             val run = ArtChange.effective(style, android.os.Build.VERSION.SDK_INT, power?.isPowerSaveMode == true)
             val masked = run.style == ArtChange.Style.BLOTCH
             val dir = pressDir ?: if (shownId != null && shownId == seenBefore) -1 else 1
