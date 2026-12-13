@@ -688,12 +688,13 @@ fun PlayerScreen(
             // (b68 item 1 B2': on the main screens a clip with baked black bands shows its picture alone, fitted as its
             // picture; the cover screen and phones keep the whole file)
             val cropBands = com.oneuibook.siren.next.layout.CanvasFit.cropsBands(kind)
-            // (2.5.0 round CA1: on the phone-shaped windows no live glow: the cover's mirror stays under and round the
-            // clip, the clip's edges fade into it, the plateau is on the cover's colours)
+            // (2.8.2, user 12-13 on b105 with a phone's screenshot "여기 앰비언트 캔버스 평균값 안들어감": the clip's glow, its
+            // frames averaged into one still, is round the clip on every window. 2.5.0 round CA1 had left the
+            // phone-shaped windows on the cover's mirror, so a clip stood on its cover's colours there)
             // (2.5.2 M4: an Apple moving cover is the cover itself moving: in its place and shape, the cover's mirror and
             // colours round it, no glow)
             val onCover = clipShow.face?.onCover == true
-            val glowLive = com.oneuibook.siren.next.layout.CanvasFit.liveGlow(kind) && !onCover
+            val glowLive = !onCover
             // (2.0.3 K1: the clip stands where it rests; while the form changes, its places at either end mixed by the one
             // progress, each end's column and plateau laid out at rest (this frame's own layout where it is at rest))
             val clipRests = com.oneuibook.siren.next.layout.ClipPlace.restsOf(motion.progress, lay) { q ->
@@ -1163,7 +1164,7 @@ fun PlayerScreen(
             // card's place, never the cover: where the card reaches over the cover it does not show through)
             val pl = lay.plateau
             // (a clip showing: the card's ground is its glow where the mirror was, as much as the card lies over the clip's
-            // column, b68 N5; 2.5.0 round CA1: none on the phone-shaped windows, the mirror and the cover's colours stay)
+            // column, b68 N5; none for a moving cover, which is the cover itself)
             val cardK = if (glowLive) clipK * cardOverClip(pl, lay.clipStage) else 0f
             val foldWash = remember(shown.art) { shown.art?.cover?.let { washOf(it) } }
             // (plan B3: the lyrics page's small plateau fades and drops as it leaves, takes no touch once half gone, and is

@@ -592,7 +592,7 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
                file: LBox = fit,
                /** The side and foot soft bands' widths (dp, [com.oneuibook.siren.next.layout.CanvasFit.Placed]). */
                soft: Float = com.oneuibook.siren.next.layout.CanvasFit.SOFT * minOf(fit.w, fit.h), foot: Float = soft,
-               /** 2.5.0 round CA1: false on the phone-shaped windows: no glow, the clip's edges fade into what is under it. */
+               /** False: no glow round it, the clip's edges fade into what is under it (2.5.0 round CA1; since 2.8.2 no window asks for that). */
                glow: Boolean = true,
                /** 2.5.2 M4: a moving cover's corner radius (dp; 0 square corners), clipped to it with no soft edges; -1: a clip. */
                round: Float = -1f) {

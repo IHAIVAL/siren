@@ -65,16 +65,6 @@ object CanvasFit {
     }
 
     /**
-     * 2.5.0 round CA1 (user 12-09, the bar-shaped windows): where the clip's live glow is drawn round it — not on the
-     * phone-shaped windows (a phone, the cover screen, and the same on their sides), where under and beside the clip is
-     * the cover's own blurred mirror and the plateau is on the cover's colours, as without a clip.
-     */
-    fun liveGlow(kind: WindowKind): Boolean = when (kind) {
-        WindowKind.PHONE, WindowKind.SHORT_COVER, WindowKind.PHONE_SIDE, WindowKind.SHORT_SIDE -> false
-        else -> true
-    }
-
-    /**
      * 2.5.0 round item 1 (user 12-09 "커버 스플릿에서도 자르기보단, 좌우 조금 확대해주는게 낫지 않나"): on the split
      * pane beside the pages a banded clip's picture grows past the pane's width until its foot meets the plateau's top,
      * its sides cut by at most this share of its width each (whichever comes first).

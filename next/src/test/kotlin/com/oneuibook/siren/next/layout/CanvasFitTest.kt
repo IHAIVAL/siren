@@ -191,12 +191,6 @@ class CanvasFitTest {
         assertEquals(CanvasFit.placed(c2, 330, 720, 0, 0, true).pic, CanvasFit.placed(c2, 330, 720, 0, 0, true, p2, inColumn = true).pic)
     }
 
-    @Test fun noLiveGlowOnThePhoneShapedWindows() {
-        // (2.5.0 round CA1: a phone and the cover screens, upright or on their sides, keep the cover's mirror round a clip)
-        val phoneShaped = setOf(WindowKind.PHONE, WindowKind.SHORT_COVER, WindowKind.PHONE_SIDE, WindowKind.SHORT_SIDE)
-        for (k in WindowKind.entries) assertEquals(k.name, k !in phoneShaped, CanvasFit.liveGlow(k))
-    }
-
     @Test fun theSplitPaneZoomsABandedPictureToThePlateau() {
         // (2.5.0 round item 1: a square picture in a 375dp split pane: grown until its foot meets the plateau, its sides
         // cut by at most 12 % each; without the zoom, as wide as the pane)
