@@ -2370,8 +2370,9 @@ abstract class BehaviourRig {
         val l = lay()
         val c = l.cover
         val before = shot()
-        // (2.5.0 round CA1: a phone draws no glow round the clip, and the clip itself is blank here, its mirror round it;
-        // the clip is seen by its view and the strength the player draws it at)
+        // (the clip itself is blank here: it is seen by its view and the strength the player draws it at. Its glow, the
+        // frames averaged, is green. 2.8.2, user 12-13 with a phone's screenshot "여기 앰비언트 캔버스 평균값 안들어감": the
+        // glow is round the clip on a phone too, which 2.5.0 round CA1 had taken off)
         fun clipView0(): android.view.TextureView? {
             fun find(v: android.view.View): android.view.TextureView? = when (v) {
                 is android.view.TextureView -> v
@@ -2385,8 +2386,8 @@ abstract class BehaviourRig {
         app.canvas.follow(app.store.value)
         settle(1500)
         var b = shot()
-        check("CV1", "영상 있는 곡: 커버 자리에 영상, 커버 숨김 (폰: 둘레 앰비언트 없음)",
-            app.canvas.ready.value[track.id] != null && clipOn(b) && !green(b, c.cx, c.cy) && clips.live == 1,
+        check("CV1", "영상 있는 곡: 커버 자리에 영상(영상 평균색 앰비언트), 커버 숨김",
+            app.canvas.ready.value[track.id] != null && clipOn(b) && green(b, c.cx, c.cy) && !green(before, c.cx, c.cy) && clips.live == 1,
             "clip=${app.canvas.ready.value[track.id] != null} live=${clips.live} cover=$c k=${com.oneuibook.siren.next.ui.ClipTrace.shownK} view=${clipView0() != null}")
         // (V5: the setting off with the clip on disk: the player as it was, pixel for pixel)
         com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.OFF)
@@ -2401,11 +2402,11 @@ abstract class BehaviourRig {
         val readOn = clips.framesAsked
         val under = l.plateau
         b = shot()
-        // (2.5.0 round CA1, was b65 "플래토 아래·옆도 영상 색": on a phone the cover's mirror stays beside the plateau, as
-        // with Canvas off)
+        // (b65 "플래토 아래·옆도 영상 색", back in 2.8.2 on a phone too: under and beside the plateau is the clip's averaged
+        // colour, not the cover's mirror as with Canvas off)
         val side = LBox(0f, under.t, maxOf(1f, under.l - 1f), under.b)
-        check("CV1b", "폰: 플래토 아래·옆은 영상 색이 아니라 커버 거울 그대로 (CA1)",
-            !green(b, under.l + 4f, under.b + 6f) && !green(b, 6f, l.pane.b - 8f) && diff(off, b, side) < 4f,
+        check("CV1b", "폰도 플래토 아래·옆은 영상 평균색, 커버 거울 아님 (2.8.2)",
+            (green(b, under.l + 4f, under.b + 6f) || green(b, 6f, l.pane.b - 8f)) && diff(off, b, side) > 4f,
             "plateau=$under side diff=${diff(off, b, side)}")
         // (b67, user "빼지 뭐": the small plateau is gone; a tap on the clip changes nothing, the clip staying)
         tap(c.cx, c.t + c.h * 0.3f)
