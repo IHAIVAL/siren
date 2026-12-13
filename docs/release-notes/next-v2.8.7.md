@@ -3,7 +3,7 @@
 Siren은 폴드와 태블릿에 맞춘 음악 앱입니다. Spotify, YouTube Music, 폰에 있는 음악을 한 앱에서 듣고, 펼친 화면에서는 둘러보기와 플레이어를 나란히 씁니다. 싱크 가사와 한국어 번역을 여러 곳에서 찾아 붙여 줍니다.
 아는 분들께 돌리는 개인 프로젝트이고, Spotify·Google(YouTube)·Apple과 관계없는 비공식 앱입니다.
 
-<img src="https://raw.githubusercontent.com/IHAIVAL/siren/next-v2.8.7/docs/readme/split-dark.jpg" width="49%" alt="펼친 화면: 홈과 단어 싱크 가사"> <img src="https://raw.githubusercontent.com/IHAIVAL/siren/next-v2.8.7/docs/readme/full-canvas.jpg" width="49%" alt="전체 화면 플레이어와 Canvas 영상">
+<img src="https://raw.githubusercontent.com/IHAIVAL/siren/next-v2.8.7/docs/readme/split-dark.jpg" width="49%" alt="펼친 화면: 홈과 단어 싱크 가사"> <img src="https://raw.githubusercontent.com/IHAIVAL/siren/main/docs/readme/player-video-cover.jpg" width="49%" alt="전체 화면 플레이어: 영상 커버">
 
 ### 2.8.7 새로 바뀐 점
 
