@@ -6,6 +6,7 @@ import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.PlayContext
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.RepeatMode
+import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import java.util.Random
 
@@ -386,9 +387,19 @@ class MixedQueue(
         if (!isActive) return s
         val now = playingNow()?.trackId() ?: return s
         if (s.track?.id != now) return s
+        val (ctx, after) = place() ?: return s
+        return if (s.context == ctx && s.upNext == after && s.shuffle == shuffle) s else s.copy(context = ctx, upNext = after, shuffle = shuffle)
+    }
+
+    /**
+     * Where the queue plays from and the songs after the one it is on; null when off. Also for a song that plays in the
+     * place of the queue's Spotify song from YouTube Music (폴백 모드's stand-in, 2.8.1): it is still this playlist's.
+     */
+    fun place(): Pair<PlayContext, List<Track>>? {
+        if (!isActive) return null
         val ctx = PlayContext(ContextKind.PLAYLIST, name, art, sourceUri, queue.size)
         val after = (index + 1 until minOf(queue.size, index + 1 + UP_NEXT_MAX)).mapNotNull { queue[it].toTrack() }
-        return if (s.context == ctx && s.upNext == after && s.shuffle == shuffle) s else s.copy(context = ctx, upNext = after, shuffle = shuffle)
+        return ctx to after
     }
 
     /** Whether [id] is the queue's song now (the player's own end handling then stays out of the way). */

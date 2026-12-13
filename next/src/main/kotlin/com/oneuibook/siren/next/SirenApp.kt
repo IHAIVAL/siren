@@ -230,13 +230,15 @@ class SirenApp : Application() {
         lf.standingIn(act.index)
         val song = com.oneuibook.siren.next.local.LocalSong.ofYtm(item)
         standInId = song.trackId
-        standInAfter = lf.after(act.index).mapNotNull { u ->
+        // (a shared playlist's Spotify song: the place and the next songs are that playlist's)
+        val shared = if (::mixed.isInitialized && mixed.isActive) mixed.place() else null
+        standInAfter = shared?.second ?: lf.after(act.index).mapNotNull { u ->
             fb.wanted(u)?.let { com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId.of(com.oneuibook.siren.next.state.Source.SPOTIFY, u.removePrefix("spotify:track:")),
                 it.title, it.artist, it.album, it.durationMs, it.art, albumId = it.albumId) }
         }
         val ctxUri = lf.contextUri
         val known = listOfNotNull(store.value.context, lastSpotifyContext).firstOrNull { ctxUri != null && it.uri == ctxUri }
-        standInContext = known ?: if (ctxUri == null) com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.NONE, count = lf.uris.size)
+        standInContext = shared?.first ?: known ?: if (ctxUri == null) com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.NONE, count = lf.uris.size)
             else com.oneuibook.siren.next.state.PlayContext(if (ctxUri.contains(":album:")) com.oneuibook.siren.next.state.ContextKind.ALBUM
                 else com.oneuibook.siren.next.state.ContextKind.PLAYLIST, uri = ctxUri, count = lf.uris.size)
         play.standingIn = true
@@ -244,7 +246,7 @@ class SirenApp : Application() {
         store.update { standInOverlay(it) }
         val gen = standInGen
         // (the playlist's or album's name and picture, when the player did not have them: read the way its page reads it)
-        if (known == null && ctxUri != null && ::browse.isInitialized) io.execute {
+        if (shared == null && known == null && ctxUri != null && ::browse.isInitialized) io.execute {
             val p = ctxUri.split(":")
             val it = runCatching { com.oneuibook.siren.next.browse.Items.item(browse.spotify.get(if (p[1] == "playlist") "/playlists/${p[2]}" else "/albums/${p[2]}")) }.getOrNull()
             if (it != null) main.post {
