@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One row of the card widget's list: a song that comes next (title, artist), or a line of lyrics with no timing
-     (the line, its Korean line). -->
+<!-- One row of the card widget's list of the songs that come next: the title and the artist. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_card_row"
     android:layout_width="match_parent"

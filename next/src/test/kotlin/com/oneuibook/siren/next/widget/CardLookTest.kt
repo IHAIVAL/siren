@@ -89,80 +89,156 @@ class CardLookTest {
     // ---- the lyrics and queue faces (user 12-13 18:04 KST: the two end buttons turn the card, they do not open the app)
 
     private val lines = listOf(CardLook.LyricLine("첫 줄", "first"), CardLook.LyricLine("둘째 줄"), CardLook.LyricLine("셋째 줄", "third"))
-    private fun under(rv: android.widget.RemoteViews): View = android.appwidget.AppWidgetHostView(c).let { rv.apply(c, it) }
+    /** [rv] as the launcher holds it: under its host view (a list takes its rows, at first and again, only there). */
+    private fun under(rv: android.widget.RemoteViews): View = android.appwidget.AppWidgetHostView(c).let { host -> rv.apply(c, host).also { host.addView(it) } }
 
-    @Test fun theLyricsFaceStartsAtTheLineSungNowLargeAndWhiteWithTheNextOnesDim() {
-        val t = CardLook.lyricText(lines, 1) as android.text.Spanned
-        assertTrue("from the line sung now on", t.toString().startsWith("둘째 줄") && t.toString().contains("셋째 줄") && t.toString().contains("third"))
-        assertTrue("the lines already sung are gone", !t.toString().contains("첫 줄"))
-        fun ink(at: Int) = t.getSpans(at, at + 1, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor
-        fun dp(at: Int) = t.getSpans(at, at + 1, android.text.style.AbsoluteSizeSpan::class.java).single().size
-        assertEquals(CardLook.INK, ink(0)); assertEquals(CardLyricSize.DEFAULT, dp(0))
-        val next = t.toString().indexOf("셋째 줄")
-        assertEquals(CardLook.INK_LYRIC_NEXT, ink(next)); assertEquals(CardLook.part(CardLyricSize.DEFAULT, CardLook.LYRIC_NEXT), dp(next))
-        // before the first line nothing is the sung one
-        val before = CardLook.lyricText(lines, -1) as android.text.Spanned
-        assertTrue(before.toString().startsWith("첫 줄"))
-        assertEquals(CardLook.INK_LYRIC_NEXT, before.getSpans(0, 1, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor)
+    private fun sizes(t: CharSequence) = (t as android.text.Spanned).let { sp -> sp.getSpans(0, sp.length, android.text.style.AbsoluteSizeSpan::class.java).map { it.size to it.dip }.distinct() }
+    private fun lyricList(v: View) = v.findViewById<android.widget.ListView>(R.id.widget_card_lyric_list)
+    /** The text of a row of the lyrics list as the launcher would draw it. */
+    private fun lyricRowView(v: View, i: Int): TextView = lyricList(v).let { it.adapter.getView(i, null, it).findViewById(R.id.widget_card_lyric_row) }
+    private fun lyricRow(v: View, i: Int): CharSequence = lyricRowView(v, i).text
+    private fun vis(v: View, id: Int) = v.findViewById<View>(id).visibility
+
+    @Test fun aLyricLineIsLargeAndWhiteWhenSungAndSmallAndDimOtherwise() {
+        val now = CardLook.lyricLine(lines[0], true) as android.text.Spanned
+        assertEquals("첫 줄\nfirst", now.toString())
+        fun ink(t: android.text.Spanned, at: Int) = t.getSpans(at, at + 1, android.text.style.ForegroundColorSpan::class.java).single().foregroundColor
+        assertEquals(CardLook.INK, ink(now, 0)); assertEquals(CardLook.INK_LYRIC_TRANS, ink(now, now.length - 1))
+        assertEquals(1, now.getSpans(0, 1, android.text.style.StyleSpan::class.java).size)
+        val other = CardLook.lyricLine(lines[0], false) as android.text.Spanned
+        assertEquals(CardLook.INK_LYRIC_NEXT, ink(other, 0)); assertEquals(CardLook.INK_LYRIC_NEXT_TRANS, ink(other, other.length - 1))
+        assertEquals(0, other.getSpans(0, 1, android.text.style.StyleSpan::class.java).size)
+        assertEquals("a line with no Korean line is itself only", "둘째 줄", CardLook.lyricLine(lines[1], true).toString())
     }
 
     // (user 12-13 "가사크기 조절좀": the lines were a fixed 17, small on the card)
     @Test fun theLyricLinesAreTheSizeSetAndTheOtherLinesKeepTheirPartOfIt() {
-        fun sizes(t: CharSequence) = (t as android.text.Spanned).let { sp -> sp.getSpans(0, sp.length, android.text.style.AbsoluteSizeSpan::class.java).map { it.size to it.dip }.distinct() }
-        assertEquals("at 17 they are what they were", listOf(17, 13, 7, 14, 12).map { it to true }, sizes(CardLook.lyricText(lines, 0, 17)))
-        val big = sizes(CardLook.lyricText(lines, 0, 28)).map { it.first }
-        assertEquals(28, big[0]); assertTrue("every part grows with it", big.zip(listOf(17, 13, 7, 14, 12)).all { (n, o) -> n > o })
-        assertEquals("with no size given: the default", CardLyricSize.DEFAULT, sizes(CardLook.lyricText(lines, 0))[0].first)
+        assertEquals("at 17 they are what they were", listOf(17, 13).map { it to true }, sizes(CardLook.lyricLine(lines[0], true, 17)))
+        assertEquals(listOf(14, 12).map { it to true }, sizes(CardLook.lyricLine(lines[0], false, 17)))
+        assertEquals(7, CardLook.part(17, CardLook.LYRIC_GAP))
+        assertEquals(listOf(28, 21), sizes(CardLook.lyricLine(lines[0], true, 28)).map { it.first })
+        assertEquals("with no size given: the default", CardLyricSize.DEFAULT, sizes(CardLook.lyricLine(lines[0], true))[0].first)
         // the size is kept with the card's face, within its ends, and the faces are built with it
         val p = NowPlayingWidget.prefs(c)
         assertEquals(CardLyricSize.DEFAULT, CardLyricSize.read(p))
         try {
             CardLyricSize.write(c, 26); assertEquals(26, CardLyricSize.read(p)); assertEquals(26, CardLyricSize.dp(c))
             val found = com.oneuibook.siren.next.lyrics.LyricsFor.Found(lyr(true))
-            assertEquals(26, (NowPlayingCard.body(c, CardMode.LYRICS, song, CardLive(found, 12_000, emptyList(), "", 0)) as CardLook.Body.Lyrics).size)
+            assertEquals(26, (NowPlayingCard.body(c, CardMode.LYRICS, song, CardLive(found, 12_000, emptyList(), "")) as CardLook.Body.Lyrics).size)
             CardLyricSize.write(c, 99); assertEquals(CardLyricSize.MAX, CardLyricSize.read(p))
             CardLyricSize.write(c, 1); assertEquals(CardLyricSize.MIN, CardLyricSize.read(p))
         } finally { p.edit().clear().commit() }
-        // on the card: the text shown carries the size, and lyrics with no timing have it in their rows
+        // on the card: the rows carry the size, the next line's too, and the gap between lines grows with it
         val v = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Lyrics(lines, 0, true, size = 24)))
-        assertEquals(24, sizes(v.findViewById<TextView>(R.id.widget_card_lyric_a).text)[0].first)
-        val step = CardLook.lyricStep(c, CardLook.Body.Lyrics(lines, 1, true, flip = 1, size = 24))
-        step.reapply(c, v)
-        assertEquals("the next line too", 24, sizes(v.findViewById<TextView>(R.id.widget_card_lyric_b).text)[0].first)
+        assertEquals(24, sizes(lyricRow(v, 0))[0].first)
+        assertEquals(CardLook.part(24, CardLook.LYRIC_NEXT), sizes(lyricRow(v, 1))[0].first)
+        CardLook.lyricStep(c, CardLook.Body.Lyrics(lines, 1, true, size = 24), 1).reapply(c, v)
+        assertEquals("the next line too", 24, sizes(lyricRow(v, 1))[0].first)
+        fun pad(size: Int) = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Lyrics(lines, 0, true, size = size)))
+            .let { card -> lyricRowView(card, 0).paddingTop }
+        assertTrue(pad(30) > pad(14))
     }
 
-    @Test fun theLyricsFaceShowsTheSongSmallTheLinesAndTheSameButtons() {
-        val v = under(CardLook.views(c, song, art(), 47_000, song.durationMs, 0, null, CardLook.Body.Lyrics(lines, 0, true, flip = 1)))
-        assertEquals("제목", v.findViewById<TextView>(R.id.widget_card_title).text.toString())
-        val flip = v.findViewById<android.widget.ViewFlipper>(R.id.widget_card_lyric_flip)
-        assertEquals(View.VISIBLE, flip.visibility); assertEquals(1, flip.displayedChild)
-        assertTrue(v.findViewById<TextView>(R.id.widget_card_lyric_b).text.toString().startsWith("첫 줄"))
-        assertEquals(View.GONE, v.findViewById<View>(R.id.widget_card_list).visibility)
-        assertEquals(View.GONE, v.findViewById<View>(R.id.widget_card_empty).visibility)
+    // (user 12-13 "가사 띄웅때도 스크롤 되게": all of the song's lines in a list, not only the ones from the sung line on)
+    @Test fun theLyricsFaceShowsTheSongSmallAllTheLinesInAListAndTheSameButtons() {
+        val v = under(CardLook.views(c, song, art(), 47_000, song.durationMs, 0, null, CardLook.Body.Lyrics(lines, 1, true)))
+        assertEquals("제목", v.findViewById<TextView>(R.id.widget_card_small_title).text.toString())
+        assertEquals("가수", v.findViewById<TextView>(R.id.widget_card_small_artist).text.toString())
+        assertNotNull(v.findViewById<ImageView>(R.id.widget_card_small_art).drawable)
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_panel)); assertEquals(View.GONE, vis(v, R.id.widget_card_open))
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_lyric_list))
+        assertEquals(View.GONE, vis(v, R.id.widget_card_queue_part)); assertEquals(View.GONE, vis(v, R.id.widget_card_empty))
+        assertEquals("the lines already sung are there too", 3, lyricList(v).adapter.count)
+        assertEquals("첫 줄\nfirst", lyricRow(v, 0).toString())
+        assertEquals("the one sung now is the large one", CardLyricSize.DEFAULT, sizes(lyricRow(v, 1))[0].first)
+        assertEquals(CardLook.part(CardLyricSize.DEFAULT, CardLook.LYRIC_NEXT), sizes(lyricRow(v, 0))[0].first)
+        assertTrue("a line that does not fit fades out at the foot", lyricList(v).isVerticalFadingEdgeEnabled)
         assertEquals("02:03", v.findViewById<TextView>(R.id.widget_card_total).text.toString())
         for (id in intArrayOf(R.id.widget_card_lyrics, R.id.widget_card_prev, R.id.widget_card_toggle, R.id.widget_card_next, R.id.widget_card_queue))
             assertNotNull(v.findViewById<ImageView>(id).drawable)
-        // the next line: only the other text view is filled and shown
-        val step = CardLook.lyricStep(c, CardLook.Body.Lyrics(lines, 1, true, flip = 0))
-        step.reapply(c, v)
-        assertEquals(0, flip.displayedChild)
-        assertTrue(v.findViewById<TextView>(R.id.widget_card_lyric_a).text.toString().startsWith("둘째 줄"))
-        // a line that does not fit fades out at the foot instead of being cut through the middle
-        for (id in intArrayOf(R.id.widget_card_lyric_a, R.id.widget_card_lyric_b)) {
-            val t = v.findViewById<TextView>(id)
-            assertTrue(t.isVerticalFadingEdgeEnabled); assertTrue(t.verticalFadingEdgeLength > 0)
-        }
+        // the next line: the same list, the large line another one
+        CardLook.lyricStep(c, CardLook.Body.Lyrics(lines, 2, true), 2).reapply(c, v)
+        assertEquals(3, lyricList(v).adapter.count)
+        assertEquals(CardLyricSize.DEFAULT, sizes(lyricRow(v, 2))[0].first)
+        assertEquals(CardLook.part(CardLyricSize.DEFAULT, CardLook.LYRIC_NEXT), sizes(lyricRow(v, 1))[0].first)
+        // a very long song: no more rows than a widget should carry
+        val long = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Lyrics((1..400).map { CardLook.LyricLine("줄 $it") }, 0, true)))
+        assertEquals(CardLook.LYRIC_ROWS, lyricList(long).adapter.count)
     }
 
-    @Test fun lyricsWithNoTimingAreAListAndNoLyricsAreSaid() {
+    @Test fun lyricsWithNoTimingHaveNoLargeLineAndNoLyricsAreSaid() {
         val plain = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Lyrics(lines, -1, false)))
-        val list = plain.findViewById<android.widget.ListView>(R.id.widget_card_list)
-        assertEquals(View.VISIBLE, list.visibility); assertEquals(3, list.adapter.count)
-        assertEquals(View.GONE, plain.findViewById<View>(R.id.widget_card_lyric_flip).visibility)
+        assertEquals(View.VISIBLE, vis(plain, R.id.widget_card_lyric_list)); assertEquals(3, lyricList(plain).adapter.count)
+        for (i in 0..2) assertEquals(CardLook.part(CardLyricSize.DEFAULT, CardLook.LYRIC_NEXT), sizes(lyricRow(plain, i))[0].first)
         val none = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Lyrics(emptyList(), -1, false, note = "없음")))
-        assertEquals(View.VISIBLE, none.findViewById<View>(R.id.widget_card_empty).visibility)
+        assertEquals(View.VISIBLE, vis(none, R.id.widget_card_empty))
         assertEquals("없음", none.findViewById<TextView>(R.id.widget_card_empty).text.toString())
-        assertEquals(View.GONE, none.findViewById<View>(R.id.widget_card_list).visibility)
+        assertEquals(View.GONE, vis(none, R.id.widget_card_lyric_list)); assertEquals(View.GONE, vis(none, R.id.widget_card_queue_part))
+    }
+
+    // (the list can only be told "bring this row into view": the row asked for is some lines after the sung one)
+    @Test fun theLyricsListIsBroughtToAFewLinesAfterTheOneSungNow() {
+        // a tall card at the default size, lines with Korean lines: room for four or more, one sung line stays over it
+        val tall = CardLook.ahead(400, 20, true)
+        assertTrue("tall $tall", tall >= 2)
+        assertTrue("fewer lines fit when they are larger", CardLook.ahead(400, 32, true) < tall)
+        assertTrue("more fit without Korean lines", CardLook.ahead(400, 20, false) > tall)
+        assertEquals("a card with room for one line: the sung line itself", 0, CardLook.ahead(200, 32, true))
+        assertEquals("height not known: room for four", 2, CardLook.ahead(0, 20, true))
+        val many = (1..50).map { CardLook.LyricLine("줄 $it", "line $it") }
+        assertEquals(10 + tall, CardLook.scrollTo(CardLook.Body.Lyrics(many, 10, true), 400))
+        assertEquals("never past the last line", 49, CardLook.scrollTo(CardLook.Body.Lyrics(many, 49, true), 400))
+        assertEquals("before the first line: the top", 0, CardLook.scrollTo(CardLook.Body.Lyrics(many, -1, true), 400))
+        assertEquals("no timing: the top", 0, CardLook.scrollTo(CardLook.Body.Lyrics(many, -1, false), 400))
+        assertEquals(-1, CardLook.scrollTo(CardLook.Body.Lyrics(emptyList(), -1, false, note = "없음"), 400))
+    }
+
+    // (user 12-13, a recording of the faces cutting over, "전환 애니메이션도")
+    @Test fun aFaceComesInOverTheOtherOnlyWhenTheCardShowedAnotherOne() {
+        val cover = CardLook.Body.Cover
+        val lyr = CardLook.Body.Lyrics(lines, 0, true)
+        val queue = CardLook.Body.Queue("계속 재생", listOf(CardLook.QueueRow("곡", "가수")), "없음")
+        assertEquals(CardLook.Shown(CardLook.FACE_COVER, -1), CardLook.shown(cover))
+        assertEquals(CardLook.Shown(CardLook.FACE_PANEL, CardLook.PART_LYRICS), CardLook.shown(lyr))
+        assertEquals(CardLook.Shown(CardLook.FACE_PANEL, CardLook.PART_QUEUE), CardLook.shown(queue))
+        assertEquals(CardLook.Shown(CardLook.FACE_PANEL, CardLook.PART_NOTE), CardLook.shown(CardLook.Body.Lyrics(emptyList(), -1, false, note = "없음")))
+        fun card(b: CardLook.Body, from: CardLook.Shown?) = CardLook.views(c, song, art(), 0, song.durationMs, 0, null, b, from)
+        val v = under(card(cover, null))
+        val faces = v.findViewById<android.widget.ViewFlipper>(R.id.widget_card_faces)
+        val parts = v.findViewById<android.widget.ViewFlipper>(R.id.widget_card_parts)
+        assertNotNull("the faces have their coming in and going out", faces.inAnimation); assertNotNull(faces.outAnimation)
+        assertNotNull(parts.inAnimation); assertNotNull(parts.outAnimation)
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_open)); assertEquals(View.GONE, vis(v, R.id.widget_card_panel))
+        // (the test runtime's flipper does not animate: what is checked is that the flipper itself is told to turn,
+        // which on a device is its coming-in and going-out animation, and that otherwise it is left alone)
+        assertEquals(0, faces.displayedChild); assertEquals(0, parts.displayedChild)
+        // the lyrics button: the panel comes in over the cover, the lyrics already in it
+        card(lyr, CardLook.shown(cover)).reapply(c, v)
+        assertEquals("the faces' flipper turns to the panel", 1, faces.displayedChild)
+        assertEquals("inside the panel nothing turns", 0, parts.displayedChild)
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_panel)); assertEquals(View.GONE, vis(v, R.id.widget_card_open))
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_lyric_list)); assertEquals(3, lyricList(v).adapter.count)
+        // the same face drawn again (the song's place, ▶/⏸): the flipper is not told again (told the child it shows
+        // already, it would run that child's coming in once more: a blink). Seen by turning it away by hand first.
+        faces.displayedChild = 0
+        card(lyr, CardLook.shown(lyr)).reapply(c, v)
+        assertEquals("the flipper is left alone", 0, faces.displayedChild)
+        assertEquals("and the card is what it should be", View.VISIBLE, vis(v, R.id.widget_card_panel)); assertEquals(View.GONE, vis(v, R.id.widget_card_open))
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_lyric_list))
+        // lyrics to the songs that come next: the panel stays, the list comes in over the lyrics
+        card(queue, CardLook.shown(lyr)).reapply(c, v)
+        assertEquals("the faces' flipper is left alone", 0, faces.displayedChild)
+        assertEquals("the panel's flipper turns to the list", CardLook.PART_QUEUE, parts.displayedChild)
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_panel))
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_queue_part)); assertEquals(View.GONE, vis(v, R.id.widget_card_lyric_list))
+        // back to the cover
+        faces.displayedChild = 1
+        card(cover, CardLook.shown(queue)).reapply(c, v)
+        assertEquals("the faces' flipper turns to the cover", 0, faces.displayedChild)
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_open)); assertEquals(View.GONE, vis(v, R.id.widget_card_panel))
+        // a card the launcher builds anew is simply what it is, whatever it showed before
+        val fresh = under(card(queue, null))
+        assertEquals(View.VISIBLE, vis(fresh, R.id.widget_card_panel)); assertEquals(View.VISIBLE, vis(fresh, R.id.widget_card_queue_part))
     }
 
     @Test fun theQueueFaceListsTheSongsThatComeNextUnderItsLabel() {
@@ -170,11 +246,11 @@ class CardLookTest {
         val v = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Queue("계속 재생 · 플리", rows, "없음")))
         assertEquals("계속 재생 · 플리", v.findViewById<TextView>(R.id.widget_card_label).text.toString())
         val list = v.findViewById<android.widget.ListView>(R.id.widget_card_list)
-        assertEquals(View.VISIBLE, list.visibility)
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_queue_part)); assertEquals(View.GONE, vis(v, R.id.widget_card_lyric_list))
         assertEquals("no more rows than a widget should carry", CardLook.QUEUE_ROWS, list.adapter.count)
         val empty = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Queue("계속 재생", emptyList(), "없음")))
         assertEquals("없음", empty.findViewById<TextView>(R.id.widget_card_empty).text.toString())
-        assertEquals(View.GONE, empty.findViewById<View>(R.id.widget_card_list).visibility)
+        assertEquals(View.GONE, vis(empty, R.id.widget_card_queue_part)); assertEquals(View.VISIBLE, vis(empty, R.id.widget_card_empty))
     }
 
     @Test fun theBarHasTheCardsLookAndThePlayersGlyphs() {
@@ -220,11 +296,35 @@ class CardLookTest {
         assertEquals(-1, plain.at); assertTrue(!plain.synced); assertEquals(2, plain.lines.size)
     }
 
+    // (user 12-13 20:41 KST "위젯 가사 싱크 이상해": 金字塔 - Masterpiece, 5:31, with lyrics of a shorter version; the page
+    // showed 僕が心を亡くす… while the card showed 世界をちょっと傾けた夜でも, two lines later)
+    @Test fun theCardsLineIsThePagesLineWhenTheLyricsAreAnotherVersions() {
+        fun line(at: Long, t: String) = com.oneuibook.siren.next.lyrics.Line(at, text = t)
+        // lyrics of a recording 20 s shorter than the song playing: the page moves them 10 s later
+        val raw = com.oneuibook.siren.next.lyrics.Lyrics(listOf(line(100_000, "하나"), line(104_000, "둘"), line(108_000, "셋"), line(112_000, "넷")), true, srcDurationMs = 311_000)
+        val track = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId("spotify:1"), "제목", "가수", durationMs = 331_000)
+        val s = com.oneuibook.siren.next.state.PlayerState(track = track)
+        val page = com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(raw, track.title, track.durationMs, -1, null, 0f)!!
+        assertEquals("the page times them 10 s later", 110_000L, page.lines[0].startMs)
+        val shownAs = { st: com.oneuibook.siren.next.state.PlayerState, r: com.oneuibook.siren.next.lyrics.Lyrics ->
+            com.oneuibook.siren.next.lyrics.LyricsBorrow.forTrack(r, st.track?.title, st.track?.durationMs ?: 0L, -1, null, 0f) ?: r }
+        val found = NowPlayingWidget.cardLyrics(s, com.oneuibook.siren.next.lyrics.LyricsFor.Found(raw), shownAs)
+        val pos = 111_000L
+        val card = NowPlayingCard.body(c, CardMode.LYRICS, song, CardLive(found, pos, emptyList(), "")) as CardLook.Body.Lyrics
+        assertEquals("the page's line", page.lineAt(pos), card.at); assertEquals(0, card.at)
+        assertEquals("as found they would be two lines ahead", 2, raw.lineAt(pos))
+        // lyrics of the same recording stay the very same object, and what is not lyrics passes through
+        val same = com.oneuibook.siren.next.lyrics.LyricsFor.Found(raw.copy(srcDurationMs = 331_000))
+        assertTrue(NowPlayingWidget.cardLyrics(s, same, shownAs) === same)
+        assertEquals(com.oneuibook.siren.next.lyrics.LyricsFor.Looking, NowPlayingWidget.cardLyrics(s, com.oneuibook.siren.next.lyrics.LyricsFor.Looking, shownAs))
+        assertEquals(null, NowPlayingWidget.cardLyrics(s, null, shownAs))
+    }
+
     @Test fun theFacesSayWhatTheAppHas() {
         val found = com.oneuibook.siren.next.lyrics.LyricsFor.Found(lyr(true))
-        fun live(l: com.oneuibook.siren.next.lyrics.LyricsFor?, next: List<com.oneuibook.siren.next.state.Track> = emptyList(), from: String = "") = CardLive(l, 12_000, next, from, 1)
+        fun live(l: com.oneuibook.siren.next.lyrics.LyricsFor?, next: List<com.oneuibook.siren.next.state.Track> = emptyList(), from: String = "") = CardLive(l, 12_000, next, from)
         assertEquals(CardLook.Body.Cover, NowPlayingCard.body(c, CardMode.COVER, song, live(found)))
-        assertEquals(CardLook.Body.Lyrics(listOf(CardLook.LyricLine("하나", "one"), CardLook.LyricLine("둘")), 0, true, 1), NowPlayingCard.body(c, CardMode.LYRICS, song, live(found)))
+        assertEquals(CardLook.Body.Lyrics(listOf(CardLook.LyricLine("하나", "one"), CardLook.LyricLine("둘")), 0, true), NowPlayingCard.body(c, CardMode.LYRICS, song, live(found)))
         fun note(l: com.oneuibook.siren.next.lyrics.LyricsFor?, w: WidgetSnapshot = song) = (NowPlayingCard.body(c, CardMode.LYRICS, w, l?.let { live(it) }) as CardLook.Body.Lyrics).note
         assertEquals(c.getString(R.string.lyrics_looking), note(com.oneuibook.siren.next.lyrics.LyricsFor.Looking))
         assertEquals("the launcher's own draw as the app starts", c.getString(R.string.lyrics_looking), note(null))

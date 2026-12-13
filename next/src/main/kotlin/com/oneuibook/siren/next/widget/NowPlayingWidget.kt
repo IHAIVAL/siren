@@ -15,6 +15,7 @@ import android.widget.RemoteViews
 import com.oneuibook.siren.next.MainActivity
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.art.Art
+import com.oneuibook.siren.next.lyrics.Lyrics
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.PlayerState
@@ -99,19 +100,31 @@ class NowPlayingWidget : AppWidgetProvider() {
                             val lyr: LyricsFor?, val next: List<Track>, val from: String)
 
         /**
-         * [lyrics]: the songs' lyrics as the app has them; [shiftOf]: a song's own lyric offset (the card's lyrics face
-         * follows the song as the lyrics page does). [scope] runs on the main thread ([CardLook.glyph]).
+         * The lyrics the card shows for [s]: [l] with its lines timed as the player's lyrics page times them
+         * ([shownAs]; user 12-13 "위젯 가사 싱크 이상해": lyrics of another version of the song are moved to this
+         * recording on the page, [com.oneuibook.siren.next.lyrics.LyricsBorrow]; the card had them as they were found,
+         * two lines ahead).
+         */
+        internal fun cardLyrics(s: PlayerState, l: LyricsFor?, shownAs: (PlayerState, Lyrics) -> Lyrics): LyricsFor? =
+            if (l is LyricsFor.Found) shownAs(s, l.lyrics).let { if (it === l.lyrics) l else LyricsFor.Found(it) } else l
+
+        /**
+         * [lyrics]: the songs' lyrics as the app has them; [shownAs]: a song's lyrics with the times the lyrics page
+         * gives them ([cardLyrics]); [shiftOf]: a song's own lyric offset (the card's lyrics face follows the song as
+         * the lyrics page does). [scope] runs on the main thread ([CardLook.glyph]).
          */
         fun follow(c: Context, scope: CoroutineScope, state: StateFlow<PlayerState>, art: StateFlow<Map<TrackId, Art>>,
-                   lyrics: StateFlow<Map<TrackId, LyricsFor>>, shiftOf: (TrackId) -> Long) {
+                   lyrics: StateFlow<Map<TrackId, LyricsFor>>, shownAs: (PlayerState, Lyrics) -> Lyrics, shiftOf: (TrackId) -> Long) {
             val app = c.applicationContext
             scope.launch {
                 var kept = WidgetSnapshot.read(prefs(app))
                 // (the card as the launcher's widget list shows it: once for each start of the app)
                 NowPlayingCard.preview(app, kept, withContext(Dispatchers.IO) { cover(app, kept) })
-                // the lyrics face: the line it shows, which of its two text views shows it, and the look for the next one
-                var lyricAt = -1
-                var flip = 0
+                // the card: the face it was drawn with last (another one comes in over it), the lyric line its list was
+                // brought to last (the list is moved only for another line: in between it is the user's to scroll), and
+                // the look for the next line
+                var face: CardLook.Shown? = null
+                var lyricAt: Pair<String, Int>? = null
                 var tick: kotlinx.coroutines.Job? = null
                 fun lyricPos(s: PlayerState): Long = s.track?.let { s.playback.heardAt(android.os.SystemClock.elapsedRealtime()) - shiftOf(it.id) } ?: 0L
                 // the cover last written to the file, and the smaller copy of it the widget is given
@@ -157,24 +170,34 @@ class NowPlayingWidget : AppWidgetProvider() {
                         // (the card widget, user 12-13: the same song, cover and ▶/⏸, with its own look)
                         var follows = false
                         if (cards.isNotEmpty()) {
-                            val body = NowPlayingCard.body(app, f.mode, w, CardLive(f.lyr, lyricPos(state.value), f.next, f.from, flip))
-                            if (body is CardLook.Body.Lyrics && body.synced) { lyricAt = body.at; follows = w.playing }
-                            runCatching { AppWidgetManager.getInstance(app).updateAppWidget(cards, NowPlayingCard.views(app, w, shown, body)) }
-                        }
-                        // (the lyrics face while the song plays: only the next line is sent, as it comes)
+                            val body = NowPlayingCard.body(app, f.mode, w, CardLive(cardLyrics(state.value, f.lyr, shownAs), lyricPos(state.value), f.next, f.from))
+                            val to = CardLook.shown(body)
+                            val lines = body as? CardLook.Body.Lyrics
+                            val at = lines?.takeIf { it.lines.isNotEmpty() }?.let { w.key to it.at }
+                            // (the list goes to the line sung now when the lyrics come up and when the line or song is another)
+                            val move = at != null && (at != lyricAt || face != to)
+                            follows = lines != null && lines.synced && w.playing
+                            for (id in cards) runCatching {
+                                val row = if (move && lines != null) CardLook.scrollTo(lines, NowPlayingCard.heightDp(app, id)) else -1
+                                AppWidgetManager.getInstance(app).updateAppWidget(id, NowPlayingCard.views(app, w, shown, body, face, row))
+                            }
+                            face = to; lyricAt = at
+                        } else { face = null; lyricAt = null }
+                        // (the lyrics face while the song plays: only the lines are sent again, as the next one comes)
                         if (!follows) { tick?.cancel(); tick = null } else if (tick?.isActive != true) tick = scope.launch {
                             while (true) {
                                 delay(LYRIC_TICK_MS)
                                 val s = state.value
                                 val t = s.track ?: continue
                                 if (t.id.value != kept.key || CardMode.read(prefs(app)) != CardMode.LYRICS) continue
-                                val ly = (lyrics.value[t.id] as? LyricsFor.Found)?.lyrics ?: continue
+                                val ly = (cardLyrics(s, lyrics.value[t.id], shownAs) as? LyricsFor.Found)?.lyrics ?: continue
                                 val now = CardLines.of(ly, lyricPos(s))
-                                if (!now.synced || now.at == lyricAt) continue
-                                lyricAt = now.at; flip = 1 - flip
-                                val to = NowPlayingCard.ids(app)
-                                if (to.isNotEmpty()) runCatching {
-                                    AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(to, CardLook.lyricStep(app, CardLook.Body.Lyrics(now.lines, now.at, true, flip, size = CardLyricSize.dp(app))))
+                                if (!now.synced || now.lines.isEmpty() || (kept.key to now.at) == lyricAt) continue
+                                lyricAt = kept.key to now.at
+                                val step = CardLook.Body.Lyrics(now.lines, now.at, true, size = CardLyricSize.dp(app))
+                                for (id in NowPlayingCard.ids(app)) runCatching {
+                                    AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id,
+                                        CardLook.lyricStep(app, step, CardLook.scrollTo(step, NowPlayingCard.heightDp(app, id))))
                                 }
                             }
                         }

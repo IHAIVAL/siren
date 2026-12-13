@@ -53,7 +53,7 @@ class NowPlayingCard : AppWidgetProvider() {
                 val size = CardLyricSize.dp(c)
                 when {
                     !w.hasSong -> CardLook.Body.Lyrics(emptyList(), -1, false, note = c.getString(R.string.widget_nothing_playing))
-                    found != null && found.lines.isNotEmpty() -> CardLook.Body.Lyrics(found.lines, found.at, found.synced, live.flip, size = size)
+                    found != null && found.lines.isNotEmpty() -> CardLook.Body.Lyrics(found.lines, found.at, found.synced, size = size)
                     found != null || live?.lyrics is LyricsFor.None -> CardLook.Body.Lyrics(emptyList(), -1, false, note = c.getString(R.string.lyrics_not_found))
                     else -> CardLook.Body.Lyrics(emptyList(), -1, false, note = c.getString(R.string.lyrics_looking))
                 }
@@ -66,11 +66,21 @@ class NowPlayingCard : AppWidgetProvider() {
         }
 
         /**
-         * The card for [w] now showing [body], with its buttons: the two at the ends turn the card, a song of the list
-         * plays it, the cover (or the small song row), the lyrics and the list's label open the app there. With no
-         * song the transport opens the app.
+         * A card's height, dp (0: the launcher does not say): how many lyric lines it has room for ([CardLook.ahead]).
+         * The launcher gives the height it has upright as the largest and on its side as the smallest.
          */
-        fun views(c: Context, w: WidgetSnapshot, art: Bitmap?, body: CardLook.Body): RemoteViews {
+        fun heightDp(c: Context, id: Int): Int = runCatching {
+            val o = AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
+            val upright = c.resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            o.getInt(if (upright) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        }.getOrDefault(0)
+
+        /**
+         * The card for [w] now showing [body], with its buttons: the two at the ends turn the card, a song of the list
+         * plays it, the cover (or the small song row) and the list's label open the app there. With no song the
+         * transport opens the app. [from], [scrollTo]: [CardLook.views].
+         */
+        fun views(c: Context, w: WidgetSnapshot, art: Bitmap?, body: CardLook.Body, from: CardLook.Shown? = null, scrollTo: Int = -1): RemoteViews {
             val now = SystemClock.elapsedRealtime()
             val app = open(c, WidgetOpen.ACTION_PLAYER, 10)
             val lyrics = NowPlayingWidget.action(c, NowPlayingWidget.ACTION_LYRICS, 6)
@@ -80,7 +90,7 @@ class NowPlayingCard : AppWidgetProvider() {
                 NowPlayingWidget.action(c, NowPlayingWidget.ACTION_TOGGLE, 1),
                 NowPlayingWidget.action(c, NowPlayingWidget.ACTION_NEXT, 2),
                 queue, open(c, WidgetOpen.ACTION_LYRICS, 11), open(c, WidgetOpen.ACTION_QUEUE, 12), row(c))
-            return CardLook.views(c, w, art, w.positionAt(now), w.durationMs, now, taps, body)
+            return CardLook.views(c, w, art, w.positionAt(now), w.durationMs, now, taps, body, from, scrollTo)
         }
 
         /**
@@ -158,10 +168,9 @@ enum class CardMode {
 
 /**
  * What the card's lyrics and queue faces show beyond the song itself: its lyrics as the app has them and the place in
- * them (the lyrics' own time: the song's offset taken off), the songs that come next and where they play from, and
- * which of the lyrics face's two text views shows ([CardLook.Body.Lyrics.flip]).
+ * them (the lyrics' own time: the song's offset taken off), the songs that come next and where they play from.
  */
-class CardLive(val lyrics: LyricsFor?, val lyricPosMs: Long, val upNext: List<Track>, val from: String, val flip: Int)
+class CardLive(val lyrics: LyricsFor?, val lyricPosMs: Long, val upNext: List<Track>, val from: String)
 
 /** A song's lyrics as the card shows them. Pure, for tests. */
 class CardLines(val lines: List<CardLook.LyricLine>, val at: Int, val synced: Boolean) {
