@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -141,9 +142,21 @@ fun PageFrame(
             content()
         }
         }
-        // header bar
-        Box(Modifier.fillMaxWidth().height(top + 60.dp).graphicsLayer { alpha = washA }
-            .background(Brush.verticalGradient(listOf(look.bg.copy(alpha = 0.95f), look.bg.copy(alpha = 0f)))))
+        // header bar: scrolled, the page's own background (its colour and its wash, the same glows in the same places) is
+        // laid again over the list from the top to the bar's foot and fades out under it ([PageBar]), so the rows go
+        // under the bar's title instead of through it (b106, user "플리 스크롤할때 위에 제목 겹쳐지네": the old wash was
+        // the theme's flat colour fading to nothing by the bar's foot, about half clear behind the title, and not the
+        // page's colour on a washed page)
+        Box(Modifier.matchParentSize().testTag(TAG_BAR_BACK)
+            .graphicsLayer { alpha = washA; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val solid = (top + PageBar.SOLID_DP.dp).toPx()
+                drawRect(Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = solid, endY = solid + PageBar.FADE_DP.dp.toPx()),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }
+            .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
+            .albumWash(LocalWash.current, look.dark, breath, washWidth))
         Row(Modifier.fillMaxWidth().padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack).semantics { contentDescription = "back" }
                 .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),
@@ -161,6 +174,15 @@ fun PageFrame(
 }
 
 internal const val TAG_AVATAR = "page_avatar"
+internal const val TAG_BAR_BACK = "page_bar_back"
+
+/** The header bar's backing over a scrolled list: the page's background, solid down to the bar's foot, then a fade. */
+internal object PageBar {
+    /** dp under the status bar that the backing covers solid: the bar's title row (14 + 46dp). */
+    const val SOLID_DP = 60f
+    /** dp of fade under it. */
+    const val FADE_DP = 18f
+}
 
 /** The round tint under a bar button over a picture (b83 album page): dark on a dark page, light on a light one. */
 internal fun roundTint(look: Look): Color = if (look.dark) Color.Black.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.5f)
