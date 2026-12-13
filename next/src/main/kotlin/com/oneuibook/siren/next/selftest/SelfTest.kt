@@ -810,7 +810,10 @@ object SelfTest {
             ", " + keep.bytes() / 1024 + " KB (others " + keep.seenBytes() / 1024 + " KB)" +
             "\nartist releases: " + com.oneuibook.siren.next.browse.ArtistLoad.last +
             // (2.0.0 b68 item 17 R6) where the last artist page's look-up spent its time
-            "\nlast artist times: " + com.oneuibook.siren.next.keep.ArtistFetch.lastTimes
+            "\nlast artist times: " + com.oneuibook.siren.next.keep.ArtistFetch.lastTimes +
+            // (2.8.7, user 12-13 "아티스트 영상 아직도 안됨": the last wide head's moving photo, each step it got to)
+            "\nmoving photo, last page: " + com.oneuibook.siren.next.browse.ArtistMotion.lastPage +
+            "\nmoving photo, last one: " + com.oneuibook.siren.next.browse.ArtistMotion.last
         if (!com.oneuibook.siren.next.settings.Looks.appleArtist) { it.done("SKIP", "switched off in settings", detail); return }
         val t0 = SystemClock.elapsedRealtime()
         val times = com.oneuibook.siren.next.browse.ArtistArt.Times()
@@ -819,7 +822,12 @@ object SelfTest {
         val pic = f?.hero?.let { h -> times.time("photo") { com.oneuibook.siren.next.browse.ArtistArt.picture(h.url) }?.size }
         val line = "artist art: " + o.line() + (if (f != null) ", photo " + (pic?.let { b -> (b / 1024).toString() + " KB" } ?: "not downloaded") else "") +
             " (" + times.line() + ")"
-        it.done(when { f != null && pic != null && f.logo != null -> "PASS"; f != null -> "WARN"; else -> "FAIL" }, line, detail, SystemClock.elapsedRealtime() - t0)
+        // (2.8.7: an artist known to have a moving photo, as the album row has its known album: the look-up from this
+        // phone and what the player would be given)
+        val known = runCatching { com.oneuibook.siren.next.browse.ArtistArt.find("Imagine Dragons", "us", listOf("Believer", "Demons", "Thunder", "Radioactive")) }.getOrNull()
+        val knownLine = "\nknown artist (Imagine Dragons, us): " + (known?.line() ?: "no answer") +
+            (known?.found?.motion?.takeIf { m -> m.isNotEmpty() }?.let { m -> "; the player gets " + com.oneuibook.siren.next.browse.ArtistMotion.source(m).second } ?: "")
+        it.done(when { f != null && pic != null && f.logo != null -> "PASS"; f != null -> "WARN"; else -> "FAIL" }, line, detail + knownLine, SystemClock.elapsedRealtime() - t0)
     }
 
     /**

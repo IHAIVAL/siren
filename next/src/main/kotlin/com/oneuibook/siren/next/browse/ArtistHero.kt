@@ -152,6 +152,35 @@ object ArtistMotion {
     /** For the tests: the addresses opened. */
     val opened = java.util.concurrent.CopyOnWriteArrayList<String>()
 
+    /** The last artist page with a wide head: whether its record has a moving photo (the self test). */
+    @Volatile var lastPage = "none since the app started"
+    /** What the last moving photo did, step by step (the self test): no address in it, only what kind it was. */
+    @Volatile var last = "none since the app started"
+
+    /**
+     * What the player is given for the stream at [master] (user 12-13 "아티스트 영상 아직도 안됨": the phone had found
+     * Imagine Dragons' address and the photo stood still; the address is an HLS playlist of one .mp4 in byte ranges,
+     * and the platform player was handed the playlist): the one .mp4 itself, as the album's moving cover takes it
+     * ([com.oneuibook.siren.next.art.AppleMotion.oneFile]: H.264, at most 1080 wide), played straight from its
+     * address, never kept; the playlist only when it is not one file. Two small playlists are read: a worker thread.
+     */
+    fun source(master: String): Pair<String, String> {
+        val (one, why) = runCatching { com.oneuibook.siren.next.art.AppleMotion.oneFile(master) }.getOrElse { null to it.javaClass.simpleName }
+        return if (one != null) one.url to "one file .mp4 ${one.w}x${one.h}" else master to "the playlist itself ($why)"
+    }
+
+    /** One moving photo's steps into [last]. */
+    class Note(private val kind: String, private val clock: () -> Long = android.os.SystemClock::elapsedRealtime) {
+        private val t0 = clock()
+        private var seen = false
+        init { last = "$kind: asked" }
+        fun opened() { if (!seen) last = "$kind: opened after ${clock() - t0} ms, no picture yet" }
+        fun picture(by: String) { if (!seen) { seen = true; last = "$kind: first picture after ${clock() - t0} ms ($by)" } }
+        fun left() {
+            if (!seen) last = "$kind: left after ${clock() - t0} ms without a picture; clip player: " + com.oneuibook.siren.next.playback.ClipStats.line()
+        }
+    }
+
     /** Pure: [mode] Canvas's setting, [online] a network, [metered] a paid one. */
     fun wanted(mode: com.oneuibook.siren.next.art.CanvasStore.Mode, online: Boolean, metered: Boolean): Boolean = online && when (mode) {
         com.oneuibook.siren.next.art.CanvasStore.Mode.OFF -> false
@@ -162,19 +191,28 @@ object ArtistMotion {
     @Composable
     fun wanted(c: android.content.Context): Boolean {
         val cm = remember { c.getSystemService(android.net.ConnectivityManager::class.java) }
-        return wanted(com.oneuibook.siren.next.settings.Looks.canvas, cm?.activeNetwork != null, cm?.isActiveNetworkMetered != false)
+        val mode = com.oneuibook.siren.next.settings.Looks.canvas
+        val online = cm?.activeNetwork != null; val metered = cm?.isActiveNetworkMetered != false
+        val ok = wanted(mode, online, metered)
+        if (!ok) androidx.compose.runtime.SideEffect { last = "not played: Canvas setting $mode, " + (if (online) "online" else "offline") + (if (metered) ", metered network" else "") }
+        return ok
     }
 
     @Composable
     fun Layer(url: String, modifier: Modifier) {
         val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp ?: return
         val players = app.clips
-        val player = remember(url) { players.make() }
-        var shown by remember(url) { mutableStateOf(false) }
+        val src by androidx.compose.runtime.produceState<Pair<String, String>?>(null, url) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { source(url) }
+        }
+        val (address, kind) = src ?: return
+        val player = remember(address) { players.make() }
+        val note = remember(address) { Note(kind) }
+        var shown by remember(address) { mutableStateOf(false) }
         val a by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "motion")
-        DisposableEffect(url) { onDispose { player.release() } }
+        DisposableEffect(address) { onDispose { player.release(); note.left() } }
         if (!players.needsSurface) {
-            LaunchedEffect(url) { opened += url; player.openUrl(url, null) { shown = true }; player.play(true) }
+            LaunchedEffect(address) { opened += address; note.opened(); player.openUrl(address, null) { shown = true; note.picture("player") }; player.play(true) }
             return
         }
         androidx.compose.ui.viewinterop.AndroidView({ ctx ->
@@ -184,15 +222,19 @@ object ArtistMotion {
                     var surface: android.view.Surface? = null
                     override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
                         surface = android.view.Surface(st)
-                        opened += url
-                        player.openUrl(url, surface) { shown = true }
+                        opened += address
+                        note.opened()
+                        player.openUrl(address, surface) { shown = true; note.picture("player") }
                         player.play(true)
                     }
                     override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
                     override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
                         player.release(); shown = false; surface?.release(); surface = null; return true
                     }
-                    override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
+                    // (a picture drawn into the view is a picture, whether or not the player said so)
+                    override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {
+                        if (!shown && surface != null) { shown = true; note.picture("surface") }
+                    }
                 }
             }
         }, modifier.graphicsLayer { alpha = a })
@@ -310,6 +352,7 @@ private fun WideHead(title: String, spotImage: String?, shown: ArtistLook.Shown?
             else if (thumb == null) Art(spotImage, Modifier.matchParentSize(), RectangleShape, px = 640, glyph = BIcon.ARTIST)
             // (A8) the moving photo over it, online only, never kept; square, cut like the photo (from its top)
             val motion = shown?.motion.orEmpty()
+            androidx.compose.runtime.SideEffect { ArtistMotion.lastPage = if (shown == null) "no record yet" else if (motion.isNotEmpty()) "a moving photo in the record" else "no moving photo in the record" }
             if (motion.isNotEmpty() && ArtistMotion.wanted(LocalContext.current)) {
                 // (a square one cut like the photo; a wide one (b92) as wide as it takes to cover the head, its own shape)
                 val ar = shown?.motionAspect?.takeIf { it > 0f } ?: 1f
