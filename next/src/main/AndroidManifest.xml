@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- as the old app: the in-app player's page plays sound (WebView media) and keeps the CPU up while it does -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Siren 링크: the user's other Sirens on the same Wi-Fi (Android 17 gates the local network behind it) -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- the sound page reads the Bluetooth codec in use (PORT_PLAN P2 2.8); asked only from that page -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />

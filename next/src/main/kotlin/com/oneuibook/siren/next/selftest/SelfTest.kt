@@ -157,6 +157,7 @@ object SelfTest {
         Round(RunEnv(a)).full(app.store.value.track != null)
         phase = "playback"; notifyUi()
         playback(app)
+        link(app)
         inAppPlayer(app)
         phase = "spotify"; notifyUi()
         spotify(app)
@@ -540,6 +541,7 @@ object SelfTest {
         val kind = when (s.output.kind) {
             OutputDevice.Kind.THIS_PHONE -> "this phone"; OutputDevice.Kind.BLUETOOTH -> "Bluetooth"; OutputDevice.Kind.WIRED -> "wired"
             OutputDevice.Kind.USB -> "USB"; OutputDevice.Kind.CONNECT -> "Spotify Connect (" + s.output.type.ifEmpty { "?" } + ")"
+            OutputDevice.Kind.SIREN -> "remote of another Siren (" + s.output.type.ifEmpty { "?" } + ")"
         }
         val sb = StringBuilder()
         sb.append("playing: ").append(s.playback.playing).append(", position ").append(s.playback.positionMs / 1000).append(" s of ").append(s.playback.durationMs / 1000).append(" s\n")
@@ -560,6 +562,29 @@ object SelfTest {
         sb.append("\nmedia keys and session (last 10): ").append(logs.mediaKeys.lines().ifEmpty { listOf("none") }.joinToString(" | "))
         sb.append("\noutput picks (last 10): ").append(logs.output.lines().ifEmpty { listOf("none") }.joinToString(" | "))
         it.done(if (s.track == null) "WARN" else "INFO", if (s.track == null) "nothing playing" else kind + ", up next " + s.upNext.size, sb.toString())
+    }
+
+    /**
+     * Siren 링크 (docs/SIREN_LINK_PLAN.md): on or off, the local network permission, looking on the Wi-Fi, how many of
+     * the user's other Sirens answer, whether this one is a remote. Never the code or the key; device names are private.
+     */
+    private fun link(app: SirenApp) {
+        val it = add("playback", "Siren link (my other Sirens on this Wi-Fi)")
+        val l = app.link
+        val peers = l.peers.value
+        peers.forEach { p -> if (p.name.length >= 2) privates.add(p.name) }
+        val sb = StringBuilder()
+        sb.append("on: ").append(l.on).append(", code set: ").append(l.code() != null).append(", local network permission: ").append(l.permitted()).append('\n')
+        sb.append("looking on the Wi-Fi: ").append(l.running.value).append(", found: ").append(peers.size)
+            .append(peers.joinToString("") { p -> "\n  " + p.form + " app " + p.app + (if (p.playing) " (playing)" else "") }).append('\n')
+        sb.append("remote of another Siren: ").append(l.remote.on)
+        if (l.problem.isNotEmpty()) sb.append("\nnetwork problem: ").append(l.problem)
+        val warn = l.on && l.code() != null && (!l.permitted() || l.problem.isNotEmpty())
+        it.done(if (warn) "WARN" else "INFO", when {
+            !l.on || l.code() == null -> "off"
+            !l.permitted() -> "local network permission not given"
+            else -> "found " + peers.size + (if (l.remote.on) ", remote" else "")
+        }, sb.toString())
     }
 
     /**

@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.onScreen = true
+        app.link.wake()
         SpotifyWebDevice.onScreenOff(false)
         // the lyrics' Google search needs a window for its hidden page
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(this)

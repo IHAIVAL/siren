@@ -1,0 +1,532 @@
+package com.oneuibook.siren.next.link
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.SystemClock
+import com.oneuibook.siren.next.BuildConfig
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.SecureVault
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.LocalPlayback
+import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.output.DeviceForm
+import com.oneuibook.siren.next.playback.PlayRouter
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.spotify.DeviceNames
+import com.oneuibook.siren.next.spotify.SpotifyWebDevice
+import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.TrackId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.security.SecureRandom
+import java.util.Locale
+
+/**
+ * Siren 링크 (docs/SIREN_LINK_PLAN.md, L1 + L2; user 12-14 "사이렌 앱끼리는 이거 소통 되야", "로컬곡도", "내 사이렌끼리...
+ * 멀티 디바이스 앱"; carried on the same Wi-Fi with no server, user "ㅇㅇ"): the user's Sirens tied by one 연결 코드
+ * show each other in the output list; picking one hands over what plays here (Spotify, YouTube Music, a shared
+ * playlist, song files) and this device becomes its remote; "이 휴대폰" takes it back.
+ *
+ * Runs while the app is on screen or something plays here (or this device is a remote, or another's remote watches
+ * it), and stops [IDLE_MS] after that. Everything here runs on the main thread.
+ */
+class Link(private val app: SirenApp) {
+    private val prefs = app.getSharedPreferences("siren", Context.MODE_PRIVATE)
+    private val main = app.main
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val wall: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = SystemClock::elapsedRealtime
+
+    private var hub: LinkHub? = null
+    private var net: LinkNet? = null
+    private val peerFlow = MutableStateFlow<List<Peer>>(emptyList())
+    private val runningFlow = MutableStateFlow(false)
+
+    /** The user's other Sirens reachable now (the output list, Settings > 내 Siren 기기). */
+    val peers: StateFlow<List<Peer>> = peerFlow
+    /** Looking for and talking to the others now. */
+    val running: StateFlow<Boolean> = runningFlow
+
+    /** This device's id in the group (random, kept). */
+    val myId: String = prefs.getString(PREF_ID, null)?.takeIf { Peer.validId(it) } ?: newId().also { prefs.edit().putString(PREF_ID, it).apply() }
+
+    /** Devices watching this one as their remote: they get its `state`. */
+    private val watchers = LinkedHashSet<String>()
+
+    val remote = Remote()
+
+    // ---------------------------------------------------------------- settings
+
+    val on: Boolean get() = prefs.getBoolean(PREF_ON, false)
+    fun code(): String? = SecureVault.get(prefs, PREF_CODE)?.let(LinkCode::normalize)
+    fun name(): String = prefs.getString(PREF_NAME, null)?.takeIf { it.isNotBlank() } ?: DeviceNames.localDeviceName(app)
+    val problem: String get() = net?.problem.orEmpty()
+
+    fun setOn(v: Boolean) {
+        prefs.edit().putBoolean(PREF_ON, v).apply()
+        if (v) wake() else stop()
+    }
+
+    fun setName(n: String) {
+        prefs.edit().putString(PREF_NAME, n.trim().take(40)).apply()
+        hub?.me = me()
+    }
+
+    /** A new code here (the first device, or "새 코드": every other device must type it again). */
+    fun makeCode(): String = LinkCode.make().also { setCode(it) }
+
+    /** False when [typed] is not a code. */
+    fun enterCode(typed: String): Boolean {
+        val c = LinkCode.normalize(typed) ?: return false
+        setCode(c)
+        return true
+    }
+
+    private fun setCode(c: String) {
+        SecureVault.put(prefs, PREF_CODE, c)
+        prefs.edit().putBoolean(PREF_ON, true).apply()
+        stop()
+        wake()
+    }
+
+    /** Android 17 (targetSdk 37) gates the local network behind this permission (plan §2, A). */
+    fun permitted(): Boolean = Build.VERSION.SDK_INT < 37 || app.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    // ---------------------------------------------------------------- running
+
+    fun install() {
+        app.play.remote = remote
+        app.play.shownRepeat = { app.store.value.repeat }
+        scope.launch { app.store.state.collect { onStore(it) } }
+        wake()
+    }
+
+    private fun wanted(): Boolean = on && code() != null && permitted() &&
+        (app.onScreen || app.store.value.playback.playing || remote.on || watchers.isNotEmpty() || pending != null)
+
+    /** The app came on screen, something started playing, a setting changed: start if wanted; stop later if not. */
+    fun wake() {
+        if (wanted()) start()
+        main.removeCallbacks(idle)
+        main.postDelayed(idle, IDLE_MS)
+    }
+
+    private val idle = Runnable { if (!wanted()) stop() else wake() }
+
+    private fun start() {
+        if (net?.isRunning == true) return
+        val c = code() ?: return
+        val h = LinkHub(myId, LinkCrypto(LinkCode.key(c), LinkCode.group(c)), wall)
+        h.listener = listener
+        h.me = me()
+        hub = h
+        scope.launch { h.peers.collect { if (hub === h) peerFlow.value = it } }
+        net = LinkNet(app, h, myId, LinkCode.group(c), main).also { it.start() }
+        runningFlow.value = net?.isRunning == true
+    }
+
+    private fun stop() {
+        net?.stop()
+        net = null
+        hub = null
+        peerFlow.value = emptyList()
+        watchers.clear()
+        if (remote.on) remote.lost()
+        runningFlow.value = false
+    }
+
+    private fun me(): Peer {
+        val st = app.store.value
+        // (a remote does not offer its song: the one playing it does)
+        val t = if (remote.on) null else st.track
+        return Peer(myId, name(), DeviceForm.of(app).name, BuildConfig.VERSION_NAME, SpotifyWebDevice.deviceId.orEmpty(),
+            t?.title.orEmpty(), t?.artist.orEmpty(), t != null && st.playback.playing)
+    }
+
+    // ---------------------------------------------------------------- what plays here
+
+    private var lastSig: List<Any?> = emptyList()
+    private var lastPlaying = false
+
+    private fun onStore(st: PlayerState) {
+        if (st.playback.playing != lastPlaying) { lastPlaying = st.playback.playing; if (lastPlaying) wake() }
+        hub?.let { h -> h.me = me() }
+        seekWaiting?.let { w -> w(st) }
+        if (watchers.isEmpty()) return
+        val sig = listOf(st.track?.id, st.playback.playing, st.shuffle, st.repeat, st.context.uri, st.playback.seekMark, st.upNext.take(3).map { it.id })
+        if (sig != lastSig) {
+            lastSig = sig
+            main.removeCallbacks(pushState)
+            main.postDelayed(pushState, 250)
+        }
+    }
+
+    private val pushState: Runnable = object : Runnable {
+        override fun run() {
+            main.removeCallbacks(this)
+            val h = hub ?: return
+            if (watchers.isEmpty()) return
+            current(LinkWire.STATE_NEXT + 1, 0)?.let { s -> watchers.toList().forEach { h.state(it, s) } }
+            // (the time runs on by itself over there; once in a while it is put right)
+            main.postDelayed(this, STATE_EVERY_MS)
+        }
+    }
+
+    /**
+     * What plays here as a session: a shared playlist's queue, this phone's player's, else Spotify's song and those
+     * after it; while this device is a remote, the other device's as last heard.
+     */
+    fun current(max: Int = LinkWire.MAX_SONGS, before: Int = LinkSessions.BEFORE): LinkSession? {
+        if (remote.on) return remote.last?.let { it.copy(positionMs = it.positionAt(wall()), atMs = wall()) }
+        val st = app.store.value
+        val now = wall(); val clk = clock()
+        if (app.mixed.isActive) return LinkSessions.mixed(app.mixed.fullQueue(), app.mixed.index, app.mixed.playlistId, st.context.name,
+            st.context.artUrl, st, now, clk, myId, max, before)
+        if (app.local.owns) return LinkSessions.device(app.local.fullQueue(), app.local.currentIndex(), st, now, clk, myId,
+            radio = st.context.uri?.startsWith(LocalPlayback.RADIO_PREFIX) == true, max = max, before = before)
+        return LinkSessions.spotify(st, now, clk, myId, next = max - 1)
+    }
+
+    /** This phone's own sound stops (before a remote's view is laid over the store: it reads what plays here). */
+    private fun pauseHere() {
+        val st = app.store.value
+        if (app.local.owns || (app.mixed.isActive && st.track?.id?.source?.phonePlayer == true)) app.local.pauseNow()
+        else if (app.spotify.inAppActive && st.playback.playing) app.spotify.toggle()
+    }
+
+    // ---------------------------------------------------------------- the output list's picks
+
+    private class Pending(val peer: String, val fromRemote: String?)
+    private var pending: Pending? = null
+    private val pendingFailed = Runnable {
+        val p = pending ?: return@Runnable
+        pending = null
+        say(app.getString(R.string.link_hand_failed, hub?.peer(p.peer)?.name ?: ""))
+    }
+
+    /** "내 Siren 기기" row picked while something is here: it goes on over there (plan §5, 넘김). */
+    fun hand(peer: Peer) {
+        val h = hub ?: return
+        val s = current() ?: run { attach(peer); return }
+        pending = Pending(peer.id, remote.peer?.id)
+        h.take(peer.id, s)
+        main.removeCallbacks(pendingFailed)
+        main.postDelayed(pendingFailed, HAND_MS)
+    }
+
+    /** Nothing here and [peer] has a song: this device becomes its remote (붙기). */
+    fun attach(peer: Peer) {
+        val h = hub ?: return
+        if (remote.on) remote.end(true)
+        remote.begin(peer, null)
+        h.watch(peer.id, true)
+    }
+
+    /** "이 휴대폰" while this device is a remote: the other device's playback comes back here (돌려받기). */
+    fun giveBack() {
+        val p = remote.peer
+        val h = hub
+        if (p == null || h == null || !h.send(p.id, LinkWire.CMD, org.json.JSONObject().put("c", "back").put("arg", 0))) {
+            // (the other device is gone: what was last heard of it plays here)
+            remote.resumeHere()
+        }
+    }
+
+    // ---------------------------------------------------------------- what the others say
+
+    private val listener = object : LinkHub.Listener {
+        override fun onTake(from: Peer, s: LinkSession, back: Boolean) {
+            if (back) { if (remote.peer?.id == from.id) remote.end(false) ; startHere(s); return }
+            if (remote.on) remote.end(true)
+            watchers += from.id
+            startHere(s)
+            wake()
+        }
+
+        override fun onState(from: Peer, s: LinkSession) {
+            val p = pending
+            if (p != null && p.peer == from.id) {
+                pending = null
+                main.removeCallbacks(pendingFailed)
+                if (p.fromRemote != null && p.fromRemote != from.id) { hub?.cmd(p.fromRemote, "pause"); remote.end(true) }
+                else if (!remote.on) pauseHere()
+                remote.begin(from, s)
+                return
+            }
+            if (remote.peer?.id == from.id) remote.update(from, s)
+        }
+
+        override fun onWatch(from: Peer, on: Boolean) {
+            if (on) { watchers += from.id; lastSig = emptyList(); main.post(pushState) } else watchers -= from.id
+        }
+
+        override fun onCmd(from: Peer, cmd: String, arg: Long) {
+            val play = app.play
+            when (cmd) {
+                "toggle" -> play.toggle()
+                "pause" -> if (app.store.value.playback.playing) play.toggle()
+                "next" -> play.next()
+                "prev" -> play.previous()
+                "seek" -> play.seek(arg.coerceAtLeast(0))
+                "shuffle" -> play.toggleShuffle()
+                "repeat" -> play.cycleRepeat()
+                "jump" -> app.playFromQueue(arg.toInt())
+                "back" -> {
+                    val s = current() ?: return
+                    hub?.take(from.id, s, back = true)
+                    watchers -= from.id
+                    pauseHere()
+                }
+            }
+        }
+
+        override fun onGone(p: Peer) {
+            watchers -= p.id
+            if (remote.peer?.id == p.id) remote.lost()
+            if (pending?.peer == p.id) main.post(pendingFailed)
+        }
+    }
+
+    // ---------------------------------------------------------------- starting a session here
+
+    /** [s] plays here through the player's own ways in (plan §5: no new way of playing). */
+    private fun startHere(s: LinkSession) {
+        when (s.owner) {
+            LinkSession.SPOTIFY -> startSpotify(s)
+            else -> app.io.execute {
+                val r = resolve(s)
+                main.post { startResolved(s, r) }
+            }
+        }
+    }
+
+    private fun startSpotify(s: LinkSession) {
+        val ids = s.songs.filter { it.src == "spotify" }
+        if (ids.isEmpty()) return
+        val uris = ids.map { "spotify:track:" + it.id }
+        val at = ids.indexOf(s.current).coerceAtLeast(0)
+        val ctx = s.contextUri.takeIf { it.contains(":playlist:") || it.contains(":album:") }
+        if (ctx != null) app.play.playContext(ctx, uris[at], uris, at) else app.play.playUris(uris, at)
+        afterStart(TrackId.of(Source.SPOTIFY, ids[at].id), s)
+    }
+
+    /** The songs of [s] this device can play, each with its place in [s]: its own files, YouTube Music for the rest. */
+    private class Resolved(val songs: List<Pair<Int, LocalSong?>>, val entries: List<Pair<Int, UnifiedPlaylists.Entry>>)
+
+    private fun resolve(s: LinkSession): Resolved {
+        val lib = app.library.songs
+        val byId = if (s.device == myId) app.library.byId() else emptyMap()
+        val deadline = clock() + RESOLVE_MS
+        // (a song file the other device has and this one doesn't: the same song from YouTube Music, for the playing
+        // one and a few after it; the rest wait for L4, streaming from that device)
+        fun file(x: LinkSong, i: Int): LocalSong? {
+            byId["local:" + x.id]?.let { return it }
+            LinkMatch.file(x, lib)?.let { return it }
+            if (i < s.index || i > s.index + YTM_AHEAD || clock() > deadline) return null
+            return runCatching { app.ytmSame(x.title, x.artist, x.durationMs) }.getOrNull()?.let { LocalSong.ofYtm(it) }
+        }
+        fun ytm(x: LinkSong) = LocalSong.ofYtm(x.id, x.title, x.artist, x.album, x.durationMs, x.art, x.albumId, x.artistId)
+        return if (s.owner == LinkSession.DEVICE) Resolved(s.songs.mapIndexed { i, x ->
+            i to when (x.src) { "ytm" -> ytm(x); "local" -> file(x, i); else -> null }
+        }, emptyList())
+        else Resolved(emptyList(), s.songs.mapIndexedNotNull { i, x ->
+            val e = when (x.src) {
+                "spotify" -> UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_SPOTIFY, x.id, "spotify:track:" + x.id, x.title, x.artist, x.album, x.art,
+                    if (x.artistId.isNotEmpty()) "spotify:artist:" + x.artistId else "", if (x.albumId.isNotEmpty()) "spotify:album:" + x.albumId else "",
+                    x.isrc, x.durationMs)
+                "ytm" -> UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_YTM, x.id, UnifiedPlaylists.YTM_URI + x.id, x.title, x.artist, x.album, x.art, durationMs = x.durationMs)
+                else -> file(x, i)?.let { f -> if (f.ytm != null) UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_YTM, f.ytm, UnifiedPlaylists.YTM_URI + f.ytm,
+                    f.title, f.artist, f.album, f.art, durationMs = f.durationMs) else UnifiedPlaylists.Entry.fromItem(LocalLibrary.item(f)) }
+            }
+            e?.let { i to it }
+        })
+    }
+
+    private fun startResolved(s: LinkSession, r: Resolved) {
+        if (s.owner == LinkSession.DEVICE) {
+            val ok = r.songs.filter { it.second != null }
+            val at = ok.indexOfFirst { it.first >= s.index }.takeIf { it >= 0 } ?: run { say(app.getString(R.string.link_nothing_playable)); return }
+            val list = ok.map { it.second!! }
+            val cur = list[at]
+            if (s.radio && cur.ytm != null) app.play.playYtmRadio(cur, s.contextName)
+            else app.play.playLocal(list, at, s.contextUri.ifEmpty { null }, s.contextName.ifEmpty { null })
+            if (ok[at].first == s.index) afterStart(cur.trackId, s) else afterStart(cur.trackId, s.copy(positionMs = 0, atMs = 0))
+        } else {
+            val at = r.entries.indexOfFirst { it.first >= s.index }.takeIf { it >= 0 } ?: run { say(app.getString(R.string.link_nothing_playable)); return }
+            val pl = UnifiedPlaylists.Playlist("link." + s.playlistId.ifEmpty { "x" }, s.contextName, tracks = r.entries.map { it.second })
+            app.mixed.play(pl, at, false)
+            val id = r.entries[at].second.trackId() ?: return
+            afterStart(id, if (r.entries[at].first == s.index) s else s.copy(positionMs = 0, atMs = 0))
+        }
+    }
+
+    /** Once [id] plays here: to the session's time, paused if it was, its repeat. */
+    private var seekWaiting: ((PlayerState) -> Unit)? = null
+    private fun afterStart(id: TrackId, s: LinkSession) {
+        val ms = s.positionAt(wall())
+        val until = clock() + 20_000
+        seekWaiting = w@{ st ->
+            if (clock() > until) { seekWaiting = null; return@w }
+            if (st.track?.id != id || !st.playback.playing) return@w
+            seekWaiting = null
+            main.post {
+                if (ms > 1500) app.play.seek(ms)
+                if (!s.playing) app.play.toggle()
+                val want = LinkSessions.repeatOf(s.repeat)
+                var r = app.store.value.repeat
+                var n = 0
+                while (r != want && n++ < 2) r = app.play.repeat()
+            }
+        }
+    }
+
+    private fun say(text: String) { main.post { android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show() } }
+
+    // ---------------------------------------------------------------- remote
+
+    /**
+     * This device as another Siren's remote (plan §5): the store shows that device's playback ([PlayerStore.pin]); the
+     * buttons go there, and a new play plays there ([PlayRouter.Remote]).
+     */
+    inner class Remote : PlayRouter.Remote {
+        var peer: Peer? = null
+            private set
+        /** The other device's last state. */
+        var last: LinkSession? = null
+            private set
+        /** The other device went away: its last state stays shown, paused; ▶ plays it here. */
+        private var orphan = false
+        private var shown: PlayerState? = null
+
+        override val on: Boolean get() = peer != null
+
+        fun begin(p: Peer, s: LinkSession?) {
+            peer = p
+            orphan = false
+            hub?.watch(p.id, true)
+            if (s != null) update(p, s)
+            hub?.me = me()
+            wake()
+        }
+
+        fun update(p: Peer, s: LinkSession) {
+            peer = p
+            last = s
+            val mine: (LinkSong) -> TrackId? = { x -> if (x.src == "local" && s.device == myId) runCatching { TrackId.of(Source.LOCAL, x.id) }.getOrNull() else null }
+            app.store.pin = null
+            app.store.update { st -> LinkSessions.view(st, s, p, wall(), clock(), mine).also { shown = it } }
+            app.store.pin = ::overlay
+        }
+
+        private fun overlay(n: PlayerState): PlayerState {
+            val v = shown ?: return n
+            return n.copy(track = if (n.track?.id == v.track?.id) n.track else v.track, upNext = v.upNext, context = v.context, playback = v.playback,
+                shuffle = v.shuffle, repeat = v.repeat, output = v.output)
+        }
+
+        /** Shown at once, before the other device answers (it answers with its own state). */
+        private fun optimistic(f: (PlayerState) -> PlayerState) {
+            val v = shown ?: return
+            shown = f(v)
+            app.store.update { it }
+        }
+
+        override fun cmd(c: String, arg: Long) {
+            val p = peer ?: return
+            if (orphan) { if (c == "toggle") resumeHere(); return }
+            val clk = clock()
+            when (c) {
+                "toggle" -> optimistic { it.copy(playback = it.playback.copy(playing = !it.playback.playing, positionMs = it.playback.positionAt(clk), reportedAtMs = clk)) }
+                "seek" -> optimistic { it.copy(playback = it.playback.copy(positionMs = arg, reportedAtMs = clk).seeked()) }
+                "shuffle" -> optimistic { it.copy(shuffle = !it.shuffle) }
+                "repeat" -> optimistic { it.copy(repeat = PlayRouter.nextRepeat(it.repeat)) }
+            }
+            hub?.cmd(p.id, c, arg)
+        }
+
+        /** A row of 이어서 재생 tapped: that song over there. */
+        fun jump(i: Int) { peer?.let { hub?.cmd(it.id, "jump", i.toLong()) } }
+
+        private fun send(s: LinkSession?) {
+            val p = peer ?: return
+            if (s == null) return
+            if (orphan) { end(false); startHere(s); return }
+            hub?.take(p.id, s)
+        }
+
+        override fun playSpotify(contextUri: String?, uris: List<String>, index: Int) = send(LinkSessions.spotifyList(contextUri, uris, index, wall(), myId))
+        override fun playDevice(list: List<LocalSong>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) =
+            send(LinkSessions.deviceList(list, if (shuffle) (list.indices).random() else index, sourceKey, sourceTitle, wall(), myId))
+        override fun playRadio(seed: LocalSong, name: String) =
+            send(LinkSessions.deviceList(listOf(seed), 0, LocalPlayback.RADIO_PREFIX + seed.ytm, name, wall(), myId, radio = true))
+
+        /** A shared playlist started while a remote. */
+        fun playMixed(pl: UnifiedPlaylists.Playlist, index: Int, shuffle: Boolean) = send(LinkSessions.mixedList(pl, index, shuffle, wall(), myId))
+
+        /** The other device is gone (left the Wi-Fi, closed): what it played stays shown, paused. */
+        fun lost() {
+            if (peer == null) return
+            orphan = true
+            optimistic { it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
+            say(app.getString(R.string.link_lost, peer?.name.orEmpty()))
+        }
+
+        /** What was last heard plays here. */
+        fun resumeHere() {
+            val s = last?.let { it.copy(positionMs = it.positionAt(wall()), atMs = 0, playing = true) }
+            end(false)
+            if (s != null) startHere(s)
+        }
+
+        /** No longer a remote; [tell]: the other device is told it is not watched any more. */
+        fun end(tell: Boolean) {
+            val p = peer ?: return
+            if (tell && !orphan) hub?.watch(p.id, false)
+            peer = null; last = null; shown = null; orphan = false
+            app.store.pin = null
+            app.store.update { it.copy(output = OutputDevice.THIS_PHONE, playback = it.playback.copy(playing = false)) }
+            hub?.me = me()
+        }
+    }
+
+    companion object {
+        const val PREF_ON = "link_on"
+        const val PREF_CODE = "link_code"
+        const val PREF_ID = "link_id"
+        const val PREF_NAME = "link_name"
+        const val PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+        const val IDLE_MS = 60_000L
+        const val HAND_MS = 8_000L
+        const val STATE_EVERY_MS = 10_000L
+        const val RESOLVE_MS = 6_000L
+        const val YTM_AHEAD = 10
+
+        private fun newId(): String {
+            val r = SecureRandom()
+            val a = "abcdefghijklmnopqrstuvwxyz0123456789"
+            return buildString { repeat(12) { append(a[r.nextInt(a.length)]) } }
+        }
+    }
+}
+
+/** A song file of another device found among this one's (plan §6, 1): same title and artist, length within 2 s. */
+object LinkMatch {
+    private fun norm(s: String) = s.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+
+    fun file(x: LinkSong, songs: List<LocalSong>): LocalSong? {
+        val t = norm(x.title)
+        val a = norm(x.artist)
+        if (t.isEmpty()) return null
+        return songs.firstOrNull { s ->
+            s.ytm == null && norm(s.title) == t && norm(s.artist) == a && (x.durationMs <= 0 || s.durationMs <= 0 || kotlin.math.abs(s.durationMs - x.durationMs) <= 2000)
+        }
+    }
+}

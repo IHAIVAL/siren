@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Siren 링크 (docs/SIREN_LINK_PLAN.md): my Sirens on the same Wi-Fi, hand over and remote -->
+<resources>
+    <string name="link_title">내 Siren 기기</string>
+    <string name="link_on">내 Siren끼리 연결</string>
+    <string name="link_value_off">꺼짐</string>
+    <string name="link_value_on">켜짐</string>
+    <string name="link_value_count">%1$d대 연결됨</string>
+    <string name="link_permission">로컬 네트워크 접근 허용</string>
+    <string name="link_permission_note">같은 Wi-Fi에서 다른 Siren을 찾으려면 필요해요.</string>
+    <string name="link_code_group">연결 코드</string>
+    <string name="link_make_code">연결 코드 만들기</string>
+    <string name="link_enter_code">다른 기기의 코드 입력</string>
+    <string name="link_code_bad">연결 코드가 아니에요(글자·숫자 20자).</string>
+    <string name="link_code_show">코드 보기</string>
+    <string name="link_code_hidden">숨김</string>
+    <string name="link_new_code">새 코드 만들기</string>
+    <string name="link_new_code_note">옛 코드를 쓰는 기기는 연결이 끊겨요. 남길 기기에 새 코드를 다시 입력하세요.</string>
+    <string name="link_code_note">한 기기에서 코드를 만들고 다른 기기마다 한 번씩 입력하세요. 같은 Wi-Fi에서 이 코드를 가진 사람은 재생을 조종할 수 있으니 혼자만 아세요.</string>
+    <string name="link_this_device">이 기기</string>
+    <string name="link_name">이름</string>
+    <string name="link_found">이 Wi-Fi에서 찾은 기기</string>
+    <string name="link_none_found">아직 없어요. 같은 Wi-Fi에서 다른 기기의 Siren을 열어 두세요.</string>
+    <string name="link_idle">재생 중 아님</string>
+    <string name="link_searching">이 Wi-Fi에서 찾는 중</string>
+    <string name="link_note">플레이어의 출력 기기 목록에서 기기를 고르면 지금 재생(Spotify, YouTube Music, 공용 플레이리스트, 기기 곡)이 그 기기로 넘어가고 이 기기는 리모컨이 돼요. 같은 목록에서 이 기기를 고르면 다시 가져와요. 내용은 연결 코드로 암호화되고 서버 없이 같은 Wi-Fi 안에서만 오가요. 완전히 닫힌 Siren은 보이지 않아요.</string>
+    <string name="link_problem">네트워크: %1$s</string>
+    <string name="link_hand_failed">%1$s에서 시작하지 못했어요.</string>
+    <string name="link_nothing_playable">이 기기에서 재생할 수 있는 곡이 없어요.</string>
+    <string name="link_lost">%1$s에 연결할 수 없어요. ▶를 누르면 여기서 이어 재생해요.</string>
+</resources>

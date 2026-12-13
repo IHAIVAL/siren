@@ -358,7 +358,11 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
     override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) =
         app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
     override fun playUris(uris: List<String>, index: Int) = app.play.playUris(uris, index)
-    override fun playShared(id: String, index: Int, shuffle: Boolean) { app.playlists.get(id)?.let { app.mixed.play(it, index, shuffle) } }
+    override fun playShared(id: String, index: Int, shuffle: Boolean) {
+        val pl = app.playlists.get(id) ?: return
+        // (Siren 링크: a remote plays it on the device it is the remote of)
+        if (app.link.remote.on) app.link.remote.playMixed(pl, index, shuffle) else app.mixed.play(pl, index, shuffle)
+    }
     override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
         val by = app.library.byId()
         val list = ids.mapNotNull { by[it] }

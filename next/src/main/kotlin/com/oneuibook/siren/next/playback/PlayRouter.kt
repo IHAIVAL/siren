@@ -19,12 +19,29 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
     var mixed: com.oneuibook.siren.next.playlist.MixedQueue? = null
     private val mixedOn: com.oneuibook.siren.next.playlist.MixedQueue? get() = mixed?.takeIf { it.isActive }
 
+    /**
+     * Siren 링크 (plan §5, the third way): while this device is another Siren's remote, the buttons go to that device
+     * and a new play is played over there.
+     */
+    interface Remote {
+        val on: Boolean
+        /** toggle, next, prev, seek ([arg] ms), shuffle, repeat. */
+        fun cmd(c: String, arg: Long = 0)
+        fun playSpotify(contextUri: String?, uris: List<String>, index: Int)
+        fun playDevice(list: List<LocalSong>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean)
+        fun playRadio(seed: LocalSong, name: String)
+    }
+    var remote: Remote? = null
+    private val far: Remote? get() = remote?.takeIf { it.on }
+
     override fun toggle() {
+        far?.let { it.cmd("toggle"); return }
         // (after a restart the shared playlist's queue is back, its song not loaded yet: ▶ plays it, user "이어가")
         if (mixed?.resume() == true) return
         when { local.owns -> local.toggle(); else -> spotify.toggle() }
     }
     override fun next() {
+        far?.let { it.cmd("next"); return }
         val q = mixedOn
         when {
             q != null -> q.next()
@@ -36,6 +53,7 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
         }
     }
     override fun previous() {
+        far?.let { it.cmd("prev"); return }
         val q = mixedOn
         when {
             q != null -> q.prev()
@@ -45,15 +63,17 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
             else -> { moved(-1); spotify.previous() }
         }
     }
-    override fun seek(ms: Long) = when { local.owns -> local.seek(ms); else -> spotify.seek(ms) }
-    override fun toggleShuffle() { val q = mixedOn; when { q != null -> q.toggleShuffle(); local.owns -> local.toggleShuffle(); else -> spotify.toggleShuffle() } }
+    override fun seek(ms: Long) = when { far != null -> far!!.cmd("seek", ms); local.owns -> local.seek(ms); else -> spotify.seek(ms) }
+    override fun toggleShuffle() { far?.let { it.cmd("shuffle"); return }; val q = mixedOn; when { q != null -> q.toggleShuffle(); local.owns -> local.toggleShuffle(); else -> spotify.toggleShuffle() } }
     override fun cycleRepeat() { repeat() }
 
     /** Off → all → one; the mode it is now. */
-    fun repeat(): RepeatMode = when { local.owns -> local.cycleRepeat(); else -> spotify.cycleRepeat() }
+    fun repeat(): RepeatMode = when {
+        far != null -> { far!!.cmd("repeat"); nextRepeat(shownRepeat()) }
+        local.owns -> local.cycleRepeat(); else -> spotify.cycleRepeat() }
 
     /** The sleep timer's fade: the level of this phone's own sound. */
-    fun setLevel(k: Float, web: (Float) -> Unit) { if (local.owns) local.setLevel(k) else web(k) }
+    fun setLevel(k: Float, web: (Float) -> Unit) { if (far != null) return; if (local.owns) local.setLevel(k) else web(k) }
 
     /** 폴백 모드's stand-in for a song of a Spotify list ([com.oneuibook.siren.next.ytm.ListFallback]), while one plays. */
     interface StandIn {
@@ -87,6 +107,7 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
 
     fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {
         val at = fallbackUris.indexOf(offsetUri).takeIf { it >= 0 } ?: fallbackIndex
+        far?.let { it.playSpotify(contextUri, fallbackUris.ifEmpty { listOfNotNull(offsetUri) }, if (fallbackUris.isEmpty()) 0 else at); return }
         if (asked(contextUri, fallbackUris, at, offsetUri != null)) return
         mixed?.clearActive()
         local.stopForOther()
@@ -94,6 +115,7 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
     }
 
     fun playUris(uris: List<String>, index: Int) {
+        far?.let { it.playSpotify(null, uris, index); return }
         if (asked(null, uris, index)) return
         mixed?.clearActive()
         local.stopForOther()
@@ -102,16 +124,18 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
 
     /** On-device songs from the [index]-th; [sourceKey] / [sourceTitle]: the album or artist they are played from. */
     fun playLocal(list: List<LocalSong>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) {
+        if (!standingIn) far?.let { it.playDevice(list, index, sourceKey, sourceTitle, shuffle); return }
         // (폴백 모드's own stand-in leaves the list it stands in, and a shared playlist's queue, as they are)
         if (!standingIn) { mixed?.clearActive(); standIn?.clear() }
         local.play(list, index, sourceKey, sourceTitle, shuffle)
     }
 
     /** A YouTube Music song right after the playing one; false when the phone's player is not the one playing. */
-    fun playNext(song: LocalSong): Boolean = local.playNext(song)
+    fun playNext(song: LocalSong): Boolean = if (far != null) false else local.playNext(song)
 
     /** A YouTube Music song's radio (user 12-12): [seed] plays, its radio follows, named [name]. */
     fun playYtmRadio(seed: LocalSong, name: String) {
+        far?.let { it.playRadio(seed, name); return }
         mixed?.clearActive()
         standIn?.clear()
         local.playRadio(seed, name)
@@ -126,7 +150,12 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
         if (unplugPausesSpotify(on, local.owns, spotify.inAppActive, playing)) spotify.toggle()
     }
 
+    /** The remote's repeat button: the mode shown now, for the next one (the device playing answers with its own). */
+    var shownRepeat: () -> RepeatMode = { RepeatMode.OFF }
+
     companion object {
+        fun nextRepeat(r: RepeatMode) = when (r) { RepeatMode.OFF -> RepeatMode.ALL; RepeatMode.ALL -> RepeatMode.ONE; RepeatMode.ONE -> RepeatMode.OFF }
+
         fun unplugPausesSpotify(on: Boolean, localOwns: Boolean, inApp: Boolean, playing: Boolean) = on && !localOwns && inApp && playing
     }
 }

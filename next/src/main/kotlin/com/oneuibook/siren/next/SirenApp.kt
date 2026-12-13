@@ -130,6 +130,8 @@ class SirenApp : Application() {
         internal set
     /** YouTube Music likes, given to the account when signed in (the app's own like stays either way). */
     lateinit var ytmLikes: com.oneuibook.siren.next.ytm.YtmLikes
+    /** Siren 링크: the user's other Sirens on the same Wi-Fi (hand over, remote). */
+    lateinit var link: com.oneuibook.siren.next.link.Link
         internal set
     val io = Executors.newFixedThreadPool(4)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -298,6 +300,14 @@ class SirenApp : Application() {
                 albums = { want -> fb.albumTracks(want, { q -> plain(q).albums }, { id -> c.detail(id, com.oneuibook.siren.next.ytm.YtmKind.ALBUM).tracks }) })
         }
     }
+    /**
+     * Siren 링크 (plan §6, 3): another device's song file this one doesn't have, as the same song on YouTube Music by
+     * 폴백 모드's pick rules (a worker thread); null when there is none.
+     */
+    fun ytmSame(title: String, artist: String, durationMs: Long): com.oneuibook.siren.next.ytm.YtmItem? =
+        (lookUp(com.oneuibook.siren.next.ytm.YtmFallback.Want("link:$title|$artist", title, artist, durationMs))
+            as? com.oneuibook.siren.next.ytm.YtmFallback.Found.Song)?.item
+
     /** One lookup at a time: a song looked up ahead and then wanted at once is asked for once. */
     private val lookLock = Any()
 
@@ -1034,6 +1044,9 @@ class SirenApp : Application() {
             override fun changed() { store.update { mixed.overlay(it) } }
         }, SystemClock::elapsedRealtime)
         play.mixed = mixed
+        // (Siren 링크: the user's other Sirens on the same Wi-Fi; off until Settings > 내 Siren 기기)
+        link = com.oneuibook.siren.next.link.Link(this)
+        link.install()
         local.ended = { (mixed.playing(store.value.track?.id) && mixed.onEnded()) || standInEnded() }
         // (a stand-in for a Spotify list's song is that list's: YouTube Music's own up-next is not added after it)
         local.foreign = { mixed.isActive || listFallback.standIn >= 0 }
@@ -1094,6 +1107,8 @@ class SirenApp : Application() {
      * as the fallback, from the playlist / album it plays from when there is one, else as a plain list.
      */
     fun playFromQueue(i: Int) {
+        // (Siren 링크: a remote's row plays on the device it is the remote of)
+        if (::link.isInitialized && link.remote.on) { link.remote.jump(i); return }
         if (mixed.isActive) { mixed.jumpTo(mixed.index + 1 + i); return }
         // (a stand-in plays: the row is the Spotify list's own song)
         standInNow()?.let { k ->

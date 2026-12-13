@@ -137,6 +137,7 @@ class LocalRoutes(context: Context) {
             OutputDevice.Kind.WIRED -> "wired"
             OutputDevice.Kind.USB -> "usb"
             OutputDevice.Kind.CONNECT -> "connect"
+            OutputDevice.Kind.SIREN -> "siren"
         }
 
         fun kindOf(type: Int): OutputDevice.Kind? = when (type) {

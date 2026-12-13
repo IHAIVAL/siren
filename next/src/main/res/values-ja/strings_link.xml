@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Siren 링크 (docs/SIREN_LINK_PLAN.md): my Sirens on the same Wi-Fi, hand over and remote -->
+<resources>
+    <string name="link_title">マイSirenデバイス</string>
+    <string name="link_on">自分のSiren同士をつなぐ</string>
+    <string name="link_value_off">オフ</string>
+    <string name="link_value_on">オン</string>
+    <string name="link_value_count">%1$d台に接続中</string>
+    <string name="link_permission">ローカルネットワークへのアクセスを許可</string>
+    <string name="link_permission_note">同じWi-Fiで他のSirenを見つけるために必要です。</string>
+    <string name="link_code_group">接続コード</string>
+    <string name="link_make_code">接続コードを作成</string>
+    <string name="link_enter_code">他のデバイスのコードを入力</string>
+    <string name="link_code_bad">接続コードではありません(英数字20文字)。</string>
+    <string name="link_code_show">コードを表示</string>
+    <string name="link_code_hidden">非表示</string>
+    <string name="link_new_code">新しいコードを作成</string>
+    <string name="link_new_code_note">古いコードのデバイスは接続されなくなります。残すデバイスに新しいコードを入力してください。</string>
+    <string name="link_code_note">1台でコードを作成し、他のデバイスごとに一度入力してください。同じWi-Fiでこのコードを持つ人は再生を操作できるので、他人に教えないでください。</string>
+    <string name="link_this_device">このデバイス</string>
+    <string name="link_name">名前</string>
+    <string name="link_found">このWi-Fiで見つかったデバイス</string>
+    <string name="link_none_found">まだありません。同じWi-Fiで他のデバイスのSirenを開いてください。</string>
+    <string name="link_idle">再生していません</string>
+    <string name="link_searching">このWi-Fiで検索中</string>
+    <string name="link_note">プレーヤーの出力デバイス一覧でデバイスを選ぶと、今の再生(Spotify、YouTube Music、共有プレイリスト、デバイスの曲)がそのデバイスに移り、このデバイスはリモコンになります。同じ一覧でこのデバイスを選ぶと戻ります。内容は接続コードで暗号化され、サーバーを通さず同じWi-Fi内だけでやり取りされます。完全に閉じたSirenは表示されません。</string>
+    <string name="link_problem">ネットワーク: %1$s</string>
+    <string name="link_hand_failed">%1$sで再生を始められませんでした。</string>
+    <string name="link_nothing_playable">このデバイスで再生できる曲がありません。</string>
+    <string name="link_lost">%1$sに接続できません。▶を押すとここで続きを再生します。</string>
+</resources>

@@ -10,5 +10,13 @@ class PlayerStore(initial: PlayerState = PlayerState()) {
     val state: StateFlow<PlayerState> = flow
     val value: PlayerState get() = flow.value
 
-    fun update(f: (PlayerState) -> PlayerState) = flow.update(f)
+    /**
+     * Siren 링크 (plan §5): while this device is another Siren's remote, what that device plays is laid over every
+     * write ([com.oneuibook.siren.next.link.LinkRemote]), so this phone's own players, still reporting, never show
+     * through; the layout's values (progress, Sing) still change. Null: nothing laid over.
+     */
+    @Volatile var pin: ((PlayerState) -> PlayerState)? = null
+        set(v) { field = v; update { it } }
+
+    fun update(f: (PlayerState) -> PlayerState) = flow.update { s -> f(s).let { n -> pin?.invoke(n) ?: n } }
 }
