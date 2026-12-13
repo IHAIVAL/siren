@@ -69,6 +69,8 @@ object SearchPeek {
             kept[key] = now() to value
             while (kept.size > max) kept.remove(kept.keys.first())
         }
+
+        @Synchronized fun clear() = kept.clear()
     }
 
     /** YouTube Music's search answers by term. */

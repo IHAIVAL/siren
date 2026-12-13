@@ -963,6 +963,9 @@ object SelfTest {
      * videos, each client's player answer (formats, no address) and the first 64 KB fetched as a play would. Nothing
      * is played or kept.
      */
+    /** The song searched for the "search answer" row: the one the user's 12-13 recording could not find. */
+    private val SEARCH_PROBE = "BLOODY STREAM Coda"
+
     private fun ytmStream(now: Track?) {
         val playing = now?.id?.takeIf { it.source == com.oneuibook.siren.next.state.Source.YTM }?.value?.substringAfter(':')
         val videos = listOfNotNull(playing) + com.oneuibook.siren.next.ytm.YtmStream.PROBE_VIDEOS.filter { it != playing }
@@ -997,6 +1000,22 @@ object SelfTest {
         val miss = com.oneuibook.siren.next.ytm.YtmStream.lastMiss
         add("youtube music", "last song that did not start").done(if (miss == null) "PASS" else "WARN",
             if (miss == null) "none since the app started" else miss.lineSequence().first(), miss)
+        // (2.8.2, user 12-13 on b105 "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴", "로그인해도 똑같단다": what
+        // this phone's search really answers for one fixed song, row by row, with the account and without it; and the
+        // last search the app itself made, as counts)
+        run {
+            val it = add("youtube music", "search answer: rows as they came")
+            val t0 = SystemClock.elapsedRealtime()
+            val cat = com.oneuibook.siren.next.ytm.Ytm.catalog
+            val mine = try { cat.probe(SEARCH_PROBE) } catch (e: Throwable) { "stopped: " + e.javaClass.simpleName }
+            val out = if (!cat.signedIn) null else try {
+                com.oneuibook.siren.next.ytm.YtmCatalog(com.oneuibook.siren.next.spotify.UrlHttp).probe(SEARCH_PROBE)
+            } catch (e: Throwable) { "stopped: " + e.javaClass.simpleName }
+            val songs = mine.lineSequence().count { l -> l.endsWith("-> SONG") || l.endsWith("-> VIDEO") }
+            it.done(if (songs > 0) "PASS" else "WARN", (if (cat.signedIn) "signed in" else "signed out") + ": $songs song rows of '" + SEARCH_PROBE + "'; last search: " + cat.lastSearch.take(90),
+                "search '" + SEARCH_PROBE + "'\n" + mine + (if (out != null) "\n--- the same without the account ---\n$out" else "") + "\nlast search by the app: " + cat.lastSearch,
+                SystemClock.elapsedRealtime() - t0)
+        }
         // (b104, user 12-13 "풀백 안하고 스킵됨", "곡 누르면 정식곡 안나오고 다른거 나옴": what 폴백 모드 did lately: which song of
         // the list Spotify did not play, what YouTube Music's search answered for it and which row was taken)
         val fb = com.oneuibook.siren.next.ytm.YtmFallback.log.lines()

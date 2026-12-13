@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,11 @@ private sealed interface YtmRowState {
     data class Missing(val why: YtmHandoff.Miss) : YtmRowState
 }
 
+/** The songs read from a search's albums' pages, by the search's words (not read twice for one term). */
+private val albumRows = SearchPeek.Memo<List<YtmItem>>()
+/** Whether the kept answers were asked signed in: an account's search is another answer than a signed-out one. */
+@Volatile private var keptSignedIn: Boolean? = null
+
 /** The songs to list: the top result when it is a song or video, then songs, then videos, each once. */
 internal fun ytmRows(r: YtmSearch): List<YtmItem> =
     (listOfNotNull(r.top?.takeIf { it.playable }) + r.songs + r.videos).distinctBy { it.id }
@@ -62,13 +68,18 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
     val catalog = Ytm.catalog
     var again by remember { mutableStateOf(0) }
     var got by remember(q) { mutableStateOf<YtmLoad>(YtmLoad.Loading) }
-    LaunchedEffect(q, again) {
+    val signedIn = com.oneuibook.siren.next.ytm.YtmAuth.account.collectAsState().value != null
+    LaunchedEffect(q, again, signedIn) {
+        if (keptSignedIn != signedIn) { if (keptSignedIn != null) { SearchPeek.ytm.clear(); albumRows.clear() }; keptSignedIn = signedIn }
         got = YtmLoad.Loading
         got = withContext(Dispatchers.IO) {
             try {
                 // (the live preview's answer for this term, when it has one: not asked twice, b83 round item 2)
                 val r = SearchPeek.ytm.get(q) ?: catalog.search(q).also { SearchPeek.ytm.put(q, it) }
-                YtmLoad.Ok(ytmRows(r), r)
+                // (2.8.2, user 12-13 "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴": an answer without one
+                // song or video row still has the albums, and their pages their songs: those are listed)
+                val rows = ytmRows(r).ifEmpty { if (r.albums.isEmpty()) emptyList() else albumRows.get(q) ?: catalog.albumSongs(r, q).also { albumRows.put(q, it) } }
+                YtmLoad.Ok(rows, r)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e // the term changed or the page left: not a failed search, so no "search failed" line
             } catch (e: Exception) {

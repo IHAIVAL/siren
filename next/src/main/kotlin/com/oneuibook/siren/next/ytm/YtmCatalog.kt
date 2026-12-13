@@ -58,6 +58,8 @@ data class YtmSearch(
     val playlists: List<YtmItem> = emptyList(),
 ) {
     val isEmpty: Boolean get() = top == null && songs.isEmpty() && videos.isEmpty() && artists.isEmpty() && albums.isEmpty() && playlists.isEmpty()
+    /** Artists, albums or playlists came and not one song or video (2.8.2, the user's phone 12-13). */
+    val lacksSongs: Boolean get() = top?.playable != true && songs.isEmpty() && videos.isEmpty() && (artists.isNotEmpty() || albums.isNotEmpty() || playlists.isNotEmpty())
 }
 
 /** An album, playlist or artist page (old DetailData). */
@@ -100,6 +102,10 @@ class YtmCatalog(
 ) {
     private val hl = hl.ifEmpty { "ko" }
     private val gl = gl.ifEmpty { "KR" }
+
+    /** What the last full search answered, for the self test: counts only, never the words searched. */
+    @Volatile var lastSearch: String = "none yet"
+        private set
 
     companion object {
         const val ORIGIN = "https://music.youtube.com"
@@ -198,10 +204,21 @@ class YtmCatalog(
     /**
      * A full search (old searchAll): the unfiltered answer (top result and its shelves) and the Songs-filtered one, so
      * songs come first instead of any video. Throws [YtmError] only when both fail.
+     *
+     * 2.8.2 (user 12-13, recording: the phone's search gave artists, albums and playlists and not one song or video):
+     * what came is written down as counts in [lastSearch] for the self test. Asked from the cloud 12-13, a signed-out
+     * search's rows were the same with and without a visitor id and a country: where the connection is and whether an
+     * account is behind the request decide them.
      */
     fun search(query: String): YtmSearch {
         val q = query.trim()
         if (q.isEmpty()) return YtmSearch()
+        val r = searchOnce(q)
+        lastSearch = r.second
+        return r.first
+    }
+
+    private fun searchOnce(q: String): Pair<YtmSearch, String> {
         var err: YtmError? = null
         val all = try { search(q, null) } catch (e: YtmError) { err = e; null }
         val songs = try { search(q, PARAMS_SONGS) } catch (e: YtmError) { err = e; null }
@@ -209,7 +226,46 @@ class YtmCatalog(
         val b = YtmParse.SearchBuilder()
         if (all != null) YtmParse.parseSearch(all, b, songsOnly = false)
         if (songs != null) YtmParse.parseSearch(songs, b, songsOnly = true)
-        return b.build()
+        val r = b.build()
+        val shape = "top " + (r.top?.kind?.name ?: "-") + ", songs ${r.songs.size}, videos ${r.videos.size}, artists ${r.artists.size}, albums ${r.albums.size}, " +
+            "playlists ${r.playlists.size}; plain: " + (if (all == null) "failed" else YtmParse.shape(all)) + "; songs filter: " +
+            (if (songs == null) "failed" else YtmParse.shape(songs)) + "; " + (if (signedIn) "signed in" else "signed out")
+        return r to shape
+    }
+
+    /**
+     * Songs for a search that came without any (2.8.2: on the user's phone the albums still come, and an album's page
+     * still lists its songs, recording 12-13): the songs of the answer's first [max] albums, those whose title has the
+     * searched words first. Blocking; a page that fails is left out.
+     */
+    fun albumSongs(r: YtmSearch, query: String, max: Int = 3): List<YtmItem> {
+        val words = query.lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
+        val out = ArrayList<YtmItem>()
+        for (a in r.albums.take(max)) {
+            val d = runCatching { detail(a.id, YtmKind.ALBUM, a.title) }.getOrNull() ?: continue
+            for (t in d.tracks) if (t.playable && out.none { it.id == t.id }) out += t
+        }
+        fun hits(t: YtmItem) = words.count { t.title.lowercase().contains(it) }
+        return out.sortedByDescending { hits(it) }
+    }
+
+    /**
+     * The self test's look at what a search really answers on this phone (2.8.2, user 12-13: no songs in the search,
+     * signed in or out, while a US runner gets them): for a fixed [query], the plain and the Songs-filtered answer,
+     * each as its shape ([YtmParse.shape]) and its first rows as they came ([YtmParse.rowShape]) with what the app made
+     * of each. Public catalogue words only; nothing of the account but whether one is behind the request.
+     */
+    fun probe(query: String, rows: Int = 10): String {
+        val sb = StringBuilder(if (signedIn) "signed in" else "signed out").append(", client ").append(CLIENT_NAME).append(' ').append(CLIENT_VERSION)
+            .append(", hl ").append(hl).append(", gl ").append(gl).append('\n')
+        for ((name, params) in listOf("plain" to null, "songs filter" to PARAMS_SONGS)) {
+            val res = try { search(query, params) } catch (e: YtmError) { sb.append(name).append(": failed, ").append(e.message).append('\n'); continue }
+            sb.append(name).append(": ").append(YtmParse.shape(res)).append('\n')
+            val list = ArrayList<JSONObject>()
+            YtmParse.rowsOf(res, list)
+            for (r in list.take(rows)) sb.append("  ").append(YtmParse.rowShape(r)).append('\n')
+        }
+        return sb.toString().trimEnd()
     }
 
     /** One filtered list (old search(query, filterParams)): rows in YouTube Music's order, at most 30. */
@@ -371,6 +427,51 @@ object YtmParse {
         val flat = ArrayList<YtmItem>()
         items(res, flat, if (songsOnly) 18 else 35)
         for (it in flat) if (!songsOnly || it.playable) b.add(it, false)
+    }
+
+    /**
+     * An answer's shape for the self test: each shelf's title with its rows, and how many list rows carry no video id
+     * (rows YouTube Music shows and does not let play). Titles are YouTube Music's own shelf names, never the search.
+     */
+    fun shape(res: JSONObject): String {
+        val shelves = ArrayList<JSONObject>()
+        collect(res, "musicShelfRenderer", shelves)
+        val cards = ArrayList<JSONObject>()
+        collect(res, "musicCardShelfRenderer", cards)
+        val rows = ArrayList<JSONObject>()
+        collect(res, "musicResponsiveListItemRenderer", rows)
+        val bare = rows.count { videoIdIn(it).isEmpty() && browseIdIn(it.optJSONObject("navigationEndpoint")).isEmpty() }
+        return "${cards.size} card, shelves [" + shelves.joinToString(", ") { sh ->
+            text(sh.optJSONObject("title")).take(16) + " " + (sh.optJSONArray("contents")?.length() ?: 0)
+        } + "], ${rows.size} rows ($bare without an id)"
+    }
+
+    /** Every list row of an answer, in its order. */
+    fun rowsOf(res: JSONObject, out: MutableList<JSONObject>) = collect(res, "musicResponsiveListItemRenderer", out)
+
+    /**
+     * One list row as it came, for the self test: its title and subtitle (YouTube Music's own words), where the row
+     * itself and its title lead (browse with the page type, watch, or nothing), whether it names a video
+     * (playlistItemData, the play button), its display policy and video type, and what [listItem] makes of it.
+     */
+    fun rowShape(rli: JSONObject): String {
+        val cols = rli.optJSONArray("flexColumns")
+        fun nav(n: JSONObject?): String = when {
+            n == null -> "none"
+            n.has("browseEndpoint") -> "browse " + pageType(n.optJSONObject("browseEndpoint")).removePrefix("MUSIC_PAGE_TYPE_").ifEmpty { "?" }
+            n.has("watchEndpoint") -> "watch"
+            n.has("watchPlaylistEndpoint") -> "watchPlaylist"
+            else -> n.keys().asSequence().firstOrNull() ?: "none"
+        }
+        val play = rli.optJSONObject("overlay")?.optJSONObject("musicItemThumbnailOverlayRenderer")?.optJSONObject("content")
+            ?.optJSONObject("musicPlayButtonRenderer")?.optJSONObject("playNavigationEndpoint")
+        val made = listItem(rli)
+        return "'" + (cols?.optJSONObject(0)?.let { text(it) }.orEmpty()).take(28) + "' / '" + (if (cols != null && cols.length() > 1) text(cols.optJSONObject(1)) else "").take(36) +
+            "' row " + nav(rli.optJSONObject("navigationEndpoint")) + ", title " + nav(cols?.optJSONObject(0)?.let { firstRunNav(it) }) +
+            ", item id " + (if (rli.optJSONObject("playlistItemData")?.optString("videoId", "").isNullOrEmpty()) "no" else "yes") + ", play " + nav(play) +
+            rli.optString("musicItemRendererDisplayPolicy", "").removePrefix("MUSIC_ITEM_RENDERER_DISPLAY_POLICY_").let { if (it.isEmpty()) "" else ", policy $it" } +
+            videoTypeIn(rli).removePrefix("MUSIC_VIDEO_TYPE_").let { if (it.isEmpty()) "" else ", type $it" } +
+            " -> " + (made?.let { it.kind.name + (if (it.playable) "" else " (not playable)") } ?: "left out")
     }
 
     private fun isVideoShelf(low: String) = low == "동영상" || low == "뮤직비디오" || low == "videos" || low.contains("video")
@@ -569,22 +670,40 @@ object YtmParse {
         val cols = rli.optJSONArray("flexColumns")
         val title = cols?.optJSONObject(0)?.let { text(it) }.orEmpty()
         val sub = if (cols != null && cols.length() > 1) text(cols.optJSONObject(1)) else ""
-        val be = rli.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")
-            ?: cols?.optJSONObject(0)?.let { firstRunNav(it) }?.optJSONObject("browseEndpoint")
-        if (be != null) {
+        // (2.8.2, user 12-13 on b105 "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴", signed in or out, and
+        // "ytm 수정은 빗코드 보라고". The order is BitChord's now: a row that is itself a link (its own navigationEndpoint)
+        // is that album, artist or playlist; else a row that names its song (playlistItemData, the play button) is that
+        // song; only then is a link inside its title looked at. Before, a link in the title came before the song's own
+        // id, so a song row whose title led to its album was listed as an album.)
+        fun browse(be: JSONObject?): YtmItem? {
+            if (be == null) return null
             val bid = be.optString("browseId", "")
-            val pt = pageType(be)
-            if (isPodcast(pt, bid)) return null
-            if (bid.isNotEmpty() && !bid.startsWith("FE") && title.isNotEmpty()) return browseItem(bid, pt, title, sub, bestThumb(rli, ""))
+            return if (bid.isNotEmpty() && !bid.startsWith("FE") && title.isNotEmpty()) browseItem(bid, pageType(be), title, sub, bestThumb(rli, "")) else null
         }
-        listSong(rli, cols, title, sub)?.let { return it }
+        val own = rli.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")
+        if (own != null && isPodcast(pageType(own), own.optString("browseId", ""))) return null
+        browse(own)?.let { return it }
+        val named = namedVideo(rli)
+        if (named.isNotEmpty()) listSong(rli, cols, title, sub, named)?.let { return it }
+        val inTitle = cols?.optJSONObject(0)?.let { firstRunNav(it) }?.optJSONObject("browseEndpoint")
+        if (inTitle != null && isPodcast(pageType(inTitle), inTitle.optString("browseId", ""))) return null
+        browse(inTitle)?.let { return it }
+        listSong(rli, cols, title, sub, "")?.let { return it }
         val bid = browseIdIn(rli)
         if (bid.isEmpty() || isPodcast("", bid) || title.isEmpty()) return null
         return browseItem(bid, "", title, sub, bestThumb(rli, ""))
     }
 
-    private fun listSong(rli: JSONObject, cols: JSONArray?, title: String, sub: String): YtmItem? {
-        var vid = rli.optJSONObject("playlistItemData")?.optString("videoId", "").orEmpty()
+    /** The video a list row says it is: its playlistItemData, else its play button's (BitChord's two places); "" when it names none. */
+    internal fun namedVideo(rli: JSONObject): String {
+        val a = rli.optJSONObject("playlistItemData")?.optString("videoId", "").orEmpty()
+        if (a.isNotEmpty()) return a
+        return rli.optJSONObject("overlay")?.optJSONObject("musicItemThumbnailOverlayRenderer")?.optJSONObject("content")
+            ?.optJSONObject("musicPlayButtonRenderer")?.optJSONObject("playNavigationEndpoint")?.optJSONObject("watchEndpoint")?.optString("videoId", "").orEmpty()
+    }
+
+    private fun listSong(rli: JSONObject, cols: JSONArray?, title: String, sub: String, named: String): YtmItem? {
+        var vid = named
         if (vid.isEmpty()) vid = cols?.optJSONObject(0)?.let { firstRunNav(it) }?.optJSONObject("watchEndpoint")?.optString("videoId", "").orEmpty()
         if (vid.isEmpty()) vid = videoIdIn(rli)
         if (vid.isEmpty() || title.isEmpty()) return null

@@ -172,6 +172,81 @@ class YtmCatalogTest {
         assertTrue(YtmCatalog(none, "ko", "KR").search("   ").isEmpty)
     }
 
+    /**
+     * User 12-13 on b105 "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴" (the app was signed out of YouTube
+     * Music): such an answer is known as one ([YtmSearch.lacksSongs]), and its albums' pages give the songs to list,
+     * those named as the search first.
+     */
+    @Test fun anAnswerWithoutSongsGivesItsAlbumsSongs() {
+        val r = YtmSearch(artists = listOf(YtmItem(YtmKind.ARTIST, "UCIUARTIST", "아이유")),
+            albums = listOf(YtmItem(YtmKind.ALBUM, "MPREb_LILAC", "LILAC"), YtmItem(YtmKind.ALBUM, "MPREb_GONE", "Gone")))
+        assertTrue(r.lacksSongs)
+        assertFalse(YtmSearch().lacksSongs)
+        assertFalse(r.copy(songs = listOf(YtmItem(YtmKind.SONG, "v1", "라일락"))).lacksSongs)
+        assertFalse("a top result that plays is a song", r.copy(top = YtmItem(YtmKind.SONG, "v1", "라일락")).lacksSongs)
+        val http = FakeHttp { c -> if (c.body.optString("browseId") == "MPREb_LILAC") HttpResponse(200, fixture("album_detail.json")) else HttpResponse(404, "") }
+        val songs = YtmCatalog(http, "ko", "KR").albumSongs(r, "Flu 아이유")
+        assertEquals("the album that failed is left out; the song searched for first", listOf("Flu", "라일락"), songs.map { it.title })
+        assertEquals("아이유", songs[0].artist)
+        assertTrue(http.calls.all { it.url.contains("/browse?") })
+    }
+
+    /**
+     * User 12-13 on b105 "유튜브 뮤직 검색에 곡은 안나오고 앨범, 아티스트, 플리만 나옴" (signed in or out) and "ytm 수정은
+     * 빗코드 보라고": a row that names its song (playlistItemData, or the play button) is that song even when its title
+     * leads to its album, as BitChord reads it; it was listed as an album. A row that is itself a link stays that
+     * album, with its play button.
+     */
+    @Test fun aRowThatNamesItsSongIsThatSongWhateverItsTitleLeadsTo() {
+        fun col(text: String, nav: String = "") = """{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$text"$nav}]}}}"""
+        val toAlbum = ""","navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_BLOODY","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}}"""
+        val song = JSONObject("""{"playlistItemData":{"videoId":"uz9NT98_ulk"},"flexColumns":[${col("BLOODY STREAM", toAlbum)},${col("노래 • Coda • 4:22")}]}""")
+        val a = YtmParse.listItem(song)!!
+        assertEquals(YtmKind.SONG, a.kind)
+        assertEquals("uz9NT98_ulk", a.id)
+        assertEquals(262_000L, a.durationMs)
+        // (named by its play button only)
+        val byButton = JSONObject("""{"overlay":{"musicItemThumbnailOverlayRenderer":{"content":{"musicPlayButtonRenderer":{"playNavigationEndpoint":{"watchEndpoint":{"videoId":"uz9NT98_ulk"}}}}}},
+            "flexColumns":[${col("BLOODY STREAM", toAlbum)},${col("노래 • Coda • 4:22")}]}""")
+        assertEquals(YtmKind.SONG, YtmParse.listItem(byButton)!!.kind)
+        // (an album's own row: the row is the link; its play button plays the album and does not make it a song)
+        val album = JSONObject("""{"navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_BLOODY","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_ALBUM"}}}},
+            "overlay":{"musicItemThumbnailOverlayRenderer":{"content":{"musicPlayButtonRenderer":{"playNavigationEndpoint":{"watchEndpoint":{"videoId":"uz9NT98_ulk"}}}}}},
+            "flexColumns":[${col("BLOODY STREAM")},${col("싱글 • Coda • 2013")}]}""")
+        val b = YtmParse.listItem(album)!!
+        assertEquals(YtmKind.ALBUM, b.kind)
+        assertEquals("MPREb_BLOODY", b.id)
+        // (a row that names no song and whose title leads to an album is still that album, as before)
+        val linkOnly = JSONObject("""{"flexColumns":[${col("BLOODY STREAM", toAlbum)},${col("싱글 • Coda")}]}""")
+        assertEquals(YtmKind.ALBUM, YtmParse.listItem(linkOnly)!!.kind)
+        // (the self test's line for a row: where it leads, what it names, what was made of it; no id)
+        val line = YtmParse.rowShape(song)
+        assertEquals("'BLOODY STREAM' / '노래 • Coda • 4:22' row none, title browse ALBUM, item id yes, play none -> SONG", line)
+        assertTrue(YtmParse.rowShape(album), YtmParse.rowShape(album).contains("row browse ALBUM, title none, item id no, play watch -> ALBUM"))
+    }
+
+    /** The self test's search probe: both answers' shapes and rows, whether an account is behind it, never its headers. */
+    @Test fun theSearchProbeTellsTheRowsAsTheyCame() {
+        val text = YtmCatalog(searchHttp(), "ko", "KR", auth = { mapOf("Cookie" to "SECRETCOOKIE", "Authorization" to "SAPISIDHASH secret") }).probe("IVE")
+        assertTrue(text, text.startsWith("signed in, client WEB_REMIX "))
+        assertTrue(text, text.contains("\nplain: ") && text.contains("\nsongs filter: "))
+        assertTrue(text, text.lines().any { it.trimStart().startsWith("'") && it.endsWith("-> SONG") })
+        assertFalse(text.contains("SECRET") || text.contains("secret"))
+        val failed = YtmCatalog(FakeHttp { HttpResponse(403, "") }, "ko", "KR").probe("IVE")
+        assertTrue(failed, failed.startsWith("signed out") && failed.contains("plain: failed, HTTP 403"))
+    }
+
+    /** What a search answered is kept as counts for the self test: never the words searched. */
+    @Test fun theLastSearchIsKeptAsCounts() {
+        val cat = YtmCatalog(searchHttp(), "ko", "KR")
+        assertEquals("none yet", cat.lastSearch)
+        cat.search("IVE secret words")
+        assertTrue(cat.lastSearch, cat.lastSearch.startsWith("top ARTIST, songs 3, videos 1, artists 1, albums 1, playlists 1; plain: "))
+        assertTrue(cat.lastSearch, cat.lastSearch.endsWith("signed out"))
+        assertFalse(cat.lastSearch.contains("secret"))
+        assertTrue(YtmCatalog(searchHttp(), "ko", "KR", auth = { mapOf("Cookie" to "c") }).also { it.search("IVE") }.lastSearch.endsWith("signed in"))
+    }
+
     @Test fun videosStandInWhenThereAreNoSongs() {
         val b = YtmParse.SearchBuilder()
         b.add(YtmItem(YtmKind.SONG, "MVVID123456", "LOVE DIVE MV"), asVideo = true)
