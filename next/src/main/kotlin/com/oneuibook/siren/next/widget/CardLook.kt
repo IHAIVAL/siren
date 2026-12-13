@@ -23,8 +23,8 @@ import com.oneuibook.siren.next.ui.Glyphs
 /**
  * How the card widget looks (user 12-13, from the user's own picture: "이거 베이스에 버튼 다 사이렌걸로 바꾸고 다음재생,
  * 가사버튼 추가"): the dimmed cover behind everything, the cover, title and artist in the middle, the player's own
- * glyphs in one row (lyrics, ⏮ ▶/⏸ ⏭, 이어서 재생; no circle behind ▶, as on the plateau) and the times in the lower
- * corners. Everything a RemoteViews cannot draw itself (the glyphs, the cover's corners, the backdrop) is a bitmap
+ * glyphs in one row (lyrics, ⏮ ▶/⏸ ⏭, 이어서 재생; no circle behind ▶, as on the plateau) and, under them at the
+ * right, the time left (the place in the song is the surface's fill). Everything a RemoteViews cannot draw itself (the glyphs, the cover's corners, the backdrop) is a bitmap
  * made here, from the same [Glyphs] the player draws. No player, no app state: values in, views out.
  *
  * The two buttons at the ends turn the card itself (user 12-13 18:04 KST "위젯에서 가사랑 재생중이 나오는거야": they do
@@ -285,8 +285,8 @@ object CardLook {
         else -> ""
     }
 
-    /** "02:03", "1:02:03": as the elapsed time beside it is written. */
-    fun time(ms: Long): String = android.text.format.DateUtils.formatElapsedTime(ms.coerceAtLeast(0) / 1000)
+    /** The time left as it is written: "-01:16". */
+    const val LEFT_FORMAT = "-%s"
 
     /**
      * One line of the lyrics as its row shows it: the line and its Korean line under it, large and white when it is
@@ -406,7 +406,7 @@ object CardLook {
     }
 
     /**
-     * The card for [w] at [positionMs] ([nowMs]: the elapsed-realtime clock now; the elapsed time runs by itself while
+     * The card for [w] at [positionMs] ([nowMs]: the elapsed-realtime clock now; the time left runs down by itself while
      * it plays), showing [body] above its buttons. [art] null: no cover, the card's plain surface. [from]: what the
      * card shows now, when known: another face or part comes in over it (user 12-13 "전환 애니메이션도"); null: drawn as
      * it is. [scrollTo]: the row the lyrics are brought to (−1: left where the user has them).
@@ -441,12 +441,15 @@ object CardLook {
         v.setImageViewBitmap(R.id.widget_card_next, glyph(Glyph.NEXT, (SKIP_DP * d).toInt(), INK))
         v.setImageViewBitmap(R.id.widget_card_queue, side(body is Body.Queue, Glyph.LIST))
         v.setContentDescription(R.id.widget_card_toggle, c.getString(if (w.playing) R.string.widget_pause else R.string.widget_play))
-        // (no song: no times at all)
-        v.setViewVisibility(R.id.widget_card_elapsed, if (w.hasSong) View.VISIBLE else View.INVISIBLE)
-        v.setChronometer(R.id.widget_card_elapsed, nowMs - positionMs.coerceAtLeast(0), null, w.hasSong && w.playing)
+        // (the time left, counting down by itself while the song plays; none with no song or no length)
         val timed = w.hasSong && durationMs > 0
-        v.setTextViewText(R.id.widget_card_total, if (timed) time(durationMs) else "")
-        v.setViewVisibility(R.id.widget_card_time_sep, if (timed) View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.widget_card_left, if (timed) View.VISIBLE else View.INVISIBLE)
+        v.setChronometerCountDown(R.id.widget_card_left, true)
+        // The format goes in BEFORE the base: a Chronometer writes its text when the base is set, not when the format
+        // is (RemoteViews.setChronometer sets the base first, so a paused card fresh from its layout had no "-").
+        v.setString(R.id.widget_card_left, "setFormat", LEFT_FORMAT)
+        v.setLong(R.id.widget_card_left, "setBase", nowMs + (durationMs - positionMs.coerceIn(0, durationMs.coerceAtLeast(0))).coerceAtLeast(0))
+        v.setBoolean(R.id.widget_card_left, "setStarted", timed && w.playing)
         // (where it plays from: the plateau's round mark before the artist, under the cover and in the small song row)
         from(v, c, R.id.widget_card_from, w, FROM_DP)
         from(v, c, R.id.widget_card_small_from, w, FROM_SMALL_DP)

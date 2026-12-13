@@ -34,8 +34,7 @@ class CardLookTest {
         val v = shown(song, art(), 47_000)
         assertEquals("제목", v.findViewById<TextView>(R.id.widget_card_title).text.toString())
         assertEquals("가수", v.findViewById<TextView>(R.id.widget_card_artist).text.toString())
-        assertEquals("02:03", v.findViewById<TextView>(R.id.widget_card_total).text.toString())
-        assertEquals("00:47", v.findViewById<Chronometer>(R.id.widget_card_elapsed).text.toString())
+        assertTrue("the time left", v.findViewById<Chronometer>(R.id.widget_card_left).text.toString() in setOf("-01:16", "-01:15"))
         for (id in intArrayOf(R.id.widget_card_lyrics, R.id.widget_card_prev, R.id.widget_card_toggle, R.id.widget_card_next, R.id.widget_card_queue))
             assertNotNull("a glyph on every button", v.findViewById<ImageView>(id).drawable)
         assertEquals(c.getString(R.string.widget_pause), v.findViewById<View>(R.id.widget_card_toggle).contentDescription.toString())
@@ -48,8 +47,7 @@ class CardLookTest {
         val v = shown(WidgetSnapshot(), null)
         assertEquals(c.getString(R.string.widget_nothing_playing), v.findViewById<TextView>(R.id.widget_card_title).text.toString())
         assertEquals(c.getString(R.string.widget_open_app), v.findViewById<TextView>(R.id.widget_card_artist).text.toString())
-        assertEquals("", v.findViewById<TextView>(R.id.widget_card_total).text.toString())
-        assertEquals(View.INVISIBLE, v.findViewById<View>(R.id.widget_card_elapsed).visibility)
+        assertEquals(View.INVISIBLE, v.findViewById<View>(R.id.widget_card_left).visibility)
     }
 
     @Test fun theCoverIsSmallWithRoundCornersAndTheBackdropIsTheDimmedCover() {
@@ -71,12 +69,6 @@ class CardLookTest {
         assertEquals(96, g.width)
         assertEquals("the left bar", CardLook.INK, g.getPixel(31, 48))
         assertEquals("the gap between the bars", 0, Color.alpha(g.getPixel(48, 48)))
-    }
-
-    @Test fun theTimesAreWrittenAsTheRunningOneIs() {
-        assertEquals("02:03", CardLook.time(123_000))
-        assertEquals("1:02:03", CardLook.time(3_723_000))
-        assertEquals("00:00", CardLook.time(-5))
     }
 
     @Test fun aWidgetsTapNamesWhatToOpen() {
@@ -153,7 +145,7 @@ class CardLookTest {
         assertEquals("the one sung now is the large one", CardLyricSize.DEFAULT, sizes(lyricRow(v, 1))[0].first)
         assertEquals(CardLook.part(CardLyricSize.DEFAULT, CardLook.LYRIC_NEXT), sizes(lyricRow(v, 0))[0].first)
         assertTrue("a line that does not fit fades out at the foot", lyricList(v).isVerticalFadingEdgeEnabled)
-        assertEquals("02:03", v.findViewById<TextView>(R.id.widget_card_total).text.toString())
+        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_left))
         for (id in intArrayOf(R.id.widget_card_lyrics, R.id.widget_card_prev, R.id.widget_card_toggle, R.id.widget_card_next, R.id.widget_card_queue))
             assertNotNull(v.findViewById<ImageView>(id).drawable)
         // the next line: the same list, the large line another one
@@ -390,14 +382,22 @@ class CardLookTest {
         try { w.write(p); assertEquals(w.tint, WidgetSnapshot.read(p).tint) } finally { p.edit().clear().commit() }
     }
 
-    // (user 12-13 "남은 시간 지금 재생시간 위치 좀 어색한데": together under ▶/⏸, not in the two corners)
-    @Test fun theTimesAreTogetherUnderThePlayButton() {
+    // (user 12-13 "남은 시간 지금 재생시간 위치 좀 어색한데", then "그냥 남은 시간만 어디 한쪽에 표기하는게")
+    @Test fun onlyTheTimeLeftIsWrittenAtTheRightCountingDown() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        fun left(w: WidgetSnapshot, pos: Long, dur: Long = w.durationMs) =
+            CardLook.views(c, w, art(), pos, dur, now, null).apply(c, FrameLayout(c)).findViewById<Chronometer>(R.id.widget_card_left)
+        val t = left(song, 47_000)
+        assertTrue(t.isCountDown); assertEquals("it ends when the song does", now + 76_000, t.base)
+        assertEquals(CardLook.LEFT_FORMAT, t.format)
+        assertTrue("at the right", ((t.layoutParams as android.widget.LinearLayout.LayoutParams).gravity and android.view.Gravity.END) == android.view.Gravity.END)
+        assertEquals("a paused card fresh from its layout says it the same way", "-01:16", left(song.copy(playing = false), 47_000).text.toString())
+        assertEquals("past the end: none left", now, left(song, 500_000).base)
+        assertEquals("no length known: nothing written", View.INVISIBLE, left(song, 10_000, 0).visibility)
+        // nothing else names a time: the song's place is the surface's fill
         val v = shown(song, art(), 47_000)
-        val row = v.findViewById<View>(R.id.widget_card_elapsed).parent as android.widget.LinearLayout
-        assertTrue("one row for both", v.findViewById<View>(R.id.widget_card_total).parent === row)
-        assertEquals(android.view.Gravity.CENTER, row.gravity and android.view.Gravity.CENTER)
-        assertEquals(View.VISIBLE, vis(v, R.id.widget_card_time_sep))
-        assertEquals("no song: no stray separator", View.GONE, vis(shown(WidgetSnapshot(), null), R.id.widget_card_time_sep))
+        fun texts(x: View): List<String> = if (x is android.view.ViewGroup) (0 until x.childCount).flatMap { texts(x.getChildAt(it)) } else listOfNotNull((x as? TextView)?.text?.toString())
+        assertEquals(1, texts(v).count { Regex("-?\\d{1,2}:\\d{2}").matches(it) })
     }
 
     @Test fun theFacesSayWhatTheAppHas() {
