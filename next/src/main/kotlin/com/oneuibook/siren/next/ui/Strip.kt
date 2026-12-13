@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,8 +47,8 @@ import com.oneuibook.siren.next.ci.ciMark
  *    output's name (13sp, this phone's speaker named too) fit on one line, the name sits on the playlist's line 6dp into
  *    the icon's box, the icon on that line too; else the name follows "Playing from · " on the top line (old
  *    layoutBleed stripOneLine / stripLabelFor, user 12-02 and 12-03);
- *  - wide ([wide] 1): the same glass as a capsule; one row: the cover, the playlist / album, the output's name 14sp by
- *    its icon at the right end (folded away when both do not fit, the playlist first).
+ *  - wide ([wide] 1): the same glass as a capsule; one row: the cover, the playlist / album, the output's name by
+ *    its icon at the right end, in the phone strip's styles (folded away when both do not fit, the playlist first).
  * [sheet] brightens the grabber as the queue sheet comes up. A tap on the text opens the queue, on the icon the outputs.
  */
 /**
@@ -158,19 +159,52 @@ fun NowStrip(
                 }
             }
         } else {
-            // one row: the playlist first; the output's name takes what is left at the right, or folds away (old measureWide)
-            Box(Modifier.offset(textL.dp, 0.dp).requiredSize((textW + WIDE_INTO_ICON).dp, box.h.dp), contentAlignment = Alignment.CenterStart) {
-                androidx.compose.foundation.layout.Row(Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onTap), verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(name, Modifier.weight(1f, fill = false), style = TextStyle(color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (output.name.isNotEmpty()) BasicText(output.name, Modifier.offset(12.dp, 0.dp).weight(1f, fill = false),
-                        style = TextStyle(color = ink.copy(alpha = 0.7f), fontSize = 14.sp, textAlign = TextAlign.End), maxLines = 1, overflow = TextOverflow.Clip)
-                }
+            // one row: the playlist at the left, the output's name at the right end by its icon; the playlist first, the
+            // name takes what is left or folds away (old measureWide; b106 "재생기기가 왼쪽으로 붙는것, 폰트 바뀌는것": the
+            // name was laid right after a short playlist, and in a lighter weight than the phone strip's)
+            val room = iconL - textL + WIDE_INTO_ICON
+            // (the same two styles as the phone strip's playlist and output, so the text does not change as the strip widens)
+            val fit = StripWide.fit(nameM.size.width / dpx, if (output.name.isEmpty()) 0f else outW, room)
+            Box(Modifier.offset(textL.dp, 0.dp).requiredSize(fit.name.dp, box.h.dp).clickable(remember { MutableInteractionSource() }, null, onClick = onTap),
+                contentAlignment = Alignment.CenterStart) {
+                BasicText(name, Modifier.testTag(TAG_STRIP_NAME), style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (fit.out > 0f) Box(Modifier.offset((textL + room - fit.out).dp, 0.dp).requiredSize(fit.out.dp, box.h.dp)
+                .clickable(remember { MutableInteractionSource() }, null, onClick = onOutput), contentAlignment = Alignment.CenterEnd) {
+                BasicText(output.name, Modifier.testTag(TAG_STRIP_OUT), style = outStyle.copy(textAlign = TextAlign.End), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
             }
         }
         }
     }
 }
+
+/**
+ * The wide strip's one row (old measureWide): the playlist's name at the left, never cut for the output's name; the output's
+ * name, right-aligned at the row's end by its icon, takes what is left after a [GAP] (all of it when both fit), or folds away
+ * when that is under [MIN_OUT] (user 12-01 "모자라면 뭐 하나 접는 식으로", 12-02 "무조건 플리 우선이야").
+ */
+internal object StripWide {
+    const val GAP = 12f
+    const val MIN_OUT = 72f
+    const val MIN_NAME = 30f
+
+    /** Widths shown for the playlist's [name] and the output's [out] name, measured [nameW] and [outW], in a row [room] wide. */
+    data class Fit(val name: Float, val out: Float)
+
+    fun fit(nameW: Float, outW: Float, room: Float): Fit {
+        var ow = outW
+        if (ow > 0f && nameW + GAP + ow > room) {
+            val left = room - nameW - GAP
+            ow = if (left >= MIN_OUT) left else 0f
+        }
+        val nw = maxOf(MIN_NAME, minOf(nameW, room - if (ow > 0f) ow + GAP else 0f))
+        return Fit(nw, ow)
+    }
+}
+
+internal const val TAG_STRIP_NAME = "strip_name"
+internal const val TAG_STRIP_OUT = "strip_out_name"
 
 private const val SHEET_R = 24f
 private const val WIDE_INTO_ICON = 8f
