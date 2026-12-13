@@ -586,13 +586,21 @@ private fun artChangeName(style: com.oneuibook.siren.next.ui.ArtChange.Style): I
  */
 @Composable
 private fun ArtChangePage(m: BrowseModel) {
+    // (user 12-13 "애니메이션 데모 추가": a tap on a style plays it here on two sample covers; a tap on them plays it again)
+    var demoStyle by remember { mutableStateOf(Looks.artChangeAuto) }
+    var demoPlay by remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
+        com.oneuibook.siren.next.ui.ArtChangeDemoStage(demoStyle, Looks.artChangePool, demoPlay,
+            modifier = Modifier.pressable(com.oneuibook.siren.next.browse.Press.BUTTON, { demoPlay++ }))
+    }
+    Caption(stringResource(R.string.art_change_demo_hint))
     for (button in listOf(false, true)) {
         val choices = if (button) com.oneuibook.siren.next.ui.ArtChange.BUTTON else com.oneuibook.siren.next.ui.ArtChange.AUTO
         var cur by remember { mutableStateOf(if (button) Looks.artChangeButton else Looks.artChangeAuto) }
         Group(stringResource(if (button) R.string.art_change_button else R.string.art_change_auto)) {
             choices.forEachIndexed { i, st ->
                 if (i > 0) GroupSeparator()
-                Option(stringResource(artChangeName(st)), cur == st) { cur = st; Looks.setArtChange(m.prefs, button, st) }
+                Option(stringResource(artChangeName(st)), cur == st) { cur = st; Looks.setArtChange(m.prefs, button, st); demoStyle = st; demoPlay++ }
             }
         }
     }
@@ -603,7 +611,7 @@ private fun ArtChangePage(m: BrowseModel) {
         Group(stringResource(R.string.art_change_pool)) {
             com.oneuibook.siren.next.ui.ArtChange.POOL.forEachIndexed { i, st ->
                 if (i > 0) GroupSeparator()
-                GroupRow(stringResource(artChangeName(st)), null) {
+                GroupRow(stringResource(artChangeName(st)), null, onClick = { demoStyle = st; demoPlay++ }) {
                     OneUiSwitch(st in pool) { on -> Looks.setArtChangePool(m.prefs, st, on) }
                 }
             }

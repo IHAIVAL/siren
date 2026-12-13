@@ -130,5 +130,6 @@
     <string name="art_change_none">없음</string>
     <string name="art_change_random">랜덤</string>
     <string name="art_change_pool">랜덤에 넣을 애니메이션</string>
+    <string name="art_change_demo_hint">종류를 누르면 여기서 미리 보여 줍니다. 그림을 누르면 다시 재생합니다.</string>
     <string name="art_change_note">스와이프로 넘길 때는 항상 옆으로 밉니다. 밀 수 없는 화면(가사·대기열을 연 채, 두 칸)에서 밀기는 저절로 넘어갈 때의 종류를 씁니다.</string>
 </resources>
