@@ -65,4 +65,44 @@ class TourTest {
         assertEquals(Source.SPOTIFY, m.source)
         assertEquals(Source.SPOTIFY, Accounts.main(m))
     }
+
+    /**
+     * User 12-13 ("그럼 지금 사이렌 구현은 유튜브 무직 로그인이 필수가 아니야?", then "ㅇㅇ" to making it so): 폴백 모드 needs
+     * YouTube Music's sign-in. Switched on signed out it asks for the sign-in and stays off until then; signing out
+     * later stops it and says so.
+     */
+    @Test fun fallbackModeNeedsYouTubeMusicsSignIn() {
+        val f = Fixtures("fallback_sign_in")
+        val fb = com.oneuibook.siren.next.ytm.YtmFallback
+        val auth = com.oneuibook.siren.next.ytm.YtmAuth
+        var said = 0
+        val before = fb.onStopped
+        fb.onStopped = { said++ }
+        try {
+            auth.init(f.prefs)
+            assertFalse(auth.signedIn)
+            // (never touched: the switch is as it was left, on; signed out it does not work)
+            assertTrue(fb.chosen(f.prefs))
+            assertFalse(fb.on(f.prefs))
+            // (turned on signed out: the sign-in has to come first, and it is still off)
+            assertTrue("the sign-in is asked for", fb.turn(f.prefs, true))
+            assertFalse(fb.on(f.prefs))
+            // (signed in: on by itself)
+            assertTrue(auth.save("SID=a; SAPISID=b"))
+            assertTrue(fb.on(f.prefs))
+            assertFalse("signed in: nothing more to ask", fb.turn(f.prefs, true))
+            // (signed out later: stopped, and said once)
+            auth.signOut()
+            assertFalse(fb.on(f.prefs))
+            assertEquals(1, said)
+            auth.signOut()
+            assertEquals("already signed out: nothing to say", 1, said)
+            // (switched off: a sign-out has nothing to stop)
+            assertTrue(auth.save("SID=a; SAPISID=b"))
+            assertFalse(fb.turn(f.prefs, false))
+            assertFalse(fb.on(f.prefs))
+            auth.signOut()
+            assertEquals(1, said)
+        } finally { auth.signOut(); fb.onStopped = before }
+    }
 }

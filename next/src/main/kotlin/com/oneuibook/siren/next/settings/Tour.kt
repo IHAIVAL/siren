@@ -155,13 +155,16 @@ internal fun TourPage(m: BrowseModel, a: BrowseActions) {
                 }
                 Tour.Step.FALLBACK -> {
                     BasicText(stringResource(R.string.tour_fb_b), Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle)
-                    var on by remember { mutableStateOf(YtmFallback.on(m.prefs)) }
+                    var on by remember { mutableStateOf(YtmFallback.chosen(m.prefs)) }
                     Row(Modifier.fillMaxWidth().padding(top = 14.dp).background(look.chip, RoundedCornerShape(18.dp))
                         .pressable(Press.ROW, { on = !on; YtmFallback.set(m.prefs, on) }).padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             BasicText(stringResource(R.string.fallback_mode), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = look.text))
-                            BasicText(stringResource(R.string.fallback_mode_note), Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 13.sp, color = look.text2))
+                            // (it needs YouTube Music's sign-in, the next page, user 12-13)
+                            val signed by YtmAuth.account.collectAsState()
+                            BasicText(stringResource(if (signed != null) R.string.fallback_mode_note else R.string.fallback_needs_ytm_next), Modifier.padding(top = 2.dp),
+                                style = TextStyle(fontSize = 13.sp, color = look.text2))
                         }
                         OneUiSwitch(on) { on = it; YtmFallback.set(m.prefs, it) }
                     }
@@ -180,6 +183,8 @@ internal fun TourPage(m: BrowseModel, a: BrowseActions) {
                             BasicText(label, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = look.accent))
                         }
                     }
+                    if (main == Source.SPOTIFY && who == null && YtmFallback.chosen(m.prefs)) BasicText(stringResource(R.string.fallback_needs_ytm_long),
+                        Modifier.fillMaxWidth().padding(top = 12.dp), style = bodyStyle.copy(color = look.text2))
                     if (main == Source.SPOTIFY) BasicText(stringResource(if (m.auth?.configured == true) R.string.tour_9_ready else R.string.tour_9_setup),
                         Modifier.fillMaxWidth().padding(top = 16.dp), style = bodyStyle.copy(color = look.text2))
                 }

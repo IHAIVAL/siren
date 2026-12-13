@@ -254,6 +254,8 @@ class SirenApp : Application() {
             if (next == null) endLooking(restore = true)
             goList(next, false, budget - 1)
         }
+        // (폴백 모드 went off meanwhile, signed out of YouTube Music: nothing is looked up, the list goes on with Spotify's songs)
+        if (!fallbackOn()) { onward(); return }
         val w = fb.wanted(uri)
         // (an episode, the owner's own file: nothing to look for)
         if (w == null) { onward(); return }
@@ -306,12 +308,12 @@ class SirenApp : Application() {
         // page)": the list's song's length until the player knows the recording's)
         val song = com.oneuibook.siren.next.local.LocalSong.ofYtm(if (item.durationMs > 0) item else item.copy(durationMs = fb.wanted(lf.uris[act.index])?.durationMs ?: 0L))
         standInId = song.trackId
+        // (the list's row of the song it plays for wears the playing mark, b106)
+        fb.stoodFor(song.trackId.value, lf.uris[act.index])
         // (a shared playlist's Spotify song: the place and the next songs are that playlist's)
         val shared = if (::mixed.isInitialized && mixed.isActive) mixed.place() else null
         standInAfter = shared?.second ?: lf.after(act.index).mapNotNull { u ->
             fb.wanted(u)?.let { com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId.of(com.oneuibook.siren.next.state.Source.SPOTIFY, u.removePrefix("spotify:track:")),
-        // (the list's row of the song it plays for wears the playing mark, b106)
-        fb.stoodFor(song.trackId.value, lf.uris[act.index])
                 it.title, it.artist, it.album, it.durationMs, it.art, albumId = it.albumId) }
         }
         val ctxUri = lf.contextUri
@@ -408,6 +410,9 @@ class SirenApp : Application() {
         lyricOffsets = com.oneuibook.siren.next.lyrics.LyricOffsets(prefs)
         com.oneuibook.siren.next.ytm.YtmAuth.init(prefs)
         com.oneuibook.siren.next.ytm.YtmFallback.finder = { w -> lookForMark(w) }
+        // (user 12-13: 폴백 모드 needs YouTube Music's sign-in; signed out, it stops and says so. The stand-in playing
+        // plays on to its end, no other is looked up or started)
+        com.oneuibook.siren.next.ytm.YtmFallback.onStopped = { say(getString(R.string.fallback_signed_out)) }
         // (YouTube Music through InnerTubeX, signed in: built on the first song that asks)
         com.oneuibook.siren.next.ytm.YtmItx.init(this)
         // (YTM mode: a kept account whose name and picture were never read gets them once, in the background)
@@ -751,11 +756,6 @@ class SirenApp : Application() {
         videoOcr.amend = { id, f -> pins.shown(id) == null && lyrics.amend(com.oneuibook.siren.next.state.TrackId(id), f) }
         // (0.0.15 OCR O1: a reading asked by hand of a song linked by hand goes in its pin, as the translation picked)
         videoOcr.byHandPut = { t, video, title, cues -> lyricsLink.putVideo(t, video, title, cues) }
-        lyrics.onFound = { t, r ->
-            val lp = browse.lyrics
-            if (!ci && r.synced && korean && lp.koTrans() && "youtube" in lp.asked(sync = false) && videoOcr.enabled(this)
-                && videoOcr.startsByItself(r, { videoOcr.reapplies(this, r, t.id.value) }, { pins.shown(t.id.value) != null })) videoOcr.request(this, t)
-        }
         // (b106: 폴백 모드's stand-in is asked for as the list's song it plays for; the recording's own length when
         // YouTube Music gave one)
         lyrics.asks = { t ->
@@ -763,6 +763,11 @@ class SirenApp : Application() {
                 com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId.of(com.oneuibook.siren.next.state.Source.SPOTIFY, w.uri.removePrefix("spotify:track:")),
                     w.title, w.artist, w.album, if (t.durationMs > 0) t.durationMs else w.durationMs, w.art ?: t.artUrl, albumId = w.albumId)
             } ?: t
+        }
+        lyrics.onFound = { t, r ->
+            val lp = browse.lyrics
+            if (!ci && r.synced && korean && lp.koTrans() && "youtube" in lp.asked(sync = false) && videoOcr.enabled(this)
+                && videoOcr.startsByItself(r, { videoOcr.reapplies(this, r, t.id.value) }, { pins.shown(t.id.value) != null })) videoOcr.request(this, t)
         }
         // (old Pregen: the liked songs' lyrics and mirrors made ahead in the background; the job set up, or taken away)
         if (!ci) runCatching { com.oneuibook.siren.next.pregen.Pregen.schedule(this) }

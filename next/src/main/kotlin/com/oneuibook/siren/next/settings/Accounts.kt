@@ -63,7 +63,7 @@ object Accounts {
 }
 
 @Composable
-internal fun AccountsPage(m: BrowseModel) {
+internal fun AccountsPage(m: BrowseModel, a: com.oneuibook.siren.next.browse.BrowseActions) {
     val main = Accounts.main(m)
     val profile by m.profile.collectAsState()
     val ytm by YtmAuth.account.collectAsState()
@@ -75,25 +75,36 @@ internal fun AccountsPage(m: BrowseModel) {
     BasicText(stringResource(R.string.acc_main), Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 26.dp, bottom = 10.dp),
         style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = LocalLook.current.text2))
     ServiceCard(m, Source.SPOTIFY, main == Source.SPOTIFY, if (m.loggedIn()) profile else null, spotifySub, "account") {
-        if (main == Source.SPOTIFY) FallbackRow(m)
+        if (main == Source.SPOTIFY) FallbackRow(m, a, ytm != null)
     }
     ServiceCard(m, Source.YTM, main == Source.YTM, ytm?.let { Profile(it.name, it.photo.ifEmpty { null }) }, ytmSub, "ytm_account") {}
     Caption(stringResource(R.string.acc_note))
 }
 
-/** 폴백 모드 inside the Spotify card: Spotify's songs from YouTube Music when Spotify can't play them. */
+/**
+ * 폴백 모드 inside the Spotify card: Spotify's songs from YouTube Music when Spotify can't play them. It needs YouTube
+ * Music's sign-in (user 12-13): switched on signed out, the sign-in opens and the switch stays off until it is done.
+ */
 @Composable
-private fun FallbackRow(m: BrowseModel) {
+private fun FallbackRow(m: BrowseModel, a: com.oneuibook.siren.next.browse.BrowseActions, signedIn: Boolean) {
     val look = LocalLook.current
-    var on by remember { mutableStateOf(YtmFallback.on(m.prefs)) }
+    var chosen by remember { mutableStateOf(YtmFallback.chosen(m.prefs)) }
+    // (a switch turned on that has to wait for the sign-in is drawn anew, off)
+    var waits by remember { mutableStateOf(0) }
+    val on = chosen && signedIn
+    fun turn(to: Boolean) {
+        chosen = to
+        if (YtmFallback.turn(m.prefs, to)) { waits++; a.signIn(Source.YTM) }
+    }
     CardLine()
-    Row(Modifier.fillMaxWidth().pressable(Press.ROW, { on = !on; YtmFallback.set(m.prefs, on) }).padding(start = 18.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+    Row(Modifier.fillMaxWidth().pressable(Press.ROW, { turn(!on) }).padding(start = 18.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             BasicText(stringResource(R.string.fallback_mode), style = TextStyle(fontSize = 16.5.sp, fontWeight = FontWeight.Medium, color = look.text))
-            BasicText(stringResource(R.string.fallback_mode_note), Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 13.5.sp, color = look.text2))
+            BasicText(stringResource(if (signedIn) R.string.fallback_mode_note else R.string.fallback_needs_ytm), Modifier.padding(top = 2.dp),
+                style = TextStyle(fontSize = 13.5.sp, color = look.text2))
         }
-        OneUiSwitch(on) { on = it; YtmFallback.set(m.prefs, it) }
+        androidx.compose.runtime.key(waits) { OneUiSwitch(on) { turn(it) } }
     }
 }
 

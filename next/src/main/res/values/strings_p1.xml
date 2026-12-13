@@ -100,6 +100,10 @@
     <string name="tour_ytm_in">Signed in as %s.</string>
     <string name="fallback_mode">Fallback mode</string>
     <string name="fallback_mode_note">YouTube Music when Spotify can\'t play</string>
+    <string name="fallback_needs_ytm">Needs a YouTube Music sign-in</string>
+    <string name="fallback_needs_ytm_next">Needs a YouTube Music sign-in (next page)</string>
+    <string name="fallback_needs_ytm_long">Fallback mode works only while you are signed in to YouTube Music.</string>
+    <string name="fallback_signed_out">Signed out of YouTube Music, so fallback mode has stopped. It comes back when you sign in again.</string>
     <string name="fallback_looking">“%1$s” can\'t play on Spotify here, looking for it on YouTube Music</string>
     <string name="fallback_none">“%1$s” has no official version on YouTube Music either</string>
     <string name="ahead_plays_ytm">Plays from YouTube Music</string>

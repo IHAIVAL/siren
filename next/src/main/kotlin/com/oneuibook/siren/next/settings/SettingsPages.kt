@@ -91,7 +91,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         item(key = page) {
             Column(Modifier.fillMaxWidth()) {
                 when (page) {
-                    "accounts" -> AccountsPage(m)
+                    "accounts" -> AccountsPage(m, a)
                     "account" -> Account(m, a)
                     "ytm_account" -> YtmAccount(a)
                     "general" -> General()

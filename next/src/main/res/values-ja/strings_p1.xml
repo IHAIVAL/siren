@@ -100,6 +100,10 @@
     <string name="tour_ytm_in">%s でログインしています。</string>
     <string name="fallback_mode">フォールバックモード</string>
     <string name="fallback_mode_note">再生できないときはYouTube Musicで</string>
+    <string name="fallback_needs_ytm">YouTube Musicへのログインが必要です</string>
+    <string name="fallback_needs_ytm_next">YouTube Musicへのログインが必要です(次のページ)</string>
+    <string name="fallback_needs_ytm_long">フォールバックモードはYouTube Musicにログインしている間だけ動きます。</string>
+    <string name="fallback_signed_out">YouTube Musicからログアウトしたため、フォールバックモードを停止しました。もう一度ログインすると再開します。</string>
     <string name="fallback_looking">「%1$s」はSpotifyで再生できないため、YouTube Musicで探しています</string>
     <string name="fallback_none">「%1$s」はYouTube Musicにも公式音源がありません</string>
     <string name="ahead_plays_ytm">YouTube Music で再生</string>

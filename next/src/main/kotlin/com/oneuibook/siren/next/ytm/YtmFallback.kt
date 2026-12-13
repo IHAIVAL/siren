@@ -24,8 +24,28 @@ object YtmFallback {
 
     fun isStandIn(videoId: String): Boolean = videoId.isNotEmpty() && videoId in standIns
 
-    fun on(prefs: SharedPreferences): Boolean = prefs.getBoolean(PREF, true)
+    /** Signed in to YouTube Music (a test's own answer). */
+    @Volatile var signedIn: () -> Boolean = { YtmAuth.signedIn }
+
+    /** The switch as the user left it: on unless switched off. */
+    fun chosen(prefs: SharedPreferences): Boolean = prefs.getBoolean(PREF, true)
+
+    /**
+     * 폴백 모드 works: switched on and signed in to YouTube Music (user 12-13 "그럼 지금 사이렌 구현은 유튜브 무직 로그인이
+     * 필수가 아니야?" then "ㅇㅇ": sign-in is required; signed out, Korea's search answers without one song, self test
+     * 12-13 15:50). Signed out it is off, and on again by itself once signed in.
+     */
+    fun on(prefs: SharedPreferences): Boolean = chosen(prefs) && signedIn()
     fun set(prefs: SharedPreferences, on: Boolean) = prefs.edit().putBoolean(PREF, on).apply()
+
+    /** The switch is turned [to]: kept; true when YouTube Music's sign-in has to come first (it stays off until then). */
+    fun turn(prefs: SharedPreferences, to: Boolean): Boolean { set(prefs, to); return to && !signedIn() }
+
+    /** Says that 폴백 모드 stopped with the sign-out, set by the app. */
+    @Volatile var onStopped: (() -> Unit)? = null
+
+    /** YouTube Music was signed out of: 폴백 모드, when it was working, has stopped, and that is said. */
+    fun signedOut(prefs: SharedPreferences) { if (chosen(prefs)) onStopped?.invoke() }
 
     /** A Spotify account that can't play through Siren: the Web API's player needs Premium. Unknown: not said. */
     fun cantPlay(product: String?): Boolean = !product.isNullOrEmpty() && product != "premium"

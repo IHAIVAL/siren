@@ -67,6 +67,13 @@ class AheadMarkTest {
         YtmFallback.forgetLookups()
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.getSharedPreferences("siren", Context.MODE_PRIVATE).edit().putBoolean(YtmFallback.PREF, true).commit()
+        // (폴백 모드 works signed in to YouTube Music only, user 12-13: the rows are a signed-in phone's)
+        val signed = YtmFallback.signedIn
+        YtmFallback.signedIn = { true }
+        try { marksOf(act) } finally { YtmFallback.signedIn = signed }
+    }
+
+    private fun marksOf(act: ComponentActivity) {
         val asked = ArrayList<String>()
         YtmFallback.finder = { asked += it.uri }
         val now = SystemClock.elapsedRealtime()

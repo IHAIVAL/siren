@@ -64,9 +64,12 @@ object YtmAuth {
     }
 
     fun signOut() {
+        val was = cookie != null
         prefs?.let { SecureVault.remove(it, KEY_COOKIE); it.edit().remove(PREF_NAME).remove(PREF_PHOTO).apply() }
         cookie = null
         _account.value = null
+        // (폴백 모드 needs the account: it stops, and says so)
+        if (was) prefs?.let { YtmFallback.signedOut(it) }
         // (the account's home and explore feeds kept for the next visit go with it)
         YtmKeep.clear()
     }

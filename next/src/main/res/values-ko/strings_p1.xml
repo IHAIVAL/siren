@@ -100,6 +100,10 @@
     <string name="tour_ytm_in">%s 계정으로 로그인돼 있어요.</string>
     <string name="fallback_mode">폴백 모드</string>
     <string name="fallback_mode_note">재생할 수 없으면 YouTube Music으로</string>
+    <string name="fallback_needs_ytm">YouTube Music 로그인이 필요해요</string>
+    <string name="fallback_needs_ytm_next">YouTube Music 로그인이 필요해요(다음 단계)</string>
+    <string name="fallback_needs_ytm_long">폴백 모드는 YouTube Music에 로그인해 있어야 작동해요.</string>
+    <string name="fallback_signed_out">YouTube Music에서 로그아웃해서 폴백 모드를 멈췄어요. 다시 로그인하면 켜져요.</string>
     <string name="fallback_looking">‘%1$s’: Spotify에서 재생할 수 없어 YouTube Music에서 찾고 있어요</string>
     <string name="fallback_none">‘%1$s’: YouTube Music에도 정식 음원이 없어요</string>
     <string name="ahead_plays_ytm">YouTube Music에서 재생</string>
