@@ -91,4 +91,37 @@ class FallbackLiveProbe {
             out("last search: " + catalog.lastSearch)
         }.onFailure { out("all error: ${it.javaClass.simpleName}: ${it.message}") }
     }
+
+    /**
+     * b108 (user 12-13 "없는건 아닌데 못잡네": 裏切り者のレクイエム - Giorno Ver. and ジョジョ～その血の運命 marked 재생 불가
+     * while YouTube has both under their artists' Topic channels): every row each of the lookup's searches answers for
+     * the two, with albums, under a few spellings of the query, and what [YtmFallback.pick] takes. Song names only.
+     */
+    @Test fun missed() {
+        assumeTrue(System.getenv("SIREN_LIVE") == "1")
+        val catalog = YtmCatalog(UrlHttp, "ko", "KR")
+        val wants = listOf(
+            YtmFallback.Want("spotify:track:m1", "裏切り者のレクイエム - Giorno Ver.", "Yugo Kanno", 219_000),
+            YtmFallback.Want("spotify:track:m2", "ジョジョ〜その血の運命", "Hiroaki Tommy Tominaga", 262_000),
+            YtmFallback.Want("spotify:track:m3", "ダイヤモンドは砕けない〜メインテーマ〜", "Yugo Kanno", 247_000),
+        )
+        for (w in wants) {
+            val q = YtmFallback.query(w)
+            val bare = w.title.replace(" - ", " ")
+            for (query in listOf(q, w.title, bare + " " + w.artist, q.replace('〜', '～')).distinct()) {
+                out("##### missed: '${w.title}' / '${w.artist}' ${w.durationMs / 1000}s, query '$query'")
+                val songs = runCatching { catalog.searchList(query, YtmCatalog.PARAMS_SONGS) }.onFailure { out("songs error: ${it.message}") }.getOrDefault(emptyList())
+                songs.take(20).forEach { out("m-song: " + row(it) + " album '${it.album}'") }
+                val all = runCatching { catalog.search(query).let { r -> listOfNotNull(r.top) + r.songs + r.videos } }.onFailure { out("all error: ${it.message}") }.getOrDefault(emptyList())
+                all.take(20).forEach { out("m-all: " + row(it) + " album '${it.album}'") }
+                out("M-PICK: " + (YtmFallback.pick(w, songs + all)?.let(::row) ?: "none of ${songs.size + all.size}"))
+            }
+            runCatching {
+                val tracks = YtmFallback.albumTracks(w, { qq -> catalog.search(qq).albums.also { a -> out("m-albums for '$qq': " + a.take(6).joinToString("; ") { "'${it.title}' by '${it.artist}' sub '${it.subtitle}'" }) } },
+                    { id -> catalog.detail(id, YtmKind.ALBUM).tracks })
+                tracks.take(40).forEach { out("m-album song: " + row(it) + " album '${it.album}'") }
+                out("M-ALBUM PICK: " + (YtmFallback.pick(w, tracks)?.let(::row) ?: "none of ${tracks.size}"))
+            }.onFailure { out("m-album error: ${it.javaClass.simpleName}: ${it.message}") }
+        }
+    }
 }
