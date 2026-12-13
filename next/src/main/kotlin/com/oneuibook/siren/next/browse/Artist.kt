@@ -307,7 +307,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         }
         val related = ypage?.related ?: Items.of(ovJ?.optJSONArray("artists")).filter { it.isArtist }
         if (related.isNotEmpty()) item(key = "related") {
-            val size = rememberWin().squareDp.dp
+            val size = rememberRailDp()
             Column {
                 SectionTitle(ctx.getString(R.string.artist_related))
                 Rail(related, size, 10, key = { it.uri }) { _, r -> ArtistCard(r, size) { m.openItem(r, a) } }
@@ -317,7 +317,7 @@ fun ArtistPage(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: Padd
         // (12-2: the wide arrangement has the releases in rails of their own above, with no chip row)
         if (!wideLayout) item(key = "discog") {
             when {
-                rel is Loaded.Loading -> Skeleton.ReleaseRail(rememberWin().squareDp.dp)
+                rel is Loaded.Loading -> Skeleton.ReleaseRail(rememberRailDp())
                 releases.isNullOrEmpty() -> {}
                 else -> Discography(m, a, releases, filter) { filter = it }
             }
@@ -420,7 +420,7 @@ internal fun releaseDateText(d: String): String = if (d.length < 10) d.take(4) e
  */
 @Composable
 private fun ReleaseRail(title: String, l: List<BrowseItem>, onAll: () -> Unit, onItem: (BrowseItem) -> Unit) {
-    val size = rememberWin().squareDp.dp
+    val size = rememberRailDp()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val more = !railFits(l.size, size.value, maxWidth.value)
         Column {
@@ -520,7 +520,7 @@ private fun Discography(m: BrowseModel, a: BrowseActions, all: List<BrowseItem>,
     val want = when (filter) { 1 -> 0; 2 -> 1; 3 -> 3; else -> -1 }
     val l = if (want < 0) all else all.filter { ArtistLoad.bucket(it) == want }
     Column {
-        val size = win.squareDp.dp
+        val size = rememberRailDp()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             MoreTitle(ctx.getString(R.string.discography) + "  " + all.size,
                 if (railFits(l.size, size.value, maxWidth.value)) null else ({ m.open(Route.Releases(all, filter)) }))

@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.overscroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.horizontalScrollAxisRange
 import androidx.compose.foundation.layout.Arrangement
@@ -97,6 +98,19 @@ data class Win(val w: Float, val h: Float) {
         return min(h * 0.25f, min(cap, min(w, 760f) * ratio)).toInt()
     }
 
+    /**
+     * A rail's square card in a page [pageW] dp wide: [squareDp]'s rule on the page's width where the page is narrower
+     * than the window (the pages beside the player in a split), so the half page shows about as many cards as the cover
+     * screen does (b105 item 7, user "스플릿뷰시 앨범 사이즈가 커버화면보다 커서 보이는 정보가 너무 적음": 184dp cards in
+     * the 폴드 울트라's ~350dp half, two at a time, against the cover screen's 140dp). The whole window: [squareDp].
+     */
+    fun railDp(pageW: Float): Int {
+        if (pageW <= 0f || pageW >= w - 1f) return squareDp
+        val ratio = if (desktop) 0.22f else 0.38f
+        val cap = if (desktop) 156f else 184f
+        return minOf(squareDp, min(h * 0.25f, min(cap, min(pageW, 760f) * ratio)).toInt())
+    }
+
     /** Recent tiles: 0.4 of a home cover (user 12-01). */
     val recentTileDp: Float get() = squareDp * 0.4f
 }
@@ -128,6 +142,28 @@ fun Modifier.splitWidth(move: SplitMove?): Modifier = if (move == null) this els
     val p = mm.measure(c.copy(minWidth = px, maxWidth = px))
     layout(c.maxWidth, p.height) { p.place(0, 0) }
 })
+
+/** The browse pages' width in dp as the shell lays them out (narrower than the window beside the player); 0: unknown. */
+val LocalPageW = androidx.compose.runtime.staticCompositionLocalOf { 0f }
+
+/**
+ * The square card of the rails ([Win.railDp]) for the pages' width now. On the split's way it goes from the whole
+ * window's size to the half page's with the player, as the recent tiles do ([SplitMove]), so no card steps when the
+ * page narrows or widens; it is read again only when it changes by a whole dp.
+ */
+@Composable
+fun rememberRailDp(): Dp {
+    val win = rememberWin()
+    val pageW = LocalPageW.current
+    val move = LocalSplitMove.current
+    val full = win.railDp(pageW)
+    val to = move?.let { win.railDp(minOf(pageW.takeIf { p -> p > 0f } ?: win.w, it.toW)) } ?: full
+    if (move == null || to == full) return full.dp
+    val now by remember(move, full, to, pageW) {
+        androidx.compose.runtime.derivedStateOf { move.at(if (pageW > 0f) pageW else win.w, full.toFloat(), to.toFloat()).roundToInt() }
+    }
+    return now.dp
+}
 
 @Composable
 fun rememberWin(): Win {
@@ -256,7 +292,13 @@ private fun <T> FoldingRail(items: List<T>, cardDp: Dp, gap: Dp, endPad: Dp, key
             val (i, left, w) = cards[k]
             val item = list[i]
             val id: Any = key?.invoke(item) ?: i
-            val m = subcompose(id) { Box(propagateMinConstraints = true) { latestCard.value(i, item) } }
+            // (b105 item 6, user "글자를 실시간으로 줄여서 어색해짐": a folding card's words keep the full card's layout and
+            // are cut at its narrowed edge, [keepRailText]; only the cover crops)
+            val m = subcompose(id) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalRailCard provides cardDp) {
+                    Box(propagateMinConstraints = true) { latestCard.value(i, item) }
+                }
+            }
             for (one in m) {
                 val p = one.measure(androidx.compose.ui.unit.Constraints.fixedWidth(w).copy(maxHeight = c.maxHeight))
                 h = maxOf(h, p.height)
@@ -266,6 +308,25 @@ private fun <T> FoldingRail(items: List<T>, cardDp: Dp, gap: Dp, endPad: Dp, key
         layout(g.viewport, h) { for ((left, p) in placed) p.place(left, 0) }
     }
 }
+
+/** In a folding rail: the card's full width (its words are laid out for it while the card narrows); null elsewhere. */
+internal val LocalRailCard = androidx.compose.runtime.staticCompositionLocalOf<Dp?> { null }
+
+/**
+ * Words on a rail card laid out for the card's full width [full] (less [inset], its padding) whatever width the folding
+ * rail gives the card now, from the card's left edge, so they never wrap again or move their "…" as it narrows: the card
+ * clips them at its edge ([clipRailCard]). Unchanged outside a folding rail (b105 item 6).
+ */
+internal fun Modifier.keepRailText(full: Dp?, inset: Dp = 0.dp): Modifier = if (full == null) this else this.then(Modifier.layout { mm, c ->
+    val want = (full - inset).roundToPx().coerceAtLeast(0)
+    if (!c.hasBoundedWidth || want <= c.maxWidth) { val p = mm.measure(c); return@layout layout(p.width, p.height) { p.placeRelative(0, 0) } }
+    val p = mm.measure(c.copy(minWidth = 0, maxWidth = want))
+    layout(minOf(p.width, c.maxWidth), p.height) { p.placeRelative(0, 0) }
+})
+
+/** A rail card cut to its own [shape] while a folding rail narrows it (its words run on past the edge, [keepRailText]). */
+internal fun Modifier.clipRailCard(full: Dp?, shape: androidx.compose.ui.graphics.Shape): Modifier =
+    if (full == null) this else this.clip(shape)
 
 /** Whether the system's animations are on (animator duration scale above 0, as PlayerScreen reads it), read once. */
 @Composable
@@ -284,12 +345,13 @@ fun CoverCard(it: BrowseItem?, sizeDp: Dp, onClick: (() -> Unit)?) {
     val small = sizeDp < 130.dp
     val shadow = Shadow(Color(0x66000000), Offset(0f, 1.5f), 9f)
     val menu = LocalItemMenu.current
-    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, onClick, onLong = if (it.isTrack && menu != null) ({ menu(it) }) else null).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
+    val fold = LocalRailCard.current
+    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, onClick, onLong = if (it.isTrack && menu != null) ({ menu(it) }) else null).clipRailCard(fold, shape).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
         Art(it.image, Modifier.matchParentSize(), shape)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x00000000), 0.333f to Color(0x00000000),
             0.667f to Color(0x59000000), 1f to Color(0xD9000000)), shape).border(0.7.dp, look.coverRim, shape))
         val pad = if (small) 8.dp else 11.dp
-        Column(Modifier.align(Alignment.BottomStart).padding(start = pad, end = pad, bottom = pad - 1.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(start = pad, end = pad, bottom = pad - 1.dp).keepRailText(fold, pad * 2)) {
             BasicText(it.title, style = TextStyle(fontSize = if (small) 12.sp else 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White,
                 letterSpacing = (-0.01).em, shadow = shadow), maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (it.subtitle.isNotEmpty()) BasicText(it.subtitle, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 12.sp,

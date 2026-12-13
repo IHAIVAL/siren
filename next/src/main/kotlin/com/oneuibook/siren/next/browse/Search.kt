@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -224,10 +225,10 @@ private fun SpotifySearch(m: BrowseModel, a: BrowseActions, q: String, run: Int,
 /** The search's source chips: all, then each source that has a search (roadmap P1; YouTube Music last, integration 12-11). */
 @Composable
 private fun ScopeChips(on: SearchScope, pick: (SearchScope) -> Unit) {
-    LazyRow(Modifier.testTag(TAG_SCOPES).padding(top = 6.dp, bottom = 2.dp), contentPadding = PaddingValues(horizontal = PAGE_MARGIN.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(SearchScope.entries.toList()) { sc -> Chip(stringResource(scopeName(sc)), sc == on) { pick(sc) } }
-    }
+    // (b105 item 9, card option A: one segmented track, the picked one's capsule sliding to the next; was a row of chips)
+    val all = SearchScope.entries.toList()
+    SegmentedPicker(all.map { stringResource(scopeName(it)) }, all.indexOf(on),
+        Modifier.testTag(TAG_SCOPES).padding(start = PAGE_MARGIN.dp, end = PAGE_MARGIN.dp, top = 6.dp, bottom = 2.dp).fillMaxWidth()) { pick(all[it]) }
 }
 
 const val TAG_SCOPES = "search_scopes"
@@ -289,11 +290,13 @@ internal fun ResultRail(title: String, l: List<BrowseItem>, m: BrowseModel, a: B
 fun SquareCard(it: BrowseItem, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val look = LocalLook.current
     val ctx = LocalContext.current
-    Column(Modifier.width(size).pressable(Press.ROW, onClick)) {
+    // (b105 item 6: in a folding rail the words keep the full card's layout and are cut at its edge)
+    val fold = LocalRailCard.current
+    Column(Modifier.width(size).pressable(Press.ROW, onClick).then(if (fold != null) Modifier.clipToBounds() else Modifier)) {
         Art(it.image, Modifier.size(size), RoundedCornerShape(20.dp), rim = true)
-        BasicText(it.title, Modifier.fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (it.subtitle.isNotEmpty()) BasicText(it.subtitle, Modifier.padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (it.count >= 0) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText(it.title, Modifier.keepRailText(fold).fillMaxWidth().padding(top = 8.dp), style = Type.cardTitle.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (it.subtitle.isNotEmpty()) BasicText(it.subtitle, Modifier.keepRailText(fold).padding(top = 2.dp), style = Type.cardSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (it.count >= 0) Row(Modifier.keepRailText(fold).padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(BIcon.HEADPHONES, look.text2, Modifier.size(12.dp), size = 10f)
             BasicText(ctx.getString(R.string.n_tracks, it.count), Modifier.padding(start = 3.dp), style = Type.cardSub.copy(color = look.text2))
         }

@@ -259,16 +259,25 @@ fun Avatar(profile: Profile?, source: Source, size: Dp = 46.dp, onClick: () -> U
     }
 }
 
+/** A service's round mark: its colour, its glyph and the glyph's ink ([SourceBadge], the plateau's quality line). */
+internal data class SourceMark(val bg: Color, val icon: BIcon, val ink: Color) {
+    companion object {
+        fun of(source: Source): SourceMark = when (source) {
+            Source.SPOTIFY -> SourceMark(Color(0xFF1ED760), BIcon.SPOTIFY, Color.Black)
+            Source.YTM -> SourceMark(Color(0xFFFF0033), BIcon.PLAY_SMALL, Color.White)
+            Source.LOCAL -> SourceMark(Color(0xFF8E8E93), BIcon.PRISM, Color.White)
+        }
+        /** The glyph's share of the mark's width. */
+        const val GLYPH = 0.72f
+    }
+}
+
 /** The small round service mark (Spotify / YouTube Music / this device's music). */
 @Composable
 fun SourceBadge(source: Source, modifier: Modifier) {
-    val (bg, icon) = when (source) {
-        Source.SPOTIFY -> Color(0xFF1ED760) to BIcon.SPOTIFY
-        Source.YTM -> Color(0xFFFF0033) to BIcon.PLAY_SMALL
-        Source.LOCAL -> Color(0xFF8E8E93) to BIcon.PRISM
-    }
+    val (bg, icon) = SourceMark.of(source)
     val look = LocalLook.current
     Box(modifier.background(look.bg, CircleShape).padding(1.5.dp).background(bg, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(icon, if (source == Source.SPOTIFY) Color.Black else Color.White, Modifier.fillMaxSize(0.72f))
+        Icon(icon, SourceMark.of(source).ink, Modifier.fillMaxSize(SourceMark.GLYPH))
     }
 }

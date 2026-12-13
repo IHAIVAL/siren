@@ -77,6 +77,7 @@ object YtmHome {
     @Composable
     private fun Home(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
         val win = rememberWin()
+        val railSq = rememberRailDp()
         var chip by rememberSaveable { mutableStateOf<String?>(null) }
         var chips by remember { mutableStateOf(emptyList<YtmLink>()) }
         var again by remember { mutableIntStateOf(0) }
@@ -100,7 +101,7 @@ object YtmHome {
                 return@PageFrame
             }
             if (shown.shelves.isEmpty()) { item(key = "empty") { Caption(LocalContext.current.getString(R.string.ytm_feed_empty)) }; return@PageFrame }
-            val sq = win.squareDp.dp
+            val sq = railSq
             shown.shelves.forEachIndexed { i, s -> item(key = "s$i:${s.title}") { ShelfRow(m, a, s, i + 1, sq) } }
             val cont = shown.continuation
             if (cont.isNotEmpty()) item(key = "more:$cont") {
@@ -195,6 +196,7 @@ object YtmHome {
     @Composable
     fun Listing(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues) {
         val win = rememberWin()
+        val railSq = rememberRailDp()
         val link = remember(r) { linkOf(r.kind, r.title) }
         var again by remember { mutableIntStateOf(0) }
         val st = rememberFeed("page|${r.kind}|${account()}", again) { YtmFeeds.page(catalog, link) }
@@ -205,7 +207,7 @@ object YtmHome {
                 return@PageFrame
             }
             if (f.shelves.isEmpty()) { item(key = "empty") { Caption(LocalContext.current.getString(R.string.ytm_feed_empty)) }; return@PageFrame }
-            val sq = win.squareDp.dp
+            val sq = railSq
             f.shelves.forEachIndexed { i, s -> item(key = "s$i:${s.title}") { ShelfRow(m, a, s, 0, sq) } }
         }
     }

@@ -124,6 +124,7 @@ object LocalPages {
         val st by lib.state.collectAsState()
         LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
         val win = rememberWin()
+        val railSq = rememberRailDp()
         val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
         val albums = remember(st.songs) { groups(st.songs, true) }
         val artists = remember(st.songs) { groups(st.songs, false) }
@@ -137,7 +138,7 @@ object LocalPages {
             }
             item(key = "albumsHead") { SectionTitle(stringResource(R.string.lib_albums)) }
             item(key = "albums") {
-                val sq = win.squareDp.dp
+                val sq = railSq
                 // (2.5.1 A-4, Cider fold since 2.8.x: the local albums row is one of the three rows whose cards fold in at the right edge)
                 Rail(albums.take(40), sq, key = { it.uri }, scaled = true) { _, it -> SquareCard(it, sq) { m.openItem(it, a) } }
             }
@@ -145,7 +146,7 @@ object LocalPages {
             item(key = "songs") { TrackColumns(songs.take(30), { false }) { i -> a.playLocal(songs.map { it.id }, i) } }
             item(key = "artistsHead") { SectionTitle(stringResource(R.string.lib_artists)) }
             item(key = "artists") {
-                val sq = win.squareDp.dp
+                val sq = railSq
                 Rail(artists.take(40), sq, key = { it.uri }) { _, it -> ArtistCard(it, sq) { m.openItem(it, a) } }
             }
         }
@@ -191,6 +192,7 @@ object LocalPages {
         val st by lib.state.collectAsState()
         LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
         val win = rememberWin()
+        val railSq = rememberRailDp()
         var salt by rememberSaveable { mutableIntStateOf(0) }
         val songs = remember(st.songs, salt) { st.songs.shuffled().take(5).map(LocalLibrary::item) }
         val albums = remember(st.songs, salt) { groups(st.songs, true).shuffled().take(12) }
@@ -205,7 +207,7 @@ object LocalPages {
             item(key = "songs") { val checks by m.checks.collectAsState(); TrackCard(songs, checks) { i -> a.playLocal(songs.map { it.id }, i) } }
             item(key = "albumsHead") { SectionTitle(stringResource(R.string.exp_discover_albums), 2) }
             item(key = "albums") {
-                val sq = win.squareDp.dp
+                val sq = railSq
                 Rail(albums, sq, key = { it.uri }) { _, it -> SquareCard(it, sq) { m.openItem(it, a) } }
             }
         }

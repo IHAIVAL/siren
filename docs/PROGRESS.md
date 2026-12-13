@@ -5250,3 +5250,12 @@ P2:
 테스트(새로, 지우거나 약화한 것 없음): `SettingsTest.theWebPagesAreOneRowInTheSettingsList`, `LayoutTest.sheetFromTheLyricsLeavesNothingUnderTheRaisedBlock`(모든 기기의 한 칸 가사 화면, 시트 0~1 21단계: 작은 플래토 상자가 머리줄·작은 커버에 닿으면 둘 다 0.25 이하, 다 올라가면 0), `FillTest.eachRetimeIsDescribedForTheSelfTest`.
 
 [실기기] ① 설정 > 가사 > 번역·발음 채우기에 "웹 (yure.me·티스토리·블로그)" 한 줄 ② 폰 가사 화면에서 위로 쓸 때 머리줄·작은 커버가 작은 플래토 밑에 안 보임 ③ NEO JAPAN을 가사 출처 > 다시 찾기 후 1:56 지나서 자가 진단 보내기(잘림 원인 확인용).
+
+### 2.8.2: b105 제보 — 레일 글자, 스플릿 카드 크기, 검색 소스 세그먼트, 재생처 로고, 앨범 곡 줄 전환 (12-13, 스레드 "Polish rails, search filter and source logo", 브랜치 `claude/project-thread-dy671a`, lrksn9 3840eeec 위)
+
+- 레일 글자(사용자 "글자를 실시간으로 줄여서 어색해짐"): 접히는 카드를 좁은 폭으로 다시 재서 글자가 매 프레임 줄바꿈됐음. `FoldingRail`이 카드에 `LocalRailCard`(원래 폭)를 주고, `CoverCard`·`SquareCard`의 글자는 `keepRailText`로 원래 폭에 배치, 카드가 자기 모양으로 잘라냄(`clipRailCard`). 커버만 가운데 기준으로 잘림(이전과 같음). 접히지 않는 레일은 그대로.
+- 스플릿 카드 크기(사용자 "커버화면보다 커서 보이는 정보가 너무 적음"): 카드 크기가 창 폭 기준(폴드 울트라 안쪽 184dp)이라 스플릿 왼쪽 칸(~351dp)에 두 장. `Win.railDp(pageW)`: 같은 규칙을 칸 폭에(→ ~133dp, 커버 화면 140dp와 비슷), 창 전체면 `squareDp` 그대로, 태블릿은 상한 156dp라 변화 없음. `rememberRailDp()`가 스플릿으로 가는 동안 `SplitMove`로 창 크기→칸 크기로 함께 줄어듦(최근 타일과 같은 방식, 1dp 바뀔 때만 다시 그림). 홈(Spotify·YTM·내 기기), 아티스트 레일, 리캡 레일. 최근 타일·탐색·그리드는 그대로. (12-02의 "창 기준이라 스플릿에서 안 바뀜" 규칙을 이번 요청으로 바꿈)
+- 검색 소스(카드 A안 "한 줄 세그먼트 + 미끄러지는 강조"): `browse/ScopeSegments.kt` `SegmentedPicker`. 반투명 트랙 하나에 네 칸, 칸 폭 = 글자 + 여백(좁으면 14→6dp), 남는 폭은 고르게. 고른 칸은 옅은 강조색 캡슐(하단 바 탭과 같은 색 농도), 하단 바 탭 스프링(`Dock.LENS_*`)으로 미끄러짐, 글자는 강조색. 탭·선택 의미(Role.Tab, selected) 유지.
+- 재생처 로고(사용자 "글자로 하지 말고 걍 로고로"): 품질 줄 앞의 "Spotify · "를 소스 동그라미 로고로(`SourceMark`, 계정 팝업 `SourceBadge`와 같은 색·글리프). 글자 높이 정도(sp×1.1dp), 5dp 띄우고 글자와 함께 가운데 정렬. 이름은 TalkBack 설명으로만(폴백이면 "YouTube Music (폴백)"). `Quality.line(s, name)` 함수와 그 테스트는 그대로 둠.
+- 앨범 곡 줄(사용자 "앨범아트 전환은 좋아졌는데 곡 줄바꿈이 튐", 13:17 녹화 프레임으로 확인: 스플릿↔전체 전환에서 곡 줄이 반쪽 모양인 채로 넓은 폭에 매 프레임 다시 배치되다 끝에 한 줄짜리 넓은 모양으로 한 번에 바뀜): `AlbumRowMorph`. 두 모양을 각자 끝 폭(반쪽 = `toW`, 넓은 쪽 = 페이지 폭)에 한 번만 배치하고 전환 동안 머리와 같은 `wideness`로 교차 페이드, 줄 높이도 사이 값. 멈춰 있을 땐 한 모양만 그림. `AlbumHead.Song`은 손대지 않음(폴백 표시와 충돌 방지). 코디네이터는 "곡이 바뀔 때 제목"으로 전달했지만 녹화는 스플릿 전환의 곡 목록이라 그쪽으로 고침.
+- 테스트: `RailTextTest`(접힌 카드 글자 폭·높이 = 온전한 카드), `B105PolishTest`(칸 폭 카드 크기, 전환 중 계단 없음, 세그먼트 폭·캡슐 위치·화면 배치·선택, 검색 페이지가 세그먼트 사용, 품질 줄 로고, 곡 줄 교차 페이드). 기기 확인 전.
