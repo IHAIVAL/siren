@@ -44,7 +44,9 @@ class NamuLiveProbe {
 
     /** The article's shape: its headings, foldouts and table rows, what the parse took (no words). */
     private fun structure(doc: String) {
-        val html = LyricsHttp.URL.get("https://namu.wiki/w/" + URLEncoder.encode(doc, "UTF-8").replace("+", "%20"), emptyMap(), 10000)
+        val ans = LyricsHttp.URL.answer("https://namu.wiki/w/" + URLEncoder.encode(doc, "UTF-8").replace("+", "%20"), emptyMap(), 10000)
+        out("namu.wiki answered ${ans.code}, ${ans.body?.length ?: 0} chars")
+        val html = ans.body
         if (html == null) { out("no page"); return }
         out("page ${html.length} chars, challenge=${Namuwiki.isChallenge(html)}, title=${mask(Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1))}")
         val body = Regex("(?is)<(?:script|style|noscript)\\b[^>]*>.*?</(?:script|style|noscript)>").replace(html, "")
@@ -80,6 +82,7 @@ class NamuLiveProbe {
         var durMs = 0L; var album = ""
         for (i in 0 until a.length()) { val o = a.getJSONObject(i); if (o.optString("syncedLyrics").isNotEmpty()) { durMs = (o.optDouble("duration") * 1000).toLong(); album = o.optString("albumName"); break } }
         out("lrclib search: ${a.length()} results, duration ${durMs}ms")
+        for (i in 0 until a.length()) { val o = a.getJSONObject(i); out("  lrclib #$i ${o.optDouble("duration")}s synced=${o.optString("syncedLyrics").isNotEmpty()} track=${mask(o.optString("trackName"))} album=${mask(o.optString("albumName"))} lines=${o.optString("syncedLyrics").lines().size}") }
         val q = LyricsQuery(artist, title, album, durMs, "probe:$title")
         val pick = SyncPick.default(http, Executors.newFixedThreadPool(4))
         val namu = Namuwiki(http, null)
