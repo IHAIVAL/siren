@@ -1479,11 +1479,16 @@ private fun Queue(
             Row(Modifier.fillMaxWidth().padding(horizontal = PANEL_SIDE.dp, vertical = 2.dp).clip(RoundedCornerShape(14.dp))
                 .ciMark("queue_row_$i").tap { app.playFromQueue(i) }.padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                com.oneuibook.siren.next.browse.Art(t.artUrl, Modifier.size(44.dp), RoundedCornerShape(7.dp), px = 132)
-                Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
+                // (2.8.2, user 12-13 "그럼 재생 안되는 곡좀 미리 표기해주라니까", "풀백 작동도 미리 표기": as the lists' rows)
+                val ahead = if (t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY) com.oneuibook.siren.next.browse.aheadOf("spotify:track:" + t.id.local)
+                    else com.oneuibook.siren.next.ytm.YtmFallback.Ahead.PLAYS
+                val faint = com.oneuibook.siren.next.browse.aheadAlpha(ahead)
+                com.oneuibook.siren.next.browse.Art(t.artUrl, Modifier.size(44.dp).graphicsLayer { alpha = faint }, RoundedCornerShape(7.dp), px = 132)
+                Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp).graphicsLayer { alpha = faint }) {
                     BasicText(t.title, style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     BasicText(t.artist, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                com.oneuibook.siren.next.browse.AheadMark(ahead, Color(0x99FFFFFF))
                 Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DRAG, Color(0x66FFFFFF), Modifier.size(20.dp)) }
             }
         }

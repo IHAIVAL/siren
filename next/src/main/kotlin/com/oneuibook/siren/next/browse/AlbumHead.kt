@@ -235,11 +235,13 @@ object AlbumHead {
                 // (12-12 item 2: the player's song's number becomes the playing bars, its title in the accent)
                 val now = LocalNowPlaying.current
                 val active = now?.matches(t) == true
+                val ahead = if (t.isTrack) aheadOf(t.uri) else com.oneuibook.siren.next.ytm.YtmFallback.Ahead.PLAYS
+                val faint = aheadAlpha(ahead)
                 Box(Modifier.width(34.dp), contentAlignment = Alignment.CenterStart) {
                     if (active) PlayingBars(now!!.playing, look.accent, Modifier.size(18.dp, 22.dp))
                     else BasicText("$n", style = TextStyle(fontSize = 16.sp, color = soft(look)))
                 }
-                Column(Modifier.weight(if (wide) 0.55f else 1f).padding(end = 8.dp)) {
+                Column(Modifier.weight(if (wide) 0.55f else 1f).padding(end = 8.dp).graphicsLayer { alpha = faint }) {
                     BasicText(t.title, style = TextStyle(fontSize = 17.sp, color = if (active) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!wide && !own) BasicText(t.subtitle, Modifier.padding(top = 2.dp), style = TextStyle(fontSize = 14.sp, color = soft(look)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -248,6 +250,7 @@ object AlbumHead {
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (t.durationMs > 0) BasicText(length(t.durationMs), Modifier.padding(end = 8.dp), style = TextStyle(fontSize = 14.sp, color = soft(look)))
                 }
+                AheadMark(ahead, soft(look))
                 if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
                 if (more != null) Icon(BIcon.MORE_V, soft(look), Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
                 else Spacer(Modifier.width(14.dp))

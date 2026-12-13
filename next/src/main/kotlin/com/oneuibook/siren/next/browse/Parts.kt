@@ -39,6 +39,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.ytm.YtmFallback
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -318,6 +323,40 @@ fun GradientTile(label: String, c1: Color, c2: Color, sizeDp: Dp, onClick: () ->
     }
 }
 
+const val TAG_AHEAD_YTM = "ahead_ytm"
+const val TAG_AHEAD_CANT = "ahead_cant"
+
+/**
+ * What a Spotify song's row says before it is played (2.8.2, user 12-13 "그럼 재생 안되는 곡좀 미리 표기해주라니까",
+ * "풀백 작동도 미리 표기"): read again whenever a lookup ends; a song Spotify can't play is looked up once it is shown.
+ */
+@Composable
+fun aheadOf(uri: String): YtmFallback.Ahead {
+    if (!uri.startsWith("spotify:track:")) return YtmFallback.Ahead.PLAYS
+    val v = YtmFallback.changes.collectAsState().value
+    val ctx = LocalContext.current
+    val a = remember(uri, v) { YtmFallback.ahead(uri, YtmFallback.on(ctx.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)), android.os.SystemClock.elapsedRealtime()) }
+    if (a == YtmFallback.Ahead.LOOKING) LaunchedEffect(uri) { YtmFallback.wanted(uri)?.let { w -> YtmFallback.finder?.invoke(w) } }
+    return a
+}
+
+/** How faint a row is drawn for [a]: a song nothing will play, or not known yet to play from YouTube Music. */
+fun aheadAlpha(a: YtmFallback.Ahead): Float = if (a == YtmFallback.Ahead.CANT || a == YtmFallback.Ahead.LOOKING) 0.38f else 1f
+
+/** The row's mark for [a]: YouTube Music's logo for a song 폴백 모드 will play, "재생 불가" for one nothing will. */
+@Composable
+fun AheadMark(a: YtmFallback.Ahead, color: Color) {
+    when (a) {
+        YtmFallback.Ahead.STAND_IN -> {
+            val say = stringResource(R.string.ahead_plays_ytm)
+            SourceBadge(Source.YTM, Modifier.padding(end = 6.dp).size(20.dp).testTag(TAG_AHEAD_YTM).semantics { contentDescription = say })
+        }
+        YtmFallback.Ahead.CANT -> BasicText(stringResource(R.string.ahead_cant_play), Modifier.padding(end = 6.dp).testTag(TAG_AHEAD_CANT),
+            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = color), maxLines = 1)
+        else -> {}
+    }
+}
+
 /** Song row: picture (or its number), title, artists, the liked ✓, and a trailing ⋯ (old Widgets.trackRow). */
 @Composable
 fun TrackRow(
@@ -332,6 +371,8 @@ fun TrackRow(
     // moving while it plays, still while paused; its title in the accent)
     val now = LocalNowPlaying.current
     val active = now?.matches(it) == true
+    val ahead = if (it.isTrack) aheadOf(it.uri) else YtmFallback.Ahead.PLAYS
+    val faint = aheadAlpha(ahead)
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {
@@ -341,18 +382,19 @@ fun TrackRow(
         if (number > 0) Box(Modifier.size(28.dp, 46.dp), contentAlignment = Alignment.Center) {
             if (active) PlayingBars(now!!.playing, look.accent, Modifier.size(28.dp, 46.dp))
             else BasicText("$number", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
-        } else Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+        } else Box(Modifier.size(46.dp).alpha(faint), contentAlignment = Alignment.Center) {
             Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
             if (active && lead == null) {
                 Box(Modifier.size(46.dp).background(Color(0x73000000), RoundedCornerShape(13.dp)))
                 PlayingBars(now!!.playing, Color.White, Modifier.size(46.dp))
             }
         }
-        Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp)) {
+        Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp).alpha(faint)) {
             BasicText(it.title, style = Type.rowTitle.copy(color = if (active) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // (user 12-03 "좋아요 한 노래는 탐색창에서도 보이게": the plateau's ✓ in every song list)
+        AheadMark(ahead, look.text2)
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
         if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
     }
