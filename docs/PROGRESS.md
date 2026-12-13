@@ -5742,3 +5742,16 @@ P2:
 
 2.8.7(next-v2.8.7, 6930edee, 12-13 23:48 KST 배포) 위에 `cnjdz6` @e739f91c(Siren 링크 L1+L2, 위 절)를 그대로 올림(fast-forward, 충돌 없음).
 VERSION 2.9.0(새 기능). 연결 코드는 `SecureVault`에, 기능은 기본 꺼짐. 새 권한 `ACCESS_LOCAL_NETWORK`.
+2.9.0 b115(CI run 49134242804: 단위 1,367, 동작 959) 12-14 02:13 KST 전달.
+
+### 2.9.1 (12-14, `claude/project-thread-lrksn9`)
+
+- **가로 폰·커버 화면의 움직이는 커버** (사용자 12-14 "커버 가로화면에서는 애니메이션 커버 작동 안하네", 코디네이터의 "움직이는 커버만
+  가로에서도 켜면 될까요?"에 "ㅇㅇ"). 원인(코드): `PlayerScreen`의 `clipOpen`이 `WindowKind.PHONE_SIDE`에서 영상을 전부 껐음(b65 "폰
+  가로만!!"은 Canvas에 대한 것). 고침: PHONE_SIDE에서는 Apple 움직이는 커버(`app.motion.ready`)만 보이는 영상 후보(`clipsHere`), Canvas는
+  그대로 없음. 동작 테스트 CV14(891×411에서 움직이는 커버가 커버 자리 그대로), CV10(Canvas 없음) 유지. [실기기] 폴드 울트라 커버 화면
+  가로, 움직이는 커버가 있는 곡.
+- 태블릿 가사 화면 축소 플래토: 사용자가 처음 시안들을 물리고 "원래 지금 재생중 올리면 나오는 축소 꺼내봐" → 올린 블록(`PlateauRows.mini`)
+  모양의 시안을 실제 렌더로 만들어 카드로 물음(/mnt/project-files/mockups/tablet-compact-plateau-raised.jpg). 답 전에는 코드 안 바꿈.
+- 폰 가로 가사 화면 "지금 재생중 정렬": 무슨 정렬인지 아직 모름(접힌 카드는 12-12 "하단바는 앨범 크기만!"대로 커버 폭, 재생 중 줄은 오른쪽
+  반의 가운데 기준). 시안으로 물을 예정.
