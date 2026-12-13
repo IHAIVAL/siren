@@ -119,6 +119,12 @@ data class PlayerLayout(
     val headerAlpha: Float = 0f,
     val chipsAlpha: Float = 0f,
     val coverAlpha: Float = 1f,
+    /**
+     * The cover's own strength in the stage (the background and mirrors stay): the lyrics page's small cover leaves as
+     * the phone's queue / info sheet comes up, the small plateau taking its place at the top (b105, user 12-13
+     * "가사화면에서 스크롤 업 했을때 겹침": the cover, title and ＋ stayed under the small plateau).
+     */
+    val thumbK: Float = 1f,
     /** The pane's corner radius (dp): round while the player grows out of the music bar, square at rest. */
     val paneR: Float = 0f,
     /**
@@ -372,6 +378,7 @@ object Layout {
             pane2 = b.pane2, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f,
             stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
             stageMelt = lerp(a.stageMelt, b.stageMelt, e),
+            thumbK = lerp(a.thumbK, b.thumbK, e),
         )
         // (0.0.8 b49 feedback 2: the lyrics stay put. Split and full window put the lines in the same column (5:5: the
         // window's right half, the same insets) under the same sung line; the page is laid out once in the box covering
@@ -608,7 +615,10 @@ object Layout {
             lyricsSp = if (likeFull) LyricsLook.bigSp(win.w / 2f - 16f) else LyricsLook.SP,
             lyricsAnchor = anchorY - lyricsBox.t, coverRadius = THUMB_R * l,
             chips = chips, mini = mini, sheetPanel = sheetPanel, sheetTravel = stripLy.t - stripUp.t,
-            header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
+            // (b105, "가사화면에서 스크롤 업 했을때 겹침": the small plateau goes up to where the header row is, so the
+            // header and the small cover leave with the sheet coming up, as ⋮ does)
+            header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l) * (1f - s), chipsAlpha = fadeIn(l),
+            thumbK = 1f - l * s,
             // (P3–P4: what is inside the strip fades with the lyrics, its glass and handle stay and leave with the plateau
             // when the controls hide; the queue's head shows them again)
             strip = strip, stripAlpha = 1f - hide, stripContent = 1f - l * (1f - s), stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,

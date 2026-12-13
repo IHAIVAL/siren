@@ -437,6 +437,41 @@ class LayoutTest {
         }
     }
 
+    /**
+     * b105 (user 12-13 "가사화면에서 스크롤 업 했을때 겹침", phone): the queue / song info raised from the lyrics page put
+     * the small plateau over the header row (small cover, title, ＋), which stayed drawn. Every step of the way, where the
+     * plateau's box reaches the header or the small cover, they are nearly gone; up, they are gone.
+     */
+    @Test fun sheetFromTheLyricsLeavesNothingUnderTheRaisedBlock() {
+        var seen = 0
+        for ((name, win) in devices) {
+            val kind = WindowKind.of(win)
+            for (e in if (kind.split) floatArrayOf(0f, 1f) else floatArrayOf(0f)) {
+                val ly = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f))
+                val oneColumn = ly.form.kind == Classic.Form.BLEED || ly.form.kind == Classic.Form.BLEED_SIDE
+                if (!oneColumn || ly.sheetTravel <= 1f) continue
+                seen++
+                val tag = "$name e=$e"
+                assertEquals("$tag lyrics page: header shown", 1f, ly.headerAlpha, 1e-4f)
+                assertEquals("$tag lyrics page: small cover shown", 1f, ly.thumbK, 1e-4f)
+                for (i in 0..20) {
+                    val k = i / 20f
+                    val o = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f, sheet = k))
+                    fun meets(b: Box) = o.plateau.l < b.r && b.l < o.plateau.r && o.plateau.t < b.b && b.t < o.plateau.b
+                    if (meets(o.header)) assertTrue("$tag sheet=$k header under the block ${o.headerAlpha}", o.headerAlpha <= 0.25f)
+                    if (meets(o.cover)) assertTrue("$tag sheet=$k small cover under the block ${o.thumbK}", o.thumbK <= 0.25f)
+                }
+                val up = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = 1f, sheet = 1f))
+                assertEquals("$tag up: header gone", 0f, up.headerAlpha, 1e-4f)
+                assertEquals("$tag up: small cover gone", 0f, up.thumbK, 1e-4f)
+                assertEquals("$tag up: ⋮ gone", 0f, up.moreAlpha, 1e-4f)
+                // the player's own sheet (no lyrics) keeps its cover
+                assertEquals("$tag player sheet keeps the cover", 1f, Layout.compute(win, Progress(open = 1f, expand = e, sheet = 1f)).thumbK, 1e-4f)
+            }
+        }
+        assertTrue("one-column sheets seen: $seen", seen >= 2)
+    }
+
     @Test fun sheetRaisesTheBlockToTheTop() {
         val win = devices.getValue("phone")
         val o = Layout.compute(win, Progress(open = 1f, sheet = 1f))

@@ -770,7 +770,7 @@ fun PlayerScreen(
                     CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - if (glowLive) faceK else 0f),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius,
-                        coverK = 1f - faceK)
+                        coverK = (1f - faceK) * lay.thumbK)
                     if (pendingStill != null && shownClip != null) {
                         val pc = placeClip(shownClip)
                         Box(Modifier.placeTop(pc.pic).clipToBounds().graphicsLayer { alpha = clipHide }) {
@@ -863,7 +863,7 @@ fun PlayerScreen(
                                 }
                             } else CoverStage(dv.leaving, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                                 phone = lay.sheetTravel > 1f, mirror = lay.mirror,
-                                pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius)
+                                pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
                         }
                     }
                 }
@@ -904,7 +904,7 @@ fun PlayerScreen(
                             if (glowLive) CanvasEdges(clipShow, pc.pic, { 1f }, clipEdgeStage, paneBox, pc.soft, pc.foot)
                         } else CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                             phone = lay.sheetTravel > 1f, mirror = lay.mirror,
-                            pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius)
+                            pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
                     }
                 }
             }
