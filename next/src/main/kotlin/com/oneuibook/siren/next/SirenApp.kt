@@ -415,6 +415,9 @@ class SirenApp : Application() {
         com.oneuibook.siren.next.ytm.YtmFallback.onStopped = { say(getString(R.string.fallback_signed_out)) }
         // (YouTube Music through InnerTubeX, signed in: built on the first song that asks)
         com.oneuibook.siren.next.ytm.YtmItx.init(this)
+        // (2.8.5, user 12-13 "걍 유튜브 뮤직 컨텐츠를 누르고 재생까지 오래걸림": what the first song would wait for is made
+        // ready now, in the background, when YouTube Music is signed in to; no song is asked about)
+        if (!com.oneuibook.siren.next.ci.Ci.on && com.oneuibook.siren.next.ytm.YtmAuth.signedIn) io.execute { runCatching { com.oneuibook.siren.next.ytm.YtmStream.warm() } }
         // (YTM mode: a kept account whose name and picture were never read gets them once, in the background)
         if (com.oneuibook.siren.next.ytm.YtmAuth.account.value?.name?.isEmpty() == true)
             Thread { runCatching { com.oneuibook.siren.next.ytm.Ytm.library.account() } }.start()

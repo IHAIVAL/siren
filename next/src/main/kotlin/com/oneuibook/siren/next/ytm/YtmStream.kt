@@ -280,17 +280,76 @@ object YtmStream {
      * (from the start when the file is shorter). Null: they came, or the network failed (nothing learnt, the address is
      * tried). Else why not ("HTTP 403 at 1024 KB").
      */
-    fun reaches(a: YtmAudio): String? {
+    fun reaches(a: YtmAudio, got: (from: Long, bytes: ByteArray) -> Unit = { _, _ -> }): String? {
         val from = if (a.bytes > AUTH_BOUNDARY + YtmRange.CHUNK) AUTH_BOUNDARY else 0L
         val to = minOf(a.bytes, from + YtmRange.CHUNK) - 1
         return try {
-            val n = fetch(a.url, a.ua, from, to).size
-            if (n.toLong() == to - from + 1) null else "short range at ${from / 1024} KB ($n of ${to - from + 1} bytes)"
+            val b = fetch(a.url, a.ua, from, to)
+            val n = b.size
+            if (n.toLong() == to - from + 1) { got(from, b); null } else "short range at ${from / 1024} KB ($n of ${to - from + 1} bytes)"
         } catch (e: YtmFetchError) {
             if (e.code in YtmRange.REFUSED) "HTTP ${e.code} at ${from / 1024} KB" else null
         } catch (e: Exception) {
             null
         }
+    }
+
+    /**
+     * 2.8.5 (user 12-13 "유튜브 뮤직 관련 프로세스 반응속도만 좀 더 빨라졌으면", "걍 유튜브 뮤직 컨텐츠를 누르고 재생까지
+     * 오래걸림"). Before a song's first sound two ranges of [YtmRange.CHUNK] came one after the other: the one past the
+     * first megabyte ([reaches], thrown away once it had come), then the song's first one, asked by the player. Now the
+     * first range is fetched while the other is checked ([headRunner]), and both are handed to the player with the
+     * address ([head]): the check costs the start nothing, and its range is not fetched a second time.
+     */
+    private fun checked(a: YtmAudio): String? {
+        val kept = HashMap<Long, java.util.concurrent.CompletableFuture<ByteArray>>()
+        val run = headRunner
+        if (run != null && a.bytes > AUTH_BOUNDARY + YtmRange.CHUNK) {
+            val f = java.util.concurrent.CompletableFuture<ByteArray>()
+            kept[0L] = f
+            val get = fetch
+            runCatching { run.execute { try { f.complete(get(a.url, a.ua, 0L, YtmRange.CHUNK - 1L)) } catch (e: Throwable) { f.completeExceptionally(e) } } }
+                .onFailure { kept.remove(0L) }
+        }
+        val why = reaches(a) { from, bytes -> kept[from] = java.util.concurrent.CompletableFuture.completedFuture(bytes) }
+        if (why != null) return why
+        if (kept.isNotEmpty()) synchronized(heads) { heads[a.url] = kept }
+        return null
+    }
+
+    /** Runs the first range's fetch beside the check ([checked]); null: not fetched ahead (the stream tests count the fetches). */
+    @Volatile var headRunner: java.util.concurrent.Executor? = java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "siren-ytm-head").apply { isDaemon = true } }
+
+    /** The ranges fetched with an address before its first sound, by address: at most [HEADS] songs' (a megabyte each), memory only. */
+    private val heads = object : LinkedHashMap<String, Map<Long, java.util.concurrent.CompletableFuture<ByteArray>>>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Map<Long, java.util.concurrent.CompletableFuture<ByteArray>>>?) = size > HEADS
+    }
+    const val HEADS = 3
+
+    /** The ranges of [url] that came, or are coming, with its address (byte offset → the range); taken once, by the player. */
+    fun head(url: String): Map<Long, java.util.concurrent.CompletableFuture<ByteArray>> = synchronized(heads) { heads.remove(url) }.orEmpty()
+
+    /**
+     * How long each song's address took, for the self test (2.8.5: where the time between a tap and the sound goes): the
+     * steps in ms. Video ids and client names; no address, cookie or token.
+     */
+    val starts = com.oneuibook.siren.next.playback.RingLog(30) { startsClock() }
+    internal var startsClock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
+    private fun ms(since: Long) = (System.nanoTime() - since) / 1_000_000
+
+    /** The player's part of a start, noted by it ([com.oneuibook.siren.next.local.LocalVoice]). */
+    fun noteStart(videoId: String, what: String) { starts.add("video $videoId: $what") }
+
+    /**
+     * What the first song would otherwise wait for, done when the app starts (signed in to YouTube Music, or it is the
+     * main source): the visitor id and InnerTubeX's parts. No song is asked about. A worker thread.
+     */
+    fun warm() {
+        val t = System.nanoTime()
+        val vd = runCatching { visitorData() }.getOrNull()
+        val t2 = System.nanoTime()
+        val itx = useItx && YtmItx.ready && runCatching { YtmItx.warm() }.getOrDefault(false)
+        starts.add("warm-up: visitor id " + (if (vd != null) "yes" else "none") + " ${(t2 - t) / 1_000_000} ms, InnerTubeX " + (if (itx) "built" else "not built") + " ${ms(t2)} ms")
     }
 
     /** Whether InnerTubeX is asked first (tests of the signed-out clients turn it off). */
@@ -313,15 +372,19 @@ object YtmStream {
      * checked past the first megabyte like any other; then the signed-out clients. Null when it is not set up (tests),
      * gave nothing, or not the format a playing song reads ([itag]).
      */
-    private fun askItx(videoId: String, itag: Int, vd: String?, lines: MutableList<String>): YtmAudio? {
+    private fun askItx(videoId: String, itag: Int, vd: String?, lines: MutableList<String>, steps: MutableList<String>): YtmAudio? {
         if (!useItx || !YtmItx.ready) return null
         val skip = refused.keys.filter { it.startsWith("$videoId|" + YtmItx.ITX_PREFIX) && isRefused(videoId, it.substringAfter('|')) }
             .mapNotNull { YtmItx.profileOf(it.substringAfter('|')) }.toSet()
+        val t = System.nanoTime()
         val a = YtmItx.resolve(videoId, skip, if (YtmAuth.signedIn) null else vd)?.copy(askedAtMs = clock())
+        steps.add("InnerTubeX " + (if (a != null) "answered" else "nothing") + " ${ms(t)} ms")
         if (a == null) { lines.add("InnerTubeX: " + (YtmItx.lastLine ?: "nothing")); return null }
         if (itag != 0 && a.itag != itag) { lines.add(a.client + ": another format (itag ${a.itag}) than the one playing ($itag)"); return null }
         remember(a)
-        val why = reaches(a)
+        val t2 = System.nanoTime()
+        val why = checked(a)
+        steps.add("range past 1 MB " + (if (why == null) "came" else "refused") + " ${ms(t2)} ms")
         if (why != null) {
             refuse(videoId, a.client)
             lines.add(a.client + ": bytes past the first megabyte refused (" + why + ")")
@@ -331,12 +394,18 @@ object YtmStream {
     }
 
     private fun ask(videoId: String, itag: Int = 0): YtmAudio? {
+        val t0 = System.nanoTime()
         var vd = visitorData()
         var renewed = false
         val lines = ArrayList<String>()
-        askItx(videoId, itag, vd, lines)?.let { cache[videoId] = it; return it }
+        val steps = ArrayList<String>()
+        steps.add("visitor id ${ms(t0)} ms")
+        fun done(a: YtmAudio?) = starts.add("video $videoId: address " + (if (a != null) "from " + a.client + " (itag ${a.itag})" else "none") +
+            " after ${ms(t0)} ms [" + steps.joinToString(", ") + "]" + if (itag != 0) ", mid-song" else "")
+        askItx(videoId, itag, vd, lines, steps)?.let { cache[videoId] = it; done(it); return it }
         for (c in order()) {
             if (isRefused(videoId, c.label)) { lines.add(c.label + ": passed over (its bytes were refused for this song)"); continue }
+            val tc = System.nanoTime()
             var answer = ask(videoId, c, vd)
             // (asked to sign in: the visitor id kept may be the one refused; a new one, once, then the same client again)
             if (answer.status == "LOGIN_REQUIRED" && !renewed) {
@@ -345,18 +414,23 @@ object YtmStream {
             }
             lines.add(answer.line())
             val offered = answer.audio
+            steps.add(c.label + " " + answer.status.ifEmpty { "HTTP ${answer.http}" } + " ${ms(tc)} ms")
             val a = ((if (itag != 0) offered.firstOrNull { it.itag == itag } else null) ?: offered.firstOrNull())?.copy(askedAtMs = clock()) ?: continue
             // (b97: the first megabyte only is no address to play: the next client)
-            val why = reaches(a)
+            val t2 = System.nanoTime()
+            val why = checked(a)
+            steps.add("range past 1 MB " + (if (why == null) "came" else "refused") + " ${ms(t2)} ms")
             if (why != null) {
                 refuse(videoId, c.label)
                 lines.add(c.label + ": bytes past the first megabyte refused (" + why + ")")
                 continue
             }
             cache[videoId] = a
+            done(a)
             return a
         }
         cache.remove(videoId)
+        done(null)
         lastMiss = "video $videoId, visitor id " + (if (vd != null) "sent" else "none") + "\n" + lines.joinToString("\n")
         return null
     }
@@ -429,7 +503,7 @@ object YtmStream {
 
     /** Forgets every remembered address (tests). */
     fun forget() {
-        cache.clear(); visitor = null; visitorAt = 0L; lastMiss = null; lastBreak = null; minted.clear()
+        cache.clear(); visitor = null; visitorAt = 0L; lastMiss = null; lastBreak = null; minted.clear(); synchronized(heads) { heads.clear() }
         refused.clear(); demoted.clear(); types.clear()
     }
 

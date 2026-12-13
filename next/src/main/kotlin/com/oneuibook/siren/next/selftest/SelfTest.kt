@@ -1028,6 +1028,11 @@ object SelfTest {
         val fb = com.oneuibook.siren.next.ytm.YtmFallback.log.lines()
         add("youtube music", "fallback mode: last stand-ins").done("PASS",
             if (fb.isEmpty()) "none since the app started" else fb.size.toString() + " events", fb.joinToString("\n").ifEmpty { null })
+        // (2.8.5, user 12-13 "걍 유튜브 뮤직 컨텐츠를 누르고 재생까지 오래걸림": how long each part of the last songs' starts
+        // took: the address (each client asked, the range checked), then the player. Video ids and client names only.)
+        val st = com.oneuibook.siren.next.ytm.YtmStream.starts.lines()
+        add("youtube music", "start times: last songs").done("PASS",
+            if (st.isEmpty()) "no song started since the app started" else st.size.toString() + " events", st.joinToString("\n").ifEmpty { null })
     }
 
     // ------------------------------------------------------------------ lyric video reading (0.0.15 OCR O3)

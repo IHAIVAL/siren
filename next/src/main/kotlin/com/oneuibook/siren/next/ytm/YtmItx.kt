@@ -100,6 +100,9 @@ object YtmItx {
         }
     }
 
+    /** Builds the parts a first song would wait for (the client, the cipher's kept answers); true when built. No request about a song. */
+    fun warm(): Boolean = parts() != null
+
     private fun safe(key: String) = key.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120)
 
     private fun trim(dir: File) {

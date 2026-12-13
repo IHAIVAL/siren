@@ -19,6 +19,8 @@ import com.oneuibook.siren.next.state.Quality
 /** A song file played by android.media.MediaPlayer (old LocalMusic.start: media usage, a wake lock while it plays). */
 class LocalVoice private constructor(
     private val mp: MediaPlayer,
+    /** Told once when the player is ready to play (a stream's start times, [com.oneuibook.siren.next.ytm.YtmStream.starts]). */
+    private val readied: () -> Unit = {},
     /**
      * A stream's data source made off the main thread before the player prepares (a YouTube Music song: its address
      * asked for first); it hands null when there is none. Null for a file, set at once.
@@ -41,6 +43,7 @@ class LocalVoice private constructor(
         mp.setOnPreparedListener { p ->
             if (gone) return@setOnPreparedListener
             ready = true
+            runCatching { readied() }
             if (seekTo > 0) runCatching { p.seekTo(seekTo.toInt()) }
             prepared()
         }
@@ -124,12 +127,18 @@ class LocalVoice private constructor(
             mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             preferred?.let { d -> runCatching { mp.setPreferredDevice(d) } }
             val yt = com.oneuibook.siren.next.ytm.YtmStream
-            return LocalVoice(mp) { done ->
+            var onReady: (() -> Unit)? = null
+            return LocalVoice(mp, { onReady?.invoke() }) { done ->
                 io.execute {
+                    // (2.8.5: how long each part of a start takes goes to the self test, [YtmStream.starts])
+                    val t0 = android.os.SystemClock.elapsedRealtime()
                     val a = runCatching { yt.resolve(videoId) }.getOrNull()
+                    val t1 = android.os.SystemClock.elapsedRealtime()
                     done(a?.let { first -> com.oneuibook.siren.next.ytm.YtmSource(com.oneuibook.siren.next.ytm.YtmRange(first,
                         com.oneuibook.siren.next.ytm.YtmRange::httpsFetch, { yt.resolve(videoId, fresh = true, itag = first.itag) }, FETCH,
-                        broke = { au, at, e, again -> yt.noteBreak(au, at, e, again) })) })
+                        broke = { au, at, e, again -> yt.noteBreak(au, at, e, again) }, head = yt.head(first.url))) })
+                    onReady = { yt.noteStart(videoId, "player had the address after ${t1 - t0} ms, ready to play ${android.os.SystemClock.elapsedRealtime() - t1} ms later") }
+                    if (a == null) yt.noteStart(videoId, "player got no address after ${t1 - t0} ms")
                 }
             }.also { v -> v.wifi = wifiLock(c); synchronized(live) { live.add(v) } }
         }

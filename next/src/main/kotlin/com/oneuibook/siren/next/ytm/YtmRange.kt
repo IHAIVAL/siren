@@ -35,6 +35,12 @@ class YtmRange(
      * again): told before the player hears of it, so the reason is kept ([YtmStream.noteBreak]).
      */
     private val broke: (audio: YtmAudio, at: Long, e: Throwable, refreshed: Boolean) -> Unit = { _, _, _, _ -> },
+    /**
+     * 2.8.5: ranges that came, or are coming, with the address before the first sound ([YtmStream.head]: byte offset →
+     * the range): the first read does not wait for a fetch of its own. One that failed or does not fit is fetched as
+     * any other.
+     */
+    head: Map<Long, CompletableFuture<ByteArray>> = emptyMap(),
 ) {
     @Volatile var audio: YtmAudio = audio
         private set
@@ -45,6 +51,21 @@ class YtmRange(
 
     private val chunks = object : LinkedHashMap<Long, CompletableFuture<ByteArray>>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, CompletableFuture<ByteArray>>?) = size > KEEP
+    }
+
+    init {
+        for ((from, f) in head) {
+            if (from % chunk != 0L || from >= size) continue
+            val i = from / chunk
+            val want = (minOf(size, from + chunk) - from).toInt()
+            val mine = CompletableFuture<ByteArray>()
+            chunks[i] = mine
+            f.whenComplete { b, _ ->
+                if (b != null && b.size == want) mine.complete(b)
+                else runCatching { ahead.execute { try { mine.complete(load(i)) } catch (e: Throwable) { mine.completeExceptionally(e) } } }
+                    .onFailure { mine.completeExceptionally(it) }
+            }
+        }
     }
 
     /** Copies up to [len] bytes from [pos]; -1 past the end. Throws when the bytes could not be had. */

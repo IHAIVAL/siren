@@ -64,8 +64,11 @@ class YtmStreamTest {
     /** Which fetches are refused (null: the bytes come). */
     private var refuse: (ua: String, from: Long) -> Int? = { _, _ -> null }
 
+    /** The app's own runner of the first range's fetch, put back after each test (off in most: they count the check's fetches). */
+    private val headRunner = YtmStream.headRunner
+
     @Before fun setUp() {
-        YtmStream.forget(); YtmStream.clock = { now }; YtmStream.useItx = false
+        YtmStream.forget(); YtmStream.clock = { now }; YtmStream.useItx = false; YtmStream.headRunner = null
         YtmStream.fetch = { _, ua, from, to ->
             fetched += Triple(ua, from, to)
             refuse(ua, from)?.let { throw YtmFetchError(it) }
@@ -74,7 +77,54 @@ class YtmStreamTest {
     }
     @After fun tearDown() {
         YtmStream.forget(); YtmStream.http = com.oneuibook.siren.next.spotify.UrlHttp; YtmStream.clock = System::currentTimeMillis
-        YtmStream.fetch = YtmRange::httpsFetch; YtmStream.useItx = true
+        YtmStream.fetch = YtmRange::httpsFetch; YtmStream.useItx = true; YtmStream.headRunner = headRunner
+    }
+
+    /**
+     * 2.8.5, user 12-13 "걍 유튜브 뮤직 컨텐츠를 누르고 재생까지 오래걸림": the song's first range is fetched beside the
+     * check of the range past the first megabyte, and both are handed to the player with the address, once: the player's
+     * first read waits for no fetch of its own, and the checked range is not fetched twice.
+     */
+    @Test fun theFirstRangeComesWithTheAddressAndTheCheckedOneIsKept() {
+        YtmStream.http = FakeHttp { HttpResponse(200, answer(formats = full).toString()) }
+        YtmStream.headRunner = java.util.concurrent.Executor { it.run() }
+        val a = YtmStream.resolve(vid)!!
+        assertEquals(setOf(0L to YtmRange.CHUNK - 1L, YtmStream.AUTH_BOUNDARY to YtmStream.AUTH_BOUNDARY + YtmRange.CHUNK - 1L), fetched.map { it.second to it.third }.toSet())
+        assertTrue("fetched as the client the address is for", fetched.all { it.first == a.ua })
+        val head = YtmStream.head(a.url)
+        assertEquals(setOf(0L, YtmStream.AUTH_BOUNDARY), head.keys)
+        assertTrue(head.values.all { it.isDone && it.get().size == YtmRange.CHUNK })
+        assertTrue("handed over once", YtmStream.head(a.url).isEmpty())
+        // (the player reads the start and past the megabyte from what came with the address)
+        fetched.clear()
+        val r = YtmRange(a, YtmStream.fetch, { null }, java.util.concurrent.Executor { }, head = head)
+        assertEquals(100, r.read(0, ByteArray(100), 0, 100))
+        assertEquals(100, r.read(YtmStream.AUTH_BOUNDARY + 5, ByteArray(100), 0, 100))
+        assertTrue("no fetch of its own for those", fetched.none { it.second == 0L || it.second == YtmStream.AUTH_BOUNDARY })
+        // (how long it took is kept for the self test, without the address)
+        val line = YtmStream.starts.lines().last()
+        assertTrue(line, line.contains("video $vid: address from ") && line.contains("range past 1 MB came"))
+        assertFalse(line.contains("googlevideo"))
+        // (a client refused past the megabyte hands nothing over; the next client's ranges are)
+        YtmStream.forget(); fetched.clear()
+        refuse = { ua, from -> if (ua == YtmStream.CLIENTS[0].ua && from >= YtmStream.AUTH_BOUNDARY) 403 else null }
+        val b = YtmStream.resolve(vid)!!
+        assertEquals(YtmStream.CLIENTS[1].label, b.client)
+        assertEquals(2, YtmStream.head(b.url).size)
+    }
+
+    @Test fun aFirstRangeThatFailedIsFetchedByThePlayerAsAnyOther() {
+        YtmStream.http = FakeHttp { HttpResponse(200, answer(formats = full).toString()) }
+        YtmStream.headRunner = java.util.concurrent.Executor { it.run() }
+        // (the first range's fetch fails once, the check's comes)
+        var failFirst = true
+        val plain = YtmStream.fetch
+        YtmStream.fetch = { u, ua, from, to -> if (from == 0L && failFirst) { failFirst = false; throw java.io.IOException("network") } else plain(u, ua, from, to) }
+        val a = YtmStream.resolve(vid)!!
+        val head = YtmStream.head(a.url)
+        assertTrue(head.getValue(0L).isCompletedExceptionally)
+        val r = YtmRange(a, YtmStream.fetch, { null }, java.util.concurrent.Executor { it.run() }, head = head)
+        assertEquals(64, r.read(0, ByteArray(64), 0, 64))
     }
 
     @Test fun aacFirstThenOpusThenHeAac() {
