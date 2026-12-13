@@ -56,4 +56,12 @@
     <string name="sync_queued">%1$d曲を次にまとめてSpotifyプレイリストへ入れます。</string>
     <string name="sync_skipped_files">端末の音楽ファイル%1$d曲はアプリにだけ残ります。</string>
     <string name="sync_local_only">端末の音楽ファイルはSpotifyにアップロードできません。</string>
+    <string name="upl_pick_open">曲を追加</string>
+    <string name="upl_pick_title">%1$sに追加</string>
+    <string name="upl_pick_hint">検索して曲をチェック</string>
+    <string name="upl_pick_count">%1$d曲を選択</string>
+    <string name="upl_pick_add">追加</string>
+    <string name="upl_pick_done">%1$s曲を追加しました</string>
+    <string name="upl_pick_already">このプレイリストにすでにある曲です</string>
+    <string name="upl_pick_videos">動画・ライブ版</string>
 </resources>

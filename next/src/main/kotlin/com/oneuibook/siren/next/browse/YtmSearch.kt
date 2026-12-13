@@ -233,7 +233,8 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
                         if (tabs && g.songs.size > nSongs) ShowAll(ctx.getString(R.string.show_all)) { ytmTab.value = YtmTab.SONGS }
                     }
                     val nVideos = minOf(max, if (tabs) 5 else 3)
-                    if (g.videos.isNotEmpty()) {
+                    // (songs picked for a shared playlist: the term's videos are listed whole under the results, [PickVideos])
+                    if (g.videos.isNotEmpty() && LocalSongPick.current == null) {
                         SectionTitle(ctx.getString(R.string.ytm_videos))
                         Videos(g.videos.take(nVideos))
                         if (tabs && g.videos.size > nVideos) ShowAll(ctx.getString(R.string.show_all)) { ytmTab.value = YtmTab.VIDEOS }
@@ -276,6 +277,8 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
  */
 @Composable
 internal fun YtmVideoRow(it: BrowseItem, line: String, length: String, onClick: () -> Unit, onMore: (() -> Unit)?) {
+    // (songs picked for a shared playlist: a video checks as a song's row does)
+    if (LocalSongPick.current != null) { TrackRow(it, false, onClick); return }
     val look = LocalLook.current
     val now = LocalNowPlaying.current
     val active = now?.matches(it) == true

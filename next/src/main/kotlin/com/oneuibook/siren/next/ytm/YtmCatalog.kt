@@ -124,10 +124,14 @@ class YtmCatalog(
         const val CLIENT_VERSION = "1.20250317.01.00"
         /** The Songs filter of a search (old SEARCH_PARAMS_SONGS). */
         const val PARAMS_SONGS = "EgWKAQIIAWoMEAMQBBAJEAoQBRAV"
+        /**
+         * The Videos filter (the Songs filter's form with the videos' kind, "IQ" for "II"): music videos and uploads such
+         * as live performances (user 12-13 "영상으로 올라오는 라이브 버전도 추가 가능하게").
+         */
+        const val PARAMS_VIDEOS = "EgWKAQIQAWoMEAMQBBAJEAoQBRAV"
         /** The Artists filter (old resolveArtistBrowseId). */
         const val PARAMS_ARTISTS = "EgWKAQIgAWoKEAMQBBAJEAoQBQ=="
-        /** The Videos and the Albums filter (b106, the search page's kinds; the Artists filter's form with its own kind). */
-        const val PARAMS_VIDEOS = "EgWKAQIQAWoKEAMQBBAJEAoQBQ=="
+        /** The Albums filter (b106, the search page's kinds; the Artists filter's form with the albums' kind). */
         const val PARAMS_ALBUMS = "EgWKAQIYAWoKEAMQBBAJEAoQBQ=="
 
         /**
@@ -227,6 +231,18 @@ class YtmCatalog(
         val r = searchOnce(q)
         lastSearch = r.second
         return r.first
+    }
+
+    /**
+     * The Videos-filtered search: official videos and uploads (live versions, covers), each once, as [YtmKind.VIDEO], at
+     * most [max]. Picking songs for a shared playlist lists them (the plain search keeps only a few). Throws [YtmError].
+     */
+    fun searchVideos(query: String, max: Int = 20): List<YtmItem> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val b = YtmParse.SearchBuilder()
+        YtmParse.parseSearch(search(q, PARAMS_VIDEOS), b, songsOnly = true)
+        return b.songs.filter { it.playable && YtmStream.isVideoId(it.id) }.distinctBy { it.id }.take(max).map { it.copy(kind = YtmKind.VIDEO) }
     }
 
     private fun searchOnce(q: String): Pair<YtmSearch, String> {

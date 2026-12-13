@@ -56,4 +56,12 @@
     <string name="sync_queued">%1$d곡을 다음에 모아서 Spotify 플레이리스트에 넣을게요.</string>
     <string name="sync_skipped_files">휴대폰 음악 파일 %1$d곡은 앱에만 남아요.</string>
     <string name="sync_local_only">휴대폰 음악 파일은 Spotify에 올릴 수 없어요.</string>
+    <string name="upl_pick_open">곡 추가</string>
+    <string name="upl_pick_title">%1$s에 추가</string>
+    <string name="upl_pick_hint">검색해서 곡을 체크하세요</string>
+    <string name="upl_pick_count">%1$d곡 선택됨</string>
+    <string name="upl_pick_add">추가</string>
+    <string name="upl_pick_done">%1$s곡을 추가했어요</string>
+    <string name="upl_pick_already">이미 이 플레이리스트에 있는 곡이에요</string>
+    <string name="upl_pick_videos">영상·라이브 버전</string>
 </resources>

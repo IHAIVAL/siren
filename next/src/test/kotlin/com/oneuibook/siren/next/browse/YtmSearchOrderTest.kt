@@ -53,7 +53,8 @@ class YtmSearchOrderTest {
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
 
     /** The page's texts with where each is drawn, top first. */
-    private fun page(q: String, answer: YtmSearch, tabs: Boolean = false, max: Int = 30, tags: MutableList<Pair<String, Float>>? = null): List<Pair<String, Float>> {
+    private fun page(q: String, answer: YtmSearch, tabs: Boolean = false, max: Int = 30, tags: MutableList<Pair<String, Float>>? = null,
+                     pick: SongPick? = null): List<Pair<String, Float>> {
         val f = Fixtures("ytm_search_order_$q")
         // (signed out, and the kept answers are a signed-out search's: another test's sign-in does not empty them)
         com.oneuibook.siren.next.ytm.YtmAuth.signOut()
@@ -62,7 +63,7 @@ class YtmSearchOrderTest {
         SearchPeek.ytm.put(q, answer)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
-            CompositionLocalProvider(LocalLook provides Look(dark = false)) {
+            CompositionLocalProvider(LocalLook provides Look(dark = false), LocalSongPick provides pick) {
                 Column(Modifier.width(411.dp).verticalScroll(rememberScrollState())) { YtmSearchResults(f.model, actions, q, max, tabs) }
             }
         }
@@ -167,6 +168,20 @@ class YtmSearchOrderTest {
         assertEquals(0, tags.count { it.first == TAG_YTM_TABS })
         assertEquals("the search page's five", 5, texts.count { it.first.startsWith("Order Song ") })
         assertEquals("three videos at most", 3, tags.count { it.first == TAG_YTM_VIDEO })
+    }
+
+    /**
+     * Songs picked for a shared playlist (user 12-13 "공용플리 직접 곡추가"): the songs check, and the page's own few videos
+     * give way to the checkable list of the term's videos drawn under the results (Search.kt, [PickVideos]).
+     */
+    @Test fun whileSongsArePickedTheSongsCheckAndTheVideosAreLeftToThePickList() {
+        val tags = mutableListOf<Pair<String, Float>>()
+        val texts = page("kaiju pick", rails.copy(songs = kaiju.filter { it.kind == YtmKind.SONG }, videos = kaiju.filter { it.kind == YtmKind.VIDEO }), tabs = true, max = Int.MAX_VALUE,
+            tags = tags, pick = SongPick("upl1", "Drive", emptySet()))
+        assertEquals("no video row of the page's own", 0, tags.count { it.first == TAG_YTM_VIDEO })
+        assertEquals("each song with its check box", 2, tags.count { it.first == SongPick.TAG_BOX })
+        assertTrue(texts.any { it.first == "常熱" })
+        assertEquals(0, texts.count { it.first == "(ライブ 歌詞付き) 怪獣の花唄／Vaundy" })
     }
 
     @Test fun aKindsTabListsThatKindAlone() {

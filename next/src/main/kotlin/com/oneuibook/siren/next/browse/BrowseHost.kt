@@ -26,6 +26,14 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
 
 /**
@@ -76,13 +84,20 @@ fun BrowseHost(
                 else -> if (m.backFirst?.invoke() != true) m.back()
             }
         }
+        // (user 12-13 "공용플리 직접 곡추가": while songs are picked for a shared playlist, the search tab's rows are check
+        // boxes, its pages leave room at the foot for the pick bar, and the bar is the bottom bar's glass over them)
+        val pick = m.songPick?.takeIf { m.tab == Tab.SEARCH }
+        val pickBack = rememberHazeState()
+        val dir = LocalLayoutDirection.current
+        val pagePad = if (pick == null) padding else PaddingValues(start = padding.calculateStartPadding(dir), top = padding.calculateTopPadding(),
+            end = padding.calculateEndPadding(dir), bottom = padding.calculateBottomPadding() + SongPick.ROOM_DP.dp)
         Box(modifier) {
             // (b32, user "화면 전환될때마다 홈화면 1프레임씩 뜸": the page was looked up in the stack as it is NOW, so after a
             // pop the page still fading out had no route left and drew the tab's first page, home, for its whole exit;
             // the route is part of what is shown, so a leaving page stays itself)
             val key = Shown(m.tab, stack.size, stack.lastOrNull())
             val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-            AnimatedContent(key, Modifier.fillMaxSize(), transitionSpec = {
+            AnimatedContent(key, Modifier.fillMaxSize().then(if (pick != null) Modifier.hazeSource(pickBack) else Modifier), transitionSpec = {
                 val forward = targetState.tab == initialState.tab && targetState.depth > initialState.depth
                 val back = targetState.tab == initialState.tab && targetState.depth < initialState.depth
                 when {
@@ -91,10 +106,11 @@ fun BrowseHost(
                     else -> fadeIn(tween(180)) togetherWith fadeOut(tween(120))
                 }
             }, label = "pages") { (tab, depth, route) ->
+                @Suppress("NAME_SHADOWING") val padding = pagePad
                 // the wash behind home and explore, and every page opened from explore (old AlbumTint / Page.albumWash)
                 val washed = tab == Tab.EXPLORE || (tab == Tab.HOME && route == null)
                 holder.SaveableStateProvider("$tab/$depth/${route?.hashCode() ?: 0}") { CompositionLocalProvider(LocalWash provides if (washed) wash else null, LocalWashBreath provides if (tab == Tab.HOME && route == null) breath else null,
-                    LocalCardGlass provides (tab == Tab.HOME && route == null)) {
+                    LocalCardGlass provides (tab == Tab.HOME && route == null), LocalSongPick provides if (tab == Tab.SEARCH) pick else null) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
                     // (YouTube Music, docs/YTM_MODE.md: the library and its list tabs read the signed-in account)
@@ -118,6 +134,9 @@ fun BrowseHost(
                     } else Page(m, a, route, padding)
                 } }
             }
+            if (pick != null) PickBar(pick, pickBack, cover.takeIf { it.size >= 2 },
+                Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = padding.calculateBottomPadding() + 10.dp),
+                onAdd = { m.finishPick() }, onCancel = { m.closeSearch() })
             AccountPopup(m, a)
             if (sheets) ItemSheets(m, a)
         }

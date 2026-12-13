@@ -5383,3 +5383,39 @@ P2:
 - 자가진단 "lyrics: now playing"에 "last link by hand (this run)": 출처, HTTP 코드, 페이지 줄 수, 무엇 위에 놓았고 결과, 거절 이유. `Pairs.Log`에 맞추지 못한 retime(찾은 줄·글자 비율)도 남김.
 - 테스트: LyricsLinkTest 3개 추가(화면 페이지로 연결, 안 맞으면 싱크 유지·NO_FIT, 브라우저 답 해독). `anotherSongsLinesDoNotReplaceTheSyncPickedByHand`의 기대값 NOTHING → NO_FIT(같은 거절, 이유를 말함).
 - 확인 필요(기기): chase에서 '이 가사 연결' → 결과 문구, 바로 자가진단 → "last link by hand"와 "page on synced lines" 줄. NO_FIT이 나오면 그 줄에 왜 안 맞았는지 숫자가 있음.
+
+### 공용플리 직접 곡 추가: 검색에서 체크해서 한 번에 추가 (12-13 KST, 브랜치 `claude/project-thread-wufme2`)
+
+사용자 12-13 16:19 KST "공용플리 직접 곡추가 기능=> 바로 검색메뉴 호출해서 체크후 추가하기", 16:20 "영상으로 올라오는 라이브 버전도 추가 가능하게".
+
+- 공용플리 페이지: 곡 목록 맨 위에 "곡 추가" 줄(＋ 스퀘어클, 강조색), ⋯ 메뉴에도 "곡 추가". 누르면 검색 탭이 바로 열리고
+  검색창이 키보드를 받음(`BrowseModel.pickSongsFor`).
+- 선택 모드(`browse/SongPick.kt`, `LocalSongPick`): 검색 탭과 거기서 연 페이지(앨범·아티스트·플리)의 모든 곡 줄(`TrackRow`)이
+  ⋯ 자리에 체크 상자(스퀘어클, 체크하면 강조색 + 흰 ✓)를 달고, 탭하면 재생 대신 체크/해제. 내 기기·Spotify·YouTube Music
+  곡과 영상 모두. 앨범·아티스트 줄은 그대로 페이지를 엶. 플리에 이미 있는 곡은 흐린 ✓, 탭하면 "이미 이 플레이리스트에 있는 곡이에요".
+- 아래 바(`PickBar`): 하단바와 같은 유리(`frosted`), ✕(취소, 플리로 돌아감) · "<플리>에 추가" / "N곡 선택됨" · 강조색 "추가".
+  추가 → 체크한 순서대로 `UnifiedPlaylists.addEntries`(Spotify 사본은 기존 배치로), 검색이 닫히고 플리 페이지로, "N곡을 추가했어요".
+  검색창 ✕, Back, 다른 탭으로 가면 선택 모드가 끝남(추가 없음).
+- 라이브 영상: YouTube Music 검색 결과 아래, 선택 모드에서만 "영상·라이브 버전" 줄들(`YtmCatalog.searchVideos`, 동영상
+  필터 `PARAMS_VIDEOS` = 노래 필터 형식의 "IQ"). 업로드(UGC)·공식 영상 모두 `ytm:` 항목으로 들어감. 검색 범위 "전체"에는
+  원래 YouTube Music이 없으므로 영상은 YouTube Music 칸을 골랐을 때 보임.
+- 검색 코드는 다른 스레드가 고치는 중이라 `Search.kt` 한 줄(YouTube Music 칸 뒤에 `PickVideos`)만 바꿈. `YtmSearch.kt`는 안 건드림.
+- 테스트: `SongPickTest`(모델: 세 출처 + 영상 순서대로 추가, 중복 안 됨, 떠나면 끝남), `SongPickPageTest`(동작 JVM: 체크 상자,
+  탭은 재생 안 함, 앨범 줄은 그대로, 추가 바, 공용플리의 "곡 추가" 줄), `YtmCatalogTest.videoSearchAsksTheVideosFilterAndKeepsEachVideoOnce`.
+
+확인 안 된 것([실기기]):
+
+- [ ] 공용플리 > 곡 추가 → 검색이 열리고 키보드가 뜸, 체크 → 추가 → 플리에 순서대로 들어감
+- [ ] YouTube Music 칸에서 "영상·라이브 버전"이 나오고 추가한 라이브 영상이 공용플리에서 재생됨 (동영상 필터 값은 기기에서만 확인 가능)
+- [ ] 키보드가 올라온 상태에서 추가 바가 하단바 위에 보임
+
+### 2.8.3 병합 메모 (12-13, `claude/project-thread-lrksn9`)
+
+가사 쪽(`7wl1xi` @39870af5)과 공용플리 곡 추가(`wufme2` @8b7b4670)를 병합. 겹친 곳과 정한 것:
+
+- `YtmCatalog.PARAMS_VIDEOS`는 양쪽이 따로 만들었다. 곡 추가 쪽 값(곡 필터 꼴)을 남기고 검색 탭도 그것을 씀. 다른 꼴(아티스트 필터 꼴)은
+  `FallbackLiveProbe.kindFilters`가 같이 물어 본다.
+- `TrackRow`: 곡 고르기 중이면 체크 줄(`PickRow`), 아니면 YouTube Music 곡에도 ⋮.
+- 곡 고르기 중의 YouTube Music 결과: 전체 탭의 "동영상" 묶음은 그리지 않고 아래의 `PickVideos`(체크 가능, 20줄)가 대신한다.
+  동영상 탭의 줄(`YtmVideoRow`)은 곡 고르기 중이면 체크 줄로 그린다. 종류 탭을 골랐을 때는 `PickVideos`를 덧붙이지 않는다.
+- `next/build.gradle.kts`의 따로 도는 테스트 목록에 `SongPickPageTest`와 `YtmSearchOrderTest` 둘 다.

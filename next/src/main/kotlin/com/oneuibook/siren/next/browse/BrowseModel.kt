@@ -176,7 +176,38 @@ class BrowseModel(
     /** The search field's ✕: the field empties and the page search was opened from is back (old Dock.setSearchMode(false)). */
     fun closeSearch() {
         search.type("")
+        songPick = null
         tab = if (beforeSearch == Tab.SEARCH) Tab.HOME else beforeSearch
+    }
+
+    /**
+     * Songs being checked on the search page for a shared playlist ([SongPick], user 12-13 "공용플리 직접 곡추가 기능");
+     * null when search is plain. Leaving search ends it.
+     */
+    var songPick by mutableStateOf<SongPick?>(null)
+        private set
+
+    /** The shared playlist's "곡 추가": search opens at once (its field takes the keyboard) with every song row checkable. */
+    fun pickSongsFor(p: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Playlist) {
+        val from = if (tab == Tab.SEARCH) beforeSearch else tab
+        if (tab == Tab.SEARCH) stacks.getValue(Tab.SEARCH).clear()
+        search.type("")
+        songPick = SongPick.of(p) { menu.say(it) }
+        select(Tab.SEARCH)
+        beforeSearch = from
+    }
+
+    /**
+     * The pick bar's Add: the checked songs go in the playlist, search closes and the playlist's page is back, saying how
+     * many went in. Returns that number (0: nothing was checked, or the playlist is gone).
+     */
+    fun finishPick(): Int {
+        val pick = songPick ?: return 0
+        val n = playlists?.let { pick.addTo(it) } ?: 0
+        stacks.getValue(Tab.SEARCH).clear()
+        closeSearch()
+        if (n > 0) menu.say(com.oneuibook.siren.next.R.string.upl_pick_done, n.toString()) else if (pick.count > 0) menu.say(com.oneuibook.siren.next.R.string.action_failed)
+        return n
     }
 
     /** A bottom-bar place tapped: its tab (again: back to its root), or the source switch. */
@@ -237,6 +268,8 @@ class BrowseModel(
     /** A tab tapped again: back to its root page. */
     fun select(t: Tab) {
         if (t == tab) { stacks.getValue(t).clear(); return }
+        // (another tab while songs are picked: the pick ends, as leaving search does)
+        if (t != Tab.SEARCH) songPick = null
         if (t == Tab.SEARCH) beforeSearch = tab
         tab = t
     }

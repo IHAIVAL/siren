@@ -428,6 +428,10 @@ fun TrackRow(
 ) {
     val look = LocalLook.current
     val menu = LocalItemMenu.current
+    // (user 12-13 "공용플리 직접 곡추가": songs picked for a shared playlist; a song row, of any source, checks instead of playing)
+    val pick = LocalSongPick.current
+    val entry = if (pick != null) remember(it) { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) } else null
+    if (pick != null && entry != null) { PickRow(it, liked, pick, entry, number, lead); return }
     // (b106: a YouTube Music song's row has its menu too, wherever it is listed)
     val more = onMore ?: if ((it.isTrack || it.type == com.oneuibook.siren.next.local.LocalLibrary.TYPE_TRACK || ItemMenu.isYtmSong(it)) && menu != null) ({ menu(it) }) else null
     // (12-12 item 2, upstream Prism A1B8: the player's song wears four bars in place of its number, or over its picture,
@@ -460,6 +464,33 @@ fun TrackRow(
         AheadMark(ahead, look.text2)
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
         if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
+    }
+}
+
+/**
+ * [TrackRow] while songs are picked ([SongPick]): the same picture (or number), title and line, the liked ✓, then the
+ * check box where the ⋯ was; a tap checks or unchecks, a song the playlist already has says so.
+ */
+@Composable
+private fun PickRow(it: BrowseItem, liked: Boolean, pick: SongPick, e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, number: Int, lead: String?) {
+    val look = LocalLook.current
+    val already = pick.inPlaylist(e.uri)
+    val on = pick.has(e.uri)
+    Row(Modifier.fillMaxWidth().pressable(Press.ROW, {
+        if (!pick.toggle(e)) pick.say(R.string.upl_pick_already)
+    }).padding(start = if (lead != null) 8.dp else 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {
+            BasicText(lead, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.text2))
+        }
+        if (number > 0) Box(Modifier.size(28.dp, 46.dp), contentAlignment = Alignment.Center) {
+            BasicText("$number", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
+        } else Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
+        Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp)) {
+            BasicText(it.title, style = Type.rowTitle.copy(color = if (on) look.accent else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
+        PickBox(on, already)
     }
 }
 

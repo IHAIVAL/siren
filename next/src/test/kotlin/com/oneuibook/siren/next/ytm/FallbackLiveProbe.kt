@@ -78,7 +78,7 @@ class FallbackLiveProbe {
         assumeTrue(System.getenv("SIREN_LIVE") == "1")
         val catalog = YtmCatalog(UrlHttp, "ko", "KR")
         val q = "怪獣の花唄"
-        for ((name, params) in listOf("songs" to YtmCatalog.PARAMS_SONGS, "videos" to YtmCatalog.PARAMS_VIDEOS, "albums" to YtmCatalog.PARAMS_ALBUMS, "artists" to YtmCatalog.PARAMS_ARTISTS)) {
+        for ((name, params) in listOf("songs" to YtmCatalog.PARAMS_SONGS, "videos" to YtmCatalog.PARAMS_VIDEOS, "videos (the Artists filter's form)" to "EgWKAQIQAWoKEAMQBBAJEAoQBQ==", "albums" to YtmCatalog.PARAMS_ALBUMS, "artists" to YtmCatalog.PARAMS_ARTISTS)) {
             out("##### kind filter: $name")
             runCatching { catalog.searchList(q, params).also { out("$name: ${it.size} rows, kinds ${it.groupingBy { r -> r.kind }.eachCount()}") }.take(6).forEach { out("$name: " + row(it) + " album '${it.album}' ${it.albumId} thumb ${it.thumb.take(60)}") } }
                 .onFailure { out("$name error: ${it.javaClass.simpleName}: ${it.message}") }

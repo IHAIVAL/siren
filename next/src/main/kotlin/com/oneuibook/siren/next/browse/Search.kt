@@ -187,7 +187,12 @@ fun SearchPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues) {
                 when (src) {
                     Source.LOCAL -> if (m.local == null) Caption(ctx.getString(R.string.no_results)) else LocalPages.SearchResults(m, a, shownQ, rows)
                     Source.SPOTIFY -> SpotifySearch(m, a, shownQ, s.run, liked)
-                    Source.YTM -> YtmSearchResults(m, a, shownQ, rows, tabs = scope == SearchScope.YTM)
+                    Source.YTM -> {
+                        val alone = scope == SearchScope.YTM
+                        YtmSearchResults(m, a, shownQ, rows, tabs = alone)
+                        // (songs picked for a shared playlist: the term's videos, checkable; a kind's tab lists its own)
+                        if (LocalSongPick.current != null && (!alone || ytmTab.value == YtmTab.ALL)) PickVideos(shownQ)
+                    }
                 }
             }
         }
