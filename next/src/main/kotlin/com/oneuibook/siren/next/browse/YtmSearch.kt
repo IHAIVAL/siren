@@ -39,6 +39,8 @@ import kotlinx.coroutines.withContext
 /** The row type of a YouTube Music song in the search list (no song menu: it is not a Spotify or phone song). */
 const val YTM_ROW = "ytm_track"
 const val TAG_YTM_NOTE = "ytm_note"
+/** The line under a signed-out search that came without songs. */
+const val TAG_YTM_SIGN_IN = "ytm_sign_in"
 
 private sealed interface YtmLoad {
     data object Loading : YtmLoad
@@ -56,7 +58,7 @@ private sealed interface YtmRowState {
 /** The songs read from a search's albums' pages, by the search's words (not read twice for one term). */
 private val albumRows = SearchPeek.Memo<List<YtmItem>>()
 /** Whether the kept answers were asked signed in: an account's search is another answer than a signed-out one. */
-@Volatile private var keptSignedIn: Boolean? = null
+@Volatile internal var keptSignedIn: Boolean? = null
 
 /** The songs to list: the top result when it is a song or video, then songs, then videos, each once. */
 internal fun ytmRows(r: YtmSearch): List<YtmItem> =
@@ -97,12 +99,13 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
         is YtmLoad.Ok -> {
             if (g.songs.isEmpty() && g.all.artists.isEmpty() && g.all.albums.isEmpty() && g.all.playlists.isEmpty()) { Caption(ctx.getString(R.string.no_results)); return }
             Column {
-                // (YTM pages: the term's artists, albums and playlists open their YouTube Music pages, as Spotify's do)
-                ResultRail(ctx.getString(R.string.artists), g.all.artists.map { YtmPages.related(it) }, m, a)
-                ResultRail(ctx.getString(R.string.albums), g.all.albums.map { YtmPages.release(it, false).copy(subtitle = it.subtitle) }, m, a)
-                ResultRail(ctx.getString(R.string.playlists), g.all.playlists.map { Ytm.item(it) }, m, a)
-                if (g.songs.isNotEmpty()) SectionTitle(ctx.getString(R.string.songs))
-                Box(Modifier.testTag(TAG_YTM_NOTE)) { Caption(ctx.getString(R.string.ytm_search_note)) }
+                // (b106, user 12-13 with a signed-in phone's page: "검색하면 나오는구만", the songs still not seen. They were
+                // there, 20 of them, under the three rails and off a phone's first screen. Songs first, as Spotify's
+                // results are; the rails after them)
+                if (g.songs.isNotEmpty()) {
+                    SectionTitle(ctx.getString(R.string.songs))
+                    Box(Modifier.testTag(TAG_YTM_NOTE)) { Caption(ctx.getString(R.string.ytm_search_note)) }
+                }
                 val shown = g.songs.take(minOf(max, 30))
                 shown.forEachIndexed { i, s ->
                     val row = BrowseItem(YTM_ROW, s.id, "ytm:" + s.id, s.title, s.subtitle.ifEmpty { s.artist }, s.thumb.ifEmpty { null },
@@ -135,6 +138,13 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
                         null -> {}
                     }
                 }
+                // (an answer without one song, signed out: on the user's phone YouTube Music gave a signed-out search
+                // no song row at all and a signed-in one twenty, self test 12-13 15:50)
+                if (g.songs.isEmpty() && !signedIn) Box(Modifier.testTag(TAG_YTM_SIGN_IN)) { Caption(ctx.getString(R.string.ytm_search_sign_in)) }
+                // (YTM pages: the term's artists, albums and playlists open their YouTube Music pages, as Spotify's do)
+                ResultRail(ctx.getString(R.string.artists), g.all.artists.map { YtmPages.related(it) }, m, a)
+                ResultRail(ctx.getString(R.string.albums), g.all.albums.map { YtmPages.release(it, false).copy(subtitle = it.subtitle) }, m, a)
+                ResultRail(ctx.getString(R.string.playlists), g.all.playlists.map { Ytm.item(it) }, m, a)
             }
         }
     }
