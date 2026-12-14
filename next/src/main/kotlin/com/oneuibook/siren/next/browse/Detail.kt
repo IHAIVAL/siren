@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.spotify.ApiError
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
@@ -140,8 +143,17 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val notesPages = app?.let { a0 -> if (isAlbum) a0.notes.ready.collectAsState().value else null }
     val albumNotes = notesPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
     var notesOpen by remember { mutableStateOf(false) }
+    // (2.10.2, user 12-14 "플러스 눌렀을때 스포티에 좋아요 넣는건 어디가고": a Spotify album's ＋ likes it on Spotify too, as
+    // the plateau's ＋ does for a song; null: not known yet)
+    val spotifyAlbum = DetailLoad.isAlbum(item) && !ytm && item.uri.startsWith("spotify:album:")
+    var albumLiked by remember(item.uri) { mutableStateOf<Boolean?>(null) }
+    val likeScope = androidx.compose.runtime.rememberCoroutineScope()
+    if (spotifyAlbum && pageMenu && albumLiked == null) LaunchedEffect(item.uri) {
+        albumLiked = withContext(Dispatchers.IO) { runCatching { SavedLists.albumSaved(m.spotify, item.id) }.getOrDefault(false) }
+    }
+    val sharable = m.playlists != null && tracks.any { it.isTrack }
     if (isAlbum) AlbumBody(m, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
-        { i, sh -> play(i, sh) }, if (m.playlists != null && tracks.any { it.isTrack }) ({ pageMenu = true }) else null, { attempt++ })
+        { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum) ({ pageMenu = true }) else null, { attempt++ })
     else PageFrame(item.title, padding, onBack = { m.back() }) {
         item(key = "head") {
             BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current)) {
@@ -187,7 +199,18 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     }
     if (notesOpen && albumNotes != null) AlbumNotesView.Whole(m, item.uri, item.title, item.image, albumNotes) { notesOpen = false }
     if (pageMenu) OverBars(m, "detail_menu") { Sheet(key = "detail_menu:" + item.uri, title = item.title, subtitle = item.subtitle, art = item.image, onClose = { pageMenu = false }) { dismiss ->
-        SheetRow(stringResource(R.string.upl_add_all), BIcon.LIST) {
+        val was = albumLiked
+        if (spotifyAlbum && was != null) SheetRow(stringResource(if (was) R.string.album_unlike else R.string.album_like), if (was) BIcon.HEART_FILL else BIcon.HEART) {
+            dismiss()
+            albumLiked = !was
+            likeScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching { m.spotify.change(if (was) "DELETE" else "PUT", "/me/library?uris=" + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(item.uri)) }.isSuccess
+                }
+                if (!ok) { albumLiked = was; m.menu.say(R.string.action_failed) }
+            }
+        }
+        if (sharable) SheetRow(stringResource(R.string.upl_add_all), BIcon.LIST) {
             dismiss()
             val album = DetailLoad.isAlbum(item)
             // (an album's songs come without the album's picture and name)

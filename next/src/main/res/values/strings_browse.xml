@@ -300,4 +300,6 @@
     <string name="ytm_library_failed">Couldn\'t load your YouTube Music library.</string>
     <string name="panel_expand">Open lyrics, song info and Up next on the full screen</string>
     <string name="panel_expand_note">When the player stands beside the pages (split view), opening one of them widens the player to the whole screen.</string>
+    <string name="album_like">Like on Spotify</string>
+    <string name="album_unlike">Remove Spotify like</string>
 </resources>

@@ -140,6 +140,21 @@ abstract class AlbumPageShot {
             settle(4)
             check("play", ytmPlayed == Triple(listOf("ytm_t1", "ytm_t2", "ytm_t3", "ytm_t4"), 0, "ytm:MPREb_SUPERNOVA"), "played $ytmPlayed")
         }
+        if (!ytm) {
+            // (2.10.2, user 12-14 "플러스 눌렀을때 스포티에 좋아요 넣는건 어디가고": ＋ likes the album on Spotify)
+            f.ok("PUT /me/library?uris=spotify%3Aalbum%3Aal_t1", "{}")
+            fun tapNode(pick: (SemanticsNode) -> Boolean) = nodes().firstOrNull { pick(it) && it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null }
+                ?.config?.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action?.invoke()
+            tapNode { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_ALBUM_ADD }
+            settle(40)
+            val like = f.ctx.getString(com.oneuibook.siren.next.R.string.album_like)
+            fun has(n: SemanticsNode, t: String): Boolean = n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true || n.children.any { has(it, t) }
+            check("like row in the ＋ sheet", text(like) != null, "texts: " + nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } })
+            check("shared playlist row kept", text(f.ctx.getString(com.oneuibook.siren.next.R.string.upl_add_all)) != null, "no add-all row")
+            tapNode { has(it, like) }
+            settle(20)
+            check("liked on Spotify", f.sent.any { it == "PUT /me/library?uris=spotify%3Aalbum%3Aal_t1" }, "sent ${f.sent.takeLast(5)}")
+        }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 }

@@ -300,4 +300,6 @@
     <string name="ytm_library_failed">YouTube Music 보관함을 불러오지 못했어요.</string>
     <string name="panel_expand">가사·곡 정보·다음 재생을 열 때 전체화면으로</string>
     <string name="panel_expand_note">스플릿뷰에서 가사, 곡 정보, 다음 재생을 열면 플레이어가 전체화면으로 넓어져요.</string>
+    <string name="album_like">Spotify에 좋아요</string>
+    <string name="album_unlike">Spotify 좋아요 취소</string>
 </resources>
