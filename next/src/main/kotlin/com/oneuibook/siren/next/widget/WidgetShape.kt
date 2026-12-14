@@ -5,15 +5,16 @@ import android.content.Context
 
 /**
  * One widget, its look by its size (user 12-14 "4×1 4×4가 따로가 아니라 걍 사이즈 변경으로"): the home screen lists ONE
- * Siren widget ([NowPlayingCard]); made one row high it is the bar ([CardLook.bar]), made taller the card with its
+ * Siren widget (listed at three sizes, below); made one row high it is the bar ([CardLook.bar]), made taller the card with its
  * lyrics and 이어서 재생 ([CardLook.views]). The look is the app's choice for each widget, from the size the launcher
  * gives ([AppWidgetManager.getAppWidgetOptions]), drawn again when the user resizes it ([NowPlayingWidget.resized]).
  *
  * (Not a size-mapped RemoteViews: the widget's played part and lyric lines are small updates of ONE layout, and the
  * launcher is handed each small update merged into the last whole drawing; one layout per widget keeps that plain.)
  *
- * The old bar provider ([NowPlayingWidget]) stays for the bars already on home screens: hidden from the widget list,
- * resizable both ways, drawn by the same rule, so an old bar made taller becomes the card too.
+ * The widget list has it at three sizes (user 12-14 "같은 위젯인데 걍 사이즈별로 호출할 수 있게 하자"): 4 x 1
+ * ([NowPlayingWidget], listed again), 4 x 3 ([NowPlayingCard43]) and 4 x 4 ([NowPlayingCard]); all resizable both ways
+ * and drawn by this rule, so any of them made taller or lower takes the other look.
  */
 enum class WidgetShape {
     BAR, CARD;

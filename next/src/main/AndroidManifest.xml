@@ -129,8 +129,9 @@
         </receiver>
 
         <!-- 2.5.2 B-4: the home screen media widget (the launcher asks it to draw: exported, as every widget provider).
-             Since 12-14 hidden from the widget list (user "4×1 4×4가 따로가 아니라 걍 사이즈 변경으로": ONE widget, the
-             card's, its look by its size); kept for the bars already on home screens, which now resize into the card. -->
+             ONE widget, its look by its size (user 12-14 "4×1 4×4가 따로가 아니라 걍 사이즈 변경으로"), listed at three sizes
+             (user 12-14 "같은 위젯인데 걍 사이즈별로 호출할 수 있게 하자"): this entry 4 x 1, NowPlayingCard 4 x 4,
+             NowPlayingCard43 4 x 3. -->
         <receiver
             android:name=".widget.NowPlayingWidget"
             android:exported="true"
@@ -154,6 +155,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/now_playing_card_widget_info" />
+        </receiver>
+        <!-- the same widget put down 4 x 3 (it fits the launcher's app-icon widget popup) -->
+        <receiver
+            android:name=".widget.NowPlayingCard43"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/now_playing_card43_widget_info" />
         </receiver>
         <!-- its buttons: only the widget's own immutable PendingIntents reach this (not exported) -->
         <receiver

@@ -66,6 +66,18 @@ class WidgetShapeTest {
         assertTrue("taller again: the card", drawn { isCard(shown(id)) })
     }
 
+    /** 2.10.1: the 4 x 3 entry is the same widget: the card put down, the bar at one row, counted with the cards. */
+    @Test fun theFourByThreeEntryIsTheSameWidget() {
+        val id = shadowOf(m).createWidget(NowPlayingCard43::class.java, R.layout.widget_now_playing_card)
+        assertTrue("put down: the card", drawn { isCard(shown(id)) })
+        assertTrue("one of the cards' ids", id in NowPlayingCard.ids(c))
+        sized(id, 80)
+        assertTrue("one row high: the bar", drawn { isBar(shown(id)) })
+        assertTrue("split with the bars now", id in WidgetShape.split(c).first)
+        sized(id, 260)
+        assertTrue("taller again: the card", drawn { isCard(shown(id)) })
+    }
+
     @Test fun anOldBarStaysTheBarAndMadeTallerIsTheCard() {
         val id = shadowOf(m).createWidget(NowPlayingWidget::class.java, R.layout.widget_now_playing)
         assertTrue("no size given: the bar it was", drawn { isBar(shown(id)) })
@@ -104,12 +116,21 @@ class WidgetShapeTest {
         null
     }
 
-    @Test fun onlyTheCardIsInTheWidgetListAndBothResizeBothWaysDownToOneRow() {
+    /**
+     * 2.10.1 (user 12-14 "같은 위젯인데 걍 사이즈별로 호출할 수 있게 하자"): the one widget is listed at 4 x 1, 4 x 3 and 4 x 4,
+     * every entry resizable both ways down to one row. Was 12-14 to 2.10.0: only the 4 x 4 card listed.
+     */
+    @Test fun theWidgetIsListedAtThreeSizesAllResizeBothWaysDownToOneRow() {
         val hide = android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER
-        assertEquals("the card is listed", 0, (info(R.xml.now_playing_card_widget_info, "widgetFeatures")?.let { Integer.decode(it) } ?: 0) and hide)
-        assertEquals("the old bar is not", hide, Integer.decode(info(R.xml.now_playing_widget_info, "widgetFeatures")!!) and hide)
+        val sizes = mapOf(R.xml.now_playing_widget_info to "1", R.xml.now_playing_card43_widget_info to "3", R.xml.now_playing_card_widget_info to "4")
+        for ((x, rows) in sizes) {
+            assertEquals("listed", 0, (info(x, "widgetFeatures")?.let { Integer.decode(it) } ?: 0) and hide)
+            assertEquals("4 wide", "4", info(x, "targetCellWidth"))
+            assertEquals("$rows high", rows, info(x, "targetCellHeight"))
+        }
+        assertTrue("4 x 3 is a card", info(R.xml.now_playing_card43_widget_info, "minHeight")!!.removeSuffix("dip").toFloat() >= WidgetShape.CARD_MIN_DP)
         val both = android.appwidget.AppWidgetProviderInfo.RESIZE_BOTH
-        for (x in intArrayOf(R.xml.now_playing_card_widget_info, R.xml.now_playing_widget_info)) {
+        for (x in sizes.keys) {
             assertEquals("resized both ways", both, Integer.decode(info(x, "resizeMode")!!) and both)
             assertEquals("down to one row", "40.0dip", info(x, "minResizeHeight"))
         }

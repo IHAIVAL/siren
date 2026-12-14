@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Siren widget put down 4 x 3 (user 12-14 "같은 위젯인데 걍 사이즈별로 호출할 수 있게 하자": a size the launcher's
+     app-icon widget popup takes; the 4 x 4 one did not fit there). The same widget as now_playing_card_widget_info (4 x 4)
+     and now_playing_widget_info (4 x 1): its look by its size, resizable both ways (WidgetShape).
+     Drawn by the app when the player changes, its time left runs by itself (a Chronometer): no periodic update. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_card_description"
+    android:initialLayout="@layout/widget_now_playing_card"
+    android:previewLayout="@layout/widget_now_playing_card"
+    android:minWidth="250dp"
+    android:minHeight="200dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="40dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="3"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />
