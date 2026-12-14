@@ -60,6 +60,27 @@ class SharedCopyPageTest {
     }
 
     @Test fun theCopyOpensTheSharedPlaylistWithItsYouTubeMusicSongs() {
+        val nodes = page(null)
+        val texts = nodes.flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+        assertEquals("the shared playlist's page", 1, nodes.count { it.config.getOrNull(SemanticsProperties.TestTag) == SharedPages.TAG_DETAIL })
+        assertTrue("the YouTube Music song is listed: $texts", "怪獣の花唄 (cover)" in texts)
+        assertTrue("with the Spotify one", "怪獣の花唄 - replica -" in texts)
+        assertTrue("and the count of each source", texts.any { it.contains("Spotify 1") && it.contains("YouTube Music 1") })
+        // (2.10.5, user 12-14 "커버 보여주는 UI가 구버전": the album page's head, its cover across the top, play and shuffle)
+        val tags = nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+        assertTrue("the album page's cover head: $tags", TAG_ALBUM_HERO in tags && TAG_ALBUM_PLAY in tags && TAG_ALBUM_SHUFFLE in tags)
+        assertEquals("nothing playing: no playing mark", 0, nodes.count { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_PLAYING_BARS })
+    }
+
+    /** 2.10.5, user 12-14 "공용 플리에 재생중 표기 없음": the player's song wears the playing mark here as in the other lists. */
+    @Test fun theSongPlayingWearsThePlayingMark() {
+        val bars = { now: NowPlaying -> page(now).count { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_PLAYING_BARS } }
+        assertEquals("the Spotify song playing", 1, bars(NowPlaying("spotify:sp1", true)))
+        assertEquals("the YouTube Music song paused", 1, bars(NowPlaying("copyvideo01", false)))
+        assertEquals("a song not in the list", 0, bars(NowPlaying("spotify:other", true)))
+    }
+
+    private fun page(now: NowPlaying?): List<SemanticsNode> {
         val f = Fixtures("shared_copy_page")
         val m = f.model
         val dir = File(f.ctx.filesDir, "shared_copy_page").also { it.deleteRecursively(); it.mkdirs() }
@@ -79,15 +100,12 @@ class SharedCopyPageTest {
         assertEquals("the copy was made", p.id, sync.appPlaylistOf("SPCOPY"))
 
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        act.setContent { CompositionLocalProvider(LocalLook provides Look(dark = false)) { Page(m, actions, Route.Detail(copy("SPCOPY")), PaddingValues()) } }
+        act.setContent {
+            CompositionLocalProvider(LocalLook provides Look(dark = false), LocalNowPlaying provides now) { Page(m, actions, Route.Detail(copy("SPCOPY")), PaddingValues()) }
+        }
         repeat(20) { Thread.sleep(10); ShadowLooper.idleMainLooper(30, java.util.concurrent.TimeUnit.MILLISECONDS) }
         val r = root(act.window.decorView)!!
         r.measureAndLayoutForTest()
-        val nodes = all(r.semanticsOwner.unmergedRootSemanticsNode)
-        val texts = nodes.flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
-        assertEquals("the shared playlist's page", 1, nodes.count { it.config.getOrNull(SemanticsProperties.TestTag) == SharedPages.TAG_DETAIL })
-        assertTrue("the YouTube Music song is listed: $texts", "怪獣の花唄 (cover)" in texts)
-        assertTrue("with the Spotify one", "怪獣の花唄 - replica -" in texts)
-        assertTrue("and the count of each source", texts.any { it.contains("Spotify 1") && it.contains("YouTube Music 1") })
+        return all(r.semanticsOwner.unmergedRootSemanticsNode)
     }
 }

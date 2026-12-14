@@ -35,6 +35,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -232,12 +233,8 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
 private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>,
                       liked: Set<String>, albumArtist: String, clip: com.oneuibook.siren.next.art.Clip?, notes: com.oneuibook.siren.next.art.AppleMotion.Notes?,
                       onNotes: () -> Unit, play: (Int, Boolean) -> Unit, onAdd: (() -> Unit)?, retry: () -> Unit) {
-    val base = LocalLook.current
     val ctx = LocalContext.current
     val cover = item.bigImage ?: item.image ?: tracks.firstNotNullOfOrNull { it.image }
-    val bg = AlbumHead.coverColour(cover)
-    val look = if (bg != null) ArtistLook.of(base, bg, 0, 0) else base
-    val move = LocalSplitMove.current
     val first = tracks.firstOrNull { it.artistName == albumArtist && it.artistUri.isNotEmpty() }
     val ytm = com.oneuibook.siren.next.ytm.Ytm.isYtm(item)
     // (a YouTube Music album's artist is its header's channel: that artist's YouTube Music page)
@@ -246,6 +243,58 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
     } else first?.let { t -> { m.open(Route.Artist(BrowseItem("artist", t.artistUri.substringAfterLast(':'), t.artistUri, albumArtist))) } }
     val meta = AlbumHead.meta(tracks.firstOrNull()?.genres?.firstOrNull(), item.releaseDate.ifEmpty { tracks.firstOrNull()?.releaseDate.orEmpty() })
     val menu = LocalItemMenu.current
+    CoverPageFrame(m, item.title, cover, padding, {
+        RoundBarButton(BIcon.LINK, ctx.getString(R.string.share)) { ItemMenu.share(ctx, item) }
+        // (the item menu is Spotify's: save, open in Spotify; a YouTube Music album has none of those)
+        if (menu != null && !ytm) RoundBarButton(BIcon.MORE_V, "more") { menu(item) }
+    }) { form ->
+        item(key = "head") {
+            Box(Modifier.fillMaxWidth().splitWidth(form.move)) {
+                AlbumHead.Head(cover, clip, item.title, albumArtist.ifEmpty { item.subtitle }, meta, notes, form.wideSide, form.narrowW, form.wideness, onNotes, onArtist,
+                    { play(0, false) }, { play(0, true) }, onAdd)
+            }
+        }
+        when (got) {
+            Loaded.Loading -> item { Skeleton.AlbumRows(DETAIL_STANDINS, form.wide) }
+            is Loaded.Failed -> item { LoadFailed(got) { retry() } }
+            is Loaded.Ok -> {
+                if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
+                itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
+                    // (b105 user "곡 줄바꿈이 튐": on the split's way the rows go from one form into the other with the head)
+                    AlbumRowMorph(if (form.morph) form.wideness else null, form.move?.toW, form.wide) { w ->
+                        AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, albumArtist, w) { play(i, false) }
+                    }
+                }
+                if (tracks.isNotEmpty()) item {
+                    val mins = tracks.sumOf { it.durationMs } / 60000
+                    Caption(ctx.getString(R.string.n_tracks, tracks.size) + " · " + ctx.getString(R.string.n_minutes, mins))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The album page's head form on the split's way ([CoverPageFrame]): [wide] the form the page settles in; [morph] the
+ * page runs from the wide form in the whole window into the narrow one beside the player; [wideSide] and [wideness]
+ * as [AlbumHead.Head] reads them; [narrowW] the narrow form's width while it morphs.
+ */
+internal class CoverHeadForm(val move: SplitMove?, val wide: Boolean, val morph: Boolean, val wideSide: () -> Float, val wideness: () -> Float) {
+    val narrowW: Dp? get() = if (morph) move!!.toW.dp else null
+}
+
+/**
+ * The frame of a page with [AlbumHead]'s look (b83 album page; 2.10.5, user 12-14 "공용 플리 … 커버 보여주는 UI가 구버전":
+ * the shared playlist's page too): the page in [cover]'s colour with [bar]'s round buttons by the round back, and the
+ * head's form on the split's way ([CoverHeadForm]) for [content].
+ */
+@Composable
+internal fun CoverPageFrame(m: BrowseModel, title: String, cover: String?, padding: PaddingValues, bar: @Composable () -> Unit,
+                            content: androidx.compose.foundation.lazy.LazyListScope.(CoverHeadForm) -> Unit) {
+    val base = LocalLook.current
+    val bg = AlbumHead.coverColour(cover)
+    val look = if (bg != null) ArtistLook.of(base, bg, 0, 0) else base
+    val move = LocalSplitMove.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // (the width the page settles at: the songs' rows are laid out once for the end; the head goes from the one form
         // into the other with the split's move when the page is wide in the whole window and narrow beside the player,
@@ -268,40 +317,11 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
         val wideness: () -> Float = remember(move, morph, wideFull) {
             if (morph) ({ 1f - move!!.k().coerceIn(0f, 1f) }) else if (wideFull) ({ 1f }) else ({ 0f })
         }
+        val form = CoverHeadForm(move, wide, morph, wideSide, wideness)
         androidx.compose.runtime.CompositionLocalProvider(LocalLook provides look, LocalWash provides null) {
-            PageFrame(item.title, padding, onBack = { m.back() }, fullBleed = true, roundBar = true,
+            PageFrame(title, padding, onBack = { m.back() }, fullBleed = true, roundBar = true,
                 backdrop = if (bg != null) ArtistLook.backdrop(look.bg) else null,
-                avatar = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        RoundBarButton(BIcon.LINK, ctx.getString(R.string.share)) { ItemMenu.share(ctx, item) }
-                        // (the item menu is Spotify's: save, open in Spotify; a YouTube Music album has none of those)
-                        if (menu != null && !ytm) RoundBarButton(BIcon.MORE_V, "more") { menu(item) }
-                    }
-                }) {
-                item(key = "head") {
-                    Box(Modifier.fillMaxWidth().splitWidth(move)) {
-                        AlbumHead.Head(cover, clip, item.title, albumArtist.ifEmpty { item.subtitle }, meta, notes, wideSide, if (morph) move!!.toW.dp else null, wideness, onNotes, onArtist,
-                            { play(0, false) }, { play(0, true) }, onAdd)
-                    }
-                }
-                when (got) {
-                    Loaded.Loading -> item { Skeleton.AlbumRows(DETAIL_STANDINS, wide) }
-                    is Loaded.Failed -> item { LoadFailed(got) { retry() } }
-                    is Loaded.Ok -> {
-                        if (tracks.isEmpty()) item { Caption(ctx.getString(R.string.empty)) }
-                        itemsIndexed(tracks, key = { i, t -> "$i:${t.uri}" }) { i, t ->
-                            // (b105 user "곡 줄바꿈이 튐": on the split's way the rows go from one form into the other with the head)
-                            AlbumRowMorph(if (morph) wideness else null, move?.toW, wide) { w ->
-                                AlbumHead.Song(t, t.trackNumber.takeIf { n -> n > 0 } ?: (i + 1), t.id in liked, albumArtist, w) { play(i, false) }
-                            }
-                        }
-                        if (tracks.isNotEmpty()) item {
-                            val mins = tracks.sumOf { it.durationMs } / 60000
-                            Caption(ctx.getString(R.string.n_tracks, tracks.size) + " · " + ctx.getString(R.string.n_minutes, mins))
-                        }
-                    }
-                }
-            }
+                avatar = { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { bar() } }) { content(form) }
         }
     }
 }
