@@ -5820,3 +5820,13 @@ VERSION 2.9.0(새 기능). 연결 코드는 `SecureVault`에, 기능은 기본 �
 - [ ] 놓으면 카드, 세로로 한 줄까지 줄이면 바, 다시 늘리면 카드 (폰, 폴드 울트라 안쪽 화면)
 - [ ] 예전에 놓은 바·카드 위젯이 그대로 보이고, 크기를 바꾸면 위처럼 바뀜
 - [ ] 두 줄 높이에서 바/카드 중 어느 쪽이 나오는지 (200dp 기준이 맞는지)
+
+### 2.9.4 폰 가로 가사 화면의 재생 중 줄 (12-14)
+
+사용자 12-14 01:28 KST "지금 재생중 정렬"(폰 가로 가사 화면 스크린샷). 시안(/mnt/project-files/mockups/phone-landscape-strip-A.png: 재생 중
+줄이 커버 바로 옆에서 시작, 가운데 빈칸 없음)에 11:39 KST "ㅇㅇ". `PlayerLayout` 폰 가로(PHONE_SIDE) 가사: 재생 중 줄 왼쪽 =
+min(접힌 카드 오른쪽 + 2 × TWO_COL_M, 가운데 + TWO_COL_M), 오른쪽 끝은 그대로. 가사 줄(`lyricsBox`)과 Aa·Sing은 예전처럼 오른쪽 반
+(가운데 + TWO_COL_M)에서 시작. 가사를 닫은 화면은 바뀌지 않음. 테스트 `LayoutTest.phoneOnItsSideLyricsBarsMatch` 기대값을 일부러
+바꿈(줄 시작 자리, 가사는 오른쪽 반). 전체 단위 1,375 중 `MoreSyncTest.lyricsPlusRacesTheMirrorsAndAsksTheLastGoodOneFirst`가 한 번
+ConcurrentModificationException으로 실패, 다시 돌리니 통과(이 변경과 무관한 가사 미러 경주 테스트, 흔들림으로 봄). 동작 테스트 960 통과.
+[실기기] 바 폰 / 폴드 울트라 커버 화면을 눕혀 가사 열기: 재생 중 줄이 접힌 카드 바로 옆에서 시작하고 가사 줄과 겹치지 않음.
