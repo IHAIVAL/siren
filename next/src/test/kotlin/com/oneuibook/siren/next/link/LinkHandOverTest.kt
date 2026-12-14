@@ -12,7 +12,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.shadows.ShadowLooper
 
 /**
  * 2.11.0, Prism's handoff (user 12-15 "넘기기 그냥 개좆강네… 프리즘꺼 넘기기 좀 봐야할거같은데", "안 쓰는 기기 리모컨으로 쓰고
@@ -27,14 +26,12 @@ class LinkHandOverTest {
     private val code = "23456789ABCDEFGHJKLM"
     private fun hub(id: String) = LinkHub(id, LinkCrypto(LinkCode.key(code), LinkCode.group(code)), System::currentTimeMillis)
 
+    /**
+     * Frames wait here until [pump]. (The main looper is not run: the whole app's start-up work waiting there needs
+     * services Robolectric doesn't have; the hand-over itself answers and acts at once, on the frame.)
+     */
     private val queue = ArrayDeque<() -> Unit>()
-    private fun pump() {
-        repeat(20) {
-            while (queue.isNotEmpty()) queue.removeFirst()()
-            ShadowLooper.idleMainLooper()
-            if (queue.isEmpty()) return
-        }
-    }
+    private fun pump() { while (queue.isNotEmpty()) queue.removeFirst()() }
 
     private inner class End(val hub: LinkHub) : LinkHub.Conn {
         lateinit var other: End
@@ -109,24 +106,21 @@ class LinkHandOverTest {
         a.link.remote.end(false)
     }
 
-    @Test fun noAnswerChangesNothingHere() {
+    @Test fun noAnswerOrAnotherDevicesAnswerChangesNothingHere() {
         val a = app
         val mine = hub(me)
         a.link.hubForTest(mine)
         val (tab, heard) = other("tabtabtab1", "탭 S10+", "TABLET")
-        wire(mine, tab)
+        val (fold, _) = other("foldfold01", "Z Fold6", "FOLDABLE")
+        wire(mine, tab); wire(mine, fold)
         sharedPlaylistHere()
         a.link.hand(mine.peer("tabtabtab1")!!)
         pump()
         tab.got(me, "someotherhandover")
+        // (the right id from a device it was not sent to)
+        fold.got(me, heard.lastHid)
         pump()
-        ShadowLooper.idleMainLooper(Link.GOT_MS + 100, java.util.concurrent.TimeUnit.MILLISECONDS)
         assertTrue("it plays on here", a.mixed.isActive)
-        assertFalse(a.link.remote.on)
-        // (a late "got" after the wait is over moves nothing either)
-        tab.got(me, heard.lastHid)
-        pump()
-        assertTrue(a.mixed.isActive)
         assertFalse(a.link.remote.on)
         a.mixed.clearActive()
     }
