@@ -34,4 +34,6 @@
     <string name="link_paired_joined">接続しました。他のデバイスでSirenを開くと下に表示されます。</string>
     <string name="link_code_expired">コードの有効時間が過ぎました。もう一度「デバイスを追加」を押してください。</string>
     <string name="link_pair_failed">接続できませんでした。コードが違うか、コードを表示したデバイスが見つかりませんでした。そのコードは無効になったので、新しく作ってやり直してください。</string>
+    <string name="link_sync_note">共有プレイリスト、お気に入りの曲、曲ごとにリンクした歌詞とタイミング補正は、ペアリングしたSiren同士で同じに保たれます。両方が同じWi-Fiにあるときに揃います。設定はデバイスごとです。</string>
+    <string name="link_sync_last">%2$sに%1$sから受け取りました</string>
 </resources>

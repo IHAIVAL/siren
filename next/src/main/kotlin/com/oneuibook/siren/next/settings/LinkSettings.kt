@@ -118,6 +118,7 @@ private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.link.Peer>, 
                 else stringResource(R.string.link_idle))
         }
     }
+    if (paired) LinkShareNote()
     val problem = link.problem
     if (problem.isNotEmpty()) Caption(stringResource(R.string.link_problem, problem))
     Caption(stringResource(R.string.link_note))
@@ -135,3 +136,13 @@ internal fun linkValue(link: Link): String {
 }
 
 private const val REQUEST_LOCAL_NETWORK = 7341
+
+/** Siren 링크 L3: what stays the same on the paired devices, and when something last came from one. */
+@Composable
+private fun LinkShareNote() {
+    val share = (LocalContext.current.applicationContext as SirenApp).share
+    val st by share.status.collectAsState()
+    Caption(stringResource(R.string.link_sync_note))
+    if (st.lastAt > 0L) Caption(stringResource(R.string.link_sync_last, st.from,
+        android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(st.lastAt))))
+}
