@@ -5830,3 +5830,30 @@ min(접힌 카드 오른쪽 + 2 × TWO_COL_M, 가운데 + TWO_COL_M), 오른쪽 
 바꿈(줄 시작 자리, 가사는 오른쪽 반). 전체 단위 1,375 중 `MoreSyncTest.lyricsPlusRacesTheMirrorsAndAsksTheLastGoodOneFirst`가 한 번
 ConcurrentModificationException으로 실패, 다시 돌리니 통과(이 변경과 무관한 가사 미러 경주 테스트, 흔들림으로 봄). 동작 테스트 960 통과.
 [실기기] 바 폰 / 폴드 울트라 커버 화면을 눕혀 가사 열기: 재생 중 줄이 접힌 카드 바로 옆에서 시작하고 가사 줄과 겹치지 않음.
+
+### 2.9.5 링크 6자리 짝짓기, 캔버스 곡의 움직이는 커버, 태블릿 축소 플래토 (12-14)
+
+1. Siren 링크 짝짓기(사용자 12:54 KST "링크 1,2단계 됨. 코드 6자리까지 줄여도 뭐..."). 그룹 비밀은 32바이트 난수(`LinkCode.newSecret`,
+   SecureVault `link_secret`, Base64). 설정 > 내 Siren 기기의 "기기 추가"가 3분짜리 일회용 6자리 숫자를 띄우고(`LinkPair.CODE_MS`),
+   다른 기기에서 "다른 기기의 코드 입력"에 넣으면 같은 Wi-Fi에서 `_sirenpair._tcp`로 찾아 붙어 비밀을 넘겨받음(`LinkPairNet`).
+   방식은 블루투스 LE의 passkey entry: P-256 ECDH(minSdk 31에서 X25519는 API 33부터라 P-256), 코드 20비트를 한 비트씩 커밋 후 공개,
+   전체 대화 해시로 세션 키(HKDF), 받는 쪽이 키를 증명한 뒤 비밀을 AES-GCM으로 봉해 보냄. 코드 한 개에 시도 한 번(맞든 틀리든 그 뒤
+   닫힘), 가운데서 가로채려면 2^20분의 1. "새 그룹 만들기"는 새 비밀(다른 기기 모두 다시 짝짓기). 2.9.0의 20자 코드 그룹은 그대로
+   이어짐(코드 글자가 곧 비밀, 같은 그룹 태그·키). 연결 코드 만들기·보기·새 코드 줄과 그 문자열은 지움, `LinkCode.make/format` 지움
+   (테스트 `codesAreTwentyOfTheThirtyTwo`는 알파벳 검사만 남김). 테스트 `LinkPairTest` 7개, `LinkCodeTest.anOldCodeAsASecretIsTheSameGroup`.
+2. 움직이는 커버(사용자 13:00 KST "지금 캔버스 있으면 움직이는 커버를 아예 안가져와서 가로에서 움직이는 커버가 안뜨고, 영상 끄면
+   그것도 꺼지는거야"). 원인 확인: `MotionStore.follow`가 Spotify 곡은 Canvas가 "없음"이라고 답한 뒤에만 물었고(`canvasSaid`),
+   `SirenApp`의 `shows`가 Canvas 설정 끔이면 꺼졌으며, `PlayerScreen`이 모든 클립을 `CanvasLook.clipsOn()`으로 막았음. 이제
+   Canvas 답을 기다리지 않고 묻고(`canvasSaid`, `first` 인자와 `canvas.onAsked` 연결 지움), 움직이는 커버 스위치만 따름(모바일
+   데이터에서는 Canvas가 "항상"일 때만 받음). 화면은 Canvas는 Canvas 설정, 움직이는 커버는 제 스위치로 거르고, 세로 화면은
+   예전처럼 Canvas 먼저, 폰 가로는 움직이는 커버. ⋮ "Canvas 잠시 끄기"는 예전처럼 둘 다. 테스트: `MotionStoreTest.canvasFirst`,
+   `theDebugSwitchAsksOverCanvas`를 `aSongWithACanvasGetsItsMovingCoverToo` 하나로 바꿈(일부러 바꾼 동작), BehaviourTest CV13은 바탕
+   사진을 두 스위치 모두 끄고 찍음, CV15 추가(Canvas 있는 곡, 폰 가로에서 움직이는 커버가 커버 자리).
+3. 태블릿 축소 플래토(사용자 13:10 KST "B인데 재생바를 제 위치로", 재생바를 아래로 내린 시안에 "이것도 아니야", 13:17 KST
+   "이 레이아웃을 사이즈에 맞춰서" + 폰의 올린 플래토 사진). 폰의 올린 블록(제목, 아티스트 뒤 음질, 오른쪽 ⏮⏯⏭, 아래 재생바)을
+   `COMPACT_SCALE` 1.375배(한 패널 카드 544dp / 폰 395dp)로 글자·버튼까지 통째로 키움(`PlateauRows.compactForm`), 높이 `COMPACT_H`
+   ≈ 130.6dp. 2.9.2의 큰 제목·버튼 상수(`COMPACT_GROW` 등)는 지움. 너비마다 다르게 키우면 패널이 움직일 때 높이가 바뀌어
+   한 배율로 고정. 시안 /mnt/project-files/mockups/tablet-compact-plateau-scaled.jpg. 테스트 `PlateauRowsTest.compactIsTheRaisedBlockScaledUp`
+   (이전 `compactIsTheRaisedBlockWithTitleAndArtistLarger` 대체).
+[실기기] 두 기기에서 짝짓기(맞는 코드, 틀린 코드, 3분 지남), 2.9.0 코드로 묶인 기기 그대로 보이는지; Canvas 있는 곡 폰 가로 움직이는
+커버, Canvas 끔 + 움직이는 커버 켬; 탭 S10+ 가사 화면 축소 플래토.
