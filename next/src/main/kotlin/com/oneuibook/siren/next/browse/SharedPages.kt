@@ -304,12 +304,22 @@ private fun AddSongsRow(onClick: () -> Unit) {
 @Composable
 private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boolean, onClick: () -> Unit, onMore: () -> Unit) {
     val look = LocalLook.current
+    // (2.10.5, user 12-14 "공용 플리에 재생중 표기 없음": the player's song wears the other lists' mark, four bars over its
+    // picture, moving while it plays, and its title in the accent ([TrackRow]))
+    val now = LocalNowPlaying.current
+    val active = now?.matches(it) == true
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = onMore).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
+        Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+            Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
+            if (active) {
+                Box(Modifier.size(46.dp).background(Color(0x73000000), RoundedCornerShape(13.dp)))
+                PlayingBars(now!!.playing, Color.White, Modifier.size(46.dp))
+            }
+        }
         Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp)) {
             // (a file that can't be played now: both lines in the faint colour, the row otherwise as it is)
-            BasicText(it.title, style = Type.rowTitle.copy(color = if (gone) look.text3 else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(it.title, style = Type.rowTitle.copy(color = when { gone -> look.text3; active -> look.accent; else -> look.text }), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = if (gone) look.text3 else look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)
