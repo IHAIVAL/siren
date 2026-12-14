@@ -5813,7 +5813,7 @@ VERSION 2.9.0(새 기능). 연결 코드는 `SecureVault`에, 기능은 기본 �
 - 테스트 `WidgetShapeTest` 6개: 높이 기준, 카드 위젯을 줄이면 바·늘리면 카드(실제 앱의 follow 경로로), 옛 바를 늘리면 카드·줄이면 바,
   두 제공자 위젯이 모양별로 나뉨, 스냅샷 그림도 크기를 따름, 목록에는 카드만·둘 다 양방향 크기 조절·최소 40dp.
 - 여기서 확인: 로컬 `:next:testDebugUnitTest --tests 'com.oneuibook.siren.next.widget.*'` 34개 통과(CardLook 21, WidgetShape 6,
-  WidgetSnapshot 7). 이 클라우드에서는 InnerTubeX를 JitPack 대신 태그 v0.7.0을 직접 빌드해 mavenLocal에 둠(저장소 밖).
+  WidgetSnapshot 7), 전체 단위 1,375 통과(18 건너뜀: 네트워크). 동작(behaviour) 스위트는 빌드 CI에서. 이 클라우드에서는 InnerTubeX를 JitPack 대신 태그 v0.7.0을 직접 빌드해 mavenLocal에 둠(저장소 밖).
 
 [실기기] 확인:
 - [ ] 위젯 목록에 Siren 위젯이 하나만 보임
