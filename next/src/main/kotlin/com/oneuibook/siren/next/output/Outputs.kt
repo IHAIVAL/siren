@@ -86,7 +86,9 @@ object Outputs {
         if (spotify) {
             out += Row.ConnectHeader
             val list = connect.orEmpty().filter { it.id != inAppId && it.id !in sirenDevices }
-            if (list.isEmpty()) out += Row.ConnectNote(connectLimited)
+            // (2.10.3, user 12-14 screenshot: "다른 기기가 없어요" under the user's other Sirens listed just above it: said
+            // only when there is no other device at all; Spotify's request limit is still said)
+            if (list.isEmpty() && (connectLimited || sirens.isEmpty())) out += Row.ConnectNote(connectLimited)
             list.forEach { d -> out += Row.Connect(d, output.remote && d.id == output.id) }
         }
         out += Row.FindBluetooth
