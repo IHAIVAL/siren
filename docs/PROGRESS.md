@@ -5912,3 +5912,28 @@ Gradle 클라이언트 id, 설정 줄)는 들어가지 않음. 기준 코드 lrk
    어차피 바 모양). 테스트 `WidgetShapeTest.theWidgetIsListedAtThreeSizes…`(이전 `onlyTheCardIsInTheWidgetList…`를 일부러 바꿈),
    `theFourByThreeEntryIsTheSameWidget`.
 [실기기] 기기 추가를 누르면 6자리가 뜨고 3분 남은 시간이 줄어듦; 앱 아이콘 길게 눌러 위젯 팝업에 4×1·4×3이 보이고 놓으면 각각 바·카드.
+
+### 2.10.2 Spotify 곡이 갑자기 유튜브 폴백으로, 폰 가로 가사 칸, 앨범 ＋의 Spotify 좋아요 (12-14)
+
+2.10.1은 CI에서 새 테스트 하나(`LinkSettingsPairTest`)가 느린 기기에서 화면 갱신을 덜 기다려 실패해 전달하지 않았고, 그 내용은 이 빌드에 함께.
+테스트는 코드가 화면에 나올 때까지 최대 40번 더 기다리게 함(앱 코드는 그대로).
+
+1. 사용자 16:34 KST "스포티파이 재생되는걸 갑자기 넘겨버림", "유튜브 폴백으로"(스크린샷: LOOM, 2~9번 줄에 유튜브 표시, Nice to Meet You가
+   유튜브로 재생). 16:36 자가진단: 폴백 기록이 잘려 첫 판단은 남지 않았고, 곡 ID도 줄과 맞출 수 없어 정확한 경로는 확정 못 함. 확인된 것:
+   LOOM은 전곡이 Spotify에서 재생되는 앨범이고, 2~9번처럼 여러 곡이 한꺼번에 표시되는 것은 `ListFallback.spotify()`가 "Spotify가 다음 곡보다
+   더 멀리 갔다"(⏭·곡 끝·요청한 곡 대신 다른 곡 시작)로 사이 곡을 모두 "건너뜀"으로 넘기는 경로뿐. Spotify가 순서와 다르게 가는 이유는 직접
+   넣은 곡, Spotify 자체 셔플, 늦게 온 상태 등 여러 가지라 순서만으로는 증거가 안 됨. 고침: 목록이 재생 가능하다고 직접 밝힌 곡
+   (`YtmFallback.Want.listed`, 웹 플레이어의 playability / API의 is_playable)이 사이에 하나라도 있으면 그 이동으로는 아무것도 넘기지 않음.
+   한 번도 재생 안 하고 떠난 곡도 같은 규칙. 시작에서 8초 멈춘 곡과 Spotify의 거절은 그대로 폴백. 웹 플레이어 목록에 playability가 없는
+   줄은 이제 "모름"(전에는 재생 가능으로 채움). 판단마다 이유를 자가진단의 폴백 기록에 "list: …"로 남김. 테스트
+   `ListFallbackTest.spotifyLandingFarOnPlayableSongsTakesNothingToYouTubeMusic`,
+   `aSongTheListSaysCantPlayOrThatSticksIsStillStoodInFor`.
+2. 사용자 16:52 KST "이제 가로 가사칸 먹는게 이상한데"(폰 가로 가사 화면). 2.9.4에서 재생 중 바를 앨범 바로 뒤로 당겼는데 가사 줄은 오른쪽
+   절반에 남겨 둬 앨범과 가사 사이가 비었음. 가사 칸을 바의 폭으로, 첫 글자를 바 안 앨범 썸네일(바 왼쪽 끝에서 12dp)과 같은 세로줄에
+   (`Layout.STRIP_ART_IN`, 가사 뷰의 줄 안쪽 여백 `LyricsLook.LINE_IN` 16dp 반영). 테스트 `LayoutTest.phoneOnItsSideLyricsBarsMatch` 바꿈
+   (전: 가사가 오른쪽 절반).
+3. 사용자 16:55 KST "플러스 눌렀을때 스포티에 좋아요 넣는건 어디가고"(앨범 페이지 ＋ 시트에 공용 플레이리스트 항목만). Spotify 앨범의
+   ＋ 시트 맨 위에 "Spotify에 좋아요 / Spotify 좋아요 취소"(보관함 저장, `/me/library`, 상태는 저장한 앨범 목록에서). ＋는 공용 플레이리스트가
+   없어도 Spotify 앨범이면 보임. 테스트 `AlbumPageTest.narrowAlbumPage`에 ＋ → 좋아요 → PUT 확인 추가.
+[실기기] LOOM처럼 Spotify에 다 있는 앨범을 듣는 동안 유튜브로 안 넘어감(넘어가면 바로 자가진단); 폰 가로 가사 첫 글자가 바의 앨범 썸네일과
+같은 줄; 앨범 ＋에서 좋아요 → Spotify 앱 보관함에 앨범.
