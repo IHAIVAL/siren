@@ -133,6 +133,10 @@ class SirenApp : Application() {
     /** Siren 링크: the user's other Sirens on the same Wi-Fi (hand over, remote). */
     lateinit var link: com.oneuibook.siren.next.link.Link
         internal set
+    /** Siren 링크 L3: shared playlists, the app's likes and lyric links kept the same on the user's paired Sirens. */
+    val share = com.oneuibook.siren.next.link.LinkShare(this)
+    /** Lyrics linked by hand (kept in files/). */
+    lateinit var lyricPins: com.oneuibook.siren.next.lyrics.LyricsPins
     val io = Executors.newFixedThreadPool(4)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: ListenableFuture<MediaController>? = null
@@ -740,6 +744,9 @@ class SirenApp : Application() {
             enabled = { prefs.getBoolean(com.oneuibook.siren.next.lyrics.Loose.PREF, true) })
         // (lyrics linked by hand are kept in files/, not the cache: clearing the lyrics cache keeps them, old LyricsPin)
         val pins = com.oneuibook.siren.next.lyrics.LyricsPins(java.io.File(filesDir, "lyrics_pin"))
+        lyricPins = pins
+        // (Siren 링크 L3: after the pins and the link exist)
+        if (!ci) share.install()
         // (a Latin title's own-script one, for Namuwiki and the searches: old LyricsTitle, files/lyrics_titles.json)
         com.oneuibook.siren.next.lyrics.LyricsTitle.file = java.io.File(filesDir, com.oneuibook.siren.next.lyrics.LyricsTitle.FILE)
         // (old LyricsTransMemory: the machine translations made, files/lyrics_trans_mem.json)

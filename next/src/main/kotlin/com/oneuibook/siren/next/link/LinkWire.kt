@@ -12,6 +12,8 @@ import org.json.JSONObject
  *  - `watch` "I am your remote now" (on) / no longer (off): the device playing sends `state` to its watchers.
  *  - `state` the playing device's [LinkSession] as it is now (the next songs, the place, its time).
  *  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (index in 이어서 재생), back.
+ *  - `dig`   (L3) every synced document's name and hash ([LinkSync]); sent when a device is found.
+ *  - `doc`   (L3) one synced document, gzipped: a shared playlist, the app's likes, a song's lyric link and timing.
  */
 object LinkWire {
     const val HERE = "here"
@@ -19,6 +21,8 @@ object LinkWire {
     const val WATCH = "watch"
     const val STATE = "state"
     const val CMD = "cmd"
+    const val DIG = "dig"
+    const val DOC = "doc"
 
     /** Most songs a session carries: the playing one and those around it. */
     const val MAX_SONGS = 200

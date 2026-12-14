@@ -32,6 +32,8 @@ class LinkHub(
         fun onCmd(from: Peer, cmd: String, arg: Long) {}
         /** [p] is no longer reachable. */
         fun onGone(p: Peer) {}
+        /** L3: [p]'s sync message ([LinkWire.DIG] / [LinkWire.DOC]) for [LinkSync]. */
+        fun onSync(p: Peer, kind: String, body: JSONObject) {}
     }
 
     var listener: Listener = object : Listener {}
@@ -98,6 +100,7 @@ class LinkHub(
             LinkWire.STATE -> LinkWire.session(o.optJSONObject("s"))?.let { listener.onState(p, it) }
             LinkWire.WATCH -> listener.onWatch(p, o.optBoolean("on"))
             LinkWire.CMD -> listener.onCmd(p, o.optString("c"), o.optLong("arg"))
+            LinkWire.DIG, LinkWire.DOC -> listener.onSync(p, kind, o)
         }
     }
 

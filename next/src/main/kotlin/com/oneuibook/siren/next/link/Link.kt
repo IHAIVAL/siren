@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONObject
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
 import java.util.Locale
@@ -201,15 +202,30 @@ class Link(private val app: SirenApp) {
         h.listener = listener
         h.me = me()
         hub = h
-        scope.launch { h.peers.collect { if (hub === h) peerFlow.value = it } }
+        scope.launch {
+            h.peers.collect { l ->
+                if (hub !== h) return@collect
+                peerFlow.value = l
+                // a paired device just came into reach: the shared things are put together (L3, LinkShare)
+                for (p in l) if (seen.add(p.id)) app.share.found(p.id)
+                seen.retainAll(l.map { it.id }.toSet())
+            }
+        }
         net = LinkNet(app, h, myId, LinkCode.group(c), main).also { it.start() }
         runningFlow.value = net?.isRunning == true
     }
+
+    /** The devices in reach that [LinkShare] was told of. */
+    private val seen = HashSet<String>()
+
+    /** A sync message (L3, [LinkShare]) to [to]; false when it is not reachable now. */
+    fun sendSync(to: String, kind: String, body: JSONObject): Boolean = hub?.send(to, kind, body) ?: false
 
     private fun stop() {
         net?.stop()
         net = null
         hub = null
+        seen.clear()
         peerFlow.value = emptyList()
         watchers.clear()
         if (remote.on) remote.lost()
@@ -360,6 +376,8 @@ class Link(private val app: SirenApp) {
                 }
             }
         }
+
+        override fun onSync(p: Peer, kind: String, body: JSONObject) = app.share.received(p.id, p.name, kind, body)
 
         override fun onGone(p: Peer) {
             watchers -= p.id
