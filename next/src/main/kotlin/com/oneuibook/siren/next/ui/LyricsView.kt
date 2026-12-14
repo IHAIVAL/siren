@@ -432,7 +432,7 @@ private fun FollowingCaption(text: String, progress: () -> Float, style: TextSty
 }
 
 /** The library's inset on each side of a line. */
-private const val LINE_INSET = 16f
+private const val LINE_INSET = com.oneuibook.siren.next.layout.LyricsLook.LINE_IN
 /** The raised block's line is drawn at least this large (its whole text stays in its box). */
 private const val FIT_MIN = 0.5f
 

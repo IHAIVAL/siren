@@ -656,10 +656,12 @@ class LayoutTest {
             val m = Classic.TWO_COL_M
             assertTrue("$win card ${l.plateau} under the cover ${l.cover}", near(l.plateau.l, maxOf(l.cover.l, m)) && near(l.plateau.r, l.cover.r))
             // (2.9.4, user 12-14 "지금 재생중 정렬" + "ㅇㅇ" to the mockup: the strip starts right after the card, 2 × TWO_COL_M,
-            // no empty middle; the lyric lines keep the right half. Was: the strip from the middle + TWO_COL_M)
+            // no empty middle. Was: the strip from the middle + TWO_COL_M)
             assertTrue("$win strip ${l.strip} after the card ${l.plateau}", near(l.strip.l, minOf(l.plateau.r + 2f * m, mid + m)) && near(l.strip.r, win.w - m) &&
                 l.strip.l < mid)
-            assertTrue("$win the lines in the right half ${l.lyrics}", l.lyrics.l >= mid)
+            // (2.10.2, user 12-14 "이제 가로 가사칸 먹는게 이상한데": the lines take the strip's width, starting where its cover does)
+            assertTrue("$win the lines from the strip's cover ${l.lyrics} ${l.strip}", near(l.lyrics.l + LyricsLook.LINE_IN, l.strip.l + Layout.STRIP_ART_IN))
+            assertTrue("$win the lines clear of the cover ${l.lyrics} ${l.cover}", l.lyrics.l >= l.cover.r + m)
             assertTrue("$win the lines under the buttons ${l.lyrics} ${l.chips}", l.lyrics.t >= l.chips.b - Layout.CHIP_FOOT - 0.5f)
         }
     }

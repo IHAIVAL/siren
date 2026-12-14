@@ -188,6 +188,8 @@ object LyricsLook {
     const val LIB_INSET = 16f
     const val PAD = EDGE - LIB_INSET
     const val BIG_PAD = PAD
+    /** The lines' own inset inside the lyrics view (ui/LyricsView): their first letter stands this far past the text box. */
+    const val LINE_IN = 16f
     /** Where the lyrics' buttons keep ending (the lines' old insets: one column, beside the cover). */
     const val CHIP_PAD = 28f
     const val BIG_CHIP_PAD = 26f
@@ -253,6 +255,8 @@ object Layout {
     const val COL_MARGIN = 32f
     /** Side panels' and the split's right pane's inner margins (small, user 12-03). */
     const val PANEL_IN = 16f
+    /** The 재생 중 strip's cover, this far in from its left edge (ui/Strip). */
+    const val STRIP_ART_IN = 12f
     /** The lyrics buttons' row ends this far inside its box (PlayerScreen's Chips padding). */
     const val CHIP_END = 4f
     /** Gap between the lyric buttons' row and ⋮'s drawn dots when they share a row (feedback 6). */
@@ -745,9 +749,10 @@ object Layout {
             strip = Box(minOf(card.r + 2f * m2, rightCol), r.strip.t, pane.r - m2, r.strip.b)
             // (old paneInset on a phone's side: the panel 16dp outside the strip's edges, which stand in the right column
             // (at most PHONE_STRIP_MAX wide); tied to the window's right edge it came 14dp further right than old on
-            // 폴드 울트라's cover screen, and Aa / Sing with it: Ally QA 12-06. 2.9.4: the lines keep the right half's
-            // column, from the middle, not the strip's new left end)
-            lyricsBox = Box(rightCol - PANEL_IN, lyricsTop, strip.r + PANEL_IN, strip.t - 8f)
+            // 폴드 울트라's cover screen, and Aa / Sing with it: Ally QA 12-06. 2.10.2, user 12-14 "이제 가로 가사칸 먹는게
+            // 이상한데" (2.9.4 had kept the lines in the right half, an empty band between the cover and them): the lines
+            // take the strip's width, their first letter (LINE_IN into the text box) where the strip's own cover is, STRIP_ART_IN in)
+            lyricsBox = Box(strip.l + STRIP_ART_IN - LyricsLook.LINE_IN - LyricsLook.BIG_PAD, lyricsTop, strip.r + PANEL_IN, strip.t - 8f)
         }
         // (old wide lyrics: ≡ Aa Sing in one row with the player's ⋮, ending just left of its dots, on its middle;
         // diff item 25: Sing ran under ⋮)
