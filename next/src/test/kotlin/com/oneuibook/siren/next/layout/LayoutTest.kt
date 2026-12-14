@@ -251,7 +251,7 @@ class LayoutTest {
         val one = at(1f)
         // (2.0.0 b68 Z1–Z3, user "탭 3분할, 플래토 삐져나옴": the card 8dp in from the column's sides, the strip under it
         // with its sides, the cover over them never covered. User "축소 플래토 꺼내쓰자": the card the small plateau (the raised
-        // block's look since 2.9.2) to make the room. b84 (user 12-12 "전체화면 2분할시엔 4:6으로"): the column 4 : 6 at rest and with
+        // block's look since 2.9.2, scaled by COMPACT_SCALE since 2.9.5) to make the room. b84 (user 12-12 "전체화면 2분할시엔 4:6으로"): the column 4 : 6 at rest and with
         // one pane, 560dp (a third in b83–b84); the cover as big as the room over the card lets it, centred in its column)
         assertEquals("one pane: the column 4 : 6", 560f, col, 1e-3f)
         assertTrue("cover in the column, centred, over the card: ${one.cover}", near(one.cover.cx, col / 2f) && one.cover.l >= -0.01f &&

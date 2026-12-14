@@ -43,26 +43,34 @@ class PlateauRowsTest {
     }
 
     /**
-     * The small plateau (the tablet's lyrics page and panes). 2.9.2, user 12-14 "태블릿 축소 플래토 정보 표시 잘못됨. 제목,
-     * 아티스트 보여줘야지 재생 기기는 중복중임", "원래 지금 재생중 올리면 나오는 축소 꺼내봐", "공간 여유가 있어서 조금 제목 폰트와
-     * 재생 표시를 키워도 됨": the raised block's look (title, artist with the quality after it, ⏮ ⏯ ⏭, the bar at its foot),
-     * its title and buttons larger, no output, no shuffle / repeat, no times, no lyric line. Was (b68): quality + output
-     * on one row over the five buttons, no title.
+     * The small plateau (the tablet's lyrics page and panes). 2.9.5, user 12-14 "이 레이아웃을 사이즈에 맞춰서" with the phone's
+     * raised block: that block (title, artist with the quality after it, ⏮ ⏯ ⏭ at the right, the bar at its foot) scaled
+     * whole by COMPACT_SCALE (544dp over 395), no lyric line over it; no output, no shuffle / repeat, no times. Was 2.9.2: the block at
+     * full width with only its title and buttons larger; b68: quality + output on one row over the five buttons.
      */
-    @Test fun compactIsTheRaisedBlockWithTitleAndArtistLarger() {
-        val r = PlateauRows.of(395f, 0f, compact = 1f)
-        val raised = PlateauRows.of(395f, 1f)
-        assertEquals(PlateauRows.COMPACT_H, r.height, 0.01f)
-        assertEquals("no lyric line over it: its face at the top", 0f, r.face, 0f)
-        for (p in listOf(Part.TITLE, Part.ARTIST, Part.QUALITY, Part.PREV, Part.PLAY, Part.NEXT, Part.BAR)) assertEquals(p.name, 1f, r[p].alpha, 0f)
-        for (p in listOf(Part.DEVICE, Part.SHUFFLE, Part.REPEAT, Part.ELAPSED, Part.REMAIN, Part.LYRIC)) assertEquals(p.name, 0f, r[p].alpha, 0f)
-        assertTrue("the quality on the artist's row", PlateauRows.qualityOnArtist(r[Part.ARTIST].box, r[Part.QUALITY].box))
-        assertTrue("title larger than the raised block's", r[Part.TITLE].sp > raised[Part.TITLE].sp * 1.2f)
-        assertTrue("⏯ larger than the raised block's", r[Part.PLAY].box.w > raised[Part.PLAY].box.w * 1.3f && r[Part.PLAY].sp > raised[Part.PLAY].sp * 1.3f)
-        assertTrue("the title left of ⏮", r[Part.TITLE].box.r <= r[Part.PREV].box.l + 0.01f)
-        assertTrue("the bar under the row", r[Part.BAR].box.cy > r[Part.ARTIST].box.b && r[Part.BAR].box.cy < r.height)
-        assertEquals("title and ⏯ on one row", r[Part.PLAY].box.cy, (r[Part.TITLE].box.t + r[Part.ARTIST].box.b) / 2f, 0.01f)
-        assertEquals(0f, r.wave, 0f)
+    @Test fun compactIsTheRaisedBlockScaledUp() {
+        val k = PlateauRows.COMPACT_SCALE
+        assertEquals("one pane's card over the phone's block", 544f / 395f, k, 0.01f)
+        for (w in floatArrayOf(450f, 539f, 544f)) {
+            val raised = PlateauRows.of(w / k, 1f)
+            val r = PlateauRows.of(w, 0f, compact = 1f)
+            assertEquals(PlateauRows.COMPACT_H, r.height, 0.01f)
+            assertEquals("the raised block from its face down", (raised.height - raised.face) * k, r.height, 0.01f)
+            assertEquals("no lyric line over it: its face at the top", 0f, r.face, 0f)
+            for (p in listOf(Part.TITLE, Part.ARTIST, Part.QUALITY, Part.PREV, Part.PLAY, Part.NEXT, Part.BAR)) assertEquals(p.name, 1f, r[p].alpha, 0f)
+            for (p in listOf(Part.DEVICE, Part.SHUFFLE, Part.REPEAT, Part.ELAPSED, Part.REMAIN, Part.LYRIC)) assertEquals(p.name, 0f, r[p].alpha, 0f)
+            assertTrue("the quality on the artist's row", PlateauRows.qualityOnArtist(r[Part.ARTIST].box, r[Part.QUALITY].box))
+            // (every part where the raised block has it, scaled from the face)
+            for (p in listOf(Part.TITLE, Part.ARTIST, Part.PREV, Part.PLAY, Part.NEXT, Part.BAR)) {
+                val a = raised[p].box; val b = r[p].box
+                assertEquals("$p left", a.l * k, b.l, 0.01f); assertEquals("$p right", a.r * k, b.r, 0.01f)
+                assertEquals("$p top", (a.t - raised.face) * k, b.t, 0.01f); assertEquals("$p foot", (a.b - raised.face) * k, b.b, 0.01f)
+                assertEquals("$p size", raised[p].sp * k, r[p].sp, 0.01f)
+            }
+            assertTrue("the title left of ⏮", r[Part.TITLE].box.r <= r[Part.PREV].box.l + 0.01f)
+            assertTrue("the bar under the row", r[Part.BAR].box.cy > r[Part.ARTIST].box.b && r[Part.BAR].box.cy < r.height)
+            assertEquals(0f, r.wave, 0f)
+        }
         // (the tablet's two-column card: its own small form, the buttons inside, apart)
         val two = PlateauRows.Form(Classic.Form.TWO_COL)
         for (w in floatArrayOf(450f, 544f)) for (c in steps) {

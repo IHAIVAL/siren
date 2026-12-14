@@ -52,7 +52,7 @@ data class PlayerLayout(
     /**
      * 1: the small plateau ([PlateauRows.COMPACT_H]): the tablet's lyrics page and panes (2.0.0 b68 item 22, user
      * "축소 플래토 꺼내쓰자": the cover keeps its column's whole width, the card under it is the smaller one instead; 2.9.2:
-     * the raised block's look, title and artist, no output).
+     * the raised block's look, title and artist, no output; 2.9.5: that block scaled whole, [PlateauRows.COMPACT_SCALE]).
      */
     val plateauCompact: Float = 0f,
     /** How much the mirror shows (old: off on the lyrics page; kept beside the lyrics on two columns). */

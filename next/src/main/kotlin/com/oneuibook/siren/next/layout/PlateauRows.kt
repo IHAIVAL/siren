@@ -123,17 +123,17 @@ object PlateauRows {
     fun height(sheet: Float, form: Form = Form(), compact: Float = 0f): Float = lerp(lerp(form.h, COMPACT_H, compact), MINI_H, sheet)
 
     /**
-     * The small plateau's height (the tablet's lyrics page and panes): the raised block at [COMPACT_K] from its face down,
-     * no lyric line over it. (2.9.2, user 12-14 "원래 지금 재생중 올리면 나오는 축소 꺼내봐". Was 2.0.0 b68 item 22: the card's
-     * lower part from 24dp over its bar's line, compactH(form))
+     * The small plateau's height (the tablet's lyrics page and panes): the raised block from its face down, scaled by
+     * [COMPACT_SCALE]. (2.9.5, user 12-14 "이 레이아웃을 사이즈에 맞춰서" with the phone's raised block. Was 2.9.2: the raised
+     * block with a larger title and buttons, 115dp; 2.0.0 b68: the card's lower part)
      */
-    val COMPACT_H: Float get() = MINI_H + COMPACT_GROW - MINI_FACE
-    /** What the small plateau adds to the raised block's height for its larger title and buttons (dp). */
-    const val COMPACT_GROW = 20f
-    /** The small plateau's title row and ⏮ ⏯ ⏭ against the raised block's (user 12-14 "공간 여유가 있어서 조금 제목 폰트와 재생 표시를 키워도 됨"). */
-    const val COMPACT_TITLE_H = 44f
-    const val COMPACT_ROW_DOWN = 18f
-    const val COMPACT_TRANSPORT_SCALE = 0.9f
+    val COMPACT_H: Float get() = (MINI_H - MINI_FACE) * COMPACT_SCALE
+    /**
+     * The small plateau against the phone's raised block: the tablet's card one pane open (544dp) over the phone's block
+     * (395dp: 411 less the plateau's 8dp sides). One scale for the card's every width, so its height stays one while the
+     * panes move; a narrower card (1:1:1) gives its title less room.
+     */
+    const val COMPACT_SCALE = 1.375f
 
     /** Old MINI_PLATE_TOP_DP: the small plateau's top above its bar's line. */
     const val MINI_PLATE_TOP = 24f
@@ -350,12 +350,21 @@ object PlateauRows {
     }
 
     /**
-     * The small plateau (the tablet's lyrics page and panes; 2.9.2, user 12-14 "태블릿 축소 플래토 정보 표시 잘못됨. 제목,
-     * 아티스트 보여줘야지 재생 기기는 중복중임", "원래 지금 재생중 올리면 나오는 축소 꺼내봐", "공간 여유가 있어서 조금 제목 폰트와
-     * 재생 표시를 키워도 됨"): the raised block ([raised]) with its title and ⏮ ⏯ ⏭ larger and no lyric line over it.
-     * Was 2.0.0 b68: the card's lower part, the quality and the output on one row over the five buttons.
+     * The small plateau (the tablet's lyrics page and panes): the phone's raised block ([raised], its face at the top, no
+     * lyric line over it) laid out [w] / [COMPACT_SCALE] wide and scaled whole, sizes too, by [COMPACT_SCALE] (2.9.5, user 12-14 "이 레이아웃을
+     * 사이즈에 맞춰서" with a picture of the phone's raised block: title, artist with the source and quality, ⏮ ⏯ ⏭ at the
+     * right, the bar at the foot; earlier "태블릿 축소 플래토 정보 표시 잘못됨. 제목, 아티스트 보여줘야지 재생 기기는 중복중임").
+     * Was 2.9.2: the raised block at the full width with only its title and buttons larger; 2.0.0 b68: the card's lower
+     * part, the quality and the output on one row over the five buttons.
      */
-    private fun compactForm(w: Float, f: Form = Form()): Rows = raised(w, f, big = true)
+    private fun compactForm(w: Float, f: Form = Form()): Rows {
+        val k = COMPACT_SCALE
+        val base = raised(w / k, f, faceTop = true)
+        fun big(b: Box): Box = Box(b.l * k, b.t * k, b.r * k, b.b * k)
+        // (the glyph sizes of the parts it hides stay as they are: shuffle / repeat come and go at their own size)
+        return Rows(base.items.mapValues { (_, x) -> Item(big(x.box), x.alpha, if (x.alpha > 0f) x.sp * k else x.sp) },
+            base.height * k, base.wave, base.face * k)
+    }
 
 
     /**
@@ -364,25 +373,19 @@ object PlateauRows {
      * row, a small ⏮ ⏯ ⏭ (0.62 of their size) at its right; the flat progress bar; the times under it with the quality
      * between them (user 12-05). Shuffle, repeat, ＋ ♡ ⋮ and the output fade where they go.
      */
-    private fun mini(w: Float, f: Form): Rows = raised(w, f, big = false)
+    private fun mini(w: Float, f: Form): Rows = raised(w, f, faceTop = false)
 
-    /**
-     * The raised block's rows; [big]: the small plateau's ([compactForm]), its face at the top (no lyric line over it),
-     * the title row [COMPACT_TITLE_H] and ⏮ ⏯ ⏭ at [COMPACT_TRANSPORT_SCALE], spaced apart as much more.
-     */
-    private fun raised(w: Float, f: Form, big: Boolean): Rows = Builder(w).run {
+    /** The raised block's rows; [faceTop]: the small plateau's ([compactForm]), its face at the top (no lyric line over it). */
+    private fun raised(w: Float, f: Form, faceTop: Boolean): Rows = Builder(w).run {
         // (old layoutMini under `top`: the line's pill ends 50dp down, the row's middle at 82, the bar's line 38 under it,
         // the times 14 under the line, the sheet at 156; the block starts MINI_TOP under `top`. Ally QA 12-06: the block's
         // content sat 8.5dp lower than the old one)
-        val up = if (big) MINI_FACE else 0f
-        val grow = if (big) COMPACT_GROW else 0f
-        val titleH = if (big) COMPACT_TITLE_H else MINI_TITLE_H
-        val tScale = if (big) COMPACT_TRANSPORT_SCALE else MINI_TRANSPORT_SCALE
-        val apart = tScale / MINI_TRANSPORT_SCALE
-        if (big) hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
+        val up = if (faceTop) MINI_FACE else 0f
+        val titleH = MINI_TITLE_H
+        val tScale = MINI_TRANSPORT_SCALE
+        if (faceTop) hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
         else put(Part.LYRIC, Box(PAD, MINI_PILL_TOP, w - PAD, MINI_PILL_TOP + MINI_PILL_H))
-        // (big: the row comes down COMPACT_ROW_DOWN for the taller title and buttons, the bar COMPACT_GROW)
-        val row = MINI_ROW - up + (if (big) COMPACT_ROW_DOWN else 0f)
+        val row = MINI_ROW - up
         // (b83 item 1, user 12-12 "제목 텍스트 좀 키워주기" / "시간 없애고 음질은 아티스트 옆으로": the title at the full
         // card's 34dp row (was 0.8 of it), the artist's 21dp row under it, the two centred on the buttons' row; no times
         // row; the quality right after the artist's name on its row (Plateau draws it there, dimmer, shortened first);
@@ -392,15 +395,13 @@ object PlateauRows {
         val (playFull, skipFull) = bleedSizes(w, f, if (f.kind == Classic.Form.BLEED_SIDE) 75f else if (f.cover) 90f else 94f)
         val play = (if (f.cover) 64f else 68f) * tScale
         val ts = play / playFull
-        // (big: the larger ⏮ comes closer than 3 × 44dp scaled; the title ends 4dp before its box)
-        val right = minOf(w - PAD - 3 * 44f * apart, PAD + (w - 76f) * MINI_TITLE_SCALE,
-            if (big) w - 126f * apart - skipFull * ts / 2f - 4f else Float.MAX_VALUE)
+        val right = minOf(w - PAD - 3 * 44f, PAD + (w - 76f) * MINI_TITLE_SCALE)
         put(Part.TITLE, Box(PAD, row - half, right, row - half + titleH))
         val artist = Box(PAD, row - half + titleH, right, row + half)
         put(Part.ARTIST, artist)
         put(Part.QUALITY, artist, sp = artist.h * LABEL_SP)
         actions(row, 40f, 0f)
-        val line = MINI_LINE - up + grow
+        val line = MINI_LINE - up
         bar(line)
         hidden(Part.ELAPSED, Box(PAD, line + 4f, PAD + 64f, line + 24f))
         hidden(Part.REMAIN, Box(w - PAD - 64f, line + 4f, w - PAD, line + 24f))
@@ -410,14 +411,14 @@ object PlateauRows {
         // glyphs with their buttons)
         // (the old card's own sizes, its transport 94dp under the bar: the raised block is the old block whatever the
         // full card's rows are now)
-        at(Part.NEXT, w - 38f * apart, skipFull * ts, SKIP_DP * ts)
-        at(Part.PLAY, w - 82f * apart, play, (if (f.cover) PLAY_COVER_DP else PLAY_DP) * ts)
-        at(Part.PREV, w - 126f * apart, skipFull * ts, SKIP_DP * ts)
+        at(Part.NEXT, w - 38f, skipFull * ts, SKIP_DP * ts)
+        at(Part.PLAY, w - 82f, play, (if (f.cover) PLAY_COVER_DP else PLAY_DP) * ts)
+        at(Part.PREV, w - 126f, skipFull * ts, SKIP_DP * ts)
         hidden(Part.SHUFFLE, Box.square(PAD + 4f, row - 24f, 48f))
         hidden(Part.REPEAT, Box.square(w - PAD - 52f, row - 24f, 48f))
         // (b32, user "곡 정보, 다음재생 띄울때 가사를 플래토 안에 놓지 말것(.20.0 참조)": the background from the title's row
         // to the times, the lyric line above it on its own, as the old block's line stood on the cover)
-        rows(MINI_H - up + grow, 0f, MINI_FACE - up)
+        rows(MINI_H - up, 0f, MINI_FACE - up)
     }
 
     /** b83 item 1: the quality stands on the artist's row (the raised block): its box is the artist's. */
