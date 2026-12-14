@@ -48,6 +48,9 @@ internal fun LinkSettings() {
     }
     val peers by link.peers.collectAsState()
     val running by link.running.collectAsState()
+    // (the code goes when the page goes. Here, outside key(tick): inside it, every redraw by tick (a row's tap, coming
+    // back to the app) ended the code it had just shown; 2.10.1, user 12-14 "코드띄우기 고장")
+    DisposableEffect(link) { onDispose { link.cancelPairing() } }
     androidx.compose.runtime.key(tick) {
         val on = link.on
         Group(null) { Toggle(BIcon.DEVICE, stringResource(R.string.link_on), on) { link.setOn(it); tick++ } }
@@ -70,7 +73,6 @@ private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.link.Peer>, 
     // device types it under "코드 입력" and gets the group; was 2.9.0: one 20-character code typed on every device)
     val paired = link.paired()
     val pairing by link.pairing.collectAsState()
-    DisposableEffect(link) { onDispose { link.cancelPairing() } }
     var entering by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
     val bad = stringResource(R.string.link_code_bad)
@@ -85,7 +87,7 @@ private fun LinkOn(link: Link, peers: List<com.oneuibook.siren.next.link.Peer>, 
             }
             Link.Pairing.Joining -> GroupRow(stringResource(R.string.link_joining), BIcon.CLOCK, onClick = { link.cancelPairing() })
             else -> GroupRow(stringResource(R.string.link_add_device), BIcon.PLUS, stringResource(R.string.link_add_device_note), {
-                entering = false; link.startPairing(); changed()
+                entering = false; link.startPairing()
             })
         }
         GroupSeparator()
