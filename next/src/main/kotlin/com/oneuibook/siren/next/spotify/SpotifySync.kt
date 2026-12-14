@@ -236,6 +236,24 @@ class SpotifySync(
         edit { s -> s.adds.remove(playlistId); s.links.remove(playlistId) }
     }
 
+    /** Siren 링크 L3: the Spotify copy of the app playlist [appId] ("" none), sent with the playlist to the user's other Sirens. */
+    fun spotifyCopyOf(appId: String): String = synchronized(lock) { loadLocked().links[appId].orEmpty() }
+
+    /**
+     * Siren 링크 L3: another of the user's Sirens made the Spotify copy [spotifyId] of the app playlist [appId]: this
+     * one uses it too (no second copy); songs added here and not sent yet go to it.
+     */
+    fun adoptCopy(appId: String, spotifyId: String) {
+        if (appId.isEmpty() || spotifyId.isEmpty() || appId == UnifiedPlaylists.LIKED_ID) return
+        synchronized(lock) { if (loadLocked().links[appId] == spotifyId) return }
+        edit { s ->
+            if (s.links[appId] == null) {
+                s.links[appId] = spotifyId
+                if (s.adds[appId]?.isEmpty() == true) s.adds.remove(appId)
+            }
+        }
+    }
+
     /** The Spotify playlists made for app playlists (left out of the add list: they show as the app playlist). */
     fun linkedSpotifyIds(): Set<String> = synchronized(lock) { HashSet(loadLocked().links.values) }
 
