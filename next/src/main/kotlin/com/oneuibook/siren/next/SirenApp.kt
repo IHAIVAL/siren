@@ -146,7 +146,8 @@ class SirenApp : Application() {
     /** 폴백 모드 inside the Spotify list playing: which of its songs YouTube Music plays in Spotify's place. */
     private val listFallback = com.oneuibook.siren.next.ytm.ListFallback(SystemClock::elapsedRealtime,
         known = { com.oneuibook.siren.next.ytm.YtmFallback.known(it, SystemClock.elapsedRealtime()) },
-        noted = { com.oneuibook.siren.next.ytm.YtmFallback.noteCant(it) })
+        noted = { com.oneuibook.siren.next.ytm.YtmFallback.noteCant(it) },
+        say = { com.oneuibook.siren.next.ytm.YtmFallback.log.add("list: $it") })
     /** A stand-in is being looked up and its song is shown in the player meanwhile: the song shown before it, to put back. */
     private var lookingBack: com.oneuibook.siren.next.state.PlayerState? = null
     private var looking = false

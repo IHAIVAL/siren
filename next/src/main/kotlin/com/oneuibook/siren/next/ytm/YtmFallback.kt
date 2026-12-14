@@ -68,7 +68,13 @@ object YtmFallback {
                      * "playability", the Web API's is_playable). 2.8.2, user 12-13 "넘겨놓고 찾는건 어색하잖아": such a song
                      * is never asked of Spotify, and is looked up before its turn.
                      */
-                    val playable: Boolean = true)
+                    val playable: Boolean = true,
+                    /**
+                     * The list said [playable] in so many words (a row without the field is taken as playable, and says
+                     * nothing). 2.10.2, user 12-14 "스포티파이 재생되는걸 갑자기 넘겨버림" (LOOM, every song playable here):
+                     * a song its list says Spotify plays is not taken for one Spotify passed over by the order alone.
+                     */
+                    val listed: Boolean = false)
 
     private const val KEEP = 4000
     private val names = object : LinkedHashMap<String, Want>(256, 0.75f, true) {
@@ -85,7 +91,7 @@ object YtmFallback {
             // say whether the song can play leaves what a list said)
             names[uri] = Want(uri, title, artist, if (durationMs > 0) durationMs else old?.durationMs ?: 0L,
                 art ?: old?.art, album.ifEmpty { old?.album.orEmpty() }, albumId.ifEmpty { old?.albumId.orEmpty() },
-                playable ?: old?.playable ?: true)
+                playable ?: old?.playable ?: true, playable != null || old?.listed == true)
         }
     }
 
