@@ -205,7 +205,9 @@ class Link(private val app: SirenApp) {
         scope.launch {
             h.peers.collect { l ->
                 if (hub !== h) return@collect
+                val before = peerFlow.value
                 peerFlow.value = l
+                if (LinkHand.playbackMoved(before, l)) followMoved()
                 // a paired device just came into reach: the shared things are put together (L3, LinkShare)
                 for (p in l) if (seen.add(p.id)) app.share.found(p.id)
                 seen.retainAll(l.map { it.id }.toSet())
@@ -213,6 +215,24 @@ class Link(private val app: SirenApp) {
         }
         net = LinkNet(app, h, myId, LinkCode.group(c), main).also { it.start() }
         runningFlow.value = net?.isRunning == true
+    }
+
+    /**
+     * User 12-14 "재생기기 넘어갈때 다른 기기에서도 실시간으로 바뀌질 않음": another Siren started, stopped or changed what
+     * it plays, so a Spotify song this device shows playing elsewhere may have moved: `/me/player` once, 1.5 s later
+     * (Spotify needs a moment to name the new device; several changes in a row ask once), also while this device's own
+     * player had it (user "이 기기가 한번 뜨면 안바뀌네": its page did not always say it lost it). Not as another Siren's
+     * remote (that one tells it).
+     */
+    private fun followMoved() {
+        main.removeCallbacks(askMoved)
+        main.postDelayed(askMoved, MOVED_ASK_MS)
+    }
+
+    private val askMoved = Runnable {
+        val t = app.store.value.track
+        if (remote.on || t == null || t.id.source != Source.SPOTIFY) return@Runnable
+        app.spotify.refresh(force = true)
     }
 
     /** The devices in reach that [LinkShare] was told of. */
@@ -649,6 +669,8 @@ class Link(private val app: SirenApp) {
         const val HAND_MS = 8_000L
         const val STATE_EVERY_MS = 10_000L
         const val RESOLVE_MS = 6_000L
+        /** 2.10.3: after another Siren's playback changed, `/me/player` this much later ([followMoved]). */
+        const val MOVED_ASK_MS = 1_500L
         const val YTM_AHEAD = 10
 
         private fun newId(): String {
