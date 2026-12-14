@@ -394,8 +394,10 @@ class SpotifyPlayback(
         // 2.10.3 (user 12-14 "이 기기가 한번 뜨면 안바뀌네"): playback taken by another device (another Siren picked over
         // the link, the PC) often comes as a plain "paused" from the page, not the empty state N1 waits for; and while
         // this phone's player plays nothing else asks. A pause nobody here asked for asks where it went (once).
-        if (s.paused && store.value.playback.playing && clock() - lastCommand > OWN_PAUSE_MS) refreshSoon()
+        // (asked after the page's own state is in, so the answer is the last word)
+        val unasked = s.paused && store.value.playback.playing && clock() - lastCommand > OWN_PAUSE_MS
         merge(SpotifyMapping.fromSdk(s, mine, inAppName))
+        if (unasked) refreshSoon()
         if (!s.paused) ensureTicker()
     }
 
