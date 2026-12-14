@@ -17,4 +17,12 @@ class PlayReasonsTest {
         assertEquals(PlayReasons.Kind.NO_MORE_SONGS, PlayReasons.kind(403, "NO_NEXT_TRACK"))
         assertNull(PlayReasons.kind(500, "UNKNOWN", "Server error"))
     }
+
+    /** 2.10.3 (user 12-14 "The operation is not allowed 토스트는?"): said in words; not shown at all when not playing here. */
+    @Test fun ownPlayerRefusal() {
+        assertEquals(PlayReasons.Kind.REFUSED, PlayReasons.kind(0, "", "The operation is not allowed."))
+        assertEquals(true, PlayReasons.quietPlayerError("playback_error", playingHere = false))
+        assertEquals(false, PlayReasons.quietPlayerError("playback_error", playingHere = true))
+        assertEquals(false, PlayReasons.quietPlayerError("account_error", playingHere = false))
+    }
 }

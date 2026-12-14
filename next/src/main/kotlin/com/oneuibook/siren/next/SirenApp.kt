@@ -472,7 +472,13 @@ class SirenApp : Application() {
                 main.post { if (::mixed.isInitialized) mixed.onSpotifyState(state.trackId, state.paused, state.positionMs, state.durationMs) { it() } }
             }
             override fun onNoState() = spotify.onSdkLost()
-            override fun onError(kind: String, message: String) = say(getString(R.string.play_device_error, message.ifBlank { kind }))
+            override fun onError(kind: String, message: String) {
+                if (com.oneuibook.siren.next.spotify.PlayReasons.quietPlayerError(kind, spotify.inAppActive)) {
+                    com.oneuibook.siren.next.playback.EventLogs.connect.add("in-app player $kind, not shown (not playing here)")
+                    return
+                }
+                say(getString(R.string.play_device_error, playWhy(0, "", message) ?: message.ifBlank { kind }))
+            }
         }
         // a play the user asked for that went nowhere says why on screen (b25 failed silently)
         spotify.onProblem = onProblem@{ p ->
@@ -1159,6 +1165,7 @@ class SirenApp : Application() {
             com.oneuibook.siren.next.spotify.PlayReasons.Kind.CANT_PLAY_THIS -> getString(R.string.why_cant_play_this)
             com.oneuibook.siren.next.spotify.PlayReasons.Kind.NO_MORE_SONGS -> getString(R.string.why_no_more_songs)
             com.oneuibook.siren.next.spotify.PlayReasons.Kind.SIGNED_OUT -> getString(R.string.why_signed_out)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.REFUSED -> getString(R.string.why_player_refused)
             null -> null
         }
 }
