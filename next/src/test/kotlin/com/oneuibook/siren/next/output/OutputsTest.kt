@@ -115,7 +115,7 @@ class OutputsTest {
         val rows = Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tabConnect), "me", sirens = listOf(tab))
         assertTrue(rows.toString(), rows.none { it is Row.ConnectNote })
         assertTrue(Row.ConnectNote(true) in Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, emptyList(), "me", connectLimited = true, sirens = listOf(tab)))
-        assertTrue(Row.ConnectNote(false) in Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tabConnect), "me"))
+        assertTrue(Row.ConnectNote(false) in Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, emptyList(), "me"))
     }
 
     @Test fun theSirenThisIsTheRemoteOfIsChecked() {
