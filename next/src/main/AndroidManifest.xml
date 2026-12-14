@@ -128,7 +128,9 @@
             </intent-filter>
         </receiver>
 
-        <!-- 2.5.2 B-4: the home screen media widget (the launcher asks it to draw: exported, as every widget provider) -->
+        <!-- 2.5.2 B-4: the home screen media widget (the launcher asks it to draw: exported, as every widget provider).
+             Since 12-14 hidden from the widget list (user "4×1 4×4가 따로가 아니라 걍 사이즈 변경으로": ONE widget, the
+             card's, its look by its size); kept for the bars already on home screens, which now resize into the card. -->
         <receiver
             android:name=".widget.NowPlayingWidget"
             android:exported="true"
@@ -140,11 +142,12 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/now_playing_widget_info" />
         </receiver>
-        <!-- the card widget (user 12-13): the same song as the bar, the user's card look, lyrics and 이어서 재생 buttons -->
+        <!-- THE Siren widget (user 12-14): the card (user 12-13: the user's card look, lyrics and 이어서 재생), the bar when
+             it is made one row high (WidgetShape) -->
         <receiver
             android:name=".widget.NowPlayingCard"
             android:exported="true"
-            android:label="@string/widget_card_name">
+            android:label="@string/widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

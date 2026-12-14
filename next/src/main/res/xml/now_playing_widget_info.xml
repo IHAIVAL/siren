@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 2.5.2 B-4: drawn by the app when the player changes; no periodic update (updatePeriodMillis 0). -->
+<!-- 2.5.2 B-4: drawn by the app when the player changes; no periodic update (updatePeriodMillis 0).
+     Since 12-14 not in the widget list (hide_from_picker): the one Siren widget is the card's (now_playing_card_widget_info),
+     which is the bar at one row. Bars already on home screens stay, and resize both ways into the card (WidgetShape). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_now_playing"
@@ -7,9 +9,10 @@
     android:minWidth="250dp"
     android:minHeight="56dp"
     android:minResizeWidth="180dp"
-    android:minResizeHeight="56dp"
+    android:minResizeHeight="40dp"
     android:targetCellWidth="4"
     android:targetCellHeight="1"
-    android:resizeMode="horizontal"
+    android:resizeMode="horizontal|vertical"
+    android:widgetFeatures="hide_from_picker"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />

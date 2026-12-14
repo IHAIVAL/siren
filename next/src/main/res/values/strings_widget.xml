@@ -10,8 +10,7 @@
     <string name="widget_previous">Previous song</string>
     <string name="widget_next">Next song</string>
     <!-- the card widget (user 12-13) -->
-    <string name="widget_card_name">Siren player card</string>
-    <string name="widget_card_description">The cover, the song and the player\'s buttons, with lyrics and up next.</string>
+    <string name="widget_card_description">The song playing in Siren. One row high it is a bar with play, pause and skip; made taller, a card with the cover, lyrics and up next.</string>
     <string name="widget_lyrics">Lyrics</string>
     <string name="widget_queue">Up next</string>
     <string name="lyrics_size_widget">Home screen widget</string>

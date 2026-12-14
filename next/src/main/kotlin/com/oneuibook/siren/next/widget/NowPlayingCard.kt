@@ -26,15 +26,12 @@ import kotlinx.coroutines.flow.StateFlow
  * 나오는거야"). The cover, the lyrics shown and the list's label open the app there ([WidgetOpen]).
  */
 class NowPlayingCard : AppWidgetProvider() {
-    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
-        // (the process may have just started for this: the snapshot written last time is what is shown, paused; the
-        // lyrics and the list come with the player, a moment later)
-        val w = WidgetSnapshot.read(NowPlayingWidget.prefs(c)).copy(playing = false)
-        val v = views(c, w, NowPlayingWidget.cover(c, w), body(c, CardMode.read(NowPlayingWidget.prefs(c)), w, null))
-        for (id in ids) m.updateAppWidget(id, v)
-        // (while the app runs: drawn again from the player itself)
-        NowPlayingWidget.nudge()
-    }
+    // (since 12-14 THE Siren widget: the card, or the bar when it is made one row high, [WidgetShape])
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids, WidgetShape.CARD)
+
+    /** Resized: the card or the bar for its new size. */
+    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle?) =
+        NowPlayingWidget.resized(c, m, id, WidgetShape.CARD)
 
     companion object {
         fun ids(c: Context): IntArray = runCatching {
