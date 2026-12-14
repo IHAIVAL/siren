@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
+import android.util.Base64
 import com.oneuibook.siren.next.BuildConfig
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SecureVault
@@ -31,8 +32,8 @@ import java.util.Locale
 
 /**
  * Siren 링크 (docs/SIREN_LINK_PLAN.md, L1 + L2; user 12-14 "사이렌 앱끼리는 이거 소통 되야", "로컬곡도", "내 사이렌끼리...
- * 멀티 디바이스 앱"; carried on the same Wi-Fi with no server, user "ㅇㅇ"): the user's Sirens tied by one 연결 코드
- * show each other in the output list; picking one hands over what plays here (Spotify, YouTube Music, a shared
+ * 멀티 디바이스 앱"; carried on the same Wi-Fi with no server, user "ㅇㅇ"): the user's Sirens sharing one group secret
+ * (2.9.5: handed over by a one-time 6-digit code, [LinkPair]) show each other in the output list; picking one hands over what plays here (Spotify, YouTube Music, a shared
  * playlist, song files) and this device becomes its remote; "이 휴대폰" takes it back.
  *
  * Runs while the app is on screen or something plays here (or this device is a remote, or another's remote watches
@@ -66,13 +67,20 @@ class Link(private val app: SirenApp) {
     // ---------------------------------------------------------------- settings
 
     val on: Boolean get() = prefs.getBoolean(PREF_ON, false)
+    /** A 2.9.0 group's 20-character code (kept for those groups: its characters are the secret), or null. */
     fun code(): String? = SecureVault.get(prefs, PREF_CODE)?.let(LinkCode::normalize)
+    /** The group secret (2.9.5: 32 random bytes; a 2.9.0 group's code), or null when this device is in no group yet. */
+    private fun secret(): ByteArray? =
+        SecureVault.get(prefs, PREF_SECRET)?.let { runCatching { Base64.decode(it, Base64.NO_WRAP) }.getOrNull() }?.takeIf { it.isNotEmpty() }
+            ?: code()?.toByteArray()
+    /** In a group: made here or paired with another device. */
+    fun paired(): Boolean = secret() != null
     fun name(): String = prefs.getString(PREF_NAME, null)?.takeIf { it.isNotBlank() } ?: DeviceNames.localDeviceName(app)
     val problem: String get() = net?.problem.orEmpty()
 
     fun setOn(v: Boolean) {
         prefs.edit().putBoolean(PREF_ON, v).apply()
-        if (v) wake() else stop()
+        if (v) wake() else { cancelPairing(); stop() }
     }
 
     fun setName(n: String) {
@@ -80,18 +88,83 @@ class Link(private val app: SirenApp) {
         hub?.me = me()
     }
 
-    /** A new code here (the first device, or "새 코드": every other device must type it again). */
-    fun makeCode(): String = LinkCode.make().also { setCode(it) }
+    // ---------------------------------------------------------------- pairing (2.9.5, [LinkPair])
 
-    /** False when [typed] is not a code. */
-    fun enterCode(typed: String): Boolean {
-        val c = LinkCode.normalize(typed) ?: return false
-        setCode(c)
+    /** What the pairing rows show. */
+    sealed interface Pairing {
+        data object Idle : Pairing
+        /** This device shows [code] until [until] (elapsedRealtime). */
+        data class Showing(val code: String, val until: Long) : Pairing
+        /** Looking for the device that shows the typed code. */
+        data object Joining : Pairing
+        /** Another device got the group from this one ([added]) or this one joined. */
+        data class Done(val added: Boolean) : Pairing
+        data object Expired : Pairing
+        data object Failed : Pairing
+    }
+
+    private val pairingFlow = MutableStateFlow<Pairing>(Pairing.Idle)
+    val pairing: StateFlow<Pairing> = pairingFlow
+    private var pairNet: LinkPairNet? = null
+    private val expire = Runnable {
+        if (pairingFlow.value is Pairing.Showing) { pairNet?.cancel(); pairNet = null; pairingFlow.value = Pairing.Expired }
+    }
+
+    /**
+     * "기기 추가": a one-time 6-digit code shown here for [LinkPair.CODE_MS]; the first device that tries it gets the
+     * group (made now if this device has none yet). One try: right or wrong, the code is gone after it.
+     */
+    fun startPairing() {
+        cancelPairing()
+        val s = secret() ?: LinkCode.newSecret().also { keep(it) }
+        val code = LinkPair.makeCode()
+        val pn = LinkPairNet(app, main)
+        pairNet = pn
+        pairingFlow.value = Pairing.Showing(code, clock() + LinkPair.CODE_MS)
+        main.postDelayed(expire, LinkPair.CODE_MS)
+        pn.host(myId, code, s) { ok ->
+            if (pairNet !== pn) return@host
+            pairNet = null
+            main.removeCallbacks(expire)
+            pairingFlow.value = if (ok) Pairing.Done(added = true) else Pairing.Failed
+        }
+    }
+
+    /** "코드 입력": false when [typed] is not 6 digits; else looks for the device showing it and takes its group. */
+    fun join(typed: String): Boolean {
+        val code = LinkPair.normalize(typed) ?: return false
+        cancelPairing()
+        val pn = LinkPairNet(app, main)
+        pairNet = pn
+        pairingFlow.value = Pairing.Joining
+        pn.join(code) { got ->
+            if (pairNet !== pn) return@join
+            pairNet = null
+            if (got == null) { pairingFlow.value = Pairing.Failed; return@join }
+            keep(got)
+            pairingFlow.value = Pairing.Done(added = false)
+        }
         return true
     }
 
-    private fun setCode(c: String) {
-        SecureVault.put(prefs, PREF_CODE, c)
+    /** The code or the search stops (the page left, the switch off, a new try). */
+    fun cancelPairing() {
+        main.removeCallbacks(expire)
+        pairNet?.cancel()
+        pairNet = null
+        pairingFlow.value = Pairing.Idle
+    }
+
+    /** "새 그룹 만들기": a new secret here; every other device must be paired again. */
+    fun newGroup() {
+        cancelPairing()
+        keep(LinkCode.newSecret())
+    }
+
+    /** Keeps [secret] as this device's group (the old code goes) and starts again with it. */
+    private fun keep(secret: ByteArray) {
+        SecureVault.put(prefs, PREF_SECRET, Base64.encodeToString(secret, Base64.NO_WRAP))
+        SecureVault.remove(prefs, PREF_CODE)
         prefs.edit().putBoolean(PREF_ON, true).apply()
         stop()
         wake()
@@ -109,7 +182,7 @@ class Link(private val app: SirenApp) {
         wake()
     }
 
-    private fun wanted(): Boolean = on && code() != null && permitted() &&
+    private fun wanted(): Boolean = on && paired() && permitted() &&
         (app.onScreen || app.store.value.playback.playing || remote.on || watchers.isNotEmpty() || pending != null)
 
     /** The app came on screen, something started playing, a setting changed: start if wanted; stop later if not. */
@@ -123,7 +196,7 @@ class Link(private val app: SirenApp) {
 
     private fun start() {
         if (net?.isRunning == true) return
-        val c = code() ?: return
+        val c = secret() ?: return
         val h = LinkHub(myId, LinkCrypto(LinkCode.key(c), LinkCode.group(c)), wall)
         h.listener = listener
         h.me = me()
@@ -500,6 +573,8 @@ class Link(private val app: SirenApp) {
     companion object {
         const val PREF_ON = "link_on"
         const val PREF_CODE = "link_code"
+        /** 2.9.5: the group secret, Base64, in [SecureVault] only. */
+        const val PREF_SECRET = "link_secret"
         const val PREF_ID = "link_id"
         const val PREF_NAME = "link_name"
         const val PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
