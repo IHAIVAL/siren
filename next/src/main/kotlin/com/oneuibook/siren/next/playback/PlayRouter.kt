@@ -105,21 +105,22 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
 
     private fun asked(contextUri: String?, uris: List<String>, index: Int, exact: Boolean = true): Boolean = listAsked?.invoke(contextUri, uris, index, exact) == true
 
-    fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {
+    /** [positionMs], [here]: a song handed over from another Siren (2.10.3, [SpotifyPlayback.playContext]). */
+    fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int, positionMs: Long = 0, here: Boolean = false) {
         val at = fallbackUris.indexOf(offsetUri).takeIf { it >= 0 } ?: fallbackIndex
         far?.let { it.playSpotify(contextUri, fallbackUris.ifEmpty { listOfNotNull(offsetUri) }, if (fallbackUris.isEmpty()) 0 else at); return }
         if (asked(contextUri, fallbackUris, at, offsetUri != null)) return
         mixed?.clearActive()
         local.stopForOther()
-        spotify.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
+        spotify.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex, positionMs, here)
     }
 
-    fun playUris(uris: List<String>, index: Int) {
+    fun playUris(uris: List<String>, index: Int, positionMs: Long = 0, here: Boolean = false) {
         far?.let { it.playSpotify(null, uris, index); return }
         if (asked(null, uris, index)) return
         mixed?.clearActive()
         local.stopForOther()
-        spotify.playUris(uris, index)
+        spotify.playUris(uris, index, positionMs, here)
     }
 
     /** On-device songs from the [index]-th; [sourceKey] / [sourceTitle]: the album or artist they are played from. */

@@ -5938,3 +5938,34 @@ Gradle 클라이언트 id, 설정 줄)는 들어가지 않음. 기준 코드 lrk
    없어도 Spotify 앨범이면 보임. 테스트 `AlbumPageTest.narrowAlbumPage`/`AlbumPageWideTest.wideAlbumPage`에 ＋ → 좋아요 → PUT 확인 추가.
 [실기기] LOOM처럼 Spotify에 다 있는 앨범을 듣는 동안 유튜브로 안 넘어감(넘어가면 바로 자가진단); 폰 가로 가사 첫 글자가 바의 앨범 썸네일과
 같은 줄; 앨범 ＋에서 좋아요 → Spotify 앱 보관함에 앨범.
+
+### 2.10.3 Siren끼리 Spotify 넘기기, 넘길 때 처음부터 재생, "이 기기"에 멈춘 표시 (12-14, 브랜치 `claude/project-thread-2fxw6r`, lrksn9 f552232 위)
+
+사용자 19:43 KST: S20에서 탭 S10+로 넘긴 뒤 S20에서 폴드로 넘기려 하자 "이 휴대폰 재생기 오류: The operation is not allowed." 토스트,
+그 뒤로는 어디로 넘겨도 S20에서만 소리가 남; 넘길 때마다 곡이 처음부터; 출력 창에 Siren 기기가 보이는데 "다른 기기가 없어요"; 19:52~19:54
+"다른 기기에서도 실시간으로 바뀌질 않음", "이 기기가 한번 뜨면 안바뀌네". 목록의 두 줄은 Spotify Connect가 아니라 내 Siren 기기(Siren 링크)
+줄. 근거: 폴드 자가진단 19:47(selftest-reports 5ab9af2)의 커넥트 기록 "new play to Computer/26d8", "new play to Computer/5f7d" ×3(받은 곡을
+다른 기기로 보냄), 앱 안 재생기 seek(3989) 바로 뒤 "playing 0.0s", 넘긴 직후 Spotify 답 0.2~2.9초. S20 기록은 없어 토스트를 낸 명령은 특정 못 함.
+사용자 카드(19:49 KST) "Spotify 넘기기로".
+1. Spotify 곡은 받는 Siren의 앱 안 재생기로 Spotify 넘기기(`PUT /me/player`, 그 Siren이 알려 준 기기 id `Peer.spotifyDevice`): 위치·목록·셔플을
+   Spotify가 그대로 옮김. 받는 쪽에 상태를 달라고(`watch`) 하고 답이 오면 그 Siren의 리모컨이 됨. 바로 거절되면(기기 id가 낡음) 예전처럼 곡 목록을
+   보냄. "이 휴대폰"으로 돌려받기도 Spotify 넘기기(`takeHere`). 규칙 `LinkHand.bySpotify`.
+2. 곡 목록을 받은 Siren은 Spotify 곡을 자기 재생기에서(`playContext/playUris(here = true)`, 2.0.0 23번 "다른 기기 재생 중이면 그 기기로"를
+   타지 않음) 위치를 재생 요청 안에(`position_ms`) 넣어 시작. 따로 보내던 이동은 앱 안 재생기가 그 곡을 재생한다고 말한 뒤에만(공용
+   플레이리스트의 Spotify 곡). 공용 플레이리스트의 첫 곡도 자기 재생기로(`playNextHere`, 10초).
+3. 곡 파일·YouTube Music: 스트림이 열리기 전에 온 이동을 기억했다가 준비되면 적용(`LocalPlayback`; 전에는 재생기가 버림).
+4. 넘긴 뒤 이전 Siren에 보내는 "일시정지"는 그 기기 자기 소리만 멈춤(`pauseHere`). 전에는 Spotify `/me/player/pause`라 한 계정의 재생, 곧 방금
+   넘겨받은 기기를 멈췄음. Spotify 넘기기에서는 아예 보내지 않음(Spotify가 이미 멈춤).
+5. 출력 창 "다른 기기가 없어요"는 Siren 기기 줄도 없을 때만(요청 한도 문구는 그대로).
+6. 앱 안 재생기 오류: "The operation is not allowed"는 말로("재생기가 그 명령을 받지 않았어요 …", 3개 언어), 이 휴대폰이 재생 중이 아닐 때의
+   playback_error는 띄우지 않고 커넥트 기록에만.
+7. "이 기기"에 멈춘 표시: 다른 기기가 곡을 가져가면 앱 안 재생기가 빈 상태 대신 "일시정지"만 알리고, 자기 재생 중에는 아무것도 묻지 않아
+   그대로였음. 이 앱이 보낸 명령 없이(3초) 일시정지가 오면 `/me/player` 한 번. 같은 Wi-Fi의 다른 Siren이 재생을 시작·멈추거나 곡이 바뀌면
+   (`LinkHand.playbackMoved`) 1.5초 뒤 `/me/player` 한 번(리모컨일 때는 안 함).
+테스트: `SpotifyPlaybackTest.handedOverSongPlaysHereFromItsPlace`, `refusedTransferGoesToTheCaller`, `aPauseNobodyAskedForAsksWhereItWent`,
+`LinkHandTest`(2), `LocalPlaybackTest.aSeekWhileOpeningIsMadeOnceReady`, `OutputsTest.noOtherDevicesIsNotSaidUnderMySirens`,
+`PlayReasonsTest.ownPlayerRefusal`. `Link` 자체(앱 전체가 필요)는 단위 테스트 없음.
+[실기기] (세 대, 모두 같은 Wi-Fi·같은 Spotify 계정, Siren 링크 켬) 1. S20 재생 → 탭으로 넘김: 탭에서 같은 위치부터, S20 조용, S20 표시는 탭.
+2. S20에서 다시 폴드로: 폴드에서 같은 위치부터, 탭 조용, 토스트 없음. 3. S20에서 "이 휴대폰": S20에서 같은 위치부터. 4. 각 단계에서 넘기기에 끼지
+않은 기기의 표시가 몇 초 안에 새 기기로. 5. 유튜브 곡도 1~2를 해서 위치 유지. 6. 출력 창에 "다른 기기가 없어요"가 Siren 기기 아래에 안 보임.
+안 되면 그 기기에서 바로 자가진단.

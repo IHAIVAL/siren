@@ -205,7 +205,9 @@ class Link(private val app: SirenApp) {
         scope.launch {
             h.peers.collect { l ->
                 if (hub !== h) return@collect
+                val before = peerFlow.value
                 peerFlow.value = l
+                if (LinkHand.playbackMoved(before, l)) followMoved()
                 // a paired device just came into reach: the shared things are put together (L3, LinkShare)
                 for (p in l) if (seen.add(p.id)) app.share.found(p.id)
                 seen.retainAll(l.map { it.id }.toSet())
@@ -213,6 +215,24 @@ class Link(private val app: SirenApp) {
         }
         net = LinkNet(app, h, myId, LinkCode.group(c), main).also { it.start() }
         runningFlow.value = net?.isRunning == true
+    }
+
+    /**
+     * User 12-14 "재생기기 넘어갈때 다른 기기에서도 실시간으로 바뀌질 않음": another Siren started, stopped or changed what
+     * it plays, so a Spotify song this device shows playing elsewhere may have moved: `/me/player` once, 1.5 s later
+     * (Spotify needs a moment to name the new device; several changes in a row ask once), also while this device's own
+     * player had it (user "이 기기가 한번 뜨면 안바뀌네": its page did not always say it lost it). Not as another Siren's
+     * remote (that one tells it).
+     */
+    private fun followMoved() {
+        main.removeCallbacks(askMoved)
+        main.postDelayed(askMoved, MOVED_ASK_MS)
+    }
+
+    private val askMoved = Runnable {
+        val t = app.store.value.track
+        if (remote.on || t == null || t.id.source != Source.SPOTIFY) return@Runnable
+        app.spotify.refresh(force = true)
     }
 
     /** The devices in reach that [LinkShare] was told of. */
@@ -293,11 +313,14 @@ class Link(private val app: SirenApp) {
 
     // ---------------------------------------------------------------- the output list's picks
 
-    private class Pending(val peer: String, val fromRemote: String?)
+    /** [spotify]: handed over as a Spotify transfer (2.10.3, [LinkHand.bySpotify]): Spotify itself stops it where it was. */
+    private class Pending(val peer: String, val fromRemote: String?, val spotify: Boolean = false)
     private var pending: Pending? = null
     private val pendingFailed = Runnable {
         val p = pending ?: return@Runnable
         pending = null
+        // (asked to tell its state for a transfer that never showed there: not any more)
+        if (p.spotify && remote.peer?.id != p.peer) hub?.watch(p.peer, false)
         say(app.getString(R.string.link_hand_failed, hub?.peer(p.peer)?.name ?: ""))
     }
 
@@ -305,10 +328,30 @@ class Link(private val app: SirenApp) {
     fun hand(peer: Peer) {
         val h = hub ?: return
         val s = current() ?: run { attach(peer); return }
+        if (LinkHand.bySpotify(s.owner, peer.spotifyDevice, SpotifyWebDevice.deviceId)) handSpotify(h, peer, s) else sendOver(h, peer, s)
+    }
+
+    /** The song list goes over and that Siren starts it (YouTube Music, song files, shared playlists; Spotify without a player there). */
+    private fun sendOver(h: LinkHub, peer: Peer, s: LinkSession) {
         pending = Pending(peer.id, remote.peer?.id)
         h.take(peer.id, s)
         main.removeCallbacks(pendingFailed)
         main.postDelayed(pendingFailed, HAND_MS)
+    }
+
+    /**
+     * 2.10.3 (user card "Spotify 넘기기로"): a Spotify song moves to that Siren's own player by Spotify itself, place, queue
+     * and shuffle kept; that Siren is asked for its state (this device becomes its remote once it answers). Refused at
+     * once (its player's id went stale): the song list goes over instead.
+     */
+    private fun handSpotify(h: LinkHub, peer: Peer, s: LinkSession) {
+        pending = Pending(peer.id, remote.peer?.id, spotify = true)
+        h.watch(peer.id, true)
+        main.removeCallbacks(pendingFailed)
+        main.postDelayed(pendingFailed, HAND_MS)
+        app.spotify.transfer(com.oneuibook.siren.next.spotify.Device(peer.spotifyDevice, peer.name, "Computer"), play = s.playing) {
+            main.post { if (pending?.peer == peer.id && pending?.spotify == true) { hub?.let { sendOver(it, peer, s) } } }
+        }
     }
 
     /** Nothing here and [peer] has a song: this device becomes its remote (붙기). */
@@ -323,6 +366,14 @@ class Link(private val app: SirenApp) {
     fun giveBack() {
         val p = remote.peer
         val h = hub
+        // (2.10.3: a Spotify song comes back by Spotify's own transfer, place and queue kept, also from a device gone away)
+        val last = remote.last
+        if (last != null && p != null && SpotifyWebDevice.ready && LinkHand.bySpotify(last.owner, p.spotifyDevice, SpotifyWebDevice.deviceId)) {
+            val playing = app.store.value.playback.playing
+            remote.end(true)
+            app.spotify.takeHere(playing)
+            return
+        }
         if (p == null || h == null || !h.send(p.id, LinkWire.CMD, org.json.JSONObject().put("c", "back").put("arg", 0))) {
             // (the other device is gone: what was last heard of it plays here)
             remote.resumeHere()
@@ -345,8 +396,10 @@ class Link(private val app: SirenApp) {
             if (p != null && p.peer == from.id) {
                 pending = null
                 main.removeCallbacks(pendingFailed)
-                if (p.fromRemote != null && p.fromRemote != from.id) { hub?.cmd(p.fromRemote, "pause"); remote.end(true) }
-                else if (!remote.on) pauseHere()
+                // (2.10.3: after a Spotify transfer Spotify has already stopped it where it was; a pause sent through
+                // Spotify there would stop it on the new device: one account plays in one place)
+                if (p.fromRemote != null && p.fromRemote != from.id) { if (!p.spotify) hub?.cmd(p.fromRemote, "pause"); remote.end(true) }
+                else if (!remote.on && !p.spotify) pauseHere()
                 remote.begin(from, s)
                 return
             }
@@ -361,7 +414,9 @@ class Link(private val app: SirenApp) {
             val play = app.play
             when (cmd) {
                 "toggle" -> play.toggle()
-                "pause" -> if (app.store.value.playback.playing) play.toggle()
+                // (2.10.3: only this device's own sound; Spotify's pause (`/me/player/pause`) would stop the account's
+                // playback, which the device the song was just handed to plays now)
+                "pause" -> pauseHere()
                 "next" -> play.next()
                 "prev" -> play.previous()
                 "seek" -> play.seek(arg.coerceAtLeast(0))
@@ -399,14 +454,20 @@ class Link(private val app: SirenApp) {
         }
     }
 
+    /**
+     * 2.10.3: on this device's own player (Spotify may name another device playing: item 23 sent it there, back to where
+     * it came from), from the session's place in the same request (a seek sent after it came first and was lost).
+     */
     private fun startSpotify(s: LinkSession) {
         val ids = s.songs.filter { it.src == "spotify" }
         if (ids.isEmpty()) return
         val uris = ids.map { "spotify:track:" + it.id }
-        val at = ids.indexOf(s.current).coerceAtLeast(0)
+        val found = ids.indexOf(s.current)
+        val at = found.coerceAtLeast(0)
+        val ms = if (found >= 0) s.positionAt(wall()).coerceAtLeast(0) else 0L
         val ctx = s.contextUri.takeIf { it.contains(":playlist:") || it.contains(":album:") }
-        if (ctx != null) app.play.playContext(ctx, uris[at], uris, at) else app.play.playUris(uris, at)
-        afterStart(TrackId.of(Source.SPOTIFY, ids[at].id), s)
+        if (ctx != null) app.play.playContext(ctx, uris[at], uris, at, positionMs = ms, here = true) else app.play.playUris(uris, at, positionMs = ms, here = true)
+        afterStart(TrackId.of(Source.SPOTIFY, ids[at].id), s, placed = true)
     }
 
     /** The songs of [s] this device can play, each with its place in [s]: its own files, YouTube Music for the rest. */
@@ -453,23 +514,31 @@ class Link(private val app: SirenApp) {
         } else {
             val at = r.entries.indexOfFirst { it.first >= s.index }.takeIf { it >= 0 } ?: run { say(app.getString(R.string.link_nothing_playable)); return }
             val pl = UnifiedPlaylists.Playlist("link." + s.playlistId.ifEmpty { "x" }, s.contextName, tracks = r.entries.map { it.second })
+            // (2.10.3: its first song, if a Spotify one, on this device's own player, as [startSpotify])
+            app.spotify.playNextHere()
             app.mixed.play(pl, at, false)
             val id = r.entries[at].second.trackId() ?: return
             afterStart(id, if (r.entries[at].first == s.index) s else s.copy(positionMs = 0, atMs = 0))
         }
     }
 
-    /** Once [id] plays here: to the session's time, paused if it was, its repeat. */
+    /**
+     * Once [id] plays here: to the session's time (unless [placed]: the play itself started there), paused if it was, its
+     * repeat. 2.10.3: a Spotify song counts as playing once this device's own player says it plays it (the store named it
+     * playing at once, before the request went out, and the seek and pause came before the play).
+     */
     private var seekWaiting: ((PlayerState) -> Unit)? = null
-    private fun afterStart(id: TrackId, s: LinkSession) {
+    private fun afterStart(id: TrackId, s: LinkSession, placed: Boolean = false) {
         val ms = s.positionAt(wall())
-        val until = clock() + 20_000
+        val since = clock()
+        val until = since + 20_000
         seekWaiting = w@{ st ->
             if (clock() > until) { seekWaiting = null; return@w }
             if (st.track?.id != id || !st.playback.playing) return@w
+            if (id.source == Source.SPOTIFY && !app.spotify.playsHere(id.local, since)) return@w
             seekWaiting = null
             main.post {
-                if (ms > 1500) app.play.seek(ms)
+                if (!placed && ms > 1500) app.play.seek(ms)
                 if (!s.playing) app.play.toggle()
                 val want = LinkSessions.repeatOf(s.repeat)
                 var r = app.store.value.repeat
@@ -600,6 +669,8 @@ class Link(private val app: SirenApp) {
         const val HAND_MS = 8_000L
         const val STATE_EVERY_MS = 10_000L
         const val RESOLVE_MS = 6_000L
+        /** 2.10.3: after another Siren's playback changed, `/me/player` this much later ([followMoved]). */
+        const val MOVED_ASK_MS = 1_500L
         const val YTM_AHEAD = 10
 
         private fun newId(): String {

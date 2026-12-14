@@ -34,6 +34,8 @@ class LocalPlaybackTest {
     private var broken = false
     /** 2.5.2 B-5: files answer their prepare only when the test says ([FakeVoice.ready]). */
     private var slowOpen = false
+    /** 2.10.3: voices drop a seek that comes before they are prepared, as LocalVoice does. */
+    private var earlySeekDropped = false
 
     private inner class FakeVoice(val song: LocalSong) : Voice {
         var at = 0L
@@ -47,11 +49,13 @@ class LocalPlaybackTest {
         override fun prepare(seekTo: Long, play: Boolean, prepared: () -> Unit, completed: () -> Unit, failed: () -> Unit) {
             // (as MediaPlayer: the voice handed over with follow() starts by itself when this one ends)
             at = seekTo; this.completed = { (followed as? FakeVoice)?.on = true; completed() }; this.failed = failed
-            if (slowOpen) ready = prepared else prepared()
+            if (slowOpen) ready = { opened = true; prepared() } else { opened = true; prepared() }
         }
+        /** 2.10.3: prepared (a real voice drops a seek before then; only with [earlySeekDropped] here). */
+        var opened = false
         override fun start() { on = true }
         override fun pause() { on = false }
-        override fun seekTo(ms: Long) { at = ms }
+        override fun seekTo(ms: Long) { if (opened || !earlySeekDropped) at = ms }
         var volR = 1f
         var dur = 180_000L
         var followed: Voice? = null
@@ -110,6 +114,27 @@ class LocalPlaybackTest {
         assertEquals(listOf("Song 3", "Song 4"), s.upNext.map { it.title })
         assertEquals(ContextKind.ALBUM, s.context.kind); assertEquals("Album", s.context.name)
         assertTrue(p.owns); assertEquals(1, tookOver)
+    }
+
+    /**
+     * 2.10.3 (user 12-14 "넘어갈때마다 … 처음부터 재생됨"): a seek asked while the song is still opening (a song handed over
+     * from another Siren goes to its place right after the play) is made once it is ready, not dropped.
+     */
+    @Test fun aSeekWhileOpeningIsMadeOnceReady() {
+        slowOpen = true; earlySeekDropped = true
+        p.play(songs(), 0)
+        val v = now
+        p.seek(73_000)
+        assertEquals("not ready: the voice dropped it", 0L, v.at)
+        v.ready()
+        assertEquals(73_000L, v.at)
+        assertTrue(v.on)
+        // a seek once ready goes straight through; a later song's open starts clean
+        p.seek(80_000)
+        assertEquals(80_000L, v.at)
+        p.next()
+        now.ready()
+        assertEquals(0L, now.at)
     }
 
     @Test fun nextAndPreviousAsTheOldPlayer() {

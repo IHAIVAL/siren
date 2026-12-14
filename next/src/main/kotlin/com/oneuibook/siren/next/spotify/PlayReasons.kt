@@ -9,7 +9,8 @@ import java.util.Locale
  * code and reason are shown as before.
  */
 object PlayReasons {
-    enum class Kind { NOT_CONTROLLABLE, PREMIUM, RATE_LIMITED, NO_DEVICE, CANT_PLAY_THIS, NO_MORE_SONGS, SIGNED_OUT }
+    /** [REFUSED] (2.10.3): this phone's own player refused a command ("The operation is not allowed"). */
+    enum class Kind { NOT_CONTROLLABLE, PREMIUM, RATE_LIMITED, NO_DEVICE, CANT_PLAY_THIS, NO_MORE_SONGS, SIGNED_OUT, REFUSED }
 
     fun kind(code: Int, reason: String, message: String = ""): Kind? {
         val r = reason.uppercase(Locale.ROOT)
@@ -22,7 +23,15 @@ object PlayReasons {
             r == "NO_ACTIVE_DEVICE" -> Kind.NO_DEVICE
             r == "CONTEXT_DISALLOW" || r == "ENDLESS_CONTEXT" || r == "NO_SPECIFIC_TRACK" -> Kind.CANT_PLAY_THIS
             r == "NO_NEXT_TRACK" || r == "NO_PREV_TRACK" -> Kind.NO_MORE_SONGS
+            "operation is not allowed" in m -> Kind.REFUSED
             else -> null
         }
     }
+
+    /**
+     * 2.10.3 (user 12-14 "The operation is not allowed 토스트는?"): an error of this phone's own player while it is not the
+     * one playing (playback just moved to another device, and a command crossed it) is logged, not shown: the song plays
+     * on where it went.
+     */
+    fun quietPlayerError(kind: String, playingHere: Boolean): Boolean = kind == "playback_error" && !playingHere
 }

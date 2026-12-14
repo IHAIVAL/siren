@@ -110,6 +110,14 @@ class OutputsTest {
         assertTrue(Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tv), "me").none { it is Row.SirenHeader })
     }
 
+    /** 2.10.3 (user 12-14 screenshot): "다른 기기가 없어요" is not said under the user's other Sirens; the request limit still is. */
+    @Test fun noOtherDevicesIsNotSaidUnderMySirens() {
+        val rows = Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tabConnect), "me", sirens = listOf(tab))
+        assertTrue(rows.toString(), rows.none { it is Row.ConnectNote })
+        assertTrue(Row.ConnectNote(true) in Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, emptyList(), "me", connectLimited = true, sirens = listOf(tab)))
+        assertTrue(Row.ConnectNote(false) in Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, emptyList(), "me"))
+    }
+
     @Test fun theSirenThisIsTheRemoteOfIsChecked() {
         val rows = Outputs.rows(remoteOfTab, listOf(speaker), speaker, null, "me", spotify = false, sirens = listOf(tab))
         assertEquals(Row.Siren(tab, true), rows.first { it is Row.Siren })
