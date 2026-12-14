@@ -97,3 +97,4 @@
 128	2.10.4	55e6416	2026-12-14T15:00:24Z	siren-2.10.4-b128-55e6416.apk	2.10.5: a shared playlist handed to another Siren starts there at its place, and the device it left puts its queue away
 129	2.10.5	83bf8a7	2026-12-14T16:00:38Z	siren-2.10.5-b129-83bf8a7.apk	2.10.5: VERSION and progress note
 131	2.10.5	4ef570c	2026-12-14T18:48:33Z	siren-2.10.5-b131-4ef570c.apk	2.11.0: the hand-over tests drain only the frames, not the app's main looper
+132	2.11.0	487f04f	2026-12-14T19:58:39Z	siren-2.11.0-b132-487f04f.apk	2.11.0: VERSION (Siren hand-over protocol changed; Connect 2fxw6r @4ef570c1)
