@@ -405,8 +405,14 @@ fun PlayerScreen(
         val motionClips by app.motion.ready.collectAsState()
         // (b83 item 4: with Settings > 디버그 "Canvas 대신 움직이는 커버 우선" on, the moving cover wins where both are kept)
         val motionFirst = com.oneuibook.siren.next.settings.Looks.motionFirst
-        val clips = remember(canvasClips, motionClips, motionFirst) {
-            if (motionClips.isEmpty()) canvasClips else if (motionFirst) canvasClips + motionClips else motionClips + canvasClips
+        // (2.9.5, user 12-14 "영상 끄면 그것도 꺼지는거야": the Canvas setting rules the Canvas clips, the moving covers'
+        // own switch the moving covers; the ⋮ "Canvas 잠시 끄기" stills both, as before)
+        val canvasOn = com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
+        val motionOn = com.oneuibook.siren.next.settings.Looks.appleMotion && !com.oneuibook.siren.next.settings.CanvasLook.offForNow
+        val canvasShown = if (canvasOn) canvasClips else emptyMap()
+        val motionShown = if (motionOn) motionClips else emptyMap()
+        val clips = remember(canvasShown, motionShown, motionFirst) {
+            if (motionShown.isEmpty()) canvasShown else if (motionFirst) canvasShown + motionShown else motionShown + canvasShown
         }
         val coverPicked by app.canvas.covers.collectAsState()
         val clipShow = rememberClipShow(app.clips)
@@ -419,8 +425,8 @@ fun PlayerScreen(
         // (b65 user "폰 가로만!!": no Canvas on a phone or cover screen on its side; the 폴드 울트라 and the tablet on theirs
         // keep it. 2.9.1, user 12-14 "커버 가로화면에서는 애니메이션 커버 작동 안하네" and "ㅇㅇ" to "움직이는 커버만 가로에서도":
         // the moving cover plays there, on the cover. Was: no clip at all on its side)
-        val clipsHere = if (kind == WindowKind.PHONE_SIDE) motionClips else clips
-        val shownClip = shownId?.let { clipsHere[it] }?.takeIf { com.oneuibook.siren.next.settings.CanvasLook.clipsOn() }
+        val clipsHere = if (kind == WindowKind.PHONE_SIDE) motionShown else clips
+        val shownClip = shownId?.let { clipsHere[it] }
         val clipOpen = motion.open.value > 0.001f && power?.isPowerSaveMode != true
         val front = lifeState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
         val clipActive = clipOpen && front
@@ -428,7 +434,7 @@ fun PlayerScreen(
         val playingNow = s.playback.playing
         // (b67 N2/N3: the stills of the shown song's clip and its neighbours', read while the player is open)
         // (12-08: also off while the ⋮ "Canvas 잠시 끄기" stands)
-        val clipsOn = com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
+        val clipsOn = canvasOn || motionOn
         // (b68 J4: the song a slide brings in keeps its still while the slide stands, and the stills stay read while the
         // player is shut, so it opens again on the clip's first picture, not on the cover)
         val nearClips = if (!clipsOn) emptyList() else

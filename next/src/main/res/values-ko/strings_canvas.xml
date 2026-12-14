@@ -16,5 +16,5 @@
     <string name="canvas_pos_main">메인 화면</string>
     <string name="canvas_pos_note">플레이어 조작부 위 빈 공간에서 영상이 서는 자리예요. 0 %는 맨 위, 100 %는 조작부 바로 위예요. 영상이 그 공간보다 짧을 때만 움직여요.</string>
     <string name="apple_motion">Apple Music 움직이는 커버</string>
-    <string name="apple_motion_note">Canvas가 없는 곡은 앨범에 움직이는 커버가 있으면 Apple Music의 것을 커버 자리에 소리 없이 틀어요. 로그인 없이 Apple의 공개 앨범 페이지에서 찾고, 위의 Canvas 설정(끔, Wi-Fi에서만)을 따라요.</string>
+    <string name="apple_motion_note">앨범에 움직이는 커버가 있으면 Apple Music의 것을 커버 자리에 소리 없이 틀어요. Canvas가 있는 곡은 Canvas가 먼저이고, Canvas를 보여 주지 않는 휴대폰 가로 화면에서는 움직이는 커버가 나와요. 로그인 없이 Apple의 공개 앨범 페이지에서 찾아요. 이 스위치로만 켜고 끄며, 모바일 데이터에서는 Canvas가 \"항상\"일 때만 받아요.</string>
 </resources>

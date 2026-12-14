@@ -22,7 +22,7 @@ class AlbumNotesTest {
         val read = ArrayList<String>()
         var answer: (String) -> Triple<AppleMotion.Notes?, String, Boolean> = { Triple(AppleMotion.Notes("Made-up short.", "Made-up long.", "editorialNotes"), "", false) }
         val motion = MotionStore(File(dir, "m"), { it.run() }, albumOf = { MotionStore.Look(null) }, squareOf = { MotionStore.Look(null) },
-            asking = { true }, canvasSaid = { null }, clock = { now }, recordFile = File(dir, MotionStore.RECORD))
+            asking = { true }, clock = { now }, recordFile = File(dir, MotionStore.RECORD))
         fun store() = AlbumNotes(File(dir, AlbumNotes.FILE), { it.run() }, albumOf = { k, f -> motion.appleAlbum(k, f) },
             read = { id -> read += id; answer(id) }, asking = { asking }, clock = { now })
     }

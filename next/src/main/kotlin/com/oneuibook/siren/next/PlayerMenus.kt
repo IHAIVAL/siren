@@ -204,7 +204,11 @@ class PlayerMenus(
         if (item != null && ItemMenu.webUrl(uri) != null) e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(activity, item)) menu.say(R.string.action_failed) }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
         // (Canvas, T3: on every screen, only for a song with a clip; the two-column player has no tap for it)
-        if ((app.canvas.ready.value[t.id] ?: app.motion.ready.value[t.id]) != null && com.oneuibook.siren.next.settings.CanvasLook.clipsOn()) {
+        // (2.9.5: a Canvas clip under the Canvas setting, a moving cover under its own switch)
+        val canvasHere = app.canvas.ready.value[t.id] != null && com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
+        val motionHere = app.motion.ready.value[t.id] != null && com.oneuibook.siren.next.settings.Looks.appleMotion &&
+            !com.oneuibook.siren.next.settings.CanvasLook.offForNow
+        if (canvasHere || motionHere) {
             val covered = t.id in app.canvas.covers.value
             e += MenuEntry(str(if (covered) R.string.canvas_show_clip else R.string.canvas_show_cover), if (covered) BIcon.VIDEO else BIcon.ALBUM) {
                 app.canvas.showCover(t.id, !covered)

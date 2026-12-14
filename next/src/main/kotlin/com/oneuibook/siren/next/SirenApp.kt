@@ -688,7 +688,9 @@ class SirenApp : Application() {
             val noNet = ci || android.os.Build.FINGERPRINT == "robolectric"
             val country = { appleCountry() }
             val canvasMode = { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) }
-            val shows = { !noNet && prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.APPLE_MOTION, true) && canvasMode() != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF }
+            // (2.9.5, user 12-14 "영상 끄면 그것도 꺼지는거야": the moving covers' own switch only; Canvas off no longer
+            // turns them off. Off a metered network unless Canvas is set to "항상")
+            val shows = { !noNet && prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.APPLE_MOTION, true) }
             // (b97, user 12-12 "bitchord 구현법을 참고해 걍 안되는건 전부" and "항상" to the card: Apple's catalog with the
             // web player's anonymous token always first (art/AppleWeb.kt, CLAUDE.md's exception), the public page after it)
             val web = com.oneuibook.siren.next.art.AppleWeb
@@ -705,12 +707,9 @@ class SirenApp : Application() {
                     val (url, why, retry) = am.squareAnywhere(album, country(), if (noNet) null else { id, c -> web.albumSquare(id, c, lang) })
                     com.oneuibook.siren.next.art.MotionStore.Look(url, why, retry)
                 },
-                asking = { shows() && !(canvasMode() == com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI && (cm == null || cm.isActiveNetworkMetered)) },
+                asking = { shows() && !(canvasMode() != com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS && (cm == null || cm.isActiveNetworkMetered)) },
                 shows = shows,
-                canvasSaid = { id -> canvas.saidFor(id) },
-                first = { prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.MOTION_FIRST, false) },
                 recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.MotionStore.RECORD))
-            canvas.onAsked = { main.post { motion.follow(store.value) } }
             // (b83 item 8: the notes from the album's public page in the device's language; never a web player token. The
             // Apple Music page's own MusicKit went with Apple Music playback)
             notes = com.oneuibook.siren.next.art.AlbumNotes(java.io.File(filesDir, com.oneuibook.siren.next.art.AlbumNotes.FILE), Executors.newSingleThreadExecutor(),

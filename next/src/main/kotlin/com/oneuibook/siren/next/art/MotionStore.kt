@@ -16,8 +16,10 @@ import java.util.concurrent.Executor
  * M1–M6; user 12-12 "움직이는 커버 활성화햤어??" / "ㅇㅇ 다 추가해"): the square moving cover of a song's album, kept
  * as a silent clip like a Canvas one and shown in the cover's own place ([Clip.onCover]).
  *
- *  - M5 (user's card 12-08 "Canvas 먼저, 없으면 애플"): a Spotify song is looked up only once Canvas has said it has none
- *    ([canvasSaid] false); an Apple Music song at once. Other sources are left out.
+ *  - Which songs: Spotify songs and YouTube Music songs with an album name, looked up whether they have a Canvas or not
+ *    (2.9.5, user 12-14 "지금 캔버스 있으면 움직이는 커버를 아예 안가져와서 가로에서 움직이는 커버가 안뜨고": a phone on
+ *    its side shows no Canvas but does show the moving cover). The player still shows a Canvas first where it shows one
+ *    (M5, user's card 12-08 "Canvas 먼저, 없으면 애플"); that choice is made there, not here.
  *  - M2 the album: [albumOf] (an Apple song's own album; a Spotify one by its ISRC through the Apple page's own MusicKit
  *    when both are at hand, else the iTunes album search with the artist and the album name both the same).
  *  - M1 its square cover's master playlist: [squareOf] (b97, user "항상": Apple's catalog with the web player's anonymous
@@ -26,7 +28,8 @@ import java.util.concurrent.Executor
  *    at most [MAX_BYTES]; its sound track taken off and its first picture kept, as a Canvas clip. Kept per Apple album
  *    (one file for all its songs) in [dir]; past [MAX_TOTAL] the ones longest unused go. A song or album with none is
  *    written down and not asked again for [NONE_MS]; a fault is asked again after [RETRY_MS].
- *  - The Canvas setting rules it too: off is off, "Wi-Fi only" asks nothing on a metered network ([asking]).
+ *  - Its own switch rules it, not the Canvas one (2.9.5, user "영상 끄면 그것도 꺼지는거야"); [asking] keeps it off a
+ *    metered network unless Canvas is set to "항상".
  *
  * [Look]: what a step found — the value, or none ([Look.retry] false: written down), or a fault ([Look.retry] true).
  */
@@ -36,14 +39,10 @@ class MotionStore(
     private val albumOf: (Track) -> Look,
     private val squareOf: (String) -> Look,
     private val fileOf: (String) -> Pair<AppleMotion.OneFile?, String> = AppleMotion::oneFile,
-    /** Whether anything is asked now: the setting on, Canvas not off, not on a metered network under "Wi-Fi only". */
+    /** Whether anything is asked now: the setting on, and not on a metered network unless Canvas is set to "항상". */
     private val asking: () -> Boolean,
-    /** Whether a kept cover is shown at all (the setting on and Canvas not off). */
+    /** Whether a kept cover is shown at all (the setting on). */
     private val shows: () -> Boolean = asking,
-    /** Canvas's word on a Spotify song: true a clip, false none, null not known yet. */
-    private val canvasSaid: (TrackId) -> Boolean?,
-    /** b83 item 4 (a switch for testing): asked without waiting for Canvas's word, and shown over a Canvas. */
-    private val first: () -> Boolean = { false },
     private val fetch: (String, File, Long) -> CanvasStore.Fetched = CanvasStore::download,
     private val strip: (File, File) -> IntArray? = { a, b -> ClipStrip.videoOnly(a, b) },
     private val firstPicture: (File, File) -> Boolean = { a, b -> ClipStrip.firstPicture(a, b) },
@@ -75,8 +74,7 @@ class MotionStore(
         if (!asking()) return
         val todo = synchronized(this) {
             want.filter { t ->
-                t.id !in made.value && t.id !in pending && clock() >= (later[t.id] ?: 0L) &&
-                    (first() || canvasSaid(t.id) == false)
+                t.id !in made.value && t.id !in pending && clock() >= (later[t.id] ?: 0L)
             }.onEach { pending += it.id }
         }
         if (todo.isEmpty()) { trimMemory(want.map { it.id }); return }

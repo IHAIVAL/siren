@@ -15,9 +15,9 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * 2.5.2 M1–M5 (user 12-12 "ㅇㅇ 다 추가해"): Apple Music's moving covers kept per album, Canvas first (a Spotify song only
- * once Canvas has said none), none and faults written down apart, the setting obeyed. (The Apple Music songs these
- * tests played went with Apple Music playback, 12-12: [nc] is a Spotify song whose Canvas said none.)
+ * 2.5.2 M1–M5 (user 12-12 "ㅇㅇ 다 추가해"): Apple Music's moving covers kept per album, none and faults written down
+ * apart, the setting obeyed; since 2.9.5 asked whether the song has a Canvas or not. [nc] names kept from when a Spotify
+ * song was asked only once its Canvas said none.
  */
 @RunWith(RobolectricTestRunner::class)
 class MotionStoreTest {
@@ -25,8 +25,6 @@ class MotionStoreTest {
         val dir: File = Files.createTempDirectory("motion").toFile()
         var now = 1_000_000_000L
         var asking = true
-        var first = false
-        val canvas = HashMap<TrackId, Boolean?>()
         val albumsAsked = ArrayList<String>()
         val squaresAsked = ArrayList<String>()
         val fetched = ArrayList<String>()
@@ -38,8 +36,6 @@ class MotionStoreTest {
             squareOf = { a -> squaresAsked += a; square(a) },
             fileOf = { _ -> AppleMotion.OneFile("https://mvod.itunes.apple.com/a/clip.mp4", 1080, 1080) to "" },
             asking = { asking },
-            canvasSaid = { canvas[it] ?: if (it.local.startsWith(NO_CANVAS)) false else null },
-            first = { first },
             fetch = { u, f, _ -> fetched += u; if (fetchResult == CanvasStore.Fetched.OK) f.writeBytes(ByteArray(100)); fetchResult },
             strip = { s, d -> s.copyTo(d, true); intArrayOf(1080, 1080) },
             firstPicture = { _, d -> d.writeBytes(byteArrayOf(1)); true },
@@ -61,28 +57,14 @@ class MotionStoreTest {
         assertTrue(File(r.dir, "1649434996.jpg").isFile)
     }
 
-    @Test fun canvasFirst() {
+    /**
+     * 2.9.5 (user 12-14 "지금 캔버스 있으면 움직이는 커버를 아예 안가져와서 가로에서 움직이는 커버가 안뜨고"): a song with a
+     * Canvas, or one Canvas has not answered for, gets its moving cover too; the player picks which one shows. Replaces
+     * canvasFirst (asked only once Canvas said none) and theDebugSwitchAsksOverCanvas (that switch now only orders the two).
+     */
+    @Test fun aSongWithACanvasGetsItsMovingCoverToo() {
         val r = Rig()
         val s = sp("4uLU6hMCjMI75M1A2tKUQC")
-        // (Canvas has not answered yet, or has a clip: Apple is not asked)
-        r.store.follow(state(s))
-        r.canvas[s.id] = true
-        r.store.follow(state(s))
-        assertTrue(r.albumsAsked.isEmpty())
-        assertNull(r.store.ready.value[s.id])
-        // (Canvas said none: Apple's cover)
-        r.canvas[s.id] = false
-        r.store.follow(state(s))
-        assertEquals(listOf(s.id.value), r.albumsAsked)
-        assertTrue(r.store.ready.value[s.id]!!.onCover)
-    }
-
-    /** b83 item 4: Settings > 디버그 "Canvas 대신 움직이는 커버 우선" asks without waiting for Canvas, a clip or not. */
-    @Test fun theDebugSwitchAsksOverCanvas() {
-        val r = Rig()
-        r.first = true
-        val s = sp("4uLU6hMCjMI75M1A2tKUQC")
-        r.canvas[s.id] = true
         r.store.follow(state(s))
         assertEquals(listOf(s.id.value), r.albumsAsked)
         assertTrue(r.store.ready.value[s.id]!!.onCover)
