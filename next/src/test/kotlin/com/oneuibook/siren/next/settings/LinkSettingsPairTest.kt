@@ -65,6 +65,9 @@ class LinkSettingsPairTest {
         val p = link.pairing.value
         assertTrue("showing a code after the tap: $p", p is Link.Pairing.Showing)
         val code = (p as Link.Pairing.Showing).code
+        // (the page redraws on a later frame: CI's slower machine needed more than the first settle)
+        var tries = 0
+        while (tries++ < 40 && texts().none { it.replace(" ", "") == code }) settle()
         assertTrue("the code on the page: ${texts()}", texts().any { it.replace(" ", "") == code })
         ShadowLooper.idleMainLooper(3000, TimeUnit.MILLISECONDS)
         settle()
