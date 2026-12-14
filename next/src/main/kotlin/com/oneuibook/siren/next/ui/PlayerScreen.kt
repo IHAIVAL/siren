@@ -999,6 +999,8 @@ fun PlayerScreen(
             val previewStyle = remember(version, mainScreen) {
                 LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = false)))
             }
+            // (2.10.3: the phone-on-its-side pill's own size, Settings > 가사 > 가로 화면 미리보기)
+            val pillStyle = remember(version) { LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.SIDE_PREVIEW)) }
             if (words != null) {
                 val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
                 val korean = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ko"
@@ -1023,7 +1025,7 @@ fun PlayerScreen(
                         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                     }.tap { motion.toggleLyrics() }
                     // (b83 item 1: a phone on its side shows the raised block's one-line pill over the full card instead)
-                    if (lay.previewPill) LyricPill(pre, lpos, at, PILL_STYLE, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open))
+                    if (lay.previewPill) LyricPill(pre, lpos, at, pillStyle, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open))
                     else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it })
                 }
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
@@ -1071,7 +1073,7 @@ fun PlayerScreen(
                     LyricsWord(androidx.compose.ui.res.stringResource(R.string.lyrics_looking),
                         Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
                             alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
-                        }.tap { motion.toggleLyrics() }, if (lay.previewPill) PILL_STYLE else previewStyle)
+                        }.tap { motion.toggleLyrics() }, if (lay.previewPill) pillStyle else previewStyle)
                 val inK = LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)
                 if (inK > 0.004f && lay.lyrics.h > 1f) {
                     val box = lay.lyrics.let { b -> LBox(b.l, b.t, b.r, minOf(b.b, lay.lyricsFoot ?: b.b)) }
@@ -1345,8 +1347,6 @@ private const val BACK_FADE = 24f
 private const val WAIT_SP = 20f
 internal const val TAG_PAGE_WAIT = "lyrics_wait"
 internal const val TAG_LINK_LYRICS = "lyrics_link"
-/** The phone-on-its-side pill's line: the raised block's (its row's text size at [RAISED_LINE_K]). */
-private val PILL_STYLE = (com.oneuibook.siren.next.layout.PlateauRows.MINI_PILL_H * com.oneuibook.siren.next.layout.PlateauRows.LYRIC_SP).let { sp -> LyricsStyle(sp * RAISED_LINE_K, sp * 0.8f) }
 /** The player out of the way of a page that opens (old leaveForPage / close()). */
 private fun leave(motion: PlayerMotion, kind: WindowKind) {
     motion.run(motion.sheet, 0f)

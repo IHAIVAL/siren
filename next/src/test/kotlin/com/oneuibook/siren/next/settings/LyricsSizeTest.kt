@@ -19,6 +19,11 @@ class LyricsSizeTest {
         assertEquals(26f, lp.sp(LyricsPrefs.Size.COVER_PAGE))
         assertEquals(32f, lp.sp(LyricsPrefs.Size.MAIN_PREVIEW))
         assertEquals(28f, lp.sp(LyricsPrefs.Size.MAIN_PAGE))
+        // (2.10.3, user 12-14 "요건 글자 너무 작네ㅡ 이것도 조절기능?": the phone-on-its-side line, as the cover screen's preview)
+        assertEquals(26f, lp.sp(LyricsPrefs.Size.SIDE_PREVIEW))
+        lp.setSp(LyricsPrefs.Size.SIDE_PREVIEW, 30f)
+        assertEquals("its own setting", 30f, lp.sp(LyricsPrefs.Size.SIDE_PREVIEW))
+        assertEquals(26f, lp.sp(LyricsPrefs.Size.COVER_PREVIEW))
     }
 
     @Test fun aSavedPercentBecomesTheSizeItDrew() {

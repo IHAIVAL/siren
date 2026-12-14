@@ -302,4 +302,5 @@
     <string name="panel_expand_note">When the player stands beside the pages (split view), opening one of them widens the player to the whole screen.</string>
     <string name="album_like">Like on Spotify</string>
     <string name="album_unlike">Remove Spotify like</string>
+    <string name="lyrics_size_side_preview">Lyrics preview on a phone on its side</string>
 </resources>

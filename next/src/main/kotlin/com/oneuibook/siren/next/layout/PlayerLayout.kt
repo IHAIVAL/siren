@@ -787,8 +787,11 @@ object Layout {
         // (the user's card said lyrics need a sign there, "이럼 가사가 있다는걸 알려줄 방법이 필요해": the raised block's
         // one-line pill, MINI_LINE_GAP over the card, never over the status bar + 4dp: shorter there (its line drawn
         // smaller, as the raised block's), left out under PILL_MIN (폴드 울트라's cover screen on its side has 31dp)
+        // 2.10.3, user 12-14 "요건 글자 너무 작네ㅡ 이것도 조절기능?": the line has its own size now (Settings > 가사,
+        // 26sp at first), so the box takes the whole room up to the status bar + 4dp, its line at its foot; it was one
+        // raised-block row tall, MINI_PILL_H, the line shrunk into it)
         val pillB = r.card.t - PlateauRows.MINI_LINE_GAP
-        val pillT = maxOf(pillB - PlateauRows.MINI_PILL_H, top + 4f)
+        val pillT = top + 4f
         val restPreview = if (!side) r.preview
             else if (pillB - pillT < PILL_MIN) Box(r.preview.l, pillB, r.preview.r, pillB)
             else Box(r.preview.l, pillT, r.preview.r, pillB)

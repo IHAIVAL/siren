@@ -302,4 +302,5 @@
     <string name="panel_expand_note">스플릿뷰에서 가사, 곡 정보, 다음 재생을 열면 플레이어가 전체화면으로 넓어져요.</string>
     <string name="album_like">Spotify에 좋아요</string>
     <string name="album_unlike">Spotify 좋아요 취소</string>
+    <string name="lyrics_size_side_preview">가로 화면 미리보기</string>
 </resources>

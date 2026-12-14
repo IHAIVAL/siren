@@ -638,8 +638,10 @@ class LayoutTest {
             assertTrue("$win the pill", l.previewPill)
             assertEquals("$win the pill's foot", l.plateau.t - PlateauRows.MINI_LINE_GAP, l.preview.b, 0.01f)
             val room = l.plateau.t - PlateauRows.MINI_LINE_GAP - (win.insets.top + 4f)
-            val h = if (room < Layout.PILL_MIN) 0f else minOf(PlateauRows.MINI_PILL_H, room)
-            assertEquals("$win the pill one line tall, shorter under the status bar", h, l.preview.h, 0.01f)
+            // (2.10.3, user 12-14 "요건 글자 너무 작네": the whole room up to the status bar + 4dp, for a line of its own size;
+            // was one raised-block row tall)
+            val h = if (room < Layout.PILL_MIN) 0f else room
+            assertEquals("$win the pill up to the status bar", h, l.preview.h, 0.01f)
             assertTrue("$win the pill clear of the status bar", l.preview.h == 0f || l.preview.t >= win.insets.top + 4f - 0.01f)
         }
     }
