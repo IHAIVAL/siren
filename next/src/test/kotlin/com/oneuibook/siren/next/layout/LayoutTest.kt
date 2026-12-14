@@ -646,7 +646,7 @@ class LayoutTest {
 
     /**
      * 2.5.0 round Q2 (user 12-09, a bar phone on its side with the lyrics): the strip in the right half, the same margin
-     * from the window's edge and from its middle; the first line under the list / Aa / Sing row. User 12-12 "하단바는 앨범
+     * from the window's edge and from its middle (2.9.4: from right after the card instead); the first line under the list / Aa / Sing row. User 12-12 "하단바는 앨범
      * 크기만!": the folded card is the cover's width, under it (was: the strip's width, in the left half).
      */
     @Test fun phoneOnItsSideLyricsBarsMatch() {
@@ -655,7 +655,11 @@ class LayoutTest {
             val mid = win.w / 2f
             val m = Classic.TWO_COL_M
             assertTrue("$win card ${l.plateau} under the cover ${l.cover}", near(l.plateau.l, maxOf(l.cover.l, m)) && near(l.plateau.r, l.cover.r))
-            assertTrue("$win strip ${l.strip}", near(l.strip.l, mid + m) && near(l.strip.r, win.w - m))
+            // (2.9.4, user 12-14 "지금 재생중 정렬" + "ㅇㅇ" to the mockup: the strip starts right after the card, 2 × TWO_COL_M,
+            // no empty middle; the lyric lines keep the right half. Was: the strip from the middle + TWO_COL_M)
+            assertTrue("$win strip ${l.strip} after the card ${l.plateau}", near(l.strip.l, minOf(l.plateau.r + 2f * m, mid + m)) && near(l.strip.r, win.w - m) &&
+                l.strip.l < mid)
+            assertTrue("$win the lines in the right half ${l.lyrics}", l.lyrics.l >= mid)
             assertTrue("$win the lines under the buttons ${l.lyrics} ${l.chips}", l.lyrics.t >= l.chips.b - Layout.CHIP_FOOT - 0.5f)
         }
     }

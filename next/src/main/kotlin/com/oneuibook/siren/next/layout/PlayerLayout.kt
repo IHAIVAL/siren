@@ -735,15 +735,19 @@ object Layout {
             // the right, so the two differed in width and in margins)
             val mid = pane.l + pane.w / 2f
             val m2 = Classic.TWO_COL_M
-            strip = Box(mid + m2, r.strip.t, pane.r - m2, r.strip.b)
             // (user 12-12 "하단바는 앨범 크기만!": the folded card as wide as the cover over it, under it; it ran from the
             // window's edge to the middle, wider than the cover on both sides. Q2's same width as the strip is undone)
             // (at least TWO_COL_M from the window's edge where the cover reaches it)
             card = Box(maxOf(cover.l, pane.l + m2), r.strip.t, cover.r, r.strip.t + PlateauRows.FOLD_H)
+            // (2.9.4, user 12-14 "지금 재생중 정렬" and "ㅇㅇ" to the mockup: the strip starts 2 × TWO_COL_M after the card,
+            // no empty middle between them; its right end as before. Was 2.5.0 Q2: from the middle + TWO_COL_M)
+            val rightCol = mid + m2
+            strip = Box(minOf(card.r + 2f * m2, rightCol), r.strip.t, pane.r - m2, r.strip.b)
             // (old paneInset on a phone's side: the panel 16dp outside the strip's edges, which stand in the right column
             // (at most PHONE_STRIP_MAX wide); tied to the window's right edge it came 14dp further right than old on
-            // 폴드 울트라's cover screen, and Aa / Sing with it: Ally QA 12-06)
-            lyricsBox = Box(strip.l - PANEL_IN, lyricsTop, strip.r + PANEL_IN, strip.t - 8f)
+            // 폴드 울트라's cover screen, and Aa / Sing with it: Ally QA 12-06. 2.9.4: the lines keep the right half's
+            // column, from the middle, not the strip's new left end)
+            lyricsBox = Box(rightCol - PANEL_IN, lyricsTop, strip.r + PANEL_IN, strip.t - 8f)
         }
         // (old wide lyrics: ≡ Aa Sing in one row with the player's ⋮, ending just left of its dots, on its middle;
         // diff item 25: Sing ran under ⋮)
