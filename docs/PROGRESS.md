@@ -5792,3 +5792,31 @@ VERSION 2.9.0(새 기능). 연결 코드는 `SecureVault`에, 기능은 기본 �
   `PlateauShotTest.theSmallPlateauDrawsTitleAndArtistNotTheOutput`(픽셀). 일부러 바꾼 기대값: `LayoutTest` 태블릿 카드 높이
   `COMPACT_H`, 1:1:1에서 카드 위치(차이만큼 아래)와 커버 위치(차이의 반만큼 아래). 전체 단위 1,369 통과.
 - [실기기] 탭 S10+ 가로 가사 화면, 다음 재생·곡 정보 칸: 제목·아티스트·음질, 큰 ⏮⏯⏭, 기기 이름 없음, 커버와 겹치지 않음.
+
+### 위젯 하나로: 크기에 따라 바 ↔ 카드 (12-14, `claude/project-thread-emjyj6`, 기준 `lrksn9` @3d1ec01)
+
+사용자 12-14 10:18 KST "위젯...4×1 4×4가 따로가 아니라 걍 사이즈 변경으로 되게".
+
+- 위젯 목록에는 Siren 위젯 **하나**(`NowPlayingCard`, 이름 "Siren 지금 재생 중")만 나옴. 놓으면 4×4 카드, 세로로 줄여 한두 줄 높이가 되면
+  바(`CardLook.bar`), 다시 늘리면 카드(`CardLook.views`). 가로·세로 모두 크기 조절, 최소 180×40dp(한 칸 높이).
+- 기준: 위젯의 **세운 상태 높이**(`OPTION_APPWIDGET_MAX_HEIGHT`)가 `WidgetShape.CARD_MIN_DP` = 200dp 이상이면 카드, 아래면 바. 200은
+  카드의 예전 최소 크기(그보다 작으면 커버·글자·버튼이 안 들어감). 폰을 눕혀도 모양이 바뀌지 않게 세운 높이만 봄. 런처가 크기를
+  안 알려 주면 예전대로(카드 위젯은 카드, 바 위젯은 바).
+- 방식: 앱이 위젯마다 크기를 보고 한 레이아웃을 골라 그림(`WidgetShape.split`). 크기를 바꾸면 런처가 부르는
+  `onAppWidgetOptionsChanged` → 앱이 돌고 있으면 플레이어에서 바로 다시 그림(`nudge`, 새로 카드가 된 위젯은 가사를 지금 줄로 맞춤),
+  아니면 저장해 둔 스냅샷으로 그림(`NowPlayingWidget.stored`). 크기별 RemoteViews 맵(Android 12)은 쓰지 않음: 1초 재생 부분·가사
+  줄은 한 레이아웃의 작은 업데이트이고, 런처는 그 작은 업데이트를 마지막 전체 그림에 합쳐서 받으므로(깜빡임 버그) 위젯 하나에 레이아웃
+  하나가 단순함. 남겨 두는 동작(one-shot) 추가 없음.
+- 이미 홈 화면에 놓인 위젯: 옛 바 위젯(`NowPlayingWidget`)은 매니페스트에 그대로 두고 `widgetFeatures="hide_from_picker"`로 목록에서만
+  숨김. 리소스 모양도 가로·세로 크기 조절로 바꿔서, 옛 바를 늘리면 카드가 되고 옛 카드를 줄이면 바가 됨(같은 규칙).
+- 문자열: `widget_card_name` 지움(세 언어), `widget_card_description`을 하나 된 위젯 설명으로.
+- 테스트 `WidgetShapeTest` 6개: 높이 기준, 카드 위젯을 줄이면 바·늘리면 카드(실제 앱의 follow 경로로), 옛 바를 늘리면 카드·줄이면 바,
+  두 제공자 위젯이 모양별로 나뉨, 스냅샷 그림도 크기를 따름, 목록에는 카드만·둘 다 양방향 크기 조절·최소 40dp.
+- 여기서 확인: 로컬 `:next:testDebugUnitTest --tests 'com.oneuibook.siren.next.widget.*'` 34개 통과(CardLook 21, WidgetShape 6,
+  WidgetSnapshot 7). 이 클라우드에서는 InnerTubeX를 JitPack 대신 태그 v0.7.0을 직접 빌드해 mavenLocal에 둠(저장소 밖).
+
+[실기기] 확인:
+- [ ] 위젯 목록에 Siren 위젯이 하나만 보임
+- [ ] 놓으면 카드, 세로로 한 줄까지 줄이면 바, 다시 늘리면 카드 (폰, 폴드 울트라 안쪽 화면)
+- [ ] 예전에 놓은 바·카드 위젯이 그대로 보이고, 크기를 바꾸면 위처럼 바뀜
+- [ ] 두 줄 높이에서 바/카드 중 어느 쪽이 나오는지 (200dp 기준이 맞는지)
