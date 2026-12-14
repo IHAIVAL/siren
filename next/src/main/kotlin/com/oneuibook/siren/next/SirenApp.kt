@@ -473,7 +473,7 @@ class SirenApp : Application() {
             }
             override fun onNoState() = spotify.onSdkLost()
             override fun onError(kind: String, message: String) {
-                if (com.oneuibook.siren.next.spotify.PlayReasons.quietPlayerError(kind, spotify.inAppActive)) {
+                if (com.oneuibook.siren.next.spotify.PlayReasons.quietPlayerError(kind, spotify.inAppActive) || (kind == "playback_error" && spotify.quietErrors())) {
                     com.oneuibook.siren.next.playback.EventLogs.connect.add("in-app player $kind, not shown (not playing here)")
                     return
                 }
@@ -593,7 +593,9 @@ class SirenApp : Application() {
             val here = spotify.inAppActive && !play.localOwns
             // (a stand-in is being looked up: the song shown is the one looked for, not Spotify's)
             if (looking) return
-            if (t == null || t.id.source != com.oneuibook.siren.next.state.Source.SPOTIFY || !here) { listFallback.away(); return }
+            // (2.11.0: a remote of another Siren plays nothing here: the song shown is that device's)
+            val remoteHere = ::link.isInitialized && link.remote.on
+            if (t == null || t.id.source != com.oneuibook.siren.next.state.Source.SPOTIFY || !here || remoteHere) { listFallback.away(); return }
             val fb = com.oneuibook.siren.next.ytm.YtmFallback
             fun uriOf(x: com.oneuibook.siren.next.state.Track) = "spotify:track:" + x.id.local
             val next = s.upNext.filter { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }

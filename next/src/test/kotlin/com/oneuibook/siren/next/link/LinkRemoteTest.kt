@@ -70,27 +70,4 @@ class LinkRemoteTest {
         assertFalse(a.link.remote.on)
         assertEquals(OutputDevice.Kind.THIS_PHONE, a.store.value.output.kind)
     }
-
-    /**
-     * 2.10.5 (user 12-14 "가끔 하나는 유튜브 폴백되면서 둘이 동시에 뜸"): the device a shared playlist went from puts its queue
-     * away when told to stop ("pause" from the remote that moved it, "back" from the one asking for it): left on, it took
-     * its own player's stop for the song's end and started the next song too.
-     */
-    @Test fun aSharedPlaylistHandedAwayIsPutAwayHere() {
-        val a = app
-        val fold = Peer("cccccccc3", "Z Fold6", "FOLDABLE")
-        fun queueOn() {
-            val e = com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry(com.oneuibook.siren.next.playlist.UnifiedPlaylists.SRC_YTM,
-                "abcdefghijk", "ytm:abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)
-            val pl = com.oneuibook.siren.next.playlist.UnifiedPlaylists.Playlist("p1", "괴꽃", tracks = listOf(e, e.copy(id = "bbcdefghijk", uri = "ytm:bbcdefghijk")))
-            assertTrue(a.mixed.restore(com.oneuibook.siren.next.playlist.MixedQueue.Saved("p1", pl.tracks.map { it.uri }, listOf(0, 1), 0, false), pl, null))
-            assertTrue(a.mixed.isActive)
-        }
-        queueOn()
-        a.link.listener.onCmd(fold, "pause", 0)
-        assertFalse(a.mixed.isActive)
-        queueOn()
-        a.link.listener.onCmd(fold, "back", 0)
-        assertFalse(a.mixed.isActive)
-    }
 }

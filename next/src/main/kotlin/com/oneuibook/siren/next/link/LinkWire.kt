@@ -8,7 +8,11 @@ import org.json.JSONObject
  * later PC Siren can speak it too.
  *
  *  - `here`  who this device is and what it plays now ([Peer]); sent on connecting and when it changes.
- *  - `take`  "play this here": a [LinkSession]; `back` true when it is the answer to a give-back.
+ *  - `take`  "play this here": a [LinkSession]; `back` true when it is the answer to a give-back; `hid` the hand-over's
+ *            id, `watch` whether the sender becomes this device's remote (2.11.0).
+ *  - `got`   (2.11.0, Prism's ack) "I have hand-over `hid`": the sender stops at once.
+ *  - `hand`  (2.11.0) a remote to the device it controls: "hand your song to `to`"; with `done`, that device to its
+ *            remotes: "it went to `to`".
  *  - `watch` "I am your remote now" (on) / no longer (off): the device playing sends `state` to its watchers.
  *  - `state` the playing device's [LinkSession] as it is now (the next songs, the place, its time).
  *  - `cmd`   a remote's button: toggle, next, prev, seek (ms), shuffle, repeat, jump (index in 이어서 재생), back.
@@ -21,6 +25,8 @@ object LinkWire {
     const val WATCH = "watch"
     const val STATE = "state"
     const val CMD = "cmd"
+    const val GOT = "got"
+    const val HAND = "hand"
     const val DIG = "dig"
     const val DOC = "doc"
 

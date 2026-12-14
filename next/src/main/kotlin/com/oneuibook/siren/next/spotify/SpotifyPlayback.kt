@@ -132,6 +132,8 @@ class SpotifyPlayback(
         /** 2.10.5: a refused seek this recent is sent again ([retryRefusedSeek]), this much later. */
         const val SEEK_RETRY_WINDOW_MS = 3_000L
         const val SEEK_RETRY_MS = 1_000L
+        /** 2.11.0: how long the player's errors after [pauseOwn] are not said. */
+        const val QUIET_MS = 4_000L
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     }
 
@@ -207,6 +209,27 @@ class SpotifyPlayback(
         }
         yielded = true
     }
+
+    /**
+     * 2.11.0: this phone's own player stops if it plays (another Siren has the song now, or this device became a remote);
+     * nothing is asked of Spotify, which would stop the account's playback where it plays now.
+     */
+    fun pauseOwn() {
+        if (!device.ready) return
+        quietUntil = clock() + QUIET_MS
+        val last = lastSdk ?: return
+        if (last.third) return
+        lastCommand = clock()
+        device.togglePlay(true, 0)
+        store.update { if (inAppActive) it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) else it }
+    }
+
+    @Volatile private var quietUntil = Long.MIN_VALUE / 2
+    /**
+     * 2.11.0: just after [pauseOwn] the player may refuse that pause (the account's playback is already elsewhere): its
+     * error is not said.
+     */
+    fun quietErrors(): Boolean = clock() < quietUntil
 
     /** The in-app device is the one playing. */
     val inAppActive: Boolean get() = device.ready && reportedDevice?.id == device.deviceId
@@ -714,7 +737,7 @@ class SpotifyPlayback(
         val remote = reportedDevice?.takeIf { !here && it.id != device.deviceId && !wasYielded && st.playback.playing &&
             st.track?.id?.source == com.oneuibook.siren.next.state.Source.SPOTIFY }
         if (remote != null) { playThere(seq, remote, body, fallback, single); return }
-        startHere(seq, body, fallback, single)
+        startHere(seq, body, fallback, single, only = here)
     }
 
     /**
@@ -767,7 +790,12 @@ class SpotifyPlayback(
     }
 
     /** A new play on this phone's in-app device (the play's sequence number [seq]). */
-    private fun startHere(seq: Int, body: String, fallback: String?, single: String?) {
+    /**
+     * [only]: a play that must sound on this phone's own player (another Siren's hand-over, 2.11.0 as Prism's
+     * overrideStartGuard): with no in-app player it fails here, never going out without a device (Spotify would play it
+     * on the device active now: the one that handed it over).
+     */
+    private fun startHere(seq: Int, body: String, fallback: String?, single: String?, only: Boolean = false) {
         device.wake()
         val st = store.value
         val wasHere = inAppActive && st.playback.playing
@@ -783,7 +811,7 @@ class SpotifyPlayback(
                 recoverNoDevice("PUT", "/me/player/play", body, restart = true) { p -> if (p != null) failedPlay(p) else played(seq, device.deviceId) }
                 return@whenReady
             }
-            if (here == null) { send(null); return@whenReady }
+            if (here == null) { if (only) failedPlay(Problem(0)) else send(null); return@whenReady }
             reportedDevice = Device(here, inAppName, "Smartphone", active = true)
             endFadeId = null
             device.switchTrack(wasHere, st.track?.id?.local.orEmpty()) { send(here) }

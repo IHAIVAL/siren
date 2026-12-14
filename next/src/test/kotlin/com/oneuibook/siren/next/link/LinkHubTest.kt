@@ -68,6 +68,31 @@ class LinkHubTest {
         assertEquals("Racing Into The Night", a.peers.value.single().title)
     }
 
+    /** 2.11.0 (Prism's handoff): a hand-over's id and whether the sender watches, its answer, and a remote's "hand there". */
+    @Test fun aHandOverItsAnswerAndARemotesAskArrive() {
+        val a = hub("aaaaaaaa1"); val b = hub("bbbbbbbb2")
+        a.me = Peer("aaaaaaaa1", "S20"); b.me = Peer("bbbbbbbb2", "탭 S10+", "TABLET")
+        val logA = ArrayList<String>(); val logB = ArrayList<String>()
+        b.listener = object : LinkHub.Listener {
+            override fun onHandOver(from: Peer, s: LinkSession, back: Boolean, hid: String, watch: Boolean) { logB += "take ${s.current.title} $back $hid $watch" }
+            override fun onHand(from: Peer, to: String, done: Boolean) { logB += "hand $to $done" }
+        }
+        a.listener = object : LinkHub.Listener {
+            override fun onGot(from: Peer, hid: String) { logA += "got ${from.id} $hid" }
+            override fun onHand(from: Peer, to: String, done: Boolean) { logA += "hand $to $done" }
+        }
+        wire(a, b)
+        a.take("bbbbbbbb2", song, back = true, hid = "h1234", watch = false)
+        a.handTo("bbbbbbbb2", "cccccccc3")
+        b.got("aaaaaaaa1", "h1234")
+        b.handTo("aaaaaaaa1", "cccccccc3", done = true)
+        // (not a device id: dropped)
+        b.handTo("aaaaaaaa1", "../x")
+        pump()
+        assertEquals(listOf("take Idol true h1234 false", "hand cccccccc3 false"), logB)
+        assertEquals(listOf("got bbbbbbbb2 h1234", "hand cccccccc3 true"), logA)
+    }
+
     @Test fun aDeviceWithAnotherCodeIsNeverListed() {
         val a = hub("aaaaaaaa1"); val stranger = hub("cccccccc3", "23456789ABCDEFGHJKLN")
         val heard = Heard().also { a.listener = it }

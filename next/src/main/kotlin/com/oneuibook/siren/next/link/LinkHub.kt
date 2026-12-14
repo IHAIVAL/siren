@@ -27,6 +27,18 @@ class LinkHub(
 
     interface Listener {
         fun onTake(from: Peer, s: LinkSession, back: Boolean) {}
+        /**
+         * 2.11.0: a `take` with its hand-over id [hid] (answer it with [got]; "" from a remote's own new play) and whether
+         * the sender becomes this device's remote ([watch]). By default the plain [onTake].
+         */
+        fun onHandOver(from: Peer, s: LinkSession, back: Boolean, hid: String, watch: Boolean) = onTake(from, s, back)
+        /** 2.11.0: [from] has the hand-over [hid] (Prism's ack): the sender stops now. */
+        fun onGot(from: Peer, hid: String) {}
+        /**
+         * 2.11.0: a remote asks the device it controls to hand its song to [to]; [done]: that device says it did (sent to
+         * its remotes, which follow the song).
+         */
+        fun onHand(from: Peer, to: String, done: Boolean) {}
         fun onState(from: Peer, s: LinkSession) {}
         fun onWatch(from: Peer, on: Boolean) {}
         fun onCmd(from: Peer, cmd: String, arg: Long) {}
@@ -96,7 +108,11 @@ class LinkHub(
         val p = l.peer?.takeIf { it.id == from } ?: return
         l.heard = clock()
         when (kind) {
-            LinkWire.TAKE -> LinkWire.session(o.optJSONObject("s"))?.let { listener.onTake(p, it, o.optBoolean("back")) }
+            LinkWire.TAKE -> LinkWire.session(o.optJSONObject("s"))?.let {
+                listener.onHandOver(p, it, o.optBoolean("back"), o.optString("hid").take(32), o.optBoolean("watch", true))
+            }
+            LinkWire.GOT -> o.optString("hid").takeIf { it.isNotEmpty() }?.let { listener.onGot(p, it.take(32)) }
+            LinkWire.HAND -> o.optString("to").takeIf { Peer.validId(it) }?.let { listener.onHand(p, it, o.optBoolean("done")) }
             LinkWire.STATE -> LinkWire.session(o.optJSONObject("s"))?.let { listener.onState(p, it) }
             LinkWire.WATCH -> listener.onWatch(p, o.optBoolean("on"))
             LinkWire.CMD -> listener.onCmd(p, o.optString("c"), o.optLong("arg"))
@@ -104,7 +120,10 @@ class LinkHub(
         }
     }
 
-    fun take(to: String, s: LinkSession, back: Boolean = false) = send(to, LinkWire.TAKE, JSONObject().put("s", LinkWire.json(s)).put("back", back))
+    fun take(to: String, s: LinkSession, back: Boolean = false, hid: String = "", watch: Boolean = true) =
+        send(to, LinkWire.TAKE, JSONObject().put("s", LinkWire.json(s)).put("back", back).put("hid", hid).put("watch", watch))
+    fun got(to: String, hid: String) = send(to, LinkWire.GOT, JSONObject().put("hid", hid))
+    fun handTo(to: String, target: String, done: Boolean = false) = send(to, LinkWire.HAND, JSONObject().put("to", target).put("done", done))
     fun state(to: String, s: LinkSession) = send(to, LinkWire.STATE, JSONObject().put("s", LinkWire.json(s)))
     fun watch(to: String, on: Boolean) = send(to, LinkWire.WATCH, JSONObject().put("on", on))
     fun cmd(to: String, cmd: String, arg: Long = 0) = send(to, LinkWire.CMD, JSONObject().put("c", cmd).put("arg", arg))

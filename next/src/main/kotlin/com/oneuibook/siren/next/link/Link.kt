@@ -184,7 +184,7 @@ class Link(private val app: SirenApp) {
     }
 
     private fun wanted(): Boolean = on && paired() && permitted() &&
-        (app.onScreen || app.store.value.playback.playing || remote.on || watchers.isNotEmpty() || pending != null)
+        (app.onScreen || app.store.value.playback.playing || remote.on || watchers.isNotEmpty() || handing != null)
 
     /** The app came on screen, something started playing, a setting changed: start if wanted; stop later if not. */
     fun wake() {
@@ -233,6 +233,13 @@ class Link(private val app: SirenApp) {
         val t = app.store.value.track
         if (remote.on || t == null || t.id.source != Source.SPOTIFY) return@Runnable
         app.spotify.refresh(force = true)
+    }
+
+    /** (tests: [h] as this device's talk to the others, with no network) */
+    internal fun hubForTest(h: LinkHub) {
+        hub = h
+        h.listener = listener
+        h.me = me()
     }
 
     /** The devices in reach that [LinkShare] was told of. */
@@ -304,89 +311,84 @@ class Link(private val app: SirenApp) {
         return LinkSessions.spotify(st, now, clk, myId, next = max - 1)
     }
 
-    /** This phone's own sound stops (before a remote's view is laid over the store: it reads what plays here). */
+    /**
+     * This phone's own sound stops: its own players only (2.10.3: never Spotify's `/me/player/pause`, which stops the
+     * account's playback wherever it plays now).
+     */
     private fun pauseHere() {
-        val st = app.store.value
-        if (app.local.owns || (app.mixed.isActive && st.track?.id?.source?.phonePlayer == true)) app.local.pauseNow()
-        else if (app.spotify.inAppActive && st.playback.playing) app.spotify.toggle()
+        app.local.pauseNow()
+        app.spotify.pauseOwn()
     }
 
     /**
-     * 2.10.5: what plays here went to another Siren: this phone's sound stops ([pauseHere]) and the shared playlist's
-     * queue here is put away. Left on, it read this player's stop (Spotify gives the account's playback to the other
-     * device) as the song's end and started the next song here too (user 12-14 "가끔 하나는 유튜브 폴백되면서 둘이 동시에
-     * 뜸": the playlist's next song, a YouTube Music one; "폴드6는 안넘어감": a Spotify one, taken back from the device
-     * it went to). The other device sends the list back when it is asked back.
+     * 2.11.0 (Prism's handoff, user 12-15 "프리즘꺼 넘기기 좀 봐야할거같은데"): what played here went to another Siren, or
+     * this device is a remote now: nothing plays here and nothing here waits to play. Its own sound stops ([pauseHere]),
+     * the shared playlist's queue and 폴백 모드's stand-in list are put away. Left on, they read this player's stop
+     * (Spotify gives the account's playback to the other device) as a song's end and started the next song here too
+     * (user 12-14 "둘이 동시에 뜸", "폴드6는 안넘어감").
      */
-    private fun letGo() {
+    private fun emptyHere() {
         pauseHere()
         app.mixed.clearActive()
         app.play.standIn?.clear()
     }
 
-    // ---------------------------------------------------------------- the output list's picks
-
-    /** [spotify]: handed over as a Spotify transfer (2.10.3, [LinkHand.bySpotify]): Spotify itself stops it where it was. */
-    private class Pending(val peer: String, val fromRemote: String?, val spotify: Boolean = false)
-    private var pending: Pending? = null
-    private val pendingFailed = Runnable {
-        val p = pending ?: return@Runnable
-        pending = null
-        // (asked to tell its state for a transfer that never showed there: not any more)
-        if (p.spotify && remote.peer?.id != p.peer) hub?.watch(p.peer, false)
-        say(app.getString(R.string.link_hand_failed, hub?.peer(p.peer)?.name ?: ""))
-    }
-
-    /** "내 Siren 기기" row picked while something is here: it goes on over there (plan §5, 넘김). */
-    fun hand(peer: Peer) {
-        val h = hub ?: return
-        val s = current() ?: run { attach(peer); return }
-        if (LinkHand.bySpotify(s.owner, peer.spotifyDevice, SpotifyWebDevice.deviceId)) handSpotify(h, peer, s) else sendOver(h, peer, s)
-    }
-
-    /** The song list goes over and that Siren starts it (YouTube Music, song files, shared playlists; Spotify without a player there). */
-    private fun sendOver(h: LinkHub, peer: Peer, s: LinkSession) {
-        pending = Pending(peer.id, remote.peer?.id)
-        h.take(peer.id, s)
-        main.removeCallbacks(pendingFailed)
-        main.postDelayed(pendingFailed, HAND_MS)
-    }
+    // ---------------------------------------------------------------- handing over (Prism's handoff)
 
     /**
-     * 2.10.3 (user card "Spotify 넘기기로"): a Spotify song moves to that Siren's own player by Spotify itself, place, queue
-     * and shuffle kept; that Siren is asked for its state (this device becomes its remote once it answers). Refused at
-     * once (its player's id went stale): the song list goes over instead.
+     * A hand-over sent and not answered yet: [hid] its id, [to] the device asked to play [s]. [back]: the answer to that
+     * device's "back" (this one stays empty after it). [forRemote]: a remote of this device asked for it (its "hand"):
+     * this one stays empty and the remote follows the song there.
      */
-    private fun handSpotify(h: LinkHub, peer: Peer, s: LinkSession) {
-        pending = Pending(peer.id, remote.peer?.id, spotify = true)
-        h.watch(peer.id, true)
-        main.removeCallbacks(pendingFailed)
-        main.postDelayed(pendingFailed, HAND_MS)
-        app.spotify.transfer(com.oneuibook.siren.next.spotify.Device(peer.spotifyDevice, peer.name, "Computer"), play = s.playing) {
-            main.post { if (pending?.peer == peer.id && pending?.spotify == true) { hub?.let { sendOver(it, peer, s) } } }
-        }
+    private class Handing(val hid: String, val to: Peer, val s: LinkSession, val back: Boolean, val forRemote: String?)
+    private var handing: Handing? = null
+    private val handFailed = Runnable {
+        val h = handing ?: return@Runnable
+        handing = null
+        // (nothing changed here: it plays on)
+        if (h.forRemote == null) say(app.getString(R.string.link_hand_failed, h.to.name))
+    }
+
+    /** What plays here goes to [to]: it answers "got" at once and only then does this device stop (Prism's ack). */
+    private fun sendHand(to: Peer, s: LinkSession, back: Boolean, forRemote: String?) {
+        val h = hub ?: return
+        val hid = newId()
+        handing = Handing(hid, to, s, back, forRemote)
+        main.removeCallbacks(handFailed)
+        if (!h.take(to.id, s, back = back, hid = hid, watch = !back && forRemote == null)) { main.post(handFailed); return }
+        main.postDelayed(handFailed, GOT_MS)
+        wake()
+    }
+
+    /** [to] has the song: nothing plays here any more; this device becomes its remote when the user handed it from here. */
+    private fun handed(h: Handing) {
+        emptyHere()
+        // (the remotes of this device follow the song there)
+        val talk = hub
+        for (w in watchers.toList()) talk?.handTo(w, h.to.id, done = true)
+        watchers.clear()
+        if (!h.back && h.forRemote == null) remote.begin(h.to, h.s)
+    }
+
+    /** "내 Siren 기기" row picked while something is here (or this device is a remote): it goes on over there (plan §5, 넘김). */
+    fun hand(peer: Peer) {
+        val h = hub ?: return
+        if (remote.on) { remote.moveTo(peer); return }
+        val s = current() ?: run { attach(peer); return }
+        sendHand(peer, s, back = false, forRemote = null)
+        h.me = me()
     }
 
     /** Nothing here and [peer] has a song: this device becomes its remote (붙기). */
     fun attach(peer: Peer) {
-        val h = hub ?: return
         if (remote.on) remote.end(true)
         remote.begin(peer, null)
-        h.watch(peer.id, true)
     }
 
-    /** "이 휴대폰" while this device is a remote: the other device's playback comes back here (돌려받기). */
+    /** "이 휴대폰" while this device is a remote: the other device hands its playback back here (돌려받기). */
     fun giveBack() {
         val p = remote.peer
         val h = hub
-        // (2.10.3: a Spotify song comes back by Spotify's own transfer, place and queue kept, also from a device gone away)
-        val last = remote.last
-        if (last != null && p != null && SpotifyWebDevice.ready && LinkHand.bySpotify(last.owner, p.spotifyDevice, SpotifyWebDevice.deviceId)) {
-            val playing = app.store.value.playback.playing
-            remote.end(true)
-            app.spotify.takeHere(playing)
-            return
-        }
         if (p == null || h == null || !h.send(p.id, LinkWire.CMD, org.json.JSONObject().put("c", "back").put("arg", 0))) {
             // (the other device is gone: what was last heard of it plays here)
             remote.resumeHere()
@@ -395,28 +397,45 @@ class Link(private val app: SirenApp) {
 
     // ---------------------------------------------------------------- what the others say
 
+    /** Hand-overs taken lately (the same one never starts twice). */
+    private val taken = LinkedHashSet<String>()
+
     /** (internal: the tests say what another Siren says) */
     internal val listener = object : LinkHub.Listener {
-        override fun onTake(from: Peer, s: LinkSession, back: Boolean) {
-            if (back) { if (remote.peer?.id == from.id) remote.end(false) ; startHere(s); return }
-            if (remote.on) remote.end(true)
-            watchers += from.id
+        override fun onHandOver(from: Peer, s: LinkSession, back: Boolean, hid: String, watch: Boolean) {
+            // (answered at once, before anything starts: the sender stops on it)
+            if (hid.isNotEmpty()) {
+                hub?.got(from.id, hid)
+                if (!taken.add(hid)) return
+                while (taken.size > 32) taken.remove(taken.first())
+            }
+            if (back) { if (remote.peer?.id == from.id) remote.end(false) }
+            else if (remote.on) remote.end(true)
+            // (a new song here: whatever waited to play here goes; the sender watches it when it is its remote now)
+            handing?.let { handing = null; main.removeCallbacks(handFailed) }
+            if (watch) watchers += from.id
             startHere(s)
             wake()
         }
 
+        override fun onGot(from: Peer, hid: String) {
+            val h = handing?.takeIf { it.hid == hid && it.to.id == from.id } ?: return
+            handing = null
+            main.removeCallbacks(handFailed)
+            handed(h)
+        }
+
+        override fun onHand(from: Peer, to: String, done: Boolean) {
+            if (done) { if (remote.peer?.id == from.id) remote.followed(to); return }
+            // (a remote of this device picked [to]: what plays here goes there, and that remote follows it)
+            if (from.id !in watchers) return
+            val target = hub?.peer(to) ?: return
+            val s = current() ?: return
+            if (to == from.id) { sendHand(target, s, back = true, forRemote = null); return }
+            sendHand(target, s, back = false, forRemote = from.id)
+        }
+
         override fun onState(from: Peer, s: LinkSession) {
-            val p = pending
-            if (p != null && p.peer == from.id) {
-                pending = null
-                main.removeCallbacks(pendingFailed)
-                // (2.10.3: after a Spotify transfer Spotify has already stopped it where it was; a pause sent through
-                // Spotify there would stop it on the new device: one account plays in one place)
-                if (p.fromRemote != null && p.fromRemote != from.id) { if (!p.spotify) hub?.cmd(p.fromRemote, "pause"); remote.end(true) }
-                else if (!remote.on && !p.spotify) letGo()
-                remote.begin(from, s)
-                return
-            }
             if (remote.peer?.id == from.id) remote.update(from, s)
         }
 
@@ -428,20 +447,18 @@ class Link(private val app: SirenApp) {
             val play = app.play
             when (cmd) {
                 "toggle" -> play.toggle()
-                // (2.10.3: only this device's own sound; Spotify's pause (`/me/player/pause`) would stop the account's
-                // playback, which the device the song was just handed to plays now)
-                "pause" -> letGo()
                 "next" -> play.next()
                 "prev" -> play.previous()
                 "seek" -> play.seek(arg.coerceAtLeast(0))
                 "shuffle" -> play.toggleShuffle()
                 "repeat" -> play.cycleRepeat()
                 "jump" -> app.playFromQueue(arg.toInt())
+                // (the remote wants it there: handed over as any hand-over; this device is empty once it answers)
                 "back" -> {
-                    val s = current() ?: return
-                    hub?.take(from.id, s, back = true)
+                    val p = hub?.peer(from.id) ?: return
                     watchers -= from.id
-                    letGo()
+                    val s = current() ?: return
+                    sendHand(p, s, back = true, forRemote = null)
                 }
             }
         }
@@ -451,7 +468,7 @@ class Link(private val app: SirenApp) {
         override fun onGone(p: Peer) {
             watchers -= p.id
             if (remote.peer?.id == p.id) remote.lost()
-            if (pending?.peer == p.id) main.post(pendingFailed)
+            if (handing?.to?.id == p.id) main.post(handFailed)
         }
     }
 
@@ -590,6 +607,9 @@ class Link(private val app: SirenApp) {
         override val on: Boolean get() = peer != null
 
         fun begin(p: Peer, s: LinkSession?) {
+            // (2.11.0: a remote plays nothing itself and has nothing waiting to play: only the other device's view and
+            // its buttons)
+            emptyHere()
             peer = p
             orphan = false
             hub?.watch(p.id, true)
@@ -633,6 +653,39 @@ class Link(private val app: SirenApp) {
             hub?.cmd(p.id, c, arg)
         }
 
+        /** The device this remote asked to hand its song to (2.11.0), until the device playing says it went. */
+        private var moving: String? = null
+        private val moveFailed = Runnable {
+            val to = moving ?: return@Runnable
+            moving = null
+            say(app.getString(R.string.link_hand_failed, hub?.peer(to)?.name.orEmpty()))
+        }
+
+        /**
+         * Another Siren picked while this one is a remote: the device playing is asked to hand its song there (as its
+         * own hand-over: it stops once that one has it), and this remote then follows the song ([followed]).
+         */
+        fun moveTo(to: Peer) {
+            val p = peer ?: return
+            if (to.id == p.id) return
+            if (orphan) { val s = last ?: return; end(false); sendHand(to, s.copy(positionMs = s.positionAt(wall()), atMs = wall()), back = false, forRemote = null); return }
+            if (hub?.handTo(p.id, to.id) != true) { lost(); return }
+            moving = to.id
+            main.removeCallbacks(moveFailed)
+            main.postDelayed(moveFailed, MOVE_MS)
+        }
+
+        /** The device this one controlled handed its song to [to]: this remote is [to]'s now, the song shown as last heard. */
+        fun followed(to: String) {
+            moving = null
+            main.removeCallbacks(moveFailed)
+            val target = hub?.peer(to)
+            if (target == null || to == myId) { end(false); return }
+            val s = last
+            if (s == null) { end(false); attach(target); return }
+            begin(target, s)
+        }
+
         /** A row of 이어서 재생 tapped: that song over there. */
         fun jump(i: Int) { peer?.let { hub?.cmd(it.id, "jump", i.toLong()) } }
 
@@ -672,6 +725,8 @@ class Link(private val app: SirenApp) {
             val p = peer ?: return
             if (tell && !orphan) hub?.watch(p.id, false)
             peer = null; last = null; shown = null; orphan = false
+            moving = null
+            main.removeCallbacks(moveFailed)
             app.store.pin = null
             app.store.update { it.copy(output = OutputDevice.THIS_PHONE, playback = it.playback.copy(playing = false)) }
             hub?.me = me()
@@ -687,7 +742,10 @@ class Link(private val app: SirenApp) {
         const val PREF_NAME = "link_name"
         const val PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
         const val IDLE_MS = 60_000L
-        const val HAND_MS = 8_000L
+        /** 2.11.0: how long a hand-over waits for the other device's "got" (Prism's ack); nothing changes here without it. */
+        const val GOT_MS = 5_000L
+        /** 2.11.0: how long a remote waits for the device it controls to say its song went where the remote asked. */
+        const val MOVE_MS = 12_000L
         const val STATE_EVERY_MS = 10_000L
         const val RESOLVE_MS = 6_000L
         /** 2.10.3: after another Siren's playback changed, `/me/player` this much later ([followMoved]). */
