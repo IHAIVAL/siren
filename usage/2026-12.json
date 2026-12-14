@@ -1,7 +1,7 @@
 {
  "month": "2026-12",
- "usd": 1.3871,
- "summaries": 15,
+ "usd": 1.5102,
+ "summaries": 16,
  "days": {
   "2026-12-02": {
    "reports": 2,
@@ -54,9 +54,10 @@
    }
   },
   "2026-12-14": {
-   "reports": 2,
+   "reports": 3,
    "models": {
-    "SM-F956N": 2
+    "SM-F956N": 2,
+    "SM-X826N": 1
    }
   }
  },
