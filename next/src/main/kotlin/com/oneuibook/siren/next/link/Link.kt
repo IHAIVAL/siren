@@ -311,6 +311,19 @@ class Link(private val app: SirenApp) {
         else if (app.spotify.inAppActive && st.playback.playing) app.spotify.toggle()
     }
 
+    /**
+     * 2.10.5: what plays here went to another Siren: this phone's sound stops ([pauseHere]) and the shared playlist's
+     * queue here is put away. Left on, it read this player's stop (Spotify gives the account's playback to the other
+     * device) as the song's end and started the next song here too (user 12-14 "가끔 하나는 유튜브 폴백되면서 둘이 동시에
+     * 뜸": the playlist's next song, a YouTube Music one; "폴드6는 안넘어감": a Spotify one, taken back from the device
+     * it went to). The other device sends the list back when it is asked back.
+     */
+    private fun letGo() {
+        pauseHere()
+        app.mixed.clearActive()
+        app.play.standIn?.clear()
+    }
+
     // ---------------------------------------------------------------- the output list's picks
 
     /** [spotify]: handed over as a Spotify transfer (2.10.3, [LinkHand.bySpotify]): Spotify itself stops it where it was. */
@@ -382,7 +395,8 @@ class Link(private val app: SirenApp) {
 
     // ---------------------------------------------------------------- what the others say
 
-    private val listener = object : LinkHub.Listener {
+    /** (internal: the tests say what another Siren says) */
+    internal val listener = object : LinkHub.Listener {
         override fun onTake(from: Peer, s: LinkSession, back: Boolean) {
             if (back) { if (remote.peer?.id == from.id) remote.end(false) ; startHere(s); return }
             if (remote.on) remote.end(true)
@@ -399,7 +413,7 @@ class Link(private val app: SirenApp) {
                 // (2.10.3: after a Spotify transfer Spotify has already stopped it where it was; a pause sent through
                 // Spotify there would stop it on the new device: one account plays in one place)
                 if (p.fromRemote != null && p.fromRemote != from.id) { if (!p.spotify) hub?.cmd(p.fromRemote, "pause"); remote.end(true) }
-                else if (!remote.on && !p.spotify) pauseHere()
+                else if (!remote.on && !p.spotify) letGo()
                 remote.begin(from, s)
                 return
             }
@@ -416,7 +430,7 @@ class Link(private val app: SirenApp) {
                 "toggle" -> play.toggle()
                 // (2.10.3: only this device's own sound; Spotify's pause (`/me/player/pause`) would stop the account's
                 // playback, which the device the song was just handed to plays now)
-                "pause" -> pauseHere()
+                "pause" -> letGo()
                 "next" -> play.next()
                 "prev" -> play.previous()
                 "seek" -> play.seek(arg.coerceAtLeast(0))
@@ -427,7 +441,7 @@ class Link(private val app: SirenApp) {
                     val s = current() ?: return
                     hub?.take(from.id, s, back = true)
                     watchers -= from.id
-                    pauseHere()
+                    letGo()
                 }
             }
         }
@@ -514,11 +528,18 @@ class Link(private val app: SirenApp) {
         } else {
             val at = r.entries.indexOfFirst { it.first >= s.index }.takeIf { it >= 0 } ?: run { say(app.getString(R.string.link_nothing_playable)); return }
             val pl = UnifiedPlaylists.Playlist("link." + s.playlistId.ifEmpty { "x" }, s.contextName, tracks = r.entries.map { it.second })
+            val first = r.entries[at].second
+            val same = r.entries[at].first == s.index
+            // (2.10.5: a Spotify first song starts at the session's place in the play itself, as [startSpotify]; the seek
+            // sent after it came while the song still loaded, was refused and it played from 0, user "이거 뜨면서
+            // 처음으로 돌아감")
+            val spotifyFirst = first.source == UnifiedPlaylists.SRC_SPOTIFY
+            val startMs = if (spotifyFirst && same) s.positionAt(wall()).coerceAtLeast(0) else 0L
             // (2.10.3: its first song, if a Spotify one, on this device's own player, as [startSpotify])
             app.spotify.playNextHere()
-            app.mixed.play(pl, at, false)
-            val id = r.entries[at].second.trackId() ?: return
-            afterStart(id, if (r.entries[at].first == s.index) s else s.copy(positionMs = 0, atMs = 0))
+            app.mixed.play(pl, at, false, startMs)
+            val id = first.trackId() ?: return
+            afterStart(id, if (same) s else s.copy(positionMs = 0, atMs = 0), placed = spotifyFirst)
         }
     }
 

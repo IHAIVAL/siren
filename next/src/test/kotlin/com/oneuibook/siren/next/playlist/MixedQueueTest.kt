@@ -34,7 +34,7 @@ class MixedQueueTest {
         var router: (() -> Unit)? = null
         override fun localPlayable(e: Entry) = e.id !in gone
         override fun playLocal(e: Entry, sourceUri: String, title: String) { router?.invoke(); log += "local:${e.id}@$sourceUri/$title" }
-        override fun playSpotify(uri: String) { router?.invoke(); log += uri }
+        override fun playSpotify(uri: String, positionMs: Long) { router?.invoke(); log += if (positionMs > 0) "$uri@$positionMs" else uri }
         override fun playYtm(e: Entry, sourceUri: String, title: String) { router?.invoke(); log += "ytm:${e.id}@$sourceUri" }
         override fun loggedIn() = signedIn
         override fun findLocal(e: Entry) = localSame
@@ -224,6 +224,8 @@ class MixedQueueTest {
         q.play(pl, 0, false)
         now += 2_000
         q.onSpotifyState("sp1", false, 10_000, 200_000, runNow)
+        // (2.10.5: the song played on to its end by the clock before the player said paused at 0)
+        now += 190_000
         q.onSpotifyState("sp1", true, 0, 200_000, runNow)
         assertEquals("local:22@upl:p1/Mix", b.log.last())
         // Spotify's last word on the song before, while the file plays, is left alone
@@ -236,6 +238,41 @@ class MixedQueueTest {
         q.onSpotifyState("sp1", true, 0, 200_000, runNow)
         assertEquals(2, q.index)
         assertEquals(3, b.log.size)
+    }
+
+    /**
+     * 2.10.5 (user 12-14 "가끔 하나는 유튜브 폴백되면서 둘이 동시에 뜸", "폴드6는 안넘어감"; self tests 23:19: the Tab, the S20
+     * and the Fold each started the playlist's next song, a YouTube Music one): a pause at 0 in the middle of the song is
+     * another device taking the account's playback, not its end; the next song does not start here.
+     */
+    @Test fun aPauseAtZeroMidSongIsAnotherDeviceTakingItNotTheEnd() {
+        q.play(pl, 0, false)
+        now += 2_000
+        q.onSpotifyState("sp1", false, 30_000, 200_000, runNow)
+        now += 20_000
+        q.onSpotifyState("sp1", true, 0, 200_000, runNow)
+        assertEquals(0, q.index)
+        assertEquals(listOf("spotify:track:sp1"), b.log)
+        // paused by the user at 120 s, a long while ago: the clock does not run on while paused
+        q.onSpotifyState("sp1", false, 120_000, 200_000, runNow)
+        q.onSpotifyState("sp1", true, 120_000, 200_000, runNow)
+        now += 600_000
+        q.onSpotifyState("sp1", true, 0, 200_000, runNow)
+        assertEquals(0, q.index)
+    }
+
+    /** 2.10.5: a shared playlist handed over from another Siren starts its Spotify song at the place it was at, in the play itself. */
+    @Test fun aHandedOverSpotifySongStartsAtItsPlace() {
+        q.play(pl, 2, false, startMs = 42_000)
+        assertEquals(listOf("spotify:track:sp3@42000"), b.log)
+        // started at 42 s and played on to its end: the pause at 0 is its end (the list's last song: it stops)
+        now += 2_000
+        q.onSpotifyState("sp3", false, 43_000, 180_000, runNow)
+        now += 140_000
+        q.onSpotifyState("sp3", true, 0, 180_000, runNow)
+        assertEquals(1, b.stops)
+        q.jumpTo(2)
+        assertEquals("played again later: from its beginning", "spotify:track:sp3", b.log.last())
     }
 
     @Test fun anEndSeenBeforeTheUserSkippedDoesNotSkipAgain() {

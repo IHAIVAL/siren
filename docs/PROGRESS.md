@@ -5978,3 +5978,26 @@ Gradle 클라이언트 id, 설정 줄)는 들어가지 않음. 기준 코드 lrk
 - 테스트: LayoutTest.phoneOnItsSideRestsOnTheFullCardWithThePill(칸이 상태바 아래까지), LyricsSizeTest(기본값 26, 설정 반영). 동작 검사(behaviour)는 이 클라우드 환경에서 네이티브 그래픽 충돌(FloatBuffer)로 끝까지 못 돌아 CI에 맡김.
 - 2.10.3(Connect 스레드 2fxw6r @34b2ed3e, CI 49274887706 green)을 병합한 위에 빌드.
 - [실기기] 폰 가로 플레이어에서 미리보기 글자 크기, 설정에서 바꿨을 때 반영, 긴 줄이 칸 안에 맞는지.
+
+### 2.10.5 (Connect 부분) 넘길 때 0초로 돌아감 + 토스트, 두 기기 동시 재생, 리모컨으로 넘긴 곡이 안 옮겨감 (12-14, 브랜치 `claude/project-thread-2fxw6r`, lrksn9 ac7b8f66 위)
+
+사용자 23:16 KST(2.10.4, S20 "이 휴대폰"): "이 휴대폰 재생기 오류: 재생기가 그 명령을 받지 않았어요…" 토스트와 함께 곡이 0:00으로; "가끔 하나는
+유튜브 폴백되면서 둘이 동시에 뜸"; "s20에서 s10 재생중인걸 리모컨으로 넘길 때, 폴드6는 안넘어감". 근거: 자가진단 3종 23:19(selftest-reports
+bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레이리스트 "괴꽃"(Spotify 곡 + YouTube Music 곡)이라 넘김은 Spotify
+넘기기(2.10.3)가 아니라 곡 목록 보내기(`sendOver`) 길로 갔다.
+- 원인 1 (0초 + 토스트): 받은 기기는 공용 플리를 0초부터 틀고, 재생기가 "playing 0.0s"를 처음 말하자마자(아직 불러오는 중) 위치로 seek.
+  재생기는 이 seek를 거절("The operation is not allowed" → 토스트)하고 곡은 0초부터 감(S20 seek(8253) 뒤 1.1s, 탭 seek(5673) 뒤 1.2s,
+  폴드 seek(4991) 뒤 1.2s. 2초 뒤 보낸 탭의 seek(145840)는 먹힘).
+- 원인 2 (동시 재생, 안 옮겨감): 넘겨 준 기기의 공용 플리 대기열이 그대로 켜져 있어, Spotify가 계정 재생을 새 기기로 옮기며 이 기기 재생기를
+  멈춘 것(0에서 멈춤)을 곡의 끝으로 읽고 다음 곡을 틀었다. 다음 곡이 YouTube Music이면 두 기기가 같이 울리고(탭·S20·폴드 셋 다
+  LEr8Z1tCSmk 시작, 탭·S20이 RhN3PZCgjiY를 같이 시작), Spotify 곡이면 새 기기에서 재생을 도로 가져와 "안 넘어감".
+- 수정: 공용 플리의 첫 Spotify 곡은 재생 요청 자체에 위치(`position_ms`)를 실어 시작(`MixedQueue.play(…, startMs)`, `Link.startResolved`),
+  seek 없음. 넘긴 곡이 이 기기에서 재생 중인지는 재생기가 위치가 실제로 흘렀다고 말한 뒤로 판단(`SpotifyPlayback.playsHere`의 `movedAt`).
+  거절된 seek(3초 안)는 1초 뒤 한 번 다시 보내고 토스트 없음(`retryRefusedSeek`). 넘겨 준 기기는 "pause"/"back"을 받거나 새 기기의 첫
+  상태를 받으면 소리를 멈추고 공용 플리 대기열과 폴백 대신 곡 목록을 내려놓음(`Link.letGo`). 공용 플리의 Spotify 곡이 0에서 멈춘 것은
+  시계로 곡 끝 8초 안까지 들었을 때만 끝(`MixedQueue.END_SLACK_MS`); 곡 중간이면 다른 기기가 가져간 것.
+- 테스트: SpotifyPlaybackTest.aSongStillLoadingIsNotPlayingYetAndARefusedSeekGoesAgainOnce, MixedQueueTest.aPauseAtZeroMidSongIsAnotherDeviceTakingItNotTheEnd,
+  aHandedOverSpotifySongStartsAtItsPlace, LinkRemoteTest.aSharedPlaylistHandedAwayIsPutAwayHere. MixedQueueTest.spotifyThenAFileThenSpotifyHandOverAtEachEnd는
+  "0에서 멈춤 = 끝" 앞에 곡이 끝까지 흐른 시간(190초)을 넣음(규칙 변경에 맞춘 것, 검사 내용은 같음).
+- [실기기] 공용 플리를 S20→탭, 탭을 리모컨(S20)으로 폴드에 넘기기, 이 휴대폰으로 돌려받기: 매번 이어서 재생(0초로 안 감), 토스트 없음,
+  넘겨 준 기기에서 다음 곡이 따로 시작하지 않음, YouTube Music 곡일 때도 한 기기만 울림.

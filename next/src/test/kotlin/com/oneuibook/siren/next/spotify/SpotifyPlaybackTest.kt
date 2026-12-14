@@ -830,6 +830,39 @@ class SpotifyPlaybackTest {
         assertFalse(pb.inAppActive)
     }
 
+    /**
+     * 2.10.5 (user 12-14 "이거 뜨면서 처음으로 돌아감", S20 self test 23:19: states "playing 0.0s" ×6, then seek(8253), then
+     * "playing 1.1s"): a handed-over song counts as playing here only once its place moves on; a seek the player refused
+     * while the song still loaded goes once more a second later, further on by the time passed, and the error is not said.
+     */
+    @Test fun aSongStillLoadingIsNotPlayingYetAndARefusedSeekGoesAgainOnce() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren (Galaxy S20)")) }
+        pb.refresh(force = true)
+        val since = clock
+        clock += 100
+        pb.onSdkState(sdk("T1", 0))
+        pb.onSdkState(sdk("T1", 0))
+        assertFalse("loading: \"playing 0.0s\" is not playing yet", pb.playsHere("T1", since))
+        clock += 1_000
+        pb.onSdkState(sdk("T1", 1_100))
+        assertTrue(pb.playsHere("T1", since))
+        assertFalse("another song", pb.playsHere("T2", since))
+
+        assertFalse("no seek of ours: the error is said", pb.retryRefusedSeek())
+        dev.calls.clear()
+        pb.seek(8_253)
+        clock += 300
+        assertTrue(pb.retryRefusedSeek())
+        runTimers(clock + SpotifyPlayback.SEEK_RETRY_MS)
+        assertEquals(dev.calls.toString(), listOf("seek 8253", "seek ${8_253 + 300 + SpotifyPlayback.SEEK_RETRY_MS}"), dev.calls.filter { it.startsWith("seek") })
+        assertFalse("once: a second refusal is said", pb.retryRefusedSeek())
+        // a seek refused long after it was sent is not ours to send again
+        pb.seek(20_000)
+        clock += SpotifyPlayback.SEEK_RETRY_WINDOW_MS + 1
+        assertFalse(pb.retryRefusedSeek())
+    }
+
     /** 2.10.3: a hand-over transfer Spotify refuses at once goes back to the caller (no "couldn't move" note); play as asked. */
     @Test fun refusedTransferGoesToTheCaller() {
         dev.ready = true; dev.deviceId = "PHONE"

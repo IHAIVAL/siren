@@ -129,6 +129,9 @@ class SpotifyPlayback(
         const val OWN_PAUSE_MS = 3_000L
         /** 2.10.3: how long [playNextHere] holds for the play it is meant for. */
         const val HERE_NEXT_MS = 10_000L
+        /** 2.10.5: a refused seek this recent is sent again ([retryRefusedSeek]), this much later. */
+        const val SEEK_RETRY_WINDOW_MS = 3_000L
+        const val SEEK_RETRY_MS = 1_000L
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     }
 
@@ -169,6 +172,15 @@ class SpotifyPlayback(
 
     /** When the in-app device last said it plays; and which play the "no sound" check belongs to. */
     @Volatile private var soundAt = Long.MIN_VALUE / 2
+    /**
+     * 2.10.5: when the in-app device last said its song moved on from one playing state to the next (clock ms). Its first
+     * states of a new play say "playing 0.0s" while the song still loads, and a seek sent then is refused ("The operation
+     * is not allowed", user 12-14 "이거 뜨면서 처음으로 돌아감").
+     */
+    @Volatile private var movedAt = Long.MIN_VALUE / 2
+    private var lastSdk: Triple<String, Long, Boolean>? = null
+    /** 2.10.5: the last seek on the in-app device (place, clock ms), sent again once if the device refused it. */
+    private var lastSeek: Pair<Long, Long>? = null
     @Volatile private var playSeq = 0
     /** Fade on play / pause (ms; Settings > 재생 > 일시정지·재생 페이드, old LocalMusic.PAUSE_FADE_MS). */
     val pauseFadeMs: Int get() = com.oneuibook.siren.next.local.LocalSound.pauseFadeMs(prefs)
@@ -380,6 +392,8 @@ class SpotifyPlayback(
         val mine = device.deviceId ?: return
         endFadeIn(s)
         if (!s.paused) soundAt = clock()
+        lastSdk?.let { (t, pos, paused) -> if (!s.paused && !paused && t == s.trackId && s.positionMs > pos) movedAt = clock() }
+        lastSdk = Triple(s.trackId, s.positionMs, s.paused)
         if (heard.first != s.trackId) heardFrom = clock()
         heard = if (heard.first == s.trackId) s.trackId to maxOf(heard.second, s.positionMs) else s.trackId to s.positionMs
         if (yielded) return
@@ -624,7 +638,7 @@ class SpotifyPlayback(
 
     fun seek(ms: Long) {
         optimistic { it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = clock()).seeked()) }
-        if (inAppActive) { device.seek(ms); expectState(); return }
+        if (inAppActive) { lastSeek = ms to clock(); device.seek(ms); expectState(); return }
         if (sessionCtl() && session.seek(ms)) return
         command("PUT", "/me/player/seek?position_ms=$ms")
     }
@@ -925,7 +939,27 @@ class SpotifyPlayback(
     }
 
     /** This phone's own player plays song [trackId] and has said so since [since] (clock ms; 2.10.3, a handed-over song). */
-    fun playsHere(trackId: String, since: Long): Boolean = inAppActive && heard.first == trackId && soundAt >= since
+    fun playsHere(trackId: String, since: Long): Boolean = inAppActive && heard.first == trackId && soundAt >= since && movedAt >= since
+
+    /**
+     * 2.10.5: the in-app device refused a command ([PlayReasons.Kind.REFUSED]). A seek sent in the last
+     * [SEEK_RETRY_WINDOW_MS] (one that came while the song still loaded) goes again once, [SEEK_RETRY_MS] later, and
+     * nothing is said: true. False: not a seek of ours, the caller says it.
+     */
+    fun retryRefusedSeek(): Boolean {
+        val sent = lastSeek ?: return false
+        val (ms, at) = sent
+        if (clock() - at > SEEK_RETRY_WINDOW_MS) return false
+        val track = store.value.track?.id
+        later(SEEK_RETRY_MS) {
+            // (sought again, another song, or no longer here meanwhile: that one stands)
+            if (lastSeek !== sent || !inAppActive || store.value.track?.id != track) return@later
+            seek(ms + (clock() - at))
+            // (once: a second refusal is said)
+            lastSeek = null
+        }
+        return true
+    }
 
     /** N3: the device the user just picked, until Spotify names it (or [TRANSFER_CONFIRM_MS] passed). */
     @Volatile private var transferTo: Device? = null
