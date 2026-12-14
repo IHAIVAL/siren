@@ -5899,3 +5899,16 @@ Gradle 클라이언트 id, 설정 줄)는 들어가지 않음. 기준 코드 lrk
 - [ ] 기기 곡 줄: 같은 파일이 있는 기기에서는 재생, 없는 기기에서는 흐림
 - [ ] 가사 직접 연결과 Aa 보정이 다른 기기의 같은 곡에 그대로
 - [ ] 설정 > 내 Siren 기기에 "마지막으로 받은" 기기와 시각
+
+### 2.10.1 링크 코드 띄우기 고장, 위젯 크기별 목록 (12-14)
+
+1. 사용자 16:00 KST "코드띄우기 고장"(녹화: 기기 추가를 여러 번 눌러도 코드가 안 뜸). 원인(코드 확인 + 재현 테스트): 기기 추가 탭이
+   `changed()`로 `key(tick)`을 바꿔 그 안의 화면을 새로 만들었고, 그 안에 있던 `DisposableEffect { onDispose { cancelPairing() } }`가
+   옛 화면이 떠날 때 방금 만든 코드를 지움. 탭에서 `changed()`를 빼고, 페이지를 떠날 때만 지우도록 `key(tick)` 밖으로 옮김. 테스트
+   `LinkSettingsPairTest.addingADeviceShowsTheCodeAndKeepsIt`(고치기 전 코드에서 "Idle"로 실패하는 것 확인, 고친 뒤 통과).
+2. 사용자 16:03 KST "같은 위젯인데 걍 사이즈별로 호출할 수 있게 하자"(4×4 기본이라 앱 아이콘의 위젯 팝업에 안 들어감; 중간의 "기본 34로",
+   "높이가 3"은 "아아니다"로 취소). 같은 위젯을 위젯 목록에 4×1(`NowPlayingWidget`, 다시 보이게), 4×3(`NowPlayingCard43`, 새 항목,
+   minHeight 200dp = 카드), 4×4(`NowPlayingCard`)로. 그리는 코드와 크기별 모양 규칙(`WidgetShape`)은 하나. 4×2는 넣지 않음(그 높이는
+   어차피 바 모양). 테스트 `WidgetShapeTest.theWidgetIsListedAtThreeSizes…`(이전 `onlyTheCardIsInTheWidgetList…`를 일부러 바꿈),
+   `theFourByThreeEntryIsTheSameWidget`.
+[실기기] 기기 추가를 누르면 6자리가 뜨고 3분 남은 시간이 줄어듦; 앱 아이콘 길게 눌러 위젯 팝업에 4×1·4×3이 보이고 놓으면 각각 바·카드.
