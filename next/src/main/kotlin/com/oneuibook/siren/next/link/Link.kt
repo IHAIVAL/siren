@@ -394,7 +394,9 @@ class Link(private val app: SirenApp) {
             val play = app.play
             when (cmd) {
                 "toggle" -> play.toggle()
-                "pause" -> if (app.store.value.playback.playing) play.toggle()
+                // (2.10.3: only this device's own sound; Spotify's pause (`/me/player/pause`) would stop the account's
+                // playback, which the device the song was just handed to plays now)
+                "pause" -> pauseHere()
                 "next" -> play.next()
                 "prev" -> play.previous()
                 "seek" -> play.seek(arg.coerceAtLeast(0))
