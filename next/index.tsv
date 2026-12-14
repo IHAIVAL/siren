@@ -93,3 +93,4 @@
 121	2.10.0	a966d71	2026-12-14T05:59:10Z	siren-2.10.0-b121-a966d71.apk	2.10.0: VERSION for the Siren link sync test build
 124	2.10.2	f552232	2026-12-14T09:51:24Z	siren-2.10.2-b124-f552232.apk	2.10.2: the pairing page test runs in the page tests' own JVM; the album ＋ check no longer looks for shared playlists the fixture lacks
 126	2.10.3	34b2ed3	2026-12-14T11:50:54Z	siren-2.10.3-b126-34b2ed3.apk	2.10.3: the no-devices check without Sirens uses a list with no device
+127	2.10.4	ac7b8f6	2026-12-14T12:16:26Z	siren-2.10.4-b127-ac7b8f6.apk	2.10.4: VERSION and progress note
