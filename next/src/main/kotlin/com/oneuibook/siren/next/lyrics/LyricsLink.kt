@@ -18,6 +18,9 @@ import java.util.concurrent.TimeUnit
  * together. Either may be missing (picked automatically).
  */
 class LyricsPins(private val dir: File, private val now: () -> Long = System::currentTimeMillis) {
+    /** A song's link was made or taken back HERE (its key): the Drive sync sends it (Siren 링크 L3b). */
+    @Volatile var changed: ((String) -> Unit)? = null
+
     /** A page ([provider] namu / genius / web, [id] its name or address) or pasted [text]. */
     data class Fill(val provider: String, val id: String, val label: String, val text: String? = null)
 
@@ -70,11 +73,37 @@ class LyricsPins(private val dir: File, private val now: () -> Long = System::cu
         e.fill?.let { f -> o.put("fill", JSONObject().put("provider", f.provider).put("id", f.id).put("label", f.label).also { j -> f.text?.let { j.put("text", it) } }) }
         file(key).writeText(o.toString())
         true
-    }.getOrDefault(false)
+    }.getOrDefault(false).also { if (it) changed?.invoke(key) }
 
     fun writeNone(key: String): Boolean = write(key, Entry(NONE, "", "", "", 0, null))
 
-    fun remove(key: String): Boolean = file(key).delete()
+    fun remove(key: String): Boolean = file(key).delete().also { if (it) changed?.invoke(key) }
+
+    // ---- Siren 링크 L3b: the Drive sync's side
+
+    /** The song's link file as it is kept (null: none, or not this song's). */
+    fun raw(key: String): JSONObject? = runCatching {
+        val f = file(key)
+        if (!f.isFile) return null
+        JSONObject(f.readText()).takeIf { it.optString("id") == key }
+    }.getOrNull()
+
+    /** Another device's link for the song, kept as it came ([raw] gives it back); null takes it away. Not [changed]. */
+    fun putRaw(key: String, o: JSONObject?) {
+        runCatching {
+            if (o == null) { file(key).delete(); return }
+            if (o.optString("id") != key) return
+            dir.mkdirs()
+            val f = file(key)
+            val tmp = File(dir, f.name + ".tmp")
+            tmp.writeText(o.toString())
+            if (!tmp.renameTo(f)) { f.writeText(o.toString()); tmp.delete() }
+        }
+    }
+
+    /** Every song linked here (the first sync reads them all). */
+    fun keys(): List<String> = (dir.listFiles { f -> f.isFile && f.name.endsWith(".json") } ?: emptyArray())
+        .mapNotNull { f -> runCatching { JSONObject(f.readText()).optString("id").takeIf { it.isNotEmpty() } }.getOrNull() }
 
     companion object {
         const val NONE = "none"

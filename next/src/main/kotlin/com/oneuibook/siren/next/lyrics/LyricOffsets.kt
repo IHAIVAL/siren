@@ -18,6 +18,8 @@ class LyricOffsets(private val prefs: SharedPreferences) {
     val shift = mutableStateMapOf<TrackId, Long>()
     val start = mutableStateMapOf<TrackId, Long>()
     private val read = HashSet<TrackId>()
+    /** A song's timing was set HERE: the Drive sync sends it (Siren 링크 L3b). */
+    @Volatile var changed: ((TrackId) -> Unit)? = null
 
     /** The songs on screen and next: their kept values are read (main thread). */
     fun follow(ids: List<TrackId>) {
@@ -41,6 +43,7 @@ class LyricOffsets(private val prefs: SharedPreferences) {
         val c = v.coerceIn(-MAX_NUDGE_MS, MAX_NUDGE_MS)
         if (c == 0L) { shift.remove(id); prefs.edit().remove(OFF + key(id)).apply() }
         else { shift[id] = c; prefs.edit().putLong(OFF + key(id), -c).apply() }
+        changed?.invoke(id)
     }
 
     /** "The singing starts now" for another version's lyrics: the shift goes (old LyricsBorrow.setStartHere). */
@@ -49,6 +52,7 @@ class LyricOffsets(private val prefs: SharedPreferences) {
         read += id
         start[id] = positionMs; shift.remove(id)
         prefs.edit().putLong(BORROW + key(id), positionMs).remove(OFF + key(id)).apply()
+        changed?.invoke(id)
     }
 
     /** Back to the guessed start, and no shift (old clearStart). */
@@ -56,7 +60,33 @@ class LyricOffsets(private val prefs: SharedPreferences) {
         read += id
         start.remove(id); shift.remove(id)
         prefs.edit().remove(BORROW + key(id)).remove(OFF + key(id)).apply()
+        changed?.invoke(id)
     }
+
+    // ---- Siren 링크 L3b: the Drive sync's side (any thread: the kept values; [onMain] puts the shown ones right)
+
+    /** The song's kept shift (as [shift]) and start (−1: none). */
+    fun kept(id: TrackId): Pair<Long, Long> = -prefs.getLong(OFF + key(id), 0L) to prefs.getLong(BORROW + key(id), -1L)
+
+    /** Another device's timing for the song; not [changed]. */
+    fun putKept(id: TrackId, shiftMs: Long, startMs: Long, onMain: (Runnable) -> Unit) {
+        val c = shiftMs.coerceIn(-MAX_NUDGE_MS, MAX_NUDGE_MS)
+        val e = prefs.edit()
+        if (c == 0L) e.remove(OFF + key(id)) else e.putLong(OFF + key(id), -c)
+        if (startMs >= 0) e.putLong(BORROW + key(id), startMs) else e.remove(BORROW + key(id))
+        e.apply()
+        onMain(Runnable {
+            if (id !in read) return@Runnable
+            if (c != 0L) shift[id] = c else shift.remove(id)
+            if (startMs >= 0) start[id] = startMs else start.remove(id)
+        })
+    }
+
+    /** Every song with a timing kept here (the first sync reads them all). */
+    fun keptIds(): List<TrackId> = prefs.all.keys.mapNotNull { k ->
+        val s = when { k.startsWith(OFF) -> k.removePrefix(OFF); k.startsWith(BORROW) -> k.removePrefix(BORROW); else -> return@mapNotNull null }
+        runCatching { if (':' in s) TrackId(s) else TrackId.of(Source.SPOTIFY, s) }.getOrNull()
+    }.distinct()
 
     companion object {
         const val OFF = "lyr_off_"
