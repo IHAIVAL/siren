@@ -477,6 +477,12 @@ class SirenApp : Application() {
                     com.oneuibook.siren.next.playback.EventLogs.connect.add("in-app player $kind, not shown (not playing here)")
                     return
                 }
+                // (2.10.5: a seek sent while the song still loaded goes again by itself; user "이거 뜨면서 처음으로 돌아감")
+                if (com.oneuibook.siren.next.spotify.PlayReasons.kind(0, "", message) == com.oneuibook.siren.next.spotify.PlayReasons.Kind.REFUSED &&
+                    spotify.retryRefusedSeek()) {
+                    com.oneuibook.siren.next.playback.EventLogs.connect.add("in-app player refused a seek, sent again")
+                    return
+                }
                 say(getString(R.string.play_device_error, playWhy(0, "", message) ?: message.ifBlank { kind }))
             }
         }
@@ -1000,7 +1006,7 @@ class SirenApp : Application() {
                 val one = song(e) ?: return
                 play.playLocal(listOf(one), 0, sourceUri, title)
             }
-            override fun playSpotify(uri: String) = play.playUris(listOf(uri), 0)
+            override fun playSpotify(uri: String, positionMs: Long) = play.playUris(listOf(uri), 0, positionMs = positionMs)
             override fun playYtm(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, sourceUri: String, title: String) =
                 play.playLocal(listOf(com.oneuibook.siren.next.local.LocalSong.ofYtm(e.id, e.title, e.artist, e.album, e.durationMs, e.art)), 0, sourceUri, title)
             override fun loggedIn() = auth.loggedIn
