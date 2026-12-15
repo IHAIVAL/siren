@@ -6036,3 +6036,19 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
   내려놓음" 검사는 LinkHandOverTest의 back 검사로 옮김("pause" 명령이 없어짐).
 - [실기기] 공용 플리·Spotify·YouTube Music 각각: S20→탭 넘기기(이어서, 한 기기만 소리), S20을 탭의 리모컨으로 두고 폴드로 넘기기(리모컨이
   폴드를 따라감), 리모컨에서 "이 휴대폰"으로 가져오기, 안 쓰는 기기를 재생 중인 기기에 붙여 리모컨으로 쓰기.
+
+### 2.11.1 (Connect 부분) 넘겨받은 곡을 "시작에서 멈춤"으로 잘못 보고 폴백하던 것 (12-15, 브랜치 `claude/project-thread-2fxw6r`, lrksn9 487f04fa 위)
+
+사용자 12-15 09:28 KST (2.11.0): "strobo의 괴꽃을 넘겨줄때 풀백 넘어가려던거 외에는 잘 되는듯". 자가진단 3종(S20 63f5096, 탭 45e59c2,
+폴드 ee5f539) 중 탭 기록: 공용 플리 괴꽃의 strobo판 怪獣の花唄(1pCc…)를 받아 재생했고 Spotify 응답도 1.4 s, 11.8 s로 흘러갔는데, 앱 안
+재생기 페이지의 보고가 "playing 0.8s", "playing 0.1s"에서 끊겼습니다(이 SDK는 상태가 바뀔 때만 보고). `ListFallback`은 재생기가
+1초 넘게 들려준 적 없는 곡이 8초 "재생 중"이면 여기서 못 트는 곡으로 보므로 "#0 stuck at its start 8 s while playing" → 유튜브 대신
+재생으로 넘어갔고, 그 곡은 "여기서 못 트는 곡"으로 남아 다음에도 폴백으로 갔습니다.
+
+수정: 1초를 못 넘긴 곡이 3초째부터 8초 전까지 2초마다 재생기에 지금 상태를 묻습니다(`ListFallback.check` → `SpotifyPlayback.askState`
+→ 페이지 `window.sirenAsk` = SDK `getCurrentState`, 답은 보통 상태처럼 들어와 `heardMs`를 채움). 정말 멈춘 곡은 그대로 8초에 폴백
+(로그에 물어본 횟수). 테스트: `ListFallbackTest.aSongWhoseReportsStopInItsFirstSecondIsAskedWhereItIsAndPlaysOn`,
+`aSongStillAtItsStartAfterThePlayerWasAskedStandsIn`; 기존 멈춤 테스트는 그대로.
+
+- [실기기] 공용 플리 괴꽃에서 strobo판 怪獣の花唄을 다른 Siren으로 넘기기(받은 쪽이 Spotify로 이어서, "유튜브에서 찾는 중" 없음).
+- [실기기] Spotify에서 정말 안 나오는 곡은 여전히 8초쯤에 유튜브로 대신 재생.
