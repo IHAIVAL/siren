@@ -414,8 +414,12 @@ class BrowseModel(
         val t = s.track
         val uri = s.context.uri
         if (t != null && s.playback.playing && !uri.isNullOrEmpty()) {
-            val name = s.context.name.ifEmpty { if (uri.startsWith("spotify:album:") || uri.startsWith("lalbum")) t.album else "" }
-            notePlaying(uri, name, s.context.artUrl ?: t.artUrl)
+            val album = uri.startsWith("spotify:album:") || uri.startsWith("lalbum")
+            val name = s.context.name.ifEmpty { if (album) t.album else "" }
+            // (2.11.3, user "웹 플리를 가져오나 커버 실종": a playlist or artist whose own picture the player does not give
+            // kept the playing song's cover as its tile and page head (J-Pop Mix under King Gnu's album); only an album's
+            // songs carry its picture)
+            notePlaying(uri, name, s.context.artUrl ?: if (album) t.artUrl else null)
             lastLooseLocal = null
         } else if (t != null && s.playback.playing && t.id.source == Source.LOCAL) looseLocalAlbum(t)
         if (t != null && s.playback.playing) playedSinceHistory = true

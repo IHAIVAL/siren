@@ -155,8 +155,10 @@ object HomeRows {
                 else if (BrowseModel.isSharedPlace(e.uri)) shared(e) ?: continue else {
                 val p = e.uri.split(":")
                 if (p.size < 3) continue
-                // (the app saw it start: its name and picture were kept then)
-                (if (e.title.isNotEmpty() && e.image != null) known(p[1], p[2]) ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image) else null)
+                // (the app saw it start: its name and picture were kept then; a playlist's are Spotify's own (2.11.3, user
+                // "웹 플리를 가져오나 커버 실종": a mix kept the player's English name and the playing song's cover, and its
+                // page showed them), asked at the address its page uses, the kept ones only when that fails)
+                (if (p[1] != "playlist" && e.title.isNotEmpty() && e.image != null) known(p[1], p[2]) ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image) else null)
                     ?: look(p[1], p[2])?.takeIf { it.title.isNotEmpty() } ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image)
             }
             if (x.title.isNotEmpty()) out += x
