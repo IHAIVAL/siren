@@ -6036,3 +6036,39 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
   내려놓음" 검사는 LinkHandOverTest의 back 검사로 옮김("pause" 명령이 없어짐).
 - [실기기] 공용 플리·Spotify·YouTube Music 각각: S20→탭 넘기기(이어서, 한 기기만 소리), S20을 탭의 리모컨으로 두고 폴드로 넘기기(리모컨이
   폴드를 따라감), 리모컨에서 "이 휴대폰"으로 가져오기, 안 쓰는 기기를 재생 중인 기기에 붙여 리모컨으로 쓰기.
+
+### 2.11.1 (Connect 부분) 넘겨받은 곡을 "시작에서 멈춤"으로 잘못 보고 폴백하던 것 (12-15, 브랜치 `claude/project-thread-2fxw6r`, lrksn9 487f04fa 위)
+
+사용자 12-15 09:28 KST (2.11.0): "strobo의 괴꽃을 넘겨줄때 풀백 넘어가려던거 외에는 잘 되는듯". 자가진단 3종(S20 63f5096, 탭 45e59c2,
+폴드 ee5f539) 중 탭 기록: 공용 플리 괴꽃의 strobo판 怪獣の花唄(1pCc…)를 받아 재생했고 Spotify 응답도 1.4 s, 11.8 s로 흘러갔는데, 앱 안
+재생기 페이지의 보고가 "playing 0.8s", "playing 0.1s"에서 끊겼습니다(이 SDK는 상태가 바뀔 때만 보고). `ListFallback`은 재생기가
+1초 넘게 들려준 적 없는 곡이 8초 "재생 중"이면 여기서 못 트는 곡으로 보므로 "#0 stuck at its start 8 s while playing" → 유튜브 대신
+재생으로 넘어갔고, 그 곡은 "여기서 못 트는 곡"으로 남아 다음에도 폴백으로 갔습니다.
+
+수정: 1초를 못 넘긴 곡이 3초째부터 8초 전까지 2초마다 재생기에 지금 상태를 묻습니다(`ListFallback.check` → `SpotifyPlayback.askState`
+→ 페이지 `window.sirenAsk` = SDK `getCurrentState`, 답은 보통 상태처럼 들어와 `heardMs`를 채움). 정말 멈춘 곡은 그대로 8초에 폴백
+(로그에 물어본 횟수). 테스트: `ListFallbackTest.aSongWhoseReportsStopInItsFirstSecondIsAskedWhereItIsAndPlaysOn`,
+`aSongStillAtItsStartAfterThePlayerWasAskedStandsIn`; 기존 멈춤 테스트는 그대로.
+
+- [실기기] 공용 플리 괴꽃에서 strobo판 怪獣の花唄을 다른 Siren으로 넘기기(받은 쪽이 Spotify로 이어서, "유튜브에서 찾는 중" 없음).
+- [실기기] Spotify에서 정말 안 나오는 곡은 여전히 8초쯤에 유튜브로 대신 재생.
+
+**2.11.1 더하기 (사용자 12-15 09:47–09:48 KST, 2.11.0)**
+
+- "갑자기 소리 안나" + 토스트 "이 휴대폰 재생기 오류: Cannot perform operation; no list was loaded." (Eyes Closed, 이 휴대폰, 화면은 재생 중):
+  앱 안 재생기가 듣던 곡을 잃어버린 것(와이파이를 벗어나 연결이 다시 맺어질 때 등). 이제 그 오류(`PlayReasons.Kind.LOST_LIST`)가 오고
+  화면이 이 휴대폰에서 Spotify 곡을 재생 중이면, 같은 곡을 그 재생기에서 막대 위치부터 다시 틉니다(플리·앨범이면 그 안에서;
+  `SpotifyPlayback.relist`, 20초에 한 번). 토스트 없이 연결 기록에만 남깁니다. 다시 실패하면 "재생기가 듣던 곡을 놓쳤어요" 안내.
+  테스트 `SpotifyPlaybackTest.aSongThePlayerLostIsPlayedOnItAgainFromWhereItWas`. 이 오류가 정확히 어떤 순간에 나는지(네트워크 전환
+  자체인지, 그 뒤 명령인지)는 기록이 없어 추정입니다.
+- "와이파이 없는데 저새끼가 왜 떠" (폴드, 모바일 데이터, 출력 목록에 "Siren Next (승원의 S20+)"): 링크에 안 잡힌 다른 Siren의 Spotify
+  Connect 기기가 Connect 줄로 나왔습니다. Siren끼리는 링크로만 넘기므로(2.11.0) 다른 Siren의 Connect 기기는 지금 그곳에서 재생 중일
+  때만 보입니다(`Outputs.sirenDevice`). 테스트 `OutputsTest.anotherSirensConnectDeviceIsNotListedOutOfTheLinksReach`.
+- [실기기] 재생 중 와이파이를 끄거나 벗어나기 → 잠깐 끊겨도 같은 곡이 같은 자리에서 다시 나옴, 오류 토스트 없음.
+- [실기기] 와이파이 없이 출력 목록: 다른 Siren 줄이 없음.
+- "이 휴대폰 재생기 오류: Authentication failed" 토스트가 홈 화면·다른 앱 위에 계속 뜸 (사용자 12-15 10:14 KST, Spotify 앱으로 재생 중,
+  Siren은 뒤에서 재생 안 함): 앱 안 재생기의 로그인 오류도 여기서 재생 중이 아닐 때는 연결 기록에만 남깁니다
+  (`PlayReasons.quietPlayerError`). 그리고 네트워크 콜백이 같은 네트워크의 세부 정보 변화(속도 추정 등, 수시로 옴)마다 재연결하면서
+  로그인 재시도 횟수를 0으로 돌려, 토큰이 안 먹는 동안 오류가 끝없이 반복될 수 있었습니다. 이제 네트워크가 바뀌거나 인터넷 확인이
+  새로 될 때만 재연결합니다. 로그인 자체가 왜 실패했는지(토큰)는 기록이 없어 못 짚었습니다.
+- [실기기] Spotify 앱으로 재생하는 동안 Siren을 뒤에 둬도 "Authentication failed" 토스트 없음.

@@ -7,6 +7,7 @@ import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.OutputDevice.Kind
 import com.oneuibook.siren.next.ui.Glyph
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -108,6 +109,22 @@ class OutputsTest {
         assertEquals(listOf(Row.Local(null, true), Row.SirenHeader, Row.Siren(tab, false), Row.ConnectHeader, Row.Connect(tv, false), Row.FindBluetooth), rows)
         // (no Sirens: no header)
         assertTrue(Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tv), "me").none { it is Row.SirenHeader })
+    }
+
+    /**
+     * 2.11.1 (user 12-15 "와이파이 없는데 저새끼가 왜 떠", the 폴드 울트라 on mobile data): the S20's Siren is not in reach
+     * of the link, and its own Connect device is not listed either; one playing now still is, checked.
+     */
+    @Test fun anotherSirensConnectDeviceIsNotListedOutOfTheLinksReach() {
+        val s20 = Device("s20web", "Siren Next (승원의 S20+)", "Smartphone")
+        val release = Device("relweb", "Siren (갤럭시 탭 S10+)", "Computer")
+        val rows = Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(s20, release, tv), "me")
+        assertEquals(listOf(Row.Connect(tv, false)), rows.filterIsInstance<Row.Connect>())
+        val onS20 = OutputDevice("s20web", s20.name, Kind.CONNECT, "Smartphone")
+        assertEquals(listOf(Row.Connect(s20, true), Row.Connect(tv, false)),
+            Outputs.rows(onS20, listOf(speaker), speaker, listOf(s20, tv), "me").filterIsInstance<Row.Connect>())
+        assertFalse(Outputs.sirenDevice("Sirens of Titan"))
+        assertTrue(Outputs.sirenDevice("Siren Next") && Outputs.sirenDevice("Siren (Galaxy Z Fold6)"))
     }
 
     /** 2.10.3 (user 12-14 screenshot): "다른 기기가 없어요" is not said under the user's other Sirens; the request limit still is. */

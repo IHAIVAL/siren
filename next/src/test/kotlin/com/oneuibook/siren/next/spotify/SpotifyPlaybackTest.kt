@@ -863,6 +863,30 @@ class SpotifyPlaybackTest {
         assertFalse(pb.retryRefusedSeek())
     }
 
+    /**
+     * 2.11.1 (user 12-15 "갑자기 소리 안나", toast "Cannot perform operation; no list was loaded." after leaving the Wi-Fi):
+     * this phone's player lost its song while the player still shows it playing here: it is played there again, from
+     * where the bar is; once in a while only, and never for a song paused or playing elsewhere.
+     */
+    @Test fun aSongThePlayerLostIsPlayedOnItAgainFromWhereItWas() {
+        assertEquals(PlayReasons.Kind.LOST_LIST, PlayReasons.kind(0, "", "Cannot perform operation; no list was loaded."))
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren (Galaxy S20)")) }
+        pb.refresh(force = true)
+        sent.clear()
+        clock += 2_000
+        assertTrue(pb.relist())
+        val play = sent.firstOrNull { it.startsWith("PUT /me/player/play") }
+        assertTrue(sent.toString(), play != null && "device_id=PHONE" in play && "spotify:track:T1" in play && "\"position_ms\":" in play)
+        val at = org.json.JSONObject(play!!.substringAfter(' ').substringAfter(' ')).getLong("position_ms")
+        assertTrue("from where it was: $at", at >= 5_000)
+        assertFalse("not again at once", pb.relist())
+        // (on another device: nothing here to play again)
+        clock += SpotifyPlayback.RELIST_MS + 1
+        pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab")), clock)
+        assertFalse(pb.relist())
+    }
+
     /** 2.10.3: a hand-over transfer Spotify refuses at once goes back to the caller (no "couldn't move" note); play as asked. */
     @Test fun refusedTransferGoesToTheCaller() {
         dev.ready = true; dev.deviceId = "PHONE"

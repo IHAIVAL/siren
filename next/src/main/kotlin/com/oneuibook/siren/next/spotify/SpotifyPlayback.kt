@@ -34,6 +34,11 @@ interface InAppDevice {
      * with a new id. [running] stays true meanwhile.
      */
     fun restart() {}
+    /**
+     * The page says its state once more, as it is now (the SDK's getCurrentState). 2.11.1: a song's reports can stop at
+     * "playing 0.1s" while it plays on ([com.oneuibook.siren.next.ytm.ListFallback] asks before taking it for stuck).
+     */
+    fun askState() {}
 }
 
 /**
@@ -132,6 +137,8 @@ class SpotifyPlayback(
         /** 2.10.5: a refused seek this recent is sent again ([retryRefusedSeek]), this much later. */
         const val SEEK_RETRY_WINDOW_MS = 3_000L
         const val SEEK_RETRY_MS = 1_000L
+        /** 2.11.1: [relist] at most this often. */
+        const val RELIST_MS = 20_000L
         /** 2.11.0: how long the player's errors after [pauseOwn] are not said. */
         const val QUIET_MS = 4_000L
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
@@ -171,6 +178,30 @@ class SpotifyPlayback(
 
     /** How far the in-app device itself said song [trackId] got (0: not reported). */
     fun heardMs(trackId: String): Long = heard.takeIf { it.first == trackId }?.second ?: 0L
+
+    /**
+     * 2.11.1 (user 12-15 "갑자기 소리 안나", toast "Cannot perform operation; no list was loaded."): the in-app device
+     * lost the song it played (its connection dropped, as when the phone leaves the Wi-Fi) while the player still shows
+     * it playing here. The song is played on it again from where the bar is, in its playlist or album when it has one.
+     * At most once in [RELIST_MS]; false: nothing done (not a Spotify song playing here, or tried a moment ago).
+     */
+    fun relist(): Boolean {
+        val st = store.value
+        val t = st.track ?: return false
+        val now = clock()
+        if (t.id.source != com.oneuibook.siren.next.state.Source.SPOTIFY || !st.playback.playing || !inAppActive) return false
+        if (now - relistAt < RELIST_MS) return false
+        relistAt = now
+        val uri = "spotify:track:" + t.id.local
+        val pos = st.playback.positionAt(now).coerceAtLeast(0)
+        val ctx = st.context.uri?.takeIf { it.startsWith("spotify:playlist:") || it.startsWith("spotify:album:") }
+        if (ctx != null) playContext(ctx, uri, listOf(uri), 0, pos, here = true) else playUris(listOf(uri), 0, pos, here = true)
+        return true
+    }
+    @Volatile private var relistAt = Long.MIN_VALUE / 2
+
+    /** 2.11.1: the in-app device, when it plays here, is asked where its song is now; the answer comes as a state. */
+    fun askState() { if (device.ready) device.askState() }
 
     /** When the in-app device last said it plays; and which play the "no sound" check belongs to. */
     @Volatile private var soundAt = Long.MIN_VALUE / 2

@@ -85,7 +85,11 @@ object Outputs {
         val sirenDevices = sirens.mapNotNull { it.spotifyDevice.ifEmpty { null } }.toSet()
         if (spotify) {
             out += Row.ConnectHeader
-            val list = connect.orEmpty().filter { it.id != inAppId && it.id !in sirenDevices }
+            // (2.11.1, user 12-15 "와이파이 없는데 저새끼가 왜 떠", the S20's "Siren Next (승원의 S20+)" listed on mobile data:
+            // a Siren is reached through Siren 링크 only (2.11.0 dropped the Spotify transfer between Sirens), so another
+            // Siren's own Connect device is never a row, unless it is the one playing now)
+            val list = connect.orEmpty().filter { it.id != inAppId && it.id !in sirenDevices &&
+                !(sirenDevice(it.name) && !(output.remote && it.id == output.id)) }
             // (2.10.3, user 12-14 screenshot: "다른 기기가 없어요" under the user's other Sirens listed just above it: said
             // only when there is no other device at all; Spotify's request limit is still said)
             if (list.isEmpty() && (connectLimited || sirens.isEmpty())) out += Row.ConnectNote(connectLimited)
@@ -94,6 +98,9 @@ object Outputs {
         out += Row.FindBluetooth
         return out
     }
+
+    /** A Siren app's own Connect device, by the name it registers ("Siren Next (Galaxy S20+)", "Siren (…)"). */
+    internal fun sirenDevice(name: String): Boolean = Regex("^Siren( Next)?( \\(.*\\))?$").matches(name.trim())
 
     private fun same(a: Route, b: Route?) = b != null && (a.id == b.id || (a.kind == b.kind && a.name.trim().equals(b.name.trim(), true)))
 

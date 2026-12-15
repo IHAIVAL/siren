@@ -147,7 +147,8 @@ class SirenApp : Application() {
     private val listFallback = com.oneuibook.siren.next.ytm.ListFallback(SystemClock::elapsedRealtime,
         known = { com.oneuibook.siren.next.ytm.YtmFallback.known(it, SystemClock.elapsedRealtime()) },
         noted = { com.oneuibook.siren.next.ytm.YtmFallback.noteCant(it) },
-        say = { com.oneuibook.siren.next.ytm.YtmFallback.log.add("list: $it") })
+        say = { com.oneuibook.siren.next.ytm.YtmFallback.log.add("list: $it") },
+        check = { spotify.askState() })
     /** A stand-in is being looked up and its song is shown in the player meanwhile: the song shown before it, to put back. */
     private var lookingBack: com.oneuibook.siren.next.state.PlayerState? = null
     private var looking = false
@@ -481,6 +482,13 @@ class SirenApp : Application() {
                 if (com.oneuibook.siren.next.spotify.PlayReasons.kind(0, "", message) == com.oneuibook.siren.next.spotify.PlayReasons.Kind.REFUSED &&
                     spotify.retryRefusedSeek()) {
                     com.oneuibook.siren.next.playback.EventLogs.connect.add("in-app player refused a seek, sent again")
+                    return
+                }
+                // (2.11.1, user 12-15 "갑자기 소리 안나": the player lost its song, e.g. when the phone left the Wi-Fi;
+                // the song is played on it again from where it was, without a word)
+                if (com.oneuibook.siren.next.spotify.PlayReasons.kind(0, "", message) == com.oneuibook.siren.next.spotify.PlayReasons.Kind.LOST_LIST &&
+                    spotify.relist()) {
+                    com.oneuibook.siren.next.playback.EventLogs.connect.add("in-app player lost its song, played again here")
                     return
                 }
                 say(getString(R.string.play_device_error, playWhy(0, "", message) ?: message.ifBlank { kind }))
@@ -1174,6 +1182,7 @@ class SirenApp : Application() {
             com.oneuibook.siren.next.spotify.PlayReasons.Kind.NO_MORE_SONGS -> getString(R.string.why_no_more_songs)
             com.oneuibook.siren.next.spotify.PlayReasons.Kind.SIGNED_OUT -> getString(R.string.why_signed_out)
             com.oneuibook.siren.next.spotify.PlayReasons.Kind.REFUSED -> getString(R.string.why_player_refused)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.LOST_LIST -> getString(R.string.why_player_lost_list)
             null -> null
         }
 }
