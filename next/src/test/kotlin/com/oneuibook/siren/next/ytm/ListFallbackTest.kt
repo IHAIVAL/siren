@@ -209,6 +209,50 @@ class ListFallbackTest {
         assertNull("once", lf.on(1))
     }
 
+    /**
+     * 2.11.1, user 12-15 "strobo의 괴꽃을 넘겨줄때 풀백 넘어가려던거" (self test of the Tab S10+): the song handed over
+     * played (Spotify's answers: 1.4 s, then 11.8 s), but the page's reports for it stopped at "playing 0.8s", then
+     * "0.1s". Before a song is taken for stuck, the player is asked where it is; its answer keeps the song on Spotify.
+     */
+    @Test fun aSongWhoseReportsStopInItsFirstSecondIsAskedWhereItIsAndPlaysOn() {
+        var asks = 0
+        val lf = ListFallback({ now }, names, check = { asks++ })
+        lf.asked(null, listOf(uris[1]), 0)
+        assertNull(lf.on(1, heard = 800))
+        now += ListFallback.CHECK_MS - 1
+        assertNull(lf.on(1, heard = 800))
+        assertEquals("not asked in its first seconds", 0, asks)
+        now += 1
+        assertNull(lf.on(1, heard = 800))
+        assertEquals(1, asks)
+        now += 1000
+        assertNull(lf.on(1, heard = 800))
+        assertEquals("every 2 s, not every state", 1, asks)
+        now += 1000
+        assertNull(lf.on(1, heard = 800))
+        assertEquals(2, asks)
+        // (the page's answer: it is 5 s in)
+        assertNull(lf.on(1, heard = 5_100))
+        now += ListFallback.STALL_MS
+        assertNull("heard: never stuck", lf.on(1, heard = 5_100))
+        assertEquals(2, asks)
+        assertFalse(lf.cant(uris[1]))
+    }
+
+    /** A song that is really stuck is still stood in for at 8 s, the player asked on the way. */
+    @Test fun aSongStillAtItsStartAfterThePlayerWasAskedStandsIn() {
+        var asks = 0
+        val lf = ListFallback({ now }, names, check = { asks++ })
+        lf.asked(ctx, uris, 1)
+        assertNull(lf.on(1))
+        while (now < ListFallback.STALL_MS - 1000) { now += 1000; assertNull(lf.on(1)) }
+        assertEquals("asked at 3, 5 and 7 s", 3, asks)
+        now += 1000
+        assertEquals(Act.StandIn(1, 1, parked = true), lf.on(1))
+        assertEquals(3, asks)
+        assertTrue(lf.cant(uris[1]))
+    }
+
     /** With shuffle on the order is Spotify's own: only what the order does not need is read. */
     @Test fun withShuffleOnOnlyTheTappedSongAndASongLeftUnplayedAreRead() {
         val lf = list()

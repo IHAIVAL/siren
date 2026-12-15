@@ -34,6 +34,11 @@ interface InAppDevice {
      * with a new id. [running] stays true meanwhile.
      */
     fun restart() {}
+    /**
+     * The page says its state once more, as it is now (the SDK's getCurrentState). 2.11.1: a song's reports can stop at
+     * "playing 0.1s" while it plays on ([com.oneuibook.siren.next.ytm.ListFallback] asks before taking it for stuck).
+     */
+    fun askState() {}
 }
 
 /**
@@ -171,6 +176,9 @@ class SpotifyPlayback(
 
     /** How far the in-app device itself said song [trackId] got (0: not reported). */
     fun heardMs(trackId: String): Long = heard.takeIf { it.first == trackId }?.second ?: 0L
+
+    /** 2.11.1: the in-app device, when it plays here, is asked where its song is now; the answer comes as a state. */
+    fun askState() { if (device.ready) device.askState() }
 
     /** When the in-app device last said it plays; and which play the "no sound" check belongs to. */
     @Volatile private var soundAt = Long.MIN_VALUE / 2

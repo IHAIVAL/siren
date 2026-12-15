@@ -351,6 +351,7 @@ object SpotifyWebDevice : InAppDevice {
         js("window.sirenFade && window.sirenFade(${to.coerceIn(0f, 1f)}, ${ms.coerceAtLeast(1)}, '${tag.filter { it.isLetter() }}')")
     }
     override fun restoreVolume() = js("window.sirenRestoreVol && window.sirenRestoreVol()")
+    override fun askState() = js("window.sirenAsk && window.sirenAsk()")
     /** The app's own level over the fades (0..1): the sleep timer's fade-out. */
     fun setLevel(k: Float) = js("window.sirenSetMul && window.sirenSetMul(${k.coerceIn(0f, 1f)})")
 
@@ -504,15 +505,22 @@ window.onSpotifyWebPlaybackSDKReady = function() {
       images: (al && al.images) ? al.images.map(function(im){ return {url: im.url || '', width: im.width || 0}; }) : [],
       artists: (t && t.artists) ? t.artists.map(function(a){ return {name: a.name || '', uri: a.uri || ''}; }) : [] };
   }
-  player.addListener('player_state_changed', function(s) {
-    if (!s) { Siren.onNoState(__N); return; }
+  function send(s) {
     var w = s.track_window || {}, t = w.current_track, o = song(t);
     o.paused = !!s.paused; o.position = s.position || 0; o.duration = s.duration || o.duration;
     o.shuffle = !!s.shuffle; o.repeat_mode = s.repeat_mode || 0; o.context_uri = (s.context && s.context.uri) || '';
     // (0.0.12 feedback C: the songs it plays next, autoplay's too, known here without asking Spotify's queue)
     o.next = (w.next_tracks || []).map(song);
     Siren.onState(__N, JSON.stringify(o));
+  }
+  player.addListener('player_state_changed', function(s) {
+    if (!s) { Siren.onNoState(__N); return; }
+    send(s);
   });
+  // (2.11.1: its state as it is now, asked; nothing when it plays nothing)
+  window.sirenAsk = function() {
+    Promise.resolve(player.getCurrentState()).then(function(s) { if (s) send(s); }, function() {});
+  };
   player.connect();
 };
 // (2.0.1 b69 P1: a tick every 250 ms; every 10 s the longest wait between two ticks, to see the page stand still)

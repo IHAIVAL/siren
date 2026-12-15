@@ -33,6 +33,13 @@ class ListFallback(
     private val noted: (String) -> Unit = {},
     /** Why a song was taken for one Spotify can't play here, or why a jump was not (the self test's stand-in log). */
     private val say: (String) -> Unit = {},
+    /**
+     * Asks the player itself where its song is now (the page's own state, not its last report). 2.11.1, user 12-15
+     * "strobo의 괴꽃을 넘겨줄때 풀백 넘어가려던거" (self test of the Tab S10+): the song handed over played, Spotify's own
+     * answers said 1.4 s and then 11.8 s, but the page's last report for it was "playing 0.1s" (an earlier one 0.8 s) and
+     * none came after it, so after 8 s it was taken for one stuck at its start and went to YouTube Music.
+     */
+    private val check: () -> Unit = {},
 ) {
     sealed interface Act {
         /**
@@ -91,6 +98,8 @@ class ListFallback(
     private var curPlaying = false
     private var since = 0L
     private var stalled = false
+    private var checkedAt = Long.MIN_VALUE / 2
+    private var checks = 0
     private var dir = 0
     private var dirAt = 0L
 
@@ -187,10 +196,16 @@ class ListFallback(
                 while (i in uris.indices && cant(uris[i]) && known(uris[i]) == false) i++
                 if (i in uris.indices && cant(uris[i]) && known(uris[i]) == true) { handed = true; return Act.StandIn(i, 1, parked = true) }
             }
+            // (2.11.1: a song not heard past its first second for a while: the player is asked where it is, every 2 s,
+            // before it is taken for stuck; its answer comes as a state, which [heardMs] then holds)
+            if (!curPlayed && !stalled && now - since >= CHECK_MS && now - since < STALL_MS && now - checkedAt >= CHECK_EVERY_MS) {
+                checkedAt = now; checks++
+                check()
+            }
             if (!curPlayed && !stalled && now - since >= STALL_MS) {
                 stalled = true
                 pending = -1
-                say("#$curAt stuck at its start ${(now - since) / 1000} s while playing: Spotify can't play it here")
+                say("#$curAt stuck at its start ${(now - since) / 1000} s while playing (player asked $checks times): Spotify can't play it here")
                 pass(uri)
                 return standInAt(placeOrAdopt(curAt, uri, null, context, upNext), 1)
             }
@@ -211,6 +226,7 @@ class ListFallback(
         dir = 0
         val at = locate(uri, title, artist, if (asked) p else leftAt + (if (moved < 0) -1 else 1))
         cur = uri; curAt = at; curPos = posMs; curDur = durMs; since = now; stalled = false; handed = false
+        checkedAt = Long.MIN_VALUE / 2; checks = 0
         curPlayed = heardMs >= PLAYED_MS; curPlaying = playing
         if (p >= 0) {
             pending = -1
@@ -335,6 +351,10 @@ class ListFallback(
     companion object {
         /** A song at its start this long while "playing" can't be played here. */
         const val STALL_MS = 8_000L
+        /** Not heard past its first second this long while "playing": the player is asked where it is ([check]). */
+        const val CHECK_MS = 3_000L
+        /** ... and again this often until [STALL_MS]. */
+        const val CHECK_EVERY_MS = 2_000L
         /** Played: the player itself reported this much of it. */
         const val PLAYED_MS = 1_000L
         /** A song this close to its end hands over to the next song's stand-in. */
