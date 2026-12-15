@@ -6072,3 +6072,10 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
   로그인 재시도 횟수를 0으로 돌려, 토큰이 안 먹는 동안 오류가 끝없이 반복될 수 있었습니다. 이제 네트워크가 바뀌거나 인터넷 확인이
   새로 될 때만 재연결합니다. 로그인 자체가 왜 실패했는지(토큰)는 기록이 없어 못 짚었습니다.
 - [실기기] Spotify 앱으로 재생하는 동안 Siren을 뒤에 둬도 "Authentication failed" 토스트 없음.
+
+### 2.11.1 홈 최근 재생: 공용 플리 다시 들어감, 모두 보기 (12-15)
+
+- 사용자 09:39 KST "메인 홈에 통합 플리 안나오는거 아직도 그러네": 원인은 `BrowseModel.placeKept`가 공용 플리(`upl:`)를 기록 대상에서 뺀 것(0.20.0 `RecentSeen`은 넣었음, Next로 옮기며 빠짐). 이제 틀면 최근 재생에 들어가고(이름·커버는 지금 것, 지운 플리는 빠짐, `sharedPlace`), 누르면 공용 플리 화면(`Route.Shared`). 테스트 RecentLocalTest.aSharedPlaylistPlayedIsARecentTile.
+- 사용자 09:40 "최근재생 8개도 꽤 적은거 같은데 모두 보기 창 넣어서", "이건 시안 보여줘" → 시안(/mnt/project-files/mockups/home-recent-show-all.jpg, 실제 렌더) 카드에 "이대로". 홈 "최근 재생 ›"(`MoreTitle`에 번호), 누르면 같은 타일로 최대 30개(`Route.Recent`, `RecentAllPage`, `RECENT_ALL`), 앱이 본 곳 보관 16 → 30(`SEEN_KEEP`). 페이지는 열 때 읽음(홈은 8개 그대로라 API 호출 늘지 않음). 테스트 RecentAllPageTest(따로 도는 묶음).
+- Connect 2.11.1(2fxw6r @802ddd4e, CI 49437083694 green) 병합.
+- [실기기] 공용 플리 틀고 홈 최근 재생 첫 칸, 눌러서 공용 플리 화면; "최근 재생 ›" 페이지 개수·누르기; 폴드 울트라 스플릿에서 페이지 타일 열 수.
