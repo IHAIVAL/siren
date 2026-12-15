@@ -99,3 +99,4 @@
 131	2.10.5	4ef570c	2026-12-14T18:48:33Z	siren-2.10.5-b131-4ef570c.apk	2.11.0: the hand-over tests drain only the frames, not the app's main looper
 132	2.11.0	487f04f	2026-12-14T19:58:39Z	siren-2.11.0-b132-487f04f.apk	2.11.0: VERSION (Siren hand-over protocol changed; Connect 2fxw6r @4ef570c1)
 135	2.11.0	802ddd4	2026-12-15T01:56:39Z	siren-2.11.0-b135-802ddd4.apk	2.11.1: no sign-in error toasts from an idle in-app player; reconnect only on real network changes
+136	2.11.1	a84d4bf	2026-12-15T02:28:14Z	siren-2.11.1-b136-a84d4bf.apk	2.11.1: VERSION and progress note
