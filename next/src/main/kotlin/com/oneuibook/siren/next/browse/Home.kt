@@ -349,12 +349,13 @@ private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
     // (0.0.17 recent-local L3: an on-device place among the seen ones needs the library read to make its tile)
     val localRead = rememberLocalRead(m)
     val got = rememberLoaded(m.spotify, "recent" to (refresh to (m.seenVersion to (again to localRead)))) {
-        HomeRows.recentPlaces(m.spotify, m.spotify.page(HomeRows.RECENT), m.seen(), 8, ctx.getString(R.string.lib_liked), m::localPlace, m::sharedPlace)
+        HomeRows.recentPlaces(m.spotify, m.spotify.page(HomeRows.RECENT), m.seen(), RECENT_HOME, ctx.getString(R.string.lib_liked), m::localPlace, m::sharedPlace)
     }
     val tiles = (got as? Loaded.Ok)?.value
     if (got is Loaded.Failed || tiles?.isEmpty() == true) return
     Column {
-        SectionTitle(stringResource(R.string.home_recent), number)
+        // (2.11.1, user 12-15 "최근재생 8개도 꽤 적은거 같은데 모두 보기 창 넣어서": the title with "›" opens them all)
+        MoreTitle(stringResource(R.string.home_recent), { m.open(Route.Recent) }, number = number, tag = TAG_RECENT_ALL)
         if (tiles == null) { Skeleton.RecentTiles(RECENT_STANDINS); return@Column }
         val fresh = (got as? Loaded.Ok)?.fresh == true
         LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
@@ -426,6 +427,34 @@ internal fun RecentTilesLayout(count: Int, key: (Int) -> Any, tile: @Composable 
 }
 
 internal const val TAG_RECENT = "recent_tile"
+internal const val TAG_RECENT_ALL = "recent_all"
+/** Home's grid holds this many recent places; its page ([RecentAllPage]) up to [RECENT_ALL]. */
+internal const val RECENT_HOME = 8
+internal const val RECENT_ALL = 30
+
+/**
+ * Home's 최근 재생 in full (2.11.1, user 12-15 "모두 보기 창 넣어서 더 많이 볼수있게"): the same tiles and grid, up to
+ * [RECENT_ALL] places (the ones the app saw start, then Spotify's last 50 plays' places), read when the page opens.
+ */
+@Composable
+internal fun RecentAllPage(m: BrowseModel, padding: PaddingValues) {
+    val ctx = LocalContext.current
+    val localRead = rememberLocalRead(m)
+    val got = rememberLoaded(m.spotify, "recent_all" to (m.seenVersion to localRead)) {
+        HomeRows.recentPlaces(m.spotify, m.spotify.page(HomeRows.RECENT), m.seen(), RECENT_ALL, ctx.getString(R.string.lib_liked), m::localPlace, m::sharedPlace)
+    }
+    PageFrame(stringResource(R.string.home_recent), padding, onBack = { m.back() }) {
+        item(key = "grid") {
+            Box(Modifier.padding(top = 8.dp)) {
+                when (got) {
+                    Loaded.Loading -> Skeleton.RecentTiles(RECENT_STANDINS)
+                    is Loaded.Failed -> LoadFailed(got) {}
+                    is Loaded.Ok -> if (got.value.isEmpty()) Caption(ctx.getString(R.string.empty)) else RecentTileGrid(got.value) { t -> m.openItem(t, null) }
+                }
+            }
+        }
+    }
+}
 /** How many tiles stand in while the recently-played row loads (its usual count, HomeRows.recentPlaces asks 8). */
 internal const val RECENT_STANDINS = 8
 

@@ -76,6 +76,8 @@ sealed interface Route {
     data class Releases(val all: List<BrowseItem>, val filter: Int) : Route
     /** The shared playlists ([id] null), or one of them (old UnifiedPlaylistsPage / UnifiedPlaylistDetailPage). */
     data class Shared(val id: String?) : Route
+    /** Home's 최근 재생 in full (2.11.1, user 12-15 "최근재생 8개도 꽤 적은거 같은데 모두 보기 창 넣어서"). */
+    data object Recent : Route
 }
 
 /** A page tab: the fixed ones and the places the bottom bar can hold ([NavTabs]). */
@@ -485,7 +487,7 @@ class BrowseModel(
         const val HEARD_MS = 30_000L
         const val HEARD_KEEP = 20
         /** Places seen playing that are kept: the sources' homes each take theirs from one list (0.0.17 L1, H4). */
-        const val SEEN_KEEP = 16
+        const val SEEN_KEEP = 30
         fun isSharedPlace(uri: String): Boolean = uri.startsWith(com.oneuibook.siren.next.playlist.UnifiedPlaylists.URI_PREFIX)
         fun isLocalPlace(uri: String): Boolean = uri.startsWith("lalbum") || uri.startsWith(com.oneuibook.siren.next.local.LocalSong.ARTIST_PREFIX)
         /** Spotify's history asked again after a play and this long (R3). */
