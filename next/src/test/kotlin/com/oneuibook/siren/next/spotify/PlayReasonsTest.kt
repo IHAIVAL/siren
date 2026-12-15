@@ -24,5 +24,8 @@ class PlayReasonsTest {
         assertEquals(true, PlayReasons.quietPlayerError("playback_error", playingHere = false))
         assertEquals(false, PlayReasons.quietPlayerError("playback_error", playingHere = true))
         assertEquals(false, PlayReasons.quietPlayerError("account_error", playingHere = false))
+        // (2.11.1, user 12-15: "Authentication failed" over other apps while the Spotify app played)
+        assertEquals(true, PlayReasons.quietPlayerError("authentication_error", playingHere = false))
+        assertEquals(false, PlayReasons.quietPlayerError("authentication_error", playingHere = true))
     }
 }

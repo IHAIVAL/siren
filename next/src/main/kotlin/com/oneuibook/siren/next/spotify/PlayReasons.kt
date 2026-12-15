@@ -36,7 +36,10 @@ object PlayReasons {
     /**
      * 2.10.3 (user 12-14 "The operation is not allowed 토스트는?"): an error of this phone's own player while it is not the
      * one playing (playback just moved to another device, and a command crossed it) is logged, not shown: the song plays
-     * on where it went.
+     * on where it went. 2.11.1 (user 12-15 screenshots: "Authentication failed" over the home screen and other apps again
+     * and again while the Spotify app played): its sign-in errors too, while it plays nothing; a play asked here that
+     * fails still says why.
      */
-    fun quietPlayerError(kind: String, playingHere: Boolean): Boolean = kind == "playback_error" && !playingHere
+    fun quietPlayerError(kind: String, playingHere: Boolean): Boolean =
+        !playingHere && (kind == "playback_error" || kind == "authentication_error")
 }

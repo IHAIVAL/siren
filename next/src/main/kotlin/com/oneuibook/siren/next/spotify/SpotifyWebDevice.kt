@@ -227,6 +227,8 @@ object SpotifyWebDevice : InAppDevice {
     /**
      * C2 (Prism SpotifyWeb.registerNetworkCallback): Wi-Fi ↔ mobile data drops the SDK's connection; 1.2 s after the
      * default network settles, a page that lost its device connects again. Not under Robolectric (as Prism).
+     * 2.11.1 (user 12-15, "Authentication failed" again and again): only a network that comes or goes counts; a change
+     * of the same network's details (its speed estimate changes all the time) started the sign-in retries over each time.
      */
     private fun registerNetworkCallback(c: Context) {
         if (netCb != null || android.os.Build.FINGERPRINT == "robolectric") return
@@ -234,9 +236,15 @@ object SpotifyWebDevice : InAppDevice {
             val cm = c.getSystemService(android.net.ConnectivityManager::class.java) ?: return
             val cb = object : android.net.ConnectivityManager.NetworkCallback() {
                 private fun bump() { main.removeCallbacks(netChanged); main.postDelayed(netChanged, 1200L) }
-                override fun onAvailable(network: android.net.Network) = bump()
+                // (the network's internet checked again, as Prism; not its other details)
+                private var validated: Boolean? = null
+                override fun onAvailable(network: android.net.Network) { validated = null; bump() }
                 override fun onLost(network: android.net.Network) = bump()
-                override fun onCapabilitiesChanged(network: android.net.Network, nc: android.net.NetworkCapabilities) = bump()
+                override fun onCapabilitiesChanged(network: android.net.Network, nc: android.net.NetworkCapabilities) {
+                    val v = nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    if (validated != null && v != validated && v) bump()
+                    validated = v
+                }
             }
             cm.registerDefaultNetworkCallback(cb)
             netCb = cb

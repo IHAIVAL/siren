@@ -6066,3 +6066,9 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
   때만 보입니다(`Outputs.sirenDevice`). 테스트 `OutputsTest.anotherSirensConnectDeviceIsNotListedOutOfTheLinksReach`.
 - [실기기] 재생 중 와이파이를 끄거나 벗어나기 → 잠깐 끊겨도 같은 곡이 같은 자리에서 다시 나옴, 오류 토스트 없음.
 - [실기기] 와이파이 없이 출력 목록: 다른 Siren 줄이 없음.
+- "이 휴대폰 재생기 오류: Authentication failed" 토스트가 홈 화면·다른 앱 위에 계속 뜸 (사용자 12-15 10:14 KST, Spotify 앱으로 재생 중,
+  Siren은 뒤에서 재생 안 함): 앱 안 재생기의 로그인 오류도 여기서 재생 중이 아닐 때는 연결 기록에만 남깁니다
+  (`PlayReasons.quietPlayerError`). 그리고 네트워크 콜백이 같은 네트워크의 세부 정보 변화(속도 추정 등, 수시로 옴)마다 재연결하면서
+  로그인 재시도 횟수를 0으로 돌려, 토큰이 안 먹는 동안 오류가 끝없이 반복될 수 있었습니다. 이제 네트워크가 바뀌거나 인터넷 확인이
+  새로 될 때만 재연결합니다. 로그인 자체가 왜 실패했는지(토큰)는 기록이 없어 못 짚었습니다.
+- [실기기] Spotify 앱으로 재생하는 동안 Siren을 뒤에 둬도 "Authentication failed" 토스트 없음.
