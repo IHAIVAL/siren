@@ -9,8 +9,12 @@ import java.util.Locale
  * code and reason are shown as before.
  */
 object PlayReasons {
-    /** [REFUSED] (2.10.3): this phone's own player refused a command ("The operation is not allowed"). */
-    enum class Kind { NOT_CONTROLLABLE, PREMIUM, RATE_LIMITED, NO_DEVICE, CANT_PLAY_THIS, NO_MORE_SONGS, SIGNED_OUT, REFUSED }
+    /**
+     * [REFUSED] (2.10.3): this phone's own player refused a command ("The operation is not allowed"). [LOST_LIST]
+     * (2.11.1): this phone's own player has no song loaded any more ("Cannot perform operation; no list was loaded.",
+     * user 12-15 "갑자기 소리 안나", after leaving the Wi-Fi): the song is played on it again ([SpotifyPlayback.relist]).
+     */
+    enum class Kind { NOT_CONTROLLABLE, PREMIUM, RATE_LIMITED, NO_DEVICE, CANT_PLAY_THIS, NO_MORE_SONGS, SIGNED_OUT, REFUSED, LOST_LIST }
 
     fun kind(code: Int, reason: String, message: String = ""): Kind? {
         val r = reason.uppercase(Locale.ROOT)
@@ -24,6 +28,7 @@ object PlayReasons {
             r == "CONTEXT_DISALLOW" || r == "ENDLESS_CONTEXT" || r == "NO_SPECIFIC_TRACK" -> Kind.CANT_PLAY_THIS
             r == "NO_NEXT_TRACK" || r == "NO_PREV_TRACK" -> Kind.NO_MORE_SONGS
             "operation is not allowed" in m -> Kind.REFUSED
+            "no list was loaded" in m -> Kind.LOST_LIST
             else -> null
         }
     }

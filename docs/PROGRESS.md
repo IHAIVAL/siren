@@ -6052,3 +6052,17 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
 
 - [실기기] 공용 플리 괴꽃에서 strobo판 怪獣の花唄을 다른 Siren으로 넘기기(받은 쪽이 Spotify로 이어서, "유튜브에서 찾는 중" 없음).
 - [실기기] Spotify에서 정말 안 나오는 곡은 여전히 8초쯤에 유튜브로 대신 재생.
+
+**2.11.1 더하기 (사용자 12-15 09:47–09:48 KST, 2.11.0)**
+
+- "갑자기 소리 안나" + 토스트 "이 휴대폰 재생기 오류: Cannot perform operation; no list was loaded." (Eyes Closed, 이 휴대폰, 화면은 재생 중):
+  앱 안 재생기가 듣던 곡을 잃어버린 것(와이파이를 벗어나 연결이 다시 맺어질 때 등). 이제 그 오류(`PlayReasons.Kind.LOST_LIST`)가 오고
+  화면이 이 휴대폰에서 Spotify 곡을 재생 중이면, 같은 곡을 그 재생기에서 막대 위치부터 다시 틉니다(플리·앨범이면 그 안에서;
+  `SpotifyPlayback.relist`, 20초에 한 번). 토스트 없이 연결 기록에만 남깁니다. 다시 실패하면 "재생기가 듣던 곡을 놓쳤어요" 안내.
+  테스트 `SpotifyPlaybackTest.aSongThePlayerLostIsPlayedOnItAgainFromWhereItWas`. 이 오류가 정확히 어떤 순간에 나는지(네트워크 전환
+  자체인지, 그 뒤 명령인지)는 기록이 없어 추정입니다.
+- "와이파이 없는데 저새끼가 왜 떠" (폴드, 모바일 데이터, 출력 목록에 "Siren Next (승원의 S20+)"): 링크에 안 잡힌 다른 Siren의 Spotify
+  Connect 기기가 Connect 줄로 나왔습니다. Siren끼리는 링크로만 넘기므로(2.11.0) 다른 Siren의 Connect 기기는 지금 그곳에서 재생 중일
+  때만 보입니다(`Outputs.sirenDevice`). 테스트 `OutputsTest.anotherSirensConnectDeviceIsNotListedOutOfTheLinksReach`.
+- [실기기] 재생 중 와이파이를 끄거나 벗어나기 → 잠깐 끊겨도 같은 곡이 같은 자리에서 다시 나옴, 오류 토스트 없음.
+- [실기기] 와이파이 없이 출력 목록: 다른 Siren 줄이 없음.
