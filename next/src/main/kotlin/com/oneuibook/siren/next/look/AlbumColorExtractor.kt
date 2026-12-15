@@ -15,7 +15,8 @@ import kotlin.math.min
  * - secondary: the strongest group at least [MIN_HUE_APART] degrees from the primary, a group farther round the hue
  *   circle counting for more (so the background shows the cover's range, mint to lime, not two greens);
  * - accent: the most vivid remaining group apart from both;
- * - background: the mean of all pixels.
+ * - background: the mean of all pixels;
+ * - dark: the share of near-black pixels ([DARK_V]), for how strong the glows may be.
  * A cover without a second or third colour gets a neighbour of its own colour (its hue moved a little, lighter or darker),
  * never a colour from outside the cover; a grey cover stays grey.
  *
@@ -30,6 +31,8 @@ object AlbumColorExtractor {
     /** A pixel with less saturation (or brightness) than this counts as grey. */
     const val GREY_S = 0.14f
     const val GREY_V = 0.10f
+    /** A pixel darker than this (HSV value) counts as black for [ExtractedColors.dark]. */
+    const val DARK_V = 0.16f
     /** Brightness kept between these (HSV value) and saturation under [MAX_S]. */
     const val MIN_V = 0.32f
     const val MAX_V = 0.90f
@@ -61,11 +64,13 @@ object AlbumColorExtractor {
         val sat = FloatArray(BINS)
         var ar = 0.0; var ag = 0.0; var ab = 0.0
         var coloured = 0
+        var black = 0
         val hsv = FloatArray(3)
         for (p in px) {
             val r = Color.red(p); val g = Color.green(p); val b = Color.blue(p)
             ar += r; ag += g; ab += b
             Color.RGBToHSV(r, g, b, hsv)
+            if (hsv[2] < DARK_V) black++
             if (hsv[1] < GREY_S || hsv[2] < GREY_V) continue
             coloured++
             val i = ((hsv[0] / 360f) * BINS).toInt().coerceIn(0, BINS - 1)
@@ -77,11 +82,12 @@ object AlbumColorExtractor {
             sat[i] += hsv[1]
         }
         val n = px.size
+        val dark = black / n.toFloat()
         val background = correctBackground(Color.rgb((ar / n).toInt(), (ag / n).toInt(), (ab / n).toInt()))
         // a cover with (almost) no colour: its own greys
         if (coloured < n * 0.03f) {
             val grey = correct(background)
-            return separate(ExtractedColors(grey, shade(grey, 0.78f), shade(grey, 1.18f), background))
+            return separate(ExtractedColors(grey, shade(grey, 0.78f), shade(grey, 1.18f), background, dark))
         }
 
         fun mean(i: Int) = Color.rgb((sr[i] / weight[i]).toInt(), (sg[i] / weight[i]).toInt(), (sb[i] / weight[i]).toInt())
@@ -114,7 +120,7 @@ object AlbumColorExtractor {
             if (v > best) { best = v; ai = i }
         }
         val accent = if (ai >= 0) correct(mean(ai)) else neighbour(if (si >= 0) secondary else primary, -16f, 1.16f)
-        return separate(ExtractedColors(primary, secondary, accent, background))
+        return separate(ExtractedColors(primary, secondary, accent, background, dark))
     }
 
     /** Degrees between the middles of hue groups [a] and [b]. */
@@ -166,7 +172,7 @@ object AlbumColorExtractor {
         if (dist(sec, e.primary) < MIN_RGB_APART) sec = awayFrom(sec, e.primary)
         var acc = e.accent
         if (dist(acc, e.primary) < MIN_RGB_APART || dist(acc, sec) < MIN_RGB_APART) acc = awayFrom(acc, if (dist(acc, e.primary) < dist(acc, sec)) e.primary else sec)
-        return ExtractedColors(e.primary, sec, acc, e.background)
+        return e.copy(secondary = sec, accent = acc)
     }
 
     private fun awayFrom(c: Int, from: Int): Int {
