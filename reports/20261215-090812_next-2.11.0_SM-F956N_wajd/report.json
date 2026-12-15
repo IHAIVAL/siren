@@ -1,0 +1,593 @@
+{
+ "app": "next-2.11.0",
+ "device": "samsung SM-F956N",
+ "android": "17",
+ "started": "2026-12-15T09:06:10+09:00",
+ "seconds": 119,
+ "items": [
+  {
+   "section": "device",
+   "name": "phone and app",
+   "status": "INFO",
+   "summary": "2.11.0 · SM-F956N · Android 17",
+   "ms": 0,
+   "detail": "app: Siren Next 2.11.0 (code 132, fast)\ndevice: samsung SM-F956N (q6q), Android 17 \/ API 37, One UI 9.0\nWebView: com.google.android.webview 158.0.8127.92\nlanguage: ko_KR\nwindow: 391x960dp, density 2.4750001, refresh 120 Hz\nbattery saver: false\nnetwork: Wi-Fi\nplaying: Kanade Ch. 音乃瀬奏 ‐ ReGLOSS - 「怪獣の花唄」 - 音乃瀬奏（cover） (YTM, 228 s, paused)"
+  },
+  {
+   "section": "device",
+   "name": "crashes and freezes",
+   "status": "INFO",
+   "summary": "last 24 h: 0 crash(es), 0 freeze(s) (ANR)",
+   "ms": 0,
+   "detail": "system: no exits recorded"
+  },
+  {
+   "section": "device",
+   "name": "speed",
+   "status": "INFO",
+   "summary": "slow frames 1.4% of 31292, frame ms p50 11.0 \/ p95 20.0 \/ p99 33.5 (120 Hz) · start: first frame 0.30 s, home row 66.46 s, fresh row 66.46 s",
+   "ms": 0,
+   "detail": "slow frames 1.4% of 31292, frame ms p50 11.0 \/ p95 20.0 \/ p99 33.5 (120 Hz)\nrecorded over 438 s, 0 not measured\nslow frames, avg ms: delay=10.3 anim=4.9 draw=4.7 sync=0.6 issue=11.3 swap=0.6 gpu=3.6 total=38.3\nlyrics drawing: captions drawn 0 (reading the clock 0), line layers now 0, lines rasterized 88 (55.3 MB)\nlyrics rasters: 0.20 lines \/ s, evicted before drawn 0; poured backgrounds blurred 0\nafter lyrics seeks: none\nlyrics auto measurement: not run, RenderThread sample: not taken\nsections (avg ms, max ms, ms in slow frames):\n  stage: 0.2, 15.9, 115.4\n  Lyrics.drawRow: 0.1, 24.2, 65.4\n  Lyrics.drawVertices: 0.0, 24.0, 54.1\n  plateau.face: 0.1, 5.9, 20.9\n  stage.mirror: 0.0, 0.6, 2.1\n  canvas.ambient: 0.0, 0.1, 0.4\n  Lyrics.layerCache: 0.0, 0.0, 0.0\nmain-thread log off (Settings > Debug)\n\nthis start: first frame 0.30 s, home row 66.46 s, fresh row 66.46 s\nlast starts:\n  12-15 08:59 first frame 0.30 s, home row 66.46 s, fresh row 66.46 s"
+  },
+  {
+   "section": "device",
+   "name": "lyrics page frames",
+   "status": "INFO",
+   "summary": "lyrics page not shown since the last report: open it for a minute, then run again",
+   "ms": 0,
+   "detail": "lyrics drawing: captions drawn 0 (reading the clock 0), line layers now 0, lines rasterized 88 (55.3 MB)\nlyrics rasters: 0.20 lines \/ s, evicted before drawn 0; poured backgrounds blurred 0\nafter lyrics seeks: none\nlyrics auto measurement: not run, RenderThread sample: not taken"
+  },
+  {
+   "section": "player",
+   "name": "layout now",
+   "status": "INFO",
+   "summary": "window 391x960 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,391.1,960.0\npane: 0.0,968.0,391.1,1928.0\ncover: 0.0,1037.9,391.1,1429.0\nplateau: 8.0,1628.0,383.1,1828.0\nstrip: 8.0,1840.0,383.1,1912.0\nsheet: -488.9,549.0,880.0,1917.9\npicture: shots\/window.jpg"
+  },
+  {
+   "section": "player",
+   "name": "cover and mirror",
+   "status": "PASS",
+   "summary": "cover and mirror ready, 19 mirrors kept",
+   "ms": 0,
+   "detail": "cover address: yes\ncover: 720x720\nmirror: built\nnext two songs' mirrors built: 2\nmirrors kept on the phone: 19\nfurther ahead: 2 of 2 songs' mirrors on the phone, 9 made since the app started"
+  },
+  {
+   "section": "player",
+   "name": "round · pages",
+   "status": "INFO",
+   "summary": "pages with the music bar (see the picture)",
+   "ms": 0,
+   "detail": "picture: shots\/r1_pages.jpg"
+  },
+  {
+   "section": "player",
+   "name": "round · opened by the music bar",
+   "status": "PASS",
+   "summary": "ok largest move of the bar in one frame 0dp over 177 frames · ok the player grew over 44 frames",
+   "ms": 0,
+   "detail": "ok largest move of the bar in one frame 0dp over 177 frames\nok the player grew over 44 frames\ninfo largest move of the pane in one frame 986dp\ninfo music bar 64–327dp → 64–327dp"
+  },
+  {
+   "section": "player",
+   "name": "round · player · cover",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 0.0,69.9,391.1,461.0\nplateau: 8.0,660.0,383.1,860.0\nstrip: 8.0,872.0,383.1,944.0\nsheet: -488.9,-419.0,880.0,949.9\npicture: shots\/r2_cover.jpg\nmirror seams: top: across 2.0, around 1.8, mirror texture 14.7; bottom: across 2.0, around 1.8, mirror texture 7.0; left: at the window's border; right: at the window's border"
+  },
+  {
+   "section": "player",
+   "name": "round · player · lyrics",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 28.0,50.4,92.0,114.4\nplateau: 8.0,712.0,383.1,912.0\nstrip: 8.0,924.0,383.1,996.0 content=0.0\nsheet: -52.0,-29.6,172.0,194.4\npicture: shots\/r2_lyrics.jpg"
+  },
+  {
+   "section": "player",
+   "name": "round · player · lyrics, controls gone",
+   "status": "INFO",
+   "summary": "the controls stayed (paused, or held by a menu)",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "player",
+   "name": "round · player · queue",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 0.0,69.9,391.1,461.0\nplateau: 8.0,42.4,383.1,186.4\nstrip: 8.0,194.4,383.1,266.4\nsheet: -488.9,-419.0,880.0,949.9\npicture: shots\/r2_queue.jpg"
+  },
+  {
+   "section": "player",
+   "name": "round · player · song info",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=1.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 0.0,69.9,391.1,461.0\nplateau: 8.0,42.4,383.1,186.4\nstrip: 8.0,194.4,383.1,266.4\nsheet: -488.9,-419.0,880.0,949.9\npicture: shots\/r2_song_info.jpg"
+  },
+  {
+   "section": "playback",
+   "name": "state and output",
+   "status": "INFO",
+   "summary": "this phone, up next 5",
+   "ms": 0,
+   "detail": "playing: false, position 7 s of 228 s\nshuffle false, repeat OFF\noutput: this phone\nfrom: PLAYLIST, up next 5 songs\nin-app player (streaming scope): true\nlast fades (in-app player): none\nin-app player reconnects: 0, pages made again: 0, last no-device recovery: -\nConnect (last 10): -254s answer Computer\/0dc7 playing=true | -248s answer this phone playing=true | -241s answer Computer\/e9ef playing=true | -232s answer Computer\/0dc7 playing=true | -218s answer Computer\/e9ef playing=true | -177s answer Computer\/0dc7 playing=true | -164s answer Computer\/0dc7 playing=false | -113s answer Computer\/e9ef playing=true | -104s answer this phone playing=true | -101s answer Computer\/e9ef playing=true\nmedia keys and session (last 10): -250s connected io.github.ihaival.siren.next | -250s connected com.samsung.wearable.watch7plugin | -110s connected io.github.ihaival.siren.next | -108s connected io.github.ihaival.siren.next | -108s connected io.github.ihaival.siren.next | -108s connected com.samsung.wearable.watch7plugin | -104s connected io.github.ihaival.siren.next | -104s connected io.github.ihaival.siren.next | -104s connected com.samsung.wearable.watch7plugin | -74s connected io.github.ihaival.siren.next\noutput picks (last 10): none"
+  },
+  {
+   "section": "playback",
+   "name": "Siren link (my other Sirens on this Wi-Fi)",
+   "status": "INFO",
+   "summary": "off",
+   "ms": 0,
+   "detail": "on: true, code set: false, local network permission: true\nlooking on the Wi-Fi: true, found: 2\n  PHONE app 2.11.0\n  TABLET app 2.11.0\nremote of another Siren: false"
+  },
+  {
+   "section": "playback",
+   "name": "in-app player",
+   "status": "WARN",
+   "summary": "page worst stand-still 1000 ms, stalls 0, other Siren players: Computer\/0dc7, Computer\/e9ef (playing)",
+   "ms": 0,
+   "detail": "page heartbeat: last 0s ago, worst stand-still 1000ms, stalls over 1000ms: 0\nheartbeats: -111s max gap 476ms [web: open.spotify] | -101s max gap 263ms [web: open.spotify] | -91s max gap 262ms [web: open.spotify] | -81s max gap 251ms [web: open.spotify] | -70s max gap 251ms [web: open.spotify] | -60s max gap 251ms [web: open.spotify] | -50s max gap 257ms [web: open.spotify] | -40s max gap 252ms [web: open.spotify] | -30s max gap 251ms [web: open.spotify] | -20s max gap 251ms [web: open.spotify] | -10s max gap 251ms [web: open.spotify] | -0s max gap 251ms [web: open.spotify]\nstates (last 40): -250s playing 56.6s 2Wop [web: open.spotify] | -249s playing 56.6s 2Wop [web: open.spotify] | -249s playing 56.6s 2Wop [web: open.spotify] | -249s playing 56.6s 2Wop [web: open.spotify] | -249s playing 56.6s 2Wop [web: open.spotify] | -249s playing 56.6s 2Wop [web: open.spotify] | -249s playing 56.6s 2Wop [web: open.spotify] | -249s playing 56.6s 2Wop [web: open.spotify] | -249s playing 56.6s 2Wop [web: open.spotify] | -249s playing 56.6s 2Wop [web: open.spotify] | -247s playing 57.7s 2Wop [web: open.spotify] | -247s playing 57.7s 2Wop [web: open.spotify] | -242s paused 63.3s 2Wop [web: open.spotify] | -242s paused 63.3s 2Wop [web: open.spotify] | -108s playing 10.2s 1pCc [web: open.spotify] | -108s playing 10.2s 1pCc [web: open.spotify] | -108s playing 10.2s 1pCc [web: open.spotify] | -108s playing 10.2s 1pCc [web: open.spotify] | -107s playing 10.2s 1pCc [web: open.spotify] | -107s playing 10.2s 1pCc [web: open.spotify] | -107s playing 10.2s 1pCc [web: open.spotify] | -107s playing 10.2s 1pCc [web: open.spotify] | -107s playing 10.2s 1pCc [web: open.spotify] | -107s playing 10.2s 1pCc [web: open.spotify] | -106s playing 11.3s 1pCc [web: open.spotify] | -106s playing 11.3s 1pCc [web: open.spotify] | -101s paused 16.1s 1pCc [web: open.spotify] | -101s paused 16.1s 1pCc [web: open.spotify]\ncommands (last 40): -413s activateElement() by Handler.handleCallback:1095 [web: google search, open.spotify] | -250s sirenRestoreVol() by SpotifyPlayback.:817 [web: open.spotify] | -242s pause() by SpotifyPlayback.pauseOwn:223 [web: open.spotify] | -242s pause() by SpotifyPlayback.pauseOwn:223 [web: open.spotify] | -108s sirenRestoreVol() by SpotifyPlayback.:817 [web: open.spotify] | -101s pause() by SpotifyPlayback.pauseOwn:223 [web: open.spotify] | -101s pause() by SpotifyPlayback.pauseOwn:223 [web: open.spotify]\nSpotify answers (last 20): -414s Computer\/e9ef playing=false 34.7s -> merged | -354s Computer\/e9ef playing=false 34.7s -> merged | -344s Computer\/e9ef playing=false 34.7s -> merged | -277s Computer\/e9ef playing=false 34.7s -> merged | -274s Computer\/e9ef playing=true 35.8s -> merged | -273s Computer\/e9ef playing=true 36.3s -> merged | -271s Computer\/e9ef playing=true 37.7s -> merged | -254s Computer\/0dc7 playing=true 52.8s -> merged | -248s this phone playing=true 57.6s -> merged | -241s Computer\/e9ef playing=true 64.0s -> merged | -232s Computer\/0dc7 playing=true 2.0s -> merged | -218s Computer\/e9ef playing=true 6.0s -> merged | -177s Computer\/0dc7 playing=true 9.0s -> merged | -164s Computer\/0dc7 playing=false 10.8s -> merged | -113s Computer\/e9ef playing=true 0.0s -> merged | -108s Computer\/e9ef playing=true 0.0s -> merged | -108s Computer\/e9ef playing=true 0.0s -> merged | -104s this phone playing=true 12.8s -> merged | -101s Computer\/e9ef playing=true 16.7s -> merged | -100s Computer\/e9ef playing=true 16.7s -> merged\nhidden web pages now: open.spotify\nnew web pages held for a song start: 0\nother Siren apps installed: io.github.ihaival.siren\nother Siren players on this Spotify account: Computer\/0dc7, Computer\/e9ef (playing)"
+  },
+  {
+   "section": "spotify",
+   "name": "sign-in and request limit",
+   "status": "PASS",
+   "summary": "signed in, no wait",
+   "ms": 0,
+   "detail": "client ID: 5999…2e55\nsigned in: true, streaming scope: true\nwaiting: no\nweb player fallback: on, usable true, signed in true, answers this run 46 (failed 0)\nweb sign-in (last 30): -413s opened | -413s page accounts.spotify.com | -389s page open.spotify.com | -389s signed in"
+  },
+  {
+   "section": "spotify",
+   "name": "requests (today and this run)",
+   "status": "INFO",
+   "summary": "55 today (12 browsing), 429 × 0",
+   "ms": 0,
+   "detail": "today: 55 requests, 12 browsing (budget 1500)\nthis run: 429 × 0, budget refusals 0, refused paths skipped 0\nlast wait: none\ntoday by kind:\n  20  GET \/me\/player\n  12  GET \/me\/player\/devices\n  7  GET \/me\/player\/queue\n  4  PUT \/me\/player\/play\n  3  GET \/me\/top\/artists\n  3  GET \/me\/top\/tracks\n  1  GET \/me\/tracks\n  1  GET \/me\n  1  GET \/me\/player\/recently-played\n  1  GET \/me\/albums\n  1  GET \/playlists\/*\n  1  GET \/me\/following\nthis run by kind:\n  20  GET \/me\/player\n  12  GET \/me\/player\/devices\n  7  GET \/me\/player\/queue\n  4  PUT \/me\/player\/play\n  3  GET \/me\/top\/artists\n  3  GET \/me\/top\/tracks\n  1  GET \/me\/albums\n  1  GET \/me\/player\/recently-played\n  1  GET \/me\/following\n  1  GET \/playlists\/*\n  1  GET \/me\/tracks\n  1  GET \/me"
+  },
+  {
+   "section": "spotify",
+   "name": "liked list and songs made ahead",
+   "status": "INFO",
+   "summary": "pages web 23 \/ developer API 1, 429 × 0, pregen idle",
+   "ms": 0,
+   "detail": "liked list: 1181 kept, pages web 23 \/ developer API 1, whole reads 1, cut short 0\npregen: idle, job no run this start\nstopped: no"
+  },
+  {
+   "section": "spotify",
+   "name": "Web API answer (\/me)",
+   "status": "PASS",
+   "summary": "answered",
+   "ms": 90,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "player state (\/me\/player)",
+   "status": "PASS",
+   "summary": "answered",
+   "ms": 305,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "queue (\/me\/player\/queue)",
+   "status": "PASS",
+   "summary": "10 songs",
+   "ms": 248,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player fallback (an album)",
+   "status": "PASS",
+   "summary": "\"Global Warming\", 18 songs",
+   "ms": 259,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player library (signed in)",
+   "status": "PASS",
+   "summary": "liked 5\/1181, playlists 5\/61, albums 5\/255, artists 5\/147, public playlist 50",
+   "ms": 1225,
+   "detail": "queries: canvas=default, fetchLibraryTracks=learned, fetchPlaylist=default, getAlbum=default, libraryV3=learned, queryAlbumTracks=default, queryArtistDiscographyAll=default, queryArtistOverview=default, searchAlbums=default, searchDesktop=default, searchTracks=default\nempty web answers not used: 0"
+  },
+  {
+   "section": "spotify",
+   "name": "canvas",
+   "status": "WARN",
+   "summary": "answered, no clip",
+   "ms": 71,
+   "detail": "setting: wifi, page usable: true, web signed in: true\nrecord: 5 with a clip, 7 none\nlast question: ok none ()\nlast skipped: no Spotify song for this YouTube Music song\nclip player: opens 5, errors 0, reopened 0, surface back 0\ncanvas bands: 1 banded \/ 5 judged\n  7dH0dpi751EoguDDg3xx6J: top 92 \/ bottom 64 of 359 rows, 32 frames, edge wobble 0, asym 7.8% [asked 202x360, got 202x359, read 32\/32]\n  1pCcNaCodPssCc8Aq68gPS: none (32 frames) [asked 165x360, got 165x358, read 32\/32]\n  5SjNA4XCvnggm47yCdNGYe: none (24 frames) [asked 202x360, got 202x359, read 24\/24]\n  4PPK3VK5iDF7Vqmey65li2: none (23 frames) [asked 202x360, got 202x359, read 23\/23]\n  2Morv8EWzWFsfbqG8vdUfy: none (21 frames) [asked 202x360, got 202x359, read 21\/21]\ncanvas place: cover 50 %, main 0 %\nstage changes:\n  1pCcNaCodPssCc8Aq68gPS: plain (player shut)\n  26H7pT0IHTko0AA3A35S73: plain (player shut)\n  1pCcNaCodPssCc8Aq68gPS: slide\n  LEr8Z1tCSmk: slide\n  RhN3PZCgjiY: slide\n  1pCcNaCodPssCc8Aq68gPS: plain (player shut)\n  2NFgZXeRjcqV91SaBIZ3cI: plain (player shut)\n  1pCcNaCodPssCc8Aq68gPS: plain (player shut)\n  LEr8Z1tCSmk: dissolve\n  lpa-OXAukNg: dissolve\nlast dissolve: first frame covered 100 %, wiped at 25 \/ 50 \/ 75 % = 24 \/ 50 \/ 75 %\nclip changes:\n  1741841621: no slide, came in as still, first frame still, clip's first picture 638 ms at 3 ms\n  -: slide, came in as no clip, first frame no clip, clip's first picture -\n  1741841621: slide, came in as still, first frame still, clip's first picture 187 ms at 2 ms\n  4PPK3VK5iDF7Vqmey65li2: no slide, came in as old clip held, first frame old clip held, clip's first picture 268 ms at 9 ms\n  -: no slide, came in as no clip, first frame no clip, clip's first picture -\n  1pCcNaCodPssCc8Aq68gPS: slide, came in as still, first frame still, clip's first picture 253 ms at 4 ms\n  -: slide, came in as no clip, first frame cover, clip's first picture -\n  1pCcNaCodPssCc8Aq68gPS: no slide, came in as still, first frame still, clip's first picture 205 ms at 16 ms\n  -: slide, came in as no clip, first frame no clip, clip's first picture -\nprobe: ok none ()"
+  },
+  {
+   "section": "player",
+   "name": "skip trace",
+   "status": "PASS",
+   "summary": "3 presses, each the song expected",
+   "ms": 0,
+   "detail": "⏭ slide · asked 0 ms · state 413 ms · screen - · art whole · expected ytm:RhN3PZCgjiY · player next spotify:5hKE4hbAVMP38XWjRlXZPO · came ytm:RhN3PZCgjiY (as expected)\n⏭ slide · asked 0 ms · state 413 ms · screen - · art whole · expected ytm:LEr8Z1tCSmk · player next spotify:5hKE4hbAVMP38XWjRlXZPO · came ytm:LEr8Z1tCSmk (as expected)\n⏭ slide · asked 4 ms · state 398 ms · screen - · art whole · expected spotify:1pCcNaCodPssCc8Aq68gPS · player next spotify:5hKE4hbAVMP38XWjRlXZPO · came spotify:1pCcNaCodPssCc8Aq68gPS (as expected)"
+  },
+  {
+   "section": "player",
+   "name": "lyric clock",
+   "status": "INFO",
+   "summary": "lyricClock: reports\/min=5.3 meanErr=398ms snaps=47",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "home recent",
+   "status": "PASS",
+   "summary": "seen 1 places (front spotify:album), app heard 1 songs, history asked 6 min ago, played since",
+   "ms": 0,
+   "detail": "seen 1 places (front spotify:album), app heard 1 songs, history asked 6 min ago, played since"
+  },
+  {
+   "section": "apple",
+   "name": "artist art: Apple Music artist page (no sign-in)",
+   "status": "PASS",
+   "summary": "artist art: found 1487570516 wide with logo, no motion (video: videoArtwork=null, wideVideoArtwork=null, web editorialVideo=none), photo 197 KB (search jp 70 ms, songs 19 ms, page 112 ms, web motion 55 ms, photo 127 ms)",
+   "ms": 537,
+   "detail": "last on this phone: Yuuri: found 1489331027 circle no logo, no motion (video: videoArtwork=null, wideVideoArtwork=null, web editorialVideo=none)\nmy artists kept: 0 \/ 0, 0 KB (others 489 KB)\nartist releases: none yet\nlast artist times: playing song, Yuuri (early): search us 8 ms, songs 32 ms, songs 8 ms, songs 21 ms, search jp 116 ms, songs 726 ms, page 992 ms, web motion 174 ms, colours drawn at 2103 ms, photo drawn at 2237 ms, no logo at 2239 ms\nmoving photo, last page: none since the app started\nmoving photo, last one: none since the app started\nknown artist (Imagine Dragons, us): found 358714030 wide with logo, motion (video: videoArtwork.motionArtistSquare1x1, wideVideoArtwork.motionArtistFullscreen16x9, wideVideoArtwork.motionArtistWide16x9, web editorialVideo.motionArtistFullscreen16x9, web editorialVideo.motionArtistSquare1x1, web editorialVideo.motionArtistWide16x9); the player gets one file .mp4 1080x1080"
+  },
+  {
+   "section": "apple",
+   "name": "apple motion: moving album cover on the public album page (no sign-in)",
+   "status": "INFO",
+   "summary": "apple motion: no album, album: no artist or album name; web: no album id; kept 1",
+   "ms": 109,
+   "detail": "song playing: Kanade Ch. 音乃瀬奏 ‐ ReGLOSS —  (YTM); stores in turn kr, us, jp; answer from jp\n  apple motion: no album, album: no artist or album name\nknown album (Taylor Swift — Midnights, us):\n  apple motion: album 1649434996, video on the page (motionDetailSquare, motionDetailTall), 29 variants, picked 1080x1080 avc1, one file .mp4, 22.7 s, 10468 KB\n  variant 768x768 avc1.64001f\n  variant 768x768 hvc1.2.20000000.L123.B0\n  variant 360x360 avc1.64001f\n  variant 408x408 avc1.64001f\n  variant 456x456 avc1.64001f\n  variant 486x486 avc1.64001f\n  variant 486x486 avc1.64001f\n  variant 486x486 avc1.64001f\nweb player token: token read, ends in 86052 min\n  song playing: web: no album id\n  known album: web: motionDetailSquare, motionDetailTall, motionSquareVideo1x1, motionTallVideo3x4, notes (3858 chars)\nstore: 1 albums with a moving cover, 0 without; setting on; over Canvas (setting) off; song playing: no moving cover, Canvas said none; last skip: album: written down as none"
+  },
+  {
+   "section": "apple",
+   "name": "apple notes: album editor's notes on the public album page (no sign-in)",
+   "status": "INFO",
+   "summary": "apple notes: album 1649434996: notes from modalPresentationDescriptor.paragraphText (short 0, whole 2400 chars); keys: contentDescriptor{kind,identifiers,url,locale}, contentDescriptor{kind,identifiers,url}, modalPresentationDescriptor{headerTitle,headerSubtitle,paragraphText}, paragraphText(2406), containerContentDescriptor{kind,identifiers,url}, socialProfileContentDescriptor, description(45); kept 0",
+   "ms": 66,
+   "detail": "song playing's album: no Apple album with the same artist and name\nknown album (Taylor Swift — Midnights, us): album 1649434996: notes from modalPresentationDescriptor.paragraphText (short 0, whole 2400 chars); keys: contentDescriptor{kind,identifiers,url,locale}, contentDescriptor{kind,identifiers,url}, modalPresentationDescriptor{headerTitle,headerSubtitle,paragraphText}, paragraphText(2406), containerContentDescriptor{kind,identifiers,url}, socialProfileContentDescriptor, description(45)\nstore: 0 albums with notes, 0 without; language ko; last skip: -"
+  },
+  {
+   "section": "youtube music",
+   "name": "stream: video lpa-OXAukNg (playing)",
+   "status": "FAIL",
+   "summary": "only the first megabyte comes (every client refused past it): the song stops after ~1 minute",
+   "ms": 731,
+   "detail": "visitor id: yes\nANDROID_VR 1.65.10: HTTP 200 OK, 4 audio formats (best itag 140 AAC 130kbps 44.1kHz, 3679159 bytes, ANDROID_VR 1.65.10)\nANDROID_VR 1.43.32: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 audio formats\nIOS 20.10.4: HTTP 200 OK, 5 audio formats (best itag 140 AAC 130kbps 44.1kHz, 3679159 bytes, IOS 20.10.4)\nANDROID_VR 1.65.10 first range: 65536 bytes in 54 ms; past 1 MB: HTTP 403\nIOS 20.10.4 first range: 65536 bytes in 52 ms; past 1 MB: HTTP 403"
+  },
+  {
+   "section": "youtube music",
+   "name": "stream: video dQw4w9WgXcQ",
+   "status": "PASS",
+   "summary": "itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, ANDROID_VR 1.43.32, bytes past 1 MB come",
+   "ms": 657,
+   "detail": "visitor id: yes\nANDROID_VR 1.65.10: HTTP 200 OK, 4 audio formats (best itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, ANDROID_VR 1.65.10)\nANDROID_VR 1.43.32: HTTP 200 OK, 4 audio formats (best itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, ANDROID_VR 1.43.32)\nIOS 20.10.4: HTTP 200 OK, 5 audio formats (best itag 140 AAC 130kbps 44.1kHz, 3449447 bytes, IOS 20.10.4)\nANDROID_VR 1.65.10 first range: 65536 bytes in 51 ms; past 1 MB: HTTP 403\nANDROID_VR 1.43.32 first range: 65536 bytes in 48 ms; past 1 MB: OK\nIOS 20.10.4 first range: 65536 bytes in 9 ms; past 1 MB: OK"
+  },
+  {
+   "section": "youtube music",
+   "name": "what the playing song is",
+   "status": "SKIP",
+   "summary": "unknown (YouTube Music did not say)",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "youtube music",
+   "name": "signed-in player (InnerTubeX)",
+   "status": "PASS",
+   "summary": "signed in; last: video lpa-OXAukNg: itag 251 Opus 145kbps 48kHz, 3685412 bytes, InnerTubeX WEB_REMIX__nopo (signed in)",
+   "ms": 0,
+   "detail": "PO tokens: minted 0"
+  },
+  {
+   "section": "youtube music",
+   "name": "last stream that broke while playing",
+   "status": "PASS",
+   "summary": "none since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "youtube music",
+   "name": "last song that did not start",
+   "status": "PASS",
+   "summary": "none since the app started",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "youtube music",
+   "name": "search answer: rows as they came",
+   "status": "PASS",
+   "summary": "signed in: 19 song rows of 'BLOODY STREAM Coda'; last search: top SONG, songs 29, videos 0, artists 4, albums 3, playlists 4; plain: 1 card, shelves [],",
+   "ms": 2461,
+   "detail": "search 'BLOODY STREAM Coda'\nsigned in, client WEB_REMIX 1.20250317.01.00, hl ko, gl KR\nplain: 1 card, shelves [], 25 rows (0 without an id)\n  'Coda - Bloody Stream Acousti' \/ 'Agunkinz • 조회수 27만회 • 4:27' row watch, title watch, item id yes, play none, type UGC -> SONG\n  'Bloody Stream - Coda [Jojo’s' \/ 'Glasses Duck • 조회수 17만회 • 1:32' row watch, title watch, item id yes, play none, type UGC -> SONG\n  'BLOODY STREAM - JoJo's Bizar' \/ 'Anime Pro - Anime on Piano • 조회수 24만' row watch, title watch, item id yes, play none, type UGC -> SONG\n  'BLOODY STREAM' \/ '싱글 • Coda • 2013년' row browse ALBUM, title none, item id no, play watch, type ATV -> ALBUM (not playable)\n  'BLOODY STREAM' \/ '노래 • 道玄坂下り隊' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'il vento d'oro' \/ '노래 • Yugo Kanno' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'chase' \/ '노래 • batta' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'JoJo's Bizarre Adventure Ope' \/ '동영상 • Hayan Oh - Anime • 조회수 45만회' row watch, title watch, item id yes, play none, type UGC -> SONG\n  'bloody stream but absolute d' \/ '동영상 • titty tunga • 조회수 115만회' row watch, title watch, item id yes, play none, type UGC -> SONG\n  'BLOODY LARP - A Parody of BL' \/ '동영상 • thefirstshade • 조회수 1.6만회' row watch, title watch, item id yes, play none, type UGC -> SONG\nalbum page 'BLOODY STREAM': 2 rows\n  'BLOODY STREAM' \/ '' row watch, title watch, item id yes, play none, type ATV -> SONG, fixed none, read as 0s by ''\n  'BLOODY STREAM (instrumental)' \/ '' row watch, title watch, item id yes, play none, type ATV -> SONG, fixed none, read as 0s by ''\nsongs filter: 0 card, shelves [노래 20], 20 rows (0 without an id)\n  'bloodstream' \/ 'Alyssa Grace • bloodstream • 2:58' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'Bloody Stream (From \"Jojo`s ' \/ 'Onari Miu • Anime Love (Nightcore) •' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'Bloody Stream (JoJo's Bizarr' \/ 'HypuMusic • Anime Lofi • 2:28' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'BLOODY STREAM +4Key(原曲歌手:Cod' \/ '歌っちゃ王 • BLOODY STREAM(ガイド無しカラオケ)[原曲歌' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'BLOODY STREAM -3Key(原曲歌手:Cod' \/ '歌っちゃ王 • BLOODY STREAM(ガイド無しカラオケ)[原曲歌' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'BLOODY STREAM +3Key(原曲歌手:Cod' \/ '歌っちゃ王 • BLOODY STREAM(ガイド無しカラオケ)[原曲歌' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'JoJo Sonochino Kioku～end of ' \/ 'JO☆STARS, 富永TOMMY弘明, Coda 및 橋本仁 • Jo' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'BLOODY STREAM -1Key(原曲歌手:Cod' \/ '歌っちゃ王 • BLOODY STREAM(ガイド無しカラオケ)[原曲歌' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'BLOODY STREAM(オルゴール)' \/ 'Mutsuhiro Nishiwaki • アニソンベスト Vol.12' row watch, title watch, item id yes, play none, type ATV -> SONG\n  'BLOODY STREAM +1Key(原曲歌手:Cod' \/ '歌っちゃ王 • BLOODY STREAM(ガイド無しカラオケ)[原曲歌' row watch, title watch, item id yes, play none, type ATV -> SONG\n--- the same without the account ---\nsigned out, client WEB_REMIX 1.20250317.01.00, hl ko, gl KR\nplain: 1 card, shelves [], 14 rows (0 without an id)\n  'BLOODY STREAM' \/ '싱글 • Coda • 2013년' row browse ALBUM, title none, item id no, play watchPlaylist -> ALBUM (not playable)\n  'Coda' \/ '아티스트 • 구독자 7.08만명' row browse ARTIST, title none, item id no, play none -> ARTIST (not playable)\n  'JoJo All OP 1-10 (Full Songs' \/ '재생목록 • AniMelody • 조회수 2529만회' row browse PLAYLIST, title none, item id no, play watchPlaylist -> PLAYLIST (not playable)\n  'JoJo's Bizarre Adventure' \/ '재생목록 • YouTube Music • 79곡' row browse PLAYLIST, title none, item id no, play watchPlaylist -> PLAYLIST (not playable)\n  'Bloody Stream Remastered' \/ '재생목록 • Goatman Gamer • 조회수 459회' row browse PLAYLIST, title none, item id no, play watchPlaylist -> PLAYLIST (not playable)\n  'BLOODY STREAM(カラオケ)[原曲歌手:Cod' \/ '싱글 • 歌っちゃ王 • 2024년' row browse ALBUM, title none, item id no, play watchPlaylist -> ALBUM (not playable)\n  'BLOODY STREAM(ガイド無しカラオケ)[原曲歌' \/ '앨범 • 歌っちゃ王 • 2024년' row browse ALBUM, title none, item id no, play watchPlaylist -> ALBUM (not playable)\n  'Bloody Stream ?‽?' \/ '재생목록 • Underverse Swap sans • 조회수 14' row browse PLAYLIST, title none, item id no, play watchPlaylist -> PLAYLIST (not playable)\n  'Nasci_' \/ '프로필 • @SFFF-1990' row browse USER_CHANNEL, title none, item id no, play none -> ARTIST (not playable)\n  'MATEMATIK' \/ '프로필 • @Matematik113' row browse USER_CHANNEL, title none, item id no, play none -> ARTIST (not playable)\nalbum page 'BLOODY STREAM': 2 rows\n  'BLOODY STREAM' \/ '' row clickTrackingParams, title clickTrackingParams, item id yes, play none, policy GREY_OUT -> SONG, fixed none, read as 0s by ''\n  'BLOODY STREAM (instrumental)' \/ '' row clickTrackingParams, title clickTrackingParams, item id yes, play none, policy GREY_OUT -> SONG, fixed none, read as 0s by ''\nsongs filter: 0 card, shelves [], 0 rows (0 without an id)\nlast search by the app: top SONG, songs 29, videos 0, artists 4, albums 3, playlists 4; plain: 1 card, shelves [], 26 rows (0 without an id); songs filter: 0 card, shelves [노래 20], 20 rows (0 without an id); signed in"
+  },
+  {
+   "section": "youtube music",
+   "name": "fallback mode: last stand-ins",
+   "status": "PASS",
+   "summary": "2 events",
+   "ms": 0,
+   "detail": "-115s album pages for '怪獣の花唄': 3 albums answered, opened '怪獣の花唄' 1 rows, 1 to play ['怪獣の花唄' by 'Vaundy' 0s] | 'strobo' 11 rows, 11 to play ['Audio 001' by 'Vaundy' 0s; '灯火' by 'Vaundy' 0s; '東京フラッシュ' by 'Vaundy' 0s] | '怪獣の花唄(ガイド無しカラオケ)[原曲歌手:Vaundy]' 11 rows, 11 to play ['怪獣の花唄(原曲歌手:Vaundy)[ガイド無しカラオケ' by '歌っちゃ王' 0s; '怪獣の花唄+1Key(原曲歌手:Vaundy)[ガイド無' by '歌っちゃ王' 0s; '怪獣の花唄+2Key(原曲歌手:Vaundy)[ガイド無' by '歌っちゃ王' 0s]\n-115s want '怪獣の花唄' \/ 'Vaundy' 248s: took ATV '怪獣の花唄' by 'Vaundy' 0s on '怪獣の花唄' (from its album's page)"
+  },
+  {
+   "section": "youtube music",
+   "name": "start times: last songs",
+   "status": "PASS",
+   "summary": "4 events",
+   "ms": 0,
+   "detail": "-72s video LEr8Z1tCSmk: address from InnerTubeX WEB_REMIX__nopo (signed in) (itag 251) after 9155 ms [visitor id 236 ms, InnerTubeX answered 8817 ms, range past 1 MB came 101 ms]\n-72s video LEr8Z1tCSmk: player had the address after 9163 ms, ready to play 47 ms later\n-66s video lpa-OXAukNg: address from InnerTubeX WEB_REMIX__nopo (signed in) (itag 251) after 2212 ms [visitor id 0 ms, InnerTubeX answered 2084 ms, range past 1 MB came 127 ms]\n-66s video lpa-OXAukNg: player had the address after 2207 ms, ready to play 50 ms later"
+  },
+  {
+   "section": "lyrics",
+   "name": "now playing: what was found",
+   "status": "WARN",
+   "summary": "no lyrics for this song",
+   "ms": 0,
+   "detail": "Kanade Ch. 音乃瀬奏 ‐ ReGLOSS - 「怪獣の花唄」 - 音乃瀬奏（cover）"
+  },
+  {
+   "section": "lyrics",
+   "name": "providers: the playing song",
+   "status": "PASS",
+   "summary": "1 providers, 8 candidates",
+   "ms": 1330,
+   "detail": "Kanade Ch. 音乃瀬奏 ‐ ReGLOSS - 「怪獣の花唄」 - 音乃瀬奏（cover）\nQQ Music: 8\nbest: QQ Music · メガテラ･ゼロ - 怪獣の花唄 (225 s, synced null)"
+  },
+  {
+   "section": "lyrics",
+   "name": "apple ttml hosts",
+   "status": "PASS",
+   "summary": "2 of 2 hosts answered",
+   "ms": 474,
+   "detail": "lrc.red 200, 46 lines, word sync true (160 ms)\nlyrics-api.binimum.org 200, 1 results (312 ms)"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "recent readings",
+   "status": "WARN",
+   "summary": "last: no lyric video (0 of 2 found)",
+   "ms": 0,
+   "detail": "12-15 09:03 · auto · 노래 · Vaundy - Kaiju no Hanauta · no lyric video · 0 search hits\n  note: asked: nothing usable found: search \"노래 · Vaundy 怪獣の花唄 한글 자막\": no lyric video\n  search: 0 results, 0 lyric videos\n  search: 0 results, 0 lyric videos\n12-15 09:02 · auto · Imagine Dragons - Fire in These Hills · no lyric video · 0 search hits\n  note: asked: nothing usable found: search \"Imagine Dragons Fire in These Hills 한글 자막\": no lyric video\n  search: 0 results, 0 lyric videos\n  search: 0 results, 0 lyric videos"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "models",
+   "status": "PASS",
+   "summary": "3 files there, SHA-256 as pinned",
+   "ms": 38,
+   "detail": "ocr_det_v3.onnx: 2429873 bytes, SHA-256 as pinned\nocr_rec_ko_v5.onnx: 13401252 bytes, SHA-256 as pinned\nocr_rec_ko_v5_dict.txt: 47451 bytes, SHA-256 as pinned"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "player API: video jNQXAC9IVRw",
+   "status": "PASS",
+   "summary": "1 of 3 clients gave picture streams",
+   "ms": 585,
+   "detail": "ANDROID_VR 1.65.10: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams\nANDROID_VR 1.62.27: HTTP 200 LOGIN_REQUIRED (로그인하여 봇이 아님을 확인하세요.), 0 picture streams\nIOS 20.10.4: HTTP 200 OK, 3 picture streams"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "picture file: first 64 KB",
+   "status": "PASS",
+   "summary": "HTTP 200, 65536 bytes",
+   "ms": 57,
+   "detail": "IOS 20.10.4, 240p video\/mp4"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "YouTube's page: 3 frames",
+   "status": "PASS",
+   "summary": "3 frames seen",
+   "ms": 2768,
+   "detail": "watching: stopped after 3 frames"
+  },
+  {
+   "section": "lyric video reading",
+   "name": "models: a drawn Korean line",
+   "status": "PASS",
+   "summary": "read \"너의 목소리가 들려\"",
+   "ms": 318,
+   "detail": "drawn: 너의 목소리가 들려\nread: 너의 목소리가 들려"
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape",
+   "status": "PASS",
+   "summary": "959x391dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape: player · cover",
+   "status": "PASS",
+   "summary": "window 960x391 kind PHONE_SIDE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 960x391 kind PHONE_SIDE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=29.898989, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,960.0,391.1\ncover: 0.0,0.0,391.1,391.1\nplateau: 475.3,113.1,895.3,309.1\nstrip: 475.3,321.1,895.3,375.1\nclip box: 0.0,0.0,391.1,391.1 (melt 19.6, plateau 84.2 from its edge)\nsheet: -488.9,-488.9,880.0,880.0\npicture: shots\/t1_cover.jpg\nmirror seams: top: at the window's border; bottom: at the window's border; left: at the window's border; right: across 4.0, around 4.3, mirror texture 32.4"
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape: player · lyrics",
+   "status": "PASS",
+   "summary": "window 960x391 kind PHONE_SIDE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 960x391 kind PHONE_SIDE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=29.898989, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,960.0,391.1\ncover: 0.0,0.0,391.1,391.1\nplateau: 16.0,321.1,391.1,374.8\nstrip: 423.1,321.1,944.0,375.1\nclip box: 0.0,0.0,391.1,391.1 (melt 19.6, plateau -375.1 from its edge)\nsheet: -488.9,-488.9,880.0,880.0\npicture: shots\/t1_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait",
+   "status": "PASS",
+   "summary": "391x959dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait: player · cover",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 0.0,69.9,391.1,461.0\nplateau: 8.0,660.0,383.1,860.0\nstrip: 8.0,872.0,383.1,944.0\nsheet: -488.9,-419.0,880.0,949.9\npicture: shots\/t2_cover.jpg\nmirror seams: top: across 2.0, around 1.8, mirror texture 14.7; bottom: across 2.0, around 1.8, mirror texture 7.0; left: at the window's border; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait: player · lyrics",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 28.0,50.4,92.0,114.4\nplateau: 8.0,712.0,383.1,912.0\nstrip: 8.0,924.0,383.1,996.0 content=0.0\nsheet: -52.0,-29.6,172.0,194.4\npicture: shots\/t2_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded",
+   "status": "PASS",
+   "summary": "749x872dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded: split · cover",
+   "status": "PASS",
+   "summary": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 376.9,57.8,749.9,430.7\nplateau: 384.9,589.7,741.9,772.7\nstrip: 384.9,784.7,741.9,856.7\nclip box: 376.9,0.0,749.9,872.7 (melt 0.0, plateau -364.9 from its edge)\nsheet: -89.2,-408.4,1216.1,896.9\npicture: shots\/t3_cover.jpg\nmirror seams: top: across 2.0, around 1.5, mirror texture 11.4; bottom: across 2.3, around 1.9, mirror texture 7.0; left: across 0.2, around 2.8, mirror texture 11.0; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded: split · lyrics",
+   "status": "PASS",
+   "summary": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 404.9,50.0,468.9,114.0\nplateau: 384.9,641.7,741.9,824.7\nstrip: 384.9,836.7,741.9,908.7 content=0.0\nclip box: 376.9,0.0,749.9,872.7 (melt 0.0, plateau -364.9 from its edge)\nsheet: 324.9,-30.0,548.9,194.0\npicture: shots\/t3_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape",
+   "status": "PASS",
+   "summary": "872x749dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape: split · cover",
+   "status": "PASS",
+   "summary": "window 873x750 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 873x750 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=29.898989, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,434.4,749.9\npane: 438.4,0.0,872.7,749.9\ncover: 441.0,29.9,870.0,458.9\nplateau: 446.4,466.9,864.7,649.9\nstrip: 446.4,661.9,864.7,733.9\nclip box: 438.4,0.0,872.7,749.9 (melt 0.0, plateau -426.4 from its edge)\nsheet: -95.2,-506.4,1406.3,995.1\npicture: shots\/t4_cover.jpg\nmirror seams: top: across 1.9, around 1.4, mirror texture 11.5; bottom: across 0.8, around 1.6, mirror texture 6.9; left: across 2.8, around 2.5, mirror texture 25.1; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape: split · lyrics",
+   "status": "PASS",
+   "summary": "window 873x750 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 873x750 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=29.898989, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,434.4,749.9\npane: 438.4,0.0,872.7,749.9\ncover: 466.4,41.9,530.4,105.9\nplateau: 446.4,518.9,864.7,701.9\nstrip: 446.4,713.9,864.7,785.9 content=0.0\nclip box: 438.4,0.0,872.7,749.9 (melt 0.0, plateau -426.4 from its edge)\nsheet: 386.4,-38.1,610.4,185.9\npicture: shots\/t4_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait",
+   "status": "PASS",
+   "summary": "749x872dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait: split · cover",
+   "status": "PASS",
+   "summary": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 376.9,57.8,749.9,430.7\nplateau: 384.9,589.7,741.9,772.7\nstrip: 384.9,784.7,741.9,856.7\nclip box: 376.9,0.0,749.9,872.7 (melt 0.0, plateau -364.9 from its edge)\nsheet: -89.2,-408.4,1216.1,896.9\npicture: shots\/t5_cover.jpg\nmirror seams: top: across 2.0, around 1.5, mirror texture 11.4; bottom: across 2.3, around 1.9, mirror texture 7.0; left: across 0.2, around 2.8, mirror texture 11.0; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait: split · lyrics",
+   "status": "PASS",
+   "summary": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 750x873 kind FOLD_SPLIT open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=37.979797, bottom=0.0, gesture=31.91919)\npages: 0.0,0.0,372.9,872.7\npane: 376.9,0.0,749.9,872.7\ncover: 404.9,50.0,468.9,114.0\nplateau: 384.9,641.7,741.9,824.7\nstrip: 384.9,836.7,741.9,908.7 content=0.0\nclip box: 376.9,0.0,749.9,872.7 (melt 0.0, plateau -364.9 from its edge)\nsheet: 324.9,-30.0,548.9,194.0\npicture: shots\/t5_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "6. folded",
+   "status": "PASS",
+   "summary": "391x959dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "6. folded: player · cover",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 0.0,69.9,391.1,461.0\nplateau: 8.0,660.0,383.1,860.0\nstrip: 8.0,872.0,383.1,944.0\nsheet: -488.9,-419.0,880.0,949.9\npicture: shots\/t6_cover.jpg\nmirror seams: top: across 2.0, around 1.8, mirror texture 14.7; bottom: across 2.0, around 1.8, mirror texture 7.0; left: at the window's border; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "6. folded: player · lyrics",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 28.0,50.4,92.0,114.4\nplateau: 8.0,712.0,383.1,912.0\nstrip: 8.0,924.0,383.1,996.0 content=0.0\nsheet: -52.0,-29.6,172.0,194.4\npicture: shots\/t6_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "7. split screen",
+   "status": "PASS",
+   "summary": "391x477dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "7. split screen: player · cover",
+   "status": "PASS",
+   "summary": "window 391x477 kind SHORT_COVER open=1.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x477 kind SHORT_COVER open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=0.0)\npane: 0.0,0.0,391.1,477.2\ncover: 97.8,0.0,293.3,195.6\nplateau: 8.0,187.2,383.1,397.2\nstrip: 8.0,409.2,383.1,473.2\nsheet: -146.7,-244.4,537.8,440.0\npicture: shots\/t7_cover.jpg\nmirror seams: top: at the window's border; bottom: under the plateau; left: across 5.6, around 4.8, mirror texture 23.6; right: across 8.7, around 8.1, mirror texture 34.1"
+  },
+  {
+   "section": "transitions",
+   "name": "7. split screen: player · lyrics",
+   "status": "PASS",
+   "summary": "window 391x477 kind SHORT_COVER open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x477 kind SHORT_COVER open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=0.0)\npane: 0.0,0.0,391.1,477.2\ncover: 28.0,50.4,92.0,114.4\nplateau: 8.0,231.2,383.1,441.2\nstrip: 8.0,453.2,383.1,517.2 content=0.0\nsheet: -52.0,-29.6,172.0,194.4\npicture: shots\/t7_lyrics.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "8. whole screen",
+   "status": "PASS",
+   "summary": "391x959dp, kept",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "8. whole screen: player · cover",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 0.0,69.9,391.1,461.0\nplateau: 8.0,660.0,383.1,860.0\nstrip: 8.0,872.0,383.1,944.0\nsheet: -488.9,-419.0,880.0,949.9\npicture: shots\/t8_cover.jpg\nmirror seams: top: across 2.0, around 1.8, mirror texture 14.7; bottom: across 2.0, around 1.8, mirror texture 7.0; left: at the window's border; right: at the window's border"
+  },
+  {
+   "section": "transitions",
+   "name": "8. whole screen: player · lyrics",
+   "status": "PASS",
+   "summary": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0",
+   "ms": 0,
+   "detail": "window 391x960 kind PHONE open=1.0 expand=0.0 lyrics=1.0 sheet=0.0\ninsets: Insets(top=38.383835, bottom=0.0, gesture=31.91919)\npane: 0.0,0.0,391.1,960.0\ncover: 28.0,50.4,92.0,114.4\nplateau: 8.0,712.0,383.1,912.0\nstrip: 8.0,924.0,383.1,996.0 content=0.0\nsheet: -52.0,-29.6,172.0,194.4\npicture: shots\/t8_lyrics.jpg"
+  }
+ ]
+}
