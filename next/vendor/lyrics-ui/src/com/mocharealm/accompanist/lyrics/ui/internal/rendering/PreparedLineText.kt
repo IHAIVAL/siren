@@ -540,14 +540,23 @@ private fun DrawScope.drawCaptionLit(layout: androidx.compose.ui.text.TextLayout
 }
 
 /**
- * (Siren, 2.10.5, user "번역이랑 발음줄을 하나로 봐서 추종함") How many letters of [text] are lit up to, for the text line
- * starting at [from]: each paragraph of the caption (the translation, then the pronunciation with Sing on, joined by a
- * line break in LyricsView) follows the sung line on its own, so both are lit by the same share [k] at once; before, the
- * share was taken of the whole caption, so the translation filled first and the pronunciation only after it.
+ * (Siren) Where a caption's second part (the pronunciation with Sing on) begins: the app puts this zero-width mark right
+ * after the line break that joins it to the translation (LyricsAcc.line). Only this mark splits a caption; the line breaks
+ * the library adds to balance a long caption's rows ([wrapTextWithBalancedLineBreaks]) do not.
+ */
+const val CAPTION_PART = '\u200B'
+
+/**
+ * (Siren) How many letters of [text] are lit up to, for the text line starting at [from]: each part of the caption (the
+ * translation, then the pronunciation from [CAPTION_PART]) follows the sung line on its own, both lit by the same share [k]
+ * at once (2.10.5, user "번역이랑 발음줄을 하나로 봐서 추종함"), and a part on two rows fills as one text, its first row
+ * left to right and then its second. 2.11.3, user "번역이 두줄인걸 왜 동시에 싱크 따라가고": 2.10.5 split the caption at
+ * every line break, so a translation the library had balanced onto two rows lit both rows at once.
  */
 internal fun captionLitAt(text: CharSequence, from: Int, k: Float): Float {
-    val start = if (from <= 0) 0 else text.lastIndexOf('\n', from - 1) + 1
-    val end = text.indexOf('\n', from.coerceAtLeast(0)).let { if (it < 0) text.length else it }
+    val at = from.coerceIn(0, text.length)
+    val start = text.lastIndexOf(CAPTION_PART, at).coerceAtLeast(0)
+    val end = text.indexOf(CAPTION_PART, at + 1).let { if (it < 0) text.length else it }
     return start + k.coerceIn(0f, 1f) * (end - start)
 }
 

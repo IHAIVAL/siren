@@ -106,7 +106,8 @@ class LyricsTimelineTest {
         assertEquals(page.size, lines.size)
         assertEquals(0, lines[0].end - lines[0].start)
         val l = lines[2] as com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
-        assertEquals("첫 줄\n퍼스트", l.phonetic)
+        // (the pronunciation marked where it begins, for the caption's lighting: 2.11.3)
+        assertEquals("첫 줄\n\u200B퍼스트", l.phonetic)
         assertNull(l.translation)
     }
 

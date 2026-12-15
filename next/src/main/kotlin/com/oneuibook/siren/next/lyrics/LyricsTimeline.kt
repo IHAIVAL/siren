@@ -15,7 +15,8 @@ object LyricsTimeline {
     /**
      * A line as drawn. [caption]: the translation first, then the pronunciation with Sing on (never in the preview);
      * [credit]: a credit or leading tag line, dimmed and never the sung one (no time span). [spans]: where each timed
-     * piece of [text] ends (character index) and when it is sung.
+     * piece of [text] ends (character index) and when it is sung. [pronFrom]: where the pronunciation begins in [caption]
+     * (after the translation and its line break), or -1.
      */
     data class Shown(
         val startMs: Long,
@@ -24,6 +25,7 @@ object LyricsTimeline {
         val caption: String?,
         val credit: Boolean,
         val spans: List<Span>,
+        val pronFrom: Int = -1,
     )
 
     /** Characters up to [toChar] fill from [startMs] to [endMs]. */
@@ -52,21 +54,21 @@ object LyricsTimeline {
         for ((i, line) in src.withIndex()) {
             val credit = line.credit || (firstLyric >= 0 && i < firstLyric) || firstLyric < 0
             if (credit && preview) continue
-            val caption = listOfNotNull(
-                line.trans?.takeIf { it.isNotBlank() },
-                line.pron?.takeIf { sing && !preview && it.isNotBlank() },
-            ).joinToString("\n").ifEmpty { null }
+            val trans = line.trans?.takeIf { it.isNotBlank() }
+            val pron = line.pron?.takeIf { sing && !preview && it.isNotBlank() }
+            val caption = listOfNotNull(trans, pron).joinToString("\n").ifEmpty { null }
+            val pronFrom = if (trans != null && pron != null) trans.length + 1 else -1
             // ([koreanCredits]: the app speaks Korean, so the credit lines' labels do too)
             val text = line.text.trim().let { if (koreanCredits && line.credit) LyricsText.creditInKorean(it) else it }
-            if (!l.synced || line.startMs < 0) { out += Shown(-1, -1, text, caption, credit, emptyList()); continue }
-            if (credit) { out += Shown(line.startMs, line.startMs, text, caption, true, emptyList()); continue }
+            if (!l.synced || line.startMs < 0) { out += Shown(-1, -1, text, caption, credit, emptyList(), pronFrom); continue }
+            if (credit) { out += Shown(line.startMs, line.startMs, text, caption, true, emptyList(), pronFrom); continue }
             val next = src.drop(i + 1).firstOrNull { it.startMs >= 0 }?.startMs ?: -1
             val end = when {
                 line.endMs > line.startMs -> line.endMs
                 next > line.startMs -> next
                 else -> line.startMs + 4000
             }
-            out += Shown(line.startMs, end, text, caption, false, spans(line, text, end))
+            out += Shown(line.startMs, end, text, caption, false, spans(line, text, end), pronFrom)
         }
         return out
     }
