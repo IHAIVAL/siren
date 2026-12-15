@@ -88,6 +88,33 @@ class RecentLocalTest {
         assertFalse("no permission: no device tiles", "lalbum:10" in tiles())
     }
 
+    /**
+     * 2.11.1 (user 12-15 "메인 홈에 통합 플리 안나오는거 아직도 그러네"): a shared playlist played goes into 최근 재생 (0.20.0's
+     * RecentSeen kept "upl:"; Next dropped it), with its name and cover as they are now; a tap opens its page; deleted, no tile.
+     */
+    @Test fun aSharedPlaylistPlayedIsARecentTile() {
+        val f = Fixtures("recent_shared")
+        f.library()
+        val m = f.model
+        val dir = java.io.File(f.ctx.filesDir, "recent_shared").also { it.deleteRecursively(); it.mkdirs() }
+        val pls = com.oneuibook.siren.next.playlist.UnifiedPlaylists(dir, { "Liked" })
+        m.playlists = pls
+        val p = pls.create("괴꽃", "")!!
+        val uri = com.oneuibook.siren.next.playlist.UnifiedPlaylists.URI_PREFIX + p.id
+        m.onState(state(TrackId("spotify:t1"), "spotify:playlist:p1", "드라이브", ContextKind.PLAYLIST), now = 0)
+        m.onState(state(TrackId("spotify:t2"), uri, "괴꽃", ContextKind.PLAYLIST), now = 1000)
+        assertEquals("kept as it played", uri, m.seen().first().uri)
+        pls.rename(p.id, "괴꽃 2", null)
+        fun tiles() = HomeRows.recentPlaces(f.spotify, f.spotify.page(HomeRows.RECENT), m.seen(), 8, "Liked", m::localPlace, m::sharedPlace)
+        val l = tiles()
+        assertEquals("newest first", uri, l[0].uri)
+        assertEquals("its name as it is now", "괴꽃 2", l[0].title)
+        m.openItem(l[0], null)
+        assertEquals("a tap opens the shared playlist's own page", Route.Shared(p.id), m.stack().last())
+        pls.delete(p.id)
+        assertFalse("deleted: no tile", tiles().any { it.uri == uri })
+    }
+
     @Test fun applePlacesStayOffTheSpotifyHome() {
         val f = Fixtures("recent_apple")
         f.library()

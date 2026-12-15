@@ -292,6 +292,8 @@ class BrowseModel(
             it.type == com.oneuibook.siren.next.ytm.Ytm.TYPE_ARTIST -> open(Route.Artist(it))
             com.oneuibook.siren.next.ytm.Ytm.isYtm(it) -> open(Route.Detail(it))
             com.oneuibook.siren.next.local.LocalLibrary.isLocal(it) -> open(Route.Detail(it))
+            // (a shared playlist, as a recent tile: its own page)
+            isSharedPlace(it.uri) -> open(Route.Shared(it.uri.removePrefix(com.oneuibook.siren.next.playlist.UnifiedPlaylists.URI_PREFIX)))
             it.type == "liked" -> open(Route.Listing(LIKED_TITLE, "liked"))
             it.isTrack || it.type == "episode" || it.type == "chapter" -> a?.playUris(listOf(it.uri), 0)
             it.isArtist -> open(Route.Artist(it))
@@ -351,7 +353,17 @@ class BrowseModel(
      * (0.0.17 recent-local L1, as 0.20.0's RecentSeen.note: "lalbum…", "lartist:").
      */
     private fun placeKept(uri: String): Boolean = uri == "liked" || uri.endsWith(":collection") || uri.startsWith("spotify:playlist:") ||
-        uri.startsWith("spotify:album:") || uri.startsWith("spotify:artist:") || isLocalPlace(uri)
+        uri.startsWith("spotify:album:") || uri.startsWith("spotify:artist:") || isLocalPlace(uri) || isSharedPlace(uri)
+
+    /**
+     * A shared playlist seen playing as a recent tile (2.11.1, user 12-15 "메인 홈에 통합 플리 안나오는거 아직도", as 0.20.0's
+     * RecentSeen kept "upl:"): its name and cover as they are now; null when it was deleted.
+     */
+    fun sharedPlace(e: SeenPlace): BrowseItem? {
+        if (!isSharedPlace(e.uri)) return null
+        val p = playlists?.get(e.uri.removePrefix(com.oneuibook.siren.next.playlist.UnifiedPlaylists.URI_PREFIX)) ?: return null
+        return BrowseItem("playlist", p.id, e.uri, p.name, p.desc, p.coverArt().ifEmpty { null } ?: e.image)
+    }
 
     /**
      * An on-device place seen playing as a recent tile (0.0.17 recent-local L3–L4): the album or artist of 내 기기 음악,
@@ -474,6 +486,7 @@ class BrowseModel(
         const val HEARD_KEEP = 20
         /** Places seen playing that are kept: the sources' homes each take theirs from one list (0.0.17 L1, H4). */
         const val SEEN_KEEP = 16
+        fun isSharedPlace(uri: String): Boolean = uri.startsWith(com.oneuibook.siren.next.playlist.UnifiedPlaylists.URI_PREFIX)
         fun isLocalPlace(uri: String): Boolean = uri.startsWith("lalbum") || uri.startsWith(com.oneuibook.siren.next.local.LocalSong.ARTIST_PREFIX)
         /** Spotify's history asked again after a play and this long (R3). */
         const val HISTORY_AGAIN_MS = 30L * 60_000
