@@ -6093,3 +6093,9 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
 - 사용자 14:10 KST 녹화(LOST IN PARADISE, 가사 페이지) "번역이 두줄인걸 왜 동시에 싱크 따라가고": 프레임에서 번역 첫 줄 "것보"까지, 둘째 줄 "틀렸"까지 같은 비율로 동시에 칠해짐. 원인(2.10.5 내 변경): 라이브러리가 긴 캡션을 두 줄로 맞추려고 줄바꿈 문자를 넣는데(`wrapTextWithBalancedLineBreaks`), `captionLitAt`이 모든 줄바꿈을 번역/발음 경계로 봤음. 수정: 앱이 발음 앞에만 표시 `CAPTION_PART`(U+200B)를 넣고(`LyricsTimeline.Shown.pronFrom`, `LyricsAcc.caption`), 그 표시로만 나눔. 두 줄 번역은 첫 줄 → 둘째 줄, 번역과 발음은 여전히 각자. 테스트 CaptionLitTest.aTranslationOnTwoRowsFillsItsFirstRowThenItsSecond(그린 픽셀로 확인).
 - 사용자 14:11 "웹 플리를 가져오나 커버 실종" (홈 최근 재생의 J-Pop Mix: King Gnu 앨범 커버, 영어 이름, 설명 줄 없음; 검색에서 연 "J-Pop 믹스"는 정상): 원인은 웹 플레이어가 아니라 홈 최근 재생 기록. 재생 중인 곳이 플리인데 플레이어가 그림을 안 주면 재생 중 곡의 커버를 그 플리 그림으로 저장했고(`BrowseModel.onState`), 저장된 이름·그림이 있으면 Spotify에 묻지 않았음. 수정: 앨범일 때만 곡 커버를 쓰고, 플리 타일은 늘 Spotify의 이름·그림(내 플리 목록, 없으면 `/playlists/{id}`, 캐시됨), 실패할 때만 저장된 것. 테스트 BrowseDataTest.aPlaylistTileIsSpotifysNotThePlayingSongsCover.
 - [실기기] Sing 끄고/켜고 두 줄 번역이 첫 줄부터 차례로 칠해지는지; 홈 최근 재생의 J-Pop Mix 커버·이름·설명.
+
+### 3.0.0 정식 배포 (12-17)
+
+사용자 12-17 09:45 KST "일단 이걸로 정식 3.0 올려": 테스트 빌드 2.11.3 b138(`lrksn9` @0933962)을 그대로 정식 3.0.0으로. 앱 코드 변경 없음,
+`next/VERSION` 3.0.0과 릴리스 노트 `docs/release-notes/next-v3.0.0.md`(2.8.7 이후 2.9.0–2.11.3 정리)만 더함. 브랜치
+`claude/project-thread-3myx1z`(0933962 위)에서 next-release 시험 실행 뒤, 사용자가 next-v3.0.0 릴리스를 Publish.
