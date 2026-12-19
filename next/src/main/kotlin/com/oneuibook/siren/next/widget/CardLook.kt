@@ -216,6 +216,73 @@ object CardLook {
         }
     }
 
+    // ---- the looks two cells wide (plan B, 12-19)
+
+    /** The 2 x 2 look's glyphs, dp: ▶/⏸ and ⏭. */
+    const val SQUARE_TOGGLE_DP = 26f
+    const val SQUARE_SKIP_DP = 22f
+    /** The 2 x 2 look's played part, a band along its foot: the cover's colour, nearly whole (it lies on the cover). */
+    const val BAND_SHOW = 0.90f
+
+    /** The band's colour for the cover's [tint] (0: none known, a light band). */
+    fun bandInk(tint: Int): Int {
+        val a = (BAND_SHOW * 255).toInt()
+        if (tint == 0) return android.graphics.Color.argb(a, 255, 255, 255)
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(tint, hsv)
+        hsv[1] = hsv[1].coerceAtMost(0.80f); hsv[2] = hsv[2].coerceIn(0.70f, 0.95f)
+        return android.graphics.Color.HSVToColor(a, hsv)
+    }
+
+    /**
+     * The widget two cells wide and two rows high or more (plan B): the cover fills it, darkened at its foot, with the
+     * title, the source's mark and the artist, ▶/⏸ and ⏭; the played part a band along the foot. [taps]: open (the
+     * rest of the widget), toggle and next.
+     */
+    fun square(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs): RemoteViews {
+        val d = c.resources.displayMetrics.density
+        val v = RemoteViews(c.packageName, R.layout.widget_now_playing_square)
+        v.setTextViewText(R.id.widget_title, if (w.hasSong) w.title else c.getString(R.string.widget_nothing_playing))
+        v.setTextViewText(R.id.widget_artist, if (w.hasSong) w.artist else c.getString(R.string.widget_open_app))
+        if (art != null) v.setImageViewBitmap(R.id.widget_art, art) else v.setImageViewResource(R.id.widget_art, R.drawable.widget_card_art_default)
+        from(v, c, R.id.widget_from, w, FROM_SMALL_DP - 1)
+        v.setProgressBar(R.id.widget_played, PLAYED_MAX, if (w.hasSong) played(positionMs, w.durationMs) else 0, false)
+        v.setColorStateList(R.id.widget_played, "setProgressTintList", android.content.res.ColorStateList.valueOf(bandInk(w.tint)))
+        smallButtons(c, v, w, taps, SQUARE_TOGGLE_DP * d, SQUARE_SKIP_DP * d)
+        return v
+    }
+
+    /**
+     * The widget two cells wide and one row high (plan B): the cover, ▶/⏸ and ⏭ on the card's surface with the dimmed
+     * cover behind and the played part filling it, as the bar.
+     */
+    fun mini(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs): RemoteViews {
+        val d = c.resources.displayMetrics.density
+        val v = RemoteViews(c.packageName, R.layout.widget_now_playing_mini)
+        if (art != null) {
+            v.setImageViewBitmap(R.id.widget_art, cover(art))
+            v.setImageViewBitmap(R.id.widget_back, backdrop(art))
+        } else {
+            v.setImageViewResource(R.id.widget_art, R.drawable.widget_card_art_default)
+            v.setImageViewResource(R.id.widget_back, android.R.color.transparent)
+        }
+        if (w.hasSong) v.setContentDescription(R.id.widget_art, w.title + ", " + w.artist)
+        played(v, R.id.widget_played, w, positionMs, w.durationMs)
+        smallButtons(c, v, w, taps, BAR_TOGGLE_DP * d, BAR_SKIP_DP * d)
+        return v
+    }
+
+    private fun smallButtons(c: Context, v: RemoteViews, w: WidgetSnapshot, taps: Taps?, togglePx: Float, skipPx: Float) {
+        v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, togglePx.toInt(), INK))
+        v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, skipPx.toInt(), INK))
+        v.setContentDescription(R.id.widget_toggle, c.getString(if (w.playing) R.string.widget_pause else R.string.widget_play))
+        if (taps != null) {
+            taps.open?.let { v.setOnClickPendingIntent(R.id.widget_open, it) }
+            taps.toggle?.let { v.setOnClickPendingIntent(R.id.widget_toggle, it) }
+            taps.next?.let { v.setOnClickPendingIntent(R.id.widget_next, it) }
+        }
+    }
+
     // ---- the two-row look (plan A, 12-19): the bar and the lyric line sung now
 
     /**
@@ -392,7 +459,9 @@ object CardLook {
     fun layout(shape: WidgetShape): Int = when (shape) {
         WidgetShape.CARD -> R.layout.widget_now_playing_card
         WidgetShape.LINE -> R.layout.widget_now_playing_line
-        WidgetShape.BAR, WidgetShape.SQUARE, WidgetShape.MINI -> R.layout.widget_now_playing
+        WidgetShape.SQUARE -> R.layout.widget_now_playing_square
+        WidgetShape.MINI -> R.layout.widget_now_playing_mini
+        WidgetShape.BAR -> R.layout.widget_now_playing
     }
 
     private fun from(v: RemoteViews, c: Context, id: Int, w: WidgetSnapshot, dp: Int) {

@@ -193,9 +193,15 @@ class WidgetShapeTest {
         }
         assertTrue("4 x 3 is a card", info(R.xml.now_playing_card43_widget_info, "minHeight")!!.removeSuffix("dip").toFloat() >= WidgetShape.CARD_MIN_DP)
         val both = android.appwidget.AppWidgetProviderInfo.RESIZE_BOTH
-        for (x in sizes.keys) {
+        // (12-19, plan B: the 2 x 2 entry, and every entry resizable down to two cells wide)
+        val square = R.xml.now_playing_card22_widget_info
+        assertEquals("2", info(square, "targetCellWidth")); assertEquals("2", info(square, "targetCellHeight"))
+        assertEquals(0, (info(square, "widgetFeatures")?.let { Integer.decode(it) } ?: 0) and hide)
+        for (x in sizes.keys + square) {
             assertEquals("resized both ways", both, Integer.decode(info(x, "resizeMode")!!) and both)
             assertEquals("down to one row", "40.0dip", info(x, "minResizeHeight"))
+            assertTrue("down to two cells wide", info(x, "minResizeWidth")!!.removeSuffix("dip").toFloat() < WidgetShape.NARROW_DP)
         }
+        assertEquals(sizes.size + 1, WidgetShape.PROVIDERS.size)
     }
 }

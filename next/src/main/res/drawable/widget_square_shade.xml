@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 2 x 2 widget (plan B, 12-19): the cover darkened from its foot up, under the title and buttons. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="90"
+        android:centerY="0.38"
+        android:startColor="#E0101214"
+        android:centerColor="#80101214"
+        android:endColor="#00101214" />
+</shape>

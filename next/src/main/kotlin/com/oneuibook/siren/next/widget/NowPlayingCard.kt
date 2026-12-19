@@ -151,6 +151,17 @@ class NowPlayingCard42 : AppWidgetProvider() {
 }
 
 /**
+ * The same widget put down 2 x 2 cells (plan B, 12-19): the cover filling it ([WidgetShape.SQUARE]); one row high the
+ * cover and two buttons ([WidgetShape.MINI]). Its own entry in the widget list only.
+ */
+class NowPlayingCard22 : AppWidgetProvider() {
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids, WidgetShape.SQUARE)
+
+    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle?) =
+        NowPlayingWidget.resized(c, m, id, WidgetShape.SQUARE)
+}
+
+/**
  * The size of the lyrics face's lines (user 12-13, a screenshot of the card on the 폴드 울트라's inner screen with
  * "가사크기 조절좀"): the line sung now, in sp, set in Settings > Lyrics beside the app's own sizes; the other lines keep
  * their part of it ([CardLook.LYRIC_NEXT] …). Kept with the card's face, so the launcher's own draw has it too.

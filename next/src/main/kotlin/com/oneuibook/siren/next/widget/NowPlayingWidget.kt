@@ -133,11 +133,16 @@ class NowPlayingWidget : AppWidgetProvider() {
          * of that look.
          */
         internal fun plain(c: Context, shape: WidgetShape, w: WidgetSnapshot, art: Bitmap?): RemoteViews = when (shape) {
-            WidgetShape.BAR, WidgetShape.SQUARE, WidgetShape.MINI -> views(c, w, art)
+            WidgetShape.BAR -> views(c, w, art)
+            WidgetShape.SQUARE -> CardLook.square(c, w, art, smallTaps(c), w.positionAt(android.os.SystemClock.elapsedRealtime()))
+            WidgetShape.MINI -> CardLook.mini(c, w, art, smallTaps(c), w.positionAt(android.os.SystemClock.elapsedRealtime()))
             // (the lyric line comes with the player: CardLook.line drawn by follow)
             WidgetShape.LINE -> line(c, w, art, null, CardLook.lineFit(0, CardLyricSize.dp(c), false))
             WidgetShape.CARD -> error("the card is drawn with its face")
         }
+
+        /** The looks two cells wide: the widget opens the app, ▶/⏸ and ⏭. */
+        private fun smallTaps(c: Context) = CardLook.Taps(open(c), null, null, action(c, ACTION_TOGGLE, 1), action(c, ACTION_NEXT, 2), null)
 
         /** The two-row look ([CardLook.line]): the bar's buttons, and the lyric line opens the app's lyrics page. */
         internal fun line(c: Context, w: WidgetSnapshot, art: Bitmap?, now: CardLook.LineNow?, fit: CardLook.LineFit): RemoteViews =
