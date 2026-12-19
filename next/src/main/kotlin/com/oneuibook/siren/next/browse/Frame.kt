@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -130,7 +131,8 @@ fun PageFrame(
         CompositionLocalProvider(LocalCardBack provides cardBack) {
         LazyColumn(Modifier.fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
-            contentPadding = PaddingValues(top = if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp, bottom = padding.calculateBottomPadding() + 24.dp)) {
+            contentPadding = PaddingValues(top = if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp, bottom = padding.calculateBottomPadding() + 24.dp),
+            cacheWindow = PAGE_CACHE) {
             if (root) item(key = "bigTitle") {
                 Row(Modifier.fillMaxWidth().height(46.dp).padding(start = 24.dp, end = 84.dp).graphicsLayer { alpha = 1f - titleA },
                     verticalAlignment = Alignment.CenterVertically) {
@@ -174,6 +176,14 @@ fun PageFrame(
 }
 
 internal const val TAG_AVATAR = "page_avatar"
+
+/**
+ * The page list's rows made ahead of the scroll and kept behind it (Compose 1.13; docs/COMPOSE_113_PLAN.md B, user card
+ * 12-19 17:49 KST): a whole screen ahead and half a screen behind, at rest too, so a row is mostly built before it
+ * comes into view on home and long playlists. Compose's own default made 10-50% ahead while scrolling only and dropped
+ * rows that left. Rails inside the rows keep the default.
+ */
+internal val PAGE_CACHE = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f)
 internal const val TAG_BAR_BACK = "page_bar_back"
 
 /** The header bar's backing over a scrolled list: the page's background, solid down to the bar's foot, then a fade. */
