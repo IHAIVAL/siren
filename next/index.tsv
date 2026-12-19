@@ -108,3 +108,4 @@
 142	3.2.0	5a6760c	2026-12-19T14:39:41Z	siren-3.2.0-b142-5a6760c.apk	3.2.0: my moving covers: the kept answer is by the whole song (name, album, length), not its id alone
 146	3.4.0	3ccac40	2026-12-19T20:31:57Z	siren-3.4.0-b146-3ccac40.apk	Merge branch 'claude/project-thread-ucutdd' of https://github.com/IHAIVAL/siren into claude/project-thread-r0dmwu
 147	3.5.0	2aac6e7	2026-12-19T21:02:41Z	siren-3.5.0-b147-2aac6e7.apk	3.5.0: VERSION (3.4.0 widget + now-playing bar 1-5 from cyxxxj)
+150	3.3.0	8bf09e9	2026-12-19T23:16:17Z	siren-3.3.0-b150-8bf09e9.apk	3.3.0: edit screen test: a corner drag only has to make the frame wider than square (CI 149 got 1.04 for the drag)
