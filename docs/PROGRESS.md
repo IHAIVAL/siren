@@ -6293,3 +6293,17 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
   - [ ] Canvas가 있는 곡에 넣으면 내 영상, 빼면 Canvas로 돌아옴
   - [ ] 내 기기 음악 곡에 넣기, 앱을 껐다 켜도 남음, Canvas "지우기" 뒤에도 남음
   - [ ] 반복 지점의 멈칫이 거슬리는지
+
+### 3.2.1 플래토가 중간에 멈춤: 끌다 빼앗긴 손가락 (12-20, 브랜치 `claude/project-thread-ivwj3t`, 3.2.0 `ucutdd` @5a6760c8 위)
+
+와이드 폴드(SM-F971N) 첫 실기기 자가 진단(`selftest-reports` `reports/20261220-015307_next-2.8.7_SM-F971N_u8ij`, 정식 2.8.7)에서 곡 시트 값이 0이 아닌 곳에 멈춰 있었음(시작 0.10, 분할 화면 뒤 0.013). 플래토와 "재생 중" 줄이 38dp(5dp) 위에 떠서 가사 미리보기 3번째 줄·커버 아래를 가림. 자가 진단은 이걸 잡지 못했음. 분석(Fable)대로 고침, 사용자 승인 12-20 02:03 KST "일단 이대로 수정만".
+
+- 원인(코드): `ui/PlayerScreen.kt` 플레이어의 `detectVerticalDragGestures`에 `onDragStart`/`onDragEnd`만 있고 `onDragCancel`이 없었음. 끄는 동안 `motion.drag`가 값을 옮기고 `motion.release`는 손을 뗄 때만 불림. 시스템이 손가락을 가져가면(아래 가장자리 홈·최근 앱 제스처: 와이드 폴드 안쪽 가로에서 재생 중 줄이 613–685dp, 제스처 영역 32dp 안) 또는 창이 바뀌어 `pointerInput(kind)`가 다시 시작되면 값이 그 자리에 남음. 계기(홈 제스처)는 분석의 추정이고 기기에서 확인 안 함.
+- 고침: 끌던 값(시트 또는 열림)을 가까운 끝으로 보냄(속도 0으로 놓은 것과 같음, `motion.release(t, 0f)`). `onDragCancel`과, 창이 바뀌어 감지가 다시 시작될 때(`try … finally`) 둘 다. 놓은 뒤에는 `target`을 비워 두 번 보내지 않음.
+- 동작 테스트: I13 재생 중 줄에서 위로 60dp 끌다 취소(ACTION_CANCEL) → 시트 0, 줄 제자리. I14 커버를 12% 내리다 취소 → 다시 끝까지 열림. F7 재생 중 줄을 끄는 중에 접기(창 종류 바뀜) → 시트 0, 그 뒤 손을 떼도 그대로. 한 칸 창마다(I13·I14)와 두 폴드(F7)에서.
+- 자가 진단: "layout now"와 라운드·전환 단계마다 open / expand / lyrics / sheet가 0과 1 사이(0.001 안쪽은 끝으로 봄)에 멈춰 있으면 FAIL "the player rests part-way: sheet=0.1". "layout now"는 0.8초 뒤 다시 읽어 그대로일 때만(움직이는 중 제외). 라운드는 원래 멈춘 뒤 잼(`Round.settle`).
+- 자가 진단: Client ID를 한 번도 넣은 적 없는 기기(`client_id` 키 없음, `SpotifyAuth.everConfigured`)는 "spotify sign-in" FAIL 대신 SKIP. 넣었다 비운 경우는 그대로 FAIL.
+- [실기기]
+  - [ ] 와이드 폴드 안쪽 가로: 재생 중 줄 위에서 아래 가장자리로 홈·최근 앱 제스처를 여러 번 해도 플래토·재생 중 줄이 제자리
+  - [ ] 같은 곳에서 분할 화면을 열고 닫아도 제자리
+  - [ ] 자가 진단에서 player · layout now가 sheet=0.0
