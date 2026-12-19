@@ -2640,6 +2640,149 @@ abstract class BehaviourRig {
      * tall one is the Canvas's place (the clip's own shape, not the cover's) and not on a phone on its side; CM5 taken
      * off: the Canvas again.
      */
+    /**
+     * 3.3.0 E4 (docs/COVER_EDIT_PLAN.md 3, 6 E4; user card 12-20 01:41 KST "B. 모양 그대로도"): the user's cover photos on
+     * the player. CE1 a square one on a song with a Canvas: no clip, the cover and its mirror of the photo; CE2 a tall one
+     * where a Canvas is, whole, no player; CE3 on a phone on its side its 대표 네모 on the cover; CE4 a wide one on the
+     * unfolded screen with its own sides beside the cover; CE5 taken off: the Canvas again.
+     */
+    protected fun coverEditChecks() {
+        val prefs = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)
+        val keepStore = app.canvas
+        val keepMine = app.myMotion
+        val keepClips = app.clips
+        val keepState = app.store.value
+        val clips = FakeClips().also { it.app0 = app }
+        app.clips = clips
+        fun clipView(): android.view.TextureView? {
+            fun find(v: android.view.View): android.view.TextureView? = when (v) {
+                is android.view.TextureView -> v
+                is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+                else -> null
+            }
+            return find(act.window.decorView)
+        }
+        app.canvas = com.oneuibook.siren.next.art.CanvasStore(File(app.cacheDir, "beh_ce_canvas").apply { deleteRecursively(); mkdirs() }, { it.run() },
+            { com.oneuibook.siren.next.art.CanvasStore.Answer("https://canvaz.scdn.co/x/v.mp4") },
+            { com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS }, { false },
+            fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
+            strip = { a, b -> a.copyTo(b, true); intArrayOf(720, 1280) })
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS)
+        val root = File(app.filesDir, "beh_ce").apply { deleteRecursively(); mkdirs() }
+        // (the covers' own folder: the only one the player reads "file://" covers from)
+        val covers = File(app.filesDir, "covers")
+        val mine = com.oneuibook.siren.next.art.MyMotionStore(File(root, "my_motion"), covers, File(root, "keep/my_motion.json"), { it.run() })
+        app.myMotion = mine
+        val t = track.copy(id = com.oneuibook.siren.next.state.TrackId.of(com.oneuibook.siren.next.state.Source.SPOTIFY, "ce" + System.nanoTime()))
+        app.store.update { it.copy(track = t, playback = Playback(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime(), durationMs = 201_000)) }
+        app.canvas.follow(app.store.value)
+        mine.follow(app.store.value)
+        /** A [w] × [h] photo in bands of [cols] (left to right when wide, top to foot when tall). */
+        fun photo(w: Int, h: Int, vararg cols: Int): ByteArray {
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(b)
+            val p = android.graphics.Paint()
+            cols.forEachIndexed { i, col ->
+                p.color = col
+                if (w > h) c.drawRect(w * i / cols.size.toFloat(), 0f, w * (i + 1) / cols.size.toFloat(), h.toFloat(), p)
+                else c.drawRect(0f, h * i / cols.size.toFloat(), w.toFloat(), h * (i + 1) / cols.size.toFloat(), p)
+            }
+            return java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        }
+        fun colourAt(b: Bitmap, x: Float, y: Float): Int = b.getPixel((x * d).toInt().coerceIn(0, b.width - 1), (y * d).toInt().coerceIn(0, b.height - 1))
+        fun near(c: Int, want: Int, tol: Int = 60) = kotlin.math.abs(android.graphics.Color.red(c) - android.graphics.Color.red(want)) < tol &&
+            kotlin.math.abs(android.graphics.Color.green(c) - android.graphics.Color.green(want)) < tol && kotlin.math.abs(android.graphics.Color.blue(c) - android.graphics.Color.blue(want)) < tol
+        fun hex(c: Int) = "#%06X".format(c and 0xFFFFFF)
+        // (what the app does on the store's changes, SirenApp: its own store's are collected, not this one's)
+        fun changed() { app.art.remake(t); app.sessionPlayer.changed() }
+        val green = 0xFF20C040.toInt(); val red = 0xFFE03020.toInt(); val blue = 0xFF2040E0.toInt(); val orange = 0xFFF09020.toInt(); val purple = 0xFF8020C0.toInt()
+        at(1f)
+        settle(1200)
+        // CE1: a square photo on a song with a Canvas
+        val sq = mine.stagePhoto { photo(1200, 1200, green).inputStream() }
+        mine.putPhotoSong(t, sq.src!!, com.oneuibook.siren.next.art.CropMath.fit(sq.w, sq.h, 1f))
+        changed()
+        settle(2500)
+        run {
+            val c = lay().cover
+            val b = shot()
+            val mid = colourAt(b, c.l + c.w / 2f, c.t + c.h / 2f)
+            val art = app.art.ready.value[t.id]
+            val sheetGreen = art?.sheet?.bitmap?.let { sh -> near(sh.getPixel(sh.width / 2, sh.height / 2), green, 40) } == true
+            check("CE1", "정사각형 사진: Canvas가 있어도 영상 없이 커버 자리에 사진, 미러 판도 사진으로",
+                clipView() == null && near(mid, green) && sheetGreen && t.id in mine.hides.value,
+                "kind=${kind()} view=${clipView()} mid=${hex(mid)} sheet=$sheetGreen hides=${mine.hides.value.size} cover=$c")
+        }
+        // CE2: a tall photo where a Canvas is, whole: its top (orange) and foot (purple) both on the screen; no player
+        val tall = mine.stagePhoto { photo(900, 1600, orange, purple).inputStream() }
+        mine.putPhotoSong(t, tall.src!!, com.oneuibook.siren.next.art.CropMath.fit(tall.w, tall.h, 9f / 16f).copy(sq = 0f))
+        changed()
+        settle(2500)
+        run {
+            val c = lay().cover
+            val b = shot()
+            val opened = clips.live
+            val clip = mine.ready.value[t.id]
+            // (the clip's place: from the cover's top, its width; the photo's foot lies under the cover's foot)
+            val top = colourAt(b, c.l + c.w / 2f, c.t + c.h * 0.2f)
+            val foot = colourAt(b, c.l + c.w / 2f, c.t + c.w * 16f / 9f * 0.65f)
+            check("CE2", "세로 사진: Canvas 자리에 사진 전체(위·아래 모두 보임), 영상 재생기 없음",
+                clip?.stillOnly == true && clipView() == null && opened == 0 && near(top, orange) && near(foot, purple),
+                "kind=${kind()} clip=$clip live=$opened top=${hex(top)} foot=${hex(foot)} cover=$c")
+        }
+        // CE3: a phone on its side: the 대표 네모 (its top, orange) on the cover
+        val phoneDisplay = display
+        at(1f); at(0f)
+        resize(891f, 411f)
+        at(1f)
+        settle(2000)
+        run {
+            val c = lay().cover
+            val b = shot()
+            val mid = colourAt(b, c.l + c.w / 2f, c.t + c.h / 2f)
+            check("CE3", "폰 가로: 세로 사진의 대표 네모가 커버 자리에", kind() == com.oneuibook.siren.next.layout.WindowKind.PHONE_SIDE && near(mid, orange),
+                "kind=${kind()} mid=${hex(mid)} cover=$c")
+        }
+        // CE4: a wide photo on the unfolded screen, full: its own sides (red, blue) right beside the cover, its middle (green) the cover
+        val wide = mine.stagePhoto { photo(1920, 1080, red, green, blue).inputStream() }
+        mine.putPhotoSong(t, wide.src!!, com.oneuibook.siren.next.art.CropMath.fit(wide.w, wide.h, 16f / 9f))
+        changed()
+        at(1f); at(0f)
+        display = 823f to 707f
+        resize(823f, 707f)
+        at(1f, expand = 1f)
+        settle(3000)
+        run {
+            val c = lay().cover
+            val b = shot()
+            val mid = colourAt(b, c.l + c.w / 2f, c.t + c.h / 2f)
+            val left = colourAt(b, c.l - 6f, c.t + c.h / 2f)
+            val right = colourAt(b, c.r + 6f, c.t + c.h / 2f)
+            check("CE4", "가로 사진, 펼친 화면 전체: 커버는 가운데(초록), 바로 양옆은 사진 그대로(빨강·파랑)",
+                near(mid, green) && near(left, red, 80) && near(right, blue, 80),
+                "kind=${kind()} mid=${hex(mid)} left=${hex(left)} right=${hex(right)} cover=$c")
+        }
+        at(1f); at(0f)
+        display = phoneDisplay
+        resize(411f, 891f)
+        at(1f)
+        // CE5: back to the original cover: the Canvas again
+        mine.unbindSong(t)
+        changed()
+        settle(1500)
+        check("CE5", "원래 커버로: Canvas가 다시, 내 사진 파일 없음",
+            clipView() != null && mine.ready.value[t.id] == null && covers.list().orEmpty().none { it.startsWith("my_") } &&
+                File(root, "my_motion").list().orEmpty().isEmpty(),
+            "view=${clipView()} covers=${covers.list()?.filter { it.startsWith("my_") }} files=${File(root, "my_motion").list()?.toList()}")
+        at(0f)
+        app.myMotion = keepMine
+        app.canvas = keepStore
+        app.clips = keepClips
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.DEFAULT)
+        app.store.update { keepState }
+        settle(800)
+    }
+
     protected fun myMotionChecks() {
         val prefs = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)
         val keepStore = app.canvas
@@ -2760,6 +2903,7 @@ class BehaviourTest : BehaviourRig() {
         resize(411f, 891f)
         canvasChecks()
         myMotionChecks()
+        coverEditChecks()
         localChecks()
         if (System.getenv("BEH_QUICK") != null) { done(); return }
         device("fold_ultra", 823f, 707f)
