@@ -98,7 +98,7 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
                 if (refused != null) Note(stringResource(when (refused) {
                     MyMotionStore.Refusal.READ -> R.string.my_motion_refused_read
                     MyMotionStore.Refusal.TOO_LARGE -> R.string.my_motion_refused_large
-                    MyMotionStore.Refusal.NOT_VIDEO -> R.string.my_motion_refused_video
+                    MyMotionStore.Refusal.NOT_VIDEO, MyMotionStore.Refusal.NOT_PICTURE -> R.string.my_motion_refused_video
                 }))
                 else {
                     st.clip?.let { Preview(it) }

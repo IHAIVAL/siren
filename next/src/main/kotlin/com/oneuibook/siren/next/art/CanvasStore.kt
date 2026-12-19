@@ -34,6 +34,9 @@ open class Clip(
      * pull), before its player has opened. Null: none made (yet).
      */
     open val still: File? get() = File(file.parentFile, file.nameWithoutExtension + ".jpg").takeIf { it.isFile && it.length() > 0L }
+
+    /** 3.3.0 E4: a picture only ([StillClip], the user's tall cover photo): [still] is shown and no player opens. */
+    open val stillOnly: Boolean get() = false
 }
 
 /**
