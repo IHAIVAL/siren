@@ -94,6 +94,8 @@ class NowPlayingWidget : AppWidgetProvider() {
         /** Asks a running app to draw the widget again ([NowPlayingWidget.onUpdate]). */
         private val nudge = kotlinx.coroutines.flow.MutableStateFlow(0)
         internal fun nudge() { nudge.value = nudge.value + 1 }
+        /** How many times the widgets were asked to be drawn again (tests). */
+        internal val nudges: Int get() = nudge.value
 
         /** The app follows the player ([follow]): it draws every widget itself, each in the look for its size. */
         @Volatile private var following = false
@@ -157,6 +159,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                    lyrics: StateFlow<Map<TrackId, LyricsFor>>, shownAs: (PlayerState, Lyrics) -> Lyrics, shiftOf: (TrackId) -> Long) {
             val app = c.applicationContext
             following = true
+            resyncOn(app)
             scope.launch {
                 var kept = WidgetSnapshot.read(prefs(app))
                 // (the card as the launcher's widget list shows it: once for each start of the app)
@@ -281,6 +284,8 @@ class NowPlayingWidget : AppWidgetProvider() {
                         if (!follows) { tick?.cancel(); tick = null } else if (tick?.isActive != true) tick = scope.launch {
                             while (true) {
                                 delay(LYRIC_TICK_MS)
+                                // (screen off: no lines sent; the screen coming on draws the card again at the line sung then)
+                                if (power?.isInteractive == false) continue
                                 val s = state.value
                                 val t = s.track ?: continue
                                 if (t.id.value != kept.key || CardMode.read(prefs(app)) != CardMode.LYRICS) continue
@@ -299,6 +304,26 @@ class NowPlayingWidget : AppWidgetProvider() {
                         delay(THROTTLE_MS)
                     }
             }
+        }
+
+        /**
+         * What draws every widget again from the player (plan C, 12-19): the screen coming on (the played part and the
+         * lyric lines are not moved on while it is off) and power saving turned on or off (the system may have held the
+         * app's steps back). A whole drawing puts the place in the song, the time left and the lyric line where they are now.
+         */
+        internal val RESYNC = arrayOf(Intent.ACTION_SCREEN_ON, android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+
+        /** The app the resync receiver is registered with (one for each process; tests start an app for each test). */
+        private var resync: java.lang.ref.WeakReference<Context>? = null
+
+        private fun resyncOn(app: Context) {
+            if (resync?.get() === app) return
+            val r = object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent?) { if (i?.action in RESYNC) nudge() }
+            }
+            val f = android.content.IntentFilter().apply { RESYNC.forEach { addAction(it) } }
+            // (system broadcasts: they reach a receiver that is not exported)
+            runCatching { app.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED) }.onSuccess { resync = java.lang.ref.WeakReference(app) }
         }
 
         private fun scaled(b: Bitmap): Bitmap {

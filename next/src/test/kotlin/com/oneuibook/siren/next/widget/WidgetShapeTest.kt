@@ -108,6 +108,25 @@ class WidgetShapeTest {
         assertArrayEquals(intArrayOf(tallBar, card).sortedArray(), cards.sortedArray())
     }
 
+    /**
+     * Plan C (12-19): the screen coming on and power saving turned on or off draw every widget again from the player
+     * (nothing is moved on while the screen is off; the system may hold the app's steps back while power is saved).
+     */
+    @Test fun theScreenComingOnAndPowerSavingDrawTheWidgetsAgain() {
+        shadowOf(m).createWidget(NowPlayingCard::class.java, R.layout.widget_now_playing_card)
+        assertTrue("the app follows the player", drawn { NowPlayingWidget.nudges > 0 })
+        for (a in listOf(android.content.Intent.ACTION_SCREEN_ON, android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)) {
+            val before = NowPlayingWidget.nudges
+            c.sendBroadcast(android.content.Intent(a))
+            assertTrue(a, drawn { NowPlayingWidget.nudges > before })
+        }
+        // (and nothing else does)
+        val before = NowPlayingWidget.nudges
+        c.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_SCREEN_OFF))
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(before, NowPlayingWidget.nudges)
+    }
+
     /** [attr] of the android namespace in the widget info [xml]. */
     private fun info(xml: Int, attr: String): String? = c.resources.getXml(xml).use { p ->
         while (p.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT)
