@@ -26,7 +26,8 @@ import java.util.concurrent.TimeUnit
  * and its mirror sheet is made from it, while the widget keeps the song's own cover (user card 12-19 20:27 KST).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35])
 class MyMotionPlayerTest {
     private val a = TrackId.of(Source.SPOTIFY, "a")
     private val b = TrackId.of(Source.SPOTIFY, "b")

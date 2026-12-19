@@ -2632,6 +2632,111 @@ abstract class BehaviourRig {
         app.store.update { keepState }
         settle(800)
     }
+
+    /**
+     * 3.2.0 C3 (docs/CUSTOM_MOTION_PLAN.md 8): the user's own moving cover. CM0 none: nothing changes; CM1 a square one
+     * on a song that has a Canvas too plays in the cover's own place and size (before the Canvas, user card 12-19 19:21
+     * KST "내 영상 먼저"); CM2 the same on the unfolded 폴드 울트라; CM3 a phone on its side plays it on the cover; CM4 a
+     * tall one is the Canvas's place (the clip's own shape, not the cover's) and not on a phone on its side; CM5 taken
+     * off: the Canvas again.
+     */
+    protected fun myMotionChecks() {
+        val prefs = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE)
+        val keepStore = app.canvas
+        val keepMine = app.myMotion
+        val keepClips = app.clips
+        val keepState = app.store.value
+        val clips = FakeClips().also { it.app0 = app }
+        app.clips = clips
+        fun clipView(): android.view.TextureView? {
+            fun find(v: android.view.View): android.view.TextureView? = when (v) {
+                is android.view.TextureView -> v
+                is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+                else -> null
+            }
+            return find(act.window.decorView)
+        }
+        fun viewTop(v: android.view.View): Float { val xy = IntArray(2); v.getLocationInWindow(xy); return xy[1] / d }
+        app.canvas = com.oneuibook.siren.next.art.CanvasStore(File(app.cacheDir, "beh_mm_canvas").apply { deleteRecursively(); mkdirs() }, { it.run() },
+            { com.oneuibook.siren.next.art.CanvasStore.Answer("https://canvaz.scdn.co/x/v.mp4") },
+            { com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS }, { false },
+            fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
+            strip = { a, b -> a.copyTo(b, true); intArrayOf(720, 1280) })
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS)
+        val root = File(app.filesDir, "beh_mm").apply { deleteRecursively(); mkdirs() }
+        var size = 1080 to 1080
+        val mine = com.oneuibook.siren.next.art.MyMotionStore(File(root, "my_motion"), File(root, "covers"), File(root, "keep/my_motion.json"), { it.run() },
+            probe = { com.oneuibook.siren.next.art.MyMotionGate.Probe("video/avc", size.first, size.second, 10_000, 300, false) },
+            strip = { a, b -> a.copyTo(b, true); intArrayOf(size.first, size.second) },
+            firstPicture = { _, f, _ ->
+                f.outputStream().use { o -> Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF3050E0.toInt()) }.compress(Bitmap.CompressFormat.JPEG, 90, o) }
+            },
+            judge = { null })
+        app.myMotion = mine
+        app.store.update { it.copy(track = track, playback = Playback(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime(), durationMs = 201_000)) }
+        app.canvas.follow(app.store.value)
+        mine.follow(app.store.value)
+        at(1f)
+        settle(1200)
+        val c0 = lay().cover
+        val v0 = clipView()
+        check("CM0", "내 영상 없음: Canvas 그대로 (내 것 없음)", mine.ready.value[track.id] == null && app.canvas.ready.value[track.id] != null && v0 != null,
+            "canvas=${app.canvas.ready.value[track.id] != null} view=${v0?.width}x${v0?.height} cover=$c0")
+        // (a square one put in through the store's own steps, as the sheet does)
+        val st = mine.stage { ByteArray(256) { it.toByte() }.inputStream() }
+        mine.bindSong(track, st)
+        settle(1500)
+        fun onCover(id: String, what: String) {
+            val l = lay(); val c = l.cover; val v = clipView(); val top = v?.let { viewTop(it) }
+            check(id, what, st.ok && mine.ready.value[track.id]?.onCover == true && v != null && top != null &&
+                kotlin.math.abs(top - c.t) < 1.5f && kotlin.math.abs(v.width / d - c.w) < 2f && kotlin.math.abs(v.height / d - c.h) < 2f,
+                "kind=${kind()} ok=${st.ok} mine=${mine.ready.value[track.id]} cover=$c view=${v?.width}x${v?.height} top=$top")
+        }
+        onCover("CM1", "정사각형 내 영상: Canvas가 있어도 커버 자리·크기 그대로 (내 영상 먼저)")
+        val phoneDisplay = display
+        display = 823f to 707f
+        resize(823f, 707f)
+        at(1f, expand = 1f)
+        settle(1200)
+        onCover("CM2", "펼친 화면 전체: 정사각형 내 영상이 커버 상자와 같은 자리")
+        at(1f)
+        at(0f)
+        display = phoneDisplay
+        resize(891f, 411f)
+        at(1f)
+        settle(1200)
+        onCover("CM3", "폰 가로: 정사각형 내 영상이 커버 자리에서 재생")
+        // (a tall one in its place: Canvas's, its own shape; not on a phone on its side)
+        size = 1080 to 1920
+        val tall = mine.stage { ByteArray(300) { (it * 7).toByte() }.inputStream() }
+        mine.bindSong(track, tall)
+        settle(1200)
+        val sideTall = clipView()
+        at(1f); at(0f)
+        display = phoneDisplay
+        resize(411f, 891f)
+        at(1f)
+        settle(1500)
+        val tv = clipView()
+        check("CM4", "세로 내 영상: Canvas 자리(영상 모양), 폰 가로에서는 안 나옴",
+            tall.ok && mine.ready.value[track.id]?.onCover == false && tv != null && kotlin.math.abs(tv.height.toFloat() / tv.width - 1920f / 1080f) < 0.02f &&
+                (sideTall == null || clips.live == 0 || kind() != com.oneuibook.siren.next.layout.WindowKind.PHONE_SIDE),
+            "kind=${kind()} mine=${mine.ready.value[track.id]} view=${tv?.width}x${tv?.height} side=${sideTall?.width}x${sideTall?.height}")
+        mine.unbindSong(track)
+        settle(1200)
+        val bv = clipView()
+        check("CM5", "빼기: Canvas로 돌아옴, 내 파일 없음",
+            mine.ready.value[track.id] == null && bv != null && kotlin.math.abs(bv.height.toFloat() / bv.width - 1280f / 720f) < 0.02f &&
+                File(root, "my_motion").list().orEmpty().isEmpty(),
+            "view=${bv?.width}x${bv?.height} files=${File(root, "my_motion").list()?.toList()}")
+        at(0f)
+        app.myMotion = keepMine
+        app.canvas = keepStore
+        app.clips = keepClips
+        com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.DEFAULT)
+        app.store.update { keepState }
+        settle(800)
+    }
 }
 
 /**
@@ -2654,6 +2759,7 @@ class BehaviourTest : BehaviourRig() {
         windows(411f to 891f, 891f to 411f)
         resize(411f, 891f)
         canvasChecks()
+        myMotionChecks()
         localChecks()
         if (System.getenv("BEH_QUICK") != null) { done(); return }
         device("fold_ultra", 823f, 707f)
