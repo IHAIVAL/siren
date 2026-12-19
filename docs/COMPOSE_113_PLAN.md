@@ -3,6 +3,7 @@
 12-19 17:30 KST, 계획 스레드(Fable, 브랜치 `claude/project-thread-zg4g15`). 코드는 쓰지 않았음.
 
 - 사용자 요청(12-19 17:31 KST): 릴리스 글 링크 + 영향 분석 "ㅇㅇ"
+- **결정(사용자 카드 12-19 17:48 KST): 터치음 "끄기".** 5절 A를 넣음.
 - 본 판: Siren Next `f0477b5`(3.0.1, `claude/project-thread-adf1d5`)
 - 근거: 릴리스 글(developer.android.com, 11-18), Google Maven의 BOM pom, Compose 1.13.1 소스 jar(`foundation`, `ui`, `ui-graphics`, `ui-text`, `animation`, `runtime`)를 직접 읽음
 
@@ -18,7 +19,7 @@
 
 | 항목 | Siren 상태 | 조치 |
 |---|---|---|
-| 누를 수 있는 요소의 시스템 터치음 | **지금 나고 있음.** `Modifier.clickable`·`combinedClickable`이 누를 때마다 `View.playSoundEffect(CLICK)`을 부름(`foundation/Clickable.kt` 1688). Siren의 버튼은 거의 전부 `tap`(`ui/Tap.kt:10`, 29곳)과 `pressable`(`browse/Look.kt:104`, 87곳)을 거치므로 해당됨. 휴대폰의 "터치 소리"가 켜져 있고 무음·진동이 아닐 때만 들림. 반면 `pointerInput`으로 직접 받는 탭(플레이어 화면, 하단 바, 플래토 일부)은 소리가 없어서 **지금은 버튼마다 소리가 나기도 하고 안 나기도 함** | 사용자 결정(끄기 권장). 끄는 법: `MainActivity.kt:39`의 `AppShell`을 `SoundEffectOnInteraction(enabled = false) { … }`로 한 번 감쌈. 한 줄, 화면 변화 없음 |
+| 누를 수 있는 요소의 시스템 터치음 | **지금 나고 있음.** `Modifier.clickable`·`combinedClickable`이 누를 때마다 `View.playSoundEffect(CLICK)`을 부름(`foundation/Clickable.kt` 1688). Siren의 버튼은 거의 전부 `tap`(`ui/Tap.kt:10`, 29곳)과 `pressable`(`browse/Look.kt:104`, 87곳)을 거치므로 해당됨. 휴대폰의 "터치 소리"가 켜져 있고 무음·진동이 아닐 때만 들림. 반면 `pointerInput`으로 직접 받는 탭(플레이어 화면, 하단 바, 플래토 일부)은 소리가 없어서 **지금은 버튼마다 소리가 나기도 하고 안 나기도 함** | **끄기로 결정(사용자 카드 12-19 17:48 KST).** 끄는 법: `MainActivity.kt:39`의 `AppShell`을 `SoundEffectOnInteraction(enabled = false) { … }`로 한 번 감쌈. 한 줄, 화면 변화 없음 |
 | `Modifier.onFocusedBoundsChanged` 구현 제거 | 앱 코드와 `vendor/lyrics-ui`에서 쓰는 곳 없음 | 없음 |
 | 값 기반 `BasicTextField` 지원 중단 예고 | 9곳에서 씀(검색창 `ui/BottomBar.kt:452`, 시트·설정 입력칸 8곳). 동작은 그대로이고 컴파일 경고만 남 | 급하지 않음. 5절 D |
 | `VisualTransformation` 지원 중단 예고 | 비밀번호 가리기 2곳(`settings/MachineTranslateSettings.kt:110`, `settings/ScrobbleSettings.kt:120`). 경고만 | D와 같이 |
@@ -45,7 +46,7 @@
 
 | # | 변경 | 파일 | 확인 |
 |---|---|---|---|
-| A | 터치음 끄기(사용자가 끄기로 정하면) | `MainActivity.kt:39` | 테스트: `LocalSoundEffect`를 가짜로 바꿔 `tap`을 눌렀을 때 호출 0회. [실기기] 터치 소리를 켠 상태에서 버튼을 눌러 소리가 없는지 |
+| A | 터치음 끄기(결정됨) | `MainActivity.kt:39` | 테스트: `LocalSoundEffect`를 가짜로 바꿔 `tap`을 눌렀을 때 호출 0회. [실기기] 터치 소리를 켠 상태에서 버튼을 눌러 소리가 없는지 |
 | B | 페이지 목록의 미리 그리기 범위 | `browse/Frame.kt:131`에 `cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f)`부터. 레일(`browse/Parts.kt:239`, `:528`)은 그대로 두고 결과를 본 뒤 | 기존 `ci/FrameStats`로 홈·긴 플레이리스트 스크롤의 느린 프레임 비율을 바꾸기 전후로 비교. 나아지지 않거나 페이지 여는 시간이 늘면 되돌림. [실기기] 폴드 울트라, 태블릿 |
 | C | `derivedStateOf` → `computedStateOf` | 앱 코드의 가벼운 판정만: `AppShell.kt:100,258`, `browse/Detail.kt:344,345`, `browse/AlbumMotion.kt:46`, `browse/AlbumHead.kt:122`, `browse/Library.kt:148`, `browse/Frame.kt:98,103`, `browse/Artist.kt:271`, `ui/LyricsView.kt:334,387`. `ui/Plateau.kt:161`, `browse/Parts.kt:163,522`는 계산 내용을 보고 정함. `vendor/lyrics-ui`는 건드리지 않음 | 기존 단위·동작 테스트 그대로 통과 |
 | D | (나중) 입력칸을 `TextFieldState` 방식으로, 비밀번호 칸은 `BasicSecureTextField`로 | 2절의 9곳 + 2곳 | 지금은 경고뿐이라 Compose가 실제로 지울 때까지 미뤄도 됨. 검색창은 한글 조합 입력을 [실기기]로 확인해야 함 |
@@ -54,5 +55,5 @@
 
 ## 6. 사용자에게 물을 것 (하나씩)
 
-1. 터치음을 Siren에서 끌지(권장: 끔). 답에 따라 A를 넣거나 뺌.
+1. ~~터치음을 Siren에서 끌지~~ → 끄기(12-19 17:48 KST).
 2. (1 다음) B·C를 다음 테스트 빌드에 넣을지.
