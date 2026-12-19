@@ -100,6 +100,8 @@ class SirenApp : Application() {
     var sharing by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.ShareLines?>(null)
     /** 3.2.0 C3: the "내 움직이는 커버" sheet's song / album, or null. */
     var myMotionAsk by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.MyMotionAsk?>(null)
+    /** 3.3.0 E3: the cover edit screen, over everything (a photo of the user's cover, a shared playlist's cover). */
+    var coverEdit by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.browse.CoverEditJob?>(null)
     /** The song whose "가사 출처" sheet is up. */
     var lyricsInfo by androidx.compose.runtime.mutableStateOf<com.oneuibook.siren.next.state.Track?>(null)
     /** "이어서 재생": Spotify's queue, or the rest of the playlist / album (b30). */

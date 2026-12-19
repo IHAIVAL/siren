@@ -1,16 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 3.2.0 내 움직이는 커버 (docs/CUSTOM_MOTION_PLAN.md) -->
-    <string name="my_motion">내 움직이는 커버</string>
-    <string name="my_motion_note">정사각형(1:1) 영상은 커버 자리에 나오고 미러와 배경이 첫 장면을 따라요. 세로(9:16부터 정사각형 바로 아래까지) 영상은 Canvas 자리에 나와요. MP4(H.264 또는 HEVC), 3~40초, 480~1080px, 이 기기에만 보관해요.</string>
+    <string name="my_motion">커버 편집</string>
+    <string name="my_motion_note">사진은 9:16에서 16:9 사이 어떤 틀로든 잘라요. 정사각형은 커버 자리에, 세로는 Canvas 자리에 전체가, 가로는 넓은 화면에서 커버 양옆으로 이어져 나와요. 정사각형(1:1) 영상은 커버 자리에, 세로(9:16부터 정사각형 바로 아래까지) 영상은 Canvas 자리에 나와요. MP4(H.264 또는 HEVC), 3~40초, 480~1080px. 이 기기에만 보관해요.</string>
     <string name="my_motion_song">이 곡</string>
     <string name="my_motion_album_of">앨범 · %1$s</string>
-    <string name="my_motion_song_add">이 곡에 넣기</string>
-    <string name="my_motion_album_add">이 앨범 전체에 넣기</string>
-    <string name="my_motion_song_change">이 곡의 영상 바꾸기</string>
-    <string name="my_motion_song_remove">이 곡에서 빼기</string>
-    <string name="my_motion_album_change">앨범 영상 바꾸기</string>
-    <string name="my_motion_album_remove">앨범에서 빼기</string>
     <string name="my_motion_no_album">앨범 이름이 없는 곡이에요</string>
     <string name="my_motion_pick_gallery">갤러리에서 고르기</string>
     <string name="my_motion_pick_file">파일에서 고르기</string>
@@ -39,11 +33,43 @@
     <string name="my_motion_line_bytes_none">소리 뺀 용량: 만들지 못함 · 24MB까지</string>
     <string name="my_motion_line_plays">이 기기에서 재생됨</string>
     <string name="my_motion_line_plays_no">이 기기에서 첫 장면을 읽지 못함</string>
-    <string name="my_motion_settings">내 움직이는 커버</string>
+    <string name="my_motion_settings">내 커버</string>
     <string name="my_motion_settings_total">합계</string>
-    <string name="my_motion_settings_empty">아직 없어요. 플레이어 ⋮ 메뉴나 앨범 페이지 메뉴에서 넣을 수 있어요.</string>
+    <string name="my_motion_settings_empty">아직 없어요. 플레이어 ⋮ 메뉴나 앨범 페이지 메뉴의 \'커버 편집\'에서 넣을 수 있어요.</string>
     <string name="my_motion_settings_note">Canvas의 \'보관한 영상\' 지우기는 이 영상들을 지우지 않아요.</string>
     <string name="my_motion_kind_song">곡 · %1$s · %2$s</string>
     <string name="my_motion_kind_album">앨범 · %1$s · %2$s</string>
-    <string name="my_motion_album_page">움직이는 커버 넣기</string>
+    <string name="my_motion_album_page">커버 편집</string>
+    <!-- 3.3.0 커버 편집 (docs/COVER_EDIT_PLAN.md) -->
+    <string name="my_cover_pick_photo">사진 고르기</string>
+    <string name="my_cover_pick_video">영상 고르기</string>
+    <string name="my_cover_recrop">다시 자르기</string>
+    <string name="my_cover_change_photo">사진으로 바꾸기</string>
+    <string name="my_cover_change_video">영상으로 바꾸기</string>
+    <string name="my_cover_reset">원래 커버로</string>
+    <string name="my_cover_added">커버를 바꿨어요</string>
+    <string name="my_cover_removed">원래 커버로 돌렸어요</string>
+    <string name="my_motion_refused_picture">이 기기가 읽을 수 있는 사진이 아니에요</string>
+    <string name="my_cover_refused_large">사진이 30MB를 넘어요</string>
+    <string name="cover_edit_title">자르기</string>
+    <string name="cover_edit_done">완료</string>
+    <string name="cover_edit_cancel">취소</string>
+    <string name="cover_edit_reading">사진을 읽는 중…</string>
+    <string name="cover_edit_square">정사각형</string>
+    <string name="cover_edit_tall34">세로 3:4</string>
+    <string name="cover_edit_tall916">세로 9:16</string>
+    <string name="cover_edit_wide">가로 16:9</string>
+    <string name="cover_edit_original">원본</string>
+    <string name="cover_edit_move_square">대표 네모 옮기기</string>
+    <string name="cover_edit_note_square">커버 자리에 나오고, 미러와 배경이 이 그림을 따라요.</string>
+    <string name="cover_edit_note_tall">Canvas 자리에 전체가 나와요. 점선 네모는 네모만 들어가는 곳(하단 바, 목록, 위젯)에 나오는 부분이에요.</string>
+    <string name="cover_edit_note_wide">가운데 네모가 커버예요. 넓은 화면에서는 양옆이 그대로 이어져요.</string>
+    <string name="cover_edit_small">잘린 부분이 너무 작아요. 짧은 변이 480px 이상이어야 해요.</string>
+    <string name="my_cover_kind_photo_song">곡 · %1$s · %2$s</string>
+    <string name="my_cover_kind_photo_album">앨범 · %1$s · %2$s</string>
+    <string name="my_cover_shape_photo_square">사진, 정사각형</string>
+    <string name="my_cover_shape_photo_tall">사진, 세로</string>
+    <string name="my_cover_shape_photo_wide">사진, 가로</string>
+    <string name="my_cover_shape_video_square">영상, 정사각형</string>
+    <string name="my_cover_shape_video_tall">영상, 세로</string>
 </resources>

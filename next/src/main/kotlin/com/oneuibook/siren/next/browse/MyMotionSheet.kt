@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.art.Clip
+import com.oneuibook.siren.next.art.CropBox
 import com.oneuibook.siren.next.art.MyMotionGate
 import com.oneuibook.siren.next.art.MyMotionStore
 import com.oneuibook.siren.next.state.Track
@@ -44,21 +45,20 @@ internal const val TAG_MY_MOTION_PREVIEW = "my_motion_preview"
 internal const val TAG_MY_MOTION_LINE = "my_motion_line"
 
 /**
- * Where "내 움직이는 커버" was asked: the player's ⋮ (a song, and its album) or an album page's menu ([track] null: the
- * album only, square videos only, as the page shows only those).
+ * Where "커버 편집" was asked: the player's ⋮ (a song, and its album) or an album page's menu ([track] null: the album
+ * only; square videos only there, as the page shows only those). [art]: the album's own picture (its lists, 3.3.0 E5).
  */
 class MyMotionAsk(val track: Track?, val artist: String, val album: String, val art: String?)
 
 /**
- * 3.2.0 C3 (docs/CUSTOM_MOTION_PLAN.md 3): the user's own moving cover for a song or its album. With none: "이 곡에 넣기" /
- * "이 앨범 전체에 넣기"; with one: it plays here, "바꾸기", "빼기". Putting one in opens the system's own pickers (the
- * photo picker for the gallery, the document picker for files; no storage permission), then every rule of
- * [MyMotionGate] as a line with ✓ / ✗ and the file's own value, the video playing in its real shape, and "넣기" only
- * when every line passes.
+ * 3.2.0 C3 (docs/CUSTOM_MOTION_PLAN.md 3), "커버 편집" since 3.3.0 E3 (docs/COVER_EDIT_PLAN.md 2.1; user 12-20 "걍 커버
+ * 자체를 편집으로"): the user's own cover for a song or its album, a photo or a video. With none: "사진 고르기" / "영상
+ * 고르기"; with one: it shows here, "다시 자르기" (a photo), "사진으로 바꾸기", "영상으로 바꾸기", "원래 커버로". A photo opens
+ * the edit screen ([CoverEditor]); a video shows every rule of [MyMotionGate] as a line with ✓ / ✗ and the file's own
+ * value, playing in its real shape, and "넣기" only when every line passes. The system's own pickers (no permission).
  */
 @Composable
 fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
-    val look = LocalLook.current
     val ctx = LocalContext.current
     val store = app.myMotion
     val changes by store.changes.collectAsState()
@@ -66,33 +66,72 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
     val key = "my_motion:" + (t?.id?.value ?: ("album:" + ask.artist + "|" + ask.album))
     val squareOnly = t == null
     val hasAlbum = MyMotionStore.Keys.album(ask.artist, ask.album) != null
-    // (which bind a pick is for: true the album, false the song; null: no pick asked)
+    // (which bind a pick is for: true the album, false the song; null: no pick asked) and what is picked
     var forAlbum by remember(key) { mutableStateOf<Boolean?>(null) }
+    var kind by remember(key) { mutableStateOf(MyMotionStore.Kind.PHOTO) }
     var staged by remember(key) { mutableStateOf<MyMotionStore.Staged?>(null) }
     var busy by remember(key) { mutableStateOf(false) }
     var status by remember(key) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val songClip = remember(changes, key) { t?.let { store.songClip(it) } }
-    val albumClip = remember(changes, key) { store.albumClip(ask.artist, ask.album) }
+    val songKind = remember(changes, key) { t?.let { store.kindOf(it, ask.artist, ask.album, forAlbum = false) } }
+    val albumKind = remember(changes, key) { if (hasAlbum) store.kindOf(t, ask.artist, ask.album, forAlbum = true) else null }
+    val songClip = remember(changes, key) { t?.let { store.songClip(it) }?.takeIf { !it.stillOnly } }
+    val albumClip = remember(changes, key) { store.albumClip(ask.artist, ask.album)?.takeIf { !it.stillOnly } }
+    val songSquare = remember(changes, key) { store.squareOf(t, ask.artist, ask.album, forAlbum = false) }
+    val albumSquare = remember(changes, key) { store.squareOf(t, ask.artist, ask.album, forAlbum = true) }
+
+    fun closeAll() { app.coverEdit = null; app.myMotionAsk = null }
+
+    /** The edit screen on [src], from [start]; "완료" crops and binds it. */
+    fun edit(src: String, start: CropBox?, album: Boolean) {
+        app.coverEdit = CoverEditJob(load = { store.srcPicture(src) }, start = start, squareOnly = false,
+            done = { box ->
+                scope.launch {
+                    val put = withContext(Dispatchers.IO) {
+                        if (album || t == null) store.putPhotoAlbum(ask.artist, ask.album, ask.art, src, box) else store.putPhotoSong(t, src, box)
+                    }
+                    when (put) {
+                        MyMotionStore.Put.OK -> { app.browse.menu.say(R.string.my_cover_added); forAlbum = null; closeAll() }
+                        MyMotionStore.Put.FULL -> status = ctx.getString(R.string.my_motion_full)
+                        MyMotionStore.Put.NOT_STAGED -> status = ctx.getString(R.string.action_failed)
+                    }
+                }
+            },
+            cancel = {})
+    }
 
     fun take(uri: android.net.Uri?) {
         if (uri == null) return
         busy = true; status = null
+        val album = forAlbum == true
         scope.launch {
             val cr = ctx.applicationContext.contentResolver
-            staged = withContext(Dispatchers.IO) { store.stage { cr.openInputStream(uri) } }
-            busy = false
+            if (kind == MyMotionStore.Kind.PHOTO) {
+                val ph = withContext(Dispatchers.IO) { store.stagePhoto { cr.openInputStream(uri) } }
+                busy = false
+                val src = ph.src
+                if (ph.ok && src != null) edit(src, null, album)
+                else status = ctx.getString(when (ph.refused) {
+                    MyMotionStore.Refusal.TOO_LARGE -> R.string.my_cover_refused_large
+                    MyMotionStore.Refusal.NOT_PICTURE -> R.string.my_motion_refused_picture
+                    else -> R.string.my_motion_refused_read
+                })
+            } else {
+                staged = withContext(Dispatchers.IO) { store.stage { cr.openInputStream(uri) } }
+                busy = false
+            }
         }
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { take(it) }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { take(it) }
+    fun pick(album: Boolean, k: MyMotionStore.Kind) { forAlbum = album; kind = k; staged = null; status = null }
 
     Sheet(key = key, title = stringResource(R.string.my_motion),
         subtitle = if (t != null) listOf(t.title, t.artist).filter { it.isNotEmpty() }.joinToString(" · ") else listOf(ask.album, ask.artist).filter { it.isNotEmpty() }.joinToString(" · "),
         art = ask.art, onClose = { store.cancel(); app.myMotionAsk = null }) { dismiss ->
         val st = staged
         when {
-            busy -> Note(stringResource(R.string.my_motion_reading))
+            busy -> Note(stringResource(if (kind == MyMotionStore.Kind.PHOTO) R.string.cover_edit_reading else R.string.my_motion_reading))
             st != null -> {
                 val refused = st.refused
                 if (refused != null) Note(stringResource(when (refused) {
@@ -115,7 +154,7 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
                         val album = forAlbum == true
                         scope.launch {
                             val put = withContext(Dispatchers.IO) {
-                                if (album || t == null) store.bindAlbum(ask.artist, ask.album, st) else store.bindSong(t, st)
+                                if (album || t == null) store.bindAlbum(ask.artist, ask.album, st, ask.art) else store.bindSong(t, st)
                             }
                             when (put) {
                                 MyMotionStore.Put.OK -> { app.browse.menu.say(R.string.my_motion_added); staged = null; forAlbum = null; dismiss() }
@@ -128,36 +167,67 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
                 SheetRow(stringResource(R.string.my_motion_other), BIcon.VIDEO) { store.cancel(); staged = null }
             }
             forAlbum != null -> {
-                SheetRow(stringResource(R.string.my_motion_pick_gallery), BIcon.VIDEO) {
-                    gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                status?.let { Note(it) }
+                if (kind == MyMotionStore.Kind.PHOTO) {
+                    SheetRow(stringResource(R.string.my_motion_pick_gallery), BIcon.ALBUM) {
+                        gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }
+                    SheetRow(stringResource(R.string.my_motion_pick_file), BIcon.STORAGE) { file.launch(arrayOf("image/*")) }
+                } else {
+                    SheetRow(stringResource(R.string.my_motion_pick_gallery), BIcon.VIDEO) {
+                        gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                    }
+                    SheetRow(stringResource(R.string.my_motion_pick_file), BIcon.STORAGE) { file.launch(arrayOf("video/*")) }
                 }
-                SheetRow(stringResource(R.string.my_motion_pick_file), BIcon.STORAGE) { file.launch(arrayOf("video/*")) }
             }
             else -> {
+                status?.let { Note(it) }
                 if (t != null) {
                     Heading(stringResource(R.string.my_motion_song))
-                    if (songClip != null) {
-                        Preview(songClip)
-                        SheetRow(stringResource(R.string.my_motion_song_change), BIcon.VIDEO) { forAlbum = false }
-                        SheetRow(stringResource(R.string.my_motion_song_remove), BIcon.CLOSE) {
-                            scope.launch { withContext(Dispatchers.IO) { store.unbindSong(t) }; app.browse.menu.say(R.string.my_motion_removed) }
-                        }
-                    } else SheetRow(stringResource(R.string.my_motion_song_add), BIcon.PLUS) { forAlbum = false }
+                    Rows(songKind, songClip, songSquare,
+                        recrop = { store.photoOf(t, ask.artist, ask.album, forAlbum = false)?.let { edit(it.src, it.box, album = false) } },
+                        pick = { k -> pick(false, k) },
+                        reset = { scope.launch { withContext(Dispatchers.IO) { store.unbindSong(t) }; app.browse.menu.say(R.string.my_cover_removed) } })
                 }
                 if (hasAlbum) {
                     Heading(stringResource(R.string.my_motion_album_of, ask.album))
-                    if (albumClip != null) {
-                        // (the song's own clip already played above; the album's is not played twice)
-                        if (songClip == null) Preview(albumClip)
-                        SheetRow(stringResource(R.string.my_motion_album_change), BIcon.VIDEO) { forAlbum = true }
-                        SheetRow(stringResource(R.string.my_motion_album_remove), BIcon.CLOSE) {
-                            scope.launch { withContext(Dispatchers.IO) { store.unbindAlbum(ask.artist, ask.album) }; app.browse.menu.say(R.string.my_motion_removed) }
-                        }
-                    } else SheetRow(stringResource(R.string.my_motion_album_add), BIcon.ALBUM) { forAlbum = true }
+                    // (the song's own clip already played above; the album's is not played twice)
+                    Rows(albumKind, albumClip.takeIf { songClip == null }, albumSquare,
+                        recrop = { store.photoOf(t, ask.artist, ask.album, forAlbum = true)?.let { edit(it.src, it.box, album = true) } },
+                        pick = { k -> pick(true, k) },
+                        reset = { scope.launch { withContext(Dispatchers.IO) { store.unbindAlbum(ask.artist, ask.album) }; app.browse.menu.say(R.string.my_cover_removed) } })
                 } else Note(stringResource(R.string.my_motion_no_album))
                 Note(stringResource(R.string.my_motion_note))
             }
         }
+    }
+}
+
+/** One bind's rows: what it is now (a photo's square, a video playing) and what can be done with it. */
+@Composable
+private fun Rows(kind: MyMotionStore.Kind?, clip: Clip?, square: String?, recrop: () -> Unit, pick: (MyMotionStore.Kind) -> Unit, reset: () -> Unit) {
+    when (kind) {
+        null -> {
+            SheetRow(stringResource(R.string.my_cover_pick_photo), BIcon.ALBUM) { pick(MyMotionStore.Kind.PHOTO) }
+            SheetRow(stringResource(R.string.my_cover_pick_video), BIcon.VIDEO) { pick(MyMotionStore.Kind.VIDEO) }
+        }
+        else -> {
+            if (kind == MyMotionStore.Kind.PHOTO) {
+                square?.let { PhotoPreview(it) }
+                SheetRow(stringResource(R.string.my_cover_recrop), BIcon.EXPAND) { recrop() }
+            } else clip?.let { Preview(it) }
+            SheetRow(stringResource(R.string.my_cover_change_photo), BIcon.ALBUM) { pick(MyMotionStore.Kind.PHOTO) }
+            SheetRow(stringResource(R.string.my_cover_change_video), BIcon.VIDEO) { pick(MyMotionStore.Kind.VIDEO) }
+            SheetRow(stringResource(R.string.my_cover_reset), BIcon.CLOSE) { reset() }
+        }
+    }
+}
+
+/** A photo crop's square as the lists show it. */
+@Composable
+private fun PhotoPreview(key: String) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Art(key, Modifier.size(160.dp).testTag(TAG_MY_MOTION_PREVIEW), RoundedCornerShape(12.dp), px = 640)
     }
 }
 

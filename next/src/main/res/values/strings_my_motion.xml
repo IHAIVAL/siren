@@ -1,16 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 3.2.0 내 움직이는 커버 (docs/CUSTOM_MOTION_PLAN.md) -->
-    <string name="my_motion">My moving cover</string>
-    <string name="my_motion_note">A square (1:1) video takes the cover\'s place, and the mirror and background follow its first picture; a tall one (9:16 up to just under square) shows where a Canvas does. MP4 (H.264 or HEVC), 3–40 s, 480–1080 px, kept on this phone only.</string>
+    <string name="my_motion">Edit cover</string>
+    <string name="my_motion_note">A photo is cropped to any frame from 9:16 to 16:9: a square one takes the cover\'s place, a tall one shows whole where a Canvas does, a wide one runs on beside the cover on wide screens. A square (1:1) video takes the cover\'s place; a tall one (9:16 up to just under square) shows where a Canvas does. MP4 (H.264 or HEVC), 3–40 s, 480–1080 px. Kept on this phone only.</string>
     <string name="my_motion_song">This song</string>
     <string name="my_motion_album_of">Album · %1$s</string>
-    <string name="my_motion_song_add">Add to this song</string>
-    <string name="my_motion_album_add">Add to this whole album</string>
-    <string name="my_motion_song_change">Change this song\'s video</string>
-    <string name="my_motion_song_remove">Remove from this song</string>
-    <string name="my_motion_album_change">Change the album\'s video</string>
-    <string name="my_motion_album_remove">Remove from the album</string>
     <string name="my_motion_no_album">This song has no album name</string>
     <string name="my_motion_pick_gallery">Pick from gallery</string>
     <string name="my_motion_pick_file">Pick from files</string>
@@ -39,11 +33,43 @@
     <string name="my_motion_line_bytes_none">Size without sound: could not be made · up to 24 MB</string>
     <string name="my_motion_line_plays">Plays on this phone</string>
     <string name="my_motion_line_plays_no">This phone could not read its first picture</string>
-    <string name="my_motion_settings">My moving covers</string>
+    <string name="my_motion_settings">My covers</string>
     <string name="my_motion_settings_total">Total</string>
-    <string name="my_motion_settings_empty">None yet. Add one from the player\'s ⋮ menu or an album page\'s menu.</string>
+    <string name="my_motion_settings_empty">None yet. Add one from the player\'s ⋮ menu or an album page\'s menu (Edit cover).</string>
     <string name="my_motion_settings_note">Clearing Canvas\'s saved videos does not remove these.</string>
     <string name="my_motion_kind_song">Song · %1$s · %2$s</string>
     <string name="my_motion_kind_album">Album · %1$s · %2$s</string>
-    <string name="my_motion_album_page">Add a moving cover</string>
+    <string name="my_motion_album_page">Edit cover</string>
+    <!-- 3.3.0 커버 편집 (docs/COVER_EDIT_PLAN.md) -->
+    <string name="my_cover_pick_photo">Pick a photo</string>
+    <string name="my_cover_pick_video">Pick a video</string>
+    <string name="my_cover_recrop">Crop again</string>
+    <string name="my_cover_change_photo">Change to a photo</string>
+    <string name="my_cover_change_video">Change to a video</string>
+    <string name="my_cover_reset">Back to the original cover</string>
+    <string name="my_cover_added">Cover changed</string>
+    <string name="my_cover_removed">Back to the original cover</string>
+    <string name="my_motion_refused_picture">This phone can\'t read this picture</string>
+    <string name="my_cover_refused_large">The photo is over 30 MB</string>
+    <string name="cover_edit_title">Crop</string>
+    <string name="cover_edit_done">Done</string>
+    <string name="cover_edit_cancel">Cancel</string>
+    <string name="cover_edit_reading">Reading the photo…</string>
+    <string name="cover_edit_square">Square</string>
+    <string name="cover_edit_tall34">Tall 3:4</string>
+    <string name="cover_edit_tall916">Tall 9:16</string>
+    <string name="cover_edit_wide">Wide 16:9</string>
+    <string name="cover_edit_original">Original</string>
+    <string name="cover_edit_move_square">Move the square</string>
+    <string name="cover_edit_note_square">Takes the cover\'s place; the mirror and background follow it.</string>
+    <string name="cover_edit_note_tall">Shows whole where a Canvas does. The dashed square is what shows where only a square fits.</string>
+    <string name="cover_edit_note_wide">Its middle square is the cover; on wide screens its sides run on beside it.</string>
+    <string name="cover_edit_small">The crop is too small: its short side needs 480 px or more.</string>
+    <string name="my_cover_kind_photo_song">Song · %1$s · %2$s</string>
+    <string name="my_cover_kind_photo_album">Album · %1$s · %2$s</string>
+    <string name="my_cover_shape_photo_square">photo, square</string>
+    <string name="my_cover_shape_photo_tall">photo, tall</string>
+    <string name="my_cover_shape_photo_wide">photo, wide</string>
+    <string name="my_cover_shape_video_square">video, square</string>
+    <string name="my_cover_shape_video_tall">video, tall</string>
 </resources>

@@ -76,8 +76,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     val liked by m.liked.ids.collectAsState()
     // the one menu host (old GlassMenu): popovers and sheets over everything, closed first by Back
     val menus = remember { MenuHost() }
-    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.asking != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null || app.editing != null || app.sharing != null || app.myMotionAsk != null }
-    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.sharing = null; m.menu.unlike = null; m.menu.answer(false); m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null; app.editing = null; app.sharing = null; app.myMotionAsk = null }
+    menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.asking != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null || app.editing != null || app.sharing != null || app.myMotionAsk != null || app.coverEdit != null }
+    menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.sharing = null; m.menu.unlike = null; m.menu.answer(false); m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null; app.editing = null; app.sharing = null; app.myMotionAsk = null; app.coverEdit?.cancel?.invoke(); app.coverEdit = null }
     // the app tour on the first launch, once (old MainActivity: TourPage.shouldAutoShow)
     LaunchedEffect(Unit) { if (com.oneuibook.siren.next.settings.Tour.shouldAutoShow(m.prefs)) m.open(com.oneuibook.siren.next.browse.Route.Settings("tour")) }
     var split by remember { mutableStateOf(false) }
@@ -281,6 +281,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             app.sharing?.let { com.oneuibook.siren.next.browse.LyricsShareSheet(app, it) }
             // (3.2.0 C3: "내 움직이는 커버" from the player's ⋮ or an album page's menu)
             app.myMotionAsk?.let { com.oneuibook.siren.next.browse.MyMotionSheet(app, it) }
+            // (3.3.0 E3: the edit screen over the sheet it came from)
+            app.coverEdit?.let { j -> com.oneuibook.siren.next.browse.CoverEditor(j) { if (app.coverEdit === j) app.coverEdit = null } }
             MenuLayer(menus, dark)
             // (user 12-07: the web player's sign-in is required; over everything until it is there)
             com.oneuibook.siren.next.browse.WebSignInGate(m)

@@ -1,16 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 3.2.0 내 움직이는 커버 (docs/CUSTOM_MOTION_PLAN.md) -->
-    <string name="my_motion">マイ動くカバー</string>
-    <string name="my_motion_note">正方形(1:1)の動画はカバーの位置に表示され、ミラーと背景は最初の場面に合わせます。縦長(9:16から正方形未満)の動画はCanvasの位置に表示されます。MP4(H.264またはHEVC)、3〜40秒、480〜1080px、この端末にのみ保存します。</string>
+    <string name="my_motion">カバー編集</string>
+    <string name="my_motion_note">写真は9:16から16:9までの好きな枠で切り抜けます。正方形はカバーの位置に、縦長はCanvasの位置に全体が、横長は広い画面でカバーの両側へ続いて表示されます。正方形(1:1)の動画はカバーの位置に、縦長(9:16から正方形未満)の動画はCanvasの位置に表示されます。MP4(H.264またはHEVC)、3〜40秒、480〜1080px。この端末にのみ保存します。</string>
     <string name="my_motion_song">この曲</string>
     <string name="my_motion_album_of">アルバム · %1$s</string>
-    <string name="my_motion_song_add">この曲に追加</string>
-    <string name="my_motion_album_add">このアルバム全体に追加</string>
-    <string name="my_motion_song_change">この曲の動画を変更</string>
-    <string name="my_motion_song_remove">この曲から外す</string>
-    <string name="my_motion_album_change">アルバムの動画を変更</string>
-    <string name="my_motion_album_remove">アルバムから外す</string>
     <string name="my_motion_no_album">アルバム名のない曲です</string>
     <string name="my_motion_pick_gallery">ギャラリーから選ぶ</string>
     <string name="my_motion_pick_file">ファイルから選ぶ</string>
@@ -39,11 +33,43 @@
     <string name="my_motion_line_bytes_none">音声なしの容量: 作成できません · 24MBまで</string>
     <string name="my_motion_line_plays">この端末で再生可能</string>
     <string name="my_motion_line_plays_no">この端末で最初の場面を読み込めません</string>
-    <string name="my_motion_settings">マイ動くカバー</string>
+    <string name="my_motion_settings">マイカバー</string>
     <string name="my_motion_settings_total">合計</string>
-    <string name="my_motion_settings_empty">まだありません。プレーヤーの⋮メニューかアルバムページのメニューから追加できます。</string>
+    <string name="my_motion_settings_empty">まだありません。プレーヤーの⋮メニューかアルバムページのメニューの「カバー編集」から追加できます。</string>
     <string name="my_motion_settings_note">Canvasの保存した動画を消去しても、これらは消えません。</string>
     <string name="my_motion_kind_song">曲 · %1$s · %2$s</string>
     <string name="my_motion_kind_album">アルバム · %1$s · %2$s</string>
-    <string name="my_motion_album_page">動くカバーを追加</string>
+    <string name="my_motion_album_page">カバー編集</string>
+    <!-- 3.3.0 커버 편집 (docs/COVER_EDIT_PLAN.md) -->
+    <string name="my_cover_pick_photo">写真を選ぶ</string>
+    <string name="my_cover_pick_video">動画を選ぶ</string>
+    <string name="my_cover_recrop">切り抜き直す</string>
+    <string name="my_cover_change_photo">写真に変える</string>
+    <string name="my_cover_change_video">動画に変える</string>
+    <string name="my_cover_reset">元のカバーに戻す</string>
+    <string name="my_cover_added">カバーを変えました</string>
+    <string name="my_cover_removed">元のカバーに戻しました</string>
+    <string name="my_motion_refused_picture">この端末で読める写真ではありません</string>
+    <string name="my_cover_refused_large">写真が30MBを超えています</string>
+    <string name="cover_edit_title">切り抜き</string>
+    <string name="cover_edit_done">完了</string>
+    <string name="cover_edit_cancel">キャンセル</string>
+    <string name="cover_edit_reading">写真を読み込み中…</string>
+    <string name="cover_edit_square">正方形</string>
+    <string name="cover_edit_tall34">縦 3:4</string>
+    <string name="cover_edit_tall916">縦 9:16</string>
+    <string name="cover_edit_wide">横 16:9</string>
+    <string name="cover_edit_original">元の比率</string>
+    <string name="cover_edit_move_square">代表の正方形を動かす</string>
+    <string name="cover_edit_note_square">カバーの位置に表示され、ミラーと背景がこの画像に合わせます。</string>
+    <string name="cover_edit_note_tall">Canvasの位置に全体が表示されます。点線の正方形は、正方形しか入らない場所(下のバー、一覧、ウィジェット)に表示される部分です。</string>
+    <string name="cover_edit_note_wide">中央の正方形がカバーです。広い画面では両側がそのまま続きます。</string>
+    <string name="cover_edit_small">切り抜きが小さすぎます。短い辺は480px以上必要です。</string>
+    <string name="my_cover_kind_photo_song">曲 · %1$s · %2$s</string>
+    <string name="my_cover_kind_photo_album">アルバム · %1$s · %2$s</string>
+    <string name="my_cover_shape_photo_square">写真・正方形</string>
+    <string name="my_cover_shape_photo_tall">写真・縦長</string>
+    <string name="my_cover_shape_photo_wide">写真・横長</string>
+    <string name="my_cover_shape_video_square">動画・正方形</string>
+    <string name="my_cover_shape_video_tall">動画・縦長</string>
 </resources>

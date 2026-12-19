@@ -301,7 +301,7 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
             val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
             val albumArtist = it.artistName.ifEmpty { it.subtitle }
             if (app != null && it.type == "album" && com.oneuibook.siren.next.art.MyMotionStore.Keys.album(albumArtist, it.title) != null)
-                add(Entry(ctx.getString(R.string.my_motion_album_page), BIcon.VIDEO) { app.myMotionAsk = MyMotionAsk(null, albumArtist, it.title, it.image) })
+                add(Entry(ctx.getString(R.string.my_motion_album_page), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(null, albumArtist, it.title, it.image) })
         }
         Sheet(key = it.uri, title = it.title, subtitle = it.subtitle, art = it.image, onClose = { menu.close() }) { dismiss ->
             e.forEach { x -> SheetRow(x.title, x.icon) { dismiss(); x.run() } }
