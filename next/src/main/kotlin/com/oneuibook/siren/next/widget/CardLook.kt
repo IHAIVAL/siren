@@ -135,11 +135,25 @@ object CardLook {
      * [g] as a bitmap. Main thread only, as everything that draws a glyph: [Glyphs] draws with one paint and path of
      * its own, the player's (a card drawn on another thread while the player draws its buttons spoils both).
      */
-    fun glyph(g: Glyph, px: Int, color: Int): Bitmap {
+    fun glyph(g: Glyph, px: Int, color: Int): Bitmap = keep(listOf("glyph", g, px, color)) {
         val b = Bitmap.createBitmap(maxOf(1, px), maxOf(1, px), Bitmap.Config.ARGB_8888)
         Glyphs.draw(Canvas(b), g, b.width / 2f, b.height / 2f, b.width.toFloat(), color)
-        return b
+        b
     }
+
+    /**
+     * The pictures drawn for the widgets, kept a while (plan 10.4 가, 12-20): each update is now a whole drawing with a
+     * look for every size ([WidgetShape.KEYS]), sent every 1–5 s while a song plays. One picture object serves every
+     * look that has it (a RemoteViews carries each bitmap object once) and is not drawn again for the next update.
+     * Keyed by what it is drawn from (a cover by its object). Main thread, as [glyph].
+     */
+    private const val KEPT = 48
+    private val kept = object : LinkedHashMap<Any, Bitmap>(KEPT, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Any, Bitmap>?): Boolean = size > KEPT
+    }
+
+    private fun keep(key: Any, make: () -> Bitmap): Bitmap =
+        synchronized(kept) { kept[key] } ?: make().also { b -> synchronized(kept) { kept[key] = b } }
 
     /**
      * A button's backing (plan H, 12-19): behind the glyph a squircle ([WidgetStyle.Backing] shape 1) or a circle (2) of
@@ -149,8 +163,10 @@ object CardLook {
     const val BACKING_SCALE = 1.38f
     const val BACKING_SHOW = 0.18f
 
-    fun glyph(g: Glyph, px: Int, color: Int, backing: Int): Bitmap {
-        if (backing == 0) return glyph(g, px, color)
+    fun glyph(g: Glyph, px: Int, color: Int, backing: Int): Bitmap =
+        if (backing == 0) glyph(g, px, color) else keep(listOf("glyph", g, px, color, backing)) { backed(g, px, color, backing) }
+
+    private fun backed(g: Glyph, px: Int, color: Int, backing: Int): Bitmap {
         val side = maxOf(1, (px * BACKING_SCALE).toInt())
         val b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         val cv = Canvas(b)
@@ -185,8 +201,10 @@ object CardLook {
      * disc with the cover as its label (it does not turn: a widget would have to be sent a picture every moment). All
      * but the rounded one are square, the cover's middle.
      */
-    fun cover(src: Bitmap, shape: WidgetStyle.CoverShape): Bitmap {
-        if (shape == WidgetStyle.CoverShape.ROUNDED) return cover(src)
+    fun cover(src: Bitmap, shape: WidgetStyle.CoverShape): Bitmap =
+        if (shape == WidgetStyle.CoverShape.ROUNDED) cover(src) else keep(listOf("cover", src, shape)) { shaped(src, shape) }
+
+    private fun shaped(src: Bitmap, shape: WidgetStyle.CoverShape): Bitmap {
         val side = minOf(COVER_PX, maxOf(src.width, src.height)).coerceAtLeast(1)
         val out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         val cv = Canvas(out)
@@ -227,7 +245,9 @@ object CardLook {
     }
 
     /** [src] at most [COVER_PX] a side, its corners rounded. */
-    fun cover(src: Bitmap): Bitmap {
+    fun cover(src: Bitmap): Bitmap = keep(listOf("cover", src)) { rounded(src) }
+
+    private fun rounded(src: Bitmap): Bitmap {
         val side = minOf(COVER_PX, maxOf(src.width, src.height)).coerceAtLeast(1)
         val k = side.toFloat() / maxOf(src.width, src.height)
         val w = maxOf(1, (src.width * k).toInt()); val h = maxOf(1, (src.height * k).toInt())
@@ -240,7 +260,9 @@ object CardLook {
     }
 
     /** The card's backdrop for [src]: its middle, enlarged and soft, mostly under the card's dark surface. */
-    fun backdrop(src: Bitmap): Bitmap {
+    fun backdrop(src: Bitmap): Bitmap = keep(listOf("back", src)) { dimmed(src) }
+
+    private fun dimmed(src: Bitmap): Bitmap {
         val out = Bitmap.createBitmap(BACK_PX, BACK_PX, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         c.drawColor(BASE)
@@ -261,6 +283,10 @@ object CardLook {
         if (look == WidgetLook.DEFAULT) return backdrop(src)
         val show = look.coverShow * look.alpha
         if (show <= 0f) return null
+        return keep(listOf("back", src, show)) { faint(src, show) }
+    }
+
+    private fun faint(src: Bitmap, show: Float): Bitmap {
         val out = Bitmap.createBitmap(BACK_PX, BACK_PX, Bitmap.Config.ARGB_8888)
         val side = minOf(src.width, src.height) / BACK_ZOOM
         val l = (src.width - side) / 2f; val t = (src.height - side) / 2f
@@ -613,19 +639,7 @@ object CardLook {
         v.setColorStateList(id, "setProgressTintList", android.content.res.ColorStateList.valueOf(playedInk(w.tint, look.ink)))
     }
 
-    /**
-     * Only the played part, for a widget that shows the song already ([card]: the card, else the bar): sent as the
-     * song goes ([per]: of [PLAYED_MAX]).
-     */
-    fun playedStep(c: Context, card: Boolean, per: Int): RemoteViews = playedStep(c, if (card) WidgetShape.CARD else WidgetShape.BAR, per)
-
-    /** Only the played part, for a widget drawn in [shape]'s look ([layout]). */
-    fun playedStep(c: Context, shape: WidgetShape, per: Int): RemoteViews =
-        RemoteViews(c.packageName, layout(shape)).apply {
-            setProgressBar(if (shape == WidgetShape.CARD) R.id.widget_card_played else R.id.widget_played, PLAYED_MAX, per.coerceIn(0, PLAYED_MAX), false)
-        }
-
-    /** The layout a widget in [shape]'s look is drawn with (one for each look, the same for all its drawings and steps). */
+    /** The layout a widget in [shape]'s look is drawn with (one for each look, the same for all its drawings). */
     fun layout(shape: WidgetShape): Int = when (shape) {
         WidgetShape.CARD -> R.layout.widget_now_playing_card
         WidgetShape.SIDE -> R.layout.widget_now_playing_side
@@ -649,6 +663,10 @@ object CardLook {
      */
     fun fromMark(from: String, px: Int): Bitmap? {
         val src = com.oneuibook.siren.next.state.Source.ofPrefix(if (from == WidgetSnapshot.FROM_FALLBACK) com.oneuibook.siren.next.state.Source.YTM.prefix else from) ?: return null
+        return keep(listOf("from", src, px)) { mark(src, px) }
+    }
+
+    private fun mark(src: com.oneuibook.siren.next.state.Source, px: Int): Bitmap {
         val m = com.oneuibook.siren.next.browse.SourceMark.of(src)
         val side = maxOf(1, px)
         val b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
@@ -739,17 +757,6 @@ object CardLook {
             items.addItem(i.toLong(), r)
         }
         return items.build()
-    }
-
-    /**
-     * Only the lyrics of a card that already shows them, as the next line comes: the lines again (the one sung now is
-     * another) and the row to bring into view ([scrollTo]; −1: the list stays where it is). Nothing else is sent again.
-     */
-    fun lyricStep(c: Context, b: Body.Lyrics, scrollTo: Int, ink: Ink = Ink.WHITE): RemoteViews {
-        val v = RemoteViews(c.packageName, R.layout.widget_now_playing_card)
-        v.setRemoteAdapter(R.id.widget_card_lyric_list, lyricRows(c, b, ink))
-        if (scrollTo >= 0) v.setScrollPosition(R.id.widget_card_lyric_list, scrollTo)
-        return v
     }
 
     private fun row(c: Context, title: CharSequence, sub: String?, ink: Ink): RemoteViews {

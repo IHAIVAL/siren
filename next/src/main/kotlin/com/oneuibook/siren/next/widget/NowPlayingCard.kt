@@ -26,22 +26,11 @@ import kotlinx.coroutines.flow.StateFlow
  * 나오는거야"). The cover, the lyrics shown and the list's label open the app there ([WidgetOpen]).
  */
 class NowPlayingCard : AppWidgetProvider() {
-    // (since 12-14 THE Siren widget: the card, or the bar when it is made one row high, [WidgetShape])
-    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids, WidgetShape.CARD)
+    // (since 12-14 THE Siren widget: each entry is drawn in every look, the launcher shows the one for its size, [WidgetShape])
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids)
 
-    /** Resized: the card or the bar for its new size. */
-    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle?) =
-        NowPlayingWidget.resized(c, m, id, WidgetShape.CARD)
 
     companion object {
-        /** The card entries of the widget list: 4 x 4 and (user 12-14 "사이즈별로 호출") 4 x 3, one widget. */
-        internal val PROVIDERS = listOf(NowPlayingCard::class.java, NowPlayingCard43::class.java)
-
-        fun ids(c: Context): IntArray = runCatching {
-            val m = AppWidgetManager.getInstance(c)
-            PROVIDERS.flatMap { m.getAppWidgetIds(ComponentName(c, it)).asList() }.toIntArray()
-        }.getOrDefault(IntArray(0))
-
         /**
          * What the card shows above its buttons on [mode]'s face. [live] null: the player is not there yet (the
          * launcher asked for a draw as the process started), the lyrics are still looked for and the list is empty.
@@ -116,12 +105,12 @@ class NowPlayingCard : AppWidgetProvider() {
         fun preview(c: Context, w: WidgetSnapshot, art: Bitmap?) {
             if (Build.VERSION.SDK_INT < 35) return
             val shown = w.copy(playing = false)
-            // (each entry in the look it is put down as: the card, and since 12-19 the two-row and small looks too)
+            // (each entry in the look its size has: the card, and since 12-19 the cover-left and small looks too)
             for ((p, shape) in WidgetShape.PROVIDERS) runCatching {
                 if (shape == WidgetShape.BAR) return@runCatching
                 val v = if (shape == WidgetShape.CARD) CardLook.views(c, shown, art, shown.positionMs, shown.durationMs, SystemClock.elapsedRealtime(), null,
                     look = WidgetLook.of(c, shown))
-                    else NowPlayingWidget.plain(c, shape, shown, art)
+                    else NowPlayingWidget.look(c, WidgetShape.KEYS.first { it.shape == shape }, WidgetDrawing(shown, art))
                 AppWidgetManager.getInstance(c).setWidgetPreview(ComponentName(c, p), android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, v)
             }
         }
@@ -130,24 +119,19 @@ class NowPlayingCard : AppWidgetProvider() {
 
 /**
  * The same widget put down 4 x 3 cells (user 12-14 "같은 위젯인데 걍 사이즈별로 호출할 수 있게 하자": the launcher's app-icon
- * widget popup did not take the 4 x 4 one). Its own entry in the widget list only; drawn, resized and counted as
- * [NowPlayingCard] ([NowPlayingCard.PROVIDERS]).
+ * widget popup did not take the 4 x 4 one). Its own entry in the widget list only; drawn as every Siren widget.
  */
 class NowPlayingCard43 : AppWidgetProvider() {
-    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids, WidgetShape.CARD)
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids)
 
-    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle?) =
-        NowPlayingWidget.resized(c, m, id, WidgetShape.CARD)
 }
 
 /**
- * The same widget put down 4 x 2 cells (plan A, 12-19; since 12-20 the cover-left look, [WidgetShape.SIDE]). Its own entry in the widget list only; drawn and resized as every Siren widget ([WidgetShape]).
+ * The same widget put down 4 x 2 cells (plan A, 12-19; since 12-20 the cover-left look, [WidgetShape.SIDE]). Its own entry in the widget list only; drawn as every Siren widget ([WidgetShape]).
  */
 class NowPlayingCard42 : AppWidgetProvider() {
-    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids, WidgetShape.SIDE)
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids)
 
-    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle?) =
-        NowPlayingWidget.resized(c, m, id, WidgetShape.SIDE)
 }
 
 /**
@@ -155,10 +139,8 @@ class NowPlayingCard42 : AppWidgetProvider() {
  * cover and two buttons ([WidgetShape.MINI]). Its own entry in the widget list only.
  */
 class NowPlayingCard22 : AppWidgetProvider() {
-    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids, WidgetShape.SQUARE)
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids)
 
-    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle?) =
-        NowPlayingWidget.resized(c, m, id, WidgetShape.SQUARE)
 }
 
 /**

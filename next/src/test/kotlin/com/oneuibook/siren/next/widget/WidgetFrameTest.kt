@@ -70,12 +70,12 @@ class WidgetFrameTest {
         assertEquals(2, WidgetStyle.Backing.CIRCLE_ALL.on(false)); assertEquals(0, WidgetStyle.Backing.NONE.on(true))
     }
 
-    private fun every(look: WidgetLook): List<RemoteViews> = listOf(
-        CardLook.bar(c, song, art(), null, look = look),
-        CardLook.side(c, song, art(), null, CardLook.LineNow("가사", null), CardLook.lineFit(0, 20, false), look = look),
-        CardLook.views(c, song, art(), 0, 100_000, 0, null, look = look),
-        CardLook.square(c, song, art(), null, look = look),
-        CardLook.mini(c, song, art(), null, look = look))
+    private fun every(look: WidgetLook, pos: Long = 0): List<RemoteViews> = listOf(
+        CardLook.bar(c, song, art(), null, pos, look = look),
+        CardLook.side(c, song, art(), null, CardLook.LineNow("가사", null), CardLook.lineFit(0, 20, false), positionMs = pos, look = look),
+        CardLook.views(c, song, art(), pos, song.durationMs, 0, null, look = look),
+        CardLook.square(c, song, art(), null, pos, look = look),
+        CardLook.mini(c, song, art(), null, pos, look = look))
 
     @Test fun theOutlineIsTheRootsBackgroundEverythingIsClippedToAndAFrameChangedBackIsDrawnBack() {
         val square = look(WidgetStyle(frame = WidgetStyle.Frame.SQUARE, cover = WidgetStyle.CoverShape.RECORD, buttons = WidgetStyle.Backing.CIRCLE_ALL))
@@ -98,16 +98,18 @@ class WidgetFrameTest {
         }
     }
 
-    /** The rule of every widget: with any shape, the last drawing and its played steps only say what the views are. */
-    @Test fun everyShapeHandedOverWithItsPlayedStepsOnlySaysWhatTheViewsAre() {
+    /**
+     * The rule of every widget: with any shape, a drawing applied again and again (every update is a whole drawing since
+     * 12-20, plan 10.4 가; was: the last drawing with its played steps merged in) only says what the views are.
+     */
+    @Test fun everyShapeDrawnAgainOnlySaysWhatTheViewsAre() {
         val doing = setOf("setDisplayedChild", "showNext", "showPrevious", "ViewContentNavigation", "smoothScrollToPosition", "smoothScrollByOffset")
         val shapes = listOf(WidgetShape.BAR, WidgetShape.SIDE, WidgetShape.CARD, WidgetShape.SQUARE, WidgetShape.MINI)
         for (frame in WidgetStyle.Frame.entries) for (cover in WidgetStyle.CoverShape.entries) {
             val l = look(WidgetStyle(frame = frame, cover = cover, buttons = WidgetStyle.Backing.SQUIRCLE_ALL, opacity = 60))
-            every(l).forEachIndexed { i, kept ->
-                val merge = RemoteViews::class.java.getMethod("mergeRemoteViews", RemoteViews::class.java)
-                merge.invoke(kept, CardLook.playedStep(c, shapes[i], 300))
-                merge.invoke(kept, CardLook.playedStep(c, shapes[i], 310))
+            val later = every(l, song.durationMs * 310 / CardLook.PLAYED_MAX)
+            every(l, song.durationMs * 300 / CardLook.PLAYED_MAX).forEachIndexed { i, first ->
+                val kept = later[i]
                 val actions = RemoteViews::class.java.getDeclaredField("mActions").apply { isAccessible = true }.get(kept) as List<*>
                 val names = actions.filterNotNull().map { a ->
                     generateSequence<Class<*>>(a.javaClass) { it.superclass }.firstNotNullOfOrNull { k ->
@@ -116,7 +118,7 @@ class WidgetFrameTest {
                 }
                 assertEquals("$frame $cover ${shapes[i]}", emptyList<String>(), names.filter { it in doing })
                 val host = android.appwidget.AppWidgetHostView(c)
-                val v = kept.apply(c, host)
+                val v = first.apply(c, host)
                 kept.reapply(c, v); kept.reapply(c, v)
                 val played = v.findViewById<android.widget.ProgressBar>(if (shapes[i] == WidgetShape.CARD) R.id.widget_card_played else R.id.widget_played)
                 assertEquals(310, played.progress)

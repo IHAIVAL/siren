@@ -143,7 +143,7 @@ class CardLookTest {
         val v = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Lyrics(lines, 0, true, size = 24)))
         assertEquals(24, sizes(lyricRow(v, 0))[0].first)
         assertEquals(CardLook.part(24, CardLook.LYRIC_NEXT), sizes(lyricRow(v, 1))[0].first)
-        CardLook.lyricStep(c, CardLook.Body.Lyrics(lines, 1, true, size = 24), 1).reapply(c, v)
+        CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Lyrics(lines, 1, true, size = 24), 1).reapply(c, v)
         assertEquals("the next line too", 24, sizes(lyricRow(v, 1))[0].first)
         fun pad(size: Int) = under(CardLook.views(c, song, art(), 0, song.durationMs, 0, null, CardLook.Body.Lyrics(lines, 0, true, size = size)))
             .let { card -> lyricRowView(card, 0).paddingTop }
@@ -167,8 +167,8 @@ class CardLookTest {
         assertEquals("the time left is in the small song row here", View.VISIBLE, vis(v, R.id.widget_card_small_left))
         for (id in intArrayOf(R.id.widget_card_lyrics, R.id.widget_card_prev, R.id.widget_card_toggle, R.id.widget_card_next, R.id.widget_card_queue))
             assertNotNull(v.findViewById<ImageView>(id).drawable)
-        // the next line: the same list, the large line another one
-        CardLook.lyricStep(c, CardLook.Body.Lyrics(lines, 2, true), 2).reapply(c, v)
+        // the next line (the card drawn again, 12-20: every update is a whole drawing): the same list, the large line another one
+        CardLook.views(c, song, art(), 47_000, song.durationMs, 0, null, CardLook.Body.Lyrics(lines, 2, true), 2).reapply(c, v)
         assertEquals(3, lyricList(v).adapter.count)
         assertEquals(CardLyricSize.DEFAULT, sizes(lyricRow(v, 2))[0].first)
         assertEquals(CardLook.part(CardLyricSize.DEFAULT, CardLook.LYRIC_NEXT), sizes(lyricRow(v, 1))[0].first)
@@ -215,9 +215,6 @@ class CardLookTest {
             } ?: a.javaClass.simpleName
         }
     }
-    /** [kept] as the launcher is handed it after the small update [step]: the system adds the step to the last whole drawing. */
-    private fun handedWith(kept: android.widget.RemoteViews, step: android.widget.RemoteViews): android.widget.RemoteViews =
-        kept.also { android.widget.RemoteViews::class.java.getMethod("mergeRemoteViews", android.widget.RemoteViews::class.java).invoke(it, step) }
     private val doing = setOf("setDisplayedChild", "showNext", "showPrevious", "ViewContentNavigation", "smoothScrollToPosition", "smoothScrollByOffset")
 
     // (user 12-13, a recording of the faces cutting over, "전환 애니메이션도"; then on 2.8.6 a recording of the card going
@@ -256,10 +253,12 @@ class CardLookTest {
         val fresh = under(card(queue))
         assertEquals(View.VISIBLE, vis(fresh, R.id.widget_card_panel)); assertEquals(View.VISIBLE, vis(fresh, R.id.widget_card_queue_part))
 
-        // Nothing a card's drawing says is something DONE: every face, and the bar, with the played part's step added
-        // as the launcher gets it, only sets what its views are.
+        // Nothing a card's drawing says is something DONE: every face, and the bar, drawn again as the song goes (every
+        // update is a whole drawing since 12-20; was: the last drawing with the played part's step merged in), only
+        // sets what its views are.
+        fun later(b: CardLook.Body, per: Int) = CardLook.views(c, song, art(), song.durationMs * per / CardLook.PLAYED_MAX, song.durationMs, 0, null, b)
         for (b in listOf(cover, lyr, queue, CardLook.Body.Lyrics(emptyList(), -1, false, note = "없음"))) {
-            val handed = handedWith(card(b), CardLook.playedStep(c, true, 500))
+            val handed = later(b, 500)
             val names = told(handed)
             assertTrue("the names are read: $names", "setVisibility" in names || "setText" in names)
             assertEquals("$b", emptyList<String>(), names.filter { it in doing })
@@ -272,7 +271,7 @@ class CardLookTest {
             for (id in FACES_AND_PARTS) assertNull(again.findViewById<View>(id).animation)
             assertEquals(500, again.findViewById<android.widget.ProgressBar>(R.id.widget_card_played).progress)
         }
-        assertEquals(emptyList<String>(), told(handedWith(CardLook.bar(c, song, art(), null), CardLook.playedStep(c, false, 500))).filter { it in doing })
+        assertEquals(emptyList<String>(), told(CardLook.bar(c, song, art(), null, song.durationMs / 2)).filter { it in doing })
         // On a card in a window: another face sets the frame's own transition going; the same card handed over
         // again, as with every played-part step, sets nothing going.
         val act = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
@@ -281,23 +280,22 @@ class CardLookTest {
         val live = card(cover).apply(act, host).also { host.addView(it) }
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         val frame = live.findViewById<View>(R.id.widget_card_panel).parent as android.view.ViewGroup
-        val toLyrics = handedWith(card(lyr), CardLook.playedStep(c, true, 100))
+        val toLyrics = later(lyr, 100)
         toLyrics.reapply(act, live)
         assertTrue("the lyrics face comes in by the frame's transition", frame.layoutTransition.isRunning)
         org.robolectric.shadows.ShadowLooper.idleMainLooper(2, java.util.concurrent.TimeUnit.SECONDS)
         assertTrue("and it ends", !frame.layoutTransition.isRunning)
         assertEquals(1f, live.findViewById<View>(R.id.widget_card_panel).alpha, 0f)
         for (per in intArrayOf(200, 300)) {
-            handedWith(toLyrics, CardLook.playedStep(c, true, per)).reapply(act, live)
+            later(lyr, per).reapply(act, live)
             assertTrue("handed over again: nothing moves", !frame.layoutTransition.isRunning)
             assertEquals(1f, live.findViewById<View>(R.id.widget_card_panel).alpha, 0f)
         }
-        // The one thing done: the lyrics list brought to a line, only when asked for (the list's own step, and a card
-        // whose lyrics come up). The widget draws the card again without it soon after (NowPlayingWidget.SETTLE_MS),
-        // so it is not done again with every later step: the list stays where the user's finger left it.
+        // The one thing done: the lyrics list brought to a line, only when asked for (another line sung, a card whose
+        // lyrics come up). The widget draws the card again without it soon after (NowPlayingWidget.SETTLE_MS), so it
+        // is not done again with every later drawing: the list stays where the user's finger left it.
         assertEquals(listOf("smoothScrollToPosition"), told(card(lyr, 2)).filter { it in doing })
-        assertEquals(listOf("smoothScrollToPosition"), told(CardLook.lyricStep(c, lyr, 2)).filter { it in doing })
-        assertEquals(emptyList<String>(), told(CardLook.lyricStep(c, lyr, -1)).filter { it in doing })
+        assertEquals(emptyList<String>(), told(card(lyr, -1)).filter { it in doing })
         assertTrue(NowPlayingWidget.SETTLE_MS in 300..1500)
     }
 
@@ -511,9 +509,9 @@ class CardLookTest {
         val bar = CardLook.bar(c, w, art(), null, 30_750).apply(c, FrameLayout(c))
         assertEquals(250, bar.findViewById<android.widget.ProgressBar>(R.id.widget_played).progress)
         assertEquals(0, shown(WidgetSnapshot(), null).findViewById<android.widget.ProgressBar>(R.id.widget_card_played).progress)
-        // as the song goes only the fill is sent
-        CardLook.playedStep(c, true, 700).reapply(c, v); assertEquals(700, fill.progress)
-        CardLook.playedStep(c, false, 300).reapply(c, bar); assertEquals(300, bar.findViewById<android.widget.ProgressBar>(R.id.widget_played).progress)
+        // as the song goes the widget is drawn again at the new place (12-20: whole drawings; was the fill alone)
+        CardLook.views(c, w, art(), 86_100, w.durationMs, 0, null).reapply(c, v); assertEquals(700, fill.progress)
+        CardLook.bar(c, w, art(), null, 36_900).reapply(c, bar); assertEquals(300, bar.findViewById<android.widget.ProgressBar>(R.id.widget_played).progress)
         // the colour comes with the song and is kept with it
         val s = com.oneuibook.siren.next.state.PlayerState(
             track = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId("spotify:1"), "제목", "가수"),

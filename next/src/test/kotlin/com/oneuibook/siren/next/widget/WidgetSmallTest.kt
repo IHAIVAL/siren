@@ -74,43 +74,9 @@ class WidgetSmallTest {
         assertEquals("제목, 가수", v.findViewById<View>(R.id.widget_art).contentDescription)
     }
 
-    @Test fun eachLooksPlayedStepIsForItsOwnLayout() {
-        for (shape in WidgetShape.entries) {
-            val step = CardLook.playedStep(c, shape, 321)
-            assertEquals(shape.name, CardLook.layout(shape), step.layoutId)
-        }
-        val kept = CardLook.square(c, song, art(), null)
-        android.widget.RemoteViews::class.java.getMethod("mergeRemoteViews", android.widget.RemoteViews::class.java).invoke(kept, CardLook.playedStep(c, WidgetShape.SQUARE, 321))
-        val v = kept.apply(c, FrameLayout(c))
-        kept.reapply(c, v)
-        assertEquals(321, v.findViewById<ProgressBar>(R.id.widget_played).progress)
-    }
-
-    @Test fun theTwoByTwoEntryIsTheSquareAndResizedTheOtherLooks() {
-        val m = AppWidgetManager.getInstance(c)
-        val id = shadowOf(m).createWidget(NowPlayingCard22::class.java, R.layout.widget_now_playing_square)
-        fun sized(w: Int, h: Int) = m.updateAppWidgetOptions(id, Bundle().apply {
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, w)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, h); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h)
-        })
-        fun drawn(ok: (View) -> Boolean): Boolean {
-            repeat(150) {
-                shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(500))
-                if (ok(shadowOf(m).getViewFor(id))) return true
-                Thread.sleep(20)
-            }
-            return ok(shadowOf(m).getViewFor(id))
-        }
-        val isSquare = { v: View -> v.findViewById<View>(R.id.widget_square_shade) != null }
-        val isMini = { v: View -> v.findViewById<View>(R.id.widget_back) != null && v.findViewById<View>(R.id.widget_title) == null }
-        val isBar = { v: View -> v.findViewById<View>(R.id.widget_prev) != null && v.findViewById<View>(R.id.widget_line_area) == null }
-        assertTrue("put down with no size given: the square", drawn(isSquare))
-        assertTrue(id in WidgetShape.placed(c)[WidgetShape.SQUARE])
-        sized(130, 57)
-        assertTrue("two cells, one row: the mini", drawn(isMini))
-        sized(130, 130)
-        assertTrue("two cells, two rows: the square", drawn(isSquare))
-        sized(300, 57)
-        assertTrue("wider: the bar", drawn(isBar))
+    @Test fun eachLookHasItsOwnLayout() {
+        assertEquals(WidgetShape.entries.size, WidgetShape.entries.map { CardLook.layout(it) }.toSet().size)
+        assertEquals(R.layout.widget_now_playing_square, CardLook.square(c, song, art(), null).layoutId)
+        assertEquals(R.layout.widget_now_playing_mini, CardLook.mini(c, song, art(), null).layoutId)
     }
 }

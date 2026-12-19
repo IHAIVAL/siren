@@ -196,32 +196,4 @@ class WidgetSideTest {
         assertEquals("一", text(v, R.id.widget_line_text))
         assertEquals(View.VISIBLE, vis(v, R.id.widget_line_trans))
     }
-
-    @Test fun theFourByTwoEntryIsTheCoverLeftLookAndResizedTheOthers() {
-        val m = AppWidgetManager.getInstance(c)
-        val id = shadowOf(m).createWidget(NowPlayingCard42::class.java, R.layout.widget_now_playing_side)
-        fun sized(w: Int, h: Int) = m.updateAppWidgetOptions(id, Bundle().apply {
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, w)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, h); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h)
-        })
-        fun drawn(ok: (View) -> Boolean): Boolean {
-            repeat(150) {
-                shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(500))
-                if (ok(shadowOf(m).getViewFor(id))) return true
-                Thread.sleep(20)
-            }
-            return ok(shadowOf(m).getViewFor(id))
-        }
-        val isLine = { v: View -> v.findViewById<View>(R.id.widget_line_area) != null }
-        val isCard = { v: View -> v.findViewById<View>(R.id.widget_card_title) != null }
-        val isBar = { v: View -> v.findViewById<View>(R.id.widget_title) != null && v.findViewById<View>(R.id.widget_line_area) == null && v.findViewById<View>(R.id.widget_card_title) == null }
-        assertTrue("put down with no size given: the cover-left look", drawn(isLine))
-        assertTrue(id in WidgetShape.placed(c)[WidgetShape.SIDE])
-        sized(300, 80)
-        assertTrue("one row: the bar", drawn(isBar))
-        sized(300, 300)
-        assertTrue("taller: the card", drawn(isCard))
-        sized(300, 140)
-        assertTrue("two rows again: the cover-left look", drawn(isLine))
-    }
 }
