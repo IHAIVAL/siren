@@ -104,6 +104,15 @@ fun WidgetSettings() {
         Toggle(BIcon.ALBUM, stringResource(R.string.widget_dim_cover), style.dimCover) { set(style.copy(dimCover = it)) }
     }
     Caption(stringResource(R.string.widget_colour_note))
+    // (plan H, user 12-19 "모양도": the outline, the cover's shape, what is behind the buttons; no stars or flowers)
+    Choices(R.string.widget_frame, listOf(WidgetStyle.Frame.DEFAULT to R.string.widget_shape_default, WidgetStyle.Frame.SQUIRCLE to R.string.widget_shape_squircle,
+        WidgetStyle.Frame.SQUARE to R.string.widget_shape_square), style.frame) { set(style.copy(frame = it)) }
+    Caption(stringResource(R.string.widget_frame_note))
+    Choices(R.string.widget_cover, listOf(WidgetStyle.CoverShape.ROUNDED to R.string.widget_shape_rounded, WidgetStyle.CoverShape.SQUIRCLE to R.string.widget_shape_squircle,
+        WidgetStyle.CoverShape.CIRCLE to R.string.widget_shape_circle, WidgetStyle.CoverShape.RECORD to R.string.widget_shape_record), style.cover) { set(style.copy(cover = it)) }
+    Choices(R.string.widget_buttons, listOf(WidgetStyle.Backing.NONE to R.string.widget_backing_none,
+        WidgetStyle.Backing.SQUIRCLE_TOGGLE to R.string.widget_backing_squircle_toggle, WidgetStyle.Backing.CIRCLE_TOGGLE to R.string.widget_backing_circle_toggle,
+        WidgetStyle.Backing.SQUIRCLE_ALL to R.string.widget_backing_squircle_all, WidgetStyle.Backing.CIRCLE_ALL to R.string.widget_backing_circle_all), style.buttons) { set(style.copy(buttons = it)) }
     // (user 12-13 "가사크기 조절좀": the widget's lyric line, sung now; moved from Settings > Lyrics, plan F)
     Group(null) {
         var card by remember { mutableIntStateOf(CardLyricSize.read(NowPlayingWidget.prefs(ctx))) }
@@ -113,6 +122,15 @@ fun WidgetSettings() {
             val to = Math.round(CardLyricSize.MIN + t * span)
             if (to != card) { card = to; CardLyricSize.write(ctx, to); changed() }
         }
+    }
+}
+
+/** One of [of] picked, under [title]. */
+@Composable
+private fun <T> Choices(title: Int, of: List<Pair<T, Int>>, now: T, pick: (T) -> Unit) = Group(stringResource(title)) {
+    of.forEachIndexed { i, (k, label) ->
+        if (i > 0) GroupSeparator()
+        Option(stringResource(label), now == k) { pick(k) }
     }
 }
 

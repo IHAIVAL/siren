@@ -141,6 +141,91 @@ object CardLook {
         return b
     }
 
+    /**
+     * A button's backing (plan H, 12-19): behind the glyph a squircle ([WidgetStyle.Backing] shape 1) or a circle (2) of
+     * the glyph's own colour at [BACKING_SHOW], [BACKING_SCALE] the glyph's size; 0: the glyph alone ([glyph], the
+     * plateau's rule).
+     */
+    const val BACKING_SCALE = 1.38f
+    const val BACKING_SHOW = 0.18f
+
+    fun glyph(g: Glyph, px: Int, color: Int, backing: Int): Bitmap {
+        if (backing == 0) return glyph(g, px, color)
+        val side = maxOf(1, (px * BACKING_SCALE).toInt())
+        val b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(b)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = (color and 0xFFFFFF) or (Math.round(BACKING_SHOW * 255) shl 24) }
+        if (backing == 2) cv.drawCircle(side / 2f, side / 2f, side / 2f, p) else cv.drawPath(squircle(0f, 0f, side.toFloat(), side.toFloat()), p)
+        Glyphs.draw(cv, g, side / 2f, side / 2f, px.toFloat(), color)
+        return b
+    }
+
+    /** A squircle (superellipse, |x|^4 + |y|^4 = 1, the app's own shape for covers and buttons) filling the box. */
+    fun squircle(l: Float, t: Float, r: Float, b: Float): android.graphics.Path {
+        val path = android.graphics.Path()
+        val cx = (l + r) / 2f; val cy = (t + b) / 2f; val a = (r - l) / 2f; val h = (b - t) / 2f
+        val n = 64
+        for (i in 0..n) {
+            val th = 2 * Math.PI * i / n
+            val c = Math.cos(th); val s = Math.sin(th)
+            val x = cx + a * Math.signum(c) * Math.pow(Math.abs(c), 0.5)
+            val y = cy + h * Math.signum(s) * Math.pow(Math.abs(s), 0.5)
+            if (i == 0) path.moveTo(x.toFloat(), y.toFloat()) else path.lineTo(x.toFloat(), y.toFloat())
+        }
+        path.close()
+        return path
+    }
+
+    /** The record (plan H): the black disc, its grooves' light, and the label (the cover) this part of its width. */
+    const val RECORD_LABEL = 0.52f
+    const val RECORD_DISC = 0xFF111214.toInt()
+
+    /**
+     * [src] as [shape] has it (plan H, 12-19): rounded as before ([cover]); a squircle, a circle; or a record, the black
+     * disc with the cover as its label (it does not turn: a widget would have to be sent a picture every moment). All
+     * but the rounded one are square, the cover's middle.
+     */
+    fun cover(src: Bitmap, shape: WidgetStyle.CoverShape): Bitmap {
+        if (shape == WidgetStyle.CoverShape.ROUNDED) return cover(src)
+        val side = minOf(COVER_PX, maxOf(src.width, src.height)).coerceAtLeast(1)
+        val out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(out)
+        // (the cover's middle square, at [into]'s size)
+        fun paint(into: RectF) = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            val m = minOf(src.width, src.height).toFloat()
+            val sh = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            val k = into.width() / m
+            sh.setLocalMatrix(android.graphics.Matrix().apply {
+                setTranslate(-(src.width - m) / 2f, -(src.height - m) / 2f); postScale(k, k); postTranslate(into.left, into.top)
+            })
+            shader = sh
+        }
+        val all = RectF(0f, 0f, side.toFloat(), side.toFloat())
+        val r = side / 2f
+        when (shape) {
+            WidgetStyle.CoverShape.SQUIRCLE -> cv.drawPath(squircle(0f, 0f, side.toFloat(), side.toFloat()), paint(all))
+            WidgetStyle.CoverShape.CIRCLE -> cv.drawCircle(r, r, r, paint(all))
+            WidgetStyle.CoverShape.RECORD -> {
+                cv.drawCircle(r, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = RECORD_DISC })
+                // (the grooves: faint rings between the edge and the label, and a sheen across them)
+                val groove = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = maxOf(1f, side / 256f); color = 0x1FFFFFFF }
+                var g = r * 0.94f
+                while (g > r * RECORD_LABEL + side * 0.02f) { cv.drawCircle(r, r, g, groove); g -= side * 0.035f }
+                val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = android.graphics.SweepGradient(r, r, intArrayOf(0x00FFFFFF, 0x14FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x14FFFFFF, 0x00FFFFFF),
+                        floatArrayOf(0f, 0.12f, 0.25f, 0.5f, 0.62f, 0.75f))
+                }
+                cv.drawCircle(r, r, r, sheen)
+                val lr = r * RECORD_LABEL
+                cv.drawCircle(r, r, lr, paint(RectF(r - lr, r - lr, r + lr, r + lr)))
+                // (the hole: the widget's surface shows through)
+                cv.drawCircle(r, r, side * 0.022f, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) })
+            }
+            WidgetStyle.CoverShape.ROUNDED -> {}
+        }
+        return out
+    }
+
     /** [src] at most [COVER_PX] a side, its corners rounded. */
     fun cover(src: Bitmap): Bitmap {
         val side = minOf(COVER_PX, maxOf(src.width, src.height)).coerceAtLeast(1)
@@ -195,13 +280,33 @@ object CardLook {
      * the look before 12-19 too, so a look changed back is drawn back (a launcher keeps a widget's views and applies a new
      * drawing of the same layout over them). Only values, safe to be said again.
      */
-    private fun dress(v: RemoteViews, look: WidgetLook, text: IntArray, dim: IntArray, faint: IntArray = IntArray(0)) {
+    private fun dress(c: Context, v: RemoteViews, look: WidgetLook, text: IntArray, dim: IntArray, faint: IntArray = IntArray(0)) {
+        frame(c, v, look)
         val a = Math.round(look.alpha * 255).coerceIn(0, 255)
         v.setColorStateList(android.R.id.background, "setBackgroundTintList",
             android.content.res.ColorStateList.valueOf((look.surface and 0xFFFFFF) or (a shl 24)))
         for (id in text) v.setTextColor(id, look.ink.text)
         for (id in dim) v.setTextColor(id, look.ink.dim)
         for (id in faint) v.setTextColor(id, look.ink.faint)
+    }
+
+    /** The square frame's way in from the widget's edge, dp (@dimen/widget_frame_inset). */
+    const val FRAME_INSET_DP = 6
+
+    /**
+     * The widget's outline (plan H, 12-19): the launcher's own corner (as before), a larger corner, or square a little
+     * inside the widget. The frame's drawable is the root's background, which the root clips everything to (the dimmed
+     * cover, the played part's fill), so nothing is drawn outside it. Said in every drawing, the padding too, so a frame
+     * changed back is drawn back; only values.
+     */
+    private fun frame(c: Context, v: RemoteViews, look: WidgetLook) {
+        v.setInt(android.R.id.background, "setBackgroundResource", when (look.style.frame) {
+            WidgetStyle.Frame.DEFAULT -> R.drawable.widget_card_bg
+            WidgetStyle.Frame.SQUIRCLE -> R.drawable.widget_frame_squircle
+            WidgetStyle.Frame.SQUARE -> R.drawable.widget_frame_square
+        })
+        val p = if (look.style.frame == WidgetStyle.Frame.SQUARE) Math.round(FRAME_INSET_DP * c.resources.displayMetrics.density) else 0
+        v.setViewPadding(android.R.id.background, p, p, p, p)
     }
 
     /** The bar widget's glyphs, dp: ▶/⏸ and ⏮ ⏭. */
@@ -225,7 +330,7 @@ object CardLook {
     private fun barRow(c: Context, v: RemoteViews, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long, look: WidgetLook) {
         val d = c.resources.displayMetrics.density
         val ink = look.ink.text
-        dress(v, look, intArrayOf(R.id.widget_title), intArrayOf(R.id.widget_artist))
+        dress(c, v, look, intArrayOf(R.id.widget_title), intArrayOf(R.id.widget_artist))
         if (w.hasSong) {
             v.setTextViewText(R.id.widget_title, w.title)
             v.setTextViewText(R.id.widget_artist, w.artist)
@@ -233,14 +338,15 @@ object CardLook {
             v.setTextViewText(R.id.widget_title, c.getString(R.string.widget_nothing_playing))
             v.setTextViewText(R.id.widget_artist, c.getString(R.string.widget_open_app))
         }
-        if (art != null) v.setImageViewBitmap(R.id.widget_art, cover(art)) else v.setImageViewResource(R.id.widget_art, R.drawable.widget_card_art_default)
+        if (art != null) v.setImageViewBitmap(R.id.widget_art, cover(art, look.style.cover)) else v.setImageViewResource(R.id.widget_art, R.drawable.widget_card_art_default)
         back(v, R.id.widget_back, art, look)
-        v.setImageViewBitmap(R.id.widget_prev, glyph(Glyph.PREV, (BAR_SKIP_DP * d).toInt(), ink))
+        val backs = look.style.buttons
+        v.setImageViewBitmap(R.id.widget_prev, glyph(Glyph.PREV, (BAR_SKIP_DP * d).toInt(), ink, backs.on(false)))
         // (where it plays from: the round mark before the artist; nothing when it is not known)
         from(v, c, R.id.widget_from, w, FROM_SMALL_DP)
         played(v, R.id.widget_played, w, positionMs, w.durationMs, look)
-        v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, (BAR_TOGGLE_DP * d).toInt(), ink))
-        v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, (BAR_SKIP_DP * d).toInt(), ink))
+        v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, (BAR_TOGGLE_DP * d).toInt(), ink, backs.on(true)))
+        v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, (BAR_SKIP_DP * d).toInt(), ink, backs.on(false)))
         v.setContentDescription(R.id.widget_toggle, c.getString(if (w.playing) R.string.widget_pause else R.string.widget_play))
         if (taps != null) {
             taps.open?.let { v.setOnClickPendingIntent(R.id.widget_open, it) }
@@ -282,8 +388,10 @@ object CardLook {
         from(v, c, R.id.widget_from, w, FROM_SMALL_DP - 1)
         v.setProgressBar(R.id.widget_played, PLAYED_MAX, if (w.hasSong) played(positionMs, w.durationMs) else 0, false)
         v.setColorStateList(R.id.widget_played, "setProgressTintList", android.content.res.ColorStateList.valueOf(bandInk(w.tint)))
-        // (the words lie on the cover's darkened foot: white whatever the surface's colour)
-        smallButtons(c, v, w, taps, SQUARE_TOGGLE_DP * d, SQUARE_SKIP_DP * d, Ink.WHITE.text)
+        // (the cover is the surface here: the frame's shape only, and the words lie on its darkened foot, white whatever
+        // the surface's colour)
+        frame(c, v, look)
+        smallButtons(c, v, w, taps, SQUARE_TOGGLE_DP * d, SQUARE_SKIP_DP * d, Ink.WHITE.text, look.style.buttons)
         return v
     }
 
@@ -294,18 +402,18 @@ object CardLook {
     fun mini(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs, look: WidgetLook = WidgetLook.DEFAULT): RemoteViews {
         val d = c.resources.displayMetrics.density
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing_mini)
-        dress(v, look, IntArray(0), IntArray(0))
-        if (art != null) v.setImageViewBitmap(R.id.widget_art, cover(art)) else v.setImageViewResource(R.id.widget_art, R.drawable.widget_card_art_default)
+        dress(c, v, look, IntArray(0), IntArray(0))
+        if (art != null) v.setImageViewBitmap(R.id.widget_art, cover(art, look.style.cover)) else v.setImageViewResource(R.id.widget_art, R.drawable.widget_card_art_default)
         back(v, R.id.widget_back, art, look)
         if (w.hasSong) v.setContentDescription(R.id.widget_art, w.title + ", " + w.artist)
         played(v, R.id.widget_played, w, positionMs, w.durationMs, look)
-        smallButtons(c, v, w, taps, BAR_TOGGLE_DP * d, BAR_SKIP_DP * d, look.ink.text)
+        smallButtons(c, v, w, taps, BAR_TOGGLE_DP * d, BAR_SKIP_DP * d, look.ink.text, look.style.buttons)
         return v
     }
 
-    private fun smallButtons(c: Context, v: RemoteViews, w: WidgetSnapshot, taps: Taps?, togglePx: Float, skipPx: Float, ink: Int) {
-        v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, togglePx.toInt(), ink))
-        v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, skipPx.toInt(), ink))
+    private fun smallButtons(c: Context, v: RemoteViews, w: WidgetSnapshot, taps: Taps?, togglePx: Float, skipPx: Float, ink: Int, backs: WidgetStyle.Backing) {
+        v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, togglePx.toInt(), ink, backs.on(true)))
+        v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, skipPx.toInt(), ink, backs.on(false)))
         v.setContentDescription(R.id.widget_toggle, c.getString(if (w.playing) R.string.widget_pause else R.string.widget_play))
         if (taps != null) {
             taps.open?.let { v.setOnClickPendingIntent(R.id.widget_open, it) }
@@ -409,7 +517,8 @@ object CardLook {
              positionMs: Long = w.positionMs, nowMs: Long = android.os.SystemClock.elapsedRealtime(), look: WidgetLook = WidgetLook.DEFAULT): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing_line)
         barRow(c, v, w, art, taps, positionMs, look)
-        dress(v, look, intArrayOf(R.id.widget_line_text), intArrayOf(R.id.widget_left, R.id.widget_line_trans))
+        v.setTextColor(R.id.widget_line_text, look.ink.text)
+        for (id in intArrayOf(R.id.widget_left, R.id.widget_line_trans)) v.setTextColor(id, look.ink.dim)
         val endAt = nowMs + (w.durationMs - positionMs.coerceIn(0, w.durationMs.coerceAtLeast(0))).coerceAtLeast(0)
         left(v, R.id.widget_left, w, w.durationMs, endAt)
         v.setTextViewTextSize(R.id.widget_line_text, android.util.TypedValue.COMPLEX_UNIT_DIP, fit.size.toFloat())
@@ -700,7 +809,7 @@ object CardLook {
         val d = c.resources.displayMetrics.density
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing_card)
         val ink = look.ink
-        dress(v, look, intArrayOf(R.id.widget_card_title, R.id.widget_card_small_title),
+        dress(c, v, look, intArrayOf(R.id.widget_card_title, R.id.widget_card_small_title),
             intArrayOf(R.id.widget_card_artist, R.id.widget_card_small_artist, R.id.widget_card_left, R.id.widget_card_small_left),
             intArrayOf(R.id.widget_card_label, R.id.widget_card_empty))
         // (what the new face shows first, then the face: it fades in with its words in place)
@@ -711,7 +820,7 @@ object CardLook {
         v.setTextViewText(R.id.widget_card_artist, artist); v.setTextViewText(R.id.widget_card_small_artist, artist)
         if (art != null) {
             // (one bitmap for both covers: a RemoteViews carries the same bitmap once)
-            val cover = cover(art)
+            val cover = cover(art, look.style.cover)
             v.setImageViewBitmap(R.id.widget_card_art, cover); v.setImageViewBitmap(R.id.widget_card_small_art, cover)
         } else {
             v.setImageViewResource(R.id.widget_card_art, R.drawable.widget_card_art_default)
@@ -721,11 +830,12 @@ object CardLook {
         val to = shown(body)
         if (to.face == FACE_PANEL) show(v, PARTS, to.part)
         show(v, FACES, to.face)
-        fun side(on: Boolean, g: Glyph) = glyph(g, (SIDE_DP * d * (if (on) SIDE_ON_SCALE else 1f)).toInt(), if (on) ink.text else ink.side)
+        val backs = look.style.buttons
+        fun side(on: Boolean, g: Glyph) = glyph(g, (SIDE_DP * d * (if (on) SIDE_ON_SCALE else 1f)).toInt(), if (on) ink.text else ink.side, backs.on(false))
         v.setImageViewBitmap(R.id.widget_card_lyrics, side(body is Body.Lyrics, Glyph.LYRICS))
-        v.setImageViewBitmap(R.id.widget_card_prev, glyph(Glyph.PREV, (SKIP_DP * d).toInt(), ink.text))
-        v.setImageViewBitmap(R.id.widget_card_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, (TOGGLE_DP * d).toInt(), ink.text))
-        v.setImageViewBitmap(R.id.widget_card_next, glyph(Glyph.NEXT, (SKIP_DP * d).toInt(), ink.text))
+        v.setImageViewBitmap(R.id.widget_card_prev, glyph(Glyph.PREV, (SKIP_DP * d).toInt(), ink.text, backs.on(false)))
+        v.setImageViewBitmap(R.id.widget_card_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, (TOGGLE_DP * d).toInt(), ink.text, backs.on(true)))
+        v.setImageViewBitmap(R.id.widget_card_next, glyph(Glyph.NEXT, (SKIP_DP * d).toInt(), ink.text, backs.on(false)))
         v.setImageViewBitmap(R.id.widget_card_queue, side(body is Body.Queue, Glyph.LIST))
         v.setContentDescription(R.id.widget_card_toggle, c.getString(if (w.playing) R.string.widget_pause else R.string.widget_play))
         // (the time left at the end of the artist's line, on the cover face and in the small song row)

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A widget's surface with the larger corner (plan H "스쿼클", 12-19): a widget can only be clipped to a rounded
+     rectangle on Android 12, so this is the closest to the app's squircles, a corner larger than a launcher's own. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/widget_card_base" />
+    <corners android:radius="28dp" />
+</shape>

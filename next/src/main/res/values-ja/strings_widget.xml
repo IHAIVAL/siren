@@ -29,4 +29,19 @@
     <string name="widget_opacity">背景の不透明度</string>
     <string name="widget_dim_cover">ぼかしたジャケットを背景に</string>
     <string name="widget_colour_note">文字とボタンは、背景の上で読みやすい白か濃い色に変わります。100%より下げると背景だけが透け、文字・ジャケット・ボタンはそのままです。</string>
+    <string name="widget_frame">枠の形</string>
+    <string name="widget_frame_note">スクワークルはウィジェットを切り取れる最も大きな角丸です。角ばった枠は少し内側に描くので、ホーム画面がウィジェットの角を削っても欠けません。</string>
+    <string name="widget_cover">ジャケットの形</string>
+    <string name="widget_buttons">ボタンの背景</string>
+    <string name="widget_shape_default">標準（ホーム画面の値）</string>
+    <string name="widget_shape_squircle">スクワークル</string>
+    <string name="widget_shape_square">角ばった形</string>
+    <string name="widget_shape_rounded">角丸</string>
+    <string name="widget_shape_circle">円</string>
+    <string name="widget_shape_record">レコード</string>
+    <string name="widget_backing_none">なし</string>
+    <string name="widget_backing_squircle_toggle">スクワークル、再生ボタンのみ</string>
+    <string name="widget_backing_circle_toggle">円、再生ボタンのみ</string>
+    <string name="widget_backing_squircle_all">スクワークル、すべてのボタン</string>
+    <string name="widget_backing_circle_all">円、すべてのボタン</string>
 </resources>

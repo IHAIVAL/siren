@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The square frame's way in from the widget's edge (plan H, widget_frame_square.xml; CardLook.FRAME_INSET_DP). -->
+    <dimen name="widget_frame_inset">6dp</dimen>
+</resources>

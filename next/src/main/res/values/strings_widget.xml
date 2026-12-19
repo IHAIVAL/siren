@@ -31,4 +31,19 @@
     <string name="widget_opacity">Background</string>
     <string name="widget_dim_cover">Dimmed cover behind</string>
     <string name="widget_colour_note">Words and buttons turn white or dark, whichever reads better on the colour. Below 100 %, the home screen shows through the background only.</string>
+    <string name="widget_frame">Outline</string>
+    <string name="widget_frame_note">Squircle is the largest corner a widget can be cut to. Square sits a little inside the widget, so a home screen that rounds widgets itself does not cut its corners.</string>
+    <string name="widget_cover">Cover</string>
+    <string name="widget_buttons">Behind the buttons</string>
+    <string name="widget_shape_default">Home screen default</string>
+    <string name="widget_shape_squircle">Squircle</string>
+    <string name="widget_shape_square">Square</string>
+    <string name="widget_shape_rounded">Rounded</string>
+    <string name="widget_shape_circle">Circle</string>
+    <string name="widget_shape_record">Record</string>
+    <string name="widget_backing_none">Nothing</string>
+    <string name="widget_backing_squircle_toggle">Squircle, play only</string>
+    <string name="widget_backing_circle_toggle">Circle, play only</string>
+    <string name="widget_backing_squircle_all">Squircle, every button</string>
+    <string name="widget_backing_circle_all">Circle, every button</string>
 </resources>

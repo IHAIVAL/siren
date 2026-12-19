@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A widget's surface with square corners (plan H "각지게", 12-19), a little inside the widget: a launcher that rounds
+     widgets by itself (One UI) does not cut its corners. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="@dimen/widget_frame_inset">
+    <shape android:shape="rectangle">
+        <solid android:color="@color/widget_card_base" />
+    </shape>
+</inset>

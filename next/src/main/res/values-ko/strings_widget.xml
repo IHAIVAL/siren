@@ -29,4 +29,19 @@
     <string name="widget_opacity">바탕 불투명도</string>
     <string name="widget_dim_cover">흐린 커버 비치기</string>
     <string name="widget_colour_note">글자와 버튼은 바탕 위에서 더 잘 읽히는 흰색이나 어두운 색으로 바뀝니다. 100%보다 낮추면 바탕만 비쳐 보이고 글자·커버·버튼은 그대로입니다.</string>
+    <string name="widget_frame">틀 모양</string>
+    <string name="widget_frame_note">스쿼클은 위젯을 자를 수 있는 가장 큰 둥근 모서리입니다. 각지게는 위젯 조금 안쪽에 그려서, 홈 화면이 위젯 모서리를 따로 깎아도 모서리가 잘리지 않습니다.</string>
+    <string name="widget_cover">커버 모양</string>
+    <string name="widget_buttons">버튼 바탕</string>
+    <string name="widget_shape_default">기본(홈 화면 값)</string>
+    <string name="widget_shape_squircle">스쿼클</string>
+    <string name="widget_shape_square">각지게</string>
+    <string name="widget_shape_rounded">둥근 사각</string>
+    <string name="widget_shape_circle">원</string>
+    <string name="widget_shape_record">레코드</string>
+    <string name="widget_backing_none">없음</string>
+    <string name="widget_backing_squircle_toggle">스쿼클, 재생 버튼만</string>
+    <string name="widget_backing_circle_toggle">원, 재생 버튼만</string>
+    <string name="widget_backing_squircle_all">스쿼클, 버튼 전부</string>
+    <string name="widget_backing_circle_all">원, 버튼 전부</string>
 </resources>
