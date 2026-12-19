@@ -202,6 +202,10 @@ abstract class BehaviourRig {
         f.model.local = app.library
         app.noSession = true
         app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        // (the 재생 중 strip shown on every window, as these checks were written for; its 자동 default hides it in a split
+        // and on the 와이드 폴드 cover screen, which StripShowTest and PlateauBareTest check)
+        com.oneuibook.siren.next.settings.Looks.setStrip(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE),
+            com.oneuibook.siren.next.layout.StripShow.ON)
         app.store.update {
             it.copy(track = track, playback = Playback(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime(), durationMs = 201_000),
                 upNext = listOf(Track(TrackId("spotify:t2"), "밤양갱", "비비")),
