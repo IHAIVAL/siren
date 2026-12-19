@@ -97,7 +97,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     androidx.compose.runtime.SideEffect { com.oneuibook.siren.next.ui.StatusInk.theme = !dark }
     com.oneuibook.siren.next.ui.StatusInk.Apply(activity.window)
     // (2.5.0 round S1: ⋮ 스탠바이 모드, on while the player is open)
-    val playerOpen by remember { androidx.compose.runtime.derivedStateOf { motion.open.targetValue >= 0.5f } }
+    val playerOpen by remember { androidx.compose.runtime.computedStateOf { motion.open.targetValue >= 0.5f } }
     com.oneuibook.siren.next.ui.Standby.Apply(activity.window, playerOpen)
 
     // the plateau's heart follows the liked songs the pages know; the playing cover's colour is the "album" accent
@@ -255,7 +255,7 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         Box(Modifier.fillMaxSize().hazeSource(appBack)) {
             // (the pages make room for the player beside them once it is there, not on its way: b32 item 2; the music bar
             // is drawn until the player growing out of it covers it)
-            val beside by remember(motion) { androidx.compose.runtime.derivedStateOf { motion.open.value >= 1f } }
+            val beside by remember(motion) { androidx.compose.runtime.computedStateOf { motion.open.value >= 1f } }
             val barFolded = remember { mutableStateOf(false) }
             PlayerScreen(app, win, motion, host, plateau, barFolded = { barFolded.value && app.browse.nav.collapses.value }) { mod, besideW ->
                 val move = remember(besideW, motion) { if (besideW > 0f) com.oneuibook.siren.next.browse.SplitMove({ motion.open.value }, besideW) else null }

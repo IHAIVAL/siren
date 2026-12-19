@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -158,7 +158,7 @@ fun Plateau(
     val corners = s.palette.corners.map { animateColorAsState(Color(it), tween(blendMs, easing = PlayerMotion.EASE), label = "glow").value }
     val dur = s.track?.durationMs ?: 0L
     var scrub by remember { mutableStateOf<Float?>(null) }
-    val pos by remember(s.playback) { derivedStateOf { s.playback.positionAt(now) / 1000L * 1000L } }
+    val pos by remember(s.playback) { computedStateOf { s.playback.positionAt(now) / 1000L * 1000L } }
     // (read while drawing only)
     val frac = { scrub ?: if (dur > 0) (s.playback.positionAt(now).toFloat() / dur).coerceIn(0f, 1f) else 0f }
     val glowClock = remember { GlowClock() }

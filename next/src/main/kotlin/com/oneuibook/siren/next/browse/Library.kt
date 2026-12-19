@@ -19,7 +19,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -145,7 +145,7 @@ fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: Pad
         kotlinx.coroutines.delay(maxOf(f.waitMs, 5_000L) + 500)
         attempt++
     }
-    val nearEnd by remember { derivedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 8 } }
+    val nearEnd by remember { computedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 8 } }
     LaunchedEffect(nearEnd, all.size) { if (nearEnd && all.isNotEmpty()) more() }
     // (a bottom-bar place: the tab's first page, big title and the account button, no back)
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null, state = state) {

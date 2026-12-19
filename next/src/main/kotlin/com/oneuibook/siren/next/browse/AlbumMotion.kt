@@ -5,7 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +43,7 @@ object AlbumMotion {
         var shown by remember(key) { mutableStateOf(false) }
         val a by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "album_motion")
         val cov = LocalPagesCovered.current
-        val covered by remember(cov) { derivedStateOf { cov?.invoke() == true } }
+        val covered by remember(cov) { computedStateOf { cov?.invoke() == true } }
         DisposableEffect(key) { onDispose { player.release(); playing = null } }
         LaunchedEffect(player, covered) { player.play(!covered); playing = !covered }
         if (!players.needsSurface) {

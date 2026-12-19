@@ -45,7 +45,7 @@ import com.oneuibook.siren.next.ytm.YtmFallback
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -160,7 +160,7 @@ fun rememberRailDp(): Dp {
     val to = move?.let { win.railDp(minOf(pageW.takeIf { p -> p > 0f } ?: win.w, it.toW)) } ?: full
     if (move == null || to == full) return full.dp
     val now by remember(move, full, to, pageW) {
-        androidx.compose.runtime.derivedStateOf { move.at(if (pageW > 0f) pageW else win.w, full.toFloat(), to.toFloat()).roundToInt() }
+        androidx.compose.runtime.computedStateOf { move.at(if (pageW > 0f) pageW else win.w, full.toFloat(), to.toFloat()).roundToInt() }
     }
     return now.dp
 }
@@ -519,8 +519,8 @@ fun TrackColumns(items: List<BrowseItem>, liked: (BrowseItem) -> Boolean, play: 
         val sheets = cols.chunked(per)
         val pages = max(1, sheets.size)
         val state = rememberLazyListState()
-        val pos by remember { derivedStateOf {
-            val first = state.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@derivedStateOf 0f
+        val pos by remember { computedStateOf {
+            val first = state.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@computedStateOf 0f
             first.index + (-first.offset).toFloat() / max(1, first.size)
         } }
         Column {

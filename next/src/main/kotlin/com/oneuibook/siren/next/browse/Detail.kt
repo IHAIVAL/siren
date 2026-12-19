@@ -341,8 +341,8 @@ internal const val DETAIL_STANDINS = 10
 @Composable
 internal fun AlbumRowMorph(wideness: (() -> Float)?, toW: Float?, wide: Boolean, row: @Composable (Boolean) -> Unit) {
     if (wideness == null || toW == null) { row(wide); return }
-    val moving by remember(wideness) { androidx.compose.runtime.derivedStateOf { RowMorph.moving(wideness()) } }
-    val wideAtRest by remember(wideness) { androidx.compose.runtime.derivedStateOf { wideness() >= 0.5f } }
+    val moving by remember(wideness) { androidx.compose.runtime.computedStateOf { RowMorph.moving(wideness()) } }
+    val wideAtRest by remember(wideness) { androidx.compose.runtime.computedStateOf { wideness() >= 0.5f } }
     if (!moving) {
         if (wideAtRest) row(true)
         else Box(Modifier.layout { m, c -> RowMorph.narrow(this, m, c, toW) }) { row(false) }

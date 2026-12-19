@@ -12,7 +12,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -331,7 +331,7 @@ fun LyricsPreview(
 ) {
     val now = clock(position)
     val lyrics = remember(lines) { LyricsAcc.convert(lines.map { it.copy(caption = null) }) }
-    val slot by remember(lines) { derivedStateOf { LyricsTimeline.slot(lines, now().toLong()) } }
+    val slot by remember(lines) { computedStateOf { LyricsTimeline.slot(lines, now().toLong()) } }
     // (user 12-07 "그럼 가사 색변경 대신 그걸로": one look everywhere — white lines, drawn as they are (SrcOver), with a
     // strong soft shadow, over a light cover and over a Canvas clip alike. The dark-ink rule on light covers and the
     // per-clip ink reading are gone; no dark band under the lines. 0.0.9 feedback 1 and 0.0.15 b65 G3.)
@@ -384,7 +384,7 @@ fun LyricPill(lines: List<Shown>, position: () -> Long, modifier: Modifier, styl
     val timed = remember(lines) { lines.any { !it.credit && it.startMs >= 0 } }
     if (!timed) { LyricsWord(note, modifier, style); return }
     val now = clock(position)
-    val quiet by remember(lines) { derivedStateOf { LyricsTimeline.slot(lines, now().toLong()) == Slot.Quiet } }
+    val quiet by remember(lines) { computedStateOf { LyricsTimeline.slot(lines, now().toLong()) == Slot.Quiet } }
     Box(modifier) {
         LyricsPreview(lines, position, Modifier.fillMaxSize(), style, fit = true, captions = false)
         if (quiet) LyricsWord(PILL_NOTE, Modifier.fillMaxSize(), style)

@@ -41,7 +41,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
@@ -95,12 +95,12 @@ fun PageFrame(
     val dens = LocalDensity.current
     val root = onBack == null
     // big title out of view: the bar's small title shows (tab pages only; sub pages always show it)
-    val titleA by remember { derivedStateOf {
+    val titleA by remember { computedStateOf {
         if (!root && !fullBleed) 1f else if (state.firstVisibleItemIndex > 0) 1f
         else if (fullBleed) ((state.firstVisibleItemScrollOffset - with(dens) { 300.dp.toPx() }) / with(dens) { 40.dp.toPx() }).coerceIn(0f, 1f)
         else ((state.firstVisibleItemScrollOffset - with(dens) { 22.dp.toPx() }) / with(dens) { 22.dp.toPx() }).coerceIn(0f, 1f)
     } }
-    val washA by remember { derivedStateOf {
+    val washA by remember { computedStateOf {
         if (state.firstVisibleItemIndex > 0) 1f
         else ((state.firstVisibleItemScrollOffset - if (fullBleed) with(dens) { 280.dp.toPx() } else 0f) / with(dens) { 20.dp.toPx() }).coerceIn(0f, 1f)
     } }

@@ -2,7 +2,7 @@ package com.oneuibook.siren.next.browse
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
@@ -119,7 +119,7 @@ object AlbumHead {
         val lines = remember(wideness) { object : Alignment.Horizontal {
             override fun align(size: Int, space: Int, layoutDirection: LayoutDirection): Int = ((space - size) / 2f * (1f - f())).roundToInt()
         } }
-        val centred by remember(wideness) { derivedStateOf { f() < 0.5f } }
+        val centred by remember(wideness) { computedStateOf { f() < 0.5f } }
         Layout(content = {
             Box(Modifier.testTag(TAG_ALBUM_HERO).graphicsLayer {
                 val w = f()
