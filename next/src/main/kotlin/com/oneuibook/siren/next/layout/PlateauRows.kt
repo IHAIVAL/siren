@@ -12,7 +12,7 @@ package com.oneuibook.siren.next.layout
  * The full card is the old app's, per layout ([classic]); the compact and raised forms are the rewrite plan's (§3.1).
  */
 object PlateauRows {
-    enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, LYRIC }
+    enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, LYRIC, QUEUE }
 
     /** [sp]: the text size of a text part (0: none). */
     data class Item(val box: Box, val alpha: Float, val sp: Float = 0f)
@@ -21,11 +21,21 @@ object PlateauRows {
      * Which old card the full plateau is ([Classic.Rest]): its layout, its height, the rows cut on a short window on its
      * side, and the short cover screen's smaller buttons.
      */
-    data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false) {
+    /**
+     * [bare]: the 재생 중 strip is off (now-playing bar §1): the full card shows the queue button left of ＋ ([Part.QUEUE])
+     * and the output at the artist's line's right end ([Part.DEVICE]), its right edge the remaining time's.
+     */
+    data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false,
+                    val bare: Boolean = false) {
         companion object {
-            fun of(r: Classic.Rest) = Form(r.form, r.card.h, r.cardCut, r.shortCover)
+            fun of(r: Classic.Rest) = Form(r.form, r.card.h, r.cardCut, r.shortCover, !r.stripOn)
         }
     }
+
+    /** §1: the output's room on the artist's line, from this share of the row on to its right end. */
+    const val DEVICE_FROM = 0.45f
+    /** §1: the output's name on the artist's line (the strip's 13sp). */
+    const val DEVICE_SP = 13f
 
     /** The rows of one frame, plus how strongly the bar's wave shows (full plateau only, §3.1 "물결 없는 진행바"). */
     /** [face]: where the card's background starts under the rows' top (the raised block's lyric line stands above it). */
@@ -194,7 +204,22 @@ object PlateauRows {
             put(Part.QUALITY, Box(inset + 58f, cy - 11f, w - inset - 58f, cy + 11f), qualityAlpha, sp = 12f)
         }
 
-        fun rows(h: Float, wave: Float, face: Float = 0f) = Rows(m, h, wave, face)
+        fun rows(h: Float, wave: Float, face: Float = 0f): Rows {
+            // (§1: a form without the queue button has it hidden left of ＋, so every form names every part)
+            if (Part.QUEUE !in m) m[Part.ACTIONS]?.let { a -> hidden(Part.QUEUE, a.box.offset(-a.box.h, 0f)) }
+            return Rows(m, h, wave, face)
+        }
+
+        /**
+         * §1, the strip off: the queue button a box the size of ＋'s left of it, and the output on the artist's line
+         * ([artist]'s top and foot) from [DEVICE_FROM] of the row to [right], where the remaining time ends.
+         */
+        fun bare(f: Form, artist: Box, right: Float, sp: Float = DEVICE_SP) {
+            val a = m.getValue(Part.ACTIONS)
+            if (f.bare) put(Part.QUEUE, a.box.offset(-a.box.h, 0f), sp = ACTION_DP) else hidden(Part.QUEUE, a.box.offset(-a.box.h, 0f))
+            val dev = Box(artist.l + (right - artist.l) * DEVICE_FROM, artist.t, right, artist.b)
+            if (f.bare) put(Part.DEVICE, dev, sp = sp) else hidden(Part.DEVICE, dev)
+        }
     }
 
     /**
@@ -238,16 +263,17 @@ object PlateauRows {
             val plus = 48f
             val plusCy = title + 16.7f
             actions(plusCy, plus, right = 8f)
-            val tr = w - 8f - plus - 4.2f
+            // (§1, the strip off: the title's row gives the queue button its box left of ＋)
+            val tr = w - 8f - plus - 4.2f - (if (f.bare) plus else 0f)
             put(Part.TITLE, Box(16f, title, tr, title + 33.9f), sp = 24f)
             put(Part.ARTIST, Box(16f, title + 33.9f, tr, title + 59.8f), sp = 16.5f)
+            bare(f, Box(16f, title + 33.9f, w - 16f, title + 59.8f), w - 16f)
             // (the bar 72dp under the title's top, as 0.20.0; user 12-12 "재생바와 아티스트 사이 간격 복구")
             val seek = title + 72f
             // (the old bar's line runs near its view's foot, h − 7dp, the view starting 12dp above seekY: seekY + 14.1;
             // b30 compare: Next's line was 14dp too high)
             bar(seek + BLEED_LINE, l = 16f)
             times(seek + BLEED_TIMES, 16f, 1f, 1f)
-            hidden(Part.DEVICE, Box(w / 2, seek + 25f, w - 16f, seek + 45f))
             val ctrl = seek + bleedCtrl(f)
             val W = w + 2f * Layout.FLOAT
             val (play, p) = bleedSizes(w, f)
@@ -270,13 +296,13 @@ object PlateauRows {
             // never under (prev + play) / 2 + 4 nor over 84)
             val ci = 12f
             actions(6.8f + 19f, 38f, right = 8f)
-            val tr = w - 8f - 38f - 12.6f
+            val tr = w - 8f - 38f - 12.6f - (if (f.bare) 38f else 0f)
             put(Part.TITLE, Box(ci, 14f, tr, 38f), sp = 16f)
             put(Part.ARTIST, Box(ci, 38f, tr, 58f), sp = 14f)
+            bare(f, Box(ci, 38f, w - ci, 58f), w - ci, 12f)
             val seek = 90f
             bar(seek + WIDE_LINE, l = ci)
             times(seek + 22f, ci, 1f, 1f)
-            hidden(Part.DEVICE, Box(w / 2, seek + 12f, w - ci, seek + 32f))
             val ctrl = 166f
             val sideB = 40f; val prevB = 54.1f; val playB = 65.9f
             val minStep = (prevB + playB) / 2f + 4f
@@ -299,13 +325,13 @@ object PlateauRows {
         val ci = 24f
         val pr = 20f
         actions(title + (if (v4) 12.9f else 15f), plus, right = pr + 38f * (1f - sc))
-        val tr = w - pr - 38f - 11.8f
+        val tr = w - pr - 38f - 11.8f - (if (f.bare) plus else 0f)
         put(Part.TITLE, Box(ci, title, tr, title + 30.1f), sp = 22f * sc)
         put(Part.ARTIST, Box(ci, title + 32f, tr, title + 56f), sp = 16.5f * sc)
+        bare(f, Box(ci, title + 32f, w - ci, title + 56f), w - ci, DEVICE_SP * sc)
         val seek = title + (if (v4) 72f else if (k == Classic.Form.PHONE_SIDE) 76f else 86f)
         bar(seek + WIDE_LINE, l = ci)
         times(seek + 22f, ci, 1f, 1f)
-        hidden(Part.DEVICE, Box(w / 2, seek + 12f, w - ci, seek + 32f))
         // (0.0.7 feedback 15, "커버 가로에서 음질표기 좀 너무 붙네": on a phone-sized window on its side the transport stood
         // so high its glyphs met the times and quality row; it stands PHONE_SIDE_ROOM lower, the card as much taller)
         val ctrl = seek + (if (v4) 68f else 82f - f.cut - (if (k == Classic.Form.PHONE_SIDE) 6f - PHONE_SIDE_ROOM else 0f))
@@ -345,7 +371,7 @@ object PlateauRows {
         Part.PLAY -> PLAY_DP
         Part.PREV, Part.NEXT -> SKIP_DP
         Part.SHUFFLE, Part.REPEAT -> SIDE_DP
-        Part.ACTIONS -> ACTION_DP
+        Part.ACTIONS, Part.QUEUE -> ACTION_DP
         else -> 0f
     }
 

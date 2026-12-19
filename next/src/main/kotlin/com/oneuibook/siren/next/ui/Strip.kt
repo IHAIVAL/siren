@@ -81,12 +81,17 @@ fun NowStrip(
     onPill: () -> Unit = onTap,
     /** The cover, texts and output icon (2.0.0 b68 P3: the lyrics page shows only the glass and the handle peeking). */
     content: Float = 1f,
+    /**
+     * Its glass (now-playing bar §3, user's card 12-20 02:55 KST "2: 바의 판도 같이 끔": off with the plateau's, one switch):
+     * off, the cover, texts, grabber and output icon stay over the mirror, white with the lyric preview's letter shadow.
+     */
+    face: Boolean = true,
 ) {
     if (alpha <= 0.01f || box.w <= 1f || box.h <= 1f) return
     // (the sheet up: the strip is the dark sheet's head, white on it, its own face gone into the sheet's)
     val sk = sheet.coerceIn(0f, 1f)
-    val ink = if (dark || sk >= 0.5f) Color.White else Color(INK)
-    val face = if (dark) Color(0x6B101014) else Color(LIGHT_FACE)
+    val ink = if (dark || !face || sk >= 0.5f) Color.White else Color(INK)
+    val faceTint = if (dark) Color(0x6B101014) else Color(LIGHT_FACE)
     val r = lerp(SHEET_R, squircleRadius(box.w, box.h), wide)
     val one = wide >= 0.5f
     Box(
@@ -95,8 +100,10 @@ fun NowStrip(
     ) {
         // (old GlassChip card / sheet: the plateau's dark glass, light frost in the light theme, over what is behind
         // blurred 28dp, the cover's wash, a soft shadow; no light rim, a hairline in the light theme only)
-        Box(Modifier.fillMaxSize().glass(back, RoundedCornerShape(r.dp), face, dark, blurDp = 28f, alpha = { 1f - sk }, wash = wash,
+        if (face) Box(Modifier.fillMaxSize().glass(back, RoundedCornerShape(r.dp), faceTint, dark, blurDp = 28f, alpha = { 1f - sk }, wash = wash,
             shadow = 0.30f, rawTint = true))
+        // (§3: the rest over the mirror with the lyric preview's letter shadow while the strip is not the sheet's head)
+        Box(Modifier.fillMaxSize().then(if (face || sk >= 0.5f) Modifier else Modifier.testTag(TAG_STRIP_BARE).graphicsLayer { renderEffect = previewShadow(density) })) {
         Canvas(Modifier.fillMaxSize()) {
             val g = 1f - wide
             if (g > 0.01f) {
@@ -120,22 +127,20 @@ fun NowStrip(
         val outStyle = TextStyle(color = ink.copy(alpha = 0.9f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         val dpx = androidx.compose.ui.platform.LocalDensity.current.density
         val nameM = remember(name, dpx) { measure.measure(name, nameStyle, maxLines = 1) }
-        val labelM = remember(from, dpx) { measure.measure(from, labelStyle, maxLines = 1) }
         val outW = remember(output.name, dpx) { measure.measure(output.name, outStyle, maxLines = 1).size.width / dpx }
         val avail = iconL - 8f - textL
         val countStyle = TextStyle(color = ink.copy(alpha = 0.6f), fontSize = 14.sp)
         val countText = if (count > 0 && !one) count.toString() else ""
         val countW = remember(countText, dpx) { if (countText.isEmpty()) 0f else measure.measure(countText, countStyle, maxLines = 1).size.width / dpx + 8f }
         val oneLine = !one && output.name.isNotEmpty() && nameM.size.width / dpx + countW + 12f + outW <= avail
-        val lh = labelM.size.height / dpx; val nh = nameM.size.height / dpx
-        val lineMid = (box.h - (lh + nh)) / 2f + lh + nh / 2f
-        // (the touch box keeps its foot where it was: centred on the lower line it is that much shorter)
-        val dLine = maxOf(0f, lineMid - box.h / 2f)
-        val obh = if (oneLine) maxOf(24f, 44f - 2f * dLine) else 44f
-        val iconCy = if (oneLine) lineMid else box.h / 2f
-        if (oneLine) BasicText(output.name, Modifier.offset((iconL + STRIP_OUT_INTO_ICON - outW).dp, (lineMid - (measure.measure(output.name, outStyle).size.height / dpx) / 2f).dp),
-            style = outStyle, maxLines = 1)
-        Box(Modifier.offset(iconL.dp, (iconCy - obh / 2f).dp).size(44.dp, obh.dp).ciMark("strip_out").menuAnchor("strip_out").clickable(remember { MutableInteractionSource() }, null, onClick = onOutput),
+        // (3.2.0 now-playing bar §5, user 12-20 02:55 KST "재생 기기 중앙 정렬 아니지 않냐?" → "ㅇㅇ": the output's name and
+        // icon on the strip's middle, as its cover, whatever its face; they sat on the playlist's lower line, ~7dp under it,
+        // the icon's touch box shortened to keep its foot)
+        val iconCy = StripOut.cy(box.h)
+        if (oneLine) BasicText(output.name, Modifier.offset((iconL + STRIP_OUT_INTO_ICON - outW).dp, (iconCy - (measure.measure(output.name, outStyle).size.height / dpx) / 2f).dp)
+            .testTag(TAG_STRIP_OUT), style = outStyle, maxLines = 1)
+        Box(Modifier.offset(iconL.dp, (iconCy - StripOut.TOUCH / 2f).dp).size(StripOut.TOUCH.dp, StripOut.TOUCH.dp).testTag(TAG_STRIP_ICON).ciMark("strip_out").menuAnchor("strip_out")
+            .clickable(remember { MutableInteractionSource() }, null, onClick = onOutput),
             contentAlignment = Alignment.Center) { GlyphIcon(output.glyph, ink.copy(alpha = 0.9f), Modifier.size(24.dp)) }
         val textW = (iconL - textL - 4f).coerceAtLeast(10f)
         if (!one) {
@@ -176,6 +181,7 @@ fun NowStrip(
             }
         }
         }
+        }
     }
 }
 
@@ -205,6 +211,15 @@ internal object StripWide {
 
 internal const val TAG_STRIP_NAME = "strip_name"
 internal const val TAG_STRIP_OUT = "strip_out_name"
+internal const val TAG_STRIP_ICON = "strip_out_icon"
+/** The strip drawn without its glass (§3), for the checks. */
+internal const val TAG_STRIP_BARE = "strip_bare"
+
+/** The strip's output (name and icon): on the strip's middle, its icon in a 44dp touch box (now-playing bar §5). */
+internal object StripOut {
+    const val TOUCH = 44f
+    fun cy(stripH: Float): Float = stripH / 2f
+}
 
 private const val SHEET_R = 24f
 private const val WIDE_INTO_ICON = 8f

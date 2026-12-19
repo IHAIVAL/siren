@@ -1,0 +1,125 @@
+package com.oneuibook.siren.next.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.PlateauRows
+import com.oneuibook.siren.next.layout.PlateauRows.Part
+import com.oneuibook.siren.next.settings.Looks
+import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.Palette
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Playback
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+
+/**
+ * Now-playing bar §3 (user's cards 12-20 02:40 KST "가: 판만 끔" and 02:55 KST "바의 판도 같이 끔"): one switch takes the
+ * plateau's and the 재생 중 strip's surface away; their rows stay drawn where they were, over what is behind them.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
+class PlateauFaceOffTest {
+    private val ground = 0xFF202838.toInt()
+    private val state = PlayerState(
+        track = Track(TrackId("spotify:abc"), "Shooting Star", "Some Artist", durationMs = 214_000),
+        palette = Palette(0xFF101010.toInt(), listOf(0xFFE04050.toInt()), corners = listOf(0xFFD03A4A.toInt(), 0xFF3050C0.toInt(), 0xFF8040A0.toInt(), 0xFFE0A030.toInt())),
+        playback = Playback(playing = false, positionMs = 61_000, durationMs = 214_000),
+        output = OutputDevice.THIS_PHONE,
+    )
+    private val none = object : PlateauActions {
+        override fun toggle() {}; override fun next() {}; override fun previous() {}; override fun seek(ms: Long) {}
+        override fun shuffle() {}; override fun repeat() {}; override fun add() {}; override fun more() {}
+        override fun output() {}
+    }
+    private val w = 395f
+    private val stripH = 72f
+
+    @After fun back() {
+        Looks.set(RuntimeEnvironment.getApplication().getSharedPreferences("face_test", android.content.Context.MODE_PRIVATE), Looks.PLATEAU_FACE, true)
+    }
+
+    private fun shot(face: Boolean, dark: Boolean = true): Pair<Bitmap, Float> {
+        val h = PlateauRows.FULL_H
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act.setContent {
+            Box(Modifier.fillMaxSize().background(Color(ground))) {
+                Plateau(state, LBox(8f, 8f, 8f + w, 8f + h), 0f, PlateauRows.Form(), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none,
+                    null, dark, face = face)
+                NowStrip(LBox(8f, 8f + h + 12f, 8f + w, 8f + h + 12f + stripH), alpha = 1f, wide = 0f, sheet = 0f, art = null,
+                    from = "Playing from", name = "Mix", output = OutputLabel("Buds", Glyph.EARBUDS), dark = dark, onTap = {}, onOutput = {},
+                    face = face)
+            }
+        }
+        ShadowLooper.idleMainLooper()
+        val d = act.resources.displayMetrics.density
+        val bmp = Bitmap.createBitmap(((w + 16) * d).toInt(), ((h + 12f + stripH + 16) * d).toInt(), Bitmap.Config.ARGB_8888)
+        act.window.decorView.draw(Canvas(bmp))
+        return bmp to d
+    }
+
+    /** The colour at ([x], [y]) dp in the window. */
+    private fun at(b: Pair<Bitmap, Float>, x: Float, y: Float) = b.first.getPixel((x * b.second).toInt(), (y * b.second).toInt())
+
+    private fun bright(b: Pair<Bitmap, Float>, part: LBox): Int {
+        var n = 0
+        val (bmp, d) = b
+        for (y in ((part.t + 8f) * d).toInt() until ((part.b + 8f) * d).toInt()) for (x in ((part.l + 8f) * d).toInt() until ((part.r + 8f) * d).toInt()) {
+            if (x !in 0 until bmp.width || y !in 0 until bmp.height) continue
+            val c = bmp.getPixel(x, y)
+            if ((c shr 16 and 255) > 220 && (c shr 8 and 255) > 220 && (c and 255) > 220) n++
+        }
+        return n
+    }
+
+    @Test fun offTheSurfacesAreGoneAndTheRowsStay() {
+        val on = shot(face = true)
+        val off = shot(face = false)
+        // (an empty spot of the card, left of the title's rows, and of the strip, under its top edge left of the grabber)
+        val cardSpot = 8f + 6f to 8f + 60f
+        val stripSpot = 8f + w * 0.3f to 8f + PlateauRows.FULL_H + 12f + 3f
+        assertNotEquals("the card's surface is drawn with the switch on", ground, at(on, cardSpot.first, cardSpot.second))
+        assertNotEquals("the strip's glass too", ground, at(on, stripSpot.first, stripSpot.second))
+        assertEquals("off: what is behind the card shows", ground, at(off, cardSpot.first, cardSpot.second))
+        assertEquals("off: what is behind the strip shows", ground, at(off, stripSpot.first, stripSpot.second))
+        val rows = PlateauRows.of(w, 0f)
+        assertTrue("the title is still drawn", bright(off, rows[Part.TITLE].box) > 40)
+        assertTrue("the play button is still drawn", bright(off, rows[Part.PLAY].box) > 40)
+    }
+
+    @Test fun offTheLightThemesInkIsWhite() {
+        val off = shot(face = false, dark = false)
+        assertTrue("the title in white over the mirror, not the light card's dark ink", bright(off, PlateauRows.of(w, 0f)[Part.TITLE].box) > 40)
+    }
+
+    @Test fun theSwitchIsOnAtFirstAndKept() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("face_test", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        Looks.load(prefs)
+        assertTrue(Looks.plateauFace)
+        Looks.set(prefs, Looks.PLATEAU_FACE, false)
+        Looks.load(prefs)
+        assertFalse(Looks.plateauFace)
+    }
+}

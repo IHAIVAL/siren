@@ -20,7 +20,7 @@ object Classic {
         BLEED_SIDE,
         /** A wide pane not wide enough for two columns (old wideSlots v4): cover ≤ 560dp centred, card and strip under it. */
         V4,
-        /** A wide pane on its side (old landStage, landB): cover left half, preview · card · strip centred on the right. */
+        /** A wide pane on its side (old landStage, landB): cover left half, preview · card · strip on the right, the strip's foot on the cover's (§4). */
         TWO_COL,
         /** A phone-sized window on its side (old landStage + phoneSide): cover at full height, the block at the foot. */
         PHONE_SIDE,
@@ -48,6 +48,11 @@ object Classic {
         val cardCut: Float,
         /** The old Ui.cover() (short cover screen): its own strip and transport sizes. */
         val shortCover: Boolean,
+        /**
+         * The 재생 중 strip shows (§1). Off, [card] stands on the strip's foot line and [preview] with it, the cover where it
+         * was; [strip] is the strip's box as far under the card as it would stand under it, for the ways it comes and goes.
+         */
+        val stripOn: Boolean = true,
     )
 
     // ---- old constants (NowPlaying, ScreenClass) ----
@@ -130,11 +135,21 @@ object Classic {
      * lengths to whole pixels).
      */
     fun rest(w: Float, h: Float, top: Float, nav: Float, gesture: Float, side: Boolean, density: Float, fontScale: Float = 1f,
-             screenW: Float = w, screenH: Float = h, translation: Boolean = false, coverShare: Float = 0f): Rest {
+             screenW: Float = w, screenH: Float = h, translation: Boolean = false, coverShare: Float = 0f, strip: Boolean = true): Rest {
         val isWide = !side && splitPlayerWindow(w, h) && !uprightSingle(w, h)
         // (old Ui.cover(): the short cover screen is a property of the whole screen, not of the pane)
-        if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH))
-        return if (twoColumnPlayer(w, h) && w > h) twoCol(w, h, top, nav, fontScale, coverShare) else v4(w, h, top, nav, fontScale, translation)
+        if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH)).stripOff(strip)
+        return if (twoColumnPlayer(w, h) && w > h) twoCol(w, h, top, nav, fontScale, coverShare, strip) else v4(w, h, top, nav, fontScale, translation).stripOff(strip)
+    }
+
+    /**
+     * §1, the strip off (user 12-20 "끄면 …"): the card and the preview come down by the strip's height and the gap over it,
+     * the card's foot on the strip's; the cover stays, the room under it grows. The strip's box goes as far down, hidden.
+     */
+    private fun Rest.stripOff(on: Boolean): Rest {
+        if (on) return this
+        val d = strip.b - card.b
+        return copy(card = card.offset(0f, d), preview = preview.offset(0f, d), strip = strip.offset(0f, d), stripOn = false)
     }
 
     internal fun floorPx(v: Float, d: Float) = floor(v * d) / d
@@ -247,10 +262,10 @@ object Classic {
      * The two-column rest of a [w] × [h] pane whatever its shape (2.5.0 round T1: a tablet's pane beside the pages, near
      * square, laid out as the unfolded screen on its side).
      */
-    fun twoColRest(w: Float, h: Float, top: Float, nav: Float, fontScale: Float = 1f): Rest = twoCol(w, h, top, nav, fontScale, 0f)
+    fun twoColRest(w: Float, h: Float, top: Float, nav: Float, fontScale: Float = 1f, strip: Boolean = true): Rest = twoCol(w, h, top, nav, fontScale, 0f, strip)
 
     /** wideSlots, two columns on its side (landStage): landB, or phoneSide for a phone-sized window. */
-    private fun twoCol(W: Float, H: Float, s: Float, nav: Float, fs: Float, coverShare: Float): Rest {
+    private fun twoCol(W: Float, H: Float, s: Float, nav: Float, fs: Float, coverShare: Float, stripOn: Boolean = true): Rest {
         val phoneSide = H < LAND_FOLD_MAX_H
         var stripH = if (tabletDock(W, H)) WIDE_STRIP_H_TABLET else WIDE_STRIP_H_TALL
         val bottomY = H - nav - STRIP_NAV_GAP
@@ -287,16 +302,17 @@ object Classic {
             var l = seam + LAND_COL_MARGIN
             var r = W - LAND_COL_MARGIN
             if (r - l > PHONE_STRIP_MAX) { val cx = (l + r) / 2f; l = cx - PHONE_STRIP_MAX / 2f; r = cx + PHONE_STRIP_MAX / 2f }
-            val strip = Box(l, bottomY - stripH, r, bottomY)
-            val card = Box(l, strip.t - STRIP_DOCK_GAP - cardH, r, strip.t - STRIP_DOCK_GAP)
+            // (§1: the strip off, the card's foot on the strip's line, the strip's box as far under it, hidden)
+            val dock = if (stripOn) STRIP_DOCK_GAP + stripH else 0f
+            val card = Box(l, bottomY - dock - cardH, r, bottomY - dock)
+            val strip = Box(l, card.b + STRIP_DOCK_GAP, r, card.b + STRIP_DOCK_GAP + stripH)
             val pb = card.t - 4f
             val preview = Box(l + 24f, max(pb - room, min(pb - 24f, s + 4f)), r - 24f, pb)
             val cx = if (coverShare > 0f) seam / 2f else coverW / 2f
             val cover = Box(cx - coverW / 2f, (H - coverH) / 2f, cx + coverW / 2f, (H + coverH) / 2f)
-            return Rest(Form.PHONE_SIDE, cover, card, strip, preview, more, cut, false)
+            return Rest(Form.PHONE_SIDE, cover, card, strip, preview, more, cut, false, stripOn)
         }
-        // landB: the card as wide as the room right of the cover's melt, at the right; preview above, strip under; the
-        // block centred on the window's middle (never above the status bar + 8), the cover centred on the block
+        // landB: the card as wide as the room right of the cover's melt, at the right; preview above, strip under
         // (b30, user "가로에서도 5대5 안지켜짐": the right column is the window's right half exactly, not what is left
         // right of the cover's melt; the mirror stays in the left half, PlayerLayout.stage)
         // (2.0.0 b68 V3, user "침범시발 침범": 8dp from the middle and 8dp from the window's edge, as the card under the cover
@@ -306,16 +322,20 @@ object Classic {
         val colW = W - col - 2f * TWO_COL_M
         val rw = min(colW, W - half - 2f * TWO_COL_M)
         val l = col + TWO_COL_M + (colW - rw) / 2f
-        val blockH = room + 12f + cardH + STRIP_DOCK_GAP + stripH
-        val bb0 = bottomY
-        val bt0 = bb0 - blockH
-        val dy = min(0f, max(s + 8f - bt0, (s + bottomY) / 2f - (bt0 + bb0) / 2f))
-        val bt = bt0 + dy
-        val preview = Box(l + 24f, bt, l + rw - 24f, bt + room)
-        val card = Box(l, preview.b + 12f, l + rw, preview.b + 12f + cardH)
-        val strip = Box(l, card.b + STRIP_DOCK_GAP, l + rw, card.b + STRIP_DOCK_GAP + stripH)
-        val mid = (bt + strip.b) / 2f
+        // (now-playing bar §4, user's card 12-20 02:20 KST "1안", replacing 12-03's "가로 오른쪽 단 = B": the cover centred
+        // in the window, the block's foot (the strip's) on the cover's foot line, the card right over it and the lyric
+        // preview right over the card, growing up. Was: the block centred in the window, the cover centred on the block,
+        // so neither line of the two matched. On a window too short the block stops under the status bar + 8 as before,
+        // and never goes under the strip's own foot line)
+        // (§1: the strip off, the card's foot on that line; the strip's box under it, hidden)
+        val dock = if (stripOn) STRIP_DOCK_GAP + stripH else 0f
+        val blockH = room + 12f + cardH + dock
+        val mid = (s + bottomY) / 2f
         val cover = Box(0f, mid - coverH / 2f, coverW, mid + coverH / 2f)
-        return Rest(Form.TWO_COL, cover, card, strip, preview, more, cut, false)
+        val foot = min(bottomY, max(cover.b, s + 8f + blockH))
+        val card = Box(l, foot - dock - cardH, l + rw, foot - dock)
+        val strip = Box(l, card.b + STRIP_DOCK_GAP, l + rw, card.b + STRIP_DOCK_GAP + stripH)
+        val preview = Box(l + 24f, card.t - 12f - room, l + rw - 24f, card.t - 12f)
+        return Rest(Form.TWO_COL, cover, card, strip, preview, more, cut, false, stripOn)
     }
 }

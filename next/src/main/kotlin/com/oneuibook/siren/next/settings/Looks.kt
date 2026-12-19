@@ -38,6 +38,26 @@ object Looks {
         private set
     var panelExpand by mutableStateOf(false)
         private set
+    /** Now-playing bar §2 (user 12-20 "재생바 물결효과도 끌수 있게"): the seek bar's wave while a song plays; off, the bar is flat. */
+    const val WAVE = "seek_wave"
+    var wave by mutableStateOf(true)
+        private set
+    /**
+     * Now-playing bar §3 (user's cards 12-20 02:40 KST "가: 판만 끔", 02:55 KST "바의 판도 같이 끔"): the plateau's and the
+     * 재생 중 strip's surface, one switch; off, their rows stay where they are over the mirror.
+     */
+    const val PLATEAU_FACE = "plateau_face"
+    var plateauFace by mutableStateOf(true)
+        private set
+    /** Now-playing bar §1 (user's card 12-20 02:27 KST): the 재생 중 strip, auto / always on / always off. */
+    const val STRIP = "now_strip"
+    var strip by mutableStateOf(com.oneuibook.siren.next.layout.StripShow.DEFAULT)
+        private set
+
+    fun setStrip(p: SharedPreferences, v: com.oneuibook.siren.next.layout.StripShow) {
+        p.edit().putString(STRIP, v.key).apply()
+        strip = v
+    }
 
     /**
      * The right-hand time of the plateau and the collapsed bar: the full length with the switch on, else the time left
@@ -112,10 +132,13 @@ object Looks {
         appleMotion = p.getBoolean(APPLE_MOTION, true)
         motionFirst = p.getBoolean(MOTION_FIRST, false)
         panelExpand = p.getBoolean(PANEL_EXPAND, false)
+        wave = p.getBoolean(WAVE, true)
+        plateauFace = p.getBoolean(PLATEAU_FACE, true)
+        strip = com.oneuibook.siren.next.layout.StripShow.of(p.getString(STRIP, null))
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on }
     }
 }

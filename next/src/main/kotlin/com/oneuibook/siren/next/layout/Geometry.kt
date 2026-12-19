@@ -37,6 +37,8 @@ data class WindowSpec(
     val displayShort: Float = minOf(w, h),
     /** px per dp: the old layout floors a few lengths to whole pixels ([Classic]). */
     val density: Float = 2.625f,
+    /** The window is shared with another app (Android's split screen, multi-window): [StripShow.AUTO] has no strip there. */
+    val multiWindow: Boolean = false,
 ) {
     val box: Box get() = Box(0f, 0f, w, h)
     val landscape: Boolean get() = w > h

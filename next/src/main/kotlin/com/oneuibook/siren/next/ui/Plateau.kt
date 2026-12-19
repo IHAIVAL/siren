@@ -95,6 +95,8 @@ interface PlateauActions {
     fun quality() {}
     /** The artist line was tapped: the artist's page (old goArtist; diff item 37). */
     fun artist() {}
+    /** The queue button left of ＋ (the 재생 중 strip off, now-playing bar §1): the queue. */
+    fun queue() {}
 }
 
 /** The output's label on the compact plateau (§4: name and icon of where the sound is now). */
@@ -129,14 +131,19 @@ fun Plateau(
     foldWash: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** A tap on the folded card (0.0.7 feedback 16: it closes the lyrics, back to the player). */
     onFoldTap: (() -> Unit)? = null,
+    /**
+     * The card's surface (glass, cover glow, rim; now-playing bar §3, user's card 12-20 02:40 KST "가: 판만 끔"): off, the
+     * rows stay where they are over the mirror, white with the lyric preview's letter shadow, in either theme.
+     */
+    face: Boolean = true,
     /** Drawn inside the card under its glow (old drawPlateauLyricsBg: the player's background and mirror at its place). */
     ground: @Composable () -> Unit = {},
 ) {
     if (box.w <= 1f || box.h <= 1f) return
     // the light theme: the old ink colour for text and buttons, a light face (old Ui.INK, plateauSolid); folded to the
-    // music bar on a phone on its side, white on its dark face in either theme (old FoldBar)
+    // music bar on a phone on its side, white on its dark face in either theme (old FoldBar); no face: white
     val fk = fold.coerceIn(0f, 1f)
-    val fg = androidx.compose.ui.graphics.lerp(if (dark) Color.White else Color(INK), Color.White, fk)
+    val fg = androidx.compose.ui.graphics.lerp(if (dark || !face) Color.White else Color(INK), Color.White, fk)
     val rows = PlateauRows.of(box.w, sheet, form, formTo, formK, fold, compact)
     val playing = s.playback.playing
     // (0.0.15 frame report A, "plateau.face" redrawn and the plateau composed again every frame: the clock is read only
@@ -172,16 +179,19 @@ fun Plateau(
             .pointerInput(Unit) { detectTapGestures { if (foldNow.value > 0.5f) foldTap.value?.invoke() } },
     ) {
         // (the card's face: the whole box, but for the raised block, where it starts under the lyric line: rows.face)
-        val face = rows.face.coerceIn(0f, box.h - 1f)
-        Box(Modifier.fillMaxSize().clip(FaceShape(face, PLATEAU_R))) { ground() }
-        Canvas(Modifier.fillMaxSize().ciMark("plateau_face").testTag(TAG_FACE).semantics { set(FaceTop, face) }.clip(FaceShape(face, PLATEAU_R)).graphicsLayer { }) {
-          inset(0f, face.dp.toPx(), 0f, 0f) {
+        val face0 = rows.face.coerceIn(0f, box.h - 1f)
+        // (§3: no surface, no ground of its own either: what is behind the card shows as it is)
+        if (face) Box(Modifier.fillMaxSize().clip(FaceShape(face0, PLATEAU_R))) { ground() }
+        Canvas(Modifier.fillMaxSize().ciMark("plateau_face").testTag(TAG_FACE).semantics { set(FaceTop, face0) }.clip(FaceShape(face0, PLATEAU_R)).graphicsLayer { }) {
+          inset(0f, face0.dp.toPx(), 0f, 0f) {
             val ft = com.oneuibook.siren.next.ci.FrameStats.begin("plateau.face")
-            val t = glowClock.at(glowNow, playing)
-            glowFace(corners, t, dark)
-            val r = PLATEAU_R.dp.toPx()
-            drawRoundRect(Color(RIM).let { it.copy(alpha = it.alpha * (1f - fk)) }, cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx()),
-                topLeft = Offset(0.5f.dp.toPx(), 0.5f.dp.toPx()), size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()))
+            if (face) {
+                val t = glowClock.at(glowNow, playing)
+                glowFace(corners, t, dark)
+                val r = PLATEAU_R.dp.toPx()
+                drawRoundRect(Color(RIM).let { it.copy(alpha = it.alpha * (1f - fk)) }, cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx()),
+                    topLeft = Offset(0.5f.dp.toPx(), 0.5f.dp.toPx()), size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()))
+            }
             // (old FoldBar.onDraw: the cover's wash, the middle band of it at the bar's shape, under 42 % of near black; no
             // cover: 1C1C1F; the time played tinted in the accent from the left, 18 % (22 in the dark theme))
             if (fk > 0.004f) {
@@ -199,9 +209,23 @@ fun Plateau(
             com.oneuibook.siren.next.ci.FrameStats.end("plateau.face", ft)
           }
         }
+        // (§3: the rows over the mirror with the lyric preview's letter shadow, one effect on their layer)
+        Box(Modifier.fillMaxSize().then(if (face) Modifier else Modifier.graphicsLayer { renderEffect = previewShadow(density) })) {
         val bar = rows[Part.BAR]
+        // (§1, the strip off: the output at the artist's line's right end; the artist's name ends 8dp before it, "…")
+        val deviceItem = rows[Part.DEVICE]
+        val deviceName = output.name.ifEmpty { stringResource(R.string.this_phone) }
+        val deviceMeasurer = rememberTextMeasurer()
+        val deviceLayout = remember(deviceName, deviceItem.sp) {
+            if (deviceItem.sp <= 0f) null else deviceMeasurer.measure(deviceName, TextStyle(fontSize = deviceItem.sp.sp), maxLines = 1)
+        }
+        val deviceW = if (deviceItem.alpha > 0.01f && deviceLayout != null)
+            minOf(deviceItem.box.w, deviceLayout.size.width / densityNow + OutputChipLook.iconOf(deviceItem.box.h) + OutputChipLook.GAP) else 0f
         // (b68 item 4, user "그걸로 하고": the wave kept low under the artist's name only, WaveLift)
-        val artistItem = rows[Part.ARTIST]
+        val artistItem = rows[Part.ARTIST].let { a ->
+            if (deviceW <= 0f || !OutputChipLook.sameRow(a.box, deviceItem.box)) a
+            else a.copy(box = LBox(a.box.l, a.box.t, maxOf(a.box.l + 1f, minOf(a.box.r, deviceItem.box.r - deviceW - OutputChipLook.ARTIST_GAP)), a.box.b))
+        }
         val artistText = s.track?.artist.orEmpty()
         val nameMeasurer = rememberTextMeasurer()
         val nameLayout = remember(artistText, artistItem.sp, artistItem.box.w) {
@@ -209,12 +233,21 @@ fun Plateau(
             else nameMeasurer.measure(artistText, TextStyle(fontSize = artistItem.sp.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxOf(1, (artistItem.box.w * densityNow).toInt())))
         }
-        val nameLift = nameLayout?.takeIf { artistItem.alpha > 0.01f }?.let { tl ->
+        // (now-playing bar §2: with the wave off there is nothing to keep low under the name)
+        val waveOn = com.oneuibook.siren.next.settings.Looks.wave
+        val nameLift = nameLayout?.takeIf { waveOn && artistItem.alpha > 0.01f }?.let { tl ->
             val d = densityNow
             val textW = if (tl.hasVisualOverflow) artistItem.box.w else minOf(artistItem.box.w, tl.size.width / d)
             val h = tl.size.height / d
             val base = tl.firstBaseline / d
             WaveLift.of(artistItem.box, textW, h, base, bar.box, d)
+        }.let { lift ->
+            // (§1: the wave kept low under the output's name on that line too)
+            val dl = deviceLayout?.takeIf { waveOn && deviceW > 0f }?.let { tl ->
+                val db = deviceItem.box
+                WaveLift.of(LBox(db.r - deviceW, db.t, db.r, db.b), deviceW, tl.size.height / densityNow, tl.firstBaseline / densityNow, bar.box, densityNow)
+            }
+            lift?.and(dl) ?: dl
         }
         Canvas(Modifier.place(bar.box).ciMark("seek").graphicsLayer { alpha = bar.alpha }
             .pointerInput(dur) {
@@ -229,7 +262,7 @@ fun Plateau(
                     onDragCancel = { scrub = null },
                 ) { ch, _ -> scrub = (ch.position.x / size.width).coerceIn(0f, 1f) }
             }) {
-            seekBar(frac(), rows.wave * waveK * (if (scrub != null) 0f else 1f), now, scrub != null, nameLift)
+            seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift)
         }
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
         val titleText = s.track?.title.orEmpty()
@@ -267,8 +300,11 @@ fun Plateau(
             center = if (qualityOnArtist) 0f else 1f - compact, onClick = actions::quality,
             look = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk),
             logo = Quality.source(s), logoName = playingFrom(s))
-        OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
+        OutputChip(output, deviceItem.copy(box = LBox(maxOf(deviceItem.box.l, deviceItem.box.r - deviceW), deviceItem.box.t, deviceItem.box.r, deviceItem.box.b)),
+            small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.appLiked == true, fg, actions)
+        // (§1, the strip off: the queue button left of ＋, the lyrics page's queue button's glyph)
+        Button(rows[Part.QUEUE], Glyph.LIST, fg, 1f, R.string.lyrics_queue, actions::queue)
         val on = fg
         val off = fg.copy(alpha = 0.38f)
         Button(rows[Part.SHUFFLE], Glyph.SHUFFLE, if (s.shuffle) on else off, if (s.shuffle) PlateauRows.ON_SCALE else 1f, R.string.a11y_shuffle, actions::shuffle)
@@ -278,6 +314,7 @@ fun Plateau(
         val rep = s.repeat != RepeatMode.OFF
         Button(rows[Part.REPEAT], if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, if (rep) on else off,
             if (rep) PlateauRows.ON_SCALE else 1f, R.string.a11y_repeat, actions::repeat)
+        }
     }
 }
 
@@ -385,6 +422,14 @@ private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolea
     drawCircle(ACCENT, 4.4f.dp.toPx() * grow, Offset(len, y))
 }
 
+/**
+ * How strongly the seek bar's wave shows: the form's own [row] (flat on the raised block), times [playing] (it eases out on
+ * pause), none while scrubbing or with the setting [on] off (now-playing bar §2, user 12-20 "재생바 물결효과도 끌수 있게").
+ */
+internal object SeekWave {
+    fun k(row: Float, playing: Float, scrubbing: Boolean, on: Boolean): Float = if (!on || scrubbing) 0f else row * playing
+}
+
 /** One wave layer over the played part (old MediaWave height, eased at both ends). */
 internal fun waveHeight(t: Double, phase: Double, layer: Int): Pair<Float, Float> {
     val angle = PI * t
@@ -402,9 +447,14 @@ internal fun waveHeight(t: Double, phase: Double, layer: Int): Pair<Float, Float
  * letters' foot); over [fade] px on either side it goes back to its own height, without a step (smoothstep). One rule for
  * every card (W3): where the cap is above the wave's own height (the bar far from the artist's line) nothing changes.
  */
-internal class WaveLift(val x0: Float, val x1: Float, val cap: Float, val fade: Float) {
+internal class WaveLift(val x0: Float, val x1: Float, val cap: Float, val fade: Float, private val also: WaveLift? = null) {
+    /** This and [o] together (§1: the artist's name and the output's on one line): the lower of the two everywhere. */
+    fun and(o: WaveLift?): WaveLift = if (o == null) this else WaveLift(x0, x1, cap, fade, also?.and(o) ?: o)
+
     /** The share of [amp] the wave may rise to at [x]. */
-    fun k(x: Float, amp: Float): Float {
+    fun k(x: Float, amp: Float): Float = minOf(own(x, amp), also?.k(x, amp) ?: 1f)
+
+    private fun own(x: Float, amp: Float): Float {
         if (amp <= 0f || amp <= cap) return 1f
         val low = (cap / amp).coerceIn(0f, 1f)
         val d = if (x < x0) x0 - x else if (x > x1) x - x1 else 0f
@@ -582,6 +632,8 @@ private class FaceShape(val top: Float, val r: Float) : androidx.compose.ui.grap
 
 internal const val TAG_FACE = "plateau_face"
 internal const val TAG_PILL = "lyric_pill"
+/** The output on the plateau (§1, the strip off), for the checks. */
+internal const val TAG_DEVICE = "plateau_device"
 /** Where the card's face starts under the plateau's top, dp (for the checks). */
 internal val FaceTop = androidx.compose.ui.semantics.SemanticsPropertyKey<Float>("FaceTop")
 
@@ -670,16 +722,25 @@ internal object QualityLogo {
 /** How the quality line looks: the rainbow setting, a high-resolution file's shine, the letters' own colour, the ink (0 dark … 1 light plateau). */
 internal data class QualityLine(val rainbow: Boolean = false, val hiRes: Boolean = false, val base: Color = Color.White, val ink: Float = 0f)
 
+/** The output's label on the plateau: its icon's size for a row [h] dp high, the gap before it, the artist's room before it. */
+internal object OutputChipLook {
+    fun iconOf(h: Float): Float = h * 0.8f
+    const val GAP = 4f
+    const val ARTIST_GAP = 8f
+    /** Two boxes on one line (the artist's and the output's, §1). */
+    fun sameRow(a: LBox, b: LBox): Boolean = kotlin.math.abs(a.cy - b.cy) < 1f
+}
+
 @Composable
 private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, shadow: Shadow, onClick: () -> Unit) {
     if (item.alpha <= 0.01f) return
     val name = o.name.ifEmpty { stringResource(R.string.this_phone) }
     val b = item.box
-    Box(Modifier.place(LBox(b.l, b.t - 10f, b.r, b.b + 10f)).ciMark("device").menuAnchor("device").graphicsLayer { alpha = item.alpha }
+    Box(Modifier.place(LBox(b.l, b.t - 10f, b.r, b.b + 10f)).ciMark("device").menuAnchor("device").testTag(TAG_DEVICE).graphicsLayer { alpha = item.alpha }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
         .semantics { contentDescription = name }, contentAlignment = Alignment.CenterEnd) {
-        val icon = (b.h * 0.8f).dp
-        BasicText(name, Modifier.padding(end = icon + 4.dp),
+        val icon = OutputChipLook.iconOf(b.h).dp
+        BasicText(name, Modifier.padding(end = icon + OutputChipLook.GAP.dp),
             style = TextStyle(color = color, fontSize = item.sp.sp, shadow = shadow, textAlign = TextAlign.End),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         GlyphIcon(o.glyph, color, Modifier.requiredSize(icon))
@@ -708,7 +769,7 @@ private fun Actions(item: PlateauRows.Item, liked: Boolean, fg: Color, a: Platea
 private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float, label: Int, onClick: () -> Unit) {
     if (item.alpha <= 0.01f) return
     val desc = stringResource(label)
-    val mark = when (g) { Glyph.PLAY, Glyph.PAUSE -> "play"; Glyph.NEXT -> "next"; Glyph.PREV -> "prev"; Glyph.SHUFFLE -> "shuffle"
+    val mark = when (g) { Glyph.LIST -> "queue_p"; Glyph.PLAY, Glyph.PAUSE -> "play"; Glyph.NEXT -> "next"; Glyph.PREV -> "prev"; Glyph.SHUFFLE -> "shuffle"
         Glyph.REPEAT, Glyph.REPEAT_ONE -> "repeat"; Glyph.PLUS, Glyph.CHECK -> "plus"; Glyph.HEART, Glyph.HEART_FILL -> "like"; Glyph.MORE_V -> "more_p"; else -> "" }
     // (BitChord study 12-12: a short haptic by meaning for play/pause, skip and a like)
     val haptic = when (g) { Glyph.PLAY, Glyph.PAUSE -> Haptics.Kind.PLAY; Glyph.NEXT, Glyph.PREV -> Haptics.Kind.SKIP

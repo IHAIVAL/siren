@@ -558,6 +558,12 @@ private fun Playback(m: BrowseModel) {
     Group(stringResource(R.string.set_player_screen)) {
         var total by remember { mutableStateOf(Looks.showTotal) }
         Toggle(BIcon.CLOCK, stringResource(R.string.show_total), total) { total = it; Looks.set(m.prefs, Looks.SHOW_TOTAL, it) }
+        // (now-playing bar §2, user 12-20: the seek bar's wave can be turned off)
+        var wave by remember { mutableStateOf(Looks.wave) }
+        Toggle(BIcon.WAVE, stringResource(R.string.seek_wave), wave) { wave = it; Looks.set(m.prefs, Looks.WAVE, it) }
+        // (§3, user's cards 12-20: the plateau's and the strip's surface, one switch)
+        var plateauFace by remember { mutableStateOf(Looks.plateauFace) }
+        Toggle(BIcon.APPEARANCE, stringResource(R.string.plateau_face), plateauFace) { plateauFace = it; Looks.set(m.prefs, Looks.PLATEAU_FACE, it) }
         // (2.8.0, user's cards 12-13 02:39 KST: the cover's change on a song change, by itself and by ⏭ ⏮)
         GroupRow(stringResource(R.string.art_change), BIcon.ALBUM,
             stringResource(artChangeName(Looks.artChangeAuto)) + " · " + stringResource(artChangeName(Looks.artChangeButton)),
@@ -565,6 +571,17 @@ private fun Playback(m: BrowseModel) {
         if (act != null && SystemEq.available(ctx))
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
     }
+    Caption(stringResource(R.string.plateau_face_note))
+    // (now-playing bar §1, user's card 12-20 02:27 KST: the 재생 중 strip, auto / always on / always off)
+    var strip by remember { mutableStateOf(Looks.strip) }
+    Group(stringResource(R.string.now_strip)) {
+        listOf(com.oneuibook.siren.next.layout.StripShow.AUTO to R.string.now_strip_auto, com.oneuibook.siren.next.layout.StripShow.ON to R.string.now_strip_on,
+            com.oneuibook.siren.next.layout.StripShow.OFF to R.string.now_strip_off).forEachIndexed { i, (k, name) ->
+            if (i > 0) GroupSeparator()
+            Option(stringResource(name), strip == k) { strip = k; Looks.setStrip(m.prefs, k) }
+        }
+    }
+    Caption(stringResource(R.string.now_strip_note))
     CanvasGroup(m)
     CanvasAmbientGroup(m)
     Group(null) {

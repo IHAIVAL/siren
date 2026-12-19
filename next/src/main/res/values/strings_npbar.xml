@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Now-playing bar options (docs/NOW_PLAYING_BAR_PLAN.md) -->
+<resources>
+    <string name="seek_wave">Seek bar wave</string>
+    <string name="plateau_face">Control card surface</string>
+    <string name="plateau_face_note">Control card surface: off, the player\'s controls and the now-playing bar lose their glass card; the text and buttons stay over the cover\'s reflection.</string>
+    <string name="now_strip">Now-playing bar</string>
+    <string name="now_strip_auto">Auto</string>
+    <string name="now_strip_on">Always on</string>
+    <string name="now_strip_off">Always off</string>
+    <string name="now_strip_note">The bar under the player\'s controls that shows where the music plays from and the output. Auto hides it where the player is short: beside the pages, in split screen with another app, and on a short cover screen. Off, the queue button sits beside ＋ and the output at the end of the artist\'s line.</string>
+</resources>
