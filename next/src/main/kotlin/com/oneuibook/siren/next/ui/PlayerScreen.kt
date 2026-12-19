@@ -327,7 +327,17 @@ fun PlayerScreen(
             var span = 1f
             // (two columns: a swipe up of 72dp opens the song info beside the cover, old INFO_SWIPE_DP / showWideInfo)
             var infoDone = false
-            detectVerticalDragGestures(
+            // (a drag that is not let go, but taken: the system's home / recents swipe from the bottom edge over the
+            // strip, or the window changing under the finger, which restarts this with a new kind. 와이드 폴드 self test
+            // 12-20: the sheet rested at 0.10 and the plateau and strip sat 38dp too high. The value goes to its nearer
+            // end, as a let-go without speed)
+            fun settle() {
+                val t = target ?: return
+                target = null
+                drag.resetTracking()
+                motion.release(t, 0f)
+            }
+            try { detectVerticalDragGestures(
                 onDragStart = {
                     target = null; travel = 0f; infoDone = false; span = size.height.toFloat(); drag.resetTracking()
                     val l = layNow
@@ -336,8 +346,10 @@ fun PlayerScreen(
                     onCard = l.plateau.offset(-l.content.l, -l.content.t).let { b ->
                         downAt[0] / density in b.l..b.r && downAt[1] / density in b.t..b.b }
                 },
+                onDragCancel = { settle() },
                 onDragEnd = {
                     val t = target ?: return@detectVerticalDragGestures
+                    target = null
                     val vPx = drag.calculateVelocity().y
                     drag.resetTracking()
                     if (t === motion.open) {
@@ -377,7 +389,7 @@ fun PlayerScreen(
                     return@detectVerticalDragGestures
                 }
                 motion.drag(t, sign * dy / span)
-            }
+            } } finally { settle() }
         }
         // the cover's own gestures (old U1 4.4 / 4.5; diff items 35-38): a sideways swipe changes the song, a long press
         // turns it over to the album, a tap beside the lyrics (two columns) opens or closes them

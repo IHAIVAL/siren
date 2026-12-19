@@ -288,6 +288,25 @@ abstract class BehaviourRig {
         settle(settleMs)
     }
 
+    /** A finger put down on ([x0], [y0]) and moved to ([x1], [y1]), still down; returns its down time for [cancel]. */
+    protected fun press(x0: Float, y0: Float, x1: Float, y1: Float, steps: Int = 12): Long {
+        val v = act.window.decorView
+        val t = SystemClock.uptimeMillis()
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t, x0, y0))
+        for (i in 1..steps) {
+            Frames.run(16)
+            v.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, t, x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps))
+        }
+        Frames.run(16)
+        return t
+    }
+
+    /** The finger [press]ed at [t] taken away, not lifted (ACTION_CANCEL: the system's home / recents swipe took it). */
+    protected fun cancel(t: Long, x: Float, y: Float, settleMs: Long = 800) {
+        act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_CANCEL, t, x, y))
+        settle(settleMs)
+    }
+
     protected fun back() { act.onBackPressedDispatcher.onBackPressed(); settle(700) }
 
     /** A finger held still on ([x], [y]) for [ms], then lifted (a long press). */
@@ -1180,6 +1199,30 @@ abstract class BehaviourRig {
                 check("I9", "재생 중 줄을 위로 쓸면 다음 재생만 올라옴 (곡 정보 아님)", motion.sheet.value >= 0.99f && !motion.info,
                     "sheet=${motion.sheet.value} info=${motion.info} strip=$st1")
                 at(1f)
+                // I13 (와이드 폴드 self test 12-20: the sheet rested at 0.10, plateau and strip 38dp too high): a swipe up
+                // from the strip that the system takes (home / recents from the bottom edge) is no let-go; the sheet it
+                // moved part-way goes back down, as a let-go without speed
+                run {
+                    val st = lay().strip
+                    val t = press(st.cx, st.cy, st.cx, st.cy - 60f, steps = 10)
+                    val mid = motion.sheet.value
+                    val strip0 = st.t
+                    cancel(t, st.cx, st.cy - 60f)
+                    check("I13", "재생 중 줄에서 위로 끌다 시스템이 가져가면 (홈/최근 앱 제스처) 곡 시트가 제자리로",
+                        mid > 0.02f && motion.sheet.value <= 0.001f && kotlin.math.abs(lay().strip.t - strip0) <= 0.5f,
+                        "sheet mid=$mid after=${motion.sheet.value} strip ${strip0} → ${lay().strip.t}")
+                }
+                // I14: the same for the player pulled down part-way from the cover: back open
+                run {
+                    at(1f)
+                    val c = lay().cover
+                    val t = press(c.cx, c.t + 40f, c.cx, c.t + 40f + h * 0.12f, steps = 10)
+                    val mid = motion.open.value
+                    cancel(t, c.cx, c.t + 40f + h * 0.12f)
+                    check("I14", "커버를 아래로 끌다 시스템이 가져가면 플레이어가 다시 끝까지 열림",
+                        mid < 0.98f && motion.open.value >= 0.999f, "open mid=$mid after=${motion.open.value}")
+                }
+                at(1f)
                 // I11 (user 12-12, 폴드 울트라 split with the lyrics open: "스와이프 제스처(곡정보, 재생중) 안먹음"): with the
                 // lyrics open, a swipe up that begins on the plateau opens the song info, on the strip the queue
                 if (k.split) {
@@ -1643,6 +1686,24 @@ abstract class BehaviourRig {
         at(0f)
         fold(inner)
         check("F4", "바깥에서 플레이어 닫고 펴면 옆에 열림", motion.open.value >= 0.99f && motion.expand.value <= 0.01f, "open=${motion.open.value}")
+        // F7 (와이드 폴드 self test 12-20: after split screen the sheet rested at 0.013): the window changes under a finger
+        // that is pulling the sheet up from the strip (the drag's detector starts again for the new window and never
+        // hears of that finger's let-go): the sheet goes back to its end; the finger then lifted changes nothing
+        run {
+            fold(inner)
+            at(1f)
+            val st = lay().strip
+            val t = press(st.cx, st.cy, st.cx, st.cy - 60f, steps = 10)
+            val mid = motion.sheet.value
+            fold(cover)
+            val after = motion.sheet.value
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, st.cx, st.cy - 60f))
+            settle(800)
+            check("F7", "재생 중 줄을 끄는 중에 접으면 곡 시트가 제자리로 (중간에 멈추지 않음)",
+                mid > 0.02f && after <= 0.001f && motion.sheet.value <= 0.001f, "sheet mid=$mid after fold=$after after lift=${motion.sheet.value}")
+            fold(inner)
+            at(1f)
+        }
         // F6 (b32, user "여기서 열면 스플릿뷰일지 전체화면일지 옵션 토글로 주자"): a player opened on the cover screen and
         // then unfolded takes the whole window when Settings > 화면 says so, and stands beside the pages by default
         run {

@@ -204,6 +204,7 @@ internal class Round(private val env: RoundEnv) {
             when {
                 !there -> env.report(section, "$label · ${p.key}", "FAIL", "the ${p.key} did not come up: " + s?.let(::describe), detail)
                 text != null && SelfTest.judgeLayout(text) == "FAIL" -> env.report(section, "$label · ${p.key}", "FAIL", "a part of the player is outside the window", detail)
+                text != null && SelfTest.midway(text).isNotEmpty() -> env.report(section, "$label · ${p.key}", "FAIL", SelfTest.restsPartWay(SelfTest.midway(text)), detail)
                 pic?.seamLine == true -> env.report(section, "$label · ${p.key}", "WARN", "a hard line where the mirror meets the cover", detail)
                 else -> env.report(section, "$label · ${p.key}", "PASS", head + (clip?.let { " · $it" } ?: ""), detail)
             }
