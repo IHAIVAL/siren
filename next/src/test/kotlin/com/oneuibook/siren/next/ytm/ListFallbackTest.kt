@@ -209,6 +209,50 @@ class ListFallbackTest {
         assertNull("once", lf.on(1))
     }
 
+    /**
+     * 2.11.1, user 12-15 "strobo의 괴꽃을 넘겨줄때 풀백 넘어가려던거" (self test of the Tab S10+): the song handed over
+     * played (Spotify's answers: 1.4 s, then 11.8 s), but the page's reports for it stopped at "playing 0.8s", then
+     * "0.1s". Before a song is taken for stuck, the player is asked where it is; its answer keeps the song on Spotify.
+     */
+    @Test fun aSongWhoseReportsStopInItsFirstSecondIsAskedWhereItIsAndPlaysOn() {
+        var asks = 0
+        val lf = ListFallback({ now }, names, check = { asks++ })
+        lf.asked(null, listOf(uris[1]), 0)
+        assertNull(lf.on(1, heard = 800))
+        now += ListFallback.CHECK_MS - 1
+        assertNull(lf.on(1, heard = 800))
+        assertEquals("not asked in its first seconds", 0, asks)
+        now += 1
+        assertNull(lf.on(1, heard = 800))
+        assertEquals(1, asks)
+        now += 1000
+        assertNull(lf.on(1, heard = 800))
+        assertEquals("every 2 s, not every state", 1, asks)
+        now += 1000
+        assertNull(lf.on(1, heard = 800))
+        assertEquals(2, asks)
+        // (the page's answer: it is 5 s in)
+        assertNull(lf.on(1, heard = 5_100))
+        now += ListFallback.STALL_MS
+        assertNull("heard: never stuck", lf.on(1, heard = 5_100))
+        assertEquals(2, asks)
+        assertFalse(lf.cant(uris[1]))
+    }
+
+    /** A song that is really stuck is still stood in for at 8 s, the player asked on the way. */
+    @Test fun aSongStillAtItsStartAfterThePlayerWasAskedStandsIn() {
+        var asks = 0
+        val lf = ListFallback({ now }, names, check = { asks++ })
+        lf.asked(ctx, uris, 1)
+        assertNull(lf.on(1))
+        while (now < ListFallback.STALL_MS - 1000) { now += 1000; assertNull(lf.on(1)) }
+        assertEquals("asked at 3, 5 and 7 s", 3, asks)
+        now += 1000
+        assertEquals(Act.StandIn(1, 1, parked = true), lf.on(1))
+        assertEquals(3, asks)
+        assertTrue(lf.cant(uris[1]))
+    }
+
     /** With shuffle on the order is Spotify's own: only what the order does not need is read. */
     @Test fun withShuffleOnOnlyTheTappedSongAndASongLeftUnplayedAreRead() {
         val lf = list()
@@ -451,6 +495,64 @@ class ListFallbackTest {
         assertEquals(com.oneuibook.siren.next.state.ContextKind.ALBUM, StandInPlace.of("spotify:album:a", 3, emptyList()).kind)
         // (songs played by themselves: no place, nothing to ask)
         StandInPlace.of(null, 4, listOf(named)).let { assertEquals(com.oneuibook.siren.next.state.ContextKind.NONE, it.kind); assertFalse(StandInPlace.nameless(it)) }
+    }
+
+    // ---- 2.10.2: songs the list says Spotify plays are not passed over by the order alone ----
+
+    /**
+     * User 12-14 "스포티파이 재생되는걸 갑자기 넘겨버림" (screenshot: LOOM, every song of it on Spotify here; rows 2 to 9
+     * marked and Nice to Meet You playing from YouTube Music). The list says every song plays ([YtmFallback.Want.listed]).
+     */
+    private val listedPlay: (String) -> YtmFallback.Want? = { u -> names(u)?.copy(playable = u != uris[4], listed = true) }
+    private val said = ArrayList<String>()
+    private fun listedList() = ListFallback({ now }, listedPlay, known = { found[it] }, noted = { noted += it }, say = { said += it })
+
+    @Test fun spotifyLandingFarOnPlayableSongsTakesNothingToYouTubeMusic() {
+        val lf = listedList()
+        // (⏭ from the 2nd song and Spotify shows the 9th: a song added by hand, Spotify's own shuffle, a stray state)
+        lf.asked(ctx, uris, 1)
+        lf.plays(1)
+        lf.moved(1)
+        now += 600
+        assertNull(lf.on(8))
+        // (the 3rd song's end and Spotify goes on to the 8th, past the 5th, which the list says can't play, among others that do)
+        lf.asked(ctx, uris, 2)
+        lf.plays(2)
+        assertNull(lf.on(2, heard = DUR - 2000, pos = DUR - 2000))
+        now += 3000
+        assertNull(lf.on(7))
+        // (a tapped song and Spotify starts another one)
+        lf.asked(ctx, uris, 1)
+        now += 800
+        assertNull(lf.on(8))
+        lf.asked(ctx, uris, 6)
+        now += 800
+        assertNull(lf.on(2))
+        // (a song shown "playing" and left at once by Spotify)
+        lf.plays(2)
+        assertNull(lf.on(3))
+        now += 500
+        assertNull(lf.on(6))
+        assertTrue("nothing is marked: $noted", noted.isEmpty())
+        assertEquals("only the song its list says can't play", listOf(4), (0 until 9).filter { lf.cant(uris[it]) })
+        assertTrue("why is said: $said", said.any { it.contains("left alone") })
+    }
+
+    /** What 2.8.1 was for still holds: Spotify jumping over a song its list says can't play, and a playable song stuck at its start. */
+    @Test fun aSongTheListSaysCantPlayOrThatSticksIsStillStoodInFor() {
+        val lf = listedList()
+        lf.asked(ctx, uris, 3)
+        lf.plays(3)
+        lf.moved(1)
+        now += 600
+        assertEquals(Act.StandIn(4, 1, parked = true), lf.on(5))
+        assertEquals(listOf(uris[4]), noted)
+        // (a playable song "playing" at its start for 8 s: Spotify can't play it here after all)
+        lf.asked(ctx, uris, 6)
+        assertNull(lf.on(6))
+        now += ListFallback.STALL_MS
+        assertEquals(Act.StandIn(6, 1, parked = true), lf.on(6))
+        assertTrue(lf.cant(uris[6]))
     }
 
     private companion object { const val DUR = 200_000L }

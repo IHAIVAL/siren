@@ -29,8 +29,8 @@ class MixedQueue(
         fun localPlayable(e: Entry): Boolean
         /** Plays the file [e] alone, the playlist [title] named as where it plays from. */
         fun playLocal(e: Entry, sourceUri: String, title: String)
-        /** Plays the Spotify song [uri] alone. */
-        fun playSpotify(uri: String)
+        /** Plays the Spotify song [uri] alone, from [positionMs] (2.10.5: a song handed over from another Siren). */
+        fun playSpotify(uri: String, positionMs: Long = 0)
         /** A YouTube Music song of the playlist on this phone's player (user 12-12). */
         fun playYtm(e: Entry, sourceUri: String, title: String) {}
         fun loggedIn(): Boolean
@@ -85,6 +85,11 @@ class MixedQueue(
         const val START_GRACE_MS = 1500L
         /** How many of the songs after this one the player state lists (old queue panel: 500). */
         const val UP_NEXT_MAX = 500
+        /**
+         * 2.10.5: a pause at 0 is the song's end only when it played this close to its end by the clock (the song's
+         * last reported place plus the time since): mid-song it is another device taking the account's playback.
+         */
+        const val END_SLACK_MS = 8_000L
     }
 
     var active = false
@@ -111,6 +116,9 @@ class MixedQueue(
     private var spotifyExpected = ""
     private var spotifySawPlaying = false
     private var lastPos = 0L
+    /** When [lastPos] was reported (clock ms) and whether the song was playing then. */
+    private var lastPosAt = 0L
+    private var lastPlaying = false
     /** Brought back after a restart and not played yet: ▶ plays the song it was on ([resume]). */
     var waiting = false
         private set
@@ -136,7 +144,7 @@ class MixedQueue(
     }
 
     /** Plays [pl] from its [start]-th song; [shuffle]: the rest in a random order (old play: Player.shuffle = shuffle). */
-    fun play(pl: UnifiedPlaylists.Playlist, start: Int, shuffle: Boolean) {
+    fun play(pl: UnifiedPlaylists.Playlist, start: Int, shuffle: Boolean, startMs: Long = 0) {
         if (pl.tracks.isEmpty()) return
         active = true
         playlistId = pl.id; name = pl.name; art = pl.coverArt().ifEmpty { null }
@@ -146,7 +154,7 @@ class MixedQueue(
         index = start.coerceIn(0, queue.size - 1)
         this.shuffle = shuffle
         if (shuffle) shuffleRest()
-        playCurrent()
+        playCurrent(startMs)
     }
 
     private fun shuffleRest() {
@@ -278,7 +286,9 @@ class MixedQueue(
         val mine = spotifyExpected.isEmpty() || spotifyExpected == trackId
         val looped = spotifySawPlaying && mine && !paused && durMs > 5000L && lastPos >= durMs - 4000L && posMs < 2000L
         val movedOn = spotifySawPlaying && !mine && trackId.isNotEmpty()
-        val stoppedAtEnd = spotifySawPlaying && paused && mine && (posMs == 0L || (durMs > 5000L && posMs >= durMs - 1500L))
+        val byClock = lastPos + if (lastPlaying) clock() - lastPosAt else 0L
+        val stoppedAtEnd = spotifySawPlaying && paused && mine &&
+            ((posMs == 0L && (durMs <= 0L || byClock >= durMs - END_SLACK_MS)) || (durMs > 5000L && posMs >= durMs - 1500L))
         if (looped || movedOn || stoppedAtEnd) {
             spotifySawPlaying = false
             lastPos = 0L
@@ -287,10 +297,11 @@ class MixedQueue(
             return
         }
         if (!paused && posMs > 500L && mine) spotifySawPlaying = true
-        if (mine) lastPos = posMs
+        if (mine) { lastPos = posMs; lastPosAt = clock(); lastPlaying = !paused }
     }
 
-    private fun playCurrent() {
+    /** [startMs]: where a Spotify song starts (2.10.5, in the play itself: a seek after it came too early). */
+    private fun playCurrent(startMs: Long = 0) {
         waiting = false
         if (!isActive || index !in queue.indices) return
         playGen++
@@ -326,7 +337,7 @@ class MixedQueue(
                     }
                     return
                 }
-                playSpotify(e)
+                playSpotify(e, startMs)
             }
         } finally {
             dispatching = false
@@ -340,12 +351,12 @@ class MixedQueue(
         backend.playLocal(e, sourceUri, name)
     }
 
-    private fun playSpotify(e: Entry) {
+    private fun playSpotify(e: Entry, startMs: Long = 0) {
         spotifyStart = clock()
         spotifyExpected = e.id
         spotifySawPlaying = false
-        lastPos = 0L
-        backend.playSpotify(e.uri)
+        lastPos = startMs; lastPosAt = spotifyStart; lastPlaying = false
+        backend.playSpotify(e.uri, startMs)
     }
 
     private fun playOnSpotifyInstead(e: Entry, gen: Int) {

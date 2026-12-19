@@ -26,19 +26,20 @@ import kotlinx.coroutines.flow.StateFlow
  * 나오는거야"). The cover, the lyrics shown and the list's label open the app there ([WidgetOpen]).
  */
 class NowPlayingCard : AppWidgetProvider() {
-    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
-        // (the process may have just started for this: the snapshot written last time is what is shown, paused; the
-        // lyrics and the list come with the player, a moment later)
-        val w = WidgetSnapshot.read(NowPlayingWidget.prefs(c)).copy(playing = false)
-        val v = views(c, w, NowPlayingWidget.cover(c, w), body(c, CardMode.read(NowPlayingWidget.prefs(c)), w, null))
-        for (id in ids) m.updateAppWidget(id, v)
-        // (while the app runs: drawn again from the player itself)
-        NowPlayingWidget.nudge()
-    }
+    // (since 12-14 THE Siren widget: the card, or the bar when it is made one row high, [WidgetShape])
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids, WidgetShape.CARD)
+
+    /** Resized: the card or the bar for its new size. */
+    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle?) =
+        NowPlayingWidget.resized(c, m, id, WidgetShape.CARD)
 
     companion object {
+        /** The card entries of the widget list: 4 x 4 and (user 12-14 "사이즈별로 호출") 4 x 3, one widget. */
+        internal val PROVIDERS = listOf(NowPlayingCard::class.java, NowPlayingCard43::class.java)
+
         fun ids(c: Context): IntArray = runCatching {
-            AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c, NowPlayingCard::class.java))
+            val m = AppWidgetManager.getInstance(c)
+            PROVIDERS.flatMap { m.getAppWidgetIds(ComponentName(c, it)).asList() }.toIntArray()
         }.getOrDefault(IntArray(0))
 
         /**
@@ -117,11 +118,23 @@ class NowPlayingCard : AppWidgetProvider() {
             runCatching {
                 val shown = w.copy(playing = false)
                 val v = CardLook.views(c, shown, art, shown.positionMs, shown.durationMs, SystemClock.elapsedRealtime(), null)
-                AppWidgetManager.getInstance(c).setWidgetPreview(ComponentName(c, NowPlayingCard::class.java),
+                for (p in PROVIDERS) AppWidgetManager.getInstance(c).setWidgetPreview(ComponentName(c, p),
                     android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, v)
             }
         }
     }
+}
+
+/**
+ * The same widget put down 4 x 3 cells (user 12-14 "같은 위젯인데 걍 사이즈별로 호출할 수 있게 하자": the launcher's app-icon
+ * widget popup did not take the 4 x 4 one). Its own entry in the widget list only; drawn, resized and counted as
+ * [NowPlayingCard] ([NowPlayingCard.PROVIDERS]).
+ */
+class NowPlayingCard43 : AppWidgetProvider() {
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids, WidgetShape.CARD)
+
+    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle?) =
+        NowPlayingWidget.resized(c, m, id, WidgetShape.CARD)
 }
 
 /**

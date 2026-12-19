@@ -31,6 +31,15 @@ class ListFallback(
     private val known: (String) -> Boolean? = { null },
     /** A song Spotify was found not to play on this phone: its rows in the lists say so from then on. */
     private val noted: (String) -> Unit = {},
+    /** Why a song was taken for one Spotify can't play here, or why a jump was not (the self test's stand-in log). */
+    private val say: (String) -> Unit = {},
+    /**
+     * Asks the player itself where its song is now (the page's own state, not its last report). 2.11.1, user 12-15
+     * "strobo의 괴꽃을 넘겨줄때 풀백 넘어가려던거" (self test of the Tab S10+): the song handed over played, Spotify's own
+     * answers said 1.4 s and then 11.8 s, but the page's last report for it was "playing 0.1s" (an earlier one 0.8 s) and
+     * none came after it, so after 8 s it was taken for one stuck at its start and went to YouTube Music.
+     */
+    private val check: () -> Unit = {},
 ) {
     sealed interface Act {
         /**
@@ -59,6 +68,23 @@ class ListFallback(
 
     private fun pass(uri: String) { passed += uri; noted(uri) }
 
+    /**
+     * The list says in so many words that Spotify plays [uri] for this account. 2.10.2, user 12-14 "스포티파이 재생되는걸
+     * 갑자기 넘겨버림" (screenshot: LOOM, every song of it on Spotify here, rows 2 to 9 marked and Nice to Meet You
+     * playing from YouTube Music): Spotify landing somewhere else than the order says (a song added by hand, its own
+     * shuffle, a late or stray state) was read as passing over every song between. A jump over a song the list says
+     * plays is no such sign; only the song's own stall or Spotify's refusal says it can't.
+     */
+    private fun plays(uri: String): Boolean = names(uri)?.let { it.listed && it.playable } == true
+
+    /** The [from]-th to [until]-th songs (either way, [until] left out), one of them listed as playing ([plays]). */
+    private fun anyPlays(from: Int, until: Int): Boolean {
+        val r = if (from <= until) from until until else (until + 1)..from
+        return r.any { it in uris.indices && plays(uris[it]) }
+    }
+
+    private fun no(what: String): Nothing? { say(what); return null }
+
     private var pending = -1
     private var pendingAt = 0L
     private var pendingDir = 0
@@ -72,6 +98,8 @@ class ListFallback(
     private var curPlaying = false
     private var since = 0L
     private var stalled = false
+    private var checkedAt = Long.MIN_VALUE / 2
+    private var checks = 0
     private var dir = 0
     private var dirAt = 0L
 
@@ -168,9 +196,16 @@ class ListFallback(
                 while (i in uris.indices && cant(uris[i]) && known(uris[i]) == false) i++
                 if (i in uris.indices && cant(uris[i]) && known(uris[i]) == true) { handed = true; return Act.StandIn(i, 1, parked = true) }
             }
+            // (2.11.1: a song not heard past its first second for a while: the player is asked where it is, every 2 s,
+            // before it is taken for stuck; its answer comes as a state, which [heardMs] then holds)
+            if (!curPlayed && !stalled && now - since >= CHECK_MS && now - since < STALL_MS && now - checkedAt >= CHECK_EVERY_MS) {
+                checkedAt = now; checks++
+                check()
+            }
             if (!curPlayed && !stalled && now - since >= STALL_MS) {
                 stalled = true
                 pending = -1
+                say("#$curAt stuck at its start ${(now - since) / 1000} s while playing (player asked $checks times): Spotify can't play it here")
                 pass(uri)
                 return standInAt(placeOrAdopt(curAt, uri, null, context, upNext), 1)
             }
@@ -191,20 +226,30 @@ class ListFallback(
         dir = 0
         val at = locate(uri, title, artist, if (asked) p else leftAt + (if (moved < 0) -1 else 1))
         cur = uri; curAt = at; curPos = posMs; curDur = durMs; since = now; stalled = false; handed = false
+        checkedAt = Long.MIN_VALUE / 2; checks = 0
         curPlayed = heardMs >= PLAYED_MS; curPlaying = playing
         if (p >= 0) {
             pending = -1
             if (!asked || at < 0 || at == p || (shuffle && !pendingExact)) return null
-            // (Spotify started another song of the list than the one asked for: that one, and any it went past after it)
+            // (Spotify started another song of the list than the one asked for: that one, and any it went past after it;
+            // 2.10.2: not when the list says Spotify plays one of them)
+            if (if (at > p) anyPlays(p, at) else plays(uris[p])) return no("#$p asked, Spotify played #$at: one between plays on Spotify, left alone")
+            say("#$p asked, Spotify played #$at: " + (if (at > p) "#$p to #${at - 1}" else "#$p") + " taken as not on Spotify here")
             if (at > p) for (i in p until at) pass(uris[i]) else pass(uris[p])
             return if (at > p) firstToFind(p, at, 1, pendingDir) else standInAt(p, pendingDir)
         }
-        if (leftSkipped && moved == 0) {
+        if (leftSkipped && moved == 0 && !plays(left)) {
+            say("#$leftAt left by Spotify without playing it: taken as not on Spotify here")
             pass(left)
             return standInAt(placeOrAdopt(leftAt, left, uri, context, upNext), 1)
         }
         if (shuffle || repeatOne || at < 0 || leftAt < 0) return null
         val d = if (moved != 0) moved else if (leftEnded) 1 else 0
+        if ((d > 0 && at > leftAt + 1) || (d < 0 && at < leftAt - 1)) {
+            val why = if (moved != 0) "after ${if (moved > 0) "⏭" else "⏮"}" else "at the song's end"
+            if (anyPlays(leftAt + d, at)) return no("Spotify went from #$leftAt to #$at $why: one between plays on Spotify, left alone")
+            say("Spotify went from #$leftAt to #$at $why: #${leftAt + d} to #${at - d} taken as not on Spotify here")
+        }
         if (d > 0 && at > leftAt + 1) {
             for (i in leftAt + 1 until at) pass(uris[i])
             return firstToFind(leftAt + 1, at, 1, 1)
@@ -306,6 +351,10 @@ class ListFallback(
     companion object {
         /** A song at its start this long while "playing" can't be played here. */
         const val STALL_MS = 8_000L
+        /** Not heard past its first second this long while "playing": the player is asked where it is ([check]). */
+        const val CHECK_MS = 3_000L
+        /** ... and again this often until [STALL_MS]. */
+        const val CHECK_EVERY_MS = 2_000L
         /** Played: the player itself reported this much of it. */
         const val PLAYED_MS = 1_000L
         /** A song this close to its end hands over to the next song's stand-in. */

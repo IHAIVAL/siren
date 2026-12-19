@@ -130,7 +130,13 @@ class SirenApp : Application() {
         internal set
     /** YouTube Music likes, given to the account when signed in (the app's own like stays either way). */
     lateinit var ytmLikes: com.oneuibook.siren.next.ytm.YtmLikes
+    /** Siren 링크: the user's other Sirens on the same Wi-Fi (hand over, remote). */
+    lateinit var link: com.oneuibook.siren.next.link.Link
         internal set
+    /** Siren 링크 L3: shared playlists, the app's likes and lyric links kept the same on the user's paired Sirens. */
+    val share = com.oneuibook.siren.next.link.LinkShare(this)
+    /** Lyrics linked by hand (kept in files/). */
+    lateinit var lyricPins: com.oneuibook.siren.next.lyrics.LyricsPins
     val io = Executors.newFixedThreadPool(4)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: ListenableFuture<MediaController>? = null
@@ -140,7 +146,9 @@ class SirenApp : Application() {
     /** 폴백 모드 inside the Spotify list playing: which of its songs YouTube Music plays in Spotify's place. */
     private val listFallback = com.oneuibook.siren.next.ytm.ListFallback(SystemClock::elapsedRealtime,
         known = { com.oneuibook.siren.next.ytm.YtmFallback.known(it, SystemClock.elapsedRealtime()) },
-        noted = { com.oneuibook.siren.next.ytm.YtmFallback.noteCant(it) })
+        noted = { com.oneuibook.siren.next.ytm.YtmFallback.noteCant(it) },
+        say = { com.oneuibook.siren.next.ytm.YtmFallback.log.add("list: $it") },
+        check = { spotify.askState() })
     /** A stand-in is being looked up and its song is shown in the player meanwhile: the song shown before it, to put back. */
     private var lookingBack: com.oneuibook.siren.next.state.PlayerState? = null
     private var looking = false
@@ -298,6 +306,14 @@ class SirenApp : Application() {
                 albums = { want -> fb.albumTracks(want, { q -> plain(q).albums }, { id -> c.detail(id, com.oneuibook.siren.next.ytm.YtmKind.ALBUM).tracks }) })
         }
     }
+    /**
+     * Siren 링크 (plan §6, 3): another device's song file this one doesn't have, as the same song on YouTube Music by
+     * 폴백 모드's pick rules (a worker thread); null when there is none.
+     */
+    fun ytmSame(title: String, artist: String, durationMs: Long): com.oneuibook.siren.next.ytm.YtmItem? =
+        (lookUp(com.oneuibook.siren.next.ytm.YtmFallback.Want("link:$title|$artist", title, artist, durationMs))
+            as? com.oneuibook.siren.next.ytm.YtmFallback.Found.Song)?.item
+
     /** One lookup at a time: a song looked up ahead and then wanted at once is asked for once. */
     private val lookLock = Any()
 
@@ -457,7 +473,26 @@ class SirenApp : Application() {
                 main.post { if (::mixed.isInitialized) mixed.onSpotifyState(state.trackId, state.paused, state.positionMs, state.durationMs) { it() } }
             }
             override fun onNoState() = spotify.onSdkLost()
-            override fun onError(kind: String, message: String) = say(getString(R.string.play_device_error, message.ifBlank { kind }))
+            override fun onError(kind: String, message: String) {
+                if (com.oneuibook.siren.next.spotify.PlayReasons.quietPlayerError(kind, spotify.inAppActive) || (kind == "playback_error" && spotify.quietErrors())) {
+                    com.oneuibook.siren.next.playback.EventLogs.connect.add("in-app player $kind, not shown (not playing here)")
+                    return
+                }
+                // (2.10.5: a seek sent while the song still loaded goes again by itself; user "이거 뜨면서 처음으로 돌아감")
+                if (com.oneuibook.siren.next.spotify.PlayReasons.kind(0, "", message) == com.oneuibook.siren.next.spotify.PlayReasons.Kind.REFUSED &&
+                    spotify.retryRefusedSeek()) {
+                    com.oneuibook.siren.next.playback.EventLogs.connect.add("in-app player refused a seek, sent again")
+                    return
+                }
+                // (2.11.1, user 12-15 "갑자기 소리 안나": the player lost its song, e.g. when the phone left the Wi-Fi;
+                // the song is played on it again from where it was, without a word)
+                if (com.oneuibook.siren.next.spotify.PlayReasons.kind(0, "", message) == com.oneuibook.siren.next.spotify.PlayReasons.Kind.LOST_LIST &&
+                    spotify.relist()) {
+                    com.oneuibook.siren.next.playback.EventLogs.connect.add("in-app player lost its song, played again here")
+                    return
+                }
+                say(getString(R.string.play_device_error, playWhy(0, "", message) ?: message.ifBlank { kind }))
+            }
         }
         // a play the user asked for that went nowhere says why on screen (b25 failed silently)
         spotify.onProblem = onProblem@{ p ->
@@ -566,7 +601,9 @@ class SirenApp : Application() {
             val here = spotify.inAppActive && !play.localOwns
             // (a stand-in is being looked up: the song shown is the one looked for, not Spotify's)
             if (looking) return
-            if (t == null || t.id.source != com.oneuibook.siren.next.state.Source.SPOTIFY || !here) { listFallback.away(); return }
+            // (2.11.0: a remote of another Siren plays nothing here: the song shown is that device's)
+            val remoteHere = ::link.isInitialized && link.remote.on
+            if (t == null || t.id.source != com.oneuibook.siren.next.state.Source.SPOTIFY || !here || remoteHere) { listFallback.away(); return }
             val fb = com.oneuibook.siren.next.ytm.YtmFallback
             fun uriOf(x: com.oneuibook.siren.next.state.Track) = "spotify:track:" + x.id.local
             val next = s.upNext.filter { it.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY }
@@ -678,7 +715,9 @@ class SirenApp : Application() {
             val noNet = ci || android.os.Build.FINGERPRINT == "robolectric"
             val country = { appleCountry() }
             val canvasMode = { com.oneuibook.siren.next.art.CanvasStore.Mode.of(prefs.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null)) }
-            val shows = { !noNet && prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.APPLE_MOTION, true) && canvasMode() != com.oneuibook.siren.next.art.CanvasStore.Mode.OFF }
+            // (2.9.5, user 12-14 "영상 끄면 그것도 꺼지는거야": the moving covers' own switch only; Canvas off no longer
+            // turns them off. Off a metered network unless Canvas is set to "항상")
+            val shows = { !noNet && prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.APPLE_MOTION, true) }
             // (b97, user 12-12 "bitchord 구현법을 참고해 걍 안되는건 전부" and "항상" to the card: Apple's catalog with the
             // web player's anonymous token always first (art/AppleWeb.kt, CLAUDE.md's exception), the public page after it)
             val web = com.oneuibook.siren.next.art.AppleWeb
@@ -695,12 +734,9 @@ class SirenApp : Application() {
                     val (url, why, retry) = am.squareAnywhere(album, country(), if (noNet) null else { id, c -> web.albumSquare(id, c, lang) })
                     com.oneuibook.siren.next.art.MotionStore.Look(url, why, retry)
                 },
-                asking = { shows() && !(canvasMode() == com.oneuibook.siren.next.art.CanvasStore.Mode.WIFI && (cm == null || cm.isActiveNetworkMetered)) },
+                asking = { shows() && !(canvasMode() != com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS && (cm == null || cm.isActiveNetworkMetered)) },
                 shows = shows,
-                canvasSaid = { id -> canvas.saidFor(id) },
-                first = { prefs.getBoolean(com.oneuibook.siren.next.settings.Looks.MOTION_FIRST, false) },
                 recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.MotionStore.RECORD))
-            canvas.onAsked = { main.post { motion.follow(store.value) } }
             // (b83 item 8: the notes from the album's public page in the device's language; never a web player token. The
             // Apple Music page's own MusicKit went with Apple Music playback)
             notes = com.oneuibook.siren.next.art.AlbumNotes(java.io.File(filesDir, com.oneuibook.siren.next.art.AlbumNotes.FILE), Executors.newSingleThreadExecutor(),
@@ -725,12 +761,15 @@ class SirenApp : Application() {
         val isrcFind = com.oneuibook.siren.next.lyrics.IsrcFind(LyricsHttp.URL, java.io.File(filesDir, com.oneuibook.siren.next.lyrics.IsrcFind.FILE))
         val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(SyncPick.THREADS), isrcOf, ttmlMisses, isrcFind,
             ytmLyrics = { v -> com.oneuibook.siren.next.ytm.YtmLyrics.read(com.oneuibook.siren.next.ytm.Ytm.catalog, v) })
-        val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"))
+        val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"), com.oneuibook.siren.next.ytm.YtmStream::details)
         // (old L1-B4: another version's lyrics when nothing had any; `lyr_loose`, on by default, no settings row in 0.20.0)
         val loose = com.oneuibook.siren.next.lyrics.Loose(pick.providers, Executors.newFixedThreadPool(4),
             enabled = { prefs.getBoolean(com.oneuibook.siren.next.lyrics.Loose.PREF, true) })
         // (lyrics linked by hand are kept in files/, not the cache: clearing the lyrics cache keeps them, old LyricsPin)
         val pins = com.oneuibook.siren.next.lyrics.LyricsPins(java.io.File(filesDir, "lyrics_pin"))
+        lyricPins = pins
+        // (Siren 링크 L3: after the pins and the link exist)
+        if (!ci) share.install()
         // (a Latin title's own-script one, for Namuwiki and the searches: old LyricsTitle, files/lyrics_titles.json)
         com.oneuibook.siren.next.lyrics.LyricsTitle.file = java.io.File(filesDir, com.oneuibook.siren.next.lyrics.LyricsTitle.FILE)
         // (old LyricsTransMemory: the machine translations made, files/lyrics_trans_mem.json)
@@ -798,7 +837,7 @@ class SirenApp : Application() {
                 if (ci) null else fill.run(q, base, korean && browse.lyrics.koTrans(), key, browse.lyrics.asked(sync = false))
                     ?.let { r -> machineTranslate(r) ?: r }
             })
-        val yt = com.oneuibook.siren.next.lyrics.YouTube(LyricsHttp.URL)
+        val yt = com.oneuibook.siren.next.lyrics.YouTube(LyricsHttp.URL, com.oneuibook.siren.next.ytm.YtmStream::details)
         lyricsLink.captions = { _, video ->
             yt.fromVideo(com.oneuibook.siren.next.lyrics.YouTube.Video(video, video, "", 0L, false), null, korean && browse.lyrics.koTrans())
         }
@@ -977,7 +1016,7 @@ class SirenApp : Application() {
                 val one = song(e) ?: return
                 play.playLocal(listOf(one), 0, sourceUri, title)
             }
-            override fun playSpotify(uri: String) = play.playUris(listOf(uri), 0)
+            override fun playSpotify(uri: String, positionMs: Long) = play.playUris(listOf(uri), 0, positionMs = positionMs)
             override fun playYtm(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, sourceUri: String, title: String) =
                 play.playLocal(listOf(com.oneuibook.siren.next.local.LocalSong.ofYtm(e.id, e.title, e.artist, e.album, e.durationMs, e.art)), 0, sourceUri, title)
             override fun loggedIn() = auth.loggedIn
@@ -1034,6 +1073,9 @@ class SirenApp : Application() {
             override fun changed() { store.update { mixed.overlay(it) } }
         }, SystemClock::elapsedRealtime)
         play.mixed = mixed
+        // (Siren 링크: the user's other Sirens on the same Wi-Fi; off until Settings > 내 Siren 기기)
+        link = com.oneuibook.siren.next.link.Link(this)
+        link.install()
         local.ended = { (mixed.playing(store.value.track?.id) && mixed.onEnded()) || standInEnded() }
         // (a stand-in for a Spotify list's song is that list's: YouTube Music's own up-next is not added after it)
         local.foreign = { mixed.isActive || listFallback.standIn >= 0 }
@@ -1094,6 +1136,8 @@ class SirenApp : Application() {
      * as the fallback, from the playlist / album it plays from when there is one, else as a plain list.
      */
     fun playFromQueue(i: Int) {
+        // (Siren 링크: a remote's row plays on the device it is the remote of)
+        if (::link.isInitialized && link.remote.on) { link.remote.jump(i); return }
         if (mixed.isActive) { mixed.jumpTo(mixed.index + 1 + i); return }
         // (a stand-in plays: the row is the Spotify list's own song)
         standInNow()?.let { k ->
@@ -1137,6 +1181,8 @@ class SirenApp : Application() {
             com.oneuibook.siren.next.spotify.PlayReasons.Kind.CANT_PLAY_THIS -> getString(R.string.why_cant_play_this)
             com.oneuibook.siren.next.spotify.PlayReasons.Kind.NO_MORE_SONGS -> getString(R.string.why_no_more_songs)
             com.oneuibook.siren.next.spotify.PlayReasons.Kind.SIGNED_OUT -> getString(R.string.why_signed_out)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.REFUSED -> getString(R.string.why_player_refused)
+            com.oneuibook.siren.next.spotify.PlayReasons.Kind.LOST_LIST -> getString(R.string.why_player_lost_list)
             null -> null
         }
 }

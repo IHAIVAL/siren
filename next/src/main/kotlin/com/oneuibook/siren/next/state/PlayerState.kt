@@ -186,10 +186,11 @@ enum class RepeatMode { OFF, ALL, ONE }
  * device's kind as Spotify names it, "Speaker", "Computer"…, for its icon).
  */
 data class OutputDevice(val id: String, val name: String, val kind: Kind, val type: String = "") {
-    enum class Kind { THIS_PHONE, BLUETOOTH, WIRED, USB, CONNECT }
+    /** [SIREN]: another Siren of the user's on the same Wi-Fi plays, this one is its remote (Siren 링크, [type] = its form). */
+    enum class Kind { THIS_PHONE, BLUETOOTH, WIRED, USB, CONNECT, SIREN }
 
     /** A remote Connect device plays (the session stays, a local one: the volume keys are the phone's own, 2.5.0 round C1). */
-    val remote: Boolean get() = kind == Kind.CONNECT
+    val remote: Boolean get() = kind == Kind.CONNECT || kind == Kind.SIREN
 
     companion object {
         val THIS_PHONE = OutputDevice("local", "", Kind.THIS_PHONE)

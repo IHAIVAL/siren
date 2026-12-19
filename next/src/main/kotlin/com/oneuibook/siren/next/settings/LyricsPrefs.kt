@@ -75,7 +75,13 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         COVER_PREVIEW("lyrics_scale_cover_preview", false, false, "lyrics_sp_cover_preview", 26f),
         COVER_PAGE("lyrics_scale_cover_page", false, true, "lyrics_sp_cover_page", 26f),
         MAIN_PREVIEW("lyrics_scale_main_preview", true, false, "lyrics_sp_main_preview", MAIN_PREVIEW_SP),
-        MAIN_PAGE("lyrics_scale_main_page", true, true, "lyrics_sp_main_page", MAIN_PAGE_SP);
+        MAIN_PAGE("lyrics_scale_main_page", true, true, "lyrics_sp_main_page", MAIN_PAGE_SP),
+        /**
+         * 2.10.3, user 12-14 "요건 글자 너무 작네ㅡ 이것도 조절기능?" + "ㅇㅇ": the line over the card on a phone on its side
+         * (the pill, b83 item 1), its own size, starting as the cover screen's preview; it was the raised block's
+         * 15.3sp × 1.35 (~21sp) and could not be set.
+         */
+        SIDE_PREVIEW("lyrics_scale_side_preview", false, false, "lyrics_sp_side_preview", 26f);
 
         companion object {
             fun of(main: Boolean, page: Boolean) = entries.first { it.main == main && it.page == page }

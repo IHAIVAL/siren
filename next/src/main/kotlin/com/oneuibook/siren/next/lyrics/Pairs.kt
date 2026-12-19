@@ -67,11 +67,33 @@ object Pairs {
         return t.replace(Regex(" {2,}"), " ").trim()
     }
 
-    /** A heading in a lyrics article (작사, 번역, 출처 …), not a lyric. */
+    /**
+     * A heading in a lyrics article (작사, 번역, 출처 …), not a lyric; also a part's mark on a line of its own ("[Intro]",
+     * "[Verse 1]", "[후렴]"; 3.0.1 N6, back shot's article).
+     */
     fun isMetaLine(s: String): Boolean {
         val t = s.trim()
+        if (PART.matches(t)) return true
         return listOf("작사", "작곡", "편곡", "가수", "발매", "수록", "번역", "출처", "원문", "해석", "편집", "분류:").any { t.startsWith(it) }
     }
+
+    private val PART = Regex("^\\[[^\\[\\]]{1,24}\\]$")
+    private val ROMAJI_WORD = Regex("(?:(?:([kgsztdbphfjmr])(?=\\1)|t(?=ch))?(?:ky|gy|sh|ch|ts|ny|hy|by|py|my|ry|j|f|[kgsztdnhbpmyrwv])?[aeiouāīūēō]|n(?![aeiouy]))+")
+
+    /**
+     * A Japanese line's sound in Latin letters ("kakusanaide oshiete"): Latin only, at least two words, nearly every word
+     * romaji syllables (English words such as "your back shot" are not). 3.0.1 N6: such a line between an original and its
+     * Korean line is its pronunciation, not the next original.
+     */
+    fun isRomajiLine(s: String): Boolean {
+        val words = s.lowercase().split(Regex("[^a-zāīūēō']+")).map { it.replace("'", "") }.filter { it.isNotEmpty() }
+        if (words.size < 2 || s.any { it.isLetter() && it !in 'a'..'z' && it !in 'A'..'Z' && it !in "āīūēōĀĪŪĒŌ" }) return false
+        val ok = words.count { ROMAJI_WORD.matches(it) }
+        return ok * 10 >= words.size * 9
+    }
+
+    /** Kana or kanji in [s] (a Japanese or Chinese line). */
+    fun hasCjk(s: String) = s.any { it in 'ぁ'..'ヿ' || Romaji.isHan(it) }
 
     private val CHROME = listOf("조회수", "구독자", "재생목록", "추천 영상", "추천 문서", "광고", "최근 변경", "최근 토론", "문서로", "편집 요청", "분류:", "틀:", "각주",
         "댓글", "알고리즘", "관련 영상", "다음 동영상", "앨범 정보", "수록곡", "트랙리스트", "뮤직비디오", "ⓒ", "©", "▶", "|", "[편집]")
@@ -98,13 +120,16 @@ object Pairs {
             if (a.length < 2 || a.length > 180 || LyricsText.hasHangul(a) || !hasLetters(a) || isMetaLine(a) || isJunkLine(a)) { i++; continue }
             var j = i + 1
             var ko: String? = null; var pron: String? = null
+            // (3.0.1 N6) a Japanese line's romaji under it, then its Korean line: the romaji is how it sounds
+            var romaji: String? = null
+            if (hasCjk(a) && j + 1 < lines.size && isRomajiLine(lines[j]) && LyricsText.hasHangul(lines[j + 1])) { romaji = lines[j].trim(); j++ }
             while (j < lines.size && j <= i + 2) {
                 val c = lines[j]
                 if (c.length < 2 || c.length > 180 || !LyricsText.hasHangul(c) || isMetaLine(c) || isJunkLine(c)) break
                 if (ko != null) pron = ko
                 ko = c; j++
             }
-            if (ko != null) { out += PageLine(a, ko, pron); i = j } else i++
+            if (ko != null) { out += PageLine(a, ko, pron ?: romaji); i = j } else i++
         }
         return out
     }

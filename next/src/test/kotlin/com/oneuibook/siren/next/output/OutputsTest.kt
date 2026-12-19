@@ -7,6 +7,7 @@ import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.OutputDevice.Kind
 import com.oneuibook.siren.next.ui.Glyph
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -96,5 +97,60 @@ class OutputsTest {
         assertTrue(rows.toString(), rows.any { it is Row.Connect && it.device == locked })
         assertEquals(listOf(Step.Restricted), Outputs.pick(Row.Connect(locked, false), OutputDevice.THIS_PHONE, speaker))
         assertEquals(5000L, Outputs.REFETCH_MS)
+    }
+    // ---- Siren 링크 (docs/SIREN_LINK_PLAN.md §5)
+
+    private val tab = com.oneuibook.siren.next.link.Peer("bbbbbbbb2", "탭 S10+", "TABLET", spotifyDevice = "tabweb", title = "Idol", playing = true)
+    private val tabConnect = Device("tabweb", "Siren Next (갤럭시 탭 S10+)", "Computer")
+    private val remoteOfTab = OutputDevice("bbbbbbbb2", "탭 S10+", Kind.SIREN, "TABLET")
+
+    @Test fun mySirensComeAfterThisPhonesRoutesAndAreNotListedTwice() {
+        val rows = Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tabConnect, tv), "me", sirens = listOf(tab))
+        assertEquals(listOf(Row.Local(null, true), Row.SirenHeader, Row.Siren(tab, false), Row.ConnectHeader, Row.Connect(tv, false), Row.FindBluetooth), rows)
+        // (no Sirens: no header)
+        assertTrue(Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tv), "me").none { it is Row.SirenHeader })
+    }
+
+    /**
+     * 2.11.1 (user 12-15 "와이파이 없는데 저새끼가 왜 떠", the 폴드 울트라 on mobile data): the S20's Siren is not in reach
+     * of the link, and its own Connect device is not listed either; one playing now still is, checked.
+     */
+    @Test fun anotherSirensConnectDeviceIsNotListedOutOfTheLinksReach() {
+        val s20 = Device("s20web", "Siren Next (승원의 S20+)", "Smartphone")
+        val release = Device("relweb", "Siren (갤럭시 탭 S10+)", "Computer")
+        val rows = Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(s20, release, tv), "me")
+        assertEquals(listOf(Row.Connect(tv, false)), rows.filterIsInstance<Row.Connect>())
+        val onS20 = OutputDevice("s20web", s20.name, Kind.CONNECT, "Smartphone")
+        assertEquals(listOf(Row.Connect(s20, true), Row.Connect(tv, false)),
+            Outputs.rows(onS20, listOf(speaker), speaker, listOf(s20, tv), "me").filterIsInstance<Row.Connect>())
+        assertFalse(Outputs.sirenDevice("Sirens of Titan"))
+        assertTrue(Outputs.sirenDevice("Siren Next") && Outputs.sirenDevice("Siren (Galaxy Z Fold6)"))
+    }
+
+    /** 2.10.3 (user 12-14 screenshot): "다른 기기가 없어요" is not said under the user's other Sirens; the request limit still is. */
+    @Test fun noOtherDevicesIsNotSaidUnderMySirens() {
+        val rows = Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, listOf(tabConnect), "me", sirens = listOf(tab))
+        assertTrue(rows.toString(), rows.none { it is Row.ConnectNote })
+        assertTrue(Row.ConnectNote(true) in Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, emptyList(), "me", connectLimited = true, sirens = listOf(tab)))
+        assertTrue(Row.ConnectNote(false) in Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, emptyList(), "me"))
+    }
+
+    @Test fun theSirenThisIsTheRemoteOfIsChecked() {
+        val rows = Outputs.rows(remoteOfTab, listOf(speaker), speaker, null, "me", spotify = false, sirens = listOf(tab))
+        assertEquals(Row.Siren(tab, true), rows.first { it is Row.Siren })
+        assertTrue(rows.filterIsInstance<Row.Local>().none { it.current })
+        assertEquals("탭 S10+", Outputs.label(remoteOfTab, speaker).name)
+        assertEquals(Glyph.DEVICE_TABLET, Outputs.label(remoteOfTab, speaker).glyph)
+    }
+
+    @Test fun sirenPicks() {
+        // something here: it goes there; nothing here: that Siren's remote; nothing anywhere: nothing
+        assertEquals(listOf(Step.Hand(tab)), Outputs.pick(Row.Siren(tab, false), OutputDevice.THIS_PHONE, speaker))
+        assertEquals(listOf(Step.Attach(tab)), Outputs.pick(Row.Siren(tab, false), OutputDevice.THIS_PHONE, speaker, somethingHere = false))
+        assertEquals(emptyList<Step>(), Outputs.pick(Row.Siren(tab.copy(title = "", playing = false), false), OutputDevice.THIS_PHONE, speaker, somethingHere = false))
+        // the one already playing: nothing; this phone while the tab's remote: it comes back (never Spotify's take-here)
+        assertEquals(emptyList<Step>(), Outputs.pick(Row.Siren(tab, true), remoteOfTab, speaker))
+        assertEquals(listOf(Step.GiveBack), Outputs.pick(Row.Local(null, false), remoteOfTab, speaker))
+        assertEquals(listOf(Step.GiveBack, Step.SystemRoute(buds)), Outputs.pick(Row.Local(buds, false), remoteOfTab, speaker))
     }
 }

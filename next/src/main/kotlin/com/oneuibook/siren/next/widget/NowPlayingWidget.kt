@@ -38,14 +38,11 @@ import java.io.File
  * directly, so it can be drawn when the app's process is not running.
  */
 class NowPlayingWidget : AppWidgetProvider() {
-    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
-        // (the process may have just started for this: the snapshot written last time is what is shown)
-        val w = WidgetSnapshot.read(prefs(c))
-        val v = views(c, w, cover(c, w))
-        for (id in ids) m.updateAppWidget(id, v)
-        // (a widget just put on the home screen while the app runs: drawn again from the player itself)
-        nudge()
-    }
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = stored(c, m, ids, WidgetShape.BAR)
+
+    /** Resized: the bar or the card for its new size ([WidgetShape]). */
+    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle?) =
+        resized(c, m, id, WidgetShape.BAR)
 
     companion object {
         const val ACTION_TOGGLE = "com.oneuibook.siren.next.widget.TOGGLE"
@@ -92,18 +89,53 @@ class NowPlayingWidget : AppWidgetProvider() {
             PendingIntent.getActivity(c, 4, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-        private fun ids(c: Context): IntArray = runCatching {
+        internal fun ids(c: Context): IntArray = runCatching {
             AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c, NowPlayingWidget::class.java))
         }.getOrDefault(IntArray(0))
 
-        /**
-         * Follows the player for as long as the app runs: each change of the song, its cover or ▶/⏸ is written to the
-         * snapshot (and the cover file, off the main thread) and drawn, at most every [THROTTLE_MS]. With no widget
-         * on the home screen nothing is written.
-         */
         /** Asks a running app to draw the widget again ([NowPlayingWidget.onUpdate]). */
         private val nudge = kotlinx.coroutines.flow.MutableStateFlow(0)
         internal fun nudge() { nudge.value = nudge.value + 1 }
+
+        /** The app follows the player ([follow]): it draws every widget itself, each in the look for its size. */
+        @Volatile private var following = false
+
+        /**
+         * [ids] (of a provider whose widgets are [unknown] when the launcher gives no size) drawn as the launcher asks:
+         * each in the look for its size, from the snapshot written last time (the process may have just started for
+         * this; the card shows it paused, its lyrics and list come with the player a moment later), then drawn again
+         * from the player itself while the app runs.
+         */
+        internal fun stored(c: Context, m: AppWidgetManager, ids: IntArray, unknown: WidgetShape) {
+            val w = WidgetSnapshot.read(prefs(c))
+            val art = cover(c, w)
+            var bar: RemoteViews? = null
+            var card: RemoteViews? = null
+            for (id in ids) runCatching {
+                m.updateAppWidget(id, when (WidgetShape.of(c, id, unknown)) {
+                    WidgetShape.BAR -> bar ?: views(c, w, art).also { bar = it }
+                    WidgetShape.CARD -> card ?: w.copy(playing = false).let { p ->
+                        NowPlayingCard.views(c, p, art, NowPlayingCard.body(c, CardMode.read(prefs(c)), p, null))
+                    }.also { card = it }
+                })
+            }
+            nudge()
+        }
+
+        /**
+         * A widget resized (user 12-14 "4×1 4×4가 따로가 아니라 걍 사이즈 변경으로"): while the app follows the player it
+         * is drawn again from the player at once, in its new look (a card's lyrics brought to the line sung now);
+         * otherwise from the snapshot.
+         */
+        internal fun resized(c: Context, m: AppWidgetManager, id: Int, unknown: WidgetShape) {
+            if (following) nudge() else stored(c, m, intArrayOf(id), unknown)
+        }
+
+        /**
+         * Follows the player for as long as the app runs: each change of the song, its cover or ▶/⏸ is written to the
+         * snapshot (and the cover file, off the main thread) and drawn, at most every [THROTTLE_MS], each widget in the
+         * look for its size ([WidgetShape]). With no widget on the home screen nothing is written.
+         */
 
         /** [lyr], [next], [from]: what the card's lyrics and queue faces show (null / empty on the other faces: no redraw for them). */
         private class Frame(val snap: WidgetSnapshot, val cover: Bitmap?, val nudge: Int, val mode: CardMode,
@@ -126,6 +158,7 @@ class NowPlayingWidget : AppWidgetProvider() {
         fun follow(c: Context, scope: CoroutineScope, state: StateFlow<PlayerState>, art: StateFlow<Map<TrackId, Art>>,
                    lyrics: StateFlow<Map<TrackId, LyricsFor>>, shownAs: (PlayerState, Lyrics) -> Lyrics, shiftOf: (TrackId) -> Long) {
             val app = c.applicationContext
+            following = true
             scope.launch {
                 var kept = WidgetSnapshot.read(prefs(app))
                 // (the card as the launcher's widget list shows it: once for each start of the app)
@@ -150,7 +183,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                         delay(SETTLE_MS)
                         val f = drawn ?: return@launch
                         val body = cardBody(f, kept)
-                        for (id in NowPlayingCard.ids(app)) runCatching {
+                        for (id in WidgetShape.split(app).second) runCatching {
                             AppWidgetManager.getInstance(app).updateAppWidget(id, NowPlayingCard.views(app, kept, drawnCover, body))
                         }
                     }
@@ -162,6 +195,9 @@ class NowPlayingWidget : AppWidgetProvider() {
                 // the cover last written to the file, and the smaller copy of it the widget is given
                 var written: Bitmap? = null
                 var small: Bitmap? = null
+                // the widgets drawn as cards last time: one that has just become a card (resized) has its lyrics brought
+                // to the line sung now, as a card whose lyrics come up
+                var wereCards = emptySet<Int>()
                 combine(state, art, nudge, lyrics) { s, a, n, l ->
                     val mode = CardMode.read(prefs(app))
                     Frame(WidgetSnapshot.of(s, kept) { com.oneuibook.siren.next.ytm.YtmFallback.isStandIn(it) }, s.track?.id?.let { a[it]?.cover }, n, mode,
@@ -174,13 +210,12 @@ class NowPlayingWidget : AppWidgetProvider() {
                     .conflate()
                     .collect { f ->
                         var w = f.snap
-                        val ids = ids(app)
-                        val cards = NowPlayingCard.ids(app)
+                        val (ids, cards) = WidgetShape.split(app)
                         if (ids.isEmpty() && cards.isEmpty()) {
                             // (no widget: only the words are kept, for a widget put on the home screen later)
                             tick?.cancel(); tick = null
                             playedTick?.cancel(); playedTick = null
-                            settle?.cancel(); settle = null; drawn = null; drawnCover = null
+                            settle?.cancel(); settle = null; drawn = null; drawnCover = null; wereCards = emptySet()
                             w.write(prefs(app)); kept = w; return@collect
                         }
                         val bmp = f.cover
@@ -212,14 +247,17 @@ class NowPlayingWidget : AppWidgetProvider() {
                             // (the list goes to the line sung now when the lyrics come up and when the line or song is another)
                             val move = at != null && (at != lyricAt || face != to)
                             follows = lines != null && lines.synced && w.playing
+                            var scrolled = false
                             for (id in cards) runCatching {
-                                val row = if (move && lines != null) CardLook.scrollTo(lines, NowPlayingCard.heightDp(app, id)) else -1
+                                val row = if (at != null && lines != null && (move || id !in wereCards)) CardLook.scrollTo(lines, NowPlayingCard.heightDp(app, id)) else -1
+                                if (row >= 0) scrolled = true
                                 AppWidgetManager.getInstance(app).updateAppWidget(id, NowPlayingCard.views(app, w, shown, body, row))
                             }
                             face = to; lyricAt = at
                             // (a drawing without a scroll takes the place of one with: a settle still waiting has nothing left to do)
-                            if (move) settleSoon() else { settle?.cancel(); settle = null }
+                            if (scrolled) settleSoon() else { settle?.cancel(); settle = null }
                         } else { face = null; lyricAt = null; settle?.cancel(); settle = null; drawn = null; drawnCover = null }
+                        wereCards = cards.toSet()
                         // (the played part while the song plays: only its length is sent, once a second, screen on)
                         playedAt = CardLook.played(w.positionAt(android.os.SystemClock.elapsedRealtime()), w.durationMs)
                         if (!w.playing || w.durationMs <= 0) { playedTick?.cancel(); playedTick = null } else if (playedTick?.isActive != true) playedTick = scope.launch {
@@ -230,9 +268,11 @@ class NowPlayingWidget : AppWidgetProvider() {
                                 if (per == playedAt) continue
                                 playedAt = per
                                 runCatching {
+                                    // (each widget the step of the layout it was drawn with; one just resized is drawn whole by its nudge)
                                     val m = AppWidgetManager.getInstance(app)
-                                    ids(app).takeIf { it.isNotEmpty() }?.let { m.partiallyUpdateAppWidget(it, CardLook.playedStep(app, false, per)) }
-                                    NowPlayingCard.ids(app).takeIf { it.isNotEmpty() }?.let { m.partiallyUpdateAppWidget(it, CardLook.playedStep(app, true, per)) }
+                                    val (bars, cardsNow) = WidgetShape.split(app)
+                                    bars.takeIf { it.isNotEmpty() }?.let { m.partiallyUpdateAppWidget(it, CardLook.playedStep(app, false, per)) }
+                                    cardsNow.takeIf { it.isNotEmpty() }?.let { m.partiallyUpdateAppWidget(it, CardLook.playedStep(app, true, per)) }
                                 }
                             }
                         }
@@ -248,7 +288,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                                 if (!now.synced || now.lines.isEmpty() || (kept.key to now.at) == lyricAt) continue
                                 lyricAt = kept.key to now.at
                                 val step = CardLook.Body.Lyrics(now.lines, now.at, true, size = CardLyricSize.dp(app))
-                                for (id in NowPlayingCard.ids(app)) runCatching {
+                                for (id in WidgetShape.split(app).second) runCatching {
                                     AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id,
                                         CardLook.lyricStep(app, step, CardLook.scrollTo(step, NowPlayingCard.heightDp(app, id))))
                                 }

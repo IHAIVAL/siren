@@ -442,14 +442,16 @@ private const val RAIL_GAP = 14f
  * together are the button (Apple's "Albums >").
  */
 @Composable
-internal fun MoreTitle(text: String, onMore: (() -> Unit)?, modifier: Modifier = Modifier) {
-    if (onMore == null) { SectionTitle(text, modifier = modifier); return }
+internal fun MoreTitle(text: String, onMore: (() -> Unit)?, modifier: Modifier = Modifier, number: Int = 0, tag: String = TAG_ARTIST_MORE) {
+    if (onMore == null) { SectionTitle(text, number, modifier = modifier); return }
     val look = LocalLook.current
     val ctx = LocalContext.current
     Row(modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.pressable(Press.ROW, onMore).testTag(TAG_ARTIST_MORE)
+        Row(Modifier.pressable(Press.ROW, onMore).testTag(tag)
             .semantics(mergeDescendants = true) { contentDescription = text + ", " + ctx.getString(R.string.show_all) },
             verticalAlignment = Alignment.CenterVertically) {
+            // (a home section's number before it, in the faint colour, as [SectionTitle])
+            if (number > 0) BasicText("$number  ", style = Type.section.copy(color = look.text3), maxLines = 1)
             BasicText(text, style = Type.section.copy(color = look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(BIcon.CHEVRON, look.text, Modifier.padding(start = 2.dp).size(22.dp), size = 17f)
         }

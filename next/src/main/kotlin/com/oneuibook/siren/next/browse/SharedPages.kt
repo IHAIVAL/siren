@@ -175,33 +175,18 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
     fun play(i: Int, shuffle: Boolean = false) {
         if (p.tracks.isEmpty()) m.menu.say(R.string.empty) else a.playShared(p.id, i, shuffle)
     }
-    PageFrame(p.name, padding, onBack = { m.back() }) {
+    // (2.10.5, user 12-14 "공용 플리에 … 커버 보여주는 UI가 구버전": the album page's look ([CoverPageFrame], [AlbumHead]):
+    // the page in the cover's colour, the cover across the top (left of the names on a wide page), the round back and ⋮;
+    // the counts of each source (or the description) under the name, shuffle · play)
+    val cover = p.coverArt().ifEmpty { null }
+    CoverPageFrame(m, p.name, cover, padding, { RoundBarButton(BIcon.MORE_V, "more") { menuOpen = true } }) { form ->
         item(key = "head") {
             // (b97, user 12-13 "공용플리에 이 개좆같은 애니메이션 남아있네": laid out for the width the page has on the split's
-            // way, as the other pages' heads; it kept the whole window's width and jumped to the half's when the player was there)
-            BoxWithConstraints(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current).testTag(SharedPages.TAG_DETAIL)) {
-                val s = min(228.dp, maxWidth - 120.dp)
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Art(p.coverArt().ifEmpty { null }, Modifier.padding(top = 8.dp).size(s).shadow(10.dp, RoundedCornerShape(14.dp)),
-                        RoundedCornerShape(14.dp), px = 640, glyph = BIcon.QUEUE)
-                    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.width(40.dp))
-                        BasicText(p.name, Modifier.weight(1f), style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, color = look.text,
-                            textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, { menuOpen = true }), size = 18f)
-                    }
-                    BasicText(SharedPages.counts(p, localName) ?: p.desc.ifEmpty { stringResource(R.string.upl_subtitle) },
-                        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp),
-                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium, color = look.accent, textAlign = TextAlign.Center), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp)) {
-                        PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) { play(0) }
-                        Spacer(Modifier.width(12.dp))
-                        PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(48.dp)) {
-                            play((Math.random() * p.tracks.size).toInt(), true)
-                        }
-                    }
-                }
+            // way, as the other pages' heads)
+            Box(Modifier.fillMaxWidth().splitWidth(form.move).testTag(SharedPages.TAG_DETAIL)) {
+                AlbumHead.Head(cover, null, p.name, "", SharedPages.counts(p, localName) ?: p.desc.ifEmpty { stringResource(R.string.upl_subtitle) },
+                    null, form.wideSide, form.narrowW, form.wideness, {}, null,
+                    { play(0) }, { play((Math.random() * p.tracks.size).toInt(), true) }, null)
             }
         }
         // (user 12-13 "공용플리 직접 곡추가 기능 => 바로 검색메뉴 호출해서 체크후 추가하기": search opens with check boxes)
@@ -304,12 +289,22 @@ private fun AddSongsRow(onClick: () -> Unit) {
 @Composable
 private fun SharedRow(it: BrowseItem, badge: Source, liked: Boolean, gone: Boolean, onClick: () -> Unit, onMore: () -> Unit) {
     val look = LocalLook.current
+    // (2.10.5, user 12-14 "공용 플리에 재생중 표기 없음": the player's song wears the other lists' mark, four bars over its
+    // picture, moving while it plays, and its title in the accent ([TrackRow]))
+    val now = LocalNowPlaying.current
+    val active = now?.matches(it) == true
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = onMore).padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
+        Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+            Art(it.image, Modifier.size(46.dp), RoundedCornerShape(13.dp), px = 160)
+            if (active) {
+                Box(Modifier.size(46.dp).background(Color(0x73000000), RoundedCornerShape(13.dp)))
+                PlayingBars(now!!.playing, Color.White, Modifier.size(46.dp))
+            }
+        }
         Column(Modifier.weight(1f).padding(start = 15.dp, end = 6.dp)) {
             // (a file that can't be played now: both lines in the faint colour, the row otherwise as it is)
-            BasicText(it.title, style = Type.rowTitle.copy(color = if (gone) look.text3 else look.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(it.title, style = Type.rowTitle.copy(color = when { gone -> look.text3; active -> look.accent; else -> look.text }), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(it.subtitle, Modifier.padding(top = 3.5.dp), style = Type.rowSub.copy(color = if (gone) look.text3 else look.text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp), size = 16f)

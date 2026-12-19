@@ -85,7 +85,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; else -> R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -112,6 +112,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "pregen_gaps" -> PregenGapsPage()
                     "pregen_made" -> PregenMadePage()
                     "art_change" -> ArtChangePage(m)
+                    "link" -> LinkSettings()
                     else -> Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -128,6 +129,9 @@ private fun Main(m: BrowseModel) {
     Group(null) {
         val main = if (Accounts.main(m) == com.oneuibook.siren.next.state.Source.YTM) "YouTube Music" else "Spotify"
         GroupRow(stringResource(R.string.set_account), BIcon.PROFILE, stringResource(R.string.acc_main_value, main), { go("accounts") })
+        // (Siren 링크: the user's other Sirens on the same Wi-Fi)
+        val link = (LocalContext.current.applicationContext as com.oneuibook.siren.next.SirenApp).link
+        GroupRow(stringResource(R.string.link_title), BIcon.DEVICE, linkValue(link), { go("link") })
     }
     Group(stringResource(R.string.set_application)) {
         GroupRow(stringResource(R.string.set_general), BIcon.SETTINGS, onClick = { go("general") })

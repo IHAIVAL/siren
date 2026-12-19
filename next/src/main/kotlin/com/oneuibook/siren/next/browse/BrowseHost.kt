@@ -172,5 +172,6 @@ internal fun Page(m: BrowseModel, a: BrowseActions, r: Route, padding: PaddingVa
         is Route.Recap -> RecapPage(m, a, r, padding)
         is Route.Settings -> com.oneuibook.siren.next.settings.SettingsPage(m, a, r.page, padding)
         is Route.Shared -> if (r.id == null) SharedListPage(m, a, padding) else SharedDetailPage(m, a, r.id, padding)
+        is Route.Recent -> RecentAllPage(m, padding)
     }
 }

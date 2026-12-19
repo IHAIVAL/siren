@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.output
 
+import com.oneuibook.siren.next.link.Peer
 import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.ui.Glyph
@@ -22,6 +23,9 @@ object Outputs {
         /** No Connect device to show, or the list could not be loaded ([limited]: Spotify's request limit). */
         data class ConnectNote(val limited: Boolean) : Row
         data object FindBluetooth : Row
+        /** Siren 링크: "내 Siren 기기", the user's other Sirens on the same Wi-Fi. */
+        data object SirenHeader : Row
+        data class Siren(val peer: Peer, val current: Boolean) : Row
     }
 
     /** What picking a row does, in order. */
@@ -39,6 +43,12 @@ object Outputs {
         data object BluetoothSettings : Step
         /** N4: a device Spotify lists as not controllable here (`is_restricted`): said, nothing sent. */
         data object Restricted : Step
+        /** Siren 링크: what plays here goes on on [peer]; this device becomes its remote. */
+        data class Hand(val peer: Peer) : Step
+        /** Siren 링크: nothing plays here and [peer] plays: this device becomes its remote, nothing moves. */
+        data class Attach(val peer: Peer) : Step
+        /** Siren 링크: the Siren this device is the remote of hands its playback back here. */
+        data object GiveBack : Step
     }
 
     /** N4: while the list is open it is read once more this much later, so a device just switched on shows up. */
@@ -57,6 +67,8 @@ object Outputs {
         inAppId: String?,
         connectLimited: Boolean = false,
         spotify: Boolean = true,
+        /** Siren 링크: the user's other Sirens reachable now. */
+        sirens: List<Peer> = emptyList(),
     ): List<Row> {
         val here = !output.remote
         val others = routes.filter { it.kind != OutputDevice.Kind.THIS_PHONE }
@@ -65,15 +77,30 @@ object Outputs {
         val out = ArrayList<Row>()
         out += Row.Local(null, here && onSpeaker)
         others.forEach { r -> out += Row.Local(r, here && !onSpeaker && same(r, systemRoute)) }
+        if (sirens.isNotEmpty()) {
+            out += Row.SirenHeader
+            sirens.forEach { p -> out += Row.Siren(p, output.kind == OutputDevice.Kind.SIREN && output.id == p.id) }
+        }
+        // (a Siren of the list is not listed again as its Spotify Connect device)
+        val sirenDevices = sirens.mapNotNull { it.spotifyDevice.ifEmpty { null } }.toSet()
         if (spotify) {
             out += Row.ConnectHeader
-            val list = connect.orEmpty().filter { it.id != inAppId }
-            if (list.isEmpty()) out += Row.ConnectNote(connectLimited)
+            // (2.11.1, user 12-15 "와이파이 없는데 저새끼가 왜 떠", the S20's "Siren Next (승원의 S20+)" listed on mobile data:
+            // a Siren is reached through Siren 링크 only (2.11.0 dropped the Spotify transfer between Sirens), so another
+            // Siren's own Connect device is never a row, unless it is the one playing now)
+            val list = connect.orEmpty().filter { it.id != inAppId && it.id !in sirenDevices &&
+                !(sirenDevice(it.name) && !(output.remote && it.id == output.id)) }
+            // (2.10.3, user 12-14 screenshot: "다른 기기가 없어요" under the user's other Sirens listed just above it: said
+            // only when there is no other device at all; Spotify's request limit is still said)
+            if (list.isEmpty() && (connectLimited || sirens.isEmpty())) out += Row.ConnectNote(connectLimited)
             list.forEach { d -> out += Row.Connect(d, output.remote && d.id == output.id) }
         }
         out += Row.FindBluetooth
         return out
     }
+
+    /** A Siren app's own Connect device, by the name it registers ("Siren Next (Galaxy S20+)", "Siren (…)"). */
+    internal fun sirenDevice(name: String): Boolean = Regex("^Siren( Next)?( \\(.*\\))?$").matches(name.trim())
 
     private fun same(a: Route, b: Route?) = b != null && (a.id == b.id || (a.kind == b.kind && a.name.trim().equals(b.name.trim(), true)))
 
@@ -85,10 +112,13 @@ object Outputs {
      */
     fun pick(row: Row, output: OutputDevice, systemRoute: Route?,
              /** b83 item 12: an on-device song plays: its player is sent to the route itself. */
-             localSong: Boolean = false): List<Step> = when (row) {
+             localSong: Boolean = false,
+             /** Siren 링크: a song is loaded here (playing or paused) that could be handed over. */
+             somethingHere: Boolean = true): List<Step> = when (row) {
         is Row.Local -> {
             val steps = ArrayList<Step>()
-            if (output.remote) steps += Step.TakeHere
+            if (output.kind == OutputDevice.Kind.SIREN) steps += Step.GiveBack
+            else if (output.remote) steps += Step.TakeHere
             val onSpeaker = systemRoute == null || systemRoute.kind == OutputDevice.Kind.THIS_PHONE
             val wantSpeaker = row.route == null
             val already = if (wantSpeaker) onSpeaker else same(row.route!!, systemRoute)
@@ -101,15 +131,26 @@ object Outputs {
             else -> listOf(Step.Transfer(row.device))
         }
         Row.FindBluetooth -> listOf(Step.BluetoothSettings)
-        Row.ConnectHeader, is Row.ConnectNote -> emptyList()
+        is Row.Siren -> when {
+            row.current -> emptyList()
+            // (nothing here and that Siren has a song: its remote, nothing moved; else what is here (also another Siren's
+            // song this one is the remote of) goes on there)
+            !somethingHere -> if (row.peer.title.isNotEmpty()) listOf(Step.Attach(row.peer)) else emptyList()
+            else -> listOf(Step.Hand(row.peer))
+        }
+        Row.ConnectHeader, is Row.ConnectNote, Row.SirenHeader -> emptyList()
     }
 
     /** The label of where the sound is now (§4): the Connect device, else the system's local route, else this phone. */
     fun label(output: OutputDevice, systemRoute: Route?, phone: Glyph = Glyph.DEVICE_PHONE): OutputLabel = when {
+        output.kind == OutputDevice.Kind.SIREN -> OutputLabel(output.name, sirenGlyph(output.type))
         output.remote -> OutputLabel(output.name, connectGlyph(output.type, output.name))
         systemRoute != null && systemRoute.kind != OutputDevice.Kind.THIS_PHONE -> OutputLabel(systemRoute.name, routeGlyph(systemRoute))
         else -> OutputLabel("", phone)
     }
+
+    /** Another Siren's icon by the form it says it is (a [DeviceForm.Form] name). */
+    fun sirenGlyph(form: String): Glyph = DeviceForm.glyph(runCatching { DeviceForm.Form.valueOf(form) }.getOrDefault(DeviceForm.Form.PHONE))
 
     /**
      * A Connect device's icon by the type Spotify reports; another Siren (reported "Computer", as every web player) by

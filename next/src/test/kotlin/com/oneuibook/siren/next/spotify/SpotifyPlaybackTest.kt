@@ -766,6 +766,144 @@ class SpotifyPlaybackTest {
         assertTrue(dev.calls.isEmpty())
     }
 
+    /**
+     * 2.10.3 (user 12-14, S20 → Tab → Fold "그 후론 재생기기 안넘겨지고 s20에서만 나옴", "처음부터 재생됨"; the Fold's self test
+     * logged "new play to Computer/…"): a song handed over from another Siren plays on THIS phone's player even while
+     * Spotify names another device playing, and starts where it was in the same request (no seek sent after it).
+     */
+    @Test fun handedOverSongPlaysHereFromItsPlace() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "S20", "Siren (Galaxy S20)")) }
+        pb.refresh(force = true)
+        assertTrue(store.value.playback.playing)
+        sent.clear(); dev.calls.clear()
+        pb.playContext("spotify:album:AL", "spotify:track:T1", listOf("spotify:track:T1", "spotify:track:T2"), 0, positionMs = 61_000, here = true)
+        val play = sent.first { it.startsWith("PUT /me/player/play") }
+        assertTrue(play, play.startsWith("PUT /me/player/play?device_id=PHONE"))
+        assertTrue(play, play.contains("\"position_ms\":61000"))
+        assertTrue(sent.toString(), sent.none { it.contains("/me/player/seek") })
+        assertTrue(dev.calls.toString(), "wake" in dev.calls)
+        // the list form carries it too
+        sent.clear()
+        pb.playUris(listOf("spotify:track:A", "spotify:track:B"), 1, positionMs = 5_000, here = true)
+        val p2 = sent.first { it.startsWith("PUT /me/player/play") }
+        assertTrue(p2, p2.startsWith("PUT /me/player/play?device_id=PHONE") && p2.contains("\"position_ms\":5000") && p2.contains("\"position\":1"))
+        // an ordinary play keeps item 23 (goes to the device playing) and sends no position
+        routes["GET /me/player?"] = { HttpResponse(200, player("T1", "TV", "TV")) }
+        pb.refresh(force = true)
+        sent.clear()
+        pb.playUris(listOf("spotify:track:A"), 0)
+        val p3 = sent.first { it.startsWith("PUT /me/player/play") }
+        assertTrue(p3, p3.startsWith("PUT /me/player/play?device_id=TV") && !p3.contains("position_ms"))
+    }
+
+    /**
+     * 2.10.3 (user 12-14 "이 기기가 한번 뜨면 안바뀌네"): this phone's player pausing with no command from here (another
+     * Siren took the song) asks once where it went, and the player names that device; a pause pressed here asks nothing.
+     */
+    @Test fun aPauseNobodyAskedForAsksWhereItWent() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren (Galaxy S20)")) }
+        pb.refresh(force = true)
+        pb.onSdkState(sdk("T1", 10_000))
+        assertTrue(pb.inAppActive)
+        // pressed here: no question
+        clock += 10_000
+        pb.toggle()
+        clock += 200
+        sent.clear()
+        pb.onSdkState(sdk("T1", 10_200, paused = true))
+        runTimers(clock + SpotifyPlayback.REFRESH_MIN_MS)
+        assertTrue(sent.toString(), sent.none { it.startsWith("GET /me/player?") })
+        // playing again, then taken by the Fold's Siren: the page only says paused
+        clock += 10_000
+        pb.toggle()
+        clock += 200
+        pb.onSdkState(sdk("T1", 10_400))
+        clock += 10_000
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "FOLD", "Siren (Galaxy Z Fold6)")) }
+        sent.clear()
+        pb.onSdkState(sdk("T1", 20_000, paused = true))
+        runTimers(clock + SpotifyPlayback.REFRESH_MIN_MS)
+        assertEquals(sent.toString(), 1, sent.count { it.startsWith("GET /me/player?") })
+        assertEquals("Siren (Galaxy Z Fold6)", store.value.output.name)
+        assertFalse(pb.inAppActive)
+    }
+
+    /**
+     * 2.10.5 (user 12-14 "이거 뜨면서 처음으로 돌아감", S20 self test 23:19: states "playing 0.0s" ×6, then seek(8253), then
+     * "playing 1.1s"): a handed-over song counts as playing here only once its place moves on; a seek the player refused
+     * while the song still loaded goes once more a second later, further on by the time passed, and the error is not said.
+     */
+    @Test fun aSongStillLoadingIsNotPlayingYetAndARefusedSeekGoesAgainOnce() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren (Galaxy S20)")) }
+        pb.refresh(force = true)
+        val since = clock
+        clock += 100
+        pb.onSdkState(sdk("T1", 0))
+        pb.onSdkState(sdk("T1", 0))
+        assertFalse("loading: \"playing 0.0s\" is not playing yet", pb.playsHere("T1", since))
+        clock += 1_000
+        pb.onSdkState(sdk("T1", 1_100))
+        assertTrue(pb.playsHere("T1", since))
+        assertFalse("another song", pb.playsHere("T2", since))
+
+        assertFalse("no seek of ours: the error is said", pb.retryRefusedSeek())
+        dev.calls.clear()
+        pb.seek(8_253)
+        clock += 300
+        assertTrue(pb.retryRefusedSeek())
+        runTimers(clock + SpotifyPlayback.SEEK_RETRY_MS)
+        assertEquals(dev.calls.toString(), listOf("seek 8253", "seek ${8_253 + 300 + SpotifyPlayback.SEEK_RETRY_MS}"), dev.calls.filter { it.startsWith("seek") })
+        assertFalse("once: a second refusal is said", pb.retryRefusedSeek())
+        // a seek refused long after it was sent is not ours to send again
+        pb.seek(20_000)
+        clock += SpotifyPlayback.SEEK_RETRY_WINDOW_MS + 1
+        assertFalse(pb.retryRefusedSeek())
+    }
+
+    /**
+     * 2.11.1 (user 12-15 "갑자기 소리 안나", toast "Cannot perform operation; no list was loaded." after leaving the Wi-Fi):
+     * this phone's player lost its song while the player still shows it playing here: it is played there again, from
+     * where the bar is; once in a while only, and never for a song paused or playing elsewhere.
+     */
+    @Test fun aSongThePlayerLostIsPlayedOnItAgainFromWhereItWas() {
+        assertEquals(PlayReasons.Kind.LOST_LIST, PlayReasons.kind(0, "", "Cannot perform operation; no list was loaded."))
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "PHONE", "Siren (Galaxy S20)")) }
+        pb.refresh(force = true)
+        sent.clear()
+        clock += 2_000
+        assertTrue(pb.relist())
+        val play = sent.firstOrNull { it.startsWith("PUT /me/player/play") }
+        assertTrue(sent.toString(), play != null && "device_id=PHONE" in play && "spotify:track:T1" in play && "\"position_ms\":" in play)
+        val at = org.json.JSONObject(play!!.substringAfter(' ').substringAfter(' ')).getLong("position_ms")
+        assertTrue("from where it was: $at", at >= 5_000)
+        assertFalse("not again at once", pb.relist())
+        // (on another device: nothing here to play again)
+        clock += SpotifyPlayback.RELIST_MS + 1
+        pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab")), clock)
+        assertFalse(pb.relist())
+    }
+
+    /** 2.10.3: a hand-over transfer Spotify refuses at once goes back to the caller (no "couldn't move" note); play as asked. */
+    @Test fun refusedTransferGoesToTheCaller() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        var refused = 0
+        routes["PUT /me/player"] = { HttpResponse(404, """{"error":{"status":404,"message":"Device not found"}}""") }
+        pb.transfer(Device("FOLD", "Siren (Galaxy Z Fold6)", "Computer"), play = true) { refused++ }
+        assertEquals(1, refused)
+        assertTrue(problems.toString(), problems.none { it.code == SpotifyPlayback.TRANSFER_FAILED })
+        routes.remove("PUT /me/player")
+        sent.clear()
+        pb.transfer(Device("FOLD", "Siren (Galaxy Z Fold6)", "Computer"), play = false) { refused++ }
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player ") && it.contains("\"device_ids\":[\"FOLD\"]") && it.contains("\"play\":false") })
+        assertEquals(1, refused)
+    }
+
     /** Item 23 A2: an answer older than 10 s is checked first; nothing playing there any more → this phone (b27 kept). */
     @Test fun item23StaleRemoteIsCheckedFirst() {
         dev.ready = true; dev.deviceId = "PHONE"

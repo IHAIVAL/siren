@@ -92,7 +92,7 @@ class PlayerMenus(
         val build = { connect: List<com.oneuibook.siren.next.spotify.Device>?, limited: Boolean ->
             val s = app.store.value
             val local = app.routes.now.value
-            val rows = Outputs.rows(s.output, local.routes, local.current, connect, SpotifyWebDevice.deviceId, limited, spotify)
+            val rows = Outputs.rows(s.output, local.routes, local.current, connect, SpotifyWebDevice.deviceId, limited, spotify, app.link.peers.value)
             val e = ArrayList<MenuEntry>()
             for (r in rows) when (r) {
                 is Outputs.Row.Local -> {
@@ -110,6 +110,9 @@ class PlayerMenus(
                 is Outputs.Row.ConnectNote -> e += MenuEntry(str(if (r.limited) R.string.output_limit else R.string.output_no_devices))
                 Outputs.Row.FindBluetooth -> e += MenuEntry(str(R.string.output_find_bt), glyph = Glyph.BLUETOOTH) { pick(r) }
                 Outputs.Row.ConnectHeader -> {}
+                // (Siren 링크: the user's other Sirens; the one this device is the remote of is checked)
+                Outputs.Row.SirenHeader -> e += MenuEntry(str(R.string.link_title))
+                is Outputs.Row.Siren -> e += MenuEntry(r.peer.name, glyph = Outputs.sirenGlyph(r.peer.form), checked = r.current, checkable = true) { pick(r) }
             }
             if (spotify) e += MenuEntry(str(R.string.open_spotify_app), BIcon.LINK) { ItemMenu.openInSpotify(activity, "spotify:") }
             e
@@ -129,13 +132,16 @@ class PlayerMenus(
 
     private fun pick(row: Outputs.Row) {
         val s = app.store.value
-        for (step in Outputs.pick(row, s.output, app.routes.now.value.current, s.track?.id?.source?.phonePlayer == true)) when (step) {
+        for (step in Outputs.pick(row, s.output, app.routes.now.value.current, s.track?.id?.source?.phonePlayer == true, s.track != null)) when (step) {
             Outputs.Step.TakeHere -> app.spotify.takeHere()
             is Outputs.Step.Transfer -> app.spotify.transfer(step.device)
             is Outputs.Step.SystemRoute -> app.routes.switchTo(activity, step.route)
             is Outputs.Step.Prefer -> app.routes.prefer(step.route)
             Outputs.Step.BluetoothSettings -> LocalRoutes.bluetoothSettings(activity)
             Outputs.Step.Restricted -> android.widget.Toast.makeText(activity, R.string.output_restricted, android.widget.Toast.LENGTH_SHORT).show()
+            is Outputs.Step.Hand -> app.link.hand(step.peer)
+            is Outputs.Step.Attach -> app.link.attach(step.peer)
+            Outputs.Step.GiveBack -> app.link.giveBack()
         }
     }
 
@@ -198,7 +204,11 @@ class PlayerMenus(
         if (item != null && ItemMenu.webUrl(uri) != null) e += MenuEntry(str(R.string.share), BIcon.LINK) { if (!ItemMenu.share(activity, item)) menu.say(R.string.action_failed) }
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
         // (Canvas, T3: on every screen, only for a song with a clip; the two-column player has no tap for it)
-        if ((app.canvas.ready.value[t.id] ?: app.motion.ready.value[t.id]) != null && com.oneuibook.siren.next.settings.CanvasLook.clipsOn()) {
+        // (2.9.5: a Canvas clip under the Canvas setting, a moving cover under its own switch)
+        val canvasHere = app.canvas.ready.value[t.id] != null && com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
+        val motionHere = app.motion.ready.value[t.id] != null && com.oneuibook.siren.next.settings.Looks.appleMotion &&
+            !com.oneuibook.siren.next.settings.CanvasLook.offForNow
+        if (canvasHere || motionHere) {
             val covered = t.id in app.canvas.covers.value
             e += MenuEntry(str(if (covered) R.string.canvas_show_clip else R.string.canvas_show_cover), if (covered) BIcon.VIDEO else BIcon.ALBUM) {
                 app.canvas.showCover(t.id, !covered)

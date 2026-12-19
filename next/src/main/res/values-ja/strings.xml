@@ -55,6 +55,8 @@
     <string name="why_cant_play_this">今は再生できない曲またはリストです</string>
     <string name="why_no_more_songs">スキップできる曲がありません</string>
     <string name="why_signed_out">Spotifyのログインが切れました。もう一度ログインしてください</string>
+    <string name="why_player_refused">プレーヤーがその操作を受け付けませんでした。再生が別のデバイスに移っている途中かもしれません</string>
+    <string name="why_player_lost_list">プレーヤーが再生中の曲を失いました。もう一度再生を押してください</string>
     <string name="play_no_sound_unknown">理由不明</string>
     <string name="relogin_streaming">アプリ内で直接再生するには、設定 › アカウントで「再連携」を押してください。</string>
     <string name="lyrics_hook">歌詞を手動で設定</string>

@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import org.robolectric.RuntimeEnvironment
 import com.mocharealm.accompanist.lyrics.ui.LyricsHooks
+import com.mocharealm.accompanist.lyrics.ui.internal.rendering.captionLitAt
+import com.mocharealm.accompanist.lyrics.ui.internal.rendering.CAPTION_PART
 import com.mocharealm.accompanist.lyrics.ui.internal.rendering.drawCaption
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -56,11 +58,11 @@ class CaptionLitTest {
     }
 
     /** The caption "가나다라마바사아자차" drawn white on black with [k] of it sung: the picture and the layers opened. */
-    private fun draw(k: Float): Pair<Bitmap, Int> {
+    private fun draw(k: Float, text: String = "가나다라마바사아자차"): Pair<Bitmap, Int> {
         val ctx = RuntimeEnvironment.getApplication()
         val density = Density(2f)
         val measurer = TextMeasurer(createFontFamilyResolver(ctx), density, LayoutDirection.Ltr)
-        val layout = measurer.measure("가나다라마바사아자차", TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold), constraints = Constraints(maxWidth = 2000))
+        val layout = measurer.measure(text, TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold), constraints = Constraints(maxWidth = 2000))
         val w = layout.size.width + 20; val h = layout.size.height
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLACK) }
         val c = Counting(bmp)
@@ -85,5 +87,53 @@ class CaptionLitTest {
         val (probe, _) = draw(0.3f)
         assertTrue("probe: nothing lit", bright(probe, 0, w, 200) == 0)
         assertTrue("probe: drawn dim", bright(probe, 0, w / 5, 25) > 20)
+    }
+
+    /**
+     * 2.10.5 (user "sing 켰을때 번역이랑 새트로 단어추종됨", "번역이랑 발음줄을 하나로 봐서 추종함"): with Sing on the caption is
+     * the translation and the pronunciation on two lines; each follows the sung line on its own, by the same share, so
+     * half sung lights the first half of both, never all of the translation and then the pronunciation.
+     */
+    @Test fun translationAndPronunciationFollowEachOnTheirOwn() {
+        // (the pronunciation begins at the app's mark, CAPTION_PART, right after the line break: LyricsAcc.caption)
+        val text = "가나다라마바사아자차\n${CAPTION_PART}카타파하가나다라마바"
+        assertEquals(5.5f, captionLitAt(text, 0, 0.5f), 0.01f)
+        assertEquals(16.5f, captionLitAt(text, 11, 0.5f), 0.01f)
+        assertEquals(11f, captionLitAt(text, 11, 0f), 0.01f)
+        assertEquals(22f, captionLitAt(text, 11, 1f), 0.01f)
+        // (one paragraph: as before, the share of the whole)
+        assertEquals(3f, captionLitAt("가나다라마바사아자차", 0, 0.3f), 0.01f)
+        // (drawn: at 0.3 the second line's first letters are lit and its last ones dim)
+        val (b, _) = draw(0.3f, text)
+        val w = b.width; val h = b.height
+        val second = Bitmap.createBitmap(b, 0, h / 2, w, h - h / 2)
+        val first = Bitmap.createBitmap(b, 0, 0, w, h / 2)
+        assertTrue("the pronunciation's first letters lit", bright(second, 0, w / 5, 200) > 20)
+        assertTrue("the pronunciation's last letters not lit", bright(second, w * 3 / 5, w, 200) == 0)
+        assertTrue("the translation's last letters not lit", bright(first, w * 3 / 5, w, 200) == 0)
+    }
+
+    /**
+     * 2.11.3 (user, screen recording "번역이 두줄인걸 왜 동시에 싱크 따라가고"): a translation the library balanced onto two
+     * rows (its own line break, no CAPTION_PART) fills as one text: its first row left to right, then its second; 2.10.5
+     * lit both rows by the same share at once.
+     */
+    @Test fun aTranslationOnTwoRowsFillsItsFirstRowThenItsSecond() {
+        val text = "가나다라마바사아자차\n카타파하가나다라마바"
+        assertEquals(6.3f, captionLitAt(text, 0, 0.3f), 0.01f)
+        assertEquals("the second row's own share is not taken", 6.3f, captionLitAt(text, 11, 0.3f), 0.01f)
+        val (early, _) = draw(0.3f, text)
+        val w = early.width; val h = early.height
+        val first = Bitmap.createBitmap(early, 0, 0, w, h / 2)
+        val second = Bitmap.createBitmap(early, 0, h / 2, w, h - h / 2)
+        assertTrue("the first row's first letters lit", bright(first, 0, w / 5, 200) > 20)
+        assertEquals("nothing of the second row lit yet", 0, bright(second, 0, w, 200))
+        assertTrue("the second row drawn dim", bright(second, 0, w / 5, 25) > 20)
+        val (late, _) = draw(0.8f, text)
+        val first2 = Bitmap.createBitmap(late, 0, 0, w, h / 2)
+        val second2 = Bitmap.createBitmap(late, 0, h / 2, w, h - h / 2)
+        assertTrue("the first row all lit", bright(first2, w * 3 / 5, w, 200) > 20)
+        assertTrue("the second row's first letters lit", bright(second2, 0, w / 5, 200) > 20)
+        assertEquals("the second row's last letters not yet", 0, bright(second2, w * 4 / 5, w, 200))
     }
 }

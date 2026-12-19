@@ -4,6 +4,9 @@ import com.oneuibook.siren.next.spotify.HttpResponse
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
@@ -481,6 +484,33 @@ class BrowseDataTest {
         assertEquals(listOf("p1", "zz", "liked", "al_t3", "al_t4", "al_t5", "al_t6"), l.map { it.id })
         assertEquals("the playlist's name from Spotify", "드라이브", l[0].title)
         assertEquals("a place Spotify won't read: what was seen", "Seen Album", l[1].title)
+    }
+
+    /**
+     * 2.11.3 (user 12-15 "웹 플리를 가져오나 커버 실종", J-Pop Mix from home: King Gnu's album as its head, the English
+     * name, no line under it): a playlist the player gives no picture for keeps none (not the playing song's cover), and a
+     * playlist's tile takes Spotify's own name and picture, even over a song's cover kept before this build.
+     */
+    @Test fun aPlaylistTileIsSpotifysNotThePlayingSongsCover() {
+        val f = Fixtures("recent_mix")
+        f.library()
+        val m = f.model
+        fun state(uri: String, kind: com.oneuibook.siren.next.state.ContextKind) = com.oneuibook.siren.next.state.PlayerState(
+            track = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId("spotify:t1"), "CHAMELEON", "King Gnu", "THE GREATEST UNKNOWN",
+                200_000, "https://i.scdn.co/image/song"),
+            context = com.oneuibook.siren.next.state.PlayContext(kind, "J-Pop Mix", null, uri),
+            playback = com.oneuibook.siren.next.state.Playback(playing = true, positionMs = 0, reportedAtMs = 0, durationMs = 200_000))
+        m.onState(state("spotify:playlist:p2", com.oneuibook.siren.next.state.ContextKind.PLAYLIST), now = 0)
+        assertNull("no picture for the playlist from its song", m.seen().first().image)
+        m.onState(state("spotify:album:al1", com.oneuibook.siren.next.state.ContextKind.ALBUM), now = 1000)
+        assertEquals("an album's songs carry its picture", "https://i.scdn.co/image/song", m.seen().first().image)
+        // (a tile kept by an earlier build with the song's cover and the player's name)
+        m.notePlaying("spotify:playlist:p1", "Drive Mix", "https://i.scdn.co/image/song")
+        val l = HomeRows.recentPlaces(f.spotify, f.spotify.page(HomeRows.RECENT), m.seen(), 8, "Liked")
+        val tile = l.first { it.id == "p1" }
+        assertEquals("Spotify's name", "드라이브", tile.title)
+        assertNotEquals("Spotify's picture, not the song's", "https://i.scdn.co/image/song", tile.image)
+        assertNotNull(tile.image)
     }
 
     /**

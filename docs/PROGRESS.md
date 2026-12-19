@@ -5691,3 +5691,478 @@ P2:
   움직임이 어색하지 않은지(넓어짐과 열림이 동시에 감), 닫은 뒤 좁아지지 않는 것이 맞는지. Canvas 설정 안의 스위치 자리. 위젯 깜빡임.
   커넥트: 다른 기기로 보낸 뒤 홈 화면이나 다른 앱에서 곡이 넘어갈 때 상단바·잠금화면·위젯의 곡이 몇 초 안에 따라오는지, 화면을 껐다 켰을
   때 바로 맞는지. 미러: 플리를 틀고 1분쯤 뒤 빠르게 여러 곡을 넘길 때 미러가 흐린 것에서 선명한 것으로 바뀌는 순간이 안 보이는지.
+
+### 2.9.0: Siren 링크 L1·L2 — 내 Siren끼리 재생 넘기기와 리모컨 (12-14, `claude/project-thread-cnjdz6`)
+
+사용자 12-14 00:14~00:16 KST: "PC는 몰라도 사이렌 앱끼리는 이거 소통 되야하지 않나. 유튜브 뮤직도 커넥트로...", "로컬곡도", "일단 지금거에
+바로 반영", "아니 내 사이렌끼리...멀티 디바이스 앱이세요". 계획: `docs/SIREN_LINK_PLAN.md`(브랜치 `claude/project-thread-olvq0a`,
+사본 `/mnt/project-files/unified-mode/SIREN_LINK_PLAN.md`). 기준: `claude/project-thread-lrksn9` 6930edee(2.8.7).
+
+**계획과 다른 점(사용자 결정)**: 계획은 Cloudflare 중계(`relay/`)에 방을 더하는 길이었으나 사용자가 "이걸 중계서버로 구현한다고?" 뒤
+코디네이터의 제안(넘기기 = 같은 Wi-Fi에서 기기끼리 직접, 동기화 = 사용자 본인 Google Drive 앱 폴더)에 "ㅇㅇ". 그래서 **중계 서버는
+건드리지 않았고** 서버 없이 같은 Wi-Fi에서만 됨. 밖의 폰과 집의 태블릿처럼 다른 네트워크면 안 보임.
+
+- **L1 묶기와 연결** (`link/`): 연결 코드 20자(헷갈리는 0·O·1·I 뺀 32글자, 100비트, `LinkCode`). 코드에서 HKDF-SHA256으로 그룹
+  표시(12자, Wi-Fi 서비스 이름에 들어감)와 AES-256 키를 만듦. 코드는 `SecureVault`에만(`link_code`), 자가진단·로그에 없음.
+  메시지는 전부 AES-256-GCM(메시지마다 무작위 nonce, 보낸 기기 id를 덧붙임 자료로, `LinkCrypto`), 1분 넘은 것과 이미 본 것은 버림.
+  찾기는 `NsdManager`(DNS-SD `_sirenlink._tcp`, 이름 `siren-<그룹>-<기기 id>`), 연결은 TCP(기기 id가 작은 쪽이 검), 프레임은 길이 4바이트
+  + 봉인한 내용, 1 MiB까지(`LinkNet`). 기기·종류·되틀기 처리는 전송과 무관한 `LinkHub`. 앱이 화면에 있거나 재생 중이거나 리모컨일 때만
+  켜져 있고 그 뒤 60초에 끔. 완전히 닫힌 Siren은 안 보임(계획과 같음).
+- **Android 17 로컬 네트워크 권한**: targetSdk 37이라 `ACCESS_LOCAL_NETWORK`(NEARBY_DEVICES 묶음)가 없으면 시스템이 같은 Wi-Fi 통신을
+  막음(developer.android.com "Local network permission" 12-14 확인). 매니페스트에 넣고 설정 화면에서 요청. Android 16 이하는 필요 없음.
+  같은 묶음의 Bluetooth 권한을 이미 줬으면 따로 묻지 않음(문서).
+- **설정 > 내 Siren 기기** (`settings/LinkSettings.kt`): 켜기, 권한, 연결 코드(만들기 / 다른 기기의 코드 입력 / 보기 / 새 코드), 이 기기 이름
+  (기본: 폰 이름), 이 Wi-Fi에서 찾은 기기(재생 중인 곡). 설정 첫 화면 계정 아래 줄. 문자열 3개 언어(`strings_link.xml`). 자가진단 "Siren link" 줄.
+- **L2 넘기기·리모컨**: 출력 기기 목록에 "내 Siren 기기" 머리글과 찾은 Siren 줄(`Outputs.Row.Siren`), 같은 기기의 Spotify Connect 줄은 숨김.
+  고르면: 여기에 곡이 있으면 넘김(`LinkSession`을 보내고 상대가 8초 안에 상태를 보내면 여기를 멈추고 리모컨이 됨, 아니면 "○○에서
+  시작하지 못했어요"), 여기에 곡이 없으면 붙기(리모컨만). 리모컨에서 "이 휴대폰" = 돌려받기. 다른 기기가 사라지면 마지막 상태로 멈춰
+  보이고 ▶를 누르면 여기서 이어 재생.
+  - 세션 만들기(`LinkSessions`): 공용 플레이리스트(`MixedQueue`의 큐 순서, 플레이리스트 id), 이 폰의 플레이어(기기 곡·YouTube Music,
+    라디오), Spotify(곡과 다음 곡들, 재생 위치 uri). 200곡까지(재생 곡 앞 20곡).
+  - 받는 쪽은 있는 입구만 부름: Spotify = `PlayRouter.playContext/playUris`(받는 기기의 폴백 모드가 그대로 일함), 기기 곡·YouTube Music =
+    `playLocal`/`playYtmRadio`, 공용 플레이리스트 = `MixedQueue.play`(임시 플레이리스트 `link.<id>`). 곡이 재생되면 위치·멈춤·반복을 맞춤.
+    폴백 모드와 YouTube Music 재생 길은 고치지 않음.
+  - 기기 곡("로컬곡도"): 받는 기기에 같은 파일(제목·아티스트 같고 길이 2초 안, `LinkMatch`)이 있으면 그것, 없으면 재생 곡과 그 뒤 10곡은
+    YouTube Music에서 같은 곡(폴백 모드의 찾기 `SirenApp.ytmSame`), 그 밖은 건너뜀. 보낸 기기에서 파일을 받아 가며 재생(L4)은 아직.
+  - 리모컨(`Link.Remote`): `PlayerStore.pin`이 다른 기기의 곡·대기열·위치·셔플·반복·출력을 모든 쓰기 위에 덮음(이 폰의 플레이어가 보고해도 안
+    보임, 화면 배치 값은 그대로). `PlayRouter`의 세 번째 길: ⏯ ⏭ ⏮ 탐색 셔플 반복은 명령으로, 새 재생(Spotify 목록, 기기 곡, 라디오,
+    공용 플레이리스트, 이어서 재생 줄 누르기)은 그 기기에서. 출력 표시는 그 기기 이름과 모양(`OutputDevice.Kind.SIREN`).
+- 테스트(새로): `LinkCodeTest` 4(고정값은 Python hmac으로 따로 계산해 맞춤), `LinkCryptoTest` 4, `LinkHubTest` 6(두 기기, 다른 코드의 기기,
+  되틀기, 끊김, 겹친 연결, 세션 왕복), `LinkSessionsTest` 8(세 주인, 자르기, 리모컨 보기, pin, 파일 찾기, 서비스 이름), `LinkRemoteTest` 2
+  (라우터 세 번째 길, 리모컨 표시), `OutputsTest` +3. 전체 단위 테스트 1,367개 통과(동작 테스트는 CI). 처음 한 번 `BrowseShotTest`가
+  실패: 설정 화면의 `return@key`가 잘못된 클래스를 만듦(내 변경, 고침).
+- 하지 않은 것: L3(동기화, Google Drive 앱 폴더로 바뀜), L4(파일 보내기), 리모컨의 좋아요·＋ 동작과 "넘겨받음" 알림(계획 질문 3, 빌드 뒤).
+  리모컨인 동안 이 폰의 `SpotifyPlayback` 폴링은 줄이지 않았음(화면에는 안 보임).
+- [실기기] 폴드 울트라와 탭 S10+를 같은 Wi-Fi에 두고: 한쪽에서 코드 만들기 → 다른 쪽에 입력 → 서로 "찾은 기기"에 뜨는지 / 출력 목록에 뜨고
+  Spotify 줄과 겹치지 않는지 / YouTube Music 곡 넘기기와 위치 이어짐 / Spotify 플레이리스트 넘기기 / 공용 플레이리스트 넘기기 / 기기 곡
+  넘기기(같은 파일이 있는 경우, 없는 경우) / 리모컨에서 ⏯ ⏭ 탐색·다른 곡 누르기·이어서 재생 줄 / 돌려받기 / 받는 기기 화면이 꺼진 채
+  재생 / Android 17 기기라면 권한 요청.
+
+### 2.9.0 병합 메모 (12-14, `claude/project-thread-lrksn9`)
+
+2.8.7(next-v2.8.7, 6930edee, 12-13 23:48 KST 배포) 위에 `cnjdz6` @e739f91c(Siren 링크 L1+L2, 위 절)를 그대로 올림(fast-forward, 충돌 없음).
+VERSION 2.9.0(새 기능). 연결 코드는 `SecureVault`에, 기능은 기본 꺼짐. 새 권한 `ACCESS_LOCAL_NETWORK`.
+2.9.0 b115(CI run 49134242804: 단위 1,367, 동작 959) 12-14 02:13 KST 전달.
+
+### 2.9.1 (12-14, `claude/project-thread-lrksn9`)
+
+- **가로 폰·커버 화면의 움직이는 커버** (사용자 12-14 "커버 가로화면에서는 애니메이션 커버 작동 안하네", 코디네이터의 "움직이는 커버만
+  가로에서도 켜면 될까요?"에 "ㅇㅇ"). 원인(코드): `PlayerScreen`의 `clipOpen`이 `WindowKind.PHONE_SIDE`에서 영상을 전부 껐음(b65 "폰
+  가로만!!"은 Canvas에 대한 것). 고침: PHONE_SIDE에서는 Apple 움직이는 커버(`app.motion.ready`)만 보이는 영상 후보(`clipsHere`), Canvas는
+  그대로 없음. 동작 테스트 CV14(891×411에서 움직이는 커버가 커버 자리 그대로), CV10(Canvas 없음) 유지. [실기기] 폴드 울트라 커버 화면
+  가로, 움직이는 커버가 있는 곡.
+- 태블릿 가사 화면 축소 플래토: 사용자가 처음 시안들을 물리고 "원래 지금 재생중 올리면 나오는 축소 꺼내봐" → 올린 블록(`PlateauRows.mini`)
+  모양의 시안을 실제 렌더로 만들어 카드로 물음(/mnt/project-files/mockups/tablet-compact-plateau-raised.jpg). 답 전에는 코드 안 바꿈.
+- 폰 가로 가사 화면 "지금 재생중 정렬": 무슨 정렬인지 아직 모름(접힌 카드는 12-12 "하단바는 앨범 크기만!"대로 커버 폭, 재생 중 줄은 오른쪽
+  반의 가운데 기준). 시안으로 물을 예정.
+
+
+### 카드 위젯: 버튼을 누르면 홈 페이지가 밀림, 면이 겹치거나 빔 (12-14, `claude/project-thread-wke561`, 기준 `lrksn9` @40a0c1cd)
+
+사용자 12-14 01:13 KST 녹화(2.8.7, One UI 홈) "이건 또 새로운 지랄이군", 01:46 "아니 그게 아니라 버튼 누르면 홈 페이지를 밀어내잖아".
+
+- 녹화에서 본 것(스틸 30fps, 화면 띠별 가로 이동량 측정): 카드 양 끝 버튼(가사·목록)을 누를 때마다 위젯들과 검색창이 있는 홈 페이지가 통째로 옆으로 밀렸다가(1080px 화면에서 수십 px) 약 1초에 걸쳐 제자리로 돌아옴. 하단 독·상태바는 그대로. 같은 녹화에서 면 전환도 어긋남: 가사 → 커버는 커버가 한 번에 튀어나오고 가사가 그 위에 겹쳐 흐려짐, 커버 → 목록은 커버가 한 번에 사라지고 카드가 0.3초 빈 뒤 목록이 나타남.
+- 원인(2.8.7 깜빡임 수정, `animateLayoutChanges` 틀):
+  - 페이지 밀림: 숨기는 면을 `GONE`으로 했음. `LayoutTransition`은 자식이 `GONE`에서/으로 바뀌면 레이아웃 변화로 보고 크기·위치·스크롤 애니메이션을 준비하는데, 기본값(`animateParentHierarchy`)이 위로 거슬러 올라가 **런처의 페이지 뷰까지** 같은 애니메이션을 검. 그래서 런처 페이지의 위치·스크롤이 움직임. RemoteViews로는 이 기본값을 끌 수 없음.
+  - 겹침·빈 카드: 두 면이 한 틀에 있었음. 한 틀의 `LayoutTransition`은 자식 하나가 나타날 때 진행 중인 사라짐을 끝내 버리고, 사라질 때 진행 중인 나타남을 끝내 버림. `CardLook.show`가 커버 → 패널 순으로 바꾸므로, 커버가 나타나면 패널이 숨겨지는 순간 커버의 페이드인이 끝나 버림(튀어나옴), 커버가 사라지면 패널이 나타나는 순간 커버의 페이드아웃이 끝나 버림(빈 카드). 패널 안 가사·목록·안내도 같은 구조.
+  - 2.8.7 테스트는 "틀의 전환이 돈다"만 보고 위쪽 뷰와 다른 자식의 애니메이션을 보지 않아 놓침.
+- 고친 것:
+  - 숨기는 면·부분은 `INVISIBLE`(`CardLook.show`, 레이아웃의 기본값도 `invisible`). 모든 면이 같은 틀을 채우므로 자리를 비울 필요가 없음. 페이드만 돌고 레이아웃 애니메이션은 준비되지 않음.
+  - 면(`widget_card_open`, `widget_card_panel`)과 패널의 부분(가사 목록, 다음 곡, 안내)을 각자 자기 틀(`widget_card_*_frame`, `animateLayoutChanges`)에 하나씩. 서로 끊지 않아 나가는 면이 0.3초 흐려지고, 이어서 들어오는 면이 0.3초 나타남(기본 지연 300ms).
+- 테스트 `aTurnFadesOnlyTheFacesOneAfterTheOtherAndMovesNothingAroundTheCard`(카드를 페이지 역할 FrameLayout 안에 둠, 전환 7가지): 각 면·부분이 혼자 틀에 있고 `GONE`이 아님, 전환 직후 틀들이 준비한 크기·위치 애니메이션 0개(옛 코드: 32~40개), 나가는 면은 사라짐 애니메이션 중, 들어오는 면은 나타남 애니메이션 대기 중이고 알파 0(옛 코드: "→ 커버"·"목록 → 가사"에서 바로 1), 나타남 지연 ≥ 사라짐 길이, 끝나면 알파 1. 옛 코드에서 이 검사들이 실패하는 것을 확인(구조 검사를 뺀 임시 실행으로 동작 검사 값까지 확인). Robolectric은 레이아웃 전환 애니메이터를 첫 프레임에 끝내서 중간 알파는 읽지 못함(그래서 시작 상태로 검사). 기존 테스트의 숨김 기대값은 `GONE` → `INVISIBLE`로 바꿈(같은 검사, 숨기는 방식만 바뀜).
+- 여기서 확인한 것: 로컬 Gradle `:next:testDebugUnitTest --tests 'com.oneuibook.siren.next.widget.*'` CardLookTest 21, WidgetSnapshotTest 7 통과. 이 파일들을 쓰는 다른 테스트 없음. 전체 스위트와 BehaviourTest는 여기서 돌리지 않음(빌드 CI에서).
+
+[실기기] 확인:
+- [ ] 카드의 가사·목록 버튼을 눌러도 홈 페이지(다른 위젯, 검색창)가 움직이지 않음
+- [ ] 면이 바뀔 때 나가는 면이 흐려진 뒤 새 면이 나타남(겹치지 않고, 빈 카드가 오래 남지 않음): 커버 ↔ 가사, 커버 ↔ 목록, 가사 ↔ 목록
+- [ ] 2.8.7에서 고친 1초 깜빡임이 다시 생기지 않음
+
+### 2.9.2 축소 플래토 = 재생 중 블록 모양 (12-14, 카드 답 전에 미리 만듦)
+
+사용자 12-14 01:28 KST "태블릿 축소 플래토 정보 표시 잘못됨. 제목, 아티스트 보여줘야지 재생 기기는 중복중임", "축소 플래토 작업 전에
+시안 표시". 첫 시안들(제목·아티스트 한 줄 + 음질, 다른 스레드의 A/B)은 "아니 다 별론데... 원래 지금 재생중 올리면 나오는 축소
+꺼내봐"로 물림. 재생 중 블록(`PlateauRows.mini`) 모양 시안(실제 렌더)에 "더 고칠 게 있음" → "공간 여유가 있어서 조금 제목 폰트와 재생
+표시를 키워도 됨" → 제목 줄 34 → 44dp, ⏮⏯⏭ 0.62 → 0.9(간격도 같은 비율) 시안(/mnt/project-files/mockups/tablet-compact-plateau-raised-2.jpg)을
+카드로 물음.
+
+- 코드: `PlateauRows.compactForm` = `raised(w, f, big = true)`(재생 중 블록과 한 구현, `mini`도 `raised(big = false)`). 큰 쪽은 위의
+  가사 줄 없이 면이 맨 위, 제목 줄 `COMPACT_TITLE_H` 44, 버튼 `COMPACT_TRANSPORT_SCALE` 0.9, 줄 18dp 아래, 막대 20dp 아래, 높이
+  `COMPACT_H` = 115dp(예전 `compactH(form)` 147dp). 출력 기기, 셔플·반복, 시간 없음, 음질은 아티스트 뒤. 제목은 ⏮ 상자 4dp 앞에서 끝남.
+- 테스트: `PlateauRowsTest.compactIsTheRaisedBlockWithTitleAndArtistLarger`(예전 `compactRowsEvenAndSymmetric` 대체: 바뀐 동작),
+  `PlateauShotTest.theSmallPlateauDrawsTitleAndArtistNotTheOutput`(픽셀). 일부러 바꾼 기대값: `LayoutTest` 태블릿 카드 높이
+  `COMPACT_H`, 1:1:1에서 카드 위치(차이만큼 아래)와 커버 위치(차이의 반만큼 아래). 전체 단위 1,369 통과.
+- [실기기] 탭 S10+ 가로 가사 화면, 다음 재생·곡 정보 칸: 제목·아티스트·음질, 큰 ⏮⏯⏭, 기기 이름 없음, 커버와 겹치지 않음.
+
+### 위젯 하나로: 크기에 따라 바 ↔ 카드 (12-14, `claude/project-thread-emjyj6`, 기준 `lrksn9` @3d1ec01)
+
+사용자 12-14 10:18 KST "위젯...4×1 4×4가 따로가 아니라 걍 사이즈 변경으로 되게".
+
+- 위젯 목록에는 Siren 위젯 **하나**(`NowPlayingCard`, 이름 "Siren 지금 재생 중")만 나옴. 놓으면 4×4 카드, 세로로 줄여 한두 줄 높이가 되면
+  바(`CardLook.bar`), 다시 늘리면 카드(`CardLook.views`). 가로·세로 모두 크기 조절, 최소 180×40dp(한 칸 높이).
+- 기준: 위젯의 **세운 상태 높이**(`OPTION_APPWIDGET_MAX_HEIGHT`)가 `WidgetShape.CARD_MIN_DP` = 200dp 이상이면 카드, 아래면 바. 200은
+  카드의 예전 최소 크기(그보다 작으면 커버·글자·버튼이 안 들어감). 폰을 눕혀도 모양이 바뀌지 않게 세운 높이만 봄. 런처가 크기를
+  안 알려 주면 예전대로(카드 위젯은 카드, 바 위젯은 바).
+- 방식: 앱이 위젯마다 크기를 보고 한 레이아웃을 골라 그림(`WidgetShape.split`). 크기를 바꾸면 런처가 부르는
+  `onAppWidgetOptionsChanged` → 앱이 돌고 있으면 플레이어에서 바로 다시 그림(`nudge`, 새로 카드가 된 위젯은 가사를 지금 줄로 맞춤),
+  아니면 저장해 둔 스냅샷으로 그림(`NowPlayingWidget.stored`). 크기별 RemoteViews 맵(Android 12)은 쓰지 않음: 1초 재생 부분·가사
+  줄은 한 레이아웃의 작은 업데이트이고, 런처는 그 작은 업데이트를 마지막 전체 그림에 합쳐서 받으므로(깜빡임 버그) 위젯 하나에 레이아웃
+  하나가 단순함. 남겨 두는 동작(one-shot) 추가 없음.
+- 이미 홈 화면에 놓인 위젯: 옛 바 위젯(`NowPlayingWidget`)은 매니페스트에 그대로 두고 `widgetFeatures="hide_from_picker"`로 목록에서만
+  숨김. 리소스 모양도 가로·세로 크기 조절로 바꿔서, 옛 바를 늘리면 카드가 되고 옛 카드를 줄이면 바가 됨(같은 규칙).
+- 문자열: `widget_card_name` 지움(세 언어), `widget_card_description`을 하나 된 위젯 설명으로.
+- 테스트 `WidgetShapeTest` 6개: 높이 기준, 카드 위젯을 줄이면 바·늘리면 카드(실제 앱의 follow 경로로), 옛 바를 늘리면 카드·줄이면 바,
+  두 제공자 위젯이 모양별로 나뉨, 스냅샷 그림도 크기를 따름, 목록에는 카드만·둘 다 양방향 크기 조절·최소 40dp.
+- 여기서 확인: 로컬 `:next:testDebugUnitTest --tests 'com.oneuibook.siren.next.widget.*'` 34개 통과(CardLook 21, WidgetShape 6,
+  WidgetSnapshot 7), 전체 단위 1,375 통과(18 건너뜀: 네트워크). 동작(behaviour) 스위트는 빌드 CI에서. 이 클라우드에서는 InnerTubeX를 JitPack 대신 태그 v0.7.0을 직접 빌드해 mavenLocal에 둠(저장소 밖).
+
+[실기기] 확인:
+- [ ] 위젯 목록에 Siren 위젯이 하나만 보임
+- [ ] 놓으면 카드, 세로로 한 줄까지 줄이면 바, 다시 늘리면 카드 (폰, 폴드 울트라 안쪽 화면)
+- [ ] 예전에 놓은 바·카드 위젯이 그대로 보이고, 크기를 바꾸면 위처럼 바뀜
+- [ ] 두 줄 높이에서 바/카드 중 어느 쪽이 나오는지 (200dp 기준이 맞는지)
+
+### 2.9.4 폰 가로 가사 화면의 재생 중 줄 (12-14)
+
+사용자 12-14 01:28 KST "지금 재생중 정렬"(폰 가로 가사 화면 스크린샷). 시안(/mnt/project-files/mockups/phone-landscape-strip-A.png: 재생 중
+줄이 커버 바로 옆에서 시작, 가운데 빈칸 없음)에 11:39 KST "ㅇㅇ". `PlayerLayout` 폰 가로(PHONE_SIDE) 가사: 재생 중 줄 왼쪽 =
+min(접힌 카드 오른쪽 + 2 × TWO_COL_M, 가운데 + TWO_COL_M), 오른쪽 끝은 그대로. 가사 줄(`lyricsBox`)과 Aa·Sing은 예전처럼 오른쪽 반
+(가운데 + TWO_COL_M)에서 시작. 가사를 닫은 화면은 바뀌지 않음. 테스트 `LayoutTest.phoneOnItsSideLyricsBarsMatch` 기대값을 일부러
+바꿈(줄 시작 자리, 가사는 오른쪽 반). 전체 단위 1,375 중 `MoreSyncTest.lyricsPlusRacesTheMirrorsAndAsksTheLastGoodOneFirst`가 한 번
+ConcurrentModificationException으로 실패, 다시 돌리니 통과(이 변경과 무관한 가사 미러 경주 테스트, 흔들림으로 봄). 동작 테스트 960 통과.
+[실기기] 바 폰 / 폴드 울트라 커버 화면을 눕혀 가사 열기: 재생 중 줄이 접힌 카드 바로 옆에서 시작하고 가사 줄과 겹치지 않음.
+
+### 2.9.5 링크 6자리 짝짓기, 캔버스 곡의 움직이는 커버, 태블릿 축소 플래토 (12-14)
+
+1. Siren 링크 짝짓기(사용자 12:54 KST "링크 1,2단계 됨. 코드 6자리까지 줄여도 뭐..."). 그룹 비밀은 32바이트 난수(`LinkCode.newSecret`,
+   SecureVault `link_secret`, Base64). 설정 > 내 Siren 기기의 "기기 추가"가 3분짜리 일회용 6자리 숫자를 띄우고(`LinkPair.CODE_MS`),
+   다른 기기에서 "다른 기기의 코드 입력"에 넣으면 같은 Wi-Fi에서 `_sirenpair._tcp`로 찾아 붙어 비밀을 넘겨받음(`LinkPairNet`).
+   방식은 블루투스 LE의 passkey entry: P-256 ECDH(minSdk 31에서 X25519는 API 33부터라 P-256), 코드 20비트를 한 비트씩 커밋 후 공개,
+   전체 대화 해시로 세션 키(HKDF), 받는 쪽이 키를 증명한 뒤 비밀을 AES-GCM으로 봉해 보냄. 코드 한 개에 시도 한 번(맞든 틀리든 그 뒤
+   닫힘), 가운데서 가로채려면 2^20분의 1. "새 그룹 만들기"는 새 비밀(다른 기기 모두 다시 짝짓기). 2.9.0의 20자 코드 그룹은 그대로
+   이어짐(코드 글자가 곧 비밀, 같은 그룹 태그·키). 연결 코드 만들기·보기·새 코드 줄과 그 문자열은 지움, `LinkCode.make/format` 지움
+   (테스트 `codesAreTwentyOfTheThirtyTwo`는 알파벳 검사만 남김). 테스트 `LinkPairTest` 7개, `LinkCodeTest.anOldCodeAsASecretIsTheSameGroup`.
+2. 움직이는 커버(사용자 13:00 KST "지금 캔버스 있으면 움직이는 커버를 아예 안가져와서 가로에서 움직이는 커버가 안뜨고, 영상 끄면
+   그것도 꺼지는거야"). 원인 확인: `MotionStore.follow`가 Spotify 곡은 Canvas가 "없음"이라고 답한 뒤에만 물었고(`canvasSaid`),
+   `SirenApp`의 `shows`가 Canvas 설정 끔이면 꺼졌으며, `PlayerScreen`이 모든 클립을 `CanvasLook.clipsOn()`으로 막았음. 이제
+   Canvas 답을 기다리지 않고 묻고(`canvasSaid`, `first` 인자와 `canvas.onAsked` 연결 지움), 움직이는 커버 스위치만 따름(모바일
+   데이터에서는 Canvas가 "항상"일 때만 받음). 화면은 Canvas는 Canvas 설정, 움직이는 커버는 제 스위치로 거르고, 세로 화면은
+   예전처럼 Canvas 먼저, 폰 가로는 움직이는 커버. ⋮ "Canvas 잠시 끄기"는 예전처럼 둘 다. 테스트: `MotionStoreTest.canvasFirst`,
+   `theDebugSwitchAsksOverCanvas`를 `aSongWithACanvasGetsItsMovingCoverToo` 하나로 바꿈(일부러 바꾼 동작), BehaviourTest CV13은 바탕
+   사진을 두 스위치 모두 끄고 찍음, CV15 추가(Canvas 있는 곡, 폰 가로에서 움직이는 커버가 커버 자리).
+3. 태블릿 축소 플래토(사용자 13:10 KST "B인데 재생바를 제 위치로", 재생바를 아래로 내린 시안에 "이것도 아니야", 13:17 KST
+   "이 레이아웃을 사이즈에 맞춰서" + 폰의 올린 플래토 사진). 폰의 올린 블록(제목, 아티스트 뒤 음질, 오른쪽 ⏮⏯⏭, 아래 재생바)을
+   `COMPACT_SCALE` 1.375배(한 패널 카드 544dp / 폰 395dp)로 글자·버튼까지 통째로 키움(`PlateauRows.compactForm`), 높이 `COMPACT_H`
+   ≈ 130.6dp. 2.9.2의 큰 제목·버튼 상수(`COMPACT_GROW` 등)는 지움. 너비마다 다르게 키우면 패널이 움직일 때 높이가 바뀌어
+   한 배율로 고정. 시안 /mnt/project-files/mockups/tablet-compact-plateau-scaled.jpg. 테스트 `PlateauRowsTest.compactIsTheRaisedBlockScaledUp`
+   (이전 `compactIsTheRaisedBlockWithTitleAndArtistLarger` 대체).
+[실기기] 두 기기에서 짝짓기(맞는 코드, 틀린 코드, 3분 지남), 2.9.0 코드로 묶인 기기 그대로 보이는지; Canvas 있는 곡 폰 가로 움직이는
+커버, Canvas 끔 + 움직이는 커버 켬; 탭 S10+ 가사 화면 축소 플래토.
+
+### 2.10.0 (예정): Siren 링크 L3·L3b — 내 Siren끼리 같은 Wi-Fi에서 동기화 (12-14, `claude/project-thread-fartz8`)
+
+사용자 12-14 "ㅇㅇ"(링크 3단계 시작). 처음엔 Google Drive 앱 데이터 폴더로 만들었으나 사용자 14:16 KST "근데 너무 복잡한디" → "1":
+**Google 로그인·Cloud 설정 없이 링크 자체로**(L1+L2와 같은 같은 Wi-Fi 직접 연결, 같은 그룹 키로 암호화). Drive 코드(로그인, 매니페스트 스킴,
+Gradle 클라이언트 id, 설정 줄)는 들어가지 않음. 기준 코드 lrksn9 388428d(2.9.5). 링크 짝짓기(`LinkCode`/`LinkPair`)는 건드리지 않음.
+
+- **무엇이 맞춰지나**: 공용 플레이리스트(이름·설명·커버·곡·순서), 앱 좋아요, 곡별 가사 연결(손으로 고른 가사·번역, "가사 없음")과 싱크 보정
+  (Aa ±, "가사 여기서 시작"). 설정은 기기마다 따로(계획 질문 1의 답). 직접 고른 커버 사진 파일은 그 기기에만(계획 L5).
+- **언제**: 짝지은 기기가 서로 보이면(링크가 켜져 있고 같은 Wi-Fi) 서로 목록(`dig`: 문서 이름 → 해시)을 보내고, 해시가 다르거나 상대에 없는
+  문서(`doc`, gzip)를 보냄. 받은 쪽은 자기 것과 합쳐 저장하고, 합친 결과가 받은 것과 다르면 되돌려 보내 둘이 같아짐. 서로 보이는 동안 바꾸면
+  2초 뒤 바뀐 문서만 보냄(`LinkShare.SOON_MS`). 서버가 없어 한쪽이 꺼져 있으면 다음에 만날 때 맞춰짐. 문서 하나 gzip 700 KB 넘으면 안 보냄
+  (링크 프레임 1 MiB). 받는 문서는 이름 형식 검사, 풀었을 때 16 MB 상한.
+- **합치기 규칙**(`playlist/PlaylistMerge.kt`, 순수 함수): 줄마다 무작위 id `rid`(10자)와 넣은 시각; 줄 = 양쪽 합집합 − 지운 줄(`gone`:
+  rid → 지운 시각); 순서 = 마지막으로 순서를 바꾼 쪽(같으면 기기 id, 줄 수, 줄 목록 순)이 기준, 다른 쪽 새 줄은 그쪽에서 바로 앞이던 줄
+  뒤에(없으면 맨 위); 이름·설명, 커버 = 나중에 정한 쪽; 지운 플레이리스트는 그 뒤에 고친 것이 없으면 지워진 채. 앱 좋아요는 같은 곡을
+  한 번만(rid 작은 쪽, 다른 줄은 지운 줄로 남겨 되살아나지 않게). 순서 바꿔 합쳐도·두 번 합쳐도 같음(무작위 테스트).
+- **기존 파일과의 관계**: `unified_playlists_v1.json` 그대로, 필드만 더함(`rid`, `at`, `dev`, `oid`, `ouri`, `nameAt`, `coverAt`, `orderAt`,
+  `orderBy`, `gone`). 옛 파일은 읽을 때 줄 id를 한 번 붙여 다시 씀. 지운 플레이리스트 표시는 `{"id","gone"}` 항목(이름이 없어 이전
+  Siren은 건너뜀). 파일 상한 2 MB → 8 MB. `Entry`의 같음 비교는 곡 내용만(동기화 표시는 뺌): 예전 테스트와 동작 그대로.
+- **기기 곡 줄**: 보낼 때는 만든 기기의 파일 번호와 기기 id(`dev`)로, 받은 기기에서는 같은 곡(제목·첫 아티스트·길이 3초 안)의 이 기기 파일로
+  바꿔 둠(원래 값은 `oid`/`ouri`). 없으면 아무것도 안 트는 자리표시(`x…`, 흐리게). 만날 때마다 다시 찾음. 파일 스트리밍은 L4.
+- **다른 기기에서 온 변경은 Spotify·YouTube Music으로 다시 보내지 않음**(만든 기기가 이미 보냄). 공용 플레이리스트의 Spotify 사본 id도
+  함께 다녀서(`spotify` 필드, `SpotifySync.spotifyCopyOf/adoptCopy`) 두 번째 기기가 사본을 또 만들지 않음. 앱 좋아요 이름은 기기 언어대로.
+- **가사**: 연결 파일(`files/lyrics_pin`)은 그대로 실어 나르고, 연결을 뗀 시각과 보정한 시각은 `files/link_sync_lyrics_v1.json`에. 연결과
+  보정은 따로 "나중 쪽". 지금 듣는 곡의 연결이 바뀌면 가사를 다시 읽음.
+- **새 파일**: `link/LinkSync.kt`(목록·문서 주고받기), `link/SyncDocs.kt`, `link/PlaylistDocs.kt`, `link/LyricDocs.kt`, `link/LinkShare.kt`(앱 연결,
+  자기 스레드), `playlist/PlaylistMerge.kt`. 고친 곳: `LinkWire`(`dig`, `doc`), `LinkHub`(`onSync`), `Link`(새로 보인 기기 알림, `sendSync`),
+  `UnifiedPlaylists`(필드·시각 기록·`applyRemote`), `LyricsPins`/`LyricOffsets`(바뀜 알림, 원본 읽기·쓰기), `SpotifySync`, `SirenApp`,
+  설정 > 내 Siren 기기(짝지은 뒤 안내 한 줄 + "마지막으로 받은 기기·시각"), 문자열 2개 × 3개 언어.
+- **테스트(새로)**: `PlaylistMergeTest` 9(양쪽 새 줄, 지운 줄, 순서, 이름, 지운 플레이리스트, 좋아요 한 번, JSON, 세 기기 무작위 편집 40회 수렴,
+  무작위 쌍 교환·흡수 60회), `LinkSyncTest` 9(두 기기와 그 사이 줄: 만나면 전달·다시 만나면 목록 둘만, 함께 있을 때 바로 전달, 떨어져 있던
+  동안의 편집 수렴, 좋아요 한 번·취소 전파, 삭제 전파, 기기 곡 대체·흐림·나중에 찾음, 가사 연결·보정 왕복, 깨진·남의 문서 버림, 옛 파일 줄 id).
+
+[실기기] 확인 (두 기기 모두 링크 켬, 짝지음, 같은 Wi-Fi):
+- [ ] 폰에서 공용 플레이리스트를 만들고 곡 추가 → 몇 초 안에 태블릿에도 같은 목록
+- [ ] 앱 좋아요(＋)가 다른 기기에도 ✓로 뜸, 한쪽에서 취소하면 다른 쪽도 취소
+- [ ] 한 기기의 Wi-Fi를 끄고 둘 다 같은 플레이리스트를 고친 뒤 다시 켬 → 앱을 열면 같은 목록
+- [ ] 한쪽에서 플레이리스트를 지우면 다른 쪽에서도 사라짐
+- [ ] 기기 곡 줄: 같은 파일이 있는 기기에서는 재생, 없는 기기에서는 흐림
+- [ ] 가사 직접 연결과 Aa 보정이 다른 기기의 같은 곡에 그대로
+- [ ] 설정 > 내 Siren 기기에 "마지막으로 받은" 기기와 시각
+
+### 2.10.1 링크 코드 띄우기 고장, 위젯 크기별 목록 (12-14)
+
+1. 사용자 16:00 KST "코드띄우기 고장"(녹화: 기기 추가를 여러 번 눌러도 코드가 안 뜸). 원인(코드 확인 + 재현 테스트): 기기 추가 탭이
+   `changed()`로 `key(tick)`을 바꿔 그 안의 화면을 새로 만들었고, 그 안에 있던 `DisposableEffect { onDispose { cancelPairing() } }`가
+   옛 화면이 떠날 때 방금 만든 코드를 지움. 탭에서 `changed()`를 빼고, 페이지를 떠날 때만 지우도록 `key(tick)` 밖으로 옮김. 테스트
+   `LinkSettingsPairTest.addingADeviceShowsTheCodeAndKeepsIt`(고치기 전 코드에서 "Idle"로 실패하는 것 확인, 고친 뒤 통과).
+2. 사용자 16:03 KST "같은 위젯인데 걍 사이즈별로 호출할 수 있게 하자"(4×4 기본이라 앱 아이콘의 위젯 팝업에 안 들어감; 중간의 "기본 34로",
+   "높이가 3"은 "아아니다"로 취소). 같은 위젯을 위젯 목록에 4×1(`NowPlayingWidget`, 다시 보이게), 4×3(`NowPlayingCard43`, 새 항목,
+   minHeight 200dp = 카드), 4×4(`NowPlayingCard`)로. 그리는 코드와 크기별 모양 규칙(`WidgetShape`)은 하나. 4×2는 넣지 않음(그 높이는
+   어차피 바 모양). 테스트 `WidgetShapeTest.theWidgetIsListedAtThreeSizes…`(이전 `onlyTheCardIsInTheWidgetList…`를 일부러 바꿈),
+   `theFourByThreeEntryIsTheSameWidget`.
+[실기기] 기기 추가를 누르면 6자리가 뜨고 3분 남은 시간이 줄어듦; 앱 아이콘 길게 눌러 위젯 팝업에 4×1·4×3이 보이고 놓으면 각각 바·카드.
+
+### 2.10.2 Spotify 곡이 갑자기 유튜브 폴백으로, 폰 가로 가사 칸, 앨범 ＋의 Spotify 좋아요 (12-14)
+
+2.10.1은 CI에서 새 테스트 하나(`LinkSettingsPairTest`)가 느린 기기에서 화면 갱신을 덜 기다려 실패해 전달하지 않았고, 그 내용은 이 빌드에 함께.
+원인: Robolectric에서 Compose 화면은 다른 UI 테스트 뒤에 프레임이 안 넘어감(앨범·아티스트 페이지 테스트와 같은 이유). 이 테스트를 그것들처럼
+동작 검사 JVM(`behaviourDebugUnitTest`)으로 옮김(앱 코드는 그대로).
+
+1. 사용자 16:34 KST "스포티파이 재생되는걸 갑자기 넘겨버림", "유튜브 폴백으로"(스크린샷: LOOM, 2~9번 줄에 유튜브 표시, Nice to Meet You가
+   유튜브로 재생). 16:36 자가진단: 폴백 기록이 잘려 첫 판단은 남지 않았고, 곡 ID도 줄과 맞출 수 없어 정확한 경로는 확정 못 함. 확인된 것:
+   LOOM은 전곡이 Spotify에서 재생되는 앨범이고, 2~9번처럼 여러 곡이 한꺼번에 표시되는 것은 `ListFallback.spotify()`가 "Spotify가 다음 곡보다
+   더 멀리 갔다"(⏭·곡 끝·요청한 곡 대신 다른 곡 시작)로 사이 곡을 모두 "건너뜀"으로 넘기는 경로뿐. Spotify가 순서와 다르게 가는 이유는 직접
+   넣은 곡, Spotify 자체 셔플, 늦게 온 상태 등 여러 가지라 순서만으로는 증거가 안 됨. 고침: 목록이 재생 가능하다고 직접 밝힌 곡
+   (`YtmFallback.Want.listed`, 웹 플레이어의 playability / API의 is_playable)이 사이에 하나라도 있으면 그 이동으로는 아무것도 넘기지 않음.
+   한 번도 재생 안 하고 떠난 곡도 같은 규칙. 시작에서 8초 멈춘 곡과 Spotify의 거절은 그대로 폴백. 웹 플레이어 목록에 playability가 없는
+   줄은 이제 "모름"(전에는 재생 가능으로 채움). 판단마다 이유를 자가진단의 폴백 기록에 "list: …"로 남김. 테스트
+   `ListFallbackTest.spotifyLandingFarOnPlayableSongsTakesNothingToYouTubeMusic`,
+   `aSongTheListSaysCantPlayOrThatSticksIsStillStoodInFor`.
+2. 사용자 16:52 KST "이제 가로 가사칸 먹는게 이상한데"(폰 가로 가사 화면). 2.9.4에서 재생 중 바를 앨범 바로 뒤로 당겼는데 가사 줄은 오른쪽
+   절반에 남겨 둬 앨범과 가사 사이가 비었음. 가사 칸을 바의 폭으로, 첫 글자를 바 안 앨범 썸네일(바 왼쪽 끝에서 12dp)과 같은 세로줄에
+   (`Layout.STRIP_ART_IN`, 가사 뷰의 줄 안쪽 여백 `LyricsLook.LINE_IN` 16dp 반영). 테스트 `LayoutTest.phoneOnItsSideLyricsBarsMatch` 바꿈
+   (전: 가사가 오른쪽 절반).
+3. 사용자 16:55 KST "플러스 눌렀을때 스포티에 좋아요 넣는건 어디가고"(앨범 페이지 ＋ 시트에 공용 플레이리스트 항목만). Spotify 앨범의
+   ＋ 시트 맨 위에 "Spotify에 좋아요 / Spotify 좋아요 취소"(보관함 저장, `/me/library`, 상태는 저장한 앨범 목록에서). ＋는 공용 플레이리스트가
+   없어도 Spotify 앨범이면 보임. 테스트 `AlbumPageTest.narrowAlbumPage`/`AlbumPageWideTest.wideAlbumPage`에 ＋ → 좋아요 → PUT 확인 추가.
+[실기기] LOOM처럼 Spotify에 다 있는 앨범을 듣는 동안 유튜브로 안 넘어감(넘어가면 바로 자가진단); 폰 가로 가사 첫 글자가 바의 앨범 썸네일과
+같은 줄; 앨범 ＋에서 좋아요 → Spotify 앱 보관함에 앨범.
+
+### 2.10.3 Siren끼리 Spotify 넘기기, 넘길 때 처음부터 재생, "이 기기"에 멈춘 표시 (12-14, 브랜치 `claude/project-thread-2fxw6r`, lrksn9 f552232 위)
+
+사용자 19:43 KST: S20에서 탭 S10+로 넘긴 뒤 S20에서 폴드로 넘기려 하자 "이 휴대폰 재생기 오류: The operation is not allowed." 토스트,
+그 뒤로는 어디로 넘겨도 S20에서만 소리가 남; 넘길 때마다 곡이 처음부터; 출력 창에 Siren 기기가 보이는데 "다른 기기가 없어요"; 19:52~19:54
+"다른 기기에서도 실시간으로 바뀌질 않음", "이 기기가 한번 뜨면 안바뀌네". 목록의 두 줄은 Spotify Connect가 아니라 내 Siren 기기(Siren 링크)
+줄. 근거: 폴드 자가진단 19:47(selftest-reports 5ab9af2)의 커넥트 기록 "new play to Computer/26d8", "new play to Computer/5f7d" ×3(받은 곡을
+다른 기기로 보냄), 앱 안 재생기 seek(3989) 바로 뒤 "playing 0.0s", 넘긴 직후 Spotify 답 0.2~2.9초. S20 기록은 없어 토스트를 낸 명령은 특정 못 함.
+사용자 카드(19:49 KST) "Spotify 넘기기로".
+1. Spotify 곡은 받는 Siren의 앱 안 재생기로 Spotify 넘기기(`PUT /me/player`, 그 Siren이 알려 준 기기 id `Peer.spotifyDevice`): 위치·목록·셔플을
+   Spotify가 그대로 옮김. 받는 쪽에 상태를 달라고(`watch`) 하고 답이 오면 그 Siren의 리모컨이 됨. 바로 거절되면(기기 id가 낡음) 예전처럼 곡 목록을
+   보냄. "이 휴대폰"으로 돌려받기도 Spotify 넘기기(`takeHere`). 규칙 `LinkHand.bySpotify`.
+2. 곡 목록을 받은 Siren은 Spotify 곡을 자기 재생기에서(`playContext/playUris(here = true)`, 2.0.0 23번 "다른 기기 재생 중이면 그 기기로"를
+   타지 않음) 위치를 재생 요청 안에(`position_ms`) 넣어 시작. 따로 보내던 이동은 앱 안 재생기가 그 곡을 재생한다고 말한 뒤에만(공용
+   플레이리스트의 Spotify 곡). 공용 플레이리스트의 첫 곡도 자기 재생기로(`playNextHere`, 10초).
+3. 곡 파일·YouTube Music: 스트림이 열리기 전에 온 이동을 기억했다가 준비되면 적용(`LocalPlayback`; 전에는 재생기가 버림).
+4. 넘긴 뒤 이전 Siren에 보내는 "일시정지"는 그 기기 자기 소리만 멈춤(`pauseHere`). 전에는 Spotify `/me/player/pause`라 한 계정의 재생, 곧 방금
+   넘겨받은 기기를 멈췄음. Spotify 넘기기에서는 아예 보내지 않음(Spotify가 이미 멈춤).
+5. 출력 창 "다른 기기가 없어요"는 Siren 기기 줄도 없을 때만(요청 한도 문구는 그대로).
+6. 앱 안 재생기 오류: "The operation is not allowed"는 말로("재생기가 그 명령을 받지 않았어요 …", 3개 언어), 이 휴대폰이 재생 중이 아닐 때의
+   playback_error는 띄우지 않고 커넥트 기록에만.
+7. "이 기기"에 멈춘 표시: 다른 기기가 곡을 가져가면 앱 안 재생기가 빈 상태 대신 "일시정지"만 알리고, 자기 재생 중에는 아무것도 묻지 않아
+   그대로였음. 이 앱이 보낸 명령 없이(3초) 일시정지가 오면 `/me/player` 한 번. 같은 Wi-Fi의 다른 Siren이 재생을 시작·멈추거나 곡이 바뀌면
+   (`LinkHand.playbackMoved`) 1.5초 뒤 `/me/player` 한 번(리모컨일 때는 안 함).
+테스트: `SpotifyPlaybackTest.handedOverSongPlaysHereFromItsPlace`, `refusedTransferGoesToTheCaller`, `aPauseNobodyAskedForAsksWhereItWent`,
+`LinkHandTest`(2), `LocalPlaybackTest.aSeekWhileOpeningIsMadeOnceReady`, `OutputsTest.noOtherDevicesIsNotSaidUnderMySirens`,
+`PlayReasonsTest.ownPlayerRefusal`. `Link` 자체(앱 전체가 필요)는 단위 테스트 없음.
+[실기기] (세 대, 모두 같은 Wi-Fi·같은 Spotify 계정, Siren 링크 켬) 1. S20 재생 → 탭으로 넘김: 탭에서 같은 위치부터, S20 조용, S20 표시는 탭.
+2. S20에서 다시 폴드로: 폴드에서 같은 위치부터, 탭 조용, 토스트 없음. 3. S20에서 "이 휴대폰": S20에서 같은 위치부터. 4. 각 단계에서 넘기기에 끼지
+않은 기기의 표시가 몇 초 안에 새 기기로. 5. 유튜브 곡도 1~2를 해서 위치 유지. 6. 출력 창에 "다른 기기가 없어요"가 Siren 기기 아래에 안 보임.
+안 되면 그 기기에서 바로 자가진단.
+
+### 2.10.4 폰 가로 플레이어의 가사 미리보기 글자 크기 (12-14)
+
+- 사용자 (폰 가로 플레이어 사진) "요건 글자 너무 작네ㅡ 이것도 조절기능?", 제안(기본은 다른 미리보기와 같게 + 설정 항목)에 "ㅇㅇ".
+- 원인: 플레이어 카드 위 가사 미리보기(`LyricPill`)가 세로 화면 가사 블록의 줄 크기(약 21sp)를 빌려 쓰고, 칸 높이가 `MINI_PILL_H`로 낮아 `Fitted`가 글자를 더 줄였다.
+- 수정: 설정 > 가사 크기에 '가로 화면 미리보기'(`LyricsPrefs.Size.SIDE_PREVIEW`, 기본 26sp = 커버 화면 미리보기와 같음). 칸은 카드 위에서 상태바 아래(top + 4dp)까지 (`PlayerLayout` `pillT`). 글자가 칸보다 크면 전처럼 아래 맞춤으로 줄여 넣는다.
+- 테스트: LayoutTest.phoneOnItsSideRestsOnTheFullCardWithThePill(칸이 상태바 아래까지), LyricsSizeTest(기본값 26, 설정 반영). 동작 검사(behaviour)는 이 클라우드 환경에서 네이티브 그래픽 충돌(FloatBuffer)로 끝까지 못 돌아 CI에 맡김.
+- 2.10.3(Connect 스레드 2fxw6r @34b2ed3e, CI 49274887706 green)을 병합한 위에 빌드.
+- [실기기] 폰 가로 플레이어에서 미리보기 글자 크기, 설정에서 바꿨을 때 반영, 긴 줄이 칸 안에 맞는지.
+
+### 2.10.5 (Connect 부분) 넘길 때 0초로 돌아감 + 토스트, 두 기기 동시 재생, 리모컨으로 넘긴 곡이 안 옮겨감 (12-14, 브랜치 `claude/project-thread-2fxw6r`, lrksn9 ac7b8f66 위)
+
+사용자 23:16 KST(2.10.4, S20 "이 휴대폰"): "이 휴대폰 재생기 오류: 재생기가 그 명령을 받지 않았어요…" 토스트와 함께 곡이 0:00으로; "가끔 하나는
+유튜브 폴백되면서 둘이 동시에 뜸"; "s20에서 s10 재생중인걸 리모컨으로 넘길 때, 폴드6는 안넘어감". 근거: 자가진단 3종 23:19(selftest-reports
+bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레이리스트 "괴꽃"(Spotify 곡 + YouTube Music 곡)이라 넘김은 Spotify
+넘기기(2.10.3)가 아니라 곡 목록 보내기(`sendOver`) 길로 갔다.
+- 원인 1 (0초 + 토스트): 받은 기기는 공용 플리를 0초부터 틀고, 재생기가 "playing 0.0s"를 처음 말하자마자(아직 불러오는 중) 위치로 seek.
+  재생기는 이 seek를 거절("The operation is not allowed" → 토스트)하고 곡은 0초부터 감(S20 seek(8253) 뒤 1.1s, 탭 seek(5673) 뒤 1.2s,
+  폴드 seek(4991) 뒤 1.2s. 2초 뒤 보낸 탭의 seek(145840)는 먹힘).
+- 원인 2 (동시 재생, 안 옮겨감): 넘겨 준 기기의 공용 플리 대기열이 그대로 켜져 있어, Spotify가 계정 재생을 새 기기로 옮기며 이 기기 재생기를
+  멈춘 것(0에서 멈춤)을 곡의 끝으로 읽고 다음 곡을 틀었다. 다음 곡이 YouTube Music이면 두 기기가 같이 울리고(탭·S20·폴드 셋 다
+  LEr8Z1tCSmk 시작, 탭·S20이 RhN3PZCgjiY를 같이 시작), Spotify 곡이면 새 기기에서 재생을 도로 가져와 "안 넘어감".
+- 수정: 공용 플리의 첫 Spotify 곡은 재생 요청 자체에 위치(`position_ms`)를 실어 시작(`MixedQueue.play(…, startMs)`, `Link.startResolved`),
+  seek 없음. 넘긴 곡이 이 기기에서 재생 중인지는 재생기가 위치가 실제로 흘렀다고 말한 뒤로 판단(`SpotifyPlayback.playsHere`의 `movedAt`).
+  거절된 seek(3초 안)는 1초 뒤 한 번 다시 보내고 토스트 없음(`retryRefusedSeek`). 넘겨 준 기기는 "pause"/"back"을 받거나 새 기기의 첫
+  상태를 받으면 소리를 멈추고 공용 플리 대기열과 폴백 대신 곡 목록을 내려놓음(`Link.letGo`). 공용 플리의 Spotify 곡이 0에서 멈춘 것은
+  시계로 곡 끝 8초 안까지 들었을 때만 끝(`MixedQueue.END_SLACK_MS`); 곡 중간이면 다른 기기가 가져간 것.
+- 테스트: SpotifyPlaybackTest.aSongStillLoadingIsNotPlayingYetAndARefusedSeekGoesAgainOnce, MixedQueueTest.aPauseAtZeroMidSongIsAnotherDeviceTakingItNotTheEnd,
+  aHandedOverSpotifySongStartsAtItsPlace, LinkRemoteTest.aSharedPlaylistHandedAwayIsPutAwayHere. MixedQueueTest.spotifyThenAFileThenSpotifyHandOverAtEachEnd는
+  "0에서 멈춤 = 끝" 앞에 곡이 끝까지 흐른 시간(190초)을 넣음(규칙 변경에 맞춘 것, 검사 내용은 같음).
+- [실기기] 공용 플리를 S20→탭, 탭을 리모컨(S20)으로 폴드에 넘기기, 이 휴대폰으로 돌려받기: 매번 이어서 재생(0초로 안 감), 토스트 없음,
+  넘겨 준 기기에서 다음 곡이 따로 시작하지 않음, YouTube Music 곡일 때도 한 기기만 울림.
+
+### 2.10.5 Sing 켰을 때 번역·발음 추종, 공용 플리 재생 중 표시와 머리 (12-14)
+
+- 사용자 21:04 KST "sing 켰을때 번역이랑 새트로 단어추종됨", "번역이랑 발음줄을 하나로 봐서 추종함"(가사 페이지 사진: 번역줄이 다 밝아진 뒤 발음줄 첫 글자부터 밝아짐).
+  원인: `LyricsTimeline.shown`이 번역과 발음을 줄바꿈으로 이어 한 캡션으로 만들고, 라이브러리(`vendor/lyrics-ui` `drawCaptionLit`)가 그 캡션 전체 글자 수에 진행 비율을 곱해 밝혔다.
+  수정: 캡션의 각 문단(번역, 발음)이 같은 비율로 따로 밝아짐(`captionLitAt`). 테스트 CaptionLitTest.translationAndPronunciationFollowEachOnTheirOwn(수치 + 그림).
+- 사용자 22:19 KST "공용 플리에 재생중 표기 없음, 커버 보여주는 UI가 구버전"(폴드 울트라 스플릿, 2.10.4).
+  1. 재생 중 표시: 공용 플리 곡 줄(`SharedRow`)은 `LocalNowPlaying`을 아예 읽지 않았다. 다른 목록(`TrackRow`)과 같은 표시(커버 위 어둡게 + 막대 네 개, 제목 강조색). 테스트 SharedCopyPageTest.theSongPlayingWearsThePlayingMark.
+  2. 머리: 앨범 페이지(b83)만 새 모양이었고 공용 플리는 예전 가운데 커버 그대로. 앨범 페이지 모양으로(페이지가 커버 색, 커버가 위에 꽉, 넓으면 왼쪽, 둥근 뒤로·⋮, 셔플·재생). 앨범 페이지의 틀을 `CoverPageFrame`으로 빼서 둘이 같이 씀(스플릿 이동 중 형태 바뀜 포함). 곡 줄은 공용 플리 것 그대로(출처 배지). 해석 확인 카드를 올려 둠(추천안으로 미리 반영); 사용자가 다른 부분을 뜻했으면 되돌림.
+- Connect 2.10.5(2fxw6r @55e64161, CI 49309919258 green) 병합.
+- [실기기] Sing 켜고 번역·발음 줄이 같이 차오르는지; 공용 플리에서 재생 중 곡 표시; 공용 플리 머리 모양(폰, 폴드 울트라 스플릿 열고 닫기, 태블릿).
+
+### 2.11.0 (Connect 부분) 내 Siren 넘기기를 Prism 방식으로 다시, 리모컨은 재생기 없는 화면 (12-15, 브랜치 `claude/project-thread-2fxw6r`, lrksn9 83bf8a79 위)
+
+사용자 02:35 KST 12-15(2.10.5): "넘기기 그냥 개좆강네… 이건 프리즘꺼 넘기기 좀 봐야할거같은데", "리모컨이 존재하는한 답이 없나? 안 쓰는 기기
+리모컨으로 쓰고 싶을 뿐인데", 제안(넘기기 = Prism 방식, 리모컨 = 재생기 없는 화면)에 "ㅇ". 자가진단 앱은 지움(보고서 없음).
+- 참고: Prism 최신(upstream 5874c74) `Player.java` Override. 곡·대기열·위치·재생 여부를 한 번에 보내고, 받은 기기가 곧바로 답하면 보낸
+  기기는 그때 자기 소리만 멈추고 비운다(`finishOverrideSenderIdle`). 받은 기기는 자기 앱 안 재생기에 위치를 실은 재생, 재생기가 없으면
+  기기 없이 보내지 않음(`overrideStartGuardUntil`). 같은 넘기기는 한 번만(nonce). Prism에는 리모컨이 없다.
+- 바뀐 것:
+  - 넘기기는 출처 상관없이 한 길: `take`에 넘기기 id(`hid`)와 `watch`. 받은 기기는 무엇보다 먼저 `got`으로 답하고(같은 id는 한 번만 재생),
+    보낸 기기는 `got`을 받아야 멈추고 비운다(`Link.emptyHere`: 자기 재생기만 멈춤, 공용 플리 대기열·폴백 목록 내려놓음). 5초 안에 답이
+    없으면 아무것도 안 바뀌고 "넘기지 못했어요". 2.10.3의 Siren끼리 Spotify Connect 넘기기(`handSpotify`, `LinkHand.bySpotify`)와 그 테스트는
+    삭제(사용자 결정으로 길을 하나로). PC 등 다른 Connect 기기로의 넘기기는 그대로.
+  - 받은 기기의 "여기서만" 재생: 앱 안 재생기가 없으면 실패로 끝내고 기기 지정 없는 재생을 보내지 않음(`SpotifyPlayback.startHere(only)`).
+  - 리모컨: 시작할 때 자기 재생을 전부 비우고(`Remote.begin` → `emptyHere`), 폴백 감시도 쉼. 리모컨에서 다른 Siren을 고르면 재생 중인
+    기기에 `hand`(to)를 보내고, 그 기기가 넘기기를 끝내면 `hand`(done)로 알려 리모컨이 새 기기를 따라감(`Remote.moveTo`/`followed`).
+    "이 휴대폰"(돌려받기)은 `back` → 재생 중인 기기가 같은 넘기기로 보내고 답을 받으면 비움. 2.10.x의 "pause" 명령은 없어짐.
+  - 자기 재생기 멈춤은 `SpotifyPlayback.pauseOwn`(SDK pause만, Web API 없음), 그 뒤 4초 동안 재생기 오류 토스트 없음.
+- 호환: 2.10.x와 섞이면 `got`이 오지 않아 넘기기가 5초 뒤 실패로 끝난다(모든 기기를 같은 빌드로).
+- 테스트: LinkHandOverTest(답 받기 전엔 안 멈춤·받으면 비우고 리모컨, 답 없으면 그대로, 같은 넘기기 두 번 → 답 두 번, 리모컨이 재생 중인
+  기기에 넘기기를 시키고 따라감, back), LinkHubTest.aHandOverItsAnswerAndARemotesAskArrive. LinkRemoteTest의 2.10.5 "pause/back이 대기열을
+  내려놓음" 검사는 LinkHandOverTest의 back 검사로 옮김("pause" 명령이 없어짐).
+- [실기기] 공용 플리·Spotify·YouTube Music 각각: S20→탭 넘기기(이어서, 한 기기만 소리), S20을 탭의 리모컨으로 두고 폴드로 넘기기(리모컨이
+  폴드를 따라감), 리모컨에서 "이 휴대폰"으로 가져오기, 안 쓰는 기기를 재생 중인 기기에 붙여 리모컨으로 쓰기.
+
+### 2.11.1 (Connect 부분) 넘겨받은 곡을 "시작에서 멈춤"으로 잘못 보고 폴백하던 것 (12-15, 브랜치 `claude/project-thread-2fxw6r`, lrksn9 487f04fa 위)
+
+사용자 12-15 09:28 KST (2.11.0): "strobo의 괴꽃을 넘겨줄때 풀백 넘어가려던거 외에는 잘 되는듯". 자가진단 3종(S20 63f5096, 탭 45e59c2,
+폴드 ee5f539) 중 탭 기록: 공용 플리 괴꽃의 strobo판 怪獣の花唄(1pCc…)를 받아 재생했고 Spotify 응답도 1.4 s, 11.8 s로 흘러갔는데, 앱 안
+재생기 페이지의 보고가 "playing 0.8s", "playing 0.1s"에서 끊겼습니다(이 SDK는 상태가 바뀔 때만 보고). `ListFallback`은 재생기가
+1초 넘게 들려준 적 없는 곡이 8초 "재생 중"이면 여기서 못 트는 곡으로 보므로 "#0 stuck at its start 8 s while playing" → 유튜브 대신
+재생으로 넘어갔고, 그 곡은 "여기서 못 트는 곡"으로 남아 다음에도 폴백으로 갔습니다.
+
+수정: 1초를 못 넘긴 곡이 3초째부터 8초 전까지 2초마다 재생기에 지금 상태를 묻습니다(`ListFallback.check` → `SpotifyPlayback.askState`
+→ 페이지 `window.sirenAsk` = SDK `getCurrentState`, 답은 보통 상태처럼 들어와 `heardMs`를 채움). 정말 멈춘 곡은 그대로 8초에 폴백
+(로그에 물어본 횟수). 테스트: `ListFallbackTest.aSongWhoseReportsStopInItsFirstSecondIsAskedWhereItIsAndPlaysOn`,
+`aSongStillAtItsStartAfterThePlayerWasAskedStandsIn`; 기존 멈춤 테스트는 그대로.
+
+- [실기기] 공용 플리 괴꽃에서 strobo판 怪獣の花唄을 다른 Siren으로 넘기기(받은 쪽이 Spotify로 이어서, "유튜브에서 찾는 중" 없음).
+- [실기기] Spotify에서 정말 안 나오는 곡은 여전히 8초쯤에 유튜브로 대신 재생.
+
+**2.11.1 더하기 (사용자 12-15 09:47–09:48 KST, 2.11.0)**
+
+- "갑자기 소리 안나" + 토스트 "이 휴대폰 재생기 오류: Cannot perform operation; no list was loaded." (Eyes Closed, 이 휴대폰, 화면은 재생 중):
+  앱 안 재생기가 듣던 곡을 잃어버린 것(와이파이를 벗어나 연결이 다시 맺어질 때 등). 이제 그 오류(`PlayReasons.Kind.LOST_LIST`)가 오고
+  화면이 이 휴대폰에서 Spotify 곡을 재생 중이면, 같은 곡을 그 재생기에서 막대 위치부터 다시 틉니다(플리·앨범이면 그 안에서;
+  `SpotifyPlayback.relist`, 20초에 한 번). 토스트 없이 연결 기록에만 남깁니다. 다시 실패하면 "재생기가 듣던 곡을 놓쳤어요" 안내.
+  테스트 `SpotifyPlaybackTest.aSongThePlayerLostIsPlayedOnItAgainFromWhereItWas`. 이 오류가 정확히 어떤 순간에 나는지(네트워크 전환
+  자체인지, 그 뒤 명령인지)는 기록이 없어 추정입니다.
+- "와이파이 없는데 저새끼가 왜 떠" (폴드, 모바일 데이터, 출력 목록에 "Siren Next (승원의 S20+)"): 링크에 안 잡힌 다른 Siren의 Spotify
+  Connect 기기가 Connect 줄로 나왔습니다. Siren끼리는 링크로만 넘기므로(2.11.0) 다른 Siren의 Connect 기기는 지금 그곳에서 재생 중일
+  때만 보입니다(`Outputs.sirenDevice`). 테스트 `OutputsTest.anotherSirensConnectDeviceIsNotListedOutOfTheLinksReach`.
+- [실기기] 재생 중 와이파이를 끄거나 벗어나기 → 잠깐 끊겨도 같은 곡이 같은 자리에서 다시 나옴, 오류 토스트 없음.
+- [실기기] 와이파이 없이 출력 목록: 다른 Siren 줄이 없음.
+- "이 휴대폰 재생기 오류: Authentication failed" 토스트가 홈 화면·다른 앱 위에 계속 뜸 (사용자 12-15 10:14 KST, Spotify 앱으로 재생 중,
+  Siren은 뒤에서 재생 안 함): 앱 안 재생기의 로그인 오류도 여기서 재생 중이 아닐 때는 연결 기록에만 남깁니다
+  (`PlayReasons.quietPlayerError`). 그리고 네트워크 콜백이 같은 네트워크의 세부 정보 변화(속도 추정 등, 수시로 옴)마다 재연결하면서
+  로그인 재시도 횟수를 0으로 돌려, 토큰이 안 먹는 동안 오류가 끝없이 반복될 수 있었습니다. 이제 네트워크가 바뀌거나 인터넷 확인이
+  새로 될 때만 재연결합니다. 로그인 자체가 왜 실패했는지(토큰)는 기록이 없어 못 짚었습니다.
+- [실기기] Spotify 앱으로 재생하는 동안 Siren을 뒤에 둬도 "Authentication failed" 토스트 없음.
+
+### 2.11.1 홈 최근 재생: 공용 플리 다시 들어감, 모두 보기 (12-15)
+
+- 사용자 09:39 KST "메인 홈에 통합 플리 안나오는거 아직도 그러네": 원인은 `BrowseModel.placeKept`가 공용 플리(`upl:`)를 기록 대상에서 뺀 것(0.20.0 `RecentSeen`은 넣었음, Next로 옮기며 빠짐). 이제 틀면 최근 재생에 들어가고(이름·커버는 지금 것, 지운 플리는 빠짐, `sharedPlace`), 누르면 공용 플리 화면(`Route.Shared`). 테스트 RecentLocalTest.aSharedPlaylistPlayedIsARecentTile.
+- 사용자 09:40 "최근재생 8개도 꽤 적은거 같은데 모두 보기 창 넣어서", "이건 시안 보여줘" → 시안(/mnt/project-files/mockups/home-recent-show-all.jpg, 실제 렌더) 카드에 "이대로". 홈 "최근 재생 ›"(`MoreTitle`에 번호), 누르면 같은 타일로 최대 30개(`Route.Recent`, `RecentAllPage`, `RECENT_ALL`), 앱이 본 곳 보관 16 → 30(`SEEN_KEEP`). 페이지는 열 때 읽음(홈은 8개 그대로라 API 호출 늘지 않음). 테스트 RecentAllPageTest(따로 도는 묶음).
+- Connect 2.11.1(2fxw6r @802ddd4e, CI 49437083694 green) 병합.
+- [실기기] 공용 플리 틀고 홈 최근 재생 첫 칸, 눌러서 공용 플리 화면; "최근 재생 ›" 페이지 개수·누르기; 폴드 울트라 스플릿에서 페이지 타일 열 수.
+
+### 2.11.2 까만 커버의 배경이 분홍·보라로 나오던 것 (12-15)
+
+- 사용자 11:13 KST (폰 가로, Spider-Verse 사운드트랙: 검은 바탕에 빨간 테두리·연보라 눈) "블러 색 확인좀. 내 생각엔 까만톤이 되어야 하는데...": 배경이 분홍·보라.
+- 원인(실제 커버 크롭으로 확인): ① 가로 배경의 블러는 커버 가운데 띠를 화면 모양으로 잘라 흐리게 하므로 이 커버에선 눈 부분이 거의 전부; ② 그 위 빛 세 개(`GlowGradientGenerator`)는 커버 색을 밝기 0.86까지 끌어올려 62/54/40 % 세기로 깔고, 색 고르기(`AlbumColorExtractor`)는 어두운 픽셀(밝기 0.10 미만)을 "색 없음"으로 빼서 커버의 74 %인 검정이 아니라 빨강·연보라에서 골랐음. 
+- 수정: 커버에서 거의 검은 픽셀(밝기 0.16 미만) 비율 `ExtractedColors.dark`를 재고, 40 %부터 75 %까지 빛 세기와 밝기를 줄임(`GlowGradientGenerator.lit`, 75 % 이상은 12 %), 블러도 같은 만큼 커버 전체 톤의 어두운 색(`AlbumBlurGenerator.deep`, 밝기 0.08 이하) 쪽으로 섞음(`toward`). 검은 부분이 40 % 미만인 커버는 전과 같음. 전후 그림(실제 커버, 폰 가로): /mnt/project-files/mockups/dark-cover-blur-before-after.jpg (오른쪽 반 평균 157,119,157 → 57,43,54). 테스트 `DarkCoverTest`(검은 커버는 어둡게, 색 있는 커버는 빛 그대로).
+- 플래토 빛(코너 4색, `CoverPalette`)은 손대지 않음. 이 스크린샷의 밝은 플래토는 밝은 테마의 면.
+- [실기기] 같은 커버 가로·세로에서 배경이 검은 톤인지, 평소 색 있는 커버 배경이 그대로인지.
+
+### 2.11.3 두 줄 번역이 동시에 칠해지던 것, 홈에서 연 믹스의 커버 (12-15)
+
+- 사용자 14:10 KST 녹화(LOST IN PARADISE, 가사 페이지) "번역이 두줄인걸 왜 동시에 싱크 따라가고": 프레임에서 번역 첫 줄 "것보"까지, 둘째 줄 "틀렸"까지 같은 비율로 동시에 칠해짐. 원인(2.10.5 내 변경): 라이브러리가 긴 캡션을 두 줄로 맞추려고 줄바꿈 문자를 넣는데(`wrapTextWithBalancedLineBreaks`), `captionLitAt`이 모든 줄바꿈을 번역/발음 경계로 봤음. 수정: 앱이 발음 앞에만 표시 `CAPTION_PART`(U+200B)를 넣고(`LyricsTimeline.Shown.pronFrom`, `LyricsAcc.caption`), 그 표시로만 나눔. 두 줄 번역은 첫 줄 → 둘째 줄, 번역과 발음은 여전히 각자. 테스트 CaptionLitTest.aTranslationOnTwoRowsFillsItsFirstRowThenItsSecond(그린 픽셀로 확인).
+- 사용자 14:11 "웹 플리를 가져오나 커버 실종" (홈 최근 재생의 J-Pop Mix: King Gnu 앨범 커버, 영어 이름, 설명 줄 없음; 검색에서 연 "J-Pop 믹스"는 정상): 원인은 웹 플레이어가 아니라 홈 최근 재생 기록. 재생 중인 곳이 플리인데 플레이어가 그림을 안 주면 재생 중 곡의 커버를 그 플리 그림으로 저장했고(`BrowseModel.onState`), 저장된 이름·그림이 있으면 Spotify에 묻지 않았음. 수정: 앨범일 때만 곡 커버를 쓰고, 플리 타일은 늘 Spotify의 이름·그림(내 플리 목록, 없으면 `/playlists/{id}`, 캐시됨), 실패할 때만 저장된 것. 테스트 BrowseDataTest.aPlaylistTileIsSpotifysNotThePlayingSongsCover.
+- [실기기] Sing 끄고/켜고 두 줄 번역이 첫 줄부터 차례로 칠해지는지; 홈 최근 재생의 J-Pop Mix 커버·이름·설명.
+
+### 3.0.0 정식 배포 (12-17)
+
+사용자 12-17 09:45 KST "일단 이걸로 정식 3.0 올려": 테스트 빌드 2.11.3 b138(`lrksn9` @0933962)을 그대로 정식 3.0.0으로. 앱 코드 변경 없음,
+`next/VERSION` 3.0.0과 릴리스 노트 `docs/release-notes/next-v3.0.0.md`(2.8.7 이후 2.9.0–2.11.3 정리)만 더함. 브랜치
+`claude/project-thread-3myx1z`(0933962 위)에서 next-release 시험 실행 뒤, 사용자가 next-v3.0.0 릴리스를 Publish.
+
+### 3.0.1 가사 가져오기: 영상 OCR · 나무위키 (12-19, 묶음 A·B·D)
+
+사용자 12-19 12:47–12:50 KST "OCR이 이상하게 가져오는 경우 있음", "나무위키 가사있는데 못가져올때 있음", "back shot이 OCR에서도, 나무위키도 오류남".
+분석(Fable)은 `/mnt/project-files/lyrics-fetch/3.0.0-lyrics-fetch-analysis.md`(O1–O11, N1–N9, P1–P7). 이 묶음은 A·B·D이고, C(출처 고르는 순서, P1–P7·N2·N8)는 사용자 카드 답을 기다림.
+
+- A (O1, N1, N3, N9): 영상 읽기의 유튜브 검색이 앱 기본 UA로 나가 m.youtube.com을 받고 0건이던 것 → 자막용과 같은 `YouTube.searchPage`(UA `SirenNext`).
+  검색이 깨진 동안 쌓인 `cache/lyrics_ocr/*.miss`는 한 번 지움(`dropSearchMisses`, 표시 파일). 자가 진단 "lyric video reading"에 "YouTube search: a known song".
+  나무위키는 싱크 가사가 있으면 가수 이름을 찾지 않고 가사 글자가 맞는지로 판단(`Namuwiki.find(accept=)`), 안 맞는 문서는 건너뛰고 다음 후보.
+  싱크가 없으면 이름을 공백·기호 빼고 비교(`namesArtist`). 봇 확인·응답 없음·403/429/5xx·검색 무응답·예외는 3일 미스로 저장하지 않음(`FillWhy.failed`),
+  "정말 없음"만 저장. 3.0.1 전에 쌓인 `namu:ko`·`namu:plain`·`web:ko` 미스는 앱 시작 때 한 번 지움(`Misses.dropBefore301`). 출처가 없음으로 끝난 이유를
+  출처 시트(자세히 보기)와 자가 진단 "now playing: what was found"의 "sources for this song"에 남김.
+- B (N4–N7): 가사 접기가 여러 개(TV ver./Full ver.)면 모두 읽고 싱크 줄을 가장 많이 덮는 것(`Match.options`). `[Intro]` 같은 구간 표시는 메타 줄,
+  일본어 줄 아래 로마자 줄은 발음, 일본어 가사 속 번역 없는 영어 줄은 번역 배치 판단에서 세지 않음. 검색이 찾은 다른 이름 문서(앨범·"…/음악")는
+  곡 이름의 구간이 있을 때만, 가사 글자로 판단. 싱크 없는 가사에도 1/4 규칙으로 나무위키 번역을 얹음.
+- D (O2–O10, 기록): 한글 줄 판정에서 라틴·숫자 제외(한글 ≥ 가나+한자, 한글 2자 이상), 글자 최저 확률 0.5, 직전 프레임 재사용은 신뢰도 0.9 이상만·비교 그림 64×16·
+  너비 6px 넘게 다르면 다시 읽기, 행별 투표(동률은 신뢰도), 붙은 두 줄을 검출 지도의 가로 골로 나눔, 480p 이상은 검출 지도 960,
+  고정 글자는 같은 자리(±6px)·80% 닮음까지, 채택은 노래 줄 50% 이상·시작 차 중앙값 0.4초 이하, 발음 줄이 있는 영상은 발음이 맞는지로 밀림 확인,
+  한자 줄은 영상의 행 순서로 발음/번역, 영상 고르기는 제목·채널에 한글이나 한글 가사 표시가 있을 때만(`lyrics` 단독 제외)·`ver.`/`version`/`歌詞付`/`covered` 제외.
+  기록(자가 진단 recent readings)에 이유별로 버린 상자 수, 앞 5줄과 신뢰도, 채택한 시간차·맞은 줄 수.
+- 하지 않은 것: O4의 "새 줄 0.5초 뒤 한 번 더 읽기"와 O8의 "먼저 5장 읽어 보기"(프레임 읽는 흐름을 바꿔야 함), O11 색 읽기(분석 문서도 후순위).
+- 테스트: `LyricsFetchTest`(A·B), `VideoOcrQualityTest`(D). 기존 테스트 변경 없음.
+- [실기기] back shot: 출처 시트에 나무위키, 끝 줄까지 번역; Aa > 가사 직접 연결 > "영상 속 한글 번역 읽기"가 영상을 찾고 "your back shot" 줄에 번역,
+  줄 밀림 없음; 자가 진단의 검색 결과 수·나무위키 이유 줄; 전에 OCR이 이상했던 다른 곡 하나.
+
+### 3.0.1 가사 가져오기: 웹 출처 고르는 순서 (12-19, 묶음 C)
+
+사용자 카드 12-19 13:59 KST "yure·나무위키 먼저": 나무위키를 웹 묶음에 넣어 페이지들과 같이 판단하고, 거의 같으면 yure.me = 나무위키 → 티스토리 →
+네이버 블로그 → 기타. 12-12 b84 순서(웹 먼저, 나무위키 다음)를 대신함.
+
+- P1·N2: 웹 차례(`WebTop`)가 나무위키 문서도 같이 읽음. 싱크 줄을 가장 많이 덮는 답, 5%p 안이면 위 순서, 같은 순서면 검색 순. 60%를 덮는 페이지가 있어도
+  나무위키가 더 많이 덮으면 나무위키. 95% 이상 덮는 페이지에서 읽기를 끝내되, 그 페이지가 yure.me가 아니면 같이 출발한 나무위키 답(최대 15초)을 보고 고름.
+  설정 > 가사의 나무위키 줄은 그대로 켜고 끄기·위치에 쓰이고(웹 줄들과 나무위키 중 앞선 자리에서 한 차례), 웹 줄이 모두 꺼지면 나무위키만 따로 물음.
+  웹 차례가 나무위키를 쓰면 출처 시트·자가 진단 단계 이름은 "나무위키"(`namu.wiki` 표시, 결과 `page`에 문서 주소).
+- P2·N8: 검색은 한 번(`가수 제목 가사 번역`, 로마자 가수는 한글 읽기로 한 번 더). namu.wiki 주소는 나무위키 후보로(`Namuwiki.find(searched=)`), 나머지는
+  페이지 후보. 그 목록에 나무위키가 없을 때만 `site:namu.wiki` 검색. (YouTube 주소를 자막·OCR에 넘기는 것은 하지 않음.)
+- P3: 구글 목록에 읽을 페이지가 3개 미만이면 네이버(또는 다음) 블로그 결과를 뒤에 합침. P4: 네이버 블로그 검색은 PC UA(모바일 페이지로 넘어가지 않게).
+- P6: 싱크 가사가 없을 때 페이지는 제목(`<title>`/첫 제목)에 곡 제목, 가수 이름(공백 뺀 비교), 12쌍 이상, 원문 절반 이상 6글자 이상일 때만(`WebTop.plainFits`).
+- P7: 나무위키 이름 후보는 검색과 동시에 출발(공용 스레드 풀 "lyrics-pool").
+- 테스트: `LyricsPoolTest` 7개. 전체 단위 테스트 1457개 통과(네트워크 18개 건너뜀), behaviour는 CI.
+
+### 3.0.1 유튜브 자막 가사 (12-19, 브랜치 `claude/project-thread-cqy9ts`, adf1d5 @5d7a0b1 위)
+
+사용자 12-17 10:44 KST "유튜브 자막을 못가져오던데 그거 고쳐달라고 안했네", "OCR말고 자막말하는거야 알지? 그건 싱크도 될걸".
+
+- 원인 1 (자막이 비어서 옴): `YouTube.tracks`는 영상 페이지(`/watch`)의 `captionTracks` 주소를 읽었는데, YouTube가 이 주소에 자기 플레이어가 만든
+  토큰(pot)을 요구하게 바뀌어 토큰 없이 받으면 HTTP 200에 0바이트가 옴(공개 보고: youtube-transcript-api #592, yt-dlp #13075). 모든 영상이 "자막 없음"이 되고
+  3일 미스로 저장됨. 클라우드에서는 `/watch`가 봇 확인으로 막혀 이 경로를 직접 재현하지 못했고, 기기 확인은 아래 자가 진단 줄로 함.
+- 고침: 자막 목록을 재생과 같은 플레이어 API 요청(`YtmStream.details`: 로그아웃, 익명 방문자 ID, ANDROID_VR → IOS 순서, 주소·`streamingData`는 넘기지 않음)에서
+  받음. 이 주소는 토큰 없이 그대로 옴(12-19 클라우드 확인: 米津玄師 Lemon `SX_ViT4Ra7k` 자막 5개, 한국어 43줄). 플레이어 API가 답이 없을 때만 예전처럼 페이지.
+  CLAUDE.md의 재생 요청 예외(방문자 ID·예비 클라이언트)와 같은 요청을 자막 목록에도 쓰는 것이며 계정·쿠키는 쓰지 않음.
+- 원인 2 (형식): 플레이어 API의 주소는 `fmt=srv3`을 이미 달고 있어 뒤에 `&fmt=json3`을 붙여도 srv3이 오고, 앱은 srv3(`<p t= d=>`)을 읽지 못했음.
+  → 주소의 `fmt`를 json3으로 바꿔 요청(`withFormat`), srv3도 읽음. 예전 XML(`<text start= dur=>`)은 `dur`를 한 번도 읽지 못하던 정규식도 고침.
+- 원인 3 (한국어 자막만 있는 영상): Lemon 공식 영상은 자막이 en·zh·ko뿐이고 일본어가 없음. 한국어 줄을 가사에 붙이는 방법이 "원어 자막 글자가 가사와 같은지"뿐이라
+  붙지 않았음. → 글자로 안 맞으면 한국어 자막을 시간으로 얹음(`YouTube.byTime`): 영상이 곡보다 늦게 시작하는 만큼(-15초~+90초)을 자막 시작 시각들에서 찾고,
+  자막의 60 % 이상이 가사 줄 시작(±0.5초)과 맞을 때만. 12-19 실제 확인: 벅스 싱크 가사 45줄 + Lemon 한국어 자막 43줄 → 번역이 붙은 줄 87 %, 줄 밀림 없음.
+  자막 한 줄이 가사 두 줄을 덮으면 첫 줄에만 붙음.
+- 미스: 목록에는 있는데 비어 온 자막, 답 없는 검색은 미스로 저장하지 않음(`FillWhy.failed`). 3.0.1 전의 `youtube:ko`·`youtube:plain` 미스는 `dropBefore301`에서 함께 지움.
+- 자가 진단 "lyric video reading"에 "YouTube captions: a known video": 플레이어 API 쪽과 페이지 쪽의 자막 수·한국어 줄 수, 어떤 클라이언트가 답했는지.
+- 테스트: `YouTubeCaptionsTest` 11개(새 파일), `YtmStreamTest.thePlayerAnswerBesideItsAudio`. 기존 테스트 변경 없음.
+  이 세션은 InnerTubeX를 받을 수 없어(다른 저장소 접근 거부) Gradle 전체 스위트를 돌리지 못함. 바뀐 클래스와 새 테스트는 kotlinc 2.4.21 + JUnit으로 따로 컴파일해 통과,
+  `SirenApp.kt`·`SelfTest.kt`의 호출 3줄은 컴파일하지 못함 → 3.0.1 빌드 CI에서 확인.
+- 하지 않은 것(제안): 가사가 하나도 없을 때 자막 언어 고르기(영어 곡에 일본어 번역 자막이 먼저 잡힐 수 있음), 검색에서 인증 배지 채널의 커버 영상 제외,
+  플레이어 API가 모두 거절될 때 페이지 주소에 BotGuard 토큰 붙이기.
+- [실기기] ① 자가 진단 "YouTube captions: a known video"가 PASS이고 player API 줄에 "Korean cues 43" 근처, watch page 줄은 0(served empty)인지.
+  ② 米津玄師 Lemon(다른 출처 번역이 없을 때) 또는 공식 MV에 한국어 자막이 있는 곡: 출처 시트에 YouTube, 번역 줄이 밀리지 않는지.
+  ③ Aa > 가사 직접 연결에 공식 MV 유튜브 링크: 자막이 싱크 가사로 들어오는지.

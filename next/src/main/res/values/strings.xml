@@ -55,6 +55,8 @@
     <string name="why_cant_play_this">this can\'t be played right now</string>
     <string name="why_no_more_songs">there is no song to skip to</string>
     <string name="why_signed_out">signed out of Spotify, please sign in again</string>
+    <string name="why_player_refused">the player refused that command; playback may be moving to another device</string>
+    <string name="why_player_lost_list">the player lost the song it was playing; press play again</string>
     <string name="play_no_sound_unknown">no reason given</string>
     <string name="relogin_streaming">To play inside the app, tap Reconnect in Settings › Account.</string>
     <string name="lyrics_hook">Link lyrics yourself</string>

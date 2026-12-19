@@ -526,18 +526,38 @@ internal fun DrawScope.drawCaption(
  * the dim caption, a layer of the caption's size and the lit text masked in it are gone.
  */
 private fun DrawScope.drawCaptionLit(layout: androidx.compose.ui.text.TextLayoutResult, color: Color, dim: Color, k: Float) {
-    val n = layout.layoutInput.text.length
-    if (n == 0) return
-    val lit = k.coerceIn(0f, 1f) * n
+    val text = layout.layoutInput.text.text
+    if (text.isEmpty()) return
     val edge = 14.dp.toPx()
     for (i in 0 until layout.lineCount) {
         val from = layout.getLineStart(i)
         val to = layout.getLineEnd(i, visibleEnd = true)
-        val x = captionEdgeX(layout, i, from, to, lit, edge)
+        val x = captionEdgeX(layout, i, from, to, captionLitAt(text, from, k), edge)
         clipRect(top = layout.getLineTop(i), bottom = layout.getLineBottom(i), left = -size.width, right = size.width * 2f) {
             drawText(layout, Brush.horizontalGradient(0f to color, 1f to dim, startX = x - edge / 2f, endX = x + edge / 2f))
         }
     }
+}
+
+/**
+ * (Siren) Where a caption's second part (the pronunciation with Sing on) begins: the app puts this zero-width mark right
+ * after the line break that joins it to the translation (LyricsAcc.line). Only this mark splits a caption; the line breaks
+ * the library adds to balance a long caption's rows ([wrapTextWithBalancedLineBreaks]) do not.
+ */
+const val CAPTION_PART = '\u200B'
+
+/**
+ * (Siren) How many letters of [text] are lit up to, for the text line starting at [from]: each part of the caption (the
+ * translation, then the pronunciation from [CAPTION_PART]) follows the sung line on its own, both lit by the same share [k]
+ * at once (2.10.5, user "번역이랑 발음줄을 하나로 봐서 추종함"), and a part on two rows fills as one text, its first row
+ * left to right and then its second. 2.11.3, user "번역이 두줄인걸 왜 동시에 싱크 따라가고": 2.10.5 split the caption at
+ * every line break, so a translation the library had balanced onto two rows lit both rows at once.
+ */
+internal fun captionLitAt(text: CharSequence, from: Int, k: Float): Float {
+    val at = from.coerceIn(0, text.length)
+    val start = text.lastIndexOf(CAPTION_PART, at).coerceAtLeast(0)
+    val end = text.indexOf(CAPTION_PART, at + 1).let { if (it < 0) text.length else it }
+    return start + k.coerceIn(0f, 1f) * (end - start)
 }
 
 /** (Siren) Where the lit part of text line [i] ends ([lit] letters of the caption lit): past its right edge when all of it is. */

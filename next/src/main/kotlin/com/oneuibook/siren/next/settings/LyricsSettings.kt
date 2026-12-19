@@ -85,11 +85,13 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
     Group(stringResource(R.string.lyrics_size)) {
         for (sz in sizes) {
             var sp by remember { mutableFloatStateOf(lp.sp(sz)) }
-            val label = stringResource(if (!fold) (if (sz.page) R.string.lyrics_size_page else R.string.lyrics_size_preview) else when (sz) {
+            val label = stringResource(if (sz == LyricsPrefs.Size.SIDE_PREVIEW) R.string.lyrics_size_side_preview
+                else if (!fold) (if (sz.page) R.string.lyrics_size_page else R.string.lyrics_size_preview) else when (sz) {
                 LyricsPrefs.Size.COVER_PREVIEW -> R.string.lyrics_size_cover_preview
                 LyricsPrefs.Size.COVER_PAGE -> R.string.lyrics_size_cover_page
                 LyricsPrefs.Size.MAIN_PREVIEW -> R.string.lyrics_size_main_preview
                 LyricsPrefs.Size.MAIN_PAGE -> R.string.lyrics_size_main_page
+                LyricsPrefs.Size.SIDE_PREVIEW -> R.string.lyrics_size_side_preview
             })
             // (0.0.8 b49 feedback 3: the size itself, in sp, 1sp a step; the same number is the same size on every screen)
             GroupRow(label, BIcon.LYRICS, "${sp.roundToInt()}sp")

@@ -34,6 +34,11 @@ interface InAppDevice {
      * with a new id. [running] stays true meanwhile.
      */
     fun restart() {}
+    /**
+     * The page says its state once more, as it is now (the SDK's getCurrentState). 2.11.1: a song's reports can stop at
+     * "playing 0.1s" while it plays on ([com.oneuibook.siren.next.ytm.ListFallback] asks before taking it for stuck).
+     */
+    fun askState() {}
 }
 
 /**
@@ -125,6 +130,17 @@ class SpotifyPlayback(
         const val SESSION_SKIP_CHECK_MS = 2500L
         /** The crossfade's check while the in-app player plays (old FadeTicker). */
         const val TICK_MS = 250L
+        /** 2.10.3: a pause from this phone's player this long after any command here is not this app's own. */
+        const val OWN_PAUSE_MS = 3_000L
+        /** 2.10.3: how long [playNextHere] holds for the play it is meant for. */
+        const val HERE_NEXT_MS = 10_000L
+        /** 2.10.5: a refused seek this recent is sent again ([retryRefusedSeek]), this much later. */
+        const val SEEK_RETRY_WINDOW_MS = 3_000L
+        const val SEEK_RETRY_MS = 1_000L
+        /** 2.11.1: [relist] at most this often. */
+        const val RELIST_MS = 20_000L
+        /** 2.11.0: how long the player's errors after [pauseOwn] are not said. */
+        const val QUIET_MS = 4_000L
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     }
 
@@ -163,8 +179,41 @@ class SpotifyPlayback(
     /** How far the in-app device itself said song [trackId] got (0: not reported). */
     fun heardMs(trackId: String): Long = heard.takeIf { it.first == trackId }?.second ?: 0L
 
+    /**
+     * 2.11.1 (user 12-15 "갑자기 소리 안나", toast "Cannot perform operation; no list was loaded."): the in-app device
+     * lost the song it played (its connection dropped, as when the phone leaves the Wi-Fi) while the player still shows
+     * it playing here. The song is played on it again from where the bar is, in its playlist or album when it has one.
+     * At most once in [RELIST_MS]; false: nothing done (not a Spotify song playing here, or tried a moment ago).
+     */
+    fun relist(): Boolean {
+        val st = store.value
+        val t = st.track ?: return false
+        val now = clock()
+        if (t.id.source != com.oneuibook.siren.next.state.Source.SPOTIFY || !st.playback.playing || !inAppActive) return false
+        if (now - relistAt < RELIST_MS) return false
+        relistAt = now
+        val uri = "spotify:track:" + t.id.local
+        val pos = st.playback.positionAt(now).coerceAtLeast(0)
+        val ctx = st.context.uri?.takeIf { it.startsWith("spotify:playlist:") || it.startsWith("spotify:album:") }
+        if (ctx != null) playContext(ctx, uri, listOf(uri), 0, pos, here = true) else playUris(listOf(uri), 0, pos, here = true)
+        return true
+    }
+    @Volatile private var relistAt = Long.MIN_VALUE / 2
+
+    /** 2.11.1: the in-app device, when it plays here, is asked where its song is now; the answer comes as a state. */
+    fun askState() { if (device.ready) device.askState() }
+
     /** When the in-app device last said it plays; and which play the "no sound" check belongs to. */
     @Volatile private var soundAt = Long.MIN_VALUE / 2
+    /**
+     * 2.10.5: when the in-app device last said its song moved on from one playing state to the next (clock ms). Its first
+     * states of a new play say "playing 0.0s" while the song still loads, and a seek sent then is refused ("The operation
+     * is not allowed", user 12-14 "이거 뜨면서 처음으로 돌아감").
+     */
+    @Volatile private var movedAt = Long.MIN_VALUE / 2
+    private var lastSdk: Triple<String, Long, Boolean>? = null
+    /** 2.10.5: the last seek on the in-app device (place, clock ms), sent again once if the device refused it. */
+    private var lastSeek: Pair<Long, Long>? = null
     @Volatile private var playSeq = 0
     /** Fade on play / pause (ms; Settings > 재생 > 일시정지·재생 페이드, old LocalMusic.PAUSE_FADE_MS). */
     val pauseFadeMs: Int get() = com.oneuibook.siren.next.local.LocalSound.pauseFadeMs(prefs)
@@ -191,6 +240,27 @@ class SpotifyPlayback(
         }
         yielded = true
     }
+
+    /**
+     * 2.11.0: this phone's own player stops if it plays (another Siren has the song now, or this device became a remote);
+     * nothing is asked of Spotify, which would stop the account's playback where it plays now.
+     */
+    fun pauseOwn() {
+        if (!device.ready) return
+        quietUntil = clock() + QUIET_MS
+        val last = lastSdk ?: return
+        if (last.third) return
+        lastCommand = clock()
+        device.togglePlay(true, 0)
+        store.update { if (inAppActive) it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) else it }
+    }
+
+    @Volatile private var quietUntil = Long.MIN_VALUE / 2
+    /**
+     * 2.11.0: just after [pauseOwn] the player may refuse that pause (the account's playback is already elsewhere): its
+     * error is not said.
+     */
+    fun quietErrors(): Boolean = clock() < quietUntil
 
     /** The in-app device is the one playing. */
     val inAppActive: Boolean get() = device.ready && reportedDevice?.id == device.deviceId
@@ -376,6 +446,8 @@ class SpotifyPlayback(
         val mine = device.deviceId ?: return
         endFadeIn(s)
         if (!s.paused) soundAt = clock()
+        lastSdk?.let { (t, pos, paused) -> if (!s.paused && !paused && t == s.trackId && s.positionMs > pos) movedAt = clock() }
+        lastSdk = Triple(s.trackId, s.positionMs, s.paused)
         if (heard.first != s.trackId) heardFrom = clock()
         heard = if (heard.first == s.trackId) s.trackId to maxOf(heard.second, s.positionMs) else s.trackId to s.positionMs
         if (yielded) return
@@ -387,7 +459,13 @@ class SpotifyPlayback(
             return
         }
         if (repeatOneNet(s)) return
+        // 2.10.3 (user 12-14 "이 기기가 한번 뜨면 안바뀌네"): playback taken by another device (another Siren picked over
+        // the link, the PC) often comes as a plain "paused" from the page, not the empty state N1 waits for; and while
+        // this phone's player plays nothing else asks. A pause nobody here asked for asks where it went (once).
+        // (asked after the page's own state is in, so the answer is the last word)
+        val unasked = s.paused && store.value.playback.playing && clock() - lastCommand > OWN_PAUSE_MS
         merge(SpotifyMapping.fromSdk(s, mine, inAppName))
+        if (unasked) refreshSoon()
         if (!s.paused) ensureTicker()
     }
 
@@ -614,7 +692,7 @@ class SpotifyPlayback(
 
     fun seek(ms: Long) {
         optimistic { it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = clock()).seeked()) }
-        if (inAppActive) { device.seek(ms); expectState(); return }
+        if (inAppActive) { lastSeek = ms to clock(); device.seek(ms); expectState(); return }
         if (sessionCtl() && session.seek(ms)) return
         command("PUT", "/me/player/seek?position_ms=$ms")
     }
@@ -638,20 +716,30 @@ class SpotifyPlayback(
     private fun sendRepeat(r: RepeatMode, user: Boolean = true) =
         command("PUT", withDevice("/me/player/repeat?state=${SpotifyMapping.repeatName(r)}"), user = user)
 
-    /** Plays [contextUri] from [offsetUri]; if Spotify refuses the context, the [fallbackUris] list from [fallbackIndex]. */
-    fun playContext(contextUri: String, offsetUri: String? = null, fallbackUris: List<String> = emptyList(), fallbackIndex: Int = 0) {
+    /**
+     * Plays [contextUri] from [offsetUri]; if Spotify refuses the context, the [fallbackUris] list from [fallbackIndex].
+     * [positionMs]: where in the song it starts (Spotify's `position_ms`, in the same request: 2.10.3, a seek sent after
+     * the play arrived first and the song started from 0). [here]: on this phone's own player, whatever plays elsewhere
+     * (2.10.3: a song handed over from another Siren; [startPlay]'s item-23 rule sent it back to the device it came from).
+     */
+    fun playContext(contextUri: String, offsetUri: String? = null, fallbackUris: List<String> = emptyList(), fallbackIndex: Int = 0,
+                    positionMs: Long = 0, here: Boolean = false) {
         val b = JSONObject().put("context_uri", contextUri)
         if (offsetUri != null && (offsetUri.startsWith("spotify:track:") || offsetUri.startsWith("spotify:episode:")))
             b.put("offset", JSONObject().put("uri", offsetUri))
-        val fb = fallbackUris.takeIf { it.isNotEmpty() }?.let { uriBody(it, fallbackIndex) }
+        if (positionMs > 0) b.put("position_ms", positionMs)
+        val fb = fallbackUris.takeIf { it.isNotEmpty() }?.let { uriBody(it, fallbackIndex, positionMs) }
         val one = (offsetUri ?: fallbackUris.getOrNull(fallbackIndex))?.takeIf { it.startsWith("spotify:track:") || it.startsWith("spotify:episode:") }
-        startPlay(b.toString(), fb, one?.let { uriBody(listOf(it), 0) })
+        startPlay(b.toString(), fb, one?.let { uriBody(listOf(it), 0, positionMs) }, here)
     }
 
-    fun playUris(uris: List<String>, index: Int) = startPlay(uriBody(uris, index), null, uriBody(listOfNotNull(uris.getOrNull(index)), 0))
+    /** [positionMs], [here]: as [playContext]. */
+    fun playUris(uris: List<String>, index: Int, positionMs: Long = 0, here: Boolean = false) =
+        startPlay(uriBody(uris, index, positionMs), null, uriBody(listOfNotNull(uris.getOrNull(index)), 0, positionMs), here)
 
-    private fun uriBody(uris: List<String>, index: Int) = JSONObject().put("uris", JSONArray(uris))
-        .put("offset", JSONObject().put("position", index.coerceIn(0, (uris.size - 1).coerceAtLeast(0)))).toString()
+    private fun uriBody(uris: List<String>, index: Int, positionMs: Long = 0) = JSONObject().put("uris", JSONArray(uris))
+        .put("offset", JSONObject().put("position", index.coerceIn(0, (uris.size - 1).coerceAtLeast(0))))
+        .also { if (positionMs > 0) it.put("position_ms", positionMs) }.toString()
 
     /**
      * A song the user picked plays on this phone, as the old Player.play, unless another device plays it now (item 23,
@@ -660,7 +748,16 @@ class SpotifyPlayback(
      * (user "재생은 시바 아직도 안되네"): the play went to the device Spotify last reported (often the Spotify app, no longer
      * running), Spotify said yes, nothing sounded, and the next answer put the play button back with no word why.
      */
-    private fun startPlay(body: String, fallback: String?, single: String?) {
+    /**
+     * 2.10.3: the next play (within [HERE_NEXT_MS]) goes to this phone's own player like [playContext]'s `here`: a shared
+     * playlist handed over from another Siren, whose first song may be a Spotify one.
+     */
+    fun playNextHere() { hereUntil = clock() + HERE_NEXT_MS }
+    @Volatile private var hereUntil = Long.MIN_VALUE / 2
+
+    private fun startPlay(body: String, fallback: String?, single: String?, hereAsked: Boolean = false) {
+        val here = hereAsked || clock() < hereUntil
+        hereUntil = Long.MIN_VALUE / 2
         val wasYielded = yielded
         yielded = false
         lastUserSkip = clock()
@@ -668,10 +765,10 @@ class SpotifyPlayback(
         val st = store.value
         // 2.0.0 item 23 (user "커넥트로 타 기기에 보내놓고 … 다른 앨범, 플리 등을 틀면 조작 기기로 사운드 나옴"): a song picked
         // while another device plays goes to that device, the one the player shows; this phone's player is left alone
-        val remote = reportedDevice?.takeIf { it.id != device.deviceId && !wasYielded && st.playback.playing &&
+        val remote = reportedDevice?.takeIf { !here && it.id != device.deviceId && !wasYielded && st.playback.playing &&
             st.track?.id?.source == com.oneuibook.siren.next.state.Source.SPOTIFY }
         if (remote != null) { playThere(seq, remote, body, fallback, single); return }
-        startHere(seq, body, fallback, single)
+        startHere(seq, body, fallback, single, only = here)
     }
 
     /**
@@ -724,7 +821,12 @@ class SpotifyPlayback(
     }
 
     /** A new play on this phone's in-app device (the play's sequence number [seq]). */
-    private fun startHere(seq: Int, body: String, fallback: String?, single: String?) {
+    /**
+     * [only]: a play that must sound on this phone's own player (another Siren's hand-over, 2.11.0 as Prism's
+     * overrideStartGuard): with no in-app player it fails here, never going out without a device (Spotify would play it
+     * on the device active now: the one that handed it over).
+     */
+    private fun startHere(seq: Int, body: String, fallback: String?, single: String?, only: Boolean = false) {
         device.wake()
         val st = store.value
         val wasHere = inAppActive && st.playback.playing
@@ -740,7 +842,7 @@ class SpotifyPlayback(
                 recoverNoDevice("PUT", "/me/player/play", body, restart = true) { p -> if (p != null) failedPlay(p) else played(seq, device.deviceId) }
                 return@whenReady
             }
-            if (here == null) { send(null); return@whenReady }
+            if (here == null) { if (only) failedPlay(Problem(0)) else send(null); return@whenReady }
             reportedDevice = Device(here, inAppName, "Smartphone", active = true)
             endFadeId = null
             device.switchTrack(wasHere, st.track?.id?.local.orEmpty()) { send(here) }
@@ -890,9 +992,32 @@ class SpotifyPlayback(
     }
 
     /** The user picked this phone in the output picker: playback comes to the in-app device (once it is there). */
-    fun takeHere() = whenReady {
+    fun takeHere(play: Boolean = store.value.playback.playing) = whenReady {
         val id = device.deviceId?.takeIf { device.ready } ?: return@whenReady
-        transfer(Device(id, inAppName, "Smartphone"))
+        transfer(Device(id, inAppName, "Smartphone"), play)
+    }
+
+    /** This phone's own player plays song [trackId] and has said so since [since] (clock ms; 2.10.3, a handed-over song). */
+    fun playsHere(trackId: String, since: Long): Boolean = inAppActive && heard.first == trackId && soundAt >= since && movedAt >= since
+
+    /**
+     * 2.10.5: the in-app device refused a command ([PlayReasons.Kind.REFUSED]). A seek sent in the last
+     * [SEEK_RETRY_WINDOW_MS] (one that came while the song still loaded) goes again once, [SEEK_RETRY_MS] later, and
+     * nothing is said: true. False: not a seek of ours, the caller says it.
+     */
+    fun retryRefusedSeek(): Boolean {
+        val sent = lastSeek ?: return false
+        val (ms, at) = sent
+        if (clock() - at > SEEK_RETRY_WINDOW_MS) return false
+        val track = store.value.track?.id
+        later(SEEK_RETRY_MS) {
+            // (sought again, another song, or no longer here meanwhile: that one stands)
+            if (lastSeek !== sent || !inAppActive || store.value.track?.id != track) return@later
+            seek(ms + (clock() - at))
+            // (once: a second refusal is said)
+            lastSeek = null
+        }
+        return true
     }
 
     /** N3: the device the user just picked, until Spotify names it (or [TRANSFER_CONFIRM_MS] passed). */
@@ -919,11 +1044,15 @@ class SpotifyPlayback(
     /** b83 item 10: the device a playing transfer reached that said "not playing" yet: asked again at [WAKE_CHECKS_MS]. */
     @Volatile private var waking: Device? = null
 
-    fun transfer(d: Device) {
+    /**
+     * [play]: whether it plays there (default: as the player shows now). [refused] (2.10.3, Siren 링크): called instead of
+     * the "couldn't move" note when Spotify refuses the request at once, so the caller can hand over another way.
+     */
+    fun transfer(d: Device, play: Boolean = store.value.playback.playing, refused: (() -> Unit)? = null) {
         sentAway = d.id != device.deviceId
         yielded = false
         lateTransfer = null
-        val playing = store.value.playback.playing
+        val playing = play
         transferPlay = playing
         waking = null
         reportedDevice = d
@@ -936,7 +1065,8 @@ class SpotifyPlayback(
             com.oneuibook.siren.next.playback.EventLogs.connect.add("transfer answer " + (p?.let { it.code.toString() + " " + it.detail } ?: "ok"))
             if (p != null && transferTo === d) {
                 transferTo = null
-                failedPlay(Problem(TRANSFER_FAILED, d.name, p.message, reason = p.detail))
+                if (refused != null) { refused(); refresh(force = true) }
+                else failedPlay(Problem(TRANSFER_FAILED, d.name, p.message, reason = p.detail))
             }
         }
         later(1500) { if (transferTo === d) refresh(force = true) }

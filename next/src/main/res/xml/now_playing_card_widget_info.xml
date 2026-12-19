@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The card widget (user 12-13): 4 x 4 cells, resizable down to about 3 x 3; drawn by the app when the player
-     changes, its elapsed time runs by itself (a Chronometer): no periodic update. -->
+<!-- THE Siren widget (user 12-14 "4×1 4×4가 따로가 아니라 걍 사이즈 변경으로"): put down as the card (user 12-13), 4 x 4
+     cells (also listed 4 x 3 and 4 x 1, user 12-14 "같은 위젯인데 걍 사이즈별로 호출할 수 있게 하자"); resized down to one row it is the bar, taller again the card (the app draws the look for its size, WidgetShape).
+     Drawn by the app when the player changes, its time left runs by itself (a Chronometer): no periodic update. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_card_description"
     android:initialLayout="@layout/widget_now_playing_card"
     android:previewLayout="@layout/widget_now_playing_card"
     android:minWidth="250dp"
     android:minHeight="250dp"
-    android:minResizeWidth="200dp"
-    android:minResizeHeight="200dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="40dp"
     android:targetCellWidth="4"
     android:targetCellHeight="4"
     android:resizeMode="horizontal|vertical"

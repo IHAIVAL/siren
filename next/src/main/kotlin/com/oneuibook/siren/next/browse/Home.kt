@@ -124,11 +124,12 @@ object HomeRows {
      * Places the recent songs were played from, newest first, each once: the playlist or artist of the play (looked up for
      * its name and picture), the liked songs, or the song's album when the play has none or it can't be read (Spotify's
      * own playlists for apps in development mode). [seen]: places the app saw start, ahead of Spotify's history; among
-     * them on-device albums and artists ([local] makes their tiles, null: gone; 0.0.17 recent-local L3–L4), mixed in by
+     * them on-device albums and artists ([local] makes their tiles, null: gone; 0.0.17 recent-local L3–L4) and shared
+     * playlists ([shared], 2.11.1), mixed in by
      * when they played. Apple Music's places are for Apple's home and are left out.
      */
     fun recentPlaces(s: com.oneuibook.siren.next.spotify.SpotifyBrowse, plays: JSONArray, seen: List<SeenPlace>, max: Int, likedTitle: String,
-                     local: (SeenPlace) -> BrowseItem? = { null }): List<BrowseItem> {
+                     local: (SeenPlace) -> BrowseItem? = { null }, shared: (SeenPlace) -> BrowseItem? = { null }): List<BrowseItem> {
         val out = ArrayList<BrowseItem>()
         val done = HashSet<String>()
         val liked = BrowseItem("liked", "liked", "liked", likedTitle)
@@ -150,11 +151,14 @@ object HomeRows {
             if (out.size >= max) break
             val isLiked = e.uri == "liked" || e.uri.endsWith(":collection")
             if (!done.add(if (isLiked) "liked" else e.uri)) continue
-            val x = if (isLiked) liked else if (BrowseModel.isLocalPlace(e.uri)) local(e) ?: continue else {
+            val x = if (isLiked) liked else if (BrowseModel.isLocalPlace(e.uri)) local(e) ?: continue
+                else if (BrowseModel.isSharedPlace(e.uri)) shared(e) ?: continue else {
                 val p = e.uri.split(":")
                 if (p.size < 3) continue
-                // (the app saw it start: its name and picture were kept then)
-                (if (e.title.isNotEmpty() && e.image != null) known(p[1], p[2]) ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image) else null)
+                // (the app saw it start: its name and picture were kept then; a playlist's are Spotify's own (2.11.3, user
+                // "웹 플리를 가져오나 커버 실종": a mix kept the player's English name and the playing song's cover, and its
+                // page showed them), asked at the address its page uses, the kept ones only when that fails)
+                (if (p[1] != "playlist" && e.title.isNotEmpty() && e.image != null) known(p[1], p[2]) ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image) else null)
                     ?: look(p[1], p[2])?.takeIf { it.title.isNotEmpty() } ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image)
             }
             if (x.title.isNotEmpty()) out += x
@@ -347,12 +351,13 @@ private fun RecentGrid(m: BrowseModel, number: Int, refresh: Int) {
     // (0.0.17 recent-local L3: an on-device place among the seen ones needs the library read to make its tile)
     val localRead = rememberLocalRead(m)
     val got = rememberLoaded(m.spotify, "recent" to (refresh to (m.seenVersion to (again to localRead)))) {
-        HomeRows.recentPlaces(m.spotify, m.spotify.page(HomeRows.RECENT), m.seen(), 8, ctx.getString(R.string.lib_liked), m::localPlace)
+        HomeRows.recentPlaces(m.spotify, m.spotify.page(HomeRows.RECENT), m.seen(), RECENT_HOME, ctx.getString(R.string.lib_liked), m::localPlace, m::sharedPlace)
     }
     val tiles = (got as? Loaded.Ok)?.value
     if (got is Loaded.Failed || tiles?.isEmpty() == true) return
     Column {
-        SectionTitle(stringResource(R.string.home_recent), number)
+        // (2.11.1, user 12-15 "최근재생 8개도 꽤 적은거 같은데 모두 보기 창 넣어서": the title with "›" opens them all)
+        MoreTitle(stringResource(R.string.home_recent), { m.open(Route.Recent) }, number = number, tag = TAG_RECENT_ALL)
         if (tiles == null) { Skeleton.RecentTiles(RECENT_STANDINS); return@Column }
         val fresh = (got as? Loaded.Ok)?.fresh == true
         LaunchedEffect(fresh) { com.oneuibook.siren.next.ci.Startup.homeRow(fresh) }
@@ -424,6 +429,34 @@ internal fun RecentTilesLayout(count: Int, key: (Int) -> Any, tile: @Composable 
 }
 
 internal const val TAG_RECENT = "recent_tile"
+internal const val TAG_RECENT_ALL = "recent_all"
+/** Home's grid holds this many recent places; its page ([RecentAllPage]) up to [RECENT_ALL]. */
+internal const val RECENT_HOME = 8
+internal const val RECENT_ALL = 30
+
+/**
+ * Home's 최근 재생 in full (2.11.1, user 12-15 "모두 보기 창 넣어서 더 많이 볼수있게"): the same tiles and grid, up to
+ * [RECENT_ALL] places (the ones the app saw start, then Spotify's last 50 plays' places), read when the page opens.
+ */
+@Composable
+internal fun RecentAllPage(m: BrowseModel, padding: PaddingValues) {
+    val ctx = LocalContext.current
+    val localRead = rememberLocalRead(m)
+    val got = rememberLoaded(m.spotify, "recent_all" to (m.seenVersion to localRead)) {
+        HomeRows.recentPlaces(m.spotify, m.spotify.page(HomeRows.RECENT), m.seen(), RECENT_ALL, ctx.getString(R.string.lib_liked), m::localPlace, m::sharedPlace)
+    }
+    PageFrame(stringResource(R.string.home_recent), padding, onBack = { m.back() }) {
+        item(key = "grid") {
+            Box(Modifier.padding(top = 8.dp)) {
+                when (got) {
+                    Loaded.Loading -> Skeleton.RecentTiles(RECENT_STANDINS)
+                    is Loaded.Failed -> LoadFailed(got) {}
+                    is Loaded.Ok -> if (got.value.isEmpty()) Caption(ctx.getString(R.string.empty)) else RecentTileGrid(got.value) { t -> m.openItem(t, null) }
+                }
+            }
+        }
+    }
+}
 /** How many tiles stand in while the recently-played row loads (its usual count, HomeRows.recentPlaces asks 8). */
 internal const val RECENT_STANDINS = 8
 

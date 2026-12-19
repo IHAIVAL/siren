@@ -309,6 +309,8 @@ class LocalPlayback(
         val v = open(t)
         if (v == null) { announce(t, seekTo, playing = false); onFailed(); return }
         voice = v
+        unready = v
+        pendingSeekMs = -1L
         mixK = 1f
         apply()
         // (named first: what the file answers, at once or later, is then the last word on whether it plays)
@@ -317,8 +319,13 @@ class LocalPlayback(
         var ready = false
         v.prepare(seekTo, play,
             prepared = {
+                if (unready === v) unready = null
                 if (voice === v) {
                     ready = true
+                    // (2.10.3: a seek asked while the stream was still opening, e.g. a song handed over from another Siren)
+                    val at = pendingSeekMs
+                    pendingSeekMs = -1L
+                    if (at >= 0) runCatching { v.seekTo(at) }
                     if (play && focus.request()) {
                         // (a song started from a pause fades in like a resume does)
                         if (sound.fadePause() && seekTo > 0) rampIn(v)
@@ -334,6 +341,12 @@ class LocalPlayback(
     }
 
     private var generation = 0
+    /**
+     * 2.10.3 (user 12-14 "넘어갈때마다 … 처음부터 재생됨"): the voice [start] opened, until it is prepared; a seek meanwhile
+     * ([pendingSeekMs]) is made once it is (the voice itself drops a seek before then: a YouTube Music stream takes seconds).
+     */
+    private var unready: Voice? = null
+    private var pendingSeekMs = -1L
     private var failedInRow = 0
     /** The YouTube Music song opened again after its stream broke (once a song). */
     private var streamRetry: String? = null
@@ -572,6 +585,7 @@ class LocalPlayback(
 
     fun seek(ms: Long) {
         endFade()
+        if (voice != null && voice === unready) pendingSeekMs = ms
         runCatching { voice?.seekTo(ms) }
         val now = clock()
         store.update { if (owns) it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = now).seeked()) else it }

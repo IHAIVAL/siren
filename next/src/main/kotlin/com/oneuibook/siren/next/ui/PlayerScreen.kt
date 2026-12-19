@@ -405,8 +405,14 @@ fun PlayerScreen(
         val motionClips by app.motion.ready.collectAsState()
         // (b83 item 4: with Settings > 디버그 "Canvas 대신 움직이는 커버 우선" on, the moving cover wins where both are kept)
         val motionFirst = com.oneuibook.siren.next.settings.Looks.motionFirst
-        val clips = remember(canvasClips, motionClips, motionFirst) {
-            if (motionClips.isEmpty()) canvasClips else if (motionFirst) canvasClips + motionClips else motionClips + canvasClips
+        // (2.9.5, user 12-14 "영상 끄면 그것도 꺼지는거야": the Canvas setting rules the Canvas clips, the moving covers'
+        // own switch the moving covers; the ⋮ "Canvas 잠시 끄기" stills both, as before)
+        val canvasOn = com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
+        val motionOn = com.oneuibook.siren.next.settings.Looks.appleMotion && !com.oneuibook.siren.next.settings.CanvasLook.offForNow
+        val canvasShown = if (canvasOn) canvasClips else emptyMap()
+        val motionShown = if (motionOn) motionClips else emptyMap()
+        val clips = remember(canvasShown, motionShown, motionFirst) {
+            if (motionShown.isEmpty()) canvasShown else if (motionFirst) canvasShown + motionShown else motionShown + canvasShown
         }
         val coverPicked by app.canvas.covers.collectAsState()
         val clipShow = rememberClipShow(app.clips)
@@ -416,20 +422,23 @@ fun PlayerScreen(
         val lifeState = life.lifecycle.currentStateAsState().value
         val ctxP = androidx.compose.ui.platform.LocalContext.current
         val power = remember { ctxP.getSystemService(android.os.PowerManager::class.java) }
-        val shownClip = shownId?.let { clips[it] }?.takeIf { com.oneuibook.siren.next.settings.CanvasLook.clipsOn() }
-        // (b65 user "폰 가로만!!": no clip on the phone on its side; the 폴드 울트라 and the tablet on theirs keep it)
-        val clipOpen = motion.open.value > 0.001f && power?.isPowerSaveMode != true && kind != WindowKind.PHONE_SIDE
+        // (b65 user "폰 가로만!!": no Canvas on a phone or cover screen on its side; the 폴드 울트라 and the tablet on theirs
+        // keep it. 2.9.1, user 12-14 "커버 가로화면에서는 애니메이션 커버 작동 안하네" and "ㅇㅇ" to "움직이는 커버만 가로에서도":
+        // the moving cover plays there, on the cover. Was: no clip at all on its side)
+        val clipsHere = if (kind == WindowKind.PHONE_SIDE) motionShown else clips
+        val shownClip = shownId?.let { clipsHere[it] }
+        val clipOpen = motion.open.value > 0.001f && power?.isPowerSaveMode != true
         val front = lifeState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
         val clipActive = clipOpen && front
         val clipCovered = shownId != null && shownId in coverPicked
         val playingNow = s.playback.playing
         // (b67 N2/N3: the stills of the shown song's clip and its neighbours', read while the player is open)
         // (12-08: also off while the ⋮ "Canvas 잠시 끄기" stands)
-        val clipsOn = com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
+        val clipsOn = canvasOn || motionOn
         // (b68 J4: the song a slide brings in keeps its still while the slide stands, and the stills stay read while the
         // player is shut, so it opens again on the clip's first picture, not on the cover)
         val nearClips = if (!clipsOn) emptyList() else
-            (listOfNotNull(shownId, before?.id, moves.incoming?.id) + s.upNext.take(2).map { it.id }).distinct().mapNotNull { clips[it] }
+            (listOfNotNull(shownId, before?.id, moves.incoming?.id) + s.upNext.take(2).map { it.id }).distinct().mapNotNull { clipsHere[it] }
         // (b68 J4: the song before is made ready as the next ones are: its art, its mirror and its clip)
         androidx.compose.runtime.LaunchedEffect(before?.id) {
             before?.let { b -> app.art.want(b); app.canvas.keepBack(b.id); app.motion.keepBack(b.id) } ?: app.canvas.keepBack(null)
@@ -920,7 +929,7 @@ fun PlayerScreen(
                 val inArt = moves.incoming?.let { ready[it.id] }
                 val dx = sw + if (moves.dir > 0) o.w else -o.w
                 // (b67 N3: a song with a clip comes in as its clip's first picture, where its clip will play)
-                val inClip = moves.incoming?.id?.takeIf { clipActive && clipsOn && it !in coverPicked }?.let { clips[it] }
+                val inClip = moves.incoming?.id?.takeIf { clipActive && clipsOn && it !in coverPicked }?.let { clipsHere[it] }
                 val inStill = clipShow.still(inClip)
                 val inK = if (inStill != null) clipHide else 0f
                 Box(Modifier.fillMaxSize().graphicsLayer { translationX = dx.dp.toPx() }) {
@@ -990,6 +999,8 @@ fun PlayerScreen(
             val previewStyle = remember(version, mainScreen) {
                 LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.of(mainScreen, page = false)))
             }
+            // (2.10.3: the phone-on-its-side pill's own size, Settings > 가사 > 가로 화면 미리보기)
+            val pillStyle = remember(version) { LyricsStyle.ofSp(app.browse.lyrics.sp(com.oneuibook.siren.next.settings.LyricsPrefs.Size.SIDE_PREVIEW)) }
             if (words != null) {
                 val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
                 val korean = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ko"
@@ -1014,7 +1025,7 @@ fun PlayerScreen(
                         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                     }.tap { motion.toggleLyrics() }
                     // (b83 item 1: a phone on its side shows the raised block's one-line pill over the full card instead)
-                    if (lay.previewPill) LyricPill(pre, lpos, at, PILL_STYLE, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open))
+                    if (lay.previewPill) LyricPill(pre, lpos, at, pillStyle, androidx.compose.ui.res.stringResource(R.string.lyrics_pill_open))
                     else LyricsPreview(pre, lpos, at, previewStyle, onTop = { previewTop.floatValue = it })
                 }
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
@@ -1062,7 +1073,7 @@ fun PlayerScreen(
                     LyricsWord(androidx.compose.ui.res.stringResource(R.string.lyrics_looking),
                         Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
                             alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
-                        }.tap { motion.toggleLyrics() }, if (lay.previewPill) PILL_STYLE else previewStyle)
+                        }.tap { motion.toggleLyrics() }, if (lay.previewPill) pillStyle else previewStyle)
                 val inK = LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)
                 if (inK > 0.004f && lay.lyrics.h > 1f) {
                     val box = lay.lyrics.let { b -> LBox(b.l, b.t, b.r, minOf(b.b, lay.lyricsFoot ?: b.b)) }
@@ -1336,8 +1347,6 @@ private const val BACK_FADE = 24f
 private const val WAIT_SP = 20f
 internal const val TAG_PAGE_WAIT = "lyrics_wait"
 internal const val TAG_LINK_LYRICS = "lyrics_link"
-/** The phone-on-its-side pill's line: the raised block's (its row's text size at [RAISED_LINE_K]). */
-private val PILL_STYLE = (com.oneuibook.siren.next.layout.PlateauRows.MINI_PILL_H * com.oneuibook.siren.next.layout.PlateauRows.LYRIC_SP).let { sp -> LyricsStyle(sp * RAISED_LINE_K, sp * 0.8f) }
 /** The player out of the way of a page that opens (old leaveForPage / close()). */
 private fun leave(motion: PlayerMotion, kind: WindowKind) {
     motion.run(motion.sheet, 0f)

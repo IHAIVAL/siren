@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Siren 링크 (docs/SIREN_LINK_PLAN.md): my Sirens on the same Wi-Fi, hand over and remote -->
+<resources>
+    <string name="link_title">My Siren devices</string>
+    <string name="link_on">Connect my Sirens</string>
+    <string name="link_value_off">Off</string>
+    <string name="link_value_on">On</string>
+    <string name="link_value_count">%1$d nearby</string>
+    <string name="link_permission">Allow local network access</string>
+    <string name="link_permission_note">Needed to find your other Sirens on this Wi-Fi.</string>
+    <string name="link_code_group">Pair a device</string>
+    <string name="link_enter_code">Enter the code from another device</string>
+    <string name="link_code_bad">Type the 6 digits shown on the other device.</string>
+    <string name="link_code_note">Press Add a device on a device that is already set up (or on the first one), then type the 6 digits it shows on the new device within 3 minutes, on the same Wi-Fi. A code works once: after a wrong try, make a new one. Paired devices stay paired.</string>
+    <string name="link_this_device">This device</string>
+    <string name="link_name">Name</string>
+    <string name="link_found">Found on this Wi-Fi</string>
+    <string name="link_none_found">None yet. Open Siren on your other device on the same Wi-Fi.</string>
+    <string name="link_idle">Not playing</string>
+    <string name="link_searching">Looking on this Wi-Fi</string>
+    <string name="link_note">Pick a device in the player\'s output list to move what plays here to it (Spotify, YouTube Music, shared playlists and song files); this device then works as its remote, and this phone in the same list takes it back. Messages are encrypted with your devices\' shared key and stay on your Wi-Fi, with no server. A Siren that is fully closed doesn\'t show.</string>
+    <string name="link_problem">Network: %1$s</string>
+    <string name="link_hand_failed">Couldn\'t start on %1$s.</string>
+    <string name="link_nothing_playable">None of these songs can play on this device.</string>
+    <string name="link_lost">%1$s can\'t be reached. Press play to go on here.</string>
+    <string name="link_add_device">Add a device</string>
+    <string name="link_add_device_note">Show a 6-digit code</string>
+    <string name="link_code_left">%1$s left · tap to cancel</string>
+    <string name="link_joining">Looking for the device showing the code… (tap to cancel)</string>
+    <string name="link_connect">Connect</string>
+    <string name="link_new_group">Start a new group</string>
+    <string name="link_new_group_note">Every other device must be paired again</string>
+    <string name="link_paired_added">The other device is paired. It shows up below when its Siren is open.</string>
+    <string name="link_paired_joined">Paired. Your other devices show up below when their Siren is open.</string>
+    <string name="link_code_expired">The code timed out. Press Add a device for a new one.</string>
+    <string name="link_pair_failed">Couldn\'t pair: the code was wrong or no device showing it was found. The code is used up; make a new one and try again.</string>
+    <string name="link_sync_note">Shared playlists, liked songs and each song\'s lyric link and timing stay the same on your paired Sirens: they catch up whenever both are on the same Wi-Fi. Settings stay per device.</string>
+    <string name="link_sync_last">Last update from %1$s at %2$s</string>
+</resources>

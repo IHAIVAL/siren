@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- as the old app: the in-app player's page plays sound (WebView media) and keeps the CPU up while it does -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Siren 링크: the user's other Sirens on the same Wi-Fi (Android 17 gates the local network behind it) -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- the sound page reads the Bluetooth codec in use (PORT_PLAN P2 2.8); asked only from that page -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
@@ -126,7 +128,10 @@
             </intent-filter>
         </receiver>
 
-        <!-- 2.5.2 B-4: the home screen media widget (the launcher asks it to draw: exported, as every widget provider) -->
+        <!-- 2.5.2 B-4: the home screen media widget (the launcher asks it to draw: exported, as every widget provider).
+             ONE widget, its look by its size (user 12-14 "4×1 4×4가 따로가 아니라 걍 사이즈 변경으로"), listed at three sizes
+             (user 12-14 "같은 위젯인데 걍 사이즈별로 호출할 수 있게 하자"): this entry 4 x 1, NowPlayingCard 4 x 4,
+             NowPlayingCard43 4 x 3. -->
         <receiver
             android:name=".widget.NowPlayingWidget"
             android:exported="true"
@@ -138,17 +143,30 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/now_playing_widget_info" />
         </receiver>
-        <!-- the card widget (user 12-13): the same song as the bar, the user's card look, lyrics and 이어서 재생 buttons -->
+        <!-- THE Siren widget (user 12-14): the card (user 12-13: the user's card look, lyrics and 이어서 재생), the bar when
+             it is made one row high (WidgetShape) -->
         <receiver
             android:name=".widget.NowPlayingCard"
             android:exported="true"
-            android:label="@string/widget_card_name">
+            android:label="@string/widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/now_playing_card_widget_info" />
+        </receiver>
+        <!-- the same widget put down 4 x 3 (it fits the launcher's app-icon widget popup) -->
+        <receiver
+            android:name=".widget.NowPlayingCard43"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/now_playing_card43_widget_info" />
         </receiver>
         <!-- its buttons: only the widget's own immutable PendingIntents reach this (not exported) -->
         <receiver

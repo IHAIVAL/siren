@@ -52,14 +52,15 @@ class PlateauShotTest {
         override fun output() {}
     }
 
-    private fun shot(name: String, sheet: Float, dark: Boolean = true, state: PlayerState = this.state, after: Long = 0L): Pair<Bitmap, Float> {
+    private fun shot(name: String, sheet: Float, dark: Boolean = true, state: PlayerState = this.state, after: Long = 0L, compact: Float = 0f): Pair<Bitmap, Float> {
         val w = 395f
-        val h = PlateauRows.height(sheet)
+        val h = PlateauRows.height(sheet, compact = compact)
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
             Box(Modifier.fillMaxSize().background(Color(0xFF202838))) {
                 Plateau(state, LBox(8f, 8f, 8f + w, 8f + h), sheet, PlateauRows.Form(), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none,
-                    { m, sp -> androidx.compose.foundation.text.BasicText("Lyric line here", m, style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = androidx.compose.ui.unit.TextUnit(sp, androidx.compose.ui.unit.TextUnitType.Sp))) }, dark)
+                    { m, sp -> androidx.compose.foundation.text.BasicText("Lyric line here", m, style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = androidx.compose.ui.unit.TextUnit(sp, androidx.compose.ui.unit.TextUnitType.Sp))) }, dark,
+                    compact = compact)
             }
         }
         ShadowLooper.idleMainLooper()
@@ -95,6 +96,30 @@ class PlateauShotTest {
             if (maxOf(r, g, bl) - minOf(r, g, bl) > 70 && maxOf(r, g, bl) > 150) n++
         }
         return n
+    }
+
+    /**
+     * 2.9.2 (user 12-14 "태블릿 축소 플래토 정보 표시 잘못됨. 제목, 아티스트 보여줘야지 재생 기기는 중복중임"): the small plateau
+     * draws the title and the artist, and no output name where b68's label row had it.
+     */
+    @Test fun theSmallPlateauDrawsTitleAndArtistNotTheOutput() {
+        val (b, d) = shot("compact", 0f, compact = 1f)
+        val r = PlateauRows.of(395f, 0f, compact = 1f)
+        assertTrue("title drawn", bright(b, d, r[Part.TITLE].box) > 40)
+        assertTrue("artist drawn", bright(b, d, r[Part.ARTIST].box) > 10 || run {
+            // (the artist line is dimmer than white: count light pixels)
+            var n = 0
+            val a = r[Part.ARTIST].box
+            for (y in ((a.t + 8f) * d).toInt() until ((a.b + 8f) * d).toInt()) for (x in ((a.l + 8f) * d).toInt() until ((a.r + 8f) * d).toInt()) {
+                if (x !in 0 until b.width || y !in 0 until b.height) continue
+                if ((b.getPixel(x, y) shr 8 and 255) > 150) n++
+            }
+            n > 20
+        })
+        // (b68's output name stood at the right half of the label row, between the bar and the buttons)
+        val bar = r[Part.BAR].box
+        val right = LBox(395f / 2f, r[Part.ARTIST].box.t, r[Part.PREV].box.l - 4f, bar.t)
+        assertEquals("no output name under the title row's right", 0, bright(b, d, right))
     }
 
     /** P1 (old PlayerBadge, PlayerComposeTest's badge picture): the rainbow setting's hues and a Hi-Res file's warm shine, clock held. */

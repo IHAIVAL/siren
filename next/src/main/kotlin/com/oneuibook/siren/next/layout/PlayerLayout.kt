@@ -50,9 +50,9 @@ data class PlayerLayout(
     /** 1: the card folded to one row beside the strip (old two-column lyrics on a phone on its side: title, artist, time, ⏯). */
     val plateauFold: Float = 0f,
     /**
-     * 1: the small plateau, no title rows ([PlateauRows.compactH]): the tablet's panes (2.0.0 b68 item 22, user
-     * "축소 플래토 꺼내쓰자": the cover keeps its column's whole width, the card under it gives up its title rows instead),
-     * and a phone on its side (2.5.0 round P2).
+     * 1: the small plateau ([PlateauRows.COMPACT_H]): the tablet's lyrics page and panes (2.0.0 b68 item 22, user
+     * "축소 플래토 꺼내쓰자": the cover keeps its column's whole width, the card under it is the smaller one instead; 2.9.2:
+     * the raised block's look, title and artist, no output; 2.9.5: that block scaled whole, [PlateauRows.COMPACT_SCALE]).
      */
     val plateauCompact: Float = 0f,
     /** How much the mirror shows (old: off on the lyrics page; kept beside the lyrics on two columns). */
@@ -188,6 +188,8 @@ object LyricsLook {
     const val LIB_INSET = 16f
     const val PAD = EDGE - LIB_INSET
     const val BIG_PAD = PAD
+    /** The lines' own inset inside the lyrics view (ui/LyricsView): their first letter stands this far past the text box. */
+    const val LINE_IN = 16f
     /** Where the lyrics' buttons keep ending (the lines' old insets: one column, beside the cover). */
     const val CHIP_PAD = 28f
     const val BIG_CHIP_PAD = 26f
@@ -253,6 +255,8 @@ object Layout {
     const val COL_MARGIN = 32f
     /** Side panels' and the split's right pane's inner margins (small, user 12-03). */
     const val PANEL_IN = 16f
+    /** The 재생 중 strip's cover, this far in from its left edge (ui/Strip). */
+    const val STRIP_ART_IN = 12f
     /** The lyrics buttons' row ends this far inside its box (PlayerScreen's Chips padding). */
     const val CHIP_END = 4f
     /** Gap between the lyric buttons' row and ⋮'s drawn dots when they share a row (feedback 6). */
@@ -694,7 +698,7 @@ object Layout {
                 val vis = half * Classic.LAND_BLEED_SHARE
                 val cardX = pane.l + FLOAT
                 val cardW = half - 2f * FLOAT
-                val cardH = PlateauRows.compactH(PlateauRows.Form.of(r))
+                val cardH = PlateauRows.COMPACT_H
                 strip = Box(cardX, stripB - r.strip.h, cardX + cardW, stripB)
                 card = Box(cardX, strip.t - Classic.STRIP_DOCK_GAP - cardH, cardX + cardW, strip.t - Classic.STRIP_DOCK_GAP)
                 val room = card.t - Classic.STAGE_CARD_GAP - top
@@ -735,15 +739,20 @@ object Layout {
             // the right, so the two differed in width and in margins)
             val mid = pane.l + pane.w / 2f
             val m2 = Classic.TWO_COL_M
-            strip = Box(mid + m2, r.strip.t, pane.r - m2, r.strip.b)
             // (user 12-12 "하단바는 앨범 크기만!": the folded card as wide as the cover over it, under it; it ran from the
             // window's edge to the middle, wider than the cover on both sides. Q2's same width as the strip is undone)
             // (at least TWO_COL_M from the window's edge where the cover reaches it)
             card = Box(maxOf(cover.l, pane.l + m2), r.strip.t, cover.r, r.strip.t + PlateauRows.FOLD_H)
+            // (2.9.4, user 12-14 "지금 재생중 정렬" and "ㅇㅇ" to the mockup: the strip starts 2 × TWO_COL_M after the card,
+            // no empty middle between them; its right end as before. Was 2.5.0 Q2: from the middle + TWO_COL_M)
+            val rightCol = mid + m2
+            strip = Box(minOf(card.r + 2f * m2, rightCol), r.strip.t, pane.r - m2, r.strip.b)
             // (old paneInset on a phone's side: the panel 16dp outside the strip's edges, which stand in the right column
             // (at most PHONE_STRIP_MAX wide); tied to the window's right edge it came 14dp further right than old on
-            // 폴드 울트라's cover screen, and Aa / Sing with it: Ally QA 12-06)
-            lyricsBox = Box(strip.l - PANEL_IN, lyricsTop, strip.r + PANEL_IN, strip.t - 8f)
+            // 폴드 울트라's cover screen, and Aa / Sing with it: Ally QA 12-06. 2.10.2, user 12-14 "이제 가로 가사칸 먹는게
+            // 이상한데" (2.9.4 had kept the lines in the right half, an empty band between the cover and them): the lines
+            // take the strip's width, their first letter (LINE_IN into the text box) where the strip's own cover is, STRIP_ART_IN in)
+            lyricsBox = Box(strip.l + STRIP_ART_IN - LyricsLook.LINE_IN - LyricsLook.BIG_PAD, lyricsTop, strip.r + PANEL_IN, strip.t - 8f)
         }
         // (old wide lyrics: ≡ Aa Sing in one row with the player's ⋮, ending just left of its dots, on its middle;
         // diff item 25: Sing ran under ⋮)
@@ -778,8 +787,11 @@ object Layout {
         // (the user's card said lyrics need a sign there, "이럼 가사가 있다는걸 알려줄 방법이 필요해": the raised block's
         // one-line pill, MINI_LINE_GAP over the card, never over the status bar + 4dp: shorter there (its line drawn
         // smaller, as the raised block's), left out under PILL_MIN (폴드 울트라's cover screen on its side has 31dp)
+        // 2.10.3, user 12-14 "요건 글자 너무 작네ㅡ 이것도 조절기능?": the line has its own size now (Settings > 가사,
+        // 26sp at first), so the box takes the whole room up to the status bar + 4dp, its line at its foot; it was one
+        // raised-block row tall, MINI_PILL_H, the line shrunk into it)
         val pillB = r.card.t - PlateauRows.MINI_LINE_GAP
-        val pillT = maxOf(pillB - PlateauRows.MINI_PILL_H, top + 4f)
+        val pillT = top + 4f
         val restPreview = if (!side) r.preview
             else if (pillB - pillT < PILL_MIN) Box(r.preview.l, pillB, r.preview.r, pillB)
             else Box(r.preview.l, pillT, r.preview.r, pillB)

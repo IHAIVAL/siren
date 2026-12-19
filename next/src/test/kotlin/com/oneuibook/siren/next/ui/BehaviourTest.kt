@@ -1956,7 +1956,7 @@ abstract class BehaviourRig {
                         albumOf = { com.oneuibook.siren.next.art.MotionStore.Look(null) },
                         squareOf = { com.oneuibook.siren.next.art.MotionStore.Look("https://mvod.itunes.apple.com/a/P.m3u8") },
                         fileOf = { com.oneuibook.siren.next.art.AppleMotion.OneFile("https://mvod.itunes.apple.com/a/c.mp4", 1080, 1080) to "" },
-                        asking = { true }, canvasSaid = { null },
+                        asking = { true },
                         fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
                         strip = { a, b -> a.copyTo(b, true); intArrayOf(1080, 1080) }, firstPicture = { _, _ -> false },
                         recordFile = File(mdir, "record.json"))
@@ -2552,13 +2552,16 @@ abstract class BehaviourRig {
             albumOf = { com.oneuibook.siren.next.art.MotionStore.Look("1649434996") },
             squareOf = { com.oneuibook.siren.next.art.MotionStore.Look("https://mvod.itunes.apple.com/a/P.m3u8") },
             fileOf = { com.oneuibook.siren.next.art.AppleMotion.OneFile("https://mvod.itunes.apple.com/a/c.mp4", 1080, 1080) to "" },
-            asking = { true }, canvasSaid = { app.canvas.said(it.local) },
+            asking = { true },
             fetch = { _, f, _ -> f.writeBytes(ByteArray(64)); com.oneuibook.siren.next.art.CanvasStore.Fetched.OK },
             strip = { a, b -> a.copyTo(b, true); intArrayOf(1080, 1080) }, firstPicture = { _, _ -> false },
             recordFile = File(app.cacheDir, "beh_motion/record.json"))
+        // (2.9.5: the moving covers have their own switch, Canvas off no longer stills them; both off for the bare cover)
         com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.OFF)
+        com.oneuibook.siren.next.settings.Looks.set(prefs, com.oneuibook.siren.next.settings.Looks.APPLE_MOTION, false)
         settle(700)
         val mOff = shot()
+        com.oneuibook.siren.next.settings.Looks.set(prefs, com.oneuibook.siren.next.settings.Looks.APPLE_MOTION, true)
         com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS)
         app.canvas.follow(app.store.value)
         app.motion.follow(app.store.value)
@@ -2575,10 +2578,36 @@ abstract class BehaviourRig {
                 kotlin.math.abs(mTop - mc.t) < 1.5f && kotlin.math.abs(mv.width / d - mc.w) < 2f && kotlin.math.abs(mv.height / d - mc.h) < 2f &&
                 diff(mOff, mOn, mSide) < 4f,
             "kind=${kind()} cover=$mc view=${mv?.width}x${mv?.height} top=$mTop said=${app.canvas.said(track.id.local)} side=$mSide diff=${diff(mOff, mOn, mSide)}")
-        app.motion = keepMotion
+        // (2.9.1, user 12-14 "커버 가로화면에서는 애니메이션 커버 작동 안하네" and "ㅇㅇ" to "움직이는 커버만 가로에서도": a phone or a
+        // cover screen on its side plays the moving cover on the cover; Canvas stays off there, CV10)
+        display = phoneDisplay
+        resize(891f, 411f)
+        at(1f)
+        settle(1500)
+        val sl = lay()
+        val scv = sl.cover
+        val sv = clipView()
+        val sTop = sv?.let { viewTop(it) }
+        check("CV14", "폰·커버 화면 가로: 움직이는 커버는 커버 자리에서 재생 (Canvas는 그대로 없음)",
+            kind() == com.oneuibook.siren.next.layout.WindowKind.PHONE_SIDE && sv != null && sTop != null &&
+                kotlin.math.abs(sTop - scv.t) < 1.5f && kotlin.math.abs(sv.width / d - scv.w) < 2f && kotlin.math.abs(sv.height / d - scv.h) < 2f,
+            "kind=${kind()} cover=$scv view=${sv?.width}x${sv?.height} top=$sTop")
         app.canvas = bandStore
         app.canvas.follow(app.store.value)
         settle(600)
+        // (2.9.5, user 12-14 "지금 캔버스 있으면 움직이는 커버를 아예 안가져와서 가로에서 움직이는 커버가 안뜨고": a song WITH
+        // a Canvas still gets its moving cover, and a phone on its side plays it on the cover; upright the Canvas wins, CV12)
+        at(1f)
+        settle(900)
+        val wl = lay()
+        val wcv = wl.cover
+        val wv = clipView()
+        val wTop = wv?.let { viewTop(it) }
+        check("CV15", "Canvas가 있는 곡도 폰 가로: 움직이는 커버가 커버 자리에서 재생",
+            kind() == com.oneuibook.siren.next.layout.WindowKind.PHONE_SIDE && app.canvas.ready.value[track.id] != null &&
+                app.motion.ready.value[track.id]?.onCover == true && wv != null && wTop != null &&
+                kotlin.math.abs(wTop - wcv.t) < 1.5f && kotlin.math.abs(wv.width / d - wcv.w) < 2f && kotlin.math.abs(wv.height / d - wcv.h) < 2f,
+            "kind=${kind()} canvas=${app.canvas.ready.value[track.id] != null} motion=${app.motion.ready.value[track.id] != null} cover=$wcv view=${wv?.width}x${wv?.height} top=$wTop")
         at(1f)
         display = phoneDisplay
         at(0f)
@@ -2595,6 +2624,7 @@ abstract class BehaviourRig {
         check("CV12", "폰 / 커버 화면: 띠가 있어도 파일 통째로, 그림은 플래토 위 빈 공간의 설정 자리 (기본 50 %)",
             pv != null && pTop != null && kotlin.math.abs(pTop - pWant.t) < 1f && kotlin.math.abs(pv.height / d - pWant.h) < 2f && pPos == 0.5f,
             "kind=${kind()} view=${pv?.width}x${pv?.height} top=$pTop want=$pWant pos=$pPos stage=$pStage")
+        app.motion = keepMotion
         at(0f)
         app.canvas = keepStore
         app.clips = keepClips

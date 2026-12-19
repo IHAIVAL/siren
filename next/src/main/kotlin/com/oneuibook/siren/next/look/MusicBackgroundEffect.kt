@@ -85,8 +85,8 @@ object MusicBackgroundEffect {
         val coverKey = BlurBitmapCache.contentKey(cover)
         val key = AlbumBlurGenerator.key(coverKey, ww, hh, density) + if (dark) "|d" else "|l"
         BlurBitmapCache.states.get(key)?.let { BlurBitmapCache.stateHits++; return it.copy(trackId = trackId ?: "", artwork = cover) }
-        val blurred = AlbumBlurGenerator.blurFor(cover, coverKey, ww, hh, density)
         val colors = AlbumColorExtractor.extract(cover, coverKey)
+        val blurred = AlbumBlurGenerator.blurFor(cover, coverKey, ww, hh, density, colors)
         val glow = GlowGradientGenerator.generate(colors, coverKey)
         val tint = BlurBitmapCache.tints.get(key) ?: BackgroundTintLayer.compute(sample(blurred, glow, ww, hh), colors, dark)
             .also { BlurBitmapCache.tints.put(key, it) }

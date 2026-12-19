@@ -107,8 +107,19 @@ object LyricsAcc {
         )
         val end = max(l.endMs, l.startMs + 1).toInt()
         val syl = syllables(l)
-        return if (syl.isEmpty()) SyncedLine(l.text, null, start, end, l.caption)
-        else KaraokeLine.MainKaraokeLine(syl, null, KaraokeAlignment.Unspecified, start, max(end, syl.last().end), l.caption)
+        val caption = caption(l)
+        return if (syl.isEmpty()) SyncedLine(l.text, null, start, end, caption)
+        else KaraokeLine.MainKaraokeLine(syl, null, KaraokeAlignment.Unspecified, start, max(end, syl.last().end), caption)
+    }
+
+    /**
+     * [l]'s caption for the library: the pronunciation, where there is one after the translation, marked where it begins
+     * (CAPTION_PART), so each fills on its own and a translation on two rows fills as one (2.11.3).
+     */
+    fun caption(l: Shown): String? {
+        val c = l.caption ?: return null
+        if (l.pronFrom <= 0 || l.pronFrom >= c.length) return c
+        return c.substring(0, l.pronFrom) + com.mocharealm.accompanist.lyrics.ui.internal.rendering.CAPTION_PART + c.substring(l.pronFrom)
     }
 
     /** The timed pieces of a line: its words as timed, or, where only the line is timed, its [units] sharing the line's span. */
@@ -432,7 +443,7 @@ private fun FollowingCaption(text: String, progress: () -> Float, style: TextSty
 }
 
 /** The library's inset on each side of a line. */
-private const val LINE_INSET = 16f
+private const val LINE_INSET = com.oneuibook.siren.next.layout.LyricsLook.LINE_IN
 /** The raised block's line is drawn at least this large (its whole text stays in its box). */
 private const val FIT_MIN = 0.5f
 

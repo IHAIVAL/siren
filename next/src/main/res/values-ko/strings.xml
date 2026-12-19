@@ -55,6 +55,8 @@
     <string name="why_cant_play_this">지금은 재생할 수 없는 곡이나 목록이에요</string>
     <string name="why_no_more_songs">넘길 곡이 없어요</string>
     <string name="why_signed_out">Spotify 로그인이 풀렸어요. 다시 로그인해 주세요</string>
+    <string name="why_player_refused">재생기가 그 명령을 받지 않았어요. 재생이 다른 기기로 옮겨 가는 중일 수 있어요</string>
+    <string name="why_player_lost_list">재생기가 듣던 곡을 놓쳤어요. 다시 재생을 눌러 주세요</string>
     <string name="play_no_sound_unknown">이유 없음</string>
     <string name="relogin_streaming">앱 안에서 바로 재생하려면 설정 › 계정에서 \'다시 연결\'을 눌러 주세요.</string>
     <string name="lyrics_hook">가사 직접 연결</string>
