@@ -9,24 +9,47 @@ import java.net.URLEncoder
  * 있잖아"): its uploader's Korean captions as the translation, or its original-language captions as timed lyrics when
  * nobody had any. Only the artist's channel or a verified one, this title, about this length. The app's UA without
  * "(Android)" (0.9.53: YouTube sends a phone page to it).
+ *
+ * 3.0.1 (user 12-17 "유튜브 자막을 못가져오던데"): the caption addresses a watch page lists are served empty (HTTP 200,
+ * no bytes) without a token made in YouTube's own player, so no video gave captions any more. [player] (the app:
+ * [com.oneuibook.siren.next.ytm.YtmStream.details], the player API asked as a song's audio is) lists addresses that are
+ * served as they are; the watch page is asked only when it gave no answer.
  */
-class YouTube(private val http: LyricsHttp) {
+class YouTube(private val http: LyricsHttp, internal val player: ((String) -> JSONObject?)? = null) {
     data class Video(val id: String, val title: String, val channel: String, val lengthMs: Long, val verified: Boolean)
     data class CaptionTrack(val lang: String, val auto: Boolean, val url: String)
     data class Cue(val startMs: Long, val durMs: Long, val text: String)
+    /** A video's caption tracks and length, and where they were listed ([VIA_PLAYER], [VIA_PAGE]). */
+    class Listed(val tracks: List<CaptionTrack>, val lengthMs: Long, val via: String)
 
     private fun get(url: String): String? = runCatching { http.get(url, HEADERS, 7000) }.getOrNull()
 
     fun videos(q: LyricsQuery): List<Video> {
-        val body = searchPage(http, "${q.primary} ${q.alt ?: q.clean}") ?: return emptyList()
-        return pick(parseSearch(body), q.primary, q.clean, q.alt, q.durationMs)
+        val body = searchPage(http, "${q.primary} ${q.alt ?: q.clean}") ?: run { FillWhy.failed("search: no answer"); return emptyList() }
+        val all = parseSearch(body)
+        return pick(all, q.primary, q.clean, q.alt, q.durationMs).also {
+            if (it.isEmpty()) FillWhy.none("search: ${all.size} videos, none the artist's own of this title and length")
+        }
     }
 
-    fun tracks(v: Video): Pair<String, List<CaptionTrack>>? = get("$BASE/watch?v=${v.id}&hl=ko")?.let { it to parseTracks(it) }
+    /** [videoId]'s caption tracks: the player API's when it answers, else the watch page's; null when neither answered. */
+    fun listed(videoId: String): Listed? {
+        player?.let { ask -> runCatching { ask(videoId) }.getOrNull() }?.let { p -> return Listed(tracksOf(p), lengthOf(p), VIA_PLAYER) }
+        return listedOnPage(videoId)
+    }
 
+    /** The tracks the video's watch page lists (their addresses want the player's token: [listed] asks the player API first). */
+    fun listedOnPage(videoId: String): Listed? {
+        val root = jsonAfter(get("$BASE/watch?v=$videoId&hl=ko"), "ytInitialPlayerResponse") ?: return null
+        return Listed(tracksOf(root), lengthOf(root), VIA_PAGE)
+    }
+
+    /**
+     * A track's cues, asked for as "json3" whatever format its address names (a native client's address names "srv3",
+     * and a second `fmt` after it is not heard), else in the address's own format.
+     */
     fun cues(url: String): List<Cue> {
-        val u = if ("fmt=" in url) url else "$url&fmt=json3"
-        parseJson3(get(u)).takeIf { it.isNotEmpty() }?.let { return it }
+        parseJson3(get(withFormat(url, "json3"))).takeIf { it.isNotEmpty() }?.let { return it }
         return parseXml(get(url))
     }
 
@@ -49,19 +72,28 @@ class YouTube(private val http: LyricsHttp) {
      * lyrics (with their Korean lines when [wantKo]); null when the video has none that fit.
      */
     fun fromVideo(v: Video, base: Lyrics?, wantKo: Boolean): Lyrics? {
-        val (page, tracks) = tracks(v) ?: return null
+        val l = listed(v.id) ?: run { FillWhy.failed("video ${v.id}: no answer about its captions"); return null }
+        val tracks = l.tracks
         val ko = if (wantKo) tracks.firstOrNull { !it.auto && it.lang.startsWith("ko") } else null
-        val orig = originalTrack(tracks, base) ?: return null
-        val oc = cues(orig.url)
+        val orig = originalTrack(tracks, base)
+        // (captions listed that come empty are not "this video has none": asked again at the next lookup)
+        fun empty(t: CaptionTrack) = FillWhy.failed("video ${v.id}: its ${t.lang} captions are listed (${l.via}) but came empty")
         if (base != null) {
-            if (ko == null) return null
-            val pairs = pairCues(oc, cues(ko.url))
-            if (pairs.size < 3) return null
-            return enough(base, pairs)?.copy(source = join("YouTube", base.source))
+            if (ko == null) { FillWhy.none("video ${v.id}: no Korean captions (" + langs(tracks) + ")"); return null }
+            val kc = cues(ko.url)
+            if (kc.isEmpty()) { empty(ko); return null }
+            // by their text: the uploader's captions in the song's own language pair the Korean ones with the lyrics' lines
+            val pairs = if (orig != null) pairCues(cues(orig.url), kc) else emptyList()
+            if (pairs.size >= 3) enough(base, pairs)?.let { return it.copy(source = join("YouTube", base.source)) }
+            FillWhy.none("video ${v.id}: its Korean captions do not pair with the lyrics by text")
+            return null
         }
-        if (oc.size < 4) return null
+        if (orig == null) { FillWhy.none("video ${v.id}: no captions of its uploader's (" + langs(tracks) + ")"); return null }
+        val oc = cues(orig.url)
+        if (oc.isEmpty()) { empty(orig); return null }
+        if (oc.size < 4) { FillWhy.none("video ${v.id}: ${oc.size} caption lines only"); return null }
         val pairs = if (ko != null) pairCues(oc, cues(ko.url)) else emptyList()
-        val len = if (v.lengthMs > 0) v.lengthMs else lengthOf(page)
+        val len = if (v.lengthMs > 0) v.lengthMs else l.lengthMs
         return Lyrics(oc.map { c -> Line(c.startMs, c.startMs + c.durMs, c.text, null, pairs.firstOrNull { it.orig == c.text }?.ko) }, true, "YouTube", len)
     }
 
@@ -92,8 +124,23 @@ class YouTube(private val http: LyricsHttp) {
         fun searchPage(http: LyricsHttp, query: String, timeoutMs: Int = 7000): String? =
             runCatching { http.get("$BASE/results?search_query=" + URLEncoder.encode(query, "UTF-8") + "&hl=ko", HEADERS, timeoutMs) }.getOrNull()
 
-        fun lengthOf(page: String): Long =
-            (jsonAfter(page, "ytInitialPlayerResponse")?.optJSONObject("videoDetails")?.optString("lengthSeconds")?.toLongOrNull() ?: 0L) * 1000
+        const val VIA_PLAYER = "player API"
+        const val VIA_PAGE = "watch page"
+
+        fun lengthOf(page: String): Long = lengthOf(jsonAfter(page, "ytInitialPlayerResponse"))
+
+        /** The video's length in a player answer (the player API's, or a watch page's `ytInitialPlayerResponse`). */
+        fun lengthOf(player: JSONObject?): Long = (player?.optJSONObject("videoDetails")?.optString("lengthSeconds")?.toLongOrNull() ?: 0L) * 1000
+
+        /** [url] asking for captions in [fmt]: its own `fmt` replaced, or one added. */
+        fun withFormat(url: String, fmt: String): String =
+            if (FMT.containsMatchIn(url)) url.replace(FMT) { it.groupValues[1] + "fmt=" + fmt } else "$url&fmt=$fmt"
+
+        private val FMT = Regex("([?&])fmt=[^&#]*")
+
+        /** "ko, en, ja (auto)": the tracks' languages for a trail line. */
+        fun langs(tracks: List<CaptionTrack>): String =
+            if (tracks.isEmpty()) "no captions" else tracks.joinToString(", ") { it.lang + if (it.auto) " (auto)" else "" }
 
         private val NOT_OFFICIAL = Regex("(?i)cover|歌ってみた|弾いてみた|reaction|リアクション|karaoke|カラオケ|piano|instrumental|off vocal|커버|반응")
 
@@ -213,9 +260,11 @@ class YouTube(private val http: LyricsHttp) {
         }
 
         /** The caption tracks a watch page lists. */
-        fun parseTracks(html: String?): List<CaptionTrack> {
-            val root = jsonAfter(html, "ytInitialPlayerResponse") ?: return emptyList()
-            val arr = root.optJSONObject("captions")?.optJSONObject("playerCaptionsTracklistRenderer")?.optJSONArray("captionTracks")
+        fun parseTracks(html: String?): List<CaptionTrack> = tracksOf(jsonAfter(html, "ytInitialPlayerResponse"))
+
+        /** The caption tracks a player answer lists (the player API's, or a watch page's `ytInitialPlayerResponse`). */
+        fun tracksOf(root: JSONObject?): List<CaptionTrack> {
+            val arr = root?.optJSONObject("captions")?.optJSONObject("playerCaptionsTracklistRenderer")?.optJSONArray("captionTracks")
                 ?: return emptyList()
             val out = ArrayList<CaptionTrack>()
             for (i in 0 until arr.length()) {
@@ -251,17 +300,24 @@ class YouTube(private val http: LyricsHttp) {
             return out
         }
 
-        private val XML_TEXT = Regex("<text[^>]*\\bstart=\"([0-9.]+)\"[^>]*?(?:\\bdur=\"([0-9.]+)\")?[^>]*>(.*?)</text>", RegexOption.DOT_MATCHES_ALL)
+        private val XML_CUE = Regex("<(text|p)\\b([^>]*)>(.*?)</\\1>", RegexOption.DOT_MATCHES_ALL)
+        private fun attr(attrs: String, name: String): Double? = Regex("(?:^|\\s)$name=\"([0-9.]+)\"").find(attrs)?.groupValues?.get(1)?.toDoubleOrNull()
 
-        /** The older XML captions: <text start="1.2" dur="3.4">…</text>. */
+        /**
+         * The XML captions: the older <text start="1.2" dur="3.4">…</text> (seconds) and "srv3", the format a native
+         * client's address names, <p t="1200" d="3400">…</p> (ms; a line's words may be <s> pieces inside it).
+         */
         fun parseXml(body: String?): List<Cue> {
             if (body.isNullOrBlank()) return emptyList()
             val out = ArrayList<Cue>()
-            for (m in XML_TEXT.findAll(body)) {
+            for (m in XML_CUE.findAll(body)) {
+                val srv3 = m.groupValues[1] == "p"
+                val attrs = m.groupValues[2]
                 val text = cueText(Html.decode(Html.decode(m.groupValues[3].replace(Regex("<[^>]+>"), ""))))
                 if (text.isEmpty() || NOT_LYRICS.matches(text)) continue
-                val st = (m.groupValues[1].toDoubleOrNull() ?: continue) * 1000
-                val du = (m.groupValues[2].toDoubleOrNull() ?: 0.0) * 1000
+                val k = if (srv3) 1.0 else 1000.0
+                val st = (attr(attrs, if (srv3) "t" else "start") ?: continue) * k
+                val du = (attr(attrs, if (srv3) "d" else "dur") ?: 0.0) * k
                 out.add(Cue(st.toLong(), du.toLong(), text))
             }
             return out
@@ -285,6 +341,32 @@ class YouTube(private val http: LyricsHttp) {
                 if (bestOv * 2 >= shorter && LyricsText.hasHangul(b.text)) out.add(PageLine(o.text, b.text))
             }
             return out
+        }
+
+        /** The Korean captions of a video known to have them, for [probe]: 米津玄師 Lemon's official video. */
+        const val PROBE_VIDEO = "SX_ViT4Ra7k"
+
+        /**
+         * The self test's look at the captions (3.0.1): a known video's tracks and Korean cues by the player API (the way
+         * they are read) and by its watch page (the way they were read, served empty since YouTube wants its player's
+         * token). FAIL when the player API's way gives no cues.
+         */
+        fun probe(yt: YouTube, clients: () -> String? = { null }): VideoOcr.Probe {
+            fun look(l: Listed?): Pair<Int, String> {
+                if (l == null) return -1 to "no answer"
+                val ko = l.tracks.firstOrNull { !it.auto && it.lang.startsWith("ko") } ?: return 0 to "${l.tracks.size} tracks (${langs(l.tracks)}), none Korean"
+                val n = yt.cues(ko.url).size
+                return n to "${l.tracks.size} tracks (${langs(l.tracks)}), Korean cues $n" + if (n == 0) " (served empty)" else ""
+            }
+            val asked = yt.player?.let { ask -> runCatching { ask(PROBE_VIDEO) }.getOrNull()?.let { Listed(tracksOf(it), lengthOf(it), VIA_PLAYER) } }
+            val (byPlayer, playerLine) = look(asked)
+            val (byPage, pageLine) = look(yt.listedOnPage(PROBE_VIDEO))
+            val detail = "$VIA_PLAYER: $playerLine" + (clients()?.let { " [$it]" } ?: "") + "\n$VIA_PAGE: $pageLine"
+            return when {
+                byPlayer > 0 -> VideoOcr.Probe("PASS", "$byPlayer Korean cues by the $VIA_PLAYER" + (if (byPage > 0) "" else ", the $VIA_PAGE's: " + if (byPage < 0) "no answer" else "none"), detail)
+                byPage > 0 -> VideoOcr.Probe("WARN", "the $VIA_PLAYER gave none, $byPage Korean cues by the $VIA_PAGE", detail)
+                else -> VideoOcr.Probe("FAIL", "no Korean cues either way", detail)
+            }
         }
 
         private fun runsText(o: JSONObject?): String {
@@ -324,8 +406,16 @@ class YouTubeFill(private val yt: YouTube) : FillSource {
     override val id = "youtube"
 
     override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
+        // (3.0.1: a video whose captions could not be read this time is not "nothing there": one such among them and
+        // the song is asked again at the next lookup, [FillWhy.failed])
+        var unread: FillWhy.Why? = null
+        var last: FillWhy.Why? = null
         // (old LyricsYouTube: a video of another length gives its timing loosely, LyricsBorrow)
-        for (v in yt.videos(q).take(2)) yt.fromVideo(v, base, wantKo)?.let { return if (base == null) it.copy(loose = LyricsBorrow.otherLength(q.durationMs, it.srcDurationMs)) else it }
+        for (v in yt.videos(q).take(2)) {
+            yt.fromVideo(v, base, wantKo)?.let { return if (base == null) it.copy(loose = LyricsBorrow.otherLength(q.durationMs, it.srcDurationMs)) else it }
+            FillWhy.take()?.let { last = it; if (it.flaky && unread == null) unread = it }
+        }
+        (unread ?: last)?.let { if (it.flaky) FillWhy.failed(it.text) else FillWhy.none(it.text) }
         return null
     }
 }

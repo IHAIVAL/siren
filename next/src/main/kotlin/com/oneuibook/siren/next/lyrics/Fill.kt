@@ -124,11 +124,11 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
         }
 
         /** The user's order (0.0.7 feedback 18, 12-07): yure.me → Tistory → Namuwiki → other blogs → Bugs → YouTube → Genius. */
-        fun default(http: LyricsHttp, missFile: File): Fill {
+        fun default(http: LyricsHttp, missFile: File, player: ((String) -> JSONObject?)? = null): Fill {
             val web = WebSearch(http, GoogleSearch::search)
             val found = Found(web)
             return Fill(listOf(WebTop(http, found, web), NamuFill(Namuwiki(http, web)),
-                BugsFill(Bugs(http)), YouTubeFill(YouTube(http)), GeniusFill(Genius(http))), Misses(missFile).also { runCatching { it.dropBefore301() } })
+                BugsFill(Bugs(http)), YouTubeFill(YouTube(http, player)), GeniusFill(Genius(http))), Misses(missFile).also { runCatching { it.dropBefore301() } })
         }
     }
 }
@@ -192,7 +192,8 @@ class Misses(private val file: File?, private val ttlMs: Long = 3L * 24 * 3600 *
     @Synchronized fun dropBefore301() {
         val k = "\u0002dropped-3.0.1"
         if (loaded().containsKey(k)) return
-        listOf("namu:ko", "namu:plain", "web:ko").forEach(::dropWhat)
+        // (and YouTube's: every video's captions came empty, kept as "this song's video has none")
+        listOf("namu:ko", "namu:plain", "web:ko", "youtube:ko", "youtube:plain").forEach(::dropWhat)
         loaded()[k] = Long.MAX_VALUE / 2
         runCatching { file?.parentFile?.mkdirs(); file?.writeText(JSONObject(loaded() as Map<*, *>).toString()) }
     }
