@@ -245,7 +245,6 @@
     <string name="lyrics_hook_no_fit">このページの歌詞は表示中の同期歌詞と行が合わないため付けませんでした（同期はそのままです）</string>
     <string name="lyr_src_web">その他のブログ・ウェブ</string>
     <string name="lyr_src_namu">Namuwiki</string>
-    <string name="lyr_src_bugs">Bugs</string>
     <string name="scrobble">スクロブル</string>
     <string name="lastfm_connect">Last.fmに接続</string>
     <string name="lastfm_help">last.fm/api/account/createでAPIアカウントを作成し(アプリ名は自由)、API keyとShared secret、Last.fmのユーザー名とパスワードを入力してください。パスワードはログインに一度だけ使い、保存しません。</string>

@@ -25,7 +25,6 @@ class LyricsInfoTest {
         assertEquals("Web", LyricsInfo.translationSource(lyr("Web · LRCLIB", true)))
         assertEquals("YouTube", LyricsInfo.translationSource(lyr("YouTube · Kugou", true)))
         assertEquals("Genius", LyricsInfo.translationSource(lyr("Genius · LRCLIB", true)))
-        assertEquals("Bugs", LyricsInfo.translationSource(lyr("Bugs · LRCLIB", true)))
         // (the provider's own Korean lines: the lyrics' source)
         assertEquals("NetEase", LyricsInfo.translationSource(lyr("NetEase", true)))
         assertNull(LyricsInfo.translationSource(lyr("Namuwiki · NetEase", false)))

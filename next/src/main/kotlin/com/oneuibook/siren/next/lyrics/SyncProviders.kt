@@ -23,10 +23,6 @@ fun interface LyricsHttp {
         get(url, headers, timeoutMs).let { HttpAnswer(if (it != null) 200 else 404, it) }
 
     companion object {
-        /** Hosts whose cookies are kept (Bugs answers its first request with 429 and a cookie, old LyricsNet). */
-        private val COOKIE_HOSTS = setOf("music.bugs.co.kr")
-        private val cookies = java.util.concurrent.ConcurrentHashMap<String, String>()
-
         /** The app's own name as User-Agent (honest, as the old app), redirects followed within https. */
         val URL: LyricsHttp = object : LyricsHttp {
             override fun get(url: String, headers: Map<String, String>, timeoutMs: Int): String? = answer(url, headers, timeoutMs).body
@@ -34,21 +30,13 @@ fun interface LyricsHttp {
             override fun answer(url: String, headers: Map<String, String>, timeoutMs: Int): HttpAnswer {
                 require(url.startsWith("https://")) { "lyrics requests are https only" }
                 val h = URL(url).openConnection() as HttpURLConnection
-                val host = h.url.host
                 try {
                     h.instanceFollowRedirects = true
                     h.connectTimeout = 4500
                     h.readTimeout = timeoutMs
                     h.setRequestProperty("User-Agent", "SirenNext/" + BuildConfig.VERSION_NAME + " (Android)")
                     headers.forEach { (k, v) -> h.setRequestProperty(k, v) }
-                    if (host in COOKIE_HOSTS) cookies[host]?.let { h.setRequestProperty("Cookie", it) }
                     val code = h.responseCode
-                    if (host in COOKIE_HOSTS) h.headerFields["Set-Cookie"]?.mapNotNull { it.substringBefore(';').takeIf { c -> '=' in c } }
-                        ?.takeIf { it.isNotEmpty() }?.let { set ->
-                            val all = LinkedHashMap<String, String>()
-                            (cookies[host]?.split("; ").orEmpty() + set).forEach { c -> all[c.substringBefore('=')] = c }
-                            cookies[host] = all.values.joinToString("; ")
-                        }
                     if (!h.url.protocol.equals("https", true)) return HttpAnswer(-1, null)
                     return HttpAnswer(code, if (code != 200) null else h.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
                 } finally {

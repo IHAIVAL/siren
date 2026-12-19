@@ -245,7 +245,6 @@
     <string name="lyrics_hook_no_fit">This page\'s lines don\'t fit the synced lyrics shown, so they weren\'t added (the timing stays)</string>
     <string name="lyr_src_web">Other blogs and pages</string>
     <string name="lyr_src_namu">Namuwiki</string>
-    <string name="lyr_src_bugs">Bugs</string>
     <string name="scrobble">Scrobbling</string>
     <string name="lastfm_connect">Connect Last.fm</string>
     <string name="lastfm_help">Create an API account at last.fm/api/account/create (any app name works), then enter its API key and shared secret with your Last.fm username and password. The password is used once to sign in and isn\'t saved.</string>

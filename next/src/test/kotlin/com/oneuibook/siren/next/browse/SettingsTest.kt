@@ -111,9 +111,10 @@ class SettingsTest {
         val f = Fixtures("lyr2")
         val l = com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { true }
         f.prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_FILL, "web,namu,bugs,youtube,genius").apply()
-        assertEquals("0.0.7's built-in order becomes the new one", listOf("yure", "tistory", "namu", "web", "bugs", "youtube", "genius"), l.order(false))
-        f.prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_FILL, "bugs,web,namu,youtube,genius").apply()
-        assertEquals("a dragged order: Tistory just before the web, yure.me (12-07) on top", listOf("yure", "bugs", "tistory", "web", "namu", "youtube", "genius"), l.order(false))
+        // (user 12-20 "웹 출처에 벅스 지우라니까": changed on purpose, Bugs is gone from the built-in order and saved ones)
+        assertEquals("0.0.7's built-in order becomes the new one", listOf("yure", "tistory", "namu", "web", "youtube", "genius"), l.order(false))
+        f.prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_FILL, "youtube,web,namu,genius").apply()
+        assertEquals("a dragged order: Tistory just before the web, yure.me (12-07) on top", listOf("yure", "youtube", "tistory", "web", "namu", "genius"), l.order(false))
     }
 
     /** b105 (user 12-13 "가사 출처 다시 정리했을텐데 여기 안바뀜"): the web's pages are one turn since b84, so one row. */
@@ -121,27 +122,27 @@ class SettingsTest {
         val f = Fixtures("lyr4")
         val l = com.oneuibook.siren.next.settings.LyricsPrefs(f.prefs) { true }
         assertEquals("the row stands for exactly the pages Fill reads as one turn", com.oneuibook.siren.next.lyrics.WebTop.KINDS, com.oneuibook.siren.next.settings.LyricsPrefs.WEB_KINDS.toSet())
-        assertEquals("the web on top, one row; no yure.me / Tistory / other blogs rows", listOf(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, "namu", "bugs", "youtube", "genius"), l.rows(false))
+        assertEquals("the web on top, one row; no yure.me / Tistory / other blogs rows", listOf(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, "namu", "youtube", "genius"), l.rows(false))
         assertEquals("the synced group has no web row", l.order(true), l.rows(true))
         // a dragged order with the pages apart: the row stands where the first of them is
-        f.prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_FILL, "bugs,yure,namu,tistory,web,youtube,genius").apply()
-        assertEquals(listOf("bugs", com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, "namu", "youtube", "genius"), l.rows(false))
+        f.prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_FILL, "youtube,yure,namu,tistory,web,genius").apply()
+        assertEquals(listOf("youtube", com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, "namu", "genius"), l.rows(false))
         // dragging the row puts its pages there together, in their own order
-        l.setRowOrder(false, listOf("namu", "bugs", "youtube", com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, "genius"))
-        assertEquals(listOf("namu", "bugs", "youtube", "yure", "tistory", "web", "genius"), l.order(false))
-        assertEquals(listOf("namu", "bugs", "youtube", com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, "genius"), l.rows(false))
+        l.setRowOrder(false, listOf("namu", "youtube", com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, "genius"))
+        assertEquals(listOf("namu", "youtube", "yure", "tistory", "web", "genius"), l.order(false))
+        assertEquals(listOf("namu", "youtube", com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, "genius"), l.rows(false))
         // one switch for the three
         assertTrue(l.rowOn(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW))
         l.setRow(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, false)
         assertFalse(l.rowOn(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW))
-        assertEquals("off: none of its pages asked", listOf("namu", "bugs", "youtube", "genius"), l.asked(false))
+        assertEquals("off: none of its pages asked", listOf("namu", "youtube", "genius"), l.asked(false))
         l.setRow(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW, true)
-        assertEquals(listOf("namu", "bugs", "youtube", "yure", "tistory", "web", "genius"), l.asked(false))
+        assertEquals(listOf("namu", "youtube", "yure", "tistory", "web", "genius"), l.asked(false))
         // a page switched off before (one of three) still shows the row on, and the row turns all three on or off
         l.set("tistory", false)
         assertTrue(l.rowOn(com.oneuibook.siren.next.settings.LyricsPrefs.WEB_ROW))
-        l.setRow("bugs", false)
-        assertFalse("other rows keep their own switch", l.on("bugs"))
+        l.setRow("genius", false)
+        assertFalse("other rows keep their own switch", l.on("genius"))
     }
 
     @Test fun aSyncedOrderSavedBeforeAppleTtmlGetsItOnTop() {
@@ -162,19 +163,19 @@ class SettingsTest {
         assertEquals(listOf("apple_ttml", "lyricsplus", "betterlyrics", "portato", "unison", "ytm_lyrics", "netease", "lrclib", "qq", "kugou"), l.order(true))
         assertTrue(l.on("apple_ttml"))
         // (0.0.7 feedback 18: Tistory posts, Namuwiki, then the other blogs; was web, namu, bugs, youtube, genius; 12-07: yure.me first)
-        assertEquals(listOf("yure", "tistory", "namu", "web", "bugs", "youtube", "genius"), l.order(false))
-        l.setOrder(false, listOf("bugs", "web", "netease", "bogus"))
-        assertEquals("the group's own ids, the rest after", listOf("bugs", "web", "yure", "tistory", "namu", "youtube", "genius"), l.order(false))
+        // (user 12-20 "웹 출처에 벅스 지우라니까": no Bugs)
+        assertEquals(listOf("yure", "tistory", "namu", "web", "youtube", "genius"), l.order(false))
+        l.setOrder(false, listOf("genius", "web", "netease", "bogus", "bugs"))
+        assertEquals("the group's own ids, the rest after", listOf("genius", "web", "yure", "tistory", "namu", "youtube"), l.order(false))
         assertEquals("the other group untouched", listOf("apple_ttml", "lyricsplus", "betterlyrics", "portato", "unison", "ytm_lyrics", "netease", "lrclib", "qq", "kugou"), l.order(true))
         assertTrue(l.on("namu"))
         ko = false
         assertFalse("Korean web sources: on by default only in a Korean app", l.on("namu"))
-        assertTrue(l.on("bugs"))
-        l.set("bugs", false)
+        l.set("genius", false)
         assertEquals(listOf("apple_ttml", "lyricsplus", "betterlyrics", "portato", "unison", "ytm_lyrics", "lrclib", "qq", "kugou", "netease").sorted(), l.asked(true).sorted())
         assertEquals(emptyList<String>(), l.asked(false))
         ko = true
-        assertEquals(listOf("web", "yure", "tistory", "namu", "youtube", "genius"), l.asked(false))
+        assertEquals("a switched-off one is not asked", listOf("web", "yure", "tistory", "namu", "youtube"), l.asked(false))
         val v = l.version.value
         l.setOnline(false)
         assertTrue(l.version.value > v)

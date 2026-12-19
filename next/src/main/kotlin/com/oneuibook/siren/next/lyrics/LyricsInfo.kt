@@ -21,7 +21,6 @@ object LyricsInfo {
             s.startsWith("Genius") -> "Genius"
             s.startsWith("Web") -> "Web"
             s.startsWith("Tistory") -> "Tistory"
-            s.startsWith("Bugs · ") -> "Bugs"
             else -> null
         }
         l.transBy?.let { return if (web != null) "$web + $it" else it }

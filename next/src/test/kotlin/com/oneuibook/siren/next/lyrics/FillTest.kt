@@ -157,7 +157,8 @@ class FillTest {
         assertTrue("no Tistory post read twice", fetched.none { it.contains("tistory") })
         assertEquals("each query searched once for both turns", searches.distinct(), searches)
         // (b84, user 12-12 "걍 웹 최상단. 근데 읽기쉬운 순으로": changed on purpose, the web's pages are one turn, first)
-        assertEquals(listOf("web", "namu", "bugs", "youtube"), Fill.default(http, java.io.File.createTempFile("miss", ".json")).let { f ->
+        // (user 12-20 "웹 출처에 벅스 지우라니까": no Bugs)
+        assertEquals(listOf("web", "namu", "youtube", "genius"), Fill.default(http, java.io.File.createTempFile("miss", ".json")).let { f ->
             val l = Fill::class.java.getDeclaredField("sources").apply { isAccessible = true }.get(f) as List<*>
             l.map { (it as FillSource).id }.take(4)
         })
@@ -194,6 +195,32 @@ class FillTest {
         val noTistory = WebTop(reader(fetched2), Found(web), web).only(setOf("yure", "web")).fill(q, synced, true)!!
         assertTrue(fetched2.none { it.contains("tistory") })
         assertEquals("https://m.blog.naver.com/someone/1", noTistory.page)
+    }
+
+    /**
+     * User 12-20 "웹 출처에 벅스 지우라니까": Bugs is asked nowhere: not in the built-in fill order, not from an order saved
+     * with it, not as a fill source.
+     */
+    @Test
+    fun bugsIsNoLongerASource() {
+        val ids = Fill.default(LyricsHttp { _, _, _ -> null }, java.io.File.createTempFile("miss", ".json")).let { f ->
+            (Fill::class.java.getDeclaredField("sources").apply { isAccessible = true }.get(f) as List<*>).map { (it as FillSource).id }
+        }
+        assertTrue(ids.toString(), "bugs" !in ids)
+        assertTrue("bugs" !in com.oneuibook.siren.next.settings.LyricsPrefs.FILL)
+        assertTrue("bugs" !in com.oneuibook.siren.next.settings.LyricsPrefs.SYNC)
+        val prefs = org.robolectric.RuntimeEnvironment.getApplication()
+            .getSharedPreferences("bugs_gone", android.content.Context.MODE_PRIVATE)
+        prefs.edit().putString(com.oneuibook.siren.next.settings.LyricsPrefs.ORDER_FILL, "bugs,web,namu,youtube,genius").putBoolean("lyr_src_bugs", true).apply()
+        val l = com.oneuibook.siren.next.settings.LyricsPrefs(prefs) { true }
+        assertTrue("bugs" !in l.order(false))
+        assertTrue("bugs" !in l.rows(false))
+        assertTrue("bugs" !in l.asked(false))
+        // the order Fill.run gets: an id it has no source for is skipped, so nothing named Bugs is in the trail
+        val r = Fill.default(LyricsHttp { _, _, _ -> null }, java.io.File.createTempFile("miss", ".json"))
+            .run(LyricsQuery("YOASOBI", "Yoru ni Kakeru", "", 180_000), synced, wantKo = true, key = "nobugs", ids = listOf("bugs"))
+        assertEquals(synced, r)
+        assertTrue(LyricsTrail.of("nobugs").orEmpty().none { it.source == "bugs" })
     }
 
     private class Src(override val id: String, val give: (Lyrics?) -> Lyrics?) : FillSource {
@@ -308,14 +335,6 @@ class FillTest {
         assertEquals(4, m.pairs.size)
         assertEquals(PageLine("君の声", "너의 목소리", "키미노 코에"), m.pairs[1])
         assertEquals(listOf("夜に駆ける(YOASOBI)", "夜に駆ける", "夜に駆ける(노래)", "夜に駆ける(곡)"), Namuwiki.candidates("YOASOBI", "夜に駆ける", "夜に駆ける"))
-    }
-
-    @Test
-    fun bugsSyncedWithKoreanUnderTheOriginal() {
-        val s = "10.0|Hello＃10.0|안녕＃14.0|World＃14.0|세상＃18.0|Again＃18.0|다시"
-        val r = Bugs.parseSynced(s)!!
-        assertEquals(listOf("Hello", "World", "Again"), r.lines.map { it.text })
-        assertEquals(listOf("안녕", "세상", "다시"), r.lines.map { it.trans })
     }
 
     @Test

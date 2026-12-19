@@ -468,7 +468,7 @@ class YouTube(private val http: LyricsHttp, internal val player: ((String) -> JS
     }
 }
 
-/** YouTube as a fill source (after Bugs, before Genius). */
+/** YouTube as a fill source (after the web and Namuwiki, before Genius). */
 class YouTubeFill(private val yt: YouTube) : FillSource {
     override val id = "youtube"
 
