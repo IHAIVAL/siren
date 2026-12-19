@@ -27,12 +27,14 @@ class MyMotionGateTest {
 
     @Test fun shapes() {
         assertEquals(Shape.SQUARE, MyMotionGate.shapeOf(1000, 1030)) // 2.9 % off
-        assertNull(MyMotionGate.shapeOf(1000, 1040)) // 3.8 % off: neither
+        // (3.3.0 E1, docs/COVER_EDIT_PLAN.md 2.5: tall reaches up to the square's tolerance; was: 3.8 % off = neither)
+        assertEquals(Shape.TALL, MyMotionGate.shapeOf(1000, 1040)) // 3.8 % off
         assertEquals(Shape.TALL, MyMotionGate.shapeOf(1080, 1920))
         assertEquals(Shape.TALL, MyMotionGate.shapeOf(540, 975)) // a little narrower than 9:16, within 2 %
         assertNull(MyMotionGate.shapeOf(500, 1000)) // 1:2
         assertNull(MyMotionGate.shapeOf(1920, 1080)) // 16:9 wide
-        assertNull(MyMotionGate.shapeOf(800, 1000)) // 4:5
+        assertEquals(Shape.TALL, MyMotionGate.shapeOf(800, 1000)) // 4:5 (3.3.0 E1; was refused)
+        assertNull(MyMotionGate.shapeOf(1040, 1000)) // a little wider than square
         assertEquals(listOf(Rule.SHAPE), failed(p(1920, 1080)).filter { it == Rule.SHAPE })
     }
 

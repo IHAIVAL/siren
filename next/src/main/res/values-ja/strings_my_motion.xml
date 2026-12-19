@@ -2,7 +2,7 @@
 <resources>
     <!-- 3.2.0 내 움직이는 커버 (docs/CUSTOM_MOTION_PLAN.md) -->
     <string name="my_motion">マイ動くカバー</string>
-    <string name="my_motion_note">正方形(1:1)の動画はカバーの位置に表示され、ミラーと背景は最初の場面に合わせます。縦長(9:16〜3:4)の動画はCanvasの位置に表示されます。MP4(H.264またはHEVC)、3〜40秒、480〜1080px、この端末にのみ保存します。</string>
+    <string name="my_motion_note">正方形(1:1)の動画はカバーの位置に表示され、ミラーと背景は最初の場面に合わせます。縦長(9:16から正方形未満)の動画はCanvasの位置に表示されます。MP4(H.264またはHEVC)、3〜40秒、480〜1080px、この端末にのみ保存します。</string>
     <string name="my_motion_song">この曲</string>
     <string name="my_motion_album_of">アルバム · %1$s</string>
     <string name="my_motion_song_add">この曲に追加</string>
@@ -25,7 +25,7 @@
     <string name="my_motion_refused_video">この端末で読める動画ではありません</string>
     <string name="my_motion_square_only">アルバムページには正方形の動画のみ表示されます</string>
     <string name="my_motion_line_format">形式: %1$s · H.264またはHEVC</string>
-    <string name="my_motion_line_shape">形: %1$s · 正方形、または縦長9:16〜3:4</string>
+    <string name="my_motion_line_shape">形: %1$s · 正方形、または縦長9:16〜正方形未満</string>
     <string name="my_motion_line_shape_album">形: %1$s · 正方形</string>
     <string name="my_motion_shape_square">正方形</string>
     <string name="my_motion_shape_tall">縦長</string>

@@ -5,17 +5,18 @@ package com.oneuibook.siren.next.art
  * 코스텀 가능하게?"): which picked videos are taken. Pure: what the device read of the file ([Probe]) in, one line per rule
  * out ([Verdict]); the confirm sheet shows every line with the file's own value, and "넣기" only when all pass.
  *
- *  - two shapes: square 1:1 (within [SQUARE_TOL]), shown in the cover's own place; tall 9:16 to 3:4 (within [TALL_TOL]),
- *    shown where a Canvas is. A wide (16:9) or other shape is not taken.
+ *  - two shapes: square 1:1 (within [SQUARE_TOL]), shown in the cover's own place; tall from 9:16 (within [TALL_TOL]) to
+ *    just under square (3.3.0 E1, docs/COVER_EDIT_PLAN.md 2.5: was up to 3:4, a 4:5 video was refused), shown where a
+ *    Canvas is. A wide (16:9) or taller than 9:16 one is not taken.
  *  - H.264 or HEVC, 8-bit SDR (an HLG / PQ video's colours come out washed in a TextureView), [MIN_MS]–[MAX_MS], at most
  *    [MAX_FPS], square [MIN_SIDE]–[MAX_SIDE] a side, tall [MIN_SIDE]–[MAX_SIDE] wide and at most [MAX_TALL_H] high,
  *    at most [MAX_BYTES] after its sound track is taken off, and its first picture read on this device ([Probe.plays]).
  */
 object MyMotionGate {
     const val SQUARE_TOL = 0.03f
-    /** Tall: width / height from 9:16 to 3:4. */
+    /** Tall: width / height from 9:16 up to (not into) the square's tolerance. */
     const val TALL_MIN = 9f / 16f
-    const val TALL_MAX = 3f / 4f
+    const val TALL_MAX = 1f - SQUARE_TOL
     const val TALL_TOL = 0.02f
     const val MIN_SIDE = 480
     const val MAX_SIDE = 1080
@@ -63,7 +64,7 @@ object MyMotionGate {
         if (w <= 0 || h <= 0) return null
         val r = w.toFloat() / h
         if (kotlin.math.abs(r - 1f) <= SQUARE_TOL) return Shape.SQUARE
-        if (r >= TALL_MIN * (1f - TALL_TOL) && r <= TALL_MAX * (1f + TALL_TOL)) return Shape.TALL
+        if (r >= TALL_MIN * (1f - TALL_TOL) && r < TALL_MAX) return Shape.TALL
         return null
     }
 
