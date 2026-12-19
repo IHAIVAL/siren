@@ -20,7 +20,7 @@ object Classic {
         BLEED_SIDE,
         /** A wide pane not wide enough for two columns (old wideSlots v4): cover ≤ 560dp centred, card and strip under it. */
         V4,
-        /** A wide pane on its side (old landStage, landB): cover left half, preview · card · strip centred on the right. */
+        /** A wide pane on its side (old landStage, landB): cover left half, preview · card · strip on the right, the strip's foot on the cover's (§4). */
         TWO_COL,
         /** A phone-sized window on its side (old landStage + phoneSide): cover at full height, the block at the foot. */
         PHONE_SIDE,
@@ -295,8 +295,7 @@ object Classic {
             val cover = Box(cx - coverW / 2f, (H - coverH) / 2f, cx + coverW / 2f, (H + coverH) / 2f)
             return Rest(Form.PHONE_SIDE, cover, card, strip, preview, more, cut, false)
         }
-        // landB: the card as wide as the room right of the cover's melt, at the right; preview above, strip under; the
-        // block centred on the window's middle (never above the status bar + 8), the cover centred on the block
+        // landB: the card as wide as the room right of the cover's melt, at the right; preview above, strip under
         // (b30, user "가로에서도 5대5 안지켜짐": the right column is the window's right half exactly, not what is left
         // right of the cover's melt; the mirror stays in the left half, PlayerLayout.stage)
         // (2.0.0 b68 V3, user "침범시발 침범": 8dp from the middle and 8dp from the window's edge, as the card under the cover
@@ -306,16 +305,18 @@ object Classic {
         val colW = W - col - 2f * TWO_COL_M
         val rw = min(colW, W - half - 2f * TWO_COL_M)
         val l = col + TWO_COL_M + (colW - rw) / 2f
+        // (now-playing bar §4, user's card 12-20 02:20 KST "1안", replacing 12-03's "가로 오른쪽 단 = B": the cover centred
+        // in the window, the block's foot (the strip's) on the cover's foot line, the card right over it and the lyric
+        // preview right over the card, growing up. Was: the block centred in the window, the cover centred on the block,
+        // so neither line of the two matched. On a window too short the block stops under the status bar + 8 as before,
+        // and never goes under the strip's own foot line)
         val blockH = room + 12f + cardH + STRIP_DOCK_GAP + stripH
-        val bb0 = bottomY
-        val bt0 = bb0 - blockH
-        val dy = min(0f, max(s + 8f - bt0, (s + bottomY) / 2f - (bt0 + bb0) / 2f))
-        val bt = bt0 + dy
-        val preview = Box(l + 24f, bt, l + rw - 24f, bt + room)
-        val card = Box(l, preview.b + 12f, l + rw, preview.b + 12f + cardH)
-        val strip = Box(l, card.b + STRIP_DOCK_GAP, l + rw, card.b + STRIP_DOCK_GAP + stripH)
-        val mid = (bt + strip.b) / 2f
+        val mid = (s + bottomY) / 2f
         val cover = Box(0f, mid - coverH / 2f, coverW, mid + coverH / 2f)
+        val foot = min(bottomY, max(cover.b, s + 8f + blockH))
+        val strip = Box(l, foot - stripH, l + rw, foot)
+        val card = Box(l, strip.t - STRIP_DOCK_GAP - cardH, l + rw, strip.t - STRIP_DOCK_GAP)
+        val preview = Box(l + 24f, card.t - 12f - room, l + rw - 24f, card.t - 12f)
         return Rest(Form.TWO_COL, cover, card, strip, preview, more, cut, false)
     }
 }
