@@ -44,6 +44,16 @@ enum class WidgetShape {
             AppWidgetManager.getInstance(c).getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
         }.getOrDefault(0)
 
+        /**
+         * The widest any Siren widget is drawn, px (0: none known): the largest width the launcher gives (on its side),
+         * for how often the played part is moved on ([CardLook.playedTickMs]).
+         */
+        fun widestPx(c: Context, ids: IntArray): Int {
+            val m = runCatching { AppWidgetManager.getInstance(c) }.getOrNull() ?: return 0
+            val dp = ids.maxOfOrNull { id -> runCatching { m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) }.getOrDefault(0) } ?: 0
+            return (dp * c.resources.displayMetrics.density).toInt()
+        }
+
         /** All Siren widgets on the home screens, split by their look now: the bars, then the cards. */
         fun split(c: Context): Pair<IntArray, IntArray> {
             val bars = ArrayList<Int>(); val cards = ArrayList<Int>()

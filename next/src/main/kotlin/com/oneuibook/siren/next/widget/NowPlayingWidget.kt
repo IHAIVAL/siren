@@ -55,8 +55,6 @@ class NowPlayingWidget : AppWidgetProvider() {
         const val ACTION_ROW = "com.oneuibook.siren.next.widget.ROW"
         /** How often the lyrics face looks for the next line while a song plays (as the lock screen's line). */
         const val LYRIC_TICK_MS = 300L
-        /** How often the played part of the widgets is moved on while a song plays and the screen is on. */
-        const val PLAYED_TICK_MS = 1000L
         /**
          * How long after the card's lyrics list was brought to a line the card is drawn again without that scroll
          * (long enough for the list to get there). The launcher is handed the card's last whole drawing with every
@@ -258,19 +256,22 @@ class NowPlayingWidget : AppWidgetProvider() {
                             if (scrolled) settleSoon() else { settle?.cancel(); settle = null }
                         } else { face = null; lyricAt = null; settle?.cancel(); settle = null; drawn = null; drawnCover = null }
                         wereCards = cards.toSet()
-                        // (the played part while the song plays: only its length is sent, once a second, screen on)
-                        playedAt = CardLook.played(w.positionAt(android.os.SystemClock.elapsedRealtime()), w.durationMs)
+                        // (the played part while the song plays: only its length is sent, screen on, as often as the widest
+                        // widget would show a new pixel of it, 1 to 5 s: CardLook.playedTickMs)
+                        playedAt = CardLook.playedPx(CardLook.played(w.positionAt(android.os.SystemClock.elapsedRealtime()), w.durationMs), WidgetShape.widestPx(app, ids + cards))
                         if (!w.playing || w.durationMs <= 0) { playedTick?.cancel(); playedTick = null } else if (playedTick?.isActive != true) playedTick = scope.launch {
                             while (true) {
-                                delay(PLAYED_TICK_MS)
+                                delay(CardLook.playedTickMs(kept.durationMs, WidgetShape.widestPx(app, WidgetShape.split(app).let { it.first + it.second })))
                                 if (power?.isInteractive == false) continue
+                                val (bars, cardsNow) = WidgetShape.split(app)
+                                val wide = WidgetShape.widestPx(app, bars + cardsNow)
                                 val per = CardLook.played(kept.positionAt(android.os.SystemClock.elapsedRealtime()), kept.durationMs)
-                                if (per == playedAt) continue
-                                playedAt = per
+                                val px = CardLook.playedPx(per, wide)
+                                if (px == playedAt) continue
+                                playedAt = px
                                 runCatching {
                                     // (each widget the step of the layout it was drawn with; one just resized is drawn whole by its nudge)
                                     val m = AppWidgetManager.getInstance(app)
-                                    val (bars, cardsNow) = WidgetShape.split(app)
                                     bars.takeIf { it.isNotEmpty() }?.let { m.partiallyUpdateAppWidget(it, CardLook.playedStep(app, false, per)) }
                                     cardsNow.takeIf { it.isNotEmpty() }?.let { m.partiallyUpdateAppWidget(it, CardLook.playedStep(app, true, per)) }
                                 }

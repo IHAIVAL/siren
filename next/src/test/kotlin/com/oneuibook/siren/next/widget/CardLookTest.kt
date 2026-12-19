@@ -507,6 +507,28 @@ class CardLookTest {
     }
 
     // (user 12-13 "남은 시간 지금 재생시간 위치 좀 어색한데", "그냥 남은 시간만 어디 한쪽에 표기하는게", then "시간 아티스트 줄로")
+    /**
+     * Plan C (12-19): the played part is moved on as often as the widest widget shows a new pixel of it, 1 to 5 s, and
+     * a step that fills no new pixel is not sent (was: every second, whatever the song's length or the widget's width).
+     */
+    @Test fun thePlayedPartMovesAsOftenAsItsWidgetShowsANewPixelOneToFiveSeconds() {
+        // a 4-minute song on a 1000 px widget: a pixel each 240 ms, so each second as before
+        assertEquals(1000L, CardLook.playedTickMs(240_000, 1000))
+        // a 10-minute song on a 300 px widget: a pixel each 2 s
+        assertEquals(2000L, CardLook.playedTickMs(600_000, 300))
+        // a 40-minute mix on a small widget: never longer than 5 s
+        assertEquals(5000L, CardLook.playedTickMs(2_400_000, 250))
+        // nothing known: each second
+        assertEquals(1000L, CardLook.playedTickMs(0, 500))
+        assertEquals(1000L, CardLook.playedTickMs(200_000, 0))
+        // the pixels filled: on 300 px, 1/1000 more is the same pixel; 1/300 more is the next
+        assertEquals(CardLook.playedPx(500, 300), CardLook.playedPx(501, 300))
+        assertEquals(CardLook.playedPx(500, 300) + 1, CardLook.playedPx(500 + CardLook.PLAYED_MAX / 300 + 1, 300))
+        assertEquals(300, CardLook.playedPx(CardLook.PLAYED_MAX, 300))
+        // width not known: each step of the fill counts
+        assertEquals(501, CardLook.playedPx(501, 0))
+    }
+
     @Test fun onlyTheTimeLeftIsWrittenAtTheEndOfTheArtistsLineCountingDown() {
         val now = android.os.SystemClock.elapsedRealtime()
         fun card(w: WidgetSnapshot, pos: Long, dur: Long = w.durationMs) = CardLook.views(c, w, art(), pos, dur, now, null).apply(c, FrameLayout(c))

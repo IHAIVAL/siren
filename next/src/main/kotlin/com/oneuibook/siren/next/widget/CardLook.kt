@@ -220,6 +220,24 @@ object CardLook {
     const val PLAYED_MAX = 1000
     const val PLAYED_SHOW = 0.30f
 
+    /**
+     * How often the played part is moved on (plan C, 12-19, from Music Widget's README): the time the fill takes to move
+     * one pixel on the widest widget, [durationMs] long over [widthPx], kept between these. A minute's song on a wide
+     * widget is moved each second as before; a long song or a small widget waits up to five seconds, as nothing would
+     * change on the screen in between.
+     */
+    const val PLAYED_TICK_MIN_MS = 1000L
+    const val PLAYED_TICK_MAX_MS = 5000L
+
+    fun playedTickMs(durationMs: Long, widthPx: Int): Long =
+        if (durationMs <= 0 || widthPx <= 0) PLAYED_TICK_MIN_MS else (durationMs / widthPx).coerceIn(PLAYED_TICK_MIN_MS, PLAYED_TICK_MAX_MS)
+
+    /**
+     * [per] (of [PLAYED_MAX]) as the pixels filled on a widget [widthPx] wide (0: not known, each step counts): a step
+     * that fills no new pixel is not sent.
+     */
+    fun playedPx(per: Int, widthPx: Int): Int = (per.toLong() * (if (widthPx <= 0) PLAYED_MAX else widthPx) / PLAYED_MAX).toInt()
+
     /** How far the song is, of [PLAYED_MAX] (0 with no length). */
     fun played(positionMs: Long, durationMs: Long): Int =
         if (durationMs <= 0) 0 else (positionMs.coerceIn(0, durationMs) * PLAYED_MAX / durationMs).toInt()
