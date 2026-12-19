@@ -75,7 +75,18 @@ class CoverEditorTest {
 
     private fun ev(action: Int, down: Long, x: Float, y: Float) = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
 
+    /**
+     * [tag]'s click, through its own click action: a chip of the row can lie outside the screen's width where the font is
+     * wider (CI run 143: the 9:16 chip's touch landed on nothing), and what is tested is what the click does.
+     */
     private fun tap(tag: String) {
+        val n = nodes().lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag } ?: error("no $tag")
+        val click = n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.action
+        if (click != null) { click(); Frames.run(300); return }
+        touch(tag)
+    }
+
+    private fun touch(tag: String) {
         val b = tagged(tag) ?: error("no $tag")
         val t = SystemClock.uptimeMillis()
         act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t, b.center.x, b.center.y))

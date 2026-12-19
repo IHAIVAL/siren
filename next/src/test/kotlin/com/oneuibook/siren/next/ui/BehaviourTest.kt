@@ -2734,6 +2734,14 @@ abstract class BehaviourRig {
         val covers = File(app.filesDir, "covers")
         val mine = com.oneuibook.siren.next.art.MyMotionStore(File(root, "my_motion"), covers, File(root, "keep/my_motion.json"), { it.run() })
         app.myMotion = mine
+        // (this test's art store is a fresh one (boot): wired to the user's covers as SirenApp wires its own)
+        val keepArtOf = app.art.artOf
+        val keepLocal = app.art.local
+        val keepWide = app.art.wideOf
+        val px = com.oneuibook.siren.next.art.TrackArtStore.MAX_COVER_PX
+        app.art.artOf = { mine.coverKey(it) }
+        app.art.local = { com.oneuibook.siren.next.local.LocalArt.load(app, it, px) }
+        app.art.wideOf = { k -> mine.wideFile(k)?.let { f -> com.oneuibook.siren.next.local.LocalArt.load(app, "file://" + f.path, px) } }
         val t = track.copy(id = com.oneuibook.siren.next.state.TrackId.of(com.oneuibook.siren.next.state.Source.SPOTIFY, "ce" + System.nanoTime()))
         app.store.update { it.copy(track = t, playback = Playback(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime(), durationMs = 201_000)) }
         app.canvas.follow(app.store.value)
@@ -2772,7 +2780,8 @@ abstract class BehaviourRig {
             val sheetGreen = art?.sheet?.bitmap?.let { sh -> near(sh.getPixel(sh.width / 2, sh.height / 2), green, 40) } == true
             check("CE1", "정사각형 사진: Canvas가 있어도 영상 없이 커버 자리에 사진, 미러 판도 사진으로",
                 clipView() == null && near(mid, green) && sheetGreen && t.id in mine.hides.value,
-                "kind=${kind()} view=${clipView()} mid=${hex(mid)} sheet=$sheetGreen hides=${mine.hides.value.size} cover=$c")
+                "kind=${kind()} view=${clipView()} mid=${hex(mid)} sheet=$sheetGreen hides=${mine.hides.value.size} cover=$c " +
+                    "art=${art?.cover?.let { hex(it.getPixel(it.width / 2, it.height / 2)) }} whole=${art?.whole}")
         }
         // CE2: a tall photo where a Canvas is, whole: its top (orange) and foot (purple) both on the screen; no player
         val tall = mine.stagePhoto { photo(900, 1600, orange, purple).inputStream() }
@@ -2817,9 +2826,12 @@ abstract class BehaviourRig {
             val c = lay().cover
             val b = shot()
             val mid = colourAt(b, c.l + c.w / 2f, c.t + c.h / 2f)
-            val left = colourAt(b, c.l - 6f, c.t + c.h / 2f)
-            val right = colourAt(b, c.r + 6f, c.t + c.h / 2f)
-            check("CE4", "가로 사진, 펼친 화면 전체: 커버는 가운데(초록), 바로 양옆은 사진 그대로(빨강·파랑)",
+            // (the 5:5 here has the cover at the window's left edge, so its sides are read off the mirror sheet the
+            // player draws round it: just outside the cover's cell, left and right)
+            val sh = app.art.ready.value[t.id]?.sheet
+            val left = sh?.let { it.bitmap.getPixel(it.margin - it.cell / 20, it.margin + it.cell / 2) } ?: 0
+            val right = sh?.let { it.bitmap.getPixel(it.margin + it.cell + it.cell / 20, it.margin + it.cell / 2) } ?: 0
+            check("CE4", "가로 사진, 펼친 화면 전체: 커버는 가운데(초록), 미러 판의 바로 양옆은 사진 그대로(빨강·파랑)",
                 near(mid, green) && near(left, red, 80) && near(right, blue, 80),
                 "kind=${kind()} mid=${hex(mid)} left=${hex(left)} right=${hex(right)} cover=$c")
         }
@@ -2837,6 +2849,9 @@ abstract class BehaviourRig {
             "view=${clipView()} covers=${covers.list()?.filter { it.startsWith("my_") }} files=${File(root, "my_motion").list()?.toList()}")
         at(0f)
         app.myMotion = keepMine
+        app.art.artOf = keepArtOf
+        app.art.local = keepLocal
+        app.art.wideOf = keepWide
         app.canvas = keepStore
         app.clips = keepClips
         com.oneuibook.siren.next.settings.Looks.setCanvas(prefs, com.oneuibook.siren.next.art.CanvasStore.DEFAULT)
@@ -2959,6 +2974,8 @@ class BehaviourTest : BehaviourRig() {
         if (System.getenv("BEH_SPLIT") != null) { device("fold_ultra", 823f, 707f); windows(823f to 707f); done(); return }
         // (BEH_TABLET: the tablet only, its split's handle and panes)
         if (System.getenv("BEH_TABLET") != null) { device("tablet", 1400f, 876f); windows(876f to 1400f, 1400f to 876f); done(); return }
+        // (BEH_CE: the phone's cover-photo checks only)
+        if (System.getenv("BEH_CE") != null) { device("phone", 891f, 411f); resize(411f, 891f); coverEditChecks(); done(); return }
         device("phone", 891f, 411f)
         windows(411f to 891f, 891f to 411f)
         resize(411f, 891f)
