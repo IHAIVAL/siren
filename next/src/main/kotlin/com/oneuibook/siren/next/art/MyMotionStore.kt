@@ -96,13 +96,14 @@ class MyMotionStore(
      * next bind or unbind: the player and its art ask on every change of the state.
      */
     fun clipFor(t: Track): Clip? {
-        synchronized(memo) { if (t.id in memo) return memo[t.id] }
+        synchronized(memo) { if (t in memo) return memo[t] }
         val c = songClip(t) ?: albumClip(t.artist, t.album)
-        synchronized(memo) { if (memo.size >= MEMO) memo.clear(); memo[t.id] = c }
+        synchronized(memo) { if (memo.size >= MEMO) memo.clear(); memo[t] = c }
         return c
     }
 
-    private val memo = HashMap<TrackId, Clip?>()
+    /** By the whole song (its name, album and length are part of the answer). */
+    private val memo = HashMap<Track, Clip?>()
 
     /** The clip bound to [t] itself (by its id, or the same song by name and length). */
     fun songClip(t: Track): Clip? {
