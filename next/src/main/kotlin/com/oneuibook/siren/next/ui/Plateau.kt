@@ -209,7 +209,9 @@ fun Plateau(
             else nameMeasurer.measure(artistText, TextStyle(fontSize = artistItem.sp.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxOf(1, (artistItem.box.w * densityNow).toInt())))
         }
-        val nameLift = nameLayout?.takeIf { artistItem.alpha > 0.01f }?.let { tl ->
+        // (now-playing bar §2: with the wave off there is nothing to keep low under the name)
+        val waveOn = com.oneuibook.siren.next.settings.Looks.wave
+        val nameLift = nameLayout?.takeIf { waveOn && artistItem.alpha > 0.01f }?.let { tl ->
             val d = densityNow
             val textW = if (tl.hasVisualOverflow) artistItem.box.w else minOf(artistItem.box.w, tl.size.width / d)
             val h = tl.size.height / d
@@ -229,7 +231,7 @@ fun Plateau(
                     onDragCancel = { scrub = null },
                 ) { ch, _ -> scrub = (ch.position.x / size.width).coerceIn(0f, 1f) }
             }) {
-            seekBar(frac(), rows.wave * waveK * (if (scrub != null) 0f else 1f), now, scrub != null, nameLift)
+            seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift)
         }
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
         val titleText = s.track?.title.orEmpty()
@@ -383,6 +385,14 @@ private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolea
     for (i in 0 until 3) drawCircle(ACCENT.copy(alpha = (if (i == 0) 15 else if (i == 1) 36 else 64) / 255f), (10 - i * 2).dp.toPx() * grow, Offset(len, y))
     drawCircle(Color.White, 6.dp.toPx() * grow, Offset(len, y))
     drawCircle(ACCENT, 4.4f.dp.toPx() * grow, Offset(len, y))
+}
+
+/**
+ * How strongly the seek bar's wave shows: the form's own [row] (flat on the raised block), times [playing] (it eases out on
+ * pause), none while scrubbing or with the setting [on] off (now-playing bar §2, user 12-20 "재생바 물결효과도 끌수 있게").
+ */
+internal object SeekWave {
+    fun k(row: Float, playing: Float, scrubbing: Boolean, on: Boolean): Float = if (!on || scrubbing) 0f else row * playing
 }
 
 /** One wave layer over the played part (old MediaWave height, eased at both ends). */

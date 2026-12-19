@@ -558,6 +558,9 @@ private fun Playback(m: BrowseModel) {
     Group(stringResource(R.string.set_player_screen)) {
         var total by remember { mutableStateOf(Looks.showTotal) }
         Toggle(BIcon.CLOCK, stringResource(R.string.show_total), total) { total = it; Looks.set(m.prefs, Looks.SHOW_TOTAL, it) }
+        // (now-playing bar §2, user 12-20: the seek bar's wave can be turned off)
+        var wave by remember { mutableStateOf(Looks.wave) }
+        Toggle(BIcon.WAVE, stringResource(R.string.seek_wave), wave) { wave = it; Looks.set(m.prefs, Looks.WAVE, it) }
         // (2.8.0, user's cards 12-13 02:39 KST: the cover's change on a song change, by itself and by ⏭ ⏮)
         GroupRow(stringResource(R.string.art_change), BIcon.ALBUM,
             stringResource(artChangeName(Looks.artChangeAuto)) + " · " + stringResource(artChangeName(Looks.artChangeButton)),

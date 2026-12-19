@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Now-playing bar options (docs/NOW_PLAYING_BAR_PLAN.md) -->
+<resources>
+    <string name="seek_wave">재생바 물결</string>
+</resources>

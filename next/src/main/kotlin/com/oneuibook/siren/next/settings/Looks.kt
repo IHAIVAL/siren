@@ -38,6 +38,10 @@ object Looks {
         private set
     var panelExpand by mutableStateOf(false)
         private set
+    /** Now-playing bar §2 (user 12-20 "재생바 물결효과도 끌수 있게"): the seek bar's wave while a song plays; off, the bar is flat. */
+    const val WAVE = "seek_wave"
+    var wave by mutableStateOf(true)
+        private set
 
     /**
      * The right-hand time of the plateau and the collapsed bar: the full length with the switch on, else the time left
@@ -112,10 +116,11 @@ object Looks {
         appleMotion = p.getBoolean(APPLE_MOTION, true)
         motionFirst = p.getBoolean(MOTION_FIRST, false)
         panelExpand = p.getBoolean(PANEL_EXPAND, false)
+        wave = p.getBoolean(WAVE, true)
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; WAVE -> wave = on }
     }
 }
