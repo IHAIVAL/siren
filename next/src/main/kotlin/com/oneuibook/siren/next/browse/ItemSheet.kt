@@ -296,6 +296,12 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
             })
             add(Entry(open, BIcon.LINK) { ItemMenu.openInSpotify(ctx, it.uri) })
             if (ItemMenu.webUrl(it.uri) != null) add(Entry(share, BIcon.LINK) { if (!ItemMenu.share(ctx, it)) menu.say(R.string.action_failed) })
+            // (3.2.0 C4, docs/CUSTOM_MOTION_PLAN.md 3.4: the user's own square moving cover for this album, its page and its
+            // songs on the player)
+            val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
+            val albumArtist = it.artistName.ifEmpty { it.subtitle }
+            if (app != null && it.type == "album" && com.oneuibook.siren.next.art.MyMotionStore.Keys.album(albumArtist, it.title) != null)
+                add(Entry(ctx.getString(R.string.my_motion_album_page), BIcon.VIDEO) { app.myMotionAsk = MyMotionAsk(null, albumArtist, it.title, it.image) })
         }
         Sheet(key = it.uri, title = it.title, subtitle = it.subtitle, art = it.image, onClose = { menu.close() }) { dismiss ->
             e.forEach { x -> SheetRow(x.title, x.icon) { dismiss(); x.run() } }

@@ -140,7 +140,10 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val isAlbum = DetailLoad.isAlbum(item) || item.type == com.oneuibook.siren.next.ytm.Ytm.TYPE_ALBUM
     if (app != null && isAlbum && albumArtist.isNotEmpty()) LaunchedEffect(item.uri, albumArtist) { app.followAlbumPage(item.uri, albumArtist, item.title, true) }
     val motionPages = app?.let { a0 -> if (isAlbum) a0.motion.pages.collectAsState().value else null }
-    val motionClip = motionPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
+    // (3.2.0 C4: the user's own square moving cover of this album before Apple's, user card 12-19 19:21 KST "내 영상 먼저")
+    val myChanges = app?.myMotion?.changes?.collectAsState()?.value
+    val myClip = remember(myChanges, item.uri, albumArtist) { if (isAlbum) app?.myMotion?.albumClip(albumArtist, item.title)?.takeIf { it.onCover } else null }
+    val motionClip = myClip ?: motionPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
     val notesPages = app?.let { a0 -> if (isAlbum) a0.notes.ready.collectAsState().value else null }
     val albumNotes = notesPages?.get(com.oneuibook.siren.next.art.MotionStore.pageKey(item.uri))
     var notesOpen by remember { mutableStateOf(false) }
