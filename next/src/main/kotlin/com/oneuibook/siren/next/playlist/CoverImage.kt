@@ -10,7 +10,8 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
 /**
- * A photo the user picked made into a shared playlist's cover (b83 item 9): its centre square, at most [MAX_PX] a side,
+ * A photo the user picked made into a shared playlist's cover (b83 item 9; 3.3.0 E7: the square chosen on the edit
+ * screen, [read] and [cut], where it was its centre square), at most [MAX_PX] a side,
  * as a JPEG in the app's own folder (a copy: the photo itself may go away, and no permission to read it later is kept).
  * The same way the phone albums' own covers are made (LocalLibrary.setCover).
  */
@@ -52,12 +53,22 @@ object CoverImage {
         true
     }.getOrDefault(false)
 
-    /** The picked [image] read, squared and written to [out]; false when it can't be read. Not on the main thread. */
-    fun make(cr: ContentResolver, image: Uri, out: File): Boolean = runCatching {
-        val b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(cr, image)) { dec, info, _ ->
-            dec.setTargetSampleSize(sampleSize(info.size.width, info.size.height))
+    /**
+     * 3.3.0 E7 (docs/COVER_EDIT_PLAN.md 6 E7): the picked [image] read upright for the edit screen, its long side kept at
+     * [com.oneuibook.siren.next.art.MyCoverGate.SRC_LONG] or more (thinned by powers of two); null: not a picture here.
+     */
+    fun read(cr: ContentResolver, image: Uri): Bitmap? = runCatching {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(cr, image)) { dec, info, _ ->
+            dec.setTargetSampleSize(com.oneuibook.siren.next.art.MyCoverGate.sample(info.size.width, info.size.height))
             dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
-        write(square(b), out)
-    }.getOrDefault(false)
+    }.getOrNull()
+
+    /** [b]'s square [box] (as the edit screen gave it), at most [max] a side. */
+    fun cut(b: Bitmap, box: com.oneuibook.siren.next.art.CropBox, max: Int = MAX_PX): Bitmap {
+        val r = box.px(b.width, b.height)
+        val side = minOf(r[2], r[3])
+        val sq = Bitmap.createBitmap(b, r[0], r[1], side, side)
+        return if (side <= max) sq else Bitmap.createScaledBitmap(sq, max, max, true)
+    }
 }

@@ -152,13 +152,22 @@ fun SharedDetailPage(m: BrowseModel, a: BrowseActions, id: String, padding: Padd
     var covering by remember { mutableStateOf(false) }
     // (b83 item 9: the system's photo picker, no permission; here and not in the sheet, which is gone when the photo comes)
     val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+    // (3.3.0 E7, docs/COVER_EDIT_PLAN.md 6: through the cover edit screen, a square moved and zoomed where it was the photo's
+    // centre square)
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) {
+        val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp
+        if (uri != null && app != null) {
             val cr = ctx.applicationContext.contentResolver
-            CoverImage.io.execute {
-                val ok = CoverImage.make(cr, uri, pls.coverFile(id)) && pls.coverFromFile(id)
-                main.post { m.menu.say(if (ok) R.string.upl_cover_done else R.string.action_failed) }
-            }
+            var read: android.graphics.Bitmap? = null
+            app.coverEdit = CoverEditJob(load = { CoverImage.read(cr, uri).also { read = it } }, start = null, squareOnly = true,
+                done = { box ->
+                    val b = read
+                    CoverImage.io.execute {
+                        val ok = b != null && runCatching { CoverImage.write(CoverImage.cut(b, box), pls.coverFile(id)) }.getOrDefault(false) && pls.coverFromFile(id)
+                        main.post { m.menu.say(if (ok) R.string.upl_cover_done else R.string.action_failed) }
+                    }
+                },
+                cancel = {})
         }
     }
     if (p == null) {
