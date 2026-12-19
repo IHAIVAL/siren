@@ -8,6 +8,7 @@
     <string name="widget_pause">일시정지</string>
     <string name="widget_previous">이전 곡</string>
     <string name="widget_next">다음 곡</string>
+    <string name="widget_line_description">Siren에서 재생 중인 곡과 그 아래 지금 부르는 가사 한 줄.</string>
     <string name="widget_card_description">Siren에서 재생 중인 곡. 한 줄 높이면 재생·건너뛰기 바, 크게 늘리면 커버·가사·이어서 재생이 있는 카드</string>
     <string name="widget_lyrics">가사</string>
     <string name="widget_queue">이어서 재생</string>

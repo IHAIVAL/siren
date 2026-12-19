@@ -176,8 +176,17 @@ object CardLook {
      * cover and glyphs; the cover, title and artist, then ⏮ ▶/⏸ ⏭. [taps]: open, previous, toggle and next are used.
      */
     fun bar(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs): RemoteViews {
-        val d = c.resources.displayMetrics.density
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing)
+        barRow(c, v, w, art, taps, positionMs)
+        return v
+    }
+
+    /**
+     * The bar's row, in the bar and in the two-row look (the same ids): the dimmed cover behind, the cover, title, the
+     * source's mark and the artist, ⏮ ▶/⏸ ⏭ and the played part.
+     */
+    private fun barRow(c: Context, v: RemoteViews, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long) {
+        val d = c.resources.displayMetrics.density
         if (w.hasSong) {
             v.setTextViewText(R.id.widget_title, w.title)
             v.setTextViewText(R.id.widget_artist, w.artist)
@@ -205,8 +214,115 @@ object CardLook {
             taps.toggle?.let { v.setOnClickPendingIntent(R.id.widget_toggle, it) }
             taps.next?.let { v.setOnClickPendingIntent(R.id.widget_next, it) }
         }
+    }
+
+    // ---- the two-row look (plan A, 12-19): the bar and the lyric line sung now
+
+    /**
+     * The lyric line of the two-row look: [text] and its Korean line [trans] (null: none), or the interlude's dots,
+     * [dots] of them lit (1–3; 0: a line). Equal values draw the same, so a step is sent only for another.
+     */
+    data class LineNow(val text: String, val trans: String?, val dots: Int = 0)
+
+    /**
+     * How the lyric line is set in a widget: the line's size, dp, whether its Korean line is shown, and whether there
+     * is room for a line at all (else the bar alone, in the middle).
+     */
+    data class LineFit(val size: Int, val trans: Boolean, val room: Boolean)
+
+    /** What of the two-row look's height is the bar and its gaps, dp: the rest is the lyric line's. */
+    const val LINE_CHROME_DP = 76
+    /** Below this size the Korean line is left out (the line sung now keeps the room). */
+    const val LINE_TRANS_MIN = 13
+    const val LINE_MIN = 11
+    /** The interlude's dots, a part of the line's size. */
+    const val LINE_DOTS = 0.62f
+
+    /**
+     * The lyric line set for a widget [heightDp] high (0: not known, two of Android's cells taken): the size set for the
+     * widget's lyrics ([CardLyricSize], user 12-13 "가사크기 조절좀") at most, smaller where the row is lower; the Korean
+     * line when the lyrics have one ([hasTrans]) and both fit at [LINE_TRANS_MIN] or more; no room under [LINE_MIN].
+     * Pure, for tests.
+     */
+    fun lineFit(heightDp: Int, setSize: Int, hasTrans: Boolean): LineFit {
+        val room = (if (heightDp <= 0) 130 else heightDp) - LINE_CHROME_DP
+        val one = (room / LINE_HEIGHT).toInt()
+        val two = (room / (LINE_HEIGHT * (1 + LYRIC_NOW_TRANS))).toInt()
+        if (one < LINE_MIN) return LineFit(LINE_MIN, false, false)
+        val trans = hasTrans && two >= LINE_TRANS_MIN
+        return LineFit(minOf(setSize, if (trans) two else one).coerceAtLeast(LINE_MIN), trans, true)
+    }
+
+    /**
+     * The lyric line at [posMs] (the lyrics' own time) of [lines] as the player's preview over the plateau has them
+     * ([com.oneuibook.siren.next.lyrics.LyricsTimeline.shown] with preview: no credit lines, the Korean line as the
+     * caption): the line sung, the interlude's dots in a break ([com.oneuibook.siren.next.lyrics.LyricsTimeline.slot],
+     * a dot lit for each third of it gone), and between lines the line sung last (before the first, the first). Null
+     * when the lines have no timing. Pure, for tests.
+     */
+    fun lineAt(lines: List<com.oneuibook.siren.next.lyrics.LyricsTimeline.Shown>, posMs: Long): LineNow? {
+        val timed = lines.indices.filter { !lines[it].credit && lines[it].startMs >= 0 }
+        if (timed.isEmpty()) return null
+        fun of(i: Int) = lines[i].let { LineNow(it.text, it.caption) }
+        return when (val slot = com.oneuibook.siren.next.lyrics.LyricsTimeline.slot(lines, posMs)) {
+            is com.oneuibook.siren.next.lyrics.LyricsTimeline.Slot.Sung -> of(slot.index)
+            is com.oneuibook.siren.next.lyrics.LyricsTimeline.Slot.Break -> {
+                val span = (slot.toMs - slot.fromMs).coerceAtLeast(1)
+                LineNow("", null, (1 + 3 * (posMs - slot.fromMs).coerceAtLeast(0) / span).toInt().coerceIn(1, 3))
+            }
+            com.oneuibook.siren.next.lyrics.LyricsTimeline.Slot.Quiet -> of(timed.lastOrNull { lines[it].startMs <= posMs } ?: timed.first())
+        }
+    }
+
+    /** The interlude's dots: [lit] of three white, the rest dim (as the app's breathing dots). */
+    fun dots(lit: Int, size: Int): CharSequence {
+        val out = SpannableStringBuilder()
+        for (i in 0 until 3) {
+            if (i > 0) out.append("  ")
+            val from = out.length
+            out.append("●")
+            out.setSpan(ForegroundColorSpan(if (i < lit) INK else INK_LYRIC_NEXT), from, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        out.setSpan(AbsoluteSizeSpan(part(size, LINE_DOTS), true), 0, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return out
+    }
+
+    /**
+     * The lyric line into [v] ([now] null: none, the line's place goes and the bar sits in the middle). Only texts and
+     * visibilities, safe to be said again with every later step ([show]).
+     */
+    private fun lineInto(v: RemoteViews, now: LineNow?, fit: LineFit) {
+        val shown = now != null && fit.room
+        v.setViewVisibility(R.id.widget_line_area, if (shown) View.VISIBLE else View.GONE)
+        if (!shown) return
+        now!!
+        v.setTextViewText(R.id.widget_line_text, if (now.dots > 0) dots(now.dots, fit.size) else now.text)
+        val trans = now.dots == 0 && fit.trans && !now.trans.isNullOrBlank()
+        v.setTextViewText(R.id.widget_line_trans, if (trans) now.trans else "")
+        v.setViewVisibility(R.id.widget_line_trans, if (trans) View.VISIBLE else View.GONE)
+    }
+
+    /**
+     * The widget two rows high (plan A): the bar with the time left at the end of the artist's line ([nowMs]: the
+     * elapsed-realtime clock now), and the lyric line [now] under it set as [fit] has it. [taps]: as the bar's, and
+     * [Taps.lyricsOpen] for the lyric line (the app's lyrics page).
+     */
+    fun line(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, now: LineNow?, fit: LineFit,
+             positionMs: Long = w.positionMs, nowMs: Long = android.os.SystemClock.elapsedRealtime()): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.widget_now_playing_line)
+        barRow(c, v, w, art, taps, positionMs)
+        val endAt = nowMs + (w.durationMs - positionMs.coerceIn(0, w.durationMs.coerceAtLeast(0))).coerceAtLeast(0)
+        left(v, R.id.widget_left, w, w.durationMs, endAt)
+        v.setTextViewTextSize(R.id.widget_line_text, android.util.TypedValue.COMPLEX_UNIT_DIP, fit.size.toFloat())
+        v.setTextViewTextSize(R.id.widget_line_trans, android.util.TypedValue.COMPLEX_UNIT_DIP, part(fit.size, LYRIC_NOW_TRANS).toFloat())
+        lineInto(v, now, fit)
+        (taps?.lyricsOpen ?: taps?.open)?.let { v.setOnClickPendingIntent(R.id.widget_line_area, it) }
         return v
     }
+
+    /** Only the lyric line of a two-row widget, as the next line or dot comes. */
+    fun lineStep(c: Context, now: LineNow?, fit: LineFit): RemoteViews =
+        RemoteViews(c.packageName, R.layout.widget_now_playing_line).also { lineInto(it, now, fit) }
 
     /** The source's round mark before the artist, dp: under the cover, and in the small song row and on the bar. */
     const val FROM_DP = 15
@@ -275,7 +391,8 @@ object CardLook {
     /** The layout a widget in [shape]'s look is drawn with (one for each look, the same for all its drawings and steps). */
     fun layout(shape: WidgetShape): Int = when (shape) {
         WidgetShape.CARD -> R.layout.widget_now_playing_card
-        WidgetShape.BAR, WidgetShape.LINE, WidgetShape.SQUARE, WidgetShape.MINI -> R.layout.widget_now_playing
+        WidgetShape.LINE -> R.layout.widget_now_playing_line
+        WidgetShape.BAR, WidgetShape.SQUARE, WidgetShape.MINI -> R.layout.widget_now_playing
     }
 
     private fun from(v: RemoteViews, c: Context, id: Int, w: WidgetSnapshot, dp: Int) {

@@ -103,7 +103,7 @@ class NowPlayingCard : AppWidgetProvider() {
                 PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
         /** An explicit, immutable intent to the app's own window, naming what to open there. */
-        private fun open(c: Context, what: String, code: Int): PendingIntent =
+        internal fun open(c: Context, what: String, code: Int): PendingIntent =
             PendingIntent.getActivity(c, code, Intent(what).setClass(c, MainActivity::class.java).setPackage(c.packageName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -115,11 +115,13 @@ class NowPlayingCard : AppWidgetProvider() {
          */
         fun preview(c: Context, w: WidgetSnapshot, art: Bitmap?) {
             if (Build.VERSION.SDK_INT < 35) return
-            runCatching {
-                val shown = w.copy(playing = false)
-                val v = CardLook.views(c, shown, art, shown.positionMs, shown.durationMs, SystemClock.elapsedRealtime(), null)
-                for (p in PROVIDERS) AppWidgetManager.getInstance(c).setWidgetPreview(ComponentName(c, p),
-                    android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, v)
+            val shown = w.copy(playing = false)
+            // (each entry in the look it is put down as: the card, and since 12-19 the two-row and small looks too)
+            for ((p, shape) in WidgetShape.PROVIDERS) runCatching {
+                if (shape == WidgetShape.BAR) return@runCatching
+                val v = if (shape == WidgetShape.CARD) CardLook.views(c, shown, art, shown.positionMs, shown.durationMs, SystemClock.elapsedRealtime(), null)
+                    else NowPlayingWidget.plain(c, shape, shown, art)
+                AppWidgetManager.getInstance(c).setWidgetPreview(ComponentName(c, p), android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, v)
             }
         }
     }
@@ -135,6 +137,17 @@ class NowPlayingCard43 : AppWidgetProvider() {
 
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle?) =
         NowPlayingWidget.resized(c, m, id, WidgetShape.CARD)
+}
+
+/**
+ * The same widget put down 4 x 2 cells (plan A, 12-19): the bar with the lyric line sung now under it
+ * ([WidgetShape.LINE]). Its own entry in the widget list only; drawn and resized as every Siren widget ([WidgetShape]).
+ */
+class NowPlayingCard42 : AppWidgetProvider() {
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids, WidgetShape.LINE)
+
+    override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle?) =
+        NowPlayingWidget.resized(c, m, id, WidgetShape.LINE)
 }
 
 /**

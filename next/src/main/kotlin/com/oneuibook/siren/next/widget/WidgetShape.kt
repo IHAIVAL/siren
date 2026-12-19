@@ -80,6 +80,7 @@ enum class WidgetShape {
             NowPlayingWidget::class.java to BAR,
             NowPlayingCard::class.java to CARD,
             NowPlayingCard43::class.java to CARD,
+            NowPlayingCard42::class.java to LINE,
         )
 
         /** All Siren widgets on the home screens, by their look now. */

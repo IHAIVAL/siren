@@ -8,6 +8,7 @@
     <string name="widget_pause">一時停止</string>
     <string name="widget_previous">前の曲</string>
     <string name="widget_next">次の曲</string>
+    <string name="widget_line_description">Siren で再生中の曲と、その下に今歌われている歌詞の一行。</string>
     <string name="widget_card_description">Siren で再生中の曲。1 行の高さなら再生・スキップのバー、大きくするとカバー・歌詞・次に再生のカード</string>
     <string name="widget_lyrics">歌詞</string>
     <string name="widget_queue">次に再生</string>

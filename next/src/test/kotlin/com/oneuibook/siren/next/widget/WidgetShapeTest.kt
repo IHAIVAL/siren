@@ -82,7 +82,8 @@ class WidgetShapeTest {
     })
 
     private fun shown(id: Int): View = shadowOf(m).getViewFor(id)
-    private fun isBar(v: View) = v.findViewById<View>(R.id.widget_title) != null && v.findViewById<View>(R.id.widget_card_title) == null
+    private fun isBar(v: View) = v.findViewById<View>(R.id.widget_title) != null && v.findViewById<View>(R.id.widget_card_title) == null &&
+        v.findViewById<View>(R.id.widget_line_area) == null
     private fun isCard(v: View) = v.findViewById<View>(R.id.widget_card_title) != null && v.findViewById<View>(R.id.widget_title) == null
 
     /**
@@ -183,7 +184,8 @@ class WidgetShapeTest {
      */
     @Test fun theWidgetIsListedAtThreeSizesAllResizeBothWaysDownToOneRow() {
         val hide = android.appwidget.AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER
-        val sizes = mapOf(R.xml.now_playing_widget_info to "1", R.xml.now_playing_card43_widget_info to "3", R.xml.now_playing_card_widget_info to "4")
+        val sizes = mapOf(R.xml.now_playing_widget_info to "1", R.xml.now_playing_card42_widget_info to "2",
+            R.xml.now_playing_card43_widget_info to "3", R.xml.now_playing_card_widget_info to "4")
         for ((x, rows) in sizes) {
             assertEquals("listed", 0, (info(x, "widgetFeatures")?.let { Integer.decode(it) } ?: 0) and hide)
             assertEquals("4 wide", "4", info(x, "targetCellWidth"))
