@@ -5,6 +5,7 @@ import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -122,6 +123,22 @@ class LyricsLookupTest {
         drain(io)
         assertEquals(1, asked)
         io.shutdown(); dir.deleteRecursively()
+    }
+
+    /** User 12-20 "웹 출처에 벅스 지우라니까": lyrics Bugs gave or filled, kept from before, are looked up again (current rule too). */
+    @Test fun keptBugsLyricsAreLookedUpAgain() {
+        for (src in listOf("Bugs · LRCLIB", "Bugs")) {
+            val dir = Files.createTempDirectory("lyr_bugs").toFile()
+            val io = Executors.newSingleThreadExecutor()
+            keptFile(dir, t.id).writeText(org.json.JSONObject().put("at", System.currentTimeMillis()).put("r", LyricsStore.RULES)
+                .put("lyrics", LyricsJson.to(lyr(src))).toString())
+            var asked = 0
+            LyricsStore(dir, io, { _, _ -> asked++; lyr("Namuwiki · LRCLIB") }).follow(state())
+            drain(io)
+            assertEquals(src, 1, asked)
+            io.shutdown(); dir.deleteRecursively()
+        }
+        assertFalse("other sources are kept", LyricsStore.fromBugs("Web · LRCLIB"))
     }
 
     // ---------------------------------------------------------------- item 18 (가사 매칭 속도)

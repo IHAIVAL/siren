@@ -23,8 +23,9 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         /** The built-in orders (user 12-02 "NetEase 먼저"; "나무위키보다 웹 검색 결과", "벅스가사는 웹 아래"). */
         val SYNC = listOf("apple_ttml") + com.oneuibook.siren.next.lyrics.MoreSync.IDS + listOf("netease", "lrclib", "qq", "kugou")
         /** (0.0.7 feedback 18, "웹가사 우선도 티스토리 나무위키 블로그": Tistory posts, Namuwiki, then the other blogs; 12-07: yure.me first) */
-        val FILL = listOf("yure", "tistory", "namu", "web", "bugs", "youtube", "genius")
-        /** The order before 0.0.8: kept as it was it is the old built-in one, and becomes the new one. */
+        val FILL = listOf("yure", "tistory", "namu", "web", "youtube", "genius")
+        // (Bugs removed, user 12-20 "웹 출처에 벅스 지우라니까": a saved order naming it drops it, [order])
+        /** The order before 0.0.8 (Bugs since removed): kept as it was it is the old built-in one, and becomes the new one. */
         val FILL_007 = listOf("web", "namu", "bugs", "youtube", "genius")
         /** On by default only in a Korean app (old koreanOnly): the Korean web, Namuwiki, YouTube captions, Genius. */
         val KOREAN_ONLY = setOf("yure", "tistory", "web", "namu", "youtube", "genius")
@@ -117,7 +118,7 @@ class LyricsPrefs(private val prefs: SharedPreferences, private val korean: () -
         // gets Tistory just before the web search, which it was part of)
         var kept = saved
         if (!sync && kept.isNotEmpty() && "tistory" !in kept) {
-            if (kept == FILL_007) return FILL
+            if (kept == FILL_007.filter { it in all }) return FILL
             val i = kept.indexOf("web")
             if (i >= 0) kept = kept.take(i) + "tistory" + kept.drop(i)
         }

@@ -445,7 +445,7 @@ object Pairs {
 
     /** What [retime] does with a page's lines not found in the synced text. */
     enum class Keep {
-        /** None of them (a page whose lines are each a synced line's, as Bugs' own). */
+        /** None of them (a page whose lines are each a synced line's). */
         NONE,
         /** All of them, between their neighbours (a page of the song's lyrics alone). */
         ALL,

@@ -15,7 +15,7 @@ interface FillSource {
 
 /**
  * The fill order (0.0.7 feedback 18, "웹가사 우선도 티스토리 나무위키 블로그": it was 12-02's "web search → Namuwiki"):
- * Tistory posts the web search found → Namuwiki → the other pages it found (Naver blogs and the rest) → Bugs → YouTube →
+ * Tistory posts the web search found → Namuwiki → the other pages it found (Naver blogs and the rest) → YouTube →
  * Genius. A source is asked only while the lyrics still want it: none yet, or a foreign song without its Korean lines.
  * A source that found nothing for a song is not asked again for three days ([misses]).
  */
@@ -131,13 +131,13 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
             return want.count { !it.trans.isNullOrBlank() } / want.size.toFloat()
         }
 
-        /** The user's order (0.0.7 feedback 18, 12-07): yure.me → Tistory → Namuwiki → other blogs → Bugs → YouTube → Genius. */
+        /** The user's order (0.0.7 feedback 18, 12-07): yure.me → Tistory → Namuwiki → other blogs → YouTube → Genius (Bugs removed, user 12-20 "웹 출처에 벅스 지우라니까"). */
         fun default(http: LyricsHttp, missFile: File, player: ((String) -> JSONObject?)? = null): Fill {
             val web = WebSearch(http, GoogleSearch::search)
             val found = Found(web)
             val namu = NamuFill(Namuwiki(http, web))
             return Fill(listOf(WebTop(http, found, web, namu = namu), namu,
-                BugsFill(Bugs(http)), YouTubeFill(YouTube(http, player)), GeniusFill(Genius(http))), Misses(missFile).also { runCatching { it.dropBefore301() } })
+                YouTubeFill(YouTube(http, player)), GeniusFill(Genius(http))), Misses(missFile).also { runCatching { it.dropBefore301() } })
         }
     }
 }

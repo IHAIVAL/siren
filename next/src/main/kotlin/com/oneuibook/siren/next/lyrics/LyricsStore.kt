@@ -287,6 +287,8 @@ class LyricsStore(
         // (lyrics laid on a page's lines under an older rule are laid again once: 0.0.15 frame report 4, lines left out;
         // 2.0.0 b68 M4: every filled one, Namuwiki's too, whose source names the filling one before the synced one)
         else if ((l.has("page") || l.optString("source").contains(" · ")) && o.optInt("r") < RULES) null
+        // (Bugs removed, user 12-20 "웹 출처에 벅스 지우라니까": its kept lyrics and translations are looked up again)
+        else if (fromBugs(l.optString("source"))) null
         else Kept(LyricsFor.Found(LyricsJson.from(l)), o.optBoolean("ni", false), o.optBoolean("part", false))
     }.getOrNull()
 
@@ -337,6 +339,9 @@ class LyricsStore(
          * a page line over several synced lines (TR1) and the page's two Korean lines the right way round (TR2).
          */
         const val RULES = 3
+
+        /** Lyrics Bugs gave or filled ("Bugs", "Bugs · LRCLIB"), from before it was removed. */
+        fun fromBugs(source: String) = source == "Bugs" || source.startsWith("Bugs ·")
     }
 }
 
