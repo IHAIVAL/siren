@@ -242,7 +242,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                     (l as? LyricsFor.Found)?.lyrics?.hasTrans == true)
                 combine(state, art, nudge, lyrics) { s, a, n, l ->
                     val mode = CardMode.read(prefs(app))
-                    Frame(WidgetSnapshot.of(s, kept) { com.oneuibook.siren.next.ytm.YtmFallback.isStandIn(it) }, s.track?.id?.let { a[it]?.let { x -> x.plain ?: x.cover } }, n, mode,
+                    Frame(WidgetSnapshot.of(s, kept) { com.oneuibook.siren.next.ytm.YtmFallback.isStandIn(it) }, s.track?.id?.let { a[it]?.cover }, n, mode,
                         if (mode == CardMode.LYRICS || linesPlaced) s.track?.id?.let { l[it] } else null,
                         if (mode == CardMode.QUEUE) s.upNext.take(CardLook.QUEUE_ROWS) else emptyList(),
                         if (mode == CardMode.QUEUE) s.context.name else "")

@@ -47,7 +47,18 @@ object Images {
     /** Pictures of the songs on this device (local/LocalArt keys), at most the given size a side. */
     @Volatile var local: ((String, Int) -> Bitmap?)? = null
 
-    fun cached(url: String, px: Int): ImageBitmap? = mem.get(key(url, px))
+    /**
+     * 3.3.0 E5 (user card 12-20 01:54 KST "재생 표시 전부 + 앨범 목록"): an album picture's address as the cover the user
+     * gave the album (an on-device key, MyMotionStore.albumCover), read in its place everywhere; null: the address itself.
+     */
+    @Volatile var swap: ((String) -> String?)? = null
+
+    /** Counts the user's cover changes: the pictures shown ([Art]) are asked again. */
+    var version by mutableStateOf(0)
+
+    private fun swapped(url: String): String = swap?.let { f -> runCatching { f(url) }.getOrNull() } ?: url
+
+    fun cached(url: String, px: Int): ImageBitmap? = mem.get(key(swapped(url), px))
 
     /** Settings > Storage > clear: the pictures in memory go too. */
     fun clearMemory() = mem.evictAll()
@@ -56,7 +67,8 @@ object Images {
     private fun bucket(px: Int) = when { px <= 160 -> 160; px <= 320 -> 320; px <= 640 -> 640; else -> 1280 }
 
     /** [done] runs on the main thread (null: no picture). */
-    fun load(url: String, px: Int, done: (ImageBitmap?) -> Unit) {
+    fun load(asked: String, px: Int, done: (ImageBitmap?) -> Unit) {
+        val url = swapped(asked)
         val k = key(url, px)
         mem.get(k)?.let { done(it); return }
         synchronized(waiting) {
@@ -130,8 +142,9 @@ object Images {
 @Composable
 fun Art(url: String?, modifier: Modifier, shape: Shape, px: Int = 320, glyph: BIcon? = BIcon.NOTE, rim: Boolean = false) {
     val look = LocalLook.current
-    var img by remember(url, px) { mutableStateOf(url?.let { Images.cached(it, px) }) }
-    if (url != null && img == null) DisposableEffect(url, px) {
+    val v = Images.version
+    var img by remember(url, px, v) { mutableStateOf(url?.let { Images.cached(it, px) }) }
+    if (url != null && img == null) DisposableEffect(url, px, v) {
         var live = true
         Images.load(url, px) { if (live) img = it }
         onDispose { live = false }

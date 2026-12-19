@@ -66,7 +66,9 @@ class MyMotionPlayerTest {
         Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(c) }.compress(Bitmap.CompressFormat.PNG, 100, it)
     }.toByteArray()
 
-    @Test fun theClipsFirstPictureIsTheCoverAndItsMirrorTheWidgetKeepsTheSongs() {
+    // (3.3.0 E5, user card 12-20 01:54 KST "재생 표시 전부 + 앨범 목록": the widget shows the user's cover too, so the song's
+    // own cover is no longer kept apart for it; was ...TheWidgetKeepsTheSongs with Art.plain checked)
+    @Test fun theClipsFirstPictureIsTheCoverAndItsMirror() {
         val dir = Files.createTempDirectory("mm_art").toFile()
         val red = png(Color.RED)
         val blue = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
@@ -86,14 +88,12 @@ class MyMotionPlayerTest {
         val px = (0 until 16).flatMap { i -> (0 until 16).map { j -> sh.getPixel(i * sh.width / 16, j * sh.height / 16) } }
         assertEquals(0, px.maxOf { Color.red(it) })
         assertTrue(px.any { Color.blue(it) > 0 })
-        assertEquals(Color.RED, art.plain!!.getPixel(32, 32))
         assertEquals(listOf("file:///data/covers/mm_0123.jpg?v=0123"), asked)
-        // (taken off: the song's own cover again, nothing apart for the widget)
+        // (taken off: the song's own cover again)
         key = null
         store.remake(t)
         val back = store.ready.value.getValue(a)
         assertEquals(Color.RED, back.cover.getPixel(32, 32))
-        assertNull(back.plain)
         assertSame(back, store.ready.value[a])
     }
 }

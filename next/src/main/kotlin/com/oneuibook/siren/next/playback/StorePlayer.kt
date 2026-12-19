@@ -40,6 +40,12 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
      */
     @Volatile var lyricLine: () -> String? = { null }
 
+    /**
+     * 3.3.0 E5 (user card 12-20 01:54 KST "재생 표시 전부 + 앨범 목록"): the picture the notification and the lock screen
+     * show for a song in place of its own (the user's cover, a square: MyMotionStore.coverKey); null: [Track.artUrl].
+     */
+    @Volatile var artOf: (com.oneuibook.siren.next.state.Track) -> String? = { null }
+
     private fun log(what: String) = EventLogs.mediaKeys.add("session " + what + " from " + (sender() ?: "?"))
 
     fun changed() = invalidateState()
@@ -61,7 +67,7 @@ class StorePlayer(private val state: () -> PlayerState, private val controls: Pl
         val line = lyricLine()
         val meta = MediaMetadata.Builder().setTitle(t.title).setArtist(if (line != null) LockLyrics.MARK + line else t.artist).setAlbumTitle(t.album)
             // (an on-device key carries its song after "#song=": the picture's own address is what comes before)
-            .apply { t.artUrl?.let { setArtworkUri(Uri.parse(it.substringBefore("#song="))) } }
+            .apply { (runCatching { artOf(t) }.getOrNull() ?: t.artUrl)?.let { setArtworkUri(Uri.parse(it.substringBefore("#song="))) } }
             // (the artist moved off its row: the title row shows "title · artist", user 12-11 "아티스트를 제목에 병기";
             // as the display title, which Samsung's lock screen shows in the title's place, so the title itself stays)
             .apply { if (line != null) setDisplayTitle(LockLyrics.titleWithArtist(t.title, t.artist)) }
