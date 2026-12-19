@@ -91,8 +91,18 @@ class MyMotionStore(
         if (m != made.value) made.value = m
     }
 
-    /** [t]'s clip: its own, then the same song's by name and length, then its album's; null: none. */
-    fun clipFor(t: Track): Clip? = songClip(t) ?: albumClip(t.artist, t.album)
+    /**
+     * [t]'s clip: its own, then the same song's by name and length, then its album's; null: none. Kept per song until the
+     * next bind or unbind: the player and its art ask on every change of the state.
+     */
+    fun clipFor(t: Track): Clip? {
+        synchronized(memo) { if (t.id in memo) return memo[t.id] }
+        val c = songClip(t) ?: albumClip(t.artist, t.album)
+        synchronized(memo) { if (memo.size >= MEMO) memo.clear(); memo[t.id] = c }
+        return c
+    }
+
+    private val memo = HashMap<TrackId, Clip?>()
 
     /** The clip bound to [t] itself (by its id, or the same song by name and length). */
     fun songClip(t: Track): Clip? {
@@ -283,7 +293,7 @@ class MyMotionStore(
         }
     }
 
-    private fun changedNow() { changed.update { it + 1 }; publish() }
+    private fun changedNow() { synchronized(memo) { memo.clear() }; changed.update { it + 1 }; publish() }
 
     // ---- Settings and the self test ----
 
@@ -335,6 +345,8 @@ class MyMotionStore(
         const val COVER_PX = 1080
         /** The same song on another source: its length within this of the one bound. */
         const val NAME_MS = 3_000L
+        /** Songs whose answer [clipFor] keeps. */
+        private const val MEMO = 64
         private const val STAGE = "in"
 
         private fun sha1(f: File): String {
