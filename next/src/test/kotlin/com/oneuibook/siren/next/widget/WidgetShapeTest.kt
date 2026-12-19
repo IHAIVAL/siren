@@ -29,7 +29,7 @@ class WidgetShapeTest {
     @Test fun belowTheCardsSmallestHeightItIsTheBarAndFromItTheCard() {
         assertEquals(WidgetShape.BAR, WidgetShape.of(70, WidgetShape.CARD))
         assertEquals(WidgetShape.BAR, WidgetShape.of(WidgetShape.LINE_MIN_DP - 1, WidgetShape.CARD))
-        assertEquals(WidgetShape.LINE, WidgetShape.of(WidgetShape.CARD_MIN_DP - 1, WidgetShape.CARD))
+        assertEquals(WidgetShape.SIDE, WidgetShape.of(WidgetShape.CARD_MIN_DP - 1, WidgetShape.CARD))
         assertEquals(WidgetShape.CARD, WidgetShape.of(WidgetShape.CARD_MIN_DP, WidgetShape.BAR))
         assertEquals(WidgetShape.CARD, WidgetShape.of(420, WidgetShape.BAR))
         // (no size from the launcher: as its provider was before 12-14)
@@ -45,22 +45,22 @@ class WidgetShapeTest {
     @Test fun twoRowsHighItIsTheLineAndTwoCellsWideTheSmallLooks() {
         val wide = 300; val narrow = WidgetShape.NARROW_DP - 1
         assertEquals(WidgetShape.BAR, WidgetShape.of(wide, WidgetShape.LINE_MIN_DP - 1, WidgetShape.CARD))
-        assertEquals(WidgetShape.LINE, WidgetShape.of(wide, WidgetShape.LINE_MIN_DP, WidgetShape.CARD))
-        assertEquals(WidgetShape.LINE, WidgetShape.of(wide, WidgetShape.CARD_MIN_DP - 1, WidgetShape.BAR))
+        assertEquals(WidgetShape.SIDE, WidgetShape.of(wide, WidgetShape.LINE_MIN_DP, WidgetShape.CARD))
+        assertEquals(WidgetShape.SIDE, WidgetShape.of(wide, WidgetShape.CARD_MIN_DP - 1, WidgetShape.BAR))
         assertEquals(WidgetShape.CARD, WidgetShape.of(wide, WidgetShape.CARD_MIN_DP, WidgetShape.BAR))
         assertEquals(WidgetShape.CARD, WidgetShape.of(WidgetShape.NARROW_DP, 300, WidgetShape.BAR))
         assertEquals(WidgetShape.SQUARE, WidgetShape.of(narrow, WidgetShape.LINE_MIN_DP, WidgetShape.BAR))
         assertEquals(WidgetShape.SQUARE, WidgetShape.of(130, 400, WidgetShape.BAR))
         assertEquals(WidgetShape.MINI, WidgetShape.of(130, WidgetShape.LINE_MIN_DP - 1, WidgetShape.CARD))
         // (no width given: as wide as the bar; no height given: the entry's own look)
-        assertEquals(WidgetShape.LINE, WidgetShape.of(0, 130, WidgetShape.CARD))
+        assertEquals(WidgetShape.SIDE, WidgetShape.of(0, 130, WidgetShape.CARD))
         assertEquals(WidgetShape.SQUARE, WidgetShape.of(130, 0, WidgetShape.SQUARE))
         // (Android's own cells: 2 x 1, 2 x 2, 4 x 1, 4 x 2, 4 x 3)
         fun cells(n: Int) = 73 * n - 16
         assertEquals(WidgetShape.MINI, WidgetShape.of(cells(2), cells(1), WidgetShape.CARD))
         assertEquals(WidgetShape.SQUARE, WidgetShape.of(cells(2), cells(2), WidgetShape.CARD))
         assertEquals(WidgetShape.BAR, WidgetShape.of(cells(4), cells(1), WidgetShape.CARD))
-        assertEquals(WidgetShape.LINE, WidgetShape.of(cells(4), cells(2), WidgetShape.CARD))
+        assertEquals(WidgetShape.SIDE, WidgetShape.of(cells(4), cells(2), WidgetShape.CARD))
         assertEquals(WidgetShape.CARD, WidgetShape.of(cells(4), cells(3), WidgetShape.BAR))
         assertEquals(WidgetShape.CARD, WidgetShape.of(cells(3), cells(3), WidgetShape.BAR))
     }
@@ -216,7 +216,7 @@ class WidgetShapeTest {
         assertEquals("NowPlayingCard42 #7: min 194x173, max 211x200 dp, sizes 194x200 211x173, appWidgetCategory=1",
             WidgetShape.optionsLine("NowPlayingCard42", 7, o))
         val m = AppWidgetManager.getInstance(c)
-        shadowOf(m).createWidget(NowPlayingCard42::class.java, R.layout.widget_now_playing_line)
+        shadowOf(m).createWidget(NowPlayingCard42::class.java, R.layout.widget_now_playing_side)
         val r = WidgetShape.report(c)
         assertTrue(r, r.startsWith("density "))
         assertTrue(r, r.contains("NowPlayingCard42 #"))

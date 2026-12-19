@@ -10,7 +10,8 @@ import android.content.Context
  * gives ([AppWidgetManager.getAppWidgetOptions]), drawn again when the user resizes it ([NowPlayingWidget.resized]).
  *
  * - [BAR]: one row ([CardLook.bar]).
- * - [LINE]: two rows, the bar with the line sung now under it (plan A, 12-19).
+ * - [SIDE]: two rows and four cells wide: the cover on the left, the song, the line sung now and the buttons on its
+ *   right (user 12-20, plan 10.4 나; it took the place of 3.1.0's two-row bar).
  * - [CARD]: three rows and more, the card with its lyrics and 이어서 재생 ([CardLook.views]).
  * - [SQUARE], [MINI]: two cells wide (plan B, 12-19): the cover filling the widget, or one row of the cover and two
  *   buttons.
@@ -19,7 +20,7 @@ import android.content.Context
  * launcher is handed each small update merged into the last whole drawing; one layout per widget keeps that plain.)
  */
 enum class WidgetShape {
-    BAR, LINE, SQUARE, MINI, CARD;
+    BAR, SIDE, SQUARE, MINI, CARD;
 
     companion object {
         /**
@@ -29,7 +30,7 @@ enum class WidgetShape {
         const val CARD_MIN_DP = 200
 
         /**
-         * From this height, dp, a wide widget is two rows: the bar and a lyric line ([LINE]); a narrow one the cover
+         * From this height, dp, a wide widget is two rows: the cover on the left ([SIDE]); a narrow one the cover
          * filling it ([SQUARE]). (Android's own cell sizes: one row 57 dp, two 130; [실기기] One UI's are to be read.)
          */
         const val LINE_MIN_DP = 110
@@ -48,7 +49,7 @@ enum class WidgetShape {
             heightDp <= 0 -> unknown
             widthDp in 1 until NARROW_DP -> if (heightDp >= LINE_MIN_DP) SQUARE else MINI
             heightDp >= CARD_MIN_DP -> CARD
-            heightDp >= LINE_MIN_DP -> LINE
+            heightDp >= LINE_MIN_DP -> SIDE
             else -> BAR
         }
 
@@ -80,7 +81,7 @@ enum class WidgetShape {
             NowPlayingWidget::class.java to BAR,
             NowPlayingCard::class.java to CARD,
             NowPlayingCard43::class.java to CARD,
-            NowPlayingCard42::class.java to LINE,
+            NowPlayingCard42::class.java to SIDE,
             NowPlayingCard22::class.java to SQUARE,
         )
 

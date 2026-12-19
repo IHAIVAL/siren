@@ -319,15 +319,16 @@ object CardLook {
      */
     fun bar(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs, look: WidgetLook = WidgetLook.DEFAULT): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing)
-        barRow(c, v, w, art, taps, positionMs, look)
+        barRow(c, v, w, art, taps, positionMs, look, BAR_TOGGLE_DP, BAR_SKIP_DP)
         return v
     }
 
     /**
-     * The bar's row, in the bar and in the two-row look (the same ids): the dimmed cover behind, the cover, title, the
-     * source's mark and the artist, ⏮ ▶/⏸ ⏭ and the played part.
+     * The bar's parts, in the bar and in the cover-left look (the same ids): the dimmed cover behind, the cover, title,
+     * the source's mark and the artist, ⏮ ▶/⏸ ⏭ ([toggleDp], [skipDp]) and the played part.
      */
-    private fun barRow(c: Context, v: RemoteViews, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long, look: WidgetLook) {
+    private fun barRow(c: Context, v: RemoteViews, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long, look: WidgetLook,
+                       toggleDp: Float, skipDp: Float) {
         val d = c.resources.displayMetrics.density
         val ink = look.ink.text
         dress(c, v, look, intArrayOf(R.id.widget_title), intArrayOf(R.id.widget_artist))
@@ -341,12 +342,12 @@ object CardLook {
         if (art != null) v.setImageViewBitmap(R.id.widget_art, cover(art, look.style.cover)) else v.setImageViewResource(R.id.widget_art, R.drawable.widget_card_art_default)
         back(v, R.id.widget_back, art, look)
         val backs = look.style.buttons
-        v.setImageViewBitmap(R.id.widget_prev, glyph(Glyph.PREV, (BAR_SKIP_DP * d).toInt(), ink, backs.on(false)))
+        v.setImageViewBitmap(R.id.widget_prev, glyph(Glyph.PREV, (skipDp * d).toInt(), ink, backs.on(false)))
         // (where it plays from: the round mark before the artist; nothing when it is not known)
         from(v, c, R.id.widget_from, w, FROM_SMALL_DP)
         played(v, R.id.widget_played, w, positionMs, w.durationMs, look)
-        v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, (BAR_TOGGLE_DP * d).toInt(), ink, backs.on(true)))
-        v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, (BAR_SKIP_DP * d).toInt(), ink, backs.on(false)))
+        v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, (toggleDp * d).toInt(), ink, backs.on(true)))
+        v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, (skipDp * d).toInt(), ink, backs.on(false)))
         v.setContentDescription(R.id.widget_toggle, c.getString(if (w.playing) R.string.widget_pause else R.string.widget_play))
         if (taps != null) {
             taps.open?.let { v.setOnClickPendingIntent(R.id.widget_open, it) }
@@ -422,36 +423,42 @@ object CardLook {
         }
     }
 
-    // ---- the two-row look (plan A, 12-19): the bar and the lyric line sung now
+    // ---- the cover-left look (user 12-20 "4×2에선 앨범이 왼쪽으로 빠져서 공간 확보", plan 10.4 나; it took the place of
+    // 3.1.0's two-row bar, plan A, which One UI never drew)
 
     /**
-     * The lyric line of the two-row look: [text] and its Korean line [trans] (null: none), or the interlude's dots,
-     * [dots] of them lit (1–3; 0: a line). Equal values draw the same, so a step is sent only for another.
+     * The lyric line of the cover-left look: [text] and its Korean line [trans] (null: none), or the interlude's dots,
+     * [dots] of them lit (1–3; 0: a line). Equal values draw the same, so the widget is drawn again only for another.
      */
     data class LineNow(val text: String, val trans: String?, val dots: Int = 0)
 
     /**
      * How the lyric line is set in a widget: the line's size, dp, whether its Korean line is shown, and whether there
-     * is room for a line at all (else the bar alone, in the middle).
+     * is room for a line at all (else no line: the title, the artist and the buttons sit in the middle).
      */
     data class LineFit(val size: Int, val trans: Boolean, val room: Boolean)
 
-    /** What of the two-row look's height is the bar and its gaps, dp: the rest is the lyric line's. */
-    const val LINE_CHROME_DP = 76
+    /**
+     * What of the cover-left look's column is not the lyric line, dp: its padding (8 + 6), the title's line, the
+     * artist's line and the buttons (40 + 2) (widget_now_playing_side.xml).
+     */
+    const val SIDE_CHROME_DP = 96
     /** Below this size the Korean line is left out (the line sung now keeps the room). */
     const val LINE_TRANS_MIN = 13
     const val LINE_MIN = 11
     /** The interlude's dots, a part of the line's size. */
     const val LINE_DOTS = 0.62f
+    /** A widget's height when it is not known, dp (the 폴드 울트라's two rows, 12-20: 173). */
+    const val SIDE_HEIGHT_DP = 170
 
     /**
-     * The lyric line set for a widget [heightDp] high (0: not known, two of Android's cells taken): the size set for the
-     * widget's lyrics ([CardLyricSize], user 12-13 "가사크기 조절좀") at most, smaller where the row is lower; the Korean
-     * line when the lyrics have one ([hasTrans]) and both fit at [LINE_TRANS_MIN] or more; no room under [LINE_MIN].
-     * Pure, for tests.
+     * The lyric line set for a widget [heightDp] high (0: not known, [SIDE_HEIGHT_DP]): the size set for the widget's
+     * lyrics ([CardLyricSize], user 12-13 "가사크기 조절좀") at most, smaller where the column is lower; the Korean line
+     * when the lyrics have one ([hasTrans]) and both fit at [LINE_TRANS_MIN] or more; no room under [LINE_MIN]. Pure, for
+     * tests.
      */
     fun lineFit(heightDp: Int, setSize: Int, hasTrans: Boolean): LineFit {
-        val room = (if (heightDp <= 0) 130 else heightDp) - LINE_CHROME_DP
+        val room = (if (heightDp <= 0) SIDE_HEIGHT_DP else heightDp) - SIDE_CHROME_DP
         val one = (room / LINE_HEIGHT).toInt()
         val two = (room / (LINE_HEIGHT * (1 + LYRIC_NOW_TRANS))).toInt()
         if (one < LINE_MIN) return LineFit(LINE_MIN, false, false)
@@ -493,44 +500,52 @@ object CardLook {
         return out
     }
 
-    /**
-     * The lyric line into [v] ([now] null: none, the line's place goes and the bar sits in the middle). Only texts and
-     * visibilities, safe to be said again with every later step ([show]).
-     */
-    private fun lineInto(v: RemoteViews, now: LineNow?, fit: LineFit, ink: Ink) {
-        val shown = now != null && fit.room
-        v.setViewVisibility(R.id.widget_line_area, if (shown) View.VISIBLE else View.GONE)
-        if (!shown) return
-        now!!
-        v.setTextViewText(R.id.widget_line_text, if (now.dots > 0) dots(now.dots, fit.size, ink) else now.text)
-        val trans = now.dots == 0 && fit.trans && !now.trans.isNullOrBlank()
-        v.setTextViewText(R.id.widget_line_trans, if (trans) now.trans else "")
-        v.setViewVisibility(R.id.widget_line_trans, if (trans) View.VISIBLE else View.GONE)
-    }
+    /** The cover-left look's cover, at most this part of the widget's width (plan 10.4 나), and its glyphs, dp. */
+    const val SIDE_COVER_PART = 0.42f
+    const val SIDE_TOGGLE_DP = 28f
+    const val SIDE_SKIP_DP = 23f
+    /** The glyphs with no lyric line (the buttons have its room). */
+    const val SIDE_TOGGLE_BIG_DP = 32f
+    const val SIDE_SKIP_BIG_DP = 26f
+    /** A widget's width when it is not known, dp. */
+    const val SIDE_WIDTH_DP = 250
+
+    /** The cover's largest side in a cover-left widget [widthDp] wide (0: not known), dp. Pure, for tests. */
+    fun sideCoverDp(widthDp: Int): Int = ((if (widthDp <= 0) SIDE_WIDTH_DP else widthDp) * SIDE_COVER_PART).toInt()
 
     /**
-     * The widget two rows high (plan A): the bar with the time left at the end of the artist's line ([nowMs]: the
-     * elapsed-realtime clock now), and the lyric line [now] under it set as [fit] has it. [taps]: as the bar's, and
-     * [Taps.lyricsOpen] for the lyric line (the app's lyrics page).
+     * The widget two rows high and four cells wide or more (user 12-20, plan 10.4 나): the cover on the left as high as
+     * the widget lets it be, at most [sideCoverDp] of [widthDp] wide; on the right the title, the source's mark, the
+     * artist and the time left at the end of its line ([nowMs]: the elapsed-realtime clock now), the lyric line [now]
+     * set as [fit] has it, and ⏮ ▶/⏸ ⏭. With no line (no timed lyrics, or no room) the line's place goes, the rest sits
+     * in the middle of the column (user 12-20 "4×2 가사 없으면 제목 내려야지") and the glyphs are larger. The played part
+     * fills the column only. [taps]: as the bar's (the cover opens the app too), and [Taps.lyricsOpen] for the line.
+     * Every value is said in every drawing (the line's visibility, the sizes): safe to be said again ([show]).
      */
-    fun line(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, now: LineNow?, fit: LineFit,
+    fun side(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, now: LineNow?, fit: LineFit, widthDp: Int = 0,
              positionMs: Long = w.positionMs, nowMs: Long = android.os.SystemClock.elapsedRealtime(), look: WidgetLook = WidgetLook.DEFAULT): RemoteViews {
-        val v = RemoteViews(c.packageName, R.layout.widget_now_playing_line)
-        barRow(c, v, w, art, taps, positionMs, look)
+        val v = RemoteViews(c.packageName, R.layout.widget_now_playing_side)
+        val line = now != null && fit.room
+        barRow(c, v, w, art, taps, positionMs, look, if (line) SIDE_TOGGLE_DP else SIDE_TOGGLE_BIG_DP, if (line) SIDE_SKIP_DP else SIDE_SKIP_BIG_DP)
+        v.setInt(R.id.widget_art, "setMaxWidth", Math.round(sideCoverDp(widthDp) * c.resources.displayMetrics.density))
         v.setTextColor(R.id.widget_line_text, look.ink.text)
         for (id in intArrayOf(R.id.widget_left, R.id.widget_line_trans)) v.setTextColor(id, look.ink.dim)
         val endAt = nowMs + (w.durationMs - positionMs.coerceIn(0, w.durationMs.coerceAtLeast(0))).coerceAtLeast(0)
         left(v, R.id.widget_left, w, w.durationMs, endAt)
         v.setTextViewTextSize(R.id.widget_line_text, android.util.TypedValue.COMPLEX_UNIT_DIP, fit.size.toFloat())
         v.setTextViewTextSize(R.id.widget_line_trans, android.util.TypedValue.COMPLEX_UNIT_DIP, part(fit.size, LYRIC_NOW_TRANS).toFloat())
-        lineInto(v, now, fit, look.ink)
+        v.setViewVisibility(R.id.widget_line_area, if (line) View.VISIBLE else View.GONE)
+        if (line) {
+            now!!
+            v.setTextViewText(R.id.widget_line_text, if (now.dots > 0) dots(now.dots, fit.size, look.ink) else now.text)
+            val trans = now.dots == 0 && fit.trans && !now.trans.isNullOrBlank()
+            v.setTextViewText(R.id.widget_line_trans, if (trans) now.trans else "")
+            v.setViewVisibility(R.id.widget_line_trans, if (trans) View.VISIBLE else View.GONE)
+        }
+        taps?.open?.let { v.setOnClickPendingIntent(R.id.widget_art, it) }
         (taps?.lyricsOpen ?: taps?.open)?.let { v.setOnClickPendingIntent(R.id.widget_line_area, it) }
         return v
     }
-
-    /** Only the lyric line of a two-row widget, as the next line or dot comes. */
-    fun lineStep(c: Context, now: LineNow?, fit: LineFit, ink: Ink = Ink.WHITE): RemoteViews =
-        RemoteViews(c.packageName, R.layout.widget_now_playing_line).also { lineInto(it, now, fit, ink) }
 
     /** The source's round mark before the artist, dp: under the cover, and in the small song row and on the bar. */
     const val FROM_DP = 15
@@ -613,7 +628,7 @@ object CardLook {
     /** The layout a widget in [shape]'s look is drawn with (one for each look, the same for all its drawings and steps). */
     fun layout(shape: WidgetShape): Int = when (shape) {
         WidgetShape.CARD -> R.layout.widget_now_playing_card
-        WidgetShape.LINE -> R.layout.widget_now_playing_line
+        WidgetShape.SIDE -> R.layout.widget_now_playing_side
         WidgetShape.SQUARE -> R.layout.widget_now_playing_square
         WidgetShape.MINI -> R.layout.widget_now_playing_mini
         WidgetShape.BAR -> R.layout.widget_now_playing

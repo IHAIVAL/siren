@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget two rows high and wide (user 12-20 "4×2에선 앨범이 왼쪽으로 빠져서 공간 확보", plan 10.4 나; it takes the
+     place of 3.1.0's two-row bar): the cover on the left as high as the widget allows (its width capped by CardLook.side),
+     on the right the title, the source's mark, the artist and the time left, the lyric line sung now (its Korean line
+     under it when there is room, the interlude's dots), and ⏮ ▶/⏸ ⏭. With no timed lyrics the lyric line is GONE and the
+     rest sits in the middle of the column (user 12-20 "4×2 가사 없으면 제목 내려야지"); nothing here animates its children,
+     so GONE moves nothing around the widget. The played part fills the right side only, from the cover's edge to the
+     widget's (not hidden behind the cover).
+     Every drawing says only what the views are (setText, visibility, sizes): safe to be said again (CardLook.show). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card_bg"
+    android:clipToOutline="true">
+
+    <ImageView
+        android:id="@+id/widget_back"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
+
+        <!-- the cover: a tap opens the app -->
+        <ImageView
+            android:id="@+id/widget_art"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="12dp"
+            android:adjustViewBounds="true"
+            android:importantForAccessibility="no"
+            android:maxWidth="160dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/widget_card_art_default" />
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <ProgressBar
+                android:id="@+id/widget_played"
+                style="@android:style/Widget.ProgressBar.Horizontal"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:max="1000"
+                android:progressDrawable="@drawable/widget_played" />
+
+            <LinearLayout
+                android:id="@+id/widget_side_column"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="vertical"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="6dp">
+
+                <LinearLayout
+                    android:id="@+id/widget_open"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/widget_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/widget_nothing_playing"
+                        android:textColor="@color/widget_card_text"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/widget_from"
+                            android:layout_width="13dp"
+                            android:layout_height="13dp"
+                            android:layout_marginEnd="5dp"
+                            android:scaleType="fitCenter"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/widget_artist"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="@string/widget_open_app"
+                            android:textColor="@color/widget_card_text_dim"
+                            android:textSize="14sp" />
+
+                        <!-- the time left at the end of the artist's line, as on the card (user 12-13 "시간 아티스트 줄로") -->
+                        <Chronometer
+                            android:id="@+id/widget_left"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:countDown="true"
+                            android:fontFeatureSettings="tnum"
+                            android:textColor="@color/widget_card_text_dim"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- the line sung now: a tap opens the app's lyrics page -->
+                <LinearLayout
+                    android:id="@+id/widget_line_area"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:contentDescription="@string/widget_lyrics"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/widget_line_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/widget_card_text"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/widget_line_trans"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/widget_card_text_dim"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/widget_side_buttons"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageButton
+                        android:id="@+id/widget_prev"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@android:color/transparent"
+                        android:contentDescription="@string/widget_previous"
+                        android:scaleType="center" />
+
+                    <ImageButton
+                        android:id="@+id/widget_toggle"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@android:color/transparent"
+                        android:contentDescription="@string/widget_play"
+                        android:scaleType="center" />
+
+                    <ImageButton
+                        android:id="@+id/widget_next"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@android:color/transparent"
+                        android:contentDescription="@string/widget_next"
+                        android:scaleType="center" />
+                </LinearLayout>
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

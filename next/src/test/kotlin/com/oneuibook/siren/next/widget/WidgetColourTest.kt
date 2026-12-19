@@ -86,7 +86,7 @@ class WidgetColourTest {
         val art = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
         val light = WidgetLook.of(WidgetStyle(surface = WidgetStyle.Surface.LIGHT, opacity = 80), song.tint, 0, CardLook.BASE)
         for (look in listOf(WidgetLook.DEFAULT, light)) {
-            val views = listOf(CardLook.bar(c, song, art, null, look = look), CardLook.line(c, song, art, null, CardLook.LineNow("가사", "번역"),
+            val views = listOf(CardLook.bar(c, song, art, null, look = look), CardLook.side(c, song, art, null, CardLook.LineNow("가사", "번역"),
                 CardLook.lineFit(0, 20, true), look = look), CardLook.views(c, song, art, 0, 100_000, 0, null, look = look), CardLook.mini(c, song, art, null, look = look))
             for (rv in views) {
                 val v = rv.apply(c, FrameLayout(c))

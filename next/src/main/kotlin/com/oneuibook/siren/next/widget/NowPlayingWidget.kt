@@ -136,18 +136,18 @@ class NowPlayingWidget : AppWidgetProvider() {
             WidgetShape.BAR -> views(c, w, art)
             WidgetShape.SQUARE -> CardLook.square(c, w, art, smallTaps(c), w.positionAt(android.os.SystemClock.elapsedRealtime()), WidgetLook.of(c, w))
             WidgetShape.MINI -> CardLook.mini(c, w, art, smallTaps(c), w.positionAt(android.os.SystemClock.elapsedRealtime()), WidgetLook.of(c, w))
-            // (the lyric line comes with the player: CardLook.line drawn by follow)
-            WidgetShape.LINE -> line(c, w, art, null, CardLook.lineFit(0, CardLyricSize.dp(c), false))
+            // (the lyric line comes with the player: CardLook.side drawn by follow)
+            WidgetShape.SIDE -> side(c, w, art, null, CardLook.lineFit(0, CardLyricSize.dp(c), false), 0)
             WidgetShape.CARD -> error("the card is drawn with its face")
         }
 
         /** The looks two cells wide: the widget opens the app, ▶/⏸ and ⏭. */
         private fun smallTaps(c: Context) = CardLook.Taps(open(c), null, null, action(c, ACTION_TOGGLE, 1), action(c, ACTION_NEXT, 2), null)
 
-        /** The two-row look ([CardLook.line]): the bar's buttons, and the lyric line opens the app's lyrics page. */
-        internal fun line(c: Context, w: WidgetSnapshot, art: Bitmap?, now: CardLook.LineNow?, fit: CardLook.LineFit): RemoteViews =
-            CardLook.line(c, w, art, CardLook.Taps(open(c), null, action(c, ACTION_PREVIOUS, 3), action(c, ACTION_TOGGLE, 1), action(c, ACTION_NEXT, 2), null,
-                lyricsOpen = NowPlayingCard.open(c, WidgetOpen.ACTION_LYRICS, 11)), now, fit, w.positionAt(android.os.SystemClock.elapsedRealtime()),
+        /** The cover-left look ([CardLook.side]) [widthDp] wide: the bar's buttons, and the lyric line opens the app's lyrics page. */
+        internal fun side(c: Context, w: WidgetSnapshot, art: Bitmap?, now: CardLook.LineNow?, fit: CardLook.LineFit, widthDp: Int): RemoteViews =
+            CardLook.side(c, w, art, CardLook.Taps(open(c), null, action(c, ACTION_PREVIOUS, 3), action(c, ACTION_TOGGLE, 1), action(c, ACTION_NEXT, 2), null,
+                lyricsOpen = NowPlayingCard.open(c, WidgetOpen.ACTION_LYRICS, 11)), now, fit, widthDp, w.positionAt(android.os.SystemClock.elapsedRealtime()),
                 look = WidgetLook.of(c, w))
 
         /**
@@ -254,7 +254,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                         var w = f.snap
                         val placed = WidgetShape.placed(app)
                         val cards = placed[WidgetShape.CARD]
-                        linesPlaced = placed[WidgetShape.LINE].isNotEmpty()
+                        linesPlaced = placed[WidgetShape.SIDE].isNotEmpty()
                         if (placed.isEmpty()) {
                             // (no widget: only the words are kept, for a widget put on the home screen later)
                             tick?.cancel(); tick = null
@@ -281,14 +281,14 @@ class NowPlayingWidget : AppWidgetProvider() {
                         }
                         kept = w
                         // (the looks without faces: one drawing each for all widgets of that look)
-                        for (shape in WidgetShape.entries) if (shape != WidgetShape.CARD && shape != WidgetShape.LINE) placed[shape].takeIf { it.isNotEmpty() }?.let { ids ->
+                        for (shape in WidgetShape.entries) if (shape != WidgetShape.CARD && shape != WidgetShape.SIDE) placed[shape].takeIf { it.isNotEmpty() }?.let { ids ->
                             runCatching { AppWidgetManager.getInstance(app).updateAppWidget(ids, plain(app, shape, w, shown)) }
                         }
                         // (the two-row widgets, plan A: each with the lyric line sung now, set for its height)
                         val lineLyr = f.lyr ?: state.value.track?.takeIf { it.id.value == w.key }?.id?.let { lyrics.value[it] }
                         lineAt = if (linesPlaced) lineNow(state.value, lineLyr) else null
-                        for (id in placed[WidgetShape.LINE]) runCatching {
-                            AppWidgetManager.getInstance(app).updateAppWidget(id, line(app, w, shown, lineAt, lineFit(id, lineLyr)))
+                        for (id in placed[WidgetShape.SIDE]) runCatching {
+                            AppWidgetManager.getInstance(app).updateAppWidget(id, side(app, w, shown, lineAt, lineFit(id, lineLyr), WidgetShape.widthDp(app, id)))
                         }
                         // (the card widget, user 12-13: the same song, cover and ▶/⏸, with its own look)
                         var follows = false
@@ -345,12 +345,14 @@ class NowPlayingWidget : AppWidgetProvider() {
                                 if (t.id.value != kept.key) continue
                                 val l = lyrics.value[t.id]
                                 val now = WidgetShape.placed(app)
-                                if (now[WidgetShape.LINE].isNotEmpty()) {
+                                if (now[WidgetShape.SIDE].isNotEmpty()) {
                                     val line = lineNow(s, l)
                                     if (line != null && line != lineAt) {
                                         lineAt = line
-                                        for (id in now[WidgetShape.LINE]) runCatching {
-                                            AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id, CardLook.lineStep(app, line, lineFit(id, l), WidgetLook.of(app, kept).ink))
+                                        // (the whole look: the line's place comes or goes with the lyrics)
+                                        val cover = cover(app, kept)
+                                        for (id in now[WidgetShape.SIDE]) runCatching {
+                                            AppWidgetManager.getInstance(app).updateAppWidget(id, side(app, kept, cover, line, lineFit(id, l), WidgetShape.widthDp(app, id)))
                                         }
                                     }
                                 }

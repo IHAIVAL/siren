@@ -141,14 +141,13 @@ class NowPlayingCard43 : AppWidgetProvider() {
 }
 
 /**
- * The same widget put down 4 x 2 cells (plan A, 12-19): the bar with the lyric line sung now under it
- * ([WidgetShape.LINE]). Its own entry in the widget list only; drawn and resized as every Siren widget ([WidgetShape]).
+ * The same widget put down 4 x 2 cells (plan A, 12-19; since 12-20 the cover-left look, [WidgetShape.SIDE]). Its own entry in the widget list only; drawn and resized as every Siren widget ([WidgetShape]).
  */
 class NowPlayingCard42 : AppWidgetProvider() {
-    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids, WidgetShape.LINE)
+    override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = NowPlayingWidget.stored(c, m, ids, WidgetShape.SIDE)
 
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: android.os.Bundle?) =
-        NowPlayingWidget.resized(c, m, id, WidgetShape.LINE)
+        NowPlayingWidget.resized(c, m, id, WidgetShape.SIDE)
 }
 
 /**

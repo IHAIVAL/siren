@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Siren widget put down 4 x 2 (plan A, 12-19): the bar with the lyric line sung now under it. The same widget as the
+<!-- The Siren widget put down 4 x 2 (plan A, 12-19; since 12-20 the cover-left look, plan 10.4 나). The same widget as the
      other entries: its look by its size, resizable both ways (WidgetShape). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_line_description"
-    android:initialLayout="@layout/widget_now_playing_line"
-    android:previewLayout="@layout/widget_now_playing_line"
+    android:initialLayout="@layout/widget_now_playing_side"
+    android:previewLayout="@layout/widget_now_playing_side"
     android:minWidth="250dp"
     android:minHeight="110dp"
     android:minResizeWidth="110dp"

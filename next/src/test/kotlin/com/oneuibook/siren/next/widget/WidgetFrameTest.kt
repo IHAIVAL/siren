@@ -72,7 +72,7 @@ class WidgetFrameTest {
 
     private fun every(look: WidgetLook): List<RemoteViews> = listOf(
         CardLook.bar(c, song, art(), null, look = look),
-        CardLook.line(c, song, art(), null, CardLook.LineNow("가사", null), CardLook.lineFit(0, 20, false), look = look),
+        CardLook.side(c, song, art(), null, CardLook.LineNow("가사", null), CardLook.lineFit(0, 20, false), look = look),
         CardLook.views(c, song, art(), 0, 100_000, 0, null, look = look),
         CardLook.square(c, song, art(), null, look = look),
         CardLook.mini(c, song, art(), null, look = look))
@@ -101,7 +101,7 @@ class WidgetFrameTest {
     /** The rule of every widget: with any shape, the last drawing and its played steps only say what the views are. */
     @Test fun everyShapeHandedOverWithItsPlayedStepsOnlySaysWhatTheViewsAre() {
         val doing = setOf("setDisplayedChild", "showNext", "showPrevious", "ViewContentNavigation", "smoothScrollToPosition", "smoothScrollByOffset")
-        val shapes = listOf(WidgetShape.BAR, WidgetShape.LINE, WidgetShape.CARD, WidgetShape.SQUARE, WidgetShape.MINI)
+        val shapes = listOf(WidgetShape.BAR, WidgetShape.SIDE, WidgetShape.CARD, WidgetShape.SQUARE, WidgetShape.MINI)
         for (frame in WidgetStyle.Frame.entries) for (cover in WidgetStyle.CoverShape.entries) {
             val l = look(WidgetStyle(frame = frame, cover = cover, buttons = WidgetStyle.Backing.SQUIRCLE_ALL, opacity = 60))
             every(l).forEachIndexed { i, kept ->

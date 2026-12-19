@@ -66,7 +66,7 @@ import com.oneuibook.siren.next.widget.WidgetSnapshot
 @Composable
 fun WidgetSettings() {
     val ctx = LocalContext.current
-    var size by remember { mutableStateOf(PreviewSize.LINE) }
+    var size by remember { mutableStateOf(PreviewSize.SIDE) }
     // (a change of anything below draws the picture again)
     var tick by remember { mutableIntStateOf(0) }
     fun changed() { tick++ }
@@ -140,7 +140,7 @@ private fun pinSupported(c: Context) = runCatching { AppWidgetManager.getInstanc
 enum class PreviewSize(val label: String, val shape: WidgetShape, val provider: Class<*>, val wide: Float, val high: Float) {
     SQUARE("2×2", WidgetShape.SQUARE, NowPlayingCard22::class.java, 0.5f, 0.5f),
     BAR("4×1", WidgetShape.BAR, NowPlayingWidget::class.java, 1f, 0.22f),
-    LINE("4×2", WidgetShape.LINE, NowPlayingCard42::class.java, 1f, 0.44f),
+    SIDE("4×2", WidgetShape.SIDE, NowPlayingCard42::class.java, 1f, 0.5f),
     CARD("4×4", WidgetShape.CARD, NowPlayingCard::class.java, 0.9f, 0.9f);
 }
 
@@ -172,7 +172,7 @@ private fun WidgetPicture(ctx: Context, size: PreviewSize, tick: Int) {
 
 /**
  * The widget in [shape]'s look for the page's picture: the last song (shown paused), its cover, no buttons that do
- * anything; the two-row look with a line of words in the lyric line's place.
+ * anything; the cover-left look with a line of words in the lyric line's place.
  */
 fun previewViews(c: Context, shape: WidgetShape, style: WidgetStyle = WidgetStyle.read(c)): RemoteViews {
     val w = WidgetSnapshot.read(NowPlayingWidget.prefs(c)).copy(playing = false)
@@ -180,8 +180,8 @@ fun previewViews(c: Context, shape: WidgetShape, style: WidgetStyle = WidgetStyl
     val look = WidgetLook.of(c, w, style)
     return when (shape) {
         WidgetShape.CARD -> CardLook.views(c, w, art, w.positionMs, w.durationMs, android.os.SystemClock.elapsedRealtime(), null, look = look)
-        WidgetShape.LINE -> CardLook.line(c, w, art, null, CardLook.LineNow(c.getString(R.string.widget_preview_line), c.getString(R.string.widget_preview_trans)),
-            CardLook.lineFit(0, CardLyricSize.dp(c), true), look = look)
+        WidgetShape.SIDE -> CardLook.side(c, w, art, null, CardLook.LineNow(c.getString(R.string.widget_preview_line), c.getString(R.string.widget_preview_trans)),
+            CardLook.lineFit(0, CardLyricSize.dp(c), true), 330, look = look)
         WidgetShape.SQUARE -> CardLook.square(c, w, art, null, look = look)
         WidgetShape.MINI -> CardLook.mini(c, w, art, null, look = look)
         WidgetShape.BAR -> CardLook.bar(c, w, art, null, look = look)
