@@ -78,10 +78,17 @@ class NowPlayingWidget : AppWidgetProvider() {
             CardLook.bar(c, w, art, CardLook.Taps(open(c), null, action(c, ACTION_PREVIOUS, 3), action(c, ACTION_TOGGLE, 1), action(c, ACTION_NEXT, 2), null),
                 w.positionAt(android.os.SystemClock.elapsedRealtime()))
 
-        /** An explicit, immutable intent to the app's own, not exported, receiver. */
+        /**
+         * An explicit, immutable intent to the app's own, not exported, receiver. Sent in the foreground's queue (plan C,
+         * 12-19, as Music Widget's README reports for One UI: a button pressed while the app's process is not running
+         * otherwise waits behind the background broadcasts).
+         */
         internal fun action(c: Context, what: String, code: Int): PendingIntent =
-            PendingIntent.getBroadcast(c, code, Intent(what).setClass(c, WidgetActions::class.java).setPackage(c.packageName),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            PendingIntent.getBroadcast(c, code, button(c, what), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+        /** A widget button's broadcast: [what] to [WidgetActions] only, in the foreground's queue. */
+        internal fun button(c: Context, what: String): Intent =
+            Intent(what).setClass(c, WidgetActions::class.java).setPackage(c.packageName).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
 
         private fun open(c: Context): PendingIntent =
             PendingIntent.getActivity(c, 4, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),

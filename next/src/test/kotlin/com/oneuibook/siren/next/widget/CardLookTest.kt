@@ -80,6 +80,23 @@ class CardLookTest {
         assertNull(WidgetOpen.target(android.content.Intent.ACTION_MAIN)); assertNull(WidgetOpen.target(null))
     }
 
+    /**
+     * Plan C (12-19): every widget button is a broadcast to the app's own receiver only, sent in the foreground's queue
+     * (a press while the app's process is not running did not wait behind the background broadcasts).
+     */
+    @Test fun theWidgetsButtonsAreSentInTheForegroundsQueueToTheAppsOwnReceiver() {
+        for (a in listOf(NowPlayingWidget.ACTION_TOGGLE, NowPlayingWidget.ACTION_NEXT, NowPlayingWidget.ACTION_PREVIOUS,
+                NowPlayingWidget.ACTION_LYRICS, NowPlayingWidget.ACTION_QUEUE, NowPlayingWidget.ACTION_ROW)) {
+            val pi = NowPlayingWidget.action(c, a, 1)
+            val i = org.robolectric.Shadows.shadowOf(pi).savedIntent
+            assertTrue(a, org.robolectric.Shadows.shadowOf(pi).isBroadcastIntent)
+            assertEquals(a, i.action)
+            assertEquals(WidgetActions::class.java.name, i.component?.className)
+            assertEquals(c.packageName, i.`package`)
+            assertTrue("$a in the foreground's queue", i.flags and android.content.Intent.FLAG_RECEIVER_FOREGROUND != 0)
+        }
+    }
+
     // ---- the lyrics and queue faces (user 12-13 18:04 KST: the two end buttons turn the card, they do not open the app)
 
     private val lines = listOf(CardLook.LyricLine("첫 줄", "first"), CardLook.LyricLine("둘째 줄"), CardLook.LyricLine("셋째 줄", "third"))

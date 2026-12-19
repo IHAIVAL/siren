@@ -99,7 +99,7 @@ class NowPlayingCard : AppWidgetProvider() {
          * names the app's own, not exported, receiver and nothing else can be put in its place.
          */
         private fun row(c: Context): PendingIntent =
-            PendingIntent.getBroadcast(c, 5, Intent(NowPlayingWidget.ACTION_ROW).setClass(c, WidgetActions::class.java).setPackage(c.packageName),
+            PendingIntent.getBroadcast(c, 5, NowPlayingWidget.button(c, NowPlayingWidget.ACTION_ROW),
                 PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
         /** An explicit, immutable intent to the app's own window, naming what to open there. */
