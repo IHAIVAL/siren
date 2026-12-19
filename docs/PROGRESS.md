@@ -6166,3 +6166,11 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
 - [실기기] ① 자가 진단 "YouTube captions: a known video"가 PASS이고 player API 줄에 "Korean cues 43" 근처, watch page 줄은 0(served empty)인지.
   ② 米津玄師 Lemon(다른 출처 번역이 없을 때) 또는 공식 MV에 한국어 자막이 있는 곡: 출처 시트에 YouTube, 번역 줄이 밀리지 않는지.
   ③ Aa > 가사 직접 연결에 공식 MV 유튜브 링크: 자막이 싱크 가사로 들어오는지.
+
+## Spotify 로컬 파일(클라우드) 전환 계획 (2026-12-19, 브랜치 `claude/project-thread-u6hsgp`, 계획만)
+
+- 사용자 12-19 18:15 KST: "스포티파이가 로컬파일 스트리밍 지원을 발표해서 그쪽으로 넘어가야함". 계획은 `docs/SPOTIFY_LOCAL_FILES_PLAN.md`. 코드 변경 없음.
+- 확인한 것: 발표(12-17)는 공식 앱의 업로드·기기 간 재생이고, 개발자 API·Web Playback SDK 변경은 발표되지 않음. 시장 목록 미공개(한국 미확인), 한도 Free 10시간 / Premium 100시간(보도).
+- 코드와 다른 점 없음. 지금 코드는 Spotify 플레이리스트의 로컬 줄을 버림(`SpotifyMapping.track`은 id 없는 곡을 null, `Pregen.kt`는 `is_local` 제외).
+- 제안: 실기기 탐침 S0(P1~P8) 뒤에 A/B/C 중 하나로. 방향은 "목록은 Spotify, 소리는 가장 가까운 사본". 기기 재생기는 지우지 않음.
+- 사용자 결정 대기: 계획 §9의 질문 1~4(하나씩).
