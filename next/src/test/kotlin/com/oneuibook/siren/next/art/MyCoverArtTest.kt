@@ -60,4 +60,35 @@ class MyCoverArtTest {
         store.remake(Track(a, "Lemon", "米津玄師", "STRAY SHEEP", 255_000, "https://i.scdn.co/image/a"))
         assertTrue(built.toString(), built.isNotEmpty() && built.all { it == "cover 64x64" })
     }
+
+    /**
+     * (behaviour CE1: the user's photo bound while the song's own cover's mirror was still waiting in the queue: the photo
+     * was never read, and the old cover's sheet landed after it.) The new picture comes, and the old sheet never lands.
+     */
+    @Test fun aCoverChangedWhileItsSheetWaitsIsTheNewOne() {
+        val dir = Files.createTempDirectory("mc_art2").toFile()
+        val held = ArrayList<Runnable>()
+        val io = object : AbstractExecutorService() {
+            override fun execute(command: Runnable) { held += command }
+            override fun shutdown() {}
+            override fun shutdownNow() = mutableListOf<Runnable>()
+            override fun isShutdown() = false
+            override fun isTerminated() = false
+            override fun awaitTermination(timeout: Long, unit: TimeUnit) = true
+        }
+        val old = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        val mine = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
+        val store = TrackArtStore(dir, io, quick = Direct) { null }
+        store.local = { k -> if (k.contains("my_")) mine else old }
+        val t = Track(a, "Lemon", "米津玄師", "STRAY SHEEP", 255_000, "file:///data/covers/own.jpg")
+        store.follow(PlayerState(track = t))
+        assertEquals(Color.RED, store.ready.value.getValue(a).cover.getPixel(32, 32))
+        store.artOf = { "file:///data/covers/my_89ab.jpg?v=89ab" }
+        store.remake(t)
+        assertEquals(Color.GREEN, store.ready.value.getValue(a).cover.getPixel(32, 32))
+        while (held.isNotEmpty()) held.removeAt(0).run()
+        val art = store.ready.value.getValue(a)
+        assertEquals(Color.GREEN, art.cover.getPixel(32, 32))
+        assertTrue(art.whole)
+    }
 }

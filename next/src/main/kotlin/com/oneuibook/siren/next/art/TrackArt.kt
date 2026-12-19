@@ -104,22 +104,31 @@ class TrackArtStore(
 
     /** A song's picture changed (the user's own cover for an on-device album): it is made again from [t]'s address now. */
     fun remake(t: Track) {
-        synchronized(this) { memory.remove(t.id) }
+        // (3.3.0: a read or a sheet of its old picture still under way is dropped, so it never lands over the new one)
+        synchronized(this) { memory.remove(t.id); pending.remove(t.id); asked.remove(t.id); jobs.removeAll { it.id == t.id } }
         request(t)
     }
+
+    /** The address each song's art was last asked from: a read or a sheet made from an older one is not published. */
+    private val asked = HashMap<TrackId, String>()
+
+    private fun current(id: TrackId, url: String): Boolean = synchronized(this) { asked[id] == url }
 
     @Synchronized
     private fun request(t: Track, urgent: Boolean = false) {
         val url = urlOf(t) ?: return
         if (memory.get(t.id)?.whole == true) return
         if (!pending.add(t.id)) { if (urgent) bump(t.id); return }
+        asked[t.id] = url
         quick.execute {
             val read = runCatching { first(url) }.getOrNull()
-            if (read == null) { synchronized(this) { pending.remove(t.id) }; return@execute }
+            if (read == null) { synchronized(this) { if (asked[t.id] == url) pending.remove(t.id) }; return@execute }
+            if (!current(t.id, url)) return@execute
             val first = read.art
             if (first.whole) { publish(t.id, Art(first.cover, first.palette, first.sheet)); synchronized(this) { pending.remove(t.id) }; return@execute }
             // (G11: the cover goes out with a mirror of its own from the first moment)
             val fast = runCatching { sheetOf(first.cover, read.wide, com.oneuibook.siren.next.look.MirrorCanvas.QUICK_CELL) }.getOrNull()
+            if (!current(t.id, url)) return@execute
             publish(t.id, Art(first.cover, first.palette, fast, whole = false))
             queueSheet(Job(t.id, url, first.cover, first.palette, read.wide), urgent)
         }
@@ -152,6 +161,8 @@ class TrackArtStore(
         // (a song no longer the playing one or ahead of it: its sheet is not made, so ⏭ after ⏭ never waits behind it)
         if (synchronized(this) { job.id !in needed }) { synchronized(this) { pending.remove(job.id) }; return }
         val sheet = runCatching { sheetOf(job.cover, job.wide, com.oneuibook.siren.next.look.MirrorCanvas.CELL) }.getOrNull()
+        // (its picture changed meanwhile ([remake]): the new one's art is on its way, this sheet only goes to the disk)
+        if (!current(job.id, job.url)) { sheet?.let { sh -> io.execute { runCatching { saveSheet(job.url, sh) } } }; return }
         if (sheet != null) publish(job.id, Art(job.cover, job.palette, sheet))
         synchronized(this) { pending.remove(job.id) }
         // (written after the songs waiting for their art: the file is for the next time)
