@@ -129,14 +129,19 @@ fun Plateau(
     foldWash: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** A tap on the folded card (0.0.7 feedback 16: it closes the lyrics, back to the player). */
     onFoldTap: (() -> Unit)? = null,
+    /**
+     * The card's surface (glass, cover glow, rim; now-playing bar §3, user's card 12-20 02:40 KST "가: 판만 끔"): off, the
+     * rows stay where they are over the mirror, white with the lyric preview's letter shadow, in either theme.
+     */
+    face: Boolean = true,
     /** Drawn inside the card under its glow (old drawPlateauLyricsBg: the player's background and mirror at its place). */
     ground: @Composable () -> Unit = {},
 ) {
     if (box.w <= 1f || box.h <= 1f) return
     // the light theme: the old ink colour for text and buttons, a light face (old Ui.INK, plateauSolid); folded to the
-    // music bar on a phone on its side, white on its dark face in either theme (old FoldBar)
+    // music bar on a phone on its side, white on its dark face in either theme (old FoldBar); no face: white
     val fk = fold.coerceIn(0f, 1f)
-    val fg = androidx.compose.ui.graphics.lerp(if (dark) Color.White else Color(INK), Color.White, fk)
+    val fg = androidx.compose.ui.graphics.lerp(if (dark || !face) Color.White else Color(INK), Color.White, fk)
     val rows = PlateauRows.of(box.w, sheet, form, formTo, formK, fold, compact)
     val playing = s.playback.playing
     // (0.0.15 frame report A, "plateau.face" redrawn and the plateau composed again every frame: the clock is read only
@@ -172,16 +177,19 @@ fun Plateau(
             .pointerInput(Unit) { detectTapGestures { if (foldNow.value > 0.5f) foldTap.value?.invoke() } },
     ) {
         // (the card's face: the whole box, but for the raised block, where it starts under the lyric line: rows.face)
-        val face = rows.face.coerceIn(0f, box.h - 1f)
-        Box(Modifier.fillMaxSize().clip(FaceShape(face, PLATEAU_R))) { ground() }
-        Canvas(Modifier.fillMaxSize().ciMark("plateau_face").testTag(TAG_FACE).semantics { set(FaceTop, face) }.clip(FaceShape(face, PLATEAU_R)).graphicsLayer { }) {
-          inset(0f, face.dp.toPx(), 0f, 0f) {
+        val face0 = rows.face.coerceIn(0f, box.h - 1f)
+        // (§3: no surface, no ground of its own either: what is behind the card shows as it is)
+        if (face) Box(Modifier.fillMaxSize().clip(FaceShape(face0, PLATEAU_R))) { ground() }
+        Canvas(Modifier.fillMaxSize().ciMark("plateau_face").testTag(TAG_FACE).semantics { set(FaceTop, face0) }.clip(FaceShape(face0, PLATEAU_R)).graphicsLayer { }) {
+          inset(0f, face0.dp.toPx(), 0f, 0f) {
             val ft = com.oneuibook.siren.next.ci.FrameStats.begin("plateau.face")
-            val t = glowClock.at(glowNow, playing)
-            glowFace(corners, t, dark)
-            val r = PLATEAU_R.dp.toPx()
-            drawRoundRect(Color(RIM).let { it.copy(alpha = it.alpha * (1f - fk)) }, cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx()),
-                topLeft = Offset(0.5f.dp.toPx(), 0.5f.dp.toPx()), size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()))
+            if (face) {
+                val t = glowClock.at(glowNow, playing)
+                glowFace(corners, t, dark)
+                val r = PLATEAU_R.dp.toPx()
+                drawRoundRect(Color(RIM).let { it.copy(alpha = it.alpha * (1f - fk)) }, cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx()),
+                    topLeft = Offset(0.5f.dp.toPx(), 0.5f.dp.toPx()), size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()))
+            }
             // (old FoldBar.onDraw: the cover's wash, the middle band of it at the bar's shape, under 42 % of near black; no
             // cover: 1C1C1F; the time played tinted in the accent from the left, 18 % (22 in the dark theme))
             if (fk > 0.004f) {
@@ -199,6 +207,8 @@ fun Plateau(
             com.oneuibook.siren.next.ci.FrameStats.end("plateau.face", ft)
           }
         }
+        // (§3: the rows over the mirror with the lyric preview's letter shadow, one effect on their layer)
+        Box(Modifier.fillMaxSize().then(if (face) Modifier else Modifier.graphicsLayer { renderEffect = previewShadow(density) })) {
         val bar = rows[Part.BAR]
         // (b68 item 4, user "그걸로 하고": the wave kept low under the artist's name only, WaveLift)
         val artistItem = rows[Part.ARTIST]
@@ -280,6 +290,7 @@ fun Plateau(
         val rep = s.repeat != RepeatMode.OFF
         Button(rows[Part.REPEAT], if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, if (rep) on else off,
             if (rep) PlateauRows.ON_SCALE else 1f, R.string.a11y_repeat, actions::repeat)
+        }
     }
 }
 

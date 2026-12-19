@@ -561,6 +561,9 @@ private fun Playback(m: BrowseModel) {
         // (now-playing bar §2, user 12-20: the seek bar's wave can be turned off)
         var wave by remember { mutableStateOf(Looks.wave) }
         Toggle(BIcon.WAVE, stringResource(R.string.seek_wave), wave) { wave = it; Looks.set(m.prefs, Looks.WAVE, it) }
+        // (§3, user's cards 12-20: the plateau's and the strip's surface, one switch)
+        var plateauFace by remember { mutableStateOf(Looks.plateauFace) }
+        Toggle(BIcon.APPEARANCE, stringResource(R.string.plateau_face), plateauFace) { plateauFace = it; Looks.set(m.prefs, Looks.PLATEAU_FACE, it) }
         // (2.8.0, user's cards 12-13 02:39 KST: the cover's change on a song change, by itself and by ⏭ ⏮)
         GroupRow(stringResource(R.string.art_change), BIcon.ALBUM,
             stringResource(artChangeName(Looks.artChangeAuto)) + " · " + stringResource(artChangeName(Looks.artChangeButton)),
@@ -568,6 +571,7 @@ private fun Playback(m: BrowseModel) {
         if (act != null && SystemEq.available(ctx))
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
     }
+    Caption(stringResource(R.string.plateau_face_note))
     CanvasGroup(m)
     CanvasAmbientGroup(m)
     Group(null) {

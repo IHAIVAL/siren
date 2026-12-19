@@ -2,4 +2,6 @@
 <!-- Now-playing bar options (docs/NOW_PLAYING_BAR_PLAN.md) -->
 <resources>
     <string name="seek_wave">Seek bar wave</string>
+    <string name="plateau_face">Control card surface</string>
+    <string name="plateau_face_note">Control card surface: off, the player\'s controls and the now-playing bar lose their glass card; the text and buttons stay over the cover\'s reflection.</string>
 </resources>

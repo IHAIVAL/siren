@@ -42,6 +42,13 @@ object Looks {
     const val WAVE = "seek_wave"
     var wave by mutableStateOf(true)
         private set
+    /**
+     * Now-playing bar §3 (user's cards 12-20 02:40 KST "가: 판만 끔", 02:55 KST "바의 판도 같이 끔"): the plateau's and the
+     * 재생 중 strip's surface, one switch; off, their rows stay where they are over the mirror.
+     */
+    const val PLATEAU_FACE = "plateau_face"
+    var plateauFace by mutableStateOf(true)
+        private set
 
     /**
      * The right-hand time of the plateau and the collapsed bar: the full length with the switch on, else the time left
@@ -117,10 +124,11 @@ object Looks {
         motionFirst = p.getBoolean(MOTION_FIRST, false)
         panelExpand = p.getBoolean(PANEL_EXPAND, false)
         wave = p.getBoolean(WAVE, true)
+        plateauFace = p.getBoolean(PLATEAU_FACE, true)
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; WAVE -> wave = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on }
     }
 }

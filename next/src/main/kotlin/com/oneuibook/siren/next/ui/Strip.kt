@@ -81,12 +81,17 @@ fun NowStrip(
     onPill: () -> Unit = onTap,
     /** The cover, texts and output icon (2.0.0 b68 P3: the lyrics page shows only the glass and the handle peeking). */
     content: Float = 1f,
+    /**
+     * Its glass (now-playing bar §3, user's card 12-20 02:55 KST "2: 바의 판도 같이 끔": off with the plateau's, one switch):
+     * off, the cover, texts, grabber and output icon stay over the mirror, white with the lyric preview's letter shadow.
+     */
+    face: Boolean = true,
 ) {
     if (alpha <= 0.01f || box.w <= 1f || box.h <= 1f) return
     // (the sheet up: the strip is the dark sheet's head, white on it, its own face gone into the sheet's)
     val sk = sheet.coerceIn(0f, 1f)
-    val ink = if (dark || sk >= 0.5f) Color.White else Color(INK)
-    val face = if (dark) Color(0x6B101014) else Color(LIGHT_FACE)
+    val ink = if (dark || !face || sk >= 0.5f) Color.White else Color(INK)
+    val faceTint = if (dark) Color(0x6B101014) else Color(LIGHT_FACE)
     val r = lerp(SHEET_R, squircleRadius(box.w, box.h), wide)
     val one = wide >= 0.5f
     Box(
@@ -95,8 +100,10 @@ fun NowStrip(
     ) {
         // (old GlassChip card / sheet: the plateau's dark glass, light frost in the light theme, over what is behind
         // blurred 28dp, the cover's wash, a soft shadow; no light rim, a hairline in the light theme only)
-        Box(Modifier.fillMaxSize().glass(back, RoundedCornerShape(r.dp), face, dark, blurDp = 28f, alpha = { 1f - sk }, wash = wash,
+        if (face) Box(Modifier.fillMaxSize().glass(back, RoundedCornerShape(r.dp), faceTint, dark, blurDp = 28f, alpha = { 1f - sk }, wash = wash,
             shadow = 0.30f, rawTint = true))
+        // (§3: the rest over the mirror with the lyric preview's letter shadow while the strip is not the sheet's head)
+        Box(Modifier.fillMaxSize().then(if (face || sk >= 0.5f) Modifier else Modifier.testTag(TAG_STRIP_BARE).graphicsLayer { renderEffect = previewShadow(density) })) {
         Canvas(Modifier.fillMaxSize()) {
             val g = 1f - wide
             if (g > 0.01f) {
@@ -174,6 +181,7 @@ fun NowStrip(
             }
         }
         }
+        }
     }
 }
 
@@ -204,6 +212,8 @@ internal object StripWide {
 internal const val TAG_STRIP_NAME = "strip_name"
 internal const val TAG_STRIP_OUT = "strip_out_name"
 internal const val TAG_STRIP_ICON = "strip_out_icon"
+/** The strip drawn without its glass (§3), for the checks. */
+internal const val TAG_STRIP_BARE = "strip_bare"
 
 /** The strip's output (name and icon): on the strip's middle, its icon in a 44dp touch box (now-playing bar §5). */
 internal object StripOut {
