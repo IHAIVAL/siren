@@ -148,7 +148,10 @@ fun CoverEditor(job: CoverEditJob, onClose: () -> Unit) {
                     color = white, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
                 val ok = b != null && fails.isEmpty()
                 TextButton(stringResource(R.string.cover_edit_done), if (ok) look.accent else white.copy(alpha = 0.35f), Modifier.testTag(TAG_COVER_EDIT_DONE)) {
-                    if (ok) { job.done(b!!); onClose() }
+                    // (the crop as it is at the tap, not as it was drawn last: a frame chosen a moment before counts; CI 145)
+                    val now = box
+                    val at = now?.px(pw, ph)
+                    if (now != null && at != null && MyCoverGate.check(at[2], at[3]).isEmpty()) { job.done(now); onClose() }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -174,7 +177,8 @@ fun CoverEditor(job: CoverEditJob, onClose: () -> Unit) {
                         val r = if (f == Frame.ORIGINAL) CropMath.original(pw, ph) else f.ratio
                         val on = kotlin.math.abs(ratio - r) < 0.01f && (f != Frame.ORIGINAL || Frame.entries.none { it != Frame.ORIGINAL && kotlin.math.abs(it.ratio - r) < 0.01f })
                         Chip(stringResource(f.label), on, Modifier.testTag(TAG_COVER_EDIT_SHAPE + ":" + f.name.lowercase())) {
-                            box = CropMath.fit(pw, ph, r, (b.l + b.r) / 2f, (b.t + b.b) / 2f, b.sq)
+                            val c = box ?: b
+                            box = CropMath.fit(pw, ph, r, (c.l + c.r) / 2f, (c.t + c.b) / 2f, c.sq)
                         }
                     }
                     if (shape == MyCoverGate.Shape.TALL) Chip(stringResource(R.string.cover_edit_move_square), moveSquare, Modifier) { moveSquare = !moveSquare }

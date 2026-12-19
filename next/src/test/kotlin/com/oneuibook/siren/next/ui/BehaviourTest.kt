@@ -2768,6 +2768,15 @@ abstract class BehaviourRig {
         fun hex(c: Int) = "#%06X".format(c and 0xFFFFFF)
         // (what the app does on the store's changes, SirenApp: its own store's are collected, not this one's)
         fun changed() { app.art.remake(t); app.sessionPlayer.changed() }
+        /** Until the song's art is [want] in its middle with its whole sheet (CI 148: the test's one art thread still busy). */
+        fun artIs(want: Int) {
+            var n = 0
+            while (n++ < 150) {
+                val a = app.art.ready.value[t.id]
+                if (a != null && a.whole && near(a.cover.getPixel(a.cover.width / 2, a.cover.height / 2), want, 40)) break
+                settle(100)
+            }
+        }
         val green = 0xFF20C040.toInt(); val red = 0xFFE03020.toInt(); val blue = 0xFF2040E0.toInt(); val orange = 0xFFF09020.toInt(); val purple = 0xFF8020C0.toInt()
         at(1f)
         settle(1200)
@@ -2775,7 +2784,8 @@ abstract class BehaviourRig {
         val sq = mine.stagePhoto { photo(1200, 1200, green).inputStream() }
         mine.putPhotoSong(t, sq.src!!, com.oneuibook.siren.next.art.CropMath.fit(sq.w, sq.h, 1f))
         changed()
-        settle(2500)
+        artIs(green)
+        settle(1500)
         run {
             val c = lay().cover
             val b = shot()
@@ -2821,6 +2831,7 @@ abstract class BehaviourRig {
         val wide = mine.stagePhoto { photo(1920, 1080, red, green, blue).inputStream() }
         mine.putPhotoSong(t, wide.src!!, com.oneuibook.siren.next.art.CropMath.fit(wide.w, wide.h, 16f / 9f))
         changed()
+        artIs(green)
         at(1f); at(0f)
         display = 823f to 707f
         resize(823f, 707f)
