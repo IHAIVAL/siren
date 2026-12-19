@@ -419,15 +419,23 @@ object VideoOcr {
 
     // ---- which video ----------------------------------------------------------------------------------------------
 
-    private val LYRIC_VIDEO = Regex("(?i)한글|가사|번역|자막|해석|lyrics?|\\bko(r|rean)?\\s*sub|\\[kor")
-    private val NOT_IT = Regex("(?i)cover|歌ってみた|弾いてみた|reaction|リアクション|karaoke|カラオケ|piano|instrumental|off vocal|커버|반응|노래방|1\\s*hour|1시간|playlist|플레이리스트|모음")
+    private val LYRIC_VIDEO = Regex("(?i)한글|가사|번역|자막|해석|발음|lyrics?|\\bko(r|rean)?\\s*sub|\\[kor")
+    /** A Korean lyric video's own words (3.0.1 O8: "lyrics" alone was taken, and an English lyric video read to its end). */
+    private val KOREAN_VIDEO = Regex("(?i)한글|가사|번역|자막|해석|발음|\\bko(r|rean)?\\s*sub|\\[kor")
+    private val NOT_IT = Regex("(?i)cover|歌ってみた|弾いてみた|reaction|リアクション|karaoke|カラオケ|piano|instrumental|off vocal|커버|반응|노래방|1\\s*hour|1시간|playlist|플레이리스트|모음" +
+        // (3.0.1 O8: another singer's or another cut's video)
+        "|\\bver\\.|\\bversion\\b|歌詞付|\\bcovered\\b")
 
-    /** Fan lyric videos of this song, best first: this title, a "가사/번역/자막" title, about the recording's length. */
+    /**
+     * Fan lyric videos of this song, best first: this title, a "가사/번역/자막" title, about the recording's length;
+     * Korean in its title or channel, or one of those words (3.0.1 O8).
+     */
     fun pick(all: List<YouTube.Video>, artist: String, clean: String, alt: String?, durMs: Long): List<YouTube.Video> {
         val out = ArrayList<Pair<Int, YouTube.Video>>()
         for (v in all) {
-            if (NOT_IT.containsMatchIn(v.title) && !NOT_IT.containsMatchIn(clean)) continue
+            if (NOT_IT.containsMatchIn(v.title) && !NOT_IT.containsMatchIn(clean) && !(alt != null && NOT_IT.containsMatchIn(alt))) continue
             if (!LYRIC_VIDEO.containsMatchIn(v.title)) continue
+            if (!KOREAN_VIDEO.containsMatchIn(v.title) && !LyricsText.hasHangul(v.title) && !LyricsText.hasHangul(v.channel)) continue
             val nt = LyricsText.norm(v.title)
             val titled = listOfNotNull(clean, alt).any { val n = LyricsText.norm(it); n.isNotEmpty() && nt.contains(n) }
             if (!titled) continue
@@ -528,6 +536,7 @@ object VideoOcr {
 
     /** The cues read off [v], or null when its picture could not be had. */
     private fun read(ctx: Context, engine: Engine, v: YouTube.Video, id: String, log: StringBuilder): List<Cue>? {
+        engine.reset()
         var stream: Stream? = null
         var ua = ""
         var realMs = 0L
@@ -559,16 +568,19 @@ object VideoOcr {
             }
             val cues = buildCues(samples, STEP_MS)
             log.append(v.title).append(": ").append(samples.size).append(" frames read, ").append(cues.size).append(" Korean lines\n")
-            read(samples.size, cues.size)
+            read(samples.size, cues.size, engine, cues)
             return cues
         } finally {
             file.delete()
         }
     }
 
-    private fun read(frames: Int, korean: Int) {
+    private fun read(frames: Int, korean: Int, engine: Engine, cues: List<Cue>) {
         trace.get()?.let { it.frames = frames; it.korean = korean }
         step("read: $frames frames, $korean Korean lines")
+        // (3.0.1: how the reading went, so that a strange one can be told from the self test's report)
+        step("boxes left out: " + DROPS.indices.joinToString(", ") { DROPS[it] + " " + engine.dropped[it] })
+        for (c in cues.take(5)) step("line " + c.startMs / 100 / 10.0 + " s" + (if (c.conf >= 0) " (" + String.format(java.util.Locale.ROOT, "%.2f", c.conf) + ")" else "") + ": " + c.text.replace('\n', '/').take(80))
     }
 
     /**
@@ -599,7 +611,7 @@ object VideoOcr {
         val cues = buildCues(samples, WATCH_STEP_MS)
         log.append(v.title).append(": watched, ").append(samples.size).append(" frames read, ").append(cues.size).append(" Korean lines\n")
         step("watch: $n frames on YouTube's page")
-        read(samples.size, cues.size)
+        read(samples.size, cues.size, engine, cues)
         return cues
     }
 
@@ -857,7 +869,9 @@ object VideoOcr {
      * share one), so that a pronunciation row and a translation row stay apart; null: each box its own row.
      */
     class Sample constructor(val tMs: Long, val texts: List<String>, val conf: Float,
-                                           val rows: IntArray? = null)
+                                           val rows: IntArray? = null,
+                             /** Each text's own confidence (3.0.1 O4), and its box on the frame {x0, y0, x1, y1} (O9); null: unknown. */
+                             val confs: FloatArray? = null, val boxes: List<IntArray>? = null)
 
     private class Engine(det: File, rec: File, dict: File) {
         // (the library's own usage telemetry stays off: its start-up provider is removed in the manifest as well)
@@ -867,45 +881,58 @@ object VideoOcr {
         val recS: ai.onnxruntime.OrtSession = env.createSession(rec.absolutePath, opts)
         val chars: List<String> = dict.readLines(Charsets.UTF_8).map { it.trimEnd('\r') } + " "
         /** The last frame's boxes and what was read in them, to skip reading the same line again. */
-        var last: List<Pair<IntArray, Pair<String, Float>>> = emptyList()
+        var last: List<Pair<IntArray, Read>> = emptyList()
         var lastThumbs: List<FloatArray> = emptyList()
+        /** Boxes left out since [reset], by why ([DROPS]): for the reading's record (3.0.1). */
+        val dropped = IntArray(DROPS.size)
+
+        /** A new video: nothing of the last one is reused, the counts start again. */
+        fun reset() { last = emptyList(); lastThumbs = emptyList(); dropped.fill(0) }
 
         fun sample(tMs: Long, g: Gray): Sample {
             val boxes = detect(g)
             val texts = ArrayList<String>()
+            val confs = ArrayList<Float>()
+            val kept = ArrayList<IntArray>()
             val rowOf = ArrayList<Int>()
             val rowSpan = ArrayList<IntArray>()   // each row's top and bottom
             var conf = 0f
-            val now = ArrayList<Pair<IntArray, Pair<String, Float>>>()
+            val now = ArrayList<Pair<IntArray, Read>>()
             val thumbs = ArrayList<FloatArray>()
             for (b in boxes) {
                 val th = thumb(g, b)
-                // the same box with the same picture in it as a frame ago: the same words (a lyric stays for seconds)
-                var read: Pair<String, Float>? = null
+                // the same box with the same picture in it as a frame ago: the same words (a lyric stays for seconds). (3.0.1
+                // O2: only what was read surely, at about the same width; a line that faded in was read while faint)
+                var read: Read? = null
                 for (k in last.indices) {
-                    val o = last[k].first
+                    val o = last[k].first; val pr = last[k].second
+                    if (!reusable(pr)) continue
                     if (Math.abs(o[0] - b[0]) <= 6 && Math.abs(o[1] - b[1]) <= 4 && Math.abs(o[2] - b[2]) <= 6 && Math.abs(o[3] - b[3]) <= 4
-                        && diff(lastThumbs[k], th) < 10f) { read = last[k].second; break }
+                        && Math.abs((o[2] - o[0]) - (b[2] - b[0])) <= 6 && diff(lastThumbs[k], th) < 10f) { read = pr; break }
                 }
                 val r = read ?: recognize(g, b)
                 now.add(b to r)
                 thumbs.add(th)
-                if (r.second >= 0.75f && hangulShare(r.first) >= 0.5f && r.first.trim().length >= 2) {
-                    texts.add(r.first.trim())
-                    val mid = (b[1] + b[3]) / 2
-                    var row = rowSpan.indexOfFirst { mid >= it[0] && mid <= it[1] }
-                    if (row < 0) { row = rowSpan.size; rowSpan.add(intArrayOf(b[1], b[3])) }
-                    rowOf.add(row)
-                    conf = Math.max(conf, r.second)
-                }
+                val t = r.text.trim()
+                val why = dropWhy(r)
+                if (why >= 0) { dropped[why]++; continue }
+                texts.add(t)
+                confs.add(r.conf)
+                kept.add(b)
+                val mid = (b[1] + b[3]) / 2
+                var row = rowSpan.indexOfFirst { mid >= it[0] && mid <= it[1] }
+                if (row < 0) { row = rowSpan.size; rowSpan.add(intArrayOf(b[1], b[3])) }
+                rowOf.add(row)
+                conf = Math.max(conf, r.conf)
             }
             last = now
             lastThumbs = thumbs
-            return Sample(tMs, texts, conf, rowOf.toIntArray())
+            return Sample(tMs, texts, conf, rowOf.toIntArray(), confs.toFloatArray(), kept)
         }
 
         fun detect(g: Gray): List<IntArray> {
-            val scale = 640.0 / Math.max(g.w, g.h)
+            // (3.0.1 O6: a 480p frame's lines are small at 640; its map at 960)
+            val scale = (if (Math.max(g.w, g.h) >= 840) 960.0 else 640.0) / Math.max(g.w, g.h)
             val nw = Math.max(32, Math.round(g.w * scale / 32).toInt() * 32)
             val nh = Math.max(32, Math.round(g.h * scale / 32).toInt() * 32)
             val small = resize(g, 0, 0, g.w, g.h, nw, nh)
@@ -924,7 +951,7 @@ object VideoOcr {
             }.filter { it[3] - it[1] >= 6 && it[2] - it[0] >= 6 }.sortedWith(compareBy({ it[1] / 12 }, { it[0] }))
         }
 
-        fun recognize(g: Gray, b: IntArray): Pair<String, Float> {
+        fun recognize(g: Gray, b: IntArray): Read {
             val cw = b[2] - b[0]; val ch = b[3] - b[1]
             val w = Math.min(1600, Math.max(16, Math.ceil(48.0 * cw / ch).toInt()))
             val img = resize(g, b[0], b[1], cw, ch, w, 48)
@@ -938,7 +965,7 @@ object VideoOcr {
                     val shape = t.info.shape
                     val fb = t.floatBuffer
                     val out = FloatArray(fb.remaining()); fb.get(out)
-                    return ctcDecode(out, shape[1].toInt(), shape[2].toInt(), chars)
+                    return ctcRead(out, shape[1].toInt(), shape[2].toInt(), chars)
                 }
             }
         }
@@ -976,7 +1003,8 @@ object VideoOcr {
         return out
     }
 
-    private fun thumb(g: Gray, b: IntArray): FloatArray = resize(g, b[0], b[1], b[2] - b[0], b[3] - b[1], 32, 8)
+    /** (3.0.1 O2: 32×8 blurred the letters, and another line of about the same length looked the same) */
+    private fun thumb(g: Gray, b: IntArray): FloatArray = resize(g, b[0], b[1], b[2] - b[0], b[3] - b[1], 64, 16)
 
     private fun diff(a: FloatArray, b: FloatArray): Float {
         var s = 0f
@@ -992,6 +1020,8 @@ object VideoOcr {
         val seen = BooleanArray(w * h)
         val stack = IntArray(w * h)
         val out = ArrayList<FloatArray>()
+        // (3.0.1 O6) each row's pixels of the area and their left and right ends, to part two lines that touch
+        val rowN = IntArray(h); val rowL = IntArray(h) { w }; val rowR = IntArray(h) { -1 }
         for (start in 0 until w * h) {
             if (seen[start] || prob[start] <= 0.3f) continue
             var sp = 0
@@ -1002,6 +1032,7 @@ object VideoOcr {
                 val p = stack[--sp]
                 val px = p % w; val py = p / w
                 sum += prob[p]; n++
+                rowN[py]++; if (px < rowL[py]) rowL[py] = px; if (px > rowR[py]) rowR[py] = px
                 if (px < minX) minX = px; if (px > maxX) maxX = px
                 if (py < minY) minY = py; if (py > maxY) maxY = py
                 if (px > 0 && !seen[p - 1] && prob[p - 1] > 0.3f) { seen[p - 1] = true; stack[sp++] = p - 1 }
@@ -1010,25 +1041,101 @@ object VideoOcr {
                 if (py < h - 1 && !seen[p + w] && prob[p + w] > 0.3f) { seen[p + w] = true; stack[sp++] = p + w }
             }
             val bw = maxX - minX + 1; val bh = maxY - minY + 1
-            if (Math.min(bw, bh) < 3) continue
-            if (sum / n < 0.6) continue
-            val d = bw.toFloat() * bh * 1.5f / (2f * (bw + bh))
-            out.add(floatArrayOf(Math.max(0f, minX - d), Math.max(0f, minY - d), Math.min(w.toFloat(), maxX + 1 + d), Math.min(h.toFloat(), maxY + 1 + d)))
+            val bands = if (Math.min(bw, bh) < 3 || sum / n < 0.6) emptyList() else bands(rowN, rowL, rowR, minY, maxY)
+            for (y in minY..maxY) { rowN[y] = 0; rowL[y] = w; rowR[y] = -1 }
+            for (b in bands) {
+                val x0 = b[0]; val y0 = b[1]; val x1 = b[2]; val y1 = b[3]
+                val cw = x1 - x0 + 1; val ch = y1 - y0 + 1
+                if (Math.min(cw, ch) < 3) continue
+                val d = cw.toFloat() * ch * 1.5f / (2f * (cw + ch))
+                out.add(floatArrayOf(Math.max(0f, x0 - d), Math.max(0f, y0 - d), Math.min(w.toFloat(), x1 + 1 + d), Math.min(h.toFloat(), y1 + 1 + d)))
+            }
         }
         return out
     }
 
+    /**
+     * An area's lines (3.0.1 O6: a pronunciation row and a translation row close together came out as one box, read as one
+     * line squeezed to 48 px, broken letters): rows of it with at most a tenth of its widest row's pixels part it, when
+     * each part is at least 3 rows. {x0, y0, x1, y1} each, in map pixels; the whole area when it does not part.
+     */
+    internal fun bands(rowN: IntArray, rowL: IntArray, rowR: IntArray, y0: Int, y1: Int): List<IntArray> {
+        val most = (y0..y1).maxOf { rowN[it] }
+        val thin = Math.max(1, most / 10)
+        val runs = ArrayList<IntArray>()
+        var from = -1
+        for (y in y0..y1 + 1) {
+            val full = y <= y1 && rowN[y] > thin
+            if (full && from < 0) from = y
+            if (!full && from >= 0) { runs.add(intArrayOf(from, y - 1)); from = -1 }
+        }
+        val parts = runs.filter { it[1] - it[0] + 1 >= 3 }
+        fun box(a: Int, b: Int) = intArrayOf((a..b).filter { rowN[it] > 0 }.minOf { rowL[it] }, a, (a..b).filter { rowN[it] > 0 }.maxOf { rowR[it] }, b)
+        if (parts.size < 2) return listOf(box(y0, y1))
+        // each part takes the thin rows up to the middle of the gap on either side
+        return parts.mapIndexed { i, r ->
+            val a = if (i == 0) y0 else (parts[i - 1][1] + r[0] + 1) / 2
+            val b = if (i == parts.size - 1) y1 else (r[1] + parts[i + 1][0]) / 2
+            box(a, b)
+        }
+    }
+
+    /** One box read: its text, the mean of its letters' probabilities and the lowest of them (3.0.1 O5). */
+    class Read(val text: String, val conf: Float, val min: Float)
+
     /** CTC greedy decoding of [t]×[c] class probabilities: blank is 0, class i is [chars] i-1. (text, mean probability) */
-    fun ctcDecode(out: FloatArray, t: Int, c: Int, chars: List<String>): Pair<String, Float> {
+    fun ctcDecode(out: FloatArray, t: Int, c: Int, chars: List<String>): Pair<String, Float> = ctcRead(out, t, c, chars).let { it.text to it.conf }
+
+    /** [ctcDecode] with the lowest letter's probability too. */
+    fun ctcRead(out: FloatArray, t: Int, c: Int, chars: List<String>): Read {
         val sb = StringBuilder()
-        var sum = 0f; var n = 0; var last = -1
+        var sum = 0f; var n = 0; var last = -1; var min = 1f
         for (i in 0 until t) {
             var best = 0; var bp = out[i * c]
             for (k in 1 until c) { val v = out[i * c + k]; if (v > bp) { bp = v; best = k } }
-            if (best != 0 && best != last && best - 1 < chars.size) { sb.append(chars[best - 1]); sum += bp; n++ }
+            if (best != 0 && best != last && best - 1 < chars.size) {
+                sb.append(chars[best - 1]); sum += bp; n++
+                if (chars[best - 1].isNotBlank() && bp < min) min = bp
+            }
             last = best
         }
-        return sb.toString().replace(Regex("\\s+"), " ") to (if (n == 0) 0f else sum / n)
+        return Read(sb.toString().replace(Regex("\\s+"), " "), if (n == 0) 0f else sum / n, if (n == 0) 0f else min)
+    }
+
+    /** Why a box read is left out ([DROPS]'s index), or −1 when it is a Korean line to keep. */
+    fun dropWhy(r: Read): Int {
+        val t = r.text.trim()
+        return when {
+            r.conf < MEAN_CONF -> 0
+            // (3.0.1 O5: the mean let one or two letters read as anything through)
+            r.min < MIN_CHAR -> 1
+            !koreanLine(t) -> 2
+            t.length < 2 -> 3
+            else -> -1
+        }
+    }
+
+    /** Why boxes were left out, for the record: [dropWhy]'s answers. */
+    val DROPS = listOf("unsure", "an unsure letter", "not Korean", "too short")
+    const val MEAN_CONF = 0.75f
+    const val MIN_CHAR = 0.5f
+    /** A read reused for the next frame's same box (3.0.1 O2): only one read surely. */
+    const val REUSE_CONF = 0.9f
+
+    fun reusable(r: Read): Boolean = r.conf >= REUSE_CONF && r.min >= MIN_CHAR
+
+    /**
+     * A Korean line on screen (3.0.1 O3, back shot "숨기지 말고 알려줘 your back shot": Latin letters counted against it
+     * and the line was dropped): at least two Hangul syllables, and Hangul at least half of the Hangul, kana and kanji
+     * (Latin letters and digits left out).
+     */
+    fun koreanLine(s: String): Boolean {
+        var hangul = 0; var other = 0
+        for (ch in s) when {
+            ch in '가'..'힣' -> hangul++
+            ch in 'ぁ'..'ヿ' || Romaji.isHan(ch) -> other++
+        }
+        return hangul >= 2 && hangul >= other
     }
 
     fun hangulShare(s: String): Float {
@@ -1039,24 +1146,55 @@ object VideoOcr {
 
     // ---- frames → timed lines → the lyrics -----------------------------------------------------------------------------
 
-    class Cue(val startMs: Long, val endMs: Long, val text: String)
+    /** [conf]: how surely its rows were read (the lowest row's best frame, 3.0.1); −1 unknown (lines kept before). */
+    class Cue(val startMs: Long, val endMs: Long, val text: String, val conf: Float = -1f)
 
     private fun key(s: String) = s.filterNot { it.isWhitespace() }
 
-    /** A frame's Korean as one text: boxes on one row joined by a space, rows by a line break. */
-    private fun frameText(s: Sample, still: Set<String>): String {
-        val sb = StringBuilder()
+    /** A frame's Korean rows (boxes on one row joined by a space) and how surely each was read (its least sure box). */
+    private class Rows(val s: Sample, val rows: List<String>, val confs: FloatArray) {
+        val text: String = rows.joinToString("\n")
+    }
+
+    private fun frameRows(s: Sample, still: (Int) -> Boolean): Rows {
+        val rows = ArrayList<String>(); val confs = ArrayList<Float>()
         var row = -1
         for (i in s.texts.indices.sortedBy { s.rows?.getOrNull(it) ?: it }) {
+            if (still(i)) continue
             val t = s.texts[i]
-            if (key(t) in still) continue
+            val c = s.confs?.getOrNull(i) ?: s.conf
             val r = s.rows?.getOrNull(i) ?: i
-            if (sb.isNotEmpty()) sb.append(if (r == row) ' ' else '\n')
-            sb.append(t)
+            if (rows.isNotEmpty() && r == row) { rows[rows.size - 1] = rows.last() + " " + t; confs[confs.size - 1] = Math.min(confs.last(), c) }
+            else { rows.add(t); confs.add(c) }
             row = r
         }
-        return sb.toString()
+        return Rows(s, rows, confs.toFloatArray())
     }
+
+    /**
+     * The words that stay on screen through much of the video (a channel's name, the song's title): read in more than
+     * [STILL_SHARE] of the frames with Korean, at one place (±6 px) and read alike (80 %; 3.0.1 O9: read a little
+     * differently in each frame, they were kept and went on every line). Without boxes (lines kept before), the very
+     * same text. (frame index, text index) of each.
+     */
+    private fun stillTexts(samples: List<Sample>, withText: Int): Set<Long> {
+        if (withText < 10) return emptySet()
+        class Group(val key: String, val box: IntArray?) { val frames = HashSet<Int>(); val members = ArrayList<Long>() }
+        val groups = ArrayList<Group>()
+        for ((si, s) in samples.withIndex()) for ((ti, t) in s.texts.withIndex()) {
+            val k = key(t)
+            val b = s.boxes?.getOrNull(ti)
+            val g = groups.firstOrNull { g ->
+                if (b == null || g.box == null) g.key == k
+                else Math.abs(g.box[0] - b[0]) <= 6 && Math.abs(g.box[1] - b[1]) <= 6 &&
+                    Math.abs(g.key.length - k.length) * 5 <= Math.max(g.key.length, k.length) && (g.key == k || similarity(g.key, k) >= 0.8f)
+            } ?: Group(k, b).also { groups.add(it) }
+            g.frames.add(si); g.members.add(si.toLong() shl 32 or ti.toLong())
+        }
+        return groups.filter { it.frames.size > withText * STILL_SHARE }.flatMap { it.members }.toSet()
+    }
+
+    private const val STILL_SHARE = 0.4
 
     fun similarity(a: String, b: String): Float {
         val x = key(a); val y = key(b)
@@ -1073,34 +1211,41 @@ object VideoOcr {
 
     /**
      * Frames read [stepMs] apart → the Korean lines and when they were on screen. Words that stay on screen through
-     * much of the video (a channel's name, the song's title) are left out; one frame without the line (a flash, a
-     * misread) does not split it; of the ways a line was read, the most frequent wins.
+     * much of the video ([stillTexts]) are left out; one frame without the line (a flash, a misread) does not split it.
+     * Of the ways a line was read, each row on screen is voted on by itself (3.0.1 O4: the frame's rows were one text, so
+     * one misread row made the whole another candidate): the most frequent, then the one read most surely, then the
+     * longer.
      */
     fun buildCues(samples: List<Sample>, stepMs: Long): List<Cue> {
         val withText = samples.count { it.texts.isNotEmpty() }
-        val seen = HashMap<String, Int>()
-        for (s in samples) for (k in s.texts.map { key(it) }.toSet()) seen[k] = (seen[k] ?: 0) + 1
-        val still = seen.filter { withText >= 10 && it.value > withText * 0.4 }.keys
+        val still = stillTexts(samples, withText)
         val out = ArrayList<Cue>()
-        var cur = ArrayList<Pair<Sample, String>>()
+        var cur = ArrayList<Rows>()
         var gap = 0
         fun close() {
             if (cur.isEmpty()) return
-            val counts = cur.groupingBy { it.second }.eachCount()
-            val text = counts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenByDescending { it.key.length }).first().key
-            val conf = cur.maxOf { it.first.conf }
-            if (cur.size >= 2 || conf >= 0.85f) out.add(Cue(cur.first().first.tMs, cur.last().first.tMs + stepMs, text))
+            val n = cur.groupingBy { it.rows.size }.eachCount().entries.maxWith(compareBy({ it.value }, { it.key })).key
+            val frames = cur.filter { it.rows.size == n }
+            val rows = ArrayList<String>(); var conf = 1f
+            for (k in 0 until n) {
+                val e = frames.groupBy { it.rows[k] }.entries.maxWith(compareBy<Map.Entry<String, List<Rows>>>({ it.value.size },
+                    { e -> e.value.maxOf { f -> f.confs[k] } }, { it.key.length }))
+                rows.add(e.key)
+                conf = Math.min(conf, e.value.maxOf { f -> f.confs[k] })
+            }
+            val best = cur.maxOf { it.s.conf }
+            if (cur.size >= 2 || best >= 0.85f) out.add(Cue(cur.first().s.tMs, cur.last().s.tMs + stepMs, rows.joinToString("\n"), conf))
             cur = ArrayList()
         }
-        for (s in samples) {
-            val text = frameText(s, still)
-            if (text.isEmpty()) {
+        for ((si, s) in samples.withIndex()) {
+            val fr = frameRows(s) { i -> (si.toLong() shl 32 or i.toLong()) in still }
+            if (fr.rows.isEmpty()) {
                 if (cur.isNotEmpty() && ++gap > 1) { close(); gap = 0 }
                 continue
             }
-            if (cur.isNotEmpty() && similarity(text, cur.last().second) < 0.6f) close()
+            if (cur.isNotEmpty() && similarity(fr.text, cur.last().text) < 0.6f) close()
             gap = 0
-            cur.add(s to text)
+            cur.add(fr)
         }
         close()
         return out
@@ -1153,6 +1298,7 @@ object VideoOcr {
             Math.min(l.startMs + 10_000, if (l.explicitEnd && l.endMs > l.startMs) l.endMs else next)
         }
         val got = LinkedHashMap<Int, MutableList<String>>()
+        val misses = ArrayList<Long>()   // each cue's start against its line's, once moved
         for (c in cues) {
             val cs = c.startMs - off; val ce = c.endMs - off
             var bestI = -1; var bestOv = 0L
@@ -1165,10 +1311,20 @@ object VideoOcr {
             if (bestOv < need) continue
             val l = got.getOrPut(bestI) { ArrayList() }
             if (l.none { key(it) == key(c.text) }) l.add(c.text)
+            misses.add(Math.abs(cs - lines[bestI].startMs))
         }
         trace.get()?.let { it.matched = got.size; it.lines = sung.size }   // (0.0.15 OCR O3)
-        if (got.size < 3 || got.size < sung.size * 0.25) {
+        // (3.0.1 O7: a quarter of the lines and starts within 0.8 s took a video cut otherwise (TV size, an intro) and put
+        // each line's translation on the line before or after): half of the sung lines, their starts 0.4 s apart at most
+        // in the middle
+        val median = misses.sorted().let { m -> if (m.isEmpty()) Long.MAX_VALUE else m[m.size / 2] }
+        step("lined up: video " + (if (off >= 0) "+" else "") + off / 100 / 10.0 + " s, " + got.size + " of " + sung.size + " lines, starts " + median / 100 / 10.0 + " s apart (middle)")
+        if (got.size < 3 || got.size < sung.size * MATCH_SHARE) {
             id?.let { note(it, "asked: only " + got.size + " of " + sung.size + " lines matched \"" + title + "\"", log) }
+            return null
+        }
+        if (median > MATCH_MEDIAN_MS) {
+            id?.let { note(it, "asked: the lines of \"" + title + "\" start " + median / 100 / 10.0 + " s off these lyrics' lines", log) }
             return null
         }
         // (user 2026-12-02, "발음과 번역을 구분 못하네") a video that shows how the line sounds as well as what it means:
@@ -1182,11 +1338,25 @@ object VideoOcr {
         }
         val split = sure >= 3
         val pronFirst = first * 2 >= sure
+        // (3.0.1 O7) a video that shows how each line sounds tells by it whether its lines sit on the right lyric lines: when
+        // few of those whose sound is known sound like them, the lines are on their neighbours
+        val twoRows = got.values.count { l -> l.any { it.count { c -> c == '\n' } == 1 } }
+        val known = got.keys.filter { reads[it]!!.sounds.size >= 3 }
+        val sounding = known.count { i -> got[i]!!.any { bestSure(it, reads[i]!!) != null } }
+        if (twoRows * 2 >= got.size && known.size >= 4 && sounding * 3 < known.size) {
+            step("pronunciations: $sounding of ${known.size} lines sound like theirs")
+            id?.let { note(it, "asked: the pronunciations of \"" + title + "\" don't sound like these lyrics' lines (another cut?)", log) }
+            return null
+        }
+        // (3.0.1 O10: rows stay in their places through a video, so a line whose sound is not known (kanji) takes the
+        // video's own order of its two rows, once most lines show two)
+        val byRow = split && twoRows * 10 >= got.size * 6
         val out = lines.toMutableList()
         for ((i, l) in got) {
             val pr = ArrayList<String>(); val tr = ArrayList<String>()
             for (text in l) {
-                val p = if (split) choose(text, reads[i]!!, pronFirst) else null
+                var p = if (split) choose(text, reads[i]!!, pronFirst) else null
+                if (p == null && byRow && reads[i]!!.sounds.size < 3) p = rowRule(text, pronFirst)
                 if (p == null) tr.add(text.replace('\n', ' ')) else { pr.add(p.pron); if (p.trans.isNotEmpty()) tr.add(p.trans) }
             }
             var ln = out[i]
@@ -1281,6 +1451,19 @@ object VideoOcr {
     }
 
     private fun Pick.score() = sounded - elsewhere - 0.5 * Math.min(lengthOff, 1.0)
+
+    /** A cue of two rows split by the video's own order ([pronFirst]: the sound above), or null. */
+    private fun rowRule(text: String, pronFirst: Boolean): Pick? {
+        val rows = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        if (rows.size != 2) return null
+        val (p, t) = if (pronFirst) rows[0] to rows[1] else rows[1] to rows[0]
+        return Pick(p, t, pronFirst, true, 0.0, 0.0, 0.0)
+    }
+
+    /** Of the sung lines, the share the video's lines must sit on (3.0.1 O7; it was a quarter). */
+    const val MATCH_SHARE = 0.5
+    /** The middle of the video's line starts against the lyrics' once moved, at most (3.0.1 O7). */
+    const val MATCH_MEDIAN_MS = 400L
 
     /** The split that plainly sounds like the line (null: none does). */
     private fun bestSure(text: String, rd: Reading): Pick? {
