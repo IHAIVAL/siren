@@ -180,7 +180,7 @@ fun PlayerScreen(
     }
     val settledShare = if (dragging || shareGlide.job?.isActive == true) shareTarget else share
     val paneTwo = if (kind == WindowKind.TABLET_SPLIT) SplitShare.paneTwoColumns(kind, (win.w - SplitShare.BAND) * settledShare) else null
-    val lay = Layout.compute(win, motion.progress, share, spot = Dock.spot(win, barFolded()), paneTwo = paneTwo)
+    val lay = Layout.compute(win, motion.progress, share, spot = Dock.spot(win, barFolded()), paneTwo = paneTwo, stripShow = com.oneuibook.siren.next.settings.Looks.strip)
     // (자가 진단: the player as it is drawn now, read when a run asks)
     val layShown by androidx.compose.runtime.rememberUpdatedState(lay)
     val winShown by androidx.compose.runtime.rememberUpdatedState(win)
@@ -577,6 +577,8 @@ fun PlayerScreen(
             object : PlateauActions by actions {
                 override fun next() = skipNow(1)
                 override fun previous() = skipNow(-1)
+                // (§1, the strip off: the queue button left of ＋)
+                override fun queue() = motion.openQueue()
             }
         }
         // the cover's region: from the top down to the live lyric line (old pager / flipRect)
@@ -720,7 +722,7 @@ fun PlayerScreen(
             // (2.0.3 K1: the clip stands where it rests; while the form changes, its places at either end mixed by the one
             // progress, each end's column and plateau laid out at rest (this frame's own layout where it is at rest))
             val clipRests = com.oneuibook.siren.next.layout.ClipPlace.restsOf(motion.progress, lay) { q ->
-                Layout.compute(win, q, share, spot = Dock.spot(win, barFolded()), paneTwo = paneTwo) }
+                Layout.compute(win, q, share, spot = Dock.spot(win, barFolded()), paneTwo = paneTwo, stripShow = com.oneuibook.siren.next.settings.Looks.strip) }
             // (2.0.1 b69 item 5 F1 / 2.0.3 G1, C3: the plateau in the clip's column sets its least width and a banded
             // picture's foot, CanvasFit.placed)
             // (2.5.0 V1/V2: the picture's place above the plateau, the user's setting for this kind of window)
@@ -1580,7 +1582,7 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
                 // handle goes between the full window and the split, and stops there, the tablet's at its smallest share;
                 // the player closes by a drag down or Back. Replaces b19 item 6, where a drag on to the right closed it)
                 // the band travels from its place to the window's left edge over the whole expand
-                val lay = Layout.compute(win, motion.progress.copy(expand = 0f), share())
+                val lay = Layout.compute(win, motion.progress.copy(expand = 0f), share(), stripShow = com.oneuibook.siren.next.settings.Looks.strip)
                 val span = lay.band?.l ?: (win.w / 2f)
                 val (next, de) = SplitShare.drag(kind, win.w, share(), motion.expand.value, d, span)
                 if (next != share()) onShare(next)

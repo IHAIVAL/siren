@@ -149,6 +149,8 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
             given?.first ?: (maxOf(display.width(), display.height()) / d.density),
             given?.second ?: (minOf(display.width(), display.height()) / d.density),
             d.density,
+            // (now-playing bar §1: the strip's auto setting has none in a window shared with another app)
+            multiWindow = activity.isInMultiWindowMode,
         )
         val kind = WindowKind.of(win)
         split = kind.split

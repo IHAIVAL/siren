@@ -49,6 +49,15 @@ object Looks {
     const val PLATEAU_FACE = "plateau_face"
     var plateauFace by mutableStateOf(true)
         private set
+    /** Now-playing bar §1 (user's card 12-20 02:27 KST): the 재생 중 strip, auto / always on / always off. */
+    const val STRIP = "now_strip"
+    var strip by mutableStateOf(com.oneuibook.siren.next.layout.StripShow.DEFAULT)
+        private set
+
+    fun setStrip(p: SharedPreferences, v: com.oneuibook.siren.next.layout.StripShow) {
+        p.edit().putString(STRIP, v.key).apply()
+        strip = v
+    }
 
     /**
      * The right-hand time of the plateau and the collapsed bar: the full length with the switch on, else the time left
@@ -125,6 +134,7 @@ object Looks {
         panelExpand = p.getBoolean(PANEL_EXPAND, false)
         wave = p.getBoolean(WAVE, true)
         plateauFace = p.getBoolean(PLATEAU_FACE, true)
+        strip = com.oneuibook.siren.next.layout.StripShow.of(p.getString(STRIP, null))
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {

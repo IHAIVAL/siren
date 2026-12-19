@@ -4,4 +4,9 @@
     <string name="seek_wave">シークバーの波</string>
     <string name="plateau_face">操作カードの背景</string>
     <string name="plateau_face_note">操作カードの背景: オフにすると操作部と再生中バーのガラス板が消え、文字とボタンだけがカバーの反射の上に残ります。</string>
+    <string name="now_strip">再生中バー</string>
+    <string name="now_strip_auto">自動</string>
+    <string name="now_strip_on">常にオン</string>
+    <string name="now_strip_off">常にオフ</string>
+    <string name="now_strip_note">操作部の下で再生元と出力先を表示するバーです。自動では、プレーヤーが短い場所(ページ横の分割、他のアプリとの画面分割、短いカバー画面)で隠します。オフにすると、キューボタンは＋の横に、出力先はアーティスト行の右端に表示されます。</string>
 </resources>

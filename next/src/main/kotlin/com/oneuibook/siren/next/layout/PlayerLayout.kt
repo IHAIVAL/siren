@@ -323,12 +323,14 @@ object Layout {
          * it while the handle is dragged and sets it by where the handle settles, so nothing jumps on the way.
          */
         paneTwo: Boolean? = null,
+        /** The 재생 중 strip setting (now-playing bar §1); the layout decides it per pane ([StripShow.shows]). */
+        stripShow: StripShow = StripShow.ON,
     ): PlayerLayout {
         val from = spot ?: com.oneuibook.siren.next.ui.Dock.spot(win)
         val kind = WindowKind.of(win)
         val full = win.box
         if (!kind.split) {
-            val content = content(kind, full, win, p, m, inSplit = false)
+            val content = content(kind, full, win, p, m, inSplit = false, strip = stripShow)
             return grow(content, win, p.open, from).copy(pages = if (p.open < 1f) full else null)
         }
         val span = win.w - SplitShare.BAND
@@ -338,8 +340,8 @@ object Layout {
         val pagesSplit = Box(0f, 0f, bandBox.l, win.h)
         // beside the pages ↔ the whole window: both ends laid out, everything moves between them (§3.5: nothing teleports,
         // the plateau moves as one block, the pages stay still under the player)
-        val a = content(kind, split, win, p, m, inSplit = true, paneTwo = paneTwo ?: SplitShare.paneTwoColumns(kind, paneW))
-        val b = content(kind, full, win, p, m, inSplit = false)
+        val a = content(kind, split, win, p, m, inSplit = true, paneTwo = paneTwo ?: SplitShare.paneTwoColumns(kind, paneW), strip = stripShow)
+        val b = content(kind, full, win, p, m, inSplit = false, strip = stripShow)
         val e = p.expand
         // (b67, user "가사에서 전체로 갈때 꺼내지는 아래쪽 미러가 약하네": from the split's lyrics page, which has no mirror and
         // the poured cover, to the whole window, which has the mirror, the two crossed half way and the mirror came up
@@ -505,13 +507,16 @@ object Layout {
     /** The player's content in [pane] for the window's arrangement (split pane, full window): the old app's resting layout. */
     private fun content(
         kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, inSplit: Boolean, paneTwo: Boolean = false,
+        strip: StripShow = StripShow.ON,
     ): PlayerLayout {
+        // (§1: the strip's setting for this pane: beside the pages, in a shared window or on a short cover screen auto has none)
+        val stripOn = strip.shows(kind, inSplit, win.multiWindow)
         // (2.5.0 round T1, user 12-08 "태블릿 1:2 분할 플레이어를 폴드 가로 모양으로": a tablet pane beside the pages wide
         // enough for two columns rests as the unfolded screen on its side does, the cover in its left half and the
         // preview, card and strip in its right; the lyrics or a pane open as they do there. Was: its own one-column
         // player at rest, two columns only with a pane open)
-        if (inSplit && paneTwo && kind == WindowKind.TABLET_SPLIT) return twoColumn(kind, pane, win, p, m, restTwoCol(pane, win), paneSplit = true)
-        val r = rest(kind, pane, win, inSplit)
+        if (inSplit && paneTwo && kind == WindowKind.TABLET_SPLIT) return twoColumn(kind, pane, win, p, m, restTwoCol(pane, win, stripOn), paneSplit = true)
+        val r = rest(kind, pane, win, inSplit, stripOn)
         return when (r.form) {
             Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE, Classic.Form.V4 -> twoColumn(kind, pane, win, p, m, r)
             else -> oneColumn(kind, pane, win, p, m, r, inSplit)
@@ -519,11 +524,11 @@ object Layout {
     }
 
     /** [Classic.rest] for [pane], in window coordinates, with the user's two changes to the 와이드 폴드 cover screen. */
-    fun rest(kind: WindowKind, pane: Box, win: WindowSpec, inSplit: Boolean): Classic.Rest {
+    fun rest(kind: WindowKind, pane: Box, win: WindowSpec, inSplit: Boolean, stripOn: Boolean = true): Classic.Rest {
         val top = if (pane.t <= 0.5f) win.insets.top else 0f
         val r0 = Classic.rest(pane.w, pane.h, top, win.insets.bottom, win.insets.gesture, inSplit, win.density,
             screenW = win.w, screenH = win.h, coverShare = if (kind == WindowKind.SHORT_SIDE && !inSplit) SHORT_SIDE_COVER
-                else if (kind == WindowKind.TABLET_SPLIT && !inSplit) TABLET_ONE_PANE else 0f)
+                else if (kind == WindowKind.TABLET_SPLIT && !inSplit) TABLET_ONE_PANE else 0f, strip = stripOn)
         var r = r0.copy(cover = r0.cover.offset(pane.l, pane.t), card = r0.card.offset(pane.l, pane.t), strip = r0.strip.offset(pane.l, pane.t),
             preview = r0.preview.offset(pane.l, pane.t), more = r0.more.offset(pane.l, pane.t))
         // the 와이드 폴드 cover screen upright (user 12-05): the cover shrinks just enough that the plateau no longer covers
@@ -536,9 +541,9 @@ object Layout {
     }
 
     /** [Classic.twoColRest] for [pane] (T1: the tablet's pane beside the pages), in window coordinates. */
-    private fun restTwoCol(pane: Box, win: WindowSpec): Classic.Rest {
+    private fun restTwoCol(pane: Box, win: WindowSpec, stripOn: Boolean = true): Classic.Rest {
         val top = if (pane.t <= 0.5f) win.insets.top else 0f
-        val r0 = Classic.twoColRest(pane.w, pane.h, top, win.insets.bottom)
+        val r0 = Classic.twoColRest(pane.w, pane.h, top, win.insets.bottom, strip = stripOn)
         return r0.copy(cover = r0.cover.offset(pane.l, pane.t), card = r0.card.offset(pane.l, pane.t), strip = r0.strip.offset(pane.l, pane.t),
             preview = r0.preview.offset(pane.l, pane.t), more = r0.more.offset(pane.l, pane.t))
     }
@@ -570,7 +575,8 @@ object Layout {
         // (2.0.0 b68 item 2 P1–P2, user "가사창 들어가면 플래토랑 같이 재생중이 낮아져서 핸들이랑 사각형 위쪽만 보이게": on
         // the lyrics page the strip goes down until only its top STRIP_PEEK stays over its old foot, and the plateau comes
         // down with it, the 8dp between them kept; the lines show that much further down. Was: the strip faded where it was)
-        val drop = maxOf(0f, r.strip.h - STRIP_PEEK) * l
+        // (§1: no strip, nothing to peek: the plateau stays at its foot line)
+        val drop = if (r.stripOn) maxOf(0f, r.strip.h - STRIP_PEEK) * l else 0f
         // (b67, user "축소 플래토 안하기로 했잖아": the lyrics page keeps the whole plateau, title rows and all, the one
         // plateau of every page; it still floats over the lines and leaves with the controls)
         val plateauLy = plateauFull.offset(0f, drop)
@@ -625,7 +631,8 @@ object Layout {
             thumbK = 1f - l * s,
             // (P3–P4: what is inside the strip fades with the lyrics, its glass and handle stay and leave with the plateau
             // when the controls hide; the queue's head shows them again)
-            strip = strip, stripAlpha = 1f - hide, stripContent = 1f - l * (1f - s), stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
+            // (§1: with the strip off it shows only as the queue sheet's head, coming up from under the plateau with it)
+            strip = strip, stripAlpha = if (r.stripOn) 1f - hide else s, stripContent = 1f - l * (1f - s), stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
             pour = l, pourAt = coverBig, wash = s, queueAlpha = s,
             more = more, moreAlpha = 1f - s,
         )
@@ -672,7 +679,7 @@ object Layout {
             // one-column player, which is where this starts from)
             val half = pane.w * 0.5f
             val left = Box(pane.l, pane.t, pane.l + half, pane.b)
-            val h = rest(kind, left, win, inSplit = true)
+            val h = rest(kind, left, win, inSplit = true, stripOn = r.stripOn)
             cover = h.cover
             // (0.0.7 feedback 8, "전체화면 플래토 축소시 새로고침되고 요소 크기 바뀜": one plateau, the full window's card,
             // that only moves and narrows into the left half; its rows keep their sizes. Until 0.0.7 it crossfaded into the
@@ -699,8 +706,10 @@ object Layout {
                 val cardX = pane.l + FLOAT
                 val cardW = half - 2f * FLOAT
                 val cardH = PlateauRows.COMPACT_H
-                strip = Box(cardX, stripB - r.strip.h, cardX + cardW, stripB)
-                card = Box(cardX, strip.t - Classic.STRIP_DOCK_GAP - cardH, cardX + cardW, strip.t - Classic.STRIP_DOCK_GAP)
+                // (§1: the strip off, the card's foot on its line, the strip's box under it, hidden)
+                val dock = if (r.stripOn) r.strip.h + Classic.STRIP_DOCK_GAP else 0f
+                card = Box(cardX, stripB - dock - cardH, cardX + cardW, stripB - dock)
+                strip = Box(cardX, card.b + Classic.STRIP_DOCK_GAP, cardX + cardW, card.b + Classic.STRIP_DOCK_GAP + r.strip.h)
                 val room = card.t - Classic.STAGE_CARD_GAP - top
                 val size = minOf(half, maxOf(half * 0.5f, room))
                 val band = Classic.floorPx(Classic.autoTopBand(maxOf(0f, room - size), 0.5f, 0f, Classic.TOP_SHARE_MIN_FREE), win.density)
@@ -729,7 +738,7 @@ object Layout {
                 val cardX = pane.l + (half - cardW) / 2f
                 card = Box(cardX, stripB - r.card.h, cardX + cardW, stripB)
                 cover = c
-                lyricsBox = Box(pane.l + half, lyricsTop, pane.r, strip.t - 8f)
+                lyricsBox = Box(pane.l + half, lyricsTop, pane.r, if (r.stripOn) strip.t - 8f else stripB)
             }
         } else {
             cover = r.cover
@@ -742,7 +751,9 @@ object Layout {
             // (user 12-12 "하단바는 앨범 크기만!": the folded card as wide as the cover over it, under it; it ran from the
             // window's edge to the middle, wider than the cover on both sides. Q2's same width as the strip is undone)
             // (at least TWO_COL_M from the window's edge where the cover reaches it)
-            card = Box(maxOf(cover.l, pane.l + m2), r.strip.t, cover.r, r.strip.t + PlateauRows.FOLD_H)
+            // (§1: the strip off, the folded card's foot on the card's foot line, the bottom)
+            val foldT = if (r.stripOn) r.strip.t else r.card.b - PlateauRows.FOLD_H
+            card = Box(maxOf(cover.l, pane.l + m2), foldT, cover.r, foldT + PlateauRows.FOLD_H)
             // (2.9.4, user 12-14 "지금 재생중 정렬" and "ㅇㅇ" to the mockup: the strip starts 2 × TWO_COL_M after the card,
             // no empty middle between them; its right end as before. Was 2.5.0 Q2: from the middle + TWO_COL_M)
             val rightCol = mid + m2
@@ -752,7 +763,7 @@ object Layout {
             // 폴드 울트라's cover screen, and Aa / Sing with it: Ally QA 12-06. 2.10.2, user 12-14 "이제 가로 가사칸 먹는게
             // 이상한데" (2.9.4 had kept the lines in the right half, an empty band between the cover and them): the lines
             // take the strip's width, their first letter (LINE_IN into the text box) where the strip's own cover is, STRIP_ART_IN in)
-            lyricsBox = Box(strip.l + STRIP_ART_IN - LyricsLook.LINE_IN - LyricsLook.BIG_PAD, lyricsTop, strip.r + PANEL_IN, strip.t - 8f)
+            lyricsBox = Box(strip.l + STRIP_ART_IN - LyricsLook.LINE_IN - LyricsLook.BIG_PAD, lyricsTop, strip.r + PANEL_IN, if (r.stripOn) strip.t - 8f else r.card.b)
         }
         // (old wide lyrics: ≡ Aa Sing in one row with the player's ⋮, ending just left of its dots, on its middle;
         // diff item 25: Sing ran under ⋮)
@@ -828,7 +839,7 @@ object Layout {
             // (0.0.7 feedback 6, "중침": beside the cover the queue and the song info keep PANEL_IN from the window's middle,
             // as 0.20.0, their outer side QUEUE_SIDE as the plateau's; until 0.0.7 they came QUEUE_SIDE from the middle)
             sheetPanel = Box(panel.l + (if (r.form == Classic.Form.TWO_COL && !tablet) PANEL_IN - QUEUE_SIDE else 0f), queueTop(r.more), panel.r, panel.b), queueAlpha = p.sheet, raise = 0f,
-            strip = lerp(r.strip, strip, l), stripAlpha = 1f, stripWide = 1f,
+            strip = lerp(r.strip, strip, l), stripAlpha = if (r.stripOn) 1f else 0f, stripWide = 1f,
             more = r.more, moreAlpha = 1f,
             stage = stage, stageMelt = melt,
             // (old pane2Alpha: the second pane fades in over the last 70 % of its way in)

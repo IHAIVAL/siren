@@ -572,6 +572,16 @@ private fun Playback(m: BrowseModel) {
             GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
     }
     Caption(stringResource(R.string.plateau_face_note))
+    // (now-playing bar §1, user's card 12-20 02:27 KST: the 재생 중 strip, auto / always on / always off)
+    var strip by remember { mutableStateOf(Looks.strip) }
+    Group(stringResource(R.string.now_strip)) {
+        listOf(com.oneuibook.siren.next.layout.StripShow.AUTO to R.string.now_strip_auto, com.oneuibook.siren.next.layout.StripShow.ON to R.string.now_strip_on,
+            com.oneuibook.siren.next.layout.StripShow.OFF to R.string.now_strip_off).forEachIndexed { i, (k, name) ->
+            if (i > 0) GroupSeparator()
+            Option(stringResource(name), strip == k) { strip = k; Looks.setStrip(m.prefs, k) }
+        }
+    }
+    Caption(stringResource(R.string.now_strip_note))
     CanvasGroup(m)
     CanvasAmbientGroup(m)
     Group(null) {
