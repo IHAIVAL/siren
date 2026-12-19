@@ -919,17 +919,20 @@ object SelfTest {
      * taken. Never a file name or a song's name.
      */
     private fun myMotion(app: SirenApp, now: Track?) {
-        val it = add("player", "my motion: the user's own moving covers on this device")
+        val it = add("player", "my motion: the user's own covers on this device (videos and, 3.3.0, photos)")
         val t0 = SystemClock.elapsedRealtime()
         val store = app.myMotion
         val (clips, songs, albums) = runCatching { store.counts() }.getOrDefault(Triple(0, 0, 0))
+        val (photos, kept) = runCatching { store.photoCounts() }.getOrDefault(0 to 0)
         val bytes = runCatching { store.bytes() }.getOrDefault(0L)
+        val photoBytes = runCatching { store.photoBytes() }.getOrDefault(0L)
         val playing = now?.let { t ->
-            val c = store.clipFor(t) ?: return@let "none"
-            (if (store.songClip(t) != null) "song's own" else "album's") + ", " + (if (c.onCover) "square" else "tall") +
-                (if (store.coverKey(t) != null) ", cover from its first picture" else "")
+            val (own, kind, shape) = store.what(t) ?: return@let "none"
+            (if (own) "song's own" else "album's") + ", " + kind.name.lowercase() + " " + shape +
+                (if (store.coverKey(t) != null) ", cover of it" else "") + (if (t.id in store.hides.value) ", no Canvas over it" else "")
         } ?: "-"
-        val line = "$clips videos (${"%.1f".format(bytes / (1024.0 * 1024.0))} MB), $songs songs, $albums albums; song playing: $playing; last refused: ${store.lastRefusal ?: "-"}"
+        val line = "$clips videos (${"%.1f".format(bytes / (1024.0 * 1024.0))} MB), $photos photo crops of $kept photos (${"%.1f".format(photoBytes / (1024.0 * 1024.0))} MB), " +
+            "$songs songs, $albums albums; song playing: $playing; last refused: ${store.lastRefusal ?: "-"}"
         it.done("INFO", line, null, SystemClock.elapsedRealtime() - t0)
     }
 

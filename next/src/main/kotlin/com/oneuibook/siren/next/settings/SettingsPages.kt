@@ -750,14 +750,20 @@ private fun MyMotionGroup() {
     val store = app.myMotion
     val changes by store.changes.collectAsState()
     val list = remember(changes) { store.list() }
-    val total = remember(changes) { store.bytes() }
+    val total = remember(changes) { store.bytes() + store.photoBytes() }
     val look = com.oneuibook.siren.next.browse.LocalLook.current
     val removed = stringResource(R.string.my_motion_removed)
     Group(stringResource(R.string.my_motion_settings)) {
         if (list.isEmpty()) GroupRow(stringResource(R.string.my_motion_settings_empty), BIcon.VIDEO)
         list.forEachIndexed { i, e ->
             if (i > 0) GroupSeparator()
-            val shape = stringResource(if (e.shape == com.oneuibook.siren.next.art.MyMotionGate.Shape.SQUARE) R.string.my_motion_shape_square else R.string.my_motion_shape_tall)
+            // (3.3.0 E6: photos and videos, each with its shape)
+            val shape = stringResource(when (e.photo) {
+                com.oneuibook.siren.next.art.MyCoverGate.Shape.SQUARE -> R.string.my_cover_shape_photo_square
+                com.oneuibook.siren.next.art.MyCoverGate.Shape.TALL -> R.string.my_cover_shape_photo_tall
+                com.oneuibook.siren.next.art.MyCoverGate.Shape.WIDE -> R.string.my_cover_shape_photo_wide
+                null -> if (e.shape == com.oneuibook.siren.next.art.MyMotionGate.Shape.SQUARE) R.string.my_cover_shape_video_square else R.string.my_cover_shape_video_tall
+            })
             val kind = stringResource(if (e.album) R.string.my_motion_kind_album else R.string.my_motion_kind_song, shape, sizeText(e.bytes))
             GroupRow(e.label.ifEmpty { kind }, if (e.album) BIcon.ALBUM else BIcon.NOTE, kind, trailing = {
                 com.oneuibook.siren.next.browse.Icon(BIcon.CLOSE, look.text2, Modifier.size(40.dp).testTag("my_motion_remove:" + e.key)

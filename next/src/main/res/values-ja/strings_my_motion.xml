@@ -65,8 +65,6 @@
     <string name="cover_edit_note_tall">Canvasの位置に全体が表示されます。点線の正方形は、正方形しか入らない場所(下のバー、一覧、ウィジェット)に表示される部分です。</string>
     <string name="cover_edit_note_wide">中央の正方形がカバーです。広い画面では両側がそのまま続きます。</string>
     <string name="cover_edit_small">切り抜きが小さすぎます。短い辺は480px以上必要です。</string>
-    <string name="my_cover_kind_photo_song">曲 · %1$s · %2$s</string>
-    <string name="my_cover_kind_photo_album">アルバム · %1$s · %2$s</string>
     <string name="my_cover_shape_photo_square">写真・正方形</string>
     <string name="my_cover_shape_photo_tall">写真・縦長</string>
     <string name="my_cover_shape_photo_wide">写真・横長</string>

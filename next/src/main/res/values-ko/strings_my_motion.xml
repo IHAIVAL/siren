@@ -65,8 +65,6 @@
     <string name="cover_edit_note_tall">Canvas 자리에 전체가 나와요. 점선 네모는 네모만 들어가는 곳(하단 바, 목록, 위젯)에 나오는 부분이에요.</string>
     <string name="cover_edit_note_wide">가운데 네모가 커버예요. 넓은 화면에서는 양옆이 그대로 이어져요.</string>
     <string name="cover_edit_small">잘린 부분이 너무 작아요. 짧은 변이 480px 이상이어야 해요.</string>
-    <string name="my_cover_kind_photo_song">곡 · %1$s · %2$s</string>
-    <string name="my_cover_kind_photo_album">앨범 · %1$s · %2$s</string>
     <string name="my_cover_shape_photo_square">사진, 정사각형</string>
     <string name="my_cover_shape_photo_tall">사진, 세로</string>
     <string name="my_cover_shape_photo_wide">사진, 가로</string>

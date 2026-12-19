@@ -166,6 +166,14 @@ class MyMotionStore(
         return record.bind(k)?.let { clipOf(it.clip) ?: stillOf(it.clip) }
     }
 
+    /** 3.3.0 E6, the self test: what [t] shows of the user's: (its own or its album's, video or photo, its shape); null: none. */
+    fun what(t: Track): Triple<Boolean, Kind, String>? {
+        val (k, b) = bindOf(t) ?: return null
+        val own = !k.startsWith("a:")
+        record.pic(b.clip)?.let { return Triple(own, Kind.PHOTO, it.shape.key) }
+        return record.clip(b.clip)?.let { Triple(own, Kind.VIDEO, it.shape.key) }
+    }
+
     /** 3.3.0 E3: what is bound to [t] itself ([album] false) or to its album: video or photo; null: nothing. */
     fun kindOf(t: Track?, artist: String, album: String, forAlbum: Boolean): Kind? {
         val b = if (!forAlbum) t?.let { songBind(it) }?.second else Keys.album(artist, album)?.let { record.bind(it) }?.takeIf { kept(it.clip) }
