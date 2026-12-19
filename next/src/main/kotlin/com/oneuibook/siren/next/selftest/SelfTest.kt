@@ -153,6 +153,7 @@ object SelfTest {
         phase = "player"; notifyUi()
         player(a, app)
         art(app, now)
+        myMotion(app, now)
         phase = "round"; notifyUi()
         Round(RunEnv(a)).full(app.store.value.track != null)
         phase = "playback"; notifyUi()
@@ -910,6 +911,26 @@ object SelfTest {
         val line = (mine ?: known).line() + "; " + (webMine ?: webKnown) + "; kept $with"
         val webFound = (webMine ?: webKnown).let { l -> l.startsWith("web: motion") }
         it.done(if (known.found || mine?.found == true || webFound) "INFO" else "WARN", line, sb.toString(), SystemClock.elapsedRealtime() - t0)
+    }
+
+    /**
+     * 3.2.0 C6 (docs/CUSTOM_MOTION_PLAN.md 8): the user's own moving covers: how many videos, songs and albums, their
+     * bytes, whether the song playing has one (its own or its album's, its shape) and why the last picked file was not
+     * taken. Never a file name or a song's name.
+     */
+    private fun myMotion(app: SirenApp, now: Track?) {
+        val it = add("player", "my motion: the user's own moving covers on this device")
+        val t0 = SystemClock.elapsedRealtime()
+        val store = app.myMotion
+        val (clips, songs, albums) = runCatching { store.counts() }.getOrDefault(Triple(0, 0, 0))
+        val bytes = runCatching { store.bytes() }.getOrDefault(0L)
+        val playing = now?.let { t ->
+            val c = store.clipFor(t) ?: return@let "none"
+            (if (store.songClip(t) != null) "song's own" else "album's") + ", " + (if (c.onCover) "square" else "tall") +
+                (if (store.coverKey(t) != null) ", cover from its first picture" else "")
+        } ?: "-"
+        val line = "$clips videos (${"%.1f".format(bytes / (1024.0 * 1024.0))} MB), $songs songs, $albums albums; song playing: $playing; last refused: ${store.lastRefusal ?: "-"}"
+        it.done("INFO", line, null, SystemClock.elapsedRealtime() - t0)
     }
 
     /**
