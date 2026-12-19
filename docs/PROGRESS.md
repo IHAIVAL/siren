@@ -6293,3 +6293,13 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
   - [ ] Canvas가 있는 곡에 넣으면 내 영상, 빼면 Canvas로 돌아옴
   - [ ] 내 기기 음악 곡에 넣기, 앱을 껐다 켜도 남음, Canvas "지우기" 뒤에도 남음
   - [ ] 반복 지점의 멈칫이 거슬리는지
+
+### 3.2.0 벅스 가사 출처 삭제 (12-20, 사용자 "웹 출처에 벅스 지우라니까")
+
+- 채우기 출처에서 벅스를 뺌: `lyrics/Bugs.kt`(Bugs, BugsFill) 삭제, `Fill.default`에서 제외, 설정 > 가사 목록(`LyricsPrefs.FILL`)과 이름·문자열
+  `lyr_src_bugs`(3개 언어) 삭제, 출처 정보의 "Bugs" 표시 삭제, 벅스만 쓰던 쿠키 보관(`LyricsHttp.URL`) 삭제. 저장된 순서에 `bugs`가 있어도 무시되고,
+  0.0.7 기본 순서로 저장된 것은 여전히 새 기본으로 바뀜(`FILL_007`은 벅스 빼고 비교).
+- 전에 벅스가 주거나 채운 저장 가사(`Bugs`, `Bugs · …`)는 한 번 다시 찾음(`LyricsStore.fromBugs`). 웹 검색 결과에서 벅스 페이지는 전처럼 건너뜀.
+- 테스트: 새 `FillTest.bugsIsNoLongerASource`, `LyricsLookupTest.keptBugsLyricsAreLookedUpAgain`. 지운 기능의 테스트 정리: `FillTest.bugsSyncedWithKoreanUnderTheOriginal`,
+  `LyricsInfoTest`의 Bugs 한 줄. 기대값 변경(사용자 요청): `SettingsTest` 3개(순서·줄·켜기에서 bugs 대신 다른 출처), `FillTest` 기본 출처 목록.
+  전체 단위 테스트 1,516개 통과(네트워크 18개 건너뜀).
