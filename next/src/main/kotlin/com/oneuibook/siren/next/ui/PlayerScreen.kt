@@ -415,8 +415,10 @@ fun PlayerScreen(
         // album's (MyMotionStore.clipFor); the settings' switches are not theirs, the ⋮ "Canvas 잠시 끄기" stills it too)
         val myClips by app.myMotion.ready.collectAsState()
         val myShown = if (com.oneuibook.siren.next.settings.CanvasLook.offForNow) emptyMap() else myClips
-        val clips = remember(canvasShown, motionShown, motionFirst, myShown) {
-            com.oneuibook.siren.next.art.ClipOrder.shown(canvasShown, motionShown, myShown, motionFirst, phoneSide = false)
+        // (3.3.0 E4: a song a photo of the user's stands for plays no Canvas or Apple clip over it)
+        val myPhotos by app.myMotion.hides.collectAsState()
+        val clips = remember(canvasShown, motionShown, motionFirst, myShown, myPhotos) {
+            com.oneuibook.siren.next.art.ClipOrder.shown(canvasShown, motionShown, myShown, motionFirst, phoneSide = false, hide = myPhotos)
         }
         val coverPicked by app.canvas.covers.collectAsState()
         val clipShow = rememberClipShow(app.clips)
@@ -430,8 +432,8 @@ fun PlayerScreen(
         // keep it. 2.9.1, user 12-14 "커버 가로화면에서는 애니메이션 커버 작동 안하네" and "ㅇㅇ" to "움직이는 커버만 가로에서도":
         // the moving cover plays there, on the cover. Was: no clip at all on its side)
         // (3.2.0 C2: a square one of the user's plays there too, on the cover; a tall one is a Canvas's place: not there)
-        val clipsHere = if (kind == WindowKind.PHONE_SIDE) remember(motionShown, myShown) {
-            com.oneuibook.siren.next.art.ClipOrder.shown(canvasShown, motionShown, myShown, motionFirst, phoneSide = true)
+        val clipsHere = if (kind == WindowKind.PHONE_SIDE) remember(motionShown, myShown, myPhotos) {
+            com.oneuibook.siren.next.art.ClipOrder.shown(canvasShown, motionShown, myShown, motionFirst, phoneSide = true, hide = myPhotos)
         } else clips
         val shownClip = shownId?.let { clipsHere[it] }
         val clipOpen = motion.open.value > 0.001f && power?.isPowerSaveMode != true

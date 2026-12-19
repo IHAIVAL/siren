@@ -23,13 +23,9 @@ import java.util.concurrent.ExecutorService
  */
 class Art(
     val cover: Bitmap, val palette: Palette, val sheet: com.oneuibook.siren.next.look.MirrorCanvas.Sheet? = null, val whole: Boolean = true,
-    /**
-     * 3.2.0 C2: the song's own cover where [cover] is another picture (the user's square moving cover's first picture,
-     * [TrackArtStore.artOf]); the home screen widget shows this one (user card 12-19 20:27 KST: lists and widgets keep
-     * the original cover). Null: [cover] is the song's own.
-     */
-    val plain: Bitmap? = null,
 )
+// (3.3.0 E5, user card 12-20 01:54 KST "재생 표시 전부 + 앨범 목록": the widget shows the user's cover too; the song's own
+// cover kept apart for it (3.2.0's Art.plain) is gone)
 
 /**
  * Makes [Art] for the playing track and the next two ahead (§3.2), so a song change swaps cover, mirror, background and
@@ -78,10 +74,17 @@ class TrackArtStore(
 
     /**
      * 3.2.0 C2 (docs/CUSTOM_MOTION_PLAN.md 5; user card 12-19 20:27 KST "첫 장면으로 바꾸기"): the picture the player
-     * shows for a song in place of its cover (a square moving cover of the user's own: its first picture), so the cover,
-     * its mirror, the background and the bottom bar's picture are of the clip; null: the song's [Track.artUrl].
+     * shows for a song in place of its cover (a square moving cover of the user's own: its first picture; 3.3.0 a cover
+     * photo of theirs), so the cover, its mirror, the background, the bottom bar's picture and the widget's are of it;
+     * null: the song's [Track.artUrl].
      */
     @Volatile var artOf: ((Track) -> String?)? = null
+
+    /**
+     * 3.3.0 E4 (docs/COVER_EDIT_PLAN.md 3): for a cover [artOf] gave, the whole picture it is the middle square of (the
+     * user's wide cover photo), so its mirror sheet has the picture's own sides beside the cover, as a video's; null: none.
+     */
+    @Volatile var wideOf: ((String) -> Bitmap?)? = null
 
     /** The address of the picture [t] is shown with. */
     private fun urlOf(t: Track): String? = artOf?.let { f -> runCatching { f(t) }.getOrNull() } ?: t.artUrl
@@ -108,25 +111,22 @@ class TrackArtStore(
     @Synchronized
     private fun request(t: Track, urgent: Boolean = false) {
         val url = urlOf(t) ?: return
-        // (the song's own cover, for the widget, when the player shows another picture)
-        val own = t.artUrl?.takeIf { it != url }
         if (memory.get(t.id)?.whole == true) return
         if (!pending.add(t.id)) { if (urgent) bump(t.id); return }
         quick.execute {
             val read = runCatching { first(url) }.getOrNull()
             if (read == null) { synchronized(this) { pending.remove(t.id) }; return@execute }
-            val plain = own?.let { o -> runCatching { pictureOf(o)?.cover }.getOrNull() }
             val first = read.art
-            if (first.whole) { publish(t.id, Art(first.cover, first.palette, first.sheet, plain = plain)); synchronized(this) { pending.remove(t.id) }; return@execute }
+            if (first.whole) { publish(t.id, Art(first.cover, first.palette, first.sheet)); synchronized(this) { pending.remove(t.id) }; return@execute }
             // (G11: the cover goes out with a mirror of its own from the first moment)
             val fast = runCatching { sheetOf(first.cover, read.wide, com.oneuibook.siren.next.look.MirrorCanvas.QUICK_CELL) }.getOrNull()
-            publish(t.id, Art(first.cover, first.palette, fast, whole = false, plain = plain))
-            queueSheet(Job(t.id, url, first.cover, first.palette, read.wide, plain), urgent)
+            publish(t.id, Art(first.cover, first.palette, fast, whole = false))
+            queueSheet(Job(t.id, url, first.cover, first.palette, read.wide), urgent)
         }
     }
 
     /** A song's full sheet still to be made ([wide]: the video's picture its cover was cut from). */
-    private class Job(val id: TrackId, val url: String, val cover: Bitmap, val palette: Palette, val wide: Bitmap?, val plain: Bitmap? = null)
+    private class Job(val id: TrackId, val url: String, val cover: Bitmap, val palette: Palette, val wide: Bitmap?)
 
     /** The mirror sheet of [cover]; of a video's cover, with its picture [wide], the one with the picture's own sides. */
     private fun sheetOf(cover: Bitmap, wide: Bitmap?, cell: Int) = if (wide != null) buildWide(wide, cell) else build(cover, cell)
@@ -152,7 +152,7 @@ class TrackArtStore(
         // (a song no longer the playing one or ahead of it: its sheet is not made, so ⏭ after ⏭ never waits behind it)
         if (synchronized(this) { job.id !in needed }) { synchronized(this) { pending.remove(job.id) }; return }
         val sheet = runCatching { sheetOf(job.cover, job.wide, com.oneuibook.siren.next.look.MirrorCanvas.CELL) }.getOrNull()
-        if (sheet != null) publish(job.id, Art(job.cover, job.palette, sheet, plain = job.plain))
+        if (sheet != null) publish(job.id, Art(job.cover, job.palette, sheet))
         synchronized(this) { pending.remove(job.id) }
         // (written after the songs waiting for their art: the file is for the next time)
         sheet?.let { sh -> io.execute { runCatching { saveSheet(job.url, sh) } } }
@@ -170,7 +170,9 @@ class TrackArtStore(
     }
 
     private fun pictureOf(url: String): Picture? =
-        if (com.oneuibook.siren.next.local.LocalArt.isLocal(url)) local?.invoke(url)?.let { Picture(it, null) } else decode(url)
+        if (com.oneuibook.siren.next.local.LocalArt.isLocal(url)) local?.invoke(url)?.let { Picture(it, wideOfLocal(url)) } else decode(url)
+
+    private fun wideOfLocal(url: String): Bitmap? = wideOf?.let { f -> runCatching { f(url) }.getOrNull() }?.takeIf { it.width > it.height }
 
     /** A cover as it was read; [wide]: the video's picture it is the middle square of (its 16:9 band), else null. */
     private class Picture(val cover: Bitmap, val wide: Bitmap?)
@@ -302,8 +304,7 @@ class TrackArtStore(
             val url = synchronized(this) { farWanted.removeFirstOrNull().also { if (it == null) farBusy = false } } ?: return
             val made = runCatching {
                 if (hasSheet(url)) return@runCatching false
-                val pic = if (com.oneuibook.siren.next.local.LocalArt.isLocal(url)) Picture(local?.invoke(url) ?: return@runCatching false, null)
-                    else decode(url) ?: return@runCatching false
+                val pic = pictureOf(url) ?: return@runCatching false
                 val sheet = sheetOf(pic.cover, pic.wide, com.oneuibook.siren.next.look.MirrorCanvas.CELL)
                 // (the song came near meanwhile and its own sheet was written: that one stays)
                 if (hasSheet(url)) return@runCatching false

@@ -205,8 +205,10 @@ class PlayerMenus(
         e += MenuEntry(str(R.string.up_next), BIcon.LIST) { openQueue() }
         // (Canvas, T3: on every screen, only for a song with a clip; the two-column player has no tap for it)
         // (2.9.5: a Canvas clip under the Canvas setting, a moving cover under its own switch)
-        val canvasHere = app.canvas.ready.value[t.id] != null && com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
-        val motionHere = app.motion.ready.value[t.id] != null && com.oneuibook.siren.next.settings.Looks.appleMotion &&
+        // (3.3.0 E4: none over a photo of the user's)
+        val photo = t.id in app.myMotion.hides.value
+        val canvasHere = !photo && app.canvas.ready.value[t.id] != null && com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
+        val motionHere = !photo && app.motion.ready.value[t.id] != null && com.oneuibook.siren.next.settings.Looks.appleMotion &&
             !com.oneuibook.siren.next.settings.CanvasLook.offForNow
         // (3.2.0 C2: the user's own moving cover too, under the ⋮ "Canvas 잠시 끄기" only)
         val myHere = app.myMotion.ready.value[t.id] != null && !com.oneuibook.siren.next.settings.CanvasLook.offForNow

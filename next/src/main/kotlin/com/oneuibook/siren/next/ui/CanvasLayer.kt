@@ -250,6 +250,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         player?.release(); player = null
         surface?.release(); surface = null; texture = null
         reader?.cancel(); reader = null
+        stillJob?.cancel(); stillJob = null
         frames = null; frameAt = -1
         clip = null
         holdJob?.cancel(); holdJob = null
@@ -261,7 +262,11 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     }
 
     /** The clip's picture now (b68 X1: the face the long press turns over), or null. */
-    fun snapshot(): androidx.compose.ui.graphics.ImageBitmap? = runCatching { sharp() ?: grab() }.getOrNull()?.asImageBitmap()
+    fun snapshot(): androidx.compose.ui.graphics.ImageBitmap? {
+        // (3.3.0 E4: a still-only clip's picture is the one shown)
+        if (clip?.stillOnly == true) return held
+        return runCatching { sharp() ?: grab() }.getOrNull()?.asImageBitmap()
+    }
 
     /** 2.0.1 R4: the view's picture read at the clip file's own size (it was read at the view's and drawn back soft). */
     private fun sharp(): Bitmap? {
@@ -286,7 +291,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
     private fun read(c: Clip) {
         val fh = (FRAME_W * c.h / c.w.toFloat()).toInt().coerceIn(4, 96)
         reader = scope.launch {
-            val got = withContext(Dispatchers.IO) { players.frames(c.file, FRAME_EVERY_MS, FRAME_W, fh) }
+            val got = withContext(Dispatchers.IO) { if (c.stillOnly) stillFrames(c.file, FRAME_W, fh) else players.frames(c.file, FRAME_EVERY_MS, FRAME_W, fh) }
             if (clip?.file != c.file) return@launch
             framesRead++
             // (b84, user 12-12 "앰비언트 모든 화면에서 실시간 제거하고 걍 평균값 블러 하나만 띄우기": the frames averaged into one,
@@ -384,6 +389,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
 
     private fun openIfReady() {
         val c = clip ?: return
+        if (c.stillOnly) { showStill(c); return }
         if (player != null || (players.needsSurface && surface == null)) return
         val p = players.make()
         player = p
@@ -401,7 +407,48 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         p.play(playing)
     }
 
+    /**
+     * 3.3.0 E4 (docs/COVER_EDIT_PLAN.md 3, user card 12-20 01:41 KST "B. 모양 그대로도"): a still-only clip (the user's tall
+     * cover photo) opens no player: its picture is held where a clip's last picture would be, for good, and comes in as a
+     * clip's first picture does (over what was held, or from the cover).
+     */
+    private fun showStill(c: Clip) {
+        val have = stills[c.file]
+        if (have == null) {
+            if (stillJob?.isActive == true) return
+            stillJob = scope.launch {
+                val pic = withContext(Dispatchers.IO) { c.still?.let { f -> runCatching { readStill(f) }.getOrNull() } } ?: return@launch
+                if (clip?.file != c.file) return@launch
+                stills[c.file] = pic
+                showStill(c)
+            }
+            return
+        }
+        holdJob?.cancel(); holdJob = null
+        val over = held != null && heldClip?.file != c.file
+        ClipTrace.first(c.file.nameWithoutExtension, 0L)
+        held = have; heldClip = c
+        scope.launch {
+            if (over || shown.value < 1f) {
+                // (in over what was there, as a clip's first picture comes in)
+                if (shown.value < 1f) launch { shown.animateTo(1f, tween(SWITCH_MS, easing = PlayerMotion.EASE)) }
+            }
+            fresh.snapTo(1f)
+        }
+    }
+
+    private var stillJob: Job? = null
+
     companion object {
+        /** 3.3.0 E4: a still picture's one tiny frame ([w] × [h], ARGB) for its glow, as a clip's frames are read. */
+        internal fun stillFrames(f: File, w: Int, h: Int): List<IntArray>? = runCatching {
+            val b = android.graphics.BitmapFactory.decodeFile(f.absolutePath) ?: return@runCatching null
+            val small = Bitmap.createScaledBitmap(b, w, h, true)
+            val px = IntArray(w * h)
+            small.getPixels(px, 0, w, 0, 0, w, h)
+            listOf(px)
+        }.getOrNull()
+
         /**
          * b68 B2': a tiny frame's rows inside its picture, [cutT] / [cutB] of its height cut away above and under (rounded
          * inwards, so no band row is read); the frame itself when nothing is cut.
@@ -614,8 +661,9 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
     }
     val c = show.clip
     // (drawn whole until its first picture, when it is still empty: a view never drawn gets no surface to play into;
-    // over a held picture it comes in by [ClipShow.fresh], never quite 0 for the same reason)
-    if (c != null) Box(Modifier.placeTop(fit).clipped().graphicsLayer {
+    // over a held picture it comes in by [ClipShow.fresh], never quite 0 for the same reason; 3.3.0 E4: a still-only clip
+    // has no view, its picture is the held one)
+    if (c != null && !c.stillOnly) Box(Modifier.placeTop(fit).clipped().graphicsLayer {
         val fr = show.fresh.value
         alpha = if (show.shown.value < 0.001f) 1f else if (fr >= 1f) k().coerceIn(0f, 1f) else (k() * fr).coerceIn(0.004f, 1f)
     }) {

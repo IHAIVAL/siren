@@ -9,7 +9,15 @@ import com.oneuibook.siren.next.state.TrackId
  * "폰 가로만!!"): there only clips in the cover's own place, Apple's and the user's square ones.
  */
 object ClipOrder {
-    fun shown(canvas: Map<TrackId, Clip>, apple: Map<TrackId, Clip>, mine: Map<TrackId, Clip>, appleFirst: Boolean, phoneSide: Boolean): Map<TrackId, Clip> =
-        if (phoneSide) apple + mine.filterValues { it.onCover }
-        else (if (apple.isEmpty()) canvas else if (appleFirst) canvas + apple else apple + canvas) + mine
+    /**
+     * [hide] (3.3.0 E4): songs a photo of the user's stands for: no Canvas or Apple clip plays over it (its square is the
+     * cover; a tall one is in [mine] as a still-only clip, which a phone on its side does not show, the square there).
+     */
+    fun shown(canvas: Map<TrackId, Clip>, apple: Map<TrackId, Clip>, mine: Map<TrackId, Clip>, appleFirst: Boolean, phoneSide: Boolean,
+              hide: Set<TrackId> = emptySet()): Map<TrackId, Clip> {
+        val c = if (hide.isEmpty()) canvas else canvas - hide
+        val a = if (hide.isEmpty()) apple else apple - hide
+        return if (phoneSide) a + mine.filterValues { it.onCover }
+            else (if (a.isEmpty()) c else if (appleFirst) c + a else a + c) + mine
+    }
 }
