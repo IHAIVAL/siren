@@ -13,16 +13,15 @@
 - 끄면
   - 바가 없어지고, 플래토가 바가 있던 자리만큼 내려갑니다(플래토 아래 = 바의 아래 자리). 가사 미리보기는 플래토와 같이 내려가고 커버 아래 여백이 넓어집니다.
   - 대기열 버튼이 플래토 제목 줄의 ＋ 왼쪽에 생깁니다. 그림은 가사 화면의 대기열 칩과 같은 `Glyph.LIST`, 탭하면 대기열(`motion.openQueue()`).
-  - 재생 기기(아이콘 + 이름)는 플래토 안으로 옮깁니다. 탭하면 출력 선택(지금 바의 아이콘과 같음). 자리는 아래 "재생 기기 자리"에서 고릅니다.
+  - 재생 기기(이름 + 아이콘)는 플래토의 가수 줄 오른쪽 끝으로 옮깁니다. 탭하면 출력 선택(지금 바의 아이콘과 같음).
 - 시안: `bar-off-phone.jpg`(폰), `bar-off-wave-off-fold-split.jpg`와 `bar-off-wave-off-zoom.jpg`(폴드 울트라 분할).
 
-재생 기기 자리(결정 대기):
+재생 기기 자리(결정: 가수 줄 오른쪽 끝):
 
-- 첫 시안은 음질 줄에서 음질 바로 뒤였습니다. 사용자 12-20 02:20 KST: "음질과 재생기기는 같은줄이면 안될거같은데" → 같은 줄은 하지 않습니다. `bar-off-phone.jpg`와 폴드 울트라 분할 시안 두 장의 기기 자리는 이 버려진 안입니다.
-- 가: 가수 줄 오른쪽 끝(이름 뒤 아이콘). 플래토 높이는 그대로. 가수 이름이 길면 가수 이름이 먼저 말줄임되고, 물결을 낮추는 `WaveLift`를 기기 글자 밑에도 적용해야 합니다.
-- 나: 음질 줄 바로 아래에 따로 한 줄, 가운데. 플래토가 한 줄(24dp쯤) 높아집니다.
-- 다: 조작 버튼 아래, 플래토 맨 아래에 한 줄, 가운데. 플래토가 한 줄 높아집니다. 긴 기기 이름도 줄 전체를 씁니다.
-- 시안: `bar-off-device-place.jpg`(폰, 세 안).
+- 결정(사용자 카드 12-20 02:23 KST): 가수 줄의 오른쪽 끝에 이름, 그 뒤에 아이콘. 오른쪽 끝은 남은 시간의 오른쪽 끝과 같은 선입니다. 플래토 높이는 그대로입니다.
+- 가수 이름과 겹치면 가수 이름이 먼저 말줄임됩니다(가정). 물결이 켜져 있으면 가수 이름 밑에서 물결을 낮추는 `WaveLift`를 기기 글자 밑에도 적용해야 합니다.
+- 버린 안: 음질 줄에서 음질 바로 뒤(사용자 02:20 KST "음질과 재생기기는 같은줄이면 안될거같은데"), 음질 줄 아래 한 줄, 플래토 맨 아래 한 줄. 세 자리 비교 그림은 `bar-off-device-place.jpg`(가 = 고른 안).
+- `bar-off-phone.jpg`, `bar-off-wave-off-fold-split.jpg`, `bar-off-wave-off-zoom.jpg`는 고른 자리로 다시 그렸습니다.
 
 가정으로 둔 것(사용자 확인 전):
 
@@ -34,7 +33,7 @@
 
 - `settings/Looks.kt`(새 키), `settings/SettingsPages.kt`의 `set_player_screen` 그룹, 문자열 3개 언어.
 - `layout/Classic.kt`(각 형태의 `stripH`와 `STRIP_DOCK_GAP`), `layout/PlayerLayout.kt`(`strip`, `sheetTravel`, `STRIP_PEEK`: 대기열 시트의 머리가 바였음).
-- `layout/PlateauRows.kt`(`Part.ACTIONS`에 버튼 하나 더, `Part.QUALITY` 옆 `Part.DEVICE`), `ui/Plateau.kt`(`Actions`, `OutputChip`, `FitLabel`).
+- `layout/PlateauRows.kt`(`Part.ACTIONS`에 버튼 하나 더, 가수 줄 오른쪽에 `Part.DEVICE`), `ui/Plateau.kt`(`Actions`, `OutputChip`, `FitLabel`).
 - `ui/PlayerScreen.kt` 1177행 근처(바를 그리는 곳, 바의 밀어 올리기).
 
 ## 2. 재생바 물결 끄기 (선택 사항)
