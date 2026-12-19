@@ -492,15 +492,18 @@ object ClipStrip {
     /** The long side of a clip's still (b67 N2/N3), px. */
     const val STILL_MAX = 720
 
-    /** Writes [src]'s first picture to [dst] as a JPEG, its long side at most [STILL_MAX]; false when it could not. */
-    fun firstPicture(src: File, dst: File): Boolean {
+    /**
+     * Writes [src]'s first picture to [dst] as a JPEG, its long side at most [maxPx] ([STILL_MAX]; a custom moving cover's
+     * picture for the player's cover is larger, MyMotionStore); false when it could not.
+     */
+    fun firstPicture(src: File, dst: File, maxPx: Int = STILL_MAX): Boolean {
         val r = android.media.MediaMetadataRetriever()
         try {
             r.setDataSource(src.absolutePath)
             val w = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: return false
             val h = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: return false
             if (w <= 0 || h <= 0) return false
-            val k = minOf(1f, STILL_MAX / maxOf(w, h).toFloat())
+            val k = minOf(1f, maxPx / maxOf(w, h).toFloat())
             val bm = r.getScaledFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, (w * k).toInt().coerceAtLeast(1), (h * k).toInt().coerceAtLeast(1))
                 ?: return false
             try { dst.outputStream().use { o -> return bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, o) } } finally { bm.recycle() }

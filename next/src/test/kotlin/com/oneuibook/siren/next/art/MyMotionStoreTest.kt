@@ -1,0 +1,171 @@
+package com.oneuibook.siren.next.art
+
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+import java.nio.file.Files
+
+/**
+ * 3.2.0 C1 (docs/CUSTOM_MOTION_PLAN.md 4): the user's own moving covers bound, changed and taken off; one file per video;
+ * files no bind uses cleared; kept over a restart; album keys with Hangul and kana; the same song by name within 3 s.
+ */
+@RunWith(RobolectricTestRunner::class)
+class MyMotionStoreTest {
+    private class Rig(val root: File = Files.createTempDirectory("mymotion").toFile()) {
+        val dir = File(root, "my_motion")
+        val covers = File(root, "covers")
+        val record = File(root, "keep/my_motion.json")
+        var now = 1_000L
+        var w = 1080; var h = 1080; var ms = 10_000L; var mime = "video/avc"
+        var pics = 0
+        fun store() = MyMotionStore(dir, covers, record, { it.run() },
+            probe = { MyMotionGate.Probe(mime, w, h, ms, (ms * 30 / 1000).toInt(), false) },
+            strip = { s, d -> s.copyTo(d, true); intArrayOf(w, h) },
+            firstPicture = { _, d, _ -> pics++; d.writeBytes(byteArrayOf(1, 2)); true },
+            judge = { null },
+            clock = { now })
+        val store = store()
+        fun stage(bytes: ByteArray) = store.stage { bytes.inputStream() }
+    }
+
+    private fun sp(x: String, title: String = "Lemon", artist: String = "米津玄師", album: String = "STRAY SHEEP", ms: Long = 255_000) =
+        Track(TrackId.of(Source.SPOTIFY, x), title, artist, album, ms)
+    private fun local(x: String, title: String = "Lemon", artist: String = "米津玄師", album: String = "STRAY SHEEP", ms: Long = 256_500) =
+        Track(TrackId.of(Source.LOCAL, x), title, artist, album, ms)
+
+    @Test fun aSquareBoundToASongIsItsClipOnTheCoverWithItsCover() {
+        val r = Rig()
+        val st = r.stage(byteArrayOf(1, 2, 3))
+        assertTrue(st.ok)
+        assertEquals(MyMotionStore.Put.OK, r.store.bindSong(sp("a"), st))
+        val c = r.store.clipFor(sp("a"))!!
+        assertTrue(c.onCover)
+        assertTrue(c.file.isFile); assertEquals(c.file.parentFile, r.dir)
+        assertNotNull(c.still)
+        val key = r.store.coverKey(sp("a"))!!
+        assertTrue(key.startsWith("file://" + r.covers.path + "/mm_"))
+        // (nothing of the stage is left)
+        assertEquals(listOf("${c.file.nameWithoutExtension}.jpg", c.file.name).sorted(), r.dir.list()!!.sorted())
+        r.store.follow(PlayerState(track = sp("a"), upNext = listOf(sp("b", title = "other"))))
+        assertEquals(setOf(sp("a").id), r.store.ready.value.keys)
+    }
+
+    @Test fun aTallClipIsNotOnTheCoverAndChangesNoCover() {
+        val r = Rig(); r.w = 1080; r.h = 1920
+        r.store.bindSong(sp("a"), r.stage(byteArrayOf(9)))
+        val c = r.store.clipFor(sp("a"))!!
+        assertFalse(c.onCover)
+        assertNull(r.store.coverKey(sp("a")))
+    }
+
+    @Test fun aRefusedFileIsNotKeptAndSaysWhy() {
+        val r = Rig(); r.ms = 52_000
+        val st = r.stage(byteArrayOf(1))
+        assertFalse(st.ok)
+        assertEquals(listOf(MyMotionGate.Rule.LENGTH), st.verdict!!.failed)
+        assertEquals(MyMotionStore.Put.NOT_STAGED, r.store.bindSong(sp("a"), st))
+        assertNull(r.store.clipFor(sp("a")))
+        assertEquals("lines: length", r.store.lastRefusal)
+        r.store.cancel()
+        assertTrue(r.dir.list()!!.isEmpty())
+        val empty = r.store.stage { ByteArray(0).inputStream() }
+        assertEquals(MyMotionStore.Refusal.READ, empty.refused)
+    }
+
+    @Test fun theSameVideoIsKeptOnceAndGoesWithItsLastBind() {
+        val r = Rig()
+        r.store.bindSong(sp("a"), r.stage(byteArrayOf(5, 5)))
+        r.store.bindSong(sp("b", title = "Flamingo"), r.stage(byteArrayOf(5, 5)))
+        assertEquals(1, r.dir.listFiles { f -> f.name.endsWith(".mp4") }!!.size)
+        assertEquals(Triple(1, 2, 0), r.store.counts())
+        r.store.unbindSong(sp("a"))
+        assertNull(r.store.clipFor(sp("a")))
+        assertNotNull(r.store.clipFor(sp("b", title = "Flamingo")))
+        assertEquals(1, r.dir.listFiles { f -> f.name.endsWith(".mp4") }!!.size)
+        r.store.unbindSong(sp("b", title = "Flamingo"))
+        assertTrue(r.dir.list()!!.isEmpty())
+        assertTrue(r.covers.list().orEmpty().isEmpty())
+    }
+
+    @Test fun changingASongsClipDropsTheOldFile() {
+        val r = Rig()
+        r.store.bindSong(sp("a"), r.stage(byteArrayOf(1)))
+        val first = r.store.clipFor(sp("a"))!!.file
+        val n0 = r.store.changes.value
+        r.store.bindSong(sp("a"), r.stage(byteArrayOf(2)))
+        val second = r.store.clipFor(sp("a"))!!.file
+        assertFalse(first == second)
+        assertFalse(first.exists())
+        assertTrue(r.store.changes.value > n0)
+    }
+
+    @Test fun keptOverARestartAndOrphansCleared() {
+        val r = Rig()
+        r.store.bindSong(sp("a"), r.stage(byteArrayOf(1)))
+        File(r.dir, "stray.mp4").writeBytes(byteArrayOf(1))
+        File(r.dir, "in.part").writeBytes(byteArrayOf(1))
+        File(r.covers, "mm_dead.jpg").writeBytes(byteArrayOf(1))
+        File(r.covers, "lalbum1.jpg").writeBytes(byteArrayOf(1)) // a local album's own cover: not ours
+        val again = r.store()
+        again.tidy()
+        assertNotNull(again.clipFor(sp("a")))
+        assertFalse(File(r.dir, "stray.mp4").exists())
+        assertFalse(File(r.dir, "in.part").exists())
+        assertFalse(File(r.covers, "mm_dead.jpg").exists())
+        assertTrue(File(r.covers, "lalbum1.jpg").exists())
+    }
+
+    @Test fun theSameSongOnAnotherSourceByNameAndLength() {
+        val r = Rig()
+        r.store.bindSong(sp("a"), r.stage(byteArrayOf(1)))
+        assertNotNull(r.store.clipFor(local("content://media/1")))
+        assertNull(r.store.clipFor(local("content://media/1", ms = 260_000)))
+        assertNull(r.store.clipFor(local("content://media/1", title = "Flamingo")))
+        // (a song's own clip comes before its album's)
+        r.store.bindAlbum("米津玄師", "STRAY SHEEP", r.stage(byteArrayOf(2)))
+        assertEquals(r.store.songClip(sp("a"))!!.file, r.store.clipFor(sp("a"))!!.file)
+        assertEquals(r.store.albumClip("米津玄師", "STRAY SHEEP")!!.file, r.store.clipFor(sp("z", title = "感電"))!!.file)
+    }
+
+    @Test fun albumKeysKeepHangulAndKanaAndTakeTheFirstArtist() {
+        assertEquals("a:아이유|꽃갈피", MyMotionStore.Keys.album("아이유", "꽃갈피"))
+        assertEquals("a:ヨルシカ|だから僕は音楽を辞めた", MyMotionStore.Keys.album("ヨルシカ, suis", "だから僕は音楽を辞めた (Deluxe)"))
+        assertNull(MyMotionStore.Keys.album("", "x"))
+        val r = Rig()
+        r.store.bindAlbum("아이유", "꽃갈피", r.stage(byteArrayOf(3)))
+        assertNotNull(r.store.clipFor(sp("q", "나의 옛날이야기", "아이유", "꽃갈피 ")))
+        assertNotNull(r.store.albumClip("아이유, 다른 가수", "꽃갈피"))
+        assertEquals(1, r.store.list().size)
+        assertTrue(r.store.list()[0].album)
+    }
+
+    @Test fun overTheTotalCapNothingIsKept() {
+        val r = Rig()
+        val big = ByteArray(1024)
+        val st = r.stage(big)
+        // (a stand-in of 1 GB already kept)
+        java.io.RandomAccessFile(File(r.dir, "0000.mp4"), "rw").use { it.setLength(MyMotionGate.TOTAL_CAP) }
+        assertEquals(MyMotionStore.Put.FULL, r.store.bindSong(sp("a"), st))
+        assertNull(r.store.clipFor(sp("a")))
+    }
+
+    @Test fun takingOffASongLeavesItsAlbum() {
+        val r = Rig()
+        r.store.bindAlbum("米津玄師", "STRAY SHEEP", r.stage(byteArrayOf(2)))
+        r.store.bindSong(sp("a"), r.stage(byteArrayOf(1)))
+        r.store.unbindSong(sp("a"))
+        assertEquals(r.store.albumClip("米津玄師", "STRAY SHEEP")!!.file, r.store.clipFor(sp("a"))!!.file)
+        r.store.unbindAlbum("米津玄師", "STRAY SHEEP")
+        assertNull(r.store.clipFor(sp("a")))
+    }
+}
