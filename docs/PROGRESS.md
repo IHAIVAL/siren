@@ -6166,3 +6166,13 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
 - [실기기] ① 자가 진단 "YouTube captions: a known video"가 PASS이고 player API 줄에 "Korean cues 43" 근처, watch page 줄은 0(served empty)인지.
   ② 米津玄師 Lemon(다른 출처 번역이 없을 때) 또는 공식 MV에 한국어 자막이 있는 곡: 출처 시트에 YouTube, 번역 줄이 밀리지 않는지.
   ③ Aa > 가사 직접 연결에 공식 MV 유튜브 링크: 자막이 싱크 가사로 들어오는지.
+
+### 위젯 개선 계획: Music Widget 참고 (12-19, `claude/project-thread-pfnhky`, 기준 `adf1d5` @f0477b5)
+
+사용자 12-19 17:48 KST Music Widget(`Uraaaaan/music-widget`) 릴리스 링크 + "위젯 참고". 계획만, 코드 없음: `docs/WIDGET_PLAN.md`.
+그 앱은 재사용 라이선스가 없어 README·릴리스 노트의 동작과 크기만 참고(소스·APK는 보지 않음).
+
+- 없는 것 중 권하는 것: A 2줄 모양(막대 + 지금 가사 한 줄, 간주 표시), B 2×2 작은 정사각 모양(최소 폭 낮춤), C 안정성·배터리
+  (채우기 간격 1~5초, 화면 켜짐·절전 복귀 때 다시 맞춤, 버튼 방송 전경 플래그).
+- 선택: D 커버 전체 모양, E 곡 바뀔 때 커버 페이드, F 앱에서 위젯 추가 버튼. 권하지 않음: 모양 24종·배경색·투명도. 보류: 잠금 화면 위젯.
+- 범위는 사용자 결정 대기. 결정 뒤 Opus 스레드가 구현.
