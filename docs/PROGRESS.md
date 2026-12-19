@@ -1859,13 +1859,14 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 - Robolectric의 `android-all-instrumented:14-robolectric-10818077-i7`(151MB)은 중계기로도 받지 못해 curl 재시도로 `~/.m2/repository`에 직접 받았습니다(SHA-1 확인).
 - 2026-11-30: `assembleRelease`의 lint vital이 쓰는 `com.android.tools.lint:lint-gradle:32.5.1`이 오프라인 캐시에 없어서(2차 A~E에서 확인 못 함) 중계기를 다시 켜고 `--offline` 없이 받았습니다.
 
-## 고정한 버전 (2026-11-29 공식 자료에서 확인)
+## 고정한 버전 (2026-11-29 공식 자료에서 확인, 12-05 Next에서 올림, 12-19 표 맞춤)
 
 | 도구 | 버전 | 근거 |
 | --- | --- | --- |
 | Gradle | 9.9.3 | services.gradle.org `versions/current`. 체크섬은 gradle.org/release-checksums |
-| AGP | 9.5.1 | developer.android.com AGP 릴리스 노트. 최소 Gradle 9.6.0, JDK 17, build-tools 36.0.0, 최대 API 37 |
-| Kotlin (KGP) | 2.4.21 | Maven Central 최신 안정판. AGP 9의 내장 Kotlin 사용, `buildscript` classpath로 고정(공식 "Migrate to built-in Kotlin" 문서 방식). 고정하지 않으면 AGP 9.5는 2.2.10을 씀 |
+| AGP | 9.5.3 | developer.android.com AGP 릴리스 노트. 최소 Gradle 9.6.0, JDK 17, build-tools 36.0.0, 최대 API 37 (11-29에 9.5.1, 12-05 Next `dba8e424`에서 9.5.3) |
+| Kotlin (KGP) | 2.5.0 | Maven Central 최신 안정판(11-29에 2.4.21, 12-05 Next `dba8e424`에서 2.5.0). AGP 9의 내장 Kotlin 사용, `buildscript` classpath로 고정(공식 "Migrate to built-in Kotlin" 문서 방식). 고정하지 않으면 AGP 9.5는 2.2.10을 씀 |
+| Compose BOM | 2026.12.00 | Google Maven. ui·foundation·animation·runtime 1.13.1 (12-19 확인: 최신 BOM, `docs/COMPOSE_113_PLAN.md`) |
 | JUnit | 4.13.2 | Maven Central |
 | Robolectric | 4.18.1 | Maven Central 최신 안정판. 테스트는 `@Config(sdk = 34)` |
 
@@ -6166,3 +6167,26 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
 - [실기기] ① 자가 진단 "YouTube captions: a known video"가 PASS이고 player API 줄에 "Korean cues 43" 근처, watch page 줄은 0(served empty)인지.
   ② 米津玄師 Lemon(다른 출처 번역이 없을 때) 또는 공식 MV에 한국어 자막이 있는 곡: 출처 시트에 YouTube, 번역 줄이 밀리지 않는지.
   ③ Aa > 가사 직접 연결에 공식 MV 유튜브 링크: 자막이 싱크 가사로 들어오는지.
+
+### 3.0.2 Compose 1.13 A·B·C (12-19, 브랜치 `claude/project-thread-t6se88`, adf1d5 @f0477b5 위)
+
+계획 `docs/COMPOSE_113_PLAN.md`(zg4g15) 5절. 사용자 카드 12-19 17:48 KST "터치음 끄기", 17:49 KST "A·B·C 함께 다음 테스트 빌드". 도구 변경 없음(이미 Compose 1.13.1).
+
+- A 터치음 끄기: `ui/Tap.kt`의 `QuietTaps` = `SoundEffectOnInteraction(enabled = false)`, `MainActivity`의 `setContent`가 `AppShell`을 한 번 감쌈.
+  `clickable`·`combinedClickable`(`tap`, `pressable`)이 휴대폰 "터치 소리"를 내던 것이 없어짐. 앱의 다른 창(가사 브라우저·로그인 Dialog)은 Compose 클릭이 아님.
+  테스트 `ui/QuietTapsTest` 2개: 감싸면 `tap`·`pressable` 두 번 눌러 소리 요청 0회, 안 감싸면 2회(테스트가 실패할 수 있음을 확인).
+- C `derivedStateOf` → `computedStateOf`: 계획의 목록 그대로(AppShell 2, Detail 2, AlbumMotion, AlbumHead, Library, Frame 2, Artist, LyricsView 2, Plateau, Parts 2).
+  Plateau(초 단위로 자른 재생 위치), Parts(레일 폭, 트랙 페이지 점)도 산술 몇 개라 바꿈. LyricsView의 `slot`은 줄 목록을 한 번 훑는 계산이지만 매 프레임 확인 때 한 번,
+  다시 그리기(줄이 바뀔 때만) 때 두 번이라 차이 없음. `vendor/lyrics-ui`는 그대로. 남은 `derivedStateOf`는 앱 코드에 없음.
+  계산 안에서 상태를 쓰는 곳 없음(쓰면 예외). 그리기·배치 단계의 읽기도 `SnapshotStateObserver`가 `IndirectState`로 같은 조건부 무효화를 함(1.13.1 소스 확인).
+- B 목록 미리 그리기: `browse/Frame.kt`의 `PAGE_CACHE = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f)`를 페이지 `LazyColumn`의 `cacheWindow`로.
+  1.13에서는 `rememberLazyListState(cacheWindow)`가 지원 중단이고 `LazyColumn` 인자가 맞는 자리. 레일은 기본값.
+  클라우드(Robolectric, 에뮬레이터 없음: KVM 없음)에서는 성능 차이를 잴 수 없음: 버린 탐침 테스트에서 지나간 줄이 남는 것(13 → 20줄)은 확인했지만
+  멈춘 상태의 앞쪽 미리 만들기는 Robolectric에서 돌지 않았고, 스크롤 프레임의 메인 스레드 시간은 기본값과 같았음(p50 1.6~2.1ms 둘 다).
+  → **B의 득실은 [실기기] 프레임 기록으로 판단. 나아지지 않거나 페이지 여는 게 느려지면 B 커밋(`058b61b`)만 되돌림.**
+- 문서: 위 "고정한 버전" 표를 실제 값(AGP 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00)으로 맞춤(계획 4절).
+- 클라우드 빌드 메모: jitpack.io가 막혀 InnerTubeX v0.7.0을 소스에서 `publishToMavenLocal -PGROUP=com.github.MetrolistGroup.innertubex -PPOM_ARTIFACT_ID=innertubex -PVERSION_NAME=v0.7.0 -x dokkaGeneratePublicationHtml`로 빌드.
+  Gradle 테스트 실행이 결과 XML을 쓴 뒤에도 끝나지 않는 일이 있어 결과는 XML로 읽음.
+- [실기기] ① 휴대폰 설정에서 "터치 소리"를 켜고 무음·진동이 아닌 상태로, 홈 카드·목록 줄·설정 항목·플레이어 버튼을 눌러 딸깍 소리가 하나도 없는지.
+  ② 폴드 울트라 펼친 화면과 태블릿에서 홈과 긴 플레이리스트를 위아래로 빠르게 스크롤: 설정 > 디버그 > 프레임 기록을 3.0.1과 이 빌드에서 같은 동작으로 받아 느린 프레임 비율 비교,
+  페이지를 열 때 늦어진 느낌이 없는지.
