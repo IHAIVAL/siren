@@ -14,7 +14,8 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
      * What an article gave: translated lines, or plain lines (a Korean song). [options]: each lyrics foldout's translated
      * lines when the song's part has several (TV ver. / Full ver., 3.0.1 N5); [pairs] is the longest of them.
      */
-    data class Match(val pairs: List<PageLine>, val plain: List<String>, val options: List<List<PageLine>> = listOf(pairs)) {
+    /** [url]: the article's address (3.0.1: the source sheet names namu.wiki when the web's turn took it). */
+    data class Match(val pairs: List<PageLine>, val plain: List<String>, val options: List<List<PageLine>> = listOf(pairs), val url: String? = null) {
         val hasLyrics: Boolean get() = pairs.size >= 3 || plain.size >= 4
     }
 
@@ -30,7 +31,7 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
      * (no answer, a server error, a bot check, a search that did not answer): nothing found may not mean none there.
      */
     fun find(q: LyricsQuery, log: StringBuilder? = null, resolveAlt: (() -> String?)? = null, accept: ((Match) -> Boolean)? = null,
-             flaky: BooleanArray? = null): Match? {
+             flaky: BooleanArray? = null, searched: (() -> List<String>?)? = null): Match? {
         val artist = q.primary
         val bot = BooleanArray(1)
         val shaky = flaky ?: BooleanArray(1)
@@ -44,7 +45,10 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
         // (user 12-01, "구글에 서치를 해서 나무위키를 후크 하면"): the article a web search finds
         // (3.0.1 N4: with [accept], also an article named otherwise (the album's, the singer's, an anime's "…/음악") read at
         // the part named after the song)
-        for (doc in web?.let { namuDocs(it, artist, q.clean, log, shaky, others = accept != null) }.orEmpty()) {
+        // (3.0.1 P2: [searched], the namu.wiki links the song's own web search found; its own "site:" search only without them)
+        val shared = searched?.invoke()?.let { pickDocs(it, artist, q.clean, others = accept != null) }.orEmpty()
+        val docs = shared.ifEmpty { web?.let { namuDocs(it, artist, q.clean, log, shaky, others = accept != null) }.orEmpty() }
+        for (doc in docs) {
             val named = docFits(doc, q.clean)
             val m = document(doc, if (accept != null) null else artist, log, shaky, title = if (named) null else q.clean) ?: continue
             if (accept != null && !accept(m)) { log?.append("$doc: lyrics did not fit\n"); continue }
@@ -61,7 +65,7 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
             val html = get(doc, 5500, log, flaky) ?: continue
             if (isChallenge(html)) { log?.append("$doc: bot check\n"); bot[0] = true; flaky[0] = true; return null }
             if (!isSongArticle(html, artist, title, q.clean, checkArtist = accept == null)) { log?.append("$doc: not this song's article\n"); continue }
-            val m = parse(html, q.clean.ifEmpty { title })
+            val m = parse(html, q.clean.ifEmpty { title }).copy(url = articleUrl(doc))
             log?.append("$doc: ${m.pairs.size} translated lines, ${m.plain.size} plain lines\n")
             if (!m.hasLyrics) continue
             if (accept != null && !accept(m)) { log?.append("$doc: lyrics did not fit\n"); continue }
@@ -89,12 +93,12 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
         if (title != null && !hasPartNamed(html, title)) { log?.append("$doc: no part named after the song\n"); return null }
         val m = parse(html, title ?: LyricsText.cleanTitle(doc.replace(Regex("\\s*\\([^)]*\\)\\s*$"), "").trim()))
         log?.append("$doc: ${html.length} chars, ${m.pairs.size} translated lines, ${m.plain.size} plain lines\n")
-        return m.takeIf { it.hasLyrics }
+        return m.takeIf { it.hasLyrics }?.copy(url = articleUrl(doc))
     }
 
     /** [doc]'s page, or null (logged); [flaky]\[0] set when that was not a plain "no such article" (no answer, 403, 429, 5xx). */
     private fun get(doc: String, timeout: Int, log: StringBuilder? = null, flaky: BooleanArray? = null): String? {
-        val a = runCatching { http.answer("https://namu.wiki/w/" + URLEncoder.encode(doc, "UTF-8").replace("+", "%20"), emptyMap(), timeout) }.getOrNull()
+        val a = runCatching { http.answer(articleUrl(doc), emptyMap(), timeout) }.getOrNull()
         val body = a?.body?.takeIf { it.isNotEmpty() }
         if (body == null) {
             log?.append("$doc: HTTP ${a?.code ?: "failed"}\n")
@@ -110,11 +114,17 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
     private fun namuDocs(web: WebSearch, artist: String, title: String, log: StringBuilder?, flaky: BooleanArray, others: Boolean = false): List<String> {
         if (title.isBlank()) return emptyList()
         val links = web.webSearch("site:namu.wiki $title $artist", log) ?: run { log?.append("search: no answer\n"); flaky[0] = true; return emptyList() }
+        return pickDocs(links.map { it.url }, artist, title, others)
+    }
+
+    /** Of search result links, the articles named after the song (and with [others] those named otherwise after them), at most three. */
+    private fun pickDocs(links: List<String>, artist: String, title: String, others: Boolean): List<String> {
+        if (title.isBlank()) return emptyList()
         val na = LyricsText.norm(artist)
         val docs = ArrayList<String>()
         val other = ArrayList<String>()
         for (l in links) {
-            val doc = docOf(l.url) ?: continue
+            val doc = docOf(l) ?: continue
             val nd = LyricsText.norm(doc)
             if (nd.isEmpty() || nd == na || doc.contains(':') || doc in docs || doc in other) continue
             if (!docFits(doc, title)) { if (others) other += doc; continue }
@@ -185,6 +195,9 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
             }
             return letters >= 2
         }
+
+        /** [doc]'s address. */
+        fun articleUrl(doc: String): String = "https://namu.wiki/w/" + URLEncoder.encode(doc.trim(), "UTF-8").replace("+", "%20")
 
         /** The article name in a namu.wiki link, or null. */
         fun docOf(url: String): String? {

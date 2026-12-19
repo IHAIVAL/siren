@@ -32,6 +32,11 @@ class WebSearch(private val http: LyricsHttp, private val google: ((String) -> L
      * HTTP 200, 0 links), as Siren the full page.
      */
     private const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 14; SM-F956N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+    /**
+     * Naver's blog search as a desktop browser (3.0.1 P4): a phone is sent to m.search.naver.com, whose page was not seen
+     * to carry the posts' `data-url`; the desktop page does (6 posts for back shot).
+     */
+    private const val DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
     /** Korean blog searches (2026-12-02: they list Naver and Tistory posts that DuckDuckGo and Bing miss). */
     private const val NAVER_BLOG = "https://search.naver.com/search.naver?ssc=tab.blog.all&query="
     private const val DAUM_BLOG = "https://search.daum.net/search?w=fusion&col=blog&q="
@@ -48,16 +53,21 @@ class WebSearch(private val http: LyricsHttp, private val google: ((String) -> L
      * none answered.
      */
     fun blogSearch(q: String, log: StringBuilder?): List<Link>? {
-        google(q, log)?.let { return it }
+        // (3.0.1 P3: Google's answer was the whole list even with no page to read in it (videos, music shops): with fewer
+        // than 3 pages Naver's or Daum's posts come after it)
+        val g = google(q, log)
+        if (g != null && g.count { WebPage.pageUrl(it.url) != null } >= 3) return g
+        fun withGoogle(l: List<Link>) = if (g == null) l else (g + l).distinctBy { it.url }
         val enc = enc(q)
-        val n = get(NAVER_BLOG + enc, BROWSER_UA)
+        val n = get(NAVER_BLOG + enc, DESKTOP_UA)
         val nl = parseNaverBlog(n)
-        if (nl.isNotEmpty()) return nl
+        if (nl.isNotEmpty()) return withGoogle(nl)
         val d = get(DAUM_BLOG + enc)
         val dl = parseDaumBlog(d)
-        if (dl.isNotEmpty()) return dl
+        if (dl.isNotEmpty()) return withGoogle(dl)
         log?.append("search: Naver " + (if (n == null) "no answer" else "no post") + ", Daum " +
             (if (d == null) "no answer" else "no post") + "\n")
+        if (g != null) return g
         return search(q, log) ?: if (n == null && d == null) null else emptyList()
     }
 
