@@ -20,4 +20,13 @@
     <string name="widget_lyric_size">歌詞の文字サイズ</string>
     <string name="widget_preview_line">今歌われている歌詞の一行</string>
     <string name="widget_preview_trans">とその訳</string>
+    <string name="widget_colour">色</string>
+    <string name="widget_surface_dark">ダーク</string>
+    <string name="widget_surface_album">アルバムの色</string>
+    <string name="widget_surface_light">ライト</string>
+    <string name="widget_surface_system">端末の色（壁紙）</string>
+    <string name="widget_surface_custom">カスタム</string>
+    <string name="widget_opacity">背景の不透明度</string>
+    <string name="widget_dim_cover">ぼかしたジャケットを背景に</string>
+    <string name="widget_colour_note">文字とボタンは、背景の上で読みやすい白か濃い色に変わります。100%より下げると背景だけが透け、文字・ジャケット・ボタンはそのままです。</string>
 </resources>

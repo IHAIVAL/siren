@@ -22,4 +22,13 @@
     <string name="widget_lyric_size">Lyric size</string>
     <string name="widget_preview_line">The line sung now</string>
     <string name="widget_preview_trans">and its translation</string>
+    <string name="widget_colour">Colour</string>
+    <string name="widget_surface_dark">Dark</string>
+    <string name="widget_surface_album">Album colour</string>
+    <string name="widget_surface_light">Light</string>
+    <string name="widget_surface_system">Phone colours (wallpaper)</string>
+    <string name="widget_surface_custom">Custom</string>
+    <string name="widget_opacity">Background</string>
+    <string name="widget_dim_cover">Dimmed cover behind</string>
+    <string name="widget_colour_note">Words and buttons turn white or dark, whichever reads better on the colour. Below 100 %, the home screen shows through the background only.</string>
 </resources>

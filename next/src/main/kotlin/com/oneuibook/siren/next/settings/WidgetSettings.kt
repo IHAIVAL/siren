@@ -40,6 +40,7 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.Caption
 import com.oneuibook.siren.next.browse.Group
+import com.oneuibook.siren.next.browse.GroupSeparator
 import com.oneuibook.siren.next.browse.GroupRow
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Press
@@ -51,7 +52,9 @@ import com.oneuibook.siren.next.widget.NowPlayingCard
 import com.oneuibook.siren.next.widget.NowPlayingCard22
 import com.oneuibook.siren.next.widget.NowPlayingCard42
 import com.oneuibook.siren.next.widget.NowPlayingWidget
+import com.oneuibook.siren.next.widget.WidgetLook
 import com.oneuibook.siren.next.widget.WidgetShape
+import com.oneuibook.siren.next.widget.WidgetStyle
 import com.oneuibook.siren.next.widget.WidgetSnapshot
 
 /**
@@ -78,6 +81,29 @@ fun WidgetSettings() {
         })
     }
     Caption(stringResource(if (remember { pinSupported(ctx) }) R.string.widget_page_note else R.string.widget_add_unsupported))
+    // (plan G, user 12-19 "색도 고려해": the surface's colour, how much of it shows, the dimmed cover; the words' ink by contrast)
+    var style by remember { mutableStateOf(WidgetStyle.read(ctx)) }
+    fun set(s: WidgetStyle) { style = s; WidgetStyle.write(ctx, s); changed() }
+    Group(stringResource(R.string.widget_colour)) {
+        val names = listOf(WidgetStyle.Surface.DARK to R.string.widget_surface_dark, WidgetStyle.Surface.ALBUM to R.string.widget_surface_album,
+            WidgetStyle.Surface.LIGHT to R.string.widget_surface_light, WidgetStyle.Surface.SYSTEM to R.string.widget_surface_system,
+            WidgetStyle.Surface.CUSTOM to R.string.widget_surface_custom)
+        names.forEachIndexed { i, (k, label) ->
+            if (i > 0) GroupSeparator()
+            Option(stringResource(label), style.surface == k) { set(style.copy(surface = k)) }
+        }
+        if (style.surface == WidgetStyle.Surface.CUSTOM) Rgb(style.custom) { set(style.copy(custom = it)) }
+    }
+    Group(null) {
+        GroupRow(stringResource(R.string.widget_opacity), BIcon.APPEARANCE, "${style.opacity}%")
+        OneUiSlider(style.opacity / 100f, 20, Modifier.padding(horizontal = 4.dp).testTag("widget_opacity")) { t ->
+            val to = Math.round(t * 20) * 5
+            if (to != style.opacity) set(style.copy(opacity = to))
+        }
+        GroupSeparator()
+        Toggle(BIcon.ALBUM, stringResource(R.string.widget_dim_cover), style.dimCover) { set(style.copy(dimCover = it)) }
+    }
+    Caption(stringResource(R.string.widget_colour_note))
     // (user 12-13 "가사크기 조절좀": the widget's lyric line, sung now; moved from Settings > Lyrics, plan F)
     Group(null) {
         var card by remember { mutableIntStateOf(CardLyricSize.read(NowPlayingWidget.prefs(ctx))) }
@@ -130,15 +156,16 @@ private fun WidgetPicture(ctx: Context, size: PreviewSize, tick: Int) {
  * The widget in [shape]'s look for the page's picture: the last song (shown paused), its cover, no buttons that do
  * anything; the two-row look with a line of words in the lyric line's place.
  */
-fun previewViews(c: Context, shape: WidgetShape): RemoteViews {
+fun previewViews(c: Context, shape: WidgetShape, style: WidgetStyle = WidgetStyle.read(c)): RemoteViews {
     val w = WidgetSnapshot.read(NowPlayingWidget.prefs(c)).copy(playing = false)
     val art = NowPlayingWidget.cover(c, w)
+    val look = WidgetLook.of(c, w, style)
     return when (shape) {
-        WidgetShape.CARD -> CardLook.views(c, w, art, w.positionMs, w.durationMs, android.os.SystemClock.elapsedRealtime(), null)
+        WidgetShape.CARD -> CardLook.views(c, w, art, w.positionMs, w.durationMs, android.os.SystemClock.elapsedRealtime(), null, look = look)
         WidgetShape.LINE -> CardLook.line(c, w, art, null, CardLook.LineNow(c.getString(R.string.widget_preview_line), c.getString(R.string.widget_preview_trans)),
-            CardLook.lineFit(0, CardLyricSize.dp(c), true))
-        WidgetShape.SQUARE -> CardLook.square(c, w, art, null)
-        WidgetShape.MINI -> CardLook.mini(c, w, art, null)
-        WidgetShape.BAR -> CardLook.bar(c, w, art, null)
+            CardLook.lineFit(0, CardLyricSize.dp(c), true), look = look)
+        WidgetShape.SQUARE -> CardLook.square(c, w, art, null, look = look)
+        WidgetShape.MINI -> CardLook.mini(c, w, art, null, look = look)
+        WidgetShape.BAR -> CardLook.bar(c, w, art, null, look = look)
     }
 }

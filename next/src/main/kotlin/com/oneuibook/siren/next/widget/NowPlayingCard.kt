@@ -91,7 +91,7 @@ class NowPlayingCard : AppWidgetProvider() {
                 NowPlayingWidget.action(c, NowPlayingWidget.ACTION_TOGGLE, 1),
                 NowPlayingWidget.action(c, NowPlayingWidget.ACTION_NEXT, 2),
                 queue, open(c, WidgetOpen.ACTION_LYRICS, 11), open(c, WidgetOpen.ACTION_QUEUE, 12), row(c))
-            return CardLook.views(c, w, art, w.positionAt(now), w.durationMs, now, taps, body, scrollTo)
+            return CardLook.views(c, w, art, w.positionAt(now), w.durationMs, now, taps, body, scrollTo, WidgetLook.of(c, w))
         }
 
         /**
@@ -119,7 +119,8 @@ class NowPlayingCard : AppWidgetProvider() {
             // (each entry in the look it is put down as: the card, and since 12-19 the two-row and small looks too)
             for ((p, shape) in WidgetShape.PROVIDERS) runCatching {
                 if (shape == WidgetShape.BAR) return@runCatching
-                val v = if (shape == WidgetShape.CARD) CardLook.views(c, shown, art, shown.positionMs, shown.durationMs, SystemClock.elapsedRealtime(), null)
+                val v = if (shape == WidgetShape.CARD) CardLook.views(c, shown, art, shown.positionMs, shown.durationMs, SystemClock.elapsedRealtime(), null,
+                    look = WidgetLook.of(c, shown))
                     else NowPlayingWidget.plain(c, shape, shown, art)
                 AppWidgetManager.getInstance(c).setWidgetPreview(ComponentName(c, p), android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, v)
             }

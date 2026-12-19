@@ -76,7 +76,7 @@ class NowPlayingWidget : AppWidgetProvider() {
         /** The widget's views for [w] ([art] null: the default picture), in the card's look ([CardLook.bar]). */
         fun views(c: Context, w: WidgetSnapshot, art: Bitmap?): RemoteViews =
             CardLook.bar(c, w, art, CardLook.Taps(open(c), null, action(c, ACTION_PREVIOUS, 3), action(c, ACTION_TOGGLE, 1), action(c, ACTION_NEXT, 2), null),
-                w.positionAt(android.os.SystemClock.elapsedRealtime()))
+                w.positionAt(android.os.SystemClock.elapsedRealtime()), WidgetLook.of(c, w))
 
         /**
          * An explicit, immutable intent to the app's own, not exported, receiver. Sent in the foreground's queue (plan C,
@@ -134,8 +134,8 @@ class NowPlayingWidget : AppWidgetProvider() {
          */
         internal fun plain(c: Context, shape: WidgetShape, w: WidgetSnapshot, art: Bitmap?): RemoteViews = when (shape) {
             WidgetShape.BAR -> views(c, w, art)
-            WidgetShape.SQUARE -> CardLook.square(c, w, art, smallTaps(c), w.positionAt(android.os.SystemClock.elapsedRealtime()))
-            WidgetShape.MINI -> CardLook.mini(c, w, art, smallTaps(c), w.positionAt(android.os.SystemClock.elapsedRealtime()))
+            WidgetShape.SQUARE -> CardLook.square(c, w, art, smallTaps(c), w.positionAt(android.os.SystemClock.elapsedRealtime()), WidgetLook.of(c, w))
+            WidgetShape.MINI -> CardLook.mini(c, w, art, smallTaps(c), w.positionAt(android.os.SystemClock.elapsedRealtime()), WidgetLook.of(c, w))
             // (the lyric line comes with the player: CardLook.line drawn by follow)
             WidgetShape.LINE -> line(c, w, art, null, CardLook.lineFit(0, CardLyricSize.dp(c), false))
             WidgetShape.CARD -> error("the card is drawn with its face")
@@ -147,7 +147,8 @@ class NowPlayingWidget : AppWidgetProvider() {
         /** The two-row look ([CardLook.line]): the bar's buttons, and the lyric line opens the app's lyrics page. */
         internal fun line(c: Context, w: WidgetSnapshot, art: Bitmap?, now: CardLook.LineNow?, fit: CardLook.LineFit): RemoteViews =
             CardLook.line(c, w, art, CardLook.Taps(open(c), null, action(c, ACTION_PREVIOUS, 3), action(c, ACTION_TOGGLE, 1), action(c, ACTION_NEXT, 2), null,
-                lyricsOpen = NowPlayingCard.open(c, WidgetOpen.ACTION_LYRICS, 11)), now, fit, w.positionAt(android.os.SystemClock.elapsedRealtime()))
+                lyricsOpen = NowPlayingCard.open(c, WidgetOpen.ACTION_LYRICS, 11)), now, fit, w.positionAt(android.os.SystemClock.elapsedRealtime()),
+                look = WidgetLook.of(c, w))
 
         /**
          * A widget resized (user 12-14 "4×1 4×4가 따로가 아니라 걍 사이즈 변경으로"): while the app follows the player it
@@ -349,7 +350,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                                     if (line != null && line != lineAt) {
                                         lineAt = line
                                         for (id in now[WidgetShape.LINE]) runCatching {
-                                            AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id, CardLook.lineStep(app, line, lineFit(id, l)))
+                                            AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id, CardLook.lineStep(app, line, lineFit(id, l), WidgetLook.of(app, kept).ink))
                                         }
                                     }
                                 }
@@ -361,7 +362,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                                 val step = CardLook.Body.Lyrics(lines.lines, lines.at, true, size = CardLyricSize.dp(app))
                                 for (id in now[WidgetShape.CARD]) runCatching {
                                     AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id,
-                                        CardLook.lyricStep(app, step, CardLook.scrollTo(step, NowPlayingCard.heightDp(app, id))))
+                                        CardLook.lyricStep(app, step, CardLook.scrollTo(step, NowPlayingCard.heightDp(app, id)), WidgetLook.of(app, kept).ink))
                                 }
                                 settleSoon()
                             }

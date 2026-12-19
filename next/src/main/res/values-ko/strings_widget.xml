@@ -20,4 +20,13 @@
     <string name="widget_lyric_size">가사 글자 크기</string>
     <string name="widget_preview_line">지금 부르는 가사 한 줄</string>
     <string name="widget_preview_trans">그리고 번역</string>
+    <string name="widget_colour">색</string>
+    <string name="widget_surface_dark">어둡게</string>
+    <string name="widget_surface_album">앨범 색</string>
+    <string name="widget_surface_light">밝게</string>
+    <string name="widget_surface_system">휴대폰 색(배경화면)</string>
+    <string name="widget_surface_custom">직접 고르기</string>
+    <string name="widget_opacity">바탕 불투명도</string>
+    <string name="widget_dim_cover">흐린 커버 비치기</string>
+    <string name="widget_colour_note">글자와 버튼은 바탕 위에서 더 잘 읽히는 흰색이나 어두운 색으로 바뀝니다. 100%보다 낮추면 바탕만 비쳐 보이고 글자·커버·버튼은 그대로입니다.</string>
 </resources>

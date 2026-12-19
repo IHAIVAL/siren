@@ -432,7 +432,7 @@ private fun Appearance(m: BrowseModel) {
 
 /** The custom accent (user 12-01 "강조 색상도 rgb 셀렉터 추가"): a swatch with its hex code over red, green and blue sliders. */
 @Composable
-private fun Rgb(c: Int, set: (Int) -> Unit) {
+internal fun Rgb(c: Int, set: (Int) -> Unit) {
     val look = LocalLook.current
     var v by remember { mutableIntStateOf(c) }
     Column(Modifier.padding(top = 14.dp)) {

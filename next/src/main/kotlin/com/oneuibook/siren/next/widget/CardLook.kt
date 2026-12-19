@@ -167,6 +167,43 @@ object CardLook {
         return out
     }
 
+    /**
+     * The backdrop for [look] (plan G): the look before 12-19 as [backdrop]; else only the cover's middle at
+     * [WidgetLook.coverShow] of [WidgetLook.alpha] on nothing, over the widget's own surface ([dress]); null when no cover
+     * shows through.
+     */
+    fun backdrop(src: Bitmap, look: WidgetLook): Bitmap? {
+        if (look == WidgetLook.DEFAULT) return backdrop(src)
+        val show = look.coverShow * look.alpha
+        if (show <= 0f) return null
+        val out = Bitmap.createBitmap(BACK_PX, BACK_PX, Bitmap.Config.ARGB_8888)
+        val side = minOf(src.width, src.height) / BACK_ZOOM
+        val l = (src.width - side) / 2f; val t = (src.height - side) / 2f
+        val from = android.graphics.Rect(l.toInt(), t.toInt(), (l + side).toInt(), (t + side).toInt())
+        Canvas(out).drawBitmap(src, from, RectF(0f, 0f, BACK_PX.toFloat(), BACK_PX.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (show * 255).toInt() })
+        return out
+    }
+
+    private fun back(v: RemoteViews, id: Int, art: Bitmap?, look: WidgetLook) {
+        val b = art?.let { backdrop(it, look) }
+        if (b != null) v.setImageViewBitmap(id, b) else v.setImageViewResource(id, android.R.color.transparent)
+    }
+
+    /**
+     * The widget's surface and words in [look]'s colours (plan G): the surface's colour and how much of it shows (the
+     * frame drawable's tint), and the ink of each text ([text]: the main words, [dim], [faint]). Said in every drawing,
+     * the look before 12-19 too, so a look changed back is drawn back (a launcher keeps a widget's views and applies a new
+     * drawing of the same layout over them). Only values, safe to be said again.
+     */
+    private fun dress(v: RemoteViews, look: WidgetLook, text: IntArray, dim: IntArray, faint: IntArray = IntArray(0)) {
+        val a = Math.round(look.alpha * 255).coerceIn(0, 255)
+        v.setColorStateList(android.R.id.background, "setBackgroundTintList",
+            android.content.res.ColorStateList.valueOf((look.surface and 0xFFFFFF) or (a shl 24)))
+        for (id in text) v.setTextColor(id, look.ink.text)
+        for (id in dim) v.setTextColor(id, look.ink.dim)
+        for (id in faint) v.setTextColor(id, look.ink.faint)
+    }
+
     /** The bar widget's glyphs, dp: ▶/⏸ and ⏮ ⏭. */
     const val BAR_TOGGLE_DP = 28f
     const val BAR_SKIP_DP = 23f
@@ -175,9 +212,9 @@ object CardLook {
      * The bar widget (4 x 1) in the card's look (user card 12-13 "같은 모양으로 바꾸기"): the same surface, dimmed
      * cover and glyphs; the cover, title and artist, then ⏮ ▶/⏸ ⏭. [taps]: open, previous, toggle and next are used.
      */
-    fun bar(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs): RemoteViews {
+    fun bar(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs, look: WidgetLook = WidgetLook.DEFAULT): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing)
-        barRow(c, v, w, art, taps, positionMs)
+        barRow(c, v, w, art, taps, positionMs, look)
         return v
     }
 
@@ -185,8 +222,10 @@ object CardLook {
      * The bar's row, in the bar and in the two-row look (the same ids): the dimmed cover behind, the cover, title, the
      * source's mark and the artist, ⏮ ▶/⏸ ⏭ and the played part.
      */
-    private fun barRow(c: Context, v: RemoteViews, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long) {
+    private fun barRow(c: Context, v: RemoteViews, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long, look: WidgetLook) {
         val d = c.resources.displayMetrics.density
+        val ink = look.ink.text
+        dress(v, look, intArrayOf(R.id.widget_title), intArrayOf(R.id.widget_artist))
         if (w.hasSong) {
             v.setTextViewText(R.id.widget_title, w.title)
             v.setTextViewText(R.id.widget_artist, w.artist)
@@ -194,19 +233,14 @@ object CardLook {
             v.setTextViewText(R.id.widget_title, c.getString(R.string.widget_nothing_playing))
             v.setTextViewText(R.id.widget_artist, c.getString(R.string.widget_open_app))
         }
-        if (art != null) {
-            v.setImageViewBitmap(R.id.widget_art, cover(art))
-            v.setImageViewBitmap(R.id.widget_back, backdrop(art))
-        } else {
-            v.setImageViewResource(R.id.widget_art, R.drawable.widget_card_art_default)
-            v.setImageViewResource(R.id.widget_back, android.R.color.transparent)
-        }
-        v.setImageViewBitmap(R.id.widget_prev, glyph(Glyph.PREV, (BAR_SKIP_DP * d).toInt(), INK))
+        if (art != null) v.setImageViewBitmap(R.id.widget_art, cover(art)) else v.setImageViewResource(R.id.widget_art, R.drawable.widget_card_art_default)
+        back(v, R.id.widget_back, art, look)
+        v.setImageViewBitmap(R.id.widget_prev, glyph(Glyph.PREV, (BAR_SKIP_DP * d).toInt(), ink))
         // (where it plays from: the round mark before the artist; nothing when it is not known)
         from(v, c, R.id.widget_from, w, FROM_SMALL_DP)
-        played(v, R.id.widget_played, w, positionMs, w.durationMs)
-        v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, (BAR_TOGGLE_DP * d).toInt(), INK))
-        v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, (BAR_SKIP_DP * d).toInt(), INK))
+        played(v, R.id.widget_played, w, positionMs, w.durationMs, look)
+        v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, (BAR_TOGGLE_DP * d).toInt(), ink))
+        v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, (BAR_SKIP_DP * d).toInt(), ink))
         v.setContentDescription(R.id.widget_toggle, c.getString(if (w.playing) R.string.widget_pause else R.string.widget_play))
         if (taps != null) {
             taps.open?.let { v.setOnClickPendingIntent(R.id.widget_open, it) }
@@ -239,7 +273,7 @@ object CardLook {
      * title, the source's mark and the artist, ▶/⏸ and ⏭; the played part a band along the foot. [taps]: open (the
      * rest of the widget), toggle and next.
      */
-    fun square(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs): RemoteViews {
+    fun square(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs, look: WidgetLook = WidgetLook.DEFAULT): RemoteViews {
         val d = c.resources.displayMetrics.density
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing_square)
         v.setTextViewText(R.id.widget_title, if (w.hasSong) w.title else c.getString(R.string.widget_nothing_playing))
@@ -248,7 +282,8 @@ object CardLook {
         from(v, c, R.id.widget_from, w, FROM_SMALL_DP - 1)
         v.setProgressBar(R.id.widget_played, PLAYED_MAX, if (w.hasSong) played(positionMs, w.durationMs) else 0, false)
         v.setColorStateList(R.id.widget_played, "setProgressTintList", android.content.res.ColorStateList.valueOf(bandInk(w.tint)))
-        smallButtons(c, v, w, taps, SQUARE_TOGGLE_DP * d, SQUARE_SKIP_DP * d)
+        // (the words lie on the cover's darkened foot: white whatever the surface's colour)
+        smallButtons(c, v, w, taps, SQUARE_TOGGLE_DP * d, SQUARE_SKIP_DP * d, Ink.WHITE.text)
         return v
     }
 
@@ -256,25 +291,21 @@ object CardLook {
      * The widget two cells wide and one row high (plan B): the cover, ▶/⏸ and ⏭ on the card's surface with the dimmed
      * cover behind and the played part filling it, as the bar.
      */
-    fun mini(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs): RemoteViews {
+    fun mini(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, positionMs: Long = w.positionMs, look: WidgetLook = WidgetLook.DEFAULT): RemoteViews {
         val d = c.resources.displayMetrics.density
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing_mini)
-        if (art != null) {
-            v.setImageViewBitmap(R.id.widget_art, cover(art))
-            v.setImageViewBitmap(R.id.widget_back, backdrop(art))
-        } else {
-            v.setImageViewResource(R.id.widget_art, R.drawable.widget_card_art_default)
-            v.setImageViewResource(R.id.widget_back, android.R.color.transparent)
-        }
+        dress(v, look, IntArray(0), IntArray(0))
+        if (art != null) v.setImageViewBitmap(R.id.widget_art, cover(art)) else v.setImageViewResource(R.id.widget_art, R.drawable.widget_card_art_default)
+        back(v, R.id.widget_back, art, look)
         if (w.hasSong) v.setContentDescription(R.id.widget_art, w.title + ", " + w.artist)
-        played(v, R.id.widget_played, w, positionMs, w.durationMs)
-        smallButtons(c, v, w, taps, BAR_TOGGLE_DP * d, BAR_SKIP_DP * d)
+        played(v, R.id.widget_played, w, positionMs, w.durationMs, look)
+        smallButtons(c, v, w, taps, BAR_TOGGLE_DP * d, BAR_SKIP_DP * d, look.ink.text)
         return v
     }
 
-    private fun smallButtons(c: Context, v: RemoteViews, w: WidgetSnapshot, taps: Taps?, togglePx: Float, skipPx: Float) {
-        v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, togglePx.toInt(), INK))
-        v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, skipPx.toInt(), INK))
+    private fun smallButtons(c: Context, v: RemoteViews, w: WidgetSnapshot, taps: Taps?, togglePx: Float, skipPx: Float, ink: Int) {
+        v.setImageViewBitmap(R.id.widget_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, togglePx.toInt(), ink))
+        v.setImageViewBitmap(R.id.widget_next, glyph(Glyph.NEXT, skipPx.toInt(), ink))
         v.setContentDescription(R.id.widget_toggle, c.getString(if (w.playing) R.string.widget_pause else R.string.widget_play))
         if (taps != null) {
             taps.open?.let { v.setOnClickPendingIntent(R.id.widget_open, it) }
@@ -342,13 +373,13 @@ object CardLook {
     }
 
     /** The interlude's dots: [lit] of three white, the rest dim (as the app's breathing dots). */
-    fun dots(lit: Int, size: Int): CharSequence {
+    fun dots(lit: Int, size: Int, ink: Ink = Ink.WHITE): CharSequence {
         val out = SpannableStringBuilder()
         for (i in 0 until 3) {
             if (i > 0) out.append("  ")
             val from = out.length
             out.append("●")
-            out.setSpan(ForegroundColorSpan(if (i < lit) INK else INK_LYRIC_NEXT), from, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            out.setSpan(ForegroundColorSpan(if (i < lit) ink.text else ink.lyricNext), from, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         out.setSpan(AbsoluteSizeSpan(part(size, LINE_DOTS), true), 0, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         return out
@@ -358,12 +389,12 @@ object CardLook {
      * The lyric line into [v] ([now] null: none, the line's place goes and the bar sits in the middle). Only texts and
      * visibilities, safe to be said again with every later step ([show]).
      */
-    private fun lineInto(v: RemoteViews, now: LineNow?, fit: LineFit) {
+    private fun lineInto(v: RemoteViews, now: LineNow?, fit: LineFit, ink: Ink) {
         val shown = now != null && fit.room
         v.setViewVisibility(R.id.widget_line_area, if (shown) View.VISIBLE else View.GONE)
         if (!shown) return
         now!!
-        v.setTextViewText(R.id.widget_line_text, if (now.dots > 0) dots(now.dots, fit.size) else now.text)
+        v.setTextViewText(R.id.widget_line_text, if (now.dots > 0) dots(now.dots, fit.size, ink) else now.text)
         val trans = now.dots == 0 && fit.trans && !now.trans.isNullOrBlank()
         v.setTextViewText(R.id.widget_line_trans, if (trans) now.trans else "")
         v.setViewVisibility(R.id.widget_line_trans, if (trans) View.VISIBLE else View.GONE)
@@ -375,21 +406,22 @@ object CardLook {
      * [Taps.lyricsOpen] for the lyric line (the app's lyrics page).
      */
     fun line(c: Context, w: WidgetSnapshot, art: Bitmap?, taps: Taps?, now: LineNow?, fit: LineFit,
-             positionMs: Long = w.positionMs, nowMs: Long = android.os.SystemClock.elapsedRealtime()): RemoteViews {
+             positionMs: Long = w.positionMs, nowMs: Long = android.os.SystemClock.elapsedRealtime(), look: WidgetLook = WidgetLook.DEFAULT): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing_line)
-        barRow(c, v, w, art, taps, positionMs)
+        barRow(c, v, w, art, taps, positionMs, look)
+        dress(v, look, intArrayOf(R.id.widget_line_text), intArrayOf(R.id.widget_left, R.id.widget_line_trans))
         val endAt = nowMs + (w.durationMs - positionMs.coerceIn(0, w.durationMs.coerceAtLeast(0))).coerceAtLeast(0)
         left(v, R.id.widget_left, w, w.durationMs, endAt)
         v.setTextViewTextSize(R.id.widget_line_text, android.util.TypedValue.COMPLEX_UNIT_DIP, fit.size.toFloat())
         v.setTextViewTextSize(R.id.widget_line_trans, android.util.TypedValue.COMPLEX_UNIT_DIP, part(fit.size, LYRIC_NOW_TRANS).toFloat())
-        lineInto(v, now, fit)
+        lineInto(v, now, fit, look.ink)
         (taps?.lyricsOpen ?: taps?.open)?.let { v.setOnClickPendingIntent(R.id.widget_line_area, it) }
         return v
     }
 
     /** Only the lyric line of a two-row widget, as the next line or dot comes. */
-    fun lineStep(c: Context, now: LineNow?, fit: LineFit): RemoteViews =
-        RemoteViews(c.packageName, R.layout.widget_now_playing_line).also { lineInto(it, now, fit) }
+    fun lineStep(c: Context, now: LineNow?, fit: LineFit, ink: Ink = Ink.WHITE): RemoteViews =
+        RemoteViews(c.packageName, R.layout.widget_now_playing_line).also { lineInto(it, now, fit, ink) }
 
     /** The source's round mark before the artist, dp: under the cover, and in the small song row and on the bar. */
     const val FROM_DP = 15
@@ -438,9 +470,23 @@ object CardLook {
         return android.graphics.Color.HSVToColor(a, hsv)
     }
 
-    private fun played(v: RemoteViews, id: Int, w: WidgetSnapshot, positionMs: Long, durationMs: Long) {
+    /**
+     * The fill's colour under [ink] (plan G): on a surface that takes white words as [playedInk]; on a light one (dark
+     * words) the cover's hue deeper, so it shows on the light surface.
+     */
+    fun playedInk(tint: Int, ink: Ink): Int {
+        if (ink.light) return playedInk(tint)
+        val a = (PLAYED_SHOW * 255).toInt()
+        if (tint == 0) return android.graphics.Color.argb(a / 2, 0, 0, 0)
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(tint, hsv)
+        hsv[1] = hsv[1].coerceIn(0.35f, 0.85f); hsv[2] = hsv[2].coerceIn(0.30f, 0.55f)
+        return android.graphics.Color.HSVToColor(a, hsv)
+    }
+
+    private fun played(v: RemoteViews, id: Int, w: WidgetSnapshot, positionMs: Long, durationMs: Long, look: WidgetLook) {
         v.setProgressBar(id, PLAYED_MAX, if (w.hasSong) played(positionMs, durationMs) else 0, false)
-        v.setColorStateList(id, "setProgressTintList", android.content.res.ColorStateList.valueOf(playedInk(w.tint)))
+        v.setColorStateList(id, "setProgressTintList", android.content.res.ColorStateList.valueOf(playedInk(w.tint, look.ink)))
     }
 
     /**
@@ -519,7 +565,7 @@ object CardLook {
      * One line of the lyrics as its row shows it: the line and its Korean line under it, large and white when it is
      * the one sung now, smaller and dim otherwise. Spans a RemoteViews can carry.
      */
-    fun lyricLine(l: LyricLine, now: Boolean, size: Int = CardLyricSize.DEFAULT): CharSequence {
+    fun lyricLine(l: LyricLine, now: Boolean, size: Int = CardLyricSize.DEFAULT, ink: Ink = Ink.WHITE): CharSequence {
         val out = SpannableStringBuilder()
         fun put(t: String, dp: Int, ink: Int, bold: Boolean) {
             val from = out.length
@@ -528,10 +574,10 @@ object CardLook {
             out.setSpan(ForegroundColorSpan(ink), from, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (bold) out.setSpan(StyleSpan(android.graphics.Typeface.BOLD), from, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        put(l.text, if (now) size else part(size, LYRIC_NEXT), if (now) INK else INK_LYRIC_NEXT, now)
+        put(l.text, if (now) size else part(size, LYRIC_NEXT), if (now) ink.text else ink.lyricNext, now)
         if (!l.trans.isNullOrBlank()) {
             out.append("\n")
-            put(l.trans, part(size, if (now) LYRIC_NOW_TRANS else LYRIC_NEXT_TRANS), if (now) INK_LYRIC_TRANS else INK_LYRIC_NEXT_TRANS, false)
+            put(l.trans, part(size, if (now) LYRIC_NOW_TRANS else LYRIC_NEXT_TRANS), if (now) ink.lyricTrans else ink.lyricNextTrans, false)
         }
         return out
     }
@@ -556,7 +602,7 @@ object CardLook {
         else -> (b.at + ahead(heightDp, b.size, b.lines.any { !it.trans.isNullOrBlank() })).coerceAtMost(minOf(b.lines.size, LYRIC_ROWS) - 1)
     }
 
-    private fun lyricRows(c: Context, b: Body.Lyrics): RemoteViews.RemoteCollectionItems {
+    private fun lyricRows(c: Context, b: Body.Lyrics, ink: Ink): RemoteViews.RemoteCollectionItems {
         val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
         // (the gap between lines grows with them: half of it over and under each)
         val d = c.resources.displayMetrics.density
@@ -564,7 +610,7 @@ object CardLook {
         val gap = (part(b.size, LYRIC_GAP) * d / 2f).toInt()
         b.lines.take(LYRIC_ROWS).forEachIndexed { i, l ->
             val r = RemoteViews(c.packageName, R.layout.widget_card_lyric_row)
-            r.setTextViewText(R.id.widget_card_lyric_row, lyricLine(l, b.synced && i == b.at, b.size))
+            r.setTextViewText(R.id.widget_card_lyric_row, lyricLine(l, b.synced && i == b.at, b.size, ink))
             r.setViewPadding(R.id.widget_card_lyric_row, side, gap, side, gap)
             items.addItem(i.toLong(), r)
         }
@@ -575,15 +621,16 @@ object CardLook {
      * Only the lyrics of a card that already shows them, as the next line comes: the lines again (the one sung now is
      * another) and the row to bring into view ([scrollTo]; −1: the list stays where it is). Nothing else is sent again.
      */
-    fun lyricStep(c: Context, b: Body.Lyrics, scrollTo: Int): RemoteViews {
+    fun lyricStep(c: Context, b: Body.Lyrics, scrollTo: Int, ink: Ink = Ink.WHITE): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing_card)
-        v.setRemoteAdapter(R.id.widget_card_lyric_list, lyricRows(c, b))
+        v.setRemoteAdapter(R.id.widget_card_lyric_list, lyricRows(c, b, ink))
         if (scrollTo >= 0) v.setScrollPosition(R.id.widget_card_lyric_list, scrollTo)
         return v
     }
 
-    private fun row(c: Context, title: CharSequence, sub: String?): RemoteViews {
+    private fun row(c: Context, title: CharSequence, sub: String?, ink: Ink): RemoteViews {
         val r = RemoteViews(c.packageName, R.layout.widget_card_row)
+        r.setTextColor(R.id.widget_card_row_title, ink.text); r.setTextColor(R.id.widget_card_row_sub, ink.faint)
         r.setTextViewText(R.id.widget_card_row_title, title)
         r.setTextViewText(R.id.widget_card_row_sub, sub.orEmpty())
         r.setViewVisibility(R.id.widget_card_row_sub, if (sub.isNullOrBlank()) View.GONE else View.VISIBLE)
@@ -591,11 +638,11 @@ object CardLook {
     }
 
     /** What the panel shows over the buttons: the lyrics or the songs that come next, or a note in their place. */
-    private fun panel(c: Context, v: RemoteViews, b: Body, taps: Taps?, scrollTo: Int) {
+    private fun panel(c: Context, v: RemoteViews, b: Body, taps: Taps?, scrollTo: Int, ink: Ink) {
         when (b) {
             is Body.Lyrics -> {
                 if (b.lines.isEmpty()) v.setTextViewText(R.id.widget_card_empty, b.note) else {
-                    v.setRemoteAdapter(R.id.widget_card_lyric_list, lyricRows(c, b))
+                    v.setRemoteAdapter(R.id.widget_card_lyric_list, lyricRows(c, b, ink))
                     if (scrollTo >= 0) v.setScrollPosition(R.id.widget_card_lyric_list, scrollTo)
                 }
                 (taps?.lyricsOpen ?: taps?.open)?.let { v.setOnClickPendingIntent(R.id.widget_card_small, it) }
@@ -605,7 +652,7 @@ object CardLook {
                 if (b.rows.isEmpty()) v.setTextViewText(R.id.widget_card_empty, b.note) else {
                     val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(1)
                     b.rows.take(QUEUE_ROWS).forEachIndexed { i, q ->
-                        val r = row(c, q.title, q.artist)
+                        val r = row(c, q.title, q.artist, ink)
                         r.setOnClickFillInIntent(R.id.widget_card_row, android.content.Intent().putExtra(EXTRA_ROW, i))
                         items.addItem(i.toLong(), r)
                     }
@@ -649,11 +696,15 @@ object CardLook {
      * without it soon after, or the launcher brings the list back there on every later update ([show]).
      */
     fun views(c: Context, w: WidgetSnapshot, art: Bitmap?, positionMs: Long, durationMs: Long, nowMs: Long, taps: Taps?, body: Body = Body.Cover,
-              scrollTo: Int = -1): RemoteViews {
+              scrollTo: Int = -1, look: WidgetLook = WidgetLook.DEFAULT): RemoteViews {
         val d = c.resources.displayMetrics.density
         val v = RemoteViews(c.packageName, R.layout.widget_now_playing_card)
+        val ink = look.ink
+        dress(v, look, intArrayOf(R.id.widget_card_title, R.id.widget_card_small_title),
+            intArrayOf(R.id.widget_card_artist, R.id.widget_card_small_artist, R.id.widget_card_left, R.id.widget_card_small_left),
+            intArrayOf(R.id.widget_card_label, R.id.widget_card_empty))
         // (what the new face shows first, then the face: it fades in with its words in place)
-        panel(c, v, body, taps, scrollTo)
+        panel(c, v, body, taps, scrollTo, ink)
         val title = if (w.hasSong) w.title else c.getString(R.string.widget_nothing_playing)
         val artist = if (w.hasSong) w.artist else c.getString(R.string.widget_open_app)
         v.setTextViewText(R.id.widget_card_title, title); v.setTextViewText(R.id.widget_card_small_title, title)
@@ -662,20 +713,19 @@ object CardLook {
             // (one bitmap for both covers: a RemoteViews carries the same bitmap once)
             val cover = cover(art)
             v.setImageViewBitmap(R.id.widget_card_art, cover); v.setImageViewBitmap(R.id.widget_card_small_art, cover)
-            v.setImageViewBitmap(R.id.widget_card_back, backdrop(art))
         } else {
             v.setImageViewResource(R.id.widget_card_art, R.drawable.widget_card_art_default)
             v.setImageViewResource(R.id.widget_card_small_art, R.drawable.widget_card_art_default)
-            v.setImageViewResource(R.id.widget_card_back, android.R.color.transparent)
         }
+        back(v, R.id.widget_card_back, art, look)
         val to = shown(body)
         if (to.face == FACE_PANEL) show(v, PARTS, to.part)
         show(v, FACES, to.face)
-        fun side(on: Boolean, g: Glyph) = glyph(g, (SIDE_DP * d * (if (on) SIDE_ON_SCALE else 1f)).toInt(), if (on) INK else INK_SIDE)
+        fun side(on: Boolean, g: Glyph) = glyph(g, (SIDE_DP * d * (if (on) SIDE_ON_SCALE else 1f)).toInt(), if (on) ink.text else ink.side)
         v.setImageViewBitmap(R.id.widget_card_lyrics, side(body is Body.Lyrics, Glyph.LYRICS))
-        v.setImageViewBitmap(R.id.widget_card_prev, glyph(Glyph.PREV, (SKIP_DP * d).toInt(), INK))
-        v.setImageViewBitmap(R.id.widget_card_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, (TOGGLE_DP * d).toInt(), INK))
-        v.setImageViewBitmap(R.id.widget_card_next, glyph(Glyph.NEXT, (SKIP_DP * d).toInt(), INK))
+        v.setImageViewBitmap(R.id.widget_card_prev, glyph(Glyph.PREV, (SKIP_DP * d).toInt(), ink.text))
+        v.setImageViewBitmap(R.id.widget_card_toggle, glyph(if (w.playing) Glyph.PAUSE else Glyph.PLAY, (TOGGLE_DP * d).toInt(), ink.text))
+        v.setImageViewBitmap(R.id.widget_card_next, glyph(Glyph.NEXT, (SKIP_DP * d).toInt(), ink.text))
         v.setImageViewBitmap(R.id.widget_card_queue, side(body is Body.Queue, Glyph.LIST))
         v.setContentDescription(R.id.widget_card_toggle, c.getString(if (w.playing) R.string.widget_pause else R.string.widget_play))
         // (the time left at the end of the artist's line, on the cover face and in the small song row)
@@ -685,7 +735,7 @@ object CardLook {
         // (where it plays from: the plateau's round mark before the artist, under the cover and in the small song row)
         from(v, c, R.id.widget_card_from, w, FROM_DP)
         from(v, c, R.id.widget_card_small_from, w, FROM_SMALL_DP)
-        played(v, R.id.widget_card_played, w, positionMs, durationMs)
+        played(v, R.id.widget_card_played, w, positionMs, durationMs, look)
         if (taps != null) {
             taps.open?.let { v.setOnClickPendingIntent(R.id.widget_card_open, it) }
             taps.lyrics?.let { v.setOnClickPendingIntent(R.id.widget_card_lyrics, it) }
