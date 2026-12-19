@@ -25,14 +25,55 @@ class WidgetShapeTest {
     private val c: Context get() = RuntimeEnvironment.getApplication()
     private val m: AppWidgetManager get() = AppWidgetManager.getInstance(c)
 
+    // (12-19, plan A: from two rows below the card's height it is the two-row look; was the bar up to the card's height)
     @Test fun belowTheCardsSmallestHeightItIsTheBarAndFromItTheCard() {
         assertEquals(WidgetShape.BAR, WidgetShape.of(70, WidgetShape.CARD))
-        assertEquals(WidgetShape.BAR, WidgetShape.of(WidgetShape.CARD_MIN_DP - 1, WidgetShape.CARD))
+        assertEquals(WidgetShape.BAR, WidgetShape.of(WidgetShape.LINE_MIN_DP - 1, WidgetShape.CARD))
+        assertEquals(WidgetShape.LINE, WidgetShape.of(WidgetShape.CARD_MIN_DP - 1, WidgetShape.CARD))
         assertEquals(WidgetShape.CARD, WidgetShape.of(WidgetShape.CARD_MIN_DP, WidgetShape.BAR))
         assertEquals(WidgetShape.CARD, WidgetShape.of(420, WidgetShape.BAR))
         // (no size from the launcher: as its provider was before 12-14)
         assertEquals(WidgetShape.CARD, WidgetShape.of(0, WidgetShape.CARD))
         assertEquals(WidgetShape.BAR, WidgetShape.of(0, WidgetShape.BAR))
+    }
+
+    /**
+     * Plan A, B (12-19): two rows high a wide widget is the bar with a lyric line, two cells wide the small looks (the
+     * cover filling it, or one row of the cover and two buttons). Upright sizes: the launcher's smallest width and
+     * largest height.
+     */
+    @Test fun twoRowsHighItIsTheLineAndTwoCellsWideTheSmallLooks() {
+        val wide = 300; val narrow = WidgetShape.NARROW_DP - 1
+        assertEquals(WidgetShape.BAR, WidgetShape.of(wide, WidgetShape.LINE_MIN_DP - 1, WidgetShape.CARD))
+        assertEquals(WidgetShape.LINE, WidgetShape.of(wide, WidgetShape.LINE_MIN_DP, WidgetShape.CARD))
+        assertEquals(WidgetShape.LINE, WidgetShape.of(wide, WidgetShape.CARD_MIN_DP - 1, WidgetShape.BAR))
+        assertEquals(WidgetShape.CARD, WidgetShape.of(wide, WidgetShape.CARD_MIN_DP, WidgetShape.BAR))
+        assertEquals(WidgetShape.CARD, WidgetShape.of(WidgetShape.NARROW_DP, 300, WidgetShape.BAR))
+        assertEquals(WidgetShape.SQUARE, WidgetShape.of(narrow, WidgetShape.LINE_MIN_DP, WidgetShape.BAR))
+        assertEquals(WidgetShape.SQUARE, WidgetShape.of(130, 400, WidgetShape.BAR))
+        assertEquals(WidgetShape.MINI, WidgetShape.of(130, WidgetShape.LINE_MIN_DP - 1, WidgetShape.CARD))
+        // (no width given: as wide as the bar; no height given: the entry's own look)
+        assertEquals(WidgetShape.LINE, WidgetShape.of(0, 130, WidgetShape.CARD))
+        assertEquals(WidgetShape.SQUARE, WidgetShape.of(130, 0, WidgetShape.SQUARE))
+        // (Android's own cells: 2 x 1, 2 x 2, 4 x 1, 4 x 2, 4 x 3)
+        fun cells(n: Int) = 73 * n - 16
+        assertEquals(WidgetShape.MINI, WidgetShape.of(cells(2), cells(1), WidgetShape.CARD))
+        assertEquals(WidgetShape.SQUARE, WidgetShape.of(cells(2), cells(2), WidgetShape.CARD))
+        assertEquals(WidgetShape.BAR, WidgetShape.of(cells(4), cells(1), WidgetShape.CARD))
+        assertEquals(WidgetShape.LINE, WidgetShape.of(cells(4), cells(2), WidgetShape.CARD))
+        assertEquals(WidgetShape.CARD, WidgetShape.of(cells(4), cells(3), WidgetShape.BAR))
+        assertEquals(WidgetShape.CARD, WidgetShape.of(cells(3), cells(3), WidgetShape.BAR))
+    }
+
+    @Test fun aWidgetsLookIsReadFromItsUprightWidthAndHeight() {
+        val id = shadowOf(m).createWidget(NowPlayingCard::class.java, R.layout.widget_now_playing_card)
+        m.updateAppWidgetOptions(id, Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 150); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 260)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 100); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150)
+        })
+        assertEquals(WidgetShape.SQUARE, WidgetShape.of(c, id, WidgetShape.CARD))
+        assertTrue(id in WidgetShape.placed(c)[WidgetShape.SQUARE])
+        assertEquals((260 * c.resources.displayMetrics.density).toInt(), WidgetShape.widestPx(c, intArrayOf(id)))
     }
 
     private fun sized(id: Int, heightDp: Int) = m.updateAppWidgetOptions(id, Bundle().apply {
@@ -73,7 +114,7 @@ class WidgetShapeTest {
         assertTrue("one of the cards' ids", id in NowPlayingCard.ids(c))
         sized(id, 80)
         assertTrue("one row high: the bar", drawn { isBar(shown(id)) })
-        assertTrue("split with the bars now", id in WidgetShape.split(c).first)
+        assertTrue("placed with the bars now", id in WidgetShape.placed(c)[WidgetShape.BAR])
         sized(id, 260)
         assertTrue("taller again: the card", drawn { isCard(shown(id)) })
     }
@@ -103,9 +144,10 @@ class WidgetShapeTest {
         val bar = shadowOf(m).createWidget(NowPlayingWidget::class.java, R.layout.widget_now_playing)
         val tallBar = shadowOf(m).createWidget(NowPlayingWidget::class.java, R.layout.widget_now_playing)
         sized(card, 300); sized(smallCard, 90); sized(bar, 70); sized(tallBar, 240)
-        val (bars, cards) = WidgetShape.split(c)
-        assertArrayEquals(intArrayOf(bar, smallCard).sortedArray(), bars.sortedArray())
-        assertArrayEquals(intArrayOf(tallBar, card).sortedArray(), cards.sortedArray())
+        val placed = WidgetShape.placed(c)
+        assertArrayEquals(intArrayOf(bar, smallCard).sortedArray(), placed[WidgetShape.BAR].sortedArray())
+        assertArrayEquals(intArrayOf(tallBar, card).sortedArray(), placed[WidgetShape.CARD].sortedArray())
+        assertArrayEquals(intArrayOf(card, smallCard, bar, tallBar).sortedArray(), placed.all.sortedArray())
     }
 
     /**

@@ -116,17 +116,25 @@ class NowPlayingWidget : AppWidgetProvider() {
         internal fun stored(c: Context, m: AppWidgetManager, ids: IntArray, unknown: WidgetShape) {
             val w = WidgetSnapshot.read(prefs(c))
             val art = cover(c, w)
-            var bar: RemoteViews? = null
-            var card: RemoteViews? = null
+            val made = HashMap<WidgetShape, RemoteViews>()
             for (id in ids) runCatching {
-                m.updateAppWidget(id, when (WidgetShape.of(c, id, unknown)) {
-                    WidgetShape.BAR -> bar ?: views(c, w, art).also { bar = it }
-                    WidgetShape.CARD -> card ?: w.copy(playing = false).let { p ->
+                val shape = WidgetShape.of(c, id, unknown)
+                m.updateAppWidget(id, made.getOrPut(shape) {
+                    if (shape == WidgetShape.CARD) w.copy(playing = false).let { p ->
                         NowPlayingCard.views(c, p, art, NowPlayingCard.body(c, CardMode.read(prefs(c)), p, null))
-                    }.also { card = it }
+                    } else plain(c, shape, w, art)
                 })
             }
             nudge()
+        }
+
+        /**
+         * [w] in [shape]'s look, for every look but the card's (which has its faces): the same drawing for every widget
+         * of that look.
+         */
+        internal fun plain(c: Context, shape: WidgetShape, w: WidgetSnapshot, art: Bitmap?): RemoteViews = when (shape) {
+            WidgetShape.BAR, WidgetShape.LINE, WidgetShape.SQUARE, WidgetShape.MINI -> views(c, w, art)
+            WidgetShape.CARD -> error("the card is drawn with its face")
         }
 
         /**
@@ -191,7 +199,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                         delay(SETTLE_MS)
                         val f = drawn ?: return@launch
                         val body = cardBody(f, kept)
-                        for (id in WidgetShape.split(app).second) runCatching {
+                        for (id in WidgetShape.placed(app)[WidgetShape.CARD]) runCatching {
                             AppWidgetManager.getInstance(app).updateAppWidget(id, NowPlayingCard.views(app, kept, drawnCover, body))
                         }
                     }
@@ -218,8 +226,9 @@ class NowPlayingWidget : AppWidgetProvider() {
                     .conflate()
                     .collect { f ->
                         var w = f.snap
-                        val (ids, cards) = WidgetShape.split(app)
-                        if (ids.isEmpty() && cards.isEmpty()) {
+                        val at = WidgetShape.placed(app)
+                        val cards = at[WidgetShape.CARD]
+                        if (at.isEmpty()) {
                             // (no widget: only the words are kept, for a widget put on the home screen later)
                             tick?.cancel(); tick = null
                             playedTick?.cancel(); playedTick = null
@@ -243,7 +252,10 @@ class NowPlayingWidget : AppWidgetProvider() {
                             w.write(prefs(app))
                         }
                         kept = w
-                        if (ids.isNotEmpty()) runCatching { AppWidgetManager.getInstance(app).updateAppWidget(ids, views(app, w, shown)) }
+                        // (the looks without faces: one drawing each for all widgets of that look)
+                        for (shape in WidgetShape.entries) if (shape != WidgetShape.CARD) at[shape].takeIf { it.isNotEmpty() }?.let { ids ->
+                            runCatching { AppWidgetManager.getInstance(app).updateAppWidget(ids, plain(app, shape, w, shown)) }
+                        }
                         // (the card widget, user 12-13: the same song, cover and ▶/⏸, with its own look)
                         var follows = false
                         if (cards.isNotEmpty()) {
@@ -268,13 +280,13 @@ class NowPlayingWidget : AppWidgetProvider() {
                         wereCards = cards.toSet()
                         // (the played part while the song plays: only its length is sent, screen on, as often as the widest
                         // widget would show a new pixel of it, 1 to 5 s: CardLook.playedTickMs)
-                        playedAt = CardLook.playedPx(CardLook.played(w.positionAt(android.os.SystemClock.elapsedRealtime()), w.durationMs), WidgetShape.widestPx(app, ids + cards))
+                        playedAt = CardLook.playedPx(CardLook.played(w.positionAt(android.os.SystemClock.elapsedRealtime()), w.durationMs), WidgetShape.widestPx(app, at.all))
                         if (!w.playing || w.durationMs <= 0) { playedTick?.cancel(); playedTick = null } else if (playedTick?.isActive != true) playedTick = scope.launch {
                             while (true) {
-                                delay(CardLook.playedTickMs(kept.durationMs, WidgetShape.widestPx(app, WidgetShape.split(app).let { it.first + it.second })))
+                                delay(CardLook.playedTickMs(kept.durationMs, WidgetShape.widestPx(app, WidgetShape.placed(app).all)))
                                 if (power?.isInteractive == false) continue
-                                val (bars, cardsNow) = WidgetShape.split(app)
-                                val wide = WidgetShape.widestPx(app, bars + cardsNow)
+                                val now = WidgetShape.placed(app)
+                                val wide = WidgetShape.widestPx(app, now.all)
                                 val per = CardLook.played(kept.positionAt(android.os.SystemClock.elapsedRealtime()), kept.durationMs)
                                 val px = CardLook.playedPx(per, wide)
                                 if (px == playedAt) continue
@@ -282,8 +294,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                                 runCatching {
                                     // (each widget the step of the layout it was drawn with; one just resized is drawn whole by its nudge)
                                     val m = AppWidgetManager.getInstance(app)
-                                    bars.takeIf { it.isNotEmpty() }?.let { m.partiallyUpdateAppWidget(it, CardLook.playedStep(app, false, per)) }
-                                    cardsNow.takeIf { it.isNotEmpty() }?.let { m.partiallyUpdateAppWidget(it, CardLook.playedStep(app, true, per)) }
+                                    for (shape in WidgetShape.entries) now[shape].takeIf { it.isNotEmpty() }?.let { m.partiallyUpdateAppWidget(it, CardLook.playedStep(app, shape, per)) }
                                 }
                             }
                         }
@@ -301,7 +312,7 @@ class NowPlayingWidget : AppWidgetProvider() {
                                 if (!now.synced || now.lines.isEmpty() || (kept.key to now.at) == lyricAt) continue
                                 lyricAt = kept.key to now.at
                                 val step = CardLook.Body.Lyrics(now.lines, now.at, true, size = CardLyricSize.dp(app))
-                                for (id in WidgetShape.split(app).second) runCatching {
+                                for (id in WidgetShape.placed(app)[WidgetShape.CARD]) runCatching {
                                     AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id,
                                         CardLook.lyricStep(app, step, CardLook.scrollTo(step, NowPlayingCard.heightDp(app, id))))
                                 }

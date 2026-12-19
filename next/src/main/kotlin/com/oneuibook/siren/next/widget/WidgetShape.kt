@@ -1,71 +1,112 @@
 package com.oneuibook.siren.next.widget
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 
 /**
  * One widget, its look by its size (user 12-14 "4×1 4×4가 따로가 아니라 걍 사이즈 변경으로"): the home screen lists ONE
- * Siren widget (listed at three sizes, below); made one row high it is the bar ([CardLook.bar]), made taller the card with its
- * lyrics and 이어서 재생 ([CardLook.views]). The look is the app's choice for each widget, from the size the launcher
+ * Siren widget (at several sizes, [PROVIDERS]); the look is the app's choice for each widget, from the size the launcher
  * gives ([AppWidgetManager.getAppWidgetOptions]), drawn again when the user resizes it ([NowPlayingWidget.resized]).
+ *
+ * - [BAR]: one row ([CardLook.bar]).
+ * - [LINE]: two rows, the bar with the line sung now under it (plan A, 12-19).
+ * - [CARD]: three rows and more, the card with its lyrics and 이어서 재생 ([CardLook.views]).
+ * - [SQUARE], [MINI]: two cells wide (plan B, 12-19): the cover filling the widget, or one row of the cover and two
+ *   buttons.
  *
  * (Not a size-mapped RemoteViews: the widget's played part and lyric lines are small updates of ONE layout, and the
  * launcher is handed each small update merged into the last whole drawing; one layout per widget keeps that plain.)
- *
- * The widget list has it at three sizes (user 12-14 "같은 위젯인데 걍 사이즈별로 호출할 수 있게 하자"): 4 x 1
- * ([NowPlayingWidget], listed again), 4 x 3 ([NowPlayingCard43]) and 4 x 4 ([NowPlayingCard]); all resizable both ways
- * and drawn by this rule, so any of them made taller or lower takes the other look.
  */
 enum class WidgetShape {
-    BAR, CARD;
+    BAR, LINE, SQUARE, MINI, CARD;
 
     companion object {
         /**
          * From this height, dp, a widget is the card (the card's own smallest size before 12-14: below it its cover,
-         * words and buttons do not fit; a widget one or two rows high is the bar).
+         * words and buttons do not fit).
          */
         const val CARD_MIN_DP = 200
 
         /**
-         * The look for a widget [heightDp] high ([unknown] when the launcher does not say: a card provider's widget
-         * is the card, a bar's the bar, as before 12-14). Pure, for tests.
+         * From this height, dp, a wide widget is two rows: the bar and a lyric line ([LINE]); a narrow one the cover
+         * filling it ([SQUARE]). (Android's own cell sizes: one row 57 dp, two 130; [실기기] One UI's are to be read.)
          */
-        fun of(heightDp: Int, unknown: WidgetShape): WidgetShape = when {
+        const val LINE_MIN_DP = 110
+
+        /**
+         * Below this width, dp, a widget is two cells wide: [SQUARE] or [MINI] (the bar and the card want three cells
+         * and more; Android's two cells are 130 dp, three 203; on One UI phones two cells are up to about 190).
+         */
+        const val NARROW_DP = 200
+
+        /**
+         * The look for a widget [widthDp] wide and [heightDp] high ([unknown] when the launcher does not say its
+         * height: the look of the entry it was put down from; a width not known is taken as wide). Pure, for tests.
+         */
+        fun of(widthDp: Int, heightDp: Int, unknown: WidgetShape): WidgetShape = when {
             heightDp <= 0 -> unknown
+            widthDp in 1 until NARROW_DP -> if (heightDp >= LINE_MIN_DP) SQUARE else MINI
             heightDp >= CARD_MIN_DP -> CARD
+            heightDp >= LINE_MIN_DP -> LINE
             else -> BAR
         }
+
+        /** The look by height alone (a widget as wide as the bar). */
+        fun of(heightDp: Int, unknown: WidgetShape): WidgetShape = of(0, heightDp, unknown)
 
         /**
          * A widget's height for its look, dp (0: not known): the height it has upright, the largest the launcher gives,
          * so the look does not change when the phone is turned on its side (no redraw is asked for then).
          */
-        fun heightDp(c: Context, id: Int): Int = runCatching {
-            AppWidgetManager.getInstance(c).getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        fun heightDp(c: Context, id: Int): Int = option(c, id, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+
+        /** A widget's width for its look, dp (0: not known): the width it has upright, the smallest the launcher gives. */
+        fun widthDp(c: Context, id: Int): Int = option(c, id, AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+
+        private fun option(c: Context, id: Int, key: String): Int = runCatching {
+            AppWidgetManager.getInstance(c).getAppWidgetOptions(id).getInt(key, 0)
         }.getOrDefault(0)
 
+        /** [id]'s look now; [unknown]: its entry's own. */
+        fun of(c: Context, id: Int, unknown: WidgetShape): WidgetShape = of(widthDp(c, id), heightDp(c, id), unknown)
+
         /**
-         * The widest any Siren widget is drawn, px (0: none known): the largest width the launcher gives (on its side),
+         * The widget list's entries of the one widget, each with the look it is put down as (and has while the launcher
+         * gives no size): 4 x 1 ([NowPlayingWidget]), 4 x 4 and 4 x 3 ([NowPlayingCard], [NowPlayingCard43]), and
+         * (12-19) 4 x 2 ([NowPlayingCard42]) and 2 x 2 ([NowPlayingCard22]).
+         */
+        internal val PROVIDERS: List<Pair<Class<*>, WidgetShape>> = listOf(
+            NowPlayingWidget::class.java to BAR,
+            NowPlayingCard::class.java to CARD,
+            NowPlayingCard43::class.java to CARD,
+        )
+
+        /** All Siren widgets on the home screens, by their look now. */
+        fun placed(c: Context): Placed {
+            val by = HashMap<WidgetShape, ArrayList<Int>>()
+            val m = runCatching { AppWidgetManager.getInstance(c) }.getOrNull() ?: return Placed(emptyMap())
+            for ((p, unknown) in PROVIDERS) {
+                val ids = runCatching { m.getAppWidgetIds(ComponentName(c, p)) }.getOrNull() ?: continue
+                for (id in ids) by.getOrPut(of(c, id, unknown)) { ArrayList() } += id
+            }
+            return Placed(by.mapValues { it.value.toIntArray() })
+        }
+
+        /**
+         * The widest any of [ids] is drawn, px (0: none known): the largest width the launcher gives (on its side),
          * for how often the played part is moved on ([CardLook.playedTickMs]).
          */
         fun widestPx(c: Context, ids: IntArray): Int {
-            val m = runCatching { AppWidgetManager.getInstance(c) }.getOrNull() ?: return 0
-            val dp = ids.maxOfOrNull { id -> runCatching { m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) }.getOrDefault(0) } ?: 0
+            val dp = ids.maxOfOrNull { option(c, it, AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH) } ?: 0
             return (dp * c.resources.displayMetrics.density).toInt()
         }
-
-        /** All Siren widgets on the home screens, split by their look now: the bars, then the cards. */
-        fun split(c: Context): Pair<IntArray, IntArray> {
-            val bars = ArrayList<Int>(); val cards = ArrayList<Int>()
-            fun put(ids: IntArray, unknown: WidgetShape) {
-                for (id in ids) if (of(heightDp(c, id), unknown) == CARD) cards += id else bars += id
-            }
-            put(NowPlayingWidget.ids(c), BAR)
-            put(NowPlayingCard.ids(c), CARD)
-            return bars.toIntArray() to cards.toIntArray()
-        }
-
-        /** [id]'s look now; [unknown]: its provider's own. */
-        fun of(c: Context, id: Int, unknown: WidgetShape): WidgetShape = of(heightDp(c, id), unknown)
     }
+}
+
+/** The Siren widgets on the home screens by their look ([WidgetShape.placed]). */
+class Placed(private val by: Map<WidgetShape, IntArray>) {
+    operator fun get(s: WidgetShape): IntArray = by[s] ?: IntArray(0)
+    val all: IntArray get() = WidgetShape.entries.flatMap { get(it).asList() }.toIntArray()
+    fun isEmpty(): Boolean = by.values.all { it.isEmpty() }
 }

@@ -264,10 +264,19 @@ object CardLook {
      * Only the played part, for a widget that shows the song already ([card]: the card, else the bar): sent as the
      * song goes ([per]: of [PLAYED_MAX]).
      */
-    fun playedStep(c: Context, card: Boolean, per: Int): RemoteViews =
-        RemoteViews(c.packageName, if (card) R.layout.widget_now_playing_card else R.layout.widget_now_playing).apply {
-            setProgressBar(if (card) R.id.widget_card_played else R.id.widget_played, PLAYED_MAX, per.coerceIn(0, PLAYED_MAX), false)
+    fun playedStep(c: Context, card: Boolean, per: Int): RemoteViews = playedStep(c, if (card) WidgetShape.CARD else WidgetShape.BAR, per)
+
+    /** Only the played part, for a widget drawn in [shape]'s look ([layout]). */
+    fun playedStep(c: Context, shape: WidgetShape, per: Int): RemoteViews =
+        RemoteViews(c.packageName, layout(shape)).apply {
+            setProgressBar(if (shape == WidgetShape.CARD) R.id.widget_card_played else R.id.widget_played, PLAYED_MAX, per.coerceIn(0, PLAYED_MAX), false)
         }
+
+    /** The layout a widget in [shape]'s look is drawn with (one for each look, the same for all its drawings and steps). */
+    fun layout(shape: WidgetShape): Int = when (shape) {
+        WidgetShape.CARD -> R.layout.widget_now_playing_card
+        WidgetShape.BAR, WidgetShape.LINE, WidgetShape.SQUARE, WidgetShape.MINI -> R.layout.widget_now_playing
+    }
 
     private fun from(v: RemoteViews, c: Context, id: Int, w: WidgetSnapshot, dp: Int) {
         val mark = if (w.hasSong) fromMark(w.from, (dp * c.resources.displayMetrics.density).toInt()) else null
