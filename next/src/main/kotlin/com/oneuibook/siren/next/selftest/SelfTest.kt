@@ -236,7 +236,9 @@ object SelfTest {
                 val shot = if (pics == 0) null else try { capture(a, "turn_" + (i + 1) + "_" + st.key.replace(' ', '_')) } catch (e: Throwable) { null }
                 val detail = (text ?: "the player is not on screen") + if (shot != null) "\npicture: shots/" + shot.name else ""
                 val verdict = text?.let { t -> judgeLayout(t) }?.takeIf { v -> v == "FAIL" }
-                if (verdict != null) it.done("FAIL", "${w}x${h}dp: a part of the player is outside the window", detail)
+                val mid = text?.let(::midway).orEmpty()
+                if (mid.isNotEmpty()) it.done("FAIL", "${w}x${h}dp: " + restsPartWay(mid), detail)
+                else if (verdict != null) it.done("FAIL", "${w}x${h}dp: a part of the player is outside the window", detail)
                 else it.done("PASS", "${w}x${h}dp, kept", detail)
             }
         } finally { hidePrompt() }
@@ -400,9 +402,34 @@ object SelfTest {
         val it = add("player", "layout now")
         val text = onMain { playerNow?.invoke() }
         val shot = try { capture(a, "window") } catch (e: Throwable) { null }
-        if (text == null) it.done("WARN", "the player is not on screen", if (shot != null) "picture: shots/" + shot.name else null)
-        else it.done(judgeLayout(text), text.lineSequence().firstOrNull().orEmpty(), text + if (shot != null) "\npicture: shots/" + shot.name else "\npicture: not taken")
+        if (text == null) { it.done("WARN", "the player is not on screen", if (shot != null) "picture: shots/" + shot.name else null); return }
+        val pic = if (shot != null) "\npicture: shots/" + shot.name else "\npicture: not taken"
+        // (a value part-way is read again a moment later: only one that stays there is at rest part-way)
+        val still = if (midway(text).isEmpty()) emptyList() else { Thread.sleep(REST_AGAIN_MS); onMain { playerNow?.invoke() }?.let(::midway).orEmpty() }
+        if (still.isNotEmpty()) it.done("FAIL", restsPartWay(still), text + pic)
+        else it.done(judgeLayout(text), text.lineSequence().firstOrNull().orEmpty(), text + pic)
     }
+
+    /**
+     * The player's movements at rest part-way, from the first line of [text] ("… open=1.0 expand=0.0 lyrics=0.0
+     * sheet=0.1"): each of open / expand / lyrics / sheet strictly between its ends, as "sheet=0.1". 와이드 폴드 self test
+     * 12-20: the sheet rested at 0.10 (0.013 after split screen) and the plateau and strip sat 38dp too high; nothing
+     * flagged it. Every one of them rests at 0 or 1.
+     */
+    internal fun midway(text: String): List<String> {
+        val head = text.lineSequence().firstOrNull() ?: return emptyList()
+        return Regex("\\b(open|expand|lyrics|sheet)=(-?[\\d.]+(?:E-?\\d+)?)").findAll(head).mapNotNull { m ->
+            val v = m.groupValues[2].toFloatOrNull() ?: return@mapNotNull null
+            if (v > REST_EDGE && v < 1f - REST_EDGE) m.value else null
+        }.toList()
+    }
+
+    internal fun restsPartWay(which: List<String>) = "the player rests part-way: " + which.joinToString(", ") + " (each rests at 0 or 1)"
+
+    /** How near an end a value at rest may be (rounding of a run's last frame). */
+    private const val REST_EDGE = 0.001f
+    /** "layout now" reads a part-way value again after this long, in case it was on its way. */
+    private const val REST_AGAIN_MS = 800L
 
     /** The player's parts in dp: a first line "window WxH kind … open= …", then "name: l,t,r,b" per part. */
     fun playerText(win: com.oneuibook.siren.next.layout.WindowSpec, lay: com.oneuibook.siren.next.layout.PlayerLayout, p: com.oneuibook.siren.next.state.Progress): String {

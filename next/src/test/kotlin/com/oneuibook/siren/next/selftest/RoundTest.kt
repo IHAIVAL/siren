@@ -36,7 +36,9 @@ class RoundTest {
         override fun drive() = drive
         override fun <T> main(f: () -> T): T? = f()
         override fun sleep(ms: Long) {}
-        override fun layout(): String? = drive?.let { "window 400x800 kind PHONE open=${it.state().open}" }
+        /** Added to the layout's first line (a value the screen shows that the drive does not). */
+        var tail = ""
+        override fun layout(): String? = drive?.let { "window 400x800 kind PHONE open=${it.state().open}$tail" }
         override fun shotsLeft() = left
         override fun shoot(name: String, seams: Boolean): Shot? {
             if (left <= 0) return null
@@ -66,6 +68,18 @@ class RoundTest {
         assertTrue(env.shots.containsAll(listOf("r3_cover", "r3_lyrics")))
         assertTrue(d.calls.contains("expand true"))
         assertEquals(listOf(true, false, false, false, false), d.where())
+    }
+
+    /** 와이드 폴드 self test 12-20: the sheet rested at 0.10 under every step and nothing failed. */
+    @Test fun aPlayerRestingPartWayFailsEachStep() {
+        val env = Env(FakeDrive(open = true)).also { it.tail = " expand=0.0 lyrics=0.0 sheet=0.1" }
+        Round(env).full(song = true)
+        val steps = env.reports.filter { r -> listOf("cover", "lyrics", "queue", "song info").any { r.first == "round · player · $it" } }
+        assertEquals(4, steps.size)
+        assertTrue(env.reports.toString(), steps.all { it.second == "FAIL" && it.third.contains("sheet=0.1") })
+        env.reports.clear(); env.tail = " expand=0.0 lyrics=0.0 sheet=0.0"
+        Round(env).full(song = true)
+        assertFalse(env.reports.toString(), env.reports.any { it.second == "FAIL" })
     }
 
     @Test fun withNoSongNothingMoves() {

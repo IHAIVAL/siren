@@ -89,4 +89,20 @@ class SelfTestTest {
         // (a closed or half-open player is not judged)
         assertEquals("INFO", SelfTest.judgeLayout("window 411x891 kind PHONE open=0.0\nplateau: 8.0,900.0,403.0,1100.0"))
     }
+
+    /**
+     * 와이드 폴드 self test 12-20: the sheet rested at 0.10 (0.013 after split screen), the plateau and strip 38dp too
+     * high, and "layout now" passed. A movement at rest part-way is named; at an end (or within rounding of it) it is not.
+     */
+    @Test
+    fun aMovementRestingPartWayIsNamed() {
+        val win = WindowSpec(933f, 704f, Insets(top = 32f, bottom = 15f))
+        val at = SelfTest.playerText(win, Layout.compute(win, Progress(open = 1f, sheet = 0.1f)), Progress(open = 1f, sheet = 0.1f))
+        assertEquals(listOf("sheet=0.1"), SelfTest.midway(at))
+        assertEquals(listOf("sheet=0.013"), SelfTest.midway("window 463x704 kind SHORT_COVER open=1.0 expand=0.0 lyrics=0.0 sheet=0.013"))
+        assertEquals(listOf("open=0.85", "lyrics=0.5"), SelfTest.midway("window 411x891 kind PHONE open=0.85 expand=0.0 lyrics=0.5 sheet=0.0"))
+        assertEquals(emptyList<String>(), SelfTest.midway("window 411x891 kind PHONE open=1.0 expand=1.0 lyrics=0.0 sheet=1.0E-4"))
+        assertEquals(emptyList<String>(), SelfTest.midway(SelfTest.playerText(win, Layout.compute(win, Progress(open = 1f)), Progress(open = 1f))))
+        assertTrue(SelfTest.restsPartWay(listOf("sheet=0.1")).contains("sheet=0.1"))
+    }
 }
