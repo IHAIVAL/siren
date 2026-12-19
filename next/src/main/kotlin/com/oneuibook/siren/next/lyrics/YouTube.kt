@@ -85,7 +85,9 @@ class YouTube(private val http: LyricsHttp, internal val player: ((String) -> JS
             // by their text: the uploader's captions in the song's own language pair the Korean ones with the lyrics' lines
             val pairs = if (orig != null) pairCues(cues(orig.url), kc) else emptyList()
             if (pairs.size >= 3) enough(base, pairs)?.let { return it.copy(source = join("YouTube", base.source)) }
-            FillWhy.none("video ${v.id}: its Korean captions do not pair with the lyrics by text")
+            // by their times: no captions in the song's language, or theirs are cut another way than the lyrics' lines
+            byTime(base, kc)?.let { return it.copy(source = join("YouTube", base.source)) }
+            FillWhy.none("video ${v.id}: its Korean captions fit the lyrics neither by text nor by time")
             return null
         }
         if (orig == null) { FillWhy.none("video ${v.id}: no captions of its uploader's (" + langs(tracks) + ")"); return null }
@@ -342,6 +344,71 @@ class YouTube(private val http: LyricsHttp, internal val player: ((String) -> JS
             }
             return out
         }
+
+        /** How far into a video the song may start later (an intro) or earlier than the recording, for [byTime]. */
+        const val SHIFT_LATE_MS = 90_000L
+        const val SHIFT_EARLY_MS = 15_000L
+        /** A cue starts "with" a line when their starts are this close under the shift. */
+        const val NEAR_MS = 500L
+        /** The share of the cues (or of the lines, when they are fewer) that must start with a line. */
+        const val FIT = 0.6f
+
+        /**
+         * Korean caption cues on synced lyrics by their times (3.0.1: an official video with Korean captions and none in
+         * the song's own language, as 米津玄師 Lemon's en / zh / ko, gave nothing: only the text of the original-language
+         * captions paired the Korean ones with the lyrics). A video may start the song later than the recording (an
+         * intro), so first the one shift under which the most cues start with a line ([NEAR_MS]); then every line not in
+         * Korean takes the cues that start within it. Null when under no shift [FIT] of them start with a line (another
+         * cut of the song, captions that are not its lyrics), or the lyrics' own times are borrowed ([Lyrics.loose]).
+         */
+        fun byTime(base: Lyrics, ko: List<Cue>): Lyrics? {
+            if (!base.synced || base.loose) return null
+            val idx = base.lines.indices.filter { i -> base.lines[i].let { it.startMs >= 0 && !it.credit && it.text.any(Char::isLetter) } }
+            val cues = ko.filter { LyricsText.hasHangul(it.text) }.sortedBy { it.startMs }
+            val fewer = minOf(idx.size, cues.size)
+            if (fewer < 5) return null
+            val starts = LongArray(idx.size) { base.lines[idx[it]].startMs }
+            if ((1 until starts.size).any { starts[it] < starts[it - 1] }) return null
+            // the shift: of every cue-to-line difference in range, the middle of the fullest run NEAR_MS wide
+            val diffs = ArrayList<Long>()
+            for (c in cues) for (st in starts) (c.startMs - st).let { if (it in -SHIFT_EARLY_MS..SHIFT_LATE_MS) diffs.add(it) }
+            if (diffs.isEmpty()) return null
+            diffs.sort()
+            var from = 0; var n = 0; var j = 0
+            for (i in diffs.indices) {
+                while (diffs[i] - diffs[j] > NEAR_MS) j++
+                if (i - j + 1 > n) { n = i - j + 1; from = j }
+            }
+            val shift = diffs[from + n / 2]
+            fun near(c: Cue): Boolean {
+                val t = c.startMs - shift
+                var k = starts.binarySearch(t)
+                if (k < 0) k = -k - 1
+                return (k < starts.size && starts[k] - t <= NEAR_MS) || (k > 0 && t - starts[k - 1] <= NEAR_MS)
+            }
+            if (cues.count(::near) < maxOf(5, Math.ceil((fewer * FIT).toDouble()).toInt())) return null
+            // each line's cues: those starting from just before it to just before the next line (its own end when that is known)
+            val out = base.lines.toMutableList()
+            var laid = 0
+            var c = 0
+            for (k in idx.indices) {
+                val line = base.lines[idx[k]]
+                val lo = starts[k] - NEAR_MS
+                var hi = if (k + 1 < idx.size) starts[k + 1] - NEAR_MS else Long.MAX_VALUE
+                if (line.explicitEnd && line.endMs > line.startMs) hi = minOf(hi, line.endMs + NEAR_MS)
+                else if (k + 1 == idx.size) hi = starts[k] + LAST_LINE_MS
+                while (c < cues.size && cues[c].startMs - shift < lo) c++
+                val mine = ArrayList<String>()
+                while (c < cues.size && cues[c].startMs - shift < hi) { mine.add(cues[c].text); c++ }
+                if (mine.isEmpty() || LyricsText.hasHangul(line.text)) continue
+                out[idx[k]] = line.copy(trans = mine.joinToString(" "))
+                laid++
+            }
+            return if (laid >= 3) base.copy(lines = out) else null
+        }
+
+        /** The last line takes cues for this long when its end is not known. */
+        private const val LAST_LINE_MS = 10_000L
 
         /** The Korean captions of a video known to have them, for [probe]: 米津玄師 Lemon's official video. */
         const val PROBE_VIDEO = "SX_ViT4Ra7k"

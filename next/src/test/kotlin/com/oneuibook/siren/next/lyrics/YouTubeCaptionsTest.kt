@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -131,6 +132,54 @@ class YouTubeCaptionsTest {
         val none = YouTube(http) { answer(track("ja"), track("en")) }
         assertNull(none.fromVideo(YouTube.Video(vid, "Lemon", "米津玄師", 274_000, true), synced, wantKo = true))
         FillWhy.take()!!.let { assertTrue(it.text, !it.flaky && "no Korean captions (ja, en)" in it.text) }
+    }
+
+    /**
+     * Lemon's official video: English, Chinese and Korean captions, none in Japanese. Nothing pairs the Korean cues with
+     * the lyrics by text, so they are laid by their times, the video's later start found from the cues themselves.
+     */
+    @Test fun koreanCaptionsWithNoneInTheSongsLanguageAreLaidByTime() {
+        val http = LyricsHttp { url, _, _ ->
+            when (url) {
+                address("en", "json3") -> json3(cues(en, 1300))
+                address("ko", "json3") -> json3(cues(ko, 1300))
+                else -> null
+            }
+        }
+        val yt = YouTube(http) { answer(track("en"), track("id", kind = "asr"), track("zh-Hans"), track("ko")) }
+        val r = yt.fromVideo(YouTube.Video(vid, "Lemon", "米津玄師", 274_000, true), synced, wantKo = true)!!
+        assertEquals(ko, r.lines.map { it.trans })
+        assertEquals(synced.lines.map { it.startMs }, r.lines.map { it.startMs })
+        assertEquals("YouTube · NetEase", r.source)
+    }
+
+    @Test fun cuesLaidByTime() {
+        // a long intro; a line in two cues; a cue over two lines; a credit line and a Korean line take none
+        val base = Lyrics(listOf(Line(0, 0, "作詞：米津玄師")) + synced.lines + Line(starts.last() + 5000, starts.last() + 9000, "사랑해"), true, "LRCLIB", 256_000)
+        val shift = 42_000L
+        val c = ArrayList(cues(ko, shift))
+        c[2] = YouTube.Cue(starts[2] + shift + 100, 2000, "잃어버린 것을"); c.add(3, YouTube.Cue(starts[2] + shift + 2300, 2000, "되찾으러 돌아가듯이"))
+        c.removeAt(6)   // (the 6th line's cue: its words are in the 5th's)
+        c.add(YouTube.Cue(starts.last() + 5000 + shift, 3000, "사랑해"))
+        c.add(YouTube.Cue(400_000, 3000, "번역: 누군가"))
+        val r = YouTube.byTime(base, c)!!
+        assertNull(r.lines[0].trans)
+        assertEquals("잃어버린 것을 되찾으러 돌아가듯이", r.lines[3].trans)
+        assertEquals(ko[4], r.lines[5].trans); assertNull(r.lines[6].trans); assertEquals(ko[6], r.lines[7].trans)
+        assertEquals(ko[7], r.lines[8].trans)
+        assertNull("a Korean line takes no Korean line", r.lines.last().trans)
+        assertEquals(base.lines.map { it.text }, r.lines.map { it.text })
+    }
+
+    @Test fun captionsOfAnotherCutAreNotLaid() {
+        // cues at times that fit the lines under no shift: nothing is laid
+        val off = listOf(0L, 2100L, 3900L, 9100L, 9900L, 17300L, 19000L, 31000L)
+        assertNull(YouTube.byTime(synced, ko.indices.map { YouTube.Cue(20_000 + off[it], 1500, ko[it]) }))
+        // too few to tell, borrowed times, unsynced lyrics
+        assertNull(YouTube.byTime(synced, cues(ko, 0).take(4)))
+        assertNull(YouTube.byTime(synced.copy(loose = true), cues(ko, 0)))
+        assertNull(YouTube.byTime(synced.copy(synced = false), cues(ko, 0)))
+        assertNotNull(YouTube.byTime(synced, cues(ko, 0)))
     }
 
     private fun searchPage() = "<script>var ytInitialData = " + JSONObject().put("contents", JSONArray()
