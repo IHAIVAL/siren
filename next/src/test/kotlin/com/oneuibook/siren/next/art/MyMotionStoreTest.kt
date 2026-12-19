@@ -168,4 +168,22 @@ class MyMotionStoreTest {
         r.store.unbindAlbum("米津玄師", "STRAY SHEEP")
         assertNull(r.store.clipFor(sp("a")))
     }
+
+    /** C5: Settings' Canvas "보관한 영상" clearing (Canvas's and Apple's stores) leaves the user's own videos as they are. */
+    @Test fun clearingCanvasAndAppleKeepsMine() {
+        val r = Rig()
+        val cache = File(r.root, "cache").apply { mkdirs() }
+        r.store.bindSong(sp("a"), r.stage(byteArrayOf(1)))
+        r.store.bindAlbum("아이유", "꽃갈피", r.stage(byteArrayOf(2)))
+        val canvas = CanvasStore(File(cache, CanvasStore.DIR).apply { mkdirs() }, { it.run() }, { null }, { CanvasStore.Mode.ALWAYS }, { false },
+            likedDir = File(r.root, CanvasStore.LIKED_DIR), recordFile = File(r.root, CanvasStore.RECORD))
+        val motion = MotionStore(File(cache, MotionStore.DIR).apply { mkdirs() }, { it.run() }, { MotionStore.Look(null) }, { MotionStore.Look(null) },
+            asking = { false }, recordFile = File(r.root, MotionStore.RECORD))
+        val files = r.dir.list()!!.sorted()
+        canvas.clear(); motion.clear()
+        assertEquals(files, r.dir.list()!!.sorted())
+        assertNotNull(r.store.clipFor(sp("a")))
+        assertEquals(2, r.store.list().size)
+        assertEquals("kept over a restart", 2, r.store().list().size)
+    }
 }

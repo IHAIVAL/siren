@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -641,6 +642,8 @@ private fun Storage(m: BrowseModel, a: BrowseActions) {
             Toast.makeText(ctx, cleared, Toast.LENGTH_SHORT).show()
         })
     }
+    // (3.2.0 C5, docs/CUSTOM_MOTION_PLAN.md 3.5: the user's own moving covers, each with its remove)
+    MyMotionGroup()
     // (old storage page: the liked songs made ready ahead, P5)
     PregenGroup(m)
     ArtistKeepGroup(m)
@@ -733,6 +736,40 @@ private fun SyncGroup(m: BrowseModel, sync: com.oneuibook.siren.next.spotify.Spo
         }
     }
     Caption(stringResource(R.string.sync_note, com.oneuibook.siren.next.spotify.SpotifySync.THRESHOLD))
+}
+
+/**
+ * 3.2.0 C5 (docs/CUSTOM_MOTION_PLAN.md 3.5): "내 움직이는 커버": every song and album with one of the user's own videos,
+ * its shape and size, a ✕ that takes it off (its file goes once nothing uses it), and the total. Canvas's "보관한 영상"
+ * clearing never touches these.
+ */
+@Composable
+private fun MyMotionGroup() {
+    val ctx = LocalContext.current
+    val app = ctx.applicationContext as? com.oneuibook.siren.next.SirenApp ?: return
+    val store = app.myMotion
+    val changes by store.changes.collectAsState()
+    val list = remember(changes) { store.list() }
+    val total = remember(changes) { store.bytes() }
+    val look = com.oneuibook.siren.next.browse.LocalLook.current
+    val removed = stringResource(R.string.my_motion_removed)
+    Group(stringResource(R.string.my_motion_settings)) {
+        if (list.isEmpty()) GroupRow(stringResource(R.string.my_motion_settings_empty), BIcon.VIDEO)
+        list.forEachIndexed { i, e ->
+            if (i > 0) GroupSeparator()
+            val shape = stringResource(if (e.shape == com.oneuibook.siren.next.art.MyMotionGate.Shape.SQUARE) R.string.my_motion_shape_square else R.string.my_motion_shape_tall)
+            val kind = stringResource(if (e.album) R.string.my_motion_kind_album else R.string.my_motion_kind_song, shape, sizeText(e.bytes))
+            GroupRow(e.label.ifEmpty { kind }, if (e.album) BIcon.ALBUM else BIcon.NOTE, kind, trailing = {
+                com.oneuibook.siren.next.browse.Icon(BIcon.CLOSE, look.text2, Modifier.size(40.dp).testTag("my_motion_remove:" + e.key)
+                    .pressable(com.oneuibook.siren.next.browse.Press.ICON, {
+                        store.remove(e.key)
+                        Toast.makeText(ctx, removed, Toast.LENGTH_SHORT).show()
+                    }), size = 16f)
+            })
+        }
+        if (list.isNotEmpty()) { GroupSeparator(); GroupRow(stringResource(R.string.my_motion_settings_total), BIcon.STORAGE, sizeText(total)) }
+    }
+    Caption(stringResource(R.string.my_motion_settings_note))
 }
 
 /** Spotify Canvas (docs/CANVAS_PLAN.md 6): off / Wi-Fi only / always, then the videos kept and their clearing. */
