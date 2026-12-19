@@ -45,6 +45,8 @@ class SpotifyAuth(private val prefs: SharedPreferences, private val http: Http =
 
     val clientId: String get() = prefs.getString("client_id", "")!!.trim()
     val configured: Boolean get() = clientId.isNotEmpty()
+    /** A Client ID was entered on this phone at some time (emptied later or not); false on one never set up. */
+    val everConfigured: Boolean get() = prefs.contains("client_id")
     val loggedIn: Boolean get() = SecureVault.has(prefs, "refresh_token")
 
     fun hasScope(s: String) = " ${prefs.getString("granted_scope", "")} ".contains(" $s ")

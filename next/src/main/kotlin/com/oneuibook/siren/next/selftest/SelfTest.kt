@@ -665,6 +665,8 @@ object SelfTest {
         // (2.5.0 round L1: the web sign-in window's last steps, hosts only)
         sb.append("\nweb sign-in (last 30): ").append(com.oneuibook.siren.next.playback.EventLogs.signIn.lines().ifEmpty { listOf("not opened this run") }.joinToString(" | "))
         when {
+            // (와이드 폴드 self test 12-20: a phone Spotify was never set up on is not a failure of the app)
+            id.isEmpty() && !app.auth.everConfigured -> st.done("SKIP", "Spotify not set up on this phone (no Client ID ever entered)", sb.toString())
             id.isEmpty() -> st.done("FAIL", "no Client ID", sb.toString())
             !app.auth.loggedIn -> st.done("FAIL", "not signed in", sb.toString())
             left > 3_600_000 -> st.done(if (SpotifyOpen.usable()) "WARN" else "FAIL", "request limit used up, " + (left / 3_600_000 + 1) + " h left", sb.toString())

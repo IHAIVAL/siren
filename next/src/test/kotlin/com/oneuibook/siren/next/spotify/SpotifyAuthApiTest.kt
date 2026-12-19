@@ -133,6 +133,17 @@ class SpotifyAuthApiTest {
         assertFalse(auth.loggedIn)
     }
 
+    /** 와이드 폴드 self test 12-20: a phone Spotify was never set up on (self test SKIP) is told from one whose Client ID was emptied (FAIL). */
+    @Test fun aClientIdNeverEnteredIsToldFromAnEmptiedOne() {
+        prefs.edit().clear().apply()
+        val fresh = SpotifyAuth(prefs, http) { clock }
+        assertFalse(fresh.configured || fresh.everConfigured)
+        fresh.switchClient("abc")
+        fresh.switchClient("")
+        assertFalse(fresh.configured)
+        assertTrue(fresh.everConfigured)
+    }
+
     private fun expectError(block: () -> Unit) {
         try { block(); fail("expected ApiError") } catch (_: ApiError) {}
     }
