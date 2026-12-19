@@ -85,7 +85,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; else -> R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "widget" -> R.string.set_widget; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -113,6 +113,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "pregen_made" -> PregenMadePage()
                     "art_change" -> ArtChangePage(m)
                     "link" -> LinkSettings()
+                    "widget" -> WidgetSettings()
                     else -> Main(m)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -413,6 +414,8 @@ private fun Appearance(m: BrowseModel) {
         }
     }
     Caption(stringResource(R.string.accent_note))
+    // (12-19, plan F–H: the home screen widget's sizes, colours and shapes, with its picture and "홈 화면에 추가")
+    Group(null) { GroupRow(stringResource(R.string.set_widget), BIcon.APPEARANCE, onClick = { m.open(com.oneuibook.siren.next.browse.Route.Settings("widget")) }) }
     // (user 12-01: the cover-colour wash behind home and explore can be switched off)
     var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
     Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply() } }

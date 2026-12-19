@@ -15,5 +15,11 @@
     <string name="widget_card_description">The song playing in Siren. One row high it is a bar with play, pause and skip; made taller, a card with the cover, lyrics and up next.</string>
     <string name="widget_lyrics">Lyrics</string>
     <string name="widget_queue">Up next</string>
-    <string name="lyrics_size_widget">Home screen widget</string>
+    <string name="set_widget">Home screen widget</string>
+    <string name="widget_add_home">Add to home screen</string>
+    <string name="widget_add_unsupported">This home screen does not let apps add widgets: touch and hold the home screen and pick Widgets, then Siren.</string>
+    <string name="widget_page_note">The same for every Siren widget. Resized on the home screen, a widget takes the look for its size.</string>
+    <string name="widget_lyric_size">Lyric size</string>
+    <string name="widget_preview_line">The line sung now</string>
+    <string name="widget_preview_trans">and its translation</string>
 </resources>

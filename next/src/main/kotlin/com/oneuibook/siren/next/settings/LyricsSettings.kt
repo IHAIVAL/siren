@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -101,14 +100,7 @@ internal fun LyricsSettings(m: BrowseModel, a: BrowseActions) {
                 lp.setSp(sz, sp); a.lyricsChanged(false)
             }
         }
-        // (user 12-13 "가사크기 조절좀", the card widget's lyrics face: its line sung now, the same kind of row)
-        var card by remember { mutableIntStateOf(com.oneuibook.siren.next.widget.CardLyricSize.read(com.oneuibook.siren.next.widget.NowPlayingWidget.prefs(ctx))) }
-        GroupRow(stringResource(R.string.lyrics_size_widget), BIcon.LYRICS, "${card}sp")
-        val cardSpan = com.oneuibook.siren.next.widget.CardLyricSize.MAX - com.oneuibook.siren.next.widget.CardLyricSize.MIN
-        OneUiSlider((card - com.oneuibook.siren.next.widget.CardLyricSize.MIN) / cardSpan.toFloat(), cardSpan, Modifier.padding(horizontal = 4.dp).testTag("lyrics_size_widget")) { t ->
-            val to = Math.round(com.oneuibook.siren.next.widget.CardLyricSize.MIN + t * cardSpan)
-            if (to != card) { card = to; com.oneuibook.siren.next.widget.CardLyricSize.write(ctx, to) }
-        }
+        // (the home screen widget's lyric size moved to Settings > 화면 > 홈 화면 위젯, 12-19 plan F)
     }
     Caption(stringResource(R.string.lyrics_ko_trans_note))
     // (2.5.2 B-3) the line being sung on the lock screen, through the standard media session (off by default)

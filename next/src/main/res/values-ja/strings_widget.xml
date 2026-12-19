@@ -13,5 +13,11 @@
     <string name="widget_card_description">Siren で再生中の曲。1 行の高さなら再生・スキップのバー、大きくするとカバー・歌詞・次に再生のカード</string>
     <string name="widget_lyrics">歌詞</string>
     <string name="widget_queue">次に再生</string>
-    <string name="lyrics_size_widget">ホーム画面ウィジェット</string>
+    <string name="set_widget">ホーム画面ウィジェット</string>
+    <string name="widget_add_home">ホーム画面に追加</string>
+    <string name="widget_add_unsupported">このホーム画面はアプリからウィジェットを追加できません。ホーム画面を長押しし、ウィジェットから Siren を選んでください。</string>
+    <string name="widget_page_note">すべての Siren ウィジェットに共通です。ホーム画面でサイズを変えると、そのサイズの見た目になります。</string>
+    <string name="widget_lyric_size">歌詞の文字サイズ</string>
+    <string name="widget_preview_line">今歌われている歌詞の一行</string>
+    <string name="widget_preview_trans">とその訳</string>
 </resources>

@@ -13,5 +13,11 @@
     <string name="widget_card_description">Siren에서 재생 중인 곡. 한 줄 높이면 재생·건너뛰기 바, 크게 늘리면 커버·가사·이어서 재생이 있는 카드</string>
     <string name="widget_lyrics">가사</string>
     <string name="widget_queue">이어서 재생</string>
-    <string name="lyrics_size_widget">홈 화면 위젯</string>
+    <string name="set_widget">홈 화면 위젯</string>
+    <string name="widget_add_home">홈 화면에 추가</string>
+    <string name="widget_add_unsupported">이 홈 화면은 앱에서 위젯을 추가할 수 없어요. 홈 화면을 길게 누르고 위젯에서 Siren을 고르세요.</string>
+    <string name="widget_page_note">모든 Siren 위젯에 같이 적용돼요. 홈 화면에서 크기를 바꾸면 그 크기의 모양으로 바뀌어요.</string>
+    <string name="widget_lyric_size">가사 글자 크기</string>
+    <string name="widget_preview_line">지금 부르는 가사 한 줄</string>
+    <string name="widget_preview_trans">그리고 번역</string>
 </resources>
