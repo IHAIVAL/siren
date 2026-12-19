@@ -36,7 +36,8 @@ class MainActivity : ComponentActivity() {
         com.oneuibook.siren.next.lyrics.VideoWeb.activity = java.lang.ref.WeakReference(this)
         handle(intent)
         com.oneuibook.siren.next.ci.Ci.handle(this, intent)
-        setContent { AppShell(app) }
+        // (no system click sound on taps: user card 12-19 17:48 KST, ui/Tap.kt QuietTaps)
+        setContent { com.oneuibook.siren.next.ui.QuietTaps { AppShell(app) } }
         com.oneuibook.siren.next.ci.FrameStats.install(this)   // test builds: Settings > Debug > Frame report, the self test
         // (speed plan S0-3: the first frame drawn, for the start-up time)
         val vto = window.decorView.viewTreeObserver
