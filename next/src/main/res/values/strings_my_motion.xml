@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 3.2.0 내 움직이는 커버 (docs/CUSTOM_MOTION_PLAN.md) -->
+    <string name="my_motion">My moving cover</string>
+    <string name="my_motion_note">A square (1:1) video takes the cover\'s place, and the mirror and background follow its first picture; a tall one (9:16 to 3:4) shows where a Canvas does. MP4 (H.264 or HEVC), 3–40 s, 480–1080 px, kept on this phone only.</string>
+    <string name="my_motion_song">This song</string>
+    <string name="my_motion_album_of">Album · %1$s</string>
+    <string name="my_motion_song_add">Add to this song</string>
+    <string name="my_motion_album_add">Add to this whole album</string>
+    <string name="my_motion_song_change">Change this song\'s video</string>
+    <string name="my_motion_song_remove">Remove from this song</string>
+    <string name="my_motion_album_change">Change the album\'s video</string>
+    <string name="my_motion_album_remove">Remove from the album</string>
+    <string name="my_motion_no_album">This song has no album name</string>
+    <string name="my_motion_pick_gallery">Pick from gallery</string>
+    <string name="my_motion_pick_file">Pick from files</string>
+    <string name="my_motion_reading">Reading the video…</string>
+    <string name="my_motion_put">Add</string>
+    <string name="my_motion_other">Pick another file</string>
+    <string name="my_motion_added">Moving cover added</string>
+    <string name="my_motion_removed">Moving cover removed</string>
+    <string name="my_motion_full">Your moving covers are over 1 GB together. Remove some in Settings > Storage.</string>
+    <string name="my_motion_refused_read">Could not read the file</string>
+    <string name="my_motion_refused_large">The file is over 100 MB</string>
+    <string name="my_motion_refused_video">Not a video this phone can read</string>
+    <string name="my_motion_square_only">Album pages show square videos only</string>
+    <string name="my_motion_line_format">Format: %1$s · H.264 or HEVC</string>
+    <string name="my_motion_line_shape">Shape: %1$s · square, or tall 9:16–3:4</string>
+    <string name="my_motion_line_shape_album">Shape: %1$s · square</string>
+    <string name="my_motion_shape_square">square</string>
+    <string name="my_motion_shape_tall">tall</string>
+    <string name="my_motion_shape_other">%1$d:%2$d</string>
+    <string name="my_motion_line_size_square">Size: %1$d × %2$d · 480–1080 px a side</string>
+    <string name="my_motion_line_size_tall">Size: %1$d × %2$d · 480–1080 px wide, up to 1920 high</string>
+    <string name="my_motion_line_length">Length: %1$s s · 3–40 s</string>
+    <string name="my_motion_line_fps">Frame rate: %1$s fps · up to 60</string>
+    <string name="my_motion_line_colour">Colour: %1$s · SDR only</string>
+    <string name="my_motion_line_bytes">Size without sound: %1$s · up to 24 MB</string>
+    <string name="my_motion_line_bytes_none">Size without sound: could not be made · up to 24 MB</string>
+    <string name="my_motion_line_plays">Plays on this phone</string>
+    <string name="my_motion_line_plays_no">This phone could not read its first picture</string>
+    <string name="my_motion_settings">My moving covers</string>
+    <string name="my_motion_settings_total">Total</string>
+    <string name="my_motion_settings_empty">None yet. Add one from the player\'s ⋮ menu or an album page\'s menu.</string>
+    <string name="my_motion_settings_note">Clearing Canvas\'s saved videos does not remove these.</string>
+    <string name="my_motion_kind_song">Song · %1$s · %2$s</string>
+    <string name="my_motion_kind_album">Album · %1$s · %2$s</string>
+    <string name="my_motion_album_page">Add a moving cover</string>
+</resources>

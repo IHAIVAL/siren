@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 3.2.0 내 움직이는 커버 (docs/CUSTOM_MOTION_PLAN.md) -->
+    <string name="my_motion">내 움직이는 커버</string>
+    <string name="my_motion_note">정사각형(1:1) 영상은 커버 자리에 나오고 미러와 배경이 첫 장면을 따라요. 세로(9:16~3:4) 영상은 Canvas 자리에 나와요. MP4(H.264 또는 HEVC), 3~40초, 480~1080px, 이 기기에만 보관해요.</string>
+    <string name="my_motion_song">이 곡</string>
+    <string name="my_motion_album_of">앨범 · %1$s</string>
+    <string name="my_motion_song_add">이 곡에 넣기</string>
+    <string name="my_motion_album_add">이 앨범 전체에 넣기</string>
+    <string name="my_motion_song_change">이 곡의 영상 바꾸기</string>
+    <string name="my_motion_song_remove">이 곡에서 빼기</string>
+    <string name="my_motion_album_change">앨범 영상 바꾸기</string>
+    <string name="my_motion_album_remove">앨범에서 빼기</string>
+    <string name="my_motion_no_album">앨범 이름이 없는 곡이에요</string>
+    <string name="my_motion_pick_gallery">갤러리에서 고르기</string>
+    <string name="my_motion_pick_file">파일에서 고르기</string>
+    <string name="my_motion_reading">영상을 읽는 중…</string>
+    <string name="my_motion_put">넣기</string>
+    <string name="my_motion_other">다른 파일 고르기</string>
+    <string name="my_motion_added">움직이는 커버를 넣었어요</string>
+    <string name="my_motion_removed">움직이는 커버를 뺐어요</string>
+    <string name="my_motion_full">내 움직이는 커버가 모두 합쳐 1GB를 넘어요. 설정 > 저장 공간에서 지워 주세요.</string>
+    <string name="my_motion_refused_read">파일을 읽지 못했어요</string>
+    <string name="my_motion_refused_large">파일이 100MB를 넘어요</string>
+    <string name="my_motion_refused_video">이 기기가 읽을 수 있는 영상이 아니에요</string>
+    <string name="my_motion_square_only">앨범 페이지에는 정사각형 영상만 나와요</string>
+    <string name="my_motion_line_format">형식: %1$s · H.264 또는 HEVC</string>
+    <string name="my_motion_line_shape">모양: %1$s · 정사각형, 또는 세로 9:16~3:4</string>
+    <string name="my_motion_line_shape_album">모양: %1$s · 정사각형</string>
+    <string name="my_motion_shape_square">정사각형</string>
+    <string name="my_motion_shape_tall">세로</string>
+    <string name="my_motion_shape_other">%1$d:%2$d</string>
+    <string name="my_motion_line_size_square">크기: %1$d × %2$d · 한 변 480~1080px</string>
+    <string name="my_motion_line_size_tall">크기: %1$d × %2$d · 폭 480~1080px, 높이 1920px까지</string>
+    <string name="my_motion_line_length">길이: %1$s초 · 3~40초</string>
+    <string name="my_motion_line_fps">프레임: %1$s fps · 60 fps까지</string>
+    <string name="my_motion_line_colour">색: %1$s · SDR만</string>
+    <string name="my_motion_line_bytes">소리 뺀 용량: %1$s · 24MB까지</string>
+    <string name="my_motion_line_bytes_none">소리 뺀 용량: 만들지 못함 · 24MB까지</string>
+    <string name="my_motion_line_plays">이 기기에서 재생됨</string>
+    <string name="my_motion_line_plays_no">이 기기에서 첫 장면을 읽지 못함</string>
+    <string name="my_motion_settings">내 움직이는 커버</string>
+    <string name="my_motion_settings_total">합계</string>
+    <string name="my_motion_settings_empty">아직 없어요. 플레이어 ⋮ 메뉴나 앨범 페이지 메뉴에서 넣을 수 있어요.</string>
+    <string name="my_motion_settings_note">Canvas의 \'보관한 영상\' 지우기는 이 영상들을 지우지 않아요.</string>
+    <string name="my_motion_kind_song">곡 · %1$s · %2$s</string>
+    <string name="my_motion_kind_album">앨범 · %1$s · %2$s</string>
+    <string name="my_motion_album_page">움직이는 커버 넣기</string>
+</resources>

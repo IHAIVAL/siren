@@ -216,6 +216,10 @@ class PlayerMenus(
                 app.canvas.showCover(t.id, !covered)
             }
         }
+        // (3.2.0 C3, docs/CUSTOM_MOTION_PLAN.md 3: the user's own moving cover for this song or its album, every song)
+        e += MenuEntry(str(R.string.my_motion), BIcon.VIDEO) {
+            app.myMotionAsk = com.oneuibook.siren.next.browse.MyMotionAsk(t, t.artist, t.album, t.artUrl)
+        }
         // (user 12-08 "플레이어에서 캔버스 끄기 삼점매뉴 안에(일시적)": every song, this run of the app only; back on from here)
         canvasForNow()?.let { e += it }
         e += MenuEntry(str(R.string.queue_save), BIcon.PLAYLIST_GO) {

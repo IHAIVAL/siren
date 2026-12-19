@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 3.2.0 내 움직이는 커버 (docs/CUSTOM_MOTION_PLAN.md) -->
+    <string name="my_motion">マイ動くカバー</string>
+    <string name="my_motion_note">正方形(1:1)の動画はカバーの位置に表示され、ミラーと背景は最初の場面に合わせます。縦長(9:16〜3:4)の動画はCanvasの位置に表示されます。MP4(H.264またはHEVC)、3〜40秒、480〜1080px、この端末にのみ保存します。</string>
+    <string name="my_motion_song">この曲</string>
+    <string name="my_motion_album_of">アルバム · %1$s</string>
+    <string name="my_motion_song_add">この曲に追加</string>
+    <string name="my_motion_album_add">このアルバム全体に追加</string>
+    <string name="my_motion_song_change">この曲の動画を変更</string>
+    <string name="my_motion_song_remove">この曲から外す</string>
+    <string name="my_motion_album_change">アルバムの動画を変更</string>
+    <string name="my_motion_album_remove">アルバムから外す</string>
+    <string name="my_motion_no_album">アルバム名のない曲です</string>
+    <string name="my_motion_pick_gallery">ギャラリーから選ぶ</string>
+    <string name="my_motion_pick_file">ファイルから選ぶ</string>
+    <string name="my_motion_reading">動画を読み込み中…</string>
+    <string name="my_motion_put">追加</string>
+    <string name="my_motion_other">別のファイルを選ぶ</string>
+    <string name="my_motion_added">動くカバーを追加しました</string>
+    <string name="my_motion_removed">動くカバーを外しました</string>
+    <string name="my_motion_full">マイ動くカバーの合計が1GBを超えます。設定 > ストレージで削除してください。</string>
+    <string name="my_motion_refused_read">ファイルを読み込めませんでした</string>
+    <string name="my_motion_refused_large">ファイルが100MBを超えています</string>
+    <string name="my_motion_refused_video">この端末で読める動画ではありません</string>
+    <string name="my_motion_square_only">アルバムページには正方形の動画のみ表示されます</string>
+    <string name="my_motion_line_format">形式: %1$s · H.264またはHEVC</string>
+    <string name="my_motion_line_shape">形: %1$s · 正方形、または縦長9:16〜3:4</string>
+    <string name="my_motion_line_shape_album">形: %1$s · 正方形</string>
+    <string name="my_motion_shape_square">正方形</string>
+    <string name="my_motion_shape_tall">縦長</string>
+    <string name="my_motion_shape_other">%1$d:%2$d</string>
+    <string name="my_motion_line_size_square">サイズ: %1$d × %2$d · 一辺480〜1080px</string>
+    <string name="my_motion_line_size_tall">サイズ: %1$d × %2$d · 幅480〜1080px、高さ1920pxまで</string>
+    <string name="my_motion_line_length">長さ: %1$s秒 · 3〜40秒</string>
+    <string name="my_motion_line_fps">フレームレート: %1$s fps · 60 fpsまで</string>
+    <string name="my_motion_line_colour">色: %1$s · SDRのみ</string>
+    <string name="my_motion_line_bytes">音声なしの容量: %1$s · 24MBまで</string>
+    <string name="my_motion_line_bytes_none">音声なしの容量: 作成できません · 24MBまで</string>
+    <string name="my_motion_line_plays">この端末で再生可能</string>
+    <string name="my_motion_line_plays_no">この端末で最初の場面を読み込めません</string>
+    <string name="my_motion_settings">マイ動くカバー</string>
+    <string name="my_motion_settings_total">合計</string>
+    <string name="my_motion_settings_empty">まだありません。プレーヤーの⋮メニューかアルバムページのメニューから追加できます。</string>
+    <string name="my_motion_settings_note">Canvasの保存した動画を消去しても、これらは消えません。</string>
+    <string name="my_motion_kind_song">曲 · %1$s · %2$s</string>
+    <string name="my_motion_kind_album">アルバム · %1$s · %2$s</string>
+    <string name="my_motion_album_page">動くカバーを追加</string>
+</resources>

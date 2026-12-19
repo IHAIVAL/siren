@@ -80,10 +80,11 @@ class MyMotionPlayerTest {
         assertTrue(art.whole)
         assertEquals(Color.BLUE, art.cover.getPixel(32, 32))
         assertNotNull(art.sheet)
-        // (the mirror sheet's middle is the clip's picture, not the song's cover)
-        val sh = art.sheet!!
-        val mid = sh.bitmap.getPixel(sh.margin + sh.cell / 2, sh.margin + sh.cell / 2)
-        assertEquals(0, Color.red(mid)); assertTrue(Color.blue(mid) > 0)
+        // (the mirror sheet is made from the clip's picture: blue, nothing of the song's red cover)
+        val sh = art.sheet!!.bitmap
+        val px = (0 until 16).flatMap { i -> (0 until 16).map { j -> sh.getPixel(i * sh.width / 16, j * sh.height / 16) } }
+        assertEquals(0, px.maxOf { Color.red(it) })
+        assertTrue(px.any { Color.blue(it) > 0 })
         assertEquals(Color.RED, art.plain!!.getPixel(32, 32))
         assertEquals(listOf("file:///data/covers/mm_0123.jpg?v=0123"), asked)
         // (taken off: the song's own cover again, nothing apart for the widget)
