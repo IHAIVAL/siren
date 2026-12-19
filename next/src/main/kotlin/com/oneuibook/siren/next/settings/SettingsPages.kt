@@ -138,6 +138,8 @@ private fun Main(m: BrowseModel) {
     Group(stringResource(R.string.set_application)) {
         GroupRow(stringResource(R.string.set_general), BIcon.SETTINGS, onClick = { go("general") })
         GroupRow(stringResource(R.string.set_appearance), BIcon.APPEARANCE, onClick = { go("appearance") })
+        // (user 12-20 "위젯 설정 메뉴를 별도로 분리": its own row, after 화면 (was inside it, 3.1.0))
+        GroupRow(stringResource(R.string.set_widget), BIcon.ALBUM, onClick = { go("widget") })
         // (user 12-02: the bottom bar's places, their order, the source switch, folding and Search's side)
         GroupRow(stringResource(R.string.nav_bar), BIcon.SIDEBAR, onClick = { go("navbar") })
         GroupRow(stringResource(R.string.set_content), BIcon.CONTENT, onClick = { go("content") })
@@ -415,8 +417,6 @@ private fun Appearance(m: BrowseModel) {
         }
     }
     Caption(stringResource(R.string.accent_note))
-    // (12-19, plan F–H: the home screen widget's sizes, colours and shapes, with its picture and "홈 화면에 추가")
-    Group(null) { GroupRow(stringResource(R.string.set_widget), BIcon.APPEARANCE, onClick = { m.open(com.oneuibook.siren.next.browse.Route.Settings("widget")) }) }
     // (user 12-01: the cover-colour wash behind home and explore can be switched off)
     var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
     Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply() } }
