@@ -70,6 +70,9 @@ object LyricsTrail {
         }
     }
 
+    /** One step in a line for the self test: "namu: NONE · not this song's article · 2.1 s". */
+    fun line(s: Step): String = s.source + ": " + s.what + (s.detail?.let { " · $it" } ?: "") + (if (s.ms >= 0) " · " + String.format(java.util.Locale.ROOT, "%.1f s", s.ms / 1000f) else "")
+
     /** A synced provider's answer in a word: word sync, line sync, or plain lyrics. */
     fun syncKind(l: Lyrics): String = when { l.wordSynced -> "word"; l.synced -> "line"; else -> "plain" }
 

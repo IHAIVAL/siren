@@ -10,8 +10,11 @@ import java.util.Locale
  */
 class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
 
-    /** What an article gave: translated lines, or plain lines (a Korean song). */
-    data class Match(val pairs: List<PageLine>, val plain: List<String>) {
+    /**
+     * What an article gave: translated lines, or plain lines (a Korean song). [options]: each lyrics foldout's translated
+     * lines when the song's part has several (TV ver. / Full ver., 3.0.1 N5); [pairs] is the longest of them.
+     */
+    data class Match(val pairs: List<PageLine>, val plain: List<String>, val options: List<List<PageLine>> = listOf(pairs)) {
         val hasLyrics: Boolean get() = pairs.size >= 3 || plain.size >= 4
     }
 
@@ -19,44 +22,59 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
      * The song's article: by its own-script title first when it is known ([LyricsQuery.alt]), then by the title; a Latin
      * title nobody has looked up yet is looked up ([resolveAlt], old LyricsTitle) and asked by that; then the article a
      * web search finds.
+     *
+     * [accept]: the lyrics there are this song's by their text (3.0.1 N1, back shot: the page writes 音田 雅則 as
+     * "오토다 마사노리", so looking for the name as Spotify spells it threw the right article away). With it the article
+     * need not name the artist, and an article whose lyrics are not accepted is passed over for the next one. Without it
+     * the artist's name must be on the page (spaces and marks left out). [flaky]\[0] is set when an answer was missing
+     * (no answer, a server error, a bot check, a search that did not answer): nothing found may not mean none there.
      */
-    fun find(q: LyricsQuery, log: StringBuilder? = null, resolveAlt: (() -> String?)? = null): Match? {
+    fun find(q: LyricsQuery, log: StringBuilder? = null, resolveAlt: (() -> String?)? = null, accept: ((Match) -> Boolean)? = null,
+             flaky: BooleanArray? = null): Match? {
         val artist = q.primary
         val bot = BooleanArray(1)
-        q.alt?.let { a -> byName(q.copy(title = a, alt = null), log, bot)?.let { return it }; if (bot[0]) return null }
-        byName(q, log, bot)?.let { return it }
+        val shaky = flaky ?: BooleanArray(1)
+        q.alt?.let { a -> byName(q.copy(title = a, alt = null), log, bot, accept, shaky)?.let { return it }; if (bot[0]) return null }
+        byName(q, log, bot, accept, shaky)?.let { return it }
         if (bot[0]) return null
         if (q.alt == null && resolveAlt != null && LyricsTitle.isLatinOnly(q.clean)) resolveAlt()?.let { a ->
-            byName(q.copy(title = a, alt = null), log, bot)?.let { return it }
+            byName(q.copy(title = a, alt = null), log, bot, accept, shaky)?.let { return it }
             if (bot[0]) return null
         }
         // (user 12-01, "구글에 서치를 해서 나무위키를 후크 하면"): the article a web search finds
-        for (doc in web?.let { namuDocs(it, artist, q.clean, log) }.orEmpty()) {
-            val m = document(doc, artist, log)
-            if (m != null) return m
+        // (3.0.1 N4: with [accept], also an article named otherwise (the album's, the singer's, an anime's "…/음악") read at
+        // the part named after the song)
+        for (doc in web?.let { namuDocs(it, artist, q.clean, log, shaky, others = accept != null) }.orEmpty()) {
+            val named = docFits(doc, q.clean)
+            val m = document(doc, if (accept != null) null else artist, log, shaky, title = if (named) null else q.clean) ?: continue
+            if (accept != null && !accept(m)) { log?.append("$doc: lyrics did not fit\n"); continue }
+            return m
         }
         return null
     }
 
     /** The articles named after the song ("title(artist)" and the like); [bot]\[0] set when Namuwiki asked for a bot check. */
-    private fun byName(q: LyricsQuery, log: StringBuilder?, bot: BooleanArray): Match? {
+    private fun byName(q: LyricsQuery, log: StringBuilder?, bot: BooleanArray, accept: ((Match) -> Boolean)?, flaky: BooleanArray): Match? {
         val artist = q.primary
         val title = q.title.trim()
         for (doc in candidates(artist, title, q.clean).take(4)) {
-            val html = get(doc, 5500) ?: continue
-            if (isChallenge(html)) { log?.append("$doc: bot check\n"); bot[0] = true; return null }
-            if (!isSongArticle(html, artist, title, q.clean)) { log?.append("$doc: not this song's article\n"); continue }
+            val html = get(doc, 5500, log, flaky) ?: continue
+            if (isChallenge(html)) { log?.append("$doc: bot check\n"); bot[0] = true; flaky[0] = true; return null }
+            if (!isSongArticle(html, artist, title, q.clean, checkArtist = accept == null)) { log?.append("$doc: not this song's article\n"); continue }
             val m = parse(html, q.clean.ifEmpty { title })
             log?.append("$doc: ${m.pairs.size} translated lines, ${m.plain.size} plain lines\n")
-            if (m.hasLyrics) return m
+            if (!m.hasLyrics) continue
+            if (accept != null && !accept(m)) { log?.append("$doc: lyrics did not fit\n"); continue }
+            return m
         }
         return null
     }
 
     /** One article by its name; with [artist] the article must name the artist (one a web search found). */
-    fun document(doc: String, artist: String?, log: StringBuilder? = null): Match? {
-        val html = get(doc.trim(), 7000, log) ?: return null
-        return fromHtml(html, doc, artist, log)
+    fun document(doc: String, artist: String?, log: StringBuilder? = null, flaky: BooleanArray? = null, title: String? = null): Match? {
+        val html = get(doc.trim(), 7000, log, flaky) ?: return null
+        if (isChallenge(html)) flaky?.set(0, true)
+        return fromHtml(html, doc, artist, log, title)
     }
 
     /**
@@ -64,39 +82,46 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
      * own browser (b106, user 12-13 "나무위키 가사 있는데 못불러옴": the browser showed batta "chase"'s article with its
      * lyrics, and "이 가사 연결" said it could not load them).
      */
-    fun fromHtml(html: String, doc: String, artist: String? = null, log: StringBuilder? = null): Match? {
+    fun fromHtml(html: String, doc: String, artist: String? = null, log: StringBuilder? = null, title: String? = null): Match? {
         if (isChallenge(html)) { log?.append("$doc: bot check\n"); return null }
-        if (!artist.isNullOrEmpty()) {
-            val lower = html.lowercase(Locale.ROOT)
-            if (artistAliases(artist).none { it.length >= 2 && lower.contains(it.lowercase(Locale.ROOT)) }) { log?.append("$doc: does not name the artist\n"); return null }
-        }
-        val m = parse(html, LyricsText.cleanTitle(doc.replace(Regex("\\s*\\([^)]*\\)\\s*$"), "").trim()))
+        if (!artist.isNullOrEmpty() && !namesArtist(html, artist)) { log?.append("$doc: does not name the artist\n"); return null }
+        // ([title]: an article named otherwise is read only at a part named after the song, never its one foldout)
+        if (title != null && !hasPartNamed(html, title)) { log?.append("$doc: no part named after the song\n"); return null }
+        val m = parse(html, title ?: LyricsText.cleanTitle(doc.replace(Regex("\\s*\\([^)]*\\)\\s*$"), "").trim()))
         log?.append("$doc: ${html.length} chars, ${m.pairs.size} translated lines, ${m.plain.size} plain lines\n")
         return m.takeIf { it.hasLyrics }
     }
 
-    private fun get(doc: String, timeout: Int, log: StringBuilder? = null): String? {
+    /** [doc]'s page, or null (logged); [flaky]\[0] set when that was not a plain "no such article" (no answer, 403, 429, 5xx). */
+    private fun get(doc: String, timeout: Int, log: StringBuilder? = null, flaky: BooleanArray? = null): String? {
         val a = runCatching { http.answer("https://namu.wiki/w/" + URLEncoder.encode(doc, "UTF-8").replace("+", "%20"), emptyMap(), timeout) }.getOrNull()
         val body = a?.body?.takeIf { it.isNotEmpty() }
-        if (body == null) log?.append("$doc: HTTP ${a?.code ?: "failed"}\n")
+        if (body == null) {
+            log?.append("$doc: HTTP ${a?.code ?: "failed"}\n")
+            if (a == null || a.code == 403 || a.code == 429 || a.code >= 500) flaky?.set(0, true)
+        }
         return body
     }
 
-    /** Article names a web search finds for the song, named after it (search order), at most three. */
-    private fun namuDocs(web: WebSearch, artist: String, title: String, log: StringBuilder?): List<String> {
+    /**
+     * Article names a web search finds for the song, named after it (search order), at most three; with [others] those
+     * named otherwise after them (3.0.1 N4), the artist's own article left out.
+     */
+    private fun namuDocs(web: WebSearch, artist: String, title: String, log: StringBuilder?, flaky: BooleanArray, others: Boolean = false): List<String> {
         if (title.isBlank()) return emptyList()
-        val links = web.webSearch("site:namu.wiki $title $artist", log) ?: return emptyList()
+        val links = web.webSearch("site:namu.wiki $title $artist", log) ?: run { log?.append("search: no answer\n"); flaky[0] = true; return emptyList() }
         val na = LyricsText.norm(artist)
         val docs = ArrayList<String>()
+        val other = ArrayList<String>()
         for (l in links) {
             val doc = docOf(l.url) ?: continue
             val nd = LyricsText.norm(doc)
-            if (nd.isEmpty() || nd == na || doc.contains(':') || doc in docs) continue
+            if (nd.isEmpty() || nd == na || doc.contains(':') || doc in docs || doc in other) continue
+            if (!docFits(doc, title)) { if (others) other += doc; continue }
             if (doc.contains('/') && LyricsText.norm(doc.substringBefore('/')) == na && !docNames(doc, title)) continue
-            if (!docFits(doc, title)) continue
             docs += doc
         }
-        return docs.sortedBy { if (docNames(it, title)) 0 else 1 }.take(3)
+        return (docs.sortedBy { if (docNames(it, title)) 0 else 1 } + other).take(3)
     }
 
     companion object {
@@ -175,7 +200,10 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
             return !LyricsText.hasHangul(html)
         }
 
-        fun parse(html: String, title: String?): Match = Match(pairs(html, title), plainLines(html, title))
+        fun parse(html: String, title: String?): Match {
+            val options = pairOptions(html, title)
+            return Match(options.maxByOrNull { it.size } ?: emptyList(), plainLines(html, title), options.ifEmpty { listOf(emptyList()) })
+        }
 
         private fun cellLines(html: String): List<String> {
             var s = RUBY.replace(html, "")
@@ -206,17 +234,37 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
         fun isTranslationLayout(lines: List<String>): Boolean {
             var foreign = 0; var followed = 0; var hangul = 0; var orphan = 0
             fun ko(i: Int) = LyricsText.hasHangul(lines[i])
+            // (3.0.1 N6, back shot: "[Intro]" marks, romaji under each Japanese line and English lines the page leaves
+            // untranslated took a Japanese song's article for a Korean song's): in a Japanese or Chinese song's lyrics a
+            // romaji line between an original and its Korean line is the original's sound, and an English line without a
+            // Korean line after it is not counted
+            val cjk = lines.count { !LyricsText.hasHangul(it) && Pairs.hasCjk(it) } >= 4
+            fun romajiAt(i: Int) = cjk && i >= 1 && i + 1 < lines.size && Pairs.hasCjk(lines[i - 1]) && !ko(i - 1) && Pairs.isRomajiLine(lines[i]) && ko(i + 1)
             for (i in lines.indices) {
                 val l = lines[i]
                 if (Pairs.isMetaLine(l) || Pairs.isJunkLine(l) || !Pairs.hasLetters(l)) continue
-                if (!ko(i)) { foreign++; if (i + 1 < lines.size && ko(i + 1)) followed++ }
+                if (romajiAt(i)) continue
+                if (!ko(i)) {
+                    val next = if (i + 1 < lines.size && romajiAt(i + 1)) i + 2 else i + 1
+                    val isFollowed = next < lines.size && ko(next)
+                    if (cjk && !isFollowed && !Pairs.hasCjk(l)) continue
+                    foreign++; if (isFollowed) followed++
+                }
                 else {
                     hangul++
-                    val after = (i >= 1 && !ko(i - 1) && Pairs.hasLetters(lines[i - 1])) || (i >= 2 && ko(i - 1) && !ko(i - 2) && Pairs.hasLetters(lines[i - 2]))
+                    val after = (i >= 1 && !ko(i - 1) && Pairs.hasLetters(lines[i - 1])) || (i >= 2 && ko(i - 1) && !ko(i - 2) && Pairs.hasLetters(lines[i - 2])) ||
+                        (i >= 3 && ko(i - 1) && romajiAt(i - 2))
                     if (!after) orphan++
                 }
             }
             return foreign >= 4 && hangul >= 4 && followed >= foreign * .75f && orphan <= hangul * .15f
+        }
+
+        /** A heading in [html] named after the song [title] (an album's or anime's article with the song's own part, N4). */
+        fun hasPartNamed(html: String, title: String): Boolean {
+            val nt = LyricsText.norm(LyricsText.cleanTitle(title))
+            if (nt.isEmpty()) return false
+            return HEADING.findAll(html).any { LyricsText.norm(LyricsText.cleanTitle(headingText(it.groupValues[2]))) == nt }
         }
 
         /** "3.1. Supernova[편집]" → "Supernova" */
@@ -228,14 +276,15 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
             return n.startsWith("가사") || n.endsWith("가사") || n == "Lyrics"
         }
 
-        private class Region(val html: String, val foldout: String?, val lyricsHeading: Boolean)
+        /** [foldouts]: every lyrics foldout in the part (TV ver. / Full ver., 3.0.1 N5); [foldout] the first. */
+        private class Region(val html: String, val foldout: String?, val lyricsHeading: Boolean, val foldouts: List<String> = listOfNotNull(foldout))
 
         private fun dtFoldouts(html: String): List<String> = DT_LYRICS.findAll(html).mapNotNull { m ->
             val t = Html.decode(Html.TAG.replace(m.groupValues[1], "")).replace(" ", "")
             m.groupValues[2].takeIf { "가사" in t && t.length <= 24 }
         }.toList()
 
-        private fun firstFoldout(region: String): String? = DETAILS_LYRICS.find(region)?.groupValues?.get(1) ?: dtFoldouts(region).firstOrNull()
+        private fun foldouts(region: String): List<String> = DETAILS_LYRICS.findAll(region).map { it.groupValues[1] }.toList() + dtFoldouts(region)
 
         /**
          * Where the song's lyrics are, by the section headings (never the whole page): a "가사" section inside the
@@ -261,8 +310,8 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
             if (best >= 0) {
                 val end = (best + 1 until hs.size).firstOrNull { lv(it) <= lv(best) }?.let { hs[it].range.first } ?: body.length
                 val region = body.substring(hs[best].range.last + 1, end)
-                val fold = firstFoldout(region)
-                if (fold != null || bestScore >= 3) return Region(region, fold, bestScore >= 3)
+                val folds = foldouts(region)
+                if (folds.isNotEmpty() || bestScore >= 3) return Region(region, folds.firstOrNull(), bestScore >= 3, folds)
             }
             val all = DETAILS_LYRICS.findAll(body).map { it.groupValues[1] }.toList() + dtFoldouts(body)
             return if (all.size == 1) Region(all[0], all[0], false) else null
@@ -298,14 +347,29 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
             return if (origs >= 4 && out.size >= 3) out else emptyList()
         }
 
-        fun pairs(html: String, title: String?): List<PageLine> {
+        fun pairs(html: String, title: String?): List<PageLine> = pairOptions(html, title).maxByOrNull { it.size } ?: emptyList()
+
+        /** One foldout's translated lines (a row table, else lines in a row), or empty. */
+        private fun foldoutPairs(f: String): List<PageLine> {
+            rowPairs(f).takeIf { it.isNotEmpty() }?.let { return it }
+            val bl = blockLines(f)
+            return if (junkShare(bl) <= .3f && isTranslationLayout(bl)) Pairs.fromSequential(bl) else emptyList()
+        }
+
+        /**
+         * The translated lines of each lyrics foldout in the song's part (3.0.1 N5: TV ver. / Full ver., only the first
+         * was read), else of the part itself; empty when there are none.
+         */
+        fun pairOptions(html: String, title: String?): List<List<PageLine>> {
             val reg = region(SCRIPT_STYLE.replace(html, ""), title) ?: return emptyList()
-            rowPairs(reg.foldout ?: reg.html).takeIf { it.isNotEmpty() }?.let { return it }
-            reg.foldout?.let { f ->
-                val bl = blockLines(f)
-                val p = if (junkShare(bl) <= .3f && isTranslationLayout(bl)) Pairs.fromSequential(bl) else emptyList()
-                if (p.isNotEmpty() || !reg.lyricsHeading) return p
-            }
+            if (reg.foldouts.isNotEmpty()) {
+                val each = reg.foldouts.map { foldoutPairs(it) }.filter { it.isNotEmpty() }
+                if (each.isNotEmpty() || !reg.lyricsHeading) return each
+            } else rowPairs(reg.html).takeIf { it.isNotEmpty() }?.let { return listOf(it) }
+            return listOfNotNull(regionPairs(reg).takeIf { it.isNotEmpty() })
+        }
+
+        private fun regionPairs(reg: Region): List<PageLine> {
             // (user 12-01, SPECIALZ) a "가사" section written straight in, without a foldout
             if (reg.lyricsHeading) {
                 val bl = blockLines(reg.html)
@@ -341,8 +405,26 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
             return lines.filter { it.length <= 180 && !Pairs.isMetaLine(it) && !Pairs.isJunkLine(it) }
         }
 
-        /** Is this page the article about this song by this artist? */
-        fun isSongArticle(html: String, artist: String, origTitle: String, clean: String): Boolean {
+        /**
+         * Does the page name [artist] (or one of its [artistAliases])? Spaces and marks left out on both sides (3.0.1 N1:
+         * Spotify's "音田 雅則" against a page's "音田雅則").
+         */
+        fun namesArtist(html: String, artist: String): Boolean {
+            val aliases = artistAliases(artist).filter { it.length >= 2 }
+            if (aliases.isEmpty()) return true
+            val lower = html.lowercase(Locale.ROOT)
+            if (aliases.any { lower.contains(it.lowercase(Locale.ROOT)) }) return true
+            val n = aliases.map { LyricsText.norm(it) }.filter { it.length >= 2 }
+            if (n.isEmpty()) return false
+            val page = LyricsText.norm(Html.TAG.replace(SCRIPT_STYLE.replace(html, " "), " "))
+            return n.any { page.contains(it) }
+        }
+
+        /**
+         * Is this page the article about this song by this artist? [checkArtist] false: the artist is not looked for
+         * (the lyrics are judged by their text instead, [find]'s accept).
+         */
+        fun isSongArticle(html: String, artist: String, origTitle: String, clean: String, checkArtist: Boolean = true): Boolean {
             var title = TITLE.find(html)?.let { Html.decode(Html.TAG.replace(it.groupValues[1], "")).trim() } ?: ""
             title = title.replace(Regex("\\s*-\\s*나무위키\\s*$"), "").trim()
             if (title.isEmpty()) return false
@@ -357,11 +439,10 @@ class Namuwiki(private val http: LyricsHttp, private val web: WebSearch?) {
             if (paren != null) {
                 val np = LyricsText.norm(paren)
                 val ok = np == "노래" || np == "곡" || np == "싱글" || np.startsWith("노래") || np.endsWith("노래") || np.endsWith("곡") ||
-                    aliases.any { val n = LyricsText.norm(it); n.isNotEmpty() && (n in np || np in n) }
+                    aliases.any { val n = LyricsText.norm(it); n.isNotEmpty() && (n in np || np in n) } || !checkArtist
                 if (!ok) return false
             }
-            val lower = html.lowercase(Locale.ROOT)
-            if (aliases.isNotEmpty() && aliases.none { it.length >= 2 && lower.contains(it.lowercase(Locale.ROOT)) }) return false
+            if (checkArtist && !namesArtist(html, artist)) return false
             return "작사" in html || "작곡" in html || "수록" in html || "발매" in html
         }
 

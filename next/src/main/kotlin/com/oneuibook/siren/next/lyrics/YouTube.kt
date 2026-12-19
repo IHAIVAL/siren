@@ -15,11 +15,10 @@ class YouTube(private val http: LyricsHttp) {
     data class CaptionTrack(val lang: String, val auto: Boolean, val url: String)
     data class Cue(val startMs: Long, val durMs: Long, val text: String)
 
-    private fun get(url: String): String? =
-        runCatching { http.get(url, mapOf("Accept-Language" to "ko-KR,ko;q=0.9", "User-Agent" to "SirenNext"), 7000) }.getOrNull()
+    private fun get(url: String): String? = runCatching { http.get(url, HEADERS, 7000) }.getOrNull()
 
     fun videos(q: LyricsQuery): List<Video> {
-        val body = get("$BASE/results?search_query=" + URLEncoder.encode("${q.primary} ${q.alt ?: q.clean}", "UTF-8") + "&hl=ko") ?: return emptyList()
+        val body = searchPage(http, "${q.primary} ${q.alt ?: q.clean}") ?: return emptyList()
         return pick(parseSearch(body), q.primary, q.clean, q.alt, q.durationMs)
     }
 
@@ -82,6 +81,16 @@ class YouTube(private val http: LyricsHttp) {
         }
 
         private const val BASE = "https://www.youtube.com"
+        /** The app's name without "(Android)": YouTube sends a phone page (m.youtube.com, no `videoRenderer`) to it (0.9.53). */
+        private val HEADERS = mapOf("Accept-Language" to "ko-KR,ko;q=0.9", "User-Agent" to "SirenNext")
+
+        /**
+         * YouTube's search page for [query], the desktop one [parseSearch] reads; null when it did not answer. One search
+         * for the captions and the lyric video reading (3.0.0, back shot: the reading's own search went out with the app's
+         * default UA, was sent to m.youtube.com and found 0 videos for every song).
+         */
+        fun searchPage(http: LyricsHttp, query: String, timeoutMs: Int = 7000): String? =
+            runCatching { http.get("$BASE/results?search_query=" + URLEncoder.encode(query, "UTF-8") + "&hl=ko", HEADERS, timeoutMs) }.getOrNull()
 
         fun lengthOf(page: String): Long =
             (jsonAfter(page, "ytInitialPlayerResponse")?.optJSONObject("videoDetails")?.optString("lengthSeconds")?.toLongOrNull() ?: 0L) * 1000

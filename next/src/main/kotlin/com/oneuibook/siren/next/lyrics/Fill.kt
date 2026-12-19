@@ -83,17 +83,29 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
     /** How long this thread's last [ask] took (Q6: the source sheet's times; two lookups run at once, Q3). */
     private val lastMs = ThreadLocal<Long>()
 
-    /** One source's turn: its lyrics, or null (remembered as a miss, or skipped as one). */
+    /**
+     * One source's turn: its lyrics, or null (remembered as a miss, or skipped as one). Only a real "nothing there" is
+     * remembered (3.0.1 N3: a bot check, a time-out or a search that did not answer was kept three days as "this song has
+     * none", "나무위키 가사 있는데 못가져올때 있음"); why it had nothing goes in the trail ([FillWhy], N9).
+     */
     private fun ask(s: FillSource, q: LyricsQuery, r: Lyrics?, wantKo: Boolean, key: String): Lyrics? {
         val what = s.id + if (r == null) ":plain" else ":ko"
         if (misses?.isMiss(key, what) == true) { LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.SKIPPED)); return null }
         val t0 = System.currentTimeMillis()
-        val got = runCatching { s.fill(q, r, wantKo) }.getOrNull()
+        FillWhy.clear()
+        val res = runCatching { s.fill(q, r, wantKo) }
+        val got = res.getOrNull()
+        val why = res.exceptionOrNull()?.let { e -> FillWhy.Why("stopped: " + e.javaClass.simpleName, flaky = true) } ?: FillWhy.take()
         val ms = System.currentTimeMillis() - t0
         lastMs.set(ms)
-        if (got == null) { misses?.miss(key, what); LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.NONE, ms = ms)); return null }
+        if (got == null) {
+            if (why?.flaky != true) misses?.miss(key, what)
+            LyricsTrail.add(key, LyricsTrail.Step(s.id, LyricsTrail.What.NONE, why?.text, ms = ms))
+            return null
+        }
         return got
     }
+
 
     /** A song's misses are forgotten: the next [run] asks every source again. */
     fun forget(key: String) { misses?.forget(key) }
@@ -116,9 +128,34 @@ class Fill(private val sources: List<FillSource>, private val misses: Misses? = 
             val web = WebSearch(http, GoogleSearch::search)
             val found = Found(web)
             return Fill(listOf(WebTop(http, found, web), NamuFill(Namuwiki(http, web)),
-                BugsFill(Bugs(http)), YouTubeFill(YouTube(http)), GeniusFill(Genius(http))), Misses(missFile))
+                BugsFill(Bugs(http)), YouTubeFill(YouTube(http)), GeniusFill(Genius(http))), Misses(missFile).also { runCatching { it.dropBefore301() } })
         }
     }
+}
+
+/**
+ * Why a fill source's last answer on this thread was "nothing" (3.0.1 N9: the source sheet and the self test said only
+ * "없음", so a Namuwiki miss could not be told from a bot check), and whether it may be different soon ([Why.flaky], N3:
+ * a bot check, a time-out, a server error or a search that did not answer is not remembered as the song having none).
+ * A source says it just before it returns null; [Fill] takes it.
+ */
+object FillWhy {
+    data class Why(val text: String, val flaky: Boolean)
+    private val now = ThreadLocal<Why?>()
+
+    /** Nothing there for this song: remembered three days. */
+    fun none(why: String) = now.set(Why(why.take(MAX), false))
+
+    /** Nothing this time (no answer, a bot check, a server error): asked again at the next lookup. */
+    fun failed(why: String) = now.set(Why(why.take(MAX), true))
+
+    internal fun clear() = now.remove()
+    internal fun take(): Why? = now.get().also { now.remove() }
+
+    /** A log's last line (a source's own steps, [Namuwiki.find]'s), for [none] / [failed]. */
+    fun lastLine(log: CharSequence): String = log.lineSequence().map { it.trim() }.lastOrNull { it.isNotEmpty() }.orEmpty()
+
+    private const val MAX = 90
 }
 
 /** "Nothing there" per song and source, kept [ttlMs] on disk (old app: 3 days for the web, 14 for Genius / YouTube). */
@@ -145,6 +182,19 @@ class Misses(private val file: File?, private val ttlMs: Long = 3L * 24 * 3600 *
     /** Every song's misses of [what] exactly go (a rule that wrote them changed, 2.0.0 b68 L5). */
     @Synchronized fun dropWhat(what: String) {
         if (loaded().keys.removeAll { it.substringAfter('\u0001') == what }) runCatching { file?.writeText(JSONObject(loaded() as Map<*, *>).toString()) }
+    }
+
+    /**
+     * The misses written before 3.0.1 go, once for this file (3.0.1 N3): Namuwiki's ("not this song's article" for a name
+     * written another way, bot checks, time-outs kept as none) and the web's for Korean lines; those songs are asked
+     * again. A mark is kept with the misses after it ran.
+     */
+    @Synchronized fun dropBefore301() {
+        val k = "\u0002dropped-3.0.1"
+        if (loaded().containsKey(k)) return
+        listOf("namu:ko", "namu:plain", "web:ko").forEach(::dropWhat)
+        loaded()[k] = Long.MAX_VALUE / 2
+        runCatching { file?.parentFile?.mkdirs(); file?.writeText(JSONObject(loaded() as Map<*, *>).toString()) }
     }
 
     /** Forgets a song's misses (the user asks for its lyrics again). */
@@ -344,8 +394,12 @@ class WebTop(private val http: LyricsHttp, private val found: Found, private val
         if (kinds.isEmpty()) return null
         val names = Namuwiki.artistAliases(q.primary).map { LyricsText.norm(it) }.filter { it.length >= 2 }
         var best: Lyrics? = null; var bestShare = -1f
-        for ((url, got) in Pages.inOrder(http, urls(q, base))) {
+        val noAnswer = BooleanArray(1)
+        var pages = 0; var read = 0
+        for ((url, got) in Pages.inOrder(http, urls(q, base, noAnswer))) {
+            pages++
             val html = got ?: continue
+            read++
             val pairs = WebPage.pagePairs(html)
             val k = kind(url)
             if (base != null) {
@@ -362,15 +416,25 @@ class WebTop(private val http: LyricsHttp, private val found: Found, private val
                 return Pairs.plain(if (wantKo) pairs else pairs.map { it.copy(ko = null) }, label(k)).copy(page = url)
             }
         }
+        // (3.0.1 N3/N9) why nothing: a search or pages that did not answer are asked again next time
+        if (best == null) when {
+            pages == 0 && noAnswer[0] -> FillWhy.failed("search: no answer")
+            pages == 0 -> FillWhy.none("search: no page of these kinds")
+            read == 0 -> FillWhy.failed("$pages pages: no answer")
+            else -> FillWhy.none("$read pages read, none fit")
+        }
         return best
     }
 
-    /** The search's pages of the kinds switched on, in its order; then (a romaji artist) those found with the name in Hangul; then yure.me's own search. */
-    private fun urls(q: LyricsQuery, base: Lyrics?): Sequence<String> = sequence {
+    /**
+     * The search's pages of the kinds switched on, in its order; then (a romaji artist) those found with the name in
+     * Hangul; then yure.me's own search. [noAnswer]\[0] set when a search did not answer.
+     */
+    private fun urls(q: LyricsQuery, base: Lyrics?, noAnswer: BooleanArray): Sequence<String> = sequence {
         val seen = HashSet<String>()
         var n = 0
         for (artist in listOfNotNull(q.primary, Namuwiki.artistReading(q.primary))) {
-            val links = found.links("$artist ${q.alt ?: q.clean} 가사 번역") ?: continue
+            val links = found.links("$artist ${q.alt ?: q.clean} 가사 번역") ?: run { noAnswer[0] = true; null } ?: continue
             for (u in links.mapNotNull { WebPage.pageUrl(it.url) }.distinct().filter { kind(it) in kinds }) {
                 if (n >= PAGES) return@sequence
                 if (seen.add(u)) { n++; yield(u) }
@@ -389,20 +453,52 @@ class NamuFill(private val namu: Namuwiki) : FillSource {
     override val id = "namu"
 
     override fun fill(q: LyricsQuery, base: Lyrics?, wantKo: Boolean): Lyrics? {
-        val m = namu.find(q, resolveAlt = { LyricsTitle.resolve(q) }) ?: return null
+        val log = StringBuilder()
+        val flaky = BooleanArray(1)
+        // (3.0.1 N1, back shot: lyrics say by their text whether an article is this song's; its artist's name, written
+        // another way there, is not looked for. N7: plain lyrics too, by a quarter of their lines)
+        val lines = base != null && base.lines.isNotEmpty()
+        var laid: Lyrics? = null
+        val m = namu.find(q, log, resolveAlt = { LyricsTitle.resolve(q) }, flaky = flaky,
+            accept = if (lines) { m -> on(base!!, m, wantKo).also { laid = it } != null } else null)
+        if (m == null) {
+            // (the last step that says something: "no such article" for each name says less than one article that did not fit)
+            val why = FillWhy.lastLine(log.lineSequence().filterNot { it.trimEnd().endsWith("HTTP 404") }.joinToString("\n"))
+                .ifEmpty { if (log.isEmpty()) "no article" else "no article of these names" }
+            if (flaky[0]) FillWhy.failed(why) else FillWhy.none(why)
+            return null
+        }
+        laid?.let { return it }
         if (m.pairs.size >= 3) {
-            if (base != null && base.synced && base.lines.isNotEmpty()) {
-                Pairs.lay(base, m.pairs, wantKo)?.let { return it.copy(source = join("Namuwiki", base.source)) }
-                val need = maxOf(2, minOf(base.lines.size, m.pairs.size) / 4)
-                val (r, n) = Pairs.apply(base, m.pairs)
-                if (n >= need) return r.copy(source = join("Namuwiki", base.source))
-                return null   // another song's or version's article
-            }
-            if (base != null) return null
+            if (base != null) { FillWhy.none("article lines did not fit"); return null }
             return Pairs.plain(if (wantKo) m.pairs else m.pairs.map { it.copy(ko = null) }, "Namuwiki")
         }
         // plain lines (a Korean song): lyrics only when nobody had any
         if (base == null && m.plain.size >= 4) return Lyrics(m.plain.map { Line(-1, 0, it) }, synced = false, source = "Namuwiki")
+        FillWhy.none("no translated lines (" + m.plain.size + " plain lines)")
         return null
+    }
+
+    /**
+     * [m]'s lines on [base]: synced lyrics laid on, else matched line by line on a quarter of them ([enough]); of several
+     * foldouts (TV ver. / Full ver., 3.0.1 N5) the one that covers the most lines. Null: another song or version.
+     */
+    private fun on(base: Lyrics, m: Namuwiki.Match, wantKo: Boolean): Lyrics? {
+        var best: Lyrics? = null; var bestShare = -1f
+        for (pairs in m.options) {
+            if (pairs.size < 3) continue
+            val r = one(base, pairs, wantKo) ?: continue
+            val sh = Fill.share(r)
+            if (sh > bestShare) { best = r; bestShare = sh }
+        }
+        return best
+    }
+
+    private fun one(base: Lyrics, pairs: List<PageLine>, wantKo: Boolean): Lyrics? {
+        if (!base.synced) return enough(base, pairs)?.copy(source = join("Namuwiki", base.source))
+        Pairs.lay(base, pairs, wantKo)?.let { return it.copy(source = join("Namuwiki", base.source)) }
+        val need = maxOf(2, minOf(base.lines.size, pairs.size) / 4)
+        val (r, n) = Pairs.apply(base, pairs)
+        return if (n >= need) r.copy(source = join("Namuwiki", base.source)) else null
     }
 }

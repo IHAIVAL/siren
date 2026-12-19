@@ -347,7 +347,7 @@ object VideoOcr {
                 listOf(YouTube.Video(videoId, videoId, "", t.durationMs, false))
             } else {
                 note(id, "searching YouTube", log)
-                val body = try { http.get("$YT/results?search_query=" + java.net.URLEncoder.encode(q, "UTF-8") + "&hl=ko", mapOf("Accept-Language" to "ko-KR,ko;q=0.9"), 8000) } catch (e: Exception) { null }
+                val body = YouTube.searchPage(http, q, 8000)
                 if (body == null) { log.append("search: no answer\n"); step("search: no answer"); continue }
                 answered = true
                 val all = YouTube.parseSearch(body)
@@ -683,6 +683,22 @@ object VideoOcr {
                 "HTTP $code, $n bytes from " + (c.url.host ?: "?")
             }
         } catch (e: Exception) { "no answer (" + e.javaClass.simpleName + ")" } finally { c?.disconnect() }
+    }
+
+    /** A song with many lyric videos, searched as a reading searches ([YouTube.searchPage]). */
+    const val PROBE_QUERY = "YOASOBI 夜に駆ける 가사 번역"
+
+    /** The reading's YouTube search for a known song: results and lyric videos (3.0.1: it found 0 for every song). */
+    fun probeSearch(): Probe {
+        val body = YouTube.searchPage(http, PROBE_QUERY, 8000) ?: return Probe("FAIL", "the search did not answer")
+        val all = YouTube.parseSearch(body)
+        val lyric = pick(all, "YOASOBI", "夜に駆ける", null, 0)
+        val detail = all.take(5).joinToString("\n") { v -> v.title + " (" + v.lengthMs / 1000 + " s)" }
+        return when {
+            all.isEmpty() -> Probe("FAIL", "0 results (a phone page? " + body.length + " chars)", detail)
+            lyric.isEmpty() -> Probe("WARN", all.size.toString() + " results, no lyric video among them", detail)
+            else -> Probe("PASS", all.size.toString() + " results, " + lyric.size + " lyric videos", detail)
+        }
     }
 
     /** The first [bytes] of the first picture stream any client gave, fetched as the reading fetches it. */
@@ -1403,8 +1419,23 @@ object VideoOcr {
         } catch (e: Exception) { null }
     }
 
+    /**
+     * The misses written while the search went out as a phone and found nothing (before 3.0.1, back shot) go once: every
+     * song is looked for again. A mark file says it was done.
+     */
+    internal fun dropSearchMisses(d: File) {
+        val mark = File(d, SEARCH_FIXED)
+        if (mark.isFile) return
+        d.listFiles { f -> f.name.endsWith(".miss") }?.forEach { it.delete() }
+        runCatching { d.mkdirs(); mark.writeText("") }
+    }
+
+    private const val SEARCH_FIXED = "search-fixed.mark"
+
     private fun isMiss(c: Context, id: String): Boolean = synchronized(missLock) {
-        val f = File(cacheDir(c) ?: return false, safe(id) + ".miss")
+        val d = cacheDir(c) ?: return false
+        dropSearchMisses(d)
+        val f = File(d, safe(id) + ".miss")
         f.isFile && System.currentTimeMillis() - f.lastModified() < MISS_TTL_MS
     }
 

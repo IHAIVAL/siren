@@ -964,6 +964,10 @@ object SelfTest {
                 com.oneuibook.siren.next.lyrics.AppleTtml.diag(now.id.value)?.let { d -> sb.append("\napple ttml: ").append(d) }
                 // (2.0.0 b68 Q6: the last lookups' times, first lyrics shown and all done)
                 com.oneuibook.siren.next.lyrics.LyricsStore.Times.text().takeIf { t -> t.isNotEmpty() }?.let { t -> sb.append("\nlyrics lookup times:\n").append(t) }
+                // (3.0.1 N9: what each source answered for this song in this run, with why it had nothing)
+                com.oneuibook.siren.next.lyrics.LyricsTrail.of(now.id.value)?.takeIf { l -> l.isNotEmpty() }?.let { l ->
+                    sb.append("\nsources for this song (this run):\n").append(l.joinToString("\n") { st -> com.oneuibook.siren.next.lyrics.LyricsTrail.line(st) })
+                }
                 // (b84: which synced sources' lyrics were shown over the last songs, to tell which could go)
                 com.oneuibook.siren.next.lyrics.LyricsTrail.tally(com.oneuibook.siren.next.settings.LyricsPrefs.SYNC)
                     .takeIf { t -> t.isNotEmpty() }?.let { t -> sb.append("\nsynced sources over the last songs:\n").append(t) }
@@ -1085,6 +1089,7 @@ object SelfTest {
         val recs = runCatching { com.oneuibook.siren.next.lyrics.VideoOcr.records(c)?.all() }.getOrNull().orEmpty()
         videoRecent(recs)
         videoProbe("models") { com.oneuibook.siren.next.lyrics.VideoOcr.probeModels(c) }
+        videoProbe("YouTube search: a known song") { com.oneuibook.siren.next.lyrics.VideoOcr.probeSearch() }
         val video = recs.firstOrNull { r -> Regex("[A-Za-z0-9_-]{11}").matches(r.video) }?.video ?: com.oneuibook.siren.next.lyrics.VideoOcr.PROBE_VIDEO
         val pl = add(VIDEO_SECTION, "player API: video $video")
         val t0 = SystemClock.elapsedRealtime()
