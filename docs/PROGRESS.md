@@ -6166,3 +6166,12 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
 - [실기기] ① 자가 진단 "YouTube captions: a known video"가 PASS이고 player API 줄에 "Korean cues 43" 근처, watch page 줄은 0(served empty)인지.
   ② 米津玄師 Lemon(다른 출처 번역이 없을 때) 또는 공식 MV에 한국어 자막이 있는 곡: 출처 시트에 YouTube, 번역 줄이 밀리지 않는지.
   ③ Aa > 가사 직접 연결에 공식 MV 유튜브 링크: 자막이 싱크 가사로 들어오는지.
+
+### 내 움직이는 커버: 계획만 (12-19, 브랜치 `claude/project-thread-tmijkd`, adf1d5 @f0477b5 위)
+
+사용자 12-19 18:15 KST "움직이는 커버-특정 규격 만족하면 셀프로 코스텀 가능하게?". 계획 `docs/CUSTOM_MOTION_PLAN.md`, 코드는 쓰지 않음.
+
+- 내 영상은 Canvas·Apple 움직이는 커버와 같은 길(`Clip` → `ClipShow`)의 세 번째 출처. 새 그리기 코드 없음, 새 라이브러리 없음.
+- 규격 제안: 정사각형(커버 자리) 또는 세로 9:16~3:4(Canvas 자리), MP4 H.264/HEVC SDR, 3~40초, 60 fps까지, 소리 뺀 뒤 24 MB까지.
+- 붙이기: 곡 / 같은 곡의 다른 출처(이름 + 길이) / 앨범. 파일은 `files/my_motion`, 기록 `files/keep/my_motion.json`.
+- 기기 사이 동기화는 Siren 링크에 파일 조각 전송을 새로 넣어야 함. 첫 빌드에 넣을지는 사용자 결정 대기(계획 7장의 질문들).
