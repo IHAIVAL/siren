@@ -179,8 +179,8 @@ object YtmStream {
         }
     }
 
-    /** [videoId]'s answer from [c], with [visitor] (an anonymous visitor id, [visitorData]) when there is one. */
-    fun ask(videoId: String, c: Client, visitor: String? = null): Answer {
+    /** The player request for [videoId] as [c], with [visitor] (an anonymous visitor id, [visitorData]) when there is one. */
+    private fun post(videoId: String, c: Client, visitor: String?): com.oneuibook.siren.next.spotify.HttpResponse {
         require(isVideoId(videoId)) { "not a video id" }
         val client = JSONObject().put("clientName", c.name).put("clientVersion", c.version).put("hl", "ko").put("gl", "KR")
         for ((k, v) in c.extra) client.put(k, v)
@@ -191,8 +191,14 @@ object YtmStream {
         val headers = linkedMapOf("Content-Type" to "application/json", "User-Agent" to c.ua, "Origin" to YT,
             "X-YouTube-Client-Name" to c.id.toString(), "X-YouTube-Client-Version" to c.version)
         if (visitor != null) headers["X-Goog-Visitor-Id"] = visitor
+        return http.request("POST", PLAYER_URL, headers, body.toString())
+    }
+
+    /** [videoId]'s answer from [c], with [visitor] (an anonymous visitor id, [visitorData]) when there is one. */
+    fun ask(videoId: String, c: Client, visitor: String? = null): Answer {
+        require(isVideoId(videoId)) { "not a video id" }
         val r = try {
-            http.request("POST", PLAYER_URL, headers, body.toString())
+            post(videoId, c, visitor)
         } catch (e: Exception) {
             return Answer(c.label, -1, "", "", emptyList(), e.javaClass.simpleName)
         }
@@ -236,6 +242,44 @@ object YtmStream {
             else -> 2
         }
         return out.sortedWith(compareBy<YtmAudio> { rank(it) }.thenByDescending { it.kbps })
+    }
+
+    /** What [details] learnt at its last call: each client's answer in a line ("ANDROID_VR 1.65.10: OK"). No address. */
+    @Volatile var lastDetails: String? = null
+        private set
+
+    /**
+     * What the player API says about [videoId] beside its audio (3.0.1, user 12-17 "유튜브 자막을 못가져오던데": the caption
+     * tracks a watch page lists are served empty without a token made in YouTube's own player, the ones a native client's
+     * answer lists are served as they are): the first of [CLIENTS]' answers that says OK, asked as a song's audio is
+     * (signed out, the visitor id, a new one once when asked to sign in), with its `streamingData` taken out. Null when
+     * no client said OK. Network: a worker thread.
+     */
+    fun details(videoId: String): JSONObject? {
+        if (!isVideoId(videoId)) return null
+        var vd = visitorData()
+        var renewed = false
+        val lines = ArrayList<String>()
+        fun one(c: Client): JSONObject? {
+            val r = try { post(videoId, c, vd) } catch (e: Exception) { lines.add(c.label + ": no answer (" + e.javaClass.simpleName + ")"); return null }
+            if (r.code != 200) { lines.add(c.label + ": HTTP " + r.code); return null }
+            return try { JSONObject(r.body) } catch (e: Exception) { lines.add(c.label + ": not JSON"); null }
+        }
+        fun status(p: JSONObject?) = p?.optJSONObject("playabilityStatus")?.optString("status", "").orEmpty()
+        try {
+            for (c in CLIENTS) {
+                var p = one(c)
+                if (status(p) == "LOGIN_REQUIRED" && !renewed) {
+                    renewed = true
+                    visitorData(fresh = true)?.let { if (it != vd) { vd = it; p = one(c) } }
+                }
+                if (p != null) lines.add(c.label + ": " + status(p).ifEmpty { "?" })
+                if (status(p) == "OK") return p!!.also { it.remove("streamingData") }
+            }
+            return null
+        } finally {
+            lastDetails = lines.joinToString("; ")
+        }
     }
 
     /**

@@ -6139,3 +6139,30 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
 - P6: 싱크 가사가 없을 때 페이지는 제목(`<title>`/첫 제목)에 곡 제목, 가수 이름(공백 뺀 비교), 12쌍 이상, 원문 절반 이상 6글자 이상일 때만(`WebTop.plainFits`).
 - P7: 나무위키 이름 후보는 검색과 동시에 출발(공용 스레드 풀 "lyrics-pool").
 - 테스트: `LyricsPoolTest` 7개. 전체 단위 테스트 1457개 통과(네트워크 18개 건너뜀), behaviour는 CI.
+
+### 3.0.1 유튜브 자막 가사 (12-19, 브랜치 `claude/project-thread-cqy9ts`, adf1d5 @5d7a0b1 위)
+
+사용자 12-17 10:44 KST "유튜브 자막을 못가져오던데 그거 고쳐달라고 안했네", "OCR말고 자막말하는거야 알지? 그건 싱크도 될걸".
+
+- 원인 1 (자막이 비어서 옴): `YouTube.tracks`는 영상 페이지(`/watch`)의 `captionTracks` 주소를 읽었는데, YouTube가 이 주소에 자기 플레이어가 만든
+  토큰(pot)을 요구하게 바뀌어 토큰 없이 받으면 HTTP 200에 0바이트가 옴(공개 보고: youtube-transcript-api #592, yt-dlp #13075). 모든 영상이 "자막 없음"이 되고
+  3일 미스로 저장됨. 클라우드에서는 `/watch`가 봇 확인으로 막혀 이 경로를 직접 재현하지 못했고, 기기 확인은 아래 자가 진단 줄로 함.
+- 고침: 자막 목록을 재생과 같은 플레이어 API 요청(`YtmStream.details`: 로그아웃, 익명 방문자 ID, ANDROID_VR → IOS 순서, 주소·`streamingData`는 넘기지 않음)에서
+  받음. 이 주소는 토큰 없이 그대로 옴(12-19 클라우드 확인: 米津玄師 Lemon `SX_ViT4Ra7k` 자막 5개, 한국어 43줄). 플레이어 API가 답이 없을 때만 예전처럼 페이지.
+  CLAUDE.md의 재생 요청 예외(방문자 ID·예비 클라이언트)와 같은 요청을 자막 목록에도 쓰는 것이며 계정·쿠키는 쓰지 않음.
+- 원인 2 (형식): 플레이어 API의 주소는 `fmt=srv3`을 이미 달고 있어 뒤에 `&fmt=json3`을 붙여도 srv3이 오고, 앱은 srv3(`<p t= d=>`)을 읽지 못했음.
+  → 주소의 `fmt`를 json3으로 바꿔 요청(`withFormat`), srv3도 읽음. 예전 XML(`<text start= dur=>`)은 `dur`를 한 번도 읽지 못하던 정규식도 고침.
+- 원인 3 (한국어 자막만 있는 영상): Lemon 공식 영상은 자막이 en·zh·ko뿐이고 일본어가 없음. 한국어 줄을 가사에 붙이는 방법이 "원어 자막 글자가 가사와 같은지"뿐이라
+  붙지 않았음. → 글자로 안 맞으면 한국어 자막을 시간으로 얹음(`YouTube.byTime`): 영상이 곡보다 늦게 시작하는 만큼(-15초~+90초)을 자막 시작 시각들에서 찾고,
+  자막의 60 % 이상이 가사 줄 시작(±0.5초)과 맞을 때만. 12-19 실제 확인: 벅스 싱크 가사 45줄 + Lemon 한국어 자막 43줄 → 번역이 붙은 줄 87 %, 줄 밀림 없음.
+  자막 한 줄이 가사 두 줄을 덮으면 첫 줄에만 붙음.
+- 미스: 목록에는 있는데 비어 온 자막, 답 없는 검색은 미스로 저장하지 않음(`FillWhy.failed`). 3.0.1 전의 `youtube:ko`·`youtube:plain` 미스는 `dropBefore301`에서 함께 지움.
+- 자가 진단 "lyric video reading"에 "YouTube captions: a known video": 플레이어 API 쪽과 페이지 쪽의 자막 수·한국어 줄 수, 어떤 클라이언트가 답했는지.
+- 테스트: `YouTubeCaptionsTest` 11개(새 파일), `YtmStreamTest.thePlayerAnswerBesideItsAudio`. 기존 테스트 변경 없음.
+  이 세션은 InnerTubeX를 받을 수 없어(다른 저장소 접근 거부) Gradle 전체 스위트를 돌리지 못함. 바뀐 클래스와 새 테스트는 kotlinc 2.4.21 + JUnit으로 따로 컴파일해 통과,
+  `SirenApp.kt`·`SelfTest.kt`의 호출 3줄은 컴파일하지 못함 → 3.0.1 빌드 CI에서 확인.
+- 하지 않은 것(제안): 가사가 하나도 없을 때 자막 언어 고르기(영어 곡에 일본어 번역 자막이 먼저 잡힐 수 있음), 검색에서 인증 배지 채널의 커버 영상 제외,
+  플레이어 API가 모두 거절될 때 페이지 주소에 BotGuard 토큰 붙이기.
+- [실기기] ① 자가 진단 "YouTube captions: a known video"가 PASS이고 player API 줄에 "Korean cues 43" 근처, watch page 줄은 0(served empty)인지.
+  ② 米津玄師 Lemon(다른 출처 번역이 없을 때) 또는 공식 MV에 한국어 자막이 있는 곡: 출처 시트에 YouTube, 번역 줄이 밀리지 않는지.
+  ③ Aa > 가사 직접 연결에 공식 MV 유튜브 링크: 자막이 싱크 가사로 들어오는지.

@@ -204,6 +204,41 @@ class YtmStreamTest {
         assertEquals(2, http.calls.size)
     }
 
+    /**
+     * 3.0.1 (user 12-17 "유튜브 자막을 못가져오던데"): the player answer beside its audio (the caption tracks), asked as a
+     * song's audio is: signed out, the visitor id, a new one once when asked to sign in, the next client after that.
+     */
+    @Test fun thePlayerAnswerBesideItsAudio() {
+        val captions = JSONObject().put("playerCaptionsTracklistRenderer", JSONObject().put("captionTracks", JSONArray()
+            .put(JSONObject().put("baseUrl", "https://www.youtube.com/api/timedtext?v=$vid&lang=ko&fmt=srv3").put("languageCode", "ko"))))
+        val http = FakeHttp { c ->
+            val cl = c.body.getJSONObject("context").getJSONObject("client")
+            if (cl.optString("visitorData") == "VD1" || cl.getString("clientVersion") == YtmStream.CLIENTS[0].version)
+                HttpResponse(200, answer("LOGIN_REQUIRED", emptyList()).toString())
+            else HttpResponse(200, answer(formats = full).put("captions", captions).toString())
+        }
+        YtmStream.http = http
+        val p = YtmStream.details(vid)!!
+        assertFalse("no address is handed on", p.has("streamingData"))
+        assertEquals("213", p.getJSONObject("videoDetails").getString("lengthSeconds"))
+        assertEquals("ko", p.getJSONObject("captions").getJSONObject("playerCaptionsTracklistRenderer").getJSONArray("captionTracks").getJSONObject(0).getString("languageCode"))
+        // the first client twice (a new visitor id once), then the second
+        assertEquals(2, http.visits.size)
+        assertEquals(listOf(YtmStream.CLIENTS[0].version, YtmStream.CLIENTS[0].version, YtmStream.CLIENTS[1].version),
+            http.calls.map { it.body.getJSONObject("context").getJSONObject("client").getString("clientVersion") })
+        assertTrue(http.calls.all { it.url == YtmStream.PLAYER_URL && it.headers["X-Goog-Visitor-Id"] != null })
+        assertTrue("signed out", http.calls.none { c -> c.headers.keys.any { it.equals("Cookie", true) || it.equals("Authorization", true) } })
+        assertEquals(YtmStream.CLIENTS[0].label + ": LOGIN_REQUIRED; " + YtmStream.CLIENTS[1].label + ": OK", YtmStream.lastDetails)
+        // no client says OK, a broken answer, not a video id: nothing
+        YtmStream.http = FakeHttp { c -> if (c.headers["User-Agent"] == YtmStream.CLIENTS[2].ua) HttpResponse(500, "") else HttpResponse(200, answer("LOGIN_REQUIRED", emptyList()).toString()) }
+        assertNull(YtmStream.details(vid))
+        assertTrue(YtmStream.lastDetails, YtmStream.lastDetails!!.endsWith(YtmStream.CLIENTS[2].label + ": HTTP 500"))
+        val none = FakeHttp { fail("not asked"); HttpResponse(200, "{}") }
+        YtmStream.http = none
+        assertNull(YtmStream.details("../player"))
+        assertTrue(none.calls.isEmpty() && none.visits.isEmpty())
+    }
+
     @Test fun theIosClientIsTheLastOneAskedAndWhyNothingPlayedIsKept() {
         val http = FakeHttp { c ->
             val name = c.body.getJSONObject("context").getJSONObject("client").getString("clientName")

@@ -761,7 +761,7 @@ class SirenApp : Application() {
         val isrcFind = com.oneuibook.siren.next.lyrics.IsrcFind(LyricsHttp.URL, java.io.File(filesDir, com.oneuibook.siren.next.lyrics.IsrcFind.FILE))
         val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(SyncPick.THREADS), isrcOf, ttmlMisses, isrcFind,
             ytmLyrics = { v -> com.oneuibook.siren.next.ytm.YtmLyrics.read(com.oneuibook.siren.next.ytm.Ytm.catalog, v) })
-        val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"))
+        val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"), com.oneuibook.siren.next.ytm.YtmStream::details)
         // (old L1-B4: another version's lyrics when nothing had any; `lyr_loose`, on by default, no settings row in 0.20.0)
         val loose = com.oneuibook.siren.next.lyrics.Loose(pick.providers, Executors.newFixedThreadPool(4),
             enabled = { prefs.getBoolean(com.oneuibook.siren.next.lyrics.Loose.PREF, true) })
@@ -837,7 +837,7 @@ class SirenApp : Application() {
                 if (ci) null else fill.run(q, base, korean && browse.lyrics.koTrans(), key, browse.lyrics.asked(sync = false))
                     ?.let { r -> machineTranslate(r) ?: r }
             })
-        val yt = com.oneuibook.siren.next.lyrics.YouTube(LyricsHttp.URL)
+        val yt = com.oneuibook.siren.next.lyrics.YouTube(LyricsHttp.URL, com.oneuibook.siren.next.ytm.YtmStream::details)
         lyricsLink.captions = { _, video ->
             yt.fromVideo(com.oneuibook.siren.next.lyrics.YouTube.Video(video, video, "", 0L, false), null, korean && browse.lyrics.koTrans())
         }

@@ -1090,6 +1090,10 @@ object SelfTest {
         videoRecent(recs)
         videoProbe("models") { com.oneuibook.siren.next.lyrics.VideoOcr.probeModels(c) }
         videoProbe("YouTube search: a known song") { com.oneuibook.siren.next.lyrics.VideoOcr.probeSearch() }
+        // (3.0.1, "유튜브 자막을 못가져오던데": the captions, not the reading: the player API's addresses and the watch page's)
+        videoProbe("YouTube captions: a known video") {
+            com.oneuibook.siren.next.lyrics.YouTube.probe(com.oneuibook.siren.next.lyrics.YouTube(com.oneuibook.siren.next.lyrics.LyricsHttp.URL, com.oneuibook.siren.next.ytm.YtmStream::details)) { com.oneuibook.siren.next.ytm.YtmStream.lastDetails }
+        }
         val video = recs.firstOrNull { r -> Regex("[A-Za-z0-9_-]{11}").matches(r.video) }?.video ?: com.oneuibook.siren.next.lyrics.VideoOcr.PROBE_VIDEO
         val pl = add(VIDEO_SECTION, "player API: video $video")
         val t0 = SystemClock.elapsedRealtime()
