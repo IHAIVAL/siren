@@ -60,6 +60,12 @@ class SirenApp : Application() {
     lateinit var motion: com.oneuibook.siren.next.art.MotionStore
         internal set // tests put in one over a made-up Spotify
     /**
+     * 3.2.0 C1–C6 (docs/CUSTOM_MOTION_PLAN.md): the user's own moving covers, bound to a song or an album on this device;
+     * shown before Canvas and Apple's (user card 12-19 19:21 KST "내 영상 먼저").
+     */
+    lateinit var myMotion: com.oneuibook.siren.next.art.MyMotionStore
+        internal set // tests put in one that reads made-up files
+    /**
      * b83 item 7: an album page's square moving cover asked for ([com.oneuibook.siren.next.art.MotionStore.followPage]):
      * the album's uri ("spotify:album:…" / "apple:album:…"), its artist and its name; b83 item 8, its editor's notes
      * too ([notes]). [cover] false: the page shows no cover (Apple's album list), its notes only.
@@ -653,6 +659,13 @@ class SirenApp : Application() {
         art.local = { com.oneuibook.siren.next.local.LocalArt.load(this, it, TrackArtStore.MAX_COVER_PX) }
         // (old MirrorDisk.likedDir: the liked songs' mirrors made ahead, files/, P5 Pregen)
         art.likedDir = java.io.File(filesDir, TrackArtStore.LIKED_DIR)
+        // (3.2.0 C2: the user's own moving covers, kept in files/; a square one's first picture is the player's cover,
+        // mirror, background and bottom bar picture for its songs, user card 12-19 20:27 KST "첫 장면으로 바꾸기")
+        myMotion = com.oneuibook.siren.next.art.MyMotionStore(java.io.File(filesDir, com.oneuibook.siren.next.art.MyMotionStore.DIR),
+            java.io.File(filesDir, com.oneuibook.siren.next.art.MyMotionStore.COVER_DIR), java.io.File(filesDir, com.oneuibook.siren.next.art.MyMotionStore.RECORD),
+            Executors.newSingleThreadExecutor())
+        myMotion.tidy()
+        art.artOf = { t -> myMotion.coverKey(t) }
         // (Canvas: asked through the web player's page, which is off in the tests and the emulator checks' build)
         val cm = getSystemService(android.net.ConnectivityManager::class.java)
         canvas = com.oneuibook.siren.next.art.CanvasStore(java.io.File(cacheDir, com.oneuibook.siren.next.art.CanvasStore.DIR), Executors.newSingleThreadExecutor(),
@@ -898,6 +911,7 @@ class SirenApp : Application() {
                 followAhead(s)
                 canvas.follow(s)
                 motion.follow(s)
+                myMotion.follow(s)
                 lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })
                 // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
                 val src = s.track?.id?.source
@@ -925,6 +939,11 @@ class SirenApp : Application() {
             var first = true
             browse.lyrics.version.collect { if (!first) lyrics.reset(store.value, clearDisk = false); first = false }
         }
+        // (3.2.0 C2: a clip of the user's own bound or taken off: the playing and next songs' art made again, so the
+        // player's cover and mirror become its first picture, or the song's own cover again)
+        scope.launch {
+            myMotion.changes.collect { n -> if (n > 0) store.value.prebuild.forEach { art.remake(it) } }
+        }
         // (2.5.2 B-4) the home screen widgets follow the song, its cover and ▶/⏸; the card (12-13) also its lyrics and 계속 재생
         // (the card's lyrics: the lines timed as the lyrics page times them, another version's moved to this recording;
         // user 12-13 "위젯 가사 싱크 이상해")
@@ -934,8 +953,13 @@ class SirenApp : Application() {
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
         scope.launch {
             // (user 12-12 "커버도 걍 평균값 벹어": while the song's Canvas plays, its averaged still's colours)
-            combine(store.state, art.ready, canvas.ready, com.oneuibook.siren.next.art.ClipColors.ready) { s, ready, clips, read ->
-                s.track?.let { t -> com.oneuibook.siren.next.art.ClipColors.forTrack(clips[t.id], com.oneuibook.siren.next.settings.CanvasLook.clipsOn(), read, ready[t.id]?.palette) }
+            // (3.2.0 C2: a tall clip of the user's own in its place, before the Canvas, under the ⋮ "Canvas 잠시 끄기" only)
+            combine(store.state, art.ready, combine(canvas.ready, myMotion.ready) { c, m -> c to m }, com.oneuibook.siren.next.art.ClipColors.ready) { s, ready, (clips, mine), read ->
+                s.track?.let { t ->
+                    val my = mine[t.id]?.takeIf { !com.oneuibook.siren.next.settings.CanvasLook.offForNow }
+                    if (my != null) com.oneuibook.siren.next.art.ClipColors.forTrack(my, true, read, ready[t.id]?.palette)
+                    else com.oneuibook.siren.next.art.ClipColors.forTrack(clips[t.id], com.oneuibook.siren.next.settings.CanvasLook.clipsOn(), read, ready[t.id]?.palette)
+                }
             }.collect { p ->
                 if (p != null && p != store.value.palette) store.update { it.copy(palette = p) }
             }

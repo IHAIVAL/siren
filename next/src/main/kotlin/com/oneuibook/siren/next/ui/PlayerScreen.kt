@@ -411,8 +411,12 @@ fun PlayerScreen(
         val motionOn = com.oneuibook.siren.next.settings.Looks.appleMotion && !com.oneuibook.siren.next.settings.CanvasLook.offForNow
         val canvasShown = if (canvasOn) canvasClips else emptyMap()
         val motionShown = if (motionOn) motionClips else emptyMap()
-        val clips = remember(canvasShown, motionShown, motionFirst) {
-            if (motionShown.isEmpty()) canvasShown else if (motionFirst) canvasShown + motionShown else motionShown + canvasShown
+        // (3.2.0 C2, user card 12-19 19:21 KST "내 영상 먼저": the user's own moving cover before both, a song's own then its
+        // album's (MyMotionStore.clipFor); the settings' switches are not theirs, the ⋮ "Canvas 잠시 끄기" stills it too)
+        val myClips by app.myMotion.ready.collectAsState()
+        val myShown = if (com.oneuibook.siren.next.settings.CanvasLook.offForNow) emptyMap() else myClips
+        val clips = remember(canvasShown, motionShown, motionFirst, myShown) {
+            com.oneuibook.siren.next.art.ClipOrder.shown(canvasShown, motionShown, myShown, motionFirst, phoneSide = false)
         }
         val coverPicked by app.canvas.covers.collectAsState()
         val clipShow = rememberClipShow(app.clips)
@@ -425,7 +429,10 @@ fun PlayerScreen(
         // (b65 user "폰 가로만!!": no Canvas on a phone or cover screen on its side; the 폴드 울트라 and the tablet on theirs
         // keep it. 2.9.1, user 12-14 "커버 가로화면에서는 애니메이션 커버 작동 안하네" and "ㅇㅇ" to "움직이는 커버만 가로에서도":
         // the moving cover plays there, on the cover. Was: no clip at all on its side)
-        val clipsHere = if (kind == WindowKind.PHONE_SIDE) motionShown else clips
+        // (3.2.0 C2: a square one of the user's plays there too, on the cover; a tall one is a Canvas's place: not there)
+        val clipsHere = if (kind == WindowKind.PHONE_SIDE) remember(motionShown, myShown) {
+            com.oneuibook.siren.next.art.ClipOrder.shown(canvasShown, motionShown, myShown, motionFirst, phoneSide = true)
+        } else clips
         val shownClip = shownId?.let { clipsHere[it] }
         val clipOpen = motion.open.value > 0.001f && power?.isPowerSaveMode != true
         val front = lifeState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
@@ -434,7 +441,7 @@ fun PlayerScreen(
         val playingNow = s.playback.playing
         // (b67 N2/N3: the stills of the shown song's clip and its neighbours', read while the player is open)
         // (12-08: also off while the ⋮ "Canvas 잠시 끄기" stands)
-        val clipsOn = canvasOn || motionOn
+        val clipsOn = canvasOn || motionOn || myShown.isNotEmpty()
         // (b68 J4: the song a slide brings in keeps its still while the slide stands, and the stills stay read while the
         // player is shut, so it opens again on the clip's first picture, not on the cover)
         val nearClips = if (!clipsOn) emptyList() else
@@ -442,6 +449,7 @@ fun PlayerScreen(
         // (b68 J4: the song before is made ready as the next ones are: its art, its mirror and its clip)
         androidx.compose.runtime.LaunchedEffect(before?.id) {
             before?.let { b -> app.art.want(b); app.canvas.keepBack(b.id); app.motion.keepBack(b.id) } ?: app.canvas.keepBack(null)
+            app.myMotion.keepBack(before)
         }
         androidx.compose.runtime.LaunchedEffect(nearClips.map { it.file }) { clipShow.prime(nearClips) }
         // (b68 J1: the song came by a slide, its face already in its place: see ClipShow.set)

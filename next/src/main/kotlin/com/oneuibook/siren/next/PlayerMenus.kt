@@ -208,7 +208,9 @@ class PlayerMenus(
         val canvasHere = app.canvas.ready.value[t.id] != null && com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
         val motionHere = app.motion.ready.value[t.id] != null && com.oneuibook.siren.next.settings.Looks.appleMotion &&
             !com.oneuibook.siren.next.settings.CanvasLook.offForNow
-        if (canvasHere || motionHere) {
+        // (3.2.0 C2: the user's own moving cover too, under the ⋮ "Canvas 잠시 끄기" only)
+        val myHere = app.myMotion.ready.value[t.id] != null && !com.oneuibook.siren.next.settings.CanvasLook.offForNow
+        if (canvasHere || motionHere || myHere) {
             val covered = t.id in app.canvas.covers.value
             e += MenuEntry(str(if (covered) R.string.canvas_show_clip else R.string.canvas_show_cover), if (covered) BIcon.VIDEO else BIcon.ALBUM) {
                 app.canvas.showCover(t.id, !covered)
