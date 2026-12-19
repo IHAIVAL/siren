@@ -204,4 +204,21 @@ class WidgetShapeTest {
         }
         assertEquals(sizes.size + 1, WidgetShape.PROVIDERS.size)
     }
+
+    /** Plan 10.4 마 (12-20): the self test writes every size the home screen gives each widget. */
+    @Test fun theSelfTestsWidgetLineHasEverySizeTheHomeScreenGives() {
+        val o = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 194); putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 173)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 211); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 200)
+            putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(android.util.SizeF(194f, 200f), android.util.SizeF(211f, 173f)))
+            putInt("appWidgetCategory", 1)
+        }
+        assertEquals("NowPlayingCard42 #7: min 194x173, max 211x200 dp, sizes 194x200 211x173, appWidgetCategory=1",
+            WidgetShape.optionsLine("NowPlayingCard42", 7, o))
+        val m = AppWidgetManager.getInstance(c)
+        shadowOf(m).createWidget(NowPlayingCard42::class.java, R.layout.widget_now_playing_line)
+        val r = WidgetShape.report(c)
+        assertTrue(r, r.startsWith("density "))
+        assertTrue(r, r.contains("NowPlayingCard42 #"))
+    }
 }

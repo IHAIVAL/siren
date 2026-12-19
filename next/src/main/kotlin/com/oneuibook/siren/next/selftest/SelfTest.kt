@@ -147,6 +147,7 @@ object SelfTest {
         val now = app.store.value.track
         phase = "device"; notifyUi()
         device(a, app)
+        widgets(a)
         exits(a)
         speed(a)
         lyricsFrames()
@@ -337,6 +338,17 @@ object SelfTest {
         sb.append("playing: ").append(if (t == null) "nothing" else label(t) + " (" + t.id.source + ", " + t.durationMs / 1000 + " s, " +
             (if (app.store.value.playback.playing) "playing" else "paused") + ")")
         it.done("INFO", BuildConfig.VERSION_NAME + " · " + Build.MODEL + " · Android " + Build.VERSION.RELEASE, sb.toString())
+    }
+
+    /**
+     * Plan 10.4 마 (12-20, the 3.1.0 widget drawn as the card at two rows on One UI): what the home screen says of each
+     * Siren widget's size, to set the sizes its looks are keyed by from real values.
+     */
+    private fun widgets(c: Context) {
+        val it = add("device", "home screen widgets")
+        val text = com.oneuibook.siren.next.widget.WidgetShape.report(c)
+        val n = text.lines().count { l -> l.contains(" #") }
+        it.done("INFO", if (n == 0) "none" else "$n on the home screens", text)
     }
 
     /** How the app last ended (crashes, freezes): WARN when one came in the last day (Fable 0.0.13 b62 analysis, fix 1). */

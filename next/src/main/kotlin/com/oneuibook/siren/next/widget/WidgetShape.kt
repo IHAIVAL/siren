@@ -96,6 +96,48 @@ enum class WidgetShape {
         }
 
         /**
+         * The self test's widget line (plan 10.4 마, 12-20): what the launcher says of each Siren widget on the home
+         * screens, every size it gives (min / max width and height, and the list of sizes it may draw it at), with the
+         * screen's density, so the sizes the looks are keyed by can be set from a real phone's values. Pure but for
+         * reading them.
+         */
+        fun report(c: Context): String {
+            val m = runCatching { AppWidgetManager.getInstance(c) }.getOrNull() ?: return "no widget manager"
+            val sb = StringBuilder()
+            val dm = c.resources.displayMetrics
+            sb.append("density ").append(dm.density).append(", screen ").append(Math.round(dm.widthPixels / dm.density)).append('x')
+                .append(Math.round(dm.heightPixels / dm.density)).append("dp\n")
+            var n = 0
+            for ((p, _) in PROVIDERS) {
+                val ids = runCatching { m.getAppWidgetIds(ComponentName(c, p)) }.getOrNull() ?: continue
+                for (id in ids) {
+                    n++
+                    val o = runCatching { m.getAppWidgetOptions(id) }.getOrNull() ?: android.os.Bundle()
+                    sb.append(optionsLine(p.simpleName, id, o)).append('\n')
+                }
+            }
+            if (n == 0) sb.append("no Siren widget on the home screens\n")
+            return sb.toString().trimEnd()
+        }
+
+        /** One widget's line of [report]: its entry, id, the four sizes, the sizes list, and any other option. */
+        internal fun optionsLine(entry: String, id: Int, o: android.os.Bundle): String {
+            fun i(k: String) = o.getInt(k, 0)
+            val sb = StringBuilder()
+            sb.append(entry).append(" #").append(id).append(": min ").append(i(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)).append('x')
+                .append(i(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)).append(", max ").append(i(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH))
+                .append('x').append(i(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)).append(" dp")
+            @Suppress("DEPRECATION")
+            val sizes = runCatching { o.getParcelableArrayList<android.util.SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES) }.getOrNull()
+            if (!sizes.isNullOrEmpty()) sb.append(", sizes ").append(sizes.joinToString(" ") { String.format(java.util.Locale.US, "%.0fx%.0f", it.width, it.height) })
+            val known = setOf(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+                AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, AppWidgetManager.OPTION_APPWIDGET_SIZES)
+            @Suppress("DEPRECATION")
+            for (k in o.keySet().sorted()) if (k !in known) sb.append(", ").append(k).append('=').append(o.get(k))
+            return sb.toString()
+        }
+
+        /**
          * The widest any of [ids] is drawn, px (0: none known): the largest width the launcher gives (on its side),
          * for how often the played part is moved on ([CardLook.playedTickMs]).
          */
