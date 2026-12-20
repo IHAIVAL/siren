@@ -79,7 +79,16 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     menus.others = { m.menu.item != null || m.menu.picking != null || m.menu.sharing != null || m.menu.asking != null || m.menu.savingQueue != null || app.linking != null || app.lyricsInfo != null || app.editing != null || app.sharing != null || app.myMotionAsk != null || app.coverEdit != null }
     menus.closeOthers = { m.menu.close(); m.menu.picking = null; m.menu.sharing = null; m.menu.unlike = null; m.menu.answer(false); m.menu.savingQueue = null; app.linking = null; app.lyricsInfo = null; app.editing = null; app.sharing = null; app.myMotionAsk = null; app.coverEdit?.cancel?.invoke(); app.coverEdit = null }
     // the app tour on the first launch, once (old MainActivity: TourPage.shouldAutoShow)
-    LaunchedEffect(Unit) { if (com.oneuibook.siren.next.settings.Tour.shouldAutoShow(m.prefs)) m.open(com.oneuibook.siren.next.browse.Route.Settings("tour")) }
+    // (3.6.0 item 7: after an update, the 새 기능 page once; a first install has the tour, and that version's page as seen)
+    LaunchedEffect(Unit) {
+        when {
+            com.oneuibook.siren.next.settings.Tour.shouldAutoShow(m.prefs) -> {
+                com.oneuibook.siren.next.settings.News.markSeen(m.prefs)
+                m.open(com.oneuibook.siren.next.browse.Route.Settings("tour"))
+            }
+            com.oneuibook.siren.next.settings.News.shouldAutoShow(m.prefs) -> m.open(com.oneuibook.siren.next.browse.Route.Settings("news"))
+        }
+    }
     var split by remember { mutableStateOf(false) }
     val pm = remember {
         PlayerMenus(app, activity, menus, openQueue = { motion.openQueue() }, leave = {

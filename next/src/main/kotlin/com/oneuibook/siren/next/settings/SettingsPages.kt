@@ -86,7 +86,7 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
         "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
         "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
-        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "widget" -> R.string.set_widget; else -> R.string.tab_settings
+        "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "widget" -> R.string.set_widget; else -> R.string.tab_settings
     })
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         item(key = page) {
@@ -109,6 +109,8 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "selftest" -> SelfTestSettings(m)
                     "guide" -> SetupGuidePage(m, a)
                     "tour" -> TourPage(m, a)
+                    "news" -> TourPage(m, a, News.DECK)
+                    "decor" -> TourPage(m, a, Tour.DECOR)
                     "feedback" -> FeedbackPage()
                     "pregen_gaps" -> PregenGapsPage()
                     "pregen_made" -> PregenMadePage()
@@ -153,6 +155,8 @@ private fun Main(m: BrowseModel) {
         GroupRow(stringResource(R.string.set_about), BIcon.INFO, BuildConfig.VERSION_NAME, { go("about") })
         // (old SettingsMain, PORT_PLAN P1: the app tour again)
         GroupRow(stringResource(R.string.tour_title), BIcon.HOME, onClick = { go("tour") })
+        // (3.6.0 item 7: what this version brought, again)
+        GroupRow(stringResource(R.string.news_title), BIcon.RECAP, onClick = { go("news") })
         // (old SettingsMain, user 12-02 "테스터가 직접 불만 업로드 할수 있게": what they write and their screenshots, to GitHub)
         GroupRow(stringResource(R.string.feedback_title), BIcon.NOTE, onClick = { go("feedback") })
     }

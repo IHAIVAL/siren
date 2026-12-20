@@ -40,6 +40,27 @@
     <string name="tour_5_b">On wide screens the cover and player sit on the left, lyrics or the queue on the right. Fold, unfold or use split screen with another app and you carry on where you were.</string>
     <string name="tour_6_t">Bottom bar</string>
     <string name="tour_6_b">On a phone, scrolling down folds the tabs into a search button and the music bar moves down beside it. The switch button goes between on-device music and streaming.\nSettings &gt; Bottom bar changes the tabs, their order and the search button side.</string>
+    <!-- 3.6.0 item 6: 꾸미기 cards -->
+    <string name="tour_10_t">Make it yours ① Colour and player</string>
+    <string name="tour_10_b">Settings &gt; Appearance &gt; Accent color: the colour of buttons, selections and the seek bar. Pick \"Album\" and it follows the playing cover.\nSettings &gt; Playback &gt; Player screen: the control card surface (the glass card under the controls; off by default, only text and buttons over the cover), the seek bar wave, the full length instead of time left, the song change animation.\nSettings &gt; Playback &gt; Now-playing bar: Auto, Always on, Always off. When it is off the queue button sits beside ＋ and the output device at the right end of the artist line.\nSettings &gt; Sound &gt; Rainbow quality text.</string>
+    <string name="tour_11_t">Make it yours ② Covers</string>
+    <string name="tour_11_b">Player ⋮ &gt; Edit cover: your own photo or video as this song\'s or album\'s cover. A square one takes the cover\'s place, a tall photo or video fills the Canvas place, a wide photo runs out to both sides on a wide screen. Move and zoom it on the crop screen. On-device albums also have \"Change cover\" on their page.\nCanvas videos are turned on and off in Settings &gt; Playback &gt; Canvas videos; for one song, \"Show cover\" in the player\'s ⋮ shows the cover only.</string>
+    <string name="tour_12_t">Make it yours ③ Bottom bar, lyrics, widget</string>
+    <string name="tour_12_b">Settings &gt; Bottom bar: the tabs, their order and the search button side.\nAa on the lyrics screen: text size (each screen its own), translation and pronunciation. Settings &gt; Lyrics too.\nSettings &gt; Home screen widget: its shape and colours. Resized on the home screen, it takes that size\'s shape.</string>
+    <!-- 3.6.0 item 7: 새 기능 -->
+    <string name="news_title">What\'s new</string>
+    <string name="tour_decor_title">Make it yours at a glance</string>
+    <string name="news_decor">Make it yours at a glance</string>
+    <string name="news_1_t">Edit cover</string>
+    <string name="news_1_b">Player ⋮ &gt; Edit cover puts your own photo or video on a song or album as its cover. Move and zoom it on the crop screen. A tall photo fills the Canvas place, a wide one runs out to both sides on a wide screen. A cover given to an on-device album shows in its lists and on its page too.</string>
+    <string name="news_2_t">Player look</string>
+    <string name="news_2_b">Pick the now-playing bar (Auto, Always on, Always off), the seek bar wave and the control card surface. The defaults are now the surface off (only text and buttons over the cover) and rainbow quality text. To change them back: Settings &gt; Playback &gt; Player screen &gt; Control card surface, and Settings &gt; Sound &gt; Rainbow quality text. The seek bar follows the accent color.</string>
+    <string name="news_3_t">Widget</string>
+    <string name="news_3_b">The home screen widget changes its shape with its size (one line, square, a card with lyrics and up next). Settings &gt; Home screen widget sets its colours, its frame and cover shapes and the lyrics size.</string>
+    <string name="news_4_t">Lyrics</string>
+    <string name="news_4_b">Lyrics are found in YouTube captions too. Reading the words in videos and finding lyrics on Namuwiki got better, and the order of web lyrics sources was tuned.</string>
+    <string name="news_5_t">Make it yours</string>
+    <string name="news_5_b">Where to change colours, the player, covers, the bottom bar, lyrics and the widget, on three cards. Also in Settings &gt; App tour.</string>
     <string name="tour_8_t">Tell us when something is off</string>
     <string name="tour_8_b">This is an alpha, so expect bugs. Write what bothers you in Settings &gt; Send feedback and attach screenshots. Settings &gt; Debug &gt; Self test checks this device in one go and sends the result to the developer. You can see this tour again under Settings &gt; App tour.</string>
     <string name="tour_9_t">Let\'s go</string>

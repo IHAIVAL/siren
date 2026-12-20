@@ -26,6 +26,51 @@ class TourTest {
         assertEquals(Tour.TITLES.size, Tour.ICONS.size)
     }
 
+    /** 3.6.0 item 6: three 꾸미기 cards after 하단바, before the last card; the same three alone from the 새 기능 page. */
+    @Test fun theDecorCardsFollowTheBottomBar() {
+        val bar = Tour.TITLES.indexOf(com.oneuibook.siren.next.R.string.tour_6_t)
+        assertEquals(bar + 1, Tour.DECOR_FIRST)
+        assertEquals(listOf(com.oneuibook.siren.next.R.string.tour_10_t, com.oneuibook.siren.next.R.string.tour_11_t, com.oneuibook.siren.next.R.string.tour_12_t),
+            Tour.TITLES.subList(Tour.DECOR_FIRST, Tour.DECOR_FIRST + 3))
+        assertEquals(com.oneuibook.siren.next.R.string.tour_8_t, Tour.TITLES.last())
+        assertEquals(Tour.TITLES.subList(Tour.DECOR_FIRST, Tour.DECOR_FIRST + 3), Tour.DECOR.titles)
+        assertEquals(Tour.DECOR.titles.size, Tour.DECOR.bodies.size)
+        assertFalse(Tour.DECOR.signIn)
+        assertEquals("not bumped: those who saw it get the 새 기능 page", "tour_seen_v2", Tour.PREF_SEEN)
+    }
+
+    /**
+     * 3.6.0 item 7: the 새 기능 page once after an update (the tour seen before, this version's page not); a first install
+     * has the tour and this version's page as seen; its last card opens the 꾸미기 cards.
+     */
+    @Test fun theNewsPageShowsOnceAfterAnUpdate() {
+        assertEquals("3.6", News.key("3.6.0"))
+        assertEquals("3.6", News.key("3.6.0-b160"))
+        assertEquals("3.10", News.key("3.10.2"))
+        val f = Fixtures("news")
+        assertFalse("never by itself in tests", News.shouldAutoShow(f.prefs, "3.6"))
+        News.autoInTests = true
+        try {
+            assertFalse("a first install: the tour, not this", News.shouldAutoShow(f.prefs, "3.6"))
+            Tour.markSeen(f.prefs)
+            assertTrue("an update from before 3.6", News.shouldAutoShow(f.prefs, "3.6"))
+            News.markSeen(f.prefs, "3.6")
+            assertFalse(News.shouldAutoShow(f.prefs, "3.6"))
+            assertTrue("the next version's page", News.shouldAutoShow(f.prefs, "3.7"))
+        } finally { News.autoInTests = false }
+        assertEquals(5, News.DECK.titles.size)
+        assertEquals(News.DECK.titles.size, News.DECK.bodies.size)
+        assertEquals(News.DECK.titles.size, News.DECK.icons.size)
+        val (card, _, open) = News.DECK.action!!
+        assertEquals(News.DECK.titles.size - 1, card)
+        val m = f.model
+        m.open(Route.Settings("news"))
+        open(m)
+        assertEquals(listOf<Route>(Route.Settings("news"), Route.Settings("decor")), m.stack())
+        News.DECK.done(m)
+        assertEquals(News.CURRENT, f.prefs.getString(News.PREF_SEEN, null))
+    }
+
     @Test fun aSidewaysSwipeTurnsThePage() {
         assertEquals("left: next", 1, Tour.turn(-60f, 10f))
         assertEquals("right: back", -1, Tour.turn(60f, -10f))
