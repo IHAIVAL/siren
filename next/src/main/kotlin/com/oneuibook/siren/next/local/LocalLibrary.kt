@@ -104,7 +104,7 @@ class LocalLibrary(
         io.execute {
             val unknown = runCatching { app.getString(R.string.unknown_artist) }.getOrDefault("?")
             val l = runCatching { rows()?.use { read(it, unknown, mergeDiscs()) } }.getOrNull() ?: emptyList()
-            flow.value = State(permitted = true, loaded = true, songs = withArt(l) { coverKey(it) })
+            flow.value = State(permitted = true, loaded = true, songs = artOf(l))
             val cbs = synchronized(afterLoad) { loading = false; ArrayList(afterLoad).also { afterLoad.clear() } }
             cbs.forEach { runCatching { it() } }
         }
@@ -114,6 +114,37 @@ class LocalLibrary(
     fun reload(done: (() -> Unit)? = null) {
         flow.value = flow.value.copy(loaded = false)
         load(done)
+    }
+
+    /**
+     * Every song with its album's picture key: the cover the user gave the album in "커버 편집" ([myCover], 3.6.0 item
+     * 3), then the one of the old "커버 변경" ([coverKey]), then MediaStore's.
+     */
+    private fun artOf(l: List<LocalSong>): List<LocalSong> {
+        val mine = myCover
+        val by = if (mine == null) emptyMap() else l.groupBy { it.albumKey }
+        return withArt(l) { k -> mine?.invoke(k, by[k].orEmpty()) ?: coverKey(k) }
+    }
+
+    /**
+     * 3.6.0 item 3: the cover the user gave an album in "커버 편집" (an art key), by its key and its songs; null: none.
+     * The app sets it ([com.oneuibook.siren.next.art.MyMotionStore.localCover]).
+     */
+    @Volatile var myCover: ((String, List<LocalSong>) -> String?)? = null
+
+    /**
+     * The user's covers changed (3.6.0 item 3: one given or taken off in "커버 편집"): every album takes its picture key
+     * again, and each one whose key changed is told ([onArt]). Not on the main thread; no file is read again.
+     */
+    fun remakeArt() = io.execute {
+        val before = songs
+        if (before.isEmpty()) return@execute
+        val l = artOf(before)
+        val was = before.associate { it.albumKey to it.art }
+        val now = l.associate { it.albumKey to it.art }
+        if (now == was) return@execute
+        flow.value = flow.value.copy(songs = l)
+        for ((k, a) in now) if (was[k] != a) onArt?.invoke(k, a)
     }
 
     /** Where the user's own cover for an album is kept (old coverFile), as an art key when it is there. */
@@ -157,9 +188,24 @@ class LocalLibrary(
 
     /** Every song of the album takes its picture key again (old refreshArt: no reading of the files again). */
     private fun refreshArt(albumKey: String) {
-        val l = withArt(songs) { coverKey(it) }
+        val l = artOf(songs)
         flow.value = flow.value.copy(songs = l)
         l.firstOrNull { it.albumKey == albumKey }?.let { onArt?.invoke(albumKey, it.art) }
+    }
+
+    /** The songs' album keys by song id, made again when the songs change. */
+    @Volatile private var albumIds: Pair<List<LocalSong>, Map<String, String>>? = null
+
+    /**
+     * 3.6.0 item 3: the album key ([LocalSong.albumKey]) of the song file [id] ("local:<number>"); null: not a song file
+     * on the device, or not read yet.
+     */
+    fun albumKeyOf(id: TrackId): String? {
+        if (!id.value.startsWith("local:")) return null
+        val l = songs
+        val m = albumIds?.takeIf { it.first === l }?.second
+            ?: l.filter { it.ytm == null && isAlbumKey(it.albumKey) }.associate { it.trackId.value to it.albumKey }.also { albumIds = l to it }
+        return m[id.value]
     }
 
     /** Songs by album ([LocalSong.albumKey]) or by artist ([LocalSong.artistKey]), newest first as the songs are. */

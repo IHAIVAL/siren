@@ -34,6 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -272,6 +275,8 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
     val numbers = album && sort == "track"
     // (several discs, merged "Disc 1 / Disc 2" albums or disc tags: a heading before each)
     val discHeads = numbers && remember(tracks) { tracks.map { it.disc }.distinct().size > 1 }
+    val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp
+    val scope = rememberCoroutineScope()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && group != null) lib.setCover(group.uri, uri)
     }
@@ -294,9 +299,23 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
                     Chip(stringResource(label), key == sort) { m.prefs.edit().putString(sortKey, key).apply(); sort = key }
                 }
                 if (album && group != null) {
-                    item { Chip(stringResource(R.string.cover_set), false) { runCatching { pick.launch(arrayOf("image/*")) } } }
+                    // (3.6.0 item 3: one way to an album's cover, "커버 편집" as the player's ⋮ opens it; an old "커버 변경"
+                    // cover still shows, and "원래 커버로" takes both off)
+                    val first = tracks.firstOrNull()
+                    val my = app?.takeIf { first != null }
+                    item {
+                        Chip(stringResource(R.string.cover_set), false) {
+                            if (my != null && first != null) my.myMotionAsk = MyMotionAsk(null, first.artist, first.albumGroup ?: first.album, first.art.ifEmpty { null }, group.uri)
+                            else runCatching { pick.launch(arrayOf("image/*")) }
+                        }
+                    }
                     // (the songs' picture key changes with the cover, so this is read again when it does)
-                    if (tracks.firstOrNull()?.art?.startsWith("file://") == true) item { Chip(stringResource(R.string.cover_reset), false) { lib.clearCover(group.uri) } }
+                    if (first?.art?.startsWith("file://") == true) item {
+                        Chip(stringResource(R.string.cover_reset), false) {
+                            lib.clearCover(group.uri)
+                            my?.let { x -> scope.launch(Dispatchers.IO) { x.myMotion.unbindAlbum(first.artist, first.albumGroup ?: first.album, group.uri) } }
+                        }
+                    }
                 }
             }
         }

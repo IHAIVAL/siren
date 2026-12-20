@@ -430,6 +430,18 @@ class SirenApp : Application() {
         return quickIo.submit { machineTranslate(s)?.let { if (!lyrics.stopped(key)) lyrics.earlyMore(key, it) } }
     }
 
+    /**
+     * 3.6.0 item 3: an on-device album's cover given in "커버 편집" is bound by the album's own key and shows in its lists
+     * too (its songs' rows, its tile, the home's); the songs may have been read before this. The behaviour tests call it
+     * again for their own library and store.
+     */
+    internal fun wireLocalCovers() {
+        myMotion.localAlbum = { t -> library.albumKeyOf(t.id) }
+        myMotion.localNames = { k -> library.tracksFor(k).map { it.artist to (it.albumGroup ?: it.album) }.distinct() }
+        library.myCover = { k, songs -> myMotion.localCover(k, songs.map { it.artist to (it.albumGroup ?: it.album) }.distinct()) }
+        library.remakeArt()
+    }
+
     override fun onCreate() {
         super.onCreate()
         com.oneuibook.siren.next.ci.Startup.processStarted(this)
@@ -669,6 +681,7 @@ class SirenApp : Application() {
             java.io.File(filesDir, com.oneuibook.siren.next.art.MyMotionStore.COVER_DIR), java.io.File(filesDir, com.oneuibook.siren.next.art.MyMotionStore.RECORD),
             Executors.newSingleThreadExecutor())
         myMotion.tidy()
+        wireLocalCovers()
         art.artOf = { t -> myMotion.coverKey(t) }
         // (3.3.0 E5: the notification and the lock screen show it too, and an album's own picture shows the user's cover in lists)
         sessionPlayer.artOf = { t -> myMotion.coverKey(t) }
@@ -955,6 +968,7 @@ class SirenApp : Application() {
                 if (n > 0) {
                     store.value.prebuild.forEach { art.remake(it) }
                     sessionPlayer.changed()
+                    library.remakeArt()
                     com.oneuibook.siren.next.browse.Images.version++
                 }
             }

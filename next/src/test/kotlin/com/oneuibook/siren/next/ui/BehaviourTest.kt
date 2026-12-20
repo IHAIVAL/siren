@@ -2868,6 +2868,37 @@ abstract class BehaviourRig {
             clipView() != null && mine.ready.value[t.id] == null && covers.list().orEmpty().none { it.startsWith("my_") } &&
                 File(root, "my_motion").list().orEmpty().isEmpty(),
             "view=${clipView()} covers=${covers.list()?.filter { it.startsWith("my_") }} files=${File(root, "my_motion").list()?.toList()}")
+        // CE6 (3.6.0 item 3, user 12-20 "커스텀 앨범 했는데 미리보기, 앨범 보기에선 안나옴"): a tall photo given to an
+        // on-device album from a song of it: its page's rows and its tile take the photo's 대표 네모 (its top, orange)
+        run {
+            val keepAllowed = localAllowed
+            localAllowed = true
+            app.library.reload()
+            app.wireLocalCovers()
+            val ls = app.library.songs.first { it.album == "Garage Tapes" }
+            val lt = ls.track()
+            val before = ls.art
+            val ph = mine.stagePhoto { photo(900, 1600, orange, purple).inputStream() }
+            val put = mine.putPhotoAlbum(lt.artist, lt.album, lt.artUrl, ph.src!!,
+                com.oneuibook.siren.next.art.CropMath.fit(ph.w, ph.h, 9f / 16f).copy(sq = 0f), mine.localAlbum(lt))
+            // (what the app does on the store's changes)
+            app.library.remakeArt()
+            val key = mine.coverKey(lt)
+            val rows = app.library.tracksFor(ls.albumKey).map { com.oneuibook.siren.next.local.LocalLibrary.item(it).image }
+            val tile = com.oneuibook.siren.next.local.LocalLibrary.groupItem(ls.albumKey, app.library.tracksFor(ls.albumKey), album = true).image
+            val pic = key?.let { com.oneuibook.siren.next.local.LocalArt.load(app, it, 256) }
+            val mid = pic?.getPixel(pic.width / 2, pic.height / 2) ?: 0
+            check("CE6", "기기 앨범에 커버 편집: 앨범 페이지 곡 줄과 앨범 타일 그림이 내 사진의 대표 네모(주황)",
+                put == com.oneuibook.siren.next.art.MyMotionStore.Put.OK && key != null && rows.size == 3 && rows.all { it == key } &&
+                    tile == key && near(mid, orange),
+                "put=$put key=$key rows=$rows tile=$tile mid=${hex(mid)} before=$before")
+            mine.unbindAlbum(lt.artist, lt.album, mine.localAlbum(lt))
+            app.library.remakeArt()
+            check("CE6b", "원래 커버로: 기기 앨범 곡 줄 그림이 원래대로",
+                app.library.tracksFor(ls.albumKey).all { it.art == before }, "now=${app.library.tracksFor(ls.albumKey).map { it.art }} before=$before")
+            localAllowed = keepAllowed
+            app.library.reload()
+        }
         at(0f)
         app.myMotion = keepMine
         app.art.artOf = keepArtOf

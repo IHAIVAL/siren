@@ -47,8 +47,9 @@ internal const val TAG_MY_MOTION_LINE = "my_motion_line"
 /**
  * Where "커버 편집" was asked: the player's ⋮ (a song, and its album) or an album page's menu ([track] null: the album
  * only; square videos only there, as the page shows only those). [art]: the album's own picture (its lists, 3.3.0 E5).
+ * [local]: an on-device album's key (3.6.0 item 3, its page's "커버 변경"; the player's ⋮ finds it from the song).
  */
-class MyMotionAsk(val track: Track?, val artist: String, val album: String, val art: String?)
+class MyMotionAsk(val track: Track?, val artist: String, val album: String, val art: String?, val local: String? = null)
 
 /**
  * 3.2.0 C3 (docs/CUSTOM_MOTION_PLAN.md 3), "커버 편집" since 3.3.0 E3 (docs/COVER_EDIT_PLAN.md 2.1; user 12-20 "걍 커버
@@ -65,7 +66,9 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
     val t = ask.track
     val key = "my_motion:" + (t?.id?.value ?: ("album:" + ask.artist + "|" + ask.album))
     val squareOnly = t == null
-    val hasAlbum = MyMotionStore.Keys.album(ask.artist, ask.album) != null
+    // (3.6.0 item 3: an on-device album is bound by its own key, its songs' artists may differ)
+    val local = remember(key) { ask.local ?: t?.let { store.localAlbum(it) } }
+    val hasAlbum = local != null || MyMotionStore.Keys.album(ask.artist, ask.album) != null
     // (which bind a pick is for: true the album, false the song; null: no pick asked) and what is picked
     var forAlbum by remember(key) { mutableStateOf<Boolean?>(null) }
     var kind by remember(key) { mutableStateOf(MyMotionStore.Kind.PHOTO) }
@@ -74,11 +77,11 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
     var status by remember(key) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val songKind = remember(changes, key) { t?.let { store.kindOf(it, ask.artist, ask.album, forAlbum = false) } }
-    val albumKind = remember(changes, key) { if (hasAlbum) store.kindOf(t, ask.artist, ask.album, forAlbum = true) else null }
+    val albumKind = remember(changes, key) { if (hasAlbum) store.kindOf(t, ask.artist, ask.album, forAlbum = true, local = local) else null }
     val songClip = remember(changes, key) { t?.let { store.songClip(it) }?.takeIf { !it.stillOnly } }
-    val albumClip = remember(changes, key) { store.albumClip(ask.artist, ask.album)?.takeIf { !it.stillOnly } }
+    val albumClip = remember(changes, key) { store.albumClip(ask.artist, ask.album, local)?.takeIf { !it.stillOnly } }
     val songSquare = remember(changes, key) { store.squareOf(t, ask.artist, ask.album, forAlbum = false) }
-    val albumSquare = remember(changes, key) { store.squareOf(t, ask.artist, ask.album, forAlbum = true) }
+    val albumSquare = remember(changes, key) { store.squareOf(t, ask.artist, ask.album, forAlbum = true, local = local) }
 
     fun closeAll() { app.coverEdit = null; app.myMotionAsk = null }
 
@@ -88,7 +91,7 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
             done = { box ->
                 scope.launch {
                     val put = withContext(Dispatchers.IO) {
-                        if (album || t == null) store.putPhotoAlbum(ask.artist, ask.album, ask.art, src, box) else store.putPhotoSong(t, src, box)
+                        if (album || t == null) store.putPhotoAlbum(ask.artist, ask.album, ask.art, src, box, local) else store.putPhotoSong(t, src, box)
                     }
                     when (put) {
                         MyMotionStore.Put.OK -> { app.browse.menu.say(R.string.my_cover_added); forAlbum = null; closeAll() }
@@ -154,7 +157,7 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
                         val album = forAlbum == true
                         scope.launch {
                             val put = withContext(Dispatchers.IO) {
-                                if (album || t == null) store.bindAlbum(ask.artist, ask.album, st, ask.art) else store.bindSong(t, st)
+                                if (album || t == null) store.bindAlbum(ask.artist, ask.album, st, ask.art, local) else store.bindSong(t, st)
                             }
                             when (put) {
                                 MyMotionStore.Put.OK -> { app.browse.menu.say(R.string.my_motion_added); staged = null; forAlbum = null; dismiss() }
@@ -193,9 +196,9 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
                     Heading(stringResource(R.string.my_motion_album_of, ask.album))
                     // (the song's own clip already played above; the album's is not played twice)
                     Rows(albumKind, albumClip.takeIf { songClip == null }, albumSquare,
-                        recrop = { store.photoOf(t, ask.artist, ask.album, forAlbum = true)?.let { edit(it.src, it.box, album = true) } },
+                        recrop = { store.photoOf(t, ask.artist, ask.album, forAlbum = true, local = local)?.let { edit(it.src, it.box, album = true) } },
                         pick = { k -> pick(true, k) },
-                        reset = { scope.launch { withContext(Dispatchers.IO) { store.unbindAlbum(ask.artist, ask.album) }; app.browse.menu.say(R.string.my_cover_removed) } })
+                        reset = { scope.launch { withContext(Dispatchers.IO) { store.unbindAlbum(ask.artist, ask.album, local) }; app.browse.menu.say(R.string.my_cover_removed) } })
                 } else Note(stringResource(R.string.my_motion_no_album))
                 Note(stringResource(R.string.my_motion_note))
             }

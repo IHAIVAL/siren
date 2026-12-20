@@ -122,7 +122,7 @@ class MyMotionStore(
             val b = bindOf(t) ?: continue
             if (record.pic(b.second.clip) != null) h += t.id
             // (an album's song played: its picture's address is the album's too, for the lists, [albumCover])
-            if (b.first.startsWith("a:")) t.artUrl?.let { u -> ArtAddress.key(u)?.let { k -> if (record.art(k) != b.first) record.putArt(k, b.first) } }
+            if (Keys.isAlbum(b.first)) t.artUrl?.let { u -> ArtAddress.key(u)?.let { k -> if (record.art(k) != b.first) record.putArt(k, b.first) } }
         }
         if (m != made.value) made.value = m
         if (h != hidden.value) hidden.value = h
@@ -143,7 +143,40 @@ class MyMotionStore(
     private val memo = HashMap<Track, Clip?>()
 
     /** [t]'s bind and its key: its own (by id, then by name and length), then its album's; only one whose target is kept. */
-    private fun bindOf(t: Track): Pair<String, MyMotionRecord.Bind>? = songBind(t) ?: Keys.album(t.artist, t.album)?.let { k -> record.bind(k)?.takeIf { kept(it.clip) }?.let { k to it } }
+    private fun bindOf(t: Track): Pair<String, MyMotionRecord.Bind>? = songBind(t) ?: albumBind(t, t.artist, t.album, null)
+
+    /**
+     * 3.6.0 item 3: an on-device song's album ([com.oneuibook.siren.next.local.LocalSong.albumKey]); null: not one. The app
+     * sets it. Its songs may each name another artist, so such an album is bound by this key ([Keys.local]).
+     */
+    @Volatile var localAlbum: (Track) -> String? = { null }
+
+    /** 3.6.0 item 3: an on-device album's songs' (artist, album) pairs, for its 3.3.0 binds; the app sets it. */
+    @Volatile var localNames: (String) -> List<Pair<String, String>> = { emptyList() }
+
+    /**
+     * The album's bind whose target is kept: an on-device album's by its key ([local], else [t]'s), then by artist and
+     * name (3.3.0 binds of on-device albums were made so, and are read still).
+     */
+    private fun albumBind(t: Track?, artist: String, album: String, local: String?): Pair<String, MyMotionRecord.Bind>? {
+        (local ?: t?.let { localAlbum(it) })?.let { Keys.local(it) }?.let { k -> record.bind(k)?.takeIf { kept(it.clip) }?.let { return k to it } }
+        val k = Keys.album(artist, album) ?: return null
+        return record.bind(k)?.takeIf { kept(it.clip) }?.let { k to it }
+    }
+
+    /**
+     * 3.6.0 item 3: the cover the user gave the on-device album [albumKey] (a [coverKey]: a photo's 대표 네모 or a square
+     * clip's first picture), for its songs' and tile's picture in every list; [names]: its songs' (artist, album) pairs, for
+     * a 3.3.0 bind. Null: none.
+     */
+    fun localCover(albumKey: String, names: List<Pair<String, String>>): String? {
+        record.bind(Keys.local(albumKey))?.takeIf { kept(it.clip) }?.let { b -> coverKeyOf(b.clip)?.let { return it } }
+        for ((artist, album) in names) {
+            val k = Keys.album(artist, album) ?: continue
+            record.bind(k)?.takeIf { kept(it.clip) }?.let { b -> coverKeyOf(b.clip)?.let { return it } }
+        }
+        return null
+    }
 
     private fun songBind(t: Track): Pair<String, MyMotionRecord.Bind>? {
         val own = Keys.track(t)
@@ -161,28 +194,26 @@ class MyMotionStore(
     fun songClip(t: Track): Clip? = songBind(t)?.second?.clip?.let { clipOf(it) ?: stillOf(it) }
 
     /** The clip bound to the album [album] of [artist] (the album page asks this too); null: none, or a photo. */
-    fun albumClip(artist: String, album: String): Clip? {
-        val k = Keys.album(artist, album) ?: return null
-        return record.bind(k)?.let { clipOf(it.clip) ?: stillOf(it.clip) }
-    }
+    fun albumClip(artist: String, album: String, local: String? = null): Clip? =
+        albumBind(null, artist, album, local)?.second?.let { clipOf(it.clip) ?: stillOf(it.clip) }
 
     /** 3.3.0 E6, the self test: what [t] shows of the user's: (its own or its album's, video or photo, its shape); null: none. */
     fun what(t: Track): Triple<Boolean, Kind, String>? {
         val (k, b) = bindOf(t) ?: return null
-        val own = !k.startsWith("a:")
+        val own = !Keys.isAlbum(k)
         record.pic(b.clip)?.let { return Triple(own, Kind.PHOTO, it.shape.key) }
         return record.clip(b.clip)?.let { Triple(own, Kind.VIDEO, it.shape.key) }
     }
 
     /** 3.3.0 E3: what is bound to [t] itself ([album] false) or to its album: video or photo; null: nothing. */
-    fun kindOf(t: Track?, artist: String, album: String, forAlbum: Boolean): Kind? {
-        val b = if (!forAlbum) t?.let { songBind(it) }?.second else Keys.album(artist, album)?.let { record.bind(it) }?.takeIf { kept(it.clip) }
+    fun kindOf(t: Track?, artist: String, album: String, forAlbum: Boolean, local: String? = null): Kind? {
+        val b = if (!forAlbum) t?.let { songBind(it) }?.second else albumBind(t, artist, album, local)?.second
         return b?.let { if (record.pic(it.clip) != null) Kind.PHOTO else Kind.VIDEO }
     }
 
     /** The square of what is bound to [t] itself ([forAlbum] false) or its album (a [LocalArt] key), for the sheet's look. */
-    fun squareOf(t: Track?, artist: String, album: String, forAlbum: Boolean): String? {
-        val b = if (!forAlbum) t?.let { songBind(it) }?.second else Keys.album(artist, album)?.let { record.bind(it) }
+    fun squareOf(t: Track?, artist: String, album: String, forAlbum: Boolean, local: String? = null): String? {
+        val b = if (!forAlbum) t?.let { songBind(it) }?.second else albumBind(t, artist, album, local)?.second
         return b?.let { coverKeyOf(it.clip) }
     }
 
@@ -312,13 +343,19 @@ class MyMotionStore(
         return keep(st, keys, label(t.title, t.artist), t.durationMs)
     }
 
-    /** Binds the staged clip to the album [album] of [artist]; [url]: the album's own picture (the lists, 3.3.0 E5). */
-    fun bindAlbum(artist: String, album: String, st: Staged, url: String? = null): Put {
-        val k = Keys.album(artist, album) ?: return Put.NOT_STAGED
+    /**
+     * Binds the staged clip to the album [album] of [artist]; [url]: the album's own picture (the lists, 3.3.0 E5);
+     * [local]: an on-device album's key (3.6.0 item 3: bound by it, its songs' artists may differ).
+     */
+    fun bindAlbum(artist: String, album: String, st: Staged, url: String? = null, local: String? = null): Put {
+        val k = albumKey(artist, album, local) ?: return Put.NOT_STAGED
         val put = keep(st, listOf(k), label(album, Keys.firstArtist(artist)), 0L)
         if (put == Put.OK) learnArt(url, k)
         return put
     }
+
+    /** The key an album is bound by: an on-device album's own ([Keys.local]), else by artist and name. */
+    private fun albumKey(artist: String, album: String, local: String?): String? = local?.let { Keys.local(it) } ?: Keys.album(artist, album)
 
     private fun learnArt(url: String?, key: String) { url?.let { ArtAddress.key(it) }?.let { record.putArt(it, key) } }
 
@@ -430,8 +467,8 @@ class MyMotionStore(
     class PhotoOf(val src: String, val box: CropBox)
 
     /** The photo crop bound to [t] itself ([forAlbum] false) or to its album; null: none (or a video). */
-    fun photoOf(t: Track?, artist: String, album: String, forAlbum: Boolean): PhotoOf? {
-        val b = if (!forAlbum) t?.let { songBind(it) }?.second else Keys.album(artist, album)?.let { record.bind(it) }
+    fun photoOf(t: Track?, artist: String, album: String, forAlbum: Boolean, local: String? = null): PhotoOf? {
+        val b = if (!forAlbum) t?.let { songBind(it) }?.second else albumBind(t, artist, album, local)?.second
         val p = b?.let { record.pic(it.clip) } ?: return null
         if (!srcFile(p.src).isFile) return null
         return PhotoOf(p.src, p.box)
@@ -442,8 +479,8 @@ class MyMotionStore(
         putPhoto(src, box, listOfNotNull(Keys.track(t), Keys.name(t)), label(t.title, t.artist), t.durationMs)
 
     /** Crops [src] by [box] and binds it to the album; [url]: the album's own picture (the lists). Blocking. */
-    fun putPhotoAlbum(artist: String, album: String, url: String?, src: String, box: CropBox): Put {
-        val k = Keys.album(artist, album) ?: return Put.NOT_STAGED
+    fun putPhotoAlbum(artist: String, album: String, url: String?, src: String, box: CropBox, local: String? = null): Put {
+        val k = albumKey(artist, album, local) ?: return Put.NOT_STAGED
         val put = putPhoto(src, box, listOf(k), label(album, Keys.firstArtist(artist)), 0L)
         if (put == Put.OK) learnArt(url, k)
         return put
@@ -489,8 +526,15 @@ class MyMotionStore(
         unbind(listOfNotNull(Keys.track(t), name))
     }
 
-    /** Takes the album's clip off. */
-    fun unbindAlbum(artist: String, album: String) = Keys.album(artist, album)?.let { unbind(listOf(it)) }
+    /**
+     * Takes the album's clip off; an on-device album's ([local]) by its key and by artist and name for each of its songs'
+     * artists ([localNames]: a 3.3.0 bind of it, which it would show again).
+     */
+    fun unbindAlbum(artist: String, album: String, local: String? = null) {
+        val names = local?.let { localNames(it) }.orEmpty()
+        val keys = (listOfNotNull(local?.let { Keys.local(it) }, Keys.album(artist, album)) + names.mapNotNull { (a, n) -> Keys.album(a, n) }).distinct()
+        if (keys.isNotEmpty()) unbind(keys)
+    }
 
     /** Takes one bind off by its key (Settings' list). */
     fun remove(key: String) = unbind(listOf(key))
@@ -549,11 +593,11 @@ class MyMotionStore(
         .mapNotNull { (k, b) ->
             record.pic(b.clip)?.let { p ->
                 if (picFile(b.clip) == null) return@mapNotNull null
-                return@mapNotNull Entry(k, b.label, k.startsWith("a:"), null, p.bytes, stillOf(b.clip), photo = p.shape, cover = coverKeyOf(b.clip))
+                return@mapNotNull Entry(k, b.label, Keys.isAlbum(k), null, p.bytes, stillOf(b.clip), photo = p.shape, cover = coverKeyOf(b.clip))
             }
             val r = record.clip(b.clip) ?: return@mapNotNull null
             val c = clipOf(b.clip) ?: return@mapNotNull null
-            Entry(k, b.label, k.startsWith("a:"), r.shape, r.bytes, c, cover = coverKeyOf(b.clip))
+            Entry(k, b.label, Keys.isAlbum(k), r.shape, r.bytes, c, cover = coverKeyOf(b.clip))
         }
 
     /** Bytes of the kept clips (the stills and covers not counted). */
@@ -562,7 +606,7 @@ class MyMotionStore(
     /** (clips kept, songs bound, albums bound). */
     fun counts(): Triple<Int, Int, Int> {
         val b = record.binds().map { it.first }
-        return Triple(record.clipIds().size, b.count { it.startsWith("t:") }, b.count { it.startsWith("a:") })
+        return Triple(record.clipIds().size, b.count { it.startsWith("t:") }, b.count { Keys.isAlbum(it) })
     }
 
     /** 3.3.0 E6: photo crops kept, and photos kept to crop again from. */
@@ -579,6 +623,12 @@ class MyMotionStore(
             val a = ArtistArt.norm(firstArtist(t.artist))
             return if (n.isEmpty() || a.isEmpty()) null else "n:$n|$a"
         }
+
+        /** 3.6.0 item 3: an on-device album by its key (`l:lalbum:<id>`, a merged album's `l:lalbumx:…`). */
+        fun local(albumKey: String) = "l:$albumKey"
+
+        /** Whether [key] is an album's (by artist and name, or an on-device album's). */
+        fun isAlbum(key: String) = key.startsWith("a:") || key.startsWith("l:")
 
         /** `a:<first artist>|<album>`; null: either is empty. */
         fun album(artist: String, album: String): String? {
