@@ -50,6 +50,21 @@ object Looks {
     const val PLATEAU_FACE = "plateau_face"
     var plateauFace by mutableStateOf(PLATEAU_FACE_DEFAULT)
         private set
+    /**
+     * 3.6.3 (user 12-20 "플래토 안에 앨범커버 글로우를 토글로 만들자. 그래서 구려보였던걸지도"): the face's cover-colour lights
+     * (and the strip's cover wash); off, the face is the plain dark (light) card with a little of the cover's colour. On at
+     * first: the face as it was.
+     */
+    const val PLATEAU_GLOW = "plateau_glow"
+    var plateauGlow by mutableStateOf(true)
+        private set
+    /**
+     * 3.6.4 (user 12-20 "플레이어에 음량바 넣을수 있는 옵션"): the volume bar under the plateau's buttons (phone-shaped and
+     * unfolded cards), off at first (the old rule: no volume).
+     */
+    const val VOLUME_BAR = "player_volume"
+    var volumeBar by mutableStateOf(false)
+        private set
     /** 3.6.0 (user 12-20 "플래토 끄기 기본 설정으로"): the face off until it is switched on; was on. */
     const val PLATEAU_FACE_DEFAULT = false
     const val RAINBOW_DEFAULT = true
@@ -138,11 +153,13 @@ object Looks {
         panelExpand = p.getBoolean(PANEL_EXPAND, false)
         wave = p.getBoolean(WAVE, true)
         plateauFace = p.getBoolean(PLATEAU_FACE, PLATEAU_FACE_DEFAULT)
+        plateauGlow = p.getBoolean(PLATEAU_GLOW, true)
+        volumeBar = p.getBoolean(VOLUME_BAR, false)
         strip = com.oneuibook.siren.next.layout.StripShow.of(p.getString(STRIP, null))
     }
 
     fun set(p: SharedPreferences, key: String, on: Boolean) {
         p.edit().putBoolean(key, on).apply()
-        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on }
+        when (key) { SHOW_TOTAL -> showTotal = on; RAINBOW -> rainbow = on; TITLES_BELOW -> titlesBelow = on; APPLE_ARTIST -> appleArtist = on; APPLE_MOTION -> appleMotion = on; MOTION_FIRST -> motionFirst = on; PANEL_EXPAND -> panelExpand = on; WAVE -> wave = on; PLATEAU_FACE -> plateauFace = on; PLATEAU_GLOW -> plateauGlow = on; VOLUME_BAR -> volumeBar = on }
     }
 }

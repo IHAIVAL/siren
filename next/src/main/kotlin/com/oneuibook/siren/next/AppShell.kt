@@ -225,6 +225,10 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
                 override fun more() = pm.more(itemOf(app.store.value))
                 override fun output() = pm.output()
                 override fun quality() = pm.sound()
+                // (3.6.4: the volume bar, PlayerVolume)
+                override fun volume() = com.oneuibook.siren.next.playback.PlayerVolume.level(app, app.store.value.output, app.spotify.remoteVolume)
+                override fun setVolume(v: Float, done: Boolean) =
+                    com.oneuibook.siren.next.playback.PlayerVolume.set(app, app.store.value.output, v, done) { p, d -> app.spotify.setRemoteVolume(p, d) }
                 override fun artist() {
                     // (old goArtist + leaveForPage: the artist's page; the player makes room for it)
                     val y = app.store.value.track?.takeIf { it.id.source == Source.YTM && it.artistId.isNotEmpty() }

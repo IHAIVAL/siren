@@ -18,7 +18,9 @@ object PlateauRows {
      * forms fades one out and the other in where each stands (3.6.0, user 12-20 "올릴때 음질표시 좀 튀는거": one part
      * slid across the name and jumped after it in the last frame).
      */
-    enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, QUALITY_NAME, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, LYRIC, QUEUE }
+    enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, QUALITY_NAME, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, LYRIC, QUEUE,
+        /** 3.6.4: the volume bar under the transport (the setting on, the full card only). */
+        VOLUME }
 
     /** [sp]: the text size of a text part (0: none). */
     data class Item(val box: Box, val alpha: Float, val sp: Float = 0f)
@@ -33,9 +35,9 @@ object PlateauRows {
      */
     /** [spread]: the card's face is off and a phone-shaped card spreads its rows ([Classic.Rest.faceOff], 3.6.2). */
     data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false,
-                    val bare: Boolean = false, val spread: Boolean = false) {
+                    val bare: Boolean = false, val spread: Boolean = false, val volume: Boolean = false) {
         companion object {
-            fun of(r: Classic.Rest) = Form(r.form, r.card.h, r.cardCut, r.shortCover, !r.stripOn, r.faceOff)
+            fun of(r: Classic.Rest) = Form(r.form, r.card.h, r.cardCut, r.shortCover, !r.stripOn, r.faceOff, r.volume)
         }
     }
 
@@ -50,6 +52,11 @@ object PlateauRows {
         operator fun get(p: Part): Item = items.getValue(p)
     }
 
+    /**
+     * 3.6.4: the volume bar's line under the card's old foot (the transport's middle + the foot), inside the
+     * [Classic.VOL_ROW] the card grew by: its touch band ends [Classic.VOL_ROW] − 16 − [VOL_IN] over the new foot.
+     */
+    const val VOL_IN = 16f
     const val FULL_H = 222f
     /** The raised block: from 4dp under the status bar to 8dp over the sheet's head (old sheetTop, 156dp under the bar). */
     const val MINI_H = 144f
@@ -234,6 +241,8 @@ object PlateauRows {
         }
 
         fun bar(y: Float, alpha: Float = 1f, l: Float = PAD) = put(Part.BAR, Box(l, y - BAR_TOUCH, w - l, y + BAR_TOUCH), alpha)
+        /** 3.6.4: the volume bar's line at [y], [l] in from either side (its touch band [BAR_TOUCH] each way). */
+        fun volume(y: Float, l: Float) = put(Part.VOLUME, Box(l, y - BAR_TOUCH, w - l, y + BAR_TOUCH))
 
         /** ＋ alone (old plateau: ♡ and ⋮ are elsewhere, user 12-02), a [size] box at the top right, centred at [cy]. */
         fun actions(cy: Float, size: Float, alpha: Float = 1f, right: Float = ACTIONS_IN) =
@@ -261,6 +270,8 @@ object PlateauRows {
             if (Part.QUEUE !in m) m[Part.ACTIONS]?.let { a -> hidden(Part.QUEUE, a.box.offset(-a.box.h, 0f)) }
             // (a form without the quality after the artist's name has it hidden on the artist's row)
             if (Part.QUALITY_NAME !in m) m[Part.ARTIST]?.let { a -> put(Part.QUALITY_NAME, a.box, 0f, sp = a.box.h * LABEL_SP) }
+            // (3.6.4: a form without the volume bar has it hidden at its foot, the bar's width)
+            if (Part.VOLUME !in m) m[Part.BAR]?.let { b -> hidden(Part.VOLUME, Box(b.box.l, h - 2f * BAR_TOUCH, b.box.r, h)) }
             return Rows(m, h, wave, face)
         }
 
@@ -345,6 +356,8 @@ object PlateauRows {
             put(Part.PLAY, Box.square(cx - play / 2, ctrl - play / 2, play), sp = if (f.cover) PLAY_COVER_DP else PLAY_DP)
             put(Part.NEXT, Box.square(cx + gap - p / 2, ctrl - p / 2, p))
             put(Part.REPEAT, Box.square(w - 8f - sideB, ctrl - sideB / 2, sideB))
+            // (3.6.4: the volume bar, its line VOL_AT under the transport's middle, the seek bar's ends)
+            if (f.volume) volume(ctrl + Classic.bleedFoot(side) + VOL_IN, 16f)
             hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
             return@run rows(f.h, 1f)
         }
@@ -407,6 +420,8 @@ object PlateauRows {
         put(Part.PLAY, Box.square(cx - playB / 2, ctrl - playB / 2, playB), sp = PLAY_WIDE_DP)
         put(Part.NEXT, Box.square(cx + step - prevB / 2, ctrl - prevB / 2, prevB))
         put(Part.REPEAT, Box.square(cx + 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
+        // (3.6.4: the volume bar under the transport, as wide as the seek bar; the card's old foot under the transport was 40 (v4) / 44)
+        if (f.volume) volume(ctrl + (if (v4) 40f else 44f) + VOL_IN, ci)
         hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
         rows(f.h, 1f)
     }

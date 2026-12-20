@@ -5,8 +5,8 @@
 - 19:39 "아니 그리고 플래토나 재생중 이런건 다 화면 꾸미기로 들어가야 하지 않나? 설정 분류 재검토"
 - 19:41 "플래토, 음량바,재생중 바같은거 선택할때 미리보기 추가"
 
-기준 코드: `claude/project-thread-hf56vv` @ `ebed57d` (3.6.2). 이 문서는 분석과 계획만 담고, 코드는 Opus 스레드가 씁니다.
-같은 스레드가 3.6.3에 넣는 볼륨 바 토글과 플래토 글로우 토글의 자리도 여기서 정합니다(4장).
+기준 코드: `claude/project-thread-hf56vv` @ `6f8495e` (3.6.4. 처음 읽은 것은 3.6.2 @ `ebed57d`). 이 문서는 분석과 계획만 담고, 코드는 Opus 스레드가 씁니다.
+같은 스레드가 넣은 볼륨 바 토글(3.6.4)과 플래토 글로우 토글(3.6.3)의 자리도 여기서 정했습니다(4장).
 
 ## 1. 지금 구조에서 어긋난 점
 
@@ -63,9 +63,9 @@
 | 화면 | 앨범아트 아래 제목 | 화면 꾸미기 > 홈·탐색 화면 |
 | 화면 | 가수 페이지에 Apple Music 사진·로고 | 화면 꾸미기 > 홈·탐색 화면 |
 | 재생 > 재생 화면 | 플래토 판 | 화면 꾸미기 > 플레이어 화면 |
-| (3.6.3 새로) | 플래토 글로우 | 화면 꾸미기 > 플레이어 화면, 플래토 판 바로 아래 |
+| 재생 > 재생 화면 (3.6.3) | 플래토 글로우 | 화면 꾸미기 > 플레이어 화면, 플래토 판 바로 아래 |
 | 재생 > 재생 화면 | 재생바 물결 | 화면 꾸미기 > 플레이어 화면 |
-| (3.6.3 새로) | 볼륨 바 | 화면 꾸미기 > 플레이어 화면, 재생바 물결 아래 |
+| 재생 > 재생 화면 (3.6.4) | 볼륨 바 | 화면 꾸미기 > 플레이어 화면, 재생바 물결 아래 |
 | 재생 > 재생 화면 | 남은 시간 대신 곡 전체 길이 표시 | 화면 꾸미기 > 플레이어 화면 |
 | 소리 | 음질 표시 무지개색 | 화면 꾸미기 > 플레이어 화면 |
 | 재생 | 지금 재생 중 바 (자동/항상 켬/항상 끔) | 화면 꾸미기 > 플레이어 화면 |
@@ -112,11 +112,14 @@
 
 추천은 본문의 "첫 화면에 묶음으로"입니다. 12-20에 "위젯 설정 메뉴를 별도로 분리"를 원하셨던 것처럼 메뉴가 첫 화면에서 바로 보이고, 묶음 제목이 어디를 볼지 알려 줍니다.
 
-## 4. 3.6.3의 볼륨 바·플래토 글로우 토글 (지금 만드는 스레드에)
+## 4. 볼륨 바·플래토 글로우 토글 (만들어짐: hf56vv 3.6.3 @ 80d8e7c, 3.6.4 @ 6f8495e)
 
-- 자리: 지금은 "재생 > 재생 화면" 묶음에서 플래토 판 바로 아래에 글로우, 재생바 물결 아래에 볼륨 바. 이 묶음이 통째로 "플레이어 화면"으로 옮겨 가므로 사용자의 모양 선택과 상관없이 같습니다.
-- 값은 `Looks`에 `mutableStateOf`로(`plateauFace`, `wave`처럼). 미리보기(5장)가 값이 바뀌는 즉시 다시 그려지려면 Compose 상태여야 합니다.
-- 그리는 쪽은 `Plateau`의 파라미터나 `Looks` 읽기로. `PlayerScreen` 안에서만 그리는 조각으로 만들면 미리보기에 나오지 않습니다.
+이 계획의 요청대로 들어갔고, 지금은 "재생 > 재생 화면" 묶음에 있습니다. 묶음이 통째로 "플레이어 화면"으로 옮겨 갑니다.
+
+- 플래토 글로우: `Looks.plateauGlow`(키 `plateau_glow`, 처음엔 켬). 플래토 판 바로 아래, 판이 켜져 있을 때만 보임. 그리는 쪽은 `Plateau(glow = …)`. `NowStrip`은 `wash = null`이면 커버 물들임이 꺼짐(`PlayerScreen`이 `plateauGlow`로 정함).
+- 볼륨 바: `Looks.volumeBar`(키 `player_volume`, 처음엔 끔). 재생바 물결 아래.
+  레이아웃은 `Layout.compute(win, p, …, face = Looks.plateauFace, volume = Looks.volumeBar)`. `lay.form`에 volume과 spread가 실리고, `Plateau`는 form만 받으면 `Part.VOLUME`을 그림.
+  음량 값은 `PlateauActions.volume()` / `setVolume(v, done)`. 기본 구현은 -1이라 흐린 선만 나옴.
 
 ## 5. 플레이어 미리보기
 
@@ -134,12 +137,13 @@
 ### 만드는 방법
 
 - 새 파일 `settings/PlayerPreview.kt`. `PlayerScreen`을 한 번 더 세우지 않습니다. `PlayerScreen`은 `app.myMotion.narrow`, 분할 비율 저장, 가사 타임라인, Canvas 재생 같은 부수 효과를 갖고 있어서 두 개가 뜨면 서로 덮어씁니다.
-- 대신 플레이어가 쓰는 조각을 그대로 씁니다. 자리는 `Layout.compute(win, 열린 상태의 progress, stripShow = Looks.strip, face = Looks.plateauFace)`가 내고,
+- 대신 플레이어가 쓰는 조각을 그대로 씁니다. 자리는 `Layout.compute(win, 열린 상태의 progress, stripShow = Looks.strip, face = Looks.plateauFace, volume = Looks.volumeBar)`가 내고,
   그 자리에 `StageGround`/`CoverStage`(커버와 반사), `Plateau`, `NowStrip`을 놓습니다. 미리보기 전용으로 다시 그린 그림은 쓰지 않습니다(회귀 규칙: 요소마다 구현 하나).
 - 줄이기: 고정 크기 상자 안에서 `LocalDensity`를 `density × k`(k = 미리보기 높이 ÷ 창 높이)로 바꿔 넣습니다. 레이아웃의 dp 계산은 그대로이고 글자·간격·모서리가 한 비율로 줄어듭니다.
 - 상태: `app.store.state`의 `PlayerState` 사본(`playing = true`, 위치는 곡의 1/3쯤에 고정). 커버는 `app.art`의 준비된 그림. Canvas·움직이는 커버는 미리보기에서 정지 커버로.
 - 터치와 표시: 위에 터치를 삼키는 층을 덮고 `clearAndSetSemantics {}`로 감쌉니다. 플레이어 조각의 `testTag`와 `ciMark`가 화면에 두 번 나오면 behaviour 검사가 다른 노드를 잡으므로, 미리보기 안에서는 `ciMark`가 기록하지 않게 합니다(CompositionLocal 하나).
 - `NowStrip`의 유리(`back: HazeState`)는 미리보기 안의 바탕을 원본으로 하는 자기 `HazeState`를 씁니다. 진짜 플레이어의 것을 빌리지 않습니다.
+- 미리보기용 `PlateauActions`: 모든 동작은 빈 구현, `volume()`만 0.5를 돌려줘 볼륨 바가 채워진 모습으로 보이게 합니다. `Plateau(glow = Looks.plateauGlow)`, `NowStrip(wash = if (Looks.plateauGlow) … else null)`은 `PlayerScreen`과 같은 식으로 넘깁니다.
 - `Looks`의 값이 모두 `mutableStateOf`이므로 토글이 값을 쓰면 미리보기가 저절로 다시 그려집니다. 따로 알림을 만들 필요가 없습니다.
 
 ### 이번에 넣지 않는 것 (원하면 다음에)

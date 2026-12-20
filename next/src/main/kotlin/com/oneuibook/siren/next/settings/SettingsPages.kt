@@ -565,9 +565,17 @@ private fun Playback(m: BrowseModel) {
         // (now-playing bar §2, user 12-20: the seek bar's wave can be turned off)
         var wave by remember { mutableStateOf(Looks.wave) }
         Toggle(BIcon.WAVE, stringResource(R.string.seek_wave), wave) { wave = it; Looks.set(m.prefs, Looks.WAVE, it) }
+        // (3.6.4, user 12-20 "플레이어에 음량바 넣을수 있는 옵션": under the buttons, off at first)
+        var volumeBar by remember { mutableStateOf(Looks.volumeBar) }
+        Toggle(BIcon.WAVE, stringResource(R.string.volume_bar), volumeBar) { volumeBar = it; Looks.set(m.prefs, Looks.VOLUME_BAR, it) }
         // (§3, user's cards 12-20: the plateau's and the strip's surface, one switch)
         var plateauFace by remember { mutableStateOf(Looks.plateauFace) }
         Toggle(BIcon.APPEARANCE, stringResource(R.string.plateau_face), plateauFace) { plateauFace = it; Looks.set(m.prefs, Looks.PLATEAU_FACE, it) }
+        // (3.6.3, user 12-20: the face's cover glow, its own switch; only with the face on)
+        if (plateauFace) {
+            var glow by remember { mutableStateOf(Looks.plateauGlow) }
+            Toggle(BIcon.APPEARANCE, stringResource(R.string.plateau_glow), glow) { glow = it; Looks.set(m.prefs, Looks.PLATEAU_GLOW, it) }
+        }
         // (2.8.0, user's cards 12-13 02:39 KST: the cover's change on a song change, by itself and by ⏭ ⏮)
         GroupRow(stringResource(R.string.art_change), BIcon.ALBUM,
             stringResource(artChangeName(Looks.artChangeAuto)) + " · " + stringResource(artChangeName(Looks.artChangeButton)),
