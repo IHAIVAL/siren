@@ -809,15 +809,10 @@ fun PlayerScreen(
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - if (glowLive) faceK else 0f),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius,
                         coverK = (1f - faceK) * lay.thumbK)
-                    if (pendingStill != null && shownClip != null) {
-                        val pc = placeClip(shownClip)
-                        Box(Modifier.placeTop(pc.pic).clipToBounds().graphicsLayer { alpha = clipHide }) {
-                            androidx.compose.foundation.Canvas(Modifier.placeTop(pc.file.offset(-pc.pic.l, -pc.pic.t))) {
-                                drawImage(pendingStill, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
-                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
-                            }
-                        }
-                    }
+                    // (3.6.0 item 4: the landing frame's still stands as its clip will, StillFace)
+                    if (pendingStill != null && shownClip != null)
+                        StillFace(clipShow, shownClip, pendingStill, placeClip(shownClip), paneBox, clipEdgeStage, { clipHide },
+                            glow = !shownClip.onCover, round = if (shownClip.onCover) lay.coverRadius else -1f)
                     clipShow.face?.let { c -> val pc = placeClip(c); CanvasAmbient(clipShow, paneBox, pc.pic, { if (glowLive) clipK else 0f }, crop = pc) }
                     // (b68 B3: a picture's foot in the open, above the plateau, gets the wider soft band, CanvasFit.placed)
                     clipShow.face?.let { c -> val pc = placeClip(c)
@@ -891,15 +886,10 @@ fun PlayerScreen(
                             StageBack(dv.leaving, dark = themeDark)
                             val pic = dv.picture
                             val oc = dv.clip
-                            if (pic != null && oc != null) {
-                                val pc = placeClip(oc)
-                                Box(Modifier.placeTop(pc.pic).clipToBounds()) {
-                                    androidx.compose.foundation.Canvas(Modifier.placeTop(pc.file.offset(-pc.pic.l, -pc.pic.t))) {
-                                        drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
-                                            filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
-                                    }
-                                }
-                            } else CoverStage(dv.leaving, cv, if (o.t <= 0.5f) win.insets.top else 0f,
+                            // (3.6.0 item 4: the leaving clip's picture stands as it stood, its glow and soft edges, StillFace)
+                            if (pic != null && oc != null) StillFace(clipShow, oc, pic, placeClip(oc), paneBox, clipEdgeStage, { 1f },
+                                glow = !oc.onCover, round = if (oc.onCover) lay.coverRadius else -1f)
+                            else CoverStage(dv.leaving, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                                 phone = lay.sheetTravel > 1f, mirror = lay.mirror,
                                 pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
                         }
@@ -930,16 +920,10 @@ fun PlayerScreen(
                             // (b68 X1: the clip's picture and its glow, as they stood, turning)
                             val pc = placeClip(fc)
                             StageBack(shown.art, dark = themeDark)
-                            if (glowLive) CanvasAmbient(clipShow, paneBox, pc.pic, { 1f }, owns = false)
-                            Box(Modifier.placeTop(pc.pic).clipToBounds().then(if (glowLive) Modifier else Modifier.fadeEdges(pc.pic, clipEdgeStage, pc.soft, pc.foot))) {
-                                androidx.compose.foundation.Canvas(Modifier.placeTop(pc.file.offset(-pc.pic.l, -pc.pic.t))) {
-                                    // (2.0.1 R4: read at the file's size, drawn with the medium filter)
-                                    drawImage(face, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
-                                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
-                                }
-                            }
-                            // (2.0.1 R3: the picture's soft edges turn with it, as the clip has them standing)
-                            if (glowLive) CanvasEdges(clipShow, pc.pic, { 1f }, clipEdgeStage, paneBox, pc.soft, pc.foot)
+                            // (2.0.1 R3/R4: the picture, read at the file's size and drawn with the medium filter, its glow and
+                            // soft edges turning with it as the clip has them standing; 3.6.0 item 4: one StillFace)
+                            StillFace(clipShow, fc, face, pc, paneBox, clipEdgeStage, { 1f }, glow = glowLive,
+                                round = if (fc.onCover) lay.coverRadius else -1f, live = true, filter = androidx.compose.ui.graphics.FilterQuality.Medium)
                         } else CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                             phone = lay.sheetTravel > 1f, mirror = lay.mirror,
                             pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius, coverK = lay.thumbK)
@@ -962,15 +946,12 @@ fun PlayerScreen(
                     // (b68 J5: a song not known at all comes in as the stage's own ground, the album's colours, not a flat
                     // grey square)
                     else StageBack(shown.art, dark = themeDark)
-                    if (inStill != null && inClip != null) {
-                        val fitIn = placeClip(inClip)
-                        Box(Modifier.placeTop(fitIn.pic).clipToBounds().graphicsLayer { alpha = inK }) {
-                            androidx.compose.foundation.Canvas(Modifier.placeTop(fitIn.file.offset(-fitIn.pic.l, -fitIn.pic.t))) {
-                                drawImage(inStill, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
-                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
-                            }
-                        }
-                    }
+                    // (3.6.0 item 4, user 12-20 "플래토 껐을때 전환효과 이상": the incoming still stands as it will once landed,
+                    // its glow under it and its soft foot, StillFace; it was the picture clipped square over the album's
+                    // flat ground, which the card had hidden)
+                    if (inStill != null && inClip != null)
+                        StillFace(clipShow, inClip, inStill, placeClip(inClip), paneBox, clipEdgeStage, { inK },
+                            glow = !inClip.onCover, round = if (inClip.onCover) lay.coverRadius else -1f)
                 }
             }
             // the album side (old AlbumBack), turning in from edge-on for the second half

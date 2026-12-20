@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -154,7 +155,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         priming = scope.launch {
             for (c in todo) {
                 val f = c.still ?: continue
-                val pic = withContext(Dispatchers.IO) { runCatching { readStill(f) }.getOrNull() } ?: continue
+                val pic = withContext(Dispatchers.IO) { runCatching { readStill(f) }.getOrNull()?.also { frameOf(c, it) } } ?: continue
                 stills[c.file] = pic
             }
         }
@@ -289,14 +290,20 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
 
     /** Reads the clip's tiny frames once, off the main thread. */
     private fun read(c: Clip) {
-        val fh = (FRAME_W * c.h / c.w.toFloat()).toInt().coerceIn(4, 96)
+        val fh = frameH(c)
+        // (3.6.0 item 4: while its frames are read, the glow is the one its still makes (the glow it came in with, [StillFace]),
+        // so it is round the clip from its first frame and fades into the frames' own; it was none until they were read)
+        val seed = stills[c.file]?.let { frameOf(c, it) }
+        if (seed != null) { frames = listOf(seed); frameH = fh; frameAt = -1 }
         reader = scope.launch {
+            val seeding = if (seed != null) launch { while (true) { tick(); delay(GLOW_STEP_MS) } } else null
             val got = withContext(Dispatchers.IO) { if (c.stillOnly) stillFrames(c.file, FRAME_W, fh) else players.frames(c.file, FRAME_EVERY_MS, FRAME_W, fh) }
+            seeding?.cancel()
             if (clip?.file != c.file) return@launch
             framesRead++
             // (b84, user 12-12 "앰비언트 모든 화면에서 실시간 제거하고 걍 평균값 블러 하나만 띄우기": the frames averaged into one,
-            // so the glow is made once for the clip and only moves with it, never with its colours)
-            frames = got?.let { Ambient.average(it) }?.let { listOf(it) }; frameH = fh; frameAt = -1
+            // so the glow is made once for the clip and only moves with it, never with its colours; none read: its still's)
+            frames = got?.let { Ambient.average(it) }?.let { listOf(it) } ?: seed?.let { listOf(it) }; frameH = fh; frameAt = -1
             // (user 12-12 "커버도 걍 평균값 벹어": the plateau and the bar take that still's colours too, its bands left out)
             if (!c.onCover) frames?.firstOrNull()?.let { avg ->
                 val cut = c.cut
@@ -417,7 +424,7 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
         if (have == null) {
             if (stillJob?.isActive == true) return
             stillJob = scope.launch {
-                val pic = withContext(Dispatchers.IO) { c.still?.let { f -> runCatching { readStill(f) }.getOrNull() } } ?: return@launch
+                val pic = withContext(Dispatchers.IO) { c.still?.let { f -> runCatching { readStill(f) }.getOrNull()?.also { frameOf(c, it) } } } ?: return@launch
                 if (clip?.file != c.file) return@launch
                 stills[c.file] = pic
                 showStill(c)
@@ -439,7 +446,37 @@ class ClipShow(private val scope: CoroutineScope, private val players: ClipPlaye
 
     private var stillJob: Job? = null
 
+    /** 3.6.0 item 4: the tiny frames of still pictures (a clip's still, the leaving face's picture), made once each. */
+    private val stillPx = java.util.WeakHashMap<androidx.compose.ui.graphics.ImageBitmap, IntArray>()
+
+    /**
+     * The [FRAME_W] × [frameH] frame of [pic], a picture of [c] (its still, or the picture of it that leaves), as a clip's
+     * frames are read: what its glow is made of ([stillGlow]).
+     */
+    fun frameOf(c: Clip, pic: androidx.compose.ui.graphics.ImageBitmap): IntArray {
+        synchronized(stillPx) { stillPx[pic]?.let { return it } }
+        val fh = frameH(c)
+        val small = Bitmap.createScaledBitmap(pic.asAndroidBitmap(), FRAME_W, fh, true)
+        val px = IntArray(FRAME_W * fh)
+        small.getPixels(px, 0, FRAME_W, 0, 0, FRAME_W, fh)
+        synchronized(stillPx) { stillPx[pic] = px }
+        return px
+    }
+
+    /**
+     * 3.6.0 item 4: the glow [pic] (a picture of [c]) makes over a [sw] × [sh] stage with it at [l],[t],[r],[b] (px), [cutT] /
+     * [cutB] of its height cut away: the one a clip makes standing there ([tick]), from that one picture.
+     */
+    fun stillGlow(c: Clip, pic: androidx.compose.ui.graphics.ImageBitmap, sw: Float, sh: Float, l: Float, t: Float, r: Float, b: Float,
+                  cutT: Float, cutB: Float): Ambient.Glow {
+        val (px, fh) = picRows(frameOf(c, pic), frameH(c), cutT, cutB)
+        return Ambient.make(px, FRAME_W, fh, sw, sh, l, t, r, b, com.oneuibook.siren.next.settings.CanvasLook.strength)
+    }
+
     companion object {
+        /** The tiny frames' height for [c] (FRAME_W wide, its shape). */
+        internal fun frameH(c: Clip): Int = (FRAME_W * c.h / c.w.toFloat()).toInt().coerceIn(4, 96)
+
         /** 3.3.0 E4: a still picture's one tiny frame ([w] × [h], ARGB) for its glow, as a clip's frames are read. */
         internal fun stillFrames(f: File, w: Int, h: Int): List<IntArray>? = runCatching {
             val b = android.graphics.BitmapFactory.decodeFile(f.absolutePath) ?: return@runCatching null
@@ -726,20 +763,69 @@ internal fun Modifier.fadeEdges(fit: LBox, stage: LBox, band: Float, foot: Float
 @Composable
 fun CanvasEdges(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox, pane: LBox, band: Float, foot: Float) {
     if (show.face == null) return
-    if (fit.b < stage.b - 0.5f) SoftBand(show, LBox(fit.l, fit.b - foot, fit.r, fit.b), pane, k, Side.FOOT)
-    if (fit.l > stage.l + 0.5f) SoftBand(show, LBox(fit.l, fit.t, fit.l + band, minOf(fit.b, stage.b)), pane, k, Side.LEFT)
-    if (fit.r < stage.r - 0.5f) SoftBand(show, LBox(fit.r - band, fit.t, fit.r, minOf(fit.b, stage.b)), pane, k, Side.RIGHT)
+    Edges(fit, k, stage, pane, band, foot) { r, a -> drawAmbient(show, r, a) }
+}
+
+/** The soft bands at [fit]'s edges inside [stage], each [glow] drawn over [pane] and faded in from the picture. */
+@Composable
+private fun Edges(fit: LBox, k: () -> Float, stage: LBox, pane: LBox, band: Float, foot: Float, glow: DrawScope.(android.graphics.RectF, Float) -> Unit) {
+    if (fit.b < stage.b - 0.5f) SoftBand(LBox(fit.l, fit.b - foot, fit.r, fit.b), pane, k, Side.FOOT, glow)
+    if (fit.l > stage.l + 0.5f) SoftBand(LBox(fit.l, fit.t, fit.l + band, minOf(fit.b, stage.b)), pane, k, Side.LEFT, glow)
+    if (fit.r < stage.r - 0.5f) SoftBand(LBox(fit.r - band, fit.t, fit.r, minOf(fit.b, stage.b)), pane, k, Side.RIGHT, glow)
+}
+
+/**
+ * 3.6.0 item 4 (user 12-20 "플래토 껐을때 전환효과 이상"): a picture of a clip standing where its clip stands, as the clip
+ * stands there: its glow over the stage [pane] under it, the picture at [pc] (its file round its picture, clipped to it),
+ * its soft bands over its edges into that glow (CanvasAmbient + CanvasClip + CanvasEdges). One implementation for every
+ * place a picture stands in for a clip: a song's still coming in on a slide, the still on the frame a song lands, the
+ * leaving face of a cover change and the picture a long press turns over. They were the picture alone, clipped square
+ * over the album's flat ground, which the card used to hide.
+ *  - [live]: the glow is the playing clip's ([ClipShow.glow], the picture a turn of it); else the one [pic] makes
+ *    ([ClipShow.stillGlow]), the glow its clip comes in with.
+ *  - [glow] false (a moving cover in the cover's place): no glow; [round] ≥ 0 its corners as the cover's, else its edges
+ *    fade into what is under it ([fadeEdges]), as [CanvasClip] has them.
+ */
+@Composable
+fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBitmap, pc: com.oneuibook.siren.next.layout.CanvasFit.Placed,
+              pane: LBox, edgeStage: LBox, k: () -> Float, glow: Boolean, round: Float = -1f, live: Boolean = false,
+              filter: androidx.compose.ui.graphics.FilterQuality = androidx.compose.ui.graphics.FilterQuality.Low) {
+    val d = LocalDensity.current.density
+    val fileH = pc.file.h
+    val cutT = if (pc.cropped && fileH > 0f) (pc.pic.t - pc.file.t) / fileH else 0f
+    val cutB = if (pc.cropped && fileH > 0f) (pc.file.b - pc.pic.b) / fileH else 0f
+    val strength = com.oneuibook.siren.next.settings.CanvasLook.strength
+    val own = if (!glow || live) null else remember(pic, c.file, pane, pc, d, strength) {
+        show.stillGlow(c, pic, pane.w * d, pane.h * d, (pc.pic.l - pane.l) * d, (pc.pic.t - pane.t) * d, (pc.pic.r - pane.l) * d, (pc.pic.b - pane.t) * d, cutT, cutB)
+    }
+    val paint: DrawScope.(android.graphics.RectF, Float) -> Unit = { r, a ->
+        if (live) drawAmbient(show, r, a) else if (own != null) drawIntoCanvas { paintGlow(it.nativeCanvas, own, r, a) }
+    }
+    val stageR = remember { android.graphics.RectF() }
+    if (glow) Canvas(Modifier.place(pane).graphicsLayer { }) {
+        stageR.set(0f, 0f, size.width, size.height)
+        paint(stageR, k())
+    }
+    val inner = LBox(0f, pc.file.t - pc.pic.t, pc.pic.w, pc.file.t - pc.pic.t + pc.file.h)
+    val shape = if (round > 0f) Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(round))) else Modifier.clipToBounds()
+    Box(Modifier.placeTop(pc.pic).then(shape).then(if (!glow && round < 0f) Modifier.fadeEdges(pc.pic, edgeStage, pc.soft, pc.foot) else Modifier)
+        .graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
+        Canvas(Modifier.placeTop(inner)) {
+            drawImage(pic, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()), filterQuality = filter)
+        }
+    }
+    if (glow && round < 0f) Edges(pc.pic, k, edgeStage, pane, pc.soft, pc.foot, paint)
 }
 
 /** Which edge of the clip a soft band is on: the glow is whole at that edge. */
 internal enum class Side { FOOT, LEFT, RIGHT }
 
 @Composable
-private fun SoftBand(show: ClipShow, at: LBox, pane: LBox, k: () -> Float, side: Side) {
+private fun SoftBand(at: LBox, pane: LBox, k: () -> Float, side: Side, glow: DrawScope.(android.graphics.RectF, Float) -> Unit) {
     val paneR = remember { android.graphics.RectF() }
     Canvas(Modifier.placeTop(at).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
         paneR.set((pane.l - at.l) * density, (pane.t - at.t) * density, (pane.r - at.l) * density, (pane.b - at.t) * density)
-        drawAmbient(show, paneR, k())
+        glow(paneR, k())
         val stops = when (side) {
             Side.LEFT -> SOFT_STOPS.map { (x, a) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = 1f - a) }
             else -> SOFT_STOPS.map { (x, a) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = a) }
