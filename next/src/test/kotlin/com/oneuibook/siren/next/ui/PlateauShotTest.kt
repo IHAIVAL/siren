@@ -129,6 +129,8 @@ class PlateauShotTest {
         QualityLook.testMs = 1_234L
         try {
             val q = PlateauRows.of(395f, 0f)[Part.QUALITY].box
+            // (3.6.0 item 9: the rainbow is on by default now; the plain line is asked for)
+            S.set(prefs, S.RAINBOW, false)
             val plainShot = shot("quality_plain", 0f)
             S.set(prefs, S.RAINBOW, true)
             val rainbowShot = shot("quality_rainbow", 0f)

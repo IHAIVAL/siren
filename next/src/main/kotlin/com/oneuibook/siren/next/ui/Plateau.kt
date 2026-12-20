@@ -304,15 +304,13 @@ fun Plateau(
         }
         // (b105 item 10, user "재생처 표시 글자로 하지 말고 걍 로고로 하면 되잖아": where the song plays from is the
         // service's round mark at the line's head, its name only for TalkBack)
-        val qualityText = Quality.line(s)
         val qualityLook = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (darkGround) 0f else 1f - fk)
-        val qualityLogo = Quality.source(s)
         val qualityFrom = playingFrom(s)
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
-        FitLabel(qualityText, qualityItem, qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
-            look = qualityLook, logo = qualityLogo, logoName = qualityFrom)
-        FitLabel(qualityText, qualityNameShown, fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
-            look = qualityLook, logo = qualityLogo, logoName = qualityFrom)
+        FitLabel(Quality.line(s), qualityItem, qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
+            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom)
+        FitLabel(Quality.line(s), qualityNameShown, fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
+            look = qualityLook, logo = Quality.source(s), logoName = qualityFrom)
         OutputChip(output, deviceItem.copy(box = LBox(maxOf(deviceItem.box.l, deviceItem.box.r - deviceW), deviceItem.box.t, deviceItem.box.r, deviceItem.box.b)),
             small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.appLiked == true, fg, actions, accent)
