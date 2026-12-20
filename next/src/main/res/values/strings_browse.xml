@@ -152,8 +152,13 @@
     <string name="set_account">Account</string>
     <string name="set_application">Application</string>
     <string name="set_general">General</string>
-    <string name="set_appearance">Appearance</string>
-    <string name="set_content">Content</string>
+    <string name="set_group_look">Look</string>
+    <string name="set_group_play">Playback and sound</string>
+    <string name="set_group_app">App</string>
+    <string name="set_look_cover">Covers and videos</string>
+    <string name="set_look_plateau">Plateau</string>
+    <string name="set_appearance">Theme and colours</string>
+    <string name="set_content">Home and Explore</string>
     <string name="set_playback">Playback</string>
     <string name="set_storage">Storage management</string>
     <string name="set_about">About</string>

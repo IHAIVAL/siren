@@ -85,11 +85,7 @@ fun SoundSettings(m: BrowseModel) {
         GroupRow(stringResource(R.string.bpa_dsp_section), BIcon.SLIDERS,
             if (on == 0) stringResource(R.string.glass_default) else stringResource(R.string.bpa_active_count, on), { m.open(Route.Settings("sound_dsp")) })
     }
-    // (old Sound page, user 12-02 "심심하니 무지개 옵션으로": the player's quality text in moving rainbow letters)
-    Group(null) {
-        var rainbow by remember { mutableStateOf(Looks.rainbow) }
-        Toggle(BIcon.WAVE, stringResource(R.string.badge_rainbow), rainbow) { rainbow = it; Looks.set(m.prefs, Looks.RAINBOW, it) }
-    }
+    // (3.7.0 S1: the quality line's rainbow moved to 화면 꾸미기 > 플레이어 화면)
 }
 
 /** Source → processing → output, as the old card (dots in the step's colour, a thin line between). */

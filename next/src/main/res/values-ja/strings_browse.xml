@@ -152,8 +152,13 @@
     <string name="set_account">アカウント</string>
     <string name="set_application">アプリケーション</string>
     <string name="set_general">一般</string>
-    <string name="set_appearance">画面</string>
-    <string name="set_content">コンテンツ</string>
+    <string name="set_group_look">見た目</string>
+    <string name="set_group_play">再生とサウンド</string>
+    <string name="set_group_app">アプリ</string>
+    <string name="set_look_cover">カバーと動画</string>
+    <string name="set_look_plateau">操作カード</string>
+    <string name="set_appearance">テーマと色</string>
+    <string name="set_content">ホームと探索</string>
     <string name="set_playback">再生</string>
     <string name="set_storage">ストレージ管理</string>
     <string name="set_about">情報</string>
@@ -208,7 +213,7 @@
     <string name="upd_downloading">アップデートをダウンロード中…</string>
     <string name="loading">読み込み中…</string>
     <string name="about_note">Sirenは独立したアプリで、Spotifyとは提携していません。SpotifyはSpotify ABの商標です。</string>
-    <string name="set_player_screen">再生画面</string>
+    <string name="set_player_screen">プレーヤー画面</string>
     <string name="clear_cache">キャッシュを削除</string>
     <string name="cache_size">サイズ</string>
     <string name="cleared">削除しました</string>

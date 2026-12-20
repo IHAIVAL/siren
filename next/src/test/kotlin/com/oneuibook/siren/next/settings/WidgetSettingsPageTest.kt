@@ -72,14 +72,15 @@ class WidgetSettingsPageTest {
         settle()
         val t = texts()
         assertTrue("on the first page: $t", widget in t)
-        assertTrue("right after 화면: $t", t.indexOf(widget) == t.indexOf(act.getString(R.string.set_appearance)) + 1)
+        // (3.7.0 S2: the 화면 꾸미기 group's last row, right after 하단바; was right after 화면)
+        assertTrue("right after 하단바: $t", t.indexOf(widget) == t.indexOf(act.getString(R.string.nav_bar)) + 1)
         fun has(n: SemanticsNode): Boolean = n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == widget } || n.children.any { has(it) }
         val row = nodes().first { it.config.getOrNull(SemanticsActions.OnClick) != null && has(it) }
         row.config[SemanticsActions.OnClick].action!!.invoke()
         assertEquals(listOf<com.oneuibook.siren.next.browse.Route>(com.oneuibook.siren.next.browse.Route.Settings("widget")), m.stack())
         page = "appearance"
         settle()
-        assertTrue("화면 has no widget row now: ${texts()}", widget !in texts())
+        assertTrue("테마와 색 has no widget row: ${texts()}", widget !in texts())
         act.finish()
         ShadowLooper.idleMainLooper()
     }

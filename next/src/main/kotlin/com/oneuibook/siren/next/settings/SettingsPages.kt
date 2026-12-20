@@ -84,7 +84,8 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
     val ctx = LocalContext.current
     val title = stringResource(when (page) {
         "accounts" -> R.string.set_account; "account" -> R.string.set_spotify_account; "ytm_account" -> R.string.set_ytm_account; "general" -> R.string.set_general; "appearance" -> R.string.set_appearance
-        "navbar" -> R.string.nav_bar; "content" -> R.string.set_content; "playback" -> R.string.set_playback
+        "navbar" -> R.string.nav_bar; "content", "look_home" -> R.string.set_content; "playback" -> R.string.set_playback
+        "look_player" -> R.string.set_player_screen; "look_cover" -> R.string.set_look_cover
         "sound" -> R.string.sound_title; "sound_dsp" -> R.string.bpa_dsp_section
         "storage" -> R.string.set_storage; "lyrics" -> R.string.set_lyrics; "scrobble" -> R.string.scrobble; "about" -> R.string.set_about; "selftest" -> R.string.selftest_title; "guide" -> R.string.guide_title; "tour" -> R.string.tour_title; "news" -> R.string.news_title; "decor" -> R.string.tour_decor_title; "feedback" -> R.string.feedback_title; "pregen_gaps" -> R.string.pregen_gaps; "pregen_made" -> R.string.pregen_made; "art_change" -> R.string.art_change; "link" -> R.string.link_title; "widget" -> R.string.set_widget; else -> R.string.tab_settings
     })
@@ -95,10 +96,14 @@ fun SettingsPage(m: BrowseModel, a: BrowseActions, page: String, padding: Paddin
                     "accounts" -> AccountsPage(m, a)
                     "account" -> Account(m, a)
                     "ytm_account" -> YtmAccount(a)
-                    "general" -> General()
+                    "general" -> General(m)
                     "appearance" -> Appearance(m)
+                    // (3.7.0 settings regroup S1: the player's, the covers' and the home's looks have pages of their own;
+                    // "content" still opens the home's, as it always did)
+                    "look_player" -> PlayerLook(m)
+                    "look_cover" -> CoverLook(m)
                     "navbar" -> NavBar(m)
-                    "content" -> Content(m)
+                    "content", "look_home" -> HomeLook(m)
                     "playback" -> Playback(m)
                     "sound" -> SoundSettings(m)
                     "sound_dsp" -> SoundDspSettings(m)
@@ -137,18 +142,26 @@ private fun Main(m: BrowseModel) {
         val link = (LocalContext.current.applicationContext as com.oneuibook.siren.next.SirenApp).link
         GroupRow(stringResource(R.string.link_title), BIcon.DEVICE, linkValue(link), { go("link") })
     }
-    Group(stringResource(R.string.set_application)) {
-        GroupRow(stringResource(R.string.set_general), BIcon.SETTINGS, onClick = { go("general") })
+    // (3.7.0 settings regroup S2, user's card 12-20 20:06 KST "첫 화면에 묶음으로": what the app looks like, how it plays and
+    // sounds, the app itself; docs/SETTINGS_REGROUP_PLAN.md 3. Was one 애플리케이션 group)
+    Group(stringResource(R.string.set_group_look)) {
         GroupRow(stringResource(R.string.set_appearance), BIcon.APPEARANCE, onClick = { go("appearance") })
-        // (user 12-20 "위젯 설정 메뉴를 별도로 분리": its own row, after 화면 (was inside it, 3.1.0))
-        GroupRow(stringResource(R.string.set_widget), BIcon.ALBUM, onClick = { go("widget") })
+        GroupRow(stringResource(R.string.set_player_screen), BIcon.WAVE, onClick = { go("look_player") })
+        GroupRow(stringResource(R.string.set_look_cover), BIcon.VIDEO, onClick = { go("look_cover") })
+        GroupRow(stringResource(R.string.set_content), BIcon.CONTENT, onClick = { go("look_home") })
         // (user 12-02: the bottom bar's places, their order, the source switch, folding and Search's side)
         GroupRow(stringResource(R.string.nav_bar), BIcon.SIDEBAR, onClick = { go("navbar") })
-        GroupRow(stringResource(R.string.set_content), BIcon.CONTENT, onClick = { go("content") })
-        GroupRow(stringResource(R.string.set_playback), BIcon.WAVE, onClick = { go("playback") })
+        // (user 12-20 "위젯 설정 메뉴를 별도로 분리": its own row)
+        GroupRow(stringResource(R.string.set_widget), BIcon.ALBUM, onClick = { go("widget") })
+    }
+    Group(stringResource(R.string.set_group_play)) {
+        GroupRow(stringResource(R.string.set_playback), BIcon.PLAY, onClick = { go("playback") })
         // (old SettingsMain, PORT_PLAN P2: the sound page, old BitPerfectAssistPage)
         GroupRow(stringResource(R.string.sound_title), BIcon.HEADPHONES, onClick = { go("sound") })
         GroupRow(stringResource(R.string.set_lyrics), BIcon.LYRICS, onClick = { go("lyrics") })
+    }
+    Group(stringResource(R.string.set_group_app)) {
+        GroupRow(stringResource(R.string.set_general), BIcon.SETTINGS, onClick = { go("general") })
         GroupRow(stringResource(R.string.set_storage), BIcon.STORAGE, onClick = { go("storage") })
     }
     Group(null) {
@@ -337,8 +350,15 @@ internal fun Field(value: String, onChange: (String) -> Unit, done: String, onDo
 
 /** Language: the system's or one of the app's three (the platform's per-app language, Android 13+). */
 @Composable
-private fun General() {
+private fun General(m: BrowseModel) {
     val ctx = LocalContext.current
+    // (3.7.0 S1: from the old 콘텐츠 page; old ContentPage, 내 기기 음악: albums tagged "Name Disc 1", "Name Disc 2"… shown as
+    // one album; the library is read again)
+    Group(stringResource(R.string.source_local)) {
+        var merge by remember { mutableStateOf(m.prefs.getBoolean("merge_discs", true)) }
+        Toggle(BIcon.ALBUM, stringResource(R.string.merge_discs), merge) { merge = it; m.prefs.edit().putBoolean("merge_discs", it).apply(); m.local?.reload() }
+    }
+    Caption(stringResource(R.string.merge_discs_note))
     if (Build.VERSION.SDK_INT < 33) return
     val lm = ctx.getSystemService(android.app.LocaleManager::class.java) ?: return
     val cur = lm.applicationLocales.takeIf { !it.isEmpty }?.get(0)?.language ?: "system"
@@ -379,18 +399,6 @@ private fun Appearance(m: BrowseModel) {
     Group(stringResource(R.string.set_theme)) {
         AppPrefs.THEMES.forEachIndexed { i, t -> if (i > 0) GroupSeparator(); Option(names[i], t == theme) { m.app.setTheme(t) } }
     }
-    // (b32, user "여기서 열면 스플릿뷰일지 전체화면일지 옵션 토글로 주자": a player opened on the cover screen, unfolded)
-    var unfold by remember { mutableStateOf(m.prefs.getString(com.oneuibook.siren.next.UNFOLD_PLAYER, com.oneuibook.siren.next.UNFOLD_SPLIT)) }
-    Group(stringResource(R.string.set_unfold_player)) {
-        listOf(com.oneuibook.siren.next.UNFOLD_SPLIT to R.string.unfold_split, com.oneuibook.siren.next.UNFOLD_FULL to R.string.unfold_full).forEachIndexed { i, (k, name) ->
-            if (i > 0) GroupSeparator()
-            Option(stringResource(name), unfold == k) { unfold = k; m.prefs.edit().putString(com.oneuibook.siren.next.UNFOLD_PLAYER, k).apply() }
-        }
-    }
-    // (user 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로": off as it was)
-    var panelExpand by remember { mutableStateOf(Looks.panelExpand) }
-    Group(null) { Toggle(BIcon.SIDEBAR, stringResource(R.string.panel_expand), panelExpand) { panelExpand = it; Looks.set(m.prefs, Looks.PANEL_EXPAND, it) } }
-    Caption(stringResource(R.string.panel_expand_note))
     // accent: seven colours, the phone's, a custom one, the playing cover's (5 to a row)
     Group(stringResource(R.string.set_accent)) {
         Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -421,18 +429,6 @@ private fun Appearance(m: BrowseModel) {
         }
     }
     Caption(stringResource(R.string.accent_note))
-    // (user 12-01: the cover-colour wash behind home and explore can be switched off)
-    var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
-    Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply() } }
-    Caption(stringResource(R.string.explore_wash_note))
-    // (old AppearancePage, user 12-02 shelf motion: off puts the titles on the covers of Explore's album and playlist shelves)
-    var below by remember { mutableStateOf(Looks.titlesBelow) }
-    Group(null) { Toggle(BIcon.ALBUM, stringResource(R.string.shelf_titles_below), below) { below = it; Looks.set(m.prefs, Looks.TITLES_BELOW, it) } }
-    Caption(stringResource(R.string.shelf_titles_below_note))
-    // (ARTIST_PAGE_PLAN §3: the artist page's photo, logo and colours from Apple Music's public page; off: Spotify's photo)
-    var appleArtist by remember { mutableStateOf(Looks.appleArtist) }
-    Group(null) { Toggle(BIcon.ARTIST, stringResource(R.string.artist_apple_look), appleArtist) { appleArtist = it; Looks.set(m.prefs, Looks.APPLE_ARTIST, it) } }
-    Caption(stringResource(R.string.artist_apple_look_note))
 }
 
 /** The custom accent (user 12-01 "강조 색상도 rgb 셀렉터 추가"): a swatch with its hex code over red, green and blue sliders. */
@@ -497,8 +493,12 @@ private fun NavBar(m: BrowseModel) {
     Caption(stringResource(R.string.nav_tabs_note, NavTabs.MAX))
 }
 
+/**
+ * 3.7.0 S1: 홈·탐색 화면 (route "look_home", the old "content" too): the home's rows and their order, then the browse
+ * pages' looks that were on 화면 (the album wash, titles under the art, the artist page's Apple look).
+ */
 @Composable
-private fun Content(m: BrowseModel) {
+private fun HomeLook(m: BrowseModel) {
     val hp = m.homePrefs
     var version by remember { mutableIntStateOf(0) }
     val titles = mapOf("recap" to R.string.home_recap, "recent" to R.string.home_recent, "today" to R.string.home_today,
@@ -516,12 +516,6 @@ private fun Content(m: BrowseModel) {
             Toggle(icon(id), stringResource(titles.getValue(id)), on) { on = it; hp.set(id, it); m.refresh++ }
         }
     }
-    // (old ContentPage, 내 기기 음악: albums tagged "Name Disc 1", "Name Disc 2"… shown as one album; the library is read again)
-    Group(stringResource(R.string.source_local)) {
-        var merge by remember { mutableStateOf(m.prefs.getBoolean("merge_discs", true)) }
-        Toggle(BIcon.ALBUM, stringResource(R.string.merge_discs), merge) { merge = it; m.prefs.edit().putBoolean("merge_discs", it).apply(); m.local?.reload() }
-    }
-    Caption(stringResource(R.string.merge_discs_note))
     val order = remember(version) { hp.order() }
     val up = stringResource(R.string.nav_move_up); val down = stringResource(R.string.nav_move_down)
     Group(stringResource(R.string.home_order)) {
@@ -534,13 +528,24 @@ private fun Content(m: BrowseModel) {
         }
     }
     Group(null) { GroupRow(stringResource(R.string.home_order_reset), BIcon.REPEAT, onClick = { m.prefs.edit().remove("home_order").apply(); version++; m.refresh++ }) }
+    // (user 12-01: the cover-colour wash behind home and explore can be switched off)
+    var wash by remember { mutableStateOf(m.prefs.getBoolean(AlbumWash.PREF, true)) }
+    Group(null) { Toggle(BIcon.EXPLORE, stringResource(R.string.explore_wash), wash) { wash = it; m.prefs.edit().putBoolean(AlbumWash.PREF, it).apply() } }
+    Caption(stringResource(R.string.explore_wash_note))
+    // (old AppearancePage, user 12-02 shelf motion: off puts the titles on the covers of Explore's album and playlist shelves)
+    var below by remember { mutableStateOf(Looks.titlesBelow) }
+    Group(null) { Toggle(BIcon.ALBUM, stringResource(R.string.shelf_titles_below), below) { below = it; Looks.set(m.prefs, Looks.TITLES_BELOW, it) } }
+    Caption(stringResource(R.string.shelf_titles_below_note))
+    // (ARTIST_PAGE_PLAN §3: the artist page's photo, logo and colours from Apple Music's public page; off: Spotify's photo)
+    var appleArtist by remember { mutableStateOf(Looks.appleArtist) }
+    Group(null) { Toggle(BIcon.ARTIST, stringResource(R.string.artist_apple_look), appleArtist) { appleArtist = it; Looks.set(m.prefs, Looks.APPLE_ARTIST, it) } }
+    Caption(stringResource(R.string.artist_apple_look_note))
 }
 
-/** Playback: the phone's own equalizer (hidden when there is none), and the Spotify app. */
+/** Playback: scrobbling, how songs follow and stop, and the Spotify app (3.7.0 S1: the player's look went to 플레이어 화면). */
 @Composable
 private fun Playback(m: BrowseModel) {
     val ctx = LocalContext.current
-    val act = ctx as? Activity
     Group(null) {
         GroupRow(stringResource(R.string.scrobble), BIcon.RECAP, m.scrobbler.connectedNames() ?: stringResource(R.string.eq_state_off),
             { m.open(Route.Settings("scrobble")) })
@@ -558,16 +563,21 @@ private fun Playback(m: BrowseModel) {
     Caption(stringResource(R.string.listening_note))
     Caption(stringResource(R.string.crossfade_note))
     Caption(stringResource(R.string.rg_note))
-    // (old PlaybackPage's player-screen group: the full length switch, the phone's equalizer when there is one)
-    Group(stringResource(R.string.set_player_screen)) {
-        var total by remember { mutableStateOf(Looks.showTotal) }
-        Toggle(BIcon.CLOCK, stringResource(R.string.show_total), total) { total = it; Looks.set(m.prefs, Looks.SHOW_TOTAL, it) }
-        // (now-playing bar §2, user 12-20: the seek bar's wave can be turned off)
-        var wave by remember { mutableStateOf(Looks.wave) }
-        Toggle(BIcon.WAVE, stringResource(R.string.seek_wave), wave) { wave = it; Looks.set(m.prefs, Looks.WAVE, it) }
-        // (3.6.4, user 12-20 "플레이어에 음량바 넣을수 있는 옵션": under the buttons, off at first)
-        var volumeBar by remember { mutableStateOf(Looks.volumeBar) }
-        Toggle(BIcon.WAVE, stringResource(R.string.volume_bar), volumeBar) { volumeBar = it; Looks.set(m.prefs, Looks.VOLUME_BAR, it) }
+    Group(null) {
+        GroupRow(stringResource(R.string.open_spotify_app), BIcon.LINK, onClick = {
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")).setPackage("com.spotify.music")) }
+        })
+    }
+}
+
+/**
+ * 3.7.0 S1/S4 (user 12-20 "플래토나 재생중 이런건 다 화면 꾸미기로", "선택할때 미리보기 추가"): 플레이어 화면, the player's
+ * look in one place under its live preview ([PlayerPreview]): the plateau (face, glow, wave, volume bar, full length,
+ * rainbow quality), the 재생 중 strip, the cover change, the unfolded screen's player. Keys unchanged.
+ */
+@Composable
+private fun PlayerLook(m: BrowseModel) {
+    Group(stringResource(R.string.set_look_plateau)) {
         // (§3, user's cards 12-20: the plateau's and the strip's surface, one switch)
         var plateauFace by remember { mutableStateOf(Looks.plateauFace) }
         Toggle(BIcon.APPEARANCE, stringResource(R.string.plateau_face), plateauFace) { plateauFace = it; Looks.set(m.prefs, Looks.PLATEAU_FACE, it) }
@@ -576,12 +586,17 @@ private fun Playback(m: BrowseModel) {
             var glow by remember { mutableStateOf(Looks.plateauGlow) }
             Toggle(BIcon.APPEARANCE, stringResource(R.string.plateau_glow), glow) { glow = it; Looks.set(m.prefs, Looks.PLATEAU_GLOW, it) }
         }
-        // (2.8.0, user's cards 12-13 02:39 KST: the cover's change on a song change, by itself and by ⏭ ⏮)
-        GroupRow(stringResource(R.string.art_change), BIcon.ALBUM,
-            stringResource(artChangeName(Looks.artChangeAuto)) + " · " + stringResource(artChangeName(Looks.artChangeButton)),
-            { m.open(Route.Settings("art_change")) })
-        if (act != null && SystemEq.available(ctx))
-            GroupRow(stringResource(R.string.eq_title), BIcon.WAVE, stringResource(R.string.eq_system), { SystemEq.open(act) })
+        // (now-playing bar §2, user 12-20: the seek bar's wave can be turned off)
+        var wave by remember { mutableStateOf(Looks.wave) }
+        Toggle(BIcon.WAVE, stringResource(R.string.seek_wave), wave) { wave = it; Looks.set(m.prefs, Looks.WAVE, it) }
+        // (3.6.4, user 12-20 "플레이어에 음량바 넣을수 있는 옵션": under the buttons, off at first)
+        var volumeBar by remember { mutableStateOf(Looks.volumeBar) }
+        Toggle(BIcon.WAVE, stringResource(R.string.volume_bar), volumeBar) { volumeBar = it; Looks.set(m.prefs, Looks.VOLUME_BAR, it) }
+        var total by remember { mutableStateOf(Looks.showTotal) }
+        Toggle(BIcon.CLOCK, stringResource(R.string.show_total), total) { total = it; Looks.set(m.prefs, Looks.SHOW_TOTAL, it) }
+        // (old Sound page, user 12-02 "심심하니 무지개 옵션으로": the player's quality text in moving rainbow letters; was on 소리)
+        var rainbow by remember { mutableStateOf(Looks.rainbow) }
+        Toggle(BIcon.WAVE, stringResource(R.string.badge_rainbow), rainbow) { rainbow = it; Looks.set(m.prefs, Looks.RAINBOW, it) }
     }
     Caption(stringResource(R.string.plateau_face_note))
     // (now-playing bar §1, user's card 12-20 02:27 KST: the 재생 중 strip, auto / always on / always off)
@@ -594,13 +609,31 @@ private fun Playback(m: BrowseModel) {
         }
     }
     Caption(stringResource(R.string.now_strip_note))
+    // (2.8.0, user's cards 12-13 02:39 KST: the cover's change on a song change, by itself and by ⏭ ⏮)
+    Group(null) {
+        GroupRow(stringResource(R.string.art_change), BIcon.ALBUM,
+            stringResource(artChangeName(Looks.artChangeAuto)) + " · " + stringResource(artChangeName(Looks.artChangeButton)),
+            { m.open(Route.Settings("art_change")) })
+    }
+    // (b32, user "여기서 열면 스플릿뷰일지 전체화면일지 옵션 토글로 주자": a player opened on the cover screen, unfolded)
+    var unfold by remember { mutableStateOf(m.prefs.getString(com.oneuibook.siren.next.UNFOLD_PLAYER, com.oneuibook.siren.next.UNFOLD_SPLIT)) }
+    Group(stringResource(R.string.set_unfold_player)) {
+        listOf(com.oneuibook.siren.next.UNFOLD_SPLIT to R.string.unfold_split, com.oneuibook.siren.next.UNFOLD_FULL to R.string.unfold_full).forEachIndexed { i, (k, name) ->
+            if (i > 0) GroupSeparator()
+            Option(stringResource(name), unfold == k) { unfold = k; m.prefs.edit().putString(com.oneuibook.siren.next.UNFOLD_PLAYER, k).apply() }
+        }
+    }
+    // (user 12-13 "폴드에서도 가사, 곡정보, 다음재생 누를때 자동확장 이거 옵션으로": off as it was)
+    var panelExpand by remember { mutableStateOf(Looks.panelExpand) }
+    Group(null) { Toggle(BIcon.SIDEBAR, stringResource(R.string.panel_expand), panelExpand) { panelExpand = it; Looks.set(m.prefs, Looks.PANEL_EXPAND, it) } }
+    Caption(stringResource(R.string.panel_expand_note))
+}
+
+/** 3.7.0 S1: 커버와 영상: Spotify Canvas, Apple Music's moving covers, the clip's place and its ambient (were on 재생). */
+@Composable
+private fun CoverLook(m: BrowseModel) {
     CanvasGroup(m)
     CanvasAmbientGroup(m)
-    Group(null) {
-        GroupRow(stringResource(R.string.open_spotify_app), BIcon.LINK, onClick = {
-            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("spotify:")).setPackage("com.spotify.music")) }
-        })
-    }
 }
 
 /** A cover change style's name in the settings (ui/ArtChange). */

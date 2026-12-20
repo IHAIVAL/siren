@@ -152,8 +152,13 @@
     <string name="set_account">계정</string>
     <string name="set_application">애플리케이션</string>
     <string name="set_general">일반</string>
-    <string name="set_appearance">화면</string>
-    <string name="set_content">콘텐츠</string>
+    <string name="set_group_look">화면 꾸미기</string>
+    <string name="set_group_play">재생과 소리</string>
+    <string name="set_group_app">앱</string>
+    <string name="set_look_cover">커버와 영상</string>
+    <string name="set_look_plateau">플래토</string>
+    <string name="set_appearance">테마와 색</string>
+    <string name="set_content">홈·탐색 화면</string>
     <string name="set_playback">재생</string>
     <string name="set_storage">저장 공간 관리</string>
     <string name="set_about">정보</string>
@@ -208,7 +213,7 @@
     <string name="upd_downloading">업데이트를 내려받는 중…</string>
     <string name="loading">불러오는 중…</string>
     <string name="about_note">Siren은 독립 앱이며 Spotify와 제휴 관계가 없어요. Spotify는 Spotify AB의 상표예요.</string>
-    <string name="set_player_screen">재생 화면</string>
+    <string name="set_player_screen">플레이어 화면</string>
     <string name="clear_cache">캐시 지우기</string>
     <string name="cache_size">크기</string>
     <string name="cleared">지웠어요</string>
