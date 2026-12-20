@@ -164,6 +164,41 @@ object PlateauRows {
     /** ＋'s box's distance from the card's right edge so its ink ends [contentIn] dp in (a part may stand past the edge). */
     fun plusRight(contentIn: Float, box: Float): Float = contentIn + PLUS_INK_HALF - box / 2f
 
+    /**
+     * With the card's face off, its rows' content line inside the card (3.6.0, user 12-20 "플래토 끄면 좌우폭 더 넓게
+     * 써도 되지 않나"): 8dp, the card itself standing [Layout.FLOAT] in, so 16dp from the pane's edge as the pages' rows.
+     */
+    const val BARE_SIDE = 8f
+
+    /**
+     * [r] with its content line (the bar's ends, the title's start: 16–24dp in, by card) moved out to [BARE_SIDE] by [k]
+     * (1: the face off): the bar, the times, the title and artist rows reach as far; the transport spreads (each button
+     * keeps its size, its middle moved as the line); ＋ and the queue button move with the line's right end, ＋'s ink
+     * still ending on it, and the title still ends before them. One plateau: only its inner margin changes.
+     */
+    fun widen(r: Rows, w: Float, k: Float): Rows {
+        val bar = r[Part.BAR].box
+        val l0 = bar.l
+        val r0 = bar.r
+        if (k <= 0.001f || r0 - l0 < 1f || (l0 <= BARE_SIDE && r0 >= w - BARE_SIDE)) return r
+        val l1 = l0 + (minOf(l0, BARE_SIDE) - l0) * k
+        val r1 = r0 + (maxOf(r0, w - BARE_SIDE) - r0) * k
+        val s = (r1 - l1) / (r0 - l0)
+        val dx = r1 - r0
+        fun x(v: Float) = l1 + (v - l0) * s
+        val m = r.items.mapValues { (p, it) ->
+            val b = it.box
+            val nb = when (p) {
+                Part.ACTIONS, Part.QUEUE -> b.offset(dx, 0f)
+                Part.TITLE, Part.ARTIST -> Box(x(b.l), b.t, b.r + dx, b.b)
+                Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT -> b.offset(x(b.cx) - b.cx, 0f)
+                else -> Box(x(b.l), b.t, x(b.r), b.b)
+            }
+            it.copy(box = nb)
+        }
+        return r.copy(items = m)
+    }
+
     /** The full card's bar line from its top, for [f]. */
     private fun barLine(f: Form): Float = classic(320f, f)[Part.BAR].box.cy
 

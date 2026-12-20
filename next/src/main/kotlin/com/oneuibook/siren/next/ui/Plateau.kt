@@ -146,7 +146,9 @@ fun Plateau(
     // music bar on a phone on its side, white on its dark face in either theme (old FoldBar); no face: white
     val fk = fold.coerceIn(0f, 1f)
     val fg = androidx.compose.ui.graphics.lerp(if (dark || !face) Color.White else Color(INK), Color.White, fk)
-    val rows = PlateauRows.of(box.w, sheet, form, formTo, formK, fold, compact)
+    // (3.6.0, user 12-20 "플래토 끄면 좌우폭 더 넓게": with no face the rows reach 16dp from the pane's edge; folded, the
+    // music bar's own)
+    val rows = PlateauRows.of(box.w, sheet, form, formTo, formK, fold, compact).let { r -> if (face) r else PlateauRows.widen(r, box.w, 1f - fk) }
     val playing = s.playback.playing
     // (0.0.15 frame report A, "plateau.face" redrawn and the plateau composed again every frame: the clock is read only
     // where it is drawn, the bar every frame in a layer of its own, the face's glow at about 30 frames a second in its

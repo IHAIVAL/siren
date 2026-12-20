@@ -118,6 +118,33 @@ class PlateauRowsTest {
             }
     }
 
+    /**
+     * 3.6.0 (user 12-20 "플래토 끄면 좌우폭 더 넓게"): the face off moves the content line out to 8dp in the card on every
+     * card; the bar and the text rows reach it, ＋'s ink still ends on the bar's end and the title before ＋ / the queue
+     * button, every button keeps its size, play stays in the middle, shuffle and repeat as far from the edges.
+     */
+    @Test fun theFaceOffWidensTheContentLine() {
+        for (kind in listOf(Classic.Form.BLEED, Classic.Form.BLEED_SIDE, Classic.Form.STAGE, Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE, Classic.Form.V4))
+            for (bare in listOf(false, true)) for (w in floatArrayOf(353f, 395f, 544f)) {
+                val r0 = PlateauRows.of(w, 0f, PlateauRows.Form(kind, bare = bare))
+                val r = PlateauRows.widen(r0, w, 1f)
+                val at = "$kind bare=$bare w=$w"
+                assertEquals(at, PlateauRows.BARE_SIDE, r[Part.BAR].box.l, 0.01f)
+                assertEquals(at, w - PlateauRows.BARE_SIDE, r[Part.BAR].box.r, 0.01f)
+                assertEquals(at, PlateauRows.BARE_SIDE, r[Part.TITLE].box.l, 0.01f)
+                assertEquals(at, r[Part.BAR].box.r, r[Part.ACTIONS].box.cx + PlateauRows.PLUS_INK_HALF, 0.5f)
+                val before = if (bare) r[Part.QUEUE].box.l else r[Part.ACTIONS].box.l
+                assertTrue("$at title before ＋", r[Part.TITLE].box.r <= before + 0.01f)
+                for (p in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT, Part.ACTIONS)) {
+                    assertEquals("$at $p keeps its size", r0[p].box.w, r[p].box.w, 0.01f)
+                    assertEquals("$at $p keeps its row", r0[p].box.t, r[p].box.t, 0.01f)
+                }
+                assertEquals(at, w / 2f, r[Part.PLAY].box.cx, 0.01f)
+                assertEquals(at, r[Part.SHUFFLE].box.cx, w - r[Part.REPEAT].box.cx, 0.01f)
+                assertEquals("$at half way", (r0[Part.BAR].box.l + r[Part.BAR].box.l) / 2f, PlateauRows.widen(r0, w, 0.5f)[Part.BAR].box.l, 0.01f)
+            }
+    }
+
     /** The full plateau (old card, ClassicTest checks its values): title rows with ＋ beside them, wave on, times row, device hidden. */
     @Test fun fullPlateau() {
         val r = PlateauRows.of(395f, 0f)

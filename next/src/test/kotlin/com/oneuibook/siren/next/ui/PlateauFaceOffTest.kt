@@ -99,7 +99,8 @@ class PlateauFaceOffTest {
         val on = shot(face = true)
         val off = shot(face = false)
         // (an empty spot of the card, left of the title's rows, and of the strip, under its top edge left of the grabber)
-        val cardSpot = 8f + 6f to 8f + 60f
+        // (3.6.0: off, the rows reach 8dp in, so the empty spot is 2dp in; it was 6)
+        val cardSpot = 8f + 2f to 8f + 60f
         val stripSpot = 8f + w * 0.3f to 8f + PlateauRows.FULL_H + 12f + 3f
         assertNotEquals("the card's surface is drawn with the switch on", ground, at(on, cardSpot.first, cardSpot.second))
         assertNotEquals("the strip's glass too", ground, at(on, stripSpot.first, stripSpot.second))
