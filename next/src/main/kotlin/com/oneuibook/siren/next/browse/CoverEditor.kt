@@ -215,13 +215,16 @@ fun CoverEditor(job: CoverEditJob, onClose: () -> Unit) {
                         screen = 1
                     }
                 }
+                // (3.6.1: the narrow screens' crop is checked on its own tab: "완료" would leave it out, NarrowCrop.kept)
+                val narrowBad = onNarrow && box?.let { NarrowCrop.kept(it, b, pw, ph) } == null
                 Note(stringResource(when {
                     fails.isNotEmpty() -> R.string.cover_edit_small
+                    narrowBad -> R.string.cover_edit_narrow_bad
                     onNarrow -> R.string.cover_edit_note_narrow
                     shape == MyCoverGate.Shape.SQUARE -> R.string.cover_edit_note_square
                     shape == MyCoverGate.Shape.TALL -> R.string.cover_edit_note_tall
                     else -> R.string.cover_edit_note_wide
-                }), if (fails.isNotEmpty()) Color(0xFFE5484D) else white.copy(alpha = 0.75f))
+                }), if (fails.isNotEmpty() || narrowBad) Color(0xFFE5484D) else white.copy(alpha = 0.75f))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val frames = if (job.squareOnly) listOf(Frame.SQUARE) else if (onNarrow) listOf(Frame.TALL_3_4, Frame.TALL_9_16) else Frame.entries

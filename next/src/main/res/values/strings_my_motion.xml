@@ -71,7 +71,8 @@
     <string name="my_cover_shape_video_square">video, square</string>
     <string name="my_cover_shape_video_tall">video, tall</string>
     <!-- 3.6.1: a tall photo's two crops, by screen -->
-    <string name="cover_edit_screen_main">Unfolded · tablet</string>
-    <string name="cover_edit_screen_narrow">Cover screen · phone</string>
-    <string name="cover_edit_note_narrow">On a phone and the folded cover screen this part shows; on the unfolded screen and a tablet, the other one.</string>
+    <string name="cover_edit_screen_main">Wide screens (unfolded, tablet)</string>
+    <string name="cover_edit_screen_narrow">Narrow screens (phone)</string>
+    <string name="cover_edit_note_narrow">On a narrow, long screen such as a phone this part shows; on a wide one (unfolded, a tablet) the other one.</string>
+    <string name="cover_edit_narrow_bad">This crop must be tall and its short side 480 px or more; until it is, narrow screens show the other crop.</string>
 </resources>

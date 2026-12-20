@@ -71,7 +71,8 @@
     <string name="my_cover_shape_video_square">動画・正方形</string>
     <string name="my_cover_shape_video_tall">動画・縦長</string>
     <!-- 3.6.1: a tall photo's two crops, by screen -->
-    <string name="cover_edit_screen_main">展開画面・タブレット</string>
-    <string name="cover_edit_screen_narrow">カバー画面・スマホ</string>
-    <string name="cover_edit_note_narrow">スマホと折りたたんだカバー画面ではこの部分、展開画面とタブレットではもう一方が表示されます。</string>
+    <string name="cover_edit_screen_main">広い画面(展開画面・タブレット)</string>
+    <string name="cover_edit_screen_narrow">細長い画面(スマホ)</string>
+    <string name="cover_edit_note_narrow">スマホのような細長い画面ではこの部分、展開画面やタブレットのような広い画面ではもう一方が表示されます。</string>
+    <string name="cover_edit_narrow_bad">この画面用は縦長で、短い辺480px以上に切り抜く必要があります。それまでは細長い画面にも広い画面用が表示されます。</string>
 </resources>
