@@ -1,0 +1,297 @@
+package com.oneuibook.siren.next.settings
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.BrowseActions
+import com.oneuibook.siren.next.browse.Fixtures
+import com.oneuibook.siren.next.layout.StripShow
+import com.oneuibook.siren.next.layout.WindowSpec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/**
+ * 3.7.0 settings regroup (docs/SETTINGS_REGROUP_PLAN.md, user's card 12-20 20:06 KST "첫 화면에 묶음으로"; user 19:39 KST
+ * "플래토나 재생중 이런건 다 화면 꾸미기로", 19:41 KST "플래토, 음량바, 재생중 바같은거 선택할때 미리보기 추가"): every row
+ * that moved is on one page only, the one the plan names; the moved switches write the keys they always did; the
+ * 플레이어 화면 page's preview changes with its switches, stays put while the list scrolls, is gone while the player is
+ * beside the pages, and puts nothing of its own in the semantics tree.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
+class SettingsRegroupTest {
+    private fun root(v: View): RootForTest? {
+        if (v is RootForTest) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+
+    // (the preview's wave reads the time every frame: frames only as the test clock moves, ui/Frames)
+    @org.junit.Before fun pace() {
+        com.oneuibook.siren.next.ui.Frames.pace()
+        // (the main thread's Compose dispatchers outlive each test: one left by an earlier test with a run or a frame asked
+        // for and never given (Robolectric clears the queues between tests) waits for it for good, and then no state
+        // change here reaches the screen, the snapshot's notices being carried on it too)
+        val c = androidx.compose.ui.platform.AndroidUiDispatcher::class.java
+        fun f(n: String) = c.getDeclaredField(n).apply { isAccessible = true }
+        for (d in listOf(androidx.compose.ui.platform.AndroidUiDispatcher.Main, androidx.compose.ui.platform.AndroidUiDispatcher.CurrentThread)
+            .map { it[kotlin.coroutines.ContinuationInterceptor] as androidx.compose.ui.platform.AndroidUiDispatcher }.distinct()) {
+            synchronized(f("lock").get(d)!!) {
+                f("scheduledTrampolineDispatch").setBoolean(d, false)
+                f("scheduledFrameDispatch").setBoolean(d, false)
+            }
+            // (what was waiting runs now; frames asked for are asked again by their own loops)
+            c.getDeclaredMethod("performTrampolineDispatch").apply { isAccessible = true }.invoke(d)
+            synchronized(f("lock").get(d)!!) { (f("toRunOnFrame").get(d) as MutableList<*>).clear() }
+        }
+    }
+
+    private val actions = object : BrowseActions {
+        override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {}
+        override fun playUris(uris: List<String>, index: Int) {}
+        override fun openPlayer() {}
+        override fun login() {}
+    }
+
+    private class Shown(val act: ComponentActivity) {
+        private fun r(v: View): RootForTest? = if (v is RootForTest) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { r(v.getChildAt(it)) } else null
+        fun settle() = repeat(20) { Thread.sleep(5); com.oneuibook.siren.next.ui.Frames.run(48); r(act.window.decorView)?.measureAndLayoutForTest() }
+        fun nodes(): List<SemanticsNode> = all(r(act.window.decorView)!!.semanticsOwner.unmergedRootSemanticsNode)
+        /** What TalkBack is given: the merged tree. */
+        fun merged(): List<SemanticsNode> = all(r(act.window.decorView)!!.semanticsOwner.rootSemanticsNode)
+        fun texts() = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
+        fun tap(text: String) {
+            fun has(n: SemanticsNode): Boolean = n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } || n.children.any { has(it) }
+            val row = nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null && has(it) }.minByOrNull { all(it).size }
+            if (row != null) { row.config[SemanticsActions.OnClick].action!!.invoke(); settle(); return }
+            // (a switch's row: its switch takes the finger, on the title's line)
+            fun titleNode() = nodes().firstOrNull { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } } ?: error("no \"$text\": ${texts()}")
+            // (brought to the middle of the page first: a row out of view has no place on the screen)
+            val h = act.window.decorView.height
+            nodes().firstOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null }?.let { list ->
+                list.config[SemanticsActions.ScrollBy].action!!.invoke(0f, titleNode().positionInRoot.y - h / 2f); settle()
+            }
+            val title = titleNode().boundsInWindow
+            val sw = nodes().filter { it.config.getOrNull(SemanticsProperties.ToggleableState) != null }
+                .minByOrNull { kotlin.math.abs(it.boundsInWindow.center.y - title.center.y) } ?: error("no switch for \"$text\": ${texts()}")
+            val c = sw.boundsInWindow.center
+            val t0 = android.os.SystemClock.uptimeMillis()
+            val v = act.window.decorView
+            v.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, c.x, c.y, 0))
+            settle()
+            v.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 60, android.view.MotionEvent.ACTION_UP, c.x, c.y, 0))
+            settle()
+        }
+        private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+    }
+
+    /** Where the tests set [Looks] (its values are set through prefs only). */
+    private val scratch by lazy { org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("regroup_scratch", android.content.Context.MODE_PRIVATE) }
+    private fun look(key: String, on: Boolean) = Looks.set(scratch, key, on)
+
+    /** Remembers the [Looks] values a test changes and puts them back. */
+    private inline fun keepingLooks(block: () -> Unit) {
+        val was = listOf(Looks.PLATEAU_FACE to Looks.plateauFace, Looks.PLATEAU_GLOW to Looks.plateauGlow, Looks.WAVE to Looks.wave,
+            Looks.VOLUME_BAR to Looks.volumeBar, Looks.SHOW_TOTAL to Looks.showTotal, Looks.RAINBOW to Looks.rainbow, Looks.TITLES_BELOW to Looks.titlesBelow)
+        val strip = Looks.strip
+        try { block() } finally {
+            for ((k, v) in was) look(k, v)
+            Looks.setStrip(scratch, strip)
+        }
+    }
+
+    @Test fun everyMovedRowIsOnTheOnePageThePlanNames() {
+        val f = Fixtures("regroup_rows")
+        val m = f.model
+        var page by mutableStateOf("appearance")
+        val ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup(); val act = ctl.get()
+        act.setContent { SettingsPage(m, actions, page, androidx.compose.foundation.layout.PaddingValues()) }
+        val s = Shown(act)
+        val pages = listOf("appearance", "look_player", "look_cover", "look_home", "playback", "sound", "general")
+        val on = HashMap<String, List<String>>()
+        keepingLooks {
+            // (the glow's row shows only with the face on)
+            look(Looks.PLATEAU_FACE, true)
+            for (p in pages) { page = p; s.settle(); on[p] = s.texts() }
+        }
+        fun t(id: Int) = act.getString(id)
+        val want = linkedMapOf(
+            "appearance" to listOf(R.string.set_theme, R.string.set_accent),
+            "look_player" to listOf(R.string.set_look_plateau, R.string.plateau_face, R.string.plateau_glow, R.string.seek_wave, R.string.volume_bar,
+                R.string.show_total, R.string.badge_rainbow, R.string.now_strip, R.string.now_strip_auto, R.string.art_change,
+                R.string.set_unfold_player, R.string.unfold_split, R.string.panel_expand),
+            "look_cover" to listOf(R.string.canvas_setting, R.string.apple_motion, R.string.motion_over_canvas, R.string.canvas_pos, R.string.canvas_ambient),
+            "look_home" to listOf(R.string.set_home_sections, R.string.home_order, R.string.home_order_reset, R.string.explore_wash,
+                R.string.shelf_titles_below, R.string.artist_apple_look),
+            "playback" to listOf(R.string.scrobble, R.string.grp_listening, R.string.open_spotify_app),
+            "general" to listOf(R.string.merge_discs),
+        )
+        val wrong = ArrayList<String>()
+        for ((p, ids) in want) for (id in ids) {
+            val where = pages.filter { t(id) in on[it]!! }
+            if (where != listOf(p)) wrong += "\"${t(id)}\" on $where, want [$p]"
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+        // (소리 has no rainbow any more; the equalizer's row, where the phone has one, is not on 플레이어 화면)
+        assertTrue(t(R.string.badge_rainbow) !in on["sound"]!!)
+        assertTrue(t(R.string.eq_title) !in on["look_player"]!!)
+        // (taken down whole: a composition left running keeps asking for frames in the next test)
+        ctl.pause().stop().destroy()
+        ShadowLooper.idleMainLooper()
+    }
+
+    @Test fun theMovedSwitchesWriteTheKeysTheyAlwaysDid() {
+        assertEquals("plateau_face", Looks.PLATEAU_FACE)
+        assertEquals("plateau_glow", Looks.PLATEAU_GLOW)
+        assertEquals("seek_wave", Looks.WAVE)
+        assertEquals("player_volume", Looks.VOLUME_BAR)
+        assertEquals("show_total", Looks.SHOW_TOTAL)
+        assertEquals("badge_rainbow", Looks.RAINBOW)
+        assertEquals("now_strip", Looks.STRIP)
+        assertEquals("shelf_titles_below", Looks.TITLES_BELOW)
+        val f = Fixtures("regroup_keys")
+        val m = f.model
+        var page by mutableStateOf("look_player")
+        val ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup(); val act = ctl.get()
+        act.setContent { SettingsPage(m, actions, page, androidx.compose.foundation.layout.PaddingValues()) }
+        val s = Shown(act)
+        keepingLooks {
+            look(Looks.PLATEAU_FACE, false); look(Looks.VOLUME_BAR, false); look(Looks.RAINBOW, true); look(Looks.TITLES_BELOW, true)
+            s.settle()
+            s.tap(act.getString(R.string.volume_bar))
+            assertEquals(true, f.prefs.getBoolean("player_volume", false))
+            s.tap(act.getString(R.string.badge_rainbow))
+            assertEquals(false, f.prefs.getBoolean("badge_rainbow", true))
+            s.tap(act.getString(R.string.plateau_face))
+            assertEquals(true, f.prefs.getBoolean("plateau_face", false))
+            s.tap(act.getString(R.string.now_strip_off))
+            assertEquals(StripShow.OFF, Looks.strip)
+            page = "look_home"; s.settle()
+            s.tap(act.getString(R.string.shelf_titles_below))
+            assertEquals(false, f.prefs.getBoolean("shelf_titles_below", true))
+            page = "general"; s.settle()
+            s.tap(act.getString(R.string.merge_discs))
+            assertEquals(false, f.prefs.getBoolean("merge_discs", true))
+        }
+        // (taken down whole: a composition left running keeps asking for frames in the next test)
+        ctl.pause().stop().destroy()
+        ShadowLooper.idleMainLooper()
+    }
+
+    private fun shot(v: View, name: String): Bitmap {
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(b))
+        val dir = File("build/outputs/ui-screens").apply { mkdirs() }
+        File(dir, "regroup_$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return b
+    }
+
+    private fun differ(a: Bitmap, b: Bitmap): Int {
+        var n = 0
+        for (y in 0 until a.height step 2) for (x in 0 until a.width step 2) if (a.getPixel(x, y) != b.getPixel(x, y)) n++
+        return n
+    }
+
+    @Test fun thePreviewChangesWithTheSwitchesAndSaysNothingOfItsOwn() {
+        val ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup(); val act = ctl.get()
+        val win = WindowSpec(411f, 891f)
+        act.setContent {
+            CompositionLocalProvider(LocalPreviewHost provides PreviewHost(win, beside = false)) {
+                Box(Modifier.size(411.dp, 320.dp)) { PlayerPreview(Modifier.size(411.dp, 320.dp)) }
+            }
+        }
+        val s = Shown(act)
+        val v = act.window.decorView
+        keepingLooks {
+            // (the wave held flat: it moves with the clock, and the pictures are compared)
+            look(Looks.WAVE, false)
+            look(Looks.PLATEAU_FACE, false); look(Looks.VOLUME_BAR, false); Looks.setStrip(scratch, StripShow.ON); look(Looks.PLATEAU_GLOW, true)
+            s.settle()
+            val base = shot(v, "base")
+            Looks.setStrip(scratch, StripShow.OFF); s.settle()
+            val noStrip = shot(v, "strip_off")
+            assertTrue("the 재생 중 strip turned off changes the picture", differ(base, noStrip) > 200)
+            Looks.setStrip(scratch, StripShow.ON); look(Looks.PLATEAU_FACE, true); s.settle()
+            val face = shot(v, "face_on")
+            assertTrue("the plateau's face turned on changes the picture", differ(base, face) > 200)
+            look(Looks.PLATEAU_GLOW, false); s.settle()
+            val plain = shot(v, "glow_off")
+            assertTrue("the face's glow turned off changes the picture", differ(face, plain) > 50)
+            look(Looks.PLATEAU_FACE, false); look(Looks.VOLUME_BAR, true); s.settle()
+            val vol = shot(v, "volume_on")
+            assertTrue("the volume bar turned on changes the picture", differ(base, vol) > 200)
+            look(Looks.VOLUME_BAR, false); s.settle()
+            assertEquals("and back as it was", 0, differ(base, shot(v, "back")))
+            // (nothing inside it is a node of its own to TalkBack: no plateau tag, no button, no words. The unmerged tree still
+            // has the parts' own; the preview is on its own page, where no player is composed beside it)
+            val inside = s.merged().filter { n -> n.config.getOrNull(SemanticsProperties.TestTag) != null || n.config.getOrNull(SemanticsActions.OnClick) != null
+                || n.config.getOrNull(SemanticsProperties.Text) != null || n.config.getOrNull(SemanticsProperties.ContentDescription) != null }
+                .map { it.config.getOrNull(SemanticsProperties.TestTag) ?: it.config.toString() }
+            assertEquals(listOf(TAG_PLAYER_PREVIEW), inside)
+        }
+        // (taken down whole: a composition left running keeps asking for frames in the next test)
+        ctl.pause().stop().destroy()
+        ShadowLooper.idleMainLooper()
+    }
+
+    @Test fun thePreviewStaysPutWhileTheListScrollsAndIsGoneWithThePlayerBeside() {
+        val f = Fixtures("regroup_pin")
+        val m = f.model
+        var beside by mutableStateOf(false)
+        val ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup(); val act = ctl.get()
+        act.setContent {
+            CompositionLocalProvider(LocalPreviewHost provides PreviewHost(WindowSpec(411f, 891f), beside)) {
+                SettingsPage(m, actions, "look_player", androidx.compose.foundation.layout.PaddingValues())
+            }
+        }
+        val s = Shown(act)
+        fun preview() = s.nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_PLAYER_PREVIEW }
+        fun row(id: Int) = s.nodes().first { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == act.getString(id) } }
+        s.settle()
+        val p0 = preview()!!.boundsInRoot
+        val dp = act.resources.displayMetrics.density
+        assertEquals("as tall as the page's band", PlayerPreviewSize.band(411f, 891f), p0.height / dp, 1f)
+        val r0 = row(R.string.panel_expand).positionInRoot
+        assertTrue("the list starts under the preview", row(R.string.plateau_face).boundsInRoot.top >= p0.bottom - 1f)
+        val list = s.nodes().first { it.config.getOrNull(SemanticsActions.ScrollBy) != null }
+        list.config[SemanticsActions.ScrollBy].action!!.invoke(0f, 600f)
+        s.settle()
+        assertNotEquals("the list moved", r0.y, row(R.string.panel_expand).positionInRoot.y, 1f)
+        assertEquals("the preview did not", p0, preview()!!.boundsInRoot)
+        beside = true; s.settle()
+        assertEquals("none while the player is beside the pages", null, preview())
+        // (taken down whole: a composition left running keeps asking for frames in the next test)
+        ctl.pause().stop().destroy()
+        ShadowLooper.idleMainLooper()
+    }
+}

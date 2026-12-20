@@ -42,6 +42,8 @@ class BrowseShotTest {
 
     @Before fun setUp() {
         f = Fixtures("browse_shot")
+        // (3.7.0: 플레이어 화면's preview has the seek bar's wave, which reads the time every frame: frames as the clock moves)
+        com.oneuibook.siren.next.ui.Frames.pace()
         f.library()
         Wrapped.today = { java.util.Calendar.getInstance().apply { set(2026, java.util.Calendar.DECEMBER, 5) } }
         Images.fetch = Fixtures::fakeImage
@@ -81,6 +83,10 @@ class BrowseShotTest {
             Triple("settings", 0.1f) { accountOpen = false; open(Route.Settings("main")) },
             Triple("appearance", 0.1f) { open(Route.Settings("appearance")) },
             Triple("navbar", 0.1f) { back(); open(Route.Settings("navbar")) },
+            // (3.7.0 S1: the looks' own pages)
+            Triple("look_player", 0.1f) { back(); open(Route.Settings("look_player")) },
+            Triple("look_cover", 0.1f) { back(); open(Route.Settings("look_cover")) },
+            Triple("look_home", 0.1f) { back(); open(Route.Settings("look_home")) },
             Triple("lyrics_settings", 0.1f) { back(); open(Route.Settings("lyrics")) },
             Triple("scrobble", 0.1f) { back(); open(Route.Settings("scrobble")) },
             Triple("storage", 0.1f) { back(); open(Route.Settings("storage")) },
