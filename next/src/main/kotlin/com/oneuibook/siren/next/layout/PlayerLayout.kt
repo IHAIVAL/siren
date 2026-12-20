@@ -510,7 +510,7 @@ object Layout {
         strip: StripShow = StripShow.ON,
     ): PlayerLayout {
         // (§1: the strip's setting for this pane: beside the pages, in a shared window or on a short cover screen auto has none)
-        val stripOn = strip.shows(kind, inSplit, win.multiWindow)
+        val stripOn = strip.shows(kind, inSplit, win.multiWindow, pane, twoCol = inSplit && paneTwo && kind == WindowKind.TABLET_SPLIT)
         // (2.5.0 round T1, user 12-08 "태블릿 1:2 분할 플레이어를 폴드 가로 모양으로": a tablet pane beside the pages wide
         // enough for two columns rests as the unfolded screen on its side does, the cover in its left half and the
         // preview, card and strip in its right; the lyrics or a pane open as they do there. Was: its own one-column

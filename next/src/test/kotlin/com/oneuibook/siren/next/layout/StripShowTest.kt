@@ -39,12 +39,33 @@ class StripShowTest {
         assertTrue("an unfolded screen's whole window", a.shows(WindowKind.of(ultraInner), false, false))
         assertTrue("the tablet upright", a.shows(WindowKind.of(tablet), false, false))
         assertFalse("와이드 폴드 cover screen", a.shows(WindowKind.of(wideCover), false, false))
-        assertFalse("the player beside the pages", a.shows(WindowKind.of(ultraInner), inSplit = true, multiWindow = false))
+        assertFalse("the player beside the pages, its pane not known", a.shows(WindowKind.of(ultraInner), inSplit = true, multiWindow = false))
         assertFalse("a window shared with another app", a.shows(WindowKind.of(phone), inSplit = false, multiWindow = true))
         for (k in WindowKind.entries) for (s in listOf(false, true)) for (mw in listOf(false, true)) {
             assertTrue("on is on everywhere", StripShow.ON.shows(k, s, mw))
             assertFalse("off is off everywhere", StripShow.OFF.shows(k, s, mw))
         }
+    }
+
+    /**
+     * 3.6.0 item 2 (user 12-20 "폴드 울트라 스플릿뷰에서 자동 켰을때 지금 재생중 안나오는거 수정"): auto judges a split or
+     * shared window's pane by its shape (one column, less than 1.75 times as tall as wide: none), not by its being there.
+     * The plan's table (420dpi panes).
+     */
+    @Test fun autoJudgesASplitPaneByItsShape() {
+        val a = StripShow.AUTO
+        val inner = WindowKind.of(ultraInner)
+        fun pane(w: Float, h: Float) = Box(0f, 0f, w, h)
+        assertTrue("폴드 울트라 upright split 353×823", a.shows(inner, inSplit = true, multiWindow = false, pane = pane(353f, 823f)))
+        assertFalse("폴드 울트라 split on its side 411×707", a.shows(WindowKind.of(ultraInnerSide), true, false, pane(411f, 707f)))
+        assertFalse("와이드 폴드 split on its side 466×704", a.shows(WindowKind.of(WindowSpec(933f, 704f, bars)), true, false, pane(466f, 704f)))
+        assertFalse("와이드 폴드 cover screen (as before)", a.shows(WindowKind.of(wideCover), false, false, pane(475f, 751f)))
+        assertTrue("the tablet's one-column split pane 467×876", a.shows(WindowKind.TABLET_SPLIT, true, false, pane(467f, 876f)))
+        assertTrue("a two-column split pane", a.shows(WindowKind.TABLET_SPLIT, true, false, pane(933f, 876f), twoCol = true))
+        assertFalse("shared with another app, top and bottom (폴드 울트라)", a.shows(WindowKind.of(WindowSpec(707f, 411f, bars)), false, true, pane(707f, 411f)))
+        // (through the layout: the 폴드 울트라's upright split has it now, its split on its side still none)
+        assertEquals(1f, lay(ultraInner, StripShow.AUTO, Progress(open = 1f, expand = 0f)).stripAlpha, 0.001f)
+        assertEquals(0f, lay(ultraInnerSide, StripShow.AUTO, Progress(open = 1f, expand = 0f)).stripAlpha, 0.001f)
     }
 
     @Test fun offThePlateauStandsOnTheStripsFootLine() {
@@ -91,7 +112,9 @@ class StripShowTest {
         assertTrue("the cover may grow down to the lower card (${auto.cover} vs ${on.cover})", auto.cover.h > on.cover.h)
         assertTrue("never under the card", auto.cover.b <= auto.plateau.t + 0.01f)
         assertEquals("the bar phone keeps it", 1f, lay(phone, StripShow.AUTO).stripAlpha, 0.001f)
-        assertEquals("…and a phone shared with another app has none", 0f, lay(phone.copy(multiWindow = true), StripShow.AUTO).stripAlpha, 0.001f)
+        // (3.6.0: a shared window is judged by its shape: the phone's half, top and bottom, has none; a tall one keeps it)
+        assertEquals("…and a phone shared with another app has none", 0f, lay(WindowSpec(411f, 440f, bars, multiWindow = true), StripShow.AUTO).stripAlpha, 0.001f)
+        assertEquals("…but a tall shared window keeps it", 1f, lay(phone.copy(multiWindow = true), StripShow.AUTO).stripAlpha, 0.001f)
     }
 
     @Test fun twoColumnsOffTheCardsFootIsOnTheCoversFoot() {

@@ -8,5 +8,5 @@
     <string name="now_strip_auto">Auto</string>
     <string name="now_strip_on">Always on</string>
     <string name="now_strip_off">Always off</string>
-    <string name="now_strip_note">The bar under the player\'s controls that shows where the music plays from and the output. Auto hides it where the player is short: beside the pages, in split screen with another app, and on a short cover screen. Off, the queue button sits beside ＋ and the output at the end of the artist\'s line.</string>
+    <string name="now_strip_note">The bar under the player\'s controls that shows where the music plays from and the output. Auto hides it where the player\'s pane is short: a short cover screen, and a split pane (beside the pages or with another app) that is short. Off, the queue button sits beside ＋ and the output at the end of the artist\'s line.</string>
 </resources>
