@@ -112,3 +112,4 @@
 151	3.5.1	cf9591e	2026-12-20T04:19:36Z	siren-3.5.1-b151-cf9591e.apk	3.5.1: VERSION
 153	3.6.0	1a897ed	2026-12-20T07:56:07Z	siren-3.6.0-b153-1a897ed.apk	3.6.0: ＋ and the queue button stand on the middle of the title's letters, not its line's: a title with Japanese or Korean in it is laid on that font's taller line and its letters sat ~2dp under where ＋ stood (user 12-20 "제목줄이랑 위아래도 안맞지 않나?", measured 5.5px on 폴드 울트라)
 154	3.6.1	9dda8a1	2026-12-20T09:16:12Z	siren-3.6.1-b154-9dda8a1.apk	3.6.1: version, progress notes and the release notes (everything since next-v2.8.7)
+155	3.6.1	4fdd450	2026-12-20T09:50:01Z	siren-3.6.1-b155-4fdd450.apk	3.6.1: on one column of two a tall photo stands with its middle on the cover's, inside the column (was from the cover's top, its foot at the window's; review of a31ca62)
