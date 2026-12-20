@@ -57,7 +57,9 @@ class PlateauFaceOffTest {
     private val stripH = 72f
 
     @After fun back() {
-        Looks.set(RuntimeEnvironment.getApplication().getSharedPreferences("face_test", android.content.Context.MODE_PRIVATE), Looks.PLATEAU_FACE, true)
+        val p = RuntimeEnvironment.getApplication().getSharedPreferences("face_test", android.content.Context.MODE_PRIVATE)
+        Looks.set(p, Looks.PLATEAU_FACE, Looks.PLATEAU_FACE_DEFAULT)
+        Looks.set(p, Looks.RAINBOW, Looks.RAINBOW_DEFAULT)
     }
 
     private fun shot(face: Boolean, dark: Boolean = true, accent: Color = Color(0xFFE92D44)): Pair<Bitmap, Float> {
@@ -169,13 +171,22 @@ class PlateauFaceOffTest {
         assertTrue("in between: $mid", mid > 0f && mid < BareShade.MAX)
     }
 
-    @Test fun theSwitchIsOnAtFirstAndKept() {
+    /**
+     * 3.6.0 item 9 (user 12-20 13:58 KST "무지개 음질표시 기본 설정으로. 플래토 끄기 기본 설정으로"): never switched, the face is
+     * off and the rainbow quality on; a choice is kept. (Was: the face on at first.)
+     */
+    @Test fun theFaceIsOffAndTheRainbowOnAtFirstAndKept() {
         val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("face_test", android.content.Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
         Looks.load(prefs)
-        assertTrue(Looks.plateauFace)
-        Looks.set(prefs, Looks.PLATEAU_FACE, false)
-        Looks.load(prefs)
         assertFalse(Looks.plateauFace)
+        assertTrue(Looks.rainbow)
+        Looks.set(prefs, Looks.PLATEAU_FACE, true)
+        Looks.set(prefs, Looks.RAINBOW, false)
+        Looks.load(prefs)
+        assertTrue(Looks.plateauFace)
+        assertFalse(Looks.rainbow)
+        prefs.edit().clear().commit()
+        Looks.load(prefs)
     }
 }

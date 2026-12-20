@@ -26,7 +26,8 @@ object Looks {
 
     var showTotal by mutableStateOf(false)
         private set
-    var rainbow by mutableStateOf(false)
+    /** 3.6.0 (user 12-20 "무지개 음질표시 기본 설정으로"): on until it is switched off; was off. */
+    var rainbow by mutableStateOf(RAINBOW_DEFAULT)
         private set
     var titlesBelow by mutableStateOf(true)
         private set
@@ -47,8 +48,11 @@ object Looks {
      * 재생 중 strip's surface, one switch; off, their rows stay where they are over the mirror.
      */
     const val PLATEAU_FACE = "plateau_face"
-    var plateauFace by mutableStateOf(true)
+    var plateauFace by mutableStateOf(PLATEAU_FACE_DEFAULT)
         private set
+    /** 3.6.0 (user 12-20 "플래토 끄기 기본 설정으로"): the face off until it is switched on; was on. */
+    const val PLATEAU_FACE_DEFAULT = false
+    const val RAINBOW_DEFAULT = true
     /** Now-playing bar §1 (user's card 12-20 02:27 KST): the 재생 중 strip, auto / always on / always off. */
     const val STRIP = "now_strip"
     var strip by mutableStateOf(com.oneuibook.siren.next.layout.StripShow.DEFAULT)
@@ -126,14 +130,14 @@ object Looks {
         canvasPosMain = p.getInt(CANVAS_POS_MAIN, Math.round(com.oneuibook.siren.next.layout.CanvasFit.POS_MAIN * 100)).coerceIn(0, 100)
         canvas = com.oneuibook.siren.next.art.CanvasStore.Mode.of(p.getString(com.oneuibook.siren.next.art.CanvasStore.PREF, null))
         showTotal = p.getBoolean(SHOW_TOTAL, false)
-        rainbow = p.getBoolean(RAINBOW, false)
+        rainbow = p.getBoolean(RAINBOW, RAINBOW_DEFAULT)
         titlesBelow = p.getBoolean(TITLES_BELOW, true)
         appleArtist = p.getBoolean(APPLE_ARTIST, true)
         appleMotion = p.getBoolean(APPLE_MOTION, true)
         motionFirst = p.getBoolean(MOTION_FIRST, false)
         panelExpand = p.getBoolean(PANEL_EXPAND, false)
         wave = p.getBoolean(WAVE, true)
-        plateauFace = p.getBoolean(PLATEAU_FACE, true)
+        plateauFace = p.getBoolean(PLATEAU_FACE, PLATEAU_FACE_DEFAULT)
         strip = com.oneuibook.siren.next.layout.StripShow.of(p.getString(STRIP, null))
     }
 

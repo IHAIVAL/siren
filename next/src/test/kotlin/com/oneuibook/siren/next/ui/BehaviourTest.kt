@@ -206,6 +206,12 @@ abstract class BehaviourRig {
         // and on the 와이드 폴드 cover screen, which StripShowTest and PlateauBareTest check)
         com.oneuibook.siren.next.settings.Looks.setStrip(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE),
             com.oneuibook.siren.next.layout.StripShow.ON)
+        // (3.6.0 item 9: the face off and the rainbow on are the defaults now; these checks were written for the card's face
+        // and the plain quality line, PlateauFaceOffTest checks the new defaults)
+        com.oneuibook.siren.next.settings.Looks.set(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE),
+            com.oneuibook.siren.next.settings.Looks.PLATEAU_FACE, true)
+        com.oneuibook.siren.next.settings.Looks.set(app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE),
+            com.oneuibook.siren.next.settings.Looks.RAINBOW, false)
         app.store.update {
             it.copy(track = track, playback = Playback(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime(), durationMs = 201_000),
                 upNext = listOf(Track(TrackId("spotify:t2"), "밤양갱", "비비")),
