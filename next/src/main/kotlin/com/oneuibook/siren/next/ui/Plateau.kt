@@ -137,6 +137,8 @@ fun Plateau(
      * rows stay where they are over the mirror, white with the lyric preview's letter shadow, in either theme.
      */
     face: Boolean = true,
+    /** 3.6.3: the face's cover-colour lights ([glowFace]); off, the plain card (Looks.plateauGlow). */
+    glow: Boolean = true,
     /** Drawn inside the card under its glow (old drawPlateauLyricsBg: the player's background and mirror at its place). */
     /** The played part, the wave, the thumb, ＋'s ✓ ([PlayerAccent], Settings > 화면 > 강조 색상). */
     accent: Color = Color(com.oneuibook.siren.next.settings.AppPrefs.ACCENT_DEFAULT),
@@ -192,7 +194,7 @@ fun Plateau(
             val ft = com.oneuibook.siren.next.ci.FrameStats.begin("plateau.face")
             if (face) {
                 val t = glowClock.at(glowNow, playing)
-                glowFace(corners, t, dark)
+                glowFace(corners, t, dark, lights = glow)
                 val r = PLATEAU_R.dp.toPx()
                 drawRoundRect(Color(RIM).let { it.copy(alpha = it.alpha * (1f - fk)) }, cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx()),
                     topLeft = Offset(0.5f.dp.toPx(), 0.5f.dp.toPx()), size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()))
@@ -424,12 +426,14 @@ private class GlowClock {
  * corner colours as soft lights drifting slowly (Samsung Music's player background), the whole [GLOW_ALPHA] opaque over
  * the mirror; no blur over the mirror.
  */
-private fun DrawScope.glowFace(corners: List<Color>, t: Double, dark: Boolean) {
+private fun DrawScope.glowFace(corners: List<Color>, t: Double, dark: Boolean, lights: Boolean = true) {
     val mean = Color(corners.sumOf { it.red.toDouble() }.toFloat() / 4, corners.sumOf { it.green.toDouble() }.toFloat() / 4,
         corners.sumOf { it.blue.toDouble() }.toFloat() / 4)
     // (old drawPlateauLyricsBg: the face drawn whole in a layer that is GLOW_ALPHA opaque over the mirror)
     drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint().apply { alpha = GLOW_ALPHA }) }
     drawRect(mix(Color(if (dark) 0xFF1C1C1E else 0xFFF4F2F6), mean, SOLID_TINT))
+    // (3.6.3: the glow off, the plain card alone)
+    if (!lights) { drawIntoCanvas { it.restore() }; return }
     val w = size.width
     val h = size.height
     val rad = max(w, h) * 0.62f

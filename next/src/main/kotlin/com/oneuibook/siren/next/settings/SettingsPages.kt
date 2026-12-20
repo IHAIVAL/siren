@@ -568,6 +568,11 @@ private fun Playback(m: BrowseModel) {
         // (§3, user's cards 12-20: the plateau's and the strip's surface, one switch)
         var plateauFace by remember { mutableStateOf(Looks.plateauFace) }
         Toggle(BIcon.APPEARANCE, stringResource(R.string.plateau_face), plateauFace) { plateauFace = it; Looks.set(m.prefs, Looks.PLATEAU_FACE, it) }
+        // (3.6.3, user 12-20: the face's cover glow, its own switch; only with the face on)
+        if (plateauFace) {
+            var glow by remember { mutableStateOf(Looks.plateauGlow) }
+            Toggle(BIcon.APPEARANCE, stringResource(R.string.plateau_glow), glow) { glow = it; Looks.set(m.prefs, Looks.PLATEAU_GLOW, it) }
+        }
         // (2.8.0, user's cards 12-13 02:39 KST: the cover's change on a song change, by itself and by ⏭ ⏮)
         GroupRow(stringResource(R.string.art_change), BIcon.ALBUM,
             stringResource(artChangeName(Looks.artChangeAuto)) + " · " + stringResource(artChangeName(Looks.artChangeButton)),

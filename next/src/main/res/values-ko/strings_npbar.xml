@@ -3,6 +3,7 @@
 <resources>
     <string name="seek_wave">재생바 물결</string>
     <string name="plateau_face">플래토 판</string>
+    <string name="plateau_glow">플래토 판의 커버 빛</string>
     <string name="plateau_face_note">플래토 판: 끄면 조작부와 재생 중 바의 유리 판이 사라지고 글자와 버튼만 커버 반사 위에 남아요.</string>
     <string name="now_strip">지금 재생 중 바</string>
     <string name="now_strip_auto">자동</string>

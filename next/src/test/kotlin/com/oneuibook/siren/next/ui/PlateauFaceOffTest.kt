@@ -62,13 +62,13 @@ class PlateauFaceOffTest {
         Looks.set(p, Looks.RAINBOW, Looks.RAINBOW_DEFAULT)
     }
 
-    private fun shot(face: Boolean, dark: Boolean = true, accent: Color = Color(0xFFE92D44), st: PlayerState = state): Pair<Bitmap, Float> {
+    private fun shot(face: Boolean, dark: Boolean = true, accent: Color = Color(0xFFE92D44), st: PlayerState = state, glow: Boolean = true): Pair<Bitmap, Float> {
         val h = PlateauRows.FULL_H
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
             Box(Modifier.fillMaxSize().background(Color(ground))) {
                 Plateau(st, LBox(8f, 8f, 8f + w, 8f + h), 0f, PlateauRows.Form(), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none,
-                    null, dark, face = face, accent = accent)
+                    null, dark, face = face, accent = accent, glow = glow)
                 NowStrip(LBox(8f, 8f + h + 12f, 8f + w, 8f + h + 12f + stripH), alpha = 1f, wide = 0f, sheet = 0f, art = null,
                     from = "Playing from", name = "Mix", output = OutputLabel("Buds", Glyph.EARBUDS), dark = dark, onTap = {}, onOutput = {},
                     face = face)
@@ -79,6 +79,34 @@ class PlateauFaceOffTest {
         val bmp = Bitmap.createBitmap(((w + 16) * d).toInt(), ((h + 12f + stripH + 16) * d).toInt(), Bitmap.Config.ARGB_8888)
         act.window.decorView.draw(Canvas(bmp))
         return bmp to d
+    }
+
+    /**
+     * 3.6.3 (user 12-20 "플래토 안에 앨범커버 글로우를 토글로 만들자"): the face's cover lights have their own switch, on at
+     * first; off, the face is one plain colour (the top left, red light, and the top right, blue, alike), still a card.
+     */
+    @Test fun theGlowHasItsOwnSwitch() {
+        fun px(b: Pair<Bitmap, Float>, x: Float, y: Float) = b.first.getPixel(((x + 8f) * b.second).toInt(), ((y + 8f) * b.second).toInt())
+        fun diff(a: Int, c: Int) = maxOf(kotlin.math.abs((a shr 16 and 255) - (c shr 16 and 255)), kotlin.math.abs((a shr 8 and 255) - (c shr 8 and 255)),
+            kotlin.math.abs((a and 255) - (c and 255)))
+        for (dark in listOf(true, false)) {
+            val lit = shot(face = true, dark = dark)
+            val plain = shot(face = true, dark = dark, glow = false)
+            val l = 20f; val r = w - 90f; val y = 5f
+            assertTrue("dark=$dark: the lights differ across the face", diff(px(lit, l, y), px(lit, r, y)) > 12)
+            assertTrue("dark=$dark: plain without them", diff(px(plain, l, y), px(plain, r, y)) <= 2)
+            // (the light card over the dark ground; the dark one is near its colour)
+            if (!dark) assertTrue("still a card over the ground", diff(px(plain, l, y), ground) > 12)
+        }
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("face_test", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        Looks.load(prefs)
+        assertTrue(Looks.plateauGlow)
+        Looks.set(prefs, Looks.PLATEAU_GLOW, false)
+        Looks.load(prefs)
+        assertFalse(Looks.plateauGlow)
+        prefs.edit().clear().commit()
+        Looks.load(prefs)
     }
 
     /** The first and last rows (dp, the card's) with white ink in [l]–[r] × [t]–[b] (the card's dp). */
