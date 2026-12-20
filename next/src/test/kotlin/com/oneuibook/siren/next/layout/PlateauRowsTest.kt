@@ -99,6 +99,25 @@ class PlateauRowsTest {
         assertEquals(21.5f * 1.15f, PlateauRows.FOLD_PLAY_DP, 0.01f)
     }
 
+    /**
+     * 3.6.0 (user 12-20 "플러스 버튼 정렬 안맞는거 아니여?"): on every card ＋'s ink ends where the bar ends (±0.5dp); with the
+     * strip off the queue button stands left of ＋ without touching it and the title ends before it.
+     */
+    @Test fun plusInkEndsOnTheBarsRightEnd() {
+        for (kind in listOf(Classic.Form.BLEED, Classic.Form.BLEED_SIDE, Classic.Form.STAGE, Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE, Classic.Form.V4))
+            for (bare in listOf(false, true)) for (w in floatArrayOf(353f, 395f, 544f)) {
+                val r = PlateauRows.of(w, 0f, PlateauRows.Form(kind, bare = bare))
+                val plus = r[Part.ACTIONS]
+                assertEquals("$kind bare=$bare w=$w", r[Part.BAR].box.r, plus.box.cx + PlateauRows.PLUS_INK_HALF, 0.5f)
+                if (bare) {
+                    val q = r[Part.QUEUE]
+                    assertEquals(1f, q.alpha, 0f)
+                    assertTrue("$kind w=$w queue left of ＋", q.box.r <= plus.box.l + 0.01f)
+                    assertTrue("$kind w=$w title before the queue", r[Part.TITLE].box.r <= q.box.l + 0.01f)
+                } else assertTrue("$kind w=$w title before ＋", r[Part.TITLE].box.r <= plus.box.l + 0.01f)
+            }
+    }
+
     /** The full plateau (old card, ClassicTest checks its values): title rows with ＋ beside them, wave on, times row, device hidden. */
     @Test fun fullPlateau() {
         val r = PlateauRows.of(395f, 0f)
@@ -181,25 +200,6 @@ class PlateauRowsTest {
         assertTrue(r[Part.PREV].box.r <= r[Part.PLAY].box.l && r[Part.PLAY].box.r <= r[Part.NEXT].box.l)
     }
 
-    /** Frame by frame: every part moves the same way all through (no back-and-forth), and alpha only rises or falls. */
-    @Test fun movementHasNoJumps() {
-        for (which in listOf("sheet")) {
-            val frames = (0..20).map { i -> PlateauRows.of(395f, i / 20f) }
-            for (p in Part.entries) {
-                val ys = frames.map { it[p].box.cy }
-                val as_ = frames.map { it[p].alpha }
-                assertTrue("$which $p y", monotonic(ys))
-                assertTrue("$which $p alpha", monotonic(as_))
-            }
-        }
-    }
-
-    /** A short window on its side: the old card loses 30dp between the bar and the buttons, which still fit. */
-    @Test fun shortWindowClosesUp() {
-        val f = PlateauRows.Form(Classic.Form.PHONE_SIDE, 176f + PlateauRows.PHONE_SIDE_ROOM, 30f)
-        val r = PlateauRows.of(395f, 0f, f)
-        assertEquals(176f + PlateauRows.PHONE_SIDE_ROOM, r.height, 0f)
-        assertTrue(r[Part.PLAY].box.b <= r.height)
     /**
      * 3.6.0 (user 12-20 "올릴때 음질표시 좀 튀는거"): raising the block, the quality on its own row fades out where it is and
      * the one after the artist's name fades in on that row; the shown one never crosses the artist's row, never both at
@@ -231,6 +231,25 @@ class PlateauRowsTest {
         }
     }
 
+    /** Frame by frame: every part moves the same way all through (no back-and-forth), and alpha only rises or falls. */
+    @Test fun movementHasNoJumps() {
+        for (which in listOf("sheet")) {
+            val frames = (0..20).map { i -> PlateauRows.of(395f, i / 20f) }
+            for (p in Part.entries) {
+                val ys = frames.map { it[p].box.cy }
+                val as_ = frames.map { it[p].alpha }
+                assertTrue("$which $p y", monotonic(ys))
+                assertTrue("$which $p alpha", monotonic(as_))
+            }
+        }
+    }
+
+    /** A short window on its side: the old card loses 30dp between the bar and the buttons, which still fit. */
+    @Test fun shortWindowClosesUp() {
+        val f = PlateauRows.Form(Classic.Form.PHONE_SIDE, 176f + PlateauRows.PHONE_SIDE_ROOM, 30f)
+        val r = PlateauRows.of(395f, 0f, f)
+        assertEquals(176f + PlateauRows.PHONE_SIDE_ROOM, r.height, 0f)
+        assertTrue(r[Part.PLAY].box.b <= r.height)
         // (old ctrlY − seekY = 46; the bar's drawn line is 3dp under seekY on the wide card, see PlateauRows.WIDE_LINE)
         // (0.0.7 feedback 15: PHONE_SIDE_ROOM more between them than old, so ⏯'s glyph keeps clear of the times row)
         assertEquals(46f + PlateauRows.PHONE_SIDE_ROOM - PlateauRows.WIDE_LINE, r[Part.PLAY].box.cy - r[Part.BAR].box.cy, 0.01f)

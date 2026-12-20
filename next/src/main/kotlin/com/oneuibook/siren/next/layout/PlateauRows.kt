@@ -154,6 +154,16 @@ object PlateauRows {
     /** Old MINI_PLATE_TOP_DP: the small plateau's top above its bar's line. */
     const val MINI_PLATE_TOP = 24f
 
+    /**
+     * Half the ＋ glyph's ink (its strokes span 15 of its 24dp, Glyphs PLUS) at the card's [ACTION_DP]. 3.6.0 (user 12-20
+     * "플러스 버튼 정렬 안맞는거 아니여?"): ＋'s ink ends on the content's right line, where the bar, the remaining time
+     * and the output end; it was placed by its touch box and stood 7.5–8.5dp inside that line.
+     */
+    const val PLUS_INK_HALF = 7.5f * ACTION_DP / 24f
+
+    /** ＋'s box's distance from the card's right edge so its ink ends [contentIn] dp in (a part may stand past the edge). */
+    fun plusRight(contentIn: Float, box: Float): Float = contentIn + PLUS_INK_HALF - box / 2f
+
     /** The full card's bar line from its top, for [f]. */
     private fun barLine(f: Form): Float = classic(320f, f)[Part.BAR].box.cy
 
@@ -213,6 +223,8 @@ object PlateauRows {
         fun rows(h: Float, wave: Float, face: Float = 0f): Rows {
             // (§1: a form without the queue button has it hidden left of ＋, so every form names every part)
             if (Part.QUEUE !in m) m[Part.ACTIONS]?.let { a -> hidden(Part.QUEUE, a.box.offset(-a.box.h, 0f)) }
+            // (a form without the quality after the artist's name has it hidden on the artist's row)
+            if (Part.QUALITY_NAME !in m) m[Part.ARTIST]?.let { a -> put(Part.QUALITY_NAME, a.box, 0f, sp = a.box.h * LABEL_SP) }
             return Rows(m, h, wave, face)
         }
 
@@ -223,8 +235,6 @@ object PlateauRows {
         fun bare(f: Form, artist: Box, right: Float, sp: Float = DEVICE_SP) {
             val a = m.getValue(Part.ACTIONS)
             if (f.bare) put(Part.QUEUE, a.box.offset(-a.box.h, 0f), sp = ACTION_DP) else hidden(Part.QUEUE, a.box.offset(-a.box.h, 0f))
-            // (a form without the quality after the artist's name has it hidden on the artist's row)
-            if (Part.QUALITY_NAME !in m) m[Part.ARTIST]?.let { a -> put(Part.QUALITY_NAME, a.box, 0f, sp = a.box.h * LABEL_SP) }
             val dev = Box(artist.l + (right - artist.l) * DEVICE_FROM, artist.t, right, artist.b)
             if (f.bare) put(Part.DEVICE, dev, sp = sp) else hidden(Part.DEVICE, dev)
         }
@@ -268,11 +278,13 @@ object PlateauRows {
         if (k == Classic.Form.BLEED || k == Classic.Form.BLEED_SIDE) {
             val side = k == Classic.Form.BLEED_SIDE
             val title = Classic.bleedPad(side)
-            val plus = 48f
+            // (3.6.0: 47dp, so the box whose ink ends on the bar's line (16dp in) stays inside the card; was 48)
+            val plus = 47f
             val plusCy = title + 16.7f
-            actions(plusCy, plus, right = 8f)
+            val plusR = plusRight(16f, plus)
+            actions(plusCy, plus, right = plusR)
             // (§1, the strip off: the title's row gives the queue button its box left of ＋)
-            val tr = w - 8f - plus - 4.2f - (if (f.bare) plus else 0f)
+            val tr = w - plusR - plus - 4.2f - (if (f.bare) plus else 0f)
             put(Part.TITLE, Box(16f, title, tr, title + 33.9f), sp = 24f)
             put(Part.ARTIST, Box(16f, title + 33.9f, tr, title + 59.8f), sp = 16.5f)
             bare(f, Box(16f, title + 33.9f, w - 16f, title + 59.8f), w - 16f)
@@ -303,8 +315,9 @@ object PlateauRows {
             // bar at 90 (12 in), times 22 under it, the transport at 166, steps as the old card: (seek width − prev) / 4,
             // never under (prev + play) / 2 + 4 nor over 84)
             val ci = 12f
-            actions(6.8f + 19f, 38f, right = 8f)
-            val tr = w - 8f - 38f - 12.6f - (if (f.bare) 38f else 0f)
+            val plusR = plusRight(ci, 38f)
+            actions(6.8f + 19f, 38f, right = plusR)
+            val tr = w - plusR - 38f - 12.6f - (if (f.bare) 38f else 0f)
             put(Part.TITLE, Box(ci, 14f, tr, 38f), sp = 16f)
             put(Part.ARTIST, Box(ci, 38f, tr, 58f), sp = 14f)
             bare(f, Box(ci, 38f, w - ci, 58f), w - ci, 12f)
@@ -332,8 +345,10 @@ object PlateauRows {
         // 12 and 8, ref_layout *_lyrics; b42, user "이동하면서 내부 요소 정렬도 바뀜")
         val ci = 24f
         val pr = 20f
-        actions(title + (if (v4) 12.9f else 15f), plus, right = pr + 38f * (1f - sc))
-        val tr = w - pr - 38f - 11.8f - (if (f.bare) plus else 0f)
+        val plusR = plusRight(ci, plus)
+        actions(title + (if (v4) 12.9f else 15f), plus, right = plusR)
+        // (the title's end follows ＋ by as much as ＋ moved from its old place, pr + 38 (1 − sc) from the right)
+        val tr = w - pr - 38f - 11.8f - (if (f.bare) plus else 0f) + (pr + 38f * (1f - sc) - plusR)
         put(Part.TITLE, Box(ci, title, tr, title + 30.1f), sp = 22f * sc)
         put(Part.ARTIST, Box(ci, title + 32f, tr, title + 56f), sp = 16.5f * sc)
         bare(f, Box(ci, title + 32f, w - ci, title + 56f), w - ci, DEVICE_SP * sc)
@@ -438,6 +453,8 @@ object PlateauRows {
         val line = MINI_LINE - up
         bar(line)
         hidden(Part.ELAPSED, Box(PAD, line + 4f, PAD + 64f, line + 24f))
+        // (the quality's own row is not in the raised block: hidden where the times are, as they are)
+        put(Part.QUALITY, Box(PAD + 64f, line + 4f, w - PAD - 64f, line + 24f), 0f, sp = 20f * LABEL_SP)
         hidden(Part.REMAIN, Box(w - PAD - 64f, line + 4f, w - PAD, line + 24f))
         hidden(Part.DEVICE, Box(w / 2, line + 4f, w - PAD, line + 24f))
         fun at(p: Part, cx: Float, size: Float, glyph: Float) = put(p, Box.square(cx - size / 2, row - size / 2, size), sp = glyph)
@@ -453,8 +470,6 @@ object PlateauRows {
         // (b32, user "곡 정보, 다음재생 띄울때 가사를 플래토 안에 놓지 말것(.20.0 참조)": the background from the title's row
         // to the times, the lyric line above it on its own, as the old block's line stood on the cover)
         rows(MINI_H - up, 0f, MINI_FACE - up)
-        // (the quality's own row is not in the raised block: hidden where the times are, as they are)
-        put(Part.QUALITY, Box(PAD + 64f, line + 4f, w - PAD - 64f, line + 24f), 0f, sp = 20f * LABEL_SP)
     }
 
     /** b83 item 1: the gap after the artist's name and the least room the quality is drawn in (dp). */

@@ -131,7 +131,13 @@ class ClassicTest {
             val ok = abs(b.cx - (r.l + r.r) / 2) <= tol && abs(b.cy - (r.t + r.b) / 2) <= tol && (!height || abs(b.h - (r.b - r.t)) <= tol)
             assertEquals("$shot $part: Next $b vs old $r", true, ok)
         }
-        row(PlateauRows.Part.ACTIONS, "view:plus")
+        // (＋: the old card's height and middle row; 3.6.0, user 12-20 "플러스 버튼 정렬 안맞는거 아니여?": its ink ends on the
+        // bar's right end, where the old card had it 8dp inside)
+        old("view:plus")?.let { r ->
+            val b = rows[PlateauRows.Part.ACTIONS].box.offset(card.l, card.t)
+            assertEquals("$shot ＋ middle row: Next $b vs old $r", true, abs(b.cy - (r.t + r.b) / 2) <= 1.5f && abs(b.h - (r.b - r.t)) <= 1.5f)
+            assertEquals("$shot ＋ ink's right end on the bar's", rows[PlateauRows.Part.BAR].box.r, rows[PlateauRows.Part.ACTIONS].box.cx + PlateauRows.PLUS_INK_HALF, 0.5f)
+        }
         for ((part, view) in listOf(PlateauRows.Part.SHUFFLE to "view:shuffleBtn", PlateauRows.Part.PREV to "view:prev", PlateauRows.Part.PLAY to "view:play",
             PlateauRows.Part.NEXT to "view:next", PlateauRows.Part.REPEAT to "view:repeatBtn"))
             // (with the times nearer, ⏯'s touch box stops 4dp into their row, old `clear`: 82dp for the old 88, the glyph the same)
