@@ -121,6 +121,10 @@ fun PlayerScreen(
     if (s.upNext.firstOrNull()?.id != s.track?.id) lastNext = s.upNext.firstOrNull()?.id
     shown = ShownTrack.pick(s.track, shown, ready, since, now)
     val kind = WindowKind.of(win)
+    // (3.6.1, user 12-20 "폴드 메인에선 3:4가, 커버에선 9:16이 더 잘받는데": a phone and the 폴드 울트라's cover screen show a
+    // tall photo's narrow crop, every other window its main one, MyMotionStore.narrow)
+    val narrowScreen = kind == WindowKind.PHONE || kind == WindowKind.PHONE_SIDE
+    androidx.compose.runtime.SideEffect { app.myMotion.narrow = narrowScreen }
     motion.lyricsMs = if (LyricsIn.wide(kind, motion.expand.targetValue > 0.5f)) LyricsIn.WIDE_MS else LyricsIn.MS
     // the tablet split's share the user dragged to, kept per window width (§3.5)
     val prefs = remember { app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE) }

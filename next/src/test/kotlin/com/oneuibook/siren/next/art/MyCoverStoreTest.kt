@@ -260,4 +260,43 @@ class MyCoverStoreTest {
         assertEquals(MyMotionStore.Put.FULL, r.store.putPhotoSong(sp("a"), st.src!!, CropMath.fit(st.w, st.h, 1f)))
         assertNull(r.store.coverKey(sp("a")))
     }
+
+    /**
+     * 3.6.1 (user 12-20 "폴드 메인에선 3:4가, 커버에선 9:16이 더 잘받는데 이거까지 모두 고려한 커팅"): a tall photo keeps a
+     * second crop for the narrow screens; the player on a phone or the cover screen gets that one, elsewhere the main one;
+     * cropping again starts from both; the record keeps it and taking the cover off takes its file too.
+     */
+    @Test fun aTallPhotoKeepsANarrowCropForThePhoneAndTheCoverScreen() {
+        val r = Rig()
+        val st = r.photo(png(1800, 3600))
+        val main = CropMath.fit(st.w, st.h, 3f / 4f)
+        val narrow = CropMath.fit(st.w, st.h, 9f / 16f)
+        assertEquals(MyMotionStore.Put.OK, r.store.putPhotoSong(sp("a"), st.src!!, main, narrow))
+        val wide = r.store.clipFor(sp("a"))!!
+        assertTrue(wide.stillOnly)
+        assertEquals(3f / 4f, wide.w.toFloat() / wide.h, 0.01f)
+        r.store.narrow = true
+        val tall = r.store.clipFor(sp("a"))!!
+        assertTrue(tall.file.name.endsWith(MyMotionStore.NARROW_END))
+        assertEquals(9f / 16f, tall.w.toFloat() / tall.h, 0.01f)
+        val b = BitmapFactory.decodeFile(tall.file.path)
+        assertEquals(9f / 16f, b.width.toFloat() / b.height, 0.01f)
+        // (the player's list follows the screen)
+        r.store.follow(PlayerState(track = sp("a")))
+        assertEquals(tall.file, r.store.ready.value[sp("a").id]!!.file)
+        r.store.narrow = false
+        assertEquals(wide.file, r.store.ready.value[sp("a").id]!!.file)
+        // (kept: a new store over the same files reads both crops)
+        r.store = r.store()
+        val of = r.store.photoOf(sp("a"), "", "", forAlbum = false)!!
+        assertEquals(narrow.t, of.alt!!.t, 0.001f); assertEquals(narrow.b, of.alt!!.b, 0.001f)
+        r.store.narrow = true
+        assertTrue(r.store.clipFor(sp("a"))!!.file.name.endsWith(MyMotionStore.NARROW_END))
+        // (a square cover has none, whatever is asked)
+        assertEquals(MyMotionStore.Put.OK, r.store.putPhotoSong(sp("b", title = "sq"), st.src!!, CropMath.fit(st.w, st.h, 1f), narrow))
+        assertNull(r.store.photoOf(sp("b", title = "sq"), "", "", forAlbum = false)!!.alt)
+        // (off: its narrow file goes with it)
+        r.store.unbindSong(sp("a"))
+        assertTrue(r.covers.listFiles()!!.none { it.name.endsWith(MyMotionStore.NARROW_END) })
+    }
 }

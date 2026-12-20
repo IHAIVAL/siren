@@ -52,7 +52,7 @@
     <string name="tour_decor_title">Make it yours at a glance</string>
     <string name="news_decor">Make it yours at a glance</string>
     <string name="news_1_t">Edit cover</string>
-    <string name="news_1_b">Player ⋮ &gt; Edit cover puts your own photo or video on a song or album as its cover. Move and zoom it on the crop screen. A tall photo fills the Canvas place, a wide one runs out to both sides on a wide screen. A cover given to an on-device album shows in its lists and on its page too.</string>
+    <string name="news_1_b">Player ⋮ &gt; Edit cover puts your own photo or video on a song or album as its cover. Move and zoom it on the crop screen. A tall photo fills the Canvas place (its own crop for the unfolded screen and for a phone or the cover screen, 3:4 and 9:16 to start), a wide one runs out to both sides on a wide screen. A cover given to an on-device album shows in its lists and on its page too.</string>
     <string name="news_2_t">Player look</string>
     <string name="news_2_b">Pick the now-playing bar (Auto, Always on, Always off), the seek bar wave and the control card surface. The defaults are now the surface off (only text and buttons over the cover) and rainbow quality text. To change them back: Settings &gt; Playback &gt; Player screen &gt; Control card surface, and Settings &gt; Sound &gt; Rainbow quality text. The seek bar follows the accent color.</string>
     <string name="news_3_t">Widget</string>

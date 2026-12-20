@@ -70,4 +70,8 @@
     <string name="my_cover_shape_photo_wide">写真・横長</string>
     <string name="my_cover_shape_video_square">動画・正方形</string>
     <string name="my_cover_shape_video_tall">動画・縦長</string>
+    <!-- 3.6.1: a tall photo's two crops, by screen -->
+    <string name="cover_edit_screen_main">展開画面・タブレット</string>
+    <string name="cover_edit_screen_narrow">カバー画面・スマホ</string>
+    <string name="cover_edit_note_narrow">スマホと折りたたんだカバー画面ではこの部分、展開画面とタブレットではもう一方が表示されます。</string>
 </resources>

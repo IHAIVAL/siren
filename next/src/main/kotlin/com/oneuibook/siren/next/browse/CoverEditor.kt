@@ -61,6 +61,7 @@ import kotlin.math.roundToInt
 internal const val TAG_COVER_EDITOR = "cover_editor"
 internal const val TAG_COVER_EDIT_DONE = "cover_edit_done"
 internal const val TAG_COVER_EDIT_SHAPE = "cover_edit_shape"
+internal const val TAG_COVER_EDIT_SCREEN = "cover_edit_screen"
 
 /**
  * One photo to crop on the edit screen (3.3.0 E3, docs/COVER_EDIT_PLAN.md 2.3): [load] reads it (off the main thread,
@@ -75,7 +76,39 @@ class CoverEditJob(
     val cancel: () -> Unit,
     /** The photo when it is read already ([load] is not asked then). */
     val picture: android.graphics.Bitmap? = null,
+    /**
+     * 3.6.1 (user 12-20 "폴드 메인에선 3:4가, 커버에선 9:16이 더 잘받는데 이거까지 모두 고려한 커팅"): given, a tall crop gets a
+     * second crop of the same photo for a phone and the folded cover screen, and "완료" answers here with both (the second
+     * null when the crop is not tall) instead of [done]. [startNarrow]: where that crop was.
+     */
+    val doneBoth: ((CropBox, CropBox?) -> Unit)? = null,
+    val startNarrow: CropBox? = null,
 )
+
+/**
+ * 3.6.1: a tall photo's two crops. The main one (the unfolded screen, a tablet) starts at 3:4 when a tall frame is first
+ * chosen there; the narrow one (a phone, the cover screen) at 9:16 round the main one's middle, unless the main one is
+ * that shape already (then none: the same crop serves both).
+ */
+internal object NarrowCrop {
+    const val RATIO = 9f / 16f
+
+    fun default(main: CropBox, pw: Int, ph: Int): CropBox? {
+        val r = main.w(pw) / main.h(ph)
+        if (kotlin.math.abs(r - RATIO) < 0.02f) return null
+        return CropMath.fit(pw, ph, RATIO, (main.l + main.r) / 2f, (main.t + main.b) / 2f)
+    }
+
+    /** What "완료" keeps as the narrow crop: [alt] (or the default) when [main] is tall and it is a tall crop within the rules. */
+    fun kept(main: CropBox, alt: CropBox?, pw: Int, ph: Int): CropBox? {
+        val m = main.px(pw, ph)
+        if (MyCoverGate.shapeOf(m[2], m[3]) != MyCoverGate.Shape.TALL) return null
+        val a = alt ?: default(main, pw, ph) ?: return null
+        val x = a.px(pw, ph)
+        if (MyCoverGate.check(x[2], x[3]).isNotEmpty() || MyCoverGate.shapeOf(x[2], x[3]) != MyCoverGate.Shape.TALL) return null
+        return a
+    }
+}
 
 /** The frames offered: a ratio (w / h) each; [ORIGINAL] the photo's own. */
 internal enum class Frame(val ratio: Float, val label: Int) {
@@ -116,6 +149,9 @@ fun CoverEditor(job: CoverEditJob, onClose: () -> Unit) {
     var failed by remember(job) { mutableStateOf(false) }
     var box by remember(job) { mutableStateOf(job.picture?.let { b -> job.start ?: CropMath.fit(b.width, b.height, 1f) }) }
     var moveSquare by remember(job) { mutableStateOf(false) }
+    // (3.6.1: which crop is being edited, 0 the main one, 1 the narrow screens'; the narrow one, made when first shown)
+    var screen by remember(job) { mutableStateOf(0) }
+    var alt by remember(job) { mutableStateOf(job.startNarrow) }
     // (the photo read on a thread of its own, its answer posted back to the main thread)
     if (job.picture == null) androidx.compose.runtime.DisposableEffect(job) {
         var live = true
@@ -137,11 +173,16 @@ fun CoverEditor(job: CoverEditJob, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black).clickable(remember { MutableInteractionSource() }, null) {}.testTag(TAG_COVER_EDITOR)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val p = pic
-            val b = box
             val pw = p?.width ?: 1
             val ph = p?.height ?: 1
+            val mainPx = box?.px(pw, ph)
+            // (3.6.1: the narrow screens' crop is offered for a tall main crop only)
+            val two = job.doneBoth != null && mainPx != null && MyCoverGate.shapeOf(mainPx[2], mainPx[3]) == MyCoverGate.Shape.TALL
+            val onNarrow = two && screen == 1
+            val b = if (onNarrow) alt ?: box?.let { NarrowCrop.default(it, pw, ph) } ?: box else box
+            val setBox: (CropBox) -> Unit = { if (onNarrow) alt = it else box = it }
             val px = b?.px(pw, ph)
-            val fails = if (px != null) MyCoverGate.check(px[2], px[3]) else listOf(MyCoverGate.Rule.SIZE)
+            val fails = if (mainPx != null) MyCoverGate.check(mainPx[2], mainPx[3]) else listOf(MyCoverGate.Rule.SIZE)
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(stringResource(R.string.cover_edit_cancel), white, Modifier) { close() }
                 BasicText(stringResource(R.string.cover_edit_title), Modifier.weight(1f), style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
@@ -151,37 +192,52 @@ fun CoverEditor(job: CoverEditJob, onClose: () -> Unit) {
                     // (the crop as it is at the tap, not as it was drawn last: a frame chosen a moment before counts; CI 145)
                     val now = box
                     val at = now?.px(pw, ph)
-                    if (now != null && at != null && MyCoverGate.check(at[2], at[3]).isEmpty()) { job.done(now); onClose() }
+                    if (now != null && at != null && MyCoverGate.check(at[2], at[3]).isEmpty()) {
+                        val both = job.doneBoth
+                        if (both != null) both(now, NarrowCrop.kept(now, alt, pw, ph)) else job.done(now)
+                        onClose()
+                    }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 when {
                     failed -> BasicText(stringResource(R.string.my_motion_refused_picture), style = TextStyle(fontSize = 15.sp, color = white))
                     p == null || b == null -> BasicText(stringResource(R.string.cover_edit_reading), style = TextStyle(fontSize = 15.sp, color = white.copy(alpha = 0.7f)))
-                    else -> Stage(p, b, moveSquare && MyCoverGate.shapeOf(px!![2], px[3]) == MyCoverGate.Shape.TALL) { box = it }
+                    else -> Stage(p, b, !onNarrow && moveSquare && MyCoverGate.shapeOf(px!![2], px[3]) == MyCoverGate.Shape.TALL, square = !onNarrow, set = setBox)
                 }
             }
             if (b != null && p != null) {
                 val shape = MyCoverGate.shapeOf(px!![2], px[3])
+                if (two) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                    Chip(stringResource(R.string.cover_edit_screen_main), screen == 0, Modifier.testTag("$TAG_COVER_EDIT_SCREEN:main")) { screen = 0 }
+                    Chip(stringResource(R.string.cover_edit_screen_narrow), screen == 1, Modifier.testTag("$TAG_COVER_EDIT_SCREEN:narrow")) {
+                        if (alt == null) box?.let { alt = NarrowCrop.default(it, pw, ph) ?: it }
+                        screen = 1
+                    }
+                }
                 Note(stringResource(when {
                     fails.isNotEmpty() -> R.string.cover_edit_small
+                    onNarrow -> R.string.cover_edit_note_narrow
                     shape == MyCoverGate.Shape.SQUARE -> R.string.cover_edit_note_square
                     shape == MyCoverGate.Shape.TALL -> R.string.cover_edit_note_tall
                     else -> R.string.cover_edit_note_wide
                 }), if (fails.isNotEmpty()) Color(0xFFE5484D) else white.copy(alpha = 0.75f))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val frames = if (job.squareOnly) listOf(Frame.SQUARE) else Frame.entries
+                    val frames = if (job.squareOnly) listOf(Frame.SQUARE) else if (onNarrow) listOf(Frame.TALL_3_4, Frame.TALL_9_16) else Frame.entries
                     val ratio = b.w(pw) / b.h(ph)
                     for (f in frames) {
                         val r = if (f == Frame.ORIGINAL) CropMath.original(pw, ph) else f.ratio
                         val on = kotlin.math.abs(ratio - r) < 0.01f && (f != Frame.ORIGINAL || Frame.entries.none { it != Frame.ORIGINAL && kotlin.math.abs(it.ratio - r) < 0.01f })
                         Chip(stringResource(f.label), on, Modifier.testTag(TAG_COVER_EDIT_SHAPE + ":" + f.name.lowercase())) {
-                            val c = box ?: b
-                            box = CropMath.fit(pw, ph, r, (c.l + c.r) / 2f, (c.t + c.b) / 2f, c.sq)
+                            val c = b
+                            val wasTall = !onNarrow && shape != MyCoverGate.Shape.TALL
+                            setBox(CropMath.fit(pw, ph, r, (c.l + c.r) / 2f, (c.t + c.b) / 2f, c.sq))
+                            // (a tall frame chosen for the first time: the narrow screens' crop starts again round it)
+                            if (wasTall && r < 1f) alt = null
                         }
                     }
-                    if (shape == MyCoverGate.Shape.TALL) Chip(stringResource(R.string.cover_edit_move_square), moveSquare, Modifier) { moveSquare = !moveSquare }
+                    if (!onNarrow && shape == MyCoverGate.Shape.TALL) Chip(stringResource(R.string.cover_edit_move_square), moveSquare, Modifier) { moveSquare = !moveSquare }
                 }
             }
         }
@@ -190,7 +246,7 @@ fun CoverEditor(job: CoverEditJob, onClose: () -> Unit) {
 
 /** The photo under its frame, with the scrim round the frame, its corners, and a tall frame's 대표 네모. */
 @Composable
-private fun Stage(pic: ImageBitmap, box: CropBox, squareMode: Boolean, set: (CropBox) -> Unit) {
+private fun Stage(pic: ImageBitmap, box: CropBox, squareMode: Boolean, square: Boolean = true, set: (CropBox) -> Unit) {
     val pw = pic.width; val ph = pic.height
     val current by rememberUpdatedState(box)
     val setNow by rememberUpdatedState(set)
@@ -234,7 +290,7 @@ private fun Stage(pic: ImageBitmap, box: CropBox, squareMode: Boolean, set: (Cro
                 drawLine(Color.White.copy(alpha = 0.22f), Offset(place.l, place.t + place.h * i / 3f), Offset(place.r, place.t + place.h * i / 3f), 1f)
             }
             val px = box.px(pw, ph)
-            if (MyCoverGate.shapeOf(px[2], px[3]) != MyCoverGate.Shape.SQUARE) {
+            if (square && MyCoverGate.shapeOf(px[2], px[3]) != MyCoverGate.Shape.SQUARE) {
                 val s = MyCoverGate.square(px[2], px[3], box.sq)
                 val k = place.w / px[2]
                 drawRect(if (squareMode) Color(0xFFFFD60A) else Color.White.copy(alpha = 0.85f), Offset(place.l + s[0] * k, place.t + s[1] * k), Size(s[2] * k, s[2] * k),

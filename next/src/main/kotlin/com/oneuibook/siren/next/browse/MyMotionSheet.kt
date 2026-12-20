@@ -86,12 +86,12 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
     fun closeAll() { app.coverEdit = null; app.myMotionAsk = null }
 
     /** The edit screen on [src], from [start]; "완료" crops and binds it. */
-    fun edit(src: String, start: CropBox?, album: Boolean) {
-        app.coverEdit = CoverEditJob(load = { store.srcPicture(src) }, start = start, squareOnly = false,
-            done = { box ->
+    fun edit(src: String, start: CropBox?, album: Boolean, startNarrow: CropBox? = null) {
+        // (3.6.1: a tall crop gets its narrow screens' crop beside it, CoverEditJob.doneBoth)
+        fun put(box: CropBox, narrow: CropBox?) {
                 scope.launch {
                     val put = withContext(Dispatchers.IO) {
-                        if (album || t == null) store.putPhotoAlbum(ask.artist, ask.album, ask.art, src, box, local) else store.putPhotoSong(t, src, box)
+                        if (album || t == null) store.putPhotoAlbum(ask.artist, ask.album, ask.art, src, box, local, narrow) else store.putPhotoSong(t, src, box, narrow)
                     }
                     when (put) {
                         MyMotionStore.Put.OK -> { app.browse.menu.say(R.string.my_cover_added); forAlbum = null; closeAll() }
@@ -99,8 +99,9 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
                         MyMotionStore.Put.NOT_STAGED -> status = ctx.getString(R.string.action_failed)
                     }
                 }
-            },
-            cancel = {})
+        }
+        app.coverEdit = CoverEditJob(load = { store.srcPicture(src) }, start = start, squareOnly = false,
+            done = { box -> put(box, null) }, cancel = {}, doneBoth = { box, narrow -> put(box, narrow) }, startNarrow = startNarrow)
     }
 
     fun take(uri: android.net.Uri?) {
@@ -188,7 +189,7 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
                 if (t != null) {
                     Heading(stringResource(R.string.my_motion_song))
                     Rows(songKind, songClip, songSquare,
-                        recrop = { store.photoOf(t, ask.artist, ask.album, forAlbum = false)?.let { edit(it.src, it.box, album = false) } },
+                        recrop = { store.photoOf(t, ask.artist, ask.album, forAlbum = false)?.let { edit(it.src, it.box, album = false, it.alt) } },
                         pick = { k -> pick(false, k) },
                         reset = { scope.launch { withContext(Dispatchers.IO) { store.unbindSong(t) }; app.browse.menu.say(R.string.my_cover_removed) } })
                 }
@@ -196,7 +197,7 @@ fun MyMotionSheet(app: SirenApp, ask: MyMotionAsk) {
                     Heading(stringResource(R.string.my_motion_album_of, ask.album))
                     // (the song's own clip already played above; the album's is not played twice)
                     Rows(albumKind, albumClip.takeIf { songClip == null }, albumSquare,
-                        recrop = { store.photoOf(t, ask.artist, ask.album, forAlbum = true, local = local)?.let { edit(it.src, it.box, album = true) } },
+                        recrop = { store.photoOf(t, ask.artist, ask.album, forAlbum = true, local = local)?.let { edit(it.src, it.box, album = true, it.alt) } },
                         pick = { k -> pick(true, k) },
                         reset = { scope.launch { withContext(Dispatchers.IO) { store.unbindAlbum(ask.artist, ask.album, local) }; app.browse.menu.say(R.string.my_cover_removed) } })
                 } else Note(stringResource(R.string.my_motion_no_album))

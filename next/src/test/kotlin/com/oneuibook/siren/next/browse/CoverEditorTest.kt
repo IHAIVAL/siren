@@ -40,13 +40,16 @@ class CoverEditorTest {
 
     private lateinit var act: ComponentActivity
     private var done: CropBox? = null
+    private var both: Pair<CropBox, CropBox?>? = null
     private var cancelled = false
     private var closed = false
 
-    private fun open(pw: Int = 2000, ph: Int = 1000, start: CropBox? = null, squareOnly: Boolean = false) {
-        done = null; cancelled = false; closed = false
+    private fun open(pw: Int = 2000, ph: Int = 1000, start: CropBox? = null, squareOnly: Boolean = false, twoCrops: Boolean = false,
+                     startNarrow: CropBox? = null) {
+        done = null; both = null; cancelled = false; closed = false
         val photo = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
-        val job = CoverEditJob(load = { photo }, start = start, squareOnly = squareOnly, done = { done = it }, cancel = { cancelled = true }, picture = photo)
+        val job = CoverEditJob(load = { photo }, start = start, squareOnly = squareOnly, done = { done = it }, cancel = { cancelled = true }, picture = photo,
+            doneBoth = if (twoCrops) { a, b -> both = a to b } else null, startNarrow = startNarrow)
         act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent { CoverEditor(job) { closed = true } }
         Frames.work()
@@ -189,5 +192,44 @@ class CoverEditorTest {
         croppingAgainStartsWhereItWas()
         aSquareOnlyJobOffersTheSquareAlone()
         theFrameIsClearAndTheRestDimmed()
+    }
+
+    /**
+     * 3.6.1 (user 12-20 "폴드 메인에선 3:4가, 커버에선 9:16이 더 잘받는데 이거까지 모두 고려한 커팅"): a tall crop shows the two
+     * screens' tabs; untouched, the narrow screens get 9:16 round the main crop's middle; that tab's own frame and moves are
+     * its own; a square crop has no tabs and no second crop; cropping again starts from both.
+     */
+    @Test fun aTallCropHasACropForTheNarrowScreens() {
+        open(pw = 1800, ph = 3600, twoCrops = true)
+        assertNull("no tabs for a square", tagged("$TAG_COVER_EDIT_SCREEN:narrow"))
+        tap("$TAG_COVER_EDIT_SHAPE:tall_3_4")
+        assertNotNull("tabs for a tall crop", tagged("$TAG_COVER_EDIT_SCREEN:narrow"))
+        tap(TAG_COVER_EDIT_DONE)
+        val (main, alt) = both!!
+        assertNull(done)
+        near(main.w(1800) / main.h(3600), 3f / 4f)
+        near(alt!!.w(1800) / alt.h(3600), 9f / 16f)
+        near((alt.t + alt.b) / 2f, (main.t + main.b) / 2f, 0.02f)
+
+        open(pw = 1800, ph = 3600, twoCrops = true)
+        tap("$TAG_COVER_EDIT_SHAPE:tall_3_4")
+        tap("$TAG_COVER_EDIT_SCREEN:narrow")
+        tap("$TAG_COVER_EDIT_SHAPE:tall_3_4")
+        tap("$TAG_COVER_EDIT_SCREEN:main")
+        tap("$TAG_COVER_EDIT_SHAPE:tall_9_16")
+        tap(TAG_COVER_EDIT_DONE)
+        val (m2, a2) = both!!
+        near(m2.w(1800) / m2.h(3600), 9f / 16f)
+        near(a2!!.w(1800) / a2.h(3600), 3f / 4f)
+
+        open(pw = 1800, ph = 3600, twoCrops = true)
+        tap(TAG_COVER_EDIT_DONE)
+        assertNull("a square: no second crop", both!!.second)
+
+        val start = CropMath.fit(1800, 3600, 3f / 4f)
+        val startN = CropMath.fit(1800, 3600, 9f / 16f, cy = 0.3f)
+        open(pw = 1800, ph = 3600, start = start, twoCrops = true, startNarrow = startN)
+        tap(TAG_COVER_EDIT_DONE)
+        assertEquals(startN, both!!.second)
     }
 }

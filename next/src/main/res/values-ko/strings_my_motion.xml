@@ -70,4 +70,8 @@
     <string name="my_cover_shape_photo_wide">사진, 가로</string>
     <string name="my_cover_shape_video_square">영상, 정사각형</string>
     <string name="my_cover_shape_video_tall">영상, 세로</string>
+    <!-- 3.6.1: a tall photo's two crops, by screen -->
+    <string name="cover_edit_screen_main">펼친 화면·태블릿</string>
+    <string name="cover_edit_screen_narrow">커버 화면·폰</string>
+    <string name="cover_edit_note_narrow">폰과 접은 커버 화면에서는 이 부분이, 펼친 화면과 태블릿에서는 다른 쪽이 나와요.</string>
 </resources>
