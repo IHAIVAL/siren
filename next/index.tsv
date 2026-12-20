@@ -110,3 +110,4 @@
 147	3.5.0	2aac6e7	2026-12-19T21:02:41Z	siren-3.5.0-b147-2aac6e7.apk	3.5.0: VERSION (3.4.0 widget + now-playing bar 1-5 from cyxxxj)
 150	3.3.0	8bf09e9	2026-12-19T23:16:17Z	siren-3.3.0-b150-8bf09e9.apk	3.3.0: edit screen test: a corner drag only has to make the frame wider than square (CI 149 got 1.04 for the drag)
 151	3.5.1	cf9591e	2026-12-20T04:19:36Z	siren-3.5.1-b151-cf9591e.apk	3.5.1: VERSION
+153	3.6.0	1a897ed	2026-12-20T07:56:07Z	siren-3.6.0-b153-1a897ed.apk	3.6.0: ＋ and the queue button stand on the middle of the title's letters, not its line's: a title with Japanese or Korean in it is laid on that font's taller line and its letters sat ~2dp under where ＋ stood (user 12-20 "제목줄이랑 위아래도 안맞지 않나?", measured 5.5px on 폴드 울트라)
