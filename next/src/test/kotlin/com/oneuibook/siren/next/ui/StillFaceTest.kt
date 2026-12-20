@@ -140,4 +140,36 @@ class StillFaceTest {
                 (a shr sh and 255).toFloat(), (z shr sh and 255).toFloat(), 8f)
         }
     }
+
+    /**
+     * 3.6.1 (user 12-20 "블러랑 커버 사이 선 보여?", 폴드 울트라 split: a light hairline at a tall photo's foot, and at a
+     * clip's over the strip): every soft band reaches past the picture's edge, so the picture's last row of pixels, rounded
+     * apart from the band's, is under the band's whole glow; a side on the stage's edge is not reached past.
+     */
+    @Test fun theSoftBandsReachPastThePictureEdges() {
+        val fit = LBox(40.4f, 40.3f, 360.2f, 609.7f)
+        val bands = edgeBands(fit, pane, 19f, 34f)
+        val foot = bands.single { it.side == Side.FOOT }.at
+        assertTrue("foot band past the foot ${foot}", foot.b >= fit.b + 1f && foot.t <= fit.b - 34f + 0.01f)
+        assertTrue("foot band round the side bands' corners", foot.l <= fit.l - 1f && foot.r >= fit.r + 1f)
+        assertTrue(bands.single { it.side == Side.LEFT }.at.l <= fit.l - 1f)
+        assertTrue(bands.single { it.side == Side.RIGHT }.at.r >= fit.r + 1f)
+        val top = bands.single { it.side == Side.TOP }.at
+        assertTrue("top band past the top ${top}", top.t <= fit.t - 1f && top.b >= fit.t + 19f - 0.01f)
+        // (a picture as wide as the stage from its top: only the foot, not past the stage's sides)
+        val wide = edgeBands(LBox(0f, 0f, 400f, 600f), pane, 19f, 34f)
+        assertEquals(listOf(Side.FOOT), wide.map { it.side })
+        assertEquals(0f, wide[0].at.l, 0f); assertEquals(400f, wide[0].at.r, 0f)
+    }
+
+    /** 3.6.1 (user 12-20 "위쪽 미러도 있어야할듯"): a photo standing under the pane's top has the glow above it and a soft top. */
+    @Test fun aPhotoUnderThePanesTopMeltsIntoTheGlowAbove() {
+        val c = Still(File(System.getProperty("java.io.tmpdir"), "stillface_top.jpg"))
+        val s = show(c)
+        val b = render { StillFace(s, c, s.still(c)!!, pc, pane, pane, { 1f }, glow = true) }
+        val over = b.getPixel(200, 20)
+        assertTrue("the glow above the photo: ${Integer.toHexString(over)}", over != ground && (over shr 16 and 255) > (over and 255))
+        val a = b.getPixel(200, 38); val z = b.getPixel(200, 44)
+        assertTrue("soft top: ${Integer.toHexString(a)} / ${Integer.toHexString(z)}", kotlin.math.abs(lum(a) - lum(z)) < 40f)
+    }
 }

@@ -737,7 +737,8 @@ internal fun Modifier.fadeEdges(fit: LBox, stage: LBox, band: Float, foot: Float
     val footOn = fit.b < stage.b - 0.5f
     val leftOn = fit.l > stage.l + 0.5f
     val rightOn = fit.r < stage.r - 0.5f
-    if (!footOn && !leftOn && !rightOn) return this
+    val topOn = fit.t > stage.t + 0.5f
+    if (!footOn && !leftOn && !rightOn && !topOn) return this
     return this.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val keep = SOFT_STOPS.map { (x, a) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = 1f - a) }.toTypedArray()
@@ -749,6 +750,8 @@ internal fun Modifier.fadeEdges(fit: LBox, stage: LBox, band: Float, foot: Float
                 topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - f), size = androidx.compose.ui.geometry.Size(size.width, f), blendMode = dst)
         }
         val b = band * density
+        if (topOn) drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(*fromLeft, startY = 0f, endY = b),
+            size = androidx.compose.ui.geometry.Size(size.width, b), blendMode = dst)
         if (leftOn) drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*fromLeft, startX = 0f, endX = b),
             size = androidx.compose.ui.geometry.Size(b, size.height), blendMode = dst)
         if (rightOn) drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*keep, startX = size.width - b, endX = size.width),
@@ -769,10 +772,38 @@ fun CanvasEdges(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox, pane: LB
 /** The soft bands at [fit]'s edges inside [stage], each [glow] drawn over [pane] and faded in from the picture. */
 @Composable
 private fun Edges(fit: LBox, k: () -> Float, stage: LBox, pane: LBox, band: Float, foot: Float, glow: DrawScope.(android.graphics.RectF, Float) -> Unit) {
-    if (fit.b < stage.b - 0.5f) SoftBand(LBox(fit.l, fit.b - foot, fit.r, fit.b), pane, k, Side.FOOT, glow)
-    if (fit.l > stage.l + 0.5f) SoftBand(LBox(fit.l, fit.t, fit.l + band, minOf(fit.b, stage.b)), pane, k, Side.LEFT, glow)
-    if (fit.r < stage.r - 0.5f) SoftBand(LBox(fit.r - band, fit.t, fit.r, minOf(fit.b, stage.b)), pane, k, Side.RIGHT, glow)
+    for (e in edgeBands(fit, stage, band, foot)) SoftBand(e.at, pane, k, e.side, glow, EDGE_PAD)
 }
+
+/** One soft band: its box (past the picture's edge by [EDGE_PAD] on its outer side) and which edge it is on. */
+internal class EdgeBand(val at: LBox, val side: Side)
+
+/**
+ * The soft bands at [fit]'s edges inside [stage] ([band] wide at the sides and the top, [foot] at the foot); an edge on the
+ * stage's own edge has none.
+ *  - 3.6.1 (user 12-20 "블러랑 커버 사이 선 보여?"): each band reaches [EDGE_PAD] past the picture's edge, its glow whole
+ *    there. The picture's box and the band's are rounded to pixels apart (offset and size each), and the picture's last
+ *    row of pixels showed as a light line between the band and the glow. Sideways only where that side has a band.
+ *  - 3.6.1 (user 12-20 "위쪽 미러도 있어야할듯"): a picture standing under the stage's top (a user's tall cover photo from
+ *    the cover's top, a clip the position setting moved down) melts into the glow above it as at its foot; it had a hard
+ *    top edge.
+ */
+internal fun edgeBands(fit: LBox, stage: LBox, band: Float, foot: Float): List<EdgeBand> {
+    val p = EDGE_PAD
+    val leftOn = fit.l > stage.l + 0.5f
+    val rightOn = fit.r < stage.r - 0.5f
+    val fl = if (leftOn) fit.l - p else fit.l
+    val fr = if (rightOn) fit.r + p else fit.r
+    val out = ArrayList<EdgeBand>(4)
+    if (fit.b < stage.b - 0.5f) out += EdgeBand(LBox(fl, fit.b - foot, fr, fit.b + p), Side.FOOT)
+    if (fit.t > stage.t + 0.5f) out += EdgeBand(LBox(fl, fit.t - p, fr, fit.t + band), Side.TOP)
+    if (leftOn) out += EdgeBand(LBox(fit.l - p, fit.t, fit.l + band, minOf(fit.b, stage.b)), Side.LEFT)
+    if (rightOn) out += EdgeBand(LBox(fit.r - band, fit.t, fit.r + p, minOf(fit.b, stage.b)), Side.RIGHT)
+    return out
+}
+
+/** 3.6.1: how far (dp) a soft band reaches past the picture's edge, the glow whole there (more than a pixel's rounding). */
+internal const val EDGE_PAD = 1.5f
 
 /**
  * 3.6.0 item 4 (user 12-20 "플래토 껐을때 전환효과 이상"): a picture of a clip standing where its clip stands, as the clip
@@ -818,20 +849,28 @@ fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBi
 }
 
 /** Which edge of the clip a soft band is on: the glow is whole at that edge. */
-internal enum class Side { FOOT, LEFT, RIGHT }
+internal enum class Side { FOOT, LEFT, RIGHT, TOP }
 
 @Composable
-private fun SoftBand(at: LBox, pane: LBox, k: () -> Float, side: Side, glow: DrawScope.(android.graphics.RectF, Float) -> Unit) {
+private fun SoftBand(at: LBox, pane: LBox, k: () -> Float, side: Side, glow: DrawScope.(android.graphics.RectF, Float) -> Unit,
+                     /** dp of [at] past the picture's edge (at its outer side): the glow whole over it. */
+                     pad: Float = 0f) {
     val paneR = remember { android.graphics.RectF() }
     Canvas(Modifier.placeTop(at).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
         paneR.set((pane.l - at.l) * density, (pane.t - at.t) * density, (pane.r - at.l) * density, (pane.b - at.t) * density)
         glow(paneR, k())
         val stops = when (side) {
-            Side.LEFT -> SOFT_STOPS.map { (x, a) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = 1f - a) }
+            Side.LEFT, Side.TOP -> SOFT_STOPS.map { (x, a) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = 1f - a) }
             else -> SOFT_STOPS.map { (x, a) -> x to androidx.compose.ui.graphics.Color.Black.copy(alpha = a) }
         }.toTypedArray()
-        val brush = if (side == Side.FOOT) androidx.compose.ui.graphics.Brush.verticalGradient(*stops)
-            else androidx.compose.ui.graphics.Brush.horizontalGradient(*stops)
+        val pd = pad * density
+        // (the gradient over the band on the picture; past the picture's edge the glow stays whole, as the stops end there)
+        val brush = when (side) {
+            Side.FOOT -> androidx.compose.ui.graphics.Brush.verticalGradient(*stops, startY = 0f, endY = size.height - pd)
+            Side.LEFT -> androidx.compose.ui.graphics.Brush.horizontalGradient(*stops, startX = pd, endX = size.width)
+            Side.RIGHT -> androidx.compose.ui.graphics.Brush.horizontalGradient(*stops, startX = 0f, endX = size.width - pd)
+            Side.TOP -> androidx.compose.ui.graphics.Brush.verticalGradient(*stops, startY = pd, endY = size.height)
+        }
         drawRect(brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
     }
 }
