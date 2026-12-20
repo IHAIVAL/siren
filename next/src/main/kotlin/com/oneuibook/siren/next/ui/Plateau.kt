@@ -268,9 +268,11 @@ fun Plateau(
         val titleText = s.track?.title.orEmpty()
         Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title", flow = true)
         // (b83 item 1: the raised block has the quality on the artist's row, right after the name, dimmer; the name keeps
-        // its room and the quality is shortened first, or left out when under QUALITY_MIN dp is left)
+        // its room and the quality is shortened first, or left out when under QUALITY_MIN dp is left. 3.6.0: its own part,
+        // QUALITY_NAME, that fades in there while the row's QUALITY fades out on its row: nothing crosses the name)
         val qualityItem = rows[Part.QUALITY]
-        val qualityOnArtist = PlateauRows.qualityOnArtist(artistItem.box, qualityItem.box)
+        val qualityNameItem = rows[Part.QUALITY_NAME]
+        val qualityOnArtist = qualityNameItem.alpha > 0.01f
         val artistShown = if (!qualityOnArtist || nameLayout == null) artistItem else {
             val textW = if (nameLayout.hasVisualOverflow) artistItem.box.w else minOf(artistItem.box.w, nameLayout.size.width / densityNow)
             artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
@@ -289,17 +291,22 @@ fun Plateau(
         Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
         // (2.0.1: on the light plateau the quality line is as dark as the artist line, it was as faint as the times)
         val qualityInk = if (dark) small else fg.copy(alpha = maxOf(small.alpha, 0.7f))
-        val qualityShown = if (!qualityOnArtist) qualityItem else {
+        val qualityNameShown = if (!qualityOnArtist) qualityNameItem.copy(alpha = 0f) else {
             val l = artistShown.box.r + PlateauRows.QUALITY_GAP
-            if (artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityItem.copy(alpha = 0f)
-            else qualityItem.copy(box = LBox(l, artistItem.box.t, artistItem.box.r, artistItem.box.b))
+            if (artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityNameItem.copy(alpha = 0f)
+            else qualityNameItem.copy(box = LBox(l, artistItem.box.t, artistItem.box.r, artistItem.box.b))
         }
         // (b105 item 10, user "재생처 표시 글자로 하지 말고 걍 로고로 하면 되잖아": where the song plays from is the
         // service's round mark at the line's head, its name only for TalkBack)
-        FitLabel(Quality.line(s), qualityShown, if (qualityOnArtist) fg.copy(alpha = 0.5f) else qualityInk, shadow,
-            center = if (qualityOnArtist) 0f else 1f - compact, onClick = actions::quality,
-            look = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk),
-            logo = Quality.source(s), logoName = playingFrom(s))
+        val qualityText = Quality.line(s)
+        val qualityLook = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk)
+        val qualityLogo = Quality.source(s)
+        val qualityFrom = playingFrom(s)
+        // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
+        FitLabel(qualityText, qualityItem, qualityInk, shadow, center = 1f - compact, onClick = actions::quality,
+            look = qualityLook, logo = qualityLogo, logoName = qualityFrom)
+        FitLabel(qualityText, qualityNameShown, fg.copy(alpha = 0.5f), shadow, center = 0f, onClick = actions::quality,
+            look = qualityLook, logo = qualityLogo, logoName = qualityFrom)
         OutputChip(output, deviceItem.copy(box = LBox(maxOf(deviceItem.box.l, deviceItem.box.r - deviceW), deviceItem.box.t, deviceItem.box.r, deviceItem.box.b)),
             small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.appLiked == true, fg, actions)

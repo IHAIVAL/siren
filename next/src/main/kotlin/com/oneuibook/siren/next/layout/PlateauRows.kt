@@ -12,7 +12,13 @@ package com.oneuibook.siren.next.layout
  * The full card is the old app's, per layout ([classic]); the compact and raised forms are the rewrite plan's (§3.1).
  */
 object PlateauRows {
-    enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, LYRIC, QUEUE }
+    /**
+     * [QUALITY]: the quality on its own row (centred, whole); [QUALITY_NAME]: the quality right after the artist's name,
+     * dimmer, shortened first (the raised block and the small plateau, b83 item 1). Two parts, so a movement between the
+     * forms fades one out and the other in where each stands (3.6.0, user 12-20 "올릴때 음질표시 좀 튀는거": one part
+     * slid across the name and jumped after it in the last frame).
+     */
+    enum class Part { TITLE, ARTIST, ACTIONS, BAR, ELAPSED, QUALITY, QUALITY_NAME, REMAIN, DEVICE, SHUFFLE, PREV, PLAY, NEXT, REPEAT, LYRIC, QUEUE }
 
     /** [sp]: the text size of a text part (0: none). */
     data class Item(val box: Box, val alpha: Float, val sp: Float = 0f)
@@ -217,6 +223,8 @@ object PlateauRows {
         fun bare(f: Form, artist: Box, right: Float, sp: Float = DEVICE_SP) {
             val a = m.getValue(Part.ACTIONS)
             if (f.bare) put(Part.QUEUE, a.box.offset(-a.box.h, 0f), sp = ACTION_DP) else hidden(Part.QUEUE, a.box.offset(-a.box.h, 0f))
+            // (a form without the quality after the artist's name has it hidden on the artist's row)
+            if (Part.QUALITY_NAME !in m) m[Part.ARTIST]?.let { a -> put(Part.QUALITY_NAME, a.box, 0f, sp = a.box.h * LABEL_SP) }
             val dev = Box(artist.l + (right - artist.l) * DEVICE_FROM, artist.t, right, artist.b)
             if (f.bare) put(Part.DEVICE, dev, sp = sp) else hidden(Part.DEVICE, dev)
         }
@@ -366,7 +374,7 @@ object PlateauRows {
     private fun defaultSp(p: Part, b: Box): Float = when (p) {
         Part.TITLE -> b.h * TITLE_SP
         Part.ARTIST -> b.h * ARTIST_SP
-        Part.ELAPSED, Part.REMAIN, Part.QUALITY, Part.DEVICE -> b.h * LABEL_SP
+        Part.ELAPSED, Part.REMAIN, Part.QUALITY, Part.QUALITY_NAME, Part.DEVICE -> b.h * LABEL_SP
         Part.LYRIC -> b.h * LYRIC_SP
         Part.PLAY -> PLAY_DP
         Part.PREV, Part.NEXT -> SKIP_DP
@@ -425,7 +433,7 @@ object PlateauRows {
         put(Part.TITLE, Box(PAD, row - half, right, row - half + titleH))
         val artist = Box(PAD, row - half + titleH, right, row + half)
         put(Part.ARTIST, artist)
-        put(Part.QUALITY, artist, sp = artist.h * LABEL_SP)
+        put(Part.QUALITY_NAME, artist, sp = artist.h * LABEL_SP)
         actions(row, 40f, 0f)
         val line = MINI_LINE - up
         bar(line)
@@ -445,11 +453,10 @@ object PlateauRows {
         // (b32, user "곡 정보, 다음재생 띄울때 가사를 플래토 안에 놓지 말것(.20.0 참조)": the background from the title's row
         // to the times, the lyric line above it on its own, as the old block's line stood on the cover)
         rows(MINI_H - up, 0f, MINI_FACE - up)
+        // (the quality's own row is not in the raised block: hidden where the times are, as they are)
+        put(Part.QUALITY, Box(PAD + 64f, line + 4f, w - PAD - 64f, line + 24f), 0f, sp = 20f * LABEL_SP)
     }
 
-    /** b83 item 1: the quality stands on the artist's row (the raised block): its box is the artist's. */
-    fun qualityOnArtist(artist: Box, quality: Box): Boolean =
-        kotlin.math.abs(artist.t - quality.t) < 1f && kotlin.math.abs(artist.l - quality.l) < 1f && kotlin.math.abs(artist.b - quality.b) < 1f
     /** b83 item 1: the gap after the artist's name and the least room the quality is drawn in (dp). */
     const val QUALITY_GAP = 8f
     const val QUALITY_MIN = 36f

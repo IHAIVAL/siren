@@ -57,9 +57,9 @@ class PlateauRowsTest {
             assertEquals(PlateauRows.COMPACT_H, r.height, 0.01f)
             assertEquals("the raised block from its face down", (raised.height - raised.face) * k, r.height, 0.01f)
             assertEquals("no lyric line over it: its face at the top", 0f, r.face, 0f)
-            for (p in listOf(Part.TITLE, Part.ARTIST, Part.QUALITY, Part.PREV, Part.PLAY, Part.NEXT, Part.BAR)) assertEquals(p.name, 1f, r[p].alpha, 0f)
-            for (p in listOf(Part.DEVICE, Part.SHUFFLE, Part.REPEAT, Part.ELAPSED, Part.REMAIN, Part.LYRIC)) assertEquals(p.name, 0f, r[p].alpha, 0f)
-            assertTrue("the quality on the artist's row", PlateauRows.qualityOnArtist(r[Part.ARTIST].box, r[Part.QUALITY].box))
+            for (p in listOf(Part.TITLE, Part.ARTIST, Part.QUALITY_NAME, Part.PREV, Part.PLAY, Part.NEXT, Part.BAR)) assertEquals(p.name, 1f, r[p].alpha, 0f)
+            for (p in listOf(Part.DEVICE, Part.SHUFFLE, Part.REPEAT, Part.ELAPSED, Part.REMAIN, Part.LYRIC, Part.QUALITY)) assertEquals(p.name, 0f, r[p].alpha, 0f)
+            assertEquals("the quality on the artist's row", r[Part.ARTIST].box, r[Part.QUALITY_NAME].box)
             // (every part where the raised block has it, scaled from the face)
             for (p in listOf(Part.TITLE, Part.ARTIST, Part.PREV, Part.PLAY, Part.NEXT, Part.BAR)) {
                 val a = raised[p].box; val b = r[p].box
@@ -161,19 +161,22 @@ class PlateauRowsTest {
         // (the glyphs shrink with their buttons: 48 and 36dp by 68 × 0.62 / 88)
         assertEquals(48f * 1.15f * 68f * 0.62f / 88f, r[Part.PLAY].sp, 0.01f)
         assertEquals(36f * 1.15f * 68f * 0.62f / 88f, r[Part.PREV].sp, 0.01f)
-        for (p in listOf(Part.LYRIC, Part.TITLE, Part.ARTIST, Part.BAR, Part.QUALITY, Part.PREV, Part.PLAY, Part.NEXT))
+        for (p in listOf(Part.LYRIC, Part.TITLE, Part.ARTIST, Part.BAR, Part.QUALITY_NAME, Part.PREV, Part.PLAY, Part.NEXT))
             assertEquals(p.name, 1f, r[p].alpha, 0f)
-        for (p in listOf(Part.SHUFFLE, Part.REPEAT, Part.ACTIONS, Part.DEVICE, Part.ELAPSED, Part.REMAIN)) assertEquals(p.name, 0f, r[p].alpha, 0f)
-        // (the quality on the artist's row, after the name: Plateau places it from the name's end)
-        assertTrue(PlateauRows.qualityOnArtist(r[Part.ARTIST].box, r[Part.QUALITY].box))
-        assertFalse(PlateauRows.qualityOnArtist(PlateauRows.of(395f, 0f)[Part.ARTIST].box, PlateauRows.of(395f, 0f)[Part.QUALITY].box))
+        for (p in listOf(Part.SHUFFLE, Part.REPEAT, Part.ACTIONS, Part.DEVICE, Part.ELAPSED, Part.REMAIN, Part.QUALITY)) assertEquals(p.name, 0f, r[p].alpha, 0f)
+        // (the quality on the artist's row, after the name: Plateau places it from the name's end; the full card has it on
+        // its own row and none after the name)
+        assertEquals(r[Part.ARTIST].box, r[Part.QUALITY_NAME].box)
+        val full = PlateauRows.of(395f, 0f)
+        assertEquals(1f, full[Part.QUALITY].alpha, 0f)
+        assertEquals(0f, full[Part.QUALITY_NAME].alpha, 0f)
         // top to bottom: lyric pill, title row with the small transport at its right, artist + quality, bar
         assertTrue(r[Part.LYRIC].box.b <= r[Part.TITLE].box.t)
         assertEquals(r[Part.TITLE].box.t, r[Part.PLAY].box.cy - (34f + 21f) / 2, 0.01f)
         assertTrue(r[Part.TITLE].box.r <= r[Part.PREV].box.l)
         assertTrue(r[Part.ARTIST].box.b <= r[Part.BAR].box.cy)
         assertTrue(r[Part.BAR].box.cy < r[Part.ELAPSED].box.t)
-        assertEquals(r[Part.ARTIST].box.cy, r[Part.QUALITY].box.cy, 0.01f)
+        assertEquals(r[Part.ARTIST].box.cy, r[Part.QUALITY_NAME].box.cy, 0.01f)
         assertEquals(395f - 38f, r[Part.NEXT].box.cx, 0.01f)
         assertTrue(r[Part.PREV].box.r <= r[Part.PLAY].box.l && r[Part.PLAY].box.r <= r[Part.NEXT].box.l)
     }
@@ -197,6 +200,37 @@ class PlateauRowsTest {
         val r = PlateauRows.of(395f, 0f, f)
         assertEquals(176f + PlateauRows.PHONE_SIDE_ROOM, r.height, 0f)
         assertTrue(r[Part.PLAY].box.b <= r.height)
+    /**
+     * 3.6.0 (user 12-20 "올릴때 음질표시 좀 튀는거"): raising the block, the quality on its own row fades out where it is and
+     * the one after the artist's name fades in on that row; the shown one never crosses the artist's row, never both at
+     * once, and no step of 0.05 makes a visible one jump.
+     */
+    @Test fun qualityNeverCrossesTheArtistWhileRaising() {
+        val forms = listOf(PlateauRows.Form(), PlateauRows.Form(Classic.Form.TWO_COL), PlateauRows.Form(Classic.Form.BLEED, cover = true),
+            PlateauRows.Form(Classic.Form.STAGE, h = 214f))
+        for (f in forms) for (w in floatArrayOf(353f, 395f, 544f)) {
+            var last: PlateauRows.Rows? = null
+            for (i in 0..20) {
+                val k = i / 20f
+                val r = PlateauRows.of(w, k, f)
+                val q = r[Part.QUALITY]; val qn = r[Part.QUALITY_NAME]; val a = r[Part.ARTIST]
+                assertFalse("$f w=$w k=$k: both shown", q.alpha > 0.01f && qn.alpha > 0.01f)
+                if (q.alpha > 0.01f) assertTrue("$f w=$w k=$k: the row's quality over the artist", q.box.t >= a.box.b - 0.01f || q.box.b <= a.box.t + 0.01f)
+                if (qn.alpha > 0.01f) assertEquals("$f w=$w k=$k: after the name, on its row", a.box.cy, qn.box.cy, 0.01f)
+                last?.let { p ->
+                    for (part in listOf(Part.QUALITY, Part.QUALITY_NAME)) {
+                        val x = p[part]; val y = r[part]
+                        if (x.alpha > 0.01f && y.alpha > 0.01f) {
+                            assertTrue("$f w=$w k=$k $part moved ${y.box.cy - x.box.cy}", kotlin.math.abs(y.box.cy - x.box.cy) < 6f)
+                            assertTrue("$f w=$w k=$k $part alpha", kotlin.math.abs(y.alpha - x.alpha) <= 0.13f)
+                        }
+                    }
+                }
+                last = r
+            }
+        }
+    }
+
         // (old ctrlY − seekY = 46; the bar's drawn line is 3dp under seekY on the wide card, see PlateauRows.WIDE_LINE)
         // (0.0.7 feedback 15: PHONE_SIDE_ROOM more between them than old, so ⏯'s glyph keeps clear of the times row)
         assertEquals(46f + PlateauRows.PHONE_SIDE_ROOM - PlateauRows.WIDE_LINE, r[Part.PLAY].box.cy - r[Part.BAR].box.cy, 0.01f)
