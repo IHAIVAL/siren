@@ -58,7 +58,9 @@ class TourTest {
             assertFalse(News.shouldAutoShow(f.prefs, "3.6"))
             assertTrue("the next version's page", News.shouldAutoShow(f.prefs, "3.7"))
         } finally { News.autoInTests = false }
-        assertEquals(5, News.DECK.titles.size)
+        // (3.7.0 S5: the settings' new groups first, 3.6's five after it)
+        assertEquals(6, News.DECK.titles.size)
+        assertEquals(com.oneuibook.siren.next.R.string.news_6_t, News.DECK.titles.first())
         assertEquals(News.DECK.titles.size, News.DECK.bodies.size)
         assertEquals(News.DECK.titles.size, News.DECK.icons.size)
         val (card, _, open) = News.DECK.action!!

@@ -51,6 +51,8 @@
     <string name="news_title">새 기능</string>
     <string name="tour_decor_title">꾸미기 한눈에 보기</string>
     <string name="news_decor">꾸미기 한눈에 보기</string>
+    <string name="news_6_t">설정 정리</string>
+    <string name="news_6_b">화면 모양을 바꾸는 설정은 이제 설정 &gt; 화면 꾸미기에 모여 있어요(플레이어 화면, 커버와 영상, 홈·탐색 화면, 하단바, 위젯). 플레이어 화면 페이지 위쪽의 작은 플레이어가 스위치를 바꾸는 대로 바로 바뀌어요. 새로 생긴 것: 버튼 아래 음량바, 플래토 판의 커버 빛 스위치.</string>
     <string name="news_1_t">커버 편집</string>
     <string name="news_1_b">플레이어 ⋮ &gt; 커버 편집으로 내 사진이나 영상을 곡이나 앨범의 커버로 넣어요. 자르기 화면에서 옮기고 확대해요. 세로 사진은 Canvas 자리에 꽉 차게(펼친 화면용과 폰·커버 화면용을 따로 자르고, 처음엔 3:4와 9:16), 가로 사진은 넓은 화면에서 양옆까지 이어져요. 내 기기 음악 앨범에 넣은 커버는 목록과 앨범 페이지에도 나와요.</string>
     <string name="news_2_t">플레이어 모양</string>

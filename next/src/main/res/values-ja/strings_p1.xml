@@ -51,6 +51,8 @@
     <string name="news_title">新機能</string>
     <string name="tour_decor_title">カスタマイズをひと目で</string>
     <string name="news_decor">カスタマイズをひと目で</string>
+    <string name="news_6_t">設定の整理</string>
+    <string name="news_6_b">見た目を変える設定は 設定 &gt; 見た目 にまとめました(プレーヤー画面、カバーと動画、ホームと探索、下部バー、ウィジェット)。プレーヤー画面のページ上部の小さなプレーヤーは、スイッチを切り替えるとすぐに変わります。新しく追加：ボタンの下の音量バー、操作カードのカバーの光のスイッチ。</string>
     <string name="news_1_t">カバー編集</string>
     <string name="news_1_b">プレーヤーの ⋮ &gt; カバー編集で、自分の写真や動画を曲やアルバムのジャケットにできます。切り抜き画面で動かして拡大します。縦長の写真は Canvas の場所いっぱいに(展開画面用とスマホ・カバー画面用に別々に切り抜き、最初は 3:4 と 9:16)、横長の写真は広い画面で左右までつながります。端末の音楽のアルバムに入れたジャケットは、一覧とアルバムページにも出ます。</string>
     <string name="news_2_t">プレーヤーの見た目</string>

@@ -154,12 +154,13 @@ object News {
 
     fun markSeen(prefs: SharedPreferences, current: String = CURRENT) = prefs.edit().putString(PREF_SEEN, current).apply()
 
+    // (3.7.0 S5: the settings' new groups first; 3.6's cards after it, as an update from before 3.6 has not seen them)
     val DECK = Tour.Deck(
-        listOf(BIcon.ALBUM, BIcon.APPEARANCE, BIcon.HOME, BIcon.LYRICS, BIcon.SLIDERS),
-        listOf(R.string.news_1_t, R.string.news_2_t, R.string.news_3_t, R.string.news_4_t, R.string.news_5_t),
-        listOf(R.string.news_1_b, R.string.news_2_b, R.string.news_3_b, R.string.news_4_b, R.string.news_5_b),
+        listOf(BIcon.SLIDERS, BIcon.ALBUM, BIcon.APPEARANCE, BIcon.HOME, BIcon.LYRICS, BIcon.SLIDERS),
+        listOf(R.string.news_6_t, R.string.news_1_t, R.string.news_2_t, R.string.news_3_t, R.string.news_4_t, R.string.news_5_t),
+        listOf(R.string.news_6_b, R.string.news_1_b, R.string.news_2_b, R.string.news_3_b, R.string.news_4_b, R.string.news_5_b),
         signIn = false, done = { m -> markSeen(m.prefs) },
-        action = Triple(4, R.string.news_decor) { m -> m.open(Route.Settings("decor")) })
+        action = Triple(5, R.string.news_decor) { m -> m.open(Route.Settings("decor")) })
 }
 
 @Composable
