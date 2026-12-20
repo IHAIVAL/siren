@@ -222,7 +222,9 @@ object ClipPlace {
                /** The split pane beside the pages (not the full window it expands to): [CanvasFit.splitZoom] applies. */
                val split: Boolean = false,
                /** One column of two ([CanvasFit.placed]'s inColumn). */
-               val inColumn: Boolean = false)
+               val inColumn: Boolean = false,
+               /** The cover's box there (the content's coordinates): a still photo's top ([stillCol]). */
+               val cover: Box? = null)
 
     /** The resting ends round [p]: [now] where it is at rest, else each laid out by [layout]. */
     fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout,
@@ -230,14 +232,26 @@ object ClipPlace {
         val r = if (q == p) now else layout(q)
         val o = r.content
         val col = (r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h)
-        Rest(col, r.plateau.offset(-o.l, -o.t), wt, split = q.expand < 0.5f, inColumn = col.w < o.w - 1f)
+        Rest(col, r.plateau.offset(-o.l, -o.t), wt, split = q.expand < 0.5f, inColumn = col.w < o.w - 1f, cover = r.cover.offset(-o.l, -o.t))
     }
+
+    /**
+     * 3.6.1 (user 12-20 "커스텀 커버 3:4이미지인데 맨 위부터 시작하네. 위쪽 미러도 있어야할듯"): the column a user's own
+     * tall cover photo (a still with no clip) is placed in: from the cover's top down, so it stands where the cover
+     * stands with the glow above it as the cover has its mirror (폴드 울트라 split pane: 39dp down, was the pane's top
+     * under the status bar). A clip keeps the stage's top (F1).
+     */
+    fun stillCol(col: Box, cover: Box?): Box =
+        if (cover == null || cover.t <= col.t + 0.01f || cover.t >= col.b - 1f) col else Box(col.l, cover.t, col.r, col.b)
 
     /** A clip [w] × [h] (its band rows cut where the window [crops] them) placed at each rest and mixed. */
     fun place(rests: List<Rest>, w: Int, h: Int, cutTop: Int, cutBottom: Int, crops: Boolean, pos: Float = 0f,
               /** [CanvasFit.splitZoom] of the window, used at its split ends. */
-              zoom: Float = 0f): CanvasFit.Placed =
-        mix(rests.map { r -> CanvasFit.placed(r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos, if (r.split) zoom else 0f, r.inColumn) to r.weight })
+              zoom: Float = 0f,
+              /** 3.6.1: a user's own tall cover photo, no clip: placed from the cover's top ([stillCol]). */
+              still: Boolean = false): CanvasFit.Placed =
+        mix(rests.map { r -> CanvasFit.placed(if (still) stillCol(r.col, r.cover) else r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos,
+            if (r.split) zoom else 0f, r.inColumn) to r.weight })
 
     /** [parts] mixed by their weights. */
     fun mix(parts: List<Pair<CanvasFit.Placed, Float>>): CanvasFit.Placed {
