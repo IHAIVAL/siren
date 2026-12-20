@@ -21,7 +21,9 @@ data class SpotifySnapshot(
     val device: Device?,
 )
 
-data class Device(val id: String, val name: String, val type: String, val active: Boolean = false, val restricted: Boolean = false)
+/** [volume]: the device's volume_percent, 0–100, or -1 where it has none (3.6.4, the player's volume bar). */
+data class Device(val id: String, val name: String, val type: String, val active: Boolean = false, val restricted: Boolean = false,
+                  val volume: Int = -1)
 
 object SpotifyMapping {
     /** Cover size asked for the player (px wide). */
@@ -56,7 +58,8 @@ object SpotifyMapping {
 
     fun device(o: JSONObject?): Device? = o?.optString("id")?.ifEmpty { null }?.let {
         // (C6: model codes as official names, "SM-F956N" → "Galaxy Z Fold6"; Siren's own devices kept)
-        Device(it, DeviceNames.connectName(o.optString("name")), o.optString("type"), o.optBoolean("is_active"), o.optBoolean("is_restricted"))
+        Device(it, DeviceNames.connectName(o.optString("name")), o.optString("type"), o.optBoolean("is_active"), o.optBoolean("is_restricted"),
+            if (o.isNull("volume_percent")) -1 else o.optInt("volume_percent", -1).coerceIn(-1, 100))
     }
 
     /** A `/me/player` answer; empty = no session anywhere. */

@@ -98,6 +98,10 @@ interface PlateauActions {
     fun artist() {}
     /** The queue button left of ＋ (the 재생 중 strip off, now-playing bar §1): the queue. */
     fun queue() {}
+    /** 3.6.4: the volume bar's level, 0–1, or -1 where there is none ([com.oneuibook.siren.next.playback.PlayerVolume]). */
+    fun volume(): Float = -1f
+    /** 3.6.4: the volume bar set to [v] (0–1); [done]: the finger let go. */
+    fun setVolume(v: Float, done: Boolean) {}
 }
 
 /** The output's label on the compact plateau (§4: name and icon of where the sound is now). */
@@ -344,9 +348,64 @@ fun Plateau(
         val rep = s.repeat != RepeatMode.OFF
         Button(rows[Part.REPEAT], if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, if (rep) on else off,
             if (rep) PlateauRows.ON_SCALE else 1f, R.string.a11y_repeat, actions::repeat)
+        // (3.6.4: the volume bar under the buttons, the setting on)
+        rows[Part.VOLUME].let { vi ->
+            if (vi.alpha > 0.01f) VolumeBar(vi, actions, fg.copy(alpha = if (face) 0.7f else BareInk.SMALL), accent,
+                if (face) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK), fg)
+        }
         }
     }
 }
+
+/**
+ * 3.6.4 (user 12-20 "플레이어에 음량바 넣을수 있는 옵션"): the quiet speaker, the line, the loud speaker (old PlayerVolume);
+ * drag or tap anywhere on it. It reads the level every [VOLUME_POLL_MS] while it shows (the volume keys, the Connect
+ * device), not while a finger is on it; with no level ([PlateauActions.volume] −1) the line shows dim and takes no touch.
+ */
+@Composable
+private fun VolumeBar(item: PlateauRows.Item, actions: PlateauActions, icon: Color, accent: Color, track: Color, thumb: Color) {
+    var level by remember { mutableFloatStateOf(actions.volume()) }
+    var drag by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(actions) {
+        while (true) {
+            if (drag == null) level = actions.volume()
+            kotlinx.coroutines.delay(VOLUME_POLL_MS)
+        }
+    }
+    val known = level >= 0f
+    Canvas(Modifier.place(item.box).ciMark("volume").testTag(TAG_VOLUME).graphicsLayer { alpha = item.alpha }
+        .pointerInput(actions, known) {
+            if (!known) return@pointerInput
+            fun at(x: Float): Float { val l = VOLUME_LINE_IN.dp.toPx(); return ((x - l) / maxOf(1f, size.width - 2f * l)).coerceIn(0f, 1f) }
+            detectTapGestures { o -> val v = at(o.x); level = v; actions.setVolume(v, true) }
+        }
+        .pointerInput(actions, known) {
+            if (!known) return@pointerInput
+            fun at(x: Float): Float { val l = VOLUME_LINE_IN.dp.toPx(); return ((x - l) / maxOf(1f, size.width - 2f * l)).coerceIn(0f, 1f) }
+            detectHorizontalDragGestures(
+                onDragStart = { o -> val v = at(o.x); drag = v; actions.setVolume(v, false) },
+                onDragEnd = { drag?.let { level = it; actions.setVolume(it, true) }; drag = null },
+                onDragCancel = { drag?.let { level = it; actions.setVolume(it, true) }; drag = null },
+            ) { ch, _ -> val v = at(ch.position.x); drag = v; actions.setVolume(v, false) }
+        }) {
+        val cy = size.height / 2f
+        val ink = if (known) icon else icon.copy(alpha = icon.alpha * 0.5f)
+        drawGlyph(Glyph.VOLUME_LOW, 9.dp.toPx(), cy, 18.dp.toPx(), ink)
+        drawGlyph(Glyph.VOLUME, size.width - 10.dp.toPx(), cy, 20.dp.toPx(), ink)
+        val l = VOLUME_LINE_IN.dp.toPx()
+        val r = size.width - l
+        val th = (if (drag != null) 6f else 4f).dp.toPx()
+        drawRoundRect(track, Offset(l, cy - th / 2f), Size(maxOf(0f, r - l), th), CornerRadius(th / 2f))
+        if (!known) return@Canvas
+        val x = l + (r - l) * (drag ?: level)
+        drawRoundRect(accent, Offset(l, cy - th / 2f), Size(maxOf(0f, x - l), th), CornerRadius(th / 2f))
+        drawCircle(thumb, (if (drag != null) 8f else 6f).dp.toPx(), Offset(x, cy))
+    }
+}
+
+/** 3.6.4: how often the volume bar reads the level (ms), and where its line starts and ends inside it (dp). */
+internal const val VOLUME_POLL_MS = 300L
+internal const val VOLUME_LINE_IN = 30f
 
 /** Corner radius of a w×h element under the squircle rule of the collapsed bottom bar (old Ui.shapeR, dp). */
 fun squircleRadius(w: Float, h: Float): Float {
@@ -717,6 +776,7 @@ private class FaceShape(val top: Float, val r: Float) : androidx.compose.ui.grap
     override fun hashCode() = top.hashCode() * 31 + r.hashCode()
 }
 
+internal const val TAG_VOLUME = "plateau_volume"
 internal const val TAG_FACE = "plateau_face"
 internal const val TAG_PILL = "lyric_pill"
 /** The output on the plateau (§1, the strip off), for the checks. */

@@ -137,6 +137,8 @@ class SpotifyPlayback(
         /** 2.10.5: a refused seek this recent is sent again ([retryRefusedSeek]), this much later. */
         const val SEEK_RETRY_WINDOW_MS = 3_000L
         const val SEEK_RETRY_MS = 1_000L
+        /** 3.6.4: the volume bar's requests while it is dragged, at most this often. */
+        const val VOLUME_SEND_MS = 150L
         /** 2.11.1: [relist] at most this often. */
         const val RELIST_MS = 20_000L
         /** 2.11.0: how long the player's errors after [pauseOwn] are not said. */
@@ -162,6 +164,27 @@ class SpotifyPlayback(
     @Volatile var reportedDevice: Device? = null
         private set
     @Volatile private var lastRefresh = Long.MIN_VALUE / 2
+
+    /**
+     * 3.6.4 (user 12-20 "플레이어에 음량바 넣을수 있는 옵션"): the Connect device's volume, 0–100, as Spotify last said it or
+     * as the bar last set it; -1: none (no remote device, or one that takes no volume).
+     */
+    val remoteVolume: Int get() = reportedDevice?.takeIf { it.id != device.deviceId && !it.restricted }?.volume ?: -1
+    @Volatile private var volumeSentAt = Long.MIN_VALUE / 2
+
+    /**
+     * Sets the Connect device's volume to [pct]: while the bar is dragged ([done] false) at most every
+     * [VOLUME_SEND_MS], always when it is let go (old Player.setVolume01).
+     */
+    fun setRemoteVolume(pct: Int, done: Boolean) {
+        val d = reportedDevice?.takeIf { it.id != device.deviceId && !it.restricted } ?: return
+        val v = pct.coerceIn(0, 100)
+        reportedDevice = d.copy(volume = v)
+        val now = clock()
+        if (!done && now - volumeSentAt < VOLUME_SEND_MS) return
+        volumeSentAt = now
+        io { send("PUT", "/me/player/volume?volume_percent=$v&device_id=${enc(d.id)}", null) }
+    }
     @Volatile private var lastCommand = Long.MIN_VALUE / 2
     private var skipFrom: String? = null
     /** C11: checks left after a skip on another device whose answer still names the song left. */

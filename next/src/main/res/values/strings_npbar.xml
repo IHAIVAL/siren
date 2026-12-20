@@ -3,6 +3,7 @@
 <resources>
     <string name="seek_wave">Seek bar wave</string>
     <string name="plateau_face">Control card surface</string>
+    <string name="volume_bar">Volume bar in the player</string>
     <string name="plateau_glow">Cover glow on the card</string>
     <string name="plateau_face_note">Control card surface: off, the player\'s controls and the now-playing bar lose their glass card; the text and buttons stay over the cover\'s reflection.</string>
     <string name="now_strip">Now-playing bar</string>

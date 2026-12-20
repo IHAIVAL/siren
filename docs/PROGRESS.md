@@ -6487,3 +6487,17 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
   끄면 판은 어두운(밝은 테마는 밝은) 기본 판에 커버 평균색을 조금 섞은 한 색(`glowFace(lights = false)`), 움직이는 네 귀퉁이 빛 없음. 재생 중 바 유리의 커버 색 물들임(`wash`)도 같이 꺼짐.
 - 테스트: `PlateauFaceOffTest.theGlowHasItsOwnSwitch`(켜면 왼쪽 위·오른쪽 위 색이 다르고, 끄면 같음, 설정 저장).
 - [실기기] 판 켬 + 커버 빛 끔이 나은지.
+
+### 3.6.4: 플레이어 음량바 옵션 (12-20, 테스트 빌드만)
+
+사용자 12-20: "플레이어에 음량바 넣을수 있는 옵션".
+
+- 설정 "플레이어 음량바"(`Looks.volumeBar`, 키 `player_volume`, 처음엔 끔), 재생 화면 묶음의 재생바 물결 아래.
+- 자리: 버튼 줄 아래, 재생바와 같은 폭. 카드가 `Classic.VOL_ROW` 36dp 커지고(카드 발·재생 중 바는 그대로) 버튼부터 위가 36dp 올라감.
+  선은 카드의 옛 발(버튼 가운데 + 34/28/40/44dp) 아래 `PlateauRows.VOL_IN` 16dp. BLEED·BLEED_SIDE·V4·TWO_COL만, 폰 가로(PHONE_SIDE)·STAGE·올린 플레이어·작은 플래토·접힌 바는 없음.
+  와이드 폴드 안쪽 세로(커버가 카드 위끝에서 끝나는 창)는 커버가 한 줄만큼 작아짐(가려지지 않게).
+- 모양: 🔈 선 🔊(옛 Icons VOLUME_LOW / VOLUME을 `Glyph`로), 선 두께 4dp(끌 때 6), 채운 부분 강조 색, 흰 동그라미. 300ms마다 음량을 읽음(볼륨 키, Connect 기기), 끄는 동안은 안 읽음.
+- 음량: `playback/PlayerVolume`: 이 폰(모든 소스, 블루투스 등)은 미디어 음량(STREAM_MUSIC), Spotify Connect 기기는 그 기기의 `volume_percent`
+  (`Device.volume`, `SpotifyPlayback.remoteVolume` / `setRemoteVolume`: 끄는 동안 150ms마다, 놓을 때 꼭 `PUT /me/player/volume`), 다른 Siren(링크)은 없음(흐리게, 터치 안 받음).
+- 테스트: `VolumeBarLayoutTest`(창 9종 × 분할/전체 × 판 켬/끔), `VolumeBarTest`(그림: 채운 부분, 음량 없음; 폰 음량 설정·읽기, Connect 보내기, `volume_percent` 읽기).
+- [실기기] 음량바 켜고 폰·폴드 울트라 커버·분할·펼친 화면에서 자리와 간격, 볼륨 키로 바꾸면 따라오는지, Connect 기기 음량 조절.

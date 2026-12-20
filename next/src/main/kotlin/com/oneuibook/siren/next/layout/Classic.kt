@@ -58,6 +58,8 @@ object Classic {
          * the transport stands higher over the strip (phone-shaped cards only, [Form.BLEED] / [Form.BLEED_SIDE]).
          */
         val faceOff: Boolean = false,
+        /** 3.6.4: the volume bar under the transport ([VOL_ROW] more card; [Form.BLEED], [Form.BLEED_SIDE], [Form.V4], [Form.TWO_COL]). */
+        val volume: Boolean = false,
     )
 
     // ---- old constants (NowPlaying, ScreenClass) ----
@@ -142,11 +144,14 @@ object Classic {
     fun rest(w: Float, h: Float, top: Float, nav: Float, gesture: Float, side: Boolean, density: Float, fontScale: Float = 1f,
              screenW: Float = w, screenH: Float = h, translation: Boolean = false, coverShare: Float = 0f, strip: Boolean = true,
              /** 3.6.2: the card's face is on (Looks.plateauFace); off, the phone-shaped card spreads ([Rest.faceOff]). */
-             face: Boolean = true): Rest {
+             face: Boolean = true,
+             /** 3.6.4: the volume bar (Looks.volumeBar), [Rest.volume]. */
+             volume: Boolean = false): Rest {
         val isWide = !side && splitPlayerWindow(w, h) && !uprightSingle(w, h)
         // (old Ui.cover(): the short cover screen is a property of the whole screen, not of the pane)
-        if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH), !face).stripOff(strip)
-        return if (twoColumnPlayer(w, h) && w > h) twoCol(w, h, top, nav, fontScale, coverShare, strip) else v4(w, h, top, nav, fontScale, translation).stripOff(strip)
+        if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH), !face, volume).stripOff(strip)
+        return if (twoColumnPlayer(w, h) && w > h) twoCol(w, h, top, nav, fontScale, coverShare, strip, volume)
+            else v4(w, h, top, nav, fontScale, translation, volume).stripOff(strip)
     }
 
     /**
@@ -164,17 +169,18 @@ object Classic {
 
     /** bleedSlots + coverFit + layoutBleed's card. */
     private fun bleed(W: Float, H: Float, s: Float, nav: Float, gesture: Float, side: Boolean, d: Float, fs: Float, c: Boolean,
-                      spread0: Boolean = false): Rest {
+                      spread0: Boolean = false, volume: Boolean = false): Rest {
+        val vr = if (volume) VOL_ROW else 0f
         val stripH = if (c) STRIP_H_COVER else STRIP_H
         val stripTop = H - max(nav, min(gesture, STRIP_GESTURE_MAX)) - (STRIP_GAP + stripH)
         // (3.6.2: not where the cover is fitted to end at the card's top (the 와이드 폴드's inner screen upright): it would
         // shrink by the whole spread, the card and the strip with it)
-        val ct0 = stripTop - STRIP_DOCK_GAP - bleedFoot(side) - (if (c) 62f else if (side) 47f else BLEED_TIMES_UP) - 28f - 72f - bleedPad(side)
+        val ct0 = stripTop - STRIP_DOCK_GAP - bleedFoot(side) - vr - (if (c) 62f else if (side) 47f else BLEED_TIMES_UP) - 28f - 72f - bleedPad(side)
         val spread = spread0 && !(!c && !side && W >= WIDE_MIN_W && ct0 - s < W)
         // (b67, user "스와이프 제스처-재생중바-플래토 사이 간격은 줄여": the card's foot STRIP_DOCK_GAP over the strip on
         // every window, as two columns have it; it was 20dp upright, 12 on the split's side. Everything above the card
         // comes down with it)
-        val ctrlY0 = stripTop - STRIP_DOCK_GAP - bleedFoot(side)
+        val ctrlY0 = stripTop - STRIP_DOCK_GAP - bleedFoot(side) - vr
         // (3.6.2: the face off, the transport higher, the rows spread, BARE_LIFT)
         val ctrlY = ctrlY0 - (if (spread) BARE_LIFT else 0f)
         // (b32, user "접은화면 플래토 두깨말인데 시간줄이랑 버튼줄이랑 간격 너무 넓지 않나?" → "ㅇㅇ": the phone-shaped card's
@@ -220,7 +226,7 @@ object Classic {
                 Box(0f, s + band, W, s + band + hh)
             }
         }
-        val cb = min(ctrlY + bleedFoot(side), stripTop - STRIP_DOCK_GAP)
+        val cb = min(ctrlY + bleedFoot(side) + vr, stripTop - STRIP_DOCK_GAP)
         // (old bleedColW: beside a cover narrower than a wide pane the card's column is the cover's width and 12dp each side)
         val colW = if (cover.w < W - 0.5f && W >= 560f) min(W, cover.w + 24f) else W
         val colX = (W - colW) / 2f
@@ -230,16 +236,17 @@ object Classic {
         val lineBottom = titleY - (padTop + 8f)
         val preview = if (fit) Box(card.l + 16f, lineBottom - lineRoom(fs), card.r - 16f, lineBottom) else Box(24f, lineBottom - lineRoom(fs), W - 24f, lineBottom)
         val more = Box(W - 12f - MORE, s + 8f, W - 12f, s + 8f + MORE)
-        return Rest(if (side) Form.BLEED_SIDE else Form.BLEED, cover, card, strip, preview, more, 0f, c, faceOff = spread)
+        return Rest(if (side) Form.BLEED_SIDE else Form.BLEED, cover, card, strip, preview, more, 0f, c, faceOff = spread, volume = volume)
     }
 
     /** wideSlots, not two columns (v4): the cover ≤ 560dp centred from the top, the card and the strip under it. */
-    private fun v4(W: Float, H: Float, s: Float, nav: Float, fs: Float, translation: Boolean): Rest {
+    private fun v4(W: Float, H: Float, s: Float, nav: Float, fs: Float, translation: Boolean, volume: Boolean = false): Rest {
+        val vr = if (volume) VOL_ROW else 0f
         val stripH = if (tabletDock(W, H)) WIDE_STRIP_H_TABLET else WIDE_STRIP_H_TALL
         val bottomY = H - nav - STRIP_NAV_GAP
         val rowCy = bottomY - stripH / 2f
         // (b67: the card's foot STRIP_DOCK_GAP over the strip, was 14)
-        val ctrl = rowCy - (stripH / 2f + STRIP_DOCK_GAP + 40f)
+        val ctrl = rowCy - (stripH / 2f + STRIP_DOCK_GAP + 40f + vr)
         val vol = ctrl - 12f
         val seek = ctrl - 68f
         val title = seek - 72f
@@ -248,7 +255,7 @@ object Classic {
         val cov0 = min(size0, V4_CARD_MAX)
         val rw = cov0 - 2f * PLATEAU_FLOAT
         val cx = W / 2f
-        val card = Box(cx - rw / 2f, title - padT, cx + rw / 2f, vol + 52f)
+        val card = Box(cx - rw / 2f, title - padT, cx + rw / 2f, vol + 52f + vr)
         // (b32, user "전체화면에서 플래토가 앨범 좀 가리지 않나?" → "A": the cover ends at the card's top, never under it, the
         // side mirrors fill what it gives up; the card, the strip and the lines keep the old cover's width. 0.20.0 has
         // the card over the cover's foot by status + nav + 853 − H, 17dp on the 폴드 울트라)
@@ -260,7 +267,7 @@ object Classic {
         val preview = Box(cx - seekW / 2f, lineBottom - (if (translation) lineRoom(fs) else 22f * 1.3f * 2f * fs), cx + seekW / 2f, lineBottom)
         val m = MORE_WIDE * V4_SCALE
         val more = Box(W - 12f - m, s + 8f, W - 12f, s + 8f + m)
-        return Rest(Form.V4, cover, card, strip, preview, more, 0f, false)
+        return Rest(Form.V4, cover, card, strip, preview, more, 0f, false, volume = volume)
     }
 
     /** b67: the phone-shaped card's room over its title (0.20.0: 20, beside the pages 11). */
@@ -280,6 +287,13 @@ object Classic {
      * rows: on a tall window its top band is a little smaller).
      */
     const val BARE_LIFT = 18f
+
+    /**
+     * 3.6.4 (user 12-20 "플레이어에 음량바 넣을수 있는 옵션"): with the volume bar on, the card is this much taller at its
+     * foot, the bar's line [PlateauRows.VOL_AT] under the transport's middle; everything over the transport goes up by it.
+     * Not on a phone on its side ([Form.PHONE_SIDE]) nor the tablet's stage card ([Form.STAGE]): no room there.
+     */
+    const val VOL_ROW = 36f
     const val BARE_CTRL_GAP = 10f
     const val BARE_TITLE_GAP = 10f
 
@@ -290,16 +304,19 @@ object Classic {
      * The two-column rest of a [w] × [h] pane whatever its shape (2.5.0 round T1: a tablet's pane beside the pages, near
      * square, laid out as the unfolded screen on its side).
      */
-    fun twoColRest(w: Float, h: Float, top: Float, nav: Float, fontScale: Float = 1f, strip: Boolean = true): Rest = twoCol(w, h, top, nav, fontScale, 0f, strip)
+    fun twoColRest(w: Float, h: Float, top: Float, nav: Float, fontScale: Float = 1f, strip: Boolean = true, volume: Boolean = false): Rest =
+        twoCol(w, h, top, nav, fontScale, 0f, strip, volume)
 
     /** wideSlots, two columns on its side (landStage): landB, or phoneSide for a phone-sized window. */
-    private fun twoCol(W: Float, H: Float, s: Float, nav: Float, fs: Float, coverShare: Float, stripOn: Boolean = true): Rest {
+    private fun twoCol(W: Float, H: Float, s: Float, nav: Float, fs: Float, coverShare: Float, stripOn: Boolean = true,
+                       volume0: Boolean = false): Rest {
         val phoneSide = H < LAND_FOLD_MAX_H
+        val volume = volume0 && !phoneSide
         var stripH = if (tabletDock(W, H)) WIDE_STRIP_H_TABLET else WIDE_STRIP_H_TALL
         val bottomY = H - nav - STRIP_NAV_GAP
         var row2Y = bottomY - stripH / 2f
         val lineH = 22f * 1.3f * 3f * fs
-        var cardH = 18f + TITLE_TO_SEEK + 4f + 82f + 44f
+        var cardH = 18f + TITLE_TO_SEEK + 4f + 82f + 44f + (if (volume) VOL_ROW else 0f)
         var cut = 0f
         if (row2Y - 40f - cardH < s + 24f + lineH + 10f) {
             cut = SHORT_CARD_CUT
@@ -364,6 +381,6 @@ object Classic {
         val card = Box(l, foot - dock - cardH, l + rw, foot - dock)
         val strip = Box(l, card.b + STRIP_DOCK_GAP, l + rw, card.b + STRIP_DOCK_GAP + stripH)
         val preview = Box(l + 24f, card.t - 12f - room, l + rw - 24f, card.t - 12f)
-        return Rest(Form.TWO_COL, cover, card, strip, preview, more, cut, false, stripOn)
+        return Rest(Form.TWO_COL, cover, card, strip, preview, more, cut, false, stripOn, volume = volume)
     }
 }

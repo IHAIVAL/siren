@@ -25,6 +25,8 @@ enum class Glyph {
     INFINITY, DRAG, PLAYLIST_GO,
     /** The Galaxy Buds by model (old Icons BUDS = Buds3, BUDS4, BUDS2 = Buds2 / Pro / FE / +, BUDS_LIVE, BUDS_ON = open-ear). */
     BUDS3, BUDS4, BUDS2, BUDS_LIVE, BUDS_ON,
+    /** 3.6.4: the volume bar's ends (old Icons VOLUME_LOW / VOLUME): a speaker, one wave or two. */
+    VOLUME_LOW, VOLUME,
 }
 
 @Composable
@@ -282,6 +284,14 @@ internal object Glyphs {
                 c.drawLine(12f, 17.8f, 12f, 21f, p)
                 p.style = Paint.Style.FILL
                 c.drawCircle(12f, 12.5f, 1.5f, p)
+            }
+            Glyph.VOLUME, Glyph.VOLUME_LOW -> {
+                fill(); p.pathEffect = round1
+                t.moveTo(3f, 9f); t.lineTo(7f, 9f); t.lineTo(12f, 4.5f); t.lineTo(12f, 19.5f); t.lineTo(7f, 15f); t.lineTo(3f, 15f); t.close()
+                c.drawPath(t, p)
+                stroke(1.9f)
+                r.set(10.5f, 8.5f, 17.5f, 15.5f); c.drawArc(r, -50f, 100f, false, p)
+                if (g == Glyph.VOLUME) { r.set(10f, 5f, 21.5f, 19f); c.drawArc(r, -52f, 104f, false, p) }
             }
             Glyph.SPEAKER -> {
                 stroke(1.8f)
