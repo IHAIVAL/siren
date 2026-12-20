@@ -53,6 +53,11 @@ object Classic {
          * was; [strip] is the strip's box as far under the card as it would stand under it, for the ways it comes and goes.
          */
         val stripOn: Boolean = true,
+        /**
+         * 3.6.2: the card's face is off ([BARE_LIFT], [BARE_TITLE_GAP], [BARE_CTRL_GAP]): its rows spread up and down and
+         * the transport stands higher over the strip (phone-shaped cards only, [Form.BLEED] / [Form.BLEED_SIDE]).
+         */
+        val faceOff: Boolean = false,
     )
 
     // ---- old constants (NowPlaying, ScreenClass) ----
@@ -135,10 +140,12 @@ object Classic {
      * lengths to whole pixels).
      */
     fun rest(w: Float, h: Float, top: Float, nav: Float, gesture: Float, side: Boolean, density: Float, fontScale: Float = 1f,
-             screenW: Float = w, screenH: Float = h, translation: Boolean = false, coverShare: Float = 0f, strip: Boolean = true): Rest {
+             screenW: Float = w, screenH: Float = h, translation: Boolean = false, coverShare: Float = 0f, strip: Boolean = true,
+             /** 3.6.2: the card's face is on (Looks.plateauFace); off, the phone-shaped card spreads ([Rest.faceOff]). */
+             face: Boolean = true): Rest {
         val isWide = !side && splitPlayerWindow(w, h) && !uprightSingle(w, h)
         // (old Ui.cover(): the short cover screen is a property of the whole screen, not of the pane)
-        if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH)).stripOff(strip)
+        if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH), !face).stripOff(strip)
         return if (twoColumnPlayer(w, h) && w > h) twoCol(w, h, top, nav, fontScale, coverShare, strip) else v4(w, h, top, nav, fontScale, translation).stripOff(strip)
     }
 
@@ -148,36 +155,45 @@ object Classic {
      */
     private fun Rest.stripOff(on: Boolean): Rest {
         if (on) return this
-        val d = strip.b - card.b
+        // (3.6.2: a spread card keeps its lift over the window's foot)
+        val d = strip.b - card.b - (if (faceOff) BARE_LIFT else 0f)
         return copy(card = card.offset(0f, d), preview = preview.offset(0f, d), strip = strip.offset(0f, d), stripOn = false)
     }
 
     internal fun floorPx(v: Float, d: Float) = floor(v * d) / d
 
     /** bleedSlots + coverFit + layoutBleed's card. */
-    private fun bleed(W: Float, H: Float, s: Float, nav: Float, gesture: Float, side: Boolean, d: Float, fs: Float, c: Boolean): Rest {
+    private fun bleed(W: Float, H: Float, s: Float, nav: Float, gesture: Float, side: Boolean, d: Float, fs: Float, c: Boolean,
+                      spread0: Boolean = false): Rest {
         val stripH = if (c) STRIP_H_COVER else STRIP_H
         val stripTop = H - max(nav, min(gesture, STRIP_GESTURE_MAX)) - (STRIP_GAP + stripH)
+        // (3.6.2: not where the cover is fitted to end at the card's top (the 와이드 폴드's inner screen upright): it would
+        // shrink by the whole spread, the card and the strip with it)
+        val ct0 = stripTop - STRIP_DOCK_GAP - bleedFoot(side) - (if (c) 62f else if (side) 47f else BLEED_TIMES_UP) - 28f - 72f - bleedPad(side)
+        val spread = spread0 && !(!c && !side && W >= WIDE_MIN_W && ct0 - s < W)
         // (b67, user "스와이프 제스처-재생중바-플래토 사이 간격은 줄여": the card's foot STRIP_DOCK_GAP over the strip on
         // every window, as two columns have it; it was 20dp upright, 12 on the split's side. Everything above the card
         // comes down with it)
-        val ctrlY = stripTop - STRIP_DOCK_GAP - bleedFoot(side)
+        val ctrlY0 = stripTop - STRIP_DOCK_GAP - bleedFoot(side)
+        // (3.6.2: the face off, the transport higher, the rows spread, BARE_LIFT)
+        val ctrlY = ctrlY0 - (if (spread) BARE_LIFT else 0f)
         // (b32, user "접은화면 플래토 두깨말인데 시간줄이랑 버튼줄이랑 간격 너무 넓지 않나?" → "ㅇㅇ": the phone-shaped card's
         // times stand BLEED_TIMES_UP above the transport's middle, 52dp; 0.20.0 has 66 there, 38dp of air over the buttons
         // against 23 under them. The buttons and the card's foot stay; title, bar and times come down 14dp)
-        val timesY = ctrlY - (if (c) 62f else if (side) 47f else BLEED_TIMES_UP)
+        val timesUp = if (c) 62f else if (side) 47f else BLEED_TIMES_UP
+        val timesY = ctrlY - timesUp - (if (spread) BARE_CTRL_GAP else 0f)
         val seekY = timesY - 28f
         // (b67, user "… 여타 여백좀 줄이면": less room over the title and under the buttons, one rule for every
         // phone-shaped card. The bar 72dp under the title's top, as 0.20.0: user 12-12 "재생바와 아티스트 사이 간격 복구"
         // took back b67's 20dp lift that ran the wave behind the artist's line)
-        val titleY = seekY - 72f
+        val titleY = seekY - 72f - (if (spread) BARE_TITLE_GAP else 0f)
         val padTop = bleedPad(side)
         val dotsY0 = titleY - 22f
         val limit = dotsY0 - (if (c) 40f else 64f)
         // coverFit
         val room = limit - s
         val ct = titleY - padTop
-        val fit = !c && !side && W >= WIDE_MIN_W && ct - s < W
+        val fit = !c && !side && W >= WIDE_MIN_W && ct0 - s < W
         val cover: Box = when {
             c && s > 0f && room - W < MIN_REFLECTION -> Box(0f, 0f, W, W)
             side -> {
@@ -214,7 +230,7 @@ object Classic {
         val lineBottom = titleY - (padTop + 8f)
         val preview = if (fit) Box(card.l + 16f, lineBottom - lineRoom(fs), card.r - 16f, lineBottom) else Box(24f, lineBottom - lineRoom(fs), W - 24f, lineBottom)
         val more = Box(W - 12f - MORE, s + 8f, W - 12f, s + 8f + MORE)
-        return Rest(if (side) Form.BLEED_SIDE else Form.BLEED, cover, card, strip, preview, more, 0f, c)
+        return Rest(if (side) Form.BLEED_SIDE else Form.BLEED, cover, card, strip, preview, more, 0f, c, faceOff = spread)
     }
 
     /** wideSlots, not two columns (v4): the cover ≤ 560dp centred from the top, the card and the strip under it. */
@@ -254,6 +270,18 @@ object Classic {
 
     /** The phone-shaped card: its times row's top above the transport's middle (0.20.0: 66; the user's word 12-06). */
     const val BLEED_TIMES_UP = 52f
+
+    /**
+     * 3.6.2 (user 12-20 "플래토 껐을땐 플레이어 UI가 조금 더 위아래로 퍼져도 될거같은데... 아래 블러랑 걸려서 별로네",
+     * 폴드 울트라 cover screen, a tall Canvas clip whose soft foot ran through the buttons): with the card's face off the
+     * phone-shaped card's transport stands [BARE_LIFT] higher over the strip (or the window's foot), [BARE_CTRL_GAP] more
+     * between the times and the transport and [BARE_TITLE_GAP] more between the title and the bar; the title, the
+     * preview over it and the card's top go up by all three, and the cover is fitted over them as ever (never under the
+     * rows: on a tall window its top band is a little smaller).
+     */
+    const val BARE_LIFT = 18f
+    const val BARE_CTRL_GAP = 10f
+    const val BARE_TITLE_GAP = 10f
 
     /** The v4 card's contents at this scale (old v4Scale). */
     const val V4_SCALE = 0.92f

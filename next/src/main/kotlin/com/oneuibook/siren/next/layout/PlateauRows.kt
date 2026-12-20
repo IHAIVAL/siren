@@ -31,10 +31,11 @@ object PlateauRows {
      * [bare]: the 재생 중 strip is off (now-playing bar §1): the full card shows the queue button left of ＋ ([Part.QUEUE])
      * and the output at the artist's line's right end ([Part.DEVICE]), its right edge the remaining time's.
      */
+    /** [spread]: the card's face is off and a phone-shaped card spreads its rows ([Classic.Rest.faceOff], 3.6.2). */
     data class Form(val kind: Classic.Form = Classic.Form.BLEED, val h: Float = FULL_H, val cut: Float = 0f, val cover: Boolean = false,
-                    val bare: Boolean = false) {
+                    val bare: Boolean = false, val spread: Boolean = false) {
         companion object {
-            fun of(r: Classic.Rest) = Form(r.form, r.card.h, r.cardCut, r.shortCover, !r.stripOn)
+            fun of(r: Classic.Rest) = Form(r.form, r.card.h, r.cardCut, r.shortCover, !r.stripOn, r.faceOff)
         }
     }
 
@@ -303,7 +304,8 @@ object PlateauRows {
     }
 
     /** The transport's middle under the bar's top on a phone-shaped card (old ctrlY − seekY). */
-    private fun bleedCtrl(f: Form) = if (f.kind == Classic.Form.BLEED_SIDE) 75f else if (f.cover) 90f else Classic.BLEED_TIMES_UP + 28f
+    private fun bleedCtrl(f: Form) = (if (f.kind == Classic.Form.BLEED_SIDE) 75f else if (f.cover) 90f else Classic.BLEED_TIMES_UP + 28f) +
+        (if (f.spread) Classic.BARE_CTRL_GAP else 0f)
 
     /** The times' middle under the bar's top there (16dp high). */
     private const val BLEED_TIMES = 35f
@@ -324,7 +326,8 @@ object PlateauRows {
             put(Part.ARTIST, Box(16f, title + 33.9f, tr, title + 59.8f), sp = 16.5f)
             bare(f, Box(16f, title + 33.9f, w - 16f, title + 59.8f), w - 16f)
             // (the bar 72dp under the title's top, as 0.20.0; user 12-12 "재생바와 아티스트 사이 간격 복구")
-            val seek = title + 72f
+            // (3.6.2: the face off, Classic.BARE_TITLE_GAP more)
+            val seek = title + 72f + (if (f.spread) Classic.BARE_TITLE_GAP else 0f)
             // (the old bar's line runs near its view's foot, h − 7dp, the view starting 12dp above seekY: seekY + 14.1;
             // b30 compare: Next's line was 14dp too high)
             bar(seek + BLEED_LINE, l = 16f)

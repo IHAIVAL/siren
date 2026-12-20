@@ -325,12 +325,14 @@ object Layout {
         paneTwo: Boolean? = null,
         /** The 재생 중 strip setting (now-playing bar §1); the layout decides it per pane ([StripShow.shows]). */
         stripShow: StripShow = StripShow.ON,
+        /** 3.6.2: the plateau's face (Looks.plateauFace); off, the phone-shaped card spreads ([Classic.Rest.faceOff]). */
+        face: Boolean = true,
     ): PlayerLayout {
         val from = spot ?: com.oneuibook.siren.next.ui.Dock.spot(win)
         val kind = WindowKind.of(win)
         val full = win.box
         if (!kind.split) {
-            val content = content(kind, full, win, p, m, inSplit = false, strip = stripShow)
+            val content = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face)
             return grow(content, win, p.open, from).copy(pages = if (p.open < 1f) full else null)
         }
         val span = win.w - SplitShare.BAND
@@ -340,8 +342,8 @@ object Layout {
         val pagesSplit = Box(0f, 0f, bandBox.l, win.h)
         // beside the pages ↔ the whole window: both ends laid out, everything moves between them (§3.5: nothing teleports,
         // the plateau moves as one block, the pages stay still under the player)
-        val a = content(kind, split, win, p, m, inSplit = true, paneTwo = paneTwo ?: SplitShare.paneTwoColumns(kind, paneW), strip = stripShow)
-        val b = content(kind, full, win, p, m, inSplit = false, strip = stripShow)
+        val a = content(kind, split, win, p, m, inSplit = true, paneTwo = paneTwo ?: SplitShare.paneTwoColumns(kind, paneW), strip = stripShow, face = face)
+        val b = content(kind, full, win, p, m, inSplit = false, strip = stripShow, face = face)
         val e = p.expand
         // (b67, user "가사에서 전체로 갈때 꺼내지는 아래쪽 미러가 약하네": from the split's lyrics page, which has no mirror and
         // the poured cover, to the whole window, which has the mirror, the two crossed half way and the mirror came up
@@ -507,7 +509,7 @@ object Layout {
     /** The player's content in [pane] for the window's arrangement (split pane, full window): the old app's resting layout. */
     private fun content(
         kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, inSplit: Boolean, paneTwo: Boolean = false,
-        strip: StripShow = StripShow.ON,
+        strip: StripShow = StripShow.ON, face: Boolean = true,
     ): PlayerLayout {
         // (§1: the strip's setting for this pane: beside the pages, in a shared window or on a short cover screen auto has none)
         val stripOn = strip.shows(kind, inSplit, win.multiWindow, pane, twoCol = inSplit && paneTwo && kind == WindowKind.TABLET_SPLIT)
@@ -516,7 +518,7 @@ object Layout {
         // preview, card and strip in its right; the lyrics or a pane open as they do there. Was: its own one-column
         // player at rest, two columns only with a pane open)
         if (inSplit && paneTwo && kind == WindowKind.TABLET_SPLIT) return twoColumn(kind, pane, win, p, m, restTwoCol(pane, win, stripOn), paneSplit = true)
-        val r = rest(kind, pane, win, inSplit, stripOn)
+        val r = rest(kind, pane, win, inSplit, stripOn, face)
         return when (r.form) {
             Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE, Classic.Form.V4 -> twoColumn(kind, pane, win, p, m, r)
             else -> oneColumn(kind, pane, win, p, m, r, inSplit)
@@ -524,11 +526,11 @@ object Layout {
     }
 
     /** [Classic.rest] for [pane], in window coordinates, with the user's two changes to the 와이드 폴드 cover screen. */
-    fun rest(kind: WindowKind, pane: Box, win: WindowSpec, inSplit: Boolean, stripOn: Boolean = true): Classic.Rest {
+    fun rest(kind: WindowKind, pane: Box, win: WindowSpec, inSplit: Boolean, stripOn: Boolean = true, face: Boolean = true): Classic.Rest {
         val top = if (pane.t <= 0.5f) win.insets.top else 0f
         val r0 = Classic.rest(pane.w, pane.h, top, win.insets.bottom, win.insets.gesture, inSplit, win.density,
             screenW = win.w, screenH = win.h, coverShare = if (kind == WindowKind.SHORT_SIDE && !inSplit) SHORT_SIDE_COVER
-                else if (kind == WindowKind.TABLET_SPLIT && !inSplit) TABLET_ONE_PANE else 0f, strip = stripOn)
+                else if (kind == WindowKind.TABLET_SPLIT && !inSplit) TABLET_ONE_PANE else 0f, strip = stripOn, face = face)
         var r = r0.copy(cover = r0.cover.offset(pane.l, pane.t), card = r0.card.offset(pane.l, pane.t), strip = r0.strip.offset(pane.l, pane.t),
             preview = r0.preview.offset(pane.l, pane.t), more = r0.more.offset(pane.l, pane.t))
         // the 와이드 폴드 cover screen upright (user 12-05): the cover shrinks just enough that the plateau no longer covers
