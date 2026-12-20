@@ -58,7 +58,28 @@ jobs:
           echo "::add-mask::$KEY"
           echo "RELAY_URL=https://siren-selftest.$SUB.workers.dev" >> "$GITHUB_ENV"
           echo "RELAY_KEY=$KEY" >> "$GITHUB_ENV"
+      # One key for every test build, whatever branch it is built on (user 12-20 "업뎃이 안처되는데 서명키 처 바꿨냐"):
+      # the debug keystore above is cached per branch (a branch reads only its own and the default branch's caches),
+      # so each thread's branch had made its own key and a test build from one would not install over another's.
+      # The test builds are signed with the release key's secrets (next-release.yml); their package
+      # (io.github.ihaival.siren.next) still differs from the release app's. Never printed, removed after the build.
+      - name: Test build key (the release key's secrets; never printed, removed after the build)
+        env:
+          KS_B64: ${{ secrets.SIREN_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.SIREN_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PW" ]; then
+            KS="$RUNNER_TEMP/siren-test.jks"
+            umask 077
+            printf '%s' "$KS_B64" | tr -d ' \r\n' | base64 -d > "$KS"
+            echo "::add-mask::$KS_PW"
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=siren\nkeyPassword=%s\n' "$KS" "$KS_PW" "$KS_PW" > keystore.properties
+          else
+            echo "::warning::SIREN_KEYSTORE_B64 / SIREN_KEYSTORE_PASSWORD missing: the test build is signed with this branch's own debug key"
+          fi
       - run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :next:assembleFast -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
+      - if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/siren-test.jks"
       - if: always()
         run: |
           python3 - <<'PY'
@@ -100,3 +121,5 @@ jobs:
             sleep $((i * 3))
           done
           echo "::notice::Siren Next $VER -> https://github.com/IHAIVAL/siren/raw/u1-shots/next/$FILE"
+          CERT=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs /tmp/next.apk | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+          echo "::notice::test build signer SHA-256 $CERT"
