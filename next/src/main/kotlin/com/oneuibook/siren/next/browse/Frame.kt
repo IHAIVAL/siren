@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -89,6 +91,14 @@ fun PageFrame(
     backdrop: Brush? = null,
     /** b83 album page (Apple Music's): the back button on a round tint of its own, as [RoundBarButton]s beside it. */
     roundBar: Boolean = false,
+    /**
+     * 3.7.0 S4 (the settings' player preview): a picture held still while the list scrolls, under the bar: [pinTop] dp
+     * tall over the list's whole width, or [pinStart] dp wide at its left over the page's height (the list then at its
+     * right). 0 for both: none.
+     */
+    pinTop: Dp = 0.dp,
+    pinStart: Dp = 0.dp,
+    pin: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val look = LocalLook.current
@@ -131,7 +141,8 @@ fun PageFrame(
         CompositionLocalProvider(LocalCardBack provides cardBack) {
         LazyColumn(Modifier.fillMaxSize().then(if (pullConn != null) Modifier.nestedScroll(pullConn) else Modifier)
             .graphicsLayer { translationY = pull.shown.value * 0.65f }, state = state,
-            contentPadding = PaddingValues(top = if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp, bottom = padding.calculateBottomPadding() + 24.dp),
+            contentPadding = PaddingValues(top = (if (fullBleed) 0.dp else top + if (root) 14.dp else 64.dp) + (if (pin != null) pinTop else 0.dp),
+                bottom = padding.calculateBottomPadding() + 24.dp, start = if (pin != null) pinStart else 0.dp),
             cacheWindow = PAGE_CACHE) {
             if (root) item(key = "bigTitle") {
                 Row(Modifier.fillMaxWidth().height(46.dp).padding(start = 24.dp, end = 84.dp).graphicsLayer { alpha = 1f - titleA },
@@ -159,6 +170,9 @@ fun PageFrame(
             }
             .then(if (backdrop != null) Modifier.background(backdrop) else Modifier.background(look.bg))
             .albumWash(LocalWash.current, look.dark, breath, washWidth))
+        // (over the bar's wash, which reaches a little past the bar's foot, and over the rows going under it)
+        if (pin != null && pinTop > 0.dp) Box(Modifier.padding(top = top + 64.dp).fillMaxWidth().height(pinTop).background(look.bg)) { pin() }
+        else if (pin != null && pinStart > 0.dp) Box(Modifier.padding(top = top + 64.dp, bottom = padding.calculateBottomPadding()).width(pinStart).fillMaxHeight()) { pin() }
         Row(Modifier.fillMaxWidth().padding(top = top + 14.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) Box(Modifier.padding(start = 16.dp).size(44.dp).pressable(Press.ICON, onBack).semantics { contentDescription = "back" }
                 .then(if (roundBar) Modifier.background(roundTint(look), SquircleShape) else Modifier),

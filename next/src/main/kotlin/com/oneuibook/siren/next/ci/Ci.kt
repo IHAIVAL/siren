@@ -64,8 +64,15 @@ object Ci {
     }
 }
 
-/** Names this element for the emulator's script ([Ci.rects]); nothing in other builds. */
+/**
+ * True inside a picture of the player that is not the player (3.7.0 S4, the settings' [com.oneuibook.siren.next.settings.PlayerPreview]):
+ * its parts are the player's own and must not stand in [Ci.rects] for the real ones.
+ */
+val LocalCiQuiet = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** Names this element for the emulator's script ([Ci.rects]); nothing in other builds, nor in [LocalCiQuiet]'s pictures. */
 fun Modifier.ciMark(name: String): Modifier = if (!Ci.on) this else composed {
+    if (LocalCiQuiet.current) return@composed Modifier
     DisposableEffect(name) { onDispose { Ci.rects.remove(name) } }
     onGloballyPositioned { c ->
         val b = c.boundsInWindow()

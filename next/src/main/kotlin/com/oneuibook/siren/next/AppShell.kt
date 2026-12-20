@@ -348,6 +348,8 @@ private fun Pages(
         // (the pages size their cards for the app's window, as the shell measured it)
         androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.browse.LocalWin provides com.oneuibook.siren.next.browse.Win(win.w, win.h),
             com.oneuibook.siren.next.browse.LocalSplitMove provides move,
+            // (3.7.0 S4: Settings > 플레이어 화면's preview: this window, and whether the player is beside the pages now)
+            com.oneuibook.siren.next.settings.LocalPreviewHost provides com.oneuibook.siren.next.settings.PreviewHost(win, kind.split && playerOpen),
             // (b105 item 7: the rails size their cards for the pages' own width)
             com.oneuibook.siren.next.browse.LocalPageW provides w,
             // (12-12 item 2: the song rows' playing mark)
