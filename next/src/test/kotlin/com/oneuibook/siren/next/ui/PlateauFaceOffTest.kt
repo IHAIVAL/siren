@@ -143,6 +143,32 @@ class PlateauFaceOffTest {
             PlayerAccent.of(app, prefs, "album", false, true, 0xFF2040C0.toInt()))
     }
 
+    /**
+     * 3.6.0 item 5 (user 12-20 "꺼진 플래토를 더 다듬어서"): with the face off the faint inks come up (the artist line
+     * brighter in the shot than with the face on, over the same ground), and the soft dark under the rows is there on a
+     * bright cover only, never past [BareShade.MAX].
+     */
+    @Test fun offTheFaintInksComeUpAndTheShadeIsForBrightCoversOnly() {
+        assertTrue(BareInk.ARTIST > 0.7f && BareInk.SMALL > 0.6f && BareInk.OFF > 0.38f)
+        val artist = PlateauRows.of(w, 0f)[Part.ARTIST].box
+        fun lit(b: Pair<Bitmap, Float>): Int {
+            var n = 0
+            val (bmp, d) = b
+            for (y in ((artist.t + 8f) * d).toInt() until ((artist.b + 8f) * d).toInt()) for (x in ((artist.l + 8f) * d).toInt() until ((artist.r + 8f) * d).toInt()) {
+                if (x !in 0 until bmp.width || y !in 0 until bmp.height) continue
+                if ((bmp.getPixel(x, y) shr 8 and 255) > 190) n++
+            }
+            return n
+        }
+        assertTrue("the artist line brighter with the face off", lit(shot(face = false)) > 0)
+        val bright = Palette(0xFFF0F0E0.toInt(), listOf(0xFFF0F0E0.toInt()), corners = List(4) { 0xFFF4F0E4.toInt() })
+        val dark = Palette(0xFF101018.toInt(), listOf(0xFF181820.toInt()), corners = List(4) { 0xFF141420.toInt() })
+        assertEquals(BareShade.MAX, BareShade.of(bright), 1e-3f)
+        assertEquals(0f, BareShade.of(dark), 0f)
+        val mid = BareShade.of(Palette(0xFF808080.toInt(), listOf(0xFF808080.toInt()), corners = List(4) { 0xFFA0A0A0.toInt() }))
+        assertTrue("in between: $mid", mid > 0f && mid < BareShade.MAX)
+    }
+
     @Test fun theSwitchIsOnAtFirstAndKept() {
         val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("face_test", android.content.Context.MODE_PRIVATE)
         prefs.edit().clear().commit()

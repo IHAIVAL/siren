@@ -264,9 +264,13 @@ fun Plateau(
                     onDragCancel = { scrub = null },
                 ) { ch, _ -> scrub = (ch.position.x / size.width).coerceIn(0f, 1f) }
             }) {
-            seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift, accent)
+            seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift, accent,
+                if (face) Color(TRACK) else Color.White.copy(alpha = BareInk.TRACK))
         }
-        val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
+        // (3.6.0 item 5: with the face off the letters are white over the cover in either theme: the dark theme's shadow,
+        // the faint inks raised (BareInk), the rainbow on its dark-ground basis)
+        val darkGround = dark || !face
+        val shadow = if (darkGround) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
         val titleText = s.track?.title.orEmpty()
         Label(titleText, rows[Part.TITLE], fg, shadow, bold = true, mark = "title", flow = true)
         // (b83 item 1: the raised block has the quality on the artist's row, right after the name, dimmer; the name keeps
@@ -279,12 +283,12 @@ fun Plateau(
             val textW = if (nameLayout.hasVisualOverflow) artistItem.box.w else minOf(artistItem.box.w, nameLayout.size.width / densityNow)
             artistItem.copy(box = LBox(artistItem.box.l, artistItem.box.t, artistItem.box.l + textW + 1f, artistItem.box.b))
         }
-        Label(s.track?.artist.orEmpty(), artistShown, fg.copy(alpha = 0.7f), shadow, mark = "artist", onTap = actions::artist)
+        Label(s.track?.artist.orEmpty(), artistShown, fg.copy(alpha = if (face) 0.7f else BareInk.ARTIST), shadow, mark = "artist", onTap = actions::artist)
         rows[Part.LYRIC].let { li ->
             if (lyric != null && li.alpha > 0.01f) lyric(Modifier.place(li.box).ciMark("lyric_pill").testTag(TAG_PILL).graphicsLayer { alpha = li.alpha }, li.sp)
         }
         // (old FoldBar: its second line, the time too, at 70 %)
-        val small = fg.copy(alpha = 0.6f + 0.1f * fk)
+        val small = fg.copy(alpha = (if (face) 0.6f else BareInk.SMALL) + 0.1f * fk)
         // (old elapsed / remain: Ui.medium)
         Label(time(pos), rows[Part.ELAPSED], small, shadow, weight = FontWeight.Medium)
         // (old FoldBar's time: Ui.regular)
@@ -292,7 +296,7 @@ fun Plateau(
         val total = com.oneuibook.siren.next.settings.Looks.showTotal && fk <= 0.5f
         Label(com.oneuibook.siren.next.settings.Looks.endTime(dur, pos, ::time, total), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = if (fk > 0.5f) FontWeight.Normal else FontWeight.Medium)
         // (2.0.1: on the light plateau the quality line is as dark as the artist line, it was as faint as the times)
-        val qualityInk = if (dark) small else fg.copy(alpha = maxOf(small.alpha, 0.7f))
+        val qualityInk = if (darkGround) small else fg.copy(alpha = maxOf(small.alpha, 0.7f))
         val qualityNameShown = if (!qualityOnArtist) qualityNameItem.copy(alpha = 0f) else {
             val l = artistShown.box.r + PlateauRows.QUALITY_GAP
             if (artistItem.box.r - l < PlateauRows.QUALITY_MIN) qualityNameItem.copy(alpha = 0f)
@@ -301,7 +305,7 @@ fun Plateau(
         // (b105 item 10, user "재생처 표시 글자로 하지 말고 걍 로고로 하면 되잖아": where the song plays from is the
         // service's round mark at the line's head, its name only for TalkBack)
         val qualityText = Quality.line(s)
-        val qualityLook = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (dark) 0f else 1f - fk)
+        val qualityLook = QualityLine(com.oneuibook.siren.next.settings.Looks.rainbow, QualityLook.hiRes(Quality.of(s)), fg.copy(alpha = 0.85f), if (darkGround) 0f else 1f - fk)
         val qualityLogo = Quality.source(s)
         val qualityFrom = playingFrom(s)
         // (the two never show at once: one is gone in the first 40 % of a movement, the other comes in the last 40 %)
@@ -315,7 +319,7 @@ fun Plateau(
         // (§1, the strip off: the queue button left of ＋, the lyrics page's queue button's glyph)
         Button(rows[Part.QUEUE], Glyph.LIST, fg, 1f, R.string.lyrics_queue, actions::queue)
         val on = fg
-        val off = fg.copy(alpha = 0.38f)
+        val off = fg.copy(alpha = if (face) 0.38f else BareInk.OFF)
         Button(rows[Part.SHUFFLE], Glyph.SHUFFLE, if (s.shuffle) on else off, if (s.shuffle) PlateauRows.ON_SCALE else 1f, R.string.a11y_shuffle, actions::shuffle)
         Button(rows[Part.PREV], Glyph.PREV, on, 1f, R.string.a11y_previous, actions::previous)
         Button(rows[Part.PLAY], if (playing) Glyph.PAUSE else Glyph.PLAY, on, 1f, if (playing) R.string.a11y_pause else R.string.a11y_play, actions::toggle)
@@ -333,6 +337,46 @@ fun squircleRadius(w: Float, h: Float): Float {
     if (m <= 0f) return 0f
     if (kotlin.math.abs(w - h) < m * 0.2f) return m / 2f
     return min(20f, m * 0.34f)
+}
+
+/** The bar's empty track on the card's face. */
+private const val TRACK = 0x608E9695
+
+/**
+ * 3.6.0 item 5 (user 12-20 "꺼진 플래토를 더 다듬어서 기본 설정으로"): with the card's face off the rows stand on the cover
+ * itself, so the faint inks come up: the artist line, the times and quality, shuffle / repeat off, the bar's empty track
+ * white. One place, to tune on the devices.
+ */
+internal object BareInk {
+    const val ARTIST = 0.85f
+    const val SMALL = 0.8f
+    const val OFF = 0.55f
+    const val TRACK = 0.35f
+}
+
+/**
+ * 3.6.0 item 5: with the card's face off, on a bright cover only, a soft dark under the rows: from nothing at the plateau's
+ * top to [MAX] at the window's foot, no edge (not a card). Its strength from the cover's lower corners' brightness ([of]):
+ * none at or under [FROM], whole from [TO]. One place, to tune on the devices.
+ */
+internal object BareShade {
+    const val MAX = 0.25f
+    const val FROM = 0.35
+    const val TO = 0.7
+    /** Its side fade where it is narrower than the window (the plateau's column), dp. */
+    const val SIDE = 24f
+
+    fun of(p: com.oneuibook.siren.next.state.Palette): Float {
+        val c = p.corners
+        if (c.size < 4) return 0f
+        val l = (com.oneuibook.siren.next.browse.AlbumWash.lum(c[2]) + com.oneuibook.siren.next.browse.AlbumWash.lum(c[3])) / 2
+        return (((l - FROM) / (TO - FROM)).coerceIn(0.0, 1.0) * MAX).toFloat()
+    }
+
+    /** Where it lies: under the plateau [pl] to the foot of [content]; the whole width where the plateau nearly is. */
+    fun box(pl: LBox, content: LBox): LBox =
+        if (pl.w >= content.w - 2f * com.oneuibook.siren.next.layout.Layout.FLOAT - 1f) LBox(content.l, pl.t, content.r, content.b)
+        else LBox(maxOf(content.l, pl.l - SIDE), pl.t, minOf(content.r, pl.r + SIDE), content.b)
 }
 
 /** b67 N4: the card's ground turns with the cover, the clip and the glow, over the one switch time and ease. */
@@ -405,12 +449,12 @@ private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * 
  * while playing ([wave] 0 = flat: compact plateau, raised block, scrubbing), the thumb a white disc with an accent core
  * and soft rings. The line runs through the middle of this canvas; the waves rise above it.
  */
-private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolean, lift: WaveLift? = null, accent: Color) {
+private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolean, lift: WaveLift? = null, accent: Color, trackInk: Color = Color(TRACK)) {
     val y = size.height / 2
     val span = size.width
     val len = span * frac.coerceIn(0f, 1f)
     val track = 1.6f.dp.toPx()
-    drawRoundRect(Color(0x608E9695), Offset(0f, y - track), Size(span, track * 2), CornerRadius(track))
+    drawRoundRect(trackInk, Offset(0f, y - track), Size(span, track * 2), CornerRadius(track))
     if (wave > 0.001f && len > 0f) {
         val phase = (now % 3_600_000L) / 1000.0 * 2.7
         val light = mix(accent, Color.White, 0.5f)

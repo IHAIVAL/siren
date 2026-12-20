@@ -1191,6 +1191,27 @@ fun PlayerScreen(
             // (plan B3: the lyrics page's small plateau fades and drops as it leaves, takes no touch once half gone, and is
             // not drawn at all once gone, its seek bar's wave stopped)
             val plA = lay.plateauAlpha
+            // (3.6.0 item 5: the face off, a soft dark under the rows on a bright cover only, BareShade; it turns with the
+            // cover change, as the glow does)
+            val shadeTo by androidx.compose.animation.core.animateFloatAsState(
+                if (com.oneuibook.siren.next.settings.Looks.plateauFace) 0f else BareShade.of(s.palette),
+                androidx.compose.animation.core.tween(ArtChange.blendMs(PAL_BLEND_MS), easing = PlayerMotion.EASE), label = "bareShade")
+            val shadeK = shadeTo * plA * (1f - lay.plateauFold.coerceIn(0f, 1f))
+            if (shadeK > 0.004f) {
+                val sb = BareShade.box(pl, o)
+                val sideL = sb.l > o.l + 0.5f; val sideR = sb.r < o.r - 0.5f
+                androidx.compose.foundation.Canvas(Modifier.at(sb).ciMark("bare_shade").graphicsLayer {
+                    if (sideL || sideR) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                }) {
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = shadeK)))
+                    if (sideL || sideR) {
+                        val e = (BareShade.SIDE.dp.toPx() / size.width).coerceIn(0f, 0.5f)
+                        drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            0f to (if (sideL) Color.Transparent else Color.Black), e to Color.Black, 1f - e to Color.Black,
+                            1f to (if (sideR) Color.Transparent else Color.Black)), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                    }
+                }
+            }
             if (plA > 0.004f) Box(Modifier.at(pl).graphicsLayer { alpha = plA }.then(if (controlsAway) Swallow else Modifier)) {
             Plateau(s.copy(track = shownTrack), LBox(0f, 0f, pl.w, pl.h), motion.progress.sheet * lay.raise, lay.form, label, slideActions,
                 // (0.0.7 feedback 4, "상단 가사 원문만 띄워서 크기 확보": the original line alone, larger by what the
