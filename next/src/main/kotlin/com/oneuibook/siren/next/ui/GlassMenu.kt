@@ -174,7 +174,8 @@ private fun popTint(dark: Boolean) = Color(if (dark) 0xE6161618 else 0xEBFAFAFC)
 private fun popText(dark: Boolean) = Color(if (dark) 0xFFFFFFFF else 0xFF0A0A0C)
 private fun popText2(dark: Boolean) = Color(if (dark) 0x99FFFFFF else 0x99000000)
 private fun popStroke(dark: Boolean) = Color(if (dark) 0x33FFFFFF else 0x24000000)
-private val ACCENT = Color(0xFFE92D44)
+// (3.6.0: checked rows in the app's accent, Settings > 화면 > 강조 색상; was red always)
+private val ACCENT: Color @Composable get() = com.oneuibook.siren.next.browse.LocalLook.current.accent
 
 /**
  * The menu layer over the whole app: draws the shown menu. Compose it last, over the player; the app's root carries

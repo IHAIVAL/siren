@@ -60,13 +60,13 @@ class PlateauFaceOffTest {
         Looks.set(RuntimeEnvironment.getApplication().getSharedPreferences("face_test", android.content.Context.MODE_PRIVATE), Looks.PLATEAU_FACE, true)
     }
 
-    private fun shot(face: Boolean, dark: Boolean = true): Pair<Bitmap, Float> {
+    private fun shot(face: Boolean, dark: Boolean = true, accent: Color = Color(0xFFE92D44)): Pair<Bitmap, Float> {
         val h = PlateauRows.FULL_H
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
             Box(Modifier.fillMaxSize().background(Color(ground))) {
                 Plateau(state, LBox(8f, 8f, 8f + w, 8f + h), 0f, PlateauRows.Form(), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none,
-                    null, dark, face = face)
+                    null, dark, face = face, accent = accent)
                 NowStrip(LBox(8f, 8f + h + 12f, 8f + w, 8f + h + 12f + stripH), alpha = 1f, wide = 0f, sheet = 0f, art = null,
                     from = "Playing from", name = "Mix", output = OutputLabel("Buds", Glyph.EARBUDS), dark = dark, onTap = {}, onOutput = {},
                     face = face)
@@ -111,6 +111,36 @@ class PlateauFaceOffTest {
     @Test fun offTheLightThemesInkIsWhite() {
         val off = shot(face = false, dark = false)
         assertTrue("the title in white over the mirror, not the light card's dark ink", bright(off, PlateauRows.of(w, 0f)[Part.TITLE].box) > 40)
+    }
+
+    /**
+     * 3.6.0 item 1 (user 12-20 "재생바 색도 포인트 색 쫓아가게"): the bar's played part is the accent it is given, with the
+     * face on and off; and the player's accent for each key of Settings > 화면 > 강조 색상, "album" on the dark ground
+     * (white letters) when the face is off, even in the light theme.
+     */
+    @Test fun theBarsPlayedPartIsTheAccent() {
+        val bar = PlateauRows.of(w, 0f)[Part.BAR].box
+        val x = 8f + bar.l + bar.w * 0.12f
+        val y = 8f + bar.cy
+        for (face in listOf(true, false)) for (c in listOf(0xFF387AFF.toInt(), 0xFF28B457.toInt())) {
+            val px = at(shot(face, accent = Color(c)), x, y)
+            for (sh in listOf(16, 8, 0)) assertEquals("face=$face ${Integer.toHexString(c)} channel $sh", (c shr sh and 255).toFloat(), (px shr sh and 255).toFloat(), 6f)
+        }
+        val app = RuntimeEnvironment.getApplication()
+        val prefs = com.oneuibook.siren.next.settings.AppPrefs(app.getSharedPreferences("accent_test", android.content.Context.MODE_PRIVATE))
+        val keys = com.oneuibook.siren.next.settings.AppPrefs.KEYS
+        for ((i, k) in keys.withIndex()) {
+            val fixed = com.oneuibook.siren.next.settings.AppPrefs.COLORS[i]
+            if (fixed != 0) assertEquals(k, Color(fixed), PlayerAccent.of(app, prefs, k, face = false, themeDark = false, cover = 0))
+        }
+        val cover = 0xFFF0E8A0.toInt()
+        val fit = com.oneuibook.siren.next.settings.AccentFit
+        assertEquals("face off, light theme: the dark ground's album colour", Color(fit.fit(cover, true)),
+            PlayerAccent.of(app, prefs, "album", face = false, themeDark = false, cover = cover))
+        assertEquals("face on, light theme: the light face's", Color(fit.fit(cover, false)),
+            PlayerAccent.of(app, prefs, "album", face = true, themeDark = false, cover = cover))
+        assertNotEquals("album follows the cover", PlayerAccent.of(app, prefs, "album", false, true, cover),
+            PlayerAccent.of(app, prefs, "album", false, true, 0xFF2040C0.toInt()))
     }
 
     @Test fun theSwitchIsOnAtFirstAndKept() {

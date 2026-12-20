@@ -137,6 +137,8 @@ fun Plateau(
      */
     face: Boolean = true,
     /** Drawn inside the card under its glow (old drawPlateauLyricsBg: the player's background and mirror at its place). */
+    /** The played part, the wave, the thumb, ＋'s ✓ ([PlayerAccent], Settings > 화면 > 강조 색상). */
+    accent: Color = Color(com.oneuibook.siren.next.settings.AppPrefs.ACCENT_DEFAULT),
     ground: @Composable () -> Unit = {},
 ) {
     if (box.w <= 1f || box.h <= 1f) return
@@ -204,7 +206,7 @@ fun Plateau(
                     drawRect(Color(0xFF101012).copy(alpha = 0.42f * fk))
                 } else drawRect(Color(0xFF1C1C1F).copy(alpha = fk))
                 val fr = frac()
-                if (fr > 0.002f) drawRect(ACCENT.copy(alpha = (if (dark) 0.22f else 0.18f) * fk), size = Size(size.width * fr, size.height))
+                if (fr > 0.002f) drawRect(accent.copy(alpha = (if (dark) 0.22f else 0.18f) * fk), size = Size(size.width * fr, size.height))
             }
             com.oneuibook.siren.next.ci.FrameStats.end("plateau.face", ft)
           }
@@ -262,7 +264,7 @@ fun Plateau(
                     onDragCancel = { scrub = null },
                 ) { ch, _ -> scrub = (ch.position.x / size.width).coerceIn(0f, 1f) }
             }) {
-            seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift)
+            seekBar(frac(), SeekWave.k(rows.wave, waveK, scrub != null, waveOn), now, scrub != null, nameLift, accent)
         }
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
         val titleText = s.track?.title.orEmpty()
@@ -309,7 +311,7 @@ fun Plateau(
             look = qualityLook, logo = qualityLogo, logoName = qualityFrom)
         OutputChip(output, deviceItem.copy(box = LBox(maxOf(deviceItem.box.l, deviceItem.box.r - deviceW), deviceItem.box.t, deviceItem.box.r, deviceItem.box.b)),
             small, shadow, actions::output)
-        Actions(rows[Part.ACTIONS], s.track?.appLiked == true, fg, actions)
+        Actions(rows[Part.ACTIONS], s.track?.appLiked == true, fg, actions, accent)
         // (§1, the strip off: the queue button left of ＋, the lyrics page's queue button's glyph)
         Button(rows[Part.QUEUE], Glyph.LIST, fg, 1f, R.string.lyrics_queue, actions::queue)
         val on = fg
@@ -397,14 +399,13 @@ private fun glowColor(c: Color, dark: Boolean): Color {
 
 private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
 
-private val ACCENT = Color(0xFFE92D44)
 
 /**
  * The progress bar (old G-style seek bar): a thin track, the played part in the accent with three wave layers over it
  * while playing ([wave] 0 = flat: compact plateau, raised block, scrubbing), the thumb a white disc with an accent core
  * and soft rings. The line runs through the middle of this canvas; the waves rise above it.
  */
-private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolean, lift: WaveLift? = null) {
+private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolean, lift: WaveLift? = null, accent: Color) {
     val y = size.height / 2
     val span = size.width
     val len = span * frac.coerceIn(0f, 1f)
@@ -412,8 +413,8 @@ private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolea
     drawRoundRect(Color(0x608E9695), Offset(0f, y - track), Size(span, track * 2), CornerRadius(track))
     if (wave > 0.001f && len > 0f) {
         val phase = (now % 3_600_000L) / 1000.0 * 2.7
-        val light = mix(ACCENT, Color.White, 0.5f)
-        val cols = listOf(light.copy(alpha = 112 / 255f), Color.White.copy(alpha = 144 / 255f), ACCENT.copy(alpha = 144 / 255f))
+        val light = mix(accent, Color.White, 0.5f)
+        val cols = listOf(light.copy(alpha = 112 / 255f), Color.White.copy(alpha = 144 / 255f), accent.copy(alpha = 144 / 255f))
         for (layer in 0 until 3) {
             val amp = min(23f.dp.toPx() * (1 - layer * .14f) * wave, len * 0.5f)
             drawPath(wavePath(len, y, amp, phase, layer, lift), cols[layer])
@@ -421,12 +422,12 @@ private fun DrawScope.seekBar(frac: Float, wave: Float, now: Long, thick: Boolea
     }
     if (len > 0f) {
         val played = 1.8f.dp.toPx()
-        drawRoundRect(ACCENT, Offset(0f, y - played), Size(len, played * 2), CornerRadius(played))
+        drawRoundRect(accent, Offset(0f, y - played), Size(len, played * 2), CornerRadius(played))
     }
     val grow = if (thick) 1.25f else 1f
-    for (i in 0 until 3) drawCircle(ACCENT.copy(alpha = (if (i == 0) 15 else if (i == 1) 36 else 64) / 255f), (10 - i * 2).dp.toPx() * grow, Offset(len, y))
+    for (i in 0 until 3) drawCircle(accent.copy(alpha = (if (i == 0) 15 else if (i == 1) 36 else 64) / 255f), (10 - i * 2).dp.toPx() * grow, Offset(len, y))
     drawCircle(Color.White, 6.dp.toPx() * grow, Offset(len, y))
-    drawCircle(ACCENT, 4.4f.dp.toPx() * grow, Offset(len, y))
+    drawCircle(accent, 4.4f.dp.toPx() * grow, Offset(len, y))
 }
 
 /**
@@ -755,7 +756,7 @@ private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, sha
 }
 
 @Composable
-private fun Actions(item: PlateauRows.Item, liked: Boolean, fg: Color, a: PlateauActions) {
+private fun Actions(item: PlateauRows.Item, liked: Boolean, fg: Color, a: PlateauActions, accent: Color) {
     if (item.alpha <= 0.01f) return
     val b = item.box
     val z = b.h
@@ -768,7 +769,7 @@ private fun Actions(item: PlateauRows.Item, liked: Boolean, fg: Color, a: Platea
     ).take(kotlin.math.round(b.w / z).toInt().coerceIn(1, 3))
     list.forEachIndexed { i, (g, label, f) ->
         Button(PlateauRows.Item(LBox(b.l + i * z, b.t, b.l + (i + 1) * z, b.b), item.alpha, item.sp), g,
-            if (g == Glyph.HEART_FILL || g == Glyph.CHECK) ACCENT else fg, 1f, label, f)
+            if (g == Glyph.HEART_FILL || g == Glyph.CHECK) accent else fg, 1f, label, f)
     }
 }
 

@@ -354,7 +354,7 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
                         if (!ok) app.main.post { saved = !to; app.browse.menu.say(R.string.action_failed) }
                     }
                 }, contentAlignment = Alignment.Center) {
-                    com.oneuibook.siren.next.browse.Icon(if (saved) BIcon.HEART_FILL else BIcon.HEART, if (saved) Color(ACCENT) else Color.White, Modifier.size(23.dp))
+                    com.oneuibook.siren.next.browse.Icon(if (saved) BIcon.HEART_FILL else BIcon.HEART, if (saved) ACCENT else Color.White, Modifier.size(23.dp))
                 }
                 Box(Modifier.size(40.dp).tap {
                     val e = ArrayList<MenuEntry>()
@@ -382,15 +382,15 @@ fun AlbumBack(app: SirenApp, track: Track?, top: Float, modifier: Modifier, back
             val who = it.subtitle
             val ms = it.durationMs
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 1.dp).clip(RoundedCornerShape(14.dp))
-                .then(if (cur) Modifier.background(Color(0x1FFFFFFF), RoundedCornerShape(14.dp)).border(1.5.dp, Color(ACCENT).copy(alpha = 0.8f), RoundedCornerShape(14.dp)) else Modifier)
+                .then(if (cur) Modifier.background(Color(0x1FFFFFFF), RoundedCornerShape(14.dp)).border(1.5.dp, ACCENT.copy(alpha = 0.8f), RoundedCornerShape(14.dp)) else Modifier)
                 .ciMark("back_row_$i").tap { playAlbum(app, a, i); back() }.padding(start = 12.dp, top = 10.dp, end = 14.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
-                    if (cur) GlyphIcon(Glyph.PLAY, Color(ACCENT), Modifier.size(16.dp))
+                    if (cur) GlyphIcon(Glyph.PLAY, ACCENT, Modifier.size(16.dp))
                     else BasicText(no.toString(), style = TextStyle(color = Color(0x80FFFFFF), fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center))
                 }
                 Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
-                    BasicText(it.title, style = TextStyle(color = if (cur) Color(ACCENT) else Color.White, fontSize = 15.sp,
+                    BasicText(it.title, style = TextStyle(color = if (cur) ACCENT else Color.White, fontSize = 15.sp,
                         fontWeight = if (cur) FontWeight.Bold else FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (who.isNotEmpty() && who != a.artist) BasicText(who, style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -436,8 +436,8 @@ private fun artists(o: JSONObject): String {
 
 private fun time(ms: Long): String { val s = ms / 1000; return "%d:%02d".format(s / 60, s % 60) }
 
-/** The app's accent (old Ui.ACCENT). */
-private const val ACCENT = 0xFFE92D44
+/** The app's accent (Settings > 화면 > 강조 색상; 3.6.0: was red always, old Ui.ACCENT). */
+private val ACCENT: Color @Composable get() = com.oneuibook.siren.next.browse.LocalLook.current.accent
 
 /** The album side's small picture (tests find it). */
 const val TAG_BACK_THUMB = "back_thumb"
