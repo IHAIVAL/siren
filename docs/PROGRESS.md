@@ -6460,4 +6460,7 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
   `compactIsTheRaisedBlockScaledUp`(작은 플래토는 올린 모양의 세로 자리·크기와 같고 가로 자리는 자기 것: 바뀐 단언, 가로 자리를 따로 검사),
   새 `StillPhotoTopTest`, `StillFaceTest.theSoftBandsReachPastThePictureEdges`·`aPhotoUnderThePanesTopMeltsIntoTheGlowAbove`,
   `MyCoverStoreTest.aTallPhotoKeepsANarrowCropForThePhoneAndTheCoverScreen`, `CoverEditorTest.aTallCropHasACropForTheNarrowScreens`.
-- [실기기] 올린 플레이어에 ＋·⏯만; 세로 사진 아래·Canvas 아래에 선 없음; 3:4 사진 위에 빛; 세로 사진을 펼친 화면·커버 화면에서 다르게 잘라 접고 펴기.
+- 검토(스레드 y8fq6g) 반영: 탭 이름을 "넓은 화면(펼친 화면·태블릿) / 좁은 화면(폰)"으로(와이드 폴드 커버 화면은 넓은 쪽, PHONE·PHONE_SIDE만 좁은 쪽),
+  좁은 쪽 자르기가 세로가 아니거나 작으면 그 탭에 빨간 안내(`cover_edit_narrow_bad`), 두 단의 한 칸(inColumn)에서는 사진 가운데를 커버 가운데에(`ClipPlace.onCoverMiddle`, 칸 안).
+- [실기기] 올린 플레이어에 ＋·⏯만; 세로 사진 아래·Canvas 아래에 선 없음; 3:4 사진 위에 빛; 세로 사진을 넓은·좁은 화면용으로 다르게 잘라 접고 펴기(바뀔 때 깜빡임·페이드가 거슬리는지);
+  폴드 울트라 펼쳐 가로에서 세로 사진이 커버 높이 가운데.

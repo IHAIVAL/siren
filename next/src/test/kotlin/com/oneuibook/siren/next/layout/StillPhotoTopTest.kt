@@ -43,6 +43,23 @@ class StillPhotoTopTest {
         assertEquals(369f, tall.pic.w, 0.01f)
     }
 
+    /** On one column of two (폴드 울트라 unfolded on its side, whole window) the photo's middle is the cover's, inside the column. */
+    @Test fun inAColumnThePhotoStandsOnTheCoversMiddle() {
+        val side = WindowSpec(823f, 707f, bars)
+        val p = Progress(open = 1f, expand = 1f)
+        val lay = Layout.compute(side, p, 0.5f)
+        val rests = ClipPlace.restsOf(p, lay) { q -> Layout.compute(side, q, 0.5f) }
+        assertTrue("one column of two ${rests[0].col}", rests[0].inColumn)
+        val (photo, _) = place(side, p, 900, 1200, still = true)
+        val col = rests[0].col
+        val cover = rests[0].cover!!
+        assertTrue("inside the column ${photo.pic} in $col", photo.pic.t >= col.t - 0.01f && photo.pic.b <= col.b + 0.01f)
+        if (photo.pic.h < col.h - 1f) {
+            val lo = col.t + photo.pic.h / 2f; val hi = col.b - photo.pic.h / 2f
+            assertEquals(cover.cy.coerceIn(lo, hi), photo.pic.cy, 0.01f)
+        }
+    }
+
     @Test fun theColumnOnlyMovesItsTop() {
         val col = Box(0f, 0f, 350f, 800f)
         assertEquals(Box(0f, 39f, 350f, 800f), ClipPlace.stillCol(col, Box(0f, 39f, 350f, 389f)))

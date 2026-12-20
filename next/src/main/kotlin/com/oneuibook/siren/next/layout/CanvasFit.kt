@@ -250,8 +250,23 @@ object ClipPlace {
               zoom: Float = 0f,
               /** 3.6.1: a user's own tall cover photo, no clip: placed from the cover's top ([stillCol]). */
               still: Boolean = false): CanvasFit.Placed =
-        mix(rests.map { r -> CanvasFit.placed(if (still) stillCol(r.col, r.cover) else r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos,
-            if (r.split) zoom else 0f, r.inColumn) to r.weight })
+        mix(rests.map { r ->
+            // (on one column of two the cover stands in the column's middle, not under the status bar: the photo stands
+            // with its middle on the cover's, inside the column; elsewhere from the cover's top)
+            if (still && r.inColumn && r.cover != null) {
+                val p = CanvasFit.placed(r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos, if (r.split) zoom else 0f, r.inColumn)
+                onCoverMiddle(p, r.col, r.cover) to r.weight
+            } else CanvasFit.placed(if (still) stillCol(r.col, r.cover) else r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos,
+                if (r.split) zoom else 0f, r.inColumn) to r.weight })
+
+    /** [p] moved up or down so its picture's middle is [cover]'s, kept inside [col] where it fits (else from its top). */
+    fun onCoverMiddle(p: CanvasFit.Placed, col: Box, cover: Box): CanvasFit.Placed {
+        val lo = col.t - p.pic.t
+        val hi = maxOf(lo, col.b - p.pic.b)
+        val dy = (cover.cy - p.pic.cy).coerceIn(lo, hi)
+        if (kotlin.math.abs(dy) < 0.01f) return p
+        return CanvasFit.Placed(p.pic.offset(0f, dy), p.file.offset(0f, dy), p.soft, p.foot)
+    }
 
     /** [parts] mixed by their weights. */
     fun mix(parts: List<Pair<CanvasFit.Placed, Float>>): CanvasFit.Placed {
