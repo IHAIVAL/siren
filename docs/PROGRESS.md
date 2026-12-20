@@ -6440,3 +6440,24 @@ bc0bfb5 S20, 11570c9 탭, 619c1da 폴드). 재생 중이던 것은 공용 플레
 - 7 "새 기능" 페이지(`Route.Settings("news")`): 업데이트 뒤 첫 실행에 한 번(`news_seen` = "3.6"), 새 설치는 안 띄우고 본 것으로. 설정 > 앱 둘러보기 아래 줄. 마지막 카드 → 꾸미기 카드(`Route.Settings("decor")`).
 - 테스트에서 바꾼 단언(약화 아님, 새 규칙에 맞춤): `PlateauRowsTest` 올린 모양 음질 단언을 `QUALITY_NAME`으로, `ClassicTest` ＋ 가로 기준을 획 끝으로, `PlateauFaceOffTest` 기본값, `StripShowTest` "다른 앱과 나눈 폰"을 실제 반쪽 창(411×440)으로 + 긴 창은 표시. 새 테스트: `StillFaceTest`, `LocalAlbumCoverTest`, `TourTest` 2건, 행동 CE6.
 - [실기기] 확인 대기: `ROUND_351_PLAN.md` 끝의 체크리스트.
+
+### 3.6.1: 올린 플레이어 버튼, 커버와 빛 사이 선, 세로 사진 위쪽 빛, 화면별 자르기 (12-20, 브랜치 `claude/project-thread-hf56vv`, 3.6.0 b153 @1a897ed 위)
+
+사용자 12-20(b153을 보고): "올린 플레이어에서 플러스, 재생 버튼만 나오게. 그러고 정식배포", "블러랑 커버 사이 선 보여? 저거 좀 수정",
+"커스텀 커버 3:4이미지인데 맨 위부터 시작하네. 위쪽 미러도 있어야할듯", "폴드 메인에선 3:4가, 커버에선 9:16이 더 잘받는데 이거까지 모두 고려한 커팅"
+(카드 "자르기까지 넣고 배포").
+
+- 올린 플레이어(`PlateauRows.raised`, faceTop 아님): ＋(40dp, 획 끝이 재생바 끝 줄)와 ⏯(＋ 왼쪽 44dp)만, ⏮ ⏭는 ⏯ 양옆에서 사라짐(글리프 크기 유지).
+  제목 칸은 ⏯ 왼쪽 8dp까지. 태블릿 작은 플래토(`compactForm`)는 그대로 ⏮ ⏯ ⏭. `Plateau.onTitle`은 제목 줄 가운데에 선 버튼만 옮김(올린 ＋는 ⏯ 줄).
+- 선: `edgeBands`의 부드러운 띠가 그림 가장자리 밖 1.5dp까지(그 부분은 빛 그대로). 그림 상자와 띠 상자가 픽셀로 따로 반올림돼 그림의 마지막 줄이 밝은 선으로 보였음.
+  화면 가장자리에 붙은 쪽으로는 넓히지 않음.
+- 세로 사진 위쪽: `ClipPlace.stillCol`: 재생기 없는 사진(`stillOnly`)은 커버 윗선부터 놓음(폴드 울트라 분할 칸 39dp, 커버 화면 49.5dp). 위쪽에도 부드러운 띠(`Side.TOP`, `fadeEdges` 위).
+  Canvas 영상은 그대로 맨 위부터(F1).
+- 화면별 자르기: `PicRec.alt`(+ 크기), 파일 `my_<id>_n.jpg`(`NARROW_END`), 기록 키 `n`. id는 세 파일 모두로. `MyMotionStore.narrow`(플레이어가 PHONE·PHONE_SIDE일 때 참)면
+  `stillOf`가 좁은 화면용 그림. 편집 화면(`CoverEditJob.doneBoth`, `startNarrow`): 세로 자르기면 "펼친 화면·태블릿 / 커버 화면·폰" 탭, 좁은 쪽 기본은 본 자르기 가운데의 9:16
+  (본 자르기가 9:16이면 없음, `NarrowCrop`), 좁은 쪽 틀은 3:4·9:16. 앱 안 "새 기능" 커버 카드 문구에 한 줄.
+- 테스트: `PlateauRowsTest.raisedBlock`(＋·⏯ 자리, 바뀐 단언: 제목 칸 끝 `395+16−156`, `704−16−16−3×44` → ⏯ 왼쪽 8dp, ⏮ ⏭ 보임 → 숨김, ＋ 숨김 → 보임, `NEXT.cx = 395−38` → ⏯ ± 44),
+  `compactIsTheRaisedBlockScaledUp`(작은 플래토는 올린 모양의 세로 자리·크기와 같고 가로 자리는 자기 것: 바뀐 단언, 가로 자리를 따로 검사),
+  새 `StillPhotoTopTest`, `StillFaceTest.theSoftBandsReachPastThePictureEdges`·`aPhotoUnderThePanesTopMeltsIntoTheGlowAbove`,
+  `MyCoverStoreTest.aTallPhotoKeepsANarrowCropForThePhoneAndTheCoverScreen`, `CoverEditorTest.aTallCropHasACropForTheNarrowScreens`.
+- [실기기] 올린 플레이어에 ＋·⏯만; 세로 사진 아래·Canvas 아래에 선 없음; 3:4 사진 위에 빛; 세로 사진을 펼친 화면·커버 화면에서 다르게 잘라 접고 펴기.
