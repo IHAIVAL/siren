@@ -475,16 +475,21 @@ object PlateauRows {
         // row; the quality right after the artist's name on its row (Plateau draws it there, dimmer, shortened first);
         // the bar's line 130dp down, 14 over the block's foot. Was: 0.8, the times and the quality 14dp under the bar)
         val half = (titleH + MINI_ARTIST_H) / 2
-        // (the title's room ends at ⏮ ⏯ ⏭'s 3 × 44dp; ＋ is not in the raised block)
         val (playFull, skipFull) = bleedSizes(w, f, if (f.kind == Classic.Form.BLEED_SIDE) 75f else if (f.cover) 90f else 94f)
         val play = (if (f.cover) 64f else 68f) * tScale
         val ts = play / playFull
-        val right = minOf(w - PAD - 3 * 44f, PAD + (w - 76f) * MINI_TITLE_SCALE)
+        // (3.6.1, user 12-20 "올린 플레이어에서 플러스, 재생 버튼만 나오게": the raised block holds ＋ and ⏯ alone, ＋'s ink
+        // ending on the bar's right end, ⏯ one transport step (44dp) left of it; the title's room ends 8dp before ⏯. The
+        // small plateau ([faceTop]) keeps ⏮ ⏯ ⏭ and no ＋, the title's room ending at their 3 × 44dp)
+        val plusR = plusRight(PAD, MINI_PLUS)
+        val playCx = if (faceTop) w - 82f else w - plusR - MINI_PLUS / 2 - 44f
+        val right = if (faceTop) minOf(w - PAD - 3 * 44f, PAD + (w - 76f) * MINI_TITLE_SCALE)
+            else minOf(playCx - play / 2 - 8f, PAD + (w - 76f) * MINI_TITLE_SCALE)
         put(Part.TITLE, Box(PAD, row - half, right, row - half + titleH))
         val artist = Box(PAD, row - half + titleH, right, row + half)
         put(Part.ARTIST, artist)
         put(Part.QUALITY_NAME, artist, sp = artist.h * LABEL_SP)
-        actions(row, 40f, 0f)
+        if (faceTop) actions(row, 40f, 0f) else actions(row, MINI_PLUS, right = plusR)
         val line = MINI_LINE - up
         bar(line)
         hidden(Part.ELAPSED, Box(PAD, line + 4f, PAD + 64f, line + 24f))
@@ -497,9 +502,16 @@ object PlateauRows {
         // glyphs with their buttons)
         // (the old card's own sizes, its transport 94dp under the bar: the raised block is the old block whatever the
         // full card's rows are now)
-        at(Part.NEXT, w - 38f, skipFull * ts, SKIP_DP * ts)
-        at(Part.PLAY, w - 82f, play, (if (f.cover) PLAY_COVER_DP else PLAY_DP) * ts)
-        at(Part.PREV, w - 126f, skipFull * ts, SKIP_DP * ts)
+        at(Part.PLAY, playCx, play, (if (f.cover) PLAY_COVER_DP else PLAY_DP) * ts)
+        val skip = skipFull * ts
+        if (faceTop) {
+            at(Part.NEXT, w - 38f, skip, SKIP_DP * ts)
+            at(Part.PREV, w - 126f, skip, SKIP_DP * ts)
+        } else {
+            // (⏮ ⏭ fade out one step either side of ⏯, under ＋ and the title's end)
+            put(Part.NEXT, Box.square(playCx + 44f - skip / 2, row - skip / 2, skip), 0f, SKIP_DP * ts)
+            put(Part.PREV, Box.square(playCx - 44f - skip / 2, row - skip / 2, skip), 0f, SKIP_DP * ts)
+        }
         hidden(Part.SHUFFLE, Box.square(PAD + 4f, row - 24f, 48f))
         hidden(Part.REPEAT, Box.square(w - PAD - 52f, row - 24f, 48f))
         // (b32, user "곡 정보, 다음재생 띄울때 가사를 플래토 안에 놓지 말것(.20.0 참조)": the background from the title's row
@@ -531,4 +543,6 @@ object PlateauRows {
     /** b83 item 1: the raised block's bar line (its times row is gone). */
     const val MINI_LINE = 130f
     const val MINI_TRANSPORT_SCALE = 0.62f
+    /** 3.6.1: ＋'s box in the raised block, on the row of ⏯. */
+    const val MINI_PLUS = 40f
 }

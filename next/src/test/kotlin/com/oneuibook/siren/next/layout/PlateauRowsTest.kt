@@ -60,13 +60,24 @@ class PlateauRowsTest {
             for (p in listOf(Part.TITLE, Part.ARTIST, Part.QUALITY_NAME, Part.PREV, Part.PLAY, Part.NEXT, Part.BAR)) assertEquals(p.name, 1f, r[p].alpha, 0f)
             for (p in listOf(Part.DEVICE, Part.SHUFFLE, Part.REPEAT, Part.ELAPSED, Part.REMAIN, Part.LYRIC, Part.QUALITY)) assertEquals(p.name, 0f, r[p].alpha, 0f)
             assertEquals("the quality on the artist's row", r[Part.ARTIST].box, r[Part.QUALITY_NAME].box)
-            // (every part where the raised block has it, scaled from the face)
+            // (every part where the raised block has it, scaled from the face. 3.6.1: the phone's raised block holds ＋ and ⏯
+            // alone, so across the row the small plateau keeps its own places, checked under this loop: ⏮ ⏯ ⏭ 44dp apart
+            // at the right, the title's room up to their 3 × 44dp)
             for (p in listOf(Part.TITLE, Part.ARTIST, Part.PREV, Part.PLAY, Part.NEXT, Part.BAR)) {
                 val a = raised[p].box; val b = r[p].box
-                assertEquals("$p left", a.l * k, b.l, 0.01f); assertEquals("$p right", a.r * k, b.r, 0.01f)
+                if (p == Part.TITLE || p == Part.ARTIST || p == Part.BAR) assertEquals("$p left", a.l * k, b.l, 0.01f)
+                if (p == Part.BAR) assertEquals("$p right", a.r * k, b.r, 0.01f)
                 assertEquals("$p top", (a.t - raised.face) * k, b.t, 0.01f); assertEquals("$p foot", (a.b - raised.face) * k, b.b, 0.01f)
+                if (p != Part.TITLE && p != Part.ARTIST) assertEquals("$p width", a.w * k, b.w, 0.01f)
                 assertEquals("$p size", raised[p].sp * k, r[p].sp, 0.01f)
             }
+            val u = w / k
+            assertEquals((u - 38f) * k, r[Part.NEXT].box.cx, 0.01f)
+            assertEquals((u - 82f) * k, r[Part.PLAY].box.cx, 0.01f)
+            assertEquals((u - 126f) * k, r[Part.PREV].box.cx, 0.01f)
+            assertEquals(minOf(u - 16f - 3 * 44f, 16f + (u - 76f)) * k, r[Part.TITLE].box.r, 0.01f)
+            assertEquals(r[Part.TITLE].box.r, r[Part.ARTIST].box.r, 0.01f)
+            assertEquals("no ＋ on the small plateau", 0f, r[Part.ACTIONS].alpha, 0f)
             assertTrue("the title left of ⏮", r[Part.TITLE].box.r <= r[Part.PREV].box.l + 0.01f)
             assertTrue("the bar under the row", r[Part.BAR].box.cy > r[Part.ARTIST].box.b && r[Part.BAR].box.cy < r.height)
             assertEquals(0f, r.wave, 0f)
@@ -195,10 +206,17 @@ class PlateauRowsTest {
         assertEquals(PlateauRows.MINI_LINE, r[Part.BAR].box.cy, 0.01f)
         assertEquals(14f, r.height - r[Part.BAR].box.cy, 0.01f)
         assertTrue(top + r.height <= PlateauRows.SHEET_TOP)
-        // (the title's room: from 24dp to 24 + 3 × 44dp short of the window's right edge, old availVisW)
-        assertEquals(395f + 16f - 156f, 8f + r[Part.TITLE].box.r, 0.01f)
-        // (b83 item 1: the title at its full size, its room up to the small transport on a wide window too)
-        assertEquals(704f - 16f - 16f - 3 * 44f, PlateauRows.of(704f - 16f, 1f)[Part.TITLE].box.r, 0.01f)
+        // (3.6.1, user 12-20 "올린 플레이어에서 플러스, 재생 버튼만 나오게": ＋ and ⏯ alone; ＋'s ink ends on the bar's right
+        // end, ⏯ one transport step (44dp) left of ＋, the title's room ending 8dp before ⏯. Was: the title's room up to
+        // ⏮ ⏯ ⏭'s 3 × 44dp, `395 + 16 − 156` and `704 − 16 − 16 − 3 × 44`)
+        val plus = r[Part.ACTIONS].box
+        assertEquals(r[Part.BAR].box.r, plus.cx + PlateauRows.PLUS_INK_HALF, 0.01f)
+        assertEquals(r[Part.PLAY].box.cy, plus.cy, 0.01f)
+        assertEquals(plus.cx - 44f, r[Part.PLAY].box.cx, 0.01f)
+        assertEquals(r[Part.PLAY].box.l - 8f, r[Part.TITLE].box.r, 0.01f)
+        assertEquals(395f - 16f - 7.5f - 44f - 68f * 0.62f / 2 - 8f, r[Part.TITLE].box.r, 0.01f)
+        // (the title at its full size, its room up to ⏯ on a wide window too)
+        assertEquals(688f - 16f - 7.5f - 44f - 68f * 0.62f / 2 - 8f, PlateauRows.of(688f, 1f)[Part.TITLE].box.r, 0.01f)
         assertEquals(34f, r[Part.TITLE].box.h, 0.01f)
         assertEquals(1f, PlateauRows.MINI_TITLE_SCALE, 0f)
         // (⏯ comes to 68dp × 0.62, ⏮ ⏭ shrink by the same share of their own 72dp: old transportScale)
@@ -207,9 +225,10 @@ class PlateauRowsTest {
         // (the glyphs shrink with their buttons: 48 and 36dp by 68 × 0.62 / 88)
         assertEquals(48f * 1.15f * 68f * 0.62f / 88f, r[Part.PLAY].sp, 0.01f)
         assertEquals(36f * 1.15f * 68f * 0.62f / 88f, r[Part.PREV].sp, 0.01f)
-        for (p in listOf(Part.LYRIC, Part.TITLE, Part.ARTIST, Part.BAR, Part.QUALITY_NAME, Part.PREV, Part.PLAY, Part.NEXT))
+        // (3.6.1: ＋ shown, ⏮ ⏭ hidden; were ⏮ ⏯ ⏭ shown and ＋ hidden)
+        for (p in listOf(Part.LYRIC, Part.TITLE, Part.ARTIST, Part.BAR, Part.QUALITY_NAME, Part.ACTIONS, Part.PLAY))
             assertEquals(p.name, 1f, r[p].alpha, 0f)
-        for (p in listOf(Part.SHUFFLE, Part.REPEAT, Part.ACTIONS, Part.DEVICE, Part.ELAPSED, Part.REMAIN, Part.QUALITY)) assertEquals(p.name, 0f, r[p].alpha, 0f)
+        for (p in listOf(Part.SHUFFLE, Part.REPEAT, Part.PREV, Part.NEXT, Part.DEVICE, Part.ELAPSED, Part.REMAIN, Part.QUALITY)) assertEquals(p.name, 0f, r[p].alpha, 0f)
         // (the quality on the artist's row, after the name: Plateau places it from the name's end; the full card has it on
         // its own row and none after the name)
         assertEquals(r[Part.ARTIST].box, r[Part.QUALITY_NAME].box)
@@ -219,12 +238,14 @@ class PlateauRowsTest {
         // top to bottom: lyric pill, title row with the small transport at its right, artist + quality, bar
         assertTrue(r[Part.LYRIC].box.b <= r[Part.TITLE].box.t)
         assertEquals(r[Part.TITLE].box.t, r[Part.PLAY].box.cy - (34f + 21f) / 2, 0.01f)
-        assertTrue(r[Part.TITLE].box.r <= r[Part.PREV].box.l)
+        assertTrue(r[Part.TITLE].box.r <= r[Part.PLAY].box.l)
         assertTrue(r[Part.ARTIST].box.b <= r[Part.BAR].box.cy)
         assertTrue(r[Part.BAR].box.cy < r[Part.ELAPSED].box.t)
         assertEquals(r[Part.ARTIST].box.cy, r[Part.QUALITY_NAME].box.cy, 0.01f)
-        assertEquals(395f - 38f, r[Part.NEXT].box.cx, 0.01f)
-        assertTrue(r[Part.PREV].box.r <= r[Part.PLAY].box.l && r[Part.PLAY].box.r <= r[Part.NEXT].box.l)
+        assertTrue(r[Part.PLAY].box.r <= plus.l + 12f && plus.r <= 395f + 16f)
+        // (⏮ ⏭ fade where they stood beside ⏯, their glyphs kept at their size)
+        assertEquals(r[Part.PLAY].box.cx - 44f, r[Part.PREV].box.cx, 0.01f)
+        assertEquals(r[Part.PLAY].box.cx + 44f, r[Part.NEXT].box.cx, 0.01f)
     }
 
     /**

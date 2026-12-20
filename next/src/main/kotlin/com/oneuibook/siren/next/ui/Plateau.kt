@@ -326,7 +326,8 @@ fun Plateau(
         fun onTitle(it: PlateauRows.Item): PlateauRows.Item {
             val b = it.box
             val t = titleItem.box
-            if (b.cy < t.t || b.cy > t.b) return it
+            // (only a button on the title's own row: the raised block's ＋ stands on the row of ⏯ under the title's middle)
+            if (kotlin.math.abs(b.cy - t.cy) > t.h / 4) return it
             return it.copy(box = b.offset(0f, inkDrop * titleItem.alpha.coerceIn(0f, 1f)))
         }
         Actions(onTitle(rows[Part.ACTIONS]), s.track?.appLiked == true, fg, actions, accent)
