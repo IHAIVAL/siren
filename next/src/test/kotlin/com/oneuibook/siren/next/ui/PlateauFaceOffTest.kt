@@ -62,12 +62,12 @@ class PlateauFaceOffTest {
         Looks.set(p, Looks.RAINBOW, Looks.RAINBOW_DEFAULT)
     }
 
-    private fun shot(face: Boolean, dark: Boolean = true, accent: Color = Color(0xFFE92D44)): Pair<Bitmap, Float> {
+    private fun shot(face: Boolean, dark: Boolean = true, accent: Color = Color(0xFFE92D44), st: PlayerState = state): Pair<Bitmap, Float> {
         val h = PlateauRows.FULL_H
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         act.setContent {
             Box(Modifier.fillMaxSize().background(Color(ground))) {
-                Plateau(state, LBox(8f, 8f, 8f + w, 8f + h), 0f, PlateauRows.Form(), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none,
+                Plateau(st, LBox(8f, 8f, 8f + w, 8f + h), 0f, PlateauRows.Form(), OutputLabel("Galaxy Buds3 Pro", Glyph.EARBUDS), none,
                     null, dark, face = face, accent = accent)
                 NowStrip(LBox(8f, 8f + h + 12f, 8f + w, 8f + h + 12f + stripH), alpha = 1f, wide = 0f, sheet = 0f, art = null,
                     from = "Playing from", name = "Mix", output = OutputLabel("Buds", Glyph.EARBUDS), dark = dark, onTap = {}, onOutput = {},
@@ -79,6 +79,49 @@ class PlateauFaceOffTest {
         val bmp = Bitmap.createBitmap(((w + 16) * d).toInt(), ((h + 12f + stripH + 16) * d).toInt(), Bitmap.Config.ARGB_8888)
         act.window.decorView.draw(Canvas(bmp))
         return bmp to d
+    }
+
+    /** The first and last rows (dp, the card's) with white ink in [l]–[r] × [t]–[b] (the card's dp). */
+    private fun inkRows(b: Pair<Bitmap, Float>, l: Float, r: Float, t: Float, bt: Float): Pair<Float, Float>? {
+        val (bmp, d) = b
+        var first = -1; var last = -1
+        for (y in ((t + 8f) * d).toInt() until ((bt + 8f) * d).toInt()) {
+            if (y !in 0 until bmp.height) continue
+            var ink = false
+            for (x in ((l + 8f) * d).toInt() until ((r + 8f) * d).toInt()) {
+                if (x !in 0 until bmp.width) continue
+                val c = bmp.getPixel(x, y)
+                if ((c shr 16 and 255) > 230 && (c shr 8 and 255) > 230 && (c and 255) > 230) { ink = true; break }
+            }
+            if (ink) { if (first < 0) first = y; last = y }
+        }
+        return if (first < 0) null else (first / d - 8f) to ((last + 1) / d - 8f)
+    }
+
+    /**
+     * 3.6.0 (user 12-20 "제목줄이랑 위아래도 안맞지 않나?" and "플래토 끄면 좌우폭 더 넓게 써도 되지 않나"): with the face off
+     * the rows reach 8dp inside the card (16dp from the pane's edge), ＋'s ink still ending on the bar's right end; ＋ stands
+     * on the middle of the title's capitals (within 1dp), a title with Japanese in it too.
+     */
+    @Test fun offTheRowsReachWiderAndPlusStandsOnTheTitlesLetters() {
+        val rows = PlateauRows.widen(PlateauRows.of(w, 0f), w, 1f)
+        assertEquals(PlateauRows.BARE_SIDE, rows[Part.BAR].box.l, 0.01f)
+        assertEquals(w - PlateauRows.BARE_SIDE, rows[Part.BAR].box.r, 0.01f)
+        for (title in listOf("HOOTING STAR", "HELLO 夜に駆ける")) {
+            val b = shot(face = false, st = state.copy(track = state.track!!.copy(title = title)))
+            val t = rows[Part.TITLE].box
+            val p = rows[Part.ACTIONS].box
+            // (the first capital, H: no stroke above or under the capitals' line)
+            val cap = inkRows(b, t.l, t.l + 10f, t.t - 4f, t.b + 4f)
+            val plus = inkRows(b, p.l, p.r, p.t - 6f, p.b + 6f)
+            assertTrue("$title: ink found ($cap, $plus)", cap != null && plus != null)
+            val capMid = (cap!!.first + cap.second) / 2f
+            val plusMid = (plus!!.first + plus.second) / 2f
+            assertEquals("$title: ＋ on the letters' middle (H $cap, ＋ $plus)", capMid, plusMid, 1f)
+            // (the text starts at the wider line)
+            val left = inkRows(b, 0f, PlateauRows.BARE_SIDE + 3f, t.t, t.b)
+            assertTrue("$title: the title starts at the wider line", left != null)
+        }
     }
 
     /** The colour at ([x], [y]) dp in the window. */

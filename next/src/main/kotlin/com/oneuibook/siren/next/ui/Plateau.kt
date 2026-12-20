@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.drawText
@@ -315,9 +316,22 @@ fun Plateau(
             look = qualityLook, logo = Quality.source(s), logoName = qualityFrom)
         OutputChip(output, deviceItem.copy(box = LBox(maxOf(deviceItem.box.l, deviceItem.box.r - deviceW), deviceItem.box.t, deviceItem.box.r, deviceItem.box.b)),
             small, shadow, actions::output)
-        Actions(rows[Part.ACTIONS], s.track?.appLiked == true, fg, actions, accent)
+        // (3.6.0, user 12-20 "제목줄이랑 위아래도 안맞지 않나?": ＋ and the queue button stand on the title's letters'
+        // middle, not its line's: a title with Japanese or Korean in it is laid on that font's taller line and its letters
+        // sit ~2dp under the line's middle at 24sp, where ＋ stood)
+        val titleItem = rows[Part.TITLE]
+        val titleMeasurer = rememberTextMeasurer()
+        val dens = LocalDensity.current
+        val inkDrop = remember(titleText, titleItem.sp, dens) { TitleInk.drop(titleMeasurer, titleText, titleItem.sp, dens) }
+        fun onTitle(it: PlateauRows.Item): PlateauRows.Item {
+            val b = it.box
+            val t = titleItem.box
+            if (b.cy < t.t || b.cy > t.b) return it
+            return it.copy(box = b.offset(0f, inkDrop * titleItem.alpha.coerceIn(0f, 1f)))
+        }
+        Actions(onTitle(rows[Part.ACTIONS]), s.track?.appLiked == true, fg, actions, accent)
         // (§1, the strip off: the queue button left of ＋, the lyrics page's queue button's glyph)
-        Button(rows[Part.QUEUE], Glyph.LIST, fg, 1f, R.string.lyrics_queue, actions::queue)
+        Button(onTitle(rows[Part.QUEUE]), Glyph.LIST, fg, 1f, R.string.lyrics_queue, actions::queue)
         val on = fg
         val off = fg.copy(alpha = if (face) 0.38f else BareInk.OFF)
         Button(rows[Part.SHUFFLE], Glyph.SHUFFLE, if (s.shuffle) on else off, if (s.shuffle) PlateauRows.ON_SCALE else 1f, R.string.a11y_shuffle, actions::shuffle)
@@ -636,6 +650,22 @@ private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Sh
         }
     }
     BasicText(text, at, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** 3.6.0: where a title's letters stand in its line, for the buttons on its row. */
+internal object TitleInk {
+    /**
+     * How far (dp) the middle of [text]'s capitals / kana at [sp], bold, lies under the middle of its one line as laid:
+     * the line's baseline less half a capital's height, against half the line's height. 0 for no text.
+     */
+    fun drop(m: androidx.compose.ui.text.TextMeasurer, text: String, sp: Float, d: androidx.compose.ui.unit.Density): Float {
+        if (text.isEmpty() || sp <= 0f) return 0f
+        val r = m.measure(text, TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false)
+        val px = with(d) { sp.sp.toPx() }
+        val p = android.graphics.Paint().apply { textSize = px; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD) }
+        val cap = android.graphics.Rect().also { p.getTextBounds("H", 0, 1, it) }.height().toFloat()
+        return (r.firstBaseline - cap / 2f - r.size.height / 2f) / d.density
+    }
 }
 
 /** Waits [ms] on the main looper's own clock (the phone's uptime; a test's clock in a test). */
