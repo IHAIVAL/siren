@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import com.oneuibook.siren.next.art.Art
@@ -116,3 +117,19 @@ fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize(), dark: Bool
         drawIntoCanvas { stage.drawBack(it.nativeCanvas, a.cover, pane, d, dark = dark, pour = if (at == null) 0f else pour, pourAt = at) }
     }
 }
+
+/**
+ * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 3, user 12-21 "움직이는 커버도 전용 미러 필요"): the player's stage of the song's own
+ * [album] art, and over it, while an Apple moving cover shows ([k], the clip's strength), the stage of that clip's own art
+ * [own] (made from its first picture), so the cover and its mirror change as one piece and no seam shows at the cover's
+ * foot. The album's layer stays in place (its caches kept) and is skipped while [own] covers it whole.
+ */
+@Composable
+fun CrossArt(album: Art?, own: Art?, k: Float, draw: @Composable (Art?) -> Unit) {
+    val kk = if (own == null) 0f else k.coerceIn(0f, 1f)
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (kk >= 0.999f) 0f else 1f }) { draw(album) }
+    if (own != null && kk > 0.001f) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().graphicsLayer { alpha = kk }) { draw(own) }
+}
+
+/** 3.7.2: the art the stage stands on at clip strength [k]: the moving cover's own past half way, else the album's. */
+fun stageArt(album: Art?, own: Art?, k: Float): Art? = if (own != null && k >= 0.5f) own else album
