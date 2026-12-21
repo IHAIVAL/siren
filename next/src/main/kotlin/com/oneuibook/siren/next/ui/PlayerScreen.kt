@@ -423,15 +423,15 @@ fun PlayerScreen(
         // (b83 item 4: with Settings > 디버그 "Canvas 대신 움직이는 커버 우선" on, the moving cover wins where both are kept)
         val motionFirst = com.oneuibook.siren.next.settings.Looks.motionFirst
         // (2.9.5, user 12-14 "영상 끄면 그것도 꺼지는거야": the Canvas setting rules the Canvas clips, the moving covers'
-        // own switch the moving covers; the ⋮ "Canvas 잠시 끄기" stills both, as before)
+        // own switch the moving covers. 3.7.2, docs/CANVAS_ROUND_PLAN.md 5, user card 12-22 01:39 KST "⋮ 한 줄은 Canvas만":
+        // the ⋮ "Canvas 잠시 끄기" stills the Canvas clips only; a moving cover goes on playing, in the Canvas's place too)
         val canvasOn = com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
-        val motionOn = com.oneuibook.siren.next.settings.Looks.appleMotion && !com.oneuibook.siren.next.settings.CanvasLook.offForNow
-        val canvasShown = if (canvasOn) canvasClips else emptyMap()
-        val motionShown = if (motionOn) motionClips else emptyMap()
+        val motionOn = com.oneuibook.siren.next.settings.Looks.appleMotion
         // (3.2.0 C2, user card 12-19 19:21 KST "내 영상 먼저": the user's own moving cover before both, a song's own then its
-        // album's (MyMotionStore.clipFor); the settings' switches are not theirs, the ⋮ "Canvas 잠시 끄기" stills it too)
+        // album's (MyMotionStore.clipFor); the settings' switches are not theirs. 3.7.2: the ⋮ "Canvas 잠시 끄기" no longer
+        // stills it, it is a moving cover)
         val myClips by app.myMotion.ready.collectAsState()
-        val myShown = if (com.oneuibook.siren.next.settings.CanvasLook.offForNow) emptyMap() else myClips
+        val (canvasShown, motionShown, myShown) = com.oneuibook.siren.next.settings.CanvasLook.lists(canvasClips, motionClips, myClips, motionOn)
         // (3.3.0 E4: a song a photo of the user's stands for plays no Canvas or Apple clip over it)
         val myPhotos by app.myMotion.hides.collectAsState()
         val clips = remember(canvasShown, motionShown, motionFirst, myShown, myPhotos) {
@@ -459,7 +459,7 @@ fun PlayerScreen(
         val clipCovered = shownId != null && shownId in coverPicked
         val playingNow = s.playback.playing
         // (b67 N2/N3: the stills of the shown song's clip and its neighbours', read while the player is open)
-        // (12-08: also off while the ⋮ "Canvas 잠시 끄기" stands)
+        // (12-08: also off while the ⋮ "Canvas 잠시 끄기" stands; 3.7.2: the Canvas clips only)
         val clipsOn = canvasOn || motionOn || myShown.isNotEmpty()
         // (b68 J4: the song a slide brings in keeps its still while the slide stands, and the stills stay read while the
         // player is shut, so it opens again on the clip's first picture, not on the cover)

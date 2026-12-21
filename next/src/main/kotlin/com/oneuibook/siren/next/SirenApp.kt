@@ -982,10 +982,10 @@ class SirenApp : Application() {
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
         scope.launch {
             // (user 12-12 "커버도 걍 평균값 벹어": while the song's Canvas plays, its averaged still's colours)
-            // (3.2.0 C2: a tall clip of the user's own in its place, before the Canvas, under the ⋮ "Canvas 잠시 끄기" only)
+            // (3.2.0 C2: a tall clip of the user's own in its place, before the Canvas; 3.7.2: the ⋮ "Canvas 잠시 끄기" leaves it)
             combine(store.state, art.ready, combine(canvas.ready, myMotion.ready, myMotion.hides) { c, m, h -> Triple(c, m, h) }, com.oneuibook.siren.next.art.ClipColors.ready) { s, ready, (clips, mine, photos), read ->
                 s.track?.let { t ->
-                    val my = mine[t.id]?.takeIf { !com.oneuibook.siren.next.settings.CanvasLook.offForNow }
+                    val my = mine[t.id]
                     if (my != null) com.oneuibook.siren.next.art.ClipColors.forTrack(my, true, read, ready[t.id]?.palette)
                     // (3.3.0 E4: a photo of the user's: its own colours, no Canvas's)
                     else if (t.id in photos) ready[t.id]?.palette

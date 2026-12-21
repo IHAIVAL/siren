@@ -78,6 +78,29 @@ class CanvasLookTest {
         assertFalse(CanvasLook.offForNow)
     }
 
+    // (3.7.2, docs/CANVAS_ROUND_PLAN.md 5, user card 12-22 01:39 KST "⋮ 한 줄은 Canvas만": the ⋮ row stills the Canvas clips
+    // only; a song with both shows its moving cover then, a song with only a moving cover keeps it moving)
+    @Test fun offForNowStillsCanvasOnlyNotTheMovingCovers() {
+        val canvas = mapOf("both" to "canvas_both", "canvasOnly" to "canvas_only")
+        val apple = mapOf("both" to "apple_both", "appleOnly" to "apple_only")
+        val mine = mapOf("mine" to "mine_clip")
+        fun shown(off: Boolean, appleSwitch: Boolean = true): Map<String, String> {
+            val (c, a, m) = CanvasLook.lists(canvas, apple, mine, appleSwitch, CanvasStore.Mode.WIFI, off)
+            // (as com.oneuibook.siren.next.art.ClipOrder.shown picks: mine, then Canvas, then Apple's)
+            return (a + c + m)
+        }
+        assertEquals("canvas_both", shown(off = false)["both"])
+        assertEquals("apple_both", shown(off = true)["both"])
+        assertEquals("apple_only", shown(off = true)["appleOnly"])
+        assertNull(shown(off = true)["canvasOnly"])
+        assertEquals("mine_clip", shown(off = true)["mine"])
+        // (the moving covers' own switch in Settings is what turns them off)
+        assertNull(shown(off = false, appleSwitch = false)["appleOnly"])
+        assertEquals("mine_clip", shown(off = false, appleSwitch = false)["mine"])
+        // (Canvas off in Settings: the moving covers still play)
+        assertEquals("apple_both", CanvasLook.lists(canvas, apple, mine, true, CanvasStore.Mode.OFF, false).let { (c, a, _) -> (a + c)["both"] })
+    }
+
     @Test fun offForNowIsNeverSaved() {
         CanvasLook.toggleForNow()
         assertTrue(CanvasLook.offForNow)

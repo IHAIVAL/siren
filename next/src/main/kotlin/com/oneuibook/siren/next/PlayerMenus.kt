@@ -208,10 +208,10 @@ class PlayerMenus(
         // (3.3.0 E4: none over a photo of the user's)
         val photo = t.id in app.myMotion.hides.value
         val canvasHere = !photo && app.canvas.ready.value[t.id] != null && com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
-        val motionHere = !photo && app.motion.ready.value[t.id] != null && com.oneuibook.siren.next.settings.Looks.appleMotion &&
-            !com.oneuibook.siren.next.settings.CanvasLook.offForNow
-        // (3.2.0 C2: the user's own moving cover too, under the ⋮ "Canvas 잠시 끄기" only)
-        val myHere = app.myMotion.ready.value[t.id] != null && !com.oneuibook.siren.next.settings.CanvasLook.offForNow
+        // (3.7.2, user card 12-22 "⋮ 한 줄은 Canvas만": the ⋮ "Canvas 잠시 끄기" stills the Canvas clips only, not the moving covers)
+        val motionHere = !photo && app.motion.ready.value[t.id] != null && com.oneuibook.siren.next.settings.Looks.appleMotion
+        // (3.2.0 C2: the user's own moving cover too)
+        val myHere = app.myMotion.ready.value[t.id] != null
         if (canvasHere || motionHere || myHere) {
             val covered = t.id in app.canvas.covers.value
             e += MenuEntry(str(if (covered) R.string.canvas_show_clip else R.string.canvas_show_cover), if (covered) BIcon.VIDEO else BIcon.ALBUM) {
@@ -246,7 +246,7 @@ class PlayerMenus(
 
     /**
      * The ⋮ row that turns Canvas off for now, or back on ([com.oneuibook.siren.next.settings.CanvasLook.offForNow]);
-     * none while Canvas is off in Settings.
+     * none while Canvas is off in Settings. The Canvas clips only: moving covers are switched in Settings (3.7.2).
      */
     private fun canvasForNow(): MenuEntry? {
         val look = com.oneuibook.siren.next.settings.CanvasLook
