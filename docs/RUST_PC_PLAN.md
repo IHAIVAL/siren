@@ -196,6 +196,10 @@ Symphonia가 못 읽는 형식(APE, WMA, DSD, AC-3)은 Android에서만 지금�
   테스트용 호스트 빌드), 설정 > 정보와 자가 진단에 코어 버전 한 줄. Android 출력 방식 (가)/(나) 실기기 비교용 시험 화면(디버그 설정).
   CLAUDE.md에 Rust 규칙·명령 추가. 재는 것: APK 크기, 앱 시작 시간, CI 시간.
   [실기기] 앱이 전과 같이 뜨는지, 시험 화면에서 파일 하나가 두 방식으로 소리 나는지, 이퀄라이저·블루투스 전환.
+  끝난 것으로 치는 조건: ① `./gradlew :next:assembleDebug` 한 번으로 Rust까지 빌드됨(Windows PC와 클라우드 둘 다) ② 기존 테스트
+  전부 통과 + 바인딩을 부르는 JVM 테스트 하나(호스트용 라이브러리로) ③ 릴리스 APK는 arm64만, 테스트 빌드는 x86_64 포함(지금
+  `abiFilters`와 같게) ④ R8 릴리스 빌드에서 바인딩이 지워지지 않음 ⑤ 크기·시작 시간·CI 시간의 전후 숫자를 `docs/PROGRESS.md`에 적음.
+  출력 시험 화면에 쓰는 디코딩·출력 크레이트는 RC3에서 승인받을 것들이라, RC0의 시험 화면은 WAV 한 가지만 직접 읽어 소리 냅니다.
 - **RC1 순수 규칙 (L)**: 입력 → 출력만 있는 것부터. 같은 곡 찾기 한 벌(U0 앞 절반), `KanaReading`, 가사 파싱·맞추기(`Ttml`, `Pairs`, `Fill`,
   `LyricsText` …), JSON 매핑(`SpotifyMapping`, `SpotifyOpenMap`, `YtmCatalog`의 파싱), 링크 전문(`LinkWire`, `LinkCrypto`, `LinkCode`).
   화면에 보이는 변화가 없어야 정상입니다.
@@ -258,7 +262,8 @@ U0 = RC1+RC2,  U2·U3 = RC4,  U1·U4·U5·U6·U7 = 각 코어 부분 뒤에 화�
 
 1. ~~"통합UI"의 뜻~~ **둘 다**(§1).
 2. ~~Rust 범위~~ **화면 빼고 전부**(§1).
-3. RC0를 시작해도 되는지와 라이브러리 승인(§12). **지금 묻는 질문.**
+3. ~~RC0 시작과 라이브러리 승인~~ **시작, 승인**(사용자 카드 12-22 08:27 KST): UniFFI, JNA, tokio, serde, serde_json을 넣고 RC0를 시작한다.
+   뒤 단계의 라이브러리(§12의 RC1 줄부터)는 그 단계에서 다시 묻는다.
 4. PC판의 대상: Windows 10/11 64비트만으로 시작할지(추천), macOS·Linux도 볼지. PC0 전에.
 5. Spotify 소리를 어떻게 낼지. PC0 ③ 뒤에.
    - (가) 지금처럼 공식 웹 플레이어(폰은 WebView, PC는 WebView2). 추천. 규칙 안, AAC 256kbps.
@@ -277,7 +282,7 @@ CLAUDE.md 규칙(Kotlin 표준 라이브러리 외에는 추가 전에 승인)�
 
 | 단계 | 앱에 들어가는 것 |
 |---|---|
-| RC0 | UniFFI(생성된 Kotlin 코드), JNA 5.19.1(Kotlin 쪽 `.aar`), Rust: tokio, serde, serde_json |
+| RC0 | UniFFI(생성된 Kotlin 코드), JNA 5.19.1(Kotlin 쪽 `.aar`), Rust: tokio, serde, serde_json. **승인됨(12-22 08:27 KST)** |
 | RC1~RC2 | quick-xml, 암호(aes-gcm 등 링크가 지금 쓰는 것과 같은 알고리즘) |
 | RC3 | symphonia, symphonia-adapter-libopus(+libopus), rubato, (PC) cpal, lofty |
 | RC5 | reqwest, rustls, rustls-platform-verifier |
