@@ -196,6 +196,13 @@ class CoverMoves(private val scope: CoroutineScope) {
         pressJob?.cancel()
         pressJob = scope.launch { lift.animateTo(0f, tween(320)) }
         scope.launch {
+            // (3.7.2: from flat toward the album side, the slab is put just past flat and drawn once before the turn
+            // runs, so the turn's first frame does not jump by the time it took to build, FlipFrame.PREP)
+            if (to > 0.5f && flip.value <= FlipFrame.FLAT) {
+                flip.snapTo(FlipFrame.PREP)
+                androidx.compose.runtime.withFrameNanos { }
+                androidx.compose.runtime.withFrameNanos { }
+            }
             val ms = max(120L, (FLIP_MS * abs(to - flip.value)).roundToLong()).toInt()
             flip.animateTo(to, tween(ms, easing = SINE_80))
         }

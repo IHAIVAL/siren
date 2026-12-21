@@ -130,6 +130,9 @@ class Stage(private val changed: () -> Unit) {
      * [BED_TAIL_DP] under it, fading out over what is there as the turn comes in ([flip] 0..1), so the region's end shows
      * no hard line.
      */
+    /** 3.7.2: makes [drawBed]'s blur of [cover] ahead, while the long press counts, so the turn's first frame has it. */
+    fun warmBed(cover: Bitmap) { if (!cover.isRecycled) soft(cover) }
+
     fun drawBed(c: Canvas, cover: Bitmap, region: RectF, density: Float, flip: Float) {
         if (cover.isRecycled || region.width() <= 0f || region.height() <= 0f) return
         val b = soft(cover)

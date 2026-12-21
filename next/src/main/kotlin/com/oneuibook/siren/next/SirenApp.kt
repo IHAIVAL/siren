@@ -51,6 +51,13 @@ class SirenApp : Application() {
     lateinit var sessionPlayer: StorePlayer
         private set
     lateinit var art: TrackArtStore
+    /**
+     * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 3, user 12-21 "움직이는 커버도 전용 미러 필요", card 12-22 01:38 KST "플레이어 화면만"):
+     * the art of Apple's moving covers, made from each clip's first picture ([com.oneuibook.siren.next.art.Clip.still]): its
+     * cover, colours and mirror sheet, for the player's stage while that clip shows. Lists, the bar, the widget and the
+     * notification keep [art].
+     */
+    lateinit var motionArt: TrackArtStore
         internal set // tests put in a store with a made-up cover
     lateinit var routes: LocalRoutes
         private set
@@ -794,6 +801,15 @@ class SirenApp : Application() {
                 asking = { shows() && !(canvasMode() != com.oneuibook.siren.next.art.CanvasStore.Mode.ALWAYS && (cm == null || cm.isActiveNetworkMetered)) },
                 shows = shows,
                 recordFile = java.io.File(filesDir, com.oneuibook.siren.next.art.MotionStore.RECORD))
+            // (3.7.2, docs/CANVAS_ROUND_PLAN.md 3: each moving cover's own art from its first picture, as the songs' own
+            // art is made: the playing song and the next two, its mirror sheets kept on the disk apart from the covers')
+            val motionDir = java.io.File(cacheDir, com.oneuibook.siren.next.art.MotionStore.DIR)
+            motionArt = TrackArtStore(java.io.File(cacheDir, "motion_art"), Executors.newSingleThreadExecutor(), Executors.newSingleThreadExecutor())
+            motionArt.ownOnly = true
+            motionArt.local = { key -> com.oneuibook.siren.next.local.LocalArt.load(this, key, TrackArtStore.MAX_COVER_PX, within = motionDir) }
+            motionArt.artOf = { t -> motion.ready.value[t.id]?.still?.let { f -> "file://" + f.path + "?v=" + f.lastModified() } }
+            // (a clip found after its song came: its art is made then)
+            scope.launch { motion.ready.collect { motionArt.follow(store.value) } }
             // (b83 item 8: the notes from the album's public page in the device's language; never a web player token. The
             // Apple Music page's own MusicKit went with Apple Music playback)
             notes = com.oneuibook.siren.next.art.AlbumNotes(java.io.File(filesDir, com.oneuibook.siren.next.art.AlbumNotes.FILE), Executors.newSingleThreadExecutor(),
@@ -955,6 +971,7 @@ class SirenApp : Application() {
                 followAhead(s)
                 canvas.follow(s)
                 motion.follow(s)
+                motionArt.follow(s)
                 myMotion.follow(s)
                 lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })
                 // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
@@ -1004,13 +1021,19 @@ class SirenApp : Application() {
         // the cover's colours become the player's once its art is made (the plateau glow follows, §3.1)
         scope.launch {
             // (user 12-12 "커버도 걍 평균값 벹어": while the song's Canvas plays, its averaged still's colours)
-            // (3.2.0 C2: a tall clip of the user's own in its place, before the Canvas, under the ⋮ "Canvas 잠시 끄기" only)
-            combine(store.state, art.ready, combine(canvas.ready, myMotion.ready, myMotion.hides) { c, m, h -> Triple(c, m, h) }, com.oneuibook.siren.next.art.ClipColors.ready) { s, ready, (clips, mine, photos), read ->
+            // (3.2.0 C2: a tall clip of the user's own in its place, before the Canvas; 3.7.2: the ⋮ "Canvas 잠시 끄기" leaves it)
+            // (3.7.2, docs/CANVAS_ROUND_PLAN.md 3: an Apple moving cover in the cover's place: the colours of its own art, made
+            // from its first picture, so the plateau's glow and the background are of what is seen)
+            combine(store.state, art.ready, combine(canvas.ready, myMotion.ready, myMotion.hides) { c, m, h -> Triple(c, m, h) }, com.oneuibook.siren.next.art.ClipColors.ready,
+                combine(motion.ready, motionArt.ready, canvas.covers) { m, a, cv -> Triple(m, a, cv) }) { s, ready, (clips, mine, photos), read, (motions, motionArts, covers) ->
                 s.track?.let { t ->
-                    val my = mine[t.id]?.takeIf { !com.oneuibook.siren.next.settings.CanvasLook.offForNow }
+                    val my = mine[t.id]
                     if (my != null) com.oneuibook.siren.next.art.ClipColors.forTrack(my, true, read, ready[t.id]?.palette)
                     // (3.3.0 E4: a photo of the user's: its own colours, no Canvas's)
                     else if (t.id in photos) ready[t.id]?.palette
+                    else if (com.oneuibook.siren.next.art.ClipColors.motionShown(clips[t.id], motions[t.id], com.oneuibook.siren.next.settings.CanvasLook.clipsOn(),
+                            com.oneuibook.siren.next.settings.Looks.appleMotion, com.oneuibook.siren.next.settings.Looks.motionFirst, t.id in covers))
+                        motionArts[t.id]?.palette ?: ready[t.id]?.palette
                     else com.oneuibook.siren.next.art.ClipColors.forTrack(clips[t.id], com.oneuibook.siren.next.settings.CanvasLook.clipsOn(), read, ready[t.id]?.palette)
                 }
             }.collect { p ->

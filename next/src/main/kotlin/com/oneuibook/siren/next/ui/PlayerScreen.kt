@@ -423,15 +423,15 @@ fun PlayerScreen(
         // (b83 item 4: with Settings > 디버그 "Canvas 대신 움직이는 커버 우선" on, the moving cover wins where both are kept)
         val motionFirst = com.oneuibook.siren.next.settings.Looks.motionFirst
         // (2.9.5, user 12-14 "영상 끄면 그것도 꺼지는거야": the Canvas setting rules the Canvas clips, the moving covers'
-        // own switch the moving covers; the ⋮ "Canvas 잠시 끄기" stills both, as before)
+        // own switch the moving covers. 3.7.2, docs/CANVAS_ROUND_PLAN.md 5, user card 12-22 01:39 KST "⋮ 한 줄은 Canvas만":
+        // the ⋮ "Canvas 잠시 끄기" stills the Canvas clips only; a moving cover goes on playing, in the Canvas's place too)
         val canvasOn = com.oneuibook.siren.next.settings.CanvasLook.clipsOn()
-        val motionOn = com.oneuibook.siren.next.settings.Looks.appleMotion && !com.oneuibook.siren.next.settings.CanvasLook.offForNow
-        val canvasShown = if (canvasOn) canvasClips else emptyMap()
-        val motionShown = if (motionOn) motionClips else emptyMap()
+        val motionOn = com.oneuibook.siren.next.settings.Looks.appleMotion
         // (3.2.0 C2, user card 12-19 19:21 KST "내 영상 먼저": the user's own moving cover before both, a song's own then its
-        // album's (MyMotionStore.clipFor); the settings' switches are not theirs, the ⋮ "Canvas 잠시 끄기" stills it too)
+        // album's (MyMotionStore.clipFor); the settings' switches are not theirs. 3.7.2: the ⋮ "Canvas 잠시 끄기" no longer
+        // stills it, it is a moving cover)
         val myClips by app.myMotion.ready.collectAsState()
-        val myShown = if (com.oneuibook.siren.next.settings.CanvasLook.offForNow) emptyMap() else myClips
+        val (canvasShown, motionShown, myShown) = com.oneuibook.siren.next.settings.CanvasLook.lists(canvasClips, motionClips, myClips, motionOn)
         // (3.3.0 E4: a song a photo of the user's stands for plays no Canvas or Apple clip over it)
         val myPhotos by app.myMotion.hides.collectAsState()
         val clips = remember(canvasShown, motionShown, motionFirst, myShown, myPhotos) {
@@ -459,7 +459,7 @@ fun PlayerScreen(
         val clipCovered = shownId != null && shownId in coverPicked
         val playingNow = s.playback.playing
         // (b67 N2/N3: the stills of the shown song's clip and its neighbours', read while the player is open)
-        // (12-08: also off while the ⋮ "Canvas 잠시 끄기" stands)
+        // (12-08: also off while the ⋮ "Canvas 잠시 끄기" stands; 3.7.2: the Canvas clips only)
         val clipsOn = canvasOn || motionOn || myShown.isNotEmpty()
         // (b68 J4: the song a slide brings in keeps its still while the slide stands, and the stills stay read while the
         // player is shut, so it opens again on the clip's first picture, not on the cover)
@@ -550,6 +550,21 @@ fun PlayerScreen(
         }
         val turnDone = !FlipFrame.turning(moves.flip.value) && moves.flipTo <= 0f
         androidx.compose.runtime.LaunchedEffect(turnDone) { if (turnDone) flipFace = null }
+        // (3.7.2, docs/CANVAS_ROUND_PLAN.md 3, card 12-22 01:38 KST "플레이어 화면만": an Apple moving cover shown in the cover's
+        // place stands on its own art, made from its first picture: cover, mirror, background and the plateau's ground; the
+        // album's art everywhere else. The user's own square ones are the song's art already (TrackArtStore.artOf))
+        val motionArts by app.motionArt.ready.collectAsState()
+        val ownArt = shownId?.let { id -> motionArts[id]?.takeIf { shownClip != null && shownClip.onCover && shownClip.file == motionClips[id]?.file } }
+        // (3.7.2, docs/CANVAS_ROUND_PLAN.md 4: the bed the cover turns over and the clip's picture are made while the long
+        // press counts (the cover rising), not on the turn's first frame; that frame took 30–50 ms the first time and the
+        // turn, timed, jumped a quarter of the way. The picture that turns is still read at the long press itself)
+        val bedStage = remember { com.oneuibook.siren.next.look.Stage { } }
+        val pressing = moves.lift.targetValue > 0.5f && moves.flipTo <= 0f
+        androidx.compose.runtime.LaunchedEffect(pressing) {
+            if (!pressing) return@LaunchedEffect
+            stageArt(shown.art, ownArt, if (clipShow.face != null) clipShow.k else 0f)?.cover?.let { bedStage.warmBed(it) }
+            if (clipShow.clip != null && clipShow.k > 0.5f && !clipCovered) clipShow.snapshot()
+        }
         // (b67, user "빼지 뭐": a tap on the clip does nothing; the small plateau of b65 G5 is gone. The cover and the clip
         // are chosen in ⋮ only)
         val clipTap by androidx.compose.runtime.rememberUpdatedState(clipShow.clip != null && shownId != null && !clipCovered)
@@ -719,10 +734,12 @@ fun PlayerScreen(
             val clipK = if (clipShow.face == null || clipPending) 0f else clipShow.k * clipHide
             // (the cover gives way to the clip, or on a landing frame to the incoming still, b68 J2)
             val faceK = if (pendingStill != null) clipHide else clipK
+            // (3.7.2: the moving cover's own art comes in with it, as one piece with the clip, CrossArt)
+            val ownK = if (ownArt != null && (pendingStill != null || clipShow.face?.file == shownClip?.file)) faceK else 0f
             // (2.0.1 R6: each frame of a long-press turn, for the self test)
             androidx.compose.runtime.SideEffect {
                 com.oneuibook.siren.next.ui.ClipTrace.flipFrame(flipFace != null, FlipFrame.region(fk, flipFace != null, clipAway), clipK,
-                    !FlipFrame.turning(fk) && moves.flipTo <= 0f)
+                    !FlipFrame.turning(fk) && moves.flipTo <= 0f, fk)
             }
             val paneBox = LBox(0f, 0f, o.w, o.h)
             val stageBox = st ?: LBox(0f, 0f, o.w, o.h)
@@ -750,7 +767,7 @@ fun PlayerScreen(
             fun placeClip(c: com.oneuibook.siren.next.art.Clip) =
                 if (c.onCover) com.oneuibook.siren.next.layout.CanvasFit.onCover(cv)
                 else com.oneuibook.siren.next.layout.ClipPlace.place(clipRests, c.w, c.h, c.cut?.top ?: 0, c.cut?.bottom ?: 0, cropBands, clipPos,
-                    com.oneuibook.siren.next.layout.CanvasFit.splitZoom(kind), still = c.stillOnly)
+                    com.oneuibook.siren.next.layout.CanvasFit.splitZoom(kind), still = c.stillOnly, plateWide = com.oneuibook.siren.next.layout.CanvasFit.plateFloor(kind))
             // (2.0.1 b69 item 4, user "캔버스 켜지면 상단바 안보일때 있네": S1 the status bar's icons and ⋮ follow what is under
             // them: white over a shown clip and over the lyrics page; S2 a light veil at the top of a clip under the bar)
             val clipFit = clipShow.face?.let { placeClip(it) }
@@ -772,7 +789,7 @@ fun PlayerScreen(
                 // (b84 T1: while the cover's layer fades its poured cover is under it too, so the lyrics page's blur
                 // neither drops out at the movement's start nor jumps in at its end)
                 val pourUnder = lay.coverAlpha < 0.999f && lay.pour > 0.004f
-                StageBack(shown.art, dark = themeDark, pour = if (pourUnder) lay.pour else 0f, pourAt = if (pourUnder) lay.pourAt.offset(-o.l, -o.t) else null)
+                CrossArt(shown.art, ownArt, ownK) { a -> StageBack(a, dark = themeDark, pour = if (pourUnder) lay.pour else 0f, pourAt = if (pourUnder) lay.pourAt.offset(-o.l, -o.t) else null) }
                 // (2.5.0 S1–S4, user "분할 블러 가사만인것도 이상하네. 반반": on two columns the clip's slow glow runs over its
                 // column's edge under the stage, half the clip's colours and half the lyrics' on the line, CanvasSeam.band)
                 if (twoColClip && glowLive && clipShow.face != null)
@@ -811,10 +828,10 @@ fun PlayerScreen(
                         }
                     }
                 }) {
-                    CoverStage(shown.art, cv, if (o.t <= 0.5f) win.insets.top else 0f,
+                    CrossArt(shown.art, ownArt, ownK) { a -> CoverStage(a, cv, if (o.t <= 0.5f) win.insets.top else 0f,
                         phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - if (glowLive) faceK else 0f),
                         pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash, dark = themeDark, radius = lay.coverRadius,
-                        coverK = (1f - faceK) * lay.thumbK)
+                        coverK = (1f - faceK) * lay.thumbK) }
                     // (3.6.0 item 4: the landing frame's still stands as its clip will, StillFace)
                     if (pendingStill != null && shownClip != null)
                         StillFace(clipShow, shownClip, pendingStill, placeClip(shownClip), paneBox, clipEdgeStage, { clipHide },
@@ -824,6 +841,21 @@ fun PlayerScreen(
                     clipShow.face?.let { c -> val pc = placeClip(c)
                         CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot, glow = glowLive,
                             round = if (c.onCover) lay.coverRadius else -1f) }
+                    // (3.7.2, docs/CANVAS_ROUND_PLAN.md 1: with the plateau's face off, a dark veil over the clip behind the
+                    // controls, from 72dp above the plateau's top down to the clip's foot, as strong as the clip shows: the
+                    // times and the quality line stay readable over a bright clip grown to a divider line)
+                    clipFit?.let { cf ->
+                        val plt = lay.plateau.offset(-o.l, -o.t)
+                        val vt = plt.t - CLIP_VEIL_ABOVE
+                        if (!onCover && !com.oneuibook.siren.next.settings.Looks.plateauFace && cf.pic.b > plt.t && clipK > 0.001f &&
+                            com.oneuibook.siren.next.layout.CanvasFit.plateauIn(clipBox, plt) != null)
+                            Box(Modifier.placeTop(LBox(cf.pic.l, vt, cf.pic.r, cf.pic.b)).drawBehind {
+                                val a = CLIP_VEIL * clipK.coerceIn(0f, 1f)
+                                val k = (CLIP_VEIL_ABOVE / (cf.pic.b - vt)).coerceIn(0.05f, 0.9f)
+                                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, k to Color.Black.copy(alpha = a * 0.55f),
+                                    minOf(0.97f, k + 0.25f) to Color.Black.copy(alpha = a), 1f to Color.Black.copy(alpha = a)))
+                            })
+                    }
                     // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)
                     if (clipUnderBar) {
                         val veilB = maxOf(win.insets.top - lay.pane.t + StatusInk.VEIL_BELOW, if (moreOverClip) moreL.b else 0f)
@@ -902,7 +934,7 @@ fun PlayerScreen(
                     }
                 }
                 if (turning) {
-                    FlipBed(shown.art, LBox(0f, 0f, o.w, regB), fk)
+                    FlipBed(stageArt(shown.art, ownArt, ownK), LBox(0f, 0f, o.w, regB), fk, stage = bedStage)
                     val face = flipFace
                     // (2.0.1 R2: behind the slab the clip's glow crosses to the cover's bed with the turn, never in one frame)
                     val bedFit = clipShow.face?.takeIf { face != null }?.let { placeClip(it) }
@@ -925,7 +957,7 @@ fun PlayerScreen(
                         if (face != null && fc != null) {
                             // (b68 X1: the clip's picture and its glow, as they stood, turning)
                             val pc = placeClip(fc)
-                            StageBack(shown.art, dark = themeDark)
+                            StageBack(stageArt(shown.art, ownArt, ownK), dark = themeDark)
                             // (2.0.1 R3/R4: the picture, read at the file's size and drawn with the medium filter, its glow and
                             // soft edges turning with it as the clip has them standing; 3.6.0 item 4: one StillFace)
                             StillFace(clipShow, fc, face, pc, paneBox, clipEdgeStage, { 1f }, glow = glowLive,
@@ -1229,8 +1261,8 @@ fun PlayerScreen(
                 onFoldTap = { if (motion.lyrics.targetValue > 0.5f) motion.toggleLyrics() }, face = com.oneuibook.siren.next.settings.Looks.plateauFace,
                 glow = com.oneuibook.siren.next.settings.Looks.plateauGlow,
                 accent = PlayerAccent.animated(app.browse.app, com.oneuibook.siren.next.settings.Looks.plateauFace, themeDark, s.palette.corners.firstOrNull() ?: 0)) {
-                StageGround(shown.art, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
-                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t))
+                CrossArt(shown.art, ownArt, ownK) { a -> StageGround(a, LBox(o.l - pl.l, o.t - pl.t, o.r - pl.l, o.b - pl.t), lay.cover.offset(-pl.l, -pl.t),
+                    phone = lay.sheetTravel > 1f, mirror = lay.mirror * (1f - cardK), dark = themeDark, pour = lay.pour, pourAt = lay.pourAt.offset(-pl.l, -pl.t)) }
                 // (a clip showing: the card's ground is its glow where the mirror was; the clip's foot behind the card
                 // does not show through, as the cover's does not, 4.1)
                 // (b68 N5: only as much as the card lies over the clip's column; a card in the other column, on two columns,
@@ -1699,3 +1731,7 @@ private suspend fun mainLater(ms: Long) = kotlinx.coroutines.suspendCancellableC
     h.postDelayed(r, ms)
     c.invokeOnCancellation { h.removeCallbacks(r) }
 }
+
+/** 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1): the dark veil behind the controls over a clip, its strength and how far above the plateau it starts (dp). */
+private const val CLIP_VEIL = 0.62f
+private const val CLIP_VEIL_ABOVE = 72f

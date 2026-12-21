@@ -144,7 +144,8 @@ object HomeRows {
             }
             return null
         }
-        fun look(type: String, id: String): BrowseItem? = known(type, id) ?: runCatching {
+        // (an album is in none of those lists: asked at its page's address at once)
+        fun look(type: String, id: String): BrowseItem? = (if (type == "album") null else known(type, id)) ?: runCatching {
             Items.item(s.get(if (type == "playlist") "/playlists/$id" else "/${type}s/$id"))
         }.getOrNull()
         for (e in seen) {
@@ -157,8 +158,10 @@ object HomeRows {
                 if (p.size < 3) continue
                 // (the app saw it start: its name and picture were kept then; a playlist's are Spotify's own (2.11.3, user
                 // "웹 플리를 가져오나 커버 실종": a mix kept the player's English name and the playing song's cover, and its
-                // page showed them), asked at the address its page uses, the kept ones only when that fails)
-                (if (p[1] != "playlist" && e.title.isNotEmpty() && e.image != null) known(p[1], p[2]) ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image) else null)
+                // page showed them), asked at the address its page uses, the kept ones only when that fails; an album's too
+                // (3.7.1, user 12-21 "앨범 이미지 잘못나옴": a single's tile kept the autoplay song's cover; /albums/{id} is
+                // kept 7 days and shared with the album page, so this mends tiles kept wrong by an earlier build)
+                (if (p[1] != "playlist" && p[1] != "album" && e.title.isNotEmpty() && e.image != null) known(p[1], p[2]) ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image) else null)
                     ?: look(p[1], p[2])?.takeIf { it.title.isNotEmpty() } ?: BrowseItem(p[1], p[2], e.uri, e.title, image = e.image)
             }
             if (x.title.isNotEmpty()) out += x

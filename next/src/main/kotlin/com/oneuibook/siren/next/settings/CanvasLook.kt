@@ -15,8 +15,9 @@ import com.oneuibook.siren.next.art.CanvasStore
  *    at the clip's edge it is always the clip's own light, so no step there at any setting. 100 = as before.
  *  - [follow]: how fast the glow follows the clip's colours, an index into [FADES] (slow → fast); each new colour fades in
  *    over that long, and the next one is read when it is in. The default is the old [com.oneuibook.siren.next.ui.ClipShow.GLOW_FADE_MS].
- *  - [offForNow]: no clip on the player until it is turned on again from the same menu or the app's process starts anew;
- *    never saved (the Canvas setting itself stays as it is).
+ *  - [offForNow]: no Canvas clip on the player until it is turned on again from the same menu or the app's process starts
+ *    anew; never saved (the Canvas setting itself stays as it is). The Canvas clips only (3.7.2, user card 12-22 "⋮ 한 줄은
+ *    Canvas만"): Apple's moving covers and the user's own go on playing, switched in Settings only.
  */
 object CanvasLook {
     const val PREF_GLOW = "canvas_glow_pct"
@@ -43,6 +44,16 @@ object CanvasLook {
 
     /** Whether the player shows clips: the Canvas setting is not off, and they are not turned off for now. */
     fun clipsOn(mode: CanvasStore.Mode = Looks.canvas, off: Boolean = offForNow): Boolean = mode != CanvasStore.Mode.OFF && !off
+
+    /**
+     * The clip lists the player picks from ([com.oneuibook.siren.next.art.ClipOrder.shown]): the Canvas clips while
+     * [clipsOn], Apple's moving covers under their own switch, the user's own always. The ⋮ "Canvas 잠시 끄기" ([off])
+     * stills the Canvas clips only (3.7.2, docs/CANVAS_ROUND_PLAN.md 5, user card 12-22 01:39 KST "⋮ 한 줄은 Canvas만"),
+     * so a song with both shows its moving cover then.
+     */
+    fun <K, V> lists(canvas: Map<K, V>, apple: Map<K, V>, mine: Map<K, V>, appleSwitch: Boolean = Looks.appleMotion,
+                     mode: CanvasStore.Mode = Looks.canvas, off: Boolean = offForNow): Triple<Map<K, V>, Map<K, V>, Map<K, V>> =
+        Triple(if (clipsOn(mode, off)) canvas else emptyMap(), if (appleSwitch) apple else emptyMap(), mine)
 
     /**
      * The player ⋮ row's title: "Canvas 잠시 끄기", or "Canvas 다시 켜기" while it is off for now; none while Canvas is

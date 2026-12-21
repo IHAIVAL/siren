@@ -24,4 +24,12 @@ object ClipColors {
      */
     fun forTrack(clip: Clip?, clipsOn: Boolean, read: Map<String, Palette>, cover: Palette?): Palette? =
         clip?.takeIf { clipsOn && !it.onCover }?.let { read[it.file.path] } ?: cover
+
+    /**
+     * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 3): whether the player shows a song's Apple moving cover [motion] (as
+     * [ClipOrder.shown] picks, the Canvas first unless [motionFirst]): its own art's colours are the player's then.
+     * [covered]: "커버 보기" chosen for the song.
+     */
+    fun motionShown(canvas: Clip?, motion: Clip?, canvasOn: Boolean, motionOn: Boolean, motionFirst: Boolean, covered: Boolean): Boolean =
+        motion != null && motionOn && !covered && (canvas == null || !canvasOn || motionFirst)
 }

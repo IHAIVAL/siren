@@ -86,8 +86,14 @@ class TrackArtStore(
      */
     @Volatile var wideOf: ((String) -> Bitmap?)? = null
 
+    /**
+     * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 3): a store of [artOf]'s pictures only, no song's own cover (the art of Apple's
+     * moving covers, made from their first pictures): a song [artOf] gives nothing for gets no art here.
+     */
+    @Volatile var ownOnly = false
+
     /** The address of the picture [t] is shown with. */
-    private fun urlOf(t: Track): String? = artOf?.let { f -> runCatching { f(t) }.getOrNull() } ?: t.artUrl
+    private fun urlOf(t: Track): String? = artOf?.let { f -> runCatching { f(t) }.getOrNull() } ?: t.artUrl.takeIf { !ownOnly }
 
     /** Builds what [s] needs: the current track and the next two (never waits for one in progress). */
     fun follow(s: PlayerState) {

@@ -570,7 +570,7 @@ object ClipTrace {
 
     @Synchronized fun flip(face: String) {
         lastFlip = face
-        flipFrames = 0; flipCover = 0; flipJumps = 0; flipLastK = -1f; flipOpen = true
+        flipFrames = 0; flipCover = 0; flipJumps = 0; flipLastK = -1f; flipOpen = true; flipLastFk = -1f; flipStep = 0f
     }
 
     // (2.0.1 R6: the last long-press turn, there and back: frames drawn, frames that showed the cover with the clip's
@@ -580,16 +580,20 @@ object ClipTrace {
     private var flipJumps = 0
     private var flipLastK = -1f
     private var flipOpen = false
+    // (3.7.2: the turn's largest step between two frames, 0..1 of the half turn; the first turn's first frame jumped 0.26)
+    private var flipLastFk = -1f
+    private var flipStep = 0f
 
     /** How strongly the player last drew the clip (0 none, 1 whole), for the self test and the behaviour checks (2.5.0 round CA1). */
     @Volatile var shownK = 0f
         private set
 
     /** One frame of the turn: [face] the clip's picture turns, what filled the cover's place, the clip's strength round it; [done] it is back flat. */
-    @Synchronized fun flipFrame(face: Boolean, region: FlipFrame.Region, clipK: Float, done: Boolean) {
+    @Synchronized fun flipFrame(face: Boolean, region: FlipFrame.Region, clipK: Float, done: Boolean, fk: Float = -1f) {
         shownK = clipK
         if (!flipOpen) return
         flipFrames++
+        if (fk >= 0f) { if (flipLastFk >= 0f) flipStep = maxOf(flipStep, kotlin.math.abs(fk - flipLastFk)); flipLastFk = fk }
         if (face && region == FlipFrame.Region.COVER) flipCover++
         if (flipLastK >= 0f && kotlin.math.abs(clipK - flipLastK) >= 0.25f) flipJumps++
         flipLastK = clipK
@@ -597,7 +601,11 @@ object ClipTrace {
     }
 
     @Synchronized fun flipLine(): String? = if (lastFlip == null) null else
-        "flip: face = $lastFlip, frames $flipFrames, cover frames $flipCover, one-frame jumps $flipJumps" + (if (flipOpen) " (turned, not back yet)" else "")
+        "flip: face = $lastFlip, frames $flipFrames, cover frames $flipCover, one-frame jumps $flipJumps" +
+            (if (flipLastFk >= 0f) ", largest turn step ${Math.round(flipStep * 100f)} %" else "") + (if (flipOpen) " (turned, not back yet)" else "")
+
+    /** 3.7.2: the last turn's largest step between two drawn frames (0..1 of the half turn). */
+    @Synchronized fun flipLargestStep(): Float = flipStep
 
     /** 2.0.1 D11: the last dissolve: how much the leaving stage covered on its first frame, the share wiped at 25 / 50 / 75 %. */
     @Volatile var lastDissolve: String? = null
@@ -681,9 +689,10 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
                /** 2.5.2 M4: a moving cover's corner radius (dp; 0 square corners), clipped to it with no soft edges; -1: a clip. */
                round: Float = -1f) {
     if (show.face == null) return
-    val cropped = file.t < fit.t - 0.01f || file.b > fit.b + 0.01f || round >= 0f
-    // (b68 B2': the file laid round its picture, the bands outside the picture's box and clipped off)
-    val inner = LBox(0f, file.t - fit.t, fit.w, file.t - fit.t + file.h)
+    val cropped = file.t < fit.t - 0.01f || file.b > fit.b + 0.01f || file.l < fit.l - 0.01f || file.r > fit.r + 0.01f || round >= 0f
+    // (b68 B2': the file laid round its picture, the bands outside the picture's box and clipped off; 3.7.2: and its sides,
+    // a clip grown to a divider line, CanvasFit.toLines)
+    val inner = LBox(file.l - fit.l, file.t - fit.t, file.l - fit.l + file.w, file.t - fit.t + file.h)
     val fading = !glow && stage != null && round < 0f
     fun Modifier.clipped() = (if (round > 0f) this.clip(androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(round))) else if (cropped) this.clipToBounds() else this)
         .then(if (fading) Modifier.fadeEdges(fit, stage!!, soft, foot) else Modifier)
@@ -837,7 +846,7 @@ fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBi
         stageR.set(0f, 0f, size.width, size.height)
         paint(stageR, k())
     }
-    val inner = LBox(0f, pc.file.t - pc.pic.t, pc.pic.w, pc.file.t - pc.pic.t + pc.file.h)
+    val inner = LBox(pc.file.l - pc.pic.l, pc.file.t - pc.pic.t, pc.file.l - pc.pic.l + pc.file.w, pc.file.t - pc.pic.t + pc.file.h)
     val shape = if (round > 0f) Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(round))) else Modifier.clipToBounds()
     Box(Modifier.placeTop(pc.pic).then(shape).then(if (!glow && round < 0f) Modifier.fadeEdges(pc.pic, edgeStage, pc.soft, pc.foot) else Modifier)
         .graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {

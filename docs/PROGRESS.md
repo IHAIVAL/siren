@@ -39,6 +39,38 @@
   프로브·`selftest-relay`는 손으로만 실행. `prune-branches`는 기준 `main`, 손으로만 실행, 기본은 목록만(dry_run).
 - 패키지 이름 `com.oneuibook.siren.next`(Prism 이름)는 그대로: 바꾸면 설치된 앱의 위젯·바로가기가 사라질 수 있음(제안만).
 
+## 3.7.2 Canvas·움직이는 커버 묶음 (2026-12-22)
+
+- 계획: `docs/CANVAS_ROUND_PLAN.md`(Fable, 사용자 카드 다섯 개로 결정). 브랜치 `claude/project-thread-fvl0i9`(기준 `main` 3.7.0 +
+  3.7.1 앨범 타일 `m0359l` + 계획 `knw5uo`). 순서 5 → 4 → 3 → 2 → 1, 커밋 하나에 한 항목.
+- 5 ⋮ "Canvas 잠시 끄기"는 Canvas 영상만 멈춤(`CanvasLook.lists`). Apple 움직이는 커버와 사용자 움직이는 커버는 설정에서만.
+  모바일 데이터에서 움직이는 커버는 Canvas가 "항상"일 때만 받는 규칙은 그대로(카드에서 묻지 않음).
+- 4 영상 면을 앨범 쪽으로 뒤집을 때 뒤집는 구역 아래(영상 남은 부분과 빛)는 그대로(`FlipFrame.clipK` = 1). 첫 뒤집기 첫 프레임 뜀:
+  뒤집기를 1°(`FlipFrame.PREP`)에 두고 판을 한 번 그린 다음 시계 시작, 길게 누르는 동안 바닥 블러와 장면 읽기를 미리 함.
+  자가 진단 flip 줄에 "largest turn step".
+- 3 Apple 움직이는 커버 전용 Art(`SirenApp.motionArt`, 첫 장면 `Clip.still`로 커버·색·미러): 플레이어 무대(배경, 커버·미러, 플래토 바닥,
+  뒤집기 바닥)가 영상 세기로 건너감(`CrossArt`). 색(플래토 빛·배경)도 그 Art(`ClipColors.motionShown`). 하단 바·위젯·알림·목록은 앨범 커버.
+- 2 폴드 울트라 메인 전체 화면: 보통 영상의 최소 폭 = 플래토 폭(544, 화면 밖 21 → 10%). **계획서와 다른 점**: 계획서는 `UPRIGHT_SINGLE`이라
+  했지만 코드에서 폴드 울트라 안쪽 화면은 `FOLD_SPLIT`(전체 화면 = 펼친 끝)이고 `UPRIGHT_SINGLE`은 와이드 폴드 세로·태블릿 세로 →
+  `FOLD_SPLIT`의 전체 화면 끝과 `WIDE_SINGLE`에 적용(`CanvasFit.plateFloor`). 와이드 폴드 메인 세로(23%)·태블릿 세로(10%)는 그대로.
+- 1 구분선 다섯 개(가사 위, 제목 위, 아티스트 아래, 음질 줄 아래, 버튼 아래) 가운데 한쪽 12% 안에서 가장 먼 선에 영상 아래 끝(`CanvasFit.toLines`).
+  맞는 선이 없으면 전과 같음. 띠가 구워진 영상, 사용자 세로 사진은 그대로. 플래토 판을 끈 상태에서 조작부 뒤 어둡게(0.62, 플래토 위 72dp부터).
+- 테스트: 새 `CanvasLinesTest`, `MotionArtTest`, `FlipPrepTest`, `CanvasLookTest`/`FlipFrameTest`에 하나씩. 바꾼 기존 테스트 1개:
+  `FlipFrameTest.surroundingsCrossOverWithTheTurn`의 "앨범 면에서 영상 0" → "1"(결정 4에 따름).
+- [실기기] 대기: Night Visions 커버 아래 이음매, Demons 두 번 뒤집기(아래 그대로, 첫 프레임), ⋮ 끄기 뒤 움직이는 커버, 바형 폰·폴드 울트라
+  커버의 9:16/3:4/1:1 영상이 선에서 끝나는지, 폴드 울트라 메인 전체 화면 폭.
+
+## 3.7.1 앨범 타일 커버 (2026-12-21)
+
+- 사용자 12-21 20:01 KST "버그있다 앨범 이미지 잘못나롬"(폴드 울트라 커버 화면, 홈 "최근 재생"에서 연 싱글 僕らの事にさせて에 자동 재생 곡의 Vaundy 공연 사진).
+  원인과 계획: `docs/ALBUM_TILE_COVER_PLAN.md`. 브랜치 `claude/project-thread-m0359l`(계획 브랜치 78n34x에서 이어감, 기준 `main` 3.7.0).
+- 고친 것: `BrowseModel.onState`는 Spotify 앨범 자리에서 곡의 그림·앨범 이름을 그 앨범 곡(`albumId` 같음, Spotify 곡)일 때만 저장.
+  `notePlaying`은 다시 앞으로 오는 타일의 새 이름·그림이 비면 저장돼 있던 것을 유지. `HomeRows.recentPlaces`는 앨범 타일도 Spotify의
+  이름·그림(`/albums/{id}`, 7일 보관, 앨범 페이지와 같은 주소), 실패할 때만 저장값 → 3.7.0에서 틀리게 저장된 타일도 업데이트로 고쳐짐.
+- 테스트(BrowseDataTest) 새 5개 + 기존 `aPlaylistTileIsSpotifysNotThePlayingSongsCover`의 곡에 `albumId = "al1"`(검사 내용 같음, 테스트 변경).
+- 하지 않은 것(제안만): 앨범 페이지가 읽은 뒤 머리 그림을 앨범 자신의 것으로 바꾸는 안전장치.
+- [실기기] 대기: 계획서 5절 세 가지(업데이트만으로 타일·페이지 커버, 싱글 끝 자동 재생 뒤 타일, 폴백 YouTube 대체곡 뒤 타일).
+
 ## 현재 상태 (2026-11-29, 클라우드 세션)
 
 - 2026-12-01 **브랜치 통합**(사용자 요청 "모든 브랜치 통합"): CI 브랜치 `claude/project-thread-nxjbhz`를 통합 브랜치로 씀(Actions 캐시가 브랜치별이라 이 브랜치에서만 같은 디버그 키로 APK가 덮어 설치됨). 이미 들어 있던 것: `main`, M3(`ccr-910953c9-4exz79`), `u1-ui`, `i1-icon`, 탐색 개편 `662beba`. 새로 합친 것: `l1-lyrics`(L1 1단계 + ML Kit), `demos/foldable`(폴더블 데모, 앱 빌드와 별개). 뺀 것: `claude/project-thread-fv2l95`(예전 탐색판 + CI 복사본, `662beba`로 대체), `claude/project-thread-6lgwnv`(I1 CI 복사본), `u1-shots`(APK 보관용). 충돌: `Lyrics` NetEase 검색은 U1의 관련 없는 결과 거르기(`unrelated`)를 L1의 `LyricsCandidate.artist`로 유지, PROGRESS는 두 절 모두 유지. 테스트: 합친 뒤 155개 중 16개 실패, 15개는 합치기 전(`662beba`)과 같은 실패. 새 1개(`LyricsL1Test.qqAndKugouLookupsStillWorkThroughTheSplitDownloads`)는 U1이 넣은 "곡명도 가수도 없는 결과는 버림" 규칙 때문에 Kugou 가짜 응답이 버려진 것: 가짜 응답에 실제 응답처럼 `song`·`singer`를 넣음(같은 파일 다른 Kugou 테스트와 같은 모양, 검사 내용은 그대로). `main`·`u1-ui`와 PR 브랜치는 건드리지 않음.

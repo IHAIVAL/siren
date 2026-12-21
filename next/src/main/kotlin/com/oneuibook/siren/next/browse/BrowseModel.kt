@@ -340,8 +340,11 @@ class BrowseModel(
         val l = seen()
         val front = l.firstOrNull()
         if (front?.uri == contextUri && (front.title.isNotEmpty() || title.isEmpty()) && (front.image != null || image == null)) return
+        // (3.7.1 album tile: a tile moved to the front again keeps the name and picture it had when the new ones are
+        // empty; the album place now passes none for a song that is not the album's)
+        val kept = l.firstOrNull { it.uri == contextUri }
         val head = if (front?.uri == contextUri) SeenPlace(contextUri, title.ifEmpty { front.title }, front.image ?: image)
-            else SeenPlace(contextUri, title, image)
+            else SeenPlace(contextUri, title.ifEmpty { kept?.title ?: "" }, image ?: kept?.image)
         val next = (listOf(head) + l.filter { it.uri != contextUri }).take(SEEN_KEEP)
         seenList = next
         val a = JSONArray()
@@ -414,7 +417,11 @@ class BrowseModel(
         val t = s.track
         val uri = s.context.uri
         if (t != null && s.playback.playing && !uri.isNullOrEmpty()) {
-            val album = uri.startsWith("spotify:album:") || uri.startsWith("lalbum")
+            // (3.7.1, user 12-21 "앨범 이미지 잘못나옴": a Spotify album place keeps going while Spotify's autoplay, a
+            // YouTube stand-in or a Siren link list plays songs from elsewhere; the album's tile and page head got the
+            // playing song's cover. A Spotify album takes the song's picture and album name only when the song is its own)
+            val album = if (uri.startsWith("spotify:album:")) t.id.source == Source.SPOTIFY && t.albumId.isNotEmpty() &&
+                t.albumId == uri.removePrefix("spotify:album:") else uri.startsWith("lalbum")
             val name = s.context.name.ifEmpty { if (album) t.album else "" }
             // (2.11.3, user "웹 플리를 가져오나 커버 실종": a playlist or artist whose own picture the player does not give
             // kept the playing song's cover as its tile and page head (J-Pop Mix under King Gnu's album); only an album's
