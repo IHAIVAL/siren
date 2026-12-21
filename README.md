@@ -15,7 +15,7 @@
 
 ## 플레이어
 
-<img src="docs/readme/full-canvas.jpg" width="49%" alt="전체 화면 플레이어와 Canvas 영상"> <img src="docs/readme/phone-canvas.jpg" width="24%" alt="커버 화면 플레이어"> <img src="docs/readme/phone-motion.jpg" width="24%" alt="움직이는 앨범 커버">
+<img src="docs/readme/player-video-cover.jpg" width="49%" alt="전체 화면 플레이어: 영상 커버"> <img src="docs/readme/phone-canvas.jpg" width="24%" alt="커버 화면 플레이어"> <img src="docs/readme/phone-motion.jpg" width="24%" alt="움직이는 앨범 커버">
 
 - **Canvas와 움직이는 커버**: Spotify 곡의 짧은 반복 영상(Canvas)을 커버 자리에 띄우고, 영상이 없으면 Apple Music의 움직이는 앨범 커버를 소리 없이 틀어 줘요. Wi-Fi에서만 / 항상 / 끔을 고를 수 있어요.
 - **커버를 이어 그리는 배경**: 커버 둘레를 비춰 늘린 배경과 커버 색으로 빛나는 플래토(재생 조작부). 곡이 바뀌면 커버·배경·조작부 색이 한꺼번에 넘어가요.
