@@ -570,7 +570,7 @@ object ClipTrace {
 
     @Synchronized fun flip(face: String) {
         lastFlip = face
-        flipFrames = 0; flipCover = 0; flipJumps = 0; flipLastK = -1f; flipOpen = true
+        flipFrames = 0; flipCover = 0; flipJumps = 0; flipLastK = -1f; flipOpen = true; flipLastFk = -1f; flipStep = 0f
     }
 
     // (2.0.1 R6: the last long-press turn, there and back: frames drawn, frames that showed the cover with the clip's
@@ -580,16 +580,20 @@ object ClipTrace {
     private var flipJumps = 0
     private var flipLastK = -1f
     private var flipOpen = false
+    // (3.7.2: the turn's largest step between two frames, 0..1 of the half turn; the first turn's first frame jumped 0.26)
+    private var flipLastFk = -1f
+    private var flipStep = 0f
 
     /** How strongly the player last drew the clip (0 none, 1 whole), for the self test and the behaviour checks (2.5.0 round CA1). */
     @Volatile var shownK = 0f
         private set
 
     /** One frame of the turn: [face] the clip's picture turns, what filled the cover's place, the clip's strength round it; [done] it is back flat. */
-    @Synchronized fun flipFrame(face: Boolean, region: FlipFrame.Region, clipK: Float, done: Boolean) {
+    @Synchronized fun flipFrame(face: Boolean, region: FlipFrame.Region, clipK: Float, done: Boolean, fk: Float = -1f) {
         shownK = clipK
         if (!flipOpen) return
         flipFrames++
+        if (fk >= 0f) { if (flipLastFk >= 0f) flipStep = maxOf(flipStep, kotlin.math.abs(fk - flipLastFk)); flipLastFk = fk }
         if (face && region == FlipFrame.Region.COVER) flipCover++
         if (flipLastK >= 0f && kotlin.math.abs(clipK - flipLastK) >= 0.25f) flipJumps++
         flipLastK = clipK
@@ -597,7 +601,11 @@ object ClipTrace {
     }
 
     @Synchronized fun flipLine(): String? = if (lastFlip == null) null else
-        "flip: face = $lastFlip, frames $flipFrames, cover frames $flipCover, one-frame jumps $flipJumps" + (if (flipOpen) " (turned, not back yet)" else "")
+        "flip: face = $lastFlip, frames $flipFrames, cover frames $flipCover, one-frame jumps $flipJumps" +
+            (if (flipLastFk >= 0f) ", largest turn step ${Math.round(flipStep * 100f)} %" else "") + (if (flipOpen) " (turned, not back yet)" else "")
+
+    /** 3.7.2: the last turn's largest step between two drawn frames (0..1 of the half turn). */
+    @Synchronized fun flipLargestStep(): Float = flipStep
 
     /** 2.0.1 D11: the last dissolve: how much the leaving stage covered on its first frame, the share wiped at 25 / 50 / 75 %. */
     @Volatile var lastDissolve: String? = null

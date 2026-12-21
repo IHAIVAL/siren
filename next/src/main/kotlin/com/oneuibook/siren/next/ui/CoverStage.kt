@@ -60,8 +60,9 @@ fun CoverStage(
  * (dp, in [modifier]'s box) and fading out under it as the turn [flip] comes in.
  */
 @Composable
-fun FlipBed(art: Art?, region: com.oneuibook.siren.next.layout.Box, flip: Float, modifier: Modifier = Modifier.fillMaxSize()) {
-    val stage = remember { Stage { } }
+fun FlipBed(art: Art?, region: com.oneuibook.siren.next.layout.Box, flip: Float, modifier: Modifier = Modifier.fillMaxSize(),
+            /** 3.7.2: the player's own, made ready while the long press counts ([Stage.warmBed]), so the turn's first frame has it. */
+            stage: Stage = remember { Stage { } }) {
     val r = remember { RectF() }
     Canvas(modifier) {
         val a = art ?: return@Canvas

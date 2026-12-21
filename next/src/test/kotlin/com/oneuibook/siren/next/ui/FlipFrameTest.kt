@@ -31,7 +31,21 @@ class FlipFrameTest {
             assertTrue("never a one-frame jump of a quarter or more, frame $i", kotlin.math.abs(FlipFrame.clipK(f[i], true, 0f) - FlipFrame.clipK(f[i - 1], true, 0f)) < 0.25f)
         }
         assertEquals("the clip whole before the turn", 1f, FlipFrame.clipK(0f, true, 0f), 0f)
-        assertEquals("gone with the album side whole", 0f, FlipFrame.clipK(1f, true, 0f), 0f)
+        // (3.7.2, docs/CANVAS_ROUND_PLAN.md 4, user card 12-22 01:37 KST "가: 아래는 그대로 둠": was 0, the clip below the
+        // region gone with the album side whole, which bared the cover's stage there, the flash the user saw)
+        assertEquals("still whole with the album side whole", 1f, FlipFrame.clipK(1f, true, 0f), 0f)
+    }
+
+    /**
+     * 3.7.2 (user 12-21 "전환시 아래 깜빡이는거 뭐지?", card "가: 아래는 그대로 둠"): with the clip's picture turning, the clip
+     * below the turning region and its glow are the same on every frame, there and back (fk 0, 0.25, 0.5, 0.75, 1 and
+     * all the frames between).
+     */
+    @Test fun nothingChangesBelowTheRegion() {
+        for (fk in listOf(0f, 0.25f, 0.5f, 0.75f, 1f) + frames()) assertEquals("turn $fk", 1f, FlipFrame.clipK(fk, true, 0f), 0f)
+        // (the prepared start is turning, and under 1.1°)
+        assertTrue(FlipFrame.turning(FlipFrame.PREP))
+        assertTrue(FlipFrame.PREP * 180f < 1.11f)
     }
 
     /** R5: the live clip is back as soon as the slab is under 1°, not when the curve's tail ends. */

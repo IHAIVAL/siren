@@ -550,6 +550,16 @@ fun PlayerScreen(
         }
         val turnDone = !FlipFrame.turning(moves.flip.value) && moves.flipTo <= 0f
         androidx.compose.runtime.LaunchedEffect(turnDone) { if (turnDone) flipFace = null }
+        // (3.7.2, docs/CANVAS_ROUND_PLAN.md 4: the bed the cover turns over and the clip's picture are made while the long
+        // press counts (the cover rising), not on the turn's first frame; that frame took 30–50 ms the first time and the
+        // turn, timed, jumped a quarter of the way. The picture that turns is still read at the long press itself)
+        val bedStage = remember { com.oneuibook.siren.next.look.Stage { } }
+        val pressing = moves.lift.targetValue > 0.5f && moves.flipTo <= 0f
+        androidx.compose.runtime.LaunchedEffect(pressing) {
+            if (!pressing) return@LaunchedEffect
+            shown.art?.cover?.let { bedStage.warmBed(it) }
+            if (clipShow.clip != null && clipShow.k > 0.5f && !clipCovered) clipShow.snapshot()
+        }
         // (b67, user "빼지 뭐": a tap on the clip does nothing; the small plateau of b65 G5 is gone. The cover and the clip
         // are chosen in ⋮ only)
         val clipTap by androidx.compose.runtime.rememberUpdatedState(clipShow.clip != null && shownId != null && !clipCovered)
@@ -722,7 +732,7 @@ fun PlayerScreen(
             // (2.0.1 R6: each frame of a long-press turn, for the self test)
             androidx.compose.runtime.SideEffect {
                 com.oneuibook.siren.next.ui.ClipTrace.flipFrame(flipFace != null, FlipFrame.region(fk, flipFace != null, clipAway), clipK,
-                    !FlipFrame.turning(fk) && moves.flipTo <= 0f)
+                    !FlipFrame.turning(fk) && moves.flipTo <= 0f, fk)
             }
             val paneBox = LBox(0f, 0f, o.w, o.h)
             val stageBox = st ?: LBox(0f, 0f, o.w, o.h)
@@ -902,7 +912,7 @@ fun PlayerScreen(
                     }
                 }
                 if (turning) {
-                    FlipBed(shown.art, LBox(0f, 0f, o.w, regB), fk)
+                    FlipBed(shown.art, LBox(0f, 0f, o.w, regB), fk, stage = bedStage)
                     val face = flipFace
                     // (2.0.1 R2: behind the slab the clip's glow crosses to the cover's bed with the turn, never in one frame)
                     val bedFit = clipShow.face?.takeIf { face != null }?.let { placeClip(it) }
