@@ -41,15 +41,39 @@ class CanvasLinesTest {
     }
 
     @Test fun aClipOnlyGrowsAndNoLineMeansTheRuleBefore() {
-        // (a clip longer than the last line: none fits, the rule before)
+        // (a clip longer than its column, 1027 of 891: none fits and no edge shows, the rule before)
         assertNull(CanvasFit.toLines(phone, 400, 1000, phoneLines))
         // (a column wider than the clip's shape (폴드 울트라 main full, 750 × 872): its own foot is past every line)
         assertNull(CanvasFit.toLines(Box(0f, 0f, 750f, 872f), 720, 1280, listOf(500f, 620f, 700f, 760f, 850f)))
         // (no plateau in the column: no lines)
         assertNull(CanvasFit.toLines(phone, 720, 1280, emptyList()))
         // (a line above the clip's own foot is never taken: 9:16 at 411 wide ends at 731, the lines above it are skipped)
-        val p = CanvasFit.toLines(phone, 720, 1280, listOf(549f, 626.8f, 691f))
-        assertNull("only lines above its foot: none", p)
+        // (3.7.3, 6-3: were they all there is, it is cut at the last of them, at its own width; 3.7.2 let it end at 731)
+        val p = CanvasFit.toLines(phone, 720, 1280, listOf(549f, 626.8f, 691f))!!
+        assertEquals(691f, p.pic.b, 0.01f)
+        assertEquals("never shrunk", phone.w, p.file.w, 0.01f)
+    }
+
+    /**
+     * 3.7.3, docs/CANVAS_ROUND_PLAN.md 6-3 (user 12-22 08:28 KST "스플릿뷰에서 잘리는데 이상하네", a 1080 × 2340 clip): past
+     * the last line but short of the column's foot, the clip is cut at the last line, never half way down the strip.
+     */
+    @Test fun aClipLongerThanTheLastLineIsCutThere() {
+        val pane = Box(0f, 0f, 373f, 872f)
+        val paneLines = listOf(442.8f, 547f, 618.8f, 680.5f, 765f)
+        val p = CanvasFit.toLines(pane, 1080, 2340, paneLines)!!
+        assertEquals("on the last line", 765f, p.pic.b, 0.01f)
+        assertEquals("the pane's width, nothing off the sides", pane.w, p.pic.w, 0.01f)
+        assertEquals(pane.w, p.file.w, 0.01f)
+        assertEquals("the file from the top", 0f, p.file.t, 0.01f)
+        assertEquals("in its own shape", 808.2f, p.file.b, 0.1f)
+        assertTrue("its foot is cut", p.cropped)
+        assertEquals("a wide soft foot", CanvasFit.OPEN_SOFT * pane.w, p.foot, 0.01f)
+        // (the cover screen: the same clip still grows to the line under the buttons, as in 3.7.2)
+        assertEquals(853f, CanvasFit.toLines(cover, 1080, 2340, coverLines)!!.pic.b, 0.01f)
+        // (a foot at or past the column's own shows no edge: the rule before)
+        assertNull(CanvasFit.toLines(Box(0f, 0f, 466f, 704f), 720, 1280, listOf(300f, 380f, 450f, 520f, 610f)))
+        assertNull(CanvasFit.toLines(Box(0f, 0f, 373f, 808f), 1080, 2340, paneLines))
     }
 
     @Test fun placeUsesTheLinesForOrdinaryClipsOnly() {
@@ -77,6 +101,19 @@ class CanvasLinesTest {
             val p = ClipPlace.place(listOf(ClipPlace.Rest(a.col, a.plateau, 1f - k, lines = a.lines), ClipPlace.Rest(b.col, b.plateau, k)), 720, 1280, 0, 0, crops = false)
             if (!last.isNaN()) assertTrue("monotonic at $k", p.pic.b <= last + 0.01f)
             last = p.pic.b
+        }
+        // (3.7.3: a 9:19.5 clip from the 폴드 울트라 split pane, cut at its last line, to the full window: one way only)
+        val pane = ClipPlace.Rest(Box(0f, 0f, 373f, 872f), Box(8f, 547f, 365f, 750f), 1f, split = true, lines = listOf(442.8f, 547f, 618.8f, 680.5f, 765f))
+        val full = ClipPlace.Rest(Box(0f, 0f, 750f, 872f), Box(103f, 569f, 647f, 762f), 1f, lines = listOf(501.8f, 569f, 642.4f, 689.7f, 768f))
+        var foot = Float.NaN; var wide = Float.NaN
+        for (i in 0..10) {
+            val k = i / 10f
+            val p = ClipPlace.place(listOf(ClipPlace.Rest(pane.col, pane.plateau, 1f - k, split = true, lines = pane.lines),
+                ClipPlace.Rest(full.col, full.plateau, k, lines = full.lines)), 1080, 2340, 0, 0, crops = true, plateWide = true)
+            if (i == 0) assertEquals("cut at the pane's last line", 765f, p.pic.b, 0.01f)
+            if (!foot.isNaN()) assertTrue("foot down at $k", p.pic.b >= foot - 0.01f)
+            if (!wide.isNaN()) assertTrue("wider at $k", p.pic.w >= wide - 0.01f)
+            foot = p.pic.b; wide = p.pic.w
         }
     }
 

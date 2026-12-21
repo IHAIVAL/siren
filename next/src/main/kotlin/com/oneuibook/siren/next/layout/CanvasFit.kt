@@ -95,8 +95,12 @@ object CanvasFit {
      * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1): an ordinary clip [w] × [h] in [col] grown from the column's top down to one of the
      * plateau's divider [lines] (the content's y, any order): the furthest down that cuts at most [LINE_CUT] of its width on
      * each side and lies at or below the clip's own foot at the column's width (it only grows, never shrinks). Its picture
-     * box is the column's width down to the line, its file wider, centred, the sides cut. Null where no line fits (a clip
-     * already longer than the last line, or a column wider than the clip's shape): the rule before.
+     * box is the column's width down to the line, its file wider, centred, the sides cut.
+     *
+     * 3.7.3 (docs/CANVAS_ROUND_PLAN.md 6-3, user 12-22 08:28 KST "스플릿뷰에서 잘리는데 이상하네"): a clip whose own foot is
+     * past the last line but short of the column's foot (a 9:19.5 one in the 폴드 울트라 split pane: 808 of 872dp, half
+     * way through the 재생 중 strip) keeps its width and is cut at the last line (765). Null else (a foot at or past the
+     * column's own, where no edge shows; or a clip no line reaches within the cap): the rule before.
      */
     fun toLines(col: Box, w: Int, h: Int, lines: List<Float>, cap: Float = LINE_CUT): Placed? {
         if (w <= 0 || h <= 0 || col.w <= 0f || lines.isEmpty()) return null
@@ -105,7 +109,11 @@ object CanvasFit {
         val y = lines.filter { y ->
             val hh = y - col.t
             hh >= own - 0.5f && (1f - col.w / (hh * ar)) / 2f <= cap + 0.0005f
-        }.maxOrNull() ?: return null
+        }.maxOrNull() ?: run {
+            val last = lines.max()
+            if (col.t + own <= last || col.t + own >= col.b - 0.5f) return null
+            return Placed(Box(col.l, col.t, col.r, last), Box.ltwh(col.l, col.t, col.w, own), SOFT * col.w, OPEN_SOFT * col.w)
+        }
         val hh = y - col.t
         val fw = maxOf(col.w, hh * ar)
         val file = Box.ltwh(col.l + (col.w - fw) / 2f, col.t, fw, hh)
