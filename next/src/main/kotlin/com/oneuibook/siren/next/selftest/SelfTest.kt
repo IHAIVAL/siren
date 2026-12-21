@@ -319,6 +319,7 @@ object SelfTest {
         val pi = try { a.packageManager.getPackageInfo(a.packageName, 0) } catch (e: Exception) { null }
         sb.append("app: Siren Next ").append(BuildConfig.VERSION_NAME).append(" (code ").append(pi?.longVersionCode ?: 0).append(", ")
             .append(BuildConfig.BUILD_TYPE).append(")\n")
+        sb.append("core (Rust): ").append(com.oneuibook.siren.next.core.Core.version).append('\n')
         sb.append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(" (").append(Build.DEVICE).append("), Android ")
             .append(Build.VERSION.RELEASE).append(" / API ").append(Build.VERSION.SDK_INT)
         oneUi()?.let { sb.append(", One UI ").append(it) }

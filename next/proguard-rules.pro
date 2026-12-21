@@ -13,3 +13,9 @@
 -dontwarn org.slf4j.**
 -dontwarn java.lang.management.**
 -dontwarn io.ktor.**
+# The Rust core (core/): the Kotlin UniFFI writes (com.oneuibook.siren.next.core.ffi, kept above) is called from native code
+# and reads JNA's classes, fields and methods by name; JNA's own native part looks its classes up the same way.
+-keep class com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.** { *; }
+# (JNA's desktop windows, not on Android)
+-dontwarn java.awt.**

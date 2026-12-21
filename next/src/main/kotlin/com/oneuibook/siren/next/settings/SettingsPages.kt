@@ -731,6 +731,7 @@ private fun About(m: BrowseModel) {
     val act = ctx as? Activity
     Group(null) {
         GroupRow(stringResource(R.string.version), BIcon.INFO, BuildConfig.VERSION_NAME)
+        GroupRow(stringResource(R.string.core_version), BIcon.SETTINGS, com.oneuibook.siren.next.core.Core.version)
     }
     val loading = stringResource(R.string.loading)
     val failed = stringResource(R.string.upd_failed); val latest = stringResource(R.string.upd_latest)
