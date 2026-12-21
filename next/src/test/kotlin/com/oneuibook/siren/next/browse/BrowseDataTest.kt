@@ -497,7 +497,7 @@ class BrowseDataTest {
         val m = f.model
         fun state(uri: String, kind: com.oneuibook.siren.next.state.ContextKind) = com.oneuibook.siren.next.state.PlayerState(
             track = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId("spotify:t1"), "CHAMELEON", "King Gnu", "THE GREATEST UNKNOWN",
-                200_000, "https://i.scdn.co/image/song"),
+                200_000, "https://i.scdn.co/image/song", albumId = "al1"),
             context = com.oneuibook.siren.next.state.PlayContext(kind, "J-Pop Mix", null, uri),
             playback = com.oneuibook.siren.next.state.Playback(playing = true, positionMs = 0, reportedAtMs = 0, durationMs = 200_000))
         m.onState(state("spotify:playlist:p2", com.oneuibook.siren.next.state.ContextKind.PLAYLIST), now = 0)
@@ -511,6 +511,85 @@ class BrowseDataTest {
         assertEquals("Spotify's name", "드라이브", tile.title)
         assertNotEquals("Spotify's picture, not the song's", "https://i.scdn.co/image/song", tile.image)
         assertNotNull(tile.image)
+    }
+
+    // ---- 3.7.1 album tile (user 12-21 "앨범 이미지 잘못나옴": 僕らの事にさせて's tile and page showed the autoplay
+    // song's cover, a Vaundy live photo; docs/ALBUM_TILE_COVER_PLAN.md)
+
+    private fun songState(id: String, place: String, placeName: String = "", placeArt: String? = null, albumId: String = "",
+                          album: String = "Album of $id", art: String = "https://i.scdn.co/image/$id") = com.oneuibook.siren.next.state.PlayerState(
+        track = com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId(id), "Song $id", "Artist", album, 200_000, art, albumId = albumId),
+        context = com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.ALBUM, placeName, placeArt, place),
+        playback = com.oneuibook.siren.next.state.Playback(playing = true, positionMs = 0, reportedAtMs = 0, durationMs = 200_000))
+
+    /** Autoplay after a single: the place is still the album, the song is another album's. Neither its picture nor its album name is kept. */
+    @Test fun anotherAlbumsSongLeavesNoPictureOnTheAlbumTile() {
+        val f = Fixtures("album_tile_other")
+        val m = f.model
+        m.notePlaying("spotify:playlist:p1", "Drive", null)
+        m.onState(songState("spotify:hana", "spotify:album:single", "僕らの事にさせて", albumId = "dome", album = "DOME TOUR"), now = 0)
+        val tile = m.seen().first()
+        assertEquals("spotify:album:single", tile.uri)
+        assertEquals("the place's own name", "僕らの事にさせて", tile.title)
+        assertNull("not the autoplay song's cover", tile.image)
+        m.onState(songState("spotify:hana2", "spotify:album:other", albumId = "dome", album = "DOME TOUR"), now = 1000)
+        assertEquals("spotify:album:other", m.seen().first().uri)
+        assertEquals("no name: not the song's album name", "", m.seen().first().title)
+        assertNull(m.seen().first().image)
+    }
+
+    /** The album's own song still gives the tile its picture and, when the place has no name, its album name. */
+    @Test fun theAlbumsOwnSongGivesItsPictureAndName() {
+        val f = Fixtures("album_tile_own")
+        val m = f.model
+        m.onState(songState("spotify:s1", "spotify:album:single", albumId = "single", album = "僕らの事にさせて"), now = 0)
+        val tile = m.seen().first()
+        assertEquals("僕らの事にさせて", tile.title)
+        assertEquals("https://i.scdn.co/image/spotify:s1", tile.image)
+    }
+
+    /** 폴백 모드: a YouTube stand-in under a Spotify album place; the place's name and picture come late. The thumbnail is never kept. */
+    @Test fun aYouTubeStandInNeverGivesTheAlbumTileItsThumbnail() {
+        val f = Fixtures("album_tile_standin")
+        val m = f.model
+        val thumb = "https://i.ytimg.com/vi/abc/hqdefault.jpg"
+        m.onState(songState("ytm:abc", "spotify:album:al1", album = "", art = thumb), now = 0)
+        assertNull("no thumbnail while the place has no picture", m.seen().first().image)
+        m.onState(songState("ytm:abc", "spotify:album:al1", "Real Album", "https://i.scdn.co/image/real", album = "", art = thumb), now = 1000)
+        assertEquals(SeenPlace("spotify:album:al1", "Real Album", "https://i.scdn.co/image/real"), m.seen().first())
+        assertTrue(m.seen().none { it.image == thumb })
+    }
+
+    /** A tile moved to the front again with no name or picture keeps the ones it had. */
+    @Test fun aTileMovedToTheFrontAgainKeepsItsPicture() {
+        val f = Fixtures("album_tile_refront")
+        val m = f.model
+        m.notePlaying("spotify:album:a", "Album A", "https://i.scdn.co/image/a")
+        m.notePlaying("spotify:playlist:p1", "Drive", null)
+        m.notePlaying("spotify:album:a", "", null)
+        assertEquals(SeenPlace("spotify:album:a", "Album A", "https://i.scdn.co/image/a"), m.seen().first())
+        assertEquals(2, m.seen().size)
+    }
+
+    /**
+     * A tile kept wrong by 3.7.0 is mended by the update: home's tile is Spotify's own name and picture, asked once at the
+     * album page's address and kept; an album Spotify can't read stays as kept ("Seen Album" in recentPlacesLeadWithSeen…).
+     */
+    @Test fun anAlbumTileIsSpotifysOwnAndAskedOnce() {
+        val f = Fixtures("album_tile_spotify")
+        f.library()
+        f.ok("/albums/al1", Fixtures.album("al1", "僕らの事にさせて (Prod. Vaundy)", "Jeremy Quartus", "single").toString())
+        f.model.notePlaying("spotify:album:al1", "僕らの事にさせて", "https://i.scdn.co/image/live_photo")
+        f.model.notePlaying("spotify:album:zz", "Seen Album", "https://i.scdn.co/image/zz")
+        val l = HomeRows.recentPlaces(f.spotify, f.spotify.page(HomeRows.RECENT), f.model.seen(), 8, "Liked")
+        val tile = l.first { it.id == "al1" }
+        assertEquals("Spotify's name", "僕らの事にさせて (Prod. Vaundy)", tile.title)
+        assertEquals("Spotify's picture, not the kept one", "https://i.scdn.co/image/al1", tile.image)
+        val zz = l.first { it.id == "zz" }
+        assertEquals("Spotify can't read it: the kept tile", "Seen Album", zz.title)
+        assertEquals("https://i.scdn.co/image/zz", zz.image)
+        HomeRows.recentPlaces(f.spotify, f.spotify.page(HomeRows.RECENT), f.model.seen(), 8, "Liked")
+        assertEquals("asked once, then kept", 1, f.sent.count { it == "GET /albums/al1" })
     }
 
     /**
