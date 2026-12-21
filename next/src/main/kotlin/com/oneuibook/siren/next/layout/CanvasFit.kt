@@ -71,6 +71,14 @@ object CanvasFit {
      */
     const val SPLIT_ZOOM = 0.12f
 
+    /**
+     * 3.7.2 (docs/CANVAS_ROUND_PLAN.md 2, user 12-21 "자르는게 아래도 좀 먹은거 같은데 맞나?", card 12-22 00:40 KST "가: 플래토
+     * 폭에 맞춤"): on the 폴드 울트라 main screen's full window (the split's other end, or its window without a split) an
+     * ordinary clip is as wide as the plateau, soft bands and all (544dp; it was [sharpFloor]'s 618 × 1099, 21 % of its
+     * foot off the screen, now 10 %). Its full window end only ([ClipPlace.Rest.split] false); the other windows as before.
+     */
+    fun plateFloor(kind: WindowKind): Boolean = kind == WindowKind.FOLD_SPLIT || kind == WindowKind.WIDE_SINGLE
+
     /** [SPLIT_ZOOM] on the windows with a split pane (its split end only, [ClipPlace.Rest.split]), else 0. */
     fun splitZoom(kind: WindowKind): Float =
         if (kind == WindowKind.FOLD_SPLIT || kind == WindowKind.TABLET_SPLIT) SPLIT_ZOOM else 0f
@@ -119,12 +127,14 @@ object CanvasFit {
                /** 2.5.0 round item 1: the share of a banded picture's width it may lose each side to reach the plateau ([SPLIT_ZOOM]). */
                zoom: Float = 0f,
                /** b84: [stage] is one column of two (the plateau may come into it with the lyrics). */
-               inColumn: Boolean = false): Placed {
+               inColumn: Boolean = false,
+               /** 3.7.2: an ordinary clip's least width is the plateau's own, soft bands and all ([plateFloor]), not [sharpFloor]. */
+               plateWide: Boolean = false): Placed {
         val plate = plateauIn(stage, plateau)
         val ph = h - cutTop - cutBottom
         val cut = cutTop > 0 && cutBottom > 0 && ph > 0 && w > 0 && h > 0
         if (!crops || !cut) {
-            val floor = if (plate != null && w > 0 && h > 0) sharpFloor(plate.w, w.toFloat() / h) else 0f
+            val floor = if (plate != null && w > 0 && h > 0) (if (plateWide) plate.w else sharpFloor(plate.w, w.toFloat() / h)) else 0f
             // (b84, user 12-12 "이거 왜 축소되는거지?", HERO on the 폴드 울트라 main: with the plateau in the clip's column
             // (lyrics open) a narrow clip stood 404dp wide at the top, without it 436dp centred; now the same either way)
             val column = !cut && (plate == null || inColumn)
@@ -249,7 +259,9 @@ object ClipPlace {
               /** [CanvasFit.splitZoom] of the window, used at its split ends. */
               zoom: Float = 0f,
               /** 3.6.1: a user's own tall cover photo, no clip: placed from the cover's top ([stillCol]). */
-              still: Boolean = false): CanvasFit.Placed =
+              still: Boolean = false,
+              /** 3.7.2: [CanvasFit.plateFloor] of the window, used at its full window ends. */
+              plateWide: Boolean = false): CanvasFit.Placed =
         mix(rests.map { r ->
             // (on one column of two the cover stands in the column's middle, not under the status bar: the photo stands
             // with its middle on the cover's, inside the column; elsewhere from the cover's top)
@@ -257,7 +269,7 @@ object ClipPlace {
                 val p = CanvasFit.placed(r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos, if (r.split) zoom else 0f, r.inColumn)
                 onCoverMiddle(p, r.col, r.cover) to r.weight
             } else CanvasFit.placed(if (still) stillCol(r.col, r.cover) else r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos,
-                if (r.split) zoom else 0f, r.inColumn) to r.weight })
+                if (r.split) zoom else 0f, r.inColumn, plateWide = plateWide && !r.split) to r.weight })
 
     /** [p] moved up or down so its picture's middle is [cover]'s, kept inside [col] where it fits (else from its top). */
     fun onCoverMiddle(p: CanvasFit.Placed, col: Box, cover: Box): CanvasFit.Placed {
