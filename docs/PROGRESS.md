@@ -2,6 +2,16 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 네트워크 음원 계획 (2026-12-21, 계획만)
+
+- 사용자 "ftp 지원하던가?" → 지금은 지원 안 함(코드 확인: 소스는 Spotify·YouTube Music·내 기기 음악 셋, `main` `c5892e7` = 3.7.0). 계획부터 잡기로("ㅇㅇ").
+- 계획서: `docs/NETWORK_SOURCES_PLAN.md`(브랜치 `claude/project-thread-0w0ljd`). 코드 없음.
+- 방향: PC·NAS의 음악 폴더를 **내 기기 음악에 합쳐** 보여 주고 기존 `LocalPlayback`으로 받으면서 재생(YouTube Music 곡이 쓰는 `MediaDataSource` 길).
+  방식 권장 순서 SMB → WebDAV(HTTPS) → FTP, 방식 무관 뼈대(NS0) 먼저. 단계 NS0~NS5, 첫 테스트 빌드 = NS0+NS1+NS2.
+- 사용자 결정이 필요한 것(하나씩 물음, 계획서 12절): 서버 종류(질문 1, 12-21 카드), 합류 방식, 평문 FTP 범위, 자체 서명 인증서,
+  SMB 라이브러리(smbj + Bouncy Castle) 승인, 캐시·기기에 저장, 같은 곡 한 줄, 링크로 서버 목록 맞추기, SAF 곁길, 모바일 데이터, 빌드 범위.
+- 문서와 다른 점: 코디네이터 메모의 "3.7.1 코드"와 달리 `main`의 `next/VERSION`은 3.7.0.
+
 ## 저장소 정리 (2026-12-21, 포크 분리 뒤)
 
 - 사용자가 저장소를 Prism 포크 네트워크에서 분리함(API `fork: false`). Prism MIT 고지(`LICENSE`, README 출처 줄)는 유지.
