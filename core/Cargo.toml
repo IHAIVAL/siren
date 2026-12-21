@@ -1,0 +1,21 @@
+# Siren's core in Rust (docs/RUST_PC_PLAN.md). One crate for now (stage RC0): the bindings Android and, later, the PC use.
+[workspace]
+resolver = "3"
+members = ["siren-ffi"]
+
+[workspace.package]
+# the core's own version, shown in Settings > About and in the self test; not next/VERSION
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+# also the version of the generator (siren-ffi's uniffi-bindgen): the two must be the same
+uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+# (panics must unwind: UniFFI turns them into Kotlin exceptions)
+panic = "unwind"
