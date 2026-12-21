@@ -206,6 +206,10 @@
     <string name="version">버전</string>
     <string name="upd_group">업데이트</string>
     <string name="upd_auto">자동으로 업데이트 확인</string>
+    <string name="upd_notify">새 버전 알림 받기</string>
+    <string name="upd_notify_text">눌러서 새로워진 점을 보고 업데이트하세요.</string>
+    <string name="upd_notify_off">Siren 알림이 꺼져 있어요</string>
+    <string name="upd_notify_off_open">휴대폰 설정에서 켜기</string>
     <string name="upd_available">새 버전 %1$s</string>
     <string name="upd_now">업데이트</string>
     <string name="upd_later">나중에</string>

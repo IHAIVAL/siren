@@ -745,13 +745,25 @@ private fun About(m: BrowseModel) {
             }
         })
         var auto by remember { mutableStateOf(m.prefs.getBoolean(Updater.PREF_AUTO, true)) }
-        Toggle(BIcon.CLOCK, stringResource(R.string.upd_auto), auto) { auto = it; m.prefs.edit().putBoolean(Updater.PREF_AUTO, it).apply() }
+        Toggle(BIcon.CLOCK, stringResource(R.string.upd_auto), auto) { auto = it; m.prefs.edit().putBoolean(Updater.PREF_AUTO, it).apply(); UpdateNotice.schedule(ctx) }
+        // (user 12-22: a newer version told by a notification; the phone's own switch for Siren's notifications is only
+        // pointed at, never asked about)
+        if (auto) {
+            var notify by remember { mutableStateOf(m.prefs.getBoolean(UpdateNotice.PREF, true)) }
+            Toggle(BIcon.NOTE, stringResource(R.string.upd_notify), notify) { notify = it; m.prefs.edit().putBoolean(UpdateNotice.PREF, it).apply(); UpdateNotice.schedule(ctx) }
+            var blocked by remember { mutableStateOf(UpdateNotice.blocked(ctx)) }
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { blocked = UpdateNotice.blocked(ctx); onPauseOrDispose { } }
+            if (notify && blocked) GroupRow(stringResource(R.string.upd_notify_off), BIcon.INFO, stringResource(R.string.upd_notify_off_open), {
+                runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+            })
+        }
     }
     Caption(stringResource(R.string.about_note))
 }
 
 /** The offer of a newer release: its notes, "update now" (download, check, install) or later. */
 fun offer(a: Activity, r: Updater.Release) {
+    UpdateNotice.offered(a, r.version)
     AlertDialog.Builder(a).setTitle(a.getString(R.string.upd_available, r.version)).setMessage(r.notes.take(4000))
         .setPositiveButton(R.string.upd_now) { _, _ -> Updater.install(a, r) }.setNegativeButton(R.string.upd_later, null).show()
 }

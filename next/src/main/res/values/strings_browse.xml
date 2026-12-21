@@ -206,6 +206,10 @@
     <string name="version">Version</string>
     <string name="upd_group">Updates</string>
     <string name="upd_auto">Check for updates automatically</string>
+    <string name="upd_notify">Notify me about new versions</string>
+    <string name="upd_notify_text">Tap to see what\'s new and update.</string>
+    <string name="upd_notify_off">Siren\'s notifications are off</string>
+    <string name="upd_notify_off_open">Turn on in phone settings</string>
     <string name="upd_available">New version %1$s</string>
     <string name="upd_now">Update</string>
     <string name="upd_later">Later</string>

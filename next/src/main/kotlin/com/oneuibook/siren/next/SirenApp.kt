@@ -877,6 +877,8 @@ class SirenApp : Application() {
         }
         // (old Pregen: the liked songs' lyrics and mirrors made ahead in the background; the job set up, or taken away)
         if (!ci) runCatching { com.oneuibook.siren.next.pregen.Pregen.schedule(this) }
+        // (user 12-22: a newer release told by a notification, checked once a day)
+        if (!ci) runCatching { com.oneuibook.siren.next.settings.UpdateNotice.schedule(this) }
         lyricsLink = com.oneuibook.siren.next.lyrics.LyricsLink(pins, pick.providers,
             com.oneuibook.siren.next.lyrics.Namuwiki(LyricsHttp.URL, null), com.oneuibook.siren.next.lyrics.Genius(LyricsHttp.URL), LyricsHttp.URL, io,
             auto = { q -> pick.find(q, korean && browse.lyrics.koTrans(), browse.lyrics.asked(sync = true)) },

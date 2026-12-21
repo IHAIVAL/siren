@@ -125,7 +125,23 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         if (on != t.appLiked) app.store.update { it.copy(track = it.track?.copy(appLiked = on)) }
     }
     LaunchedEffect(s.palette) { m.coverAccent = s.palette.corners.firstOrNull() ?: 0 }
-    LaunchedEffect(Unit) { Updater.autoCheck(activity, m.prefs) { com.oneuibook.siren.next.settings.offer(activity, it) } }
+    // (user 12-22: a tap on the new version's notification opens Settings > 정보 and offers it there; its own check then
+    // stands for the daily one, so the offer comes once)
+    val updateAsk by com.oneuibook.siren.next.settings.UpdateNotice.asked.collectAsState()
+    LaunchedEffect(Unit) { if (!updateAsk) Updater.autoCheck(activity, m.prefs) { com.oneuibook.siren.next.settings.offer(activity, it) } }
+    LaunchedEffect(updateAsk) {
+        if (!updateAsk) return@LaunchedEffect
+        com.oneuibook.siren.next.settings.UpdateNotice.taken()
+        motion.run(motion.sheet, 0f)
+        if (split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
+        com.oneuibook.siren.next.browse.Route.Settings("about").let { if (m.stack().lastOrNull() != it) m.open(it) }
+        Updater.check { r, err ->
+            if (err == null) Updater.known = r
+            if (activity.isFinishing) return@check
+            if (r != null) com.oneuibook.siren.next.settings.offer(activity, r)
+            else android.widget.Toast.makeText(activity, if (err != null) com.oneuibook.siren.next.R.string.upd_failed else com.oneuibook.siren.next.R.string.upd_latest, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     // (12-12 item 4: a file opened from another app plays, and the player opens for it)
     val fileOpened by DefaultApp.openPlayer.collectAsState()
     LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); motion.run(motion.open, 1f) } }

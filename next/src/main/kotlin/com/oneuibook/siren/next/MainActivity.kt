@@ -148,6 +148,12 @@ class MainActivity : ComponentActivity() {
             com.oneuibook.siren.next.widget.WidgetOpen.ask(it)
             return
         }
+        // (user 12-22: the new version's notification opens Settings > 정보 with its offer)
+        if (com.oneuibook.siren.next.settings.UpdateNotice.opens(i)) {
+            setIntent(Intent(this, MainActivity::class.java))
+            com.oneuibook.siren.next.settings.UpdateNotice.ask()
+            return
+        }
         // (12-12 item 4, Siren as the phone's music app: an audio file opened from another app plays here; a voice
         // "play …" opens the search with what was said)
         if (i != null && !com.oneuibook.siren.next.ci.Ci.on) when (val ask = DefaultApp.ask(i.action, i.data, i.getStringExtra(android.app.SearchManager.QUERY))) {

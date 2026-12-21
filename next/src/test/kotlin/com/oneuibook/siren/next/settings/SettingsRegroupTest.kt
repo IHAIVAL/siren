@@ -208,6 +208,27 @@ class SettingsRegroupTest {
         ShadowLooper.idleMainLooper()
     }
 
+    /** User 12-22: 정보's switch for the new version's notification, under the automatic check's and gone with it. */
+    @Test fun theUpdateNoticeSwitchFollowsTheAutomaticCheck() {
+        val f = Fixtures("upd_notice")
+        val nm = org.robolectric.RuntimeEnvironment.getApplication().getSystemService(android.app.NotificationManager::class.java)
+        org.robolectric.Shadows.shadowOf(nm).setNotificationsEnabled(false)
+        val ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup(); val act = ctl.get()
+        act.setContent { SettingsPage(f.model, actions, "about", androidx.compose.foundation.layout.PaddingValues()) }
+        val s = Shown(act)
+        val notify = act.getString(R.string.upd_notify); val off = act.getString(R.string.upd_notify_off)
+        s.settle()
+        assertTrue("on at first, and the phone's own switch named: ${s.texts()}", notify in s.texts() && off in s.texts())
+        s.tap(notify)
+        assertEquals(false, f.prefs.getBoolean(UpdateNotice.PREF, true))
+        assertTrue("nothing to turn on in the phone's settings then: ${s.texts()}", off !in s.texts())
+        s.tap(act.getString(R.string.upd_auto))
+        assertEquals(false, f.prefs.getBoolean(Updater.PREF_AUTO, true))
+        assertTrue("no check, no notification: ${s.texts()}", notify !in s.texts())
+        ctl.pause().stop().destroy()
+        ShadowLooper.idleMainLooper()
+    }
+
     private fun shot(v: View, name: String): Bitmap {
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(b))

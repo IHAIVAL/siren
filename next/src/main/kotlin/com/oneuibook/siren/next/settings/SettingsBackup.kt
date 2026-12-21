@@ -44,7 +44,7 @@ class SettingsBackup(
 
         private val EXCLUDED = setOf(
             "access_token", "refresh_token", "expires_at", "granted_scope", "pkce_state", "pkce_verifier", "client_id",
-            "rate_cooldown_until",
+            "rate_cooldown_until", UpdateNotice.PREF_TOLD,
             "lastfm_api_key", "lastfm_secret", "mt_deepl_key", "mt_google_key", "mt_papago_id", "mt_papago_secret", "lastfm_session", "lastfm_user", "listenbrainz_token", "listenbrainz_user", "scrobble_pending",
         )
         private val SECRET_NAME = Regex("token|secret|session|password|passwd|api_?key|_key$|pkce|cookie|credential")
