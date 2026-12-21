@@ -11,6 +11,21 @@
   프로브·`selftest-relay`는 손으로만 실행. `prune-branches`는 기준 `main`, 손으로만 실행, 기본은 목록만(dry_run).
 - 패키지 이름 `com.oneuibook.siren.next`(Prism 이름)는 그대로: 바꾸면 설치된 앱의 위젯·바로가기가 사라질 수 있음(제안만).
 
+## 검색 화면 새 틀·반응 속도 계획 (2026-12-22, 계획만)
+
+- 사용자 "검색 ui 일신 및 반응성 개선". 계획서 `docs/SEARCH_REDESIGN_PLAN.md`(Fable, 브랜치 `claude/project-thread-k5dnny`, 기준 3.7.2
+  `441c60a`). 앱 코드는 바꾸지 않음. 비교 시트는 `/mnt/project-files/search-redesign/`.
+- 그림: `SearchMockTest`(Robolectric, 실제 앱 컴포넌트로 그림. 폰 411dp, 폴드 울트라 메인 707dp)가 지금 화면과 세 방향(1 지금 틀 다듬기,
+  2 상위 결과 카드, 3 한 목록)을 빈 화면·입력 중·결과 상태로 `next/build/outputs/ui-screens/search_*.png`에 그림. 커버는 그려 넣은 대역
+  (클라우드에서 이미지 호스트가 막힘, 환경 변수 `SEARCH_MOCK_COVERS` 폴더에 `sha1(주소)` 파일이 있으면 그것을 씀), 키보드는 자리 표시.
+  합친 줄의 소스 배지는 U0·U1이 있어야 실제로 나옴.
+- 측정(`SearchSpeedProbeTest`, 클라우드 JVM, 가짜 Spotify 응답, 단정 없음): 빈 검색 화면(Spotify)에서 장르 타일 때문에 검색 11번,
+  "Vaundy"를 글자마다 0.6초 쉬며 치면 미리 보기 검색 5번, 미리 보기가 온 뒤 Enter는 새 요청 0번, 결과 화면에서 한 글자 더 치면 노래 줄이
+  0개가 됐다가 다시 참, `LocalLibrary.search` 3만 곡 7.9 ms. **실기기 시간은 재지 않음**(S0에서 자가 진단에 검색 기록 줄을 넣자고 제안).
+- 원인 R1–R12와 단계 S0 측정 → S1 빠른 손질(화면 그대로) → S2 새 화면 → S3 합친 결과(U0·U1 뒤)는 계획서에. Spotify 요청 수는
+  늘리지 않는 쪽으로만. Rust 계획(RC5)에 맞춰 새 화면은 `SearchUiState` 하나만 읽게 함.
+- 결정 대기(하나씩): 1 방향(추천 3 한 목록), 2 장르 타일, 3 S1 먼저 낼지, 4 YouTube Music 첫 곡 미리 준비, 5 웹 플레이어 대기.
+
 ## 3.7.2 Canvas·움직이는 커버 묶음 (2026-12-22)
 
 - 계획: `docs/CANVAS_ROUND_PLAN.md`(Fable, 사용자 카드 다섯 개로 결정). 브랜치 `claude/project-thread-fvl0i9`(기준 `main` 3.7.0 +
