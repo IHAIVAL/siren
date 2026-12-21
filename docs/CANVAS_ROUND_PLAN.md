@@ -158,20 +158,22 @@
 - 테스트: 동작 테스트(`StillClip`으로 영상 면)에서 fk 0, 0.25, 0.5, 0.75, 1의 프레임을 그려 구역 아래 줄들의 밝기를 봄. 가: 다섯 프레임이 같음. 나: 이웃한 줄 사이 계단이 없음(허용치 안). `ClipTrace.flipFrame`으로 첫 뒤집기 프레임의 fk가 한 프레임 몫을 넘지 않는지.
 - [실기기] 같은 곡(Demons)에서 두 번 뒤집어 아래가 그대로인지(가) 또는 경계 없이 바뀌는지(나).
 
-## 5. Canvas를 끄면 움직이는 앨범도 꺼짐 (UI 결정 필요)
+## 5. Canvas를 끄면 움직이는 앨범도 꺼짐 (결정됨: ⋮ 한 줄은 Canvas만)
 
 사용자: "여전히 캔버스 끄기 했을때 움직이는 앨범도 꺼짐 이것도 개선 UI 필요".
 
+**결정 (사용자 카드 2026-12-22 01:39 KST): "⋮ 한 줄은 Canvas만".** ⋮ 줄은 하나로 두고 Canvas만 멈춤. 움직이는 커버는 설정에서만 끄고 켬. (고르지 않은 안: ⋮ 두 줄, 움직이는 커버 설정을 세 값으로)
+
 - 원인 두 가지:
-  1. 플레이어 ⋮ "Canvas 잠시 끄기"(`CanvasLook.offForNow`)가 세 가지를 한꺼번에 멈춤: Canvas, Apple 움직이는 커버, 사용자의 움직이는 커버. `PlayerScreen`(motionOn, myShown), `PlayerMenus`(motionHere, myHere), `SirenApp`(palette). 2.9.5에서 설정 쪽만 나누고 ⋮는 "전처럼 둘 다"로 남김.
-  2. 설정은 나뉘어 있지만 데이터 규칙이 묶여 있음: 모바일 데이터에서는 Canvas가 "항상"일 때만 움직이는 커버를 새로 받음(`SirenApp`의 `MotionStore(asking = …)`). Canvas를 "끔"이나 "Wi-Fi에서만"으로 두고 모바일 데이터로 들으면 새 앨범의 움직이는 커버가 안 나옴(받아 둔 것만 나옴).
-- UI 제안:
-  - ⋮ 메뉴: 줄을 둘로. "Canvas 잠시 끄기 / 다시 켜기"는 Canvas만. "움직이는 커버 잠시 끄기 / 다시 켜기"는 Apple 것과 사용자 것. 각 줄은 설정에서 그 기능이 꺼져 있으면 안 나옴(지금 규칙과 같음). Canvas만 끄면 그 곡에 움직이는 커버가 있을 때 그것이 나옴.
-  - 설정 > Canvas: "Apple Music 움직이는 커버" 스위치를 Canvas와 같은 세 값(끔 / Wi-Fi에서만 받기 / 항상)으로. 모바일 데이터 규칙이 Canvas 설정에서 떨어짐. 옮길 때: 스위치 꺼짐 → 끔, 켜짐이고 Canvas "항상" → 항상, 그 밖 → Wi-Fi에서만.
-  - "커버 보기 / 영상 보기"(곡별)는 그대로.
-- 코드: `CanvasLook.offForNow`를 `canvasOffForNow` / `motionOffForNow` 둘로, 위 세 곳과 `menuTitle`을 각각. `Looks.APPLE_MOTION`(Boolean) → 모드 키 추가와 옮기기. 문자열 en/ko/ja.
-- 테스트: 단위(`CanvasLookTest`에 두 스위치 조합, 설정 옮기기), 동작(Canvas만 잠시 끈 뒤 움직이는 커버가 나오는지, 반대도).
-- [실기기] Canvas와 움직이는 커버가 둘 다 있는 곡에서 ⋮로 하나씩 끄고 켜기.
+  1. 플레이어 ⋮ "Canvas 잠시 끄기"(`CanvasLook.offForNow`)가 세 가지를 한꺼번에 멈춤: Canvas, Apple 움직이는 커버, 사용자의 움직이는 커버. `PlayerScreen`(motionOn, myShown, clipsOn), `PlayerMenus`(motionHere, myHere), `SirenApp`(palette의 my 줄). 2.9.5에서 설정 쪽만 나누고 ⋮는 "전처럼 둘 다"로 남김.
+  2. 모바일 데이터에서는 Canvas가 "항상"일 때만 움직이는 커버를 새로 받음(`SirenApp`의 `MotionStore(asking = …)`). 이 규칙은 카드에서 묻지 않았고 이번에는 그대로 둠(사용자에게 알림).
+- 코드:
+  - `offForNow`는 Canvas 영상에만: `PlayerScreen`의 `motionOn = Looks.appleMotion`(`offForNow` 뺌), `myShown = myClips`, `PlayerMenus`의 `motionHere` / `myHere`에서 `offForNow` 뺌, `SirenApp` palette의 `my` 줄에서 `offForNow` 뺌. `canvasOn = CanvasLook.clipsOn()`은 그대로.
+  - Canvas를 잠시 끈 곡에 움직이는 커버가 있으면 그것이 나옴(`ClipOrder.shown`이 이미 그렇게 고름: Canvas 목록이 비면 움직이는 커버).
+  - 사용자의 세로 영상(커버 편집, Canvas 자리에 나오는 것)도 "움직이는 커버" 쪽: ⋮로 멈추지 않음.
+  - `CanvasLook`와 `MotionStore`의 주석, 설정 설명 문구(`apple_motion_note`, en/ko/ja)에서 "⋮로 둘 다 멈춤"에 해당하는 말이 있으면 고침. ⋮ 줄 이름은 그대로("Canvas 잠시 끄기 / 다시 켜기").
+- 테스트: 단위(`offForNow`가 켜져도 움직이는 커버 목록이 그대로인지), 동작(Canvas와 움직이는 커버가 둘 다 있는 곡에서 ⋮로 끄면 움직이는 커버가 나오고, 움직이는 커버만 있는 곡은 ⋮로 꺼지지 않는지). 기존 테스트 가운데 "⋮가 움직이는 커버도 멈춘다"를 확인하는 것은 이 결정에 맞게 고치고 목록을 보고.
+- [실기기] Canvas와 움직이는 커버가 둘 다 있는 곡에서 ⋮ "Canvas 잠시 끄기" → 움직이는 커버가 나오는지. 움직이는 커버만 있는 곡에서 ⋮로 끈 뒤에도 계속 움직이는지.
 
 ## 순서와 버전
 
