@@ -2,6 +2,18 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## Rust 코어 · 통합 UI · PC판 계획 (2026-12-22, 계획만)
+
+- 사용자 08:16 KST "플레이어 코드 RUST 교체 및 통합UI 작업 개시 PC판 준비". 계획서 `docs/RUST_PC_PLAN.md`(브랜치 `claude/project-thread-4rkw81`,
+  `main` c5892e7에서 시작). 코드는 바꾸지 않음.
+- 결정(사용자 카드): ① "통합UI" = 통합 모드(U0~U8)와 폰·PC 공용 화면 코드 **둘 다**(08:17). ② Rust 범위 = **화면 빼고 전부**(08:19.
+  계획 스레드의 추천은 "소리 엔진만"이었음).
+- 12-02 메모 "PC는 공식 Spotify 데스크톱을 고쳐 쓰는 쪽"은 대체됨: PC판은 같은 Rust 코어 + Compose Multiplatform 화면으로 만드는 앱.
+- 단계: Rust 코어 RC0~RC7, 공용 화면 SU0~SU3, PC판 PC0~PC5. 통합 모드 U0는 RC1+RC2, U2·U3는 RC4에서 Rust로 바로 만듦.
+- 문서와 코드의 차이(보고): `UNIFIED_MODE_PLAN.md` §8은 "U0~U3의 순수 Kotlin 부분을 PC판이 그대로 가져다 쓴다"고 적었으나, 이번 결정으로
+  그 부분은 Kotlin이 아니라 Rust 코어에 씁니다. 그 문서의 설계와 질문 1~8의 답은 그대로입니다.
+- 열린 질문은 계획서 §11(한 번에 하나씩). 지금 묻는 것: RC0 시작과 라이브러리(UniFFI, JNA, tokio, serde) 승인.
+
 ## 저장소 정리 (2026-12-21, 포크 분리 뒤)
 
 - 사용자가 저장소를 Prism 포크 네트워크에서 분리함(API `fork: false`). Prism MIT 고지(`LICENSE`, README 출처 줄)는 유지.
