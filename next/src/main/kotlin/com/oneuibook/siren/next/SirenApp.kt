@@ -118,7 +118,17 @@ class SirenApp : Application() {
     val main = Handler(Looper.getMainLooper())
     /** An activity of the app is on screen (MainActivity onStart / onStop; speed plan S2: work made ahead slows down). */
     @Volatile var onScreen = false
-        set(v) { field = v; if (::away.isInitialized) away.app(v) }
+        set(v) {
+            if (field && !v) leftAt = SystemClock.elapsedRealtime()
+            field = v
+            if (::away.isInitialized) away.app(v)
+            if (::dormant.isInitialized) dormant.look()
+        }
+    /** When the app last left the screen. */
+    private var leftAt = 0L
+    /** The test app's sleep mode, the one gate for everything the app does by itself (the release app: always awake). */
+    lateinit var dormant: com.oneuibook.siren.next.rest.Dormant
+        private set
     /** 2.8.7: the other Connect device's songs followed with the app off screen, for the session's card ([com.oneuibook.siren.next.spotify.AwayFollow]). */
     private lateinit var away: com.oneuibook.siren.next.spotify.AwayFollow
     /** Song tempos (old TrackBpm): the quality line's BPM; [com.oneuibook.siren.next.playback.TrackBpm.forVersion] for borrowed lyrics. */
@@ -454,6 +464,7 @@ class SirenApp : Application() {
         com.oneuibook.siren.next.ci.Startup.processStarted(this)
         com.oneuibook.siren.next.selftest.Exits.install(this)
         val prefs = getSharedPreferences("siren", Context.MODE_PRIVATE)
+        dormant = com.oneuibook.siren.next.rest.Dormant(this, main, restHost)
         store = PlayerStore()
         lyricOffsets = com.oneuibook.siren.next.lyrics.LyricOffsets(prefs)
         com.oneuibook.siren.next.ytm.YtmAuth.init(prefs)
@@ -465,10 +476,10 @@ class SirenApp : Application() {
         com.oneuibook.siren.next.ytm.YtmItx.init(this)
         // (2.8.5, user 12-13 "걍 유튜브 뮤직 컨텐츠를 누르고 재생까지 오래걸림": what the first song would wait for is made
         // ready now, in the background, when YouTube Music is signed in to; no song is asked about)
-        if (!com.oneuibook.siren.next.ci.Ci.on && com.oneuibook.siren.next.ytm.YtmAuth.signedIn) io.execute { runCatching { com.oneuibook.siren.next.ytm.YtmStream.warm() } }
+        if (!com.oneuibook.siren.next.ci.Ci.on && com.oneuibook.siren.next.ytm.YtmAuth.signedIn) dormant.whenAwake { io.execute { runCatching { com.oneuibook.siren.next.ytm.YtmStream.warm() } } }
         // (YTM mode: a kept account whose name and picture were never read gets them once, in the background)
         if (com.oneuibook.siren.next.ytm.YtmAuth.account.value?.name?.isEmpty() == true)
-            Thread { runCatching { com.oneuibook.siren.next.ytm.Ytm.library.account() } }.start()
+            dormant.whenAwake { Thread { runCatching { com.oneuibook.siren.next.ytm.Ytm.library.account() } }.start() }
         // (the emulator checks' build talks to a made-up Spotify, see ci/Ci.kt)
         val ci = com.oneuibook.siren.next.ci.Ci.on
         val http = if (ci) com.oneuibook.siren.next.ci.CiSpotify.http else com.oneuibook.siren.next.spotify.UrlHttp
@@ -650,7 +661,7 @@ class SirenApp : Application() {
             else if (changed && listFallback.spotifyAt >= 0) lookAhead(listFallback.spotifyAt)
         }
         scope.launch { store.state.collect { watchFallback() } }
-        scope.launch { while (true) { kotlinx.coroutines.delay(1000); watchFallback() } }
+        dormant.whenAwake { scope.launch { while (true) { kotlinx.coroutines.delay(1000); watchFallback() } } }
         // (old PlaybackGuard, PORT_PLAN P1: unplugged headphones pause Spotify in Siren's own player too)
         runCatching {
             registerReceiver(object : android.content.BroadcastReceiver() {
@@ -674,7 +685,7 @@ class SirenApp : Application() {
         local.onArtChanged = { art.remake(it) }
         // (the songs are read at start when the permission is there; the last on-device queue comes back, paused)
         // (then the shared playlist's queue it played from, user "이어가": ▶ goes on with it)
-        if (!ci) library.load { main.post { local.restore(); restoreMixed(prefs) } }
+        if (!ci) dormant.whenAwake { library.load { main.post { local.restore(); restoreMixed(prefs) } } }
         sessionPlayer = StorePlayer({ store.value }, play)
         // (covers are read on their own two threads, the mirrors made one at a time on another)
         art = if (ci) TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), Executors.newFixedThreadPool(2), fetch = com.oneuibook.siren.next.ci.CiSpotify::image)
@@ -944,6 +955,7 @@ class SirenApp : Application() {
                 }
                 sessionPlayer.changed()
                 gate(s)
+                dormant.look()
                 if (::away.isInitialized) away.changed()
                 stages.follow(s.track?.id) { followAhead(store.value) }
                 followAhead(s)
@@ -1018,6 +1030,29 @@ class SirenApp : Application() {
                 if (p != null && p != store.value.palette) store.update { it.copy(palette = p) }
             }
         }
+        dormant.started()
+    }
+
+    /** What the sleep mode asks of the app ([com.oneuibook.siren.next.rest.Dormant]). */
+    private val restHost = object : com.oneuibook.siren.next.rest.Dormant.Host {
+        /** The store's song plays on another device: Spotify's, or the Siren this one is the remote of. */
+        private fun elsewhere() = store.value.output.remote || link.remote.on
+        override fun inUse() = onScreen || (store.value.track != null && store.value.playback.playing && !elsewhere())
+        /**
+         * Another device's playback that was sent there from here (the card in the status bar follows it) for an hour at
+         * the most: it plays on without this app. One only found playing elsewhere holds nothing.
+         */
+        override fun held() = (store.value.playback.playing && elsewhere() && (spotify.sentAway || link.remote.on) && SystemClock.elapsedRealtime() - leftAt < FOLLOW_MS) ||
+            link.busy || com.oneuibook.siren.next.selftest.SelfTest.running || com.oneuibook.siren.next.pregen.Pregen.running ||
+            // (paused by a call: the song goes on after it)
+            (store.value.track != null && getSystemService(android.media.AudioManager::class.java)?.mode.let { it != null && it != android.media.AudioManager.MODE_NORMAL })
+        override fun rest() {
+            gate(store.value)
+            link.rest()
+            SpotifyWebDevice.stop()
+            com.oneuibook.siren.next.spotify.SpotifyOpen.rest()
+        }
+        override fun rise() { gate(store.value); link.wake() }
     }
 
     /**
@@ -1025,7 +1060,7 @@ class SirenApp : Application() {
      * C1, [com.oneuibook.siren.next.playback.SessionGate]; a local one, so the volume keys stay the phone's).
      */
     private fun gate(s: PlayerState) {
-        val here = com.oneuibook.siren.next.playback.SessionGate.wanted(s, noSession, ::spotify.isInitialized && spotify.sentAway)
+        val here = dormant.awake && com.oneuibook.siren.next.playback.SessionGate.wanted(s, noSession, ::spotify.isInitialized && spotify.sentAway)
         if (here && controller == null) {
             controller = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         } else if (!here && controller != null) {
@@ -1065,7 +1100,7 @@ class SirenApp : Application() {
             }
             override fun deleted(playlistId: String) = sync.deleted(playlistId)
         }
-        ytmLikes.flush()
+        dormant.whenAwake { ytmLikes.flush() }
         browse.playlists = pl
         browse.sync = sync
         // the ♡'s likes kept while Spotify asks to wait (old Player.queueLike), sent once it lifts
@@ -1157,14 +1192,14 @@ class SirenApp : Application() {
         local.ended = { (mixed.playing(store.value.track?.id) && mixed.onEnded()) || standInEnded() }
         // (a stand-in for a Spotify list's song is that list's: YouTube Music's own up-next is not added after it)
         local.foreign = { mixed.isActive || listFallback.standIn >= 0 }
-        if (!ci) likes.schedule()
+        if (!ci) dormant.whenAwake { likes.schedule() }
         // back online (roadmap P2): what stopped for no network or a server error goes again now, not at the next start
-        if (!ci) runCatching {
+        if (!ci) dormant.whenAwake { runCatching {
             getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
                 object : android.net.ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: android.net.Network) { main.post { likes.onNetworkBack(); sync.onNetworkBack() } }
+                    override fun onAvailable(network: android.net.Network) { main.post { if (dormant.awake) { likes.onNetworkBack(); sync.onNetworkBack() } } }
                 })
-        }
+        } }
     }
 
     /**
@@ -1263,4 +1298,9 @@ class SirenApp : Application() {
             com.oneuibook.siren.next.spotify.PlayReasons.Kind.LOST_LIST -> getString(R.string.why_player_lost_list)
             null -> null
         }
+
+    private companion object {
+        /** The test app off screen follows another device's playback this long ([restHost]). */
+        const val FOLLOW_MS = 60 * 60_000L
+    }
 }

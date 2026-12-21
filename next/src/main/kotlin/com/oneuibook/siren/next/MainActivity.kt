@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         com.oneuibook.siren.next.ci.Startup.activityCreated()
+        app.dormant.wake("opened")
         loggedIn = app.auth.loggedIn
         // (the switches the player and pages draw by; again after a settings backup was read in, which re-creates this)
         com.oneuibook.siren.next.settings.Looks.load(getSharedPreferences("siren", MODE_PRIVATE))
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        app.dormant.wake("on screen")
         app.onScreen = true
         app.link.wake()
         SpotifyWebDevice.onScreenOff(false)
@@ -113,6 +115,7 @@ class MainActivity : ComponentActivity() {
         if (SpotifyWebDevice.starter == (::startDevice)) SpotifyWebDevice.starter = null
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(null)
         super.onDestroy()
+        if (isFinishing) app.dormant.closed()
     }
 
     /**

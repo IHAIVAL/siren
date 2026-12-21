@@ -11,6 +11,26 @@
   프로브·`selftest-relay`는 손으로만 실행. `prune-branches`는 기준 `main`, 손으로만 실행, 기본은 목록만(dry_run).
 - 패키지 이름 `com.oneuibook.siren.next`(Prism 이름)는 그대로: 바꾸면 설치된 앱의 위젯·바로가기가 사라질 수 있음(제안만).
 
+## 테스트 앱 휴면 모드 (2026-12-22, 3.8.0 테스트 빌드에 들어갈 것)
+
+- 사용자 12-22 08:25 KST "앞으로 테스트 앱에 휴면모드 넣어 안쓸때는 아예 동작 안하게". 브랜치 `claude/project-thread-ab3z4l`(기준 3.7.2
+  `fvl0i9` @441c60a). 버전은 안 올림. **정식 앱은 그대로**: `BuildConfig.TEST_APP`이 release에서 false, 새 리시버는 `src/testapp` 매니페스트
+  (debug·fast)에만 있음.
+- 게이트 하나: `rest/Dormant.kt`(`SirenApp.dormant`). 화면에 없고 재생 중이 아닌 채 3분(최근 앱에서 닫으면 5초) → 미디어 세션·내 Siren 기기·
+  Connect 기기·숨은 웹페이지를 끄고, 예약 작업과 알람을 모두 취소하고, 위젯을 뺀 서비스·리시버를 모두 꺼서(매니페스트에서 읽으므로 나중에 생기는
+  것도 포함) 다른 앱·시스템이 깨울 수 없게 한 다음 5초 뒤 **프로세스를 끝냄**(스레드·타이머·소켓·WebView·스캔이 함께 사라짐).
+- 깨우는 것은 앱 열기와 위젯 버튼뿐(`wake`). 폰 재시작 뒤 위젯 그리기처럼 다른 이유로 시작된 프로세스는 잠든 채 시작: 스스로 시작하는 일은
+  `dormant.whenAwake { }`에서 기다리고 10초 뒤 다시 끝남.
+- 시스템이 앱을 얼리면(cached freezer) 타이머가 멈추므로 비깨움 알람 하나를 같이 걸어 둠(Android가 최대 10분쯤 미룰 수 있음). 잠들면 취소.
+- 안 끊는 것: 이 폰 재생, 통화로 멈춘 곡, 자가 진단, 손으로 돌린 미리 준비, 기기 넘기기·연결 중, 여기서 다른 기기로 보낸 재생(카드가 따라가도록
+  최대 1시간). 다른 기기에서 재생 중인 것을 발견만 한 경우는 잠듦.
+- 새 백그라운드 일을 넣을 때: 예약은 `Dormant.jobs(ctx)`(휴면 모드면 null)로, 앱이 스스로 시작하는 일은 `dormant.whenAwake`로, 사용자가 시작한
+  긴 일은 `SirenApp.restHost.held()`에. `DormantTest.nobodyPlansWorkPastTheGate`가 JobScheduler·AlarmManager 직접 사용을 막음.
+- 설정 > 디버그 "휴면 모드 (테스트 앱)" 스위치(기본 켬): 앱을 닫아 둔 채 내 Siren 기기 연결이나 미리 준비를 시험할 때 끔. 자가 진단의 앱 종료
+  목록에 "went to sleep (test app, not used)".
+- 테스트: `DormantTest` 13개.
+- [실기기] 대기: 3분 뒤 알림·기기 목록에서 사라지는지, 다시 열 때, 위젯 ▶, 재부팅 뒤 위젯, 정식 앱과 같이 있을 때.
+
 ## 3.7.2 Canvas·움직이는 커버 묶음 (2026-12-22)
 
 - 계획: `docs/CANVAS_ROUND_PLAN.md`(Fable, 사용자 카드 다섯 개로 결정). 브랜치 `claude/project-thread-fvl0i9`(기준 `main` 3.7.0 +
