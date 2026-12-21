@@ -841,6 +841,21 @@ fun PlayerScreen(
                     clipShow.face?.let { c -> val pc = placeClip(c)
                         CanvasClip(clipShow, pc.pic, { clipK }, clipEdgeStage, paneBox, file = pc.file, soft = pc.soft, foot = pc.foot, glow = glowLive,
                             round = if (c.onCover) lay.coverRadius else -1f) }
+                    // (3.7.2, docs/CANVAS_ROUND_PLAN.md 1: with the plateau's face off, a dark veil over the clip behind the
+                    // controls, from 72dp above the plateau's top down to the clip's foot, as strong as the clip shows: the
+                    // times and the quality line stay readable over a bright clip grown to a divider line)
+                    clipFit?.let { cf ->
+                        val plt = lay.plateau.offset(-o.l, -o.t)
+                        val vt = plt.t - CLIP_VEIL_ABOVE
+                        if (!onCover && !com.oneuibook.siren.next.settings.Looks.plateauFace && cf.pic.b > plt.t && clipK > 0.001f &&
+                            com.oneuibook.siren.next.layout.CanvasFit.plateauIn(clipBox, plt) != null)
+                            Box(Modifier.placeTop(LBox(cf.pic.l, vt, cf.pic.r, cf.pic.b)).drawBehind {
+                                val a = CLIP_VEIL * clipK.coerceIn(0f, 1f)
+                                val k = (CLIP_VEIL_ABOVE / (cf.pic.b - vt)).coerceIn(0.05f, 0.9f)
+                                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, k to Color.Black.copy(alpha = a * 0.55f),
+                                    minOf(0.97f, k + 0.25f) to Color.Black.copy(alpha = a), 1f to Color.Black.copy(alpha = a)))
+                            })
+                    }
                     // (2.0.1 S2: the veil under the status bar, and under ⋮ where ⋮ is on the clip, as strong as the clip shows)
                     if (clipUnderBar) {
                         val veilB = maxOf(win.insets.top - lay.pane.t + StatusInk.VEIL_BELOW, if (moreOverClip) moreL.b else 0f)
@@ -1716,3 +1731,7 @@ private suspend fun mainLater(ms: Long) = kotlinx.coroutines.suspendCancellableC
     h.postDelayed(r, ms)
     c.invokeOnCancellation { h.removeCallbacks(r) }
 }
+
+/** 3.7.2 (docs/CANVAS_ROUND_PLAN.md 1): the dark veil behind the controls over a clip, its strength and how far above the plateau it starts (dp). */
+private const val CLIP_VEIL = 0.62f
+private const val CLIP_VEIL_ABOVE = 72f

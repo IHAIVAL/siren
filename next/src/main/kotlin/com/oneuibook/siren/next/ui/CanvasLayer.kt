@@ -689,9 +689,10 @@ fun CanvasClip(show: ClipShow, fit: LBox, k: () -> Float, stage: LBox? = null, p
                /** 2.5.2 M4: a moving cover's corner radius (dp; 0 square corners), clipped to it with no soft edges; -1: a clip. */
                round: Float = -1f) {
     if (show.face == null) return
-    val cropped = file.t < fit.t - 0.01f || file.b > fit.b + 0.01f || round >= 0f
-    // (b68 B2': the file laid round its picture, the bands outside the picture's box and clipped off)
-    val inner = LBox(0f, file.t - fit.t, fit.w, file.t - fit.t + file.h)
+    val cropped = file.t < fit.t - 0.01f || file.b > fit.b + 0.01f || file.l < fit.l - 0.01f || file.r > fit.r + 0.01f || round >= 0f
+    // (b68 B2': the file laid round its picture, the bands outside the picture's box and clipped off; 3.7.2: and its sides,
+    // a clip grown to a divider line, CanvasFit.toLines)
+    val inner = LBox(file.l - fit.l, file.t - fit.t, file.l - fit.l + file.w, file.t - fit.t + file.h)
     val fading = !glow && stage != null && round < 0f
     fun Modifier.clipped() = (if (round > 0f) this.clip(androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(round))) else if (cropped) this.clipToBounds() else this)
         .then(if (fading) Modifier.fadeEdges(fit, stage!!, soft, foot) else Modifier)
@@ -845,7 +846,7 @@ fun StillFace(show: ClipShow, c: Clip, pic: androidx.compose.ui.graphics.ImageBi
         stageR.set(0f, 0f, size.width, size.height)
         paint(stageR, k())
     }
-    val inner = LBox(0f, pc.file.t - pc.pic.t, pc.pic.w, pc.file.t - pc.pic.t + pc.file.h)
+    val inner = LBox(pc.file.l - pc.pic.l, pc.file.t - pc.pic.t, pc.file.l - pc.pic.l + pc.file.w, pc.file.t - pc.pic.t + pc.file.h)
     val shape = if (round > 0f) Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.ui.unit.Dp(round))) else Modifier.clipToBounds()
     Box(Modifier.placeTop(pc.pic).then(shape).then(if (!glow && round < 0f) Modifier.fadeEdges(pc.pic, edgeStage, pc.soft, pc.foot) else Modifier)
         .graphicsLayer { alpha = k().coerceIn(0f, 1f) }) {
