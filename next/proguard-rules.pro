@@ -23,3 +23,5 @@
 -dontwarn com.sun.security.jgss.**
 -dontwarn com.ibm.security.jgss.**
 -dontwarn org.bouncycastle.**
+# (mbassador's optional expression-language filters, never used by smbj)
+-dontwarn javax.el.**
