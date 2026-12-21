@@ -11,6 +11,17 @@
   프로브·`selftest-relay`는 손으로만 실행. `prune-branches`는 기준 `main`, 손으로만 실행, 기본은 목록만(dry_run).
 - 패키지 이름 `com.oneuibook.siren.next`(Prism 이름)는 그대로: 바꾸면 설치된 앱의 위젯·바로가기가 사라질 수 있음(제안만).
 
+## 3.7.1 앨범 타일 커버 (2026-12-21)
+
+- 사용자 12-21 20:01 KST "버그있다 앨범 이미지 잘못나롬"(폴드 울트라 커버 화면, 홈 "최근 재생"에서 연 싱글 僕らの事にさせて에 자동 재생 곡의 Vaundy 공연 사진).
+  원인과 계획: `docs/ALBUM_TILE_COVER_PLAN.md`. 브랜치 `claude/project-thread-m0359l`(계획 브랜치 78n34x에서 이어감, 기준 `main` 3.7.0).
+- 고친 것: `BrowseModel.onState`는 Spotify 앨범 자리에서 곡의 그림·앨범 이름을 그 앨범 곡(`albumId` 같음, Spotify 곡)일 때만 저장.
+  `notePlaying`은 다시 앞으로 오는 타일의 새 이름·그림이 비면 저장돼 있던 것을 유지. `HomeRows.recentPlaces`는 앨범 타일도 Spotify의
+  이름·그림(`/albums/{id}`, 7일 보관, 앨범 페이지와 같은 주소), 실패할 때만 저장값 → 3.7.0에서 틀리게 저장된 타일도 업데이트로 고쳐짐.
+- 테스트(BrowseDataTest) 새 5개 + 기존 `aPlaylistTileIsSpotifysNotThePlayingSongsCover`의 곡에 `albumId = "al1"`(검사 내용 같음, 테스트 변경).
+- 하지 않은 것(제안만): 앨범 페이지가 읽은 뒤 머리 그림을 앨범 자신의 것으로 바꾸는 안전장치.
+- [실기기] 대기: 계획서 5절 세 가지(업데이트만으로 타일·페이지 커버, 싱글 끝 자동 재생 뒤 타일, 폴백 YouTube 대체곡 뒤 타일).
+
 ## 현재 상태 (2026-11-29, 클라우드 세션)
 
 - 2026-12-01 **브랜치 통합**(사용자 요청 "모든 브랜치 통합"): CI 브랜치 `claude/project-thread-nxjbhz`를 통합 브랜치로 씀(Actions 캐시가 브랜치별이라 이 브랜치에서만 같은 디버그 키로 APK가 덮어 설치됨). 이미 들어 있던 것: `main`, M3(`ccr-910953c9-4exz79`), `u1-ui`, `i1-icon`, 탐색 개편 `662beba`. 새로 합친 것: `l1-lyrics`(L1 1단계 + ML Kit), `demos/foldable`(폴더블 데모, 앱 빌드와 별개). 뺀 것: `claude/project-thread-fv2l95`(예전 탐색판 + CI 복사본, `662beba`로 대체), `claude/project-thread-6lgwnv`(I1 CI 복사본), `u1-shots`(APK 보관용). 충돌: `Lyrics` NetEase 검색은 U1의 관련 없는 결과 거르기(`unrelated`)를 L1의 `LyricsCandidate.artist`로 유지, PROGRESS는 두 절 모두 유지. 테스트: 합친 뒤 155개 중 16개 실패, 15개는 합치기 전(`662beba`)과 같은 실패. 새 1개(`LyricsL1Test.qqAndKugouLookupsStillWorkThroughTheSplitDownloads`)는 U1이 넣은 "곡명도 가수도 없는 결과는 버림" 규칙 때문에 Kugou 가짜 응답이 버려진 것: 가짜 응답에 실제 응답처럼 `song`·`singer`를 넣음(같은 파일 다른 Kugou 테스트와 같은 모양, 검사 내용은 그대로). `main`·`u1-ui`와 PR 브랜치는 건드리지 않음.
