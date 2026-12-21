@@ -118,3 +118,4 @@
 159	3.7.0	e7c6da4	2026-12-20T14:17:18Z	siren-3.7.0-b159-e7c6da4.apk	3.7.0: version and progress
 160	3.7.0	a50668b	2026-12-21T09:57:00Z	siren-3.7.0-b160-a50668b.apk	Merge remote-tracking branch 'origin/main' into claude/project-thread-r5b57w
 161	3.7.0	db8adb3	2026-12-21T10:36:29Z	siren-3.7.0-b161-db8adb3.apk	3.7.0: repo cleanup after the fork detach: workflows run from main, prune by hand, CLAUDE.md and PROGRESS
+162	3.7.1	e7836e4	2026-12-21T11:48:38Z	siren-3.7.1-b162-e7836e4.apk	3.7.1: version and progress
