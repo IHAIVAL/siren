@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * 3.7.2, docs/CANVAS_ROUND_PLAN.md 1 and 2 (user 12-21 "가상의 선" / "선을 여러개 두는 발상은", card 12-22 00:02 KST
- * "12% 안에서 가장 먼 선"; card 00:40 KST "가: 플래토 폭에 맞춤"). The lines are the plan's mock rig's (cd_boxes.txt): the
+ * "12% 안에서 가장 먼 선"; 6-2, 12-22 08:28 KST "다시 3:4까진 확장"). The lines are the plan's mock rig's (cd_boxes.txt): the
  * bar phone 411 × 891 and the 폴드 울트라 cover screen 391 × 960, plateau face off, the 재생 중 strip on.
  */
 class CanvasLinesTest {
@@ -117,18 +117,31 @@ class CanvasLinesTest {
         }
     }
 
-    /** Decision 2: on the 폴드 울트라 main full window an ordinary clip is as wide as the plateau (544), from the top. */
-    @Test fun ultraMainFullIsAsWideAsThePlateau() {
+    /**
+     * 3.7.3, docs/CANVAS_ROUND_PLAN.md 6-2 (user 12-22 08:28 KST "전체화면 너무 좁다. 다시 3:4까진 확장", in place of decision 2's
+     * plateau width, 544): on the 폴드 울트라 main full window an ordinary clip is at least 3:4 of the window, from the top.
+     */
+    @Test fun ultraMainFullIsAtLeastThreeToFour() {
         val stage = Box(0f, 0f, 750f, 872f)
         val plate = Box(103f, 560f, 647f, 790f)
         val before = CanvasFit.placed(stage, 720, 1280, 0, 0, crops = true, plateau = plate)
         assertEquals("before: the sharp part the plateau's, 618 wide", 618f, before.pic.w, 1f)
         val now = CanvasFit.placed(stage, 720, 1280, 0, 0, crops = true, plateau = plate, plateWide = true)
-        assertEquals(544f, now.pic.w, 0.01f)
+        assertEquals(654f, now.pic.w, 0.01f)
         assertEquals(stage.cx, now.pic.cx, 0.01f)
         assertEquals(stage.t, now.pic.t, 0.01f)
         val off = (now.pic.b - stage.b) / now.pic.h
-        assertTrue("about a tenth of its foot off the screen: $off", off in 0.09f..0.11f)
+        assertEquals("a quarter of its foot off the screen", 0.25f, off, 0.01f)
+        val long = CanvasFit.placed(stage, 1080, 2340, 0, 0, crops = true, plateau = plate, plateWide = true)
+        assertEquals(654f, long.pic.w, 0.01f)
+        assertEquals(stage.t, long.pic.t, 0.01f)
+        assertEquals("9:19.5", 0.38f, (long.pic.b - stage.b) / long.pic.h, 0.01f)
+        val three = CanvasFit.placed(stage, 720, 960, 0, 0, crops = true, plateau = plate, plateWide = true)
+        assertEquals("3:4: the thin-sides rule's 690 (F3), as before", 690f, three.pic.w, 0.5f)
+        assertEquals("a twentieth of its foot off", 0.05f, (three.pic.b - stage.b) / three.pic.h, 0.01f)
+        // (never narrower than the plateau, never wider than the stage)
+        assertEquals(544f, CanvasFit.fullWidth(Box(0f, 0f, 750f, 600f), plate), 0.01f)
+        assertEquals(600f, CanvasFit.fullWidth(Box(0f, 0f, 600f, 872f), plate), 0.01f)
         // (only on that window's full end: its split end, and the other kinds, as before)
         assertTrue(CanvasFit.plateFloor(WindowKind.FOLD_SPLIT) && CanvasFit.plateFloor(WindowKind.WIDE_SINGLE))
         for (k in listOf(WindowKind.PHONE, WindowKind.SHORT_COVER, WindowKind.UPRIGHT_SINGLE, WindowKind.TABLET_SPLIT, WindowKind.WIDE_SIDE))
