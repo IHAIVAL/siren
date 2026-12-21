@@ -121,6 +121,8 @@ class SirenApp : Application() {
     val sleep by lazy { com.oneuibook.siren.next.playback.SleepTimer(store, { play.toggle() }, { k -> play.setLevel(k) { SpotifyWebDevice.setLevel(it) } }, main) }
     /** On-device music (N11): the library, its player, and the one way to the player's commands for both sources. */
     lateinit var library: com.oneuibook.siren.next.local.LocalLibrary
+    /** The user's music servers inside 내 기기 음악 (docs/NETWORK_SOURCES_PLAN.md). */
+    lateinit var net: com.oneuibook.siren.next.net.NetMusic
         internal set
     lateinit var local: com.oneuibook.siren.next.local.LocalPlayback
         internal set
@@ -548,20 +550,35 @@ class SirenApp : Application() {
         }
         // On-device music (old LocalMusic): starting it pauses Spotify, and a Spotify play stops it (PlayRouter)
         library = com.oneuibook.siren.next.local.LocalLibrary(this, io, prefs)
+        net = com.oneuibook.siren.next.net.NetMusic(this, prefs, library)
+        library.onReload = { io.execute { net.publish() } }
+        com.oneuibook.siren.next.local.LocalArt.netMissing = { f -> net.makeArt(f) }
         val focus = com.oneuibook.siren.next.local.LocalFocus(this, { local.onFocusChange(it) }, { local.onNoisy() })
         local = com.oneuibook.siren.next.local.LocalPlayback(store, library, prefs,
-            open = { t -> t.ytm?.let { com.oneuibook.siren.next.local.LocalVoice.openYtm(this, it, io) } ?: com.oneuibook.siren.next.local.LocalVoice.open(this, t) },
+            open = { t ->
+                t.ytm?.let { com.oneuibook.siren.next.local.LocalVoice.openYtm(this, it, io) }
+                    ?: t.net?.let { n -> com.oneuibook.siren.next.local.LocalVoice.openNet(this, io) { net.dataSource(n) } }
+                    ?: com.oneuibook.siren.next.local.LocalVoice.open(this, t)
+            },
             focus = focus, clock = SystemClock::elapsedRealtime,
             quality = { t, done ->
                 io.execute {
                     // (a YouTube Music song: the format its stream plays, the address asked once for both)
                     val y = t.ytm
-                    val q = if (y != null) com.oneuibook.siren.next.ytm.YtmStream.resolve(y)?.quality() else com.oneuibook.siren.next.local.LocalQuality.read(this, t.uri)
+                    val n = t.net
+                    val q = when {
+                        y != null -> com.oneuibook.siren.next.ytm.YtmStream.resolve(y)?.quality()
+                        n != null -> net.probe(n)?.let { com.oneuibook.siren.next.local.LocalQuality.read(it, net.size(n)) }
+                        else -> com.oneuibook.siren.next.local.LocalQuality.read(this, t.uri)
+                    }
                     main.post { done(q) }
                 }
             },
             sound = com.oneuibook.siren.next.local.LocalSound(prefs) { uri, done ->
-                com.oneuibook.siren.next.local.ReplayGain.load(this, uri, io, { f -> main.post(f) }, done)
+                // (a music server's song: its head and tail read over the network, plan 5.1)
+                val n = uri.takeIf { it.startsWith("net:") }?.removePrefix("net:")
+                if (n != null) com.oneuibook.siren.next.local.ReplayGain.loadNet(uri, net.size(n), { from, len -> net.part(n, from, len) }, io, { f -> main.post(f) }, done)
+                else com.oneuibook.siren.next.local.ReplayGain.load(this, uri, io, { f -> main.post(f) }, done)
             },
             later = { ms, f -> main.postDelayed(f, ms) })
         local.onFailed = { say(getString(R.string.playback_failed)) }
@@ -667,7 +684,8 @@ class SirenApp : Application() {
         local.onArtChanged = { art.remake(it) }
         // (the songs are read at start when the permission is there; the last on-device queue comes back, paused)
         // (then the shared playlist's queue it played from, user "이어가": ▶ goes on with it)
-        if (!ci) library.load { main.post { local.restore(); restoreMixed(prefs) } }
+        // (the music servers' kept scans first: the queue kept from last time may hold their songs)
+        if (!ci) net.start { library.load { main.post { local.restore(); restoreMixed(prefs) } } }
         sessionPlayer = StorePlayer({ store.value }, play)
         // (covers are read on their own two threads, the mirrors made one at a time on another)
         art = if (ci) TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), Executors.newFixedThreadPool(2), fetch = com.oneuibook.siren.next.ci.CiSpotify::image)

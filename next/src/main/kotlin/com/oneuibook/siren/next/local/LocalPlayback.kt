@@ -384,7 +384,7 @@ class LocalPlayback(
      */
     private fun ended(v: Voice) {
         if (voice === v) {
-            if (queue.getOrNull(index)?.ytm != null && endedEarly(v)) { failedVoice(v, true); return }
+            if (queue.getOrNull(index)?.streamed == true && endedEarly(v)) { failedVoice(v, true); return }
             onComplete()
         } else if (fading === v) endFade()
     }
@@ -401,17 +401,19 @@ class LocalPlayback(
                 // (a YouTube Music stream that breaks mid-song, the network gone longer than its retries or its address
                 // refused: opened once more at its place, a fresh address asked; a second break goes on as a file's)
                 val cur = queue.getOrNull(index)
-                if (ready && cur?.ytm != null && streamRetry != cur.ytm) {
-                    streamRetry = cur.ytm
+                // (a music server's song, plan 6: the same, its connection made again by its file system)
+                val stream = cur?.ytm ?: cur?.net
+                if (ready && stream != null && streamRetry != stream) {
+                    streamRetry = stream
                     val at = store.value.playback.positionAt(clock())
                     val wasPlaying = store.value.playback.playing
-                    com.oneuibook.siren.next.ytm.YtmStream.forget(cur.ytm)
+                    cur?.ytm?.let { com.oneuibook.siren.next.ytm.YtmStream.forget(it) }
                     start(at, play = wasPlaying)
                     return
                 }
                 // (user 12-12 "스크롤 만지니 다음곡..?": a stream that breaks again at its place is held there, paused,
                 // never skipped: ▶ opens it there once more)
-                if (cur?.ytm != null && (ready || streamRetry == cur.ytm)) {
+                if (stream != null && (ready || streamRetry == stream)) {
                     val at = store.value.playback.positionAt(clock())
                     release()
                     holdAt(at)
@@ -940,14 +942,15 @@ class LocalPlayback(
     fun restore() {
         if (store.value.track != null || store.value.playback.playing || queue.isNotEmpty()) return
         if (!prefs.getBoolean(LQ_ACTIVE, false)) return
-        val byId = library.songs.associateBy { it.id }
+        val byId = library.songs.filter { it.net == null }.associateBy { it.id }
+        val net = library.songs.filter { it.net != null }.associateBy { it.net!! }
         val ytm = ytmOf(prefs.getString(LQ_YTM, null))
-        val q = fromIds(prefs.getString(LQ_IDS, ""), byId, ytm)
+        val q = fromIds(prefs.getString(LQ_IDS, ""), byId, ytm, net)
         if (q.isEmpty()) return
         val i = prefs.getInt(LQ_INDEX, 0).coerceIn(0, q.size - 1)
         newList()
         queue.addAll(q)
-        original.addAll(fromIds(prefs.getString(LQ_ORIG, ""), byId, ytm).ifEmpty { q })
+        original.addAll(fromIds(prefs.getString(LQ_ORIG, ""), byId, ytm, net).ifEmpty { q })
         ytm.values.filter { it.second }.forEach { autoIds.add(it.first.ytm!!) }
         index = i
         val t = q[i]
@@ -990,6 +993,8 @@ class LocalPlayback(
         const val RADIO_TAKE = 25
         /** A YouTube Music song's token in the kept ids (MediaStore numbers stand alone). */
         private const val YTM_TOKEN = "y:"
+        /** A music server song's token in the kept ids: this and its [LocalSong.net]. */
+        private const val NET_TOKEN = "n:"
         /** At most this many songs of the queue are kept (around the playing one). */
         const val LQ_MAX = 2000
 
@@ -1000,17 +1005,25 @@ class LocalPlayback(
 
         /**
          * The ids of [l] from [from] on, at most [LQ_MAX], comma-separated: a file's MediaStore number, a YouTube Music
-         * song's "y:" + its video id.
+         * song's "y:" + its video id, a music server song's "n:" + its server and key.
          */
         fun idList(l: List<LocalSong>, from: Int): String = l.drop(maxOf(0, from)).take(LQ_MAX).joinToString(",") { s ->
-            s.ytm?.let { YTM_TOKEN + it } ?: s.id.toString()
+            s.ytm?.let { YTM_TOKEN + it } ?: s.net?.let { NET_TOKEN + it } ?: s.id.toString()
         }
 
-        /** The songs of [ids] found in [byId] (files) and [ytm] (YouTube Music songs), in order; the rest are left out. */
-        fun fromIds(ids: String?, byId: Map<Long, LocalSong>, ytm: Map<String, Pair<LocalSong, Boolean>> = emptyMap()): List<LocalSong> =
+        /**
+         * The songs of [ids] found in [byId] (files), [ytm] (YouTube Music songs) and [net] (music server songs, by
+         * [LocalSong.net]), in order; the rest are left out.
+         */
+        fun fromIds(ids: String?, byId: Map<Long, LocalSong>, ytm: Map<String, Pair<LocalSong, Boolean>> = emptyMap(),
+                    net: Map<String, LocalSong> = emptyMap()): List<LocalSong> =
             if (ids.isNullOrEmpty()) emptyList() else ids.split(",").mapNotNull { raw ->
                 val t = raw.trim()
-                if (t.startsWith(YTM_TOKEN)) ytm[t.removePrefix(YTM_TOKEN)]?.first else t.toLongOrNull()?.let(byId::get)
+                when {
+                    t.startsWith(YTM_TOKEN) -> ytm[t.removePrefix(YTM_TOKEN)]?.first
+                    t.startsWith(NET_TOKEN) -> net[t.removePrefix(NET_TOKEN)]
+                    else -> t.toLongOrNull()?.let(byId::get)
+                }
             }
 
         /** The YouTube Music songs of [l], once each, as kept ([auto]: the video ids autoplay added). */

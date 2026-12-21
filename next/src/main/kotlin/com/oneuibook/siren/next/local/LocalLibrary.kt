@@ -35,8 +35,19 @@ data class LocalSong(
     /** A YouTube Music song's album (browse id) and first artist (channel id), "" unknown: the player's album and artist taps. */
     val ytmAlbum: String = "",
     val ytmArtist: String = "",
+    /**
+     * A song file on one of the user's music servers (docs/NETWORK_SOURCES_PLAN.md): "<server id>.<key>"
+     * ([com.oneuibook.siren.next.net.NetSongs]). Null for a file on the phone. Its [id] is 0, its [uri] "net:" + this.
+     */
+    val net: String? = null,
 ) {
-    val trackId: TrackId get() = if (ytm != null) TrackId("ytm:$ytm") else TrackId("local:$id")
+    val trackId: TrackId get() = when {
+        ytm != null -> TrackId("ytm:$ytm")
+        net != null -> TrackId("local:net.$net")
+        else -> TrackId("local:$id")
+    }
+    /** Played from a stream (YouTube Music) or over the network (a music server), not from a file on the phone. */
+    val streamed: Boolean get() = ytm != null || net != null
     val artistKey: String get() = ARTIST_PREFIX + artist
 
     /** The player's track for it. */
@@ -94,7 +105,12 @@ class LocalLibrary(
      * reading thread once the songs are there (at once without the permission).
      */
     fun load(done: (() -> Unit)? = null) {
-        if (!hasPermission()) { flow.value = flow.value.copy(permitted = false); done?.invoke(); return }
+        if (!hasPermission()) {
+            // (a music server's songs need no permission: they show without the phone's)
+            val n = net
+            flow.value = if (n.isEmpty()) flow.value.copy(permitted = false) else flow.value.copy(permitted = false, songs = artOf(n))
+            done?.invoke(); return
+        }
         synchronized(afterLoad) {
             if (done != null) afterLoad += done
             if (loading) return
@@ -104,15 +120,46 @@ class LocalLibrary(
         io.execute {
             val unknown = runCatching { app.getString(R.string.unknown_artist) }.getOrDefault("?")
             val l = runCatching { rows()?.use { read(it, unknown, mergeDiscs()) } }.getOrNull() ?: emptyList()
-            flow.value = State(permitted = true, loaded = true, songs = artOf(l))
+            synchronized(mix) {
+                media = l
+                flow.value = State(permitted = true, loaded = true, songs = artOf(both(l, net)))
+            }
             val cbs = synchronized(afterLoad) { loading = false; ArrayList(afterLoad).also { afterLoad.clear() } }
             cbs.forEach { runCatching { it() } }
         }
     }
 
+    /** The phone's files as last read (MediaStore), without the servers' songs. */
+    @Volatile private var media: List<LocalSong> = emptyList()
+
+    /** The music servers' songs ([com.oneuibook.siren.next.net.NetMusic], docs/NETWORK_SOURCES_PLAN.md 4.3). */
+    @Volatile private var net: List<LocalSong> = emptyList()
+
+    /**
+     * The music servers' songs are now [l] (a scan found more, a server was added or taken away): they join the phone's
+     * in [songs], newest first.
+     */
+    fun setNet(l: List<LocalSong>) {
+        // (kept at once: a read of the phone's files started after this call has them)
+        synchronized(mix) { net = l }
+        io.execute { synchronized(mix) {
+            if (net !== l) return@execute
+            val s = flow.value
+            flow.value = s.copy(songs = artOf(if (s.permitted && s.loaded) both(media, l) else if (s.permitted) s.songs else l))
+        } }
+    }
+
+    /** Told when the library is read again ([reload]): the app makes the servers' songs again. */
+    @Volatile var onReload: (() -> Unit)? = null
+
+    /** Held while the phone's and the servers' songs are put together. */
+    private val mix = Any()
+
     /** Reads the library again (the disc-merge setting changed, the permission was given). */
     fun reload(done: (() -> Unit)? = null) {
         flow.value = flow.value.copy(loaded = false)
+        // (the servers' songs are put together again too: the disc-merge setting groups them as well)
+        onReload?.invoke()
         load(done)
     }
 
@@ -123,7 +170,7 @@ class LocalLibrary(
     private fun artOf(l: List<LocalSong>): List<LocalSong> {
         val mine = myCover
         val by = if (mine == null) emptyMap() else l.groupBy { it.albumKey }
-        return withArt(l) { k -> mine?.invoke(k, by[k].orEmpty()) ?: coverKey(k) }
+        return withArt(l, netArt = { k -> com.oneuibook.siren.next.net.NetArt.key(app.filesDir, k) }) { k -> mine?.invoke(k, by[k].orEmpty()) ?: coverKey(k) }
     }
 
     /**
@@ -292,17 +339,22 @@ class LocalLibrary(
          * thumbnail of the album's representative song (first disc, first track): one key, decoded once, shared by every
          * song of the album, all discs included.
          */
-        fun withArt(l: List<LocalSong>, cover: (String) -> String? = { null }): List<LocalSong> {
+        fun withArt(l: List<LocalSong>, netArt: (String) -> String = { "" }, cover: (String) -> String? = { null }): List<LocalSong> {
             val reps = HashMap<String, LocalSong>()
             for (t in l) { val r = reps[t.albumKey]; if (r == null || order(t) < order(r)) reps[t.albumKey] = t }
             val keys = HashMap<String, String>()
             return l.map { t ->
                 t.copy(art = keys.getOrPut(t.albumKey) {
                     val r = reps[t.albumKey] ?: t
-                    cover(t.albumKey) ?: (ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, r.albumId).toString() + "#song=" + r.uri)
+                    cover(t.albumKey) ?: (if (r.net != null) netArt(t.albumKey)
+                        else ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, r.albumId).toString() + "#song=" + r.uri)
                 })
             }
         }
+
+        /** The phone's songs and the servers' together, newest first (the phone's first when as new). */
+        fun both(media: List<LocalSong>, net: List<LocalSong>): List<LocalSong> =
+            if (net.isEmpty()) media else (media + net).sortedByDescending { it.added }
 
         fun group(songs: List<LocalSong>, byAlbum: Boolean): Map<String, List<LocalSong>> {
             val m = LinkedHashMap<String, MutableList<LocalSong>>()

@@ -9,6 +9,7 @@ import java.io.File
 
 /**
  * On-device artwork (old Img.localArt). A key is "file://…?v=…" = a cover the user picked, or
+ * "file://…/netart/…" = a music server album's picture, or
  * "content://…albums/ID#song=URI" = the album's MediaStore thumbnail (one decode per album), else that song's embedded
  * picture; a plain content URI = a song.
  */
@@ -25,13 +26,22 @@ object LocalArt {
         return File(File(filesDir, "covers"), name)
     }
 
+    /**
+     * Makes a music server album's picture file that is not there yet (fetched from the server); false when it could not
+     * be had. Set by the app ([com.oneuibook.siren.next.net.NetMusic]).
+     */
+    @Volatile var netMissing: ((File) -> Boolean)? = null
+
     /** The picture of [key], at most about [px] a side (old: 640); null when there is none. Not the main thread. */
     fun load(c: Context, key: String, px: Int = 640): Bitmap? = runCatching {
         if (key.startsWith("file://")) {
             // (only the covers this app keeps: nothing else is read by a file key)
             val path = key.substring(7).substringBefore('?')
             val f = File(path)
-            if (f.parentFile?.canonicalPath != File(c.filesDir, "covers").canonicalPath) return@runCatching null
+            // (or a music server album's picture, made from the server the first time it is asked for: plan 5.2)
+            val net = com.oneuibook.siren.next.net.NetArt.owns(c.filesDir, f)
+            if (!net && f.parentFile?.canonicalPath != File(c.filesDir, "covers").canonicalPath) return@runCatching null
+            if (net && !f.exists() && netMissing?.invoke(f) != true) return@runCatching null
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(path, o)
             var s = 1

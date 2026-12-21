@@ -58,6 +58,26 @@ object ReplayGain {
         }
     }
 
+    /**
+     * A music server song's tags (docs/NETWORK_SOURCES_PLAN.md 5.1), kept under [key] (its "net:" uri): [part] reads
+     * (from, length) of its [size] bytes; the same head and tail as a file's.
+     */
+    fun loadNet(key: String, size: Long, part: (Long, Int) -> ByteArray?, io: Executor, main: (() -> Unit) -> Unit, done: (() -> Unit)?) {
+        if (cache.containsKey(key)) { done?.invoke(); return }
+        io.execute {
+            cache[key] = try { readParts(size, part) } catch (_: Throwable) { NONE }
+            if (done != null) main(done)
+        }
+    }
+
+    /** The tags of a file of [size] bytes read by [part] (from, length): its head, else its tail. */
+    fun readParts(size: Long, part: (Long, Int) -> ByteArray?): Tags {
+        val head = part(0, minOf(HEAD.toLong(), size).toInt()) ?: return NONE
+        val t = parse(head)
+        if (!t.isEmpty() || size <= HEAD) return t
+        return part(size - TAIL, TAIL)?.let(::parse) ?: t
+    }
+
     private fun read(c: Context, u: Uri): Tags {
         val head = c.contentResolver.openInputStream(u)?.use { readUpTo(it, HEAD) } ?: return NONE
         val t = parse(head)

@@ -144,6 +144,21 @@ class LocalVoice private constructor(
         }
 
         /**
+         * A music server's song (docs/NETWORK_SOURCES_PLAN.md 6): the same player and settings as a file, fed in ranges
+         * read over the network ([com.oneuibook.siren.next.net.NetRange]); [source] connects on [io] first and hands
+         * null when the server cannot be had. Keeps Wi-Fi awake while it plays, as a stream does.
+         */
+        fun openNet(c: Context, io: java.util.concurrent.Executor, source: () -> android.media.MediaDataSource?): Voice {
+            val mp = MediaPlayer()
+            runCatching { mp.audioSessionId = session(c) }
+            mp.setWakeMode(c.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+            mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            preferred?.let { d -> runCatching { mp.setPreferredDevice(d) } }
+            return LocalVoice(mp) { done -> io.execute { done(runCatching { source() }.getOrNull()) } }
+                .also { v -> v.wifi = wifiLock(c); synchronized(live) { live.add(v) } }
+        }
+
+        /**
          * A stream's song keeps Wi-Fi awake while it plays (the screen off: the radio would otherwise doze between
          * ranges); a file needs none. Released on pause, at the end and on release.
          */
@@ -202,13 +217,32 @@ class LocalFocus(c: Context, private val changed: (Int) -> Unit, private val noi
 
 /** A file's own codec and figures (old SourceQuality.readFile). */
 object LocalQuality {
+    /**
+     * A music server song's figures (plan 6), read from its first ranges ([data], closed here); [size] its length in
+     * bytes for the bitrate when the file does not say it.
+     */
+    fun read(data: android.media.MediaDataSource, size: Long): Quality? = runCatching {
+        val ex = MediaExtractor()
+        try {
+            ex.setDataSource(data)
+            of(ex) { size }
+        } finally { ex.release(); runCatching { data.close() } }
+    }.getOrNull()
+
     fun read(c: Context, uri: String): Quality? = runCatching {
         val u = Uri.parse(uri)
         val ex = MediaExtractor()
         try {
             ex.setDataSource(c, u, null)
+            of(ex) { runCatching { c.contentResolver.query(u, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) else 0L } }.getOrNull() ?: 0L }
+        } finally { ex.release() }
+    }.getOrNull()
+
+    /** The figures of [ex]'s first audio track; [size]: the file's bytes, asked only when the bitrate is not given. */
+    private fun of(ex: MediaExtractor, size: () -> Long): Quality? {
+        run {
             val f = (0 until ex.trackCount).map { ex.getTrackFormat(it) }.firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
-                ?: return@runCatching null
+                ?: return null
             val mime = f.getString(MediaFormat.KEY_MIME) ?: ""
             val khz = if (f.containsKey(MediaFormat.KEY_SAMPLE_RATE)) f.getInteger(MediaFormat.KEY_SAMPLE_RATE) / 1000f else 0f
             val bits = when {
@@ -225,12 +259,12 @@ object LocalQuality {
             var kbps = if (f.containsKey(MediaFormat.KEY_BIT_RATE)) f.getInteger(MediaFormat.KEY_BIT_RATE) / 1000 else 0
             if (kbps <= 0) {
                 val us = if (f.containsKey(MediaFormat.KEY_DURATION)) f.getLong(MediaFormat.KEY_DURATION) else 0L
-                val size = runCatching { c.contentResolver.query(u, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) else 0L } }.getOrNull() ?: 0L
-                if (us > 0 && size > 0) kbps = (size * 8L * 1000L / us).toInt()
+                val bytes = if (us > 0) size() else 0L
+                if (us > 0 && bytes > 0) kbps = (bytes * 8L * 1000L / us).toInt()
             }
-            Quality(codecName(mime), kbps, bits, khz)
-        } finally { ex.release() }
-    }.getOrNull()
+            return Quality(codecName(mime), kbps, bits, khz)
+        }
+    }
 
     fun codecName(mime: String): String = when (mime.lowercase()) {
         "audio/flac" -> "FLAC"

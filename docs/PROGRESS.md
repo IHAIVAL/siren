@@ -2,6 +2,23 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 음악 서버(NAS·PC 공유 폴더) NS0 + SMB (2026-12-22, 브랜치 `claude/project-thread-037n34`)
+
+계획 `docs/NETWORK_SOURCES_PLAN.md`(브랜치 `claude/project-thread-0w0ljd`), 사용자 "서버 진도". `main` + 3.7.1 계획 문서(78n34x)에서 시작.
+
+- 새 패키지 `net/`: `NetFs`(list·stat·read 세 동작) + `SmbFs`(smbj, SMB 2/3만, 계정이면 서명 필수, 서버가 주면 SMB 3 암호화),
+  `NetSources`(서버 목록 prefs JSON `net_servers`, 비밀번호는 `SecureVault` `net_password_<id>`), `NetScanner`(두 단계: 목록 → 태그,
+  증분, 옮긴 파일은 이름+크기로, 이름 바뀐 파일은 태그+크기+길이로 같은 키 유지), `NetIndex`(filesDir/net/<id>/index.json),
+  `NetSongs`(곡 id `local:net.<서버>.<키>`, 앨범 키 `lalbumn:<서버>:<해시>`, 태그 없으면 파일·폴더 이름, CD1/Disc 2 폴더 합침),
+  `NetRange`/`NetDataSource`(512 KB 조각, 6개 미리 받기, 끊기면 4번 재시도), `NetArt`(filesDir/netart, 처음 보일 때 폴더 그림 → 내장 그림, 1200px JPEG 92),
+  `NetMusic`(앱 쪽: 시작 때 저장된 색인 → 곡 표시, 하루 지난 서버는 다시 훑기, 재생·음질·ReplayGain 바이트, 커버 만들기).
+- 붙인 곳: `LocalSong.net`·`streamed`, `LocalLibrary.setNet`(폰 곡과 합쳐 최신순, 권한 없어도 서버 곡은 보임), `LocalArt`(netart 파일 허용,
+  없으면 서버에서 만듦), `LocalVoice.openNet`·`LocalQuality.read(MediaDataSource)`, `ReplayGain.loadNet`, `LocalPlayback`(스트림 곡 재시도·멈춤을
+  서버 곡에도, 대기열 저장 토큰 `n:`), `SirenApp`(서버 색인을 먼저 읽고 폰 곡 읽기 → 대기열 복원).
+- 아직 없음: 설정 화면(NS2, 서버 추가·폴더 고르기·진행 줄·흐리게), 연결 안 될 때 흐리게+건너뛰기(지금은 재생 실패 안내 뒤 멈춤),
+  재생 캐시(NS3), 좋아요·링크(NS4). [실기기] 확인은 NS2 뒤 첫 테스트 빌드에서(Windows 공유 폴더).
+- 테스트: `net/` 7개 클래스 44개(가짜 서버 `FakeFs`), 기존 `local/` 74개 그대로 통과.
+
 ## 저장소 정리 (2026-12-21, 포크 분리 뒤)
 
 - 사용자가 저장소를 Prism 포크 네트워크에서 분리함(API `fork: false`). Prism MIT 고지(`LICENSE`, README 출처 줄)는 유지.
