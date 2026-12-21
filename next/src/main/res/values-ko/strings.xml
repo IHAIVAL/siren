@@ -140,4 +140,36 @@
     <string name="lyrics_not_found">가사를 찾지 못했어요</string>
     <string name="motion_over_canvas">Canvas 대신 움직이는 커버 우선</string>
     <string name="output_cannot_switch">Siren에서는 이 소리를 그쪽으로 옮길 수 없어요. 휴대폰의 블루투스 설정에서 바꿔 주세요.</string>
+    <!-- music servers (docs/NETWORK_SOURCES_PLAN.md) -->
+    <string name="net_title">네트워크 폴더</string>
+    <string name="net_edit_title">서버</string>
+    <string name="net_add">서버 추가</string>
+    <string name="net_note">PC 공유 폴더나 NAS의 음악을 폰에 복사하지 않고 재생합니다. 곡은 내 기기 음악에 함께 보이고, 비밀번호는 이 폰에만 암호화해 둡니다.</string>
+    <string name="net_server_group">공유 폴더 (SMB)</string>
+    <string name="net_address_hint">주소 (예: \\\\PC이름\\Music)</string>
+    <string name="net_name_hint">이름 (선택)</string>
+    <string name="net_user_hint">사용자 이름 (비우면 손님)</string>
+    <string name="net_password_hint">비밀번호</string>
+    <string name="net_password_kept">비밀번호 저장됨 (바꾸려면 입력)</string>
+    <string name="net_address_note">Windows에서: 음악 폴더를 오른쪽 클릭 → 속성 → 공유 → 공유. 주소는 \\\\PC이름\\폴더이름 (PC 이름은 설정 → 시스템 → 정보, IP 주소도 됩니다). 계정은 그 PC의 것: Microsoft 계정이면 그 이메일과 비밀번호, 로컬 계정이면 사용자 이름.</string>
+    <string name="net_check">연결 확인</string>
+    <string name="net_checking">확인하는 중…</string>
+    <string name="net_ok">연결됨</string>
+    <string name="net_bad_address">\\\\PC이름\\폴더 모양으로 입력하세요</string>
+    <string name="net_folders">음악 폴더</string>
+    <string name="net_folders_note">이 폴더들만 훑습니다. 연결 확인 뒤 아래에서 폴더를 열어 음악이 있는 폴더를 추가하세요. 고른 폴더를 누르면 빠집니다.</string>
+    <string name="net_whole_share">공유 폴더 전체</string>
+    <string name="net_folder_add">이 폴더 추가</string>
+    <string name="net_up">위 폴더로</string>
+    <string name="net_rescan">다시 훑기</string>
+    <string name="net_remove">이 서버 지우기</string>
+    <string name="net_remove_confirm">한 번 더 누르면 지워요</string>
+    <string name="net_listing">곡을 찾는 중…</string>
+    <string name="net_scanning">태그 읽는 중… %2$d곡 중 %1$d</string>
+    <string name="net_songs">%1$d곡</string>
+    <string name="net_err_unreachable">서버에 연결할 수 없어요</string>
+    <string name="net_err_sign_in">사용자 이름이나 비밀번호가 맞지 않아요</string>
+    <string name="net_err_no_share">그런 공유 폴더가 없어요</string>
+    <string name="net_err_no_folder">그런 폴더가 없어요</string>
+    <string name="net_err_other">서버를 읽지 못했어요</string>
 </resources>

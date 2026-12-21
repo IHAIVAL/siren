@@ -140,4 +140,36 @@
     <string name="lyrics_not_found">歌詞が見つかりませんでした</string>
     <string name="motion_over_canvas">Canvasより動くカバーを優先</string>
     <string name="output_cannot_switch">Sirenからはこの音をそこへ切り替えられません。端末のBluetooth設定で切り替えてください。</string>
+    <!-- music servers (docs/NETWORK_SOURCES_PLAN.md) -->
+    <string name="net_title">ネットワークフォルダ</string>
+    <string name="net_edit_title">サーバー</string>
+    <string name="net_add">サーバーを追加</string>
+    <string name="net_note">PCの共有フォルダやNASの音楽を、スマホにコピーせずに再生します。曲は「このデバイスの音楽」に一緒に表示され、パスワードはこのスマホにだけ暗号化して保存します。</string>
+    <string name="net_server_group">共有フォルダ (SMB)</string>
+    <string name="net_address_hint">アドレス (例: \\\\PC名\\Music)</string>
+    <string name="net_name_hint">名前 (任意)</string>
+    <string name="net_user_hint">ユーザー名 (空欄: ゲスト)</string>
+    <string name="net_password_hint">パスワード</string>
+    <string name="net_password_kept">パスワード保存済み (変更するには入力)</string>
+    <string name="net_address_note">Windowsでは: 音楽フォルダを右クリック → プロパティ → 共有 → 共有。アドレスは \\\\PC名\\フォルダ名 (PC名は 設定 → システム → バージョン情報、IPアドレスでも可)。そのPCのアカウントでサインイン: Microsoftアカウントならそのメールとパスワード、ローカルならユーザー名。</string>
+    <string name="net_check">接続を確認</string>
+    <string name="net_checking">確認中…</string>
+    <string name="net_ok">接続しました</string>
+    <string name="net_bad_address">\\\\PC名\\フォルダ の形で入力してください</string>
+    <string name="net_folders">音楽フォルダ</string>
+    <string name="net_folders_note">このフォルダだけをスキャンします。接続確認のあと、下でフォルダを開いて音楽のあるフォルダを追加してください。選んだフォルダをタップすると外れます。</string>
+    <string name="net_whole_share">共有フォルダ全体</string>
+    <string name="net_folder_add">このフォルダを追加</string>
+    <string name="net_up">上のフォルダへ</string>
+    <string name="net_rescan">再スキャン</string>
+    <string name="net_remove">このサーバーを削除</string>
+    <string name="net_remove_confirm">もう一度タップすると削除します</string>
+    <string name="net_listing">曲を探しています…</string>
+    <string name="net_scanning">タグを読み込み中… %2$d曲中 %1$d</string>
+    <string name="net_songs">%1$d曲</string>
+    <string name="net_err_unreachable">サーバーに接続できません</string>
+    <string name="net_err_sign_in">ユーザー名またはパスワードが違います</string>
+    <string name="net_err_no_share">その共有フォルダはありません</string>
+    <string name="net_err_no_folder">そのフォルダはありません</string>
+    <string name="net_err_other">サーバーを読み込めませんでした</string>
 </resources>
