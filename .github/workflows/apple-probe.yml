@@ -2,9 +2,7 @@ name: apple-probe
 # A networked look at what Apple's public artist page and catalog give as an artist's moving photo (user 12-13
 # "아티스트 영상 아직도 안됨"), through the app's own look-up (the cloud sessions cannot reach Apple). Key names only.
 on:
-  push:
-    branches: [claude/project-thread-lrksn9]
-    paths: ['.github/workflows/apple-probe.yml', 'next/src/test/kotlin/com/oneuibook/siren/next/browse/ArtistVideoLiveProbe.kt']
+  # Run by hand (Actions > Run workflow). Its push trigger named an old work branch (removed in the 12-21 cleanup).
   workflow_dispatch:
 permissions:
   contents: read

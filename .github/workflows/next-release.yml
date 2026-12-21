@@ -15,7 +15,7 @@ on:
   # whole build a second time, 12-07.)
   push:
     tags: ['next-v*']
-    branches: [claude/project-thread-t2xq4m]
+    branches: [main]
     paths: ['.github/workflows/next-release.yml', '.github/next-release/**', 'next/**', 'docs/release-notes/next-v*']
   workflow_dispatch:
 permissions:

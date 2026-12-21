@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Deletes remote branches whose commits are all in the integration branch.
-# Never deletes: main, the integration branch, storage branches, open PR heads,
-# branches a workflow names, branches with commits the integration branch lacks,
-# or branches pushed in the last QUIET_HOURS.
+# Deletes remote branches whose commits are all in BASE (main), plus the unmerged branches listed in EXTRA.
+# Never deletes: main, storage branches, open PR heads, branches a workflow names,
+# branches with commits BASE lacks (unless listed in EXTRA), or branches pushed in the last QUIET_HOURS.
 # Each deleted branch is printed with its last commit, so it can be recreated:
 #   git push origin <sha>:refs/heads/<name>
 set -euo pipefail
 REPO="${REPO:-IHAIVAL/siren}"
-BASE="${BASE:-claude/project-thread-nxjbhz}"
+BASE="${BASE:-main}"
+EXTRA=" ${EXTRA:-} "
 QUIET_HOURS="${QUIET_HOURS:-2}"
 DRY_RUN="${DRY_RUN:-0}"
 KEEP_RE='^(main|u1-shots|selftest-reports)$'
@@ -27,7 +27,7 @@ for page in 1 2 3; do
     ahead=${cmp%%$'\t'*}
     info=$(gh api "repos/$REPO/commits/$br" --jq '[.sha, .commit.committer.date] | @tsv')
     sha=${info%%$'\t'*}; when=${info##*$'\t'}
-    if [ "$ahead" != "0" ]; then
+    if [ "$ahead" != "0" ] && [[ "$EXTRA" != *" $br "* ]]; then
       echo "keep (unmerged, $ahead commits, last $when): $br"
       kept_unmerged+=("$br ($ahead commits, last $when)")
       continue

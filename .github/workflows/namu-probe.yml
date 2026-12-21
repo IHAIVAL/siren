@@ -3,9 +3,7 @@ name: namu-probe
 # thread): the app's own Namuwiki and LRCLIB lookups and alignment, run once on CI (the cloud sessions cannot reach
 # namu.wiki). Words are masked in the output (NamuLiveProbe).
 on:
-  push:
-    branches: [claude/project-thread-0l4fh7, claude/project-thread-7wl1xi]
-    paths: ['.github/workflows/namu-probe.yml', 'next/src/test/kotlin/com/oneuibook/siren/next/lyrics/NamuLiveProbe.kt']
+  # Run by hand (Actions > Run workflow). Its push trigger named an old work branch (removed in the 12-21 cleanup).
   workflow_dispatch:
 permissions:
   contents: read

@@ -2,9 +2,7 @@ name: spotify-web-probe
 # thread "Get around Spotify request limits" (2026-12-02): one run on CI, where open.spotify.com can be reached, to see
 # how the web player gets its token and whether it answers the app's catalog paths. Prints no token.
 on:
-  push:
-    branches: [claude/project-thread-daswm8]
-    paths: ['.github/spotify-web/**', '.github/workflows/spotify-web-probe.yml']
+  # Run by hand (Actions > Run workflow). Its push trigger named an old work branch (removed in the 12-21 cleanup).
   workflow_dispatch:
 permissions:
   contents: write

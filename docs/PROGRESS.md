@@ -1,6 +1,15 @@
 # 진행 상황
 
-다음 세션은 이 파일과 `docs/PLAN.md`, `CLAUDE.md`를 먼저 읽습니다.
+다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
+
+## 저장소 정리 (2026-12-21, 포크 분리 뒤)
+
+- 사용자가 저장소를 Prism 포크 네트워크에서 분리함(API `fork: false`). Prism MIT 고지(`LICENSE`, README 출처 줄)는 유지.
+- 12-13의 옛 앱 삭제(`app/`, `demos/`, 옛 워크플로·문서)는 `main`에만 있었고 배포 라인(next-v3.7.0, hf56vv)에는 없었음 →
+  3.7.0에 `main`을 합치고(충돌 없음) `main`을 그 커밋으로 올림(사용자 카드 "올리기"). 앞으로 작업 브랜치는 `main`에서 시작.
+- 워크플로의 push 대상 옛 브랜치 이름(nxjbhz, 7higg8, t2xq4m, lrksn9 …)을 정리: `next.yml`·`next-release.yml`(드라이런)은 `main` push,
+  프로브·`selftest-relay`는 손으로만 실행. `prune-branches`는 기준 `main`, 손으로만 실행, 기본은 목록만(dry_run).
+- 패키지 이름 `com.oneuibook.siren.next`(Prism 이름)는 그대로: 바꾸면 설치된 앱의 위젯·바로가기가 사라질 수 있음(제안만).
 
 ## 현재 상태 (2026-11-29, 클라우드 세션)
 

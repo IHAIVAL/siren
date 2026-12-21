@@ -1,7 +1,7 @@
 # Siren — Claude Code 작업 규칙
 
 폴드·태블릿용 음악 앱 Siren입니다. 앱 모듈은 `next/`(Kotlin + Compose)입니다.
-처음에는 Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-base`)을 포크해 시작했고, 그 옛 앱(`app/`)은 2.8.7 뒤에 지웠습니다.
+처음에는 Prism(MIT, `Bundelldebug/prism-music-android` 커밋 `2cde1c7`, 태그 `fork-base`)을 포크해 시작했고, 그 옛 앱(`app/`)은 2.8.7 뒤에 지웠습니다. 2026-12-21 포크 네트워크에서 분리해 지금은 독립 저장소입니다(Prism MIT 고지는 `LICENSE`·README에 유지).
 설계는 `docs/APP_REWRITE.md`, 버전은 `docs/VERSIONING.md`, 진행 상황과 결정은 `docs/PROGRESS.md`에 있습니다. 작업 전에 읽습니다.
 
 ## 진행
@@ -48,8 +48,8 @@
 
 ## Git과 라이선스
 
-- 원격: `origin` = `IHAIVAL/siren`, `upstream` = 원본(읽기 전용).
-- 작업은 브랜치에서 하고, 배포한 커밋을 `main`에 올립니다(깃허브 첫 화면이 main의 README를 보여 줌).
+- 원격: `origin` = `IHAIVAL/siren`. Prism 원본은 참고로 읽기만 합니다(필요하면 `upstream` 원격으로 추가, push 금지).
+- 작업 브랜치는 `main`에서 만들고, 배포한 커밋을 `main`에 올립니다(깃허브 첫 화면이 main의 README를 보여 줌).
 - 커밋 하나에 변경 하나, 메시지 앞에 버전 번호. 예: `2.8.7: …`
 - `LICENSE`의 원본 저작권 문구는 유지하고 포크 저작권 줄을 추가합니다.
 - 앱 이름·아이콘에 Spotify, Apple Music, Cider 상표를 쓰지 않습니다(소스 이름 표시는 예외).

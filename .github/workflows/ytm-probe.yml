@@ -2,9 +2,7 @@ name: ytm-probe
 # A networked look at what YouTube Music's search answers for the songs 폴백 모드 mis-played (user 12-13), through the
 # app's own lookup and pick (the cloud sessions get no song rows from YouTube Music). Song names only.
 on:
-  push:
-    branches: [claude/project-thread-lrksn9]
-    paths: ['.github/workflows/ytm-probe.yml', 'next/src/test/kotlin/com/oneuibook/siren/next/ytm/FallbackLiveProbe.kt']
+  # Run by hand (Actions > Run workflow). Its push trigger named an old work branch (removed in the 12-21 cleanup).
   workflow_dispatch:
 permissions:
   contents: read

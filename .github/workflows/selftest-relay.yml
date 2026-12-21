@@ -6,9 +6,7 @@ name: selftest-relay
 #   ANTHROPIC_API_KEY     optional: a short Korean summary of each report (spend capped in relay/wrangler.toml)
 #   SELFTEST_APP_KEY      optional: the app key; without it one is derived from the account ID (debug-apk.yml does the same)
 on:
-  push:
-    branches: [claude/project-thread-nxjbhz]
-    paths: ['relay/**', '.github/workflows/selftest-relay.yml']
+  # Run by hand (Actions > Run workflow). Its push trigger named an old work branch (removed in the 12-21 cleanup).
   workflow_dispatch:
 permissions:
   contents: read

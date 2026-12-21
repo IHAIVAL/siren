@@ -2,9 +2,7 @@ name: ocr-probe
 # burned-in lyric translations (thread "Extract burned-in video lyric translations", 2026-12-01): one run on CI, where
 # YouTube and Hugging Face can be reached, to pin the OCR models and check the steps the app takes
 on:
-  push:
-    branches: [claude/project-thread-rdht9u]
-    paths: ['.github/ocr/**', '.github/workflows/ocr-probe.yml']
+  # Run by hand (Actions > Run workflow). Its push trigger named an old work branch (removed in the 12-21 cleanup).
   workflow_dispatch:
 permissions:
   contents: write

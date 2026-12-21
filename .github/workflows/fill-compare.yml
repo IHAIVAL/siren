@@ -2,9 +2,7 @@ name: fill-compare
 # cover extension models side by side (user 2026-12-02, "모델도 좀 여러가지 골라봐"): one run on CI, where Hugging Face,
 # GitHub releases and Wikimedia can be reached; grids and timings go to u1-shots fill/<sha>/
 on:
-  push:
-    branches: [claude/project-thread-nxjbhz]
-    paths: ['.github/fill/**', '.github/workflows/fill-compare.yml']
+  # Run by hand (Actions > Run workflow). Its push trigger named an old work branch (removed in the 12-21 cleanup).
   workflow_dispatch:
 permissions:
   contents: write
