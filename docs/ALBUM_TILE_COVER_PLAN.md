@@ -17,16 +17,16 @@
 
 잘못된 것은 앨범 페이지가 아니라 홈 "최근 재생" 타일에 저장된 그림입니다. 네 군데가 이어져 있습니다.
 
-1. `browse/BrowseModel.kt:415~424` `onState`: 재생 위치(`s.context.uri`)가 `spotify:album:`이면 지금 나오는 곡의 `artUrl`을 그 앨범의 그림으로, 위치에 이름이 없으면 곡의 `t.album`을 그 앨범의 이름으로 `notePlaying`에 넘깁니다. 곡이 그 앨범의 곡인지는 보지 않습니다. 주석은 "only an album's songs carry its picture"라고 가정합니다(2.11.3에서 플레이리스트와 아티스트만 막음).
+1. `browse/BrowseModel.kt:413~424` `onState`: 재생 위치(`s.context.uri`)가 `spotify:album:`이면 지금 나오는 곡의 `artUrl`을 그 앨범의 그림으로, 위치에 이름이 없으면 곡의 `t.album`을 그 앨범의 이름으로 `notePlaying`에 넘깁니다. 곡이 그 앨범의 곡인지는 보지 않습니다. 주석은 "only an album's songs carry its picture"라고 가정합니다(2.11.3에서 플레이리스트와 아티스트만 막음).
 2. 위치가 앨범인데 곡은 그 앨범 곡이 아닌 경우가 실제로 있습니다.
    - Spotify 자동 재생: 앨범의 마지막 곡 뒤에 이어지는 추천 곡. 플레이어가 알려 주는 위치는 계속 그 앨범입니다(`spotify/SpotifyPlayback.kt:617`은 플레이어가 준 `contextUri`를 그대로 씀). 1곡짜리 싱글은 곧바로 이 상태가 됩니다.
-   - 폴백 모드의 YouTube 대체곡: `SirenApp.kt:377~383` `standInOverlay`가 위치를 Spotify 앨범으로 두고 곡은 YouTube 것(제목, 썸네일이 YouTube 것, 앨범 이름 없음)입니다. 이때는 이름이 나중에 채워지면서(`SirenApp.kt:358~364`) 제목은 맞고 그림만 YouTube 썸네일인 타일이 됩니다.
+   - 폴백 모드의 YouTube 대체곡: `SirenApp.kt:378~383` `standInOverlay`가 위치를 Spotify 앨범으로 두고 곡은 YouTube 것(제목, 썸네일이 YouTube 것, 앨범 이름 없음)입니다. 이때는 이름이 나중에 채워지면서(`SirenApp.kt:358~364`) 제목은 맞고 그림만 YouTube 썸네일인 타일이 됩니다.
    - Siren 링크로 넘겨받은 목록(`link/Link.kt:543`)과 다른 기기 보기(`link/LinkSessions.kt:128`)도 같은 모양이 될 수 있습니다.
 3. `browse/BrowseModel.kt:338~351` `notePlaying`: 맨 앞 타일에 그림이 있으면 그대로 돌아가고(341), 같은 타일이면 `front.image ?: image`(343)라서 한번 들어간 그림은 바뀌지 않습니다. 맨 앞이 아니던 타일이 다시 올라올 때는 새 값으로 통째로 바뀝니다(344). 그래서 전에 맞게 저장된 타일도 자동 재생 곡이 나오는 동안 다시 올라오면 그 곡의 그림으로 덮입니다.
 4. `browse/Home.kt:161` `HomeRows.recentPlaces`: 플레이리스트가 아닌 타일은 저장된 이름과 그림이 있으면 Spotify에 묻지 않고 그대로 씁니다(`known("album", …)`은 아티스트 목록만 뒤지므로 앨범에는 늘 null).
 5. `browse/Detail.kt:240` `AlbumBody`: `cover = item.bigImage ?: item.image ?: 곡의 그림`. 연 쪽이 넘긴 그림이 먼저라서 앨범 자료를 읽은 뒤에도 틀린 그림이 남습니다.
 
-앨범 페이지를 여는 다른 길은 깨끗합니다: 대기열의 "앨범으로 이동"은 `albumId`를 확인하고(`ui/PlayerScreen.kt:1513`), 커버 뒷면은 `/albums/{id}`의 그림을 쓰고(`ui/CoverBack.kt:322`), 곡 정보·곡 메뉴·공용 플레이리스트는 그림을 넘기지 않습니다. Spotify 목록에서 온 카드는 Spotify의 그림입니다.
+앨범 페이지를 여는 다른 길은 깨끗합니다: 대기열의 "앨범으로 이동"은 `albumId`를 확인하고(`ui/PlayerScreen.kt:1513`), 커버 뒷면은 `/albums/{id}`의 그림을 쓰고(`ui/CoverBack.kt:321`), 곡 정보·곡 메뉴·공용 플레이리스트는 그림을 넘기지 않습니다. Spotify 목록에서 온 카드는 Spotify의 그림입니다.
 
 추정(증명 못 함): 폰에서 저장된 순서. 가장 그럴듯한 것은 싱글이 끝나고 자동 재생으로 hanauranai가 나오는 동안 이 싱글의 타일이 새로 만들어진 경우입니다(예: 멈춘 채로 앱을 다시 열어 위치 이름이 먼저 채워진 뒤 재생, 또는 사이에 다른 곳을 재생했다가 돌아옴). 어느 순서였든 위 1번에 확인이 없는 것이 뿌리이고, 아래 수정은 순서와 상관없이 막습니다.
 
