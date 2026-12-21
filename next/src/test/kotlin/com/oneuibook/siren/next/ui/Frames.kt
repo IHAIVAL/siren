@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.ui
 
 import android.os.Looper
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
@@ -13,6 +14,26 @@ object Frames {
     fun pace() {
         ShadowChoreographer.setPaused(true)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+    }
+
+    /**
+     * The main thread's Compose dispatchers outlive each test: one left by an earlier test with a run or a frame asked
+     * for and never given (Robolectric clears the queues between tests) waits for it for good, and then no state change
+     * reaches the screen, the snapshot's notices being carried on it too. Before each test of a class with several.
+     */
+    fun fresh() {
+        val c = AndroidUiDispatcher::class.java
+        fun f(n: String) = c.getDeclaredField(n).apply { isAccessible = true }
+        for (d in listOf(AndroidUiDispatcher.Main, AndroidUiDispatcher.CurrentThread)
+            .map { it[kotlin.coroutines.ContinuationInterceptor] as AndroidUiDispatcher }.distinct()) {
+            synchronized(f("lock").get(d)!!) {
+                f("scheduledTrampolineDispatch").setBoolean(d, false)
+                f("scheduledFrameDispatch").setBoolean(d, false)
+            }
+            // (what was waiting runs now; frames asked for are asked again by their own loops)
+            c.getDeclaredMethod("performTrampolineDispatch").apply { isAccessible = true }.invoke(d)
+            synchronized(f("lock").get(d)!!) { (f("toRunOnFrame").get(d) as MutableList<*>).clear() }
+        }
     }
 
     fun run(ms: Long = 400) {

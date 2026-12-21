@@ -126,6 +126,8 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
     /** On-device songs from the [index]-th; [sourceKey] / [sourceTitle]: the album or artist they are played from. */
     fun playLocal(list: List<LocalSong>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) {
         if (!standingIn) far?.let { it.playDevice(list, index, sourceKey, sourceTitle, shuffle); return }
+        // (a dimmed song: what plays now plays on)
+        if (!standingIn && local.refuses(list, index, shuffle)) return
         // (폴백 모드's own stand-in leaves the list it stands in, and a shared playlist's queue, as they are)
         if (!standingIn) { mixed?.clearActive(); standIn?.clear() }
         local.play(list, index, sourceKey, sourceTitle, shuffle)

@@ -262,7 +262,8 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
     val lib = m.local ?: return
     val st by lib.state.collectAsState()
     val checks by m.checks.collectAsState()
-    LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
+    val net = com.oneuibook.siren.next.settings.netMusic()
+    LaunchedEffect(Unit) { if (!st.loaded) lib.load(); net?.check() }
     val album = group != null && LocalLibrary.isAlbumKey(group.uri)
     val sortKey = if (album) "lsort_album" else "lsort_list"
     var sort by remember(sortKey) { mutableStateOf(m.prefs.getString(sortKey, null) ?: if (album) "track" else "added") }
@@ -284,7 +285,10 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
         if (with(LocalPages) { blocked(st, a) }) return@PageFrame
         item(key = "buttons") {
             Row(Modifier.fillMaxWidth().splitWidth(LocalSplitMove.current).testTag(LocalPages.TAG_LIST).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)) {
-                PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) { play(0) }
+                PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) {
+                    // (from the first song that can play: a server's songs may be away)
+                    play(app?.let { x -> tracks.indexOfFirst(x.local.playable) }?.coerceAtLeast(0) ?: 0)
+                }
                 Spacer(Modifier.width(12.dp))
                 // (old: shuffle on and a song at random first)
                 PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(48.dp)) { play((Math.random() * ids.size).toInt(), true) }

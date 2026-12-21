@@ -172,4 +172,9 @@
     <string name="net_err_no_share">その共有フォルダはありません</string>
     <string name="net_err_no_folder">そのフォルダはありません</string>
     <string name="net_err_other">サーバーを読み込めませんでした</string>
+    <string name="net_away">いまミュージックサーバーに接続できません</string>
+    <string name="net_cache">再生キャッシュ</string>
+    <string name="net_cache_size">サイズ</string>
+    <string name="net_cache_clear">キャッシュを空にする</string>
+    <string name="net_cache_note">再生中の曲と次の曲をこの端末に保存します。Wi-Fiが切れても続けて再生でき、次に聴くときはサーバーがなくても再生できます。長く聴いていない曲から削除されます。</string>
 </resources>

@@ -582,6 +582,10 @@ class SirenApp : Application() {
             },
             later = { ms, f -> main.postDelayed(f, ms) })
         local.onFailed = { say(getString(R.string.playback_failed)) }
+        // (music servers, plan 4: a song whose server isn't there is dimmed, passed over, and said when it is tapped)
+        local.playable = { t -> t.net?.let { net.playable(it) } ?: true }
+        local.onUnreachable = { say(getString(R.string.net_away)); net.check(again = true) }
+        local.onAhead = { t, next -> net.playing(t.net, next?.net) }
         local.onStreamHeld = { say(getString(R.string.stream_held)) }
         // (YouTube Music's up-next after a list of its songs, and a song's radio, user 12-12; signed in: the account's own)
         val ytmRadio by lazy { com.oneuibook.siren.next.ytm.YtmRadio(com.oneuibook.siren.next.ytm.Ytm.catalog) }
@@ -1084,7 +1088,7 @@ class SirenApp : Application() {
         mixed = com.oneuibook.siren.next.playlist.MixedQueue(object : com.oneuibook.siren.next.playlist.MixedQueue.Backend {
             private fun song(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) =
                 library.byId()["local:" + e.id] ?: library.songs.firstOrNull { it.uri == e.uri }
-            override fun localPlayable(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) = !library.state.value.loaded || song(e) != null
+            override fun localPlayable(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) = !library.state.value.loaded || song(e)?.let(local.playable) == true
             override fun playLocal(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, sourceUri: String, title: String) {
                 val one = song(e) ?: return
                 play.playLocal(listOf(one), 0, sourceUri, title)
@@ -1095,7 +1099,7 @@ class SirenApp : Application() {
             override fun loggedIn() = auth.loggedIn
             // (roadmap P3: an ISRC match first, a name match only when the lengths are close)
             override fun findLocal(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) = com.oneuibook.siren.next.playlist.UnifiedPlaylists.best(e,
-                library.songs.filter { com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSong(e.title, e.artist, it.title, it.artist) }
+                library.songs.filter { com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSong(e.title, e.artist, it.title, it.artist) && local.playable(it) }
                     .mapNotNull { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it)) })
             override fun findOnSpotify(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, done: (com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry?) -> Unit) {
                 io.execute {
@@ -1158,6 +1162,11 @@ class SirenApp : Application() {
             getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
                 object : android.net.ConnectivityManager.NetworkCallback() {
                     override fun onAvailable(network: android.net.Network) { main.post { likes.onNetworkBack(); sync.onNetworkBack() } }
+                    // (the music servers are asked again; on mobile data alone, or on nothing, they are away at once)
+                    override fun onCapabilitiesChanged(network: android.net.Network, c: android.net.NetworkCapabilities) = net.onNetwork(network,
+                        c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) ||
+                            c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN))
+                    override fun onLost(network: android.net.Network) = net.onNetwork(null, false)
                 })
         }
     }

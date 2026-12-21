@@ -1530,7 +1530,7 @@ private fun Queue(
                 // (2.8.2, user 12-13 "그럼 재생 안되는 곡좀 미리 표기해주라니까", "풀백 작동도 미리 표기": as the lists' rows)
                 val ahead = if (t.id.source == com.oneuibook.siren.next.state.Source.SPOTIFY) com.oneuibook.siren.next.browse.aheadOf("spotify:track:" + t.id.local)
                     else com.oneuibook.siren.next.ytm.YtmFallback.Ahead.PLAYS
-                val faint = com.oneuibook.siren.next.browse.aheadAlpha(ahead)
+                val faint = com.oneuibook.siren.next.browse.aheadAlpha(if (com.oneuibook.siren.next.browse.isAway(t.id.value)) com.oneuibook.siren.next.ytm.YtmFallback.Ahead.CANT else ahead)
                 com.oneuibook.siren.next.browse.Art(t.artUrl, Modifier.size(44.dp).graphicsLayer { alpha = faint }, RoundedCornerShape(7.dp), px = 132)
                 Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp).graphicsLayer { alpha = faint }) {
                     BasicText(t.title, style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)

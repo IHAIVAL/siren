@@ -39,7 +39,7 @@ class NetMusicTest {
     private val lib = LocalLibrary(app, now, prefs, rows = { phone }, permitted = { true })
     private val net = NetMusic(app, prefs, lib, connect = { _, pw -> connects++; givenPassword = pw; fs },
         tags = { _, e -> NetTags(title = "Tag " + e.name.substringBefore('.'), artist = "Band", album = "LP", albumArtist = "Band", durationMs = 1000) },
-        picture = { _, _ -> null }, scanIo = now, fetch = now, clock = { 50_000_000L })
+        picture = { _, _ -> null }, scanIo = now, fetch = now, clock = { 50_000_000L }, cacheIo = now, reachIo = now, probe = { _, _ -> !fs.down })
     private val server = NetServer("0a1b2c3d", NetServer.SMB, "PC", "pc", 445, "Music", listOf("Music"), "me")
 
     @Test fun aServersSongsJoinThePhones() {
@@ -129,5 +129,35 @@ class NetMusicTest {
         val reads = fs.reads
         assertFalse(net.makeArt(f))
         assertEquals(reads, fs.reads)
+    }
+
+    /** NS3: a song played is kept; away from home it still plays, the others are dimmed until the server is back. */
+    @Test fun awayFromHomeOnlyTheKeptSongsPlay() {
+        lib.load(); net.save(server, "pw")
+        val one = lib.songs.first { it.title == "Tag 01 - One" }.net!!
+        val two = lib.songs.first { it.title == "Tag 02 - Two" }.net!!
+        net.onNetwork("wifi", true)
+        net.playing(one, null)
+        assertTrue(net.playable(one)); assertTrue(net.playable(two))
+        fs.down = true
+        net.onNetwork("cell", false)
+        assertTrue(net.playable(one)); assertFalse(net.playable(two))
+        val b = ByteArray(100)
+        assertEquals(100, net.dataSource(one)!!.readAt(1000, b, 0, 100))
+        assertArrayEquals(ByteArray(100) { (1000 + it).toByte() }, b)
+        assertArrayEquals(ByteArray(10) { (2990 + it).toByte() }, net.part(one, 2990, 50))
+        fs.down = false
+        net.onNetwork("wifi", true)
+        assertTrue(net.playable(two))
+        // (the server's songs leave the phone with it)
+        net.remove(server.id)
+        assertEquals(0L, net.cache.used())
+    }
+
+    @Test fun aCacheSwitchedOffKeepsNothing() {
+        prefs.edit().putInt(NetCache.PREF, 0).commit()
+        lib.load(); net.save(server, "pw")
+        net.playing(lib.songs.first { it.net != null }.net, null)
+        assertEquals(0L, net.cache.used())
     }
 }

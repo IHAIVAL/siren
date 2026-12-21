@@ -32,9 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowLooper
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 /**
  * Settings > General > 네트워크 폴더 (docs/NETWORK_SOURCES_PLAN.md 10, NS2): the row that opens it, the servers' list
@@ -72,7 +70,9 @@ class NetSettingsPageTest {
         return Rig(act, f.model) { root(act.window.decorView)!! }
     }
 
-    private fun Rig.settle() = repeat(20) { Thread.sleep(15); ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS); root().measureAndLayoutForTest() }
+    @org.junit.Before fun frames() { com.oneuibook.siren.next.ui.Frames.pace(); com.oneuibook.siren.next.ui.Frames.fresh() }
+
+    private fun Rig.settle() = repeat(20) { Thread.sleep(15); com.oneuibook.siren.next.ui.Frames.run(48); root().measureAndLayoutForTest() }
     private fun Rig.nodes() = all(root().semanticsOwner.unmergedRootSemanticsNode)
     private fun Rig.texts() = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } +
         listOfNotNull(it.config.getOrNull(SemanticsProperties.EditableText)?.text) }
@@ -162,5 +162,29 @@ class NetSettingsPageTest {
         n.settle()
         n.shot("ko_new")
         app.net.sources.remove("0a1b2c3f")
+    }
+
+    /** NS3: how much the play cache may take, 1 GB until it is changed (user card 12-22); nothing of it without a server. */
+    @Test fun thePlayCachesSizeIsSetHere() {
+        app.net.sources.list().forEach { app.net.sources.remove(it.id) }
+        val none = rig { "net" }
+        none.settle()
+        assertTrue(none.act.getString(R.string.net_cache) !in none.texts())
+        app.net.sources.save(NetServer("0a1b2c40", NetServer.SMB, "NAS", "nas", 445, "Music", listOf("")), "pw")
+        val r = rig { "net" }
+        r.settle()
+        assertTrue(r.texts().toString(), r.act.getString(R.string.net_cache) in r.texts() && "1 GB" in r.texts())
+        app.net.sources.remove("0a1b2c40")
+    }
+
+    /** NS3: a server's song is drawn faint while its server is away, and full again when it is back. */
+    @Test fun aSongOfAServerThatIsAwayIsFaint() {
+        var away: Boolean? = null
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act.setContent { away = com.oneuibook.siren.next.browse.isAway("local:net.0a1b2c41.0011223344556677") }
+        fun settle() = repeat(10) { Thread.sleep(15); com.oneuibook.siren.next.ui.Frames.run(48) }
+        settle(); assertEquals(false, away)
+        app.net.reach.lost("0a1b2c41"); settle(); assertEquals(true, away)
+        app.net.reach.forget("0a1b2c41"); settle(); assertEquals(false, away)
     }
 }

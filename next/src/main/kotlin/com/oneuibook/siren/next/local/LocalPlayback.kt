@@ -86,6 +86,16 @@ class LocalPlayback(
     /** Another queue plays its songs through this player one at a time (a shared playlist): nothing is added here. */
     var foreign: () -> Boolean = { false }
 
+    /**
+     * False for a music server's song that can't be played now (its server isn't there and it isn't kept on the phone,
+     * [com.oneuibook.siren.next.net.NetMusic.playable]): it is passed over, wherever the next song is looked for.
+     */
+    var playable: (LocalSong) -> Boolean = { true }
+    /** A song that isn't [playable] was asked for itself (the app says so). */
+    var onUnreachable: () -> Unit = {}
+    /** The song playing and the one after it (null: none), as soon as they are known: the play cache takes them. */
+    var onAhead: (now: LocalSong, next: LocalSong?) -> Unit = { _, _ -> }
+
     private val queue = ArrayList<LocalSong>()
     private val original = ArrayList<LocalSong>()
     private var index = 0
@@ -163,6 +173,26 @@ class LocalPlayback(
         else -> ContextKind.ARTIST
     }
 
+    /**
+     * True (and said, [onUnreachable]) when the [idx]-th of [list] was picked and can't be played now; a shuffle starts
+     * from another of its songs instead, when it has one.
+     */
+    fun refuses(list: List<LocalSong>, idx: Int, shuffle: Boolean = false): Boolean {
+        val t = list.getOrNull(idx) ?: return false
+        if (playable(t) || (shuffle && list.any(playable))) return false
+        onUnreachable()
+        return true
+    }
+
+    /** The first [playable] song after the playing one, from the list's start again with [wrap] (up to itself); -1 none. */
+    private fun following(wrap: Boolean): Int {
+        for (i in index + 1 until queue.size) if (playable(queue[i])) return i
+        if (wrap) for (i in 0..minOf(index, queue.size - 1)) if (playable(queue[i])) return i
+        return -1
+    }
+
+    private fun tellAhead() { queue.getOrNull(index)?.let { onAhead(it, queue.getOrNull(nextIndex())) } }
+
     fun play(list: List<LocalSong>, idx: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) {
         if (list.isEmpty()) return
         if (shuffle && !store.value.shuffle) store.update { it.copy(shuffle = true) }
@@ -171,6 +201,7 @@ class LocalPlayback(
         original.clear(); original.addAll(list)
         queue.clear(); queue.addAll(list)
         index = idx.coerceIn(0, list.size - 1)
+        if (shuffle && !playable(queue[index])) following(true).let { if (it >= 0) index = it }
         if (store.value.shuffle) shuffleRest()
         start(0)
     }
@@ -420,12 +451,14 @@ class LocalPlayback(
                     onStreamHeld()
                     return
                 }
-                onFailed()
+                // (a music server found gone while its song was opened: said, and the queue goes on with a song that can play)
+                val away = cur?.net != null && !playable(cur)
+                if (away) onUnreachable() else onFailed()
                 // (0.0.9 QA: a file that breaks while it plays left the player "playing" at its end; MediaPlayer
                 // sends no completion after an error. It goes on to the next song, unless songs keep failing.)
                 val wasPlaying = store.value.playback.playing
                 release()
-                if (ready && wasPlaying && ++failedInRow < FAIL_MAX) onComplete() else stopHere()
+                if ((ready || away) && wasPlaying && ++failedInRow < FAIL_MAX) onComplete() else stopHere()
             }
             fading === v -> endFade()
             nextVoice === v -> dropNext()
@@ -450,7 +483,7 @@ class LocalPlayback(
         // ReplayGain: the song's tags are read once, its level follows as soon as they are; the next song's ahead
         sound.prefetch(t.uri) { apply() }
         nextIndex().takeIf { it >= 0 }?.let { sound.prefetch(queue[it].uri, null) }
-        if (playing) ensureTicker()
+        if (playing) { tellAhead(); ensureTicker() }
         saveState(true)
         maybeExtend()
     }
@@ -465,8 +498,9 @@ class LocalPlayback(
         if (ended()) return
         when {
             wantedRepeat == RepeatMode.ONE -> start(0)
-            index + 1 < queue.size -> { index++; start(0) }
-            wantedRepeat == RepeatMode.ALL -> { index = 0; start(0) }
+            following(wantedRepeat == RepeatMode.ALL) >= 0 -> { index = following(true); start(0) }
+            // (songs are left, none of them can be played now)
+            wantedRepeat == RepeatMode.ALL -> stopHere()
             // (YouTube Music: its up-next, asked when this last song started; still on its way: it plays when it comes)
             queue.getOrNull(index)?.ytm != null && radio != null && !foreign() && (isRadio || prefs.getBoolean(PREF_AUTOPLAY, true)) -> {
                 stopHere()
@@ -476,10 +510,11 @@ class LocalPlayback(
             // (the phone's library follows the phone's songs only, not a YouTube Music list)
             queue.getOrNull(index)?.ytm == null && prefs.getBoolean(PREF_AUTOPLAY, true) && library.songs.size > 1 -> {
                 // autoplay: keep going with the rest of the library instead of stopping
-                val rest = ArrayList(library.songs)
+                val rest = ArrayList(library.songs.filter(playable))
+                if (rest.isEmpty()) { stopHere(); return }
                 rest.shuffle(random())
+                index = queue.size
                 queue.addAll(rest)
-                index++
                 start(0)
             }
             else -> stopHere()
@@ -547,6 +582,7 @@ class LocalPlayback(
         // (2.5.2 B-5: a pause while the incoming song is still opening pauses the song that is sounding)
         if (store.value.playback.playing) abortCrossfade()
         val v = voice
+        if (v == null && queue.getOrNull(index)?.let(playable) == false) { onUnreachable(); return }
         if (v == null) { if (queue.isNotEmpty()) start(store.value.playback.positionAt(clock())); return }
         runCatching {
             if (v.playing && !pausing) {
@@ -568,7 +604,9 @@ class LocalPlayback(
     fun next() {
         if (queue.isEmpty()) return
         playOnRadio = false
-        index = (index + 1) % queue.size
+        val to = following(true)
+        if (to < 0) { onUnreachable(); return }
+        index = to
         start(0)
     }
 
@@ -581,7 +619,8 @@ class LocalPlayback(
     /** The song before, wherever this one is playing (a swipe on the cover). */
     fun prevTrack() {
         if (queue.isEmpty()) return
-        index = (index - 1 + queue.size) % queue.size
+        val to = (1..queue.size).map { (index - it + queue.size) % queue.size }.firstOrNull { playable(queue[it]) } ?: run { onUnreachable(); return }
+        index = to
         start(0)
     }
 
@@ -604,6 +643,7 @@ class LocalPlayback(
     fun jumpUpNext(i: Int) {
         val to = index + 1 + i
         if (i < 0 || to >= queue.size) return
+        if (!playable(queue[to])) { onUnreachable(); return }
         index = to
         start(0)
     }
@@ -660,9 +700,7 @@ class LocalPlayback(
     fun nextIndex(): Int = when {
         queue.isEmpty() || holdsNext() -> -1
         wantedRepeat == RepeatMode.ONE -> -1
-        index + 1 < queue.size -> index + 1
-        wantedRepeat == RepeatMode.ALL -> 0
-        else -> -1
+        else -> following(wantedRepeat == RepeatMode.ALL)
     }
 
     /** Gapless: once a song plays, the next one is opened and handed over to start the moment this one ends. */
@@ -702,6 +740,7 @@ class LocalPlayback(
     fun queueChanged() {
         if (voice == null) return
         prepareNext()
+        tellAhead()
     }
 
     /** The playing song ended and the prepared one already took over (gapless): make it the playing one. */

@@ -172,4 +172,9 @@
     <string name="net_err_no_share">그런 공유 폴더가 없어요</string>
     <string name="net_err_no_folder">그런 폴더가 없어요</string>
     <string name="net_err_other">서버를 읽지 못했어요</string>
+    <string name="net_away">지금 음악 서버에 연결할 수 없어요</string>
+    <string name="net_cache">재생 캐시</string>
+    <string name="net_cache_size">크기</string>
+    <string name="net_cache_clear">캐시 비우기</string>
+    <string name="net_cache_note">재생 중인 곡과 다음 곡을 이 기기에 받아 둡니다. Wi-Fi가 끊겨도 이어서 재생되고, 다시 들을 때는 서버가 없어도 재생됩니다. 오래 듣지 않은 곡부터 지웁니다.</string>
 </resources>

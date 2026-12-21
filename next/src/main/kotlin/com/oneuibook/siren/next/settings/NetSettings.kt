@@ -11,13 +11,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,10 +37,13 @@ import com.oneuibook.siren.next.browse.GroupRow
 import com.oneuibook.siren.next.browse.GroupSeparator
 import com.oneuibook.siren.next.browse.LocalLook
 import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.net.NetCache
 import com.oneuibook.siren.next.net.NetError
 import com.oneuibook.siren.next.net.NetMusic
 import com.oneuibook.siren.next.net.NetServer
 import com.oneuibook.siren.next.net.netCleanPath
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
 /** Settings > General > 네트워크 폴더 (docs/NETWORK_SOURCES_PLAN.md 10): the servers, each with its scan's state. */
@@ -54,7 +60,36 @@ internal fun NetSettings(m: BrowseModel) {
     }
     Group(null) { GroupRow(stringResource(R.string.net_add), BIcon.PLUS, onClick = { m.open(Route.Settings(EDIT + NEW)) }) }
     Caption(stringResource(R.string.net_note))
+    if (servers.isNotEmpty()) NetCacheRows(m, net)
 }
+
+/** The play cache: how much it may take (off to 8 GB, [NetCache.STEPS]), what it takes now, and emptying it. */
+@Composable
+private fun NetCacheRows(m: BrowseModel, net: NetMusic) {
+    var mb by remember { mutableIntStateOf(m.prefs.getInt(NetCache.PREF, NetCache.DEFAULT_MB)) }
+    val changes by net.cache.changes.collectAsState()
+    val used by produceState(0L, changes) { value = withContext(Dispatchers.IO) { net.cache.used() } }
+    val last = NetCache.STEPS.size - 1
+    val step = NetCache.STEPS.indexOfLast { it <= mb }.coerceAtLeast(0)
+    Group(stringResource(R.string.net_cache)) {
+        GroupRow(stringResource(R.string.net_cache_size), BIcon.DOWNLOAD, when {
+            mb <= 0 -> stringResource(R.string.eq_state_off)
+            mb < 1024 -> "$mb MB"
+            else -> "${mb / 1024} GB"
+        })
+        OneUiSlider(step / last.toFloat(), last, Modifier.padding(horizontal = 4.dp).testTag("net_cache")) { v ->
+            val to = NetCache.STEPS[Math.round(v * last)]
+            if (to != mb) {
+                mb = to
+                m.prefs.edit().putInt(NetCache.PREF, to).apply()
+                net.cache.limitChanged()
+            }
+        }
+        GroupRow(stringResource(R.string.net_cache_clear), BIcon.CLOSE, android.text.format.Formatter.formatShortFileSize(LocalContext.current, used), { net.cache.clear() })
+    }
+    Caption(stringResource(R.string.net_cache_note))
+}
+
 
 /** The page of one server ([id]) or of a new one ([NEW]): its address, account, music folders; check, save, scan, remove. */
 @Composable
@@ -180,7 +215,7 @@ private fun errorText(kind: String?): String = stringResource(when (kind) {
 })
 
 @Composable
-private fun netMusic(): NetMusic? = (LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp)
+internal fun netMusic(): NetMusic? = (LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp)
     ?.takeIf { runCatching { it.net }.isSuccess }?.net
 
 /** A field of the server's page (the key fields' look): [hint] while empty; [secret]: dots, no suggestions. */

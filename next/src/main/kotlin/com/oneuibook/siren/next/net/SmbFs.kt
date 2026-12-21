@@ -95,6 +95,10 @@ class SmbFs(
         share = null; session = null; connection = null; client = null
     }
 
+    /** [drop], unless another thread already made a fresh connection after [d]'s. */
+    @Synchronized
+    private fun drop(d: DiskShare) { if (share === d) drop() }
+
     /** [f] on the share; once more on a fresh connection when the first try met a broken one. */
     private fun <T> call(f: (DiskShare) -> T): T {
         var last: Throwable? = null
@@ -111,7 +115,7 @@ class SmbFs(
             } catch (e: IOException) {
                 last = e
             }
-            if (attempt == 0) drop()
+            if (attempt == 0) drop(d)
         }
         throw (last as? IOException) ?: IOException(last)
     }
@@ -153,6 +157,8 @@ class SmbFs(
             throw e
         }
     }
+
+    override fun reset() = drop()
 
     override fun close() {
         closed = true

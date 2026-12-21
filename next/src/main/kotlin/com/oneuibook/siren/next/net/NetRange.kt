@@ -24,6 +24,10 @@ class NetRange(
     private val aheadCount: Int = AHEAD,
     private val keep: Int = KEEP,
     private val budget: Long = Long.MAX_VALUE,
+    /** Bytes (from, length) that are on the phone already ([NetCache.read]); null: read from the server. */
+    private val kept: (Long, Int) -> ByteArray? = { _, _ -> null },
+    /** A range was given up after its tries. */
+    private val lost: (IOException) -> Unit = {},
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
 ) {
     @Volatile private var closed = false
@@ -76,6 +80,8 @@ class NetRange(
         var tries = 0
         while (true) {
             if (closed) throw IOException("closed")
+            // (asked again before each try: the copy may have come this far, or be all there is after Wi-Fi dropped)
+            kept(from, want)?.let { return it }
             try {
                 val b = ByteArray(want)
                 var got = 0
@@ -89,7 +95,7 @@ class NetRange(
                 fetched += want
                 return b
             } catch (e: IOException) {
-                if (e.message?.startsWith("the file changed") == true || ++tries >= TRIES) throw e
+                if (e.message?.startsWith("the file changed") == true || ++tries >= TRIES) { lost(e); throw e }
                 pause(BACKOFF_MS * tries)
             }
         }

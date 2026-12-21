@@ -59,21 +59,7 @@ class SettingsRegroupTest {
     // (the preview's wave reads the time every frame: frames only as the test clock moves, ui/Frames)
     @org.junit.Before fun pace() {
         com.oneuibook.siren.next.ui.Frames.pace()
-        // (the main thread's Compose dispatchers outlive each test: one left by an earlier test with a run or a frame asked
-        // for and never given (Robolectric clears the queues between tests) waits for it for good, and then no state
-        // change here reaches the screen, the snapshot's notices being carried on it too)
-        val c = androidx.compose.ui.platform.AndroidUiDispatcher::class.java
-        fun f(n: String) = c.getDeclaredField(n).apply { isAccessible = true }
-        for (d in listOf(androidx.compose.ui.platform.AndroidUiDispatcher.Main, androidx.compose.ui.platform.AndroidUiDispatcher.CurrentThread)
-            .map { it[kotlin.coroutines.ContinuationInterceptor] as androidx.compose.ui.platform.AndroidUiDispatcher }.distinct()) {
-            synchronized(f("lock").get(d)!!) {
-                f("scheduledTrampolineDispatch").setBoolean(d, false)
-                f("scheduledFrameDispatch").setBoolean(d, false)
-            }
-            // (what was waiting runs now; frames asked for are asked again by their own loops)
-            c.getDeclaredMethod("performTrampolineDispatch").apply { isAccessible = true }.invoke(d)
-            synchronized(f("lock").get(d)!!) { (f("toRunOnFrame").get(d) as MutableList<*>).clear() }
-        }
+        com.oneuibook.siren.next.ui.Frames.fresh()
     }
 
     private val actions = object : BrowseActions {

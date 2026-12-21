@@ -821,4 +821,62 @@ class LocalPlaybackTest {
         runTimers(clock + 1000)
         assertEquals(1, voices.size)
     }
+
+    // ---- NS3: a music server's songs while it is away (plan 4: dimmed, passed over, said when tapped)
+
+    private fun served(vararg net: Int) = songs(5).map { if (it.id.toInt() in net) it.copy(id = 0, net = "0a1b2c3d.${it.id}", uri = "net:0a1b2c3d.${it.id}") else it }
+    private val shownTitle get() = store.value.track?.title
+
+    @Test fun songsOfAServerThatIsAwayArePassedOver() {
+        var said = 0; var away = true
+        val ahead = ArrayList<String>()
+        p.playable = { it.net == null || !away }
+        p.onUnreachable = { said++ }
+        p.onAhead = { t, n -> ahead += "${t.title}>${n?.title}" }
+        val l = served(2, 3, 5)
+        p.play(l, 0)
+        assertEquals("Song 1>Song 4", ahead.last())
+        now.playedOut()
+        assertEquals("Song 4", shownTitle)
+        p.prevTrack(); assertEquals("Song 1", shownTitle)
+        p.next(); assertEquals("Song 4", shownTitle)
+        p.next(); assertEquals("round to the first that plays", "Song 1", shownTitle)
+        // (tapped in the queue: said, what plays plays on)
+        p.jumpUpNext(0); assertEquals("Song 1", shownTitle); assertEquals(1, said)
+        // (the server is back)
+        away = false
+        p.next(); assertEquals("Song 2", shownTitle)
+    }
+
+    @Test fun aDimmedSongTappedInAListIsSaid() {
+        var said = 0
+        p.playable = { it.net == null }
+        p.onUnreachable = { said++ }
+        val l = served(2, 3)
+        assertFalse(p.refuses(l, 0)); assertTrue(p.refuses(l, 1)); assertEquals(1, said)
+        assertFalse("a shuffle takes another song", p.refuses(l, 1, shuffle = true))
+        assertTrue(p.refuses(l.subList(1, 3), 0, shuffle = true))
+        p.play(l, 1, shuffle = true)
+        assertNull(l.first { it.title == shownTitle }.net)
+    }
+
+    @Test fun anAlbumWhoseRestIsAwayStopsAtItsEnd() {
+        prefs.edit().putBoolean(LocalPlayback.PREF_AUTOPLAY, false).commit()
+        p.playable = { it.net == null }
+        p.play(served(2, 3, 4, 5), 0)
+        now.playedOut()
+        assertEquals("Song 1", shownTitle); assertFalse(store.value.playback.playing)
+    }
+
+    @Test fun aServerFoundGoneWhileASongOpensGoesOnWithTheNext() {
+        var away = false; var said = 0
+        slowOpen = true
+        p.playable = { it.net == null || !away }
+        p.onUnreachable = { said++ }
+        p.play(served(1, 2), 0)
+        assertEquals("Song 1", shownTitle)
+        away = true
+        voices.last().failed()
+        assertEquals("Song 3", shownTitle); assertEquals(1, said); assertEquals(0, failed)
+    }
 }

@@ -23,6 +23,9 @@ interface NetFs : Closeable {
 
     /** Copies up to [len] bytes of [path] from [pos] into [buf] at [off]; -1 past the end. Throws [IOException]. */
     fun read(path: String, pos: Long, buf: ByteArray, off: Int, len: Int): Int
+
+    /** Lets the connection go; the next call makes another (the phone changed networks). */
+    fun reset() {}
 }
 
 /** The server could not be reached or refused the sign-in ([kind]: one of the KIND_ values, shown in words by the app). */

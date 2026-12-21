@@ -405,6 +405,18 @@ fun aheadOf(uri: String): YtmFallback.Ahead {
 /** How faint a row is drawn for [a]: a song nothing will play, or not known yet to play from YouTube Music. */
 fun aheadAlpha(a: YtmFallback.Ahead): Float = if (a == YtmFallback.Ahead.CANT || a == YtmFallback.Ahead.LOOKING) 0.38f else 1f
 
+/** Whether a music server's song (its [id], "local:net.…") can't be played now: its server isn't there and it isn't kept on the phone. */
+@Composable
+fun isAway(id: String): Boolean {
+    if (!id.startsWith(NET_ID)) return false
+    val net = com.oneuibook.siren.next.settings.netMusic() ?: return false
+    val down by net.reach.down.collectAsState()
+    val kept by net.cache.changes.collectAsState()
+    return remember(id, down, kept) { !net.playable(id.removePrefix(NET_ID)) }
+}
+
+private const val NET_ID = "local:net."
+
 /** The row's mark for [a]: YouTube Music's logo for a song 폴백 모드 will play, "재생 불가" for one nothing will. */
 @Composable
 fun AheadMark(a: YtmFallback.Ahead, color: Color) {
@@ -439,7 +451,8 @@ fun TrackRow(
     val now = LocalNowPlaying.current
     val active = now?.matches(it) == true
     val ahead = if (it.isTrack) aheadOf(it.uri) else YtmFallback.Ahead.PLAYS
-    val faint = aheadAlpha(ahead)
+    // (plan 4: a server's song dims while its server isn't there)
+    val faint = if (isAway(it.id)) aheadAlpha(YtmFallback.Ahead.CANT) else aheadAlpha(ahead)
     Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = if (lead != null) 8.dp else 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) Box(Modifier.size(26.dp, 44.dp), contentAlignment = Alignment.Center) {

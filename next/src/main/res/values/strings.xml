@@ -172,4 +172,9 @@
     <string name="net_err_no_share">There is no such shared folder</string>
     <string name="net_err_no_folder">There is no such folder</string>
     <string name="net_err_other">Couldn\'t read the server</string>
+    <string name="net_away">The music server can\'t be reached now</string>
+    <string name="net_cache">Play cache</string>
+    <string name="net_cache_size">Size</string>
+    <string name="net_cache_clear">Empty the cache</string>
+    <string name="net_cache_note">The song that is playing and the next one are kept on this phone, so they play on when Wi-Fi drops and need no server the next time. The songs not heard for longest are removed first.</string>
 </resources>

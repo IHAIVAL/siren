@@ -54,6 +54,9 @@ data class NetTags(
  * picture's path). [scanned]: when the listing ended (ms), 0 never.
  */
 data class NetIndex(val files: List<NetFile> = emptyList(), val covers: Map<String, String> = emptyMap(), val scanned: Long = 0) {
+    /** [files] by their keys. */
+    val byKey: Map<String, NetFile> by lazy { files.associateBy { it.key } }
+
     fun toJson(): JSONObject {
         val c = JSONObject()
         for ((k, v) in covers) c.put(k, v)

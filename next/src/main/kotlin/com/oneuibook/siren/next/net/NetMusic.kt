@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.net
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.media.MediaDataSource
 import android.media.MediaMetadataRetriever
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.local.LocalLibrary
@@ -9,6 +10,7 @@ import com.oneuibook.siren.next.local.LocalSong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -33,8 +35,15 @@ class NetMusic(
     /** The player's range fetches (the one playing and the ones ahead). */
     private val fetch: Executor = Executors.newFixedThreadPool(3) { r -> Thread(r, "siren-net-range").apply { isDaemon = true } },
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Copies the playing songs whole ([NetCache]). */
+    cacheIo: Executor = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-net-cache").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } },
+    /** Asks which servers are there ([NetReach]). */
+    reachIo: Executor = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-net-reach").apply { isDaemon = true } },
+    probe: ((String, Int) -> Boolean)? = null,
 ) {
     val sources = NetSources(prefs)
+    val cache = NetCache(File(app.cacheDir, NetCache.DIR), { prefs.getInt(NetCache.PREF, NetCache.DEFAULT_MB) * 1024L * 1024L }, cacheIo, clock)
+    val reach = if (probe == null) NetReach(reachIo, clock = clock) else NetReach(reachIo, probe, clock)
 
     /**
      * A server's scan as the app shows it: [scanning] while it runs; [found] files listed, [tagged] of them read;
@@ -68,6 +77,8 @@ class NetMusic(
                 setStatus(s.id) { it.copy(found = i.files.size, tagged = i.files.count { f -> f.tagged }, scanned = i.scanned) }
             }
             runCatching { publish() }
+            cache.tidy()
+            check()
             ready()
             for (s in sources.list()) if (clock() - (indexes[s.id]?.scanned ?: 0L) > DAY_MS) scan(s.id)
         }
@@ -82,8 +93,10 @@ class NetMusic(
         if (before != null && (before.host != s.host || before.share != s.share)) {
             // (another server: what was found on the old one is not it)
             bump(s.id)
+            cache.clear(s.id)
             scanIo.execute { indexes.remove(s.id); runCatching { indexFile(s.id).delete() }; publish() }
         }
+        reach.forget(s.id)
         scan(s.id)
         return true
     }
@@ -93,6 +106,8 @@ class NetMusic(
         bump(id)
         sources.remove(id)
         closeFs(id)
+        cache.clear(id)
+        reach.forget(id)
         scanIo.execute {
             indexes.remove(id)
             runCatching { dir(id).deleteRecursively() }
@@ -136,9 +151,10 @@ class NetMusic(
                     keep(id, part)
                     setStatus(id) { it.copy(tagged = part.files.count { f -> f.tagged }) }
                 }
-                if (!stop()) keep(id, i)
+                if (!stop()) { keep(id, i); reach.found(id) }
                 setStatus(id) { it.copy(scanning = false, found = i.files.size, tagged = i.files.count { f -> f.tagged }, scanned = i.scanned) }
             } catch (e: Throwable) {
+                if (e is IOException && !stop()) failed(s, e)
                 setStatus(id) { it.copy(scanning = false, error = (e as? NetError)?.kind ?: if (stop()) null else NetError.OTHER) }
             }
         }
@@ -168,15 +184,47 @@ class NetMusic(
     }
 
     /** The song [net] ("<server>.<key>") for the player; null when its server cannot be had. Not the main thread. */
-    fun dataSource(net: String): NetDataSource? {
-        val (fs, f) = file(net) ?: return null
-        return NetDataSource(NetRange(fs, f.path, f.size, fetch))
+    fun dataSource(net: String): MediaDataSource? {
+        val (s, f) = find(net) ?: return null
+        cache.open(net, f)?.let { return it }
+        val fs = fsOrNull(s) ?: return null
+        return NetDataSource(NetRange(fs, f.path, f.size, fetch, kept = { from, len -> cache.read(net, f, from, len) }, lost = { e -> failed(s, e) }))
+    }
+
+    /** The songs playing now and next: copied whole into the play cache, as far as its setting allows. */
+    fun playing(now: String?, next: String?) = cache.want(listOfNotNull(now, next).distinct().mapNotNull { n ->
+        find(n)?.let { (s, f) -> NetCache.Want(n, f) { fsOrNull(s) } }
+    })
+
+    /** False when the song [net] can't be played now: its server can't be had and it isn't kept on the phone. */
+    fun playable(net: String): Boolean {
+        val (id, key) = NetSongs.split(net) ?: return false
+        if (id !in reach.down.value) return true
+        return indexes[id]?.byKey?.get(key)?.let { cache.has(net, it) } ?: false
+    }
+
+    /** Asks the servers again whether they are there (a page of their songs is shown, a dimmed song was tapped). */
+    fun check(again: Boolean = false) = reach.check(sources.list(), again) { cache.again() }
+
+    /** The phone's network changed ([NetReach.onNetwork]): the old connections are let go, a song half copied goes on. */
+    fun onNetwork(network: Any?, home: Boolean) {
+        val l = sources.list()
+        if (reach.onNetwork(network, home, l) { cache.again() }) {
+            val old = synchronized(fss) { fss.values.toList() }
+            if (old.isNotEmpty()) Thread { old.forEach { runCatching { it.reset() } } }.start()
+        }
+    }
+
+    private fun failed(s: NetServer, e: IOException) {
+        if (e is NetError && e.kind == NetError.UNREACHABLE) reach.lost(s.id)
     }
 
     /** The song [net]'s bytes (from, length), for its ReplayGain and figures; null when they cannot be had. */
     fun part(net: String, from: Long, len: Int): ByteArray? {
-        val (fs, f) = file(net) ?: return null
+        val (s, f) = find(net) ?: return null
         val b = ByteArray(maxOf(0, minOf(len.toLong(), f.size - from).toInt()))
+        cache.read(net, f, from, b.size)?.let { return it }
+        val fs = fsOrNull(s) ?: return null
         var got = 0
         while (got < b.size) { val n = fs.read(f.path, from + got, b, got, b.size - got); if (n <= 0) break; got += n }
         return if (got == b.size) b else null
@@ -186,23 +234,22 @@ class NetMusic(
     fun size(net: String): Long = find(net)?.second?.size ?: 0L
 
     /** A reader of the song's first ranges (its figures), nothing ahead. */
-    fun probe(net: String): NetDataSource? {
-        val (fs, f) = file(net) ?: return null
+    fun probe(net: String): MediaDataSource? {
+        val (s, f) = find(net) ?: return null
+        cache.whole(net, f)?.let { k -> runCatching { KeptSource(k) }.getOrNull()?.let { return it } }
+        val fs = fsOrNull(s) ?: return null
         return NetDataSource(NetRange.forTags(fs, f.path, f.size))
     }
 
     private fun find(net: String): Pair<NetServer, NetFile>? {
         val (id, key) = NetSongs.split(net) ?: return null
         val s = sources.get(id) ?: return null
-        val f = indexes[id]?.files?.firstOrNull { it.key == key } ?: return null
+        val f = indexes[id]?.byKey?.get(key) ?: return null
         return s to f
     }
 
-    private fun file(net: String): Pair<NetFs, NetFile>? {
-        val (s, f) = find(net) ?: return null
-        val fs = runCatching { fs(s) }.getOrNull() ?: return null
-        return fs to f
-    }
+    /** The connection to [s], null when it cannot be had (noted, so its songs dim). */
+    private fun fsOrNull(s: NetServer): NetFs? = try { fs(s) } catch (e: IOException) { failed(s, e); null } catch (_: RuntimeException) { null }
 
     /** Makes the album picture [f] (filesDir/netart/<server>/<hash>.jpg) from its server; false when there is none. */
     fun makeArt(f: File): Boolean {
