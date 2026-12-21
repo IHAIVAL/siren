@@ -143,6 +143,11 @@ dependencies {
     implementation("io.ktor:ktor-client-android:3.5.2")
     implementation("io.ktor:ktor-client-content-negotiation:3.5.2")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.5.2")
+    // Music servers' SMB shares (docs/NETWORK_SOURCES_PLAN.md 9; user card 2026-12-21 23:55 KST "smbj 추가 승인"):
+    // smbj 0.15.0 (Apache-2.0; Maven Central, checked 2026-12-21) with what it brings: Bouncy Castle bcprov-jdk18on
+    // 1.85.2 (MIT-style), mbassador 1.3.2 (MIT), asn-one 0.6.0 (Apache-2.0), slf4j-api 2.0.18 (MIT; no binding: its
+    // messages go nowhere). SMB 2/3 only.
+    implementation("com.hierynomus:smbj:0.15.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }

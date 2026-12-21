@@ -42,7 +42,7 @@
 ## 코드
 
 - 새 Kotlin 파일은 패키지 `com.oneuibook.siren.next` 아래에 둡니다.
-- 앱에 들어가는 라이브러리는 Kotlin 표준 라이브러리 외에는 추가 전에 이유를 알리고 승인받습니다. 승인된 것: Siren Next의 InnerTubeX(GPL-3.0)와 Ktor(사용자 카드 2026-12-13). 테스트 전용(`testImplementation`)은 JUnit 4, Robolectric.
+- 앱에 들어가는 라이브러리는 Kotlin 표준 라이브러리 외에는 추가 전에 이유를 알리고 승인받습니다. 승인된 것: Siren Next의 InnerTubeX(GPL-3.0)와 Ktor(사용자 카드 2026-12-13), 음악 서버 SMB용 smbj 0.15.0과 딸린 것(Bouncy Castle bcprov, mbassador, asn-one, slf4j-api; 사용자 카드 2026-12-21 23:55 KST "smbj 추가 승인"). 테스트 전용(`testImplementation`)은 JUnit 4, Robolectric.
 - UI는 Jetpack Compose이고, Material 라이브러리는 쓰지 않습니다.
 - 문자열은 영어(`values`), 한국어(`values-ko`), 일본어(`values-ja`) 세 파일에 모두 넣습니다.
 

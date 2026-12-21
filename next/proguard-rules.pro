@@ -13,3 +13,13 @@
 -dontwarn org.slf4j.**
 -dontwarn java.lang.management.**
 -dontwarn io.ktor.**
+# smbj (music servers over SMB, docs/NETWORK_SOURCES_PLAN.md): kept whole like the app's own classes (its event bus,
+# mbassador, finds the @Handler methods by reflection). Kerberos/GSS-API is never used on Android (smbj itself skips it
+# there); Bouncy Castle names JDK classes Android lacks in parts smbj never calls.
+-keep class com.hierynomus.** { *; }
+-keep class net.engio.mbassy.** { *; }
+-dontwarn org.ietf.jgss.**
+-dontwarn javax.security.auth.kerberos.**
+-dontwarn com.sun.security.jgss.**
+-dontwarn com.ibm.security.jgss.**
+-dontwarn org.bouncycastle.**
