@@ -1,10 +1,14 @@
-//! What Siren on the PC asks of Windows (docs/RUST_PC_PLAN.md stage PC0): a sound output the core's PCM goes into, and the
-//! browser engine (WebView2) Spotify's own web player plays in. Built on every system so that the bindings are the same;
-//! only Windows can open either.
+//! What Siren on the PC asks of Windows (docs/RUST_PC_PLAN.md stage PC1): a sound output the core's sound goes into, the
+//! browser engine (WebView2) Spotify's own web player plays in, the user's music folders, and a few small things
+//! ([`shell`]). Built on every system so that the bindings are the same; most of it only works on Windows.
 
+#[cfg(any(windows, test))]
+mod feed;
+mod music;
 mod output;
 #[cfg(any(windows, test))]
 mod ring;
+mod shell;
 mod web;
 
 use std::fmt;
