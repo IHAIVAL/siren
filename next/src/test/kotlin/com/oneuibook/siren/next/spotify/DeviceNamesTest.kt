@@ -22,9 +22,9 @@ class DeviceNamesTest {
     }
 
     @Test fun connectListUsesThemButKeepsSirenNames() {
-        val d = SpotifyMapping.device(JSONObject("""{"id":"1","name":"SM-F956N","type":"Smartphone"}"""))!!
+        val d = deviceOf(JSONObject("""{"id":"1","name":"SM-F956N","type":"Smartphone"}"""))!!
         assertTrue(d.name, d.name == "Galaxy Z Fold6" || d.name == "갤럭시 Z 폴드6")
-        val own = SpotifyMapping.device(JSONObject("""{"id":"2","name":"Siren Next (SM-F956N)","type":"Smartphone"}"""))!!
+        val own = deviceOf(JSONObject("""{"id":"2","name":"Siren Next (SM-F956N)","type":"Smartphone"}"""))!!
         assertEquals("Siren Next (SM-F956N)", own.name)
         assertEquals("the official app stays hidden", listOf("2"), SpotifyMapping.visibleDevices(listOf(d, own)).map { it.id })
     }

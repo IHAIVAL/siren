@@ -1,6 +1,7 @@
 package com.oneuibook.siren.next.browse
 
 import com.oneuibook.siren.next.core.CoreNet
+import com.oneuibook.siren.next.core.wire
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
@@ -26,7 +27,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import java.io.File
-import java.security.MessageDigest
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -47,8 +47,8 @@ object Images {
     private class Coming(val work: Runnable, val asked: MutableList<Ticket>)
     private val waiting = HashMap<String, Coming>()
     @Volatile var dir: File? = null
-    /** Tests answer from here instead of the network. */
-    @Volatile var fetch: (String) -> ByteArray? = ::download
+    /** Tests answer from here instead of the network; null: the core's own client. */
+    @Volatile var fetch: ((String) -> ByteArray?)? = null
     /** Pictures of the songs on this device (local/LocalArt keys), at most the given size a side. */
     @Volatile var local: ((String, Int) -> Bitmap?)? = null
 
@@ -103,16 +103,7 @@ object Images {
     }
 
     /** A picture's bytes, from the disk copy when there is one (else fetched and kept). Off the main thread. */
-    fun bytes(url: String): ByteArray? {
-        if (!url.startsWith("https://")) return null
-        val d = dir
-        val f = d?.let { File(it, sha1(url)) }
-        if (f != null && f.isFile && f.length() > 0) return f.readBytes()
-        // (a YouTube video's largest picture is not there for every video: the next one down then, b106)
-        val b = com.oneuibook.siren.next.ytm.YtmArt.steps(url).firstNotNullOfOrNull { fetch(it) } ?: return null
-        if (f != null) runCatching { d.mkdirs(); val t = File(d, f.name + ".tmp"); t.writeBytes(b); t.renameTo(f) }
-        return b
-    }
+    fun bytes(url: String): ByteArray? = CoreNet.pictures(fetch).picture(url.wire(), dir?.path?.wire())
 
     private fun decode(b: ByteArray, px: Int): ImageBitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -122,15 +113,6 @@ object Images {
         val bm: Bitmap = BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = s }) ?: return null
         return bm.asImageBitmap()
     }
-
-    private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
-
-    /** The largest picture fetched (upstream Prism A1B8 Img: 12 MB); a bigger answer is dropped, not kept. */
-    const val MAX_BYTES = 12 * 1024 * 1024
-
-    private fun download(url: String): ByteArray? = runCatching {
-        CoreNet.send("GET", url, most = MAX_BYTES).let { if (it.code == 200) it.body else null }
-    }.getOrNull()
 }
 
 /**

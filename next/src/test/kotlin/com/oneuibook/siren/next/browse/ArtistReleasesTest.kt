@@ -2,6 +2,7 @@ package com.oneuibook.siren.next.browse
 
 import com.oneuibook.siren.next.keep.ArtistAhead
 import com.oneuibook.siren.next.spotify.SpotifyOpenMap
+import com.oneuibook.siren.next.spotify.WebAnswers
 import com.oneuibook.siren.next.spotify.WebCatalog
 import org.json.JSONArray
 import org.json.JSONObject
@@ -76,28 +77,28 @@ class ArtistReleasesTest {
     }
 
     @Test fun anAnswerForOneKindHoldsOnlyThatKind() {
-        val albums = SpotifyOpenMap.releases(listOf(raw(0, 50)), vaundy, 10, 0, setOf("album"), true)
+        val albums = WebAnswers.releases(listOf(raw(0, 50)), vaundy, 10, 0, setOf("album"))
         assertEquals(listOf("DOME TOUR (Live)", "replica", "strobo"), names(albums))
         assertEquals(setOf("album"), groups(albums))
-        val singles = SpotifyOpenMap.releases(listOf(raw(0, 50)), vaundy, 10, 0, setOf("single"), true)
+        val singles = WebAnswers.releases(listOf(raw(0, 50)), vaundy, 10, 0, setOf("single"))
         assertEquals(10, names(singles).size)
         assertEquals(setOf("single"), groups(singles))
         assertTrue("more singles past the page", !singles.isNull("next"))
-        assertEquals(listOf("release 30"), names(SpotifyOpenMap.releases(listOf(raw(0, 50)), vaundy, 10, 0, setOf("compilation"), true)))
+        assertEquals(listOf("release 30"), names(WebAnswers.releases(listOf(raw(0, 50)), vaundy, 10, 0, setOf("compilation"))))
         // the web player's real answer (Radiohead, saved on CI 2026-12-02): singles and EPs only, all fourteen of them
         val real = JSONObject(javaClass.classLoader!!.getResource("spotify-open/queryArtistDiscographyAll.json").readText())
-        val rs = SpotifyOpenMap.releases(listOf(real), "4Z8W4fKeB5YxbusRsdQVPb", 50, 0, setOf("single"), true)
+        val rs = WebAnswers.releases(listOf(real), "4Z8W4fKeB5YxbusRsdQVPb", 50, 0, setOf("single"))
         assertEquals(setOf("single"), groups(rs))
         assertEquals(14, rs.getJSONArray("items").length())
     }
 
     @Test fun everyKindAskedIsThePageAsGiven() {
-        val p = SpotifyOpenMap.releases(listOf(raw(0, 50)), vaundy, 50, 0, SpotifyOpenMap.OWN_KINDS, false)
+        val p = WebAnswers.releases(listOf(raw(0, 50)), vaundy, 50, 0, setOf("album", "single", "compilation"))
         assertEquals(50, p.getJSONArray("items").length())
         assertEquals(60, p.getInt("total"))
         assertFalse(p.isNull("next"))
         // the old default (albums and singles, as home and explore ask) leaves the compilation out
-        val two = SpotifyOpenMap.releases(listOf(raw(0, 50)), vaundy, 50, 0, setOf("album", "single"), false)
+        val two = WebAnswers.releases(listOf(raw(0, 50)), vaundy, 50, 0, setOf("album", "single"))
         assertFalse("release 30" in names(two))
         assertEquals(49, two.getJSONArray("items").length())
     }
@@ -113,7 +114,7 @@ class ArtistReleasesTest {
         override fun ask(path: String, quick: Boolean): JSONObject? {
             asked += path
             for (off in listOf(0, 50)) if (path == ArtistLoad.allPath(vaundy, off))
-                return SpotifyOpenMap.releases(listOf(raw(off, 50)), vaundy, 50, off)
+                return WebAnswers.releases(listOf(raw(off, 50)), vaundy, 50, off)
             return null
         }
         override fun radio(seedUri: String): String? = null

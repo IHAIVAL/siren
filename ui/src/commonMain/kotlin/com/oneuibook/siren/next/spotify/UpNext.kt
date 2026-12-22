@@ -32,10 +32,7 @@ class UpNext(
         const val MIN_LEFT = 5
         fun key(s: PlayerState) = s.track?.let { "${it.id}|${s.shuffle}|${s.repeat}|${s.context.uri}" }
         /** A /me/player/queue answer's "queue". */
-        fun parse(o: JSONObject): List<Track> {
-            val a = o.optJSONArray("queue") ?: return emptyList()
-            return (0 until a.length()).mapNotNull { SpotifyMapping.track(a.optJSONObject(it)) }
-        }
+        fun parse(o: JSONObject): List<Track> = SpotifyMapping.queue(o)
     }
 
     private var lastKey: String? = null

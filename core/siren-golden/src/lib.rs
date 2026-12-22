@@ -88,7 +88,7 @@ fn same(a: &Value, b: &Value, tolerance: f64) -> bool {
     }
 }
 
-/// A text as the files' JSON.
+/// JSON as the code under test wrote it.
 pub fn parse(s: &str) -> Value {
     serde_json::from_str(s).expect("JSON")
 }

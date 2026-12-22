@@ -127,7 +127,7 @@ pub trait LyricsClock: Send + Sync {
 }
 
 /// None: the system's.
-fn clock(c: Option<Arc<dyn LyricsClock>>) -> Clock {
+pub(crate) fn clock(c: Option<Arc<dyn LyricsClock>>) -> Clock {
     let system = || {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)

@@ -15,7 +15,7 @@ import com.oneuibook.siren.next.layout.Classic
 import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.layout.PlateauRows.Part
 import com.oneuibook.siren.next.playback.PlayerVolume
-import com.oneuibook.siren.next.spotify.SpotifyMapping
+import com.oneuibook.siren.next.spotify.deviceOf
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.Palette
 import com.oneuibook.siren.next.state.PlayerState
@@ -101,7 +101,7 @@ class VolumeBarTest {
         assertEquals(-1f, PlayerVolume.level(c, tv, -1), 0f)
         assertEquals(-1f, PlayerVolume.level(c, OutputDevice("s", "Siren", OutputDevice.Kind.SIREN), 50), 0f)
         // (Spotify's device object: volume_percent, or null where it takes none)
-        assertEquals(64, SpotifyMapping.device(JSONObject("""{"id":"a","name":"TV","type":"TV","volume_percent":64}"""))!!.volume)
-        assertEquals(-1, SpotifyMapping.device(JSONObject("""{"id":"a","name":"TV","type":"TV","volume_percent":null}"""))!!.volume)
+        assertEquals(64, deviceOf(JSONObject("""{"id":"a","name":"TV","type":"TV","volume_percent":64}"""))!!.volume)
+        assertEquals(-1, deviceOf(JSONObject("""{"id":"a","name":"TV","type":"TV","volume_percent":null}"""))!!.volume)
     }
 }

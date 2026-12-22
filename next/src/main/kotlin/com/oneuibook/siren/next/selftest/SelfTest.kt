@@ -704,8 +704,8 @@ object SelfTest {
         sb.append("signed in: ").append(app.auth.loggedIn).append(", streaming scope: ").append(app.auth.hasScope("streaming")).append('\n')
         sb.append("waiting: ").append(if (left > 0) (left / 60_000).toString() + " min (" + app.api.lastRateReason + ")" else "no").append('\n')
         sb.append("web player fallback: ").append(if (SpotifyOpen.enabled()) "on" else "off").append(", usable ").append(SpotifyOpen.usable())
-            .append(", signed in ").append(SpotifyOpen.signedIn()).append(", answers this run ").append(app.browse.spotify.webAnswers.get())
-            .append(" (failed ").append(app.browse.spotify.webFailed.get()).append(')')
+            .append(", signed in ").append(SpotifyOpen.signedIn()).append(", answers this run ").append(app.browse.spotify.webAnswers)
+            .append(" (failed ").append(app.browse.spotify.webFailed).append(')')
         // (2.5.0 round L1: the web sign-in window's last steps, hosts only)
         sb.append("\nweb sign-in (last 30): ").append(com.oneuibook.siren.next.playback.EventLogs.signIn.lines().ifEmpty { listOf("not opened this run") }.joinToString(" | "))
         when {
@@ -720,13 +720,13 @@ object SelfTest {
         // (A10: how many requests today, of what kind, and every 429; to see whether a "couldn't load" was Spotify's limit)
         val rq = add("spotify", "requests (today and this run)")
         val today = app.api.browseToday()
-        rq.done(if (app.api.count429.get() > 0 || today >= SpotifyApi.BROWSE_BUDGET) "WARN" else "INFO",
-            "${app.api.apiToday()} today (${today} browsing), 429 × ${app.api.count429.get()}", app.api.report())
+        rq.done(if (app.api.count429 > 0 || today >= SpotifyApi.BROWSE_BUDGET) "WARN" else "INFO",
+            "${app.api.apiToday()} today (${today} browsing), 429 × ${app.api.count429}", app.api.report())
         // (2.0.0 item 9, F6: the liked list's pages by where they came from, and the songs made ahead, their run and state)
         val lk = add("spotify", "liked list and songs made ahead")
         val list = app.browse.liked.list
         lk.done(if (list.devPages.get() > 10 || (com.oneuibook.siren.next.pregen.Pregen.running && app.onScreen)) "WARN" else "INFO",
-            "pages web ${list.webPages.get()} / developer API ${list.devPages.get()}, 429 × ${app.api.count429.get()}, pregen " +
+            "pages web ${list.webPages.get()} / developer API ${list.devPages.get()}, 429 × ${app.api.count429}, pregen " +
                 (if (com.oneuibook.siren.next.pregen.Pregen.running) "running" else "idle"),
             list.line() + "\n" + com.oneuibook.siren.next.pregen.Pregen.line() + "\nstopped: " + (com.oneuibook.siren.next.pregen.Pregen.stopped ?: "no"))
         for ((name, path, key) in listOf(Triple("Web API answer (/me)", "/me", "id"), Triple("player state (/me/player)", "/me/player", "device"),
@@ -899,7 +899,7 @@ object SelfTest {
         else { bad++; parts.add("public playlist failed"); detail.append("playlist: ").append(SpotifyOpen.lastFailure).append('\n') }
         // (API_MIN_PLAN B3: which queries the page taught the app, so a report shows what is still missing)
         detail.append("queries: ").append(SpotifyOpen.knownQueries())
-        app?.browse?.spotify?.let { s -> detail.append("\nempty web answers not used: ").append(s.webEmpty.get()).append(s.lastWebEmpty?.let { " (last $it)" } ?: "") }
+        app?.browse?.spotify?.let { s -> detail.append("\nempty web answers not used: ").append(s.webEmpty).append(s.lastWebEmpty?.let { " (last $it)" } ?: "") }
         lib.done(if (bad == 0) "PASS" else "FAIL", parts.joinToString(", "), detail.toString(), SystemClock.elapsedRealtime() - t0)
     }
 

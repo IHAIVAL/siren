@@ -1,10 +1,16 @@
 package com.oneuibook.siren.next.spotify
 
+import com.oneuibook.siren.next.core.ffi.Device as CoreDevice
+import com.oneuibook.siren.next.core.ffi.spotifyDevices
+import com.oneuibook.siren.next.core.ffi.spotifyHeard
+import com.oneuibook.siren.next.core.ffi.spotifyPlayerSong
+import com.oneuibook.siren.next.core.ffi.spotifyQueue
+import com.oneuibook.siren.next.core.ffi.spotifyShownDevices
+import com.oneuibook.siren.next.core.ffi.spotifyTrack
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.state.RepeatMode
-import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
-import com.oneuibook.siren.next.state.TrackId
-import org.json.JSONArray
+import com.oneuibook.siren.next.state.app
 import org.json.JSONObject
 
 /** What Spotify says is playing, from `/me/player` or the in-app device: pure, the controller merges it into the state. */
@@ -22,76 +28,36 @@ data class SpotifySnapshot(
 data class Device(val id: String, val name: String, val type: String, val active: Boolean = false, val restricted: Boolean = false,
                   val volume: Int = -1)
 
+/** Read by the core (core/siren-play, spotify_answers). */
 object SpotifyMapping {
-    /** Cover size asked for the player (px wide). */
-    const val ART_PX = 640
-
     fun repeatOf(s: String?) = when (s) { "context" -> RepeatMode.ALL; "track" -> RepeatMode.ONE; else -> RepeatMode.OFF }
     fun repeatName(r: RepeatMode) = when (r) { RepeatMode.ALL -> "context"; RepeatMode.ONE -> "track"; RepeatMode.OFF -> "off" }
 
-    fun image(images: JSONArray?, px: Int = ART_PX): String? {
-        if (images == null || images.length() == 0) return null
-        val l = (0 until images.length()).mapNotNull { images.optJSONObject(it) }.map { it.optString("url") to it.optInt("width") }
-            .filter { it.first.isNotEmpty() }.sortedBy { it.second }
-        return (l.firstOrNull { it.second >= px } ?: l.lastOrNull())?.first
-    }
-
     /** A Web API track (or episode) object. */
-    fun track(o: JSONObject?): Track? {
-        val id = o?.optString("id")?.ifEmpty { null } ?: return null
-        val artists = o.optJSONArray("artists")
-        val album = o.optJSONObject("album")
-        return Track(
-            id = TrackId.of(Source.SPOTIFY, id),
-            title = o.optString("name"),
-            artist = (0 until (artists?.length() ?: 0)).joinToString(", ") { artists!!.optJSONObject(it)?.optString("name").orEmpty() },
-            album = album?.optString("name").orEmpty(),
-            durationMs = o.optLong("duration_ms"),
-            artUrl = image(album?.optJSONArray("images") ?: o.optJSONArray("images")),
-            albumId = album?.optString("id").orEmpty(),
-            artistId = artists?.optJSONObject(0)?.optString("id").orEmpty(),
-        )
-    }
-
-    fun device(o: JSONObject?): Device? = o?.optString("id")?.ifEmpty { null }?.let {
-        // (C6: model codes as official names, "SM-F956N" → "Galaxy Z Fold6"; Siren's own devices kept)
-        Device(it, DeviceNames.connectName(o.optString("name")), o.optString("type"), o.optBoolean("is_active"), o.optBoolean("is_restricted"),
-            if (o.isNull("volume_percent")) -1 else o.optInt("volume_percent", -1).coerceIn(-1, 100))
-    }
+    fun track(o: JSONObject?): Track? = o?.let { spotifyTrack(it.toString().wire()) }?.app()
 
     /** A `/me/player` answer; empty = no session anywhere. */
-    fun fromPlayer(o: JSONObject?): SpotifySnapshot? {
-        if (o == null || o.length() == 0) return null
-        return SpotifySnapshot(
-            track = track(o.optJSONObject("item")),
-            playing = o.optBoolean("is_playing"),
-            positionMs = o.optLong("progress_ms"),
-            shuffle = o.optBoolean("shuffle_state"),
-            repeat = repeatOf(o.optString("repeat_state", "off")),
-            contextUri = o.optJSONObject("context")?.optString("uri")?.ifEmpty { null },
-            device = device(o.optJSONObject("device")),
-        )
+    fun fromPlayer(o: JSONObject?): SpotifySnapshot? = o?.let { spotifyHeard(it.toString().wire(), DeviceNames.korean()) }?.let { h ->
+        SpotifySnapshot(h.track?.app(), h.playing, h.positionMs, h.shuffle, RepeatMode.entries[h.repeat.ordinal], h.contextUri, h.device?.app())
     }
 
+    /** The songs of a `/me/player/queue` answer. */
+    fun queue(o: JSONObject): List<Track> = spotifyQueue(o.toString().wire()).map { it.app() }
+
     /** The SDK state's song as a [Track], or null when it names none. */
-    fun trackOf(s: SdkState): Track? = s.trackId.ifEmpty { null }?.let {
-        Track(TrackId.of(Source.SPOTIFY, it), s.name, s.artists.joinToString(", "), s.album, s.durationMs, s.image(ART_PX),
-            albumId = s.albumUri.substringAfter("spotify:album:", ""), artistId = s.artistUris.firstOrNull()?.substringAfter("spotify:artist:", "").orEmpty())
-    }
+    fun trackOf(s: SdkState): Track? = spotifyPlayerSong(s.core())?.app()
 
     /**
      * The Connect list without the official Spotify app on phones and tablets (user 12-03): a phone or tablet that is not
-     * a Siren player is left out unless it is the one playing, so where the sound is stays visible.
+     * a Siren player is left out unless it is the one playing, so where the sound is stays visible. (b84: the other Siren
+     * app on this phone is not a place to send music to; shown only while it is the one playing.)
      */
-    fun visibleDevices(all: List<Device>, ownId: String? = null, ownName: String? = null): List<Device> = all.filter { d ->
-        val handheld = d.type.equals("Smartphone", true) || d.type.equals("Tablet", true)
-        // (b84: the other Siren app on this phone is not a place to send music to; shown only while it is the one playing)
-        if (DeviceNames.isSibling(d.id, d.name, ownId, ownName)) return@filter d.active
-        !handheld || d.name.startsWith("Siren") || d.active
-    }
+    fun visibleDevices(all: List<Device>, ownId: String? = null, ownName: String? = null): List<Device> =
+        spotifyShownDevices(all.map { it.core() }, ownId?.wire(), ownName.wire()).map { it.app() }
 
-    fun devices(o: JSONObject?): List<Device> {
-        val a = o?.optJSONArray("devices") ?: return emptyList()
-        return (0 until a.length()).mapNotNull { device(a.optJSONObject(it)) }
-    }
+    /** (C6: model codes as official names, "SM-F956N" → "Galaxy Z Fold6"; Siren's own devices kept) */
+    fun devices(o: JSONObject?): List<Device> = o?.let { spotifyDevices(it.toString().wire(), DeviceNames.korean()) }.orEmpty().map { it.app() }
 }
+
+fun Device.core() = CoreDevice(id.wire(), name.wire(), type.wire(), active, restricted, volume)
+private fun CoreDevice.app() = Device(id, name, kind, active, restricted, volume)

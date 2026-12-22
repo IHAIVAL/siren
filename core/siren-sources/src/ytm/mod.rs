@@ -4,6 +4,7 @@
 //! or stop without notice. Search and browse, and for a signed-in account its library, likes and playlist edits. Never
 //! `player`: a song's stream is asked for elsewhere, by requests of its own.
 
+pub mod art;
 pub mod catalog;
 pub mod feed;
 pub mod library;

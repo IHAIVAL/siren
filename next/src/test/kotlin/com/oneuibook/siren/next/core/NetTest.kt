@@ -1,6 +1,5 @@
 package com.oneuibook.siren.next.core
 
-import com.oneuibook.siren.next.browse.Images
 import com.oneuibook.siren.next.core.ffi.netOpen
 import com.oneuibook.siren.next.lyrics.LyricsHttp
 import com.oneuibook.siren.next.spotify.UrlHttp
@@ -152,7 +151,10 @@ class NetTest {
         for (path in listOf("/bytes", "/pieces")) assertThrows(CoreNet.TooLong::class.java) { CoreNet.send("GET", at(path), most = 40_000) }
         bytes = ByteArray(0)
         assertEquals(0, CoreNet.send("GET", at("/bytes"), most = 40_000).body.size)
-        assertEquals(12 * 1024 * 1024, Images.MAX_BYTES)
+        bytes = ByteArray(12 * 1024 * 1024)
+        assertEquals(bytes.size, CoreNet.sources.picture(at("/bytes"), null)?.size)
+        bytes = ByteArray(bytes.size + 1)
+        assertNull(CoreNet.sources.picture(at("/bytes"), null))
     }
 
     @Test fun `silence ends`() {
