@@ -2,7 +2,7 @@ package com.oneuibook.siren.next.net
 
 import android.content.Context
 import android.database.MatrixCursor
-import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.local.LocalPlayback
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -33,10 +33,10 @@ class NetMusicTest {
     private var connects = 0
     private var givenPassword: String? = null
 
-    private val phone = MatrixCursor(LocalLibrary.COLUMNS).apply {
+    private val phone = MatrixCursor(PhoneLibrary.COLUMNS).apply {
         addRow(arrayOf<Any?>(7L, "Phone song", "Me", "Mine", 70L, 1000L, 9_999_999_999L, 1, null))
     }
-    private val lib = LocalLibrary(app, now, prefs, rows = { phone }, permitted = { true })
+    private val lib = PhoneLibrary(app, now, prefs, rows = { phone }, permitted = { true })
     private val net = NetMusic(app, prefs, lib, connect = { _, pw -> connects++; givenPassword = pw; fs },
         tags = { _, e -> NetTags(title = "Tag " + e.name.substringBefore('.'), artist = "Band", album = "LP", albumArtist = "Band", durationMs = 1000) },
         picture = { _, _ -> null }, scanIo = now, fetch = now, clock = { 50_000_000L }, cacheIo = now, reachIo = now, probe = { _, _ -> !fs.down }, keepIo = now)
@@ -91,7 +91,7 @@ class NetMusicTest {
 
     @Test fun keptScansShowAtTheNextStart() {
         lib.load(); net.save(server, "pw")
-        val lib2 = LocalLibrary(app, now, prefs, rows = { MatrixCursor(LocalLibrary.COLUMNS) }, permitted = { true })
+        val lib2 = PhoneLibrary(app, now, prefs, rows = { MatrixCursor(PhoneLibrary.COLUMNS) }, permitted = { true })
         val net2 = NetMusic(app, prefs, lib2, connect = { _, _ -> fs }, tags = { _, _ -> null }, picture = { _, _ -> null },
             scanIo = now, fetch = now, clock = { 50_000_000L + 1000 })
         var ready = false
@@ -213,7 +213,7 @@ class NetMusicTest {
         assertEquals(setOf("Tag 01 - One", "Tag 02 - Two"), lib.songs.filter { it.net != null }.map { it.title }.toSet())
         assertNotNull(net.dataSource(one))
         // at the next start too
-        val lib2 = LocalLibrary(app, now, prefs, rows = { MatrixCursor(LocalLibrary.COLUMNS) }, permitted = { true })
+        val lib2 = PhoneLibrary(app, now, prefs, rows = { MatrixCursor(PhoneLibrary.COLUMNS) }, permitted = { true })
         val net2 = NetMusic(app, prefs, lib2, connect = { _, _ -> fs }, tags = { _, _ -> null }, picture = { _, _ -> null },
             scanIo = now, fetch = now, clock = { 50_000_001L }, cacheIo = now, reachIo = now, probe = { _, _ -> true }, keepIo = now)
         net2.start(); lib2.load()

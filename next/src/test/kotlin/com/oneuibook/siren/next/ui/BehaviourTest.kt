@@ -122,8 +122,8 @@ abstract class BehaviourRig {
 
     protected var localAllowed = false
 
-    // id, title, artist, album, album id, duration, added, track, album artist (LocalLibrary.COLUMNS)
-    private fun localRows() = android.database.MatrixCursor(com.oneuibook.siren.next.local.LocalLibrary.COLUMNS).apply {
+    // id, title, artist, album, album id, duration, added, track, album artist (PhoneLibrary.COLUMNS)
+    private fun localRows() = android.database.MatrixCursor(com.oneuibook.siren.next.local.PhoneLibrary.COLUMNS).apply {
         addRow(arrayOf<Any?>(1L, "Zulu Dawn", "Device Band", "Garage Tapes", 10L, 200_000L, 500L, 2, null))
         addRow(arrayOf<Any?>(2L, "Amber Road", "Device Band", "Garage Tapes", 10L, 180_000L, 500L, 1, null))
         addRow(arrayOf<Any?>(3L, "Mellow Tide", "Device Band", "Garage Tapes", 10L, 150_000L, 500L, 3, null))
@@ -193,7 +193,7 @@ abstract class BehaviourRig {
             clock = SystemClock::elapsedRealtime)
         // (내 기기 음악: a made-up library of five songs on two albums and a voice that plays nothing; the one way to the
         // player's commands is made again for this Spotify side)
-        app.library = com.oneuibook.siren.next.local.LocalLibrary(app, { it.run() }, f.prefs, rows = { localRows() }, permitted = { localAllowed })
+        app.library = com.oneuibook.siren.next.local.PhoneLibrary(app, { it.run() }, f.prefs, rows = { localRows() }, permitted = { localAllowed })
         app.local = com.oneuibook.siren.next.local.LocalPlayback(app.store, app.library, f.prefs, open = { LocalVoiceFake() },
             focus = object : com.oneuibook.siren.next.local.Focus { override fun request() = true; override fun abandon() {} },
             clock = SystemClock::elapsedRealtime)

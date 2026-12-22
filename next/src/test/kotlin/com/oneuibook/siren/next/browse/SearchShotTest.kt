@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.layout.Classic
-import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.spotify.SpotifyOpenMap
 import com.oneuibook.siren.next.state.Source
@@ -133,12 +133,12 @@ class SearchShotTest {
         val songs = Items.of(tracks)
         val albums = Items.of(answer.getJSONObject("albums").getJSONArray("items"))
         // this device's songs (id, title, artist, album, album id, duration, added, track, album artist)
-        val rows = { MatrixCursor(LocalLibrary.COLUMNS).apply {
+        val rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply {
             addRow(arrayOf<Any?>(1L, "踊り子", "Vaundy", "踊り子", 10L, 229_000L, 300L, 1, "Vaundy"))
             addRow(arrayOf<Any?>(2L, "怪獣の花唄", "Vaundy", "strobo", 11L, 225_000L, 200L, 4, "Vaundy"))
             addRow(arrayOf<Any?>(3L, "Tokyo Flash", "Vaundy", "strobo", 11L, 223_000L, 100L, 2, "Vaundy"))
         } }
-        LocalLibrary(f.ctx, Executor { it.run() }, f.prefs, rows = rows, permitted = { true }).also { it.load(); m.local = it }
+        PhoneLibrary(f.ctx, Executor { it.run() }, f.prefs, rows = rows, permitted = { true }).also { it.load(); m.local = it }
         // YouTube Music's answer (songs, then videos; made up from the same songs)
         val ytSongs = songs.take(8).mapIndexed { i, t ->
             YtmItem(YtmKind.SONG, "yt$i", t.title, "Vaundy • ${t.albumName} • 3:${20 + i}", "Vaundy", t.albumName, "al$i", "UCv", "https://lh3.googleusercontent.com/yt$i=w120-h120",

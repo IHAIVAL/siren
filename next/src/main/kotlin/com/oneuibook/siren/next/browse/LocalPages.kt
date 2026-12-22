@@ -307,7 +307,7 @@ fun LocalListPage(m: BrowseModel, a: BrowseActions, group: BrowseItem?, padding:
     val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp
     val scope = rememberCoroutineScope()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && group != null) lib.setCover(group.uri, uri)
+        if (uri != null && group != null) lib.setCover(group.uri, uri.toString())
     }
     PageFrame(title, padding, onBack = if (root) null else ({ m.back() }), avatar = if (root) ({ AccountButton(m) }) else null) {
         if (with(LocalPages) { blocked(m, st, a) }) return@PageFrame

@@ -19,7 +19,7 @@ object Ytm {
     const val TYPE_SONG = "ysong"
     const val TYPE_VIDEO = "yvideo"
     const val TYPE_ALBUM = "yalbum"
-    const val TYPE_ARTIST = "yartist"
+    const val TYPE_ARTIST = com.oneuibook.siren.next.browse.TYPE_YTM_ARTIST
     const val TYPE_PLAYLIST = "yplaylist"
     private val TYPES = setOf(TYPE_SONG, TYPE_VIDEO, TYPE_ALBUM, TYPE_ARTIST, TYPE_PLAYLIST)
 

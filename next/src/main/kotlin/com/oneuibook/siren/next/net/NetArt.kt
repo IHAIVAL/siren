@@ -9,7 +9,7 @@ import java.io.FileOutputStream
  * Album pictures of server songs (plan 5.2), kept on the phone in filesDir/netart/<server>/<album hash>.jpg: made the
  * first time the album is shown ([make]), then read from the phone only. The folder's own picture first, else the one
  * in the album's first song; at most 1200 a side, its centre square, JPEG 92 (as a picked cover,
- * [com.oneuibook.siren.next.local.LocalLibrary.setCover]).
+ * [com.oneuibook.siren.next.local.PhoneLibrary.setCover]).
  */
 object NetArt {
     const val DIR = "netart"

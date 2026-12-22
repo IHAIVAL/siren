@@ -1,6 +1,6 @@
 package com.oneuibook.siren.next.browse
 
-import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.PhoneLibrary
 import android.database.MatrixCursor
 import android.view.View
 import android.view.ViewGroup
@@ -64,8 +64,8 @@ class SearchFlowPageTest {
         val answer = SpotifyOpenMap.search(JSONObject(javaClass.classLoader!!.getResource("spotify-open/searchDesktop.json").readText()),
             setOf("track", "artist", "album", "playlist", "show", "episode", "audiobook"), 8, 0)
         for (q in listOf("Vaundy", "aiko")) f.ok(SearchState.PATH + SpotifyBrowse.enc(q), answer.toString())
-        val rows = { MatrixCursor(LocalLibrary.COLUMNS).apply { addRow(arrayOf<Any?>(1L, "Phone Song", "Vaundy", "strobo", 10L, 200_000L, 300L, 1, "Vaundy")) } }
-        LocalLibrary(f.ctx, Executor { it.run() }, f.prefs, rows = rows, permitted = { true }).also { it.load(); m.local = it }
+        val rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply { addRow(arrayOf<Any?>(1L, "Phone Song", "Vaundy", "strobo", 10L, 200_000L, 300L, 1, "Vaundy")) } }
+        PhoneLibrary(f.ctx, Executor { it.run() }, f.prefs, rows = rows, permitted = { true }).also { it.load(); m.local = it }
         f.prefs.edit().putString("search_history", "aiko\nKing Gnu").commit()
         val played = ArrayList<String>()
         m.pickSource(Source.SPOTIFY)

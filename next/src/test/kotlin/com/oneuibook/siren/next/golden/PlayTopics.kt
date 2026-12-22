@@ -4,6 +4,7 @@ import android.content.Context
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.local.Focus
 import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.Voice
@@ -219,7 +220,7 @@ private class LocalQueuePlayer(start: JSONObject) : Steps.Player {
     private val voices = ArrayList<FakeVoice>()
     private val asked = ArrayList<(List<LocalSong>, String?) -> Unit>()
     private val songs = start.list<LocalSong>("songs").associateBy { it.uri }
-    private val library = LocalLibrary(app, { it.run() }, prefs, rows = { null }, permitted = { true })
+    private val library = PhoneLibrary(app, { it.run() }, prefs, rows = { null }, permitted = { true })
     private val hasRadio = start.optBoolean("radio")
     private var store = PlayerStore()
     private var p = player()
@@ -248,7 +249,7 @@ private class LocalQueuePlayer(start: JSONObject) : Steps.Player {
 
     init {
         start.optJSONObject("prefs")?.let(::settings)
-        library.javaClass.getDeclaredField("flow").let {
+        LocalLibrary::class.java.getDeclaredField("flow").let {
             it.isAccessible = true
             @Suppress("UNCHECKED_CAST")
             (it.get(library) as MutableStateFlow<LocalLibrary.State>).value = LocalLibrary.State(true, true, start.texts("library").map(songs::getValue))

@@ -3,6 +3,9 @@ package com.oneuibook.siren.next.browse
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** The type of a YouTube Music artist's row (ytm/Ytm.TYPE_ARTIST). */
+const val TYPE_YTM_ARTIST = "yartist"
+
 /**
  * One entry of a browse list (playlist, album, artist, track, show, episode...), as the old app's Widgets.Item. Read from
  * the Spotify Web API's objects; list wrappers (`{track: …}`, `{item: …}`, `{album: …}`) are unwrapped by [Items.of].
@@ -40,13 +43,12 @@ data class BrowseItem(
 ) {
     // (폴백 모드: a Spotify song's name, for playing it from YouTube Music when Spotify can't; YtmFallback.saw)
     init {
-        if (type == "track") com.oneuibook.siren.next.ytm.YtmFallback.saw(uri, title, artistName.ifEmpty { subtitle }, durationMs, image, albumName,
-            albumUri.substringAfter("spotify:album:", ""), playable)
+        if (type == "track") sawSong(this)
     }
 
     val isTrack get() = type == "track"
-    /** An artist: Spotify's, or YouTube Music's ([com.oneuibook.siren.next.ytm.Ytm.TYPE_ARTIST]): drawn round, opens the artist page. */
-    val isArtist get() = type == "artist" || type == com.oneuibook.siren.next.ytm.Ytm.TYPE_ARTIST
+    /** An artist: Spotify's, or YouTube Music's (ytm/Ytm.TYPE_ARTIST): drawn round, opens the artist page. */
+    val isArtist get() = type == "artist" || type == TYPE_YTM_ARTIST
 }
 
 object Items {

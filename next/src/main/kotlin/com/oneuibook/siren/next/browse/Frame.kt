@@ -80,13 +80,6 @@ internal class FootPadding(private val head: PaddingValues = PaddingValues(), pr
     override fun calculateBottomPadding() = bottom()
 }
 
-/**
- * Where the bottom bar's tab pill stands over the pages, its [top] and its [foot] in dp above the pages' foot. Both are
- * read as a page is measured and drawn, so the backing under the pill ([PageFoot]) goes with the bar's fold and with the
- * keyboard without composing the page again.
- */
-internal class PillPlace(val top: () -> Float, val foot: () -> Float)
-
 /** The pill over the pages (the shell's); null: no bar over them, and nothing is laid under one. */
 internal val LocalPillPlace = staticCompositionLocalOf<PillPlace?> { null }
 

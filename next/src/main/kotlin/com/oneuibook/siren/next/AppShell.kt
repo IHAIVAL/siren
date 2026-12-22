@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
+import com.oneuibook.siren.next.local.ofYtm
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.foundation.layout.navigationBars
@@ -450,7 +451,7 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
         }
     }
     override fun askLocalPermission() {
-        val p = mutableListOf(com.oneuibook.siren.next.local.LocalLibrary.permission())
+        val p = mutableListOf(com.oneuibook.siren.next.local.PhoneLibrary.permission())
         runCatching { activity.requestPermissions(p.toTypedArray(), MainActivity.REQ_LOCAL) }
     }
     override fun openPlayer() = open()

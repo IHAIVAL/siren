@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.spotify.SpotifyBrowse
 import com.oneuibook.siren.next.state.Source
 import org.json.JSONArray
@@ -55,12 +56,12 @@ class SearchPageTest {
 
     private fun library(f: Fixtures): LocalLibrary {
         // id, title, artist, album, album id, duration, added, track, album artist
-        val rows = { MatrixCursor(LocalLibrary.COLUMNS).apply {
+        val rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply {
             addRow(arrayOf<Any?>(1L, "踊り子", "Vaundy", "strobo", 10L, 200_000L, 300L, 1, "Vaundy"))
             addRow(arrayOf<Any?>(2L, "東京フラッシュ", "Vaundy", "strobo", 10L, 200_000L, 300L, 2, "Vaundy"))
             addRow(arrayOf<Any?>(3L, "Solo", "Other", "Other", 12L, 90_000L, 100L, 1, null))
         } }
-        return LocalLibrary(f.ctx, Executor { it.run() }, f.prefs, rows = rows, permitted = { true }).also { it.load(); f.model.local = it }
+        return PhoneLibrary(f.ctx, Executor { it.run() }, f.prefs, rows = rows, permitted = { true }).also { it.load(); f.model.local = it }
     }
 
     @Test fun chipsPickWhereSearchLooksAndAllKeepsWhatAnsweredWhenOneFails() {

@@ -6,7 +6,7 @@ name: next
 on:
   push:
     branches: [main]
-    paths: ['next/**', 'wear/**', 'core/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
+    paths: ['next/**', 'ui/**', 'wear/**', 'core/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
   workflow_dispatch:
 permissions:
   contents: read

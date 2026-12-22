@@ -16,7 +16,7 @@ on:
   push:
     tags: ['next-v*']
     branches: [main]
-    paths: ['.github/workflows/next-release.yml', '.github/next-release/**', 'next/**', 'core/**', 'docs/release-notes/next-v*']
+    paths: ['.github/workflows/next-release.yml', '.github/next-release/**', 'next/**', 'ui/**', 'core/**', 'docs/release-notes/next-v*']
   workflow_dispatch:
 permissions:
   contents: read

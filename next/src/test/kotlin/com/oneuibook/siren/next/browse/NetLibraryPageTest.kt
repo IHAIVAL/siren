@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.net.NetFile
 import com.oneuibook.siren.next.net.NetIndex
 import com.oneuibook.siren.next.net.NetServer
@@ -49,7 +50,7 @@ class NetLibraryPageTest {
     private val id = "0a1b2c50"
     private var allowed = true
     private val f = Fixtures("net_library")
-    private val lib = LocalLibrary(app, now, f.prefs, permitted = { allowed }, rows = { MatrixCursor(LocalLibrary.COLUMNS).apply {
+    private val lib = PhoneLibrary(app, now, f.prefs, permitted = { allowed }, rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply {
         addRow(arrayOf<Any?>(1L, "봄날의 노래", "가온", "기기 앨범", 10L, 200_000L, 300L, 1, "가온"))
         addRow(arrayOf<Any?>(2L, "둘 다 있는 곡", "가온", "기기 앨범", 10L, 180_000L, 300L, 2, "가온"))
     } })
@@ -159,7 +160,7 @@ class NetLibraryPageTest {
     }
 
     @Test fun anEmptyPhoneOffersANetworkFolder() {
-        val empty = LocalLibrary(app, now, f.prefs, permitted = { true }, rows = { MatrixCursor(LocalLibrary.COLUMNS) })
+        val empty = PhoneLibrary(app, now, f.prefs, permitted = { true }, rows = { MatrixCursor(PhoneLibrary.COLUMNS) })
         f.model.local = empty; empty.load()
         val r = songs()
         r.tap(app.getString(R.string.net_add_folder))
