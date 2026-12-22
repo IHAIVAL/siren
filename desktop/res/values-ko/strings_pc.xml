@@ -34,6 +34,8 @@
     <string name="pc_layout_1">아래 탭 줄</string>
     <string name="pc_layout_2">위쪽 줄 + 왼쪽 보관함</string>
     <string name="pc_layout_note">창이 좁으면 둘 다 휴대폰 화면처럼 보여요.</string>
+    <string name="pc_library_narrow">커버만 보기</string>
+    <string name="pc_library_widen">이름도 보기</string>
     <!-- in place of the phone's -->
     <string name="local_empty">아직 곡이 없어요. 음악이 있는 폴더를 추가해 주세요.</string>
     <string name="net_add_folder">음악 폴더 추가</string>

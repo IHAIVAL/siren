@@ -1,6 +1,8 @@
 package com.oneuibook.siren.next.desktop
 
 import androidx.activity.compose.BackStack
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
@@ -8,11 +10,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import com.oneuibook.siren.next.SecureVault
+import com.oneuibook.siren.next.browse.Images
+import com.oneuibook.siren.next.browse.NavTabs
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.settings.PcSettings
+import com.oneuibook.siren.next.spotify.Http
+import com.oneuibook.siren.next.spotify.HttpResponse
+import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.state.Source
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.ui.PlayerMotion
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -25,6 +36,7 @@ import java.awt.Color
 import java.awt.EventQueue
 import java.awt.GradientPaint
 import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import java.util.Locale
@@ -36,7 +48,10 @@ class PcShellTest {
     private val dir: File = Files.createTempDirectory("siren").toFile()
     private lateinit var app: PcApp
     private lateinit var scene: ImageComposeScene
+    private lateinit var motion: PlayerMotion
     private var clock = 0L
+    /** The layout of a first start. */
+    private var first = 0
 
     @Before fun open() {
         Libraries.find()
@@ -44,22 +59,67 @@ class PcShellTest {
         for ((i, name) in listOf("새벽 산책", "Harbour", "雨の日").withIndex()) {
             val f = File(dir, "music/가수 ${i + 1}/$name").apply { mkdirs() }
             for (n in 1..5) writeTestWav(File(f, "0$n - 노래 ${i * 5 + n}.wav").path)
-            val b = BufferedImage(600, 600, BufferedImage.TYPE_INT_RGB)
-            b.createGraphics().apply {
-                paint = GradientPaint(0f, 0f, Color.getHSBColor(i / 3f, 0.7f, 0.9f), 600f, 600f, Color.getHSBColor(i / 3f + 0.15f, 0.8f, 0.4f))
-                fillRect(0, 0, 600, 600)
-                color = Color.WHITE; fillOval(180, 180, 240, 240)
-            }
-            ImageIO.write(b, "png", File(f, "cover.png"))
+            ImageIO.write(cover(i / 3f, 600), "png", File(f, "cover.png"))
         }
         EventQueue.invokeAndWait {
-            app = PcApp(File(dir, "app"))
+            app = PcApp(File(dir, "app"), spotify)
             PcSettings.page = { _, page, padding, root -> PcSettingsPage(app, page, padding, root) }
             app.browse.pickSource(Source.LOCAL)
+            first = app.layout.kind
             app.layout.choose(1)
         }
         app.folders.load()
-        scene = ImageComposeScene(1280, 720, Density(1f)) { PcShell(app) }
+        scene = window(1280, 720)
+    }
+
+    private fun window(w: Int, h: Int) = ImageComposeScene(w, h, Density(1f)) {
+        val scope = rememberCoroutineScope()
+        motion = remember { PlayerMotion(scope) }
+        PcShell(app, given = motion)
+    }
+
+    /** Signed in to a Spotify that answers from [answers]. */
+    private fun signIn() = EventQueue.invokeAndWait {
+        SecureVault.seal = object : SecureVault.Seal { override fun seal(plain: String) = plain; override fun open(sealed: String) = sealed }
+        Images.fetch = { u -> ByteArrayOutputStream().also { ImageIO.write(cover(u.hashCode().mod(12) / 12f, 200), "png", it) }.toByteArray() }
+        app.auth.switchClient("client123")
+        SecureVault.put(app.prefs, "refresh_token", "RT")
+        app.browse.pickSource(Source.SPOTIFY)
+        app.browse.refresh++
+        app.browse.loadProfile()
+    }
+
+    private val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private val spotify = Http { method, url, _, _ ->
+        if (url.startsWith("https://accounts.spotify.com/")) return@Http HttpResponse(200, """{"access_token":"AT","expires_in":3600}""")
+        val path = url.removePrefix(SpotifyApi.API)
+        asked += "$method $path"
+        answers[path]?.let { HttpResponse(200, it) } ?: HttpResponse(404, """{"error":{"status":404,"message":"none"}}""")
+    }
+    private val answers: Map<String, String> by lazy {
+        fun pic(id: String) = """[{"url":"https://i.scdn.co/image/$id","width":300,"height":300}]"""
+        val lists = listOf("드라이브", "Workout", "보카로", "새벽", "Vaundy 모음", "비 오는 날", "J-Rock", "공부할 때", "여름 노래", "Lo-fi", "명곡", "러닝")
+            .mapIndexed { i, n -> """{"type":"playlist","id":"p${i + 1}","uri":"spotify:playlist:p${i + 1}","name":"$n","description":"","images":${pic("p$i")},"owner":{"display_name":"맨하탄","id":"me"},"items":{"total":24}}""" }
+        val tracks = listOf("Supernova Love" to "IVE", "밤양갱" to "비비", "アイドル" to "YOASOBI", "Magnetic" to "ILLIT", "Hype Boy" to "NewJeans", "Shooting Star" to "XG").mapIndexed { i, (n, a) ->
+            """{"type":"track","id":"t${i + 1}","uri":"spotify:track:t${i + 1}","name":"$n","duration_ms":201000,"artists":[{"name":"$a","id":"a$i","uri":"spotify:artist:a$i"}],
+                "album":{"type":"album","id":"b$i","uri":"spotify:album:b$i","name":"$n","images":${pic("b$i")},"artists":[{"name":"$a"}]}}"""
+        }
+        mapOf("/me" to """{"id":"me","display_name":"맨하탄","product":"premium","images":${pic("me")}}""",
+            "/me/playlists?limit=50" to """{"items":[${lists.joinToString()}],"next":null}""",
+            "/me/player/recently-played?limit=50" to """{"items":[${tracks.joinToString { """{"track":$it}""" }}]}""",
+            "/me/tracks?limit=50" to """{"items":[${tracks.joinToString { """{"track":$it}""" }}],"total":6}""",
+            "/me/top/tracks?limit=50&time_range=short_term" to """{"items":[${tracks.joinToString()}]}""",
+            "/me/top/tracks?limit=50&time_range=medium_term" to """{"items":[${tracks.joinToString()}]}""",
+            "/playlists/p1" to lists[0].replace("\"items\":{\"total\":24}", "\"items\":{\"total\":6,\"items\":[${tracks.joinToString { """{"item":$it,"track":$it}""" }}]}"))
+    }
+
+    private fun cover(hue: Float, side: Int) = BufferedImage(side, side, BufferedImage.TYPE_INT_RGB).also { b ->
+        val s = side.toFloat()
+        b.createGraphics().apply {
+            paint = GradientPaint(0f, 0f, Color.getHSBColor(hue, 0.7f, 0.9f), s, s, Color.getHSBColor(hue + 0.15f, 0.8f, 0.4f))
+            fillRect(0, 0, side, side)
+            color = Color.WHITE; fillOval(side * 3 / 10, side * 3 / 10, side * 2 / 5, side * 2 / 5)
+        }
     }
 
     @After fun close() { EventQueue.invokeAndWait { scene.close() }; app.close(); dir.deleteRecursively() }
@@ -133,10 +193,20 @@ class PcShellTest {
         shot("2_album")
         val page = app.browse.stack().single()
         EventQueue.invokeAndWait { BackStack.back() }
-        assertTrue(app.browse.stack().isEmpty() && app.browse.hasForward)
+        assertTrue(app.browse.stack().isEmpty())
         shot("2_back", 1f)
-        tap(280f + 4 + 8 + 44 + 22, 38f)
+        assertTrue(app.trail.hasForward)
+        tap(FORWARD, 38f)
         assertEquals(listOf(page), app.browse.stack().toList())
+        // (another place, and back to the page left there, as a browser does)
+        shot("2_forward", 0.3f)
+        EventQueue.invokeAndWait { app.browse.go(NavTabs.EXPLORE) }
+        shot("2_explore")
+        tap(BACK, 38f)
+        assertEquals(Tab.HOME to listOf(page), app.browse.tab to app.browse.stack().toList())
+        shot("2_back_home", 0.3f)
+        tap(FORWARD, 38f)
+        assertEquals(Tab.EXPLORE, app.browse.tab)
         // (Ctrl+K, and what is typed is searched for)
         EventQueue.invokeAndWait { app.layout.search(app.browse); app.browse.search.type("Harbour") }
         shot("2_search", 2f)
@@ -145,6 +215,12 @@ class PcShellTest {
         val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
         EventQueue.invokeAndWait { app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
         shot("2_player", 3f)
+        EventQueue.invokeAndWait { app.browse.accountOpen = true }
+        shot("2_account")
+        // (a press on the library beside the open card only closes the card)
+        tap(140f, 200f)
+        assertTrue(!app.browse.accountOpen)
+        assertEquals(listOf(page), app.browse.stack().toList())
         EventQueue.invokeAndWait { app.layout.narrow(true) }
         shot("2_narrow")
         EventQueue.invokeAndWait { app.browse.open(Route.Settings("appearance")) }
@@ -155,11 +231,55 @@ class PcShellTest {
         assertEquals(1 to false, again.kind to again.narrow)
     }
 
+    @Test fun `layout 2 is the first choice, with the user's Spotify library in its column`() {
+        assertEquals(2, first)
+        EventQueue.invokeAndWait { app.layout.choose(first) }
+        signIn()
+        shot("3_home", 3f)
+        assertTrue("$asked", "GET /me/playlists?limit=50" in asked)
+        // (the first playlist, under the liked songs)
+        tap(140f, 206f)
+        shot("3_playlist", 2f)
+        assertEquals("p1", (app.browse.stack().single() as Route.Detail).item.id)
+        // (＋: a new one, by its name)
+        tap(196f, 38f)
+        shot("3_new", 1f)
+        EventQueue.invokeAndWait { BackStack.back() }
+        shot("3_new_closed", 1f)
+        assertEquals(1, app.browse.stack().size)
+        val t = Track(TrackId.of(Source.SPOTIFY, "t1"), "Supernova Love", "IVE", "I've IVE", 201_000, "https://i.scdn.co/image/b1")
+        EventQueue.invokeAndWait { app.store.update { it.copy(track = t) } }
+        shot("3_player", 3f)
+        // (lyrics open: the pages are a third, the library its covers and the search field its glass)
+        EventQueue.invokeAndWait { motion.run(motion.lyrics, 1f) }
+        shot("3_lyrics", 2f)
+        tap(PcLayout.COVERS + 4 + 8 + 88 + 4 + 104 + 22, 38f)
+        shot("3_lyrics_search", 1f)
+        assertEquals(Tab.SEARCH, app.browse.tab)
+    }
+
+    @Test fun `layout 2 in other windows and in the dark`() {
+        songs()
+        val l = app.library.songs.filter { it.album == "Harbour" }.sortedBy { it.trackNo }
+        EventQueue.invokeAndWait { app.layout.choose(2); app.browse.app.setTheme("dark"); app.play.playLocal(l, 0, l[0].albumKey, "Harbour") }
+        shot("4_dark", 3f)
+        for ((w, h) in listOf(1440 to 900, 900 to 700, 700 to 720)) {
+            EventQueue.invokeAndWait { scene.close(); scene = window(w, h) }
+            assertTrue(colours(shot("4_${w}x$h", 3f)) > 100)
+        }
+    }
+
     @Test fun `the library gives way to the pages`() {
         assertEquals(PcLayout.LIBRARY, PcLayout.library(1280f, 853f, false))
         assertEquals(PcLayout.COVERS, PcLayout.library(1280f, 853f, true))
         assertEquals(PcLayout.COVERS, PcLayout.library(1000f, 1000f, false))
         // (lyrics open: the pages are a third)
         assertEquals(PcLayout.COVERS, PcLayout.library(1280f, 427f, false))
+    }
+
+    private companion object {
+        /** The row's first two buttons beside the open library, across. */
+        const val BACK = PcLayout.LIBRARY + 4 + 8 + 22
+        const val FORWARD = BACK + 44
     }
 }
