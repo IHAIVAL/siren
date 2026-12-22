@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Siren (Test)</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="like">Like</string>
+    <string name="unlike">Remove like</string>
+    <string name="lyrics">Lyrics</string>
+    <string name="volume">Volume %1$d</string>
+    <string name="volume_none">Volume can\'t be set for this device</string>
+    <string name="connecting">Connecting to your phone</string>
+    <string name="no_phone">Your phone is not connected</string>
+    <string name="no_siren">Siren isn\'t on your phone</string>
+    <string name="no_answer">Open Siren on your phone</string>
+    <string name="nothing">Nothing playing</string>
+    <string name="no_lyrics">No lyrics</string>
+</resources>

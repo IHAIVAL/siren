@@ -6,7 +6,7 @@ name: next
 on:
   push:
     branches: [main]
-    paths: ['next/**', 'core/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
+    paths: ['next/**', 'wear/**', 'core/**', 'settings.gradle.kts', 'build.gradle.kts', 'gradle/**', '.github/workflows/next.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -89,7 +89,7 @@ jobs:
       - name: Rust core checks
         working-directory: core
         run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
-      - run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :next:assembleFast -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
+      - run: chmod +x gradlew && ./gradlew --no-daemon --continue :next:testDebugUnitTest :next:assembleFast :wear:testDebugUnitTest :wear:assembleFast -PsirenVersionName="$VER" -PsirenVersionCode="$CODE" -PsirenRelayUrl="${RELAY_URL:-}" -PsirenRelayKey="${RELAY_KEY:-}"
       - if: always()
         run: rm -f keystore.properties "$RUNNER_TEMP/siren-test.jks"
       - if: always()
@@ -97,7 +97,7 @@ jobs:
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
           t = f = 0; bad = []
-          for p in glob.glob('next/build/test-results/testDebugUnitTest/*.xml'):
+          for p in glob.glob('next/build/test-results/testDebugUnitTest/*.xml') + glob.glob('wear/build/test-results/testDebugUnitTest/*.xml'):
               r = ET.parse(p).getroot(); t += int(r.get('tests')); f += int(r.get('failures')) + int(r.get('errors'))
               for c in r.iter('testcase'):
                   for e in list(c.findall('failure')) + list(c.findall('error')):
@@ -118,6 +118,9 @@ jobs:
           FILE="siren-$VER-b$CODE-$SHA.apk"
           SUMMARY=$(git log -1 --no-merges --format=%s HEAD | tr '\t' ' ')
           cp next/build/outputs/apk/fast/next-fast.apk /tmp/next.apk
+          # the watch app of the same build and key (docs/WATCH_PLAN.md 6); no row of its own in index.tsv
+          WATCH="siren-watch-$VER-b$CODE-$SHA.apk"
+          cp wear/build/outputs/apk/fast/wear-fast.apk /tmp/watch.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git sparse-checkout set --no-cone /next/index.tsv
@@ -126,12 +129,14 @@ jobs:
             git checkout -q -f -B u1-shots FETCH_HEAD
             mkdir -p next
             cp /tmp/next.apk "next/$FILE"
+            cp /tmp/watch.apk "next/$WATCH"
             printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$CODE" "$VER" "$SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$FILE" "$SUMMARY" >> next/index.tsv
-            git add -f --sparse "next/$FILE" next/index.tsv
+            git add -f --sparse "next/$FILE" "next/$WATCH" next/index.tsv
             git commit -q -m "Siren Next: CI test APK $VER (build $CODE) for $SHA"
             git push -q origin u1-shots && break
             sleep $((i * 3))
           done
           echo "::notice::Siren Next $VER -> https://github.com/IHAIVAL/siren/raw/u1-shots/next/$FILE"
+          echo "::notice::Siren watch app -> https://github.com/IHAIVAL/siren/raw/u1-shots/next/$WATCH"
           CERT=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs /tmp/next.apk | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
           echo "::notice::test build signer SHA-256 $CERT"

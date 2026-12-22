@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Siren (테스트)</string>
+    <string name="play">재생</string>
+    <string name="pause">일시정지</string>
+    <string name="next">다음 곡</string>
+    <string name="previous">이전 곡</string>
+    <string name="like">좋아요</string>
+    <string name="unlike">좋아요 취소</string>
+    <string name="lyrics">가사</string>
+    <string name="volume">음량 %1$d</string>
+    <string name="volume_none">이 기기의 음량은 조절할 수 없습니다</string>
+    <string name="connecting">폰에 연결하는 중</string>
+    <string name="no_phone">폰과 연결되어 있지 않습니다</string>
+    <string name="no_siren">폰에 Siren이 없습니다</string>
+    <string name="no_answer">폰에서 Siren을 열어 주세요</string>
+    <string name="nothing">재생 중인 곡이 없습니다</string>
+    <string name="no_lyrics">가사가 없습니다</string>
+</resources>
