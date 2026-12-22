@@ -4,6 +4,8 @@
     <string name="snd_song_fmt">曲: %1$s</string>
     <string name="snd_song_web">ウェブプレーヤー基準</string>
     <string name="snd_song_unknown">曲: 再生中のデバイスのSpotify音質設定に従う</string>
+    <string name="quality_by_app">Spotifyアプリの設定に従う</string>
+    <string name="quality_remote">%1$sのリモコン</string>
     <string name="snd_output_fmt">出力: %1$s</string>
     <string name="snd_kind_bt">Bluetooth</string>
     <string name="snd_kind_usb">USB</string>

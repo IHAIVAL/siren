@@ -540,6 +540,12 @@ object PlateauRows {
     /** b83 item 1: the gap after the artist's name and the least room the quality is drawn in (dp). */
     const val QUALITY_GAP = 8f
     const val QUALITY_MIN = 36f
+    /**
+     * On a remote (user 12-23 "리모컨인건 구분 가능해야해") a long artist's name leaves the quality this much of its row (at
+     * most [QUALITY_REMOTE_SHARE] of it): its remote mark and a word always show.
+     */
+    const val QUALITY_REMOTE = 64f
+    const val QUALITY_REMOTE_SHARE = 0.4f
 
     /** The raised block starts this far under the status bar; the sheet's head (the strip) [SHEET_TOP] under it (old sheetTop). */
     const val MINI_TOP = 4f

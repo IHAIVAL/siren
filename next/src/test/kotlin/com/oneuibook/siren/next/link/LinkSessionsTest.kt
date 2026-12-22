@@ -9,6 +9,7 @@ import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.Playback
 import com.oneuibook.siren.next.state.Progress
+import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.RepeatMode
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
@@ -97,6 +98,39 @@ class LinkSessionsTest {
         assertEquals(OutputDevice("bbbbbbbb2", "탭 S10+", OutputDevice.Kind.SIREN, "TABLET"), v.output)
         assertTrue(v.output.remote)
         assertEquals(1f, v.progress.open)    // the layout is this device's own
+    }
+
+    /** The playing song's quality for the remotes: only while the session's song is the one the figures are of. */
+    @Test fun theStateCarriesThePlayingSongsQualityOnly() {
+        val aac = Quality("AAC", 130, 0, 44.1f)
+        val st = PlayerState(track = ytmSong.track(), fileQuality = aac)
+        val s = LinkSessions.device(listOf(file(1, "밤편지"), ytmSong), 1, st, 0, 0, "me000001", false)!!
+        assertNull(s.quality)
+        assertEquals(aac, LinkSessions.withQuality(s, st).quality)
+        assertNull("not read yet", LinkSessions.withQuality(s, st.copy(fileQuality = null)).quality)
+        // (the queue stands on the next song, the store still on the last one: its figures do not go with it)
+        assertNull(LinkSessions.withQuality(s.copy(index = 0), st).quality)
+        val f = file(1, "밤편지")
+        val flac = Quality("FLAC", 900, 16, 44.1f)
+        assertEquals(flac, LinkSessions.withQuality(s.copy(index = 0), PlayerState(track = f.track(), fileQuality = flac)).quality)
+        // Spotify in Siren's own player: the web player's; on a speaker: not known
+        val web = PlayerState(track = sp("a"))
+        val w = LinkSessions.spotify(web, 0, 0, "me000001")!!
+        assertEquals(Quality.SPOTIFY_WEB, LinkSessions.withQuality(w, web).quality)
+        assertNull(LinkSessions.withQuality(w, web.copy(output = OutputDevice("x", "Speaker", OutputDevice.Kind.CONNECT))).quality)
+    }
+
+    @Test fun aRemoteShowsTheQualityOfThisSongOnly() {
+        val peer = Peer("bbbbbbbb2", "RogAlly", "PC")
+        val flac = Quality("FLAC", 0, 24, 44.1f)
+        val s = LinkSession(LinkSession.DEVICE, songs = listOf(LinkSessions.song(file(5, "밤편지")), LinkSessions.song(ytmSong)), quality = flac)
+        val own = PlayerState(track = ytmSong.track(), fileQuality = Quality("AAC", 130))
+        val v = LinkSessions.view(own, s, peer, 0, 0)
+        assertEquals(flac, Quality.of(v))
+        // (the next song, nothing said of it yet)
+        assertNull(Quality.of(LinkSessions.view(v, s.copy(index = 1, quality = null), peer, 0, 0)))
+        // (the same song said without one)
+        assertNull(Quality.of(LinkSessions.view(v, s.copy(quality = null), peer, 0, 0)))
     }
 
     @Test fun thePinKeepsTheRemoteViewOverLocalWrites() {
