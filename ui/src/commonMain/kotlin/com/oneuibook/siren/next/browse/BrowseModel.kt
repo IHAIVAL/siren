@@ -278,6 +278,9 @@ class BrowseModel(
     /** The account popup's places: every source as one, then [sources]. */
     val modes = BrowseMode.entries.toList()
 
+    /** The account picture's swipe between [sources]; kept here because the page it is on changes with the source. */
+    val accountSwipe = AccountSwipe({ sources.size }, { sources.indexOf(source) }) { pickSource(sources[it]) }
+
     var tab by mutableStateOf(Tab.HOME)
     /** Bumped by pull to refresh: the pages load again from Spotify. */
     var refresh by mutableStateOf(0)
