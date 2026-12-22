@@ -2,6 +2,36 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## Rust 코어 RC1: 곡 매칭과 가사 규칙 (2026-12-22, 브랜치 `claude/project-thread-my3qea`, 3.8.3 `12bb0df` 위)
+
+사용자 19:57 KST "ㅇㅇ 개시". 화면에 보이는 변화는 없어야 정상. `next/VERSION`은 올리지 않음(3.9.0 다음 빌드에 들어감). 새 검색 화면과 Canvas 파일은 건드리지 않음
+(`browse/YtmSearch.kt`만 한 줄: 없어진 인자를 뺌).
+
+- 라이브러리(사용자 카드 21:04 KST "세 개 다 넣기"): regex 1.13.2(regex-syntax 포함), unicode-normalization 0.1.26, quick-xml 0.43.0.
+- 옮긴 것: 같은 곡 찾기(`UnifiedPlaylists`, `YtmMatch`, `YtmFallback`, `YtmHandoff`의 규칙, `KanaReading`), 가사(`LyricsText`, `SyncPick`, `MoreSync`, `Ttml`, `Pairs`, `Fill`,
+  `Romaji`, `LyricsTitle`, `LyricsBorrow`, `LyricsTimeline`의 규칙). 크레이트 `siren-text`(글자·숫자·org.json 읽기), `siren-match`, `siren-lyrics`, 테스트용 `siren-golden`. 코어 0.2.0.
+  앱의 Kotlin은 같은 이름의 껍데기로 남아 코어를 부름(약 2,000줄이 300줄로). 옛 구현과 스위치는 없음.
+- 아직 Kotlin: 가사 받아 오기와 응답 읽기(RC5), 저장 형식 `LyricsJson`(RC2), 지금 줄 찾기(`Lyrics.lineAt`, `LyricsTimeline.slot`: 매 프레임 부르는 것이라 경계를 넘지 않음), 한 줄짜리 글자 검사.
+- **RC1 목록에서 뺀 것(제안: RC5·RC6에서 그것을 쓰는 코드와 함께)**: `SpotifyMapping`·`SpotifyOpenMap`·`YtmCatalog`의 JSON 읽기, `LinkWire`·`LinkCrypto`·`LinkCode`(암호 라이브러리 승인도 필요).
+- 통합 모드 U0의 새 매칭 규칙은 넣지 않음. 답은 이상한 것까지 지금 그대로(`golden/README.md`).
+- PC 테스트와 휴대폰에서 답이 갈리던 10개(`노래cover` 등, 정규식의 유니코드 차이)는 이제 어디서나 휴대폰 답. golden의 `onPhone` 칸은 없앰.
+- 옛 Kotlin과 나란히 돌린 비교: golden 입력을 무작위로 바꾼 약 390만 건(끝난 뒤 비교용 코드는 지움). 찾아서 고친 것: 끊긴 TTML 파일, 곡 시작 전의 마지막 줄 끝, JSON 숫자의 다른 문자 숫자, TTML 이름 규칙(golden에 5개 추가).
+  남긴 차이(실제 곡에서는 나오지 않음): `<?xml …?>` 머리가 깨졌거나 이름공간을 두 번 적거나 `&#0;`이 든 TTML, 다른 문자에 붙은 그리스 문자 Σ의 소문자, 이모지 가운데에서 잘린 로그 글.
+- 속도(클라우드 JVM, 최적화한 코어, golden 입력 하나당 경계를 넘는 값 포함): 대부분 전보다 5~40µs 더 걸림(짧은 규칙은 경계를 넘는 값이 전부). 무거운 것은 비슷하거나 빠름:
+  TTML 53 → 34µs, Apple 가사 고르기 127 → 70µs, 폴백 곡 고르기 87 → 78µs, 페이지 줄 맞추기 85 → 135µs. 목록에서 곡을 찾을 때는 한 번에 묶어 물음(`sameSongs`). 실기기에서는 재지 않음.
+- 크기(릴리스 APK, 서명 전, 같은 컴퓨터): 31,606,247 → 32,389,215바이트, **+782,968바이트(+2.5%)**. `libsiren_ffi.so` 압축 200 → 933KB(풀면 430 → 2,215KB: 정규식 엔진과 유니코드 표가 대부분),
+  dex +51KB. R8을 거친 dex에 바인딩 함수가 모두 남은 것을 확인.
+- 테스트: 단위 1,905개 실패 0(네트워크 18개 건너뜀. 3.8.3과 같은 수), Rust 65개(golden 49개 파일 포함) 통과, fmt·clippy 깨끗함. 지운 테스트 없음. 없어진 함수를 부르던 6개 파일은 같은 기대값을 남은 함수로 확인.
+- 3.9.0(`48891b1`)과 합쳐 본 것(올리지 않음): 코드 충돌 없음(이 파일만 둘 다 남기면 됨). 합친 코드에서 관련 단위 테스트 661개와 동작 테스트 58개 모두 실패 0.
+  `SharedCopyPageTest`는 클라우드 세션에서 끝나지 않음: 3.8.3(`12bb0df`)도 같아 환경 문제이고, 합쳐 본 사본에서만 `Frames.pace()`를 먼저 불러(`AlbumPageTest`도) 돌림.
+- 클라우드 세션(메모리 15GB)에서 릴리스 빌드와 단위 테스트를 같이 돌리면 테스트 프로세스가 메모리 부족으로 죽음(종료 137). 차례로 돌릴 것.
+
+[실기기] 확인할 것(결과 전에는 RC1 완료 아님):
+- [ ] 가사가 전과 같은 줄·같은 시각: 일본어 곡(번역 + 한글 발음), Apple Music의 단어별 가사, 한국어 LRC 곡, 웹 페이지 가사가 붙은 곡, 라이브나 리마스터에 원곡 가사를 빌린 곡
+- [ ] 폴백 모드에서 전과 같은 곡이 잡힘(일본어 제목, "Live"·"Remix"가 붙은 곡 포함)
+- [ ] 공용 플레이리스트에서 기기 음악과 Spotify 곡이 전과 같이 이어짐, YouTube Music 곡의 "Spotify에서 열기"가 같은 곡
+- [ ] 설정 > 정보에 "코어 버전 (Rust)" 0.2.0
+
 ## 3.8.3: Canvas의 마지막 분할선이 버튼과 그 아래 요소의 중앙에 (2026-12-22, 브랜치 `claude/project-thread-fvl0i9`, 3.8.2 `4d6a88a` 위)
 
 - 사용자 12-22 17:56 KST: "분할선 말인데 버튼 아래보단 그 아래요소와의 중앙점이 더 맞지 않나". 17:56 "그럼 배포를 3.8.3으로"(정식판에 이것만 추가).
@@ -2278,6 +2308,7 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 | Rust | 1.100.1 | static.rust-lang.org 안정판 채널(2026-11-25), `core/rust-toolchain.toml` (12-22 RC0) |
 | NDK | 28.2.13676358 | AGP 9.5의 기본값, `ndkVersion` (12-22 RC0) |
 | UniFFI, JNA, cargo-ndk | 0.33.0, 5.19.1, 4.1.2 | crates.io, Maven Central (12-22 RC0) |
+| regex, regex-syntax, unicode-normalization, quick-xml | 1.13.2, 0.8.12, 0.1.26, 0.43.0 | crates.io (12-22 RC1) |
 | JUnit | 4.13.2 | Maven Central |
 | Robolectric | 4.18.1 | Maven Central 최신 안정판. 테스트는 `@Config(sdk = 34)` |
 
