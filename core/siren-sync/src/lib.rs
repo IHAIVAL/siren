@@ -6,6 +6,7 @@ pub mod entry;
 pub mod merge;
 pub mod playlists;
 pub mod recap;
+pub mod send;
 pub mod sending;
 pub mod servers;
 
@@ -14,6 +15,6 @@ pub use entry::{Entry, Playlist};
 use std::cmp::Ordering;
 
 /// Kotlin's order of texts: by UTF-16 unit. (Two devices must agree on it, and one may still run the Kotlin.)
-fn in_order(a: &str, b: &str) -> Ordering {
+pub fn in_order(a: &str, b: &str) -> Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }

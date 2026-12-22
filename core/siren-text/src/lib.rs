@@ -4,6 +4,7 @@
 
 pub mod json;
 pub mod number;
+pub mod web;
 
 pub use regex;
 use regex::Regex;

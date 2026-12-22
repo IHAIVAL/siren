@@ -14,6 +14,7 @@ use crate::shell::{Setting, Settings, crossfade_ms, pause_fade_ms};
 use crate::state::{Output, OutputKind, Place, PlaceKind, Playback, Repeat, State, Track};
 use crate::store::Store;
 use siren_text::json::{Object, Value};
+use siren_text::web;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::*};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -269,25 +270,13 @@ fn local(id: &str) -> &str {
     id.split_once(':').map_or("", |(_, l)| l)
 }
 
-fn encoded(s: &str) -> String {
-    let mut o = String::with_capacity(s.len());
-    for b in s.bytes() {
-        match b {
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'.' | b'-' | b'*' | b'_' => o.push(char::from(b)),
-            b' ' => o.push('+'),
-            _ => o.push_str(&format!("%{b:02X}")),
-        }
-    }
-    o
-}
-
 fn with_device(path: &str, id: Option<&str>) -> String {
     match id {
         None => path.to_owned(),
         Some(id) => format!(
             "{path}{}device_id={}",
             if path.contains('?') { '&' } else { '?' },
-            encoded(id)
+            web::encode(id)
         ),
     }
 }
@@ -1509,7 +1498,10 @@ impl Spotify {
         };
         let volume = pct.clamp(0, 100);
         let now = self.clock();
-        let path = format!("/me/player/volume?volume_percent={volume}&device_id={}", encoded(&d.id));
+        let path = format!(
+            "/me/player/volume?volume_percent={volume}&device_id={}",
+            web::encode(&d.id)
+        );
         {
             let mut v = self.vars();
             v.reported = Some(Device { volume, ..d });

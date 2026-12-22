@@ -1,7 +1,6 @@
 //! The shared playlists and the app's likes (siren-sync).
 
 use crate::hold;
-use siren_sync::merge::{self, Doc};
 use siren_sync::playlists::{Done, News, Now, Playlists};
 use siren_sync::{Entry, Playlist};
 use siren_text::json;
@@ -88,15 +87,6 @@ pub struct PlaylistDone {
     pub news: Option<PlaylistNews>,
 }
 
-/// A playlist as the user's other devices are sent it.
-#[derive(uniffi::Record)]
-pub struct PlaylistDoc {
-    pub id: String,
-    pub playlist: Option<WholePlaylist>,
-    pub dropped_at: i64,
-    pub spotify: String,
-}
-
 /// (the songs go beside it)
 fn head(p: Playlist) -> PlaylistHead {
     PlaylistHead {
@@ -155,7 +145,7 @@ fn news(n: News) -> PlaylistNews {
     }
 }
 
-fn done(d: Done) -> PlaylistDone {
+pub(crate) fn done(d: Done) -> PlaylistDone {
     PlaylistDone {
         ok: d.ok,
         count: d.count as u32,
@@ -168,7 +158,7 @@ fn done(d: Done) -> PlaylistDone {
 /// files/unified_playlists_v1.json: what is in it, and every change.
 #[derive(uniffi::Object)]
 pub struct PlaylistFile {
-    lists: Mutex<Playlists>,
+    lists: Arc<Mutex<Playlists>>,
     first: Mutex<Option<News>>,
 }
 
@@ -179,7 +169,7 @@ impl PlaylistFile {
     pub fn open(dir: String, now: Now) -> Arc<PlaylistFile> {
         let (lists, first) = Playlists::open(dir, &now);
         Arc::new(PlaylistFile {
-            lists: Mutex::new(lists),
+            lists: Arc::new(Mutex::new(lists)),
             first: Mutex::new(Some(first)),
         })
     }
@@ -232,17 +222,11 @@ impl PlaylistFile {
     pub fn move_track(&self, id: String, from: u32, to: u32, now: Now) -> PlaylistDone {
         done(hold(&self.lists).move_track(&id, from as usize, to as usize, &now))
     }
+}
 
-    pub fn sync_ids(&self) -> Vec<String> {
-        hold(&self.lists).sync_ids()
-    }
-
-    pub fn dropped_at(&self, id: String) -> i64 {
-        hold(&self.lists).dropped_at(&id)
-    }
-
-    pub fn apply(&self, id: String, p: Option<WholePlaylist>, dropped_at: i64, now: Now) -> PlaylistDone {
-        done(hold(&self.lists).apply(&id, p.map(playlist), dropped_at, &now))
+impl PlaylistFile {
+    pub(crate) fn lists(&self) -> Arc<Mutex<Playlists>> {
+        self.lists.clone()
     }
 }
 
@@ -264,38 +248,4 @@ pub fn playlist_json(p: WholePlaylist) -> String {
 #[uniffi::export]
 pub fn playlist_of(text: String) -> Option<WholePlaylist> {
     Playlist::from_json(&json::read(&text).ok()?).map(whole)
-}
-
-fn doc(d: PlaylistDoc) -> Doc {
-    Doc {
-        id: d.id,
-        playlist: d.playlist.map(playlist),
-        dropped_at: d.dropped_at,
-        spotify: d.spotify,
-    }
-}
-
-fn written(d: Doc) -> PlaylistDoc {
-    PlaylistDoc {
-        id: d.id,
-        playlist: d.playlist.map(whole),
-        dropped_at: d.dropped_at,
-        spotify: d.spotify,
-    }
-}
-
-#[uniffi::export]
-pub fn playlist_doc_json(d: PlaylistDoc) -> String {
-    doc(d).json().written()
-}
-
-#[uniffi::export]
-pub fn playlist_doc_of(text: String) -> Option<PlaylistDoc> {
-    Doc::from_json(&json::read(&text).ok()?).map(written)
-}
-
-/// Two copies of one playlist's document put together.
-#[uniffi::export]
-pub fn playlist_docs_merge(a: PlaylistDoc, b: PlaylistDoc) -> PlaylistDoc {
-    written(merge::docs(&doc(a), &doc(b)))
 }
