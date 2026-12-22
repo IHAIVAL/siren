@@ -20,7 +20,8 @@ jobs:
           java-version: '21'
       - name: The build
         run: |
-          $f = Invoke-RestMethod -Headers @{ Authorization = "Bearer ${{ github.token }}" } "https://api.github.com/repos/${{ github.repository }}/contents/pc?ref=u1-shots" | Where-Object name -like '*df3d61c.zip'
+          $all = Invoke-RestMethod -Headers @{ Authorization = "Bearer ${{ github.token }}" } "https://api.github.com/repos/${{ github.repository }}/contents/pc?ref=u1-shots"
+          $f = $all | Where-Object name -like '*df3d61c.zip'
           Invoke-WebRequest $f.download_url -OutFile b.zip; 7z x b.zip -ob | Out-Null
           $a = (Get-ChildItem b -Recurse -Filter SirenPc.cfg).Directory.Parent.FullName
           Get-Content $a\app\SirenPc.cfg
