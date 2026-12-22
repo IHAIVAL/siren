@@ -277,7 +277,7 @@ object SpotifyOpenMap {
             .put("duration_ms", t.optJSONObject("duration")?.optLong("totalMilliseconds") ?: 0L)
             .put("explicit", "EXPLICIT" == t.optJSONObject("contentRating")?.optString("label"))
             .put("artists", artistRefs(t.optJSONObject("artists")))
-        // (2.10.2: only when the web player says; a row without it says nothing, ListFallback.plays)
+        // (2.10.2: only when the web player says; a row without it says nothing, siren-play's list.rs)
         t.optJSONObject("playability")?.takeIf { it.has("playable") }?.let { o.put("is_playable", it.optBoolean("playable", true)) }
         if (t.has("trackNumber")) o.put("track_number", t.optInt("trackNumber"))
         if (t.has("discNumber")) o.put("disc_number", t.optInt("discNumber"))

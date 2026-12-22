@@ -301,17 +301,23 @@ impl Brain {
         self.shell.ahead(&now, next.map(|s| &**s));
     }
 
+    /// The `idx`-th of `list` was picked and can't be played now: said, and true. A shuffle starts from another of its songs
+    /// instead, when it has one that can.
+    pub(crate) fn phone_refuses(&self, list: &[PhoneSong], idx: i32, shuffled: bool) -> bool {
+        let Some(s) = usize::try_from(idx).ok().and_then(|i| list.get(i)) else {
+            return false;
+        };
+        let refuses = !self.shell.playable(s) && !(shuffled && list.iter().any(|s| self.shell.playable(s)));
+        if refuses {
+            self.shell.say_unreachable();
+        }
+        refuses
+    }
+
     /// `list` from its `idx`-th song. `key`, `title`: the album or artist it is played from. `shuffled`: with shuffle
     /// switched on.
-    pub fn phone_play(
-        &mut self,
-        list: Vec<Arc<PhoneSong>>,
-        idx: i32,
-        key: Option<&str>,
-        title: &str,
-        shuffled: bool,
-    ) -> Flow {
-        let Some(first) = list.first() else { return Flow::Done };
+    pub fn phone_play(&mut self, list: Vec<Arc<PhoneSong>>, idx: i32, key: Option<&str>, title: &str, shuffled: bool) {
+        let Some(first) = list.first() else { return };
         if shuffled {
             self.store.update(|s| s.shuffle = true);
         }
@@ -333,8 +339,8 @@ impl Brain {
     }
 
     /// A YouTube Music song's radio: `seed` plays, its radio's songs follow, page by page as they run out.
-    pub fn phone_play_radio(&mut self, seed: Arc<PhoneSong>, name: &str) -> Flow {
-        let Some(id) = seed.ytm.clone() else { return Flow::Done };
+    pub fn phone_play_radio(&mut self, seed: Arc<PhoneSong>, name: &str) {
+        let Some(id) = seed.ytm.clone() else { return };
         let key = format!("{RADIO_PREFIX}{id}");
         let cur = self.phone.current().filter(|c| c.ytm.as_ref() == Some(&id));
         let (true, Some(cur), Some(_)) = (self.phone_owns(), cur, self.phone.voice) else {
@@ -350,7 +356,6 @@ impl Brain {
         self.show_list(true);
         self.save(true);
         self.maybe_extend();
-        Flow::Done
     }
 
     /// `song` goes right after the playing one. Nothing changes when this player is not the one playing.
@@ -388,7 +393,7 @@ impl Brain {
     /// whose own queue goes on, or for files.
     fn maybe_extend(&mut self) {
         let Some(cur) = self.phone.current() else { return };
-        if !self.shell.has_radio() || cur.ytm.is_none() || self.phone.radio_asking || self.shell.foreign() {
+        if !self.shell.has_radio() || cur.ytm.is_none() || self.phone.radio_asking || self.foreign() {
             return;
         }
         let radio = self.phone.is_radio();
@@ -405,9 +410,9 @@ impl Brain {
     }
 
     /// The songs asked for by [`crate::Shell::ask_radio`] and the next page's token.
-    pub fn phone_radio(&mut self, ticket: u64, songs: Vec<PhoneSong>, cont: Option<String>) -> Flow {
+    pub fn phone_radio(&mut self, ticket: u64, songs: Vec<PhoneSong>, cont: Option<String>) {
         if ticket != self.phone.list_gen {
-            return Flow::Done;
+            return;
         }
         let p = &mut self.phone;
         p.radio_asking = false;
@@ -419,7 +424,7 @@ impl Brain {
         let add: Vec<_> = new.take(RADIO_TAKE).map(Arc::new).collect();
         let wait = std::mem::take(&mut p.play_on_radio);
         if add.is_empty() {
-            return Flow::Done;
+            return;
         }
         if !p.is_radio() {
             p.auto.extend(add.iter().filter_map(|s| s.ytm.clone()));
@@ -437,7 +442,6 @@ impl Brain {
             self.save(true);
             self.phone_queue_changed();
         }
-        Flow::Done
     }
 
     fn shuffle_rest(&mut self) {
@@ -488,9 +492,9 @@ impl Brain {
     }
 
     /// Plays the queue's song from `seek_to`; not `play`: it stands there.
-    fn phone_start(&mut self, seek_to: i64, play: bool) -> Flow {
+    fn phone_start(&mut self, seek_to: i64, play: bool) {
         let Some(t) = self.phone.current() else {
-            return Flow::Done;
+            return;
         };
         if play {
             self.shell.take_over();
@@ -500,7 +504,7 @@ impl Brain {
         if !self.shell.open(v, &t) {
             self.announce(&t, seek_to, false);
             self.shell.say_failed();
-            return Flow::Done;
+            return;
         }
         self.phone.voice = Some(v);
         self.phone.unready = Some(v);
@@ -515,7 +519,6 @@ impl Brain {
             watch: self.phone.watch_gen,
         };
         self.prepare(v, role, seek_to, play);
-        Flow::Done
     }
 
     fn prepare(&mut self, v: u64, role: Role, seek_to: i64, play: bool) {
@@ -691,7 +694,8 @@ impl Brain {
                 if let Some(y) = cur.as_ref().and_then(|c| c.ytm.as_ref()) {
                     self.shell.forget_stream(y);
                 }
-                return self.phone_start(at, was_playing);
+                self.phone_start(at, was_playing);
+                return Flow::Done;
             }
             // (broken again at its place: held there, paused, never skipped)
             if ready || self.phone.retried.as_ref() == Some(stream) {
@@ -782,7 +786,7 @@ impl Brain {
     }
 
     /// The song is over and no other queue takes it.
-    pub fn phone_go_on(&mut self) -> Flow {
+    pub fn phone_go_on(&mut self) {
         let repeat = self.wanted_repeat();
         if repeat == Repeat::One {
             return self.phone_start(0, true);
@@ -796,7 +800,7 @@ impl Brain {
         if repeat == Repeat::All {
             // (songs are left, none of them can be played now)
             self.stop_here();
-        } else if last_ytm && self.shell.has_radio() && !self.shell.foreign() && (self.phone.is_radio() || autoplay) {
+        } else if last_ytm && self.shell.has_radio() && !self.foreign() && (self.phone.is_radio() || autoplay) {
             // (its up-next was asked for when this last song started; still on its way, it plays when it comes)
             self.stop_here();
             self.phone.play_on_radio = true;
@@ -806,17 +810,16 @@ impl Brain {
             let mut rest: Vec<_> = self.shell.library().into_iter().map(Arc::new).collect();
             if rest.is_empty() {
                 self.stop_here();
-                return Flow::Done;
+                return;
             }
             let draws = self.shell.draws(rest.len());
             shuffle(&mut rest, &draws);
             self.phone.index = self.phone.queue.len();
             self.phone.queue_mut().extend(rest);
-            return self.phone_start(0, true);
+            self.phone_start(0, true);
         } else {
             self.stop_here();
         }
-        Flow::Done
     }
 
     /// Paused at `at` with no voice: ▶ opens the song there again.
@@ -905,7 +908,7 @@ impl Brain {
         }
     }
 
-    pub fn phone_toggle(&mut self) -> Flow {
+    pub fn phone_toggle(&mut self) {
         self.phone.play_on_radio = false;
         // (a pause while the incoming song is still opening pauses the song that sounds)
         if self.shown_playing() {
@@ -913,11 +916,11 @@ impl Brain {
         }
         let Some(v) = self.phone.voice else {
             let Some(cur) = self.phone.current() else {
-                return Flow::Done;
+                return;
             };
             if !self.shell.playable(&cur) {
                 self.shell.say_unreachable();
-                return Flow::Done;
+                return;
             }
             return self.phone_start(self.position_now(), true);
         };
@@ -941,44 +944,43 @@ impl Brain {
             self.ensure_ticker();
         }
         self.phone_sync();
-        Flow::Done
     }
 
-    pub fn phone_next(&mut self) -> Flow {
+    pub fn phone_next(&mut self) {
         if self.phone.queue.is_empty() {
-            return Flow::Done;
+            return;
         }
         self.phone.play_on_radio = false;
         self.go_to(self.following(true))
     }
 
     /// The song at `to` plays; None: none can be had.
-    fn go_to(&mut self, to: Option<usize>) -> Flow {
+    fn go_to(&mut self, to: Option<usize>) {
         let Some(to) = to else {
             self.shell.say_unreachable();
-            return Flow::Done;
+            return;
         };
         self.phone.index = to;
         self.phone_start(0, true)
     }
 
     /// ⏮: past three seconds back to the start, else the song before.
-    pub fn phone_previous(&mut self) -> Flow {
+    pub fn phone_previous(&mut self) {
         if self.phone.queue.is_empty() {
-            return Flow::Done;
+            return;
         }
         if self.position_now() > 3000 {
             self.phone_seek(0);
-            return Flow::Done;
+            return;
         }
         self.phone_previous_track()
     }
 
     /// The song before, wherever this one is.
-    pub fn phone_previous_track(&mut self) -> Flow {
+    pub fn phone_previous_track(&mut self) {
         let n = self.phone.queue.len();
         if n == 0 {
-            return Flow::Done;
+            return;
         }
         let to = (1..=n)
             .map(|i| (self.phone.index + n - i) % n)
@@ -1015,11 +1017,11 @@ impl Brain {
     }
 
     /// Jumps to the `i`-th of the songs after this one.
-    pub fn phone_jump(&mut self, i: i32) -> Flow {
-        let Ok(i) = usize::try_from(i) else { return Flow::Done };
+    pub fn phone_jump(&mut self, i: i32) {
+        let Ok(i) = usize::try_from(i) else { return };
         let to = self.phone.index + 1 + i;
         if to >= self.phone.queue.len() {
-            return Flow::Done;
+            return;
         }
         self.go_to(self.can_play(to).then_some(to))
     }
@@ -1101,7 +1103,7 @@ impl Brain {
     /// The song that follows the playing one by itself; None when there is none to start early: repeat-one starts the song
     /// again, the sleep timer stops after this one, and what comes after the list is picked when it has run out.
     pub fn phone_next_index(&self) -> Option<usize> {
-        if self.phone.queue.is_empty() || self.shell.holds_next() {
+        if self.phone.queue.is_empty() || self.holds_next() {
             return None;
         }
         match self.wanted_repeat() {
@@ -1329,9 +1331,9 @@ impl Brain {
 
     // ---- focus and pulled-out headphones
 
-    pub fn phone_focus(&mut self, change: Focus) -> Flow {
+    pub fn phone_focus(&mut self, change: Focus) {
         if !self.phone_owns() {
-            return Flow::Done;
+            return;
         }
         let resume_on = self.shell.flag("resume_after_focus", true);
         match focus_action(change, self.shown_playing(), self.phone.resume_on_gain, resume_on) {
@@ -1341,12 +1343,11 @@ impl Brain {
             }
             Some(FocusAction::Resume) => {
                 self.phone.resume_on_gain = false;
-                return self.phone_toggle();
+                self.phone_toggle();
             }
             None if change == Focus::Loss => self.phone.resume_on_gain = false,
             None => {}
         }
-        Flow::Done
     }
 
     /// Headphones pulled out: the song shouldn't come out of the speaker.

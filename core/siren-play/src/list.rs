@@ -105,6 +105,8 @@ pub struct ListFallback {
     pending_at: i64,
     pending_dir: i32,
     pending_exact: bool,
+    /// The song the player showed when the last play was asked.
+    before: Option<String>,
     cur: String,
     cur_at: i32,
     cur_pos: i64,
@@ -133,6 +135,7 @@ impl Default for ListFallback {
             pending_at: 0,
             pending_dir: 0,
             pending_exact: true,
+            before: None,
             cur: String::new(),
             cur_at: -1,
             cur_pos: 0,
@@ -272,7 +275,14 @@ impl ListFallback {
         self.pending_at = songs.now();
         self.pending_dir = dir;
         self.pending_exact = exact;
+        self.before = None;
         self.dir = 0;
+    }
+
+    /// The song the player shows as a song is asked for ([asked]): still shown, it is not Spotify's answer, unless it is
+    /// that very song.
+    pub fn shown_before(&mut self, uri: Option<String>) {
+        self.before = uri.filter(|u| self.pending_exact && self.uri(self.pending) != Some(u));
     }
 
     /// ⏭ (1) or ⏮ (-1) sent to Spotify: the next song change is the user's, in that direction.
@@ -388,8 +398,9 @@ impl ListFallback {
         let now = songs.now();
         let in_time = now - self.pending_at <= ASK_MS;
         // (a play was just asked and Spotify shows some other song paused: the one it had before the ask, let go when a
-        // stand-in took over. Not its answer yet; the song it starts is.)
-        if self.pending >= 0 && !h.playing && in_time {
+        // stand-in took over, or the one shown at the ask, said to play from the tap on. Not its answer yet; the song it
+        // starts is.)
+        if self.pending >= 0 && in_time && (!h.playing || self.before.as_ref() == Some(&h.uri)) {
             return None;
         }
         let left = std::mem::replace(&mut self.cur, h.uri.clone());

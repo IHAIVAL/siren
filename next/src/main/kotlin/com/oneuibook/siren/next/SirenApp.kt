@@ -12,6 +12,8 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.core.wire
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.output.LocalRoutes
 import com.oneuibook.siren.next.playback.PlaybackService
 import com.oneuibook.siren.next.playback.PlayerControls
@@ -136,7 +138,7 @@ class SirenApp : Application() {
     lateinit var tempo: com.oneuibook.siren.next.playback.TrackBpm
         private set
     /** The sleep timer (⋮ > 슬립 타이머, the account popup's tile): pauses, fading the in-app player out first. */
-    val sleep by lazy { com.oneuibook.siren.next.playback.SleepTimer(store, { play.toggle() }, { k -> play.setLevel(k) { SpotifyWebDevice.setLevel(it) } }, main) }
+    val sleep: com.oneuibook.siren.next.playback.SleepTimer get() = play.sleep
     /** On-device music (N11): the library, its player, and the one way to the player's commands for both sources. */
     lateinit var library: com.oneuibook.siren.next.local.LocalLibrary
     /** The user's music servers inside 내 기기 음악 (docs/NETWORK_SOURCES_PLAN.md). */
@@ -153,8 +155,7 @@ class SirenApp : Application() {
     lateinit var playlists: com.oneuibook.siren.next.playlist.UnifiedPlaylists
         internal set
     /** A shared playlist playing: Spotify and on-device songs in one queue (PORT_PLAN 3.2). */
-    lateinit var mixed: com.oneuibook.siren.next.playlist.MixedQueue
-        internal set
+    val mixed: com.oneuibook.siren.next.playlist.MixedQueue get() = play.mixed
     /** The app's likes and playlist adds, sent to Spotify in batches (PORT_PLAN 3.3). */
     lateinit var sync: com.oneuibook.siren.next.spotify.SpotifySync
         internal set
@@ -172,9 +173,6 @@ class SirenApp : Application() {
     private var controller: ListenableFuture<MediaController>? = null
     /** The behaviour tests play on this phone with no media service to bind to (Robolectric answers the bind with no name). */
     internal var noSession = false
-
-    /** 폴백 모드 inside the Spotify list playing. */
-    private lateinit var standIns: com.oneuibook.siren.next.playback.StandIns
 
     /** "Headphones gone" that is only the sound moving to an output picked in Siren (3.8.1): nothing pauses. */
     private fun ownSwitch(): Boolean = ::routes.isInitialized && routes.switching()
@@ -221,6 +219,25 @@ class SirenApp : Application() {
 
     /** A short note on screen, from any thread. */
     private fun say(text: String) { main.post { android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() } }
+
+    /** A play the user asked for that went nowhere says why on screen (b25 failed silently). */
+    private fun sayProblem(p: SpotifyPlayback.Problem) {
+        // (2.0.0 item 30: another phone's or tablet's Siren that did not answer is said as such, with what to do)
+        val sirenThere = (p.code == SpotifyPlayback.TRANSFER_FAILED || p.code == SpotifyPlayback.REMOTE_GONE) &&
+            com.oneuibook.siren.next.spotify.DeviceNames.isSirenName(p.detail)
+        if (sirenThere) say(getString(R.string.play_siren_asleep, p.detail)) else
+        say(when (p.code) {
+            0 -> getString(R.string.play_failed_device)
+            SpotifyPlayback.NO_SOUND -> getString(R.string.play_no_sound, p.detail.ifBlank { getString(R.string.play_no_sound_unknown) })
+            SpotifyPlayback.REMOTE_GONE -> getString(R.string.play_remote_gone, p.detail)
+            SpotifyPlayback.STARTING -> getString(R.string.play_starting)
+            SpotifyPlayback.TRANSFER_FAILED -> playWhy(-1, p.reason, p.message)?.let { getString(R.string.play_transfer_failed_why, p.detail, it) }
+                ?: getString(R.string.play_transfer_failed, p.detail)
+            // (2.0.0 item 24 E4: Spotify's reason in words; an unknown one still shows its code and reason)
+            else -> playWhy(p.code, p.detail, p.message)?.let { getString(R.string.play_failed_why, it) }
+                ?: getString(R.string.play_failed_code, listOf(p.code.toString(), p.detail).filter { it.isNotBlank() }.joinToString(" "))
+        })
+    }
 
     /**
      * Machine translation (old Lyrics.find's last step, off unless an engine is chosen in Settings > Lyrics): only the
@@ -312,11 +329,11 @@ class SirenApp : Application() {
             override fun onState(state: SdkState) {
                 spotify.onSdkState(state)
                 // (0.0.12 feedback C) the player's own next songs at the head of 이어서 재생, before Spotify's queue answers
-                if (::upNext.isInitialized && spotify.inAppActive && !(::mixed.isInitialized && mixed.isActive)) com.oneuibook.siren.next.spotify.SpotifyMapping.trackOf(state)?.let { now ->
+                if (::upNext.isInitialized && spotify.inAppActive && !(::play.isInitialized && mixed.isActive)) com.oneuibook.siren.next.spotify.SpotifyMapping.trackOf(state)?.let { now ->
                     upNext.fromPlayer(now.id, state.next.mapNotNull { com.oneuibook.siren.next.spotify.SpotifyMapping.trackOf(it) })
                 }
                 // (a shared playlist's Spotify song: its end is read here, old UnifiedPlaylist.onSpotifyWebState)
-                main.post { if (::mixed.isInitialized) mixed.onSpotifyState(state.trackId, state.paused, state.positionMs, state.durationMs) { it() } }
+                main.post { if (::play.isInitialized) mixed.onSpotifyState(state.trackId, state.paused, state.positionMs, state.durationMs) }
             }
             override fun onNoState() = spotify.onSdkLost()
             override fun onError(kind: String, message: String) {
@@ -341,24 +358,7 @@ class SirenApp : Application() {
             }
         }
         // a play the user asked for that went nowhere says why on screen (b25 failed silently)
-        spotify.onProblem = onProblem@{ p ->
-            if (::standIns.isInitialized && standIns.refused(p)) return@onProblem
-            // (2.0.0 item 30: another phone's or tablet's Siren that did not answer is said as such, with what to do)
-            val sirenThere = (p.code == SpotifyPlayback.TRANSFER_FAILED || p.code == SpotifyPlayback.REMOTE_GONE) &&
-                com.oneuibook.siren.next.spotify.DeviceNames.isSirenName(p.detail)
-            if (sirenThere) say(getString(R.string.play_siren_asleep, p.detail)) else
-            say(when (p.code) {
-                0 -> getString(R.string.play_failed_device)
-                SpotifyPlayback.NO_SOUND -> getString(R.string.play_no_sound, p.detail.ifBlank { getString(R.string.play_no_sound_unknown) })
-                SpotifyPlayback.REMOTE_GONE -> getString(R.string.play_remote_gone, p.detail)
-                SpotifyPlayback.STARTING -> getString(R.string.play_starting)
-                SpotifyPlayback.TRANSFER_FAILED -> playWhy(-1, p.reason, p.message)?.let { getString(R.string.play_transfer_failed_why, p.detail, it) }
-                    ?: getString(R.string.play_transfer_failed, p.detail)
-                // (2.0.0 item 24 E4: Spotify's reason in words; an unknown one still shows its code and reason)
-                else -> playWhy(p.code, p.detail, p.message)?.let { getString(R.string.play_failed_why, it) }
-                    ?: getString(R.string.play_failed_code, listOf(p.code.toString(), p.detail).filter { it.isNotBlank() }.joinToString(" "))
-            })
-        }
+        spotify.onProblem = { p -> main.post { if (::play.isInitialized) play.problem(p) else sayProblem(p) } }
         // On-device music (old LocalMusic): starting it pauses Spotify, and a Spotify play stops it (PlayRouter)
         library = com.oneuibook.siren.next.local.LocalLibrary(this, io, prefs, finder = Executors.newSingleThreadExecutor { r -> Thread(r, "local-find") })
         net = com.oneuibook.siren.next.net.NetMusic(this, prefs, library)
@@ -407,13 +407,13 @@ class SirenApp : Application() {
                 main.post { done(songs, page?.continuation) }
             }
         }
-        local.endOfSong = { sleep.consumeEndOfSong() }
-        local.holdsNext = { sleep.endOfSong }
-        sleep.onHoldNext = { local.queueChanged() }
         local.onTakeOver = { spotify.yieldToOther() }
-        play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify)
-        standIns = com.oneuibook.siren.next.playback.StandIns(store, local, spotify, play, object : com.oneuibook.siren.next.playback.StandIns.Host {
-            override fun on() = fallbackOn()
+        play = com.oneuibook.siren.next.playback.PlayRouter(local, spotify, object : com.oneuibook.siren.next.playback.PlayRouter.Host {
+            override fun io(job: () -> Unit) = io.execute(job)
+            override fun main(job: () -> Unit) { main.post(job) }
+            override fun say(res: Int, title: String?) = this@SirenApp.say(if (title == null) getString(res) else getString(res, title))
+
+            override fun fallbackOn() = this@SirenApp.fallbackOn()
             override fun product() = if (::browse.isInitialized) browse.profile.value?.product else null
             override fun looksAhead() = !com.oneuibook.siren.next.ci.Ci.on && android.os.Build.FINGERPRINT != "robolectric"
             override fun lookUp(w: com.oneuibook.siren.next.ytm.YtmFallback.Want) = this@SirenApp.lookUp(w)
@@ -424,21 +424,55 @@ class SirenApp : Application() {
                 return runCatching { com.oneuibook.siren.next.browse.Items.item(browse.spotify.get(if (p[1] == "playlist") "/playlists/${p[2]}" else "/albums/${p[2]}")) }.getOrNull()
                     ?.let { it.title to it.image }
             }
-            override fun io(job: () -> Unit) = io.execute(job)
-            override fun main(job: () -> Unit) { main.post(job) }
-            override fun say(res: Int, title: String) = this@SirenApp.say(getString(res, title))
             override fun playedFrom(i: Int) = upNext.playedFrom(i)
-            override fun remote() = ::link.isInitialized && link.remote.on
-            override fun mixed(): com.oneuibook.siren.next.playlist.MixedQueue? = if (this@SirenApp::mixed.isInitialized) this@SirenApp.mixed else null
-        }, SystemClock::elapsedRealtime)
-        scope.launch { store.state.collect { standIns.watch() } }
-        dormant.whenAwake { scope.launch { while (true) { kotlinx.coroutines.delay(1000); standIns.watch() } } }
+            override fun problem(p: SpotifyPlayback.Problem) = sayProblem(p)
+            override fun pageLevel(k: Float) = SpotifyWebDevice.setLevel(k)
+
+            override fun libraryRead() = library.state.value.loaded
+            override fun file(e: Entry) = library.byId()["local:" + e.id] ?: library.songs.firstOrNull { it.uri == e.uri }
+            override fun loggedIn() = auth.loggedIn
+            // (roadmap P3: an ISRC match first, a name match only when the lengths are close)
+            override fun findLocal(e: Entry) = UnifiedPlaylists.best(e,
+                UnifiedPlaylists.sameSongs(e.title, e.artist, library.songs, { it.title }, { it.artist }).filter { local.playable(it) }
+                    .mapNotNull { Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it)) })
+            override fun findOnSpotify(e: Entry, done: (Entry?) -> Unit) {
+                io.execute {
+                    val found = if (!auth.loggedIn) null else runCatching {
+                        val q = if (e.isrc.isNotEmpty()) "isrc:" + e.isrc
+                            else "track:\"" + e.title + "\" artist:\"" + e.artist.split(Regex("\\s*[,&;/]\\s*"))[0] + "\""
+                        val a = browse.spotify.get("/search?type=track&limit=10&q=" + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(q))
+                            .optJSONObject("tracks")?.optJSONArray("items")
+                        // (roadmap P3: every result read, an ISRC match before a name match, and a name match only when the lengths are close)
+                        val found = ArrayList<Entry>()
+                        if (a != null) for (i in 0 until a.length()) {
+                            val o = a.optJSONObject(i) ?: continue
+                            val x = com.oneuibook.siren.next.browse.Items.item(o) ?: continue
+                            val isrc = o.optJSONObject("external_ids")?.optString("isrc").orEmpty()
+                            Entry.fromItem(x)?.copy(isrc = isrc)?.let { found += it }
+                        }
+                        UnifiedPlaylists.best(e, found)
+                    }.getOrNull()
+                    main.post { done(found) }
+                }
+            }
+            // (roadmap P3, user "이름만 같은 곡은 확인 후 재생"): a sheet over the player, yes plays the stand-in
+            override fun confirm(e: Entry, same: Entry, answer: (Boolean) -> Unit) {
+                browse.menu.ask(com.oneuibook.siren.next.browse.ItemMenu.Ask(
+                    title = getString(R.string.upl_ask_title),
+                    subtitle = getString(R.string.upl_ask_subtitle, same.title, same.artist),
+                    art = same.art.ifEmpty { e.art }.ifEmpty { null },
+                    yes = getString(if (same.local) R.string.upl_ask_yes_local else R.string.upl_ask_yes_spotify),
+                    no = getString(R.string.upl_ask_no), answer = answer))
+            }
+        })
+        scope.launch { store.state.collect { play.watch() } }
+        dormant.whenAwake { scope.launch { while (true) { kotlinx.coroutines.delay(1000); play.watch() } } }
         // (old PlaybackGuard, PORT_PLAN P1: unplugged headphones pause Spotify in Siren's own player too)
         runCatching {
             registerReceiver(object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: Context, i: android.content.Intent) {
                     if (i.action == android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY && !ownSwitch())
-                        play.onNoisy(prefs.getBoolean(com.oneuibook.siren.next.local.LocalPlayback.PREF_UNPLUG, true), store.value.playback.playing)
+                        play.onNoisy(prefs.getBoolean(com.oneuibook.siren.next.local.LocalPlayback.PREF_UNPLUG, true))
                 }
             }, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         }
@@ -740,12 +774,10 @@ class SirenApp : Application() {
                 lyricOffsets.follow(listOfNotNull(s.track?.id) + s.upNext.take(1).map { it.id })
                 // (a shared playlist's queue is its own: where it plays from and what comes next, old playingSourceUri "upl:")
                 val src = s.track?.id?.source
-                mixed.follow(s.track?.id, s.playback.playing)
-                // (폴백 모드's stand-in for a song of a Spotify list: the list's own place and next songs)
-                if (standIns.list.standIn >= 0) standIns.overlay(s).let { o -> if (o !== s) store.update { standIns.overlay(it) } }
-                if (mixed.isActive) mixed.overlay(s).let { o -> if (o !== s) store.update { mixed.overlay(it) } }
+                // (and so is the Spotify list a stand-in of 폴백 모드 plays for)
+                play.follow()
                 // (an on-device or YouTube Music song's queue is its player's own)
-                else if (src != com.oneuibook.siren.next.state.Source.LOCAL && src != com.oneuibook.siren.next.state.Source.YTM) upNext.follow(s)
+                if (!mixed.isActive && src != com.oneuibook.siren.next.state.Source.LOCAL && src != com.oneuibook.siren.next.state.Source.YTM) upNext.follow(s)
                 // listening recap and scrobbling count a song once per start (browse thread, N10)
                 com.oneuibook.siren.next.browse.RecapStore.onState(this@SirenApp, s.track, s.playback.playing)
                 browse.scrobbler.onState(s.track, s.playback.playing)
@@ -897,77 +929,9 @@ class SirenApp : Application() {
                 prefs.edit().putBoolean(com.oneuibook.siren.next.playlist.UnifiedPlaylists.PREF_LIKES_TAKEN, true).apply()
             }
         }
-        mixed = com.oneuibook.siren.next.playlist.MixedQueue(object : com.oneuibook.siren.next.playlist.MixedQueue.Backend {
-            private fun song(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) =
-                library.byId()["local:" + e.id] ?: library.songs.firstOrNull { it.uri == e.uri }
-            override fun localPlayable(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) = !library.state.value.loaded || song(e)?.let(local.playable) == true
-            override fun playLocal(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, sourceUri: String, title: String) {
-                val one = song(e) ?: return
-                play.playLocal(listOf(one), 0, sourceUri, title)
-            }
-            override fun playSpotify(uri: String, positionMs: Long) = play.playUris(listOf(uri), 0, positionMs = positionMs)
-            override fun playYtm(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, sourceUri: String, title: String) =
-                play.playLocal(listOf(com.oneuibook.siren.next.local.LocalSong.ofYtm(e.id, e.title, e.artist, e.album, e.durationMs, e.art)), 0, sourceUri, title)
-            override fun loggedIn() = auth.loggedIn
-            // (roadmap P3: an ISRC match first, a name match only when the lengths are close)
-            override fun findLocal(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) = com.oneuibook.siren.next.playlist.UnifiedPlaylists.best(e,
-                com.oneuibook.siren.next.playlist.UnifiedPlaylists.sameSongs(e.title, e.artist, library.songs, { it.title }, { it.artist }).filter { local.playable(it) }
-                    .mapNotNull { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(com.oneuibook.siren.next.local.LocalLibrary.item(it)) })
-            override fun findOnSpotify(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, done: (com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry?) -> Unit) {
-                io.execute {
-                    val found = if (!auth.loggedIn) null else runCatching {
-                        val q = if (e.isrc.isNotEmpty()) "isrc:" + e.isrc
-                            else "track:\"" + e.title + "\" artist:\"" + e.artist.split(Regex("\\s*[,&;/]\\s*"))[0] + "\""
-                        val a = browse.spotify.get("/search?type=track&limit=10&q=" + com.oneuibook.siren.next.spotify.SpotifyBrowse.enc(q))
-                            .optJSONObject("tracks")?.optJSONArray("items")
-                        // (roadmap P3: every result read, an ISRC match before a name match, and a name match only when the lengths are close)
-                        val found = ArrayList<com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry>()
-                        if (a != null) for (i in 0 until a.length()) {
-                            val o = a.optJSONObject(i) ?: continue
-                            val x = com.oneuibook.siren.next.browse.Items.item(o) ?: continue
-                            val isrc = o.optJSONObject("external_ids")?.optString("isrc").orEmpty()
-                            com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(x)?.copy(isrc = isrc)?.let { found += it }
-                        }
-                        com.oneuibook.siren.next.playlist.UnifiedPlaylists.best(e, found)
-                    }.getOrNull()
-                    main.post { done(found) }
-                }
-            }
-            // (roadmap P3, user "이름만 같은 곡은 확인 후 재생"): a sheet over the player, yes plays the stand-in
-            override fun confirm(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, same: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry, answer: (Boolean) -> Unit) {
-                browse.menu.ask(com.oneuibook.siren.next.browse.ItemMenu.Ask(
-                    title = getString(R.string.upl_ask_title),
-                    subtitle = getString(R.string.upl_ask_subtitle, same.title, same.artist),
-                    art = same.art.ifEmpty { e.art }.ifEmpty { null },
-                    yes = getString(if (same.local) R.string.upl_ask_yes_local else R.string.upl_ask_yes_spotify),
-                    no = getString(R.string.upl_ask_no), answer = answer))
-            }
-            override fun keep(saved: com.oneuibook.siren.next.playlist.MixedQueue.Saved?) {
-                val k = com.oneuibook.siren.next.playlist.MixedQueue.PREF_SAVED
-                prefs.edit().apply { if (saved == null) remove(k) else putString(k, saved.encode()) }.apply()
-            }
-            override fun showPaused(e: com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry) {
-                val t = e.toTrack() ?: return
-                store.update { if (it.track != null) it else it.copy(track = t, playback = com.oneuibook.siren.next.state.Playback(
-                    reportedAtMs = SystemClock.elapsedRealtime(), durationMs = t.durationMs)) }
-            }
-            override fun say(res: Int) = this@SirenApp.say(getString(res))
-            override fun position() = store.value.playback.positionAt(SystemClock.elapsedRealtime())
-            override fun seek(ms: Long) = play.seek(ms)
-            override fun repeat() = store.value.repeat
-            override fun stopped() {
-                val now = SystemClock.elapsedRealtime()
-                store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = 0, reportedAtMs = now)) }
-            }
-            override fun changed() { store.update { mixed.overlay(it) } }
-        }, SystemClock::elapsedRealtime)
-        play.mixed = mixed
         // (Siren 링크: the user's other Sirens on the same Wi-Fi; off until Settings > 내 Siren 기기)
         link = com.oneuibook.siren.next.link.Link(this)
         link.install()
-        local.ended = { (mixed.playing(store.value.track?.id) && mixed.onEnded()) || standIns.ended() }
-        // (a stand-in for a Spotify list's song is that list's: YouTube Music's own up-next is not added after it)
-        local.foreign = { mixed.isActive || standIns.list.standIn >= 0 }
         if (!ci) dormant.whenAwake { likes.schedule() }
         // back online (roadmap P2): what stopped for no network or a server error goes again now, not at the next start
         if (!ci) dormant.whenAwake { runCatching {
@@ -1020,11 +984,12 @@ class SirenApp : Application() {
      */
     private fun restoreMixed(prefs: android.content.SharedPreferences) {
         val k = com.oneuibook.siren.next.playlist.MixedQueue.PREF_SAVED
-        val saved = com.oneuibook.siren.next.playlist.MixedQueue.Saved.decode(prefs.getString(k, null)) ?: return
+        val saved = prefs.getString(k, null) ?: return
+        val of = com.oneuibook.siren.next.core.ffi.sharedSavedPlaylist(saved.wire()) ?: return
         val s = store.value
         if (s.playback.playing || mixed.isActive) return
-        val pl = browse.playlists?.get(saved.playlistId)
-        if (pl == null || !mixed.restore(saved, pl, s.track?.id)) prefs.edit().remove(k).apply()
+        val pl = browse.playlists?.get(of)
+        if (pl == null || !mixed.restore(saved, pl)) prefs.edit().remove(k).apply()
     }
 
     /**
@@ -1036,7 +1001,7 @@ class SirenApp : Application() {
         ?: java.util.Locale.getDefault().country
 
     /** A row of 이어서 재생 tapped (Siren 링크: a remote's row plays on the device it is the remote of). */
-    fun playFromQueue(i: Int) { if (::link.isInitialized && link.remote.on) link.remote.jump(i) else standIns.playFromQueue(i) }
+    fun playFromQueue(i: Int) { if (::link.isInitialized && link.remote.on) link.remote.jump(i) else play.playFromQueue(i) }
 
     /** Sing (§3.3): on for this song only, and only when its lyrics have a pronunciation line. */
     fun toggleSing() {

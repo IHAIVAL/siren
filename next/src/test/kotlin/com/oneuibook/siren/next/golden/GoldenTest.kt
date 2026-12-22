@@ -29,7 +29,8 @@ class GoldenTest(private val topic: String) {
         internal val topics: Map<String, Topic> = (matchTopics + lyricsTopics + playTopics + spotifyTopic + routerTopic + linkTopics + syncTopics + audioTopics + sourcesTopics).associateBy { it.path }
 
         /** Asked only inside the core: its own tests read these (core/siren-play/tests/golden.rs). */
-        private val inTheCore = setOf("play/local-saved", "play/focus")
+        private val inTheCore = setOf("play/local-saved", "play/focus", "play/list-fallback", "play/mixed-queue", "play/mixed-saved",
+            "play/stand-in-place")
 
         /** Every other file there is: one without its topic here fails, so that none lies unread. */
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")

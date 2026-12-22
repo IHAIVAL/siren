@@ -1,24 +1,45 @@
 //! What plays, what comes next, and what every button means (docs/RUST_PC_PLAN.md, RC4). The device it runs on does as it is
 //! asked through a [`Shell`] and tells what happened; the state every screen draws from is the [`Store`]'s.
 
+mod book;
+pub mod host;
+pub mod known;
 pub mod list;
 pub mod mixed;
 mod phone;
+mod router;
+mod shared;
 mod shell;
+mod sleep;
 pub mod song;
 pub mod spotify;
+mod stand_in;
 pub mod state;
 mod store;
 
 pub use phone::{Focus, FocusAction, focus_action};
+pub use router::unplug_pauses_spotify;
+pub use shared::Shared;
 pub use shell::{Curve, Look, Setting, Settings, Shell};
+pub use sleep::fade_level;
+pub use stand_in::{answers, nameless, stand_in_place};
 pub use store::{Store, Watcher};
 
+use book::Book;
+use host::{Host, Nobody};
+use known::{Found, Known};
+use list::ListFallback;
+use mixed::Mixed;
 use phone::Phone;
+use shared::Question;
+use siren_sync::Entry;
+use sleep::Sleep;
 use song::PhoneSong;
+use spotify::{Problem, Spotify};
+use stand_in::StandIn;
 use state::Quality;
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering::*};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::*};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 
 /// What is left to do once the brain is at rest again.
@@ -46,15 +67,26 @@ pub(crate) enum Due {
         v: u64,
         generation: u32,
     },
+    SleepFade(u32),
+    SleepLook(u32),
+    FullLevel,
 }
 
 pub struct Brain {
     pub(crate) shell: Arc<dyn Shell>,
     pub(crate) store: Arc<Store>,
+    pub(crate) book: Book,
     pub(crate) phone: Phone,
+    /// The Spotify list playing, and what YouTube Music plays of it.
+    pub(crate) list: ListFallback,
+    pub(crate) stand_in: StandIn,
+    /// The shared playlist playing.
+    pub(crate) mixed: Mixed,
+    pub(crate) questions: HashMap<u64, Question>,
+    pub(crate) sleep: Sleep,
     seen: Arc<Seen>,
     due: HashMap<u64, Due>,
-    last_token: u64,
+    pub(crate) last_token: u64,
 }
 
 impl Brain {
@@ -73,6 +105,13 @@ impl Brain {
         if !Arc::ptr_eq(&q.0, &p.queue) || q.1 != p.index {
             *q = (p.queue.clone(), p.index);
         }
+        drop(q);
+        self.seen.sleep_at.store(self.sleep.ends_at, Release);
+        self.seen.sleep_at_end.store(self.sleep.end_of_song, Release);
+        let mut shared = hold(&self.seen.shared);
+        if !shared.is_of(&self.mixed) {
+            *shared = Shared::of(&self.mixed);
+        }
     }
 }
 
@@ -81,6 +120,9 @@ struct Seen {
     active: AtomicBool,
     resume_on_gain: AtomicBool,
     queue: Mutex<(Arc<Vec<Arc<PhoneSong>>>, usize)>,
+    sleep_at: AtomicI64,
+    sleep_at_end: AtomicBool,
+    shared: Mutex<Shared>,
 }
 
 fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -105,7 +147,19 @@ impl Player {
         let brain = Brain {
             shell: shell.clone(),
             store: store.clone(),
+            book: Book {
+                shell: shell.clone(),
+                store: store.clone(),
+                host: Arc::new(Nobody),
+                known: Arc::default(),
+                spotify: None,
+            },
             phone: Phone::new(),
+            list: ListFallback::default(),
+            stand_in: StandIn::default(),
+            mixed: Mixed::default(),
+            questions: HashMap::new(),
+            sleep: Sleep::default(),
             seen: seen.clone(),
             due: HashMap::new(),
             last_token: 0,
@@ -151,11 +205,19 @@ impl Player {
                 Flow::Done => {}
                 Flow::Over => {
                     let stop = self.shell.end_of_song();
-                    self.next_job(move |b| b.phone_over(stop));
+                    self.next_job(move |b| {
+                        let stop = b.sleep_takes_end() || stop;
+                        b.phone_over(stop)
+                    });
                 }
                 Flow::AskEnded => {
                     if !self.shell.ended() {
-                        self.next_job(Brain::phone_go_on);
+                        self.next_job(|b| {
+                            if !b.takes_end() {
+                                b.phone_go_on();
+                            }
+                            Flow::Done
+                        });
                     }
                 }
             }
@@ -164,6 +226,46 @@ impl Player {
 
     fn next_job(&self, job: impl FnOnce(&mut Brain) -> Flow + Send + 'static) {
         hold(&self.jobs).push_front(Box::new(job));
+    }
+
+    /// The players and the app are there: Spotify's, what is known of its songs, and the app around them.
+    pub fn join(&self, spotify: Arc<Spotify>, known: Arc<Known>, host: Arc<dyn Host>) {
+        self.run(move |b| {
+            b.book.spotify = Some(spotify);
+            b.book.known = known;
+            b.book.host = host;
+        });
+    }
+
+    // ---- what the app answers
+
+    /// The answer to [`Host::look_up`].
+    pub fn looked_up(&self, ticket: u64, found: Found) {
+        self.run(move |b| b.looked_up(ticket, found));
+    }
+
+    /// The answer to [`Host::name_place`].
+    pub fn place_named(&self, ticket: u64, name: String, art: Option<String>) {
+        self.run(move |b| b.place_named(ticket, name, art));
+    }
+
+    /// The answer to [`Host::find_on_spotify`].
+    pub fn found_on_spotify(&self, ticket: u64, same: Option<Entry>) {
+        self.run(move |b| b.found_on_spotify(ticket, same));
+    }
+
+    /// The answer to [`Host::confirm`].
+    pub fn answered(&self, ticket: u64, yes: bool) {
+        self.run(move |b| b.answered(ticket, yes));
+    }
+
+    /// Spotify could not do what was asked: YouTube Music plays the song, or the app says so.
+    pub fn problem(&self, p: Problem) {
+        self.run(move |b| {
+            if !b.refused(&p) {
+                b.book.host.problem(p);
+            }
+        });
     }
 
     // ---- what the shell answers
@@ -181,6 +283,9 @@ impl Player {
                 Some(Due::Tick) => b.tick(),
                 Some(Due::FadeOver(g)) => b.fade_over(g),
                 Some(Due::FadedOut { v, generation }) => b.faded_out(v, generation),
+                Some(Due::SleepFade(set)) => b.sleep_fade(set),
+                Some(Due::SleepLook(set)) => b.sleep_look(set),
+                Some(Due::FullLevel) => b.level(1.0),
             }
             Flow::Done
         });
@@ -199,7 +304,7 @@ impl Player {
     }
 
     pub fn radio(&self, ticket: u64, songs: Vec<PhoneSong>, cont: Option<String>) {
-        self.flow(move |b| b.phone_radio(ticket, songs, cont));
+        self.run(move |b| b.phone_radio(ticket, songs, cont));
     }
 
     /// The gains asked for by [`Shell::read_gains`] are there, or one of their settings changed.
@@ -232,5 +337,27 @@ impl Player {
     /// This device's queue and where it is.
     pub fn phone_queue(&self) -> (Arc<Vec<Arc<PhoneSong>>>, usize) {
         hold(&self.seen.queue).clone()
+    }
+
+    /// The shared playlist playing.
+    pub fn shared(&self) -> Shared {
+        hold(&self.seen.shared).clone()
+    }
+
+    /// When the sleep timer stops the music (0: at no set time), and whether it waits for the end of the song.
+    pub fn sleep(&self) -> (i64, bool) {
+        (self.seen.sleep_at.load(Acquire), self.seen.sleep_at_end.load(Acquire))
+    }
+
+    /// The Spotify list playing: the place of the song YouTube Music plays of it (-1: none), Spotify's own place, how many
+    /// songs it has, and whether Spotify refuses everything for now. Waits for the brain: never from inside a call.
+    pub fn stand_in_list(&self) -> (i32, i32, usize, bool) {
+        let b = self.brain.lock().unwrap_or_else(PoisonError::into_inner);
+        (
+            b.list.stand_in(),
+            b.list.spotify_at(),
+            b.list.uris().len(),
+            b.list.down(&b.book),
+        )
     }
 }

@@ -123,7 +123,7 @@ fn whole(mut p: Playlist) -> WholePlaylist {
     }
 }
 
-fn playlist(p: WholePlaylist) -> Playlist {
+pub(crate) fn playlist(p: WholePlaylist) -> Playlist {
     let h = p.head;
     Playlist {
         id: h.id,

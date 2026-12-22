@@ -1,7 +1,6 @@
 package com.oneuibook.siren.next.link
 
 import com.oneuibook.siren.next.SirenApp
-import com.oneuibook.siren.next.playlist.MixedQueue
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.OutputDevice
 import org.junit.Assert.assertEquals
@@ -73,7 +72,7 @@ class LinkHandOverTest {
     private fun sharedPlaylistHere() {
         val e = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_YTM, "abcdefghijk", "ytm:abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)
         val pl = UnifiedPlaylists.Playlist("p1", "괴꽃", tracks = listOf(e, e.copy(id = "bbcdefghijk", uri = "ytm:bbcdefghijk", title = "群青")))
-        assertTrue(app.mixed.restore(MixedQueue.Saved("p1", pl.tracks.map { it.uri }, listOf(0, 1), 0, false), pl, null))
+        assertTrue(app.mixed.restore((listOf("1", "p1", "0", "0", "0,1") + pl.tracks.map { it.uri }).joinToString("\n"), pl))
         assertTrue(app.mixed.isActive)
     }
 

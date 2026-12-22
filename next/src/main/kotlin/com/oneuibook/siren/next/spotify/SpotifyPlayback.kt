@@ -53,7 +53,7 @@ interface InAppDevice {
     fun restart() {}
     /**
      * The page says its state once more, as it is now (the SDK's getCurrentState). 2.11.1: a song's reports can stop at
-     * "playing 0.1s" while it plays on ([com.oneuibook.siren.next.ytm.ListFallback] asks before taking it for stuck).
+     * "playing 0.1s" while it plays on (siren-play's list.rs asks before taking it for stuck).
      */
     fun askState() {}
 }
@@ -100,7 +100,8 @@ class SpotifyPlayback(
     data class Problem(val code: Int, val detail: String = "", val message: String = "", val reason: String = "")
     @Volatile var onProblem: (Problem) -> Unit = {}
 
-    private val player = SpotifyPlayer(Phone(), store.core, inAppName)
+    /** The core's half ([com.oneuibook.siren.next.playback.PlayRouter] hands it to the players' brain). */
+    internal val player = SpotifyPlayer(Phone(), store.core, inAppName)
     /** What to call when Spotify refuses a transfer, by its ticket. */
     private val refusals = ConcurrentHashMap<ULong, () -> Unit>()
     private val tickets = AtomicLong()

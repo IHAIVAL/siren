@@ -105,7 +105,8 @@ class LocalPlayback(
     /** The playing song's picture changed: the art is to be made again for it (the app sets it). */
     var onArtChanged: (com.oneuibook.siren.next.state.Track) -> Unit = {}
 
-    private val brain = PlayBrain(Phone(), store.core)
+    /** What plays and comes next, for every source ([com.oneuibook.siren.next.playback.PlayRouter] joins Spotify's player to it). */
+    internal val brain = PlayBrain(Phone(), store.core)
 
     /** Paused by a short focus loss (a call): play again when the focus comes back. */
     val resumeOnGain: Boolean get() = brain.phoneResumesOnGain()
@@ -118,19 +119,11 @@ class LocalPlayback(
 
     val wantedRepeat: RepeatMode get() = SpotifyMapping.repeatOf(prefs.getString("repeat", "off"))
 
+    /** The mode the player shows. */
+    internal val shownRepeat: RepeatMode get() = store.value.repeat
+
     fun fullQueue(): List<LocalSong> = brain.phoneQueue().songs.map(LocalSong::of)
     fun currentIndex(): Int = brain.phoneQueue().index.toInt()
-
-    /**
-     * True (and said, [onUnreachable]) when the [idx]-th of [list] was picked and can't be played now; a shuffle starts
-     * from another of its songs instead, when it has one.
-     */
-    fun refuses(list: List<LocalSong>, idx: Int, shuffle: Boolean = false): Boolean {
-        val t = list.getOrNull(idx) ?: return false
-        if (playable(t) || (shuffle && list.any(playable))) return false
-        onUnreachable()
-        return true
-    }
 
     /**
      * [list] from its [idx]-th song; [sourceKey] / [sourceTitle]: the album or artist it is played from; [shuffle]: with

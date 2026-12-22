@@ -178,7 +178,6 @@ class Link(private val app: SirenApp) {
 
     fun install() {
         app.play.remote = remote
-        app.play.shownRepeat = { app.store.value.repeat }
         scope.launch { app.store.state.collect { onStore(it) } }
         wake()
     }
@@ -340,7 +339,7 @@ class Link(private val app: SirenApp) {
     private fun emptyHere() {
         pauseHere()
         app.mixed.clearActive()
-        app.play.standIn?.clear()
+        app.play.clearStandIn()
     }
 
     // ---------------------------------------------------------------- handing over (Prism's handoff)

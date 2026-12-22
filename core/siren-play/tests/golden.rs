@@ -3,7 +3,10 @@
 use siren_golden::{Map, Value, check, check_steps, json, list, long, text, without_empty};
 use siren_play::song::{Kept, PhoneSong, id_list, tokens, ytm_list, ytm_of};
 use siren_play::state::{Change, Place, PlaceKind, Repeat, State, on_phone_player};
-use siren_play::{Curve, Focus, FocusAction, Look, Player, Setting, Settings, Shell, Store, Watcher, focus_action};
+use siren_play::{
+    Curve, Focus, FocusAction, Look, Player, Setting, Settings, Shell, Store, Watcher, focus_action, nameless,
+    stand_in_place,
+};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
@@ -474,31 +477,31 @@ impl Case {
                 let l = songs("list").into_iter().map(Arc::new).collect();
                 let (key, title) = (s["key"].as_str().map(str::to_owned), text(s, "title"));
                 let shuffled = s["shuffle"] == true;
-                p.flow(move |b| b.phone_play(l, index, key.as_deref(), &title, shuffled));
+                p.run(move |b| b.phone_play(l, index, key.as_deref(), &title, shuffled));
             }
             "playRadio" => {
                 let (seed, name) = (Arc::new(one()), text(s, "name"));
-                p.flow(move |b| b.phone_play_radio(seed, &name));
+                p.run(move |b| b.phone_play_radio(seed, &name));
             }
             "playNext" => {
                 out.insert("answer".into(), json!(p.phone_owns()));
                 let song = Arc::new(one());
                 p.run(move |b| b.phone_play_next(song));
             }
-            "next" => p.flow(|b| b.phone_next()),
-            "previous" => p.flow(|b| b.phone_previous()),
-            "prevTrack" => p.flow(|b| b.phone_previous_track()),
-            "toggle" => p.flow(|b| b.phone_toggle()),
+            "next" => p.run(|b| b.phone_next()),
+            "previous" => p.run(|b| b.phone_previous()),
+            "prevTrack" => p.run(|b| b.phone_previous_track()),
+            "toggle" => p.run(|b| b.phone_toggle()),
             "seek" => {
                 let ms = long(s, "ms");
                 p.run(move |b| b.phone_seek(ms));
             }
-            "jumpUpNext" => p.flow(move |b| b.phone_jump(index)),
+            "jumpUpNext" => p.run(move |b| b.phone_jump(index)),
             "toggleShuffle" => p.run(|b| b.phone_toggle_shuffle()),
             "cycleRepeat" => p.run(|b| b.phone_cycle_repeat()),
             "focus" => {
                 let change = focus(s);
-                p.flow(move |b| b.phone_focus(change));
+                p.run(move |b| b.phone_focus(change));
             }
             "unplugged" => p.run(|b| b.phone_unplugged()),
             "stopForOther" => p.run(|b| b.phone_stop_for_other()),
@@ -643,6 +646,30 @@ fn repeat_next() {
             .into_iter()
             .find(|r| repeat(*r) == text(o, "repeat"));
         json!(repeat(was.unwrap().next()))
+    });
+}
+
+#[test]
+fn place_of_a_stand_in() {
+    check("play/stand-in-place", |o| {
+        let known = list(o, "known", |p| Place {
+            kind: [
+                PlaceKind::Playlist,
+                PlaceKind::Album,
+                PlaceKind::Artist,
+                PlaceKind::Autoplay,
+                PlaceKind::Queue,
+            ]
+            .into_iter()
+            .find(|k| kind(*k) == text(p, "kind"))
+            .unwrap_or(PlaceKind::None),
+            name: text(p, "name"),
+            art: p["artUrl"].as_str().map(str::to_owned),
+            uri: p["uri"].as_str().map(str::to_owned),
+            count: long(p, "count") as i32,
+        });
+        let p = stand_in_place(o["uri"].as_str(), long(o, "count") as i32, &known);
+        json!({ "place": place(&p), "nameless": nameless(&p) })
     });
 }
 

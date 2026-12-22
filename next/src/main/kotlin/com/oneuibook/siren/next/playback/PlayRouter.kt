@@ -1,23 +1,74 @@
 package com.oneuibook.siren.next.playback
 
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.core.ffi.Far
+import com.oneuibook.siren.next.core.ffi.ListSong
+import com.oneuibook.siren.next.core.ffi.Note
+import com.oneuibook.siren.next.core.ffi.PhoneSong
+import com.oneuibook.siren.next.core.ffi.PlayHost
+import com.oneuibook.siren.next.core.ffi.Problem
+import com.oneuibook.siren.next.core.ffi.Said
+import com.oneuibook.siren.next.core.ffi.StandInList
+import com.oneuibook.siren.next.core.ffi.unplugPausesSpotify as coreUnplugPausesSpotify
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.local.LocalSong
+import com.oneuibook.siren.next.playlist.MixedQueue
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.state.RepeatMode
+import com.oneuibook.siren.next.ytm.YtmFallback
+import com.oneuibook.siren.next.ytm.YtmStream
+import com.oneuibook.siren.next.core.ffi.Entry as CoreEntry
 
 /**
- * The one way to the player's commands, whichever source has the song (old Player.toggle / next / …: `if (local())
- * LocalMusic.… else Spotify`). Starting one source lets the other go, so two never sound together.
+ * The one way to the player's commands, whichever source has the song: the core decides (siren-play's router.rs, with
+ * 폴백 모드 in stand_in.rs, a shared playlist's queue in shared.rs and the sleep timer in sleep.rs) and asks the app for
+ * what it needs ([Host]). Starting one source lets the other go, so two never sound together. Main thread.
  */
-class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyPlayback) : PlayerControls {
-    val localOwns: Boolean get() = local.owns
+class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, private val app: Host = object : Host {}) : PlayerControls {
+    /** What the players' brain asks of the app around it. */
+    interface Host {
+        fun io(job: () -> Unit) {}
+        fun main(job: () -> Unit) {}
+        /** A short note on screen; [title]: the song it is about. */
+        fun say(res: Int, title: String? = null) {}
 
-    /**
-     * A shared playlist playing (PORT_PLAN 3.2, old `if (UnifiedPlaylist.isActive())` in Player.next / prev / setShuffle):
-     * ⏭ ⏮ and shuffle go to its queue; any other play turns it off (old clearActive).
-     */
-    var mixed: com.oneuibook.siren.next.playlist.MixedQueue? = null
-    private val mixedOn: com.oneuibook.siren.next.playlist.MixedQueue? get() = mixed?.takeIf { it.isActive }
+        /** 폴백 모드 is on and YouTube Music signed in to. */
+        fun fallbackOn(): Boolean = false
+        /** The Spotify account's kind, as last read. */
+        fun product(): String? = null
+        /** Songs may be looked up before their turn. */
+        fun looksAhead(): Boolean = false
+        /** [w] on YouTube Music (a worker thread). */
+        fun lookUp(w: YtmFallback.Want): YtmFallback.Found = YtmFallback.Found.Failed
+        /** The stream of a song found before its turn is asked for (a worker thread). */
+        fun prepare(videoId: String) {}
+        /** The name and picture of a playlist or album (a worker thread). */
+        fun place(uri: String): Pair<String, String?>? = null
+        /** A row of 이어서 재생 is played from: the rows before it and itself go. */
+        fun playedFrom(i: Int) {}
+        /** A play that went nowhere, and nothing else plays the song instead: said on screen. */
+        fun problem(p: SpotifyPlayback.Problem) {}
+
+        /** The phone's songs have been read. */
+        fun libraryRead(): Boolean = false
+        /** The file of a shared playlist's song, when it is still on the phone. */
+        fun file(e: Entry): LocalSong? = null
+        fun loggedIn(): Boolean = true
+        /** The same song among the phone's music, or null. */
+        fun findLocal(e: Entry): Entry? = null
+        /** The same song on Spotify, or null; [done] on the main thread. */
+        fun findOnSpotify(e: Entry, done: (Entry?) -> Unit) {}
+        /**
+         * Only the name matched (no same ISRC): asks before [same] plays in [e]'s place (roadmap P3, user "이름만 같은 곡은
+         * 확인 후 재생"); [answer] on the main thread, true to play it.
+         */
+        fun confirm(e: Entry, same: Entry, answer: (Boolean) -> Unit) {}
+
+        /** The sleep timer's fade: the level of Spotify's sound on this phone. */
+        fun pageLevel(k: Float) {}
+    }
 
     /**
      * Siren 링크 (plan §5, the third way): while this device is another Siren's remote, the buttons go to that device
@@ -34,133 +85,134 @@ class PlayRouter(private val local: LocalPlayback, private val spotify: SpotifyP
     var remote: Remote? = null
     private val far: Remote? get() = remote?.takeIf { it.on }
 
-    override fun toggle() {
-        far?.let { it.cmd("toggle"); return }
-        // (after a restart the shared playlist's queue is back, its song not loaded yet: ▶ plays it, user "이어가")
-        if (mixed?.resume() == true) return
-        when { local.owns -> local.toggle(); else -> spotify.toggle() }
-    }
-    override fun next() {
-        far?.let { it.cmd("next"); return }
-        val q = mixedOn
-        when {
-            q != null -> q.next()
-            // (폴백 모드: a song standing in for a Spotify list's song: the list's next song, not the stand-in's own list)
-            standIn?.next() == true -> {}
-            local.owns -> local.next()
-            beforeMove(1) -> {}
-            else -> { moved(1); spotify.next() }
-        }
-    }
-    override fun previous() {
-        far?.let { it.cmd("prev"); return }
-        val q = mixedOn
-        when {
-            q != null -> q.prev()
-            standIn?.previous() == true -> {}
-            local.owns -> local.previous()
-            beforeMove(-1) -> {}
-            else -> { moved(-1); spotify.previous() }
-        }
-    }
-    override fun seek(ms: Long) = when { far != null -> far!!.cmd("seek", ms); local.owns -> local.seek(ms); else -> spotify.seek(ms) }
-    override fun toggleShuffle() { far?.let { it.cmd("shuffle"); return }; val q = mixedOn; when { q != null -> q.toggleShuffle(); local.owns -> local.toggleShuffle(); else -> spotify.toggleShuffle() } }
-    override fun cycleRepeat() { repeat() }
+    private val brain = local.brain
+    /** The shared playlist playing. */
+    val mixed = MixedQueue(brain)
+    val sleep = SleepTimer(brain)
+
+    init { brain.join(spotify.player, YtmFallback.songs, Asked()) }
+
+    val localOwns: Boolean get() = local.owns
+
+    override fun toggle() = brain.toggle()
+    override fun next() = brain.next()
+    override fun previous() = brain.previous()
+    override fun seek(ms: Long) = brain.seek(ms)
+    override fun toggleShuffle() = brain.toggleShuffle()
+    override fun cycleRepeat() = brain.cycleRepeat()
 
     /** Off → all → one; the mode it is now. */
-    fun repeat(): RepeatMode = when {
-        far != null -> { far!!.cmd("repeat"); nextRepeat(shownRepeat()) }
-        local.owns -> local.cycleRepeat(); else -> spotify.cycleRepeat() }
-
-    /** The sleep timer's fade: the level of this phone's own sound. */
-    fun setLevel(k: Float, web: (Float) -> Unit) { if (far != null) return; if (local.owns) local.setLevel(k) else web(k) }
-
-    /** 폴백 모드's stand-in for a song of a Spotify list ([com.oneuibook.siren.next.ytm.ListFallback]), while one plays. */
-    interface StandIn {
-        /** ⏭ / ⏮ while the stand-in plays: true when the list took it. */
-        fun next(): Boolean
-        fun previous(): Boolean
-        /** Another play took the player: the list is not followed any more. */
-        fun clear()
+    fun repeat(): RepeatMode {
+        val was = if (far != null || local.owns) local.shownRepeat else local.wantedRepeat
+        brain.cycleRepeat()
+        return nextRepeat(was)
     }
-    var standIn: StandIn? = null
-    /** The stand-in itself is being started: that play does not put the list away. */
-    var standingIn = false
-
-    /**
-     * A Spotify list is asked for ([com.oneuibook.siren.next.ytm.ListFallback] keeps it): its place (a playlist or album
-     * uri, or null), its songs and the tapped one (exact false: none was tapped, the list's own play button). True when
-     * 폴백 모드 took the play (nothing plays through Spotify now).
-     */
-    var listAsked: ((contextUri: String?, uris: List<String>, index: Int, exact: Boolean) -> Boolean)? = null
-
-    /**
-     * ⏭ (1) or ⏮ (-1) while Spotify plays, before it is sent: true when 폴백 모드 took it (the song that way is one
-     * Spotify can't play here, so its stand-in starts and Spotify is not asked to move).
-     */
-    var beforeMove: (dir: Int) -> Boolean = { false }
-
-    /** The user moved Spotify to another song: ⏭ (1) or ⏮ (-1). */
-    var moved: (dir: Int) -> Unit = {}
-
-    private fun asked(contextUri: String?, uris: List<String>, index: Int, exact: Boolean = true): Boolean = listAsked?.invoke(contextUri, uris, index, exact) == true
 
     /** [positionMs], [here]: a song handed over from another Siren (2.10.3, [SpotifyPlayback.playContext]). */
-    fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int, positionMs: Long = 0, here: Boolean = false) {
-        val at = fallbackUris.indexOf(offsetUri).takeIf { it >= 0 } ?: fallbackIndex
-        far?.let { it.playSpotify(contextUri, fallbackUris.ifEmpty { listOfNotNull(offsetUri) }, if (fallbackUris.isEmpty()) 0 else at); return }
-        if (asked(contextUri, fallbackUris, at, offsetUri != null)) return
-        mixed?.clearActive()
-        local.stopForOther()
-        spotify.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex, positionMs, here)
-    }
+    fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int, positionMs: Long = 0, here: Boolean = false) =
+        brain.playContext(contextUri.wire(), offsetUri?.wire(), fallbackUris.wire(), fallbackIndex, positionMs, here)
 
-    fun playUris(uris: List<String>, index: Int, positionMs: Long = 0, here: Boolean = false) {
-        far?.let { it.playSpotify(null, uris, index); return }
-        if (asked(null, uris, index)) return
-        mixed?.clearActive()
-        local.stopForOther()
-        spotify.playUris(uris, index, positionMs, here)
-    }
+    fun playUris(uris: List<String>, index: Int, positionMs: Long = 0, here: Boolean = false) = brain.playUris(uris.wire(), index, positionMs, here)
 
     /** On-device songs from the [index]-th; [sourceKey] / [sourceTitle]: the album or artist they are played from. */
-    fun playLocal(list: List<LocalSong>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) {
-        if (!standingIn) far?.let { it.playDevice(list, index, sourceKey, sourceTitle, shuffle); return }
-        // (a dimmed song: what plays now plays on)
-        if (!standingIn && local.refuses(list, index, shuffle)) return
-        // (폴백 모드's own stand-in leaves the list it stands in, and a shared playlist's queue, as they are)
-        if (!standingIn) { mixed?.clearActive(); standIn?.clear() }
-        local.play(list, index, sourceKey, sourceTitle, shuffle)
-    }
+    fun playLocal(list: List<LocalSong>, index: Int, sourceKey: String? = null, sourceTitle: String? = null, shuffle: Boolean = false) =
+        brain.playPhone(list.map { it.core() }, index, sourceKey?.wire(), sourceTitle?.wire(), shuffle)
 
     /** A YouTube Music song right after the playing one; false when the phone's player is not the one playing. */
     fun playNext(song: LocalSong): Boolean = if (far != null) false else local.playNext(song)
 
     /** A YouTube Music song's radio (user 12-12): [seed] plays, its radio follows, named [name]. */
-    fun playYtmRadio(seed: LocalSong, name: String) {
-        far?.let { it.playRadio(seed, name); return }
-        mixed?.clearActive()
-        standIn?.clear()
-        local.playRadio(seed, name)
-    }
+    fun playYtmRadio(seed: LocalSong, name: String) = brain.playRadio(seed.core(), name.wire())
+
+    /** A row of 이어서 재생 tapped (old Player.playFromActiveQueue, diff item 29): that song plays, with the list after it. */
+    fun playFromQueue(i: Int) = brain.jump(i)
+
+    /** The Spotify list playing, as 폴백 모드 follows it, and the song a stand-in plays for (for the tests). */
+    internal fun standInFor(): StandInList = brain.standInList()
+
+    /** 폴백 모드's list is put away: nothing of it goes on here. */
+    fun clearStandIn() = brain.clearStandIn()
 
     /**
      * Headphones unplugged (or a Bluetooth headset gone) while Spotify plays in Siren's own player (this device): pause,
-     * as for on-device songs (old PlaybackGuard: Settings > 재생 > 이어폰을 빼면 일시정지). Spotify on another device or in
-     * the Spotify app is that app's to handle. On-device songs are paused by [LocalPlayback.onNoisy].
+     * as for on-device songs (old PlaybackGuard: Settings > 재생 > 이어폰을 빼면 일시정지). On-device songs are paused by
+     * [LocalPlayback.onNoisy].
      */
-    fun onNoisy(on: Boolean, playing: Boolean) {
-        // (3.8.1: another Siren plays and this one is its remote: nothing sounds here)
-        if (far != null) return
-        if (unplugPausesSpotify(on, local.owns, spotify.inAppActive, playing)) spotify.pauseHere()
-    }
+    fun onNoisy(on: Boolean) = brain.unplugged(on)
 
-    /** The remote's repeat button: the mode shown now, for the next one (the device playing answers with its own). */
-    var shownRepeat: () -> RepeatMode = { RepeatMode.OFF }
+    /** A play of Spotify's that went nowhere: 폴백 모드 plays the song, or [Host.problem] says so. */
+    fun problem(p: SpotifyPlayback.Problem) = brain.problem(Problem(p.code, p.detail.wire(), p.message.wire(), p.reason.wire()))
+
+    /** On every state, and once a second: 폴백 모드's watch over Spotify's song. */
+    fun watch() = brain.watchSpotify()
+
+    /** On every state: the queue that plays lays where it plays from and its next songs over it. */
+    fun follow() = brain.follow()
+
+    /** What the core asks, in its own types. */
+    private inner class Asked : PlayHost {
+        override fun remote() = far != null
+        override fun far(what: Far) {
+            val r = remote ?: return
+            when (what) {
+                Far.Toggle -> r.cmd("toggle")
+                Far.Next -> r.cmd("next")
+                Far.Previous -> r.cmd("prev")
+                is Far.Seek -> r.cmd("seek", what.ms)
+                Far.Shuffle -> r.cmd("shuffle")
+                Far.Repeat -> r.cmd("repeat")
+                is Far.Spotify -> r.playSpotify(what.context, what.uris, what.index)
+                is Far.Phone -> r.playDevice(what.list.map(LocalSong::of), what.index, what.key, what.title, what.shuffled)
+                is Far.Radio -> r.playRadio(LocalSong.of(what.seed), what.name)
+            }
+        }
+
+        override fun fallbackOn() = app.fallbackOn()
+        override fun product() = app.product()?.wire()
+        override fun looksAhead() = app.looksAhead()
+        override fun lookUp(w: ListSong, ticket: ULong?, prepare: Boolean) = app.io {
+            val f = app.lookUp(YtmFallback.Want.of(w))
+            val y = (f as? YtmFallback.Found.Song)?.item
+            if (prepare) {
+                YtmFallback.log.add("looked up ahead '${w.title.take(40)}': " + (if (y != null) "found" else if (f is YtmFallback.Found.None) "not there" else "no answer"))
+                if (y != null) app.prepare(y.id)
+            }
+            if (ticket != null) {
+                // (b97: what YouTube Music says the row is, for the self test: a song's audio, a music video or an upload)
+                if (y != null) YtmStream.noteType(y.id, y.videoType)
+                app.main { brain.lookedUp(ticket, f.core()) }
+            }
+        }
+        override fun namePlace(uri: String, ticket: ULong) = app.io {
+            app.place(uri)?.let { (name, art) -> app.main { brain.placeNamed(ticket, name.wire(), art?.wire()) } }
+        }
+        override fun say(what: Said, title: String) = app.say(when (what) {
+            Said.LOOKING -> R.string.fallback_looking
+            Said.NOT_THERE -> R.string.fallback_none
+            Said.NO_ANSWER -> R.string.fallback_failed
+        }, title)
+        override fun playedFrom(row: Int) = app.playedFrom(row)
+        override fun problem(p: Problem) = app.problem(SpotifyPlayback.Problem(p.code, p.detail, p.message, p.reason))
+
+        override fun note(n: Note) = app.say(when (n) {
+            Note.LoginNeeded -> R.string.login_needed
+            Note.NotFound -> R.string.upl_not_found
+            is Note.FromPhone -> if (n.named) R.string.upl_fallback_local_name else R.string.upl_fallback_local
+            is Note.FromSpotify -> if (n.named) R.string.upl_fallback_spotify_name else R.string.upl_fallback_spotify
+        })
+        override fun libraryRead() = app.libraryRead()
+        override fun file(e: CoreEntry): PhoneSong? = app.file(Entry.of(e))?.core()
+        override fun loggedIn() = app.loggedIn()
+        override fun findLocal(e: CoreEntry): CoreEntry? = app.findLocal(Entry.of(e))?.wire()
+        override fun findOnSpotify(e: CoreEntry, ticket: ULong) = app.findOnSpotify(Entry.of(e)) { brain.foundOnSpotify(ticket, it?.wire()) }
+        override fun confirm(e: CoreEntry, same: CoreEntry, ticket: ULong) = app.confirm(Entry.of(e), Entry.of(same)) { brain.answered(ticket, it) }
+
+        override fun pageLevel(k: Float) = app.pageLevel(k)
+    }
 
     companion object {
         fun nextRepeat(r: RepeatMode) = when (r) { RepeatMode.OFF -> RepeatMode.ALL; RepeatMode.ALL -> RepeatMode.ONE; RepeatMode.ONE -> RepeatMode.OFF }
 
-        fun unplugPausesSpotify(on: Boolean, localOwns: Boolean, inApp: Boolean, playing: Boolean) = on && !localOwns && inApp && playing
+        fun unplugPausesSpotify(on: Boolean, localOwns: Boolean, inApp: Boolean, playing: Boolean) = coreUnplugPausesSpotify(on, localOwns, inApp, playing)
     }
 }

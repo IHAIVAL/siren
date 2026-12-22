@@ -458,7 +458,7 @@ impl Shell for Phone {
 }
 
 #[derive(uniffi::Object)]
-pub struct PlayBrain(play::Player);
+pub struct PlayBrain(pub(crate) play::Player);
 
 /// This phone's own queue and the place in it.
 #[derive(uniffi::Record)]
@@ -538,12 +538,12 @@ impl PlayBrain {
     pub fn phone_play(&self, list: Vec<PhoneSong>, index: i32, key: Option<String>, title: String, shuffled: bool) {
         let list = list.into_iter().map(Arc::new).collect();
         self.0
-            .flow(move |b| b.phone_play(list, index, key.as_deref(), &title, shuffled));
+            .run(move |b| b.phone_play(list, index, key.as_deref(), &title, shuffled));
     }
 
     /// A YouTube Music song's radio: `seed` plays, its radio's songs follow.
     pub fn phone_play_radio(&self, seed: PhoneSong, name: String) {
-        self.0.flow(move |b| b.phone_play_radio(Arc::new(seed), &name));
+        self.0.run(move |b| b.phone_play_radio(Arc::new(seed), &name));
     }
 
     /// `song` goes right after the playing one, when this player is the one playing.
@@ -552,20 +552,20 @@ impl PlayBrain {
     }
 
     pub fn phone_toggle(&self) {
-        self.0.flow(|b| b.phone_toggle());
+        self.0.run(|b| b.phone_toggle());
     }
 
     pub fn phone_next(&self) {
-        self.0.flow(|b| b.phone_next());
+        self.0.run(|b| b.phone_next());
     }
 
     /// Past three seconds back to the start, else the song before.
     pub fn phone_previous(&self) {
-        self.0.flow(|b| b.phone_previous());
+        self.0.run(|b| b.phone_previous());
     }
 
     pub fn phone_previous_track(&self) {
-        self.0.flow(|b| b.phone_previous_track());
+        self.0.run(|b| b.phone_previous_track());
     }
 
     pub fn phone_seek(&self, ms: i64) {
@@ -574,7 +574,7 @@ impl PlayBrain {
 
     /// The `i`-th of the songs after this one plays.
     pub fn phone_jump(&self, i: i32) {
-        self.0.flow(move |b| b.phone_jump(i));
+        self.0.run(move |b| b.phone_jump(i));
     }
 
     pub fn phone_toggle_shuffle(&self) {
@@ -604,7 +604,7 @@ impl PlayBrain {
     }
 
     pub fn phone_focus(&self, change: Focus) {
-        self.0.flow(move |b| b.phone_focus(change));
+        self.0.run(move |b| b.phone_focus(change));
     }
 
     pub fn phone_unplugged(&self) {

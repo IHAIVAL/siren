@@ -1,5 +1,6 @@
 //! What Kotlin sees of Siren's core. Android and the PC load the same bindings (UniFFI + JNA).
 
+mod app;
 mod kept;
 mod lyrics;
 mod output_test;

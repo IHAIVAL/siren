@@ -158,9 +158,9 @@ pub struct Mixed {
     playlist: String,
     name: String,
     art: Option<String>,
-    original: Vec<Arc<Entry>>,
+    original: Arc<Vec<Arc<Entry>>>,
     /// The queue, as places in [original] (the same song can be listed twice: shuffle off goes back to this one).
-    slots: Vec<usize>,
+    slots: Arc<Vec<usize>>,
     index: usize,
     shuffle: bool,
     generation: u32,
@@ -248,6 +248,11 @@ impl Mixed {
         format!("{URI_PREFIX}{}", self.playlist)
     }
 
+    /// Its songs, and its order as places among them.
+    pub(crate) fn places(&self) -> (&Arc<Vec<Arc<Entry>>>, &Arc<Vec<usize>>) {
+        (&self.original, &self.slots)
+    }
+
     pub fn queue(&self) -> impl Iterator<Item = &Arc<Entry>> {
         self.slots.iter().map(|i| &self.original[*i])
     }
@@ -283,7 +288,7 @@ impl Mixed {
         self.playlist = pl.id.clone();
         self.name = pl.name.clone();
         self.art = some(cover_of(pl));
-        self.original = pl.tracks.clone();
+        self.original = Arc::new(pl.tracks.clone());
     }
 
     /// Plays [pl] from its [start]-th song; [shuffle]: the rest in a random order.
@@ -292,7 +297,7 @@ impl Mixed {
             return Vec::new();
         }
         self.take(pl);
-        self.slots = (0..pl.tracks.len()).collect();
+        self.slots = Arc::new((0..pl.tracks.len()).collect());
         self.index = (start.max(0) as usize).min(self.slots.len() - 1);
         self.shuffle = shuffle;
         if shuffle {
@@ -302,10 +307,11 @@ impl Mixed {
     }
 
     fn shuffle_rest(&mut self, w: &dyn World) {
-        let cur = self.slots.remove(self.index);
-        let draws = w.draws(self.slots.len());
-        shuffle(&mut self.slots, &draws);
-        self.slots.insert(0, cur);
+        let slots = Arc::make_mut(&mut self.slots);
+        let cur = slots.remove(self.index);
+        let draws = w.draws(slots.len());
+        shuffle(slots, &draws);
+        slots.insert(0, cur);
         self.index = 0;
     }
 
@@ -318,7 +324,7 @@ impl Mixed {
             self.shuffle_rest(w);
         } else {
             self.index = self.slots[self.index];
-            self.slots = (0..self.original.len()).collect();
+            self.slots = Arc::new((0..self.original.len()).collect());
         }
         vec![self.keep(), Do::Changed]
     }
@@ -331,7 +337,7 @@ impl Mixed {
         Do::Keep(Some(Saved {
             playlist: self.playlist.clone(),
             uris: self.original.iter().map(|e| e.uri.clone()).collect(),
-            slots: self.slots.clone(),
+            slots: self.slots.to_vec(),
             index: self.index,
             shuffle: self.shuffle,
         }))
@@ -356,7 +362,7 @@ impl Mixed {
             )
         };
         self.take(pl);
-        self.slots = slots;
+        self.slots = Arc::new(slots);
         self.index = index;
         self.shuffle = saved.shuffle;
         if !same && self.shuffle {

@@ -246,6 +246,12 @@ impl spotify::SpotifyShell for Phone {
 #[derive(uniffi::Object)]
 pub struct SpotifyPlayer(Arc<Spotify>);
 
+impl SpotifyPlayer {
+    pub(crate) fn player(&self) -> Arc<Spotify> {
+        self.0.clone()
+    }
+}
+
 #[uniffi::export]
 impl SpotifyPlayer {
     /// `in_app_name`: the in-app player's name in the state.

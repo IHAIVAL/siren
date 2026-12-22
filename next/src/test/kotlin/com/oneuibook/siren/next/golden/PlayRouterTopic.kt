@@ -6,14 +6,13 @@ import android.os.Looper
 import android.os.SystemClock
 import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.core.ffi.FadeCurve
+import com.oneuibook.siren.next.core.ffi.sharedSavedPlaylist
 import com.oneuibook.siren.next.local.Focus
 import com.oneuibook.siren.next.local.LocalLibrary
 import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.Voice
 import com.oneuibook.siren.next.playback.PlayRouter
-import com.oneuibook.siren.next.playback.SleepTimer
-import com.oneuibook.siren.next.playback.StandIns
 import com.oneuibook.siren.next.playlist.MixedQueue
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Playlist
@@ -137,7 +136,7 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
             val s = state(id, !playing, pos(), queue.drop(at + 1).filter { it !in blocked }.take(2).map { state(it, true, 0, emptyList()) })
             spotify.onSdkState(s)
             if (spotify.inAppActive && !mixed.isActive) SpotifyMapping.trackOf(s)?.let { t -> upNext.fromPlayer(t.id, s.next.mapNotNull(SpotifyMapping::trackOf)) }
-            main.post { mixed.onSpotifyState(s.trackId, s.paused, s.positionMs, s.durationMs) { it() } }
+            main.post { mixed.onSpotifyState(s.trackId, s.paused, s.positionMs, s.durationMs) }
         }
     }
     private val there = Spotify()
@@ -209,10 +208,11 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
     private val spotify: SpotifyPlayback
     private val local: LocalPlayback
     private val play: PlayRouter
-    private val mixed: MixedQueue
-    private val sleep: SleepTimer
+    private val mixed get() = play.mixed
+    private val sleep get() = play.sleep
     private val upNext: UpNext
-    private val standIns: StandIns
+    /** Every video a search could find: whether one of them stood in for a song so far. */
+    private val videos = HashSet<String>()
     private val questions = ArrayList<(Boolean) -> Unit>()
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private var shown: Any? = null
@@ -220,7 +220,7 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
     private var queueShown = emptyList<String>()
 
     init {
-        YtmFallback.forgetLookups(); YtmFallback.standIns = emptySet(); YtmFallback.logClock = { 0 }
+        YtmFallback.forgetLookups(); YtmFallback.logClock = { 0 }
         start.optJSONObject("named")?.let { n -> n.keys().forEach { id -> saw(id, n.getBoolean(id)) } }
         start.texts("known").forEach { saw(it, null) }
         start.optJSONObject("prefs")?.let { o -> val e = prefs.edit(); for (k in o.keys()) when (val v = o.get(k)) { is Boolean -> e.putBoolean(k, v); is Int -> e.putInt(k, v); else -> e.putString(k, v.toString()) }; e.commit() }
@@ -235,21 +235,16 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
         var wall = 0L
         val api = SpotifyApi(SpotifyAuth(prefs, http) { 0L }, prefs, http, { wall += 86_400_000L; wall }, {}, { "20261222" })
         spotify = SpotifyPlayback(store, api, prefs, device, io = { main.post(it) }, later = ::later, clock = ::now, inAppName = "Siren")
-        spotify.onProblem = { p -> if (!standIns.refused(p)) call("problem", p.code, p.detail) }
+        spotify.onProblem = { p -> play.problem(p) }
         local = LocalPlayback(store, library, prefs, open = { s -> call("phone", "open", s.uri); FakeVoice(s).also(voices::add) },
             focus = object : Focus { override fun request() = true; override fun abandon() {} },
             clock = ::now, random = { Random(random) }, later = ::later)
-        play = PlayRouter(local, spotify)
-        sleep = SleepTimer(store, { play.toggle() }, { k -> play.setLevel(k) { level = it } }, main)
-        local.endOfSong = { sleep.consumeEndOfSong() }
-        local.holdsNext = { sleep.endOfSong }
-        sleep.onHoldNext = { local.queueChanged() }
         local.onTakeOver = { spotify.yieldToOther() }
         upNext = UpNext(store, { JSONObject().put("queue", JSONArray()) },
             fallback = { uri, id, _ -> lists[uri]?.let { l -> l.drop(l.indexOf(id) + 1).map(::track) } },
             nameOf = { uri -> "Name of $uri" to (lists[uri]?.size ?: 0) }, io = { main.post(it) }, later = ::later, clock = ::now)
-        standIns = StandIns(store, local, spotify, play, object : StandIns.Host {
-            override fun on() = fallback
+        play = PlayRouter(local, spotify, object : PlayRouter.Host {
+            override fun fallbackOn() = fallback
             override fun product() = product
             override fun looksAhead() = true
             override fun lookUp(w: YtmFallback.Want): YtmFallback.Found {
@@ -266,36 +261,17 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
             override fun place(uri: String): Pair<String, String?>? { call("name of", uri); return if (uri in lists) "Name of $uri" to "art" else null }
             override fun io(job: () -> Unit) = later(lookMs, job)
             override fun main(job: () -> Unit) { main.post(job) }
-            override fun say(res: Int, title: String) = call("say", name(res), title)
+            override fun say(res: Int, title: String?) = if (title == null) call("say", name(res)) else call("say", name(res), title)
             override fun playedFrom(i: Int) = upNext.playedFrom(i)
-            override fun remote() = remoteOn
-            override fun mixed() = mixed
-        }, ::now)
-        mixed = MixedQueue(object : MixedQueue.Backend {
-            private fun song(e: Entry) = files.firstOrNull { it.id.toString() == e.id && e.id !in gone }
-            override fun localPlayable(e: Entry) = song(e) != null
-            override fun playLocal(e: Entry, sourceUri: String, title: String) { play.playLocal(listOf(song(e) ?: return), 0, sourceUri, title) }
-            override fun playSpotify(uri: String, positionMs: Long) = play.playUris(listOf(uri), 0, positionMs = positionMs)
-            override fun playYtm(e: Entry, sourceUri: String, title: String) = play.playLocal(listOf(LocalSong.ofYtm(e.id, e.title, e.artist, e.album, e.durationMs, e.art)), 0, sourceUri, title)
+            override fun problem(p: SpotifyPlayback.Problem) = call("problem", p.code, p.detail)
+            override fun libraryRead() = true
+            override fun file(e: Entry) = files.firstOrNull { it.id.toString() == e.id && e.id !in gone }
             override fun loggedIn() = !signedOut
             override fun findLocal(e: Entry) = same[e.id]
             override fun findOnSpotify(e: Entry, done: (Entry?) -> Unit) { call("find on Spotify", e.id); later(300) { done(same[e.id]) } }
             override fun confirm(e: Entry, same: Entry, answer: (Boolean) -> Unit) { call("ask", e.id, same.id); questions += answer }
-            override fun keep(saved: MixedQueue.Saved?) { prefs.edit().apply { if (saved == null) remove(MixedQueue.PREF_SAVED) else putString(MixedQueue.PREF_SAVED, saved.encode()) }.apply() }
-            override fun showPaused(e: Entry) {
-                val t = e.toTrack() ?: return
-                store.update { if (it.track != null) it else it.copy(track = t, playback = com.oneuibook.siren.next.state.Playback(reportedAtMs = now(), durationMs = t.durationMs)) }
-            }
-            override fun say(res: Int) = call("say", name(res))
-            override fun position() = store.value.playback.positionAt(now())
-            override fun seek(ms: Long) = play.seek(ms)
-            override fun repeat() = store.value.repeat
-            override fun stopped() { val n = now(); store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = 0, reportedAtMs = n)) } }
-            override fun changed() { store.update { mixed.overlay(it) } }
-        }, ::now, { Random(random) })
-        play.mixed = mixed
-        local.ended = { (mixed.playing(store.value.track?.id) && mixed.onEnded()) || standIns.ended() }
-        local.foreign = { mixed.isActive || standIns.list.standIn >= 0 }
+            override fun pageLevel(k: Float) { level = k }
+        })
         play.remote = object : PlayRouter.Remote {
             override val on get() = remoteOn
             override fun cmd(c: String, arg: Long) = call("remote", c, arg)
@@ -303,20 +279,17 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
             override fun playDevice(list: List<LocalSong>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) = call("remote", "phone", list.map { it.uri }, index, sourceKey, sourceTitle, shuffle)
             override fun playRadio(seed: LocalSong, name: String) = call("remote", "radio", seed.uri, name)
         }
-        play.shownRepeat = { store.value.repeat }
-        scope.launch { store.state.collect { standIns.watch() } }
+        scope.launch { store.state.collect { play.watch() } }
         scope.launch { store.state.collect(::follow) }
         fun every(ms: Long, f: () -> Unit) { later(ms) { f(); every(ms, f) } }
         every(1000) { there.tick() }
-        every(1000) { standIns.watch() }
+        every(1000) { play.watch() }
     }
 
     /** As the app follows every state. */
     private fun follow(s: PlayerState) {
-        mixed.follow(s.track?.id, s.playback.playing)
-        if (standIns.list.standIn >= 0) standIns.overlay(s).let { o -> if (o !== s) store.update { standIns.overlay(it) } }
-        if (mixed.isActive) mixed.overlay(s).let { o -> if (o !== s) store.update { mixed.overlay(it) } }
-        else if (s.track?.id?.source.let { it != Source.LOCAL && it != Source.YTM }) upNext.follow(s)
+        play.follow()
+        if (!mixed.isActive && s.track?.id?.source.let { it != Source.LOCAL && it != Source.YTM }) upNext.follow(s)
     }
 
     private fun name(res: Int) = app.resources.getResourceEntryName(res)
@@ -326,7 +299,7 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
     private fun world(o: JSONObject) {
         if (o.has("blocked")) blocked = o.texts("blocked").toSet()
         if (o.has("stuck")) stuck = o.texts("stuck").toSet()
-        o.optJSONObject("ytm")?.let { y -> ytm = y.keys().asSequence().associateWith { y.getString(it) } }
+        o.optJSONObject("ytm")?.let { y -> ytm = y.keys().asSequence().associateWith { y.getString(it) }; videos += ytm.values }
         if (o.has("lookMs")) lookMs = o.getLong("lookMs")
         if (o.has("fallback")) fallback = o.getBoolean("fallback")
         if (o.has("product")) product = o.text("product")
@@ -359,18 +332,18 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
             "seek" -> play.seek(s.getLong("ms"))
             "shuffle" -> play.toggleShuffle()
             "repeat" -> out["answer"] = play.repeat()
-            "row" -> standIns.playFromQueue(s.getInt("nth"))
+            "row" -> play.playFromQueue(s.getInt("nth"))
             "sleep" -> sleep.start(app, s.getInt("minutes"))
             "sleepAtEnd" -> sleep.stopAtEndOfSong(app)
             "sleepOff" -> sleep.cancel(app)
-            "unplugged" -> { play.onNoisy(true, store.value.playback.playing); local.onNoisy() }
+            "unplugged" -> { play.onNoisy(true); local.onNoisy() }
             "refresh" -> spotify.refresh(true)
             "answer" -> if (questions.isNotEmpty()) questions.removeAt(0)(s.getBoolean("yes"))
-            "clear" -> { mixed.clearActive(); play.standIn?.clear() }
+            "clear" -> { mixed.clearActive(); play.clearStandIn() }
             "restore" -> {
                 // (the app starts again: the kept queue on its playlist, nothing in the player)
-                val saved = MixedQueue.Saved.decode(prefs.getString(MixedQueue.PREF_SAVED, null) ?: s.text("saved"))
-                out["answer"] = !store.value.playback.playing && !mixed.isActive && standIns.list.standIn < 0 && saved != null && playlists[saved.playlistId]?.let { mixed.restore(saved, it, store.value.track?.id) } == true
+                val saved = prefs.getString(MixedQueue.PREF_SAVED, null) ?: s.text("saved")
+                out["answer"] = !store.value.playback.playing && !mixed.isActive && play.standInFor().at < 0 && saved != null && sharedSavedPlaylist(saved)?.let(playlists::get)?.let { mixed.restore(saved, it) } == true
             }
             else -> error("no step \"$what\"")
         }
@@ -394,9 +367,9 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
             val q = mixed.fullQueue().map { it.id }
             if (q != queueShown) { queueShown = q; out["queue"] = q }
         }
-        val fb = mapOf("standIn" to standIns.list.standIn, "at" to standIns.list.spotifyAt, "list" to standIns.list.uris.size, "down" to standIns.list.down)
+        val fb = play.standInFor().let { mapOf("standIn" to it.at, "at" to it.spotifyAt, "list" to it.songs.toInt(), "down" to it.down) }
         if (fb != fallbackShown) { fallbackShown = fb; out["fallback"] = fb }
-        if (YtmFallback.standIns.isNotEmpty()) out["standsFor"] = st.track?.let { YtmFallback.standsFor(it.id.value) }
+        if (videos.any(YtmFallback::isStandIn)) out["standsFor"] = st.track?.let { YtmFallback.standsFor(it.id.value) }
         if (sleep.active()) out["sleep"] = mapOf("endOfSong" to sleep.endOfSong, "leftMs" to sleep.remainingMs())
         return out
     }
@@ -404,4 +377,4 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
     override fun over() { scope.cancel(); main.removeCallbacksAndMessages(null) }
 }
 
-internal val routerTopic = Steps("play/router", "playback.PlayRouter, StandIns, SleepTimer, playlist.MixedQueue with both players", start = ::AllPlayers)
+internal val routerTopic = Steps("play/router", "playback.PlayRouter with both players, 폴백 모드, a shared playlist's queue and the sleep timer", start = ::AllPlayers)

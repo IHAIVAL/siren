@@ -845,11 +845,13 @@ class LocalPlaybackTest {
         p.playable = { it.net == null }
         p.onUnreachable = { said++ }
         val l = served(2, 3)
-        assertFalse(p.refuses(l, 0)); assertTrue(p.refuses(l, 1)); assertEquals(1, said)
-        assertFalse("a shuffle takes another song", p.refuses(l, 1, shuffle = true))
-        assertTrue(p.refuses(l.subList(1, 3), 0, shuffle = true))
-        p.play(l, 1, shuffle = true)
+        fun tapped(list: List<LocalSong>, i: Int, shuffle: Boolean = false) = p.brain.playPhone(list.map { it.core() }, i, null, null, shuffle)
+        tapped(l, 0); assertEquals(0, said); assertEquals("Song 1", shownTitle)
+        tapped(l, 1); assertEquals(1, said); assertEquals("what plays plays on", "Song 1", shownTitle)
+        tapped(l, 1, shuffle = true)
+        assertEquals("a shuffle takes another song", 1, said)
         assertNull(l.first { it.title == shownTitle }.net)
+        tapped(l.subList(1, 3), 0, shuffle = true); assertEquals(2, said)
     }
 
     @Test fun anAlbumWhoseRestIsAwayStopsAtItsEnd() {
