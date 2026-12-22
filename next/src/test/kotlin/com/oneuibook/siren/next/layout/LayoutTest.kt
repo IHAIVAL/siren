@@ -291,6 +291,11 @@ class LayoutTest {
         assertTrue("1:1:1 second, from the lyrics' top ${two.pane2}", near(two.pane2.l, 1400f * 2f / 3f + 16f, 0.1f) && near(two.pane2.t, 4f) && near(two.pane2.r, 1384f, 0.1f) && near(two.pane2.b, 856f))
         assertTrue("beside the queue the second starts where it does", near(at(0f, sheet = 1f, pane2 = 1f).pane2.t, 30f))
         assertEquals("the second shown", 1f, two.pane2Alpha, 0f)
+        // (user 12-23 "가사쪽 버튼이 한줄 아래고": the lyrics as the second pane have their buttons where the lyrics alone have
+        // them, on ⋮'s row by its dots; they stood at the pane's top, a row under ⋮)
+        val lyricsSecond = at(0f, sheet = 1f, pane2 = 1f)
+        assertTrue("the second lyrics' buttons ${lyricsSecond.pane2Chips} ${one.chips}", near(lyricsSecond.pane2Chips.r, one.chips.r) &&
+            near(lyricsSecond.pane2Chips.t, one.chips.t) && near(lyricsSecond.pane2Chips.b, one.chips.b) && near(lyricsSecond.pane2Chips.l, lyricsSecond.pane2.l))
         // half way in: the cover's column on its way from 4 : 6 to a third (b84), the first pane ending 32dp before the second begins
         val mid = at(1f, pane2 = 0.5f)
         assertTrue("half way ${mid.cover} ${mid.pane2}", mid.cover.r < one.cover.r - 1f && mid.cover.r > two.cover.r + 1f && mid.pane2.l > 1400f * 2f / 3f && mid.pane2.l < 1400f

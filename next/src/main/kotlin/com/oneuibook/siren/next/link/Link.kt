@@ -21,6 +21,7 @@ import com.oneuibook.siren.next.spotify.SpotifyWebDevice
 import com.oneuibook.siren.next.spotify.localDeviceName
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Quality
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.CoroutineScope
@@ -288,7 +289,9 @@ class Link(private val app: SirenApp) {
         hub?.let { h -> h.me = me() }
         seekWaiting?.let { w -> w(st) }
         if (watchers.isEmpty()) return
-        val sig = listOf(st.track?.id, st.playback.playing, st.shuffle, st.repeat, st.context.uri, st.playback.seekMark, st.upNext.take(3).map { it.id })
+        val sig = listOf(st.track?.id, st.playback.playing, st.shuffle, st.repeat, st.context.uri, st.playback.seekMark, st.upNext.take(3).map { it.id },
+            // (known a moment after the song starts: said again then)
+            Quality.of(st))
         if (sig != lastSig) {
             lastSig = sig
             main.removeCallbacks(pushState)
@@ -301,7 +304,7 @@ class Link(private val app: SirenApp) {
             main.removeCallbacks(this)
             val h = hub ?: return
             if (watchers.isEmpty()) return
-            current(LinkWire.STATE_NEXT + 1, 0)?.let { s -> watchers.toList().forEach { h.state(it, s) } }
+            current(LinkWire.STATE_NEXT + 1, 0)?.let { LinkSessions.withQuality(it, app.store.value) }?.let { s -> watchers.toList().forEach { h.state(it, s) } }
             // (the time runs on by itself over there; once in a while it is put right)
             main.postDelayed(this, STATE_EVERY_MS)
         }
@@ -625,7 +628,8 @@ class Link(private val app: SirenApp) {
             peer = p
             orphan = false
             hub?.watch(p.id, true)
-            if (s != null) update(p, s)
+            // (the quality is the last device's: this one says its own)
+            if (s != null) update(p, s.copy(quality = null))
             hub?.me = me()
             wake()
         }
@@ -642,7 +646,7 @@ class Link(private val app: SirenApp) {
         private fun overlay(n: PlayerState): PlayerState {
             val v = shown ?: return n
             return n.copy(track = if (n.track?.id == v.track?.id) n.track else v.track, upNext = v.upNext, context = v.context, playback = v.playback,
-                shuffle = v.shuffle, repeat = v.repeat, output = v.output)
+                shuffle = v.shuffle, repeat = v.repeat, output = v.output, fileQuality = v.fileQuality)
         }
 
         /** Shown at once, before the other device answers (it answers with its own state). */
@@ -740,7 +744,7 @@ class Link(private val app: SirenApp) {
             moving = null
             main.removeCallbacks(moveFailed)
             app.store.pin = null
-            app.store.update { it.copy(output = OutputDevice.THIS_PHONE, playback = it.playback.copy(playing = false)) }
+            app.store.update { it.copy(output = OutputDevice.THIS_PHONE, playback = it.playback.copy(playing = false), fileQuality = null) }
             hub?.me = me()
         }
     }

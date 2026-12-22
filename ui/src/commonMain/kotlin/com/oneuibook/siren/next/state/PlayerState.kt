@@ -80,7 +80,8 @@ data class Palette(
 /**
  * What is played, as far as it can be known (old SourceQuality, user 12-02 "파일 음질 보여줘. 코덱이랑"): a file's own
  * codec and figures; the in-app web players what their services document (Spotify's web player AAC 256 kbps, 44.1 kHz:
- * the Web Playback SDK needs Premium). A song on another Connect device: unknown (that device's own setting).
+ * the Web Playback SDK needs Premium). A song on another Connect device: unknown (that device's own setting); on another
+ * Siren this one is the remote of: what that one says (Siren 링크, user 12-23 "사이렌 커넥트 네트워크로 보내주면 되잖아").
  */
 data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val khz: Float = 0f) {
     val lossless: Boolean get() = codec in setOf("FLAC", "ALAC", "PCM", "APE")
@@ -108,6 +109,7 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
         fun of(s: PlayerState): Quality? {
             val t = s.track ?: return null
             // (a remote device is unknown, b83 item 10: but another Siren plays through the same web player)
+            if (s.output.kind == OutputDevice.Kind.SIREN) return s.fileQuality
             if (s.output.remote) return if (t.id.source == Source.SPOTIFY && com.oneuibook.siren.next.spotify.DeviceNames.isSirenName(s.output.name)) SPOTIFY_WEB else null
             return when (t.id.source) {
                 Source.SPOTIFY -> SPOTIFY_WEB
@@ -133,6 +135,32 @@ data class Quality(val codec: String, val kbps: Int = 0, val bits: Int = 0, val 
             if (q.isEmpty()) return listOfNotNull(bpm?.let { "$where · $it" }, where)
             return (listOfNotNull(bpm?.let { "${q.first()} · $it" }) + q).map { "$where · $it" }
         }
+
+        /**
+         * The quality line of a remote (user 12-23 "리모컨인건 구분 가능해야해"): the playing device's name with every
+         * step, so the figures never read as this phone's own. The tempo goes first, then the end of a long name, then a
+         * figure; the codec alone is last (the line's remote mark stays whatever fits). [byApp]: said instead of the
+         * figures when the Spotify app plays, whose quality nobody tells.
+         */
+        fun remoteLine(s: PlayerState, byApp: String): List<String> {
+            val name = s.output.name.trim()
+            val names = listOf(name, shortName(name)).filter { it.isNotEmpty() }.distinct()
+            val bpm = s.bpm?.let { "${kotlin.math.round(it).toInt()} BPM" }
+            val q = of(s)?.steps() ?: if (spotifyApp(s)) listOf(byApp) else emptyList()
+            if (q.isEmpty()) return names.flatMap { n -> listOfNotNull(bpm?.let { "$n · $it" }) } + names
+            val full = names.firstOrNull()?.let { "$it · " }.orEmpty() + q.first()
+            val said = q.flatMap { x -> if (names.isEmpty()) listOf(x) else names.map { "$it · $x" } }
+            return (listOfNotNull(bpm?.let { "$full · $it" }) + said + (if (of(s) != null) listOf(q.last()) else names)).distinct()
+        }
+
+        /** A device's name cut for a narrow line. */
+        private fun shortName(n: String): String = if (n.length <= NAME_MAX + 1) n else n.take(NAME_MAX).trimEnd().let { if (it.last().isHighSurrogate()) it.dropLast(1) else it } + "…"
+        private const val NAME_MAX = 10
+
+        /** An official Spotify app (a phone, a tablet, a computer) plays [s], not a speaker nor another Siren. */
+        fun spotifyApp(s: PlayerState): Boolean = s.output.kind == OutputDevice.Kind.CONNECT && s.track?.id?.source == Source.SPOTIFY &&
+            s.output.type.lowercase(java.util.Locale.ROOT) in setOf("smartphone", "tablet", "computer") &&
+            !com.oneuibook.siren.next.spotify.DeviceNames.isSirenName(s.output.name)
 
         /** Where the song in [s] plays from, for [line]: null when nothing plays or a remote device plays it. */
         fun source(s: PlayerState): Source? = s.track?.id?.source?.takeIf { !s.output.remote || it == Source.SPOTIFY }
@@ -235,7 +263,10 @@ data class PlayerState(
     val singFor: TrackId? = null,
     /** The current track's tempo, when a source for it knows (the quality line, lyrics spacing); null until then. */
     val bpm: Float? = null,
-    /** An on-device song's own codec and figures, read from the file once it plays (null until then, and for other sources). */
+    /**
+     * An on-device song's own codec and figures, read from the file once it plays (null until then, and for other sources);
+     * on a remote of another Siren, the quality that one says.
+     */
     val fileQuality: Quality? = null,
 ) {
     val singOn: Boolean get() = track != null && singFor == track.id

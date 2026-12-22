@@ -61,6 +61,30 @@ class PlayerStateTest {
         assertEquals(Quality.SPOTIFY_WEB, Quality.of(sib.copy(output = OutputDevice.THIS_PHONE)))
     }
 
+    /** User 12-23 "사이렌 커넥트 네트워크로 보내주면 되잖아": as another Siren's remote, what that one says; nothing said, nothing shown. */
+    @Test fun qualityOnARemoteIsWhatTheOtherSirenSays() {
+        val far = PlayerState(track = Track(TrackId("spotify:x"), "S", "A"), output = OutputDevice("b", "RogAlly", OutputDevice.Kind.SIREN), fileQuality = Quality("FLAC", 0, 24, 44.1f))
+        assertEquals(Quality("FLAC", 0, 24, 44.1f), Quality.of(far))
+        assertEquals("not guessed for a Spotify song either", null, Quality.of(far.copy(fileQuality = null, output = far.output.copy(name = "Siren PC"))))
+    }
+
+    /** User 12-23 "리모컨인건 구분 가능해야해": every step but the last names the playing device; the last is the codec beside the mark. */
+    @Test fun aRemotesLineNamesTheDevice() {
+        val far = PlayerState(track = Track(TrackId("local:link.b.1"), "S", "A"), output = OutputDevice("b", "RogAlly", OutputDevice.Kind.SIREN), fileQuality = Quality("FLAC", 1411, 24, 44.1f), bpm = 128f)
+        assertEquals(listOf("RogAlly · FLAC 24bit/44.1kHz 1411kbps · 128 BPM", "RogAlly · FLAC 24bit/44.1kHz 1411kbps", "RogAlly · FLAC 24bit/44.1kHz", "RogAlly · FLAC", "FLAC"),
+            Quality.remoteLine(far, "app"))
+        // (a long name is cut before a figure goes)
+        val long = Quality.remoteLine(far.copy(output = far.output.copy(name = "거실에 있는 Galaxy Tab S10+ Ultra")), "app")
+        assertEquals("거실에 있는 Gal… · FLAC 24bit/44.1kHz 1411kbps", long[2])
+        assertEquals("거실에 있는 Gal… · FLAC", long[long.size - 2])
+        // (not known yet: the device alone)
+        assertEquals(listOf("RogAlly · 128 BPM", "RogAlly"), Quality.remoteLine(far.copy(fileQuality = null), "app"))
+        // the Spotify app plays: it is said to follow that app's setting; a speaker or a TV is not the app
+        val app = PlayerState(track = Track(TrackId("spotify:x"), "S", "A"), output = OutputDevice("c", "RogAlly", OutputDevice.Kind.CONNECT, "Computer"))
+        assertEquals(listOf("RogAlly · app", "RogAlly"), Quality.remoteLine(app, "app"))
+        assertEquals(listOf("RogAlly"), Quality.remoteLine(app.copy(output = app.output.copy(type = "Speaker")), "app"))
+    }
+
     /** User 12-12 "현재 재생중인 곡 재생소스 확인법 필요함": the quality line starts with where the song plays from, and keeps it when short. */
     @Test fun theQualityLineSaysWhereTheSongPlaysFrom() {
         val ytm = PlayerState(track = Track(TrackId("ytm:abcdefghijk"), "怪獣の花唄", "Vaundy"), fileQuality = Quality("AAC", 130, 0, 44.1f), bpm = 140f)

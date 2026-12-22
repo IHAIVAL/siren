@@ -155,6 +155,32 @@ class PlateauShotTest {
         } finally { QualityLook.testMs = -1L; S.set(prefs, S.RAINBOW, false) }
     }
 
+    /**
+     * User 12-23 "리모컨인건 구분 가능해야해": beside an artist's name too long for its row the quality goes on this phone, but on a
+     * remote the name ends early and the remote mark stands after it, whatever the device is called.
+     */
+    @Test fun aRemotesMarkIsNeverDropped() {
+        val prefs = org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("looks_test", android.content.Context.MODE_PRIVATE)
+        com.oneuibook.siren.next.settings.Looks.set(prefs, com.oneuibook.siren.next.settings.Looks.RAINBOW, false)
+        val far = state.copy(track = state.track!!.copy(id = TrackId("ytm:abcdefghijk"), artist = "A very long artist's name with somebody else and one more after that"),
+            output = OutputDevice("b", "A long name of a tablet in the living room", OutputDevice.Kind.SIREN), fileQuality = com.oneuibook.siren.next.state.Quality("FLAC", 1411, 24, 44.1f))
+        for ((sheet, compact) in listOf(1f to 0f, 0f to 1f)) {
+            val (b, d) = shot("remote_mark_${sheet}_$compact", sheet, state = far, compact = compact)
+            val row = PlateauRows.of(395f, sheet, compact = compact)[Part.ARTIST].box
+            val from = row.r - minOf(PlateauRows.QUALITY_REMOTE, row.w * PlateauRows.QUALITY_REMOTE_SHARE)
+            assertEquals("the name ends before the mark", 0, light(b, d, LBox(from - 5f, row.t, from - 1f, row.b)))
+            assertTrue("the mark", light(b, d, LBox(from, row.t, from + 18f, row.b)) > 20)
+        }
+    }
+
+    private fun light(b: Bitmap, d: Float, part: LBox): Int {
+        val v = ArrayList<Int>()
+        for (y in ((part.t + 8f) * d).toInt() until ((part.b + 8f) * d).toInt()) for (x in ((part.l + 8f) * d).toInt() until ((part.r + 8f) * d).toInt()) v += b.getPixel(x, y) shr 8 and 255
+        // (against the ground there, a glow of its own colours)
+        val ground = v.sorted()[v.size / 4]
+        return v.count { it > ground + 60 }
+    }
+
     /** Pixels of the title's row that differ between two pictures. */
     private fun moved(a: Bitmap, b: Bitmap, d: Float, part: LBox): Int {
         var n = 0

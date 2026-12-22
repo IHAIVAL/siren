@@ -19,16 +19,18 @@ object Outputs {
     data class Route(val id: Int, val name: String, val kind: OutputDevice.Kind, val sys: String = "")
 
     sealed interface Row {
+        /** The sound is there now. */
+        val current: Boolean get() = false
         /** [route] null: this phone's own speaker. */
-        data class Local(val route: Route?, val current: Boolean) : Row
-        data class Connect(val device: Device, val current: Boolean) : Row
+        data class Local(val route: Route?, override val current: Boolean) : Row
+        data class Connect(val device: Device, override val current: Boolean) : Row
         data object ConnectHeader : Row
         /** No Connect device to show, or the list could not be loaded ([limited]: Spotify's request limit). */
         data class ConnectNote(val limited: Boolean) : Row
         data object FindBluetooth : Row
         /** Siren 링크: "내 Siren 기기", the user's other Sirens on the same Wi-Fi. */
         data object SirenHeader : Row
-        data class Siren(val peer: Peer, val current: Boolean) : Row
+        data class Siren(val peer: Peer, override val current: Boolean) : Row
     }
 
     /** What picking a row does, in order. */
@@ -102,8 +104,8 @@ object Outputs {
         return out
     }
 
-    /** A Siren app's own Connect device, by the name it registers ("Siren Next (Galaxy S20+)", "Siren (…)"). */
-    internal fun sirenDevice(name: String): Boolean = Regex("^Siren( Next)?( \\(.*\\))?$").matches(name.trim())
+    /** A Siren app's own Connect device, by the name it registers ("Siren 테스트 (Galaxy S20+)", "Siren (…)"). */
+    internal fun sirenDevice(name: String): Boolean = com.oneuibook.siren.next.spotify.DeviceNames.isRegistered(name)
 
     internal fun same(a: Route, b: Route?): Boolean = b != null && (
         (if (a.sys.isEmpty() && b.sys.isEmpty()) a.id == b.id else a.sys == b.sys) || (a.kind == b.kind && a.name.trim().equals(b.name.trim(), true)))

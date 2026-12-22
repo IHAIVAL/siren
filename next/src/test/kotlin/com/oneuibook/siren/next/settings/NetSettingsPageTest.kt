@@ -90,13 +90,29 @@ class NetSettingsPageTest {
 
     private val app = RuntimeEnvironment.getApplication() as SirenApp
 
-    @Test fun generalHasTheRowThatOpensIt() {
-        val r = rig { "general" }
+    /** 3.11.0 (user 12-23 "서버 설정은 계정이랑 동격으로 올려"): on the first page right under 계정, and no longer inside 일반. */
+    @Test fun theFirstPageHasTheRowThatOpensItRightUnderTheAccount() {
+        app.net.sources.list().forEach { app.net.sources.remove(it.id) }
+        var page by androidx.compose.runtime.mutableStateOf("")
+        val r = rig { page }
         r.settle()
         val title = r.act.getString(R.string.net_title)
-        assertTrue(r.texts().toString(), title in r.texts())
+        val t = r.texts()
+        val at = t.indexOf(title)
+        // (the account's row is its name and its value)
+        assertEquals(t.toString(), t.indexOf(r.act.getString(R.string.set_account)) + 2, at)
+        assertEquals("no server yet: what it can be", r.act.getString(R.string.net_value_none), t[at + 1])
+        r.shot("first_page")
         r.tap(title)
         assertEquals(listOf<Route>(Route.Settings("net")), r.m.stack())
+        page = "general"
+        r.settle()
+        assertTrue(r.texts().toString(), title !in r.texts() && r.act.getString(R.string.merge_discs) in r.texts())
+        app.net.sources.save(NetServer("0a1b2c3d", NetServer.SMB, "거실 PC", "desktop", 445, "Music", listOf("")), "pw")
+        page = ""
+        r.settle()
+        assertTrue("its name once there is one: ${r.texts()}", r.texts().let { it[it.indexOf(title) + 1] } == "거실 PC")
+        app.net.sources.remove("0a1b2c3d")
     }
 
     @Test fun theListShowsTheServersAndTheAddRow() {
@@ -153,7 +169,7 @@ class NetSettingsPageTest {
         app.net.sources.save(NetServer("0a1b2c3f", NetServer.SMB, "거실 PC", "desktop", 445, "Music", listOf("앨범", "라이브")), "pw")
         val l = rig { "net" }
         l.settle()
-        assertTrue(l.texts().toString(), "네트워크 폴더" in l.texts())
+        assertTrue(l.texts().toString(), "음악 서버" in l.texts())
         l.shot("ko_list")
         val k = rig { EDIT + "0a1b2c3f" }
         k.settle()

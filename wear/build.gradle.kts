@@ -73,6 +73,14 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     // the link to the phone (user card 12-22 "Google 것 넣기", see next/build.gradle.kts)
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
+    // the tile (user card 12-23 00:12 KST "넣기", this app only)
+    implementation("androidx.wear.tiles:tiles:1.6.2")
+    implementation("androidx.wear.protolayout:protolayout:1.4.2")
+    // (the tile's answers are its ListenableFuture; the two above bring this very version, named here to be compiled against)
+    implementation("androidx.concurrent:concurrent-futures:1.3.0")
+    // the entry in the Now Bar, and the song on a watch face (user card 12-23 03:16 KST "둘 다 넣기", this app only)
+    implementation("androidx.wear:wear-ongoing:1.1.1")
+    implementation("androidx.wear.watchface:watchface-complications-data-source:1.3.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
@@ -93,7 +101,7 @@ androidComponents {
     onVariants(selector().withBuildType("release")) { it.applicationId.set("io.github.ihaival.siren") }
     onVariants { v ->
         val t = tasks.register<PhoneSources>("take${v.name.replaceFirstChar { it.uppercase() }}PhoneSources") {
-            from.from(listOf("watch/WatchWire.kt", "watch/WatchClock.kt", "watch/WatchLook.kt", "ui/Glyphs.kt", "look/AndroidCanvas.kt").map { f -> phone.map { it.file(f).asFile }.first { it.isFile } })
+            from.from(listOf("watch/WatchWire.kt", "watch/WatchClock.kt", "watch/WatchLook.kt", "ui/Glyphs.kt", "look/AndroidCanvas.kt", "browse/Icons.kt").map { f -> phone.map { it.file(f).asFile }.first { it.isFile } })
         }
         v.sources.kotlin!!.addGeneratedSourceDirectory(t, PhoneSources::out)
     }

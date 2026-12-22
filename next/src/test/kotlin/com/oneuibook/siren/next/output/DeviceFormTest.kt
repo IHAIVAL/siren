@@ -26,6 +26,10 @@ class DeviceFormTest {
         assertEquals(Glyph.DEVICE_TABLET, Outputs.connectGlyph("Computer", "Siren Next (갤럭시 탭 S10+)"))
         assertEquals(Glyph.DEVICE_TABLET, Outputs.connectGlyph("Computer", "Siren Next (Galaxy Tab S10+)"))
         assertEquals(Glyph.DEVICE_PHONE, Outputs.connectGlyph("Computer", "Siren Next (Galaxy S25 Ultra)"))
+        // (3.11.0: the test app's new name is no tablet's by itself)
+        assertEquals(Glyph.DEVICE_TABLET, Outputs.connectGlyph("Computer", "Siren 테스트 (승원의 Tab S10+)"))
+        assertEquals(Glyph.DEVICE_FOLDABLE, Outputs.connectGlyph("Computer", "Siren 테스트 (갤럭시 Z 폴드6)"))
+        assertEquals(Glyph.DEVICE_PHONE, Outputs.connectGlyph("Computer", "Siren 테스트 (Galaxy S25 Ultra)"))
         // everything else by Spotify's type, as before
         assertEquals(Glyph.DEVICE_PC, Outputs.connectGlyph("Computer", "승원의ROGALLY"))
         assertEquals(Glyph.DEVICE_TABLET, Outputs.connectGlyph("Tablet", "Galaxy Tab S10+"))

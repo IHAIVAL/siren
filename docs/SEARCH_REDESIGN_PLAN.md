@@ -93,6 +93,8 @@ Spotify 요청이 가는 길(`spotify/SpotifyBrowse.kt`): 보관된 답(검색�
 | S2 새 화면 | 고른 방향의 배치. 줄마다 목록 한 칸(R9), 0 ms 줄(R2), 종류 칩, 넓은 화면 두 단, 곡 고르기. "전체"는 소스별 구획 | L | 방향 결정, S1 |
 | S3 합친 결과 | 같은 곡 한 줄 + 소스 마크, "전체"에 YouTube Music | M | U0, U1(`SearchMerge`) |
 
+S3은 2026-12-22에 만들었습니다(`docs/PROGRESS.md` "검색 S3"). U0의 새 판정 규칙은 기다리지 않고 Rust 코어에 있는 폴백 모드의 규칙을 부릅니다. U1에서 검색에 해당하는 부분이 이것으로 되었습니다.
+
 ### Rust 계획과 맞추기 (`docs/RUST_PC_PLAN.md`)
 
 - 화면은 Kotlin/Compose로 남고 `ui/` 공용 모듈로 옮겨집니다(SU1~SU2). 그래서 **새 검색 화면은 Android import 없이** 씁니다:

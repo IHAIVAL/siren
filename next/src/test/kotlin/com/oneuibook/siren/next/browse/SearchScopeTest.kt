@@ -29,14 +29,23 @@ class SearchScopeTest {
     }
 
     // (integration 12-11: was noYouTubeMusicChipUntilItHasASearch; YouTube Music now has a signed-out search, so its
-    // chip comes last, and "all" still never asks it)
-    @Test fun youTubeMusicChipIsLastAndNeverPartOfAll() {
+    // chip comes last. S3, 12-22: "all" asks it too, but only while signed in to it: this test said never)
+    @Test fun youTubeMusicChipIsLastAndPartOfAllOnlyWhileSignedIn() {
         assertEquals(listOf(SearchScope.ALL, SearchScope.LOCAL, SearchScope.SPOTIFY, SearchScope.YTM), SearchScope.entries.toList())
         assertEquals(Source.YTM, SearchScope.YTM.source)
-        assertTrue(SearchPlan.sections(SearchScope.ALL, every).none { it == Source.YTM })
+        assertTrue("signed out", SearchPlan.sections(SearchScope.ALL, every).none { it == Source.YTM })
+        assertEquals(listOf(Source.LOCAL, Source.SPOTIFY, Source.YTM), SearchPlan.sections(SearchScope.ALL, every.copy(ytm = true)))
+        assertEquals("the other chips never ask it", listOf(Source.SPOTIFY), SearchPlan.sections(SearchScope.SPOTIFY, every.copy(ytm = true)))
         assertEquals("picked: asked even with nothing signed in", listOf(Source.YTM), SearchPlan.sections(SearchScope.YTM, SearchAvail(false, false)))
         assertFalse("no Spotify genre tiles under it", SearchPlan.genres(SearchScope.YTM))
         assertEquals(Int.MAX_VALUE, SearchPlan.rows(SearchScope.YTM))
+    }
+
+    @Test fun youTubeMusicStandsAfterSpotifyUnlessSpotifyWasWaitedForInVain() {
+        val all = listOf(Source.LOCAL, Source.SPOTIFY, Source.YTM)
+        assertEquals(all, SearchPlan.order(all, ytmFirst = false))
+        assertEquals(listOf(Source.LOCAL, Source.YTM, Source.SPOTIFY), SearchPlan.order(all, ytmFirst = true))
+        assertEquals("not where it isn't asked", listOf(Source.LOCAL, Source.SPOTIFY), SearchPlan.order(listOf(Source.LOCAL, Source.SPOTIFY), ytmFirst = true))
     }
 
     @Test fun beforeAChipIsPickedSearchFollowsTheBrowseSourceAsBefore() {
