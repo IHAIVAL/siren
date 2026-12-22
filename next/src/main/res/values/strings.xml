@@ -140,6 +140,4 @@
     <string name="lyrics_not_found">Couldn\'t find lyrics</string>
     <string name="motion_over_canvas">Moving cover over Canvas</string>
     <string name="output_cannot_switch">Siren can\'t move this sound there. Switch it in your phone\'s Bluetooth settings.</string>
-    <string name="test_sleep">Sleep mode (test app)</string>
-    <string name="test_sleep_note">While on, this test app does nothing at all when it isn\'t used: 3 minutes off screen with nothing playing, it ends itself and wakes only when you open it or press its widget. Turn it off to test My Siren devices or liked songs made ready ahead with the app closed.</string>
 </resources>
