@@ -225,7 +225,10 @@ object LocalPages {
         val lib = m.local ?: return
         val st by lib.state.collectAsState()
         LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
-        val found = remember(st.songs, q) { LocalLibrary.search(st.songs, q).map(LocalLibrary::item) }
+        // (off the main thread, search speed plan R10; what the preview found for the term just sent is there at once)
+        var got by remember(st.songs, q) { mutableStateOf(lib.found(st.songs, q)) }
+        LaunchedEffect(st.songs, q) { if (got == null) got = lib.find(st.songs, q) }
+        val found = got ?: return
         val checks by m.checks.collectAsState()
         if (found.isEmpty()) { Caption(stringResource(R.string.no_results)); return }
         LaunchedEffect(found) { SearchTrace.shown(com.oneuibook.siren.next.state.Source.LOCAL) }

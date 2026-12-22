@@ -12,8 +12,10 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.BrowseItem
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import java.text.Collator
 import java.util.Locale
 import java.util.concurrent.Executor
@@ -84,6 +86,8 @@ class LocalLibrary(
             MediaStore.Audio.Media.DATE_ADDED + " DESC")
     },
     private val permitted: () -> Boolean = { app.checkSelfPermission(permission()) == PackageManager.PERMISSION_GRANTED },
+    /** Where [find] looks (the app's: a thread of its own, so nothing being read or fetched on [io] is before it). */
+    finder: Executor = io,
 ) {
     /** [permitted]: the files may be read; [loaded]: they were read ([songs] may still be empty). */
     data class State(val permitted: Boolean = false, val loaded: Boolean = false, val songs: List<LocalSong> = emptyList())
@@ -91,6 +95,18 @@ class LocalLibrary(
     private val flow = MutableStateFlow(State(permitted = runCatching { permitted() }.getOrDefault(false)))
     val state: StateFlow<State> = flow
     val songs: List<LocalSong> get() = flow.value.songs
+
+    /** What [find] found last: the songs it looked in, the term, the rows. */
+    private class Found(val songs: List<LocalSong>, val q: String, val rows: List<BrowseItem>)
+    @Volatile private var last: Found? = null
+    private val finding = finder.asCoroutineDispatcher()
+
+    /** What [find] found last, when that was [q] in [songs]. */
+    fun found(songs: List<LocalSong>, q: String): List<BrowseItem>? = last?.takeIf { it.songs === songs && it.q == q }?.rows
+
+    /** The rows of [songs] with [q] in them ([search]), off the caller's thread; one whose caller has gone is not looked for. */
+    suspend fun find(songs: List<LocalSong>, q: String): List<BrowseItem> =
+        found(songs, q) ?: withContext(finding) { search(songs, q).map(::item).also { last = Found(songs, q, it) } }
 
     private var loading = false
     private val afterLoad = ArrayList<() -> Unit>()

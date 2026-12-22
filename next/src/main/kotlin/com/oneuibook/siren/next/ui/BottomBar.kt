@@ -464,22 +464,10 @@ fun BottomBar(
         Box(touchIn)
         if (searchOn || searchK > 0.01f) {
             val p = g.pill
-            val hint = ctx.getString(R.string.search_hint)
-            val style = TextStyle(color = ink(dark), fontSize = 16.sp)
-            androidx.compose.foundation.text.BasicTextField(m.search.text, { m.search.type(it) },
-                Modifier.offset((p.l + Dock.SEARCH_FIELD_IN).dp, (p.cy - 24f).dp)
-                    .requiredSize((p.w - Dock.SEARCH_FIELD_IN - Dock.SEARCH_CLOSE_W).coerceAtLeast(1f).dp, 48.dp)
-                    .graphicsLayer { alpha = ((searchNow.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
-                    .focusRequester(focus).testTag(Dock.TAG_SEARCH_FIELD),
-                singleLine = true, textStyle = style, cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { m.search.submit(); keys?.hide() }),
-                decorationBox = { inner ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
-                        if (m.search.text.isEmpty()) androidx.compose.foundation.text.BasicText(hint, style = style.copy(color = ink2(dark)), maxLines = 1)
-                        inner()
-                    }
-                })
+            SearchField(m.search, dark, accent, { keysNow.value?.hide() }, Modifier.offset((p.l + Dock.SEARCH_FIELD_IN).dp, (p.cy - 24f).dp)
+                .requiredSize((p.w - Dock.SEARCH_FIELD_IN - Dock.SEARCH_CLOSE_W).coerceAtLeast(1f).dp, 48.dp)
+                .graphicsLayer { alpha = ((searchNow.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
+                .focusRequester(focus).testTag(Dock.TAG_SEARCH_FIELD))
         }
         if (com.oneuibook.siren.next.ci.Ci.on) {
             Box(Modifier.place(g.pill).ciMark("dock"))
@@ -487,6 +475,23 @@ fun BottomBar(
             g.foldTab?.takeIf { collapse > 0.5f }?.let { Box(Modifier.place(it).ciMark("fold_tab")) }
         }
     }
+}
+
+/** The search field in the pill. The typed text is read here alone: a letter composes the field, not the bar (search speed plan R10). */
+@Composable
+private fun SearchField(s: com.oneuibook.siren.next.browse.SearchState, dark: Boolean, accent: Color, sent: () -> Unit, modifier: Modifier) {
+    val hint = androidx.compose.ui.res.stringResource(R.string.search_hint)
+    val style = TextStyle(color = ink(dark), fontSize = 16.sp)
+    androidx.compose.foundation.text.BasicTextField(s.text, { s.type(it) }, modifier,
+        singleLine = true, textStyle = style, cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { s.submit(); sent() }),
+        decorationBox = { inner ->
+            Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
+                if (s.text.isEmpty()) androidx.compose.foundation.text.BasicText(hint, style = style.copy(color = ink2(dark)), maxLines = 1)
+                inner()
+            }
+        })
 }
 
 /** The song named on the music bar. */

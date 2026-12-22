@@ -1,8 +1,10 @@
 package com.oneuibook.siren.next.browse
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -18,8 +20,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Search speed plan R8: on the search tab of the whole app, the keyboard on its way up does not
- * compose the page's frame or the bottom bar again; the bar stands over the keyboard and the page's foot leaves room.
+ * Search speed plan R8, R10: on the search tab of the whole app, neither the keyboard on its way up nor a letter typed
+ * composes the page's frame or the bottom bar again; the bar stands over the keyboard and the page's foot leaves room.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -36,7 +38,7 @@ class SearchStillTest : BehaviourRig() {
         Frames.run(16)
     }
 
-    @Test fun theKeyboardLeavesThePageBe() {
+    @Test fun theKeyboardAndTheLettersLeaveThePageBe() {
         boot(411f, 891f)
         app.browse.select(Tab.SEARCH)
         settle(1500)
@@ -52,6 +54,16 @@ class SearchStillTest : BehaviourRig() {
         assertTrue("the bar went up with the keyboard: $up", up in 700f..960f)
         assertEquals("page frames composed on the keyboard's way up", 0, Composed.pages - pages)
         assertEquals("bottom bars composed on the keyboard's way up", 0, Composed.bars - bars)
+
+        for (q in listOf("a", "am", "amb", "ambe", "amber")) {
+            val p = Composed.pages
+            val b = Composed.bars
+            find(Dock.TAG_SEARCH_FIELD)!!.config.getOrNull(SemanticsActions.SetText)!!.action!!.invoke(AnnotatedString(q))
+            Frames.run(64)
+            assertEquals(q, app.browse.search.text)
+            assertEquals("page frames composed for \"$q\"", 0, Composed.pages - p)
+            assertEquals("bottom bars composed for \"$q\"", 0, Composed.bars - b)
+        }
 
         keyboard(0)
         settle(100)

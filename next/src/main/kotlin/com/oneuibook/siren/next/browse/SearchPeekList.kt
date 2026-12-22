@@ -194,13 +194,13 @@ private fun <T> PeekLoad(q: String, ready: Boolean, to: MutableState<Peeked<T>?>
     }
 }
 
-/** This device's songs: at once, no wait (nothing is asked over the network). */
+/** This device's songs: at once, no wait (nothing is asked over the network), off the main thread (search speed plan R10). */
 @Composable
 private fun LocalLoad(m: BrowseModel, q: String, to: MutableState<Peeked<List<BrowseItem>>?>) {
     val lib = m.local ?: return
     val st by lib.state.collectAsState()
     LaunchedEffect(Unit) { if (!st.loaded) lib.load() }
-    LaunchedEffect(to, st.songs, q) { to.value = Peeked(q, LocalLibrary.search(st.songs, q).map(LocalLibrary::item)) }
+    LaunchedEffect(to, st.songs, q) { to.value = Peeked(q, lib.find(st.songs, q)) }
 }
 
 /** This device's songs of the preview. */
