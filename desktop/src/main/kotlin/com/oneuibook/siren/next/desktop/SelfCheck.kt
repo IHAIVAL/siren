@@ -5,6 +5,7 @@ import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
 import com.oneuibook.siren.next.core.ffi.writeTestWav
+import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import com.oneuibook.siren.next.spotify.UrlHttp
 import com.oneuibook.siren.next.state.Source
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +52,11 @@ class SelfCheck(private val app: PcApp, private val out: File) {
             if (app.store.value.fileQuality == null) wrong += "the song's quality was not read"
             delay(1500)
             picture(window, "player")
+            // (Windows shows the song, and its "next" button comes back to the app)
+            var seen = ""
+            waitFor(15) { seen = runCatching { app.keys.pressNext() }.getOrElse { "$it" }; song.artist in seen }
+            waitFor(5) { app.keys.last == MediaButton.NEXT }
+            if (song.artist !in seen || app.keys.last != MediaButton.NEXT) wrong += "Windows' media controls: $seen, ${app.keys.last}, ${app.keys.said}"
         }
         spotify()
         app.tryLabel()   // (there is no Spotify app here: only that Windows answers)

@@ -2,6 +2,17 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC판 0.3.0 준비: 미디어 키 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`)
+
+- 키보드의 미디어 키와 Windows의 재생 창(음량 옆, 잠금 화면)이 Siren의 곡을 보이고 조작함: 재생·일시정지, 이전·다음, 위치 옮기기, 커버(`desktop/native/src/controls.rs`, `MediaKeys.kt`). 계획의 souvlaki 대신 이미 쓰는 `windows` 크레이트의 기능만 더 켬(새 라이브러리 없음).
+- Spotify 페이지(WebView2)는 미디어 키를 받지 않게 함: 그러지 않으면 Windows에 재생 창이 둘 뜸.
+- CI의 확인: 다른 프로그램의 자리에서 Windows에 곡을 물어 제목과 가수가 맞는지, 거기서 누른 "다음"이 앱에 오는지.
+- 모르는 것: 재생 창에 앱 이름이 "Siren"으로 나오는지. Java의 실행 파일로 켜서 다른 이름일 수 있음.
+
+[실기기]
+- [ ] 키보드나 이어폰의 재생·다음 단추가 폴더 곡과 Spotify 곡에서 먹힘
+- [ ] Windows 음량 창에 곡이 하나만 뜨고 커버가 맞음
+
 ## PC판 배치 2: 위쪽 줄 + 왼쪽 보관함 (2026-12-23, 브랜치 `claude/project-thread-h2ucww`, 아직 전달 안 함)
 
 `docs/RUST_PC_PLAN.md` §11 Q8의 고친 안. 이어서 만드는 곳은 스레드 "Build the PC home and library layout"(브랜치 `claude/project-thread-1wjx22`).
@@ -15,7 +26,7 @@
 사용자의 PC(Windows 11 Insider)에서 Defender가 0.1.1의 `SirenPc.exe`를 `Trojan:Win32/Ulthar.A!ml`로 막음.
 
 - 확인한 것: 받은 압축 파일은 CI가 만든 그대로이고, `SirenPc.exe`는 JDK의 jpackage가 넣는 실행 파일에 이름과 버전 정보만 바꾼 것(서명 없음). 0.1.0, 0.1.1, 0.2.0에서 같은 파일이고 우리 코드는 들어 있지 않음. "!ml"은 기계 학습의 추정이라는 뜻. "무손실 표시 읽기" 시험은 이 파일에 없어서 원인이 아님.
-- 바꾼 것: `SirenPc.exe`를 빼고, Eclipse 재단의 서명이 있는 Java 실행 파일(`javaw.exe`)로 켬. 켜는 파일은 `Siren.cmd`(`handOver` 작업). Java의 실행 파일은 자기 경로를 PC의 코드 페이지로만 읽어서, 다른 언어 이름의 폴더에서는 켜지지 않음(CI의 영어 Windows에서 "새 폴더"로 확인). 그래서 폴더의 짧은 이름으로 켬.
+- 바꾼 것: `SirenPc.exe`를 빼고, Eclipse 재단의 서명이 있는 Java 실행 파일(`javaw.exe`)로 켬. 켜는 파일은 `Siren.cmd`(`handOver` 작업). Java는 자기 파일을 PC의 코드 페이지로 찾아서, 그 언어에 없는 글자의 폴더에서는 켜지지 않음(CI의 영어 Windows에서 "새 폴더"로 확인, 짧은 이름으로도 안 됨). 한국어 Windows의 한글 폴더는 코드 페이지에 있는 글자라 될 것으로 보지만 아직 확인하지 못함.
 - CI(`desktop/scan.ps1`)가 전달할 폴더를 Defender로 검사하고(클라우드 연결, 기본과 높음 두 단계), 걸리면 빌드가 실패함. 다만 CI의 Defender는 막혔던 파일도 통과시켰으므로, 통과가 사용자 PC에서의 통과를 보장하지는 않음.
 - 제안만(사용자 결정 필요): Microsoft에 오진 신고, 코드 서명.
 

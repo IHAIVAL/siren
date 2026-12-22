@@ -1,5 +1,10 @@
 package com.oneuibook.siren.next.desktop
 
+import com.oneuibook.siren.next.state.TrackId
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.Playback
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import android.content.FilePreferences
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.core.ffi.WavFile
@@ -226,5 +231,16 @@ class PcAppTest {
             takeOver(vault, settings, prefs)
             assertFalse(SecureVault.has(prefs, "refresh_token"))
         } finally { SecureVault.seal = was }
+    }
+
+    @Test fun `a media key does what it says once, whatever Windows believes`() {
+        val on = PlayerState(track = Track(TrackId("local:net.1"), "노래", "가수"), playback = Playback(playing = true))
+        val off = on.copy(playback = on.playback.copy(playing = false))
+        assertEquals(MediaKeys.Act.TOGGLE, MediaKeys.act(MediaButton.PAUSE, on))
+        assertEquals(MediaKeys.Act.NONE, MediaKeys.act(MediaButton.PLAY, on))
+        assertEquals(MediaKeys.Act.TOGGLE, MediaKeys.act(MediaButton.PLAY, off))
+        assertEquals(MediaKeys.Act.NONE, MediaKeys.act(MediaButton.PAUSE, off))
+        assertEquals(MediaKeys.Act.NEXT, MediaKeys.act(MediaButton.NEXT, off))
+        assertEquals(MediaKeys.Act.NONE, MediaKeys.act(MediaButton.NEXT, PlayerState()))
     }
 }

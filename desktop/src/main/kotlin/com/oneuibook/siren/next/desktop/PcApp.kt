@@ -66,6 +66,7 @@ import com.oneuibook.siren.next.ui.OutputLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -95,6 +96,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
     val spotify: SpotifyPc
     val player: PcPlay
     val sleep: SleepTimer
+    val keys: MediaKeys
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     init {
@@ -122,6 +124,7 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         upNext()
         sleep = SleepTimer(store, { play.toggle() }, player::level, main)
         sleep.onHoldNext = { files.heldChanged() }
+        keys = MediaKeys(this, scope, one("siren-keys").asCoroutineDispatcher())
         files.held = { sleep.endOfSong }
         files.stopped = { main.post { sleep.consumeEndOfSong() } }
         follow()
@@ -371,12 +374,13 @@ class PcApp(val dir: File, private val http: Http = UrlHttp) : SirenApp(File(dir
         "sound: " + out.report(), "player: ${player.owner}, ${if (files.now.error == null) "ok" else "stopped by an error"}",
         "folders: ${folders.scan.value.folders.size}, songs ${folders.state.value.songs.size}, unread ${folders.scan.value.unread ?: 0}",
         "spotify: ${spotify.step}, ${if (auth.loggedIn) "signed in" else "signed out"}, WebView2 ${spotify.engine}, Widevine ${spotify.widevine}",
-        "label: ${label ?: "not tried"}", "touch: $touch",
+        "label: ${label ?: "not tried"}", "touch: $touch", "media keys: ${keys.said}",
         "errors: " + spotify.errors.takeLast(8).joinToString(" | ").ifEmpty { "none" },
     ).joinToString("\n")
 
     override fun close() {
         scope.cancel()
+        keys.close()
         folders.close()
         files.close()
         spotify.close()

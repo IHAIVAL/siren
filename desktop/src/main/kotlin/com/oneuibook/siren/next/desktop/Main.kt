@@ -27,7 +27,7 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /** The PC app's own version (docs/RUST_PC_PLAN.md question 7 is open). */
-const val VERSION = "0.2.0"
+const val VERSION = "0.3.0"
 
 /** `--check <folder>`: what CI runs, see [SelfCheck]; otherwise the app. */
 fun main(args: Array<String>) {
@@ -90,6 +90,7 @@ fun main(args: Array<String>) {
                 }
             }
             if (check != null) LaunchedEffect(Unit) { SelfCheck(app, check).run(window) }
+            LaunchedEffect(Unit) { app.keys.start(window.windowHandle) }
             LaunchedEffect(Unit) { app.touch = Touch.on(window) { app.trail.forward() } }
             PcShell(app, screen = screen.width.toFloat() to screen.height.toFloat())
         }
