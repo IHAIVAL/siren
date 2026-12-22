@@ -2,6 +2,34 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## Rust 코어 RC7: 한 줄로 합치기와 정리 (2026-12-23, 브랜치 `claude/project-thread-yn0kpx`)
+
+`next/VERSION`은 올리지 않음(3.12.0 그대로). 코어 0.5.0. 휴대폰 확인 전이라 끝난 것은 아님(확인할 것은 RC3·RC4·RC5·RC6·U4~U6 절에).
+
+- **다음 빌드의 바탕은 이 브랜치 하나**: 3.12.0(`8cb519ab`), RC4, RC5(`claude/project-thread-7frekz`의 `1cee6867`까지), RC6, U6(`e0d5067f`)를 합침.
+- 합치며 정한 것
+  - YouTube Music 목록 끝까지 읽기(3.12.0에서 Kotlin에 생긴 것)와 Spotify가 잠시 막힌 상태를 보는 것도 코어로 옮김.
+  - 같은 아티스트 가리기는 U6의 규칙(그 가수의 곡으로)과 RC5의 id 규칙을 함께 씀.
+  - 공용 MD5, 웹 주소 다루기는 하나만 남김.
+- 합치다 찾아 고친 버그: 리모컨으로 쓰던 기기가 끊기면 그 기기의 재생 알림이 남아 있었음(`core/siren-link`의 `lose_remote`, 커밋 `e06eafa9`).
+- 자가 진단: 옮긴 부분의 줄은 코어가 줌(코어 버전, 기기 소리, 네트워크 서버, Spotify 요청 수, YouTube Music 시작 단계). 나머지는 휴대폰 자체의 값이라 Kotlin.
+- 지운 것: 아무도 부르지 않게 된 Kotlin 함수 14개, 코어의 창구 함수 11개.
+
+**남은 Kotlin**: 화면, Android 부분(미디어 세션과 알림, 오디오 포커스, 소리 출력 `AudioTrack`, 웹 플레이어, 로그인과 BotGuard의 WebView, `SecureVault`, 위젯, 워치 연결), 코어를 부르는 얇은 창구,
+SMB(smbj), 로그인한 YouTube Music 재생(InnerTubeX), 영상 자막 읽기(ONNX), 코어가 못 읽는 형식의 `MediaPlayer`. RC0의 소리 출력 비교 화면은 실기기 확인이 끝날 때까지 둠.
+
+**지운 파일**(3.8.3부터, 3.12.0에 있던 것까지; 같은 이름의 창구가 남은 파일은 빼고 셈)
+- Kotlin 앱: `link/`의 `LinkCode` `LinkCrypto` `LinkHand` `LinkHub` `LinkNet` `LinkPair` `LinkPairNet` `LinkSessions` `LinkSync` `LinkWire` `LyricDocs` `NetDocs` `PlaylistDocs` `SyncDocs`,
+  `net/`의 `NetCache` `NetIndex` `NetNames` `NetRange` `NetReach` `NetScanner` `NetSongs`, `DavFs` `DavHttp` `FtpFs` `FtpList` `NetCheck` `NetTls`, `playlist/PlaylistMerge`, `ytm/`의 `ListFallback` `YtmLyrics` `YtmRadio` `YtmRange`.
+- Rust로 옮긴 테스트(기대값 그대로): `LinkSyncTest`, `NetCacheTest`, `NetIndexTest`, `NetNamesTest`, `NetRangeTest`, `NetReachTest`, `NetScannerTest`, `NetSongsTest`, `MixedQueueTest`, `PlaylistMergeTest`, `ListFallbackTest`, `YtmRangeTest`(와 RC2~RC6 절에 적은 것들).
+- 화면 밖 Kotlin(재생, 소스, 가사, 링크, 저장 등): 33,360 → 20,328줄. 코어: Rust 62,050줄과 테스트 9,082줄.
+
+**크기**(릴리스 APK, 서명 전, 같은 컴퓨터): RC3(3.9.0) 34,142,071 → 39,741,286바이트, +5,599,215바이트(+16.4%). `libsiren_ffi.so`가 압축해 2.4 → 5.8 MB(재생 두뇌, 링크, 가사 찾기, 소스, HTTPS), 나머지는 3.10.0~3.12.0의 새 기능과 바인딩.
+
+**테스트**(클라우드, 합친 코드): @T7@
+
+제안만(하지 않음): `CLAUDE.md`에 단계마다 들어온 크레이트와 CMake를 적고, 지운 `net/FtpFs.kt`·`net/NetTls.kt`의 자리를 `core/siren-sources/src/folders`, `core/siren-net/src/server.rs`로 고치기.
+
 ## 통합 모드 U6: 앨범·아티스트 페이지에서 소스 바꾸기 (2026-12-23, 브랜치 `claude/project-thread-ven81b`, U4 `df5d6588` 위)
 
 계획 `UNIFIED_MODE_PLAN.md` U6. 통합 모드에서만 보이고, 소스별 모드의 페이지는 전과 같음. `next/VERSION`은 올리지 않음. 휴대폰 확인 전이라 끝난 것은 아님.
@@ -367,8 +395,8 @@
   `ListFallbackTest` 28개 → `tests/list_rules.rs`, 옛 저장 규칙 셋(`focusDecisions`, `savedIdsSkipSongsThatAreGone`, `theKeptQueueFindsServerSongsAgain`) → `tests/kept.rs`와 golden.
   `YtmSongMenuTest`는 이제 YouTube Music 곡의 메뉴에 "대기열에 추가"가 있다고 봄(전에는 없어야 한다고 봄).
 - 속도(클라우드 JVM, 5,000곡 목록): 재생 1.5 → 13.8ms, 다음 1.9 → 2.6, 셔플 3.5 → 3.2, 대기열 전부 읽기 0.002 → 5.1ms, 저장 0.2 → 0.4ms.
-- 크기: @SIZE@
-- 테스트: @TESTS@
+- 크기: 위 RC7 절에 모아 적음(RC4만 있는 상태로는 재지 않음).
+- 테스트: RC4까지 합친 코드에서 단위와 워치 2,045개, 화면 동작 65개, PC 공용 화면 180개, Rust 244개 실패 0(처음에 실패한 동작 테스트 하나는 테스트 장치의 문제라 장치를 고침).
 
 제안만(하지 않음): 어디서도 못 찾은 곡에서 멈추는 대신 다음 곡으로 넘어가기.
 
