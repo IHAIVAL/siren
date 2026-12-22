@@ -2585,8 +2585,8 @@ abstract class BehaviourRig {
                 "kind=${kind()} live=${clips.live} cover=${tl.cover} stage=${tl.stage} melt=${tl.stageMelt} leak=$leak")
         }
         // (b68 item 1 B2', user "커버는 자르지 않고 메인은 … 이쁘게": a clip with baked black bands shows its picture alone
-        // on the main screens, its file reaching past the picture's top, clipped; the cover screen and phones keep the
-        // whole file, 2.5.0: its picture placed by the setting, CV12)
+        // on the main screens, its file reaching past the picture's top, clipped; a phone and the cover screen
+        // since 3.8.2 too, down to the line above the title, CV12)
         fun clipView(): android.view.TextureView? {
             fun find(v: android.view.View): android.view.TextureView? = when (v) {
                 is android.view.TextureView -> v
@@ -2688,13 +2688,19 @@ abstract class BehaviourRig {
         val pv = clipView()
         val pTop = pv?.let { viewTop(it) }
         val pStage = lay().let { it.clipStage ?: it.stage ?: it.pane }
-        // (2.5.0 V1/V2, user "커버에서도 조금은 위로 … 앱내 설정값으로": the whole file still, its picture at the setting's
-        // share of the open space above the plateau, 50 % by default; was: the file from the stage's top)
-        val pPos = com.oneuibook.siren.next.settings.Looks.canvasPosCover / 100f
-        val pWant = com.oneuibook.siren.next.layout.CanvasFit.placed(pStage, 720, 1280, 22 * 1280 / 100, 22 * 1280 / 100, false, lay().plateau, pPos).file
-        check("CV12", "폰 / 커버 화면: 띠가 있어도 파일 통째로, 그림은 플래토 위 빈 공간의 설정 자리 (기본 50 %)",
-            pv != null && pTop != null && kotlin.math.abs(pTop - pWant.t) < 1f && kotlin.math.abs(pv.height / d - pWant.h) < 2f && pPos == 0.5f,
-            "kind=${kind()} view=${pv?.width}x${pv?.height} top=$pTop want=$pWant pos=$pPos stage=$pStage")
+        // (3.8.2, user 12-22 16:41 KST "바형에서도 3:4로 하기보다던 구분선에 제목 위까진 븥여야할듯": the picture between the
+        // bands from the top of the screen to the line above the title, in the middle, its sides past the screen's by at
+        // most 21 % each. Was, 2.5.0 V1/V2: the whole file, its picture at the setting's share of the space, 50 %)
+        val pPlat = lay().plateau
+        val pBand = 22 * 1280 / 100
+        val pS = (pPlat.t - pStage.t) / (1280 - 2 * pBand)
+        val pLeft = pv?.let { v -> val xy = IntArray(2); v.getLocationInWindow(xy); xy[0] / d }
+        val pWant = LBox((pStage.l + pStage.r - 720 * pS) / 2f, pStage.t - pBand * pS, (pStage.l + pStage.r + 720 * pS) / 2f, pPlat.t + pBand * pS)
+        check("CV12", "폰 / 커버 화면: 띠 사이의 그림이 화면 맨 위부터 제목 위 구분선까지, 좌우만 잘림",
+            pv != null && pTop != null && pLeft != null && kotlin.math.abs(pTop - pWant.t) < 1f && kotlin.math.abs(pLeft - pWant.l) < 1f &&
+                kotlin.math.abs(pv.height / d - pWant.h) < 2f && kotlin.math.abs(pv.width / d - pWant.w) < 2f &&
+                pWant.l <= pStage.l && (pStage.l - pWant.l) / pWant.w <= 0.21f,
+            "kind=${kind()} view=${pv?.width}x${pv?.height} at $pLeft,$pTop want=$pWant plateau=$pPlat stage=$pStage")
         app.motion = keepMotion
         at(0f)
         app.canvas = keepStore
