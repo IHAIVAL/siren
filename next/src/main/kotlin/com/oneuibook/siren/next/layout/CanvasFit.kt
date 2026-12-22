@@ -200,7 +200,9 @@ object CanvasFit {
         val ar = w.toFloat() / ph
         val pic0 = if (plate == null) box(stage, w, ph, banded = true) else {
             val above = (plate.t - stage.t) * ar
-            val pw0 = minOf(stage.w, maxOf(above, plate.w))
+            // (3.8.1, user 12-22 "이렇게 나옴" on HERO: held to the plateau's width with its foot behind it already, the
+            // picture left 8dp strips at a split pane's sides; thin sides are filled, as F3 / C4)
+            val pw0 = minOf(stage.w, maxOf(above, plate.w)).let { if (it > above && it >= BANDED_FILL_AT * stage.w) stage.w else it }
             val pw = if (zoom > 0f) maxOf(pw0, minOf(above, stage.w / (1f - 2f * zoom))) else pw0
             Box.ltwh(stage.l + (stage.w - pw) / 2f, stage.t, pw, pw / ar)
         }
@@ -291,12 +293,14 @@ object ClipPlace {
 
     /** The resting ends round [p]: [now] where it is at rest, else each laid out by [layout]. */
     fun restsOf(p: com.oneuibook.siren.next.state.Progress, now: PlayerLayout,
+                /** 3.8.1: the window has a split ([WindowKind.split]); without one it is always the full window ([Rest.split]). */
+                splits: Boolean = true,
                 layout: (com.oneuibook.siren.next.state.Progress) -> PlayerLayout): List<Rest> = rests(p).map { (q, wt) ->
         val r = if (q == p) now else layout(q)
         val o = r.content
         val col = (r.clipStage ?: r.stage)?.offset(-o.l, -o.t) ?: Box(0f, 0f, o.w, o.h)
         val pl = r.plateau.offset(-o.l, -o.t)
-        Rest(col, pl, wt, split = q.expand < 0.5f, inColumn = col.w < o.w - 1f, cover = r.cover.offset(-o.l, -o.t),
+        Rest(col, pl, wt, split = splits && q.expand < 0.5f, inColumn = col.w < o.w - 1f, cover = r.cover.offset(-o.l, -o.t),
             lines = if (CanvasFit.plateauIn(col, pl) == null) emptyList() else linesOf(r, pl))
     }
 
@@ -335,6 +339,7 @@ object ClipPlace {
         mix(rests.map { r ->
             // (3.7.2: an ordinary clip's foot on a divider line where one fits; banded files and still photos as before)
             if (!still && cutTop <= 0 && cutBottom <= 0) CanvasFit.toLines(r.col, w, h, r.lines)?.let { return@map it to r.weight }
+            if (!still && crops && !r.split) nearlyFull(r, w, h, cutTop, cutBottom, plateWide)?.let { return@map it to r.weight }
             // (on one column of two the cover stands in the column's middle, not under the status bar: the photo stands
             // with its middle on the cover's, inside the column; elsewhere from the cover's top)
             if (still && r.inColumn && r.cover != null) {
@@ -342,6 +347,24 @@ object ClipPlace {
                 onCoverMiddle(p, r.col, r.cover) to r.weight
             } else CanvasFit.placed(if (still) stillCol(r.col, r.cover) else r.col, w, h, cutTop, cutBottom, crops, r.plateau, pos,
                 if (r.split) zoom else 0f, r.inColumn, plateWide = plateWide && !r.split) to r.weight })
+
+    /**
+     * 3.8.1 (user 12-22 10:14 KST on Vaundy HERO, 폴드 울트라 main's full window: "hero는 자르고 나면 거의 풀스크린인데 이렇게
+     * 나옴"): a banded clip whose picture alone, as wide as the window, reaches past the last divider line has no room above
+     * the plateau to be shown whole in, so it is placed as an ordinary clip of its own shape: HERO's 1080 × 1317 fills the
+     * 750dp (4.7 % of its foot off the screen). It was held to the plateau's width, 544dp (2.0.3 C3's "플래토 위에 전부 보임"
+     * and its least width). A shorter picture (a square one) still stands whole above the plateau. Null: not such a clip.
+     */
+    fun nearlyFull(r: Rest, w: Int, h: Int, cutTop: Int, cutBottom: Int, plateWide: Boolean): CanvasFit.Placed? {
+        val ph = h - cutTop - cutBottom
+        if (cutTop <= 0 || cutBottom <= 0 || ph <= 0 || w <= 0 || r.lines.isEmpty()) return null
+        if (r.col.t + r.col.w * ph / w <= r.lines.max()) return null
+        val p = CanvasFit.toLines(r.col, w, ph, r.lines)
+            ?: CanvasFit.placed(r.col, w, ph, 0, 0, crops = true, plateau = r.plateau, inColumn = r.inColumn, plateWide = plateWide)
+        // (the file round its picture, the bands outside the picture's box)
+        val s = p.file.w / w
+        return CanvasFit.Placed(p.pic, Box(p.file.l, p.file.t - cutTop * s, p.file.r, p.file.b + cutBottom * s), p.soft, p.foot)
+    }
 
     /** [p] moved up or down so its picture's middle is [cover]'s, kept inside [col] where it fits (else from its top). */
     fun onCoverMiddle(p: CanvasFit.Placed, col: Box, cover: Box): CanvasFit.Placed {
