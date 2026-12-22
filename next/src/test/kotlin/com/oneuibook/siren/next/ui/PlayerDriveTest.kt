@@ -86,7 +86,8 @@ class PlayerDriveTest {
             "lyrics" to { it.toggleLyrics() },
             "queue" to { it.toggleSheet() },
             "queue, the strip beside its text" to { it.sheetUpOrDown() },
-            "queue, the lyrics' button" to { it.openQueue() },
+            "queue, the lyrics' button" to { it.lyricsQueue() },
+            "queue, asked for by the menu" to { it.openQueue() },
             "song info" to { it.openInfo() },
             "pulled up and let go" to { it.drag(it.sheet, 0.6f); it.release(it.sheet, 0f) },
         )

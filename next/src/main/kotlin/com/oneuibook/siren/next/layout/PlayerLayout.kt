@@ -121,6 +121,8 @@ data class PlayerLayout(
      * of the window (old pane2Rect), shown by [pane2Alpha]. The first is [lyrics] or [sheetPanel].
      */
     val pane2: Box = Box(0f, 0f, 0f, 0f),
+    /** The lyrics' buttons where the lyrics are the second pane: on ⋮'s row, as [chips]. */
+    val pane2Chips: Box = Box(0f, 0f, 0f, 0f),
     val pane2Alpha: Float = 0f,
     val header: Box = Box(0f, 0f, 0f, 0f),
     val headerAlpha: Float = 0f,
@@ -199,9 +201,8 @@ object LyricsLook {
     const val BIG_PAD = PAD
     /** The lines' own inset inside the lyrics view (ui/LyricsView): their first letter stands this far past the text box. */
     const val LINE_IN = 16f
-    /** Where the lyrics' buttons keep ending (the lines' old insets: one column, beside the cover). */
+    /** Where the lyrics' buttons keep ending on one column (the lines' old inset). */
     const val CHIP_PAD = 28f
-    const val BIG_CHIP_PAD = 26f
     const val ANCHOR = 0.22f
     const val BIG_ANCHOR = 0.30f
     /** The unfolded screen's lines: [PAD] in from the window's right half's sides (0.0.7: 34). */
@@ -408,7 +409,7 @@ object Layout {
             chips = lerp(a.chips, b.chips, e),
             mini = lerp(a.mini, b.mini, e), sheetTravel = lerp(a.sheetTravel, b.sheetTravel, e),
             sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
-            pane2 = b.pane2, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f,
+            pane2 = b.pane2, pane2Chips = b.pane2Chips, pane2Alpha = if (e >= 1f) b.pane2Alpha else 0f,
             stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
             stageMelt = lerp(a.stageMelt, b.stageMelt, e),
             thumbK = lerp(a.thumbK, b.thumbK, e),
@@ -531,7 +532,7 @@ object Layout {
         cover = cover.offset(dx, dy), sheet = sheet.offset(dx, dy), plateau = plateau.offset(dx, dy),
         preview = preview.offset(dx, dy), lyrics = lyrics.offset(dx, dy), lyricsFoot = lyricsFoot?.plus(dy), lyricsView = lyricsView?.offset(dx, dy), chips = chips.offset(dx, dy),
         mini = mini.offset(dx, dy), sheetPanel = sheetPanel.offset(dx, dy), strip = strip.offset(dx, dy), more = more.offset(dx, dy),
-        pane2 = pane2.offset(dx, dy),
+        pane2 = pane2.offset(dx, dy), pane2Chips = pane2Chips.offset(dx, dy),
         header = header.offset(dx, dy), ghosts = ghosts.map { it.copy(box = it.box.offset(dx, dy)) },
         stage = stage?.offset(dx, dy),
     )
@@ -813,11 +814,16 @@ object Layout {
         // every layout where they share ⋮'s row; it ended at the panel's inner pad, ~45dp short of the dots)
         // (2.0.0 b68 Z4, the tablet's 1:1:1: with a second pane the first one's buttons end at their own pane's edge, not by
         // ⋮ over the second pane, where the queue's or the second lyrics' buttons are; they move along as the second comes)
-        val chipsR = (dotsLeft(r.more) - DOTS_GAP + CHIP_END).let { byDots -> if (tablet) lerp(byDots, minOf(byDots, panel.r), p.pane2) else byDots }
+        val byDots = dotsLeft(r.more) - DOTS_GAP + CHIP_END
+        val chipsR = if (tablet) lerp(byDots, minOf(byDots, panel.r), p.pane2) else byDots
         // (the buttons themselves on ⋮'s middle: they stand CHIP_FOOT over their row's foot. Ally QA 12-06: the row was
         // centred there, the buttons 3dp under it)
         val chipsB = r.more.cy + CHIP_H / 2f + CHIP_FOOT
         val chipsTop = Box(text.l, chipsB - CHIPS_H, chipsR, chipsB)
+        // (the lyrics as the second pane, user 12-23 "가사쪽 버튼이 한줄 아래고": their buttons on the same row, by ⋮, which is
+        // over that pane; they come in with it. They stood at the pane's own top, a row under ⋮)
+        val chips2R = byDots + pane2.r - (pane.r - TABLET_PANE_IN)
+        val pane2Chips = if (tablet) Box(pane2.l, chipsB - CHIPS_H, chips2R, chipsB) else pane2
         // (old anchorY: 0.30 of the panel from its own top, the buttons' band included)
         val anchorY = if (unfolded) win.insets.top + LyricsLook.BIG_ANCHOR * (win.h - win.insets.top - win.insets.bottom)
             else panelTop + (panel.b - panelTop) * LyricsLook.BIG_ANCHOR
@@ -876,7 +882,7 @@ object Layout {
             more = r.more, moreAlpha = 1f,
             stage = stage, stageMelt = melt,
             // (old pane2Alpha: the second pane fades in over the last 70 % of its way in)
-            pane2 = pane2, pane2Alpha = ((p.pane2 - 0.3f) / 0.7f).coerceIn(0f, 1f),
+            pane2 = pane2, pane2Chips = pane2Chips, pane2Alpha = ((p.pane2 - 0.3f) / 0.7f).coerceIn(0f, 1f),
         )
     }
 
