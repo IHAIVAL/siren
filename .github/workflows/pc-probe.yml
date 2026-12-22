@@ -54,6 +54,12 @@ jobs:
             core/target
             desktop/native/target
           key: ${{ steps.cache.outputs.cache-primary-key }}
+      # (a build Windows would refuse is not handed over; and the app is then tried with the antivirus fully on)
+      - name: Microsoft Defender
+        shell: pwsh
+        run: |
+          mkdir out -Force | Out-Null
+          & desktop/scan.ps1 -Path desktop/build/compose/binaries/main/app/SirenPc -Report out/defender.txt
       - name: Try it on this machine
         run: |
           mkdir -p out

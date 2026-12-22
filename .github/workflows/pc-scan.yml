@@ -1,0 +1,68 @@
+# One look by Microsoft Defender at the PC builds already handed over (the user's PC refused 0.1.1 as Trojan:Win32/Ulthar.A!ml),
+# and where their SirenPc.exe comes from.
+name: pc-scan
+on:
+  push:
+    branches: ['claude/project-thread-h2ucww']
+    paths: ['.github/workflows/pc-scan.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: The builds
+        run: |
+          mkdir builds, zips | Out-Null
+          $all = Invoke-RestMethod -Headers @{ Authorization = "Bearer ${{ github.token }}" } "https://api.github.com/repos/${{ github.repository }}/contents/pc?ref=u1-shots"
+          foreach ($f in $all | Where-Object name -like '*.zip') {
+            Invoke-WebRequest $f.download_url -OutFile "zips/$($f.name)"
+            7z x "zips/$($f.name)" "-obuilds/$($f.name -replace '\.zip$')" | Out-Null
+          }
+          Get-ChildItem builds
+      - name: Where SirenPc.exe comes from
+        shell: bash
+        run: |
+          mkdir jp && (cd jp && "$JAVA_HOME/bin/jmod" extract "$JAVA_HOME/jmods/jdk.jpackage.jmod")
+          find jp -name '*.exe'
+          python - <<'PY'
+          import struct, hashlib, glob
+          def parts(p):
+              d = open(p, 'rb').read(); pe = struct.unpack_from('<I', d, 0x3c)[0]
+              n, o = struct.unpack_from('<H', d, pe + 6)[0], struct.unpack_from('<H', d, pe + 20)[0]
+              r = {}
+              for i in range(n):
+                  b = pe + 24 + o + 40 * i; s, at = struct.unpack_from('<II', d, b + 16)
+                  r[d[b:b+8].rstrip(b'\0').decode()] = hashlib.sha256(d[at:at+s]).hexdigest()[:12]
+              return r
+          for p in glob.glob('jp/**/*.exe', recursive=True) + glob.glob('builds/*/SirenPc*/SirenPc*.exe'):
+              print(p, hashlib.sha256(open(p, 'rb').read()).hexdigest()[:12], parts(p))
+          PY
+          powershell -c "Get-AuthenticodeSignature '$(cygpath -w "$JAVA_HOME/bin/javaw.exe")' | Format-List Status, SignerCertificate"
+      - name: Scan
+        run: |
+          $l = @(Get-ChildItem builds -Directory | ForEach-Object FullName) + @(Get-ChildItem zips -File | ForEach-Object FullName)
+          & desktop/scan.ps1 -Path $l -Report scan.txt
+      - name: Start each
+        if: always()
+        run: |
+          foreach ($e in Get-ChildItem builds -Recurse -Filter SirenPc*.exe) {
+            mkdir "out-$($e.Directory.Parent.Name)" | Out-Null
+            try {
+              $p = Start-Process $e.FullName -ArgumentList '--check', "$PWD\out-$($e.Directory.Parent.Name)" -PassThru
+              $p.WaitForExit(120000) | Out-Null
+              Write-Host "$($e.FullName): started, ended with $($p.ExitCode)"
+            } catch { Write-Host "$($e.FullName): $($_.Exception.Message)" }
+          }
+          Get-MpThreatDetection | Format-List ThreatID, ActionSuccess, InitialDetectionTime, Resources, ProcessName, DetectionSourceTypeID
+          Get-MpThreat | Format-List ThreatName, Resources
