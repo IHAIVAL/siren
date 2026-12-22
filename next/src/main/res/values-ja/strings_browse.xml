@@ -142,6 +142,9 @@
     <string name="upl_brought">共有プレイリストに取り込みました: %1$s</string>
     <string name="upl_bring_failed">すべての曲を読み込めなかったため、取り込みませんでした。</string>
     <string name="lib_source_failed">%1$sのリストを読み込めませんでした。</string>
+    <string name="place_looking">検索中…</string>
+    <string name="place_none">%1$sには見つかりませんでした。</string>
+    <string name="place_failed">今は%1$sで検索できません。</string>
     <string name="nav_source_local">デバイス</string>
     <string name="nav_source_spotify">Spotify</string>
     <string name="nav_source_switch">ソース切替</string>

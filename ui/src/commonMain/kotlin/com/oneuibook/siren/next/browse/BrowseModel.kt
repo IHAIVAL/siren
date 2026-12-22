@@ -332,6 +332,14 @@ class BrowseModel(
     private val stacks = Tab.entries.associateWith { mutableStateListOf<Route>() }
     fun stack(t: Tab = tab): List<Route> = stacks.getValue(t)
     fun open(r: Route) { stacks.getValue(tab) += r; gone.getValue(tab).clear() }
+    /** The page of [from], when it is the one on top, gives way to that of [to], the same on another source: Back goes where it came from. */
+    fun swap(from: BrowseItem, to: BrowseItem) {
+        val s = stacks.getValue(tab)
+        val top = when (val r = s.lastOrNull()) { is Route.Detail -> r.item; is Route.Artist -> r.item; else -> null }
+        if (top?.uri != from.uri) return
+        s[s.lastIndex] = if (to.isArtist) Route.Artist(to) else Route.Detail(to)
+        gone.getValue(tab).clear()
+    }
     /** The pages [back] left, the last one last: what the PC's "forward" opens again. */
     private val gone = Tab.entries.associateWith { mutableStateListOf<Route>() }
     val hasForward: Boolean get() = gone.getValue(tab).isNotEmpty()
