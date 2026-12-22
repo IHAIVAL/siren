@@ -16,6 +16,7 @@
     <string name="hires_none">Standard audio</string>
     <string name="sound_more">More sound settings</string>
     <string name="queue_save">Save queue as playlist</string>
+    <string name="queue_save_shared">Save queue to a shared playlist</string>
     <string name="queue_save_name">Queue %1$s</string>
     <string name="unlike">Remove from Liked Songs</string>
     <string name="sleep_off">Turn off</string>

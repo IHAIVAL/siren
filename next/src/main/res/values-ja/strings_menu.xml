@@ -16,6 +16,7 @@
     <string name="hires_none">標準オーディオ</string>
     <string name="sound_more">サウンド設定をもっと見る</string>
     <string name="queue_save">キューをプレイリストに保存</string>
+    <string name="queue_save_shared">キューを共有プレイリストに保存</string>
     <string name="queue_save_name">キュー %1$s</string>
     <string name="unlike">お気に入りから削除</string>
     <string name="sleep_off">オフにする</string>
