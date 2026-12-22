@@ -46,7 +46,7 @@
 ## 3.8.1 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-tdik4h`)
 
 - 검색 속도(아래 절) 위에 차례로, 병합 커밋 하나씩: 3.8.0 최종 `3669479`(b167), HERO Canvas 폭 `18f69e6`, Rust 코어 RC0 `49da71e`.
-  "아이콘 색·폴백·이어폰 뽑기·가사" 수정은 커밋이 오면 합침.
+  "아이콘 색·폴백·이어폰 뽑기·가사" 수정 `406e0c4`.
 - 충돌은 목록·문서뿐: `next/build.gradle.kts`(테스트 목록, 라이브러리: smbj와 JNA 둘 다), `proguard-rules.pro`, `CLAUDE.md` 승인 라이브러리 줄, `SettingsPages.kt`의 화면 목록.
 - 합치기 전 검색 속도 브랜치: 단위 1,734개, 동작 40개(창 4종의 검사 994개). 실패 2개는 고침: 장르가 한 줄이 된 `BrowseShotTest` 기준, 재생 중 하단 바 시계가 끼어들던 새 `SearchStillTest`.
 
