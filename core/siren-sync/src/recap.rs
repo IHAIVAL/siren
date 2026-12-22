@@ -1,0 +1,604 @@
+//! The app's own play history, by song and month (files/recap_v1.json), and Spotify's own history brought in beside it
+//! (files/recap_spotify.json). Everything that reads Spotify's plays reads both; where a song's month is in both, the
+//! larger count only (the plays Siren counted are in Spotify's history as well).
+//!
+//! Months are "yyyy-MM" in the phone's own time zone: the caller gives them.
+
+use siren_store::Kept;
+use siren_text::json::{Object, Value};
+use std::cmp::Reverse;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+pub const FILE: &str = "recap_v1.json";
+pub const IMPORT_FILE: &str = "recap_spotify.json";
+/// The most song-months kept; beyond it the [KEEP] played last stay.
+const MAX: usize = 6000;
+const KEEP: usize = 5000;
+/// A play counts from this long (Spotify's own count of a stream); every play's time adds to the time listened.
+const MIN_PLAY_MS: i64 = 30_000;
+/// Ids of songs only known by name (Spotify's short history).
+const NAME_PREFIX: &str = "spotifyname:";
+
+/// One song in one month. The summaries reuse it for artists and albums (then [name] is theirs).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Month {
+    pub id: String,
+    pub uri: String,
+    pub name: String,
+    pub artist: String,
+    pub album: String,
+    pub art: String,
+    pub duration_ms: i64,
+    pub plays: i32,
+    pub listened_ms: i64,
+    pub last_played_at: i64,
+    pub ym: String,
+}
+
+/// One play: of a song in the app, or one of Spotify's own history ([ms]: how long it played).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Play {
+    pub id: String,
+    pub uri: String,
+    pub name: String,
+    pub artist: String,
+    pub album: String,
+    pub art: String,
+    pub at: i64,
+    pub ms: i64,
+    pub ym: String,
+}
+
+/// Totals, and the most played songs, artists and albums.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Summary {
+    pub plays: i32,
+    pub ms: i64,
+    pub tracks: Vec<Month>,
+    pub artists: Vec<Month>,
+    pub albums: Vec<Month>,
+}
+
+impl Summary {
+    /// The first [n] of each list.
+    pub fn top(mut self, n: usize) -> Summary {
+        self.tracks.truncate(n);
+        self.artists.truncate(n);
+        self.albums.truncate(n);
+        self
+    }
+}
+
+/// One song's own history.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SongStats {
+    pub plays: i32,
+    pub listened_ms: i64,
+    pub first_ym: Option<String>,
+    pub last_played_at: i64,
+    /// Plays in each of the months asked about.
+    pub months: Vec<i32>,
+    /// Its place among the most played songs, and its artist's among the artists, this month and this year (0: none).
+    pub rank_month: i32,
+    pub rank_year: i32,
+    pub artist_rank_month: i32,
+    pub artist_rank_year: i32,
+    /// The most played songs by the same artist (up to 5).
+    pub artist_top: Vec<Month>,
+    /// Plays by song name (lower case) on the same album.
+    pub album_plays: Vec<(String, i32)>,
+}
+
+/// What was brought in: plays, the first and last play, and when.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Import {
+    pub plays: i32,
+    pub from: i64,
+    pub until: i64,
+    pub at: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Period {
+    Month,
+    Year,
+    All,
+}
+
+impl Month {
+    fn is_spotify(&self) -> bool {
+        self.uri.starts_with("spotify:") || self.id.starts_with("spotify:") || self.id.starts_with(NAME_PREFIX)
+    }
+
+    fn json(&self, art: bool) -> Value {
+        Object::new()
+            .put("id", &*self.id)
+            .put("uri", &*self.uri)
+            .put("name", &*self.name)
+            .put("artist", &*self.artist)
+            .put("album", &*self.album)
+            .put_if(art, "art", &*self.art)
+            .put("dur", self.duration_ms)
+            .put("plays", self.plays)
+            .put("ms", self.listened_ms)
+            .put("ts", self.last_played_at)
+            .put("ym", &*self.ym)
+            .into()
+    }
+
+    /// (No length, plays or month in the oldest files: 3 minutes, one play, this month.)
+    fn from_json(o: &Value, ym: &str) -> Month {
+        let dur = o.long("dur", 180_000);
+        Month {
+            art: o.text("art"),
+            duration_ms: dur,
+            plays: o.int("plays", 1),
+            listened_ms: o.long("ms", dur),
+            ym: o.text_or("ym", ym),
+            ..Month::imported(o)
+        }
+    }
+
+    fn imported(o: &Value) -> Month {
+        Month {
+            id: o.text("id"),
+            uri: o.text("uri"),
+            name: o.text("name"),
+            artist: o.text("artist"),
+            album: o.text("album"),
+            art: String::new(),
+            duration_ms: o.long("dur", 0),
+            plays: o.int("plays", 0),
+            listened_ms: o.long("ms", 0),
+            last_played_at: o.long("ts", 0),
+            ym: o.text("ym"),
+        }
+    }
+}
+
+pub struct Recap {
+    own_file: Kept,
+    own: Vec<Month>,
+    import_file: Kept,
+    imported: Vec<Month>,
+    import: Option<Import>,
+    /// Both together, until one changes.
+    all: Option<Arc<Vec<Month>>>,
+}
+
+impl Recap {
+    /// Reads what is kept in the app's folder [dir]; [ym]: this month.
+    pub fn open(dir: impl Into<PathBuf>, ym: &str) -> Recap {
+        let dir = dir.into();
+        let mut own_file = Kept::array(dir.join(FILE));
+        let own = own_file.read();
+        let mut import_file = Kept::object(dir.join(IMPORT_FILE));
+        let import = import_file.read().filter(|o| o.array("items").is_some());
+        let objects = |a: &[Value]| a.iter().filter(|o| o.is_object()).cloned().collect::<Vec<_>>();
+        Recap {
+            own: own
+                .iter()
+                .flat_map(|a| objects(a.items()))
+                .map(|o| Month::from_json(&o, ym))
+                .collect(),
+            own_file,
+            imported: import
+                .iter()
+                .flat_map(|o| objects(o.array("items").unwrap_or_default()))
+                .map(|o| Month::imported(&o))
+                .collect(),
+            import: import.map(|o| Import {
+                plays: o.int("plays", 0),
+                from: o.long("from", 0),
+                until: o.long("until", 0),
+                at: o.long("at", 0),
+            }),
+            import_file,
+            all: None,
+        }
+    }
+
+    /// Counts one play of the song [p] in the month it is in.
+    pub fn record(&mut self, p: Play) {
+        if p.name.is_empty() {
+            return;
+        }
+        let ms = if p.ms > 10_000 { p.ms } else { 195_000 };
+        match self.own.iter_mut().find(|e| e.id == p.id && e.ym == p.ym) {
+            Some(e) => {
+                e.plays += 1;
+                e.listened_ms += ms;
+                e.last_played_at = p.at;
+                if e.art.is_empty() {
+                    e.art = p.art;
+                }
+            }
+            None => self.own.push(Month {
+                id: p.id,
+                uri: p.uri,
+                name: p.name,
+                artist: p.artist,
+                album: p.album,
+                art: p.art,
+                duration_ms: ms,
+                plays: 1,
+                listened_ms: ms,
+                last_played_at: p.at,
+                ym: p.ym,
+            }),
+        }
+        self.all = None;
+        if self.own.len() > MAX {
+            self.own.sort_by_key(|e| Reverse(e.last_played_at));
+            self.own.truncate(KEEP);
+        }
+        let a = Value::Array(self.own.iter().map(|e| e.json(true)).collect());
+        // (not written: the file is what it was, and the next play writes it again)
+        let _ = self.own_file.write(&a.written());
+    }
+
+    /// Siren's own plays and the ones brought in: a song's month in both is taken from the side with more plays (Siren's
+    /// covers its art).
+    fn all(&mut self) -> Arc<Vec<Month>> {
+        if let Some(a) = &self.all {
+            return a.clone();
+        }
+        let mut out: Vec<Month> = Vec::new();
+        let mut places: HashMap<(&str, &str), usize> = HashMap::new();
+        for e in &self.own {
+            match places.get(&(&*e.id, &*e.ym)) {
+                Some(i) if !self.imported.is_empty() => out[*i] = e.clone(),
+                _ => {
+                    places.insert((&e.id, &e.ym), out.len());
+                    out.push(e.clone());
+                }
+            }
+        }
+        for e in &self.imported {
+            match places.get(&(&*e.id, &*e.ym)) {
+                Some(i) => {
+                    if e.plays > out[*i].plays {
+                        let art = std::mem::take(&mut out[*i].art);
+                        out[*i] = Month { art, ..e.clone() };
+                    }
+                }
+                None => {
+                    places.insert((&e.id, &e.ym), out.len());
+                    out.push(e.clone());
+                }
+            }
+        }
+        let a = Arc::new(out);
+        self.all = Some(a.clone());
+        a
+    }
+
+    /// The totals of [period], [ym] being this month; [local_only]: of the plays not from Spotify.
+    pub fn summary(&mut self, period: Period, local_only: bool, ym: &str) -> Summary {
+        let year = siren_text::take(ym, 4);
+        let within = |e: &&Month| match period {
+            Period::Month => e.ym == ym,
+            Period::Year => e.ym.starts_with(year),
+            Period::All => true,
+        };
+        if local_only {
+            sum(self.own.iter().filter(|e| !e.is_spotify()).filter(within), false)
+        } else {
+            sum(self.all().iter().filter(within), false)
+        }
+    }
+
+    /// Spotify's plays of the months starting with [prefix].
+    pub fn history(&mut self, prefix: &str) -> Summary {
+        let all = self.all();
+        let mut s = sum(all.iter().filter(|e| e.is_spotify() && e.ym.starts_with(prefix)), true);
+        for l in [&mut s.tracks, &mut s.artists, &mut s.albums] {
+            l.retain(|e| e.plays > 0);
+        }
+        s
+    }
+
+    /// The years Spotify's plays span, newest first.
+    pub fn history_years(&mut self) -> Vec<String> {
+        let mut years: Vec<String> = self
+            .all()
+            .iter()
+            .filter(|e| e.is_spotify() && e.plays > 0)
+            .map(|e| siren_text::take(&e.ym, 4).to_owned())
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        years.sort_by(|a, b| b.cmp(a));
+        years
+    }
+
+    /// The history of the song [id] by [artist] on [album]; [months]: those its plays are counted for, the last being now.
+    pub fn stats(&mut self, id: &str, artist: &str, album: &str, months: &[String]) -> SongStats {
+        let mut s = SongStats {
+            months: vec![0; months.len()],
+            ..SongStats::default()
+        };
+        let mut by_artist = Tops::default();
+        let mut on_album: HashMap<String, usize> = HashMap::new();
+        for e in self.all().iter() {
+            if e.id == id {
+                s.plays += e.plays;
+                s.listened_ms += e.listened_ms;
+                s.last_played_at = s.last_played_at.max(e.last_played_at);
+                if s.first_ym.as_ref().is_none_or(|f| e.ym < *f) {
+                    s.first_ym = Some(e.ym.clone());
+                }
+                if let Some(i) = months.iter().position(|m| *m == e.ym) {
+                    s.months[i] += e.plays;
+                }
+            }
+            if !artist.is_empty() && artist == e.artist {
+                match by_artist.at(&e.id) {
+                    Some(x) => x.plays += e.plays,
+                    None => by_artist.put(&e.id, e.clone()),
+                }
+            }
+            if !album.is_empty() && album == e.album && !e.name.is_empty() {
+                let i = *on_album.entry(e.name.to_lowercase()).or_insert_with_key(|k| {
+                    s.album_plays.push((k.clone(), 0));
+                    s.album_plays.len() - 1
+                });
+                s.album_plays[i].1 += e.plays;
+            }
+        }
+        s.artist_top = by_artist.sorted();
+        s.artist_top.truncate(5);
+        let now = months.last().map_or("", |m| m);
+        let month = self.summary(Period::Month, false, now);
+        let year = self.summary(Period::Year, false, now);
+        let song = |l: &[Month]| place(l, id, |e| &e.id);
+        let by = |l: &[Month]| place(l, artist, |e| &e.name);
+        s.rank_month = song(&month.tracks);
+        s.rank_year = song(&year.tracks);
+        s.artist_rank_month = by(&month.artists);
+        s.artist_rank_year = by(&year.artists);
+        s
+    }
+
+    /// The [n] songs of the app played last, newest first.
+    pub fn recent(&self, n: usize) -> Vec<Month> {
+        let mut l: Vec<&Month> = self.own.iter().collect();
+        l.sort_by_key(|e| Reverse(e.last_played_at));
+        l.into_iter().take(n).cloned().collect()
+    }
+
+    /// Spotify's own history, in place of any brought in before (a newer export holds all of an older one). The plays
+    /// counted.
+    pub fn import(&mut self, plays: Vec<Play>, now: i64) -> i32 {
+        let mut list: Vec<Month> = Vec::new();
+        let mut places: HashMap<(String, String), usize> = HashMap::new();
+        let mut info = Import {
+            from: i64::MAX,
+            at: now,
+            ..Import::default()
+        };
+        for p in plays {
+            let counted = i32::from(p.ms >= MIN_PLAY_MS);
+            if counted == 0 && p.ms <= 0 {
+                continue;
+            }
+            info.plays += counted;
+            info.from = info.from.min(p.at);
+            info.until = info.until.max(p.at);
+            match places.get(&(p.id.clone(), p.ym.clone())) {
+                Some(i) => {
+                    let e = &mut list[*i];
+                    e.plays += counted;
+                    e.listened_ms += p.ms;
+                    e.last_played_at = e.last_played_at.max(p.at);
+                    e.duration_ms = e.duration_ms.max(p.ms);
+                    if e.album.is_empty() {
+                        e.album = p.album;
+                    }
+                    if e.uri.is_empty() {
+                        e.uri = p.uri;
+                    }
+                }
+                None => {
+                    places.insert((p.id.clone(), p.ym.clone()), list.len());
+                    list.push(Month {
+                        id: p.id,
+                        uri: p.uri,
+                        name: p.name,
+                        artist: p.artist,
+                        album: p.album,
+                        art: String::new(),
+                        duration_ms: p.ms,
+                        plays: counted,
+                        listened_ms: p.ms,
+                        last_played_at: p.at,
+                        ym: p.ym,
+                    });
+                }
+            }
+        }
+        if info.plays == 0 {
+            info.from = 0;
+        }
+        let o = Object::new()
+            .put("plays", info.plays)
+            .put("from", info.from)
+            .put("until", info.until)
+            .put("at", info.at)
+            .put("items", Value::Array(list.iter().map(|e| e.json(false)).collect()));
+        let _ = self.import_file.write(&Value::from(o).written());
+        self.imported = list;
+        self.import = Some(info);
+        self.all = None;
+        info.plays
+    }
+
+    pub fn clear_import(&mut self) {
+        self.import_file.remove();
+        self.imported.clear();
+        self.import = None;
+        self.all = None;
+    }
+
+    /// What was brought in (None: nothing).
+    pub fn import_info(&self) -> Option<Import> {
+        self.import
+    }
+}
+
+/// The place of [key] in a list, from 1 (0: not there).
+fn place(l: &[Month], key: &str, of: impl Fn(&Month) -> &str) -> i32 {
+    if key.is_empty() {
+        return 0;
+    }
+    l.iter().position(|e| of(e) == key).map_or(0, |i| i as i32 + 1)
+}
+
+/// Entries added up by a key, in the order the keys came.
+#[derive(Default)]
+struct Tops {
+    list: Vec<Month>,
+    places: HashMap<String, usize>,
+}
+
+impl Tops {
+    fn at(&mut self, key: &str) -> Option<&mut Month> {
+        self.places.get(key).map(|i| &mut self.list[*i])
+    }
+
+    fn put(&mut self, key: &str, e: Month) {
+        self.places.insert(key.to_owned(), self.list.len());
+        self.list.push(e);
+    }
+
+    /// The most played first.
+    fn sorted(self) -> Vec<Month> {
+        let mut l = self.list;
+        l.sort_by_key(|e| Reverse(e.plays));
+        l
+    }
+}
+
+/// [any_art]: a picture is taken from the first entry that has one, else from the first entry.
+fn sum<'a>(entries: impl Iterator<Item = &'a Month>, any_art: bool) -> Summary {
+    let (mut plays, mut ms) = (0, 0);
+    let mut lists = [Tops::default(), Tops::default(), Tops::default()];
+    for e in entries {
+        plays += e.plays;
+        ms += e.listened_ms;
+        let keys = [(&e.id, &e.name), (&e.artist, &e.artist), (&e.album, &e.album)];
+        for (i, (key, name)) in keys.into_iter().enumerate() {
+            if i > 0 && key.is_empty() {
+                continue;
+            }
+            match lists[i].at(key) {
+                Some(x) => {
+                    x.plays += e.plays;
+                    x.listened_ms += e.listened_ms;
+                    if any_art && x.art.is_empty() {
+                        x.art.clone_from(&e.art);
+                    }
+                }
+                None => lists[i].put(
+                    key,
+                    Month {
+                        name: name.clone(),
+                        ..e.clone()
+                    },
+                ),
+            }
+        }
+    }
+    let [tracks, artists, albums] = lists.map(Tops::sorted);
+    Summary {
+        plays,
+        ms,
+        tracks,
+        artists,
+        albums,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use siren_store::Scratch;
+    use std::fs;
+
+    fn play(id: &str, at: i64, ym: &str) -> Play {
+        Play {
+            id: id.into(),
+            uri: id.into(),
+            name: format!("Song {id}"),
+            artist: "A".into(),
+            album: "L".into(),
+            at,
+            ms: 60_000,
+            ym: ym.into(),
+            ..Play::default()
+        }
+    }
+
+    #[test]
+    fn plays_are_counted_by_month_and_read_again() {
+        let d = Scratch::new("recap");
+        let mut r = Recap::open(d.path(""), "2026-12");
+        for (id, at, ym) in [
+            ("local:1", 1, "2026-11"),
+            ("local:1", 2, "2026-12"),
+            ("local:1", 3, "2026-12"),
+            ("spotify:2", 4, "2026-12"),
+        ] {
+            r.record(play(id, at, ym));
+        }
+        let mut r = Recap::open(d.path(""), "2026-12");
+        assert_eq!(r.own.len(), 3);
+        let s = r.summary(Period::Month, true, "2026-12");
+        assert_eq!((s.plays, s.ms, s.tracks.len()), (2, 120_000, 1));
+        assert_eq!(r.summary(Period::Year, false, "2026-12").plays, 4);
+        let s = r.stats("local:1", "A", "L", &["2026-11".into(), "2026-12".into()]);
+        assert_eq!(
+            (s.plays, s.months, s.rank_month, s.artist_top.len()),
+            (3, vec![1, 2], 1, 2)
+        );
+        assert_eq!(
+            s.album_plays,
+            [("song local:1".into(), 3), ("song spotify:2".into(), 1)]
+        );
+        assert_eq!(r.recent(1)[0].id, "spotify:2");
+    }
+
+    #[test]
+    fn a_history_cut_short_keeps_the_plays_before_the_break() {
+        let d = Scratch::new("recap-cut");
+        let mut r = Recap::open(d.path(""), "2026-12");
+        for i in 0..50 {
+            r.record(play(&format!("local:{i}"), i, "2026-12"));
+        }
+        let f = d.path(FILE);
+        let text = fs::read_to_string(&f).unwrap();
+        fs::write(&f, &text[..text.len() / 2]).unwrap();
+        let mut r = Recap::open(d.path(""), "2026-12");
+        assert!((20..26).contains(&r.own.len()), "{}", r.own.len());
+        r.record(play("local:99", 99, "2026-12"));
+        assert!(d.path(&format!("{FILE}.broken")).exists());
+        assert!(Recap::open(d.path(""), "2026-12").own.len() > 20);
+    }
+
+    #[test]
+    fn the_oldest_go_when_there_are_too_many() {
+        let d = Scratch::new("recap-many");
+        let mut r = Recap::open(d.path(""), "2026-12");
+        r.own = (0..MAX as i64)
+            .map(|i| Month {
+                id: format!("local:{i}"),
+                last_played_at: i,
+                ..Month::default()
+            })
+            .collect();
+        r.record(play("local:new", 1_000_000, "2026-12"));
+        assert_eq!((r.own.len(), &*r.own[0].id), (KEEP, "local:new"));
+    }
+}

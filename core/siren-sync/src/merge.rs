@@ -1,0 +1,212 @@
+//! One shared playlist as two devices hold it, put together into one (docs/SIREN_LINK_PLAN.md §7):
+//!
+//!  - rows: both sides' rows (by their row id), less the rows taken out on either side;
+//!  - order: the side that last put the songs in another order (then the device id, then the longer list) is the base; the
+//!    other side's new rows go right after the row they follow there (at the top when none);
+//!  - name and description, cover: the side that set them last;
+//!  - the playlist deleted on one side stays deleted unless it was changed after that.
+//!
+//! The liked songs hold each song once: the same song liked on two devices keeps the smaller row id. Put together in either
+//! order, or again with its own result, it gives the same playlist, so devices that change it at once end the same.
+
+use crate::entry::{Entry, LIKED, Playlist};
+use crate::in_order;
+use siren_text::json::{Object, Value};
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
+
+const FORMAT: i32 = 1;
+
+/// A playlist as it is sent: none once it is deleted (when); its copy on Spotify, if made.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Doc {
+    pub id: String,
+    pub playlist: Option<Playlist>,
+    pub dropped_at: i64,
+    pub spotify: String,
+}
+
+impl Doc {
+    pub fn json(&self) -> Value {
+        Object::new()
+            .put("v", FORMAT)
+            .put("id", &*self.id)
+            .put_if(self.dropped_at != 0, "dropped", self.dropped_at)
+            .put_if(!self.spotify.is_empty(), "spotify", &*self.spotify)
+            .put_some("p", self.playlist.as_ref().map(Playlist::json))
+            .into()
+    }
+
+    /// None for another format, or without an id.
+    pub fn from_json(o: &Value) -> Option<Doc> {
+        let id = o.text("id");
+        if o.int("v", 0) != FORMAT || id.is_empty() {
+            return None;
+        }
+        Some(Doc {
+            playlist: o.child("p").and_then(Playlist::from_json).filter(|p| p.id == id),
+            dropped_at: o.long("dropped", 0),
+            spotify: o.text("spotify"),
+            id,
+        })
+    }
+}
+
+/// The newest change in [p]: its name, cover, order, rows put in or taken out.
+fn last_change(p: &Playlist) -> i64 {
+    [p.name_at, p.cover_at, p.order_at, 0]
+        .into_iter()
+        .chain(p.tracks.iter().map(|e| e.at))
+        .chain(p.gone.values().copied())
+        .max()
+        .unwrap_or(0)
+}
+
+/// Two copies of one playlist's document (the same id).
+pub fn docs(a: &Doc, b: &Doc) -> Doc {
+    let dropped_at = a.dropped_at.max(b.dropped_at);
+    let playlist = match (&a.playlist, &b.playlist) {
+        (Some(x), Some(y)) => Some(playlists(x, y)),
+        (x, y) => x.as_ref().or(y.as_ref()).cloned(),
+    };
+    Doc {
+        id: a.id.clone(),
+        // (deleted, and nothing changed since: it stays deleted, and only the mark travels)
+        playlist: playlist.filter(|p| dropped_at == 0 || last_change(p) > dropped_at),
+        dropped_at,
+        spotify: [&a.spotify, &b.spotify]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .min_by(|x, y| in_order(x, y))
+            .cloned()
+            .unwrap_or_default(),
+    }
+}
+
+pub fn playlists(a: &Playlist, b: &Playlist) -> Playlist {
+    let mut gone = a.gone.clone();
+    for (k, v) in &b.gone {
+        let g = gone.entry(k.clone()).or_insert(0);
+        *g = (*g).max(*v);
+    }
+    // (the same row on both sides is the same song; told apart only to stay the same whichever side comes first)
+    let mut rows: HashMap<&str, &Arc<Entry>> = HashMap::new();
+    for e in a.tracks.iter().chain(&b.tracks) {
+        rows.entry(&e.rid)
+            .and_modify(|o| {
+                if e != *o && in_order(&e.json().written(), &o.json().written()).is_lt() {
+                    *o = e;
+                }
+            })
+            .or_insert(e);
+    }
+    let (base, other) = if order_first(a, b, &gone) { (a, b) } else { (b, a) };
+    let mut order: Vec<&str> = Vec::new();
+    let mut placed: HashSet<&str> = HashSet::new();
+    for e in &base.tracks {
+        if !gone.contains_key(&e.rid) && placed.insert(&e.rid) {
+            order.push(&e.rid);
+        }
+    }
+    for (i, e) in other.tracks.iter().enumerate() {
+        if gone.contains_key(&e.rid) || placed.contains(&*e.rid) {
+            continue;
+        }
+        let at = other.tracks[..i]
+            .iter()
+            .rev()
+            .find(|f| placed.contains(&*f.rid))
+            .and_then(|f| order.iter().position(|r| **r == *f.rid))
+            .map_or(0, |p| p + 1);
+        order.insert(at, &e.rid);
+        placed.insert(&e.rid);
+    }
+    let mut tracks: Vec<Arc<Entry>> = order.iter().map(|r| rows[r].clone()).collect();
+    if a.id == LIKED {
+        once(&mut tracks, &mut gone);
+    }
+    let name = |p: &Playlist| format!("{}\n{}", p.name, p.desc);
+    let named = if later(a.name_at, &name(a), b.name_at, &name(b)) {
+        a
+    } else {
+        b
+    };
+    let covered = if later(a.cover_at, &a.cover, b.cover_at, &b.cover) {
+        a
+    } else {
+        b
+    };
+    Playlist {
+        id: a.id.clone(),
+        name: named.name.clone(),
+        desc: named.desc.clone(),
+        cover: covered.cover.clone(),
+        tracks,
+        name_at: named.name_at,
+        cover_at: covered.cover_at,
+        order_at: base.order_at,
+        order_by: base.order_by.clone(),
+        gone,
+    }
+}
+
+/// Each song once: the row with the smaller id stays, the others are written down as taken out.
+fn once(tracks: &mut Vec<Arc<Entry>>, gone: &mut BTreeMap<String, i64>) {
+    let mut keep: HashMap<String, Arc<Entry>> = HashMap::new();
+    for e in tracks.iter() {
+        keep.entry(song(e))
+            .and_modify(|o| {
+                if in_order(&e.rid, &o.rid).is_lt() {
+                    *o = e.clone();
+                }
+            })
+            .or_insert_with(|| e.clone());
+    }
+    tracks.retain(|e| {
+        let w = &keep[&song(e)];
+        let stays = Arc::ptr_eq(w, e);
+        if !stays {
+            let g = gone.entry(e.rid.clone()).or_insert(0);
+            *g = (*g).max(e.at).max(w.at);
+        }
+        stays
+    });
+}
+
+/// One song in the liked songs: a song on a phone by its device and number, others by the player's id.
+fn song(e: &Entry) -> String {
+    if e.is_local() {
+        format!("local:{}:{}", e.dev, e.id)
+    } else {
+        e.track_id().unwrap_or_else(|| e.uri.clone())
+    }
+}
+
+/// Whether [a]'s order is the base: put in order later, else by the device id, else the longer list, else by its rows (the
+/// lists without the rows taken out on either side, so a result put together again keeps its own order).
+fn order_first(a: &Playlist, b: &Playlist, gone: &BTreeMap<String, i64>) -> bool {
+    if a.order_at != b.order_at {
+        return a.order_at > b.order_at;
+    }
+    if a.order_by != b.order_by {
+        return in_order(&a.order_by, &b.order_by).is_gt();
+    }
+    let rows = |p: &Playlist| {
+        let mut seen = HashSet::new();
+        p.tracks
+            .iter()
+            .map(|e| e.rid.clone())
+            .filter(|r| !gone.contains_key(r) && seen.insert(r.clone()))
+            .collect::<Vec<_>>()
+    };
+    let (x, y) = (rows(a), rows(b));
+    if x.len() != y.len() {
+        return x.len() > y.len();
+    }
+    in_order(&x.join(","), &y.join(",")).is_ge()
+}
+
+fn later(at1: i64, v1: &str, at2: i64, v2: &str) -> bool {
+    at1.cmp(&at2).then_with(|| in_order(v1, v2)) != Ordering::Less
+}

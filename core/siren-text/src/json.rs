@@ -2,6 +2,7 @@
 //! that turn into the type asked for (a number written as a text is a number; JSON's null read as a text is "null").
 
 use crate::number::{double, double_text, long};
+use std::collections::HashMap;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -23,12 +24,18 @@ type Read<T> = Result<T, NotJson>;
 
 /// The first value of [s] (org.json's `JSONTokener(s).nextValue()`: what comes after it is not looked at).
 pub fn read(s: &str) -> Read<Value> {
-    Reader {
-        s: s.strip_prefix('\u{feff}').unwrap_or(s).chars().collect(),
-        at: 0,
-        deep: 0,
-    }
-    .value()
+    Reader::of(s).value()
+}
+
+/// What can still be read of a broken array or object: a file cut short, or with a hole in it. Everything up to the
+/// break is kept, less the object the break is in when that is one row of a list (half a song is no song). None when not
+/// even its beginning is there.
+pub fn salvage(s: &str) -> Option<Value> {
+    let mut r = Reader::of(s);
+    r.salvaging = true;
+    r.value()
+        .ok()
+        .filter(|v| matches!(v, Value::Array(_) | Value::Object(_)))
 }
 
 /// [s] as an object (`JSONObject(s)`).
@@ -62,32 +69,105 @@ impl Value {
         matches!(self, Value::Object(_))
     }
 
+    /// `has(name)`.
+    pub fn has(&self, name: &str) -> bool {
+        self.get(name).is_some()
+    }
+
+    /// The names and values of an object, in their order (none of anything else).
+    pub fn entries(&self) -> &[(String, Value)] {
+        match self {
+            Value::Object(o) => o,
+            _ => &[],
+        }
+    }
+
+    /// The values of an array (none of anything else).
+    pub fn items(&self) -> &[Value] {
+        match self {
+            Value::Array(a) => a,
+            _ => &[],
+        }
+    }
+
+    /// `optJSONObject(name)`.
+    pub fn child(&self, name: &str) -> Option<&Value> {
+        self.get(name).filter(|v| v.is_object())
+    }
+
     /// `optString(name, "")`.
     pub fn text(&self, name: &str) -> String {
-        match self.get(name) {
-            None => String::new(),
-            Some(Value::Text(s)) => s.clone(),
-            Some(v) => v.written(),
-        }
+        self.get(name).map_or_else(String::new, Value::as_text)
+    }
+
+    /// `optString(name, or)`.
+    pub fn text_or(&self, name: &str, or: &str) -> String {
+        self.get(name).map_or_else(|| or.to_owned(), Value::as_text)
     }
 
     /// `optLong(name, or)`.
     pub fn long(&self, name: &str, or: i64) -> i64 {
-        match self.get(name) {
-            Some(Value::Long(n)) => *n,
-            Some(Value::Double(d)) => *d as i64,
-            Some(Value::Text(s)) => double(s).map_or(or, |d| d as i64),
-            _ => or,
-        }
+        self.get(name).and_then(Value::as_long).unwrap_or(or)
+    }
+
+    /// `optInt(name, or)`.
+    pub fn int(&self, name: &str, or: i32) -> i32 {
+        self.get(name).and_then(Value::as_int).unwrap_or(or)
+    }
+
+    /// `optDouble(name, or)`.
+    pub fn double(&self, name: &str, or: f64) -> f64 {
+        self.get(name).and_then(Value::as_double).unwrap_or(or)
     }
 
     /// `optBoolean(name, or)`.
     pub fn bool(&self, name: &str, or: bool) -> bool {
-        match self.get(name) {
-            Some(Value::Bool(b)) => *b,
-            Some(Value::Text(s)) if s.eq_ignore_ascii_case("true") => true,
-            Some(Value::Text(s)) if s.eq_ignore_ascii_case("false") => false,
-            _ => or,
+        self.get(name).and_then(Value::as_bool).unwrap_or(or)
+    }
+
+    /// The value where a text is asked for.
+    pub fn as_text(&self) -> String {
+        match self {
+            Value::Text(s) => s.clone(),
+            Value::Double(d) => double_text(*d),
+            v => v.written(),
+        }
+    }
+
+    /// The value where a long is asked for (None: it is none, not even written as a text).
+    pub fn as_long(&self) -> Option<i64> {
+        match self {
+            Value::Long(n) => Some(*n),
+            Value::Double(d) => Some(*d as i64),
+            Value::Text(s) => double(s).map(|d| d as i64),
+            _ => None,
+        }
+    }
+
+    pub fn as_int(&self) -> Option<i32> {
+        match self {
+            Value::Long(n) => Some(*n as i32),
+            Value::Double(d) => Some(*d as i32),
+            Value::Text(s) => double(s).map(|d| d as i32),
+            _ => None,
+        }
+    }
+
+    pub fn as_double(&self) -> Option<f64> {
+        match self {
+            Value::Long(n) => Some(*n as f64),
+            Value::Double(d) => Some(*d),
+            Value::Text(s) => double(s),
+            _ => None,
+        }
+    }
+
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            Value::Bool(b) => Some(*b),
+            Value::Text(s) if s.eq_ignore_ascii_case("true") => Some(true),
+            Value::Text(s) if s.eq_ignore_ascii_case("false") => Some(false),
+            _ => None,
         }
     }
 
@@ -159,16 +239,95 @@ fn quote(b: &mut String, s: &str) {
     b.push('"');
 }
 
+impl From<&str> for Value {
+    fn from(s: &str) -> Value {
+        Value::Text(s.to_owned())
+    }
+}
+
+impl From<String> for Value {
+    fn from(s: String) -> Value {
+        Value::Text(s)
+    }
+}
+
+impl From<i64> for Value {
+    fn from(n: i64) -> Value {
+        Value::Long(n)
+    }
+}
+
+impl From<i32> for Value {
+    fn from(n: i32) -> Value {
+        Value::Long(n.into())
+    }
+}
+
+impl From<bool> for Value {
+    fn from(b: bool) -> Value {
+        Value::Bool(b)
+    }
+}
+
+/// An object written name by name (`JSONObject().put(..).put(..)`; no name is put twice).
+#[derive(Default)]
+pub struct Object(Vec<(String, Value)>);
+
+impl Object {
+    pub fn new() -> Object {
+        Object::default()
+    }
+
+    pub fn put(mut self, name: &str, v: impl Into<Value>) -> Object {
+        self.0.push((name.to_owned(), v.into()));
+        self
+    }
+
+    /// Put only when [here].
+    pub fn put_if(self, here: bool, name: &str, v: impl Into<Value>) -> Object {
+        if here { self.put(name, v) } else { self }
+    }
+
+    pub fn put_some<T: Into<Value>>(self, name: &str, v: Option<T>) -> Object {
+        match v {
+            Some(v) => self.put(name, v),
+            None => self,
+        }
+    }
+}
+
+impl From<Object> for Value {
+    fn from(o: Object) -> Value {
+        Value::Object(o.0)
+    }
+}
+
 struct Reader {
     s: Vec<char>,
     at: usize,
     deep: usize,
+    /// What was read before an error is given instead of the error ([salvage]); [cut] once there was one.
+    salvaging: bool,
+    cut: bool,
 }
+
+/// From this many names on, an object's names are looked up in a table.
+const MANY: usize = 32;
 
 /// Arrays and objects inside one another beyond this are refused (the phone's own stack ends a while after).
 const DEEPEST: usize = 500;
 
 impl Reader {
+    fn of(s: &str) -> Reader {
+        Reader {
+            s: s.strip_prefix('\u{feff}').unwrap_or(s).chars().collect(),
+            at: 0,
+            deep: 0,
+            salvaging: false,
+            cut: false,
+        }
+    }
+
     /// The next character that is not a space or a comment.
     fn next(&mut self) -> Read<Option<char>> {
         while let Some(&c) = self.s.get(self.at) {
@@ -294,9 +453,41 @@ impl Reader {
     }
 
     fn object(&mut self) -> Read<Value> {
-        let mut out: Vec<(String, Value)> = Vec::new();
+        let mut out = Vec::new();
+        let read = self.object_into(&mut out);
+        self.kept(read, Value::Object(out))
+    }
+
+    fn array(&mut self) -> Read<Value> {
+        let mut out = Vec::new();
+        let read = self.array_into(&mut out);
+        if self.cut && self.salvaging && out.last().is_some_and(half_a_row) {
+            out.pop();
+        }
+        self.kept(read, Value::Array(out))
+    }
+
+    /// [v] when it was read whole, or when what there is of it will do.
+    fn kept(&mut self, read: Read<()>, v: Value) -> Read<Value> {
+        match read {
+            Err(e) if !self.salvaging => Err(e),
+            Err(_) => {
+                self.cut = true;
+                Ok(v)
+            }
+            Ok(()) => Ok(v),
+        }
+    }
+
+    /// The error that ends everything around a value that was cut.
+    fn whole(&self) -> Read<()> {
+        if self.cut { Err(NotJson) } else { Ok(()) }
+    }
+
+    fn object_into(&mut self, out: &mut Vec<(String, Value)>) -> Read<()> {
+        let mut places: HashMap<String, usize> = HashMap::new();
         match self.next()? {
-            Some('}') => return Ok(Value::Object(out)),
+            Some('}') => return Ok(()),
             Some(_) => self.at -= 1,
             None => {}
         }
@@ -314,20 +505,33 @@ impl Reader {
             if matches!(v, Value::Double(d) if !d.is_finite()) {
                 return Err(NotJson);
             }
-            match out.iter_mut().find(|(k, _)| *k == name) {
-                Some(old) => old.1 = v,
-                None => out.push((name, v)),
+            if out.len() == MANY {
+                places = out.iter().enumerate().map(|(i, (k, _))| (k.clone(), i)).collect();
             }
+            let place = if out.len() < MANY {
+                out.iter().position(|(k, _)| *k == name)
+            } else {
+                places.get(&name).copied()
+            };
+            match place {
+                Some(i) => out[i].1 = v,
+                None => {
+                    if out.len() >= MANY {
+                        places.insert(name.clone(), out.len());
+                    }
+                    out.push((name, v));
+                }
+            }
+            self.whole()?;
             match self.next()? {
-                Some('}') => return Ok(Value::Object(out)),
+                Some('}') => return Ok(()),
                 Some(';' | ',') => {}
                 _ => return Err(NotJson),
             }
         }
     }
 
-    fn array(&mut self) -> Read<Value> {
-        let mut out = Vec::new();
+    fn array_into(&mut self, out: &mut Vec<Value>) -> Read<()> {
         let mut trailing = false;
         loop {
             match self.next()? {
@@ -336,7 +540,7 @@ impl Reader {
                     if trailing {
                         out.push(Value::Null);
                     }
-                    return Ok(Value::Array(out));
+                    return Ok(());
                 }
                 Some(',' | ';') => {
                     // (nothing between two commas is a null)
@@ -346,14 +550,21 @@ impl Reader {
                 }
                 Some(_) => self.at -= 1,
             }
-            out.push(self.value()?);
+            let v = self.value()?;
+            out.push(v);
+            self.whole()?;
             match self.next()? {
-                Some(']') => return Ok(Value::Array(out)),
+                Some(']') => return Ok(()),
                 Some(',' | ';') => trailing = true,
                 _ => return Err(NotJson),
             }
         }
     }
+}
+
+/// An object with nothing but plain values in it: a song's row, not the list it is in.
+fn half_a_row(v: &Value) -> bool {
+    matches!(v, Value::Object(o) if !o.iter().any(|(_, v)| matches!(v, Value::Array(_) | Value::Object(_))))
 }
 
 #[cfg(test)]
@@ -399,5 +610,55 @@ mod tests {
         );
         assert_eq!((v.bool("b", false), v.bool("t", true)), (true, true));
         assert_eq!(v.text("o"), r#"{"a\/b":"x\"y"}"#);
+    }
+
+    #[test]
+    fn a_broken_text_gives_what_was_whole() {
+        let lists = r#"[{"id":"a","tracks":[{"uri":"1"},{"uri":"2"}],"at":5},{"id":"b","tracks":[{"uri":"3"},{"uri":"4","t":"x"}]}]"#;
+        let kept = |end: &str| salvage(&lists[..lists.find(end).unwrap()]).map(|v| v.written());
+        assert_eq!(salvage(lists).unwrap().written(), lists);
+        assert_eq!(
+            kept(r#","t""#).unwrap(),
+            r#"[{"id":"a","tracks":[{"uri":"1"},{"uri":"2"}],"at":5},{"id":"b","tracks":[{"uri":"3"}]}]"#
+        );
+        assert_eq!(
+            kept(r#"b","tr"#).unwrap(),
+            r#"[{"id":"a","tracks":[{"uri":"1"},{"uri":"2"}],"at":5}]"#
+        );
+        assert_eq!(kept(r#"d":"a"#).unwrap(), "[]");
+        assert_eq!(kept("["), None);
+        // (a list of texts keeps those before the break; a row of the last object is not half a row)
+        assert_eq!(
+            salvage(r#"{"add":["a","b","c"#).unwrap().written(),
+            r#"{"add":["a","b"]}"#
+        );
+        assert_eq!(
+            salvage(r#"{"k":["t",5],"l":["u"#).unwrap().written(),
+            r#"{"k":["t",5],"l":[]}"#
+        );
+        // (every cut of it is read without a word)
+        for i in 0..lists.len() {
+            salvage(&lists[..i]);
+        }
+        assert_eq!((salvage(""), salvage("\0\0\0"), salvage("\"x\"")), (None, None, None));
+    }
+
+    #[test]
+    fn an_object_of_many_names_keeps_the_later_value() {
+        let s: String = (0..100).map(|i| format!("\"n{}\":{i},", i % 50)).collect();
+        let v = object(&format!("{{{s}\"z\":0}}")).unwrap();
+        assert_eq!(v.entries().len(), 51);
+        assert_eq!((v.long("n0", -1), v.long("n40", -1), v.long("n49", -1)), (50, 90, 99));
+    }
+
+    #[test]
+    fn numbers_are_read_as_androids() {
+        let v = object(r#"{"d":2.0,"i":4294967297,"t":"3.9","b":true}"#).unwrap();
+        assert_eq!(
+            (v.text("d"), v.text("b"), v.text_or("none", "x")),
+            ("2.0".into(), "true".into(), "x".into())
+        );
+        assert_eq!((v.int("i", 0), v.int("t", 0), v.int("b", 7)), (1, 3, 7));
+        assert_eq!((v.double("t", 0.0), v.double("none", 0.5)), (3.9, 0.5));
     }
 }

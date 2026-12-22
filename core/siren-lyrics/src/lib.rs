@@ -1,6 +1,7 @@
 //! Synced lyrics, from a provider's answer to the lines the page draws: the files read ([lrc], [ttml], [formats]), which
 //! answer is taken ([rank], [song]), where lines end ([ends]), the Korean lines and the pronunciations ([korean],
-//! [hangul], [page], [pairs]), another recording's timing ([borrow]) and what is drawn ([timeline]). Nothing here fetches,
+//! [hangul], [page], [pairs]), another recording's timing ([borrow]) and what is drawn ([timeline]); and what is kept of them on the disk ([kept], [memory]). Nothing here
+//! fetches,
 //! and Korean lines are never a machine's.
 
 mod model;
@@ -10,8 +11,10 @@ pub mod credit;
 pub mod ends;
 pub mod formats;
 pub mod hangul;
+pub mod kept;
 pub mod korean;
 pub mod lrc;
+pub mod memory;
 pub mod page;
 pub mod pairs;
 pub mod rank;

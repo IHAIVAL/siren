@@ -1,4 +1,4 @@
-//! The lyrics' rules answer as their Kotlin did (golden/lyrics). `line-at`, the slots of `timeline` and `store` are still
+//! The lyrics' rules answer as their Kotlin did (golden/lyrics). `line-at` and the slots of `timeline` are still
 //! Kotlin's.
 
 use siren_golden::{Value, check, check_part, json, list, long, text, without_empty};
@@ -483,4 +483,14 @@ fn timeline() {
 #[test]
 fn tag_line() {
     check("lyrics/tag-line", |c| json!(timeline::is_tag_line(&text(c, "s"))));
+}
+
+#[test]
+fn store() {
+    check("lyrics/store", |c| {
+        let o = siren_text::json::read(&c["json"].to_string()).expect("JSON");
+        let l = Lyrics::from_json(&o).expect("lyrics");
+        let json: Value = l.json().written().parse().expect("JSON");
+        json!({ "lyrics": written(&l), "json": json })
+    });
 }

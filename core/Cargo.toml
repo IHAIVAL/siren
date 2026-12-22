@@ -2,11 +2,11 @@
 # later, the PC use.
 [workspace]
 resolver = "3"
-members = ["siren-ffi", "siren-golden", "siren-lyrics", "siren-match", "siren-text"]
+members = ["siren-ffi", "siren-golden", "siren-lyrics", "siren-match", "siren-store", "siren-sync", "siren-text"]
 
 [workspace.package]
 # the core's own version, shown in Settings > About and in the self test; not next/VERSION
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -15,6 +15,8 @@ publish = false
 siren-golden = { path = "siren-golden" }
 siren-lyrics = { path = "siren-lyrics" }
 siren-match = { path = "siren-match" }
+siren-store = { path = "siren-store" }
+siren-sync = { path = "siren-sync" }
 siren-text = { path = "siren-text" }
 # also the version of the generator (siren-ffi's uniffi-bindgen): the two must be the same
 uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding"] }

@@ -1,0 +1,388 @@
+//! Lyrics on the disk: their JSON, the cache's file of one song ([read], [write]), and the ones linked to a song by hand
+//! ([Pin]).
+
+use crate::{Line, Lyrics, Word};
+use siren_store::swap_in;
+use siren_text::json::{self, Object, Value};
+use std::fs;
+use std::path::Path;
+
+/// The rule a page's lines were laid on synced lyrics with; kept lyrics from a page under an older one are looked up again.
+/// 1: the lines a page has between found ones are kept. 2: word-synced lyrics keep their lines, page lines timed inside
+/// their line's span. 3: a page line over several synced lines, and the page's two Korean lines the right way round.
+pub const RULES: i32 = 3;
+pub const FOUND_KEEP_MS: i64 = 30 * 24 * 3600 * 1000;
+pub const NONE_KEEP_MS: i64 = 24 * 3600 * 1000;
+
+impl Lyrics {
+    pub fn json(&self) -> Value {
+        let lines = self.lines.iter().map(|l| {
+            let words = l.words.as_ref().map(|w| {
+                Value::Array(
+                    w.iter()
+                        .map(|w| Value::Array(vec![w.start_ms.into(), w.dur_ms.into(), (*w.text).into()]))
+                        .collect(),
+                )
+            });
+            Object::new()
+                .put("s", l.start_ms)
+                .put("e", l.end_ms)
+                .put("t", &*l.text)
+                .put("x", l.explicit_end)
+                .put_some("tr", l.trans.as_deref())
+                .put_some("pr", l.pron.as_deref())
+                .put_some("w", words)
+                .into()
+        });
+        Object::new()
+            .put("synced", self.synced)
+            .put("source", &*self.source)
+            .put("dur", self.src_duration_ms)
+            .put_some("page", self.page.as_deref())
+            .put_if(self.loose, "lz", true)
+            .put_if(self.src_bpm > 0.0, "sb", Value::Double(self.src_bpm.into()))
+            .put_some("tb", self.trans_by.as_deref())
+            .put("lines", Value::Array(lines.collect()))
+            .into()
+    }
+
+    /// None when a line lacks its times or its text, or there is no list of lines.
+    pub fn from_json(o: &Value) -> Option<Lyrics> {
+        let some = |o: &Value, name| Some(o.text(name)).filter(|t| !t.is_empty());
+        let line = |x: &Value| {
+            let words = match x.array("w") {
+                None => None,
+                Some(w) => Some(w.iter().map(word).collect::<Option<Vec<_>>>()?),
+            };
+            Some(Line {
+                start_ms: x.get("s")?.as_long()?,
+                end_ms: x.get("e")?.as_long()?,
+                text: x.get("t")?.as_text(),
+                words,
+                trans: some(x, "tr"),
+                pron: some(x, "pr"),
+                explicit_end: x.get("x")?.as_bool()?,
+                note: false,
+            })
+        };
+        Some(Lyrics {
+            lines: o.array("lines")?.iter().map(line).collect::<Option<_>>()?,
+            synced: o.get("synced")?.as_bool()?,
+            source: o.text("source"),
+            src_duration_ms: o.long("dur", 0),
+            page: some(o, "page"),
+            loose: o.bool("lz", false),
+            src_bpm: o.double("sb", 0.0) as f32,
+            trans_by: some(o, "tb"),
+        })
+    }
+}
+
+fn word(w: &Value) -> Option<Word> {
+    let w = w.items();
+    Some(Word {
+        start_ms: w.first()?.as_long()?,
+        dur_ms: w.get(1)?.as_long()?,
+        text: w.get(2)?.as_text(),
+    })
+}
+
+fn object(path: &Path) -> Option<Value> {
+    json::object(&String::from_utf8_lossy(&fs::read(path).ok()?)).ok()
+}
+
+/// What the cache has of a song.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Kept {
+    /// None: looked for, and there are none.
+    pub lyrics: Option<Lyrics>,
+    /// They were found while the song's ISRC was unknown.
+    pub no_isrc: bool,
+    /// What a lookup cut short had found: shown, and the song looked up again.
+    pub partial: bool,
+}
+
+/// The song's file in the cache; None: nothing, or nothing that still holds at [now].
+pub fn read(file: &Path, now: i64) -> Option<Kept> {
+    let o = object(file)?;
+    let age = now - o.long("at", 0);
+    let Some(l) = o.child("lyrics") else {
+        return (age <= NONE_KEEP_MS).then_some(Kept {
+            lyrics: None,
+            no_isrc: false,
+            partial: false,
+        });
+    };
+    let source = l.text("source");
+    // (lyrics laid on a page's lines under an older rule are laid again once: every filled one, whose source names two)
+    let laid = l.has("page") || source.contains(" · ");
+    if age > FOUND_KEEP_MS || laid && o.int("r", 0) < RULES || from_bugs(&source) {
+        return None;
+    }
+    Some(Kept {
+        lyrics: Some(Lyrics::from_json(l)?),
+        no_isrc: o.bool("ni", false),
+        partial: o.bool("part", false),
+    })
+}
+
+/// Lyrics Bugs gave or filled, from before it was removed: they are looked up again.
+pub fn from_bugs(source: &str) -> bool {
+    source == "Bugs" || source.starts_with("Bugs ·")
+}
+
+pub fn write(file: &Path, k: &Kept, now: i64) -> bool {
+    let o = Object::new()
+        .put("at", now)
+        .put("r", RULES)
+        .put_if(k.partial, "part", true)
+        .put_some("lyrics", k.lyrics.as_ref().map(Lyrics::json))
+        .put_if(k.lyrics.is_some() && k.no_isrc, "ni", true);
+    swap_in(file, &Value::from(o).written(), false).is_ok()
+}
+
+/// The cache's files in [dir] go: all of them, or only the "none" answers (and what cannot be read).
+pub fn forget(dir: &Path, all: bool) {
+    for f in fs::read_dir(dir).into_iter().flatten().flatten() {
+        if all || object(&f.path()).is_none_or(|o| o.child("lyrics").is_none()) {
+            let _ = fs::remove_file(f.path());
+        }
+    }
+}
+
+/// Lyrics the user picked for a song. The synced ones and the lines filled in on them are picked apart, and either may be
+/// missing (picked automatically).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pin {
+    /// Where they are from: [NONE] for "no lyrics for this song".
+    pub picked: Pick,
+    /// The two together.
+    pub lyrics: Option<Lyrics>,
+    /// What was picked for the timing, and its lyrics as loaded.
+    pub sync: Option<Pick>,
+    pub sync_lyrics: Option<Lyrics>,
+    /// The page or pasted text whose lines were put on them.
+    pub fill: Option<Fill>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pick {
+    pub provider: String,
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub duration_ms: i64,
+}
+
+/// A page (its name or address) or pasted text.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Fill {
+    pub provider: String,
+    pub id: String,
+    pub label: String,
+    pub text: Option<String>,
+}
+
+/// The provider of "no lyrics for this song".
+pub const NONE: &str = "none";
+
+impl Pick {
+    fn from_json(o: &Value) -> Pick {
+        Pick {
+            provider: o.text("provider"),
+            id: o.text("id"),
+            title: o.text("title"),
+            artist: o.text("artist"),
+            duration_ms: o.long("durationMs", 0),
+        }
+    }
+
+    fn object(&self) -> Object {
+        Object::new()
+            .put("provider", &*self.provider)
+            .put("id", &*self.id)
+            .put("title", &*self.title)
+            .put("artist", &*self.artist)
+            .put("durationMs", self.duration_ms)
+    }
+}
+
+/// The song [key]'s link in its file; None: none, or a file that is not this song's.
+pub fn read_pin(file: &Path, key: &str) -> Option<Pin> {
+    let o = object(file).filter(|o| o.text("id") == key)?;
+    let picked = Pick::from_json(o.child("pin")?);
+    let none = picked.provider == NONE;
+    let lyrics = match o.child("lyrics") {
+        None => None,
+        Some(l) => Some(Lyrics::from_json(l)?).filter(|l| !l.lines.is_empty()),
+    };
+    if !none && lyrics.is_none() {
+        return None;
+    }
+    Some(Pin {
+        picked,
+        lyrics: lyrics.filter(|_| !none),
+        sync: o.child("sync").map(Pick::from_json),
+        sync_lyrics: o.child("syncLyrics").and_then(Lyrics::from_json),
+        fill: o.child("fill").map(|f| Fill {
+            provider: f.text("provider"),
+            id: f.text("id"),
+            label: f.text("label"),
+            text: f.get("text").map(Value::as_text),
+        }),
+    })
+}
+
+pub fn write_pin(file: &Path, key: &str, p: &Pin, now: i64) -> bool {
+    let fill = p.fill.as_ref().map(|f| {
+        Object::new()
+            .put("provider", &*f.provider)
+            .put("id", &*f.id)
+            .put("label", &*f.label)
+            .put_some("text", f.text.as_deref())
+    });
+    let o = Object::new()
+        .put("id", key)
+        .put("pin", p.picked.object().put("at", now))
+        .put_some("lyrics", p.lyrics.as_ref().map(Lyrics::json))
+        .put_some("sync", p.sync.as_ref().map(Pick::object))
+        .put_some("syncLyrics", p.sync_lyrics.as_ref().map(Lyrics::json))
+        .put_some("fill", fill);
+    swap_in(file, &Value::from(o).written(), true).is_ok()
+}
+
+/// The link as the user's other devices are sent it: the file's text; None when it is not the song [key]'s.
+pub fn raw_pin(file: &Path, key: &str) -> Option<String> {
+    object(file).filter(|o| o.text("id") == key).map(|o| o.written())
+}
+
+/// Another device's link, kept as it came.
+pub fn put_raw_pin(file: &Path, key: &str, text: &str) -> bool {
+    json::object(text).is_ok_and(|o| o.text("id") == key && swap_in(file, &o.written(), true).is_ok())
+}
+
+/// Every song linked in the folder [dir].
+pub fn pinned(dir: &Path) -> Vec<String> {
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|f| f.path())
+        .filter(|f| f.extension().is_some_and(|e| e == "json"))
+        .filter_map(|f| object(&f))
+        .map(|o| o.text("id"))
+        .filter(|id| !id.is_empty())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use siren_store::Scratch;
+
+    fn lyrics(source: &str) -> Lyrics {
+        Lyrics {
+            lines: vec![Line::new(1, 2, "a").with(vec![Word {
+                start_ms: 1,
+                dur_ms: 1,
+                text: "a/b".into(),
+            }])],
+            synced: true,
+            source: source.into(),
+            src_bpm: 128.5,
+            ..Lyrics::default()
+        }
+    }
+
+    fn found(source: &str) -> Kept {
+        Kept {
+            lyrics: Some(lyrics(source)),
+            no_isrc: true,
+            partial: false,
+        }
+    }
+
+    #[test]
+    fn found_lyrics_hold_a_month_and_none_a_day() {
+        let d = Scratch::new("lyrics");
+        let f = d.path("in/a.json");
+        assert_eq!(read(&f, 0), None);
+        assert!(write(&f, &found("LRCLIB"), 5));
+        assert_eq!(read(&f, 5 + FOUND_KEEP_MS), Some(found("LRCLIB")));
+        assert_eq!(read(&f, 6 + FOUND_KEEP_MS), None);
+        let none = Kept {
+            lyrics: None,
+            no_isrc: false,
+            partial: false,
+        };
+        write(&f, &none, 5);
+        assert_eq!(
+            (read(&f, 5 + NONE_KEEP_MS), read(&f, 6 + NONE_KEEP_MS)),
+            (Some(none), None)
+        );
+        // the "none" answers go alone, or all
+        write(&d.path("in/b.json"), &found("LRCLIB"), 5);
+        forget(&d.path("in"), false);
+        assert!(!f.exists() && d.path("in/b.json").exists());
+        forget(&d.path("in"), true);
+        assert!(!d.path("in/b.json").exists());
+    }
+
+    #[test]
+    fn lyrics_of_an_older_rule_or_from_bugs_are_not_taken() {
+        let d = Scratch::new("rules");
+        let f = d.path("a.json");
+        for (source, taken) in [("Bugs", false), ("Bugs · LRCLIB", false), ("Namuwiki · LRCLIB", true)] {
+            write(&f, &found(source), 1);
+            assert_eq!(read(&f, 1).is_some(), taken, "{source}");
+        }
+        let old = fs::read_to_string(&f).unwrap().replace("\"r\":3", "\"r\":2");
+        fs::write(&f, old).unwrap();
+        assert_eq!(read(&f, 1), None);
+    }
+
+    #[test]
+    fn a_link_is_read_as_written() {
+        let d = Scratch::new("pin");
+        let f = d.path("a.json");
+        let p = Pin {
+            picked: Pick {
+                provider: "lrclib".into(),
+                id: "7".into(),
+                duration_ms: 9,
+                ..Pick::default()
+            },
+            lyrics: Some(lyrics("LRCLIB")),
+            sync: Some(Pick::default()),
+            sync_lyrics: Some(lyrics("x")),
+            fill: Some(Fill {
+                text: Some(String::new()),
+                ..Fill::default()
+            }),
+        };
+        assert!(write_pin(&f, "spotify:1", &p, 3));
+        assert_eq!((read_pin(&f, "spotify:1"), read_pin(&f, "spotify:2")), (Some(p), None));
+        let raw = raw_pin(&f, "spotify:1").unwrap();
+        assert_eq!(raw, fs::read_to_string(&f).unwrap());
+        assert!(put_raw_pin(&d.path("b.json"), "spotify:1", &raw) && !put_raw_pin(&d.path("c.json"), "other", &raw));
+        assert_eq!(pinned(&d.path("")), ["spotify:1", "spotify:1"]);
+        // half a file is no link
+        fs::write(&f, &raw[..raw.len() / 2]).unwrap();
+        assert_eq!((read_pin(&f, "spotify:1"), raw_pin(&f, "spotify:1")), (None, None));
+    }
+
+    #[test]
+    fn no_lyrics_is_a_link_too() {
+        let d = Scratch::new("none");
+        let f = d.path("a.json");
+        let none = Pin {
+            picked: Pick {
+                provider: NONE.into(),
+                ..Pick::default()
+            },
+            ..Pin::default()
+        };
+        write_pin(&f, "k", &none, 1);
+        assert_eq!(read_pin(&f, "k"), Some(none));
+    }
+}
