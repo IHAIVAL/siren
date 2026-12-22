@@ -146,6 +146,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     // (12-12 item 4: a file opened from another app plays, and the player opens for it)
     val fileOpened by DefaultApp.openPlayer.collectAsState()
     LaunchedEffect(fileOpened) { if (fileOpened) { DefaultApp.opened(); motion.run(motion.open, 1f) } }
+    // (user 12-23: the Siren this device was the remote of is gone, so the player that showed it closes)
+    val remoteLeft by app.link.remote.left.collectAsState()
+    LaunchedEffect(remoteLeft) { if (remoteLeft) { app.link.remote.leftSeen(); motion.shut() } }
     // (the card widget, user 12-13: a tap on its cover opens the player, its lyrics button the lyrics page, its 이어서 재생
     // button the queue; a tap that started the app waits a moment for the last queue to come back)
     val widgetAsk by com.oneuibook.siren.next.widget.WidgetOpen.asked.collectAsState()
