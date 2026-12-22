@@ -109,13 +109,14 @@ fun BrowseHost(
                     LocalCardGlass provides (tab == Tab.HOME && route == null), LocalSongPick provides if (tab == Tab.SEARCH) pick else null) {
                     // (내 기기 음악: its own home, explore, library and lists, old `if (LocalMusic.on()) localHome(p)`)
                     val local = m.source == com.oneuibook.siren.next.state.Source.LOCAL && m.local != null
-                    // (every source as one, docs/UNIFIED_MODE_PLAN.md U4: its own library and lists; home and explore are
-                    // the last streaming source's until they have their own)
+                    // (every source as one, docs/UNIFIED_MODE_PLAN.md U4–U5: its own home, explore, library and lists)
                     val all = m.unified
                     // (YouTube Music, docs/YTM_MODE.md: the library and its list tabs read the signed-in account)
                     val ytm = m.source == com.oneuibook.siren.next.state.Source.YTM
                     fun lib(kind: String) = if (all) UnifiedPages.KIND + kind else YtmLibraryPages.kindFor(m.source, kind)
-                    if (route == null && local && LocalPages.root(tab) != null) LocalPages.Root(m, a, tab, padding)
+                    if (route == null && all && tab == Tab.HOME) UnifiedHomePage(m, a, padding)
+                    else if (route == null && all && tab == Tab.EXPLORE) UnifiedExplore.Page(m, a, padding)
+                    else if (route == null && local && LocalPages.root(tab) != null) LocalPages.Root(m, a, tab, padding)
                     // (YouTube Music: its own home feed and explore page, user 12-12 "유튜브 뮤직 메인 소스")
                     else if (route == null && ytm && YtmHome.root(tab) != null) YtmHome.Root(m, a, tab, padding)
                     else if (route == null) when (tab) {

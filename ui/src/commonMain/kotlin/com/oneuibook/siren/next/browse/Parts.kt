@@ -176,14 +176,19 @@ fun rememberWin(): Win {
 
 /** Section title, led by its number in the faint grey while the rows are being trimmed (old Widgets.section + numbered). */
 @Composable
-fun SectionTitle(text: String, number: Int = 0, modifier: Modifier = Modifier) {
+fun SectionTitle(text: String, number: Int = 0, modifier: Modifier = Modifier, /** The one source the row is from (the unified home). */ mark: Source? = null) {
     val look = LocalLook.current
     val t: AnnotatedString = buildAnnotatedString {
         if (number > 0) withStyle(SpanStyle(color = look.text3)) { append("$number  ") }
         append(text)
     }
-    BasicText(t, modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 14.dp),
-        style = Type.section.copy(color = look.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val at = modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 14.dp)
+    val style = Type.section.copy(color = look.text)
+    if (mark == null) { BasicText(t, at, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis); return }
+    Row(at, verticalAlignment = Alignment.CenterVertically) {
+        BasicText(t, Modifier.weight(1f, fill = false), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.padding(start = 8.dp)) { SourceMarks(listOf(mark), 17.dp) }
+    }
 }
 
 /** Grey caption under a section (old Widgets.caption). */
