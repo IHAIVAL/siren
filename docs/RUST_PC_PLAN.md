@@ -221,6 +221,7 @@ Symphonia가 못 읽는 형식(APE, WMA, DSD, AC-3)은 Android에서만 지금�
   코드 끝남(2026-12-23, `7frekz`), 휴대폰 확인 대기. 옮긴 것과 남긴 것은 `PROGRESS.md`의 "Rust 코어 RC5".
 - **RC6 동기화 · 링크 · 네트워크 폴더 (L)**: `SpotifySync`, 좋아요 따라잡기, Siren 링크 전부, 네트워크 폴더(SMB는 Rust로 바꿀지 여기서 판단).
 - **RC7 마무리 (M)**: 남은 Kotlin 로직 정리, 자가 진단 줄을 코어에서, 문서. 지운 파일과 옮긴 테스트의 목록 보고.
+  RC2~RC7 코드 끝남(2026-12-23, `yn0kpx` 한 줄로 합침), 휴대폰 확인 대기. 목록과 크기는 `PROGRESS.md`의 "Rust 코어 RC7".
 
 ### 공용 화면 (SU)
 
