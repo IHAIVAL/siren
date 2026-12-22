@@ -8,7 +8,9 @@ import com.oneuibook.siren.next.link.old.LinkSong
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.playback.PlayRouter
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
+import com.oneuibook.siren.next.state.ContextKind
 import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.PlayContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -36,6 +38,7 @@ class LinkRemoteTest {
                 is Far.Spotify -> "spotify ${what.context} ${what.uris.size} ${what.index}"
                 is Far.Phone -> "device ${what.list.size} ${what.index} ${what.title}"
                 is Far.Radio -> "radio ${LocalSong.of(what.seed).ytm} ${what.name}"
+                is Far.Queue -> "list ${what.songs.size} ${what.index} ${what.at.name}"
             }
         }
     }
@@ -51,16 +54,17 @@ class LinkRemoteTest {
         val ytm = LocalSong.ofYtm("abcdefghijk", "Idol", "YOASOBI", "", 213_000, "")
         a.play.playLocal(listOf(ytm, ytm), 1, null, "Mix")
         a.play.playYtmRadio(ytm, "Idol 라디오")
+        a.mixed.play(List(3) { UnifiedPlaylists.Entry.fromTrack(ytm.track())!! }, PlayContext(ContextKind.ALBUM, "괴꽃"), 2, false)
         assertEquals(Added.NO, a.play.enqueue(UnifiedPlaylists.Entry.fromTrack(ytm.track())!!, true))
         assertEquals(listOf("toggle 0", "next 0", "prev 0", "seek 42000", "shuffle 0", "repeat 0",
-            "spotify spotify:album:x 2 1", "spotify null 1 0", "device 2 1 Mix", "radio abcdefghijk Idol 라디오"), f.log)
+            "spotify spotify:album:x 2 1", "spotify null 1 0", "device 2 1 Mix", "radio abcdefghijk Idol 라디오", "list 3 2 괴꽃"), f.log)
         // (nothing started here)
         assertEquals(before.track, a.store.value.track)
         assertFalse(a.store.value.playback.playing)
         // off: the router is its own again
         f.on = false
         a.play.seek(1)
-        assertEquals(10, f.log.size)
+        assertEquals(11, f.log.size)
     }
 
     /** User 12-23: the other device's quality is shown, and goes with its song and with the device. */

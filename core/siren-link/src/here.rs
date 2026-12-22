@@ -2,6 +2,7 @@
 
 use siren_play::song::PhoneSong;
 use siren_play::spotify::Spotify;
+use siren_play::state::Place;
 use siren_play::{Player, RADIO_PREFIX, Store};
 use siren_sync::entry::{Entry, Playlist};
 use std::sync::Arc;
@@ -48,6 +49,13 @@ pub enum Play {
     /// Its first song, if a Spotify one, on this device's own player.
     Shared {
         playlist: Playlist,
+        index: i32,
+        ms: i64,
+    },
+    /// Songs of any source, `at` where they say they play from; the first as `Shared`'s.
+    List {
+        songs: Vec<Entry>,
+        at: Place,
         index: i32,
         ms: i64,
     },
@@ -103,7 +111,7 @@ impl Here for Players {
     }
 
     fn play(&self, what: Play) {
-        if let Play::Shared { .. } = what {
+        if let Play::Shared { .. } | Play::List { .. } = what {
             self.spotify.play_next_here();
         }
         self.player.run(move |p| match what {
@@ -123,6 +131,7 @@ impl Here for Players {
             } => p.play_phone(list, index, key, title, false),
             Play::Radio { seed, name } => p.play_radio(seed, name),
             Play::Shared { playlist, index, ms } => p.shared_play(&playlist, index, false, ms),
+            Play::List { songs, at, index, ms } => p.play_list(songs, at, index, false, ms),
         });
     }
 

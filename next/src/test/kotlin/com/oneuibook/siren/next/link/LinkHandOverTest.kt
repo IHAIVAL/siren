@@ -294,8 +294,10 @@ class LinkHandOverTest {
         val e = UnifiedPlaylists.Entry(UnifiedPlaylists.SRC_YTM, "abcdefghijk", "ytm:abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)
         s = sent { a.link.remote.playMixed(UnifiedPlaylists.Playlist("p1", "괴꽃", tracks = listOf(e, e.copy(source = UnifiedPlaylists.SRC_SPOTIFY,
             id = "4uLU6hMCjMI75M1A2tKUQC", uri = "spotify:track:4uLU6hMCjMI75M1A2tKUQC", title = "群青"))), 1, true) }
-        assertEquals(listOf(LinkSession.MIXED, "p1", "괴꽃", 1, true), listOf(s.owner, s.playlistId, s.contextName, s.index, s.shuffle))
-        assertEquals(listOf("ytm", "spotify"), s.songs.map { it.src })
+        // (asked for shuffled: the song tapped plays first, the others in a random order after it, as on this phone; it went over in
+        // the list's own order before RC6)
+        assertEquals(listOf(LinkSession.MIXED, "p1", "괴꽃", 0, true), listOf(s.owner, s.playlistId, s.contextName, s.index, s.shuffle))
+        assertEquals(listOf("spotify", "ytm"), s.songs.map { it.src })
 
         a.link.jump(3); others.pump()
         assertEquals("cmd jump", tab.log.last())

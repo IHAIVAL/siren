@@ -11,7 +11,7 @@ use siren_link::wire::{Peer, Song};
 use siren_link::{link, same_file};
 use siren_play::host::Far;
 use siren_play::song::PhoneSong;
-use siren_play::state::{Change, OutputKind, Repeat, State, Track};
+use siren_play::state::{Change, OutputKind, Place, PlaceKind, Repeat, State, Track};
 use siren_play::{Store, Watcher};
 use siren_sync::entry::{Entry, Playlist};
 use std::collections::VecDeque;
@@ -186,6 +186,17 @@ impl Here for Of {
                     playlist.tracks.len()
                 ));
                 playlist.tracks[*index as usize].track_id().unwrap()
+            }
+            Play::List { songs, at, index, ms } => {
+                let ids: Vec<&str> = songs.iter().map(|e| &*e.id).collect();
+                d.note(format!("list {:?} {} {ids:?} from {index} at {ms}", at.kind, at.name));
+                d.store.update(|s| s.context = at.clone());
+                *d.queue.lock().unwrap() = Queue::Shared {
+                    queue: songs.clone(),
+                    index: *index as usize,
+                    playlist: String::new(),
+                };
+                songs[*index as usize].track_id().unwrap()
             }
         };
         d.plays(&id, "started", true);
@@ -604,8 +615,67 @@ fn a_new_play_on_a_remote_plays_over_there() {
     w.pump();
     b.until("it is found", |b| !b.log.lock().unwrap().is_empty());
     assert_eq!(b.log(), ["shared link.p1 1/2 at 0"]);
+    // (in a random order: the one picked first)
+    assert!(a.link().play_shared(p.clone(), 1, true));
+    w.pump();
+    b.until("it is found", |b| !b.log.lock().unwrap().is_empty());
+    assert_eq!(b.log(), ["shared link.p1 0/2 at 0"]);
     assert!(!b.link().play_shared(p, 1, false), "not a remote: it plays here");
     assert!(a.log().iter().all(|l| l == "empty"));
+}
+
+/// Songs of every source as one list, no shared playlist: over there from a remote, and on to a third device, each time
+/// whole and with the place they play from.
+#[test]
+fn a_list_of_every_source_goes_over_whole() {
+    let (w, a, b, c) = three();
+    let e = |source: &str, id: &str, uri: &str| Entry {
+        source: source.into(),
+        id: id.into(),
+        uri: uri.into(),
+        title: id.into(),
+        ..Entry::default()
+    };
+    let songs = vec![
+        e("ytm", "abcdefghijk", "ytm:abcdefghijk"),
+        e("spotify", "a", "spotify:track:a"),
+        e("spotify", "b", "spotify:track:b"),
+    ];
+    a.link().attach(a.peer("tabtabtab1"));
+    w.pump();
+    b.log();
+    let at = Place {
+        kind: PlaceKind::Album,
+        name: "괴꽃".into(),
+        art: None,
+        uri: Some("uni:album:1".into()),
+        count: 3,
+    };
+    a.link().far(Far::Queue {
+        songs,
+        at,
+        index: 1,
+        shuffled: false,
+    });
+    w.pump();
+    b.until("it is found", |b| !b.log.lock().unwrap().is_empty());
+    let whole = r#"list Album 괴꽃 ["abcdefghijk", "a", "b"] from 1 at 0"#;
+    assert_eq!(b.log(), [whole]);
+    b.link().hand(b.peer("foldfold01"));
+    w.pump();
+    c.until("it is found", |c| c.log.lock().unwrap().iter().any(|l| l != "empty"));
+    assert_eq!(c.log(), [whole]);
+}
+
+/// A music server's song is known by its server and place there, which every device with the server knows.
+#[test]
+fn a_servers_song_goes_by_its_key() {
+    let s = PhoneSong {
+        net: Some("0a1b2c3d.0011223344556677".into()),
+        ..file(7, "Rain", "Band", 180_000)
+    };
+    assert_eq!(Song::from(&s).id, "net.0a1b2c3d.0011223344556677");
+    assert_eq!(Song::from(&file(7, "Rain", "Band", 180_000)).id, "7");
 }
 
 #[test]

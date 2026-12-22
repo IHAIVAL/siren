@@ -7,6 +7,7 @@ use crate::mixed::Note;
 use crate::resolve::{ORDER, Order};
 use crate::song::PhoneSong;
 use crate::spotify::Problem;
+use crate::state::Place;
 use siren_sync::Entry;
 
 /// What the other device is asked to do.
@@ -33,6 +34,13 @@ pub enum Far {
     Radio {
         seed: Box<PhoneSong>,
         name: String,
+    },
+    /// Songs of any source, `at` where they say they play from.
+    Queue {
+        songs: Vec<Entry>,
+        at: Place,
+        index: i32,
+        shuffled: bool,
     },
 }
 

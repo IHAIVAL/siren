@@ -7,13 +7,28 @@ use super::{
 use crate::find::{Found, find};
 use crate::here::{Play, Press, Queue};
 use crate::hub::Heard;
-use crate::session::{self, BEFORE, SharedQueue, repeat_of};
+use crate::session::{self, BEFORE, List, SharedQueue, repeat_of};
 use crate::wire::{MAX_SONGS, Owner, Peer, STATE_NEXT, Session, Song};
 use siren_play::RADIO_PREFIX;
 use siren_play::host::Far;
 use siren_play::state::{Output, State};
 use siren_sync::entry::{Entry, Playlist, SPOTIFY};
+use std::sync::Arc;
 use std::sync::atomic::Ordering::*;
+
+/// Where the `index`-th of `songs` stands to play first over there; `shuffled`: in front, the others in a random order after
+/// it (the other device plays them as they come).
+fn started_at(songs: &mut [Entry], index: i32, shuffled: bool) -> usize {
+    let at = usize::try_from(index).unwrap_or(0).min(songs.len().saturating_sub(1));
+    if !shuffled || songs.is_empty() {
+        return at;
+    }
+    songs.swap(0, at);
+    for i in (2..songs.len()).rev() {
+        songs.swap(i, 1 + one_of(i));
+    }
+    0
+}
 
 impl Desk {
     // ---- what plays here
@@ -66,9 +81,15 @@ impl Desk {
                 let q = SharedQueue {
                     queue,
                     index: *index,
-                    playlist,
-                    name: &st.context.name,
-                    art: st.context.art.clone(),
+                    of: if playlist.is_empty() {
+                        List::Place(&st.context)
+                    } else {
+                        List::Playlist {
+                            id: playlist,
+                            name: &st.context.name,
+                            art: st.context.art.clone(),
+                        }
+                    },
                 };
                 session::mixed(&q, st, cut, now)
             }
@@ -342,17 +363,23 @@ impl Desk {
                 } else {
                     0
                 };
-                let of = if s.playlist.is_empty() { "x" } else { &s.playlist };
-                let playlist = Playlist {
-                    id: format!("link.{of}"),
-                    name: s.name.clone(),
-                    tracks: songs.into_iter().map(|(_, e)| e.into()).collect(),
-                    ..Playlist::default()
-                };
-                self.me.here.play(Play::Shared {
-                    playlist,
-                    index: at as i32,
-                    ms,
+                let songs = songs.into_iter().map(|(_, e)| e);
+                let index = at as i32;
+                self.me.here.play(if s.playlist.is_empty() {
+                    Play::List {
+                        songs: songs.collect(),
+                        at: session::place_of(s),
+                        index,
+                        ms,
+                    }
+                } else {
+                    let playlist = Playlist {
+                        id: format!("link.{}", s.playlist),
+                        name: s.name.clone(),
+                        tracks: songs.map(Arc::new).collect(),
+                        ..Playlist::default()
+                    };
+                    Play::Shared { playlist, index, ms }
                 });
                 if let Some(id) = id {
                     self.put_right_later(id, s, same, placed);
@@ -504,6 +531,19 @@ impl Desk {
                 let key = format!("{RADIO_PREFIX}{}", seed.ytm.as_deref().unwrap_or_default());
                 session::device_list(&[*seed], 0, Some(key), Some(name), true, now)
             }
+            Far::Queue {
+                mut songs,
+                at,
+                index,
+                shuffled,
+            } => {
+                let q = SharedQueue {
+                    index: started_at(&mut songs, index, shuffled),
+                    queue: &songs,
+                    of: List::Place(&at),
+                };
+                session::mixed_list(&q, shuffled, now)
+            }
         };
         self.play_far(s);
     }
@@ -546,13 +586,15 @@ impl Desk {
     }
 
     pub(super) fn play_shared(&mut self, p: &Playlist, index: i32, shuffled: bool) {
-        let queue: Vec<Entry> = p.tracks.iter().map(|e| (**e).clone()).collect();
+        let mut queue: Vec<Entry> = p.tracks.iter().map(|e| (**e).clone()).collect();
         let q = SharedQueue {
+            index: started_at(&mut queue, index, shuffled),
             queue: &queue,
-            index: usize::try_from(index).unwrap_or(0),
-            playlist: &p.id,
-            name: &p.name,
-            art: Some(p.cover_art().to_owned()).filter(|a| !a.is_empty()),
+            of: List::Playlist {
+                id: &p.id,
+                name: &p.name,
+                art: Some(p.cover_art().to_owned()).filter(|a| !a.is_empty()),
+            },
         };
         let s = session::mixed_list(&q, shuffled, self.me.times());
         self.play_far(s);

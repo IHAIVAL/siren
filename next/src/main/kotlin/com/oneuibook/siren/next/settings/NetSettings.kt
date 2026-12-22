@@ -80,7 +80,7 @@ internal fun NetSettings(m: BrowseModel) {
     if (servers.isNotEmpty()) {
         // (with another Siren of the user's paired: the list is kept the same on both)
         val app = LocalContext.current.applicationContext as? com.oneuibook.siren.next.SirenApp
-        if (app != null && remember { runCatching { app.link.on && app.link.code() != null }.getOrDefault(false) }) Caption(stringResource(R.string.net_shared_note))
+        if (app != null && remember { runCatching { app.link.on && app.link.paired() }.getOrDefault(false) }) Caption(stringResource(R.string.net_shared_note))
         Group(null) {
             var mobile by remember { mutableStateOf(net.mobile) }
             Toggle(BIcon.WAVE, stringResource(R.string.net_mobile), mobile) { mobile = it; net.mobile = it }

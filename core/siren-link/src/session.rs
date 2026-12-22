@@ -59,7 +59,8 @@ impl From<&PhoneSong> for Song {
             },
             None => Self {
                 src: LOCAL.into(),
-                id: s.id.to_string(),
+                // (a music server's song has the same id on every device)
+                id: s.net.as_ref().map_or_else(|| s.id.to_string(), |n| format!("net.{n}")),
                 uri: s.uri.clone(),
                 ..what
             },
@@ -141,6 +142,18 @@ fn kind_of(name: &str) -> PlaceKind {
         .map_or(PlaceKind::None, |(k, _)| *k)
 }
 
+/// Where `s` says it plays from.
+pub(crate) fn place_of(s: &Session) -> Place {
+    let some = |t: &String| (!t.is_empty()).then(|| t.clone());
+    Place {
+        kind: kind_of(&s.kind),
+        name: s.name.clone(),
+        art: some(&s.art),
+        uri: some(&s.place),
+        count: 0,
+    }
+}
+
 fn session(owner: Owner, st: &State, place: &Place, songs: Vec<Song>, index: usize, now: Now) -> Session {
     Session {
         owner,
@@ -198,9 +211,18 @@ pub struct SharedQueue<'a> {
     /// In the order it plays.
     pub queue: &'a [Entry],
     pub index: usize,
-    pub playlist: &'a str,
-    pub name: &'a str,
-    pub art: Option<String>,
+    pub of: List<'a>,
+}
+
+/// What the songs of a [`SharedQueue`] are.
+pub enum List<'a> {
+    Playlist {
+        id: &'a str,
+        name: &'a str,
+        art: Option<String>,
+    },
+    /// Songs of any source, from this place.
+    Place(&'a Place),
 }
 
 pub fn mixed(q: &SharedQueue, st: &State, (max, before): (usize, usize), now: Now) -> Option<Session> {
@@ -211,16 +233,22 @@ pub fn mixed(q: &SharedQueue, st: &State, (max, before): (usize, usize), now: No
         return None;
     }
     let index = picked.iter().position(|(i, _)| *i == at).unwrap_or(0);
-    let place = Place {
-        kind: PlaceKind::Playlist,
-        name: q.name.into(),
-        art: q.art.clone(),
-        uri: Some(format!("{SHARED}{}", q.playlist)),
-        count: 0,
+    let place = match &q.of {
+        List::Playlist { id, name, art } => Place {
+            kind: PlaceKind::Playlist,
+            name: (*name).into(),
+            art: art.clone(),
+            uri: Some(format!("{SHARED}{id}")),
+            count: 0,
+        },
+        List::Place(p) => (*p).clone(),
     };
     let songs = picked.into_iter().map(|(_, s)| s).collect();
     Some(Session {
-        playlist: q.playlist.into(),
+        playlist: match q.of {
+            List::Playlist { id, .. } => id.into(),
+            List::Place(_) => String::new(),
+        },
         ..session(Owner::Mixed, st, &place, songs, index, now)
     })
 }
@@ -356,7 +384,6 @@ pub fn track(s: &Song, peer: &str, mine: &dyn Fn(&Song) -> Option<String>) -> Tr
 pub fn view(st: &State, s: &Session, peer: &Peer, now: Now, mine: &dyn Fn(&Song) -> Option<String>) -> State {
     /// Farther from where it was shown than this, the song was moved.
     const SEEK_MS: i64 = 2500;
-    let some = |s: &str| (!s.is_empty()).then(|| s.to_owned());
     let mut tracks = s.songs[s.index..].iter().map(|x| track(x, &peer.id, mine));
     let t = tracks.next().expect("a session has its playing song");
     let next: Vec<Track> = tracks.take(STATE_NEXT).collect();
@@ -371,13 +398,7 @@ pub fn view(st: &State, s: &Session, peer: &Peer, now: Now, mine: &dyn Fn(&Song)
     } else {
         v.go_to(t, next);
     }
-    v.context = Place {
-        kind: kind_of(&s.kind),
-        name: s.name.clone(),
-        art: some(&s.art),
-        uri: some(&s.place),
-        count: 0,
-    };
+    v.context = place_of(s);
     v.playback = Playback {
         playing: s.playing,
         position_ms: place,

@@ -3,7 +3,7 @@
 use siren_golden::{Value, check, check_steps, json, list, long, text, without_empty};
 use siren_link::hub::{Heard, Hub, Out};
 use siren_link::seal::Seal;
-use siren_link::session::{BEFORE, Now, SharedQueue, device, mixed, spotify, spotify_list, track, view, window};
+use siren_link::session::{BEFORE, List, Now, SharedQueue, device, mixed, spotify, spotify_list, track, view, window};
 use siren_link::wire::{MAX_SONGS, Owner, Peer, Session, Song, playback_moved};
 use siren_link::{code, pair};
 use siren_play::song::PhoneSong;
@@ -364,9 +364,11 @@ fn sessions() {
         let q = SharedQueue {
             queue: &list(v, "queue", entry),
             index: whole(v, "index", 0),
-            playlist: &text(v, "playlistId"),
-            name: &text(v, "name"),
-            art: some(v, "art"),
+            of: List::Playlist {
+                id: &text(v, "playlistId"),
+                name: &text(v, "name"),
+                art: some(v, "art"),
+            },
         };
         let most = (whole(v, "max", MAX_SONGS), whole(v, "before", BEFORE));
         json_of(mixed(&q, &state(&v["state"]), most, now(v, &text(v, "device"))))

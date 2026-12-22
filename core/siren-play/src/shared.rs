@@ -1,7 +1,7 @@
 //! The app's own queue ([`crate::mixed::Mixed`]): what it says, done, and how a list one player has becomes it.
 
 use crate::book::list_entry;
-use crate::host::Said;
+use crate::host::{Far, Said};
 use crate::known::{Found, ListSong, YtmRow};
 use crate::mixed::{Do, From, Mixed, Note, Saved, Whole, track};
 use crate::phone::shuffle;
@@ -335,6 +335,15 @@ impl Brain {
 
     /// Songs of any source as one list, `at` where it says it plays from.
     pub fn play_list(&mut self, songs: Vec<Entry>, at: Place, start: i32, shuffled: bool, start_ms: i64) {
+        if self.book.host.remote() {
+            self.book.host.far(Far::Queue {
+                songs,
+                at,
+                index: start,
+                shuffled,
+            });
+            return;
+        }
         let from = From {
             kind: at.kind,
             playlist: String::new(),

@@ -271,6 +271,12 @@ pub enum Far {
         seed: PhoneSong,
         name: String,
     },
+    Queue {
+        songs: Vec<Entry>,
+        at: Place,
+        index: i32,
+        shuffled: bool,
+    },
 }
 
 impl From<play::host::Far> for Far {
@@ -298,6 +304,17 @@ impl From<play::host::Far> for Far {
                 shuffled,
             },
             F::Radio { seed, name } => Self::Radio { seed: *seed, name },
+            F::Queue {
+                songs,
+                at,
+                index,
+                shuffled,
+            } => Self::Queue {
+                songs,
+                at,
+                index,
+                shuffled,
+            },
         }
     }
 }
@@ -328,6 +345,17 @@ impl From<Far> for play::host::Far {
             Far::Radio { seed, name } => Self::Radio {
                 seed: Box::new(seed),
                 name,
+            },
+            Far::Queue {
+                songs,
+                at,
+                index,
+                shuffled,
+            } => Self::Queue {
+                songs,
+                at,
+                index,
+                shuffled,
             },
         }
     }
