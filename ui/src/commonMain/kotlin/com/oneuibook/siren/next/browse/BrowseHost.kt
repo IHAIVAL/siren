@@ -131,7 +131,7 @@ fun BrowseHost(
                 } }
             }
             if (pick != null) PickBar(pick, pickBack, cover.takeIf { it.size >= 2 },
-                Modifier.align(Alignment.BottomCenter).padding(remember(padding) { FootPadding(PaddingValues(horizontal = 12.dp)) { padding.calculateBottomPadding() + 10.dp } }),
+                Modifier.align(Alignment.BottomCenter).pageStart(LocalPageHead.current).padding(remember(padding) { FootPadding(PaddingValues(horizontal = 12.dp)) { padding.calculateBottomPadding() + 10.dp } }),
                 onAdd = { m.finishPick() }, onCancel = { m.closeSearch() })
             AccountPopup(m, a)
             if (sheets) ItemSheets(m, a)
