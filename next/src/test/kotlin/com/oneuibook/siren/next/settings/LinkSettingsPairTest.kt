@@ -34,6 +34,8 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class LinkSettingsPairTest {
+    @org.junit.Before fun firstPicture() = com.oneuibook.siren.next.ui.Frames.firstPicture()
+
     private fun root(v: View): RootForTest? {
         if (v is RootForTest) return v
         if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }

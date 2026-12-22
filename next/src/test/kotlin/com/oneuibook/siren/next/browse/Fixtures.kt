@@ -19,6 +19,7 @@ import java.util.concurrent.Executor
 
 /** A signed-in Spotify answering API paths from [answers] (path without the host → JSON), counting what was sent. */
 class Fixtures(name: String = "browse_test") {
+    init { com.oneuibook.siren.next.ui.Frames.firstPicture() }
     val ctx: Context = RuntimeEnvironment.getApplication()
     val prefs = ctx.getSharedPreferences(name, Context.MODE_PRIVATE).also { it.edit().clear().commit() }
     var clock = 1_000_000_000L

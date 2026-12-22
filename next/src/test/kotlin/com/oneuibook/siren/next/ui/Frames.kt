@@ -11,7 +11,28 @@ import java.time.Duration
  * once: frames are given only as the test clock moves (16 ms each), and [run] moves it.
  */
 object Frames {
+    @Volatile private var read = false
+
+    /**
+     * A picture read on the test's own thread, once a JVM, before any worker thread reads one. A behaviour test's JVM
+     * aborted in CI runs 164 and 168 ("Class not found: java/nio/LongBuffer") with no test failed: the native graphics
+     * look their java.nio classes up once, at their first use, and that seems to have fallen to a worker thread as the
+     * JVM went down. Not reproduced here, so this is a precaution.
+     */
+    fun firstPicture() {
+        if (read) return
+        read = true
+        val b = android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888)
+        val png = java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        android.graphics.BitmapFactory.decodeByteArray(png, 0, png.size)
+        val f = java.io.File.createTempFile("first", ".png").apply { writeBytes(png) }
+        android.graphics.BitmapFactory.decodeFile(f.path)
+        java.io.FileInputStream(f).use { android.graphics.BitmapFactory.decodeStream(it) }
+        f.delete()
+    }
+
     fun pace() {
+        firstPicture()
         ShadowChoreographer.setPaused(true)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
     }
