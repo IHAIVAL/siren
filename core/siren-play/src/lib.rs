@@ -7,6 +7,7 @@ pub mod known;
 pub mod list;
 pub mod mixed;
 mod phone;
+pub mod resolve;
 mod router;
 mod shared;
 mod shell;
@@ -241,7 +242,11 @@ impl Player {
 
     /// The answer to [`Host::look_up`].
     pub fn looked_up(&self, ticket: u64, found: Found) {
-        self.run(move |b| b.looked_up(ticket, found));
+        self.run(move |b| {
+            if let Some(found) = b.shared_looked_up(ticket, found) {
+                b.looked_up(ticket, found);
+            }
+        });
     }
 
     /// The answer to [`Host::name_place`].
@@ -266,6 +271,13 @@ impl Player {
                 b.book.host.problem(p);
             }
         });
+    }
+
+    /// A song plays in another's place now (폴백 모드's, or a shared playlist's). Waits for the brain, as
+    /// [`Player::stand_in_list`].
+    pub fn standing_in(&self) -> bool {
+        let b = self.brain.lock().unwrap_or_else(PoisonError::into_inner);
+        b.stand_in_now().is_some() || (b.mixed.is_active() && b.mixed.standing_in().is_some())
     }
 
     // ---- what the shell answers

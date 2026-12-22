@@ -195,14 +195,14 @@ impl IsrcFile {
 
 /// Songs of different sources found to be the same.
 #[derive(uniffi::Object)]
-pub struct SongLinkFile(Mutex<Links>);
+pub struct SongLinkFile(Arc<Mutex<Links>>);
 
 #[uniffi::export]
 impl SongLinkFile {
     /// Reads what is kept in the app's folder [dir].
     #[uniffi::constructor]
     pub fn open(dir: String) -> Arc<SongLinkFile> {
-        Arc::new(SongLinkFile(Mutex::new(Links::open(dir))))
+        Arc::new(SongLinkFile(Arc::new(Mutex::new(Links::open(dir)))))
     }
 
     /// The songs [a] and [b] (the player's ids) are the same one: by their ISRC, or by name.
@@ -211,7 +211,23 @@ impl SongLinkFile {
         hold(&self.0).put(&a, &b, sure, now);
     }
 
+    /// The song `id` as `source` ("spotify", "ytm", "local") has it, when it was found lately: the player's id there.
+    pub fn on(&self, id: String, source: String, now: i64) -> Option<String> {
+        hold(&self.0).on(&id, &source, now).map(str::to_owned)
+    }
+
+    /// The user said the two are not the same song.
+    pub fn is_rejected(&self, a: String, b: String) -> bool {
+        hold(&self.0).is_rejected(&a, &b)
+    }
+
     pub fn size(&self) -> u32 {
         hold(&self.0).len() as u32
+    }
+}
+
+impl SongLinkFile {
+    pub(crate) fn links(&self) -> Arc<Mutex<Links>> {
+        self.0.clone()
     }
 }

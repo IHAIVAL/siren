@@ -22,6 +22,7 @@ import com.oneuibook.siren.next.spotify.HttpResponse
 import com.oneuibook.siren.next.spotify.InAppDevice
 import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.spotify.SpotifyApi
+import com.oneuibook.siren.next.core.ffi.SongLinkFile
 import com.oneuibook.siren.next.spotify.SpotifyAuth
 import com.oneuibook.siren.next.spotify.SpotifyMapping
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
@@ -54,7 +55,7 @@ import java.util.Random
  * plays what it is asked to, goes on by itself, goes past the songs in `blocked` and stays at the start of those in `stuck`.
  * `files`: the songs on the phone. `ytm`: what a search on YouTube Music finds for a Spotify song (its video id; "none", "fails").
  * `named`: what the lists said of a song (true: plays, false: does not), `playlists`: shared ones. The rest (`fallback`, `product`,
- * `signedOut`, `refuses`: what Spotify says to a play, `remote`, `gone` files, `same`: the same song elsewhere) holds until a step
+ * `signedOut`, `order`: the sources' order, `refuses`: what Spotify says to a play, `remote`, `gone` files, songs `silent` without a stream, `same`: the same song elsewhere) holds until a step
  * says otherwise. A step first lets the time go on to its `at`.
  */
 private class AllPlayers(start: JSONObject) : Steps.Player {
@@ -81,6 +82,8 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
     private var refuses: JSONObject? = null
     private var elsewhere: JSONObject? = null
     private var remoteOn = false
+    private var silent = emptySet<String>()
+    private var order = ""
     private var gone = emptySet<String>()
     private var same = emptyMap<String, Entry>()
     private var random = 0L
@@ -193,7 +196,7 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
         private fun aim() { val t = ++turn; if (on) later(maxOf(0, duration - position)) { if (t == turn && on) { from = duration; on = false; ended() } } }
         override fun prepare(seekTo: Long, play: Boolean, prepared: () -> Unit, completed: () -> Unit, failed: () -> Unit) {
             from = seekTo; ended = completed
-            later(30) { if (this in voices) prepared() }
+            later(30) { if (this in voices) { if (song.uri in silent) failed() else prepared() } }
         }
         override fun start() { if (!on) { call("phone", "start", song.uri, position); since = now(); on = true; aim() } }
         override fun pause() { if (on) { call("phone", "pause", song.uri); from = position; on = false; turn++ } }
@@ -222,6 +225,7 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
 
     init {
         YtmFallback.forgetLookups(); YtmFallback.logClock = { 0 }
+        YtmFallback.songs.keepLinks(SongLinkFile.open(java.nio.file.Files.createTempDirectory("links").toString()))
         start.optJSONObject("named")?.let { n -> n.keys().forEach { id -> saw(id, n.getBoolean(id)) } }
         start.texts("known").forEach { saw(it, null) }
         start.optJSONObject("prefs")?.let { o -> val e = prefs.edit(); for (k in o.keys()) when (val v = o.get(k)) { is Boolean -> e.putBoolean(k, v); is Int -> e.putInt(k, v); else -> e.putString(k, v.toString()) }; e.commit() }
@@ -245,6 +249,7 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
             fallback = { uri, id, _ -> lists[uri]?.let { l -> l.drop(l.indexOf(id) + 1).map(::track) } },
             nameOf = { uri -> "Name of $uri" to (lists[uri]?.size ?: 0) }, io = { main.post(it) }, later = ::later, clock = ::now)
         play = PlayRouter(local, spotify, object : PlayRouter.Host {
+            override fun order() = order
             override fun fallbackOn() = fallback
             override fun product() = product
             override fun looksAhead() = true
@@ -307,6 +312,8 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
         if (o.has("signedOut")) signedOut = o.getBoolean("signedOut")
         if (o.has("refuses")) refuses = o.optJSONObject("refuses")
         if (o.has("elsewhere")) elsewhere = o.optJSONObject("elsewhere")
+        o.text("order")?.let { order = it }
+        if (o.has("silent")) silent = o.texts("silent").toSet()
         if (o.has("remote")) remoteOn = o.getBoolean("remote")
         if (o.has("gone")) gone = o.texts("gone").toSet()
         o.optJSONObject("same")?.let { s -> same = s.keys().asSequence().associateWith { s.one<Entry>(it) } }
@@ -340,6 +347,7 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
             "unplugged" -> { play.onNoisy(true); local.onNoisy() }
             "refresh" -> spotify.refresh(true)
             "answer" -> if (questions.isNotEmpty()) questions.removeAt(0)(s.getBoolean("yes"))
+            "notThis" -> { out["standsIn"] = play.standingIn; play.notThis() }
             "clear" -> { mixed.clearActive(); play.clearStandIn() }
             "restore" -> {
                 // (the app starts again: the kept queue on its playlist, nothing in the player)

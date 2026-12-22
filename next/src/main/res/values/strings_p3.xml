@@ -17,6 +17,15 @@
     <string name="upl_fallback_spotify">Playing the same song from Spotify</string>
     <string name="upl_fallback_local_name">Playing a song with the same name from your device music. It may be another version</string>
     <string name="upl_fallback_spotify_name">Playing a song with the same name from Spotify. It may be another version</string>
+    <string name="upl_fallback_ytm">Playing the same song from YouTube Music</string>
+    <string name="play_order">Playback priority</string>
+    <string name="play_order_note">A song that is in more than one place plays from the one at the top. When a song can\'t play where it is, the others are searched in this order.</string>
+    <string name="play_elsewhere">Play from another source</string>
+    <string name="elsewhere_looking">Looking for it on %1$s</string>
+    <string name="elsewhere_none">This song wasn\'t found on %1$s</string>
+    <string name="not_this">This isn\'t the song</string>
+    <string name="not_this_from">The one on %1$s isn\'t this song</string>
+    <string name="not_this_done">OK, that one won\'t be used for this song again</string>
     <string name="upl_not_found">This song wasn\'t found in any source</string>
     <string name="upl_ask_title">This song only shares its name</string>
     <string name="upl_ask_subtitle">%1$s · %2$s. It may be another version</string>

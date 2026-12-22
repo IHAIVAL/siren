@@ -17,6 +17,15 @@
     <string name="upl_fallback_spotify">Spotifyの同じ曲を再生します</string>
     <string name="upl_fallback_local_name">名前が同じデバイスの曲を再生します。別バージョンの可能性があります</string>
     <string name="upl_fallback_spotify_name">名前が同じSpotifyの曲を再生します。別バージョンの可能性があります</string>
+    <string name="upl_fallback_ytm">YouTube Musicの同じ曲を再生します</string>
+    <string name="play_order">再生の優先順位</string>
+    <string name="play_order_note">同じ曲が複数の場所にあるときは、上にある場所から再生します。元の場所で再生できないときも、この順に探します。</string>
+    <string name="play_elsewhere">別のソースで再生</string>
+    <string name="elsewhere_looking">%1$sで探しています</string>
+    <string name="elsewhere_none">%1$sにこの曲はありませんでした</string>
+    <string name="not_this">この曲ではありません</string>
+    <string name="not_this_from">%1$sで見つかった曲はこの曲ではありません</string>
+    <string name="not_this_done">わかりました。その曲はこの曲の代わりに使いません</string>
     <string name="upl_not_found">この曲はどのソースにも見つかりませんでした</string>
     <string name="upl_ask_title">曲名だけが一致する曲です</string>
     <string name="upl_ask_subtitle">%1$s · %2$s。別のバージョンかもしれません</string>

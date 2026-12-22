@@ -1,6 +1,7 @@
 //! What is around the players: 폴백 모드's songs, the shared playlist playing, the user's other device, the sleep timer. The
 //! brain ([`PlayBrain`]) is joined to them once, and asks the app through [`PlayHost`].
 
+use crate::kept::SongLinkFile;
 use crate::play::PlayBrain;
 use crate::playlists::{WholePlaylist, playlist};
 use crate::spotify::SpotifyPlayer;
@@ -8,6 +9,7 @@ use siren_play as play;
 use siren_play::host::{Host, Said};
 use siren_play::known::{self, Ahead, Failed, Found, Known, ListSong, Listener, Pages, RowKind, Searches, YtmRow};
 use siren_play::mixed::{Note, Saved};
+use siren_play::resolve::{self, Order, Source, Usable};
 use siren_play::song::PhoneSong;
 use siren_play::spotify::Problem;
 use siren_sync::Entry;
@@ -110,8 +112,6 @@ impl From<LookedUp> for Found {
 pub trait KnownListener: Send + Sync {
     /// What is known of a song changed: the rows showing it read again.
     fn changed(&self);
-    /// A list's song was found on YouTube Music.
-    fn paired(&self, uri: String, video_id: String);
     fn log(&self, line: String);
 }
 
@@ -120,9 +120,6 @@ struct Told(Arc<dyn KnownListener>);
 impl Listener for Told {
     fn changed(&self) {
         self.0.changed();
-    }
-    fn paired(&self, uri: &str, video_id: &str) {
-        self.0.paired(uri.into(), video_id.into());
     }
     fn log(&self, line: String) {
         self.0.log(line);
@@ -200,11 +197,24 @@ impl KnownSongs {
     pub fn hit(&self, uri: String) -> Option<YtmRow> {
         self.0.hit(&uri)
     }
-    pub fn stands_in(&self, video_id: String, uri: String) {
-        self.0.stands_in(&video_id, &uri);
+    /// The player's song `id` plays in the place of the list's song `uri`.
+    pub fn stands_in(&self, id: String, uri: String) {
+        self.0.stands_in(&id, &uri);
     }
-    pub fn is_stand_in(&self, video_id: String) -> bool {
-        self.0.is_stand_in(&video_id)
+    pub fn is_stand_in(&self, id: String) -> bool {
+        self.0.is_stand_in(&id)
+    }
+    /// Where the songs found to be the same are written down; none: nowhere.
+    pub fn keep_links(&self, links: Option<Arc<SongLinkFile>>) {
+        self.0.keep_links(links.map(|l| l.links()));
+    }
+    /// The song `uri` is among this device's music.
+    pub fn on_phone(&self, uri: String) {
+        self.0.on_phone(&uri);
+    }
+    /// The user says the player's song `id` is not the one at `uri`.
+    pub fn reject(&self, uri: String, id: String) {
+        self.0.reject(&uri, &id);
     }
     pub fn stands_for(&self, id: String) -> Option<String> {
         self.0.stands_for(&id)
@@ -303,6 +313,7 @@ pub enum Note {
     NotFound,
     FromPhone { named: bool },
     FromSpotify { named: bool },
+    FromYtm,
 }
 
 /// What the brain asks of the app around the players. Nothing here may throw or wait; what takes its time is answered under
@@ -312,6 +323,9 @@ pub trait PlayHost: Send + Sync {
     /// Another Siren plays and this one is its remote.
     fn remote(&self) -> bool;
     fn far(&self, what: Far);
+
+    /// The order the user wants the sources asked in ([`play_order`]).
+    fn order(&self) -> String;
 
     /// 폴백 모드 is on and YouTube Music signed in to.
     fn fallback_on(&self) -> bool;
@@ -354,6 +368,9 @@ impl Host for App {
     }
     fn far(&self, what: play::host::Far) {
         self.0.far(what.into());
+    }
+    fn order(&self) -> Order {
+        resolve::order(&self.0.order())
     }
     fn fallback_on(&self) -> bool {
         self.0.fallback_on()
@@ -403,6 +420,52 @@ impl Host for App {
     fn page_level(&self, k: f32) {
         self.0.page_level(k);
     }
+}
+
+#[uniffi::remote(Enum)]
+pub enum Source {
+    Spotify,
+    Ytm,
+    Phone,
+}
+
+#[uniffi::remote(Record)]
+pub struct Usable {
+    pub spotify: bool,
+    pub ytm: bool,
+    pub phone: bool,
+    pub elsewhere: bool,
+}
+
+/// The sources in the order `kept` in the settings, all three.
+#[uniffi::export]
+pub fn play_order(kept: String) -> Vec<Source> {
+    resolve::order(&kept).into()
+}
+
+/// How an order is kept.
+#[uniffi::export]
+pub fn play_order_kept(order: Vec<Source>) -> String {
+    let names: Vec<&str> = order.into_iter().map(Source::name).collect();
+    names.join(",")
+}
+
+/// Of the sources a row `has`, the one it plays from.
+#[uniffi::export]
+pub fn plays_from(has: Vec<Source>, kept: String, now: Usable) -> Option<Source> {
+    resolve::first(&has, resolve::order(&kept), now)
+}
+
+/// Where the same song is looked for when it can't play from the ones `tried`.
+#[uniffi::export]
+pub fn looks_in(tried: Vec<Source>, kept: String, now: Usable) -> Vec<Source> {
+    resolve::others(&tried, resolve::order(&kept), now)
+}
+
+/// `same` is `e`'s recording, sure enough to play in its place without asking.
+#[uniffi::export]
+pub fn surely_same(e: Entry, same: Entry) -> bool {
+    resolve::surely(&e, &same)
 }
 
 /// The shared playlist playing, without its songs.
@@ -471,6 +534,18 @@ pub fn unplug_pauses_spotify(on: bool, phone_owns: bool, in_app: bool, playing: 
 impl PlayBrain {
     pub fn join(&self, spotify: Arc<SpotifyPlayer>, known: Arc<KnownSongs>, host: Arc<dyn PlayHost>) {
         self.0.join(spotify.player(), known.0.clone(), Arc::new(App(host)));
+    }
+
+    /// A song plays in another's place now. Never from inside a call.
+    pub fn standing_in(&self) -> bool {
+        self.0.standing_in()
+    }
+
+    /// The song playing in another's place is not it: another is looked for.
+    pub fn not_this(&self) {
+        self.0.run(|b| {
+            b.not_this();
+        });
     }
 
     // ---- what the app answers

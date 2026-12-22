@@ -177,6 +177,7 @@ impl App {
                         None => self.found(answer),
                     }
                 }
+                Do::FindOnYtm { entry, .. } => self.log.push(format!("look for {} on ytm", entry.id)),
                 Do::Confirm {
                     same,
                     generation,

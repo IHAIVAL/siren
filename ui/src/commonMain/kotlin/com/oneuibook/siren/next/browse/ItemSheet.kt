@@ -84,6 +84,8 @@ class ItemMenu(private val spotify: SpotifyBrowse, private val io: Executor, pri
      * one song from its menu or the player's ＋, or a whole album or playlist page.
      */
     var sharing by mutableStateOf<SharePick?>(null)
+    /** The song whose other sources are shown ([ElsewhereSheet]). */
+    var elsewhere by mutableStateOf<BrowseItem?>(null)
     /** The player's ＋ liked the song in the app: the shared picker's first row takes the like back (old addEntries). */
     var unlike by mutableStateOf<(() -> Unit)?>(null)
     /** The queue being saved as a playlist (old saveQueueDialog): the name it is offered under, and the songs. */
@@ -312,10 +314,15 @@ fun ItemSheets(m: BrowseModel, a: BrowseActions) {
             if (app != null && it.type == "album" && com.oneuibook.siren.next.art.MyMotionStore.Keys.album(albumArtist, it.title) != null)
                 add(Entry(ctx.getString(R.string.my_motion_album_page), BIcon.ALBUM) { app.myMotionAsk = MyMotionAsk(null, albumArtist, it.title, it.image) })
         }
+        // (UNIFIED_MODE_PLAN §4.2: a song's row plays from its own source; from another only when asked here)
+        val others = remember(it) { m.elsewhere?.sources(it).orEmpty() }
+        val elsewhere = stringResource(R.string.play_elsewhere)
         Sheet(key = it.uri, title = it.title, subtitle = it.subtitle, art = it.image, onClose = { menu.close() }) { dismiss ->
             e.forEach { x -> SheetRow(x.title, x.icon) { dismiss(); x.run() } }
+            if (others.isNotEmpty()) SheetRow(elsewhere, BIcon.REPEAT) { dismiss(); menu.elsewhere = it }
         }
     }
+    menu.elsewhere?.let { x -> m.elsewhere?.let { ElsewhereSheet(m, a, x, it) } }
     menu.picking?.let { song -> PlaylistPicker(m, song) }
     menu.sharing?.let { pick -> SharedPicker(m, pick) }
     menu.asking?.let { a -> StandInAsk(menu, a) }

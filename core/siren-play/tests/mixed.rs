@@ -172,6 +172,7 @@ impl Player {
                     self.searches.push((entry, generation, same));
                     call
                 }
+                Do::FindOnYtm { entry, .. } => json!(["findOnYtm", entry.id]),
                 Do::Confirm {
                     entry,
                     same,
@@ -200,6 +201,7 @@ impl Player {
                         Note::FromPhone { named: true } => "upl_fallback_local_name",
                         Note::FromSpotify { named: false } => "upl_fallback_spotify",
                         Note::FromSpotify { named: true } => "upl_fallback_spotify_name",
+                        Note::FromYtm => "upl_fallback_ytm",
                     }
                 ]),
                 Do::Seek(ms) => json!(["seek", ms]),

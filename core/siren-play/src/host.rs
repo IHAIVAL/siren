@@ -4,6 +4,7 @@
 
 use crate::known::ListSong;
 use crate::mixed::Note;
+use crate::resolve::{ORDER, Order};
 use crate::song::PhoneSong;
 use crate::spotify::Problem;
 use siren_sync::Entry;
@@ -49,6 +50,11 @@ pub trait Host: Send + Sync {
         false
     }
     fn far(&self, _what: Far) {}
+
+    /// The order the user wants the sources asked in.
+    fn order(&self) -> Order {
+        ORDER
+    }
 
     // ---- 폴백 모드
 

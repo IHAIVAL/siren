@@ -34,6 +34,8 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
         /** A short note on screen; [title]: the song it is about. */
         fun say(res: Int, title: String? = null) {}
 
+        /** 재생 우선순위 as it is kept ([PlayOrder]). */
+        fun order(): String = ""
         /** 폴백 모드 is on and YouTube Music signed in to. */
         fun fallbackOn(): Boolean = false
         /** The Spotify account's kind, as last read. */
@@ -130,6 +132,12 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
     /** The Spotify list playing, as 폴백 모드 follows it, and the song a stand-in plays for (for the tests). */
     internal fun standInFor(): StandInList = brain.standInList()
 
+    /** The playing song plays in another's place. */
+    val standingIn: Boolean get() = brain.standingIn()
+
+    /** "이 곡이 아니에요": the song playing in another's place is not it; another is looked for. */
+    fun notThis() = brain.notThis()
+
     /** 폴백 모드's list is put away: nothing of it goes on here. */
     fun clearStandIn() = brain.clearStandIn()
 
@@ -167,6 +175,7 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
             }
         }
 
+        override fun order() = app.order()
         override fun fallbackOn() = app.fallbackOn()
         override fun product() = app.product()?.wire()
         override fun looksAhead() = app.looksAhead()
@@ -197,6 +206,7 @@ class PlayRouter(private val local: LocalPlayback, spotify: SpotifyPlayback, pri
         override fun note(n: Note) = app.say(when (n) {
             Note.LoginNeeded -> R.string.login_needed
             Note.NotFound -> R.string.upl_not_found
+            Note.FromYtm -> R.string.upl_fallback_ytm
             is Note.FromPhone -> if (n.named) R.string.upl_fallback_local_name else R.string.upl_fallback_local
             is Note.FromSpotify -> if (n.named) R.string.upl_fallback_spotify_name else R.string.upl_fallback_spotify
         })

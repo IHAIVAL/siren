@@ -104,6 +104,10 @@ class BrowseModel(
     val scrobbler = com.oneuibook.siren.next.scrobble.Scrobbler(prefs, scrobbleHttp, io)
     /** Theme and accent (Settings > Appearance); the shell reads them too. */
     val app = com.oneuibook.siren.next.settings.AppPrefs(prefs)
+    /** The songs of different sources found to be the same (the app sets it; null: nothing is written down). */
+    var links: com.oneuibook.siren.next.core.ffi.SongLinkFile? = null
+    /** The same song from another source, for a song's menu (the app sets it; null: no such row). */
+    var elsewhere: Elsewhere? = null
     /** Settings > Lyrics, read by the player's lyrics code too. */
     val lyrics = com.oneuibook.siren.next.settings.LyricsPrefs(prefs) { java.util.Locale.getDefault().language == "ko" }
     /** The playing cover's colour for the "album" accent (0: none yet); the shell sets it. */

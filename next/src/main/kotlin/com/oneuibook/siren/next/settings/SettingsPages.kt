@@ -580,6 +580,13 @@ private fun Playback(m: BrowseModel) {
         GroupRow(stringResource(R.string.scrobble), BIcon.RECAP, m.scrobbler.connectedNames() ?: stringResource(R.string.eq_state_off),
             { m.open(Route.Settings("scrobble")) })
     }
+    // (UNIFIED_MODE_PLAN §4.2, user 12-13 "스포티-유튭뮤-내기기")
+    Group(stringResource(R.string.play_order)) {
+        DragOrder(com.oneuibook.siren.next.playback.PlayOrder.of(m.prefs).map { it.prefix },
+            name = { stringResource(com.oneuibook.siren.next.browse.sourceName(com.oneuibook.siren.next.state.Source.ofPrefix(it)!!)) },
+            moved = { l -> com.oneuibook.siren.next.playback.PlayOrder.set(m.prefs, l.mapNotNull(com.oneuibook.siren.next.state.Source::ofPrefix)) })
+    }
+    Caption(stringResource(R.string.play_order_note))
     // (old PlaybackPage's listening group, F1 user 12-01: unplugged headphones, calls and prompts)
     Group(stringResource(R.string.grp_listening)) {
         // (old listeningRows order: crossfade, gapless, the pause fade, ReplayGain, then unplug and calls; PORT_PLAN P2)

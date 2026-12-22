@@ -27,7 +27,8 @@ internal val matchTopics = listOf(
     },
     Calls("match/ytm-elsewhere", "YtmHandoff.find") {
         val asked = ArrayList<String>()
-        val r = YtmHandoff.find(it.one("item"), if (it.has("local")) it.list<Candidate>("local") else null, it.optBoolean("signedIn"), search(it, asked))
+        val r = YtmHandoff.find(it.one("item"), if (it.has("local")) it.list<Candidate>("local") else null, it.optBoolean("signedIn"),
+            listOf(com.oneuibook.siren.next.state.Source.LOCAL, com.oneuibook.siren.next.state.Source.SPOTIFY), spotify = search(it, asked))
         mapOf("asked" to asked) + when (r) {
             is YtmHandoff.Result.Local -> mapOf("local" to r.id)
             is YtmHandoff.Result.Spotify -> mapOf("spotify" to r.uri)

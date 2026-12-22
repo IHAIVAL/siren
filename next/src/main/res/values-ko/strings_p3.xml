@@ -17,6 +17,15 @@
     <string name="upl_fallback_spotify">Spotify의 같은 곡으로 재생해요</string>
     <string name="upl_fallback_local_name">이름이 같은 기기 음악으로 재생해요. 다른 버전일 수 있어요</string>
     <string name="upl_fallback_spotify_name">이름이 같은 Spotify 곡으로 재생해요. 다른 버전일 수 있어요</string>
+    <string name="upl_fallback_ytm">YouTube Music의 같은 곡으로 재생해요</string>
+    <string name="play_order">재생 우선순위</string>
+    <string name="play_order_note">같은 곡이 여러 곳에 있으면 위에 있는 곳에서 재생해요. 원래 있던 곳에서 재생할 수 없을 때도 이 순서로 찾아요.</string>
+    <string name="play_elsewhere">다른 소스로 재생</string>
+    <string name="elsewhere_looking">%1$s에서 찾고 있어요</string>
+    <string name="elsewhere_none">%1$s에는 이 곡이 없어요</string>
+    <string name="not_this">이 곡이 아니에요</string>
+    <string name="not_this_from">%1$s에서 찾은 곡은 이 곡이 아니에요</string>
+    <string name="not_this_done">알겠어요. 그 곡은 이 곡 대신 쓰지 않을게요</string>
     <string name="upl_not_found">이 곡을 어느 소스에서도 찾지 못했어요</string>
     <string name="upl_ask_title">이름만 같은 곡이에요</string>
     <string name="upl_ask_subtitle">%1$s · %2$s. 다른 버전일 수 있어요</string>

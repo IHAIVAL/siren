@@ -1,16 +1,18 @@
 //! A shared playlist playing: the app holds the queue and hands each song to its own source, one at a time. A song on the
 //! phone goes to the on-device player as a one-song list; a Spotify song is played as a single uri, and its end is read
-//! from the in-app device's states ([Mixed::spotify_state]). A song one source cannot play is played from the other: a
-//! file gone from the phone from Spotify (by ISRC, else title and first artist), a Spotify song while signed out from the
-//! phone. Any other play turns the queue off ([Mixed::clear]; not while a song is being handed over,
+//! from the in-app device's states ([Mixed::spotify_state]). A song its source cannot play is looked for in the others
+//! ([World::looks_in]): a file gone from the phone, a Spotify song while signed out, a YouTube Music song without a stream.
+//! Any other play turns the queue off ([Mixed::clear]; not while a song is being handed over,
 //! [Mixed::dispatching]).
 //!
 //! It does nothing itself: each call answers what is to be done, in order ([Do]).
 
 use crate::phone::shuffle;
+use crate::resolve::{Source, song};
 use crate::state::{Place, PlaceKind, Repeat, State, Track, TrackId};
-use siren_match::names::{Match, Song, match_of};
-use siren_sync::entry::{Entry, LOCAL, Playlist, YTM};
+use siren_match::names::{Match, match_of};
+use siren_sync::entry::{Entry, LOCAL, Playlist, SPOTIFY, YTM};
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 /// A Spotify song's first states are not read.
@@ -36,6 +38,14 @@ pub trait World {
     fn find_local(&self, e: &Entry) -> Option<Entry>;
     fn position(&self) -> i64;
     fn repeat(&self) -> Repeat;
+    /// Where [e] is looked for when its own source can't play it, in this order.
+    fn looks_in(&self, e: &Entry) -> Vec<Source> {
+        if e.is_local() {
+            vec![Source::Spotify]
+        } else {
+            vec![Source::Phone]
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +60,7 @@ pub enum Note {
     FromSpotify {
         named: bool,
     },
+    FromYtm,
 }
 
 /// To be done, in order.
@@ -64,6 +75,11 @@ pub enum Do {
     },
     /// The same song on Spotify is looked for; the answer goes to [Mixed::found].
     FindOnSpotify {
+        entry: Arc<Entry>,
+        generation: u32,
+    },
+    /// The same song on YouTube Music is looked for; the answer goes to [Mixed::found_on_ytm].
+    FindOnYtm {
         entry: Arc<Entry>,
         generation: u32,
     },
@@ -166,6 +182,8 @@ pub struct Mixed {
     generation: u32,
     /// The song played in place of the listed one (a file gone, signed out), for the player state.
     stand_in: Option<Arc<Entry>>,
+    /// Where the song it is on is still to be looked for.
+    left: VecDeque<Source>,
     spotify: Spotify,
     /// Brought back after a restart and not played yet: ▶ plays the song it was on ([Mixed::resume]).
     waiting: bool,
@@ -175,15 +193,6 @@ pub struct Mixed {
 
 fn phone(e: &Entry) -> bool {
     e.source == LOCAL || e.source == YTM
-}
-
-fn song(e: &Entry) -> Song {
-    Song {
-        title: e.title.clone(),
-        artist: e.artist.clone(),
-        isrc: e.isrc.clone(),
-        duration_ms: e.duration_ms,
-    }
 }
 
 fn some(s: &str) -> Option<String> {
@@ -516,24 +525,17 @@ impl Mixed {
         self.stand_in = None;
         let mut out = vec![self.keep()];
         if e.source == YTM {
-            // (a YouTube Music song: this phone's player, from its stream; nothing stands in for it)
+            // (this phone's player, from its stream; without one: [Mixed::failed])
             out.push(self.play_phone(e));
         } else if e.is_local() {
             if !w.local_playable(&e) {
-                // (the file is gone or can't be read: the same song on Spotify, when there is one)
-                out.push(Do::FindOnSpotify {
-                    entry: e,
-                    generation: self.generation,
-                });
+                // (the file is gone or can't be read)
+                out.extend(self.look_elsewhere(e, w));
                 return out;
             }
             out.push(self.play_phone(e));
         } else if !w.logged_in() {
-            // (signed out: the same song among the device's music, when it is there)
-            match w.find_local(&e) {
-                None => out.push(Do::Say(Note::LoginNeeded)),
-                Some(same) => out.extend(self.ask_then(e, Arc::new(same), false, w)),
-            }
+            out.extend(self.look_elsewhere(e, w));
             return out;
         } else {
             out.push(self.play_spotify(&e, start_ms, w));
@@ -564,13 +566,73 @@ impl Mixed {
         }
     }
 
+    fn look_elsewhere(&mut self, e: Arc<Entry>, w: &dyn World) -> Vec<Do> {
+        self.left = w.looks_in(&e).into();
+        self.look_on(e, w)
+    }
+
+    /// The song it is on is looked for in the next of the sources left.
+    fn look_on(&mut self, entry: Arc<Entry>, w: &dyn World) -> Vec<Do> {
+        let generation = self.generation;
+        while let Some(s) = self.left.pop_front() {
+            match s {
+                Source::Spotify => return vec![Do::FindOnSpotify { entry, generation }],
+                Source::Ytm => return vec![Do::FindOnYtm { entry, generation }],
+                Source::Phone => {
+                    if let Some(same) = w.find_local(&entry) {
+                        return self.ask_then(entry, Arc::new(same), false, w);
+                    }
+                }
+            }
+        }
+        vec![Do::Say(if entry.source == SPOTIFY {
+            Note::LoginNeeded
+        } else {
+            Note::NotFound
+        })]
+    }
+
+    /// The song it is on, a YouTube Music song, has no stream to play: it is looked for elsewhere. None: nowhere to look,
+    /// or it is not this queue's.
+    pub fn failed(&mut self, id: &str, w: &dyn World) -> Option<Vec<Do>> {
+        let e = self.queued(self.index)?.clone();
+        if !self.playing(id) || self.stand_in.is_some() || e.source != YTM {
+            return None;
+        }
+        self.left = w.looks_in(&e).into();
+        (!self.left.is_empty()).then(|| self.look_on(e, w))
+    }
+
+    /// The song it is on and the one playing in its place.
+    pub fn standing_in(&self) -> Option<(&Arc<Entry>, &Arc<Entry>)> {
+        Some((self.queued(self.index)?, self.stand_in.as_ref()?))
+    }
+
+    /// The song it is on once more (the one that played in its place was not it).
+    pub fn again(&mut self, w: &dyn World) -> Vec<Do> {
+        self.play_current(0, w)
+    }
+
+    /// The answer to [Do::FindOnYtm]: what its rules take is sure.
+    pub fn found_on_ytm(&mut self, entry: Arc<Entry>, generation: u32, same: Option<Entry>, w: &dyn World) -> Vec<Do> {
+        if generation != self.generation || !self.is_active() {
+            return Vec::new();
+        }
+        let Some(same) = same.map(Arc::new) else {
+            return self.look_on(entry, w);
+        };
+        self.stand_in = Some(same.clone());
+        let play = self.play_phone(same);
+        vec![Do::Say(Note::FromYtm), play, Do::Changed]
+    }
+
     /// The answer to [Do::FindOnSpotify].
     pub fn found(&mut self, entry: Arc<Entry>, generation: u32, same: Option<Entry>, w: &dyn World) -> Vec<Do> {
         if generation != self.generation || !self.is_active() {
             return Vec::new();
         }
         match same {
-            None => vec![Do::Say(Note::NotFound)],
+            None => self.look_on(entry, w),
             Some(same) => self.ask_then(entry, Arc::new(same), true, w),
         }
     }

@@ -64,6 +64,11 @@ pub trait Songs {
     fn known(&self, uri: &str) -> Option<bool>;
     /// A song Spotify was found not to play on this phone: its rows in the lists say so from then on.
     fn noted(&self, uri: &str);
+    /// 폴백 모드 is on: whatever Spotify can't play is looked for on YouTube Music. Off, only a file of this device takes a
+    /// song's place, and Spotify is asked for every other.
+    fn falls_back(&self) -> bool {
+        true
+    }
     /// Why a song was taken for one Spotify can't play here, or why a jump was not (the self test's stand-in log).
     fn say(&self, what: String);
     /// Asks the player itself where its song is now (the page's own state, not its last report): the page's reports can
@@ -198,7 +203,7 @@ impl ListFallback {
     /// Spotify refused a play a moment ago for a reason that is not the song's: nothing plays there now (the request
     /// limit, no Premium, no device).
     pub fn down(&self, songs: &dyn Songs) -> bool {
-        songs.now() - self.down_at <= DOWN_MS
+        songs.falls_back() && songs.now() - self.down_at <= DOWN_MS
     }
 
     /// Spotify does not play [uri] here: it passed over it or refused it before, or the list itself says so.
@@ -568,6 +573,11 @@ impl ListFallback {
             });
         }
         hits.into_iter().min_by_key(|i| (i - prefer).abs()).unwrap_or(-1)
+    }
+
+    /// The song just asked of Spotify, which has not been seen yet.
+    pub fn waiting(&self) -> Option<i32> {
+        (self.pending >= 0).then_some(self.pending)
     }
 
     /// Spotify could not start the play just asked ([asked], within [ASK_MS]): the song asked for, to play from YouTube

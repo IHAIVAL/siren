@@ -186,6 +186,11 @@ class PlayerMenus(
             app.play.playYtmRadio(com.oneuibook.siren.next.local.LocalSong.ofYtm(t.id.local, t.title, t.artist, t.album, t.durationMs, t.artUrl.orEmpty()),
                 str(R.string.ytm_radio_name, t.title))
         }
+        // (UNIFIED_MODE_PLAN §4.2: the same song from another source; a song playing in another's place that is the wrong one)
+        entryOf(t)?.toItem()?.let { x ->
+            if (app.browse.elsewhere?.sources(x).orEmpty().isNotEmpty()) e += MenuEntry(str(R.string.play_elsewhere), BIcon.REPEAT) { menu.elsewhere = x }
+        }
+        if (app.play.standingIn) e += MenuEntry(str(R.string.not_this), BIcon.CLOSE) { menu.say(R.string.not_this_done); app.play.notThis() }
         // (12-12 item 3, upstream Prism B1A1: "싫어요" on a YouTube Music song is YouTube Music's own dislike when signed in,
         // and the song is skipped either way)
         if (t.id.source == Source.YTM && com.oneuibook.siren.next.ytm.YtmStream.isVideoId(t.id.local)) e += MenuEntry(str(R.string.ytm_dislike), BIcon.CLOSE) {

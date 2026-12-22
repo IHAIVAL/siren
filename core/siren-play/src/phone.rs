@@ -706,6 +706,13 @@ impl Brain {
                 return Flow::Done;
             }
         }
+        // (a shared playlist's YouTube Music song without a stream: the same song from another source)
+        if !ready && cur.as_ref().is_some_and(|c| c.ytm.is_some()) && self.mixed.is_active() {
+            let id = cur.as_ref().map(|c| c.track_id()).unwrap_or_default();
+            if self.shared_failed(&id) {
+                return Flow::Done;
+            }
+        }
         // (a music server found gone while its song was opened: the queue goes on with a song that can play)
         let away = cur.is_some_and(|c| c.net.is_some() && !self.shell.playable(&c));
         if away {
@@ -828,7 +835,7 @@ impl Brain {
         self.rest_at(at);
     }
 
-    fn stop_here(&mut self) {
+    pub(crate) fn stop_here(&mut self) {
         self.rest_at(0);
     }
 
@@ -1052,7 +1059,7 @@ impl Brain {
         }
     }
 
-    fn let_go(&mut self) {
+    pub(crate) fn let_go(&mut self) {
         self.end_fade();
         self.drop_next();
         self.phone.no_fade_from = None;
