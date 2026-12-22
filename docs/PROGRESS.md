@@ -16,10 +16,13 @@
 - 만들기와 확인: `.github/workflows/pc-probe.yml`(Windows 러너). 앱을 `--check`로 실제로 띄워 코어, 창, Widevine, SDK가 Spotify까지 가는지(틀린 토큰을 거절당하는지) 보고, zip과 결과를 `u1-shots`의 `pc/`에 올림.
 - 글은 한국어뿐(버리는 시험판이라 세 언어 규칙을 적용하지 않음). 서명이 없어 처음 실행할 때 Windows가 경고함.
 
-[실기기] 사용자의 Windows PC에서(결과 전에는 PC0 완료 아님):
-- [ ] 창이 뜨고 시험 소리가 끊기지 않음
-- [ ] 숨은 창에서 Spotify 곡이 나오고, 창을 최소화해도 이어짐
-- [ ] 결과 글을 받아 질문 4(Windows 판)와 질문 5(Spotify 소리)를 정함
+[실기기] 사용자의 Windows PC에서(사용자 결과 12-23 00:40 KST, ROG Ally, Windows 11 x64, 한 번):
+- [x] 창이 뜨고(Direct3D, 80fps, 배율 1.5) 시험 소리가 끊기지 않음(첫 소리 64ms, 끊김 0, 48kHz 스피커)
+- [x] 숨은 창에서 Spotify 곡이 나옴(Widevine yes, 누른 뒤 265ms, 클릭 없이). 창을 최소화해도 이어지는지는 따로 말하지 않았음
+- [x] 질문 4(Windows 10/11 x64)와 질문 5(공식 웹 플레이어)는 이 결과로 계획의 추천대로 감. Windows 10과 재생 중 출력 바꾸기는 아직 해 보지 않음
+
+Spotify 앱으로 무손실: 폰의 Siren이 PC의 Spotify 앱에서 곡을 틀어도 "무손실" 표시가 남음(사용자 12-23 00:49 KST "오 된다"). 그래서 PC판 출력 시트에 "Spotify 앱으로 재생"을 넣음:
+기본은 꺼짐, 재생은 PC의 Spotify 앱이 하고 Siren은 리모컨. Siren은 실제 음질을 읽을 수 없으므로 글은 "Spotify 앱 설정에 따름"까지만. PC1 뒤, 계획이 정하는 단계에서.
 
 ## Rust 코어 RC3: 소리 엔진 (2026-12-23, 브랜치 `claude/project-thread-yn0kpx`, RC2 위)
 
