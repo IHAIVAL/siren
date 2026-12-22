@@ -23,7 +23,8 @@
 - R11: 그림 대기열에서 화면을 떠난 줄의 것은 아직 시작 전이면 뺌(`Images.cancel`). 나머지 순서는 그대로.
 - Spotify 요청 수는 어디서도 늘지 않음. 예외는 R12의 앱을 막 켠 직후 Enter 한 번(+1, 카드로 정한 것).
 - 테스트: 새 `SearchTraceTest`, `SearchWebWaitTest`, `ImagesQueueTest`(단위), `SearchSpeedTest`(계획의 `SearchSpeedProbeTest`를 통과 기준으로 바꿈),
-  `YtmTapTest`, `SearchStillTest`(동작), 기존 `SearchPeekTest`·`YtmCatalogTest`·`LocalLibraryTest`에 추가. 장르 격자를 확인하던 기존 테스트는 없어 고친 것도 없음.
+  `YtmTapTest`, `SearchStillTest`(동작), 기존 `SearchPeekTest`·`YtmCatalogTest`·`LocalLibraryTest`에 추가. 장르 격자 때문에 고친 기존 확인은
+  `BrowseShotTest`의 검색 페이지 한 줄뿐: 그려진 비율 기준 0.12 → 0.1(격자가 한 줄이 되어 0.113, 줄이 없으면 0.004라 여전히 걸러짐).
 - [실기기] 대기: ① 설정 > 디버그 > 검색 속도 화면 스크린샷(Q4 "곡 미리 준비"를 이 숫자로 정함) ② 폰·폴드 울트라에서 키보드가 끊김 없이 올라오는지
   ③ 결과 위에서 글자를 고쳐도 비지 않는지 ④ YouTube Music 곡을 누르면 바로 표시되는지, 소리까지 걸리는 시간 ⑤ 앱을 막 켠 직후 Enter 검색.
 - 남은 일: 3.8.0 최종본과 "아이콘 색·폴백·이어폰 뽑기·가사" 수정 브랜치를 합쳐 테스트 빌드 하나로.

@@ -75,7 +75,8 @@ class BrowseShotTest {
             Triple("library", 0.08f) { back() },
             Triple("home", 0.12f) { select(Tab.HOME) },
             Triple("explore", 0.12f) { select(Tab.EXPLORE) },
-            Triple("search", 0.12f) { select(Tab.SEARCH) },
+            // (3.8.1: the genres are one row, 0.113 of the page drawn; without the row 0.004)
+            Triple("search", 0.1f) { select(Tab.SEARCH) },
             Triple("album", 0.08f) { select(Tab.HOME); open(Route.Detail(al)) },
             Triple("artist", 0.2f) { back(); open(Route.Artist(ar)) },
             Triple("menu", 0.2f) { menu.open(Items.item(Fixtures.track("t1", "Supernova Love", "IVE"))!!) },
