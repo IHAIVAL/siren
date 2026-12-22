@@ -114,7 +114,7 @@ class NetScanner(
         val used = files.mapTo(HashSet()) { it.key }
         var n = 0
         var lost = 0
-        // (the phone's reader failed on it, which may be the reader's own trouble, e.g. a phone just started: once more at the end)
+        // (the phone's reader failed on it, which may be the reader's own trouble and not the file's: once more at the end)
         val again = ArrayList<Int>()
         var at = 0
         while (at < files.size + again.size) {

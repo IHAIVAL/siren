@@ -184,7 +184,7 @@ class NetScannerTest {
         assertTrue("${(System.nanoTime() - t) / 1_000_000} ms", System.nanoTime() - t < 5_000_000_000)
     }
 
-    /** Net-lab on an emulator just started: the phone's own reader failed on every song, and they kept their file names for good. */
+    /** A reader that fails for a moment does not leave a song with its file name for good. */
     @Test fun aReaderThatFailsIsAskedAgain() {
         val fs = FakeFs().apply { for (i in 1..3) put("Music/$i.flac", ByteArray(100 + i)) }
         var calls = 0
