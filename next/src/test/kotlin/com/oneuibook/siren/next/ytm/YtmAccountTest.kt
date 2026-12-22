@@ -98,7 +98,7 @@ class YtmAccountTest {
         val liked = lib.likedSongs()
         assertEquals(listOf("aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"), liked.map { it.id })
         assertEquals("LOVE DIVE", liked[0].title)
-        assertEquals(YtmLibrary.LIKED_SONGS, http.calls[0].body.getString("browseId"))
+        assertEquals("FEmusic_liked_videos", http.calls[0].body.getString("browseId"))
         assertTrue(http.calls[1].url.contains("continuation=TOK2"))
         assertEquals(2, http.calls.size)
     }

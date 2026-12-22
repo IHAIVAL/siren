@@ -170,14 +170,14 @@ class NetMusicTest {
     @Test fun aScanCutShortGoesOnAtTheNextStart() {
         lib.load(); net.save(server, "pw")
         val f = File(File(File(app.filesDir, "net"), server.id), "index.json")
-        val i = NetIndex.load(f)
-        NetIndex.save(f, i.copy(files = i.files.map { it.copy(tagged = false, title = "") }))
+        fun files() = org.json.JSONObject(f.readText()).let { o -> o to o.getJSONArray("files").let { l -> List(l.length(), l::getJSONObject) } }
+        files().let { (o, l) -> l.forEach { it.put("tg", false).put("t", "") }; f.writeText(o.toString()) }
         var read = 0
         val again = NetMusic(app, prefs, lib, connect = { _, _ -> fs }, tags = { _, _ -> read++; NetTags(title = "T") }, picture = { _, _ -> null },
             scanIo = now, fetch = now, clock = { 50_000_100L }, cacheIo = now, reachIo = now, probe = { _, _ -> true })
         again.start()
         assertEquals(2, read)
-        assertTrue(NetIndex.load(f).files.all { it.tagged })
+        assertTrue(files().second.let { l -> l.size == 2 && l.all { it.getBoolean("tg") } })
     }
 
     /** "기기에 저장" (plan 6): a picked song plays with no server, stays when the server drops it, and goes when it is taken off. */

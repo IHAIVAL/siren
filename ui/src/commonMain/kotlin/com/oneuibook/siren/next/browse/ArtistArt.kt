@@ -1,10 +1,10 @@
 package com.oneuibook.siren.next.browse
 
+import com.oneuibook.siren.next.core.CoreNet
+import com.oneuibook.siren.next.core.CoreNet.header
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
 import java.net.URI
-import java.net.URL
 import java.net.URLEncoder
 import java.text.Normalizer
 
@@ -359,28 +359,8 @@ object ArtistArt {
 
     private fun download(url: String, max: Int): Got? = runCatching {
         if (!pageAllowed(url) && !picAllowed(url)) return null
-        val c = URL(url).openConnection() as HttpURLConnection
-        try {
-            c.instanceFollowRedirects = false
-            c.connectTimeout = 8000
-            c.readTimeout = 15000
-            c.setRequestProperty("User-Agent", UA)
-            c.setRequestProperty("Accept-Language", "en")
-            val code = c.responseCode
-            if (code in 300..399) return Got(code, null, c.getHeaderField("Location"))
-            if (code != 200) return Got(code, null)
-            if (c.contentLengthLong > max) return Got(code, null, tooBig = true)
-            val out = java.io.ByteArrayOutputStream()
-            val buf = ByteArray(16 * 1024)
-            c.inputStream.use { s ->
-                while (true) {
-                    val n = s.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                    if (out.size() > max) return Got(code, null, tooBig = true)
-                }
-            }
-            Got(code, out.toByteArray())
-        } finally { c.disconnect() }
+        val hosts = if (pageAllowed(url)) PAGE_HOSTS.toList() else listOf(".mzstatic.com")
+        val a = try { CoreNet.send("GET", url, mapOf("User-Agent" to UA, "Accept-Language" to "en"), hosts = hosts, most = max) } catch (e: CoreNet.TooLong) { return Got(200, null, tooBig = true) }
+        Got(a.code, a.body.takeIf { a.code == 200 }, if (a.code in 300..399) a.header("location") else null)
     }.getOrNull()
 }

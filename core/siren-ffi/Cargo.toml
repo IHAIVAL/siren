@@ -22,7 +22,9 @@ siren-audio = { workspace = true }
 siren-link = { workspace = true }
 siren-lyrics = { workspace = true }
 siren-match = { workspace = true }
+siren-net = { workspace = true }
 siren-play = { workspace = true }
+siren-sources = { workspace = true }
 siren-store = { workspace = true }
 siren-sync = { workspace = true }
 siren-text = { workspace = true }

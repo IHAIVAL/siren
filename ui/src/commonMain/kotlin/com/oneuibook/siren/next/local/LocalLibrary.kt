@@ -1,6 +1,8 @@
 package com.oneuibook.siren.next.local
 
 import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.core.ffi.albumDisc
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,32 +82,8 @@ abstract class LocalLibrary(
     fun byId(): Map<String, LocalSong> = songs.associateBy { it.trackId.value }
 
     companion object {
-        /**
-         * Trailing disc marker: "Disc 2", "Disk2", "CD 1", "디스크 2", "Disc II", optionally in () [] or after a dash /
-         * colon. Group 1 = the album name without it, group 2 = the number (digits or I–X). (old LocalMusic.DISC)
-         */
-        val DISC = Regex(
-            "^(.*?)[\\s\\-–—:_,]*[\\(\\[]?\\s*(?:disc|disk|cd|디스크)\\s*[\\.#]?\\s*(\\d{1,2}|[ivx]{1,4})\\s*[\\)\\]]?\\s*$", RegexOption.IGNORE_CASE)
-
-        /** (base name, disc number) if the album name ends in a disc marker, else null. */
-        fun splitDisc(album: String?): Pair<String, Int>? {
-            val m = DISC.matchEntire((album ?: return null).trim()) ?: return null
-            val base = m.groupValues[1].trim()
-            if (base.isEmpty()) return null
-            val n = m.groupValues[2]
-            val disc = if (n.all { it.isDigit() }) n.toInt() else roman(n.uppercase(Locale.ROOT))
-            return if (disc <= 0) null else base to disc
-        }
-
-        fun roman(s: String): Int {
-            var total = 0
-            var prev = 0
-            for (ch in s.reversed()) {
-                val v = when (ch) { 'I' -> 1; 'V' -> 5; 'X' -> 10; else -> 0 }
-                if (v < prev) total -= v else { total += v; prev = v }
-            }
-            return total
-        }
+        /** (base name, disc number) if the album name ends in a disc marker ("Best (Disc 2)", "Best - CD1", "앨범 디스크 2"), else null. */
+        fun splitDisc(album: String?): Pair<String, Int>? = album?.let { albumDisc(it.wire()) }?.let { it.album to it.disc }
 
         class AlbumKey(val key: String, val group: String?, val disc: Int)
 

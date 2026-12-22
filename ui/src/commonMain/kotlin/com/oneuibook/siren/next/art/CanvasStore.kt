@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.art
 
+import com.oneuibook.siren.next.core.CoreNet
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
@@ -8,7 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
-import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executor
 
@@ -412,29 +412,11 @@ class CanvasStore(
 
         /** The clip at [url] into [to], never more than [limit] bytes, no redirect followed (as TrackArtStore.download). */
         fun download(url: String, to: File, limit: Long): Fetched = runCatching {
-            val c = URL(url).openConnection() as HttpURLConnection
-            c.instanceFollowRedirects = false
-            c.connectTimeout = 8000
-            c.readTimeout = 20000
-            try {
-                if (c.responseCode != 200) return@runCatching Fetched.FAILED
-                if (c.contentLengthLong > limit) return@runCatching Fetched.TOO_BIG
-                var n = 0L
-                val buf = ByteArray(64 * 1024)
-                c.inputStream.use { input ->
-                    to.outputStream().use { out ->
-                        while (true) {
-                            val r = input.read(buf)
-                            if (r < 0) break
-                            n += r
-                            if (n > limit) return@runCatching Fetched.TOO_BIG
-                            out.write(buf, 0, r)
-                        }
-                    }
-                }
-                if (n > 0) Fetched.OK else Fetched.FAILED
-            } finally { c.disconnect() }
-        }.getOrDefault(Fetched.FAILED)
+            val a = CoreNet.send("GET", url, hosts = HOSTS.toList(), readMs = 20000, most = limit.toInt())
+            if (a.code != 200 || a.body.isEmpty()) return@runCatching Fetched.FAILED
+            to.writeBytes(a.body)
+            Fetched.OK
+        }.getOrElse { if (it is CoreNet.TooLong) Fetched.TOO_BIG else Fetched.FAILED }
     }
 }
 

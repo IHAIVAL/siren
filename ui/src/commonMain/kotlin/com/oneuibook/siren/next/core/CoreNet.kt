@@ -1,0 +1,38 @@
+package com.oneuibook.siren.next.core
+
+import com.oneuibook.siren.next.core.ffi.NetAnswer
+import com.oneuibook.siren.next.core.ffi.NetFailure
+import com.oneuibook.siren.next.core.ffi.NetHeader
+import com.oneuibook.siren.next.core.ffi.NetRequest
+import com.oneuibook.siren.next.core.ffi.netSend
+import java.io.IOException
+import java.net.SocketTimeoutException
+
+/**
+ * A request by the core's client (core/siren-net): https only, over HTTP/1.1. Throws an [IOException] when there is no
+ * answer; whatever the server's status is, it is an answer.
+ */
+object CoreNet {
+    /**
+     * [hosts]: the only ones it may go to (null: any); what carries a key, a token or a cookie names them. [follow]:
+     * redirects are followed, within https and those hosts. [readMs]: how long the answer may keep silent. An answer of
+     * more than [most] bytes is not taken ([TooLong]).
+     */
+    fun send(method: String, url: String, headers: Map<String, String> = emptyMap(), body: ByteArray? = null, hosts: List<String>? = null,
+             follow: Boolean = false, connectMs: Int = 8000, readMs: Int = 15000, most: Int? = null): NetAnswer =
+        try {
+            netSend(NetRequest(method, url.wire(), headers.map { NetHeader(it.key.wire(), it.value.wire()) }, body, hosts, follow, connectMs.toULong(), readMs.toULong(), most?.toUInt()))
+        } catch (e: NetFailure) {
+            throw when (e) {
+                is NetFailure.Timeout -> SocketTimeoutException("timeout")
+                is NetFailure.TooLong -> TooLong()
+                is NetFailure.Refused -> IOException(e.why)
+                is NetFailure.Failed -> IOException(e.why)
+            }
+        }
+
+    class TooLong : IOException("the answer is too long")
+
+    /** The answer's first header of this [name] (in small letters). */
+    fun NetAnswer.header(name: String): String? = headers.firstOrNull { it.name == name }?.value
+}

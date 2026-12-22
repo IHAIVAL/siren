@@ -1,11 +1,15 @@
 //! What Kotlin sees of Siren's core. Android and the PC load the same bindings (UniFFI + JNA).
 
 mod app;
+mod find;
+mod folders;
 mod kept;
 mod library;
 mod link;
 mod lyrics;
+mod net;
 mod output_test;
+mod pages;
 mod play;
 mod playlists;
 mod recap;
@@ -15,6 +19,7 @@ mod servers;
 mod share;
 mod sound;
 mod spotify;
+mod ytm;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

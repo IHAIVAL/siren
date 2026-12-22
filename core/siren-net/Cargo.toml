@@ -1,0 +1,16 @@
+[package]
+name = "siren-net"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+reqwest = { workspace = true }
+ring = { workspace = true }
+rustls = { workspace = true }
+tokio = { workspace = true }
+
+# (the computer's own check of a certificate, which reqwest uses too; the phone's is asked through the bindings)
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rustls-platform-verifier = { workspace = true }

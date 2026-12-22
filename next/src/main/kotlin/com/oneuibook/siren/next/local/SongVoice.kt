@@ -13,6 +13,7 @@ import com.oneuibook.siren.next.core.ffi.SoundEvents
 import com.oneuibook.siren.next.core.ffi.SoundReadException
 import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.SoundVoice
+import com.oneuibook.siren.next.net.NetMusic
 import com.oneuibook.siren.next.ytm.YtmRange
 import com.oneuibook.siren.next.ytm.YtmSource
 import com.oneuibook.siren.next.ytm.YtmStream
@@ -196,10 +197,16 @@ class SongVoice private constructor(
         }
 
         /**
-         * A music server's song (docs/NETWORK_SOURCES_PLAN.md 6), fed in ranges read over the network
-         * ([com.oneuibook.siren.next.net.NetRange]); [source] connects first and hands null when the server cannot be had.
+         * A music server's song (docs/NETWORK_SOURCES_PLAN.md 6), "<server>.<key>": the core reads it in ranges over the
+         * network itself; what it does not play goes to the phone's player from the same place.
          */
-        fun openNet(c: Context, io: Executor, source: () -> MediaDataSource?): Voice = stream(c.applicationContext, io, {}, source)
+        fun openNet(c: Context, io: Executor, music: NetMusic, song: String): Voice {
+            val app = c.applicationContext
+            SongOut.attach(app)
+            val s = music.stream(song)
+            return live(SongVoice({ at, told -> SongOut.engine.openServer(s, at.toULong(), told) },
+                other = { LocalVoice.openStream(app, io, {}) { music.dataSource(song) } }, wifi = LocalVoice.Wifi(app), close = s::shut))
+        }
 
         private fun stream(app: Context, io: Executor, readied: () -> Unit, source: () -> MediaDataSource?): Voice {
             SongOut.attach(app)

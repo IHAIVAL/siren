@@ -56,4 +56,10 @@ class NetServerTest {
         assertEquals(listOf("A/B"), l[0].folders)
         assertEquals(8, NetServer.newId().length)
     }
+
+    @Test fun typedFoldersAreCleaned() {
+        assertEquals("Music/Albums", netCleanPath("\\Music\\Albums\\"))
+        assertEquals("", netCleanPath("/"))
+        assertEquals("a/b", netCleanPath(" a / b "))
+    }
 }

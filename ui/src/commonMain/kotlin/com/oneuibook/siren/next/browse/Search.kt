@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.browse
 
+import com.oneuibook.siren.next.core.CoreNet
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,8 +51,6 @@ import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.browse.Press.pressable
 import com.oneuibook.siren.next.state.Source
 import org.json.JSONArray
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 
@@ -154,11 +153,8 @@ class SearchState(private val prefs: SharedPreferences) {
         }.getOrDefault(emptyList())
 
         private fun httpGet(url: String): String? {
-            val h = URL(url).openConnection() as HttpURLConnection
-            h.instanceFollowRedirects = false
-            h.connectTimeout = 3500
-            h.readTimeout = 4500
-            return try { if (h.responseCode == 200) h.inputStream.use { it.readBytes().toString(Charsets.UTF_8) } else null } finally { h.disconnect() }
+            val a = CoreNet.send("GET", url, hosts = listOf("suggestqueries.google.com"), connectMs = 3500, readMs = 4500)
+            return if (a.code == 200) a.body.toString(Charsets.UTF_8) else null
         }
     }
 }

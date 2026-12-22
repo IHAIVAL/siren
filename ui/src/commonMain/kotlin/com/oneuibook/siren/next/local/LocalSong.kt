@@ -23,7 +23,7 @@ data class LocalSong(
     val ytmArtist: String = "",
     /**
      * A song file on one of the user's music servers (docs/NETWORK_SOURCES_PLAN.md): "<server id>.<key>"
-     * (net/NetSongs). Null for a file on the phone. Its [id] is 0, its [uri] "net:" + this.
+     * (`folders` in core/siren-sources). Null for a file on the phone. Its [id] is 0, its [uri] "net:" + this.
      */
     val net: String? = null,
     /**

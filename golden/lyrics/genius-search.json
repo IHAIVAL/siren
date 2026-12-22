@@ -1,0 +1,15 @@
+{
+"format": 1,
+"area": "lyrics",
+"topic": "genius-search",
+"kotlin": "Genius.parseSearch",
+"cases": [
+{"name": "songs, once each", "in": {"body": "{\"response\": {\"sections\": [{\"hits\": [{\"type\": \"song\", \"result\": {\"id\": 1, \"title\": \"いばら (Ibara)\", \"artist_names\": \"Ado\", \"url\": \"https://genius.com/x\", \"primary_artist\": {\"name\": \"Ado\"}}}, {\"type\": \"album\", \"result\": {\"id\": 2, \"title\": \"X\", \"artist_names\": \"Y\", \"url\": \"https://genius.com/x\", \"primary_artist\": {\"name\": \"Y\"}}}]}, {\"hits\": [{\"type\": \"song\", \"result\": {\"id\": 1, \"title\": \"いばら (Ibara)\", \"artist_names\": \"Ado\", \"url\": \"https://genius.com/x\", \"primary_artist\": {\"name\": \"Ado\"}}}, {\"type\": \"song\", \"result\": {\"id\": 3, \"title\": \"밤\", \"artist_names\": \"Genius 한국어 번역 (Genius Korean Translations)\", \"url\": \"https://genius.com/x\", \"primary_artist\": {\"name\": \"Genius 한국어 번역 (Genius Korean Translations)\"}}}, {\"type\": \"song\", \"result\": {\"id\": 4, \"title\": \"Night (Instrumental)\", \"artist_names\": \"Z\", \"url\": \"https://genius.com/x\", \"primary_artist\": {\"name\": \"Z\"}, \"instrumental\": true}}]}]}}"},
+ "out": [{"id": 1, "title": "いばら (Ibara)", "artists": "Ado", "url": "https://genius.com/x"}, {"id": 3, "title": "밤", "artists": "Genius 한국어 번역 (Genius Korean Translations)", "url": "https://genius.com/x", "translation": true}, {"id": 4, "title": "Night (Instrumental)", "artists": "Z", "url": "https://genius.com/x", "instrumental": true}]},
+{"name": "not on Genius, or without an id", "in": {"body": "{\"response\": {\"sections\": [{\"hits\": [{\"type\": \"song\", \"result\": {\"id\": 1, \"title\": \"a\", \"artist_names\": \"b\", \"url\": \"https://e.example/\", \"primary_artist\": {\"name\": \"b\"}}}, {\"type\": \"song\", \"result\": {\"id\": 0, \"title\": \"a\", \"artist_names\": \"b\", \"url\": \"https://genius.com/x\", \"primary_artist\": {\"name\": \"b\"}}}, {\"type\": \"song\", \"result\": {\"id\": \"7\", \"title\": \"a\", \"artist_names\": \"\", \"url\": \"https://genius.com/x\", \"primary_artist\": {\"name\": \"Main\"}}}]}]}}"},
+ "out": [{"id": 7, "title": "a", "artists": "Main", "url": "https://genius.com/x"}]},
+{"name": "null names", "in": {"body": "{\"response\":{\"sections\":[{\"hits\":[{\"type\":\"song\",\"result\":{\"id\":5,\"title\":null,\"artist_names\":null,\"url\":\"https://genius.com/y\"}}]},null,{}]}}"},
+ "out": [{"id": 5, "title": "null", "artists": "null", "url": "https://genius.com/y"}]},
+{"name": "nothing", "in": {"body": "{}"}, "out": []}
+]
+}

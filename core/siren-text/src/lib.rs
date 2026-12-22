@@ -161,6 +161,10 @@ pub fn nfkc(s: &str) -> String {
     s.nfkc().collect()
 }
 
+pub fn nfc(s: &str) -> String {
+    s.nfc().collect()
+}
+
 pub fn nfd(s: &str) -> String {
     s.nfd().collect()
 }

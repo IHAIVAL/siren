@@ -1,6 +1,7 @@
 //! The sound engine (siren-audio) as the app drives it: songs opened from a file or from Kotlin's own bytes, and the
 //! mixed samples for the output Kotlin opened.
 
+use crate::folders::ServerStream;
 use crate::hold;
 use siren_audio::gain::{self, Curve};
 use siren_audio::source::{FileSource, Source};
@@ -180,6 +181,16 @@ impl SoundEngine {
             Ok(Foreign { src: source, len })
         };
         self.open(open, start_ms, events)
+    }
+
+    /// A music server's song, read by the core itself.
+    pub fn open_server(
+        &self,
+        stream: Arc<ServerStream>,
+        start_ms: u64,
+        events: Arc<dyn SoundEvents>,
+    ) -> Arc<SoundVoice> {
+        self.open(move || stream.open(), start_ms, events)
     }
 }
 

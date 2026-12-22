@@ -30,7 +30,7 @@ import com.oneuibook.siren.next.ytm.YtmCatalog
 import com.oneuibook.siren.next.ytm.YtmFeedParse
 import com.oneuibook.siren.next.ytm.YtmKind
 import com.oneuibook.siren.next.ytm.YtmParse
-import com.oneuibook.siren.next.ytm.YtmRadioParse
+import com.oneuibook.siren.next.ytm.YtmRadio
 import com.oneuibook.siren.next.ytm.YtmStream
 import org.json.JSONObject
 import org.robolectric.RuntimeEnvironment
@@ -145,13 +145,13 @@ internal val sourcesTopics = listOf(
     Calls("sources/spotify-web-answer", "SpotifyOpenMap.plan(...).build (the web player's answers as the API's)") {
         SpotifyOpenMap.plan(it.getString("path"))!!.build(it.texts("files").map(::answer))
     },
-    Calls("sources/ytm-search", "YtmParse.parseSearch") { YtmParse.SearchBuilder().also { b -> YtmParse.parseSearch(answer(it.getString("file")), b, it.optBoolean("songsOnly")) }.build() },
+    Calls("sources/ytm-search", "YtmParse.parseSearch") { YtmParse.parseSearch(answer(it.getString("file")), it.optBoolean("songsOnly")) },
     Calls("sources/ytm-detail", "YtmParse.parseDetail") { YtmParse.parseDetail(answer(it.getString("file")), it.getString("id"), it.one<YtmKind>("kind"), it.text("fallbackTitle").orEmpty()) },
     Calls("sources/ytm-shelves", "YtmParse.shelves, continuation") {
         val res = answer(it.getString("file"))
-        mapOf("shelves" to LinkedHashMap<String, MutableList<com.oneuibook.siren.next.ytm.YtmItem>>().also { m -> YtmParse.shelves(res, m) }, "continuation" to YtmParse.continuation(res))
+        mapOf("shelves" to YtmParse.shelves(res), "continuation" to YtmParse.continuation(res))
     },
     Calls("sources/ytm-feed", "YtmFeedParse.feed") { YtmFeedParse.feed(answer(it.getString("file"))) },
-    Calls("sources/ytm-radio", "YtmRadioParse.page") { YtmRadioParse.page(answer(it.getString("file"))) },
+    Calls("sources/ytm-radio", "YtmRadioParse.page") { YtmRadio.page(answer(it.getString("file"))) },
 )
 private fun answer(file: String) = JSONObject(File(Golden.dir.parentFile, file).readText())

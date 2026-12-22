@@ -3,7 +3,7 @@
 use crate::hold;
 use siren_lyrics::Lyrics;
 use siren_lyrics::kept::{self, Fill, Kept, Pick, Pin};
-use siren_lyrics::memory::{Isrcs, Titles, Translations};
+use siren_lyrics::memory::{Titles, Translations};
 use siren_match::links::{Links, Sure};
 use siren_text::json;
 use std::path::{Path, PathBuf};
@@ -130,7 +130,7 @@ impl TranslationFile {
 
 /// Songs' titles in their own script.
 #[derive(uniffi::Object)]
-pub struct TitleFile(Mutex<Titles>);
+pub struct TitleFile(pub(crate) Mutex<Titles>);
 
 #[uniffi::export]
 impl TitleFile {
@@ -153,27 +153,6 @@ impl TitleFile {
 
     pub fn clear(&self) {
         hold(&self.0).clear();
-    }
-}
-
-/// Songs' ISRCs.
-#[derive(uniffi::Object)]
-pub struct IsrcFile(Mutex<Isrcs>);
-
-#[uniffi::export]
-impl IsrcFile {
-    #[uniffi::constructor]
-    pub fn open(path: Option<String>, most: u32) -> Arc<IsrcFile> {
-        let i = Isrcs::open(path.map(PathBuf::from), most as usize);
-        Arc::new(IsrcFile(Mutex::new(i)))
-    }
-
-    pub fn get(&self, song: String, now: i64) -> Option<String> {
-        hold(&self.0).get(&song, now)
-    }
-
-    pub fn put(&self, song: String, isrc: String, now: i64) {
-        hold(&self.0).put(&song, &isrc, now);
     }
 }
 
