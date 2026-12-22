@@ -63,6 +63,21 @@
 
 [실기기] (서버가 있을 때만): 업데이트 뒤 서버 목록, 네트워크 곡, 기기에 저장한 곡이 그대로인지.
 
+## 폰과 PC가 같이 쓰는 화면 `ui/` (2026-12-23 KST, 브랜치 `claude/project-thread-bzbz45`, 3.10.0 `59cf5a6` 위)
+
+- 사용자 00:51 KST "PC 앱 빌드 속도 좀 붙이자". `docs/RUST_PC_PLAN.md`의 SU0~SU2를 PC 배치 1(지금의 태블릿 배치)에 필요한 만큼. **폰 앱의 동작·모양 변화 없음, 버전 올리지 않음.**
+- 옮긴 것: 플레이어, 홈·탐색·보관함·검색과 그 안쪽 화면, 메뉴·시트, 유리·거울·배경, 가사 화면이 읽는 규칙 등 `next/`의 파일 약 130개를 `ui/src/commonMain`으로(패키지 그대로, `git mv`만 있는 커밋과 고친 커밋을 나눔).
+  `AppShell.kt`에서 화면 쪽(`Pages`)을, `PlayerPreview.kt`에서 `PreviewHost`를 떼어 공용으로. 폰의 껍데기(`AppShell`, 설정, 재생, 소스 연결)는 `next/`에 그대로.
+- 결정(계획과 다름): `ui/`는 라이브러리 모듈이 아니라 **소스 폴더**. `next/`와 PC가 같은 파일을 각자의 Compose로 빌드함. 그래서 폰 APK에는 모듈도 라이브러리도 더해지지 않음(Compose Multiplatform은 PC에만).
+- 결정(계획 SU2와 다름): 공용 화면이 쓰는 Android의 작은 클래스(`Bitmap`, `Uri`, `SharedPreferences`, `org.json`, `LocalContext` …)는 PC 쪽에 **같은 이름의 대역**을 둠(`ui/src/desktopMain`). 화면 코드를 고치거나 두 벌로 나누지 않으려는 것.
+- PC 쪽 라이브러리: Compose Multiplatform 말고는 폰이 이미 쓰는 것과 같은 버전(Haze, capsule, lyrics-core, JNA)뿐. 새로 고른 것은 없음.
+- `WindowSpec.statusBar`(기본 `true`): PC 창에는 시스템 아이콘이 없어 위쪽 회색 막을 그리지 않음.
+- 배치 2(위쪽 유리 줄 + 왼쪽 보관함)에 나중에 필요한 것은 손대지 않음: `PageFrame`의 여백과 계정 단추를 껍데기가 정하기, 보관함 목록을 화면 밖에서 읽기, 앞으로 가기 기록.
+- PC에서 그려 본 것: `PcScreensTest`(1280×720)가 홈+플레이어, 보관함+가사, 검색, 전체 화면 플레이어를 폰과 같은 코드로 그림. 배경 그림은 폰과 PC의 차이가 255단계 중 최대 4.
+- 돌린 것(클라우드): 폰 단위 테스트 2,045개 통과. 앱을 조작하는 테스트 묶음 62개 중 61개 통과, `YtmSearchOrderTest` 하나는 가끔 실패하던 것으로(3.10.0 쪽 `e61ffb39`가 고침) 그 수정을 합친 뒤 7개 모두 통과.
+  PC 쪽 `./gradlew -p ui test` 통과, PC 앱 브랜치(`h2ucww` @ `49fcd7bc`)에 끼워 컴파일됨. **돌리지 않은 것**: 실기기, 정식 APK 만들기와 크기 비교, Windows에서 이 화면 띄우기.
+- 눈에 띈 것(고치지 않음): `look/BackgroundTransition.kt`는 쓰는 곳이 없어 보임.
+
 ## 3.10.0 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-4ap90z`)
 
 - 3.9.0(`48891b1`) 위에 하나씩: HERO의 스플릿 상단 블러와 와이드 폴드 커버 가로(`e19ab30`. 그 브랜치의 뒤 커밋인 5:5는 사용자가 4:6을 그대로 두어 넣지 않음),

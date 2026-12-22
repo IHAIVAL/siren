@@ -61,6 +61,10 @@ android {
         compose = true
     }
 
+    // the screens and rules shared with the PC version (ui/README.md): taken in as source and compiled here with the
+    // phone's own Compose, so nothing is added to the APK
+    sourceSets.getByName("main").kotlin.srcDir("../ui/src/commonMain/kotlin")
+    sourceSets.getByName("main").kotlin.srcDir("../ui/src/androidMain/kotlin")
     // (lyrics-ui 2.0.0's source, vendored: vendor/lyrics-ui/README.md)
     sourceSets.getByName("main").kotlin.srcDir("vendor/lyrics-ui/src")
     // (what only the test app has: its sleep mode's alarm receiver; the release manifest is src/main's alone)

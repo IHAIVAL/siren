@@ -89,7 +89,7 @@ class LocalPlaybackTest {
 
     @Before fun setUp() {
         prefs.edit().clear().commit()
-        library = LocalLibrary(app, Executor { it.run() }, prefs, rows = { MatrixCursor(LocalLibrary.COLUMNS) }, permitted = { true })
+        library = PhoneLibrary(app, Executor { it.run() }, prefs, rows = { MatrixCursor(PhoneLibrary.COLUMNS) }, permitted = { true })
         p = player()
     }
 
@@ -293,8 +293,8 @@ class LocalPlaybackTest {
 
     @Test fun aYouTubeMusicListDoesNotRunOnIntoThePhonesLibrary() {
         val all = songs()
-        library = LocalLibrary(app, Executor { it.run() }, prefs, rows = {
-            MatrixCursor(LocalLibrary.COLUMNS).apply { all.forEach { addRow(arrayOf<Any?>(it.id, it.title, it.artist, it.album, it.albumId, it.durationMs, it.added, it.trackNo, null)) } }
+        library = PhoneLibrary(app, Executor { it.run() }, prefs, rows = {
+            MatrixCursor(PhoneLibrary.COLUMNS).apply { all.forEach { addRow(arrayOf<Any?>(it.id, it.title, it.artist, it.album, it.albumId, it.durationMs, it.added, it.trackNo, null)) } }
         }, permitted = { true })
         library.load()
         p = player()
@@ -468,8 +468,8 @@ class LocalPlaybackTest {
 
     @Test fun theQueueComesBackPausedAfterAStart() {
         val all = songs()
-        library = LocalLibrary(app, Executor { it.run() }, prefs, rows = {
-            MatrixCursor(LocalLibrary.COLUMNS).apply { all.forEach { addRow(arrayOf<Any?>(it.id, it.title, it.artist, it.album, it.albumId, it.durationMs, it.added, it.trackNo, null)) } }
+        library = PhoneLibrary(app, Executor { it.run() }, prefs, rows = {
+            MatrixCursor(PhoneLibrary.COLUMNS).apply { all.forEach { addRow(arrayOf<Any?>(it.id, it.title, it.artist, it.album, it.albumId, it.durationMs, it.added, it.trackNo, null)) } }
         }, permitted = { true })
         library.load()
         p = player()

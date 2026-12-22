@@ -44,7 +44,7 @@ class LocalAlbumCoverTest {
             judge = { null })
         // id, title, artist, album, album id, duration, added, track, album artist: "mp3" with no picture, its songs by two
         // artists; another album beside it
-        val lib = LocalLibrary(app, Executor { it.run() }, prefs, rows = { MatrixCursor(LocalLibrary.COLUMNS).apply {
+        val lib = PhoneLibrary(app, Executor { it.run() }, prefs, rows = { MatrixCursor(PhoneLibrary.COLUMNS).apply {
             addRow(arrayOf<Any?>(1L, "One", "알 수 없는 아티스트", "mp3", 10L, 200_000L, 300L, 1, null))
             addRow(arrayOf<Any?>(2L, "Two", "Someone", "mp3", 10L, 200_000L, 300L, 2, null))
             addRow(arrayOf<Any?>(3L, "Solo", "Other", "Other", 12L, 90_000L, 100L, 1, null))

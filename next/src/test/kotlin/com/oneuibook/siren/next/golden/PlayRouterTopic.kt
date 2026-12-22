@@ -9,6 +9,7 @@ import com.oneuibook.siren.next.core.ffi.FadeCurve
 import com.oneuibook.siren.next.core.ffi.sharedSavedPlaylist
 import com.oneuibook.siren.next.local.Focus
 import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.local.LocalPlayback
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.Voice
@@ -204,7 +205,7 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
     }
     private var level = 1f
 
-    private val library = LocalLibrary(app, { it.run() }, prefs, rows = { null }, permitted = { true })
+    private val library = PhoneLibrary(app, { it.run() }, prefs, rows = { null }, permitted = { true })
     private val spotify: SpotifyPlayback
     private val local: LocalPlayback
     private val play: PlayRouter
@@ -224,7 +225,7 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
         start.optJSONObject("named")?.let { n -> n.keys().forEach { id -> saw(id, n.getBoolean(id)) } }
         start.texts("known").forEach { saw(it, null) }
         start.optJSONObject("prefs")?.let { o -> val e = prefs.edit(); for (k in o.keys()) when (val v = o.get(k)) { is Boolean -> e.putBoolean(k, v); is Int -> e.putInt(k, v); else -> e.putString(k, v.toString()) }; e.commit() }
-        library.javaClass.getDeclaredField("flow").let {
+        LocalLibrary::class.java.getDeclaredField("flow").let {
             it.isAccessible = true
             @Suppress("UNCHECKED_CAST")
             (it.get(library) as MutableStateFlow<LocalLibrary.State>).value = LocalLibrary.State(true, true, files)

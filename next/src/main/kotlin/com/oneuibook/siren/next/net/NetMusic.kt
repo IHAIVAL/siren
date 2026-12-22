@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import android.media.MediaDataSource
 import android.media.MediaMetadataRetriever
 import com.oneuibook.siren.next.R
-import com.oneuibook.siren.next.local.LocalLibrary
+import com.oneuibook.siren.next.local.PhoneLibrary
 import com.oneuibook.siren.next.local.LocalSong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +26,7 @@ import java.util.concurrent.Executors
 class NetMusic(
     private val app: Context,
     prefs: SharedPreferences,
-    private val library: LocalLibrary,
+    private val library: PhoneLibrary,
     /** Connects to a server (tests: a [NetFs] in memory). */
     private val connect: (NetServer, String?) -> NetFs = ::openFs,
     private val tags: (NetFs, NetEntry) -> NetTags? = ::readTags,

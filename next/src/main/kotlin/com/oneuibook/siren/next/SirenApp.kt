@@ -14,6 +14,7 @@ import com.oneuibook.siren.next.art.TrackArtStore
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
+import com.oneuibook.siren.next.local.ofYtm
 import com.oneuibook.siren.next.output.LocalRoutes
 import com.oneuibook.siren.next.playback.PlaybackService
 import com.oneuibook.siren.next.playback.PlayerControls
@@ -140,7 +141,7 @@ class SirenApp : Application() {
     /** The sleep timer (⋮ > 슬립 타이머, the account popup's tile): pauses, fading the in-app player out first. */
     val sleep: com.oneuibook.siren.next.playback.SleepTimer get() = play.sleep
     /** On-device music (N11): the library, its player, and the one way to the player's commands for both sources. */
-    lateinit var library: com.oneuibook.siren.next.local.LocalLibrary
+    lateinit var library: com.oneuibook.siren.next.local.PhoneLibrary
     /** The user's music servers inside 내 기기 음악 (docs/NETWORK_SOURCES_PLAN.md). */
     lateinit var net: com.oneuibook.siren.next.net.NetMusic
         internal set
@@ -360,7 +361,7 @@ class SirenApp : Application() {
         // a play the user asked for that went nowhere says why on screen (b25 failed silently)
         spotify.onProblem = { p -> main.post { if (::play.isInitialized) play.problem(p) else sayProblem(p) } }
         // On-device music (old LocalMusic): starting it pauses Spotify, and a Spotify play stops it (PlayRouter)
-        library = com.oneuibook.siren.next.local.LocalLibrary(this, io, prefs, finder = Executors.newSingleThreadExecutor { r -> Thread(r, "local-find") })
+        library = com.oneuibook.siren.next.local.PhoneLibrary(this, io, prefs, finder = Executors.newSingleThreadExecutor { r -> Thread(r, "local-find") })
         net = com.oneuibook.siren.next.net.NetMusic(this, prefs, library)
         library.onReload = { io.execute { net.publish() } }
         com.oneuibook.siren.next.local.LocalArt.netMissing = { f -> net.makeArt(f) }

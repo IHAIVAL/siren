@@ -12,16 +12,6 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.RepeatMode
 
-/** What the media session (notification, lock screen, Bluetooth buttons) can ask the playing source to do. */
-interface PlayerControls {
-    fun toggle()
-    fun next()
-    fun previous()
-    fun seek(ms: Long)
-    fun toggleShuffle()
-    fun cycleRepeat()
-}
-
 /**
  * The Media3 player the session shows: a view of [PlayerState] (the source plays the sound itself, e.g. the Web
  * Playback page), commands handed to [PlayerControls]. [invalidateState] is called whenever the store changes.
