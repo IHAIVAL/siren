@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,8 +29,8 @@ import com.oneuibook.siren.next.ytm.YtmHandoff
 import com.oneuibook.siren.next.ytm.YtmItem
 import com.oneuibook.siren.next.ytm.YtmSearch
 import com.oneuibook.siren.next.ytm.YtmStream
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -75,9 +74,8 @@ private sealed interface YtmLoad {
     data object Failed : YtmLoad
 }
 
-/** What a tapped row is doing: being looked for, or why nothing played. */
+/** A tapped row whose stream did not come: its song is looked for elsewhere, or why nothing played. */
 internal sealed interface YtmRowState {
-    data object Opening : YtmRowState
     data object Finding : YtmRowState
     data class Missing(val why: YtmHandoff.Miss) : YtmRowState
 }
@@ -126,35 +124,55 @@ internal fun ytmLength(x: YtmItem): String {
 internal fun ytmRow(s: YtmItem): BrowseItem = BrowseItem(YTM_ROW, s.id, "ytm:" + s.id, s.title, s.subtitle.ifEmpty { s.artist }, s.thumb.ifEmpty { null },
     durationMs = s.durationMs, albumUri = s.albumId, albumName = s.album, artistUri = s.artistId, artistName = s.artist)
 
-/** Tapped YouTube Music songs of one list, and what each row says meanwhile ([YtmTapNote]). */
+/**
+ * Tapped YouTube Music songs of one list, and what each row says when its stream does not come ([YtmTapNote]).
+ *
+ * Search speed plan R5: the tapped song is [BrowseModel.opening] from the tap on, so its row wears the playing mark and
+ * the music bar shows its title and cover while its address is asked for; what played plays on until then. The last
+ * song tapped is the one that plays. The work is the model's, not the page's: a page left meanwhile changes nothing.
+ */
 @Stable
-internal class YtmTaps(private val m: BrowseModel, private val a: BrowseActions, private val scope: CoroutineScope) {
+internal class YtmTaps(private val m: BrowseModel, private val a: BrowseActions) {
     internal val rows = mutableStateMapOf<String, YtmRowState>()
 
     /** The [i]-th of [list] plays, the list's others after it. */
     fun play(list: List<YtmItem>, i: Int) {
         val s = list[i]
-        if (rows[s.id] == YtmRowState.Finding || rows[s.id] == YtmRowState.Opening) return
-        rows[s.id] = YtmRowState.Opening
+        if (rows[s.id] == YtmRowState.Finding || m.opening?.id == s.id) return
+        rows.remove(s.id)
+        m.opening = s
         SearchTrace.tapped(s.id)
         val spotifyIn = m.loggedIn()
         val local = m.local?.state?.value?.takeIf { it.permitted && it.loaded }?.songs
             ?.map { YtmHandoff.Candidate(it.trackId.value, it.title, it.artist, it.durationMs) }
-        scope.launch {
+        m.ui.launch {
             // (the address asked once here; the player takes the remembered one)
             val direct = withContext(Dispatchers.IO) { runCatching { YtmStream.resolve(s.id) }.getOrNull() }
-            if (direct != null) { rows.remove(s.id); a.playYtm(list, i); return@launch }
+            // (another song was picked meanwhile: that one plays)
+            if (m.opening !== s) return@launch
+            if (direct != null) {
+                a.playYtm(list, i)
+                // (the player's own song takes the mark over, [BrowseModel.opened]; one it refused does not keep it)
+                delay(OPENED_MS)
+                if (m.opening === s) m.opening = null
+                return@launch
+            }
+            m.opening = null
             rows[s.id] = YtmRowState.Finding
             val r = withContext(Dispatchers.IO) {
                 YtmHandoff.find(s, local, spotifyIn, { text -> spotifyTracks(m, text) }, { t1, a1, t2, a2 -> UnifiedPlaylists.sameSong(t1, a1, t2, a2) })
             }
+            // (nothing plays over a song picked while the same one was looked for elsewhere)
+            val stale = m.opening != null
             when (r) {
-                is YtmHandoff.Result.Local -> { rows.remove(s.id); a.playLocal(listOf(r.id), 0) }
-                is YtmHandoff.Result.Spotify -> { rows.remove(s.id); a.playUris(listOf(r.uri), 0) }
+                is YtmHandoff.Result.Local -> { rows.remove(s.id); if (!stale) a.playLocal(listOf(r.id), 0) }
+                is YtmHandoff.Result.Spotify -> { rows.remove(s.id); if (!stale) a.playUris(listOf(r.uri), 0) }
                 is YtmHandoff.Result.Missing -> rows[s.id] = YtmRowState.Missing(r.why)
             }
         }
     }
+
+    private companion object { const val OPENED_MS = 3_000L }
 }
 
 /** Under a tapped row: what is being done for it, or why nothing played. */
@@ -162,7 +180,6 @@ internal class YtmTaps(private val m: BrowseModel, private val a: BrowseActions,
 internal fun YtmTapNote(taps: YtmTaps, id: String) {
     val ctx = LocalContext.current
     when (val st = taps.rows[id]) {
-        YtmRowState.Opening -> Caption(ctx.getString(R.string.ytm_opening))
         YtmRowState.Finding -> Caption(ctx.getString(R.string.ytm_finding))
         is YtmRowState.Missing -> Caption(ctx.getString(missText(st.why)))
         null -> {}
@@ -202,8 +219,7 @@ internal fun YtmSearchResults(m: BrowseModel, a: BrowseActions, q: String, max: 
     }
     if (got is YtmLoad.Ok) LaunchedEffect(Unit) { SearchTrace.shown(com.oneuibook.siren.next.state.Source.YTM) }
     val menu = LocalItemMenu.current
-    val scope = rememberCoroutineScope()
-    val taps = remember(q) { YtmTaps(m, a, scope) }
+    val taps = remember(q) { YtmTaps(m, a) }
 
     @Composable
     fun Songs(list: List<YtmItem>) = list.forEachIndexed { i, s ->
@@ -325,7 +341,7 @@ private fun spotifyTracks(m: BrowseModel, text: String): List<YtmHandoff.Candida
     }
 }
 
-private fun missText(why: YtmHandoff.Miss): Int = when (why) {
+internal fun missText(why: YtmHandoff.Miss): Int = when (why) {
     YtmHandoff.Miss.NOT_A_SONG -> R.string.ytm_miss_not_song
     YtmHandoff.Miss.NOT_FOUND -> R.string.ytm_miss_not_found
     YtmHandoff.Miss.SIGNED_OUT -> R.string.ytm_miss_signed_out

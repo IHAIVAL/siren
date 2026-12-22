@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -239,8 +238,7 @@ private fun PeekYtm(m: BrowseModel, a: BrowseActions, s: SearchState, answer: Pe
     val got = answer?.value
     val songs = remember(got) { got?.let(::ytmRows).orEmpty() }
     LaunchedEffect(got) { if (songs.isNotEmpty()) SearchTrace.previewed(Source.YTM) }
-    val scope = rememberCoroutineScope()
-    val taps = remember(answer?.q) { YtmTaps(m, a, scope) }
+    val taps = remember(answer?.q) { YtmTaps(m, a) }
     if (songs.isEmpty()) return
     Column {
         songs.take(shape.songs).forEachIndexed { i, y ->

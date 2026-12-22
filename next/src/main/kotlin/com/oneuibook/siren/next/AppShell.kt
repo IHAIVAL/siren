@@ -346,6 +346,8 @@ private fun Pages(
     // fold in search, old setSearchMode → setCollapsed(false))
     val dens = LocalDensity.current
     val ime = WindowInsets.ime.getBottom(dens) / dens.density
+    // (search speed plan R5: a tapped YouTube Music song's mark until the player has it)
+    androidx.compose.runtime.LaunchedEffect(s.track?.id, m.opening) { m.opened(s.track?.id?.value) }
     val searching = m.tab == com.oneuibook.siren.next.browse.Tab.SEARCH
     BoxWithConstraints(mod) {
         val w = maxWidth.value
@@ -353,7 +355,7 @@ private fun Pages(
         @Suppress("NAME_SHADOWING") val folded = folded && !searching
         val h = maxHeight.value
         // on a split the player is beside the pages: no music bar there
-        val music = s.track != null && (!kind.split || !playerOpen)
+        val music = (s.track != null || m.opening != null) && (!kind.split || !playerOpen)
         // the old Dock: the tablet row in a tablet-sized window (wide, ≥ 840dp: Classic.tabletDock)
         val tablet = com.oneuibook.siren.next.layout.Classic.tabletDock(win.w, win.h)
         val places by m.nav.places.collectAsState()
@@ -369,7 +371,8 @@ private fun Pages(
             // (b105 item 7: the rails size their cards for the pages' own width)
             com.oneuibook.siren.next.browse.LocalPageW provides w,
             // (12-12 item 2: the song rows' playing mark)
-            com.oneuibook.siren.next.browse.LocalNowPlaying provides s.track?.let { t -> com.oneuibook.siren.next.browse.NowPlaying(t.id.value, s.playback.playing, com.oneuibook.siren.next.ytm.YtmFallback.standsFor(t.id.value)) }) {
+            com.oneuibook.siren.next.browse.LocalNowPlaying provides com.oneuibook.siren.next.browse.nowPlaying(m.opening, s.track?.id?.value, s.playback.playing,
+                s.track?.let { com.oneuibook.siren.next.ytm.YtmFallback.standsFor(it.id.value) })) {
             BrowseHost(m, actions, Modifier.fillMaxSize().hazeSource(backdrop).nestedScroll(fold),
                 padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false,
                 // (2.5.1 A-1: home's glow rests while the full player covers the pages; beside them, in the split, it goes on)
@@ -392,15 +395,21 @@ private fun itemOf(s: PlayerState): BrowseItem? {
 private class ShellActions(private val app: SirenApp, private val activity: Activity, private val sleep: () -> Unit, private val open: () -> Unit) : BrowseActions {
     override fun sleepTimer() = sleep()
     override fun sleepStatus(): String? = app.sleep.status(activity)
-    override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) =
+    /** Another song was picked: one still being opened no longer plays over it ([com.oneuibook.siren.next.browse.YtmTaps]). */
+    private fun picked() { app.browse.opening = null }
+    override fun playContext(contextUri: String, offsetUri: String?, fallbackUris: List<String>, fallbackIndex: Int) {
+        picked()
         app.play.playContext(contextUri, offsetUri, fallbackUris, fallbackIndex)
-    override fun playUris(uris: List<String>, index: Int) = app.play.playUris(uris, index)
+    }
+    override fun playUris(uris: List<String>, index: Int) { picked(); app.play.playUris(uris, index) }
     override fun playShared(id: String, index: Int, shuffle: Boolean) {
+        picked()
         val pl = app.playlists.get(id) ?: return
         // (Siren 링크: a remote plays it on the device it is the remote of)
         if (app.link.remote.on) app.link.remote.playMixed(pl, index, shuffle) else app.mixed.play(pl, index, shuffle)
     }
     override fun playLocal(ids: List<String>, index: Int, sourceKey: String?, sourceTitle: String?, shuffle: Boolean) {
+        picked()
         val by = app.library.byId()
         val list = ids.mapNotNull { by[it] }
         val at = list.indexOfFirst { it.trackId.value == ids.getOrNull(index) }.coerceAtLeast(0)

@@ -137,6 +137,18 @@ class BrowseModel(
     }
     val homePrefs = HomePrefs(prefs)
     val search = SearchState(prefs)
+
+    /** Work a page starts that goes on when the page is left; on the main thread. */
+    internal val ui = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
+
+    /**
+     * A tapped YouTube Music song whose address is being asked for ([YtmTaps]): the rows' playing mark and the music bar
+     * are its from the tap on; null: none, they are the player's song's.
+     */
+    var opening by mutableStateOf<com.oneuibook.siren.next.ytm.YtmItem?>(null)
+
+    /** The player has [track] now: the mark is its own from here. */
+    fun opened(track: String?) { if (track != null && track == opening?.let { "ytm:" + it.id }) opening = null }
     val menu = ItemMenu(spotify, io) { profile.value?.id }
 
     /** Shared playlists and the app's likes (PORT_PLAN 3.1–3.2); the app sets it. */
