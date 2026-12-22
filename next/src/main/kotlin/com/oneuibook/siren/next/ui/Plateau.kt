@@ -485,7 +485,7 @@ private class GlowClock {
  * corner colours as soft lights drifting slowly (Samsung Music's player background), the whole [GLOW_ALPHA] opaque over
  * the mirror; no blur over the mirror.
  */
-private fun DrawScope.glowFace(corners: List<Color>, t: Double, dark: Boolean, lights: Boolean = true) {
+internal fun DrawScope.glowFace(corners: List<Color>, t: Double, dark: Boolean, lights: Boolean = true) {
     val mean = Color(corners.sumOf { it.red.toDouble() }.toFloat() / 4, corners.sumOf { it.green.toDouble() }.toFloat() / 4,
         corners.sumOf { it.blue.toDouble() }.toFloat() / 4)
     // (old drawPlateauLyricsBg: the face drawn whole in a layer that is GLOW_ALPHA opaque over the mirror)

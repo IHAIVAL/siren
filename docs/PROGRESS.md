@@ -2,6 +2,21 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## PC판 창 배치 시안 (2026-12-22, 브랜치 `claude/project-thread-8urjyg`) — 그림만, main에 합치지 않음
+
+`docs/RUST_PC_PLAN.md`의 Q8(SU3 전에 PC 창 배치를 그림으로 정하기). 사용자 22:36 KST "ㄱㄱ". 기준은 3.9.0 테스트 빌드(`48891b1`). 앱 동작은 바꾸지 않음.
+
+- 그리는 틀: `next/src/test/…/ui/PcMockTest.kt`(`wide` 1440×900, `half` 960×1000, `narrow` 420×900). 실제 `PlayerScreen`, `BrowseHost`, `BottomBar`를 PC 창 크기로 그림.
+  실행: `PC_MOCK_COVERS=<커버 폴더> PC_MOCK=<샷 이름,…> ./gradlew :next:testDebugUnitTest --rerun --tests 'com.oneuibook.siren.next.ui.PcMockTest.wide' -x :next:behaviourDebugUnitTest`
+  (한 번에 `@Test` 하나. 환경 변수만 바꾸면 Gradle이 다시 돌리지 않으므로 `--rerun`). 그림은 `next/build/outputs/ui-screens/pc_<창>_<샷>.png`.
+- **그림용 손잡이가 main 코드에 들어 있어 이 브랜치는 main에 합치지 않음**: `look/Glass.kt`의 `GlassMock`(유리 뒤에 미리 흐린 그림), `browse/Frame.kt`의 `PcMock`(화면 좌우 여백, 기기 이름),
+  `PlayerOutputs.kt`(이 기기 이름을 "이 PC"로), `ui/Plateau.kt`의 `glowFace`를 `internal`로.
+- 넓은 창 세 방향: 1 지금 태블릿 배치 그대로(새 코드 없음) / 2 왼쪽 메뉴 + 오른쪽 플레이어(추천: 커버·거울·플라토 한 모양이 그대로, 새로 만들 것은 왼쪽 메뉴뿐) /
+  3 왼쪽 메뉴 + 아래 재생 줄(플라토가 한 줄짜리 다른 모양이 됨). 좁은 창(840 미만)은 휴대폰 화면 그대로. 미니 창은 카드(320×470, 실제 플레이어)와 한 줄(460×96).
+- 그림의 왼쪽 메뉴, 아래 재생 줄, 미니 창 한 줄은 앱에 없는 것이라 테스트 안에서 앱의 부품으로 짠 것. 유리 흐림은 흉내, 가사는 지어낸 예시 문장.
+- 알게 된 것: 지금 플레이어 화면은 440×140, 520×200, 340×340, 600×300 같은 아주 작은 창에서는 겹쳐서 쓸 수 없음(320×440 이상의 세로 모양만 됨). 미니 창 한 줄은 따로 만들어야 함.
+- 묶음과 설명: `/mnt/project-files/pc-design/`(0~5번 그림, `shots/`, `src/`). 사용자에게 넓은 창 방향을 물음(추천 2). 답은 이 아래에 적음.
+
 ## 3.9.0 테스트 빌드: 합친 것 (2026-12-22, 브랜치 `claude/project-thread-4ap90z`)
 
 - 정식 3.8.3(main `6d384fd`) 위에: 새 검색 화면 S2, 바형 화면의 HERO 자리(`4fcb46b`)(아래 두 절). 테스트용 빌드일 뿐이고, 배포는 사용자가 말할 때.
