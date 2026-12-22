@@ -1346,7 +1346,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.meltRight(right: Fl
         c.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, right + 1f, size.height), androidx.compose.ui.graphics.Paint())
         clipRect(right = right + 1f) { block() }
         drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(*MELT_STOPS, startX = end - w, endX = end),
-            topLeft = androidx.compose.ui.geometry.Offset(end - w, 0f), size = androidx.compose.ui.geometry.Size(w + 2f, size.height),
+            // (3.7.3: well past the layer's own edge: at a fraction of a pixel (375dp = 937.5px on the 폴드 울트라) the layer's
+            // last column of pixels stayed unmelted, a light line down the seam)
+            topLeft = androidx.compose.ui.geometry.Offset(end - w, 0f), size = androidx.compose.ui.geometry.Size(w + 4f, size.height),
             blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
         c.restore()
     }

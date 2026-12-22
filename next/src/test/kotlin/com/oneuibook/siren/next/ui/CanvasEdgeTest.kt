@@ -177,6 +177,9 @@ class CanvasEdgeLyricsTest : CanvasEdge() {
         val rows = (690 * 2.5f).toInt()..(700 * 2.5f).toInt()
         val across = (340..420 step 8).map { x -> mean(b, (x * 2.5f).toInt()..(x * 2.5f).toInt() + 4, rows) }
         for (i in 1 until across.size) assertTrue("no stripe at the seam: $across", across[i] <= across[0] + 6f)
+        // (nor a line one pixel wide in it: each column of pixels no lighter than the one before)
+        val fine = ((360 * 2.5f).toInt()..(395 * 2.5f).toInt()).map { x -> mean(b, x..x, rows) }
+        for (i in 1 until fine.size) assertTrue("no line at the seam, pixel $i: ${fine[i - 1]} → ${fine[i]}", fine[i] <= fine[i - 1] + 3f)
         val words = mean(b, (440 * 2.5f).toInt()..(700 * 2.5f).toInt(), rows)
         assertEquals("the lyrics' side is not veiled past the seam", words, across.last(), 3f)
     }
