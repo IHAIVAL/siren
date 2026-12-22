@@ -23,6 +23,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -30,6 +31,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLDecoder
+import java.net.URLStreamHandler
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 
@@ -51,6 +57,26 @@ class SearchPeekPageTest {
 
     private fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
     private fun textsOf(n: SemanticsNode): List<String> = all(n).flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { t -> t.text } }
+
+    /** What Google's suggest feed answers, by the letters typed; everything else on the network answers 404. */
+    private val suggests = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    // (3.9.0, CI run 174: the feed answers for real there and is blocked in the cloud, so what the page listed for "V"
+    // was not the same in both)
+    @Before fun fixedNetwork() = URL.setURLStreamHandlerFactory { protocol ->
+        if (protocol != "https" && protocol != "http") null
+        else object : URLStreamHandler() {
+            override fun openConnection(u: URL) = object : HttpURLConnection(u) {
+                private val q = URLDecoder.decode(u.query.orEmpty().substringAfterLast("&q=", ""), "UTF-8")
+                private val found = suggests[q].takeIf { u.host == "suggestqueries.google.com" }
+                override fun connect() {}
+                override fun disconnect() {}
+                override fun usingProxy() = false
+                override fun getResponseCode() = if (found != null) 200 else 404
+                override fun getInputStream() = JSONArray().put(q).put(JSONArray(found ?: throw IOException("404"))).toString().byteInputStream()
+            }
+        }
+    }
 
     @Test fun typingShowsTopResultsAfterAPauseAndEnterUsesTheSameAnswer() {
         val f = Fixtures("search_peek")
@@ -93,8 +119,8 @@ class SearchPeekPageTest {
         }
         fun card() = nodes().count { it.config.getOrNull(SemanticsProperties.TestTag) == TAG_TOP_CARD }
         fun says(n: SemanticsNode, what: String) = all(n).any { what in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
-        // the row with [t] that wears [mark]'s source: on CI Google's suggestions answer for real, and a suggestion of the
-        // same name sits above the rows (a suggestion searches, it doesn't play)
+        // the row with [t] that wears [mark]'s source: a suggestion of the same name sits above the rows (a suggestion
+        // searches, it doesn't play)
         fun tapOf(mark: String, t: String) {
             val n = nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null && t in textsOf(it) && says(it, mark) }.minByOrNull { all(it).size }
             assertTrue("no \"$t\" of $mark on the page: ${texts()}", n != null)
@@ -103,8 +129,16 @@ class SearchPeekPageTest {
         }
         settle()
 
-        // one Latin letter: the typed term as a suggestion row, nothing asked
+        // one Latin letter, no suggestions: the typed term as a suggestion row, nothing asked
         assertTrue("the typed term is the first suggestion: ${texts()}", "V" in texts())
+        assertEquals("one letter is not asked", emptyList<String>(), searches())
+
+        // two suggestions besides the typed term (it is in the field already, S2): those two rows and not the term
+        suggests["v"] = listOf("v", "vaundy", "v love me again", "victoria")
+        m.search.type("v")
+        settle()
+        assertTrue("the first two suggestions: ${texts()}", "vaundy" in texts() && "v love me again" in texts() && "victoria" !in texts())
+        assertFalse("not the typed term again: ${texts()}", "v" in texts())
         assertEquals("one letter is not asked", emptyList<String>(), searches())
 
         // a term typed over before the pause is never asked; the one left is asked once, after the pause
@@ -134,7 +168,8 @@ class SearchPeekPageTest {
         assertTrue("the full results: ${texts()}", card() == 1 && "怪獣の花唄" in texts())
         assertEquals("the preview's answer is used again", 1, searches().size)
 
-        // all: this device's songs at once, each row with its source's mark
+        // all: this device's songs at once, each row with its source's mark (a suggestion has the song's very name)
+        suggests["踊"] = listOf("踊り子", "踊り子 vaundy")
         m.search.pick(SearchScope.ALL)
         m.search.type("踊")
         step(); step()
