@@ -1,11 +1,11 @@
 package com.oneuibook.siren.next.lyrics
 
+import com.oneuibook.siren.next.core.ffi.lyricsRules
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.Source
 import com.oneuibook.siren.next.state.Track
 import com.oneuibook.siren.next.state.TrackId
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -112,7 +112,7 @@ class LyricsLookupTest {
         val s = LyricsStore(dir, io, { _, _ -> asked++; lyr("yure.me · " + AppleTtml.NAME) })
         s.follow(state())
         drain(io)
-        assertEquals("laid again under rule ${LyricsStore.RULES}", 1, asked)
+        assertEquals("laid again under rule ${lyricsRules()}", 1, asked)
         val s2 = LyricsStore(dir, io, { _, _ -> asked++; lyr("x") })
         s2.follow(state())
         drain(io)
@@ -130,7 +130,7 @@ class LyricsLookupTest {
         for (src in listOf("Bugs · LRCLIB", "Bugs")) {
             val dir = Files.createTempDirectory("lyr_bugs").toFile()
             val io = Executors.newSingleThreadExecutor()
-            keptFile(dir, t.id).writeText(org.json.JSONObject().put("at", System.currentTimeMillis()).put("r", LyricsStore.RULES)
+            keptFile(dir, t.id).writeText(org.json.JSONObject().put("at", System.currentTimeMillis()).put("r", lyricsRules())
                 .put("lyrics", LyricsJson.to(lyr(src))).toString())
             var asked = 0
             LyricsStore(dir, io, { _, _ -> asked++; lyr("Namuwiki · LRCLIB") }).follow(state())
@@ -138,7 +138,16 @@ class LyricsLookupTest {
             assertEquals(src, 1, asked)
             io.shutdown(); dir.deleteRecursively()
         }
-        assertFalse("other sources are kept", LyricsStore.fromBugs("Web · LRCLIB"))
+        // (other sources are kept)
+        val dir = Files.createTempDirectory("lyr_bugs").toFile()
+        val io = Executors.newSingleThreadExecutor()
+        keptFile(dir, t.id).writeText(org.json.JSONObject().put("at", System.currentTimeMillis()).put("r", lyricsRules())
+            .put("lyrics", LyricsJson.to(lyr("Web · LRCLIB"))).toString())
+        var asked = 0
+        LyricsStore(dir, io, { _, _ -> asked++; null }).follow(state())
+        drain(io)
+        assertEquals("other sources are kept", 0, asked)
+        io.shutdown(); dir.deleteRecursively()
     }
 
     // ---------------------------------------------------------------- item 18 (가사 매칭 속도)

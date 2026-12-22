@@ -525,6 +525,9 @@ version = "0.3.0"
 dependencies = [
  "siren-lyrics",
  "siren-match",
+ "siren-store",
+ "siren-sync",
+ "siren-text",
  "uniffi",
 ]
 

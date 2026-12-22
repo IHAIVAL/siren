@@ -20,4 +20,7 @@ required-features = ["bindgen"]
 [dependencies]
 siren-lyrics = { workspace = true }
 siren-match = { workspace = true }
+siren-store = { workspace = true }
+siren-sync = { workspace = true }
+siren-text = { workspace = true }
 uniffi = { workspace = true }

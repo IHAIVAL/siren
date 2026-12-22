@@ -1,6 +1,8 @@
 package com.oneuibook.siren.next.lyrics
 
-import org.json.JSONObject
+import com.oneuibook.siren.next.core.ffi.Translation
+import com.oneuibook.siren.next.core.ffi.TranslationFile
+import com.oneuibook.siren.next.core.wire
 import java.io.File
 
 /**
@@ -16,71 +18,25 @@ object TransMemory {
     const val MAX = 6000
     const val FILE = "lyrics_trans_mem.json"
     private val lock = Any()
-    /** Insertion order = age (a hit moves the line to the end). */
-    private var map: LinkedHashMap<String, String>? = null
+    /** The lines and their file (core/siren-lyrics, memory.rs); null: not read yet. */
+    private var kept: TranslationFile? = null
     /** Set by the app (files/[FILE]); null: nothing is kept (tests that don't set it). */
     @Volatile var file: File? = null
+        set(f) = synchronized(lock) { field = f; kept = null }
 
-    private fun key(engine: String, target: String, text: String) = engine + "\u0001" + target + "\u0001" + text
-
-    private fun loaded(): LinkedHashMap<String, String> {
-        map?.let { return it }
-        val m = LinkedHashMap<String, String>()
-        try {
-            val f = file
-            if (f != null && f.exists()) {
-                val o = JSONObject(f.readText(Charsets.UTF_8))
-                val it = o.keys()
-                while (it.hasNext()) { val k = it.next(); m[k] = o.optString(k) }
-            }
-        } catch (_: Exception) { m.clear() }
-        map = m
-        return m
-    }
+    private fun open(): TranslationFile = synchronized(lock) { kept ?: TranslationFile.open(file?.path?.wire(), MAX.toUInt()).also { kept = it } }
 
     /** The translation kept for [text], or null. */
-    fun get(engine: String, target: String, text: String): String? = synchronized(lock) {
-        val m = loaded()
-        val k = key(engine, target, text)
-        val v = m.remove(k) ?: return null
-        m[k] = v
-        v
-    }
+    fun get(engine: String, target: String, text: String): String? = open().get(engine.wire(), target.wire(), text.wire())
 
     /** Keeps [pairs] (text → translation) and writes the file once. */
-    fun putAll(engine: String, target: String, pairs: Map<String, String>) {
-        if (pairs.isEmpty()) return
-        synchronized(lock) {
-            val m = loaded()
-            for ((t, tr) in pairs) {
-                if (tr.isBlank()) continue
-                val k = key(engine, target, t)
-                m.remove(k)
-                m[k] = tr
-            }
-            while (m.size > MAX) m.remove(m.keys.first())
-            save(m)
-        }
-    }
+    fun putAll(engine: String, target: String, pairs: Map<String, String>) =
+        open().put(engine.wire(), target.wire(), pairs.map { (t, tr) -> Translation(t.wire(), tr.wire()) })
 
-    fun clear() = synchronized(lock) {
-        map = LinkedHashMap()
-        try { file?.delete() } catch (_: Exception) {}
-    }
+    fun clear() = open().clear()
 
     /** Forget what was read, so the next call reads the file again (a settings backup put in, tests). */
-    fun reload() = synchronized(lock) { map = null }
+    fun reload() = synchronized(lock) { kept = null }
 
-    fun size(): Int = synchronized(lock) { loaded().size }
-
-    private fun save(m: Map<String, String>) {
-        try {
-            val f = file ?: return
-            val o = JSONObject()
-            for ((k, v) in m) o.put(k, v)
-            val tmp = File(f.parentFile, "$FILE.tmp")
-            tmp.writeText(o.toString(), Charsets.UTF_8)
-            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
-        } catch (_: Exception) {}
-    }
+    fun size(): Int = open().size().toInt()
 }

@@ -3,6 +3,8 @@ package com.oneuibook.siren.next.settings
 import android.content.SharedPreferences
 import android.util.JsonReader
 import android.util.JsonToken
+import com.oneuibook.siren.next.core.ffi.fileMerge
+import com.oneuibook.siren.next.core.wire
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -158,16 +160,7 @@ class SettingsBackup(
     private fun shared(name: String, text: String) {
         val dir = filesDir ?: return
         if (name !in SHARED || text.length > MAX_FILE_CHARS) return
-        val o = runCatching { JSONObject(text) }.getOrNull() ?: return
-        val target = File(dir, name)
-        runCatching {
-            val mine = runCatching { if (target.isFile) JSONObject(target.readText()) else JSONObject() }.getOrDefault(JSONObject())
-            for (k in o.keys()) mine.put(k, o.get(k))
-            dir.mkdirs()
-            val tmp = File(dir, "$name.part")
-            tmp.writeText(mine.toString())
-            if (!tmp.renameTo(target)) tmp.delete()
-        }
+        if (!fileMerge(File(dir, name).absolutePath.wire(), text.wire())) return
         if (name == com.oneuibook.siren.next.lyrics.LyricsTitle.FILE) com.oneuibook.siren.next.lyrics.LyricsTitle.reload()
         if (name == com.oneuibook.siren.next.lyrics.TransMemory.FILE) com.oneuibook.siren.next.lyrics.TransMemory.reload()
     }

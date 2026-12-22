@@ -82,7 +82,7 @@ class LyricsTitleTest {
         val n = asked
         assertNull(LyricsTitle.resolve("s1", "Ibara", "Ado", 200_000L))
         assertEquals("not asked again", n, asked)
-        t += LyricsTitle.NONE_TTL_MS + 1
+        t += 14L * 24 * 3600 * 1000 + 1
         assertNull(LyricsTitle.cached("s1"))
         LyricsTitle.resolve("s1", "Ibara", "Ado", 200_000L)
         assertTrue(asked > n)

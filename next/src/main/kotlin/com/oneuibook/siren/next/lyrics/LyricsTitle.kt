@@ -1,14 +1,13 @@
 package com.oneuibook.siren.next.lyrics
 
 import com.oneuibook.siren.next.core.ffi.GeniusHit
+import com.oneuibook.siren.next.core.ffi.TitleFile
 import com.oneuibook.siren.next.core.ffi.titleIsJapanese
 import com.oneuibook.siren.next.core.ffi.titleIsLatinOnly
 import com.oneuibook.siren.next.core.ffi.titleOwn
 import com.oneuibook.siren.next.core.ffi.titleOwnInGenius
 import com.oneuibook.siren.next.core.ffi.titleReadsSame
 import com.oneuibook.siren.next.core.wire
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 import com.oneuibook.siren.next.core.ffi.Found
 
@@ -19,26 +18,27 @@ import com.oneuibook.siren.next.core.ffi.Found
  *  1. Genius (when it is on): its song titles are written "原題 (Romanized)"; the part in brackets must be this title.
  *  2. NetEase, then QQ Music: a song by the same artist whose title is in kana or kanji, and either reads the same as this
  *     title (kana and romaji both turned into Hangul, [Romaji]) or is as long as this recording (within 2 s).
- * A song none of them knows is remembered as "none" for [NONE_TTL_MS], then asked again.
+ * A song none of them knows is remembered as "none" for two weeks, then asked again.
  *
  * Used by Namuwiki (the own-script title first), the web search and YouTube's (search words), the lyric-video reading,
  * and the link sheet's Namuwiki article guess.
  */
 object LyricsTitle {
-    const val NONE_TTL_MS = 14L * 24 * 3600 * 1000
     const val FILE = "lyrics_titles.json"
 
     /** Where the titles are asked: set by the app. */
     class Lookup(val genius: Genius?, val geniusOn: () -> Boolean, val netease: SyncProvider?, val qq: SyncProvider?)
 
+    private val lock = Any()
     /** The remembered titles' file (the app's files folder); null: nothing kept (tests that don't care). */
     @Volatile var file: File? = null
+        set(f) = synchronized(lock) { field = f; kept = null }
     @Volatile var lookup: Lookup? = null
     @Volatile var now: () -> Long = System::currentTimeMillis
 
-    private val lock = Any()
-    /** id → [title, source] or ["", time] for none. */
-    private var map: HashMap<String, Array<String>>? = null
+    /** The titles and their file (core/siren-lyrics, memory.rs); null: not read yet. */
+    private var kept: TitleFile? = null
+    private fun open(): TitleFile = synchronized(lock) { kept ?: TitleFile.open(file?.path?.wire()).also { kept = it } }
 
     /** A title worth looking up: only Latin letters (and digits, spaces, punctuation). */
     fun isLatinOnly(title: String?): Boolean = titleIsLatinOnly(title.wire())
@@ -46,24 +46,13 @@ object LyricsTitle {
     fun isJapaneseTitle(s: String?): Boolean = titleIsJapanese(s.wire())
 
     /** The remembered title, null when not looked up yet (or "none" has expired), "" when there is none. */
-    fun cached(trackId: String?): String? {
-        if (trackId.isNullOrEmpty()) return null
-        synchronized(lock) {
-            val e = loaded()[trackId] ?: return null
-            if (e[0].isNotEmpty()) return e[0]
-            val at = e.getOrNull(1)?.toLongOrNull() ?: 0L
-            return if (now() - at < NONE_TTL_MS) "" else null
-        }
-    }
+    fun cached(trackId: String?): String? = if (trackId.isNullOrEmpty()) null else open().get(trackId.wire(), now())
 
     /** The remembered own-script title, or null (none, or not looked up yet). */
     fun known(trackId: String?): String? = cached(trackId)?.ifEmpty { null }
 
     /** Where the remembered title came from ("Genius", "NetEase", "QQ Music"). */
-    fun cachedSource(trackId: String?): String? = synchronized(lock) {
-        val e = loaded()[trackId ?: return null] ?: return null
-        if (e[0].isEmpty()) null else e.getOrNull(1)
-    }
+    fun cachedSource(trackId: String?): String? = trackId?.let { open().source(it.wire()) }
 
     /**
      * Looks the title up (worker thread) and remembers the answer. Null when nothing matched. Only for a Latin title;
@@ -95,7 +84,7 @@ object LyricsTitle {
             log?.append("title lookup: no answer (" + e.message + ")\n")
             return null   // not remembered: no answer is not "none"
         }
-        remember(trackId, found, src)
+        open().put(trackId.wire(), found?.wire(), src, now())
         log?.append("title: " + clean + " → " + (found ?: "not found") + (if (found != null) " ($src)" else "") + "\n")
         return found
     }
@@ -115,40 +104,8 @@ object LyricsTitle {
         titleOwnInGenius(artist.wire(), title.wire(), hits.map { GeniusHit(it.title.wire(), it.artists.wire(), it.translation) })
 
     /** Read again from the file next time (a backup was put in). */
-    fun reload() { synchronized(lock) { map = null } }
+    fun reload() = synchronized(lock) { kept = null }
 
     /** Settings > Lyrics' "가사 캐시 비우기": the remembered titles go too. */
-    fun clear() {
-        synchronized(lock) {
-            map = HashMap()
-            runCatching { file?.delete() }
-        }
-    }
-
-    private fun loaded(): HashMap<String, Array<String>> {
-        map?.let { return it }
-        val m = HashMap<String, Array<String>>()
-        runCatching {
-            val f = file
-            if (f != null && f.isFile) {
-                val o = JSONObject(f.readText())
-                for (k in o.keys()) {
-                    val a = o.optJSONArray(k) ?: continue
-                    m[k] = arrayOf(a.optString(0, ""), a.optString(1, ""))
-                }
-            }
-        }
-        map = m
-        return m
-    }
-
-    private fun remember(id: String, title: String?, src: String) = synchronized(lock) {
-        val m = loaded()
-        m[id] = if (title != null) arrayOf(title, src) else arrayOf("", now().toString())
-        runCatching {
-            val o = JSONObject()
-            for ((k, v) in m) o.put(k, JSONArray().put(v[0]).put(v[1]))
-            file?.let { it.parentFile?.mkdirs(); it.writeText(o.toString()) }
-        }
-    }
+    fun clear() = open().clear()
 }

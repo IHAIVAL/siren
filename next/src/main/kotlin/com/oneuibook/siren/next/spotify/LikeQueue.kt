@@ -1,7 +1,11 @@
 package com.oneuibook.siren.next.spotify
 
 import android.content.SharedPreferences
-import org.json.JSONObject
+import com.oneuibook.siren.next.core.ffi.WaitingLike
+import com.oneuibook.siren.next.core.ffi.waitingLikes
+import com.oneuibook.siren.next.core.ffi.waitingLikesPut
+import com.oneuibook.siren.next.core.ffi.waitingLikesSent
+import com.oneuibook.siren.next.core.wire
 
 /**
  * The plateau ♡'s likes waiting for Spotify's request limit (old Player.queueLike / pendingLike / flushLikes, user
@@ -30,19 +34,21 @@ class LikeQueue(
     private val lock = Any()
     private var scheduled = false
 
-    private fun read(): JSONObject = runCatching { JSONObject(prefs.getString(PREF, "{}") ?: "{}") }.getOrDefault(JSONObject())
+    /** (how the text is read and changed: core/siren-sync, sending.rs) */
+    private fun text(): String = prefs.getString(PREF, null).wire()
+    private fun write(text: String) = prefs.edit().putString(PREF, text).apply()
 
     /** The like waiting for [id] (true like, false unlike), or null. */
-    fun pending(id: String): Boolean? = synchronized(lock) { read().let { if (it.has(id)) it.optBoolean(id) else null } }
+    fun pending(id: String): Boolean? = all()[id]
 
     /** Every like waiting, in the order kept. */
-    fun all(): Map<String, Boolean> = synchronized(lock) { read().let { o -> o.keys().asSequence().associateWith { o.optBoolean(it) } } }
+    fun all(): Map<String, Boolean> = synchronized(lock) { waitingLikes(text()).associate { it.id to it.on } }
 
     fun limited(): Boolean = waitMs() > 0
 
     /** Keeps [id]'s like ([now]) to send later, says so when [say], and sends it once the limit lifts. */
     fun add(id: String, now: Boolean, say: Boolean) {
-        synchronized(lock) { val o = read(); o.remove(id); o.put(id, now); prefs.edit().putString(PREF, o.toString()).apply() }
+        synchronized(lock) { write(waitingLikesPut(text(), id.wire(), now)) }
         if (say) {
             val left = waitMs()
             tell(if (left > 60 * 60_000L) maxOf(1L, Math.round(left / 3_600_000.0)) else null)
@@ -53,7 +59,7 @@ class LikeQueue(
     /** Sends the waiting likes after the limit (at once when there is none); called at start too. */
     fun schedule() {
         synchronized(lock) {
-            if (scheduled || read().length() == 0) return
+            if (scheduled || all().isEmpty()) return
             scheduled = true
         }
         later(waitMs() + AFTER_MS) { synchronized(lock) { scheduled = false }; flush() }
@@ -78,12 +84,8 @@ class LikeQueue(
                 catch (e: ApiError) { if (e.code == 429) { again = true; break } }
                 catch (_: Exception) {}
             }
-            synchronized(lock) {
-                // (only what was sent as it is now: a like changed again meanwhile stays waiting)
-                val cur = read()
-                for (id in done) if (cur.has(id) && cur.optBoolean(id) == o[id]) cur.remove(id)
-                prefs.edit().putString(PREF, cur.toString()).apply()
-            }
+            // (only what was sent as it is now: a like changed again meanwhile stays waiting)
+            synchronized(lock) { write(waitingLikesSent(text(), done.map { WaitingLike(it.wire(), o.getValue(it)) })) }
             if (done.isNotEmpty()) sentSome()
             if (again) schedule()
         }

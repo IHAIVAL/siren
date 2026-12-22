@@ -14,7 +14,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.Executors
@@ -165,7 +164,7 @@ class LyricsPickTest {
         assertEquals(LyricsFor.None, store.lyrics.value[t2.id])
         assertEquals(2, asks)
         // a new store (app restart) reads the disk; "none" is asked again after a day
-        clock = LyricsStore.NONE_KEEP_MS + 1
+        clock = 24L * 3600 * 1000 + 1
         val again = LyricsStore(dir, Now, find) { clock }
         again.follow(s)
         assertEquals(got, again.lyrics.value[t1.id])

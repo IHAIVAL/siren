@@ -27,8 +27,6 @@ import java.util.zip.ZipInputStream
  * nothing.
  */
 object SpotifyHistory {
-    /** A play counts from this long (Spotify's own count of a stream); every play's time adds to the time listened. */
-    const val MIN_PLAY_MS = 30_000L
     /** Ids of songs only known by name (the short history, nothing else naming them): "spotifyname:artist — title". */
     const val NAME_PREFIX = "spotifyname:"
 

@@ -1,5 +1,13 @@
 package com.oneuibook.siren.next.lyrics
 
+import com.oneuibook.siren.next.core.ffi.Pick
+import com.oneuibook.siren.next.core.ffi.Pin
+import com.oneuibook.siren.next.core.ffi.lyricsPin
+import com.oneuibook.siren.next.core.ffi.lyricsPinPut
+import com.oneuibook.siren.next.core.ffi.lyricsPinPutRaw
+import com.oneuibook.siren.next.core.ffi.lyricsPinRaw
+import com.oneuibook.siren.next.core.ffi.lyricsPinned
+import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.state.Track
 import org.json.JSONObject
 import java.io.File
@@ -7,6 +15,7 @@ import java.security.MessageDigest
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
+import com.oneuibook.siren.next.core.ffi.Fill as CoreFill
 
 /**
  * Lyrics the user picked for a song, and "no lyrics for this song" (old LyricsPin). Kept in the app's own files folder,
@@ -37,43 +46,24 @@ class LyricsPins(private val dir: File, private val now: () -> Long = System::cu
         val h = MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         return File(dir, "$h.json")
     }
+    private fun path(key: String) = file(key).path.wire()
 
     fun has(key: String): Boolean = file(key).isFile
 
     /** What the song shows when it is linked by hand: its lyrics, or none; null when nothing is linked. */
     fun shown(key: String): LyricsFor? = read(key)?.let { e -> e.lyrics?.takeIf { !e.none }?.let { LyricsFor.Found(it) } ?: LyricsFor.None }
 
-    fun read(key: String): Entry? = runCatching {
-        val f = file(key)
-        if (!f.isFile) return null
-        val o = JSONObject(f.readText())
-        if (o.optString("id") != key) return null
-        val p = o.optJSONObject("pin") ?: return null
-        val provider = p.optString("provider")
-        val l = o.optJSONObject("lyrics")?.let { LyricsJson.from(it) }?.takeIf { it.lines.isNotEmpty() }
-        if (provider != NONE && l == null) return null
-        val sc = o.optJSONObject("sync")?.let {
-            LyricsCand(it.optString("provider"), it.optString("id"), it.optString("title"), it.optString("artist"), it.optLong("durationMs"), true)
-        }
-        val sl = o.optJSONObject("syncLyrics")?.let { runCatching { LyricsJson.from(it) }.getOrNull() }
-        val fl = o.optJSONObject("fill")?.let {
-            Fill(it.optString("provider"), it.optString("id"), it.optString("label"), if (it.has("text")) it.optString("text") else null)
-        }
-        Entry(provider, p.optString("id"), p.optString("title"), p.optString("artist"), p.optLong("durationMs"), if (provider == NONE) null else l, sc, sl, fl)
-    }.getOrNull()
+    /** (the file: core/siren-lyrics, kept.rs) */
+    fun read(key: String): Entry? = lyricsPin(path(key), key.wire())?.let { p ->
+        Entry(p.picked.provider, p.picked.id, p.picked.title, p.picked.artist, p.picked.durationMs, p.lyrics?.app(),
+            p.sync?.let { LyricsCand(it.provider, it.id, it.title, it.artist, it.durationMs, true) }, p.syncLyrics?.app(),
+            p.fill?.let { Fill(it.provider, it.id, it.label, it.text) })
+    }
 
-    fun write(key: String, e: Entry): Boolean = runCatching {
-        dir.mkdirs()
-        val o = JSONObject().put("id", key)
-            .put("pin", JSONObject().put("provider", e.provider).put("id", e.id).put("title", e.title).put("artist", e.artist)
-                .put("durationMs", e.durationMs).put("at", now()))
-        e.lyrics?.let { o.put("lyrics", LyricsJson.to(it)) }
-        e.sync?.let { o.put("sync", JSONObject().put("provider", it.provider).put("id", it.id).put("title", it.title).put("artist", it.artist).put("durationMs", it.durationMs)) }
-        e.syncLyrics?.let { o.put("syncLyrics", LyricsJson.to(it)) }
-        e.fill?.let { f -> o.put("fill", JSONObject().put("provider", f.provider).put("id", f.id).put("label", f.label).also { j -> f.text?.let { j.put("text", it) } }) }
-        file(key).writeText(o.toString())
-        true
-    }.getOrDefault(false).also { if (it) changed?.invoke(key) }
+    fun write(key: String, e: Entry): Boolean = lyricsPinPut(path(key), key.wire(), Pin(
+        Pick(e.provider.wire(), e.id.wire(), e.title.wire(), e.artist.wire(), e.durationMs), e.lyrics?.wire(),
+        e.sync?.let { Pick(it.provider.wire(), it.id.wire(), it.title.wire(), it.artist.wire(), it.durationMs) }, e.syncLyrics?.wire(),
+        e.fill?.let { CoreFill(it.provider.wire(), it.id.wire(), it.label.wire(), it.text?.wire()) }), now()).also { if (it) changed?.invoke(key) }
 
     fun writeNone(key: String): Boolean = write(key, Entry(NONE, "", "", "", 0, null))
 
@@ -82,28 +72,15 @@ class LyricsPins(private val dir: File, private val now: () -> Long = System::cu
     // ---- Siren 링크 L3b: the Drive sync's side
 
     /** The song's link file as it is kept (null: none, or not this song's). */
-    fun raw(key: String): JSONObject? = runCatching {
-        val f = file(key)
-        if (!f.isFile) return null
-        JSONObject(f.readText()).takeIf { it.optString("id") == key }
-    }.getOrNull()
+    fun raw(key: String): JSONObject? = lyricsPinRaw(path(key), key.wire())?.let { JSONObject(it) }
 
     /** Another device's link for the song, kept as it came ([raw] gives it back); null takes it away. Not [changed]. */
     fun putRaw(key: String, o: JSONObject?) {
-        runCatching {
-            if (o == null) { file(key).delete(); return }
-            if (o.optString("id") != key) return
-            dir.mkdirs()
-            val f = file(key)
-            val tmp = File(dir, f.name + ".tmp")
-            tmp.writeText(o.toString())
-            if (!tmp.renameTo(f)) { f.writeText(o.toString()); tmp.delete() }
-        }
+        if (o == null) file(key).delete() else lyricsPinPutRaw(path(key), key.wire(), o.toString().wire())
     }
 
     /** Every song linked here (the first sync reads them all). */
-    fun keys(): List<String> = (dir.listFiles { f -> f.isFile && f.name.endsWith(".json") } ?: emptyArray())
-        .mapNotNull { f -> runCatching { JSONObject(f.readText()).optString("id").takeIf { it.isNotEmpty() } }.getOrNull() }
+    fun keys(): List<String> = lyricsPinned(dir.path.wire())
 
     companion object {
         const val NONE = "none"

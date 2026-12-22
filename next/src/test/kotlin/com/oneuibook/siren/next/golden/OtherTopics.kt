@@ -1,5 +1,6 @@
 package com.oneuibook.siren.next.golden
 
+import com.oneuibook.siren.next.core.ffi.SendingFile
 import com.oneuibook.siren.next.link.LinkCode
 import com.oneuibook.siren.next.link.LinkHand
 import com.oneuibook.siren.next.link.LinkSession
@@ -20,7 +21,6 @@ import com.oneuibook.siren.next.spotify.SdkState
 import com.oneuibook.siren.next.spotify.SpotifyApi
 import com.oneuibook.siren.next.spotify.SpotifyMapping
 import com.oneuibook.siren.next.spotify.SpotifyOpenMap
-import com.oneuibook.siren.next.spotify.SpotifySync
 import com.oneuibook.siren.next.spotify.UpNext
 import com.oneuibook.siren.next.state.PlayContext
 import com.oneuibook.siren.next.state.Playback
@@ -100,9 +100,11 @@ internal val syncTopics = listOf(
     Calls("sync/shared-playlist-file", "UnifiedPlaylists.Playlist.fromJson, toJson (one item of unified_playlists_v1.json)") {
         UnifiedPlaylists.Playlist.fromJson(it.getJSONObject("json"))?.let { p -> mapOf("playlist" to p, "json" to p.toJson(), "cover" to p.coverArt()) }
     },
-    Calls("sync/liked-queue-file", "SpotifySync.State.from, toJson, pending") {
-        val s = SpotifySync.State.from(it.optJSONObject("json"))
-        mapOf("json" to s.toJson(), "pending" to s.pending())
+    Calls("sync/liked-queue-file", "SpotifySync's file read, and as it is written; pending") {
+        val dir = File(RuntimeEnvironment.getApplication().cacheDir, "golden-sending").apply { deleteRecursively(); mkdirs() }
+        it.optJSONObject("json")?.let { o -> File(dir, "spotify_sync_v1.json").writeText(o.toString()) }
+        val f = SendingFile.open(dir.path)
+        mapOf("json" to JSONObject(f.json()), "pending" to f.pending().toInt())
     },
     Calls("sync/lyric-link-merge", "LyricDocs.merge (a with b, and b with a)") { o ->
         // (the merge reads its two arguments only: the stores behind it stay empty)

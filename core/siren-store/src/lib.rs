@@ -3,10 +3,14 @@
 //! over ([Kept::read]).
 
 use siren_text::json::{self, Value};
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::sync::mpsc::{self, Sender};
+use std::thread;
 
 /// How many broken copies of one file are put aside before the last of them is written over.
 const BROKEN_KEPT: usize = 5;
@@ -80,7 +84,8 @@ impl Kept {
         self.whole(&String::from_utf8_lossy(&b))
     }
 
-    /// The file's new text, on the disk when this returns. On an error the file is what it was.
+    /// The file's new text, there for every reader when this returns (also after the app is killed) and on the disk soon
+    /// after ([swap_in]). On an error the file is what it was.
     pub fn write(&mut self, text: &str) -> io::Result<()> {
         if self.broken {
             self.put_aside()?;
@@ -121,20 +126,66 @@ impl Kept {
     }
 }
 
-/// [path]'s text swapped for [text]: written beside it first, so it is the old one or the new one, never a part. [now]:
-/// it is on the disk when this returns (a cache's file need not be).
-pub fn swap_in(path: &Path, text: &str, now: bool) -> io::Result<()> {
+/// [path]'s text swapped for [text]: written beside it first, so it is the old one or the new one, never a part. [flush]:
+/// it is brought to the disk right after, without waiting for it: a like is tapped on the screen's own thread (a cache's
+/// file is left to the system).
+pub fn swap_in(path: &Path, text: &str, flush: bool) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
     let tmp = with(path, ".tmp");
     let mut f = File::create(&tmp)?;
     f.write_all(text.as_bytes())?;
-    if now {
-        f.sync_data()?;
+    fs::rename(&tmp, path)?;
+    if flush {
+        flush_soon(f);
     }
-    drop(f);
-    fs::rename(&tmp, path)
+    Ok(())
+}
+
+/// [f] to the disk, on a thread of its own; here when there is none.
+fn flush_soon(f: File) {
+    static FLUSHER: OnceLock<Option<Sender<File>>> = OnceLock::new();
+    let to = FLUSHER.get_or_init(|| {
+        let (to, files) = mpsc::channel::<File>();
+        thread::Builder::new()
+            .name("siren-flush".into())
+            .spawn(move || {
+                for f in files {
+                    let _ = f.sync_data();
+                }
+            })
+            .ok()
+            .map(|_| to)
+    });
+    let left = match to {
+        Some(to) => to.send(f).err().map(|e| e.0),
+        None => Some(f),
+    };
+    if let Some(f) = left {
+        let _ = f.sync_data();
+    }
+}
+
+/// The names in the JSON object [text] put into the object in [path], over the same ones there. False: [text] is no object,
+/// or it was not written.
+pub fn merge(path: &Path, text: &str) -> bool {
+    let Ok(Value::Object(new)) = json::object(text) else {
+        return false;
+    };
+    let mut file = Kept::object(path);
+    let mut all = match file.read() {
+        Some(Value::Object(o)) => o,
+        _ => Vec::new(),
+    };
+    let places: HashMap<String, usize> = all.iter().enumerate().map(|(i, (k, _))| (k.clone(), i)).collect();
+    for (k, v) in new {
+        match places.get(&k) {
+            Some(i) => all[*i].1 = v,
+            None => all.push((k, v)),
+        }
+    }
+    file.write(&Value::Object(all).written()).is_ok()
 }
 
 fn with(path: &Path, end: &str) -> PathBuf {
@@ -253,6 +304,14 @@ mod tests {
         // empty: nothing to put aside
         fs::write(&p, "").unwrap();
         assert_eq!((read(&mut k), k.is_broken()), (None, false));
+    }
+
+    #[test]
+    fn names_are_put_over_the_same_ones() {
+        let d = Scratch::new("merge");
+        let p = d.path("a.json");
+        assert!(merge(&p, r#"{"a":1,"b":2}"#) && merge(&p, r#"{"c":4,"b":3}"#) && !merge(&p, "[1]"));
+        assert_eq!(text(p).unwrap(), r#"{"a":1,"b":3,"c":4}"#);
     }
 
     #[test]

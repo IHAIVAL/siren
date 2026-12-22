@@ -1,5 +1,7 @@
 package com.oneuibook.siren.next.lyrics
 
+import com.oneuibook.siren.next.core.ffi.IsrcFile
+import com.oneuibook.siren.next.core.wire
 import org.json.JSONObject
 import java.io.File
 import java.net.URLEncoder
@@ -12,7 +14,7 @@ import java.net.URLEncoder
  * some Japanese songs under romanized titles, "hanauranai" for 花占い). The Spotify developer API is never asked.
  *
  * What was found is kept per song in [file] (files/, so the song keeps it); "Deezer answered, nothing fits" for
- * [NONE_TTL_MS]. A request that failed (no answer, an error answer) is not kept.
+ * three days. A request that failed (no answer, an error answer) is not kept.
  */
 class IsrcFind(private val http: LyricsHttp, private val file: File?, private val clock: () -> Long = System::currentTimeMillis) {
 
@@ -22,43 +24,16 @@ class IsrcFind(private val http: LyricsHttp, private val file: File?, private va
     /** [isrc] null: none; [why]: when none, what Deezer's answer came to ("no answer", "no artist + length match"). */
     data class Got(val isrc: String?, val from: From, val why: String = "")
 
-    private class Saved(val isrc: String, val at: Long)
+    /** The songs' ISRCs and their file (core/siren-lyrics, memory.rs). */
+    private val kept by lazy { IsrcFile.open(file?.path?.wire(), MAX_SONGS.toUInt()) }
 
-    private var map: LinkedHashMap<String, Saved>? = null
-
-    private fun loaded(): LinkedHashMap<String, Saved> = map ?: LinkedHashMap<String, Saved>().also { m ->
-        runCatching {
-            if (file != null && file.isFile) JSONObject(file.readText()).let { o ->
-                o.keys().forEach { k -> o.optJSONArray(k)?.let { a -> m[k] = Saved(a.optString(0), a.optLong(1)) } }
-            }
-        }
-        map = m
-    }
-
-    @Synchronized private fun save(key: String, isrc: String) {
-        val m = loaded()
-        m.remove(key)
-        m[key] = Saved(isrc, clock())
-        while (m.size > MAX_SONGS) m.remove(m.keys.first())
-        runCatching {
-            val o = JSONObject()
-            for ((k, v) in m) o.put(k, org.json.JSONArray().put(v.isrc).put(v.at))
-            file?.parentFile?.mkdirs()
-            val f = file ?: return@runCatching
-            val tmp = File(f.path + ".tmp"); tmp.writeText(o.toString()); tmp.renameTo(f)
-        }
-    }
+    private fun save(key: String, isrc: String) = kept.put(key.wire(), isrc.wire(), clock())
 
     /**
      * What is kept for the song [key]: its ISRC, [NONE] for Deezer's recent "nothing fits", null for nothing kept. Never
      * asks. (b84: the "" a search by title alone kept before is not taken: such a song is searched again.)
      */
-    @Synchronized fun saved(key: String): String? {
-        val s = loaded()[key] ?: return null
-        if (s.isrc.isEmpty()) return null
-        if (s.isrc == NONE && clock() - s.at > NONE_TTL_MS) return null
-        return s.isrc
-    }
+    fun saved(key: String): String? = kept.get(key.wire(), clock())
 
     /** The song's ISRC: kept, else Deezer's search (this asks the network: a worker thread). */
     fun find(q: LyricsQuery): Got {
@@ -99,7 +74,6 @@ class IsrcFind(private val http: LyricsHttp, private val file: File?, private va
         const val TIMEOUT_MS = 4000
         /** The length a hit may differ from the track's (L1: 2 s). */
         const val LENGTH_MS = 2000L
-        const val NONE_TTL_MS = 3L * 24 * 3600 * 1000
         const val MAX_SONGS = 5000
         private const val LIMIT = 15
 

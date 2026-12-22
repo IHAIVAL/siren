@@ -220,7 +220,7 @@ impl Sending {
         });
     }
 
-    /// Once (again with [force]): the songs already liked ([likes], oldest first), and the app playlists [lists] that have
+    /// Once (again with [force]): the songs already liked ([likes], oldest first; those that can go), and the app playlists [lists] that have
     /// no Spotify copy yet.
     pub fn backfill(&mut self, likes: &[String], lists: &[String], force: bool, now: i64) {
         self.edit(now, |s| {
@@ -229,7 +229,10 @@ impl Sending {
             }
             s.backfilled = true;
             let mut have: HashSet<String> = s.like_add.iter().cloned().collect();
-            let fresh: Vec<&String> = likes.iter().filter(|u| have.insert((*u).clone())).collect();
+            let fresh: Vec<&String> = likes
+                .iter()
+                .filter(|u| sendable(u) && have.insert((*u).clone()))
+                .collect();
             let taken: HashSet<&String> = fresh.iter().copied().collect();
             s.like_del.retain(|u| !taken.contains(u));
             s.like_add.extend(fresh.into_iter().cloned());
