@@ -96,6 +96,12 @@ object CanvasFit {
     fun toTitleLine(kind: WindowKind): Boolean = kind == WindowKind.PHONE
 
     /**
+     * The window where a banded clip's picture alone fills the cover's column from its top to its foot
+     * ([ClipPlace.fillColumn]): the 와이드 폴드 cover screen on its side. (A phone on its side has no Canvas at all.)
+     */
+    fun fillsColumn(kind: WindowKind): Boolean = kind == WindowKind.SHORT_SIDE
+
+    /**
      * 3.8.2: the most of its width a banded picture may lose each side there. HERO loses 11.4 % on the 폴드 울트라 cover
      * screen (13.7 % with the plateau's face on), a square one 18.4 % (20.2 %): up to a square it always reaches the line.
      * A wider one could not without losing a third a side: it keeps to [SPLIT_ZOOM].
@@ -377,10 +383,13 @@ object ClipPlace {
               /** 3.7.2: [CanvasFit.plateFloor] of the window, used at its full window ends. */
               plateWide: Boolean = false,
               /** 3.8.2: [CanvasFit.toTitleLine] of the window. */
-              toTitle: Boolean = false): CanvasFit.Placed =
+              toTitle: Boolean = false,
+              /** [CanvasFit.fillsColumn] of the window. */
+              fillColumn: Boolean = false): CanvasFit.Placed =
         mix(rests.map { r ->
             // (3.7.2: an ordinary clip's foot on a divider line where one fits; banded files and still photos as before)
             if (!still && cutTop <= 0 && cutBottom <= 0) CanvasFit.toLines(r.col, w, h, r.lines)?.let { return@map it to r.weight }
+            if (!still && fillColumn) fillColumn(r, w, h, cutTop, cutBottom, pos)?.let { return@map it to r.weight }
             if (!still && toTitle) toTitle(r, w, h, cutTop, cutBottom, pos, seen = true)?.let { return@map it to r.weight }
             // (3.8.2: one column of two, HERO beside the lyrics on the 폴드 울트라 main, 457 → 575dp: down to the line above the
             // title too, as beside the pages by at most [zoom] a side; one that reaches it uncut stays as it was. 3.9.1, user
@@ -441,6 +450,28 @@ object ClipPlace {
         val s = fw / w
         return CanvasFit.Placed(Box(r.col.l, t, r.col.r, t + hh), Box(l, t - cutTop * s, l + fw, t + hh + cutBottom * s),
             soft, fade, if (down) fade else soft)
+    }
+
+    /**
+     * [CanvasFit.fillsColumn] (user 12-22 22:30 KST "폴드8 커버 가로 어떻게 뜨지 지금?": HERO stood there with its black bands,
+     * its picture 210 × 267dp of a 300 × 475dp column): a banded clip's picture fills its column from the top to the foot,
+     * its sides cut by at most [CanvasFit.titleCut] each (HERO 11.4 %, a square one 18.4 %). Short of the foot then (a wide
+     * one), it stands at [pos] of the column, its top and foot soft; a tall one fills the width, its middle in the column's.
+     * The lyrics' small plateau at the column's foot is not looked at: the clip stands still while they open. Null: no bands.
+     */
+    fun fillColumn(r: Rest, w: Int, h: Int, cutTop: Int, cutBottom: Int, pos: Float): CanvasFit.Placed? {
+        val ph = h - cutTop - cutBottom
+        if (cutTop <= 0 || cutBottom <= 0 || ph <= 0 || w <= 0 || r.col.w <= 0f || r.col.h <= 0f) return null
+        val ar = w.toFloat() / ph
+        val fw = maxOf(r.col.w, minOf(r.col.h * ar, r.col.w / (1f - 2f * CanvasFit.titleCut(ar))))
+        val hh = fw / ar
+        val free = r.col.h - hh
+        val t = r.col.t + free * (if (free > 0f) pos.coerceIn(0f, 1f) else 0.5f)
+        val l = r.col.l + (r.col.w - fw) / 2f
+        val s = fw / w
+        val fade = CanvasFit.OPEN_SOFT * r.col.w
+        return CanvasFit.Placed(Box(r.col.l, t, r.col.r, t + hh), Box(l, t - cutTop * s, l + fw, t + hh + cutBottom * s),
+            CanvasFit.SOFT * r.col.w, fade, fade)
     }
 
     /** (a foot this little past the line above the title is on it: HERO on a 360 × 780 phone, 1dp) */
