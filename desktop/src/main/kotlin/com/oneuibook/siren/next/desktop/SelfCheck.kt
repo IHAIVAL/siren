@@ -4,6 +4,9 @@ import androidx.compose.ui.awt.ComposeWindow
 import com.oneuibook.siren.next.SecureVault
 import com.oneuibook.siren.next.browse.Route
 import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.core.ffi.SoundEngine
+import com.oneuibook.siren.next.core.ffi.SoundEvents
+import com.oneuibook.siren.next.core.ffi.SoundSource
 import com.oneuibook.siren.next.core.ffi.writeTestWav
 import com.oneuibook.siren.next.desktop.ffi.MediaButton
 import com.oneuibook.siren.next.spotify.UrlHttp
@@ -13,6 +16,8 @@ import com.oneuibook.siren.next.ytm.YtmBotGuard
 import com.oneuibook.siren.next.ytm.YtmCatalog
 import com.oneuibook.siren.next.ytm.YtmItx
 import com.oneuibook.siren.next.ytm.YtmStream
+import com.sun.jna.Memory
+import com.sun.jna.Pointer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -22,6 +27,7 @@ import java.awt.event.InputEvent
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
+import kotlin.math.abs
 import kotlin.system.exitProcess
 
 /**
@@ -127,15 +133,52 @@ class SelfCheck(private val app: PcApp, private val out: File) {
         if (!YtmItx.warm()) wrong += "InnerTubeX was not made"
         found.getOrNull()?.firstOrNull { it.playable }?.let { song ->
             onWindow { app.browse.pickSource(Source.YTM); PcActions(app, {}, {}).playYtm(listOf(song), 0, null, null) }
-            waitFor(40) { app.files.positionMs() > 3000 || app.files.now.error != null }
+            fun asked() = app.files.now.run { queue.getOrNull(index)?.ytm != null }
+            waitFor(40) { asked() && (app.files.positionMs() > 3000 || app.files.now.error != null) }
             // (YouTube may refuse a machine of a computing centre, and there may be no output: told, not held against the app)
             lines += "song: at ${app.files.positionMs()} ms, ${app.files.now.error ?: "no error"}, ${app.store.value.fileQuality}, then ${app.store.value.upNext.size} more"
             delay(1500)
             picture(window, "youtube")
             onWindow { if (app.files.now.playing) app.play.toggle() }
+            // Its bytes without an output: the start, and past the first minute, where a stream YouTube does not trust stops
+            for (at in listOf(0L, 90_000L)) lines += "samples from ${at / 1000} s: ${YtmBytes(song.id).use { samples(it, at) }}"
         }
         lines += YtmStream.starts.lines().takeLast(6)
         File(out, "youtube.txt").writeText(lines.joinToString("\n") + "\n")
+    }
+
+    companion object {
+        private const val SONGS = 24
+
+        /** Ten seconds of [source] from [at] on through a core of its own that no output listens to: how much came and how loud. */
+        fun samples(source: SoundSource, at: Long, seconds: Int = 10): String {
+            val engine = SoundEngine(48000u)
+            val block = 4800
+            val memory = Memory(block * 8L)
+            var said: String? = null
+            val voice = engine.openSource(source, at.toULong(), object : SoundEvents {
+                override fun ready() {}
+                override fun ended() { said = "ended" }
+                override fun failed(why: String) { said = "failed: $why" }
+                override fun unsupported(why: String) { said = "not played: $why" }
+            })
+            try {
+                voice.play()
+                val began = System.nanoTime()
+                var rate = 48000; var first = -1L; var peak = 0f
+                while (said == null && System.nanoTime() - began < 30_000_000_000) {
+                    val f = engine.fill(Pointer.nativeValue(memory).toULong(), block.toUInt())
+                    rate = f.rate.toInt()
+                    for (i in 0 until f.frames.toInt() * 2) peak = maxOf(peak, abs(memory.getFloat(i * 4L)))
+                    engine.tend(engine.mixed())
+                    val came = voice.positionMs(engine.mixed()).toLong() - at
+                    if (came > 0 && first < 0) first = (System.nanoTime() - began) / 1_000_000
+                    if (came >= seconds * 1000) break
+                    Thread.sleep(5)
+                }
+                return "${voice.positionMs(engine.mixed()).toLong() - at} ms of ${voice.durationMs()}, $rate Hz, loudest ${"%.2f".format(peak)}, first after $first ms, ${said ?: "ok"}"
+            } finally { voice.release() }
+        }
     }
 
     private suspend fun onWindow(f: () -> Unit) = withContext(Dispatchers.Main) { f() }
@@ -154,6 +197,4 @@ class SelfCheck(private val app: PcApp, private val out: File) {
     private suspend fun waitFor(seconds: Int, done: () -> Boolean) {
         repeat(seconds * 4) { if (done()) return; delay(250) }
     }
-
-    private companion object { const val SONGS = 24 }
 }

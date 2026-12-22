@@ -255,6 +255,13 @@ class PcPlayerTest {
         return LocalSong.ofYtm(id, "$level", "", "", ms.toLong(), "") to s
     }
 
+    @Test fun `the self check hears a stream without an output`() {
+        val told = SelfCheck.samples(streamed(0.5f, 3000).second, 1000, 1)
+        assertTrue(told, Regex("1\\d\\d\\d ms of 3000, 44100 Hz, loudest 0.50, first after \\d+ ms, ok").matches(told))
+        val broken = streamed(0.25f, 3000).second.also { it.until = 0 }
+        assertTrue(SelfCheck.samples(broken, 0, 1).contains("failed"))
+    }
+
     @Test fun `streams and files play on from one to the other`() {
         val (a, bytes) = streamed(0.25f, 400)
         player.play(listOf(a, song(0.5f), streamed(0.75f, 400).first), 0)
