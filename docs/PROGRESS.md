@@ -2,6 +2,13 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 3.12.0 테스트 빌드: 합친 것 (2026-12-23, 브랜치 `claude/project-thread-4ap90z`)
+
+- 아래 "3.11.0 다음 빌드의 바탕"(`8a3554a`) 위에: 통합 보관함 U4(`ven81b`의 `df5d658`), 통합 홈과 탐색 U5(`ko1hxv`의 `dce8672`). Siren 링크를 코어로 옮긴 RC6는 넣지 않음.
+- 겹친 곳: 계정 스와이프(`Account.kt`, `BrowseModel.kt`, `Frame.kt`, `AccountSwipeTest`)는 U4가 같은 것 위에서 네 자리로 고친 쪽을 씀. `SearchAllPageTest`는 프레임 간격(3.11.0)과 U4의 "세 소스 모두 재생할 수 있음"을 둘 다 씀. `SharedCopyPageTest`에도 `Frames.pace()`(커버를 못 받는 곳에서 끝나지 않던 것, 검사 내용은 그대로).
+- 정식 배포 전에 물을 것: play-services-wearable(소스 비공개), 새 설치의 기본 모드(Q11).
+- 테스트용 빌드일 뿐이고 main 병합·태그·배포 없음. [실기기] 항목은 아래 절들에 있고 결과 대기.
+
 ## 통합 모드 U5: 통합 홈과 탐색 (2026-12-23, 브랜치 `claude/project-thread-ko1hxv`, 통합 보관함 `df5d6588` 위)
 
 - 사용자 03:30 KST "하여간에 대기중인거 전부 돌려". 홈은 시안의 **가(짧은 홈)**: 코디네이터가 고른 것이고 사용자의 답이 아님. 버전은 올리지 않음. 새 라이브러리 없음. 소스별 홈·탐색은 그대로.
