@@ -2,6 +2,19 @@
 
 다음 세션은 이 파일과 `docs/APP_REWRITE.md`, `CLAUDE.md`를 먼저 읽습니다.
 
+## 3.8.1 아이콘 색·폴백·이어폰·가사 (2026-12-22)
+
+- 사용자 "ㅇㅇ"(코디네이터가 정리한 목록 1~4번). 브랜치 `claude/project-thread-zgpswd`(3.8.0 위, 골든 브랜치 `fjb2do` 포함). 버전은 안 올림: 3.8.1 테스트 빌드에 합칠 때.
+
+### 폴백 모드: "Single Version" · "Original Mix" 원곡
+
+- `YtmFallback.otherVersion`: 괄호 안이나 " - " 뒤가 통째로 "발매된 그대로"라는 말일 때만(single / album / original + version, ver, mix, edit …) 다른 버전으로 보지 않음.
+  리믹스, 라이브, 커버, 사람 이름이 붙은 mix, "Extended Mix" 등은 전처럼 거름.
+- 테스트: `YtmFallbackTest.theOriginalWithItsReleasesNameIsTheSong`(받을 것과 거를 것 목록).
+- 바꾼 골든: `match/fallback-version.json` 3개("Song - Single Version", "Song (Original Mix)", "Song - Album Ver." → 다른 버전 아님).
+
+<END381>
+
 ## 음악 서버(NAS·PC 공유 폴더) NS0 + SMB (2026-12-22, 브랜치 `claude/project-thread-037n34`)
 
 계획 `docs/NETWORK_SOURCES_PLAN.md`(브랜치 `claude/project-thread-0w0ljd`), 사용자 "서버 진도". `main` + 3.7.1 계획 문서(78n34x)에서 시작.
@@ -113,7 +126,7 @@
   비교는 `next/src/test/…/golden/GoldenTest`(단위 테스트에 포함, 약 10초). `golden/`이 바뀌면 단위 테스트가 다시 돌게 `next/build.gradle.kts`에 입력으로 넣음.
 - 확인: 답 하나를 일부러 바꾸면 그 경우의 이름과 함께 실패, 파일을 빼도 실패. 전체 단위 테스트 실패 0(동작 테스트 `behaviourDebugUnitTest`는 돌리지 않음).
 - 적으면서 본 이상한 답(고치지 않음, 지금 답 그대로 적음):
-  - `YtmFallback.otherVersion`: YouTube Music 제목에 "Single Version", "Original Mix", "Album Ver."가 붙으면 원곡인데도 다른 버전으로 보고 고르지 않음.
+  - `YtmFallback.otherVersion`: YouTube Music 제목에 "Single Version", "Original Mix", "Album Ver."가 붙으면 원곡인데도 다른 버전으로 보고 고르지 않음. (3.8.1에서 고침)
   - `UnifiedPlaylists.norm`: "①", "½", "Ⅳ"처럼 기호뿐인 제목은 빈 글자가 되어 같은 곡으로 짝지어지지 않음.
   - LRC 한 줄 가운데 시각이 또 있으면("[00:10.00]one [00:12.00]two") 앞부분 "one"이 사라짐.
   - 단어별 LRC에서 첫 단어 시각 앞의 글자가 사라짐.

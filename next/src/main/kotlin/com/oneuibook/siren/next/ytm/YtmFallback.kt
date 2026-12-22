@@ -246,9 +246,23 @@ object YtmFallback {
     private val VERSION_MARKS = listOf("커버", "라이브", "가사", "자막", "カバー", "ライブ", "歌ってみた", "弾いてみた", "叩いてみた", "カラオケ", "歌詞",
         "原曲歌手", "オルゴール", "ガイド", "インスト", "リミックス", "アレンジ")
 
-    /** [found] names a version (a cover, a live take, a remix, …) that the [want]ed title does not. */
-    fun otherVersion(want: String, found: String): Boolean =
-        VERSION_WORDS.findAll(found).any { !want.contains(it.value, ignoreCase = true) } || VERSION_MARKS.any { found.contains(it) && !want.contains(it) }
+    /**
+     * [found] names a version (a cover, a live take, a remix, …) that the [want]ed title does not. 3.8.1: a part that
+     * only says it is the song as released ("(Original Mix)", "- Single Version", "- Album Ver.") names none.
+     */
+    fun otherVersion(want: String, found: String): Boolean {
+        val f = found.replace(TITLE_PART) { m -> if (asReleased(m.value)) " " else m.value }
+        return VERSION_WORDS.findAll(f).any { !want.contains(it.value, ignoreCase = true) } || VERSION_MARKS.any { f.contains(it) && !want.contains(it) }
+    }
+
+    /** A title's part in brackets, or after " - " up to the next part. */
+    private val TITLE_PART = Regex("[(（\\[【][^)）\\]】]*[)）\\]】]| - (?:(?! - )[^(（\\[【])*")
+
+    /** Every word of [part] is [PLAIN_VERSION]'s and one says which release ("Mix" or "Ver." alone does not). */
+    private fun asReleased(part: String): Boolean {
+        val ws = words(part).trim().split(' ')
+        return ws.all { it in PLAIN_VERSION } && ws.any { it == "single" || it == "album" || it == "original" }
+    }
 
     /**
      * The [want]ed title names a version of its own (after " - ", or in brackets: "- Giorno Ver.", "(EDM ARRANGE VER.)")

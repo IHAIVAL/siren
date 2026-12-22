@@ -224,6 +224,22 @@ class YtmFallbackTest {
         assertEquals("band", YtmFallback.pick(w, listOf(inst, row("ATV", "band", "Heaven’s falling down", "sajou no hana", 216_000)))?.id)
     }
 
+    /** 3.8.1 (the golden records' finding, user "ㅇㅇ" 12-22): YouTube Music writes some originals with the release's name. */
+    @Test fun theOriginalWithItsReleasesNameIsTheSong() {
+        val w = YtmFallback.Want("u", "Strobe", "deadmau5", 200_000)
+        for (t in listOf("Strobe (Original Mix)", "Strobe - Original Mix", "Strobe [Original Mix]", "Strobe - Single Version", "Strobe (Single Ver.)",
+            "Strobe - Album Version", "Strobe (Album Ver.) [Remastered]", "Strobe（Original Version）"))
+            assertEquals(t, "a", YtmFallback.pick(w, listOf(row("ATV", "a", t, "deadmau5", 201_000)))?.id)
+        // real other versions stay refused, the plain part beside them or not
+        for (t in listOf("Strobe (Remix)", "Strobe - Extended Mix", "Strobe (Club Mix)", "Strobe (Archetype Mix Ver.)", "Strobe - Radio Edit", "Strobe (Mix)",
+            "Strobe (Live)", "Strobe - Live Version", "Strobe (Original Mix) [Live]", "Strobe - Original Mix (Cover)", "Strobe (Original Karaoke Version)",
+            "Strobe - Single Version - Acoustic Ver.", "Strobe (English Ver.)", "Strobe (Cover)", "Strobe - Instrumental Version", "Strobe (Album Mix) (Slowed)"))
+            assertNull(t, YtmFallback.pick(w, listOf(row("ATV", "a", t, "deadmau5", 201_000))))
+        // a version the list names is still asked for
+        assertNull(YtmFallback.pick(w.copy(title = "Strobe - Club Mix"), listOf(row("ATV", "a", "Strobe (Original Mix)", "deadmau5", 201_000))))
+        assertNull("another length is another take", YtmFallback.pick(w, listOf(row("ATV", "a", "Strobe (Original Mix)", "deadmau5", 260_000))))
+    }
+
     @Test fun aNameWrittenInAnotherScriptIsTheSameAtTheSameLength() {
         val w = YtmFallback.Want("spotify:track:s", "死ぬか生きるか", "千葉雄喜", 166_000)
         val real = row("ATV", "R48VvxBN78Q", "死ぬか生きるか - Shinukaikiruka", "Yuki Chiba", 166_000)
