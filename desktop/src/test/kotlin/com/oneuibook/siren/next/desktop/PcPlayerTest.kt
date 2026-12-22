@@ -175,12 +175,12 @@ class PcPlayerTest {
 
     @Test fun `repeat brings the list round, and one song again`() {
         player.repeat(RepeatMode.ALL)
-        player.play(listOf(song(0.25f, 300), song(0.5f, 300)), 0)
+        player.play(listOf(song(0.25f, 800), song(0.5f, 800)), 0)
         waitFor("the second") { player.now.index == 1 }
         waitFor("the first again") { player.now.index == 0 }
         player.repeat(RepeatMode.ONE)
-        val was = heard().size
-        waitFor("the same once more") { heard().size == was && heard().last().second > 500 }
+        // (longer than the song is: it went on into itself)
+        waitFor("the same once more") { heard().last().let { it.first == 0.25f && it.second > 1000 } }
         assertEquals(0, player.now.index)
         // (asked for: the other)
         player.next()

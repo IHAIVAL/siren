@@ -93,6 +93,7 @@ sourceSets.main { rust.forEach { kotlin.srcDir(it.flatMap(RustLibrary::bindings)
 
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(appLibraries) }
 tasks.test {
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     dependsOn(appLibraries)
     systemProperty("compose.application.resources.dir", layout.buildDirectory.dir("app-resources/common").get().asFile.path)
 }
