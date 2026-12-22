@@ -300,19 +300,19 @@ class CanvasEdgeDarkTopTest : CanvasEdge() {
 
 /**
  * The 와이드 폴드 cover screen on its side (user 12-22 "폴드8 커버 가로 어떻게 뜨지 지금?"): the same clip fills the cover's column,
- * 300dp wide, from the top of the screen to its foot; no black band, its side stripes past the column's edges.
+ * the left half, from the top of the screen to its foot; no black band, its side stripes past the column's edges.
  */
 abstract class CanvasEdgeShortSide(private val lyrics: Float) : CanvasEdge() {
     protected fun fills() {
         val b = shot(751f, 475f, 2.5f, 1080, 2340, lyrics = lyrics, bands = ClipBands.Cut(511, 512))
         // (short of the seam's melt at the right, and of the small plateau at the foot with the lyrics open)
-        for (y in if (lyrics > 0f) listOf(60f, 150f, 300f) else listOf(60f, 150f, 300f, 420f, 465f)) for (x in listOf(3f, 60f, 150f, 240f)) {
+        for (y in if (lyrics > 0f) listOf(60f, 150f, 300f) else listOf(60f, 150f, 300f, 420f, 465f)) for (x in listOf(30f, 60f, 150f, 320f)) {
             val c = b.getPixel((x * 2.5f).toInt(), (y * 2.5f).toInt())
             assertTrue("the picture's middle at $x, $y: ${Integer.toHexString(c)}", (c shr 16 and 255) > 150 && (c shr 8 and 255) < 110)
         }
         assertTrue("the top is the picture's", mean(b, 100..600, 2..12) > 25f)
-        // (the stripes never run out past the column)
-        for (x in 296..360 step 4) { val c = b.getPixel((x * 2.5f).toInt(), 200); assertTrue("no stripe at $x: ${Integer.toHexString(c)}", (c shr 8 and 255) <= (c shr 16 and 255) + 40) }
+        // (the stripes, a twentieth of the picture, never run out past the column)
+        for (x in 376..440 step 4) { val c = b.getPixel((x * 2.5f).toInt(), 200); assertTrue("no stripe at $x: ${Integer.toHexString(c)}", (c shr 8 and 255) <= (c shr 16 and 255) + 40) }
     }
 }
 

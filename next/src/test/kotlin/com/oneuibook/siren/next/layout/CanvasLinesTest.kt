@@ -293,9 +293,9 @@ class CanvasLinesTest {
                 ClipPlace.place(rests(lyrics), w, h, t, b, CanvasFit.cropsBands(WindowKind.SHORT_SIDE), CanvasFit.POS_COVER, fillColumn = fill)
             fun side(p: CanvasFit.Placed) = (p.pic.l - p.file.l) / p.file.w
             val col = rests(0f).single().col
-            assertTrue("the cover's column: $col", col.l == 0f && col.t == 0f && col.b == 475f && col.w in 290f..310f)
+            assertTrue("the cover's column: $col", col.l == 0f && col.t == 0f && col.b == 475f && kotlin.math.abs(col.w - 375.5f) < 0.1f)
             // (HERO, and a square picture: the whole column)
-            for ((c, cut) in listOf(intArrayOf(1080, 2340, 511, 512) to 0.114f, intArrayOf(1080, 1920, 420, 420) to 0.184f)) {
+            for ((c, cut) in listOf(intArrayOf(1080, 2340, 511, 512) to 0.018f, intArrayOf(1080, 1920, 420, 420) to 0.105f)) {
                 val p = at(0f, c[0], c[1], c[2], c[3])
                 for ((want, got) in listOf(col.l to p.pic.l, col.t to p.pic.t, col.r to p.pic.r, col.b to p.pic.b)) assertEquals("the column $col: ${p.pic}", want, got, 0.01f)
                 assertEquals("the sides cut", cut, side(p), 0.002f)

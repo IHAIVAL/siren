@@ -13,7 +13,7 @@ enum class WindowKind {
     SHORT_COVER,
     /** Phone / cover screen on its side: cover at full height on the left, the block at the foot on the right (old phoneSide). */
     PHONE_SIDE,
-    /** 와이드 폴드 cover screen on its side: as [PHONE_SIDE] with the cover column at 40 % (user 12-05, 4:6). */
+    /** 와이드 폴드 cover screen on its side: as [PHONE_SIDE] with the cover column half the window (5:5; 4:6 from 12-05 to 12-22). */
     SHORT_SIDE,
     /** Tall unfolded inner screen upright (와이드 폴드 inner) and a tablet upright: full window, one column (old fullBleed). */
     UPRIGHT_SINGLE,

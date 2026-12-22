@@ -579,8 +579,8 @@ object Layout {
     /** A phone on its side: the cover's column, of the window (old stageShare there). */
     const val PHONE_SIDE_COL = 0.4f
 
-    /** The 와이드 폴드 cover screen on its side: the cover's column (user 12-05, 4:6). */
-    const val SHORT_SIDE_COVER = 0.4f
+    /** The 와이드 폴드 cover screen on its side: the cover's column, half the window (user 12-22 "이거 4:6이 최적인가?"; 12-05's 4:6 was 0.4). */
+    const val SHORT_SIDE_COVER = 0.5f
 
     private fun oneColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest, inSplit: Boolean = false): PlayerLayout {
         val top = pane.t + win.insets.top
@@ -766,7 +766,12 @@ object Layout {
                 lyricsBox = Box(pane.l + half, lyricsTop, pane.r, if (r.stripOn) strip.t - 8f else stripB)
             }
         } else {
-            cover = r.cover
+            // (§1: the strip off, the folded card's foot on the card's foot line, the bottom)
+            val foldT = if (r.stripOn) r.strip.t else r.card.b - PlateauRows.FOLD_H
+            // (the 와이드 폴드 cover screen on its side, 5:5: the cover, 375 of 475dp, goes up just over the folded card, so it is
+            // seen whole; a phone's, as tall as the window, stays)
+            val shortSide = kind == WindowKind.SHORT_SIDE
+            cover = if (shortSide && r.cover.b > foldT) r.cover.offset(0f, maxOf(pane.t, foldT - FLOAT - r.cover.h) - r.cover.t) else r.cover
             // (2.5.0 round Q2, user 12-09, a bar phone on its side with the lyrics: the folded card in the left half and the
             // strip in the right, the same width, Classic.TWO_COL_M from the window's edge and from its middle each.
             // Was old phoneSide: the card at most the cover's column (0.4) less 48dp, the strip up to 420dp centred in
@@ -776,9 +781,8 @@ object Layout {
             // (user 12-12 "하단바는 앨범 크기만!": the folded card as wide as the cover over it, under it; it ran from the
             // window's edge to the middle, wider than the cover on both sides. Q2's same width as the strip is undone)
             // (at least TWO_COL_M from the window's edge where the cover reaches it)
-            // (§1: the strip off, the folded card's foot on the card's foot line, the bottom)
-            val foldT = if (r.stripOn) r.strip.t else r.card.b - PlateauRows.FOLD_H
-            card = Box(maxOf(cover.l, pane.l + m2), foldT, cover.r, foldT + PlateauRows.FOLD_H)
+            // (on the 와이드 폴드 cover screen as far from the window's middle: both halves alike at 5:5)
+            card = Box(maxOf(cover.l, pane.l + m2), foldT, if (shortSide) cover.r - m2 else cover.r, foldT + PlateauRows.FOLD_H)
             // (2.9.4, user 12-14 "지금 재생중 정렬" and "ㅇㅇ" to the mockup: the strip starts 2 × TWO_COL_M after the card,
             // no empty middle between them; its right end as before. Was 2.5.0 Q2: from the middle + TWO_COL_M)
             val rightCol = mid + m2
