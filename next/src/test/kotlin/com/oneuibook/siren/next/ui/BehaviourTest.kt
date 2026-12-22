@@ -199,7 +199,9 @@ abstract class BehaviourRig {
             focus = object : com.oneuibook.siren.next.local.Focus { override fun request() = true; override fun abandon() {} },
             clock = SystemClock::elapsedRealtime)
         app.local.onTakeOver = { app.spotify.yieldToOther() }
-        app.play = com.oneuibook.siren.next.playback.PlayRouter(app.local, app.spotify)
+        app.play = com.oneuibook.siren.next.playback.PlayRouter(app.local, app.spotify, object : com.oneuibook.siren.next.playback.PlayRouter.Host {
+            override fun playedFrom(i: Int) = app.upNext.playedFrom(i)
+        })
         f.model.local = app.library
         app.noSession = true
         app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).edit().clear().commit()
