@@ -8,7 +8,7 @@ import com.oneuibook.siren.next.core.ffi.PlaylistFile
 import com.oneuibook.siren.next.core.ffi.PlaylistHead
 import com.oneuibook.siren.next.core.ffi.PlaylistNews
 import com.oneuibook.siren.next.core.ffi.SeenLikes
-import com.oneuibook.siren.next.core.ffi.Service
+import com.oneuibook.siren.next.core.ffi.LikeService
 import com.oneuibook.siren.next.core.ffi.Song
 import com.oneuibook.siren.next.core.ffi.SongLinkFile
 import com.oneuibook.siren.next.core.ffi.WholePlaylist
@@ -373,7 +373,7 @@ class UnifiedPlaylists(
      * The likes given in a service's own app ([s], its list as it is now) come into the app's: all of them the first
      * time, later those that are new since [seen]. They only come in, and nothing goes back to the service. How many came.
      */
-    fun takeLikes(s: Service, seen: SeenLikes): Int =
+    fun takeLikes(s: LikeService, seen: SeenLikes): Int =
         edit { takeLikes(s, seen, it) }.count.toInt().also { if (it > 0) told(LIKED_ID) }
 
     /**

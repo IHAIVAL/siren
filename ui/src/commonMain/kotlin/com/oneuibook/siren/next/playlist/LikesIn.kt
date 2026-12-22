@@ -3,7 +3,7 @@ package com.oneuibook.siren.next.playlist
 import android.content.SharedPreferences
 import com.oneuibook.siren.next.browse.Items
 import com.oneuibook.siren.next.core.ffi.SeenLikes
-import com.oneuibook.siren.next.core.ffi.Service
+import com.oneuibook.siren.next.core.ffi.LikeService
 import com.oneuibook.siren.next.core.wire
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Companion.PREF_LIKES_TAKEN
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Companion.SRC_SPOTIFY
@@ -76,7 +76,7 @@ class LikesIn(
     }
 
     private fun take(source: String, songs: List<Entry>, whole: Boolean, taken: Boolean, held: (String) -> Boolean): Int =
-        playlists.takeLikes(Service(source, songs.map { it.wire() }, whole, taken,
+        playlists.takeLikes(LikeService(source, songs.map { it.wire() }, whole, taken,
             songs.filter { held(it.uri) }.mapNotNull { it.trackId()?.value?.wire() }), seen)
 
     /** Signed out of Spotify: the next account's liked songs are another list. */

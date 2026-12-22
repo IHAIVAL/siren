@@ -72,9 +72,13 @@ object UnifiedLibrary {
     /** The albums (or artists) of several sources, each once, by name. */
     fun together(lists: List<List<BrowseItem>>, kind: Kind, order: List<Source>): List<LibraryRow> {
         val all = lists.flatten()
+        return byName(groups(all, kind).map { g -> row(g.map { all[it] }, order) })
+    }
+
+    /** The places in [all] of each album (or artist). */
+    fun groups(all: List<BrowseItem>, kind: Kind): List<List<Int>> {
         val rows = all.map(::wire)
-        val groups = if (kind == Kind.ALBUMS) libraryAlbums(rows) else libraryArtists(rows)
-        return byName(groups.map { g -> row(g.map { all[it.toInt()] }, order) })
+        return (if (kind == Kind.ALBUMS) libraryAlbums(rows) else libraryArtists(rows)).map { g -> g.map { it.toInt() } }
     }
 
     /**
@@ -132,11 +136,12 @@ object UnifiedLibrary {
 
     private val YEAR = Regex("\\d{4}")
 
-    private fun wire(it: BrowseItem): Item {
+    /** A song, an album or an artist as the core compares them. */
+    internal fun wire(it: BrowseItem): Item {
         val s = sourceOf(it)
         // (YouTube Music's line of an album: "앨범 • 아이유 • 2021", the first word in the account's language)
-        val artist = if (s == Source.YTM && it.artistName.isEmpty()) it.subtitle.split('•', '·').map { p -> p.trim() }
-            .filter { p -> p.isNotEmpty() && !p.matches(YEAR) }.joinToString(", ") else it.subtitle.ifEmpty { it.artistName }
+        val artist = if (s == Source.YTM) it.artistName.ifEmpty { it.subtitle.split('•', '·').map { p -> p.trim() }
+            .filter { p -> p.isNotEmpty() && !p.matches(YEAR) }.let { l -> if (l.size > 1) l.drop(1) else l }.joinToString(", ") } else it.subtitle.ifEmpty { it.artistName }
         // (a song on the phone has its source in its id already)
         val id = if (it.type == LocalLibrary.TYPE_TRACK) it.id else "${s.prefix}:${it.id}"
         return Item(id.wire(), it.title.wire(), artist.wire(), it.albumName.wire(), "", it.durationMs)

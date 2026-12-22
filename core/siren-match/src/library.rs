@@ -2,7 +2,7 @@
 //! and stand in one row. Songs are told by the rule that finds a song on YouTube Music ([fallback]), by their ISRC, and by
 //! what was found before ([links]); albums and artists by their names. Nothing is asked of a source.
 
-use crate::fallback::{self, Kind, Row, Want, artist_names, holds, latin, plain, words};
+use crate::fallback::{self, CLOSE_MS, Kind, Row, Want, artist_names, holds, latin, plain, words};
 use crate::kana;
 use crate::links::{Links, Sure};
 use crate::names::norm;
@@ -243,24 +243,88 @@ static BRACKETED: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^\s*([^(（]+
 /// The artists of `rows` as the unified library shows them: the same name, or one of a name's two when it is given in two
 /// scripts ("IU (아이유)").
 pub fn artists(rows: &[Item]) -> Vec<Vec<usize>> {
-    let read: Vec<Vec<String>> = rows
-        .iter()
-        .map(|r| {
-            let mut names = vec![plain(&r.title)];
-            if let Some(m) = BRACKETED.captures(&r.title)
-                && latin(&m[1]) != latin(&m[2])
-            {
-                names.extend([plain(&m[1]), plain(&m[2])]);
-            }
-            names
-        })
-        .collect();
+    let read: Vec<Vec<String>> = rows.iter().map(|r| names_of(&r.title)).collect();
     let by_name = by_key(rows.len(), |i| read[i].iter().map(|n| &**n).collect());
     together(rows, |earlier, later| {
         let there: HashSet<usize> = earlier.iter().copied().collect();
         let first = |n: &String| by_name.get(&**n)?.iter().copied().find(|e| there.contains(e));
         later.iter().map(|l| read[*l].iter().find_map(first)).collect()
     })
+}
+
+/// The places in `found` of the albums that may be `want` though [albums] can't tell: the same title, by one artist
+/// written in the other script (IU / 아이유). Their songs say it ([same_tracks]).
+pub fn maybe_album(want: &Item, found: &[Item]) -> Vec<usize> {
+    let title = |r: &Item| plain(&RELEASE.replace(&fallback::without_as_released(&r.title), ""));
+    let wanted = title(want);
+    if wanted.is_empty() {
+        return Vec::new();
+    }
+    let other_script = |r: &Item| {
+        latin(&r.artist) != latin(&want.artist)
+            && artist_names(&r.artist).len() == 1
+            && artist_names(&want.artist).len() == 1
+    };
+    (0..found.len())
+        .filter(|i| title(&found[*i]) == wanted && other_script(&found[*i]))
+        .collect()
+}
+
+/// Two albums' songs, in order, are the same: three in four of them have one title, or one length when the titles are
+/// written differently.
+pub fn same_tracks(a: &[Item], b: &[Item]) -> bool {
+    let (mut named, mut hit) = (0, 0);
+    for (x, y) in a.iter().zip(b) {
+        let gap = (x.duration_ms > 0 && y.duration_ms > 0).then(|| x.duration_ms.abs_diff(y.duration_ms));
+        let title = plain(&x.title);
+        if !title.is_empty() && title == plain(&y.title) && gap.is_none_or(|g| g <= LENGTH_SLACK_MS as u64) {
+            named += 1;
+            hit += 1;
+        } else if gap.is_some_and(|g| g <= CLOSE_MS) {
+            hit += 1;
+        }
+    }
+    // (lengths alone need a few songs to say anything)
+    (named > 0 || hit >= 4) && hit * 4 >= a.len().max(b.len()) * 3
+}
+
+/// The place in `found`, another source's songs, of one that is `song` and whose artist is the artist `name`: the same
+/// name, or one name written in the other script. Two artists of one name have different songs, so a song tells them
+/// apart where the name can't.
+pub fn artist_by_song(name: &str, song: &Item, found: &[Item]) -> Option<usize> {
+    let want = Want {
+        title: song.title.clone(),
+        artist: song.artist.clone(),
+        album: song.album.clone(),
+        duration_ms: song.duration_ms,
+    };
+    let mut left: Vec<usize> = (0..found.len()).collect();
+    let mut rows: Vec<Row> = found.iter().map(song_row).collect();
+    while let Some(i) = fallback::pick(&want, &rows) {
+        rows.remove(i);
+        let at = left.remove(i);
+        if one_artist(name, &found[at].artist) {
+            return Some(at);
+        }
+    }
+    None
+}
+
+fn one_artist(a: &str, b: &str) -> bool {
+    let (x, y) = (names_of(a), names_of(b));
+    x.iter().any(|n| !n.is_empty() && y.contains(n))
+        || (latin(a) != latin(b) && artist_names(a).len() == 1 && artist_names(b).len() == 1)
+}
+
+/// An artist's name; both of them when it is given in two scripts.
+fn names_of(name: &str) -> Vec<String> {
+    let mut names = vec![plain(name)];
+    if let Some(m) = BRACKETED.captures(name)
+        && latin(&m[1]) != latin(&m[2])
+    {
+        names.extend([plain(&m[1]), plain(&m[2])]);
+    }
+    names
 }
 
 /// The places under each of their keys; a place without a name is under none.
@@ -434,5 +498,62 @@ mod tests {
             shown(&rows, artists(&rows)),
             ["spotify:1+ytm:1+local:1", "spotify:2", "ytm:2", "spotify:3", "local:3"]
         );
+    }
+
+    #[test]
+    fn an_album_by_a_name_in_the_other_script_is_told_by_its_songs() {
+        let want = song("spotify:1", "Palette", "IU", 0);
+        let found = [
+            song("ytm:1", "Palette", "아이유", 0),
+            song("ytm:2", "Palette", "Kaskade", 0),
+            song("ytm:3", "Palette (Live)", "아이유", 0),
+            song("ytm:4", "Palette", "아이유 & 지드래곤", 0),
+        ];
+        assert_eq!(maybe_album(&want, &found), [0]);
+
+        let album = |rows: &[(&str, i64)]| rows.iter().map(|(t, s)| song("", t, "", *s)).collect::<Vec<_>>();
+        let ours = album(&[
+            ("dlwlrma", 188),
+            ("Palette", 217),
+            ("Ending Scene", 210),
+            ("Can't Love You Anymore", 200),
+        ]);
+        let theirs = album(&[
+            ("이 지금", 188),
+            ("팔레트", 217),
+            ("이런 엔딩", 211),
+            ("사랑이 잘", 200),
+        ]);
+        assert!(same_tracks(&ours, &theirs));
+        assert!(!same_tracks(&ours, &theirs[..2]), "another edition");
+        let other = album(&[("One", 150), ("Two", 240), ("Three", 190), ("Four", 233)]);
+        assert!(!same_tracks(&ours, &other));
+        assert!(!same_tracks(&ours[..1], &theirs[..1]), "one length says nothing");
+        assert!(same_tracks(&ours[..1], &ours[..1]));
+        assert!(!same_tracks(&[], &[]));
+    }
+
+    #[test]
+    fn a_song_tells_an_artist_from_another_of_the_name() {
+        let want = song("spotify:1", "Good Day", "IU", 233);
+        let found = [
+            song("ytm:cover", "Good Day (Cover)", "IU", 233),
+            song("ytm:other", "Good Day", "Nappy Roots", 233),
+            song("ytm:1", "Good Day", "아이유", 234),
+        ];
+        assert_eq!(artist_by_song("IU", &want, &found), Some(2));
+        assert_eq!(artist_by_song("IU", &want, &found[..2]), None);
+        // (two artists named "Vaundy": the other one has no such song)
+        let want = song("ytm:1", "怪獣の花唄", "Vaundy", 224);
+        let found = [
+            song("spotify:other", "Another", "Vaundy", 224),
+            song("spotify:1", "怪獣の花唄", "Vaundy", 224),
+        ];
+        assert_eq!(artist_by_song("Vaundy", &want, &found), Some(1));
+        assert_eq!(artist_by_song("Vaundy", &want, &found[..1]), None);
+        // (a song they made together is no page of the one asked for)
+        let want = song("spotify:1", "eight", "IU, SUGA", 167);
+        let found = [song("ytm:1", "eight", "SUGA", 167), song("ytm:2", "eight", "IU", 168)];
+        assert_eq!(artist_by_song("IU", &want, &found), Some(1));
     }
 }

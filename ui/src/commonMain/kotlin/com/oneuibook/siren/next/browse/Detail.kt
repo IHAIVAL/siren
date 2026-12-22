@@ -158,7 +158,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
     val sharable = m.playlists != null && tracks.any { it.isTrack }
     // (docs/UNIFIED_MODE_PLAN.md §4.4: a service's playlist copied into one of the app's own, whatever plays its songs)
     val bringable = m.playlists != null && !isAlbum && !DetailLoad.isShow(item) && tracks.any { com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry.fromItem(it) != null }
-    if (isAlbum) AlbumBody(m, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
+    if (isAlbum) AlbumBody(m, a, item, padding, got, tracks, liked, albumArtist, motionClip, albumNotes, { notesOpen = true },
         { i, sh -> play(i, sh) }, if (sharable || spotifyAlbum) ({ pageMenu = true }) else null, { attempt++ })
     else PageFrame(item.title, padding, onBack = { m.back() }) {
         item(key = "head") {
@@ -236,7 +236,7 @@ fun DetailPage(m: BrowseModel, a: BrowseActions, opened: BrowseItem, padding: Pa
  * notes and buttons right. Then the songs with thin lines, then their count and length.
  */
 @Composable
-private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>,
+private fun AlbumBody(m: BrowseModel, a: BrowseActions, item: BrowseItem, padding: PaddingValues, got: Loaded<List<BrowseItem>>, tracks: List<BrowseItem>,
                       liked: Set<String>, albumArtist: String, clip: com.oneuibook.siren.next.art.Clip?, notes: com.oneuibook.siren.next.art.AppleMotion.Notes?,
                       onNotes: () -> Unit, play: (Int, Boolean) -> Unit, onAdd: (() -> Unit)?, retry: () -> Unit) {
     val ctx = LocalContext.current
@@ -260,6 +260,7 @@ private fun AlbumBody(m: BrowseModel, item: BrowseItem, padding: PaddingValues, 
                     { play(0, false) }, { play(0, true) }, onAdd)
             }
         }
+        places(m, a, item.copy(subtitle = albumArtist.ifEmpty { item.subtitle }, artistName = albumArtist.ifEmpty { item.artistName }), tracks, got is Loaded.Loading, centred = !form.wide)
         when (got) {
             Loaded.Loading -> item { Skeleton.AlbumRows(DETAIL_STANDINS, form.wide) }
             is Loaded.Failed -> item { LoadFailed(got) { retry() } }

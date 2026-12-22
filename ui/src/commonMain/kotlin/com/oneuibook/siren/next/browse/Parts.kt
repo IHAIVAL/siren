@@ -58,6 +58,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -768,11 +769,13 @@ fun PillButton(icon: BIcon, label: String, accent: Boolean, modifier: Modifier, 
 @Composable
 fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
     val look = LocalLook.current
+    // (a page in its cover's colour may have white for its accent)
+    val onAccent = if (look.page != null && look.accent.luminance() > 0.6f) Color.Black else Color.White
     // (one height whatever the script: a Korean label's line is taller than a Latin one's, and "Spotify" stands by "내 기기")
     Box(Modifier.pressable(Press.BUTTON, onClick).background(if (on) look.accent else look.chip, SquircleShape)
         .then(if (on) Modifier else Modifier.border(0.8.dp, if (look.dark) Color(0x29FFFFFF) else Color(0x1A000000), SquircleShape))
         .height(33.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-        BasicText(label, style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) Color.White else look.text))
+        BasicText(label, style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = if (on) onAccent else look.text))
     }
 }
 

@@ -3,6 +3,7 @@ package com.oneuibook.siren.next.spotify
 import android.content.Context
 import android.net.Uri
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail

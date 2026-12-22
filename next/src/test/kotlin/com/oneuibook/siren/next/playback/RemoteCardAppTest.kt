@@ -6,6 +6,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.link.OldSirens
+import com.oneuibook.siren.next.link.old.LinkSession
+import com.oneuibook.siren.next.link.old.LinkSong
 import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.Playback
 import com.oneuibook.siren.next.state.Track
@@ -98,15 +101,18 @@ class RemoteCardAppTest {
 
     /** Siren 링크: the other Siren's song and buttons; the card goes when that one is out of reach or is let go. */
     @Test fun anotherSirensRemoteHasOneUntilItIsLost() {
-        val pc = com.oneuibook.siren.next.link.Peer("bbbbbbbb2", "RogAlly", "PC")
-        val s = com.oneuibook.siren.next.link.LinkSession(com.oneuibook.siren.next.link.LinkSession.DEVICE, playing = true, atMs = System.currentTimeMillis(),
-            songs = listOf(com.oneuibook.siren.next.link.LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)))
-        app.link.remote.begin(pc, s)
+        val s = LinkSession(LinkSession.DEVICE, playing = true, atMs = System.currentTimeMillis(),
+            songs = listOf(LinkSong("ytm", "abcdefghijk", "Idol", "YOASOBI", durationMs = 213_000)))
+        val others = OldSirens(app)
+        val pc = others.device("bbbbbbbb2", "RogAlly", "PC")
+        pc.shows(s)
         assertEquals("Idol", app.remoteCard.shown?.title)
         assertEquals("RogAlly", app.remoteCard.shown?.device)
-        app.link.remote.lost()
+        pc.leave()
         assertNull(app.remoteCard.shown)
-        app.link.listener.onState(pc, s)
+        val back = others.device("bbbbbbbb2", "RogAlly", "PC")
+        back.shows(s)
+        assertEquals("Idol", app.remoteCard.shown?.title)
         app.link.remote.end(false)
         assertNull(app.remoteCard.shown)
     }

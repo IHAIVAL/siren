@@ -116,7 +116,7 @@ class SpotifyPlaybackTest {
         assertEquals("mine", SpotifyPlayback.target(test, "mine", playing = false, ownName = "Siren (Galaxy Z Fold6)"))
         assertEquals("mine", SpotifyPlayback.target(rel.copy(name = me), "mine", playing = false, ownName = test.name))
         assertEquals(emptyList<String>(), SpotifyMapping.visibleDevices(listOf(test.copy(active = false)), "mine", "Siren (Galaxy Z Fold6)").map { it.id })
-        assertEquals("never renamed", test.name, DeviceNames.connectName(test.name))
+        assertEquals("never renamed", test.name, SpotifyMapping.devices(org.json.JSONObject("""{"devices":[{"id":"test","name":"${test.name}","type":"Computer"}]}""")).single().name)
     }
 
     @Test fun commandsGoToTheReportedDeviceNeverOurOwn() {

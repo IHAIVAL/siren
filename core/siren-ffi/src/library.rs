@@ -6,7 +6,7 @@ use crate::kept::SongLinkFile;
 use crate::playlists::{PlaylistDone, PlaylistFile, done};
 use siren_match::library::{self, Item};
 use siren_sync::Entry;
-use siren_sync::likes::{Seen, Service};
+use siren_sync::likes::{Seen, Service as LikeService};
 use siren_sync::playlists::Now;
 use std::sync::{Arc, Mutex};
 
@@ -47,8 +47,29 @@ pub fn library_songs(rows: Vec<Item>, links: Option<Arc<SongLinkFile>>) -> Vec<V
     places(library::songs(&rows, links.as_deref()))
 }
 
+/// The places in [found] of another source's albums that may be [want], by a name in the other script.
+#[uniffi::export]
+pub fn library_maybe_album(want: Item, found: Vec<Item>) -> Vec<u32> {
+    library::maybe_album(&want, &found)
+        .into_iter()
+        .map(|i| i as u32)
+        .collect()
+}
+
+/// Two albums' songs are the same.
+#[uniffi::export]
+pub fn library_same_tracks(a: Vec<Item>, b: Vec<Item>) -> bool {
+    library::same_tracks(&a, &b)
+}
+
+/// The place in [found] of a song that is [song] by the artist [name].
+#[uniffi::export]
+pub fn library_artist_by_song(name: String, song: Item, found: Vec<Item>) -> Option<u32> {
+    library::artist_by_song(&name, &song, &found).map(|i| i as u32)
+}
+
 #[uniffi::remote(Record)]
-pub struct Service {
+pub struct LikeService {
     pub source: String,
     pub songs: Vec<Entry>,
     pub whole: bool,
@@ -90,7 +111,7 @@ impl PlaylistFile {
     }
 
     /// The likes given in a service's own app come into the app's.
-    pub fn take_likes(&self, s: Service, seen: Arc<SeenLikes>, now: Now) -> PlaylistDone {
+    pub fn take_likes(&self, s: LikeService, seen: Arc<SeenLikes>, now: Now) -> PlaylistDone {
         done(hold(&self.lists).take_likes(s, &mut hold(&seen.0), &now))
     }
 }
