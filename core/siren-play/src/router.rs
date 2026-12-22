@@ -37,7 +37,7 @@ impl Brain {
         if self.far(|| Far::Next) {
             return;
         }
-        if self.mixed.is_active() {
+        if self.mixed.is_active() && !self.past_queue(0) {
             self.shared_next();
         } else if self.stand_in_next() {
             // (a song standing in for a Spotify list's song: the list's next song, not the stand-in's own list)
@@ -75,7 +75,8 @@ impl Brain {
         }
         if self.phone_owns() {
             self.phone_seek(ms);
-        } else if let Some(s) = &self.book.spotify {
+        } else if let Some(s) = self.book.spotify.clone() {
+            self.shared_sought(ms);
             s.seek(ms);
         }
     }
@@ -147,6 +148,7 @@ impl Brain {
         self.shared_clear();
         self.phone_stop_for_other();
         if let Some(s) = &self.book.spotify {
+            s.of_queue(self.mixed.dispatching);
             s.play_context(context, offset, uris, index, ms, here);
         }
     }
@@ -163,6 +165,7 @@ impl Brain {
         self.shared_clear();
         self.phone_stop_for_other();
         if let Some(s) = &self.book.spotify {
+            s.of_queue(self.mixed.dispatching);
             s.play_uris(uris, index, ms, here);
         }
     }
@@ -190,9 +193,20 @@ impl Brain {
         if self.phone_refuses(&list, index, shuffled) {
             return;
         }
+        let list = list.into_iter().map(Arc::new).collect();
+        self.play_phone_songs(list, index, key, title, shuffled);
+    }
+
+    pub(crate) fn play_phone_songs(
+        &mut self,
+        list: Vec<Arc<PhoneSong>>,
+        index: i32,
+        key: Option<String>,
+        title: Option<String>,
+        shuffled: bool,
+    ) {
         self.shared_clear();
         self.clear_stand_in();
-        let list = list.into_iter().map(Arc::new).collect();
         self.phone_play(
             list,
             index,
@@ -200,6 +214,11 @@ impl Brain {
             title.as_deref().unwrap_or_default(),
             shuffled,
         );
+    }
+
+    /// The queue is on its last song and the `row`-th after it is one that came by itself: this device's player has it.
+    fn past_queue(&self, row: i32) -> bool {
+        self.mixed.goes_on(&self.book) && self.phone_owns() && self.phone_has_after(row)
     }
 
     /// A YouTube Music song's radio: `seed` plays, its radio follows, named `name`.
@@ -219,7 +238,7 @@ impl Brain {
     /// The `row`-th song of 이어서 재생 plays, with the list after it, from the playlist or album it plays from when there is
     /// one.
     pub fn jump(&mut self, row: i32) {
-        if self.mixed.is_active() {
+        if self.mixed.is_active() && !self.past_queue(row) {
             self.shared_jump(self.mixed.index() as i32 + 1 + row);
             return;
         }
@@ -261,7 +280,7 @@ impl Brain {
 
     /// Another queue plays its songs through this device's player one by one (a stand-in is its Spotify list's).
     pub(crate) fn foreign(&self) -> bool {
-        self.mixed.is_active() || self.list.stand_in() >= 0 || self.shell.foreign()
+        (self.mixed.is_active() && !self.mixed.goes_on(&self.book)) || self.list.stand_in() >= 0 || self.shell.foreign()
     }
 
     /// The end of the song that queue gave: true when it goes on by itself.
@@ -269,6 +288,8 @@ impl Brain {
         let shared = self
             .store
             .with(|s| s.track.as_ref().is_some_and(|t| self.mixed.playing(&t.id)));
-        (shared && self.shared_ended()) || self.stand_in_ended()
+        // (the queue has gone on already and its next song is being looked for: the end of the one before is seen again)
+        let looking = !shared && self.mixed.is_active() && !self.mixed.waiting() && !self.mixed.goes_on(&self.book);
+        (shared && self.shared_ended()) || self.stand_in_ended() || looking
     }
 }

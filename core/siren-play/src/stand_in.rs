@@ -124,7 +124,8 @@ impl Brain {
     }
 
     fn repeats_all(&self) -> bool {
-        self.store.with(|s| s.repeat) == Repeat::All
+        // (the app's queue goes round itself)
+        self.store.with(|s| s.repeat) == Repeat::All && !self.mixed.is_active()
     }
 
     /// The list place of the stand-in playing now.
@@ -293,6 +294,20 @@ impl Brain {
         }
     }
 
+    /// The list is of songs the app's queue gave: the queue is on the same one.
+    fn queue_at(&mut self, index: i32, spotify: bool) {
+        if self.stand_in.of_shared
+            && let Ok(i) = usize::try_from(index)
+        {
+            self.queue_list_at(i, spotify);
+        }
+    }
+
+    /// Where the stand-in playing plays from.
+    pub(crate) fn stand_in_place(&self) -> Option<Place> {
+        self.stand_in.place.clone().filter(|_| self.stand_in_now().is_some())
+    }
+
     fn list_uri(&self, index: i32) -> Option<String> {
         usize::try_from(index)
             .ok()
@@ -314,6 +329,7 @@ impl Brain {
         self.list
             .shown_before(self.store.with(|s| s.track.as_ref().and_then(uri_of)));
         self.phone_stop_for_other();
+        self.queue_at(index, true);
         let Some(spotify) = &self.book.spotify else { return };
         match context {
             Some(c) => spotify.play_context(&c, Some(uri), uris, index, 0, false),
@@ -443,6 +459,7 @@ impl Brain {
         self.stand_in.looking = false;
         self.stand_in.looking_back = None;
         self.list.standing_in(a.index);
+        self.queue_at(a.index, false);
         known.stands_in(&song.track_id(), &uri);
         if song.ytm.is_none() {
             known.on_phone(&uri);
@@ -534,9 +551,13 @@ impl Brain {
         if repeat == Repeat::One {
             return false;
         }
-        let act = self
-            .list
-            .from(at, 1, repeat == Repeat::All, self.never_spotify(), &self.book);
+        let act = self.list.from(
+            at,
+            1,
+            repeat == Repeat::All && !self.mixed.is_active(),
+            self.never_spotify(),
+            &self.book,
+        );
         if act.is_some() {
             self.go(act, false, PASS_MAX);
             return true;

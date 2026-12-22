@@ -4,6 +4,7 @@ use crate::host::Host;
 use crate::known::{Known, ListSong};
 use crate::list::{Named, Songs};
 use crate::mixed::World;
+use crate::phone::AUTOPLAY;
 use crate::resolve::{Source, Usable, others, surely};
 use crate::shell::Shell;
 use crate::song::PhoneSong;
@@ -42,9 +43,14 @@ impl Book {
         if !self.host.library_read() {
             return None;
         }
-        let e = entry_of(&self.known.wanted(uri)?);
+        let e = list_entry(&self.known.wanted(uri)?);
         let same = self.host.find_local(&e).filter(|same| surely(&e, same))?;
         self.host.file(&same).filter(|s| self.shell.playable(s))
+    }
+
+    /// Spotify plays on another device, one that takes only its songs.
+    pub(crate) fn elsewhere(&self) -> bool {
+        self.spotify.as_ref().is_some_and(|s| s.plays_there())
     }
 
     /// The sources that may play a song in another's place, but for Spotify, which is asked where it is needed.
@@ -59,7 +65,7 @@ impl Book {
 }
 
 /// A list's Spotify song as a playlist would keep it.
-fn entry_of(w: &ListSong) -> Entry {
+pub(crate) fn list_entry(w: &ListSong) -> Entry {
     Entry {
         source: SPOTIFY.into(),
         id: w.uri.strip_prefix(TRACK).unwrap_or(&w.uri).to_owned(),
@@ -142,6 +148,14 @@ impl World for Book {
 
     fn repeat(&self) -> Repeat {
         self.store.with(|s| s.repeat)
+    }
+
+    fn elsewhere(&self) -> bool {
+        Book::elsewhere(self)
+    }
+
+    fn radio(&self) -> bool {
+        self.shell.has_radio() && self.shell.flag(AUTOPLAY, true)
     }
 
     fn looks_in(&self, e: &Entry) -> Vec<Source> {

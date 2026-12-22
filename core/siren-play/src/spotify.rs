@@ -430,6 +430,10 @@ struct Vars {
     skip_until: i64,
     repeat_fix: String,
     repeat_fixes: i32,
+    shuffle_fix: String,
+    shuffle_fixes: i32,
+    /// The songs it was given are the app's queue's: that has the order and goes round itself.
+    of_queue: bool,
     /// The song the in-app player last named, the furthest place it reported in it, and since when it names it.
     heard: (String, i64),
     heard_from: i64,
@@ -513,6 +517,9 @@ impl Spotify {
                 skip_until: 0,
                 repeat_fix: String::new(),
                 repeat_fixes: 0,
+                shuffle_fix: String::new(),
+                shuffle_fixes: 0,
+                of_queue: false,
                 heard: (String::new(), 0),
                 heard_from: NEVER,
                 relist_at: NEVER,
@@ -591,6 +598,37 @@ impl Spotify {
     }
 
     // ---- what may be asked
+
+    /// What Spotify's own repeat is to be.
+    fn asked_repeat(&self) -> Repeat {
+        match self.wanted_repeat() {
+            Repeat::All if self.vars().of_queue => Repeat::Off,
+            r => r,
+        }
+    }
+
+    /// The songs of the next play are the app's queue's: Spotify plays them as they are, once.
+    pub fn of_queue(&self, on: bool) {
+        self.vars().of_queue = on;
+    }
+
+    /// It plays on another device, where a new play would go too.
+    pub fn plays_there(&self) -> bool {
+        let own = self.shell.page().id;
+        let there = {
+            let v = self.vars();
+            // (without a page of its own just now: the device it had is known by its name)
+            let ours = |d: &Device| match &own {
+                Some(own) => *own == d.id,
+                None => d.name == self.in_app_name || d.name == self.shell.own_name(),
+            };
+            !v.yielded && v.reported.as_ref().is_some_and(|d| !ours(d))
+        };
+        there
+            && self
+                .store
+                .with(|s| s.playback.playing && s.track.as_ref().is_some_and(|t| t.id.starts_with("spotify:")))
+    }
 
     pub fn reported(&self) -> Option<Device> {
         self.vars().reported.clone()
@@ -1181,7 +1219,8 @@ impl Spotify {
     /// `smooth`: an answer for the same song, still playing, close to the bar's own clock keeps the clock.
     fn merge(self: &Arc<Self>, a: Heard, smooth: bool, at: i64) {
         self.vars().reported.clone_from(&a.device);
-        let wanted = self.wanted_repeat();
+        let (wanted, asked) = (self.wanted_repeat(), self.asked_repeat());
+        let of_queue = self.vars().of_queue;
         let output = output_of(a.device.as_ref(), self.shell.page().id.as_deref());
         let id = a.track.as_ref().map(|t| local(&t.id).to_owned());
         self.store.update(|s| {
@@ -1211,7 +1250,9 @@ impl Spotify {
                 heard_at_ms: at,
                 ..s.playback.clone()
             };
-            s.shuffle = a.shuffle;
+            if !of_queue {
+                s.shuffle = a.shuffle;
+            }
             s.repeat = wanted;
             // (the same place keeps the name the queue found for it)
             if s.context.uri != a.context_uri {
@@ -1219,9 +1260,36 @@ impl Spotify {
             }
             s.output = output;
         });
-        if let Some(id) = id.filter(|_| a.repeat != wanted) {
+        if let Some(id) = &id
+            && a.shuffle
+            && of_queue
+        {
+            self.fix_shuffle(id);
+        }
+        if let Some(id) = id.filter(|_| a.repeat != asked) {
             self.fix_repeat(id);
         }
+    }
+
+    /// Spotify would play the queue's songs in an order of its own: at most twice a song, as the repeat.
+    fn fix_shuffle(self: &Arc<Self>, id: &str) {
+        {
+            let mut v = self.vars();
+            if v.transfer_to.is_some() {
+                return;
+            }
+            if v.shuffle_fix != id {
+                v.shuffle_fix = id.to_owned();
+                v.shuffle_fixes = 0;
+            }
+            if v.shuffle_fixes >= 2 {
+                return;
+            }
+            v.shuffle_fixes += 1;
+        }
+        let to = self.target_id();
+        let path = with_device("/me/player/shuffle?state=false", to.as_deref());
+        self.command("PUT", path, None, false);
     }
 
     fn fix_repeat(self: &Arc<Self>, id: String) {
@@ -1240,7 +1308,7 @@ impl Spotify {
             }
             v.repeat_fixes += 1;
         }
-        self.send_repeat(self.wanted_repeat(), false);
+        self.send_repeat(self.asked_repeat(), false);
     }
 
     /// The Spotify app's session changed.
@@ -1424,7 +1492,7 @@ impl Spotify {
         self.shell.keep(vec![Setting::Text("repeat", Some(next.name().into()))]);
         self.vars().repeat_fixes = 0;
         self.show(|s, _| s.repeat = next);
-        self.send_repeat(next, true);
+        self.send_repeat(self.asked_repeat(), true);
         next
     }
 
@@ -1839,11 +1907,11 @@ impl Spotify {
         }
         if id.is_some() && id == self.shell.page().id.as_deref() {
             self.check_sound(seq);
-        } else if self.wanted_repeat() != Repeat::Off {
+        } else if self.asked_repeat() != Repeat::Off {
             // (Spotify drops the repeat on a new play; the in-app player's own state says so, another device's comes late)
             self.later(250, move |p| {
                 if p.is_last(seq) && !p.yielded() {
-                    p.send_repeat(p.wanted_repeat(), false);
+                    p.send_repeat(p.asked_repeat(), false);
                 }
             });
         }

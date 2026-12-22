@@ -6,14 +6,16 @@ use crate::play::PlayBrain;
 use crate::playlists::{WholePlaylist, playlist};
 use crate::spotify::SpotifyPlayer;
 use siren_play as play;
+use siren_play::Added;
 use siren_play::host::{Host, Said};
 use siren_play::known::{self, Ahead, Failed, Found, Known, ListSong, Listener, Pages, RowKind, Searches, YtmRow};
 use siren_play::mixed::{Note, Saved};
 use siren_play::resolve::{self, Order, Source, Usable};
 use siren_play::song::PhoneSong;
 use siren_play::spotify::Problem;
+use siren_play::state::Place;
 use siren_sync::Entry;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 #[uniffi::remote(Record)]
 pub struct ListSong {
@@ -314,6 +316,7 @@ pub enum Note {
     FromPhone { named: bool },
     FromSpotify { named: bool },
     FromYtm,
+    OnlySpotify,
 }
 
 /// What the brain asks of the app around the players. Nothing here may throw or wait; what takes its time is answered under
@@ -472,9 +475,12 @@ pub fn surely_same(e: Entry, same: Entry) -> bool {
 #[derive(uniffi::Record)]
 pub struct SharedNow {
     pub active: bool,
+    /// The shared playlist it began as, "" another list.
     pub playlist: String,
     pub index: u32,
     pub waiting: bool,
+    /// The songs after the one it is on.
+    pub left: u32,
 }
 
 /// The Spotify list playing, as 폴백 모드 follows it.
@@ -496,7 +502,15 @@ pub struct SleepNow {
     pub end_of_song: bool,
 }
 
-/// The playlist whose queue is kept in `saved`.
+/// What came of putting a song into what plays.
+#[uniffi::remote(Enum)]
+pub enum Added {
+    Yes,
+    No,
+    BySpotify,
+}
+
+/// The playlist whose queue is kept in `saved`; None for one kept with its songs.
 #[uniffi::export]
 pub fn shared_saved_playlist(saved: String) -> Option<String> {
     Saved::decode(&saved).map(|s| s.playlist)
@@ -653,6 +667,7 @@ impl PlayBrain {
             active: s.active,
             index: s.index as u32,
             waiting: s.waiting,
+            left: s.left as u32,
             playlist: s.playlist,
         }
     }
@@ -663,17 +678,36 @@ impl PlayBrain {
         let pl = playlist(pl);
         self.0.run(move |b| b.shared_play(&pl, start, shuffled, start_ms));
     }
+    /// Songs of any source as the app's own queue, `at` where it says it plays from (`count` is not read).
+    pub fn play_list(&self, songs: Vec<Entry>, at: Place, start: i32, shuffled: bool, start_ms: i64) {
+        self.0.run(move |b| b.play_list(songs, at, start, shuffled, start_ms));
+    }
     pub fn shared_clear(&self) {
         self.0.run(|b| b.shared_clear());
     }
-    /// The queue kept in `saved` is back on `pl`, nothing played; false: it can't be.
-    pub fn shared_restore(&self, saved: String, pl: WholePlaylist) -> bool {
-        let pl = playlist(pl);
+    /// The queue kept in `saved` is back, nothing played; false: it can't be. `pl`: the playlist it is of.
+    pub fn shared_restore(&self, saved: String, pl: Option<WholePlaylist>) -> bool {
+        let pl = pl.map(playlist);
         let was_on = self.0.shared().active;
         self.0.run(move |b| {
-            b.shared_restore(&saved, &pl);
+            b.shared_restore(&saved, pl.as_ref());
         });
         !was_on && self.0.shared().active
+    }
+    /// `song` right after the one playing, or (`next` false) after those put there before.
+    pub fn enqueue(&self, song: Entry, next: bool) -> Added {
+        let came = Arc::new(Mutex::new(Added::Yes));
+        let tell = came.clone();
+        self.0
+            .run(move |b| *tell.lock().unwrap_or_else(PoisonError::into_inner) = b.enqueue(song, next));
+        *came.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    /// The `row`-th of the songs after the one playing, `id`, goes out, or to the place `to` of them.
+    pub fn queue_remove(&self, row: u32, id: String) {
+        self.0.run(move |b| b.queue_remove(row as usize, &id));
+    }
+    pub fn queue_move(&self, row: u32, id: String, to: u32) {
+        self.0.run(move |b| b.queue_move(row as usize, &id, to as usize));
     }
     /// A state of the in-app Spotify player.
     pub fn shared_spotify_state(&self, id: String, paused: bool, pos_ms: i64, dur_ms: i64) {

@@ -15,6 +15,7 @@ import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.local.Voice
 import com.oneuibook.siren.next.playback.PlayRouter
 import com.oneuibook.siren.next.playlist.MixedQueue
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Entry
 import com.oneuibook.siren.next.playlist.UnifiedPlaylists.Playlist
 import com.oneuibook.siren.next.spotify.Http
@@ -27,6 +28,8 @@ import com.oneuibook.siren.next.spotify.SpotifyAuth
 import com.oneuibook.siren.next.spotify.SpotifyMapping
 import com.oneuibook.siren.next.spotify.SpotifyPlayback
 import com.oneuibook.siren.next.spotify.UpNext
+import com.oneuibook.siren.next.state.ContextKind
+import com.oneuibook.siren.next.state.PlayContext
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.PlayerStore
 import com.oneuibook.siren.next.state.RepeatMode
@@ -170,7 +173,7 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
             method == "GET" -> elsewhere?.let { HttpResponse(200, it.toString()) } ?: HttpResponse(204, "")
             r != null && path.startsWith("/me/player/play") -> HttpResponse(r.getInt("code"), JSONObject().put("error", JSONObject().put("reason", r.optString("reason")).put("message", r.optString("message"))).toString())
             else -> {
-                if (path.startsWith("/me/player/play")) there.ask(b)
+                if (path.startsWith("/me/player/play")) { if (elsewhere == null || "device_id=PHONE" in path) there.ask(b) }
                 else if (path.startsWith("/me/player/next")) main.post { there.go(1) }
                 else if (path.startsWith("/me/player/previous")) main.post { there.go(-1) }
                 else if (path.startsWith("/me/player/seek")) { there.set(path.substringAfter("position_ms=").substringBefore('&').toLong()); main.post { there.tell() } }
@@ -300,6 +303,10 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
 
     private fun name(res: Int) = app.resources.getResourceEntryName(res)
     private fun track(id: String) = Track(TrackId.of(Source.SPOTIFY, id), "Song $id", "Artist $id", "Album", there.length(id))
+    /** A song's row, as a menu has it. */
+    private fun entry(uri: String) = files.firstOrNull { it.uri == uri }?.let { Entry(UnifiedPlaylists.SRC_LOCAL, it.id.toString(), uri, it.title, it.artist, durationMs = it.durationMs) }
+        ?: if (uri.startsWith("ytm:")) Entry(UnifiedPlaylists.SRC_YTM, uri.removePrefix("ytm:"), uri, "Song $uri", "A", durationMs = 45_000)
+        else uri.removePrefix("spotify:track:").let { Entry(UnifiedPlaylists.SRC_SPOTIFY, it, uri, "Song $it", "Artist $it", durationMs = there.length(it)) }
     private fun saw(id: String, plays: Boolean?) = YtmFallback.saw("spotify:track:$id", "Song $id", "Artist $id", lengths[id] ?: 0, null, "Album", "al", plays)
 
     private fun world(o: JSONObject) {
@@ -331,9 +338,15 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
             "playContext" -> play.playContext(s.getString("context"), s.text("uri"), s.texts("uris"), s.optInt("index"), s.optLong("ms"), s.optBoolean("here"))
             "playUris" -> play.playUris(s.texts("uris"), s.optInt("index"), s.optLong("ms"), s.optBoolean("here"))
             "playPhone" -> play.playLocal(songs("list"), s.optInt("index"), s.text("key"), s.text("title"), s.optBoolean("shuffle"))
+            "playList" -> mixed.play(s.texts("list").map(::entry), PlayContext(ContextKind.PLAYLIST, s.getString("title"), uri = s.text("key")), s.optInt("index"), s.optBoolean("shuffle"), s.optLong("ms"))
             "playShared" -> mixed.play(playlists.getValue(s.getString("playlist")), s.optInt("index"), s.optBoolean("shuffle"), s.optLong("ms"))
             "radio" -> play.playYtmRadio(songs("list")[0], "Radio")
-            "playNext" -> out["answer"] = play.playNext(songs("list")[0])
+            "enqueue" -> out["answer"] = play.enqueue(entry(s.getString("song")), s.optBoolean("next"))
+            "remove", "move" -> {
+                val i = s.getInt("row")
+                val id = store.value.upNext[i].id
+                if (what == "remove") mixed.remove(i, id) else mixed.move(i, id, s.getInt("to"))
+            }
             "toggle" -> play.toggle()
             "next" -> play.next()
             "previous" -> play.previous()
@@ -352,7 +365,8 @@ private class AllPlayers(start: JSONObject) : Steps.Player {
             "restore" -> {
                 // (the app starts again: the kept queue on its playlist, nothing in the player)
                 val saved = prefs.getString(MixedQueue.PREF_SAVED, null) ?: s.text("saved")
-                out["answer"] = !store.value.playback.playing && !mixed.isActive && play.standInFor().at < 0 && saved != null && sharedSavedPlaylist(saved)?.let(playlists::get)?.let { mixed.restore(saved, it) } == true
+                out["answer"] = !store.value.playback.playing && !mixed.isActive && play.standInFor().at < 0 && saved != null &&
+                    sharedSavedPlaylist(saved).let { of -> (of == null || of in playlists) && mixed.restore(saved, playlists[of]) }
             }
             else -> error("no step \"$what\"")
         }

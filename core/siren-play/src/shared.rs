@@ -1,17 +1,20 @@
-//! A shared playlist playing: what its queue ([`crate::mixed::Mixed`]) says, done.
+//! The app's own queue ([`crate::mixed::Mixed`]): what it says, done, and how a list one player has becomes it.
 
-use crate::Brain;
+use crate::book::list_entry;
 use crate::host::Said;
 use crate::known::{Found, ListSong, YtmRow};
-use crate::mixed::{Do, Mixed, Note, Saved, track};
+use crate::mixed::{Do, From, Mixed, Note, Saved, Whole, track};
+use crate::phone::shuffle;
 use crate::resolve::{Source, song};
 use crate::shell::Setting;
 use crate::song::PhoneSong;
-use crate::state::Playback;
+use crate::state::{Place, PlaceKind, Playback, Track};
+use crate::{Brain, Due};
 use siren_match::links::Sure;
 use siren_match::names::{Match, match_of};
-use siren_sync::entry::{SPOTIFY, YTM};
+use siren_sync::entry::{LOCAL, SPOTIFY, YTM};
 use siren_sync::{Entry, Playlist};
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
 /// The setting the queue is kept under across a restart.
@@ -41,6 +44,8 @@ pub struct Shared {
     pub playlist: String,
     pub index: usize,
     pub waiting: bool,
+    /// The songs after the one it is on.
+    pub left: usize,
     songs: Arc<Vec<Arc<Entry>>>,
     slots: Arc<Vec<usize>>,
 }
@@ -53,6 +58,7 @@ impl Shared {
             playlist: m.playlist().to_owned(),
             index: m.index(),
             waiting: m.waiting(),
+            left: slots.len().saturating_sub(m.index() + 1),
             songs: songs.clone(),
             slots: slots.clone(),
         }
@@ -118,8 +124,15 @@ impl Brain {
     fn perform(&mut self, what: Vec<Do>) {
         for d in what {
             match d {
-                Do::PlayPhone(e) => self.dispatch(|b| b.play_entry(&e)),
-                Do::PlaySpotify { uri, from_ms } => self.dispatch(|b| b.play_uris(vec![uri], 0, from_ms, false)),
+                Do::PlayPhone { song, after } => self.dispatch(|b| b.play_entries(song, after)),
+                Do::PhoneAfter(songs) => {
+                    let songs = self.files(songs.iter());
+                    self.phone_after(songs);
+                }
+                Do::PlaySpotify { uri, from_ms, after } => {
+                    let uris = std::iter::once(uri).chain(after).collect();
+                    self.dispatch(|b| b.play_uris(uris, 0, from_ms, false));
+                }
                 Do::FindOnSpotify { entry, generation } => {
                     if let Some(same) = self.on_spotify_before(&entry) {
                         let next = self.mixed.answered(Arc::new(same), generation, true, true, &self.book);
@@ -160,13 +173,22 @@ impl Brain {
                     });
                     self.book.host.confirm(&entry, &same, ticket);
                 }
-                Do::Keep(saved) => self
-                    .shell
-                    .keep(vec![Setting::Text(KEPT, saved.as_ref().map(Saved::encode))]),
+                Do::Keep(saved) => {
+                    if saved.is_none()
+                        && let Some(s) = &self.book.spotify
+                    {
+                        s.of_queue(false);
+                    }
+                    self.shell
+                        .keep(vec![Setting::Text(KEPT, saved.as_ref().map(Saved::encode))]);
+                }
+                Do::KeepWhole(saved) => self.shell.keep(vec![Setting::Text(KEPT, Some(saved.encode()))]),
                 Do::ShowPaused(e) => self.show_paused(&e),
                 Do::Say(n) => {
-                    if !matches!(n, Note::LoginNeeded | Note::NotFound) {
+                    if !matches!(n, Note::LoginNeeded | Note::NotFound | Note::OnlySpotify) {
                         self.keep_pair();
+                    } else if n != Note::OnlySpotify {
+                        self.phone_rest_if_over();
                     }
                     self.book.host.note(n);
                 }
@@ -184,8 +206,19 @@ impl Brain {
                     let next = self.mixed.song_over(generation, &self.book);
                     self.perform(next);
                 }
+                Do::Look { ms, generation } => self.later(ms, Due::QueueLook(generation)),
             }
         }
+    }
+
+    pub(crate) fn queue_list_at(&mut self, i: usize, spotify: bool) {
+        let d = self.mixed.list_at(i, spotify, &self.book);
+        self.perform(d);
+    }
+
+    pub(crate) fn queue_look(&mut self, generation: u32) {
+        let d = self.mixed.look(generation, &self.book);
+        self.perform(d);
     }
 
     /// Hands a song to its source: that play does not turn the queue off.
@@ -195,23 +228,41 @@ impl Brain {
         self.mixed.dispatching = false;
     }
 
-    fn play_entry(&mut self, e: &Entry) {
-        let song = if e.source == YTM {
-            let e = e.clone();
-            Some(PhoneSong::of_ytm(
-                &e.id,
-                e.title,
-                e.artist,
-                e.album,
-                e.duration_ms,
-                e.art,
-            ))
-        } else {
-            self.book.host.file(e)
+    /// The songs as this device's player plays them, up to the first that is not there.
+    fn files<'a>(&self, songs: impl Iterator<Item = &'a Arc<Entry>>) -> Vec<Arc<PhoneSong>> {
+        songs.map_while(|e| self.file(e)).map(Arc::new).collect()
+    }
+
+    fn file(&self, e: &Entry) -> Option<PhoneSong> {
+        if e.source != YTM {
+            return self.book.host.file(e);
+        }
+        let e = e.clone();
+        Some(PhoneSong {
+            ytm_album: e.album_uri,
+            ytm_artist: e.artist_uri,
+            ..PhoneSong::of_ytm(&e.id, e.title, e.artist, e.album, e.duration_ms, e.art)
+        })
+    }
+
+    fn play_entries(&mut self, song: Arc<Entry>, after: Vec<Arc<Entry>>) {
+        let songs = self.files(std::iter::once(&song).chain(&after));
+        if songs.is_empty() {
+            return;
+        }
+        self.mixed.handed_over(0, songs.len());
+        let key = Some(self.mixed.source()).filter(|k| !k.is_empty());
+        let name = self.mixed.name().to_owned();
+        self.play_phone_songs(songs, 0, key, Some(name), false);
+    }
+
+    /// This device's player is on another song of its list: the queue follows.
+    pub(crate) fn queue_follows_phone(&mut self) {
+        let Some((i, id)) = self.phone_place().filter(|_| !self.mixed.dispatching) else {
+            return;
         };
-        let Some(song) = song else { return };
-        let (key, name) = (self.mixed.source(), self.mixed.name().to_owned());
-        self.play_phone(vec![song], 0, Some(key), Some(name), false);
+        let d = self.mixed.phone_at(i, &id, &self.book);
+        self.perform(d);
     }
 
     /// The song it is on and the one that plays in its place are written down as the same.
@@ -263,7 +314,15 @@ impl Brain {
     }
 
     fn lay_shared_over(&self) {
-        self.store.update(|s| self.mixed.overlay(s));
+        // (what comes by itself after the last song is the player's to say)
+        let more = self.mixed.goes_on(&self.book);
+        self.store.update(|s| {
+            let up = more.then(|| s.up_next.clone());
+            self.mixed.overlay(s);
+            if let Some(up) = up {
+                s.up_next = up;
+            }
+        });
     }
 
     // ---- what comes in
@@ -274,18 +333,172 @@ impl Brain {
         self.perform(d);
     }
 
+    /// Songs of any source as one list, `at` where it says it plays from.
+    pub fn play_list(&mut self, songs: Vec<Entry>, at: Place, start: i32, shuffled: bool, start_ms: i64) {
+        let from = From {
+            kind: at.kind,
+            playlist: String::new(),
+            name: at.name,
+            art: at.art,
+            key: at.uri,
+        };
+        let songs = songs.into_iter().map(Arc::new).collect();
+        let d = self.mixed.play_list(from, songs, start, shuffled, start_ms, &self.book);
+        self.perform(d);
+    }
+
     pub fn shared_clear(&mut self) {
         let d = self.mixed.clear();
         self.perform(d);
     }
 
-    /// The queue kept in `saved` is back on `pl`, nothing played; false: it can't be.
-    pub fn shared_restore(&mut self, saved: &str, pl: &Playlist) -> bool {
+    /// The queue kept in `saved` is back, nothing played; false: it can't be. `pl`: the playlist it is of, when it is kept
+    /// without its songs.
+    pub fn shared_restore(&mut self, saved: &str, pl: Option<&Playlist>) -> bool {
         let on = self.store.with(|s| s.track.as_ref().map(|t| t.id.clone()));
-        let back = Saved::decode(saved).and_then(|s| self.mixed.restore(&s, pl, on.as_deref(), &self.book));
+        let back = if let Some(whole) = Whole::decode(saved) {
+            self.mixed.restore_whole(whole, on.as_deref(), &self.book)
+        } else {
+            Saved::decode(saved)
+                .zip(pl)
+                .and_then(|(s, pl)| self.mixed.restore(&s, pl, on.as_deref(), &self.book))
+        };
         let is_back = back.is_some();
         self.perform(back.unwrap_or_default());
+        if is_back && let Some((i, _)) = self.phone_place() {
+            let ids: Vec<String> = self.phone.queue.iter().skip(i).map(|s| s.track_id()).collect();
+            self.mixed.phone_has(i, &ids);
+        }
         is_back
+    }
+
+    // ---- songs put into what plays
+
+    /// `song` right after the one playing, or (`next` false) after those put there before. Into the player's own list when
+    /// its songs are of that player; else what plays becomes the app's queue, the song playing not cut.
+    pub fn enqueue(&mut self, song: Entry, next: bool) -> Added {
+        let on_spotify = song.source == SPOTIFY;
+        if self.book.host.remote() || (!on_spotify && self.book.elsewhere()) {
+            return Added::No;
+        }
+        if !self.mixed.is_active() {
+            let phone = self.phone_owns();
+            let stand_in = self.stand_in_now().is_some();
+            if phone && !stand_in && !on_spotify {
+                let Some(s) = self.file(&song) else { return Added::No };
+                self.phone_insert(Arc::new(s), next);
+                return Added::Yes;
+            }
+            if on_spotify && !phone {
+                return Added::BySpotify;
+            }
+            let taken = if stand_in || !phone {
+                self.take_spotify_list()
+            } else {
+                self.take_phone_list()
+            };
+            if !taken {
+                return Added::No;
+            }
+        }
+        let d = self.mixed.insert(Arc::new(song), next, &self.book);
+        self.perform(d);
+        // (the device that plays it is asked to take the song in)
+        if self.book.elsewhere() {
+            Added::BySpotify
+        } else {
+            Added::Yes
+        }
+    }
+
+    /// This device's list becomes the app's queue.
+    fn take_phone_list(&mut self) -> bool {
+        let Some((at, _)) = self.phone_place() else {
+            return false;
+        };
+        let (queue, picked) = (self.phone.queue.clone(), self.phone.original().to_vec());
+        let shuffled = self.store.with(|s| s.shuffle) && picked.len() == queue.len();
+        let slots = if shuffled { places_in(&queue, &picked) } else { None };
+        let (songs, slots, shuffled) = match slots {
+            Some(slots) => (picked, slots, true),
+            None => (queue.to_vec(), (0..queue.len()).collect(), false),
+        };
+        let songs = songs.iter().map(|s| Arc::new(entry_of(s))).collect();
+        let from = from(self.phone.place().clone());
+        let playing = self.store.with(|s| s.playback.playing);
+        self.mixed
+            .adopt(from, songs, slots, at, shuffled, None, Some(at), playing, &self.book);
+        self.phone_list_is_queues();
+        true
+    }
+
+    /// What Spotify plays, or the list a stand-in plays for, becomes the app's queue: the list's songs as they are known,
+    /// in the order Spotify has them.
+    fn take_spotify_list(&mut self) -> bool {
+        let s = self.store.get();
+        let Some(track) = s.track else { return false };
+        let stand_in = self.stand_in_now();
+        let at = stand_in.unwrap_or_else(|| self.list.spotify_at());
+        let list: Vec<Option<Entry>> = self
+            .list
+            .uris()
+            .iter()
+            .map(|u| self.book.known.wanted(u).map(|w| list_entry(&w)))
+            .collect();
+        let now = match stand_in {
+            Some(i) => list.get(i as usize).cloned().flatten(),
+            None => of_track(&track),
+        };
+        let Some(now) = now else { return false };
+        let next: Vec<Entry> = s.up_next.iter().filter_map(of_track).collect();
+        let at = usize::try_from(at).ok().filter(|at| *at < list.len());
+        let (songs, slots, index) = queue_of(now, &next, &list, at, s.shuffle, |n| self.shell.draws(n));
+        let songs = songs.into_iter().map(Arc::new).collect();
+        let place = self.stand_in_place().unwrap_or(s.context);
+        let (played, phone) = match stand_in {
+            Some(_) => (
+                self.phone_song().map(|p| Arc::new(entry_of(&p))),
+                self.phone_place().map(|p| p.0),
+            ),
+            None => (None, None),
+        };
+        self.clear_stand_in();
+        let shuffled = s.shuffle;
+        self.mixed.adopt(
+            from(place),
+            songs,
+            slots,
+            index,
+            shuffled,
+            played,
+            phone,
+            s.playback.playing,
+            &self.book,
+        );
+        if let Some(spotify) = &self.book.spotify {
+            spotify.of_queue(true);
+        }
+        true
+    }
+
+    /// The `row`-th of the songs after the one playing goes out, when it is still `id`.
+    pub fn queue_remove(&mut self, row: usize, id: &str) {
+        let Some(i) = self.queue_row(row, id) else { return };
+        let d = self.mixed.remove(i, &self.book);
+        self.perform(d);
+    }
+
+    /// To the place `to` of them.
+    pub fn queue_move(&mut self, row: usize, id: &str, to: usize) {
+        let Some(i) = self.queue_row(row, id) else { return };
+        let d = self.mixed.move_to(i, i - row + to, &self.book);
+        self.perform(d);
+    }
+
+    fn queue_row(&self, row: usize, id: &str) -> Option<usize> {
+        let i = self.mixed.index() + 1 + row;
+        let song = self.mixed.queue().nth(i)?;
+        (self.mixed.is_active() && song.track_id().as_deref() == Some(id)).then_some(i)
     }
 
     /// ▶ after a restart; false when there is nothing to resume.
@@ -308,6 +521,11 @@ impl Brain {
 
     pub(crate) fn shared_previous(&mut self) {
         let d = self.mixed.prev(&self.book);
+        self.perform(d);
+    }
+
+    pub(crate) fn shared_sought(&mut self, ms: i64) {
+        let d = self.mixed.sought(ms, &self.book);
         self.perform(d);
     }
 
@@ -402,8 +620,144 @@ impl Brain {
         let d = self.mixed.follow(id.as_deref(), playing);
         self.perform(d);
         self.lay_stand_in_over();
+        if self.mixed.is_active() && self.book.elsewhere() {
+            let d = self
+                .mixed
+                .follow_there(id.as_deref().unwrap_or_default(), playing, &self.book);
+            self.perform(d);
+        }
         if self.mixed.is_active() {
             self.lay_shared_over();
         }
     }
+}
+
+/// What came of putting a song into what plays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Added {
+    Yes,
+    /// Nothing plays here that it could go into.
+    No,
+    /// Spotify plays its own list, and takes the song into that itself.
+    BySpotify,
+}
+
+fn from(p: Place) -> From {
+    From {
+        kind: if p.kind == PlaceKind::None {
+            PlaceKind::Queue
+        } else {
+            p.kind
+        },
+        playlist: String::new(),
+        name: p.name,
+        art: p.art,
+        key: p.uri,
+    }
+}
+
+/// A song of this device's player as a queue keeps it.
+fn entry_of(s: &PhoneSong) -> Entry {
+    let id = s.track_id();
+    let (source, id) = id.split_once(':').unwrap_or((LOCAL, ""));
+    Entry {
+        source: source.to_owned(),
+        id: id.to_owned(),
+        uri: s.uri.clone(),
+        title: s.title.clone(),
+        artist: s.artist.clone(),
+        album: s.album.clone(),
+        art: s.art.clone(),
+        artist_uri: s.ytm_artist.clone(),
+        album_uri: s.ytm_album.clone(),
+        duration_ms: s.duration_ms,
+        ..Entry::default()
+    }
+}
+
+/// Spotify's song as the player shows it.
+fn of_track(t: &Track) -> Option<Entry> {
+    let id = t.id.strip_prefix("spotify:")?;
+    let page = |kind: &str, id: &str| {
+        if id.is_empty() {
+            String::new()
+        } else {
+            format!("spotify:{kind}:{id}")
+        }
+    };
+    Some(Entry {
+        source: SPOTIFY.into(),
+        id: id.to_owned(),
+        uri: format!("spotify:track:{id}"),
+        title: t.title.clone(),
+        artist: t.artist.clone(),
+        album: t.album.clone(),
+        art: t.art.clone().unwrap_or_default(),
+        artist_uri: page("artist", &t.artist_id),
+        album_uri: page("album", &t.album_id),
+        duration_ms: t.duration_ms,
+        ..Entry::default()
+    })
+}
+
+/// Where each song of `queue` is in `list`, each place once; None: they are not the same songs.
+fn places_in(queue: &[Arc<PhoneSong>], list: &[Arc<PhoneSong>]) -> Option<Vec<usize>> {
+    let mut left: HashMap<String, VecDeque<usize>> = HashMap::new();
+    for (i, s) in list.iter().enumerate() {
+        left.entry(s.track_id()).or_default().push_back(i);
+    }
+    queue.iter().map(|s| left.get_mut(&s.track_id())?.pop_front()).collect()
+}
+
+/// The songs of a Spotify list playing as a queue: the songs in the list's own order, the queue as places among them, and
+/// where it is. `list`: the list's songs as far as they are known by name, `at`: its place there, None when the list is not
+/// known; `next`: the songs Spotify says come next, among them those put there by hand.
+fn queue_of(
+    now: Entry,
+    next: &[Entry],
+    list: &[Option<Entry>],
+    at: Option<usize>,
+    shuffled: bool,
+    draws: impl Fn(usize) -> Vec<usize>,
+) -> (Vec<Entry>, Vec<usize>, usize) {
+    let Some(at) = at else {
+        let songs: Vec<Entry> = std::iter::once(now).chain(next.iter().cloned()).collect();
+        let slots = (0..songs.len()).collect();
+        return (songs, slots, 0);
+    };
+    let mut songs: Vec<Entry> = Vec::with_capacity(list.len());
+    let mut index = 0;
+    for (i, e) in list.iter().enumerate() {
+        if i == at {
+            index = songs.len();
+            songs.push(now.clone());
+        } else {
+            songs.extend(e.clone());
+        }
+    }
+    if !shuffled {
+        // (the songs before the list's own next one were put there by hand)
+        let own = |e: &Entry| songs[index + 1..].iter().any(|s| s.id == e.id);
+        let by_hand: Vec<Entry> = next.iter().take_while(|e| !own(e)).cloned().collect();
+        if by_hand.len() < next.len() || index + 1 == songs.len() {
+            songs.splice(index + 1..index + 1, by_hand);
+        }
+        let slots = (0..songs.len()).collect();
+        return (songs, slots, index);
+    }
+    let mut left: Vec<usize> = (0..songs.len()).filter(|i| *i != index).collect();
+    let mut slots = vec![index];
+    for e in next {
+        match left.iter().position(|i| songs[*i].id == e.id) {
+            Some(i) => slots.push(left.remove(i)),
+            None => {
+                slots.push(songs.len());
+                songs.push(e.clone());
+            }
+        }
+    }
+    let n = left.len();
+    shuffle(&mut left, &draws(n));
+    slots.extend(left);
+    (songs, slots, 0)
 }

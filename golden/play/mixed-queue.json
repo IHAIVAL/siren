@@ -78,12 +78,18 @@
   {"do": "spotifyState", "at": 5100, "id": "sp1", "posMs": 196000, "durMs": 200000, "then": {"active": true, "index": 0}},
   {"do": "spotifyState", "at": 6100, "id": "sp1", "posMs": 2000, "durMs": 200000, "then": {"active": true, "index": 0}}
  ]},
+{"name": "Spotify moved on to another song, repeat all", "in": {"playlists": [{"id": "p1", "name": "Mix", "tracks": [{"source": "spotify", "id": "sp1", "uri": "spotify:track:sp1", "title": "One", "artist": "A", "isrc": "X1", "durationMs": 200000, "art": "pic1"}, {"source": "local", "id": "22", "uri": "content://media/22", "title": "Two", "artist": "B"}, {"source": "spotify", "id": "sp3", "uri": "spotify:track:sp3", "title": "Three", "artist": "C", "durationMs": 180000}]}]},
+ "steps": [
+  {"do": "play", "at": 100, "world": {"repeat": "ALL"}, "playlist": "p1", "start": 2, "then": {"calls": [["keep", {"index": 2, "slots": [0, 1, 2], "shuffle": false}], ["playSpotify", "spotify:track:sp3", 0], ["changed"]], "active": true, "index": 2, "queue": ["sp1", "22", "sp3"]}},
+  {"do": "spotifyState", "at": 2100, "id": "sp3", "posMs": 10000, "durMs": 180000, "then": {"active": true, "index": 2}},
+  {"do": "spotifyState", "at": 3100, "id": "other", "posMs": 1000, "durMs": 200000, "then": {"calls": [["later"]], "active": true, "index": 2}},
+  {"do": "later", "at": 3200, "nth": 0, "then": {"calls": [["keep", {"index": 0, "slots": [0, 1, 2], "shuffle": false}], ["playSpotify", "spotify:track:sp1", 0], ["changed"]], "active": true, "index": 0}}
+ ]},
 {"name": "Spotify moved on to another song", "in": {"playlists": [{"id": "p1", "name": "Mix", "tracks": [{"source": "spotify", "id": "sp1", "uri": "spotify:track:sp1", "title": "One", "artist": "A", "isrc": "X1", "durationMs": 200000, "art": "pic1"}, {"source": "local", "id": "22", "uri": "content://media/22", "title": "Two", "artist": "B"}, {"source": "spotify", "id": "sp3", "uri": "spotify:track:sp3", "title": "Three", "artist": "C", "durationMs": 180000}]}]},
  "steps": [
   {"do": "play", "at": 100, "playlist": "p1", "start": 2, "then": {"calls": [["keep", {"index": 2, "slots": [0, 1, 2], "shuffle": false}], ["playSpotify", "spotify:track:sp3", 0], ["changed"]], "active": true, "index": 2, "queue": ["sp1", "22", "sp3"]}},
   {"do": "spotifyState", "at": 2100, "id": "sp3", "posMs": 10000, "durMs": 180000, "then": {"active": true, "index": 2}},
-  {"do": "spotifyState", "at": 3100, "id": "other", "posMs": 1000, "durMs": 200000, "then": {"calls": [["later"]], "active": true, "index": 2}},
-  {"do": "later", "at": 3200, "nth": 0, "then": {"calls": [["stopped"]], "active": true, "index": 2}}
+  {"do": "spotifyState", "at": 3100, "id": "other", "posMs": 1000, "durMs": 200000, "then": {"calls": [["keep", null], ["changed"]], "active": false, "index": 0, "queue": []}}
  ]},
 {"name": "another song before this one was seen", "in": {"playlists": [{"id": "p1", "name": "Mix", "tracks": [{"source": "spotify", "id": "sp1", "uri": "spotify:track:sp1", "title": "One", "artist": "A", "isrc": "X1", "durationMs": 200000, "art": "pic1"}, {"source": "local", "id": "22", "uri": "content://media/22", "title": "Two", "artist": "B"}, {"source": "spotify", "id": "sp3", "uri": "spotify:track:sp3", "title": "Three", "artist": "C", "durationMs": 180000}]}]},
  "steps": [
@@ -587,12 +593,12 @@
   {"do": "prevTrack", "at": 300, "then": {"calls": [["keep", {"index": 2, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t3", 0], ["changed"]], "active": true, "index": 2}},
   {"do": "setShuffle", "at": 400, "on": true, "draws": [3, 3, 3, 2, 4, 3, 2, 0], "then": {"calls": [["keep", {"index": 0, "slots": [2, 1, 0, 6, 7, 5, 3, 8, 9, 4], "shuffle": true}], ["changed"]], "active": true, "index": 0, "shuffled": true, "queue": ["t3", "t2", "t1", "t7", "t8", "t6", "t4", "t9", "t10", "t5"]}},
   {"do": "next", "at": 500, "then": {"calls": [["keep", {"index": 1, "slots": [2, 1, 0, 6, 7, 5, 3, 8, 9, 4], "shuffle": true}], ["playSpotify", "spotify:track:t2", 0], ["changed"]], "active": true, "index": 1, "shuffled": true}},
-  {"do": "spotifyState", "at": 2500, "id": "t1", "posMs": 800, "durMs": 200000, "paused": true, "then": {"active": true, "index": 1, "shuffled": true}},
-  {"do": "setShuffle", "at": 2600, "on": false, "then": {"calls": [["keep", {"index": 1, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["changed"]], "active": true, "index": 1, "queue": ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"]}},
-  {"do": "next", "at": 2700, "then": {"calls": [["keep", {"index": 2, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t3", 0], ["changed"]], "active": true, "index": 2}},
-  {"do": "prev", "at": 2800, "world": {"position": 500}, "then": {"calls": [["keep", {"index": 1, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t2", 0], ["changed"]], "active": true, "index": 1}},
-  {"do": "prevTrack", "at": 2900, "then": {"calls": [["keep", {"index": 0, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t1", 0], ["changed"]], "active": true, "index": 0}},
-  {"do": "saved", "at": 3000, "then": {"text": "1\np20\n0\n0\n0,1,2,3,4,5,6,7,8,9\nspotify:track:t1\nspotify:track:t2\nspotify:track:t3\nspotify:track:t4\nspotify:track:t5\nspotify:track:t6\nspotify:track:t7\nspotify:track:t8\nspotify:track:t9\nspotify:track:t10", "active": true, "index": 0}}
+  {"do": "spotifyState", "at": 2500, "id": "t1", "posMs": 800, "durMs": 200000, "paused": true, "then": {"active": true, "index": 2, "shuffled": true, "calls": [["keep", {"index": 2, "slots": [2, 1, 0, 6, 7, 5, 3, 8, 9, 4], "shuffle": true}], ["changed"]]}},
+  {"do": "setShuffle", "at": 2600, "on": false, "then": {"calls": [["keep", {"index": 0, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["changed"]], "active": true, "index": 0, "queue": ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"]}},
+  {"do": "next", "at": 2700, "then": {"calls": [["keep", {"index": 1, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t2", 0], ["changed"]], "active": true, "index": 1}},
+  {"do": "prev", "at": 2800, "world": {"position": 500}, "then": {"calls": [["keep", {"index": 0, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t1", 0], ["changed"]], "active": true, "index": 0}},
+  {"do": "prevTrack", "at": 2900, "then": {"calls": [["keep", {"index": 9, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t10", 0], ["changed"]], "active": true, "index": 9}},
+  {"do": "saved", "at": 3000, "then": {"text": "1\np20\n0\n9\n0,1,2,3,4,5,6,7,8,9\nspotify:track:t1\nspotify:track:t2\nspotify:track:t3\nspotify:track:t4\nspotify:track:t5\nspotify:track:t6\nspotify:track:t7\nspotify:track:t8\nspotify:track:t9\nspotify:track:t10", "active": true, "index": 9}}
  ]},
 {"name": "made up 17", "in": {"playlists": [{"id": "p2", "name": "Mix", "tracks": [{"source": "spotify", "id": "sp1", "uri": "spotify:track:sp1", "title": "One", "artist": "A", "isrc": "X1", "durationMs": 200000, "art": "pic1"}, {"source": "local", "id": "22", "uri": "content://media/22", "title": "Two", "artist": "B"}, {"source": "spotify", "id": "sp3", "uri": "spotify:track:sp3", "title": "Three", "artist": "C", "durationMs": 180000}, {"source": "spotify", "id": "sp1", "uri": "spotify:track:sp1", "title": "One", "artist": "A", "isrc": "X1", "durationMs": 200000, "art": "pic1"}]}]},
  "steps": [
@@ -646,17 +652,17 @@
  "steps": [
   {"do": "world", "at": 100, "world": {"gone": [], "spotifySame": {"22": {"source": "spotify", "id": "sp2", "uri": "spotify:track:sp2", "title": "Two", "artist": "B", "durationMs": 100000}}}, "then": {"active": false, "index": 0}},
   {"do": "play", "at": 200, "playlist": "p20", "start": 7, "shuffle": true, "draws": [5, 6, 2, 1, 0, 0, 1, 0], "then": {"calls": [["keep", {"index": 0, "slots": [7, 8, 3, 9, 4, 0, 1, 2, 6, 5], "shuffle": true}], ["playSpotify", "spotify:track:t8", 0], ["changed"]], "active": true, "index": 0, "shuffled": true, "queue": ["t8", "t9", "t4", "t10", "t5", "t1", "t2", "t3", "t7", "t6"]}},
-  {"do": "spotifyState", "at": 2200, "id": "t1", "posMs": 5000, "durMs": 200000, "paused": false, "then": {"active": true, "index": 0, "shuffled": true}},
-  {"do": "setShuffle", "at": 2300, "on": false, "then": {"calls": [["keep", {"index": 7, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["changed"]], "active": true, "index": 7, "queue": ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"]}},
-  {"do": "ended", "at": 2400, "world": {"repeat": "OFF"}, "then": {"answer": true, "calls": [["keep", {"index": 8, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t9", 0], ["changed"]], "active": true, "index": 8}},
-  {"do": "next", "at": 2500, "then": {"calls": [["keep", {"index": 9, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t10", 0], ["changed"]], "active": true, "index": 9}},
-  {"do": "next", "at": 2600, "then": {"calls": [["keep", {"index": 0, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t1", 0], ["changed"]], "active": true, "index": 0}},
-  {"do": "prev", "at": 2700, "world": {"position": 9000}, "then": {"calls": [["seek", 0]], "active": true, "index": 0}},
-  {"do": "next", "at": 2800, "then": {"calls": [["keep", {"index": 1, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t2", 0], ["changed"]], "active": true, "index": 1}},
-  {"do": "ended", "at": 2900, "world": {"repeat": "ALL"}, "then": {"answer": true, "calls": [["keep", {"index": 2, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t3", 0], ["changed"]], "active": true, "index": 2}},
-  {"do": "next", "at": 3000, "then": {"calls": [["keep", {"index": 3, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t4", 0], ["changed"]], "active": true, "index": 3}},
-  {"do": "next", "at": 3100, "then": {"calls": [["keep", {"index": 4, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t5", 0], ["changed"]], "active": true, "index": 4}},
-  {"do": "saved", "at": 3200, "then": {"text": "1\np20\n0\n4\n0,1,2,3,4,5,6,7,8,9\nspotify:track:t1\nspotify:track:t2\nspotify:track:t3\nspotify:track:t4\nspotify:track:t5\nspotify:track:t6\nspotify:track:t7\nspotify:track:t8\nspotify:track:t9\nspotify:track:t10", "active": true, "index": 4}}
+  {"do": "spotifyState", "at": 2200, "id": "t1", "posMs": 5000, "durMs": 200000, "paused": false, "then": {"active": true, "index": 5, "shuffled": true, "calls": [["keep", {"index": 5, "slots": [7, 8, 3, 9, 4, 0, 1, 2, 6, 5], "shuffle": true}], ["changed"]]}},
+  {"do": "setShuffle", "at": 2300, "on": false, "then": {"calls": [["keep", {"index": 0, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["changed"]], "active": true, "index": 0, "queue": ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"]}},
+  {"do": "ended", "at": 2400, "world": {"repeat": "OFF"}, "then": {"answer": true, "calls": [["keep", {"index": 1, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t2", 0], ["changed"]], "active": true, "index": 1}},
+  {"do": "next", "at": 2500, "then": {"calls": [["keep", {"index": 2, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t3", 0], ["changed"]], "active": true, "index": 2}},
+  {"do": "next", "at": 2600, "then": {"calls": [["keep", {"index": 3, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t4", 0], ["changed"]], "active": true, "index": 3}},
+  {"do": "prev", "at": 2700, "world": {"position": 9000}, "then": {"calls": [["seek", 0]], "active": true, "index": 3}},
+  {"do": "next", "at": 2800, "then": {"calls": [["keep", {"index": 4, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t5", 0], ["changed"]], "active": true, "index": 4}},
+  {"do": "ended", "at": 2900, "world": {"repeat": "ALL"}, "then": {"answer": true, "calls": [["keep", {"index": 5, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t6", 0], ["changed"]], "active": true, "index": 5}},
+  {"do": "next", "at": 3000, "then": {"calls": [["keep", {"index": 6, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t7", 0], ["changed"]], "active": true, "index": 6}},
+  {"do": "next", "at": 3100, "then": {"calls": [["keep", {"index": 7, "slots": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "shuffle": false}], ["playSpotify", "spotify:track:t8", 0], ["changed"]], "active": true, "index": 7}},
+  {"do": "saved", "at": 3200, "then": {"text": "1\np20\n0\n7\n0,1,2,3,4,5,6,7,8,9\nspotify:track:t1\nspotify:track:t2\nspotify:track:t3\nspotify:track:t4\nspotify:track:t5\nspotify:track:t6\nspotify:track:t7\nspotify:track:t8\nspotify:track:t9\nspotify:track:t10", "active": true, "index": 7}}
  ]}
 ]
 }

@@ -1,8 +1,10 @@
 package com.oneuibook.siren.next.link
 
 import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.core.ffi.Added
 import com.oneuibook.siren.next.local.LocalSong
 import com.oneuibook.siren.next.playback.PlayRouter
+import com.oneuibook.siren.next.playlist.UnifiedPlaylists
 import com.oneuibook.siren.next.state.OutputDevice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,7 +39,7 @@ class LinkRemoteTest {
         val ytm = LocalSong.ofYtm("abcdefghijk", "Idol", "YOASOBI", "", 213_000, "")
         a.play.playLocal(listOf(ytm, ytm), 1, null, "Mix")
         a.play.playYtmRadio(ytm, "Idol 라디오")
-        assertFalse(a.play.playNext(ytm))
+        assertEquals(Added.NO, a.play.enqueue(UnifiedPlaylists.Entry.fromTrack(ytm.track())!!, true))
         assertEquals(listOf("toggle 0", "next 0", "prev 0", "seek 42000", "shuffle 0", "repeat 0",
             "spotify spotify:album:x 2 1", "spotify null 1 0", "device 2 1 Mix", "radio abcdefghijk Idol 라디오"), f.log)
         // (nothing started here)
