@@ -96,6 +96,7 @@ class SpotifyCheck(private val signInTitle: String) : WebListener {
     fun close() {
         val w = web ?: return
         web = null
+        w.end()
         w.close()
     }
 

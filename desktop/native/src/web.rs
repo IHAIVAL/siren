@@ -54,8 +54,8 @@ impl WebPlayer {
         self.0.sounding()
     }
 
-    /// Ends both pages and the engine's thread.
-    pub fn close(&self) {
+    /// Ends both pages and the engine's thread. (`close` is what UniFFI calls letting go of this object.)
+    pub fn end(&self) {
         self.0.close();
     }
 }

@@ -16,7 +16,7 @@ import kotlin.system.exitProcess
  * and ends with 0 when everything that needs no speaker and no account worked.
  */
 class SelfCheck(private val probe: Probe, private val out: File) {
-    suspend fun run(window: ComposeWindow) = withContext(Dispatchers.IO) {
+    suspend fun run(window: ComposeWindow): Unit = withContext(Dispatchers.IO) {
         out.mkdirs()
         val spotify = probe.spotify
         probe.sound.play()
