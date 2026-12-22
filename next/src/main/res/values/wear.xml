@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What this app tells the watches paired with the phone it can do (watch/WatchWire.CAPABILITY) -->
+<resources>
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>siren_phone</item>
+    </string-array>
+</resources>

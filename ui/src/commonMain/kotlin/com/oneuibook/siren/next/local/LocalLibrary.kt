@@ -1,0 +1,213 @@
+package com.oneuibook.siren.next.local
+
+import com.oneuibook.siren.next.browse.BrowseItem
+import com.oneuibook.siren.next.state.TrackId
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import java.text.Collator
+import java.util.Locale
+import java.util.concurrent.Executor
+
+/**
+ * On-device music (old LocalMusic's library half) as the pages and the player see it: the songs, newest first, and the
+ * rules that make albums, artists and lists of them. Where the songs come from is each app's own (the phone's
+ * MediaStore, local/PhoneLibrary; the PC's folders).
+ */
+abstract class LocalLibrary(
+    permitted: Boolean,
+    /** Where [find] looks (the app's: a thread of its own, so nothing being read or fetched for the library is before it). */
+    finder: Executor,
+) {
+    /** [permitted]: the files may be read; [loaded]: they were read ([songs] may still be empty). */
+    data class State(val permitted: Boolean = false, val loaded: Boolean = false, val songs: List<LocalSong> = emptyList())
+
+    protected val flow = MutableStateFlow(State(permitted = permitted))
+    val state: StateFlow<State> = flow
+    val songs: List<LocalSong> get() = flow.value.songs
+
+    /** What [find] found last: the songs it looked in, the term, the rows. */
+    private class Found(val songs: List<LocalSong>, val q: String, val rows: List<BrowseItem>)
+    @Volatile private var last: Found? = null
+    private val finding = finder.asCoroutineDispatcher()
+
+    /** What [find] found last, when that was [q] in [songs]. */
+    fun found(songs: List<LocalSong>, q: String): List<BrowseItem>? = last?.takeIf { it.songs === songs && it.q == q }?.rows
+
+    /** The rows of [songs] with [q] in them ([search]), off the caller's thread; one whose caller has gone is not looked for. */
+    suspend fun find(songs: List<LocalSong>, q: String): List<BrowseItem> =
+        found(songs, q) ?: withContext(finding) { search(songs, q).map(::item).also { last = Found(songs, q, it) } }
+
+    /** Whether the songs may be read (Android's permission; a PC asks for none). */
+    abstract fun hasPermission(): Boolean
+
+    /** Reads the songs, then runs [done] on the reading thread (at once without the permission). */
+    abstract fun load(done: (() -> Unit)? = null)
+
+    /** Reads them again (a setting that groups them changed, the permission was given). */
+    abstract fun reload(done: (() -> Unit)? = null)
+
+    /** Whether the user gave the album a cover of their own. */
+    abstract fun hasCover(albumKey: String): Boolean
+
+    /** The picture at [image] (its address, as the picker gives it) as the cover of the whole album. */
+    abstract fun setCover(albumKey: String, image: String, done: (Boolean) -> Unit = {})
+
+    /** Back to the album's own picture. */
+    abstract fun clearCover(albumKey: String)
+
+    /** The songs' album keys by song id, made again when the songs change. */
+    @Volatile private var albumIds: Pair<List<LocalSong>, Map<String, String>>? = null
+
+    /**
+     * 3.6.0 item 3: the album key ([LocalSong.albumKey]) of the song file [id] ("local:<number>"); null: not a song file
+     * on the device, or not read yet.
+     */
+    fun albumKeyOf(id: TrackId): String? {
+        if (!id.value.startsWith("local:")) return null
+        val l = songs
+        val m = albumIds?.takeIf { it.first === l }?.second
+            ?: l.filter { it.ytm == null && isAlbumKey(it.albumKey) }.associate { it.trackId.value to it.albumKey }.also { albumIds = l to it }
+        return m[id.value]
+    }
+
+    /** Songs by album ([LocalSong.albumKey]) or by artist ([LocalSong.artistKey]), newest first as the songs are. */
+    fun group(byAlbum: Boolean): Map<String, List<LocalSong>> = group(songs, byAlbum)
+
+    fun tracksFor(key: String): List<LocalSong> = songs.filter { it.albumKey == key || it.artistKey == key }
+
+    fun byId(): Map<String, LocalSong> = songs.associateBy { it.trackId.value }
+
+    companion object {
+        /**
+         * Trailing disc marker: "Disc 2", "Disk2", "CD 1", "디스크 2", "Disc II", optionally in () [] or after a dash /
+         * colon. Group 1 = the album name without it, group 2 = the number (digits or I–X). (old LocalMusic.DISC)
+         */
+        val DISC = Regex(
+            "^(.*?)[\\s\\-–—:_,]*[\\(\\[]?\\s*(?:disc|disk|cd|디스크)\\s*[\\.#]?\\s*(\\d{1,2}|[ivx]{1,4})\\s*[\\)\\]]?\\s*$", RegexOption.IGNORE_CASE)
+
+        /** (base name, disc number) if the album name ends in a disc marker, else null. */
+        fun splitDisc(album: String?): Pair<String, Int>? {
+            val m = DISC.matchEntire((album ?: return null).trim()) ?: return null
+            val base = m.groupValues[1].trim()
+            if (base.isEmpty()) return null
+            val n = m.groupValues[2]
+            val disc = if (n.all { it.isDigit() }) n.toInt() else roman(n.uppercase(Locale.ROOT))
+            return if (disc <= 0) null else base to disc
+        }
+
+        fun roman(s: String): Int {
+            var total = 0
+            var prev = 0
+            for (ch in s.reversed()) {
+                val v = when (ch) { 'I' -> 1; 'V' -> 5; 'X' -> 10; else -> 0 }
+                if (v < prev) total -= v else { total += v; prev = v }
+            }
+            return total
+        }
+
+        class AlbumKey(val key: String, val group: String?, val disc: Int)
+
+        /**
+         * Album key used for grouping. Plain albums: "lalbum:<MediaStore id>". Disc albums (merging on): one key for the
+         * base name + album artist, so every disc lands in the same album; the disc number fills in if the tags lack it.
+         */
+        fun keyAlbum(album: String, albumId: Long, disc: Int, albumArtist: String?, merge: Boolean): AlbumKey {
+            val d = (if (merge) splitDisc(album) else null) ?: return AlbumKey("lalbum:$albumId", null, disc)
+            val who = if (albumArtist.isNullOrEmpty() || albumArtist == "<unknown>") "" else albumArtist
+            return AlbumKey("lalbumx:" + d.first.lowercase(Locale.ROOT) + "\u0001" + who.lowercase(Locale.ROOT), d.first, if (disc == 0) d.second else disc)
+        }
+
+        /** Where a song stands in its album: first disc, first track first; songs without a number last. */
+        fun order(t: LocalSong): Long = t.disc * 10000L + (if (t.trackNo == 0) 9999 else t.trackNo)
+
+        /**
+         * Every song with its album's picture key, [art] of the album's representative song (first disc, first track): one
+         * key, decoded once, shared by every song of the album, all discs included.
+         */
+        fun withAlbumArt(l: List<LocalSong>, art: (LocalSong) -> String): List<LocalSong> {
+            val reps = HashMap<String, LocalSong>()
+            for (t in l) { val r = reps[t.albumKey]; if (r == null || order(t) < order(r)) reps[t.albumKey] = t }
+            val keys = HashMap<String, String>()
+            return l.map { t -> t.copy(art = keys.getOrPut(t.albumKey) { art(reps[t.albumKey] ?: t) }) }
+        }
+
+        /** The phone's songs and the servers' together, newest first (the phone's first when as new). */
+        fun both(media: List<LocalSong>, net: List<LocalSong>): List<LocalSong> =
+            if (net.isEmpty()) media else (media + twins(media, net)).sortedByDescending { it.added }
+
+        /** [net] with those marked that are among [media] too ([LocalSong.twin]). */
+        fun twins(media: List<LocalSong>, net: List<LocalSong>): List<LocalSong> {
+            if (media.isEmpty()) return net
+            fun key(t: LocalSong) = t.title.trim().lowercase(Locale.ROOT) + "\u0001" + t.artist.trim().lowercase(Locale.ROOT)
+            val here = HashMap<String, MutableList<Long>>()
+            for (t in media) if (t.durationMs > 0) here.getOrPut(key(t)) { ArrayList(1) } += t.durationMs
+            return net.map { t ->
+                val twin = t.durationMs > 0 && here[key(t)]?.any { kotlin.math.abs(it - t.durationMs) <= TWIN_MS } == true
+                if (twin == t.twin) t else t.copy(twin = twin)
+            }
+        }
+
+        /** The same recording in another file format is this much longer or shorter at the most. */
+        const val TWIN_MS = 2000L
+
+        /** Which songs a list shows (plan 10): all (one that is on the phone and on a server once), the phone's, the servers'. */
+        const val SHOW = "net_show"
+        const val SHOW_ALL = "all"
+        const val SHOW_PHONE = "phone"
+        const val SHOW_NET = "net"
+        fun shown(songs: List<LocalSong>, show: String = SHOW_ALL): List<LocalSong> = when (show) {
+            SHOW_PHONE -> songs.filter { it.net == null }
+            SHOW_NET -> songs.filter { it.net != null }
+            else -> if (songs.none { it.twin }) songs else songs.filter { !it.twin }
+        }
+
+        fun group(songs: List<LocalSong>, byAlbum: Boolean): Map<String, List<LocalSong>> {
+            val m = LinkedHashMap<String, MutableList<LocalSong>>()
+            for (t in songs) m.getOrPut(if (byAlbum) t.albumKey else t.artistKey) { ArrayList() } += t
+            return m
+        }
+
+        const val TYPE_TRACK = "ltrack"
+        const val TYPE_ALBUM = "lalbum"
+        const val TYPE_ARTIST = "lartist"
+
+        fun isLocal(it: BrowseItem): Boolean = it.type == TYPE_TRACK || it.type == TYPE_ALBUM || it.type == TYPE_ARTIST
+        fun isAlbumKey(key: String): Boolean = key.startsWith("lalbum")
+
+        fun item(t: LocalSong): BrowseItem = BrowseItem(TYPE_TRACK, t.trackId.value, t.uri, t.title, t.artist, t.art.ifEmpty { null },
+            durationMs = t.durationMs, albumUri = t.albumKey, albumName = t.albumGroup ?: t.album, trackNumber = t.trackNo,
+            artistUri = t.artistKey, artistName = t.artist)
+
+        fun groupItem(key: String, l: List<LocalSong>, album: Boolean): BrowseItem {
+            val f = l.first()
+            return BrowseItem(if (album) TYPE_ALBUM else TYPE_ARTIST, key, key,
+                if (album) (f.albumGroup ?: f.album.ifEmpty { f.title }) else f.artist, if (album) f.artist else "", f.art.ifEmpty { null },
+                bigImage = f.art.ifEmpty { null }, count = l.size)
+        }
+
+        /** Songs whose title, artist or album has [q] in it (old localSearch). */
+        fun search(songs: List<LocalSong>, q: String): List<LocalSong> {
+            val s = q.lowercase(Locale.ROOT)
+            return songs.filter { !it.twin && (it.title.lowercase(Locale.ROOT).contains(s) || it.artist.lowercase(Locale.ROOT).contains(s) || it.album.lowercase(Locale.ROOT).contains(s)) }
+        }
+
+        /** The sorts of a list page: an album's "track" (its default), else "added" first (old LocalListPage.sorted). */
+        fun sorted(l: List<LocalSong>, sort: String, col: Comparator<in String> = Collator.getInstance()): List<LocalSong> = when (sort) {
+            "track" -> l.sortedWith { a, b ->
+                if (a.disc != b.disc) a.disc.compareTo(b.disc)
+                else {
+                    // (songs without a number go after the numbered ones, by title)
+                    val ta = if (a.trackNo == 0) Int.MAX_VALUE else a.trackNo
+                    val tb = if (b.trackNo == 0) Int.MAX_VALUE else b.trackNo
+                    if (ta != tb) ta.compareTo(tb) else col.compare(a.title, b.title)
+                }
+            }
+            "title" -> l.sortedWith { a, b -> col.compare(a.title, b.title) }
+            "artist" -> l.sortedWith { a, b -> col.compare(a.artist, b.artist) }
+            "duration" -> l.sortedBy { it.durationMs }
+            else -> l.sortedByDescending { it.added }
+        }
+    }
+}
