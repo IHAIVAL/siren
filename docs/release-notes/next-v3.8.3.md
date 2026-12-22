@@ -1,13 +1,13 @@
-## Siren 3.8.2
+## Siren 3.8.3
 
 Siren은 폴드와 태블릿에 맞춘 음악 앱입니다. Spotify, YouTube Music, 폰에 있는 음악을 한 앱에서 듣고, 펼친 화면에서는 둘러보기와 플레이어를 나란히 씁니다. 싱크 가사와 한국어 번역을 여러 곳에서 찾아 붙여 줍니다.
 아는 분들께 돌리는 개인 프로젝트이고, Spotify·Google(YouTube)·Apple과 관계없는 비공식 앱입니다.
 
-<img src="https://raw.githubusercontent.com/IHAIVAL/siren/next-v3.8.2/docs/readme/split-canvas.jpg" width="49%" alt="펼친 화면: 홈과 Canvas 영상 플레이어"> <img src="https://raw.githubusercontent.com/IHAIVAL/siren/next-v3.8.2/docs/readme/full-canvas-hero.jpg" width="49%" alt="전체 화면을 채우는 Canvas 영상과 가사">
+<img src="https://raw.githubusercontent.com/IHAIVAL/siren/next-v3.8.3/docs/readme/split-canvas.jpg" width="49%" alt="펼친 화면: 홈과 Canvas 영상 플레이어"> <img src="https://raw.githubusercontent.com/IHAIVAL/siren/next-v3.8.3/docs/readme/full-canvas-hero.jpg" width="49%" alt="전체 화면을 채우는 Canvas 영상과 가사">
 
-### 3.8.2 새로 바뀐 점
+### 3.8.3 새로 바뀐 점
 
-3.7.0 이후 바뀐 점입니다(테스트 빌드 3.7.1–3.8.2).
+3.7.0 이후 바뀐 점입니다(테스트 빌드 3.7.1–3.8.3).
 
 ### 새 기능
 
@@ -19,7 +19,7 @@ Siren은 폴드와 태블릿에 맞춘 음악 앱입니다. Spotify, YouTube Mus
 
 #### PC 공유 폴더와 NAS의 음악 (새 기능, 시험 중)
 
-<img src="https://raw.githubusercontent.com/IHAIVAL/siren/next-v3.8.2/docs/readme/network-folder.jpg" width="30%" alt="네트워크 폴더 서버 설정 화면(예시)">
+<img src="https://raw.githubusercontent.com/IHAIVAL/siren/next-v3.8.3/docs/readme/network-folder.jpg" width="30%" alt="네트워크 폴더 서버 설정 화면(예시)">
 
 - 설정 > 일반 > **네트워크 폴더**에 서버를 추가하면 그 안의 곡이 내 기기 음악에 함께 보여요(Windows 공유 폴더, NAS의 SMB 2/3).
 - 재생 중인 곡과 다음 곡은 폰에 잠시 받아 둬요. 처음 크기는 1GB이고, 끄거나 8GB까지 늘릴 수 있어요. 받아 둔 곡은 집 밖에서도 재생돼요.
@@ -35,7 +35,7 @@ Siren은 폴드와 태블릿에 맞춘 음악 앱입니다. Spotify, YouTube Mus
 
 ### 검색이 빨라졌어요
 
-<img src="https://raw.githubusercontent.com/IHAIVAL/siren/next-v3.8.2/docs/readme/search-start.jpg" width="30%" alt="검색 첫 화면: 최근 검색어와 장르 한 줄">
+<img src="https://raw.githubusercontent.com/IHAIVAL/siren/next-v3.8.3/docs/readme/search-start.jpg" width="30%" alt="검색 첫 화면: 최근 검색어와 장르 한 줄">
 
 - 검색어를 고치는 동안 이전 결과가 사라지지 않고 흐리게 남아 있어요.
 - YouTube Music 미리보기에서 곡을 누르면 바로 재생되고, 누른 곡이 바로 표시돼요.
