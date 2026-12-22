@@ -37,8 +37,12 @@ object CoreNet {
 
     class TooLong : IOException("the answer is too long")
 
-    /** The core's own client, for its sources. */
-    internal val sources: SourceNet by lazy { SourceNet.core() }
+    /** The core's own client, for its sources (or a test's [inPlace] of it). */
+    internal val sources: SourceNet get() = inPlace ?: own
+    private val own: SourceNet by lazy { SourceNet.core() }
+
+    /** A made-up web in the network's place, for a test of a whole page. */
+    @Volatile internal var inPlace: SourceNet? = null
 
     /** Answers of a test's in the network's place: null is no answer. */
     internal fun madeUp(answer: (NetRequest) -> NetAnswer?): SourceNet = SourceNet.madeUp(object : SourceWeb {

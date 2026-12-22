@@ -121,6 +121,8 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.testLogging { events("failed") }
+                // Every test's app stays in memory: it and the core's objects hold each other (870 of them fill Gradle's 512 MB).
+                it.maxHeapSize = "2g"
             }
         }
     }

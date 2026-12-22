@@ -6,7 +6,7 @@
 
 `next/VERSION`은 올리지 않음(3.12.0 그대로). 코어 0.5.0. 휴대폰 확인 전이라 끝난 것은 아님(확인할 것은 RC3·RC4·RC5·RC6·U4~U6 절에).
 
-- **다음 빌드의 바탕은 이 브랜치 하나**: 3.12.0(`8cb519ab`), RC4, RC5(`claude/project-thread-7frekz`의 `1cee6867`까지), RC6, U6(`e0d5067f`)를 합침.
+- **다음 빌드의 바탕은 이 브랜치 하나**: 3.12.0(`8cb519ab`), RC4, RC5(`claude/project-thread-7frekz`의 `f8effadd`까지, 끝까지 다), RC6, U6(`e0d5067f`)를 합침.
 - 합치며 정한 것
   - YouTube Music 목록 끝까지 읽기(3.12.0에서 Kotlin에 생긴 것)와 Spotify가 잠시 막힌 상태를 보는 것도 코어로 옮김.
   - 같은 아티스트 가리기는 U6의 규칙(그 가수의 곡으로)과 RC5의 id 규칙을 함께 씀.
@@ -29,6 +29,42 @@ SMB(smbj), 로그인한 YouTube Music 재생(InnerTubeX), 영상 자막 읽기(O
 **테스트**(클라우드, 합친 코드): @T7@
 
 제안만(하지 않음): `CLAUDE.md`에 단계마다 들어온 크레이트와 CMake를 적고, 지운 `net/FtpFs.kt`·`net/NetTls.kt`의 자리를 `core/siren-sources/src/folders`, `core/siren-net/src/server.rs`로 고치기.
+
+## Rust 코어 RC5: 가사 찾기와 음악 소스 (2026-12-23, 브랜치 `claude/project-thread-7frekz`, RC3 `799cd59`와 3.10.0 위)
+
+사용자 22:19 KST 12-22 "러스트 그냥 묻지말고 전부 쭉 해", 03:30 KST 12-23 "하여간에 대기중인거 전부 돌려". 화면에 보이는 변화는 없어야 정상. `next/VERSION`은 올리지 않음. 휴대폰 확인 전이라 끝난 것은 아님(아래 목록).
+
+- **옮긴 것**(같은 이름의 Kotlin 객체는 코어를 부르는 얇은 껍데기로 남음):
+  - 네트워크 바탕 `siren-net`. https만(주소를 바꿔 보내도), 열쇠·토큰·쿠키가 실린 요청은 정한 호스트로만. 코어의 소켓에는 `network_security_config`가 적용되지 않아서, 서버 인증서는 앱이 넘긴 휴대폰의 신뢰 관리자가 판정함(없으면 연결하지 않음).
+  - 가사 찾기 `siren-lyrics/find`: Apple TTML, LyricsPlus, BetterLyrics, Unison, NetEase, LRCLIB, QQ Music, Kugou, 다른 버전의 가사, 웹 검색, 나무위키, YouTube 자막, Genius, 채우는 순서. 번역 엔진과 줄 고르기 `translate`, BPM `find/tempo`. Bugs는 넣지 않음.
+  - 음악 소스 `siren-sources`: YouTube Music 목록·검색·보관함·라디오·재생 주소와 소리 받기, Spotify 요청(횟수 제한 포함)·목록·웹 플레이어 답 읽기, Apple 카탈로그(움직이는 커버, 앨범 설명, 아티스트 사진), 그림, Canvas 기록, 검색 제안, 스크로블.
+- **Kotlin에 남긴 것**: 로그인과 숨은 WebView(`SpotifyAuth`, `SpotifyOpen`, `YtmAuth`, `YtmLogin`), BotGuard와 InnerTubeX(`YtmItx`, 코어가 먼저 물어보는 자리), 영상 가사 읽기(OCR), 기기 안의 번역기, `SecureVault`, 커버를 그리고 흐리는 일,
+  `MotionStore`·`CanvasStore`의 순서, 업데이트 확인, 자가 진단 보내기. 이 중 업데이트, 자가 진단, 웹 플레이어 스크립트, OCR의 영상은 연결도 전처럼 Android 것.
+- **보안**: YouTube 소리 요청에는 쿠키·`Authorization`이 섞여 들어와도 코어가 빼고, `*.googlevideo.com`으로만 감. Apple 익명 토큰은 메모리에만, 카탈로그 호스트에만. Last.fm 등의 열쇠는 `SecureVault`에 있고 부를 때마다 넘김. 주소·토큰·쿠키는 로그와 리포트에 없음.
+- **만들다 찾은 버그 둘**(둘 다 내보내기 전에 고침): `25e6280`에서 요청을 코어로 옮기며 Apple 움직이는 커버 파일의 호스트가 목록에서 빠져 받지 못하던 것(`57945f8`). `SearchPeekPageTest`가 가짜 검색 제안을 못 받던 것(테스트만의 문제).
+- **옛 코드와 새 코드 비교**: 지우기 전에 옛 Kotlin과 새 Rust에 같은 답을 무작위로 바꿔 가며 넣어 견줌(커밋에는 없음). YouTube Music 목록 9,450개, 스크로블 61,342개, BPM 태그 99,580개, 번역 22,008번, YouTube Music 재생 주소 153,450개(요청 순서와 내용 포함)에서 차이 0. Spotify, Apple, 가사도 같은 방법으로 견주어 아래에 적은 것 말고는 차이 없음.
+- **알고 받아들인 차이**: 반쪽 이모지가 든 글자, 이름에 `_`가 든 호스트, 잘못된 HTML 문자 번호(글자 그대로 둠), 읽을 수 없는 화질별 주소("not read"로 적힘). 자가 진단의 오류 이름이 Java 클래스 이름 대신 "timeout" 같은 말로 나옴.
+  코어는 Wi-Fi에 손으로 넣은 프록시를 쓰지 않고 바로 연결함. 전처럼 남긴 이상한 점: 밀린 스크로블을 보내는 사이에 새로 밀린 곡은 빠질 수 있음.
+- **라이브러리**(계획 §12의 RC5 줄): reqwest 0.13.5, rustls 0.23.49(ring), tokio 1.55.0. rustls-platform-verifier 0.7.1은 reqwest에 딸려 오지만 Android에서는 판정에 쓰지 않음: 그쪽 절반이 별도 Java 라이브러리라 앱에 닿지 않아, 위의 신뢰 관리자로 대신함. MD5(Last.fm 서명)는 직접 씀.
+- **테스트를 옮긴 목록**(값은 그대로, 지우기만 한 것은 없음):
+  - Rust로: `YtmRangeTest` 11개 → `siren-sources/tests/ytm_range.rs`, `YtmStreamTest`의 규칙 19개 → `tests/ytm_stream.rs`(Kotlin에는 앱이 부르는 길 5개), `YtmCatalogTest`·`YtmRadioTest`의 주소·읽기 규칙 → `tests/ytm.rs`, `LyricsLookupTest.q4…` → `find/web.rs`,
+    `AppleWebTest.theTokenIsKept…` → `only_the_web_players_own_token_while_it_lasts`, `TrackBpmTest`의 Deezer 고르기와 호스트 → `find/tempo.rs`, `ScrobblerTest`의 듣기 규칙과 서명 → `scrobble.rs`, `MachineTranslateTest`의 언어 알아보기·호스트·웹 번역 → `translate.rs`, `translate/engines.rs`.
+  - Kotlin 안에서: `ImagesCapTest` → `NetTest`(12MB는 받고 1바이트 넘으면 안 받음).
+  - 부르는 이름만 바뀐 것: `SpotifyOpenTest`, `ArtistReleasesTest`, `SearchSpeedTest`, `SearchShotTest`, `SearchFlowPageTest`, `SearchPeekPageTest`, `YtmTapTest`, `VolumeBarTest`, `DeviceNamesTest`, `BrowseDataTest`.
+  - `LocalVoiceOutputTest`는 기억해 둔 주소를 끼워 넣던 준비 단계를 뺌(검사하는 것은 출력 기기라 그대로).
+  - `golden/sources/ytm-stream-pick.json`은 이제 코어의 `tests/golden.rs`만 읽음.
+- **돌린 것**(클라우드): 이 브랜치에서 단위 1,984개 실패 0(네트워크·실제 서비스가 있어야 하는 것은 건너뜀), `SearchPeekPageTest` 통과, Rust 323개 통과, fmt·clippy 깨끗함. 화면 동작 테스트 전체는 이 브랜치에서 끝까지 돌리지 않았고, PC 테스트와 함께 RC4·RC6을 합친 줄(`yn0kpx`)에서 돌림.
+  단위 테스트의 메모리를 512MB에서 2GB로 올림: 테스트마다 만드는 앱과 코어의 객체가 서로 붙잡아 870개가 메모리에 남음. 앱에서는 하나뿐이라 문제가 아님.
+- **크기**(릴리스 APK, 서명 전): RC5만 따로 재지 않음. RC4·RC5·RC6과 3.12.0을 합친 줄에서 39,741,286바이트(RC3는 34,142,071).
+- `CLAUDE.md`는 고치지 않음(사용자 확인을 받은 뒤에). 제안하는 문구: 승인된 라이브러리 줄에 "RC5의 reqwest, rustls(ring), tokio(계획 §12)", 예외 줄의 파일 위치를 `next/…/ytm/YtmStream.kt` → `core/siren-sources/src/ytm/stream.rs`, `next/…/art/AppleWeb.kt` → `core/siren-sources/src/apple/catalog.rs`, 보안 줄에 "코어의 요청은 `siren-net`으로만(https만, 호스트 목록)".
+
+[실기기] 확인할 것(결과 전에는 RC5 완료 아님):
+- [ ] Spotify와 YouTube Music의 홈, 검색, 앨범·아티스트·플레이리스트 페이지, 보관함이 전과 같음
+- [ ] 자가 진단의 Spotify 요청 수가 전보다 늘지 않음
+- [ ] 전에 가사가 나오던 곡에서 같은 가사가 나옴(싱크 가사, 나무위키, YouTube 자막, Genius), 번역도 됨
+- [ ] 앨범 커버, 아티스트 사진, 움직이는 커버(Apple), Canvas가 나옴
+- [ ] YouTube Music 곡이 바로 시작되고 1분을 넘겨 끝까지 나옴(로그인한 상태와 로그아웃한 상태)
+- [ ] Last.fm·ListenBrainz를 쓰면 들은 곡이 올라감, BPM이 보임
 
 ## 통합 모드 U6: 앨범·아티스트 페이지에서 소스 바꾸기 (2026-12-23, 브랜치 `claude/project-thread-ven81b`, U4 `df5d6588` 위)
 
