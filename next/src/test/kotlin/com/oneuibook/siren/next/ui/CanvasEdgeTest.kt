@@ -234,3 +234,18 @@ class CanvasEdgeBandedCoverTest : CanvasEdge() {
         evenAcrossRow("the foot", b, 2.5f, 618f, 200f, 300f)
     }
 }
+
+/** 3.8.2: beside the lyrics on the 폴드 울트라 main screen, from the top to the line above the title in its own column. */
+class CanvasEdgeBandedLyricsTest : CanvasEdge() {
+    @Config(sdk = [35], qualifiers = "ko-w750dp-h872dp-400dpi")
+    @Test fun aBandedPictureReachesTheTitleBesideTheLyrics() {
+        val b = shot(750f, 872f, 2.5f, 1080, 2340, expand = 1f, lyrics = 1f, bands = ClipBands.Cut(511, 512))
+        for (y in listOf(90f, 300f, 500f)) for (x in listOf(3f, 100f, 300f)) {
+            val c = b.getPixel((x * 2.5f).toInt(), (y * 2.5f).toInt())
+            assertTrue("the picture's middle at $x, $y: ${Integer.toHexString(c)}", (c shr 16 and 255) > 150 && (c shr 8 and 255) < 110)
+        }
+        // (its sides, the green stripes, never run out past the column into the lyrics)
+        for (x in 376..440 step 4) { val c = b.getPixel((x * 2.5f).toInt(), 750); assertTrue("no stripe at $x: ${Integer.toHexString(c)}", (c shr 8 and 255) <= (c shr 16 and 255) + 40) }
+        evenAcrossRow("the foot", b, 2.5f, 575f, 20f, 300f)
+    }
+}

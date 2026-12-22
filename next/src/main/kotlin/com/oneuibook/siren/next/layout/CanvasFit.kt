@@ -357,6 +357,10 @@ object ClipPlace {
             // (3.7.2: an ordinary clip's foot on a divider line where one fits; banded files and still photos as before)
             if (!still && cutTop <= 0 && cutBottom <= 0) CanvasFit.toLines(r.col, w, h, r.lines)?.let { return@map it to r.weight }
             if (!still && toTitle) toTitle(r, w, h, cutTop, cutBottom, pos)?.let { return@map it to r.weight }
+            // (3.8.2: one column of two, HERO beside the lyrics on the 폴드 울트라 main, 457 → 575dp: down to the line above the
+            // title too, as beside the pages by at most [zoom] a side; one that reaches it uncut stays as it was)
+            if (!still && crops && zoom > 0f && r.inColumn && !r.split && r.col.w * (h - cutTop - cutBottom) / w < r.plateau.t - r.col.t)
+                toTitle(r, w, h, cutTop, cutBottom, pos, zoom)?.let { return@map it to r.weight }
             if (!still && crops && !r.split) nearlyFull(r, w, h, cutTop, cutBottom, plateWide)?.let { return@map it to r.weight }
             // (on one column of two the cover stands in the column's middle, not under the status bar: the photo stands
             // with its middle on the cover's, inside the column; elsewhere from the cover's top)
@@ -382,17 +386,18 @@ object ClipPlace {
 
     /**
      * 3.8.2 ([CanvasFit.toTitleLine]): a banded clip's picture from the top of its column down to the plateau's top, the
-     * line above the title, as wide as that takes, its sides cut by at most [CanvasFit.titleCut] each. Short of the line
+     * line above the title, as wide as that takes, its sides cut by at most [cap] each. Short of the line
      * then (a wide one), it stands at [pos] of the space above it. One that already reaches further at the column's own
      * width (a short phone) is an ordinary clip of its own shape. Null: no bands, or no plateau in the column.
      */
-    fun toTitle(r: Rest, w: Int, h: Int, cutTop: Int, cutBottom: Int, pos: Float): CanvasFit.Placed? {
+    fun toTitle(r: Rest, w: Int, h: Int, cutTop: Int, cutBottom: Int, pos: Float,
+                cap: Float = CanvasFit.titleCut(w.toFloat() / maxOf(1, h - cutTop - cutBottom))): CanvasFit.Placed? {
         val ph = h - cutTop - cutBottom
         if (cutTop <= 0 || cutBottom <= 0 || ph <= 0 || w <= 0 || r.lines.isEmpty() || r.col.w <= 0f) return null
         val open = r.plateau.t - r.col.t
         val ar = w.toFloat() / ph
         if (r.col.w / ar > open + TITLE_SLACK) return ownShape(r, w, h, cutTop, cutBottom, plateWide = false)
-        val fw = maxOf(r.col.w, minOf(open * ar, r.col.w / (1f - 2f * CanvasFit.titleCut(ar))))
+        val fw = maxOf(r.col.w, minOf(open * ar, r.col.w / (1f - 2f * cap)))
         val hh = fw / ar
         val t = r.col.t + pos.coerceIn(0f, 1f) * (open - hh).let { if (it < 0.5f) 0f else it }
         val l = r.col.l + (r.col.w - fw) / 2f
