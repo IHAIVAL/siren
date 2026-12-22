@@ -297,7 +297,7 @@ private fun Screen(app: SirenApp, m: BrowseModel, w: Float, h: Float, shot: Shot
                 }
             }
         }
-        BottomBar(app, m, w, h, false, foot, tablet, {}, Modifier.fillMaxSize())
+        BottomBar(app, m, w, h, com.oneuibook.siren.next.ui.rememberBarFold(false), foot, tablet, {}, Modifier.fillMaxSize())
         if (pick != null) CompositionLocalProvider(LocalLook provides look) {
             PickBar(pick, null, null, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = barH.dp + 10.dp), {}, {})
         }
