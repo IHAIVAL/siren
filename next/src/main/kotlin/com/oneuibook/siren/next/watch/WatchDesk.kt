@@ -2,7 +2,6 @@ package com.oneuibook.siren.next.watch
 
 import com.oneuibook.siren.next.art.Art
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
-import com.oneuibook.siren.next.state.OutputDevice
 import com.oneuibook.siren.next.state.PlayerState
 import com.oneuibook.siren.next.state.TrackId
 import kotlinx.coroutines.CoroutineDispatcher
@@ -51,6 +50,15 @@ class WatchDesk(
         fun previous()
         fun seek(ms: Long)
         fun like()
+        /** Changes when a device comes or goes or the sound moves on the phone. */
+        val outputsChanged: Flow<*>
+        /** Where the sound is: its name and icon. */
+        fun output(s: PlayerState): Pair<String, String>
+        /** The output list as it is known now; [look]: Spotify's devices asked for anew, [then] when they are there. */
+        fun outputs(): WatchOutputs
+        fun look(then: () -> Unit)
+        /** A device the user picked on the watch; nothing if it is not in the list any more. */
+        fun pickOutput(key: String)
     }
     class Words(val lines: List<LyricsTimeline.Shown>, val synced: Boolean, val shiftMs: Long)
 
@@ -65,6 +73,11 @@ class WatchDesk(
         var picture = ""
         var now: WatchNow? = null
         var words: WatchLyrics? = null
+        /** The tile looks for a moment, the app is not open: no lyrics for it. */
+        var glance = false
+        /** Its output list is open; what it shows. */
+        var listing = false
+        var outputs: WatchOutputs? = null
         /** The open watch app's last question not answered yet. */
         var echo = 0L
     }
@@ -75,6 +88,14 @@ class WatchDesk(
         when (a.what) {
             WatchAsk.OPEN -> open(node, a)
             WatchAsk.CLOSE -> close(node)
+            WatchAsk.OUTPUTS -> watches[node]?.let { w ->
+                w.echo = a.at
+                w.listing = a.arg == 1L
+                w.outputs = null
+                // (the phone's own outputs at once, Spotify's devices when it has answered; asked once each time the list is opened)
+                if (w.listing) { outputs(w); player.look { if (watches[node] === w) { w.outputs = null; outputs(w) } } }
+                tell(w, answer = true)
+            }
             else -> {
                 watches[node]?.echo = a.at
                 scope.launch { act(a); watches[node]?.let { tell(it, answer = true) } }
@@ -85,32 +106,39 @@ class WatchDesk(
     private fun open(node: String, a: WatchAsk) {
         val was = watches[node]
         if (was != null) {
-            was.until = clock() + WatchWire.LEASE_MS
+            // (a glance while the app is open changes nothing for the app)
+            if (a.arg != 1L) was.glance = false
+            was.until = maxOf(was.until, clock() + lease(was))
             was.echo = a.at
+            was.picture = a.have
             // (the watch app was started again: it has nothing any more)
-            if (a.have.isEmpty()) { was.picture = ""; was.words = null }
+            if (a.have.isEmpty()) { was.words = null; was.listing = false }
             scope.launch { tell(was, answer = true); extras(was) }
             return
         }
-        val w = Watch(node, a.px).apply { until = clock() + WatchWire.LEASE_MS; echo = a.at; picture = a.have }
+        val w = Watch(node, a.px).apply { glance = a.arg == 1L; until = clock() + lease(this); echo = a.at; picture = a.have }
         watches[node] = w
         w.job = scope.launch {
             launch {
                 while (true) { val left = w.until - clock(); if (left <= 0) break; delay(left) }
                 close(node)
             }
-            combine(player.state, player.art, player.lyricsChanged, player.likesChanged) { _, _, _, _ -> }.conflate().collect {
+            combine(player.state, player.art, player.lyricsChanged, player.likesChanged, player.outputsChanged) { _, _, _, _, _ -> }.conflate().collect {
                 song(w)
                 tell(w, answer = w.echo != 0L)
+                outputs(w)
                 extras(w)
                 delay(PACE_MS)
             }
         }
     }
 
+    private fun lease(w: Watch) = if (w.glance) WatchWire.GLANCE_MS else WatchWire.LEASE_MS
+
     private fun close(node: String) { watches.remove(node)?.job?.cancel() }
 
     private suspend fun act(a: WatchAsk) {
+        if (a.what == WatchAsk.PICK) { player.pickOutput(a.have); return }
         // (the press started the app: the song it had last comes back in a moment, as for the widget's buttons)
         if (player.state.value.track == null) withTimeoutOrNull(WAIT_MS) { player.state.first { it.track != null } } ?: return
         when (a.what) {
@@ -151,8 +179,18 @@ class WatchDesk(
         w.echo = 0
     }
 
+    /** The output list, while it is open on the watch and when it changed. */
+    private fun outputs(w: Watch) {
+        if (!w.listing) return
+        val o = player.outputs()
+        if (o == w.outputs) return
+        w.outputs = o
+        send(w, WatchWire.OUTPUTS, o.bytes())
+    }
+
     private suspend fun extras(w: Watch) {
         picture(w)
+        if (w.glance) return
         val s = player.state.value
         val t = s.track ?: return
         val had = w.words
@@ -171,12 +209,13 @@ class WatchDesk(
     internal fun now(s: PlayerState): WatchNow {
         val at = clock()
         val t = s.track ?: return WatchNow(clock = at)
+        val out = player.output(s)
         return WatchNow(
             key = t.id.value, title = t.title, artist = t.artist, playing = s.playback.playing,
             // (where the player itself says it is: the lyrics' own time)
             positionMs = s.playback.heardAt(at), durationMs = if (s.playback.durationMs > 0) s.playback.durationMs else t.durationMs, clock = at,
             liked = player.liked(), volume = player.volume(),
-            output = if (s.output.kind == OutputDevice.Kind.THIS_PHONE) "" else s.output.name,
+            output = out.first, outputGlyph = out.second,
             base = s.palette.base, accent = s.palette.glow.firstOrNull() ?: 0xFFFFFFFF.toInt(),
         )
     }

@@ -9,6 +9,7 @@ import com.oneuibook.siren.next.watch.WatchAsk
 import com.oneuibook.siren.next.watch.WatchClock
 import com.oneuibook.siren.next.watch.WatchLyrics
 import com.oneuibook.siren.next.watch.WatchNow
+import com.oneuibook.siren.next.watch.WatchOutputs
 import com.oneuibook.siren.next.watch.WatchPicture
 import com.oneuibook.siren.next.watch.WatchWire
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +47,16 @@ class WatchModel(private val phone: Phone, private val scope: CoroutineScope, pr
     var turns by mutableIntStateOf(0)
         private set
 
+    /** The open output list; null: closed, or the phone has not sent it yet. */
+    var outputs by mutableStateOf<WatchOutputs?>(null)
+        private set
+    /** The picked device's row until the sound is there; [stuck]: it did not get there. */
+    var going by mutableStateOf<String?>(null)
+        private set
+    var stuck by mutableStateOf<String?>(null)
+        private set
+    private var move: Job? = null
+
     /** The next song's picture, come before its name: both are shown at once. */
     private var coming: Pair<String, Bitmap>? = null
 
@@ -62,6 +73,8 @@ class WatchModel(private val phone: Phone, private val scope: CoroutineScope, pr
         this.px = px
         phone.listen(::heard)
         running = scope.launch { while (true) { open(); delay(WatchWire.RENEW_MS) } }
+        // (off screen with the list open the phone was told to forget it)
+        if (listing) openOutputs()
     }
 
     fun hide() {
@@ -102,6 +115,13 @@ class WatchModel(private val phone: Phone, private val scope: CoroutineScope, pr
             }
             WatchWire.ART -> WatchPicture.of(b)?.let { p -> decode(p.jpeg)?.let { b -> if (p.key == now.key) picture = p.key to b else coming = p.key to b } }
             WatchWire.LYRICS -> WatchLyrics.of(b)?.let { lyrics = it }
+            WatchWire.OUTPUTS -> WatchOutputs.of(b)?.let { o ->
+                if (!listing) return
+                outputs = o
+                val there = o.rows.firstOrNull { it.current }?.key
+                if (there != null && there == going) { move?.cancel(); going = null }
+                if (there == stuck) stuck = null
+            }
         }
     }
 
@@ -134,7 +154,35 @@ class WatchModel(private val phone: Phone, private val scope: CoroutineScope, pr
         return true
     }
 
+    private var listing = false
+
+    /** The output list opened: the phone sends it, and again whenever it changes, until [closeOutputs]. */
+    fun openOutputs() {
+        listing = true
+        outputs = null; going = null; stuck = null
+        say(WatchAsk(WatchAsk.OUTPUTS, 1, at = clock()))
+    }
+
+    fun closeOutputs() {
+        if (!listing) return
+        listing = false
+        move?.cancel(); going = null
+        say(WatchAsk(WatchAsk.OUTPUTS, 0, at = clock()))
+    }
+
+    /** The sound to the row [key], by the user's own tap only. */
+    fun pick(key: String) {
+        val r = outputs?.rows?.firstOrNull { it.key == key } ?: return
+        if (r.current || !r.enabled || going == key) return
+        going = key; stuck = null
+        say(WatchAsk(WatchAsk.PICK, have = key, at = clock()))
+        move?.cancel()
+        move = scope.launch { delay(MOVE_MS); going = null; stuck = key }
+    }
+
     companion object {
+        /** The phone gives a system switch 4 s before it says no (LocalRoutes.VERIFY_MS); a Connect device may take longer. */
+        const val MOVE_MS = 8000L
         /** No word from the phone this long after a question: its Siren is not running. */
         const val ANSWER_MS = 5000L
         const val HOLD_MS = 1500L

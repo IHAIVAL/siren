@@ -21,9 +21,15 @@ class WatchActivity : ComponentActivity() {
         setContent { WatchScreen(model, leave = ::finish) }
     }
 
-    override fun onStart() { super.onStart(); model.show(resources.displayMetrics.widthPixels) }
+    override fun onStart() { super.onStart(); onScreen = true; model.show(resources.displayMetrics.widthPixels) }
 
-    override fun onStop() { model.hide(); super.onStop() }
+    override fun onStop() { onScreen = false; model.hide(); super.onStop() }
 
     override fun onDestroy() { super.onDestroy(); scope.cancel() }
+
+    companion object {
+        /** The app holds the line to the phone: the tile must not end it. */
+        @Volatile var onScreen = false
+            private set
+    }
 }

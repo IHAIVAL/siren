@@ -13,6 +13,7 @@ import com.oneuibook.siren.next.watch.WatchAsk
 import com.oneuibook.siren.next.watch.WatchLook
 import com.oneuibook.siren.next.watch.WatchLyrics
 import com.oneuibook.siren.next.watch.WatchNow
+import com.oneuibook.siren.next.watch.WatchOutputs
 import com.oneuibook.siren.next.watch.WatchPicture
 import com.oneuibook.siren.next.watch.WatchWire
 import kotlinx.coroutines.CoroutineScope
@@ -67,7 +68,7 @@ class WatchShotTest {
         repeat((ms / 16).toInt()) { l.idleFor(Duration.ofMillis(16)) }
     }
 
-    private fun shot(dp: Int, now: WatchNow, jpeg: ByteArray?, lyrics: WatchLyrics? = null, page: Boolean = false, then: WatchModel.() -> Unit = {}): Bitmap {
+    private fun shot(dp: Int, now: WatchNow, jpeg: ByteArray?, lyrics: WatchLyrics? = null, page: Beside? = null, then: WatchModel.() -> Unit = {}): Bitmap {
         RuntimeEnvironment.setQualifiers("+ko-rKR-w${dp}dp-h${dp}dp-round-xhdpi")
         val m = WatchModel(Silent, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), SystemClock::elapsedRealtime) { BitmapFactory.decodeByteArray(it, 0, it.size) }
         m.show(dp * 2)
@@ -75,7 +76,7 @@ class WatchShotTest {
         Silent.on(WatchWire.NOW, now.copy(clock = SystemClock.elapsedRealtime()).bytes())
         lyrics?.let { Silent.on(WatchWire.LYRICS, it.bytes()) }
         val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        act.setContent { WatchScreen(m, leave = {}, openLyrics = page) }
+        act.setContent { WatchScreen(m, leave = {}, open = page) }
         pass(1000)
         m.then(); pass(500)
         val b = Bitmap.createBitmap(dp * 2, dp * 2, Bitmap.Config.ARGB_8888)
@@ -99,10 +100,10 @@ class WatchShotTest {
             val px = dp * 2
             fun at(x: Float, y: Float) = with.getPixel((x * px).toInt(), (y * px).toInt())
             // 85 % of the diameter wide (user 12-22 "지름의 85퍼센트가 폭이되게"): the middles of its
-            // head and sides are on the screen and uncovered, the mirror goes on beyond them, only its corners are cut
+            // head (beside the output's icon) and sides are on the screen and uncovered, the mirror goes on beyond them, only its corners are cut
             assertEquals(0.85f, WatchLook.COVER, 0.001f)
             val l = 0.5f - WatchLook.COVER / 2
-            for ((x, y) in listOf(0.5f to WatchLook.COVER_TOP + 0.01f, l + 0.01f to 0.3f, 1 - l - 0.01f to 0.3f, 0.5f to 0.45f))
+            for ((x, y) in listOf(0.4f to WatchLook.COVER_TOP + 0.01f, l + 0.01f to 0.3f, 1 - l - 0.01f to 0.3f, 0.5f to 0.45f))
                 assertEquals("$dp cover $x $y", 0xE0, Color.red(at(x, y)), 6)
             // and in the very middle ("중앙엔 맞춰"): as much mirror on each of its four sides, counted along the middle lines
             fun edge(p: (Int) -> Int): Int = (0 until px / 2).first { val c = p(it); Color.red(c) > Color.blue(c) * 2 }
@@ -130,6 +131,25 @@ class WatchShotTest {
         assertTrue("${light(ring(v, 200.0))} ${light(ring(v, 250.0))}", light(ring(v, 200.0)) > 200 && light(ring(v, 250.0)) < 160)
     }
 
+    private fun list() = Silent.on(WatchWire.OUTPUTS, WatchOutputs(listOf(
+        WatchOutputs.Row("phone", "이 휴대폰", "DEVICE_FOLDABLE", false, true), WatchOutputs.Row("buds", "Galaxy Buds4 Pro", "EARBUDS", true, true),
+        WatchOutputs.Row("tv", "거실 TV", "SPEAKER", false, true), WatchOutputs.Row("pc", "DESKTOP", "DEVICE_PC", false, true)), "").bytes())
+
+    /** The output list on a small and a large watch: its rows are there, the playing one is marked in the song's colour, no text at the round edge. */
+    @Test fun theOutputListFitsTheRoundScreen() {
+        for (dp in listOf(192, 240)) {
+            val b = shot(dp, song, made(dp * 2), page = Beside.OUTPUTS) { list() }
+            val px = dp * 2
+            var bright = 0; var mark = 0
+            for (y in 0 until px) for (x in 0 until px) {
+                val dx = x - px / 2f; val dy = y - px / 2f; val c = b.getPixel(x, y)
+                if (light(c) > 200) { bright++; assertTrue("$dp: a mark at $x,$y is cut", dx * dx + dy * dy < px * px * 0.25f) }
+                if (Color.blue(c) > 220 && Color.red(c) < 110) mark++
+            }
+            assertTrue("$dp bright $bright", bright > 300); assertTrue("$dp mark $mark", mark > 20)
+        }
+    }
+
     @Test fun shots() {
         val dir = System.getenv("SIREN_WATCH_SHOTS")?.let(::File) ?: return
         for (f in dir.listFiles()!!.filter { it.name.endsWith(".jpg") }) {
@@ -142,7 +162,9 @@ class WatchShotTest {
             save(shot(240, now, f.readBytes()) { turn(4) }, "-volume")
             fun span(s: String, from: Long, to: Long) = s.indices.map { WatchLyrics.Span(it + 1, from + (to - from) * it / s.length, from + (to - from) * (it + 1) / s.length) }
             val lines = listOf(Triple("夜の向こうへ走ってく", "밤 너머로 달려가", 64_000L), Triple("まだ見ぬ朝を探して", "아직 못 본 아침을 찾아서", 70_000L), Triple("きみの声が聞こえたら", "네 목소리가 들리면", 76_000L), Triple("もう迷わない", "더는 헤매지 않아", 82_000L))
-            save(shot(240, now, f.readBytes(), WatchLyrics(n, true, lines.map { WatchLyrics.Line(it.third, it.third + 5000, it.first, it.second, span(it.first, it.third, it.third + 5000)) }), page = true), "-lyrics")
+            save(shot(240, now, f.readBytes(), WatchLyrics(n, true, lines.map { WatchLyrics.Line(it.third, it.third + 5000, it.first, it.second, span(it.first, it.third, it.third + 5000)) }), page = Beside.LYRICS), "-lyrics")
+            save(shot(240, now, f.readBytes(), page = Beside.OUTPUTS) { list() }, "-outputs")
+            save(shot(240, now, f.readBytes(), page = Beside.OUTPUTS) { list(); pick("tv") }, "-outputs-going")
         }
     }
 }

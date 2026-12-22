@@ -47,6 +47,15 @@ class WatchDeskTest {
         override fun next() { did += "next" }
         override fun previous() { did += "previous" }
         override fun seek(ms: Long) { did += "seek $ms"; state.value = state.value.let { it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = SystemClock.elapsedRealtime())) } }
+        override val outputsChanged = MutableStateFlow(0)
+        var at = "local"
+        var spotify = emptyList<String>()
+        var looked = 0
+        var there: () -> Unit = {}
+        override fun output(s: PlayerState) = at to "SPEAKER"
+        override fun outputs() = WatchOutputs((listOf("local", "local:buds") + spotify).map { WatchOutputs.Row(it, it, "SPEAKER", it == at, true) }, "")
+        override fun look(then: () -> Unit) { looked++; there = then }
+        override fun pickOutput(key: String) { did += "pick $key"; at = key; outputsChanged.value++ }
         override fun like() { did += "like"; liked = !liked; likesChanged.value++ }
     }
     private class Sent(val path: String, val bytes: ByteArray) { val now get() = WatchNow.of(bytes)!! }
@@ -141,6 +150,43 @@ class WatchDeskTest {
         reach = true; open(); pass(WatchWire.RENEW_MS); assertTrue(desk.open)
         desk.ask("w", WatchAsk(WatchAsk.OPEN, px = 450, have = "ytm:a", at = 9)); pass(WatchWire.RENEW_MS); assertTrue(desk.open)
         pass(WatchWire.LEASE_MS); assertFalse(desk.open)
+    }
+
+    private fun lists() = sent.filter { it.path == WatchWire.OUTPUTS }.map { WatchOutputs.of(it.bytes)!!.rows.map { r -> r.key } }
+
+    @Test fun theOutputListGoesAtOnceAndAgainWhenItChangesWhileItIsOpen() {
+        open(); player.outputsChanged.value++; pass(); assertTrue(lists().isEmpty()); assertEquals(0, player.looked)
+        sent.clear(); desk.ask("w", WatchAsk(WatchAsk.OUTPUTS, 1, at = 30)); pass()
+        assertEquals(listOf(listOf("local", "local:buds")), lists()); assertEquals(1, player.looked)
+        assertTrue(sent.any { it.path == WatchWire.NOW && it.now.echo == 30L })
+        // Spotify has answered
+        player.spotify = listOf("connect:tv"); player.there(); pass()
+        assertEquals(listOf("local", "local:buds", "connect:tv"), lists().last()); assertEquals(2, lists().size)
+        // the same list is not sent again, and Spotify is asked once for each opening
+        player.outputsChanged.value++; player.toggle(); pass(); assertEquals(2, lists().size); assertEquals(1, player.looked)
+        player.spotify = emptyList(); player.outputsChanged.value++; pass(); assertEquals(3, lists().size)
+        desk.ask("w", WatchAsk(WatchAsk.OUTPUTS, 0)); pass(); player.spotify = listOf("connect:tv"); player.outputsChanged.value++; player.there(); pass()
+        assertEquals(3, lists().size)
+    }
+
+    @Test fun theSoundMovesByAPickOnly() {
+        open(); desk.ask("w", WatchAsk(WatchAsk.OUTPUTS, 1)); pass(); player.there(); pass()
+        assertTrue(player.did.isEmpty())
+        sent.clear(); desk.ask("w", WatchAsk(WatchAsk.PICK, have = "local:buds", at = 40)); pass()
+        assertEquals(listOf("pick local:buds"), player.did)
+        assertEquals("local:buds", WatchOutputs.of(sent.last { it.path == WatchWire.OUTPUTS }.bytes)!!.rows.single { it.current }.key)
+        assertEquals("local:buds", sent.last { it.path == WatchWire.NOW }.now.output)
+    }
+
+    /** The tile's look: the song and its picture, no lyrics, soon forgotten; the app opened meanwhile gets the rest. */
+    @Test fun aTilesGlanceGetsNoLyrics() {
+        player.words = WatchDesk.Words(listOf(LyricsTimeline.Shown(1000, 2000, "a", null, false, emptyList())), true, 0)
+        fun glance(have: String) { desk.ask("w", WatchAsk(WatchAsk.OPEN, 1, 450, have, 50)); pass() }
+        glance(""); assertEquals(listOf(WatchWire.ART, WatchWire.NOW), paths())
+        desk.ask("w", WatchAsk(WatchAsk.CLOSE)); sent.clear(); glance("ytm:a"); assertEquals(listOf(WatchWire.NOW), paths())
+        pass(WatchWire.GLANCE_MS); assertFalse(desk.open)
+        glance("ytm:a"); sent.clear(); open(); assertEquals(1, paths().count { it == WatchWire.LYRICS })
+        glance("ytm:a"); pass(WatchWire.GLANCE_MS + 1000); assertTrue(desk.open)
     }
 
     @Test fun aSongWithNoLyricsSendsNone() {

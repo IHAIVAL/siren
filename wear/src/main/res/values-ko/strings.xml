@@ -16,4 +16,9 @@
     <string name="no_answer">폰에서 Siren을 열어 주세요</string>
     <string name="nothing">재생 중인 곡이 없습니다</string>
     <string name="no_lyrics">가사가 없습니다</string>
+    <string name="output">출력 기기</string>
+    <string name="output_stuck">옮기지 못했습니다. 폰을 확인해 주세요</string>
+    <string name="output_loading">기기 목록을 불러오는 중</string>
+    <string name="tile_about">폰에서 재생 중인 곡과 버튼</string>
+    <string name="tile_old">눌러서 지금 곡 보기</string>
 </resources>

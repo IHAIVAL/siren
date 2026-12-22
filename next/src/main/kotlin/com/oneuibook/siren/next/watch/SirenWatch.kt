@@ -3,17 +3,24 @@ package com.oneuibook.siren.next.watch
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
+import com.oneuibook.siren.next.R
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.lyrics.LyricsBorrow
 import com.oneuibook.siren.next.lyrics.LyricsFor
 import com.oneuibook.siren.next.lyrics.LyricsTimeline
+import com.oneuibook.siren.next.output.DeviceForm
+import com.oneuibook.siren.next.output.OutputPick
+import com.oneuibook.siren.next.output.Outputs
 import com.oneuibook.siren.next.playback.PlayerVolume
 import com.oneuibook.siren.next.playlist.AppLike
+import com.oneuibook.siren.next.spotify.Device
 import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.ui.Glyph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.combine
 import kotlin.math.roundToInt
 
 /**
@@ -68,4 +75,40 @@ private class PhonePlayer(private val app: SirenApp) : WatchDesk.Player {
     override fun previous() = app.play.previous()
     override fun seek(ms: Long) = app.play.seek(ms)
     override fun like() = AppLike.toggle(app)
+
+    private val pick = OutputPick(app)
+    /** Spotify's devices as last asked for ([look]); null: not yet. */
+    private var connect: List<Device>? = null
+    private var limited = false
+
+    override val outputsChanged get() = combine(app.routes.now, app.link.peers) { _, _ -> }
+    /** As the plateau's label ([com.oneuibook.siren.next.outputLabel]). */
+    override fun output(s: PlayerState) = Outputs.label(s.output, app.routes.now.value.current, Glyph.SPEAKER)
+        .let { it.name.ifEmpty { app.getString(DeviceForm.labelRes(DeviceForm.of(app))) } to it.glyph.name }
+
+    private fun rows() = pick.rows(connect, limited)
+    override fun outputs(): WatchOutputs {
+        val rows = rows()
+        // ("no devices" only once Spotify has answered; finding a new Bluetooth device stays on the phone)
+        val note = rows.firstNotNullOfOrNull { it as? Outputs.Row.ConnectNote }?.takeIf { connect != null }
+        return WatchOutputs(rows.mapNotNull { r ->
+            val key = keyOf(r) ?: return@mapNotNull null
+            WatchOutputs.Row(key, pick.name(app, r), pick.glyph(app, r).name, r.current, (r as? Outputs.Row.Connect)?.device?.restricted != true)
+        }, note?.let { app.getString(if (it.limited) R.string.output_limit else R.string.output_no_devices) }.orEmpty())
+    }
+
+    override fun look(then: () -> Unit) {
+        app.routes.read()
+        connect = null
+        if (pick.spotify) pick.devices { l, over -> connect = l; limited = over; then() }
+    }
+
+    override fun pickOutput(key: String) { rows().firstOrNull { keyOf(it) == key }?.let { pick.pick(it, null) } }
+
+    private fun keyOf(r: Outputs.Row): String? = when (r) {
+        is Outputs.Row.Local -> r.route?.let { "local:" + it.kind + ":" + it.name } ?: "local"
+        is Outputs.Row.Connect -> "connect:" + r.device.id
+        is Outputs.Row.Siren -> "siren:" + r.peer.id
+        else -> null
+    }
 }

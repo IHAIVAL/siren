@@ -11,7 +11,7 @@ import org.robolectric.RobolectricTestRunner
 /** 워치용 토대: what the watch and the phone say to each other comes out as it went in, and rubbish is passed over. */
 @RunWith(RobolectricTestRunner::class)
 class WatchWireTest {
-    private val now = WatchNow("spotify:a", "제목", "가수", true, 10_000, 200_000, 5_000, true, 40, "Buds", 0xFF102030.toInt(), 0xFFAABBCC.toInt(), 77)
+    private val now = WatchNow("spotify:a", "제목", "가수", true, 10_000, 200_000, 5_000, true, 40, "Buds", "EARBUDS", 0xFF102030.toInt(), 0xFFAABBCC.toInt(), 77)
 
     @Test fun everyMessageComesOutAsItWent() {
         val a = WatchAsk(WatchAsk.SEEK, 61_500, 450, "spotify:a", 99)
@@ -21,11 +21,13 @@ class WatchWireTest {
         assertEquals("ytm:가", p.key); assertEquals(listOf<Byte>(1, 2, 3), p.jpeg.toList())
         val l = WatchLyrics("spotify:a", true, listOf(WatchLyrics.Line(1000, 3000, "君の", "너의", listOf(WatchLyrics.Span(1, 1000, 1500), WatchLyrics.Span(2, 1500, 3000))), WatchLyrics.Line(3000, 4000, "la")))
         assertEquals(l, WatchLyrics.of(l.bytes()))
+        val o = WatchOutputs(listOf(WatchOutputs.Row("local", "이 휴대폰", "DEVICE_PHONE", true), WatchOutputs.Row("connect:x", "TV", "SPEAKER", false, enabled = false)), "메모")
+        assertEquals(o, WatchOutputs.of(o.bytes()))
     }
 
     @Test fun rubbishIsPassedOver() {
         val b = byteArrayOf(9, 9, 9)
-        assertNull(WatchAsk.of(b)); assertNull(WatchNow.of(b)); assertNull(WatchPicture.of(b)); assertNull(WatchLyrics.of(b))
+        assertNull(WatchAsk.of(b)); assertNull(WatchNow.of(b)); assertNull(WatchPicture.of(b)); assertNull(WatchLyrics.of(b)); assertNull(WatchOutputs.of(b))
         assertNull(WatchPicture.of(ByteArray(0))); assertNull(WatchAsk.of("{}".toByteArray()))
     }
 
